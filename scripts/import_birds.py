@@ -4,14 +4,19 @@ scripts/make-birds.sh after scripts/make-content.sh; it imports the bodies Tools
 
   M_BirdFar  far birds (400 m to 2 km, and every bird until the bodies exist): the engine's 1 m plane turned to the camera
              by AWildlifeActor::FarQuad (x along the bird's span as seen, y up), its silhouette drawn here from the wingbeat.
-             Masked, the cover dithered (temporal AA resolves it). Per-instance data (AWildlifeActor::FarFloats = 12):
+             Masked, the cover dithered (temporal AA resolves it); marked Has Pixel Animation (its wings beat in the pixel
+             shader, which no motion vector carries, so TSR doesn't hold their history). Per-instance data
+             (AWildlifeActor::FarFloats = 13):
              0 wing phase (0..1), 1 wing amplitude (0 glide .. 1 full beat), 2 fold (0 open .. 1 folded), 3 cover (fade x
              the share of a sub-MinPixels bird), 4 wingtip darkness, 5-7 colour (linear, the side the camera sees),
              8 below (1 the camera sees the underside), 9 dihedral (rad), 10 crank (rad, the gull's M), 11 span seen (0.25..1),
              12 widen (the quad held wider than the seen span, at two pixels: the bird sits in its middle 1 / widen).
   M_BirdMid  mid and near birds (under 400 m): SM_Bird_<Style>, wings beating about the shoulder and folding along the
-             back in the vertex shader, a wader's legs swinging down to stand. Per-instance data (MidFloats = 11): 0 phase,
-             1 amplitude, 2 fold, 3 fade, 4-6 upper colour, 7-9 under colour, 10 wingtip darkness. Mesh attributes as
+             back in the vertex shader, a wader's legs swinging down to stand. Per-instance data (MidFloats = 14): 0 phase,
+             1 amplitude, 2 fold, 3 fade, 4-6 upper colour, 7-9 under colour, 10 wingtip darkness, 11-13 the phase,
+             amplitude and fold the frame before (AWildlifeActor::MidPrevWing): the vertex shader's previous frame (the
+             velocity pass) beats the wings from those, so the wings' own motion is in the motion vectors and TSR keeps
+             them (Nov 27: without it, TSR drew the near pelicans' wings as smears). Mesh attributes as
              build_birds.py writes them (UV0.u wing weight, UV0.v lift, UV1 hip, colour G legs; V flipped by the import).
 Prints "Birds: ..." lines; make-birds.sh checks for "Birds: done".
 """
@@ -138,6 +143,9 @@ def build_far():
     mat.set_editor_property("two_sided", True)
     mat.set_editor_property("used_with_instanced_static_meshes", True)
     mat.set_editor_property("tangent_space_normal", False)
+    # UMaterial::bHasPixelAnimation ("Has Pixel Animation"): the wingbeat is drawn in the pixels, in no motion vector, so
+    # TSR's anti-flicker heuristics are off for it (UE 5.8 Material.h)
+    mat.set_editor_property("has_pixel_animation", True)
     ins = {"Local": node(mat, unreal.MaterialExpressionLocalPosition, -1200, -100)}
     ins.update(instance_data(mat, ("Phase", "Amp", "Fold", "Cover", "Tips", "C0", "C1", "C2"), -1200, 0))
     ins.update(instance_data(mat, ("Dihedral", "Crank", "Seen", "Widen"), -1200, 600, first=9))
@@ -194,16 +202,25 @@ def build_mid():
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     mat.set_editor_property("two_sided", True)
     mat.set_editor_property("used_with_instanced_static_meshes", True)
-    data = instance_data(mat, ("Phase", "Amp", "Fold", "Fade", "U0", "U1", "U2", "D0", "D1", "D2", "Tips"), -1400, 0)
-    uv0 = node(mat, unreal.MaterialExpressionTextureCoordinate, -1400, 800, coordinate_index=0)
-    uv1 = node(mat, unreal.MaterialExpressionTextureCoordinate, -1400, 880, coordinate_index=1)
-    wpo = wire(mat, MID_WPO, {"Local": node(mat, unreal.MaterialExpressionLocalPosition, -1400, -100), "UV0": uv0, "UV1": uv1,
-                              "VC": node(mat, unreal.MaterialExpressionVertexColor, -1400, 960),
-                              "Phase": data["Phase"], "Amp": data["Amp"], "Fold": data["Fold"]}, F3, -900, -100)
+    data = instance_data(mat, ("Phase", "Amp", "Fold", "Fade", "U0", "U1", "U2", "D0", "D1", "D2", "Tips",
+                               "PrevPhase", "PrevAmp", "PrevFold"), -1400, 0)
+    uv0 = node(mat, unreal.MaterialExpressionTextureCoordinate, -1400, 1100, coordinate_index=0)
+    uv1 = node(mat, unreal.MaterialExpressionTextureCoordinate, -1400, 1180, coordinate_index=1)
+    local = node(mat, unreal.MaterialExpressionLocalPosition, -1400, -100)
+    vc = node(mat, unreal.MaterialExpressionVertexColor, -1400, 1260)
+    # The wing beat this frame, and the frame before for the velocity pass (PreviousFrameSwitch), from the last frame's
+    # phase, amplitude and fold (AWildlifeActor sends them; a bird new to its instance sends this frame's).
+    wpo = wire(mat, MID_WPO, {"Local": local, "UV0": uv0, "UV1": uv1, "VC": vc,
+                              "Phase": data["Phase"], "Amp": data["Amp"], "Fold": data["Fold"]}, F3, -900, -200)
+    wpo_prev = wire(mat, MID_WPO, {"Local": local, "UV0": uv0, "UV1": uv1, "VC": vc,
+                                   "Phase": data["PrevPhase"], "Amp": data["PrevAmp"], "Fold": data["PrevFold"]}, F3, -900, 0)
+    frame = node(mat, unreal.MaterialExpressionPreviousFrameSwitch, -750, -100)
+    connect(wpo, "", frame, "CurrentFrame")
+    connect(wpo_prev, "", frame, "PreviousFrame")
     to_world = node(mat, unreal.MaterialExpressionTransform, -600, -100)
     to_world.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
     to_world.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
-    connect(wpo, "", to_world, "")
+    connect(frame, "", to_world, "")
     MEL.connect_material_property(to_world, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     mask_w = node(mat, unreal.MaterialExpressionComponentMask, -1150, 800, r=True, g=False, b=False, a=False)
     connect(uv0, "", mask_w, "")

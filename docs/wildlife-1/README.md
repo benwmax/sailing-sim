@@ -62,7 +62,11 @@ flock) for as long as a pool draws it, and each instance is sent with what it he
 blur see the bird's own motion. A new bird takes the lowest free instance and is sent as a jump (its previous transform
 its own), as is every instance when the render's origin moves. Before (Nov 27 reel take, Ultra, TSR): instances were
 handed out nearest first each frame, so they jumped between birds, had no motion vectors, and TSR left every near bird
-fuzzy with smeared wings; with AA off the same frames were hard-edged. A bird flies to its slot in the flock no faster
+fuzzy with smeared wings; with AA off the same frames were hard-edged. Moving the instances alone made no visible
+difference (Mac stills of Nov 27, main against it at 30 to 80 m): the smear is the wings, which beat in the vertex
+shader. So a body also sends its wing phase, amplitude and fold of the frame before (`AWildlifeActor::MidPrevWing`), and
+`M_BirdMid` beats the wings from them for the previous frame (`PreviousFrameSwitch`), so the wings' own motion is in the
+motion vectors; `M_BirdFar`, whose wings beat in its pixels, is marked Has Pixel Animation. A bird flies to its slot in the flock no faster
 than 1.5 times the flock's speed (opening out of a circle, joining the line after a take-off): before, birds 60 m from
 their slots crossed at 40 to 160 m/s.
 

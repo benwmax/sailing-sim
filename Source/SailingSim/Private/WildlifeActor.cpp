@@ -506,15 +506,18 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 	// motion vectors are the birds' own motion and nothing streaks across the screen from a jump.
 	const FVector RenderOrigin = SailingFrame::OriginCm(GetWorld());
 	const bool bOriginMoved = bParkedSent && !RenderOrigin.Equals(ParkedOriginCm);
-	static_assert(MidFloats <= FarFloats, "FBirdPool::FBird keeps a body's floats in a quad's array");
 	TArray<int32> Slots;
 	TArray<bool> Taken;
-	auto Place = [&](FBirdPool& P, UInstancedStaticMeshComponent* Ism, int32 Pool, int32 Floats, TArray<FTransform>& Xf, TArray<FTransform>& Prev)
+	// A body's wings likewise: PrevWing (MidPrevWing) gets its wing phase, amplitude and fold the frame before, or this
+	// frame's on a jump, for M_BirdMid's previous-frame wing beat. (A quad's wings are drawn in its pixels: M_BirdFar is
+	// marked as animating them, so TSR doesn't hold their history.)
+	auto Place = [&](FBirdPool& P, UInstancedStaticMeshComponent* Ism, int32 Pool, int32 Floats, int32 PrevWing, TArray<FTransform>& Xf, TArray<FTransform>& Prev)
 	{
 		Xf.Init(Parked, Pool);
 		Prev.Init(Parked, Pool);
 		P.Holder.SetNumZeroed(Pool);
 		P.Last.SetNum(Pool);
+		P.LastWing.SetNumZeroed(Pool);
 		Taken.Init(false, Pool);
 		Slots.SetNumUninitialized(P.Now.Num());
 		for (int32 I = 0; I < P.Now.Num(); ++I)
@@ -535,9 +538,15 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 				Taken[Free] = true;
 			}
 			const int32 K = Slots[I];
-			const FBirdPool::FBird& B = P.Now[I];
+			FBirdPool::FBird& B = P.Now[I];
+			const bool bHeld = P.Holder[K] == B.Key && !bOriginMoved;
 			Xf[K] = B.Xf;
-			Prev[K] = (P.Holder[K] == B.Key && !bOriginMoved) ? P.Last[K] : B.Xf;
+			Prev[K] = bHeld ? P.Last[K] : B.Xf;
+			if (PrevWing >= 0)
+			{
+				for (int32 C = 0; C < 3; ++C) B.Data[PrevWing + C] = bHeld ? P.LastWing[K][C] : B.Data[C];
+			}
+			P.LastWing[K] = FVector3f(B.Data[0], B.Data[1], B.Data[2]);
 			Ism->SetCustomData(K, MakeArrayView(B.Data, Floats), false);
 			P.SlotOf.Add(B.Key, K);
 			Used = FMath::Max(Used, K + 1);
@@ -547,7 +556,7 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 		return Used;
 	};
 	TArray<FTransform> FarXf, FarPrev;
-	const int32 QuadsUsed = Place(FarSlots, FarIsm, FarPool, FarFloats, FarXf, FarPrev);
+	const int32 QuadsUsed = Place(FarSlots, FarIsm, FarPool, FarFloats, INDEX_NONE, FarXf, FarPrev);
 	TArray<TArray<FTransform>> BodyXf, BodyPrev;
 	BodyXf.SetNum(StyleIsms.Num());
 	BodyPrev.SetNum(StyleIsms.Num());
@@ -555,7 +564,7 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 	BodiesUsed.Init(0, StyleIsms.Num());
 	for (int32 S = 0; S < StyleIsms.Num(); ++S)
 	{
-		if (StyleIsms[S]) BodiesUsed[S] = Place(BodySlots[S], StyleIsms[S], StylePool[S], MidFloats, BodyXf[S], BodyPrev[S]);
+		if (StyleIsms[S]) BodiesUsed[S] = Place(BodySlots[S], StyleIsms[S], StylePool[S], MidFloats, MidPrevWing, BodyXf[S], BodyPrev[S]);
 	}
 
 	// -SailingDebugBirds: a few birds pinned in the view whatever the flocks do, dark backs and pale undersides, each about
@@ -582,7 +591,7 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 			const FVector BodyAt = CameraMapCm + FRotator(0.5, View.Yaw + 12.0 * K - 6.0, 0.0).Vector() * BodyAhead * 100.0;
 			const int32 B = StylePool[BodyStyle] - Markers + K;
 			BodyXf[BodyStyle][B] = BodyPrev[BodyStyle][B] = BodyTransform(BodyAt, FMath::DegreesToRadians(View.Yaw + 30.0), 0.0, 0.2, 0.06 * BodyAhead);
-			const float Look[MidFloats] = { 0.25f, 1.f, 0.f, 1.f, 0.05f, 0.05f, 0.05f, 0.85f, 0.85f, 0.85f, 0.f };
+			const float Look[MidFloats] = { 0.25f, 1.f, 0.f, 1.f, 0.05f, 0.05f, 0.05f, 0.85f, 0.85f, 0.85f, 0.f, 0.25f, 1.f, 0.f };
 			StyleIsms[BodyStyle]->SetCustomData(B, MakeArrayView(Look, MidFloats), false);
 		}
 	}

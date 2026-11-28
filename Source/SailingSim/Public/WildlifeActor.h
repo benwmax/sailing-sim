@@ -41,7 +41,10 @@ public:
 	static constexpr double ViewMarginDeg = 8.0;
 	/** Per-instance floats of the quads (M_BirdFar) and the bodies (M_BirdMid); keep in step with scripts/import_birds.py. */
 	static constexpr int32 FarFloats = 13;
-	static constexpr int32 MidFloats = 11;
+	static constexpr int32 MidFloats = 14;
+	/** A body's last three floats: its wing phase, amplitude and fold the frame before (M_BirdMid's previous-frame wing
+	 *  beat, so the wings' own motion is in the motion vectors and TSR doesn't smear them). */
+	static constexpr int32 MidPrevWing = 11;
 
 	AWildlifeActor();
 	virtual void BeginPlay() override;
@@ -108,12 +111,13 @@ private:
 		{
 			uint64 Key = 0;
 			FTransform Xf;                // map frame, cm
-			float Data[FarFloats] = {};   // its per-instance floats (a body uses the first MidFloats)
+			float Data[FarFloats > MidFloats ? FarFloats : MidFloats] = {};   // its per-instance floats
 		};
 		TArray<FBird> Now;                // this frame's birds in the pool, in draw order
 		TMap<uint64, int32> SlotOf;       // last frame's birds and their instances
 		TArray<uint64> Holder;            // each instance's bird last frame (0 none)
 		TArray<FTransform> Last;          // each instance's transform last frame (map frame, cm)
+		TArray<FVector3f> LastWing;       // each instance's wing phase, amplitude and fold last frame
 		int32 Sent = 0;                   // instances sent last frame (every held one is below it)
 	};
 	FBirdPool FarSlots;
