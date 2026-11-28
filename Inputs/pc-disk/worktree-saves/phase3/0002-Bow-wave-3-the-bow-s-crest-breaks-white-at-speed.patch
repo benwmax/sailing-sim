@@ -1,0 +1,176 @@
+From 841a7f08c47a4cabe89721cebf0d8fe2b6b1ded9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 26 Nov 2026 03:42:34 +0000
+Subject: [PATCH 2/2] Bow wave 3: the bow's crest breaks white at speed
+
+The PC's bow-facing stills of bow wave 2 (Nov 26) showed the curl's lip a few centimetres wide, more gap than foam:
+the crest's rise falls off quickly aft of the stem, so its foam seldom passed half. M_BowWave takes Breaking (the
+pawn's material instance sets it while sailing.BowWave3 is on): from about 5 kn, full by 7, the crest holds its white
+further aft, widens, closes most of its gaps and is torn into streaks drifting aft, and the face outboard of it
+carries streaks too. Breaking 0 is the old sheet exactly. The one-run switch is now -SailingClassicBowWave3 (it covers
+the fold and the curl).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Aobnj4fYR5ugDMKYfb58dy
+---
+ .../SailingSim/Private/BoatModelVisuals.cpp   | 10 +++++-
+ Source/SailingSim/Private/WaterSurface.cpp    |  6 ++--
+ Source/SailingSim/Public/WaterSurface.h       |  5 +--
+ docs/bow-wave/README.md                       | 15 +++++++--
+ scripts/make_materials.py                     | 32 ++++++++++++++++---
+ 5 files changed, 56 insertions(+), 12 deletions(-)
+
+diff --git a/Source/SailingSim/Private/BoatModelVisuals.cpp b/Source/SailingSim/Private/BoatModelVisuals.cpp
+index a16442811..786e93058 100644
+--- a/Source/SailingSim/Private/BoatModelVisuals.cpp
++++ b/Source/SailingSim/Private/BoatModelVisuals.cpp
+@@ -1919,9 +1919,17 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
+ 		BowWave->SetCastShadow(false);
+ 		BowWave->bAffectDistanceFieldLighting = false;
+ 		BowWave->RegisterComponent();
+-		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_BowWave.M_BowWave"), nullptr, LOAD_NoWarn | LOAD_Quiet)) BowWave->SetMaterial(0, M);
++		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_BowWave.M_BowWave"), nullptr, LOAD_NoWarn | LOAD_Quiet))
++		{
++			BowWave->SetMaterial(0, UMaterialInstanceDynamic::Create(M, this));
++		}
+ 	}
+ 	BowWave->SetVisibility(true);
++	// Bow wave 3 (docs/bow-wave/): M_BowWave's crest breaks white at speed (its Breaking; 0 is the sheet as before).
++	if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(BowWave->GetMaterial(0)))
++	{
++		MID->SetScalarParameterValue(TEXT("Breaking"), AWaterSurface::BowWave3On() ? 1.f : 0.f);
++	}
+ 	const FHullShape& Hull = Boat.GetConfig().Hulls[0];
+ 	const FWaveField& Waves = GM->GetWaves();
+ 	// Where and when she is drawn (between her steps for the player's boat, feedback #26), so the sheet stays on her stem.
+diff --git a/Source/SailingSim/Private/WaterSurface.cpp b/Source/SailingSim/Private/WaterSurface.cpp
+index 34d691bd1..0d2d340e1 100644
+--- a/Source/SailingSim/Private/WaterSurface.cpp
++++ b/Source/SailingSim/Private/WaterSurface.cpp
+@@ -268,13 +268,13 @@ namespace
+ 	// Bow wave 3 (docs/bow-wave/): the release switch. 0 here ships her waves' crests as they were before it.
+ 	int32 GBowWave3 = 1;
+ 	FAutoConsoleVariableRef CVarBowWave3(TEXT("sailing.BowWave3"), GBowWave3,
+-		TEXT("Bow wave 3 (1 on, 0 off): her waves' crests sharpened by the water moving toward them, and tipping the chop into caps."));
++		TEXT("Bow wave 3 (1 on, 0 off): her waves' crests sharpened by the water moving toward them, tipping the chop into caps, and the bow's curl breaking white at speed."));
+ }
+ 
+ bool AWaterSurface::BowWave3On()
+ {
+-	static SailingArgs::FCachedFlag ClassicWakeFoldArg(TEXT("SailingClassicWakeFold"));
+-	return GBowWave3 != 0 && !ClassicWakeFoldArg.Get();
++	static SailingArgs::FCachedFlag ClassicBowWave3Arg(TEXT("SailingClassicBowWave3"));
++	return GBowWave3 != 0 && !ClassicBowWave3Arg.Get();
+ }
+ 
+ bool AWaterSurface::BowWave2On()
+diff --git a/Source/SailingSim/Public/WaterSurface.h b/Source/SailingSim/Public/WaterSurface.h
+index 71931b324..1673d0ad8 100644
+--- a/Source/SailingSim/Public/WaterSurface.h
++++ b/Source/SailingSim/Public/WaterSurface.h
+@@ -200,8 +200,9 @@ public:
+ 	 *  one line to turn it off for a release), off with -SailingClassicBowWave. Off, the curl, the bow spray and the wake
+ 	 *  grid's side foam are as before. */
+ 	static bool BowWave2On();
+-	/** Bow wave 3's switch: sailing.BowWave3 (default on, GBowWave3), off with -SailingClassicWakeFold. Off, the wake grid
+-	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before. */
++	/** Bow wave 3's switch: sailing.BowWave3 (default on, GBowWave3), off with -SailingClassicBowWave3. Off, the wake grid
++	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
++	 *  (M_BowWave's Breaking 0) doesn't break. */
+ 	static bool BowWave3On();
+ 
+ 	UPROPERTY(EditAnywhere, Category = "Water")
+diff --git a/docs/bow-wave/README.md b/docs/bow-wave/README.md
+index 3f7d2c2b6..b6eaa1c67 100644
+--- a/docs/bow-wave/README.md
++++ b/docs/bow-wave/README.md
+@@ -111,6 +111,16 @@ water moves by i k/|k| times its height (for h = A cos kx, -A sin kx, toward the
+ - **The water material:** `M_WaterV4` steepens the wake's slopes by 1 / fold, so crests catch the light as narrow
+   bright lines and troughs go smooth. The fold also multiplies the long waves' (J), so where her crests cross the
+   chop's they tip it into whitecaps sooner, and the foam gathers on her crests as it does on the waves'.
++- **The bow's curl breaks.** The PC's bow-facing stills of phase 2 (Nov 26, `Inputs/bench/pr839/fc9a8be/bow-path/`)
++  showed the curl's lip as a line a few centimetres wide, more gap than foam, that hardly read from 7 m. Near her hull
++  speed a J/22 spills a white crest a hand or two wide just aft of the stem, and the broken water tumbles down the
++  wave's outer face in streaks running aft. `M_BowWave` takes `Breaking` (the pawn sets 1 on its material instance
++  while the switch is on): from about 5 kn, growing with the lip to full by 7 kn, the crest holds its white further aft
++  of the stem (its rise had fallen off so fast that the lip's foam seldom passed half), widens and stands a little
++  further out, most of its gaps close, and it is torn into streaks about 3 cm across that drift aft; the face outboard
++  of it carries streaks of the same. Offline (the material's code in numpy on the J/22's sheet) the white past half is
++  a band about 2 cm wide on average over the sheet's length at 6 kn and 7 cm at 7 kn, strongest in the first half metre,
++  against none before. Breaking 0 is the sheet exactly as before. It needs a look on the PC before the label.
+ 
+ Offline, at 6 kn: the water moves up to 9 cm, the fold is 0.84 on the crest beside her bow (about 2.9 m aft of the
+ stem, where the crest is 2.7 cm high) and 0.68 at the lowest in her wake. It averages 1, and is 0.96 on crests and 1.04
+@@ -123,8 +133,9 @@ centimetres wouldn't show. The sharpening is in the shading, and phase 4's dense
+ geometry gets it.
+ 
+ **Switch and compare:** the console's `sailing.BowWave3` (default 1; `GBowWave3` in `WaterSurface.cpp`, one line for
+-the release) and `-SailingClassicWakeFold` for one run. Off, the grid makes no fold (1 in the texture's A, and the step
+-skips its transform), so the material draws her crests as before; the half-float texture stays.
++the release) and `-SailingClassicBowWave3` for one run. Off, the grid makes no fold (1 in the texture's A, and the step
++skips its transform), so the material draws her crests as before, and the curl's crest doesn't break; the half-float
++texture stays.
+ 
+ **Test:** `SailingSim.Visual.WakeFold` checks the fold at her bow at 6 kn (0.7 to 0.95, on the crest), that it is gentler
+ at 3 kn, that crests bunch and troughs spread, that it averages 1, and that her waves never fold in flat water.
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index 49d9f193b..02e8f2b9c 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -920,9 +920,31 @@ float c01 = frac(sin(dot(ci + float2(0, 1), float2(39.35, 11.13))) * 43758.5), c
+ float nc = lerp(lerp(c00, c10, cf.x), lerp(c01, c11, cf.x), cf.y);
+ float clump = smoothstep(0.45f, 0.85f, nc);
+ float gap = smoothstep(0.18f, 0.42f, nc + 0.25f * (nz - 0.5f));
+-float crest = exp(-pow((u - 0.16f - 0.05f * clump) / (0.06f + 0.08f * clump), 2.0f)) * VC.g;
+-float lipLine = crest * gap * (0.4f + 0.45f * VC.r + 0.5f * clump) * smoothstep(0.25f, 0.6f, nz + 0.35f * VC.r);
++// Bow wave 3 (docs/bow-wave/; Breaking 1, set by the pawn while AWaterSurface::BowWave3On): from about 5 kn the crest
++// breaks. The PC's bow-facing stills of bow wave 2 (Nov 26) showed a lip a few centimetres wide, more gap than foam, that
++// hardly read from 7 m: the crest's rise (G) falls off quickly aft of the stem, so the lip's foam seldom passed half.
++// Near her hull speed a J/22 spills a white crest just aft of the stem, torn into clumps, and the broken water tumbles
++// down the wave's outer face in streaks running aft. brk follows the lip (R: none under 4 kn, 0.8 at 6 kn, full by
++// 7): the crest holds its white further aft (G x 2.2), widens and stands a little further out, most of its gaps close,
++// it is torn by a fine streaky noise (cells about 3 cm across and 13 long, drifting aft), and the face outboard of it
++// carries streaks of the same. Offline (this code in numpy on the J/22's sheet) the white past half is a band about 2 cm
++// wide on average over the sheet's length at 6 kn and 7 cm at 7 kn, against none before. Breaking 0 is the sheet exactly
++// as before.
++float brk = Breaking * smoothstep(0.1f, 0.6f, VC.r);
++float2 bq = float2(u * 16.0f, t * 9.0f - Time * 5.0f);
++float2 bi = floor(bq), bf = frac(bq);
++bf = bf * bf * (3.0f - 2.0f * bf);
++float b00 = frac(sin(dot(bi, float2(27.17, 91.31))) * 43758.5), b10 = frac(sin(dot(bi + float2(1, 0), float2(27.17, 91.31))) * 43758.5);
++float b01 = frac(sin(dot(bi + float2(0, 1), float2(27.17, 91.31))) * 43758.5), b11 = frac(sin(dot(bi + float2(1, 1), float2(27.17, 91.31))) * 43758.5);
++float nb = lerp(lerp(b00, b10, bf.x), lerp(b01, b11, bf.x), bf.y);
++gap = lerp(gap, 0.65f + 0.35f * gap, brk);
++float rise = lerp(VC.g, saturate(VC.g * 2.2f), brk);
++float crest = exp(-pow((u - 0.16f - 0.05f * clump - 0.04f * brk) / (0.06f + 0.08f * clump + 0.08f * brk), 2.0f)) * rise;
++float lipLine = crest * gap * (0.4f + 0.45f * VC.r + 0.5f * clump + 0.6f * brk) * smoothstep(0.25f, 0.6f, nz + 0.35f * VC.r + 0.3f * brk)
++    * lerp(1.0f, 0.55f + 0.6f * nb, brk);
+ float foam = saturate(lipLine * 1.4f + crest * gap * 0.25f * nz + (1.0f - u) * 0.12f * VC.r * nz);
++float face = smoothstep(0.16f, 0.26f, u) * (1.0f - smoothstep(0.4f, 0.7f, u));
++foam = saturate(foam + 0.9f * brk * rise * face * smoothstep(0.45f, 0.85f, nb) * (0.5f + 0.5f * gap));
+ // A thin film of moving water, not a body: mostly the sky's reflection (Fresnel: clear from above, mirror-like at grazing
+ // angles, strongest along the curling top edge), a faint dark-water tint, gone where it meets the sea and soft at its root.
+ float fres = 0.04f + 0.96f * pow(1.0f - saturate(abs(dot(normalize(N), normalize(V)))), 5.0f);
+@@ -957,7 +979,8 @@ return lerp(float3(0.01f, 0.018f, 0.016f), float3(0.92f, 0.94f, 0.93f), foam);
+ 
+ def build_bow_wave():
+     """M_BowWave (docs/spray-hull): the bow wave's curl standing off each side of the bow, a lit translucent sheet of water
+-    with a foam crest (ASailboatPawn::UpdateBowWave builds the mesh on the waves each frame)."""
++    with a foam crest (ASailboatPawn::UpdateBowWave builds the mesh on the waves each frame). Breaking (bow wave 3,
++    docs/bow-wave/): 1 breaks the crest white at speed; the pawn sets it on its material instance, 0 is the old sheet."""
+     mat = new_material("M_BowWave")
+     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+     mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+@@ -968,7 +991,8 @@ def build_bow_wave():
+            "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 250),
+            "Time": node(mat, unreal.MaterialExpressionTime, -900, 400),
+            "N": node(mat, unreal.MaterialExpressionVertexNormalWS, -900, 500),
+-           "V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 600)}
++           "V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 600),
++           "Breaking": scalar(mat, "Breaking", 0.0, -900, 700)}
+     c = custom(mat, BOW_WAVE_CODE, list(ins.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 100,
+                extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("Opacity", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+     for name, n in ins.items():
+-- 
+2.56.1.windows.1
+
