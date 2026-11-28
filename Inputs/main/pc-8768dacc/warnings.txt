@@ -1,0 +1,37 @@
+SailingSim.Coast.ChartSymbolsMatchNoaaChart (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GalvestonBay.detail' error.
+SailingSim.Coast.GalvestonSwell (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GalvestonBay.detail' error.
+SailingSim.Coast.LongPassageStable (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GulfPassage.detail' error.
+SailingSim.Coast.MarseilleCassis (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/Marseille.detail' error.
+SailingSim.Fleet.Polar.Catalina22 (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Fleet.Polar.Catalina30 (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Fleet.Polar.Commonwealth (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Fleet.Polar.Corsair880 (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Fleet.Polar.Hobie16 (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Fleet.Polar.ILCA7 (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Fleet.Polar.J22 (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Fleet.Polar.Lagoon42 (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Fleet.Polar.Sunfish (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Fleet.Ship.Manoeuvres (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Geo.LakeData (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GalvestonBay.detail' error.
+SailingSim.Geo.SaveFallback (2): LogSailing: Save: unknown launch spot "gone" in ray-hubbard, using the first
+SailingSim.Lake.InIronsAtLaunch (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GalvestonBay.detail' error.
+SailingSim.Physics.DemoShoalGuard.Charts (2): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GalvestonBay.detail' error.
+SailingSim.Physics.DemoShoalGuard.Galveston (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GalvestonBay.detail' error.
+SailingSim.Physics.GaleTackTiming (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Physics.LaserPuffHandling (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Physics.OceanSpectrum (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GulfPassage.detail' error.
+SailingSim.Physics.SurfingFlow (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Physics.TackLookAhead (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Physics.TackTime (1): LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+SailingSim.Smoke.AsyncPhysicsMatchesSync (13): LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_Wind.S_Wind'
+SailingSim.Traffic.BusyBayNoCollisions (2): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GalvestonBay.detail' error.
+SailingSim.UI.Feedback.Jpeg (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Saved/Automation/Tmp/SailFeedbackJpeg/missing.png' error.
+SailingSim.UI.LoadingStill (20): LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/UI/Fonts/Besley-Bold.ttf
+SailingSim.Visual.J22HeroMesh (2): Canoe body volume 1.085 m^3 (physics 1.052) (outside J22Mesh's tolerance)
+SailingSim.Visual.TreeSpecies (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GalvestonBay.detail' error.
+SailingSim.World.Streaming.Sail (2): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/TexasCoast.height' error.
+SailingSim.World.Streaming.Windows (2): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/TexasCoast.height' error.
+SailingSim.World.FarLights (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/Marseille.detail' error.
+SailingSim.World.FarRing (3): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/GalvestonBay.detail' error.
+SailingSim.World.Haze (2): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/Marseille.detail' error.
+SailingSim.World.Skyline (1): LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr852-30b9ea2f/Content/TerrainData/Marseille.detail' error.
