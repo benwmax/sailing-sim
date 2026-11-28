@@ -1,0 +1,6 @@
+view,quality,avg_fps,p99_ms,gpu_ms,base_ms,lumen_ms,water_ms,clouds_fog_ms,niagara_ms,post_ms,other_ms,cloth_cpu_ms,water_cpu_ms
+beat15,Ultra,65.6,21.61,7.7,3,0.58,0.6,1.04,0.01,0.77,1.71,0.658,2.168
+storm,Ultra,68.8,21.13,7.98,2.95,0.65,0.6,1.78,0.01,1.03,0.95,0.64,4.551
+coast-day,Ultra,66.9,20.86,7.75,3.22,0.74,0.56,1.19,0.01,0.79,1.25,0.861,3.154
+coast-night,Ultra,73.3,19.25,7.31,3.17,0.94,0.49,1.04,0.01,0.76,0.9,0.788,2.993
+helm-eye,Ultra,71.1,18.39,7.38,3.11,0.89,0.38,0.88,0.01,0.83,1.28,0.816,1.982
