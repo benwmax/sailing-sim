@@ -1,0 +1,2 @@
+[2026.11.28-13.22.30:012][163]d3d12.UploadHeap.PoolAllocationStrategy = "0"      LastSetBy: SystemSettingsIni
+[2026.11.28-13.22.31:005][212]d3d12.UploadHeap.BigBlock.PoolSize = "33554432"      LastSetBy: Constructor
