@@ -261,7 +261,9 @@ class StationHull(Hull):
 
 
 _ST = CFG.get("hull_stations")
-HS = [StationHull(h, _ST) if (_ST and i == 0) else Hull(h) for i, h in enumerate(HULLS)]
+# Every hull BoatExport marks as drawn by the same sections (both of the Hobie 16's, docs/hobie16-10), each about its
+# own centre; the rest (amas, the C22's lone hull aside) keep the formula.
+HS = [StationHull(h, _ST) if (_ST and (i == 0 or h.get("stations"))) else Hull(h) for i, h in enumerate(HULLS)]
 MAIN = HS[0]
 
 

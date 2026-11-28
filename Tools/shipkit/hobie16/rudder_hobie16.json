@@ -43,7 +43,9 @@
   "taper_length_m": 0.61,
   "tip_round_m": 0.13,
   "note": "Class rule (rudders): at most 25.8 mm thick, tapering over 610 mm to 12.7 mm thick 51 mm from the tip. Hobie's forum quotes a chord of about 9 3/4 in (0.248 m) at most, at the head. The leading edge runs straight down, nearly plumb (2 deg aft: round 2's reviewers saw 5 deg as too much); the chord narrows to 0.14 m and the trailing edge sweeps forward into a long elliptical tip anchored 10% of the chord behind the leading edge (round 1's reviewers: a tapered blade, not a parallel paddle). balance is the share of the chord forward of the pivot line; the section is a symmetric NACA four-digit profile at the class thickness.",
-  "tip_anchor": 0.1
+  "tip_anchor": 0.1,
+  "kick_up_deg": 85.0,
+  "note_kick": "Kicked right up for the beach the blade swings aft about its pin until it lies nearly level behind the transom (refs.json's beach photo, by eye): 85 deg. Slice 9's physics table (export_physics_hobie16.py) turns the blade through it, so the bottom kicks it up instead of grounding her."
  },
  "tiller_arm": {
   "radius_m": 0.012,
