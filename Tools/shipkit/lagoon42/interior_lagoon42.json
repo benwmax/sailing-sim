@@ -1,0 +1,181 @@
+{
+ "about": "The Lagoon 42's saloon you can walk into, her rebuild's slice 9 (docs/lagoon42-10): the saloon's floor at the cockpit's level, the skirt round it up to the walls' feet, the dinette, the side sofa, the navigation desk and the galley, and in each hull the stairs down, the hull's floor, two bulkheads with their doorways, a berth forward and aft and a hanging locker. Laid out the way a cruising cat of her size is (Bean, Nov 25: 'look, never copy'): Lagoon's plans looked at by eye, nothing traced or measured off them; heights and widths chosen for people. Units: metres. Frame: the game's (X forward, Y starboard, Z up), Z 0 on the game's waterline; y given for the starboard side unless a side is named. interior_lagoon42.py turns these numbers into parts.",
+ "saloon": {
+  "front_x": 1.85,
+  "note": "The floor runs level from the aft bulkhead (the cockpit's sole runs on through the sliding door) to front_x, between the hulls' inboard topsides at its height, under the walls. Forward of it a plinth closes the space under the foredeck up to the front wall's foot. Over the hulls the decks stay where they are, 0.5 m over the floor: a ledge along each side that the sofas lean on and the galley backs onto, and the hulls' cabins have their headroom under it."
+ },
+ "dinette": {
+  "front": {
+   "x": [
+    1.35,
+    1.84
+   ],
+   "y": [
+    0.3,
+    1.75
+   ]
+  },
+  "side": {
+   "x": [
+    0.3,
+    1.35
+   ],
+   "y": [
+    1.42,
+    1.97
+   ]
+  },
+  "seat": 0.42,
+  "cushion": 0.1,
+  "back": [
+   0.11,
+   0.4
+  ],
+  "table": {
+   "x": [
+    0.5,
+    1.22
+   ],
+   "y": [
+    0.42,
+    1.3
+   ],
+   "top": 0.73,
+   "thick": 0.035,
+   "post": 0.045
+  },
+  "note": "An L of settees in the starboard forward corner: one along the front under the windows, one along the starboard ledge, cushions on wooden bases, backs leaning on the front plinth and the ledge; a table on a single post."
+ },
+ "sofa": {
+  "x": [
+   -0.95,
+   0.12
+  ],
+  "y": [
+   1.42,
+   1.97
+  ],
+  "note": "A sofa along the starboard ledge aft of the dinette, the same build as the settees."
+ },
+ "nav": {
+  "desk": {
+   "x": [
+    1.22,
+    1.84
+   ],
+   "y": [
+    -1.5,
+    -0.5
+   ],
+   "top": 0.76,
+   "thick": 0.03
+  },
+  "seat": {
+   "x": [
+    0.66,
+    1.04
+   ],
+   "y": [
+    -1.25,
+    -0.75
+   ]
+  },
+  "screen": [
+   0.3,
+   0.2
+  ],
+  "note": "The navigation desk in the port forward corner, facing forward: a cabinet under its outboard end, a chart plotter and a panel on its top, a bench seat behind it."
+ },
+ "galley": {
+  "x": [
+   -1.05,
+   0.85
+  ],
+  "y": [
+   -1.97,
+   -1.36
+  ],
+  "top": 0.88,
+  "slab": 0.035,
+  "sink": {
+   "x": -0.62,
+   "size": [
+    0.44,
+    0.36
+   ],
+   "depth": 0.18
+  },
+  "hob": {
+   "x": 0.25,
+   "size": [
+    0.5,
+    0.42
+   ]
+  },
+  "fridge": {
+   "x": [
+    -1.05,
+    -0.62
+   ],
+   "front": 0.82
+  },
+  "note": "The galley along the port ledge, its back against the ledge: base units with doors, a top with a sink aft and a two-burner hob forward with an oven under it, a fridge's door at the aft end. It stops 0.7 m short of the aft bulkhead, where the port stairs start."
+ },
+ "stairs": {
+  "landing_x": [
+   -1.73,
+   -1.25
+  ],
+  "y": [
+   2.14,
+   2.64
+  ],
+  "rise": 0.193,
+  "going": 0.235,
+  "treads": 6,
+  "tread": 0.035,
+  "rail_h": 0.88,
+  "note": "Down into each hull from the saloon's aft corner, going forward: a landing at the floor's level over the hull, six treads and a seventh rise to the hull's floor (seven rises of 0.193 m), stepping outboard as the hull narrows under them. The deck over them is cut back to the saloon's wall; the hull's side below the ledge stays between the floor and the stairs, with a hand rail on it."
+ },
+ "hull": {
+  "sole_z": -0.3,
+  "x": [
+   -3.95,
+   3.95
+  ],
+  "bulkheads_x": [
+   1.45,
+   -2.25
+  ],
+  "bulkhead_t": 0.025,
+  "door": {
+   "half_width": 0.29,
+   "top": 1.72
+  },
+  "berth_fwd": {
+   "x": [
+    2.1,
+    3.95
+   ],
+   "top": 0.38,
+   "mattress": 0.14
+  },
+  "berth_aft": {
+   "x": [
+    -3.95,
+    -2.85
+   ],
+   "top": 0.38,
+   "mattress": 0.14
+  },
+  "locker": {
+   "x": [
+    0.55,
+    1.35
+   ],
+   "y_in": 3.18,
+   "top": 1.42
+  },
+  "note": "Each hull below the saloon: a floor 0.3 m under the waterline (1.86 m under the deck), a bulkhead with a doorway forward and aft of the stairs, a berth in each cabin across the hull's width, and a hanging locker against the outboard side opposite the stairs' foot."
+ }
+}

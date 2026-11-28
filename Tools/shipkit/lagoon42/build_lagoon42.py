@@ -40,6 +40,14 @@ flat sail; UV1: the same over its foot and luff; UV2: metres from the leech and 
 SailCloth.h reads them). All are hidden but the boat at her mooring (sails_lagoon42.SHOWN); the mainsheet's four parts
 are their own object (L42_Mainsheet), hidden when a main is hoisted (which draws its own at its boom's angle).
 
+Slice 8 (docs/lagoon42-9) fits the deck hardware from hardware_lagoon42.py, one object per hardware_lagoon42.OBJECTS
+entry (the rails, coamings, deck gear, anchor, davits, deck lines and the swim ladder stowed and let down, the last
+hidden), the kit's fittings checked on their sockets as the rig's are.
+
+Slice 9 (docs/lagoon42-10) builds the saloon you can walk into from interior_lagoon42.py (L42_SaloonSole,
+L42_SaloonFurniture, L42_Galley, L42_HullStairs, L42_HullCabins): the floor at the cockpit's level in place of the
+placeholder lid, which is gone, and the stairs' openings cut through the hulls' decks and inboard sides.
+
 Writes <out>/lagoon42.blend, <out>/lagoon42_report.json (the shape loop's report: the canoe bodies' volume and centre
 of buoyancy beside the game's), <out>/hydrostatics.json and, from slice 6, <out>/Lagoon42_sockets.json (the rig's
 sockets in the game's frame and centimetres, for the size check's air draft and slice 13).
@@ -65,6 +73,7 @@ import appendages_lagoon42 as A  # noqa: E402
 import rig_lagoon42 as R  # noqa: E402
 import sails_lagoon42 as SL  # noqa: E402
 import hardware_lagoon42 as HWM  # noqa: E402
+import interior_lagoon42 as IM  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 OUT = ARGS[0]
@@ -82,7 +91,8 @@ SLOT_RGB = {"Topsides": (0.92, 0.92, 0.9), "Antifouling": (0.16, 0.17, 0.2), "Ca
             "Rope": (0.78, 0.79, 0.8), "ClothMain": (0.93, 0.92, 0.88), "ClothJib": (0.93, 0.92, 0.88),
             "ClothCode0": (0.9, 0.9, 0.87), "SailTape": (0.86, 0.85, 0.81), "SailPatch": (0.88, 0.87, 0.83),
             "SailUV": (0.13, 0.16, 0.24), "SailBag": (0.13, 0.16, 0.24), "Webbing": (0.1, 0.1, 0.11),
-            "Galvanised": (0.5, 0.52, 0.53)}
+            "Galvanised": (0.5, 0.52, 0.53), "Joinery": (0.62, 0.47, 0.32), "Upholstery": (0.55, 0.52, 0.47),
+            "Counter": (0.2, 0.2, 0.21), "Screen": (0.02, 0.05, 0.08), "Bulb": (1.0, 0.95, 0.85), "Linen": (0.9, 0.89, 0.86)}
 
 
 def clear_scene():
@@ -248,11 +258,6 @@ def build_bridgedeck():
     for f in bm.faces:
         f.smooth = len(f.verts) == 4
     to_object("L42_Bridgedeck", bm, ["Topsides"])
-
-    bm = bmesh.new()
-    grid_faces(bm, B.lid_rows(S.SAL["aft"][0]))
-    face_out(bm, bm.faces[:], (0.0, 0.0, 1.6), (0, 0, 1))
-    to_object("L42_BridgeLidPlaceholder", bm, ["Topsides"])
 
     bm = bmesh.new()
     sec = B.rounded_rect(B.CB["chord"], B.CB["depth"], B.CB["radius"])
@@ -754,6 +759,50 @@ def build_hardware():
     return tris, worst
 
 
+def build_interior():
+    """Slice 9's saloon you can walk into (interior_lagoon42.parts()), one object per interior_lagoon42.OBJECTS entry,
+    and the stairs' openings cut through the hulls' decks and inboard sides (interior_lagoon42.cuts(), both hulls).
+    Returns {name: triangles}."""
+    accs = {k: Part() for k in IM.OBJECTS}
+    for p in IM.parts():
+        mesh_part(accs[p["obj"]], p, who="interior")
+    tris = {}
+    for key, acc in accs.items():
+        ob = to_object(IM.OBJECTS[key], acc.bm, acc.mats)
+        ob["shown"] = True
+        tris[ob.name] = sum(len(pl.vertices) - 2 for pl in ob.data.polygons)
+    for name, x0, x1, y_hi, (z0, z1), walls in IM.cuts():
+        ob = bpy.data.objects[name]
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        for s in (1, -1):
+            planes = [((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0)), ((0, 0, z0), (0, 0, 1))]
+            for (xa, ya), (xb, yb) in walls:
+                planes.append(((xa, s * ya, 0), (-(yb - ya) * s, xb - xa, 0)))
+            for co, no in planes:
+                geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+                bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6, plane_co=bl(*co), plane_no=bl(*no))
+            gone = []
+            for f in bm.faces:
+                c = f.calc_center_median()
+                x, y, z = c.x, -c.y, c.z
+                if x0 < x < x1 and 1.5 < s * y < y_hi(x) and z0 < z < z1:
+                    gone.append(f)
+            bmesh.ops.delete(bm, geom=gone, context="FACES")
+        bm.to_mesh(ob.data)
+        bm.free()
+    name, xa, yh, zt = IM.door_cut()
+    ob = bpy.data.objects[name]
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    gone = [f for f in bm.faces if f.calc_center_median().x < xa and abs(f.calc_center_median().y) < yh
+            and f.calc_center_median().z < zt]
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    bm.to_mesh(ob.data)
+    bm.free()
+    return tris
+
+
 def write_sockets(path):
     """The rig's and the hardware's sockets in the game's sockets file shape (Unreal frame: X forward, Y starboard, Z up,
     centimetres)."""
@@ -884,6 +933,8 @@ def main():
     write_sockets(os.path.join(OUT, "Lagoon42_sockets.json"))
     sail_tris, sail_nums, sail_miss = build_sails()
     hw_tris, hw_miss = build_hardware()
+    in_tris = build_interior()
+    in_ok, in_lines = IM.checks(verbose=False)
     hw_ok, hw_lines = HWM.checks(verbose=False)
 
     h = H.hydrostatics()
@@ -916,6 +967,9 @@ def main():
               **sail_nums, "sail_kit_socket_miss_m": round(sail_miss, 4),
               "hardware_triangles": hw_tris, "hardware_triangles_total": sum(hw_tris.values()),
               "hardware_kit_socket_miss_m": round(hw_miss, 4), "hardware_checks": hw_lines, "hardware_checks_ok": hw_ok,
+              "interior_triangles": in_tris, "interior_triangles_total": sum(in_tris.values()),
+              "interior_checks": in_lines, "interior_checks_ok": in_ok,
+              "saloon_sole_z_m": IM.SOLE_Z, "hull_sole_z_m": IM.HU["sole_z"],
               "note": "canoe_volume_m3 is what lagoon42_check.py weighs: both hull meshes' volume under the game's "
                       "waterline (hull_volume_m3) plus the appendages' (appendage_volume_m3: the keels, rudders and "
                       "saildrives under the hulls' bottoms as slice 5 builds them, appendage_volume_built_m3, solved "
@@ -938,6 +992,7 @@ def main():
           f"{sail_nums['sail_triangles_total']:,} triangles in {len(sail_tris)} objects; kit sockets off by {sail_miss * 1000:.1f} mm")
     print(f"hardware: {sum(hw_tris.values()):,} triangles in {len(hw_tris)} objects; kit sockets off by {hw_miss * 1000:.1f} mm; "
           f"checks {'pass' if hw_ok else 'FAIL'}")
+    print(f"interior: {sum(in_tris.values()):,} triangles in {len(in_tris)} objects; checks {'pass' if in_ok else 'FAIL'}")
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "lagoon42.blend"))
 
 

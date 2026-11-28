@@ -11,9 +11,15 @@ With --slice (slice 1 on): <before dir> and <after dir> are render_set.py's outp
 build (the same fixed views, so they line up), <views dir> is render_lagoon42.py's. Writes the nine-view sheet.jpg
 from <after dir>, before_after.jpg (four of the fixed views, today's on the left) and views.jpg (the coloured views
 that <views dir> holds; from slice 3 the drone photo's camera cropped to the boat, from slice 4 the cockpit's views
-first, from slice 5 the appendages', from slice 6 the rig's close views, from slice 7 the sails', from slice 8 the hardware's), from slice 6 rig.jpg
+first, from slice 5 the appendages', from slice 6 the rig's close views, from slice 7 the sails', from slice 8 the hardware's, from slice 9 the saloon's and the hulls' inside), from slice 6 rig.jpg
 (the rig's whole views, rig_profile and rig_quarter, side by side at their own height) and from slice 7 sails.jpg (the
 sail states' whole views, SAILS).
+
+    python3 -I docs_lagoon42.py --walk <walk summary json> <docs jpg>
+
+(slice 9) draws walk_lagoon42.py's map, from its --summary json and the .npz beside it: each deck's plan (bow to the
+right, starboard down), grey where there is floor, coloured where a body can stand, the ways in red, the lamps in yellow
+and the helm's spot in black. Needs numpy too.
 """
 import os
 import sys
@@ -100,7 +106,8 @@ def slice_docs(before, after, views, out):
     if sails:
         labelled_grid([(os.path.join(views, n + ".png"), n.replace("_", " ")) for n in sails], 3, 600, 540,
                       os.path.join(out, "sails.jpg"))
-    names = ["hw_bow", "anchor", "windlass", "side_deck", "quarter_s", "code0_lead", "davits", "ladder_up",
+    names = ["saloon_fwd", "saloon_aft", "galley", "nav_desk", "stairs", "hull_fwd", "hull_aft",
+             "hw_bow", "anchor", "windlass", "side_deck", "quarter_s", "code0_lead", "davits", "ladder_up",
              "ladder_down", "roof_rails",
              "main_head", "main_luff", "main_tack", "jib_clew", "jib_furled", "lazy_bag", "bag_open", "code0_tack",
              "masthead", "spreaders", "gooseneck", "mast_base", "helm_winches", "furler", "traveller", "keel_profile",
@@ -112,7 +119,58 @@ def slice_docs(before, after, views, out):
                   os.path.join(out, "views.jpg"))
 
 
+WALK_COLOURS = {"Deck": (70, 130, 200), "Saloon": (220, 150, 60), "Below": (90, 170, 90)}
+
+
+def walk_plan(summary_path, out, px=4):
+    import json
+    import numpy as np
+    w = json.load(open(summary_path))
+    z = np.load(os.path.splitext(summary_path)[0] + ".npz")
+    xs, ys = z["xs"], z["ys"]
+    order = [d["name"] for d in w["decks"]]
+    cell = w["cell_m"]
+    f = font(18)
+    panels = []
+    for d in w["decks"]:
+        name = d["name"]
+        floor, stand = z[name + "_floor"], z[name + "_stand"]
+        a = np.full(floor.shape + (3,), 250, dtype=np.uint8)
+        a[np.isfinite(floor)] = (205, 205, 205)
+        a[stand] = WALK_COLOURS.get(name, (150, 150, 150))
+        im = Image.fromarray(a).resize((floor.shape[1] * px, floor.shape[0] * px), Image.NEAREST)
+        dr = ImageDraw.Draw(im)
+
+        def at(x, y):
+            return (x - xs[0]) / cell * px, (y - ys[0]) / cell * px
+
+        for way in w["ways"]:
+            if name in (order[way["upper"]], order[way["lower"]]):
+                ends = [at(*way["top"][:2]), at(*way["foot"][:2])]
+                dr.line([c for e in ends for c in e], fill=(200, 0, 0), width=3)
+                for u, v in ends:
+                    dr.ellipse([u - 5, v - 5, u + 5, v + 5], fill=(200, 0, 0))
+        for spot in w["spots"]:
+            if order[spot["deck"]] == name:
+                u, v = at(spot["x"], spot["y"])
+                dr.ellipse([u - 6, v - 6, u + 6, v + 6], outline=(0, 0, 0),
+                           fill=(0, 0, 0) if spot["name"] == "Helm" else (255, 220, 0))
+        dr.text((10, 8), f"{name}: {d['stand_m2']} m\u00b2 to stand on   (bow to the right, starboard down)",
+                fill=(0, 0, 0), font=f)
+        panels.append(im)
+    sheet = Image.new("RGB", (panels[0].width, sum(p.height for p in panels)), (255, 255, 255))
+    y = 0
+    for p in panels:
+        sheet.paste(p, (0, y))
+        y += p.height
+    sheet.thumbnail((1200, 2400))
+    sheet.save(out, quality=82)
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--walk":
+        walk_plan(*sys.argv[2:])
+        sys.exit(0)
     if len(sys.argv) == 6 and sys.argv[1] == "--slice":
         slice_docs(*sys.argv[2:])
     elif len(sys.argv) == 4:
