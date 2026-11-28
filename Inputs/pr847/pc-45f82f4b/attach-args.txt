@@ -1,0 +1,2 @@
+Packaged/Windows-pr847-45f82f4b/SailingSim.exe -SailingBench=40 -windowed -ResX=1920 -ResY=1080 -ForceRes -SailingQuality=Ultra -SailingNoGpuSlices -SailingWorld=Lake -SailingLaunch=1 -SailingDemo -SailingShowCrew=0 -SailingShot=pr847-attach-pr847
+Packaged/Windows-8768dacc/SailingSim.exe -SailingBench=40 -windowed -ResX=1920 -ResY=1080 -ForceRes -SailingQuality=Ultra -SailingNoGpuSlices -SailingWorld=Lake -SailingLaunch=1 -SailingDemo -SailingShowCrew=0 -SailingShot=pr847-attach-main
