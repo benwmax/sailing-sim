@@ -1,0 +1,1 @@
+Packaged/Windows-8768dacc/SailingSim.exe -SailingBench=7200 -SailingBenchTrace -windowed -ResX=3840 -ResY=2160 -ForceRes -SailingQuality=Ultra -SailingScreenPct=100 -SailingWorld=Lake -SailingLaunch=1 -SailingDemo -SailingHour=15 -SailingShowCrew=0 -SailingShot=soak2h-lake
