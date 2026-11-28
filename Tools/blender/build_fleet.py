@@ -65,7 +65,9 @@ SPECS = {
                        tiller=True, lifelines=True, outboard=True, spreader=0.62, winch_x=-1.05),
     "Catalina30": dict(paint=True, crown=0.06, cockpit=(-4.05, -1.32, 0.82, 0.5), cabin=(-1.32, 2.85, 0.92, 0.6), rig="masthead",
                        wheel=-3.45, dodger=True, lifelines=True, spreader=0.95, winch_x=-1.65),
-    "Hobie16": dict(paint=False, crown=0.12, rig="beachcat", beams=(0.55, -1.75), tiller=True),
+    # (the rebuilt Hobie 16, docs/hobie16-10: her drawn deck stands 11 mm over the physics sheer at the centreline, as
+    # CrewPose.cpp DeckCrown has it)
+    "Hobie16": dict(paint=False, crown=0.011, rig="beachcat", beams=(0.55, -1.75), tiller=True),
     "Corsair880": dict(paint=True, crown=0.05, cockpit=(-3.75, -0.95, 0.62, 0.45), cabin=(-0.95, 2.2, 0.62, 0.48), rig="tri",
                        akas=(1.55, -1.75), tiller=True, outboard=True, spreader=1.1, winch_x=-1.2, bowsprit=1.25),
     "Lagoon42": dict(paint=True, crown=0.04, rig="cruisingcat", bridgedeck=(-4.6, 4.3), spreader=1.6),
