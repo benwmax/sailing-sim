@@ -96,6 +96,8 @@ Still open from their notes: "the oxide on the track reads as an even speckle al
 long extrusion with the same groove all along, so its crevice is the same everywhere. A real one gathers oxide at the
 screws and the ends.
 
+**Bean accepted the alloy as it is on Nov 28: a known gap, with no more rounds before the release.**
+
 All rounds are in `reviews_moth.json` (`earlier`: `round9_alloy_new_look`, `round10_alloy_brighter_polish`,
 `round11_alloy_round9_polish`, `hull_ends`).
 
