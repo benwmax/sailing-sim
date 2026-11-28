@@ -1494,6 +1494,70 @@ bool FWaterWakeGridShipTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * docs/wake-diamond/ (Bean, Nov 28: "an odd diamond shape wake pattern around the frigate ... as if the wake is being doubled
+ * in front of the boat as well as behind"). The game's grid was 64 m on High and 38 m on Medium whatever the boat: the
+ * frigate's 55 m hull filled it end to end, her bow and stern in the sponge, and the periodic transform carried her waves
+ * round, so her wake showed ahead of her bow too. Sized by FWakeGrid::CellFor (at least 3.5 of her lengths), the water a
+ * few lengths ahead of her bow stays nearly flat while her Kelvin wake runs astern, on both tiers. A J/22 keeps the tier's grid.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWaterWakeGridAheadTest, "SailingSim.Visual.WakeGridAhead", WaterFlags)
+bool FWaterWakeGridAheadTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("A J/22 keeps High's 0.25 m cells"), FWakeGrid::CellFor(256, 0.25f, 6.7f), 0.25f);
+	TestEqual(TEXT("A J/22 keeps Medium's 0.3 m cells"), FWakeGrid::CellFor(128, 0.3f, 6.7f), 0.3f);
+	const FBoatConfig Config = FBoatConfig::Make(EBoatType::Commonwealth);
+	const FBoatModel Model(Config);
+	const Sailing::FHullShape& S = Config.Hulls[0];
+	const float Length = float(S.BowX - S.SternX);
+	struct FTier { const TCHAR* Name; int32 N; float Base; };
+	for (const FTier& Tier : { FTier{ TEXT("High"), 256, 0.25f }, FTier{ TEXT("Medium"), 128, 0.3f } })
+	{
+		FWakeGrid Grid;
+		Grid.Init(Tier.N, FWakeGrid::CellFor(Tier.N, Tier.Base, Length));
+		TestTrue(FString::Printf(TEXT("%s: the grid (%.0f m) spans 3.5 of her %.0f m"), Tier.Name, Tier.N * Grid.CellSize(), Length),
+			Tier.N * Grid.CellSize() >= 3.5f * Length - 0.01f);
+		const float Speed = 4.6f;   // 9 kn
+		FWakeGrid::FHull Hull;
+		Hull.Shape = &S;
+		Hull.CanoeDepth = float(Model.HullDepth());
+		Hull.Speed = Speed;
+		Hull.Position = FVector2D(0.0, 0.0);
+		TArray<FWakeGrid::FHull> Hulls = { Hull };
+		const float Dt = 1.f / 30.f;
+		for (int32 I = 0; I < 25 * 30; ++I)
+		{
+			Hulls[0].Position.X += Speed * Dt;
+			Grid.Follow(Hulls[0].Position);
+			Grid.Step(Dt, Hulls);
+		}
+		// The surface's spread 3 to 20 m ahead of her stem and 3 to 20 m astern of her transom, within 10 m of her centreline.
+		const int32 N = Grid.Size();
+		const TArray<float>& H = Grid.Heights();
+		double Sum[2] = { 0.0, 0.0 }, Sq[2] = { 0.0, 0.0 }, Num[2] = { 0.0, 0.0 };
+		for (int32 R = 0; R < N; ++R)
+		{
+			for (int32 C = 0; C < N; ++C)
+			{
+				const FVector2D P = Grid.Origin() + FVector2D((R + 0.5) * Grid.CellSize(), (C + 0.5) * Grid.CellSize()) - Hulls[0].Position;
+				if (FMath::Abs(P.Y) > 10.0) continue;
+				const int32 K = P.X > S.BowX + 3.0 && P.X < S.BowX + 20.0 ? 0 : P.X < S.SternX - 3.0 && P.X > S.SternX - 20.0 ? 1 : -1;
+				if (K < 0) continue;
+				const double V = H[R * N + C];
+				Sum[K] += V; Sq[K] += V * V; Num[K] += 1.0;
+			}
+		}
+		auto Spread = [&](int32 K) { return Num[K] > 0.0 ? FMath::Sqrt(FMath::Max(Sq[K] / Num[K] - FMath::Square(Sum[K] / Num[K]), 0.0)) : -1.0; };
+		const double Ahead = Spread(0), Astern = Spread(1);
+		AddInfo(FString::Printf(TEXT("%s, %.2f m cells, 9 kn: the surface's spread ahead of her %.3f m (%.0f cells), astern %.3f m (%.0f cells)"),
+			Tier.Name, Grid.CellSize(), Ahead, Num[0], Astern, Num[1]));
+		TestTrue(FString::Printf(TEXT("%s: the grid reaches 20 m ahead of her and astern"), Tier.Name), Num[0] > 10.0 && Num[1] > 10.0);
+		TestTrue(FString::Printf(TEXT("%s: her wake runs astern"), Tier.Name), Astern > 0.05);
+		TestTrue(FString::Printf(TEXT("%s: no wake ahead of her bow (under a third of astern's)"), Tier.Name), Ahead >= 0.0 && Ahead < Astern / 3.0);
+	}
+	return true;
+}
+
 // docs/lake-streaks/ (Bean, Nov 25: white streaks passing across the lake and stuttering): the slicks and windrows lie in
 // two fixed frames and cross-fade when the wind turns. A windrow laid along a frame that turned slid sideways by
 // distance x angle (1.7 m a kilometre from the club per tenth of a degree); fixed frames slide by nothing. The wind backs

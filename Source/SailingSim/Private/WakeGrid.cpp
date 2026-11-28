@@ -108,6 +108,14 @@ void FWakeGrid::Init(int32 InN, float InCell)
 	bPlaced = false;
 }
 
+float FWakeGrid::CellFor(int32 InN, float BaseCell, float HullLength)
+{
+	if (InN <= 0) return BaseCell;
+	// Rounded up to whole centimetres, so a hull's length gives the same cell every frame.
+	const float Wanted = FMath::CeilToFloat(100.f * kGridLengths * FMath::Max(HullLength, 0.f) / float(InN)) / 100.f;
+	return FMath::Max(BaseCell, Wanted);
+}
+
 void FWakeGrid::Follow(const FVector2D& Point)
 {
 	if (!IsValid()) return;
@@ -213,6 +221,11 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 					}
 				}
 			}
+			// docs/wake-diamond/: a hull that reaches the grid's edge (a ship passing a small boat's grid) presses fading out
+			// over the band inside the sponge instead of ending in a cliff at the edge, whose waves the periodic transform
+			// would start on the far side of the grid as well.
+			const int32 Edge = FMath::Min(FMath::Min(R, N - 1 - R), FMath::Min(C, N - 1 - C));
+			if (Edge < 2 * kSponge) D *= FMath::SmoothStep(float(kSponge), float(2 * kSponge), float(Edge));
 			Depth[R * N + C] = D;
 			Stir[R * N + C] = St;
 			NearStir[R * N + C] = Nr;

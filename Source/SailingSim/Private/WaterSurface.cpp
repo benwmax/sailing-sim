@@ -471,11 +471,13 @@ void AWaterSurface::CreateWaterMaterial()
 		}
 		// The wake grid: 38 m around the boat on Medium (128 cells of 0.3 m), 64 m on High (256 of 0.25 m).
 		// Graphics G8 Ultra showcase: 128 m (512 of 0.25 m), so a wake trails four boat lengths further before the grid's edge.
+		// docs/wake-diamond/: coarser for a long boat, so the grid spans 3.5 of her lengths (UpdateWakeGrid).
 		const int32 WakeN = bUltraDetail ? 512 : Tier >= 2 ? 256 : 128;
+		WakeBaseCell = Tier >= 2 ? 0.25f : 0.3f;
 		if (Wake.Size() != WakeN)
 		{
 			WaitForWorkers();
-			Wake.Init(WakeN, Tier >= 2 ? 0.25f : 0.3f);
+			Wake.Init(WakeN, WakeBaseCell);
 			// Bow wave 3: half floats (heights to a fraction of a millimetre, the fold to 1/2000): half the upload at 30 Hz.
 			WakeGridMap = MakeFloatMap(WakeN, WakeN, PF_FloatRGBA, false);
 		}
@@ -1455,6 +1457,29 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 
 	const FWaveField* Waves = GetWaves();
 	const double T = GetSimTime();
+
+	// docs/wake-diamond/ (Bean, Nov 28): the grid spans several of the player's boat lengths (the frigate's 55 m hull filled
+	// High's 64 m and overran Medium's 38 m, and her waves wrapped round to draw her wake ahead of her bow). The player's
+	// boat is the hull at BoatPos; a new length (a boat change) starts the grid afresh at the cell it needs. No step is
+	// pending here, so the grid is the game thread's.
+	// -SailingClassicWakeGrid: the tier's grid whatever the boat, as before (compares).
+	static SailingArgs::FCachedFlag ClassicWakeGridArg(TEXT("SailingClassicWakeGrid"));
+	if (!ClassicWakeGridArg.Get())
+	{
+		float PlayerLength = 0.f, Nearest = 5.f;
+		for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It)
+		{
+			if (It->bGhost) continue;
+			const Vec3 O = It->GetBoatModel().OriginPosition();
+			const float Dist = float(FVector2D::Distance(FVector2D(O.X, O.Y), BoatPos));
+			if (Dist >= Nearest) continue;
+			Nearest = Dist;
+			PlayerLength = 0.f;
+			for (const FHullShape& S : It->GetBoatModel().GetConfig().Hulls) PlayerLength = FMath::Max(PlayerLength, float(S.BowX - S.SternX));
+		}
+		const float Cell = FWakeGrid::CellFor(Wake.Size(), WakeBaseCell, PlayerLength);
+		if (!FMath::IsNearlyEqual(Cell, Wake.CellSize(), 1e-4f)) Wake.Init(Wake.Size(), Cell);
+	}
 	const float Reach = 0.75f * Wake.Size() * Wake.CellSize();
 
 	// Every hull in range: the player's and the AI sailboats (their physics hulls, heeled and heaved on the waves) and
