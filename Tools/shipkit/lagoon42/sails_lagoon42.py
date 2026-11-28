@@ -42,6 +42,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bridgedeck_lagoon42 as B  # noqa: E402
+import hardware_lagoon42 as HWL  # noqa: E402
 import hull_lagoon42 as H  # noqa: E402
 import rig_lagoon42 as R  # noqa: E402
 import saloon_lagoon42 as S  # noqa: E402
@@ -1395,29 +1396,74 @@ def code0_fittings(T, Hd, tip, drum0):
     return P
 
 
-def quarter_block_parts(clew_pt, slack=0.0):
-    """The Code 0's sheet from its clew aft to a block on a padeye on the port quarter's deck, and a short tail on
-    forward (slice 8 leads it to a winch). slack sags the sheet (furled)."""
-    qx, qy = C0["quarter_block"]
-    hb = H.half_beam(qx)
-    zd = S.deck_z(qx, (qy + H.HULL_Y) / hb)
-    P = [p_block((qx, qy, zd + 0.004), (1, 0, 0), (0, 1, 0), (0, 0, 1), (0.06, 0.04, 0.008), "Stainless", 0.01),
-         p_torus((qx, qy, zd + 0.02), (1, 0, 0), 0.012, 0.004)]
-    head = np.array([qx, qy, zd + 0.03])
-    fwd = np.array([qx + 0.8, qy + 0.12, zd + 0.02])
+def code0_furled_via():
+    """A furled Code 0's slack sheet's lead: from the clew (high by the forestay) out over the port bow pulpit's top rail
+    and aft lying on the outside of the top guard wire, sagging between the stanchions, to the quarter's block. (Slice
+    7's straight lead from the clew to the quarter ran through the saloon.)"""
+    feet = HWL.stanchions(-1)
+    fa, ff, _, _ = HWL.pulpit_feet(-1)
+    _, _, ztop = HWL.pulpit(-1)
+    r = R.HL["rope"]["sheet"] / 2
+    out = 0.0127 + r + 0.004
+    via = [np.array((ff[0], ff[1] - out, ztop + 0.004)), np.array((fa[0], fa[1] - out, ztop - 0.004))]
+    prev = via[-1]
+    for f in feet:
+        e = np.array(HWL.stanchion_eyes(f)[0])
+        here = e + np.array([0.0, -out, -0.006])
+        mid = (prev + here) / 2 + np.array([0.0, -0.01, -0.09 * min(1.0, np.linalg.norm(here - prev) / 1.6)])
+        via += [mid, here]
+        prev = here
+    return via
+
+
+def code0_sheet_line(clew_pt, slack=0.0, via=None):
+    """The Code 0's sheet's centreline from its clew aft, outside the guard wires (through the points via, if given),
+    round a block on the padeye on the port coaming (slice 8, hardware_lagoon42.code0_padeye: slice 7 had the block on a
+    deck that isn't there aft of the landing's riser), then forward and in to the port quarter winch, three turns: (the
+    block's kit part, the points, the tail's points into the port quarter's rope bag). slack sags the last run."""
+    eye, w, tail_fn, wraps = HWL.code0_lead()
+    lead_in = [clew_pt] + list(via or [])
+    clew_pt = lead_in[-1]
+    head = np.array(eye) + np.array([0.0, 0.0, 0.012])
     rs = R.HL["rope"]["sheet"] / 2
-    u_in, u_out = unit(clew_pt - head), unit(fwd - head)
+    k = R.KIT_SIZE[("Block40", "57")]
+    drum = np.array(w["origin"]) + np.array([0.0, 0.0, 0.075 * HWL.winch_k()])
+    u_in, u_out = unit(clew_pt - head), unit(drum - head)
     pull = unit(u_in + u_out)
     axle = unit(np.cross(u_in, u_out))
     blk = p_kit("Block40", head, np.cross(axle, -pull), -pull, light=0.1, size="57")
-    P.append(blk)
     C = np.array(blk["expect"]["Axle"])
-    k = R.KIT_SIZE[("Block40", "57")]
-    arc = [np.array(q) for q in R.wrap(tup(clew_pt), tup(C), tup(axle), 0.02 * k + rs - 0.002, tup(fwd))]
+    arc = [np.array(q) for q in R.wrap(tup(clew_pt), tup(C), tup(axle), 0.02 * k + rs - 0.002, tup(drum))]
     n = 16
     run = [clew_pt + (arc[0] - clew_pt) * (j / n) - np.array([0.0, 0.0, slack * 4 * (j / n) * (1 - j / n)]) for j in range(n)]
-    P.append(p_rope(run + arc + [fwd, fwd + np.array([0.35, 0.03, 0.0])], rs, "Rope", 8))
-    return P
+    wr, tail0 = wraps(w, tup(arc[-1]), rs)
+    return blk, lead_in[:-1] + run + arc + [np.array(q) for q in wr[1:]], tail_fn(tail0, rs)
+
+
+def quarter_block_parts(clew_pt, slack=0.0, via=None):
+    """The Code 0's sheet (code0_sheet_line) as parts: its block, the sheet, the tail."""
+    blk, pts, tail = code0_sheet_line(clew_pt, slack, via)
+    rs = R.HL["rope"]["sheet"] / 2
+    return [blk, p_rope(pts, rs, "Rope", 8), p_rope(tail, rs, "Rope", 6)]
+
+
+def code0_sheet_gap(clew_pt, slack=0.0, via=None):
+    """The least gap (m, surface to surface) between the Code 0's sheet from clew_pt and the guard rails: the port
+    stanchions and aft post, the guard wires."""
+    _, pts, _ = code0_sheet_line(clew_pt, slack, via)
+    rs = R.HL["rope"]["sheet"] / 2
+    pts = [tuple(p) for p in pts[:len(via or []) + 17]]   # from the clew to the block (the lead to the winch is inside)
+    feet = HWL.stanchions(-1)
+    rails = [[f, HWL.add(f, (0, 0, HWL.STANCHION_H))] for f in feet]
+    _, eyes, _ = HWL.pulpit(-1)
+    wires = [[eyes[k]] + [HWL.stanchion_eyes(f)[k] for f in feet] for k in (0, 1)]
+    best = float("inf")
+    dense = HWL.densify(pts, 0.02)
+    for seg in rails:
+        best = min(best, HWL.poly_dist(dense, seg) - 0.0127 - rs)
+    for wv in wires:
+        best = min(best, HWL.poly_dist(dense, wv) - HWL.HW["rails"]["wire"] / 2 - rs)
+    return best
 
 
 def code0_set_parts(sh):
@@ -1444,7 +1490,7 @@ def code0_furled_parts():
     sag = code0_sag(T, Hd, 0.25)
     P, cring = roll_parts(sh, lambda u: T + (Hd - T) * u + sag(u), C0["cable_d"] / 2 + 0.006, CL["laminate_mm"])
     P += code0_fittings(T, Hd, tip, drum0)
-    P += quarter_block_parts(cring, slack=0.35)
+    P += quarter_block_parts(cring, slack=0.04, via=code0_furled_via())
     return P
 
 
@@ -1538,6 +1584,25 @@ def main():
         print(f"  {name:10s} sharpest bend {k * 100:4.1f} cm  {'ok' if k <= KINK else 'FAIL'}")
         if k > KINK:
             fails.append(name + " crease")
+    ring_, cc = ring_at(sh["Code0Set"], sh["Code0Set"].nu, 0, sh["Code0Set"].nu - 2, 2, 0.04, 0.026, 0.0065)
+    g = code0_sheet_gap(cc)
+    print(f"  Code0Set   sheet outside the guard rails: least gap {g * 100:.1f} cm {'ok' if g >= 0.02 else 'FAIL'}")
+    if g < 0.02:
+        fails.append("Code0 sheet")
+    T0, Hd0, C0_, _, _ = code0_corners()
+    shf = headsail_sheet("Code0Furled", T0, Hd0, C0_, C0, nu=24, nv=48)
+    sg = code0_sag(T0, Hd0, 0.25)
+    _, cring = roll_parts(shf, lambda u: T0 + (Hd0 - T0) * u + sg(u), C0["cable_d"] / 2 + 0.006, CL["laminate_mm"])
+    via = code0_furled_via()
+    g = code0_sheet_gap(cring, 0.04, via)
+    _, fpts, _ = code0_sheet_line(cring, 0.04, via)
+    roof = min((p[2] - S.roof_top_z(p[1]) for p in fpts if abs(p[1]) < S.ROOF["half_width"] and
+                S.ROOF["aft_x"] < p[0] < S.ROOF["front_x"]), default=1.0)
+    ok = g >= 0.0 and roof > 0
+    print(f"  Code0Furl  sheet over the pulpit and outside the guard wires: least gap {g * 100:.1f} cm, "
+          f"{'clear of the roof' if roof > 0 else 'THROUGH THE ROOF'} {'ok' if ok else 'FAIL'}")
+    if not ok:
+        fails.append("Code0 furled sheet")
     for st in ("MainSet", "MainReach", "MainRun", "MainReefed"):
         g = bag_inside_gap(sh[st])
         print(f"  {st:10s} foot inside the open bag: least gap to its sides {g * 100:.1f} cm {'ok' if g > 0 else 'FAIL'}")

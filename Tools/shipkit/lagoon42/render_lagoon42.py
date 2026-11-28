@@ -48,6 +48,17 @@ main's angle and the boom-amidships mainsheet hidden under a hoisted main:
   lazy_bag        Moored, from aft and to starboard above the roof: the bag zipped over the flaked main, the jacks
   bag_open        Reefed, from aft above the roof: the open bag with the reef's bunt in it
   code0_tack      Reach, close on the bowsprit's end: the Code 0's drum, its line, the tack and the anti-torsion cable
+Slice 8's (docs/lagoon42-9) show the deck hardware, at her mooring unless named:
+  hw_bow          off her starboard bow: the bow pulpit, the bow cleat, the anchor in its roller, the furling line's lead
+  anchor          close on the roller from ahead and to starboard: the roller, the chain, the anchor's shank and fluke
+  windlass        from above the foredeck: the windlass and the chain over the nose onto the centre beam
+  side_deck       along the starboard side deck from outboard: the stanchions, guard wires and the furling line's leads
+  quarter_s       the starboard quarter from over the landing: the winch, the clutch, the rope bag, the step, the cleat
+  code0_lead      Reach, the port quarter: the Code 0's sheet outside the rails to its block and on to the winch
+  davits          from astern: the davit arms under the hard top, their tackles and the falls to the posts' cleats
+  ladder_up       the starboard scoop from astern: the swim ladder folded on the platform
+  ladder_down     the same, the ladder let down (L42_SwimLadder_Down, hidden otherwise)
+  roof_rails      the roof from forward and to starboard: the grab rails
 The older views show the boat at her mooring.
 Cycles on the CPU, as render_set.py. Frame: Blender's (X forward, Y to port, Z up).
 """
@@ -70,7 +81,7 @@ sc = bpy.context.scene
 LOOKS = {"Topsides": ((0.86, 0.86, 0.84), 0.35), "Antifouling": ((0.05, 0.055, 0.07), 0.6),
          "CabinWindow": ((0.02, 0.025, 0.03), 0.08), "Teak": ((0.45, 0.30, 0.17), 0.7),
          "Trampoline": ((0.05, 0.05, 0.055), 0.8), "Spar": ((0.6, 0.61, 0.63), 0.3),
-         "Cushion": ((0.62, 0.6, 0.56), 0.9), "Keel": ((0.13, 0.135, 0.15), 0.7), "Stainless": ((0.7, 0.71, 0.73), 0.2),
+         "Cushion": ((0.62, 0.6, 0.56), 0.9), "Keel": ((0.13, 0.135, 0.15), 0.7), "Stainless": ((0.7, 0.71, 0.73), 0.2), "Galvanised": ((0.42, 0.43, 0.44), 0.55),
          "Aluminium": ((0.55, 0.56, 0.57), 0.5), "Rubber": ((0.015, 0.015, 0.018), 0.9),
          "CastBronze": ((0.6, 0.4, 0.2), 0.3), "PaintedAluminium": ((0.85, 0.85, 0.84), 0.3),
          "WhitePlastic": ((0.88, 0.88, 0.86), 0.4), "BlackPlastic": ((0.03, 0.03, 0.035), 0.5),
@@ -205,12 +216,25 @@ VIEWS.update({   # slice 7's sail views
     "bag_open": ((-8.2, -2.6, 7.8), (-3.4, 0.35, 5.0), 30, True),
     "code0_tack": ((8.7, -1.7, 2.7), (6.7, 0.0, 1.9), 40, True),
 })
-STATE = {"sails_beat": "Beat", "sails_profile": "Beat", "sails_lee": "Beat", "sails_reach": "Reach", "sails_run": "Run",
+VIEWS.update({   # slice 8's hardware views
+    "hw_bow": ((8.6, -4.4, 3.3), (5.9, -1.5, 1.6), 30, True),
+    "anchor": ((7.9, -1.4, 1.95), (6.4, -0.2, 1.35), 38, True),
+    "windlass": ((4.4, -1.1, 2.7), (3.5, 0.0, 1.55), 32, True),
+    "side_deck": ((3.4, -4.7, 2.7), (-2.5, -3.5, 1.6), 30, True),
+    "quarter_s": ((-6.0, -2.3, 2.8), (-4.1, -3.45, 1.5), 28, True),
+    "code0_lead": ((-6.7, 1.9, 3.1), (-4.6, 3.55, 1.6), 26, True),
+    "davits": ((-9.2, -0.6, 2.7), (-5.3, 0.0, 2.35), 30, True),
+    "ladder_up": ((-8.0, -3.7, 1.5), (-6.2, -2.9, 0.5), 32, True),
+    "ladder_down": ((-8.0, -3.7, 1.5), (-6.2, -2.9, 0.2), 32, True),
+    "roof_rails": ((3.6, -4.6, 5.6), (0.6, -1.6, 3.3), 30, True),
+})
+STATE = {"code0_lead": "Reach", "sails_beat": "Beat", "sails_profile": "Beat", "sails_lee": "Beat", "sails_reach": "Reach", "sails_run": "Run",
          "sails_reefed": "Reefed", "main_head": "Beat", "main_luff": "Beat", "main_tack": "Beat", "jib_clew": "Beat",
          "jib_furled": "Moored", "lazy_bag": "Moored", "bag_open": "Reefed", "code0_tack": "Reach"}
 ASPECT = {"rig_profile": 1.3, "rig_quarter": 1.0, "sails_profile": 1.3, "sails_beat": 0.9, "sails_lee": 0.9,
           "sails_reach": 0.9, "sails_run": 0.9, "sails_reefed": 0.9}   # a view's height over its width (else 0.6)
-HIDE = {"plan": ["L42_Roof"]}   # a view's objects left out of its render
+HIDE = {"plan": ["L42_Roof"], "ladder_down": ["L42_SwimLadder_Stowed"]}   # a view's objects left out of its render
+SHOW = {"ladder_down": ["L42_SwimLadder_Down"]}   # a view's hidden (shown=False) objects drawn in it
 SAIL_STATES = json.loads(sc.get("l42_sail_states", "{}"))
 STATE_BOOM = json.loads(sc.get("l42_state_boom_deg", "{}"))
 SWUNG = [o for o in sc.objects if o.name == "L42_Boom" or o.name.startswith("L42_LazyBag_")]   # origins at the pin
@@ -233,7 +257,8 @@ for name, (loc, tgt, lens, show_sea) in VIEWS.items():
             if is_sail(o):
                 o.hide_render = o.name not in shown if SAIL_STATES else not o.get("shown", False)
             else:
-                o.hide_render = o.name in HIDE.get(name, ()) or (o.name == "L42_Mainsheet" and main_up)
+                o.hide_render = (o.name in HIDE.get(name, ()) or (o.name == "L42_Mainsheet" and main_up)
+                                 or (o.get("shown", True) is False and o.name not in SHOW.get(name, ())))
     for o in SWUNG:
         o.rotation_euler = (0.0, 0.0, -math.radians(STATE_BOOM.get(state, 0.0)))
     sc.render.resolution_y = int(RES * ASPECT.get(name, 0.6))

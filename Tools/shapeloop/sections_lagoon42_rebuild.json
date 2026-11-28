@@ -4,7 +4,7 @@
  "build_args": "blender -b --factory-startup -P build_lagoon42.py -- <out dir>: reads <out>/lagoon42.blend",
  "hull_object": "L42_Hull",
  "report": "lagoon42_report.json",
- "note": "The Lagoon 42's rebuild (docs/lagoon42-2 on). Slice 1 builds the two hull shells, their sugar-scoop treads and risers (L42_Hull) and the outboard hull windows (L42_HullWindows); slice 2 (docs/lagoon42-3) the bridge deck with its nose and foredeck (L42_Bridgedeck), the crossbeam and centre beam (L42_Crossbeam), the bowsprit (L42_Bowsprit) and the trampolines (L42_Trampolines), with a flat lid over the bridge deck aft of the foredeck (L42_BridgeLidPlaceholder, section 'placeholder', not budgeted; from slice 4 only inside the saloon, until slice 9 builds its floor); slice 3 (docs/lagoon42-4) each hull's deck with its toe rail (L42_Deck) and hatches (L42_Hatches), the saloon's walls and windows (L42_Saloon) and the roof over the saloon and cockpit (L42_Roof), section 'coachroof'; slice 4 (docs/lagoon42-5) the cockpit (L42_Cockpit: sole, benches, table, posts, raised helm), section 'cockpit'; slice 5 (docs/lagoon42-6) the keels, saildrives and propellers (L42_Keels, L42_Saildrives, L42_Prop_S/P), section 'keels', and the rudders (L42_Rudder_S/P, one mesh at each stock's pivot), section 'rudder'; slice 6 (docs/lagoon42-7) the mast (L42_Mast, origin at its heel), the boom (L42_Boom, origin at the gooseneck's pin), the standing rigging's wire (L42_Wires), its fittings and the running rigging's hardware (L42_RigFittings) and the lines (L42_Running), section 'rig' (with, from slice 7, the mainsheet's four parts, L42_Mainsheet); slice 7 (docs/lagoon42-8) the sails in every state, the lazy bag open and zipped (L42_Sail_*, L42_LazyBag_*: all built, so all counted), section 'sails'. Later slices add their parts here (fittings, saloon: the size card's budget_triangles.sections). Rules as in sections_j22.json: an entry ending in '_' or '*' is a name prefix, any other an exact name; unmatched is 'other'.",
+ "note": "The Lagoon 42's rebuild (docs/lagoon42-2 on). Slice 1 builds the two hull shells, their sugar-scoop treads and risers (L42_Hull) and the outboard hull windows (L42_HullWindows); slice 2 (docs/lagoon42-3) the bridge deck with its nose and foredeck (L42_Bridgedeck), the crossbeam and centre beam (L42_Crossbeam), the bowsprit (L42_Bowsprit) and the trampolines (L42_Trampolines), with a flat lid over the bridge deck aft of the foredeck (L42_BridgeLidPlaceholder, section 'placeholder', not budgeted; from slice 4 only inside the saloon, until slice 9 builds its floor); slice 3 (docs/lagoon42-4) each hull's deck with its toe rail (L42_Deck) and hatches (L42_Hatches), the saloon's walls and windows (L42_Saloon) and the roof over the saloon and cockpit (L42_Roof), section 'coachroof'; slice 4 (docs/lagoon42-5) the cockpit (L42_Cockpit: sole, benches, table, posts, raised helm), section 'cockpit'; slice 5 (docs/lagoon42-6) the keels, saildrives and propellers (L42_Keels, L42_Saildrives, L42_Prop_S/P), section 'keels', and the rudders (L42_Rudder_S/P, one mesh at each stock's pivot), section 'rudder'; slice 6 (docs/lagoon42-7) the mast (L42_Mast, origin at its heel), the boom (L42_Boom, origin at the gooseneck's pin), the standing rigging's wire (L42_Wires), its fittings and the running rigging's hardware (L42_RigFittings) and the lines (L42_Running), section 'rig' (with, from slice 7, the mainsheet's four parts, L42_Mainsheet); slice 7 (docs/lagoon42-8) the sails in every state, the lazy bag open and zipped (L42_Sail_*, L42_LazyBag_*: all built, so all counted), section 'sails'; slice 8 (docs/lagoon42-9) the deck hardware: the guard rails and grab rails (L42_Rails), the quarters' wall caps (L42_Coamings), the cleats, fills, quarter winches, steps, drains and lids (L42_DeckGear), the windlass, chain, roller and anchor (L42_Anchor), the davits (L42_Davits), the furling line and rope bags (L42_DeckLines) and the swim ladder stowed and let down (L42_SwimLadder_*: both counted), section 'fittings'. Later slices add their parts here (saloon: the size card's budget_triangles.sections). Rules as in sections_j22.json: an entry ending in '_' or '*' is a name prefix, any other an exact name; unmatched is 'other'.",
  "sections": {
   "hull": {
    "objects": [
@@ -193,12 +193,60 @@
     "code0_furled_parts",
     "code0_fittings",
     "quarter_block_parts",
-    "objects"
+    "objects",
+    "code0_sheet_line",
+    "code0_furled_via"
    ],
    "borders": [
     "rig",
     "coachroof",
     "bridgedeck"
+   ]
+  },
+  "fittings": {
+   "objects": [
+    "L42_Rails",
+    "L42_Coamings",
+    "L42_DeckGear",
+    "L42_Anchor",
+    "L42_Davits",
+    "L42_DeckLines",
+    "L42_SwimLadder_"
+   ],
+   "owns": [
+    "build_hardware",
+    "rails_parts",
+    "pulpit",
+    "grab_rails",
+    "coaming_parts",
+    "gear_parts",
+    "cleats",
+    "quarter_winch",
+    "clutch",
+    "code0_padeye",
+    "steps_parts",
+    "sole_parts",
+    "anchor_all",
+    "windlass_parts",
+    "roller_parts",
+    "anchor_parts",
+    "chain_link",
+    "davit_parts",
+    "ladder",
+    "lines_parts",
+    "jib_furl_parts",
+    "rope_bag",
+    "bag_tail",
+    "fairlead_on",
+    "lead_block"
+   ],
+   "borders": [
+    "hull",
+    "coachroof",
+    "cockpit",
+    "bridgedeck",
+    "rig",
+    "sails"
    ]
   }
  },

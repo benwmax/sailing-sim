@@ -64,6 +64,7 @@ import cockpit_lagoon42 as C  # noqa: E402
 import appendages_lagoon42 as A  # noqa: E402
 import rig_lagoon42 as R  # noqa: E402
 import sails_lagoon42 as SL  # noqa: E402
+import hardware_lagoon42 as HWM  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 OUT = ARGS[0]
@@ -80,7 +81,8 @@ SLOT_RGB = {"Topsides": (0.92, 0.92, 0.9), "Antifouling": (0.16, 0.17, 0.2), "Ca
             "CarbonMatte": (0.05, 0.05, 0.055), "Graphics": (0.45, 0.015, 0.02), "RedPlastic": (0.7, 0.05, 0.04),
             "Rope": (0.78, 0.79, 0.8), "ClothMain": (0.93, 0.92, 0.88), "ClothJib": (0.93, 0.92, 0.88),
             "ClothCode0": (0.9, 0.9, 0.87), "SailTape": (0.86, 0.85, 0.81), "SailPatch": (0.88, 0.87, 0.83),
-            "SailUV": (0.13, 0.16, 0.24), "SailBag": (0.13, 0.16, 0.24), "Webbing": (0.1, 0.1, 0.11)}
+            "SailUV": (0.13, 0.16, 0.24), "SailBag": (0.13, 0.16, 0.24), "Webbing": (0.1, 0.1, 0.11),
+            "Galvanised": (0.5, 0.52, 0.53)}
 
 
 def clear_scene():
@@ -732,9 +734,31 @@ def build_sails():
     return tris, nums, worst
 
 
+def build_hardware():
+    """Slice 8's deck hardware (hardware_lagoon42.parts()), one object per hardware_lagoon42.OBJECTS entry, at the boat's
+    origin; hidden unless the boat at her mooring shows it (HIDDEN: the swim ladder let down). Returns ({name:
+    triangles}, the worst kit socket miss)."""
+    accs = {k: Part() for k in HWM.OBJECTS}
+    worst = 0.0
+    for p in HWM.parts():
+        worst = max(worst, mesh_part(accs[p["obj"]], p, who="hardware"))
+    tris = {}
+    for key, acc in accs.items():
+        name = HWM.OBJECTS[key]
+        ob = to_object(name, acc.bm, acc.mats)
+        hidden = name in HWM.HIDDEN
+        ob["shown"] = not hidden
+        ob.hide_render = hidden
+        ob.hide_viewport = hidden
+        tris[name] = sum(len(pl.vertices) - 2 for pl in ob.data.polygons)
+    return tris, worst
+
+
 def write_sockets(path):
-    """The rig's sockets in the game's sockets file shape (Unreal frame: X forward, Y starboard, Z up, centimetres)."""
+    """The rig's and the hardware's sockets in the game's sockets file shape (Unreal frame: X forward, Y starboard, Z up,
+    centimetres)."""
     so, origins = R.sockets()
+    so.update(HWM.sockets())
     cm = lambda p: [round(c * 100.0, 2) for c in p]
     json.dump({"sockets": {k: cm(p) for k, (p, _) in sorted(so.items())},
                "owner": {k: o for k, (_, o) in sorted(so.items())},
@@ -859,6 +883,8 @@ def main():
     kit_miss = build_rig()
     write_sockets(os.path.join(OUT, "Lagoon42_sockets.json"))
     sail_tris, sail_nums, sail_miss = build_sails()
+    hw_tris, hw_miss = build_hardware()
+    hw_ok, hw_lines = HWM.checks(verbose=False)
 
     h = H.hydrostatics()
     mesh_v = mesh_volume_below(hull)
@@ -888,6 +914,8 @@ def main():
                       for k, v in R.numbers().items()},
               "rig_kit_socket_miss_m": round(kit_miss, 4),
               **sail_nums, "sail_kit_socket_miss_m": round(sail_miss, 4),
+              "hardware_triangles": hw_tris, "hardware_triangles_total": sum(hw_tris.values()),
+              "hardware_kit_socket_miss_m": round(hw_miss, 4), "hardware_checks": hw_lines, "hardware_checks_ok": hw_ok,
               "note": "canoe_volume_m3 is what lagoon42_check.py weighs: both hull meshes' volume under the game's "
                       "waterline (hull_volume_m3) plus the appendages' (appendage_volume_m3: the keels, rudders and "
                       "saildrives under the hulls' bottoms as slice 5 builds them, appendage_volume_built_m3, solved "
@@ -908,6 +936,8 @@ def main():
           f"LWL {h['lwl']:.3f} m, one hull's BWL {h['beam_wl_one_hull']:.3f} m, load sink {sink:.3f} m, hull triangles {tris}")
     print(f"sails: main {sail_nums['main_area_m2']} m^2, jib {sail_nums['jib_area_m2']}, Code 0 {sail_nums['code0_area_m2']}; "
           f"{sail_nums['sail_triangles_total']:,} triangles in {len(sail_tris)} objects; kit sockets off by {sail_miss * 1000:.1f} mm")
+    print(f"hardware: {sum(hw_tris.values()):,} triangles in {len(hw_tris)} objects; kit sockets off by {hw_miss * 1000:.1f} mm; "
+          f"checks {'pass' if hw_ok else 'FAIL'}")
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "lagoon42.blend"))
 
 
