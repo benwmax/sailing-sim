@@ -21,7 +21,7 @@ real MetaHumans folder counted before and after (541 files, unchanged); then `gi
 | worktree | ss-fix-wt\main-8ae5a0b1, main-580e5270, pr845-b7b07fc2, main-20f03152 | 39.11 |
 | tester-unzip | ss-fix\Artifacts\tester-unzip, tester-unzip-8b8c786a | 42.70 |
 
-D: free after: **1039.8 GB** (722 before; Bean freed the ~595 GB outside D:\dev himself earlier).
+D: free after: **1039.8 GB** (722 before; Bean freed the ~595 GB outside D:\dev earlier).
 
 ## Kept
 
