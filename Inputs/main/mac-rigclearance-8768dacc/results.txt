@@ -1,0 +1,43 @@
+8768dacc RigClearance run 1: 1 passed, 0 failed, 1 total
+8768dacc RigClearance run 2: 1 passed, 0 failed, 1 total
+8768dacc SheetClearance run 1: 1 passed, 0 failed, 1 total
+8768dacc SheetClearance run 2: 1 passed, 0 failed, 1 total
+2479e9cf RigClearance run 1: 1 passed, 0 failed, 1 total
+2479e9cf RigClearance run 2: 1 passed, 0 failed, 1 total
+2479e9cf SheetClearance run 1: 1 passed, 0 failed, 1 total
+2479e9cf SheetClearance run 2: 1 passed, 0 failed, 1 total
+wt-frigate: Content/Crew 24 files, 57 MB; MetaHumans dir: ; HEAD 32d8ff29
+wt-frigate: git lfs status: 0 entries; pointer files left: 7
+main-checkout: Content/Crew 568 files, 1384 MB; MetaHumans dir: d; HEAD 13cb19e9
+main-checkout: git lfs status: 0 entries; pointer files left: 7
+wt-code: Content/Crew 568 files, 1384 MB; MetaHumans dir: l -> /Users/ben/myProjects/sailing-sim/Content/Crew/MetaHumans; HEAD 8768dacc
+wt-code: git lfs status: 0 entries; pointer files left: 7
+diff main-checkout vs wt-frigate: 584 lines
+  1,20c1,20
+  < 7617 ./Fabric/MI_Crew_CapCloth.uasset
+  < 7617 ./Fabric/MI_Crew_PFDShell.uasset
+  < 7597 ./Fabric/MI_Crew_Polo.uasset
+  < 7612 ./Fabric/MI_Crew_PoloRib.uasset
+  < 7638 ./Fabric/MI_Crew_ShoeLeather.uasset
+  < 7607 ./Fabric/MI_Crew_Shorts.uasset
+  < 7612 ./Fabric/MI_Crew_Webbing.uasset
+  < 27329 ./Fabric/M_CrewFabric.uasset
+  < 2500919 ./Fabric/T_Fabric036_C.uasset
+  < 10247132 ./Fabric/T_Fabric036_N.uasset
+  < 2661143 ./Fabric/T_Fabric036_R.uasset
+diff main-checkout vs wt-code: 40 lines
+  1,20c1,20
+  < 7617 ./Fabric/MI_Crew_CapCloth.uasset
+  < 7617 ./Fabric/MI_Crew_PFDShell.uasset
+  < 7597 ./Fabric/MI_Crew_Polo.uasset
+  < 7612 ./Fabric/MI_Crew_PoloRib.uasset
+  < 7638 ./Fabric/MI_Crew_ShoeLeather.uasset
+  < 7607 ./Fabric/MI_Crew_Shorts.uasset
+  < 7612 ./Fabric/MI_Crew_Webbing.uasset
+  < 27329 ./Fabric/M_CrewFabric.uasset
+  < 2500919 ./Fabric/T_Fabric036_C.uasset
+  < 10247132 ./Fabric/T_Fabric036_N.uasset
+  < 2661143 ./Fabric/T_Fabric036_R.uasset
+  wt-frigate log: LogAutomationController: Display: Successfully wrote html results file!
+  wt-frigate log: LogAutomationController: Error: Test Completed. Result={Fail} Name={SheetClearance} Path={SailingSim.Visual.SheetClearance}
+  wt-frigate log: LogAutomationController: Warning: LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_Wind.S_Wind' [log] 
