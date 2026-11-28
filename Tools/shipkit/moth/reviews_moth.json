@@ -1537,6 +1537,238 @@
     "r8-2": "white oxide on the oldest two reads as blotchy paint-like smears across flat faces, not packed into crevices and screws",
     "r8-3": "white flecks spread evenly over the whole socket face, not gathered in the crevices or round the screws"
    }
+  },
+  "round9_alloy_new_look": {
+   "about": "Nov 28 (docs/moth-12): the alloy sheet alone at round 7's 1 m view, with the new look: oxide only in deep crevices (none on the kept boat), polish only with real care (care cubed), the polish at roughness 0.13. Shuffle seed 15. Two of three pass (L0/L1 swapped, neighbours); the third read the kept boat as first scratches.",
+   "key": {
+    "A": "L4",
+    "B": "L3",
+    "C": "L1",
+    "D": "L2",
+    "E": "L0"
+   },
+   "reviewers": {
+    "r9-1": {
+     "ladder": {
+      "alloy": {
+       "A": "L4",
+       "B": "L1",
+       "C": "L0",
+       "D": "L2",
+       "E": "L3"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    },
+    "r9-2": {
+     "ladder": {
+      "alloy": {
+       "A": "L4",
+       "B": "L3",
+       "C": "L0",
+       "D": "L2",
+       "E": "L1"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    },
+    "r9-3": {
+     "ladder": {
+      "alloy": {
+       "A": "L4",
+       "B": "L3",
+       "C": "L0",
+       "D": "L2",
+       "E": "L1"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    }
+   },
+   "least_real": {
+    "r9-1": "A's track and plate have an even all-over speckle, not oxide gathered in crevices and round screws",
+    "r9-2": "A's oxide is an even speckle along the plate edges rather than white crust gathered in crevices and round screws",
+    "r9-3": "A's neglect reads as dark blotchy mottling, with no visible white oxide in crevices or round screws"
+   }
+  },
+  "round10_alloy_brighter_polish": {
+   "about": "Nov 28: round 9's look with the crevice mask sampled 48/64 times (8 made the even speckle) and the kept boat's polish brighter and glossier (rough 0.07, colour toward 222). Shuffle seed 16. Fails for all three (the first by a smaller reviewer model, not counted against the others): new and polished swapped, first scratches and club wear swapped. The brighter polish was taken out again.",
+   "key": {
+    "A": "L0",
+    "B": "L3",
+    "C": "L2",
+    "D": "L1",
+    "E": "L4"
+   },
+   "reviewers": {
+    "r10-1": {
+     "ladder": {
+      "alloy": {
+       "A": "L2",
+       "B": "L1",
+       "C": "L3",
+       "D": "L0",
+       "E": "L4"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    },
+    "r10-2": {
+     "ladder": {
+      "alloy": {
+       "A": "L3",
+       "B": "L0",
+       "C": "L1",
+       "D": "L2",
+       "E": "L4"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    },
+    "r10-3": {
+     "ladder": {
+      "alloy": {
+       "A": "L3",
+       "B": "L0",
+       "C": "L1",
+       "D": "L2",
+       "E": "L4"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    }
+   },
+   "least_real": {
+    "r10-1": "step plate and socket look like smooth uniform plastic-like grey; wear reads as flat texture, not real scratches",
+    "r10-2": "the step plate and block read as smooth grey-silver plastic, with little anisotropic sheen or crisp edge wear",
+    "r10-3": "wear looks too uniform and smooth at this scale; the L4 oxide reads as speckle, not crevice deposits"
+   }
+  },
+  "round11_alloy_round9_polish": {
+   "about": "Nov 28: round 9's polish with round 10's finer crevice mask. Shuffle seed 17. Fails for all three: new, first scratches and the kept boat swapped among themselves; the neglected boat right every time. Rounds 9 to 11 together: L4 right 9 of 9, L2 5 of 9, L0, L1 and L3 no better than chance at 1 m.",
+   "key": {
+    "A": "L3",
+    "B": "L1",
+    "C": "L0",
+    "D": "L2",
+    "E": "L4"
+   },
+   "reviewers": {
+    "r11-1": {
+     "ladder": {
+      "alloy": {
+       "A": "L0",
+       "B": "L3",
+       "C": "L1",
+       "D": "L2",
+       "E": "L4"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    },
+    "r11-2": {
+     "ladder": {
+      "alloy": {
+       "A": "L2",
+       "B": "L3",
+       "C": "L0",
+       "D": "L1",
+       "E": "L4"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    },
+    "r11-3": {
+     "ladder": {
+      "alloy": {
+       "A": "L0",
+       "B": "L1",
+       "C": "L3",
+       "D": "L2",
+       "E": "L4"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    }
+   },
+   "least_real": {
+    "r11-1": "the oxide on E is a flat, even grey speckle, not white powder packed into the crevices and round the screws",
+    "r11-2": "the oxide on E reads as an even speckle along the track, not white crust packed into crevices and round screws",
+    "r11-3": "the oxide on E's track is an even speckle along its length, not built up in the crevices and round the screws"
+   }
+  },
+  "hull_ends": {
+   "about": "Nov 28 (docs/moth-12): the hull's two ends, clay renders (bow from ahead, side front, close; transom from below, stern quarter, plan) of two hulls beside six CC BY/PD moth photos, order shuffled per reviewer. Scores 1-6 (6 = like the photos).",
+   "round1": {
+    "compared": "slice 7 vs transom 0.18 m across, bow V power 0.6",
+    "bow": "same 3 of 3",
+    "stern": "new better 2 of 3, same 1"
+   },
+   "round2": {
+    "compared": "slice 7 vs round 1 + plumb forefoot (0.055 m rise) + knife V in the last fifth (power 1.2) + shallower transom (rise 0.095)",
+    "reviewers": {
+     "r2-1": {
+      "bow": "same 2/2",
+      "stern": "new 3 vs 2"
+     },
+     "r2-2": {
+      "bow": "new 4 vs 3",
+      "stern": "new 4 vs 3"
+     },
+     "r2-3": {
+      "bow": "same 3/3",
+      "stern": "new 4 vs 3"
+     }
+    },
+    "still_wrong": {
+     "r2-1": "bow a tall, blunt slab-sided wedge with a rounded forefoot",
+     "r2-2": "bow a flat vertical slab with a square forefoot; transom deep and boxy",
+     "r2-3": "bow a deep flat-sided slab with a rounded forefoot"
+    },
+    "kept": true
+   },
+   "round3": {
+    "compared": "round 2 vs flare (V from x 0.67, power 1.5, deck edge 0.12/0.075 at x 1.2/1.45)",
+    "reviewers": {
+     "r3-1": {
+      "bow": "same 3/3",
+      "stern": "same 3/3"
+     },
+     "r3-2": {
+      "bow": "same 3/3",
+      "stern": "same 3/3"
+     },
+     "r3-3": {
+      "bow": "same 3/3",
+      "stern": "same 3/3"
+     }
+    },
+    "still_wrong": {
+     "r3-1": "bow topsides flat vertical slabs meeting a blunt stem",
+     "r3-2": "bow topsides a deep, flat slab panel; stem blunt",
+     "r3-3": "bow topsides tall flat slab panels meeting at a blunt edge"
+    },
+    "kept": false,
+    "why": "no reviewer saw a difference, and it trimmed her 1.3 deg down by the head (0.8 kept)"
+   }
   }
  }
 }

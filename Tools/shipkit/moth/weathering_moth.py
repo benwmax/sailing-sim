@@ -110,8 +110,9 @@ def amounts(surface, kind, age, care):
         return {"fade": sat(0.7 * math.sqrt(rd) + 0.6 * rt), "fuzz": sat(0.8 * math.sqrt(rd) + 0.3 * rt),
                 "grime": rd, "mildew": ramp(rd, 0.5, 0.9)}
     if surface == "alloy":
-        polish = 0.7 * care * sat(age / 3.0)
-        return {"dull": sat(0.6 * first + 0.6 * t) * (1.0 - 0.5 * polish),
+        polish = 0.7 * care ** 3 * sat(age / 3.0)              # a kept boat's fittings polished: only with real care
+        return {"dull": sat(0.6 * first + 0.6 * t) * (1.0 - 0.8 * polish),
+                "polish": polish,                                 # glossier and paler than new (rounds 3-8: kept read as new)
                 "scratch": sat(1.3 * first + 0.2 * t),            # edges knocked through to bright metal
                 "hairlines": sat(1.1 * t),                        # years of use: fine scratches over the faces
                 "fade": sat(1.2 * t),                             # the anodising fades in the sun
@@ -612,24 +613,25 @@ def alloy(lk, kind):
     T = w.term
     obj = w.obj()
     r, g, b, fd = detail(lk, "Metal", obj)
+    po = T("polish")
     col = w.scale(w.rgb(_lin(ANODISE)), w.add(0.92, w.mul(r, 0.12, fd)))
-    col = w.mix(col, (184, 184, 182), w.mul(T("fade"), 0.45))   # faded anodising: greyer and flat (round 4: paler read as new)
-    col = w.mix(col, (96, 96, 96), w.mul(T("dull"), 0.65))        # neglected: a dull dark grey
-    col = w.mix(col, GRIME, w.mul(T("grime"), w.add(0.25, w.mul(w.crevice(0.03, 0.2, 0.6), 0.5))))   # most in the joints
-    rough = w.add(0.32, w.mul(g, 0.1, fd), w.mul(T("dull"), 0.3), w.mul(T("fade"), 0.25))
+    col = w.mix(col, (200, 200, 198), w.mul(T("fade"), 0.5))      # faded anodising: the tint gone, paler and flat
+    col = w.mix(col, (92, 92, 92), w.mul(T("dull"), 0.7))         # neglected: a dull dark grey
+    cj = w.crevice(0.02, 0.3, 0.7, samples=48)                      # the joints, the socket's foot, round fasteners
+    col = w.mix(col, GRIME, w.mul(T("grime"), w.add(0.2, w.mul(cj, 0.6))))   # most in the joints
+    rough = w.add(0.34, w.mul(g, 0.1, fd), w.mul(T("dull"), 0.35), w.mul(T("fade"), 0.06))
+    rough = w.lerp(rough, 0.13, po)                                 # polished: a near-mirror sheen, unlike new satin
     hl = w.smooth(w.m("ABSOLUTE", w.m("SUBTRACT", w.noise(obj, 0.02, 57.0, detail=1, stretch=(4.0, 0.15, 0.4)), 0.5)),
-                  0.01, 0.0)                                          # hairline scratches on the faces
+                  0.01, 0.0)                                          # hairline scratches on the faces: in the sheen,
     hl = w.mul(hl, w.patches(obj, 0.05, w.mul(T("hairlines"), 0.9), seed=58.0, soft=0.2), T("hairlines"))
-    col = w.mix(col, (240, 240, 242), w.mul(hl, 0.75))
+    col = w.mix(col, (226, 226, 228), w.mul(hl, 0.18))              # barely in the colour (round 8 read white flecks)
+    rough = w.lerp(rough, w.add(rough, 0.15), hl)
     edge = w.edge(0.005)
     scr = w.mul(edge, w.patches(obj, 0.01, w.mul(T("scratch"), 0.7), seed=51.0, soft=0.05))
-    col = w.mix(col, (246, 246, 248), w.mul(scr, 0.95))
+    col = w.mix(col, (246, 246, 248), w.mul(scr, 0.95))             # edges knocked through to bright metal
     rough = w.lerp(rough, 0.12, scr)
-    cr = w.crevice(0.012, 0.2, 0.6)
-    ox = w.mul(T("oxide"), w.sat(w.mul(cr, 2.5)))                   # white powder in the joints and round fasteners
-    pit = w.val(0.0)            # (pitting specks read as glitter or granite to every reviewer: none)
-    film = w.mul(T("oxide"), 0.12, w.add(0.7, w.mul(w.blot(obj, 0.15, 53.0, detail=1), 0.3)))   # a thin soft bloom
-    ox = w.sat(w.add(ox, pit, film))
+    deep = w.crevice(0.015, 0.45, 0.8, samples=64)                  # oxide packed only where water stands: the deepest
+    ox = w.mul(T("oxide"), w.sat(w.mul(w.m("SUBTRACT", deep, 0.25), 2.2)))   # joints (round 8: no film on the faces)
     col = w.mix(col, OXIDE, ox)
     lk.metal = w.m("SUBTRACT", 1.0, ox)
     lk.rough = w.lerp(rough, 0.9, ox)

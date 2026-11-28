@@ -66,7 +66,7 @@
    "closest_camera_note": "the wand's head and the mainsheet's ratchet",
    "pattern_mm": {"brushing": [0.05, 0.3], "scratch": [3, 30], "oxide_spot": [1, 8]},
    "maps": ["Metal"],
-   "levels": {"L0": "satin silver anodising", "L1": "the first scratches on the edges", "L2": "dull and faded, edges scratched to bright metal", "L3": "polished but the anodising faded", "L4": "dull grey with white aluminium oxide in the crevices and round the screws"},
+   "levels": {"L0": "even satin silver anodising, a soft sheen", "L1": "the first scratches on the edges", "L2": "dull and faded, edges scratched to bright metal", "L3": "polished to a bright, near-mirror sheen, the anodising's colour faded", "L4": "dull grey with white aluminium oxide in the crevices and round the screws"},
    "refs": []
   },
   "grip": {

@@ -75,7 +75,11 @@ def power(x):
     u = (x - TRANSOM_X) / (STEM_X - TRANSOM_X)
     if u < 0.5:
         return SEC["power_aft"] + (SEC["power_mid"] - SEC["power_aft"]) * smooth(u / 0.5)
-    return SEC["power_mid"] + (SEC["power_bow"] - SEC["power_mid"]) * smooth((u - 0.5) / 0.5)
+    p = SEC["power_mid"] + (SEC["power_bow"] - SEC["power_mid"]) * smooth((u - 0.5) / 0.5)
+    u0 = SEC.get("stem_from_u", 1.0)              # the last stretch to the stem: a knife V (power over 1, a little hollow)
+    if u > u0:
+        p += (SEC["power_stem"] - p) * smooth((u - u0) / (1.0 - u0))
+    return p
 
 
 def raw_section(x, n=24):
