@@ -1,7 +1,10 @@
 # Saves of the three worktrees with local work (PC, Nov 28 2026)
 
-On Bean's "save and remove, but make sure you do not lose anything valuable there" (relayed by the coordinator, 22:20 UTC).
-**Saved and verified; the worktrees are NOT removed yet.** The removal waits for Bean's own words in the thread.
+On Bean's "save and remove, but make sure you do not lose anything valuable there" (22:20 UTC).
+**Saved and verified, then removed** (after Bean's words reached the PC): the crew junction unlinked first (the real
+MetaHumans folder still 541 files), `git worktree remove --force`, `git worktree prune`. Freed 29.5 GB (fw 0.48, phase3
+11.83, pr842 17.23); D: 1069.1 GB free. Worktrees left: pr852-30b9ea2f, friday-2479e9cf. The branch `pc/allow-firewall`
+(bb0014a7) is still in the repo.
 
 | Worktree | What was there | Where it went |
 |---|---|---|
