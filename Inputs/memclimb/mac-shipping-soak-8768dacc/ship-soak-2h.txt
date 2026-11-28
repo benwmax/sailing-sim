@@ -1,0 +1,5 @@
+(b) can't end by 07:25: waiting for 11:00 (06:14:11)
+(b) Shipping soak from 11:00:13
+(b) 
+(b) footprint_mb slope 0.0 MB/min over 40 min (11264 -> 11264)
+(b) resident_mb slope 5.0 MB/min over 40 min (3209 -> 3387)
