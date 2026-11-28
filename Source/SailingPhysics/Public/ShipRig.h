@@ -20,6 +20,7 @@ namespace Sailing
 	constexpr int kMaxRigSquare = 12;     // FBoatState's square sails (kMaxSquareSails)
 	constexpr int kMaxRigRows = 40;
 	constexpr int kMaxRigHoistRows = 8;
+	constexpr int kMaxRigReefs = 4;
 
 	/** What turns a spar: a square sail's yard angle (its own, or the one it braces with), the main boom, or nothing. */
 	enum class ERigSparDrive : uint8_t { Square, Boom, Fixed };
@@ -64,6 +65,12 @@ namespace Sailing
 		double SetBraceLo, SetBraceHi; // deg: its yard's limits with this sail set (0, 0 = the spar's)
 		int NumSetEase;
 		FRigRow SetEase[kMaxRigRows];
+		// The set sail's shape (a square sail's: docs/ship-rig, "The set sail's shape").
+		int SheetsTo = -1;            // the spar whose yardarms its clews are sheeted to (-1: the ship's side, a course)
+		Vec3 ClewLocal;               // its starboard clew at rest in its yard's frame (X forward, Y starboard, Z its axis), m
+		double DepthM = 0.0;          // head to foot, m
+		int NumReefs = 0;
+		double Reefs[kMaxRigReefs] = {}; // each reef band's share of the depth, from the head
 	};
 
 	struct SAILINGPHYSICS_API FShipRigData
@@ -116,6 +123,8 @@ namespace Sailing
 		double BoomAngle = 0.0;                 // rad, + = boom to starboard
 		double MainOut = 1.0, JibOut = 1.0, StaysailOut = 1.0;
 		int MainSide = 1, JibSide = 1, StaysailSide = 1; // the side the sail lies on (+1 starboard: the port tack)
+		int SquareReef[kMaxRigSquare] = {};     // reefs taken in (FBoatControls::SquareReef)
+		bool bSquareBacked[kMaxRigSquare] = {}; // the wind on its fore side (the physics' strip flow Backed)
 	};
 
 	/**
@@ -131,6 +140,12 @@ namespace Sailing
 		static constexpr double SetFrom = 0.5;
 		/** A sail asked furled shows furled from this little out (and, for a yard that lowers, once it is down). */
 		static constexpr double FurledUnder = 0.02;
+		/** Seconds for a set sail to come aback (or fill again): its belly turned through flat to the other side. */
+		static constexpr double AbackSeconds = 2.5;
+		/** A sail aback lies against its mast and rigging: its belly this share of the drawing sail's, on the aft side. */
+		static constexpr double AbackBelly = 0.35;
+		/** Seconds to take in (or shake out) a course's reef band; a topsail's follows its yard coming down. */
+		static constexpr double ReefSeconds = 20.0;
 
 		void Reset(const FShipRigData& Rig);
 		void Update(const FShipRigData& Rig, const FShipRigInput& In, double Dt);
@@ -144,6 +159,19 @@ namespace Sailing
 		FRigMotion SparMotion(const FShipRigData& Rig, int Spar) const;
 		/** Where a sail's object is drawn from its rest: its spar's motion after the mirror when mirrored. */
 		FRigMotion SailMotion(const FShipRigData& Rig, int Sail) const;
+		/** Where a sail's Set object is drawn: SailMotion, and for a square sail its shape (docs/ship-rig): aback, its belly
+		 *  scaled through flat to the aft side; reefed, a course shortened from the head and a topsail's yard lowered by the
+		 *  reef's depth; and its foot drawn to the yard its clews sheet to (shortened or stretched to it, the foot swung
+		 *  forward or aft and sideways about the head). A rotation and a scale along the ship's axes, so the game's
+		 *  component transform holds it exactly (no shear). */
+		FRigMotion SetMotion(const FShipRigData& Rig, int Sail) const;
+		/** 0 drawing .. 1 aback (moving at AbackSeconds). */
+		double GetAback(int Sail) const { return Aback[Sail]; }
+		/** The share of the depth reefed away (a course: moving at ReefSeconds; a topsail: its yard's target). */
+		double GetReef(int Sail) const { return Reef[Sail]; }
+		/** Where the set sail's clews are drawn (ship frame, starboard and port), and where they belong: its sheet yard's
+		 *  arms as that yard is posed (a course: the clews as drawn). For the tests and the docs. */
+		void SetClews(const FShipRigData& Rig, int Sail, Vec3& OutDrawn, Vec3& OutDrawnPort, Vec3& OutWant, Vec3& OutWantPort) const;
 
 	private:
 		double Hoist[kMaxRigSpars] = {};
@@ -151,5 +179,7 @@ namespace Sailing
 		double Ease[kMaxRigSpars] = {};
 		ESailShown Shown[kMaxRigSails] = {};
 		bool bMirrored[kMaxRigSails] = {};
+		double Aback[kMaxRigSails] = {};
+		double Reef[kMaxRigSails] = {};
 	};
 }

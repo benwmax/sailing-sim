@@ -2972,6 +2972,10 @@ void ASailboatPawn::UpdatePhotoPointer()
 
 bool ASailboatPawn::CrewShown() const
 {
+	// A square-rigged ship (the frigate Commonwealth) draws no crew at all, whatever Settings > Show crew or
+	// -SailingShowCrew says, and on AI ships and the ghost too (Bean, Nov 28 2026: "the frigate can not have crew ... not
+	// needed for mvp"). Her watch's figures are still built and placed (the cockpit eye reads the helm's head), only never drawn.
+	if (Boat.GetConfig().HasSquareRig()) return false;
 	return bTrafficBoat || bGhost || USailingSettings::Get()->IsShowCrew();
 }
 
@@ -2980,7 +2984,7 @@ void ASailboatPawn::UpdateCrewShown()
 	// Hide, never delete: the figures keep sailing the boat (the physics' crew weight, hiking, trim and stations never
 	// read them), so switching back mid-sail just draws them again. Hidden, the helm stays posed (the cockpit view and the
 	// onboard capture camera read its head bone) while the others skip their animation; crew falls stand down.
-	if (bTrafficBoat || bGhost) return;
+	if ((bTrafficBoat || bGhost) && !Boat.GetConfig().HasSquareRig()) return;   // (an AI ship or ghost frigate hides hers too)
 	const bool bShow = CrewShown() && !bPhotoHidCrew;
 	USkeletalMeshComponent* Signature = Crew.Num() > 0 ? Crew.Last().Get() : nullptr;
 	if (bShow == bCrewShownApplied && Signature == CrewShownFor.Get()) return;
