@@ -33,6 +33,7 @@ namespace Sailing
 		case EBoatType::Maxi: return "Maxi 100";
 		case EBoatType::Bluebonnet: return "Bluebonnet";
 		case EBoatType::Commonwealth: return "Commonwealth";
+		case EBoatType::Moth: return "Lacewing 11";
 		default: return "Boat";
 		}
 	}
@@ -573,6 +574,8 @@ namespace Sailing
 	void FBoatModel::Reset(double X, double Y, double Heading, double Speed)
 	{
 		FoilLag.clear(); // docs/foil-lag/: the lags start again from the flow she meets
+		LiftingVent.clear(); // docs/moth-physics/: attached, the linkage at the wand's set point
+		FlapAngle = Config.Wand.FlapAtSetDeg * kDegToRad;
 		const int Reef = State.Reef;
 		State = FBoatState();
 		State.Reef = Reef;
@@ -585,6 +588,15 @@ namespace Sailing
 		bColumnMeanFresh = true;
 		// A square rig starts with every sail drawing and the yards square (the controls set them from the first step).
 		for (int I = 0; I < int(Config.Square.Sails.size()) && I < kMaxSquareSails; ++I) State.SquareOut[I] = 1.0;
+	}
+
+	void FBoatModel::ResetFlying(double X, double Y, double Heading, double Speed)
+	{
+		Reset(X, Y, Heading, Speed);
+		if (!Config.HasLiftingFoils() || !Config.Wand.Has()) return;
+		// The wand's pivot a Length x cos(set) over the water: the body origin that far less the pivot's own height.
+		State.Position.Z += Config.Wand.Length * std::cos(Config.Wand.SetAngleDeg * kDegToRad) - Config.Wand.Pivot.Z;
+		Telemetry.WandDeg = Config.Wand.SetAngleDeg;
 	}
 
 	Vec3 FBoatModel::PointVelocityWorld(const Vec3& BodyPoint) const
@@ -1075,6 +1087,18 @@ namespace Sailing
 					const double Wet = Immersion(P);
 					if (bRudder) RudderWet = std::max(RudderWet, Wet);
 					if (Wet <= 0.0) continue;
+					if (C.HasLiftingFoils() && Wet < 1.0)
+					{
+						// docs/moth-physics/: a foiler's struts pierce the surface. Their side force acts on the wet part (the middle
+						// of what is under the water, not of the whole strut), and the spray sheet thrown off where they cut the
+						// surface costs 0.24 of q on the thickness squared (Hoerner, Fluid-Dynamic Drag, 10-13; t/c 0.12).
+						const double Span = F.Span();
+						P.Center.Z -= 0.5 * Span * (1.0 - Wet);
+						const Vec3 Through = Q.Unrotate(PointVelocityThroughWater(P.Center));
+						const double Thick = 0.12 * P.Chord;
+						const double Spray = 0.5 * kWaterDensity * Through.X * std::fabs(Through.X) * 0.24 * Thick * Thick;
+						AddBodyForce(Vec3(-Spray, 0.0, 0.0), P.Center + Vec3(0.0, 0.0, 0.5 * Span * Wet));
+					}
 					if (bOrbitalFlow && C.WaveFoilInertiaScale != 0.0)
 					{
 						// docs/foil-inertia/: the waves' inertia on the foil (Morison's inertia term). The water accelerating past
@@ -1153,6 +1177,9 @@ namespace Sailing
 				}
 			}
 		}
+
+		// docs/moth-physics/: the lifting foils at the struts' feet, the wand and its flap.
+		if (C.HasLiftingFoils()) ComputeLiftingFoils(Dt, Controls, Waves, ForceBody, TorqueBody);
 
 		// Sails and windage.
 		ComputeSails(Dt, Controls, Wind, ForceBody, TorqueBody);
@@ -1592,6 +1619,9 @@ namespace Sailing
 				T.bFlyingHull = HullVolume[0] < 0.02 * DesignVolume;
 			}
 		}
+		// A foiler flies once her hull is clear of the water (docs/moth-physics/).
+		T.bFoiling = C.HasLiftingFoils() && HullVolume[0] < 0.02 * std::max(DesignHullVolume.empty() ? DesignVolume : DesignHullVolume[0], 1e-6)
+			&& Q.Tilt() < 60.0 * kDegToRad;
 		// Lying on her side or turned turtle (the heel alone reads near zero upside down).
 		State.CapsizedTime = Q.Tilt() > CapsizeTiltRad ? State.CapsizedTime + Dt : 0.0;
 		T.bCapsized = State.CapsizedTime > 2.0;
@@ -1604,6 +1634,86 @@ namespace Sailing
 		if (CrewWind.LengthXY() > 0.5 && std::fabs(CrewAwa) > 15.0 * kDegToRad && std::fabs(CrewAwa) < 165.0 * kDegToRad && HeelAbs < 45.0 * kDegToRad)
 		{
 			State.WindwardSide = CrewAwa > 0.0 ? 1 : -1;
+		}
+	}
+
+	void FBoatModel::ComputeLiftingFoils(double Dt, const FBoatControls& Controls, const FWaveField* Waves, Vec3& ForceBody, Vec3& TorqueBody)
+	{
+		const FBoatConfig& C = Config;
+		const Quat& Q = State.Orientation;
+		const Vec3 Origin = OriginPosition();
+		auto WaterAt = [&](const Vec3& P) { return Waves ? Waves->Height(P.X, P.Y, State.Time) : 0.0; };
+		FBoatTelemetry& T = Telemetry;
+		if (LiftingVent.size() != C.LiftingFoils.size()) LiftingVent.assign(C.LiftingFoils.size(), 1.0);
+
+		// The wand: its tip trails ahead of the bow on the water, read where the tip lies (its last angle's reach).
+		if (C.Wand.Has())
+		{
+			const FWandDef& W = C.Wand;
+			const Vec3 Pivot = Origin + Q.Rotate(W.Pivot);
+			const Vec3 Ahead = Vec3(Q.Forward().X, Q.Forward().Y, 0.0).Normalized();
+			const double Reach = W.Length * std::sin(Clamp(T.WandDeg, 0.0, 90.0) * kDegToRad);
+			const double H = Pivot.Z - WaterAt(Pivot + Ahead * Reach);
+			// Lifted clear (h past its length) the wand hangs upright on its stop; pushed under, it lies flat.
+			const double Angle = std::acos(Clamp(H / W.Length, 0.0, 1.0));
+			T.WandDeg = Angle * kRadToDeg;
+			const double Set = W.SetAngleDeg - Clamp(Controls.RideHeight, -1.0, 1.0) * W.RideHeightRangeDeg;
+			const double Command = (W.FlapAtSetDeg + W.GearingFlapPerWand * (T.WandDeg - Set)) * kDegToRad;
+			FlapAngle += (Command - FlapAngle) * std::min(1.0, Dt / std::max(W.LagSeconds, 1e-3));
+		}
+
+		T.bVentilated = false;
+		T.MainFoilLift = T.ElevatorLift = 0.0;
+		for (size_t I = 0; I < C.LiftingFoils.size(); ++I)
+		{
+			const FLiftingFoilDef& F = C.LiftingFoils[I];
+			FLiftingFoilParams P = F.Params;
+			double Flap = 0.0;
+			if (F.bWandFlap)
+			{
+				FlapAngle = Clamp(FlapAngle, P.FlapMinDeg * kDegToRad, P.FlapMaxDeg * kDegToRad);
+				Flap = FlapAngle;
+				T.FlapDeg = Flap * kRadToDeg;
+			}
+			if (F.bElevator)
+			{
+				P.IncidenceDeg += Clamp(Controls.ElevatorTrim, -1.0, 1.0) * C.ElevatorTrimRangeDeg;
+				T.ElevatorDeg = P.IncidenceDeg;
+			}
+			// Depth: the centre's and each tip's (heeled, one tip comes up toward the surface).
+			const Vec3 Centre = Origin + Q.Rotate(P.Center);
+			const Vec3 TipA = Origin + Q.Rotate(P.Center + Vec3(0.0, 0.5 * P.Span, 0.0));
+			const Vec3 TipB = Origin + Q.Rotate(P.Center - Vec3(0.0, 0.5 * P.Span, 0.0));
+			const double Depth = WaterAt(Centre) - Centre.Z;
+			const double DepthA = WaterAt(TipA) - TipA.Z, DepthB = WaterAt(TipB) - TipB.Z;
+			const double MinTip = std::min(DepthA, DepthB), MaxTip = std::max(DepthA, DepthB);
+			if (F.bWandFlap) T.MainFoilDepth = Depth;
+			// The share of the span under the water (a tip out of it carries nothing).
+			const double Wet = MaxTip <= 0.0 ? 0.0 : (MinTip >= 0.0 ? 1.0 : MaxTip / (MaxTip - MinTip));
+			double& Vent = LiftingVent[I];
+			if (MinTip < F.BreachDepth) Vent = std::max(F.VentedLift, Vent - (1.0 - F.VentedLift) * Dt / std::max(F.VentSeconds, 1e-3));
+			else if (MinTip > F.ReattachChords * P.Chord()) Vent = std::min(1.0, Vent + (1.0 - F.VentedLift) * Dt / std::max(F.ReattachSeconds, 1e-3));
+			T.bVentilated |= Vent < 0.9;
+			if (Wet <= 0.0) continue;
+			const double Surface = FreeSurfaceLiftFactor(std::max(Depth, 0.0) / std::max(P.Chord(), 1e-3));
+			const Vec3 Flow = -Q.Unrotate(PointVelocityThroughWater(P.Center));
+			const FFoilResult R = ComputeLiftingFoil(P, Flow, Flap, kWaterDensity, Surface * Vent);
+			const Vec3 Force = R.Force * Wet;
+			ForceBody += Force;
+			TorqueBody += (P.Center - CenterOfGravity).Cross(Force);
+			// Rolling, the wing meets the water at a different angle along its span: the lift's spread is a roll damping,
+			// rho/2 V a S (b^2 / 12) p for a constant chord (the point model at the centre has none of it).
+			const double V = std::sqrt(Flow.X * Flow.X + Flow.Z * Flow.Z);
+			const double Slope = P.AsWing().LiftSlope() * Surface * Vent;
+			TorqueBody.X += -0.5 * kWaterDensity * V * Slope * P.Area * Wet * (P.Span * P.Span / 12.0) * State.AngularVelocity.X;
+			if (F.bWandFlap) T.MainFoilLift += Force.Z;
+			if (F.bElevator) T.ElevatorLift += Force.Z;
+		}
+		// The hull's bottom over the water, under the main foil.
+		{
+			const double X = C.LiftingFoils.front().Params.Center.X;
+			const Vec3 Bottom = Origin + Q.Rotate(Vec3(X, 0.0, -CanoeDepth));
+			T.RideHeight = Bottom.Z - WaterAt(Bottom);
 		}
 	}
 

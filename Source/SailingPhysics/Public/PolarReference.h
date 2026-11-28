@@ -66,6 +66,14 @@ namespace Sailing
 	 */
 	constexpr double kPolarFetchMeters = 5000.0;
 
+	/** docs/moth-physics/: a foiler's boat speed over the wind where she is started flying (about her own polar's): 0.95
+	 *  upwind, 1.4 on a reach, 1.5 running. Started much faster upwind, the rig's push overpowers her before she settles. */
+	inline double FoilerStartRatio(double TrueWindAngleDeg)
+	{
+		const double A = std::fabs(TrueWindAngleDeg);
+		return A < 90.0 ? 0.95 + 0.45 * SmoothStep(45.0, 90.0, A) : 1.4 + 0.1 * SmoothStep(110.0, 140.0, A);
+	}
+
 	/** One run with fixed trim settings. */
 	SAILINGPHYSICS_API FSteadyResult SailSteadyWith(double TrueWindKnots, double TrueWindAngleDeg, const FAutoTrimSettings& Trim, const FBoatConfig& Config, double SettleSeconds = 40.0, double AverageSeconds = 15.0, bool bSpinnaker = false);
 }

@@ -47,6 +47,11 @@ namespace Sailing
 		bool bStaysailDown = false;
 		double ThrottleSplit = 0.0; // twin engines: + = more thrust on the port engine (turns the bow to starboard)
 		bool bRighting = false;  // capsized: crew on the centerboard (dinghy) or on the righting line (beach cat)
+		// A foiling moth (docs/moth-physics/): the twist grip on the tiller extension tilts the rudder's elevator (-1..1 of
+		// FBoatConfig::ElevatorTrimRangeDeg, + = leading edge up: more lift aft, bow down), and the wand's ride-height setting (-1..1 of
+		// FWandDef::RideHeightRangeDeg on its set point, + = flies higher). Every other boat ignores both.
+		double ElevatorTrim = 0.0;
+		double RideHeight = 0.0;
 	};
 
 	enum class EBoatType : unsigned char
@@ -55,6 +60,7 @@ namespace Sailing
 		Maxi, // the prologue's made-up 100 ft maxi (Tools/boats/maxi): in the catalogue only for the prologue for now
 		Bluebonnet, // the invented 1937 J-Class yacht (Tools/shipkit/jclass, docs/jclass-13): deep water only (4.5 m draft)
 		Commonwealth, // the invented 1797 frigate (Tools/shipkit/frigate, docs/frigate-physics): a square rig, deep water only (6.5 m draft)
+		Moth, // "Lacewing 11", the invented foiling moth (Tools/shipkit/moth, docs/moth-1, docs/moth-physics): flies on two lifting foils
 		Count
 	};
 
@@ -184,6 +190,41 @@ namespace Sailing
 			}
 			return KickUp.back();
 		}
+	};
+
+	/**
+	 * docs/moth-physics/: a lifting foil at the foot of a strut (the struts are ordinary FFoilDefs, Board and Rudder). The
+	 * main foil's flap follows the wand (bWandFlap); the elevator's angle is the twist grip's (bElevator: Incidence plus
+	 * FBoatControls::ElevatorTrim), and it turns with the rudder about the vertical (it sits on the rudder's foot).
+	 */
+	struct FLiftingFoilDef
+	{
+		FLiftingFoilParams Params;
+		bool bWandFlap = false;
+		bool bElevator = false;
+		// Ventilation (Breslin and Skalak's surface-piercing tests; the moth sailors' "the foil let go"): once a tip comes
+		// within BreachDepth of the surface, air runs down the suction side and the lift falls to VentedLift of itself in
+		// VentSeconds; it comes back only once the whole span is ReattachChords chords deep again, over ReattachSeconds.
+		double BreachDepth = 0.02, VentedLift = 0.15, VentSeconds = 0.03, ReattachChords = 1.0, ReattachSeconds = 0.25;
+	};
+
+	/**
+	 * The moth's wand (docs/moth-physics/): a stick hinged at the bow whose tip trails on the water, its angle from the
+	 * vertical a = acos(h / Length) for a pivot h above the water under the tip. Through a pushrod and bellcrank down the
+	 * strut it sets the main foil's flap: Flap = FlapAtSetDeg + GearingFlapPerWand x (a - SetAngleDeg), so flying high
+	 * (the wand upright) lifts the flap and sinking (the wand swept forward) drops it. Gearing and set point are ashore
+	 * settings; the ride-height control moves the set point. The wand and linkage follow with a first-order lag.
+	 */
+	struct FWandDef
+	{
+		Vec3 Pivot = Vec3(1.62, 0.0, 0.02);
+		double Length = 0.93;
+		double SetAngleDeg = 30.0;
+		double FlapAtSetDeg = 3.0;
+		double GearingFlapPerWand = 0.45;
+		double RideHeightRangeDeg = 10.0;
+		double LagSeconds = 0.04;
+		bool Has() const { return Length > 0.0; }
 	};
 
 	/** An engine: propeller position (body frame), thrust and the hull it hangs on. */
@@ -325,6 +366,15 @@ namespace Sailing
 
 		std::vector<FEngineDef> Engines;
 
+		// Hydrofoils (docs/moth-physics/): empty for every boat but the moth.
+		std::vector<FLiftingFoilDef> LiftingFoils;
+		FWandDef Wand = FWandDef{ Vec3(), 0.0 };
+		double ElevatorTrimRangeDeg = 3.0;
+		bool HasLiftingFoils() const { return !LiftingFoils.empty(); }
+		// A foiler's sailor flies her heeled to windward (the rig's lift partly holds her up, the foil's lift leans to
+		// windward against the sail's side force): the heel the hiking crew aim for once she flies, degrees to windward.
+		double FoilingWindwardHeelDeg = 0.0;
+
 		// How a good crew sails this boat: the heel they depower at, and how far they will ease the main to do it.
 		double TrimHeelLimitDeg = 22.0;
 		double TrimReachHeelLimitDeg = 0.0; // the heel limit reaching (TWA 80 to 110 deg and on); 0 = TrimHeelLimitDeg
@@ -437,6 +487,15 @@ namespace Sailing
 		bool bCapsized = false;       // lying on its side (or worse) for more than two seconds
 		bool bPlaning = false;        // dinghies and beach cats: up on the plane
 		bool bFlyingHull = false;     // multihulls: the windward hull (or ama) is clear of the water
+		// A foiler (docs/moth-physics/): flying (hull clear of the water), the hull bottom's height over the water under the
+		// main foil (m, - = immersed), the flap and the elevator's angle (deg), the wand's angle from vertical (deg), the
+		// lifting foils' lift (N, along body Z) and whether either foil has ventilated.
+		bool bFoiling = false;
+		double RideHeight = 0.0;
+		double FlapDeg = 0.0, ElevatorDeg = 0.0, WandDeg = 0.0;
+		double MainFoilLift = 0.0, ElevatorLift = 0.0;
+		double MainFoilDepth = 0.0;   // m of water over the main foil's centre
+		bool bVentilated = false;
 		double Froude = 0.0;          // boat speed / sqrt(g LWL)
 		// Wave physics (docs/wave-physics/): the hulls' calm-water resistance (friction and residuary), their added
 		// resistance in the waves, both N against her motion, and the waves' slope push along the bow (N, positive
@@ -480,6 +539,10 @@ namespace Sailing
 
 		/** Puts the boat on the water at a world XY with a heading (rad) and forward speed (m/s), floating level. */
 		void Reset(double X, double Y, double Heading, double Speed = 0.0);
+
+		/** A foiler (docs/moth-physics/) put on the water already flying: reset, then raised to the height her wand holds at
+		 *  its set point (as a VPP starts her). Any other boat is reset as Reset does. */
+		void ResetFlying(double X, double Y, double Heading, double Speed);
 
 		/** One fixed physics step. Waves are optional (flat water when null). */
 		void Step(double Dt, const FBoatControls& Controls, const FWindField& Wind, const FWaveField* Waves = nullptr);
@@ -596,6 +659,10 @@ namespace Sailing
 		Vec3 OrbitalFlow[2][2];                        // [station][depth], world XY
 		Vec3 OrbitalAccel[2][2];                       // the same samples' acceleration
 		std::vector<double> FoilLag;                   // docs/foil-lag/: each foil's two lag states (rad), NaN until set
+		// docs/moth-physics/: the lifting foils' lift kept by ventilation (1 attached) and the flap the linkage has reached.
+		std::vector<double> LiftingVent;
+		double FlapAngle = 0.0;
+		void ComputeLiftingFoils(double Dt, const FBoatControls& Controls, const FWaveField* Waves, Vec3& InOutForceBody, Vec3& InOutTorqueBody);
 		std::vector<FMooringLine> Mooring;
 	};
 }

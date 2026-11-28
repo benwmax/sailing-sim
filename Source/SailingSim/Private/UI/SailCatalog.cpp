@@ -231,6 +231,8 @@ namespace SailCatalog
 			{
 				// The frigate (docs/frigate-physics/) is listed with the rest since her model, rig and orders panel came in
 				// (docs/frigate-import/, #819).
+				// The foiling moth (docs/moth-physics/) flies in the physics only until her model is imported (phase 2).
+				if (T == int32(EBoatType::Moth)) continue;
 				const FBoatConfig C = FBoatConfig::Make(EBoatType(T));
 				const FWords& W = Words(T);
 				FBoat B;
