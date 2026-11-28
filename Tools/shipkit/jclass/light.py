@@ -414,6 +414,8 @@ def split_seams(me):
     bm = bmesh.new()
     bm.from_mesh(me)
     names = [ly.name for ly in me.uv_layers]
+    if LC.get("uv_seam_maps") is not None:             # only these maps draw lines (the moth's Tube; default all)
+        names = [n for n in names if n in LC["uv_seam_maps"]]
     lys = [bm.loops.layers.uv[n] for n in names]
     mats, uvs, wraps = [], [], set()
     for e in bm.edges:
@@ -680,7 +682,8 @@ def measure(hero, light, tol):
     HV, HT, HM = hero
     LV, LT, LM = light
     if not len(LT):
-        return {"hero_to_light_max_mm": None, "ok": not len(HT)}
+        return {"hero_to_light_max_mm": None, "error_mm": 0.0 if not len(HT) else 1e9,   # collapsed to nothing
+                "ok": not len(HT)}
     ht, lt = tree(HV, HT), tree(LV, LT)
     hp = surface_points(HV, HT, 4 * tol)
     lp = surface_points(LV, LT, 4 * tol)

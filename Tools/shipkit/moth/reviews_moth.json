@@ -1478,6 +1478,65 @@
     }
    },
    "note": "alloy failed: two swapped L1/L3 (r6-1 answered as r6-2 on the alloy)"
+  },
+  "round8_alloy_closer": {
+   "about": "Nov 28: the alloy sheet alone, its camera moved from 1.0 m to 0.42 m of the mast step (eye [0.86, -0.29, 0.536], same target and lens; textures_moth.json keeps round 7's view, since this did not help). Shuffle seed 14 (round 8). Fails for all three: each read the new satin anodising as polished-but-faded (L3) and the first scratches as new.",
+   "key": {
+    "A": "L1",
+    "B": "L3",
+    "C": "L4",
+    "D": "L2",
+    "E": "L0"
+   },
+   "reviewers": {
+    "r8-1": {
+     "ladder": {
+      "alloy": {
+       "A": "L0",
+       "B": "L4",
+       "C": "L2",
+       "D": "L1",
+       "E": "L3"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    },
+    "r8-2": {
+     "ladder": {
+      "alloy": {
+       "A": "L0",
+       "B": "L2",
+       "C": "L4",
+       "D": "L1",
+       "E": "L3"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    },
+    "r8-3": {
+     "ladder": {
+      "alloy": {
+       "A": "L0",
+       "B": "L2",
+       "C": "L4",
+       "D": "L1",
+       "E": "L3"
+      }
+     },
+     "material_ok": {
+      "alloy": true
+     }
+    }
+   },
+   "least_real": {
+    "r8-1": "white flecks scattered like uniform noise across flat faces instead of gathering in crevices, round screws and on edges",
+    "r8-2": "white oxide on the oldest two reads as blotchy paint-like smears across flat faces, not packed into crevices and screws",
+    "r8-3": "white flecks spread evenly over the whole socket face, not gathered in the crevices or round the screws"
+   }
   }
  }
 }

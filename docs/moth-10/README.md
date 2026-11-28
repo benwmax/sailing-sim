@@ -191,8 +191,12 @@ more than an open trampoline mesh. What they still called least real, most named
   the PC import are slice 9's, after Dec 11.
 - **The alloy's blind ladder fails.** It passed only in round 5. Its new, first-scratched and kept-but-faded levels
   differ by a few CIELAB units on fittings a few centimetres across, seen from a metre away, and the reviewers swap them
-  from round to round. A closer alloy view (the step at 0.4 m, its closest camera on the card) is the next thing to
-  try, before any more look changes.
+  from round to round. A closer view did not help: on Nov 28 (round 8, `reviews_moth.json`'s `round8_alloy_closer`)
+  the alloy sheet alone at 0.42 m failed for all three fresh reviewers, each reading the new satin anodising as
+  polished-but-faded and the first scratches as new; all three called the white oxide an even speckle or a smear on
+  the flat faces rather than packed into the crevices and round the screws. So the fix is in the look, not the camera:
+  oxide only in crevices and round screws, none on a kept boat, and the new satin set apart from the polished faded
+  one. The card keeps round 7's view.
 - **The reviewers' least-real list** above is open: the alloy's L4 mottle, chalked carbon as a wrap, the foils' dashed
   knocks, short hull streaks, rope too thin to show its wear, the old sail's even tan.
 - **The mesh reads as fine screen, not open trampoline mesh,** even over a pale dock. Its gaps are 1.5 mm, about 4

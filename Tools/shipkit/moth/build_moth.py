@@ -152,8 +152,11 @@ def add_tube(bm, pts, d, sides, d_end=None):
             f = bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
             for lp, (si, kk) in zip(f.loops, ((i, k), (i, k + 1), (i + 1, k + 1), (i + 1, k))):
                 lp[tl].uv = (s[si], circ * kk / sides)
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
+    for ring, p, flip in ((rings[0], pts[0], True), (rings[-1], pts[-1], False)):   # each end a fan to its centre:
+        c = bm.verts.new(p)                                    # the light copy (light.py) knows a tube by them
+        for k in range(sides):
+            a, b = ring[k], ring[(k + 1) % sides]
+            bm.faces.new((b, a, c) if flip else (a, b, c))
 
 
 def add_box(bm, centre, ax, size, bevel):
