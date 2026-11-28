@@ -261,7 +261,7 @@ class StationHull(Hull):
 
 
 _ST = CFG.get("hull_stations")
-HS = [StationHull(h, _ST) if (_ST and i == 0) else Hull(h) for i, h in enumerate(HULLS)]
+HS = [StationHull(h, _ST) if _ST else Hull(h) for h in HULLS]   # slice 12: both of the Lagoon's hulls are the same sections
 MAIN = HS[0]
 
 

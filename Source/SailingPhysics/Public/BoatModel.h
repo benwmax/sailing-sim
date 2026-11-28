@@ -195,6 +195,9 @@ namespace Sailing
 		double PropSpeedKnots = 7.0;   // speed at which the thrust ahead falls to zero (pitch speed)
 		double PropDiameter = 0.25;    // m
 		double PropWalk = 0.06;        // side force in reverse as a fraction of thrust (right-handed: stern to port)
+		// Drag area (Cd x A, m^2) of a propeller and its leg that stay in the water under sail: a fixed propeller locked
+		// in gear and its saildrive. 0 for a raised outboard or a folding propeller (every boat but the Lagoon so far).
+		double SailingDragCdA = 0.0;
 		int Hull = 0;
 	};
 
