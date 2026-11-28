@@ -106,6 +106,15 @@ bool FFilmSwitchesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("clouds rebuilt over frames (mode 0: no stipple in the bases)"), bClouds);
 	TestTrue(TEXT("the water's reflections at full resolution"), bWater);
 
+	// The layer passes: -SailingViewMode names, any case; anything else (or none) is the game's own lit frame.
+	TestTrue(TEXT("wireframe"), ParseFilmViewMode(TEXT("wireframe")) == EFilmViewMode::Wireframe);
+	TestTrue(TEXT("Wireframe, any case"), ParseFilmViewMode(TEXT("Wireframe")) == EFilmViewMode::Wireframe);
+	TestTrue(TEXT("lightingonly"), ParseFilmViewMode(TEXT("lightingonly")) == EFilmViewMode::LightingOnly);
+	TestTrue(TEXT("unlit"), ParseFilmViewMode(TEXT("unlit")) == EFilmViewMode::Unlit);
+	TestTrue(TEXT("an unknown name stays lit"), ParseFilmViewMode(TEXT("shadercomplexity")) == EFilmViewMode::Lit);
+	TestTrue(TEXT("no switch: lit"), FilmViewMode() == EFilmViewMode::Lit);
+	TestFalse(TEXT("lit leaves the viewport alone"), ApplyFilmViewMode(nullptr, nullptr));
+
 	// The tripod: distance, height and lens from -SailingTripod, defaults for what is left out.
 	const FFilmTripod T = FFilmTripod::Parse(TEXT("35,2.5,18,0.3"));
 	TestTrue(TEXT("tripod 35 m, 2.5 m up, 18 deg, aimed at 0.3 of the masthead"), T.DistanceM == 35.0 && T.HeightM == 2.5 && T.HFovDeg == 18.0 && T.AimFraction == 0.3);
@@ -131,6 +140,33 @@ bool FFilmSwitchesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("1.6 m up"), FMath::IsNearlyEqual(L.Z, 160.0, 0.1));
 	TestTrue(TEXT("on her starboard beam"), FMath::IsNearlyEqual(L.Y - Boat.Y, 4000.0, 1.0));
 	TestTrue(TEXT("looking at her"), FMath::IsNearlyEqual(R.Yaw, -90.f, 0.1f));
+	return true;
+}
+
+// The capture HUD (-SailingCaptureHud): opt-in, so captures and film takes stay the picture alone without it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFilmCaptureHudTest, "SailingSim.Smoke.FilmMode.CaptureHud", FilmModeTestsLocal::FilmFlags)
+bool FFilmCaptureHudTest::RunTest(const FString& Parameters)
+{
+	TestFalse(TEXT("a capture without the switch keeps no HUD"), CaptureShowsHud(TEXT("-SailingCapture=HelmEye -SailingBench=10")));
+	TestTrue(TEXT("-SailingCaptureHud asks for it"), CaptureShowsHud(TEXT("-SailingCapture=HelmEye -SailingCaptureHud -SailingBench=10")));
+	TestFalse(TEXT("-SailingCaptureHudX is not the switch"), CaptureShowsHud(TEXT("-SailingCapture=HelmEye -SailingCaptureHudX")));
+	TestFalse(TEXT("no command line, no HUD"), CaptureShowsHud(nullptr));
+	TestFalse(TEXT("the automation run has no switch"), CaptureShowsHud());
+
+	// The default is unchanged: capture mode hides the HUD; only the switch keeps it. Outside capture nothing changes.
+	TestTrue(TEXT("capture hides the HUD by default"), CaptureHidesHud(true, false));
+	TestFalse(TEXT("capture with the switch keeps it"), CaptureHidesHud(true, true));
+	TestFalse(TEXT("outside capture the switch hides nothing"), CaptureHidesHud(false, true));
+	TestFalse(TEXT("outside capture, nothing hidden"), CaptureHidesHud(false, false));
+
+	// The starting HUD mode: measuring runs keep the full HUD (0) as before; with the switch, the chosen mode.
+	for (int32 Chosen = 0; Chosen <= 2; ++Chosen)
+	{
+		TestEqual(FString::Printf(TEXT("measuring, no switch: full HUD (chosen %d)"), Chosen), StartingHudMode(true, false, Chosen), 0);
+		TestEqual(FString::Printf(TEXT("measuring with the switch: chosen %d"), Chosen), StartingHudMode(true, true, Chosen), Chosen);
+		TestEqual(FString::Printf(TEXT("a player's run: chosen %d"), Chosen), StartingHudMode(false, false, Chosen), Chosen);
+	}
+	TestEqual(TEXT("an out-of-range mode is held to Off"), StartingHudMode(true, true, 7), 2);
 	return true;
 }
 

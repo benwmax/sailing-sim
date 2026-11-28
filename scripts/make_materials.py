@@ -259,8 +259,12 @@ float om = 0.0;
 // world position over their size). Each fades into the coarser one towards its edge, the far one into the sea's mean
 // wind (WindP) beyond. R: the roughness the water shows (x 2.5 = local wind / 8 m/s); G, B: the local downwind direction;
 // A: the slow wind (x 20 m/s), for slicks and windrows.
-float4 wNear = Gust.SampleLevel(GustSampler, p.xy / GustRect.z, 0);
-float4 wFar = WindFar.SampleLevel(WindFarSampler, p.xy / WindFarRect.z, 0);
+// docs/lake-streaks/: each map is refreshed a strip at a time, a whole pass every 0.8 s (1.6 s on Ultra); drawn as it
+// was written, puffs, lulls and the ripples' direction moved in ticks. AWaterSurface now keeps the last two whole passes
+// and WindBlend (x near, y far) slides from the older to the newer on the render clock. Both read through their map's
+// own sampler (no extra sampler slots).
+float4 wNear = lerp(GustPrev.SampleLevel(GustSampler, p.xy / GustRect.z, 0), Gust.SampleLevel(GustSampler, p.xy / GustRect.z, 0), WindBlend.x);
+float4 wFar = lerp(WindFarPrev.SampleLevel(WindFarSampler, p.xy / WindFarRect.z, 0), WindFar.SampleLevel(WindFarSampler, p.xy / WindFarRect.z, 0), WindBlend.y);
 float2 eN = abs(p.xy - GustRect.xy) / (0.5 * GustRect.z);
 float2 eF = abs(p.xy - WindFarRect.xy) / (0.5 * WindFarRect.z);
 float4 wMean = float4(WindP.z / 20.0, 0.5 + 0.5 * WindP.x, 0.5 + 0.5 * WindP.y, WindP.z / 20.0);
@@ -364,12 +368,18 @@ def build_water():
     debug = scalar(mat, "DebugGust", 0.0, -1600, 1200)
     far_tex = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 1950, parameter_name="WindFar", texture=white)
     far_rect = vector(mat, "WindFarRect", (0, 0, 16000, 0), -1600, 2050)
-    shade = custom(mat, SHADE_CODE, common + ["Gust", "Wake", "GustRect", "WakeRect", "WindP", "Rain", "DebugGust", "WindFar", "WindFarRect"],
+    gust_prev = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 2150, parameter_name="GustPrev", texture=white)
+    far_prev = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 2250, parameter_name="WindFarPrev", texture=white)
+    wind_blend = vector(mat, "WindBlend", (1, 1, 0, 0), -1600, 2350)
+    shade = custom(mat, SHADE_CODE, common + ["Gust", "Wake", "GustRect", "WakeRect", "WindP", "Rain", "DebugGust", "WindFar", "WindFarRect", "GustPrev", "WindFarPrev", "WindBlend"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -600, 400,
                    extra_outputs=[("Foam", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1),
                                   ("Dark", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("OceanShare", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
     connect(far_tex, "", shade, "WindFar")
     connect(far_rect, "RGBA", shade, "WindFarRect")
+    connect(gust_prev, "", shade, "GustPrev")
+    connect(far_prev, "", shade, "WindFarPrev")
+    connect(wind_blend, "RGBA", shade, "WindBlend")
 
     for c in (wpo, shade):
         connect(pos, "", c, "P")
@@ -920,9 +930,31 @@ float c01 = frac(sin(dot(ci + float2(0, 1), float2(39.35, 11.13))) * 43758.5), c
 float nc = lerp(lerp(c00, c10, cf.x), lerp(c01, c11, cf.x), cf.y);
 float clump = smoothstep(0.45f, 0.85f, nc);
 float gap = smoothstep(0.18f, 0.42f, nc + 0.25f * (nz - 0.5f));
-float crest = exp(-pow((u - 0.16f - 0.05f * clump) / (0.06f + 0.08f * clump), 2.0f)) * VC.g;
-float lipLine = crest * gap * (0.4f + 0.45f * VC.r + 0.5f * clump) * smoothstep(0.25f, 0.6f, nz + 0.35f * VC.r);
+// Bow wave 3 (docs/bow-wave/; Breaking 1, set by the pawn while AWaterSurface::BowWave3On): from about 5 kn the crest
+// breaks. The PC's bow-facing stills of bow wave 2 (Nov 26) showed a lip a few centimetres wide, more gap than foam, that
+// hardly read from 7 m: the crest's rise (G) falls off quickly aft of the stem, so the lip's foam seldom passed half.
+// Near her hull speed a J/22 spills a white crest just aft of the stem, torn into clumps, and the broken water tumbles
+// down the wave's outer face in streaks running aft. brk follows the lip (R: none under 4 kn, 0.8 at 6 kn, full by
+// 7): the crest holds its white further aft (G x 2.2), widens and stands a little further out, most of its gaps close,
+// it is torn by a fine streaky noise (cells about 3 cm across and 13 long, drifting aft), and the face outboard of it
+// carries streaks of the same. Offline (this code in numpy on the J/22's sheet) the white past half is a band about 2 cm
+// wide on average over the sheet's length at 6 kn and 7 cm at 7 kn, against none before. Breaking 0 is the sheet exactly
+// as before.
+float brk = Breaking * smoothstep(0.1f, 0.6f, VC.r);
+float2 bq = float2(u * 16.0f, t * 9.0f - Time * 5.0f);
+float2 bi = floor(bq), bf = frac(bq);
+bf = bf * bf * (3.0f - 2.0f * bf);
+float b00 = frac(sin(dot(bi, float2(27.17, 91.31))) * 43758.5), b10 = frac(sin(dot(bi + float2(1, 0), float2(27.17, 91.31))) * 43758.5);
+float b01 = frac(sin(dot(bi + float2(0, 1), float2(27.17, 91.31))) * 43758.5), b11 = frac(sin(dot(bi + float2(1, 1), float2(27.17, 91.31))) * 43758.5);
+float nb = lerp(lerp(b00, b10, bf.x), lerp(b01, b11, bf.x), bf.y);
+gap = lerp(gap, 0.65f + 0.35f * gap, brk);
+float rise = lerp(VC.g, saturate(VC.g * 2.2f), brk);
+float crest = exp(-pow((u - 0.16f - 0.05f * clump - 0.04f * brk) / (0.06f + 0.08f * clump + 0.08f * brk), 2.0f)) * rise;
+float lipLine = crest * gap * (0.4f + 0.45f * VC.r + 0.5f * clump + 0.6f * brk) * smoothstep(0.25f, 0.6f, nz + 0.35f * VC.r + 0.3f * brk)
+    * lerp(1.0f, 0.55f + 0.6f * nb, brk);
 float foam = saturate(lipLine * 1.4f + crest * gap * 0.25f * nz + (1.0f - u) * 0.12f * VC.r * nz);
+float face = smoothstep(0.16f, 0.26f, u) * (1.0f - smoothstep(0.4f, 0.7f, u));
+foam = saturate(foam + 0.9f * brk * rise * face * smoothstep(0.45f, 0.85f, nb) * (0.5f + 0.5f * gap));
 // A thin film of moving water, not a body: mostly the sky's reflection (Fresnel: clear from above, mirror-like at grazing
 // angles, strongest along the curling top edge), a faint dark-water tint, gone where it meets the sea and soft at its root.
 float fres = 0.04f + 0.96f * pow(1.0f - saturate(abs(dot(normalize(N), normalize(V)))), 5.0f);
@@ -957,7 +989,8 @@ return lerp(float3(0.01f, 0.018f, 0.016f), float3(0.92f, 0.94f, 0.93f), foam);
 
 def build_bow_wave():
     """M_BowWave (docs/spray-hull): the bow wave's curl standing off each side of the bow, a lit translucent sheet of water
-    with a foam crest (ASailboatPawn::UpdateBowWave builds the mesh on the waves each frame)."""
+    with a foam crest (ASailboatPawn::UpdateBowWave builds the mesh on the waves each frame). Breaking (bow wave 3,
+    docs/bow-wave/): 1 breaks the crest white at speed; the pawn sets it on its material instance, 0 is the old sheet."""
     mat = new_material("M_BowWave")
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
@@ -968,7 +1001,8 @@ def build_bow_wave():
            "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 250),
            "Time": node(mat, unreal.MaterialExpressionTime, -900, 400),
            "N": node(mat, unreal.MaterialExpressionVertexNormalWS, -900, 500),
-           "V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 600)}
+           "V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 600),
+           "Breaking": scalar(mat, "Breaking", 0.0, -900, 700)}
     c = custom(mat, BOW_WAVE_CODE, list(ins.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 100,
                extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("Opacity", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
     for name, n in ins.items():
@@ -1306,7 +1340,14 @@ col = lerp(col, nsDirt, saturate((0.3 + 0.45 * dirt) * nsBlot) * nsK);
 col = lerp(col, nsDirt, 0.55 * sqrt(saturate(dirt)) * 0.35 * (DetailOn > 0.5 ? 0.0f : 1.0f) * nsK);
 rough = lerp(rough, min(rough + 0.1, 0.9), nsBlot * nsK);
 // Wood (Grain 1): straight grain along the part's length with slow wander, a varnished tiller's or a weathered toe rail's.
-float gw = LP.y * 0.9 + LP.z * 1.3 + 2.5 * sin(LP.x * 0.021) + 1.2 * sin(LP.x * 0.083 + LP.y);
+// Frigate: the grain's axis. Her timbers all sit in the ship's frame, so the export paints each one's long axis into the
+// mesh's Grain colour attribute (export.py paint_grain: R 0 says it is there, G 0 along the ship, 0.5 athwartships, 1 up);
+// a mesh without it (white) keeps the part's X, or up with GrainUp (masts). The figure here and the detail maps' U below
+// follow it (gAxis 0 x, 1 z, 2 y: g is LP turned so g.x runs along the timber).
+int gAxisVC = (3 - int(step(0.25, VC.g) + step(0.75, VC.g))) % 3;   // G 0 -> 0 (x), 0.5 -> 2 (y), 1 -> 1 (z); no bare-literal conditionals (BoatShaderLiterals)
+int gAxis = VC.r < 0.5 ? gAxisVC : int(step(0.5, GrainUp));
+float3 g = gAxis == 0 ? LP.xyz : (gAxis == 1 ? LP.zxy : LP.yxz);
+float gw = g.y * 0.9 + g.z * 1.3 + 2.5 * sin(g.x * 0.021) + 1.2 * sin(g.x * 0.083 + g.y);
 // J-Class 15: a laid deck's planks are quarter-sawn, so their grain runs nearly straight, and each plank has its own (the
 // part's wandering figure ran across the seams and, foreshortened along the deck, drew chevrons: the Mac's 1e96e56d helm still).
 if (Surface > 17.5)
@@ -1315,7 +1356,43 @@ if (Surface > 17.5)
     float gwH = frac(sin(gwP * 12.9898f + 3.7f) * 43758.5453f);
     gw = LP.y * 0.9 + 40.0 * gwH + 0.4 * sin(LP.x * 0.021 + 6.3 * gwH) + 0.15 * sin(LP.x * 0.083 + 3.0 * gwH);
 }
+else if (abs(Surface - 7.0) < 0.5 && VC.r < 0.5)
+{
+    // Frigate decks (teak with the Grain attribute): each plank its own near-straight grain, as the laid deck above, by its
+    // place across the deck (10 in planks), so one figure doesn't run across the seams and foreshorten into chevrons
+    // (the PC's orlop stills at 2fb7bc35: a zigzag moire over the whole floor at 4K).
+    float gwP = floor(g.y / 25.4);
+    float gwH = frac(sin(gwP * 12.9898f + 3.7f) * 43758.5453f);
+    gw = g.y * 0.9 + 40.0 * gwH + 0.4 * sin(g.x * 0.021 + 6.3 * gwH) + 0.15 * sin(g.x * 0.083 + 3.0 * gwH);
+}
+else if (VC.r < 0.5)
+{
+    // Frigate polish: her other timbers (pillars, beams, knees). The small boats' figure has a 6 cm ripple across the part
+    // (sin(g.x * 0.083 + g.y)), and at GrainScale 3 its evenly spaced rings ran round a turned pillar as flutes and across a
+    // beam's face as sand ripples (the PC's #840 stills, gun-4k-after and berth-90-4k-after); the wander is slow here, along
+    // the timber only, and the rings themselves are made uneven below.
+    gw = g.y * 0.9 + g.z * 1.3 + 4.0 * sin(g.x * 0.011 + 0.05 * g.z) + 1.5 * sin(g.x * 0.037 + 0.03 * g.y + 2.1);
+}
+gw /= max(GrainScale, 0.1);   // Frigate: a ship's timbers read from further off, so her figure is coarser (GrainScale 3)
 float ring = 0.5 + 0.5 * sin(gw * 6.0 + 4.0 * vn);
+float frigWood = 1.0 - step(0.5, VC.r);   // the frigate's timbers (the Grain attribute present)
+if (VC.r < 0.5)
+{
+    // Frigate polish: growth rings as wood has them, not a sine: each year a pale band of earlywood closed by a narrow dark
+    // line of latewood, the years unevenly wide (the ring count warped by two octaves of 1D noise, still increasing) and
+    // their latewood of uneven weight (a hash per year); docs/frigate-import/ (polish).
+    // (vn's finer octaves, 9 and 2 cm, at the small boats' weight rippled the lines across the overhead planks in the PC's
+    // #842 close-ups: here they only nudge the rings.)
+    float rt = (gw * 6.0 + 1.2 * vn) / 6.2832;
+    float rq = rt * 0.31, rqi = floor(rq), rqf = smoothstep(0.0, 1.0, frac(rq));
+    float rq2 = rt * 1.7 + 5.0, rqi2 = floor(rq2), rqf2 = smoothstep(0.0, 1.0, frac(rq2));
+    rt += 0.9 * (lerp(frac(sin(rqi * 12.9898 + 1.3) * 43758.5453), frac(sin((rqi + 1.0) * 12.9898 + 1.3) * 43758.5453), rqf) - 0.5)
+        + 0.35 * (lerp(frac(sin(rqi2 * 12.9898 + 1.3) * 43758.5453), frac(sin((rqi2 + 1.0) * 12.9898 + 1.3) * 43758.5453), rqf2) - 0.5);
+    float ryi = floor(rt), ryf = frac(rt);
+    float ryH = frac(sin(ryi * 78.233 + 1.7) * 43758.5453);
+    float late = smoothstep(0.45 + 0.3 * ryH, 0.88, ryf) * (1.0 - smoothstep(0.92, 1.0, ryf));
+    ring = 1.0 - late * (0.35 + 0.65 * ryH);
+}
 // The rings are about a centimetre apart: where a pixel covers more than half a ring they alias into a basket weave (J-Class 15:
 // Bluebonnet's whole deck read as woven past a few metres), so they fade to their mean from 0.75 to 2 radians of phase a pixel (gone well before Nyquist's pi).
 // (A ray-traced hit or Lumen's card capture has no derivatives and keeps them; wood_port.py's swatches are sharp, so it has no term.)
@@ -1326,8 +1403,10 @@ float fleck = saturate(vn * 3.0 - 1.9);
 // Texture loop, wood: close up on High the varnish's detail map carries the fine grain, so this broad figure steps back
 // there (the grain then measures 3.4 mm across, as ash and sapele do: Tools/texloop/refs/wood.json).
 float fig = (DetailOn > 0.5 && abs(Surface - 6.0) < 0.5) ? lerp(1.0, 0.5, 1.0 - saturate((Depth - 150.0) / 450.0)) : 1.0;
-col = lerp(col, col * lerp(1.0 - 0.28 * fig, 1.0 + 0.12 * fig, ring) * (1.0 - 0.25 * fleck), Grain);
-rough = lerp(rough, rough * lerp(0.85, 1.25, ring), Grain);
+// (The frigate's rings are pale most of the way: her bright end stays at the wood's colour and her roughness swings less,
+// or the whole timber would brighten and the latewood lines read as grooves.)
+col = lerp(col, col * lerp(1.0 - 0.28 * fig, 1.0 + 0.12 * fig * (1.0 - frigWood), ring) * (1.0 - 0.25 * fleck), Grain);
+rough = lerp(rough, rough * lerp(lerp(0.85, 1.12, frigWood), lerp(1.25, 1.0, frigWood), ring), Grain);
 // Texture loop, waterline (Tools/texloop/waterline/waterline.py, the same table as the hero J/22 bake and the swatches):
 // the lake's scum line, slime and bottom film, from Dirt only (care scrubs it off). Measured on TX 7295 EC at Rush Creek:
 // a thin ragged grey line about 1.75 cm high, 89% as bright as the gelcoat beside it; a neglected boat's is a 5-8 cm
@@ -1460,7 +1539,8 @@ grad += LX * (0.018 * gel * (1.0 - up) * fair);
 // part, or up it with GrainUp: masts), fading out between 1.5 and 6 m.
 int surf = (int)(Surface + 0.5);
 float woodFail = 0.0;   // texture loop, wood: the varnish's failed share here (the detail map darkens its pores)
-float bzVerd = 0.0, bzDark = 0.0, maFuzz = 0.0;   // J-Class: the bronze's verdigris and its recesses' patina, the manila's hairs (for their detail maps)
+float bzVerd = 0.0, bzDark = 0.0, maFuzz = 0.0;   // (ciDirt: the frigate's cast iron, how far rust has got into its pits)
+float ciDirt = 0.0;   // J-Class: the bronze's verdigris and its recesses' patina, the manila's hairs (for their detail maps)
 // J-Class 15 (docs/jclass-15/): a laid deck (kind 18, MI_Boat_LaidTeak, the LaidDeck switch on). The deck isn't planked in
 // the mesh: like her Blender deck (Tools/shipkit/jclass/deck.py planking_terms, ported line for line; keep them in step) the
 // pattern comes from three UV maps the export keeps on these faces: UV2 Planking (U along the planks, Ys athwartships, m),
@@ -1800,6 +1880,28 @@ else if (surf == 16)    // J-Class 15: sand-cast bronze (Bluebonnet's winches, b
     metalOut *= 1.0 - bzBloom;
     rough = lerp(rough, 0.9, bzBloom);
 }
+else if (surf == 19)    // Frigate polish: cast iron, blacked (her guns, the carriages' ironwork, the galley stove; import_frigate.py). The
+{                       // blacking (lamp black in oil) is a satin near-black over a sand-cast skin that undulates a few centimetres
+                        // across; handling and the years wear it thin on the highs to a dark grey sheen of the metal, and rust browns
+                        // the lows in soft patches. Close up the slot's own maps (the cast bronze's sand pits, OwnDetailN/M) hold
+                        // rust in the pits (below). Age unset: time and dirt are the livery's oxidation channel, as everywhere.
+    float2 ciQ = hwP / 4.0 + 2.3, ciI = floor(ciQ), ciF = smoothstep(0.0, 1.0, frac(ciQ));
+    float ciN = lerp(lerp(frac(sin(dot(ciI, float2(31.7, 57.1))) * 4375.5), frac(sin(dot(ciI + float2(1, 0), float2(31.7, 57.1))) * 4375.5), ciF.x),
+                     lerp(frac(sin(dot(ciI + float2(0, 1), float2(31.7, 57.1))) * 4375.5), frac(sin(dot(ciI + float2(1, 1), float2(31.7, 57.1))) * 4375.5), ciF.x), ciF.y);
+    ciN = lerp(ciN, 0.5, smoothstep(0.6, 1.5, 0.25 * hwPx));      // past a few metres the skin's mottle fades to its mean
+    rough = saturate(rough * (0.85 + 0.3 * ciN));                 // satin and matt by turns: the cast skin read from a few metres
+    float ciWorn = saturate(timeK * 1.5) * (1.0 - 0.6 * saturate(care)) * saturate(ciN * 1.8 - 0.6) * (0.6 + 0.4 * vn);
+    col = lerp(col, float3(0.085, 0.082, 0.078), 0.6 * ciWorn);   // the blacking thin on the highs: dark grey iron
+    metalOut = lerp(metalOut, 0.65, ciWorn);
+    rough = lerp(rough, 0.42, 0.5 * ciWorn);
+    // (The PC's #842 close-ups: with the 37 cm grime noise shaping it the rust drew orange camouflage blotches over a barrel;
+    // a navy gun is kept blacked, so the rust is the 4 cm skin's lows only, faint, its amount varied by the grime noise.)
+    float ciRust = saturate(dirtK * 1.2) * smoothstep(0.32, 0.16, ciN) * (0.4 + 0.6 * vn);
+    col = lerp(col, float3(0.10, 0.048, 0.024), 0.3 * ciRust);   // in the lows, a dull brown
+    metalOut *= 1.0 - 0.5 * ciRust;
+    rough = lerp(rough, 0.8, 0.5 * ciRust);
+    ciDirt = saturate(0.25 + dirtK);
+}
 else if (surf == 17)    // J-Class 15: three-strand manila (Bluebonnet's sheets, guys, tails and coils; weathering.py manila). New,
 {                       // straw-gold with a little sheen; the sun and the years grey it, dirt darkens it and raises its hairs
                         // (maFuzz: they fill the lay's grooves, the rope reads paler and duller), a left rope mildews. Kept yachts
@@ -2077,13 +2179,42 @@ float wbMil = saturate((dirtK - 0.45) / 0.35) * (1.0 - saturate(care)) * step(0.
 col = lerp(col, float3(0.018, 0.022, 0.014), 0.85 * wbMil);
 // WEBBING_WEAR <<<
 }
+// Frigate polish: a man-of-war's oil paint has no clear coat, so the gelcoat's chalking (gel, above) passes it by and at
+// Age 2 her paint looked new in the PC's #840 stills. PaintWear (import_frigate.py sets 1 on her painted slots; 0, the
+// default, on every other boat) wears it at the scale it reads from a few metres, by ageK (so Age and Care steer it): the
+// paint rubbed thin in soft 5-20 cm patches (flatter, the timber's brown showing through) and grime run down the upright
+// faces in streaks a few centimetres wide.
+if (PaintWear > 0.0 && (surf == 1 || surf == 5))
+{
+    float pwK = saturate(PaintWear) * saturate(ageK * 3.0);
+    float2 pwQ = hwP / 14.0 + 7.1;
+    float pwN = 0.0;
+    for (int pwO = 0; pwO < 2; ++pwO)
+    {
+        float2 pwI = floor(pwQ), pwF = smoothstep(0.0, 1.0, frac(pwQ));
+        pwN += (0.65f - 0.3f * pwO) * lerp(lerp(frac(sin(dot(pwI, float2(23.3, 71.9))) * 4375.5), frac(sin(dot(pwI + float2(1, 0), float2(23.3, 71.9))) * 4375.5), pwF.x),
+                                          lerp(frac(sin(dot(pwI + float2(0, 1), float2(23.3, 71.9))) * 4375.5), frac(sin(dot(pwI + float2(1, 1), float2(23.3, 71.9))) * 4375.5), pwF.x), pwF.y);
+        pwQ = float2(pwQ.x * 0.8 - pwQ.y * 0.6, pwQ.x * 0.6 + pwQ.y * 0.8) * 2.7 + 3.1;
+    }
+    float pwThin = pwK * smoothstep(0.56, 0.70, pwN + 0.25 * (vn - 0.5));
+    col = lerp(col, lerp(float3(0.20, 0.13, 0.07), col, 0.35), 0.5 * pwThin);
+    rough = lerp(rough, min(rough + 0.15, 0.9), pwThin);
+    // run-down grime on the upright faces (hwP.y is up there): 3 cm across, about 80 cm long
+    float2 rdQ = float2(hwP.x / 3.0, hwP.y / 80.0) + 1.9, rdI = floor(rdQ), rdF = smoothstep(0.0, 1.0, frac(rdQ));
+    float rdN = lerp(lerp(frac(sin(dot(rdI, float2(17.9, 43.3))) * 4375.5), frac(sin(dot(rdI + float2(1, 0), float2(17.9, 43.3))) * 4375.5), rdF.x),
+                     lerp(frac(sin(dot(rdI + float2(0, 1), float2(17.9, 43.3))) * 4375.5), frac(sin(dot(rdI + float2(1, 1), float2(17.9, 43.3))) * 4375.5), rdF.x), rdF.y);
+    rdN = lerp(rdN, 0.5, smoothstep(1.0, 2.5, hwPx / 3.0));          // under a pixel: their mean, not shimmer
+    float rdK = pwK * (1.0 - smoothstep(0.5, 0.8, abs(n.z))) * smoothstep(0.55, 0.85, rdN);
+    col *= 1.0 - 0.25 * rdK;
+    rough = lerp(rough, min(rough + 0.1, 0.9), rdK);
+}
 float cav = 0.0;        // the detail's cavities: grime and standing water collect there
 if (DetailOn > 0.5 && surf > 0 && surf != 13 && surf != 15)
 {
     // (J-Class 15: her own maps fade nearer, as her slice 11 card has them: bronze 0.8-3 m, manila 0.6-2.5 m.)
-    float fadeN = surf == 16 ? 80.0f : surf == 17 ? 60.0f : 150.0f, fadeF = surf == 16 ? 300.0f : surf == 17 ? 250.0f : 600.0f;
+    float fadeN = (surf == 16 || surf == 19) ? 80.0f : surf == 17 ? 60.0f : 150.0f, fadeF = (surf == 16 || surf == 19) ? 300.0f : surf == 17 ? 250.0f : 600.0f;
     float fadeD = 1.0 - saturate((Depth - fadeN) / (fadeF - fadeN));
-    float2 tile = surf == 16 ? float2(0.1f, 0.1f) : surf == 17 ? float2(0.06f, 0.03f) : (surf == 2 || surf == 3 || surf == 12) ? float2(0.1, 0.1) : surf == 4 ? float2(0.2, 0.2) : (surf == 6 || surf == 7) ? float2(0.25, 0.125)
+    float2 tile = (surf == 16 || surf == 19) ? float2(0.1f, 0.1f) : surf == 17 ? float2(0.06f, 0.03f) : (surf == 2 || surf == 3 || surf == 12) ? float2(0.1, 0.1) : surf == 4 ? float2(0.2, 0.2) : (surf == 6 || surf == 7) ? float2(0.25, 0.125)
         : surf == 8 ? float2(0.08, 0.08) : surf == 9 ? float2(0.02, 0.02) : surf == 10 ? float2(0.04, 0.04) : surf == 11 ? float2(0.05, 0.05) : surf == 14 ? float2(0.02, 0.02) : float2(0.25, 0.25);
     // (Typed: docs/lee-topside-patch/, a conditional between bare literals is a double in DXC, and Metal's ray-tracing hit
     // shaders refuse FP64: the material had fallen back to the default on High.)
@@ -2092,10 +2223,10 @@ if (DetailOn > 0.5 && surf > 0 && surf != 13 && surf != 15)
     float3 bw = pow(abs(float3(dot(n, LX), dot(n, LY), dot(n, LZ))), 4.0);
     bw /= bw.x + bw.y + bw.z + 1e-5;
     float3 lpm = LP / 100.0;
-    bool upG = GrainUp > 0.5;
-    float2 uv0 = (upG ? lpm.zy : lpm.yz) / tile, uv1 = (upG ? lpm.zx : lpm.xz) / tile, uv2 = lpm.xy / tile;
+    bool upG = gAxis == 1, acrossG = gAxis == 2;   // the grain up the part (masts), or athwartships (the frigate's beams)
+    float2 uv0 = (upG ? lpm.zy : lpm.yz) / tile, uv1 = (upG ? lpm.zx : lpm.xz) / tile, uv2 = (acrossG ? lpm.yx : lpm.xy) / tile;
     if (Surface > 17.5) uv2 = (LUV2 + ldOfs) / tile;    // a laid deck: the teak's grain along each plank, from its own place
-    float3 a0 = upG ? LZ : LY, b0 = upG ? LY : LZ, a1 = upG ? LZ : LX, b1 = upG ? LX : LZ;
+    float3 a0 = upG ? LZ : LY, b0 = upG ? LY : LZ, a1 = upG ? LZ : LX, b1 = upG ? LX : LZ, a2 = acrossG ? LY : LX, b2 = acrossG ? LX : LY;
     float4 n0 = float4(0.5, 0.5, 1.0, 1.0), n1 = n0, n2 = n0, m0 = float4(0.5, 0.5, 0.5, 0.5), m1 = m0, m2 = m0;
     SamplerState DS = View.MaterialTextureBilinearWrapedSampler;
 #define BOAT_TRI(T, o0, o1, o2) o0 = Texture2DSample(T, DS, uv0); o1 = Texture2DSample(T, DS, uv1); o2 = Texture2DSample(T, DS, uv2)
@@ -2108,12 +2239,12 @@ if (DetailOn > 0.5 && surf > 0 && surf != 13 && surf != 15)
     else if (surf == 9) { BOAT_TRI(TBraidN, n0, n1, n2); }
     else if (surf == 10) { BOAT_TRI(TSailclothN, n0, n1, n2); }
     else if (surf == 11 || surf == 14) { BOAT_TRI(TCanvasN, n0, n1, n2); }   // webbing: the canvas weave at 2 cm (no new map)
-    else if (surf == 16 || surf == 17) { BOAT_TRI(TOwnN, n0, n1, n2); BOAT_TRI(TOwnM, m0, m1, m2); }   // the J-Class slot's own maps
+    else if (surf == 16 || surf == 17 || surf == 19) { BOAT_TRI(TOwnN, n0, n1, n2); BOAT_TRI(TOwnM, m0, m1, m2); }   // the slot's own maps (J-Class; the frigate's iron)
     else { BOAT_TRI(TGelcoatN, n0, n1, n2); BOAT_TRI(TGelcoatM, m0, m1, m2); }
 #undef BOAT_TRI
     float4 m = m0 * bw.x + m1 * bw.y + m2 * bw.z;
     float2 d0 = (n0.xy * 2.0 - 1.0) * strength, d1 = (n1.xy * 2.0 - 1.0) * strength, d2 = (n2.xy * 2.0 - 1.0) * strength;
-    grad -= bw.x * (d0.x * a0 + d0.y * b0) + bw.y * (d1.x * a1 + d1.y * b1) + bw.z * (d2.x * LX + d2.y * LY);
+    grad -= bw.x * (d0.x * a0 + d0.y * b0) + bw.y * (d1.x * a1 + d1.y * b1) + bw.z * (d2.x * a2 + d2.y * b2);
     if (surf == 2)                       // non-skid (texture loop): dust packed in the grooves, grit, mildew; the years polish the tops
     {
         cav = (1.0 - m.r) * fadeD;
@@ -2167,6 +2298,13 @@ if (DetailOn > 0.5 && surf > 0 && surf != 13 && surf != 15)
         col = lerp(col, float3(0.117, 0.305, 0.216), pitV);
         metalOut *= 1.0 - max(0.3 * pitP, pitV);
         rough = lerp(rough, 0.9, pitV);
+    }
+    else if (surf == 19)                 // the frigate's cast iron over the cast bronze's sand map (R 0 in a pit, G roughness): rust in the
+    {                                    // pits, a matt brown, more of it the dirtier she is
+        cav = (1.0 - m.r) * fadeD;
+        rough = saturate(rough + fadeD * (m.g - 0.5) * 0.25);
+        col = lerp(col, float3(0.10, 0.042, 0.018), cav * ciDirt);
+        metalOut *= 1.0 - 0.6 * cav;
     }
     else if (surf == 17)                 // manila (T_JClass_Manila: R the fibres' tone, G hairs, B height): light and dark fibres along
     {                                    // the strand, broken hairs catching the light within 2 m (more on an old rope), dirt in the lay
@@ -2465,6 +2603,11 @@ def build_boat_surface(name, bend, packed=False):
     # camera distance, and the detail maps themselves (scripts/import_boat_detail.py; engine stand-ins before it has run).
     surface = scalar(mat, "Surface", 0.0, -1600, 750)
     grain_up = scalar(mat, "GrainUp", 1.0 if bend else 0.0, -1600, 850)
+    # Frigate: the figure's scale (1: a small boat's centimetre rings, gone past 2 m; her timbers are seen from 2 to 6 m,
+    # so import_frigate.py sets 3).
+    grain_scale = scalar(mat, "GrainScale", 1.0, -1600, 900)
+    # Frigate polish: her paint's wear (BOAT_CODE; 0 on every other boat, import_frigate.py sets 1 on her painted slots).
+    paint_wear = scalar(mat, "PaintWear", 0.0, -1600, 925)
     depth = node(mat, unreal.MaterialExpressionPixelDepth, -1600, 950)
     detail_tex = {}
     for i, (pin, asset) in enumerate(BOAT_DETAIL_MAPS):
@@ -2503,13 +2646,15 @@ def build_boat_surface(name, bend, packed=False):
                                 "Wear", "IsHull", "WearScale"] + [f"CD{k}" for k in list(range(7)) + list(range(10, 16))]
                + ["Surface", "GrainUp", "Depth", "DetailOn", "V", "SprayWet", "Rain", "Puddle", "Time", "GDF", "Wash", "WashSide"] + [pin for pin, _ in BOAT_DETAIL_MAPS]
                + [pin for pin, _ in BOAT_OWN_PINS] + ["PUV", "LUV2", "LUV3"] + [pin for pin, _ in BOAT_LAID_PARAMS]
-               + ["NameTex", "NameRect", "NameColour", "NameSpan"],
+               + ["NameTex", "NameRect", "NameColour", "NameSpan", "VC", "GrainScale", "PaintWear"],
                F3, -900, 200, extra_outputs=[("AlbedoOut", F3), ("F0Out", F3), ("RoughOut", F1), ("CoatOut", F1), ("F90Out", F1)])
     view = node(mat, unreal.MaterialExpressionCameraVectorWS, -1600, 1050)
+    # Frigate: the grain's axis from the mesh's Grain colour attribute (white, the default without one, keeps the part's X).
+    connect(node(mat, unreal.MaterialExpressionVertexColor, -1600, 1250), "", c, "VC")
     # Gelcoat (docs/gelcoat): BOAT_CODE samples the global distance field itself for the corner grime (within 8 m,
     # docs/gelcoat-cost); this node, wired into an unused pin, is what makes the material include it.
     connect(node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -1550, 1300), "", c, "GDF")
-    for src, pin in ((grain_up, "GrainUp"), (depth, "Depth"), (params["Detail"], "DetailOn"), (view, "V"), (params["SprayWet"], "SprayWet"),
+    for src, pin in ((grain_up, "GrainUp"), (grain_scale, "GrainScale"), (paint_wear, "PaintWear"), (depth, "Depth"), (params["Detail"], "DetailOn"), (view, "V"), (params["SprayWet"], "SprayWet"),
                      (params["Rain"], "Rain"), (params["Puddle"], "Puddle"), (node(mat, unreal.MaterialExpressionTime, -1600, 1150), "Time"),
                      (params["Wash"], "Wash"), (params["WashSide"], "WashSide")):
         connect(src, "", c, pin)
@@ -3536,8 +3681,12 @@ sx *= 1.0 + STORM_FACE_TILT * StormWater.x; sy *= 1.0 + STORM_FACE_TILT * StormW
 // world position over their size). Each fades into the coarser one towards its edge, the far one into the sea's mean
 // wind (WindP) beyond. R: the roughness the water shows (x 2.5 = local wind / 8 m/s); G, B: the local downwind direction;
 // A: the slow wind (x 20 m/s), for slicks and windrows.
-float4 wNear = Gust.SampleLevel(GustSampler, p.xy / GustRect.z, 0);
-float4 wFar = WindFar.SampleLevel(WindFarSampler, p.xy / WindFarRect.z, 0);
+// docs/lake-streaks/: each map is refreshed a strip at a time, a whole pass every 0.8 s (1.6 s on Ultra); drawn as it
+// was written, puffs, lulls and the ripples' direction moved in ticks. AWaterSurface now keeps the last two whole passes
+// and WindBlend (x near, y far) slides from the older to the newer on the render clock. Both read through their map's
+// own sampler (no extra sampler slots).
+float4 wNear = lerp(GustPrev.SampleLevel(GustSampler, p.xy / GustRect.z, 0), Gust.SampleLevel(GustSampler, p.xy / GustRect.z, 0), WindBlend.x);
+float4 wFar = lerp(WindFarPrev.SampleLevel(WindFarSampler, p.xy / WindFarRect.z, 0), WindFar.SampleLevel(WindFarSampler, p.xy / WindFarRect.z, 0), WindBlend.y);
 float2 eN = abs(p.xy - GustRect.xy) / (0.5 * GustRect.z);
 float2 eF = abs(p.xy - WindFarRect.xy) / (0.5 * WindFarRect.z);
 float4 wMean = float4(WindP.z / 20.0, 0.5 + 0.5 * WindP.x, 0.5 + 0.5 * WindP.y, WindP.z / 20.0);
@@ -3645,12 +3794,20 @@ float wakeSlick = 0.0;
 {
     float e = 1.0 / WakeGridRect.w;
     float2 uv = float2(wg.y, wg.x);
-    float3 c = WakeGrid.SampleLevel(WakeGridSampler, uv, 0).rgb;
+    float4 c = WakeGrid.SampleLevel(WakeGridSampler, uv, 0);
     wakeSlick = c.b;
     float hx = WakeGrid.SampleLevel(WakeGridSampler, uv + float2(0.0, e), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(0.0, e), 0).r;
     float hy = WakeGrid.SampleLevel(WakeGridSampler, uv + float2(e, 0.0), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(e, 0.0), 0).r;
     float cell = WakeGridRect.z / WakeGridRect.w;
-    sx += hx / (2.0 * cell); sy += hy / (2.0 * cell);
+    // Bow wave 3 (docs/bow-wave/): her waves' water moves toward their crests (FWakeGrid::Fold, A: the Jacobian of that
+    // displacement, under 1 on a crest), so a crest is steeper than the height alone says, by 1 / fold along it, and a
+    // trough flatter: sharp crests and rounded troughs, as a real wake has. The fold also joins the long waves' (J), so
+    // where her crests cross the chop's they tip it into whitecaps sooner (Jt, the cap table's threshold, the foam's
+    // gathering); in flat water her own never fold (0.68 at the lowest at 6 kn).
+    float wakeFold = clamp(c.a, 0.05, 2.0);
+    float wakeSharp = 1.0 / max(wakeFold, 0.5);
+    sx += hx / (2.0 * cell) * wakeSharp; sy += hy / (2.0 * cell) * wakeSharp;
+    J *= wakeFold;
     wakeFoam = c.g;
 }
 float om = 0.0;
@@ -4041,41 +4198,67 @@ Dark = max(Dark, HULL_NEAR_DARK * hullNear);
 float glass = (1.0 - smoothstep(1.5, 3.0, rough * 8.0)) * (1.0 - Dark);
 // W2: slicks: in light air (the slow wind under about 6 m/s) bands of smooth water lie along the wind where surface films
 // gather: tens of metres across, hundreds long, wandering. They follow the wind's direction over minutes (WindSlow).
-float2 sw = normalize(WindSlow.xy + float2(1e-4, 0.0));
-float2 sn = float2(-sw.y, sw.x);
-float across = dot(p.xy, sn), along = dot(p.xy, sw);
-// W2 follow-up (Mac gate still, 7 kn from 300 m; PC pre-screen): slicks as they look from the air: long filaments along
-// the wind that meander, part and rejoin, a few to tens of metres across, a hundred or more apart, patchy. Bands cut from
-// a lattice read as ruled lines in perspective however they are hashed, so: the ridge of a value noise stretched along
-// the wind (900 m along, 160 m across), its domain warped by a coarser one so the filaments bend; the ridge's threshold
-// wanders (wider and thinner filaments) and a third, slower noise leaves about half the water without any. Faded out
-// where a filament would be under a few pixels.
+// docs/lake-streaks/ (Bean, Nov 25: white streaks passing across the lake, too regular, stuttering): slicks and windrows
+// were laid along one direction measured from the map origin (the club), so each small turn of the slow wind swung the
+// whole pattern about the club, rows a kilometre out sliding sideways metres at a time in 10 Hz steps. Now they lie in two
+// fixed frames, WindSlow.xy (the older direction) and WindSlow.zw (the newer), and cross-fade between them
+// (WindRowFade.x, 0 older .. 1 newer, over most of a minute) when the wind turns: nothing slides across the water.
+// WindRowFade.y is the surface drift (m along the wind, on the render clock) that carries the windrows' dashes downwind.
+// The footprint fades use the position derivatives taken above (fdx, fdy): no gradients inside the branch.
 #define SLK_H(c) frac(sin(dot(c, float2(12.9898, 78.233))) * 43758.5453)
 #define SLK_VN(q_) lerp(lerp(SLK_H(floor(q_)), SLK_H(floor(q_) + float2(1, 0)), smoothstep(0.0, 1.0, frac(q_).x)), lerp(SLK_H(floor(q_) + float2(0, 1)), SLK_H(floor(q_) + float2(1, 1)), smoothstep(0.0, 1.0, frac(q_).x)), smoothstep(0.0, 1.0, frac(q_).y))
-float2 sq0 = float2(along / 900.0, across / 160.0);
-float2 sw1 = sq0 * float2(0.6, 0.45) + 11.3, sw2 = sq0 * float2(0.5, 0.4) + 3.7;
-float2 sq = sq0 + float2(0.35, 0.9) * (float2(SLK_VN(sw1), SLK_VN(sw2)) - 0.5);
-float2 sq2 = sq * float2(2.1, 1.9) + 5.1, sq3 = sq * 0.7 + 21.0, sq4 = sq * float2(0.25, 0.3) + 7.9;
-float sN = 0.65 * SLK_VN(sq) + 0.35 * SLK_VN(sq2);
-float ridge = 1.0 - abs(2.0 * sN - 1.0);
-float sEdge = lerp(0.8, 0.93, SLK_VN(sq3));
-float band = smoothstep(sEdge, sEdge + 0.05, ridge) * smoothstep(0.38, 0.62, SLK_VN(sq4));
-float slick = band * (1.0 - smoothstep(3.5, 6.0, slowMs)) * (1.0 - glass) * saturate(1.0 - fwidth(sq.y) * 10.0);
-// W2: windrows (Langmuir circulation) from about 3 m/s: thin lines of foam and smoother water along the wind, a few to
-// 20 m apart (here about 14 m: each row's spacing jittered, the rows bending), broken into dashes, some rows faint or
-// missing; faded out before they alias.
-float wx = across / 14.0 + 0.35 * sin(along / 90.0) + 0.2 * sin(across / 47.0) + 0.5 * sin(along / 230.0 + across / 170.0);
-float wk = floor(wx);
-float wh = frac(sin(wk * 12.9898 + 3.7) * 43758.5453), wh2 = frac(sin(wk * 78.233 + 1.9) * 24634.6345);
-float wdash = 0.5 + 0.5 * sin(along / lerp(3.5, 6.5, wh) + wk * 2.3 + 1.7 * sin(along / 17.0 + wk));
-float ww = lerp(0.6, 1.8, wh2);   // each row its own width
-float wline = (1.0 - smoothstep(0.008 * ww, 0.025 * ww, abs(frac(wx) - (0.35 + 0.3 * wh)))) * smoothstep(0.35, 0.8, wdash) * lerp(0.3, 1.0, step(0.25, wh));
-float wrow = wline * smoothstep(3.0, 4.5, slowMs) * saturate(1.0 - dist / 260.0) * saturate(1.0 - fwidth(wx) * 8.0);
+float slick = 0.0, wrow = 0.0;
+[unroll] for (int fr = 0; fr < 2; ++fr)
+{
+    float frW = fr == 0 ? 1.0 - WindRowFade.x : WindRowFade.x;
+    [branch] if (frW > 0.001)
+    {
+        float2 sw = normalize((fr == 0 ? WindSlow.xy : WindSlow.zw) + float2(1e-4, 0.0));
+        float2 sn = float2(-sw.y, sw.x);
+        float across = dot(p.xy, sn), along = dot(p.xy, sw);
+        float fwA = abs(dot(fdx, sn)) + abs(dot(fdy, sn));   // fwidth(across), m per pixel
+        // W2 follow-up (Mac gate still, 7 kn from 300 m; PC pre-screen): slicks as they look from the air: long filaments
+        // along the wind that meander, part and rejoin, a few to tens of metres across, a hundred or more apart, patchy.
+        // Bands cut from a lattice read as ruled lines in perspective however they are hashed, so: the ridge of a value
+        // noise stretched along the wind (900 m along, 160 m across), its domain warped by a coarser one so the filaments
+        // bend; the ridge's threshold wanders (wider and thinner filaments) and a third, slower noise leaves about half the
+        // water without any. Faded out where a filament would be under a few pixels.
+        float2 sq0 = float2(along / 900.0, across / 160.0);
+        float2 sw1 = sq0 * float2(0.6, 0.45) + 11.3, sw2 = sq0 * float2(0.5, 0.4) + 3.7;
+        float2 sq = sq0 + float2(0.35, 0.9) * (float2(SLK_VN(sw1), SLK_VN(sw2)) - 0.5);
+        float2 sq2 = sq * float2(2.1, 1.9) + 5.1, sq3 = sq * 0.7 + 21.0, sq4 = sq * float2(0.25, 0.3) + 7.9;
+        float sN = 0.65 * SLK_VN(sq) + 0.35 * SLK_VN(sq2);
+        float ridge = 1.0 - abs(2.0 * sN - 1.0);
+        float sEdge = lerp(0.8, 0.93, SLK_VN(sq3));
+        float band = smoothstep(sEdge, sEdge + 0.05, ridge) * smoothstep(0.38, 0.62, SLK_VN(sq4));
+        slick += frW * band * (1.0 - smoothstep(3.5, 6.0, slowMs)) * (1.0 - glass) * saturate(1.0 - fwA / 160.0 * 10.0);
+        // W2: windrows (Langmuir circulation) from about 3 m/s: thin lines of foam and smoother water along the wind, a
+        // few to 20 m apart. docs/lake-streaks/: the rows were sines (a fixed 14 m spacing, sine bends and sine dashes,
+        // three rows in four on), and their smoothed water mirrors the sky, so the lake carried a ruled field of white
+        // lines. Now the spacing (about 14 m) bends by value noise, under half the rows exist and each only in stretches
+        // a hundred or two metres long, the dashes are value noise, and they fade out by 150 m.
+        float alongR = along - WindRowFade.y;
+        float2 wv = float2(alongR / 260.0, across / 120.0);
+        float wx = across / 14.0 + 0.9 * (SLK_VN(wv + 31.7) - 0.5) + 0.45 * (SLK_VN(wv * 3.1 + 17.3) - 0.5);
+        float wk = floor(wx);
+        float wh = SLK_H(float2(wk, 3.7)), wh2 = SLK_H(float2(wk, 11.9));
+        float wOn = step(0.55, wh) * smoothstep(0.5, 0.75, SLK_VN(float2(alongR / lerp(120.0, 260.0, wh2), wk * 0.61 + 5.3)));
+        float wdash = SLK_VN(float2(alongR / lerp(3.5, 7.0, wh), wk * 1.37 + 0.9));
+        float ww = lerp(0.6, 1.8, wh2);   // each row its own width
+        float wline = (1.0 - smoothstep(0.008 * ww, 0.025 * ww, abs(frac(wx) - (0.35 + 0.3 * wh)))) * smoothstep(0.4, 0.75, wdash) * wOn * lerp(0.4, 1.0, wh2);
+        wrow += frW * wline * smoothstep(3.0, 4.5, slowMs) * saturate(1.0 - dist / 150.0) * saturate(1.0 - fwA / 14.0 * 8.0);
+    }
+}
+wrow *= 1.0 - WindRowFade.z;   // -SailingNoWindrows
+// The gale streaks below (24 kn and up) keep one frame turning with the wind: between the two, on the render clock.
+float2 sw = normalize(lerp(WindSlow.xy, WindSlow.zw, WindRowFade.x) + float2(1e-4, 0.0));
+float2 sn = float2(-sw.y, sw.x);
+float across = dot(p.xy, sn), along = dot(p.xy, sw);
 // docs/wake-slick/: a boat's wake lane (FWakeGrid's slick: the water she stirred behind her), the wind's ripples damped
 // along it. sailing-feedback #9: it was 0.8 * saturate(1.5 slick), flat at full strength for most of its length, and drew
 // a long dark ribbon with hard edges; now it follows the lane (0.45 at most against 0.8, softer as it thins), a
 // faint smoother track that fades out a few lengths astern.
-float smoothing = max(max(glass, 0.45 * saturate(wakeSlick) * sqrt(saturate(wakeSlick))), max(0.65 * slick, 0.5 * wrow));
+float smoothing = max(max(glass, 0.45 * saturate(wakeSlick) * sqrt(saturate(wakeSlick))), max(0.65 * slick, 0.3 * wrow)); // windrows 0.5 -> 0.3: a faint line, not a mirror (docs/lake-streaks/)
 sx *= 1.0 - 0.85 * smoothing; sy *= 1.0 - 0.85 * smoothing;
 slopeVar *= 1.0 - 0.92 * smoothing;
 [branch] if (patFade < 1.0 && 0.05 * wrow > FOAM_SEEN && !patDone) FOAM_PAT(); // docs/storm-water/foam-cost/: a windrow is foam too
@@ -4296,7 +4479,7 @@ def build_water_v4():
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
                    .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
-                                                  "WindFar", "WindFarRect", "WindSlow", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH"],
+                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 400,
                    extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1)])
     for n in ("HullClipA", "HullClipB", "HullClipC", "HullClipD"):
@@ -4307,6 +4490,11 @@ def build_water_v4():
     connect(far_tex, "", shade, "WindFar")
     connect(far_rect, "RGBA", shade, "WindFarRect")
     connect(wind_slow, "RGBA", shade, "WindSlow")
+    # docs/lake-streaks/: the windrows' frame cross-fade and drift, the wind maps' previous passes and their blend.
+    connect(vector(mat, "WindRowFade", (0, 0, 0, 0), -2000, 950), "RGBA", shade, "WindRowFade")
+    connect(node(mat, unreal.MaterialExpressionTextureObjectParameter, -2200, 700, parameter_name="GustPrev", texture=white), "", shade, "GustPrev")
+    connect(node(mat, unreal.MaterialExpressionTextureObjectParameter, -2200, 800, parameter_name="WindFarPrev", texture=white), "", shade, "WindFarPrev")
+    connect(vector(mat, "WindBlend", (1, 1, 0, 0), -2200, 900), "RGBA", shade, "WindBlend")
     connect(polarized, "", shade, "Polarized")
     connect(scalar(mat, "Glitter", 0.0, -2000, 1050), "", shade, "Glitter")
     connect(scalar(mat, "FarCapSprites", 0.0, -2000, 1150), "", shade, "FarCapSprites")

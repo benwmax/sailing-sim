@@ -1,5 +1,6 @@
 #include "WakeGrid.h"
 #include "Async/ParallelFor.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 namespace
 {
@@ -11,6 +12,21 @@ namespace
 	// every step, a flat white sheet wider than her beam (docs/frigate-import/).
 	constexpr float kMaxDepth = 2.3f;
 	constexpr int32 kSponge = 8;       // cells of absorbing border
+	// Bow wave 3 (docs/bow-wave/): how far the water moves toward a crest, as a share of the linear wave's own orbit (1: a
+	// Gerstner wave's; Tessendorf's lambda). Her waves are a few centimetres high, so it moves a few centimetres and the
+	// Jacobian stays above 0.6 in flat water (0.84 at the J/22's bow at 6 kn, 0.68 in her wake): no folds of her own.
+	constexpr float kChop = 1.f;
+
+	/** docs/frame-pacing/ (PC Insights, Nov 26 2026): the wake's solve runs on a worker and fans every pass out over all the
+	 *  workers. At normal priority a burst filled them just as the render thread's visibility tasks were queued, and those
+	 *  frames waited 3-5 ms longer (InitViews -> WaitForVisibilityTasks): the uneven frame pacing Bean saw as a stutter.
+	 *  The wake is polled (AWaterSurface takes a step only when it is ready), so it runs at background priority: frame work
+	 *  goes first. Named, so a trace shows it. */
+	template <typename FBody>
+	void WakeParallel(int32 Num, FBody&& Body)
+	{
+		ParallelFor(Num, [&Body](int32 I) { TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WakeGridRows); Body(I); }, EParallelForFlags::BackgroundPriority);
+	}
 
 	/** In-place radix-2 complex FFT of one line (Sign +1 inverse sense, -1 forward; unnormalized). */
 	void Fft(std::complex<float>* A, int32 Count, int32 Stride, float Sign)
@@ -42,8 +58,29 @@ namespace
 
 	void Fft2(TArray<std::complex<float>>& A, int32 N, float Sign)
 	{
-		ParallelFor(N, [&](int32 R) { Fft(A.GetData() + R * N, N, 1, Sign); });
-		ParallelFor(N, [&](int32 C) { Fft(A.GetData() + C, N, N, Sign); });
+		WakeParallel(N, [&](int32 R) { Fft(A.GetData() + R * N, N, 1, Sign); });
+		// The columns in blocks of 16, copied out to contiguous lines, transformed and copied back. Walked in place at a
+		// stride of N, every butterfly of every pass missed the cache (on Ultra's 512 grid the stride is 4 KB, so a column
+		// sits in one cache set): the PC's stutter trace (Nov 26) put the column pass at 27-32 ms of worker time a frame
+		// against 2 ms for the rows. The same arithmetic in the same order, so the result is bit-identical.
+		constexpr int32 kBlock = 16;
+		WakeParallel(FMath::DivideAndRoundUp(N, kBlock), [&](int32 B)
+		{
+			const int32 C0 = B * kBlock, Width = FMath::Min(kBlock, N - C0);
+			TArray<std::complex<float>> Lines;
+			Lines.SetNumUninitialized(Width * N);
+			for (int32 R = 0; R < N; ++R)
+			{
+				const std::complex<float>* Src = A.GetData() + R * N + C0;
+				for (int32 K = 0; K < Width; ++K) Lines[K * N + R] = Src[K];
+			}
+			for (int32 K = 0; K < Width; ++K) Fft(Lines.GetData() + K * N, N, 1, Sign);
+			for (int32 R = 0; R < N; ++R)
+			{
+				std::complex<float>* Dst = A.GetData() + R * N + C0;
+				for (int32 K = 0; K < Width; ++K) Dst[K] = Lines[K * N + R];
+			}
+		});
 	}
 }
 
@@ -53,8 +90,10 @@ void FWakeGrid::Init(int32 InN, float InCell)
 	N = InN;
 	Cell = InCell;
 	const int32 NN = N * N;
-	for (TArray<float>* A : { &H, &Velocity, &Pressure, &Depth, &PrevDepth, &FoamField, &SlickField, &SlickScratch, &Stir, &PrevStir, &NearStir, &StirMid, &PrevStirMid }) A->Init(0.f, NN);
+	for (TArray<float>* A : { &H, &Velocity, &Pressure, &Depth, &PrevDepth, &FoamField, &SlickField, &SlickScratch, &Stir, &PrevStir, &NearStir, &NearFroude, &StirMid, &PrevStirMid }) A->Init(0.f, NN);
+	FoldField.Init(1.f, NN);
 	Spectrum.SetNumZeroed(NN);
+	Displacement.SetNumZeroed(NN);
 	Omega.SetNumUninitialized(NN);
 	const float Dk = 2.f * UE_PI / (N * Cell);
 	for (int32 R = 0; R < N; ++R)
@@ -147,18 +186,21 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 	Swap(Depth, PrevDepth);
 	Swap(Stir, PrevStir);
 	Swap(StirMid, PrevStirMid);
-	ParallelFor(N, [&](int32 R)
+	WakeParallel(N, [&](int32 R)
 	{
 		for (int32 C = 0; C < N; ++C)
 		{
 			const FVector2D P = Corner + FVector2D((R + 0.5f) * Cell, (C + 0.5f) * Cell);
-			float D = 0.f, St = 0.f, Nr = 0.f, Mid = 0.f;
+			float D = 0.f, St = 0.f, Nr = 0.f, Mid = 0.f, Fr = 0.f;
 			for (const FHull& Hull : Hulls)
 			{
 				if (Hull.Shape && FVector2D::DistSquared(P, Hull.Position) < FMath::Square(float(Hull.Shape->BowX - Hull.Shape->SternX) + 2.f))
 				{
 					const float HullD = DisplacedDepth(Hull, P);
 					Nr = FMath::Max(Nr, FMath::Min(FMath::Abs(Hull.Speed) / 2.5f, 1.f));
+					// Bow wave 2 (docs/bow-wave/): her speed for her length (the waterline's, or 85% of her overall length).
+					const float Lwl = Hull.Shape->WaterlineHalfLength > 0.0 ? 2.f * float(Hull.Shape->WaterlineHalfLength) : 0.85f * float(Hull.Shape->BowX - Hull.Shape->SternX);
+					Fr = FMath::Max(Fr, FMath::Abs(Hull.Speed) / FMath::Sqrt(9.81f * FMath::Max(Lwl, 0.5f)));
 					D = FMath::Max(D, HullD);
 					// sailing-feedback #9: the lane she leaves goes with her speed (full from 2.5 m/s, about 5 kn), so a
 					// boat drifting or tied up leaves none.
@@ -174,12 +216,13 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			Depth[R * N + C] = D;
 			Stir[R * N + C] = St;
 			NearStir[R * N + C] = Nr;
+			NearFroude[R * N + C] = Fr;
 			StirMid[R * N + C] = Mid;
 		}
 	});
 	if (!bHasDepth) { PrevDepth = Depth; bHasDepth = true; }
 	// Pressure head, softened over a cell so the hull's sharp outline doesn't ring at the grid scale.
-	ParallelFor(N, [&](int32 R)
+	WakeParallel(N, [&](int32 R)
 	{
 		for (int32 C = 0; C < N; ++C)
 		{
@@ -208,9 +251,10 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 	const float Norm = 1.f / float(NN);
 	TArray<std::complex<float>> Out;
 	Out.SetNumUninitialized(NN);
-	ParallelFor(N, [&](int32 R)
+	WakeParallel(N, [&](int32 R)
 	{
 		const int32 Rm = (N - R) % N;
+		const int32 Kr = R < N / 2 ? R : R - N;    // the mode's wavenumber along X, in grid units
 		for (int32 C = 0; C < N; ++C)
 		{
 			const int32 I = R * N + C, Im = Rm * N + (N - C) % N;
@@ -232,11 +276,40 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 				V1 = Decay * (V * Cs - (W * W * Q + 0.5f * kAlpha * V) * (Sn / Wd));
 			}
 			Out[I] = (Q1 + std::complex<float>(0.f, 1.f) * V1) * Norm;
+			// Bow wave 3: the horizontal displacement, i k/|k| q per mode (with this transform's signs, for h = A cos kx it is
+			// -A sin kx: toward the crest), X and Y packed as one field's real and imaginary parts, (i kx - ky) / |k| q. None
+			// for the mean or the Nyquist rows and columns (no direction to give them).
+			if (!bFold) continue;
+			const int32 Kc = C < N / 2 ? C : C - N;
+			if (W < 1e-4f || R == N / 2 || C == N / 2) Displacement[I] = 0.f;
+			else
+			{
+				const float Kn = FMath::Sqrt(float(Kr * Kr + Kc * Kc));
+				Displacement[I] = Q1 * std::complex<float>(-float(Kc) / Kn, float(Kr) / Kn) * Norm;
+			}
 		}
 	});
 	Fft2(Out, N, 1.f);
+	// Bow wave 3: its Jacobian, by central differences (one-sided at the edges). Off: flat (1).
+	if (!bFold) FoldField.Init(1.f, N * N);
+	else
+	{
+		Fft2(Displacement, N, 1.f);
+		WakeParallel(N, [&](int32 R)
+		{
+			const int32 Ru = FMath::Max(R - 1, 0), Rd = FMath::Min(R + 1, N - 1);
+			for (int32 C = 0; C < N; ++C)
+			{
+				const int32 Cl = FMath::Max(C - 1, 0), Cr = FMath::Min(C + 1, N - 1);
+				const float Sx = kChop / (float(Rd - Ru) * Cell), Sy = kChop / (float(Cr - Cl) * Cell);
+				const std::complex<float> Dn = Displacement[Rd * N + C] - Displacement[Ru * N + C];
+				const std::complex<float> De = Displacement[R * N + Cr] - Displacement[R * N + Cl];
+				FoldField[R * N + C] = (1.f + Dn.real() * Sx) * (1.f + De.imag() * Sy) - (De.real() * Sy) * (Dn.imag() * Sx);
+			}
+		});
+	}
 
-	ParallelFor(N, [&](int32 R)
+	WakeParallel(N, [&](int32 R)
 	{
 		for (int32 C = 0; C < N; ++C)
 		{
@@ -261,7 +334,20 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			const float Kept = FMath::Clamp(Next, -0.6f, 0.6f);
 			const float Rate = FMath::Abs(Kept - Old) / Dt;
 			constexpr float kFoamRate = 0.25f, kFoamLife = 4.f;
-			const float Churn = FMath::Max(0.f, Rate - kFoamRate) * 1.2f + (PrevDepth[I] > 0.04f && Depth[I] < 0.005f ? 4.f * PrevDepth[I] : 0.f);
+			float Churn = FMath::Max(0.f, Rate - kFoamRate) * 1.2f + (PrevDepth[I] > 0.04f && Depth[I] < 0.005f ? 4.f * PrevDepth[I] : 0.f);
+			// Bow wave 2 (docs/bow-wave/): her bow wave's crest standing against her side spills white once she is fast for her
+			// length: open water beside a cell under her, raised past 1.5 cm, from a length Froude number of 0.30 (a J/22 at
+			// about 4.5 kn) to full by 0.42 (6 kn, her hull speed). The grid's crest at her side is a few centimetres (4 cm at
+			// 6 kn on High: the curl, UpdateBowWave, draws the rest), so the rate is scaled to it: up to 0.85 foam on the crest
+			// beside her bow at 6 kn (0.1 at 5 kn), a narrow white band that she leaves along her track. M_WaterV4 draws wake
+			// foam only past about 0.4 (wakeBreak, over the bubbles' mean): the first rate (25, 0.28 at the most) showed
+			// nothing in the PC's bow stills (Nov 26).
+			if (bBowFoam && Depth[I] < 0.005f && NearFroude[I] > 0.3f && Kept > 0.015f)
+			{
+				const int32 Ru = FMath::Max(R - 1, 0), Rd = FMath::Min(R + 1, N - 1), Cl = FMath::Max(C - 1, 0), Cr = FMath::Min(C + 1, N - 1);
+				const float Beside = FMath::Max(FMath::Max(Depth[Ru * N + C], Depth[Rd * N + C]), FMath::Max(Depth[R * N + Cl], Depth[R * N + Cr]));
+				if (Beside > 0.02f) Churn += 75.f * (Kept - 0.015f) * FMath::SmoothStep(0.3f, 0.42f, NearFroude[I]);
+			}
 			float Foam = FMath::Clamp(FoamField[I] * FMath::Exp(-Dt / kFoamLife) + Churn * Dt * 2.f, 0.f, 1.f);
 			// sailing-feedback #9: the water a moving hull has just left (astern of her, never ahead) is stirred full of
 			// bubbles: a white, broken trail, thickest down her middle and thinning to nothing at her sides (StirMid, so the
@@ -289,7 +375,7 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 	constexpr float kSlickDiffusion = 0.3f; // m^2/s
 	const float SlickDecay = FMath::Exp(-Dt / kSlickSeconds);
 	const float Mix = FMath::Min(kSlickDiffusion * Dt / (Cell * Cell), 0.2f);
-	ParallelFor(N, [&](int32 R)
+	WakeParallel(N, [&](int32 R)
 	{
 		for (int32 C = 0; C < N; ++C)
 		{

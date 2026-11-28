@@ -9,6 +9,7 @@
 #include "SailingGameMode.h"
 #include "Async/Async.h"
 #include "Async/ParallelFor.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "EngineUtils.h"
 #include "SailboatPawn.h"
 #include "CrewPose.h"
@@ -133,13 +134,39 @@ namespace
 		return Tex;
 	}
 
+	/** Whether an upload can reach the texture. UpdateTextureRegions on a texture without a resource drops the update without
+	 *  calling its cleanup, so the caller's copy was never freed: every upload under -nullrhi, where FApp::CanEverRender is
+	 *  false and UpdateResource makes none (the automation runs). On the PC a full SailingSim.Visual run ran out of commit in
+	 *  SheetClearance (Nov 26): the editor grew 1.3 GB a boat on main and about twice that with bow wave 2, likely because
+	 *  the wake grid's faster FFT finished, and so uploaded, more of its 1-4 MB frames. */
+	bool CanUpload(const UTexture2D* Tex)
+	{
+		return Tex && Tex->GetResource();
+	}
+
 	void UploadFloats(UTexture2D* Tex, const TArray<float>& Values, int32 Width, int32 Height, int32 Channels)
 	{
+		if (!CanUpload(Tex)) return;
 		const int32 Bytes = Values.Num() * sizeof(float);
 		uint8* Copy = new uint8[Bytes];
 		FMemory::Memcpy(Copy, Values.GetData(), Bytes);
 		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Width, Height);
 		Tex->UpdateTextureRegions(0, 1, Region, Width * Channels * sizeof(float), Channels * sizeof(float), Copy, [](uint8* Data, const FUpdateTextureRegion2D* R)
+		{
+			delete[] Data;
+			delete R;
+		});
+	}
+
+	/** As UploadFloats, packed to half floats on the way (the texture is PF_FloatRGBA or PF_R16F by its channels). */
+	void UploadHalfs(UTexture2D* Tex, const TArray<float>& Values, int32 Width, int32 Height, int32 Channels)
+	{
+		if (!CanUpload(Tex)) return;
+		uint8* Copy = new uint8[Values.Num() * sizeof(FFloat16)];
+		FFloat16* Halfs = reinterpret_cast<FFloat16*>(Copy);
+		for (int32 I = 0; I < Values.Num(); ++I) Halfs[I] = FFloat16(Values[I]);
+		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Width, Height);
+		Tex->UpdateTextureRegions(0, 1, Region, Width * Channels * sizeof(FFloat16), Channels * sizeof(FFloat16), Copy, [](uint8* Data, const FUpdateTextureRegion2D* R)
 		{
 			delete[] Data;
 			delete R;
@@ -208,6 +235,12 @@ namespace
 	/** Enqueues the packed mips' upload (the render thread frees each block when done). */
 	void UploadPackedMips(UTexture2D* Tex, TArray<uint8*>& Mips, int32 Size)
 	{
+		if (!CanUpload(Tex))
+		{
+			for (uint8* Block : Mips) delete[] Block;
+			Mips.Reset();
+			return;
+		}
 		for (int32 Mip = 0, S = Size; Mip < Mips.Num(); ++Mip, S = FMath::Max(1, S / 2))
 		{
 			FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, S, S);
@@ -222,6 +255,7 @@ namespace
 
 	void Upload(UTexture2D* Tex, const TArray<uint8>& Pixels, int32 Size)
 	{
+		if (!CanUpload(Tex)) return;
 		// Copy the pixels for the render thread; it frees them when the upload is done.
 		uint8* Copy = new uint8[Pixels.Num()];
 		FMemory::Memcpy(Copy, Pixels.GetData(), Pixels.Num());
@@ -243,6 +277,30 @@ namespace
 	int32 GPolarized = 0;
 	FAutoConsoleVariableRef CVarPolarized(TEXT("sailing.Polarized"), GPolarized,
 		TEXT("Polarized sunglasses on the water (1 on, 0 off): the sky's glare cut near Brewster's angle."));
+	// Bow wave 2 (docs/bow-wave/): the release switch. 0 here ships the bow as it was before it.
+	int32 GBowWave2 = 1;
+	FAutoConsoleVariableRef CVarBowWave2(TEXT("sailing.BowWave2"), GBowWave2,
+		TEXT("Bow wave 2 (1 on, 0 off): the bow's curl on the water as drawn, its spray from the curl's lip, foam where her bow wave presses on her side."));
+}
+
+namespace
+{
+	// Bow wave 3 (docs/bow-wave/): the release switch. 0 here ships her waves' crests as they were before it.
+	int32 GBowWave3 = 1;
+	FAutoConsoleVariableRef CVarBowWave3(TEXT("sailing.BowWave3"), GBowWave3,
+		TEXT("Bow wave 3 (1 on, 0 off): her waves' crests sharpened by the water moving toward them, tipping the chop into caps, and the bow's curl breaking white at speed."));
+}
+
+bool AWaterSurface::BowWave3On()
+{
+	static SailingArgs::FCachedFlag ClassicBowWave3Arg(TEXT("SailingClassicBowWave3"));
+	return GBowWave3 != 0 && !ClassicBowWave3Arg.Get();
+}
+
+bool AWaterSurface::BowWave2On()
+{
+	static SailingArgs::FCachedFlag ClassicBowWaveArg(TEXT("SailingClassicBowWave"));
+	return GBowWave2 != 0 && !ClassicBowWaveArg.Get();
 }
 
 AWaterSurface::AWaterSurface()
@@ -314,6 +372,8 @@ void AWaterSurface::BeginPlay()
 	}
 	GustMap = MakeWrapMap(NearWind.Res);
 	WindFarMap = MakeWrapMap(FarWind.Res);
+	GustPrevMap = MakeWrapMap(NearWind.Res);
+	WindFarPrevMap = MakeWrapMap(FarWind.Res);
 	WakeMap = MakeMap(kWakeRes);
 	WakePixels.SetNumZeroed(kWakeRes * kWakeRes * 4);
 	CreateWaterMaterial();
@@ -382,6 +442,8 @@ void AWaterSurface::CreateWaterMaterial()
 	WaterMaterial->SetScalarParameterValue(TEXT("DebugFoam"), DebugFoam);
 	WaterMaterial->SetTextureParameterValue(TEXT("GustMap"), GustMap);
 	WaterMaterial->SetTextureParameterValue(TEXT("WindFar"), WindFarMap);
+	WaterMaterial->SetTextureParameterValue(TEXT("GustPrev"), GustPrevMap);
+	WaterMaterial->SetTextureParameterValue(TEXT("WindFarPrev"), WindFarPrevMap);
 	WaterMaterial->SetTextureParameterValue(TEXT("WakeMap"), WakeMap);
 	if (OceanMaps.Num() == 2)
 	{
@@ -414,7 +476,8 @@ void AWaterSurface::CreateWaterMaterial()
 		{
 			WaitForWorkers();
 			Wake.Init(WakeN, Tier >= 2 ? 0.25f : 0.3f);
-			WakeGridMap = MakeFloatMap(WakeN, WakeN, PF_A32B32G32R32F, false);
+			// Bow wave 3: half floats (heights to a fraction of a millimetre, the fold to 1/2000): half the upload at 30 Hz.
+			WakeGridMap = MakeFloatMap(WakeN, WakeN, PF_FloatRGBA, false);
 		}
 		WaterMaterial->SetTextureParameterValue(TEXT("DetailA"), DetailAMap);
 		WaterMaterial->SetTextureParameterValue(TEXT("DetailB"), DetailBMap);
@@ -1353,6 +1416,23 @@ void AWaterSurface::UpdateHullClip()
 	}
 }
 
+float AWaterSurface::DrawnWakeHeightAt(double MapX, double MapY) const
+{
+	const TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> Px = WakeFoamPixels;
+	const int32 N = WakeFoamN;
+	if (!Px.IsValid() || N < 2 || WakeFoamCell <= 0.f || Px->Num() < 4 * N * N) return 0.f;
+	// As M_WaterV4's V4_WPO samples it: rows north (X), columns east (Y), texel centres half a cell in.
+	const double Lx = (MapX - WakeFoamOrigin.X) / WakeFoamCell - 0.5, Ly = (MapY - WakeFoamOrigin.Y) / WakeFoamCell - 0.5;
+	if (Lx <= -0.5 || Ly <= -0.5 || Lx >= N - 0.5 || Ly >= N - 0.5) return 0.f;
+	const int32 R0 = FMath::Clamp(FMath::FloorToInt(Lx), 0, N - 1), C0 = FMath::Clamp(FMath::FloorToInt(Ly), 0, N - 1);
+	const int32 R1 = FMath::Min(R0 + 1, N - 1), C1 = FMath::Min(C0 + 1, N - 1);
+	const float Tx = float(FMath::Clamp(Lx - R0, 0.0, 1.0)), Ty = float(FMath::Clamp(Ly - C0, 0.0, 1.0));
+	const TArray<float>& P = *Px;
+	const float A = FMath::Lerp(P[4 * (R0 * N + C0)], P[4 * (R0 * N + C1)], Ty);
+	const float B = FMath::Lerp(P[4 * (R1 * N + C0)], P[4 * (R1 * N + C1)], Ty);
+	return FMath::Lerp(A, B, Tx);
+}
+
 void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 {
 	if (!Wake.IsValid() || !WakeGridMap || !WaterMaterial) return;
@@ -1364,7 +1444,7 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		if (!PendingWake.IsReady()) return;
 		FWakeFrame Done = PendingWake.Consume();
 		bWakePending = false;
-		UploadFloats(WakeGridMap, Done.Pixels, Done.N, Done.N, 4);
+		UploadHalfs(WakeGridMap, Done.Pixels, Done.N, Done.N, 4);
 		// W4: keep its foam channel for the foam grid.
 		WakeFoamN = Done.N;
 		WakeFoamOrigin = Done.Origin;
@@ -1430,6 +1510,8 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 	for (int32 I = 0; I < Hulls.Num(); ++I) Hulls[I].Shape = &(*Shapes)[I];
 
 	FWakeGrid* Grid = &Wake;
+	Grid->bBowFoam = BowWave2On();
+	Grid->bFold = BowWave3On();
 	const FVector2D Centre = BoatPos;
 	const float Dt = WakeDtPending;
 	WakeDtPending = 0.f;
@@ -1444,14 +1526,15 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		const TArray<float>& H = Grid->Heights();
 		const TArray<float>& F = Grid->Foam();
 		const TArray<float>& Sl = Grid->Slick();
-		// RGBA: height, foam, the wake's smooth lane (docs/wake-slick/), unused.
+		const TArray<float>& Fo = Grid->Fold();
+		// RGBA: height, foam, the wake's smooth lane (docs/wake-slick/), the fold (bow wave 3: how her waves bunch into crests).
 		Out.Pixels.SetNumUninitialized(Out.N * Out.N * 4);
 		for (int32 I = 0; I < Out.N * Out.N; ++I)
 		{
 			Out.Pixels[4 * I] = H[I];
 			Out.Pixels[4 * I + 1] = F[I];
 			Out.Pixels[4 * I + 2] = Sl[I];
-			Out.Pixels[4 * I + 3] = 0.f;
+			Out.Pixels[4 * I + 3] = Fo[I];
 		}
 		return Out;
 	});
@@ -1462,13 +1545,15 @@ void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeT
 	TArray<float>& OutDepth)
 {
 	OutDepth.SetNumUninitialized(Res * Res);
+	// docs/frame-pacing/: built on a worker and only polled, so at background priority (frame work goes first).
 	ParallelFor(Res, [&](int32 R)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_ShoreDepthRows);
 		for (int32 C = 0; C < Res; ++C)
 		{
 			OutDepth[R * Res + C] = float(Terrain.DepthAt(Origin.X + (R + 0.5) * CellM, Origin.Y + (C + 0.5) * CellM));
 		}
-	});
+	}, EParallelForFlags::BackgroundPriority);
 	// The cells within Reach of a footprint's box (clamped to the map), each given Depth(P) where that is shallower.
 	auto Stamp = [&](FVector2D Lo, FVector2D Hi, double Reach, TFunctionRef<float(const FVector2D&)> Depth)
 	{
@@ -1999,12 +2084,26 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		{
 			const float Rate = Dense * float(Speed - 2.0) * 14.f * Scale;
 			const int32 Peel = FMath::Min(int32(Rate * Dt + SprayRng.FRand()), FMath::RoundToInt(6.f * Dense));
+			// Bow wave 2 (docs/bow-wave/): the sheets peel from the curl's lip as the pawn drew it (where its crest stands, the
+			// formula's or the wake grid's, on the water as drawn), picked by the crest's share; without a curl (Low, far AI
+			// boats) from the deck edge on the bare waves, as before.
+			const TArray<FVector4>& BowLip = It->GetBowLip();
+			double LipSum = 0.0;
+			if (BowWave2On()) for (const FVector4& L : BowLip) LipSum += L.W;
 			for (int32 I = 0; I < Peel; ++I)
 			{
-				const float S = SprayRng.FRand() < 0.5f ? -1.f : 1.f;
+				float S = SprayRng.FRand() < 0.5f ? -1.f : 1.f;
 				const double X = Hull.BowX * SprayRng.FRandRange(0.55f, 0.8f);
 				const Vec3 W = M.BodyToWorld(Vec3(X, Hull.CenterY + S * 0.9 * Hull.DeckHalfBeam(X), 0.0));
-				const FVector P(W.X, W.Y, Waves->Height(W.X, W.Y, T) + 0.02);
+				FVector P(W.X, W.Y, Waves->Height(W.X, W.Y, T) + 0.02);
+				if (LipSum > 0.05)
+				{
+					double Pick = double(SprayRng.FRand()) * LipSum;
+					int32 K = 0;
+					for (; K + 1 < BowLip.Num() && Pick > BowLip[K].W; ++K) Pick -= BowLip[K].W;
+					P = FVector(BowLip[K].X, BowLip[K].Y, BowLip[K].Z + 0.02);
+					S = FVector::DotProduct(FVector(P.X - Bow.X, P.Y - Bow.Y, 0.0), Side) < 0.0 ? -1.f : 1.f;
+				}
 				const FVector V = FVector(BowV.X, BowV.Y, 0.0) * 0.85f + Side * S * float(Speed) * SprayRng.FRandRange(0.15f, 0.3f)
 					+ FVector(0, 0, SprayRng.FRandRange(0.3f, 0.9f) * FMath::Sqrt(float(Speed) / 3.f));
 				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale, ESprayKind::Sheet, SprayRng.FRandRange(0.25f, 0.45f));
@@ -2325,16 +2424,19 @@ void AWaterSurface::UpdateSeaMap()
 		{
 			SeaAtlas = MakeFloatMap(P->Width, P->Rows, PF_FloatRGBA, false);
 		}
-		const int32 Bytes = P->Pixels.Num() * int32(sizeof(FFloat16));
-		uint8* Copy = new uint8[Bytes];
-		FMemory::Memcpy(Copy, P->Pixels.GetData(), Bytes);
-		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, P->Width, P->Rows);
-		SeaAtlas->UpdateTextureRegions(0, 1, Region, P->Width * 4 * sizeof(FFloat16), 4 * sizeof(FFloat16), Copy,
-			[](uint8* Data, const FUpdateTextureRegion2D* Rg)
-			{
-				delete[] Data;
-				delete Rg;
-			});
+		if (CanUpload(SeaAtlas))
+		{
+			const int32 Bytes = P->Pixels.Num() * int32(sizeof(FFloat16));
+			uint8* Copy = new uint8[Bytes];
+			FMemory::Memcpy(Copy, P->Pixels.GetData(), Bytes);
+			FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, P->Width, P->Rows);
+			SeaAtlas->UpdateTextureRegions(0, 1, Region, P->Width * 4 * sizeof(FFloat16), 4 * sizeof(FFloat16), Copy,
+				[](uint8* Data, const FUpdateTextureRegion2D* Rg)
+				{
+					delete[] Data;
+					delete Rg;
+				});
+		}
 		WaterMaterial->SetTextureParameterValue(TEXT("SeaMap"), SeaAtlas);
 		WaterMaterial->SetVectorParameterValue(TEXT("SeaRect"), FLinearColor(float(P->OriginX), float(P->OriginY), float(P->Cell), float(P->Rows)));
 		WaterMaterial->SetVectorParameterValue(TEXT("SeaParams"), FLinearColor(float(P->Cols), float(P->Width), float(P->Rows), 1.f));
@@ -2411,9 +2513,22 @@ void AWaterSurface::UpdateMaterial()
 	WaterMaterial->SetScalarParameterValue(TEXT("WaveTime"), float(GetRenderTime()));
 	// W2: the near and far wind maps (centre, size; both wrap-around, sampled at world position / size) and the
 	// windrows' slow downwind direction.
-	WaterMaterial->SetVectorParameterValue(TEXT("GustRect"), FLinearColor(NearWind.Center.X, NearWind.Center.Y, NearWind.SizeM, 1.f));
-	WaterMaterial->SetVectorParameterValue(TEXT("WindFarRect"), FLinearColor(FarWind.Center.X, FarWind.Center.Y, FarWind.SizeM, 1.f));
-	WaterMaterial->SetVectorParameterValue(TEXT("WindSlow"), FLinearColor(WindrowDir.X, WindrowDir.Y, 0.f, 0.f));
+	// docs/lake-streaks/: the centres of the passes the water shows (the edge fades), how far it has blended from each map's
+	// previous pass to its newest (x near, y far), and the slicks' and windrows' two fixed frames with their cross-fade.
+	const double RenderNow = GetRenderTime();
+	WaterMaterial->SetVectorParameterValue(TEXT("GustRect"), FLinearColor(NearWind.ShownCenter.X, NearWind.ShownCenter.Y, NearWind.SizeM, 1.f));
+	WaterMaterial->SetVectorParameterValue(TEXT("WindFarRect"), FLinearColor(FarWind.ShownCenter.X, FarWind.ShownCenter.Y, FarWind.SizeM, 1.f));
+	WaterMaterial->SetVectorParameterValue(TEXT("WindBlend"), FLinearColor(NearWind.BlendAt(RenderNow), FarWind.BlendAt(RenderNow), 0.f, 0.f));
+	WaterMaterial->SetVectorParameterValue(TEXT("WindSlow"), FLinearColor(RowFrameA.X, RowFrameA.Y, RowFrameB.X, RowFrameB.Y));
+	{
+		// The windrows drift downwind with the surface water (a couple of percent of the wind), smoothly on the render clock.
+		const double Dt = LastRowRender < 0.0 ? 0.0 : FMath::Clamp(RenderNow - LastRowRender, 0.0, 0.5);
+		LastRowRender = RenderNow;
+		const double MeanMs = Waves->GetParams().AirWindKnots() * kKnot;
+		RowDrift = FMath::Fmod(RowDrift + Dt * 0.02 * MeanMs, 100000.0);
+		static SailingArgs::FCachedFlag NoWindrowsArg(TEXT("SailingNoWindrows"));
+		WaterMaterial->SetVectorParameterValue(TEXT("WindRowFade"), FLinearColor(RowFadeAt(RenderNow), float(RowDrift), NoWindrowsArg.Get() ? 1.f : 0.f, 0.f));
+	}
 	for (const TPair<TObjectPtr<UMaterialInterface>, TObjectPtr<UMaterialInstanceDynamic>>& Tree : TreeWindMids)
 	{
 		if (Tree.Value) Tree.Value->SetVectorParameterValue(TEXT("WindFarRect"), FLinearColor(FarWind.Center.X, FarWind.Center.Y, FarWind.SizeM, 1.f));
@@ -2489,6 +2604,18 @@ void AWaterSurface::UpdateGustMap()
 		WindrowDir = Blend.IsNearlyZero() ? Down : Blend.GetSafeNormal();
 	}
 	LastWindrowTime = T;
+	// docs/lake-streaks/: the slicks and windrows follow WindrowDir by cross-fading between two fixed frames, never by
+	// turning one (which swung the whole pattern round the map origin, in 10 Hz steps).
+	if (!bRowFramesSet)
+	{
+		RowFrameA = RowFrameB = WindrowDir;
+		RowFadeStart = -1e9;
+		bRowFramesSet = true;
+	}
+	else
+	{
+		StepRowFrames(RowFrameA, RowFrameB, RowFadeStart, WindrowDir, GetRenderTime());
+	}
 	WindMapCpuSeconds += FPlatformTime::Seconds() - Start;
 
 	// -SailingDumpGust: write the near map's roughness around the boat once as a PGM image, to check what the water shows.
@@ -2564,6 +2691,7 @@ void AWaterSurface::UpdateWindLevel(FWindLevel& Level, bool bNear, double T)
 	Level.NextStrip = (Level.NextStrip + 1) % Level.Strips;
 	ParallelFor(RowCount, [&](int32 K)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WindMapRows); // docs/frame-pacing/: named for traces
 		const int32 IY = J0 + RowStart + K;
 		const int32 SlotY = (IY % Res + Res) % Res;
 		for (int32 C = 0; C < Res; ++C)
@@ -2617,7 +2745,48 @@ void AWaterSurface::UpdateWindLevel(FWindLevel& Level, bool bNear, double T)
 			Px[3] = uint8(FMath::Clamp(FMath::RoundToInt(X.Slow / 20.f * 255.f), 0, 255));
 		}
 	});
-	Upload(bNear ? GustMap.Get() : WindFarMap.Get(), Level.Pixels, Res);
+	// docs/lake-streaks/: the water is handed whole passes, not strips. When a pass completes (the strip index has come
+	// round, or the map was refilled at once), the pass it showed becomes the previous one and this pass the newest; the
+	// material blends from one to the other over the time a pass takes (WindBlend), so nothing ticks.
+	// -SailingClassicWindMap draws each strip as it is written, as before.
+	UTexture2D* NextTex = bNear ? GustMap.Get() : WindFarMap.Get();
+	UTexture2D* PrevTex = bNear ? GustPrevMap.Get() : WindFarPrevMap.Get();
+	static SailingArgs::FCachedFlag ClassicWindMapArg(TEXT("SailingClassicWindMap"));
+	if (ClassicWindMapArg.Get())
+	{
+		Upload(NextTex, Level.Pixels, Res);
+		Level.ShownCenter = Center;
+		Level.bKeyed = false;
+		return;
+	}
+	if (bAll || Level.NextStrip == 0 || !Level.bKeyed)
+	{
+		const double Now = GetRenderTime();
+		const bool bRestart = bAll || !Level.bKeyed;
+		Upload(PrevTex, bRestart ? Level.Pixels : Level.Shown, Res);
+		Level.Shown = Level.Pixels;
+		Upload(NextTex, Level.Shown, Res);
+		Level.KeyPeriod = bRestart ? 0.1 * Level.Strips : FMath::Clamp(Now - Level.KeyTime, 0.05, 5.0);
+		Level.KeyTime = bRestart ? Now - Level.KeyPeriod : Now; // a restart shows the new pass at once
+		Level.ShownCenter = Center;
+		Level.bKeyed = true;
+	}
+}
+
+float AWaterSurface::RowFadeAt(double Now) const
+{
+	return float(FMath::Clamp((Now - RowFadeStart) / kRowFadeSeconds, 0.0, 1.0));
+}
+
+bool AWaterSurface::StepRowFrames(FVector2D& A, FVector2D& B, double& FadeStart, const FVector2D& Dir, double Now)
+{
+	if (Now - FadeStart < kRowFadeSeconds) return false; // one cross-fade at a time
+	const double Turn = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector2D::DotProduct(B.GetSafeNormal(), Dir.GetSafeNormal()), -1.0, 1.0)));
+	if (Turn < kRowTurnDegrees) return false;
+	A = B;
+	B = Dir.GetSafeNormal();
+	FadeStart = Now;
+	return true;
 }
 
 void AWaterSurface::UpdateWakeMap(float DeltaSeconds)
