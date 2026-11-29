@@ -446,6 +446,11 @@ void ASailboatPawn::SetDeckLamps(int32 Deck, bool bOn)
 		DeckLampDecks.RemoveAt(I);
 	}
 	if (!bOn || !BoatRoot) return;
+	// Not through MegaLights on the frigate (#858, Mac ProfileGPU at her helm on High: with her gun deck's lanterns lit
+	// MegaLights ran over the whole screen, 1.9 ms, and cost 4.5-5 fps at the helm and on the gun deck). Her lamps are
+	// small, few and unshadowed, so plain deferred lights draw them for a fraction of that. -SailingDeckLampsMegaLights keeps them in it.
+	static SailingArgs::FCachedFlag MegaLampsArg(TEXT("SailingDeckLampsMegaLights"));
+	const bool bNoMega = Boat.GetConfig().HasSquareRig() && !MegaLampsArg.Get();
 	// Her cabin lamps (Bluebonnet's brass lamps, lit as in the renders): in her frame at each bulb, shadowed so a lamp
 	// lights its own cabin and not the next one through the bulkhead.
 	for (const Sailing::FWalkSpot& S : WalkMap.Spots)
@@ -462,6 +467,7 @@ void ASailboatPawn::SetDeckLamps(int32 Deck, bool bOn)
 		Lamp->AttenuationRadius = ShipWalkGame::LampReachCm;
 		Lamp->SourceRadius = 2.f;
 		Lamp->SetCastShadows(true);
+		if (bNoMega) Lamp->bAllowMegaLights = false;
 		Lamp->RegisterComponent();
 		DeckLamps.Add(Lamp);
 		DeckLampDecks.Add(Deck);
@@ -491,6 +497,7 @@ void ASailboatPawn::SetDeckLamps(int32 Deck, bool bOn)
 		Lamp->SourceRadius = 2.f;
 		Lamp->SetCastShadows(false);
 		Lamp->VolumetricScatteringIntensity = 0.f;   // no fog scattering below decks: MegaLights shaded it per pixel, 1.2 ms at 4K
+		if (bNoMega) Lamp->bAllowMegaLights = false;
 		Lamp->RegisterComponent();
 		DeckLamps.Add(Lamp);
 		DeckLampDecks.Add(Deck);
