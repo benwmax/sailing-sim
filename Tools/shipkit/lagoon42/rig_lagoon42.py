@@ -481,6 +481,17 @@ def forestay_at(z):
     return lerp(a, b, (z - a[2]) / (b[2] - a[2]))
 
 
+def furl_guide():
+    """The furler's line guide: (the arm's root on the drum's flange, its fairlead ring, the arm's direction: aft and to
+    starboard). Slice 8 leads the furling line from the ring aft to the starboard quarter's winch."""
+    tack, head = forestay_tack(), hounds_pin()
+    d = unit(sub(head, tack))
+    s0 = FS["toggle"] + FS["drum"]["lift"]
+    g0 = add(tack, mul(d, s0 + 0.02))
+    gdir = unit((-0.6, 0.8, 0.0))
+    return g0, add(g0, mul(gdir, FS["drum"]["flange"] / 2 + 0.06)), gdir
+
+
 def forestay_parts():
     tack, head = forestay_tack(), hounds_pin()
     d = unit(sub(head, tack))
@@ -516,9 +527,7 @@ def forestay_parts():
               "rings": [ring(add(tack, mul(d, s0 + s)), mul(e1, ra * 0.82 + 0.012), mul(e2, ra * 0.82 + 0.012),
                              circle(1.0, 40)) for s in (0.03, dr["height"] - 0.03)]})
     # the line guide: an arm off the drum's flange aft and to starboard with a fairlead ring at its end
-    g0 = add(tack, add(mul(d, s0 + 0.02), (0, 0, 0)))
-    gdir = unit((-0.6, 0.8, 0.0))
-    g1 = add(g0, mul(gdir, rf + 0.06))
+    g0, g1, gdir = furl_guide()
     P.append({"kind": "cyl", "a": g0, "b": g1, "radius": 0.008, "mat": "Stainless", "segments": 8, "obj": "fittings"})
     P.append({"kind": "torus", "centre": g1, "axis": gdir, "R": 0.014, "r": 0.004, "mat": "Stainless", "n": 16, "m": 6,
               "obj": "fittings"})

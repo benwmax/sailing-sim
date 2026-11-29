@@ -68,9 +68,15 @@
   "design_volume_m3": 15.5,
   "hull_center_y_m": 2.9,
   "sheer_z_m": 1.55,
-  "bridgedeck_x_m": [-4.6, 4.3],
+  "bridgedeck_x_m": [
+   -4.6,
+   4.3
+  ],
   "bridgedeck_underside_z_m": 0.85,
-  "saloon_x_m": [-2.4, 2.8],
+  "saloon_x_m": [
+   -2.4,
+   2.8
+  ],
   "coachroof_z_m": 2.97,
   "mast_x_m": -0.4,
   "masthead_z_m": 20.6,
@@ -83,15 +89,46 @@
   "note": "Triangles as built, per section of the shape loop (Tools/shapeloop/sections_lagoon42.json and its successors): measure.py counts every copy, so both hulls, keels and rudders count twice. The detailed boat's cap is 3 million (Bean, Nov 9 2026). The light copy for AI boats and the far view is about a quarter of the detailed boat (slice 11).",
   "today_total": 356612,
   "sections": {
-   "hull": {"slice": 1, "max": 350000},
-   "bridgedeck": {"slice": 2, "max": 250000},
-   "coachroof": {"slice": 3, "max": 300000},
-   "cockpit": {"slice": 4, "max": 300000},
-   "keels": {"slice": 5, "max": 80000, "with": ["rudder"]},
-   "rig": {"slice": 6, "max": 150000},
-   "sails": {"slice": 7, "max": 150000},
-   "fittings": {"slice": 8, "max": 450000},
-   "saloon": {"slice": 9, "max": 800000}
+   "hull": {
+    "slice": 1,
+    "max": 350000
+   },
+   "bridgedeck": {
+    "slice": 2,
+    "max": 250000
+   },
+   "coachroof": {
+    "slice": 3,
+    "max": 300000
+   },
+   "cockpit": {
+    "slice": 4,
+    "max": 300000
+   },
+   "keels": {
+    "slice": 5,
+    "max": 80000,
+    "with": [
+     "rudder"
+    ]
+   },
+   "rig": {
+    "slice": 6,
+    "max": 150000
+   },
+   "sails": {
+    "slice": 7,
+    "max": 155000,
+    "note": "Slice 8 moved 5,000 from the fittings: the Code 0's sheet now leads on to the port quarter winch in both of its states."
+   },
+   "fittings": {
+    "slice": 8,
+    "max": 445000
+   },
+   "saloon": {
+    "slice": 9,
+    "max": 800000
+   }
   },
   "outside_total": 2030000,
   "inside_total": 800000,
