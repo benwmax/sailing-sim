@@ -1,0 +1,19 @@
+#845 head ce904fb3 16:05:25; MetaHumans: l
+build ok, warnings 2
+make-birds exit 0
+LogPython: Birds: built M_BirdFar and M_BirdMid
+LogPython: Birds: done (9 bodies)
+changed after make-birds:
+ M Content/Wildlife/Birds/M_BirdFar.uasset
+ M Content/Wildlife/Birds/M_BirdMid.uasset
+ M Content/Wildlife/Birds/SM_Bird_FastLow.uasset
+ M Content/Wildlife/Birds/SM_Bird_FlapHang.uasset
+ M Content/Wildlife/Birds/SM_Bird_HeavyGlider.uasset
+ M Content/Wildlife/Birds/SM_Bird_HoverPlunge.uasset
+ M Content/Wildlife/Birds/SM_Bird_Insect.uasset
+ M Content/Wildlife/Birds/SM_Bird_Raft.uasset
+ M Content/Wildlife/Birds/SM_Bird_Shearing.uasset
+ M Content/Wildlife/Birds/SM_Bird_Soaring.uasset
+ M Content/Wildlife/Birds/SM_Bird_Wading.uasset
+SailingSim.Wildlife: 11 passed, 0 failed, 11 total
+SailingSim.Smoke: 38 passed, 0 failed, 38 total
