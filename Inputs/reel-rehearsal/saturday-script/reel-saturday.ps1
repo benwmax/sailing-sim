@@ -2,7 +2,7 @@
 # Each take via rec.ps1 (Bean's Saved held per run), frames to D:\dev\reel\saturday-<package>\<take>. Args from the dry run
 # (Inputs/reel-rehearsal/dryrun-83aa7652/notes.md): R01 at 7.4, R05 warm-up 11.5, R06 helpful HUD, P3 TWA 90; R13 left out (jib stowed at the dock).
 # Frames to D:\dev\reel\dryrun\<shot>. Shot files from Inputs/reel-rehearsal/shots (inputs 88f5917e). Results in Artifacts\bench\dryrun-83aa7652\.
-param([Parameter(Mandatory)][string]$Package, [string[]]$Only, [ValidateSet('4k', '1080p')][string]$Res = '4k', [switch]$ViewModeArg)
+param([Parameter(Mandatory)][string]$Package, [string[]]$Only, [ValidateSet('4k', '1080p')][string]$Res = '4k', [switch]$ViewModeArg, [switch]$KeepPngs)
 while (Test-Path 'D:\dev\ss-fix\Artifacts\bench\HOLD-REHEARSAL') { Start-Sleep 30 }   # a gate: other work first (Nov 25, PR #836)
 $B = 'D:\dev\ss-fix\Artifacts\bench'; $r = "$B\rec.ps1"; $Out = "$B\saturday-$Package"; New-Item -ItemType Directory -Force $Out | Out-Null
 function Note([string]$t) { Add-Content "$Out\status.txt" ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $t) }
@@ -52,6 +52,9 @@ foreach ($name in $jobs.Keys) {
 	$pkgLog = "D:\dev\ss-fix\Packaged\$P\SailingSim\Saved\Logbook"; $logHold = $null
 	if ($j.cleanlog) { if (Test-Path $pkgLog) { $logHold = "$pkgLog.reel-hold-$(Get-Date -Format HHmmss)"; Rename-Item $pkgLog (Split-Path $logHold -Leaf) }; New-Item -ItemType Directory -Force $pkgLog | Out-Null; Copy-Item "$B\seed\logbook-local\*.json" $pkgLog }
 	try { $runOut = & $r @args2; Note "$name : $($runOut -join ' | ')" } catch { Note "$name FAILED: $_" } finally { if ($j.cleanlog) { $keep = "D:\dev\reel\$RD\$name-logbook"; if (Test-Path $keep) { Remove-Item $keep -Recurse -Force }; Move-Item $pkgLog $keep; if ($logHold) { Rename-Item $logHold 'Logbook' }; Note "$name logbook: seeded book kept at $keep, package logbook restored $(Test-Path $pkgLog)" } }
+	# Nov 28 (Bean: auto encode reels): each take to a 10-bit HEVC master, checked (frame count, SSIM >= 0.995), then its PNGs
+	# removed; the P1 layer-peel passes keep their PNGs (aligned by pixel). -KeepPngs encodes and checks but keeps every PNG.
+	if (Test-Path "D:\dev\reel\$RD\$name\rec") { $enc = & "$B\reel-encode.ps1" -Take "D:\dev\reel\$RD\$name" -Protect 'P1-*' -Log "$Out\encode.csv" -KeepPngs:$KeepPngs; Note "$name encode: $enc" }
 	if ($name -eq 'P2-storm') {
 		# P2: the full take as an mp4; the 300-frame WebP scrub from 70 s to 295 s of the take (frames 93..392 at 0.75 s), so the front (~205 s) is ~60% in.
 		$fd = "D:\dev\reel\$RD\P2-storm\rec"
