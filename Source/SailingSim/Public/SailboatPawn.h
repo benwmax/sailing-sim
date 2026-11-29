@@ -141,6 +141,10 @@ public:
 	virtual void PawnClientRestart() override;
 
 	const Sailing::FBoatModel& GetBoatModel() const { return Boat; }
+	/** Bow wave 2 (docs/bow-wave/): the bow wave's lip along each side as UpdateBowWave last drew it, map metres (X, Y, top
+	 *  of the sheet) and W the crest's share there (0..1, faded at its ends); empty when no curl is drawn. UpdateSpray peels
+	 *  the bow's sheets from it. */
+	const TArray<FVector4>& GetBowLip() const { return BowLip; }
 	/** Where she is drawn (map frame): her physics pose, or for the player's boat the pose between her last two steps at
 	 *  the world's render time (feedback #26). The water's hull clip follows this, not the physics, so the two agree. */
 	const Sailing::Vec3& GetDrawnOrigin() const { return DrawnOrigin; }
@@ -735,7 +739,18 @@ private:
 	/** The cabin lamps (walk map "Lamp" spots) of each shown deck: lit with its mesh, gone with it. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> DeckLamps;
 	TArray<int32> DeckLampDecks;
+	/** Per walk-map deck: whether its lamps are lit, and when they stopped being wanted (platform seconds, -1 while
+	 *  wanted). A deck shown only as the overhead of the one below (FShipWalker::DecksOverhead) keeps its lamps unlit. */
+	TArray<bool> DeckLampsLit;
+	TArray<double> DeckLampsUnlitSince;
 	void SetDeckLamps(int32 Deck, bool bOn);
+	/** A ship's placed copies below (ShipOutside::FDeckTable: the frigate's berth deck hammocks, hooks, messes and chests)
+	 *  by walk-map deck: their meshes, loaded with the deck's; one instanced mesh per part, shown with the deck. Her
+	 *  lanterns (FLantern) are lit by SetDeckLamps with the deck's lamps. */
+	TArray<TArray<FSoftObjectPath>> DeckCopyPaths;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> DeckCopies;
+	TArray<int32> DeckCopyDecks;
+	void SetDeckCopies(int32 Deck, bool bOn);
 	float BelowAdapt = 0.f;
 	void UpdateBelowAdapt(float DeltaSeconds);
 	void UpdateWalk(float DeltaSeconds);
@@ -957,6 +972,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> RigLines;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Drips;   // rain deck: falling drips (M_Spray quads)
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> BowWave;   // spray hull: the bow wave's curl (world space)
+	TArray<FVector4> BowLip;                                             // bow wave 2: its lip (GetBowLip)
 	FVector JibClewCm = FVector::ZeroVector;  // body frame, from the jib mesh
 	/** Feedback #25: the spinnaker's pole, corners and gear as last drawn (SpinnakerRigCm; bValid only while a poled spinnaker is up). */
 	FSpinnakerRig SpinRig;

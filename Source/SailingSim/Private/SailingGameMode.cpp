@@ -3,6 +3,7 @@
 #include "SailingFrame.h"
 #include "EasyAssists.h"
 #include "BenchRunner.h"
+#include "WorldKit.h"
 #include "CrashReports.h"
 #include "WindClimate.h"
 #include "CoastMarinasActor.h"
@@ -20,6 +21,7 @@
 #include "RenderingThread.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Engine/GameViewportClient.h"
+#include "GameFramework/PlayerController.h"
 #include "Widgets/SWindow.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -43,6 +45,7 @@
 #include "BridgesActor.h"
 #include "LandmarksActor.h"
 #include "NightLightsActor.h"
+#include "WildlifeActor.h"
 #include "Ocean.h"
 #include "TrafficManager.h"
 #include "SailingEnvironment.h"
@@ -474,12 +477,23 @@ void ASailingGameMode::UpdateTide()
 		}
 	}
 	TideHeight = Lake.Tides.HeightAt(X, Y, GetUnixTime());
+	static double StepEvery = -1.0;
+	static uint32 StepEveryGen = MAX_uint32;
+	if (StepEveryGen != SailingArgs::Generation())
+	{
+		StepEveryGen = SailingArgs::Generation();
+		StepEvery = 0.0;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingTideStepEvery="), StepEvery);
+	}
+	TideHeight += ForcedTideStep(GetWorld()->GetTimeSeconds(), StepEvery);
 	if (FMath::Abs(GetUnixTime() - NextTideUpdate) > 60.0)
 	{
 		NextTideUpdate = GetUnixTime();
 		bHasNextTide = Lake.Tides.NextExtreme(X, Y, GetUnixTime(), NextTide);
 	}
 	Lake.Terrain.SetLevelBelowPool(-TideHeight);
+	TideStepHeld = bTideStepHeld ? TideStepWithDeadBand(TideStepHeld, TideHeight) : TideStepped(TideHeight);
+	bTideStepHeld = true;
 	if (!TerrainActor.IsValid())
 	{
 		for (TActorIterator<ALakeTerrainActor> It(GetWorld()); It; ++It) TerrainActor = *It;
@@ -488,9 +502,12 @@ void ASailingGameMode::UpdateTide()
 	{
 		// In 2 cm steps, like the rest of the world kit: moving the actor re-uploads every instance under it (the shore's
 		// reeds, houses and docks, some 300,000 on Galveston Bay), and doing that each frame cost the render thread 20 ms.
-		const double Shown = FMath::RoundToDouble(TideHeight / 0.02) * 0.02;
-		const FVector At = SailingFrame::MapAnchor(GetWorld(), -Shown);   // the map's origin, in the render frame
-		if (!TerrainActor->GetActorLocation().Equals(At, 0.1)) TerrainActor->SetActorLocation(At);
+		const FVector At = SailingFrame::MapAnchor(GetWorld(), -TideStepHeld);   // the map's origin, in the render frame
+		if (!TerrainActor->GetActorLocation().Equals(At, 0.1))
+		{
+			TerrainActor->SetActorLocation(At);
+			SAIL_LOG(Display, TEXT("Tide step: the followers stand at %.0f cm (frame %llu)"), GetTideFollowZ(), uint64(GFrameCounter));
+		}
 	}
 }
 
@@ -971,6 +988,8 @@ void ASailingGameMode::ApplyQualitySettings()
 		const ESailingQuality TreeTier = Row(S->FoliageQuality) >= 0 ? ESailingQuality(Row(S->FoliageQuality)) : Quality;
 		It->SetTreeFraction(TreeTier == ESailingQuality::Low ? 0.35f : (TreeTier == ESailingQuality::Medium ? 0.7f : 1.f));
 	}
+	// docs/tide-hitch: a coast's tide followers are out of the distance fields only under hardware Lumen.
+	if (const int32 Changed = RefreshTideFollowers(GetWorld())) SAIL_LOG(Display, TEXT("Tide followers: %d components in or out of the distance fields"), Changed);
 }
 
 double ASailingGameMode::BlowSeaLift()
@@ -1262,6 +1281,11 @@ void ASailingGameMode::StartPlay()
 	{
 		GetWorld()->SpawnActor<ANightLightsActor>(SailingFrame::MapAnchor(GetWorld()), FRotator::ZeroRotator);
 	}
+	// Wildlife Phase 1 (docs/wildlife-1): the distant birds from the world's table (-SailingNoWildlife compares).
+	if (Lake.IsLoaded() && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoWildlife")))
+	{
+		GetWorld()->SpawnActor<AWildlifeActor>(SailingFrame::MapAnchor(GetWorld()), FRotator::ZeroRotator);
+	}
 	// Other vessels and races. -SailingTraffic=0|1|2 overrides the setting; -SailingRace=<seconds to the start>.
 	int32 TrafficArg = 0;
 	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingTraffic="), TrafficArg)) USailingSettings::Get()->TrafficLevel = FMath::Clamp(TrafficArg, 0, 2);
@@ -1486,7 +1510,11 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 	while (NextExecAt < ExecAt.Num() && Elapsed >= ExecAt[NextExecAt].Key)
 	{
 		SAIL_LOG(Display, TEXT("SailingBench: at %.0f s: %s"), Elapsed, *ExecAt[NextExecAt].Value);
-		GEngine->Exec(GetWorld(), *ExecAt[NextExecAt].Value);
+		// Through the player's console, as typed: it reaches the game viewport's own commands too (`viewmode`, `show`), which
+		// GEngine->Exec never did (PC rehearsal on main 6630fe1e: "viewmode wireframe" at a time changed nothing).
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		if (PC && PC->Player) PC->ConsoleCommand(ExecAt[NextExecAt].Value, false);
+		else GEngine->Exec(GetWorld(), *ExecAt[NextExecAt].Value);
 		++NextExecAt;
 	}
 
