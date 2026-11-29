@@ -945,7 +945,9 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		const float SimDt = HeldGM && HeldGM->IsWorldHeld() ? 0.f : DeltaSeconds;
 		UpdateWakeGrid(SimDt);
 		UpdateShoreMap();
-		if (Tier >= 2) UpdateSpray(SimDt);
+		// docs/spray-backlit/: -SailingNoSpray draws no spray at all, to tell what on the water is spray in a still.
+		static SailingArgs::FCachedFlag NoSprayArg(TEXT("SailingNoSpray"));
+		if (Tier >= 2 && !NoSprayArg.Get()) UpdateSpray(SimDt);
 		const double FarCapStart = FPlatformTime::Seconds();
 		UpdateFarCaps(DeltaSeconds);
 		FarCapCpuSeconds += FPlatformTime::Seconds() - FarCapStart;

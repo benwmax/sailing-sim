@@ -64,3 +64,15 @@ Also a pair with the sun behind the camera, which should match.
 The clumps of drops off the crests close to the camera show as small rows of short bars (the 9 x 6 drop grid in
 `SPRAY_CODE` stretched with the quad's motion blur, many quads from one crest at once). Visible in the same frame, to the
 right of the boat. A separate fix.
+
+## First PC check (Nov 29, inputs 95ea736f, `Inputs/spray-backlit-855/`)
+
+At 8ae6e060: MSVC clean, Dev package built. Into the sun, neither light showed blotches (the boat was far off, so little
+spray was in the frame). **With the sun behind the camera, #855's frame had the tan blotches and the classic frame had
+none.** With the sun behind, the sun-side normal is the quad's own facing, the same as classic, so the light alone
+shouldn't differ there. The two runs weren't frame-matched (no film mode), so this may just be where the spray happened
+to be. But it also means the blotches are not only a backlit effect, so the cause above is not proven.
+
+Next: film-mode (frame-matched) takes of the soak's chase view, into the sun and with the sun behind, three ways each:
+#855, `-SailingClassicSprayLight`, and `-SailingNoSpray` (new: no spray drawn at all, to show whether the blotches are
+spray).
