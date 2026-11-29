@@ -1,0 +1,4 @@
+{"frames":897,"seconds":20.00,"avg_fps":44.8,"avg_ms":22.30,"p99_ms":26.97,"max_ms":28.34,"rhi":"D3D12","resolution":"3840x2160","quality":"
+{"frames":874,"seconds":19.99,"avg_fps":43.7,"avg_ms":22.87,"p99_ms":26.61,"max_ms":29.72,"rhi":"D3D12","resolution":"3840x2160","quality":"
+{"frames":832,"seconds":20.00,"avg_fps":41.6,"avg_ms":24.04,"p99_ms":28.48,"max_ms":30.10,"rhi":"D3D12","resolution":"3840x2160","quality":"
+{"frames":911,"seconds":20.00,"avg_fps":45.5,"avg_ms":21.96,"p99_ms":29.44,"max_ms":38.98,"rhi":"D3D12","resolution":"3840x2160","quality":"
