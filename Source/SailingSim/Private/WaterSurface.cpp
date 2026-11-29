@@ -1990,9 +1990,17 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		if (SprayMaterial) Spray->SetMaterial(0, SprayMaterial);
 		// pc/ultra-spray (docs/ultra-spray): Ultra's spray close up, mist torn into wisps and sheets beading into drops (M_Spray's
 		// Fine; 0, as it was, on the other tiers). -SailingNoUltraSpray compares.
-		if (SprayMaterial && USailingSettings::Get()->Quality == ESailingQuality::Ultra && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoUltraSpray")))
+		// docs/spray-backlit/: -SailingClassicSprayLight lights the spray by the quad's own normal again (M_Spray's BackLit 0):
+		// looking toward a low sun the side we see is unlit and the spray lies on the sea as tan blotches.
+		const bool bUltraFine = USailingSettings::Get()->Quality == ESailingQuality::Ultra && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoUltraSpray"));
+		const bool bClassicLight = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicSprayLight"));
+		if (SprayMaterial && (bUltraFine || bClassicLight))
 		{
-			if (UMaterialInstanceDynamic* Fine = Spray->CreateDynamicMaterialInstance(0, SprayMaterial)) Fine->SetScalarParameterValue(TEXT("Fine"), 1.f);
+			if (UMaterialInstanceDynamic* Mid = Spray->CreateDynamicMaterialInstance(0, SprayMaterial))
+			{
+				if (bUltraFine) Mid->SetScalarParameterValue(TEXT("Fine"), 1.f);
+				if (bClassicLight) Mid->SetScalarParameterValue(TEXT("BackLit"), 0.f);
+			}
 		}
 		Spray->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Spray->SetCastShadow(false);

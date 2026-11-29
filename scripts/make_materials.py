@@ -789,8 +789,26 @@ return E * 0.35 * hg;""", list(glow_in.keys()), unreal.CustomMaterialOutputType.
         connect(n, "", glow, name)
     color = node(mat, unreal.MaterialExpressionConstant3Vector, -500, 0, constant=unreal.LinearColor(0.86, 0.9, 0.92, 1))
     rough = node(mat, unreal.MaterialExpressionConstant, -500, 450, r=0.25)
+    # docs/spray-backlit/: lit by a normal on the sun's side, not the quad's own. Every quad is turned to the camera, so
+    # looking toward a low sun the side we see faced away from it: no sun at all, only the forward lobe above, which is the
+    # sun's own colour, so the spray off the crests lay on the sea as tan-brown blotches (BEN-PC's Gulf Mistral soak, sun
+    # 9 deg up ahead). Spray is a thin cloud of drops that the light passes through: the normal is mirrored through the
+    # plane across the sun (the same |N.L|, the sky above kept), and left as it was when the side we see is sunlit, so
+    # spray with the sun behind the camera is unchanged. M_FarCap had the same fault. BackLit 0 (-SailingClassicSprayLight)
+    # is the old normal.
+    mat.set_editor_property("tangent_space_normal", False)
+    nrm_in = {"V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 800),
+              "L": node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -900, 900),
+              "BackLit": scalar(mat, "BackLit", 1.0, -900, 1000)}
+    nrm = custom(mat, """// V: the quad's facing (to the camera); L: toward the sun.
+float nl = dot(V, L);
+float3 n = nl < 0.0 ? V - 2.0 * nl * L : V;
+return normalize(lerp(V, n, saturate(BackLit)));""", list(nrm_in.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 800)
+    for name, n in nrm_in.items():
+        connect(n, "", nrm, name)
     MEL.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(nrm, "", unreal.MaterialProperty.MP_NORMAL)
     MEL.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_OPACITY)
     MEL.recompile_material(mat)
