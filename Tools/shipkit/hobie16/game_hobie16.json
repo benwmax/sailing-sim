@@ -1,0 +1,114 @@
+{
+ "about": "The Hobie 16 rebuild's game parts (docs/hobie16-11, slice 10): which of build_hobie16.py's objects go in each part the game hangs a boat on, the game slot of each material, what stays out and why. export_game_hobie16.py reads it. Positions in the rules are the body frame's (X forward, Y to starboard, Z up, metres, the design waterline with her crew aboard at z 0); a rule is tested on each loose piece (island) of an object, the first that matches takes it.",
+ "parts": {
+  "SM_Hobie16Hero_Hull": {
+   "note": "Everything fixed to the hulls: both hulls and decks, the pylons, the frame (crossbars, sidebars, corner castings, the traveller's track), the trampoline and its lacing, the dolphin striker, the bridle, the gudgeons, the hiking straps, the jib cars with their blocks and cams on the front crossbar, the traveller line's cams, the halyards' cleats and coils and the downhauls at the mast's foot, the jib's tack downhaul, the shroud adjusters at the chainplates and the forestay's at the bridle plate. The pivot is the body frame's origin. Nanite.",
+   "pivot": [0.0, 0.0, 0.0]
+  },
+  "SM_Hobie16Hero_Mast": {
+   "note": "The mast on the step's ball (its heel, MastStep), raked 11.6 deg as her wires set it, with the hounds band, the masthead and the halyards up its face. Not Nanite: M_BoatMast bends it (its spar slot is kept as Aluminium, which import_boats.py turns to the black CarbonMast).",
+   "pivot": "MastStep", "keep": ["Aluminium"], "max_tris": 40000
+  },
+  "SM_Hobie16Hero_Boom": {
+   "note": "The boom about the gooseneck, with the mainsheet's upper 40 mm triple and its bail, and the outhaul's sheave, line and cam at its after end.",
+   "pivot": "Gooseneck",
+   "materials": {"Mast": "CarbonMatte"}
+  },
+  "SM_Hobie16Hero_Rudder": {
+   "note": "The port rudder's upper casting and its tiller arm, about the pintles' axis at the waterline (RudderPivot). The game turns it, and draws the starboard one as its mirror about RudderPivot_1 (bMirrorTwinRudder).",
+   "pivot": "RudderPivot"
+  },
+  "SM_Hobie16Hero_RudderBlade": {
+   "note": "The port rudder's lower casting, its kick-up pin and the blade, down, about the pin (RudderBolt): the game kicks it aft about the pin as the physics has it (ASailboatPawn::BladeKickTurn, 85 deg up).",
+   "pivot": "RudderBolt"
+  },
+  "SM_Hobie16Hero_TillerBar": {
+   "note": "The tiller crossbar with its end fittings, the universal joint and the 84 in extension, about the crossbar's middle at rest. The arms turn with the rudders, so the game moves and turns the bar to stay on both arms' ends (TillerBarJoint, ASailboatPawn::TillerBarPose).",
+   "pivot": "TillerBarMid"
+  },
+  "SM_Hobie16Hero_Car": {
+   "note": "The traveller car with the mainsheet's 57 mm ratchet triple, its cam and stand-up spring, about Traveler_C: the game slides it along the track as the traveller is eased, in place of its stand-in box.",
+   "pivot": "Traveler_C"
+  }
+ },
+ "objects": {
+  "note": "Each build object's rules, first match wins: material (the island's commonest), max_z_below / max_z_above (its highest point under or over), min_z_above (its lowest point over), abs_cy_below (its centre's distance from the centreline), x_below (its centre's x). A part name or 'out'.",
+  "H16_Hull": [{"part": "SM_Hobie16Hero_Hull"}],
+  "H16Platform_Frame": [{"part": "SM_Hobie16Hero_Hull"}],
+  "H16Platform_Boss": [{"part": "SM_Hobie16Hero_Hull"}],
+  "H16Platform_Tramp": [{"part": "SM_Hobie16Hero_Hull"}],
+  "H16Platform_Bridle": [{"part": "SM_Hobie16Hero_Hull"}],
+  "H16Rudder_Gudgeons": [{"part": "SM_Hobie16Hero_Hull"}],
+  "H16Hw_Straps": [{"part": "SM_Hobie16Hero_Hull"}],
+  "H16Rig_Stays": [{"material": "Wire", "part": "out"}, {"part": "SM_Hobie16Hero_Hull"}],
+  "H16Mast": [{"part": "SM_Hobie16Hero_Mast"}],
+  "H16Boom": [{"part": "SM_Hobie16Hero_Boom"}],
+  "H16Hw_Lines": [
+   {"max_z_above": 1.2, "part": "SM_Hobie16Hero_Mast"},
+   {"x_below": -1.85, "min_z_above": 0.55, "part": "SM_Hobie16Hero_Boom"},
+   {"part": "SM_Hobie16Hero_Hull"}
+  ],
+  "H16Hw_Mainsheet": [
+   {"material": "SheetMain", "part": "out"},
+   {"abs_cy_below": 0.2, "min_z_above": 0.63, "part": "SM_Hobie16Hero_Boom"},
+   {"abs_cy_below": 0.2, "part": "SM_Hobie16Hero_Car"},
+   {"part": "SM_Hobie16Hero_Hull"}
+  ],
+  "H16Hw_JibSheet": [
+   {"material": "SheetJib", "part": "out"},
+   {"max_z_above": 0.6, "part": "out"},
+   {"part": "SM_Hobie16Hero_Hull"}
+  ],
+  "H16Rudder_P": [
+   {"max_z_below": 0.1, "part": "SM_Hobie16Hero_RudderBlade"},
+   {"part": "SM_Hobie16Hero_Rudder"}
+  ],
+  "H16Rudder_S": [{"part": "out"}],
+  "H16Tiller_Crossbar": [{"part": "SM_Hobie16Hero_TillerBar"}],
+  "H16Rig_Trapeze": [{"part": "out"}],
+  "H16Sail_Main": [{"part": "out"}],
+  "H16Sail_Jib": [{"part": "out"}]
+ },
+ "materials": {
+  "note": "Each of the build's materials to a slot of the game's boat library (make_materials.py BOAT_LIBRARY: MI_Boat_<slot>); pack_slots folds the packed ones (Tools/blender/boat_packs.json). Slice 7's cards name three entries the library doesn't have yet (Trampoline, AnodisedBlack, CastAluminium: textures_hobie16.json finish 'new'); until they are added they take the nearest it has: the trampoline's weave Webbing, the black anodising CarbonMatte (the mast the bending CarbonMast), the castings Stainless.",
+  "Hull": "Topsides",
+  "Deck": "Deck",
+  "Blade": "Topsides",
+  "Tramp": "Webbing",
+  "Bar": "CarbonMatte",
+  "Mast": "Aluminium",
+  "Extension": "CarbonMatte",
+  "Wire": "Stainless",
+  "Cast": "Stainless",
+  "Arm": "Stainless",
+  "Block": "BlackPlastic",
+  "Corner": "BlackPlastic",
+  "Sheave": "BlackPlastic",
+  "Handle": "Rubber",
+  "Cord": "Webbing",
+  "Strap": "SailCover",
+  "Line": "Rope",
+  "Control": "Rope",
+  "SheetMain": "Rope",
+  "SheetJib": "Rope"
+ },
+ "left_out": {
+  "H16Rig_Stays wires, H16Rig_Trapeze": "the standing rigging and the trapezes: the game draws them live from the sockets (forestay, a shroud a side, a trapeze wire a crew member from Hounds: BoatModelVisuals.cpp)",
+  "H16Hw_Mainsheet's and H16Hw_JibSheet's ropes": "the sheets: the game draws them live from the sockets (Boom_Mainsheet to the car, the jib's clew to JibLead_S/P and JibWinch_S/P)",
+  "H16Hw_JibSheet's clew block": "the 2:1's double block at the jib's clew: the clew moves with the cloth, and the live sheet starts there",
+  "H16Rudder_S": "the starboard rudder: the game mirrors the port one about RudderPivot_1",
+  "H16Sail_Main, H16Sail_Jib": "the sails: the game draws them as cloth from the physics' strips (FSailCloth)"
+ },
+ "sockets": {
+  "note": "The build's hobie16_sockets.json passes through (slice 8: every point BoatModelVisuals.cpp reads, under the fleet's part names SM_Hobie16_*, renamed SM_Hobie16Hero_*), with these added.",
+  "TillerBarJoint": {"part": "SM_Hobie16Hero_Rudder", "from": "rudder_hobie16.layout: the tiller arm's forward end on the crossbar (tiller_x, tiller_y, tiller_z)", "why": "where the port arm holds the crossbar: the game keeps the bar on both arms' ends as the rudders turn"},
+  "TillerBarMid": {"part": "SM_Hobie16Hero_Hull", "from": "the crossbar's middle at rest", "why": "the tiller bar part's origin"}
+ },
+ "required_sockets": {
+  "note": "What ASailboatPawn reads (BoatModelVisuals.cpp: the live rig, the sheets, the boom, both rudders, the kick-up and the tiller bar); the export stops if one is missing.",
+  "SM_Hobie16Hero_Hull": ["MastStep", "RudderPivot", "RudderPivot_1", "ForestayTack", "ChainplateUpper_S", "ChainplateUpper_P", "JibLead_S", "JibLead_P", "JibWinch_S", "JibWinch_P", "LazySheetVia", "Traveler_C", "Traveler_S", "Gooseneck"],
+  "SM_Hobie16Hero_Mast": ["Hounds", "MastheadAft"],
+  "SM_Hobie16Hero_Boom": ["Boom_Mainsheet", "Boom_Clew"],
+  "SM_Hobie16Hero_Rudder": ["RudderBolt", "TillerBarJoint"]
+ }
+}

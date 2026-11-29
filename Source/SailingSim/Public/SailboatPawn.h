@@ -413,10 +413,12 @@ private:
 	// and rudder meshes and the rig lines drawn from their sockets instead of the procedural hull and shapes.
 	// bOwnOutboard: the hull carries its own outboard (the pawn draws no stand-in box on the transom). bTravelerBridge: the
 	// cockpit has the light J/22's traveler bridge for the crew's feet (FCrewGround; the hero's track is on the sole).
-	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
+	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
 	FBoatModelMeshes ModelMeshesFor(Sailing::EBoatType Type) const;
 	/** Whether this boat draws the rebuilt Catalina 22 (/Game/Boats/C22Hero, docs/c22-12) rather than the fleet model. */
 	bool UseC22Hero(Sailing::EBoatType Type) const;
+	/** Whether this boat draws the rebuilt Hobie 16 (/Game/Boats/Hobie16Hero, docs/hobie16-11) rather than the fleet model. */
+	bool UseHobie16Hero(Sailing::EBoatType Type) const;
 	void BuildModelVisuals(const FBoatModelMeshes& Model);
 	UStaticMeshComponent* AddModelPart(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& LocationCm);
 	/** A rig point in the boat frame (cm) from a socket on one of the model's parts; mast points follow its bend. */
@@ -953,7 +955,16 @@ private:
 	/** Catalina 22 rebuild (docs/c22-13): the swing keel on its pin (the hull's KeelPin) and the rudder's blade on its bolt
 	 *  (the rudder part's RudderBolt), turned in the tick by KeelSwingTurn and BladeKickTurn. Null for every other model. */
 	UPROPERTY(Transient) TObjectPtr<USceneComponent> KeelPivot;
-	UPROPERTY(Transient) TObjectPtr<USceneComponent> BladePivot;
+	// (One a rudder: the rebuilt Hobie 16's two blades kick up together, each on its own head's bolt.)
+	UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> BladePivots;
+	/** Hobie 16 rebuild (docs/hobie16-11): the tiller crossbar (SM_Hobie16Hero_TillerBar), held by the tick on both tiller
+	 *  arms' ends as the rudders turn (TillerBarPose). TillerArmCm: the port arm's end (the rudder part's TillerBarJoint) in its
+	 *  rudder's frame; the starboard arm is its mirror. TillerBarRestCm: the bar's origin at rest (the hull's TillerBarMid). */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelTillerBar;
+	FVector TillerArmCm = FVector::ZeroVector;
+	FVector TillerBarRestCm = FVector::ZeroVector;
+	/** The traveller car is the model's own part (SM_Hobie16Hero_Car, built about Traveler_C on the track), not a stand-in box. */
+	bool bModelCar = false;
 	FVector2D KeelPinM = FVector2D::ZeroVector;  // the pin (body x, z; m)
 	double KeelTurnShown = 0.0;                  // rad: the keel as drawn, wound toward the physics' at KeelWindRate
 	static constexpr double KeelWindRate = 0.25; // rad/s: her winch winds the plate up or down in about 4 s (the look only)
@@ -1032,6 +1043,21 @@ public:
 	}
 	/** A kick-up rudder's blade turn (rad, foot aft and up) for the physics' Kick (FBoatTelemetry::RudderKick, 0 down, 1 up). */
 	static double BladeKickTurn(const Sailing::FFoilDef& Foil, double Kick) { return FMath::Clamp(Kick, 0.0, 1.0) * Foil.KickUpAngle; }
+	/** Hobie 16 rebuild (docs/hobie16-11): where a tiller crossbar joining two rudders' arms lies (boat frame, cm) and how far it
+	 *  is turned (yaw, deg) with the rudders at RudderAngle (rad, the pivots' yaw -RudderAngle). PortPivot, StbdPivot: the
+	 *  rudders' stocks; Arm: the port arm's end in its rudder's frame (the starboard arm is its mirror, y negated); RestCm: the
+	 *  bar's origin at rest. The bar is carried with the middle of the two ends and turned as the line between them turns;
+	 *  her arms toe in, so the ends' spacing changes a little and each end is off by half that (under 1 cm at 30 deg). */
+	static void TillerBarPose(const FVector& PortPivot, const FVector& StbdPivot, const FVector& Arm, const FVector& RestCm, double RudderAngle, FVector& OutCm, double& OutYawDeg)
+	{
+		const FVector MirrorArm(Arm.X, -Arm.Y, Arm.Z);
+		const FRotator Turn(0.0, -FMath::RadiansToDegrees(RudderAngle), 0.0);
+		const FVector Port0 = PortPivot + Arm, Stbd0 = StbdPivot + MirrorArm;
+		const FVector Port = PortPivot + Turn.RotateVector(Arm), Stbd = StbdPivot + Turn.RotateVector(MirrorArm);
+		const FVector Across0 = Stbd0 - Port0, Across = Stbd - Port;
+		OutYawDeg = FMath::RadiansToDegrees(FMath::Atan2(Across.Y, Across.X) - FMath::Atan2(Across0.Y, Across0.X));
+		OutCm = 0.5 * (Port + Stbd) + FRotator(0.0, OutYawDeg, 0.0).RotateVector(RestCm - 0.5 * (Port0 + Stbd0));
+	}
 	/** #620 follow-up: where the helm's hand holds the tiller extension (boat frame, cm), unset when no shown helm holds it. */
 	TOptional<FVector> GetHelmGripCm() const { return HelmGripCm; }
 	bool IsModelTillerExtShown() const;

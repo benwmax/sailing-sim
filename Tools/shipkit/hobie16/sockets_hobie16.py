@@ -85,6 +85,9 @@ def game_sockets(S, Sv, K):
     put("Traveler_S", (K["car"][0], -reach, car_top[2]), HULL, "H16Platform_Frame", 0.12,
         "the same eye with the car run out to starboard against its stop on the rear crossbar (stop_y_m less the "
         "stop's and the car's half widths): the end of the car's travel")
+    put("MainsheetBlock", K["lo_c"], HULL, "H16Hw_Mainsheet", 0.03,
+        "the mainsheet's lower block (the 57 mm ratchet triple) on its stand-up spring over the car, centred: the game "
+        "carries it with the car and ends the live tackle there (slice 10: the car is a part of its own)")
     put("Gooseneck", Sv["main"]["tack"], HULL, "H16Boom", 0.02,
         "the boom's pivot at the main's tack (sails_hobie16: the boom part's origin). The game hangs the boom on the "
         "physics' gooseneck (MainLuffX, BoomZ); slice 10's test holds the two together")
