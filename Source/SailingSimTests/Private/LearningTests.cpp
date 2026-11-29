@@ -337,3 +337,55 @@ bool FSailingTipsTiedUpTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Events tied up: no irons"), Tied.Contains(TEXT("irons")));
 	return true;
 }
+
+/**
+ * #857: a square-rigged ship (the frigate) is trimmed by bracing her yards, so neither the HUD's tips nor the learning
+ * events speak of a jib or main luffing or stalling on her (the Mac stills had "The jib is luffing... Trim it in (E)").
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingTipsSquareRigTest, "SailingSim.Drills.TipsSquareRig", LearningFlags)
+bool FSailingTipsSquareRigTest::RunTest(const FString& Parameters)
+{
+	const FEasyAssists Easy = FEasyAssists::For(FBoatConfig(), false);
+	FBoatControls C;
+	FBoatTelemetry T;
+	T.NumJibStrips = T.NumMainStrips = 4;
+	for (int32 I = 0; I < 4; ++I) T.JibStrips[I].Flow = T.MainStrips[I].Flow = ESailFlow::Luffing;
+	T.TrueWindAngle = FMath::DegreesToRadians(-90.0);
+	auto Tips = [&]()
+	{
+		TArray<TPair<FString, int32>> Out;
+		SailingCollectBoatTips(T, 1.0, C, Easy, false, false, Out);
+		return Out;
+	};
+	auto Has = [](const TArray<TPair<FString, int32>>& Out, const TCHAR* S) { return Out.ContainsByPredicate([S](const TPair<FString, int32>& P) { return P.Key.Contains(S); }); };
+	TestTrue(TEXT("Fore-and-aft: jib luffing tip"), Has(Tips(), TEXT("Jib is luffing")));
+	T.NumSquareSails = 3;
+	TestFalse(TEXT("Square rig: no jib tip"), Has(Tips(), TEXT("Jib")));
+	TestFalse(TEXT("Square rig: no main tip"), Has(Tips(), TEXT("Main is")));
+	TestFalse(TEXT("Square rig: no telltales"), Has(Tips(), TEXT("telltales")));
+
+	auto Fired = [](bool bSquare)
+	{
+		FLearningEvents Events;
+		FLearningFrame F;
+		F.TwsKnots = 10.0;
+		F.bSquareRig = bSquare;
+		TSet<FString> Out;
+		for (double S = 0.0; S < 15.0; S += 0.05)
+		{
+			F.Time = S;
+			F.TwaDeg = -90.0;
+			F.Knots = 5.0;
+			F.JibLuff = S < 5.0 ? 4 : 0;
+			TArray<FString> Ids;
+			Events.Update(F, Ids);
+			Out.Append(Ids);
+		}
+		return Out;
+	};
+	TestTrue(TEXT("Events, fore-and-aft: jib.luffing"), Fired(false).Contains(TEXT("jib.luffing")));
+	const TSet<FString> Square = Fired(true);
+	TestFalse(TEXT("Events, square rig: no jib.luffing"), Square.Contains(TEXT("jib.luffing")));
+	TestFalse(TEXT("Events, square rig: no trim.good"), Square.Contains(TEXT("trim.good")));
+	return true;
+}

@@ -366,7 +366,7 @@ void FLearningEvents::Update(const FLearningFrame& F, TArray<FString>& Out)
 	};
 
 	// Trim.
-	if (bSailing && !F.bInIrons && AbsTwa >= 35.0)
+	if (bSailing && !F.bInIrons && AbsTwa >= 35.0 && !F.bSquareRig)
 	{
 		if (Hold(TEXT("jl"), F.JibLuff >= 2, 1.5, F)) Fire(TEXT("jib.luffing"));
 		if (Hold(TEXT("js"), F.JibStall >= 2, 1.5, F)) Fire(TEXT("jib.stalled"));
@@ -378,7 +378,7 @@ void FLearningEvents::Update(const FLearningFrame& F, TArray<FString>& Out)
 		Hold(TEXT("jl"), false, 0.0, F); Hold(TEXT("js"), false, 0.0, F); Hold(TEXT("ml"), false, 0.0, F); Hold(TEXT("ms"), false, 0.0, F);
 	}
 	const bool bAllDrawing = F.JibLuff + F.JibStall + F.MainLuff + F.MainStall == 0;
-	if (Hold(TEXT("tg"), bSailing && bAllDrawing && AbsTwa >= 38.0 && AbsTwa <= 120.0 && F.Knots > 2.0, 10.0, F)) Fire(TEXT("trim.good"));
+	if (Hold(TEXT("tg"), bSailing && !F.bSquareRig && bAllDrawing && AbsTwa >= 38.0 && AbsTwa <= 120.0 && F.Knots > 2.0, 10.0, F)) Fire(TEXT("trim.good"));
 	{
 		const FSample* S = Ago(3.0);
 		if (Hold(TEXT("pin"), bSailing && AbsTwa >= 30.0 && AbsTwa < 38.0 && S && S->Knots - F.Knots > 0.2, 1.0, F)) Fire(TEXT("pinching"));

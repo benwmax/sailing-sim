@@ -3510,6 +3510,7 @@ void ASailboatPawn::UpdateLearning()
 	F.MainStall = Count(T.MainStrips, T.NumMainStrips, ESailFlow::Stalled, ESailFlow::Stalled);
 	F.Drill = DrillRunner.GetDrill();
 	F.bDinghy = FDrillRunner::IsDinghy(Boat.GetConfig());
+	F.bSquareRig = Boat.GetConfig().HasSquareRig();
 	F.bDrillActive = DrillRunner.IsActive();
 	F.bDrillComplete = DrillRunner.IsComplete();
 	F.DrillStep = DrillRunner.GetStep();

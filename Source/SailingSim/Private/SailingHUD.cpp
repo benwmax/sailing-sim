@@ -1559,7 +1559,8 @@ void SailingCollectBoatTips(const FBoatTelemetry& T, double WindwardSide, const 
 	const int32 MainStall = Count(T.MainStrips, T.NumMainStrips, ESailFlow::Stalled);
 	const bool bUpwind = FMath::Abs(TwaDeg) < 60.0;
 
-	if (!T.bInIrons && FMath::Abs(TwaDeg) >= 35.0)
+	// A square-rigged ship (the frigate) is trimmed by bracing her yards: no jib or main telltale tips on her (#857).
+	if (!T.bInIrons && FMath::Abs(TwaDeg) >= 35.0 && T.NumSquareSails <= 0)
 	{
 		if (T.NumJibStrips <= 0)
 		{
