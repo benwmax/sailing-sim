@@ -1,0 +1,12 @@
+head 9ccc5328 23:35:03
+build ok, warnings 2
+SailingSim.ShipOutside: 5 passed, 0 failed, 5 total
+SailingSim.ShipWalk: 8 passed, 0 failed, 8 total
+packaged 23:39:34
+helm High 44.3 < 45: no gate
+view,tier,variant,avg_fps,p99_ms,gpu_ms,base,lumen,water,clouds_fog,post,other,shadowdepths_ms,vsm_nanite_ms
+helm,High,default,44.3,24.57,21.24,11.12,3.52,2.42,1.64,0.82,1.14,4.09,3.23
+helm,High,frigatedf,43.7,24.66,21.55,11.16,3.48,2.47,1.64,0.87,1.43,4.07,3.27
+helm,Medium,default,66.1,16.24,14.86,6.55,2.28,2.34,0.99,0.6,2.28,2.36,1.77
+helm,Medium,frigatedf,59.7,17.98,16.58,6.6,2.34,2.3,0.98,0.61,3.67,2.40,1.81
+gun,High,default,48.2,22.23,20.11,11.02,3.25,2.14,1.18,0.81,1.72,4.11,3.57
