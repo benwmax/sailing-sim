@@ -71,7 +71,7 @@ public:
 	static const TCHAR* StyleMeshName(Sailing::EBirdStyle Style);
 
 private:
-	UInstancedStaticMeshComponent* MakeIsm(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Floats);
+	UInstancedStaticMeshComponent* MakeIsm(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Floats, bool bPrevTransforms);
 	void BuildWorld(Sailing::FWildlifeWorld& Out, double CenterN, double CenterE) const;
 	void StartMapBuild(double CenterN, double CenterE, bool bWait);
 	void GatherObservers(const FVector& CameraMapCm, Sailing::FBirdObservers& Out, double Dt);

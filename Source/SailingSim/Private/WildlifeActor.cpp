@@ -88,7 +88,7 @@ const TCHAR* AWildlifeActor::StyleMeshName(Sailing::EBirdStyle Style)
 	}
 }
 
-UInstancedStaticMeshComponent* AWildlifeActor::MakeIsm(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Floats)
+UInstancedStaticMeshComponent* AWildlifeActor::MakeIsm(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Floats, bool bPrevTransforms)
 {
 	UInstancedStaticMeshComponent* Ism = NewObject<UInstancedStaticMeshComponent>(this, Name);
 	Ism->SetupAttachment(RootComponent);
@@ -118,9 +118,11 @@ UInstancedStaticMeshComponent* AWildlifeActor::MakeIsm(const TCHAR* Name, UStati
 	TArray<FTransform> Hidden;
 	Hidden.Init(FTransform(FQuat::Identity, Here, FVector::ZeroVector), Count);
 	Ism->AddInstances(Hidden, false, true);
-	// Each instance keeps its previous transform (DrawBirds sends it beside the new one), so the renderer's motion vectors
-	// follow the birds; the pools never change size after this.
-	Ism->SetHasPerInstancePrevTransforms(true);
+	// A body keeps its previous transform (DrawBirds sends it beside the new one), so the renderer's motion vectors follow
+	// the bird; the pools never change size after this. The quads keep none, as before #845: in the PC's 4K film take of a
+	// far pelican lift (Nov 29) their motion vectors drew the birds soft and speckled, with speckle on the water behind;
+	// without them they are crisp.
+	if (bPrevTransforms) Ism->SetHasPerInstancePrevTransforms(true);
 	return Ism;
 }
 
@@ -227,11 +229,11 @@ void AWildlifeActor::BeginPlay()
 		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), WildlifeActorLocal::kBirdFolder, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!Mesh) { ++Missing; continue; }
 		StylePool[S] = Bodies + Markers;
-		StyleIsms[S] = MakeIsm(*Name, Mesh, MidMaterial, Bodies + Markers, MidFloats);
+		StyleIsms[S] = MakeIsm(*Name, Mesh, MidMaterial, Bodies + Markers, MidFloats, true);
 	}
 	// Every bird can end up a quad: past the bodies' budget, too small on screen for a body, or with no body for its style.
 	FarPool = Budget.Far + Bodies + Markers;
-	FarIsm = MakeIsm(TEXT("BirdQuads"), QuadMesh, FarMaterial, FarPool, FarFloats);
+	FarIsm = MakeIsm(TEXT("BirdQuads"), QuadMesh, FarMaterial, FarPool, FarFloats, false);
 
 	FVector Cam = FVector::ZeroVector;
 	FLaunchSpot Spot;
@@ -509,8 +511,7 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 	TArray<int32> Slots;
 	TArray<bool> Taken;
 	// A body's wings likewise: PrevWing (MidPrevWing) gets its wing phase, amplitude and fold the frame before, or this
-	// frame's on a jump, for M_BirdMid's previous-frame wing beat. (A quad's wings are drawn in its pixels: M_BirdFar is
-	// marked as animating them, so TSR doesn't hold their history.)
+	// frame's on a jump, for M_BirdMid's previous-frame wing beat. (The quads send no previous transforms: MakeIsm.)
 	auto Place = [&](FBirdPool& P, UInstancedStaticMeshComponent* Ism, int32 Pool, int32 Floats, int32 PrevWing, TArray<FTransform>& Xf, TArray<FTransform>& Prev)
 	{
 		Xf.Init(Parked, Pool);
@@ -607,22 +608,27 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 		ParkedAtCm = CameraMapCm;
 		ParkedOriginCm = RenderOrigin;
 	}
-	auto Send = [this, bFullSend](UInstancedStaticMeshComponent* Target, FBirdPool& P, TArray<FTransform>& Out, TArray<FTransform>& Prev, int32 UsedNow)
+	auto Send = [this, bFullSend](UInstancedStaticMeshComponent* Target, FBirdPool& P, TArray<FTransform>& Out, TArray<FTransform>* Prev, int32 UsedNow)
 	{
 		const int32 Count = bFullSend ? Out.Num() : FMath::Min(Out.Num(), FMath::Max(UsedNow, P.Sent));
 		P.Sent = UsedNow;
 		P.Last = Out;
 		if (Count <= 0) return;
 		Out.SetNum(Count, EAllowShrinking::No);
-		Prev.SetNum(Count, EAllowShrinking::No);
+		if (!Prev)
+		{
+			Target->BatchUpdateInstancesTransforms(0, SailingFrame::ToWorldTransforms(GetWorld(), Out), true, true, true);
+			return;
+		}
+		Prev->SetNum(Count, EAllowShrinking::No);
 		// (bTeleport is only the physics' here: the motion vectors come from the previous transforms alone, UE 5.8)
 		Target->BatchUpdateInstancesTransforms(0, SailingFrame::ToWorldTransforms(GetWorld(), Out),
-			SailingFrame::ToWorldTransforms(GetWorld(), Prev), true, true, false);
+			SailingFrame::ToWorldTransforms(GetWorld(), *Prev), true, true, false);
 	};
-	Send(FarIsm, FarSlots, FarXf, FarPrev, QuadsUsed);
+	Send(FarIsm, FarSlots, FarXf, nullptr, QuadsUsed);
 	for (int32 S = 0; S < StyleIsms.Num(); ++S)
 	{
-		if (StyleIsms[S]) Send(StyleIsms[S], BodySlots[S], BodyXf[S], BodyPrev[S], BodiesUsed[S]);
+		if (StyleIsms[S]) Send(StyleIsms[S], BodySlots[S], BodyXf[S], &BodyPrev[S], BodiesUsed[S]);
 	}
 }
 

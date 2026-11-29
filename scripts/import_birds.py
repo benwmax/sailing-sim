@@ -4,9 +4,9 @@ scripts/make-birds.sh after scripts/make-content.sh; it imports the bodies Tools
 
   M_BirdFar  far birds (400 m to 2 km, and every bird until the bodies exist): the engine's 1 m plane turned to the camera
              by AWildlifeActor::FarQuad (x along the bird's span as seen, y up), its silhouette drawn here from the wingbeat.
-             Masked, the cover dithered (temporal AA resolves it); marked Has Pixel Animation (its wings beat in the pixel
-             shader, which no motion vector carries, so TSR doesn't hold their history). Per-instance data
-             (AWildlifeActor::FarFloats = 13):
+             Masked, the cover dithered (temporal AA resolves it). Not marked Has Pixel Animation, and its quads send no
+             previous transforms: with both (#845 at b49b7af4) the PC's 4K film take of a lift drew the far birds soft and
+             speckled. Per-instance data (AWildlifeActor::FarFloats = 13):
              0 wing phase (0..1), 1 wing amplitude (0 glide .. 1 full beat), 2 fold (0 open .. 1 folded), 3 cover (fade x
              the share of a sub-MinPixels bird), 4 wingtip darkness, 5-7 colour (linear, the side the camera sees),
              8 below (1 the camera sees the underside), 9 dihedral (rad), 10 crank (rad, the gull's M), 11 span seen (0.25..1),
@@ -159,9 +159,6 @@ def build_far():
     mat.set_editor_property("two_sided", True)
     mat.set_editor_property("used_with_instanced_static_meshes", True)
     mat.set_editor_property("tangent_space_normal", False)
-    # UMaterial::bHasPixelAnimation ("Has Pixel Animation"): the wingbeat is drawn in the pixels, in no motion vector, so
-    # TSR's anti-flicker heuristics are off for it (UE 5.8 Material.h)
-    mat.set_editor_property("has_pixel_animation", True)
     ins = {"Local": node(mat, unreal.MaterialExpressionLocalPosition, -1200, -100)}
     ins.update(instance_data(mat, ("Phase", "Amp", "Fold", "Cover", "Tips", "C0", "C1", "C2"), -1200, 0))
     ins.update(instance_data(mat, ("Dihedral", "Crank", "Seen", "Widen"), -1200, 600, first=9))

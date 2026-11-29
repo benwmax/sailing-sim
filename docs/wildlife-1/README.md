@@ -66,7 +66,9 @@ fuzzy with smeared wings; with AA off the same frames were hard-edged. Moving th
 difference (Mac stills of Nov 27, main against it at 30 to 80 m): the smear is the wings, which beat in the vertex
 shader. So a body also sends its wing phase, amplitude and fold of the frame before (`AWildlifeActor::MidPrevWing`), and
 `M_BirdMid` beats the wings from them for the previous frame (`PreviousFrameSwitch`), so the wings' own motion is in the
-motion vectors; `M_BirdFar`, whose wings beat in its pixels, is marked Has Pixel Animation. A bird flies to its slot in the flock no faster
+motion vectors. The far quads stay as before: no previous transforms, and `M_BirdFar` not marked Has Pixel Animation.
+With both (b49b7af4), the PC's 4K film take of a far pelican lift (Nov 29, inputs 954eb483) drew the far birds soft and
+blotchy with dark speckled halos, and speckle on the water where they rose; main's were crisp. A bird flies to its slot in the flock no faster
 than 1.5 times the flock's speed (opening out of a circle, joining the line after a take-off): before, birds 60 m from
 their slots crossed at 40 to 160 m/s.
 
