@@ -22,6 +22,7 @@ Prints "Birds: ..." lines; make-birds.sh checks for "Birds: done".
 """
 import glob
 import os
+import re
 import sys
 
 import unreal
@@ -66,9 +67,24 @@ def custom(mat, code, inputs, output_type, x, y, extra_outputs=()):
     return c
 
 
+def input_names(b):
+    """The inputs of node b as connect_material_expressions knows them (their names as the node shows them)."""
+    get = getattr(MEL, "get_material_expression_input_names", None)
+    return [str(n) for n in get(b)] if get else []
+
+
 def connect(a, a_out, b, b_in):
-    if not MEL.connect_material_expressions(a, a_out, b, b_in):
-        raise RuntimeError(f"connect failed: {a.get_name()}.{a_out} -> {b.get_name()}.{b_in}")
+    if MEL.connect_material_expressions(a, a_out, b, b_in):
+        return
+    # An engine node's input is matched by the name the node shows, which can differ from its C++ member (Nov 28, Mac:
+    # PreviousFrameSwitch's "CurrentFrame" refused). Try the shown name: the node's own list, else the member name spaced.
+    names = input_names(b)
+    key = b_in.replace(" ", "").lower()
+    tries = [n for n in names if n.replace(" ", "").lower() == key] or [re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", b_in)]
+    for n in tries:
+        if n != b_in and MEL.connect_material_expressions(a, a_out, b, n):
+            return
+    raise RuntimeError(f"connect failed: {a.get_name()}.{a_out} -> {b.get_name()}.{b_in} (inputs: {names or 'unknown'})")
 
 
 def wire(mat, code, inputs, output_type, x, y, extra_outputs=()):
