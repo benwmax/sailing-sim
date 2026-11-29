@@ -1,0 +1,16 @@
+head 0cf826ef 22:47:38
+build ok, warnings 0
+SailingSim.ShipOutside: 5 passed, 0 failed, 5 total
+packaged 22:51:19
+view,tier,variant,avg_fps,p99_ms,gpu_ms,base,lumen,water,clouds_fog,post,other,shadowdepths_ms,vsm_nanite_ms
+helm,High,default,39.6,26.96,23.95,13.58,3.54,2.33,1.66,0.81,1.46,4.85,4.06
+helm,High,all,37.9,28.2,25.05,14.83,3.62,2.37,1.68,0.86,1.92,5.75,4.92
+helm,High,hull,41.9,25.63,22.33,12.27,3.51,2.49,1.68,0.86,1.64,3.30,2.51
+gun,High,default,43.4,24.75,22.35,12.66,3.28,2.09,1.3,0.86,1.31,4.44,3.90
+gun,High,all,42.3,25.22,22.91,13.6,3.41,2.08,1.29,0.87,1.5,5.09,4.54
+gun,High,hull,45.2,23.92,21.17,11.91,3.36,2.0,1.31,0.86,1.49,3.45,2.92
+helm,Medium,default,59.0,18.16,16.78,6.66,2.31,2.38,1.0,0.53,3.76,2.70,2.09
+helm,Medium,all,57.8,18.66,17.11,7.08,2.18,2.25,1.02,0.59,3.68,3.07,2.47
+helm,Medium,hull,60.7,17.72,16.29,6.43,2.22,2.31,0.95,0.6,3.32,2.25,1.59
+still default ok
+still all ok
