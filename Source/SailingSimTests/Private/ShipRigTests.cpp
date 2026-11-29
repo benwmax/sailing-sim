@@ -155,4 +155,122 @@ bool FShipRigPoseTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * The set sail's shape (docs/ship-rig): braced, a topsail's foot is drawn to the yard below (only the sideways gap and the
+ * twist between two yards braced to different limits are left, where the rigid sail turned with its own yard alone parted
+ * from it by up to 1.4 m), its head stays on its own yard; reefed, a topsail's yard comes down by the band's depth with its
+ * foot kept at the yard below, a course is shortened from the head; aback, the belly goes through flat to the aft side.
+ * Every shape is a rotation and a scale along the ship's axes, so the game's component transform holds it exactly.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShipRigSetShapeTest, "SailingSim.ShipRig.SetShape", ShipRigTestsLocal::TestFlags)
+bool FShipRigSetShapeTest::RunTest(const FString& Parameters)
+{
+	using namespace Sailing;
+	using ShipRigTestsLocal::DegRad;
+	const FShipRigData& Rig = CommonwealthRig();
+	const int32 ForeTopSail = Rig.SailNamed("fore_topsail");
+	const int32 MainTopSail = Rig.SailNamed("main_topsail");
+	const int32 MainCourse = Rig.SailNamed("main_course");
+	TestEqual(TEXT("the main topsail sheets to the main yard"), Rig.Sails[MainTopSail].SheetsTo, Rig.SparNamed("Yard_Main"));
+	TestEqual(TEXT("a course sheets to the ship's side"), Rig.Sails[MainCourse].SheetsTo, -1);
+	TestEqual(TEXT("four reefs in a topsail"), Rig.Sails[MainTopSail].NumReefs, 4);
+
+	auto Pose = [&Rig](double BraceDeg, int Reef, bool bBacked, double Seconds)
+	{
+		FShipRigPose P;
+		P.Reset(Rig);
+		FShipRigInput In;
+		for (int32 K = 0; K < kMaxRigSquare; ++K)
+		{
+			In.YardAngle[K] = BraceDeg * DegRad;
+			In.SquareOut[K] = 1.0;
+			In.SquareReef[K] = Reef;
+			In.bSquareBacked[K] = bBacked;
+		}
+		for (double T = 0.0; T < Seconds; T += 0.1) P.Update(Rig, In, 0.1);
+		return P;
+	};
+	// Orthogonal columns (a rotation after a scale: no shear for a component transform to lose).
+	auto NoShear = [](const FRigMotion& M)
+	{
+		double Worst = 0.0;
+		for (int32 I = 0; I < 3; ++I)
+		{
+			for (int32 J = I + 1; J < 3; ++J) Worst = FMath::Max(Worst, std::fabs(M.M[0][I] * M.M[0][J] + M.M[1][I] * M.M[1][J] + M.M[2][I] * M.M[2][J]));
+		}
+		return Worst < 1e-9;
+	};
+	auto HeadOnYard = [&Rig](const FShipRigPose& P, int32 Sail)
+	{
+		const FRigSail& S = Rig.Sails[Sail];
+		const FRigSpar& Yard = Rig.Spars[S.Spar];
+		const Vec3 Z = Yard.Axis.Normalized();
+		const Vec3 X = (Vec3(1.0, 0.0, 0.0) - Z * Z.X).Normalized();
+		const Vec3 Arm = Yard.Origin + Z.Cross(X) * (0.8 * S.ClewLocal.Y);
+		return (P.SetMotion(Rig, Sail).Apply(Arm) - P.SparMotion(Rig, S.Spar).Apply(Arm)).Length();
+	};
+	Vec3 A, B, WA, WB;
+
+	// Square: as modelled.
+	FShipRigPose P = Pose(0.0, 0, false, 0.1);
+	P.SetClews(Rig, MainTopSail, A, B, WA, WB);
+	TestTrue(TEXT("square: the clews at the yard below"), ShipRigTestsLocal::Near(A, WA, 1e-6) && ShipRigTestsLocal::Near(B, WB, 1e-6));
+
+	// Braced: every topsail, topgallant and royal near its yard below, its head on its yard.
+	for (const double Brace : { 15.0, 30.0 })
+	{
+		P = Pose(Brace, 0, false, 0.1);
+		for (int32 K = 0; K < Rig.NumSails; ++K)
+		{
+			if (Rig.Sails[K].SheetsTo < 0) continue;
+			P.SetClews(Rig, K, A, B, WA, WB);
+			const double Gap = FMath::Max((A - WA).Length(), (B - WB).Length());
+			const double Turn = std::fabs(P.GetTurnDeg(Rig.Sails[K].Spar) - P.GetTurnDeg(Rig.Sails[K].SheetsTo));
+			AddInfo(FString::Printf(TEXT("braced %.0f: %s's clews %.2f m from the yard below (the two yards %.1f deg apart)"), Brace, UTF8_TO_TCHAR(Rig.Sails[K].Name), Gap, Turn));
+			// The sideways gap is under 0.2 m; a yard braced harder than the one below twists away by its clew's reach.
+			TestTrue(FString::Printf(TEXT("braced %.0f: %s's clews at the yard below"), Brace, UTF8_TO_TCHAR(Rig.Sails[K].Name)),
+				Gap < 0.2 + Rig.Sails[K].ClewLocal.Y * std::sin(Turn * DegRad) * 1.05);
+			TestTrue(FString::Printf(TEXT("braced %.0f: %s's head on its yard"), Brace, UTF8_TO_TCHAR(Rig.Sails[K].Name)), HeadOnYard(P, K) < 1e-6);
+			TestTrue(TEXT("no shear"), NoShear(P.SetMotion(Rig, K)));
+		}
+	}
+	P = Pose(30.0, 0, false, 0.1);
+	P.SetClews(Rig, MainTopSail, A, B, WA, WB);
+	TestTrue(TEXT("braced 30 with the main yard: the main topsail's clews within 0.15 m of it (1.4 m turned rigidly)"), (A - WA).Length() < 0.15 && (B - WB).Length() < 0.15);
+
+	// Reefed: a topsail's yard lowered by the band's depth, its foot still at the yard below; a course shortened from its head.
+	P = Pose(20.0, 2, false, 60.0);
+	const FRigSail& Top = Rig.Sails[MainTopSail];
+	const double Drop = (1.0 - P.GetHoist(Top.Spar)) * -Rig.Spars[Top.Spar].HoistLowered;
+	TestEqual(TEXT("two reefs: the main topsail's yard down by the second band's depth"), Drop, Top.Reefs[1] * Top.DepthM, 0.01);
+	P.SetClews(Rig, MainTopSail, A, B, WA, WB);
+	TestTrue(TEXT("... its clews still at the main yard"), (A - WA).Length() < 0.2 && (B - WB).Length() < 0.2);
+	TestTrue(TEXT("... braced as far as a whole topsail"), std::fabs(P.GetTurnDeg(Top.Spar) + 20.0) < 1e-6);
+	TestTrue(TEXT("no shear, reefed"), NoShear(P.SetMotion(Rig, MainTopSail)));
+	const FRigSail& Course = Rig.Sails[MainCourse];
+	P.SetClews(Rig, MainCourse, A, B, WA, WB);
+	FShipRigPose Whole = Pose(20.0, 0, false, 60.0);
+	Vec3 A0, B0, WA0, WB0;
+	Whole.SetClews(Rig, MainCourse, A0, B0, WA0, WB0);
+	TestEqual(TEXT("two reefs in the main course: its foot up by the second band's share of its depth"), A.Z - A0.Z, -Course.ClewLocal.Z * Course.Reefs[1], 0.05);
+
+	// Aback: the belly through flat to the aft side, the clews where they were.
+	FShipRigPose Half = Pose(20.0, 0, true, 0.5 * FShipRigPose::AbackSeconds);
+	P = Pose(20.0, 0, true, 2.0 * FShipRigPose::AbackSeconds);
+	TestEqual(TEXT("aback"), P.GetAback(ForeTopSail), 1.0, 1e-9);
+	TestTrue(TEXT("coming aback it goes through flat"), Half.GetAback(ForeTopSail) > 0.3 && Half.GetAback(ForeTopSail) < 0.7);
+	const FRigSpar& Yard = Rig.Spars[Rig.Sails[ForeTopSail].Spar];
+	const Vec3 Belly = Yard.Origin + Vec3(2.0, 0.0, -8.0);   // a point of the belly forward of the yard, at rest
+	const Vec3 Drawn = Whole.SetMotion(Rig, ForeTopSail).Apply(Belly), Backed = P.SetMotion(Rig, ForeTopSail).Apply(Belly);
+	const Vec3 Fwd = P.SparMotion(Rig, Rig.Sails[ForeTopSail].Spar).ApplyVector(Vec3(1.0, 0.0, 0.0));
+	const Vec3 H = P.SparMotion(Rig, Rig.Sails[ForeTopSail].Spar).Apply(Yard.Origin);
+	TestTrue(TEXT("drawing, the belly forward of the yard"), (Drawn - H).Dot(Fwd) > 1.5);
+	TestTrue(TEXT("aback, the belly aft of it, shallower"), (Backed - H).Dot(Fwd) < -0.3 && (Backed - H).Dot(Fwd) > -1.0);
+	TestTrue(TEXT("aback, turned over (a negative scale)"), P.SetMotion(Rig, ForeTopSail).Determinant() < 0.0);
+	TestTrue(TEXT("no shear, aback"), NoShear(P.SetMotion(Rig, ForeTopSail)));
+	P = Pose(20.0, 0, false, 1.0);
+	TestEqual(TEXT("filling again"), P.GetAback(ForeTopSail), 0.0, 1e-9);
+	return true;
+}
+
 #endif

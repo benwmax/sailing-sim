@@ -386,6 +386,8 @@ void ASailboatPawn::UpdateShipRig(float DeltaSeconds)
 		In.YardAngle[K] = S.YardAngle[K];
 		In.SquareOut[K] = S.SquareOut[K];
 		In.bSquareFurl[K] = Controls.SquareSet[K] == ESailSet::Furled;
+		In.SquareReef[K] = int(Controls.SquareReef[K]);
+		In.bSquareBacked[K] = Boat.GetTelemetry().SquareStrips[K].Flow == ESailFlow::Backed;
 	}
 	In.BoomAngle = S.BoomAngle;
 	In.MainOut = S.MainOut;
@@ -405,7 +407,9 @@ void ASailboatPawn::UpdateShipRig(float DeltaSeconds)
 		const bool bShow = ShipRigGame::Shows(Part, ShipRigPose);
 		if (Mesh->IsVisible() != bShow) Mesh->SetVisibility(bShow);
 		if (!bShow) continue;
-		const FRigMotion Motion = Part.Object == 0 || Part.Object == 1 ? ShipRigPose.SparMotion(*ShipRig, Part.Spar) : ShipRigPose.SailMotion(*ShipRig, Part.Sail);
+		// (A sail's Set takes its shape too: aback, reefed, its foot drawn to the yard below: docs/ship-rig.)
+		const FRigMotion Motion = Part.Object == 0 || Part.Object == 1 ? ShipRigPose.SparMotion(*ShipRig, Part.Spar)
+			: Part.Object == 2 ? ShipRigPose.SetMotion(*ShipRig, Part.Sail) : ShipRigPose.SailMotion(*ShipRig, Part.Sail);
 		const FTransform Want = ShipRigGame::Posed(Part.Rest, Motion);
 		if (Want.GetTranslation().Equals(Part.Applied.GetTranslation(), 0.05) && Want.GetRotation().Equals(Part.Applied.GetRotation(), 1e-5)
 			&& Want.GetScale3D().Equals(Part.Applied.GetScale3D(), 1e-4)) continue;

@@ -89,7 +89,8 @@ def main():
             name, vec(p['origin_m']), vec(norm(p['axis'])), num(p['hoist_m'][0] - p['hoist_m'][1]),
             num(p['brace_deg'][0]), num(p['brace_deg'][1]), len(by_hoist), bh, table(ease_hi), table(ease_lo), drive, sq))
     lines += ['};', '', '// Sails: name, spar (-1: the ship), kind, square sail, Head/Set/Clewed/Furled objects, mirror plane for the',
-              '// starboard tack (ship frame, at rest), brace limits and ease with the sail set.', '',
+              '// starboard tack (ship frame, at rest), brace limits and ease with the sail set, the spar its clews sheet to,',
+              '// its starboard clew (m, its yard\'s frame), depth (m) and reef bands (share of the depth).', '',
               'static const FRigSail kCommonwealthSails[] = {']
     for name, s in sails.items():
         info = s['info']
@@ -109,10 +110,19 @@ def main():
                 point = [o[i] + x[i] * point[0] + y[i] * point[1] + z[i] * point[2] for i in range(3)]
                 normal = norm([x[i] * normal[0] + y[i] * normal[1] + z[i] * normal[2] for i in range(3)])
         brace = s.get('brace_deg', [0.0, 0.0])
-        lines.append('\t{ "%s", %d, ERigSailKind::%s, %d, "%s", "%s", "%s", "%s", %s, %s, %s, %s, %s, %s },' % (
+        # The set sail's shape (docs/ship-rig, "The set sail's shape"): the yard its clews sheet to, its starboard clew in
+        # its yard's frame, its depth and its reef bands (each a share of the depth taken up from the head).
+        sheets_to = spar_names.index(info['sheets_to']) if info.get('sheets_to') else -1
+        clew = info.get('clew_local_m') or [0.0, 0.0, 0.0]
+        depth = float(info.get('depth_ft') or 0.0) * 0.3048
+        reefs = list(info.get('reefs') or [])
+        if len(reefs) > 4:
+            raise SystemExit('more than 4 reefs in %s' % name)
+        reef_rows = ', '.join(num(r) for r in reefs) or '0.0'
+        lines.append('\t{ "%s", %d, ERigSailKind::%s, %d, "%s", "%s", "%s", "%s", %s, %s, %s, %s, %s, %s, %d, %s, %s, %d, { %s } },' % (
             name, spar, kind, sq, objs.get('Head', ''), objs['Set'], objs['Clewed'], objs['Furled'],
             'true' if has_mirror else 'false', vec(point), vec(normal), num(brace[0]), num(brace[1]),
-            table(s.get('ease_m', []))))
+            table(s.get('ease_m', [])), sheets_to, vec(clew), num(depth), len(reefs), reef_rows))
     lines += ['};', '']
     open(out, 'w').write('\n'.join(lines))
     print('wrote %s: %d spars, %d sails' % (out, len(spar_names), len(sails)))

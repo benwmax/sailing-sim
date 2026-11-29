@@ -67,6 +67,41 @@ bool FSailingShowCrewTest::RunTest(const FString&)
 	return true;
 }
 
+// Bean, Nov 28 2026: the frigate Commonwealth has no crew drawn in any setting (not needed for the release): Settings > Show
+// crew on and -SailingShowCrew=1 both leave her figures hidden, and back on a small boat the crew is drawn again.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingShowCrewShipTest, "SailingSim.Smoke.ShowCrewShip", ShowCrewFlags)
+bool FSailingShowCrewShipTest::RunTest(const FString&)
+{
+	const FString WasLine = FCommandLine::Get();
+	FScopedShowCrew Setting(true);
+	FShowCrewWorld W;
+	W.World->SpawnActor<AWaterSurface>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ASailboatPawn* Boat = W.World->SpawnActor<ASailboatPawn>(FVector(1000.f, 0.f, 0.f), FRotator(0.f, 90.f, 0.f));
+	if (!TestNotNull(TEXT("A boat"), Boat)) return false;
+	auto Visible = [](const ASailboatPawn* B)
+	{
+		int32 N = 0;
+		for (const USkeletalMeshComponent* F : B->GetCrewMeshes()) N += F && F->IsVisible();
+		return N;
+	};
+	W.Tick(10);
+	TestTrue(TEXT("Shown: the J/22's crew is drawn"), Visible(Boat) > 0);
+	Boat->SetBoat(int32(Sailing::EBoatType::Commonwealth));
+	W.Tick(30);
+	TestTrue(TEXT("The frigate is square-rigged"), Boat->GetBoatModel().GetConfig().HasSquareRig());
+	AddInfo(FString::Printf(TEXT("Frigate: %d figures built"), Boat->GetCrewMeshes().Num()));
+	TestEqual(TEXT("Show crew on: none of the frigate's figures drawn"), Visible(Boat), 0);
+	TestFalse(TEXT("... and the pawn says so"), Boat->IsCrewShownNow());
+	SailingArgs::SetCommandLine(WasLine + TEXT(" -SailingShowCrew=1"));
+	W.Tick(5);
+	TestEqual(TEXT("-SailingShowCrew=1: still none drawn"), Visible(Boat), 0);
+	SailingArgs::SetCommandLine(WasLine);
+	Boat->SetBoat(int32(Sailing::EBoatType::J22));
+	W.Tick(30);
+	TestTrue(TEXT("Back on the J/22: her crew drawn again"), Visible(Boat) > 0);
+	return true;
+}
+
 // #612 follow-up: with the crew hidden (or in the cockpit view, where the helm is you), the tiller extension is not posed for
 // a hidden hand. On the hero J/22 and the Sunfish, whose models bake the extension folded along the tiller, the live one
 // collapses to a point inside the tiller's end; shown (chase view), it goes to the helm's hand.
