@@ -156,6 +156,13 @@ bool FShipOutsideShadowsTest::RunTest(const FString& Parameters)
 		TestFalse(FString::Printf(TEXT("lean: %s casts none"), P), CastsShadow(P, EShadowSet::Lean));
 		TestTrue(FString::Printf(TEXT("all: %s casts"), P), CastsShadow(P, EShadowSet::All));
 	}
+	// Bare: Lean without the standing rigging, stays and boats.
+	TestTrue(TEXT("bare: skin"), CastsShadow(TEXT("Skin"), EShadowSet::Bare));
+	TestTrue(TEXT("bare: the spar deck"), CastsShadow(TEXT("SparDeck"), EShadowSet::Bare));
+	TestTrue(TEXT("bare: a sail"), CastsShadow(TEXT("Sail_MainTopsail_Set"), EShadowSet::Bare));
+	TestFalse(TEXT("bare: the shrouds"), CastsShadow(TEXT("Rigging_Mizzen"), EShadowSet::Bare));
+	TestFalse(TEXT("bare: a boat"), CastsShadow(TEXT("Gig"), EShadowSet::Bare));
+	TestFalse(TEXT("bare: blocks"), CastsShadow(TEXT("Blocks_Main_Set"), EShadowSet::Bare));
 	// Hull: only the skin, spars and sails.
 	TestTrue(TEXT("hull: skin"), CastsShadow(TEXT("Skin"), EShadowSet::Hull));
 	TestTrue(TEXT("hull: a sail"), CastsShadow(TEXT("Sail_ForeCourse_Set"), EShadowSet::Hull));

@@ -85,8 +85,9 @@ namespace ShipOutside
 	 *  draw was 5.1 of 25 ms on High). All: every part (the import's). Lean (the default): not the small fittings and
 	 *  carving whose shadows are a few pixels on the deck or her own side (blocks, deadeyes, pin rails, nettings, the
 	 *  cable, ratlines, the running rigging, lanyards, gripes, painters, eyebolts, the figurehead and carvings); the hull,
-	 *  spars, sails, boats, standing rigging and stays keep theirs. Hull: only the skin, spars and sails (to measure). */
-	enum class EShadowSet : uint8 { All, Lean, Hull };
+	 *  spars, sails, boats, standing rigging and stays keep theirs. Bare: Lean without the standing rigging, stays and her
+	 *  boats (the hull, decks, bulwarks, spars and sails still cast). Hull: only the skin, spars and sails (to measure). */
+	enum class EShadowSet : uint8 { All, Lean, Bare, Hull };
 
 	/** Whether a part (by its table name) casts shadows in a set. */
 	SAILINGSIM_API bool CastsShadow(const FString& PartName, EShadowSet Set);

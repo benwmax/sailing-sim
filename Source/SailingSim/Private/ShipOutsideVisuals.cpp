@@ -215,6 +215,11 @@ namespace ShipOutside
 			TEXT("SheetLashing"), TEXT("AnchorEyebolts"), TEXT("GripeEyebolts"), TEXT("SheetEyebolts"), TEXT("Figurehead"),
 			TEXT("FigureBase"), TEXT("SternCarving"), TEXT("GalleryCarving"), TEXT("TrailCarving"), TEXT("TillerRope") };
 		for (const TCHAR* S : Small) if (PartName.StartsWith(S)) return false;
+		if (Set == EShadowSet::Bare)
+		{
+			static const TCHAR* Rigging[] = { TEXT("Rigging_"), TEXT("Stays"), TEXT("Launch"), TEXT("Cutter_"), TEXT("Gig"), TEXT("BoatCradles") };
+			for (const TCHAR* R : Rigging) if (PartName.StartsWith(R)) return false;
+		}
 		return true;
 	}
 
@@ -269,6 +274,7 @@ namespace ShipOutsideGame
 		{
 			if (Arg == TEXT("all")) return ShipOutside::EShadowSet::All;
 			if (Arg == TEXT("hull")) return ShipOutside::EShadowSet::Hull;
+			if (Arg == TEXT("bare")) return ShipOutside::EShadowSet::Bare;
 		}
 		return ShipOutside::EShadowSet::Lean;
 	}
