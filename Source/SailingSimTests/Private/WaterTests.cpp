@@ -1363,6 +1363,20 @@ bool FWaterGaleSprayTest::RunTest(const FString&)
 		LastTorn = Torn;
 	}
 	TestTrue(TEXT("Torn crests only grow with the wind"), bTornMonotone);
+	// docs/spray-backlit/: spume streaks on a share of the crests, and smaller, short of a full gale; all of them from 32 kn.
+	const AWaterSurface::FGaleSpray S20 = AWaterSurface::GaleSprayFor(20.0), S28 = AWaterSurface::GaleSprayFor(28.0), S32 = AWaterSurface::GaleSprayFor(32.0);
+	TestTrue(FString::Printf(TEXT("20 kn: a quarter of the crests, small (%.2f, %.2f)"), S20.Spume, S20.SpumeScale), S20.Spume < 0.3f && S20.SpumeScale < 0.45f);
+	TestTrue(FString::Printf(TEXT("28 kn: under half, smaller (%.2f, %.2f)"), S28.Spume, S28.SpumeScale), S28.Spume < 0.5f && S28.SpumeScale < 0.6f);
+	TestTrue(TEXT("32 kn: every crest, full size (a full gale as it was)"), S32.Spume == 1.f && S32.SpumeScale == 1.f);
+	float LastSpume = -1.f;
+	bool bSpumeMonotone = true;
+	for (double Kn = 18.0; Kn <= 36.0; Kn += 0.5)
+	{
+		const AWaterSurface::FGaleSpray G = AWaterSurface::GaleSprayFor(Kn);
+		bSpumeMonotone &= G.Spume * G.SpumeScale >= LastSpume;
+		LastSpume = G.Spume * G.SpumeScale;
+	}
+	TestTrue(TEXT("Spume only grows with the wind"), bSpumeMonotone);
 	return true;
 }
 

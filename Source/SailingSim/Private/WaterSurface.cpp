@@ -1917,6 +1917,8 @@ AWaterSurface::FGaleSpray AWaterSurface::GaleSprayFor(double MeanKnots)
 	G.Spindrift = FMath::SmoothStep(33.f, 41.f, float(MeanKnots));
 	G.Torn = FMath::SmoothStep(22.f, 30.f, float(MeanKnots));
 	G.Samples = 24 + FMath::RoundToInt32(72.f * G.Gale);
+	G.Spume = FMath::Lerp(kSpumeShareBelowGale, 1.f, G.Gale * G.Gale);
+	G.SpumeScale = FMath::Lerp(kSpumeScaleBelowGale, 1.f, G.Gale * G.Gale);
 	return G;
 }
 
@@ -2180,6 +2182,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const double WindMs = FVector2D(WindAt2m.X, WindAt2m.Y).Size();
 	// (Blow sea: the onsets Bean approved are in the air's wind, not the stronger one the sea is built in.)
 	const FGaleSpray Gale = GaleSprayFor(Waves->GetParams().AirWindKnots());
+	// docs/spray-backlit/: -SailingClassicSpume leaves a full-size spume streak on every breaking crest at any wind, as before.
+	static SailingArgs::FCachedFlag ClassicSpumeArg(TEXT("SailingClassicSpume"));
+	const bool bClassicSpume = ClassicSpumeArg.Get();
 	const bool bSolved = CapSlopeSmooth > 0.f;
 	const bool bCalmSea = bSolved && CapThrSmooth[0] < -0.5f;   // FWaveDetail::CapThreshold: nothing breaks
 	const double CapAt = FMath::Lerp(0.45, bSolved ? double(CapThrSmooth[0]) : 0.45, double(Gale.Gale));
@@ -2209,11 +2214,11 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const FVector P(X + SprayRng.FRandRange(-0.4f, 0.4f), Y + SprayRng.FRandRange(-0.4f, 0.4f), H);
 				const FVector V = WindAt2m * SprayRng.FRandRange(0.3f, 0.7f) + FVector(0, 0, SprayRng.FRandRange(0.5f, 1.6f));
 				Emit(P, V, SprayRng.FRandRange(0.08f, 0.2f), ESprayKind::Drops, SprayRng.FRandRange(0.6f, 1.4f));
-				if (I == 0)
+				if (I == 0 && (bClassicSpume || SprayRng.FRand() < Gale.Spume))
 				{
 					// The spray the wind takes off the crest: a low streak carried along the wind (docs/storm-look/crest-spray/;
 					// it was a mist puff rising off the crest). Each seeded draw its own const (compilers order them differently).
-					const float SpumeSize = SprayRng.FRandRange(0.6f, 1.2f);
+					const float SpumeSize = SprayRng.FRandRange(0.6f, 1.2f) * (bClassicSpume ? 1.f : Gale.SpumeScale);
 					const float SpumeLife = SprayRng.FRandRange(1.5f, 2.5f);
 					const float SpumeCarry = SprayRng.FRandRange(0.4f, 0.7f);
 					Emit(P, WindAt2m * SpumeCarry + FVector(0, 0, 0.2f), SpumeSize, ESprayKind::Spume, SpumeLife);

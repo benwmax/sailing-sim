@@ -45,6 +45,24 @@ A/B: `-SailingClassicSprayLight` sets `UpNormal` 0 (the quad's facing, as before
 
 The drips off the boom and the cannon-smoke stand-in use `M_Spray` and get the same normal.
 
+## PC check of the light (film2, inputs 79feaa17, `Inputs/spray-backlit-855/film2/`)
+
+At e3316597 (the Mac's M_Spray rebuild): the light the spray adds to the water band fell by about a third (into the sun
++3.0 -> +1.7 luma, sun behind +4.2 -> +2.9) and the blotches are greyer, but they are still there, same places and sizes.
+Midday is not dimmer (+0.2 to +0.3 luma). So the light was part of it; the rest is how much spume there is.
+
+## Less crest spume short of a full gale
+
+The blotches are the crest spume: one streak per breaking crest within 60 m of the camera, 0.6-1.2 m growing to 2.5
+times that, at any wind over 12.6 kn. The soak's sea is built in 28 kn (the Mistral's 32 eased behind the squall), Gale
+0.5. Beaufort 6 is "probably some spray", Beaufort 7 foam "begins to be blown in streaks" (the water's own streaks,
+M_WaterV4); a veil off every crest is a gale's.
+
+`FGaleSpray::Spume` (the share of breaking crests that leave a streak) and `SpumeScale` (its size) are 0.25 and 0.4
+below the gale and grow with Gale squared to 1 at 32 kn: at 28 kn 0.44 and 0.55, a quarter of the ink; at 32 kn and up
+exactly as before. `-SailingClassicSpume` keeps every crest's full-size streak. `SailingSim.Visual.GaleSpray` holds it.
+Code only (no asset).
+
 ## History
 
 The first try (fbeeb1bd) assumed the blotches came only looking toward the sun (the facing side unlit) and mirrored the
