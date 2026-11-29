@@ -126,6 +126,8 @@ private:
 	/** The sail trim panel's headline, judged in Refresh beside the tip card (HoldTrimVerdict). */
 	FTrimVerdictHold TrimHold;
 	FTrimVerdict TrimShown;
+	/** A square-rigged ship (the frigate) has no jib or main to trim by telltales: the trim panel is hidden on her. */
+	bool bNoTrimPanel = false;
 	TArray<TTuple<FString, int32, FString>> DrillSteps;   // text, 0 upcoming 1 current 2 done, coach line
 	TSharedPtr<class SVerticalBox> DrillList;
 	// The right-hand column's panels (drill, race, navigation) and the room they have between the minimap and the sail trim

@@ -958,9 +958,11 @@ void SSailHud::Construct(const FArguments& A)
 			[
 				SNew(SVerticalBox).Visibility_Lambda(NotOff)
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
+				[ SNew(SBox).Visibility_Lambda([this]() { return bNoTrimPanel ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
 				[ SNew(STrimView).Player(Player).bHelpful(true).Point(TAttribute<FText>::CreateLambda([this]() { return PointText; })).Verdict_Lambda([this]() { return TrimShown; }).Visibility_Lambda(Full) ]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
-				[ SNew(STrimView).Player(Player).bHelpful(false).Visibility_Lambda(Natural) ]
+				[ SNew(STrimView).Player(Player).bHelpful(false).Visibility_Lambda(Natural) ] ] ]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 10.f, 0.f, 0.f)
 				[ SNew(SBox).Visibility_Lambda(Full)[ TextAttr(TAttribute<FText>::CreateLambda([this]() { return HintsText; }), EType::Small, FSlateColor(Muted)) ] ]
 			]
@@ -1245,6 +1247,7 @@ void SSailHud::Refresh()
 	if (P->IsTiedUp() && !Learned) LastTip.Reset();   // feedback #488: no sailing tip left on the card at the dock
 	// The trim panel's headline: the same telemetry, moment and hold as the card (#712's third Mac stills: judged every
 	// frame, it caught a two-strip stall between the card's 10 Hz looks and held it, beside a card saying all was well).
+	bNoTrimPanel = Cfg.HasSquareRig();   // the frigate: braced yards, no telltale window (Nov 29 2026)
 	TrimShown = HoldTrimVerdict(TrimHold, TrimVerdict(T, Cfg, P->GetEasyAssists(), P->IsTiedUp(), P->GetSecondsSinceStart() < SailingNoGoTipHoldSeconds), Now);
 	// (While muted the coach's tips are consumed unseen: the card's last tip is cleared, so none from the scene's time shows
 	// once it lifts.)
