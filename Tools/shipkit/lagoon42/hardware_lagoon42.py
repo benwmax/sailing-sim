@@ -253,7 +253,7 @@ def coaming_parts():
             yc = y - s * (w / 2 - 0.008)
             prof = rrect(w, h + 0.008, 0.012)
             rings.append([(x, yc + a, z - 0.008 + (h + 0.008) / 2 + b) for a, b in prof])
-        P.append({"kind": "rings", "rings": rings, "mat": "Topsides", "smooth": True, "obj": "coaming"})
+        P.append({"kind": "rings", "rings": rings, "mat": "Deck", "smooth": True, "obj": "coaming"})
     return P
 
 
@@ -315,7 +315,7 @@ def steps_parts():
         y0, y1 = sorted((s * (H.HULL_Y + st["y_off"][0]), s * (H.HULL_Y + st["y_off"][1])))
         lo = (RISER_X - st["depth"], y0, SOLE_Z - 0.01)
         hi = (RISER_X + 0.01, y1, SOLE_Z + st["rise"] - 0.012)
-        P.append({"kind": "box", "lo": lo, "hi": hi, "round": 0.03, "mat": "Topsides", "obj": "gear"})
+        P.append({"kind": "box", "lo": lo, "hi": hi, "round": 0.03, "mat": "Deck", "obj": "gear"})
         P.append({"kind": "box", "lo": (lo[0] + 0.01, y0 + 0.01, hi[2] - 0.004), "hi": (hi[0] - 0.005, y1 - 0.01, hi[2] + 0.012),
                   "round": 0.006, "mat": "Teak", "obj": "gear"})
     return P

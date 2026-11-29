@@ -48,6 +48,11 @@ Slice 9 (docs/lagoon42-10) builds the saloon you can walk into from interior_lag
 L42_SaloonFurniture, L42_Galley, L42_HullStairs, L42_HullCabins): the floor at the cockpit's level in place of the
 placeholder lid, which is gone, and the stairs' openings cut through the hulls' decks and inboard sides.
 
+Slice 10 (docs/lagoon42-11) names her surfaces for the textures (textures/textures_lagoon42.json): the deck mouldings
+(the decks' margins, the foredeck, the roof, the cockpit, the coamings, the hatches' frames) are Deck, a light grey
+non-skid panel on each side deck and the foredeck NonSkidGrey, the saloon's mouldings inside Liner and its and the
+hulls' floors Floor. textures/weathering_lagoon42.py dresses a build at any of the texture loop's levels.
+
 Writes <out>/lagoon42.blend, <out>/lagoon42_report.json (the shape loop's report: the canoe bodies' volume and centre
 of buoyancy beside the game's), <out>/hydrostatics.json and, from slice 6, <out>/Lagoon42_sockets.json (the rig's
 sockets in the game's frame and centimetres, for the size check's air draft and slice 13).
@@ -92,7 +97,12 @@ SLOT_RGB = {"Topsides": (0.92, 0.92, 0.9), "Antifouling": (0.16, 0.17, 0.2), "Ca
             "ClothCode0": (0.9, 0.9, 0.87), "SailTape": (0.86, 0.85, 0.81), "SailPatch": (0.88, 0.87, 0.83),
             "SailUV": (0.13, 0.16, 0.24), "SailBag": (0.13, 0.16, 0.24), "Webbing": (0.1, 0.1, 0.11),
             "Galvanised": (0.5, 0.52, 0.53), "Joinery": (0.62, 0.47, 0.32), "Upholstery": (0.55, 0.52, 0.47),
-            "Counter": (0.2, 0.2, 0.21), "Screen": (0.02, 0.05, 0.08), "Bulb": (1.0, 0.95, 0.85), "Linen": (0.9, 0.89, 0.86)}
+            "Counter": (0.2, 0.2, 0.21), "Screen": (0.02, 0.05, 0.08), "Bulb": (1.0, 0.95, 0.85), "Linen": (0.9, 0.89, 0.86),
+            "Deck": (0.9, 0.9, 0.88), "NonSkidGrey": (0.78, 0.79, 0.78), "Liner": (0.88, 0.88, 0.85),
+            "Floor": (0.72, 0.6, 0.45)}
+# slice 10 (docs/lagoon42-11): the deck mouldings (decks, roof, cockpit, coamings) are Deck, the walking panels on the
+# hulls' decks and the foredeck NonSkidGrey, the saloon's mouldings inside Liner and its floors Floor
+NONSKID_MARGIN = 1          # columns of smooth gelcoat left round each non-skid panel (a column is about 0.1 m)
 
 
 def clear_scene():
@@ -250,14 +260,21 @@ def build_bridgedeck():
     """The bridge deck (underside, nose, foredeck and its aft face), the placeholder lid aft of the foredeck, the
     crossbeam with the centre beam, the bowsprit and the trampolines: each its own object."""
     bm = bmesh.new()
-    faces = grid_faces(bm, B.bridgedeck_rows())
+    rows = B.bridgedeck_rows()
+    faces = grid_faces(bm, rows)
+    nc, n_deck = len(rows[0]) - 1, 14              # bridgedeck_rows()'s default: its last 14 rows are the foredeck
+    first = len(rows) - 1 - n_deck
+    for i, f in enumerate(faces):
+        k, j = divmod(i, nc)
+        if k >= first:                              # the foredeck is deck moulding; its middle the non-skid panel
+            f.material_index = 2 if (first + 1 <= k < len(rows) - 2 and 2 <= j < nc - 2) else 1
     faces.append(bm.faces.new([bm.verts.new(bl(*p)) for p in B.aft_face(S.SOLE_Z)]))
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     face_out(bm, bm.faces[:], (0.0, 0.0, B.US["z"]), (0, 0, -1))
     for f in bm.faces:
         f.smooth = len(f.verts) == 4
-    to_object("L42_Bridgedeck", bm, ["Topsides"])
+    to_object("L42_Bridgedeck", bm, ["Topsides", "Deck", "NonSkidGrey"])
 
     bm = bmesh.new()
     sec = B.rounded_rect(B.CB["chord"], B.CB["depth"], B.CB["radius"])
@@ -313,12 +330,18 @@ def build_deck():
     (L42_Hatches: a low white frame, dark acrylic on top)."""
     bm = bmesh.new()
     for cy, out_sign in ((H.HULL_Y, 1), (-H.HULL_Y, -1)):
-        fs = grid_faces(bm, S.deck_rows(cy))
+        rows = S.deck_rows(cy)
+        fs = grid_faces(bm, rows)
         face_out(bm, fs, (0.0, cy, 1.6), (0, 0, 1))
+        nc, nr = len(rows[0]) - 1, len(rows) - 1
+        for i, f in enumerate(fs):          # the panel: all but a margin of columns and the deck's two end rows
+            k, j = divmod(i, nc)
+            if NONSKID_MARGIN <= j < nc - NONSKID_MARGIN and 1 <= k < nr - 2:
+                f.material_index = 1
         fs = grid_faces(bm, S.toe_rail_rows(cy, out_sign))
         face_out(bm, fs, (0.0, cy + out_sign * (H.half_beam(0.0) - 0.015), 1.6), (0, 0, 1))
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
-    to_object("L42_Deck", bm, ["Topsides"])
+    to_object("L42_Deck", bm, ["Deck", "NonSkidGrey"])
 
     bm = bmesh.new()
     for cy in (H.HULL_Y, -H.HULL_Y):
@@ -329,7 +352,7 @@ def build_deck():
             for i in range(4):
                 bm.faces.new((v[i], v[(i + 1) % 4], v[4 + (i + 1) % 4], v[4 + i]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    to_object("L42_Hatches", bm, ["Topsides", "CabinWindow"])
+    to_object("L42_Hatches", bm, ["Deck", "CabinWindow"])
 
 
 def build_saloon():
@@ -358,7 +381,7 @@ def build_roof():
     face_out(bm, faces, (0.0, 0.0, S.ROOF["top_z"]), (0, 0, 1))
     for f in bm.faces:
         f.smooth = len(f.verts) == 4
-    roof = to_object("L42_Roof", bm, ["Topsides"])
+    roof = to_object("L42_Roof", bm, ["Deck"])
     ho = S.ROOF["helm_opening"]
     (x0, x1), (y0, y1) = ho["x"], ho["y"]
     bm = bmesh.new()
@@ -374,7 +397,7 @@ def build_roof():
     bpy.data.meshes.remove(old)
     bpy.data.objects.remove(cutter, do_unlink=True)
     if not me.materials:
-        me.materials.append(material("Topsides"))
+        me.materials.append(material("Deck"))
     for p in me.polygons:
         p.material_index = 0
     return roof
@@ -820,7 +843,7 @@ def write_sockets(path):
 def build_cockpit():
     """The cockpit (L42_Cockpit): the teak sole, every part of cockpit_lagoon42.parts() and the dark windows in the
     landings' risers."""
-    mats = ["Topsides", "Teak", "Cushion", "Stainless", "CabinWindow", "Rubber"]
+    mats = ["Deck", "Teak", "Cushion", "Stainless", "CabinWindow", "Rubber"]
     mi = {m: i for i, m in enumerate(mats)}
     bm = bmesh.new()
     sole = grid_faces(bm, C.sole_rows())

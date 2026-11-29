@@ -1,0 +1,69 @@
+{
+ "_about": "The Lagoon 42's own detail maps (docs/lagoon42-11, Tools/shipkit/lagoon42/textures/textures_lagoon42.py); each tiles at tile_m (x, y) metres; normals OpenGL. Medium draws none of them.",
+ "Trampoline": {
+  "tile_m": [
+   0.048,
+   0.048
+  ],
+  "px": [
+   512,
+   512
+  ],
+  "px_per_mm": 10.67,
+  "fade_m": [
+   0.6,
+   2.5
+  ],
+  "tiling_N": 0.201,
+  "tiling_M": 0.284,
+  "repeat_N": 0.0,
+  "repeat_M": 0.001,
+  "size": {
+   "hole": {
+    "mm": 4.0,
+    "asked_mm": [
+     3,
+     5
+    ],
+    "pass": true
+   },
+   "pitch": {
+    "mm": 6.8571,
+    "asked_mm": [
+     6,
+     8
+    ],
+    "pass": true
+   }
+  }
+ },
+ "Upholstery": {
+  "tile_m": [
+   0.04,
+   0.04
+  ],
+  "px": [
+   512,
+   512
+  ],
+  "px_per_mm": 12.8,
+  "fade_m": [
+   0.5,
+   2.0
+  ],
+  "tiling_N": 0.725,
+  "tiling_M": 0.33,
+  "repeat_N": 0.0,
+  "repeat_M": 0.005,
+  "size": {
+   "weave": {
+    "mm": 0.8,
+    "asked_mm": [
+     0.5,
+     1.2
+    ],
+    "pass": true
+   }
+  }
+ }
+}

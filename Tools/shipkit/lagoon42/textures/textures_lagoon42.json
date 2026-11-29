@@ -1,0 +1,620 @@
+{
+ "about": "The Lagoon 42's surfaces and their wear (docs/lagoon42-11, slice 10 of her rebuild): one card per surface, the build's material slots each card covers (build_lagoon42.SLOT_RGB, every mesh's material named by its slot), what each of the texture loop's five levels looks like on her, her new finish and her own detail maps. She is a modern cruising cat (2016 on), kept in salt water: Galveston Bay and the Gulf today, the Florida and Bahamas map next. weathering_lagoon42.py reads this, reusing the Catalina 22's wear (Tools/shipkit/catalina22/textures/weathering_c22.py) for the surfaces the two share.",
+ "water": {
+  "rate": 1.0,
+  "note": "Salt water: rust, tea staining and the waterline's growth come at the full rate (docs/texture-loop, metal). The waterline takes a brown-green film of algae within weeks and green weed and slime when she is not scrubbed; barnacles are not drawn (they sit under the waterline, which the game's water hides). No lake clay."
+ },
+ "levels": {
+  "L0": "delivered new: glossy white gelcoat, crisp light grey non-skid, a black bottom, golden oiled teak in the cockpit, a fresh navy lazy bag, pale grey cushions, light oak joinery",
+  "L1": "her first season: the gloss a touch softer, a faint brown film at the waterline, salt and dust in the non-skid, the teak paling, the cushions just used",
+  "L2": "six years in charter, half kept: chalky topsides with black streaks under the windows and fittings, green slime at the waterline, grey teak, a faded lazy bag, tea-stained stainless, worn varnish where feet and hands go below",
+  "L3": "thirty years old and well kept: polished but faintly yellow gelcoat with spider cracks at the fittings, hazed windows, oiled teak, a newer bag and cushions, the joinery's varnish deep amber",
+  "L4": "twenty years left on a mooring: heavy chalk, black streaks, weed and slime at the waterline, black teak, rotten canvas, rusting galvanised gear, the trampolines grey and green, mildew below"
+ },
+ "surfaces": {
+  "gelcoat": {
+   "kinds": {
+    "topsides": [
+     "Topsides"
+    ],
+    "deck": [
+     "Deck"
+    ],
+    "liner": [
+     "Liner"
+    ]
+   },
+   "maps": [
+    "Gelcoat"
+   ],
+   "closest_m": 0.6,
+   "pattern_mm": {
+    "orange_peel": [
+     2,
+     8
+    ]
+   },
+   "look": "White polyester gelcoat: the hulls' topsides, the saloon's walls and the bridge deck's underside (Topsides), the deck mouldings (Deck: the decks' margins, the foredeck's, the roof, the cockpit, the coamings) and the saloon's mouldings inside (Liner). Outside it chalks in the sun, yellows a little, crazes at the fittings, takes black streaks down from the windows and fittings and a brown-green film, then weed, at the waterline. Inside, hand grime and mildew.",
+   "levels": {
+    "L0": "mirror gloss, pure white, a clean waterline",
+    "L1": "gloss a touch softer, a faint brown film at the waterline",
+    "L2": "chalky and flat, black streaks, green slime at the waterline",
+    "L3": "polished, faintly yellow, spider cracks at the fittings",
+    "L4": "heavy chalk, black streaks everywhere, weed at the waterline"
+   }
+  },
+  "nonskid": {
+   "kinds": {
+    "nonskid": [
+     "NonSkidGrey"
+    ]
+   },
+   "maps": [
+    "NonSkid"
+   ],
+   "closest_m": 0.5,
+   "pattern_mm": {
+    "diamond": [
+     3,
+     6
+    ]
+   },
+   "look": "The moulded diamond non-skid in panels on the hulls' side decks and the foredeck, light grey on white (Lagoon's decks). Salt and dust pack into it, feet wear the paths smooth, the sun fades it, mildew greys it when left.",
+   "levels": {
+    "L0": "crisp light grey",
+    "L1": "salt and dust in the pattern",
+    "L2": "grey-brown dirt along the paths, faded",
+    "L3": "worn smooth on the paths, clean",
+    "L4": "dark grey-green with mildew and stains"
+   }
+  },
+  "bottom": {
+   "kinds": {
+    "antifouling": [
+     "Antifouling",
+     "Keel"
+    ]
+   },
+   "maps": [
+    "Gelcoat"
+   ],
+   "closest_m": 0.8,
+   "pattern_mm": {},
+   "look": "Black ablative antifouling on the hulls under the waterline, the keels, rudders and saildrive legs. It chalks paler as it works, takes slime and a film of weed, and wears through to grey primer at the keels' edges.",
+   "levels": {
+    "L0": "deep even black",
+    "L1": "a little paler, a slime film near the top",
+    "L2": "chalky grey-black, slime and weed",
+    "L3": "repainted, nearly new",
+    "L4": "pale and patchy, worn through at the edges, thick slime"
+   }
+  },
+  "teak": {
+   "kinds": {
+    "oiled": [
+     "Teak"
+    ]
+   },
+   "maps": [
+    "TeakWeathered"
+   ],
+   "closest_m": 0.5,
+   "pattern_mm": {},
+   "look": "Bare teak on the cockpit's sole and seat tops and the sugar scoops' steps: golden when oiled, silver within a season, black and green when left.",
+   "levels": {
+    "L0": "golden brown",
+    "L1": "paling",
+    "L2": "silver grey",
+    "L3": "oiled back to brown",
+    "L4": "black and green, its checks open"
+   }
+  },
+  "canvas": {
+   "kinds": {
+    "acrylic": [
+     "SailBag",
+     "Cushion"
+    ]
+   },
+   "maps": [
+    "Canvas"
+   ],
+   "closest_m": 0.6,
+   "pattern_mm": {
+    "weave": [
+     0.8,
+     1.4
+    ]
+   },
+   "look": "Solution-dyed acrylic canvas: the navy lazy bag on the boom and the cockpit's pale grey cushion covers. Fades on top, dirty streaks along the folds and lower edges, mildew spots; neglected it is bleached and rotten.",
+   "levels": {
+    "L0": "fresh colour",
+    "L1": "just used",
+    "L2": "faded on top, dirty streaks",
+    "L3": "renewed",
+    "L4": "bleached, rotten, black mildew"
+   }
+  },
+  "veneer": {
+   "kinds": {
+    "laminate": [
+     "Joinery",
+     "Floor"
+    ]
+   },
+   "maps": [
+    "WoodVarnish"
+   ],
+   "closest_m": 0.4,
+   "pattern_mm": {},
+   "look": "The saloon's and cabins' light oak joinery (satin varnished veneer) and the floors (an oak laminate in the same tone). Dries pale, darkens where hands hold the edges, water lines rise from the floor; re-varnished it deepens.",
+   "levels": {
+    "L0": "pale honey oak",
+    "L1": "just used",
+    "L2": "dry and pale, darker at the edges",
+    "L3": "deep amber",
+    "L4": "grey, black water lines, mildew"
+   }
+  },
+  "fabric": {
+   "kinds": {
+    "cushion": [
+     "Upholstery"
+    ]
+   },
+   "maps": [
+    "Upholstery"
+   ],
+   "closest_m": 0.4,
+   "pattern_mm": {
+    "weave": [
+     0.5,
+     1.2
+    ]
+   },
+   "look": "The saloon's settees and sofa in a light grey-beige woven upholstery. Fades where the sun through the windows reaches it, the fronts wear shiny, stains, mildew when the boat stays shut.",
+   "levels": {
+    "L0": "fresh, even",
+    "L1": "a mark at a seat front",
+    "L2": "faded on top, worn fronts, stains",
+    "L3": "recovered",
+    "L4": "washed-out, dark stains, mildew specks"
+   }
+  },
+  "counter": {
+   "kinds": {
+    "solid": [
+     "Counter"
+    ]
+   },
+   "maps": [],
+   "closest_m": 0.4,
+   "pattern_mm": {},
+   "look": "The galley's dark grey solid-surface counter: fine scratches dull it where things slide, water and coffee leave rings by the sink, grime in the corners.",
+   "levels": {
+    "L0": "satin dark grey",
+    "L1": "a ring or two",
+    "L2": "dull, scratched, rings",
+    "L3": "sanded and polished",
+    "L4": "dull, stained, grimy"
+   }
+  },
+  "trampoline": {
+   "kinds": {
+    "mesh": [
+     "Trampoline"
+    ]
+   },
+   "maps": [
+    "Trampoline"
+   ],
+   "closest_m": 0.5,
+   "pattern_mm": {
+    "hole": [
+     3,
+     5
+    ],
+    "pitch": [
+     6,
+     8
+    ]
+   },
+   "look": "The trampolines: black PVC-coated polyester mesh laced to the bridge deck, the beams and the hulls. The sun greys the coating, salt and dirt cake in the weave, green growth starts where water lies, the coating wears through to the pale fibres on the paths.",
+   "levels": {
+    "L0": "deep black, crisp",
+    "L1": "a little salt",
+    "L2": "sun-greyed, salt and dirt in the weave",
+    "L3": "renewed, a little grey",
+    "L4": "grey and green, worn pale on the paths"
+   }
+  },
+  "plastic": {
+   "kinds": {
+    "white": [
+     "WhitePlastic"
+    ],
+    "black": [
+     "BlackPlastic",
+     "Rubber",
+     "CarbonMatte"
+    ]
+   },
+   "maps": [],
+   "closest_m": 0.4,
+   "pattern_mm": {},
+   "look": "White moulded plastics (the mast's fittings, the switch panels) yellow and scuff; black plastics and rubber bloom grey and chalky in the sun.",
+   "levels": {
+    "L0": "new",
+    "L1": "just used",
+    "L2": "creamy white, grey black",
+    "L3": "lightly aged",
+    "L4": "yellow, chalky grey, grimy"
+   }
+  },
+  "metal": {
+   "kinds": {
+    "stainless": [
+     "Stainless"
+    ],
+    "aluminium": [
+     "Aluminium",
+     "Spar"
+    ],
+    "painted": [
+     "PaintedAluminium"
+    ]
+   },
+   "maps": [
+    "Metal"
+   ],
+   "closest_m": 0.4,
+   "pattern_mm": {},
+   "look": "316 stainless (rails, pulpits, davits, fittings) dulls and tea-stains in salt water, rust-spotting when neglected; anodised aluminium (the boom, the bowsprit, deck gear) dulls and blooms white oxide; the white-painted mast chalks and flakes.",
+   "levels": {
+    "L0": "bright",
+    "L1": "a little dull",
+    "L2": "tea stains at the welds and crevices",
+    "L3": "polished",
+    "L4": "tea and rust spots, white oxide, flaking paint"
+   }
+  },
+  "galvanised": {
+   "kinds": {
+    "zinc": [
+     "Galvanised"
+    ]
+   },
+   "maps": [
+    "Metal"
+   ],
+   "closest_m": 0.5,
+   "pattern_mm": {},
+   "look": "The hot-dip galvanised anchor and chain: the spangle dulls to matt grey within a season, white zinc bloom, then rust where the zinc wears off the chain's links and the anchor's edges.",
+   "levels": {
+    "L0": "bright silver spangle",
+    "L1": "matt grey",
+    "L2": "white bloom, rust on the links",
+    "L3": "re-galvanised, matt",
+    "L4": "rusted through on the links and edges"
+   }
+  },
+  "acrylic": {
+   "kinds": {
+    "window": [
+     "CabinWindow"
+    ]
+   },
+   "maps": [],
+   "closest_m": 0.6,
+   "pattern_mm": {},
+   "look": "The smoked glazing of the saloon, hull windows and hatches: hazes, crazes and grimes at the edges.",
+   "levels": {
+    "L0": "clear, dark",
+    "L1": "a little grime at the edges",
+    "L2": "hazed, grimy",
+    "L3": "polished, faintly crazed",
+    "L4": "hazed, crazed, grimy"
+   }
+  }
+ },
+ "unweathered": {
+  "ClothMain": "the sails age in M_SailCloth's own Age and Care (boat fidelity 4), not here",
+  "ClothJib": "the sails age in M_SailCloth",
+  "ClothCode0": "the sails age in M_SailCloth",
+  "SailPatch": "the sails' corner patches: M_SailCloth",
+  "SailTape": "the sails' tapes: they go with the sails",
+  "SailUV": "the jib's and Code 0's UV strips: they go with the sails (M_SailCloth)",
+  "Webbing": "the sails' and bag's webbing: it goes with the sails",
+  "Rope": "running rigging and lines: the game draws her lines live (M_RigRope) with their own wear",
+  "Graphics": "the boat kit's makers' marks and labels on its fittings: the kit's own (Tools/boatkit)",
+  "CastBronze": "the propellers: under water, which the game's water hides; the game's cast-bronze kind (16) ages them",
+  "RedPlastic": "the breakers' and wind indicator's small red parts: under a pixel past arm's length",
+  "Screen": "the instruments' screens: glass, wiped",
+  "Bulb": "the downlights' lenses: lit",
+  "Linen": "the berths' sheets and pillows: changed, not aged"
+ },
+ "finish": {
+  "about": "Each slot's new finish (L0) for the renders, linear RGB with roughness, metallic and clear coat; slots the game's shared library has (scripts/make_materials.py BOAT_LIBRARY) take its values, so the renders and the game agree. 'game' names the library entry the game should use, 'new: <Name> (kind k)' an entry slice 13 adds with BOAT_SURFACE kind k.",
+  "Topsides": {
+   "rgb": [
+    0.8,
+    0.8,
+    0.77
+   ],
+   "rough": 0.22,
+   "coat": 0.6
+  },
+  "Deck": {
+   "rgb": [
+    0.8,
+    0.8,
+    0.76
+   ],
+   "rough": 0.28,
+   "coat": 0.5
+  },
+  "Liner": {
+   "rgb": [
+    0.78,
+    0.77,
+    0.72
+   ],
+   "rough": 0.35,
+   "coat": 0.3
+  },
+  "NonSkidGrey": {
+   "rgb": [
+    0.565,
+    0.578,
+    0.565
+   ],
+   "rough": 0.66,
+   "game": "new: NonSkidGrey (kind 2; the library's NonSkid is the J/22's beige)"
+  },
+  "Antifouling": {
+   "rgb": [
+    0.015,
+    0.022,
+    0.05
+   ],
+   "rough": 0.8
+  },
+  "Keel": {
+   "rgb": [
+    0.015,
+    0.022,
+    0.05
+   ],
+   "rough": 0.75
+  },
+  "Teak": {
+   "rgb": [
+    0.453,
+    0.234,
+    0.101
+   ],
+   "rough": 0.62
+  },
+  "SailBag": {
+   "rgb": [
+    0.02,
+    0.05,
+    0.14
+   ],
+   "rough": 0.8,
+   "game": "SailCover"
+  },
+  "Cushion": {
+   "rgb": [
+    0.552,
+    0.539,
+    0.491
+   ],
+   "rough": 0.9,
+   "game": "new: CushionGrey (kind 11; the library's Cushion is the Catalina's olive tweed)"
+  },
+  "Joinery": {
+   "rgb": [
+    0.578,
+    0.371,
+    0.188
+   ],
+   "rough": 0.45,
+   "coat": 0.3,
+   "game": "new: Joinery (kind 6)"
+  },
+  "Floor": {
+   "rgb": [
+    0.479,
+    0.305,
+    0.156
+   ],
+   "rough": 0.35,
+   "coat": 0.5,
+   "game": "new: Floor (kind 6)"
+  },
+  "Upholstery": {
+   "rgb": [
+    0.413,
+    0.371,
+    0.314
+   ],
+   "rough": 0.9,
+   "game": "new: Upholstery (kind 11, her own map Upholstery)"
+  },
+  "Counter": {
+   "rgb": [
+    0.042,
+    0.042,
+    0.045
+   ],
+   "rough": 0.3,
+   "coat": 0.4,
+   "game": "new: Counter (kind 1)"
+  },
+  "Trampoline": {
+   "rgb": [
+    0.008,
+    0.008,
+    0.009
+   ],
+   "rough": 0.65,
+   "game": "new: Trampoline (kind 14, her own map Trampoline)"
+  },
+  "WhitePlastic": {
+   "rgb": [
+    0.74,
+    0.72,
+    0.66
+   ],
+   "rough": 0.32
+  },
+  "BlackPlastic": {
+   "rgb": [
+    0.018,
+    0.018,
+    0.02
+   ],
+   "rough": 0.45
+  },
+  "Rubber": {
+   "rgb": [
+    0.025,
+    0.025,
+    0.026
+   ],
+   "rough": 0.7
+  },
+  "CarbonMatte": {
+   "rgb": [
+    0.028,
+    0.028,
+    0.03
+   ],
+   "rough": 0.42,
+   "coat": 0.3
+  },
+  "Stainless": {
+   "rgb": [
+    0.62,
+    0.62,
+    0.63
+   ],
+   "rough": 0.3,
+   "metal": 1.0
+  },
+  "Aluminium": {
+   "rgb": [
+    0.78,
+    0.79,
+    0.81
+   ],
+   "rough": 0.32,
+   "metal": 1.0
+  },
+  "Spar": {
+   "rgb": [
+    0.78,
+    0.79,
+    0.81
+   ],
+   "rough": 0.32,
+   "metal": 1.0,
+   "game": "Aluminium"
+  },
+  "PaintedAluminium": {
+   "rgb": [
+    0.8,
+    0.8,
+    0.78
+   ],
+   "rough": 0.35,
+   "coat": 0.6
+  },
+  "Galvanised": {
+   "rgb": [
+    0.392,
+    0.413,
+    0.423
+   ],
+   "rough": 0.45,
+   "metal": 1.0,
+   "game": "new: Galvanised (kind 12)"
+  },
+  "CabinWindow": {
+   "rgb": [
+    0.006,
+    0.008,
+    0.01
+   ],
+   "rough": 0.04,
+   "coat": 1.0
+  }
+ },
+ "maps": {
+  "own": {
+   "Trampoline": {
+    "tile_mm": [
+     48,
+     48
+    ],
+    "px": [
+     512,
+     512
+    ],
+    "pattern_mm": {
+     "hole": [
+      3,
+      5
+     ],
+     "pitch": [
+      6,
+      8
+     ]
+    },
+    "fade_m": [
+     0.6,
+     2.5
+    ],
+    "note": "a knotless square mesh of PVC-coated polyester yarns, 6 mm pitch with 4 mm openings: mask R opening (1 open), G roughness, B height"
+   },
+   "Upholstery": {
+    "tile_mm": [
+     40,
+     40
+    ],
+    "px": [
+     512,
+     512
+    ],
+    "pattern_mm": {
+     "weave": [
+      0.5,
+      1.2
+     ]
+    },
+    "fade_m": [
+     0.5,
+     2.0
+    ],
+    "note": "a fine basket weave of slubby yarns, about 0.8 mm: mask R tone (the yarns' melange), G weave gaps, B height"
+   }
+  },
+  "shared": {
+   "Gelcoat": {},
+   "NonSkid": {},
+   "TeakWeathered": {},
+   "WoodVarnish": {},
+   "Metal": {},
+   "Canvas": {
+    "normal_only": true
+   }
+  }
+ },
+ "budget": {
+  "high_mb": 6.0,
+  "medium_mb": 0.0,
+  "note": "her own maps only (the shared library is resident for the J/22): BC5 normal + BC1 mask with mips. The size card's budget_textures (specs_lagoon42.json). Medium draws no detail maps."
+ },
+ "closest_px_per_mm": 4.0
+}

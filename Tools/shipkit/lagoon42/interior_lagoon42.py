@@ -149,18 +149,18 @@ def sole_parts():
     for x in xs:
         e = floor_edge(x) + 0.004
         rows.append([(x, -e + 2 * e * j / 24, SOLE_Z) for j in range(25)])
-    P = [{"kind": "layer", "rows": rows, "probe": (0.0, 0.0, SOLE_Z + 1), "face": (0, 0, 1), "mat": "Teak", "obj": o}]
+    P = [{"kind": "layer", "rows": rows, "probe": (0.0, 0.0, SOLE_Z + 1), "face": (0, 0, 1), "mat": "Floor", "obj": o}]
     # the plinth under the foredeck's aft edge, from the floor up to the front wall's foot
     fx = SAL["front_x"]
     hw = min(floor_edge(fx), S.SAL["corner"][1] - 0.02)
-    P.append(box((fx, -hw, SOLE_Z - 0.01), (S.SAL["corner"][0] + 0.03, hw, H.sheer_z(fx) + 0.02), "Topsides", o, 0.004))
+    P.append(box((fx, -hw, SOLE_Z - 0.01), (S.SAL["corner"][0] + 0.03, hw, H.sheer_z(fx) + 0.02), "Liner", o, 0.004))
     # the skirt between the floor and the walls' feet where the walls stand over the bridge deck (the front corners)
     for s in (1, -1):
         rows = []
         xs = [fx + (S.SAL["corner"][0] - fx) * i / 6 for i in range(7)]
         for z in (SOLE_Z - 0.01, H.sheer_z(fx) + 0.02):
             rows.append([(x, s * (floor_edge(x) - 0.003), z) for x in xs])
-        P.append({"kind": "layer", "rows": rows, "probe": (fx, 0.0, SOLE_Z + 0.3), "face": (0, -s, 0), "mat": "Topsides",
+        P.append({"kind": "layer", "rows": rows, "probe": (fx, 0.0, SOLE_Z + 0.3), "face": (0, -s, 0), "mat": "Liner",
                   "obj": o})
     return P
 
@@ -345,11 +345,11 @@ def stair_parts():
     lx0, lx1 = ST["landing_x"]
     # the landing at the floor's level over the hull, on a riser down to the first tread
     ya, yb = floor_edge(lx0) - 0.01, ST["y"][1]
-    P.append(box((lx0, ya, SOLE_Z - 0.04), (lx1, yb, SOLE_Z), "Teak", o, 0.004))
+    P.append(box((lx0, ya, SOLE_Z - 0.04), (lx1, yb, SOLE_Z), "Floor", o, 0.004))
     for k in range(1, ST["treads"] + 1):
         x0, x1, z = tread(k)
         y0, y1 = stair_y((x0 + x1) / 2, z - ST["tread"])
-        P.append(box((x0 - 0.02, y0, z - ST["tread"]), (x1, y1, z), "Teak", o, 0.006))
+        P.append(box((x0 - 0.02, y0, z - ST["tread"]), (x1, y1, z), "Floor", o, 0.006))
     # the stringers on both sides, from the landing down to the hull's floor
     for side in (0, 1):
         rings = []
@@ -441,7 +441,7 @@ def hull_floor(o="cabins"):
         x = HU["x"][0] + (HU["x"][1] - HU["x"][0]) * i / n
         hw = inner_hw(x, HU["sole_z"]) + 0.004
         rows.append([(x, H.HULL_Y - hw + 2 * hw * j / 8, HU["sole_z"]) for j in range(9)])
-    return {"kind": "layer", "rows": rows, "probe": (0.0, H.HULL_Y, HU["sole_z"] + 1), "face": (0, 0, 1), "mat": "Teak",
+    return {"kind": "layer", "rows": rows, "probe": (0.0, H.HULL_Y, HU["sole_z"] + 1), "face": (0, 0, 1), "mat": "Floor",
             "obj": o}
 
 

@@ -63,7 +63,7 @@ def _ys(spec, xs):
 
 def seat(x, y, top_z, rnd, z0=SOLE_Z):
     """A seat box from z0 to top_z, its top a cushion."""
-    return {"kind": "box", "lo": (x[0], min(y), z0), "hi": (x[1], max(y), top_z), "round": rnd, "mat": "Topsides",
+    return {"kind": "box", "lo": (x[0], min(y), z0), "hi": (x[1], max(y), top_z), "round": rnd, "mat": "Deck",
             "cushion": True}
 
 
@@ -90,7 +90,7 @@ def parts():
         y = sgn * po["y"]
         out.append({"kind": "cyl", "a": (po["x"], y, ab["top_z"] - 0.05),
                     "b": (po["x"], y, S.roof_under_z(po["x"], y) + 0.05), "radius": po["diameter"] / 2,
-                    "mat": "Topsides"})
+                    "mat": "Deck"})
     # the settee (two boxes in an L) and the table inside it
     st = CK["settee"]
     for b in st["boxes"]:
@@ -111,7 +111,7 @@ def parts():
     wall = S.SAL["aft"][0] + INTO_WALL
     d = hm["deck"]
     out.append({"kind": "box", "lo": (d["x"][0], d["y"][0], SOLE_Z - 0.01), "hi": (wall, d["y"][1], d["top_z"]),
-                "round": r, "mat": "Topsides", "top": "Teak"})
+                "round": r, "mat": "Deck", "top": "Teak"})
     s = hm["steps"]
     n = s["n"]
     rise = (d["top_z"] - SOLE_Z) / (n + 1)
@@ -121,7 +121,7 @@ def parts():
         if k == n:
             yb -= 0.02                        # the top step runs a little under the deck's edge
         out.append({"kind": "box", "lo": (s["x"][0], min(ya, yb), SOLE_Z - 0.01),
-                    "hi": (s["x"][1], max(ya, yb), SOLE_Z + rise * k), "round": r, "mat": "Topsides", "top": "Teak"})
+                    "hi": (s["x"][1], max(ya, yb), SOLE_Z + rise * k), "round": r, "mat": "Deck", "top": "Teak"})
     se = hm["seat"]
     out.append(seat(se["x"], se["y"], se["top_z"], r, z0=d["top_z"] - 0.01))
     out.append({"kind": "box", "lo": (se["x"][0], se["y"][0], se["top_z"] - 0.02),
@@ -171,7 +171,7 @@ def console(wall):
                     [0.0, 0.0, 0.0, co["round"], co["round"]], 6)
     y0, y1 = co["y"]
     rings = [[(x, y, z) for x, z in prof] for y in (y0, y1)]
-    return [{"kind": "rings", "rings": rings, "mat": "Topsides", "smooth": False}]
+    return [{"kind": "rings", "rings": rings, "mat": "Deck", "smooth": False}]
 
 
 def face_frame():
