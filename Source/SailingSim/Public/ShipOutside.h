@@ -82,10 +82,10 @@ namespace ShipOutside
 	SAILINGSIM_API FString GroupOf(const FString& PartName);
 
 	/** Which of her outside parts cast shadows (#853's isolation, Nov 29 2026: at the helm her virtual shadow maps' Nanite
-	 *  draw was 5.1 of 25 ms on High). All: every part (the import's). Lean (the default): not the small fittings and
+	 *  draw was 5.1 of 25 ms on High). All: every part (the import's). Lean: not the small fittings and
 	 *  carving whose shadows are a few pixels on the deck or her own side (blocks, deadeyes, pin rails, nettings, the
 	 *  cable, ratlines, the running rigging, lanyards, gripes, painters, eyebolts, the figurehead and carvings); the hull,
-	 *  spars, sails, boats, standing rigging and stays keep theirs. Bare: Lean without the standing rigging, stays and her
+	 *  spars, sails, boats, standing rigging and stays keep theirs. Bare (the default): Lean without the standing rigging, stays and her
 	 *  boats (the hull, decks, bulwarks, spars and sails still cast). Hull: only the skin, spars and sails (to measure). */
 	enum class EShadowSet : uint8 { All, Lean, Bare, Hull };
 

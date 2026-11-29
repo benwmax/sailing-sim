@@ -274,9 +274,11 @@ namespace ShipOutsideGame
 		{
 			if (Arg == TEXT("all")) return ShipOutside::EShadowSet::All;
 			if (Arg == TEXT("hull")) return ShipOutside::EShadowSet::Hull;
-			if (Arg == TEXT("bare")) return ShipOutside::EShadowSet::Bare;
+			if (Arg == TEXT("lean")) return ShipOutside::EShadowSet::Lean;
 		}
-		return ShipOutside::EShadowSet::Lean;
+		// Bare (#858, Mac 9294f4ec: helm eye High 43.9 vs 42.5 lean, Medium 60.3 vs 59.1; the helm stills at 17:00 differ only by
+		// a few thin rigging lines on the far deck).
+		return ShipOutside::EShadowSet::Bare;
 	}
 
 	bool UseLight()
