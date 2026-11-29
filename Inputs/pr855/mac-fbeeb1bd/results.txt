@@ -1,0 +1,21 @@
+#855 head fbeeb1bd 13:23:28; MetaHumans: l
+build ok, warnings 0
+materials exit 0
+[2026.11.29-13.24.12:058][  0]LogPython: Materials built: 1 builders
+ M Content/Materials/M_Spray.uasset
+kept Content/Materials/M_Spray.uasset
+SailingSim.Smoke: 38 passed, 0 failed, 38 total
+SailingSim.Visual: 111 passed, 0 failed, 111 total
+water gate exit 0 14:30:15
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.2   21.03   16.59  ok
+beat15         High      51.1   21.74   18.28  ok
+storm          High      48.1   23.74   18.94  ok
+marina         High      53.7   19.62   18.04  ok
+coast-day      High      52.1   20.07    18.3  ok
+gulf-sea       High      68.1   15.69   13.41  ok
+helm-eye       High      55.7   19.26    17.2  ok
+bridge         High      59.9   17.67    15.8  ok
+storm          Medium    65.0    17.3   15.33  ok
+gate: pass
+[gate 3713 s] gate passed
