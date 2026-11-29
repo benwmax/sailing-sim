@@ -1,0 +1,16 @@
+head 32d8ff29 21:41:51; MetaHumans: l
+SailingSim.Visual.RigClearance: 1 passed, 0 failed, 1 total
+SailingSim.Visual.SheetClearance: 1 passed, 0 failed, 1 total
+packaged 21:47:28
+view,tier,avg_fps,p99_ms,gpu_ms,base,lumen,water,clouds_fog,niagara,post,other
+chase,High,64.1,16.89,14.98,5.48,2.07,4.28,1.4,0.0,0.88,0.64
+helm-eye,High,37.2,29.17,25.53,15.28,3.79,2.37,1.78,0.0,0.96,1.72
+broadside-300m,High,74.6,15.06,12.49,4.03,1.7,4.38,1.24,0.0,0.8,0.57
+gun-deck,High,41.6,25.99,23.28,13.49,3.38,2.0,1.36,0.0,0.86,1.47
+chase,Medium,99.7,10.95,9.89,3.35,1.38,3.07,0.65,0.0,0.57,0.58
+helm-eye,Medium,57.6,18.54,17.19,7.43,2.19,2.23,0.97,0.0,0.6,3.75
+broadside-300m,Medium,117.4,9.2,8.38,2.66,0.83,3.04,0.38,0.0,0.63,0.43
+gun-deck,Medium,60.8,17.52,16.27,6.78,2.3,2.09,0.33,0.0,0.59,3.99
+still sharp ok
+still reefed ok
+still aback ok
