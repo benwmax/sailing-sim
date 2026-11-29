@@ -1,0 +1,6 @@
+head 16f07536 22:56:39
+build ok, warnings 2
+SailingSim.Drills: 11 passed, 0 failed, 11 total
+SailingSim.UI: 46 passed, 0 failed, 46 total
+SailingSim.Smoke: 39 passed, 0 failed, 39 total
+still ok
