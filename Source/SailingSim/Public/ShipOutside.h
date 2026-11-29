@@ -81,6 +81,16 @@ namespace ShipOutside
 	 *  shown by the ship's state as a whole. */
 	SAILINGSIM_API FString GroupOf(const FString& PartName);
 
+	/** Which of her outside parts cast shadows (#853's isolation, Nov 29 2026: at the helm her virtual shadow maps' Nanite
+	 *  draw was 5.1 of 25 ms on High). All: every part (the import's). Lean (the default): not the small fittings and
+	 *  carving whose shadows are a few pixels on the deck or her own side (blocks, deadeyes, pin rails, nettings, the
+	 *  cable, ratlines, the running rigging, lanyards, gripes, painters, eyebolts, the figurehead and carvings); the hull,
+	 *  spars, sails, boats, standing rigging and stays keep theirs. Hull: only the skin, spars and sails (to measure). */
+	enum class EShadowSet : uint8 { All, Lean, Hull };
+
+	/** Whether a part (by its table name) casts shadows in a set. */
+	SAILINGSIM_API bool CastsShadow(const FString& PartName, EShadowSet Set);
+
 	/** The group a rig sail belongs to by its table name ("fore_course" -> "Fore", "jib" -> "Headsails",
 	 *  "main_topmast_staysail" -> "Staysails"); the spritsail's group follows the fore. */
 	SAILINGSIM_API FString GroupOfSail(const FString& SailName);

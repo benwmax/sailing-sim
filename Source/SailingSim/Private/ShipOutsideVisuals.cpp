@@ -200,6 +200,24 @@ namespace ShipOutside
 		return Words[1];
 	}
 
+	bool CastsShadow(const FString& PartName, EShadowSet Set)
+	{
+		if (Set == EShadowSet::All) return true;
+		static const TCHAR* Hull[] = { TEXT("Skin"), TEXT("Sail_"), TEXT("Mast"), TEXT("Topmast"), TEXT("Topgallant"), TEXT("Yard"),
+			TEXT("Bowsprit"), TEXT("Jibboom"), TEXT("SpankerBoom"), TEXT("SpankerGaff") };
+		if (Set == EShadowSet::Hull)
+		{
+			for (const TCHAR* H : Hull) if (PartName.StartsWith(H)) return !PartName.StartsWith(TEXT("MastCoats")) && !PartName.StartsWith(TEXT("BowspritCap"));
+			return false;
+		}
+		static const TCHAR* Small[] = { TEXT("Blocks_"), TEXT("Deadeyes_"), TEXT("PinRails"), TEXT("Nettings"), TEXT("Cable"),
+			TEXT("Ratlines_"), TEXT("Running_"), TEXT("LidLanyards"), TEXT("BoatGripes"), TEXT("ShankPainter"), TEXT("SheetPainter"),
+			TEXT("SheetLashing"), TEXT("AnchorEyebolts"), TEXT("GripeEyebolts"), TEXT("SheetEyebolts"), TEXT("Figurehead"),
+			TEXT("FigureBase"), TEXT("SternCarving"), TEXT("GalleryCarving"), TEXT("TrailCarving"), TEXT("TillerRope") };
+		for (const TCHAR* S : Small) if (PartName.StartsWith(S)) return false;
+		return true;
+	}
+
 	FString GroupOfSail(const FString& SailName)
 	{
 		const FString S = SailName.ToLower();
@@ -244,6 +262,17 @@ namespace ShipOutsideGame
 	}
 
 	/** Whether the twins stand in for the heroes: Low and Medium (the Mac gates' Medium 60), or -SailingFrigateLight=1. */
+	ShipOutside::EShadowSet ShadowSet()
+	{
+		FString Arg;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingFrigateShadows="), Arg))
+		{
+			if (Arg == TEXT("all")) return ShipOutside::EShadowSet::All;
+			if (Arg == TEXT("hull")) return ShipOutside::EShadowSet::Hull;
+		}
+		return ShipOutside::EShadowSet::Lean;
+	}
+
 	bool UseLight()
 	{
 		int32 Arg = -1;
@@ -311,10 +340,11 @@ void ASailboatPawn::UpdateShipOutside(float DeltaSeconds)
 
 	// The parts, once loaded: in her frame (BoatRoot, no offset), movable like everything on a boat that sails (a Static
 	// component refuses to attach to a movable parent: the PC's first stills had all 244 at the world origin), drawn and
-	// shadowed, no collision. Then the rig and the frames bind again, to find the yards and sails among them.
+	// shadowed (the small fittings not: ShipOutside::CastsShadow), no collision. Then the rig and the frames bind again, to find the yards and sails among them.
 	if (!bShipOutsideLoaded && ShipOutsideLoad.IsValid() && ShipOutsideLoad->HasLoadCompleted())
 	{
-		int32 Missing = 0;
+		int32 Missing = 0, Unshadowed = 0;
+		const ShipOutside::EShadowSet Shadows = ShipOutsideGame::ShadowSet();
 		for (int32 K = 0; K < ShipOutsidePending.Num() && K < ShipOutsideParts.Num(); ++K)
 		{
 			UStaticMesh* Asset = Cast<UStaticMesh>(ShipOutsidePending[K].ResolveObject());
@@ -325,14 +355,15 @@ void ASailboatPawn::UpdateShipOutside(float DeltaSeconds)
 			Mesh->SetMobility(EComponentMobility::Movable);
 			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Mesh->SetCanEverAffectNavigation(false);
+			if (!ShipOutside::CastsShadow(ShipOutsideParts[K].Name, Shadows)) { Mesh->SetCastShadow(false); ++Unshadowed; }
 			Mesh->RegisterComponent();
 			ShipOutsideMeshes.Add(Mesh);
 			ShipOutsideParts[K].Mesh = Mesh;
 		}
 		bShipOutsideLoaded = true;
 		ShipOutsideStateShown = 0;
-		SAIL_LOG(Log, TEXT("Ship outside %s: %d parts on the boat, %d did not load"), UTF8_TO_TCHAR(Boat.GetConfig().Name),
-			ShipOutsideMeshes.Num(), Missing);
+		SAIL_LOG(Log, TEXT("Ship outside %s: %d parts on the boat, %d did not load, %d cast no shadow"), UTF8_TO_TCHAR(Boat.GetConfig().Name),
+			ShipOutsideMeshes.Num(), Missing, Unshadowed);
 		BindShipRig();
 		BindShipFrames();
 	}
