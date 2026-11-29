@@ -1,0 +1,51 @@
+local import_birds.py patch applied (not committed)
+#845 head ce57b41f 03:57:55
+build ok, warnings 0
+make-birds exit 0
+Birds: SM_Bird_FastLow 136
+Birds: SM_Bird_FlapHang 136
+Birds: SM_Bird_HeavyGlider 136
+Birds: SM_Bird_HoverPlunge 140
+Birds: SM_Bird_Insect 140
+Birds: SM_Bird_Raft 136
+Birds: SM_Bird_Shearing 136
+Birds: SM_Bird_Soaring 136
+Birds: SM_Bird_Wading 152
+[2026.11.29-03.58.35:170][  0]LogPython: Birds: built M_BirdFar and M_BirdMid
+[2026.11.29-03.58.35:200][  0]LogPython: Birds: imported SM_Bird_FastLow (136 triangles)
+[2026.11.29-03.58.35:216][  0]LogPython: Birds: imported SM_Bird_FlapHang (136 triangles)
+[2026.11.29-03.58.35:232][  0]LogPython: Birds: imported SM_Bird_HeavyGlider (136 triangles)
+[2026.11.29-03.58.35:248][  0]LogPython: Birds: imported SM_Bird_HoverPlunge (140 triangles)
+[2026.11.29-03.58.35:264][  0]LogPython: Birds: imported SM_Bird_Insect (140 triangles)
+[2026.11.29-03.58.35:279][  0]LogPython: Birds: imported SM_Bird_Raft (136 triangles)
+[2026.11.29-03.58.35:295][  0]LogPython: Birds: imported SM_Bird_Shearing (136 triangles)
+[2026.11.29-03.58.35:311][  0]LogPython: Birds: imported SM_Bird_Soaring (136 triangles)
+[2026.11.29-03.58.35:326][  0]LogPython: Birds: done (9 bodies)
+[2026.11.29-03.58.35:326][  0]LogPython: Birds: imported SM_Bird_Wading (152 triangles)
+ M Content/Wildlife/Birds/M_BirdFar.uasset
+ M Content/Wildlife/Birds/M_BirdMid.uasset
+ M Content/Wildlife/Birds/SM_Bird_FastLow.uasset
+ M Content/Wildlife/Birds/SM_Bird_FlapHang.uasset
+ M Content/Wildlife/Birds/SM_Bird_HeavyGlider.uasset
+ M Content/Wildlife/Birds/SM_Bird_HoverPlunge.uasset
+ M Content/Wildlife/Birds/SM_Bird_Insect.uasset
+ M Content/Wildlife/Birds/SM_Bird_Raft.uasset
+ M Content/Wildlife/Birds/SM_Bird_Shearing.uasset
+ M Content/Wildlife/Birds/SM_Bird_Soaring.uasset
+ M Content/Wildlife/Birds/SM_Bird_Wading.uasset
+ M scripts/import_birds.py
+SailingSim.Wildlife: 11 passed, 0 failed, 11 total
+SailingSim.Smoke: 38 passed, 0 failed, 38 total
+shot pr845-tsr-1s
+shot pr845-tsr-3s
+shot pr845-tsr-5s
+shot pr845-aaoff-3s
+shot pr845-aaoff-5s
+shot pr845-mv-3s
+patch dropped
+kept 11 rebuilt bird files
+main 8768dacc built
+shot main-tsr-1s
+shot main-tsr-3s
+shot main-tsr-5s
+STILLSDONE 04:04:26
