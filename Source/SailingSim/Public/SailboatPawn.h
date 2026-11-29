@@ -1048,15 +1048,20 @@ public:
 	 *  rudders' stocks; Arm: the port arm's end in its rudder's frame (the starboard arm is its mirror, y negated); RestCm: the
 	 *  bar's origin at rest. The bar is carried with the middle of the two ends and turned as the line between them turns;
 	 *  her arms toe in, so the ends' spacing changes a little and each end is off by half that (under 1 cm at 30 deg). */
-	static void TillerBarPose(const FVector& PortPivot, const FVector& StbdPivot, const FVector& Arm, const FVector& RestCm, double RudderAngle, FVector& OutCm, double& OutYawDeg)
+	static void TillerBarPose(const FVector& BarPortPivot, const FVector& BarStbdPivot, const FVector& BarArm, const FVector& BarRestCm, double BarRudderAngle, FVector& OutBarCm, double& OutBarYawDeg)
 	{
-		const FVector MirrorArm(Arm.X, -Arm.Y, Arm.Z);
-		const FRotator Turn(0.0, -FMath::RadiansToDegrees(RudderAngle), 0.0);
-		const FVector Port0 = PortPivot + Arm, Stbd0 = StbdPivot + MirrorArm;
-		const FVector Port = PortPivot + Turn.RotateVector(Arm), Stbd = StbdPivot + Turn.RotateVector(MirrorArm);
-		const FVector Across0 = Stbd0 - Port0, Across = Stbd - Port;
-		OutYawDeg = FMath::RadiansToDegrees(FMath::Atan2(Across.Y, Across.X) - FMath::Atan2(Across0.Y, Across0.X));
-		OutCm = 0.5 * (Port + Stbd) + FRotator(0.0, OutYawDeg, 0.0).RotateVector(RestCm - 0.5 * (Port0 + Stbd0));
+		// (Every local has a Bar prefix: this header is in every unity file, and MSVC's C4459 fails a local that shares a
+		// name with any file-scope one, as PowerVesselActor.cpp's Port.)
+		const FVector BarMirrorArm(BarArm.X, -BarArm.Y, BarArm.Z);
+		const FRotator BarTurn(0.0, -FMath::RadiansToDegrees(BarRudderAngle), 0.0);
+		const FVector BarPortRest = BarPortPivot + BarArm;
+		const FVector BarStbdRest = BarStbdPivot + BarMirrorArm;
+		const FVector BarPortNow = BarPortPivot + BarTurn.RotateVector(BarArm);
+		const FVector BarStbdNow = BarStbdPivot + BarTurn.RotateVector(BarMirrorArm);
+		const FVector BarAcrossRest = BarStbdRest - BarPortRest;
+		const FVector BarAcrossNow = BarStbdNow - BarPortNow;
+		OutBarYawDeg = FMath::RadiansToDegrees(FMath::Atan2(BarAcrossNow.Y, BarAcrossNow.X) - FMath::Atan2(BarAcrossRest.Y, BarAcrossRest.X));
+		OutBarCm = 0.5 * (BarPortNow + BarStbdNow) + FRotator(0.0, OutBarYawDeg, 0.0).RotateVector(BarRestCm - 0.5 * (BarPortRest + BarStbdRest));
 	}
 	/** #620 follow-up: where the helm's hand holds the tiller extension (boat frame, cm), unset when no shown helm holds it. */
 	TOptional<FVector> GetHelmGripCm() const { return HelmGripCm; }
