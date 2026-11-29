@@ -353,8 +353,11 @@ void ASailboatPawn::UpdateDeckStreaming()
 	// shown but unlit. Outside, or in a yacht's own helm view: what her top deck shows (the frigate's gun deck through
 	// the open waist; nothing of Bluebonnet's cabins, which load only once you set off about her deck).
 	const bool bAboard = bWalking || (bCockpit && HelmOnWalkMap());
-	const uint32 Lit = bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad;
-	const uint32 Want = Lit | (bAboard ? Walker.DecksOverhead(WalkMap) : 0u);
+	// Measuring (#858, the frigate's close views): -SailingNoDeckLamps keeps every deck unlit, -SailingNoShipDecks loads none.
+	static SailingArgs::FCachedFlag NoDeckLampsArg(TEXT("SailingNoDeckLamps"));
+	static SailingArgs::FCachedFlag NoShipDecksArg(TEXT("SailingNoShipDecks"));
+	const uint32 Lit = NoDeckLampsArg.Get() || NoShipDecksArg.Get() ? 0u : (bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad);
+	const uint32 Want = NoShipDecksArg.Get() ? 0u : ((bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad) | (bAboard ? Walker.DecksOverhead(WalkMap) : 0u));
 	const double Now = FPlatformTime::Seconds();
 	for (int32 K = 0; K < N && K < 32; ++K)
 	{
