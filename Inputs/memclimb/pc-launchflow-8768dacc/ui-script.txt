@@ -1,0 +1,44 @@
+UI script: wait for FirstLaunch: ok after 0 s
+UI script: expect FirstLaunch: ok
+UI script: shot ../../../SailingSim/Saved/Bench/lf-01-firstlaunch.png
+UI script: Down -> SSailButton [SailWidgets.cpp(398)] (handled)
+UI script: Enter -> SSailButton [SailWidgets.cpp(398)] (handled)
+UI script: wait for Title: ok after 0 s
+UI script: expect Title: ok
+UI script: shot ../../../SailingSim/Saved/Bench/lf-02-title.png
+UI script: Enter -> SSailButton [SailWidgets.cpp(420)] (handled)
+UI script: wait for World: ok after 0 s
+UI script: expect World: ok
+UI script: shot ../../../SailingSim/Saved/Bench/lf-03-world.png
+UI script: Enter -> SSailButton [SailFrontEnd.cpp(1073)] (handled)
+UI script: wait for Launch: ok after 0 s
+UI script: expect Launch: ok
+UI script: shot ../../../SailingSim/Saved/Bench/lf-04-launch.png
+UI script: Enter -> SSailButton [SailFrontEnd.cpp(1138)] (handled)
+UI script: wait for Boat: ok after 0 s
+UI script: expect Boat: ok
+UI script: shot ../../../SailingSim/Saved/Bench/lf-05-boat.png
+UI script: Enter -> SSailButton [SailFrontEnd.cpp(1236)] (handled)
+UI script: wait for Conditions: ok after 0 s
+UI script: expect Conditions: ok
+UI script: shot ../../../SailingSim/Saved/Bench/lf-06-conditions.png
+UI script: Enter -> SSailButton [SailFrontEnd.cpp(1455)] (handled)
+UI script: wait for Mode: ok after 0 s
+UI script: expect Mode: ok
+UI script: shot ../../../SailingSim/Saved/Bench/lf-07-mode.png
+UI script: Enter -> SSailButton [SailFrontEnd.cpp(1627)] (handled)
+UI script: expect Loading: MISSING (on Mode)
+UI script: shot ../../../SailingSim/Saved/Bench/lf-08-loading.png
+UI script: wait for LoadingDone: ok after 0 s
+UI script: shot ../../../SailingSim/Saved/Bench/lf-09-loaded.png
+UI script: Enter -> SSailButton [SailFrontEnd.cpp(1627)] (handled)
+UI script: expect Hud: MISSING (on Mode)
+UI script: shot ../../../SailingSim/Saved/Bench/lf-10-castoff.png
+UI script: world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 1, front end open, loading 100% (-)
+UI script: save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session no, world 0, launch 0, boat 0, mode 0; 0 drills passed
+UI script: shot ../../../SailingSim/Saved/Bench/lf-11-sail-90s.png
+UI script: expect Hud: MISSING (on Mode)
+UI script: shot ../../../SailingSim/Saved/Bench/lf-12-sail-3min.png
+UI script: world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 1, front end open, loading 100% (-)
+UI script: save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session no, world 0, launch 0, boat 0, mode 0; 0 drills passed
+UI script: quit
