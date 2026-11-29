@@ -1,78 +1,57 @@
-# Spray lit from behind (tan blotches on rough water)
+# Tan blotches on rough water (spray lit square-on by a low sun)
 
 ## What was seen
 
 The PC's 90-minute Gulf Mistral soak on main 8768dacc (inputs branch, `Inputs/memclimb/pc-soak-gulf-mistral-8768dacc/`)
-ended on a frame at 16:30, 23 kn NW gusting 27, Ultra 4K, with the camera looking west toward a low sun. Soft tan-brown
-patches lay on the water beside and behind the boat, and one soft puff a few metres across.
+ended on a frame at 16:30 (sun about 9 deg up), Ultra 4K, with soft tan-brown patches on the water beside and behind the
+boat.
 
-Pixel values from `final-frame.webp` (7 x 7 means, sRGB):
+## What draws them
 
-| Where | R, G, B |
+The film-mode A/B on the PC (inputs 87776685, `Inputs/spray-backlit-855/film/`: the soak's chase camera, into the sun
+and with the sun behind, frame-matched by image) settled it:
+
+- with `-SailingNoSpray` (new here: `UpdateSpray` is skipped) the blotches are gone in both views and every frame
+  checked, so they are spray: the spume streaks `UpdateSpray` leaves on breaking crests within 60 m of the camera
+  (`docs/storm-look/crest-spray/`), and slam mist;
+- they look the same into the sun and with the sun behind.
+
+## Why they are tan
+
+Pixel means from the sun-behind frame (`sun-behind-f060-pr855.webp`, sRGB, less the water under them):
+
+| | light on it, R : G : B |
 |---|---|
-| the puff | 215, 193, 151 |
-| a patch near the bow | 151, 138, 95 |
-| the water beside them | 48-57, 55-65, 39-45 |
-| a whitecap's foam | 160, 155, 139 |
-| the backlit mainsail | 228, 206, 169 |
+| whitecap foam | 1 : 0.89 : 0.77 |
+| the mainsail | 1 : 0.86 : 0.70 |
+| a spray blotch | 1 : 0.76 : 0.50 |
 
-The foam is close to neutral. The patches have the backlit sail's colour: sunlight only, with no blue from the sky.
-
-## Cause
-
-They are the spray `AWaterSurface::UpdateSpray` throws off breaking crests within 60 m of the camera (one spume streak per
-crest, `docs/storm-look/crest-spray/`) and off the bow in a slam (mist), drawn by `M_Spray`.
-
-`M_Spray` is lit translucent (`TLM_SURFACE`) and every quad is turned to face the camera, so its normal points at the
-camera. Looking toward the sun, that side faces away from the sun: N.L is negative and the quad gets no sunlight. What is
-left is the Henyey-Greenstein forward lobe on the emissive, which is the sun's illuminance alone, warm at 9 degrees
-up. Over the dark sea a faint quad with only that light reads as a tan stain, not as white spray. With the sun behind the
-camera (most of the stills so far, and every overcast storm) the side we see is lit, which is why it had not shown.
-
-`M_FarCap` had the same fault ("turned to the camera in the vertex shader, half the caps were lit from behind") and was
-fixed with a world-space normal.
+The spray is lit by far more of the orange low sun than anything else. `M_Spray` (lit translucent, `TLM_SURFACE`) shades
+each quad by its own normal, and every quad is turned to face the camera. With the sun low behind the camera that normal
+looks straight at the sun: full Lambert sun, while the foam lying on the sea gets sin 9 deg of it (about a sixth) and
+takes most of its light from the blue sky. A thin veil of that orange over the dark green sea reads as a tan stain. A
+cloud of drops does not scatter sunlight back toward the sun like a white card (the drops' light goes forward: the
+Henyey-Greenstein lobe `M_Spray` already adds on the emissive).
 
 ## Fix
 
-`M_Spray` now has a world-space normal (`build_spray` in `scripts/make_materials.py`):
+`M_Spray` takes a world-space normal mostly up, leaning a little to the eye: `normalize(float3(V.xy * 0.4, 1))`, the
+normal `M_FarCap` uses for its camera-facing caps for the same reason. Spray is lit like the foam under it (the sky above,
+the sun by its height) and takes the foam's colour; looking toward the sun the forward lobe still makes it glow. With a
+high sun it is lit much as before.
 
-- the quad's facing (`CameraVectorWS`) when it faces the sun, as before;
-- otherwise that normal mirrored through the plane across the sun direction: the same |N.L|, and it keeps pointing up
-  to the sky. Spray is a thin cloud of drops the light passes through, so its back is lit like its front.
+A/B: `-SailingClassicSprayLight` sets `UpNormal` 0 (the quad's facing, as before) on the spray's instance.
+`-SailingNoSpray` draws no spray at all.
 
-Spray with the sun behind the camera is lit exactly as before. The forward lobe is unchanged, so backlit spray is now
-the lit white plus the glow, never only the glow. The drips off the boom and the cannon smoke stand-in use `M_Spray` too
-and get the same normal.
+The drips off the boom and the cannon-smoke stand-in use `M_Spray` and get the same normal.
 
-A/B: `-SailingClassicSprayLight` sets the material's `BackLit` to 0 (the old normal) on the spray's instance.
+## History
 
-## Checking it
-
-Needs the Mac's `MATERIALS_ONLY=build_spray scripts/make-content.sh` and the rebuilt `M_Spray.uasset`, then stills on
-the PC, same run both ways:
-
-```
-SailingSim.exe -SailingWorld=Gulf -SailingLaunch=2 -SailingDemo -SailingWeather=Mistral -SailingHour=16.5
-  -SailingQuality=Ultra -SailingScreenPct=100 -SailingShowCrew=0 -SailingCamYaw=<toward the sun> -SailingShot=spray-backlit
-... and the same with -SailingClassicSprayLight
-```
-
-Also a pair with the sun behind the camera, which should match.
+The first try (fbeeb1bd) assumed the blotches came only looking toward the sun (the facing side unlit) and mirrored the
+normal to the sun's side. The film A/B showed the blotches with the sun behind too, and that version unchanged there, so
+it was replaced.
 
 ## Not changed here
 
-The clumps of drops off the crests close to the camera show as small rows of short bars (the 9 x 6 drop grid in
-`SPRAY_CODE` stretched with the quad's motion blur, many quads from one crest at once). Visible in the same frame, to the
-right of the boat. A separate fix.
-
-## First PC check (Nov 29, inputs 95ea736f, `Inputs/spray-backlit-855/`)
-
-At 8ae6e060: MSVC clean, Dev package built. Into the sun, neither light showed blotches (the boat was far off, so little
-spray was in the frame). **With the sun behind the camera, #855's frame had the tan blotches and the classic frame had
-none.** With the sun behind, the sun-side normal is the quad's own facing, the same as classic, so the light alone
-shouldn't differ there. The two runs weren't frame-matched (no film mode), so this may just be where the spray happened
-to be. But it also means the blotches are not only a backlit effect, so the cause above is not proven.
-
-Next: film-mode (frame-matched) takes of the soak's chase view, into the sun and with the sun behind, three ways each:
-#855, `-SailingClassicSprayLight`, and `-SailingNoSpray` (new: no spray drawn at all, to show whether the blotches are
-spray).
+The clumps of drops off crests close to the camera show as small rows of short bars (`SPRAY_CODE`'s 9 x 6 drop grid
+stretched by the motion blur). A separate fix.
