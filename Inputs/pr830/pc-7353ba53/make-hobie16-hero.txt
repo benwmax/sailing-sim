@@ -1,0 +1,21 @@
+Hobie16Hero: H16Boom: SM_Hobie16Hero_Boom 3
+Hobie16Hero: H16Hw_JibSheet: SM_Hobie16Hero_Hull 38, out 19
+Hobie16Hero: H16Hw_Lines: SM_Hobie16Hero_Boom 14, SM_Hobie16Hero_Hull 67, SM_Hobie16Hero_Mast 3
+Hobie16Hero: H16Hw_Mainsheet: SM_Hobie16Hero_Boom 22, SM_Hobie16Hero_Car 31, SM_Hobie16Hero_Hull 22, out 8
+Hobie16Hero: H16Hw_Straps: SM_Hobie16Hero_Hull 18
+Hobie16Hero: H16Mast: SM_Hobie16Hero_Mast 11
+Hobie16Hero: H16Platform_Boss: SM_Hobie16Hero_Hull 4
+Hobie16Hero: H16Platform_Bridle: SM_Hobie16Hero_Hull 7
+Hobie16Hero: H16Platform_Frame: SM_Hobie16Hero_Hull 25
+Hobie16Hero: H16Platform_Tramp: SM_Hobie16Hero_Hull 5
+Hobie16Hero: H16Rig_Stays: SM_Hobie16Hero_Hull 5, out 3
+Hobie16Hero: H16Rig_Trapeze: out 16
+Hobie16Hero: H16Rudder_Gudgeons: SM_Hobie16Hero_Hull 12
+Hobie16Hero: H16Rudder_P: SM_Hobie16Hero_Rudder 2, SM_Hobie16Hero_RudderBlade 4
+Hobie16Hero: H16Rudder_S: out 6
+Hobie16Hero: H16Sail_Jib: out 6
+Hobie16Hero: H16Sail_Main: out 10
+Hobie16Hero: H16Tiller_Crossbar: SM_Hobie16Hero_TillerBar 6
+Hobie16Hero: H16_Hull: SM_Hobie16Hero_Hull 2
+Hobie16Hero: LOA 5.040 beam 2.410 hull bottom -0.331 blade tip -0.748; canoe 0.2951 m^3 at (-0.369, 0.000, -0.090) (build 0.2951); tris {'SM_Hobie16Hero_Hull': 131964, 'SM_Hobie16Hero_Mast': 2000, 'SM_Hobie16Hero_Boom': 6744, 'SM_Hobie16Hero_Rudder': 356, 'SM_Hobie16Hero_RudderBlade': 1964, 'SM_Hobie16Hero_TillerBar': 316, 'SM_Hobie16Hero_Car': 6076}; 27 sockets
+import_boats done (editor exit 0); log D:\dev\ss-fix-wt\hobie16-006967a0\Artifacts\import_boats.log

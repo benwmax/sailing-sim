@@ -1,0 +1,1 @@
+Hobie16Hero: LOA 5.040 beam 2.410 hull bottom -0.331 blade tip -0.748; canoe 0.2951 m^3 at (-0.369, 0.000, -0.090) (build 0.2951); tris {'SM_Hobie16Hero_Hull': 131964, 'SM_Hobie16Hero_Mast': 2000, 'SM_Hobie16Hero_Boom': 6744, 'SM_Hobie16Hero_Rudder': 356, 'SM_Hobie16Hero_RudderBlade': 1964, 'SM_Hobie16Hero_TillerBar': 316, 'SM_Hobie16Hero_Car': 6076}; 27 sockets

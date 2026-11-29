@@ -1,0 +1,14 @@
+LogInterchangeImport: Imported (FBXSDK) of SM_Hobie16Hero_Hull.fbx in [0 min 3.706 s]
+LogPython: Imported SM_Hobie16Hero_Hull: 18 sockets, Nanite True, bounds <Struct 'Vector' (0x0000027A1544D180) {x: -258.400024, y: -120.503342, z: -33.052807}> .. <Struct 'Vector' (0x0000027A1544D198)
+LogInterchangeImport: Imported (FBXSDK) of SM_Hobie16Hero_Mast.fbx in [0 min 0.129 s]
+LogPython: Imported SM_Hobie16Hero_Mast: 4 sockets, Nanite False, bounds <Struct 'Vector' (0x0000027A957E6540) {x: -174.948853, y: -9.050000, z: -1.001501}> .. <Struct 'Vector' (0x0000027A957E6558) {x
+LogInterchangeImport: Imported (FBXSDK) of SM_Hobie16Hero_Boom.fbx in [0 min 0.183 s]
+LogPython: Imported SM_Hobie16Hero_Boom: 2 sockets, Nanite True, bounds <Struct 'Vector' (0x0000027A1D7E2600) {x: -286.972504, y: -6.200000, z: -27.971029}> .. <Struct 'Vector' (0x0000027A1D7E2618) {x
+LogInterchangeImport: Imported (FBXSDK) of SM_Hobie16Hero_Rudder.fbx in [0 min 0.034 s]
+LogPython: Imported SM_Hobie16Hero_Rudder: 3 sockets, Nanite True, bounds <Struct 'Vector' (0x0000027AB2FE5B80) {x: -10.800004, y: -3.600001, z: 2.947169}> .. <Struct 'Vector' (0x0000027AB2FE5B98) {x:
+LogInterchangeImport: Imported (FBXSDK) of SM_Hobie16Hero_RudderBlade.fbx in [0 min 0.078 s]
+LogPython: Imported SM_Hobie16Hero_RudderBlade: 0 sockets
+LogInterchangeImport: Imported (FBXSDK) of SM_Hobie16Hero_TillerBar.fbx in [0 min 0.040 s]
+LogPython: Imported SM_Hobie16Hero_TillerBar: 0 sockets
+LogInterchangeImport: Imported (FBXSDK) of SM_Hobie16Hero_Car.fbx in [0 min 0.178 s]
+LogPython: Imported SM_Hobie16Hero_Car: 0 sockets

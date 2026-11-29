@@ -1,0 +1,16 @@
+SailingSim.Visual.Hobie16HeroMesh: 1 tests, 1 clean, 0 with warnings, 0 failed, 0 not run
+SailingSim.Visual.FleetMesh: 1 tests, 1 clean, 0 with warnings, 0 failed, 0 not run
+SailingSim.Visual.HullClip: 1 tests, 1 clean, 0 with warnings, 0 failed, 0 not run
+SailingSim.Visual.MultihullCrewSeat: 1 tests, 1 clean, 0 with warnings, 0 failed, 0 not run
+SailingSim.Visual.CrewHullClearance: 1 tests, 1 clean, 0 with warnings, 0 failed, 0 not run
+SailingSim.Visual.RigClearance: 1 tests, 0 clean, 1 with warnings, 0 failed, 0 not run; warnings: LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Sample
+SailingSim.Visual.SheetClearance: 1 tests, 0 clean, 1 with warnings, 0 failed, 0 not run; warnings: LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Sample
+SailingSim.Visual: 112 tests, 109 clean, 3 with warnings, 0 failed, 0 not run; warnings: Canoe body volume 1.085 m^3 (physics 1.052) (outside J22Mesh's toleran | Centre of buoyancy (-0.264, -0.000, -0.096) (physics -0.277, -0.000, - | LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/hobie16-006967a0/C ...
+SailingSim.Smoke: 38 tests, 37 clean, 1 with warnings, 0 failed, 0 not run; warnings: LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Sample
+SailingSim.Fleet: 19 tests, 10 clean, 9 with warnings, 0 failed, 0 not run; warnings: LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.goo
+SailingSim.World: 9 tests, 2 clean, 7 with warnings, 0 failed, 0 not run; warnings: LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/hobie16-006967a0/C | LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Sample
+SailingSim.Lake: 19 tests, 18 clean, 1 with warnings, 0 failed, 0 not run; warnings: LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/hobie16-006967a0/C
+SailingSim.Physics.PolarGate: 1 tests, 1 clean, 0 with warnings, 0 failed, 0 not run
+SailingSim.Skin: 10 tests, 10 clean, 0 with warnings, 0 failed, 0 not run
+SailingSim.ShipWalk: 8 tests, 8 clean, 0 with warnings, 0 failed, 0 not run
+SailingSim.Drills: 10 tests, 10 clean, 0 with warnings, 0 failed, 0 not run
