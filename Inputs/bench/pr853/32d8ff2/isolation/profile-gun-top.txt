@@ -1,1 +1,50 @@
-Nanite lines in the GPU profile: 261
+GPU profile (gun, High full res): events by inclusive time
+ 22.544 ms  <root>
+ 22.544 ms    Frame 790
+ 22.498 ms  <root>
+ 22.498 ms    Frame 454
+ 22.222 ms  <root>
+ 22.222 ms    Frame 242
+ 22.222 ms    SceneRender - ViewFamilies
+ 22.151 ms      RenderGraphExecute - /ViewFamilies
+ 21.998 ms  <root>
+ 21.998 ms    Frame 622
+ 21.998 ms    SceneRender - ViewFamilies
+ 21.928 ms      RenderGraphExecute - /ViewFamilies
+ 21.882 ms    SceneRender - ViewFamilies
+ 21.815 ms      RenderGraphExecute - /ViewFamilies
+ 21.811 ms    SceneRender - ViewFamilies
+
+Base pass events:
+  3.010 ms  BasePass
+  2.950 ms  NaniteBasePass
+  2.950 ms  Nanite::BasePass
+  2.890 ms  BasePass
+  2.838 ms  BasePass
+  2.713 ms  BasePass
+  2.664 ms  NaniteBasePass
+  2.664 ms  Nanite::BasePass
+
+The 20 most expensive deeper events (draws / Nanite passes):
+ 21.117 ms  Scene
+ 21.093 ms  Scene
+ 20.949 ms  Scene
+ 20.735 ms  Scene
+  5.542 ms  RenderDeferredLighting
+  5.540 ms  RenderDeferredLighting
+  5.539 ms  RenderDeferredLighting
+  5.416 ms  RenderDeferredLighting
+  5.154 ms  ShadowDepths
+  5.118 ms  ShadowDepths
+  5.033 ms  ShadowDepths
+  5.026 ms  ShadowDepths
+  4.588 ms  RenderVirtualShadowMaps(Nanite)
+  4.553 ms  Nanite::DrawGeometry
+  4.488 ms  RenderVirtualShadowMaps(Nanite)
+  4.485 ms  RenderVirtualShadowMaps(Nanite)
+  4.454 ms  Nanite::DrawGeometry
+  4.452 ms  Nanite::DrawGeometry
+  4.442 ms  RenderVirtualShadowMaps(Nanite)
+  4.406 ms  Nanite::DrawGeometry
+
+Nanite events: 256  non-Nanite mesh draws (events naming SM_/StaticMesh): 0
