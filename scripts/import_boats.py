@@ -136,6 +136,29 @@ def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False):
         import_berthed(tag, dest)
 
 
+def import_parts(tag, dest):
+    """Moth slice 9 (docs/moth-13): a boat whose export lists its own parts (Tools/shipkit/moth/export_game_moth.py, as
+    game_moth.json says): each part with its Nanite flag, its slot map and the sockets it owns (relative to its pivot), and
+    its far-off copy beside it as SM_<Tag>_<Part>_Light (not Nanite, the same sockets). The screen size each copy takes
+    over at is the export's "light" table, written beside the origins as Artifacts/models/<Tag>_light.json."""
+    meta = json.load(open(os.path.join(MODELS, f"{tag}_sockets.json")))
+    for name, part in meta["parts"].items():
+        origin = meta["origins"][name]
+        sockets = {s: [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]] for s, p in meta["sockets"].items() if meta["owner"][s] == name}
+        mesh = import_fbx(os.path.join(MODELS, name + ".fbx"), dest, name)
+        if part["nanite"]:
+            add_lods(mesh, True)
+        setup(mesh, part["nanite"], part.get("slot_map", {}), sockets)
+        b = mesh.get_bounding_box()
+        unreal.log(f"Imported {name}: {len(sockets)} sockets, Nanite {part['nanite']}, bounds {b.min} .. {b.max}")
+        light = meta["light"][name]["mesh"]
+        mesh = import_fbx(os.path.join(MODELS, light + ".fbx"), dest, light)
+        setup(mesh, False, part.get("slot_map", {}), sockets)
+        unreal.log(f"Imported {light}: switch at screen size {meta['light'][name]['screen_size']}")
+    json.dump(meta["origins"], open(os.path.join(MODELS, f"{tag}_origins.json"), "w"))
+    json.dump(meta["light"], open(os.path.join(MODELS, f"{tag}_light.json"), "w"), indent=1)
+
+
 def import_berthed(tag, dest):
     """Visual V7: the boat as she lies in her slip (Tools/blender/build_berthed.py), for the marina's neighbours; Graphics G6:
     and its variants SM_<tag>_Berthed_<v>."""
@@ -214,6 +237,13 @@ if "c22hero" in sys.argv:
     # the player's Catalina 22 (ASailboatPawn::ModelMeshesFor), beside the fleet model, which AI boats keep. Nanite with a
     # fallback under it (her hull is about 250k triangles), no berthed dress (the marina keeps the fleet's).
     import_boat("C22Hero", "/Game/Boats/C22Hero", lods=True, berthed=False)
+    unreal.log("Import done")
+    if sys.platform != "win32":  # see below: on Windows let -run=pythonscript return
+        os._exit(0)
+elif "moth" in sys.argv:
+    # Moth slice 9 (docs/moth-13): the hydrofoil moth (Tools/shipkit/moth: build_moth.py, light_moth.py, then
+    # export_game_moth.py; scripts/make-moth.sh), in the parts game_moth.json lists, each with its far-off copy.
+    import_parts("Moth", "/Game/Boats/Moth")
     unreal.log("Import done")
     if sys.platform != "win32":  # see below: on Windows let -run=pythonscript return
         os._exit(0)
