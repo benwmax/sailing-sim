@@ -268,7 +268,7 @@ int main(int Argc, char** Argv)
 	}
 	if (Argc > 1 && std::strcmp(Argv[1], "--scenarios") == 0 && Type == EBoatType::Lagoon42)
 	{
-		// The Lagoon 42 (docs/lagoon42-12): her own tacks on the wheel (the J/22's scenarios below are the J/22's).
+		// The Lagoon 42 (docs/lagoon42-13): her own tacks on the wheel (the J/22's scenarios below are the J/22's).
 		for (const double Tws : { 6.0, 10.0, 16.0, 25.0 })
 		{
 			const FTackResult T = RunTack(Config, Tws, 0);

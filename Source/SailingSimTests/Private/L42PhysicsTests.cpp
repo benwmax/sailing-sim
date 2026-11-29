@@ -1,4 +1,4 @@
-// The rebuilt Lagoon 42 in the physics (slice 12, docs/lagoon42-12): her two hulls are the model's sections, her keels,
+// The rebuilt Lagoon 42 in the physics (slice 12, docs/lagoon42-13): her two hulls are the model's sections, her keels,
 // spade rudders and saildrives are the model's, her rig and sails are the model's, and her fixed propellers drag under sail.
 #include "Misc/AutomationTest.h"
 #include "AutoTrim.h"
