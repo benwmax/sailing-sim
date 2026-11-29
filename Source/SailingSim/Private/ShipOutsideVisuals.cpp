@@ -353,6 +353,7 @@ void ASailboatPawn::UpdateShipOutside(float DeltaSeconds)
 	{
 		int32 Missing = 0, Unshadowed = 0;
 		const ShipOutside::EShadowSet Shadows = ShipOutsideGame::ShadowSet();
+		static SailingArgs::FCachedFlag FrigateDFArg(TEXT("SailingFrigateDF"));
 		for (int32 K = 0; K < ShipOutsidePending.Num() && K < ShipOutsideParts.Num(); ++K)
 		{
 			UStaticMesh* Asset = Cast<UStaticMesh>(ShipOutsidePending[K].ResolveObject());
@@ -364,6 +365,11 @@ void ASailboatPawn::UpdateShipOutside(float DeltaSeconds)
 			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Mesh->SetCanEverAffectNavigation(false);
 			if (!ShipOutside::CastsShadow(ShipOutsideParts[K].Name, Shadows)) { Mesh->SetCastShadow(false); ++Unshadowed; }
+			// Thin parts out of the distance fields too (#858: at her helm the global distance field's "Update Movable" took
+			// 0.7 ms, re-marked each frame as she moves; a block or a shroud is below its voxel anyway). -SailingFrigateDF keeps them.
+			const FString& Name = ShipOutsideParts[K].Name;
+			if (!FrigateDFArg.Get() && (!ShipOutside::CastsShadow(Name, ShipOutside::EShadowSet::Lean) || Name.StartsWith(TEXT("Rigging_")) || Name.StartsWith(TEXT("Stays"))))
+				Mesh->bAffectDistanceFieldLighting = false;
 			Mesh->RegisterComponent();
 			ShipOutsideMeshes.Add(Mesh);
 			ShipOutsideParts[K].Mesh = Mesh;
