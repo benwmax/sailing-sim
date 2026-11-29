@@ -363,6 +363,15 @@ bool FSailingTipsSquareRigTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Square rig: no jib tip"), Has(Tips(), TEXT("Jib")));
 	TestFalse(TEXT("Square rig: no main tip"), Has(Tips(), TEXT("Main is")));
 	TestFalse(TEXT("Square rig: no telltales"), Has(Tips(), TEXT("telltales")));
+	T.HelmForce = 60.0;
+	T.TrueWindAngle = FMath::DegreesToRadians(-175.0);
+	TestFalse(TEXT("Square rig: no weather helm tip"), Has(Tips(), TEXT("weather helm")));
+	TestFalse(TEXT("Square rig: no wing-on-wing tip"), Has(Tips(), TEXT("wing-on-wing")));
+	T.NumSquareSails = 0;
+	TestTrue(TEXT("Fore-and-aft: weather helm tip"), Has(Tips(), TEXT("weather helm")));
+	T.NumSquareSails = 3;
+	T.HelmForce = 0.0;
+	T.TrueWindAngle = FMath::DegreesToRadians(-90.0);
 
 	auto Fired = [](bool bSquare)
 	{
@@ -377,6 +386,7 @@ bool FSailingTipsSquareRigTest::RunTest(const FString& Parameters)
 			F.TwaDeg = -90.0;
 			F.Knots = 5.0;
 			F.JibLuff = S < 5.0 ? 4 : 0;
+			F.HelmForce = S >= 5.0 && S < 10.0 ? 60.0 : 0.0;
 			TArray<FString> Ids;
 			Events.Update(F, Ids);
 			Out.Append(Ids);
@@ -387,5 +397,7 @@ bool FSailingTipsSquareRigTest::RunTest(const FString& Parameters)
 	const TSet<FString> Square = Fired(true);
 	TestFalse(TEXT("Events, square rig: no jib.luffing"), Square.Contains(TEXT("jib.luffing")));
 	TestFalse(TEXT("Events, square rig: no trim.good"), Square.Contains(TEXT("trim.good")));
+	TestFalse(TEXT("Events, square rig: no weather_helm"), Square.Contains(TEXT("weather_helm")));
+	TestTrue(TEXT("Events, fore-and-aft: weather_helm"), Fired(false).Contains(TEXT("weather_helm")));
 	return true;
 }

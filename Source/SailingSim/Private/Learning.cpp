@@ -413,7 +413,7 @@ void FLearningEvents::Update(const FLearningFrame& F, TArray<FString>& Out)
 		else if (AbsTwa >= 90.0)
 		{
 			Fire(TEXT("jibe.complete"));
-			if (F.MainSheet > 0.7) Fire(TEXT("jibe.main_loose"));
+			if (F.MainSheet > 0.7 && !F.bSquareRig) Fire(TEXT("jibe.main_loose"));
 			bJibeStarted = false;
 		}
 		Side = NowSide;
@@ -439,7 +439,7 @@ void FLearningEvents::Update(const FLearningFrame& F, TArray<FString>& Out)
 
 	// Heel, helm, gusts, depth.
 	if (Hold(TEXT("heel"), F.HeelLeewardDeg > 22.0, 1.5, F)) Fire(TEXT("heel.excessive"));
-	if (Hold(TEXT("helm"), F.HelmForce > 40.0, 3.0, F)) Fire(TEXT("weather_helm"));
+	if (Hold(TEXT("helm"), F.HelmForce > 40.0 && !F.bSquareRig, 3.0, F)) Fire(TEXT("weather_helm"));   // a tiller boat's (#857)
 	if (const FSample* S = Ago(3.0)) if (S->Tws > 3.0 && F.TwsKnots > S->Tws * 1.3 && bSailing) Fire(TEXT("gust"));
 	if (!F.bTiedUp && F.DepthUnderKeel < 1.0 && !F.bAground) Fire(TEXT("shallow"));
 	if (F.bAground && !Last.bAground) Fire(TEXT("aground"));

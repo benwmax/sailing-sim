@@ -1584,6 +1584,8 @@ void SailingCollectBoatTips(const FBoatTelemetry& T, double WindwardSide, const 
 			Tips.Add({ bCatRig ? TEXT("Leech telltales streaming: well trimmed.") : TEXT("Main leech telltales streaming: well trimmed."), 1 });
 	}
 
+	// The heel, helm and downwind tips are a small boat's (hike, ease the main, wing-on-wing): none on a square rig (#857).
+	if (T.NumSquareSails > 0) return;
 	if (HeelLeeward > 22.0)
 		Tips.Add({ USailingSettings::Get()->UseSimpleControls() ? TEXT("Heeling too much: hike out (F) and ease the main (S) in the puffs.")
 			: TEXT("Heeling too much: hike out (F), ease the main or drop the traveler (C), flatten with backstay (8)."), 3 });
