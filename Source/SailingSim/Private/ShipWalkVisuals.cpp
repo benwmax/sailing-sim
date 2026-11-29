@@ -6,6 +6,8 @@
 #include "CannonBattery.h"
 #include "ShipOutside.h"
 #include "SailingSettings.h"
+#include "SailingEnvironment.h"
+#include "EngineUtils.h"
 #include "SailingBindings.h"
 #include "BenchRunner.h"
 #include "UI/SailUIStyle.h"
@@ -356,7 +358,17 @@ void ASailboatPawn::UpdateDeckStreaming()
 	// Measuring (#858, the frigate's close views): -SailingNoDeckLamps keeps every deck unlit, -SailingNoShipDecks loads none.
 	static SailingArgs::FCachedFlag NoDeckLampsArg(TEXT("SailingNoDeckLamps"));
 	static SailingArgs::FCachedFlag NoShipDecksArg(TEXT("SailingNoShipDecks"));
-	const uint32 Lit = NoDeckLampsArg.Get() || NoShipDecksArg.Get() ? 0u : (bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad);
+	// At the wheel by day the decks below show through the waist and hatches unlit: their lanterns are for walking among
+	// them, and at night (#858, Mac 9ccc5328: the 14 gun-deck lanterns' deferred lighting was 0.7 ms of the helm's 22.6 on
+	// High). They light once the dusk comes in, and as soon as you walk.
+	bool bDayAtWheel = false;
+	if (!bWalking && bAboard && Boat.GetConfig().HasSquareRig())
+	{
+		float Night = 0.f;
+		for (TActorIterator<ASailingEnvironment> It(GetWorld()); It; ++It) { Night = It->GetNightAmount(); break; }
+		bDayAtWheel = Night < 0.3f;
+	}
+	const uint32 Lit = NoDeckLampsArg.Get() || NoShipDecksArg.Get() || bDayAtWheel ? 0u : (bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad);
 	const uint32 Want = NoShipDecksArg.Get() ? 0u : ((bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad) | (bAboard ? Walker.DecksOverhead(WalkMap) : 0u));
 	const double Now = FPlatformTime::Seconds();
 	for (int32 K = 0; K < N && K < 32; ++K)
