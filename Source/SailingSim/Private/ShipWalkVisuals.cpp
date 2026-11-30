@@ -6,6 +6,8 @@
 #include "CannonBattery.h"
 #include "ShipOutside.h"
 #include "SailingSettings.h"
+#include "SailingEnvironment.h"
+#include "EngineUtils.h"
 #include "SailingBindings.h"
 #include "BenchRunner.h"
 #include "UI/SailUIStyle.h"
@@ -353,8 +355,21 @@ void ASailboatPawn::UpdateDeckStreaming()
 	// shown but unlit. Outside, or in a yacht's own helm view: what her top deck shows (the frigate's gun deck through
 	// the open waist; nothing of Bluebonnet's cabins, which load only once you set off about her deck).
 	const bool bAboard = bWalking || (bCockpit && HelmOnWalkMap());
-	const uint32 Lit = bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad;
-	const uint32 Want = Lit | (bAboard ? Walker.DecksOverhead(WalkMap) : 0u);
+	// Measuring (#858, the frigate's close views): -SailingNoDeckLamps keeps every deck unlit, -SailingNoShipDecks loads none.
+	static SailingArgs::FCachedFlag NoDeckLampsArg(TEXT("SailingNoDeckLamps"));
+	static SailingArgs::FCachedFlag NoShipDecksArg(TEXT("SailingNoShipDecks"));
+	// At the wheel by day the decks below show through the waist and hatches unlit: their lanterns are for walking among
+	// them, and at night (#858, Mac 9ccc5328: the 14 gun-deck lanterns' deferred lighting was 0.7 ms of the helm's 22.6 on
+	// High). They light once the dusk comes in, and as soon as you walk.
+	bool bDayAtWheel = false;
+	if (!bWalking && bAboard && Boat.GetConfig().HasSquareRig())
+	{
+		float Night = 0.f;
+		for (TActorIterator<ASailingEnvironment> It(GetWorld()); It; ++It) { Night = It->GetNightAmount(); break; }
+		bDayAtWheel = Night < 0.3f;
+	}
+	const uint32 Lit = NoDeckLampsArg.Get() || NoShipDecksArg.Get() || bDayAtWheel ? 0u : (bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad);
+	const uint32 Want = NoShipDecksArg.Get() ? 0u : ((bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad) | (bAboard ? Walker.DecksOverhead(WalkMap) : 0u));
 	const double Now = FPlatformTime::Seconds();
 	for (int32 K = 0; K < N && K < 32; ++K)
 	{
@@ -443,6 +458,11 @@ void ASailboatPawn::SetDeckLamps(int32 Deck, bool bOn)
 		DeckLampDecks.RemoveAt(I);
 	}
 	if (!bOn || !BoatRoot) return;
+	// Not through MegaLights on the frigate (#858, Mac ProfileGPU at her helm on High: with her gun deck's lanterns lit
+	// MegaLights ran over the whole screen, 1.9 ms, and cost 4.5-5 fps at the helm and on the gun deck). Her lamps are
+	// small, few and unshadowed, so plain deferred lights draw them for a fraction of that. -SailingDeckLampsMegaLights keeps them in it.
+	static SailingArgs::FCachedFlag MegaLampsArg(TEXT("SailingDeckLampsMegaLights"));
+	const bool bNoMega = Boat.GetConfig().HasSquareRig() && !MegaLampsArg.Get();
 	// Her cabin lamps (Bluebonnet's brass lamps, lit as in the renders): in her frame at each bulb, shadowed so a lamp
 	// lights its own cabin and not the next one through the bulkhead.
 	for (const Sailing::FWalkSpot& S : WalkMap.Spots)
@@ -459,6 +479,7 @@ void ASailboatPawn::SetDeckLamps(int32 Deck, bool bOn)
 		Lamp->AttenuationRadius = ShipWalkGame::LampReachCm;
 		Lamp->SourceRadius = 2.f;
 		Lamp->SetCastShadows(true);
+		if (bNoMega) Lamp->bAllowMegaLights = false;
 		Lamp->RegisterComponent();
 		DeckLamps.Add(Lamp);
 		DeckLampDecks.Add(Deck);
@@ -488,6 +509,7 @@ void ASailboatPawn::SetDeckLamps(int32 Deck, bool bOn)
 		Lamp->SourceRadius = 2.f;
 		Lamp->SetCastShadows(false);
 		Lamp->VolumetricScatteringIntensity = 0.f;   // no fog scattering below decks: MegaLights shaded it per pixel, 1.2 ms at 4K
+		if (bNoMega) Lamp->bAllowMegaLights = false;
 		Lamp->RegisterComponent();
 		DeckLamps.Add(Lamp);
 		DeckLampDecks.Add(Deck);
