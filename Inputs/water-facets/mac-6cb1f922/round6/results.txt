@@ -1,0 +1,17 @@
+head 6cb1f922 14:19:03
+build ok
+shots default done 14:22:52
+shots refl0 done 14:24:43
+shots refl1 done 14:26:33
+shots refl2 done 14:28:23
+shots refl3 done 14:30:11
+shots lumoffrefl0 done 14:32:00
+shots denoise done 14:33:50
+variant rough06 applied
+materials rough06 exit 0 built 1
+shots rough06 done 14:36:06
+variant detail25 applied
+materials detail25 exit 0 built 1
+shots detail25 done 14:38:18
+wt-code restored: 0 changed files
+stills 53

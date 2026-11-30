@@ -1,0 +1,5 @@
+Mac, run-game.sh at 6cb1f922, 1920x1080, 15 s (shot at the end). Views:
+stern: -ForceRes -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -SailingShowCrew=0 -SailingWorld=Lake -SailingLaunch=1 -SailingBoat=Hobie -SailingWind=10 -SailingTWA=90 -SailingHoldTWA=90 -SailingHour=14 -SailingPhoto=12 -SailingPhotoCam=-5.6,0,1.5,0,-22
+helm: -ForceRes -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -SailingShowCrew=1 -SailingWorld=Lake -SailingLaunch=1 -SailingCapture=HelmEye -SailingWeather=AfternoonBreeze -SailingWind=12 -SailingHour=15 -SailingTWA=45 -SailingHoldTWA=45
+glinta: -ForceRes -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -SailingWorld=Lake -SailingLaunch=1 -SailingWeather=AfternoonBreeze -SailingHour=17 -SailingWind=8 -SailingTWA=90 -SailingHoldTWA=90 -SailingCamYaw=200 -SailingCamPitch=-3
+variants: refl0-3 and lumoffrefl0, denoise by -ExecCmds; rough06, detail25 as M_WaterV4 builds (patch-*.diff)

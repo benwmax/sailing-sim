@@ -1,0 +1,33 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index df83b2f45..89bc8130e 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -3726,7 +3726,7 @@ float4 db = Texture2DSample(DetailB, DetailBSampler, duv);
+ // W3: the chop as its fetch grew it here (the ripples below are the local wind's).
+ """ + SEA_SHORT + """
+ float chopK = calm * SShort;
+-sx += db.r * chopK; sy += db.g * chopK;
++sx += 0.25 * db.r * chopK; sy += 0.25 * db.g * chopK;
+ float jd = lerp(1.0, da.a, min(chopK, 2.0));
+ float slopeVar = (max(db.b - db.r * db.r, 0.0) + max(db.a - db.g * db.g, 0.0)) * chopK * chopK;
+ // docs/chop-cascades/: the long chop's slopes (turned back into the map frame) and its fold, which the caps read with the
+@@ -3738,8 +3738,8 @@ float jB = 1.0;
+     float2 lduv = float2(lq.y, lq.x) / DetailQ.x + 0.5 / 128.0;
+     float4 dd = Texture2DSample(DetailD, DetailDSampler, lduv);
+     float4 de = Texture2DSample(DetailE, DetailESampler, lduv);
+-    sx += (DetailQ.y * de.r - DetailQ.z * de.g) * chopK;
+-    sy += (DetailQ.z * de.r + DetailQ.y * de.g) * chopK;
++    sx += 0.25 * (DetailQ.y * de.r - DetailQ.z * de.g) * chopK;
++    sy += 0.25 * (DetailQ.z * de.r + DetailQ.y * de.g) * chopK;
+     slopeVar += (max(de.b - de.r * de.r, 0.0) + max(de.a - de.g * de.g, 0.0)) * chopK * chopK;
+     jB = lerp(1.0, dd.a, min(chopK, 2.0));
+     jd *= jB;
+@@ -3777,7 +3777,7 @@ if (DetailP.w > 0.0)
+             cvar += (max(cb.b - cb.r * cb.r, 0.0) + max(cb.a - cb.g * cb.g, 0.0)) * wgt;
+         }
+     }
+-    sx += (rsum.x + csum.x * capW) * calm; sy += (rsum.y + csum.y * capW) * calm;
++    sx += 0.25 * (rsum.x + csum.x * capW) * calm; sy += 0.25 * (rsum.y + csum.y * capW) * calm;
+     slopeVar += (rvar + cvar * capW) * calm * calm;
+ }
+ float far = saturate((dist - 0.5 * DetailP.z) / (2.0 * DetailP.z));
