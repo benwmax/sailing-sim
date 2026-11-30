@@ -1,0 +1,15 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index df83b2f45..ffe895fc8 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -4353,6 +4353,10 @@ OceanShare = om;
+     Dark = max(Dark, -2.0);   // albedo at most 1.7 times, whatever the knobs
+ }
+ Rough = sqrt(alpha) + 0.08 * saturate((gustRatio - 1.0) * 3.0) + Rain * 0.12;
++// docs/water-facets: near the camera Lumen traced the near-mirror water's reflection into its surface cache, and the detail
++// normals broke that into khaki and dark pixel-stepped patches (Hobie stern, Nov 30 2026). A roughness floor within 30 m of the
++// camera (fading out by 80 m) stops the mirror-like trace there; the far water keeps its sparkle.
++Rough = max(Rough, 0.45 * (1.0 - smoothstep(30.0, 80.0, length(p.xy - cam.xy))));
+ // W8: -SailingDebugFoam: the whitecaps alone, for counting on a screenshot (docs/water-8/whitecaps). A pixel is foam with
+ // the probability of its whitecap cover (a fixed hash of the pixel, so the temporal AA keeps it binary); the water is
+ // black (no reflection, albedo cut through Dark), flat.

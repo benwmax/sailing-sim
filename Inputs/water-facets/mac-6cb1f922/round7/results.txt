@@ -1,0 +1,14 @@
+head 6cb1f922 14:48:54
+build ok
+shots default done 14:55:38
+variant f35 applied
+materials f35 exit 0 built 1 errors 0
+shots f35 done 15:01:08
+variant f45 applied
+materials f45 exit 0 built 1 errors 0
+shots f45 done 15:06:23
+variant f60 applied
+materials f60 exit 0 built 1 errors 0
+shots f60 done 15:11:37
+wt-code restored: 0 changed files
+stills 59
