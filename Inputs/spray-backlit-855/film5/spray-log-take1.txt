@@ -1,0 +1,8 @@
+# take 1 (as is), into the sun
+Spray: air 32.0 kn, gale 1.00, torn 1.00, spume share 1.00 scale 1.00; live drops 145 sheet 4 mist 0 spume 5
+Spray: air 32.0 kn, gale 1.00, torn 1.00, spume share 1.00 scale 1.00; live drops 1909 sheet 26 mist 585 spume 344
+Spray: air 32.0 kn, gale 1.00, torn 1.00, spume share 1.00 scale 1.00; live drops 2196 sheet 33 mist 89 spume 561
+# take 1 (as is), sun behind
+Spray: air 32.0 kn, gale 1.00, torn 1.00, spume share 1.00 scale 1.00; live drops 143 sheet 4 mist 0 spume 7
+Spray: air 32.0 kn, gale 1.00, torn 1.00, spume share 1.00 scale 1.00; live drops 1943 sheet 17 mist 563 spume 335
+Spray: air 32.0 kn, gale 1.00, torn 1.00, spume share 1.00 scale 1.00; live drops 2189 sheet 32 mist 75 spume 550
