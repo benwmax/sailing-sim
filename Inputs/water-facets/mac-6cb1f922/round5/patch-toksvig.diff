@@ -1,0 +1,14 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index df83b2f45..d5728b501 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -4353,6 +4353,9 @@ OceanShare = om;
+     Dark = max(Dark, -2.0);   // albedo at most 1.7 times, whatever the knobs
+ }
+ Rough = sqrt(alpha) + 0.08 * saturate((gustRatio - 1.0) * 3.0) + Rain * 0.12;
++// Round 5: Toksvig-style: the slopes' change across a pixel is variance the pixel cannot resolve; it becomes roughness, so a
++// near-mirror reflection blurs where the detail normals would alias it.
++{ float2 gsx = ddx(float2(sx, sy)), gsy = ddy(float2(sx, sy)); Rough = min(sqrt(Rough * Rough + dot(gsx, gsx) + dot(gsy, gsy)), 1.0); }
+ // W8: -SailingDebugFoam: the whitecaps alone, for counting on a screenshot (docs/water-8/whitecaps). A pixel is foam with
+ // the probability of its whitecap cover (a fixed hash of the pixel, so the temporal AA keeps it binary); the water is
+ // black (no reflection, albedo cut through Dark), flat.

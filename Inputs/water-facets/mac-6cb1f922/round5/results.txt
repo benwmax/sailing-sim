@@ -1,0 +1,20 @@
+head 6cb1f922 13:25:24
+build ok
+shots default done 13:29:20
+variant r15 applied
+materials r15 exit 0 built 1 errors 0
+shots r15 done 13:32:58
+variant r20 applied
+materials r20 exit 0 built 1 errors 0
+shots r20 done 13:36:33
+variant r25 applied
+materials r25 exit 0 built 1 errors 0
+shots r25 done 13:40:03
+variant toksvig applied
+materials toksvig exit 0 built 1 errors 0
+shots toksvig done 13:43:31
+variant foamfix2 applied
+materials foamfix2 exit 0 built 1 errors 0
+shots foamfix2 done 13:46:58
+wt-code restored: 0 changed files
+stills 60

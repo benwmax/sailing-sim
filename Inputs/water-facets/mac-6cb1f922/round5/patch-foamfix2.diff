@@ -1,0 +1,26 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index df83b2f45..2cc7a6d85 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -4076,7 +4076,11 @@ FoamTone = lerp(FoamTone, 1.0, saturate(wakeBreak * 2.0) * (1.0 - saturate(caps
+ // W4 step 2: the foam a cap leaves behind (AWaterSurface's foam grid, FoamGridRect: x0, y0, size m, on). It decays on
+ // Monahan's residual-whitecap timescale and drifts downwind on the worker, so a cap that has stopped breaking leaves a
+ // thinning, streaked patch instead of vanishing. Drawn thin and lacy along the wind, at the residue's tone.
+-float trail = saturate(persist - max(caps, wakeBreak));   // what outlives the cap or the boat's wash
++float trail = saturate(persist - max(caps, wakeBreak));
++// Round 5: near the camera, where the boat's trail is most of the foam, the trail's streak and lace-hole patterns fade to
++// their means: drawn large and bright there, their straight features read as bands and outlined blocks.
++float r5Fade = (1.0 - smoothstep(20.0, 80.0, length(p.xy - cam.xy))) * saturate(trail / max(trail + caps + wakeBreak, 1e-3));
++foamStreak = lerp(foamStreak, FOAM_MEAN.y, r5Fade);   // what outlives the cap or the boat's wash
+ // Storm look 1: stage B. The grid fades the foam as exp(-t / 4 s), so the trail's value is its age: just off the crest
+ // (near 1) it is lace with small holes, the holes grow as it fades, and from about half its life it is strings along the
+ // wind (the streak channel, thinning as it goes) that dissolve. A group's bigger breakers leave foam that lasts longer.
+@@ -4084,7 +4088,7 @@ float trailAge = saturate((1.0 - trail) * lerp(1.3, 0.8, capVar));
+ float trString = smoothstep(0.25, 0.85, trailAge);
+ float trHole = STORM_FOAM_HOLES * lerp(0.5, 1.6, trailAge);
+ float trStrT = lerp(0.03, 0.3, trailAge);
+-float trPat = lerp(smoothstep(trHole - 0.06, trHole + 0.06, lace) * lerp(0.75, 1.0, smoothstep(0.03, 0.4, cells)),
++float trPat = lerp(lerp(smoothstep(trHole - 0.06, trHole + 0.06, lace), 1.0 - trHole, r5Fade) * lerp(0.75, 1.0, smoothstep(0.03, 0.4, cells)),
+     smoothstep(trStrT, trStrT + 0.12, foamStreak), trString);
+ float trailOld = lerp(0.45, 1.0, smoothstep(0.3, 0.85, lerp(foamStreak, 0.5, patFade)));
+ float trailDrawn = pow(trail, 1.2) * 0.85 * lerp(trailOld, lerp(trPat, lerp(0.6, 0.25, trString), patFade), FoamLife);
