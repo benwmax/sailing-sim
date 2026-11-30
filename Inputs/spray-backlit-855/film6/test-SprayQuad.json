@@ -1,0 +1,44 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "BEN-PC",
+			"instance": "3943A6BC4B9C3A140E037E95CE320F0D",
+			"instanceName": "BEN-PC-1892",
+			"platform": "WindowsEditor",
+			"oSVersion": "Windows 11 (24H2) [10.0.26100.9711] ",
+			"model": "Default",
+			"gPU": "NVIDIA GeForce RTX 4090",
+			"cPUModel": "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz",
+			"rAMInGB": 64,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.11.30-03.30.23",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.0013663992285728455,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "SprayQuad",
+			"fullTestPath": "SailingSim.Visual.SprayQuad",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3943A6BC4B9C3A140E037E95CE320F0D"
+			],
+			"duration": 0.0013663992285728455,
+			"dateTime": "2026.11.30-03.30.23",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
