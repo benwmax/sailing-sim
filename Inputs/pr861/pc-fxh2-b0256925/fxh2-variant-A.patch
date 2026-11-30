@@ -1,0 +1,17 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index e265acd68..fc21a9c9f 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -3937,7 +3937,11 @@ float patFade = smoothstep(0.08, 0.3, max(min(length(fdx), length(fdy)), max(len
+ // is first drawn: FOAM_PAT, below (the caps, wake, trail or a gale sea; the windrows).
+ float lace = FOAM_MEAN.x, foamStreak = FOAM_MEAN.y, cells = FOAM_MEAN.z;
+ bool patDone = false;
+-#define FX_H2(c_) frac(sin(float2(dot(fmod(c_, 289.0), float2(127.1, 311.7)), dot(fmod(c_, 289.0), float2(269.5, 183.3)))) * 43758.5453)
++// PC test (pc-fxh2): pcg2d integer hash (Jarzynski & Olano 2020) on the cell's float bits instead of the sin hash.
++#define FX_HA(u_) ((u_) * 1664525u + 1013904223u)
++#define FX_HB(u_) ((u_) ^ ((u_) >> 16u))
++#define FX_HX(u_) uint2((u_).x + (u_).y * 1664525u, (u_).y + ((u_).x + (u_).y * 1664525u) * 1664525u)
++#define FX_H2(c_) (float2(FX_HB(FX_HX(FX_HB(FX_HX(FX_HA(asuint(float2(c_)))))))) * (1.0 / 4294967296.0))
+ #define FX_TAP(v_, w_, tile_, uv_, gx_, gy_, S_, W1_, W2_) { \
+     float ph_ = FX_H2(v_ + 17.3).x; float tt_ = T / 6.0 + ph_; float n_ = floor(tt_); float a_ = tt_ - n_; \
+     float2 off_ = FX_H2(v_ + n_ * float2(3.17, 1.93)) * 8.0; \

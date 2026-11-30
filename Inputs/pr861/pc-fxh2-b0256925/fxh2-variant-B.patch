@@ -1,0 +1,13 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index e265acd68..2a4222ca0 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -3955,7 +3955,7 @@ bool patDone = false;
+     FX_TAP(b_ + float2(s_, 1.0 - s_), w2_, tile_, uv_, gx_, gy_, S_, W1_, W2_); \
+     FX_TAP(b_ + float2(1.0 - s_, s_), w3_, tile_, uv_, gx_, gy_, S_, W1_, W2_); \
+     out_ = saturate(FOAM_MEAN + S_ / max(sqrt(W2_), 1e-4)); }
+-#define FOAM_PAT() { patDone = true; float2 fq = float2(dot(p.xy, wd), dot(p.xy, wn)); float2 fgx = float2(dot(fdx, wd), dot(fdx, wn)), fgy = float2(dot(fdy, wd), dot(fdy, wn)); float fDrift = 0.035 * WindP.z * 6.0; float3 fine, coarse; FX_HEX(3.2, fine); FX_HEX(12.8, coarse); lace = fine.r; cells = fine.b; foamStreak = coarse.g; }
++#define FOAM_PAT() { patDone = true; float2 fq = float2(dot(p.xy, wd), dot(p.xy, wn)); float2 fgx = float2(dot(fdx, wd), dot(fdx, wn)), fgy = float2(dot(fdy, wd), dot(fdy, wn)); float fDrift = 0.035 * WindP.z * 6.0; float3 fine, coarse; FX_HEX(3.2, fine); FX_HEX(12.8, coarse); lace = fine.r; cells = fine.b; foamStreak = FOAM_MEAN.y; /* PC test (pc-fxh2 B): the coarse streak channel at its mean everywhere */ }
+ // The threshold on the chop's own Jacobian: Jt = J (1 - k (1 - jChop)) - 0.25 shoal.
+ float kC = max(min(chopK, 2.0), 1e-3);
+ // (The fold table holds both chops' fold, the long chop's at each texel's place: AWaterSurface's JCapBoth.)

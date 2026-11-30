@@ -1,0 +1,25 @@
+2026-11-30 11:30:32 worktree D:\dev\ss-fix-wt\pr861-e62c54c0 at b0256925, clean
+2026-11-30 11:30:32 fx-default-stern uncooked started pid 16452
+2026-11-30 11:31:23 fx-default-stern uncooked: exit 0; 50 s; png True; Saved 7B5CA7BE
+2026-11-30 11:31:23 fx-default-calm08 uncooked started pid 29736
+2026-11-30 11:32:18 fx-default-calm08 uncooked: exit 0; 55 s; png True; Saved 7B5CA7BE
+2026-11-30 11:32:18 fx-default-helm12 uncooked started pid 24732
+2026-11-30 11:33:08 fx-default-helm12 uncooked: exit 0; 50 s; png True; Saved 7B5CA7BE
+2026-11-30 11:33:19 variant A materials exit 0; ; changed:  M Content/Materials/M_WaterV4.uasset,  M scripts/make_materials.py
+2026-11-30 11:33:19 fx-A-stern uncooked started pid 34116
+2026-11-30 11:34:12 fx-A-stern uncooked: exit 0; 53 s; png True; Saved 7B5CA7BE
+2026-11-30 11:34:12 fx-A-calm08 uncooked started pid 36636
+2026-11-30 11:35:05 fx-A-calm08 uncooked: exit 0; 53 s; png True; Saved 7B5CA7BE
+2026-11-30 11:35:05 fx-A-helm12 uncooked started pid 27324
+2026-11-30 11:35:57 fx-A-helm12 uncooked: exit 0; 52 s; png True; Saved 7B5CA7BE
+2026-11-30 11:35:58   restored Content/Materials/M_WaterV4.uasset
+2026-11-30 11:35:59   restored scripts/make_materials.py
+2026-11-30 11:35:59   worktree tracked changes left: 0; untracked under Content/scripts: 0 
+2026-11-30 11:36:11 variant B materials exit 0; ; changed:  M Content/Materials/M_WaterV4.uasset,  M scripts/make_materials.py
+2026-11-30 11:36:11 fx-B-stern uncooked started pid 12628
+2026-11-30 11:37:02 fx-B-stern uncooked: exit 0; 51 s; png True; Saved 7B5CA7BE
+2026-11-30 11:37:03   restored Content/Materials/M_WaterV4.uasset
+2026-11-30 11:37:04   restored scripts/make_materials.py
+2026-11-30 11:37:04   worktree tracked changes left: 0; untracked under Content/scripts: 0 
+2026-11-30 11:37:04 worktree back at b0256925, tracked changes 0
+2026-11-30 11:37:04 FXH2 DONE
