@@ -49,3 +49,23 @@ Packaged Development, High at full resolution (`PIN_HIGH=1`), 20 s; this branch 
 |---|---|---|
 | main | 48.2 (23.87) | 55.6 (19.44) |
 | this branch | 48.6 (23.73) | 55.8 (19.38) |
+
+## Follow-up: the rest of the game (branch claude/sinehash-world)
+
+The same hash, in three slices. Before/after stills are `<slice>-<view>-before-after.jpg` (before above), run-game on High at
+1920x1080, seeded.
+
+### Slice 1: boat surfaces
+
+| where | hashes | arguments before |
+|---|---|---|
+| M_BoatSurface `BOAT_CODE` (every boat: wear, scuffs, grain, rain beads and puddles, laid decks, wood) | 102 | boat-local cells in centimetres: up to 1e5-6e5 rad on a big boat |
+| the hero J/22's `DETAIL_CODE` (import_j22_hero.py) | 29 | the same, and some in world metres (rain rings, beads) |
+
+Left: the `PLASTIC_WEAR`, `ACRYLIC_WEAR`, `RUBBER_WEAR` and `WEBBING_WEAR` sections of `BOAT_CODE` (7 hashes), which the
+hardware kit (`import_hardware_kit.py`) and the hero's glass copy; they change with the kit's own rebuild.
+
+![hero in rain](s1-herorain-before-after.jpg)
+![fleet J/22 in rain](s1-fleetrain-before-after.jpg)
+![hero at 6 kn](s1-hero6-before-after.jpg)
+![fleet J/22 at 6 kn](s1-fleet6-before-after.jpg)
