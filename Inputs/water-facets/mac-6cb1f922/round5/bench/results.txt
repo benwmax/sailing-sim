@@ -1,0 +1,7 @@
+packaged default 14:13:33
+bench default: view,quality,avg_fps,p99_ms,gpu_ms storm,High,30.4,37.75,31.28 helm-eye,High,32.1,33.91,28.31 
+variant foamfix2 applied
+materials exit 0 built 1
+packaged foamfix2 14:17:56
+bench foamfix2: view,quality,avg_fps,p99_ms,gpu_ms storm,High,48.1,24.14,19.78 helm-eye,High,55.5,19.45,16.54 
+wt-code restored: 0 changed files

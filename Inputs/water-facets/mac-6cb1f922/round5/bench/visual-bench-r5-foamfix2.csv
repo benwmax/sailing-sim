@@ -1,0 +1,3 @@
+view,quality,avg_fps,p99_ms,gpu_ms,base_ms,lumen_ms,water_ms,clouds_fog_ms,niagara_ms,post_ms,other_ms,cloth_cpu_ms,water_cpu_ms,game_ms,game_p99_ms,render_ms,rhi_ms,gpu_frame_ms,render_pct,foreground
+storm,High,48.1,24.14,19.78,7.26,0.35,4.24,5.88,0.0,1.27,0.76,0.211,0.728,4.2,5.66,20.8,2.78,19.88,100,1.0
+helm-eye,High,55.5,19.45,16.54,7.47,3.37,2.87,1.25,0.0,0.65,0.94,0.214,0.314,3.5,4.76,18.02,2.96,17.06,100,1.0
