@@ -1,0 +1,12 @@
+MothGame: 9 parts, 126,500 triangles, twins 12,834 (10.1%); 29 sockets; canoe {'loa': 3.355, 'beam': 0.3804, 'draft': 0.1936, 'canoe_volume_m3': 0.115, 'cb': [-0.192, -0.0, -0.077]}
+MothGame:   SM_Moth_Hull          93,626  twin 11,420  switch 0.0082
+MothGame:   SM_Moth_Mast           2,904  twin    156  switch 0.1849
+MothGame:   SM_Moth_Boom           3,840  twin    142  switch 0.0679
+MothGame:   SM_Moth_Rudder         9,696  twin    742  switch 0.0127
+MothGame:   SM_Moth_Elevator       1,836  twin      6  switch 0.0362
+MothGame:   SM_Moth_Flap           1,652  twin     16  switch 0.2107
+MothGame:   SM_Moth_Wand           1,574  twin     50  switch 0.0709
+MothGame:   SM_Moth_Rigging        6,612  twin    132  switch 0.1713
+MothGame:   SM_Moth_Lines          4,760  twin    170  switch 0.1586
+MothGame: split sides with nothing on them: {'SM_Moth_Boom': ['MOTH_Fittings:boom']}
+import_boats done (editor exit 0); log D:\dev\ss-fix-wt\moth-bd020230\Artifacts\import_boats.log

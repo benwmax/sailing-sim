@@ -1,0 +1,46 @@
+MOTH wings: beam 2.2497 m, plan area a side 1.792 m^2, triangles 25572 (deck before its thickness)
+MOTH rig: sail 8.250 m^2 (roach 0.087), luff 5.040 m, triangles 20546
+MOTH hardware: MOTH_Tiller, MOTH_TillerExtension, MOTH_TwistGrip, MOTH_Fittings, MOTH_Lines, triangles 14864
+MOTH foils: main 0.1190 m^2 (flap 0.0311), elevator 0.0647 m^2, wand at -20.9 deg from vertical, triangles 13950
+MOTH: waterline 0.1873 m over the keel, volume 0.1149 (mesh 0.1150), CB x -0.193 (CG -0.194), trim -0.77 deg, LWL 3.355, hull triangles 38770
+Light: MOTH_Battens                  5712 ->    146 (0.026) error 11.25 mm  paint 11.7 mm  specks 0  tubes 1  ok
+Light: MOTH_Blocks                   3036 ->    470 (0.155) error 8.34 mm  paint 12.68 mm  specks 0  tubes 19  ok
+Light: MOTH_Boom                     3240 ->     34 (0.011) error 15.0 mm  paint 12.63 mm  specks 0  tubes 1  ok
+Light: MOTH_BowFitting                280 ->     16 (0.057) error 3.02 mm  paint 14.51 mm  specks 0  tubes 1  ok
+Light: MOTH_Elevator                 1836 ->      6 (0.003) error 9.88 mm  paint 0.0 mm  specks 0  tubes 0  ok
+Light: MOTH_Fittings                 3336 ->    118 (0.035) error 7.07 mm  paint 8.28 mm  specks 0  tubes 3  ok
+Light: MOTH_Flap                     1652 ->     16 (0.010) error 1.58 mm  paint 0.0 mm  specks 0  tubes 0  ok
+Light: MOTH_GantryL                   600 ->     24 (0.040) error 4.39 mm  paint 7.32 mm  specks 0  tubes 0  ok
+Light: MOTH_GantryLLow                500 ->     20 (0.040) error 1.61 mm  paint 4.42 mm  specks 0  tubes 0  ok
+Light: MOTH_GantryR                   600 ->     30 (0.050) error 2.66 mm  paint 3.94 mm  specks 0  tubes 0  ok
+Light: MOTH_GantryRLow                500 ->     16 (0.032) error 2.81 mm  paint 4.84 mm  specks 0  tubes 1  ok
+Light: MOTH_Hull                    38770 ->   1038 (0.027) error 11.27 mm  paint 0.0 mm  specks 0  tubes 0  ok
+Light: MOTH_Lacing                  14120 ->   9040 (0.640) error 7.03 mm  paint 18.4 mm  specks 0  tubes 2  ok
+Light: MOTH_Lines                    4760 ->    170 (0.036) error 8.19 mm  paint 10.54 mm  specks 0  tubes 8  ok
+Light: MOTH_MainFoil                 2388 ->     34 (0.014) error 8.71 mm  paint 0.0 mm  specks 0  tubes 0  ok
+Light: MOTH_Mast                     1692 ->     10 (0.006) error 10.05 mm  paint 10.48 mm  specks 0  tubes 0  ok
+Light: MOTH_Pod                       668 ->      6 (0.009) error 12.33 mm  paint 0.0 mm  specks 0  tubes 0  ok
+Light: MOTH_RigFittings              2688 ->    286 (0.106) error 4.89 mm  paint 6.83 mm  specks 0  tubes 2  ok
+Light: MOTH_Rigging                  6612 ->    132 (0.020) error 2.18 mm  paint 13.38 mm  specks 0  tubes 7  ok
+Light: MOTH_Rudder                   1884 ->     36 (0.019) error 5.65 mm  paint 0.0 mm  specks 0  tubes 0  ok
+Light: MOTH_RudderHead               1044 ->     84 (0.081) error 8.97 mm  paint 4.87 mm  specks 0  tubes 3  ok
+Light: MOTH_Strut                    1468 ->      8 (0.005) error 6.23 mm  paint 0.0 mm  specks 0  tubes 0  ok
+Light: MOTH_Tiller                   1464 ->    146 (0.100) error 4.5 mm  paint 5.31 mm  specks 0  tubes 0  ok
+Light: MOTH_TillerExtension          1680 ->     16 (0.009) error 3.67 mm  paint 13.89 mm  specks 0  tubes 1  ok
+Light: MOTH_TwistGrip                3624 ->    460 (0.127) error 5.62 mm  paint 10.14 mm  specks 0  tubes 1  ok
+Light: MOTH_Wand                     1560 ->     36 (0.023) error 6.12 mm  paint 2.78 mm  specks 0  tubes 1  ok
+Light: MOTH_WandFitting               912 ->    130 (0.142) error 13.37 mm  paint 7.78 mm  specks 0  tubes 5  ok
+Light: MOTH_WandPaddle                 14 ->     14 (1.000) error 0.0 mm  paint 0.0 mm  specks 0  tubes 0  ok
+Light: MOTH_WingDeck                 4212 ->     16 (0.004) error 14.25 mm  paint 0.0 mm  specks 0  tubes 0  ok
+Light: MOTH_WingFrame               21360 ->    422 (0.020) error 13.51 mm  paint 51.35 mm  specks 0  tubes 2  ok
+MothGame: 9 parts, 126,500 triangles, twins 12,834 (10.1%); 29 sockets; canoe {'loa': 3.355, 'beam': 0.3804, 'draft': 0.1936, 'canoe_volume_m3': 0.115, 'cb': [-0.192, -0.0, -0.077]}
+MothGame:   SM_Moth_Hull          93,626  twin 11,420  switch 0.0082
+MothGame:   SM_Moth_Mast           2,904  twin    156  switch 0.1849
+MothGame:   SM_Moth_Boom           3,840  twin    142  switch 0.0679
+MothGame:   SM_Moth_Rudder         9,696  twin    742  switch 0.0127
+MothGame:   SM_Moth_Elevator       1,836  twin      6  switch 0.0362
+MothGame:   SM_Moth_Flap           1,652  twin     16  switch 0.2107
+MothGame:   SM_Moth_Wand           1,574  twin     50  switch 0.0709
+MothGame:   SM_Moth_Rigging        6,612  twin    132  switch 0.1713
+MothGame:   SM_Moth_Lines          4,760  twin    170  switch 0.1586
+MothGame: split sides with nothing on them: {'SM_Moth_Boom': ['MOTH_Fittings:boom']}

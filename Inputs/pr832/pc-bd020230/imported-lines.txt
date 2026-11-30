@@ -1,0 +1,36 @@
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Hull.fbx in [0 min 3.567 s]
+LogPython: Imported SM_Moth_Hull: 16 sockets, Nanite True, bounds <Struct 'Vector' (0x0000028D64BC8DC0) {x: -214.419250, y: -112.777901, z: -126.153603}> .. <Struct 'Vector' (0x0000028D64BC8DD8) {x: 1
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Hull_Light.fbx in [0 min 0.643 s]
+LogPython: Imported SM_Moth_Hull_Light: switch at screen size 0.0082
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Mast.fbx in [0 min 0.151 s]
+LogPython: Imported SM_Moth_Mast: 5 sockets, Nanite False, bounds <Struct 'Vector' (0x0000028D697A4650) {x: -107.697807, y: -33.173100, z: -0.641271}> .. <Struct 'Vector' (0x0000028D697A4668) {x: 3.03
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Mast_Light.fbx in [0 min 0.044 s]
+LogPython: Imported SM_Moth_Mast_Light: switch at screen size 0.1849
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Boom.fbx in [0 min 0.156 s]
+LogPython: Imported SM_Moth_Boom: 4 sockets, Nanite True, bounds <Struct 'Vector' (0x0000028D69310400) {x: -234.720657, y: -2.475000, z: -17.820629}> .. <Struct 'Vector' (0x0000028D69310418) {x: 0.400
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Boom_Light.fbx in [0 min 0.034 s]
+LogPython: Imported SM_Moth_Boom_Light: switch at screen size 0.0679
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Rudder.fbx in [0 min 0.382 s]
+LogPython: Imported SM_Moth_Rudder: 3 sockets, Nanite True, bounds <Struct 'Vector' (0x0000028D6931AB80) {x: -7.500005, y: -93.405685, z: -140.285263}> .. <Struct 'Vector' (0x0000028D6931AB98) {x: 187
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Rudder_Light.fbx in [0 min 0.031 s]
+LogPython: Imported SM_Moth_Rudder_Light: switch at screen size 0.0127
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Elevator.fbx in [0 min 0.089 s]
+LogPython: Imported SM_Moth_Elevator: 0 sockets, Nanite True, bounds <Struct 'Vector' (0x0000028D6931C100) {x: -7.563162, y: -40.000000, z: -0.545442}> .. <Struct 'Vector' (0x0000028D6931C118) {x: 2.5
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Elevator_Light.fbx in [0 min 0.032 s]
+LogPython: Imported SM_Moth_Elevator_Light: switch at screen size 0.0362
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Flap.fbx in [0 min 0.082 s]
+LogPython: Imported SM_Moth_Flap: 0 sockets, Nanite True, bounds <Struct 'Vector' (0x0000028D724B6880) {x: -4.210588, y: -45.100002, z: -0.494063}> .. <Struct 'Vector' (0x0000028D724B6898) {x: 2.80430
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Flap_Light.fbx in [0 min 0.029 s]
+LogPython: Imported SM_Moth_Flap_Light: switch at screen size 0.2107
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Wand.fbx in [0 min 0.071 s]
+LogPython: Imported SM_Moth_Wand: 1 sockets, Nanite True, bounds <Struct 'Vector' (0x0000028D724BC280) {x: -33.499718, y: -2.000000, z: -86.972458}> .. <Struct 'Vector' (0x0000028D724BC298) {x: 3.3003
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Wand_Light.fbx in [0 min 0.020 s]
+LogPython: Imported SM_Moth_Wand_Light: switch at screen size 0.0709
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Rigging.fbx in [0 min 0.285 s]
+LogPython: Imported SM_Moth_Rigging: 0 sockets, Nanite False, bounds <Struct 'Vector' (0x0000028D724BEF00) {x: -3.957117, y: -75.127083, z: 21.377155}> .. <Struct 'Vector' (0x0000028D724BEF18) {x: 145
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Rigging_Light.fbx in [0 min 0.060 s]
+LogPython: Imported SM_Moth_Rigging_Light: switch at screen size 0.1713
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Lines.fbx in [0 min 0.194 s]
+LogPython: Imported SM_Moth_Lines: 0 sockets, Nanite False, bounds <Struct 'Vector' (0x0000028D722548C0) {x: -140.127853, y: -26.189095, z: 8.865096}> .. <Struct 'Vector' (0x0000028D722548D8) {x: 190.
+LogInterchangeImport: Imported (FBXSDK) of SM_Moth_Lines_Light.fbx in [0 min 0.032 s]
+LogPython: Imported SM_Moth_Lines_Light: switch at screen size 0.1586
