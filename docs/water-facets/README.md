@@ -33,8 +33,8 @@ Seven rounds on the Mac (stills, switches and material variants on the PC's ster
 
 ## Before and after
 
-`stern-before-after.jpg` (Hobie 16), `dinghy-before-after.jpg` (Sunfish) and `calm-before-after.jpg` (08:00, 3 kn): before
-above (the committed M_WaterV4, round 7 at 6cb1f922), this branch below; run-game on High at 1920x1080, crops of the water
+`stern-before-after.jpg` (Hobie 16), `dinghy-before-after.jpg` (Sunfish) and `calm-before-after.jpg` (08:00, 3 kn): main
+above (fd58ea5f), this branch below; run-game on High at 1920x1080, crops of the water
 behind the transoms (the calm one is the lower two thirds of the frame).
 
 ![Hobie stern](stern-before-after.jpg)
