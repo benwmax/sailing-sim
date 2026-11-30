@@ -1,0 +1,17 @@
+head 302c7469 05:54:19; MetaHumans: l
+build ok, warnings 2
+Source/Sentry/Private/Apple/AppleSentryBreadcrumb.cpp:64:18: warning: 'setData:' is deprecated: Use setData(value:key:) instead; the data property setter will b
+Source/Sentry/Private/Mac/MacSentrySubsystem.cpp:144:29: warning: 'CGWindowListCreateImage' is deprecated: first deprecated in macOS 14.0 - Please use ScreenCap
+SailingSim.Visual.WakeNarrowHulls: 1 passed, 0 failed, 1 total
+SailingSim.Visual.WakeGrid: 2 passed, 0 failed, 2 total
+SailingSim.Visual.BowCrest: 0 passed, 1 failed, 1 total
+Fail     SailingSim.Visual.BowCrest
+         ! Expected 'At 6 kn it breaks white along her side' to be true.
+
+0 passed, 1 failed, 1 total
+SailingSim.Visual.WakeFold: 1 passed, 0 failed, 1 total
+SailingSim.Visual.WakeGridShip: 1 passed, 0 failed, 1 total
+SailingSim.Visual.Hobie16HeroMesh: 1 passed, 0 failed, 1 total
+SailingSim.Smoke: 38 passed, 0 failed, 38 total
+water gate exit 1 06:54:32
+Fail     SailingSim.Visual.BowCrest
