@@ -1,0 +1,27 @@
+2026-11-30 11:40:12 worktree D:\dev\ss-fix-wt\pr861-e62c54c0 at b0256925, clean
+2026-11-30 11:40:12 wk-default uncooked started pid 37272
+2026-11-30 11:41:01 wk-default uncooked: exit 0; 49 s; png True; Saved 7B5CA7BE
+2026-11-30 11:41:02 wk-rings7 uncooked started pid 36904
+2026-11-30 11:41:50 wk-rings7 uncooked: exit 0; 49 s; png True; Saved 7B5CA7BE
+2026-11-30 11:41:50 wk-rings3 uncooked started pid 30148
+2026-11-30 11:42:39 wk-rings3 uncooked: exit 0; 49 s; png True; Saved 7B5CA7BE
+2026-11-30 11:42:39 wk-rings2 uncooked started pid 7704
+2026-11-30 11:43:28 wk-rings2 uncooked: exit 0; 49 s; png True; Saved 7B5CA7BE
+2026-11-30 11:43:39 materials exit 0; changed:  M Content/Materials/M_WaterV4.uasset,  M scripts/make_materials.py
+2026-11-30 11:43:39 wk-debug5 uncooked started pid 36412
+2026-11-30 11:44:30 wk-debug5 uncooked: exit 0; 51 s; png True; Saved 7B5CA7BE
+2026-11-30 11:44:30 wk-debug6 uncooked started pid 11616
+2026-11-30 11:45:21 wk-debug6 uncooked: exit 0; 51 s; png True; Saved 7B5CA7BE
+2026-11-30 11:45:21 wk-debug7 uncooked started pid 4428
+2026-11-30 11:46:10 wk-debug7 uncooked: exit 0; 49 s; png True; Saved 7B5CA7BE
+2026-11-30 11:46:10 wk-debug8 uncooked started pid 33116
+2026-11-30 11:46:59 wk-debug8 uncooked: exit 0; 49 s; png True; Saved 7B5CA7BE
+2026-11-30 11:46:59 wk-debug9 uncooked started pid 33916
+2026-11-30 11:47:48 wk-debug9 uncooked: exit 0; 49 s; png True; Saved 7B5CA7BE
+2026-11-30 11:47:48 wk-debug9-rings7 uncooked started pid 28000
+2026-11-30 11:48:37 wk-debug9-rings7 uncooked: exit 0; 49 s; png True; Saved 7B5CA7BE
+2026-11-30 11:48:38   restored Content/Materials/M_WaterV4.uasset
+2026-11-30 11:48:38   restored scripts/make_materials.py
+2026-11-30 11:48:38   worktree tracked changes left: 0
+2026-11-30 11:48:39 worktree back at b0256925, tracked changes 0
+2026-11-30 11:48:39 WAKE DONE

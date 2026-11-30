@@ -1,0 +1,29 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index e265acd68..5e3373dce 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -3805,6 +3805,7 @@ slopeVar += (1.0 - fade) * 0.35 * (0.003 + 0.00512 * WindP.z) * calm;
+ float2 wg = (p.xy - WakeGridRect.xy) / WakeGridRect.z;
+ float wakeFoam = 0.0;
+ float wakeSlick = 0.0;
++float dbgFold = 1.0;   // PC debug (pc-wake): wakeFold for -SailingDebugFoam=6
+ [branch] if (all(wg > 0.001) && all(wg < 0.999))
+ {
+     float e = 1.0 / WakeGridRect.w;
+@@ -3823,6 +3824,7 @@ float wakeSlick = 0.0;
+     float wakeSharp = 1.0 / max(wakeFold, 0.5);
+     sx += hx / (2.0 * cell) * wakeSharp; sy += hy / (2.0 * cell) * wakeSharp;
+     J *= wakeFold;
++    dbgFold = wakeFold;
+     wakeFoam = c.g;
+ }
+ float om = 0.0;
+@@ -4383,7 +4385,7 @@ Rough = max(Rough, 0.6 * (1.0 - glass) * (1.0 - smoothstep(30.0, 80.0, length(p.
+ {
+     float hsh = frac(sin(dot(floor(Parameters.SvPosition.xy), float2(12.9898, 78.233))) * 43758.5453);
+     // 1: the whitecaps (crests and their residue); 2: the crests alone; 3: where the fold is under the threshold.
+-    Foam = DebugFoam > 3.5 ? persist : (DebugFoam > 2.5 ? step(Jt, capThr) : step(hsh + 1e-4, DebugFoam > 1.5 ? crest : caps));   // 4: the W4 foam grid
++    Foam = DebugFoam > 8.5 ? Foam : (DebugFoam > 7.5 ? trail : (DebugFoam > 6.5 ? wakeBreak : (DebugFoam > 5.5 ? saturate(dbgFold * 0.5) : (DebugFoam > 4.5 ? wakeFoam : (DebugFoam > 3.5 ? persist : (DebugFoam > 2.5 ? step(Jt, capThr) : step(hsh + 1e-4, DebugFoam > 1.5 ? crest : caps)))))));   // PC debug (pc-wake): 5 wakeFoam, 6 wakeFold/2, 7 wakeBreak, 8 trail, 9 all foam as drawn   // 4: the W4 foam grid
+     FoamTone = 1.0;
+     Spec = 0.0;
+     Dark = 1.0 / 0.35;
