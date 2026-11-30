@@ -1,0 +1,46 @@
+diff --git a/Source/SailingSim/Private/WaterSurface.cpp b/Source/SailingSim/Private/WaterSurface.cpp
+index 11e4f2678..5b1508886 100644
+--- a/Source/SailingSim/Private/WaterSurface.cpp
++++ b/Source/SailingSim/Private/WaterSurface.cpp
+@@ -28,6 +28,7 @@
+ #include "Misc/FileHelper.h"
+ #include "Misc/Parse.h"
+ #include "Misc/Paths.h"
++#include "UnrealClient.h"
+ #include "Waves.h"
+ #include "Wind.h"
+ #include "HAL/IConsoleManager.h"
+@@ -1446,6 +1447,33 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
+ 		if (!PendingWake.IsReady()) return;
+ 		FWakeFrame Done = PendingWake.Consume();
+ 		bWakePending = false;
++		{
++			// PC wake stills (dev only, pc-wakestills): -SailingStillWake=<n>[+<n2>...] saves the window (no UI) on the frame the
++			// n-th wake frame is uploaded (counted from 1), as Saved/Bench/<-SailingShot>-wfNNNN.png, and logs the frame.
++			static int32 WakeUploads = 0;
++			static TArray<int32> StillAt;
++			static bool bStillRead = false;
++			static FString StillShot;
++			if (!bStillRead)
++			{
++				bStillRead = true;
++				FString List;
++				if (FParse::Value(SailingArgs::Dev(), TEXT("SailingStillWake="), List, false))
++				{
++					TArray<FString> Parts;
++					List.ParseIntoArray(Parts, TEXT("+"));
++					for (const FString& P : Parts) StillAt.Add(FCString::Atoi(*P));
++				}
++				if (!FParse::Value(SailingArgs::Dev(), TEXT("SailingShot="), StillShot)) StillShot = TEXT("wake");
++			}
++			++WakeUploads;
++			if (StillAt.Contains(WakeUploads))
++			{
++				const FString Path = FPaths::ProjectSavedDir() / TEXT("Bench") / FString::Printf(TEXT("%s-wf%04d.png"), *StillShot, WakeUploads);
++				FScreenshotRequest::RequestScreenshot(Path, /*bShowUI*/ false, /*bAddFilenameSuffix*/ false);
++				UE_LOG(LogTemp, Display, TEXT("Wake still %d: frame %llu, sim %.4f s, origin %.4f,%.4f -> %s"), WakeUploads, uint64(GFrameCounter), GetSimTime(), Done.Origin.X, Done.Origin.Y, *Path);
++			}
++		}
+ 		UploadHalfs(WakeGridMap, Done.Pixels, Done.N, Done.N, 4);
+ 		// W4: keep its foam channel for the foam grid.
+ 		WakeFoamN = Done.N;
