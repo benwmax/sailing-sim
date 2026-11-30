@@ -1,0 +1,13 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index e265acd68..eb9df25ca 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -3990,7 +3990,7 @@ residue = saturate((capThr + 0.08 - Jt) / 0.08 + 0.5);
+ // Foam the boats make. Its bubble patches are octaves of value noise (0.4 m, 0.14 m and 5 cm, rotated, drifting apart),
+ // multiplied as the two sines they replace were (mean about 0.25): a product of sines read as a tread-plate lattice in a
+ // wake seen from above (docs/spray/). Cells wrap every 289 so the hash keeps its precision far from the origin.
+-#define WB_HASH(c_) frac(sin(dot(fmod(c_, 289.0), float2(127.1, 311.7))) * 43758.5453)
++#define WB_HASH(c_) frac(sin(dot(fmod(c_, 17.0), float2(127.1, 311.7))) * 43758.5453)   // PC test (pc-wbhash B): cells wrap at 17
+ #define WB_NOISE(x_) (lerp(lerp(WB_HASH(floor(x_)), WB_HASH(floor(x_) + float2(1.0, 0.0)), smoothstep(0.0, 1.0, frac(x_).x)), \
+     lerp(WB_HASH(floor(x_) + float2(0.0, 1.0)), WB_HASH(floor(x_) + float2(1.0, 1.0)), smoothstep(0.0, 1.0, frac(x_).x)), smoothstep(0.0, 1.0, frac(x_).y)))
+ float2 wb1 = float2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y) * 2.5 + float2(T * 0.05, 0.0);
