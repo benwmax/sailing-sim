@@ -43,3 +43,9 @@ The noise's pattern changes (different random cells), its character doesn't, and
 
 ## Cost
 
+Packaged Development, High at full resolution (`PIN_HIGH=1`), 20 s; this branch benched first, main after a 90 s settle.
+
+| build | storm fps (p99 ms) | helm-eye fps (p99 ms) |
+|---|---|---|
+| main | 48.2 (23.87) | 55.6 (19.44) |
+| this branch | 48.6 (23.73) | 55.8 (19.38) |
