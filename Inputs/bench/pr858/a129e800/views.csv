@@ -1,0 +1,4 @@
+view,tier,variant,avg_fps,p99_ms,gpu_ms,base,lumen,water,clouds_fog,post,other,shadowdepths_ms,vsm_nanite_ms
+helm,High,default,46.2,23.49,20.86,10.37,3.57,2.3,1.62,0.82,1.12,3.95,3.17
+helm,Medium,default,68.5,15.61,14.37,5.9,2.3,2.23,0.97,0.6,2.21,2.48,1.76
+gun,High,default,48.2,21.89,20.14,11.0,3.31,2.25,1.19,0.81,1.5,4.20,3.55

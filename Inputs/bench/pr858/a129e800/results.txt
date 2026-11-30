@@ -1,0 +1,21 @@
+head a129e800 23:47:29
+build ok, warnings 0
+SailingSim.ShipOutside: 5 passed, 0 failed, 5 total
+SailingSim.ShipWalk: 8 passed, 0 failed, 8 total
+packaged 00:11:44
+night still ok
+helm High 46.2 >= 45: boats gate
+boats gate exit 0 01:15:28
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      57.5   20.27   16.51  ok
+beat15         High      51.0   21.95   18.39  ok
+marina         High      54.9    19.1   17.35  ok
+helm-eye       High      55.7   19.07   17.02  ok
+slip           High      47.0   22.33   20.45  ok
+crew           High      46.6   23.24   20.68  ok
+gate: pass
+[gate 3701 s] gate passed
+view,tier,variant,avg_fps,p99_ms,gpu_ms,base,lumen,water,clouds_fog,post,other,shadowdepths_ms,vsm_nanite_ms
+helm,High,default,46.2,23.49,20.86,10.37,3.57,2.3,1.62,0.82,1.12,3.95,3.17
+helm,Medium,default,68.5,15.61,14.37,5.9,2.3,2.23,0.97,0.6,2.21,2.48,1.76
+gun,High,default,48.2,21.89,20.14,11.0,3.31,2.25,1.19,0.81,1.5,4.20,3.55
