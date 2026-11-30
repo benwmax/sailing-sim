@@ -1,0 +1,23 @@
+patches applied:  4 files changed, 89 insertions(+), 1 deletion(-)
+build ok
+materials exit 0 built 1 errors 0
+shot def-high1080-t5 ok (1920, 1080)
+shot def-ultra1080-t5 ok (1920, 1080)
+shot def-ultra4k-t5 ok (3840, 2160)
+shot def-high1080-t10 ok (1920, 1080)
+shot def-ultra1080-t10 ok (1920, 1080)
+shot def-ultra4k-t10 ok (3840, 2160)
+shot def-high1080-t12 ok (1920, 1080)
+shot def-ultra1080-t12 ok (1920, 1080)
+shot def-ultra4k-t12 ok (3840, 2160)
+shot dbg5-ultra4k-t12 ok (3840, 2160)
+shot dbg5-ultra4k-t10 ok (3840, 2160)
+shot dbg6-ultra4k-t12 ok (3840, 2160)
+shot dbg6-ultra4k-t10 ok (3840, 2160)
+shot dbg7-ultra4k-t12 ok (3840, 2160)
+shot dbg7-ultra4k-t10 ok (3840, 2160)
+shot dbg8-ultra4k-t12 ok (3840, 2160)
+shot dbg8-ultra4k-t10 ok (3840, 2160)
+shot dbg9-ultra4k-t12 ok (3840, 2160)
+shot dbg9-ultra4k-t10 ok (3840, 2160)
+webps 19
