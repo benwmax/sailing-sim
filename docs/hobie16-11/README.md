@@ -5,8 +5,8 @@ the parts the game hangs a boat on and wires them into the pawn. It follows the 
 ([docs/c22-12](../c22-12/README.md), [docs/c22-13](../c22-13/README.md)). Slice 9 put her shape into the physics
 ([docs/hobie16-10](../hobie16-10/README.md)); this slice puts her looks on screen.
 
-The import itself runs on the PC (Git LFS: a cloud session can't push the meshes). Until it is imported, the fleet model
-stands in exactly as before and `SailingSim.Visual.Hobie16HeroMesh` skips its model checks with a warning.
+The PC imported it on Nov 29 (`Content/Boats/Hobie16Hero`, commit 6660505e). Without the import the fleet model stands in
+exactly as before and `SailingSim.Visual.Hobie16HeroMesh` skips its model checks with a warning.
 
 ## Words used here
 
@@ -71,11 +71,21 @@ the mast CarbonMast, the castings Stainless.
 
 - The 84 in tiller extension is in the crossbar part and doesn't follow the helm's hand yet: the Hobie's helm holds no
   tiller line (`TillerEndCm` is false for her, as before).
-- The PC's import, the tests on it (`Hobie16HeroMesh`, `FleetMesh`, `HullClip`, the crew tests, the nine filters) and
-  stills from it.
 
 ## Tests
 
 `SailingSim.Visual.Hobie16HeroMesh`: the blades' 85° kick and the crossbar's pose over ±32° (without the import), then on
 the imported model the length, beam, volume, centre of buoyancy, blade foot and draft, the mast step and gooseneck on
 the physics' points, every socket the pawn reads, the hull Nanite and the mast not, and every slot a boat material.
+
+## Results (Nov 29-30)
+
+| Where | Commit | Result |
+| --- | --- | --- |
+| PC (RTX 4090) | 7353ba53 | Build clean (after the C4459 rename), `make-hobie16-hero.ps1` imported the seven parts, every test passes (Visual 112, Smoke 38, Fleet 19). Pushed the Content as 6660505e |
+| PC stills | 7353ba53 | Astern, starboard quarter and mid-tack, each with and without `-SailingClassicHobie16` (inputs branch, `Inputs/pr830/pc-7353ba53/stern2/`): both rudders, the blades, the crossbar following the turned arms and the model's car all in place |
+| Mac (M5 Pro) | 6660505e | Build clean; `Hobie16HeroMesh`, `C22HeroMesh`, `FleetMesh`, `MultihullCrewSeat`, `Physics.Hobie16` (3), `Smoke` (38) pass |
+| Mac boats gate | 6660505e | Passed. High: beam8 56.5, beat15 50.9, marina 54.6, helm-eye 55.7, slip 46.9, crew 46.8 fps |
+
+Seen in the stills and not this boat's: the water just behind the transoms draws as faceted patches with blocky white
+streaks, with the fleet model too (the wake or the hull clip close to the camera). It went to the sim thread.
