@@ -90,7 +90,7 @@ void FWakeGrid::Init(int32 InN, float InCell)
 	N = InN;
 	Cell = InCell;
 	const int32 NN = N * N;
-	for (TArray<float>* A : { &H, &Velocity, &Pressure, &Depth, &PrevDepth, &FoamField, &SlickField, &SlickScratch, &Stir, &PrevStir, &NearStir, &NearFroude, &StirMid, &PrevStirMid }) A->Init(0.f, NN);
+	for (TArray<float>* A : { &H, &Velocity, &Pressure, &Depth, &PrevDepth, &FoamField, &SlickField, &SlickScratch, &Stir, &PrevStir, &NearStir, &NearFroude, &StirMid, &PrevStirMid, &NarrowWeight, &PressureOnce }) A->Init(0.f, NN);
 	FoldField.Init(1.f, NN);
 	Spectrum.SetNumZeroed(NN);
 	Displacement.SetNumZeroed(NN);
@@ -169,6 +169,12 @@ float FWakeGrid::SideRatio(const FHull& Hull, const FVector2D& P) const
 	return FMath::Min(FMath::Abs(Y - float(S.CenterY)) / HalfBeam, 1.f);
 }
 
+bool FWakeGrid::IsNarrow(const Sailing::FHullShape& S) const
+{
+	// docs/wake-narrow-hulls/: a hull under three cells across at its widest (the Hobie 16's on High and Medium).
+	return 2.f * float(S.MaxHalfBeam) < 3.f * Cell;
+}
+
 void FWakeGrid::Step(float DeltaSeconds, const TArray<FHull>& Hulls)
 {
 	if (!IsValid()) return;
@@ -191,12 +197,13 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 		for (int32 C = 0; C < N; ++C)
 		{
 			const FVector2D P = Corner + FVector2D((R + 0.5f) * Cell, (C + 0.5f) * Cell);
-			float D = 0.f, St = 0.f, Nr = 0.f, Mid = 0.f, Fr = 0.f;
+			float D = 0.f, St = 0.f, Nr = 0.f, Mid = 0.f, Fr = 0.f, Narrow = 0.f;
 			for (const FHull& Hull : Hulls)
 			{
 				if (Hull.Shape && FVector2D::DistSquared(P, Hull.Position) < FMath::Square(float(Hull.Shape->BowX - Hull.Shape->SternX) + 2.f))
 				{
 					const float HullD = DisplacedDepth(Hull, P);
+					if (IsNarrow(*Hull.Shape)) Narrow = 1.f;
 					Nr = FMath::Max(Nr, FMath::Min(FMath::Abs(Hull.Speed) / 2.5f, 1.f));
 					// Bow wave 2 (docs/bow-wave/): her speed for her length (the waterline's, or 85% of her overall length).
 					const float Lwl = Hull.Shape->WaterlineHalfLength > 0.0 ? 2.f * float(Hull.Shape->WaterlineHalfLength) : 0.85f * float(Hull.Shape->BowX - Hull.Shape->SternX);
@@ -217,6 +224,7 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			Stir[R * N + C] = St;
 			NearStir[R * N + C] = Nr;
 			NearFroude[R * N + C] = Fr;
+			NarrowWeight[R * N + C] = Narrow;
 			StirMid[R * N + C] = Mid;
 		}
 	});
@@ -241,28 +249,37 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			Pressure[R * N + C] = kPressure * Sum / Weight;
 		}
 	});
-	// docs/wake-narrow-hulls/: and once more, row by row then column by column (with the pass above, a 5x5 binomial). A
-	// hull narrower than two cells (a Hobie 16's, 0.36 m at the waterline on 0.25 m cells) pressed waves too short for the
-	// grid: 7% of her wake's energy past half the grid's shortest wave (a J/22's 0.4%), which the material's bilinear
-	// sampling drew as flat facets and the foam rule (the surface moving fast) as blocky white streaks behind each hull.
-	// Twice softened: 1.7%, her open-water foam a quarter; a J/22-sized hull's biggest wave 2% lower (a standalone port of
-	// this step, docs/wake-narrow-hulls/).
-	for (int32 Axis = 0; Axis < 2; ++Axis)
+	// docs/wake-narrow-hulls/: under a narrow hull, once more, row by row then column by column (with the pass above, a
+	// 5x5 binomial). A hull under three cells wide (a Hobie 16's, 0.36 m at the waterline on 0.25 m cells) pressed waves too
+	// short for the grid: 7% of her wake's energy past half the grid's shortest wave (a J/22-sized hull's 0.4%), which the
+	// material's bilinear sampling drew as flat facets and the foam rule (the surface moving fast) as blocky white streaks
+	// behind each hull. Twice softened: 1.7%, her open-water foam a quarter (a standalone port of this step). Wider hulls
+	// keep the one pass: twice softened, a J/22's bow wave lost the white along her side (SailingSim.Visual.BowCrest).
+	// Within a narrow hull's reach (her length and 2 m from her origin, where her pressure has long gone to nothing) the
+	// twice-softened pressure is used, elsewhere the once-softened, so the switch leaves no seam.
+	bool bAnyNarrow = false;
+	for (const FHull& Hull : Hulls) bAnyNarrow |= Hull.Shape && IsNarrow(*Hull.Shape);
+	if (bAnyNarrow)
 	{
-		WakeParallel(N, [&](int32 Line)
+		PressureOnce = Pressure;
+		for (int32 Axis = 0; Axis < 2; ++Axis)
 		{
-			TArray<float> Run;
-			Run.SetNumUninitialized(N);
-			const int32 First = Axis == 0 ? Line * N : Line;
-			const int32 Stride = Axis == 0 ? 1 : N;
-			for (int32 K = 0; K < N; ++K) Run[K] = Pressure[First + K * Stride];
-			for (int32 K = 0; K < N; ++K)
+			WakeParallel(N, [&](int32 Line)
 			{
-				const float Before = K > 0 ? Run[K - 1] : 0.f, After = K < N - 1 ? Run[K + 1] : 0.f;
-				const float Weight = 2.f + (K > 0 ? 1.f : 0.f) + (K < N - 1 ? 1.f : 0.f);
-				Pressure[First + K * Stride] = (Before + 2.f * Run[K] + After) / Weight;
-			}
-		});
+				TArray<float> Run;
+				Run.SetNumUninitialized(N);
+				const int32 First = Axis == 0 ? Line * N : Line;
+				const int32 Stride = Axis == 0 ? 1 : N;
+				for (int32 K = 0; K < N; ++K) Run[K] = Pressure[First + K * Stride];
+				for (int32 K = 0; K < N; ++K)
+				{
+					const float Before = K > 0 ? Run[K - 1] : 0.f, After = K < N - 1 ? Run[K + 1] : 0.f;
+					const float Weight = 2.f + (K > 0 ? 1.f : 0.f) + (K < N - 1 ? 1.f : 0.f);
+					Pressure[First + K * Stride] = (Before + 2.f * Run[K] + After) / Weight;
+				}
+			});
+		}
+		for (int32 I = 0; I < N * N; ++I) Pressure[I] = FMath::Lerp(PressureOnce[I], Pressure[I], NarrowWeight[I]);
 	}
 
 	// Mode by mode, q = h + p obeys q'' + alpha q' + omega^2 q = 0 over the step (p held): solved exactly. One forward

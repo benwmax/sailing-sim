@@ -67,6 +67,8 @@ private:
 	void StepOnce(float Dt, const TArray<FHull>& Hulls);
 	float DisplacedDepth(const FHull& Hull, const FVector2D& Point) const;
 	float SideRatio(const FHull& Hull, const FVector2D& Point) const;
+	/** docs/wake-narrow-hulls/: a hull under three cells across at its widest (its pressure is softened once more). */
+	bool IsNarrow(const Sailing::FHullShape& Shape) const;
 
 	int32 N = 0;
 	float Cell = 0.2f;
@@ -76,6 +78,7 @@ private:
 	TArray<float> StirMid, PrevStirMid;       // as Stir, fading to 0 toward her sides: where her bubble trail starts
 	TArray<float> NearStir;                   // per cell, this step: the fastest hull within reach of it (0..1, as Stir)
 	TArray<float> NearFroude;                 // per cell, this step: the highest length Froude number of a hull within reach
+	TArray<float> NarrowWeight, PressureOnce; // docs/wake-narrow-hulls/: 1 within reach of a hull under three cells wide; the pressure softened once
 	TArray<float> Omega;                      // per mode, rad/s (deep water)
 	TArray<std::complex<float>> Spectrum;     // scratch
 	TArray<std::complex<float>> Displacement; // scratch: the horizontal displacement, X real and Y imaginary (bow wave 3)
