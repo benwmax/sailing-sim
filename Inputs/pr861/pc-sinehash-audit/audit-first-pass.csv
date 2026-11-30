@@ -1,0 +1,216 @@
+line,hlsl_const,py_def,name,sin_arg,mult,fmod,inputs
+460,RAIN_CODE,build_water,rnd,col * 12.9898 + 4.1,43758.5453,,col@459: float col = floor(uv.x);
+461,RAIN_CODE,build_water,rnd2,col * 78.233 + 1.7,12543.123,,col@459: float col = floor(uv.x);
+727,SPRAY_CODE,build_ghost,h,"dot(c, float2(12.9898, 78.233))",43758.5453,,c@725: float2 c = floor(g);
+732,SPRAY_CODE,build_ghost,hb,floor(sy) * 91.7 + Seed * 13.1,91.7,,sy@731: float sy = Coord.y * 7.0 + Seed * 5.0;
+746,SPRAY_CODE,build_ghost,m00,"dot(mi, float2(27.17, 113.9))",43758.5,,"mi@744: float2 mi = floor(mq), mf = frac(mq);"
+747,SPRAY_CODE,build_ghost,m01,"dot(mi + float2(0, 1), float2(27.17, 113.9))",43758.5,,"mi@744: float2 mi = floor(mq), mf = frac(mq);"
+752,SPRAY_CODE,build_ghost,k00,"dot(ni, float2(27.17, 113.9))",43758.5,,"ni@750: float2 ni = floor(mq2), nf = frac(mq2);"
+753,SPRAY_CODE,build_ghost,k01,"dot(ni + float2(0, 1), float2(27.17, 113.9))",43758.5,,"ni@750: float2 ni = floor(mq2), nf = frac(mq2);"
+824,FAR_CAP_CODE,build_spray,h1,"dot(float2(Seed * 91.7, n), float2(127.1, 311.7))",43758.5453,,n@823: float n = floor(ep);
+825,FAR_CAP_CODE,build_spray,h2,"dot(float2(Seed * 37.3, n + 3.1), float2(127.1, 311.7))",43758.5453,,n@823: float n = floor(ep);
+826,FAR_CAP_CODE,build_spray,h3,"dot(float2(Seed * 53.9, n + 7.7), float2(127.1, 311.7))",43758.5453,,n@823: float n = floor(ep);
+888,FAR_CAP_CODE,build_far_cap,hk,floor(UV.x * 7.0) * 91.7 + Seed * 13.1,91.7,,"x@887: float x = 2.0 * UV.x - 1.0, y = 2.0 * UV.y - 1.0;"
+897,FAR_CAP_CODE,build_far_cap,br,"dot(float2(Seed * 17.9, floor(ep) + 5.3), float2(127.1, 311.7))",43758.5453,,"ep@896: color = custom(mat, """"""float ep = Time / 4.0 + Seed * 7.13;"
+932,BOW_WAVE_CODE,build_far_cap,h00,"dot(qi, float2(12.99, 78.23))",43758.5,,"qi@930: float2 qi = floor(q), qf = frac(q);"
+933,BOW_WAVE_CODE,build_far_cap,h01,"dot(qi + float2(0, 1), float2(12.99, 78.23))",43758.5,,"qi@930: float2 qi = floor(q), qf = frac(q);"
+943,BOW_WAVE_CODE,build_far_cap,c00,"dot(ci, float2(39.35, 11.13))",43758.5,,"ci@941: float2 ci = floor(q2), cf = frac(q2);"
+944,BOW_WAVE_CODE,build_far_cap,c01,"dot(ci + float2(0, 1), float2(39.35, 11.13))",43758.5,,"ci@941: float2 ci = floor(q2), cf = frac(q2);"
+962,BOW_WAVE_CODE,build_far_cap,b00,"dot(bi, float2(27.17, 91.31))",43758.5,,"bi@960: float2 bi = floor(bq), bf = frac(bq);"
+963,BOW_WAVE_CODE,build_far_cap,b01,"dot(bi + float2(0, 1), float2(27.17, 91.31))",43758.5,,"bi@960: float2 bi = floor(bq), bf = frac(bq);"
+986,BOW_WAVE_CODE,build_far_cap,s00,"dot(si, float2(41.3, 289.1))",43758.5,,"si@984: float2 si = floor(sq), sf = frac(sq);"
+987,BOW_WAVE_CODE,build_far_cap,s01,"dot(si + float2(0, 1), float2(41.3, 289.1))",43758.5,,"si@984: float2 si = floor(sq), sf = frac(sq);"
+993,BOW_WAVE_CODE,build_far_cap,dh,"dot(dc, float2(12.9898, 78.233))",43758.5453,,"dc@992: float2 dc = floor(dq), df = frac(dq) - 0.5f;"
+1057,BOW_WAVE_CODE,build_terrain,hsh,"float2(dot(cell, float2(127.1, 311.7)), dot(cell, float2(269.5, 183.3)))",43758.5453,,cell@1056: float2 cell = floor(p.xy / 1.7);
+1072,BOW_WAVE_CODE,build_terrain,ang,"dot(blk, float2(41.3, 97.1))",43758.5,,blk@1071: float2 blk = floor(p.xy / 40.0);
+1150,BOW_WAVE_CODE,build_far_weed,a00,"dot(qi, float2(12.99, 78.23))",43758.5,,"qi@1148: float2 qi = floor(q), qf = frac(q);"
+1151,BOW_WAVE_CODE,build_far_weed,a01,"dot(qi + float2(0, 1), float2(12.99, 78.23))",43758.5,,"qi@1148: float2 qi = floor(q), qf = frac(q);"
+1162,BOW_WAVE_CODE,build_far_weed,gn,gi * 41.3,43758.5,,"gi@1160: float gi = floor(gs), gf = frac(gs);"
+1163,BOW_WAVE_CODE,build_far_weed,gn,floor(gs * 4.0) * 17.7,17.7,,gs@1159: float gs = (p.x + p.y) / 1.3;
+1234,BOAT_CODE,build_lens_distortion,wln,wli * 37.13,43758.5,,"wli@1232: float wlx = LP.x / 110.0, wli = floor(wlx), wlf = frac(wlx);"
+1245,BOAT_CODE,build_lens_distortion,h,"dot(cell, float2(12.9898, 78.233))",43758.5453,,cell@1244: float2 cell = floor(LP.xy / 0.9);
+1300,BOAT_CODE,build_lens_distortion,bl00,"dot(blqi, float2(12.99, 78.23))",43758.5,,"blqi@1299: float2 blq = LP.xz / 40.0 + LP.yy / 55.0, blqi = floor(blq), blqf = smoothstep(0.0, 1.0, frac(blq));"
+1301,BOAT_CODE,build_lens_distortion,bl01,"dot(blqi + float2(0, 1), float2(12.99, 78.23))",43758.5,,"blqi@1299: float2 blq = LP.xz / 40.0 + LP.yy / 55.0, blqi = floor(blq), blqf = smoothstep(0.0, 1.0, frac(blq));"
+1327,BOAT_CODE,build_lens_distortion,a00,"dot(qi, float2(12.99, 78.23))",43758.5,,"qi@1325: float2 qi = floor(q), qf = frac(q);"
+1328,BOAT_CODE,build_lens_distortion,a01,"dot(qi + float2(0, 1), float2(12.99, 78.23))",43758.5,,"qi@1325: float2 qi = floor(q), qf = frac(q);"
+1349,BOAT_CODE,build_lens_distortion,sc00,"dot(sqi, float2(12.99, 78.23))",43758.5,,"sqi@1347: float2 sq = LP.xy / 1.5 + float2(11.0, 0.0), sqi = floor(sq), sqf = frac(sq);"
+1350,BOAT_CODE,build_lens_distortion,sc01,"dot(sqi + float2(0, 1), float2(12.99, 78.23))",43758.5,,"sqi@1347: float2 sq = LP.xy / 1.5 + float2(11.0, 0.0), sqi = floor(sq), sqf = frac(sq);"
+1371,BOAT_CODE,build_lens_distortion,gwH,gwP * 12.9898f + 3.7f,43758.5453,,"gwP@1370: float gwP = floor((abs(LUV2.y) - LaidA.w) / max(LaidA.x, 1e-3f)) + (LUV2.y > 0.0f ? 50.0f : 0.0f);"
+1380,BOAT_CODE,build_lens_distortion,gwH,gwP * 12.9898f + 3.7f,43758.5453,,gwP@1379: float gwP = floor(g.y / 25.4);
+1404,BOAT_CODE,build_lens_distortion,rt,rqi * 12.9898 + 1.3,43758.5453,,"rqi@1402: float rq = rt * 0.31, rqi = floor(rq), rqf = smoothstep(0.0, 1.0, frac(rq));"
+1405,BOAT_CODE,build_lens_distortion,,rqi2 * 12.9898 + 1.3,43758.5453,,"rqi2@1403: float rq2 = rt * 1.7 + 5.0, rqi2 = floor(rq2), rqf2 = smoothstep(0.0, 1.0, frac(rq2));"
+1407,BOAT_CODE,build_lens_distortion,ryH,ryi * 78.233 + 1.7,43758.5453,,"ryi@1406: float ryi = floor(rt), ryf = frac(rt);"
+1440,BOAT_CODE,build_lens_distortion,wlN,"wlI * 12.99 + float3(0.0, 7.1, 14.2)",43758.5,,"wlI@1438: float3 wlI = floor(wlX), wlF = frac(wlX);"
+1455,BOAT_CODE,build_lens_distortion,wlBlot,"dot(wlQi, float2(12.99, 78.23))",43758.5,,"wlQi@1454: float2 wlQ = float2(LP.x / 14.0, zcm / 3.0), wlQi = floor(wlQ), wlQf = smoothstep(0.0, 1.0, frac(wlQ));"
+1456,BOAT_CODE,build_lens_distortion,,"dot(wlQi + float2(0, 1), float2(12.99, 78.23))",43758.5,,"wlQi@1454: float2 wlQ = float2(LP.x / 14.0, zcm / 3.0), wlQi = floor(wlQ), wlQf = smoothstep(0.0, 1.0, frac(wlQ));"
+1467,BOAT_CODE,build_lens_distortion,patchS,"dot(cellS, float2(41.3, 17.7))",4375.5,,cellS@1466: float2 cellS = floor(cs);
+1486,BOAT_CODE,build_lens_distortion,rwH,rwI * 91.7,437.5,,rwI@1485: float rwI = floor(rwX);
+1498,BOAT_CODE,build_lens_distortion,rwBlot,rwZi * 12.9,4375.5,,"rwZi@1497: float rwZq = zcm / 3.0 + rwI * 7.0, rwZi = floor(rwZq), rwZf = smoothstep(0.0, 1.0, frac(rwZq));"
+1508,BOAT_CODE,build_lens_distortion,rwM,"dot(rwQi, float2(27.1, 61.7))",4375.5,,"rwQi@1507: float2 rwQ = float2(LP.x, zcm) / 0.6, rwQi = floor(rwQ), rwQf = smoothstep(0.0, 1.0, frac(rwQ));"
+1509,BOAT_CODE,build_lens_distortion,,"dot(rwQi + float2(0, 1), float2(27.1, 61.7))",4375.5,,"rwQi@1507: float2 rwQ = float2(LP.x, zcm) / 0.6, rwQi = floor(rwQ), rwQf = smoothstep(0.0, 1.0, frac(rwQ));"
+1522,BOAT_CODE,build_lens_distortion,crust,floor(LP.x / 1.5) * 12.7,12.7,,
+1530,BOAT_CODE,build_lens_distortion,sh,floor(sx) * 57.31,57.31,,sx@1529: float sx = LP.x / 6.0 + LP.y / 37.0;
+1540,BOAT_CODE,build_lens_distortion,t00,"dot(ti, float2(12.99, 78.23))",43758.5,,"ti@1539: float2 ti = floor(tp), tf = smoothstep(0.0, 1.0, frac(tp));"
+1541,BOAT_CODE,build_lens_distortion,t01,"dot(ti + float2(0, 1), float2(12.99, 78.23))",43758.5,,"ti@1539: float2 ti = floor(tp), tf = smoothstep(0.0, 1.0, frac(tp));"
+1624,BOAT_CODE,build_lens_distortion,lh,"dot(float2(lidx, lidy), float2(12.9898f, 78.233f))",43758.5453,,lidx@1622: float lidx = lplank * ljp - 100.0f * lboard - 300.0f * lafter - 200.0f * lking + 500.0f * lstb * (1.0f - lking); | lidy@1623: float lidy = lplank * lseg + lboard * floor(lq / lcs) + lking * floor(lqk / lks);
+1645,BOAT_CODE,build_lens_distortion,hwN,"dot(hi, float2(27.1, 61.7))",4375.5,,"hi@1644: float2 hi = floor(hwQ), hf = smoothstep(0.0, 1.0, frac(hwQ));"
+1646,BOAT_CODE,build_lens_distortion,,"dot(hi + float2(0, 1), float2(27.1, 61.7))",4375.5,,"hi@1644: float2 hi = floor(hwQ), hf = smoothstep(0.0, 1.0, frac(hwQ));"
+1658,BOAT_CODE,build_lens_distortion,c000,"dot(mi, K)",43758.5,,"mi@1657: #define MET_VN3(S, K, OUT) { float3 mq = LP / (S), mi = floor(mq), mf = frac(mq); mf = mf * mf * (3.0 - 2.0 * mf); \"
+1659,BOAT_CODE,build_lens_distortion,c010,"dot(mi + float3(0, 1, 0), K)",43758.5,,"mi@1657: #define MET_VN3(S, K, OUT) { float3 mq = LP / (S), mi = floor(mq), mf = frac(mq); mf = mf * mf * (3.0 - 2.0 * mf); \"
+1660,BOAT_CODE,build_lens_distortion,c001,"dot(mi + float3(0, 0, 1), K)",43758.5,,"mi@1657: #define MET_VN3(S, K, OUT) { float3 mq = LP / (S), mi = floor(mq), mf = frac(mq); mf = mf * mf * (3.0 - 2.0 * mf); \"
+1661,BOAT_CODE,build_lens_distortion,c011,"dot(mi + float3(0, 1, 1), K)",43758.5,,"mi@1657: #define MET_VN3(S, K, OUT) { float3 mq = LP / (S), mi = floor(mq), mf = frac(mq); mf = mf * mf * (3.0 - 2.0 * mf); \"
+1709,BOAT_CODE,build_lens_distortion,cpN,"dot(cpI, float2(27.1, 61.7))",4375.5,,"cpI@1708: float2 cpI = floor(cpQ), cpF = smoothstep(0.0, 1.0, frac(cpQ));"
+1710,BOAT_CODE,build_lens_distortion,,"dot(cpI + float2(0, 1), float2(27.1, 61.7))",4375.5,,"cpI@1708: float2 cpI = floor(cpQ), cpF = smoothstep(0.0, 1.0, frac(cpQ));"
+1736,BOAT_CODE,build_lens_distortion,b00,"dot(qi, float2(12.99, 78.23))",43758.5,,"qi@1734: float2 qi = floor(q), qf = frac(q);"
+1737,BOAT_CODE,build_lens_distortion,b01,"dot(qi + float2(0, 1), float2(12.99, 78.23))",43758.5,,"qi@1734: float2 qi = floor(q), qf = frac(q);"
+1745,BOAT_CODE,build_lens_distortion,out_,"dot(wi_ + float2(3.1, 0), float2(12.99, 78.23))",43758.5,,"wi_@1744: #define WOOD_VN(q_, out_) { float2 wq_ = (q_), wi_ = floor(wq_), wf_ = frac(wq_); wf_ = wf_ * wf_ * (3.0 - 2.0 * wf_); \"
+1746,BOAT_CODE,build_lens_distortion,,"dot(wi_ + float2(3.1, 1), float2(12.99, 78.23))",43758.5,,"wi_@1744: #define WOOD_VN(q_, out_) { float2 wq_ = (q_), wi_ = floor(wq_), wf_ = frac(wq_); wf_ = wf_ * wf_ * (3.0 - 2.0 * wf_); \"
+1755,BOAT_CODE,build_lens_distortion,sh0,"dot(wdi + float2(9.7, 1.3), float2(12.99, 78.23))",43758.5,,"wdi@1754: float2 wdq = float2(LP.x / 4.0, LP.y / 0.4), wdi = floor(wdq);"
+1756,BOAT_CODE,build_lens_distortion,so,"dot(wdi + float2(2.2, 5.5), float2(12.99, 78.23))",43758.5,,"wdi@1754: float2 wdq = float2(LP.x / 4.0, LP.y / 0.4), wdi = floor(wdq);"
+1757,BOAT_CODE,build_lens_distortion,sr,"dot(wdi + float2(0.3, 8.8), float2(12.99, 78.23))",43758.5,,"wdi@1754: float2 wdq = float2(LP.x / 4.0, LP.y / 0.4), wdi = floor(wdq);"
+1836,BOAT_CODE,build_lens_distortion,milCell,"dot(floor(LP.xz / 0.6), float2(19.3, 47.9))",4375.5,,
+1849,BOAT_CODE,build_lens_distortion,hwF,"dot(fi, float2(41.3, 17.7))",4375.5,,"fi@1848: float2 fq = float2(hwP.x * 0.8 - hwP.y * 0.6, hwP.x * 0.6 + hwP.y * 0.8) / 0.5, fi = floor(fq), ff = smoothstep(0.0, 1.0, frac(fq));"
+1850,BOAT_CODE,build_lens_distortion,,"dot(fi + float2(0, 1), float2(41.3, 17.7))",4375.5,,"fi@1848: float2 fq = float2(hwP.x * 0.8 - hwP.y * 0.6, hwP.x * 0.6 + hwP.y * 0.8) / 0.5, fi = floor(fq), ff = smoothstep(0.0, 1.0, frac(fq));"
+1866,BOAT_CODE,build_lens_distortion,stSp,"dot(si, float2(63.7, 11.9))",4375.5,,"si@1865: float2 sq = float2(hwP.x * 0.6 - hwP.y * 0.8, hwP.x * 0.8 + hwP.y * 0.6) / 0.18, si = floor(sq), sf = smoothstep(0.0, 1.0, frac(sq));"
+1867,BOAT_CODE,build_lens_distortion,,"dot(si + float2(0, 1), float2(63.7, 11.9))",4375.5,,"si@1865: float2 sq = float2(hwP.x * 0.6 - hwP.y * 0.8, hwP.x * 0.8 + hwP.y * 0.6) / 0.18, si = floor(sq), sf = smoothstep(0.0, 1.0, frac(sq));"
+1904,BOAT_CODE,build_lens_distortion,ciN,"dot(ciI, float2(31.7, 57.1))",4375.5,,"ciI@1903: float2 ciQ = hwP / 4.0 + 2.3, ciI = floor(ciQ), ciF = smoothstep(0.0, 1.0, frac(ciQ));"
+1905,BOAT_CODE,build_lens_distortion,,"dot(ciI + float2(0, 1), float2(31.7, 57.1))",4375.5,,"ciI@1903: float2 ciQ = hwP / 4.0 + 2.3, ciI = floor(ciQ), ciF = smoothstep(0.0, 1.0, frac(ciQ));"
+1940,BOAT_CODE,build_lens_distortion,milCell,"dot(floor(LP.xz / 0.6), float2(19.3, 47.9))",4375.5,,
+1961,BOAT_CODE,build_lens_distortion,bpN,"dot(bpI, float2(31.7, 57.1))",4375.5,,"bpI@1960: float2 bpI = floor(bpQ), bpF = smoothstep(0.0, 1.0, frac(bpQ));"
+1962,BOAT_CODE,build_lens_distortion,,"dot(bpI + float2(0, 1), float2(31.7, 57.1))",4375.5,,"bpI@1960: float2 bpI = floor(bpQ), bpF = smoothstep(0.0, 1.0, frac(bpQ));"
+1979,BOAT_CODE,build_lens_distortion,bpH,"dot(floor(bpC), float2(17.9, 83.3))",43758.5,,"bpC@1978: float2 bpC = bpP / 1.5, bpCf = frac(bpC) - 0.5;"
+1990,BOAT_CODE,build_lens_distortion,bpM,"dot(floor(bpMc), float2(19.3, 47.9))",4375.5,,bpMc@1989: float2 bpMc = bpP / 0.15;
+2016,BOAT_CODE,build_lens_distortion,acN,"dot(acI, float2(23.3, 71.9))",4375.5,,"acI@2015: float2 acI = floor(acQ), acF = smoothstep(0.0, 1.0, frac(acQ));"
+2017,BOAT_CODE,build_lens_distortion,,"dot(acI + float2(0, 1), float2(23.3, 71.9))",4375.5,,"acI@2015: float2 acI = floor(acQ), acF = smoothstep(0.0, 1.0, frac(acQ));"
+2032,BOAT_CODE,build_lens_distortion,acZn,"dot(acZi, float2(53.1, 17.3))",4375.5,,"acZi@2031: float2 acZq = acP / 6.0, acZi = floor(acZq), acZf = smoothstep(0.0, 1.0, frac(acZq));"
+2033,BOAT_CODE,build_lens_distortion,,"dot(acZi + float2(0, 1), float2(53.1, 17.3))",4375.5,,"acZi@2031: float2 acZq = acP / 6.0, acZi = floor(acZq), acZf = smoothstep(0.0, 1.0, frac(acZq));"
+2045,BOAT_CODE,build_lens_distortion,acJ,"dot(acC, float2(12.7, 31.1))",43758.5,,"acC@2044: float2 acC = acVi + float2(acX, acY);"
+2063,BOAT_CODE,build_lens_distortion,acH,"dot(floor(acS), float2(17.9 + 3.0 * acL, 83.3))",43758.5,,"acL@2062: float2 acS = (acL == 0 ? acP : float2(acP.x * 0.6 - acP.y * 0.8, acP.x * 0.8 + acP.y * 0.6) + 0.6) / 1.2, acSf = frac(acS) - 0.5; | acS@2062: float2 acS = (acL == 0 ? acP : float2(acP.x * 0.6 - acP.y * 0.8, acP.x * 0.8 + acP.y * 0.6) + 0.6) / 1.2, acSf = frac(acS) - 0.5;"
+2076,BOAT_CODE,build_lens_distortion,acWh,"dot(floor(acWq), float2(41.3, 29.9))",43758.5,,"acWq@2075: float2 acWq = acP / 0.5, acWf = frac(acWq) - 0.5;"
+2085,BOAT_CODE,build_lens_distortion,acM,"dot(floor(acMc), float2(19.3, 47.9))",4375.5,,acMc@2084: float2 acMc = acP / 0.15;
+2108,BOAT_CODE,build_lens_distortion,rbN,"dot(rbI, float2(23.3, 71.9))",4375.5,,"rbI@2107: float2 rbI = floor(rbQ), rbF = smoothstep(0.0, 1.0, frac(rbQ));"
+2109,BOAT_CODE,build_lens_distortion,,"dot(rbI + float2(0, 1), float2(23.3, 71.9))",4375.5,,"rbI@2107: float2 rbI = floor(rbQ), rbF = smoothstep(0.0, 1.0, frac(rbQ));"
+2122,BOAT_CODE,build_lens_distortion,rbCh,"dot(floor(rbCq), float2(41.9, 13.7))",43758.5,,"rbCq@2121: float2 rbCq = rbP / float2(0.35, 0.9), rbCf = frac(rbCq) - 0.5;"
+2132,BOAT_CODE,build_lens_distortion,rbH,"dot(floor(rbS), float2(15.7, 77.3))",43758.5,,"rbS@2131: float2 rbS = rbP / float2(6.0, 0.35), rbSf = frac(rbS) - 0.5;"
+2144,BOAT_CODE,build_lens_distortion,rbM,"dot(floor(rbMc), float2(19.3, 47.9))",4375.5,,rbMc@2143: float2 rbMc = rbP / 0.15;
+2170,BOAT_CODE,build_lens_distortion,wbN,"dot(wbI, float2(29.3, 53.9))",4375.5,,"wbI@2169: float2 wbI = floor(wbQ), wbF = smoothstep(0.0, 1.0, frac(wbQ));"
+2171,BOAT_CODE,build_lens_distortion,,"dot(wbI + float2(0, 1), float2(29.3, 53.9))",4375.5,,"wbI@2169: float2 wbI = floor(wbQ), wbF = smoothstep(0.0, 1.0, frac(wbQ));"
+2191,BOAT_CODE,build_lens_distortion,wbM,"dot(floor(wbMc), float2(19.3, 47.9))",4375.5,,wbMc@2190: float2 wbMc = wbP / 0.2;
+2210,BOAT_CODE,build_lens_distortion,pwN,"dot(pwI, float2(23.3, 71.9))",4375.5,,"pwI@2209: float2 pwI = floor(pwQ), pwF = smoothstep(0.0, 1.0, frac(pwQ));"
+2211,BOAT_CODE,build_lens_distortion,,"dot(pwI + float2(0, 1), float2(23.3, 71.9))",4375.5,,"pwI@2209: float2 pwI = floor(pwQ), pwF = smoothstep(0.0, 1.0, frac(pwQ));"
+2219,BOAT_CODE,build_lens_distortion,rdN,"dot(rdI, float2(17.9, 43.3))",4375.5,,"rdI@2218: float2 rdQ = float2(hwP.x / 3.0, hwP.y / 80.0) + 1.9, rdI = floor(rdQ), rdF = smoothstep(0.0, 1.0, frac(rdQ));"
+2220,BOAT_CODE,build_lens_distortion,,"dot(rdI + float2(0, 1), float2(17.9, 43.3))",4375.5,,"rdI@2218: float2 rdQ = float2(hwP.x / 3.0, hwP.y / 80.0) + 1.9, rdI = floor(rdQ), rdF = smoothstep(0.0, 1.0, frac(rdQ));"
+2268,BOAT_CODE,build_lens_distortion,nsGh,"dot(floor(LP.xy / 0.09), float2(27.1, 61.7))",43758.5,,
+2270,BOAT_CODE,build_lens_distortion,nsMh,"dot(floor(LP.xy / 0.12), float2(19.3, 47.9))",43758.5,,
+2361,BOAT_CODE,build_lens_distortion,rh,"dot(rci, float2(41.7, 19.3))",43758.5,,"rci@2360: float2 rci = floor(rc), rcf = frac(rc) - 0.5;"
+2369,BOAT_CODE,build_lens_distortion,rbh,"dot(floor(rbq), float2(23.17, 61.3))",43758.5,,"rbq@2367: float2 rbq = (abs(n.z) > 0.7 ? LP.xy : float2(LP.x + LP.y, LP.z)) / 0.8;"
+2398,BOAT_CODE,build_lens_distortion,bh,"dot(bi, float2(17.31, 91.7))",43758.5,,"bi@2397: float2 bi = floor(bq), bf = frac(bq) - 0.5;"
+2403,BOAT_CODE,build_lens_distortion,dh,floor(dlane) * 37.7,37.7,,dlane@2402: float dlane = (LP.x + LP.y * 0.7) / 1.6;
+3064,SAIL_CODE,build_boat_library,panel,floor(alongLeech / pw) * 12.9898,12.9898,,"alongLeech@2978: float alongLeech = UV0.y * leechK + LeechLean * UV2.x / leechK; | pw@2979: float pw = max(PanelWidth, 0.2f);"
+3065,SAIL_CODE,build_boat_library,,(UV1.y > 0.74 ? 40.0 + floor(UV1.x * 7.0) : floor(UV0.y / pw)) * 12.9898,12.9898,,"pw@2979: float pw = max(PanelWidth, 0.2f);"
+3099,SAIL_CODE,build_boat_library,n00,"dot(gi, float2(127.1, 311.7))",43758.5,,gi@3096: float2 gi = floor(gp);
+3100,SAIL_CODE,build_boat_library,n10,"dot(gi + float2(1.0, 0.0), float2(127.1, 311.7))",43758.5,,gi@3096: float2 gi = floor(gp);
+3101,SAIL_CODE,build_boat_library,n01,"dot(gi + float2(0.0, 1.0), float2(127.1, 311.7))",43758.5,,gi@3096: float2 gi = floor(gp);
+3102,SAIL_CODE,build_boat_library,n11,"dot(gi + float2(1.0, 1.0), float2(127.1, 311.7))",43758.5,,gi@3096: float2 gi = floor(gp);
+3108,SAIL_CODE,build_boat_library,sr,"dot(floor(sp), float2(41.3, 289.1))",15731.7,,sp@3107: float2 sp = UV0 / 0.045;
+3132,SAIL_CODE,build_boat_library,b00,"dot(bi, float2(269.5, 183.3))",43758.5,,"bi@3130: float2 bi = floor(bq), bf = frac(bq);"
+3133,SAIL_CODE,build_boat_library,b01,"dot(bi + float2(0, 1), float2(269.5, 183.3))",43758.5,,"bi@3130: float2 bi = floor(bq), bf = frac(bq);"
+3142,SAIL_CODE,build_boat_library,fr,"dot(fi, float2(41.3, 289.1))",15731.7,,"fi@3141: float2 fq = UV0 / 0.012, fi = floor(fq);"
+3143,SAIL_CODE,build_boat_library,fj,"dot(fi, float2(12.7, 77.3))",43758.5,,"fi@3141: float2 fq = UV0 / 0.012, fi = floor(fq);"
+3148,SAIL_CODE,build_boat_library,c00,"dot(ci, float2(269.5, 183.3))",43758.5,,"ci@3146: float2 ci = floor(cq), cf = frac(cq);"
+3149,SAIL_CODE,build_boat_library,c01,"dot(ci + float2(0, 1), float2(269.5, 183.3))",43758.5,,"ci@3146: float2 ci = floor(cq), cf = frac(cq);"
+3155,SAIL_CODE,build_boat_library,th,"dot(ti, float2(17.3, 91.1))",43758.5,,"ti@3154: float2 tq = UV0 / float2(1.1, 0.9), ti = floor(tq), tf = frac(tq);"
+3332,SAIL_CODE,build_boat_library,jit,k * 91.7,4375.5,,k@3331: float k = floor(yk + 0.5);
+3347,SAIL_CODE,build_boat_library,amp,crk * 12.9898 + 4.1,43758.5453,,crk@3346: float crk = floor((ph + 3.14159265) / 6.2831853);
+3371,SAIL_CODE,build_boat_library,p00,"dot(qpi, float2(269.5, 183.3))",43758.5,,"qpi@3370: float2 qpi = floor(qp), qpf = frac(qp), spm = qpf * qpf * (3.0 - 2.0 * qpf);"
+3372,SAIL_CODE,build_boat_library,p01,"dot(qpi + float2(0, 1), float2(269.5, 183.3))",43758.5,,"qpi@3370: float2 qpi = floor(qp), qpf = frac(qp), spm = qpf * qpf * (3.0 - 2.0 * qpf);"
+3394,SAIL_CODE,build_boat_library,a00,"dot(qi, float2(127.1, 311.7))",43758.5,,"qi@3392: float2 qi = floor(q), qf = frac(q);"
+3395,SAIL_CODE,build_boat_library,a01,"dot(qi + float2(0, 1), float2(127.1, 311.7))",43758.5,,"qi@3392: float2 qi = floor(q), qf = frac(q);"
+3855,V4_SHADE,long_wave_terms,rnd,"dot(cellId, float2(12.9898, 78.233)) + layer",43758.5453,,cellId@3854: float2 cellId = floor(q); | layer@3851: for (int layer = 0; layer < 2; layer++)
+3870,V4_SHADE,long_wave_terms,sr,"dot(sId, float2(39.3468, 11.1351))",24634.6345,,sId@3869: float2 sId = floor(qs);
+3940,V4_SHADE,long_wave_terms,FX_H2,"float2(dot(fmod(c_, 289.0), float2(127.1, 311.7)), dot(fmod(c_, 289.0), float2(269.5, 183.3)))",43758.5453,yes,
+3993,V4_SHADE,long_wave_terms,WB_HASH,"dot(fmod(c_, 289.0), float2(127.1, 311.7))",43758.5453,yes,"c_@3944: float3 c_ = Texture2DSampleGrad(FoamTex, FoamTexSampler, uv_ + off_ - float2(fDrift * a_ / (tile_), 0.0), gx_, gy_).rgb; \"
+4140,V4_SHADE,long_wave_terms,FLK_H,"dot(fmod(c_, 289.0), float2(127.1, 311.7))",43758.5453,yes,"c_@3944: float3 c_ = Texture2DSampleGrad(FoamTex, FoamTexSampler, uv_ + off_ - float2(fDrift * a_ / (tile_), 0.0), gx_, gy_).rgb; \"
+4227,V4_SHADE,long_wave_terms,SLK_H,"dot(c, float2(12.9898, 78.233))",43758.5453,,
+4384,V4_SHADE,long_wave_terms,hsh,"dot(floor(Parameters.SvPosition.xy), float2(12.9898, 78.233))",43758.5453,,
+5178,CACHE_HEAD,build_cloud_layers,jit,"dot(floor(UV * float2(8192.0, 2048.0)) + CacheShadow.y * float2(7.13, 3.71), float2(12.9898, 78.233))",43758.5453,,
+5192,CACHE_HEAD,build_cloud_layers,jitB,"dot(floor(UV * jitGrid) + CacheShadow.y * float2(7.13, 3.71), float2(12.9898, 78.233))",43758.5453,,"jitGrid@5185: float2 jitGrid = float2(2048.0, 256.0);"
+5206,CACHE_HEAD,build_cloud_layers,h00,"dot(float2(c0, c.y) + s, float2(12.9898, 78.233))",43758.5453,,"c@5202: float2 c = floor(g), f = g - c; | c0@5204: float c0 = c.x - jitGrid.x * floor(c.x / jitGrid.x), c1 = c0 + 1.0; | s@5203: float2 s = CacheShadow.y * float2(7.13, 3.71);"
+5207,CACHE_HEAD,build_cloud_layers,h10,"dot(float2(c1, c.y) + s, float2(12.9898, 78.233))",43758.5453,,"c@5202: float2 c = floor(g), f = g - c; | c1@5204: float c0 = c.x - jitGrid.x * floor(c.x / jitGrid.x), c1 = c0 + 1.0; | s@5203: float2 s = CacheShadow.y * float2(7.13, 3.71);"
+5208,CACHE_HEAD,build_cloud_layers,h01,"dot(float2(c0, c.y + 1.0) + s, float2(12.9898, 78.233))",43758.5453,,"c@5202: float2 c = floor(g), f = g - c; | c0@5204: float c0 = c.x - jitGrid.x * floor(c.x / jitGrid.x), c1 = c0 + 1.0; | s@5203: float2 s = CacheShadow.y * float2(7.13, 3.71);"
+5209,CACHE_HEAD,build_cloud_layers,h11,"dot(float2(c1, c.y + 1.0) + s, float2(12.9898, 78.233))",43758.5453,,"c@5202: float2 c = floor(g), f = g - c; | c1@5204: float c0 = c.x - jitGrid.x * floor(c.x / jitGrid.x), c1 = c0 + 1.0; | s@5203: float2 s = CacheShadow.y * float2(7.13, 3.71);"
+5405,SKY_CODE,build_cloud_cache,h00,"dot(ci, float2(127.1, 311.7))",43758.5453,,"ci@5403: float2 ci = floor(q), cf = frac(q);"
+5406,SKY_CODE,build_cloud_cache,h10,"dot(ci + float2(1.0, 0.0), float2(127.1, 311.7))",43758.5453,,"ci@5403: float2 ci = floor(q), cf = frac(q);"
+5407,SKY_CODE,build_cloud_cache,h01,"dot(ci + float2(0.0, 1.0), float2(127.1, 311.7))",43758.5453,,"ci@5403: float2 ci = floor(q), cf = frac(q);"
+5408,SKY_CODE,build_cloud_cache,h11,"dot(ci + float2(1.0, 1.0), float2(127.1, 311.7))",43758.5453,,"ci@5403: float2 ci = floor(q), cf = frac(q);"
+5431,SKY_CODE,build_cloud_cache,h,"dot(cid, float2(127.1, 311.7))",43758.5453,,cid@5429: float2 cid = floor(g);
+5432,SKY_CODE,build_cloud_cache,h2,"dot(cid, float2(269.5, 183.3))",43758.5453,,cid@5429: float2 cid = floor(g);
+6052,TREE_LOOK,build_trees_materials,n,"dot(floor(p * 1.7), float3(12.9898, 78.233, 37.719))",43758.5453,,p@6051: float3 p = WP * 0.01;
+6115,TREE_LOOK,build_trees_materials,n,"dot(floor(UV * float2(24.0, 6.0)), float2(12.9898, 78.233))",43758.5453,,
+6138,WORLD_SURFACE_CODE,build_trees_materials,n,"dot(floor(uv * float2(7.0, 7.0)), float2(12.9898, 78.233))",43758.5453,,uv@6135: float2 uv = UV;
+6142,WORLD_SURFACE_CODE,build_trees_materials,h00,"dot(i0, float2(12.99, 78.23))",43758.5,,"i0@6141: float2 i0 = floor(p), f0 = smoothstep(0.0, 1.0, frac(p));"
+6143,WORLD_SURFACE_CODE,build_trees_materials,h01,"dot(i0 + float2(0, 1), float2(12.99, 78.23))",43758.5,,"i0@6141: float2 i0 = floor(p), f0 = smoothstep(0.0, 1.0, frac(p));"
+6151,WORLD_SURFACE_CODE,build_trees_materials,wh1,"dot(wcell, float2(12.9898, 78.233))",43758.5453,,wcell@6150: float2 wcell = floor(WP.xy / 400.0);
+6152,WORLD_SURFACE_CODE,build_trees_materials,wh2,"dot(wcell, float2(39.346, 11.135))",43758.5453,,wcell@6150: float2 wcell = floor(WP.xy / 400.0);
+6153,WORLD_SURFACE_CODE,build_trees_materials,wh3,"dot(wcell, float2(73.156, 52.235))",43758.5453,,wcell@6150: float2 wcell = floor(WP.xy / 400.0);
+6184,WORLD_SURFACE_CODE,build_trees_materials,b,board * 91.7,4375.5,,"board@6183: float board = floor(vb), fv = frac(vb);"
+6188,WORLD_SURFACE_CODE,build_trees_materials,pb,board * 91.7 + piece * 37.3,4375.5,,"board@6183: float board = floor(vb), fv = frac(vb); | piece@6187: float piece = floor(ux), fu = frac(ux);"
+6194,WORLD_SURFACE_CODE,build_trees_materials,g2,(fv + wob * 1.7) * 151.0 + pb * 5.0,151.0,,"fv@6183: float board = floor(vb), fv = frac(vb); | pb@6188: float pb = frac(sin(board * 91.7 + piece * 37.3) * 4375.5); | wob@6192: float wob = sin(uv.x * 1.3 + pb * 20.0) * 0.35 + sin(uv.x * 4.1 + pb * 7.0) * 0.08;"
+6198,WORLD_SURFACE_CODE,build_trees_materials,ck,floor(uv.x / 0.7 + pb * 5.0) * 17.1 + board * 3.3,17.1,,"board@6183: float board = floor(vb), fv = frac(vb); | pb@6188: float pb = frac(sin(board * 91.7 + piece * 37.3) * 4375.5); | uv@6135: float2 uv = UV;"
+6203,WORLD_SURFACE_CODE,build_trees_materials,kh,floor(kq.x) * 61.7 + board * 12.9,61.7,,"board@6183: float board = floor(vb), fv = frac(vb); | kq@6202: float2 kq = float2(uv.x / 0.55, fv);"
+6211,WORLD_SURFACE_CODE,build_trees_materials,sh,jIdx * 27.7,4375.5,,"jIdx@6210: float jIdx = floor(uv.x / 0.4) + board * 7.0 + step(fv, 0.45) * 3.0;"
+6222,WORLD_SURFACE_CODE,build_trees_materials,cl,"dot(cqi, float2(41.3, 17.7))",43758.5,,"cqi@6221: float2 cqi = floor(cq), cqf = smoothstep(0.0, 1.0, frac(cq));"
+6223,WORLD_SURFACE_CODE,build_trees_materials,,"dot(cqi + float2(0, 1), float2(41.3, 17.7))",43758.5,,"cqi@6221: float2 cqi = floor(cq), cqf = smoothstep(0.0, 1.0, frac(cq));"
+6232,WORLD_SURFACE_CODE,build_trees_materials,mh,"dot(floor(mq), float2(12.99, 78.23))",43758.5,,mq@6231: float2 mq = uv / 0.009;
+6240,WORLD_SURFACE_CODE,build_trees_materials,dh,"dot(floor(dq), float2(39.3, 11.1))",43758.5,,dq@6239: float2 dq = uv / 0.3;
+6263,WORLD_SURFACE_CODE,build_trees_materials,colH,floor(a / 0.9 + 0.5) * 7.3 + floor(WP.x * 0.005) * 1.7 + floor(WP.y * 0.005) * 3.1,7.3,,"a@6262: float a = uv.x, z = WP.z * 0.01;"
+6265,WORLD_SURFACE_CODE,build_trees_materials,grain,(a + wob) * 140.0 + colH * 9.0 + 2.0 * sin(z * 3.1 + a * 20.0),140.0,,"a@6262: float a = uv.x, z = WP.z * 0.01; | colH@6263: float colH = frac(sin(floor(a / 0.9 + 0.5) * 7.3 + floor(WP.x * 0.005) * 1.7 + floor(WP.y * 0.005) * 3.1) * 4375.5); | wob@6264: float wob = sin(z * 0.9 + colH * 20.0) * 0.04; | z@6262: float a = uv.x, z = WP.z * 0.01;"
+6290,WORLD_SURFACE_CODE,build_trees_materials,bq,"dot(floor(bc), float2(12.99, 78.23))",43758.5,,"bc@6289: float2 bc = float2(a, z) / 0.06;"
+6299,WORLD_SURFACE_CODE,build_trees_materials,bump,(a + wob) * 140.0,140.0,,"a@6262: float a = uv.x, z = WP.z * 0.01; | wob@6264: float wob = sin(z * 0.9 + colH * 20.0) * 0.04;"
+6311,WORLD_SURFACE_CODE,build_trees_materials,fn,"dot(fqi, float2(27.1, 61.7))",43758.5,,"fqi@6310: float2 fqi = floor(fq), fqf = smoothstep(0.0, 1.0, frac(fq));"
+6312,WORLD_SURFACE_CODE,build_trees_materials,,"dot(fqi + float2(0, 1), float2(27.1, 61.7))",43758.5,,"fqi@6310: float2 fqi = floor(fq), fqf = smoothstep(0.0, 1.0, frac(fq));"
+6319,WORLD_SURFACE_CODE,build_trees_materials,sh,sRow * 71.3 + sCell * 13.7,4375.5,,sCell@6318: float sCell = floor(uv.x / 0.45 + frac(sRow * 0.37)); | sRow@6317: float sRow = floor(uv.y / 0.025);
+6326,WORLD_SURFACE_CODE,build_trees_materials,fz,"dot(floor(uv / 0.015), float2(12.99, 78.23))",43758.5,,uv@6135: float2 uv = UV;
+6342,WORLD_SURFACE_CODE,build_trees_materials,hl,lane * 41.3,4375.5,,lane@6341: float lane = floor(uv.x / 0.09);
+6355,WORLD_SURFACE_CODE,build_trees_materials,b,row * 31.1 + floor(uv.x / 0.33) * 17.3,17.3,,row@6353: float row = floor(uv.y / 0.14); | uv@6135: float2 uv = UV;
+6381,WORLD_SURFACE_CODE,build_trees_materials,a00,"dot(ia, float2(12.99, 78.23))",43758.5,,"ia@6378: float2 ia = floor(ra), ib = floor(rb), ic = floor(rc);"
+6382,WORLD_SURFACE_CODE,build_trees_materials,a01,"dot(ia + float2(0, 1), float2(12.99, 78.23))",43758.5,,"ia@6378: float2 ia = floor(ra), ib = floor(rb), ic = floor(rc);"
+6383,WORLD_SURFACE_CODE,build_trees_materials,b00,"dot(ib, float2(39.35, 11.13))",43758.5,,"ib@6378: float2 ia = floor(ra), ib = floor(rb), ic = floor(rc);"
+6384,WORLD_SURFACE_CODE,build_trees_materials,b01,"dot(ib + float2(0, 1), float2(39.35, 11.13))",43758.5,,"ib@6378: float2 ia = floor(ra), ib = floor(rb), ic = floor(rc);"
+6385,WORLD_SURFACE_CODE,build_trees_materials,c00,"dot(ic, float2(73.16, 52.24))",43758.5,,"ic@6378: float2 ia = floor(ra), ib = floor(rb), ic = floor(rc);"
+6386,WORLD_SURFACE_CODE,build_trees_materials,c01,"dot(ic + float2(0, 1), float2(73.16, 52.24))",43758.5,,"ic@6378: float2 ia = floor(ra), ib = floor(rb), ic = floor(rc);"
+6422,WORLD_SURFACE_CODE,build_trees_materials,s00,"dot(si, float2(27.6, 61.3))",43758.5,,"si@6421: float2 si = floor(sh), sf = frac(sh), ss = sf * sf * (3.0 - 2.0 * sf);"
+6423,WORLD_SURFACE_CODE,build_trees_materials,s01,"dot(si + float2(0, 1), float2(27.6, 61.3))",43758.5,,"si@6421: float2 si = floor(sh), sf = frac(sh), ss = sf * sf * (3.0 - 2.0 * sf);"
+6445,WORLD_SURFACE_CODE,build_trees_materials,streak,floor(uv.x * 3.0) * 91.3,91.3,,uv@6135: float2 uv = UV;
+6485,WORLD_SURFACE_CODE,build_trees_materials,hl,lane * 57.31,4375.5,,lane@6484: float lane = floor(uv.x * 2.5);
+6526,WORLD_SURFACE_CODE,build_trees_materials,wsN0,"dot(wqi, float2(53.3, 19.1))",43758.5,,"wqi@6525: float2 wq = uv / 0.08, wqi = floor(wq), wqf = smoothstep(0.0, 1.0, frac(wq));"
+6527,WORLD_SURFACE_CODE,build_trees_materials,,"dot(wqi + float2(0, 1), float2(53.3, 19.1))",43758.5,,"wqi@6525: float2 wq = uv / 0.08, wqi = floor(wq), wqf = smoothstep(0.0, 1.0, frac(wq));"
+6529,WORLD_SURFACE_CODE,build_trees_materials,wsN1,"dot(wqi, float2(27.1, 61.7))",43758.5,,"wqi@6525: float2 wq = uv / 0.08, wqi = floor(wq), wqf = smoothstep(0.0, 1.0, frac(wq));"
+6530,WORLD_SURFACE_CODE,build_trees_materials,,"dot(wqi + float2(0, 1), float2(27.1, 61.7))",43758.5,,"wqi@6525: float2 wq = uv / 0.08, wqi = floor(wq), wqf = smoothstep(0.0, 1.0, frac(wq));"
+6532,WORLD_SURFACE_CODE,build_trees_materials,wsN2,"dot(wqi, float2(41.3, 17.7))",43758.5,,"wqi@6525: float2 wq = uv / 0.08, wqi = floor(wq), wqf = smoothstep(0.0, 1.0, frac(wq));"
+6533,WORLD_SURFACE_CODE,build_trees_materials,,"dot(wqi + float2(0, 1), float2(41.3, 17.7))",43758.5,,"wqi@6525: float2 wq = uv / 0.08, wqi = floor(wq), wqf = smoothstep(0.0, 1.0, frac(wq));"
+6554,WORLD_SURFACE_CODE,build_trees_materials,wsH,wsLane * 91.7,4375.5,,wsLane@6553: float wsLane = floor(uv.x * 1.5);
+6574,WORLD_SURFACE_CODE,build_trees_materials,hl,lane * 91.7,4375.5,,lane@6573: float lane = floor(uv.x * 0.9);
+6585,WORLD_SURFACE_CODE,build_trees_materials,band,floor(uv.x * 0.12) * 12.1,12.1,,
+6611,WORLD_SURFACE_CODE,build_trees_materials,o,"float2(dot(g, float2(127.1, 311.7)), dot(g, float2(269.5, 183.3)))",43758.5,,"g@6610: float2 g = cell + float2(i, j);"
+6628,WORLD_SURFACE_CODE,build_trees_materials,lit,floor(uv.x / 2.4) * 37.7,37.7,,
+6821,NAVAID_CODE,build_vehicle_paint,h,lane * 91.7 + 3.1,4375.5,,lane@6820: float lane = floor(UV.x * 5.0);
+6882,HOUSE_WALL_CODE,build_navaid_paint,b,"row * 17.1 + floor(u / 0.22 + 0.5 * fmod(row, 2.0)) * 31.7",31.7,yes,"row@6879: float row = floor(v / 0.075); | u@6868: float u = dot(WP.xy, t) / 100.0;"
+6893,HOUSE_WALL_CODE,build_navaid_paint,c,"dot(floor(float2(u, v) * 3.0), float2(12.9, 78.2))",3.0,,"u@6868: float u = dot(WP.xy, t) / 100.0; | v@6875: float v = WP.z / 100.0 - G;"
+6902,HOUSE_WALL_CODE,build_navaid_paint,lit,floor(u / 3.2 + seed) * 37.7 + floor(v / 2.9) * 11.3 + seed * 91.0,37.7,,"seed@6870: float pat = D1.x, height = D1.y, seed = D1.z; | u@6868: float u = dot(WP.xy, t) / 100.0; | v@6875: float v = WP.z / 100.0 - G;"
+6923,HOUSE_ROOF_CODE,build_navaid_paint,b,row * 31.1 + tab * 17.3,4375.5,,"row@6921: float row = floor(v / 0.14); | tab@6922: float tab = floor(u / 0.33 + 0.5 * fmod(row, 2.0));"
+6981,HOUSE_KIT_WALL_CODE,build_house_materials,b,"row * 17.1 + floor(u / 0.22 + 0.5 * fmod(row, 2.0)) * 31.7",31.7,yes,"row@6978: float row = floor(v / 0.075); | u@6971: float u = UV.x, v = UV.y;"
+6997,HOUSE_KIT_WALL_CODE,build_house_materials,c,"dot(g, float2(12.9, 78.2))",43758.5,,"g@6996: float2 g = floor(float2(u, v) * 3.0);"
+7010,HOUSE_KIT_WALL_CODE,build_house_materials,blind,floor(u / 0.9) * 13.7 + floor(v / 1.5) * 7.9 + WP.x * 0.0001,13.7,,"u@6971: float u = UV.x, v = UV.y; | v@6971: float u = UV.x, v = UV.y;"
+7015,HOUSE_KIT_WALL_CODE,build_house_materials,lit,"dot(floor(WP.xy / 150.0), float2(37.7, 11.3)) + floor(WP.z / 290.0) * 7.1",7.1,,z@6817: float z = LP.z / 100.0;
+7045,HOUSE_KIT_WALL_CODE,build_house_materials,lit,floor(u / 3.2 + seed) * 37.7 + floor(v / 2.9) * 11.3 + seed * 91.0,37.7,,"seed@6972: float eave = Tag.x, seed = frac(Tag.y), painted = step(1.5, Tag.y); | u@6971: float u = UV.x, v = UV.y; | v@6971: float u = UV.x, v = UV.y;"
+7071,HOUSE_KIT_ROOF_CODE,build_house_materials,b,row * 31.1 + tab * 17.3 + Tag.x * 91.0,4375.5,,"row@7069: float row = floor(v / 0.14); | tab@7070: float tab = floor(u / 0.33 + 0.5 * fmod(row, 2.0));"
+7074,HOUSE_KIT_ROOF_CODE,build_house_materials,c,floor(u / 3.0) * 12.7 + Tag.x * 47.0,12.7,,"u@7064: float u = UV.x, v = UV.y;   // along the eave, up the slope (m)"
+7077,HOUSE_KIT_ROOF_CODE,build_house_materials,c,"dot(floor(float2(u, v) * 40.0), float2(12.9, 78.2))",40.0,,"u@7064: float u = UV.x, v = UV.y;   // along the eave, up the slope (m) | v@7064: float u = UV.x, v = UV.y;   // along the eave, up the slope (m)"
+7078,HOUSE_KIT_ROOF_CODE,build_house_materials,lane,floor(u / 0.7) * 41.3 + Tag.x * 13.0,41.3,,"u@7064: float u = UV.x, v = UV.y;   // along the eave, up the slope (m)"
+7082,HOUSE_KIT_ROOF_CODE,build_house_materials,patch,floor(u / 1.0) * 7.7 + floor(v / 0.7) * 19.3 + Tag.x * 3.0,7.7,,"u@7064: float u = UV.x, v = UV.y;   // along the eave, up the slope (m) | v@7064: float u = UV.x, v = UV.y;   // along the eave, up the slope (m)"
+7089,HOUSE_KIT_ROOF_CODE,build_house_materials,c,"dot(g, float2(12.9, 78.2))",43758.5,,"g@7088: float2 g = floor(float2(u, v) * 2.0);"
+7363,FABRIC_CODE,write_stamp,out_,"dot(fi_, float2(27.1, 61.7))",4375.5,,"fi_@7362: #define FW_VN(q_, out_) { float2 fq_ = (q_), fi_ = floor(fq_), ff_ = frac(fq_); ff_ = ff_ * ff_ * (3.0 - 2.0 * ff_); \"
+7364,FABRIC_CODE,write_stamp,,"dot(fi_ + float2(0, 1), float2(27.1, 61.7))",4375.5,,"fi_@7362: #define FW_VN(q_, out_) { float2 fq_ = (q_), fi_ = floor(fq_), ff_ = frac(fq_); ff_ = ff_ * ff_ * (3.0 - 2.0 * ff_); \"
+7388,FABRIC_CODE,write_stamp,fwPh,"dot(floor(fwPc), float2(17.9, 83.3))",43758.5,,fwPc@7387: float2 fwPc = fwP / 0.12;
+7406,FABRIC_CODE,write_stamp,fwMh,"dot(floor(fwMc), float2(19.3, 47.9))",4375.5,,fwMc@7405: float2 fwMc = fwP / 0.18;
