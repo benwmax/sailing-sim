@@ -812,11 +812,17 @@ return normalize(lerp(V, float3(V.xy * 0.4, 1.0), saturate(UpNormal)));""", list
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
 
-FAR_CAP_CODE = r"""
-// docs/water-sinehash: the water's hashes are Hoskins' hash12 ("Hash without Sine"). A sine hash fed hundreds of thousands of
+# docs/water-sinehash: the one hash the water-surface materials share (each custom node is its own HLSL function, so each
+# prepends it): Hoskins' hash12 ("Hash without Sine"). Sine hashes fed hundreds of thousands of radians lost their range
+# reduction on the PC's GPU and drew straight-edged foam planes.
+HASH12_HLSL = """// docs/water-sinehash: the water's hashes are Hoskins' hash12 ("Hash without Sine"). A sine hash fed hundreds of thousands of
 // radians lost its range reduction on the PC's GPU and drew straight-edged foam planes; this one keeps to frac and multiplies.
-#define FCHASH12(p3_) frac(((p3_).x + (p3_).y + 2.0 * dot(p3_, (p3_).yzx + 33.33)) * ((p3_).z + dot(p3_, (p3_).yzx + 33.33)))
-#define FCHASH(c_) FCHASH12(frac(float3((c_).xyx) * 0.1031))
+#define WHASH12(p3_) frac(((p3_).x + (p3_).y + 2.0 * dot(p3_, (p3_).yzx + 33.33)) * ((p3_).z + dot(p3_, (p3_).yzx + 33.33)))
+#define WHASH(c_) WHASH12(frac(float3((c_).xyx) * 0.1031))
+"""
+
+
+FAR_CAP_CODE = HASH12_HLSL + r"""
 // docs/far-cap-sprites/ (far-caps option B): a far whitecap standing on the water, an upright quad turned to the camera.
 // The instance's pivot is its slot (AWaterSurface::UpdateFarCaps), lifted to the crests (Lift: 0.6 Hs, cm); each 4 s life it hops a few metres (a hash of its seed
 // and the life) and lives with the tile's probability (ProbA/ProbB, fixed at the life's start), rising and falling as 1.6 sin clamped at 1 (mean 0.7937),
@@ -825,9 +831,9 @@ FAR_CAP_CODE = r"""
 float ep = Time / 4.0 + Seed * 7.13;
 float age = frac(ep);
 float n = floor(ep);
-float h1 = FCHASH(float2(Seed * 91.7, n));
-float h2 = FCHASH(float2(Seed * 37.3, n + 3.1));
-float h3 = FCHASH(float2(Seed * 53.9, n + 7.7));
+float h1 = WHASH(float2(Seed * 91.7, n));
+float h2 = WHASH(float2(Seed * 37.3, n + 3.1));
+float h3 = WHASH(float2(Seed * 53.9, n + 7.7));
 float3 P = Pivot + float3((h2 - 0.5) * 1200.0, (h3 - 0.5) * 1200.0, Lift - 45.0);   // (the pivot stands 45 cm up: AWaterSurface::UpdateFarCaps)
 // Storm water step 1: it drifts downwind at 2 m/s through its life with the waves (MPC_World.Wind: the way it blows), as
 // M_WaterV4's flecks do.
@@ -897,12 +903,8 @@ return saturate(Live) * saturate(1.0 - x * x) * sqrt(saturate(1.0 - (y / hk) * (
     # Storm water step 1: each cap its own brightness (0.55-1, a hash of its seed and life, as M_WaterV4's flecks), dimming
     # as it ages through its life (to 60% at the end): one even white across a band of caps read as floes of ice. The cover
     # (the dither) is untouched: AWaterSurface's tiles still carry Monahan's.
-    color = custom(mat, """// docs/water-sinehash: the water's hashes are Hoskins' hash12 ("Hash without Sine"). A sine hash fed hundreds of thousands of
-// radians lost its range reduction on the PC's GPU and drew straight-edged foam planes; this one keeps to frac and multiplies.
-#define FCHASH12(p3_) frac(((p3_).x + (p3_).y + 2.0 * dot(p3_, (p3_).yzx + 33.33)) * ((p3_).z + dot(p3_, (p3_).yzx + 33.33)))
-#define FCHASH(c_) FCHASH12(frac(float3((c_).xyx) * 0.1031))
-float ep = Time / 4.0 + Seed * 7.13;
-float br = 0.55 + 0.45 * FCHASH(float2(Seed * 17.9, floor(ep) + 5.3));
+    color = custom(mat, HASH12_HLSL + """float ep = Time / 4.0 + Seed * 7.13;
+float br = 0.55 + 0.45 * WHASH(float2(Seed * 17.9, floor(ep) + 5.3));
 // docs/blow-sea/: in a blow (StormWater, AWaterSurface) the caps keep more of their white, as M_WaterV4's do (0.6 of the shortfall).
 br = lerp(br, 1.0 - 0.6 * (1.0 - br), StormWater);
 return float3(0.85, 0.88, 0.9) * br * (1.0 - 0.4 * frac(ep));""", ["Seed", "Time", "StormWater"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -300, 0)
@@ -928,11 +930,7 @@ return float3(0.85, 0.88, 0.9) * br * (1.0 - 0.4 * frac(ep));""", ["Seed", "Time
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
 
-BOW_WAVE_CODE = r"""
-// docs/water-sinehash: the water's hashes are Hoskins' hash12 ("Hash without Sine"). A sine hash fed hundreds of thousands of
-// radians lost its range reduction on the PC's GPU and drew straight-edged foam planes; this one keeps to frac and multiplies.
-#define BWHASH12(p3_) frac(((p3_).x + (p3_).y + 2.0 * dot(p3_, (p3_).yzx + 33.33)) * ((p3_).z + dot(p3_, (p3_).yzx + 33.33)))
-#define BWHASH(c_) BWHASH12(frac(float3((c_).xyx) * 0.1031))
+BOW_WAVE_CODE = HASH12_HLSL + r"""
 // Spray hull (docs/spray-hull): the bow wave's curl (ASailboatPawn::UpdateBowWave). UV: x across the sheet (0 at the hull,
 // 1 out on the sea), y along the bow (0 at the stem). Vertex colour: R the lip (speed), G the crest's rise, B Ultra's detail, A the fade.
 // Green-dark water thinning out to nothing where it meets the sea, a white crest along the shoulder and the lip, broken
@@ -941,8 +939,8 @@ float u = UV.x, t = UV.y;
 float2 q = WP.xy / 9.0 + float2(Time * 0.7, 0.0);
 float2 qi = floor(q), qf = frac(q);
 qf = qf * qf * (3.0 - 2.0 * qf);
-float h00 = BWHASH(qi + float2(12.99, 78.23)), h10 = BWHASH(qi + float2(1, 0) + float2(12.99, 78.23));
-float h01 = BWHASH(qi + float2(0, 1) + float2(12.99, 78.23)), h11 = BWHASH(qi + float2(1, 1) + float2(12.99, 78.23));
+float h00 = WHASH(qi + float2(12.99, 78.23)), h10 = WHASH(qi + float2(1, 0) + float2(12.99, 78.23));
+float h01 = WHASH(qi + float2(0, 1) + float2(12.99, 78.23)), h11 = WHASH(qi + float2(1, 1) + float2(12.99, 78.23));
 float nz = lerp(lerp(h00, h10, qf.x), lerp(h01, h11, qf.x), qf.y);
 // bow-curl-crest: the crest line where the sheet tops over (just off the hull) is a bright white lip of torn foam, broken
 // up by the noise and thicker at speed; the sheet below it stays a clear film. Typed literals throughout (Metal's
@@ -952,8 +950,8 @@ float nz = lerp(lerp(h00, h10, qf.x), lerp(h01, h11, qf.x), qf.y);
 float2 q2 = WP.xy / 34.0 + float2(Time * 0.45, 3.7);
 float2 ci = floor(q2), cf = frac(q2);
 cf = cf * cf * (3.0f - 2.0f * cf);
-float c00 = BWHASH(ci + float2(39.35, 11.13)), c10 = BWHASH(ci + float2(1, 0) + float2(39.35, 11.13));
-float c01 = BWHASH(ci + float2(0, 1) + float2(39.35, 11.13)), c11 = BWHASH(ci + float2(1, 1) + float2(39.35, 11.13));
+float c00 = WHASH(ci + float2(39.35, 11.13)), c10 = WHASH(ci + float2(1, 0) + float2(39.35, 11.13));
+float c01 = WHASH(ci + float2(0, 1) + float2(39.35, 11.13)), c11 = WHASH(ci + float2(1, 1) + float2(39.35, 11.13));
 float nc = lerp(lerp(c00, c10, cf.x), lerp(c01, c11, cf.x), cf.y);
 float clump = smoothstep(0.45f, 0.85f, nc);
 float gap = smoothstep(0.18f, 0.42f, nc + 0.25f * (nz - 0.5f));
@@ -971,8 +969,8 @@ float brk = Breaking * smoothstep(0.1f, 0.6f, VC.r);
 float2 bq = float2(u * 16.0f, t * 9.0f - Time * 5.0f);
 float2 bi = floor(bq), bf = frac(bq);
 bf = bf * bf * (3.0f - 2.0f * bf);
-float b00 = BWHASH(bi + float2(27.17, 91.31)), b10 = BWHASH(bi + float2(1, 0) + float2(27.17, 91.31));
-float b01 = BWHASH(bi + float2(0, 1) + float2(27.17, 91.31)), b11 = BWHASH(bi + float2(1, 1) + float2(27.17, 91.31));
+float b00 = WHASH(bi + float2(27.17, 91.31)), b10 = WHASH(bi + float2(1, 0) + float2(27.17, 91.31));
+float b01 = WHASH(bi + float2(0, 1) + float2(27.17, 91.31)), b11 = WHASH(bi + float2(1, 1) + float2(27.17, 91.31));
 float nb = lerp(lerp(b00, b10, bf.x), lerp(b01, b11, bf.x), bf.y);
 gap = lerp(gap, 0.65f + 0.35f * gap, brk);
 float rise = lerp(VC.g, saturate(VC.g * 2.2f), brk);
@@ -995,14 +993,14 @@ fres = saturate(fres * (1.0f + 1.5f * crest));
     float2 sq = float2(u * 30.0f, t * 3.0f - Time * 2.5f);
     float2 si = floor(sq), sf = frac(sq);
     sf = sf * sf * (3.0f - 2.0f * sf);
-    float s00 = BWHASH(si + float2(41.3, 289.1)), s10 = BWHASH(si + float2(1, 0) + float2(41.3, 289.1));
-    float s01 = BWHASH(si + float2(0, 1) + float2(41.3, 289.1)), s11 = BWHASH(si + float2(1, 1) + float2(41.3, 289.1));
+    float s00 = WHASH(si + float2(41.3, 289.1)), s10 = WHASH(si + float2(1, 0) + float2(41.3, 289.1));
+    float s01 = WHASH(si + float2(0, 1) + float2(41.3, 289.1)), s11 = WHASH(si + float2(1, 1) + float2(41.3, 289.1));
     float ns = lerp(lerp(s00, s10, sf.x), lerp(s01, s11, sf.x), sf.y);
     float streak = smoothstep(0.4f, 0.8f, ns);
     foam = saturate(foam * lerp(0.25f, 1.35f, streak));
     float2 dq = float2(u * 80.0f, t * 20.0f - Time * 7.0f);
     float2 dc = floor(dq), df = frac(dq) - 0.5f;
-    float dh = BWHASH(dc + float2(12.9898, 78.233));
+    float dh = WHASH(dc + float2(12.9898, 78.233));
     float fleck = saturate((0.16f - length(df - 0.3f * (float2(frac(dh * 7.31f), frac(dh * 3.17f)) - 0.5f))) * 14.0f) * step(0.72f, dh);
     float outboard = smoothstep(0.12f, 0.22f, u) * (1.0f - smoothstep(0.3f, 0.5f, u)) * VC.g * (0.3f + 0.7f * VC.r);
     foam = max(foam, fleck * outboard);
@@ -3687,12 +3685,8 @@ return float3(d.x * 100.0, d.y * 100.0, (h + ho - hin) * 100.0);
 # T_FoamLace's channel means (Tools/water/make_foam_texture.py prints them; each matches the sine pattern it replaced).
 FOAM_MEAN = "float3(0.2498, 0.1249, 0.2500)"
 
-V4_SHADE = """
+V4_SHADE = HASH12_HLSL + """
 FoamTone = 1.0;
-// docs/water-sinehash: the water's hashes are Hoskins' hash12 ("Hash without Sine"). A sine hash fed hundreds of thousands of
-// radians lost its range reduction on the PC's GPU and drew straight-edged foam planes; this one keeps to frac and multiplies.
-#define WHASH12(p3_) frac(((p3_).x + (p3_).y + 2.0 * dot(p3_, (p3_).yzx + 33.33)) * ((p3_).z + dot(p3_, (p3_).yzx + 33.33)))
-#define WHASH(c_) WHASH12(frac(float3((c_).xyx) * 0.1031))
 float3 p = P * 0.01;
 float3 cam = Cam * 0.01;
 float dist = distance(p.xy, cam.xy);
