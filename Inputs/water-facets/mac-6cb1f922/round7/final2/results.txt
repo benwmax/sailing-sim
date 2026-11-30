@@ -1,0 +1,5 @@
+variant f60g applied
+materials exit 0 built 1
+shots done 15:34:10
+wt-code restored: 0 changed files
+compares made
