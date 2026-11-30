@@ -1,0 +1,28 @@
+head 6cb1f922 13:11:46
+build ok
+shot default ok
+shot medium ok
+shot low ok
+variant rough008 applied
+materials rough008 exit 0 built 1
+shot rough008 ok
+variant flatdetail applied
+materials flatdetail exit 0 built 1
+shot flatdetail ok
+variant nolean applied
+materials nolean exit 0 built 1
+shot nolean ok
+variant windmean applied
+materials windmean exit 0 built 1
+shot windmean ok
+variant noglitter applied
+materials noglitter exit 0 built 1
+shot noglitter ok
+variant nospec applied
+materials nospec exit 0 built 1
+shot nospec ok
+variant foamfix applied
+materials foamfix exit 0 built 1
+shot foamfix ok
+wt-code restored: 0 changed files
+stills made: 48
