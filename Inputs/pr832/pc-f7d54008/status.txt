@@ -1,0 +1,20 @@
+2026-11-29 23:05:00 MOTH2 worktree at f7d54008 on pc/moth-f7d54008 (tip f7d54008); D: 816 GB free
+2026-11-29 23:05:02 moth2 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-11-29 23:05:38 make-moth exit 0
+2026-11-29 23:05:38   | MothGame:   SM_Moth_Hull          94,058  twin 11,436  switch 0.0082
+2026-11-29 23:05:38   | MothGame:   SM_Moth_Rudder         9,264  twin    726  switch 0.0127
+2026-11-29 23:05:39   | old BOUNDS SM_Moth_Rudder.fbx x -0.075..1.875 y -0.088..0.934 z -1.403..0.591
+2026-11-29 23:05:39   | old BOUNDS SM_Moth_Hull.fbx x -2.144..1.899 y -1.128..1.128 z -1.262..0.523
+2026-11-29 23:05:40   | new BOUNDS SM_Moth_Rudder.fbx x -0.075..1.875 y -0.030..0.934 z -1.403..0.591
+2026-11-29 23:05:40   | new BOUNDS SM_Moth_Hull.fbx x -2.144..1.899 y -1.128..1.128 z -1.262..0.523
+2026-11-29 23:05:40 Content/Boats/Moth git: 18 changed
+2026-11-29 23:18:42 moth2 SailingSim.Visual : 111 tests, succeeded 108, with warnings 3, failed 0, not run 0; 13 min
+2026-11-29 23:36:53 moth2 SailingSim.Fleet : 19 tests, succeeded 11, with warnings 8, failed 0, not run 0; 18 min
+2026-11-29 23:37:54 moth2 package Packaged\Windows-pr832-f7d54008-moth; D: 810 GB free
+2026-11-29 23:39:25 warm on Windows-pr832-f7d54008-moth : exit 0; 91 s; Saved 7B5CA7BE
+2026-11-29 23:39:52 gallery3-SM_Moth_Rudder on Windows-pr832-f7d54008-moth : exit 0; 27 s; Saved 7B5CA7BE
+2026-11-29 23:39:52   | Gallery show Moth rudder: load 5 ms; 9264 triangles (Nanite), 1 LODs, 2 materials, 1.95 x 0.96 x 1.99 m
+2026-11-29 23:40:17 gallery3-SM_Moth_Hull on Windows-pr832-f7d54008-moth : exit 0; 25 s; Saved 7B5CA7BE
+2026-11-29 23:40:17   | Gallery show Moth hull: load 50 ms; 94058 triangles (Nanite), 1 LODs, 4 materials, 4.04 x 2.26 x 1.78 m
+2026-11-29 23:40:19 MOTH2 LOCAL COMMIT 18de159b on pc/moth-f7d54008 (18 files); not pushed
+2026-11-29 23:40:19 MOTH2 DONE
