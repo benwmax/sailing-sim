@@ -1,0 +1,19 @@
+2026-11-30 11:52:12 worktree D:\dev\ss-fix-wt\pr861-e62c54c0 at b0256925, clean
+2026-11-30 11:52:12 patched:  M Source/SailingSim/Private/WakeGrid.cpp,  M Source/SailingSim/Private/WaterSurface.cpp,  M Source/SailingSim/Public/WakeGrid.h
+2026-11-30 11:53:07 dump BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-11-30 11:53:07 wd-run1 uncooked started pid 31964
+2026-11-30 11:54:06 wd-run1 uncooked: exit 0; 59 s; png True; Saved 7B5CA7BE
+2026-11-30 11:54:06   wd-run1 | Wake dump 300: frame 301, sim 5.0167 s, N 256, cell 0.2500 m, origin 600.5000,-576.0000 (map m, cell 0,0; rows north, columns east), last shift 10,64 cells, shifts 1, row pitch 2048 bytes (half RGBA), 4096 bytes float; height float -0.15322..0.143312 half -0.153198..0.143311 nonfinite 0; foam float 0..0.754972 half 0..0.754883 nonfinite 0; slick float 0..1 half 0..1 nonfinite 0; fold float 0.584397..1.30082 half 0.584473..1.30078 nonfinite 0; -> D:/dev/ss-fix-wt/pr861-e62c54c0/Saved/Bench/wakedump-0300-*
+2026-11-30 11:54:06   wd-run1 | Wake dump 600: frame 601, sim 10.0167 s, N 256, cell 0.2500 m, origin 603.5000,-560.0000 (map m, cell 0,0; rows north, columns east), last shift 12,64 cells, shifts 2, row pitch 2048 bytes (half RGBA), 4096 bytes float; height float -0.128846..0.0909289 half -0.128906..0.0909424 nonfinite 0; foam float 0..0.798609 half 0..0.798828 nonfinite 0; slick float 0..1 half 0..1 nonfinite 0; fold float 0.757603..1.30814 half 0.757812..1.30859 nonfinite 0; -> D:/dev/ss-fix-wt/pr861-e62c54c0/Saved/Bench/wakedump-0600-*
+2026-11-30 11:54:06   wd-run1 dump files: 20
+2026-11-30 11:54:06 wd-run2 uncooked started pid 34728
+2026-11-30 11:55:02 wd-run2 uncooked: exit 0; 56 s; png True; Saved 7B5CA7BE
+2026-11-30 11:55:02   wd-run2 | Wake dump 300: frame 301, sim 5.0167 s, N 256, cell 0.2500 m, origin 600.5000,-576.0000 (map m, cell 0,0; rows north, columns east), last shift 10,64 cells, shifts 1, row pitch 2048 bytes (half RGBA), 4096 bytes float; height float -0.15322..0.143312 half -0.153198..0.143311 nonfinite 0; foam float 0..0.754972 half 0..0.754883 nonfinite 0; slick float 0..1 half 0..1 nonfinite 0; fold float 0.584397..1.30082 half 0.584473..1.30078 nonfinite 0; -> D:/dev/ss-fix-wt/pr861-e62c54c0/Saved/Bench/wakedump-0300-*
+2026-11-30 11:55:02   wd-run2 | Wake dump 600: frame 601, sim 10.0167 s, N 256, cell 0.2500 m, origin 603.5000,-560.0000 (map m, cell 0,0; rows north, columns east), last shift 12,64 cells, shifts 2, row pitch 2048 bytes (half RGBA), 4096 bytes float; height float -0.128846..0.0909289 half -0.128906..0.0909424 nonfinite 0; foam float 0..0.798609 half 0..0.798828 nonfinite 0; slick float 0..1 half 0..1 nonfinite 0; fold float 0.757603..1.30814 half 0.757812..1.30859 nonfinite 0; -> D:/dev/ss-fix-wt/pr861-e62c54c0/Saved/Bench/wakedump-0600-*
+2026-11-30 11:55:02   wd-run2 dump files: 20
+2026-11-30 11:55:03   restored Source/SailingSim/Private/WakeGrid.cpp
+2026-11-30 11:55:04   restored Source/SailingSim/Private/WaterSurface.cpp
+2026-11-30 11:55:04   restored Source/SailingSim/Public/WakeGrid.h
+2026-11-30 11:55:04   worktree tracked changes left: 0
+2026-11-30 11:55:52 restored BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-11-30 11:55:52 WAKEDUMP DONE

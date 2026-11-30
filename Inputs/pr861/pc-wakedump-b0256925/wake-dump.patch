@@ -1,0 +1,133 @@
+diff --git a/Source/SailingSim/Private/WakeGrid.cpp b/Source/SailingSim/Private/WakeGrid.cpp
+index 576138427..089ffefc0 100644
+--- a/Source/SailingSim/Private/WakeGrid.cpp
++++ b/Source/SailingSim/Private/WakeGrid.cpp
+@@ -123,6 +123,9 @@ void FWakeGrid::Follow(const FVector2D& Point)
+ 	if (FMath::Abs(Off.X) < 0.25f * Size && FMath::Abs(Off.Y) < 0.25f * Size) return;
+ 	// Shift by whole cells: what is still inside the grid keeps its waves.
+ 	const int32 DR = FMath::RoundToInt(Off.X / Cell), DC = FMath::RoundToInt(Off.Y / Cell);
++	LastShiftR = DR;
++	LastShiftC = DC;
++	++ShiftCount;
+ 	auto Shift = [&](TArray<float>& A)
+ 	{
+ 		TArray<float> B;
+diff --git a/Source/SailingSim/Private/WaterSurface.cpp b/Source/SailingSim/Private/WaterSurface.cpp
+index 11e4f2678..adc87a1bc 100644
+--- a/Source/SailingSim/Private/WaterSurface.cpp
++++ b/Source/SailingSim/Private/WaterSurface.cpp
+@@ -28,6 +28,9 @@
+ #include "Misc/FileHelper.h"
+ #include "Misc/Parse.h"
+ #include "Misc/Paths.h"
++#include "IImageWrapper.h"
++#include "IImageWrapperModule.h"
++#include "Modules/ModuleManager.h"
+ #include "Waves.h"
+ #include "Wind.h"
+ #include "HAL/IConsoleManager.h"
+@@ -1435,6 +1438,63 @@ float AWaterSurface::DrawnWakeHeightAt(double MapX, double MapY) const
+ 	return FMath::Lerp(A, B, Tx);
+ }
+ 
++// PC wake dump (dev only, pc-wakedump): -SailingDumpWake=<n>[+<n2>...] writes the n-th wake frame handed to the upload
++// (counted from 1) to Saved/Bench: the RGBA floats as the worker made them (-float.raw), the half floats as uploaded
++// (-half.raw), and each channel as a 16-bit grey PNG from both stages (same min..max scale), and logs the grid's frame.
++namespace SailingWakeDump
++{
++	void SaveGrey16(const FString& Path, const TArray<uint16>& Pixels, int32 N)
++	{
++		IImageWrapperModule& Images = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
++		TSharedPtr<IImageWrapper> Png = Images.CreateImageWrapper(EImageFormat::PNG);
++		if (Png.IsValid() && Png->SetRaw(Pixels.GetData(), Pixels.Num() * sizeof(uint16), N, N, ERGBFormat::Gray, 16))
++		{
++			const TArray64<uint8>& Bytes = Png->GetCompressed();
++			FFileHelper::SaveArrayToFile(Bytes, *Path);
++		}
++	}
++
++	void Dump(const TArray<float>& Px, int32 N, float Cell, const FVector2D& Origin, const FWakeGrid& Grid, int32 Index, double SimTime)
++	{
++		const FString Base = FPaths::ProjectSavedDir() / TEXT("Bench") / FString::Printf(TEXT("wakedump-%04d"), Index);
++		const int32 Count = N * N * 4;
++		if (Px.Num() < Count) return;
++		TArray<FFloat16> Halfs;
++		Halfs.SetNumUninitialized(Count);
++		for (int32 I = 0; I < Count; ++I) Halfs[I] = FFloat16(Px[I]);
++		FFileHelper::SaveArrayToFile(TArrayView<const uint8>(reinterpret_cast<const uint8*>(Px.GetData()), Count * int32(sizeof(float))), *(Base + TEXT("-float.raw")));
++		FFileHelper::SaveArrayToFile(TArrayView<const uint8>(reinterpret_cast<const uint8*>(Halfs.GetData()), Count * int32(sizeof(FFloat16))), *(Base + TEXT("-half.raw")));
++		static const TCHAR* const Names[] = { TEXT("height"), TEXT("foam"), TEXT("slick"), TEXT("fold") };
++		FString Ranges;
++		for (int32 C = 0; C < 4; ++C)
++		{
++			float Lo = TNumericLimits<float>::Max(), Hi = -TNumericLimits<float>::Max(), HLo = Lo, HHi = Hi;
++			int32 NonFinite = 0;
++			for (int32 I = 0; I < N * N; ++I)
++			{
++				const float V = Px[4 * I + C], HV = Halfs[4 * I + C].GetFloat();
++				if (!FMath::IsFinite(V)) { ++NonFinite; continue; }
++				Lo = FMath::Min(Lo, V); Hi = FMath::Max(Hi, V); HLo = FMath::Min(HLo, HV); HHi = FMath::Max(HHi, HV);
++			}
++			Ranges += FString::Printf(TEXT(" %s float %.6g..%.6g half %.6g..%.6g nonfinite %d;"), Names[C], Lo, Hi, HLo, HHi, NonFinite);
++			const float Span = FMath::Max(Hi - Lo, 1e-12f);
++			for (int32 Stage = 0; Stage < 2; ++Stage)
++			{
++				TArray<uint16> Grey;
++				Grey.SetNumUninitialized(N * N);
++				for (int32 I = 0; I < N * N; ++I)
++				{
++					const float V = Stage == 0 ? Px[4 * I + C] : Halfs[4 * I + C].GetFloat();
++					Grey[I] = uint16(FMath::Clamp((V - Lo) / Span, 0.f, 1.f) * 65535.f + 0.5f);
++				}
++				SaveGrey16(Base + FString::Printf(TEXT("-%s-%s.png"), Names[C], Stage == 0 ? TEXT("float") : TEXT("half")), Grey, N);
++			}
++		}
++		UE_LOG(LogTemp, Display, TEXT("Wake dump %d: frame %llu, sim %.4f s, N %d, cell %.4f m, origin %.4f,%.4f (map m, cell 0,0; rows north, columns east), last shift %d,%d cells, shifts %d, row pitch %d bytes (half RGBA), %d bytes float;%s -> %s-*"),
++			Index, uint64(GFrameCounter), SimTime, N, Cell, Origin.X, Origin.Y, Grid.LastShiftR, Grid.LastShiftC, Grid.ShiftCount, N * 4 * int32(sizeof(FFloat16)), N * 4 * int32(sizeof(float)), *Ranges, *Base);
++	}
++}
++
+ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
+ {
+ 	if (!Wake.IsValid() || !WakeGridMap || !WaterMaterial) return;
+@@ -1446,6 +1506,25 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
+ 		if (!PendingWake.IsReady()) return;
+ 		FWakeFrame Done = PendingWake.Consume();
+ 		bWakePending = false;
++		{
++			// PC wake dump (dev only): see SailingWakeDump.
++			static int32 WakeUploads = 0;
++			static TArray<int32> DumpAt;
++			static bool bDumpRead = false;
++			if (!bDumpRead)
++			{
++				bDumpRead = true;
++				FString List;
++				if (FParse::Value(SailingArgs::Dev(), TEXT("SailingDumpWake="), List, false))
++				{
++					TArray<FString> Parts;
++					List.ParseIntoArray(Parts, TEXT("+"));
++					for (const FString& P : Parts) DumpAt.Add(FCString::Atoi(*P));
++				}
++			}
++			++WakeUploads;
++			if (DumpAt.Contains(WakeUploads)) SailingWakeDump::Dump(Done.Pixels, Done.N, Done.Cell, Done.Origin, Wake, WakeUploads, GetSimTime());
++		}
+ 		UploadHalfs(WakeGridMap, Done.Pixels, Done.N, Done.N, 4);
+ 		// W4: keep its foam channel for the foam grid.
+ 		WakeFoamN = Done.N;
+diff --git a/Source/SailingSim/Public/WakeGrid.h b/Source/SailingSim/Public/WakeGrid.h
+index e20c47e5e..1b2140d9f 100644
+--- a/Source/SailingSim/Public/WakeGrid.h
++++ b/Source/SailingSim/Public/WakeGrid.h
+@@ -62,6 +62,10 @@ public:
+ 	/** Bow wave 3 (docs/bow-wave/): make the fold (Fold); off, it stays 1 and the step skips its transform (AWaterSurface sets
+ 	 *  it from AWaterSurface::BowWave3On before each step). */
+ 	bool bFold = true;
++	/** PC wake dump (dev only): the last re-centre shift in cells (rows north, columns east) and how many there have been. */
++	int32 LastShiftR = 0;
++	int32 LastShiftC = 0;
++	int32 ShiftCount = 0;
+ 
+ private:
+ 	void StepOnce(float Dt, const TArray<FHull>& Hulls);

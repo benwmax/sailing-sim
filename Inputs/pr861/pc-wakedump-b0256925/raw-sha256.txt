@@ -1,0 +1,8 @@
+a3731a6bd8e661176bf5ba940d701654d95197dd20847cc280afe5e3523743bc *wd-run1/wakedump-0300-float.raw
+23ea3a8a6cade5282e552973cf537f8a6aea284c9f8136c275de0a6522e83af6 *wd-run1/wakedump-0300-half.raw
+adafea28478fa7df75fc4fcdb3ccbed14be8914eec0424f21703d857236ae086 *wd-run1/wakedump-0600-float.raw
+e3ef5734b0802ddccb8e1d7120ba77786362cb96384bfd21594ab8d7dc077bd8 *wd-run1/wakedump-0600-half.raw
+a3731a6bd8e661176bf5ba940d701654d95197dd20847cc280afe5e3523743bc *wd-run2/wakedump-0300-float.raw
+23ea3a8a6cade5282e552973cf537f8a6aea284c9f8136c275de0a6522e83af6 *wd-run2/wakedump-0300-half.raw
+adafea28478fa7df75fc4fcdb3ccbed14be8914eec0424f21703d857236ae086 *wd-run2/wakedump-0600-float.raw
+e3ef5734b0802ddccb8e1d7120ba77786362cb96384bfd21594ab8d7dc077bd8 *wd-run2/wakedump-0600-half.raw
