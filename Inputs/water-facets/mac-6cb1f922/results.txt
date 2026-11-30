@@ -1,0 +1,18 @@
+06:54:50: waits for 11:00 UTC (no lock held)
+head 6cb1f922 11:00:57
+build ok
+shot default ok
+shot debugfoam1 ok
+shot debugfoam4 ok
+shot classicfoam ok
+shot classicwater ok
+shot hideboat ok
+FX_HEX patched to one tap
+materials exit 0
+[2026.11.30-11.05.16:864][  0]LogPython: Materials built: 1 builders
+ M Content/Materials/M_WaterV4.uasset
+ M scripts/make_materials.py
+shot onetap ok
+shot onetap-debugfoam1 ok
+wt-code restored: 0 changed files
+stills made: 19

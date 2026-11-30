@@ -1,0 +1,2 @@
+Mac, run-game.sh (uncooked editor binary) at 6cb1f922, High, 1920x1080, args:
+-ForceRes -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -SailingShowCrew=0 -SailingWorld=Lake -SailingLaunch=1 -SailingBoat=Hobie -SailingWind=10 -SailingTWA=90 -SailingHoldTWA=90 -SailingHour=14 -SailingPhoto=12 -SailingPhotoCam=-5.6,0,1.5,0,-22 -SailingShot=f-<name> <extra>
