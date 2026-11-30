@@ -2595,6 +2595,11 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 	{
 		Eye = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(Helm->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 	}
+	// A ship's wheel (the frigate's double wheel, about 1.8 m across) fills the view from behind its hub: the eye stands at
+	// the weather side of it, clear of the rim, where her deck and sails show past it (Nov 30 2026). -SailingWheelEyeBehind
+	// keeps the helm's own head.
+	static SailingArgs::FCachedFlag WheelBehindArg(TEXT("SailingWheelEyeBehind"));
+	if (C.HasSquareRig() && !WheelBehindArg.Get()) Eye.Y = Side * 115.f;
 	// docs/cockpit-tack/: through a tack or gybe the helm's head drops under the boom and bobs with their steps, and the
 	// trimmer crosses just ahead of it: the eye follows it steadied (FCockpitEye), keeping off the other heads and the
 	// boom, and leads the look a little into the turn. -SailingCockpitRaw is the head as it was.
@@ -5326,6 +5331,9 @@ void ASailboatPawn::UpdateCapture(float DeltaSeconds)
 			HelmFigure->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 			Location = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(HelmFigure->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 		}
+		// A ship's wheel: beside it, to weather, as the cockpit view (UpdateCockpitCamera).
+		static SailingArgs::FCachedFlag CaptureWheelBehindArg(TEXT("SailingWheelEyeBehind"));
+		if (Boat.GetConfig().HasSquareRig() && !CaptureWheelBehindArg.Get()) Location.Y = HelmSide * 115.f;
 		CaptureCamera->SetRelativeLocationAndRotation(Location, Rotation);
 		// We are the helmsman: hide the crew figures beside us (the camera is in one's head and the simple figures
 		// would fill a phone's frame); those further forward stay in view, as in the reference clips.
