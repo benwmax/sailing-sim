@@ -1,0 +1,26 @@
+head 6cb1f922 12:48:39
+build ok
+shot default ok
+shot hideboat ok
+shot lumenhw0 ok
+shot lumenhw1 ok
+shot gi1 ok
+shot gi4 ok
+shot aa4 ok
+shot aa5 ok
+shot slwrefl1 ok
+shot slwrefr1 ok
+shot lumrefl1 ok
+shot lumscreen0 ok
+shot lumrough ok
+shot lumreflsoff ok
+shot allfull ok
+FX_HEX gradients x4 (mip +2)
+materials exit 0
+[2026.11.30-12.58.11:592][  0]LogPython: Materials built: 1 builders
+ M Content/Materials/M_WaterV4.uasset
+ M scripts/make_materials.py
+shot mip2 ok
+shot mip2-hideboat ok
+wt-code restored: 0 changed files
+stills made: 48
