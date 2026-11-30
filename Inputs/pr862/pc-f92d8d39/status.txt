@@ -1,0 +1,53 @@
+2026-11-30 14:17:17 PR #862 tip f92d8d39 (job written for f92d8d39); merge base b0256925
+2026-11-30 14:18:09 862 worktree D:\dev\ss-fix-wt\pr862-f92d8d39 at f92d8d39; crew junction True; D: 799 GB free
+2026-11-30 14:21:06 862 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-11-30 14:33:56 862 SailingSim.Visual : 111 tests, succeeded 108, with warnings 3, failed 0, not run 0; 13 min
+2026-11-30 14:34:31 862 SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-11-30 14:38:11 package Packaged\Windows-pr862-f92d8d39; D: 780 GB free
+2026-11-30 14:39:38 warm-Windows-pr862-f92d8d39 on Windows-pr862-f92d8d39 : exit 0; 87 s; Saved 7B5CA7BE
+2026-11-30 14:40:11 stern-wf0300-main on Windows-main-b0256925 : exit 0; 32 s; Saved 7B5CA7BE
+2026-11-30 14:40:40 stern-wf0300-pr on Windows-pr862-f92d8d39 : exit 0; 30 s; Saved 7B5CA7BE
+2026-11-30 14:41:10 stern-wf0600-main on Windows-main-b0256925 : exit 0; 29 s; Saved 7B5CA7BE
+2026-11-30 14:41:39 stern-wf0600-pr on Windows-pr862-f92d8d39 : exit 0; 29 s; Saved 7B5CA7BE
+2026-11-30 14:42:13 calm08-main on Windows-main-b0256925 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:42:13   | calm08-main: avg 52.2 fps, p99 21.94 ms
+2026-11-30 14:42:47 calm08-pr on Windows-pr862-f92d8d39 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:42:47   | calm08-pr: avg 51.3 fps, p99 22.28 ms
+2026-11-30 14:43:21 helm12-main on Windows-main-b0256925 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:43:21   | helm12-main: avg 50 fps, p99 24.81 ms
+2026-11-30 14:43:55 helm12-pr on Windows-pr862-f92d8d39 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:43:55   | helm12-pr: avg 49.3 fps, p99 25.09 ms
+2026-11-30 14:44:29 graze17-main on Windows-main-b0256925 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:44:29   | graze17-main: avg 48.9 fps, p99 24 ms
+2026-11-30 14:45:02 graze17-pr on Windows-pr862-f92d8d39 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:45:02   | graze17-pr: avg 51.5 fps, p99 23.86 ms
+2026-11-30 14:45:37 bowwave-main on Windows-main-b0256925 : exit 0; 35 s; Saved 7B5CA7BE
+2026-11-30 14:45:37   | bowwave-main: avg 44.9 fps, p99 29.56 ms
+2026-11-30 14:46:11 bowwave-pr on Windows-pr862-f92d8d39 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:46:11   | bowwave-pr: avg 45.3 fps, p99 30.66 ms
+2026-11-30 14:46:46 farcaps20-main on Windows-main-b0256925 : exit 0; 35 s; Saved 7B5CA7BE
+2026-11-30 14:46:46   | farcaps20-main: avg 48.7 fps, p99 25.76 ms
+2026-11-30 14:47:19 farcaps20-pr on Windows-pr862-f92d8d39 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:47:19   | farcaps20-pr: avg 49 fps, p99 24.95 ms
+2026-11-30 14:47:53 storm-main on Windows-main-b0256925 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:47:53   | storm-main: avg 44.1 fps, p99 30.1 ms
+2026-11-30 14:48:27 storm-pr on Windows-pr862-f92d8d39 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 14:48:27   | storm-pr: avg 42.5 fps, p99 29.21 ms
+2026-11-30 14:49:17 fps-helm12-main-1 on Windows-main-b0256925 : exit 0; 50 s; Saved 7B5CA7BE
+2026-11-30 14:49:17   | fps-helm12-main-1 : avg 47.2 fps, p99 27.56 ms
+2026-11-30 14:50:07 fps-helm12-pr-1 on Windows-pr862-f92d8d39 : exit 0; 50 s; Saved 7B5CA7BE
+2026-11-30 14:50:07   | fps-helm12-pr-1 : avg 47.1 fps, p99 27.41 ms
+2026-11-30 14:50:56 fps-helm12-main-2 on Windows-main-b0256925 : exit 0; 49 s; Saved 7B5CA7BE
+2026-11-30 14:50:56   | fps-helm12-main-2 : avg 48.3 fps, p99 25.75 ms
+2026-11-30 14:51:45 fps-helm12-pr-2 on Windows-pr862-f92d8d39 : exit 0; 50 s; Saved 7B5CA7BE
+2026-11-30 14:51:45   | fps-helm12-pr-2 : avg 47.3 fps, p99 27.31 ms
+2026-11-30 14:52:34 fps-storm-main-1 on Windows-main-b0256925 : exit 0; 49 s; Saved 7B5CA7BE
+2026-11-30 14:52:34   | fps-storm-main-1 : avg 43.2 fps, p99 26.77 ms
+2026-11-30 14:53:23 fps-storm-pr-1 on Windows-pr862-f92d8d39 : exit 0; 49 s; Saved 7B5CA7BE
+2026-11-30 14:53:23   | fps-storm-pr-1 : avg 42.9 fps, p99 26.97 ms
+2026-11-30 14:54:12 fps-storm-main-2 on Windows-main-b0256925 : exit 0; 49 s; Saved 7B5CA7BE
+2026-11-30 14:54:12   | fps-storm-main-2 : avg 43.3 fps, p99 26.97 ms
+2026-11-30 14:55:01 fps-storm-pr-2 on Windows-pr862-f92d8d39 : exit 0; 49 s; Saved 7B5CA7BE
+2026-11-30 14:55:01   | fps-storm-pr-2 : avg 44.3 fps, p99 27.05 ms
+2026-11-30 14:55:01 PR862 DONE
+2026-11-30 14:55:01 P862 END
