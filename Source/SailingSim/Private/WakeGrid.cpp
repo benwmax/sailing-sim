@@ -241,6 +241,29 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			Pressure[R * N + C] = kPressure * Sum / Weight;
 		}
 	});
+	// docs/wake-narrow-hulls/: and once more, row by row then column by column (with the pass above, a 5x5 binomial). A
+	// hull narrower than two cells (a Hobie 16's, 0.36 m at the waterline on 0.25 m cells) pressed waves too short for the
+	// grid: 7% of her wake's energy past half the grid's shortest wave (a J/22's 0.4%), which the material's bilinear
+	// sampling drew as flat facets and the foam rule (the surface moving fast) as blocky white streaks behind each hull.
+	// Twice softened: 1.7%, her open-water foam a quarter; a J/22-sized hull's biggest wave 2% lower (a standalone port of
+	// this step, docs/wake-narrow-hulls/).
+	for (int32 Axis = 0; Axis < 2; ++Axis)
+	{
+		WakeParallel(N, [&](int32 Line)
+		{
+			TArray<float> Run;
+			Run.SetNumUninitialized(N);
+			const int32 First = Axis == 0 ? Line * N : Line;
+			const int32 Stride = Axis == 0 ? 1 : N;
+			for (int32 K = 0; K < N; ++K) Run[K] = Pressure[First + K * Stride];
+			for (int32 K = 0; K < N; ++K)
+			{
+				const float Before = K > 0 ? Run[K - 1] : 0.f, After = K < N - 1 ? Run[K + 1] : 0.f;
+				const float Weight = 2.f + (K > 0 ? 1.f : 0.f) + (K < N - 1 ? 1.f : 0.f);
+				Pressure[First + K * Stride] = (Before + 2.f * Run[K] + After) / Weight;
+			}
+		});
+	}
 
 	// Mode by mode, q = h + p obeys q'' + alpha q' + omega^2 q = 0 over the step (p held): solved exactly. One forward
 	// transform carries q and the vertical velocity (packed as real and imaginary parts), one inverse brings both back.
