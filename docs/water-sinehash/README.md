@@ -69,3 +69,14 @@ hardware kit (`import_hardware_kit.py`) and the hero's glass copy; they change w
 ![fleet J/22 in rain](s1-fleetrain-before-after.jpg)
 ![hero at 6 kn](s1-hero6-before-after.jpg)
 ![fleet J/22 at 6 kn](s1-fleet6-before-after.jpg)
+
+### Slice 2: sky and clouds
+
+| where | hashes | arguments before |
+|---|---|---|
+| M_CloudCache `CACHE_HEAD` (the far clouds' cache: its march jitter and the shadow jitter's value noise) | 6 | `floor(UV * 8192)` cells: up to ~2.7e5 rad |
+| M_SkyDome `SKY_CODE` (cirrus value noise, star cells) | 6 | cirrus cells on the sky plane; stars `(ra, dec) / 0.006`: ~1.6e5 rad |
+
+![midday sky](s2-skyday-before-after.jpg)
+![storm](s2-storm-before-after.jpg)
+![night sky](s2-night-before-after.jpg)

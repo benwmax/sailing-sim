@@ -5187,7 +5187,7 @@ float S = 0.0, Amb = 0.0, Tr = 1.0;
     // A new jitter every refresh (CacheShadow.y counts them). The game replaces the panorama each refresh (CacheShadow.z 1:
     // blended, the clouds' drift between refreshes stacked into ghosts), so each refresh's grain stays in it; M_SkyDome
     // reads it through a B-spline that softens it (docs/far-cloud-rims/).
-    float jit = frac(sin(dot(floor(UV * float2(8192.0, 2048.0)) + CacheShadow.y * float2(7.13, 3.71), float2(12.9898, 78.233))) * 43758.5453);
+    float jit = WHASH((floor(UV * float2(8192.0, 2048.0)) + CacheShadow.y * float2(7.13, 3.71)) + float2(12.9898, 78.233));
     // docs/cache-march/: the shadow shells' jitter is shared by a block of texels, so neighbouring texels' shadow samples
     // read the same places (one per texel cost up to 1.2 ms on High in texture fetches); the dome's spline blends the
     // blocks' edges. Feedback #8: the block is CacheShadow.w texels a side, set by the game from the panorama's size:
@@ -5201,7 +5201,7 @@ float S = 0.0, Amb = 0.0, Tr = 1.0;
         CachePrev.GetDimensions(csz.x, csz.y);
         jitGrid = csz / CacheShadow.w;
     }
-    float jitB = frac(sin(dot(floor(UV * jitGrid) + CacheShadow.y * float2(7.13, 3.71), float2(12.9898, 78.233))) * 43758.5453);
+    float jitB = WHASH((floor(UV * jitGrid) + CacheShadow.y * float2(7.13, 3.71)) + float2(12.9898, 78.233));
     // pc/clouds-high: on High's 2 x 2 blocks (w 2) each texel's jitter is a linear blend of the four nearest blocks' (by
     // block centres: at w 2 a texel sits a quarter block from its centre, so it takes 3/4 of its own block and 1/4 of the
     // next), which reduces the step at the block edges (the faint squares left after #8) to a blend while neighbouring
@@ -5215,10 +5215,10 @@ float S = 0.0, Amb = 0.0, Tr = 1.0;
         float2 s = CacheShadow.y * float2(7.13, 3.71);
         float c0 = c.x - jitGrid.x * floor(c.x / jitGrid.x), c1 = c0 + 1.0;
         c1 -= c1 >= jitGrid.x ? jitGrid.x : 0.0;
-        float h00 = frac(sin(dot(float2(c0, c.y) + s, float2(12.9898, 78.233))) * 43758.5453);
-        float h10 = frac(sin(dot(float2(c1, c.y) + s, float2(12.9898, 78.233))) * 43758.5453);
-        float h01 = frac(sin(dot(float2(c0, c.y + 1.0) + s, float2(12.9898, 78.233))) * 43758.5453);
-        float h11 = frac(sin(dot(float2(c1, c.y + 1.0) + s, float2(12.9898, 78.233))) * 43758.5453);
+        float h00 = WHASH((float2(c0, c.y) + s) + float2(12.9898, 78.233));
+        float h10 = WHASH((float2(c1, c.y) + s) + float2(12.9898, 78.233));
+        float h01 = WHASH((float2(c0, c.y + 1.0) + s) + float2(12.9898, 78.233));
+        float h11 = WHASH((float2(c1, c.y + 1.0) + s) + float2(12.9898, 78.233));
         jitB = lerp(lerp(h00, h10, f.x), lerp(h01, h11, f.x), f.y);
     }
     float cosT = dot(dir, SunDir.xyz);
@@ -5307,7 +5307,7 @@ def cache_code():
     body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0;\n" + cloud_code()
     view = body.replace("return d * Density;", "dens = d * Density; ao = AO; alb = dot(Albedo, float3(0.3, 0.59, 0.11));")
     shadow = body.replace("return d * Density;", "sd = d * Density;")
-    return CACHE_HEAD + view + CACHE_SHADOW + shadow + CACHE_TAIL
+    return HASH12_HLSL + CACHE_HEAD + view + CACHE_SHADOW + shadow + CACHE_TAIL
 
 
 def build_sky_env_probe():
@@ -5414,10 +5414,10 @@ float cirrus = 0.0;
     {
         float2 ci = floor(q), cf = frac(q);
         float2 u = cf * cf * (3.0 - 2.0 * cf);
-        float h00 = frac(sin(dot(ci, float2(127.1, 311.7))) * 43758.5453);
-        float h10 = frac(sin(dot(ci + float2(1.0, 0.0), float2(127.1, 311.7))) * 43758.5453);
-        float h01 = frac(sin(dot(ci + float2(0.0, 1.0), float2(127.1, 311.7))) * 43758.5453);
-        float h11 = frac(sin(dot(ci + float2(1.0, 1.0), float2(127.1, 311.7))) * 43758.5453);
+        float h00 = WHASH((ci) + float2(127.1, 311.7));
+        float h10 = WHASH((ci + float2(1.0, 0.0)) + float2(127.1, 311.7));
+        float h01 = WHASH((ci + float2(0.0, 1.0)) + float2(127.1, 311.7));
+        float h11 = WHASH((ci + float2(1.0, 1.0)) + float2(127.1, 311.7));
         float nv = lerp(lerp(h00, h10, u.x), lerp(h01, h11, u.x), u.y);
         fib += amp * nv * (o < 2 ? 1.0 : 1.0 - far);
         q = float2(q.x * 2.03 + 3.1, q.y * 2.11 - 1.7);
@@ -5440,8 +5440,8 @@ float cirrus = 0.0;
     float2 g = float2(ra * cos(dec), dec) / 0.006;
     float2 cid = floor(g);
     float2 f = frac(g);
-    float h = frac(sin(dot(cid, float2(127.1, 311.7))) * 43758.5453);
-    float h2 = frac(sin(dot(cid, float2(269.5, 183.3))) * 43758.5453);
+    float h = WHASH((cid) + float2(127.1, 311.7));
+    float h2 = WHASH((cid) + float2(269.5, 183.3));
     float star = 0.0;
     if (h > 0.82)
     {
@@ -5621,7 +5621,7 @@ def build_sky_dome():
     # C2: the sky cache's two panoramas (ASailingEnvironment::UpdateSkyCache sets them).
     cache = {n: node(mat, unreal.MaterialExpressionTextureObjectParameter, -1400, 1500 + 80 * i, parameter_name=n, texture=linear,
                      sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR) for i, n in enumerate(("CacheOld", "CacheNew"))}
-    c = custom(mat, SKY_CODE.replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("LOW_SUN_AMB_CAP", os.environ.get("LOW_SUN_AMB_CAP", "0.8")), ["CamVec", "CamPos", "ViewLum", "SunDir", "SunDisk", "Wx", "WRect", "Cirrus", "Night", "Rot0", "Rot1", "Rot2", "MoonDir", "SunTrue",
+    c = custom(mat, HASH12_HLSL + SKY_CODE.replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("LOW_SUN_AMB_CAP", os.environ.get("LOW_SUN_AMB_CAP", "0.8")), ["CamVec", "CamPos", "ViewLum", "SunDir", "SunDisk", "Wx", "WRect", "Cirrus", "Night", "Rot0", "Rot1", "Rot2", "MoonDir", "SunTrue",
                                "CacheOld", "CacheNew", "CacheP", "CacheSun", "SunIll", "SkyEnv", "GlowA", "GlowB", "Skyline", "SkylineP", "CloudGlow"],
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -800, 300)
     connect(scalar(mat, "CloudGlow", 1.0, -1400, 2300), "", c, "CloudGlow")   # docs/night-clouds/: kCloudGlow
