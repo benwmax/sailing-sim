@@ -33,3 +33,16 @@ Fresh worktree `D:\dev\ss-fix-wt\moth-bd020230` (detached at bd020230, LFS pulle
    key, the full package path or its display name, logged `Gallery: no asset SM_Moth_Hull; showing the first`, and drew
    another asset (a block) in all three. Queued again with `-SailingGallery=/Game/Boats/Moth/SM_Moth_<Part>`; they'll be
    added here as `gallery2-*.webp`.
+
+## Gallery redo (Nov 29, full asset paths)
+
+The first gallery pass fell back to its first asset because the short names did not resolve. This redo uses the full
+paths (`-SailingGallery=/Game/Boats/Moth/SM_Moth_<Part>`) on the same package. Each log confirms the requested part:
+
+| Still | Part | Load | Triangles | Bounds (m) |
+|---|---|---|---|---|
+| gallery2-SM_Moth_Hull.webp | hull, wings, foils | 43 ms | 93,626 (Nanite), 4 materials | 4.04 x 2.26 x 1.78 |
+| gallery2-SM_Moth_Mast.webp | mast with spreaders | 10 ms | 2,904, 2 materials | 1.11 x 0.66 x 5.01 |
+| gallery2-SM_Moth_Rudder.webp | rudder, gantry, tiller extension | 10 ms | 9,696 (Nanite), 2 materials | 1.95 x 1.02 x 1.99 |
+
+Stills are 3840x2160 renders saved as WebP (quality 88).
