@@ -1,0 +1,1 @@
+Packaged/Windows-pr857-e03b470a/SailingSim.exe -SailingBench=20 -windowed -ResX=3840 -ResY=2160 -ForceRes -SailingQuality=Ultra -SailingScreenPct=100 -SailingNoGpuSlices -SailingBoat=Comm -SailingWorld=Gulf -SailingLaunch=2 -SailingWind=12 -SailingDemo -SailingTWA=90 -SailingHoldTWA=90 -SailingShowCrew=0 -SailingHour=15 -SailingShot=pr857-hud-comm
