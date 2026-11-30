@@ -4092,6 +4092,10 @@ FoamTone = lerp(FoamTone, 1.0, saturate(wakeBreak * 2.0) * (1.0 - saturate(caps 
 // Monahan's residual-whitecap timescale and drifts downwind on the worker, so a cap that has stopped breaking leaves a
 // thinning, streaked patch instead of vanishing. Drawn thin and lacy along the wind, at the residue's tone.
 float trail = saturate(persist - max(caps, wakeBreak));   // what outlives the cap or the boat's wash
+// docs/water-facets: near the camera, where the boat's trail is most of the foam, the trail's streak and lace-hole patterns fade
+// to their means: drawn large and bright there, their straight features read as parallel bands and outlined blocks (Hobie stern).
+float trailNearFade = (1.0 - smoothstep(20.0, 80.0, length(p.xy - cam.xy))) * saturate(trail / max(trail + caps + wakeBreak, 1e-3));
+foamStreak = lerp(foamStreak, FOAM_MEAN.y, trailNearFade);
 // Storm look 1: stage B. The grid fades the foam as exp(-t / 4 s), so the trail's value is its age: just off the crest
 // (near 1) it is lace with small holes, the holes grow as it fades, and from about half its life it is strings along the
 // wind (the streak channel, thinning as it goes) that dissolve. A group's bigger breakers leave foam that lasts longer.
@@ -4099,7 +4103,7 @@ float trailAge = saturate((1.0 - trail) * lerp(1.3, 0.8, capVar));
 float trString = smoothstep(0.25, 0.85, trailAge);
 float trHole = STORM_FOAM_HOLES * lerp(0.5, 1.6, trailAge);
 float trStrT = lerp(0.03, 0.3, trailAge);
-float trPat = lerp(smoothstep(trHole - 0.06, trHole + 0.06, lace) * lerp(0.75, 1.0, smoothstep(0.03, 0.4, cells)),
+float trPat = lerp(lerp(smoothstep(trHole - 0.06, trHole + 0.06, lace), 1.0 - trHole, trailNearFade) * lerp(0.75, 1.0, smoothstep(0.03, 0.4, cells)),
     smoothstep(trStrT, trStrT + 0.12, foamStreak), trString);
 float trailOld = lerp(0.45, 1.0, smoothstep(0.3, 0.85, lerp(foamStreak, 0.5, patFade)));
 float trailDrawn = pow(trail, 1.2) * 0.85 * lerp(trailOld, lerp(trPat, lerp(0.6, 0.25, trString), patFade), FoamLife);
@@ -4368,6 +4372,10 @@ OceanShare = om;
     Dark = max(Dark, -2.0);   // albedo at most 1.7 times, whatever the knobs
 }
 Rough = sqrt(alpha) + 0.08 * saturate((gustRatio - 1.0) * 3.0) + Rain * 0.12;
+// docs/water-facets: within 30 m of the camera Lumen traced the near-mirror water's reflection into its surface cache, and the detail
+// normals broke it into khaki and dark pixel-stepped patches (Hobie stern, Nov 30 2026). A roughness floor there (fading out by 80 m)
+// stops the mirror-like trace; not on glassy water (glass: a calm's clean mirror has no detail normals to break it), nor far out.
+Rough = max(Rough, 0.6 * (1.0 - glass) * (1.0 - smoothstep(30.0, 80.0, length(p.xy - cam.xy))));
 // W8: -SailingDebugFoam: the whitecaps alone, for counting on a screenshot (docs/water-8/whitecaps). A pixel is foam with
 // the probability of its whitecap cover (a fixed hash of the pixel, so the temporal AA keeps it binary); the water is
 // black (no reflection, albedo cut through Dark), flat.
