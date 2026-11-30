@@ -1,0 +1,12 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index e265acd68..f97bec335 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -3802,6 +3802,7 @@ float far = saturate((dist - 0.5 * DetailP.z) / (2.0 * DetailP.z));
+ // draws near), faded in as the mesh's waves fade out.
+ slopeVar += (1.0 - fade) * 0.35 * (0.003 + 0.00512 * WindP.z) * calm;
+ // The boats' own waves: slopes by finite differences, and their foam.
++// PC facets check (pc-facets): marker, no code change.
+ float2 wg = (p.xy - WakeGridRect.xy) / WakeGridRect.z;
+ float wakeFoam = 0.0;
+ float wakeSlick = 0.0;

@@ -1,0 +1,54 @@
+# D3D12 shader dump excerpts, M_WaterV4 (mk = b0256925's material plus one comment), PCD3D_SM6, FLocalVertexFactory
+1 PCD3D_SM6\M_WaterV4_22a8d1daef85dff3\Default\FLocalVertexFactory\TBasePassPSFNoLightMapPolicy\0\BasePassPixelShader.usf
+2 PCD3D_SM6\M_WaterV4_22a8d1daef85dff3\Default\FLocalVertexFactory\TBasePassVSFNoLightMapPolicy\0\BasePassVertexShader.usf
+3 PCD3D_SM6\M_WaterV4_22a8d1daef85dff3\Default\FLocalVertexFactory\TMaterialCHSFNoLightMapPolicy\0\RayTracingMaterialHitShaders.usf
+4 PCD3D_SM6\M_WaterV4_22a8d1daef85dff3\Default\StandardVelocityPipeline\FLocalVertexFactory\TVelocityPS(EVelocityPassMode==Velocity_Standard)\0\VelocityShader.usf
+5 PCD3D_SM6\M_WaterV4_22a8d1daef85dff3\Default\StandardVelocityPipeline\FLocalVertexFactory\TVelocityVS(EVelocityPassMode==Velocity_Standard)\0\VelocityShader.usf
+
+## BasePassPixelShader.usf: the shade custom node (pixel shader) and its wake sample
+float3 CustomExpression4(FMaterialPixelParameters Parameters,float3 P, FLWCVector3 LWCP,float3 Cam, FLWCVector3 LWCCam,float T,float Fade,Texture2D OceanA, SamplerState OceanASampler ,Texture2D OceanB
+
+
+float2 wg = (p.xy - WakeGridRect.xy) / WakeGridRect.z;
+float wakeFoam = 0.0;
+float wakeSlick = 0.0;
+[branch] if (all(wg > 0.001) && all(wg < 0.999))
+{
+    float e = 1.0 / WakeGridRect.w;
+    float2 uv = float2(wg.y, wg.x);
+    float4 c = WakeGrid.SampleLevel(WakeGridSampler, uv, 0);
+    wakeSlick = c.b;
+    float hx = WakeGrid.SampleLevel(WakeGridSampler, uv + float2(0.0, e), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(0.0, e), 0).r;
+    float hy = WakeGrid.SampleLevel(WakeGridSampler, uv + float2(e, 0.0), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(e, 0.0), 0).r;
+    float cell = WakeGridRect.z / WakeGridRect.w;
+
+
+
+
+
+    float wakeFold = clamp(c.a, 0.05, 2.0);
+    float wakeSharp = 1.0 / max(wakeFold, 0.5);
+    sx += hx / (2.0 * cell) * wakeSharp; sy += hy / (2.0 * cell) * wakeSharp;
+    J *= wakeFold;
+    wakeFoam = c.g;
+}
+float om = 0.0;
+
+## BasePassPixelShader.usf: what P is (the call site)
+	FLWCVector3 Local30 = GetWorldPosition_NoMaterialOffsets(Parameters);
+	FLWCVector3 Local31 = MakeLWCVector( LWCGetComponent(   Local30  , 0),  LWCGetComponent(   Local30  , 1),  LWCGetComponent(   Local30  , 2));
+	float4 Local32 = MaterialCollection0.Vectors[5];
+	FLWCVector3 Local33 = LWCAdd(  Local31 , Local32.rgba.rgb);
+	FLWCVector3 Local34 = GetWorldCameraOrigin(Parameters);
+	FLWCVector3 Local35 = LWCAdd(Local34, Local32.rgba.rgb);
+	float3 Local45 = CustomExpression4(Parameters,LWCToFloat(  Local33 ),  Local33 ,LWCToFloat(Local35),Local35,Material_PreshaderBuffer[0].x,Material_PreshaderBuf
+
+## BasePassVertexShader.usf: the WPO node's wake height sample (vertex shader)
+float3 CustomExpression0(FMaterialVertexParameters Parameters,float3 P, FLWCVector3 LWCP,float3 Cam, FLWCVector3 LWCCam,float T,float Fade,float Chop,float4 W0,float4 W1,float4 W2,float4 W3,float4 W4,
+
+float2 wg = (p.xy - WakeGridRect.xy) / WakeGridRect.z;
+[branch] if (all(wg > 0.0) && all(wg < 1.0)) h += WakeGrid.SampleLevel(WakeGridSampler, float2(wg.y, wg.x), 0).r;
+
+## pp variant BasePassPixelShader.usf: PW from GetWorldPosition (per pixel, offsets included)
+11091:	FLWCVector3 Local36 = GetWorldPosition(Parameters);
+10639:float2 wg = (PW.xy * 0.01 - WakeGridRect.xy) / WakeGridRect.z;

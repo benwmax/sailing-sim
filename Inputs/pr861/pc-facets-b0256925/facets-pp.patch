@@ -1,0 +1,31 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index e265acd68..a7eb4e1d9 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -3802,7 +3802,8 @@ float far = saturate((dist - 0.5 * DetailP.z) / (2.0 * DetailP.z));
+ // draws near), faded in as the mesh's waves fade out.
+ slopeVar += (1.0 - fade) * 0.35 * (0.003 + 0.00512 * WindP.z) * calm;
+ // The boats' own waves: slopes by finite differences, and their foam.
+-float2 wg = (p.xy - WakeGridRect.xy) / WakeGridRect.z;
++// PC facets check (pc-facets): the wake grid's UV from this pixel's world position (PW, offsets included), not P.
++float2 wg = (PW.xy * 0.01 - WakeGridRect.xy) / WakeGridRect.z;
+ float wakeFoam = 0.0;
+ float wakeSlick = 0.0;
+ [branch] if (all(wg > 0.001) && all(wg < 0.999))
+@@ -4501,7 +4502,7 @@ def build_water_v4():
+                    .replace("STORM_CAP_VARY", os.environ.get("STORM_CAP_VARY", "0.8")).replace("STORM_CAP_RAG", os.environ.get("STORM_CAP_RAG", "0.06"))
+                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
+                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
+-                   .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
++                   .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["PW", "HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
+                                                   "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH"],
+                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 400,
+                    extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1)])
+@@ -4536,6 +4537,7 @@ def build_water_v4():
+         connect(time, "", c, "T")
+         connect(fade, "", c, "Fade")
+     connect(interp, "", shade, "LongN")
++    connect(node(mat, unreal.MaterialExpressionWorldPosition, -1800, -150), "", shade, "PW")   # PC facets check (pc-facets)
+     connect(interp_h, "", shade, "LongH")
+     for c in (wpo, shade):
+         for n in ("OceanA", "OceanB", "OceanMask", "DetailA", "WakeGrid", "ShoreMap", "DetailD"):

@@ -1,0 +1,39 @@
+2026-11-30 12:54:22 worktree D:\dev\ss-fix-wt\pr861-e62c54c0 at b0256925, clean
+2026-11-30 12:54:23 default-wf0300 uncooked started pid 34812
+2026-11-30 12:55:08 default-wf0300 uncooked: exit 0; 45 s; png True; Saved 7B5CA7BE
+2026-11-30 12:55:08 default-12s uncooked started pid 7356
+2026-11-30 12:55:53 default-12s uncooked: exit 0; 46 s; png True; Saved 7B5CA7BE
+2026-11-30 12:55:53 rings2-wf0300 uncooked started pid 27880
+2026-11-30 12:56:36 rings2-wf0300 uncooked: exit 0; 43 s; png True; Saved 7B5CA7BE
+2026-11-30 12:56:36 rings7-wf0300 uncooked started pid 19460
+2026-11-30 12:57:20 rings7-wf0300 uncooked: exit 0; 44 s; png True; Saved 7B5CA7BE
+2026-11-30 12:57:20 wire-wf0300 uncooked started pid 32528
+2026-11-30 12:58:04 wire-wf0300 uncooked: exit 0; 45 s; png True; Saved 7B5CA7BE
+2026-11-30 12:58:16 variant mk materials exit 0; changed:  M Content/Materials/M_WaterV4.uasset,  M scripts/make_materials.py
+2026-11-30 12:58:16 mk-wf0300 uncooked started pid 35868
+2026-11-30 12:59:02 mk-wf0300 uncooked: exit 0; 46 s; png True; Saved 7B5CA7BE
+2026-11-30 12:59:02   mk shader dump: 1 M_WaterV4 folders under D:\dev\ss-fix-wt\pr861-e62c54c0\Saved\ShaderDebugInfo
+2026-11-30 12:59:02   mk usf files: 5; with WakeGridSampler: 5
+2026-11-30 12:59:04   restored Content/Materials/M_WaterV4.uasset
+2026-11-30 12:59:04   restored scripts/make_materials.py
+2026-11-30 12:59:04   worktree tracked changes left: 0
+2026-11-30 12:59:15 variant pp materials exit 0; changed:  M Content/Materials/M_WaterV4.uasset,  M scripts/make_materials.py
+2026-11-30 12:59:16 pp-wf0300 uncooked started pid 23952
+2026-11-30 13:00:03 pp-wf0300 uncooked: exit 0; 48 s; png True; Saved 7B5CA7BE
+2026-11-30 13:00:04   pp shader dump: 0 M_WaterV4 folders under D:\dev\ss-fix-wt\pr861-e62c54c0\Saved\ShaderDebugInfo
+2026-11-30 13:00:04   pp usf files: 9; with WakeGridSampler: 9
+2026-11-30 13:00:04 pp-12s uncooked started pid 33404
+2026-11-30 13:00:52 pp-12s uncooked: exit 0; 48 s; png True; Saved 7B5CA7BE
+2026-11-30 13:00:53   restored Content/Materials/M_WaterV4.uasset
+2026-11-30 13:00:54   restored scripts/make_materials.py
+2026-11-30 13:00:54   worktree tracked changes left: 0
+2026-11-30 13:00:54 FACETS DONE
+2026-11-30 13:02:15 wire-nobowwave uncooked started pid 36900
+2026-11-30 13:03:00 wire-nobowwave uncooked: exit 0; 45 s; png True; Saved 7B5CA7BE
+2026-11-30 13:03:00 wire-nofarcaps uncooked started pid 25640
+2026-11-30 13:03:45 wire-nofarcaps uncooked: exit 0; 45 s; png True; Saved 7B5CA7BE
+2026-11-30 13:03:45 wire-hideboat uncooked started pid 32292
+2026-11-30 13:04:29 wire-hideboat uncooked: exit 0; 44 s; png True; Saved 7B5CA7BE
+2026-11-30 13:04:29 wire-nohullclip uncooked started pid 34476
+2026-11-30 13:05:13 wire-nohullclip uncooked: exit 0; 44 s; png True; Saved 7B5CA7BE
+2026-11-30 13:05:13 FACETS2 DONE
