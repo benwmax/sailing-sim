@@ -1,0 +1,23 @@
+head 6cb1f922 13:01:34
+build ok
+shot default ok
+shot nowindrows ok
+shot notreewind ok
+shot nobodyt ok
+variant noglass applied
+materials noglass exit 0 built 1
+shot noglass ok
+variant noslick applied
+materials noslick exit 0 built 1
+shot noslick ok
+variant noshore applied
+materials noshore exit 0 built 1
+shot noshore ok
+variant nostreak applied
+materials nostreak exit 0 built 1
+shot nostreak ok
+variant nofoamgrid applied
+materials nofoamgrid exit 0 built 1
+shot nofoamgrid ok
+wt-code restored: 0 changed files
+stills made: 43
