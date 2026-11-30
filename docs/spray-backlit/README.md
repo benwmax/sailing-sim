@@ -86,6 +86,17 @@ from the log. A 34 kn take was not identical with and without `-SailingClassicSp
 Measuring: `-SailingDebugSprayLog` logs the spray's wind, `Gale`, `Torn`, `Spume`, `SpumeScale` and the live count by
 kind every 5 s; `-SailingSpumeAlpha=<f>` and `-SailingMistAlpha=<f>` scale those kinds' opacity at draw time.
 
+## Fainter spume and mist (film5, inputs 04b5f697, `Inputs/spray-backlit-855/film5/`)
+
+The log at the soak's spot reads air 32.0 kn, gale 1.00, spume share 1.00: a full gale, so the cut above never engaged
+there. Scaling the opacity at draw time (band luma over NoSpray, into the sun / sun behind): as is +2.26 / +3.38, spume
+x0.5 +0.62 / +1.87, spume x0.25 +0.61 / +1.43, spume x0.25 and mist x0.5 +0.46 / +1.19. The tan streaks are gone from
+x0.5; the round mist puff with the sun behind still shows at x0.5.
+
+So `SprayQuadFor`'s peak opacity is now `kSpumeAlpha` 0.08 (was 0.18, x0.44) and `kMistAlpha` 0.08 (was 0.22, x0.36), at
+every wind. The spume cut below the gale stays. To compare with the old opacity: `-SailingSpumeAlpha=2.25
+-SailingMistAlpha=2.75`. `SailingSim.Visual.SprayQuad` holds the new peaks.
+
 ## History
 
 The first try (fbeeb1bd) assumed the blotches came only looking toward the sun (the facing side unlit) and mirrored the

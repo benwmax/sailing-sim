@@ -1940,7 +1940,7 @@ AWaterSurface::FSprayQuad AWaterSurface::SprayQuadFor(ESprayKind Kind, float Siz
 	{
 	case ESprayKind::Mist:
 		Drawn *= 1.f + 1.5f * Life;                                   // spreading as it drifts
-		Quad.Alpha = 0.22f * Puff;
+		Quad.Alpha = kMistAlpha * Puff;   // docs/spray-backlit/: 0.22 drew a tan puff in a low sun
 		Quad.Grain = 0.f;
 		break;
 	case ESprayKind::Spume:
@@ -1952,7 +1952,7 @@ AWaterSurface::FSprayQuad AWaterSurface::SprayQuadFor(ESprayKind Kind, float Siz
 		const float Spread = Size * (1.f + 1.5f * Life);
 		Quad.Width = 0.5f * Spread;
 		Quad.Length = Quad.Width + SpumeStreakSeconds * FMath::Max(AcrossMs, 0.f);
-		Quad.Alpha = 0.18f * Puff;
+		Quad.Alpha = kSpumeAlpha * Puff;  // docs/spray-backlit/: 0.18 drew tan streaks in a low sun
 		Quad.Grain = 0.f;
 		return Quad;
 	}

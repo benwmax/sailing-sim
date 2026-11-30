@@ -1413,6 +1413,14 @@ bool FWaterSprayQuadTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("Spume at %.0f%% of its life: seen along the wind, no puff (ink %.3f against the mist's %.3f)"), Life * 100.f, Ink(Along), Ink(Mist)),
 			Ink(Along) < 0.3f * Ink(Mist) && Along.Alpha <= Mist.Alpha);
 	}
+	// docs/spray-backlit/: faint enough that a low sun does not paint them tan over the dark sea.
+	float PeakSpume = 0.f, PeakMist = 0.f;
+	for (float Life = 0.f; Life <= 1.f; Life += 0.02f)
+	{
+		PeakSpume = FMath::Max(PeakSpume, AWaterSurface::SprayQuadFor(EKind::Spume, 0.9f, Life, 30.f, 13.f, 0.f).Alpha);
+		PeakMist = FMath::Max(PeakMist, AWaterSurface::SprayQuadFor(EKind::Mist, 0.9f, Life, 30.f, 0.f, 0.f).Alpha);
+	}
+	TestTrue(FString::Printf(TEXT("Spume and mist are faint (peak %.3f, %.3f)"), PeakSpume, PeakMist), PeakSpume <= 0.09f && PeakMist <= 0.09f && PeakSpume > 0.02f && PeakMist > 0.02f);
 	return true;
 }
 
