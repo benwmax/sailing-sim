@@ -147,7 +147,7 @@ def seg_dist(c, a, b):
     return float(np.linalg.norm(c - (a + t * ab))), t
 
 
-def split_object(name, lines):
+def split_object(name, lines, base=None):
     """Splits `name` (a detailed object or its twin) into <name>:<line> for each line of game_moth.json's split (its loose
     pieces whose centre is nearest that line, within its reach, past `above_m` of its start) and <name>:hull (the rest).
     Returns {side: object or None}."""
@@ -162,12 +162,15 @@ def split_object(name, lines):
         c = co[comp].mean(axis=0)
         best, bd = "hull", 1e9
         for ln, (a, b, rule) in lines.items():
+            if "objects" in rule and (base or name) not in rule["objects"]:
+                continue                               # (a line kept to some objects: the rudder's to its head)
             d, t = seg_dist(c, a, b)
             if d <= rule["within_m"] and t * np.linalg.norm(b - a) >= rule["above_m"] and d < bd:
                 best, bd = rule.get("side", ln), d
         side_of[comp] = best
     out = {}
-    for side in ["hull"] + list(dict.fromkeys(r.get("side", ln) for ln, (_, _, r) in lines.items())):
+    for side in ["hull"] + list(dict.fromkeys(r.get("side", ln) for ln, (_, _, r) in lines.items()
+                                              if "objects" not in r or (base or name) in r["objects"])):
         keep = side_of == side
         if not keep.any():
             out[side] = None
@@ -292,9 +295,14 @@ def main():
             if cp is not None:
                 screen[cp.name] = screen.get(name)
         if tw:
-            for side, cp in split_object(tw, lines).items():
+            for side, cp in split_object(tw, lines, base=name).items():
                 if cp is not None:
                     twin_of[f"{name}:{side}"] = cp.name
+
+    used = {n for part in G["parts"].values() for n in part["objects"]}
+    lost = [o.name for o in O if ":" in o.name and o.get("light_of") is None and o.name not in used]
+    if lost:
+        raise SystemExit(f"split pieces no part takes (game_moth.json parts): {lost}")
 
     meta = {"parts": {}, "sockets": {}, "owner": {}, "origins": {}, "light": {}}
     tris, light_tris, slots, absent_all = {}, {}, {}, {}

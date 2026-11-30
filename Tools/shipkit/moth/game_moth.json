@@ -6,7 +6,7 @@
    "pivot": [0.0, 0.0, 0.0],
    "objects": ["MOTH_Hull", "MOTH_WingFrame", "MOTH_WingDeck", "MOTH_Lacing", "MOTH_GantryL", "MOTH_GantryR", "MOTH_GantryLLow",
                "MOTH_GantryRLow", "MOTH_BowFitting", "MOTH_Fittings:hull", "MOTH_Blocks:hull", "MOTH_RigFittings:hull",
-               "MOTH_WandFitting", "MOTH_Strut", "MOTH_Pod", "MOTH_MainFoil"]
+               "MOTH_WandFitting", "MOTH_Strut", "MOTH_Pod", "MOTH_MainFoil", "MOTH_RudderHead:hull"]
   },
   "SM_Moth_Mast": {
    "note": "The carbon mast and the rig's fittings on it (spreaders' brackets, tangs, the masthead's), about its foot (MastBase). Not Nanite: M_BoatMast bends it, so it stays under 40k triangles (checked here). Its carbon stays unpacked as its own slot and is imported as CarbonMast.",
@@ -24,7 +24,7 @@
   "SM_Moth_Rudder": {
    "note": "The rudder's head, blade, tiller, its universal joint, the extension and the twist grip, about the rudder's axis at the gantry (RudderPivot): the game turns it about the vertical there. The elevator is a part of its own on the rudder's ElevatorPivot. Nanite.",
    "pivot": "RudderPivot",
-   "objects": ["MOTH_RudderHead", "MOTH_Rudder", "MOTH_Tiller", "MOTH_TillerExtension", "MOTH_TwistGrip"]
+   "objects": ["MOTH_RudderHead:rudder", "MOTH_Rudder", "MOTH_Tiller", "MOTH_TillerExtension", "MOTH_TwistGrip"]
   },
   "SM_Moth_Elevator": {
    "note": "The elevator about its pivot at the rudder's foot (ElevatorPivot): it hangs on the rudder part, so it steers with it, and the game pitches it as the twist grip turns. Nanite.",
@@ -55,12 +55,13 @@
   }
  },
  "split": {
-  "note": "Objects that hold loose fittings for more than one part. Each loose piece goes to the part (a line's side, its name unless it says) whose line (between two sockets) its centre is nearest, when within that line's reach; the rest stay on the hull. The spreaders' line (tip to tip, through the mast) takes their end fittings onto the mast.",
-  "objects": ["MOTH_Fittings", "MOTH_Blocks", "MOTH_RigFittings"],
+  "note": "Objects that hold loose fittings for more than one part. Each loose piece goes to the part (a line's side, its name unless it says) whose line (between two sockets) its centre is nearest, when within that line's reach; the rest stay on the hull. The spreaders' line (tip to tip, through the mast) takes their end fittings onto the mast. The rudder's line (its axis, kept to MOTH_RudderHead) keeps the head's pintles and stock on the rudder; the head's four brackets that hold the gantry to the hull (40-60 cm forward of the axis) stay on the hull, or they would swing with the helm.",
+  "objects": ["MOTH_Fittings", "MOTH_Blocks", "MOTH_RigFittings", "MOTH_RudderHead"],
   "lines": {
    "mast": {"from": "MastBase", "to": "Masthead", "within_m": 0.09, "above_m": 0.12},
    "spreaders": {"side": "mast", "from": "SpreaderTip_L", "to": "SpreaderTip_R", "within_m": 0.06, "above_m": 0.0},
-   "boom": {"from": "Gooseneck", "to": "BoomEnd", "within_m": 0.09, "above_m": 0.0}
+   "boom": {"from": "Gooseneck", "to": "BoomEnd", "within_m": 0.09, "above_m": 0.0},
+   "rudder": {"objects": ["MOTH_RudderHead"], "from": "RudderPivot", "to": "ElevatorPivot", "within_m": 0.12, "above_m": 0.0}
   }
  },
  "materials": {

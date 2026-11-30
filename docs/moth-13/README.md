@@ -4,9 +4,13 @@ Slice 9 cuts her Blender build into the parts the game moves, with a far-off cop
 Unreal on the PC. Tools and docs only, so the pull request needs Bean's `bean-approved` label. The game draws her once
 the physics thread ("Add hydrofoil Moth physics") adds her boat type and points the pawn at these meshes.
 
-**Result:** the export runs in the cloud from a clean build. It gives 9 parts with 126,500 triangles, plus far-off
-copies with 13,358 triangles (10.6%) and her 29 fittings' positions. The Unreal import is written. Its first run is
-the PC's.
+**Result:** she is in Unreal. The export runs from a clean build and gives 9 parts with 126,500 triangles, plus far-off
+copies with 13,358 triangles (10.6%) and her 29 fittings' positions. The PC imported all 18 meshes on Nov 30, and its
+numbers match the cloud's. Every Visual and Fleet test passed (`Inputs/pr832/pc-bd020230` on the inputs branch). Its
+stills showed one fault: the brackets that hold the gantry to the hull were in the rudder's part and would have
+swung with the helm. They are now on the hull (below), and the PC imports again.
+
+![The PC's import in the asset gallery: the hull part, the mast, and the rudder part before the fix, with the four gantry brackets floating beside its head](pc_gallery.jpg)
 
 ## Words used here
 
@@ -23,10 +27,10 @@ All of this is in `Tools/shipkit/moth/game_moth.json`. Edit that file, never the
 
 | part | what is in it | turns about | triangles | far-off copy | switch |
 | --- | --- | --- | ---: | ---: | ---: |
-| SM_Moth_Hull | hull, deck, wings and their mesh, gantry, bow and wand fittings, deck gear, main foil's strut, pod and foil | her origin | 93,626 | 11,658 | 0.008 |
+| SM_Moth_Hull | hull, deck, wings and their mesh, gantry, bow and wand fittings, deck gear, main foil's strut, pod and foil | her origin | 94,058 | 11,716 | 0.008 |
 | SM_Moth_Mast | mast, spreaders, tangs and masthead fittings (not Nanite: it bends) | MastBase | 2,904 | 150 | 0.185 |
 | SM_Moth_Boom | boom and its blocks | Gooseneck | 3,840 | 188 | 0.082 |
-| SM_Moth_Rudder | rudder head and blade, tiller, extension, twist grip | RudderPivot | 9,696 | 974 | 0.010 |
+| SM_Moth_Rudder | rudder head (pintles, stock, end block) and blade, tiller, extension, twist grip | RudderPivot | 9,264 | 916 | 0.010 |
 | SM_Moth_Elevator | the rudder's lifting foil (hangs on the rudder part) | ElevatorPivot | 1,836 | 6 | 0.036 |
 | SM_Moth_Flap | the main foil's flap | FlapHinge | 1,652 | 16 | 0.211 |
 | SM_Moth_Wand | the wand and its paddle | WandPivot | 1,574 | 36 | 0.071 |
@@ -40,12 +44,16 @@ lines are drawn as built until her live ropes are wired from the sockets, as the
 The loose fittings (blocks, rig fittings) are sorted by where they sit. A piece goes to the mast when it is within 9 cm
 of the mast's line or 6 cm of the spreaders' line, to the boom when it is within 9 cm of the boom's line, and otherwise
 to the hull. The first try left the spreader tips' fittings on the hull, 2 m up. The spreaders' own line fixed it.
+The rudder head is sorted the same way, by a line down the rudder's axis kept to that one object: its pintles, stock
+and end block (within 12 cm) turn with the rudder, and the four gantry brackets, 40 to 60 cm forward of the axis, stay
+on the hull. The export now stops if a sorted piece lands on a side no part takes.
 
 The sail, its luff sleeve and its battens stay out: the game draws sails as cloth from the physics.
 
 The far-off copies come out a little different on each run (the light-copy search is not repeatable to the triangle),
-so the PC's numbers will differ by a few triangles and switch sizes. Every run must pass the same 15 mm error limit.
-This run's worst was 14.5 mm.
+so the numbers differ by a few percent from run to run: two cloud runs gave 13,294 and 13,358 triangles, and the PC's
+gave 12,834. Every run must pass the same 15 mm error limit, and the export refuses to run otherwise. This run's worst
+was 14.5 mm.
 
 ## Materials
 
