@@ -63,6 +63,18 @@ below the gale and grow with Gale squared to 1 at 32 kn: at 28 kn 0.44 and 0.55,
 exactly as before. `-SailingClassicSpume` keeps every crest's full-size streak. `SailingSim.Visual.GaleSpray` holds it.
 Code only (no asset).
 
+## PC check of the spume cut (film3, inputs 01669ce3, `Inputs/spray-backlit-855/film3/`)
+
+At 7158f343: the blotches are still there at main's places and sizes, more diffuse and about a quarter dimmer. So the
+spume is not most of it.
+
+## Isolating by kind
+
+`-SailingSprayOnly=<kinds>` (comma list of `drops`, `fardrops`, `sheet`, `mist`, `spume`) draws only those spray kinds;
+the rest are hidden at draw time, so the simulation and its random draws are unchanged. `drops` are crest and bow drops
+within 25 m, `fardrops` those past it (drawn as grown smooth discs). At a full gale (`Spume` 1) no extra random draw is
+taken, so 32 kn and up is the same run as `-SailingClassicSpume`.
+
 ## History
 
 The first try (fbeeb1bd) assumed the blotches came only looking toward the sun (the facing side unlit) and mirrored the

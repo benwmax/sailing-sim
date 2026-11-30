@@ -2214,7 +2214,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const FVector P(X + SprayRng.FRandRange(-0.4f, 0.4f), Y + SprayRng.FRandRange(-0.4f, 0.4f), H);
 				const FVector V = WindAt2m * SprayRng.FRandRange(0.3f, 0.7f) + FVector(0, 0, SprayRng.FRandRange(0.5f, 1.6f));
 				Emit(P, V, SprayRng.FRandRange(0.08f, 0.2f), ESprayKind::Drops, SprayRng.FRandRange(0.6f, 1.4f));
-				if (I == 0 && (bClassicSpume || SprayRng.FRand() < Gale.Spume))
+				if (I == 0 && (bClassicSpume || Gale.Spume >= 1.f || SprayRng.FRand() < Gale.Spume))
 				{
 					// The spray the wind takes off the crest: a low streak carried along the wind (docs/storm-look/crest-spray/;
 					// it was a mist puff rising off the crest). Each seeded draw its own const (compilers order them differently).
@@ -2319,6 +2319,28 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	Xf.SetNumUninitialized(Pool);
 	const double Z0 = GetActorLocation().Z;
 	float Data[3];
+	// docs/spray-backlit/: -SailingSprayOnly=<kinds> draws only those kinds (drops = clumps within 25 m, fardrops = past it,
+	// sheet, mist, spume), to tell in a still which one is which. The simulation and its random draws are untouched.
+	static SailingArgs::FOnce SprayOnlyParsed;
+	static TArray<FString> SprayOnlyKinds;
+	if (SprayOnlyParsed.Take())
+	{
+		FString V;
+		SprayOnlyKinds.Reset();
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingSprayOnly="), V, false)) V.ToLower().ParseIntoArray(SprayOnlyKinds, TEXT(","));
+	}
+	const TArray<FString>& Kinds = SprayOnlyKinds;
+	auto Shown = [&Kinds](uint8 Kind, float DistM)
+	{
+		if (Kinds.IsEmpty()) return true;
+		switch (ESprayKind(Kind))
+		{
+		case ESprayKind::Drops: return Kinds.Contains(DistM > 25.f ? TEXT("fardrops") : TEXT("drops"));
+		case ESprayKind::Sheet: return Kinds.Contains(TEXT("sheet"));
+		case ESprayKind::Mist: return Kinds.Contains(TEXT("mist"));
+		default: return Kinds.Contains(TEXT("spume"));
+		}
+	};
 	for (int32 I = 0; I < Pool; ++I)
 	{
 		if (I < Droplets.Num())
@@ -2327,6 +2349,11 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const FVector W = SailingFrame::ToWorld(GetWorld(), D.P.X, D.P.Y, D.P.Z) + FVector(0.0, 0.0, Z0);
 			const FVector ToCam = Cam - W;
 			const float Dist = float(ToCam.Size()) / CmPerMeter;
+			if (!Shown(D.Kind, Dist))
+			{
+				Xf[I] = FTransform(FQuat::Identity, Cam, FVector::ZeroVector);
+				continue;
+			}
 			const FVector N = ToCam.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 			// Its motion across the view (m/s); spume's level motion only, so its streak lies along the water.
 			const FVector Vel = D.Kind == uint8(ESprayKind::Spume) ? FVector(D.V.X, D.V.Y, 0.0) : D.V;
