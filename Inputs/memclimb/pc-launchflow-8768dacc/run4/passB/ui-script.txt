@@ -1,0 +1,54 @@
+wait for FirstLaunch: ok after 0 s
+expect FirstLaunch: ok
+shot ../../../SailingSim/Saved/Bench/lf-01-firstlaunch.png
+Down -> SSailButton [SailWidgets.cpp(398)] (handled)
+Enter -> SSailButton [SailWidgets.cpp(398)] (handled)
+wait for Title: ok after 0 s
+expect Title: ok
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 0, front end open, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1; 0 drills passed
+Down -> SSailButton [SailWidgets.cpp(420)] (handled)
+shot ../../../SailingSim/Saved/Bench/lf-02-title-sail-focus.png
+Enter -> SSailButton [SailWidgets.cpp(420)] (handled)
+wait for World: ok after 0 s
+expect World: ok
+shot ../../../SailingSim/Saved/Bench/lf-03-world.png
+Enter -> SSailButton [SailFrontEnd.cpp(1073)] (handled)
+wait for Launch: ok after 0 s
+expect Launch: ok
+shot ../../../SailingSim/Saved/Bench/lf-04-launch.png
+Enter -> SSailButton [SailFrontEnd.cpp(1138)] (handled)
+wait for Boat: ok after 0 s
+expect Boat: ok
+shot ../../../SailingSim/Saved/Bench/lf-05-boat.png
+Enter -> SSailButton [SailFrontEnd.cpp(1236)] (handled)
+wait for Conditions: ok after 0 s
+expect Conditions: ok
+shot ../../../SailingSim/Saved/Bench/lf-06-conditions.png
+Enter -> SSailButton [SailFrontEnd.cpp(1455)] (handled)
+wait for Mode: ok after 0 s
+expect Mode: ok
+shot ../../../SailingSim/Saved/Bench/lf-07-mode.png
+Gamepad_Special_Right -> SSailButton [SailFrontEnd.cpp(1627)] (handled)
+expect Loading: ok
+shot ../../../SailingSim/Saved/Bench/lf-08-loading.png
+wait for LoadingDone: ok after 20 s
+shot ../../../SailingSim/Saved/Bench/lf-09-loaded.png
+Enter -> SSailLoading [SailingHUD.cpp(227)] (handled)
+expect Hud: ok
+shot ../../../SailingSim/Saved/Bench/lf-10-hud.png
+T -> SViewport [GameEngine.cpp(219)] (handled)
+shot ../../../SailingSim/Saved/Bench/lf-10b-after-T.png
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 1, front end closed, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 0; 0 drills passed
+shot ../../../SailingSim/Saved/Bench/lf-11-sail-90s.png
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 1, front end closed, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 0; 0 drills passed
+shot ../../../SailingSim/Saved/Bench/lf-12-sail-3min.png
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 1, front end closed, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 0; 0 drills passed
+expect Hud: ok
+shot ../../../SailingSim/Saved/Bench/lf-13-sail-5min.png
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 1, front end closed, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 0; 0 drills passed
+quit

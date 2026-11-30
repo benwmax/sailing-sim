@@ -51,3 +51,50 @@ loading screen or the HUD. The stills named world/launch/boat/conditions/mode sh
 
 To get the full path next time, the script can send Up/Down to a named row instead of trusting the first row (for
 example, on Title: Down until "Sail" is focused), and then T after Hud to cast off before the sailing waits.
+
+## Runs 3 and 4 (Nov 30, `lf4.ps1` and `lf5.ps1`): `run3/`, `run4/`
+
+The same package. Bean's Saved and the package's `Saved\SaveGames` were held aside for each pass and put back after
+(Bean's Saved 7B5CA7BE after every pass). Each run has a pass A (first-launch card and title only, with the script's
+`Log` step) and a pass B (the full path, memory every 15 s in `memory.csv`). Steps are in each pass's `ui-script.txt`.
+
+### Why the title showed Continue (pass A, both runs)
+
+The `Log` step on the first-launch card, before any key, prints:
+`no save at …/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1`.
+With no profile.json, the game migrates the old settings from the package's `Saved/Config/Windows/GameUserSettings.ini`.
+That file still holds a last session from earlier runs on this package, so the title has a Continue row. The hold
+only covered SaveGames, so these runs weren't truly fresh. A new player has no GameUserSettings.ini, so they'd see no
+Continue. "Skip to the menu" isn't the cause: Down then Enter on the card both work (`lfa-01/02/03`).
+
+One thing for the game, though: after a version-0 migration the first-launch card still shows (the profile counts as
+new) and a last session comes back with it. Next time I'll hold Config aside too.
+
+### Run 3 pass B: every menu, then stuck on Mode
+
+Title (1 Down to Sail), World, Launch, Boat, Conditions and Mode were all `ok`, with every Enter handled. On Mode, Down
+x4 went from the card to the Mode row to Learning tips and stayed there. Enter on Learning tips is unhandled, so the
+world never loaded. The only key that casts off on Mode at 8768dacc is `Gamepad_Special_Right`
+(SailFrontEnd.cpp:631); otherwise it's the mouse on the Cast off button (:1697). **A keyboard-only player can't reach
+Cast off with Up/Down from the left column** (`run3/passB/lf-07b-castoff-focus.webp`). That's worth checking in the game.
+
+Its memory is for idling on the menus: private 42 MB at launch, then about 9.9-10.0 GB (max 10,007 MB), working set
+about 3.8 GB.
+
+### Run 4 pass B: the full path to sailing
+
+The same, but Mode sends `Gamepad_Special_Right` (a scripted Slate key, not OS input). Steps: Loading `ok`, LoadingDone
+after 20 s, Enter, Hud `ok`, T (cast off) handled, then 5 min of sailing. The J/22 was close-hauled on port at 5.5 kn,
+light traffic, and a Rule 12 give-way card showed for a Tern on the starboard quarter (`run4/passB/lf-13-sail-5min.webp`).
+Exit 0, 414 s.
+
+**Memory while sailing: no climb.**
+
+| time (s) | 0 | 15 | 61 | 122 | 183 | 243 | 304 | 365 | 395 |
+|---|---|---|---|---|---|---|---|---|---|
+| private MB | 42 | 10,151 | **10,197** (max) | 10,003 | 10,055 | 9,976 | 9,969 | 9,897 | 9,946 |
+| working set MB | 62 | 3,918 | 3,863 | 3,889 | 3,940 | 3,895 | 3,848 | 3,806 | 3,855 |
+
+Private bytes sit at about 10.0 GB from the first 15 s (front end) to the end, drifting down about 250 MB after the
+first minute. The working set holds at 3.8-3.9 GB. The menus alone already take about the same (run 3), so nearly
+all of it is committed at startup, not while sailing.

@@ -1,0 +1,16 @@
+wait for FirstLaunch: ok after 0 s
+expect FirstLaunch: ok
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 0, front end open, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1; 0 drills passed
+shot ../../../SailingSim/Saved/Bench/lfa-01-card.png
+Down -> SSailButton [SailWidgets.cpp(398)] (handled)
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 0, front end open, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1; 0 drills passed
+shot ../../../SailingSim/Saved/Bench/lfa-02-after-down.png
+Enter -> SSailButton [SailWidgets.cpp(398)] (handled)
+wait for Title: ok after 0 s
+expect Title: ok
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 0, front end open, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1; 0 drills passed
+shot ../../../SailingSim/Saved/Bench/lfa-03-title.png
+quit

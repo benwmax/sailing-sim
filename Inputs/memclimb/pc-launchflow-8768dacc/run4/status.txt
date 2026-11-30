@@ -1,0 +1,28 @@
+2026-11-30 00:21:22 passA : package SaveGames held aside as SaveGames.lf4-hold-002122
+2026-11-30 00:21:22 passA started pid 32796
+2026-11-30 00:21:56 passA : package SaveGames restored True
+2026-11-30 00:21:56 passA : exit 0; 34 s; shots 3; Saved 7B5CA7BE
+2026-11-30 00:21:56   A | wait for FirstLaunch: ok after 0 s
+2026-11-30 00:21:56   A | expect FirstLaunch: ok
+2026-11-30 00:21:56   A | world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 0, front end open, loading 100% (-)
+2026-11-30 00:21:56   A | save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1; 0 drills passed
+2026-11-30 00:21:56   A | shot ../../../SailingSim/Saved/Bench/lfa-01-card.png
+2026-11-30 00:21:56   A | Down -> SSailButton [SailWidgets.cpp(398)] (handled)
+2026-11-30 00:21:56   A | world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 0, front end open, loading 100% (-)
+2026-11-30 00:21:56   A | save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1; 0 drills passed
+2026-11-30 00:21:56   A | shot ../../../SailingSim/Saved/Bench/lfa-02-after-down.png
+2026-11-30 00:21:56   A | Enter -> SSailButton [SailWidgets.cpp(398)] (handled)
+2026-11-30 00:21:56   A | wait for Title: ok after 0 s
+2026-11-30 00:21:56   A | expect Title: ok
+2026-11-30 00:21:56   A | world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 0, front end open, loading 100% (-)
+2026-11-30 00:21:56   A | save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1; 0 drills passed
+2026-11-30 00:21:56   A | shot ../../../SailingSim/Saved/Bench/lfa-03-title.png
+2026-11-30 00:21:56   A | quit
+2026-11-30 00:21:56 pass A title: last session yes: 1 Down to Sail
+2026-11-30 00:21:56 passB : package SaveGames held aside as SaveGames.lf4-hold-002156
+2026-11-30 00:21:56 passB started pid 13084
+2026-11-30 00:28:50 passB : package SaveGames restored True
+2026-11-30 00:28:50 passB : exit 0; 414 s; shots 14; Saved 7B5CA7BE
+2026-11-30 00:28:50   B | wait for FirstLaunch: ok after 0 s ; expect FirstLaunch: ok ; wait for Title: ok after 0 s ; expect Title: ok ; wait for World: ok after 0 s ; expect World: ok ; wait for Launch: ok after 0 s ; expect Launch: ok ; wait for Boat: ok after 0 s ; expect Boat: ok ; wait for Conditions: ok after 0 s ; expect Conditions: ok ; wait for Mode: ok after 0 s ; expect Mode: ok ; expect Loading: ok ; wait for LoadingDone: ok after 20 s ; expect Hud: ok ; expect Hud: ok
+2026-11-30 00:28:50   B memory: 27 samples; private MB first 41.7, max 10196.9, last 9945.7; working set last 3854.5
+2026-11-30 00:28:50 LF5 DONE

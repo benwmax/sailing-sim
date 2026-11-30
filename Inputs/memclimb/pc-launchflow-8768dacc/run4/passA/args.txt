@@ -1,0 +1,1 @@
+Packaged/Windows-8768dacc/SailingSim.exe -windowed -ResX=1920 -ResY=1080 -ForceRes -SailingNoGpuSlices -SailingShowCrew=0 "-SailingUIScript=WaitFor:FirstLaunch,Expect:FirstLaunch,Log,Shot:lfa-01-card,Down,Wait,Log,Shot:lfa-02-after-down,Enter,Wait,WaitFor:Title,Expect:Title,Log,Shot:lfa-03-title,Wait,Quit"
