@@ -118,8 +118,19 @@ public:
 	/** Storm look item 4: Torn is the share of breaking crests whose lip the wind tears off (a short sheet and a few drops
 	 *  streaming downwind, within 25 m of the camera), from Beaufort 6 ("probably some spray") to full by 30 kn, before the
 	 *  gale's extra crests (Gale, 24-32 kn) and its spindrift (Beaufort 8, 33-41 kn). */
-	struct FGaleSpray { int32 Samples = 24; float Gale = 0.f; float Spindrift = 0.f; float Torn = 0.f; };
+	/** docs/spray-backlit/: Spume is the share of breaking crests that leave a spume streak, SpumeScale its size. Short of a
+	 *  full gale they were a streak up to 3 m across on every crest within 60 m, soft veils all over the sea that read as tan
+	 *  blotches (BEN-PC's Gulf Mistral soak at 28 kn); WMO's Beaufort 6-7 has "some spray" and foam "beginning" to blow in
+	 *  streaks. A quarter of the crests at 0.4 of the size below the gale, both growing with Gale squared to 1 at 32 kn, so
+	 *  a full gale is as it was. */
+	struct FGaleSpray { int32 Samples = 24; float Gale = 0.f; float Spindrift = 0.f; float Torn = 0.f; float Spume = 1.f; float SpumeScale = 1.f; };
 	static FGaleSpray GaleSprayFor(double MeanKnots);
+	static constexpr float kSpumeShareBelowGale = 0.25f;
+	static constexpr float kSpumeScaleBelowGale = 0.4f;
+	/** docs/spray-backlit/: the peak opacity of a mist puff and a spume streak. At 0.22 and 0.18 a low sun lit them tan over
+	 *  the dark sea (BEN-PC's film4 and film5: the streaks went at under half, the round mist puff wanted under half too). */
+	static constexpr float kMistAlpha = 0.08f;
+	static constexpr float kSpumeAlpha = 0.08f;
 	/** docs/spray/: what one spray instance is (FDroplet::Kind). Spume (docs/storm-look/crest-spray/) is the spray the wind
 	 *  tears off a breaking crest and the gale's spindrift: it hangs like mist but is drawn as a low streak along the wind. */
 	enum class ESprayKind : uint8 { Drops, Sheet, Mist, Spume };

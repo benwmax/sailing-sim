@@ -1363,6 +1363,20 @@ bool FWaterGaleSprayTest::RunTest(const FString&)
 		LastTorn = Torn;
 	}
 	TestTrue(TEXT("Torn crests only grow with the wind"), bTornMonotone);
+	// docs/spray-backlit/: spume streaks on a share of the crests, and smaller, short of a full gale; all of them from 32 kn.
+	const AWaterSurface::FGaleSpray S20 = AWaterSurface::GaleSprayFor(20.0), S28 = AWaterSurface::GaleSprayFor(28.0), S32 = AWaterSurface::GaleSprayFor(32.0);
+	TestTrue(FString::Printf(TEXT("20 kn: a quarter of the crests, small (%.2f, %.2f)"), S20.Spume, S20.SpumeScale), S20.Spume < 0.3f && S20.SpumeScale < 0.45f);
+	TestTrue(FString::Printf(TEXT("28 kn: under half, smaller (%.2f, %.2f)"), S28.Spume, S28.SpumeScale), S28.Spume < 0.5f && S28.SpumeScale < 0.6f);
+	TestTrue(TEXT("32 kn: every crest, full size (a full gale as it was)"), S32.Spume == 1.f && S32.SpumeScale == 1.f);
+	float LastSpume = -1.f;
+	bool bSpumeMonotone = true;
+	for (double Kn = 18.0; Kn <= 36.0; Kn += 0.5)
+	{
+		const AWaterSurface::FGaleSpray G = AWaterSurface::GaleSprayFor(Kn);
+		bSpumeMonotone &= G.Spume * G.SpumeScale >= LastSpume;
+		LastSpume = G.Spume * G.SpumeScale;
+	}
+	TestTrue(TEXT("Spume only grows with the wind"), bSpumeMonotone);
 	return true;
 }
 
@@ -1399,6 +1413,14 @@ bool FWaterSprayQuadTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("Spume at %.0f%% of its life: seen along the wind, no puff (ink %.3f against the mist's %.3f)"), Life * 100.f, Ink(Along), Ink(Mist)),
 			Ink(Along) < 0.3f * Ink(Mist) && Along.Alpha <= Mist.Alpha);
 	}
+	// docs/spray-backlit/: faint enough that a low sun does not paint them tan over the dark sea.
+	float PeakSpume = 0.f, PeakMist = 0.f;
+	for (float Life = 0.f; Life <= 1.f; Life += 0.02f)
+	{
+		PeakSpume = FMath::Max(PeakSpume, AWaterSurface::SprayQuadFor(EKind::Spume, 0.9f, Life, 30.f, 13.f, 0.f).Alpha);
+		PeakMist = FMath::Max(PeakMist, AWaterSurface::SprayQuadFor(EKind::Mist, 0.9f, Life, 30.f, 0.f, 0.f).Alpha);
+	}
+	TestTrue(FString::Printf(TEXT("Spume and mist are faint (peak %.3f, %.3f)"), PeakSpume, PeakMist), PeakSpume <= 0.09f && PeakMist <= 0.09f && PeakSpume > 0.02f && PeakMist > 0.02f);
 	return true;
 }
 

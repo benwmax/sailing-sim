@@ -789,8 +789,23 @@ return E * 0.35 * hg;""", list(glow_in.keys()), unreal.CustomMaterialOutputType.
         connect(n, "", glow, name)
     color = node(mat, unreal.MaterialExpressionConstant3Vector, -500, 0, constant=unreal.LinearColor(0.86, 0.9, 0.92, 1))
     rough = node(mat, unreal.MaterialExpressionConstant, -500, 450, r=0.25)
+    # docs/spray-backlit/: lit as mist lying over the water, by a normal mostly up and leaning to the eye (as M_FarCap's
+    # caps), not by the quad's own. Every quad is turned to the camera, so with a low sun behind the camera it faced the sun
+    # square on: full Lambert sun, six times what the foam lying on the sea gets (sin 9 deg), and orange at that height, so the
+    # crest spume lay on the sea as tan-brown veils beside white foam (BEN-PC's Gulf Mistral soak and its film A/B, inputs
+    # 87776685: gone with -SailingNoSpray, the same whichever side the sun). A cloud of drops sends little of the sun back
+    # toward it (the Henyey-Greenstein lobe below is the forward light); lit like the foam, it takes the foam's colour.
+    # UpNormal 0 (-SailingClassicSprayLight) is the old facing.
+    mat.set_editor_property("tangent_space_normal", False)
+    nrm_in = {"V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 800),
+              "UpNormal": scalar(mat, "UpNormal", 1.0, -900, 900)}
+    nrm = custom(mat, """// V: the quad's facing (to the camera).
+return normalize(lerp(V, float3(V.xy * 0.4, 1.0), saturate(UpNormal)));""", list(nrm_in.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 800)
+    for name, n in nrm_in.items():
+        connect(n, "", nrm, name)
     MEL.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(nrm, "", unreal.MaterialProperty.MP_NORMAL)
     MEL.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_OPACITY)
     MEL.recompile_material(mat)
