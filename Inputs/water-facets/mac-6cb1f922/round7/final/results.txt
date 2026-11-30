@@ -1,0 +1,9 @@
+variant f60w applied
+materials exit 0 built 1
+shots done 15:16:48
+packaged f60w 15:21:37; settling 90 s
+bench f60w: view,quality,avg_fps,p99_ms,gpu_ms storm,High,48.0,24.14,19.68 helm-eye,High,55.0,19.66,16.69 
+wt-code restored: 0 changed files
+packaged default 15:26:56; settling 90 s
+bench default: view,quality,avg_fps,p99_ms,gpu_ms storm,High,47.0,24.44,20.15 helm-eye,High,55.2,19.66,17.66 
+compares made
