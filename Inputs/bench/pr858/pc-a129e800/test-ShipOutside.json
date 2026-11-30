@@ -1,0 +1,104 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "BEN-PC",
+			"instance": "9DD1D961497C4C337369859DB1153ED4",
+			"instanceName": "BEN-PC-3164",
+			"platform": "WindowsEditor",
+			"oSVersion": "Windows 11 (24H2) [10.0.26100.9711] ",
+			"model": "Default",
+			"gPU": "NVIDIA GeForce RTX 4090",
+			"cPUModel": "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz",
+			"rAMInGB": 64,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.11.30-02.11.21",
+	"succeeded": 5,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.098953098058700562,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "Commonwealth",
+			"fullTestPath": "SailingSim.ShipOutside.Commonwealth",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"9DD1D961497C4C337369859DB1153ED4"
+			],
+			"duration": 0.066220201551914215,
+			"dateTime": "2026.11.30-02.11.21",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Decks",
+			"fullTestPath": "SailingSim.ShipOutside.Decks",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"9DD1D961497C4C337369859DB1153ED4"
+			],
+			"duration": 0.0080071985721588135,
+			"dateTime": "2026.11.30-02.11.21",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Groups",
+			"fullTestPath": "SailingSim.ShipOutside.Groups",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"9DD1D961497C4C337369859DB1153ED4"
+			],
+			"duration": 0.008416399359703064,
+			"dateTime": "2026.11.30-02.11.21",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Shadows",
+			"fullTestPath": "SailingSim.ShipOutside.Shadows",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"9DD1D961497C4C337369859DB1153ED4"
+			],
+			"duration": 0.0085268020629882812,
+			"dateTime": "2026.11.30-02.11.21",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Table",
+			"fullTestPath": "SailingSim.ShipOutside.Table",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"9DD1D961497C4C337369859DB1153ED4"
+			],
+			"duration": 0.0077825002372264862,
+			"dateTime": "2026.11.30-02.11.21",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
