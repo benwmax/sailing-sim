@@ -52,3 +52,5 @@ Packaged Development, High at full resolution (`PIN_HIGH=1`), 20 s, the variant 
 | main, round 7 | 47.0 (24.44) | 55.2 (19.66) |
 | roughness floor (round 7) | 48.0 (24.14) | 55.0 (19.66) |
 | foam fade (round 5) | 48.0 (24.26) | 55.5 (19.63) |
+| main (fd58ea5f), this run | 48.2 (24.13) | 55.4 (19.39) |
+| this branch, this run | 48.0 (24.08) | 55.4 (19.58) |
