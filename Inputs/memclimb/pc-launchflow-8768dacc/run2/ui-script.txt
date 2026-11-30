@@ -1,0 +1,49 @@
+wait for FirstLaunch: ok after 0 s
+expect FirstLaunch: ok
+shot ../../../SailingSim/Saved/Bench/lf-01-firstlaunch.png
+Down -> SSailButton [SailWidgets.cpp(398)] (handled)
+Enter -> SSailButton [SailWidgets.cpp(398)] (handled)
+wait for Title: ok after 0 s
+expect Title: ok
+shot ../../../SailingSim/Saved/Bench/lf-02-title.png
+Enter -> SSailButton [SailWidgets.cpp(420)] (handled)
+wait for World: timed out after 120 s
+expect World: MISSING (on Loading)
+shot ../../../SailingSim/Saved/Bench/lf-03-world.png
+Enter -> SSailLoading [SailingHUD.cpp(227)] (handled)
+wait for Launch: timed out after 120 s
+expect Launch: MISSING (on Briefing)
+shot ../../../SailingSim/Saved/Bench/lf-04-launch.png
+Enter -> SSailButton [SailWidgets.cpp(398)] (handled)
+wait for Boat: timed out after 120 s
+expect Boat: MISSING (on Hud)
+shot ../../../SailingSim/Saved/Bench/lf-05-boat.png
+Enter -> SViewport [GameEngine.cpp(219)] (handled)
+wait for Conditions: timed out after 120 s
+expect Conditions: MISSING (on Hud)
+shot ../../../SailingSim/Saved/Bench/lf-06-conditions.png
+Enter -> SViewport [GameEngine.cpp(219)] (handled)
+wait for Mode: timed out after 120 s
+expect Mode: MISSING (on Hud)
+shot ../../../SailingSim/Saved/Bench/lf-07-mode.png
+Down -> SViewport [GameEngine.cpp(219)] (handled)
+Down -> SViewport [GameEngine.cpp(219)] (handled)
+Down -> SViewport [GameEngine.cpp(219)] (handled)
+Down -> SViewport [GameEngine.cpp(219)] (handled)
+shot ../../../SailingSim/Saved/Bench/lf-07b-castoff-focus.png
+Enter -> SViewport [GameEngine.cpp(219)] (handled)
+expect Loading: MISSING (on Hud)
+shot ../../../SailingSim/Saved/Bench/lf-08-loading.png
+wait for LoadingDone: ok after 0 s
+shot ../../../SailingSim/Saved/Bench/lf-09-loaded.png
+Enter -> SViewport [GameEngine.cpp(219)] (handled)
+expect Hud: ok
+shot ../../../SailingSim/Saved/Bench/lf-10-castoff.png
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 0, front end closed, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1; 0 drills passed
+shot ../../../SailingSim/Saved/Bench/lf-11-sail-90s.png
+expect Hud: ok
+shot ../../../SailingSim/Saved/Bench/lf-12-sail-3min.png
+world 0, launch 0, boat 0, preset 1, hour 10.00, traffic 0, front end closed, loading 100% (-)
+save no save at D:/dev/ss-fix/Packaged/Windows-8768dacc/SailingSim/Saved/SaveGames/profile.json: migrated GameUserSettings.ini (version 0); last session yes, world 0, launch 0, boat 0, mode 1; 0 drills passed
+quit
