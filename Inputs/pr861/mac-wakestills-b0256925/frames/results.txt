@@ -1,0 +1,25 @@
+PC wake-still.patch did not apply; without it
+patches applied:  4 files changed, 89 insertions(+), 1 deletion(-)
+build ok
+materials exit 0 built 1 errors 0
+shot high-stern-wf0300 ok (1920, 1080)
+shot high-stern-wf0360 ok (1920, 1080)
+shot high-stern-wf0600 ok (1920, 1080)
+shot medium-stern-wf0300 ok (1920, 1080)
+shot classic-stern-wf0300 ok (1920, 1080)
+shot dbg5-stern-wf0300 ok (1920, 1080)
+shot dbg6-stern-wf0300 ok (1920, 1080)
+shot dbg7-stern-wf0300 ok (1920, 1080)
+shot dbg8-stern-wf0300 ok (1920, 1080)
+shot dbg9-stern-wf0300 ok (1920, 1080)
+shot medium-stern-wf0600 ok (1920, 1080)
+shot classic-stern-wf0600 ok (1920, 1080)
+shot dbg5-stern-wf0600 ok (1920, 1080)
+shot dbg6-stern-wf0600 ok (1920, 1080)
+shot dbg7-stern-wf0600 ok (1920, 1080)
+shot dbg8-stern-wf0600 ok (1920, 1080)
+shot dbg9-stern-wf0600 ok (1920, 1080)
+LogCsvProfiler: Display: Metadata set : commandline="" /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -game -windowed -ResX=1920 -ResY=1080 -nosplash -SailingBench=15 -SailingShot=dbg9-stern-wf0600 -benchmark -fps=60 -SailingSeed=1 -ForceRes -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -nocrashreports -SailingShowCrew=0 -SailingWorld=Lake -SailingLaunch=1 -SailingBoat=Hobie -SailingWind=10 -SailingTWA=90 -SailingHoldTWA=90 -SailingHour=14 -SailingPhoto=10.02 -SailingPhotoCam=-5.6,0,1.5,0,-22 -SailingDebugFoam=9""
+LogInit: Command Line: -windowed -ResX=1920 -ResY=1080 -nosplash -SailingBench=15 -SailingShot=dbg9-stern-wf0600 -benchmark -fps=60 -SailingSeed=1 -ForceRes -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -nocrashreports -SailingShowCrew=0 -SailingWorld=Lake -SailingLaunch=1 -SailingBoat=Hobie -SailingWind=10 -SailingTWA=90 -SailingHoldTWA=90 -SailingHour=14 -SailingPhoto=10.02 -SailingPhotoCam=-5.6,0,1.5,0,-22 -SailingDebugFoam=9 -game
+[2026.11.30-19.04.15:283][603]LogSailing: Display: Photo camera at 6 m from the boat, 1.5 m up
+webps 17
