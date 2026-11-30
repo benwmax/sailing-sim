@@ -75,6 +75,17 @@ the rest are hidden at draw time, so the simulation and its random draws are unc
 within 25 m, `fardrops` those past it (drawn as grown smooth discs). At a full gale (`Spume` 1) no extra random draw is
 taken, so 32 kn and up is the same run as `-SailingClassicSpume`.
 
+## Which kind (film4, inputs f995c473, `Inputs/spray-backlit-855/film4/`)
+
+Light over the water band against `-SailingNoSpray` (into the sun / sun behind): all +2.36 / +3.58, spume +2.06 / +2.74,
+mist +0.11 / +0.17, drops +0.24 / +0.13, sheet +0.03 / +0.12, far drops +0.01 / +0.04. Into the sun every tan streak is
+spume; with the sun behind the round tan blotch is a mist puff and the fainter streaks are spume. So it is the spume,
+and the spume cut did less than its numbers say (a quarter of the ink at 28 kn): the soak's spray wind is to be read
+from the log. A 34 kn take was not identical with and without `-SailingClassicSpume`, so its spray wind is under 32 kn too.
+
+Measuring: `-SailingDebugSprayLog` logs the spray's wind, `Gale`, `Torn`, `Spume`, `SpumeScale` and the live count by
+kind every 5 s; `-SailingSpumeAlpha=<f>` and `-SailingMistAlpha=<f>` scale those kinds' opacity at draw time.
+
 ## History
 
 The first try (fbeeb1bd) assumed the blotches came only looking toward the sun (the facing side unlit) and mirrored the

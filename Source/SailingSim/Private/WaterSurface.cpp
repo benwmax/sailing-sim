@@ -2330,6 +2330,27 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingSprayOnly="), V, false)) V.ToLower().ParseIntoArray(SprayOnlyKinds, TEXT(","));
 	}
 	const TArray<FString>& Kinds = SprayOnlyKinds;
+	// -SailingSpumeAlpha=<f> and -SailingMistAlpha=<f> scale those kinds' opacity at draw time (A/B stills of a fainter spray);
+	// -SailingDebugSprayLog logs the spray's wind, gale shares and live counts by kind every 5 s.
+	static SailingArgs::FOnce SprayAlphaParsed;
+	static float SpumeAlphaScale = 1.f, MistAlphaScale = 1.f;
+	if (SprayAlphaParsed.Take())
+	{
+		SpumeAlphaScale = 1.f;
+		MistAlphaScale = 1.f;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingSpumeAlpha="), SpumeAlphaScale);
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingMistAlpha="), MistAlphaScale);
+	}
+	static SailingArgs::FCachedFlag SprayLogArg(TEXT("SailingDebugSprayLog"));
+	static double NextSprayLog = 0.0;
+	if (SprayLogArg.Get() && (T >= NextSprayLog || T < NextSprayLog - 10.0))
+	{
+		NextSprayLog = T + 5.0;
+		int32 ByKind[4] = {0, 0, 0, 0};
+		for (const FDroplet& D : Droplets) ++ByKind[FMath::Min<int32>(D.Kind, 3)];
+		UE_LOG(LogTemp, Display, TEXT("Spray: air %.1f kn, gale %.2f, torn %.2f, spume share %.2f scale %.2f; live drops %d sheet %d mist %d spume %d"),
+			Waves->GetParams().AirWindKnots(), Gale.Gale, Gale.Torn, Gale.Spume, Gale.SpumeScale, ByKind[0], ByKind[1], ByKind[2], ByKind[3]);
+	}
 	auto Shown = [&Kinds](uint8 Kind, float DistM)
 	{
 		if (Kinds.IsEmpty()) return true;
@@ -2365,7 +2386,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const FQuat Q = FMatrix(X, Y, N, FVector::ZeroVector).ToQuat();
 			const FSprayQuad Quad = SprayQuadFor(ESprayKind(D.Kind), D.Size, D.Age / D.Life, Dist, Smear, float(D.V.Z));
 			Xf[I] = FTransform(Q, W, FVector(Quad.Length, Quad.Width, 1.f));
-			Data[0] = Quad.Alpha;
+			Data[0] = Quad.Alpha * (D.Kind == uint8(ESprayKind::Spume) ? SpumeAlphaScale : D.Kind == uint8(ESprayKind::Mist) ? MistAlphaScale : 1.f);
 			Data[1] = Quad.Grain;
 			Data[2] = D.Seed;
 			Spray->SetCustomData(I, MakeArrayView(Data, 3), false);
