@@ -1,0 +1,15 @@
+2026-11-30 14:04:44 859 worktree D:\dev\ss-fix-wt\pr859-c8b78806 at c8b78806; crew junction True; D: 821 GB free
+2026-11-30 14:07:38 859 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-11-30 14:08:10 859 SailingSim.Visual.WakeGrid : 3 tests, succeeded 3, with warnings 0, failed 0, not run 0; 1 min
+2026-11-30 14:08:44 859 SailingSim.Smoke : 38 tests, succeeded 37, with warnings 1, failed 0, not run 0; 1 min
+2026-11-30 14:12:33 package Packaged\Windows-pr859-c8b78806; D: 803 GB free
+2026-11-30 14:13:58 warm-Windows-pr859-c8b78806 on Windows-pr859-c8b78806 : exit 0; 85 s; Saved 7B5CA7BE
+2026-11-30 14:14:49 comm-ahead0-ultra-fixed on Windows-pr859-c8b78806 : exit 0; 51 s; Saved 7B5CA7BE
+2026-11-30 14:14:49   | comm-ahead0-ultra-fixed: avg 73.9 fps, p99 18.82 ms
+2026-11-30 14:15:38 comm-ahead0-ultra-classic on Windows-pr859-c8b78806 : exit 0; 50 s; Saved 7B5CA7BE
+2026-11-30 14:15:38   | comm-ahead0-ultra-classic: avg 75.7 fps, p99 18.65 ms
+2026-11-30 14:16:28 comm-ahead30-ultra-fixed on Windows-pr859-c8b78806 : exit 0; 49 s; Saved 7B5CA7BE
+2026-11-30 14:16:28   | comm-ahead30-ultra-fixed: avg 74.5 fps, p99 17.9 ms
+2026-11-30 14:17:16 comm-ahead30-ultra-classic on Windows-pr859-c8b78806 : exit 0; 48 s; Saved 7B5CA7BE
+2026-11-30 14:17:16   | comm-ahead30-ultra-classic: avg 73.3 fps, p99 18.59 ms
+2026-11-30 14:17:16 859 DONE
