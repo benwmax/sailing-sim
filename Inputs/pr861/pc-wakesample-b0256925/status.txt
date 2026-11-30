@@ -1,0 +1,17 @@
+2026-11-30 12:04:23 worktree D:\dev\ss-fix-wt\pr861-e62c54c0 at b0256925, clean
+2026-11-30 12:04:46 log BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-11-30 12:04:46 ws-default uncooked started pid 32644
+2026-11-30 12:05:41 ws-default uncooked: exit 0; 55 s; png True; Saved 7B5CA7BE
+2026-11-30 12:05:41   ws-default | Wake texture: 256x256 format PF_FloatRGBA, Filter 1 (TF_Bilinear 1), sampler filter 1 (Point 0, Bilinear 1, Trilinear 2, AnisotropicPoint 3, AnisotropicLinear 4), SRGB 0, AddressX 1 AddressY 1 (Wrap 0, Clamp 1), mips 1, LODGroup 0, MipGen 0, resource 1
+2026-11-30 12:05:41 ws-default-debug uncooked started pid 27560
+2026-11-30 12:06:36 ws-default-debug uncooked: exit 0; 55 s; png True; Saved 7B5CA7BE
+2026-11-30 12:06:47 materials exit 0; changed:  M Content/Materials/M_WaterV4.uasset,  M Source/SailingSim/Private/WaterSurface.cpp,  M scripts/make_materials.py
+2026-11-30 12:06:47 ws-manual uncooked started pid 22224
+2026-11-30 12:07:45 ws-manual uncooked: exit 0; 58 s; png True; Saved 7B5CA7BE
+2026-11-30 12:07:45   ws-manual | Wake texture: 256x256 format PF_FloatRGBA, Filter 1 (TF_Bilinear 1), sampler filter 1 (Point 0, Bilinear 1, Trilinear 2, AnisotropicPoint 3, AnisotropicLinear 4), SRGB 0, AddressX 1 AddressY 1 (Wrap 0, Clamp 1), mips 1, LODGroup 0, MipGen 0, resource 1
+2026-11-30 12:07:46   restored Content/Materials/M_WaterV4.uasset
+2026-11-30 12:07:47   restored Source/SailingSim/Private/WaterSurface.cpp
+2026-11-30 12:07:48   restored scripts/make_materials.py
+2026-11-30 12:07:48   worktree tracked changes left: 0
+2026-11-30 12:08:13 restored BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-11-30 12:08:13 WAKESAMPLE DONE

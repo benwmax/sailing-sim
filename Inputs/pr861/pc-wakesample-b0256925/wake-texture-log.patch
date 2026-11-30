@@ -1,0 +1,29 @@
+diff --git a/Source/SailingSim/Private/WaterSurface.cpp b/Source/SailingSim/Private/WaterSurface.cpp
+index 11e4f2678..f0485d331 100644
+--- a/Source/SailingSim/Private/WaterSurface.cpp
++++ b/Source/SailingSim/Private/WaterSurface.cpp
+@@ -28,6 +28,9 @@
+ #include "Misc/FileHelper.h"
+ #include "Misc/Parse.h"
+ #include "Misc/Paths.h"
++#include "Engine/TextureLODSettings.h"
++#include "DeviceProfiles/DeviceProfile.h"
++#include "DeviceProfiles/DeviceProfileManager.h"
+ #include "Waves.h"
+ #include "Wind.h"
+ #include "HAL/IConsoleManager.h"
+@@ -478,6 +481,14 @@ void AWaterSurface::CreateWaterMaterial()
+ 			Wake.Init(WakeN, Tier >= 2 ? 0.25f : 0.3f);
+ 			// Bow wave 3: half floats (heights to a fraction of a millimetre, the fold to 1/2000): half the upload at 30 Hz.
+ 			WakeGridMap = MakeFloatMap(WakeN, WakeN, PF_FloatRGBA, false);
++			// PC wake sample check (dev only, pc-wakesample): what the texture is made as and the sampler filter the engine derives.
++			{
++				const UTextureLODSettings* Lod = UDeviceProfileManager::Get().GetActiveProfile() ? UDeviceProfileManager::Get().GetActiveProfile()->GetTextureLODSettings() : nullptr;
++				const int32 SamplerFilter = Lod ? int32(Lod->GetSamplerFilter(WakeGridMap)) : -1;
++				UE_LOG(LogTemp, Display, TEXT("Wake texture: %dx%d format %s, Filter %d (TF_Bilinear %d), sampler filter %d (Point 0, Bilinear 1, Trilinear 2, AnisotropicPoint 3, AnisotropicLinear 4), SRGB %d, AddressX %d AddressY %d (Wrap 0, Clamp 1), mips %d, LODGroup %d, MipGen %d, resource %d"),
++					WakeN, WakeN, GetPixelFormatString(WakeGridMap->GetPixelFormat()), int32(WakeGridMap->Filter), int32(TF_Bilinear), SamplerFilter, WakeGridMap->SRGB ? 1 : 0,
++					int32(WakeGridMap->AddressX), int32(WakeGridMap->AddressY), WakeGridMap->GetNumMips(), int32(WakeGridMap->LODGroup), int32(WakeGridMap->MipGenSettings), WakeGridMap->GetResource() ? 1 : 0);
++			}
+ 		}
+ 		WaterMaterial->SetTextureParameterValue(TEXT("DetailA"), DetailAMap);
+ 		WaterMaterial->SetTextureParameterValue(TEXT("DetailB"), DetailBMap);

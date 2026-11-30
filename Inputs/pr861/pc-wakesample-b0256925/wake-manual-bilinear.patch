@@ -1,0 +1,17 @@
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index e265acd68..4e8b62345 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -3809,7 +3809,11 @@ float wakeSlick = 0.0;
+ {
+     float e = 1.0 / WakeGridRect.w;
+     float2 uv = float2(wg.y, wg.x);
+-    float4 c = WakeGrid.SampleLevel(WakeGridSampler, uv, 0);
++    // PC wake sample check (pc-wakesample): a manual bilinear of the four texels by Load, in place of the sampler.
++    float2 wtp = uv * WakeGridRect.w - 0.5; float2 wti = floor(wtp); float2 wtf = wtp - wti;
++    int wtn = int(WakeGridRect.w) - 1; int2 wi0 = clamp(int2(wti), 0, wtn); int2 wi1 = clamp(int2(wti) + 1, 0, wtn);
++    float4 c = lerp(lerp(WakeGrid.Load(int3(wi0.x, wi0.y, 0)), WakeGrid.Load(int3(wi1.x, wi0.y, 0)), wtf.x),
++                    lerp(WakeGrid.Load(int3(wi0.x, wi1.y, 0)), WakeGrid.Load(int3(wi1.x, wi1.y, 0)), wtf.x), wtf.y);
+     wakeSlick = c.b;
+     float hx = WakeGrid.SampleLevel(WakeGridSampler, uv + float2(0.0, e), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(0.0, e), 0).r;
+     float hy = WakeGrid.SampleLevel(WakeGridSampler, uv + float2(e, 0.0), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(e, 0.0), 0).r;
