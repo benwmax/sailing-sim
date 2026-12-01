@@ -1,0 +1,11 @@
+[gate] the Mac lock is held by its owner (draft gates session 6e6e3d2b)
+Auto-merging docs/licences/assets.csv
+CONFLICT (content): Merge conflict in docs/licences/assets.csv
+Auto-merging scripts/import_boats.py
+CONFLICT (content): Merge conflict in scripts/import_boats.py
+Automatic merge failed; fix conflicts and then commit the result.
+error: Merging is not possible because you have unmerged files.
+hint: Fix them up in the work tree, and then use 'git add/rm <file>'
+hint: as appropriate to mark resolution and make a commit.
+fatal: Exiting because of an unresolved conflict.
+Merging claude/project-thread-tbk5fw into gate-1201-1009 conflicts: resolve it, commit, then run the gate without --merge
