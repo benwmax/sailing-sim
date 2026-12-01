@@ -1,17 +1,17 @@
-[gate] the Mac lock is held by its owner (moth art 832 gate session 6e6e3d2b)
-[gate] gate-1201-1221: origin/main + claude/project-thread-tbk5fw
+[gate] the Mac lock is held by its owner (night queue session 6e6e3d2b)
+[gate] gate-1201-1544: origin/main + claude/project-thread-tbk5fw
 [gate 0 s] build
-[gate 48 s] tests (SailingSim)
+[gate 33 s] tests (SailingSim)
 492 passed, 0 failed, 492 total
-[gate 3414 s] package: Content changed, full recook
-[gate 3596 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
-[gate 3715 s] bench done
+[gate 3405 s] package
+[gate 3576 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 3695 s] bench done
 view           tier       fps  p99 ms  gpu ms  gate
-beam8          High      56.4   20.88   16.22  ok
-beat15         High      50.8   21.85    19.2  ok
-marina         High      54.6   19.25   17.12  ok
-helm-eye       High      55.8   19.18   16.86  ok
-slip           High      47.2   22.25   20.84  ok
-crew           High      46.2   23.68    20.3  ok
+beam8          High      56.2   20.34   16.68  ok
+beat15         High      51.2   21.84   18.62  ok
+marina         High      55.0    19.2   17.48  ok
+helm-eye       High      55.9    19.1   16.94  ok
+slip           High      46.9   22.26   20.38  ok
+crew           High      47.2   23.11   20.12  ok
 gate: pass
-[gate 3715 s] gate passed
+[gate 3695 s] gate passed
