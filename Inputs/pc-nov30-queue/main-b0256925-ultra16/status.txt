@@ -1,0 +1,6 @@
+2026-11-30 18:58:48 P1 PACKAGE Windows-b0256925 exit 0, exe True, 3 min
+2026-11-30 18:58:49 Bean's Saved held
+2026-11-30 19:00:15 P2 warm: bench.json True
+2026-11-30 19:08:15 V 16 bench.json; csv True
+2026-11-30 19:08:15 BENCH DONE
+2026-11-30 19:08:17 Bean's Saved restored: profile 7B5CA7BE (want 7B5CA7BE), hold folder left False

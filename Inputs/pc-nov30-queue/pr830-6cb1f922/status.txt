@@ -1,0 +1,14 @@
+2026-11-30 19:08:20 830 worktree D:\dev\ss-fix-wt\hobie16-006967a0 at 6cb1f922; crew junction True; D: 759 GB free
+2026-11-30 19:09:09 830 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-11-30 19:21:57 830 SailingSim.Visual : 112 tests, succeeded 109, with warnings 3, failed 0, not run 0; 13 min
+2026-11-30 19:40:01 830 SailingSim.Fleet : 19 tests, succeeded 10, with warnings 9, failed 0, not run 0; 18 min
+2026-11-30 19:42:12 package Packaged\Windows-pr830-6cb1f922; D: 753 GB free
+2026-11-30 19:43:40 warm-Windows-pr830-6cb1f922 on Windows-pr830-6cb1f922 : exit 0; 87 s; Saved 7B5CA7BE
+2026-11-30 19:44:15 h16-a-astern on Windows-pr830-6cb1f922 : exit 0; 36 s; Saved 7B5CA7BE
+2026-11-30 19:44:49 h16-c-tack-astern on Windows-pr830-6cb1f922 : exit 0; 34 s; Saved 7B5CA7BE
+2026-11-30 19:44:49 830 DONE
+2026-11-30 20:26:35 gallery-SM_Moth_Hull on Windows-pr832-18de159b : exit 0; 27 s; Saved 7B5CA7BE
+2026-11-30 20:27:00 gallery-SM_Moth_Rudder on Windows-pr832-18de159b : exit 0; 25 s; Saved 7B5CA7BE
+2026-11-30 20:27:25 gallery-SM_Moth_Mast on Windows-pr832-18de159b : exit 0; 25 s; Saved 7B5CA7BE
+2026-11-30 20:28:04 moth-sailing-12kn on Windows-pr832-18de159b : exit 0; 39 s; Saved 7B5CA7BE
+2026-11-30 20:28:04   | moth-sailing-12kn: avg 48.3 fps, p99 24.16 ms

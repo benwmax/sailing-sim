@@ -1,0 +1,5 @@
+2026-11-30 14:56:09 856 worktree D:\dev\ss-fix-wt\pr856-06c36d23 at 06c36d23; crew junction True; D: 776 GB free
+2026-11-30 14:59:08 856 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-11-30 16:37:13 856 SailingSim.Physics : 99 tests, succeeded 91, with warnings 7, failed 1, not run 0; 98 min
+2026-11-30 16:55:30 856 SailingSim.Fleet : 19 tests, succeeded 9, with warnings 10, failed 0, not run 0; 18 min
+2026-11-30 16:55:30 856 DONE
