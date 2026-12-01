@@ -1,0 +1,18 @@
+[gate] the Mac lock is held by its owner (draft gates session 6e6e3d2b)
+Auto-merging Source/SailingSim/Private/SailboatPawn.cpp
+[gate] gate-1201-0759: origin/main + claude/project-thread-nbza1s
+[gate 0 s] build
+[gate 130 s] tests (SailingSim)
+492 passed, 0 failed, 492 total
+[gate 3524 s] package: Content changed, full recook
+[gate 3827 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 3952 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      56.6   20.98   16.06  ok
+beat15         High      51.2   22.53   19.06  ok
+marina         High      54.8   19.08   17.29  ok
+helm-eye       High      55.7   19.37   17.18  ok
+slip           High      46.9   22.23   20.39  ok
+crew           High      46.4   24.49   20.08  ok
+gate: pass
+[gate 3952 s] gate passed

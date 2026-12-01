@@ -1,0 +1,11 @@
+#830 claude/project-thread-nbza1s 6cb1f9226 on main 46b23513a start 13:59:55
+#830 gate exit 0 15:05:49
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      56.6   20.98   16.06  ok
+beat15         High      51.2   22.53   19.06  ok
+marina         High      54.8   19.08   17.29  ok
+helm-eye       High      55.7   19.37   17.18  ok
+slip           High      46.9   22.23   20.39  ok
+crew           High      46.4   24.49   20.08  ok
+gate: pass
+[gate 3952 s] gate passed
