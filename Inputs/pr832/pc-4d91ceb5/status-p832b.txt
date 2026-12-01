@@ -1,0 +1,10 @@
+2026-12-01 16:22:57 tips: #832 4d91ceb5, #854 58eb2e69, main 28b45575 (brief: 4d91ceb5, 58eb2e69, 0d600620)
+2026-12-01 16:23:01 832 worktree D:\dev\ss-fix-wt\pr832-18de159b at 4d91ceb5; crew junction True; D: 657 GB free
+2026-12-01 16:24:30 832 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 16:37:19 832 SailingSim.Visual : 113 tests, succeeded 110, with warnings 3, failed 0, not run 0; 13 min
+2026-12-01 16:37:56 832 SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-01 16:56:01 832 SailingSim.Fleet : 19 tests, succeeded 11, with warnings 8, failed 0, not run 0; 18 min
+2026-12-01 16:56:01 A 832 DONE
+2026-12-01 16:57:24 854m worktree D:\dev\ss-fix-wt\pr854-main-merge at 58eb2e69; crew junction True; D: 653 GB free
+2026-12-01 16:57:27 854m merged: HEAD 22191ef7 parents 58eb2e692 0d6006209
+2026-12-01 16:58:18 stopped by Claude for main 933595e8 (tree B was building on 0d600620); rq.ps1 reruns B and C on 933595e8

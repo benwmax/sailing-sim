@@ -1,0 +1,7 @@
+2026-12-01 17:00:38 tips: main 933595e8 (brief 933595e8), #863 cf96e0c8, #832 4d91ceb5, #854 58eb2e69, #864 fd949f58
+2026-12-01 17:00:42 854m worktree D:\dev\ss-fix-wt\pr854-main-merge at 58eb2e69; crew junction True; D: 649 GB free
+2026-12-01 17:00:45 854m merged 933595e8c: HEAD f8bd4071 parents 58eb2e692 933595e8c
+2026-12-01 17:02:08 854m BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 17:15:30 854m SailingSim.Visual : 113 tests, succeeded 109, with warnings 4, failed 0, not run 0; 13 min
+2026-12-01 17:16:05 854m SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-01 17:18:09 stopped by Claude: #832 merged (main 13645790), trees B/C dropped; rq2 takes over
