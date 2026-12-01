@@ -1,0 +1,4 @@
+Auto-merging Source/SailingPhysics/Private/Fleet.cpp
+Auto-merging Tools/blender/build_fleet.py
+CONFLICT (content): Merge conflict in Tools/blender/build_fleet.py
+Automatic merge failed; fix conflicts and then commit the result.
