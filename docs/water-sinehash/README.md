@@ -118,3 +118,18 @@ Packaged Development, High at full resolution (`PIN_HIGH=1`), 20 s; this branch 
 ![club lawn](s4-lawn-before-after.jpg)
 ![marina](s4-marina-before-after.jpg)
 ![club lawn, classic ground (control)](s4-lawnclassic-before-after.jpg)
+
+### Fix: square cells on the decks (the PC's puddle report)
+
+The PC found dark square cells, 1-3 cm, on the hero's cockpit puddle where main was smooth (`Inputs/pr863/pc-b6c6674b0/`,
+"Added 09:14"); the Mac showed the same on the seats and side decks. Not the puddle's noise: the decks' grime and non-skid value
+noise. hash12 multiplies two terms near 70 before its frac, so two cells' copies of their shared corner (one reached as
+`qi + float2(1, 0)` with the seed added, the other as the next cell's `qi`) differ by an ulp once fast maths folds the constants,
+and give different values: every cell edge steps. A standalone Metal kernel of the same code didn't show it; Unreal's compile did.
+
+`BOAT_HASH_HLSL` (`BHASH`, `BHASH3`): an exact integer hash (iq's) of the rounded cell index, which fast maths can't reassociate.
+`BOAT_CODE` (106 calls) and the hero's `DETAIL_CODE` (33) use it; every input there is a cell index or a multiple of one. The
+water, sky, terrain and world surfaces keep hash12 (no cell edges seen there). Main left, the PR before the fix, the fix right:
+
+![puddle at 2 m](puddle-d2m-main-pr-fix.jpg)
+![puddle at 1 m](puddle-d1m-main-pr-fix.jpg)
