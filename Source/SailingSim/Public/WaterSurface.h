@@ -454,6 +454,7 @@ private:
 	double ShoreLevel = 0.0;
 	bool bWakePending = false;
 	float WakeDtPending = 0.f;
+	float WakeBaseCell = 0.25f; // the tier's wake grid cell (m); a long hull's grid is coarser (FWakeGrid::CellFor)
 	const void* UploadedMask = nullptr;
 	size_t UploadedMaskHash = 0;
 
