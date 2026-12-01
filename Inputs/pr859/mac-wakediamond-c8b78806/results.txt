@@ -1,0 +1,11 @@
+head c8b788067 05:01:53
+build ok
+shot comm-ahead0-high-fixed ok
+shot comm-ahead0-high-classic ok
+shot comm-ahead30-high-fixed ok
+shot comm-ahead30-high-classic ok
+shot comm-ahead0-medium-fixed ok
+shot comm-ahead0-medium-classic ok
+shot comm-ahead30-medium-fixed ok
+shot comm-ahead30-medium-classic ok
+compares made
