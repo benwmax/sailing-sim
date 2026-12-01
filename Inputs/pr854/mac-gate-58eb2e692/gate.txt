@@ -1,0 +1,21 @@
+[gate] the Mac lock is held by its owner (lagoon-moth fixes session 6e6e3d2b)
+Auto-merging Source/SailingPhysics/Private/AutoTrim.cpp
+Auto-merging Source/SailingPhysics/Private/Fleet.cpp
+Auto-merging Source/SailingSim/Private/CrewPose.cpp
+Auto-merging Source/SailingSimTests/Private/VisualTests.cpp
+[gate] gate-1201-1011: origin/main + claude/moth-physics
+[gate 0 s] build
+[gate 33 s] tests (SailingSim)
+492 passed, 0 failed, 492 total
+[gate 3405 s] package: Content changed, full recook
+[gate 3582 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 3701 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      57.1   20.11   16.43  ok
+beat15         High      51.7   21.68   18.32  ok
+marina         High      54.9   19.06   17.25  ok
+helm-eye       High      55.9   19.17    17.1  ok
+slip           High      47.0   22.28   20.84  ok
+crew           High      46.6   23.25   20.35  ok
+gate: pass
+[gate 3701 s] gate passed
