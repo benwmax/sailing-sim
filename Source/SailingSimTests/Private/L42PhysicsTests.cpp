@@ -139,7 +139,9 @@ bool FSailingL42AppendagesTest::RunTest(const FString& Parameters)
 			++Rudders;
 			TestTrue(TEXT("Rudder 0.47 m^2"), FMath::Abs(F.Params.Area - 0.475) < 0.01);
 			TestTrue(TEXT("Rudder's tip 1.12 m down"), FMath::Abs(Foot + 1.12) < 0.005);
-			TestTrue(TEXT("Rudder's centre of pressure just aft of its stock"), FMath::Abs(F.Params.Center.X - C.RudderStockToCP + 5.35) < 0.005);
+			// RudderStockToCP is how far the centre of pressure lies aft of the stock: the stock is at CP + it.
+			TestTrue(TEXT("Rudder's stock at x -5.35"), FMath::Abs(F.Params.Center.X + C.RudderStockToCP + 5.35) < 0.005);
+			TestTrue(TEXT("Rudder's centre of pressure 2 to 8 cm aft of its stock (balanced spade)"), C.RudderStockToCP > 0.02 && C.RudderStockToCP < 0.08);
 		}
 	}
 	TestEqual(TEXT("Two keels"), Keels, 2);
