@@ -1,2 +1,14 @@
-/var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/gate.di4XmkpGx1.sh: line 23: /Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/pgates/env.sh: No such file or directory
-No lock script at /Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/pgates/mac-lock.sh: not gating without the Mac lock
+[gate] the Mac lock is held by its owner (draft gates session 6e6e3d2b)
+[gate] gate-1201-0703: origin/main + claude/project-thread-ecoyil
+[gate 0 s] build
+[gate 36 s] tests (SailingSim)
+Fail     SailingSim.Physics.L42Appendages
+         ! Expected 'Rudder's centre of pressure just aft of its stock' to be true.
+         ! Expected 'Rudder's centre of pressure just aft of its stock' to be true.
+Fail     SailingSim.Visual.FleetMesh
+         ! Expected 'Lagoon 42: draft 1.270 m (physics 1.377)' to be true.
+         ! Expected 'Lagoon 42: canoe volume 15.414 m^3 within 2% of the physics 14.753' to be true.
+         ! Expected 'Lagoon 42: centre of buoyancy (-0.196, -0.000, -0.425) within 2 cm of (-0.197, -0.000, -0.303)' to be true.
+Fail     SailingSim.Visual.RigClearance
+         ! Lagoon 42: jib sheet through the boat (64 samples); first 30.0 cm at (167, -99, 229) cm, close-hauled, starboard tack, light (heel 1, TWA 41, boom -6); the line (167, -99, 192) to (45, -50, 310)
+Tests failed: Artifacts/gate/test.out
