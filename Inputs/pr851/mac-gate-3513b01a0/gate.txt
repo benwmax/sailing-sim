@@ -1,0 +1,22 @@
+[gate] the Mac lock is held by its owner (night queue session 6e6e3d2b)
+[gate] gate-1201-1649: origin/main + claude/project-thread-0h9wpa
+[gate 0 s] build
+[gate 27 s] tests (SailingSim)
+495 passed, 0 failed, 495 total
+[gate 3419 s] package: Content changed, full recook
+[gate 3603 s] bench marina,bridge,coast-night,marina-night,helm-eye,slip,coast-day,marseille-port,far-coast,far-coast-night,stream-run on High
+[gate 3830 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+marina         High      54.1   19.36   17.79  ok
+coast-day      High      52.8   19.87   17.83  ok
+coast-night    High      57.5   18.21   16.31  ok
+helm-eye       High      55.7   19.29   16.71  ok
+slip           High      46.8   22.43   20.43  ok
+bridge         High      60.5   17.52   15.24  ok
+marina-night   High      56.0   18.67   17.23  ok
+far-coast      High      65.0   16.08   14.23  ok
+far-coast-night High      80.3   13.03   11.17  ok
+marseille-port High      52.9    20.9   18.19  ok
+stream-run     High      52.3   20.53    18.4  ok
+gate: pass
+[gate 3830 s] gate passed
