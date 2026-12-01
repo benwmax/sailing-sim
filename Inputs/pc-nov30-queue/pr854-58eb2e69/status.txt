@@ -1,0 +1,7 @@
+2026-12-01 11:25:54 PR #854 tip 58eb2e69 (watch saw 58eb2e69)
+2026-12-01 11:25:57 854-58eb2e69 worktree D:\dev\ss-fix-wt\pr854-cabd46d6 at 58eb2e69; crew junction True; D: 657 GB free
+2026-12-01 11:26:31 854-58eb2e69 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 11:39:46 854-58eb2e69 SailingSim.Visual : 111 tests, succeeded 107, with warnings 4, failed 0, not run 0; 13 min
+2026-12-01 11:57:47 854-58eb2e69 SailingSim.Fleet : 19 tests, succeeded 12, with warnings 7, failed 0, not run 0; 18 min
+2026-12-01 13:36:16 854-58eb2e69 SailingSim.Physics : 96 tests, succeeded 88, with warnings 8, failed 0, not run 0; 98 min
+2026-12-01 13:36:16 PR #854 58eb2e69 DONE
