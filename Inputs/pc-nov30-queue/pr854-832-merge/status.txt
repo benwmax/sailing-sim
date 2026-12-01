@@ -1,0 +1,7 @@
+2026-12-01 08:37:46 mg worktree D:\dev\ss-fix-wt\pr854-832-merge at 5984a5a5; crew junction True; D: 684 GB free
+2026-12-01 08:37:50 merged: HEAD ad7c5d0d parents 5984a5a56 18de159bf; files changed vs 5984a5a5: 124
+2026-12-01 08:41:05 mg BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 08:54:50 mg SailingSim.Visual : 111 tests, succeeded 107, with warnings 3, failed 1, not run 0; 14 min
+2026-12-01 08:54:50   Fail SailingSim.Visual.CrewFeet: Lacewing 11, Helm crew 0 (stance 1, starboard tack, hike 0.0): left foot stands on the floor tilted: heel -0.40 m, toe -0.33 m
+2026-12-01 08:54:50 MG DONE
+2026-12-01 08:54:50 MG END

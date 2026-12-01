@@ -1,0 +1,125 @@
+ Content/Boats/Moth/SM_Moth_Boom.uasset             |    3 +
+ Content/Boats/Moth/SM_Moth_Boom_Light.uasset       |    3 +
+ Content/Boats/Moth/SM_Moth_Elevator.uasset         |    3 +
+ Content/Boats/Moth/SM_Moth_Elevator_Light.uasset   |    3 +
+ Content/Boats/Moth/SM_Moth_Flap.uasset             |    3 +
+ Content/Boats/Moth/SM_Moth_Flap_Light.uasset       |    3 +
+ Content/Boats/Moth/SM_Moth_Hull.uasset             |    3 +
+ Content/Boats/Moth/SM_Moth_Hull_Light.uasset       |    3 +
+ Content/Boats/Moth/SM_Moth_Lines.uasset            |    3 +
+ Content/Boats/Moth/SM_Moth_Lines_Light.uasset      |    3 +
+ Content/Boats/Moth/SM_Moth_Mast.uasset             |    3 +
+ Content/Boats/Moth/SM_Moth_Mast_Light.uasset       |    3 +
+ Content/Boats/Moth/SM_Moth_Rigging.uasset          |    3 +
+ Content/Boats/Moth/SM_Moth_Rigging_Light.uasset    |    3 +
+ Content/Boats/Moth/SM_Moth_Rudder.uasset           |    3 +
+ Content/Boats/Moth/SM_Moth_Rudder_Light.uasset     |    3 +
+ Content/Boats/Moth/SM_Moth_Wand.uasset             |    3 +
+ Content/Boats/Moth/SM_Moth_Wand_Light.uasset       |    3 +
+ Inputs/moth-detail/.gitattributes                  |    5 +
+ Inputs/moth-detail/T_Moth_CarbonTwill_M.png        |  Bin 0 -> 530286 bytes
+ Inputs/moth-detail/T_Moth_CarbonTwill_N.png        |  Bin 0 -> 480636 bytes
+ Inputs/moth-detail/T_Moth_Scrim_M.png              |  Bin 0 -> 147044 bytes
+ Inputs/moth-detail/T_Moth_Scrim_N.png              |  Bin 0 -> 17738 bytes
+ Inputs/moth-detail/T_Moth_WingMesh_M.png           |  Bin 0 -> 432943 bytes
+ Inputs/moth-detail/T_Moth_WingMesh_N.png           |  Bin 0 -> 531044 bytes
+ Inputs/moth-detail/check.json                      |   80 +
+ Tools/shapeloop/sections_moth.json                 |  219 ++
+ Tools/shipkit/jclass/light.py                      |    5 +-
+ Tools/shipkit/jclass/weathering.py                 |   11 +-
+ Tools/shipkit/moth/build_moth.py                   |  463 +++
+ Tools/shipkit/moth/close_views.json                |   18 +
+ Tools/shipkit/moth/detail_moth.json                |   17 +
+ Tools/shipkit/moth/detail_moth.py                  |  381 ++
+ Tools/shipkit/moth/export_game_moth.py             |  365 ++
+ Tools/shipkit/moth/foils_moth.json                 |   12 +
+ Tools/shipkit/moth/foils_moth.py                   |  205 ++
+ Tools/shipkit/moth/game_moth.json                  |   99 +
+ Tools/shipkit/moth/hardware_moth.json              |   11 +
+ Tools/shipkit/moth/hardware_moth.py                |  138 +
+ Tools/shipkit/moth/hull_moth.py                    |  239 ++
+ Tools/shipkit/moth/light_moth.json                 |   75 +
+ Tools/shipkit/moth/light_moth.py                   |   57 +
+ Tools/shipkit/moth/lines_moth.json                 |   30 +
+ Tools/shipkit/moth/lines_plot_moth.py              |   66 +
+ .../shipkit/moth/matches/sunday_flying.camera.json |   54 +
+ Tools/shipkit/moth/matches/sunday_flying.json      |   61 +
+ Tools/shipkit/moth/moth_check.py                   |  234 ++
+ Tools/shipkit/moth/refs.json                       |  192 +
+ Tools/shipkit/moth/render_close.py                 |  182 +
+ Tools/shipkit/moth/render_light_moth.py            |  186 +
+ Tools/shipkit/moth/render_wear.py                  |  125 +
+ Tools/shipkit/moth/reviews_moth.json               | 1774 ++++++++++
+ Tools/shipkit/moth/rig_moth.json                   |    8 +
+ Tools/shipkit/moth/rig_moth.py                     |  220 ++
+ Tools/shipkit/moth/specs_moth.json                 |  117 +
+ Tools/shipkit/moth/textures.py                     |  219 ++
+ Tools/shipkit/moth/textures_moth.json              |  117 +
+ Tools/shipkit/moth/wear_check.py                   |  338 ++
+ Tools/shipkit/moth/weathering_moth.py              |  710 ++++
+ Tools/shipkit/moth/wings_moth.json                 |   13 +
+ Tools/shipkit/moth/wings_moth.py                   |  138 +
+ docs/licences/assets.csv                           |    2 +
+ docs/moth-1/README.md                              |  119 +
+ docs/moth-1/physics.md                             |  116 +
+ docs/moth-10/README.md                             |  241 ++
+ docs/moth-10/baseline/sheet.jpg                    |  Bin 0 -> 231477 bytes
+ docs/moth-10/baseline/wear_check.json              |  763 ++++
+ docs/moth-10/blind/alloy.jpg                       |  Bin 0 -> 124632 bytes
+ docs/moth-10/blind/carbon.jpg                      |  Bin 0 -> 91665 bytes
+ docs/moth-10/blind/grip.jpg                        |  Bin 0 -> 74059 bytes
+ docs/moth-10/blind/key.json                        |   61 +
+ docs/moth-10/blind/mesh.jpg                        |  Bin 0 -> 139725 bytes
+ docs/moth-10/blind/paint.jpg                       |  Bin 0 -> 53843 bytes
+ docs/moth-10/blind/paint_foil.jpg                  |  Bin 0 -> 33522 bytes
+ docs/moth-10/blind/rope.jpg                        |  Bin 0 -> 154605 bytes
+ docs/moth-10/blind/sail.jpg                        |  Bin 0 -> 79185 bytes
+ docs/moth-10/ladder_alloy.jpg                      |  Bin 0 -> 125143 bytes
+ docs/moth-10/ladder_carbon.jpg                     |  Bin 0 -> 91987 bytes
+ docs/moth-10/ladder_grip.jpg                       |  Bin 0 -> 74488 bytes
+ docs/moth-10/ladder_mesh.jpg                       |  Bin 0 -> 140298 bytes
+ docs/moth-10/ladder_paint.jpg                      |  Bin 0 -> 54276 bytes
+ docs/moth-10/ladder_paint_foil.jpg                 |  Bin 0 -> 34114 bytes
+ docs/moth-10/ladder_rope.jpg                       |  Bin 0 -> 154958 bytes
+ docs/moth-10/ladder_sail.jpg                       |  Bin 0 -> 79567 bytes
+ docs/moth-11/README.md                             |  106 +
+ docs/moth-11/baseline/compare.json                 |   56 +
+ docs/moth-11/baseline/light.json                   | 3669 +++++++++++++++++++
+ docs/moth-11/baseline/stats.json                   | 1373 ++++++++
+ docs/moth-11/light_100_abeam.jpg                   |  Bin 0 -> 38374 bytes
+ docs/moth-11/light_100_abeam_px.jpg                |  Bin 0 -> 49102 bytes
+ docs/moth-11/light_100_bow.jpg                     |  Bin 0 -> 35271 bytes
+ docs/moth-11/light_100_bow_px.jpg                  |  Bin 0 -> 45320 bytes
+ docs/moth-11/light_50_abeam.jpg                    |  Bin 0 -> 36214 bytes
+ docs/moth-11/light_50_abeam_px.jpg                 |  Bin 0 -> 81545 bytes
+ docs/moth-11/light_50_bow.jpg                      |  Bin 0 -> 32570 bytes
+ docs/moth-11/light_50_bow_px.jpg                   |  Bin 0 -> 71155 bytes
+ docs/moth-11/light_wire_gantry.jpg                 |  Bin 0 -> 237980 bytes
+ docs/moth-11/light_wire_quarter.jpg                |  Bin 0 -> 256079 bytes
+ docs/moth-12/README.md                             |  114 +
+ docs/moth-12/alloy_levels.jpg                      |  Bin 0 -> 65479 bytes
+ docs/moth-12/baseline/light.json                   | 3677 ++++++++++++++++++++
+ docs/moth-12/hull_ends.jpg                         |  Bin 0 -> 71850 bytes
+ docs/moth-13/README.md                             |  105 +
+ docs/moth-13/pc_gallery.jpg                        |  Bin 0 -> 46962 bytes
+ docs/moth-2/README.md                              |   80 +
+ docs/moth-2/lines.jpg                              |  Bin 0 -> 129532 bytes
+ docs/moth-2/sheet.jpg                              |  Bin 0 -> 42535 bytes
+ docs/moth-3/README.md                              |   49 +
+ docs/moth-3/sheet.jpg                              |  Bin 0 -> 31296 bytes
+ docs/moth-4/README.md                              |   73 +
+ docs/moth-4/sheet.jpg                              |  Bin 0 -> 32301 bytes
+ docs/moth-5/README.md                              |   74 +
+ docs/moth-5/sheet.jpg                              |  Bin 0 -> 74150 bytes
+ docs/moth-6/README.md                              |   84 +
+ docs/moth-6/sheet.jpg                              |  Bin 0 -> 75613 bytes
+ docs/moth-7/README.md                              |   51 +
+ docs/moth-7/sheet.jpg                              |  Bin 0 -> 56746 bytes
+ docs/moth-8/README.md                              |  105 +
+ docs/moth-8/sheet.jpg                              |  Bin 0 -> 54695 bytes
+ docs/moth-9/README.md                              |   76 +
+ docs/moth-9/sheet.jpg                              |  Bin 0 -> 70590 bytes
+ scripts/import_boats.py                            |   30 +
+ scripts/make-moth.sh                               |   29 +
+ scripts/windows/make-moth.ps1                      |   35 +
+ 124 files changed, 18320 insertions(+), 6 deletions(-)
