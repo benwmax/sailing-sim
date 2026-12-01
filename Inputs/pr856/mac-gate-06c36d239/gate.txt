@@ -1,0 +1,2 @@
+/var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/gate.di4XmkpGx1.sh: line 23: /Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/pgates/env.sh: No such file or directory
+No lock script at /Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/pgates/mac-lock.sh: not gating without the Mac lock
