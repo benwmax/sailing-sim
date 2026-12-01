@@ -1,0 +1,37 @@
+2026-12-01 07:37:25 PR #863 tip b6c6674b (brief named b6c6674b0); main for the A/B 46b23513
+2026-12-01 07:38:50 863 worktree D:\dev\ss-fix-wt\pr863-b6c6674b at b6c6674b; crew junction True; D: 712 GB free
+2026-12-01 07:42:16 863 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 07:55:38 863 SailingSim.Visual : 112 tests, succeeded 109, with warnings 3, failed 0, not run 0; 13 min
+2026-12-01 07:56:13 863 SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-01 08:14:14 863 SailingSim.Fleet : 19 tests, succeeded 12, with warnings 7, failed 0, not run 0; 18 min
+2026-12-01 08:18:46 package Packaged\Windows-pr863-b6c6674b; D: 693 GB free
+2026-12-01 08:20:14 warm-Windows-pr863-b6c6674b on Windows-pr863-b6c6674b : exit 0; 87 s; Saved 7B5CA7BE
+2026-12-01 08:20:36 main worktree D:\dev\ss-fix-wt\pr861-e62c54c0 at 46b23513; crew junction True; D: 693 GB free
+2026-12-01 08:23:30 package Packaged\Windows-main-46b23513; D: 688 GB free
+2026-12-01 08:24:59 warm-Windows-main-46b23513 on Windows-main-46b23513 : exit 0; 88 s; Saved 7B5CA7BE
+2026-12-01 08:25:31 bridge-main on Windows-main-46b23513 : exit 0; 33 s; Saved 7B5CA7BE
+2026-12-01 08:26:04 bridge-pr on Windows-pr863-b6c6674b : exit 0; 33 s; Saved 7B5CA7BE
+2026-12-01 08:26:36 marina-main on Windows-main-46b23513 : exit 0; 31 s; Saved 7B5CA7BE
+2026-12-01 08:27:07 marina-pr on Windows-pr863-b6c6674b : exit 0; 31 s; Saved 7B5CA7BE
+2026-12-01 08:27:36 slip-main on Windows-main-46b23513 : exit 0; 29 s; Saved 7B5CA7BE
+2026-12-01 08:28:05 slip-pr on Windows-pr863-b6c6674b : exit 0; 28 s; Saved 7B5CA7BE
+2026-12-01 08:28:33 docks-close-main on Windows-main-46b23513 : exit 0; 28 s; Saved 7B5CA7BE
+2026-12-01 08:29:02 docks-close-pr on Windows-pr863-b6c6674b : exit 0; 28 s; Saved 7B5CA7BE
+2026-12-01 08:29:27 lawn-a-main on Windows-main-46b23513 : exit 0; 26 s; Saved 7B5CA7BE
+2026-12-01 08:29:53 lawn-a-pr on Windows-pr863-b6c6674b : exit 0; 26 s; Saved 7B5CA7BE
+2026-12-01 08:30:19 lawn-b-main on Windows-main-46b23513 : exit 0; 26 s; Saved 7B5CA7BE
+2026-12-01 08:30:45 lawn-b-pr on Windows-pr863-b6c6674b : exit 0; 26 s; Saved 7B5CA7BE
+2026-12-01 08:31:13 lawn-a-classic-main on Windows-main-46b23513 : exit 0; 27 s; Saved 7B5CA7BE
+2026-12-01 08:31:40 lawn-a-classic-pr on Windows-pr863-b6c6674b : exit 0; 27 s; Saved 7B5CA7BE
+2026-12-01 08:32:06 lawn-b-classic-main on Windows-main-46b23513 : exit 0; 26 s; Saved 7B5CA7BE
+2026-12-01 08:32:33 lawn-b-classic-pr on Windows-pr863-b6c6674b : exit 0; 27 s; Saved 7B5CA7BE
+2026-12-01 08:33:01 sky-cirrus-main on Windows-main-46b23513 : exit 0; 27 s; Saved 7B5CA7BE
+2026-12-01 08:33:28 sky-cirrus-pr on Windows-pr863-b6c6674b : exit 0; 27 s; Saved 7B5CA7BE
+2026-12-01 08:33:55 night-stars-main on Windows-main-46b23513 : exit 0; 27 s; Saved 7B5CA7BE
+2026-12-01 08:34:21 night-stars-pr on Windows-pr863-b6c6674b : exit 0; 26 s; Saved 7B5CA7BE
+2026-12-01 08:34:51 rain-deck-a-main on Windows-main-46b23513 : exit 0; 30 s; Saved 7B5CA7BE
+2026-12-01 08:35:21 rain-deck-a-pr on Windows-pr863-b6c6674b : exit 0; 30 s; Saved 7B5CA7BE
+2026-12-01 08:35:50 rain-deck-b-main on Windows-main-46b23513 : exit 0; 29 s; Saved 7B5CA7BE
+2026-12-01 08:36:20 rain-deck-b-pr on Windows-pr863-b6c6674b : exit 0; 29 s; Saved 7B5CA7BE
+2026-12-01 08:36:20 P863 DONE
+2026-12-01 08:36:20 P863 END
