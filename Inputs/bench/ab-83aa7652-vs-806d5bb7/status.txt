@@ -1,0 +1,14 @@
+2026-12-01 07:10:23 83aa7652-r1 on Windows-main-83aa7652 : exit 0; 321 s; Saved 7B5CA7BE
+2026-12-01 07:10:23   83aa7652-r1 : {"frames":15538,"seconds":299.05,"avg_fps":52.0,"avg_ms":19.25,"p99_ms":22.34,"max_ms":36.06,"rhi":"D3D12","res
+2026-12-01 07:15:44 806d5bb7-r1 on Windows-main-806d5bb7 : exit 0; 321 s; Saved 7B5CA7BE
+2026-12-01 07:15:44   806d5bb7-r1 : {"frames":14986,"seconds":299.02,"avg_fps":50.1,"avg_ms":19.95,"p99_ms":23.05,"max_ms":32.05,"rhi":"D3D12","res
+2026-12-01 07:21:03 83aa7652-r2 on Windows-main-83aa7652 : exit 0; 319 s; Saved 7B5CA7BE
+2026-12-01 07:21:03   83aa7652-r2 : {"frames":15181,"seconds":299.05,"avg_fps":50.8,"avg_ms":19.70,"p99_ms":22.65,"max_ms":31.53,"rhi":"D3D12","res
+2026-12-01 07:26:22 806d5bb7-r2 on Windows-main-806d5bb7 : exit 0; 319 s; Saved 7B5CA7BE
+2026-12-01 07:26:22   806d5bb7-r2 : {"frames":14923,"seconds":299.02,"avg_fps":49.9,"avg_ms":20.04,"p99_ms":23.19,"max_ms":35.54,"rhi":"D3D12","res
+2026-12-01 07:31:41 83aa7652-r3 on Windows-main-83aa7652 : exit 0; 319 s; Saved 7B5CA7BE
+2026-12-01 07:31:41   83aa7652-r3 : {"frames":15169,"seconds":299.04,"avg_fps":50.7,"avg_ms":19.71,"p99_ms":22.70,"max_ms":31.69,"rhi":"D3D12","res
+2026-12-01 07:37:01 806d5bb7-r3 on Windows-main-806d5bb7 : exit 0; 320 s; Saved 7B5CA7BE
+2026-12-01 07:37:01   806d5bb7-r3 : {"frames":15105,"seconds":299.05,"avg_fps":50.5,"avg_ms":19.80,"p99_ms":23.16,"max_ms":50.96,"rhi":"D3D12","res
+2026-12-01 07:37:01 AB DONE
+2026-12-01 07:37:01 AB END
