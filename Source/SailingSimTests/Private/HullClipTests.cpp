@@ -95,8 +95,17 @@ bool FVisualHullClipTest::RunTest(const FString& Parameters)
 			if (S.DepthOffset <= 0.0) TestTrue(FString::Printf(TEXT("%s: hull %d clipped"), *Name, H), HullsSeen[H] > 10);
 			const double AmidX = S.HasStations() ? 0.5 * (S.Stations.front().X + S.Stations.back().X) : S.MaxBeamX;
 			const double KeelZ = S.BottomZ(AmidX, 0.0, Depth);
-			TestTrue(FString::Printf(TEXT("%s: hull %d clipped once immersed"), *Name, H),
-				KeelZ + 0.1 - Map.Drop(AmidX, S.CenterY, KeelZ + 0.1, 1.0) < KeelZ);
+			// (Past the keel line by no more than the bottom's change across a texel, as inside the hulls above: the rebuilt
+			// Hobie 16's deep V rises 7 cm in one 2 cm texel off her keel, so the map's bottom there is the texel's, and the
+			// water ends 5 mm over the knife-edge keel line, inside the hull's skin: docs/hobie16-10.)
+			double KeelVar = 0.0;
+			for (const FVector2D& D : { FVector2D(CellX, 0.0), FVector2D(-CellX, 0.0), FVector2D(0.0, CellY), FVector2D(0.0, -CellY) })
+			{
+				KeelVar = FMath::Max(KeelVar, FMath::Abs(S.BottomZ(AmidX + D.X, D.Y, Depth) - KeelZ));
+			}
+			const double KeelWater = KeelZ + 0.1 - Map.Drop(AmidX, S.CenterY, KeelZ + 0.1, 1.0);
+			TestTrue(FString::Printf(TEXT("%s: hull %d clipped once immersed (water %.3f m over the keel line, texel %.3f)"), *Name, H, KeelWater - KeelZ, KeelVar),
+				KeelWater < KeelZ + FMath::Min(KeelVar, 0.02));
 		}
 		// Heeled 25 deg: water up to 15 cm above the lee sheer inside the gunwale still drops below the deck.
 		const FHullShape& Main = Cfg.Hulls[0];

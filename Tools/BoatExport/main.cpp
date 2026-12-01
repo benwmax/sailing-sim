@@ -32,6 +32,16 @@ namespace
 	}
 }
 
+// Hobie 16 slice 9 (docs/hobie16-10): a hull drawn by the same sections as the first (both of the Hobie's), so the fleet
+// model builds it on "hull_stations" too, about its own centre.
+static bool SameStations(const FHullShape& K, const FHullShape& H)
+{
+	if (!K.HasStations() || !H.HasStations() || K.Stations.size() != H.Stations.size()) return false;
+	for (size_t I = 0; I < K.Stations.size(); ++I)
+		if (K.Stations[I].X != H.Stations[I].X || K.Stations[I].Y != H.Stations[I].Y || K.Stations[I].Z != H.Stations[I].Z) return false;
+	return true;
+}
+
 int main(int Argc, char** Argv)
 {
 	if (Argc < 3)
@@ -83,9 +93,9 @@ int main(int Argc, char** Argv)
 		std::fprintf(F, "%s{\"center_y\": %.4f, \"bow_x\": %.4f, \"stern_x\": %.4f, \"waterline_mid_x\": %.4f, \"waterline_half_length\": %.4f, "
 			"\"max_half_beam\": %.4f, \"max_beam_x\": %.4f, \"aft_length\": %.4f, \"transom_beam_loss\": %.4f, \"sheer_z\": %.4f, "
 			"\"sheer_rise\": %.4f, \"sheer_rise_from_x\": %.4f, \"bow_overhang_slope\": %.4f, \"stern_overhang_slope\": %.4f, \"bilge_power\": %.4f, "
-			"\"depth_scale\": %.4f, \"depth_offset\": %.4f}", I ? ", " : "", K.CenterY, K.BowX, K.SternX, K.WaterlineMidX, K.WaterlineHalfLength, K.MaxHalfBeam,
+			"\"depth_scale\": %.4f, \"depth_offset\": %.4f, \"stations\": %s}", I ? ", " : "", K.CenterY, K.BowX, K.SternX, K.WaterlineMidX, K.WaterlineHalfLength, K.MaxHalfBeam,
 			K.MaxBeamX, K.AftLength, K.TransomBeamLoss, K.SheerZ, K.SheerRise, K.SheerRiseFromX, K.BowOverhangSlope, K.SternOverhangSlope, K.BilgePower,
-			K.DepthScale, K.DepthOffset);
+			K.DepthScale, K.DepthOffset, SameStations(K, H) ? "true" : "false");
 	}
 	std::fprintf(F, "],\n");
 	std::fprintf(F, "  \"engines\": [");

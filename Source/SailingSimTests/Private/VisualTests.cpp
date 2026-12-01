@@ -533,6 +533,147 @@ bool FVisualC22HeroMeshTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Hobie 16 rebuild (docs/hobie16-11): the rebuilt Hobie 16 (/Game/Boats/Hobie16Hero: Tools/shipkit/hobie16, cut by
+// export_game_hobie16.py, imported by scripts/make-hobie16-hero.sh) is every Hobie 16 once imported, so it is held to her
+// physics as C22HeroMesh holds the Catalina 22: both canoe bodies (the hull part's canoe slots, cut at the design waterline)
+// to the physics hulls' length, the published beam, their volume (2%) and centre of buoyancy (2 cm); the kick-up blade's
+// foot, down under its pin, to the physics' rudder tip (her draft); MastStep on MastX, the gooseneck on (MainLuffX, BoomZ).
+// The sockets the pawn reads must be there (game_hobie16.json's required_sockets), the hull Nanite, the mast not, every slot
+// a boat material. The blade kicks up 85 deg, and the tiller crossbar the pawn moves stays on both arms' ends (TillerBarPose)
+// over the rudders' travel. Not imported, the fleet model stands in (FleetMesh holds it) and the model's checks are skipped.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualHobie16HeroMeshTest, "SailingSim.Visual.Hobie16HeroMesh", VisualFlags)
+bool FVisualHobie16HeroMeshTest::RunTest(const FString& Parameters)
+{
+	using namespace Sailing;
+	auto Load = [](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_%s.SM_Hobie16Hero_%s"), Part, Part), nullptr, LOAD_NoWarn | LOAD_Quiet); };
+	const FBoatConfig C = FBoatConfig::Make(EBoatType::Hobie16);
+	int32 KickRudders = 0;
+	for (const FFoilDef& F : C.Foils)
+	{
+		if (F.Role != EFoilRole::Rudder || F.KickUpAngle <= 0.0) continue;
+		++KickRudders;
+		TestTrue(TEXT("Blade drawn up 85 deg at Kick 1"), FMath::Abs(FMath::RadiansToDegrees(ASailboatPawn::BladeKickTurn(F, 1.0)) - 85.0) < 0.01);
+	}
+	TestEqual(TEXT("Both rudders kick up"), KickRudders, 2);
+	// The crossbar on both arms' ends: the pose against each end turned with its rudder (rudder_hobie16's layout: the stocks
+	// 0.935 m out, the arms' ends 0.49 m forward and 5.5 cm inboard of them, the bar's origin 2 cm forward of their line).
+	auto CheckBar = [this](const FVector& PortPivot, const FVector& StbdPivot, const FVector& Arm, const FVector& Rest, double MaxDeg, const TCHAR* What)
+	{
+		const FVector MirrorArm(Arm.X, -Arm.Y, Arm.Z);
+		double Worst = 0.0;
+		for (int32 Step = -8; Step <= 8; ++Step)
+		{
+			const double Deg = MaxDeg * Step / 8.0;
+			const double A = FMath::DegreesToRadians(Deg);
+			FVector Bar;
+			double Yaw = 0.0;
+			ASailboatPawn::TillerBarPose(PortPivot, StbdPivot, Arm, Rest, A, Bar, Yaw);
+			const FRotator Turn(0.0, -Deg, 0.0), BarTurn(0.0, Yaw, 0.0);
+			const FVector PortEnd = PortPivot + Turn.RotateVector(Arm), StbdEnd = StbdPivot + Turn.RotateVector(MirrorArm);
+			const FVector PortOnBar = Bar + BarTurn.RotateVector(PortPivot + Arm - Rest), StbdOnBar = Bar + BarTurn.RotateVector(StbdPivot + MirrorArm - Rest);
+			Worst = FMath::Max(Worst, FMath::Max(FVector::Dist(PortEnd, PortOnBar), FVector::Dist(StbdEnd, StbdOnBar)));
+			if (Step == 0)
+			{
+				TestTrue(FString::Printf(TEXT("%s: the bar at rest where it was built"), What), FVector::Dist(Bar, Rest) < 0.01 && FMath::Abs(Yaw) < 1e-6);
+			}
+		}
+		TestTrue(FString::Printf(TEXT("%s: the crossbar within %.2f cm of both arms' ends over +/-%.0f deg"), What, Worst, MaxDeg), Worst < 1.0);
+	};
+	CheckBar(FVector(-257.0, -93.5, 0.0), FVector(-257.0, 93.5, 0.0), FVector(49.0, 5.5, 36.65), FVector(-206.0, 0.0, 36.65), C.MaxRudderAngleDeg, TEXT("Layout"));
+	UStaticMesh* Hull = Load(TEXT("Hull"));
+	if (!Hull)
+	{
+		AddWarning(TEXT("The rebuilt Hobie 16 isn't imported (scripts/make-hobie16-hero.sh); the fleet model stands in. Model checks skipped"));
+		return true;
+	}
+	UStaticMesh* Mast = Load(TEXT("Mast"));
+	UStaticMesh* Boom = Load(TEXT("Boom"));
+	UStaticMesh* Rudder = Load(TEXT("Rudder"));
+	if (!TestNotNull(TEXT("SM_Hobie16Hero_Mast"), Mast) || !TestNotNull(TEXT("SM_Hobie16Hero_Boom"), Boom) || !TestNotNull(TEXT("SM_Hobie16Hero_Rudder"), Rudder)) return false;
+	UStaticMesh* BladePart = Load(TEXT("RudderBlade"));
+	UStaticMesh* BarPart = Load(TEXT("TillerBar"));
+	UStaticMesh* CarPart = Load(TEXT("Car"));
+	TestNotNull(TEXT("SM_Hobie16Hero_RudderBlade"), BladePart);
+	TestNotNull(TEXT("SM_Hobie16Hero_TillerBar"), BarPart);
+	TestNotNull(TEXT("SM_Hobie16Hero_Car"), CarPart);
+	const FBoatModel Physics(C);
+	const double Tol = 0.02;
+	const UStaticMeshSocket* PivotSocket = Hull->FindSocket(TEXT("RudderPivot"));
+	const UStaticMeshSocket* BoltSocket = Rudder->FindSocket(TEXT("RudderBolt"));
+#if WITH_EDITORONLY_DATA
+	const FCanoeMeasure M = MeasureCanoe(Hull, [](FName Slot) { return SailingBoatPacks::IsCanoeSlot(Slot); });
+	if (!TestTrue(TEXT("Source mesh"), M.bValid)) return false;
+	double Bow = -1e9, Stern = 1e9;
+	for (const FHullShape& H : C.Hulls) { Bow = FMath::Max(Bow, H.BowX); Stern = FMath::Min(Stern, H.SternX); }
+	const Vec3 PhysCB = Physics.DesignBuoyancyCentre();
+	TestTrue(FString::Printf(TEXT("Length %.3f m (physics hulls %.3f)"), M.Canoe.GetSize().X, Bow - Stern), FMath::Abs(M.Canoe.GetSize().X - (Bow - Stern)) < Tol);
+	// (The drawn hulls are the card's: the physics floats each on its two faces averaged, 2.5 cm inside her outboard side:
+	// FleetMesh, docs/hobie16-10.)
+	TestTrue(FString::Printf(TEXT("Beam %.3f m (published %.2f)"), M.Canoe.GetSize().Y, C.Beam), FMath::Abs(M.Canoe.GetSize().Y - C.Beam) < 0.04);
+	TestTrue(FString::Printf(TEXT("Canoe bodies' volume %.4f m^3 within 2%% of the physics %.4f"), M.Volume, Physics.DesignDisplacedVolume()),
+		FMath::Abs(M.Volume - Physics.DesignDisplacedVolume()) < 0.02 * Physics.DesignDisplacedVolume());
+	TestTrue(FString::Printf(TEXT("Centre of buoyancy (%.3f, %.3f, %.3f) within 2 cm of the physics (%.3f, %.3f, %.3f)"), M.CB.X, M.CB.Y, M.CB.Z, PhysCB.X, PhysCB.Y, PhysCB.Z),
+		FVector3d::Dist(M.CB, FVector3d(PhysCB.X, PhysCB.Y, PhysCB.Z)) < Tol);
+	if (BladePart && TestNotNull(TEXT("Rudder socket RudderBolt"), BoltSocket) && TestNotNull(TEXT("Hull socket RudderPivot"), PivotSocket))
+	{
+		const double FootZ = (PivotSocket->RelativeLocation.Z + BoltSocket->RelativeLocation.Z) / 100.0 + MeasureCanoe(BladePart, [](FName) { return false; }).MinZ;
+		for (const FFoilDef& F : C.Foils)
+		{
+			if (F.Role != EFoilRole::Rudder || F.KickUp.empty()) continue;
+			TestTrue(FString::Printf(TEXT("Blade's foot %.3f m (physics %.3f)"), FootZ, F.KickAt(0.0).TipZ), FMath::Abs(FootZ - F.KickAt(0.0).TipZ) < Tol);
+		}
+		TestTrue(FString::Printf(TEXT("Draft %.3f m, blades down (physics %.3f)"), -FootZ, C.Draft), FMath::Abs(-FootZ - C.Draft) < Tol);
+	}
+#endif
+	if (const UStaticMeshSocket* Step = Hull->FindSocket(TEXT("MastStep")))
+	{
+		TestTrue(FString::Printf(TEXT("MastStep x %.3f m (physics MastX %.3f)"), Step->RelativeLocation.X / 100.0, C.MastX), FMath::Abs(Step->RelativeLocation.X / 100.0 - C.MastX) < 0.01);
+	}
+	if (const UStaticMeshSocket* Goose = Hull->FindSocket(TEXT("Gooseneck")))
+	{
+		const FVector3d G = FVector3d(Goose->RelativeLocation) / 100.0;
+		TestTrue(FString::Printf(TEXT("Gooseneck (%.3f, %.3f) m within 2 cm of the physics' (MainLuffX %.3f, BoomZ %.3f)"), G.X, G.Z, C.MainLuffX, C.BoomZ),
+			FVector2d::Distance(FVector2d(G.X, G.Z), FVector2d(C.MainLuffX, C.BoomZ)) < Tol);
+	}
+	const UStaticMeshSocket* Stbd = Hull->FindSocket(TEXT("ChainplateUpper_S"));
+	const UStaticMeshSocket* Port = Hull->FindSocket(TEXT("ChainplateUpper_P"));
+	if (TestNotNull(TEXT("Rig sockets"), Stbd) && TestNotNull(TEXT("Rig sockets (port)"), Port))
+	{
+		TestTrue(TEXT("Starboard chainplate on +Y"), Stbd->RelativeLocation.Y > 50.f && Port->RelativeLocation.Y < -50.f);
+	}
+	struct FNeed { UStaticMesh* Part; TArray<const TCHAR*> Names; };
+	const FNeed Needs[] = {
+		{ Hull, { TEXT("MastStep"), TEXT("RudderPivot"), TEXT("RudderPivot_1"), TEXT("ForestayTack"), TEXT("ChainplateUpper_S"), TEXT("ChainplateUpper_P"), TEXT("JibLead_S"),
+			TEXT("JibLead_P"), TEXT("JibWinch_S"), TEXT("JibWinch_P"), TEXT("LazySheetVia"), TEXT("Traveler_C"), TEXT("Traveler_S"), TEXT("Gooseneck"), TEXT("TillerBarMid") } },
+		{ Mast, { TEXT("Hounds"), TEXT("MastheadAft") } },
+		{ Boom, { TEXT("Boom_Mainsheet"), TEXT("Boom_Clew") } },
+		{ Rudder, { TEXT("RudderBolt"), TEXT("TillerBarJoint") } } };
+	for (const FNeed& Need : Needs)
+	{
+		for (const TCHAR* Name : Need.Names) TestNotNull(FString::Printf(TEXT("%s: socket %s"), *Need.Part->GetName(), Name), Need.Part->FindSocket(Name));
+	}
+	// The crossbar as imported: the pivots, the arm's end and the bar's origin from the sockets the pawn reads.
+	const UStaticMeshSocket* Pivot1 = Hull->FindSocket(TEXT("RudderPivot_1"));
+	const UStaticMeshSocket* Joint = Rudder->FindSocket(TEXT("TillerBarJoint"));
+	const UStaticMeshSocket* Mid = Hull->FindSocket(TEXT("TillerBarMid"));
+	if (PivotSocket && Pivot1 && Joint && Mid)
+	{
+		CheckBar(PivotSocket->RelativeLocation, Pivot1->RelativeLocation, Joint->RelativeLocation, Mid->RelativeLocation, C.MaxRudderAngleDeg, TEXT("Imported"));
+	}
+	TestTrue(TEXT("Hull is Nanite"), Hull->IsNaniteEnabled());
+	TestFalse(TEXT("Mast is not Nanite (M_BoatMast bends it)"), Mast->IsNaniteEnabled());
+	TestTrue(TEXT("Mast has its bending spar slot (Aluminium)"), Mast->GetMaterialIndex(TEXT("Aluminium")) >= 0);
+	for (UStaticMesh* Part : { Hull, Mast, Boom, Rudder, BladePart, BarPart, CarPart })
+	{
+		if (!Part) continue;
+		for (const FStaticMaterial& Mat : Part->GetStaticMaterials())
+		{
+			TestTrue(FString::Printf(TEXT("%s: slot %s has a boat material"), *Part->GetName(), *Mat.MaterialSlotName.ToString()), Mat.MaterialInterface && Mat.MaterialInterface->GetName().StartsWith(TEXT("MI_Boat_")));
+		}
+	}
+	return true;
+}
+
 // Visual V7: the other seven boats (Tools/blender/build_fleet.py) are held to their physics like the J/22: the canoe
 // bodies' length and beam to the extent of the physics hulls, the draft (hull, keel or board, and the rudders where a
 // beach cat has no board) to FBoatConfig::Draft, and the displaced volume (2%) and centre of buoyancy (2 cm) to the
@@ -604,7 +745,11 @@ bool FVisualFleetMeshTest::RunTest(const FString& Parameters)
 		// Graphics G3: the configs' published LOA (less a fixed bowsprit) and beam match their own hull shapes.
 		TestTrue(FString::Printf(TEXT("%s: published LOA %.2f m (less bowsprit %.2f) matches the hulls' %.2f"), *Name, C.LengthOverall, C.Bowsprit, Bow - Stern),
 			FMath::Abs((Bow - Stern) - (C.LengthOverall - C.Bowsprit)) < 0.03);
-		TestTrue(FString::Printf(TEXT("%s: published beam %.2f m matches the hulls' %.2f"), *Name, C.Beam, 2.0 * Side), FMath::Abs(2.0 * Side - C.Beam) < 0.03);
+		// The Hobie 16's hulls are asymmetric (flatter inboard), and the physics floats each on the two faces averaged
+		// (Hobie16HullData.inl), so its outboard side stands 2.5 cm inside the drawing's: 2.36 m over the hulls against the
+		// card's 2.41 (the drawn hero model's 2.44). docs/hobie16-10.
+		const double BeamTol = C.Type == EBoatType::Hobie16 ? 0.06 : 0.03;
+		TestTrue(FString::Printf(TEXT("%s: published beam %.2f m matches the hulls' %.2f"), *Name, C.Beam, 2.0 * Side), FMath::Abs(2.0 * Side - C.Beam) < BeamTol);
 		TestTrue(FString::Printf(TEXT("%s: draft %.3f m (physics %.3f)"), *Name, -MinZ, C.Draft), FMath::Abs(-MinZ - C.Draft) < Tol);
 		TestTrue(FString::Printf(TEXT("%s: canoe volume %.3f m^3 within 2%% of the physics %.3f"), *Name, FMath::Abs(Volume), Physics.DesignDisplacedVolume()),
 			FMath::Abs(FMath::Abs(Volume) - Physics.DesignDisplacedVolume()) < 0.02 * Physics.DesignDisplacedVolume());

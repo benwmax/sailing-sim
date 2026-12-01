@@ -312,7 +312,9 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   keep `SM_J22_*` and their liveries (`-SailingClassicJ22` compares, `-SailingJ22Hero` puts the hero on AI boats too); a
   model that carries its own outboard sets `bOwnOutboard` (no stand-in box); the player's Catalina 22 is the rebuild
   (`/Game/Boats/C22Hero`, `scripts/make-c22-hero.sh`, `docs/c22-12/`: the fleet model stands in until it is imported;
-  `-SailingClassicC22`, `SailingSim.Visual.C22HeroMesh`); the rig lines, traveler car, mast bend and wet line are in
+  `-SailingClassicC22`, `SailingSim.Visual.C22HeroMesh`); every Hobie 16 is the rebuild once imported (`/Game/Boats/Hobie16Hero`,
+  `scripts/make-hobie16-hero.sh`, `docs/hobie16-11/`: kick-up blades on both rudders, the tiller crossbar kept on both arms by
+  `TillerBarPose`, the model's own traveller car; `-SailingClassicHobie16`, `SailingSim.Visual.Hobie16HeroMesh`); the rig lines, traveler car, mast bend and wet line are in
   `BoatModelVisuals.cpp`. `MI_Boat_*` instances are updated in place, never deleted (the meshes reference them).
   `line` is a reserved word in HLSL custom nodes; Substrate's slab wants a tangent-space normal (the meshes carry
   box-projected UVs for their tangent frame).

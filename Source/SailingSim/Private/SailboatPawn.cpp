@@ -414,7 +414,11 @@ void ASailboatPawn::RebuildBoatVisuals()
 	ModelTillerExt = nullptr;
 	ModelWheel = nullptr;
 	WheelPivot = nullptr;
-	KeelPivot = BladePivot = nullptr;
+	KeelPivot = nullptr;
+	BladePivots.Reset();
+	ModelTillerBar = nullptr;
+	TillerArmCm = TillerBarRestCm = FVector::ZeroVector;
+	bModelCar = false;
 	KeelTurnShown = 0.0;
 	WheelAxis = FVector::ForwardVector;
 	WheelRimRadiusCm = 0.f;
@@ -4176,7 +4180,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 		else RudderPivots[K]->SetRelativeRotation(FQuat(Axis, -S.RudderAngle));
 	}
 	// Catalina 22 rebuild (docs/c22-13): the swing keel wound toward the physics' Board, the blade kicked up as the physics has it.
-	if (KeelPivot || BladePivot)
+	if (KeelPivot || BladePivots.Num())
 	{
 		for (const FFoilDef& Foil : Boat.GetConfig().Foils)
 		{
@@ -4187,11 +4191,19 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 				KeelTurnShown = Target > KeelTurnShown ? FMath::Min(Target, KeelTurnShown + Step) : FMath::Max(Target, KeelTurnShown - Step);
 				KeelPivot->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(KeelTurnShown), 0.0, 0.0));   // (a negative pitch takes the foot aft)
 			}
-			if (BladePivot && Foil.KickUpAngle > 0.0)
+			if (BladePivots.Num() && Foil.KickUpAngle > 0.0)
 			{
-				BladePivot->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(BladeKickTurn(Foil, T.RudderKick)), 0.0, 0.0));
+				for (USceneComponent* BladePivot : BladePivots) BladePivot->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(BladeKickTurn(Foil, T.RudderKick)), 0.0, 0.0));
 			}
 		}
+	}
+	// Hobie 16 rebuild (docs/hobie16-11): the tiller crossbar stays on both arms' ends as the rudders turn.
+	if (ModelTillerBar && RudderPivots.Num() >= 2)
+	{
+		FVector BarCm;
+		double BarYaw = 0.0;
+		TillerBarPose(RudderPivots[0]->GetRelativeLocation(), RudderPivots[1]->GetRelativeLocation(), TillerArmCm, TillerBarRestCm, S.RudderAngle, BarCm, BarYaw);
+		ModelTillerBar->SetRelativeLocationAndRotation(BarCm, FRotator(0.0, BarYaw, 0.0));
 	}
 	// J-Class 14: her wheel turns with the rudder about its shaft (WheelTurnFor: 1.5 turns to hard over, the top to starboard
 	// as the bow goes to starboard).
