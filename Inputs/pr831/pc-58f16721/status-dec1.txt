@@ -1,0 +1,9 @@
+2026-12-01 15:47:48 PR #831 tip 58f16721 (brief: 58f16721)
+2026-12-01 15:47:51 831 worktree D:\dev\ss-fix-wt\pr852-30b9ea2f at 58f16721; crew junction True; D: 657 GB free
+2026-12-01 15:48:43 831 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 16:04:07 831 SailingSim.Visual : 108 tests, succeeded 105, with warnings 3, failed 0, not run 0; 15 min
+2026-12-01 16:04:43 831 SailingSim.Smoke : 36 tests, succeeded 35, with warnings 1, failed 0, not run 0; 1 min
+2026-12-01 16:22:48 831 SailingSim.Fleet : 19 tests, succeeded 9, with warnings 10, failed 0, not run 0; 18 min
+2026-12-01 16:22:48 P831 DONE
+2026-12-01 16:22:48 P831 END
+2026-12-01 16:22:48 water bisect stays held: p832b runs next and releases it
