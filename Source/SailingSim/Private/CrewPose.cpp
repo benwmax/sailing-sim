@@ -1024,7 +1024,10 @@ namespace CrewPoseDetail
 	{
 		switch (Type)
 		{
-		case Sailing::EBoatType::Hobie16: return 0.12;
+		// The rebuilt Hobie 16 (docs/hobie16-10): her drawn deck is flat, 11 mm over the physics' sheer (the deck's crown
+		// as a wall of the same area, export_physics_hobie16.py deck_wall) at the centreline. The old 0.12 sat her crew
+		// 11 cm over the deck on the narrower drawn hulls (SailingSim.Visual.MultihullCrewSeat).
+		case Sailing::EBoatType::Hobie16: return 0.011;
 		case Sailing::EBoatType::Corsair880: return 0.05;
 		case Sailing::EBoatType::Lagoon42: return 0.04;
 		// docs/crew-hull-clip/: the maxi's deck (Tools/boats/maxi ref.json "deck_camber"); her rail crew's feet were

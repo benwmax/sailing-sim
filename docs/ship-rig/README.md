@@ -42,31 +42,44 @@ already on the boat named `SM_Frigate_<object>` (or its `_Light` twin) is used w
 transform moved by its spar's motion (a sail after its mirror), and only the sail's shown state is visible. A part is
 moved only when its transform changes, so still spars keep their cached shadows.
 
-## The deck watch
+## The set sail's shape
 
-A square-rigged ship's company (the frigate's 450) is not drawn: placed along a cockpit as a small boat's crew, it would
-be 450 figures in a line 250 m long. The pawn draws her deck watch instead (`ShipWatchCount`, eight SK_Sailor stand-ins:
-a MetaHuman is 1.5 ms of CPU each, `docs/crew-cost/`), placed by `CrewPlacement`'s ship branch on their feet
-(`ECrewStance::Stand`, facing `FCrewPoseParams::StandYaw`): two helmsmen either side of the wheel (the walk map's `Helm`
-spot; the last figure, whose head is the cockpit eye without a map), the officer of the watch ahead of it to starboard
-with his hands behind his back, a lookout on the forecastle, and hands at the fore and main pin rails on both sides. The
-stations keep their side whatever the tack (a figure changing sides with the wind would jump 10 m across the deck). They
-stand on the walk map's top deck where she has one, else on her spar deck: her sheer is the bulwark's rail, the planks
-`CrewShipBulwarkM` (1.4 m) below it (`CrewShipDeckZ`; `CrewFloorZ` and `CrewInsideBoat` know it, so the feet are planted
-on the deck and the bulwarks are solid). Gaps: the watch doesn't move between stations or work the braces, and they wear
-the fleet's polos and life jackets until the model thread dresses them.
+A square sail's `Set` is one rigid mesh, modelled with the yards square and the wind aft. `FShipRigPose::SetMotion` draws
+it as the rig has it, as a rotation after a scale along the ship's axes (no shear, so the component transform holds it
+exactly); the table's sails carry what it needs from sails.json (`rig_table.py`: the yard the clews sheet to, the
+starboard clew in its yard's frame, the depth and the reef bands).
 
-## Known gaps
+- **The foot to the yard below.** Braced, a topsail, topgallant or royal turned rigidly with its own yard left its clews up
+  to 1.4 m from the yard below at 30 deg (the lower yards come forward on their trusses much further than the topsail
+  yards on their parrels, and the masts' heads stand apart). Now the mean of the two clews' gaps is closed: down the mast by
+  shortening (or stretching, up to 10%) the sail from its head, fore and aft by swinging it about its head's line (the
+  head stays on its yard exactly). Left: the gap sideways (0.1-0.2 m braced: swinging the sail about a fore-and-aft line
+  would lift a head yardarm off its yard as much) and the twist where a yard is held braced less than the one below by
+  its own limits (the fore topsail at 27 deg over the fore yard at 30: 0.66 m at each clew, one forward, one aft). Square,
+  the clews are at the yard below exactly, as before. A course's clews go to the ship's side and are left as they were.
+- **Reefs.** A topsail or topgallant is reefed as the ship does it: its yard comes down its mast by the band's depth
+  (`Reefs[n - 1]` of the depth, at the hoist's pace), and the foot drawn to the yard below shortens the sail by that much.
+  A reefed set sail's yard keeps its set limits (the limits by hoist are a lowered yard's among the rigging; the physics
+  braces a reefed topsail as sharp as a whole one). A course's band is taken up at its head over `ReefSeconds` (20 s): the
+  sail is shortened from the yard and its foot rises. The cloth over the band is drawn squeezed into the shortened sail,
+  not rolled on the yard (the model has no reefed objects). A topgallant set over a reefed topsail would need stretching
+  past 10% and is left short of its yard (the sail plans take the topgallants in first).
+- **Aback.** A set sail whose physics strip reads `ESailFlow::Backed` (heaving to, caught aback in a tack) turns its belly
+  through flat over `AbackSeconds` (2.5 s) to lie aft, `AbackBelly` (0.35) of the drawing belly's depth, against its mast
+  and rigging (a negative scale along the ship's X about the yard). Filling again it comes back the same way. The headsails,
+  staysails and spanker have no backed look yet.
 
-- A square sail's `Set` turns rigidly with its own yard; braced, its clews part from the yard below by up to 0.7 m at
-  30 deg (sails.json's note). Drawing the foot to the yard below needs the cloth (`FSailCloth`) or a vertex offset.
-- The cloth set sharper than its yard (`FSquareSailDef::SetsPastYardDeg`, a few degrees at full brace) isn't shown.
-- A sail held aback (heaving to) shows as drawing; the model has no backed state.
-- Reefs aren't shown.
+## No crew on her
+
+Bean, Nov 28 2026: the frigate draws no crew in any setting (not needed for the release). `ASailboatPawn::CrewShown` is
+false for a square-rigged ship whatever Settings > Show crew or `-SailingShowCrew` says, the player's or an AI's or the
+ghost. Her watch's eight figures (`ShipWatchCount`, placed at their stations by `CrewPlacement`'s ship branch) are still
+built and posed hidden, as any boat's are with Show crew off (the cockpit view reads the helm's head), so the placement
+tests keep holding their stations; `SailingSim.Smoke.ShowCrewShip` holds that none is drawn.
 
 ## Tests
 
-`SailingSim.ShipRig.Table`, `.Motion`, `.Pose` (`Source/SailingSimTests/Private/ShipRigTests.cpp`);
+`SailingSim.ShipRig.Table`, `.Motion`, `.Pose`, `.SetShape` (`Source/SailingSimTests/Private/ShipRigTests.cpp`);
 `SailingSim.Visual.ShipWatch.Deck`, `.Stations` (`ShipWatchTests.cpp`).
 
 The fleet's per-boat checks run on her too (frigate wiring 11): the hull clip map, the chase camera rigs and mounts, the

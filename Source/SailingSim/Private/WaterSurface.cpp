@@ -471,11 +471,13 @@ void AWaterSurface::CreateWaterMaterial()
 		}
 		// The wake grid: 38 m around the boat on Medium (128 cells of 0.3 m), 64 m on High (256 of 0.25 m).
 		// Graphics G8 Ultra showcase: 128 m (512 of 0.25 m), so a wake trails four boat lengths further before the grid's edge.
+		// docs/wake-diamond/: coarser for a long boat, so the grid spans 3.5 of her lengths (UpdateWakeGrid).
 		const int32 WakeN = bUltraDetail ? 512 : Tier >= 2 ? 256 : 128;
+		WakeBaseCell = Tier >= 2 ? 0.25f : 0.3f;
 		if (Wake.Size() != WakeN)
 		{
 			WaitForWorkers();
-			Wake.Init(WakeN, Tier >= 2 ? 0.25f : 0.3f);
+			Wake.Init(WakeN, WakeBaseCell);
 			// Bow wave 3: half floats (heights to a fraction of a millimetre, the fold to 1/2000): half the upload at 30 Hz.
 			WakeGridMap = MakeFloatMap(WakeN, WakeN, PF_FloatRGBA, false);
 		}
@@ -945,7 +947,9 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		const float SimDt = HeldGM && HeldGM->IsWorldHeld() ? 0.f : DeltaSeconds;
 		UpdateWakeGrid(SimDt);
 		UpdateShoreMap();
-		if (Tier >= 2) UpdateSpray(SimDt);
+		// docs/spray-backlit/: -SailingNoSpray draws no spray at all, to tell what on the water is spray in a still.
+		static SailingArgs::FCachedFlag NoSprayArg(TEXT("SailingNoSpray"));
+		if (Tier >= 2 && !NoSprayArg.Get()) UpdateSpray(SimDt);
 		const double FarCapStart = FPlatformTime::Seconds();
 		UpdateFarCaps(DeltaSeconds);
 		FarCapCpuSeconds += FPlatformTime::Seconds() - FarCapStart;
@@ -1455,6 +1459,29 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 
 	const FWaveField* Waves = GetWaves();
 	const double T = GetSimTime();
+
+	// docs/wake-diamond/ (Bean, Nov 28): the grid spans several of the player's boat lengths (the frigate's 55 m hull filled
+	// High's 64 m and overran Medium's 38 m, and her waves wrapped round to draw her wake ahead of her bow). The player's
+	// boat is the hull at BoatPos; a new length (a boat change) starts the grid afresh at the cell it needs. No step is
+	// pending here, so the grid is the game thread's.
+	// -SailingClassicWakeGrid: the tier's grid whatever the boat, as before (compares).
+	static SailingArgs::FCachedFlag ClassicWakeGridArg(TEXT("SailingClassicWakeGrid"));
+	if (!ClassicWakeGridArg.Get())
+	{
+		float PlayerLength = 0.f, Nearest = 5.f;
+		for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It)
+		{
+			if (It->bGhost) continue;
+			const Vec3 O = It->GetBoatModel().OriginPosition();
+			const float Dist = float(FVector2D::Distance(FVector2D(O.X, O.Y), BoatPos));
+			if (Dist >= Nearest) continue;
+			Nearest = Dist;
+			PlayerLength = 0.f;
+			for (const FHullShape& S : It->GetBoatModel().GetConfig().Hulls) PlayerLength = FMath::Max(PlayerLength, float(S.BowX - S.SternX));
+		}
+		const float Cell = FWakeGrid::CellFor(Wake.Size(), WakeBaseCell, PlayerLength);
+		if (!FMath::IsNearlyEqual(Cell, Wake.CellSize(), 1e-4f)) Wake.Init(Wake.Size(), Cell);
+	}
 	const float Reach = 0.75f * Wake.Size() * Wake.CellSize();
 
 	// Every hull in range: the player's and the AI sailboats (their physics hulls, heeled and heaved on the waves) and
@@ -1915,6 +1942,8 @@ AWaterSurface::FGaleSpray AWaterSurface::GaleSprayFor(double MeanKnots)
 	G.Spindrift = FMath::SmoothStep(33.f, 41.f, float(MeanKnots));
 	G.Torn = FMath::SmoothStep(22.f, 30.f, float(MeanKnots));
 	G.Samples = 24 + FMath::RoundToInt32(72.f * G.Gale);
+	G.Spume = FMath::Lerp(kSpumeShareBelowGale, 1.f, G.Gale * G.Gale);
+	G.SpumeScale = FMath::Lerp(kSpumeScaleBelowGale, 1.f, G.Gale * G.Gale);
 	return G;
 }
 
@@ -1936,7 +1965,7 @@ AWaterSurface::FSprayQuad AWaterSurface::SprayQuadFor(ESprayKind Kind, float Siz
 	{
 	case ESprayKind::Mist:
 		Drawn *= 1.f + 1.5f * Life;                                   // spreading as it drifts
-		Quad.Alpha = 0.22f * Puff;
+		Quad.Alpha = kMistAlpha * Puff;   // docs/spray-backlit/: 0.22 drew a tan puff in a low sun
 		Quad.Grain = 0.f;
 		break;
 	case ESprayKind::Spume:
@@ -1948,7 +1977,7 @@ AWaterSurface::FSprayQuad AWaterSurface::SprayQuadFor(ESprayKind Kind, float Siz
 		const float Spread = Size * (1.f + 1.5f * Life);
 		Quad.Width = 0.5f * Spread;
 		Quad.Length = Quad.Width + SpumeStreakSeconds * FMath::Max(AcrossMs, 0.f);
-		Quad.Alpha = 0.18f * Puff;
+		Quad.Alpha = kSpumeAlpha * Puff;  // docs/spray-backlit/: 0.18 drew tan streaks in a low sun
 		Quad.Grain = 0.f;
 		return Quad;
 	}
@@ -1990,9 +2019,17 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		if (SprayMaterial) Spray->SetMaterial(0, SprayMaterial);
 		// pc/ultra-spray (docs/ultra-spray): Ultra's spray close up, mist torn into wisps and sheets beading into drops (M_Spray's
 		// Fine; 0, as it was, on the other tiers). -SailingNoUltraSpray compares.
-		if (SprayMaterial && USailingSettings::Get()->Quality == ESailingQuality::Ultra && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoUltraSpray")))
+		// docs/spray-backlit/: -SailingClassicSprayLight lights the spray by the quad's own facing again (M_Spray's UpNormal 0):
+		// with a low sun behind the camera it took the full orange sun and lay on the sea as tan veils.
+		const bool bUltraFine = USailingSettings::Get()->Quality == ESailingQuality::Ultra && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoUltraSpray"));
+		const bool bClassicLight = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicSprayLight"));
+		if (SprayMaterial && (bUltraFine || bClassicLight))
 		{
-			if (UMaterialInstanceDynamic* Fine = Spray->CreateDynamicMaterialInstance(0, SprayMaterial)) Fine->SetScalarParameterValue(TEXT("Fine"), 1.f);
+			if (UMaterialInstanceDynamic* Mid = Spray->CreateDynamicMaterialInstance(0, SprayMaterial))
+			{
+				if (bUltraFine) Mid->SetScalarParameterValue(TEXT("Fine"), 1.f);
+				if (bClassicLight) Mid->SetScalarParameterValue(TEXT("UpNormal"), 0.f);
+			}
 		}
 		Spray->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Spray->SetCastShadow(false);
@@ -2170,6 +2207,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const double WindMs = FVector2D(WindAt2m.X, WindAt2m.Y).Size();
 	// (Blow sea: the onsets Bean approved are in the air's wind, not the stronger one the sea is built in.)
 	const FGaleSpray Gale = GaleSprayFor(Waves->GetParams().AirWindKnots());
+	// docs/spray-backlit/: -SailingClassicSpume leaves a full-size spume streak on every breaking crest at any wind, as before.
+	static SailingArgs::FCachedFlag ClassicSpumeArg(TEXT("SailingClassicSpume"));
+	const bool bClassicSpume = ClassicSpumeArg.Get();
 	const bool bSolved = CapSlopeSmooth > 0.f;
 	const bool bCalmSea = bSolved && CapThrSmooth[0] < -0.5f;   // FWaveDetail::CapThreshold: nothing breaks
 	const double CapAt = FMath::Lerp(0.45, bSolved ? double(CapThrSmooth[0]) : 0.45, double(Gale.Gale));
@@ -2199,11 +2239,11 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const FVector P(X + SprayRng.FRandRange(-0.4f, 0.4f), Y + SprayRng.FRandRange(-0.4f, 0.4f), H);
 				const FVector V = WindAt2m * SprayRng.FRandRange(0.3f, 0.7f) + FVector(0, 0, SprayRng.FRandRange(0.5f, 1.6f));
 				Emit(P, V, SprayRng.FRandRange(0.08f, 0.2f), ESprayKind::Drops, SprayRng.FRandRange(0.6f, 1.4f));
-				if (I == 0)
+				if (I == 0 && (bClassicSpume || Gale.Spume >= 1.f || SprayRng.FRand() < Gale.Spume))
 				{
 					// The spray the wind takes off the crest: a low streak carried along the wind (docs/storm-look/crest-spray/;
 					// it was a mist puff rising off the crest). Each seeded draw its own const (compilers order them differently).
-					const float SpumeSize = SprayRng.FRandRange(0.6f, 1.2f);
+					const float SpumeSize = SprayRng.FRandRange(0.6f, 1.2f) * (bClassicSpume ? 1.f : Gale.SpumeScale);
 					const float SpumeLife = SprayRng.FRandRange(1.5f, 2.5f);
 					const float SpumeCarry = SprayRng.FRandRange(0.4f, 0.7f);
 					Emit(P, WindAt2m * SpumeCarry + FVector(0, 0, 0.2f), SpumeSize, ESprayKind::Spume, SpumeLife);
@@ -2304,6 +2344,49 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	Xf.SetNumUninitialized(Pool);
 	const double Z0 = GetActorLocation().Z;
 	float Data[3];
+	// docs/spray-backlit/: -SailingSprayOnly=<kinds> draws only those kinds (drops = clumps within 25 m, fardrops = past it,
+	// sheet, mist, spume), to tell in a still which one is which. The simulation and its random draws are untouched.
+	static SailingArgs::FOnce SprayOnlyParsed;
+	static TArray<FString> SprayOnlyKinds;
+	if (SprayOnlyParsed.Take())
+	{
+		FString V;
+		SprayOnlyKinds.Reset();
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingSprayOnly="), V, false)) V.ToLower().ParseIntoArray(SprayOnlyKinds, TEXT(","));
+	}
+	const TArray<FString>& Kinds = SprayOnlyKinds;
+	// -SailingSpumeAlpha=<f> and -SailingMistAlpha=<f> scale those kinds' opacity at draw time (A/B stills of a fainter spray);
+	// -SailingDebugSprayLog logs the spray's wind, gale shares and live counts by kind every 5 s.
+	static SailingArgs::FOnce SprayAlphaParsed;
+	static float SpumeAlphaScale = 1.f, MistAlphaScale = 1.f;
+	if (SprayAlphaParsed.Take())
+	{
+		SpumeAlphaScale = 1.f;
+		MistAlphaScale = 1.f;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingSpumeAlpha="), SpumeAlphaScale);
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingMistAlpha="), MistAlphaScale);
+	}
+	static SailingArgs::FCachedFlag SprayLogArg(TEXT("SailingDebugSprayLog"));
+	static double NextSprayLog = 0.0;
+	if (SprayLogArg.Get() && (T >= NextSprayLog || T < NextSprayLog - 10.0))
+	{
+		NextSprayLog = T + 5.0;
+		int32 ByKind[4] = {0, 0, 0, 0};
+		for (const FDroplet& D : Droplets) ++ByKind[FMath::Min<int32>(D.Kind, 3)];
+		UE_LOG(LogTemp, Display, TEXT("Spray: air %.1f kn, gale %.2f, torn %.2f, spume share %.2f scale %.2f; live drops %d sheet %d mist %d spume %d"),
+			Waves->GetParams().AirWindKnots(), Gale.Gale, Gale.Torn, Gale.Spume, Gale.SpumeScale, ByKind[0], ByKind[1], ByKind[2], ByKind[3]);
+	}
+	auto Shown = [&Kinds](uint8 Kind, float DistM)
+	{
+		if (Kinds.IsEmpty()) return true;
+		switch (ESprayKind(Kind))
+		{
+		case ESprayKind::Drops: return Kinds.Contains(DistM > 25.f ? TEXT("fardrops") : TEXT("drops"));
+		case ESprayKind::Sheet: return Kinds.Contains(TEXT("sheet"));
+		case ESprayKind::Mist: return Kinds.Contains(TEXT("mist"));
+		default: return Kinds.Contains(TEXT("spume"));
+		}
+	};
 	for (int32 I = 0; I < Pool; ++I)
 	{
 		if (I < Droplets.Num())
@@ -2312,6 +2395,11 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const FVector W = SailingFrame::ToWorld(GetWorld(), D.P.X, D.P.Y, D.P.Z) + FVector(0.0, 0.0, Z0);
 			const FVector ToCam = Cam - W;
 			const float Dist = float(ToCam.Size()) / CmPerMeter;
+			if (!Shown(D.Kind, Dist))
+			{
+				Xf[I] = FTransform(FQuat::Identity, Cam, FVector::ZeroVector);
+				continue;
+			}
 			const FVector N = ToCam.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 			// Its motion across the view (m/s); spume's level motion only, so its streak lies along the water.
 			const FVector Vel = D.Kind == uint8(ESprayKind::Spume) ? FVector(D.V.X, D.V.Y, 0.0) : D.V;
@@ -2323,7 +2411,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const FQuat Q = FMatrix(X, Y, N, FVector::ZeroVector).ToQuat();
 			const FSprayQuad Quad = SprayQuadFor(ESprayKind(D.Kind), D.Size, D.Age / D.Life, Dist, Smear, float(D.V.Z));
 			Xf[I] = FTransform(Q, W, FVector(Quad.Length, Quad.Width, 1.f));
-			Data[0] = Quad.Alpha;
+			Data[0] = Quad.Alpha * (D.Kind == uint8(ESprayKind::Spume) ? SpumeAlphaScale : D.Kind == uint8(ESprayKind::Mist) ? MistAlphaScale : 1.f);
 			Data[1] = Quad.Grain;
 			Data[2] = D.Seed;
 			Spray->SetCustomData(I, MakeArrayView(Data, 3), false);

@@ -78,9 +78,10 @@ def add_lods(mesh, nanite):
         mesh.set_editor_property("nanite_settings", ns)
 
 
-def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False):
+def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False, mast_slot="MastAluminium"):
     """nanite_mast: a mast whose bend the game holds at zero (Bluebonnet's: her standing rigging is in the mast's part, 95k
-    triangles, past the 40k a non-Nanite part may have: docs/boat-fidelity-0). M_BoatMast is used_with_nanite."""
+    triangles, past the 40k a non-Nanite part may have: docs/boat-fidelity-0). M_BoatMast is used_with_nanite.
+    mast_slot: the bending material the mast's spar slot (Aluminium) takes (the rebuilt Hobie 16's black spar: CarbonMast)."""
     meta = json.load(open(os.path.join(MODELS, f"{tag}_sockets.json")))
     for name, nanite in ((f"SM_{tag}_Hull", True), (f"SM_{tag}_Mast", nanite_mast), (f"SM_{tag}_Boom", True), (f"SM_{tag}_Rudder", True)):
         mesh = import_fbx(os.path.join(MODELS, name + ".fbx"), dest, name)
@@ -88,7 +89,7 @@ def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False):
         sockets = {s: [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]] for s, p in meta["sockets"].items() if meta["owner"][s] == name}
         if lods:
             add_lods(mesh, nanite)
-        setup(mesh, nanite, {"Aluminium": "MastAluminium"} if name.endswith("Mast") else {}, sockets)
+        setup(mesh, nanite, {"Aluminium": mast_slot} if name.endswith("Mast") else {}, sockets)
         b = mesh.get_bounding_box()
         unreal.log(f"Imported {name}: {len(sockets)} sockets, Nanite {nanite}, bounds {b.min} .. {b.max}")
     # #618: a stowed tiller extension of its own (the Sunfish's: build_fleet.py), shown by the game only while stowed. Only
@@ -113,7 +114,9 @@ def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False):
     # game on the player's boat only. Only when this build made one (its origin in the sockets json).
     # And her moving appendages (docs/c22-13): the swing keel about the hull's KeelPin and the rudder's blade about the
     # head's RudderBolt, each with the sockets it owns.
-    for part in (f"SM_{tag}_Interior", f"SM_{tag}_Keel", f"SM_{tag}_RudderBlade"):
+    # Hobie 16 rebuild (docs/hobie16-11): her tiller crossbar, which the game keeps on both rudders' arms, and the traveller
+    # car it slides along the track, each about its own origin.
+    for part in (f"SM_{tag}_Interior", f"SM_{tag}_Keel", f"SM_{tag}_RudderBlade", f"SM_{tag}_TillerBar", f"SM_{tag}_Car"):
         if part not in meta["origins"]:
             continue
         mesh = import_fbx(os.path.join(MODELS, part + ".fbx"), dest, part)
@@ -244,6 +247,14 @@ elif "moth" in sys.argv:
     # Moth slice 9 (docs/moth-13): the hydrofoil moth (Tools/shipkit/moth: build_moth.py, light_moth.py, then
     # export_game_moth.py; scripts/make-moth.sh), in the parts game_moth.json lists, each with its far-off copy.
     import_parts("Moth", "/Game/Boats/Moth")
+    unreal.log("Import done")
+    if sys.platform != "win32":  # see below: on Windows let -run=pythonscript return
+        os._exit(0)
+elif "hobie16hero" in sys.argv:
+    # The Hobie 16 rebuild (Tools/shipkit/hobie16: build_hobie16.py, then export_game_hobie16.py; scripts/make-hobie16-hero.sh):
+    # every Hobie 16 once imported (ASailboatPawn::UseHobie16Hero), the fleet model standing in until then. Nanite with a
+    # fallback under it, no berthed dress (she is a beach cat), and her black spar bends as CarbonMast.
+    import_boat("Hobie16Hero", "/Game/Boats/Hobie16Hero", lods=True, berthed=False, mast_slot="CarbonMast")
     unreal.log("Import done")
     if sys.platform != "win32":  # see below: on Windows let -run=pythonscript return
         os._exit(0)

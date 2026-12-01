@@ -414,7 +414,11 @@ void ASailboatPawn::RebuildBoatVisuals()
 	ModelTillerExt = nullptr;
 	ModelWheel = nullptr;
 	WheelPivot = nullptr;
-	KeelPivot = BladePivot = nullptr;
+	KeelPivot = nullptr;
+	BladePivots.Reset();
+	ModelTillerBar = nullptr;
+	TillerArmCm = TillerBarRestCm = FVector::ZeroVector;
+	bModelCar = false;
 	KeelTurnShown = 0.0;
 	WheelAxis = FVector::ForwardVector;
 	WheelRimRadiusCm = 0.f;
@@ -2972,6 +2976,10 @@ void ASailboatPawn::UpdatePhotoPointer()
 
 bool ASailboatPawn::CrewShown() const
 {
+	// A square-rigged ship (the frigate Commonwealth) draws no crew at all, whatever Settings > Show crew or
+	// -SailingShowCrew says, and on AI ships and the ghost too (Bean, Nov 28 2026: "the frigate can not have crew ... not
+	// needed for mvp"). Her watch's figures are still built and placed (the cockpit eye reads the helm's head), only never drawn.
+	if (Boat.GetConfig().HasSquareRig()) return false;
 	return bTrafficBoat || bGhost || USailingSettings::Get()->IsShowCrew();
 }
 
@@ -2980,7 +2988,7 @@ void ASailboatPawn::UpdateCrewShown()
 	// Hide, never delete: the figures keep sailing the boat (the physics' crew weight, hiking, trim and stations never
 	// read them), so switching back mid-sail just draws them again. Hidden, the helm stays posed (the cockpit view and the
 	// onboard capture camera read its head bone) while the others skip their animation; crew falls stand down.
-	if (bTrafficBoat || bGhost) return;
+	if ((bTrafficBoat || bGhost) && !Boat.GetConfig().HasSquareRig()) return;   // (an AI ship or ghost frigate hides hers too)
 	const bool bShow = CrewShown() && !bPhotoHidCrew;
 	USkeletalMeshComponent* Signature = Crew.Num() > 0 ? Crew.Last().Get() : nullptr;
 	if (bShow == bCrewShownApplied && Signature == CrewShownFor.Get()) return;
@@ -3506,6 +3514,7 @@ void ASailboatPawn::UpdateLearning()
 	F.MainStall = Count(T.MainStrips, T.NumMainStrips, ESailFlow::Stalled, ESailFlow::Stalled);
 	F.Drill = DrillRunner.GetDrill();
 	F.bDinghy = FDrillRunner::IsDinghy(Boat.GetConfig());
+	F.bSquareRig = Boat.GetConfig().HasSquareRig();
 	F.bDrillActive = DrillRunner.IsActive();
 	F.bDrillComplete = DrillRunner.IsComplete();
 	F.DrillStep = DrillRunner.GetStep();
@@ -4171,7 +4180,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 		else RudderPivots[K]->SetRelativeRotation(FQuat(Axis, -S.RudderAngle));
 	}
 	// Catalina 22 rebuild (docs/c22-13): the swing keel wound toward the physics' Board, the blade kicked up as the physics has it.
-	if (KeelPivot || BladePivot)
+	if (KeelPivot || BladePivots.Num())
 	{
 		for (const FFoilDef& Foil : Boat.GetConfig().Foils)
 		{
@@ -4182,11 +4191,19 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 				KeelTurnShown = Target > KeelTurnShown ? FMath::Min(Target, KeelTurnShown + Step) : FMath::Max(Target, KeelTurnShown - Step);
 				KeelPivot->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(KeelTurnShown), 0.0, 0.0));   // (a negative pitch takes the foot aft)
 			}
-			if (BladePivot && Foil.KickUpAngle > 0.0)
+			if (BladePivots.Num() && Foil.KickUpAngle > 0.0)
 			{
-				BladePivot->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(BladeKickTurn(Foil, T.RudderKick)), 0.0, 0.0));
+				for (USceneComponent* BladePivot : BladePivots) BladePivot->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(BladeKickTurn(Foil, T.RudderKick)), 0.0, 0.0));
 			}
 		}
+	}
+	// Hobie 16 rebuild (docs/hobie16-11): the tiller crossbar stays on both arms' ends as the rudders turn.
+	if (ModelTillerBar && RudderPivots.Num() >= 2)
+	{
+		FVector BarCm;
+		double BarYaw = 0.0;
+		TillerBarPose(RudderPivots[0]->GetRelativeLocation(), RudderPivots[1]->GetRelativeLocation(), TillerArmCm, TillerBarRestCm, S.RudderAngle, BarCm, BarYaw);
+		ModelTillerBar->SetRelativeLocationAndRotation(BarCm, FRotator(0.0, BarYaw, 0.0));
 	}
 	// J-Class 14: her wheel turns with the rudder about its shaft (WheelTurnFor: 1.5 turns to hard over, the top to starboard
 	// as the bow goes to starboard).
