@@ -1,0 +1,181 @@
+{
+ "about": "The Lagoon 42's deck hardware, her rebuild's slice 8 (docs/lagoon42-9): the guard rails (stanchions, guard wires, bow pulpits, caps on the quarters' walls), mooring cleats and deck fills, the anchor's windlass, chain, roller and anchor, the tender's davits under the hard top's aft edge, the swim ladder on the starboard scoop, the quarter winches with the Code 0's sheet led to them and the jib's furling line led aft, the rope bags, the roof's grab rails, the steps up from the landings and the cockpit's drains and locker lids. Laid out from what a cruising cat of her size carries and Lagoon's deck plan looked at by eye (Bean, Nov 25: 'look, never copy'): nothing traced or measured off a photo; positions chosen to clear the rig, the sails and the walkways, heights chosen for people. Units: metres. Frame: the game's (X forward, Y starboard, Z up), Z 0 on the game's waterline; y given for the starboard hull, mirrored to port unless a side is named. hardware_lagoon42.py turns these numbers into parts.",
+ "rails": {
+  "stanchion_x": [
+   4.2,
+   2.6,
+   1.0,
+   -0.3,
+   -1.65,
+   -3.0
+  ],
+  "aft_post_x": -4.05,
+  "inset": 0.085,
+  "height": 0.61,
+  "wire": 0.005,
+  "note": "Guard rails along each hull's outboard deck: the kit's 610 mm stanchions (25 mm tube in a cast base), inset from the sheer inside the toe rail, spaced to clear the chainplates (the caps' at x -2.25, the lowers' at -1.05), from the bow pulpit's aft leg to the aft post on the side deck's last 10 cm before the landing's riser; two stainless guard wires (top and middle) through the stanchions' eyes."
+ },
+ "bow_pulpit": {
+  "legs_x": {
+   "out_aft": 5.05,
+   "out_fwd": 5.85,
+   "stem": 6.22,
+   "in": 5.7
+  },
+  "height": 0.62,
+  "mid": 0.33,
+  "tube": 0.0254,
+  "note": "On each bow a welded 25 mm pulpit: from a leg on the outboard deck at out_aft, forward round the stem and back to a leg on the inboard deck at in, open aft on the inboard side where you step onto the trampoline; a middle rail on the outboard side. The guard wires end on its aft leg."
+ },
+ "coaming": {
+  "from_x": -6.33,
+  "width": 0.075,
+  "height": 0.028,
+  "note": "A rounded cap on top of each quarter's outboard wall (the skirt round the landing and the scoop's steps, slice 1), from near the platform's corner to the landing's riser: the wall's top edge, which the hull's single surface leaves sharp, and where the Code 0's sheet block stands. There is no stern rail: the wall stands 0.5 m over the landing, and the guard wires end at the aft post."
+ },
+ "cleats": {
+  "bow": {
+   "x": 5.35,
+   "y_off": 0.0
+  },
+  "mid": {
+   "x": 0.55,
+   "in_from_edge": 0.17
+  },
+  "stern": {
+   "x": -5.55,
+   "in_from_wall": 0.17
+  },
+  "length": "250",
+  "note": "Six mooring cleats, the kit's cast horn cleat at 250 mm (12 t boat): one on each bow's centreline, one a side amidships near the toe rail for springs, one on each landing against the quarter's wall (the line leads over the coaming). The game's dock lines hang from their sockets."
+ },
+ "deck_fills": {
+  "at": [
+   [
+    -2.9,
+    0.3
+   ],
+   [
+    1.4,
+    0.3
+   ]
+  ],
+  "note": "Two screw-cap deck fills a hull (water, diesel; the kit's 100 mm plate), outboard of the hull's centreline on the side deck."
+ },
+ "quarter_winch": {
+  "x": -3.88,
+  "y_off": 0.55,
+  "size": "50",
+  "clutch_x": -3.35,
+  "note": "A winch on each hull's side deck at its aft end, by the aft post, for the Code 0's sheet (starboard tack sets it to port) and the jib's furling line (starboard); the same size as the helm's. The jib's furling line comes through a single clutch forward of the starboard winch."
+ },
+ "code0_block": {
+  "x": -5.3,
+  "note": "The Code 0's sheet block on a padeye on the port coaming (slice 7 had it on a deck that isn't there aft of the riser: it floated 0.5 m over the landing). The sheet comes to it from the clew outside the guard wires and stern rail and turns forward and in to the port quarter winch."
+ },
+ "jib_furl": {
+  "crossbeam_fairlead_y": 0.7,
+  "bow_block": [
+   5.8,
+   -0.42
+  ],
+  "line": 0.01,
+  "note": "The self-tacking jib's furling line from the drum's guide (slice 6, which points it aft and to starboard): along the crossbeam's top through a fairlead, up to a block on the starboard bow's inboard deck (bow_block: x, y from the hull's centreline), across the foredeck to the pulpit's aft leg and aft along the stanchions' bases through a lead block on each, to the clutch and the starboard quarter winch; its tail into a rope bag."
+ },
+ "rope_bag": {
+  "x": -4.55,
+  "size": [
+   0.32,
+   0.3,
+   0.1
+  ],
+  "z_top": 1.47,
+  "note": "A mesh rope bag on the inboard face of each quarter's wall, under the winch, for the tails."
+ },
+ "windlass": {
+  "x": 3.18,
+  "base_d": 0.2,
+  "gypsy_d": 0.16,
+  "height": 0.2,
+  "note": "A vertical windlass on the foredeck's centreline just aft of the nose's top edge, its chain gypsy and capstan on top; the chain runs forward along the centre beam's top to the roller (the centre beam carries the chain on the real boat)."
+ },
+ "chain": {
+  "d": 0.01,
+  "pitch": 0.03,
+  "roller_y": 0.3,
+  "note": "10 mm chain: links 3 d long inside, 1.4 d wide inside, each turned 90 deg to the last. It runs along the centre beam's middle and shifts to starboard of the forestay's tang and furler on the crossbeam (roller_y), so the fluke's wings clear the bowsprit, so the anchor hangs clear of the bowsprit."
+ },
+ "roller": {
+  "x": 6.28,
+  "note": "A stainless bow roller on the crossbeam's middle beside the forestay's tang: two cheeks, a nylon roller and a keeper pin."
+ },
+ "anchor": {
+  "shank": 0.72,
+  "fluke": [
+   0.48,
+   0.42,
+   0.11
+  ],
+  "hang_deg": 35,
+  "note": "A 20 kg plough-type anchor stowed in the roller as a plough sits: its shank in the roller sloping down forward, the crown just past the roller, the fluke turned back under the shank at hang_deg to it (tip aft and down), an inverted V widest at the heel and pointed at the tip (fluke: length, width, depth of the V)."
+ },
+ "davits": {
+  "y": 1.1,
+  "root_x": -4.6,
+  "tip_x": -5.62,
+  "tip_z": 2.8,
+  "tube": 0.06,
+  "tackle_drop": 0.42,
+  "note": "Two stainless davit arms bolted under the hard top's aft end, reaching aft past its edge over the scoops' gap, each with a four-part tackle (the kit's fiddle blocks, the lower with a snap hook) for the tender, hoisted short with no tender on; each tackle's fall runs inside its arm, out at the root and down to a cleat on the roof's post."
+ },
+ "swim_ladder": {
+  "y_off": 0.0,
+  "width": 0.34,
+  "rungs": 4,
+  "pitch": 0.27,
+  "note": "A folding stainless ladder on the starboard scoop's platform at the transom: stowed, folded flat on the platform; down, hanging from its hinge into the water with four treads (L42_SwimLadder_Down is hidden; the game shows it moored)."
+ },
+ "grab_rails": {
+  "y": 2.45,
+  "x": [
+   1.7,
+   -0.2
+  ],
+  "height": 0.07,
+  "legs": 3,
+  "note": "Stainless grab rails along each side of the roof forward of the mast, for going forward on the roof."
+ },
+ "steps": {
+  "rise": 0.25,
+  "depth": 0.28,
+  "y_off": [
+   0.48,
+   0.78
+  ],
+  "note": "One moulded step on each landing against the riser, outboard of the cabin's window, halfway up to the side deck (the riser is 0.5 m)."
+ },
+ "sole": {
+  "drains": [
+   [
+    -4.75,
+    1.8
+   ],
+   [
+    -4.75,
+    -1.8
+   ]
+  ],
+  "lids": {
+   "x": [
+    -5.18,
+    -4.89
+   ],
+   "y": [
+    0.22,
+    1.42
+   ],
+   "groove": 0.006
+  },
+  "note": "The cockpit's drains at the sole's aft corners (the kit's scupper grille) and two locker lids in the aft bench's top, outlined by a groove."
+ }
+}
