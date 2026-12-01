@@ -37,10 +37,34 @@ The warnings are this PC's usual ones: the offline HTTP probe, the missing `S_Wi
 - `crop-rain-deck-a-puddle-main-left-pr-right.webp`
 - `crop-docks-close-mast-main-left-pr-right.webp`
 
-## Not done yet: the club lawn
+## Added 09:14 local: the puddle up close, and the club lawn
 
-My two photo-camera directions from the slip framed the marina and the breakwater, not the lawn. Those frames aren't included.
+**Run:** `lawn863.ps1`, ahead of the water bisect. Command lines are in `args-lawn863.txt`, the log in `status-lawn863.txt`.
 
-The PR's own `s4-lawn` stills frame the lawn behind a J/22 sailing along the club shore. A reshoot along those lines (default and `-SailingClassicGround`) is queued after the water bisect, about 3.5 h from now. Its results will be added here.
+### Cockpit puddle at three distances
+
+**Setup:**
+- `-SailingWeather=Rain -SailingPuddle=0.8`, photo held at 12 s.
+- The camera is rain-deck-a's, turned onto the puddle (yaw 14, pitch -55) and moved along that ray.
+- Main and PR are framed the same.
+
+**Results:**
+- **~2 m (`compare-puddle-d2m-*`):** as in rain-deck-a. Main has the fine diagonal streaks; the PR has dark blotches instead.
+- **~1 m (`compare-puddle-d1m-*`, `crop-puddle-d1m-*` at 1:1):** the PR's blotches are **blocky**. They're soft-edged dark cells, roughly square, about 3-6 cm, lying in rows like a coarse grid. Main's puddle at the same spot is smooth and even.
+  - This reads as a cell-noise artefact, not natural depth or dirt variation: the cells have the grid's shape.
+  - It's the one place in this set where the PR looks worse than main.
+- **~0.4 m:** the camera ended up at or below the coaming and the frame is dark on both builds, so it's not included.
+
+### Club lawn
+
+**Framing:** the slip camera looking ashore (`lawn-slip-y20`, `lawn-slip-y340`) shows the club lawn behind the marina, about 150-250 m off. The two sailing views (`lawn-l1-*`) show open water and far shore only.
+
+| Frames | What I see |
+|---|---|
+| `crop-lawn-slip-y20-*` (2x, default ground: the dry tan M_Ground lawn) | Main and PR match. No straight edges or block pattern on the lawn in either. |
+| `crop-lawn-slip-y20-classic-*` (2x, `-SailingClassicGround`: the green M_Terrain lawn) | Main and PR match. No straight edges in either. |
+| `compare-lawn-*` (all 8 pairs) | Whole-frame differences of 0.3-1.3% of pixels, all from water and boat motion between runs. Nothing on the ground. |
+
+At these distances the PR changes nothing visible on the lawn, with either ground. The PR's own `s4-lawn` frames are similar distances.
 
 Files: per-view `<view>-main.webp` / `<view>-pr.webp`, `compare-<view>-main-left-pr-right.webp`, the crops, `args.txt`, `status.txt`, `test-*.json`.
