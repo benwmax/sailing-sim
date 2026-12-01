@@ -1,2 +1,33 @@
-/var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/gate.t9pclFkbWD.sh: line 23: /Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/pgates/env.sh: No such file or directory
-No lock script at /Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/pgates/mac-lock.sh: not gating without the Mac lock
+[gate] the Mac lock is held by its owner (draft gates session 6e6e3d2b)
+[gate] gate-1130-2319: origin/main + claude/moth-physics
+[gate 0 s] build
+[gate 31 s] tests (SailingSim)
+Fail     SailingSim.Save.Ids
+         ! Expected 'Boat Moth is its name without punctuation (Lacewing11)' to be true.
+Fail     SailingSim.Visual.CrewFeet
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, starboard tack, hike 0.0): right heel at (0.12, 0.32, -0.36) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, starboard tack, hike 0.0): right toe at (0.29, 0.22, -0.30) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, starboard tack, hike 0.0): left toe at (0.20, -0.20, -0.33) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, starboard tack, hike 0.0): right heel at (0.16, 0.36, -0.39) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, starboard tack, hike 0.0): right toe at (0.35, 0.26, -0.32) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, starboard tack, hike 0.5): right heel at (0.14, 0.36, -0.34) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, starboard tack, hike 0.5): right toe at (0.31, 0.26, -0.28) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, starboard tack, hike 0.5): right heel at (0.17, 0.40, -0.37) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, starboard tack, hike 0.5): right toe at (0.37, 0.29, -0.30) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, starboard tack, hike 1.0): right heel at (0.15, 0.39, -0.32) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, starboard tack, hike 1.0): right toe at (0.33, 0.29, -0.26) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, starboard tack, hike 1.0): right heel at (0.19, 0.44, -0.34) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, starboard tack, hike 1.0): right toe at (0.38, 0.32, -0.28) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, port tack, hike 0.0): left heel at (0.12, -0.32, -0.36) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, port tack, hike 0.0): left toe at (0.29, -0.22, -0.30) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, port tack, hike 0.0): left heel at (0.20, -0.35, -0.38) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, port tack, hike 0.0): left toe at (0.40, -0.24, -0.31) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, port tack, hike 0.5): left heel at (0.14, -0.36, -0.34) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, port tack, hike 0.5): left toe at (0.31, -0.26, -0.28) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, port tack, hike 0.5): left heel at (0.22, -0.39, -0.36) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, port tack, hike 0.5): left toe at (0.42, -0.27, -0.29) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, port tack, hike 1.0): left heel at (0.15, -0.39, -0.32) m is outside the hull plan
+         ! Lacewing 11, SK_Sailor crew 0 (stance 1, port tack, hike 1.0): left toe at (0.33, -0.29, -0.26) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, port tack, hike 1.0): left heel at (0.24, -0.42, -0.33) m is outside the hull plan
+         ! Lacewing 11, Helm crew 0 (stance 1, port tack, hike 1.0): left toe at (0.43, -0.30, -0.26) m is outside the hull plan
+Tests failed: Artifacts/gate/test.out
