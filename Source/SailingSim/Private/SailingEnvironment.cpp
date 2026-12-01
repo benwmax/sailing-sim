@@ -1171,8 +1171,12 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		const double Speed = W.Wind.SpeedKnots * kKnot;
 		const FVector Down = FVector(-FMath::Cos(From) * Speed, -FMath::Sin(From) * Speed, -7.0).GetSafeNormal();
 		const FQuat Lean = FQuat::FindBetweenNormals(FVector(0, 0, -1), Down);
-		RainNear->SetWorldRotation(Lean);
-		RainFar->SetWorldRotation(Lean);
+		// Rain fell upward (Bean, Dec 1 2026): M_Rain's streaks run toward the cylinder's V = 0 end, which on the engine's
+		// cylinder is its top. Turning the sheet over first (half a turn about X) puts that end at the bottom, so the drops
+		// fall, head first, with their tails above them. The cylinder is centred on its pivot, so it stays where it was.
+		const FQuat Rot = Lean * FQuat(FVector(1, 0, 0), UE_DOUBLE_PI);
+		RainNear->SetWorldRotation(Rot);
+		RainFar->SetWorldRotation(Rot);
 	}
 	RainMaterial->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * 0.35f);
 }
