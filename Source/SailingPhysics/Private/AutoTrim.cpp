@@ -3,6 +3,12 @@
 
 namespace Sailing
 {
+	// docs/moth-physics/: a foiler's sailor's balance, in metres across the boat: per degree of heel, per degree a second of
+	// roll, and the slow trim's metres per degree-second.
+	constexpr double kFoilHikePerDeg = 0.10;
+	constexpr double kFoilHikePerDegRate = 0.04;
+	constexpr double kFoilHikeTrim = 0.05;
+
 	namespace
 	{
 		// A dinghy sailor's answer to a puff (FAutoTrim::Update): felt a reaction time late, eased past a threshold.
@@ -117,7 +123,9 @@ namespace Sailing
 		};
 
 		// Heel toward leeward is positive here; heeled to windward is negative.
-		const double HeelNow = T.Heel * S.WindwardSide * kRadToDeg;
+		// A foiler's sailor flies her heeled to windward (docs/moth-physics/): once she is up, that heel is "upright" to them.
+		const double FlyingShare = Cfg.HasLiftingFoils() ? SmoothStep(-0.1, 0.2, T.RideHeight) : 0.0;
+		const double HeelNow = T.Heel * S.WindwardSide * kRadToDeg + FlyingShare * Cfg.FoilingWindwardHeelDeg;
 		// The heel and its rate as the crew read them (deg/s toward leeward): its trend over a couple of seconds, so they answer
 		// the boat starting to heel in a puff, not each roll on the chop. The dinghy sailor feels it through the seat, sooner.
 		const bool bDinghy = Cfg.DinghyEasePerHeelDeg > 0.0;
@@ -267,8 +275,33 @@ namespace Sailing
 			// centreline whichever side is windward): in the slip, the apparent wind swung round her stern as she rolled, "a
 			// little leeward heel" changed sides every roll and the crew shuttled across the cockpit, rocking her 4 deg every
 			// 1.4 s; the same once the lines were off, drifting or backing out at under a knot.
+			// docs/moth-physics/: on a foiler the hull gives her almost no roll stiffness, and flying none: the sailor holds her
+			// up with their body, the way a cyclist balances, on the heel and how fast it is changing (a hike that only
+			// followed the heel's error, as above, swung her 15 deg either way every 2 s), with a slow trim for the breeze.
+			if (Cfg.HasLiftingFoils())
+			{
+				// In metres across the boat (her heel per metre of the sailor is the same sitting in or hiked out); then as Hike.
+				const double SitOut = std::max(Cfg.CrewSitOut, 0.1), HikeOut = std::max(Cfg.CrewHikeOut, 0.1);
+				auto ToHike = [&](double Y) { return Y >= SitOut ? (Y - SitOut) / HikeOut : 0.5 * (Y / SitOut - 1.0); };
+				const double MaxY = SitOut + HikeOut, MinY = -SitOut;
+				if (!bFoilHikeSet) { FoilHike = S.CrewOffset * S.WindwardSide; bFoilHikeSet = true; } // where the sailor is now
+				FoilHike = Clamp(FoilHike + kFoilHikeTrim * Heel * Dt, MinY, MaxY);
+				// Knocked over (or being righted), the trim is lost: back in the middle to start again.
+				if (S.Orientation.Tilt() > 45.0 * kDegToRad) FoilHike = 0.0;
+				Out.Hike = Clamp(ToHike(Clamp(FoilHike + kFoilHikePerDeg * Heel + kFoilHikePerDegRate * HeelRate, MinY, MaxY)), -1.0, 1.0);
+			}
 			const bool bNoWay = std::fabs(T.SpeedThroughWater) < 0.8 * kKnot && std::fabs(T.Heel) < 8.0 * kDegToRad;
 			if (!Boat.GetMooringLines().empty() || bNoWay) Out.Hike = MoveToward(Current.Hike, -0.5, HikeRate * Dt);
+		}
+		// docs/moth-physics/: the moth's sailor flies her level in pitch with the twist grip (the elevator's angle): bow down,
+		// less lift aft; bow up, more. A hand's pace (the grip's full travel in a second at most), aiming a half degree bow
+		// up; off the foils (under 4 kn) the grip goes back to neutral.
+		if (Cfg.HasLiftingFoils())
+		{
+			const double PitchDeg = T.Pitch * kRadToDeg, PitchRateDeg = S.AngularVelocity.Y * kRadToDeg;
+			const double Error = PitchDeg + 0.5 + 0.3 * PitchRateDeg; // + = bow too low
+			const double GripRate = T.ForwardSpeed > 4.0 * kKnot ? Clamp(-0.35 * Error, -1.0, 1.0) : Clamp(-Current.ElevatorTrim, -1.0, 1.0);
+			Out.ElevatorTrim = Clamp(Current.ElevatorTrim + GripRate * Dt, -1.0, 1.0);
 		}
 		// docs/frigate-physics/: a square rig's yards, each mast's braced so its lowest set sail meets its own wind (the
 		// masts ahead head the ones aft) at the stall less the margin; square before the wind. The yards swing at the
@@ -485,7 +518,15 @@ namespace Sailing
 		// A multihull's gybe she was told to make is a controlled one: a steady turn, not the hard-over swing that crash-gybed
 		// the AI Hobie (docs/ai-gybe/).
 		const double TurnLimit = Wind && bGybeOrdered && Cfg.Hulls.size() > 1 ? std::min(Limit, GybeTillerMax) : Limit;
-		double Tiller = Clamp(Astern * (GainNow * Error + Lean - RateGain * YawRate), -TurnLimit, TurnLimit);
+		// docs/moth-physics/: a foiler steered under her rig (heeled to port, + heel, she bears away to port: tiller -).
+		double Under = 0.0;
+		if (Cfg.HasLiftingFoils())
+		{
+			const double Flying = SmoothStep(-0.1, 0.2, T.RideHeight);
+			const double HeelError = T.Heel + Boat.GetState().WindwardSide * Flying * Cfg.FoilingWindwardHeelDeg * kDegToRad;
+			Under = -Flying * FoilSteerGain * (HeelError + FoilSteerLead * Boat.GetState().AngularVelocity.X);
+		}
+		double Tiller = Clamp(Astern * (GainNow * Error + Lean - RateGain * YawRate) + Under, -TurnLimit, TurnLimit);
 		// On a run the helm bears away only a little at a time (toward dead downwind: the tiller's sign that turns her
 		// away from the wind on this gybe, + to starboard with the wind from port); heading up stays free.
 		if (bRun)
@@ -499,7 +540,8 @@ namespace Sailing
 		// second with the rudder clear, faster as it goes back in, free once it is under. Boats under AirborneTillerMassKg
 		// (dinghies and beach cats); a keelboat's deep rudder never comes clear, but it is never quite fully under either,
 		// and the limit nibbled at the J/22's tacks.
-		if (Boat.TotalMass() < AirborneTillerMassKg)
+		// (Not a foiler's: her rudder's strut always pierces the surface, and the elevator under it is what matters.)
+		if (Boat.TotalMass() < AirborneTillerMassKg && !Cfg.HasLiftingFoils())
 		{
 			const double Wet = Clamp(T.RudderImmersion, 0.0, 1.0);
 			if (LastTiller > -9.0 && Wet < 1.0 && Since > 0.0)

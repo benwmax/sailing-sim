@@ -49,7 +49,10 @@ namespace Sailing
 
 		FBoatModel Boat(Config);
 		const double Heading = -TrueWindAngleDeg * kDegToRad; // TWA = windFrom - heading
-		Boat.Reset(0.0, 0.0, Heading, 0.6 * TrueWindKnots * kKnot);
+		// A foiler's polar is her steady flight (docs/moth-physics/): she is started flying, as a VPP solves for it; taking off
+		// is its own check (SailingSim.Physics.MothTakeoff). Every other boat starts at 0.6 of the wind, as before.
+		if (Config.HasLiftingFoils()) Boat.ResetFlying(0.0, 0.0, Heading, FoilerStartRatio(TrueWindAngleDeg) * TrueWindKnots * kKnot);
+		else Boat.Reset(0.0, 0.0, Heading, 0.6 * TrueWindKnots * kKnot);
 		// Start with the crew already on the windward side, as they would be on a steady course.
 		const int Windward = TrueWindAngleDeg >= 0.0 ? 1 : -1;
 		Boat.GetMutableState().WindwardSide = Windward;

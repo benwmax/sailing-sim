@@ -777,6 +777,77 @@ namespace Sailing
 			C.CrewCount = 12;
 			return C;
 		}
+
+		FBoatConfig Moth()
+		{
+			// "Lacewing 11" (docs/moth-1, Tools/shipkit/moth/specs_moth.json): an invented foiling moth inside the 2017
+			// International Moth class rules. Hull 3.355 m by 0.38 m and 0.40 m deep, 2.25 m over the wings, 35 kg rigged,
+			// one 80 kg sailor; an 8.25 m^2 deck-sweeper on a 5.1 m mast; a T-foil daggerboard (main foil 1.1 m span, 0.12
+			// m^2, a 30% chord flap) and a T-foil rudder (elevator 0.8 m, 0.065 m^2), both 1.05 m under the hull; a 0.93 m
+			// wand at the bow. The physics: docs/moth-physics/README.md.
+			FBoatConfig C;
+			C.Type = EBoatType::Moth; C.Name = "Lacewing 11";
+			// Sailed flat-to-windward with the sheet in the hand (one sailor, no cleat).
+			C.TrimHeelLimitDeg = 8.0; C.TrimReachHeelLimitDeg = 6.0; C.TrimMaxEaseDeg = 50.0;
+			C.DinghyEasePerHeelDeg = 2.0; C.DinghySheetRate = 2.5;
+			C.FoilingWindwardHeelDeg = 8.0;
+			// Mass: 35 kg rigged at the hull, wings and foils' centre with the rig's 9 kg high up; the sailor sits on the
+			// wing's edge about midships. Together their CG lies where the main foil takes 85% of her weight (moth_check.py's
+			// card) with the elevator 2.27 m behind it.
+			C.HullRigMass = 35.0; C.HullRigCG = Vec3(-0.15, 0.0, 0.62);
+			C.BallastMass = 0.0; C.BallastCG = Vec3();
+			C.CrewMass = 80.0; C.CrewCG = Vec3(-0.35, 0.0, 0.45); C.CrewCount = 1; C.CrewAftRange = 0.25;
+			// Out on the wing (its edge 1.125 m out), hiking from its tube with the legs straight, the body's centre 0.6 m past
+			// the edge (1.7 m out); no trapeze (class rule 11.1).
+			C.CrewSitOut = 0.95; C.CrewHikeOut = 0.75; C.CrewMoveSpeed = 2.5; C.RightingLever = 1.2;
+			// Roll: the sailor a metre out and the rig's weight 2.7 m up; pitch and yaw: the hull, foils and sailor.
+			C.RadiiOfGyration = Vec3(1.10, 0.95, 0.75);
+			// Flying, the water she carries is the foils' (pi (c/2)^2 b, about 15 kg heave over both foils, 0.13 of her mass);
+			// afloat the narrow hull adds a little more.
+			C.AddedMassRatio = Vec3(0.05, 0.30, 0.20);
+			C.AddedInertiaRatio = Vec3(0.10, 0.15, 0.20);
+			FHullShape H;
+			H.BowX = 1.68; H.SternX = -1.675; H.WaterlineMidX = -0.10; H.WaterlineHalfLength = 1.45;
+			H.MaxHalfBeam = 0.19; H.MaxBeamX = -0.1; H.AftLength = 1.5; H.TransomBeamLoss = 0.04;
+			H.SheerZ = 0.12; H.SheerRise = 0.06; H.SheerRiseFromX = 0.6; H.BilgePower = 1.6; H.BowOverhangSlope = 1.5; H.SternOverhangSlope = 0.3;
+			H.PlaningLift = 0.006;
+			C.Hulls = { H };
+			C.LengthOverall = 3.355; C.WaterlineLength = 2.9; C.Beam = 2.25; C.WaterlineBeam = 0.30; C.Draft = 1.42;
+			C.Residuary = kPlaningDinghy;
+			C.WettedAreaCoef = 3.0; C.FormFactor = 1.10; C.HullLateralArea = 0.06; C.MunkAddedMass = 15.0; C.YawDampingLinear = 30.0;
+			// The struts: the daggerboard (0.115 m chord, 1.05 m under the hull) and the rudder blade from its gantry 0.5 m
+			// behind the transom (0.085 m chord, 1.53 m from 0.2 m above the waterline to the elevator). Only their wet part
+			// works (Immersion), so flying they grip with the 0.4 to 0.6 m still in the water.
+			C.Foils = { Foil(EFoilRole::Board, Vec3(0.05, 0.0, -0.80), 0.121, 0.115, 8.0, 12.0),
+				Foil(EFoilRole::Rudder, Vec3(-2.20, 0.0, -0.565), 0.130, 0.085, 8.0, 12.0) };
+			for (FFoilDef& F : C.Foils) { F.Params.ProfileDrag = 0.008; F.VentStartDeg = 35.0; F.VentEndDeg = 60.0; F.VentDepth = 0.7; }
+			C.MaxRudderAngleDeg = 25.0; C.RudderStockToCP = 0.015; C.TillerLength = 1.0; C.HelmStiffness = 120.0; C.RudderResponseTime = 0.08;
+			// The lifting foils, at the struts' feet 1.33 m under the design waterline.
+			FLiftingFoilDef Main;
+			Main.Params.Center = Vec3(0.05, 0.0, -1.33); Main.Params.Span = 1.10; Main.Params.Area = 0.12;
+			Main.Params.IncidenceDeg = 2.0; Main.bWandFlap = true;
+			FLiftingFoilDef Elevator;
+			Elevator.Params.Center = Vec3(-2.22, 0.0, -1.33); Elevator.Params.Span = 0.80; Elevator.Params.Area = 0.065;
+			Elevator.Params.IncidenceDeg = 0.0; Elevator.Params.FlapEffectiveness = 0.0; Elevator.Params.StallAngleDeg = 12.0;
+			Elevator.bElevator = true;
+			C.LiftingFoils = { Main, Elevator };
+			C.ElevatorTrimRangeDeg = 3.0;
+			// The wand: pivoted on the bow 0.30 m above the bottom, 0.93 m long; at its 30 deg set point the bow flies with
+			// the pivot 0.80 m over the water, the hull's bottom about half a metre clear.
+			C.Wand.Pivot = Vec3(1.62, 0.0, 0.02); C.Wand.Length = 0.93; C.Wand.SetAngleDeg = 30.0; C.Wand.FlapAtSetDeg = 3.0;
+			C.Wand.GearingFlapPerWand = 0.45; C.Wand.RideHeightRangeDeg = 10.0; C.Wand.LagSeconds = 0.04;
+			// Rig: a 5.1 m two-piece carbon mast stepped 0.55 m ahead of the main foil; the deck-sweeper's foot on the deck
+			// seals the gap, so its induced aspect ratio is twice its own (the deck's mirror image).
+			C.MastX = 0.60; C.MastheadZ = 5.25; C.MastDiameter = 0.05; C.SparFloatLiters = 12.0;
+			SetMain(C, 0.15, 5.19, 2.30, 0.20, 0.18, 0.62, 0.45, 8.25, 3.8, 6.0, 0.11);
+			C.Jib.NumStrips = 0; C.Spinnaker.NumStrips = 0;
+			C.MainMaxEaseDeg = 80.0; // the shrouds go to the wing bars
+			C.TravelerRangeDeg = 3.0;
+			C.RigWindageCdA = 0.08; C.HullWindageCdA = 0.55; // the hiked sailor most of it
+			C.ReefLuffFraction.clear();
+			C.Engines.clear();
+			return C;
+		}
 	}
 
 	FBoatConfig FBoatConfig::Make(EBoatType Type)
@@ -794,6 +865,7 @@ namespace Sailing
 		case EBoatType::Maxi: C = Maxi(); break;
 		case EBoatType::Bluebonnet: C = Bluebonnet(); break;
 		case EBoatType::Commonwealth: C = Commonwealth(); break;
+		case EBoatType::Moth: C = Moth(); break;
 		default: return C;
 		}
 		// The rest of the fleet starts from the J/22. Her helm balance (Phase 8: rudder downwash, heel-induced yaw and the
@@ -943,6 +1015,22 @@ namespace Sailing
 			for (int A = 0; A < 7; ++A)
 				for (int W = 0; W < 5; ++W)
 					P.push_back({ Winds[W], Angles[A], Speeds[A][W], Note, false, Winds[W] < 10.0 ? 0.25 : 0.20 });
+			break;
+		}
+		case EBoatType::Moth:
+		{
+			// docs/moth-physics/: no VPP polar for a foiling moth is published in full. Estimated from the class's published
+			// figures (moth-sailing.org; North Sails' moth speed guide: upwind 15-20 kn foiling, downwind 25-30 kn; take-off at
+			// 6-8 kn of boat speed in 7-9 kn of wind) and the Southampton moth VPP's shape (Findlay and Turnock 2010): 25%.
+			// 8 kn is steady flight just above take-off (once up, sailors report holding the foils down to about 6 kn of wind;
+			// the 8 kn row is the thinnest of the three: raised from 10 / 12 / 14 / 14 after the first runs, a judgment), 12 and 16
+			// kn are fully foiling.
+			const double Winds[] = { 8.0, 12.0, 16.0 };
+			// Downwind she is sailed at 140 (a moth gybes through about 90 deg; deeper she drops off the foils).
+			AddTable(P, Winds, 3, { 45, 60, 90, 120, 140 }, { { 12.0, 13.5, 15.0, 15.0, 12.0 }, { 15.0, 17.0, 20.0, 22.0, 19.0 }, { 17.0, 19.0, 24.0, 26.0, 25.0 } },
+				"estimate: class and sailmaker figures, Southampton VPP shape (docs/moth-physics)", 999.0, 0.25);
+			// In 8 kn of wind she can't hold the foils as deep as 140 (the apparent wind is too light): sailors reach up there.
+			P.erase(std::remove_if(P.begin(), P.end(), [](const FPolarPoint& Q) { return Q.TrueWindKnots < 9.0 && Q.TrueWindAngleDeg > 130.0; }), P.end());
 			break;
 		}
 		default:

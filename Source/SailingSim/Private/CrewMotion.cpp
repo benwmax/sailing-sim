@@ -343,7 +343,9 @@ void CrewPlacement(const FCrewPlaceInput& In, FCrewPlacement& Out)
 	if (Cfg.HasSquareRig()) { ShipWatchPlacement(In, Out); return; }
 	const FHullShape& Hull = Cfg.Hulls[0];
 	const int32 N = Cfg.CrewCount, I = In.Index;
-	const bool bDinghy = Cfg.Type == EBoatType::Sunfish || Cfg.Type == EBoatType::ILCA7 || Cfg.Type == EBoatType::Hobie16;
+	// (The moth's one sailor hikes from her wings as a dinghy sailor does from the side deck: docs/moth-physics/.)
+	const bool bMoth = Cfg.Type == EBoatType::Moth;
+	const bool bDinghy = Cfg.Type == EBoatType::Sunfish || Cfg.Type == EBoatType::ILCA7 || Cfg.Type == EBoatType::Hobie16 || bMoth;
 	float Side = In.CrewOffset != 0.0 ? float(FMath::Sign(In.CrewOffset)) : float(In.WindwardSide);
 	// Running with the boom out past 55 degrees a keelboat's or multihull's crew sit on the windward side, away from the
 	// boom, as crews do: on its side an eased mainsheet swept the helm's and the trimmer's backs (the Corsair's traveler at
@@ -416,7 +418,9 @@ void CrewPlacement(const FCrewPlaceInput& In, FCrewPlacement& Out)
 	// end, not in the saloon or under the cockpit table (x -3.3, 1.5 by 1.1 m: build_fleet.py lagoon_detail()).
 	const bool bLagoonCockpit = Cfg.Type == EBoatType::Lagoon42 && I != N - 1;
 	if (bLagoonCockpit) X = FMath::Clamp(X, -4.1, -2.75);
-	const double Rail = Cfg.bMultihull && !(bTrimaran && I == N - 1) ? FMath::Abs(Cfg.Hulls.back().CenterY) + 0.2 : Hull.DeckHalfBeam(X);
+	// The moth's rail is her wing's outer tube (wings_moth.json: out to the 2.25 m beam).
+	const double Rail = Cfg.bMultihull && !(bTrimaran && I == N - 1) ? FMath::Abs(Cfg.Hulls.back().CenterY) + 0.2
+		: bMoth ? 0.5 * Cfg.Beam : Hull.DeckHalfBeam(X);
 	// On a multihull the stances below are placed over 0 and lifted onto the surface under the sailor at the end
 	// (CrewSeatSurfaceZ: a hull's deck, the net, trampoline or bridgedeck); before, they all took the main hull's sheer
 	// plus 0.1 m, wherever they were.
@@ -573,6 +577,8 @@ void CrewPlacement(const FCrewPlaceInput& In, FCrewPlacement& Out)
 		// Shape wave 5: the Sunfish's deck is crowned (63 mm over the sheer just forward of the well), so her sailor sits on
 		// the deck under them, not the sheer (SailingSim.Visual.CrewHullClearance: the flesh 6 cm down from the pelvis).
 		if (Cfg.Type == EBoatType::Sunfish) Out.Pelvis.Z = CrewSeatSurfaceZ(Cfg, X, Out.Pelvis.Y) + 0.06;
+		// The moth's sailor on her wing's mesh, which rises 14 deg outboard (CrewWingZ), not on the hull's sheer.
+		if (bMoth) Out.Pelvis.Z = CrewSeatSurfaceZ(Cfg, X, Out.Pelvis.Y) + 0.06;
 	}
 	else if (Out.bHelm)
 	{
@@ -672,11 +678,12 @@ void CrewPlacement(const FCrewPlaceInput& In, FCrewPlacement& Out)
 	// docs/crew-hull-clip/: sitting where the floor ahead of the feet is as high as the seat (no well to put the feet
 	// in): knees up, feet on the deck.
 	// (The Hobie's dinghy stance too, on her trampoline: its legs had dropped into a well that isn't there, a kneel.)
-	if (P.Stance == ECrewStance::RailHike || (P.Stance == ECrewStance::DinghyHike && Cfg.bMultihull))
+	// (And the moth's, on her wing: no well under the legs, the feet on the mesh inboard.)
+	if (P.Stance == ECrewStance::RailHike || (P.Stance == ECrewStance::DinghyHike && (Cfg.bMultihull || bMoth)))
 	{
 		const double FootY = Out.Pelvis.Y - P.Side * 0.45;
 		const double SeatZ = Out.Pelvis.Z - 0.07;
-		const double FootZ = Cfg.bMultihull ? CrewSeatSurfaceZ(Cfg, Out.Pelvis.X, FootY) : CrewFloorZ(Cfg, Out.Pelvis.X, FootY);
+		const double FootZ = Cfg.bMultihull || bMoth ? CrewSeatSurfaceZ(Cfg, Out.Pelvis.X, FootY) : CrewFloorZ(Cfg, Out.Pelvis.X, FootY);
 		P.bFlatDeck = FootZ > SeatZ - 0.15;
 	}
 	Out.Yaw = CrewFacingYaw(P);

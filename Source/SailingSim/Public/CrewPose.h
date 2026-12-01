@@ -166,6 +166,10 @@ SAILINGSIM_API double CrewFloorZ(const Sailing::FBoatConfig& Config, double X, d
 /** A multihull's surface between the hulls at (X, Y) (m, boat frame): the Hobie's trampoline, the Corsair's nets, the
  *  Lagoon's bridgedeck (Tools/blender/build_fleet.py); -1e9 where there is none (or on a monohull). */
 SAILINGSIM_API double CrewBetweenHullsZ(const Sailing::FBoatConfig& Config, double X, double Y);
+/** docs/moth-physics/: the moth's hiking wings (Tools/shipkit/moth/wings_moth.json): the mesh deck between the front and
+ *  rear bars, from the hull's deck edge out to the 2.25 m beam, rising 14 deg outboard. Its height at (X, Y) (m, boat
+ *  frame), or -1e9 off the wings (and on every other boat). */
+SAILINGSIM_API double CrewWingZ(const Sailing::FBoatConfig& Config, double X, double Y);
 /** The nets' or trampoline's fore-and-aft extent on a multihull (build_fleet.py beams, akas, bridgedeck); false otherwise. */
 SAILINGSIM_API bool CrewNetSpan(const Sailing::FBoatConfig& Config, double& AftX, double& ForwardX);
 /** What a multihull sailor sits on at (X, Y): a hull's crowned deck (its sheer in the cockpit well, where the keelboat
