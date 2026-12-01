@@ -492,10 +492,15 @@ namespace Sailing
 				kL42MainArea, 3.3, 4.0, 0.12);
 			C.BoomZ = kL42BoomZ; // the gooseneck's pin, 15 cm under the tack (the lazy bag between them)
 			// The self-tacking jib (Bean's pick, 2026-10-21; Lagoon's published 35 m^2) on the furler: tacked 1.85 m up on the
-			// furler's swivel at x 5.92, its head under the hounds, its foot rising to the clew over the car (as the Catalina
-			// 22's genoa, the foot's chord is tack to clew and its strips start at the tack). Induced aspect ratio 3.3: its foot
-			// 0.3 m over the trampoline at the tack, rising 2.5 m to the clew, so the deck end-plates little of it.
-			SetSail(C.Jib, kL42JibTackZ, kL42JibHeadZ, kL42JibFoot, 0.15, kL42JibTackX, kL42JibHeadX, kL42JibArea, 3.5, 3.3, 0.13);
+			// furler's swivel at x 5.92, its head under the hounds, its foot rising 2.5 m to the clew over the car. The
+			// physics' strips are level, so its foot is set 10 cm over the car on the roof's track (kL42JibLeadZ), its luff on
+			// the stay at that height and its clew at the drawn clew's x: tacked at 1.85 with a level foot (the Catalina 22's
+			// genoa's way) its clew lay 1.85 m up, inside the saloon, and the drawn sheet ran through the roof
+			// (SailingSim.Visual.RigClearance). The area stays the drawn 35 m^2. Induced aspect ratio 3.3: its foot 1.6 m clear
+			// of the trampoline at the tack, so the deck end-plates little of it.
+			const double JibFootZ = kL42JibLeadZ + 0.10;
+			const double JibLuffX = kL42JibTackX + (kL42JibHeadX - kL42JibTackX) * (JibFootZ - kL42JibTackZ) / (kL42JibHeadZ - kL42JibTackZ);
+			SetSail(C.Jib, JibFootZ, kL42JibHeadZ, JibLuffX - kL42JibClewX, 0.15, JibLuffX, kL42JibHeadX, kL42JibArea, 3.5, 3.3, 0.13);
 			// The Code 0 on the bowsprit's furler drum, its head on a swivel off the mast's front at 19.3 m.
 			SetSail(C.Spinnaker, kL42Code0TackZ, kL42Code0HeadZ, kL42Code0Foot, 0.4, kL42Code0TackX, kL42Code0HeadX, kL42Code0Area, 3.2, 3.4, 0.12);
 			C.bAsymmetricSpinnaker = true;

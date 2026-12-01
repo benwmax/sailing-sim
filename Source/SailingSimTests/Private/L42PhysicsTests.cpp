@@ -112,7 +112,7 @@ bool FSailingL42HullTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Its square head 1.59 m"), FMath::Abs(C.MainHeadChord - 1.592) < 0.005);
 	TestTrue(TEXT("Main 59 m^2"), FMath::Abs(C.MainArea - 59.0) < 0.1);
 	TestTrue(TEXT("Jib 35 m^2"), FMath::Abs(C.Jib.TotalArea - 35.0) < 0.2);
-	TestTrue(TEXT("Its tack on the furler, 1.85 m up"), FMath::Abs(C.Jib.Strips[0].ZBottom - 1.848) < 0.01);
+	TestTrue(TEXT("Its level foot over the roof's track (3.35 m), not through the saloon"), C.Jib.Strips[0].ZBottom > 3.35 && C.Jib.Strips[0].ZBottom < 3.6);
 	TestTrue(TEXT("Code 0 78 m^2"), FMath::Abs(C.Spinnaker.TotalArea - 78.0) < 0.3);
 	return true;
 }

@@ -38,6 +38,7 @@ constexpr double kL42MainE = 5.626; constexpr double kL42MainHeadChord = 1.592; 
 // The self-tacking jib on the furler and the Code 0 on the bowsprit: tack, head, clew (starboard tack, clew to port).
 constexpr double kL42JibTackX = 5.924; constexpr double kL42JibTackZ = 1.848; constexpr double kL42JibHeadX = -0.113; constexpr double kL42JibHeadZ = 17.747;
 constexpr double kL42JibClewX = 0.816; constexpr double kL42JibClewY = -1.1; constexpr double kL42JibClewZ = 4.4; constexpr double kL42JibFoot = 5.815; constexpr double kL42JibArea = 35;
+constexpr double kL42JibLeadZ = 3.35;   // the self-tacking track's car (rig_lagoon42's JibLead), over the roof's front
 constexpr double kL42Code0TackX = 6.73; constexpr double kL42Code0TackZ = 1.706; constexpr double kL42Code0HeadX = -0.227; constexpr double kL42Code0HeadZ = 19.3;
 constexpr double kL42Code0ClewX = 0.838; constexpr double kL42Code0ClewY = -3.85; constexpr double kL42Code0ClewZ = 2.95; constexpr double kL42Code0Foot = 7.148; constexpr double kL42Code0Area = 78;
 

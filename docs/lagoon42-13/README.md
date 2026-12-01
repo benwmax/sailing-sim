@@ -27,7 +27,7 @@ boat the player sails is the boat the player will see. The model itself is slice
 | Propellers under sail | no drag | the fixed three-blade propellers and saildrive legs drag (new: `FEngineDef::SailingDragCdA`) |
 | Mast | x -0.40, masthead 20.6 m | x -0.42, truck 20.483 m (Lagoon's 20.6 m air draft from the light waterline) |
 | Main | foot 3.2 m, head 1.8 m wide, luff x -0.45, foot 5.8 m | tack 4.70 m on the boom (gooseneck 4.55), head 1.592 m, luff x -0.614 on the track, foot 5.626 m; 59 m² |
-| Jib | foot level at 3.15 m, 4.2 m chord, tack x 4.65 | tacked on the furler at (5.92, 1.85), head (-0.11, 17.75), foot 5.81 m to the clew; 35 m² |
+| Jib | foot level at 3.15 m, 4.2 m chord, tack x 4.65 | the rebuild's: tack on the furler at (5.92, 1.85), head (-0.11, 17.75), clew x 0.82, 35 m². The physics' strips are level, so its foot sits at 3.45 m, 10 cm over the car on the roof's track, with its luff on the stay there (x 5.32). |
 | Code 0 | foot 2.4 m, tack x 6.4, head 19.5 m | tack on the drum at (6.73, 1.71), head (-0.23, 19.3), foot 7.15 m; 78 m² |
 | Boom stop | comment said the lowers at 81° | the caps at 67° (`rig_lagoon42.boom_stop`); the 65° her mainsheet allows still comes first |
 
@@ -45,7 +45,9 @@ sections, each about its own centreline, set 2.9 m either side.
 The fleet model (`SM_Lagoon42_*`, `build_fleet.py` from BoatExport) is built from the physics hull. `build_fleet.py`
 now builds every hull on the exported sections when there are some, not only the first. Before this it built only the
 Catalina 22's single hull that way. Built in Blender: canoe 14.762 m³, CB (-0.194, -0.304), LOA 12.79, beam 7.68, as
-the physics.
+the physics. Its forestay now comes down to the rebuild's tack (x 6.05, 1.56 m up) on a short centre beam from the
+crossbeam, and its self-tacking track is at the rebuild's x 0.62, so the stay runs down the jib's luff and the sheet
+leads to the car. The re-imported meshes are in `Content/Boats/Lagoon42`.
 
 ## The propellers' drag
 
@@ -66,22 +68,22 @@ A locked propeller (0.08 m²) made her 13 to 17% slower than the reference every
 
 ## Measured (standalone, `scripts/polar.sh --boat "Lagoon 42"`)
 
-All 12 points are inside 20%. The worst is 17.4%; on main the worst was 19.3%.
+All 12 points are inside 20%. The worst is 17.0%; on main the worst was 19.3%.
 
 | TWS | TWA | reference | main | now |
 |---|---|---|---|---|
-| 6 | 60 | 2.75 | 3.28 (+19.3%) | 3.09 (+12.3%) |
-| 6 | 90 | 3.41 | 3.94 (+15.5%) | 3.72 (+9.0%) |
-| 6 | 120 | 3.63 | 3.43 (-5.6%) | 3.25 (-10.4%) |
-| 6 | 150 | 2.64 | 2.83 (+7.2%) | 2.72 (+3.1%) |
-| 10 | 60 | 4.51 | 5.15 (+14.1%) | 4.84 (+7.2%) |
-| 10 | 90 | 5.61 | 6.27 (+11.8%) | 5.92 (+5.5%) |
-| 10 | 120 | 6.27 | 5.43 (-13.4%) | 5.18 (-17.4%) |
-| 10 | 150 | 4.73 | 4.54 (-4.0%) | 4.37 (-7.6%) |
-| 16 | 60 | 7.15 | 7.48 (+4.6%) | 7.06 (-1.2%) |
-| 16 | 90 | 7.81 | 8.74 (+11.8%) | 8.48 (+8.6%) |
-| 16 | 120 | 8.36 | 7.96 (-4.8%) | 7.61 (-9.0%) |
-| 16 | 150 | 7.37 | 6.90 (-6.4%) | 6.70 (-9.1%) |
+| 6 | 60 | 2.75 | 3.28 (+19.3%) | 3.08 (+12.1%) |
+| 6 | 90 | 3.41 | 3.94 (+15.5%) | 3.74 (+9.6%) |
+| 6 | 120 | 3.63 | 3.43 (-5.6%) | 3.27 (-10.0%) |
+| 6 | 150 | 2.64 | 2.83 (+7.2%) | 2.73 (+3.5%) |
+| 10 | 60 | 4.51 | 5.15 (+14.1%) | 4.83 (+7.1%) |
+| 10 | 90 | 5.61 | 6.27 (+11.8%) | 5.95 (+6.1%) |
+| 10 | 120 | 6.27 | 5.43 (-13.4%) | 5.21 (-17.0%) |
+| 10 | 150 | 4.73 | 4.54 (-4.0%) | 4.39 (-7.1%) |
+| 16 | 60 | 7.15 | 7.48 (+4.6%) | 7.06 (-1.3%) |
+| 16 | 90 | 7.81 | 8.74 (+11.8%) | 8.53 (+9.3%) |
+| 16 | 120 | 8.36 | 7.96 (-4.8%) | 7.65 (-8.5%) |
+| 16 | 150 | 7.37 | 6.90 (-6.4%) | 6.74 (-8.5%) |
 
 - **At 120° she is slow, as she was on main.** Her self-tacking jib's track stops it at 45°, and the reference has no
   Code 0 there. The propellers widen the gap from 13% to 17% at 10 kn.

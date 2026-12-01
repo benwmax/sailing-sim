@@ -178,6 +178,7 @@ def rig_and_sails():
         "code0_tack": [float(v) for v in ct], "code0_head": [float(v) for v in ch], "code0_clew": [float(v) for v in cc],
         "code0_foot": foot(ct, cc), "code0_area": S.C0["area"],
         "boom_stop_deg": R.boom_stop()[0],
+        "jib_lead_z": R.sockets()[0]["JibLead_P"][0][2],
     }
 
 
@@ -255,6 +256,7 @@ def build():
         % (fmt(rs["jib_tack"][0], 3), fmt(rs["jib_tack"][2], 3), fmt(rs["jib_head"][0], 3), fmt(rs["jib_head"][2], 3)),
         "constexpr double kL42JibClewX = %s; constexpr double kL42JibClewY = %s; constexpr double kL42JibClewZ = %s; constexpr double kL42JibFoot = %s; constexpr double kL42JibArea = %s;"
         % (fmt(rs["jib_clew"][0], 3), fmt(rs["jib_clew"][1], 3), fmt(rs["jib_clew"][2], 3), fmt(rs["jib_foot"], 3), fmt(rs["jib_area"], 2)),
+        "constexpr double kL42JibLeadZ = %s;   // the self-tacking track's car (rig_lagoon42's JibLead), over the roof's front" % fmt(rs["jib_lead_z"], 3),
         "constexpr double kL42Code0TackX = %s; constexpr double kL42Code0TackZ = %s; constexpr double kL42Code0HeadX = %s; constexpr double kL42Code0HeadZ = %s;"
         % (fmt(rs["code0_tack"][0], 3), fmt(rs["code0_tack"][2], 3), fmt(rs["code0_head"][0], 3), fmt(rs["code0_head"][2], 3)),
         "constexpr double kL42Code0ClewX = %s; constexpr double kL42Code0ClewY = %s; constexpr double kL42Code0ClewZ = %s; constexpr double kL42Code0Foot = %s; constexpr double kL42Code0Area = %s;"
