@@ -413,7 +413,7 @@ private:
 	// and rudder meshes and the rig lines drawn from their sockets instead of the procedural hull and shapes.
 	// bOwnOutboard: the hull carries its own outboard (the pawn draws no stand-in box on the transom). bTravelerBridge: the
 	// cockpit has the light J/22's traveler bridge for the crew's feet (FCrewGround; the hero's track is on the sole).
-	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
+	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
 	FBoatModelMeshes ModelMeshesFor(Sailing::EBoatType Type) const;
 	/** Whether this boat draws the rebuilt Catalina 22 (/Game/Boats/C22Hero, docs/c22-12) rather than the fleet model. */
 	bool UseC22Hero(Sailing::EBoatType Type) const;
@@ -955,6 +955,12 @@ private:
 	/** Catalina 22 rebuild (docs/c22-13): the swing keel on its pin (the hull's KeelPin) and the rudder's blade on its bolt
 	 *  (the rudder part's RudderBolt), turned in the tick by KeelSwingTurn and BladeKickTurn. Null for every other model. */
 	UPROPERTY(Transient) TObjectPtr<USceneComponent> KeelPivot;
+	/** The foiling moth (docs/moth-13, docs/moth-physics): the elevator on the rudder's ElevatorPivot (pitched by the twist
+	 *  grip), the main foil's flap on the hull's FlapHinge (by the wand's linkage) and the wand on WandPivot (swung to the
+	 *  water), each built about its own pivot; turned in the tick from the physics' telemetry. Null for every other model. */
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> ElevatorPivot;
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> FlapPivot;
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> WandPivot;
 	// (One a rudder: the rebuilt Hobie 16's two blades kick up together, each on its own head's bolt.)
 	UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> BladePivots;
 	/** Hobie 16 rebuild (docs/hobie16-11): the tiller crossbar (SM_Hobie16Hero_TillerBar), held by the tick on both tiller

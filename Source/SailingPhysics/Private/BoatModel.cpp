@@ -1646,14 +1646,15 @@ namespace Sailing
 		FBoatTelemetry& T = Telemetry;
 		if (LiftingVent.size() != C.LiftingFoils.size()) LiftingVent.assign(C.LiftingFoils.size(), 1.0);
 
-		// The wand: its tip trails ahead of the bow on the water, read where the tip lies (its last angle's reach).
+		// The wand: its tip trails on the water, read where the tip lies (its last angle's reach).
 		if (C.Wand.Has())
 		{
 			const FWandDef& W = C.Wand;
 			const Vec3 Pivot = Origin + Q.Rotate(W.Pivot);
 			const Vec3 Ahead = Vec3(Q.Forward().X, Q.Forward().Y, 0.0).Normalized();
+			// (The moth's wand trails aft of its pivot, its paddle pushed back by the water: docs/moth-13.)
 			const double Reach = W.Length * std::sin(Clamp(T.WandDeg, 0.0, 90.0) * kDegToRad);
-			const double H = Pivot.Z - WaterAt(Pivot + Ahead * Reach);
+			const double H = Pivot.Z - WaterAt(Pivot - Ahead * Reach);
 			// Lifted clear (h past its length) the wand hangs upright on its stop; pushed under, it lies flat.
 			const double Angle = std::acos(Clamp(H / W.Length, 0.0, 1.0));
 			T.WandDeg = Angle * kRadToDeg;

@@ -1203,6 +1203,14 @@ void SSailHud::Refresh()
 	SpeedText = FText::FromString(FString::Printf(TEXT("%.1f"), FMath::Abs(Stw) < 0.05 ? 0.0 : Shown));
 	SpeedUnitText = FText::FromString(Units->SpeedUnit());
 	SpeedSub = FText::FromString(FString::Printf(TEXT("VMG %.1f · target %.1f"), Units->SpeedIn(T.VMG), Units->SpeedIn(TargetKnots(int32(Cfg.Type), T.TrueWindSpeed / kKnot, Twa) * kKnot)));
+	// docs/moth-physics/: a foiler's speed card says whether she flies, how high (the hull's bottom over the water, in the
+	// depth units) and where the wand has the flap.
+	if (Cfg.HasLiftingFoils())
+	{
+		SpeedSub = FText::FromString(T.bFoiling
+			? FString::Printf(TEXT("FLYING · ride %.1f %s · flap %+.0f°"), Units->DepthIn(FMath::Max(T.RideHeight, 0.0)), *FString(Units->DepthUnit()), T.FlapDeg)
+			: FString::Printf(TEXT("Low-riding · VMG %.1f"), Units->SpeedIn(T.VMG)));
+	}
 	const double Awa = FMath::RadiansToDegrees(T.ApparentWindAngle);
 	AwaText = FText::FromString(FString::Printf(TEXT("%.0f° %s"), FMath::Abs(Awa), Awa >= 0.0 ? TEXT("S") : TEXT("P")));
 	AwsText = FText::FromString(FString::Printf(TEXT("APP WIND · %.1f %s"), Units->SpeedIn(T.ApparentWindSpeed), *FString(Units->SpeedUnit()).ToUpper()));
