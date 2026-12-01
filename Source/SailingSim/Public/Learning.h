@@ -93,6 +93,7 @@ struct FLearningFrame
 	double TwaDeg = 0.0, Knots = 0.0, TwsKnots = 0.0, HeelLeewardDeg = 0.0, HelmForce = 0.0, DepthUnderKeel = 100.0;
 	double Tiller = 0.0, MainSheet = 0.3, JibSheet = 0.3;
 	bool bDinghy = false;   // no jib (FDrillRunner::IsDinghy): the tips' dinghy wording
+	bool bSquareRig = false;   // a square-rigged ship: braced yards, no jib or main trim tips (#857)
 	bool bInIrons = false, bAground = false, bCollision = false, bVesselContact = false, bBackJib = false, bTiedUp = false, bMotoring = false;
 	int32 JibLuff = 0, JibStall = 0, MainLuff = 0, MainStall = 0;
 	// The drill.

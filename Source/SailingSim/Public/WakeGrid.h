@@ -32,6 +32,12 @@ public:
 	};
 
 	void Init(int32 InN, float InCell);
+	/** The cell size (m) for an N-cell grid around a hull this long (her overall length, m): BaseCell (the tier's), or
+	 *  coarser so the grid spans at least kGridLengths of her length. The frigate's 55 m hull filled the High grid's 64 m
+	 *  (and overran Medium's 38 m): her bow and stern sat in the sponge and their waves wrapped round the periodic grid, her
+	 *  wake drawn ahead of her bow as well as astern, a diamond (Bean, Nov 28: docs/wake-diamond/). */
+	static float CellFor(int32 InN, float BaseCell, float HullLength);
+	static constexpr float kGridLengths = 3.5f;
 	bool IsValid() const { return N > 0; }
 	/** Keeps the grid around a point (shifts by whole cells when it drifts more than a quarter of the grid off centre). */
 	void Follow(const FVector2D& Point);

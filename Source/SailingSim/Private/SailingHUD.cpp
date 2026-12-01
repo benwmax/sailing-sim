@@ -1559,7 +1559,8 @@ void SailingCollectBoatTips(const FBoatTelemetry& T, double WindwardSide, const 
 	const int32 MainStall = Count(T.MainStrips, T.NumMainStrips, ESailFlow::Stalled);
 	const bool bUpwind = FMath::Abs(TwaDeg) < 60.0;
 
-	if (!T.bInIrons && FMath::Abs(TwaDeg) >= 35.0)
+	// A square-rigged ship (the frigate) is trimmed by bracing her yards: no jib or main telltale tips on her (#857).
+	if (!T.bInIrons && FMath::Abs(TwaDeg) >= 35.0 && T.NumSquareSails <= 0)
 	{
 		if (T.NumJibStrips <= 0)
 		{
@@ -1583,6 +1584,8 @@ void SailingCollectBoatTips(const FBoatTelemetry& T, double WindwardSide, const 
 			Tips.Add({ bCatRig ? TEXT("Leech telltales streaming: well trimmed.") : TEXT("Main leech telltales streaming: well trimmed."), 1 });
 	}
 
+	// The heel, helm and downwind tips are a small boat's (hike, ease the main, wing-on-wing): none on a square rig (#857).
+	if (T.NumSquareSails > 0) return;
 	if (HeelLeeward > 22.0)
 		Tips.Add({ USailingSettings::Get()->UseSimpleControls() ? TEXT("Heeling too much: hike out (F) and ease the main (S) in the puffs.")
 			: TEXT("Heeling too much: hike out (F), ease the main or drop the traveler (C), flatten with backstay (8)."), 3 });

@@ -1363,6 +1363,20 @@ bool FWaterGaleSprayTest::RunTest(const FString&)
 		LastTorn = Torn;
 	}
 	TestTrue(TEXT("Torn crests only grow with the wind"), bTornMonotone);
+	// docs/spray-backlit/: spume streaks on a share of the crests, and smaller, short of a full gale; all of them from 32 kn.
+	const AWaterSurface::FGaleSpray S20 = AWaterSurface::GaleSprayFor(20.0), S28 = AWaterSurface::GaleSprayFor(28.0), S32 = AWaterSurface::GaleSprayFor(32.0);
+	TestTrue(FString::Printf(TEXT("20 kn: a quarter of the crests, small (%.2f, %.2f)"), S20.Spume, S20.SpumeScale), S20.Spume < 0.3f && S20.SpumeScale < 0.45f);
+	TestTrue(FString::Printf(TEXT("28 kn: under half, smaller (%.2f, %.2f)"), S28.Spume, S28.SpumeScale), S28.Spume < 0.5f && S28.SpumeScale < 0.6f);
+	TestTrue(TEXT("32 kn: every crest, full size (a full gale as it was)"), S32.Spume == 1.f && S32.SpumeScale == 1.f);
+	float LastSpume = -1.f;
+	bool bSpumeMonotone = true;
+	for (double Kn = 18.0; Kn <= 36.0; Kn += 0.5)
+	{
+		const AWaterSurface::FGaleSpray G = AWaterSurface::GaleSprayFor(Kn);
+		bSpumeMonotone &= G.Spume * G.SpumeScale >= LastSpume;
+		LastSpume = G.Spume * G.SpumeScale;
+	}
+	TestTrue(TEXT("Spume only grows with the wind"), bSpumeMonotone);
 	return true;
 }
 
@@ -1399,6 +1413,14 @@ bool FWaterSprayQuadTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("Spume at %.0f%% of its life: seen along the wind, no puff (ink %.3f against the mist's %.3f)"), Life * 100.f, Ink(Along), Ink(Mist)),
 			Ink(Along) < 0.3f * Ink(Mist) && Along.Alpha <= Mist.Alpha);
 	}
+	// docs/spray-backlit/: faint enough that a low sun does not paint them tan over the dark sea.
+	float PeakSpume = 0.f, PeakMist = 0.f;
+	for (float Life = 0.f; Life <= 1.f; Life += 0.02f)
+	{
+		PeakSpume = FMath::Max(PeakSpume, AWaterSurface::SprayQuadFor(EKind::Spume, 0.9f, Life, 30.f, 13.f, 0.f).Alpha);
+		PeakMist = FMath::Max(PeakMist, AWaterSurface::SprayQuadFor(EKind::Mist, 0.9f, Life, 30.f, 0.f, 0.f).Alpha);
+	}
+	TestTrue(FString::Printf(TEXT("Spume and mist are faint (peak %.3f, %.3f)"), PeakSpume, PeakMist), PeakSpume <= 0.09f && PeakMist <= 0.09f && PeakSpume > 0.02f && PeakMist > 0.02f);
 	return true;
 }
 
@@ -1491,6 +1513,70 @@ bool FWaterWakeGridShipTest::RunTest(const FString&)
 	FoamNow /= double(N) * N;
 	AddInfo(FString::Printf(TEXT("20 s after she stops: mean foam %.4f"), FoamNow));
 	TestTrue(TEXT("The foam is gone once she stops"), FoamNow < 0.01);
+	return true;
+}
+
+/**
+ * docs/wake-diamond/ (Bean, Nov 28: "an odd diamond shape wake pattern around the frigate ... as if the wake is being doubled
+ * in front of the boat as well as behind"). The game's grid was 64 m on High and 38 m on Medium whatever the boat: the
+ * frigate's 55 m hull filled it end to end, her bow and stern in the sponge, and the periodic transform carried her waves
+ * round, so her wake showed ahead of her bow too. Sized by FWakeGrid::CellFor (at least 3.5 of her lengths), the water a
+ * few lengths ahead of her bow stays nearly flat while her Kelvin wake runs astern, on both tiers. A J/22 keeps the tier's grid.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWaterWakeGridAheadTest, "SailingSim.Visual.WakeGridAhead", WaterFlags)
+bool FWaterWakeGridAheadTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("A J/22 keeps High's 0.25 m cells"), FWakeGrid::CellFor(256, 0.25f, 6.7f), 0.25f);
+	TestEqual(TEXT("A J/22 keeps Medium's 0.3 m cells"), FWakeGrid::CellFor(128, 0.3f, 6.7f), 0.3f);
+	const FBoatConfig Config = FBoatConfig::Make(EBoatType::Commonwealth);
+	const FBoatModel Model(Config);
+	const Sailing::FHullShape& S = Config.Hulls[0];
+	const float Length = float(S.BowX - S.SternX);
+	struct FTier { const TCHAR* Name; int32 N; float Base; };
+	for (const FTier& Tier : { FTier{ TEXT("High"), 256, 0.25f }, FTier{ TEXT("Medium"), 128, 0.3f } })
+	{
+		FWakeGrid Grid;
+		Grid.Init(Tier.N, FWakeGrid::CellFor(Tier.N, Tier.Base, Length));
+		TestTrue(FString::Printf(TEXT("%s: the grid (%.0f m) spans 3.5 of her %.0f m"), Tier.Name, Tier.N * Grid.CellSize(), Length),
+			Tier.N * Grid.CellSize() >= 3.5f * Length - 0.01f);
+		const float Speed = 4.6f;   // 9 kn
+		FWakeGrid::FHull Hull;
+		Hull.Shape = &S;
+		Hull.CanoeDepth = float(Model.HullDepth());
+		Hull.Speed = Speed;
+		Hull.Position = FVector2D(0.0, 0.0);
+		TArray<FWakeGrid::FHull> Hulls = { Hull };
+		const float Dt = 1.f / 30.f;
+		for (int32 I = 0; I < 25 * 30; ++I)
+		{
+			Hulls[0].Position.X += Speed * Dt;
+			Grid.Follow(Hulls[0].Position);
+			Grid.Step(Dt, Hulls);
+		}
+		// The surface's spread 3 to 20 m ahead of her stem and 3 to 20 m astern of her transom, within 10 m of her centreline.
+		const int32 N = Grid.Size();
+		const TArray<float>& H = Grid.Heights();
+		double Sum[2] = { 0.0, 0.0 }, Sq[2] = { 0.0, 0.0 }, Num[2] = { 0.0, 0.0 };
+		for (int32 R = 0; R < N; ++R)
+		{
+			for (int32 C = 0; C < N; ++C)
+			{
+				const FVector2D P = Grid.Origin() + FVector2D((R + 0.5) * Grid.CellSize(), (C + 0.5) * Grid.CellSize()) - Hulls[0].Position;
+				if (FMath::Abs(P.Y) > 10.0) continue;
+				const int32 K = P.X > S.BowX + 3.0 && P.X < S.BowX + 20.0 ? 0 : P.X < S.SternX - 3.0 && P.X > S.SternX - 20.0 ? 1 : -1;
+				if (K < 0) continue;
+				const double V = H[R * N + C];
+				Sum[K] += V; Sq[K] += V * V; Num[K] += 1.0;
+			}
+		}
+		auto Spread = [&](int32 K) { return Num[K] > 0.0 ? FMath::Sqrt(FMath::Max(Sq[K] / Num[K] - FMath::Square(Sum[K] / Num[K]), 0.0)) : -1.0; };
+		const double Ahead = Spread(0), Astern = Spread(1);
+		AddInfo(FString::Printf(TEXT("%s, %.2f m cells, 9 kn: the surface's spread ahead of her %.3f m (%.0f cells), astern %.3f m (%.0f cells)"),
+			Tier.Name, Grid.CellSize(), Ahead, Num[0], Astern, Num[1]));
+		TestTrue(FString::Printf(TEXT("%s: the grid reaches 20 m ahead of her and astern"), Tier.Name), Num[0] > 10.0 && Num[1] > 10.0);
+		TestTrue(FString::Printf(TEXT("%s: her wake runs astern"), Tier.Name), Astern > 0.05);
+		TestTrue(FString::Printf(TEXT("%s: no wake ahead of her bow (under a third of astern's)"), Tier.Name), Ahead >= 0.0 && Ahead < Astern / 3.0);
+	}
 	return true;
 }
 

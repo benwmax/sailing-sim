@@ -139,6 +139,40 @@ bool FShipOutsideGroupsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShipOutsideShadowsTest, "SailingSim.ShipOutside.Shadows", ShipOutsideTestsLocal::TestFlags)
+bool FShipOutsideShadowsTest::RunTest(const FString& Parameters)
+{
+	using namespace ShipOutside;
+	// Lean (the default): the hull, spars, sails, boats and standing rigging cast; the small fittings and carving don't.
+	for (const TCHAR* P : { TEXT("Skin"), TEXT("Sail_MainTopsail_Set"), TEXT("Yard_Main"), TEXT("Mast_Fore"), TEXT("Launch"), TEXT("Cutter_P"),
+		TEXT("Rigging_Main"), TEXT("Stays"), TEXT("SparDeck"), TEXT("Gallery"), TEXT("Wheel") })
+	{
+		TestTrue(FString::Printf(TEXT("lean: %s casts"), P), CastsShadow(P, EShadowSet::Lean));
+		TestTrue(FString::Printf(TEXT("all: %s casts"), P), CastsShadow(P, EShadowSet::All));
+	}
+	for (const TCHAR* P : { TEXT("Blocks_Fore_Set"), TEXT("Deadeyes_Main"), TEXT("PinRails"), TEXT("Nettings"), TEXT("Cable"), TEXT("Ratlines_Fore"),
+		TEXT("Running_Main_Clewed"), TEXT("LidLanyards_Shut"), TEXT("Figurehead"), TEXT("SternCarving"), TEXT("BoatGripes") })
+	{
+		TestFalse(FString::Printf(TEXT("lean: %s casts none"), P), CastsShadow(P, EShadowSet::Lean));
+		TestTrue(FString::Printf(TEXT("all: %s casts"), P), CastsShadow(P, EShadowSet::All));
+	}
+	// Bare: Lean without the standing rigging, stays and boats.
+	TestTrue(TEXT("bare: skin"), CastsShadow(TEXT("Skin"), EShadowSet::Bare));
+	TestTrue(TEXT("bare: the spar deck"), CastsShadow(TEXT("SparDeck"), EShadowSet::Bare));
+	TestTrue(TEXT("bare: a sail"), CastsShadow(TEXT("Sail_MainTopsail_Set"), EShadowSet::Bare));
+	TestFalse(TEXT("bare: the shrouds"), CastsShadow(TEXT("Rigging_Mizzen"), EShadowSet::Bare));
+	TestFalse(TEXT("bare: a boat"), CastsShadow(TEXT("Gig"), EShadowSet::Bare));
+	TestFalse(TEXT("bare: blocks"), CastsShadow(TEXT("Blocks_Main_Set"), EShadowSet::Bare));
+	// Hull: only the skin, spars and sails.
+	TestTrue(TEXT("hull: skin"), CastsShadow(TEXT("Skin"), EShadowSet::Hull));
+	TestTrue(TEXT("hull: a sail"), CastsShadow(TEXT("Sail_ForeCourse_Set"), EShadowSet::Hull));
+	TestTrue(TEXT("hull: a yard"), CastsShadow(TEXT("Yard_Fore"), EShadowSet::Hull));
+	TestFalse(TEXT("hull: mast coats are no mast"), CastsShadow(TEXT("MastCoats"), EShadowSet::Hull));
+	TestFalse(TEXT("hull: a boat"), CastsShadow(TEXT("Launch"), EShadowSet::Hull));
+	TestFalse(TEXT("hull: the shrouds"), CastsShadow(TEXT("Rigging_Main"), EShadowSet::Hull));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShipOutsideCommonwealthTest, "SailingSim.ShipOutside.Commonwealth", ShipOutsideTestsLocal::TestFlags)
 bool FShipOutsideCommonwealthTest::RunTest(const FString& Parameters)
 {

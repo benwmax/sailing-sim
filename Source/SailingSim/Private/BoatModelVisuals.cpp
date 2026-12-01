@@ -485,6 +485,14 @@ bool ASailboatPawn::UseC22Hero(EBoatType Type) const
 	return FPackageName::DoesPackageExist(TEXT("/Game/Boats/C22Hero/SM_C22Hero_Hull"));
 }
 
+bool ASailboatPawn::UseHobie16Hero(EBoatType Type) const
+{
+	// The rebuilt Hobie 16 (Tools/shipkit/hobie16, docs/hobie16-11) on every Hobie 16 once imported, as the Catalina 22: the
+	// player's, the gallery's, AI boats and the ghost. -SailingClassicHobie16 keeps the fleet model, for compared stills.
+	if (Type != EBoatType::Hobie16 || FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicHobie16"))) return false;
+	return FPackageName::DoesPackageExist(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_Hull"));
+}
+
 TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 {
 	// The same paths ModelMeshesFor loads (keep them in step): the showroom loads them asynchronously before SetBoat.
@@ -498,6 +506,18 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Keel"), TEXT("RudderBlade") })
 		{
 			if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Boats/C22Hero/SM_C22Hero_%s"), Part))) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/C22Hero/SM_C22Hero_%s.SM_C22Hero_%s"), Part, Part)));
+		}
+		return Paths;
+	}
+	if (UseHobie16Hero(Type))
+	{
+		for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder") })
+		{
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_%s.SM_Hobie16Hero_%s"), Part, Part)));
+		}
+		for (const TCHAR* Part : { TEXT("RudderBlade"), TEXT("TillerBar"), TEXT("Car") })
+		{
+			if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_%s"), Part))) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_%s.SM_Hobie16Hero_%s"), Part, Part)));
 		}
 		return Paths;
 	}
@@ -595,6 +615,28 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 		}
 		M.bOwnOutboard = true;      // on its bracket on the transom (keel_c22.py)
 		M.bTravelerBridge = false;  // her traveller is the build's own, across the cockpit (hardware_c22.py)
+		if (M.Hull && M.Mast && M.Boom && M.Rudder) return M;
+		M = FBoatModelMeshes();
+	}
+	// Hobie 16 rebuild (docs/hobie16-11): the rebuilt Hobie 16 (Tools/shipkit/hobie16, cut into the game's parts by
+	// export_game_hobie16.py and imported to /Game/Boats/Hobie16Hero by scripts/make-hobie16-hero.sh) on every Hobie 16 once it
+	// is imported. Her port rudder is drawn on both stocks, mirrored on the starboard one; its kick-up blade, the tiller
+	// crossbar joining the two arms and the traveller car are parts of their own (each optional, as ModelAssetPaths checks).
+	if (UseHobie16Hero(Type))
+	{
+		auto LoadH16 = [](const TCHAR* Part) -> UStaticMesh*
+		{
+			const FString Path = FString::Printf(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_%s"), Part);
+			return FPackageName::DoesPackageExist(Path) ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s.SM_Hobie16Hero_%s"), *Path, Part)) : nullptr;
+		};
+		M.Hull = LoadH16(TEXT("Hull"));
+		M.Mast = LoadH16(TEXT("Mast"));
+		M.Boom = LoadH16(TEXT("Boom"));
+		M.Rudder = LoadH16(TEXT("Rudder"));
+		M.RudderBlade = LoadH16(TEXT("RudderBlade"));
+		M.TillerBar = LoadH16(TEXT("TillerBar"));
+		M.Car = LoadH16(TEXT("Car"));
+		M.bMirrorTwinRudder = true;   // (her crew's ground as the fleet model's: no cockpit, so the bridge flag reads nothing)
 		if (M.Hull && M.Mast && M.Boom && M.Rudder) return M;
 		M = FBoatModelMeshes();
 	}
@@ -794,6 +836,7 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 	// (Bluebonnet's spinnaker pole lies stowed on her deck, in the hull's mesh: the same buff paint.)
 	if (Boat.GetConfig().Type == EBoatType::Bluebonnet) PaintSpars(ModelHull, Livery);
 	// Every rudder (the cats have two: RudderPivot, RudderPivot_1) turns on its own stock; the mesh is the same.
+	TArray<UStaticMeshComponent*> RudderParts;
 	for (int32 K = 0; ; ++K)
 	{
 		const FName Name = K == 0 ? FName(TEXT("RudderPivot")) : FName(*FString::Printf(TEXT("RudderPivot_%d"), K));
@@ -818,6 +861,7 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 		UStaticMeshComponent* Blade = AddModelPart(Model.Rudder, Pivot, FVector::ZeroVector); // built about its own stock
 		if (K > 0 && Model.bMirrorTwinRudder) Blade->SetRelativeScale3D(FVector(1.f, -1.f, 1.f)); // canted outboard each side
 		if (K == 0) ModelRudder = Blade;
+		RudderParts.Add(Blade);
 		AgeDevPart(Blade);
 		// #618: the stowed tiller extension, built about the same stock, turns with the (first) blade.
 		if (K == 0 && Model.TillerExt)
@@ -839,14 +883,28 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 		KeelPinM = FVector2D(Pin.X, Pin.Z) / CmPerMeter;
 		AgeDevPart(AddModelPart(Model.Keel, KeelPivot, FVector::ZeroVector));
 	}
-	if (Model.RudderBlade && ModelRudder && Model.Rudder->FindSocket(TEXT("RudderBolt")))
+	// (Hobie 16 rebuild, docs/hobie16-11: a blade in each rudder's head, the starboard one mirrored with its head.)
+	if (Model.RudderBlade && Model.Rudder->FindSocket(TEXT("RudderBolt")))
 	{
-		BladePivot = NewObject<USceneComponent>(this);
-		BladePivot->SetupAttachment(ModelRudder.Get());
-		BladePivot->SetRelativeLocation(ModelRudder->GetSocketTransform(TEXT("RudderBolt"), RTS_Component).GetLocation());
-		BladePivot->RegisterComponent();
-		BoatParts.Add(BladePivot);
-		AgeDevPart(AddModelPart(Model.RudderBlade, BladePivot, FVector::ZeroVector));
+		for (UStaticMeshComponent* Head : RudderParts)
+		{
+			USceneComponent* BladePivot = NewObject<USceneComponent>(this);
+			BladePivot->SetupAttachment(Head);
+			BladePivot->SetRelativeLocation(Head->GetSocketTransform(TEXT("RudderBolt"), RTS_Component).GetLocation());
+			BladePivot->RegisterComponent();
+			BoatParts.Add(BladePivot);
+			BladePivots.Add(BladePivot);
+			AgeDevPart(AddModelPart(Model.RudderBlade, BladePivot, FVector::ZeroVector));
+		}
+	}
+	// Hobie 16 rebuild: the tiller crossbar across the two arms' ends (TillerBarPose in the tick keeps it on them), built about
+	// its middle at rest (the hull's TillerBarMid); the arm's end is the rudder part's TillerBarJoint.
+	if (Model.TillerBar && RudderParts.Num() >= 2 && Model.Hull->FindSocket(TEXT("TillerBarMid")) && Model.Rudder->FindSocket(TEXT("TillerBarJoint")))
+	{
+		TillerArmCm = ModelRudder->GetSocketTransform(TEXT("TillerBarJoint"), RTS_Component).GetLocation();
+		TillerBarRestCm = ModelHull->GetSocketTransform(TEXT("TillerBarMid"), RTS_Component).GetLocation();
+		ModelTillerBar = AddModelPart(Model.TillerBar, BoatRoot, TillerBarRestCm);
+		AgeDevPart(ModelTillerBar);
 	}
 	// J-Class 14: the wheel on its shaft (WheelHub, the part's origin), turned in the tick about the line to WheelAxis
 	// (WheelTurnFor); its WheelRim socket, at the rim's top with the king spoke upright, gives the radius the helm's hands take.
@@ -889,7 +947,14 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 		// Sunfish deck gear (docs/part-detail-loop/sunfish.md): the Sunfish has no car, the mainsheet's snap hook rides the
 		// bridle: the kit's SnapHook once imported (turned over: its eye up to the sheet, the wire in its bite).
 		UStaticMesh* Hook = Boat.GetConfig().Type == EBoatType::Sunfish ? CourseMarks::Load(TEXT("SnapHook")) : nullptr;
-		if (Hook)
+		// Hobie 16 rebuild (docs/hobie16-11): the model's own car with its ratchet block, built about Traveler_C on the track.
+		if (Model.Car)
+		{
+			TravelerCar = AddModelPart(Model.Car, BoatRoot, ModelHull->GetSocketTransform(TEXT("Traveler_C"), RTS_Component).GetLocation());
+			AgeDevPart(TravelerCar);
+			bModelCar = true;
+		}
+		else if (Hook)
 		{
 			TravelerCar = AddModelPart(Hook, BoatRoot, ModelHull->GetSocketTransform(TEXT("Traveler_C"), RTS_Component).GetLocation());
 			TravelerCar->SetRelativeRotation(FRotator(0.f, 0.f, 180.f));
@@ -955,7 +1020,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		const double Half = Along.Size();
 		Car = TravC + Along.GetSafeNormal() * FMath::Clamp(Out, -Half, Half) * BoomSide;
 		// (the snap hook's bite, 5.35 cm from its eye, sits on the wire)
-		TravelerCar->SetRelativeLocation(Car + FVector(0.f, 0.f, bTravelerHook ? TravelerHookBiteCm : 1.5f));
+		// (the model's own car sits on the track as built)
+		TravelerCar->SetRelativeLocation(Car + FVector(0.f, 0.f, bModelCar ? 0.f : (bTravelerHook ? TravelerHookBiteCm : 1.5f)));
 	}
 
 	// Which side is to leeward: the side the boom (the sails) are on; the windward rig takes the load.
