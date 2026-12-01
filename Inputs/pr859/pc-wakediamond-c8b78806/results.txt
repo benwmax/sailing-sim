@@ -1,0 +1,9 @@
+2026-12-01 00:00:24 comm-ahead0-high-fixed on Windows-pr859-c8b78806 : exit 0; 41 s; Saved 7B5CA7BE
+2026-12-01 00:01:04 comm-ahead0-high-classic on Windows-pr859-c8b78806 : exit 0; 40 s; Saved 7B5CA7BE
+2026-12-01 00:01:43 comm-ahead30-high-fixed on Windows-pr859-c8b78806 : exit 0; 38 s; Saved 7B5CA7BE
+2026-12-01 00:02:21 comm-ahead30-high-classic on Windows-pr859-c8b78806 : exit 0; 38 s; Saved 7B5CA7BE
+2026-12-01 00:03:00 comm-ahead0-medium-fixed on Windows-pr859-c8b78806 : exit 0; 38 s; Saved 7B5CA7BE
+2026-12-01 00:03:36 comm-ahead0-medium-classic on Windows-pr859-c8b78806 : exit 0; 36 s; Saved 7B5CA7BE
+2026-12-01 00:04:11 comm-ahead30-medium-fixed on Windows-pr859-c8b78806 : exit 0; 35 s; Saved 7B5CA7BE
+2026-12-01 00:04:47 comm-ahead30-medium-classic on Windows-pr859-c8b78806 : exit 0; 35 s; Saved 7B5CA7BE
+2026-12-01 00:04:47 859 RESHOOT DONE
