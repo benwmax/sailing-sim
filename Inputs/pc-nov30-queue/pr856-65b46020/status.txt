@@ -1,0 +1,7 @@
+2026-12-01 09:15:07 PR #856 tip 65b46020 (watch saw 65b46020)
+2026-12-01 09:15:10 856-65b46020 worktree D:\dev\ss-fix-wt\pr856-06c36d23 at 65b46020; crew junction True; D: 657 GB free
+2026-12-01 09:15:24 856-65b46020 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 10:54:51 856-65b46020 SailingSim.Physics : 99 tests, succeeded 92, with warnings 7, failed 0, not run 0; 99 min
+2026-12-01 11:13:09 856-65b46020 SailingSim.Fleet : 19 tests, succeeded 9, with warnings 10, failed 0, not run 0; 18 min
+2026-12-01 11:25:54 856-65b46020 SailingSim.Visual : 111 tests, succeeded 105, with warnings 5, failed 1, not run 0; 13 min
+2026-12-01 11:25:54 PR #856 65b46020 DONE
