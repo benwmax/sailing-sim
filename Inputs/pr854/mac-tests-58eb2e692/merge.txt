@@ -1,0 +1,4 @@
+Auto-merging Source/SailingPhysics/Private/AutoTrim.cpp
+Auto-merging Source/SailingPhysics/Private/Fleet.cpp
+Auto-merging Source/SailingSim/Private/CrewPose.cpp
+Auto-merging Source/SailingSimTests/Private/VisualTests.cpp

@@ -1,0 +1,4 @@
+Success  SailingSim.Save.Ids
+Success  SailingSim.Visual.CrewFeet
+
+2 passed, 0 failed, 2 total
