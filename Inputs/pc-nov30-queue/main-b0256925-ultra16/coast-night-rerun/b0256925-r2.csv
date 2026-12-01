@@ -1,0 +1,2 @@
+view,quality,avg_fps,p99_ms,gpu_ms,base_ms,lumen_ms,water_ms,clouds_fog_ms,niagara_ms,post_ms,other_ms,cloth_cpu_ms,water_cpu_ms
+coast-night,Ultra,74.7,20.15,7.29,3.17,0.92,0.51,1.04,0,0.76,0.88,0.833,3.003

@@ -1,0 +1,9 @@
+2026-12-01 01:05:14 PR #854 tip 5984a5a5 (brief named 0c2d631d)
+2026-12-01 01:05:18 854 worktree D:\dev\ss-fix-wt\pr854-cabd46d6 at 5984a5a5; crew junction True; D: 725 GB free
+2026-12-01 01:06:38 854 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 01:19:49 854 SailingSim.Visual : 111 tests, succeeded 107, with warnings 3, failed 1, not run 0; 13 min
+2026-12-01 01:19:49   Fail SailingSim.Visual.CrewFeet: Lacewing 11, Helm crew 0 (stance 1, starboard tack, hike 0.0): left foot stands on the floor tilted: heel -0.40 m, toe -0.33 m
+2026-12-01 01:37:50 854 SailingSim.Fleet : 19 tests, succeeded 11, with warnings 8, failed 0, not run 0; 18 min
+2026-12-01 03:15:52 854 SailingSim.Physics : 96 tests, succeeded 89, with warnings 7, failed 0, not run 0; 98 min
+2026-12-01 03:15:52 P854 DONE
+2026-12-01 03:15:52 P854 END

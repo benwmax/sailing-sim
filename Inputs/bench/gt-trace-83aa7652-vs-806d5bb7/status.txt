@@ -1,0 +1,17 @@
+2026-12-01 03:20:55 worktree D:\dev\ss-fix-wt\pr852-30b9ea2f at 83aa7652; D: 725 GB free
+2026-12-01 03:24:53 package Packaged\Windows-main-83aa7652; D: 720 GB free
+2026-12-01 03:26:21 warm on Windows-main-83aa7652 : exit 0; 88 s; Saved 7B5CA7BE
+2026-12-01 03:29:22 83aa7652-r1 on Windows-main-83aa7652 : exit 777003; 181 s; Saved 7B5CA7BE
+2026-12-01 03:29:22   83aa7652-r1 : {"frames":8192,"seconds":160.01,"avg_fps":51.2,"avg_ms":19.53,"p99_ms":23.41,"max_ms":36.88,"rhi":"D3D12","resolution":"3; trace 907 MB
+2026-12-01 03:32:21 806d5bb7-r1 on Windows-main-806d5bb7 : exit 777003; 179 s; Saved 7B5CA7BE
+2026-12-01 03:32:21   806d5bb7-r1 : {"frames":8091,"seconds":160.01,"avg_fps":50.6,"avg_ms":19.78,"p99_ms":23.83,"max_ms":39.86,"rhi":"D3D12","resolution":"3; trace 949 MB
+2026-12-01 03:35:20 83aa7652-r2 on Windows-main-83aa7652 : exit 777003; 180 s; Saved 7B5CA7BE
+2026-12-01 03:35:20   83aa7652-r2 : {"frames":8143,"seconds":159.99,"avg_fps":50.9,"avg_ms":19.65,"p99_ms":23.80,"max_ms":37.07,"rhi":"D3D12","resolution":"3; trace 896 MB
+2026-12-01 03:38:20 806d5bb7-r2 on Windows-main-806d5bb7 : exit 777003; 180 s; Saved 7B5CA7BE
+2026-12-01 03:38:20   806d5bb7-r2 : {"frames":8074,"seconds":160.01,"avg_fps":50.5,"avg_ms":19.82,"p99_ms":23.92,"max_ms":35.23,"rhi":"D3D12","resolution":"3; trace 945 MB
+2026-12-01 03:39:41   83aa7652-r1 : 8310 frames, window 25.4..175.4 s; 83aa7652-r1-GameThread.csv 89855 B, 83aa7652-r1-RenderThread.csv 100804 B
+2026-12-01 03:40:57   806d5bb7-r1 : 8206 frames, window 24.1..174.1 s; 806d5bb7-r1-GameThread.csv 90690 B, 806d5bb7-r1-RenderThread.csv 100484 B
+2026-12-01 03:42:12   83aa7652-r2 : 8254 frames, window 24.2..174.2 s; 83aa7652-r2-GameThread.csv 89841 B, 83aa7652-r2-RenderThread.csv 101069 B
+2026-12-01 03:43:27   806d5bb7-r2 : 8184 frames, window 24.3..174.3 s; 806d5bb7-r2-GameThread.csv 90684 B, 806d5bb7-r2-RenderThread.csv 100887 B
+2026-12-01 03:43:27 GTT DONE
+2026-12-01 03:43:27 GTT END

@@ -1,0 +1,6 @@
+2026-12-01 03:16:23 worktrees: D:\dev\ss-fix-wt\pr861-e62c54c0 at b0256925, D:\dev\ss-fix-wt\pr852-30b9ea2f at 8768dacc
+2026-12-01 03:17:26 b0256925 r1 coast-night: 75.1 fps, p99 19.11 ms, gpu 7.38 ms, base 3.17, other 0.92; 2026-12-01 03:17:25 Bean's Saved restored: profile 7B5CA7BE (want 7B5CA7BE), hold folder left False
+2026-12-01 03:18:29 8768dacc r1 coast-night: 73.8 fps, p99 18.94 ms, gpu 7.38 ms, base 3.19, other 0.94; 2026-12-01 03:18:29 Bean's Saved restored: profile 7B5CA7BE (want 7B5CA7BE), hold folder left False
+2026-12-01 03:19:28 b0256925 r2 coast-night: 74.7 fps, p99 20.15 ms, gpu 7.29 ms, base 3.17, other 0.88; 2026-12-01 03:19:28 Bean's Saved restored: profile 7B5CA7BE (want 7B5CA7BE), hold folder left False
+2026-12-01 03:20:27 8768dacc r2 coast-night: 73.4 fps, p99 20.04 ms, gpu 7.34 ms, base 3.18, other 0.89; 2026-12-01 03:20:27 Bean's Saved restored: profile 7B5CA7BE (want 7B5CA7BE), hold folder left False
+2026-12-01 03:20:27 CNR DONE
