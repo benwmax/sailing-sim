@@ -105,3 +105,16 @@ Packaged Development, High at full resolution (`PIN_HIGH=1`), 20 s; this branch 
 |---|---|---|
 | main | 48.4 (23.81) | 55.5 (19.41) |
 | this branch | 48.3 (23.91) | 55.6 (19.49) |
+
+### Slice 4: the ground on Medium and up
+
+| where | hashes | arguments before |
+|---|---|---|
+| M_Ground (`Tools/envloop/ground/ground_hlsl.py`'s `Hash`, generated into `M_Ground.hlsl`): value-noise cells, block angles | 1 function | map-metre cells: ~1e5 rad far from the origin |
+
+`ground_material.py`'s numpy `hash2` (the offline previews) follows it; `M_Ground.hlsl` regenerated (`test_ground.py` passes);
+`M_Ground` rebuilt with `GROUND_MATERIAL_ONLY=1 import_ground.py` (no texture reimport). The classic-ground still is the control.
+
+![club lawn](s4-lawn-before-after.jpg)
+![marina](s4-marina-before-after.jpg)
+![club lawn, classic ground (control)](s4-lawnclassic-before-after.jpg)
