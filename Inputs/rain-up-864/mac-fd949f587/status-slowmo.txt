@@ -1,0 +1,7 @@
+before: 6 frames 20:30:46
+[2026.12.01-20.30.09:744][  0]LogSailing: Display: SailingRecord: fixed step 0.00417 s, 6 frames from frame 600, one every 1
+[2026.12.01-20.30.45:771][562]LogSailing: Display: SailingRecord: 6 of 6 frames recorded
+after: 6 frames 20:31:59
+[2026.12.01-20.31.22:353][  0]LogSailing: Display: SailingRecord: fixed step 0.00417 s, 6 frames from frame 600, one every 1
+[2026.12.01-20.31.58:224][562]LogSailing: Display: SailingRecord: 6 of 6 frames recorded
+slow-motion gifs and strips made
