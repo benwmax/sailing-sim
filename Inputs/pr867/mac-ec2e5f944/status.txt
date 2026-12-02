@@ -1,0 +1,23 @@
+#867 ec2e5f944 on main 88ddd68a5 start 17:59:48
+  main: 200 frames; raft: data set : commandline="" /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -game -windowed -nosplash -SailingBench=80 -SailingBenchWarmup=30 -Sailin wed -nosplash -SailingBench=80 -SailingBenchWarmup=30 -SailingRecord=50 -SailingRecordInterval=0.25 -SailingShot=birds-main -ForceRes -ResX=1920 -ResY=1080 -SailingQuality 
+built, warnings 0
+SailingSim.Wildlife: 13 passed, 0 failed, 13 total 18:04:23
+Success  SailingSim.Wildlife.CircleBreakOff
+Success  SailingSim.Wildlife.WingBeats
+wildlife-check.sh all: exit 0 PASS (0 failing runs)
+  pr: 200 frames; raft: data set : commandline="" /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -game -windowed -nosplash -SailingBench=80 -SailingBenchWarmup=30 -Sailin wed -nosplash -SailingBench=80 -SailingBenchWarmup=30 -SailingRecord=50 -SailingRecordInterval=0.25 -SailingShot=birds-pr -ForceRes -ResX=1920 -ResY=1080 -SailingQuality=H 
+gifs (frames every 0.25 s from 30 s, played at 2x) and stills made
+world gate ec2e5f944 on main 88ddd68a5 start 18:09:19
+gate exit 0 19:12:54
+against 2026-12-02.csv (the last nightly on main)
+bridge           High      60.4  main   60.0   +0.4  ok
+coast-day        High      52.7  main   53.0   -0.3  ok
+coast-night      High      57.5  main   57.9   -0.4  ok
+far-coast        High      64.4  main   64.8   -0.4  ok
+far-coast-night  High      80.6  main   80.5   +0.1  ok
+helm-eye         High      54.9  main   55.6   -0.7  ok
+marina           High      53.5  main   54.6   -1.1  ok
+marina-night     High      55.6  main   56.0   -0.4  ok
+marseille-port   High      52.4  main   52.2   +0.2  ok
+slip             High      46.9  main   47.0   -0.1  ok
+stream-run       High      52.2  main   52.4   -0.2  ok
