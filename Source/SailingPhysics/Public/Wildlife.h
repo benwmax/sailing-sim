@@ -55,9 +55,21 @@ namespace Sailing
 	struct FBirdStyleParams
 	{
 		double CruiseMs = 10.0;      // level flight through the air
-		double BeatHz = 3.0;         // wingbeats a second while flapping
-		double FlapSeconds = 1.0;    // a burst of flapping ...
-		double GlideSeconds = 0.0;   // ... then a glide (0: never glides)
+		// Wingbeats (Bean Dec 2: no long glides just over the water, no robotic or unison flapping). A bird flaps in bouts of
+		// BeatsMin to BeatsMax beats, then glides GlideMinS to GlideMaxS seconds, each bout and glide its own length; a glide
+		// sinks (GlideRatio) and ends before the bird is down to the water, so a bird a metre or two up glides a second or
+		// two at most. Each bird beats at its own rate round its species' (BeatHz at RefSpanM, as span^-1/2), a little
+		// differently each beat, with a slower downstroke than upstroke, and eases into and out of a bout.
+		double BeatHz = 3.0;         // wingbeats a second in cruising flight for a bird of RefSpanM wingspan
+		double RefSpanM = 1.0;
+		double BeatsMin = 4.0;       // a bout of flapping, in whole beats ...
+		double BeatsMax = 8.0;
+		double GlideMinS = 0.0;      // ... then a glide this long, as far as the height allows (both 0: flaps steadily)
+		double GlideMaxS = 0.0;
+		double GlideRatio = 10.0;    // metres on per metre down in a glide (0: rides rising air, never sinks)
+		double StrokeAmp = 0.75;     // cruising wingbeat, a share of the drawn full beat (taking off: 1)
+		double CircleMinS = 60.0;    // a spell circling (not over fish) before the flock breaks off together and flies on
+		double CircleMaxS = 240.0;
 		double AltMinM = 2.0;        // height over the water while travelling
 		double AltMaxM = 10.0;
 		double SpacingSpans = 1.5;   // gap to the bird ahead, in wingspans
@@ -74,6 +86,12 @@ namespace Sailing
 		double FlightAfterFlushM = 300.0; // flies about this far before it lands again (200 to 400 m)
 	};
 	SAILINGPHYSICS_API const FBirdStyleParams& BirdStyleParams(EBirdStyle S);
+	/** A bird's cruising wingbeat rate: its style's BeatHz scaled to its wingspan as span^-1/2 (Pennycuick 1996's fit for
+	 *  birds of one shape: mass ~ span^3, wing area ~ span^2), within 0.7 to 1.4 times. */
+	SAILINGPHYSICS_API double BirdBeatHz(EBirdStyle S, double SpanM);
+	/** The drawn wingbeat phase (FBirdDraw::WingPhase: the materials beat sin(2 pi phase), wing up at 0.25, down at 0.75)
+	 *  from an even beat clock Beat (0 at the top of the stroke) with the downstroke taking DownShare of the beat. */
+	SAILINGPHYSICS_API double StrokePhase(double Beat, double DownShare);
 
 	/** Habitat bits: the tables' habitat words, grouped into what the world's data can tell apart. */
 	enum EWildHabitat : uint32_t
@@ -337,6 +355,7 @@ namespace Sailing
 			int Flocks = 0, Birds = 0, Airborne = 0, Resting = 0, Flushes = 0, Spawned = 0, Retired = 0;
 			int Feeding = 0;                  // flocks circling a feeding spot now
 			int FeedJoins = 0;                // flocks that went to one
+			int BreakOffs = 0;                // circling flocks that broke off together and flew on (not counting leaving)
 			int Far = 0, Mid = 0, Near = 0;   // drawn: quads, and bodies by the budget they used
 			int InView = 0;                   // drawn birds inside the view (all of them without one)
 		};
@@ -351,9 +370,24 @@ namespace Sailing
 		{
 			double N = 0.0, E = 0.0, Up = 0.0;
 			double Heading = 0.0, Pitch = 0.0, Bank = 0.0;
-			double Phase = 0.0;          // wingbeat 0..1
-			double CycleT = 0.0;         // where in its flap / glide cycle
+			double Beat = 0.0;           // through a wingbeat 0..1 at an even pace, from the top of the stroke
+			double Phase = 0.0;          // as drawn (StrokePhase of Beat: a slower downstroke)
+			double Amp = 0.0;            // the wingbeat's amplitude now (eases to its target: no snap into or out of a glide)
+			double HzMul = 1.0;          // this bird's own wingbeat rate against its species'
+			double BeatJit = 1.0;        // this beat's rate and depth (each beat a little different)
+			double AmpJit = 1.0;
+			int BeatsLeft = 0;           // beats left in this bout of flapping; 0 gliding
+			int BoutBeats = 0;           // the bout's beats (a bird in line behind takes about as many)
+			double GlideLeft = 0.0;      // seconds of glide left
+			double Sag = 0.0;            // metres under its slot from gliding (made up again flapping)
+			double BoutAge = -1e9;       // the flock's Age when its last bout began
+			double FollowedAge = -1e9;   // the bout of the bird ahead it last took up (lines and vees)
+			double FollowJit = 0.15;     // how late (s) it takes up the next one, past the time to fly up to where it began
+			uint32_t Draws = 0;          // its own random draws (WingRand), apart from the flock's stream
 			double OffA = 0.0, OffB = 0.0, OffC = 0.0; // slot: loose offsets, circle radius / phase / height
+			double SlotA = 0.0, SlotB = 0.0, SlotC = 0.0; // the formation's slot it settles into after circling
+			bool bSettling = false;      // easing from where it was circling into its formation slot
+			int Rank = 0;                // its place in a line or vee (0 leads; the bird ahead of it has Rank - 1, or - 2 in a vee)
 			double TakeOffDelay = 0.0;
 			EBirdState State = EBirdState::Flying;
 			double StateT = 0.0;
@@ -374,6 +408,9 @@ namespace Sailing
 			double Age = 0.0;
 			double Fade = 0.0;
 			bool bCircling = false;
+			double CircleLeft = 0.0;             // seconds of this spell of circling left (then it breaks off together)
+			uint32_t CircleSpells = 0;
+			EBirdFormation Form = EBirdFormation::Loose;
 			bool bResting = false;               // on the water or standing on the shore
 			bool bFlushed = false;
 			bool bLanding = false;
@@ -414,6 +451,7 @@ namespace Sailing
 		bool bFilled = false;
 		double LastCamN = 0.0, LastCamE = 0.0;
 		uint64_t Frame = 0;
+		double WindKn = 0.0;              // the wind now (shearwaters ride it)
 		FStats St;
 
 		void RefreshExpected(const FWildlifeConditions& C, const FWildlifeHabitatMap& Map, const FBirdObservers& Obs);
@@ -435,6 +473,13 @@ namespace Sailing
 		 *  leaves when the fish go down. True while it is going to or circling one. */
 		bool StepFeeding(FFlock& F, double Dt, const FWildlifeHabitatMap& Map);
 		const FFeedingSpot* FeedById(uint64_t Id) const;
+		/** Starts a spell of circling: how long until the flock breaks off. */
+		void StartCircleSpell(FFlock& F);
+		/** A circling flock flies on together: the front bird leads, the rest fall in behind it into their formation. */
+		void BreakOff(FFlock& F, const FWildlifeHabitatMap& Map, bool bLeaving);
+		/** A bird's wingbeat for a step: bouts, glides, the sag a glide costs, the rate and depth of each beat. Effort 0 is
+		 *  cruising, 1 taking off (full, faster beats, no gliding); bLift: in rising air (glides long, no sag). */
+		void StepWings(FFlock& F, size_t K, double Dt, double SurfaceUp, double Effort, bool bLift);
 		void BuildDraw(const FBirdObservers& Obs);
 		int GroupSize(const FWildBird& B, FPortableRandom& R) const;
 	};

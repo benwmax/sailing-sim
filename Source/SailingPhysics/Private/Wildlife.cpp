@@ -52,54 +52,79 @@ namespace Sailing
 		}
 		double Exponential(FPortableRandom& R, double Mean) { return -Mean * std::log(std::max(1e-12, 1.0 - R.Uniform01())); }
 
+		// Wingbeats (StepWings; start values, to check against video as the flight styles were). The downstroke takes a
+		// little more of each beat than the upstroke cruising, about even at take-off. A bird's own rate is within 6% of its
+		// species', each beat within 4% of that and its depth within 8% (radar tracks of cruising migrants show the rate
+		// wandering by about 1 Hz in 10). Bouts ease in and out over about a third of a beat.
+		constexpr double kDownShareCruise = 0.58, kDownShareEffort = 0.52;
+		constexpr double kAmpEasePerBeat = 2.5;      // the beat's depth changes by at most this much a beat
+		constexpr double kTakeOffRate = 1.15;        // take-off beats are this much faster than cruising and full depth
+		constexpr double kLiftGlide = 5.0;           // in rising air (circling high) glides are this many times longer
+		constexpr double kLineGlide = 1.5;           // a bird in a line glides this much longer, waiting for the wave from ahead
+		constexpr double kLiftCircleUpM = 40.0;      // flocks circling at least this high ride rising air (thermals) ...
+		constexpr double kLiftFromM = 15.0;          // ... once a bird is this high
+		constexpr double kMaxDescentMs = 2.0;        // a flock leaves a height no faster than this (a glide down, not a drop)
+
+		/** A bird's own random numbers (wingbeats and glides), apart from its flock's stream, so adding them moved no flock. */
+		double WingRand(uint64_t FlockSeed, size_t K, uint32_t& Draws)
+		{
+			return double(HashCombine(HashCombine(FlockSeed, uint64_t(K) + 0x5157ull), uint64_t(++Draws)) >> 11) * (1.0 / 9007199254740992.0);
+		}
+
 		FBirdStyleParams MakeStyle(EBirdStyle S)
 		{
 			FBirdStyleParams P;
 			switch (S)
 			{
-			case EBirdStyle::HeavyGlider:   // pelicans: about 45 km/h, a few slow beats then a long glide
-				P.CruiseMs = 12.5; P.BeatHz = 1.3; P.FlapSeconds = 2.4; P.GlideSeconds = 6.0; P.AltMinM = 1.0; P.AltMaxM = 4.0;
+			case EBirdStyle::HeavyGlider:   // pelicans: about 45 km/h, a few slow beats then a glide (as far as their height allows)
+				P.CruiseMs = 12.5; P.BeatHz = 1.5; P.RefSpanM = 2.4; P.BeatsMin = 3; P.BeatsMax = 8; P.GlideMinS = 1.5; P.GlideMaxS = 5.0;
+				P.GlideRatio = 12.0; P.StrokeAmp = 0.7; P.CircleMinS = 60.0; P.CircleMaxS = 240.0; P.AltMinM = 1.0; P.AltMaxM = 4.0;
 				P.SpacingSpans = 1.2; P.Formation = EBirdFormation::Line; P.CircleShare = 0.25; P.CircleRadiusM = 60.0; P.CircleAltM = 120.0;
 				P.TurnRateDeg = 20.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.25; P.FlushM = 80.0; P.VeeShare = 0.3;
 				break;
 			case EBirdStyle::FlapHang:      // gulls: about 35 km/h, about 3 beats a second, hang in the wind
-				P.CruiseMs = 9.7; P.BeatHz = 3.0; P.FlapSeconds = 3.0; P.GlideSeconds = 1.5; P.AltMinM = 3.0; P.AltMaxM = 15.0;
+				P.CruiseMs = 9.7; P.BeatHz = 3.0; P.RefSpanM = 1.1; P.BeatsMin = 6; P.BeatsMax = 16; P.GlideMinS = 0.5; P.GlideMaxS = 2.5;
+				P.GlideRatio = 10.0; P.StrokeAmp = 0.75; P.CircleMinS = 30.0; P.CircleMaxS = 150.0; P.AltMinM = 3.0; P.AltMaxM = 15.0;
 				P.SpacingSpans = 3.0; P.Formation = EBirdFormation::Loose; P.CircleShare = 0.2; P.CircleRadiusM = 30.0; P.CircleAltM = 20.0;
 				P.TurnRateDeg = 45.0; P.Wander = 0.25; P.FlocksPerKm2 = 1.2; P.RestShare = 0.35; P.FlushM = 30.0;
 				P.FlightAfterFlushM = 200.0;
 				break;
 			case EBirdStyle::HoverPlunge:   // terns, osprey, gannets: circle a feeding spot, dive from 5 to 20 m
-				P.CruiseMs = 9.0; P.BeatHz = 3.5; P.FlapSeconds = 4.0; P.GlideSeconds = 1.0; P.AltMinM = 5.0; P.AltMaxM = 20.0;
+				P.CruiseMs = 9.0; P.BeatHz = 3.5; P.RefSpanM = 1.0; P.BeatsMin = 8; P.BeatsMax = 20; P.GlideMinS = 0.4; P.GlideMaxS = 1.5;
+				P.GlideRatio = 9.0; P.StrokeAmp = 0.85; P.CircleMinS = 30.0; P.CircleMaxS = 120.0; P.AltMinM = 5.0; P.AltMaxM = 20.0;
 				P.SpacingSpans = 4.0; P.Formation = EBirdFormation::Loose; P.CircleShare = 0.6; P.CircleRadiusM = 25.0; P.CircleAltM = 12.0;
 				P.TurnRateDeg = 60.0; P.Wander = 0.2; P.FlocksPerKm2 = 0.5; P.FlushM = 30.0;
 				break;
 			case EBirdStyle::FastLow:       // cormorants, shags: about 55 km/h, rapid beats, a metre off the water
-				P.CruiseMs = 15.0; P.BeatHz = 5.0; P.FlapSeconds = 1.0; P.GlideSeconds = 0.0; P.AltMinM = 0.7; P.AltMaxM = 2.5;
+				P.CruiseMs = 15.0; P.BeatHz = 5.0; P.RefSpanM = 1.15; P.StrokeAmp = 0.8; P.AltMinM = 0.7; P.AltMaxM = 2.5;
 				P.SpacingSpans = 1.5; P.Formation = EBirdFormation::Line; P.TurnRateDeg = 25.0; P.Wander = 0.03;
 				P.FlocksPerKm2 = 0.4; P.RestShare = 0.3; P.FlushM = 50.0; P.VeeShare = 0.5;
 				break;
 			case EBirdStyle::Shearing:      // shearwaters: banked arcs over the wave tops, stiff wings
-				P.CruiseMs = 11.0; P.BeatHz = 4.0; P.FlapSeconds = 0.6; P.GlideSeconds = 3.0; P.AltMinM = 0.5; P.AltMaxM = 6.0;
+				P.CruiseMs = 11.0; P.BeatHz = 4.0; P.RefSpanM = 1.0; P.BeatsMin = 2; P.BeatsMax = 5; P.GlideMinS = 1.0; P.GlideMaxS = 4.0;
+				P.GlideRatio = 14.0; P.StrokeAmp = 0.6; P.AltMinM = 0.5; P.AltMaxM = 6.0;
 				P.SpacingSpans = 6.0; P.Formation = EBirdFormation::Loose; P.TurnRateDeg = 50.0; P.Wander = 0.15;
 				P.FlocksPerKm2 = 0.3; P.RestShare = 0.2; P.FlushM = 40.0;
 				break;
 			case EBirdStyle::Soaring:       // vultures, frigatebirds, raptors: circling high, almost no wingbeats
-				P.CruiseMs = 11.0; P.BeatHz = 1.5; P.FlapSeconds = 0.8; P.GlideSeconds = 25.0; P.AltMinM = 80.0; P.AltMaxM = 400.0;
+				P.CruiseMs = 11.0; P.BeatHz = 1.5; P.RefSpanM = 1.7; P.BeatsMin = 2; P.BeatsMax = 4; P.GlideMinS = 10.0; P.GlideMaxS = 40.0;
+				P.GlideRatio = 0.0; P.StrokeAmp = 0.6; P.CircleMinS = 120.0; P.CircleMaxS = 480.0; P.AltMinM = 80.0; P.AltMaxM = 400.0;
 				P.SpacingSpans = 20.0; P.Formation = EBirdFormation::Circle; P.CircleShare = 0.85; P.CircleRadiusM = 60.0; P.CircleAltM = 200.0;
 				P.TurnRateDeg = 25.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.1;
 				break;
 			case EBirdStyle::Wading:        // herons, egrets: stand in the shallows; slow deep beats when flushed, about 35 km/h
-				P.CruiseMs = 9.7; P.BeatHz = 2.2; P.FlapSeconds = 1.0; P.GlideSeconds = 0.0; P.AltMinM = 3.0; P.AltMaxM = 12.0;
+				P.CruiseMs = 9.7; P.BeatHz = 2.2; P.RefSpanM = 1.5; P.StrokeAmp = 0.9; P.AltMinM = 3.0; P.AltMaxM = 12.0;
 				P.SpacingSpans = 3.0; P.Formation = EBirdFormation::Loose; P.TurnRateDeg = 30.0; P.Wander = 0.05;
 				P.FlocksPerKm2 = 0.8; P.RestShare = 0.9; P.FlushM = 80.0; P.FlightAfterFlushM = 200.0;
 				break;
 			case EBirdStyle::Insect:        // swallows, martins, swifts: fast and jerky, low over the water
-				P.CruiseMs = 9.0; P.BeatHz = 7.0; P.FlapSeconds = 0.5; P.GlideSeconds = 0.4; P.AltMinM = 1.0; P.AltMaxM = 6.0;
+				P.CruiseMs = 9.0; P.BeatHz = 7.0; P.RefSpanM = 0.4; P.BeatsMin = 3; P.BeatsMax = 8; P.GlideMinS = 0.2; P.GlideMaxS = 0.8;
+				P.GlideRatio = 6.0; P.StrokeAmp = 0.9; P.CircleMinS = 20.0; P.CircleMaxS = 90.0; P.AltMinM = 1.0; P.AltMaxM = 6.0;
 				P.SpacingSpans = 4.0; P.Formation = EBirdFormation::Loose; P.CircleShare = 0.7; P.CircleRadiusM = 30.0; P.CircleAltM = 5.0;
 				P.TurnRateDeg = 180.0; P.Wander = 0.8; P.FlocksPerKm2 = 0.8;
 				break;
 			case EBirdStyle::Raft:          // ducks, coots: sit in rafts, flush ahead of the bow, fly low and fast
-				P.CruiseMs = 16.0; P.BeatHz = 6.0; P.FlapSeconds = 1.0; P.GlideSeconds = 0.0; P.AltMinM = 1.0; P.AltMaxM = 6.0;
+				P.CruiseMs = 16.0; P.BeatHz = 6.0; P.RefSpanM = 0.7; P.StrokeAmp = 0.85; P.AltMinM = 1.0; P.AltMaxM = 6.0;
 				P.SpacingSpans = 1.5; P.Formation = EBirdFormation::Vee; P.TurnRateDeg = 30.0; P.Wander = 0.05;
 				P.FlocksPerKm2 = 0.4; P.RestShare = 0.85; P.FlushM = 60.0; P.FlightAfterFlushM = 350.0;
 				break;
@@ -141,6 +166,24 @@ namespace Sailing
 			MakeStyle(EBirdStyle::FastLow), MakeStyle(EBirdStyle::Shearing), MakeStyle(EBirdStyle::Soaring),
 			MakeStyle(EBirdStyle::Wading), MakeStyle(EBirdStyle::Insect), MakeStyle(EBirdStyle::Raft) };
 		return Styles[int(S) < int(EBirdStyle::Count) ? int(S) : 0];
+	}
+
+	double BirdBeatHz(EBirdStyle S, double SpanM)
+	{
+		const FBirdStyleParams& P = BirdStyleParams(S);
+		const double Scale = std::sqrt(P.RefSpanM / std::max(0.05, SpanM));
+		return P.BeatHz * std::max(0.7, std::min(1.4, Scale));
+	}
+
+	double StrokePhase(double Beat, double DownShare)
+	{
+		// the materials' wing is up at phase 0.25 and down at 0.75: the downstroke runs 0.25 -> 0.75 over DownShare of the
+		// beat, the upstroke 0.75 -> 1.25 over the rest (at the top and bottom the wing stands still, so the change of pace
+		// there shows no kink)
+		const double D = std::max(0.2, std::min(0.8, DownShare));
+		const double U = Beat - std::floor(Beat);
+		const double Ph = U < D ? 0.25 + 0.5 * U / D : 0.75 + 0.5 * (U - D) / (1.0 - D);
+		return Ph - std::floor(Ph);
 	}
 
 	uint32_t HabitatBits(const std::vector<std::string>& Words)
@@ -805,6 +848,8 @@ namespace Sailing
 		const double Spacing = (P.SpacingSpans + 1.0) * Span;
 		const double R = Spacing * std::sqrt(double(Count));
 		const EBirdFormation Form = (Count >= 6 && F.Rng.Uniform01() < P.VeeShare) ? EBirdFormation::Vee : P.Formation;
+		F.Form = Form;
+		if (F.bCircling) StartCircleSpell(F);
 		F.Members.resize(size_t(Count));
 		for (int K = 0; K < Count; ++K)
 		{
@@ -841,14 +886,17 @@ namespace Sailing
 				M.OffB = K == 0 ? 0.0 : F.Rng.Uniform(-R, R);
 				M.OffC = K == 0 ? 0.0 : F.Rng.Uniform(-0.3, 0.3) * R;
 			}
-			M.CycleT = F.Rng.Uniform(0.0, P.FlapSeconds + P.GlideSeconds);
-			if (Form == EBirdFormation::Line || Form == EBirdFormation::Vee)
-			{
-				// in a line each bird beats where the one ahead did: the flap runs back down the line
-				M.CycleT = std::fmod(F.Members[0].CycleT - M.OffA / std::max(1.0, P.CruiseMs) + 1000.0 * (P.FlapSeconds + P.GlideSeconds),
-					std::max(0.01, P.FlapSeconds + P.GlideSeconds));
-			}
-			M.Phase = F.Rng.Uniform01();
+			M.Rank = K;
+			// each bird somewhere in its own flapping and gliding (lines fall into their wave from the first bout ahead)
+			const double InBout = F.Rng.Uniform01();
+			M.Beat = F.Rng.Uniform01();
+			M.HzMul = 0.94 + 0.12 * WingRand(F.Seed, size_t(K), M.Draws);
+			if (P.GlideMaxS > 0.0 && InBout < 0.4)
+				M.GlideLeft = (P.GlideMinS + (P.GlideMaxS - P.GlideMinS) * WingRand(F.Seed, size_t(K), M.Draws)) * InBout / 0.4;
+			else
+				M.BeatsLeft = M.BoutBeats = 1 + int(P.BeatsMax * WingRand(F.Seed, size_t(K), M.Draws));
+			M.Amp = bRest || M.BeatsLeft == 0 ? 0.0 : P.StrokeAmp;
+			M.Phase = StrokePhase(M.Beat, kDownShareCruise);
 			M.Scale = F.Rng.Uniform(0.92, 1.08);
 			M.State = bRest ? (B.Style == EBirdStyle::Wading ? EBirdState::Standing : EBirdState::OnWater)
 				: (F.bCircling ? EBirdState::Circling : EBirdState::Flying);
@@ -873,6 +921,7 @@ namespace Sailing
 		NewSplashes.clear();
 		if (Table.Birds.empty() || !Map.IsBuilt()) { Drawn.clear(); return; }
 		Dt = std::max(0.0, std::min(Dt, 0.5));
+		WindKn = C.WindKn;
 		const double Moved = std::hypot(Obs.CamNorth - LastCamN, Obs.CamEast - LastCamE);
 		ExpectedT += Dt;
 		if (ExpectedT >= kRefreshSeconds || Moved > 200.0 || Expected.size() != Table.Birds.size()) RefreshExpected(C, Map, Obs);
@@ -1034,6 +1083,101 @@ namespace Sailing
 		return true;
 	}
 
+	void FBirdFlocks::StartCircleSpell(FFlock& F)
+	{
+		const FBirdStyleParams& P = BirdStyleParams(Table.Birds[size_t(F.Bird)].Style);
+		const double U = double(HashCombine(HashCombine(F.Seed, 0xC12C1Eull), uint64_t(++F.CircleSpells)) >> 11) * (1.0 / 9007199254740992.0);
+		F.CircleLeft = P.CircleMinS + (P.CircleMaxS - P.CircleMinS) * U;
+	}
+
+	void FBirdFlocks::BreakOff(FFlock& F, const FWildlifeHabitatMap& Map, bool bLeaving)
+	{
+		const FWildBird& B = Table.Birds[size_t(F.Bird)];
+		const FBirdStyleParams& P = BirdStyleParams(B.Style);
+		F.bCircling = false;
+		F.CircleLeft = 0.0;
+		if (!bLeaving)
+		{
+			++St.BreakOffs;
+			NewGoal(F, Map, F.Rng.Uniform(800.0, 2500.0));
+			// down to their travelling height as a long glide (StepLeader: at most kMaxDescentMs)
+			F.TargetUp = F.Rng.Uniform(P.AltMinM, P.AltMaxM);
+		}
+		F.Heading = std::atan2(F.GoalE - F.E, F.GoalN - F.N);
+		const double CH = std::cos(F.Heading), SH = std::sin(F.Heading);
+		// the bird out in front leads off (none turns back to a slot ahead of it) ...
+		size_t Front = 0;
+		double Most = -1e18;
+		for (size_t K = 0; K < F.Members.size(); ++K)
+		{
+			const double Ahead = (F.Members[K].N - F.N) * CH + (F.Members[K].E - F.E) * SH;
+			if (Ahead > Most) { Most = Ahead; Front = K; }
+		}
+		if (!F.Members.empty())
+		{
+			F.N = F.Members[Front].N;
+			F.E = F.Members[Front].E;
+			F.Up = F.Members[Front].Up;
+		}
+		F.Speed = P.CruiseMs;
+		F.Path.clear();
+		for (int K = int(kPathPoints) - 1; K >= 0; --K)
+		{
+			const double Back = K * kPathStep * F.Speed;
+			F.Path.push_back({F.N - Back * CH, F.E - Back * SH, F.Up, F.Heading});
+		}
+		F.PathT = 0.0;
+		// ... and the rest fall in behind from where they are, easing into the flock's formation (StepMembers)
+		const double Span = B.SizeM;
+		const double Spacing = (P.SpacingSpans + 1.0) * Span;
+		const double Spread = Spacing * std::sqrt(double(F.Members.size()));
+		uint32_t Draws = 0;
+		auto Rand = [&](double Lo, double Hi)
+		{
+			return Lo + (Hi - Lo) * double(HashCombine(HashCombine(F.Seed, 0xB2EA4ull + F.CircleSpells), uint64_t(++Draws)) >> 11) *
+				(1.0 / 9007199254740992.0);
+		};
+		// places in the formation in the order they are strung out behind the front bird (no two cross to their slots)
+		std::vector<std::pair<double, size_t>> Order;
+		for (size_t I = 0; I < F.Members.size(); ++I)
+		{
+			const double DN = F.Members[I].N - F.N, DE = F.Members[I].E - F.E;
+			Order.push_back({I == Front ? -1.0 : -(DN * CH + DE * SH), I});
+		}
+		std::sort(Order.begin(), Order.end());
+		for (size_t R0 = 0; R0 < Order.size(); ++R0) F.Members[Order[R0].second].Rank = int(R0);
+		for (size_t I = 0; I < F.Members.size(); ++I)
+		{
+			FMember& M = F.Members[I];
+			const int K = M.Rank;
+			if (F.Form == EBirdFormation::Line)
+			{
+				M.SlotA = K * Spacing * Rand(0.9, 1.1);
+				M.SlotB = F.Side * K * 0.15 * Spacing + Rand(-0.2, 0.2) * Span;
+				M.SlotC = Rand(-0.1, 0.1) * Span;
+			}
+			else if (F.Form == EBirdFormation::Vee)
+			{
+				const int Rank = (K + 1) / 2, Arm = K % 2 ? 1 : -1;
+				M.SlotA = Rank * Spacing * 0.8;
+				M.SlotB = Arm * Rank * Spacing * 0.6;
+				M.SlotC = Rand(-0.1, 0.1) * Span;
+			}
+			else
+			{
+				M.SlotA = K == 0 ? 0.0 : Rand(0.0, 2.0 * Spread);
+				M.SlotB = K == 0 ? 0.0 : Rand(-Spread, Spread);
+				M.SlotC = K == 0 ? 0.0 : Rand(-0.3, 0.3) * Spread;
+			}
+			const double DN = M.N - F.N, DE = M.E - F.E;
+			M.OffA = std::max(0.0, -(DN * CH + DE * SH));
+			M.OffB = -DN * SH + DE * CH;
+			M.OffC = M.Up - F.Up;
+			M.bSettling = true;
+			if (M.State == EBirdState::Circling) M.State = EBirdState::Flying;
+		}
+	}
+
 	void FBirdFlocks::StepLeader(FFlock& F, double Dt, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map)
 	{
 		const FWildBird& B = Table.Birds[size_t(F.Bird)];
@@ -1066,7 +1210,13 @@ namespace Sailing
 			F.N += (0.4 * WN + 0.5 * std::cos(ToGoal)) * Dt;
 			F.E += (0.4 * WE + 0.5 * std::sin(ToGoal)) * Dt;
 			const double Ground = Map.TopAt(F.N, F.E);
-			F.Up += (F.TargetUp + Ground - F.Up) * std::min(1.0, 0.2 * Dt);
+			// (spiralling up no faster than a thermal lifts them, 1 to 3 m/s; down as a glide)
+			const double Climb = (F.TargetUp + Ground - F.Up) * std::min(1.0, 0.2 * Dt);
+			F.Up += std::max(-kMaxDescentMs * Dt, std::min(kMaxDescentMs * Dt, Climb));
+			// after a spell they break off together and fly on (not circling forever, Bean Dec 2), maybe to circle again;
+			// over feeding fish they stay while the fish do (StepFeeding sends them on when the boil goes down)
+			if (F.FeedId == 0) F.CircleLeft -= Dt;
+			if (F.CircleLeft <= 0.0 && !F.bLeaving) BreakOff(F, Map, false);
 			return;
 		}
 		const FBirdObservers::FBoat* Player = PlayerBoat(Obs);
@@ -1094,9 +1244,11 @@ namespace Sailing
 		if (B.Style == EBirdStyle::Shearing) Up = P.AltMinM + (P.AltMaxM - P.AltMinM) * std::fabs(std::sin(0.25 * F.Age + double(F.Seed % 11)));
 		if (F.bLanding) Up = 0.0;
 		else Up += GroundUnder(F.N, F.E, F.Heading);
-		// climb fast enough to clear a bank ahead, ease down slowly
+		// climb fast enough to clear a bank ahead, ease down slowly (a glide down, at most kMaxDescentMs)
 		const double Rate = Up > F.Up ? (F.bFlushed ? 0.6 : 0.8) : 0.3;
+		const double WasUp = F.Up;
 		F.Up += (Up - F.Up) * std::min(1.0, Rate * Dt);
+		if (!F.bLanding) F.Up = std::max(F.Up, WasUp - kMaxDescentMs * Dt);
 		if (!F.bLanding) F.Up = std::max(F.Up, Map.TopAt(F.N, F.E) + 0.5);
 		if (ToGoalM < 60.0 && !F.bLanding)
 		{
@@ -1126,6 +1278,7 @@ namespace Sailing
 				if (!F.bLeaving && PS.CircleShare > 0.0 && F.Rng.Uniform01() < PS.CircleShare)
 				{
 					F.bCircling = true;
+					StartCircleSpell(F);
 					F.TargetUp = PS.CircleAltM * F.Rng.Uniform(0.7, 1.3);
 					for (FMember& M : F.Members)
 					{
@@ -1133,6 +1286,7 @@ namespace Sailing
 						M.OffB = F.Rng.Uniform(0.0, kTwoPi);
 						M.OffC = F.Rng.Uniform(-0.2, 0.2) * F.TargetUp;
 						M.State = EBirdState::Circling;
+						M.bSettling = false;
 					}
 				}
 				NewGoal(F, Map, F.Rng.Uniform(800.0, 2500.0));
@@ -1148,12 +1302,106 @@ namespace Sailing
 		}
 	}
 
+	void FBirdFlocks::StepWings(FFlock& F, size_t K, double Dt, double SurfaceUp, double Effort, bool bLift)
+	{
+		const FWildBird& B = Table.Birds[size_t(F.Bird)];
+		const FBirdStyleParams& P = BirdStyleParams(B.Style);
+		FMember& M = F.Members[K];
+		const double Span = B.SizeM * M.Scale;
+		const double Hz = BirdBeatHz(B.Style, Span) * M.HzMul * (1.0 + (kTakeOffRate - 1.0) * Effort);
+		const bool bGlider = P.GlideMaxS > 0.0 && Effort < 0.5;
+		auto Rand = [&]() { return WingRand(F.Seed, K, M.Draws); };
+		auto NewBeats = [&]() { return std::max(1, std::min(int(P.BeatsMax), int(P.BeatsMin + (P.BeatsMax - P.BeatsMin + 1.0) * Rand()))); };
+		// A glide sinks at the bird's speed over its glide ratio, less in ground effect (McCormick's factor on the induced
+		// drag, half the drag at the best glide: brown pelicans skimming the water saved about half their induced drag,
+		// Hainsworth 1988), less for shearwaters riding a breeze over the waves, not at all in rising air. It ends before
+		// the bird is down to Floor over the water, so a bird a metre or two up glides a second or so (Bean Dec 2: birds
+		// just over the water glided too far).
+		const double H = M.Up - SurfaceUp;
+		const double Floor = 0.2 + 0.25 * Span;
+		double Sink = 0.0;
+		if (!bLift && P.GlideRatio > 0.0)
+		{
+			const double X = 16.0 * std::max(0.0, H) / std::max(0.1, Span);
+			const double Ground = X * X / (1.0 + X * X);
+			Sink = P.CruiseMs / P.GlideRatio * (0.5 + 0.5 * Ground);
+			if (B.Style == EBirdStyle::Shearing) Sink *= 1.0 - 0.8 * Smooth(8.0, 22.0, WindKn);
+		}
+		auto StartBout = [&](int Beats)
+		{
+			M.BeatsLeft = M.BoutBeats = std::max(1, Beats);
+			M.BoutAge = F.Age;
+			M.GlideLeft = 0.0;
+			if (M.Amp < 0.05) M.Beat = 0.0;   // from the glide, the first beat starts at the top
+		};
+		// The bird ahead in a line or vee (lines and vees pass the flapping back: each bird takes up the bout of the one
+		// ahead about where it began, a little late or early, with about as many beats).
+		int Ahead = -1;
+		if (bGlider && !F.bCircling && M.Rank > 0 && (F.Form == EBirdFormation::Line || F.Form == EBirdFormation::Vee))
+		{
+			const int Want = F.Form == EBirdFormation::Line ? M.Rank - 1 : (M.Rank <= 2 ? 0 : M.Rank - 2);
+			for (size_t I = 0; I < F.Members.size(); ++I) if (F.Members[I].Rank == Want) { Ahead = int(I); break; }
+		}
+		if (!bGlider)
+		{
+			// steady flappers (and every bird taking off) beat on; any sag is made up
+			if (M.BeatsLeft <= 0) StartBout(P.GlideMaxS > 0.0 ? NewBeats() : 1);
+			M.GlideLeft = 0.0;
+		}
+		else if (M.BeatsLeft <= 0)
+		{
+			M.GlideLeft -= Dt;
+			M.Sag -= Sink * Dt;
+			bool bTookUp = false;
+			if (Ahead >= 0)
+			{
+				const FMember& A = F.Members[size_t(Ahead)];
+				const double Delay = std::max(0.0, (M.OffA - A.OffA) / std::max(1.0, F.Speed)) + M.FollowJit;
+				if (A.BoutAge > M.FollowedAge && F.Age >= A.BoutAge + Delay)
+				{
+					M.FollowedAge = A.BoutAge;
+					StartBout(A.BoutBeats + int(Rand() * 3.0) - 1);
+					M.FollowJit = 0.05 + 0.3 * Rand();
+					bTookUp = true;
+				}
+			}
+			if (!bTookUp && (M.GlideLeft <= 0.0 || (Sink > 0.0 && H <= Floor))) StartBout(NewBeats());
+		}
+		const bool bFlapping = M.BeatsLeft > 0;
+		if (bFlapping && M.Sag < 0.0) M.Sag = std::min(0.0, M.Sag + std::max(0.5, 1.5 * Sink) * Dt);   // flapping climbs back
+		if (bLift) M.Sag = std::min(0.0, M.Sag + 0.5 * Dt);
+		// the beat: its depth eases to the target (no snap into or out of a glide), the clock runs while the wings move
+		const double Target = bFlapping ? std::min(1.0, (P.StrokeAmp + (1.0 - P.StrokeAmp) * Effort) * M.AmpJit) : 0.0;
+		const double Ease = kAmpEasePerBeat * Hz * Dt;
+		M.Amp += std::max(-Ease, std::min(Ease, Target - M.Amp));
+		if (bFlapping || M.Amp > 1e-3)
+		{
+			M.Beat += Hz * M.BeatJit * Dt;
+			while (M.Beat >= 1.0)
+			{
+				M.Beat -= 1.0;
+				M.BeatJit = 0.96 + 0.08 * Rand();
+				M.AmpJit = 0.92 + 0.16 * Rand();
+				if (!bGlider || M.BeatsLeft <= 0 || --M.BeatsLeft > 0) continue;
+				// the bout is done: a glide, as long as the height allows (else another bout)
+				double G = P.GlideMinS + (P.GlideMaxS - P.GlideMinS) * Rand();
+				if (bLift) G *= kLiftGlide;
+				if (Ahead >= 0) G *= kLineGlide;
+				if (Sink > 0.0) G = std::min(G, (H - Floor - 0.2) / Sink);
+				if (G < 0.4) M.BeatsLeft = NewBeats();
+				else M.GlideLeft = G;
+			}
+		}
+		M.Phase = StrokePhase(M.Beat, kDownShareCruise + (kDownShareEffort - kDownShareCruise) * Effort);
+	}
+
 	void FBirdFlocks::StepMembers(FFlock& F, double Dt, const FWildlifeHabitatMap& Map)
 	{
 		const FWildBird& B = Table.Birds[size_t(F.Bird)];
 		const FBirdStyleParams& P = BirdStyleParams(B.Style);
-		const double Cycle = P.FlapSeconds + P.GlideSeconds;
 		const double Span = B.SizeM;
+		// circling high, they ride rising air (thermals): long glides, no sag
+		const bool bLift = (F.bCircling && F.TargetUp >= kLiftCircleUpM) || P.GlideRatio <= 0.0;
 		// Where the track was a given distance behind the leader (the newest point is the leader's last). The arc length to
 		// each point back is measured once a flock (PathCum[J]: to the J-th point back, 0 the leader), then each bird finds
 		// its segment by bisection: walking the track per bird was most of the update in big flocks.
@@ -1216,11 +1464,27 @@ namespace Sailing
 			}
 			else
 			{
+				if (M.bSettling && Dt > 0.0)
+				{
+					// from where it was circling into its slot in the formation, over about 15 s
+					const double Rate = std::min(1.0, Dt / 15.0), MaxStep = 0.25 * P.CruiseMs * Dt;
+					auto Ease = [&](double& X, double To) { X += std::max(-MaxStep, std::min(MaxStep, (To - X) * Rate + (To > X ? 0.02 : -0.02) * Dt)); };
+					Ease(M.OffA, M.SlotA);
+					Ease(M.OffB, M.SlotB);
+					Ease(M.OffC, M.SlotC);
+					if (std::fabs(M.OffA - M.SlotA) + std::fabs(M.OffB - M.SlotB) + std::fabs(M.OffC - M.SlotC) < 0.3)
+					{
+						M.OffA = M.SlotA; M.OffB = M.SlotB; M.OffC = M.SlotC;
+						M.bSettling = false;
+					}
+				}
 				Back(std::max(0.0, M.OffA), TN, TE, TU, TH);
 				TN += -M.OffB * std::sin(TH);   // to the right of the track for positive OffB (east of north)
 				TE += M.OffB * std::cos(TH);
 				TU = std::max(F.bLanding ? 0.0 : 0.6, TU + M.OffC);
 			}
+			// a glide costs height (StepWings), made up flapping
+			if (!F.bResting && !F.bLanding) TU += M.Sag;
 			// flying, a slot never takes a bird into the ground or the trees
 			if (!F.bResting && !F.bLanding) TU = std::max(TU, Map.TopAt(TN, TE) + 0.6);
 			if (Dt <= 0.0)
@@ -1246,9 +1510,15 @@ namespace Sailing
 				M.Up += std::min(2.0, 0.8 * T) * Dt;
 				M.Up += (TU - M.Up) * std::min(1.0, Join * 1.0 * Dt);
 				M.Heading = WrapPi(M.Heading + WrapPi(std::atan2(M.E - OldE, M.N - OldN) - M.Heading) * std::min(1.0, 3.0 * Dt));
-				if (T > 4.0) M.State = EBirdState::Flying;
-				M.Phase = std::fmod(M.Phase + P.BeatHz * 1.3 * Dt, 1.0);
-				M.CycleT = 0.0;
+				M.Sag = 0.0;
+				StepWings(F, K, Dt, Map.TopAt(M.N, M.E), 1.0 - Smooth(2.5, 4.0, T), false);
+				if (T > 4.0)
+				{
+					// up and away: from here each bird flaps and glides on its own (no two in step from the same take-off)
+					M.State = EBirdState::Flying;
+					M.BeatsLeft = M.BoutBeats = std::max(1, int(P.BeatsMin + (P.BeatsMax - P.BeatsMin + 1.0) * WingRand(F.Seed, K, M.Draws)));
+					M.BoutAge = F.Age;
+				}
 				bAllLanded = false;
 				continue;
 			}
@@ -1260,7 +1530,9 @@ namespace Sailing
 				M.N += (TN - M.N) * std::min(1.0, 2.0 * Dt) * (1.0 - Close) + std::cos(M.Heading) * P.CruiseMs * (1.0 - Close) * 0.4 * Dt;
 				M.E += (TE - M.E) * std::min(1.0, 2.0 * Dt) * (1.0 - Close) + std::sin(M.Heading) * P.CruiseMs * (1.0 - Close) * 0.4 * Dt;
 				M.Up = std::max(0.0, M.Up - std::max(0.5, M.Up) * Smooth(0.0, 1.0, T) * Dt);
-				M.Phase = std::fmod(M.Phase + P.BeatHz * Dt, 1.0);
+				M.Sag = 0.0;
+				if (M.BeatsLeft <= 0) M.BeatsLeft = M.BoutBeats = 1;
+				StepWings(F, K, Dt, Map.TopAt(M.N, M.E), 0.6, false);   // a few deep beats to stop
 				if (T > 3.0 && M.Up <= 0.05)
 				{
 					M.Up = 0.0;
@@ -1272,6 +1544,9 @@ namespace Sailing
 			}
 			if (M.State == EBirdState::OnWater || M.State == EBirdState::Standing)
 			{
+				M.Amp = 0.0;
+				M.BeatsLeft = 0;
+				M.Sag = 0.0;
 				if (F.bResting)
 				{
 					M.N += (TN - M.N) * std::min(1.0, 0.2 * Dt);
@@ -1289,6 +1564,8 @@ namespace Sailing
 				const double T = M.StateT;
 				M.Up = std::max(0.0, M.DiveFromUp * (1.0 - T * T / 0.8));
 				M.Pitch = -1.2;
+				M.Amp = 0.0;
+				M.BeatsLeft = 0;
 				if (M.Up <= 0.0)
 				{
 					NewSplashes.push_back({M.N, M.E, float(Span), true});
@@ -1305,9 +1582,11 @@ namespace Sailing
 			// a plunging bird surfaces and climbs back to its circle
 			// over feeding fish (Phase 2) pelicans plunge, gulls and shearwaters dip, terns dive three times as often
 			const bool bOverFish = F.FeedId != 0;
-			// (only over water: before Phase 2 drew the splashes, terns circling a shore dove into the ground, wildlife-check)
+			// (only over water: before Phase 2 drew the splashes, terns circling a shore dove into the ground, wildlife-check;
+			// and only where the whole cell is water, its top 0 on the 12.5 m samples: by the dam a cell's centre can be
+			// water with a bank inside it)
 			if (F.bCircling && (B.Style == EBirdStyle::HoverPlunge || bOverFish) && M.State == EBirdState::Circling && M.Up > 4.0 &&
-				F.Rng.Uniform01() < Dt / (bOverFish ? 8.0 : 25.0) && Map.HeightAt(M.N, M.E) < -0.5)
+				F.Rng.Uniform01() < Dt / (bOverFish ? 8.0 : 25.0) && Map.HeightAt(M.N, M.E) < -0.5 && Map.TopAt(M.N, M.E) <= 0.0)
 			{
 				M.State = EBirdState::Diving;
 				M.StateT = 0.0;
@@ -1341,11 +1620,13 @@ namespace Sailing
 			M.Bank += (std::max(-0.9, std::min(0.9, Bank)) - M.Bank) * std::min(1.0, 4.0 * Dt);
 			if (B.Style == EBirdStyle::Shearing) M.Bank = 0.8 * std::sin(0.25 * F.Age + double(F.Seed % 11) + 0.3 * double(K));
 			M.Pitch = 0.0;
-			// a burst of beats, then a glide
-			M.CycleT = Cycle > 0.0 ? std::fmod(M.CycleT + Dt, Cycle) : 0.0;
-			const bool bFlap = P.GlideSeconds <= 0.0 || M.CycleT < P.FlapSeconds;
-			M.State = F.bCircling ? EBirdState::Circling : (bFlap ? EBirdState::Flying : EBirdState::Gliding);
-			if (bFlap) M.Phase = std::fmod(M.Phase + P.BeatHz * Dt, 1.0);
+			// bouts of beats, then glides as far as the height allows
+			{
+				// (a thermal lifts them only once they are up in it: lower down they flap and glide their way up)
+				const double Surface = Map.TopAt(M.N, M.E);
+				if (Dt > 0.0) StepWings(F, K, Dt, Surface, 0.0, bLift && (P.GlideRatio <= 0.0 || M.Up - Surface >= kLiftFromM));
+			}
+			M.State = F.bCircling ? EBirdState::Circling : (M.BeatsLeft > 0 ? EBirdState::Flying : EBirdState::Gliding);
 			// and never through a bank it is climbing over
 			if (!F.bLanding) M.Up = std::max(M.Up, Map.TopAt(M.N, M.E) + 0.4);
 		}
@@ -1496,11 +1777,12 @@ namespace Sailing
 				Self.Boats.push_back(From);
 				if (CheckFlush(F, Self, Map, true)) --St.Flushes;   // not a boat's doing
 			}
-			F.bCircling = false;
 			const double Out = std::atan2(F.E - Obs.CamEast, F.N - Obs.CamNorth);
 			F.GoalN = Obs.CamNorth + (FarM + 800.0) * std::cos(Out);
 			F.GoalE = Obs.CamEast + (FarM + 800.0) * std::sin(Out);
 			F.bLanding = false;
+			// circlers leave together, falling in behind the bird out in front
+			if (F.bCircling) BreakOff(F, Map, true);
 			for (FMember& M : F.Members) if (M.State == EBirdState::Circling) M.State = EBirdState::Flying;
 		}
 		// Phase 2: fish feeding at the surface pull passing gulls, terns, pelicans and shearwaters in
@@ -1539,7 +1821,6 @@ namespace Sailing
 			FFlock& F = Flocks[FI];
 			F.bDrawn = false;
 			const FWildBird& B = Table.Birds[size_t(F.Bird)];
-			const FBirdStyleParams& P = BirdStyleParams(B.Style);
 			for (size_t MI = 0; MI < F.Members.size(); ++MI)
 			{
 				const FMember& M = F.Members[MI];
@@ -1556,10 +1837,7 @@ namespace Sailing
 				D.PitchRad = float(M.Pitch);
 				D.BankRad = float(M.Bank);
 				D.WingPhase = float(M.Phase);
-				const bool bBeat = M.State == EBirdState::Flying || M.State == EBirdState::TakingOff ||
-					M.State == EBirdState::Landing || (M.State == EBirdState::Circling && (P.GlideSeconds <= 0.0 ||
-					std::fmod(M.CycleT, std::max(0.01, P.FlapSeconds + P.GlideSeconds)) < P.FlapSeconds));
-				D.WingAmp = bDown ? 0.0f : (bBeat ? 1.0f : 0.0f);
+				D.WingAmp = bDown ? 0.0f : float(M.Amp);
 				D.Fold = (bDown || M.State == EBirdState::Diving) ? 1.0f : 0.0f;
 				D.Fade = float(F.Fade);
 				D.SizeM = float(B.SizeM * M.Scale);
