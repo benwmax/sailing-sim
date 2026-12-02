@@ -1,0 +1,20 @@
+[2026.12.02-05.19.06:540][808]LogSailing: Demo: shallow water ahead at -2070 N -736 E (t 1602 s), bearing away to TWA 150
+[2026.12.02-05.23.46:938][310]LogSailing: Demo: shallow water ahead at -2125 N -516 E (t 1882 s), bearing away to TWA 150
+[2026.12.02-05.28.45:333][174]LogSailing: Demo: shallow water ahead at -2187 N -397 E (t 2180 s), bearing away to TWA 150
+[2026.12.02-05.33.31:856][492]LogSailing: Demo: shallow water ahead at -2200 N -274 E (t 2467 s), bearing away to TWA 150
+[2026.12.02-05.38.45:880][267]LogSailing: Demo: shallow water ahead at -2252 N -57 E (t 2781 s), bearing away to TWA 150
+[2026.12.02-05.44.09:850][399]LogSailing: Demo: shallow water ahead at -2332 N 171 E (t 3105 s), bearing away to TWA -150
+[2026.12.02-05.48.07:884][547]LogSailing: Demo: shallow water ahead at -2291 N 37 E (t 3343 s), bearing away to TWA -150
+[2026.12.02-05.52.43:429][813]LogSailing: Demo: shallow water ahead at -2267 N -156 E (t 3619 s), bearing away to TWA 150
+[2026.12.02-05.57.21:785][376]LogSailing: Demo: shallow water ahead at -2305 N 18 E (t 3897 s), bearing away to TWA -150
+[2026.12.02-06.00.56:520][161]LogSailing: Demo: shallow water ahead at -2180 N -189 E (t 4112 s), bearing away to TWA -150
+[2026.12.02-06.06.43:873][179]LogSailing: Demo: shallow water ahead at -2227 N -324 E (t 4459 s), bearing away to TWA 150
+[2026.12.02-06.11.33:487][479]LogSailing: Demo: shallow water ahead at -2254 N -108 E (t 4749 s), bearing away to TWA 150
+[2026.12.02-06.15.45:626][513]LogSailing: Demo: shallow water ahead at -2230 N -18 E (t 5001 s), bearing away to TWA -150
+[2026.12.02-06.20.58:545][215]LogSailing: Demo: shallow water ahead at -2235 N -153 E (t 5314 s), bearing away to TWA 150
+[2026.12.02-06.25.30:851][337]LogSailing: Demo: shallow water ahead at -2278 N 3 E (t 5586 s), bearing away to TWA 150
+[2026.12.02-06.30.31:733][886]LogSailing: Demo: shallow water ahead at -2338 N 135 E (t 5887 s), bearing away to TWA -150
+[2026.12.02-06.34.20:645][225]LogSailing: Demo: shallow water ahead at -2298 N -58 E (t 6116 s), bearing away to TWA 150
+[2026.12.02-06.39.48:936][220]LogSailing: Demo: shallow water ahead at -2343 N 196 E (t 6444 s), bearing away to TWA 150
+[2026.12.02-06.45.09:105][341]LogSailing: Demo: shallow water ahead at -2374 N 350 E (t 6764 s), bearing away to TWA 150
+[2026.12.02-06.50.09:176][ 69]LogSailing: Demo: shallow water ahead at -2400 N 477 E (t 7064 s), bearing away to TWA -150
