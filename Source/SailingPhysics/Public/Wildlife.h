@@ -244,6 +244,15 @@ namespace Sailing
 		                             // renderer keeps a bird on one instance by it, so the instance's motion is the bird's
 	};
 
+	/** A bird on the water as drawn (Bean Dec 2: "birds on the water do not bob but they should a bit"): up and down with the
+	 *  waves and tilted with them (a bird is small against them), paddling a little round its place and turning a little either
+	 *  way, each bird on its own time. WaveH is the surface over the still level at the bird, SlopeN and SlopeE its rise per
+	 *  metre north and east, TimeS the clock. Birds landing, diving or taking off ride the surface over their last 1.5 m;
+	 *  birds in the air and standing on the bank are left as they are. */
+	SAILINGPHYSICS_API void FloatOnWater(FBirdDraw& D, double WaveH, double SlopeN, double SlopeE, double TimeS);
+	/** How much of the water's motion FloatOnWater gives a bird in this state at this height, 0..1. */
+	SAILINGPHYSICS_API double WaterRide(EBirdState State, double Up);
+
 	/** A plunge or a landing on the water, for splashes (Phase 2 draws them). */
 	struct FBirdSplash { double North = 0.0, East = 0.0; float SizeM = 1.0f; bool bPlunge = false; };
 

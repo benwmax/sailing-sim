@@ -438,8 +438,21 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 	DrawnInView = 0;
 	NearestInView.Reset();
 	const double SizeScale = DebugSize > 0.0 ? DebugSize : 1.0;
-	for (const Sailing::FBirdDraw& D : Draw)
+	// Birds on the water ride the waves as drawn and paddle a little (Sailing::FloatOnWater, Bean Dec 2); the waves only
+	// within 600 m (past it their heave is under a pixel), easing out from 300 m so no bird jumps.
+	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	const double SeaTime = GM ? GM->GetRenderTime() : 0.0;   // the sea as drawn (as the buoys)
+	const double ClockTime = GM ? GM->GetSimTime() : 0.0;    // held in photo mode, as the birds
+	for (const Sailing::FBirdDraw& Src : Draw)
 	{
+		Sailing::FBirdDraw D = Src;
+		if (GM && Sailing::WaterRide(D.State, D.Up) > 0.0)
+		{
+			double H = 0.0, Vz = 0.0, SlopeN = 0.0, SlopeE = 0.0;
+			const double Reach = 1.0 - FMath::SmoothStep(300.0, 600.0, double(D.DistanceM));
+			if (Reach > 0.0) GM->GetWaves().Sample(D.North, D.East, SeaTime, H, Vz, SlopeN, SlopeE);
+			Sailing::FloatOnWater(D, Reach * H, Reach * SlopeN, Reach * SlopeE, ClockTime);
+		}
 		const Sailing::FBirdLook& L = Looks.IsValidIndex(D.Bird) ? Looks[D.Bird] : Sailing::FBirdLook();
 		const FVector At(D.North * 100.0, D.East * 100.0, D.Up * 100.0);
 		// Far birds drawn bigger than life by the screen's coarse pixels (Sailing::BirdSeenScale; none close by), so a gull

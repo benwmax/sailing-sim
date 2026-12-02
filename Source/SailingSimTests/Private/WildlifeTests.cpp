@@ -802,4 +802,62 @@ bool FSailingWildlifeCircleBreakOffTest::RunTest(const FString&)
 	return true;
 }
 
+// Birds on the water ride the waves and paddle a little (Bean Dec 2: "birds on the water do not bob but they should a
+// bit. they look fixed in place"): up and down with the surface, tilted with its slope, each bird moving on its own time
+// and never far from its place; birds in the air are left alone, landing birds ride it over their last metre and a half.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWildlifeFloatOnWaterTest, "SailingSim.Wildlife.FloatOnWater", WildlifeTestsLocal::Flags)
+bool FSailingWildlifeFloatOnWaterTest::RunTest(const FString&)
+{
+	FBirdDraw Sit;
+	Sit.State = EBirdState::OnWater;
+	Sit.SizeM = 0.7f;
+	Sit.North = 100.0; Sit.East = 200.0; Sit.Up = 0.0;
+	Sit.HeadingRad = 0.0f;
+	Sit.Key = (uint64(17) << 8) | 3u;
+	{
+		FBirdDraw D = Sit;
+		FloatOnWater(D, 0.3, 0.0, 0.0, 12.0);
+		TestTrue(FString::Printf(TEXT("on a 0.3 m crest it sits on the crest (%.3f m)"), D.Up), FMath::Abs(D.Up - 0.3) < 0.02);
+		FBirdDraw Ahead = Sit, Right = Sit;
+		FloatOnWater(Ahead, 0.0, 0.2, 0.0, 0.0);   // the surface rising to the north, the way it faces (near enough)
+		FloatOnWater(Right, 0.0, 0.0, 0.2, 0.0);   // rising to the east, its right
+		TestTrue(FString::Printf(TEXT("rising ahead: nose up (%.1f deg)"), FMath::RadiansToDegrees(Ahead.PitchRad)), Ahead.PitchRad > 0.08f);
+		TestTrue(FString::Printf(TEXT("rising to its right: right wing up (bank %.1f deg)"), FMath::RadiansToDegrees(Right.BankRad)), Right.BankRad < -0.08f);
+	}
+	{
+		FBirdDraw Fly = Sit;
+		Fly.State = EBirdState::Flying;
+		Fly.Up = 0.5;
+		FloatOnWater(Fly, 0.3, 0.2, 0.2, 5.0);
+		TestTrue(TEXT("a bird in the air is left alone"), Fly.Up == 0.5 && Fly.North == Sit.North && Fly.PitchRad == 0.0f && Fly.BankRad == 0.0f);
+		FBirdDraw Land = Sit;
+		Land.State = EBirdState::Landing;
+		Land.Up = 0.75;
+		FloatOnWater(Land, 0.3, 0.0, 0.0, 5.0);
+		TestTrue(FString::Printf(TEXT("a bird landing 0.75 m up rides half of it (%.3f m)"), Land.Up), FMath::Abs(Land.Up - 0.9) < 1e-6);
+	}
+	// over two minutes on flat water: it moves, a little, and not in step with the bird beside it
+	double MinN = 1e9, MaxN = -1e9, MinH = 1e9, MaxH = -1e9, MinUp = 1e9, MaxUp = -1e9, Apart = 0.0;
+	FBirdDraw Other = Sit;
+	Other.Key = (uint64(17) << 8) | 4u;
+	for (int32 K = 0; K <= 1200; ++K)
+	{
+		const double T = 100.0 + 0.1 * K;
+		FBirdDraw A = Sit, B = Other;
+		FloatOnWater(A, 0.0, 0.0, 0.0, T);
+		FloatOnWater(B, 0.0, 0.0, 0.0, T);
+		MinN = FMath::Min(MinN, A.North); MaxN = FMath::Max(MaxN, A.North);
+		MinH = FMath::Min(MinH, double(A.HeadingRad)); MaxH = FMath::Max(MaxH, double(A.HeadingRad));
+		MinUp = FMath::Min(MinUp, A.Up); MaxUp = FMath::Max(MaxUp, A.Up);
+		Apart = FMath::Max(Apart, FMath::Abs((A.North - Sit.North) - (B.North - Other.North)) + FMath::Abs(double(A.HeadingRad - B.HeadingRad)));
+	}
+	TestTrue(FString::Printf(TEXT("it paddles round its place (%.2f m), never far (a quarter of its span each way)"), MaxN - MinN),
+		MaxN - MinN > 0.1 * Sit.SizeM && MaxN - MinN <= 0.5 * Sit.SizeM + 1e-9);
+	TestTrue(FString::Printf(TEXT("and turns a little either way (%.0f deg)"), FMath::RadiansToDegrees(MaxH - MinH)),
+		MaxH - MinH > FMath::DegreesToRadians(10.0) && MaxH - MinH < FMath::DegreesToRadians(32.0));
+	TestTrue(FString::Printf(TEXT("a small bob of its own (%.1f cm)"), 100.0 * (MaxUp - MinUp)), MaxUp - MinUp > 0.005 && MaxUp - MinUp < 0.05);
+	TestTrue(FString::Printf(TEXT("not in step with its neighbour (%.2f)"), Apart), Apart > 0.1);
+	return true;
+}
+
 #endif

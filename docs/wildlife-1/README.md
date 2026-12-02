@@ -119,6 +119,15 @@ at Ray Hubbard (a stand-in round lake, a boat at 2 m/s, every bird drawn), befor
   cormorants' beats drifting apart, gulls' bouts varying), `SailingSim.Wildlife.CircleBreakOff` (no spell past its
   style's longest, break-offs, 46 of 47 flocks on one heading 25 s after breaking off). `scripts/wildlife-check.sh all`
   passes, update time unchanged.
+- **Riding the water** (Bean, Dec 2: "birds on the water do not bob but they should a bit. they look fixed in place").
+  Sitting birds were drawn at the still water level, flat, each on its slot. Now `Sailing::FloatOnWater` (called by
+  `AWildlifeActor::DrawBirds`, so the flocks' logic is unchanged) puts each one on the waves as drawn: up and down with
+  the surface (`FWaveField::Sample` at the render time, as the buoys), pitched and rolled with 0.8 of its slope along and
+  across the bird; the waves only within 600 m, easing out from 300 m (past that the heave is under a pixel). Each bird
+  also paddles on its own time from its key: a slow drift round its place (a quarter of its span, 25 to 45 s round), a turn
+  of up to 14 deg either way (10 to 18 s) and a 1 to 2 cm bob (1.4 to 2.2 s), so on glassy water too no two sit still
+  together. Landing, diving and taking-off birds ride the surface over their last 1.5 m (`WaterRide`), so nothing jumps
+  as they touch down or lift. Standing herons are left on the bank. Test: `SailingSim.Wildlife.FloatOnWater`.
 
 ## Running it
 

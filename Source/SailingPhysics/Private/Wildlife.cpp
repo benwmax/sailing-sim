@@ -384,6 +384,47 @@ namespace Sailing
 		return L;
 	}
 
+	double WaterRide(EBirdState State, double Up)
+	{
+		switch (State)
+		{
+		case EBirdState::OnWater: return 1.0;
+		case EBirdState::Landing:
+		case EBirdState::TakingOff:
+		case EBirdState::Diving: return Clamp01(1.0 - std::fabs(Up) / 1.5);
+		default: return 0.0;
+		}
+	}
+
+	void FloatOnWater(FBirdDraw& D, double WaveH, double SlopeN, double SlopeE, double TimeS)
+	{
+		const double W = WaterRide(D.State, D.Up);
+		if (W <= 0.0) return;
+		// each bird its own periods and phases, from its key (the same bird keeps them while it lives)
+		const uint64_t Seed = HashCombine(D.Key, 0xB0B1ull);
+		auto U = [Seed](uint64_t K) { return double(HashCombine(Seed, K) >> 11) * (1.0 / 9007199254740992.0); };
+		const double Size = std::max(0.3, double(D.SizeM));
+		if (D.State == EBirdState::OnWater)
+		{
+			// paddling: a slow drift round its place (a quarter of its span, half a minute or so round) and a turn either
+			// way of up to 14 deg (a raft faces the wind, each bird a little off it), and a small bob from its strokes
+			const double Drift = kTwoPi * (TimeS / (25.0 + 20.0 * U(1)) + U(2));
+			const double R = 0.25 * Size;
+			D.North += R * std::cos(Drift);
+			D.East += R * 0.6 * std::sin(Drift);
+			D.HeadingRad = float(D.HeadingRad + 0.25 * std::sin(kTwoPi * (TimeS / (10.0 + 8.0 * U(3)) + U(4))));
+			D.Up += 0.012 * Size * std::sin(kTwoPi * (TimeS / (1.4 + 0.8 * U(5)) + U(6)));
+		}
+		// on the waves: heave with the surface, pitch and roll with its slope along and across the bird (most of it: a
+		// bird rides a little flatter than the face it sits on)
+		D.Up += W * WaveH;
+		const double CH = std::cos(D.HeadingRad), SH = std::sin(D.HeadingRad);
+		const double Along = SlopeN * CH + SlopeE * SH;        // rising ahead: nose up
+		const double Across = -SlopeN * SH + SlopeE * CH;      // rising to its right: right wing up (bank is right wing down)
+		D.PitchRad = float(D.PitchRad + W * 0.8 * std::atan(Along));
+		D.BankRad = float(D.BankRad - W * 0.8 * std::atan(Across));
+	}
+
 	double BirdSeenScale(double DistanceM, double PixelAngleRad)
 	{
 		// (Drawn size goes as the scale over the distance: the ramp below is gentle enough that it still grows as a bird nears.)
