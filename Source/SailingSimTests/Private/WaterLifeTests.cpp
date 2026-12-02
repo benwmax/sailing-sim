@@ -295,10 +295,10 @@ bool FSailingWaterLifeReactionsTest::RunTest(const FString&)
 			double TN = 0.0, TE = 0.0;
 			if (Target == TargetBoil)
 			{
-				for (const FFeedingSpot& S : W.Feeds())
+				if (!W.Feeds().empty())
 				{
+					const FFeedingSpot& S = W.Feeds().front();
 					TN = S.North; TE = S.East; bFound = true;
-					break;
 				}
 			}
 			else
