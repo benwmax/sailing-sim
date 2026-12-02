@@ -1,0 +1,8 @@
+2026-12-01 18:09:11 tips: main 13645790 (brief 13645790), #863 cf96e0c8, #864 fd949f58
+2026-12-01 18:09:17 863 worktree D:\dev\ss-fix-wt\pr863-b6c6674b at cf96e0c8; crew junction True; D: 649 GB free
+2026-12-01 18:09:20 863 merged 136457900: HEAD 678040ad parents cf96e0c8d 136457900
+2026-12-01 18:11:13 863 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 18:24:18 863 SailingSim.Visual : 113 tests, succeeded 110, with warnings 3, failed 0, not run 0; 13 min
+2026-12-01 18:24:55 863 SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-01 18:43:00 863 SailingSim.Fleet : 19 tests, succeeded 10, with warnings 9, failed 0, not run 0; 18 min
+2026-12-01 18:55:40 863 DONE
