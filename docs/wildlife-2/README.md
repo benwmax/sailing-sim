@@ -57,6 +57,38 @@ still shows through it, mostly by its birds.
 Fixed on the way: terns and ospreys circling over a shore dove into the dry ground (wildlife-check found 448 of 860
 splashes ashore at Clear Lake in October once they were counted). A plunge now needs water under the bird.
 
+## Birds by the day, the season and the weather (2c)
+
+Bean, Dec 2: "do animal behaviors change seasonally and with storms? and time of day". The counts already did (each
+bird's months, its activity by the sun, rain and wind, soaring only in thermals). Now what the birds do changes too:
+
+- **Roost flights at dawn and dusk** (`RoostCommuteAt`, `CommutesToRoost`). From about an hour before sunset into dusk
+  most new flocks of cormorants, pelicans, gulls, herons, egrets and terns are on their way to the roost; from first
+  light to an hour after sunrise, out from it. Each bird's roost lies one way in a world (`RoostBearingOf`: a place, the
+  same every day). They cross the band in lines and vees at 8 to 90 m, bigger than by day (up to twice), and half the
+  gulls' evening flights come down on the water on their way and stay the night as a raft. Lone hunters (ospreys) and
+  dusk feeders (skimmers) don't commute; swallows, soarers, shearwaters and rafting ducks stay where they are.
+- **Shelter ahead of a storm** (`StormWarning`, `SeekShelter`; the game passes the gust front's distance, speed and
+  heading in `FWildlifeConditions`). The warning rises from 20 minutes before the front to full at 5 minutes and eases
+  off as its rain goes by (gone 6 km behind it). The anvil ends the thermals half an hour ahead: soaring birds go first.
+  Each flying flock turns for the nearest shore or harbour the way the front travels at its own moment, low and fast,
+  and drops into cover there; fewer arrive. Swallows come out low just ahead of the front (insects brought down by the
+  outflow) and go once it is through. Rafts on the water and herons on the bank sit it out. Migrants fly on.
+- **Migrant passes in spring and fall** (`MigrationPassage`, `MigrationBearing`). In a bird's first and last months
+  (weight 0.5 or more beside a month of 0.2 or less) big flocks pass high over, north from February to June, south from
+  July to January, on the day's own heading within 35 deg: pelicans at 150 to 450 m (half kettle up in a thermal first
+  on a sunny day in light wind, then glide off in a line), cormorants and ducks in vees, gulls loose. About 1.5 an hour
+  a bird by day (`MigrantPassesPerHour`, by the month's weight), over the expected flocks and numbered apart
+  (`MigrantFlockIds`) so the rest come and go as before. A sky-only bird (Franklin's gulls) is all passage.
+- The trips' random numbers are hashes of the flock's seed (`TripRand`) and births' of the run's and the frame's, so a
+  flock that makes no trip is laid exactly as before, and noon in a month with no passage is unchanged.
+- Tests (`WildlifeTests.cpp`): `SailingSim.Wildlife.RoostFlights` (94% of airborne cormorants within 45 deg of the roost
+  at dusk, 93% the other way at dawn, 32% at noon; 67 gull flocks down on the water on their way),
+  `.StormShelter` (gulls in the air 621 to 21 in the front's last 3 minutes; soarers gone; swallows 705 to 1,020; ducks
+  on the water 456 to 188 as fewer arrive; every bird back to its expected flocks after), `.MigrantPasses` (April north,
+  October south, every pelican pass over 60 m and on the heading, kettles, none in July). Over six more seeds each the
+  same checks pass. `scripts/wildlife-check.sh all` passes on all five worlds.
+
 ## Running it
 
 - `scripts/wildlife-check.sh` now runs water life beside the birds (`--no-water` leaves it out) and fails a run whose

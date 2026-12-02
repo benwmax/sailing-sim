@@ -310,6 +310,14 @@ Sailing::FWildlifeConditions AWildlifeActor::Conditions(const FVector& CameraMap
 	GM->GetWind().ReadableAt(N, E, GM->GetSimTime(), From, Factor);
 	C.WindKn = GM->GetWind().MeanSpeedAtHeight(10.0) * Factor * WildlifeActorLocal::kKnotsPerMs;
 	C.WindFromDeg = FMath::RadiansToDegrees(From);
+	// Phase 2c: a storm's gust front on its way sends the birds to shelter (FBirdFlocks: StormWarning)
+	const Sailing::FGustFront& Front = GM->GetWind().GetFront();
+	if (Front.bActive)
+	{
+		C.FrontAheadM = Front.DistanceAhead(N, E, GM->GetSimTime());
+		C.FrontSpeedMs = Front.SpeedMs;
+		C.FrontMoveDeg = Front.MoveDegrees;
+	}
 	return C;
 }
 

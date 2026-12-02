@@ -180,9 +180,32 @@ namespace Sailing
 		double RainMmH = 0.0;        // at the camera
 		double WindKn = 8.0;         // mean wind at the camera
 		double WindFromDeg = 180.0;  // true direction the wind comes from (north = 0, clockwise)
+		// A storm's gust front (W5b, FGustFront) seen from the camera: how far it still has to come (m; negative once it has
+		// passed, 1e9 none), how fast it comes and the way it travels (north = 0, clockwise)
+		double FrontAheadM = 1e9;
+		double FrontSpeedMs = 12.0;
+		double FrontMoveDeg = 90.0;
 	};
-	/** Rain, or wind over about 20 kn, thins the birds out; soaring needs sun and light wind. 0..1. */
+	/** Rain, or wind over about 20 kn, thins the birds out; soaring needs sun and light wind; a storm on its way sends most
+	 *  birds to shelter, ends the thermals well ahead of it and brings the swallows out low just ahead of it. 0..2. */
 	SAILINGPHYSICS_API double WeatherFactor(EBirdStyle Style, const FWildlifeConditions& C);
+
+	// Phase 2c (docs/wildlife-2/, Bean Dec 2: "do animal behaviors change seasonally and with storms? and time of day"):
+	// the day's flights to and from the roosts, shelter ahead of a storm, and migrants passing high.
+	/** The commute between roost and feeding grounds: positive toward the roost in the evening (from about an hour before
+	 *  sunset into dusk), negative out from it in the morning (from dawn to about an hour after sunrise), 0 otherwise; -1..1. */
+	SAILINGPHYSICS_API double RoostCommuteAt(double LocalHour, double SunElevationDeg);
+	/** Whether a bird flies to a roost at dusk and out at dawn in lines and skeins: cormorants and shags, pelicans, gulls,
+	 *  herons and egrets, terns (not birds that feed at dusk, lone hunters like ospreys, soaring birds, swallows, shearwaters
+	 *  or rafting ducks). */
+	SAILINGPHYSICS_API bool CommutesToRoost(const FWildBird& B);
+	/** How near a storm's gust front is for the birds, 0..1: rising from 20 minutes off to 1 at 5 minutes off, and easing
+	 *  back as its rain core moves on (gone 6 km behind the front). 0 without a front. */
+	SAILINGPHYSICS_API double StormWarning(const FWildlifeConditions& C);
+	/** A bird's passage this month: 1 northbound (spring, February to June), -1 southbound (fall, July to January), 0 not
+	 *  passing. A bird passes in the first and last months of its season (weight 0.5 and up next to a month of 0.2 or less),
+	 *  and a sky-only bird (Franklin's gulls) in every month it is here. */
+	SAILINGPHYSICS_API int MigrationPassage(const FWildBird& B, int Month);
 
 	/** What the habitat map asks the world: callbacks so the game passes its terrain and the tools a stand-in. */
 	struct FWildlifeWorld
@@ -356,12 +379,24 @@ namespace Sailing
 			int Feeding = 0;                  // flocks circling a feeding spot now
 			int FeedJoins = 0;                // flocks that went to one
 			int BreakOffs = 0;                // circling flocks that broke off together and flew on (not counting leaving)
+			int RoostFlights = 0;             // flocks that came by on their way to or from the roost (Phase 2c)
+			int ShelterTurns = 0;             // flocks that turned for shelter ahead of a storm front
+			int MigrantPasses = 0;            // migrant flocks that passed high over
 			int Far = 0, Mid = 0, Near = 0;   // drawn: quads, and bodies by the budget they used
 			int InView = 0;                   // drawn birds inside the view (all of them without one)
 		};
 		const FStats& Stats() const { return St; }
 		int FlockCountOf(int BirdIndex) const;
 		int BirdCountOf(int BirdIndex) const;
+		/** Phase 2c: the way a table bird's roost lies from here (rad, north = 0, clockwise): evening flights head this way,
+		 *  morning ones the other. The same every day in a world (a roost is a place). */
+		double RoostBearingOf(int BirdIndex) const;
+		/** Phase 2c: the heading this month's migrants take (rad): north in spring, south in fall, the day's own drift. */
+		double MigrationBearing(int Passage, int Month) const;
+		/** Extra migrant passes an hour (a bird of month weight 1 by day, in its passage months), past the expected flocks. */
+		static constexpr double MigrantPassesPerHour = 1.5;
+		/** Migrant passes' flock ids start here (a draw's Key >> 8), numbered apart so a pass moves no other flock. */
+		static constexpr uint64_t MigrantFlockIds = 1ull << 40;
 		int TableBirds() const { return int(Table.Birds.size()); }
 		const FWildBird& TableBird(int I) const { return Table.Birds[size_t(I)]; }
 
@@ -395,6 +430,14 @@ namespace Sailing
 			double Scale = 1.0;          // this bird's size against the table's wingspan
 		};
 		struct FPathPoint { double N, E, Up, Heading; };
+		/** Phase 2c: a flock flying straight with a purpose, across the band and out of it. */
+		enum class ETrip : unsigned char
+		{
+			None,
+			Roost,     // to the roost in the evening, out from it in the morning
+			Shelter,   // ahead of a storm front, low and fast to the nearest shore or harbour away from it
+			Migrant,   // passing high on the season's heading, pelicans after kettling up
+		};
 		struct FFlock
 		{
 			int Bird = 0;
@@ -420,6 +463,11 @@ namespace Sailing
 			bool bPassing = false;               // on its way past the player's boat (its goal is beside her)
 			bool bPlaced = false;                // a placed raft (PlaceRaft): stays until flushed
 			uint64_t FeedId = 0;                 // the feeding spot it is going to or circling (0: none)
+			ETrip Trip = ETrip::None;
+			bool bExtra = false;                 // a migrant pass over the bird's expected count (not counted against it)
+			bool bTripLand = false;              // a roost flight that ends on the water (gulls roost on lakes and bays)
+			bool bSettled = false;               // a shelter flight at its shore: fading out into cover
+			double ShelterAt = 2.0;              // the storm warning at which it turns for shelter (over 1: never)
 			uint64_t FeedSkipped = 0;            // the last spot it decided not to join
 			double FeedLookT = 0.0;              // seconds until it looks for feeding fish again
 			int Side = 1;                        // echelon side for lines
@@ -435,6 +483,7 @@ namespace Sailing
 		double DensityScale = 1.0;
 		uint64_t BaseSeed = 1;
 		uint64_t NextFlockId = 1;
+		uint64_t NextMigrantId = 1;        // past MigrantFlockIds
 		FPortableRandom Rng;
 		std::vector<FFlock> Flocks;
 		std::vector<FBirdDraw> Drawn;
@@ -456,7 +505,12 @@ namespace Sailing
 
 		void RefreshExpected(const FWildlifeConditions& C, const FWildlifeHabitatMap& Map, const FBirdObservers& Obs);
 		bool Spawn(int BirdIndex, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map, double MinM, double MaxM,
-			const FRaftPlace* Place = nullptr);
+			const FRaftPlace* Place = nullptr, bool bMigrantPass = false);
+		/** Phase 2c: lays a new flock on a straight crossing of the band on Bearing (a roost flight or a migrant pass): in
+		 *  from its edge (anywhere along the way at the first fill), out past the far side, at the trip's height. */
+		void StartTrip(FFlock& F, ETrip Trip, double Bearing, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map);
+		/** Phase 2c: a flock ahead of a storm front heads low and fast for the nearest shore or harbour away from it. */
+		void SeekShelter(FFlock& F, const FWildlifeConditions& C, const FWildlifeHabitatMap& Map);
 		void StepFlock(FFlock& F, double Dt, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map);
 		void StepLeader(FFlock& F, double Dt, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map);
 		void StepMembers(FFlock& F, double Dt, const FWildlifeHabitatMap& Map);
