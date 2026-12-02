@@ -1,0 +1,6 @@
+retake #867 ec2e5f944 on main 88ddd68a5 start 19:13:13
+  main behind: 240 frames 19:17:09
+  main high: 240 frames 19:20:15
+  pr behind: 240 frames 19:23:40
+  pr high: 240 frames 19:26:44
+retake gifs and stills made
