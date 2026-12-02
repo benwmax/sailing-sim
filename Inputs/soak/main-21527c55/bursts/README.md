@@ -28,8 +28,8 @@
 
 **What would catch them:**
 - **The soak itself, traced late.** Rerun the 2 h lake soak from launch and start an Insights trace before each burst:
-  - With `-trace=cpu,frame` from launch: about 0.3 GB a minute, so roughly 6 GB to minute 20, and about 35 GB to minute 100.
+  - With `-trace=cpu,frame` from launch: about 0.2 GB a minute (these 2.8 min traces were 0.51-0.53 GB), so roughly 4 GB to minute 20, and about 20 GB to minute 100.
   - Or with a `Trace.Start cpu,frame` console command at about 15 min and at about 95 min, if the package takes console input.
-- For A alone, a 20-minute traced run from launch (about 6 GB) would cover it.
+- For A alone, a 20-minute traced run from launch (about 4 GB) would cover it.
 
 Neither is queued. Tell me which you want.
