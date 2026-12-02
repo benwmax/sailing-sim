@@ -62,4 +62,29 @@ Either it was a one-off in the 21527c55 run, or something #865 changed removed i
 
 The occasional 35-44 ms frames on the lake are the render thread refreshing the distance-field scene: `UpdateDistanceFieldObjectBuffers` plus `GlobalDistanceFieldUpdate`, about 21-25 ms together. That's the instance re-send pattern CLAUDE.md describes under the re-centre hitch.
 
-**Burst B's full-length run** (trace minutes 89-101 only) is running now and will be added here.
+## From launch, burst B: the soak's course for 101 min, traced from 89 to 101 min (Dec 2, 10:20-12:02 local)
+
+**Run:** `Windows-main-88ddd68a`, the soak's own args, `-SailingBench=6100`.
+
+**The trace window:** `-SailingExecAt="5340:Trace.File+<path>+cpu,frame;6060:Trace.Stop"`. The log confirms "Trace started" at bench 5340 s and "Trace.Stop" at 6060 s. That traced 12 minutes into **2.14 GB** (`Artifactsencht2	races\lateB.utrace`). It's kept.
+
+**Burst B did not happen, and nothing like it did:**
+- 5700-5800 s: the worst frame was 27 ms, none over 45 ms.
+- Whole run, 10-6095 s: 52.2 fps, p99 22.9 ms, 77 frames over 30 ms, only 3 over 45 ms (46.6 at 332 s; 51.2 and 49.7 at 1013-1015 s), max 51.2 ms (`lateB-frames-over-30ms.csv`).
+- Memory per minute is in `lateB-memory.csv`.
+
+**But the course didn't hold for 95 minutes:**
+- The boat matched the soak at 900/960 s within 3 m.
+- By 5700 s she was at (-1730.5 N, -1100.9 E), against the soak's (-1797.0, -1332.1). The demo autopilot's tacks drift apart over an hour and a half.
+- So this run never sailed burst B's stretch. It does show 101 minutes on 88ddd68a with no burst anywhere.
+
+**The scope export for B failed:** the trace stops mid-frame, so the last tick ends at "+inf", and my export step choked on that number. With no frame over 27 ms in the traced window, there was no long tick worth naming. The trace is there if anyone wants it opened.
+
+## Summary of the burst hunt
+
+- **On 88ddd68a, over 20 + 101 minutes of the soak's course from launch (plus the two mid-course starts):** no burst. The worst frame anywhere was 51 ms, against the soak's 161 ms (A) and 844 ms (B).
+- **Burst A's stretch was sailed on the same course at the same time into the session:** clean.
+- **Burst B's stretch wasn't reached:** the demo course drifts over 95 minutes.
+- **What's left:**
+  - The bursts were one-offs on the 21527c55 run, or #865 (the only merge between 21527c55 and 88ddd68a) changed something.
+  - An untraced 2 h soak on `Windows-main-21527c55` would show whether that build bursts again. Not queued.

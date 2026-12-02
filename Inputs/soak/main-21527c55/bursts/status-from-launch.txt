@@ -7,3 +7,8 @@
 2026-12-02 10:18:18   fullA long tick 4 : 37.3 ms at trace 634.883 s
 2026-12-02 10:18:18   fullA long tick 5 : 36.2 ms at trace 793.230 s
 2026-12-02 10:18:18   fullA long tick 6 : 35.5 ms at trace 493.732 s
+2026-12-02 12:02:29 lateB on Windows-main-88ddd68a : exit 0; 6125 s; Saved 7B5CA7BE
+2026-12-02 12:02:30   lateB frames 5700-5800 s: 5226, over 45 ms 0; worst 27 ms at 5,763.2 s (game 16, render 27); 27 ms at 5,792.2 s (game 14, render 27); 26 ms at 5,752.1 s (game 15, render 20); 26 ms at 5,753.2 s (game 12, render 26); 26 ms at 5,793.2 s (game 18, render 26)
+2026-12-02 12:02:30   lateB trace 2.14 GB; D: 547 GB free
+2026-12-02 12:03:51 BT2 STOPPED: Cannot convert value "+inf" to type "System.Double". Error: "The input string '+inf' was not in a correct format."
+2026-12-02 12:03:51 BT2 END
