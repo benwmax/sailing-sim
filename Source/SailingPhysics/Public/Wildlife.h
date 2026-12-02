@@ -107,16 +107,47 @@ namespace Sailing
 		std::string Water;           // fresh, salt, any
 	};
 
+	/** Water life's styles (species.json "styles"; Phase 2, docs/wildlife-2/): what shows above the water. Dolphins ("pod")
+	 *  and whales ("whale") are Phases 3 and 4 and stay out of this list. */
+	enum class EWaterStyle : unsigned char
+	{
+		School,   // fish schools: flickers and flips, nervous water, feeding boils (predators bursting through bait)
+		Jumper,   // one fish (or a devil ray) that jumps, rolls or splashes, often a few times in a row
+		Fin,      // a fin or back cruising at the surface (sharks, the ocean sunfish's flopping fin)
+		Head,     // a turtle's head (and a sea turtle's shell) up to breathe
+		Count
+	};
+	SAILINGPHYSICS_API const char* WaterStyleName(EWaterStyle S);
+	/** species.json's style key ("school", "jumper", "fin", "head") to the style; false for birds, pods and whales. */
+	SAILINGPHYSICS_API bool WaterStyleFromKey(const std::string& Key, EWaterStyle& Out);
+
+	/** One water-life row of a world's wildlife table (fish, turtles, sharks, rays). */
+	struct FWaterAnimal
+	{
+		std::string Id, Name;
+		std::string Kind;            // fish, turtle, shark, ray
+		EWaterStyle Style = EWaterStyle::Jumper;
+		double SizeM = 0.5;          // length (disc width for rays)
+		double Months[12] = {};
+		uint32_t Habitats = HabOpenWater;
+		std::string Activity = "day";
+		int GroupTypical = 1, GroupP90 = 1;
+		bool bRare = false;
+		std::string Water;           // fresh, salt
+	};
+
 	struct SAILINGPHYSICS_API FWildlifeTable
 	{
 		std::string World;
 		double Box[4] = {};          // lon/lat box the records came from (west, south, east, north)
 		std::vector<FWildBird> Birds;
-		int OtherAnimals = 0;        // fish, dolphins, turtles, sharks, whales: Phase 2 and on
+		std::vector<FWaterAnimal> WaterLife;   // Phase 2 (WaterLife.h)
+		int OtherAnimals = 0;        // every row that isn't a bird: water life, dolphins, whales
 
 		/** Reads build_tables.py's JSON; false (with a reason) when it isn't one. */
 		bool LoadText(const std::string& Json, std::string* Error = nullptr);
 		const FWildBird* Find(const std::string& Id) const;
+		const FWaterAnimal* FindWater(const std::string& Id) const;
 	};
 
 	/** How active a bird is at this local hour (0..1) for its table activity word, with the sun's elevation. */
@@ -226,8 +257,18 @@ namespace Sailing
 		                             // renderer keeps a bird on one instance by it, so the instance's motion is the bird's
 	};
 
-	/** A plunge or a landing on the water, for splashes (Phase 2 draws them). */
+	/** A plunge or a landing on the water, for splashes (Phase 2 draws them: FWaterLife::AddBirdSplashes). */
 	struct FBirdSplash { double North = 0.0, East = 0.0; float SizeM = 1.0f; bool bPlunge = false; };
+
+	/** Fish feeding at the surface that draws birds (Phase 2: FWaterLife::Feeds). Gulls, terns, pelicans and shearwaters
+	 *  passing within FeedReachM fly to it, circle low over it and plunge or dip into it while it lasts. */
+	struct FFeedingSpot
+	{
+		double North = 0.0, East = 0.0;
+		double RadiusM = 10.0;
+		double Intensity = 1.0;      // 0..1: how hard the fish are feeding (spots under 0.3 draw nothing new)
+		uint64_t Id = 0;             // its boil's own number while it lasts
+	};
 
 	/** The camera and the boats that flush the birds. */
 	struct FBirdObservers
@@ -256,6 +297,10 @@ namespace Sailing
 		void SetBudget(const FBirdBudget& B) { Budget = B; }
 		/** Density multiplier over every bird (1 = the start values; tuning knob, -SailingWildlifeScale). */
 		void SetDensityScale(double S) { DensityScale = S; }
+		/** Where fish are feeding now (FWaterLife::Feeds), for the next Update: diving and scavenging birds passing within
+		 *  FeedReachM go to them (Phase 2). An empty list leaves the birds as in Phase 1. */
+		void SetFeedingSpots(const std::vector<FFeedingSpot>& Spots) { Feeds = Spots; }
+		static constexpr double FeedReachM = 1000.0;
 
 		/** A film and test aid (-SailingBirdRaft): one resting flock of the table's bird BirdId at a map spot (north, east m),
 		 *  Count birds (0: a usual flock for the bird), laid right after each first fill (so the others are laid as without it)
@@ -290,6 +335,8 @@ namespace Sailing
 		struct FStats
 		{
 			int Flocks = 0, Birds = 0, Airborne = 0, Resting = 0, Flushes = 0, Spawned = 0, Retired = 0;
+			int Feeding = 0;                  // flocks circling a feeding spot now
+			int FeedJoins = 0;                // flocks that went to one
 			int Far = 0, Mid = 0, Near = 0;   // drawn: quads, and bodies by the budget they used
 			int InView = 0;                   // drawn birds inside the view (all of them without one)
 		};
@@ -335,6 +382,9 @@ namespace Sailing
 			bool bFirstFill = false;             // placed when the camera arrived (not flown in)
 			bool bPassing = false;               // on its way past the player's boat (its goal is beside her)
 			bool bPlaced = false;                // a placed raft (PlaceRaft): stays until flushed
+			uint64_t FeedId = 0;                 // the feeding spot it is going to or circling (0: none)
+			uint64_t FeedSkipped = 0;            // the last spot it decided not to join
+			double FeedLookT = 0.0;              // seconds until it looks for feeding fish again
 			int Side = 1;                        // echelon side for lines
 			std::vector<FMember> Members;
 			std::vector<FPathPoint> Path;        // the leader's track, newest last, every PathStep seconds
@@ -353,6 +403,7 @@ namespace Sailing
 		std::vector<FBirdDraw> Drawn;
 		std::vector<FBirdSplash> NewSplashes;
 		std::vector<FRaftPlace> Rafts;    // PlaceRaft's, laid after each first fill
+		std::vector<FFeedingSpot> Feeds;  // SetFeedingSpots
 		std::vector<double> Expected;     // per table bird, refreshed every few seconds
 		std::vector<double> Stay;         // per table bird, the mean seconds a flock of it has counted (births = expected / stay)
 		std::vector<double> PathCum;      // StepMembers' scratch: arc length back along a leader's track to each point
@@ -380,6 +431,10 @@ namespace Sailing
 		/** Where a flock of this bird may sit (the cells it rests in: water, or shallow water for waders). */
 		bool CanRestAt(const FWildBird& B, const FWildlifeHabitatMap& Map, double North, double East) const;
 		void NewGoal(FFlock& F, const FWildlifeHabitatMap& Map, double DistM);
+		/** Phase 2: a passing flock of a feeding bird goes to fish feeding nearby; a feeding flock follows its spot and
+		 *  leaves when the fish go down. True while it is going to or circling one. */
+		bool StepFeeding(FFlock& F, double Dt, const FWildlifeHabitatMap& Map);
+		const FFeedingSpot* FeedById(uint64_t Id) const;
 		void BuildDraw(const FBirdObservers& Obs);
 		int GroupSize(const FWildBird& B, FPortableRandom& R) const;
 	};

@@ -194,7 +194,41 @@ namespace Sailing
 		for (const FValue& R : Rows->Items)
 		{
 			if (R.Type != FValue::EType::Object) continue;
-			if (MiniJson::String(R.Get("kind")) != "bird") { ++OtherAnimals; continue; }
+			if (MiniJson::String(R.Get("kind")) != "bird")
+			{
+				++OtherAnimals;
+				// water life (Phase 2): fish, turtles, sharks and rays; pods and whales wait for Phases 3 and 4
+				FWaterAnimal Row;
+				if (!WaterStyleFromKey(MiniJson::String(R.Get("style")), Row.Style)) continue;
+				Row.Id = MiniJson::String(R.Get("id"));
+				Row.Name = MiniJson::String(R.Get("name"));
+				Row.Kind = MiniJson::String(R.Get("kind"));
+				Row.SizeM = MiniJson::Number(R.Get("size_m"), 0.5);
+				const FValue* M = R.Get("months");
+				if (!M || M->Type != FValue::EType::Array || M->Items.size() != 12)
+				{
+					if (OutError) *OutError = Row.Id + ": months must hold 12 weights";
+					return false;
+				}
+				for (int I = 0; I < 12; ++I) Row.Months[I] = MiniJson::Number(&M->Items[size_t(I)], 0.0);
+				std::vector<std::string> Words;
+				if (const FValue* H = R.Get("habitats"))
+				{
+					for (const FValue& W : H->Items) Words.push_back(MiniJson::String(&W));
+				}
+				Row.Habitats = HabitatBits(Words);
+				const std::string Act = MiniJson::String(R.Get("activity"));
+				if (!Act.empty()) Row.Activity = Act;
+				if (const FValue* G = R.Get("group"))
+				{
+					Row.GroupTypical = std::max(1, int(MiniJson::Number(G->Get("typical"), 1.0)));
+					Row.GroupP90 = std::max(Row.GroupTypical, int(MiniJson::Number(G->Get("p90"), double(Row.GroupTypical))));
+				}
+				Row.bRare = MiniJson::Bool(R.Get("rare"), false);
+				Row.Water = MiniJson::String(R.Get("water"));
+				WaterLife.push_back(Row);
+				continue;
+			}
 			FWildBird Row;
 			Row.Id = MiniJson::String(R.Get("id"));
 			Row.Name = MiniJson::String(R.Get("name"));
@@ -236,6 +270,27 @@ namespace Sailing
 	{
 		for (const FWildBird& B : Birds) if (B.Id == Id) return &B;
 		return nullptr;
+	}
+
+	const FWaterAnimal* FWildlifeTable::FindWater(const std::string& Id) const
+	{
+		for (const FWaterAnimal& A : WaterLife) if (A.Id == Id) return &A;
+		return nullptr;
+	}
+
+	const char* WaterStyleName(EWaterStyle S)
+	{
+		static const char* Names[] = { "school", "jumper", "fin", "head" };
+		return int(S) < int(EWaterStyle::Count) ? Names[int(S)] : "?";
+	}
+
+	bool WaterStyleFromKey(const std::string& Key, EWaterStyle& Out)
+	{
+		for (int I = 0; I < int(EWaterStyle::Count); ++I)
+		{
+			if (Key == WaterStyleName(EWaterStyle(I))) { Out = EWaterStyle(I); return true; }
+		}
+		return false;
 	}
 
 	// ---- the day ---------------------------------------------------------------------------------------------------
@@ -592,6 +647,7 @@ namespace Sailing
 		bFilled = false;
 		St = FStats();
 		Rafts.clear();
+		Feeds.clear();
 	}
 
 	bool FBirdFlocks::PlaceRaft(const std::string& BirdId, double North, double East, int Count)
@@ -1247,8 +1303,11 @@ namespace Sailing
 				continue;
 			}
 			// a plunging bird surfaces and climbs back to its circle
-			if (F.bCircling && B.Style == EBirdStyle::HoverPlunge && M.State == EBirdState::Circling && M.Up > 4.0 &&
-				F.Rng.Uniform01() < Dt / 25.0)
+			// over feeding fish (Phase 2) pelicans plunge, gulls and shearwaters dip, terns dive three times as often
+			const bool bOverFish = F.FeedId != 0;
+			// (only over water: before Phase 2 drew the splashes, terns circling a shore dove into the ground, wildlife-check)
+			if (F.bCircling && (B.Style == EBirdStyle::HoverPlunge || bOverFish) && M.State == EBirdState::Circling && M.Up > 4.0 &&
+				F.Rng.Uniform01() < Dt / (bOverFish ? 8.0 : 25.0) && Map.HeightAt(M.N, M.E) < -0.5)
 			{
 				M.State = EBirdState::Diving;
 				M.StateT = 0.0;
@@ -1314,6 +1373,95 @@ namespace Sailing
 		}
 	}
 
+	const FFeedingSpot* FBirdFlocks::FeedById(uint64_t Id) const
+	{
+		for (const FFeedingSpot& S : Feeds) if (S.Id == Id) return &S;
+		return nullptr;
+	}
+
+	bool FBirdFlocks::StepFeeding(FFlock& F, double Dt, const FWildlifeHabitatMap& Map)
+	{
+		const FWildBird& B = Table.Birds[size_t(F.Bird)];
+		// who comes to feeding fish, and how likely a passing flock is to turn to them (start values; tune against video)
+		double Join = 0.0, LowM = 8.0;
+		switch (B.Style)
+		{
+		case EBirdStyle::HoverPlunge: Join = 0.9; LowM = 12.0; break;   // terns hover and dive from 5 to 20 m
+		case EBirdStyle::FlapHang:    Join = 0.8; LowM = 7.0; break;    // gulls wheel low and dip
+		case EBirdStyle::HeavyGlider: Join = 0.6; LowM = 10.0; break;   // brown pelicans plunge from 6 to 15 m
+		case EBirdStyle::Shearing:    Join = 0.7; LowM = 5.0; break;    // shearwaters join tuna frenzies
+		default: return false;
+		}
+		auto StopCircling = [&]()
+		{
+			F.bCircling = false;
+			for (FMember& M : F.Members) if (M.State == EBirdState::Circling) M.State = EBirdState::Flying;
+		};
+		if (F.FeedId != 0)
+		{
+			const FFeedingSpot* S = FeedById(F.FeedId);
+			if (!S || F.bLeaving || F.bResting || F.bLanding || F.bFollowBoat)
+			{
+				// the fish went down (or the birds were flushed or left): on their way again
+				F.FeedId = 0;
+				if (!F.bLeaving && !F.bResting && !F.bLanding)
+				{
+					StopCircling();
+					const FBirdStyleParams& P = BirdStyleParams(B.Style);
+					F.TargetUp = F.Rng.Uniform(P.AltMinM, P.AltMaxM);
+					NewGoal(F, Map, F.Rng.Uniform(800.0, 2500.0));
+				}
+				return false;
+			}
+			F.GoalN = S->North;
+			F.GoalE = S->East;
+			F.bPassing = false;
+			if (!F.bCircling && std::hypot(F.N - S->North, F.E - S->East) < S->RadiusM + 60.0)
+			{
+				// over the fish: wheel low round them (the circle's centre follows the spot, StepLeader)
+				F.bCircling = true;
+				F.TargetUp = LowM * F.Rng.Uniform(0.8, 1.3);
+				for (FMember& M : F.Members)
+				{
+					M.OffA = std::max(5.0, S->RadiusM * F.Rng.Uniform(0.4, 1.3));
+					M.OffB = F.Rng.Uniform(0.0, kTwoPi);
+					M.OffC = F.Rng.Uniform(-0.25, 0.25) * F.TargetUp;
+					if (M.State == EBirdState::Flying || M.State == EBirdState::Gliding) M.State = EBirdState::Circling;
+				}
+			}
+			F.Life = std::max(F.Life, 30.0);   // they stay while the fish do
+			return true;
+		}
+		if (Feeds.empty() || F.bLeaving || F.bResting || F.bLanding || F.bFollowBoat || F.bPlaced) return false;
+		F.FeedLookT -= Dt;
+		if (F.FeedLookT > 0.0) return false;
+		F.FeedLookT = 3.0;
+		const FFeedingSpot* Best = nullptr;
+		double BestD = FeedReachM;
+		for (const FFeedingSpot& S : Feeds)
+		{
+			if (S.Intensity < 0.3 || S.Id == F.FeedSkipped) continue;
+			const double D = std::hypot(F.N - S.North, F.E - S.East);
+			if (D < BestD) { BestD = D; Best = &S; }
+		}
+		if (!Best) return false;
+		if (F.Rng.Uniform01() >= Join)
+		{
+			F.FeedSkipped = Best->Id;   // decided once a spot
+			return false;
+		}
+		F.FeedId = Best->Id;
+		StopCircling();
+		F.bPassing = false;
+		F.GoalN = Best->North;
+		F.GoalE = Best->East;
+		const FBirdStyleParams& P = BirdStyleParams(B.Style);
+		F.TargetUp = std::min(F.TargetUp, std::max(LowM, P.AltMaxM));
+		F.Life = std::max(F.Life, 120.0);
+		++St.FeedJoins;
+		return true;
+	}
+
 	void FBirdFlocks::StepFlock(FFlock& F, double Dt, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map)
 	{
 		const FWildBird& B = Table.Birds[size_t(F.Bird)];
@@ -1355,9 +1503,11 @@ namespace Sailing
 			F.bLanding = false;
 			for (FMember& M : F.Members) if (M.State == EBirdState::Circling) M.State = EBirdState::Flying;
 		}
+		// Phase 2: fish feeding at the surface pull passing gulls, terns, pelicans and shearwaters in
+		const bool bFeeding = StepFeeding(F, Dt, Map);
 		// Gulls and terns now and then follow the player's boat for a while.
 		const FBirdObservers::FBoat* Player = PlayerBoat(Obs);
-		if (!F.bLeaving && !F.bResting && !F.bCircling && !F.bFollowBoat && !F.bLanding && B.Style == EBirdStyle::FlapHang && Player &&
+		if (!bFeeding && !F.bLeaving && !F.bResting && !F.bCircling && !F.bFollowBoat && !F.bLanding && B.Style == EBirdStyle::FlapHang && Player &&
 			std::hypot(F.N - Player->North, F.E - Player->East) < 300.0 && F.Rng.Uniform01() < Dt / 600.0)
 		{
 			F.bFollowBoat = true;
@@ -1379,7 +1529,8 @@ namespace Sailing
 	{
 		Drawn.clear();
 		St.Flocks = int(Flocks.size());
-		St.Birds = St.Airborne = St.Resting = 0;
+		St.Birds = St.Airborne = St.Resting = St.Feeding = 0;
+		for (const FFlock& F : Flocks) if (F.FeedId != 0 && F.bCircling) ++St.Feeding;
 		std::vector<FBirdDraw>& All = Candidates;
 		All.clear();
 		CandidateFlock.clear();
