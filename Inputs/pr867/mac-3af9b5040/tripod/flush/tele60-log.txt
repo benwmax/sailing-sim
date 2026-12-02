@@ -1,0 +1,5 @@
+LogCsvProfiler: Display: Metadata set : commandline="" /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -game -windowed -nosplash -SailingBench=176 -SailingBenchWarmup=130 -Sail
+LogInit: Command Line: -windowed -nosplash -SailingBench=176 -SailingBenchWarmup=130 -SailingRecord=45 -SailingRecordInterval=0.1 -SailingShot=tripod-tele60 -SailingCamWorld=250,60,2.5,270,-2 -ForceRe
+[2026.12.02-21.08.42:772][  0]LogConfig: Set CVar [[s.FlushStreamingOnExit:1]]
+[2026.12.02-21.08.47:840][  0]LogSlate: FontCache flush requested. Reason: Culture for localization was changed
+[2026.12.02-21.08.47:840][  0]LogSlate: FontCache flush requested. Reason: Culture for localization was changed
