@@ -1,0 +1,15 @@
+2026-12-02 09:41:38 package Windows-main-88ddd68a
+2026-12-02 09:44:27 burstA on Windows-main-88ddd68a : exit 777003; 169 s; Saved 7B5CA7BE
+2026-12-02 09:44:27   burstA : 7705 frames; worst 1,155 ms at 153.4 s (game 9, render 6); 26 ms at 83.8 s (game 13, render 21); 25 ms at 153.4 s (game 980, render 6); 24 ms at 132.1 s (game 13, render 24); 24 ms at 94.7 s (game 11, render 24)
+2026-12-02 09:44:48   burstA long tick 1 : 1,155.3 ms at trace 161.917 s
+2026-12-02 09:44:48   burstA long tick 2 : 800.3 ms at trace 8.501 s
+2026-12-02 09:44:48   burstA long tick 3 : 375.6 ms at trace 9.301 s
+2026-12-02 09:44:48   burstA long tick 4 : 153.4 ms at trace 9.676 s
+2026-12-02 09:47:57 burstB on Windows-main-88ddd68a : exit 777003; 169 s; Saved 7B5CA7BE
+2026-12-02 09:47:57   burstB : 7472 frames; worst 1,116 ms at 153.4 s (game 15, render 6); 41 ms at 81.9 s (game 25, render 20); 29 ms at 83.9 s (game 25, render 19); 27 ms at 153.4 s (game 940, render 6); 25 ms at 81.9 s (game 40, render 17)
+2026-12-02 09:48:17   burstB long tick 1 : 1,115.8 ms at trace 162.115 s
+2026-12-02 09:48:17   burstB long tick 2 : 891.3 ms at trace 8.622 s
+2026-12-02 09:48:17   burstB long tick 3 : 378.5 ms at trace 9.513 s
+2026-12-02 09:48:17   burstB long tick 4 : 173.0 ms at trace 9.891 s
+2026-12-02 09:48:37 BT DONE
+2026-12-02 09:48:37 BT END
