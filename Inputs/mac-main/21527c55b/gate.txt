@@ -1,0 +1,58 @@
+[gate] the Mac lock is held by its owner (main sweep session 6e6e3d2b)
+[gate 0 s] build
+[gate 25 s] tests (SailingSim)
+492 passed, 0 failed, 492 total
+[gate 3389 s] package: Content changed, full recook
+[gate 3580 s] bench every view on Low Medium High
+[gate 4545 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          Low       94.4   11.65   10.22  ok
+beam8          Medium    89.6   11.87   11.21  ok
+beam8          High      59.2   18.69   15.51  ok
+beat15         Low       92.0    12.0   10.93  ok
+beat15         Medium    83.2   13.17   11.85  ok
+beat15         High      51.8   22.08   18.64  ok
+storm          Low      104.0   10.12    9.35  ok
+storm          Medium    66.0   16.89   15.17  ok
+storm          High      48.0   24.13   19.15  ok
+marina         Low       93.6   11.87   10.48  ok
+marina         Medium    80.4   13.28   12.45  ok
+marina         High      54.5   19.34   17.08  ok
+coast-day      Low       93.7   11.47   10.34  ok
+coast-day      Medium    75.7   13.88   13.38  ok
+coast-day      High      53.0    19.7   18.03  ok
+coast-night    Low       83.6   13.86   12.07  ok
+coast-night    Medium    98.2   10.66    9.98  ok
+coast-night    High      58.2   17.85   15.98  ok
+gulf-sea       Low      118.2    9.33    8.21  ok
+gulf-sea       Medium   102.8   10.25    9.43  ok
+gulf-sea       High      69.5   15.33   12.95  ok
+helm-eye       Low       86.8   12.64   11.38  ok
+helm-eye       Medium    86.7   12.45   11.86  ok
+helm-eye       High      55.7   19.21   16.89  ok
+slip           Low       86.9   12.62   11.71  ok
+slip           Medium    69.9   15.14    14.4  ok
+slip           High      47.1   22.19   20.48  ok
+bridge         Low      112.7   10.35    8.01  ok
+bridge         Medium    94.9   11.12   10.39  ok
+bridge         High      60.1   17.59   15.16  ok
+crew           Low       97.7   11.14   10.05  ok
+crew           Medium    70.6   15.03   14.14  ok
+crew           High      46.6   23.21    20.3  ok
+marina-night   Low       85.8    13.8   11.22  ok
+marina-night   Medium    81.6   13.18   12.24  ok
+marina-night   High      56.0   18.64   16.85  ok
+far-coast      Low      110.4   10.08    8.83  ok
+far-coast      Medium    91.7   11.54   10.58  ok
+far-coast      High      65.1   16.14   14.27  ok
+far-coast-night Low      109.2   11.24    8.69  ok
+far-coast-night Medium   119.6    8.78    8.22  ok
+far-coast-night High      81.2   12.95   11.23  ok
+marseille-port Low       87.8   12.38   11.11  ok
+marseille-port Medium    73.3   14.75   13.93  ok
+marseille-port High      52.5   20.96   17.89  ok
+stream-run     Low      103.6   10.65    9.62  ok
+stream-run     Medium    81.3   13.14   12.21  ok
+stream-run     High      52.4   20.45   18.26  ok
+gate: pass
+[gate 4545 s] gate passed
