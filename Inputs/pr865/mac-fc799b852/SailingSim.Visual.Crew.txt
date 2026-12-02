@@ -1,0 +1,18 @@
+Success  SailingSim.Visual.CrewBalanceStep
+Success  SailingSim.Visual.CrewCapture
+Success  SailingSim.Visual.CrewClipLimits
+Success  SailingSim.Visual.CrewClipTack
+Success  SailingSim.Visual.CrewClipVariety
+Success  SailingSim.Visual.CrewClothLooseness
+Success  SailingSim.Visual.CrewElbow
+Success  SailingSim.Visual.CrewFalls
+Success  SailingSim.Visual.CrewFeet
+Success  SailingSim.Visual.CrewHeadLevel
+Success  SailingSim.Visual.CrewHeldLine
+Success  SailingSim.Visual.CrewHullClearance
+Success  SailingSim.Visual.CrewMotionFeet
+Success  SailingSim.Visual.CrewOutfit
+Success  SailingSim.Visual.CrewPose
+Success  SailingSim.Visual.CrewTack
+
+16 passed, 0 failed, 16 total

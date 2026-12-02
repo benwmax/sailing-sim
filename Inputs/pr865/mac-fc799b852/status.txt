@@ -1,0 +1,8 @@
+#865 fc799b852 on main 21527c55b start 06:53:52
+built, warnings 0
+  stills 4 of 4 06:56:48
+  SailingSim.Visual.Crew: 16 passed, 0 failed, 16 total 06:57:09
+  SailingSim.Fleet: 19 passed, 0 failed, 19 total 07:03:51
+  SailingSim.Save: 7 passed, 0 failed, 7 total 07:04:08
+  SailingSim.Smoke: 39 passed, 0 failed, 39 total 07:04:29
+  SailingSim.Physics: 99 passed, 0 failed, 99 total 07:41:26
