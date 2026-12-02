@@ -1,0 +1,6 @@
+#865 tests 0bcf79972 on main 136457900 start 01:51:15
+built, warnings 0
+SailingSim.Fleet: 19 passed, 0 failed, 19 total 01:58:44
+SailingSim.Physics: 99 passed, 0 failed, 99 total 02:35:43
+SailingSim.Smoke: 39 passed, 0 failed, 39 total 02:36:05
+SailingSim.Visual.CrewFeet: 1 passed, 0 failed, 1 total 02:36:21
