@@ -1,0 +1,8 @@
+2026-12-02 14:25:58 PR #867 tip 3af9b504 (brief 3af9b50); merging origin/main 88ddd68a5
+2026-12-02 14:26:49 867 worktree D:\dev\ss-fix-wt\pr867-3af9b504 at 3af9b504; crew junction True; D: 527 GB free
+2026-12-02 14:26:51 867 merged 88ddd68a5: HEAD 3af9b504 parents aea561c0c
+2026-12-02 14:29:51 867 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-02 14:30:57 867 SailingSim.Wildlife : 15 tests, succeeded 15, with warnings 0, failed 0, not run 0; 1 min
+2026-12-02 14:31:31 867 SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-02 14:31:31 P867 DONE
+2026-12-02 14:31:31 P867 END
