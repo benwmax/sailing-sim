@@ -1,0 +1,20 @@
+boats gate on main 88ddd68a5 start 12:52:37
+gate exit 0 13:53:55
+[gate] the Mac lock is held by its owner (main boats gate session 6e6e3d2b)
+[gate 0 s] build
+[gate 33 s] tests (SailingSim)
+[gate 3387 s] package
+[gate 3559 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 3678 s] bench done
+[gate 3678 s] gate passed
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      57.0   20.16    16.3  ok
+beat15         High      51.2   22.15   18.69  ok
+marina         High      54.1   19.48   17.36  ok
+helm-eye       High      55.4   19.54   17.24  ok
+slip           High      47.2   22.33   20.83  ok
+crew           High      46.6   23.25   20.44  ok
+gate: pass
+[gate 3678 s] gate passed
+moth-sailing: 57.0 fps, p99 21.38 ms, gpu 16.80 ms, render 100%, foreground 1.0, final 22.9 kn
+moth-crew: 53.3 fps, p99 22.40 ms, gpu 17.83 ms, render 100%, foreground 1.0, final 22.9 kn
