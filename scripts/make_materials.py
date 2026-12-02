@@ -819,8 +819,20 @@ HASH12_HLSL = """// docs/water-sinehash: the water's hashes are Hoskins' hash12 
 // radians lost its range reduction on the PC's GPU and drew straight-edged foam planes; this one keeps to frac and multiplies.
 #define WHASH12(p3_) frac(((p3_).x + (p3_).y + 2.0 * dot(p3_, (p3_).yzx + 33.33)) * ((p3_).z + dot(p3_, (p3_).yzx + 33.33)))
 #define WHASH(c_) WHASH12(frac(float3((c_).xyx) * 0.1031))
+#define WHASH13(p3_) frac(((p3_).x + (p3_).y + 2.0 * dot(p3_, (p3_).zyx + 31.32)) * ((p3_).z + dot(p3_, (p3_).zyx + 31.32)))
+#define WHASH3(c_) WHASH13(frac((c_) * 0.1031))
 """
 
+BOAT_HASH_HLSL = """// docs/water-sinehash (#863 puddle): the boat surfaces hash their cells with an exact integer hash (iq's, on the rounded cell
+// index). hash12 multiplies two terms near 70 before its frac, so the one-ulp difference fast maths leaves between two cells'
+// copies of a shared corner (a "+ float2(1, 0)" folded into the seed) flipped the corner's value: every cell edge stepped and
+// the decks drew square cells. Integer maths can't be reassociated. Every input here is a cell index (or a multiple of one).
+#define BH_Q(u_) (1103515245u * (((u_) >> 1u) ^ (u_).yx))
+#define BH_N(u_) (1103515245u * (BH_Q(u_).x ^ (BH_Q(u_).y >> 3u)))
+#define BHASHU(u_) (float(BH_N(u_) >> 8) * (1.0 / 16777216.0))
+#define BHASH(c_) BHASHU(uint2(int2(floor((c_) + 0.5))))
+#define BHASH3(c_) BHASHU(uint2(int2(floor((c_).xy + 0.5))) ^ uint2(uint(int(floor((c_).z + 0.5))) * 2654435761u, 0u))
+"""
 
 FAR_CAP_CODE = HASH12_HLSL + r"""
 // docs/far-cap-sprites/ (far-caps option B): a far whitecap standing on the water, an upright quad turned to the camera.
@@ -1064,7 +1076,7 @@ if (Land > 0.5)
     float joint = 1.0 - smoothstep(0.0, 0.05, abs(sin(p.x * 1.3 + p.y * 1.7 + sin(z * 0.9) * 0.5)));
     col = lerp(col, col * (0.84 + 0.16 * bed) * (1.0 - 0.4 * joint), rock);
     float2 cell = floor(p.xy / 1.7);
-    float2 hsh = frac(sin(float2(dot(cell, float2(127.1, 311.7)), dot(cell, float2(269.5, 183.3)))) * 43758.5453);
+    float2 hsh = float2(WHASH((cell) + float2(127.1, 311.7)), WHASH((cell) + float2(269.5, 183.3)));
     float2 ctr = (cell + 0.25 + 0.5 * hsh) * 1.7;
     float r = length(p.xy - ctr) / (0.45 + 0.4 * hsh.y);
     float bush = (1.0 - smoothstep(0.75, 1.0, r)) * step(0.35, hsh.x) * (1.0 - rock) * saturate((0.33 - lum) * 8.0);
@@ -1079,7 +1091,7 @@ float h = (P.z - WaterZ) * 0.01;
 {
     float grassK = saturate((C.g - C.r) * 30.0) * smoothstep(0.8, 1.4, h) * (1.0 - Land);
     float2 blk = floor(p.xy / 40.0);
-    float ang = 6.2831853 * frac(sin(dot(blk, float2(41.3, 97.1))) * 43758.5);
+    float ang = 6.2831853 * WHASH((blk) + float2(41.3, 97.1));
     float stripe = step(0.5, frac(dot(p.xy, float2(cos(ang), sin(ang))) / 5.0));
     float dry = smoothstep(0.35, 0.85, 0.5 + 0.5 * sin(p.x * 0.31 + sin(p.y * 0.23) * 2.3) * sin(p.y * 0.37 + sin(p.x * 0.19) * 1.9) + 0.15 * f);
     float3 lawn = col * (0.94 + 0.12 * stripe);
@@ -1121,7 +1133,7 @@ col = lerp(col, weed, cover);
 Rough = lerp(Rough, 0.95, cover);
 return col;
 """
-    c = custom(mat, code, ["C", "CA", "P", "WaterZ", "Land", "Cam", "N"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 100,
+    c = custom(mat, HASH12_HLSL + code, ["C", "CA", "P", "WaterZ", "Land", "Cam", "N"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 100,
                extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
     connect(node(mat, unreal.MaterialExpressionVertexNormalWS, -800, 650), "", c, "N")
     connect(vc, "", c, "C")
@@ -1241,7 +1253,7 @@ float streak = 0.5 + 0.5 * sin(LP.x * 0.21 + sin(LP.x * 0.047) * 3.0);
 // 30 cm near the sheer. Now at most 6 cm, half of it a slow 1.1 m noise, and the edge softens as the band grows.)
 float wlx = LP.x / 110.0, wli = floor(wlx), wlf = frac(wlx);
 wlf = wlf * wlf * (3.0 - 2.0 * wlf);
-float wln = lerp(frac(sin(wli * 37.13) * 43758.5), frac(sin((wli + 1.0) * 37.13) * 43758.5), wlf);
+float wln = lerp(BHASH(float2(wli * 37.13, 7.0)), BHASH(float2((wli + 1.0) * 37.13, 7.0)), wlf);
 float wetLine = WaterZ + WetBand * 0.8 + min(WetBand * 0.4, 6.0) * (1.2 * streak + 0.8 * wln - 1.0);
 float wetEdge = 3.0 + 0.1 * WetBand;
 float wet = 1.0 - smoothstep(wetLine - wetEdge, wetLine + wetEdge, WP.z);
@@ -1252,7 +1264,7 @@ float up = saturate(((dot(n, V) < 0.0 ? -n.z : n.z) - 0.4) * 2.5);
 // The splash line wets the hull's sides, not the cockpit sole inside it (low cockpits sit near the outside water level).
 wet *= 1.0 - up;
 float2 cell = floor(LP.xy / 0.9);
-float h = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
+float h = BHASH((cell) + float2(12.9898, 78.233));
 float2 f = frac(LP.xy / 0.9) - 0.5;
 float drop = h > 0.72 ? saturate(1.0 - length(f) * 4.0) : 0.0;
 float deckWet = saturate(DeckWet) * up;
@@ -1307,8 +1319,8 @@ float ox = saturate(max(wear.x, max(dirtK, 0.3 * timeK)) * sunF) * gel * (0.55 +
 // Texture loop round 2 (docs/texture-loop): on a hull with an age, chalk comes in blotches (a 40 cm value noise) the way
 // a hull oxidises unevenly, not as an even film. (wear.py BLOT; unset boats as before.)
 float2 blq = LP.xz / 40.0 + LP.yy / 55.0, blqi = floor(blq), blqf = smoothstep(0.0, 1.0, frac(blq));
-float bl00 = frac(sin(dot(blqi, float2(12.99, 78.23))) * 43758.5), bl10 = frac(sin(dot(blqi + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-float bl01 = frac(sin(dot(blqi + float2(0, 1), float2(12.99, 78.23))) * 43758.5), bl11 = frac(sin(dot(blqi + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+float bl00 = BHASH((blqi) + float2(12.99, 78.23)), bl10 = BHASH((blqi + float2(1, 0)) + float2(12.99, 78.23));
+float bl01 = BHASH((blqi + float2(0, 1)) + float2(12.99, 78.23)), bl11 = BHASH((blqi + float2(1, 1)) + float2(12.99, 78.23));
 ox = age >= 0.0 ? saturate(ox * (0.55 + 0.9 * lerp(lerp(bl00, bl10, blqf.x), lerp(bl01, bl11, blqf.x), blqf.y))) : ox;
 float lum = dot(col, float3(0.3, 0.59, 0.11));
 // Pale gelcoat goes toward chalk; dark paint (linear polyurethane, slower to chalk) only greys and loses depth.
@@ -1334,8 +1346,8 @@ for (int o = 0; o < 3; ++o)
     float2 q = float2(dot(pr, float2(cos(ang), -sin(ang))), dot(pr, float2(sin(ang), cos(ang)))) / sc + o * 17.3;
     float2 qi = floor(q), qf = frac(q);
     qf = qf * qf * qf * (qf * (qf * 6.0 - 15.0) + 10.0);
-    float a00 = frac(sin(dot(qi, float2(12.99, 78.23))) * 43758.5), a10 = frac(sin(dot(qi + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-    float a01 = frac(sin(dot(qi + float2(0, 1), float2(12.99, 78.23))) * 43758.5), a11 = frac(sin(dot(qi + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+    float a00 = BHASH((qi) + float2(12.99, 78.23)), a10 = BHASH((qi + float2(1, 0)) + float2(12.99, 78.23));
+    float a01 = BHASH((qi + float2(0, 1)) + float2(12.99, 78.23)), a11 = BHASH((qi + float2(1, 1)) + float2(12.99, 78.23));
     vn += amp * lerp(lerp(a00, a10, qf.x), lerp(a01, a11, qf.x), qf.y);
     amp *= 0.5;
     sc /= 4.1;
@@ -1356,8 +1368,8 @@ float nsK = saturate(NonSkid) * up * (1.0 - Metal);
 col *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.975, 0.90), 0.5 * timeK * nsK * step(0.0, age));
 float2 sq = LP.xy / 1.5 + float2(11.0, 0.0), sqi = floor(sq), sqf = frac(sq);
 sqf = sqf * sqf * (3.0 - 2.0 * sqf);
-float sc00 = frac(sin(dot(sqi, float2(12.99, 78.23))) * 43758.5), sc10 = frac(sin(dot(sqi + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-float sc01 = frac(sin(dot(sqi + float2(0, 1), float2(12.99, 78.23))) * 43758.5), sc11 = frac(sin(dot(sqi + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+float sc00 = BHASH((sqi) + float2(12.99, 78.23)), sc10 = BHASH((sqi + float2(1, 0)) + float2(12.99, 78.23));
+float sc01 = BHASH((sqi + float2(0, 1)) + float2(12.99, 78.23)), sc11 = BHASH((sqi + float2(1, 1)) + float2(12.99, 78.23));
 float nsScuff = saturate((lerp(lerp(sc00, sc10, sqf.x), lerp(sc01, sc11, sqf.x), sqf.y) - 0.5) * 1.6 + 0.5);
 float nsBlot = saturate((vn - 0.60 + 0.22 * dirt) * 1.8) * smoothstep(0.2, 0.6, dirt) * (0.35 + 1.3 * nsScuff);   // #405: feathered (was x3.0)
 const float3 nsDirt = float3(0.205, 0.198, 0.178);       // grey-tan lake dust and clay (Bean's foredeck photo)
@@ -1378,7 +1390,7 @@ float gw = g.y * 0.9 + g.z * 1.3 + 2.5 * sin(g.x * 0.021) + 1.2 * sin(g.x * 0.08
 if (Surface > 17.5)
 {
     float gwP = floor((abs(LUV2.y) - LaidA.w) / max(LaidA.x, 1e-3f)) + (LUV2.y > 0.0f ? 50.0f : 0.0f);
-    float gwH = frac(sin(gwP * 12.9898f + 3.7f) * 43758.5453f);
+    float gwH = BHASH(float2(gwP * 12.9898f + 3.7f, 7.0));
     gw = LP.y * 0.9 + 40.0 * gwH + 0.4 * sin(LP.x * 0.021 + 6.3 * gwH) + 0.15 * sin(LP.x * 0.083 + 3.0 * gwH);
 }
 else if (abs(Surface - 7.0) < 0.5 && VC.r < 0.5)
@@ -1387,7 +1399,7 @@ else if (abs(Surface - 7.0) < 0.5 && VC.r < 0.5)
     // place across the deck (10 in planks), so one figure doesn't run across the seams and foreshorten into chevrons
     // (the PC's orlop stills at 2fb7bc35: a zigzag moire over the whole floor at 4K).
     float gwP = floor(g.y / 25.4);
-    float gwH = frac(sin(gwP * 12.9898f + 3.7f) * 43758.5453f);
+    float gwH = BHASH(float2(gwP * 12.9898f + 3.7f, 7.0));
     gw = g.y * 0.9 + 40.0 * gwH + 0.4 * sin(g.x * 0.021 + 6.3 * gwH) + 0.15 * sin(g.x * 0.083 + 3.0 * gwH);
 }
 else if (VC.r < 0.5)
@@ -1411,10 +1423,10 @@ if (VC.r < 0.5)
     float rt = (gw * 6.0 + 1.2 * vn) / 6.2832;
     float rq = rt * 0.31, rqi = floor(rq), rqf = smoothstep(0.0, 1.0, frac(rq));
     float rq2 = rt * 1.7 + 5.0, rqi2 = floor(rq2), rqf2 = smoothstep(0.0, 1.0, frac(rq2));
-    rt += 0.9 * (lerp(frac(sin(rqi * 12.9898 + 1.3) * 43758.5453), frac(sin((rqi + 1.0) * 12.9898 + 1.3) * 43758.5453), rqf) - 0.5)
-        + 0.35 * (lerp(frac(sin(rqi2 * 12.9898 + 1.3) * 43758.5453), frac(sin((rqi2 + 1.0) * 12.9898 + 1.3) * 43758.5453), rqf2) - 0.5);
+    rt += 0.9 * (lerp(BHASH(float2(rqi * 12.9898 + 1.3, 7.0)), BHASH(float2((rqi + 1.0) * 12.9898 + 1.3, 7.0)), rqf) - 0.5)
+        + 0.35 * (lerp(BHASH(float2(rqi2 * 12.9898 + 1.3, 7.0)), BHASH(float2((rqi2 + 1.0) * 12.9898 + 1.3, 7.0)), rqf2) - 0.5);
     float ryi = floor(rt), ryf = frac(rt);
-    float ryH = frac(sin(ryi * 78.233 + 1.7) * 43758.5453);
+    float ryH = BHASH(float2(ryi * 78.233 + 1.7, 7.0));
     float late = smoothstep(0.45 + 0.3 * ryH, 0.88, ryf) * (1.0 - smoothstep(0.92, 1.0, ryf));
     ring = 1.0 - late * (0.35 + 0.65 * ryH);
 }
@@ -1447,7 +1459,7 @@ float wlSlimeK = 0.85 * smoothstep(0.4, 0.95, wlD), wlDepth = 4.0 + 16.0 * smoot
 float3 wlX = float3(LP.x / 23.0, LP.x / 1.5, (LP.x + 0.3 * zcm) / 3.5);
 float3 wlI = floor(wlX), wlF = frac(wlX);
 wlF = wlF * wlF * (3.0 - 2.0 * wlF);
-float3 wlN = lerp(frac(sin(wlI * 12.99 + float3(0.0, 7.1, 14.2)) * 43758.5), frac(sin((wlI + 1.0) * 12.99 + float3(0.0, 7.1, 14.2)) * 43758.5), wlF);
+float3 wlN = lerp(float3(BHASH(float2((wlI * 12.99 + float3(0.0, 7.1, 14.2)).x, 1.0)), BHASH(float2((wlI * 12.99 + float3(0.0, 7.1, 14.2)).y, 2.0)), BHASH(float2((wlI * 12.99 + float3(0.0, 7.1, 14.2)).z, 3.0))), float3(BHASH(float2(((wlI + 1.0) * 12.99 + float3(0.0, 7.1, 14.2)).x, 1.0)), BHASH(float2(((wlI + 1.0) * 12.99 + float3(0.0, 7.1, 14.2)).y, 2.0)), BHASH(float2(((wlI + 1.0) * 12.99 + float3(0.0, 7.1, 14.2)).z, 3.0))), wlF);
 float wlTop = wlH + (0.25 + 0.08 * wlH / wlScale) * (2.0 * (0.6 * wlN.x + 0.4 * wlN.y) - 1.0);
 float wlLine = smoothstep(-0.6, -0.1, zcm) * (1.0 - smoothstep(wlTop - 0.2 - 0.06 * wlH, wlTop, zcm));
 float wlU = saturate(zcm / max(wlTop, 0.1));
@@ -1462,8 +1474,8 @@ float wlFilm = wlBelow * 0.45 * wlD * (0.6 + 0.4 * vn);
 col = lerp(col, float3(0.171, 0.187, 0.133), wlFilm);
 // slime: smeared along the hull by the wash (14 x 3 cm cells), thickest at the line and thinning with depth
 float2 wlQ = float2(LP.x / 14.0, zcm / 3.0), wlQi = floor(wlQ), wlQf = smoothstep(0.0, 1.0, frac(wlQ));
-float wlBlot = 0.65 * lerp(lerp(frac(sin(dot(wlQi, float2(12.99, 78.23))) * 43758.5), frac(sin(dot(wlQi + float2(1, 0), float2(12.99, 78.23))) * 43758.5), wlQf.x),
-                           lerp(frac(sin(dot(wlQi + float2(0, 1), float2(12.99, 78.23))) * 43758.5), frac(sin(dot(wlQi + float2(1, 1), float2(12.99, 78.23))) * 43758.5), wlQf.x), wlQf.y) + 0.35 * vn;
+float wlBlot = 0.65 * lerp(lerp(BHASH((wlQi) + float2(12.99, 78.23)), BHASH((wlQi + float2(1, 0)) + float2(12.99, 78.23)), wlQf.x),
+                           lerp(BHASH((wlQi + float2(0, 1)) + float2(12.99, 78.23)), BHASH((wlQi + float2(1, 1)) + float2(12.99, 78.23)), wlQf.x), wlQf.y) + 0.35 * vn;
 float wlDp = saturate(-zcm / wlDepth);
 float wlSlime = wlFresh * wlSlimeK * (1.0 - smoothstep(-0.5, 0.2, zcm)) * pow(1.0 - wlDp, 1.5) * smoothstep(0.3 + 0.25 * wlDp, 0.65, wlBlot);
 col = lerp(col, float3(0.073, 0.089, 0.025), wlSlime);
@@ -1474,7 +1486,7 @@ coat *= 1.0 - 0.7 * wlCover;
 // edges: hard-edged cells read as camouflage on a big hull).
 float2 cs = float2(LP.x / 45.0, zcm / 16.0);
 float2 cellS = floor(cs);
-float patchS = frac(sin(dot(cellS, float2(41.3, 17.7))) * 4375.5);
+float patchS = BHASH((cellS) + float2(41.3, 17.7));
 float2 fs = frac(cs) - 0.5;
 float smudge = 1.0 - smoothstep(0.12, 0.45, length(fs * float2(1.0, 1.8)));
 float scuff = max(wear.z, 0.7 * saturate(4.0 * timeK) * step(0.0, age)) * IsHull *   // dock rash: most of it in the first year of use (texture loop)
@@ -1493,7 +1505,7 @@ rwN = saturate(rwN * (1.0 + 0.5 * salt));
 rwA = saturate(rwA * (1.0 + 0.3 * salt));
 float rwX = LP.x / 25.0 + LP.y / 61.0;                      // a bolt slot every 25 cm along the hull
 float rwI = floor(rwX);
-float rwH = frac(sin(rwI * 91.7) * 437.5), rwH2 = frac(sin(rwI * 23.3 + 1.7) * 4375.5), rwH3 = frac(sin(rwI * 7.9 + 5.1) * 43758.5);
+float rwH = BHASH(float2(rwI * 91.7, 7.0)), rwH2 = BHASH(float2(rwI * 23.3 + 1.7, 7.0)), rwH3 = BHASH(float2(rwI * 7.9 + 5.1, 7.0));
 float rwOn = step(1.0 - 0.6 * rwN, rwH);                    // at most 6 slots in 10 weep: 2.4 a metre
 // Only a weeping slot's side faces pay for the rest (a dynamic branch: whole columns of pixels agree).
 [branch] if (rwOn * gel * step(abs(n.z), 0.7) > 0.0)
@@ -1505,7 +1517,7 @@ float rwOn = step(1.0 - 0.6 * rwN, rwH);                    // at most 6 slots i
     float rwPx = max(Depth, 1.0) * 8.75e-4;
     float rwW = (0.7 + 0.9 * frac(rwH * 13.1)) * (0.6 - 0.15 * rwT), rwWe = sqrt(rwW * rwW + rwPx * rwPx);
     float rwZq = zcm / 3.0 + rwI * 7.0, rwZi = floor(rwZq), rwZf = smoothstep(0.0, 1.0, frac(rwZq));
-    float rwBlot = 0.7 + 0.6 * lerp(frac(sin(rwZi * 12.9) * 4375.5), frac(sin((rwZi + 1.0) * 12.9) * 4375.5), rwZf);
+    float rwBlot = 0.7 + 0.6 * lerp(BHASH(float2(rwZi * 12.9, 7.0)), BHASH(float2((rwZi + 1.0) * 12.9, 7.0)), rwZf);
     float rwRun = rwBlot * (rwW / rwWe) * exp(-rwDx * rwDx / (rwWe * rwWe)) * exp(-1.2 * rwT) * (1.0 - smoothstep(0.75, 1.0, rwT)) * step(0.0, rwD);
     float rwFdx = rwDx - 0.9 - 0.6 * rwH, rwFw = sqrt(0.0324 + rwPx * rwPx);
     float rwFg = (0.18 / rwFw) * exp(-rwFdx * rwFdx / (rwFw * rwFw)) * smoothstep(0.15, 0.35, rwT) * exp(-3.0 * rwT) * (1.0 - smoothstep(0.6, 0.9, rwT)) * step(0.5, rwH2);
@@ -1515,8 +1527,8 @@ float rwOn = step(1.0 - 0.6 * rwN, rwH);                    // at most 6 slots i
     // The crust mottles (0.6 cm value noise); the stain is part dye (multiplies the gelcoat: tan, not grey, where it's thin)
     // and part deposit (covers it), toward rust measured from CC0 scans: Lab 26, 17, 23 at its darkest.
     float2 rwQ = float2(LP.x, zcm) / 0.6, rwQi = floor(rwQ), rwQf = smoothstep(0.0, 1.0, frac(rwQ));
-    float rwM = lerp(lerp(frac(sin(dot(rwQi, float2(27.1, 61.7))) * 4375.5), frac(sin(dot(rwQi + float2(1, 0), float2(27.1, 61.7))) * 4375.5), rwQf.x),
-                     lerp(frac(sin(dot(rwQi + float2(0, 1), float2(27.1, 61.7))) * 4375.5), frac(sin(dot(rwQi + float2(1, 1), float2(27.1, 61.7))) * 4375.5), rwQf.x), rwQf.y);
+    float rwM = lerp(lerp(BHASH((rwQi) + float2(27.1, 61.7)), BHASH((rwQi + float2(1, 0)) + float2(27.1, 61.7)), rwQf.x),
+                     lerp(BHASH((rwQi + float2(0, 1)) + float2(27.1, 61.7)), BHASH((rwQi + float2(1, 1)) + float2(27.1, 61.7)), rwQf.x), rwQf.y);
     float rwV = 0.7 + 0.6 * rwM;
     col = 0.5 * lerp(col, float3(0.11, 0.033, 0.011) * rwV, rwK) + 0.5 * col * pow(float3(0.149, 0.045, 0.017) * rwV, rwK);
     rough = lerp(rough, 0.8, rwK);
@@ -1529,7 +1541,7 @@ float bandTop = wetCm * (0.75 + 0.25 * streak);
 float stainBand = IsHull * salt * step(abs(n.z), 0.8) * smoothstep(-2.0, 1.0, zcm) * (1.0 - smoothstep(bandTop - 3.0, bandTop, zcm)) * step(0.5, wetCm);
 float stainK = stainBand * (age >= 0.0 ? saturate(1.15 * dirtK) : 0.4) * (0.75 + 0.25 * vn);
 col = lerp(col, lerp(float3(0.16, 0.17, 0.08), float3(0.42, 0.36, 0.24), salt), 0.65 * stainK);
-float crust = salt * IsHull * stainK * exp(-pow((zcm - bandTop + 1.5) / 1.2, 2.0)) * step(0.5, frac(sin(floor(LP.x / 1.5) * 12.7) * 437.5) + 0.3);
+float crust = salt * IsHull * stainK * exp(-pow((zcm - bandTop + 1.5) / 1.2, 2.0)) * step(0.5, BHASH(float2(floor(LP.x / 1.5) * 12.7, 7.0)) + 0.3);
 col = lerp(col, float3(0.74, 0.73, 0.69), crust);
 rough = lerp(rough, 0.8, saturate(stainK + crust));
 coat *= 1.0 - 0.7 * saturate(stainK + crust);
@@ -1537,7 +1549,7 @@ coat *= 1.0 - 0.7 * saturate(stainK + crust);
 // Black streaks: grey runs washed down the topsides from the toe rail and the stanchion bases by rain, many and faint,
 // each its own width and length, strongest just under the sheer and fading toward the waterline.
 float sx = LP.x / 6.0 + LP.y / 37.0;
-float sh = frac(sin(floor(sx) * 57.31) * 4375.5), sh2 = frac(sin(floor(sx) * 13.7 + 3.0) * 4375.5);
+float sh = BHASH(float2(floor(sx) * 57.31, 7.0)), sh2 = BHASH(float2(floor(sx) * 13.7 + 3.0, 7.0));
 float sw = exp(-pow((frac(sx) - 0.5) * (age >= 0.0 ? 2.5 + 5.0 * sh2 : 5.0 + 10.0 * sh2), 2.0));   // round 2: wider, softer runs
 float sLen = 25.0 + 70.0 * sh;
 float sTop = 55.0 + 70.0 * sh2;
@@ -1547,8 +1559,8 @@ col = lerp(col, col * float3(0.62, 0.61, 0.58), saturate(blk * (age >= 0.0 ? 1.1
 // Large, faint tone differences across a hull or deck (gelcoat batches, sun on one side, old repairs): plus or minus 3%.
 float2 tp = LP.xz / 160.0;
 float2 ti = floor(tp), tf = smoothstep(0.0, 1.0, frac(tp));
-float t00 = frac(sin(dot(ti, float2(12.99, 78.23))) * 43758.5), t10 = frac(sin(dot(ti + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-float t01 = frac(sin(dot(ti + float2(0, 1), float2(12.99, 78.23))) * 43758.5), t11 = frac(sin(dot(ti + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+float t00 = BHASH((ti) + float2(12.99, 78.23)), t10 = BHASH((ti + float2(1, 0)) + float2(12.99, 78.23));
+float t01 = BHASH((ti + float2(0, 1)) + float2(12.99, 78.23)), t11 = BHASH((ti + float2(1, 1)) + float2(12.99, 78.23));
 float tone = lerp(lerp(t00, t10, tf.x), lerp(t01, t11, tf.x), tf.y);
 col *= 1.0 + gel * 0.06 * (tone - 0.5);
 // Fairness: a laid-up hull is never quite flat. Long, shallow undulations (print-through over the bulkheads and the
@@ -1631,7 +1643,7 @@ if (surf == 18)
     float lseg = floor((lU - loff) / lL);
     float lidx = lplank * ljp - 100.0f * lboard - 300.0f * lafter - 200.0f * lking + 500.0f * lstb * (1.0f - lking);
     float lidy = lplank * lseg + lboard * floor(lq / lcs) + lking * floor(lqk / lks);
-    float lh = frac(sin(dot(float2(lidx, lidy), float2(12.9898f, 78.233f))) * 43758.5453f);
+    float lh = BHASH((float2(lidx, lidy)) + float2(12.9898f, 78.233f));
     ldTint = 0.9f + 0.2f * lh;
     ldOfs = float2(lh * 3.7f, frac(lh * 7.13f) * 0.5f);
     ldTintK = 1.0f - smoothstep(lw, 3.0f * lw, laa);
@@ -1652,8 +1664,8 @@ float hwN = 0.0;
 for (int ho = 0; ho < 2; ++ho)
 {
     float2 hi = floor(hwQ), hf = smoothstep(0.0, 1.0, frac(hwQ));
-    hwN += (ho == 0 ? 0.65f : 0.35f) * lerp(lerp(frac(sin(dot(hi, float2(27.1, 61.7))) * 4375.5), frac(sin(dot(hi + float2(1, 0), float2(27.1, 61.7))) * 4375.5), hf.x),
-                                          lerp(frac(sin(dot(hi + float2(0, 1), float2(27.1, 61.7))) * 4375.5), frac(sin(dot(hi + float2(1, 1), float2(27.1, 61.7))) * 4375.5), hf.x), hf.y);
+    hwN += (ho == 0 ? 0.65f : 0.35f) * lerp(lerp(BHASH((hi) + float2(27.1, 61.7)), BHASH((hi + float2(1, 0)) + float2(27.1, 61.7)), hf.x),
+                                          lerp(BHASH((hi + float2(0, 1)) + float2(27.1, 61.7)), BHASH((hi + float2(1, 1)) + float2(27.1, 61.7)), hf.x), hf.y);
     hwQ = float2(hwQ.x * 0.8 - hwQ.y * 0.6, hwQ.x * 0.6 + hwQ.y * 0.8) * 2.9 + 5.3;   // rotated: no lattice blocks
 }
 float hwMt = abs(frac(hwN * 3.5) * 2.0 - 1.0);   // a continuous mottle (no contour steps): dark crust to orange
@@ -1665,10 +1677,10 @@ float3 hwRust = lerp(float3(0.075, 0.024, 0.010), float3(0.256, 0.071, 0.020), h
 float metChalk = 0.0;
 // One octave of smooth 3D value noise at S cm (round freckles on any face, no hash blocks): 8 corners.
 #define MET_VN3(S, K, OUT) { float3 mq = LP / (S), mi = floor(mq), mf = frac(mq); mf = mf * mf * (3.0 - 2.0 * mf); \
-    float c000 = frac(sin(dot(mi, K)) * 43758.5), c100 = frac(sin(dot(mi + float3(1, 0, 0), K)) * 43758.5); \
-    float c010 = frac(sin(dot(mi + float3(0, 1, 0), K)) * 43758.5), c110 = frac(sin(dot(mi + float3(1, 1, 0), K)) * 43758.5); \
-    float c001 = frac(sin(dot(mi + float3(0, 0, 1), K)) * 43758.5), c101 = frac(sin(dot(mi + float3(1, 0, 1), K)) * 43758.5); \
-    float c011 = frac(sin(dot(mi + float3(0, 1, 1), K)) * 43758.5), c111 = frac(sin(dot(mi + float3(1, 1, 1), K)) * 43758.5); \
+    float c000 = BHASH3((mi) + (K)), c100 = BHASH3((mi + float3(1, 0, 0)) + (K)); \
+    float c010 = BHASH3((mi + float3(0, 1, 0)) + (K)), c110 = BHASH3((mi + float3(1, 1, 0)) + (K)); \
+    float c001 = BHASH3((mi + float3(0, 0, 1)) + (K)), c101 = BHASH3((mi + float3(1, 0, 1)) + (K)); \
+    float c011 = BHASH3((mi + float3(0, 1, 1)) + (K)), c111 = BHASH3((mi + float3(1, 1, 1)) + (K)); \
     OUT = lerp(lerp(lerp(c000, c100, mf.x), lerp(c010, c110, mf.x), mf.y), lerp(lerp(c001, c101, mf.x), lerp(c011, c111, mf.x), mf.y), mf.z); }
 if (surf == 3)          // 316 stainless: polished new (R x 0.6), dulled by fine scratches with time and a grey-brown film with dirt;
 {                       // tea-staining: golden-brown translucent freckles, then patches (lake L2 ~2% of the area, L4 ~13%; a kept L3 none)
@@ -1716,8 +1728,8 @@ else if (surf == 5)     // painted aluminium: the paint chalks (as dark gelcoat 
     for (int cpO = 0; cpO < 2; ++cpO)
     {
         float2 cpI = floor(cpQ), cpF = smoothstep(0.0, 1.0, frac(cpQ));
-        cpN += (cpO == 0 ? 0.65f : 0.35f) * lerp(lerp(frac(sin(dot(cpI, float2(27.1, 61.7))) * 4375.5), frac(sin(dot(cpI + float2(1, 0), float2(27.1, 61.7))) * 4375.5), cpF.x),
-                                              lerp(frac(sin(dot(cpI + float2(0, 1), float2(27.1, 61.7))) * 4375.5), frac(sin(dot(cpI + float2(1, 1), float2(27.1, 61.7))) * 4375.5), cpF.x), cpF.y);
+        cpN += (cpO == 0 ? 0.65f : 0.35f) * lerp(lerp(BHASH((cpI) + float2(27.1, 61.7)), BHASH((cpI + float2(1, 0)) + float2(27.1, 61.7)), cpF.x),
+                                              lerp(BHASH((cpI + float2(0, 1)) + float2(27.1, 61.7)), BHASH((cpI + float2(1, 1)) + float2(27.1, 61.7)), cpF.x), cpF.y);
         cpQ = float2(cpQ.x * 0.8 - cpQ.y * 0.6, cpQ.x * 0.6 + cpQ.y * 0.8) * 2.9 + 5.3;
     }
     float chipT = 0.80 - 0.10 * ageK;
@@ -1743,8 +1755,8 @@ else if (surf == 6 || surf == 7)
         float2 q = (float2(LP.x, LP.y * 2.5) + LP.zz * float2(0.6, -0.4)) / ps + po * 17.3;
         float2 qi = floor(q), qf = frac(q);
         qf = qf * qf * (3.0 - 2.0 * qf);
-        float b00 = frac(sin(dot(qi, float2(12.99, 78.23))) * 43758.5), b10 = frac(sin(dot(qi + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-        float b01 = frac(sin(dot(qi + float2(0, 1), float2(12.99, 78.23))) * 43758.5), b11 = frac(sin(dot(qi + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+        float b00 = BHASH((qi) + float2(12.99, 78.23)), b10 = BHASH((qi + float2(1, 0)) + float2(12.99, 78.23));
+        float b01 = BHASH((qi + float2(0, 1)) + float2(12.99, 78.23)), b11 = BHASH((qi + float2(1, 1)) + float2(12.99, 78.23));
         pn += pa * lerp(lerp(b00, b10, qf.x), lerp(b01, b11, qf.x), qf.y);
         pa *= 0.5;
         ps /= 4.1;
@@ -1752,8 +1764,8 @@ else if (surf == 6 || surf == 7)
     pn /= 1.05;
     // one octave of value noise on a unit grid (wood_port.fine_noise): rounded blobs, not square cells
     #define WOOD_VN(q_, out_) { float2 wq_ = (q_), wi_ = floor(wq_), wf_ = frac(wq_); wf_ = wf_ * wf_ * (3.0 - 2.0 * wf_); \
-        out_ = lerp(lerp(frac(sin(dot(wi_ + float2(3.1, 0), float2(12.99, 78.23))) * 43758.5), frac(sin(dot(wi_ + float2(4.1, 0), float2(12.99, 78.23))) * 43758.5), wf_.x), \
-                    lerp(frac(sin(dot(wi_ + float2(3.1, 1), float2(12.99, 78.23))) * 43758.5), frac(sin(dot(wi_ + float2(4.1, 1), float2(12.99, 78.23))) * 43758.5), wf_.x), wf_.y); }
+        out_ = lerp(lerp(BHASH((wi_ + float2(3.1, 0)) + float2(12.99, 78.23)), BHASH((wi_ + float2(4.1, 0)) + float2(12.99, 78.23)), wf_.x), \
+                    lerp(BHASH((wi_ + float2(3.1, 1)) + float2(12.99, 78.23)), BHASH((wi_ + float2(4.1, 1)) + float2(12.99, 78.23)), wf_.x), wf_.y); }
     if (surf == 6)      // varnish: the wood darkens and the film ambers with Time; it satins unless revarnished; with Dirt it hazes, then fails
     {
         col *= lerp(float3(1.0, 1.0, 1.0), float3(0.68, 0.56, 0.48), timeK * timeK);   // slow at first: decades, not years
@@ -1762,9 +1774,9 @@ else if (surf == 6 || surf == 7)
         col *= lerp(1.0, lerp(0.84, 1.05, ring), timeK);   // the latewood darkens with the years: an old part's grain stands out
         // dings: dents and scrapes along the grain, filled and recoated, gather with Time (an irregular dot in some 40 x 4 mm cells)
         float2 wdq = float2(LP.x / 4.0, LP.y / 0.4), wdi = floor(wdq);
-        float sh0 = frac(sin(dot(wdi + float2(9.7, 1.3), float2(12.99, 78.23))) * 43758.5);
-        float2 so = float2(frac(sin(dot(wdi + float2(2.2, 5.5), float2(12.99, 78.23))) * 43758.5), frac(sin(dot(wdi + float2(7.4, 0.6), float2(12.99, 78.23))) * 43758.5)) - 0.5;
-        float sr = 0.12 + 0.18 * frac(sin(dot(wdi + float2(0.3, 8.8), float2(12.99, 78.23))) * 43758.5);
+        float sh0 = BHASH((wdi + float2(9.7, 1.3)) + float2(12.99, 78.23));
+        float2 so = float2(BHASH((wdi + float2(2.2, 5.5)) + float2(12.99, 78.23)), BHASH((wdi + float2(7.4, 0.6)) + float2(12.99, 78.23))) - 0.5;
+        float sr = 0.12 + 0.18 * BHASH((wdi + float2(0.3, 8.8)) + float2(12.99, 78.23));
         float wob;
         WOOD_VN(wdq * 4.0, wob);
         float sd = length((wdq - wdi - 0.5 - 0.5 * so) * float2(1.0, 1.4)) * (0.8 + 0.4 * wob);
@@ -1843,7 +1855,7 @@ else if (surf == 9)     // rope (texture loop, docs/texture-loop/rope.md; as M_R
     col = lerp(col, col * float3(0.52, 0.50, 0.45) + float3(0.012, 0.011, 0.008), saturate(0.8 * rD * (0.75 + 0.5 * vn)));
     rough = lerp(rough, 0.85, saturate(0.45 * rT + 0.75 * rD) * 0.4);
     float milK = max((rD - 0.6) / 0.4, 0.0) * (1.0 - cr);
-    float milCell = frac(sin(dot(floor(LP.xz / 0.6), float2(19.3, 47.9))) * 4375.5);
+    float milCell = BHASH((floor(LP.xz / 0.6)) + float2(19.3, 47.9));
     col = lerp(col, float3(0.035, 0.040, 0.028), 0.6 * milK * step(0.9, milCell) * saturate(vn * 2.5 - 1.0));
     col = lerp(col, float3(0.19, 0.20, 0.16), 0.45 * milK);
 }
@@ -1856,8 +1868,8 @@ else if (surf == 12)    // galvanised or plain steel (anchor, keel bolts and nut
     float stK = age >= 0.0 ? saturate((age - 1.0) / 12.0) * (1.0 - 0.7 * saturate(care)) : ageK;
     // a fine octave (0.5 cm, rotated lattice) mottles the zinc and rags the rust's edges
     float2 fq = float2(hwP.x * 0.8 - hwP.y * 0.6, hwP.x * 0.6 + hwP.y * 0.8) / 0.5, fi = floor(fq), ff = smoothstep(0.0, 1.0, frac(fq));
-    float hwF = lerp(lerp(frac(sin(dot(fi, float2(41.3, 17.7))) * 4375.5), frac(sin(dot(fi + float2(1, 0), float2(41.3, 17.7))) * 4375.5), ff.x),
-                     lerp(frac(sin(dot(fi + float2(0, 1), float2(41.3, 17.7))) * 4375.5), frac(sin(dot(fi + float2(1, 1), float2(41.3, 17.7))) * 4375.5), ff.x), ff.y);
+    float hwF = lerp(lerp(BHASH((fi) + float2(41.3, 17.7)), BHASH((fi + float2(1, 0)) + float2(41.3, 17.7)), ff.x),
+                     lerp(BHASH((fi + float2(0, 1)) + float2(41.3, 17.7)), BHASH((fi + float2(1, 1)) + float2(41.3, 17.7)), ff.x), ff.y);
     col = lerp(col, float3(0.30, 0.31, 0.31), 0.6 * stDull);
     col *= 0.93 + 0.14 * (0.6 * hwN + 0.4 * hwF);      // zinc's tonal mottle
     rough = lerp(rough, 0.6, stDull);
@@ -1873,8 +1885,8 @@ else if (surf == 12)    // galvanised or plain steel (anchor, keel bolts and nut
     float stFleck = smoothstep(0.72, 0.80, hwF) * smoothstep(stT - 0.16, stT - 0.04, stF) * (1.0 - stRust) * stOn;   // flecks round each patch
     // round 5: a 1.8 mm grain in the zinc and pin-head rust specks ahead of each patch, faded out by 3 m (no shimmer)
     float2 sq = float2(hwP.x * 0.6 - hwP.y * 0.8, hwP.x * 0.8 + hwP.y * 0.6) / 0.18, si = floor(sq), sf = smoothstep(0.0, 1.0, frac(sq));
-    float stSp = lerp(lerp(frac(sin(dot(si, float2(63.7, 11.9))) * 4375.5), frac(sin(dot(si + float2(1, 0), float2(63.7, 11.9))) * 4375.5), sf.x),
-                      lerp(frac(sin(dot(si + float2(0, 1), float2(63.7, 11.9))) * 4375.5), frac(sin(dot(si + float2(1, 1), float2(63.7, 11.9))) * 4375.5), sf.x), sf.y);
+    float stSp = lerp(lerp(BHASH((si) + float2(63.7, 11.9)), BHASH((si + float2(1, 0)) + float2(63.7, 11.9)), sf.x),
+                      lerp(BHASH((si + float2(0, 1)) + float2(63.7, 11.9)), BHASH((si + float2(1, 1)) + float2(63.7, 11.9)), sf.x), sf.y);
     float stNear = 1.0 - smoothstep(100.0, 300.0, Depth);
     stSp = lerp(0.5, stSp, stNear);
     col *= 0.95 + 0.10 * stSp;
@@ -1911,8 +1923,8 @@ else if (surf == 19)    // Frigate polish: cast iron, blacked (her guns, the car
                         // the lows in soft patches. Close up the slot's own maps (the cast bronze's sand pits, OwnDetailN/M) hold
                         // rust in the pits (below). Age unset: time and dirt are the livery's oxidation channel, as everywhere.
     float2 ciQ = hwP / 4.0 + 2.3, ciI = floor(ciQ), ciF = smoothstep(0.0, 1.0, frac(ciQ));
-    float ciN = lerp(lerp(frac(sin(dot(ciI, float2(31.7, 57.1))) * 4375.5), frac(sin(dot(ciI + float2(1, 0), float2(31.7, 57.1))) * 4375.5), ciF.x),
-                     lerp(frac(sin(dot(ciI + float2(0, 1), float2(31.7, 57.1))) * 4375.5), frac(sin(dot(ciI + float2(1, 1), float2(31.7, 57.1))) * 4375.5), ciF.x), ciF.y);
+    float ciN = lerp(lerp(BHASH((ciI) + float2(31.7, 57.1)), BHASH((ciI + float2(1, 0)) + float2(31.7, 57.1)), ciF.x),
+                     lerp(BHASH((ciI + float2(0, 1)) + float2(31.7, 57.1)), BHASH((ciI + float2(1, 1)) + float2(31.7, 57.1)), ciF.x), ciF.y);
     ciN = lerp(ciN, 0.5, smoothstep(0.6, 1.5, 0.25 * hwPx));      // past a few metres the skin's mottle fades to its mean
     rough = saturate(rough * (0.85 + 0.3 * ciN));                 // satin and matt by turns: the cast skin read from a few metres
     float ciWorn = saturate(timeK * 1.5) * (1.0 - 0.6 * saturate(care)) * saturate(ciN * 1.8 - 0.6) * (0.6 + 0.4 * vn);
@@ -1947,7 +1959,7 @@ else if (surf == 17)    // J-Class 15: three-strand manila (Bluebonnet's sheets,
 else if ((surf >= 9 && surf <= 11) || (surf == 14 && age < 0.0))     // sailcloth, canvas (rope is above; webbing with Age unset): dingy, and on a neglected boat specks of mildew
 {
     col = lerp(col, col * 0.8 + float3(0.035, 0.033, 0.026), ageK);
-    float milCell = frac(sin(dot(floor(LP.xz / 0.6), float2(19.3, 47.9))) * 4375.5);
+    float milCell = BHASH((floor(LP.xz / 0.6)) + float2(19.3, 47.9));
     float mil = (1.0 - saturate(care)) * ageK * step(0.9, milCell) * saturate(vn * 2.5 - 1.0);
     col = lerp(col, float3(0.05, 0.05, 0.04), 0.5 * mil);
 }
@@ -2217,8 +2229,8 @@ if (PaintWear > 0.0 && (surf == 1 || surf == 5))
     for (int pwO = 0; pwO < 2; ++pwO)
     {
         float2 pwI = floor(pwQ), pwF = smoothstep(0.0, 1.0, frac(pwQ));
-        pwN += (0.65f - 0.3f * pwO) * lerp(lerp(frac(sin(dot(pwI, float2(23.3, 71.9))) * 4375.5), frac(sin(dot(pwI + float2(1, 0), float2(23.3, 71.9))) * 4375.5), pwF.x),
-                                          lerp(frac(sin(dot(pwI + float2(0, 1), float2(23.3, 71.9))) * 4375.5), frac(sin(dot(pwI + float2(1, 1), float2(23.3, 71.9))) * 4375.5), pwF.x), pwF.y);
+        pwN += (0.65f - 0.3f * pwO) * lerp(lerp(BHASH((pwI) + float2(23.3, 71.9)), BHASH((pwI + float2(1, 0)) + float2(23.3, 71.9)), pwF.x),
+                                          lerp(BHASH((pwI + float2(0, 1)) + float2(23.3, 71.9)), BHASH((pwI + float2(1, 1)) + float2(23.3, 71.9)), pwF.x), pwF.y);
         pwQ = float2(pwQ.x * 0.8 - pwQ.y * 0.6, pwQ.x * 0.6 + pwQ.y * 0.8) * 2.7 + 3.1;
     }
     float pwThin = pwK * smoothstep(0.56, 0.70, pwN + 0.25 * (vn - 0.5));
@@ -2226,8 +2238,8 @@ if (PaintWear > 0.0 && (surf == 1 || surf == 5))
     rough = lerp(rough, min(rough + 0.15, 0.9), pwThin);
     // run-down grime on the upright faces (hwP.y is up there): 3 cm across, about 80 cm long
     float2 rdQ = float2(hwP.x / 3.0, hwP.y / 80.0) + 1.9, rdI = floor(rdQ), rdF = smoothstep(0.0, 1.0, frac(rdQ));
-    float rdN = lerp(lerp(frac(sin(dot(rdI, float2(17.9, 43.3))) * 4375.5), frac(sin(dot(rdI + float2(1, 0), float2(17.9, 43.3))) * 4375.5), rdF.x),
-                     lerp(frac(sin(dot(rdI + float2(0, 1), float2(17.9, 43.3))) * 4375.5), frac(sin(dot(rdI + float2(1, 1), float2(17.9, 43.3))) * 4375.5), rdF.x), rdF.y);
+    float rdN = lerp(lerp(BHASH((rdI) + float2(17.9, 43.3)), BHASH((rdI + float2(1, 0)) + float2(17.9, 43.3)), rdF.x),
+                     lerp(BHASH((rdI + float2(0, 1)) + float2(17.9, 43.3)), BHASH((rdI + float2(1, 1)) + float2(17.9, 43.3)), rdF.x), rdF.y);
     rdN = lerp(rdN, 0.5, smoothstep(1.0, 2.5, hwPx / 3.0));          // under a pixel: their mean, not shimmer
     float rdK = pwK * (1.0 - smoothstep(0.5, 0.8, abs(n.z))) * smoothstep(0.55, 0.85, rdN);
     col *= 1.0 - 0.25 * rdK;
@@ -2275,9 +2287,9 @@ if (DetailOn > 0.5 && surf > 0 && surf != 13 && surf != 15)
         cav = (1.0 - m.r) * fadeD;
         col *= lerp(1.0, 0.80 + 0.24 * m.r, fadeD);                                   // the grooves' own shade
         col = lerp(col, nsDirt, 0.55 * sqrt(saturate(dirt)) * cav);
-        float nsGh = frac(sin(dot(floor(LP.xy / 0.09), float2(27.1, 61.7))) * 43758.5);    // 0.9 mm grit cells
+        float nsGh = BHASH((floor(LP.xy / 0.09)) + float2(27.1, 61.7));    // 0.9 mm grit cells
         col = lerp(col, float3(0.11, 0.105, 0.09), 0.6 * step(1.0 - 0.30 * dirt, nsGh) * (1.0 - 0.6 * m.r) * fadeD);
-        float nsMh = frac(sin(dot(floor(LP.xy / 0.12), float2(19.3, 47.9))) * 43758.5);    // 1.2 mm mildew cells
+        float nsMh = BHASH((floor(LP.xy / 0.12)) + float2(19.3, 47.9));    // 1.2 mm mildew cells
         col = lerp(col, float3(0.025, 0.026, 0.022), 0.85 * step(1.0 - 0.12 * saturate(dirt * 2.2 - 1.2), nsMh) * cav);
         float nsTop = m.g * saturate(timeK * 1.5) * fadeD;
         col = lerp(col, lerp(col, C.rgb, 0.5) * 1.05, nsTop);
@@ -2368,7 +2380,7 @@ float rring = 0.0f, rbead = 0.0f;
 {
     float2 rc = LP.xy / 14.0;                                        // (22 cm cells, 7 cm rings 3.5 mm wide were under a pixel)
     float2 rci = floor(rc), rcf = frac(rc) - 0.5;
-    float rh = frac(sin(dot(rci, float2(41.7, 19.3))) * 43758.5);
+    float rh = BHASH((rci) + float2(41.7, 19.3));
     float rph = frac(Time * (1.1 + 0.5 * rh) + rh * 7.0);
     float2 roff = float2(frac(rh * 13.1), frac(rh * 5.7)) * 0.5 - 0.25;
     float rdist = length(rcf - roff) * 14.0;                             // cm from the drop
@@ -2376,7 +2388,7 @@ float rring = 0.0f, rbead = 0.0f;
     grad += ((rcf - roff).x * LX + (rcf - roff).y * LY) / max(rdist / 14.0, 1e-3) * rring * 0.8;
     float2 rbq = (abs(n.z) > 0.7 ? LP.xy : float2(LP.x + LP.y, LP.z)) / 0.8;
     float2 rbf = frac(rbq) - 0.5;
-    float rbh = frac(sin(dot(floor(rbq), float2(23.17, 61.3))) * 43758.5);
+    float rbh = BHASH((floor(rbq)) + float2(23.17, 61.3));
     rbead = (1.0 - smoothstep(0.14 + 0.16 * rbh, 0.2 + 0.16 * rbh, length(rbf))) * step(0.5, rbh) * rfade * (1.0 - pudK)
         * max(level * gel, Metal * 0.8);
     grad += (rbf.x * LX + rbf.y * LY) * rbead * 1.2;
@@ -2405,12 +2417,12 @@ float side = 1.0 - up;
 float below = wetLine - WP.z;                                      // cm under the ragged line (negative above it)
 float2 bq = float2(LP.x + LP.y, WP.z) / 0.9;                       // a bead every ~9 mm, anchored to the hull
 float2 bi = floor(bq), bf = frac(bq) - 0.5;
-float bh = frac(sin(dot(bi, float2(17.31, 91.7))) * 43758.5), br = 0.18 + 0.2 * frac(bh * 7.13);
+float bh = BHASH((bi) + float2(17.31, 91.7)), br = 0.18 + 0.2 * frac(bh * 7.13);
 float beadAt = (1.0 - smoothstep(br - 0.06, br, length(bf))) * step(0.4, bh);
 float spatter = saturate(SprayWet) * (1.0 - smoothstep(0.0, 30.0 + 40.0 * saturate(SprayWet), -below)) * step(below, 0.0);
 float bead = beadAt * side * max(wet * (1.0 - smoothstep(0.0, 8.0, below)), spatter * step(0.8, bh));
 float dlane = (LP.x + LP.y * 0.7) / 1.6;
-float dh = frac(sin(floor(dlane) * 37.7) * 4375.5);
+float dh = BHASH(float2(floor(dlane) * 37.7, 7.0));
 float drip = side * wet * step(0.7, dh) * (1.0 - smoothstep(0.04, 0.14, abs(frac(dlane) - 0.5))) * (1.0 - smoothstep(3.0, 3.0 + 14.0 * frac(dh * 3.7), below));
 float film = wet * side;
 col *= 1.0 - 0.20 * film * (1.0 - Metal) - 0.10 * drip;
@@ -2667,7 +2679,7 @@ def build_boat_surface(name, bend, packed=False):
                 connect(vector(mat, f"P{k}{s}", (0, 0, 0, 1), -2200 - 200 * j, -900 + 70 * k), "RGBA", sel, f"P{k}{s}")
         ins["C"] = (sel, "")
         ins.update({p: (sel, f"o{p}") for p in PACK_OUTS})
-    c = custom(mat, BOAT_CODE, ["C", "R", "Metal", "Coat", "NonSkid", "Porosity", "Grain", "Age", "Care", "LP", "WP", "N", "LX", "LY", "WaterZ", "WetBand", "DeckWet",
+    c = custom(mat, BOAT_HASH_HLSL + BOAT_CODE, ["C", "R", "Metal", "Coat", "NonSkid", "Porosity", "Grain", "Age", "Care", "LP", "WP", "N", "LX", "LY", "WaterZ", "WetBand", "DeckWet",
                                 "Wear", "IsHull", "WearScale"] + [f"CD{k}" for k in list(range(7)) + list(range(10, 16))]
                + ["Surface", "GrainUp", "Depth", "DetailOn", "V", "SprayWet", "Rain", "Puddle", "Time", "GDF", "Wash", "WashSide"] + [pin for pin, _ in BOAT_DETAIL_MAPS]
                + [pin for pin, _ in BOAT_OWN_PINS] + ["PUV", "LUV2", "LUV3"] + [pin for pin, _ in BOAT_LAID_PARAMS]
@@ -5185,7 +5197,7 @@ float S = 0.0, Amb = 0.0, Tr = 1.0;
     // A new jitter every refresh (CacheShadow.y counts them). The game replaces the panorama each refresh (CacheShadow.z 1:
     // blended, the clouds' drift between refreshes stacked into ghosts), so each refresh's grain stays in it; M_SkyDome
     // reads it through a B-spline that softens it (docs/far-cloud-rims/).
-    float jit = frac(sin(dot(floor(UV * float2(8192.0, 2048.0)) + CacheShadow.y * float2(7.13, 3.71), float2(12.9898, 78.233))) * 43758.5453);
+    float jit = WHASH((floor(UV * float2(8192.0, 2048.0)) + CacheShadow.y * float2(7.13, 3.71)) + float2(12.9898, 78.233));
     // docs/cache-march/: the shadow shells' jitter is shared by a block of texels, so neighbouring texels' shadow samples
     // read the same places (one per texel cost up to 1.2 ms on High in texture fetches); the dome's spline blends the
     // blocks' edges. Feedback #8: the block is CacheShadow.w texels a side, set by the game from the panorama's size:
@@ -5199,7 +5211,7 @@ float S = 0.0, Amb = 0.0, Tr = 1.0;
         CachePrev.GetDimensions(csz.x, csz.y);
         jitGrid = csz / CacheShadow.w;
     }
-    float jitB = frac(sin(dot(floor(UV * jitGrid) + CacheShadow.y * float2(7.13, 3.71), float2(12.9898, 78.233))) * 43758.5453);
+    float jitB = WHASH((floor(UV * jitGrid) + CacheShadow.y * float2(7.13, 3.71)) + float2(12.9898, 78.233));
     // pc/clouds-high: on High's 2 x 2 blocks (w 2) each texel's jitter is a linear blend of the four nearest blocks' (by
     // block centres: at w 2 a texel sits a quarter block from its centre, so it takes 3/4 of its own block and 1/4 of the
     // next), which reduces the step at the block edges (the faint squares left after #8) to a blend while neighbouring
@@ -5213,10 +5225,10 @@ float S = 0.0, Amb = 0.0, Tr = 1.0;
         float2 s = CacheShadow.y * float2(7.13, 3.71);
         float c0 = c.x - jitGrid.x * floor(c.x / jitGrid.x), c1 = c0 + 1.0;
         c1 -= c1 >= jitGrid.x ? jitGrid.x : 0.0;
-        float h00 = frac(sin(dot(float2(c0, c.y) + s, float2(12.9898, 78.233))) * 43758.5453);
-        float h10 = frac(sin(dot(float2(c1, c.y) + s, float2(12.9898, 78.233))) * 43758.5453);
-        float h01 = frac(sin(dot(float2(c0, c.y + 1.0) + s, float2(12.9898, 78.233))) * 43758.5453);
-        float h11 = frac(sin(dot(float2(c1, c.y + 1.0) + s, float2(12.9898, 78.233))) * 43758.5453);
+        float h00 = WHASH((float2(c0, c.y) + s) + float2(12.9898, 78.233));
+        float h10 = WHASH((float2(c1, c.y) + s) + float2(12.9898, 78.233));
+        float h01 = WHASH((float2(c0, c.y + 1.0) + s) + float2(12.9898, 78.233));
+        float h11 = WHASH((float2(c1, c.y + 1.0) + s) + float2(12.9898, 78.233));
         jitB = lerp(lerp(h00, h10, f.x), lerp(h01, h11, f.x), f.y);
     }
     float cosT = dot(dir, SunDir.xyz);
@@ -5305,7 +5317,7 @@ def cache_code():
     body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0;\n" + cloud_code()
     view = body.replace("return d * Density;", "dens = d * Density; ao = AO; alb = dot(Albedo, float3(0.3, 0.59, 0.11));")
     shadow = body.replace("return d * Density;", "sd = d * Density;")
-    return CACHE_HEAD + view + CACHE_SHADOW + shadow + CACHE_TAIL
+    return HASH12_HLSL + CACHE_HEAD + view + CACHE_SHADOW + shadow + CACHE_TAIL
 
 
 def build_sky_env_probe():
@@ -5412,10 +5424,10 @@ float cirrus = 0.0;
     {
         float2 ci = floor(q), cf = frac(q);
         float2 u = cf * cf * (3.0 - 2.0 * cf);
-        float h00 = frac(sin(dot(ci, float2(127.1, 311.7))) * 43758.5453);
-        float h10 = frac(sin(dot(ci + float2(1.0, 0.0), float2(127.1, 311.7))) * 43758.5453);
-        float h01 = frac(sin(dot(ci + float2(0.0, 1.0), float2(127.1, 311.7))) * 43758.5453);
-        float h11 = frac(sin(dot(ci + float2(1.0, 1.0), float2(127.1, 311.7))) * 43758.5453);
+        float h00 = WHASH((ci) + float2(127.1, 311.7));
+        float h10 = WHASH((ci + float2(1.0, 0.0)) + float2(127.1, 311.7));
+        float h01 = WHASH((ci + float2(0.0, 1.0)) + float2(127.1, 311.7));
+        float h11 = WHASH((ci + float2(1.0, 1.0)) + float2(127.1, 311.7));
         float nv = lerp(lerp(h00, h10, u.x), lerp(h01, h11, u.x), u.y);
         fib += amp * nv * (o < 2 ? 1.0 : 1.0 - far);
         q = float2(q.x * 2.03 + 3.1, q.y * 2.11 - 1.7);
@@ -5438,8 +5450,8 @@ float cirrus = 0.0;
     float2 g = float2(ra * cos(dec), dec) / 0.006;
     float2 cid = floor(g);
     float2 f = frac(g);
-    float h = frac(sin(dot(cid, float2(127.1, 311.7))) * 43758.5453);
-    float h2 = frac(sin(dot(cid, float2(269.5, 183.3))) * 43758.5453);
+    float h = WHASH((cid) + float2(127.1, 311.7));
+    float h2 = WHASH((cid) + float2(269.5, 183.3));
     float star = 0.0;
     if (h > 0.82)
     {
@@ -5619,7 +5631,7 @@ def build_sky_dome():
     # C2: the sky cache's two panoramas (ASailingEnvironment::UpdateSkyCache sets them).
     cache = {n: node(mat, unreal.MaterialExpressionTextureObjectParameter, -1400, 1500 + 80 * i, parameter_name=n, texture=linear,
                      sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR) for i, n in enumerate(("CacheOld", "CacheNew"))}
-    c = custom(mat, SKY_CODE.replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("LOW_SUN_AMB_CAP", os.environ.get("LOW_SUN_AMB_CAP", "0.8")), ["CamVec", "CamPos", "ViewLum", "SunDir", "SunDisk", "Wx", "WRect", "Cirrus", "Night", "Rot0", "Rot1", "Rot2", "MoonDir", "SunTrue",
+    c = custom(mat, HASH12_HLSL + SKY_CODE.replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("LOW_SUN_AMB_CAP", os.environ.get("LOW_SUN_AMB_CAP", "0.8")), ["CamVec", "CamPos", "ViewLum", "SunDir", "SunDisk", "Wx", "WRect", "Cirrus", "Night", "Rot0", "Rot1", "Rot2", "MoonDir", "SunTrue",
                                "CacheOld", "CacheNew", "CacheP", "CacheSun", "SunIll", "SkyEnv", "GlowA", "GlowB", "Skyline", "SkylineP", "CloudGlow"],
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -800, 300)
     connect(scalar(mat, "CloudGlow", 1.0, -1400, 2300), "", c, "CloudGlow")   # docs/night-clouds/: kCloudGlow
@@ -6145,12 +6157,12 @@ WORLD_SURFACE_CODE = """
 float2 uv = UV;
 float3 c = Color.rgb;
 float r = Rough;
-float n = frac(sin(dot(floor(uv * float2(7.0, 7.0)), float2(12.9898, 78.233))) * 43758.5453);
+float n = WHASH((floor(uv * float2(7.0, 7.0))) + float2(12.9898, 78.233));
 // Smooth value noise (blotches about 1.4 m across), for concrete and weathered steel.
 float2 p = uv * 0.7;
 float2 i0 = floor(p), f0 = smoothstep(0.0, 1.0, frac(p));
-float h00 = frac(sin(dot(i0, float2(12.99, 78.23))) * 43758.5), h10 = frac(sin(dot(i0 + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-float h01 = frac(sin(dot(i0 + float2(0, 1), float2(12.99, 78.23))) * 43758.5), h11 = frac(sin(dot(i0 + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+float h00 = WHASH((i0) + float2(12.99, 78.23)), h10 = WHASH((i0 + float2(1, 0)) + float2(12.99, 78.23));
+float h01 = WHASH((i0 + float2(0, 1)) + float2(12.99, 78.23)), h11 = WHASH((i0 + float2(1, 1)) + float2(12.99, 78.23));
 float blot = lerp(lerp(h00, h10, f0.x), lerp(h01, h11, f0.x), f0.y);
 Met = Metal;     // the slot's metallic; rust takes it away (pattern 5)
 float3 bump = float3(0, 0, 0);  // tangent-space slope (x along U, y along V) from the patterns that have relief
@@ -6158,9 +6170,9 @@ float3 bump = float3(0, 0, 0);  // tangent-space slope (x along U, y along V) fr
 // boathouses (custom data 10-15). The baked kit tiles are one mesh per tile with no instance data, so they hash it per
 // 4 m of world plan, with the README's ranges (Fixed water contact) and the world's site from MPC_World.
 float2 wcell = floor(WP.xy / 400.0);
-float wh1 = frac(sin(dot(wcell, float2(12.9898, 78.233))) * 43758.5453);
-float wh2 = frac(sin(dot(wcell, float2(39.346, 11.135))) * 43758.5453);
-float wh3 = frac(sin(dot(wcell, float2(73.156, 52.235))) * 43758.5453);
+float wh1 = WHASH((wcell) + float2(12.9898, 78.233));
+float wh2 = WHASH((wcell) + float2(39.346, 11.135));
+float wh3 = WHASH((wcell) + float2(73.156, 52.235));
 bool seeded = CD10 >= 0.0;
 float site = seeded ? CD14 : Site;
 float age = seeded ? CD10 : 25.0 * wh1;
@@ -6191,11 +6203,11 @@ if (Pattern > 0.5 && Pattern < 1.5)
     // sun doesn't reach, green at the board edges, and gull droppings.
     float vb = uv.y / 0.15;
     float board = floor(vb), fv = frac(vb);
-    float b = frac(sin(board * 91.7) * 4375.5);
+    float b = WHASH(float2(board * 91.7, 7.0));
     float len = 2.4 + 1.2 * frac(b * 7.1);
     float ux = uv.x / len + b * 3.7;
     float piece = floor(ux), fu = frac(ux);
-    float pb = frac(sin(board * 91.7 + piece * 37.3) * 4375.5);
+    float pb = WHASH(float2(board * 91.7 + piece * 37.3, 7.0));
     float gap = smoothstep(0.915, 0.935, fv);
     float buttMask = 1.0 - smoothstep(0.0, 0.004 / len, min(fu, 1.0 - fu));
     // Grain: fine lines along the board, bent by a slow wobble, and a few darker late-wood lines.
@@ -6205,12 +6217,12 @@ if (Pattern > 0.5 && Pattern < 1.5)
     float grain = 0.5 + 0.3 * g1 + 0.2 * g2;
     float late = smoothstep(0.82, 0.98, abs(sin((fv + wob) * 25.1 + pb * 3.0)));
     // Checks: thin dark splits along the grain, a few per board, of their own length; more and wider with the years.
-    float ck = frac(sin(floor(uv.x / 0.7 + pb * 5.0) * 17.1 + board * 3.3) * 4375.5);
+    float ck = WHASH(float2(floor(uv.x / 0.7 + pb * 5.0) * 17.1 + board * 3.3, 7.0));
     float ckU = frac(uv.x / 0.7 + pb * 5.0);
     float ckLine = exp(-pow((fv - (0.2 + 0.6 * frac(ck * 13.0))) * (170.0 - 95.0 * dkT), 2.0)) * step(0.8 - 0.45 * dkT, ck) * smoothstep(0.0, 0.3, ckU) * (1.0 - smoothstep(0.6, 0.9, ckU));
     // Knots: dark ovals stretched along the grain.
     float2 kq = float2(uv.x / 0.55, fv);
-    float kh = frac(sin(floor(kq.x) * 61.7 + board * 12.9) * 4375.5);
+    float kh = WHASH(float2(floor(kq.x) * 61.7 + board * 12.9, 7.0));
     float knot = step(0.8, kh) * (1.0 - smoothstep(0.03, 0.09, length((float2(frac(kq.x) - 0.5, (fv - 0.25 - 0.5 * frac(kh * 9.0)) * 3.0)) * float2(0.55, 0.25))));
     // Screws over the joists: pairs across each board, 40 cm apart along it (metres from the screw: sx along, sy across).
     float jx = frac(uv.x / 0.4);
@@ -6218,7 +6230,7 @@ if (Pattern > 0.5 && Pattern < 1.5)
     float scr = 1.0 - smoothstep(0.004, 0.009, length(float2(sx, sy)));
     // Iron stain: tannin and the screw's iron go blue-black in the wet, a streak along the grain each side of the head.
     float jIdx = floor(uv.x / 0.4) + board * 7.0 + step(fv, 0.45) * 3.0;
-    float sh = frac(sin(jIdx * 27.7) * 4375.5);
+    float sh = WHASH(float2(jIdx * 27.7, 7.0));
     float stain = exp(-pow(sx / (0.012 + 0.05 * sh * dkT), 2.0) - pow(sy / 0.011, 2.0)) * saturate(dkT * 1.6 - 0.15) * (0.35 + 0.65 * sh);
     // The colour: fresh pressure-treated pine is a honey tan; the sun silvers it (faster facing the sun), a replaced board
     // is browner, and dirt and mildew darken it.
@@ -6229,8 +6241,8 @@ if (Pattern > 0.5 && Pattern < 1.5)
     // Mildew grows in clusters (a 25 cm noise) where a dirty dock stays damp.
     float2 cq = uv / 0.25;
     float2 cqi = floor(cq), cqf = smoothstep(0.0, 1.0, frac(cq));
-    float cl = lerp(lerp(frac(sin(dot(cqi, float2(41.3, 17.7))) * 43758.5), frac(sin(dot(cqi + float2(1, 0), float2(41.3, 17.7))) * 43758.5), cqf.x),
-                    lerp(frac(sin(dot(cqi + float2(0, 1), float2(41.3, 17.7))) * 43758.5), frac(sin(dot(cqi + float2(1, 1), float2(41.3, 17.7))) * 43758.5), cqf.x), cqf.y);
+    float cl = lerp(lerp(WHASH((cqi) + float2(41.3, 17.7)), WHASH((cqi + float2(1, 0)) + float2(41.3, 17.7)), cqf.x),
+                    lerp(WHASH((cqi + float2(0, 1)) + float2(41.3, 17.7)), WHASH((cqi + float2(1, 1)) + float2(41.3, 17.7)), cqf.x), cqf.y);
     float mild = saturate(saturate(blot - 0.45) * 1.6 + 0.3 * step(0.85, pb) + 0.6 * (1.0 - sun)) * dkD;
     wood = lerp(wood, dark, saturate(0.9 * mild + 0.12 * dkD + 0.35 * dkD * saturate(cl * 2.0 - 0.8)));
     wood *= 0.88 + (0.16 + 0.06 * dkT) * grain - 0.14 * late;
@@ -6239,7 +6251,7 @@ if (Pattern > 0.5 && Pattern < 1.5)
     wood = lerp(wood, wood * float3(0.32, 0.31, 0.33), saturate(stain));
     // Mildew specks: black dots up to a centimetre across, in the same clusters.
     float2 mq = uv / 0.009;
-    float mh = frac(sin(dot(floor(mq), float2(12.99, 78.23))) * 43758.5);
+    float mh = WHASH((floor(mq)) + float2(12.99, 78.23));
     float speck = step(1.0 - 0.12 * dkD * dkD * saturate(cl * 3.0 - 1.6), mh) * (1.0 - smoothstep(0.15 + 0.2 * frac(mh * 7.0), 0.3 + 0.2 * frac(mh * 7.0), length(frac(mq) - 0.5)));
     wood = lerp(wood, wood * 0.3, speck * 0.7);
     // Green algae creeping in from the gaps and board ends where it stays damp, on a left dock.
@@ -6247,7 +6259,7 @@ if (Pattern > 0.5 && Pattern < 1.5)
     wood = lerp(wood, wood * float3(0.62, 0.78, 0.45), saturate(edgeK) * saturate(dkD * 1.4 - 0.5) * (0.5 + 0.5 * blot));
     // Gull droppings: a few chalky splats per square metre on a dock nobody hoses down.
     float2 dq = uv / 0.3;
-    float dh = frac(sin(dot(floor(dq), float2(39.3, 11.1))) * 43758.5);
+    float dh = WHASH((floor(dq)) + float2(39.3, 11.1));
     float2 dp = frac(dq) - 0.5 - 0.3 * (float2(frac(dh * 13.1), frac(dh * 7.7)) - 0.5);
     float dr = length(dp * float2(1.0, 1.0 + 0.6 * sin(atan2(dp.y, dp.x) * 3.0 + dh * 20.0)));
     float drop = step(1.0 - 0.18 * saturate(dkD * 1.6 - 0.3), dh) * (1.0 - smoothstep(0.035 + 0.04 * frac(dh * 3.3), 0.05 + 0.05 * frac(dh * 3.3), dr));
@@ -6270,7 +6282,7 @@ else if (Pattern > 8.5 && Pattern < 9.5)
     // hardly a band; the years (dkT) silver it and open the cracks; dirt (dkD) darkens the band, greens it with slime
     // just above the water, and thickens the growth below.
     float a = uv.x, z = WP.z * 0.01;
-    float colH = frac(sin(floor(a / 0.9 + 0.5) * 7.3 + floor(WP.x * 0.005) * 1.7 + floor(WP.y * 0.005) * 3.1) * 4375.5);
+    float colH = WHASH(float2(floor(a / 0.9 + 0.5) * 7.3 + floor(WP.x * 0.005) * 1.7 + floor(WP.y * 0.005) * 3.1, 7.0));
     float wob = sin(z * 0.9 + colH * 20.0) * 0.04;
     float grain = 0.5 + 0.18 * sin((a + wob) * 140.0 + colH * 9.0 + 2.0 * sin(z * 3.1 + a * 20.0)) + 0.14 * sin((a + wob * 2.0) * 330.0 + 3.0 * sin(z * 1.7));
     float crack = exp(-pow((frac((a + wob) * 6.3 + colH) - 0.5) * (46.0 - 26.0 * dkT), 2.0)) * step(0.75 - 0.45 * dkT, frac(colH * 5.3 + floor((a + wob) * 6.3) * 0.37));
@@ -6297,7 +6309,7 @@ else if (Pattern > 8.5 && Pattern < 9.5)
     // pale shells with dark gaps between them, 6 cm across (at 3.5 cm and no gaps the crust blurred into plain pale wood
     // a few metres off, Kemah's pier).
     float2 bc = float2(a, z) / 0.06;
-    float bq = frac(sin(dot(floor(bc), float2(12.99, 78.23))) * 43758.5);
+    float bq = WHASH((floor(bc)) + float2(12.99, 78.23));
     float2 bj = float2(frac(bq * 17.3), frac(bq * 31.7)) - 0.5;   // each shell off-centre and its own size
     float shell = 1.0 - smoothstep(0.18 + 0.15 * frac(bq * 7.1), 0.30 + 0.18 * frac(bq * 7.1), length(frac(bc) - 0.5 - 0.3 * bj));
     float barn = salt * (1.0 - smoothstep(bandTop * 0.15, bandTop * 0.3, z)) * step(0.35 - 0.25 * saturate(dkT * 1.2), bq) * (0.6 + 0.4 * blot);
@@ -6318,22 +6330,22 @@ else if (Pattern > 10.5 && Pattern < 11.5)
     float z = WP.z * 0.01;
     float2 fq = uv / 0.12;
     float2 fqi = floor(fq), fqf = smoothstep(0.0, 1.0, frac(fq));
-    float fn = lerp(lerp(frac(sin(dot(fqi, float2(27.1, 61.7))) * 43758.5), frac(sin(dot(fqi + float2(1, 0), float2(27.1, 61.7))) * 43758.5), fqf.x),
-                    lerp(frac(sin(dot(fqi + float2(0, 1), float2(27.1, 61.7))) * 43758.5), frac(sin(dot(fqi + float2(1, 1), float2(27.1, 61.7))) * 43758.5), fqf.x), fqf.y);
+    float fn = lerp(lerp(WHASH((fqi) + float2(27.1, 61.7)), WHASH((fqi + float2(1, 0)) + float2(27.1, 61.7)), fqf.x),
+                    lerp(WHASH((fqi + float2(0, 1)) + float2(27.1, 61.7)), WHASH((fqi + float2(1, 1)) + float2(27.1, 61.7)), fqf.x), fqf.y);
     float chalk = saturate(dkT * (0.45 + 0.9 * dkD) * (0.6 + 0.4 * sun) * (0.55 + 0.6 * blot + 0.35 * fn));
     c = lerp(c, float3(0.115, 0.108, 0.095), chalk);
     r = lerp(r, 0.88, chalk);
     // Scuffs: pale scratches along the strip, 10-40 cm long and a few millimetres wide, more each year.
     float sRow = floor(uv.y / 0.025);
     float sCell = floor(uv.x / 0.45 + frac(sRow * 0.37));
-    float sh = frac(sin(sRow * 71.3 + sCell * 13.7) * 4375.5);
+    float sh = WHASH(float2(sRow * 71.3 + sCell * 13.7, 7.0));
     float sU = frac(uv.x / 0.45 + frac(sRow * 0.37));
     float sV = frac(uv.y / 0.025) - 0.5 - 0.06 * sin(sU * 4.0 + sh * 9.0);
     float scuff = step(1.0 - 0.3 * saturate(dkT * 3.0), sh) * exp(-pow(sV / (0.08 + 0.1 * frac(sh * 7.0)), 2.0)) * smoothstep(0.0, 0.15, sU) * (1.0 - smoothstep(0.35 + 0.55 * frac(sh * 3.1), 0.45 + 0.55 * frac(sh * 3.1), sU)) * step(0.27, z);   // the rub strips (0.29-0.43 m), not the floats under them
     c = lerp(c, float3(0.15, 0.145, 0.135), scuff * 0.6);
     // The waterline: slime, then dark growth below, tan silt above.
     float slK = saturate(1.0 - exp(-age * 4.0)) * (0.45 + 0.55 * dkD);
-    float fz = frac(sin(dot(floor(uv / 0.015), float2(12.99, 78.23))) * 43758.5);
+    float fz = WHASH((floor(uv / 0.015)) + float2(12.99, 78.23));
     float lineTop = 0.04 + (0.05 + 0.12 * dkD) * (0.85 + 0.3 * fn);
     float slime = (1.0 - smoothstep(lineTop - 0.07, lineTop + 0.01, z + 0.02 * fz)) * smoothstep(-0.12, -0.02, z) * slK;
     float below = 1.0 - smoothstep(-0.12, -0.02, z);
@@ -6349,7 +6361,7 @@ else if (Pattern > 9.5 && Pattern < 10.5)
     // Graphics G8: dock boxes and power pedestals (moulded white polyethylene and fibreglass): chalky, yellowed, with
     // grime collecting low down and green-grey mildew at the base, scuffed corners, and dark streaks run down from the lid.
     float lane = floor(uv.x / 0.09);
-    float hl = frac(sin(lane * 41.3) * 4375.5);
+    float hl = WHASH(float2(lane * 41.3, 7.0));
     float runs = step(0.6, hl) * exp(-pow((frac(uv.x / 0.09) - 0.5) * 6.0, 2.0)) * saturate(uv.y / 0.6);
     // E1: polyethylene yellows and chalks with years in the sun; a neglected box greens at the base.
     c *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.95, 0.82), aged * (0.4 + 0.6 * sun));
@@ -6362,7 +6374,7 @@ else if (Pattern > 1.5 && Pattern < 2.5)
 {
     float row = floor(uv.y / 0.14);
     float tab = frac(uv.x / 0.33 + 0.5 * fmod(row, 2.0));
-    float b = frac(sin(row * 31.1 + floor(uv.x / 0.33) * 17.3) * 4375.5);
+    float b = WHASH(float2(row * 31.1 + floor(uv.x / 0.33) * 17.3, 7.0));
     c *= (0.85 + 0.2 * b) * (1.0 - 0.35 * step(0.96, tab)) * (1.0 - 0.3 * step(0.9, frac(uv.y / 0.14)));
 }
 else if (Pattern > 2.5 && Pattern < 3.5)
@@ -6388,12 +6400,12 @@ else if (Pattern > 4.15 && Pattern < 4.5)
     float2 ia = floor(ra), ib = floor(rb), ic = floor(rc);
     float2 fa = frac(ra), fb = frac(rb), fc = frac(rc);
     float2 sa = fa * fa * (3.0 - 2.0 * fa), sb = fb * fb * (3.0 - 2.0 * fb), sc = fc * fc * (3.0 - 2.0 * fc);
-    float a00 = frac(sin(dot(ia, float2(12.99, 78.23))) * 43758.5), a10 = frac(sin(dot(ia + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-    float a01 = frac(sin(dot(ia + float2(0, 1), float2(12.99, 78.23))) * 43758.5), a11 = frac(sin(dot(ia + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
-    float b00 = frac(sin(dot(ib, float2(39.35, 11.13))) * 43758.5), b10 = frac(sin(dot(ib + float2(1, 0), float2(39.35, 11.13))) * 43758.5);
-    float b01 = frac(sin(dot(ib + float2(0, 1), float2(39.35, 11.13))) * 43758.5), b11 = frac(sin(dot(ib + float2(1, 1), float2(39.35, 11.13))) * 43758.5);
-    float c00 = frac(sin(dot(ic, float2(73.16, 52.24))) * 43758.5), c10 = frac(sin(dot(ic + float2(1, 0), float2(73.16, 52.24))) * 43758.5);
-    float c01 = frac(sin(dot(ic + float2(0, 1), float2(73.16, 52.24))) * 43758.5), c11 = frac(sin(dot(ic + float2(1, 1), float2(73.16, 52.24))) * 43758.5);
+    float a00 = WHASH((ia) + float2(12.99, 78.23)), a10 = WHASH((ia + float2(1, 0)) + float2(12.99, 78.23));
+    float a01 = WHASH((ia + float2(0, 1)) + float2(12.99, 78.23)), a11 = WHASH((ia + float2(1, 1)) + float2(12.99, 78.23));
+    float b00 = WHASH((ib) + float2(39.35, 11.13)), b10 = WHASH((ib + float2(1, 0)) + float2(39.35, 11.13));
+    float b01 = WHASH((ib + float2(0, 1)) + float2(39.35, 11.13)), b11 = WHASH((ib + float2(1, 1)) + float2(39.35, 11.13));
+    float c00 = WHASH((ic) + float2(73.16, 52.24)), c10 = WHASH((ic + float2(1, 0)) + float2(73.16, 52.24));
+    float c01 = WHASH((ic + float2(0, 1)) + float2(73.16, 52.24)), c11 = WHASH((ic + float2(1, 1)) + float2(73.16, 52.24));
     float va = lerp(lerp(a00, a10, sa.x), lerp(a01, a11, sa.x), sa.y);
     float vb = lerp(lerp(b00, b10, sb.x), lerp(b01, b11, sb.x), sb.y);
     float vc = lerp(lerp(c00, c10, sc.x), lerp(c01, c11, sc.x), sc.y);
@@ -6429,8 +6441,8 @@ else if (Pattern > 4.15 && Pattern < 4.5)
     // Black run-off streaks on the rind (cyanobacteria): lanes a few centimetres wide, stretched downhill.
     float2 sh = float2((WP.x + WP.y * 0.7) * 0.06, zw * 1.6);
     float2 si = floor(sh), sf = frac(sh), ss = sf * sf * (3.0 - 2.0 * sf);
-    float s00 = frac(sin(dot(si, float2(27.6, 61.3))) * 43758.5), s10 = frac(sin(dot(si + float2(1, 0), float2(27.6, 61.3))) * 43758.5);
-    float s01 = frac(sin(dot(si + float2(0, 1), float2(27.6, 61.3))) * 43758.5), s11 = frac(sin(dot(si + float2(1, 1), float2(27.6, 61.3))) * 43758.5);
+    float s00 = WHASH((si) + float2(27.6, 61.3)), s10 = WHASH((si + float2(1, 0)) + float2(27.6, 61.3));
+    float s01 = WHASH((si + float2(0, 1)) + float2(27.6, 61.3)), s11 = WHASH((si + float2(1, 1)) + float2(27.6, 61.3));
     float streak = smoothstep(0.66, 0.86, lerp(lerp(s00, s10, ss.x), lerp(s01, s11, ss.x), ss.y)) * vRind * (0.6 + 0.4 * aged);
     // The lake's bands, from the pool (zw 0) up: under the water an olive-brown film of algae and silt, slicker; the lap
     // zone up to the stone's wet line (wetM, ragged) damp and darker with a tan clay stain, a green film in its lowest
@@ -6452,7 +6464,7 @@ else if (Pattern > 4.15 && Pattern < 4.5)
 else if (Pattern > 3.5 && Pattern < 4.15)
 {
     // Concrete: smooth blotches, darker run-off streaks down from the top, form-tie lines every 1.2 m.
-    float streak = frac(sin(floor(uv.x * 3.0) * 91.3) * 4375.5) * saturate(1.0 - frac(uv.y * 0.25));
+    float streak = WHASH(float2(floor(uv.x * 3.0) * 91.3, 7.0)) * saturate(1.0 - frac(uv.y * 0.25));
     float form = 1.0 - 0.06 * step(0.97, frac(uv.y / 1.2));
     c *= (0.86 + 0.22 * blot) * (1.0 - 0.12 * streak) * form * (0.97 + 0.06 * n);
     // E1: bulkheads and bridge piers carry the water's ring up to Wet metres: dark and green on the lake, darker with a
@@ -6492,7 +6504,7 @@ else if (Pattern > 3.5 && Pattern < 4.15)
     if (flag > 0.5 && flag < 3.5)
     {
         float lane = floor(uv.x * 2.5);
-        float hl = frac(sin(lane * 57.31) * 4375.5), hl2 = frac(sin(lane * 13.7 + 3.1) * 4375.5);
+        float hl = WHASH(float2(lane * 57.31, 7.0)), hl2 = WHASH(float2(lane * 13.7 + 3.1, 7.0));
         if (flag < 1.5)
         {
             float f = frac(UV1.x);
@@ -6533,14 +6545,14 @@ else if (Pattern > 4.5 && Pattern < 5.5)
     float wsFw = max(length(fwidth(uv)), 1e-6);                                // metres per pixel
     float wsF1 = 1.0 - smoothstep(0.011, 0.033, wsFw), wsF2 = 1.0 - smoothstep(0.0035, 0.0105, wsFw);
     float2 wq = uv / 0.08, wqi = floor(wq), wqf = smoothstep(0.0, 1.0, frac(wq));
-    float wsN0 = lerp(lerp(frac(sin(dot(wqi, float2(53.3, 19.1))) * 43758.5), frac(sin(dot(wqi + float2(1, 0), float2(53.3, 19.1))) * 43758.5), wqf.x),
-                      lerp(frac(sin(dot(wqi + float2(0, 1), float2(53.3, 19.1))) * 43758.5), frac(sin(dot(wqi + float2(1, 1), float2(53.3, 19.1))) * 43758.5), wqf.x), wqf.y);
+    float wsN0 = lerp(lerp(WHASH((wqi) + float2(53.3, 19.1)), WHASH((wqi + float2(1, 0)) + float2(53.3, 19.1)), wqf.x),
+                      lerp(WHASH((wqi + float2(0, 1)) + float2(53.3, 19.1)), WHASH((wqi + float2(1, 1)) + float2(53.3, 19.1)), wqf.x), wqf.y);
     wq = uv / 0.022; wqi = floor(wq); wqf = smoothstep(0.0, 1.0, frac(wq));
-    float wsN1 = lerp(lerp(frac(sin(dot(wqi, float2(27.1, 61.7))) * 43758.5), frac(sin(dot(wqi + float2(1, 0), float2(27.1, 61.7))) * 43758.5), wqf.x),
-                      lerp(frac(sin(dot(wqi + float2(0, 1), float2(27.1, 61.7))) * 43758.5), frac(sin(dot(wqi + float2(1, 1), float2(27.1, 61.7))) * 43758.5), wqf.x), wqf.y);
+    float wsN1 = lerp(lerp(WHASH((wqi) + float2(27.1, 61.7)), WHASH((wqi + float2(1, 0)) + float2(27.1, 61.7)), wqf.x),
+                      lerp(WHASH((wqi + float2(0, 1)) + float2(27.1, 61.7)), WHASH((wqi + float2(1, 1)) + float2(27.1, 61.7)), wqf.x), wqf.y);
     wq = float2(uv.x * 0.8 - uv.y * 0.6, uv.x * 0.6 + uv.y * 0.8) / 0.007; wqi = floor(wq); wqf = smoothstep(0.0, 1.0, frac(wq));
-    float wsN2 = lerp(lerp(frac(sin(dot(wqi, float2(41.3, 17.7))) * 43758.5), frac(sin(dot(wqi + float2(1, 0), float2(41.3, 17.7))) * 43758.5), wqf.x),
-                      lerp(frac(sin(dot(wqi + float2(0, 1), float2(41.3, 17.7))) * 43758.5), frac(sin(dot(wqi + float2(1, 1), float2(41.3, 17.7))) * 43758.5), wqf.x), wqf.y);
+    float wsN2 = lerp(lerp(WHASH((wqi) + float2(41.3, 17.7)), WHASH((wqi + float2(1, 0)) + float2(41.3, 17.7)), wqf.x),
+                      lerp(WHASH((wqi + float2(0, 1)) + float2(41.3, 17.7)), WHASH((wqi + float2(1, 1)) + float2(41.3, 17.7)), wqf.x), wqf.y);
     float wsF = 0.5 + 0.7 * (wsN0 - 0.5) + 0.35 * (wsN1 - 0.5) + 0.15 * (wsN2 - 0.5) * wsF2 + 0.25 * (blot - 0.5);
     float wsT = wsBare ? 0.867 - 0.346 * pow(wsK, 1.5) : 0.961 - 0.359 * wsK;
     float wsOn = step(0.02, wsK);
@@ -6561,7 +6573,7 @@ else if (Pattern > 4.5 && Pattern < 5.5)
         c *= (0.9 + 0.2 * blot) * (1.0 + 0.12 * aged * sun);      // E1: the paint fades where it faces the sun
     }
     float wsLane = floor(uv.x * 1.5);
-    float wsH = frac(sin(wsLane * 91.7) * 4375.5), wsH2 = frac(sin(wsLane * 17.3 + 7.0) * 4375.5);
+    float wsH = WHASH(float2(wsLane * 91.7, 7.0)), wsH2 = WHASH(float2(wsLane * 17.3 + 7.0, 7.0));
     float wsDx = (frac(uv.x * 1.5) - (0.3 + 0.4 * wsH2)) / 1.5, wsFy = frac(uv.y * 0.35 + wsH);
     float wsW = 0.012 + 0.018 * wsH2, wsWe = sqrt(wsW * wsW + 2.25 * wsFw * wsFw);
     float wsRun = step(1.0 - 0.5 * wsK - 0.15 * salt, wsH) * (wsW / wsWe) * exp(-wsDx * wsDx / (wsWe * wsWe))
@@ -6581,7 +6593,7 @@ else if (Pattern > 7.5)
     // waterline band; blotchy fading.
     uv.y = 1.0 - uv.y;
     float lane = floor(uv.x * 0.9);
-    float hl = frac(sin(lane * 91.7) * 4375.5), hl2 = frac(sin(lane * 17.3 + 7.0) * 4375.5);
+    float hl = WHASH(float2(lane * 91.7, 7.0)), hl2 = WHASH(float2(lane * 17.3 + 7.0, 7.0));
     float src = 10.4 + 3.0 * hl2;
     float len = 3.0 + 8.0 * hl;
     float wx = frac(uv.x * 0.9);
@@ -6592,7 +6604,7 @@ else if (Pattern > 7.5)
     float edge = saturate(1.0 - abs(uv.y - (src + 0.3)) / 0.6) * (0.4 + 0.6 * blot);
     c *= 0.86 + 0.24 * blot;
     c = lerp(c, float3(0.32, 0.14, 0.05), saturate(weep * 0.9 + 0.5 * edge + 0.15 * saturate(blot - 0.7)));
-    float band = saturate(1.0 - abs(uv.y - 2.0) / 1.6) * step(0.75, frac(sin(floor(uv.x * 0.12) * 12.1) * 4375.5));
+    float band = saturate(1.0 - abs(uv.y - 2.0) / 1.6) * step(0.75, WHASH(float2(floor(uv.x * 0.12) * 12.1, 7.0)));
     c = lerp(c, float3(0.22, 0.20, 0.18), band * 0.6 * blot);
     r = lerp(r, 0.75, weep);
 }
@@ -6618,7 +6630,7 @@ else if (Pattern > 6.5)
         for (int i = -1; i <= 1; i++)
         {
             float2 g = cell + float2(i, j);
-            float2 o = frac(sin(float2(dot(g, float2(127.1, 311.7)), dot(g, float2(269.5, 183.3)))) * 43758.5);
+            float2 o = float2(WHASH((g) + float2(127.1, 311.7)), WHASH((g) + float2(269.5, 183.3)));
             float d = length(g + o - q);
             if (d < best) { second = best; best = d; shade = frac(o.x * 7.3 + o.y * 3.1); }
             else if (d < second) second = d;
@@ -6635,7 +6647,7 @@ if (Pattern > 2.5 && Pattern < 3.5)
     // Some windows lit at night, warm.
     float wx = frac(uv.x / 2.4), wy = uv.y;
     float win = step(0.25, wx) * step(wx, 0.75) * step(0.9, wy) * step(wy, 2.3) * Windows;
-    float lit = step(0.45, frac(sin(floor(uv.x / 2.4) * 37.7) * 4375.5));
+    float lit = step(0.45, WHASH(float2(floor(uv.x / 2.4) * 37.7, 7.0)));
     Emit = float3(1.0, 0.72, 0.42) * 6.0 * win * lit * Night;
 }
 Emit += c * Glow * Night;
@@ -6658,7 +6670,7 @@ def build_world_surface():
     night.set_editor_property("collection", world_collection())
     night.set_editor_property("parameter_name", "Night")
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
-    c = custom(mat, WORLD_SURFACE_CODE, ["UV", "Color", "Rough", "Pattern", "Windows", "Glow", "Night", "WP", "Site", "UV1", "Metal", "VC"] + [f"CD{k}" for k in range(10, 16)],
+    c = custom(mat, HASH12_HLSL + WORLD_SURFACE_CODE, ["UV", "Color", "Rough", "Pattern", "Windows", "Glow", "Night", "WP", "Site", "UV1", "Metal", "VC"] + [f"CD{k}" for k in range(10, 16)],
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 100,
                extra_outputs=[("Out", F1), ("Emit", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Nrm", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Met", F1)])
     connect(node(mat, unreal.MaterialExpressionWorldPosition, -900, 800), "", c, "WP")

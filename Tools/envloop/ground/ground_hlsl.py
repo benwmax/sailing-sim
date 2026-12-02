@@ -79,7 +79,8 @@ def build(pack=None):
 BODY = r"""
 struct GroundFn
 {
-    float Hash(float2 i) { return frac(abs(sin(i.x * 127.1 + i.y * 311.7) * 43758.5453)); }
+    // docs/water-sinehash: Hoskins' hash12 ("Hash without Sine"); the sine hash it replaces lost its range reduction on the PC.
+    float Hash(float2 i) { float3 p3 = frac(float3(i.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
     float VNoise(float2 q)
     {
         float2 i = floor(q), f = q - i;

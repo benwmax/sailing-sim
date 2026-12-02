@@ -68,7 +68,12 @@ def smoothstep(a, b, x):
 
 
 def hash2(ix, iy):
-    return np.modf(np.abs(np.sin(ix * 127.1 + iy * 311.7) * 43758.5453))[0]
+    """M_Ground's Hash: Hoskins' hash12 (docs/water-sinehash), float32 as the shader."""
+    ix, iy = np.asarray(ix, np.float32), np.asarray(iy, np.float32)
+    x, y, z = (np.mod(v * np.float32(0.1031), np.float32(1.0)) for v in (ix, iy, ix))
+    d = x * (y + np.float32(33.33)) + y * (z + np.float32(33.33)) + z * (x + np.float32(33.33))
+    x, y, z = x + d, y + d, z + d
+    return np.mod((x + y) * z, np.float32(1.0))
 
 
 def vnoise(x, y):
