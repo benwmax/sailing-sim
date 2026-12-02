@@ -1,19 +1,17 @@
-[gate] the Mac lock is held by its owner (draft gates session 6e6e3d2b)
-[gate] gate-1201-0905: origin/main + claude/project-thread-8xy0bl
+[gate] the Mac lock is held by its owner (night queue session 6e6e3d2b)
+[gate] gate-1201-1926: origin/main + claude/project-thread-8xy0bl
 [gate 0 s] build
-[gate 101 s] tests (SailingSim)
-488 passed, 0 failed, 488 total
-[gate 3483 s] package: Content changed, full recook
-[gate 3665 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
-beam8-high: the window was not in front; once more
-crew-high: the window was not in front; once more
-[gate 3824 s] bench done
+[gate 49 s] tests: the heavy set passed on these physics inputs; 477 others
+476 passed, 0 failed, 476 total
+[gate 1065 s] package
+[gate 1235 s] bench: this scope passed on this packaged game already (--force reruns it)
+[gate 1235 s] bench done
 view           tier       fps  p99 ms  gpu ms  gate
-beam8          High      56.5   20.38   16.51  ok
-beat15         High      51.2    22.0   18.47  ok
-marina         High      55.0   19.01   17.37  ok
-helm-eye       High      55.5   19.32   16.87  ok
-slip           High      47.0   22.29   20.41  ok
-crew           High      47.6   22.94   19.98  ok
+beam8          High      56.2   20.34   16.68  ok
+beat15         High      51.2   21.84   18.62  ok
+marina         High      55.0    19.2   17.48  ok
+helm-eye       High      55.9    19.1   16.94  ok
+slip           High      46.9   22.26   20.38  ok
+crew           High      47.2   23.11   20.12  ok
 gate: pass
-[gate 3824 s] gate passed
+[gate 1235 s] gate passed
