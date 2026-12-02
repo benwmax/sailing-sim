@@ -1,0 +1,4 @@
+[2026.12.02-01.48.06:985][  0]LogZenServiceInstance: Display: Launching zen utility '/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/zen service status'.
+[2026.12.02-01.48.09:233][  0]LogZenServiceInstance: Local ZenServer AutoLaunch initialization completed in 2.039 seconds
+[2026.12.02-01.48.20:409][  0]LogSailing: Boat ready: Lacewing 11 in 1029.8 ms
+[2026.12.02-01.48.23:157][  2]LogOutputDevice: Error: [Callstack] 0x04780020 libUnrealEditor-RenderCore.dylib!UE::Core::Private::Function::TFunctionRefCaller<FRenderThreadCommandPipe::EnqueueAndLaunch(TUniqueFunction<voi
