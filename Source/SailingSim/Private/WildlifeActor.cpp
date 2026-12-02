@@ -35,6 +35,36 @@ namespace WildlifeActorLocal
 		return 12;
 	}
 
+	/** A sailboat's size for the birds (FBirdObservers::FBoat): her length, how far she reaches out from her centreline (half
+	 *  her beam, her boom eased right out, a square rig's yards) and her masthead; MidX is her hull's middle ahead of the
+	 *  model's origin. */
+	void SailboatSize(const Sailing::FBoatConfig& C, Sailing::FBirdObservers::FBoat& B, double& MidX)
+	{
+		double Bow = 0.0, Stern = 0.0;
+		for (const Sailing::FHullShape& H : C.Hulls) { Bow = FMath::Max(Bow, H.BowX); Stern = FMath::Min(Stern, H.SternX); }
+		MidX = 0.5 * (Bow + Stern);
+		B.LengthM = FMath::Max(C.LengthOverall, Bow - Stern);
+		double Side = 0.5 * C.Beam;
+		if (C.Main.NumStrips > 0) Side = FMath::Max(Side, C.MainFootChord * FMath::Sin(FMath::DegreesToRadians(C.MainMaxEaseDeg)));
+		for (const Sailing::FSquareSailDef& S : C.Square.Sails) Side = FMath::Max(Side, 0.5 * S.FootWidth);
+		B.SideM = Side;
+		B.TopM = C.MastheadZ + 0.5;   // (the masthead's fittings and wind vane)
+	}
+
+	/** A power vessel's height over the water for the birds: her wheelhouse, a trawler's outriggers, a tug's, a ship's mast. */
+	double VesselTopM(Sailing::ETrafficKind Kind)
+	{
+		switch (Kind)
+		{
+		case Sailing::ETrafficKind::Powerboat: return 3.0;
+		case Sailing::ETrafficKind::Trawler: return 10.0;
+		case Sailing::ETrafficKind::TugAndTow: return 12.0;
+		case Sailing::ETrafficKind::Ship: return 45.0;
+		case Sailing::ETrafficKind::Committee: return 6.0;
+		default: return 10.0;
+		}
+	}
+
 	int32 TierOf(ESailingQuality Q)
 	{
 		switch (Q)
@@ -327,8 +357,10 @@ void AWildlifeActor::GatherObservers(const FVector& CameraMapCm, Sailing::FBirdO
 		const Sailing::FBoatTelemetry& T = It->GetBoatModel().GetTelemetry();
 		const Sailing::Vec3 O = It->GetBoatModel().OriginPosition();
 		Sailing::FBirdObservers::FBoat B;
-		B.North = O.X;
-		B.East = O.Y;
+		double MidX = 0.0;
+		WildlifeActorLocal::SailboatSize(It->GetBoatModel().GetConfig(), B, MidX);
+		B.North = O.X + MidX * FMath::Cos(T.Heading);
+		B.East = O.Y + MidX * FMath::Sin(T.Heading);
 		B.HeadingRad = T.Heading;
 		B.SpeedMs = T.BoatSpeed;
 		B.bPlayer = *It == Player;
@@ -346,6 +378,10 @@ void AWildlifeActor::GatherObservers(const FVector& CameraMapCm, Sailing::FBirdO
 		B.East = P.Y / 100.0;
 		B.SpeedMs = V.Size2D() / 100.0;
 		B.HeadingRad = B.SpeedMs > 0.2 ? FMath::Atan2(V.Y, V.X) : FMath::DegreesToRadians(It->GetActorRotation().Yaw);
+		const Sailing::FPowerVesselType Type = Sailing::FPowerVesselType::For(It->GetKind());
+		B.LengthM = Type.Length;
+		B.SideM = 0.5 * Type.Beam * (It->GetKind() == Sailing::ETrafficKind::Trawler ? 2.5 : 1.0);   // a trawler's outriggers
+		B.TopM = WildlifeActorLocal::VesselTopM(It->GetKind());
 		Out.Boats.push_back(B);
 	}
 	for (auto It = LastVessel.CreateIterator(); It; ++It) if (!It.Key().IsValid()) It.RemoveCurrent();

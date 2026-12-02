@@ -860,4 +860,106 @@ bool FSailingWildlifeFloatOnWaterTest::RunTest(const FString&)
 	return true;
 }
 
+// Birds keep clear of boats (Bean Dec 2: "when birds flying low come near a boat they should behave realistically, reacting
+// to the boat and veering off. i've seen them fly right through the sails several times"): with low flyers of every kind
+// about and four boats moving (the player's J/22 on a circle, another J/22 back and forth, a powerboat, a ship), no bird
+// is ever inside a boat's keep-out below her top, flocks turn away for them, and birds still come by close.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWildlifeBoatAvoidanceTest, "SailingSim.Wildlife.BoatAvoidance", WildlifeTestsLocal::Flags)
+bool FSailingWildlifeBoatAvoidanceTest::RunTest(const FString&)
+{
+	using namespace WildlifeTestsLocal;
+	// the keep-out itself
+	{
+		FBirdObservers::FBoat J22;
+		J22.North = 100.0; J22.East = 50.0; J22.HeadingRad = 0.5 * PI; J22.LengthM = 6.86; J22.SideM = 2.97; J22.TopM = 9.25;
+		double ON = 0.0, OE = 0.0;
+		const double R = BoatKeepOutRadius(J22);
+		TestEqual(TEXT("a J/22's keep-out reaches as far as her boom eased out"), R, 2.97);
+		TestTrue(TEXT("inside amidships"), BoatSideClearance(J22, 100.5, 50.0, ON, OE) < 0.0);
+		TestTrue(TEXT("out along her beam there"), ON > 0.99);
+		TestTrue(TEXT("clear well abeam"), BoatSideClearance(J22, 110.0, 50.0, ON, OE) > 0.0);
+		TestTrue(TEXT("clear well ahead of the bow"), BoatSideClearance(J22, 100.0, 50.0 + 3.43 + R + 0.5, ON, OE) > 0.0);
+		TestTrue(TEXT("inside just off the bow"), BoatSideClearance(J22, 100.0, 50.0 + 3.43 + R - 0.5, ON, OE) < 0.0);
+	}
+
+	FWildlifeTable T;
+	if (!LoadTable(TableJson({ BirdOfSpan(TEXT("gull"), TEXT("flap_hang"), 1.2, 6, 30), BirdOfSpan(TEXT("pelican"), TEXT("heavy_glider"), 2.4, 8, 30),
+		BirdOfSpan(TEXT("cormorant"), TEXT("fast_low"), 1.2, 5, 20), BirdOfSpan(TEXT("tern"), TEXT("hover_plunge"), 0.8, 3, 12),
+		BirdOfSpan(TEXT("swallow"), TEXT("insect"), 0.35, 6, 30), BirdOfSpan(TEXT("duck"), TEXT("raft"), 0.9, 8, 30) }), T, *this)) return false;
+	FWildlifeHabitatMap Map;
+	Map.Build(RoundLake(), 0.0, 0.0);
+	const FWildlifeConditions C = Noon(6);
+	const double Dt = 1.0 / 30.0;
+	int32 InsideFrames = 0, Close = 0, Turns = 0, Nudges = 0;
+	int64 BirdFrames = 0;
+	std::unordered_map<uint64, int32> InsideBirds;
+	double Worst = 0.0;
+	FString WorstWhat;
+	for (const int32 Seed : { 11, 12 })
+	{
+		FBirdFlocks Flocks;
+		Flocks.Reset(T, static_cast<uint64_t>(Seed));
+		FBirdBudget All;
+		All.Far = 4000; All.Mid = 4000; All.Near = 4000;
+		Flocks.SetBudget(All);
+		Flocks.SetDensityScale(3.0);
+		std::unordered_map<uint64, bool> Near;
+		const int64 Frames = int64(8 * 60 / Dt);
+		for (int64 K = 0; K < Frames; ++K)
+		{
+			const double Time = K * Dt;
+			FBirdObservers O;
+			FBirdObservers::FBoat Player, Other, Power, Ship;
+			// the player's J/22 on a 250 m circle at 3 m/s (turning to port), the camera 15 m astern and 5 m up
+			const double A = Time * 3.0 / 250.0;
+			Player.North = 250.0 * FMath::Cos(A); Player.East = 250.0 * FMath::Sin(A); Player.HeadingRad = A + 0.5 * PI; Player.SpeedMs = 3.0;
+			Player.LengthM = 6.86; Player.SideM = 2.97; Player.TopM = 9.25; Player.bPlayer = true;
+			// another J/22 back and forth 150 m east at 2.5 m/s
+			const double Leg = FMath::Fmod(Time * 2.5, 2400.0);
+			Other = Player; Other.bPlayer = false; Other.East = 150.0; Other.SpeedMs = 2.5;
+			Other.North = Leg < 1200.0 ? -600.0 + Leg : 1800.0 - Leg; Other.HeadingRad = Leg < 1200.0 ? 0.0 : PI;
+			// a powerboat on a 400 m circle at 9 m/s, and a ship coming up the lake at 5 m/s
+			const double B = -Time * 9.0 / 400.0;
+			Power.North = 400.0 * FMath::Cos(B); Power.East = 400.0 * FMath::Sin(B); Power.HeadingRad = B - 0.5 * PI; Power.SpeedMs = 9.0;
+			Power.LengthM = 6.4; Power.SideM = 1.2; Power.TopM = 3.0;
+			Ship.North = -1200.0 + 5.0 * Time; Ship.East = -400.0; Ship.HeadingRad = 0.0; Ship.SpeedMs = 5.0;
+			Ship.LengthM = 230.0; Ship.SideM = 16.0; Ship.TopM = 45.0;
+			O.Boats = { Player, Other, Power, Ship };
+			O.CamNorth = Player.North - 15.0 * FMath::Cos(Player.HeadingRad);
+			O.CamEast = Player.East - 15.0 * FMath::Sin(Player.HeadingRad);
+			O.CamUp = 5.0;
+			Flocks.Update(Dt, C, O, Map);
+			BirdFrames += Flocks.Draw().size();
+			for (const FBirdDraw& D : Flocks.Draw())
+			{
+				for (const FBirdObservers::FBoat& Boat : O.Boats)
+				{
+					double ON = 0.0, OE = 0.0;
+					const double Side = BoatSideClearance(Boat, D.North, D.East, ON, OE);
+					if (D.Up < Boat.TopM && Side < 0.0)
+					{
+						++InsideFrames;
+						++InsideBirds[D.Key];
+						if (-Side > Worst)
+						{
+							Worst = -Side;
+							WorstWhat = FString::Printf(TEXT("%s state %d %.1f m up, %.1f m inside a boat %.0f m long at %.0f s"),
+								UTF8_TO_TCHAR(T.Birds[D.Bird].Id.c_str()), int32(D.State), D.Up, -Side, Boat.LengthM, Time);
+						}
+					}
+					if (Airborne(D) && D.Up < Boat.TopM + 5.0 && Side < 25.0 && !Near[D.Key]) { Near[D.Key] = true; ++Close; }
+				}
+			}
+		}
+		Turns += Flocks.Stats().BoatTurns;
+		Nudges += Flocks.Stats().BoatNudges;
+	}
+	TestTrue(FString::Printf(TEXT("no bird inside a boat's keep-out under her top (%d frames, %d birds; worst %s)"), InsideFrames,
+		int32(InsideBirds.size()), WorstWhat.IsEmpty() ? TEXT("none") : *WorstWhat), InsideFrames == 0);
+	TestTrue(FString::Printf(TEXT("flocks turn away for boats (%d turns), and hardly a bird is set back out of one's room (%d of %lld bird steps)"),
+		Turns, Nudges, (long long)BirdFrames), Turns >= 20 && Nudges * 2000 < BirdFrames);
+	TestTrue(FString::Printf(TEXT("and birds still come by within 25 m of one (%d birds)"), Close), Close >= 50);
+	return true;
+}
+
 #endif

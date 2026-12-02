@@ -265,9 +265,24 @@ namespace Sailing
 		 *  cosine of a cone round the screen's corners. */
 		bool bHasView = false;
 		double ViewNorth = 1.0, ViewEast = 0.0, ViewUp = 0.0, ViewCosHalf = 0.0;
-		struct FBoat { double North = 0.0, East = 0.0, HeadingRad = 0.0, SpeedMs = 0.0; bool bPlayer = false; };
+		/** A boat at her centre: bow and stern LengthM / 2 either way along HeadingRad, reaching SideM out from her centreline
+		 *  (half her beam, or a sail eased out over the side), up to TopM over the water (her masthead, a ship's mast or
+		 *  wheelhouse). The birds keep clear of her (BoatKeepOutRadius). */
+		struct FBoat
+		{
+			double North = 0.0, East = 0.0, HeadingRad = 0.0, SpeedMs = 0.0;
+			bool bPlayer = false;
+			double LengthM = 7.0, SideM = 3.0, TopM = 10.0;
+		};
 		std::vector<FBoat> Boats;
 	};
+
+	/** The room a boat takes that no bird flies through (Bean Dec 2: "i've seen them fly right through the sails"): a capsule
+	 *  of this radius (her SideM) round her centreline from bow to stern, from the water up to her top. */
+	SAILINGPHYSICS_API double BoatKeepOutRadius(const FBirdObservers::FBoat& Boat);
+	/** How far a point is outside a boat's keep-out across the water (m; negative inside), and the way straight out from her
+	 *  centreline there (OutN, OutE: a unit vector; along her beam on the centreline itself). */
+	SAILINGPHYSICS_API double BoatSideClearance(const FBirdObservers::FBoat& Boat, double North, double East, double& OutN, double& OutE);
 
 	class SAILINGPHYSICS_API FBirdFlocks
 	{
@@ -318,6 +333,8 @@ namespace Sailing
 		{
 			int Flocks = 0, Birds = 0, Airborne = 0, Resting = 0, Flushes = 0, Spawned = 0, Retired = 0;
 			int BreakOffs = 0;                // circling flocks that broke off together and flew on (not counting leaving)
+			int BoatTurns = 0;                // flocks that turned away from a boat ahead, or broke off a circle she came into
+			int BoatNudges = 0;               // bird steps set back out of a boat's room (the last resort: should stay rare)
 			int Far = 0, Mid = 0, Near = 0;   // drawn: quads, and bodies by the budget they used
 			int InView = 0;                   // drawn birds inside the view (all of them without one)
 		};
@@ -387,6 +404,8 @@ namespace Sailing
 			double PathT = 0.0;
 			double MemberDt = 0.0;               // seconds its birds have not been stepped (an undrawn flock's are every 4th frame)
 			bool bDrawn = true;                  // any of its birds drawn last frame
+			int AvoidSide = 0;                   // turning to pass a boat: -1 to port of its way, +1 to starboard
+			double AvoidAge = -1e9;              // its Age when it last turned for a boat
 		};
 
 		FWildlifeTable Table;
@@ -417,7 +436,16 @@ namespace Sailing
 			const FRaftPlace* Place = nullptr);
 		void StepFlock(FFlock& F, double Dt, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map);
 		void StepLeader(FFlock& F, double Dt, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map);
-		void StepMembers(FFlock& F, double Dt, const FWildlifeHabitatMap& Map);
+		void StepMembers(FFlock& F, double Dt, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map);
+		/** How far off a boat's room this flock's leader passes her: its kind's passing distance (the flock's own share of it). */
+		double PassDistance(const FFlock& F) const;
+		/** Turns Want (the heading a flying flock wants at air speed Speed, drifting DriftN, DriftE with the wind) away from
+		 *  the most pressing boat it would pass too close to; true when it turned. */
+		bool AvoidBoats(FFlock& F, double Speed, double DriftN, double DriftE, const FBirdObservers& Obs, double& Want);
+		/** A low circling flock a boat comes into breaks off and flies away from her; true when it did. */
+		bool CircleAwayFromBoats(FFlock& F, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map);
+		/** Sets a bird back out of any boat's room it is in under her top (SpanM its wingspan). */
+		void KeepOutOfBoats(FMember& M, double SpanM, const FBirdObservers& Obs);
 		/** Flushes a resting flock when a boat is inside its flush distance (or always with bForce); true when it lifted. */
 		void EndStay(const FFlock& F);
 		bool CheckFlush(FFlock& F, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map, bool bForce = false);
