@@ -52,7 +52,7 @@ namespace
 	constexpr int32 kRingQuads = 128;     // quads across each ring
 	constexpr float kFinestSpacingM = 0.5f;
 	constexpr float kTrailSeconds = 8.f;
-	constexpr double kDetailStep = 1.0 / 30.0;  // FFT short waves: evaluated at 30 Hz, blended between
+	constexpr double kDetailStep = AWaterSurface::kDetailStepSeconds;  // FFT short waves: evaluated at 30 Hz, blended between
 	constexpr float kDetailFadeM = 300.f;
 	// docs/near-water/: the capillary wavelets (1 cm texels) are drawn in full to this far and faded out by the next: a pixel
 	// there covers a centimetre or so at 1440p (and the mips' slope variance takes over before it).
@@ -1086,18 +1086,31 @@ void AWaterSurface::UpdateDetail()
 	};
 
 	const double T = GetRenderTime();
-	if (!FramePrev || !FrameNext || T < FramePrev->Time - 1e-6 || T > FrameNext->Time + 3.0 * kDetailStep)
+	// docs/small-wave-stutter/: the blend made this frame is drawn next frame, so it aims at that frame's instant (Ahead,
+	// this one plus the render clock's smoothed step), and the frame pair follows Ahead, not T. Following T, the pair
+	// lagged Ahead by up to a frame and the clamped blend held the chop on the newer frame, then jumped (about half of
+	// the PC's frames under half or over 1.5 times speed; every fourth frame held at a 40 fps cap).
+	// -SailingClassicDetailBlend is the old way, for side-by-side recordings.
+	static SailingArgs::FCachedFlag ClassicBlendArg(TEXT("SailingClassicDetailBlend"));
+	const bool bClassicBlend = ClassicBlendArg.Get();
+	const double Ahead = bClassicBlend ? T + FMath::Clamp(double(GetWorld()->GetDeltaSeconds()), 0.0, kDetailStep)
+		: DetailAhead(DetailClock, T, GetWorld()->GetDeltaSeconds());
+	const double PairClock = bClassicBlend ? T : Ahead;
+	const bool bRestart = bClassicBlend
+		? (!FramePrev || !FrameNext || T < FramePrev->Time - 1e-6 || T > FrameNext->Time + 3.0 * kDetailStep)
+		: DetailNeedsRestart(FramePrev && FrameNext, FramePrev ? FramePrev->Time : 0.0, FrameNext ? FrameNext->Time : 0.0, Ahead);
+	if (bRestart)
 	{
-		// Start (or a jump in time): the two frames around now on this thread, the next one in the background.
+		// Start (or a jump in time): the two frames around the blend's instant on this thread, the next one in the background.
 		if (bFramePending) { PendingFrame.Wait(); bFramePending = false; }
-		const double T0 = FMath::FloorToDouble(T / kDetailStep) * kDetailStep;
+		const double T0 = bClassicBlend ? FMath::FloorToDouble(T / kDetailStep) * kDetailStep : DetailRestartBase(Ahead);
 		FramePrev = Evaluate(T0);
 		FrameNext = Evaluate(T0 + kDetailStep);
 		Launch(T0 + 2.0 * kDetailStep);
 	}
 	// (After a swap no frame is in flight: the new detail's next one starts here.)
 	if (!bFramePending) Launch(FrameNext->Time + kDetailStep);
-	while (T >= FrameNext->Time && bFramePending && PendingFrame.IsReady())
+	while (DetailAdvanceDue(FrameNext->Time, PairClock) && bFramePending && PendingFrame.IsReady())
 	{
 		FDetailFramePtr Ready = PendingFrame.Get();
 		bFramePending = false;
@@ -1146,8 +1159,7 @@ void AWaterSurface::UpdateDetail()
 
 	// Blend the two frames to the next frame's instant (this one plus this frame's length): A = height, displacement,
 	// Jacobian; B = slopes and their squares.
-	const double Ahead = T + FMath::Clamp(double(GetWorld()->GetDeltaSeconds()), 0.0, kDetailStep);
-	const float W = float(FMath::Clamp((Ahead - FramePrev->Time) / kDetailStep, 0.0, 1.0));
+	const float W = DetailBlendWeight(FramePrev->Time, Ahead);
 	const FDetailFramePtr Prev = FramePrev, Next = FrameNext;
 	const bool bRipple = Prev->Ripple.N > 0 && Next->Ripple.N == Prev->Ripple.N;
 	const bool bCapillary = Prev->Capillary.N > 0 && Next->Capillary.N == Prev->Capillary.N;
@@ -2864,6 +2876,30 @@ void AWaterSurface::UpdateWindLevel(FWindLevel& Level, bool bNear, double T)
 float AWaterSurface::RowFadeAt(double Now) const
 {
 	return float(FMath::Clamp((Now - RowFadeStart) / kRowFadeSeconds, 0.0, 1.0));
+}
+
+double AWaterSurface::DetailAhead(FDetailClock& Clock, double RenderNow, double FallbackDt)
+{
+	// The next frame's length, predicted from the render clock's steps smoothed over about six frames: the last step
+	// alone doubled the error on the PC's traces (frame times alternate), no prediction lags a frame. A repeated time
+	// (the world held) or one that went back leaves the estimate alone; a long step counts as one detail step.
+	const double Step = RenderNow - Clock.LastRender;
+	if (Clock.LastRender >= 0.0 && Step > 0.0)
+	{
+		const double D = FMath::Min(Step, kDetailStepSeconds);
+		Clock.StepSmooth = Clock.StepSmooth < 0.0 ? D : Clock.StepSmooth + 0.15 * (D - Clock.StepSmooth);
+	}
+	Clock.LastRender = RenderNow;
+	const double Predict = Clock.StepSmooth >= 0.0 ? Clock.StepSmooth : FallbackDt;
+	return RenderNow + FMath::Clamp(Predict, 0.0, kDetailStepSeconds);
+}
+
+bool AWaterSurface::DetailNeedsRestart(bool bHaveFrames, double PrevTime, double NextTime, double Ahead)
+{
+	// Tested on Ahead (up to a step past the clock): the older frame can be past the clock now, so testing the clock
+	// against it would evaluate two frames on the game thread every time the pair advanced early. Four steps past the
+	// newer frame = the old guard's three past it on the clock, plus Ahead's lead.
+	return !bHaveFrames || Ahead < PrevTime - 1e-6 || Ahead > NextTime + 4.0 * kDetailStepSeconds;
 }
 
 bool AWaterSurface::StepRowFrames(FVector2D& A, FVector2D& B, double& FadeStart, const FVector2D& Dir, double Now)
