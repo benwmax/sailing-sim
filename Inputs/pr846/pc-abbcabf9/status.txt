@@ -1,0 +1,12 @@
+2026-12-02 01:43:27 tips: main 21527c55 (merging 21527c55b), #865 fc799b85 (brief 0bcf7997, watch saw fc799b85), #846 abbcabf9 (brief abbcabf9)
+2026-12-02 04:08:34 846 worktree D:\dev\ss-fix-wt\pr852-30b9ea2f at abbcabf9; crew junction True; D: 565 GB free
+2026-12-02 04:08:38 846 merged 21527c55b: HEAD 75767567 parents abbcabf9e 21527c55b
+2026-12-02 04:10:38 846 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-02 04:23:39 846 SailingSim.Visual : 113 tests, succeeded 110, with warnings 3, failed 0, not run 0; 13 min
+2026-12-02 04:24:14 846 SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-02 04:30:10 846 SailingSim.Coast : 24 tests, succeeded 19, with warnings 5, failed 0, not run 0; 6 min
+2026-12-02 04:32:56 package Packaged\Windows-pr846-abbcabf9-m21527c5; D: 559 GB free
+2026-12-02 04:34:25 warm-Windows-pr846-abbcabf9-m21527c5 on Windows-pr846-abbcabf9-m21527c5 : exit 0; 89 s; Saved 7B5CA7BE
+2026-12-02 04:54:50 tide20-main on Windows-main-21527c55 : exit 0; 1225 s; Saved 7B5CA7BE
+2026-12-02 05:15:20 tide20-pr on Windows-pr846-abbcabf9-m21527c5 : exit 0; 1230 s; Saved 7B5CA7BE
+2026-12-02 05:15:20 846 DONE

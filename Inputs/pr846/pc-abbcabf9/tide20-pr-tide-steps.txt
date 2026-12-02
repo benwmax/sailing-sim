@@ -1,0 +1,2 @@
+[2026.12.02-10.55.07:270][  1]LogSailing: Display: Tide step: the followers stand at -26 cm (frame 1)
+[2026.12.02-11.08.44:635][339]LogSailing: Display: Tide step: the followers stand at -24 cm (frame 40339)
