@@ -1,0 +1,8 @@
+footage #867 3af9b5040 on main 88ddd68a5 start 23:28:14
+  pass-chase-side: 600 frames 23:33:53; 0 closed-by-request; ]LogSailing: Wildlife: 39 flocks, 469 birds (206 resting), drawn 305 quads 20 bodies, 97 in view (nearest ring_billed_gull 204 m bearing 274 elevation 
+  tele60: 700 frames 23:37:50; 0 closed-by-request; ]LogSailing: Wildlife: 39 flocks, 447 birds (184 resting), drawn 301 quads 43 bodies, 10 in view (nearest ring_billed_gull 1103 m bearing 259 elevation
+  tele150: 700 frames 23:41:46; 0 closed-by-request; ]LogSailing: Wildlife: 37 flocks, 440 birds (219 resting), drawn 300 quads 25 bodies, 9 in view (nearest forsters_tern 784 m bearing 255 elevation 1.0 
+lock dropped 23:41:46
+pass-chase-side 600 frames: gif and 6 stills
+tele60 700 frames: gif and 6 stills
+tele150 700 frames: gif and 6 stills
