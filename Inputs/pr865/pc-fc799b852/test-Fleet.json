@@ -1,0 +1,3188 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "BEN-PC",
+			"instance": "22ACAC2D40F2F026E27B2DA9014B8A64",
+			"instanceName": "BEN-PC-29956",
+			"platform": "WindowsEditor",
+			"oSVersion": "Windows 11 (24H2) [10.0.26100.9711] ",
+			"model": "Default",
+			"gPU": "NVIDIA GeForce RTX 4090",
+			"cPUModel": "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz",
+			"rAMInGB": 64,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.02-08.20.21",
+	"succeeded": 11,
+	"succeededWithWarnings": 8,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 1068.16162109375,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "Bluebonnet",
+			"fullTestPath": "SailingSim.Fleet.Polar.Bluebonnet",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 64.157920837402344,
+			"dateTime": "2026.12.02-08.02.33",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet: TWS TWA polar model err% heel leeway",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.02.33"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  52.0   6.05  5.67  -6.2  6.1  3.1  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.02.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   6.42  5.98  -6.8  5.8  2.6  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.02.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   6.67  6.24  -6.4  4.1  1.1  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.02.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0s  6.29  6.42  +2.0  4.8  0.6  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.02.49"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0s  4.97  4.96  -0.2  1.6  0.9  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.02.54"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  52.0   9.69  9.24  -4.6 18.2  2.1  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.02.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0  10.22  9.81  -4.1 18.0  1.6  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.02"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0  10.59 10.76  +1.6 11.9  0.4  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0s 10.08 10.35  +2.7 16.1  0.6  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0s  8.12  8.47  +4.3  3.2  0.8  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  52.0  12.09 11.54  -4.6 25.2  1.8  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  60.0  12.47 12.00  -3.8 25.3  1.0  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.24"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  90.0  12.92 13.33  +3.2 23.6  0.9  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.28"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 120.0s 12.85 13.29  +3.5 18.1  1.7  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 150.0s 11.41 12.61 +10.5  5.2  1.2  estimate: Catalina 30 and J/22 ORC scaled by Froude, SA/D and Reynolds (polar_bluebonnet.py)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 10.5%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.37"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Catalina22",
+			"fullTestPath": "SailingSim.Fleet.Polar.Catalina22",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 79.235923767089844,
+			"dateTime": "2026.12.02-08.03.37",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 22: TWS TWA polar model err% heel leeway",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.37"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.40"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  52.0   4.03  3.59 -10.9  4.0  4.8  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   4.26  3.82 -10.3  4.0  4.0  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   4.32  4.14  -4.2  4.1  2.2  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.52"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0s  4.09  4.01  -1.9  3.9  1.6  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.03.57"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0s  3.23  3.19  -1.1  3.6  0.5  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.02"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  52.0   5.19  5.03  -3.0  9.2  5.7  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.07"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0   5.36  5.18  -3.3  6.5  4.6  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0   5.52  5.47  -1.0  4.9  2.7  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0s  5.52  5.57  +1.0  4.0  1.9  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0s  4.81  5.09  +5.9  3.6  0.5  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.28"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  52.0   5.56  5.19  -6.6 16.2  6.9  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.34"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  60.0   5.72  5.42  -5.2 21.2  6.6  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  90.0   5.99  6.24  +4.1  8.6  3.1  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 120.0s  6.25  7.13 +14.1 10.8  3.4  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 150.0s  5.89  6.50 +10.3  3.9  1.2  estimate: Catalina 30 ORC x PHRF 270/183",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.56"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 14.1%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.56"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Catalina30",
+			"fullTestPath": "SailingSim.Fleet.Polar.Catalina30",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 78.02239990234375,
+			"dateTime": "2026.12.02-08.04.56",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 30: TWS TWA polar model err% heel leeway",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.56"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.04.59"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  52.0   4.51  4.35  -3.6  4.0  5.3  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   4.76  4.50  -5.4  4.0  4.6  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   4.83  4.67  -3.4  4.0  2.2  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0s  4.57  4.47  -2.1  4.0  2.0  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0s  3.61  3.58  -0.7  4.0  0.6  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.21"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  52.0   5.80  5.57  -4.1 13.7  6.5  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0   5.99  5.83  -2.7 12.3  5.4  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0   6.18  6.09  -1.5  4.8  2.6  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0s  6.17  6.23  +0.9  3.9  2.3  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0s  5.38  5.35  -0.6  4.0  0.8  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  52.0   6.33  6.03  -4.7 18.7  7.2  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.53"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  60.0   6.51  6.24  -4.1 18.8  6.1  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.05.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  90.0   6.82  6.97  +2.2 12.8  2.5  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.06.03"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 120.0s  7.11  7.44  +4.6 13.8  1.7  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.06.09"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 150.0s  6.70  7.02  +4.8  3.9  2.1  ORC certificate US 3522 (standard rig)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.06.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 5.4%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.06.14"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Commonwealth",
+			"fullTestPath": "SailingSim.Fleet.Polar.Commonwealth",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 60.586071014404297,
+			"dateTime": "2026.12.02-08.06.14",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth: TWS TWA polar model err% heel leeway plan",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   8  67.5  3.80  3.37 -11.4  1.3  3.0  topgallants in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  12  67.5  5.80  4.93 -15.0  2.7  2.9  topgallants in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  67.5  7.40  6.36 -14.1  4.6  2.9  topgallants in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  20  67.5  8.60  7.77  -9.6  5.8  3.0  double-reefed topsails",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  24  67.5  8.80  9.14  +3.9  8.6  3.1  double-reefed topsails",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   8  80.0  4.60  4.85  +5.4  1.8  1.8  topgallants in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  12  80.0  7.00  7.28  +4.0  3.9  1.7  topgallants in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  80.0  8.90  9.37  +5.3  6.6  1.6  topgallants in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  20  80.0 10.20 11.11  +8.9 10.1  1.7  topgallants in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  24  80.0 10.60 12.16 +14.7 13.5  1.8  topgallants in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   8  90.0  5.30  5.74  +8.3  2.1  1.4  royals in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  12  90.0  7.90  8.64  +9.4  4.5  1.3  royals in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  90.0 10.00 10.93  +9.3  7.7  1.3  royals in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  20  90.0 11.40 12.47  +9.4 11.9  1.3  royals in",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  24  90.0 11.90 13.09 +10.0 12.2  1.6  single-reefed topsails",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   8 110.0  5.60  6.51 +16.2  1.9  0.9  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  12 110.0  8.30  9.88 +19.0  4.3  0.8  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 110.0 10.60 12.11 +14.3  7.1  0.8  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  20 110.0 12.00 13.42 +11.8  9.8  0.7  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  24 110.0 12.60 14.29 +13.4 12.7  0.6  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   8 135.0  5.40  5.43  +0.6  0.4  0.2  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  12 135.0  8.10  8.47  +4.5  1.0  0.2  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 135.0 10.60 10.94  +3.2  1.6  0.1  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  20 135.0 12.20 12.51  +2.5  2.0  0.1  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  24 135.0 13.00 13.70  +5.4  2.2  0.1  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   8 160.0  4.80  4.60  -4.3  0.1  0.2  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  12 160.0  7.30  7.02  -3.9  0.3  0.2  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 160.0  9.60  9.21  -4.0  0.5  0.2  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  20 160.0 11.20 11.11  -0.8  0.8  0.2  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  24 160.0 12.20 12.50  +2.4  1.3  0.2  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   8 180.0  4.20  3.92  -6.7  0.0  0.0  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  12 180.0  6.50  5.94  -8.6  0.0  0.0  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 180.0  8.70  7.83 -10.0  0.1  0.0  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  20 180.0 10.30  9.53  -7.4  0.2  0.0  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  24 180.0 11.40 11.10  -2.7  0.1  0.1  all plain sail",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 19.0%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Corsair880",
+			"fullTestPath": "SailingSim.Fleet.Polar.Corsair880",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 202.60711669921875,
+			"dateTime": "2026.12.02-08.07.15",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Corsair 880: TWS TWA polar model err% heel leeway",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.15"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  45.0   4.80  4.89  +1.9  4.0  9.6  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.28"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   6.20  5.53 -10.8  3.9  7.3  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0s  7.50  6.59 -12.1  4.0  9.1  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.07.55"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0s  7.20  5.99 -16.9  3.9  4.6  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.08.08"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0s  5.20  4.55 -12.5  1.6  0.2  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.08.22"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  45.0   6.80  7.37  +8.4  6.0 10.5  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.08.35"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0   8.50  8.47  -0.4  5.7  7.8  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.08.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0s 11.00 10.90  -0.9  8.3  7.7  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.09.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0s 10.50  9.81  -6.6  4.0  4.7  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.09.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0s  7.80  7.27  -6.8  1.3  0.3  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.09.29"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  45.0   8.50  9.92 +16.8 11.8 11.1  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.09.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  60.0  10.50 11.89 +13.2 11.3  7.9  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.09.55"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  90.0s 14.00 14.33  +2.4 11.5  6.4  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.10.08"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 120.0s 14.00 15.39 +10.0  9.5  4.9  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.10.22"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 150.0s 10.50 11.37  +8.3  1.1  0.7  estimate anchored on review speeds (Yachting Monthly, SAIL); screacher/gennaker from 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.10.38"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 16.9%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.10.38"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Hobie16",
+			"fullTestPath": "SailingSim.Fleet.Polar.Hobie16",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 92.925743103027344,
+			"dateTime": "2026.12.02-08.10.38",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Hobie 16: TWS TWA polar model err% heel leeway",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.10.38"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.10.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  45.0   4.50  4.21  -6.5  4.0  6.8  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.10.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   5.60  5.02 -10.3  4.0  4.9  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.10.56"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   7.40  5.66 -23.5  4.0  2.6  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.11.05"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0   6.30  4.69 -25.6  1.6  1.4  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.11.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0   4.00  3.20 -20.1  3.3  0.4  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.11.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  45.0   7.00  6.52  -6.8  4.0  8.0  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.11.33"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0   9.10  8.21  -9.8  4.1  5.3  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.11.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0  12.00  9.71 -19.1  4.1  2.9  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.11.52"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0  10.30  7.10 -31.1  1.7  1.0  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0   6.40  5.64 -11.8  3.1  0.4  Hobie Hotline 1978 polar at 10 kn (digitized, optimistic); 6 kn scaled estimate",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 31.1%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.11"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ILCA7",
+			"fullTestPath": "SailingSim.Fleet.Polar.ILCA7",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 76.213104248046875,
+			"dateTime": "2026.12.02-08.12.11",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA 7 (Laser): TWS TWA polar model err% heel leeway",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.11"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  45.0   3.40  3.35  -1.5  4.0  3.5  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   3.90  4.00  +2.6  4.0  2.3  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.20"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   4.30  4.30  -0.1  4.0  1.2  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.25"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0   3.57  3.77  +5.6  4.0  0.9  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.30"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0   3.06  2.80  -8.6  4.0  0.8  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.35"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  45.0   4.70  4.95  +5.2  4.2  4.0  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.40"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0   5.40  5.84  +8.1  4.1  2.7  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0   6.20  6.67  +7.6  3.9  1.1  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0   5.27  5.45  +3.5  4.0  0.8  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.12.55"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0   4.33  4.55  +4.9  4.0  0.8  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.00"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  45.0   5.20  5.61  +7.8  8.3  3.9  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.05"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  60.0   6.60  7.28 +10.2  7.7  2.3  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  90.0   9.00 10.16 +12.9  6.5  1.2  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 120.0   7.99  8.62  +7.8  4.0  0.5  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.21"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 150.0   6.97  5.70 -18.3  4.0  1.1  estimate from measured racing speeds (PMC9719898) and Day 2017 VPP; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 18.3%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.27"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "J22",
+			"fullTestPath": "SailingSim.Fleet.Polar.J22",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 204.25076293945312,
+			"dateTime": "2026.12.02-08.13.27",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22: TWS TWA polar model err% heel leeway",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.27"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.30"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  43.5   3.93  3.81  -3.1  4.0  3.2  ORC beat VMG / cos(beat angle)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  52.0   4.30  4.09  -4.8  4.0  2.6  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   4.60  4.40  -4.3  4.0  2.1  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  75.0   4.70  4.66  -0.8  4.0  1.7  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   4.90  4.73  -3.4  4.2  1.4  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.52"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 110.0   4.12  4.43  +7.6  3.3  1.1  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.13.57"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0   3.95  4.13  +4.5  2.9  1.0  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 135.0   3.53  3.65  +3.5  2.1  0.9  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0   3.02  2.93  -3.0  2.3  0.5  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 172.0   2.63  2.60  -0.9  2.4  0.3  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  40.9   5.12  5.00  -2.3  6.9  4.0  ORC beat VMG / cos(beat angle)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.21"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  52.0   5.60  5.45  -2.6  6.0  3.2  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0   5.80  5.71  -1.6  5.1  2.7  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  75.0   5.90  5.92  +0.3  4.1  2.1  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0   6.10  6.02  -1.3  3.9  1.7  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 110.0   5.52  5.76  +4.5  3.9  1.3  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0   5.43  5.70  +4.9  3.3  1.0  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.53"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 135.0   5.25  5.32  +1.3  2.2  1.0  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.14.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0   4.81  4.70  -2.3  2.4  0.7  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.03"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 172.0   4.22  4.18  -1.0  2.7  0.4  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.08"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  38.6   5.37  5.36  -0.3 14.9  5.3  ORC beat VMG / cos(beat angle)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.13"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  52.0   6.03  5.90  -2.1 14.1  3.9  ORC, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  60.0   6.23  6.11  -2.0 13.3  3.3  ORC, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.25"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  75.0   6.57  6.57  +0.1  9.8  2.6  ORC, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.30"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  90.0   6.75  6.85  +1.5  5.1  2.1  ORC, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.36"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 110.0   6.72  6.75  +0.5  4.9  1.5  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 120.0   6.86  7.18  +4.8  4.4  1.3  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 135.0   6.55  6.32  -3.5  3.3  1.6  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.52"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 150.0   6.08  5.70  -6.3  2.1  1.5  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.15.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 172.0   5.53  5.97  +8.0  2.0  0.7  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.03"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 110.0s  4.90  4.88  -0.5  4.1  1.6  ORC, spinnaker",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.08"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 135.0s  4.20  4.53  +8.0  3.4  0.8  ORC, spinnaker",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0s  3.60  3.73  +3.7  2.5  0.5  ORC, spinnaker",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 110.0s  6.20  6.25  +0.8  4.4  1.9  ORC, spinnaker",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.24"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 135.0s  5.90  6.15  +4.3  4.0  0.8  ORC, spinnaker",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.29"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0s  5.40  5.81  +7.6  3.1  0.6  ORC, spinnaker",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.34"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 110.0s  7.38  7.95  +7.7 10.2  2.1  ORC, spinnaker, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.40"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 135.0s  7.20  7.30  +1.4  3.7  0.9  ORC, spinnaker, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 150.0s  6.68  6.63  -0.8  2.6  1.4  ORC, spinnaker, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 8.0%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.51"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Lagoon42",
+			"fullTestPath": "SailingSim.Fleet.Polar.Lagoon42",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 105.58447265625,
+			"dateTime": "2026.12.02-08.16.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lagoon 42: TWS TWA polar model err% heel leeway",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.51"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.54"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   2.75  3.28 +19.3  0.5  6.0  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.16.59"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   3.41  3.94 +15.5  0.3  2.6  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.17.08"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0   3.63  3.43  -5.6  0.1  0.9  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.17.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0   2.64  2.83  +7.2  0.1  0.4  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.17.24"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0   4.51  5.15 +14.1  1.2  6.4  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.17.33"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0   5.61  6.27 +11.8  0.7  2.9  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.17.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0   6.27  5.43 -13.4  0.4  1.0  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.17.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0   4.73  4.54  -4.0  0.2  0.5  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.17.59"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  60.0   7.15  7.48  +4.6  2.7  6.9  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.08"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  90.0   7.81  8.74 +11.8  1.6  3.0  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 120.0   8.36  7.96  -4.8  1.6  1.3  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 150.0   7.37  6.90  -6.4  0.9  0.7  estimate: third-party cruising polar (sabado.pol) x1.10 for a clean boat, checked against reviews",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 19.3%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.37"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Sunfish",
+			"fullTestPath": "SailingSim.Fleet.Polar.Sunfish",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 76.364974975585938,
+			"dateTime": "2026.12.02-08.18.37",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish: TWS TWA polar model err% heel leeway",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  48.0   3.11  2.79 -10.4  4.0  5.2  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   3.57  3.36  -5.9  4.0  3.6  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.46"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   3.93  4.08  +3.7  4.0  1.6  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0   3.26  3.69 +12.9  4.0  1.0  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.18.56"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0   2.80  2.70  -3.3  4.0  1.2  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  48.0   4.30  4.25  -1.2  4.1  5.7  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0   4.94  5.07  +2.7  4.0  3.8  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0   5.67  6.11  +7.7  3.9  1.6  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0   4.82  5.47 +13.6  4.0  0.9  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.21"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0   3.96  4.47 +12.8  4.0  1.1  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  48.0   4.76  5.47 +14.8  7.6  5.5  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.31"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  60.0   6.04  6.78 +12.3  5.8  3.8  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  90.0   8.23  9.32 +13.3  4.5  1.7  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 120.0   7.31  7.23  -1.1  4.4  0.9  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 150.0   6.38  5.90  -7.4  4.0  1.6  estimate: ILCA 7 x Portsmouth 91.1/99.6; x0.85 at 120+ (no surfing)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.53"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 14.8%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.53"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Manoeuvres",
+			"fullTestPath": "SailingSim.Fleet.Ship.Manoeuvres",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 22.780261993408203,
+			"dateTime": "2026.12.02-08.19.53",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.19.56"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "tack, 16 kn: done 307 s, 5.89 kn before, 4.90 a minute after, TWA -62.5",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "tack, 24 kn: done 200 s, 8.44 kn before, 7.19 a minute after, TWA -63.6",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "tack, 8 kn (missed stays: boxed off and wore): done 1042 s, 3.09 kn before, 3.38 a minute after, TWA -63.9 (missed stays: wore)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "wear, 16 kn: done 152 s, 5.89 kn before, 6.82 a minute after, TWA -66.6",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "heave to, 12 kn: done 300 s, 4.56 kn before, -0.04 a minute after, TWA 56.1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.16"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ConfigsComplete",
+			"fullTestPath": "SailingSim.Fleet.ConfigsComplete",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 0.0076943002641201019,
+			"dateTime": "2026.12.02-08.20.16",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DinghyCapsizeAndRighting",
+			"fullTestPath": "SailingSim.Fleet.DinghyCapsizeAndRighting",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 0.055252198129892349,
+			"dateTime": "2026.12.02-08.20.16",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA 7 (Laser): knocked to 88 deg, capsized 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  righted in 3.5 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish: knocked to 89 deg, capsized 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.16"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DinghyPlanes",
+			"fullTestPath": "SailingSim.Fleet.DinghyPlanes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 1.7159575223922729,
+			"dateTime": "2026.12.02-08.20.16",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "15 kn: 8.3 kn; 6 kn: 3.3 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.18"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Engines",
+			"fullTestPath": "SailingSim.Fleet.Engines",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 1.2571016550064087,
+			"dateTime": "2026.12.02-08.20.18",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 22: 4.9 kn ahead, 2.8 kn astern",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 30: 5.7 kn ahead, 3.2 kn astern",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Corsair 880: 6.0 kn ahead, 3.1 kn astern",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lagoon 42: 7.7 kn ahead, 4.2 kn astern",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lagoon 42 split throttle: turning 5.1 deg/s at 0.99 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KeelboatsRecoverFromKnockdown",
+			"fullTestPath": "SailingSim.Fleet.KeelboatsRecoverFromKnockdown",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 0.25840139389038086,
+			"dateTime": "2026.12.02-08.20.19",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22: knocked down to 72 deg, 2 deg after easing",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 22: knocked down to 72 deg, 3 deg after easing",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 30: knocked down to 57 deg, 1 deg after easing",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KnockdownIsNotACapsize",
+			"fullTestPath": "SailingSim.Fleet.KnockdownIsNotACapsize",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 0.018515598028898239,
+			"dateTime": "2026.12.02-08.20.19",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22: capsized past 107 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 22: capsized past 105 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 30: capsized past 128 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MultihullFliesAHullAndCapsizes",
+			"fullTestPath": "SailingSim.Fleet.MultihullFliesAHullAndCapsizes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 0.22444160282611847,
+			"dateTime": "2026.12.02-08.20.19",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "15 kn upwind: flying a hull 55% of the time, 11.8 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Righted in 10.0 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.19"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SpinnakerAndReefing",
+			"fullTestPath": "SailingSim.Fleet.SpinnakerAndReefing",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"22ACAC2D40F2F026E27B2DA9014B8A64"
+			],
+			"duration": 1.8953880071640015,
+			"dateTime": "2026.12.02-08.20.19",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 10 kn at 135: 5.32 kn plain, 6.15 kn with the spinnaker",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.21"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 30, 22 kn at 60: heel 36.9 deg full main (22.6 m^2), 32.4 deg with two reefs (13.2 m^2)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-08.20.21"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

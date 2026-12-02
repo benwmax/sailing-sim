@@ -1,0 +1,20 @@
+2026-12-02 01:43:27 tips: main 21527c55 (merging 21527c55b), #865 fc799b85 (brief 0bcf7997, watch saw fc799b85), #846 abbcabf9 (brief abbcabf9)
+2026-12-02 01:44:50 865 worktree D:\dev\ss-fix-wt\pr865-0bcf7997 at fc799b85; crew junction True; D: 584 GB free
+2026-12-02 01:44:54 865 merged 21527c55b: HEAD 14b9b906 parents fc799b852 21527c55b
+2026-12-02 01:48:10 865 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-02 02:01:42 865 SailingSim.Visual : 113 tests, succeeded 110, with warnings 3, failed 0, not run 0; 14 min
+2026-12-02 02:02:16 865 SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-02 02:20:24 865 SailingSim.Fleet : 19 tests, succeeded 11, with warnings 8, failed 0, not run 0; 18 min
+2026-12-02 02:20:45 865 SailingSim.UI : 46 tests, succeeded 44, with warnings 2, failed 0, not run 0; 0 min
+2026-12-02 03:59:06 865 SailingSim.Physics : 99 tests, succeeded 91, with warnings 8, failed 0, not run 0; 98 min
+2026-12-02 04:02:48 package Packaged\Windows-pr865-fc799b85-m21527c5; D: 565 GB free
+2026-12-02 04:04:17 warm-Windows-pr865-fc799b85-m21527c5 on Windows-pr865-fc799b85-m21527c5 : exit 0; 89 s; Saved 7B5CA7BE
+2026-12-02 04:04:49 moth-chase-main on Windows-main-21527c55 : exit 0; 32 s; Saved 7B5CA7BE
+2026-12-02 04:05:22 moth-chase-pr on Windows-pr865-fc799b85-m21527c5 : exit 0; 33 s; Saved 7B5CA7BE
+2026-12-02 04:05:52 moth-side-main on Windows-main-21527c55 : exit 0; 29 s; Saved 7B5CA7BE
+2026-12-02 04:06:22 moth-side-pr on Windows-pr865-fc799b85-m21527c5 : exit 0; 30 s; Saved 7B5CA7BE
+2026-12-02 04:06:52 moth-close-main on Windows-main-21527c55 : exit 0; 29 s; Saved 7B5CA7BE
+2026-12-02 04:07:21 moth-close-pr on Windows-pr865-fc799b85-m21527c5 : exit 0; 29 s; Saved 7B5CA7BE
+2026-12-02 04:07:52 moth-helm-main on Windows-main-21527c55 : exit 0; 31 s; Saved 7B5CA7BE
+2026-12-02 04:08:24 moth-helm-pr on Windows-pr865-fc799b85-m21527c5 : exit 0; 32 s; Saved 7B5CA7BE
+2026-12-02 04:08:24 865 DONE
