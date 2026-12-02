@@ -1,0 +1,9 @@
+2026-12-01 17:35:20 main worktree D:\dev\ss-fix-wt\pr862-f92d8d39 at 13645790; crew junction True; D: 649 GB free
+2026-12-01 17:37:16 main BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 17:50:21 main SailingSim.Visual : 113 tests, succeeded 109, with warnings 4, failed 0, not run 0; 13 min
+2026-12-01 17:50:58 main SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-01 18:55:42 main worktree D:\dev\ss-fix-wt\pr862-f92d8d39 at 13645790; crew junction True; D: 644 GB free
+2026-12-01 18:55:45 main BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 19:13:52 main SailingSim.Fleet : 19 tests, succeeded 10, with warnings 9, failed 0, not run 0; 18 min
+2026-12-01 19:17:46 package Packaged\Windows-main-13645790; D: 638 GB free
+2026-12-01 19:19:14 warm-Windows-main-13645790 on Windows-main-13645790 : exit 0; 88 s; Saved 7B5CA7BE
