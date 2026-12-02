@@ -1,0 +1,16 @@
+2026-12-02 14:48:11 C0 main tip 88ddd68a
+2026-12-02 14:49:02 C1 worktree at 88ddd68a; crew linked
+2026-12-02 14:51:58 C2 BUILD: Result: Succeeded; errors 0
+2026-12-02 14:56:32 C4 PACKAGE Shipping-88ddd68a-canary exit 0, 5 min
+2026-12-02 14:56:32 C4 ini restored; git status Config/Content: 
+2026-12-02 14:56:32 C5 moved to Packaged\Shipping-88ddd68a-canary
+2026-12-02 14:58:26 C6 ZIP D:\dev\ss-fix\Packaged\ReadyAbout-88ddd68a-canary-Win64.zip exit 0, 4.66 GB (not shared)
+2026-12-02 14:58:26 Bean's Saved held
+2026-12-02 15:00:22 S warm: launcher exit 0, 116 s wall; stopped leftovers: 0; bench.json True; crashes 0
+2026-12-02 15:01:41 S smoke: launcher exit 0, 78 s wall; stopped leftovers: 0; bench.json True; crashes 0
+2026-12-02 15:01:44 Bean's Saved restored: profile 7B5CA7BE (want 7B5CA7BE), hold folder left False
+2026-12-02 15:01:44 CANARY DONE
+2026-12-02 15:01:45 B0 base worktree D:\dev\ss-fix-wt\pr852-30b9ea2f at 21527c55; package via D:\dev\ss-fix\Packaged\Windows-21527c55
+2026-12-02 15:14:50 B1 canary tree 88ddd68a: 2026-12-02 15:14:50 Bean's Saved restored: profile 7B5CA7BE (want 7B5CA7BE), hold folder left False
+2026-12-02 15:24:34 B2 base 21527c55: 2026-12-02 15:24:34 Bean's Saved restored: profile 7B5CA7BE (want 7B5CA7BE), hold folder left False
+2026-12-02 15:24:34 CANARY3 END
