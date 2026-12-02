@@ -1,0 +1,8 @@
+2026-12-02 12:10:31 PR #866 tip 8f521fb6 (brief 8f521fb); merging origin/main 88ddd68a5
+2026-12-02 12:11:22 866 worktree D:\dev\ss-fix-wt\pr866-8f521fb6 at 8f521fb6; crew junction True; D: 535 GB free
+2026-12-02 12:11:23 866 merged 88ddd68a5: HEAD 8f521fb6 parents 88ddd68a5
+2026-12-02 12:14:20 866 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-02 12:14:55 866 SailingSim.Wildlife : 17 tests, succeeded 16, with warnings 0, failed 1, not run 0; 1 min
+2026-12-02 12:14:55   Fail SailingSim.Wildlife.WaterReactions: Expected 'fins and heads went down for her (0)' to be true.
+2026-12-02 12:14:55 P866 DONE
+2026-12-02 12:14:55 P866 END

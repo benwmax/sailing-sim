@@ -1,0 +1,323 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "BEN-PC",
+			"instance": "BC346E4C418009831D35A3AF967089C0",
+			"instanceName": "BEN-PC-30916",
+			"platform": "WindowsEditor",
+			"oSVersion": "Windows 11 (24H2) [10.0.26100.9711] ",
+			"model": "Default",
+			"gPU": "NVIDIA GeForce RTX 4090",
+			"cPUModel": "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz",
+			"rAMInGB": 64,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.02-18.14.53",
+	"succeeded": 16,
+	"succeededWithWarnings": 0,
+	"failed": 1,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 13.978221893310547,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "Counts",
+			"fullTestPath": "SailingSim.Wildlife.Counts",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 2.9921658039093018,
+			"dateTime": "2026.12.02-18.14.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Day",
+			"fullTestPath": "SailingSim.Wildlife.Day",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.0083107985556125641,
+			"dateTime": "2026.12.02-18.14.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Flush",
+			"fullTestPath": "SailingSim.Wildlife.Flush",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.11030900478363037,
+			"dateTime": "2026.12.02-18.14.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Habitats",
+			"fullTestPath": "SailingSim.Wildlife.Habitats",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.0081088989973068237,
+			"dateTime": "2026.12.02-18.14.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Keys",
+			"fullTestPath": "SailingSim.Wildlife.Keys",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.40158870816230774,
+			"dateTime": "2026.12.02-18.14.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "7200 frames with birds, 1830307 bird-frames carried on, fastest 34.1 m/s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-18.14.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Passes",
+			"fullTestPath": "SailingSim.Wildlife.Passes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 3.4105615615844727,
+			"dateTime": "2026.12.02-18.14.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RaftWaits",
+			"fullTestPath": "SailingSim.Wildlife.RaftWaits",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 3.6586875915527344,
+			"dateTime": "2026.12.02-18.14.45",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "16 of 16 rafts sailed at flushed as she arrived",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-18.14.49"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Repeatable",
+			"fullTestPath": "SailingSim.Wildlife.Repeatable",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.17342680692672729,
+			"dateTime": "2026.12.02-18.14.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Sprites",
+			"fullTestPath": "SailingSim.Wildlife.Sprites",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.0082811973989009857,
+			"dateTime": "2026.12.02-18.14.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Tables",
+			"fullTestPath": "SailingSim.Wildlife.Tables",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.032419301569461823,
+			"dateTime": "2026.12.02-18.14.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "View",
+			"fullTestPath": "SailingSim.Wildlife.View",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 1.1640801429748535,
+			"dateTime": "2026.12.02-18.14.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaterBudget",
+			"fullTestPath": "SailingSim.Wildlife.WaterBudget",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.041922498494386673,
+			"dateTime": "2026.12.02-18.14.50",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaterFeeds",
+			"fullTestPath": "SailingSim.Wildlife.WaterFeeds",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.71272379159927368,
+			"dateTime": "2026.12.02-18.14.51",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaterJumps",
+			"fullTestPath": "SailingSim.Wildlife.WaterJumps",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.018510200083255768,
+			"dateTime": "2026.12.02-18.14.51",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaterReactions",
+			"fullTestPath": "SailingSim.Wildlife.WaterReactions",
+			"tags": [],
+			"state": "Fail",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 1.2160539627075195,
+			"dateTime": "2026.12.02-18.14.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Error",
+						"message": "Expected 'fins and heads went down for her (0)' to be true.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "D:\\dev\\ss-fix-wt\\pr866-8f521fb6\\Source\\SailingSimTests\\Private\\WaterLifeTests.cpp",
+					"lineNumber": 283,
+					"timestamp": "2026.12.02-18.14.52"
+				}
+			],
+			"warnings": 0,
+			"errors": 1,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaterTables",
+			"fullTestPath": "SailingSim.Wildlife.WaterTables",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.0083588995039463043,
+			"dateTime": "2026.12.02-18.14.53",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaterWhen",
+			"fullTestPath": "SailingSim.Wildlife.WaterWhen",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"BC346E4C418009831D35A3AF967089C0"
+			],
+			"duration": 0.01271359995007515,
+			"dateTime": "2026.12.02-18.14.53",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

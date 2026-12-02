@@ -1,0 +1,8 @@
+2026-12-02 12:04:01 PR #867 tip ec2e5f94 (brief ec2e5f9); merging origin/main 88ddd68a5
+2026-12-02 12:05:24 867 worktree D:\dev\ss-fix-wt\pr867-ec2e5f94 at ec2e5f94; crew junction True; D: 543 GB free
+2026-12-02 12:05:25 867 merged 88ddd68a5: HEAD ec2e5f94 parents 88ddd68a5
+2026-12-02 12:08:52 867 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-02 12:09:44 867 SailingSim.Wildlife : 13 tests, succeeded 13, with warnings 0, failed 0, not run 0; 1 min
+2026-12-02 12:10:20 867 SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-02 12:10:20 P867 DONE
+2026-12-02 12:10:20 P867 END
