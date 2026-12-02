@@ -248,7 +248,7 @@ bool FSailingWaterLifeReactionsTest::RunTest(const FString&)
 	FBirdObservers Obs = At(0.0, 0.0);
 	Obs.Boats.clear();
 	int32 Fins = 0, Heads = 0, Shells = 0, MaxFeeds = 0;
-	for (int32 K = 0; K < 30 * 120; ++K)
+	for (int32 K = 0; K < 30 * 300; ++K)
 	{
 		W.Update(Dt, C, Obs, Map);
 		MaxFeeds = FMath::Max(MaxFeeds, int32(W.Feeds().size()));
@@ -279,8 +279,46 @@ bool FSailingWaterLifeReactionsTest::RunTest(const FString&)
 			if (D.Shape == EWaterShape::Head) TestTrue(TEXT("no turtle head stays up within 15 m of a moving boat"), Off > 15.0 || D.Up < 0.12);
 		}
 	}
-	TestTrue(FString::Printf(TEXT("schools scattered for her (%d)"), W.Stats().Scattered), W.Stats().Scattered > 0);
-	TestTrue(FString::Printf(TEXT("fins and heads went down for her (%d)"), W.Stats().Dived), W.Stats().Dived > 0);
+	// Whether the criss-cross passes close to a fin, a head or a boil is chance (the Windows build's last-bit sin and cos put
+	// a different sea on her track), so she is then steered at one of each in turn: put 5 m short of it, coming straight on
+	// at 3 m/s. A fin or head on its way down already, or a boil already scattered, is passed over for the next.
+	enum ETarget : int32 { TargetFin, TargetHead, TargetBoil, TargetCount };
+	const TCHAR* Went[TargetCount] = { TEXT("a fin went down for her"), TEXT("a turtle's head went down for her"),
+		TEXT("a boil scattered for her") };
+	FBirdObservers Steer = At(0.0, 0.0, 0.0, 0.0);
+	for (int32 Target = 0; Target < TargetCount; ++Target)
+	{
+		bool bWent = false;
+		for (int32 K = 0; K < 30 * 600 && !bWent; ++K)
+		{
+			bool bFound = false;
+			double TN = 0.0, TE = 0.0;
+			if (Target == TargetBoil)
+			{
+				for (const FFeedingSpot& S : W.Feeds())
+				{
+					TN = S.North; TE = S.East; bFound = true;
+					break;
+				}
+			}
+			else
+			{
+				const EWaterShape Want = Target == TargetFin ? EWaterShape::Fin : EWaterShape::Head;
+				for (const FWaterLifeDraw& D : W.Draw())
+					if (D.Shape == Want) { TN = D.North; TE = D.East; bFound = true; break; }
+			}
+			FBirdObservers::FBoat& B = Steer.Boats[0];
+			if (bFound) { B.North = TN - 5.0; B.East = TE; B.HeadingRad = 0.0; B.SpeedMs = 3.0; }
+			else B.SpeedMs = 0.0;   // lying still where she was until one shows
+			Steer.CamNorth = B.North; Steer.CamEast = B.East;
+			const FWaterLife::FStats Before = W.Stats();
+			W.Update(Dt, C, Steer, Map);
+			const FWaterLife::FStats& After = W.Stats();
+			bWent = bFound && (Target == TargetFin ? After.FinsDived > Before.FinsDived
+				: Target == TargetHead ? After.HeadsDived > Before.HeadsDived : After.Scattered > Before.Scattered);
+		}
+		TestTrue(Went[Target], bWent);
+	}
 	return true;
 }
 

@@ -518,6 +518,7 @@ namespace Sailing
 			{
 				Ev.Life = Ev.T + 1.5;
 				++St.Dived;
+				++St.FinsDived;
 			}
 			if (Ev.T >= Ev.Life)
 			{
@@ -541,6 +542,7 @@ namespace Sailing
 					bDown = true;
 					Ev.Steps = Ev.Step;   // a boat: down and gone
 					++St.Dived;
+					++St.HeadsDived;
 				}
 				if (bDown)
 				{

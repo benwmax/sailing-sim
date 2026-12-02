@@ -168,6 +168,7 @@ namespace Sailing
 			int Jumps = 0, Rolls = 0, Flickers = 0, Bursts = 0, Fins = 0, Heads = 0;
 			int Scattered = 0;        // schools a boat ran through, and bait scattered off the bow
 			int Dived = 0;            // fins and heads gone down for a boat
+			int FinsDived = 0, HeadsDived = 0;   // of those, by shape
 			int Bodies = 0, Rings = 0, RingsLive = 0;
 		};
 		const FStats& Stats() const { return St; }
