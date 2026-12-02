@@ -1,0 +1,4 @@
+tripod MAIN (before) for #867 ec2e5f944 on main 88ddd68a5 start 19:36:55; main has -SailingBirdRaft: yes
+  tele60: 850 frames 19:42:26
+  tele150: 850 frames 19:47:20
+tripod gifs (1x, 0.1 s frames) and stills made
