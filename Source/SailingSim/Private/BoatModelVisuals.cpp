@@ -2692,6 +2692,13 @@ bool ASailboatPawn::TillerEndCm(FVector& Out) const
 		Out = RigPoint(ModelRudder, TEXT("TillerEnd"));
 		return true;
 	}
+	// The moth's tiller ends in the universal joint of her long extension (docs/moth-13: TillerJoint on the rudder part).
+	// Without it her helm had no tiller to hold, and the arms stayed in the stance's own pose, one raised.
+	if (ModelRudder->DoesSocketExist(TEXT("TillerJoint")))
+	{
+		Out = RigPoint(ModelRudder, TEXT("TillerJoint"));
+		return true;
+	}
 	const FBoatConfig& Cfg = Boat.GetConfig();
 	switch (Cfg.Type)
 	{
