@@ -1,0 +1,19 @@
+2026-12-01 18:09:11 tips: main 13645790 (brief 13645790), #863 cf96e0c8, #864 fd949f58
+2026-12-01 19:20:34 864 worktree D:\dev\ss-fix-wt\pr864-fd949f58 at fd949f58; crew junction True; D: 634 GB free
+2026-12-01 19:20:37 864 merged 136457900: HEAD 68d8879b parents fd949f587 136457900
+2026-12-01 19:23:52 864 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 19:37:15 864 SailingSim.Visual : 113 tests, succeeded 109, with warnings 4, failed 0, not run 0; 13 min
+2026-12-01 19:37:50 864 SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-01 19:41:41 package Packaged\Windows-pr864-fd949f58-m13645790; D: 615 GB free
+2026-12-01 19:43:08 warm-Windows-pr864-fd949f58-m13645790 on Windows-pr864-fd949f58-m13645790 : exit 0; 87 s; Saved 7B5CA7BE
+2026-12-01 19:44:11 rain-t1000-pr on Windows-pr864-fd949f58-m13645790 : exit 0; 32 s; Saved 7B5CA7BE
+2026-12-01 19:45:11 rain-t1010-pr on Windows-pr864-fd949f58-m13645790 : exit 0; 30 s; Saved 7B5CA7BE
+2026-12-01 19:45:11 864 DONE
+2026-12-01 19:55:27 water bisect paused: stopped wb.ps1 pid 34004 at a step boundary
+2026-12-01 19:56:17 live-b1200-main on Windows-main-13645790 : exit 0; 30 s; Saved 7B5CA7BE
+2026-12-01 19:56:46 live-b1200-pr on Windows-pr864-fd949f58-m13645790 : exit 0; 29 s; Saved 7B5CA7BE
+2026-12-01 19:57:15 live-b1210-main on Windows-main-13645790 : exit 0; 29 s; Saved 7B5CA7BE
+2026-12-01 19:57:45 live-b1210-pr on Windows-pr864-fd949f58-m13645790 : exit 0; 29 s; Saved 7B5CA7BE
+2026-12-01 19:57:45 R864 DONE
+2026-12-01 19:57:45 R864 END
+2026-12-01 19:57:45 water bisect resumed: wb.ps1 pid 4052
