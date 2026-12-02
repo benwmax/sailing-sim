@@ -1,0 +1,5961 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "BEN-PC",
+			"instance": "7C8CCB04438670E15127A8BB561FC154",
+			"instanceName": "BEN-PC-30640",
+			"platform": "WindowsEditor",
+			"oSVersion": "Windows 11 (24H2) [10.0.26100.9711] ",
+			"model": "Default",
+			"gPU": "NVIDIA GeForce RTX 4090",
+			"cPUModel": "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz",
+			"rAMInGB": 64,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.02-07.30.33",
+	"succeeded": 89,
+	"succeededWithWarnings": 10,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 5886.27392578125,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "Drill",
+			"fullTestPath": "SailingSim.Physics.Cannons.Drill",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.058858100324869156,
+			"dateTime": "2026.12.02-05.52.25",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Params",
+			"fullTestPath": "SailingSim.Physics.Cannons.Params",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0079469010233879089,
+			"dateTime": "2026.12.02-05.52.25",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Recoil",
+			"fullTestPath": "SailingSim.Physics.Cannons.Recoil",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0081139989197254181,
+			"dateTime": "2026.12.02-05.52.25",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Smoke",
+			"fullTestPath": "SailingSim.Physics.Cannons.Smoke",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.049692098051309586,
+			"dateTime": "2026.12.02-05.52.25",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Table",
+			"fullTestPath": "SailingSim.Physics.Cannons.Table",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0083004012703895569,
+			"dateTime": "2026.12.02-05.52.25",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Charts",
+			"fullTestPath": "SailingSim.Physics.DemoShoalGuard.Charts",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 7.6825919151306152,
+			"dateTime": "2026.12.02-05.52.25",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RayHubbard: 40 runs; without the guard 37 end aground, with it 0 (least water under the keel 0.65 m); 0 runs touched a dock or pier",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.26"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr862-f92d8d39/Content/TerrainData/GalvestonBay.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "GalvestonBay spot 0, wind from 315: 3 steps inside a dock or pier's capsule",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.28"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "GalvestonBay: 56 runs; without the guard 38 end aground, with it 0 (least water under the keel 0.61 m); 1 runs touched a dock or pier",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.28"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr862-f92d8d39/Content/TerrainData/Marseille.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.29"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Marseille spot 0, wind from 0: 17 steps inside a dock or pier's capsule",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.29"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Marseille spot 0, wind from 45: 27 steps inside a dock or pier's capsule",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.29"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Marseille spot 0, wind from 90: 16 steps inside a dock or pier's capsule",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.30"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Marseille spot 0, wind from 225: 55 steps inside a dock or pier's capsule",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Marseille spot 0, wind from 270: 57 steps inside a dock or pier's capsule",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Marseille: 80 runs; without the guard 61 end aground, with it 0 (least water under the keel 0.74 m); 5 runs touched a dock or pier",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.33"
+				}
+			],
+			"warnings": 2,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Galveston",
+			"fullTestPath": "SailingSim.Physics.DemoShoalGuard.Galveston",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 17.11656379699707,
+			"dateTime": "2026.12.02-05.52.33",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr862-f92d8d39/Content/TerrainData/GalvestonBay.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.33"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "600 s: 1 bear-aways, least water under the keel 0.71 m, aground 0.0 s, last minute 1.70 m/s, ended 665 m from the start at -324 N 739 E",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.50"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Logic",
+			"fullTestPath": "SailingSim.Physics.DemoShoalGuard.Logic",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0081913992762565613,
+			"dateTime": "2026.12.02-05.52.50",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Shore upwind: furthest north 3233 m (keel at 3442), 10 bear-aways",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.50"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Determinism",
+			"fullTestPath": "SailingSim.Physics.LongWaves.Determinism",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.21195609867572784,
+			"dateTime": "2026.12.02-05.52.50",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "2 workers: equal to one worker's to the bit",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "8 workers: equal to one worker's to the bit",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "restart at 300 s: equal to the bit",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.50"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FrameRateFree",
+			"fullTestPath": "SailingSim.Physics.LongWaves.FrameRateFree",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.029180902987718582,
+			"dateTime": "2026.12.02-05.52.50",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "30 fps: key 902, variance 0.00319 m^2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "60 fps: key 902, variance 0.00319 m^2, grids equal to 30 fps's to the bit",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "144 fps: key 902, variance 0.00319 m^2, grids equal to 30 fps's to the bit",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.50"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Golden",
+			"fullTestPath": "SailingSim.Physics.LongWaves.Golden",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.012010000646114349,
+			"dateTime": "2026.12.02-05.52.50",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "64 heights at t = 100 s: worst 4.95e-10 m from the table (tolerance 1e-5)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.50"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Growth",
+			"fullTestPath": "SailingSim.Physics.LongWaves.Growth",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.1229448989033699,
+			"dateTime": "2026.12.02-05.52.50",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "1 - 1/e of the height reached / GrowthSeconds: band 0 210.0/210.0 s; band 1 151.9/151.9 s; band 2 109.9/109.9 s; band 3 79.5/79.5 s; band 4 57.5/57.5 s; band 5 41.6/41.6 s; band 6 30.1/30.1 s; band 7 21.8/21.8 s;",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LongClock",
+			"fullTestPath": "SailingSim.Physics.LongWaves.LongClock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.013652101159095764,
+			"dateTime": "2026.12.02-05.52.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "t = 1e6 s: worst height 7.40e-08 m from the straight sum (tolerance 1 mm)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MatchesDirectSum",
+			"fullTestPath": "SailingSim.Physics.LongWaves.MatchesDirectSum",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.18355080485343933,
+			"dateTime": "2026.12.02-05.52.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "20 kn deep: cascades B0 B1 B2 B3 B4 B5 B6 B7, worst error 1.41e-07 (field Ax; tolerance 1e-4 x max(1, RMS))",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "28 kn, 6 m deep: cascades B0 B1 B2 B3 B4 B5 B6 B7, worst error 2.42e-07 (field Ax; tolerance 1e-4 x max(1, RMS))",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "25 kn with an open sea's range (L3): cascades B0 B1 B2 B3 B4 B5 B6 B7 L3, worst error 1.51e-07 (field Ax; tolerance 1e-4 x max(1, RMS))",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "NoWeave",
+			"fullTestPath": "SailingSim.Physics.LongWaves.NoWeave",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.27675738930702209,
+			"dateTime": "2026.12.02-05.52.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "FFT at 20 kn (peak wavelength 21.4 m): highest correlation 42.8 to 150 m from zero lag, away from tile lags: 0.180 at 149.4 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  at the tile lags: B5 (+29, -107) m: 0.13; B6 (+71, -37) m: 0.09; B7 (+94, -89) m: 0.11",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "the 24 sines: highest correlation away from zero lag 0.667 at 80.9 m (the weave)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Spectrum",
+			"fullTestPath": "SailingSim.Physics.LongWaves.Spectrum",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.022292200475931168,
+			"dateTime": "2026.12.02-05.52.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "10 kn, depth 0 m: variance 0.00643 m^2 against the sines' 0.00643 (-0.00%); Tm01 2.473 s against 2.469 at band centres (+0.1%; 2.486 at the sines' own frequencies); mean direction -0.03 deg off the wind",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "10 kn, depth 5 m: variance 0.00643 m^2 against the sines' 0.00643 (+0.00%); Tm01 2.472 s against 2.469 at band centres (+0.1%; 2.486 at the sines' own frequencies); mean direction -0.04 deg off the wind",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "15 kn, depth 0 m: variance 0.01808 m^2 against the sines' 0.01808 (-0.00%); Tm01 2.842 s against 2.836 at band centres (+0.2%; 2.831 at the sines' own frequencies); mean direction -0.07 deg off the wind",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "15 kn, depth 5 m: variance 0.01808 m^2 against the sines' 0.01808 (-0.00%); Tm01 2.845 s against 2.836 at band centres (+0.3%; 2.831 at the sines' own frequencies); mean direction -0.09 deg off the wind",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "20 kn, depth 0 m: variance 0.04088 m^2 against the sines' 0.04088 (+0.00%); Tm01 3.245 s against 3.240 at band centres (+0.1%; 3.234 at the sines' own frequencies); mean direction -0.02 deg off the wind",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "20 kn, depth 5 m: variance 0.04088 m^2 against the sines' 0.04088 (-0.00%); Tm01 3.248 s against 3.240 at band centres (+0.2%; 3.234 at the sines' own frequencies); mean direction +0.04 deg off the wind",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "28 kn, depth 0 m: variance 0.12644 m^2 against the sines' 0.12644 (-0.00%); Tm01 3.899 s against 3.881 at band centres (+0.5%; 3.874 at the sines' own frequencies); mean direction -0.02 deg off the wind",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "28 kn, depth 5 m: variance 0.12644 m^2 against the sines' 0.12644 (-0.00%); Tm01 3.903 s against 3.881 at band centres (+0.6%; 3.874 at the sines' own frequencies); mean direction +0.00 deg off the wind",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "B0: 64^2 on 557.6 m turned 137.5 deg, 372 modes from 35.26 to 47.81 m (allowed 0.0 to 278.8 m; four cells 34.85 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "B1: 64^2 on 403.3 m turned 275.0 deg, 372 modes from 25.51 to 34.59 m (allowed 0.0 to 201.7 m; four cells 25.21 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "B2: 64^2 on 291.8 m turned 52.5 deg, 372 modes from 18.45 to 25.02 m (allowed 0.0 to 145.9 m; four cells 18.24 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "B3: 64^2 on 211.1 m turned 190.0 deg, 372 modes from 13.35 to 18.10 m (allowed 0.0 to 105.5 m; four cells 13.19 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "B4: 64^2 on 152.7 m turned 327.5 deg, 372 modes from 9.66 to 13.09 m (allowed 0.0 to 76.3 m; four cells 9.54 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "B5: 64^2 on 110.5 m turned 105.0 deg, 372 modes from 6.99 to 9.47 m (allowed 0.0 to 55.2 m; four cells 6.90 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "B6: 64^2 on 79.9 m turned 242.6 deg, 372 modes from 5.05 to 6.85 m (allowed 0.0 to 40.0 m; four cells 4.99 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "B7: 64^2 on 57.8 m turned 20.1 deg, 372 modes from 3.66 to 4.96 m (allowed 0.0 to 28.9 m; four cells 3.61 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Spreading",
+			"fullTestPath": "SailingSim.Physics.LongWaves.Spreading",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0079558007419109344,
+			"dateTime": "2026.12.02-05.52.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "12 kn: worst 20 deg bin off by 0.0077 of the energy (the peak bin holds 0.330; tolerance a tenth of it)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  bin centre: modes / sech^2 -80:0.008/0.009 -60:0.027/0.026 -40:0.077/0.082 -20:0.215/0.218 +0:0.337/0.330 +20:0.220/0.218 +40:0.083/0.082 +60:0.024/0.026 +80:0.009/0.009",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "20 kn: worst 20 deg bin off by 0.0131 of the energy (the peak bin holds 0.331; tolerance a tenth of it)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  bin centre: modes / sech^2 -80:0.009/0.009 -60:0.027/0.027 -40:0.074/0.081 -20:0.221/0.217 +0:0.323/0.331 +20:0.230/0.217 +40:0.081/0.081 +60:0.025/0.027 +80:0.010/0.009",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TimeBlend",
+			"fullTestPath": "SailingSim.Physics.LongWaves.TimeBlend",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.033326201140880585,
+			"dateTime": "2026.12.02-05.52.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "15 kn: the shortest waves' cascade half way between keys, RMS error 0.20% of its RMS height (3.6 m waves at 30 Hz keys)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "28 kn: the shortest waves' cascade half way between keys, RMS error 0.20% of its RMS height (3.6 m waves at 30 Hz keys)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.51"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WindShift",
+			"fullTestPath": "SailingSim.Physics.LongWaves.WindShift",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 4.7487277984619141,
+			"dateTime": "2026.12.02-05.52.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "30 deg: largest 1/120 s height step 4.9 mm, never past 1.5 x |dh/dt| dt + 1 mm (worst margin -0.93 mm), sync misses 0; old direction's energy 0.0003 m^2 (2% of the sea) -> 0.000000 after 3 tau (0.00%)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.56"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "90 deg: largest 1/120 s height step 4.9 mm, never past 1.5 x |dh/dt| dt + 1 mm (worst margin -0.95 mm), sync misses 0; old direction's energy 0.0090 m^2 (50% of the sea) -> 0.000000 after 3 tau (0.00%)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.52.56"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AddedResistanceInWaves",
+			"fullTestPath": "SailingSim.Physics.AddedResistanceInWaves",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 31.951639175415039,
+			"dateTime": "2026.12.02-05.52.56",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "TWA 50: 5.96 kn flat, 4.81 kn in the sea (19% slower)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.53.07"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "TWA 90: 6.32 kn flat, 6.04 kn in the sea (4% slower)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.53.17"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "TWA 140: 5.43 kn flat, 5.61 kn in the sea (-3% slower)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.53.28"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AirborneTiller",
+			"fullTestPath": "SailingSim.Physics.AirborneTiller",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 57.370868682861328,
+			"dateTime": "2026.12.02-05.53.28",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.53.31"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BlowSea",
+			"fullTestPath": "SailingSim.Physics.BlowSea",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.29600629210472107,
+			"dateTime": "2026.12.02-05.54.25",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Report spot, 26 kn: fetch 1762 m effective, 2675 m straight; Hs 0.43 -> 0.53 m (law over the straight fetch 0.53), Tp 2.27 -> 2.47 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BluebonnetHull",
+			"fullTestPath": "SailingSim.Physics.BluebonnetHull",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.01703299954533577,
+			"dateTime": "2026.12.02-05.54.26",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Mass 153513 kg (sheet 153513), canoe depth 2.279 m (sheet 2.268), canoe volume 128.05 m^3 (sheet 128.05)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  5 deg:   274220 N m (GZ 0.18 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at 10 deg:   545507 N m (GZ 0.36 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at 20 deg:  1098388 N m (GZ 0.73 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at 30 deg:  1585380 N m (GZ 1.05 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at 45 deg:  2002340 N m (GZ 1.33 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at 60 deg:  2134368 N m (GZ 1.42 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at 90 deg:  2274478 N m (GZ 1.51 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "GM 2.13 m (from her lines 2.10)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.26"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BluebonnetRoll",
+			"fullTestPath": "SailingSim.Physics.BluebonnetRoll",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 12.980289459228516,
+			"dateTime": "2026.12.02-05.54.26",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "12 kn at 52 deg, the game's hands: 10.36 kn, heel 23.0 (22.9 to 23.1)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "12 kn at 52 deg, ideal trim: 10.45 kn, heel 22.2 (22.1 to 22.3)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.28"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "16 kn at 52 deg, the game's hands: 11.58 kn, heel 23.0 (22.9 to 23.1)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.29"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "16 kn at 52 deg, ideal trim: 11.65 kn, heel 22.1 (22.1 to 22.2)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.30"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "20 kn at 52 deg, the game's hands: 12.18 kn, heel 22.9 (22.9 to 23.0)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.31"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "20 kn at 52 deg, ideal trim: 12.15 kn, heel 22.2 (22.1 to 22.3)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.33"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "22 kn at 52 deg, the game's hands: 12.29 kn, heel 22.5 (21.8 to 23.2)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.34"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "22 kn at 52 deg, ideal trim: 12.28 kn, heel 22.3 (22.1 to 22.4)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.35"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "24 kn at 52 deg, the game's hands: 12.28 kn, heel 22.0 (21.2 to 23.1)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.36"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "24 kn at 52 deg, ideal trim: 12.34 kn, heel 22.3 (22.2 to 22.5)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Without TrimRollSeconds, 16 kn at 52 deg: heel 14.1 to 27.7",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.39"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BluebonnetUpwind",
+			"fullTestPath": "SailingSim.Physics.BluebonnetUpwind",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 8.5858078002929688,
+			"dateTime": "2026.12.02-05.54.39",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Fn 0.10: 0.96 of the sheet's (slice 13's flat factor 0.6)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Fn 0.20: 0.83 of the sheet's (slice 13's flat factor 0.6)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Fn 0.30: 0.64 of the sheet's (slice 13's flat factor 0.6)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Fn 0.35: 0.53 of the sheet's (slice 13's flat factor 0.6)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Fn 0.40: 0.40 of the sheet's (slice 13's flat factor 0.6)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Fn 0.45: 0.29 of the sheet's (slice 13's flat factor 0.6)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "16 kn at 52 deg: 11.54 kn (estimate 12.09), heel 25.2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.43"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "12 kn at 34 deg: 8.58 kn, VMG 7.11 (Ranger 1937: 7.26)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.47"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BoatAcceleration",
+			"fullTestPath": "SailingSim.Physics.BoatAcceleration",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.067023999989032745,
+			"dateTime": "2026.12.02-05.54.47",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Turning: lateral acceleration 0.196, turn rate x speed 0.176 m/s^2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.47"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "C22Hull",
+			"fullTestPath": "SailingSim.Physics.C22Hull",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.036425601691007614,
+			"dateTime": "2026.12.02-05.54.47",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Hull 6.550 m long, 2.338 m beam, 31 stations; draft 1.552",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Canoe depth 0.2384 m, volume 1.2200 m^3, CB x -0.097 z -0.088; mass 1248 kg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "At rest: pitch 0.02 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Boom 1.565 m, main luff x 0.780, masthead 8.864; genoa 12.54 m^2 tacked 1.546 m up",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.47"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "C22KickUpRudder",
+			"fullTestPath": "SailingSim.Physics.C22KickUpRudder",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.06409280002117157,
+			"dateTime": "2026.12.02-05.54.47",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "0.8 m then deep: kick up to 0.32, 0.00 at the end; aground 0; 108.6 m sailed, 5.50 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.47"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "C22SwingKeel",
+			"fullTestPath": "SailingSim.Physics.C22SwingKeel",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.42978000640869141,
+			"dateTime": "2026.12.02-05.54.47",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Down: 0.632 m^2, foot z -1.552, iron z -0.824; up: 0.160 m^2, foot z -0.638, iron z -0.242",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "12 kn at 50 deg: keel down 5.36 kn, heel 14.5, leeway 6.3; up 5.50 kn, heel 11.4, leeway 14.6",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Calm, the crew on one side: list 3.74 deg keel down, 4.22 up",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "1 m of water: keel down aground 1, 0.9 m; up aground 0, 80.3 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.48"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CalmDoesNotRockTheBoat",
+			"fullTestPath": "SailingSim.Physics.CalmDoesNotRockTheBoat",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.12536559998989105,
+			"dateTime": "2026.12.02-05.54.48",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "After a minute: 0.002 m/s, heel -2.2 to -2.2 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.48"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CrewReflex",
+			"fullTestPath": "SailingSim.Physics.CrewReflex",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.34540790319442749,
+			"dateTime": "2026.12.02-05.54.48",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Assist 1, 10 kn: most windward heel -1.5 deg, hike -0.50 with the sail let go",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Assist 1, 14 kn: most windward heel -14.1 deg, hike -0.61 with the sail let go",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Assist 0, 10 kn: most windward heel -1.5 deg, hike -0.50 with the sail let go",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Assist 0, 14 kn: most windward heel -14.1 deg, hike -0.61 with the sail let go",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.54.48"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CrewTack",
+			"fullTestPath": "SailingSim.Physics.CrewTack",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 240.7530517578125,
+			"dateTime": "2026.12.02-05.54.48",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "28 kn, tiller 0.6, 24 tacks: on her own 16 through, median 12.7 s, 8% of her speed kept; with the crew 23, 8.4 s, 17%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.58.21"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DeterministicAndFrameRateIndependent",
+			"fullTestPath": "SailingSim.Physics.DeterministicAndFrameRateIndependent",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.068699806928634644,
+			"dateTime": "2026.12.02-05.58.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DrawBetweenSteps",
+			"fullTestPath": "SailingSim.Physics.DrawBetweenSteps",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 1.3046962022781372,
+			"dateTime": "2026.12.02-05.58.49",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Mean frame-to-frame error against speed x frame time: stepped 3.19 mm, drawn 0.43 mm (900 of 900 frames blended)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.58.51"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EasyHeelCapAground",
+			"fullTestPath": "SailingSim.Physics.EasyHeelCapAground",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.17064830660820007,
+			"dateTime": "2026.12.02-05.58.51",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EasyMode",
+			"fullTestPath": "SailingSim.Physics.EasyMode",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 11.917996406555176,
+			"dateTime": "2026.12.02-05.58.51",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Easy 15 kn beam reach: max heel 14.8 (cap 24.7), course within 3.4 deg, 6.13 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.58.53"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "22 kn, 30% gusts: Easy max heel 22.5, Realistic 35.5",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.58.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA 7 22 kn gusty on Easy: max heel 13.7 (cap 15.2)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.59.00"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Irons 10 kn: Easy sailing after 21.1 s (TWA -48, 5.6 kn); Realistic TWA -9, -1.8 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.59.00"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Crude tack 6 kn on Easy: TWA -43, 3.5 kn, max heel 5.4",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.59.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Crude tack 10 kn on Easy: TWA -43, 5.0 kn, max heel 8.3",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.59.02"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Crude tack 15 kn on Easy: TWA -41, 5.5 kn, max heel 14.7",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.59.03"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FixedStepRate",
+			"fullTestPath": "SailingSim.Physics.FixedStepRate",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0077435001730918884,
+			"dateTime": "2026.12.02-05.59.03",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FloatsAndRights",
+			"fullTestPath": "SailingSim.Physics.FloatsAndRights",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.035371500998735428,
+			"dateTime": "2026.12.02-05.59.03",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Righting moment: 2674 N m at 10 deg, 5793 at 30, 2324 at 90",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.59.03"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FoilInertia",
+			"fullTestPath": "SailingSim.Physics.FoilInertia",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 2.8930816650390625,
+			"dateTime": "2026.12.02-05.59.03",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lake at 18 kn: orbital acceleration 0.672 m/s^2 rms, off its flow's derivative by 0.00008 at most",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.59.03"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 beam-on: the foils' wave inertia along her bow at most 0.0 N in the calibration sea, 70.8 N on the Gulf's swell",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.59.06"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GaleTack",
+			"fullTestPath": "SailingSim.Physics.GaleTack",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 128.12971496582031,
+			"dateTime": "2026.12.02-05.59.06",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-05.59.09"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Tacks in the gale (-1: not through in 90 s): sea seed 1: 9.2 s, slowest 6.16 of 11.98 kn (51%); flat seed 1: 8.8 s, slowest 7.70 of 11.31 kn (68%); sea seed 2: 16.2 s, slowest 5.69 of 12.89 kn (44%); flat seed 2: 9.9 s, slowest 8.01 of 11.76 kn (68%); sea seed 3: 10.7 s, slowest 7.24 of 12.02 kn (60%); flat seed 3: 7.1 s, slowest 8.88 of 11.95 kn (74%); sea seed 4: 9.6 s, slowest 6.63 of 9.40 kn (70%); flat seed 4: 10.2 s, slowest 8.07 of 10.95 kn (74%); sea seed 5: 15.5 s, slowest 6.15 of 11.12 kn (55%); flat seed 5: 12.2 s, slowest 8.22 of 12.00 kn (69%); sea seed 6: 10.7 s, slowest 6.69 of 11.96 kn (56%); flat seed 6: 11.3 s, slowest 7.49 of 13.11 kn (57%); sea seed 7: 9.9 s, slowest 5.07 of 11.19 kn (45%); flat seed 7: 8.3 s, slowest 7.85 of 12.89 kn (61%); sea seed 8: 11.1 s, slowest 6.00 of 11.27 kn (53%); flat seed 8: 11.6 s, slowest 6.43 of 12.38 kn (52%); sea seed 9: 18.4 s, slowest 5.52 of 11.57 kn (48%); flat seed 9: 9.4 s, slowest 8.44 of 13.24 kn (64%); sea seed 10: 10.7 s, slowest 8.82 of 11.82 kn (75%); flat seed 10: 7.5 s, slowest 8.94 of 13.33 kn (67%); sea seed 11: 9.8 s, slowest 7.01 of 10.28 kn (68%); flat seed 11: 11.2 s, slowest 6.99 of 12.24 kn (57%); sea seed 12: 14.1 s, slowest 5.54 of 12.60 kn (44%); flat seed 12: 9.8 s, slowest 9.11 of 13.14 kn (69%)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.01.02"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Median 10.4 s, 90th percentile 15.1 s, 24 of 24 keep 40%; outliers (25 s or more, or under 40%): none",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.01.02"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Beating at TWA 50: 10.54 kn in the sea (added resistance 1666 N, calm 4915 N), 11.19 flat",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.01.14"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GaleTackTiming",
+			"fullTestPath": "SailingSim.Physics.GaleTackTiming",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 301.85028076171875,
+			"dateTime": "2026.12.02-06.01.14",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.01.17"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Median 12.8 s, 90th percentile 18.3 s, 23 of 24 keep 40%; outliers: seed 14: 23.7 s, 38%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GreenWater",
+			"fullTestPath": "SailingSim.Physics.GreenWater",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0086778998374938965,
+			"dateTime": "2026.12.02-06.06.16",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heeled 40 degrees: 0.29 m over the lee rail at -0.73 m (side 1.00), 6 points",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bow down 15 degrees: 0.14 m over the deck at 3.17 m, side 0.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GroundPatch",
+			"fullTestPath": "SailingSim.Physics.GroundPatch",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0081375017762184143,
+			"dateTime": "2026.12.02-06.06.16",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GustFrontColdPool",
+			"fullTestPath": "SailingSim.Physics.GustFrontColdPool",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0083368979394435883,
+			"dateTime": "2026.12.02-06.06.16",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Front 11.2 m/s; 10 m wind 5.1 m/s ahead, 18.6 behind (a jump of 13.4); 6.0 C colder; outflow 26 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Hobie16CrewAft",
+			"fullTestPath": "SailingSim.Physics.Hobie16CrewAft",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.34013968706130981,
+			"dateTime": "2026.12.02-06.06.16",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "14 kn beam reach: crew aft 0.70 m, 14.25 kn, 3.51 deg by the bow; held forward 14.31 kn, 7.33 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Hobie16Hull",
+			"fullTestPath": "SailingSim.Physics.Hobie16Hull",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.055904999375343323,
+			"dateTime": "2026.12.02-06.06.16",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Hulls 5.040 m long, 31 stations, centres -0.9516 and 0.9516; draft 0.748, beam 2.410",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Canoe depth 0.3321 m, volume 0.2950 m^3, CB x -0.371 z -0.089; mass 295 kg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "At rest: pitch 0.02 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Main 13.77 m^2, luff x 0.168 at the foot to -0.934 at the head, boom 0.879; jib 5.12 m^2; masthead 8.315",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Hobie16KickUpRudder",
+			"fullTestPath": "SailingSim.Physics.Hobie16KickUpRudder",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.11658679693937302,
+			"dateTime": "2026.12.02-06.06.16",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "0.5 m then deep: kick up to 0.55, 0.00 at the end; aground 0; 187.7 m sailed, 9.68 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.16"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HobieRunGuard",
+			"fullTestPath": "SailingSim.Physics.HobieRunGuard",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 99.006080627441406,
+			"dateTime": "2026.12.02-06.06.16",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "seed 1, TWA -170: deepest TWA 158.8, max heel 8, boom across 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.24"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "seed 1, TWA +170: deepest TWA 153.3, max heel 9, boom across 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.40"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "seed 2, TWA -170: deepest TWA 155.3, max heel 11, boom across 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.06.55"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "seed 2, TWA +170: deepest TWA 155.9, max heel 12, boom across 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "seed 3, TWA -170: deepest TWA 158.5, max heel 11, boom across 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "seed 3, TWA +170: deepest TWA 153.8, max heel 11, boom across 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.34"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "seed 4, TWA -170: deepest TWA 156.9, max heel 8, boom across 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "seed 4, TWA +170: deepest TWA 158.8, max heel 9, boom across 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.49"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Without the guard 0 of 4 runs capsize",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.49"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Ordered gybe: boom across 1, max heel 11",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.55"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HullSpeedWall",
+			"fullTestPath": "SailingSim.Physics.HullSpeedWall",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 1.9064023494720459,
+			"dateTime": "2026.12.02-06.07.55",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Beam reach: 6.81 kn in 15 kn of wind, 7.52 kn in 25",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.57"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "InIrons",
+			"fullTestPath": "SailingSim.Physics.InIrons",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.01582929864525795,
+			"dateTime": "2026.12.02-06.07.57",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "After 8 s: TWA -2.7 deg, forward speed -0.63 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.57"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "J22KeelContact",
+			"fullTestPath": "SailingSim.Physics.J22KeelContact",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0079185999929904938,
+			"dateTime": "2026.12.02-06.07.57",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Keel foot x -0.49 to 0.11 m at z -1.16 m; keel Center x 0.45 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.07.57"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "J22RigPosition",
+			"fullTestPath": "SailingSim.Physics.J22RigPosition",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0084153972566127777,
+			"dateTime": "2026.12.02-06.07.57",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LaserPlaningDrag",
+			"fullTestPath": "SailingSim.Physics.LaserPlaningDrag",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 57.15582275390625,
+			"dateTime": "2026.12.02-06.07.57",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 100 deg: peak 15.10 kn, mean 12.42, tilt at most 19 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 102 deg: peak 15.32 kn, mean 12.84, tilt at most 14 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.05"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 104 deg: peak 15.45 kn, mean 13.42, tilt at most 17 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.08"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 106 deg: peak 15.64 kn, mean 13.81, tilt at most 15 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 108 deg: peak 15.64 kn, mean 13.71, tilt at most 26 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 110 deg: peak 15.98 kn, mean 12.93, tilt at most 42 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 112 deg: peak 16.24 kn, mean 14.35, tilt at most 24 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.22"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 114 deg: peak 16.09 kn, mean 13.67, tilt at most 24 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.26"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 116 deg: peak 16.24 kn, mean 13.83, tilt at most 50 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.29"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 118 deg: peak 16.51 kn, mean 14.15, tilt at most 38 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.33"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 120 deg: peak 15.75 kn, mean 13.91, tilt at most 18 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 122 deg: peak 15.44 kn, mean 13.80, tilt at most 13 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.40"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 124 deg: peak 15.07 kn, mean 13.04, tilt at most 11 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.44"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 126 deg: peak 14.77 kn, mean 12.78, tilt at most 11 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 128 deg: peak 14.09 kn, mean 12.26, tilt at most 9 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.51"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 22 kn at 130 deg: peak 14.13 kn, mean 12.21, tilt at most 11 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.54"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LaserPuffHandling",
+			"fullTestPath": "SailingSim.Physics.LaserPuffHandling",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 9.2191390991210938,
+			"dateTime": "2026.12.02-06.08.54",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.57"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 16 kn gusting 22 at 110 deg: peak 14.34 kn, mean 10.21, tilt at most 13 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.08.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 16 kn gusting 22 at 120 deg: peak 14.17 kn, mean 9.72, tilt at most 9 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.02"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LeewayAndWeatherHelm",
+			"fullTestPath": "SailingSim.Physics.LeewayAndWeatherHelm",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 5.6356620788574219,
+			"dateTime": "2026.12.02-06.09.04",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "15 kn, 45 deg: leeway 4.5 deg, heel 13.9 deg, helm 17.7 N",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.09"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Tiller released: TWA 44.2 -> -2.1 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.09"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LuffAndStall",
+			"fullTestPath": "SailingSim.Physics.LuffAndStall",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.035958800464868546,
+			"dateTime": "2026.12.02-06.09.09",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MaxiGale",
+			"fullTestPath": "SailingSim.Physics.MaxiGale",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.39002370834350586,
+			"dateTime": "2026.12.02-06.09.09",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Gust 30 -> 40 kn at TWA 70, two reefs, limits off: heel 44.2 deg, 16.0 -> 16.8 kn, closest to the wind 36 deg, course error 35 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Gust 30 -> 40 kn at TWA 70, two reefs, limits on: heel 32.5 deg, 14.8 -> 19.4 kn, closest to the wind 61 deg, course error 11 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Gust at TWA 100, limits on: heel 29.5 deg, 20.7 -> 24.9 kn, course error 8 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MaxiHull",
+			"fullTestPath": "SailingSim.Physics.MaxiHull",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.093897804617881775,
+			"dateTime": "2026.12.02-06.09.10",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Mass 40165 kg, canoe depth 0.959 m (ref.json 0.950), canoe volume 37.13 m^3 (sections.json 37.13), appendages 3.03 m^3",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Centre of buoyancy (-2.375, -0.259), export (-2.342, -0.272)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "At rest: pitch 0.04 deg, heel -0.85 deg, sinkage -0.001 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at   5 deg:   210666 N m (GZ 0.53 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  10 deg:   401598 N m (GZ 1.02 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  20 deg:   697332 N m (GZ 1.77 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  30 deg:   935399 N m (GZ 2.37 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  45 deg:  1129090 N m (GZ 2.87 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  60 deg:  1127513 N m (GZ 2.86 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  90 deg:  1838616 N m (GZ 4.67 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at 110 deg:  2087605 N m (GZ 5.30 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "GM 5.91 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.10"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MaxiPolar",
+			"fullTestPath": "SailingSim.Physics.MaxiPolar",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 76.775276184082031,
+			"dateTime": "2026.12.02-06.09.10",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  52.0   8.20  9.01  +9.9% heel 15.0 rudder  2.5",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.15"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   8.70  9.63 +10.7% heel 15.0 rudder  2.7",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.20"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   9.00 10.52 +16.9% heel 10.3 rudder  1.9",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.25"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0s  8.50  9.21  +8.3% heel  8.1 rudder  1.1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.30"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0s  6.70  6.02 -10.2% heel  1.5 rudder  0.5",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.35"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  52.0  11.70 11.46  -2.1% heel 16.9 rudder  3.2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0  12.30 12.16  -1.1% heel 18.0 rudder  4.2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.44"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0  12.70 14.44 +13.7% heel 21.1 rudder  5.7",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.49"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0s 12.40 14.17 +14.2% heel 20.6 rudder  5.3",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.54"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0s 10.40 10.41  +0.1% heel  3.1 rudder  0.8",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.09.59"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  52.0  13.70 12.14 -11.4% heel 21.1 rudder  2.0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.04"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  60.0  14.10 13.07  -7.3% heel 20.8 rudder  2.7",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.09"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  90.0  14.60 15.92  +9.0% heel 19.8 rudder  5.2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 120.0s 14.90 16.27  +9.2% heel 15.5 rudder  4.2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 150.0s 13.70 15.20 +10.9% heel  4.0 rudder  1.0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.25"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 16.9%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.25"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Tack in 30 kn, two reefs: done in 16.6 s, 9.9 -> min 3.5 kn; full sail: not done",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.27"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MicroburstVicroy",
+			"fullTestPath": "SailingSim.Physics.MicroburstVicroy",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0082163996994495392,
+			"dateTime": "2026.12.02-06.10.27",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Outflow peaks 20.0 m/s at r 1000 m (rp 1000) and z 60.0 m (zm 60)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Largest divergence, relative to um / rp: 0.00019",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.27"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OceanSpectrum",
+			"fullTestPath": "SailingSim.Physics.OceanSpectrum",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 3.023848295211792,
+			"dateTime": "2026.12.02-06.10.27",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Hs 1.45 m (wind sea 0.82, swell 1.20; expected 1.45), mean period 5.9 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Measured on the surface: Hs 1.39 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Vertical velocity -0.0387 m/s, from the surface -0.0389",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.27"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file 'D:/dev/ss-fix-wt/pr862-f92d8d39/Content/TerrainData/GulfPassage.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Mask: offshore 1.00, inside Bolivar Roads 0.37, West Bay 0.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.30"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OverWaterGusts",
+			"fullTestPath": "SailingSim.Physics.OverWaterGusts",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.028021398931741714,
+			"dateTime": "2026.12.02-06.10.30",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Gust intensity over the station's: 1.000 200 m from the upwind shore, 0.867 at 3 km, 0.732 at 8 km",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.30"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ParallelBoatsShareTheSea",
+			"fullTestPath": "SailingSim.Physics.ParallelBoatsShareTheSea",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 3.9583942890167236,
+			"dateTime": "2026.12.02-06.10.30",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PierEndContact",
+			"fullTestPath": "SailingSim.Physics.PierEndContact",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.71199589967727661,
+			"dateTime": "2026.12.02-06.10.34",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Alongside at 0.5 m/s: bounced back at 0.03 m/s at most",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.35"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PolarGate",
+			"fullTestPath": "SailingSim.Physics.PolarGate",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 167.77027893066406,
+			"dateTime": "2026.12.02-06.10.35",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": " TWS   TWA  polar  model   err%  heel  leeway  helm  source",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.35"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  43.5   3.93   3.81   -3.1   4.0    3.2   0.9  ORC beat VMG / cos(beat angle)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.40"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  52.0   4.30   4.09   -4.8   4.0    2.6   0.9  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   4.60   4.40   -4.3   4.0    2.1   0.9  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  75.0   4.70   4.66   -0.8   4.0    1.7   1.0  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.54"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   4.90   4.73   -3.4   4.2    1.4   0.9  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.10.59"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 110.0   4.12   4.43   +7.6   3.3    1.1   0.8  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.04"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0   3.95   4.13   +4.5   2.9    1.0   0.7  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.09"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 135.0   3.53   3.65   +3.5   2.1    0.9   0.6  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0   3.02   2.93   -3.0   2.3    0.5   0.7  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 172.0   2.63   2.60   -0.9   2.4    0.3   0.4  approx. non-spinnaker: ORC x 0.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.24"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  40.9   5.12   5.00   -2.3   6.9    4.0   1.6  ORC beat VMG / cos(beat angle)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.30"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  52.0   5.60   5.45   -2.6   6.0    3.2   1.5  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.35"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0   5.80   5.71   -1.6   5.1    2.7   1.3  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.40"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  75.0   5.90   5.92   +0.3   4.1    2.1   1.2  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0   6.10   6.02   -1.3   3.9    1.7   1.2  ORC",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 110.0   5.52   5.76   +4.5   3.9    1.3   1.2  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.11.55"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0   5.43   5.70   +4.9   3.3    1.0   1.4  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 135.0   5.25   5.32   +1.3   2.2    1.0   0.8  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0   4.81   4.70   -2.3   2.4    0.7   0.8  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 172.0   4.22   4.18   -1.0   2.7    0.4   0.5  approx. non-spinnaker: ORC x 0.89",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  38.6   5.37   5.36   -0.3  14.9    5.3   3.3  ORC beat VMG / cos(beat angle)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.22"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  52.0   6.03   5.90   -2.1  14.1    3.9   3.7  ORC, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  60.0   6.23   6.11   -2.0  13.3    3.3   4.0  ORC, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.33"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  75.0   6.57   6.57   +0.1   9.8    2.6   3.1  ORC, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.38"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15  90.0   6.75   6.85   +1.5   5.1    2.1   2.0  ORC, 15 kn interpolated 14-20",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.44"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 110.0   6.72   6.75   +0.5   4.9    1.5   2.8  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 120.0   6.86   7.18   +4.8   4.4    1.3   2.3  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.12.55"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 135.0   6.55   6.32   -3.5   3.3    1.6   1.9  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.13.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 150.0   6.08   5.70   -6.3   2.1    1.5   0.8  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.13.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  15 172.0   5.53   5.97   +8.0   2.0    0.7  -0.1  approx. non-spinnaker: ORC x 0.91, 15 kn interpolated",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.13.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 8.0%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.13.12"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PortableRandom",
+			"fullTestPath": "SailingSim.Physics.PortableRandom",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0075118988752365112,
+			"dateTime": "2026.12.02-06.13.22",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RainFootAheadOfCore",
+			"fullTestPath": "SailingSim.Physics.RainFootAheadOfCore",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0085988007485866547,
+			"dateTime": "2026.12.02-06.13.22",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Rain foot reaches 400 m behind the front at the water, 695 m aloft; peak 56 mm/h",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.13.22"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Rain at the start 26 s after the gust front",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.13.22"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReferenceChecks",
+			"fullTestPath": "SailingSim.Physics.ReferenceChecks",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 202.20390319824219,
+			"dateTime": "2026.12.02-06.13.22",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       J/22 close-hauled, 6 kn                                    4.00 deg   [  0.00 ..   7.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       J/22 close-hauled, 8 kn                                    4.03 deg   [  0.00 ..   7.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       J/22 close-hauled, 10 kn                                   4.70 deg   [  0.00 ..  15.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       J/22 close-hauled, 12 kn                                   6.87 deg   [  0.00 ..  15.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       J/22 close-hauled, 14 kn                                   9.60 deg   [  0.00 ..  15.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       Catalina 30 close-hauled, 6 kn                             4.02 deg   [  1.00 ..   7.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       Catalina 30 close-hauled, 10 kn                           13.44 deg   [ 12.00 ..  18.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       Catalina 30 close-hauled, 12 kn                           18.70 deg   [ 14.00 ..  20.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       Catalina 30 close-hauled, 16 kn                           22.35 deg   [ 18.00 ..  24.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heel       Catalina 30 close-hauled, 20 kn, one reef                 22.53 deg   [ 19.00 ..  25.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Tacking    J/22 tacking angle, 10 kn                                 78.53 deg   [ 72.00 ..  93.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Tacking    Hobie 16 tacking angle, 10 kn                             92.92 deg   [ 87.00 .. 103.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Tacking    ILCA 7 best upwind TWA, 10 kn                             44.18 deg   [ 37.00 ..  49.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Roll       J/22 natural roll period                                   1.71 s     [  1.70 ..   2.30] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Waves      Ray Hubbard Hs, 15 kn over 8 mi                            0.51 m     [  0.36 ..   0.56] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Waves      Ray Hubbard peak period, 15 kn over 8 mi                   3.04 s     [  1.80 ..   3.10] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Sunfish left alone on her side for 60 s                  176.51 deg   [ 60.00 .. 180.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    ILCA 7 (Laser) left alone on her side for 60 s           178.26 deg   [ 60.00 .. 180.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Hobie 16 left alone on her side for 60 s                 176.56 deg   [ 60.00 .. 180.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Sunfish 20 s after a capsize in 18 kn                    136.92 deg   [ 60.00 .. 145.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Sunfish righted from her side                              8.23 s     [  3.00 ..  30.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    ILCA 7 (Laser) 20 s after a capsize in 18 kn             113.21 deg   [ 60.00 .. 145.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    ILCA 7 (Laser) righted from her side                       5.03 s     [  3.00 ..  30.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Hobie 16 20 s after a capsize in 18 kn                   113.12 deg   [ 60.00 .. 145.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Hobie 16 righted from her side                            11.97 s     [  3.00 ..  30.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    J/22 knocked down to 85 deg, 30 s later                    0.90 deg   [  0.00 ..  35.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Catalina 22 knocked down to 85 deg, 30 s later             0.98 deg   [  0.00 ..  35.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Catalina 30 knocked down to 85 deg, 30 s later             2.91 deg   [  0.00 ..  35.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Maxi 100 knocked down to 85 deg, 30 s later                1.12 deg   [  0.00 ..  35.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Corsair 880 inverted, 60 s later                         178.94 deg   [150.00 .. 180.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Lagoon 42 inverted, 60 s later                           179.88 deg   [150.00 .. 180.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Top speed  J/22 spinnaker 135 deg, 20 kn steady                       9.82 kn    [  8.65 ..  10.15] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Top speed  J/22 spinnaker run, 20 kn gusting 25: peak                11.54 kn    [  8.00 ..  12.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Top speed  J/22 running, 30 kn, reefed: peak                         11.66 kn    [  9.00 ..  16.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Top speed  Maxi 100 broad reach, 30 kn, two reefs: peak              30.08 kn    [ 18.00 ..  34.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Capsize    Maxi 100 broad reach, 30 kn, two reefs: most tilt         19.72 deg   [  0.00 ..  60.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Top speed  ILCA 7 broad reach, 22 kn: peak                           15.98 kn    [ 10.00 ..  18.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Top speed  ILCA 7 broad reach, 22 kn: heel at most                   41.70 deg   [  0.00 ..  70.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Top speed  ILCA 7 broad reach, 16 kn gusting 22: peak                14.34 kn    [ 10.00 ..  18.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Top speed  ILCA 7 broad reach, 16 kn gusting 22: heel at most        13.01 deg   [  0.00 ..  70.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Take-off, wind rising 4 to 14 kn: boat speed               8.50 kn    [  5.00 ..   9.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Take-off, wind rising 4 to 14 kn: true wind                9.15 kn    [  6.00 ..  10.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Upwind in 12 kn, best VMG: boat speed                     14.08 kn    [ 12.00 ..  20.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Reach in 16 kn, TWA 110: mean speed                       25.38 kn    [ 20.00 ..  30.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Broad reach, 18 kn gusting 24: peak (1 s GPS mean)        30.70 kn    [ 25.00 ..  36.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Broad reach, 18 kn gusting 24: share of the time flying    1.00       [  0.95 ..   1.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Ride height in 12 kn and the lake's chop (mean)            0.50 m     [  0.40 ..   0.60] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Ride height in 12 kn and the lake's chop: share flying     1.00       [  0.99 ..   1.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Crash: nosedive (ride height wound up), reached            1.00       [  1.00 ..   1.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Crash: nosedive (ride height wound up), sailing again      5.42 s     [  0.00 ..  60.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Crash: leeward capsize (sailor slips in), reached          1.00       [  1.00 ..   1.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Crash: leeward capsize (sailor slips in), sailing again    2.76 s     [  0.00 ..  60.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Crash: windward capsize (sheet let go), reached            1.00       [  1.00 ..   1.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moth       Crash: windward capsize (sheet let go), sailing again      5.73 s     [  0.00 ..  60.00] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Portsmouth Sunfish lap time / ILCA, DPN3 8-11 kn                      1.14 ratio [  0.99 ..   1.16] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Portsmouth Catalina 22 lap time / ILCA, DPN3 8-11 kn                  1.07 ratio [  0.96 ..   1.13] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Portsmouth Catalina 30 lap time / ILCA, DPN3 8-11 kn                  0.94 ratio [  0.86 ..   1.01] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Portsmouth Hobie 16 lap time / ILCA, DPN3 8-11 kn                     0.84 ratio [  0.75 ..   0.88] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Portsmouth Sunfish lap time / ILCA, DPN4 12+ kn                       1.03 ratio [  1.00 ..   1.17] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Portsmouth Catalina 22 lap time / ILCA, DPN4 12+ kn                   1.15 ratio [  0.99 ..   1.16] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Portsmouth Catalina 30 lap time / ILCA, DPN4 12+ kn                   1.01 ratio [  0.86 ..   1.01] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Portsmouth Hobie 16 lap time / ILCA, DPN4 12+ kn                      0.79 ratio [  0.74 ..   0.87] ok",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SeaDepth",
+			"fullTestPath": "SailingSim.Physics.SeaDepth",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0055508986115455627,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "In 3 m the longest component travels at 61% of its deep-water speed",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SeaFetch",
+			"fullTestPath": "SailingSim.Physics.SeaFetch",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.55785441398620605,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Ray Hubbard: 543 x 327 cells of 50 m, median depth 6.2 m, built in 0.20 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Map / rays over 396 samples: p25 0.99, median 1.01, p75 1.03",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShipHeaveTo",
+			"fullTestPath": "SailingSim.Physics.ShipHeaveTo",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0080953016877174377,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShipMissedStays",
+			"fullTestPath": "SailingSim.Physics.ShipMissedStays",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.011675696820020676,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShipTackOrders",
+			"fullTestPath": "SailingSim.Physics.ShipTackOrders",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.010703600943088531,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SquareBracing",
+			"fullTestPath": "SailingSim.Physics.SquareBracing",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0080373995006084442,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SquareRigForces",
+			"fullTestPath": "SailingSim.Physics.SquareRigForces",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.010546598583459854,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Running: 332 N ahead, 0 N across",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Braced up, wind 60 deg on the bow: 142 N ahead, -108 N across",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sharp up, wind 60 deg on the bow: 142 N ahead on the yard, 200 N set 8 deg past it",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Braced for the other tack: -218 N ahead",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SquareSailCoefficients",
+			"fullTestPath": "SailingSim.Physics.SquareSailCoefficients",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0081766992807388306,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Stall at 21.9 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SquareTrim",
+			"fullTestPath": "SailingSim.Physics.SquareTrim",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.010137896984815598,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "TWA 70: brace 1.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "TWA -70: brace -1.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "TWA -180: brace -0.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.16.45"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Surfing",
+			"fullTestPath": "SailingSim.Physics.Surfing",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 80.927223205566406,
+			"dateTime": "2026.12.02-06.16.45",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 on the Gulf swell, TWA 150: 5.43 kn (best second 7.87) with the push, 5.23 (5.60) without; on a face +0.32 m/s2, on a back -0.41",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.17.25"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Maxi running in the gale, TWA 150: 19.74 kn (seconds 13.7 to 27.2) against 17.94 flat (14.7 to 21.8); mean push -390 N",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.17.38"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA in 20 kn of lake chop, TWA 150: 8.60 kn (best second 9.77) with the push, 8.79 (9.10) without",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.17.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Adrift on the swell: mean push -1.93 N, she made good 0.33 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.18.06"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SurfingFlow",
+			"fullTestPath": "SailingSim.Physics.SurfingFlow",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 78.949958801269531,
+			"dateTime": "2026.12.02-06.18.06",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Hs 0.69 m: along-wave speed 0.36 m/s rms at the surface (correlation with the height 0.96), 0.13 at 2 m; 2 m deep water 0.44 at the surface, 0.25 at the bed",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.18.06"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.18.09"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 on a following 2 m sea in 20 kn, TWA 150: 9.27 kn (best second 13.56), 10.56 kn on the steep faces, hull speed 5.84",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.18.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "TWA 165: off course on the faces by 6.9 deg with the flow, 5.5 in still water (backs 7.1, 7.6)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.19.08"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Maxi in the gale, TWA 120: 22.68 kn (seconds 17.3 to 31.4)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.19.22"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Upwind on flat water: 5.840 kn with the flow, 5.840 without",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.19.25"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TackLookAhead",
+			"fullTestPath": "SailingSim.Physics.TackLookAhead",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 3959.07568359375,
+			"dateTime": "2026.12.02-06.19.25",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-06.19.28"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 gale tacks, 72 seeds: 872.3 s in all reacting, 854.5 s reading the sea ahead; 90th percentile 28.7 and 27.7 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.24.44"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TackTime",
+			"fullTestPath": "SailingSim.Physics.TackTime",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 3.0793681144714355,
+			"dateTime": "2026.12.02-07.25.25",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "6 kn: tack 6.2 s, 3.70 -> min 2.80 -> 3.13 kn after 10 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.25.25"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "10 kn: tack 4.7 s, 4.93 -> min 3.62 -> 4.61 kn after 10 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.25.27"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.25.28"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "15 kn: tack 4.0 s, 5.41 -> min 3.88 -> 5.59 kn after 10 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.25.28"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TaskStep",
+			"fullTestPath": "SailingSim.Physics.TaskStep",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 5.9714312553405762,
+			"dateTime": "2026.12.02-07.25.28",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TrimAssistKeepsEase",
+			"fullTestPath": "SailingSim.Physics.TrimAssistKeepsEase",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.23759600520133972,
+			"dateTime": "2026.12.02-07.25.34",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Boom: assist 27.6, eased 60.5, trimmed by hand 27.7, headed up to 45 9.9, running eased 80.0 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.25.34"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TrimmerHands",
+			"fullTestPath": "SailingSim.Physics.TrimmerHands",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 44.768489837646484,
+			"dateTime": "2026.12.02-07.25.34",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Flat, steady: main 0.00, traveller 0.00, jib 0.00 travels/min, 0.0 adjustments/min, 6.08 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.26.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lake chop, steady: main 0.92, traveller 1.25, jib 0.96 travels/min, 13.4 adjustments/min, 5.31 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.26.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lake chop, gusty: main 1.09, traveller 3.44, jib 1.22 travels/min, 30.2 adjustments/min, 5.16 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.26.19"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lake chop, ideal trim: main 22.22, traveller 17.32, jib 22.71 travels/min, 0.0 adjustments/min, 5.38 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.26.19"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TurtledCountsAsCapsized",
+			"fullTestPath": "SailingSim.Physics.TurtledCountsAsCapsized",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0084172002971172333,
+			"dateTime": "2026.12.02-07.26.19",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaveAddedResistanceScaling",
+			"fullTestPath": "SailingSim.Physics.WaveAddedResistanceScaling",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 44.111644744873047,
+			"dateTime": "2026.12.02-07.26.19",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 22: 115 N at 4.94 kn, 0.88 x the J/22's 131 N",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.26.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Catalina 30: 169 N at 5.51 kn, 1.29 x the J/22's 131 N",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.26.52"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Maxi 100: 435 N at 10.89 kn, 3.33 x the J/22's 131 N",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.03"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaveBandGrowth",
+			"fullTestPath": "SailingSim.Physics.WaveBandGrowth",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.05572890117764473,
+			"dateTime": "2026.12.02-07.27.03",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Band 0.53 s (tau 5 s) reached 90% in 11.5 s, band 3.71 s (tau 110 s) in 253.1 s; Hs 0.396 m vs 0.396 m snapped",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.03"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaveGrowthSwan",
+			"fullTestPath": "SailingSim.Physics.WaveGrowthSwan",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 2.7217655181884766,
+			"dateTime": "2026.12.02-07.27.03",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "5 kn: game 0.048 m, SWAN 0.047 m (+2%); Tp 0.98 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "8 kn: game 0.086 m, SWAN 0.084 m (+2%); Tp 1.23 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "10 kn: game 0.113 m, SWAN 0.110 m (+3%); Tp 1.36 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "11 kn: game 0.127 m, SWAN 0.123 m (+3%); Tp 1.42 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "14 kn: game 0.171 m, SWAN 0.164 m (+4%); Tp 1.57 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "18 kn: game 0.233 m, SWAN 0.232 m (+0%); Tp 1.74 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "22 kn: game 0.324 m, SWAN 0.325 m (-0%); Tp 2.01 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "28 kn: game 0.484 m, SWAN 0.485 m (-0%); Tp 2.38 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaveSpreading",
+			"fullTestPath": "SailingSim.Physics.WaveSpreading",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0083013996481895447,
+			"dateTime": "2026.12.02-07.27.06",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Side directions: 37.1 deg at the peak, 75.0 deg at 3 fp",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Anchored: middle directions from -7.9 to 6.0 deg off the wind across the bands; 0 of 48 outside their third",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Mean cos about the wind: 0.911 measured spreading, 0.857 calibration sea (cos^2 over the old directions)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.27.06"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WaveSteering",
+			"fullTestPath": "SailingSim.Physics.WaveSteering",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 203.28572082519531,
+			"dateTime": "2026.12.02-07.27.06",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ILCA, 1.2 m sea, 16 kn, TWA 110: 8.06 kn holding her course, 9.30 steering to the waves",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.29.05"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WeatherHelm",
+			"fullTestPath": "SailingSim.Physics.WeatherHelm",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 2.6053392887115479,
+			"dateTime": "2026.12.02-07.30.29",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Rudder (+ = weather helm): 0.9 / 1.4 / 2.6 deg at 6 / 10 / 15 kn, heel 4.0 / 5.9 / 13.2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WindField",
+			"fullTestPath": "SailingSim.Physics.WindField",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0083326995372772217,
+			"dateTime": "2026.12.02-07.30.32",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "20 m over 10 m: neutral 1.064, warm over cool 1.156, cold over warm 1.034",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Gust factor over the water: mean 1.007, 0.23 to 2.29; largest shift at a point 49.7 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Puffs drift at 1.25 x the 10 m wind, 6.0 deg veered",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WindPuffsAtTwoScales",
+			"fullTestPath": "SailingSim.Physics.WindPuffsAtTwoScales",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.065161898732185364,
+			"dateTime": "2026.12.02-07.30.32",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "July afternoon (mixed layer 2200 m): cells 2.2 to 5.0 km waves, puffs 550 m; puff variance at 2-8 km 66%, at 250-1000 m 11% (one scale: 68%, 0%)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WindPuffStatistics",
+			"fullTestPath": "SailingSim.Physics.WindPuffStatistics",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.23589390516281128,
+			"dateTime": "2026.12.02-07.30.32",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lake, July afternoon (air - water +5.0 C, mixed layer 2200 m): gust factor 1.184 (stations 1.180), 2-min spread 0.113 (0.111), puffs every 7 min (7), mean 0.999",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lake, January morning (air - water -3.5 C, mixed layer 369 m): gust factor 1.182 (stations 1.188), 2-min spread 0.085 (0.083), puffs every 7 min (6), mean 1.001",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bay, April midday (air - water +1.4 C, mixed layer 963 m): gust factor 1.183 (stations 1.176), 2-min spread 0.096 (0.099), puffs every 6 min (6), mean 1.000",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Puff amplitude: cold over warm 0.34, warm over cool 0.17",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WindPuffVeersAndFans",
+			"fullTestPath": "SailingSim.Physics.WindPuffVeersAndFans",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.01121550053358078,
+			"dateTime": "2026.12.02-07.30.32",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Strongest puff 75% over the mean, veered 10.2 deg at its centre; 31.3 deg on its right, -16.4 deg on its left; lulls -1.1 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WindSailorGusts",
+			"fullTestPath": "SailingSim.Physics.WindSailorGusts",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.83091700077056885,
+			"dateTime": "2026.12.02-07.30.32",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lesson day, 10 gusting 13, Realistic: nine stretches in ten top out at 13.0 kn, the strongest 14.2 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Lesson day, 10 gusting 13, Easy: nine stretches in ten top out at 11.5 kn, the strongest 12.1 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.32"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Blue norther, 20 gusting 28, Realistic: nine stretches in ten top out at 28.7 kn, the strongest 32.0 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.33"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Blue norther, 20 gusting 28, Easy: nine stretches in ten top out at 24.4 kn, the strongest 26.1 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.33"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WindSameAtAnyFrameRate",
+			"fullTestPath": "SailingSim.Physics.WindSameAtAnyFrameRate",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.12335109710693359,
+			"dateTime": "2026.12.02-07.30.33",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Steady: 30 vs 144 fps differ by 0 in speed, 0 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.33"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Building and veering: 30 vs 144 fps differ by 0.0016 in speed, 0.079 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.33"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WorldClock",
+			"fullTestPath": "SailingSim.Physics.WorldClock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.040387999266386032,
+			"dateTime": "2026.12.02-07.30.33",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WorldClockRenderTime",
+			"fullTestPath": "SailingSim.Physics.WorldClockRenderTime",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7C8CCB04438670E15127A8BB561FC154"
+			],
+			"duration": 0.0081340000033378601,
+			"dateTime": "2026.12.02-07.30.33",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Frames the clock moved more than 4 ms off the frame: 240 of 3000",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.02-07.30.33"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

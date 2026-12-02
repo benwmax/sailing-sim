@@ -1,0 +1,12 @@
+2026-12-01 23:19:39 main worktree D:\dev\ss-fix-wt\pr862-f92d8d39 at 21527c55; crew junction True; D: 593 GB free
+2026-12-01 23:19:42 main BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-01 23:33:26 main SailingSim.Visual : 113 tests, succeeded 110, with warnings 3, failed 0, not run 0; 14 min
+2026-12-01 23:34:04 main SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-01 23:52:08 main SailingSim.Fleet : 19 tests, succeeded 11, with warnings 8, failed 0, not run 0; 18 min
+2026-12-02 01:30:35 main SailingSim.Physics : 99 tests, succeeded 89, with warnings 10, failed 0, not run 0; 98 min
+2026-12-02 01:32:57 package Packaged\Windows-main-21527c55; D: 588 GB free
+2026-12-02 01:34:25 warm-Windows-main-21527c55 on Windows-main-21527c55 : exit 0; 88 s; Saved 7B5CA7BE
+2026-12-02 01:34:25 MAIN DONE
+2026-12-02 01:36:43 slowmo-b1200-main on Windows-main-13645790 : exit 0; 138 s; Saved 7B5CA7BE
+2026-12-02 01:41:10 slowmo-b1210-main on Windows-main-13645790 : exit 0; 130 s; Saved 7B5CA7BE
+2026-12-02 01:43:27 tips: main 21527c55 (merging 21527c55b), #865 fc799b85 (brief 0bcf7997, watch saw fc799b85), #846 abbcabf9 (brief abbcabf9)
