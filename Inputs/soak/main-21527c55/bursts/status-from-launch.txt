@@ -1,0 +1,9 @@
+2026-12-02 10:16:01 fullA on Windows-main-88ddd68a : exit 777003; 1220 s; Saved 7B5CA7BE
+2026-12-02 10:16:02   fullA frames 900-1100 s: 10387, over 45 ms 0; worst 39 ms at 912.5 s (game 11, render 39); 27 ms at 1,077.7 s (game 13, render 27); 26 ms at 1,059.6 s (game 12, render 26); 25 ms at 916.1 s (game 19, render 25); 24 ms at 947.0 s (game 11, render 24)
+2026-12-02 10:16:02   fullA trace 3.87 GB; D: 549 GB free
+2026-12-02 10:18:18   fullA long tick 1 : 44.0 ms at trace 342.155 s
+2026-12-02 10:18:18   fullA long tick 2 : 39.0 ms at trace 922.130 s
+2026-12-02 10:18:18   fullA long tick 3 : 38.3 ms at trace 215.317 s
+2026-12-02 10:18:18   fullA long tick 4 : 37.3 ms at trace 634.883 s
+2026-12-02 10:18:18   fullA long tick 5 : 36.2 ms at trace 793.230 s
+2026-12-02 10:18:18   fullA long tick 6 : 35.5 ms at trace 493.732 s

@@ -33,3 +33,33 @@
 - For A alone, a 20-minute traced run from launch (about 4 GB) would cover it.
 
 Neither is queued. Tell me which you want.
+
+## From launch, burst A: the soak's exact course, 20 min traced (Dec 2, 09:56-10:16 local)
+
+**Run:** `Windows-main-88ddd68a` with the soak's own args (`args-from-launch.txt`), plus `-SailingBench=1200 -trace=cpu,frame -statnamedevents`.
+
+The trace is **3.87 GB** (`Artifacts\bench\bt2\traces\fullA.utrace`). It's kept on the PC; I won't delete it without Bean's word.
+
+**The course matched the soak:**
+- 900 s: (-809.0 N, -485.5 E), against the soak's (-810.7, -486.5).
+- 960 s: (-915.4, -505.8), against (-918.2, -507.8).
+- 1020 s: (-1030.3, -505.6), against (-1031.0, -506.2).
+
+**Burst A did not happen:**
+- Over 900-1100 s, the worst frame was 39 ms and none was over 45 ms.
+- Over the whole run (10-1195 s): 51.6 fps, 11 frames over 30 ms, none over 45 ms, max 44.0 ms (`fullA-frames-over-25ms.csv`).
+
+So burst A doesn't come back on 88ddd68a. That holds for the same course, the same place, the same time into the session and the same clock hour, with the trace running. The trace's own overhead may shift timings slightly, but a 160 ms, 7 s burst would still show.
+
+Either it was a one-off in the 21527c55 run, or something #865 changed removed it. I can't tell which from here. A 20-minute untraced run on `Windows-main-21527c55` would separate them, if it matters.
+
+**What the slowest frames that remain are** (the two longest ticks after load, self time per scope worked out from the exported events):
+
+| Tick | Frame | Render thread, largest self times | Game thread |
+|---|---|---|---|
+| 342 s | 44.0 ms | **UpdateDistanceFieldObjectBuffers 17.4 ms**, ParallelFor 8.0, GlobalDistanceFieldUpdate 7.3, UpdateSection RT 6.5 | idle 32 ms (waiting); TrafficBoatStep 4.1, Sailing_Water 3.6 |
+| 922 s | 39.0 ms | **UpdateDistanceFieldObjectBuffers 14.2 ms**, GlobalDistanceFieldUpdate 7.7, UpdateSection RT 7.5, ParallelFor 5.3 | idle 28 ms; WindMapRows 3.8, TrafficBoatStep 3.1, Water 3.0 |
+
+The occasional 35-44 ms frames on the lake are the render thread refreshing the distance-field scene: `UpdateDistanceFieldObjectBuffers` plus `GlobalDistanceFieldUpdate`, about 21-25 ms together. That's the instance re-send pattern CLAUDE.md describes under the re-centre hitch.
+
+**Burst B's full-length run** (trace minutes 89-101 only) is running now and will be added here.
