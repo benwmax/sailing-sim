@@ -1,0 +1,22 @@
+[gate] the Mac lock is held by its owner (bird flight 867 release session 6e6e3d2b)
+[gate] gate-1202-1403: origin/main + claude/bird-flight-jgwpme
+[gate 0 s] build
+[gate 15 s] tests (SailingSim)
+495 passed, 0 failed, 495 total
+[gate 3409 s] package
+[gate 3583 s] bench marina,bridge,coast-night,marina-night,helm-eye,slip,coast-day,marseille-port,far-coast,far-coast-night,stream-run on High
+[gate 3817 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+marina         High      54.7   19.24    17.1  ok
+coast-day      High      52.4   20.22   18.32  ok
+coast-night    High      57.8   17.99   15.96  ok
+helm-eye       High      55.3   19.42   17.02  ok
+slip           High      47.1   22.21   20.48  ok
+bridge         High      60.1   17.57   15.76  ok
+marina-night   High      55.8   19.16   17.08  ok
+far-coast      High      64.6   16.18   14.54  ok
+far-coast-night High      80.9    13.0   11.09  ok
+marseille-port High      52.5   21.12   18.28  ok
+stream-run     High      52.0   20.65   18.46  ok
+gate: pass
+[gate 3817 s] gate passed
