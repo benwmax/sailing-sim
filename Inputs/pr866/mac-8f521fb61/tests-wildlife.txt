@@ -1,0 +1,19 @@
+Success  SailingSim.Wildlife.Counts
+Success  SailingSim.Wildlife.Day
+Success  SailingSim.Wildlife.Flush
+Success  SailingSim.Wildlife.Habitats
+Success  SailingSim.Wildlife.Keys
+Success  SailingSim.Wildlife.Passes
+Success  SailingSim.Wildlife.RaftWaits
+Success  SailingSim.Wildlife.Repeatable
+Success  SailingSim.Wildlife.Sprites
+Success  SailingSim.Wildlife.Tables
+Success  SailingSim.Wildlife.View
+Success  SailingSim.Wildlife.WaterBudget
+Success  SailingSim.Wildlife.WaterFeeds
+Success  SailingSim.Wildlife.WaterJumps
+Success  SailingSim.Wildlife.WaterReactions
+Success  SailingSim.Wildlife.WaterTables
+Success  SailingSim.Wildlife.WaterWhen
+
+17 passed, 0 failed, 17 total

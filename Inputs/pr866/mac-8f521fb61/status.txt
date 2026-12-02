@@ -1,0 +1,25 @@
+#866 8f521fb61 on main 88ddd68a5 start 16:08:24
+built, warnings 2
+SailingSim.Wildlife: 17 passed, 0 failed, 17 total 16:09:49
+Success  SailingSim.Wildlife.WaterBudget
+Success  SailingSim.Wildlife.WaterFeeds
+Success  SailingSim.Wildlife.WaterJumps
+Success  SailingSim.Wildlife.WaterReactions
+Success  SailingSim.Wildlife.WaterTables
+Success  SailingSim.Wildlife.WaterWhen
+wildlife-check.sh all: exit 0 16:10:51
+      water: events  209 (expect  193.1)  jumps  424 rolls   0 flickers  3736 bursts   0 fins  1 heads   0  scattered  0 dived  0  bodies max  2/16 rings max  93/96   splashes  8578 (0 ashore)  feeding spots max 2, flocks feeding max 3 (joins 7)  update 0.001 ms (p99 0.00)
+  Offshore, 15 nm south of Galveston     m07 sun   62  flocks  23.1 (expect  21.2)  birds   287  drawn quads 262.9/300 bodies mid  0.8/10  near 0.0/2   flushes   0  close: first   0 s,  44% <250 m,  1 passes  update 0.015 ms (p99 0.02, max 0.06)  map 7 ms x1
+      water: events  426 (expect  445.9)  jumps  848 rolls   0 flickers  5093 bursts  33 fins  0 heads   0  scattered  0 dived  0  bodies max  4/16 rings max  96/96   splashes 12707 (0 ashore)  feeding spots max 4, flocks feeding max 3 (joins 20)  update 0.002 ms (p99 0.01)
+  Offshore, 15 nm south of Galveston     m10 sun   41  flocks  11.7 (expect  11.5)  birds   155  drawn quads 145.5/246 bodies mid  1.6/40  near 0.0/1   flushes   0  close: first   2 s,  25% <250 m,  3 passes  update 0.010 ms (p99 0.02, max 0.05)  map 7 ms x1
+      water: events  164 (expect  181.6)  jumps  335 rolls   0 flickers  3140 bursts   0 fins  0 heads   0  scattered  0 dived  0  bodies max  2/16 rings max  70/96   splashes  7044 (0 ashore)  feeding spots max 2, flocks feeding max 1 (joins 5)  update 0.001 ms (p99 0.00)
+  Freeport sea buoy                      m01 sun   32  flocks  19.9 (expect  19.7)  birds   274  drawn quads 218.3/300 bodies mid 27.3/29  near 0.0/1   flushes   0  close: first  10 s,  30% <250 m,  3 passes  update 0.013 ms (p99 0.02, max 0.05)  map 7 ms x1
+      water: events  245 (expect  248.1)  jumps  479 rolls   0 flickers     0 bursts   0 fins  0 heads   0  scattered  0 dived  0  bodies max  2/16 rings max  51/96   splashes  1549 (0 ashore)  feeding spots max 0, flocks feeding max 0 (joins 0)  update 0.000 ms (p99 0.00)
+  Freeport sea buoy                      m04 sun   56  flocks  14.8 (expect  14.7)  birds   220  drawn quads 205.8/272 bodies mid  0.6/6   near 0.0/0   flushes   0  close: first   0 s,  28% <250 m,  3 passes  update 0.013 ms (p99 0.02, max 0.05)  map 7 ms x1
+      water: events  197 (expect  193.1)  jumps  378 rolls   0 flickers  1053 bursts   0 fins  0 heads   0  scattered  0 dived  0  bodies max  2/16 rings max  64/96   splashes  4049 (0 ashore)  feeding spots max 1, flocks feeding max 3 (joins 3)  update 0.001 ms (p99 0.00)
+  Freeport sea buoy                      m07 sun   62  flocks  23.2 (expect  21.2)  birds   343  drawn quads 291.5/300 bodies mid 22.7/60  near 0.0/1   flushes   0  close: first  17 s,  65% <250 m,  4 passes  update 0.018 ms (p99 0.03, max 0.05)  map 7 ms x1
+      water: events  477 (expect  445.9)  jumps  954 rolls   0 flickers  3077 bursts  27 fins  0 heads   0  scattered  0 dived  0  bodies max 11/16 rings max  96/96   splashes  9449 (0 ashore)  feeding spots max 2, flocks feeding max 4 (joins 13)  update 0.002 ms (p99 0.00)
+  Freeport sea buoy                      m10 sun   41  flocks  12.6 (expect  11.5)  birds   196  drawn quads 191.0/233 bodies mid  1.4/40  near 0.0/0   flushes   0  close: first   0 s,   4% <250 m,  0 passes  update 0.009 ms (p99 0.02, max 0.04)  map 7 ms x1
+      water: events  201 (expect  181.6)  jumps  406 rolls   0 flickers  2684 bursts   0 fins  0 heads   0  scattered  0 dived  0  bodies max  2/16 rings max  96/96   splashes  6736 (0 ashore)  feeding spots max 3, flocks feeding max 2 (joins 3)  update 0.001 ms (p99 0.00)
+
+PASS (0 failing runs)
