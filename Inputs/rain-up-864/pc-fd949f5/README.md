@@ -41,7 +41,7 @@ Visual and Smoke only, as asked; the Mac runs the full suite. The warnings are t
 
 **What the frames show:** see the correction in section 3. The fall direction can't be read reliably from two frames 0.1 s apart: at storm speeds a streak moves further in 6 frames than its own spacing, and streaks fade in and out between the two times.
 
-**To settle it, a slow-motion pair:** `-SailingSlowMo=0.1` (the time dilation for slow-motion recordings), with the same two end times. That makes the 0.1 s step 0.01 s of rain, so each streak moves a fraction of its length and can be followed. It's ~3 min of runs. I didn't run it now: the water bisect is mid bench runs and restarting it would lose them. It can go after the bisect, or ahead of it on your word.
+**To settle it, a slow-motion pair:** `-SailingSlowMo=0.1` (the time dilation for slow-motion recordings), with the same two end times. That makes the 0.1 s step 0.01 s of rain, so each streak moves a fraction of its length and can be followed. It ran after the water bisect: see section 3.
 
 ### 3. Slow-motion pair (`slowmo-b1200-*`, `slowmo-b1210-*`, Dec 2 01:36-01:43 local)
 
@@ -59,7 +59,7 @@ Visual and Smoke only, as asked; the Mac runs the full suite. The warnings are t
 - At 12.10 s, both show near-vertical streaks.
 - The boat, sea and camera also move visibly between the two times on both builds.
 
-So my earlier "main leans, the PR is near vertical" was two different moments, not the PR.
+So my earlier "main leans, the PR is near vertical" wasn't the PR. In section 2 the two builds were at the same nominal time, but runs aren't frame-identical in a storm: the gusts, the boat and the camera differ from run to run. So those frames caught the sheet at different leans.
 
 **Direction:** these frames still don't show which way the drops travel. Between the two frames the whole scene moves, the streaks re-form, and no single streak can be followed. Frame pairs from the packaged game won't settle it.
 
