@@ -606,4 +606,200 @@ bool FSailingWildlifeRaftWaitsTest::RunTest(const FString&)
 	return true;
 }
 
+namespace WildlifeTestsLocal
+{
+	/** A bird row of a given wingspan (Bird's are 1.2 m). */
+	FString BirdOfSpan(const TCHAR* Id, const TCHAR* Style, double SpanM, int32 Typical, int32 P90)
+	{
+		return FString::Printf(TEXT("{\"id\": \"%s\", \"name\": \"%s\", \"kind\": \"bird\", \"style\": \"%s\", \"size_m\": %g, ")
+			TEXT("\"months\": [1,1,1,1,1,1,1,1,1,1,1,1], \"habitats\": [\"open_water\"], \"activity\": \"day\", ")
+			TEXT("\"group\": {\"typical\": %d, \"p90\": %d}, \"water\": \"any\"}"), Id, Id, Style, SpanM, Typical, P90);
+	}
+	double WrapHalf(double X) { return X - FMath::FloorToDouble(X + 0.5); }
+}
+
+// Wingbeats (Bean Dec 2: birds just over the water glided too far; flapping looked robotic and in step). A low bird glides
+// only as far as its height allows, a bout eases in and out (no snap between a full beat and held wings), the downstroke
+// is the slower half, each bird beats at its own rate (two birds' beats drift apart), and bouts vary in length.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWildlifeWingBeatsTest, "SailingSim.Wildlife.WingBeats", WildlifeTestsLocal::Flags)
+bool FSailingWildlifeWingBeatsTest::RunTest(const FString&)
+{
+	using namespace WildlifeTestsLocal;
+	// the stroke: up at 0.25, down at 0.75, the downstroke over DownShare of the beat, always forward
+	TestTrue(TEXT("a beat starts at the top of the stroke"), FMath::Abs(StrokePhase(0.0, 0.58) - 0.25) < 1e-9);
+	TestTrue(TEXT("the downstroke ends at DownShare"), FMath::Abs(StrokePhase(0.58, 0.58) - 0.75) < 1e-9);
+	TestTrue(TEXT("and the beat ends at the top again"), FMath::Abs(StrokePhase(0.999999, 0.58) - 0.25) < 1e-5);
+	double Back = 0.0;
+	for (int32 I = 1; I <= 1000; ++I) Back = FMath::Max(Back, -WrapHalf(StrokePhase(I / 1000.0, 0.58) - StrokePhase((I - 1) / 1000.0, 0.58)));
+	TestTrue(TEXT("the drawn phase never runs backward"), Back <= 0.0);
+	// rates by span: as span^-1/2 within the style, clamped
+	TestTrue(TEXT("a style's rate at its reference span"), FMath::Abs(BirdBeatHz(EBirdStyle::HeavyGlider, BirdStyleParams(EBirdStyle::HeavyGlider).RefSpanM) -
+		BirdStyleParams(EBirdStyle::HeavyGlider).BeatHz) < 1e-9);
+	TestTrue(TEXT("bigger birds of a style beat slower (span^-1/2)"), FMath::Abs(BirdBeatHz(EBirdStyle::FlapHang, 1.1 * 4.0) -
+		BirdStyleParams(EBirdStyle::FlapHang).BeatHz * 0.7) < 1e-9 && FMath::Abs(BirdBeatHz(EBirdStyle::FlapHang, 1.1 * 1.21) -
+		BirdStyleParams(EBirdStyle::FlapHang).BeatHz / 1.1) < 1e-9);
+
+	FWildlifeTable T;
+	if (!LoadTable(TableJson({ BirdOfSpan(TEXT("pelican"), TEXT("heavy_glider"), 2.7, 10, 30), BirdOfSpan(TEXT("gull"), TEXT("flap_hang"), 1.2, 6, 20),
+		BirdOfSpan(TEXT("cormorant"), TEXT("fast_low"), 1.25, 6, 20) }), T, *this)) return false;
+	FWildlifeHabitatMap Map;
+	Map.Build(RoundLake(), 0.0, 0.0);
+	FBirdFlocks Flocks;
+	Flocks.Reset(T, 77);
+	FBirdBudget All;
+	All.Far = 4000; All.Mid = 4000; All.Near = 4000;
+	Flocks.SetBudget(All);
+	Flocks.SetDensityScale(5.0);
+	const FWildlifeConditions C = Noon(1);
+	const FBirdObservers O = At(0.0, 0.0);
+	const double Dt = 1.0 / 30.0;
+	struct FSeen { int64 Frame = -10; float Amp = 0.f, Phase = 0.f; bool bGlide = false; double GlideS = 0.0, GlideUp = 0.0, BoutS = 0.0; };
+	std::unordered_map<uint64, FSeen> Seen;
+	double WorstSnap = 0.0, LowGlide = 0.0;
+	int32 LowGlides = 0;
+	TArray<double> GullBouts;
+	// relative wing phase of the first two birds of each cormorant flock (steady flappers), 8 s apart
+	std::unordered_map<uint64, std::pair<int64, double>> PairAt;
+	double Drift = 0.0;
+	int32 Pairs = 0;
+	const int64 Frames = int64(6 * 60 / Dt);
+	for (int64 K = 0; K < Frames; ++K)
+	{
+		Flocks.Update(Dt, C, O, Map);
+		std::unordered_map<uint64, TArray<const FBirdDraw*>> Corms;
+		for (const FBirdDraw& D : Flocks.Draw())
+		{
+			FSeen& S = Seen[D.Key];
+			const bool bAir = Airborne(D);
+			const bool bLast = S.Frame == K - 1;
+			if (bAir && bLast && S.Amp > 0.f)
+			{
+				// the most a beat's depth may change in a step: kAmpEasePerBeat (2.5) of the bird's fastest beat (its own rate
+				// 6% up, a take-off's 15%, a beat's 4%)
+				const double Ease = 2.5 * BirdBeatHz(D.Style, D.SizeM) * 1.06 * 1.15 * 1.04 * Dt;
+				WorstSnap = FMath::Max(WorstSnap, FMath::Abs(double(D.WingAmp - S.Amp)) / Ease);
+			}
+			const bool bGlide = bAir && D.WingAmp < 0.02f;
+			if (bGlide && !(S.bGlide && bLast)) { S.GlideS = 0.0; S.GlideUp = D.Up; }
+			if (bGlide && S.bGlide && bLast) S.GlideS += Dt;
+			if (!bGlide && S.bGlide && bLast && S.GlideUp < 3.0 && D.Style != EBirdStyle::FastLow)
+			{
+				++LowGlides;
+				LowGlide = FMath::Max(LowGlide, S.GlideS);
+			}
+			// a gull's bouts: from a glide's end to the next glide
+			if (D.Style == EBirdStyle::FlapHang && bAir && bLast)
+			{
+				if (!bGlide && S.bGlide) S.BoutS = 0.0;
+				else if (!bGlide) S.BoutS += Dt;
+				else if (!S.bGlide && S.BoutS > 0.0 && D.State != EBirdState::Circling) { GullBouts.Add(S.BoutS); S.BoutS = 0.0; }
+			}
+			if (!bAir) S.BoutS = 0.0;
+			S.bGlide = bGlide;
+			S.Amp = D.WingAmp;
+			S.Phase = D.WingPhase;
+			S.Frame = K;
+			if (D.Style == EBirdStyle::FastLow && bAir && D.WingAmp > 0.5f) Corms[D.Key >> 8].Add(&D);
+		}
+		for (auto& [Flock, V] : Corms)
+		{
+			if (V.Num() < 2) continue;
+			// the flock's first two birds by key (the same two from step to step)
+			const FBirdDraw* A = nullptr;
+			const FBirdDraw* B = nullptr;
+			for (const FBirdDraw* D : V)
+			{
+				if (!A || D->Key < A->Key) { B = A; A = D; }
+				else if (!B || D->Key < B->Key) B = D;
+			}
+			const double Rel = WrapHalf(double(B->WingPhase) - double(A->WingPhase));
+			auto It = PairAt.find(Flock);
+			if (It == PairAt.end() || K - It->second.first > int64(8.5 / Dt)) { PairAt[Flock] = { K, Rel }; continue; }
+			if (K - It->second.first >= int64(8.0 / Dt))
+			{
+				Drift += FMath::Abs(WrapHalf(Rel - It->second.second));
+				++Pairs;
+				PairAt.erase(It);
+			}
+		}
+	}
+	TestTrue(FString::Printf(TEXT("no snap into or out of a glide (worst step %.2f of the easing allowed)"), WorstSnap), WorstSnap <= 1.0 + 1e-6);
+	TestTrue(FString::Printf(TEXT("birds glide from under 3 m (%d glides)"), LowGlides), LowGlides > 20);
+	TestTrue(FString::Printf(TEXT("but not far: the longest glide from under 3 m is %.1f s"), LowGlide), LowGlide <= 3.0);
+	TestTrue(FString::Printf(TEXT("cormorants in a flock beat at their own rates (%d pairs)"), Pairs), Pairs >= 10);
+	TestTrue(FString::Printf(TEXT("so two birds' beats drift apart (by %.2f of a beat in 8 s on average)"), Pairs ? Drift / Pairs : 0.0),
+		Pairs > 0 && Drift / Pairs > 0.1);
+	double Mean = 0.0, Var = 0.0;
+	for (double B : GullBouts) Mean += B / FMath::Max(1, GullBouts.Num());
+	for (double B : GullBouts) Var += (B - Mean) * (B - Mean) / FMath::Max(1, GullBouts.Num());
+	TestTrue(FString::Printf(TEXT("gulls flap in bouts (%d)"), GullBouts.Num()), GullBouts.Num() > 20);
+	TestTrue(FString::Printf(TEXT("of varying length (mean %.1f s, spread %.2f of it)"), Mean, Mean > 0.0 ? FMath::Sqrt(Var) / Mean : 0.0),
+		Mean > 0.0 && FMath::Sqrt(Var) / Mean > 0.15);
+	return true;
+}
+
+// Circling flocks don't circle for ever (Bean Dec 2): after a spell (CircleMinS to CircleMaxS) the flock breaks off and
+// flies on together, the front bird leading and the rest falling in behind it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWildlifeCircleBreakOffTest, "SailingSim.Wildlife.CircleBreakOff", WildlifeTestsLocal::Flags)
+bool FSailingWildlifeCircleBreakOffTest::RunTest(const FString&)
+{
+	using namespace WildlifeTestsLocal;
+	FWildlifeTable T;
+	if (!LoadTable(TableJson({ BirdOfSpan(TEXT("pelican"), TEXT("heavy_glider"), 2.7, 12, 40), BirdOfSpan(TEXT("vulture"), TEXT("soaring"), 1.7, 5, 15) }),
+		T, *this)) return false;
+	FWildlifeHabitatMap Map;
+	Map.Build(RoundLake(), 0.0, 0.0);
+	FBirdFlocks Flocks;
+	Flocks.Reset(T, 5);
+	FBirdBudget All;
+	All.Far = 4000; All.Mid = 4000; All.Near = 4000;
+	Flocks.SetBudget(All);
+	Flocks.SetDensityScale(6.0);
+	const FWildlifeConditions C = Noon(1);
+	const FBirdObservers O = At(0.0, 0.0);
+	const double Dt = 1.0 / 20.0;
+	struct FSpell { double Start = -1.0; bool bWas = false; int64 Frame = -10; EBirdStyle Style = EBirdStyle::HeavyGlider; double OffAt = -1.0; };
+	std::unordered_map<uint64, FSpell> Spells;
+	double Over = 0.0;   // the longest spell past its style's longest
+	int32 Ended = 0, Checked = 0, Together = 0;
+	const int64 Frames = int64(20 * 60 / Dt);
+	for (int64 K = 0; K < Frames; ++K)
+	{
+		Flocks.Update(Dt, C, O, Map);
+		const double Now = K * Dt;
+		std::unordered_map<uint64, TArray<const FBirdDraw*>> ByFlock;
+		for (const FBirdDraw& D : Flocks.Draw()) ByFlock[D.Key >> 8].Add(&D);
+		for (auto& [Flock, V] : ByFlock)
+		{
+			FSpell& S = Spells[Flock];
+			bool bCircling = false;
+			for (const FBirdDraw* D : V) bCircling |= D->State == EBirdState::Circling;
+			const bool bSeen = S.Frame == K - 1;
+			S.Style = V[0]->Style;
+			if (bCircling && !(S.bWas && bSeen)) S.Start = bSeen ? Now : -1.0;   // a spell seen from its start (not from the first fill)
+			if (bCircling && S.Start >= 0.0 && K > 0)
+				Over = FMath::Max(Over, Now - S.Start - BirdStyleParams(S.Style).CircleMaxS);
+			if (!bCircling && S.bWas && bSeen) { S.OffAt = Now; ++Ended; }
+			// 25 s after breaking off: flying on as one flock, all on about the same heading
+			if (S.OffAt >= 0.0 && !bCircling && Now - S.OffAt >= 25.0)
+			{
+				double SN = 0.0, SE = 0.0;
+				int32 N = 0;
+				for (const FBirdDraw* D : V) if (Airborne(*D)) { SN += FMath::Cos(D->HeadingRad); SE += FMath::Sin(D->HeadingRad); ++N; }
+				if (N >= 3) { ++Checked; Together += FMath::Sqrt(SN * SN + SE * SE) / N > 0.85; }
+				S.OffAt = -1.0;
+			}
+			if (bCircling) S.OffAt = -1.0;
+			S.bWas = bCircling;
+			S.Frame = K;
+		}
+	}
+	TestTrue(FString::Printf(TEXT("no spell runs past its style's longest (worst by %.1f s)"), Over), Over <= 0.5);
+	TestTrue(FString::Printf(TEXT("circling flocks break off and fly on (%d break-offs, %d spells seen ending)"), Flocks.Stats().BreakOffs, Ended),
+		Flocks.Stats().BreakOffs >= 5 && Ended >= 5);
+	TestTrue(FString::Printf(TEXT("together: %d of %d flocks on one heading 25 s after breaking off"), Together, Checked),
+		Checked >= 3 && Together >= Checked * 8 / 10);
+	return true;
+}
+
 #endif
