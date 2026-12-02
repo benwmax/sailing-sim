@@ -1,0 +1,12 @@
+against 2026-12-02.csv (the last nightly on main)
+bridge           High      60.3  main   60.0   +0.3  ok
+coast-day        High      53.2  main   53.0   +0.2  ok
+coast-night      High      57.6  main   57.9   -0.3  ok
+far-coast        High      64.6  main   64.8   -0.2  ok
+far-coast-night  High      80.6  main   80.5   +0.1  ok
+helm-eye         High      55.6  main   55.6   +0.0  ok
+marina           High      55.0  main   54.6   +0.4  ok
+marina-night     High      55.8  main   56.0   -0.2  ok
+marseille-port   High      52.5  main   52.2   +0.3  ok
+slip             High      47.0  main   47.0   +0.0  ok
+stream-run       High      51.8  main   52.4   -0.6  ok
