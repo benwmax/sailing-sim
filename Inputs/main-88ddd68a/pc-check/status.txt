@@ -1,0 +1,15 @@
+2026-12-02 07:16:03 origin/main 88ddd68a (brief 88ddd68a)
+2026-12-02 07:16:07 main worktree D:\dev\ss-fix-wt\pr862-f92d8d39 at 88ddd68a; crew junction True; D: 559 GB free
+2026-12-02 07:18:20 main BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-02 07:32:42 main SailingSim.Visual : 113 tests, succeeded 110, with warnings 3, failed 0, not run 0; 14 min
+2026-12-02 07:33:54 main SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-02 07:52:16 main SailingSim.Fleet : 19 tests, succeeded 9, with warnings 10, failed 0, not run 0; 18 min
+2026-12-02 09:30:45 main SailingSim.Physics : 99 tests, succeeded 92, with warnings 7, failed 0, not run 0; 98 min
+2026-12-02 09:34:37 package Packaged\Windows-main-88ddd68a; D: 554 GB free
+2026-12-02 09:36:09 warm-Windows-main-88ddd68a on Windows-main-88ddd68a : exit 0; 92 s; Saved 7B5CA7BE
+2026-12-02 09:37:30 bench-lacewing-r1 on Windows-main-88ddd68a : exit 0; 81 s; Saved 7B5CA7BE
+2026-12-02 09:38:49 bench-j22-r1 on Windows-main-88ddd68a : exit 0; 79 s; Saved 7B5CA7BE
+2026-12-02 09:40:08 bench-lacewing-r2 on Windows-main-88ddd68a : exit 0; 79 s; Saved 7B5CA7BE
+2026-12-02 09:41:27 bench-j22-r2 on Windows-main-88ddd68a : exit 0; 79 s; Saved 7B5CA7BE
+2026-12-02 09:41:27 M88 DONE
+2026-12-02 09:41:27 M88 END
