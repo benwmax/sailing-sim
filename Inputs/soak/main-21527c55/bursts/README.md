@@ -88,3 +88,17 @@ The occasional 35-44 ms frames on the lake are the render thread refreshing the 
 - **What's left:**
   - The bursts were one-offs on the 21527c55 run, or #865 (the only merge between 21527c55 and 88ddd68a) changed something.
   - An untraced 2 h soak on `Windows-main-21527c55` would show whether that build bursts again. Not queued.
+
+## Repeat 2 h soak on 21527c55, untraced (Dec 2, 12:25-14:25 local). Recorded as is: Bean asked to set the bursts aside
+
+**Run:** `Windows-main-21527c55`, the original soak's exact args (`repeat-soak-args.txt`).
+
+**Result:**
+- The full 2 h, exit 0.
+- 51.5 fps, p99 22.4 ms, max 52.7 ms.
+- After minute 10: 88 frames over 30 ms, 5 over 45 ms. **No burst like A (161 ms) or B (844 ms).**
+- Private memory: 14,122 MB at min 10, 14,263 MB at min 110 (`repeat-soak-memory.csv`).
+
+So the same build, args and course gave no burst the second time: on this evidence, the original bursts were one-offs.
+
+No further burst work unless asked (Bean, Dec 2 20:40 UTC: "ignore the bursts for now").
