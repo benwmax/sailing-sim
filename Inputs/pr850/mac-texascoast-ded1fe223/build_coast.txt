@@ -1,1 +1,4 @@
-pnight.sh: line 60: Tools/venv/bin/python: No such file or directory
+TexasCoast: tile lattice 16 x 14 of 6.4 km from (-90440, -41250); frame GalvestonBay at 10 m, others to 50 m
+TexasCoast: 60476 of 230337 fill cells had no member's data (0 GLO-90 tiles for land and sea)
+TexasCoast.tiles: 224 tiles (72 at 10 m, 152 at 50 m), 64.2 MB of heights in 13.7 MB
+TexasCoast: 11 launch spots, 873 navaids, 429 landmarks, 5008 docks, 8 tide stations; chart 96921 triangles; 7 s

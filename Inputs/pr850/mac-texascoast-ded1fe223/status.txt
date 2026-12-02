@@ -1,0 +1,6 @@
+#850 ded1fe223 on main 136457900 start 02:39:36, python Python 3.14.6
+build_coast exit 0 02:39:45; TexasCoast.tiles before d77c20afbcb01ba8 after d98e5e2179c9e4e1: DIFFERENT
+files the rebake changed or added: 3
+ M Content/TerrainData/TexasCoast.json
+ M Content/TerrainData/TexasCoast.tiles
+ M Tools/coast/__pycache__/enc.cpython-314.pyc
