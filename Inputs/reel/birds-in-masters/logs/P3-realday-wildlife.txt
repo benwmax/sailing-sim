@@ -1,0 +1,63 @@
+[2026.11.27-19.27.24:062][  0]LogSailing: Display: Wildlife: habitat map at 6, -38 in 31 ms
+[2026.11.27-19.27.24:062][  0]LogSailing: Display: Wildlife: RayHubbard, 11 birds in the table, tier 3 budget far 500 mid 100 near 20, 0 styles without a body mesh, 273 harbour cells
+[2026.11.27-19.27.25:679][  1]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 5 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.131 ms
+[2026.11.27-19.27.40:221][601]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 5 quads 0 bodies, 4 in view (nearest egrets_green_heron 976 m bearing 97 elevation 0.8 deg), 0 flushes, update 0.020 ms
+[2026.11.27-19.28.00:093][201]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 5 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.011 ms
+[2026.11.27-19.28.20:173][801]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 5 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.024 ms
+[2026.11.27-19.28.40:497][401]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 5 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.020 ms
+[2026.11.27-19.29.01:803][  1]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 5 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.014 ms
+[2026.11.27-19.29.23:167][601]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 5 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.022 ms
+[2026.11.27-19.29.44:527][201]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 5 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.018 ms
+[2026.11.27-19.30.06:095][801]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 2 quads 3 bodies, 3 in view (nearest egrets_green_heron 386 m bearing 40 elevation 1.9 deg), 0 flushes, update 0.018 ms
+[2026.11.27-19.30.27:401][401]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 2 quads 2 bodies, 3 in view (nearest egrets_green_heron 398 m bearing 23 elevation 1.8 deg), 0 flushes, update 0.025 ms
+[2026.11.27-19.30.48:604][  1]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 5 quads 0 bodies, 3 in view (nearest egrets_green_heron 451 m bearing 11 elevation 1.2 deg), 0 flushes, update 0.022 ms
+[2026.11.27-19.31.09:740][601]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 4 quads 0 bodies, 3 in view (nearest egrets_green_heron 527 m bearing 1 elevation 1.0 deg), 0 flushes, update 0.014 ms
+[2026.11.27-19.31.31:764][201]LogSailing: Wildlife: 3 flocks, 5 birds (1 resting), drawn 4 quads 0 bodies, 3 in view (nearest egrets_green_heron 614 m bearing 354 elevation 0.8 deg), 0 flushes, update 0.031 ms
+[2026.11.27-19.31.52:912][801]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 3 in view (nearest egrets_green_heron 709 m bearing 349 elevation 0.5 deg), 0 flushes, update 0.027 ms
+[2026.11.27-19.32.13:982][401]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 3 in view (nearest egrets_green_heron 808 m bearing 345 elevation -0.1 deg), 0 flushes, update 0.025 ms
+[2026.11.27-19.32.34:945][  1]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 3 in view (nearest egrets_green_heron 910 m bearing 342 elevation 0.0 deg), 0 flushes, update 0.013 ms
+[2026.11.27-19.32.55:534][601]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 3 in view (nearest egrets_green_heron 1014 m bearing 340 elevation 0.4 deg), 0 flushes, update 0.024 ms
+[2026.11.27-19.33.16:065][201]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 3 in view (nearest egrets_green_heron 1117 m bearing 338 elevation 0.3 deg), 0 flushes, update 0.018 ms
+[2026.11.27-19.33.36:495][801]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 3 in view (nearest egrets_green_heron 1219 m bearing 337 elevation -0.0 deg), 0 flushes, update 0.054 ms
+[2026.11.27-19.33.56:616][401]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 3 in view (nearest egrets_green_heron 1321 m bearing 336 elevation 0.2 deg), 0 flushes, update 0.022 ms
+[2026.11.27-19.34.16:456][  1]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 3 in view (nearest egrets_green_heron 1423 m bearing 335 elevation 0.3 deg), 0 flushes, update 0.040 ms
+[2026.11.27-19.34.36:411][601]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 3 in view (nearest egrets_green_heron 1525 m bearing 334 elevation 0.2 deg), 0 flushes, update 0.021 ms
+[2026.11.27-19.34.56:749][201]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.082 ms
+[2026.11.27-19.35.17:438][801]LogSailing: Wildlife: 4 flocks, 11 birds (1 resting), drawn 10 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.038 ms
+[2026.11.27-19.35.38:377][401]LogSailing: Wildlife: 3 flocks, 8 birds (1 resting), drawn 7 quads 0 bodies, 0 in view (nearest none), 0 flushes, update 0.014 ms
+[2026.11.27-19.35.59:446][  1]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.013 ms
+[2026.11.27-19.36.20:668][601]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.012 ms
+[2026.11.27-19.36.41:792][201]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.018 ms
+[2026.11.27-19.37.02:879][801]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.013 ms
+[2026.11.27-19.37.24:112][401]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.010 ms
+[2026.11.27-19.37.45:286][  1]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.014 ms
+[2026.11.27-19.38.06:325][601]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.010 ms
+[2026.11.27-19.38.27:468][201]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.008 ms
+[2026.11.27-19.38.48:199][801]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.015 ms
+[2026.11.27-19.39.08:816][401]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.017 ms
+[2026.11.27-19.39.28:925][  1]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.014 ms
+[2026.11.27-19.39.49:105][601]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.009 ms
+[2026.11.27-19.40.09:213][201]LogSailing: Wildlife: 2 flocks, 7 birds (1 resting), drawn 7 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.015 ms
+[2026.11.27-19.40.29:243][801]LogSailing: Wildlife: 4 flocks, 13 birds (1 resting), drawn 13 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.024 ms
+[2026.11.27-19.40.49:451][401]LogSailing: Wildlife: 4 flocks, 13 birds (1 resting), drawn 13 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.023 ms
+[2026.11.27-19.41.09:375][  1]LogSailing: Wildlife: 4 flocks, 13 birds (1 resting), drawn 13 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.020 ms
+[2026.11.27-19.41.28:918][601]LogSailing: Wildlife: 5 flocks, 15 birds (1 resting), drawn 15 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.029 ms
+[2026.11.27-19.41.48:804][201]LogSailing: Wildlife: 5 flocks, 15 birds (1 resting), drawn 13 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.016 ms
+[2026.11.27-19.42.08:989][801]LogSailing: Wildlife: 5 flocks, 15 birds (1 resting), drawn 13 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.024 ms
+[2026.11.27-19.42.29:025][401]LogSailing: Wildlife: 5 flocks, 15 birds (1 resting), drawn 13 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.033 ms
+[2026.11.27-19.42.48:627][  1]LogSailing: Wildlife: 5 flocks, 15 birds (1 resting), drawn 13 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.030 ms
+[2026.11.27-19.43.08:069][601]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 14 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.022 ms
+[2026.11.27-19.43.27:495][201]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 14 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.013 ms
+[2026.11.27-19.43.46:931][801]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 14 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.032 ms
+[2026.11.27-19.44.06:445][401]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 13 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.026 ms
+[2026.11.27-19.44.25:987][  1]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 13 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.021 ms
+[2026.11.27-19.44.45:610][601]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 12 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.026 ms
+[2026.11.27-19.45.05:297][201]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 12 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.014 ms
+[2026.11.27-19.45.24:742][801]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 10 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.013 ms
+[2026.11.27-19.45.44:109][401]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 8 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.015 ms
+[2026.11.27-19.46.03:510][  1]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 5 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.024 ms
+[2026.11.27-19.46.22:866][601]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 4 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.018 ms
+[2026.11.27-19.46.42:201][201]LogSailing: Wildlife: 4 flocks, 14 birds (1 resting), drawn 3 quads 0 bodies, 1 in view (nearest great_blue_heron 1222 m bearing 95 elevation -0.1 deg), 0 flushes, update 0.012 ms
+[2026.11.27-19.47.01:206][801]LogSailing: Wildlife: 4 flocks, 14 birds (0 resting), drawn 3 quads 0 bodies, 1 in view (nearest great_blue_heron 1286 m bearing 95 elevation 0.4 deg), 0 flushes, update 0.022 ms
+[2026.11.27-19.47.20:354][401]LogSailing: Wildlife: 4 flocks, 14 birds (0 resting), drawn 3 quads 0 bodies, 1 in view (nearest great_blue_heron 1359 m bearing 95 elevation 0.4 deg), 0 flushes, update 0.020 ms
+[2026.11.27-19.47.39:335][  1]LogSailing: Wildlife: 4 flocks, 14 birds (0 resting), drawn 3 quads 0 bodies, 1 in view (nearest great_blue_heron 1433 m bearing 96 elevation 0.4 deg), 0 flushes, update 0.022 ms

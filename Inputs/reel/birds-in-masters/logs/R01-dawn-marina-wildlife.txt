@@ -1,0 +1,4 @@
+[2026.11.27-19.49.37:752][  0]LogSailing: Display: Wildlife: habitat map at 6, -38 in 30 ms
+[2026.11.27-19.49.37:752][  0]LogSailing: Display: Wildlife: RayHubbard, 11 birds in the table, tier 3 budget far 500 mid 100 near 20, 0 styles without a body mesh, 273 harbour cells
+[2026.11.27-19.49.39:256][  1]LogSailing: Wildlife: 42 flocks, 819 birds (199 resting), drawn 502 quads 43 bodies, 142 in view (nearest osprey 659 m bearing 330 elevation 1.0 deg), 0 flushes, update 1.173 ms
+[2026.11.27-19.49.58:128][601]LogSailing: Wildlife: 43 flocks, 848 birds (230 resting), drawn 511 quads 42 bodies, 3 in view (nearest double_crested_cormorant 105 m bearing 288 elevation -16.9 deg), 0 flushes, update 0.148 ms
