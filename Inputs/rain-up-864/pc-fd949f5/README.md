@@ -39,13 +39,32 @@ Visual and Smoke only, as asked; the Mac runs the full suite. The warnings are t
 - `anim-live-main-*.webp` / `anim-live-pr-*.webp`: two-frame loops, 0.3 s per frame.
 - `crop-live-<build>-streaks-contrast-*.webp`: contrast-stretched water areas at 12.00 s (left) and 12.10 s (right).
 
-**What the frames show:**
-- **The rain sheet looks different between builds.**
-  - Main: the near streaks lean about 30 deg from vertical, slanting up to the right ("/"), across the frame.
-  - PR: the near streaks are close to vertical, a few degrees off.
-  - The camera, boat, sea and frame times are the same on both, so this difference is the PR's.
-- **The fall direction can't be read reliably from two frames 0.1 s apart.**
-  - At storm speeds a streak moves further in 6 frames than its own spacing, and streaks fade in and out between the two times. So the eye can match a streak to the wrong one in the next frame.
-  - In the PR's contrast crop, several streaks are brighter and wider at their top end and fade toward the bottom. That's the look of a falling streak with its tail above. I wouldn't call that conclusive.
+**What the frames show:** see the correction in section 3. The fall direction can't be read reliably from two frames 0.1 s apart: at storm speeds a streak moves further in 6 frames than its own spacing, and streaks fade in and out between the two times.
 
 **To settle it, a slow-motion pair:** `-SailingSlowMo=0.1` (the time dilation for slow-motion recordings), with the same two end times. That makes the 0.1 s step 0.01 s of rain, so each streak moves a fraction of its length and can be followed. It's ~3 min of runs. I didn't run it now: the water bisect is mid bench runs and restarting it would lose them. It can go after the bisect, or ahead of it on your word.
+
+### 3. Slow-motion pair (`slowmo-b1200-*`, `slowmo-b1210-*`, Dec 2 01:36-01:43 local)
+
+**Setup:**
+- The live pair's args plus `-SailingSlowMo=0.1`.
+- Same builds as above: main 13645790 vs #864 + 13645790.
+- Each run took about 135 s of wall time (30 s without slow motion), so the dilation was on.
+
+**Files:**
+- `compare-slowmo-main-left-pr-right-top-12.00s-bottom-12.10s.webp`
+- `anim-slowmo-<build>-b1200-b1210.webp`
+
+**Correction to section 2:** the rain streaks' lean is not a difference between the builds. It changes with time on both:
+- At 12.00 s, main and PR both show "/" streaks leaning about 30 deg.
+- At 12.10 s, both show near-vertical streaks.
+- The boat, sea and camera also move visibly between the two times on both builds.
+
+So my earlier "main leans, the PR is near vertical" was two different moments, not the PR.
+
+**Direction:** these frames still don't show which way the drops travel. Between the two frames the whole scene moves, the streaks re-form, and no single streak can be followed. Frame pairs from the packaged game won't settle it.
+
+**What would settle it:**
+- A recorded clip: the Mac's `DEMO=1 RECORD=15 scripts/bench-mac.sh`, or the PC with a frame recorder. Nothing like that is installed here, and I won't add one without Bean's OK.
+- Or reading `M_Rain`'s streak-direction term, the V panner against the cylinder's V = 0 end the PR comment describes, in the editor.
+
+**Tests stay green:** Visual and Smoke on #864 + main 13645790 (see the top of this file).
