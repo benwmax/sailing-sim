@@ -1,4 +1,10 @@
-# PR #846 (tide steps) on the PC, head abbcabf9 (Dec 2 2026)
+# PR #846 (tide steps) on the PC, head abbcabf9
+
+This folder has two runs:
+- **Dec 2 2026:** tests and a 20 min tide-step hitch, on main 21527c55. That's below.
+- **The earlier tide-memory cell** against main 8768dacc, kept unchanged at the end, with its `tidecell-*` folders.
+
+## Dec 2 2026: tests and the 20 min tide-step hitch
 
 **The tree:**
 - abbcabf9e with origin/main **21527c55** merged locally: 75767567, parents abbcabf9e and 21527c55b. The merge was clean.
@@ -20,7 +26,7 @@
 
 **All pass.** Coast.KeptKeepsProxy notes that it skipped its proxy checks under `-nullrhi` ("run this test with a renderer"). The other warnings are this PC's usual ones.
 
-## Tide-step hitch on Galveston, main 21527c55 vs PR, 20 min each
+### Tide-step hitch on Galveston, main 21527c55 vs PR, 20 min each
 
 **Run:**
 - 3840x2160 Ultra at 100%, crew off.
@@ -42,7 +48,7 @@ So each run has exactly one live 2 cm step.
 | **10-15 (the step at 13:37)** | 23 | **3** | **53.7** | 17 | **0** | **38.2** |
 | 15-20 | 7 | 1 | 51.7 | 5 | 0 | 35.4 |
 
-### The worst frames around the step (812-823 s; `tide20-*-slow-frames.csv`)
+#### The worst frames around the step (812-823 s; `tide20-*-slow-frames.csv`)
 
 | | frame ms | game ms | render ms | RHI ms |
 |---|---|---|---|---|
@@ -76,3 +82,39 @@ So each run has exactly one live 2 cm step.
 | PR | 15,056 MB | 14,611 MB | 14,469 MB |
 
 Both settle to the same level. The PR starts about 300 MB higher and ends about 115 MB lower.
+
+---
+
+## #846 at abbcabf9 vs main 8768dacc: tide-memory cell (PC, RTX 4090)
+
+Both packages Development, built on the PC (#846: MSVC build clean, 0 warnings). Same cell on each, 1020 s measured,
+4K Ultra at 100%, Galveston, fixed run at 305 deg, forced tide step every 20 s (50 steps), `-llm -llmcsv`.
+Args in each `args.txt`.
+
+### The ini is in effect in both
+
+Each log (lines in `cvars.txt`):
+
+    d3d12.UploadHeap.PoolAllocationStrategy = "0"      LastSetBy: SystemSettingsIni
+    d3d12.UploadHeap.BigBlock.PoolSize = "33554432"    LastSetBy: Constructor
+
+### Results
+
+| | #846 abbcabf9 | main 8768dacc |
+|---|---|---|
+| private MB, minute 3 -> 17 | 15036 -> 14578 | 14841 -> 14582 |
+| private MB/min | -32.8 | -18.6 |
+| D3D12AllocatorUnused MB, minute 3 -> 15 (LLM) | 391 -> 389 (flat) | 347 -> 330 (flat) |
+| tide-step hitch, median / max ms (frame) | 51.6 / 169.9 | 83.3 / 173.1 |
+| tide-step render thread, median / max ms | 24.4 / 49.9 | 28.1 / 100.2 |
+| mean fps (from 30 s) | 47.9 | 43.2 |
+
+Hitch = the longest frame within 1 s of each logged tide step (50 steps each).
+
+### Reading
+
+- With strategy 0 from the ini neither build climbs: both fall slowly after the warm-up, and the D3D12 allocator's
+  unused pool memory stays flat in both. So on memory #846 adds nothing on top of the ini.
+- #846 is better on the step itself: median step hitch 52 ms against 83 ms, render-thread worst 50 ms against 100 ms,
+  and about 5 fps more on average over the cell. Max frame hitch is the same (~170 ms) on both.
+- The last LLM minutes (16-17) rise on both as the bench ends and shuts down; left out of the slope.
