@@ -807,39 +807,50 @@ namespace Sailing
 			C.AddedMassRatio = Vec3(0.05, 0.30, 0.20);
 			C.AddedInertiaRatio = Vec3(0.10, 0.15, 0.20);
 			FHullShape H;
-			H.BowX = 1.68; H.SternX = -1.675; H.WaterlineMidX = -0.10; H.WaterlineHalfLength = 1.45;
+			// The hull is the model's (Tools/shipkit/moth/lines_moth.json, docs/moth-13): 3.355 m by 0.38 m, its full V sections
+			// (half-breadth ~ t^0.2) floating her 115 kg with 0.194 m of draft; the sheer 0.16 m over the waterline amidships, 0.21
+			// at the bow. BilgePower 11 gives the formula hull that draft (0.342 m at the 1.6 phase 1 had).
+			H.BowX = 1.6775; H.SternX = -1.6775; H.WaterlineMidX = -0.10; H.WaterlineHalfLength = 1.45;
 			H.MaxHalfBeam = 0.19; H.MaxBeamX = -0.1; H.AftLength = 1.5; H.TransomBeamLoss = 0.04;
-			H.SheerZ = 0.12; H.SheerRise = 0.06; H.SheerRiseFromX = 0.6; H.BilgePower = 1.6; H.BowOverhangSlope = 1.5; H.SternOverhangSlope = 0.3;
+			H.SheerZ = 0.16; H.SheerRise = 0.05; H.SheerRiseFromX = 0.0; H.BilgePower = 11.0; H.BowOverhangSlope = 1.5; H.SternOverhangSlope = 0.3;
 			H.PlaningLift = 0.006;
 			C.Hulls = { H };
-			C.LengthOverall = 3.355; C.WaterlineLength = 2.9; C.Beam = 2.25; C.WaterlineBeam = 0.30; C.Draft = 1.42;
+			C.LengthOverall = 3.355; C.WaterlineLength = 2.9; C.Beam = 2.25; C.WaterlineBeam = 0.30; C.Draft = 1.25;
 			C.Residuary = kPlaningDinghy;
 			C.WettedAreaCoef = 3.0; C.FormFactor = 1.10; C.HullLateralArea = 0.06; C.MunkAddedMass = 15.0; C.YawDampingLinear = 30.0;
 			// The struts: the daggerboard (0.115 m chord, 1.05 m under the hull) and the rudder blade from its gantry 0.5 m
 			// behind the transom (0.085 m chord, 1.53 m from 0.2 m above the waterline to the elevator). Only their wet part
 			// works (Immersion), so flying they grip with the 0.4 to 0.6 m still in the water.
-			C.Foils = { Foil(EFoilRole::Board, Vec3(0.05, 0.0, -0.80), 0.121, 0.115, 8.0, 12.0),
-				Foil(EFoilRole::Rudder, Vec3(-2.20, 0.0, -0.565), 0.130, 0.085, 8.0, 12.0) };
+			// (As built, foils_moth.json: the strut's quarter chord at x 0.1, both struts' feet 1.05 m under the hull's lowest
+			// point, the rudder on the gantry 0.5 m behind the transom, its head 0.25 m over the waterline.)
+			C.Foils = { Foil(EFoilRole::Board, Vec3(0.10, 0.0, -0.719), 0.121, 0.115, 8.0, 12.0),
+				Foil(EFoilRole::Rudder, Vec3(-2.18, 0.0, -0.497), 0.150, 0.100, 8.0, 12.0) };
 			for (FFoilDef& F : C.Foils) { F.Params.ProfileDrag = 0.008; F.VentStartDeg = 35.0; F.VentEndDeg = 60.0; F.VentDepth = 0.7; }
 			C.MaxRudderAngleDeg = 25.0; C.RudderStockToCP = 0.015; C.TillerLength = 1.0; C.HelmStiffness = 120.0; C.RudderResponseTime = 0.08;
 			// The lifting foils, at the struts' feet 1.33 m under the design waterline.
 			FLiftingFoilDef Main;
-			Main.Params.Center = Vec3(0.05, 0.0, -1.33); Main.Params.Span = 1.10; Main.Params.Area = 0.12;
+			Main.Params.Center = Vec3(0.10, 0.0, -1.244); Main.Params.Span = 1.10; Main.Params.Area = 0.12;
 			Main.Params.IncidenceDeg = 2.0; Main.bWandFlap = true;
 			FLiftingFoilDef Elevator;
-			Elevator.Params.Center = Vec3(-2.22, 0.0, -1.33); Elevator.Params.Span = 0.80; Elevator.Params.Area = 0.065;
+			Elevator.Params.Center = Vec3(-2.18, 0.0, -1.244); Elevator.Params.Span = 0.80; Elevator.Params.Area = 0.065;
 			Elevator.Params.IncidenceDeg = 0.0; Elevator.Params.FlapEffectiveness = 0.0; Elevator.Params.StallAngleDeg = 12.0;
 			Elevator.bElevator = true;
 			C.LiftingFoils = { Main, Elevator };
 			C.ElevatorTrimRangeDeg = 3.0;
-			// The wand: pivoted on the bow 0.30 m above the bottom, 0.93 m long; at its 30 deg set point the bow flies with
-			// the pivot 0.80 m over the water, the hull's bottom about half a metre clear.
-			C.Wand.Pivot = Vec3(1.62, 0.0, 0.02); C.Wand.Length = 0.93; C.Wand.SetAngleDeg = 30.0; C.Wand.FlapAtSetDeg = 3.0;
-			C.Wand.GearingFlapPerWand = 0.45; C.Wand.RideHeightRangeDeg = 10.0; C.Wand.LagSeconds = 0.04;
+			// The wand (foils_moth.json): pivoted on a short bowsprit 0.16 m ahead of the stem, 0.03 m over the sheer, 0.93 m long,
+			// trailing aft. At its 19 deg set point the pivot is 0.88 m over the water and the hull's lowest point 0.45 m clear, as
+			// the model draws her flying. At 19 deg the wand turns 3.3 rad per metre of height (2.2 at phase 1's 30 deg), so the
+			// gearing is 0.30 for the same lift per centimetre.
+			C.Wand.Pivot = Vec3(1.84, 0.0, 0.24); C.Wand.Length = 0.93; C.Wand.SetAngleDeg = 19.0; C.Wand.FlapAtSetDeg = 3.0;
+			C.Wand.GearingFlapPerWand = 0.30; C.Wand.RideHeightRangeDeg = 10.0; C.Wand.LagSeconds = 0.04;
 			// Rig: a 5.1 m two-piece carbon mast stepped 0.55 m ahead of the main foil; the deck-sweeper's foot on the deck
 			// seals the gap, so its induced aspect ratio is twice its own (the deck's mirror image).
-			C.MastX = 0.60; C.MastheadZ = 5.25; C.MastDiameter = 0.05; C.SparFloatLiters = 12.0;
-			SetMain(C, 0.15, 5.19, 2.30, 0.20, 0.18, 0.62, 0.45, 8.25, 3.8, 6.0, 0.11);
+			// As built (rig_moth.json): stepped on the deck at x 0.7 (0.19 m over the waterline), raked 12 deg aft, so the luff
+			// runs from 0.62 at the foot to -0.33 at the head; the boom's gooseneck 0.38 m over the deck, the sail's foot below it
+			// sweeping down to the deck.
+			C.MastX = 0.70; C.MastheadZ = 5.18; C.MastDiameter = 0.05; C.SparFloatLiters = 12.0;
+			SetMain(C, 0.15, 5.15, 2.30, 0.20, 0.18, 0.62, -0.33, 8.25, 3.8, 6.0, 0.11);
+			C.BoomZ = 0.57;
 			C.Jib.NumStrips = 0; C.Spinnaker.NumStrips = 0;
 			C.MainMaxEaseDeg = 80.0; // the shrouds go to the wing bars
 			C.TravelerRangeDeg = 3.0;

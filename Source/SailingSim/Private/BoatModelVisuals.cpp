@@ -533,6 +533,17 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 		if (FPackageName::DoesPackageExist(TEXT("/Game/Boats/J22Hero/SM_J22H_TillerExt"))) Paths.Add(FSoftObjectPath(TEXT("/Game/Boats/J22Hero/SM_J22H_TillerExt.SM_J22H_TillerExt")));
 		return Paths;
 	}
+	// The foiling moth (docs/moth-13): her nine parts, once imported (/Game/Boats/Moth).
+	if (Type == EBoatType::Moth)
+	{
+		if (!FPackageName::DoesPackageExist(TEXT("/Game/Boats/Moth/SM_Moth_Hull")) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return Paths;
+		for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder"), TEXT("Elevator"), TEXT("Flap"), TEXT("Wand"), TEXT("Rigging") })
+		{
+			const FString Path = FString::Printf(TEXT("/Game/Boats/Moth/SM_Moth_%s"), Part);
+			if (FPackageName::DoesPackageExist(Path)) Paths.Add(FSoftObjectPath(Path + FString::Printf(TEXT(".SM_Moth_%s"), Part)));
+		}
+		return Paths;
+	}
 	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet") };
 	if (int32(Type) <= 0 || int32(Type) >= int32(UE_ARRAY_COUNT(BoatTags)) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return Paths;
 	const TCHAR* Tag = BoatTags[int32(Type)];
@@ -639,6 +650,28 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 		M.bMirrorTwinRudder = true;   // (her crew's ground as the fleet model's: no cockpit, so the bridge flag reads nothing)
 		if (M.Hull && M.Mast && M.Boom && M.Rudder) return M;
 		M = FBoatModelMeshes();
+	}
+	// The foiling moth (docs/moth-13): her parts from Tools/shipkit/moth, imported to /Game/Boats/Moth. Hull, mast, boom and
+	// rudder as every boat's; the elevator hangs on the rudder, the flap and wand on the hull, each turned by the tick
+	// (docs/moth-physics); her standing rigging is drawn as built. Until they are imported she is drawn from her config.
+	if (Type == EBoatType::Moth && !FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats")))
+	{
+		auto LoadMoth = [](const TCHAR* Part) -> UStaticMesh*
+		{
+			const FString Path = FString::Printf(TEXT("/Game/Boats/Moth/SM_Moth_%s"), Part);
+			return FPackageName::DoesPackageExist(Path) ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s.SM_Moth_%s"), *Path, Part)) : nullptr;
+		};
+		M.Hull = LoadMoth(TEXT("Hull"));
+		M.Mast = LoadMoth(TEXT("Mast"));
+		M.Boom = LoadMoth(TEXT("Boom"));
+		M.Rudder = LoadMoth(TEXT("Rudder"));
+		M.Elevator = LoadMoth(TEXT("Elevator"));
+		M.Flap = LoadMoth(TEXT("Flap"));
+		M.Wand = LoadMoth(TEXT("Wand"));
+		M.Rigging = LoadMoth(TEXT("Rigging"));
+		M.bTravelerBridge = false; // no cockpit: the sailor sits on the wings (CrewWingZ)
+		if (M.Hull && M.Mast && M.Boom && M.Rudder) return M;
+		return FBoatModelMeshes();
 	}
 	// Visual V7: the other seven from Tools/blender/build_fleet.py (scripts/make-boat-models.sh), loaded by class. The
 	// prologue's maxi is the PC's hero model (Tools/boats/maxi/build_maxi.py, imported by import_boats.py `maxi`) on every
@@ -825,7 +858,9 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 			AgeDevPart(GlassPart);
 		}
 	}
-	ModelMast = AddModelPart(Model.Mast, BoatRoot, ModelHull->GetSocketTransform(TEXT("MastStep"), RTS_Component).GetLocation());
+	// (The moth's step is MastBase: docs/moth-13.)
+	const FName StepSocket = Model.Hull->FindSocket(TEXT("MastStep")) || !Model.Hull->FindSocket(TEXT("MastBase")) ? FName(TEXT("MastStep")) : FName(TEXT("MastBase"));
+	ModelMast = AddModelPart(Model.Mast, BoatRoot, ModelHull->GetSocketTransform(StepSocket, RTS_Component).GetLocation());
 	MastBendHeightCm = FMath::Max(Model.Mast->GetBounds().GetBox().Max.Z, 100.f);
 	MastMaterial = ModelMast->CreateDynamicMaterialInstance(ModelMast->GetMaterialIndex(TEXT("Aluminium")) >= 0 ? ModelMast->GetMaterialIndex(TEXT("Aluminium")) : 0);
 	// The boom hangs on the gooseneck pivot (placed from the physics rig); the rudder turns on its stock.
@@ -897,6 +932,36 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 			AgeDevPart(AddModelPart(Model.RudderBlade, BladePivot, FVector::ZeroVector));
 		}
 	}
+	// The foiling moth (docs/moth-13): each moving part on a pivot at its socket, built about it (turned by the tick); the
+	// elevator on the rudder's socket so it steers with it. Her shrouds, forestay and lines are drawn as built.
+	auto AddPivot = [this](USceneComponent* Parent, const FVector& At) -> USceneComponent*
+	{
+		USceneComponent* Pivot = NewObject<USceneComponent>(this);
+		Pivot->SetupAttachment(Parent);
+		Pivot->SetRelativeLocation(At);
+		Pivot->RegisterComponent();
+		BoatParts.Add(Pivot);
+		return Pivot;
+	};
+	if (Model.Elevator && ModelRudder && Model.Rudder->FindSocket(TEXT("ElevatorPivot")))
+	{
+		ElevatorPivot = AddPivot(ModelRudder, ModelRudder->GetSocketTransform(TEXT("ElevatorPivot"), RTS_Component).GetLocation());
+		AgeDevPart(AddModelPart(Model.Elevator, ElevatorPivot, FVector::ZeroVector));
+	}
+	if (Model.Flap && Model.Hull->FindSocket(TEXT("FlapHinge")))
+	{
+		FlapPivot = AddPivot(BoatRoot, ModelHull->GetSocketTransform(TEXT("FlapHinge"), RTS_Component).GetLocation());
+		AgeDevPart(AddModelPart(Model.Flap, FlapPivot, FVector::ZeroVector));
+	}
+	if (Model.Wand && Model.Hull->FindSocket(TEXT("WandPivot")))
+	{
+		WandPivot = AddPivot(BoatRoot, ModelHull->GetSocketTransform(TEXT("WandPivot"), RTS_Component).GetLocation());
+		AgeDevPart(AddModelPart(Model.Wand, WandPivot, FVector::ZeroVector));
+	}
+	// Her shrouds and forestay as built (the live rig below leaves her standing rigging to it). Her Lines part (mainsheet,
+	// vang, cunningham, the wand's shock cord as built at rest) stays out: the boom swings, so the live sheet from her boat's
+	// sockets draws it.
+	if (Model.Rigging) AddModelPart(Model.Rigging, BoatRoot, FVector::ZeroVector);
 	// Hobie 16 rebuild: the tiller crossbar across the two arms' ends (TillerBarPose in the tick keeps it on them), built about
 	// its middle at rest (the hull's TillerBarMid); the arm's end is the rudder part's TillerBarJoint.
 	if (Model.TillerBar && RudderParts.Num() >= 2 && Model.Hull->FindSocket(TEXT("TillerBarMid")) && Model.Rudder->FindSocket(TEXT("TillerBarJoint")))
@@ -1042,7 +1107,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	const bool bJClass = Boat.GetConfig().Type == EBoatType::Bluebonnet;
 	const float JibSheetR = bJClass ? 1.4f : 0.45f, MainPartR = bJClass ? 1.3f : 0.35f, MainTailR = bJClass ? 1.3f : 0.4f;
 	const float SpinGuyR = bJClass ? 1.3f : 0.4f, SpinSheetR = bJClass ? 1.2f : 0.4f;
-	if (Has(ModelMast, TEXT("Hounds")))
+	// (The moth's standing rigging is her SM_Moth_Rigging part, drawn as built: docs/moth-13.)
+	const bool bBuiltRigging = Boat.GetConfig().Type == EBoatType::Moth;
+	if (!bBuiltRigging && Has(ModelMast, TEXT("Hounds")))
 	{
 		const FVector Hounds = RigPoint(ModelMast, TEXT("Hounds"));
 		if (Has(ModelHull, TEXT("ForestayTack"))) Wires.Add({ RigPoint(ModelHull, TEXT("ForestayTack")), Hounds, WireR, 0.f });
@@ -1960,8 +2027,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 	const FBoatTelemetry& T = Boat.GetTelemetry();
 	const float Speed = float(T.SpeedThroughWater);
+	// (A foiler flying has no bow in the water: no bow wave, and so no sheets peeled off its lip: docs/moth-physics.)
 	bool bShow = GM && !bGhost && !NoBowWaveArg.Get() && USailingSettings::Get()->Quality > ESailingQuality::Low && Speed > 1.5f
-		&& !Boat.GetConfig().Hulls.empty();
+		&& !Boat.GetConfig().Hulls.empty() && !T.bFoiling;
 	if (bShow && bTrafficBoat)
 	{
 		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -2622,6 +2690,13 @@ bool ASailboatPawn::TillerEndCm(FVector& Out) const
 	if (ModelRudder->DoesSocketExist(TEXT("TillerEnd")))
 	{
 		Out = RigPoint(ModelRudder, TEXT("TillerEnd"));
+		return true;
+	}
+	// The moth's tiller ends in the universal joint of her long extension (docs/moth-13: TillerJoint on the rudder part).
+	// Without it her helm had no tiller to hold, and the arms stayed in the stance's own pose, one raised.
+	if (ModelRudder->DoesSocketExist(TEXT("TillerJoint")))
+	{
+		Out = RigPoint(ModelRudder, TEXT("TillerJoint"));
 		return true;
 	}
 	const FBoatConfig& Cfg = Boat.GetConfig();

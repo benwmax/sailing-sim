@@ -107,6 +107,10 @@ void FBoatStepJob::Run() const
 					Controls->CrewAft = Assisted.CrewAft;
 				}
 			}
+			// docs/moth-physics/: a foiler's twist grip is the sailor's hand on the tiller extension, flying her level, as the
+			// body's balance is a reflex: it stays the crew's whether the sheets are the player's or the assist's (it was copied
+			// only with the assist's sheets, so with the player's sheet in hand the elevator sat at its rigged angle).
+			if (Boat->GetConfig().HasLiftingFoils()) Controls->ElevatorTrim = Assisted.ElevatorTrim;
 			Controls->Tiller = Before.Tiller;
 			Controls->bWingOnWing = Before.bWingOnWing;
 		}

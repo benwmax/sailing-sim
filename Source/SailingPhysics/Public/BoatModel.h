@@ -217,11 +217,11 @@ namespace Sailing
 	 */
 	struct FWandDef
 	{
-		Vec3 Pivot = Vec3(1.62, 0.0, 0.02);
+		Vec3 Pivot = Vec3(1.84, 0.0, 0.24);
 		double Length = 0.93;
-		double SetAngleDeg = 30.0;
+		double SetAngleDeg = 19.0;
 		double FlapAtSetDeg = 3.0;
-		double GearingFlapPerWand = 0.45;
+		double GearingFlapPerWand = 0.30;
 		double RideHeightRangeDeg = 10.0;
 		double LagSeconds = 0.04;
 		bool Has() const { return Length > 0.0; }

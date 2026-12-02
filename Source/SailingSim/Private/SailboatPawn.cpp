@@ -415,6 +415,7 @@ void ASailboatPawn::RebuildBoatVisuals()
 	ModelWheel = nullptr;
 	WheelPivot = nullptr;
 	KeelPivot = nullptr;
+	ElevatorPivot = FlapPivot = WandPivot = nullptr;
 	BladePivots.Reset();
 	ModelTillerBar = nullptr;
 	TillerArmCm = TillerBarRestCm = FVector::ZeroVector;
@@ -4179,6 +4180,12 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 		if (Axis.Equals(FVector::UpVector)) RudderPivots[K]->SetRelativeRotation(FRotator(0.f, -FMath::RadiansToDegrees(S.RudderAngle), 0.f));
 		else RudderPivots[K]->SetRelativeRotation(FQuat(Axis, -S.RudderAngle));
 	}
+	// The foiling moth (docs/moth-physics): the elevator at the twist grip's angle, the flap where the wand's linkage has it,
+	// the wand at its angle from the vertical (drawn at the 19 deg it trails flying, so turned by the difference; a positive
+	// pitch takes a part's trailing edge down, and swings the trailing wand forward).
+	if (ElevatorPivot) ElevatorPivot->SetRelativeRotation(FRotator(float(T.ElevatorDeg), 0.f, 0.f));
+	if (FlapPivot) FlapPivot->SetRelativeRotation(FRotator(float(T.FlapDeg), 0.f, 0.f));
+	if (WandPivot) WandPivot->SetRelativeRotation(FRotator(-float(T.WandDeg - Boat.GetConfig().Wand.SetAngleDeg), 0.f, 0.f));
 	// Catalina 22 rebuild (docs/c22-13): the swing keel wound toward the physics' Board, the blade kicked up as the physics has it.
 	if (KeelPivot || BladePivots.Num())
 	{
