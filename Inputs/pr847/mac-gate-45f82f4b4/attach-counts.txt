@@ -1,0 +1,7 @@
+main 136457900: cannot attach 21
+   1 PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_84' which is static to it. Aborting.
+   1 PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_83' which is static to it. Aborting.
+   1 PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_82' which is static to it. Aborting.
+   1 PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_81' which is static to it. Aborting.
+   1 PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_80' which is static to it. Aborting.
+pr847-45f82f4b4 1248d54eb: cannot attach 0
