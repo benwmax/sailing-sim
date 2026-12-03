@@ -1178,6 +1178,21 @@ void ASailboatPawn::ApplyDifficulty()
 	FSceneLimits::For(!bTrafficBoat && !bGhost && GM && GM->GetScene()).ApplyTo(Boat.GetMutableConfig());
 }
 
+namespace
+{
+	/** -SailingReef=<n> on a square-rigger reefs her topsails (the frigate's sail stills, Nov 30 2026: the arg reached only a
+	 *  fore-and-aft reef). Applied at the reset and again when a start clears the controls (StartDrill). */
+	void SquareReefFromArg(const FBoatConfig& Cfg, int32 ReefArg, FBoatControls& Out)
+	{
+		for (int32 I = 0; I < int32(Cfg.Square.Sails.size()) && I < Sailing::kMaxSquareSails; ++I)
+		{
+			const Sailing::FSquareSailDef& Sq = Cfg.Square.Sails[size_t(I)];
+			if (Sq.Kind == Sailing::ESquareSailKind::Topsail)
+				Out.SquareReef[I] = (unsigned char)FMath::Clamp(ReefArg, 0, int32(Sq.ReefAreaFraction.size()));
+		}
+	}
+}
+
 void ASailboatPawn::ResetBoat()
 {
 	CameraShoreLiftCm = 0.f;   // #498: the view starts again from where the boat starts
@@ -1249,6 +1264,7 @@ void ASailboatPawn::ResetBoat()
 	if (!bTrafficBoat && FParse::Value(SailingArgs::Dev(), TEXT("SailingReef="), ReefArg))
 	{
 		Controls.Reef = FMath::Clamp(ReefArg, 0, int32(Boat.GetConfig().ReefLuffFraction.size()));
+		SquareReefFromArg(Boat.GetConfig(), ReefArg, Controls);
 	}
 	TrimAssist.Reset();
 	// Prologue step 2: the crew start again from the reset boat (the scene's checkpoint moves the player as it re-enters).
@@ -2601,6 +2617,11 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 	{
 		Eye = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(Helm->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 	}
+	// A ship's wheel (the frigate's double wheel, about 1.8 m across) fills the view from behind its hub: the eye stands at
+	// the weather side of it, clear of the rim, where her deck and sails show past it (Nov 30 2026). -SailingWheelEyeBehind
+	// keeps the helm's own head.
+	static SailingArgs::FCachedFlag WheelBehindArg(TEXT("SailingWheelEyeBehind"));
+	if (C.HasSquareRig() && !WheelBehindArg.Get()) Eye.Y = Side * 115.f;
 	// docs/cockpit-tack/: through a tack or gybe the helm's head drops under the boom and bobs with their steps, and the
 	// trimmer crosses just ahead of it: the eye follows it steadied (FCockpitEye), keeping off the other heads and the
 	// boom, and leads the look a little into the turn. -SailingCockpitRaw is the head as it was.
@@ -3002,7 +3023,9 @@ void ASailboatPawn::UpdateCrewShown()
 		USkeletalMeshComponent* Figure = Crew[I];
 		if (!Figure) continue;
 		const bool bHelm = I == Crew.Num() - 1;
-		if (!(bCockpit && bHelm)) Figure->SetVisibility(bShow, true);   // (the cockpit view hides the helm itself)
+		// (the cockpit view hides the helm itself; a hidden crew hides it here too: a ship's wheel view is the walker's camera,
+		// which never hid it, so the frigate's helm stood drawn beside the wheel eye, Dec 3 2026)
+		if (!(bCockpit && bHelm) || !bShow) Figure->SetVisibility(bShow, true);
 		if (!bShow) Figure->VisibilityBasedAnimTickOption = bHelm ? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones : EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		else if (bWasHidden) Figure->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
 	}
@@ -3462,6 +3485,11 @@ void ASailboatPawn::StartDrill(ESailingDrill Drill)
 		Controls.MainSheet = Controls.JibSheet = 0.6;
 		TrimAssist.Reset(); // a new start: no held ease or tack call carried over (feedback #23)
 		if (!bTrafficBoat && FParse::Param(SailingArgs::Dev(), TEXT("SailingSpinnaker"))) Controls.bSpinnaker = Boat.GetConfig().HasSpinnaker();
+		if (int32 StartReef = 0; !bTrafficBoat && FParse::Value(SailingArgs::Dev(), TEXT("SailingReef="), StartReef))
+		{
+			Controls.Reef = FMath::Clamp(StartReef, 0, int32(Boat.GetConfig().ReefLuffFraction.size()));
+			SquareReefFromArg(Boat.GetConfig(), StartReef, Controls);
+		}
 		ApplyStateToTransform();
 	}
 	MaxContactKnots = 0.0;
@@ -5346,6 +5374,9 @@ void ASailboatPawn::UpdateCapture(float DeltaSeconds)
 			HelmFigure->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 			Location = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(HelmFigure->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 		}
+		// A ship's wheel: beside it, to weather, as the cockpit view (UpdateCockpitCamera).
+		static SailingArgs::FCachedFlag CaptureWheelBehindArg(TEXT("SailingWheelEyeBehind"));
+		if (Boat.GetConfig().HasSquareRig() && !CaptureWheelBehindArg.Get()) Location.Y = HelmSide * 115.f;
 		CaptureCamera->SetRelativeLocationAndRotation(Location, Rotation);
 		// We are the helmsman: hide the crew figures beside us (the camera is in one's head and the simple figures
 		// would fill a phone's frame); those further forward stay in view, as in the reference clips.
