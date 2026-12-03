@@ -1,0 +1,26 @@
+#881 gate rerun and sun-aimed stills queued 22:11:02, after #882 (P882DONE)
+#881 9e8cc3a12 (main ce4566af5 + 54156ff + M_WaterV4) start 22:12:12
+  still gulf18-helm-into-sun
+  still gulf18-helm-into-sun-classic
+  still gulf18-helm-into-sun-glow2
+  still gulf18-helm-into-sun-glow0.5
+  still gulf18-chase-into-sun-glow2
+  still gulf18-chase-into-sun-glow0.5
+gate --scope water --no-tests #881 9e8cc3a12 start 22:16:31
+  gate water exit 0 22:24:47
+[gate] the Mac lock is held by its owner (sun glow 881 session 6e6e3d2b)
+[gate] gate-1203-1616: origin/main + 9e8cc3a12305e4459e73f8815eb6064748c2fbcc
+[gate 0 s] build
+[gate 51 s] package: Content changed, full recook
+[gate 312 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 495 s] bench done
+[gate 495 s] gate passed
+    beam8      High      55.7 fps  p99 21.71 ms  water 4.23 ms  render 100%
+    beat15     High      51.0 fps  p99 22.13 ms  water 4.41 ms  render 100%
+    storm      High      47.1 fps  p99 24.34 ms  water 4.24 ms  render 100%
+    marina     High      53.8 fps  p99 19.81 ms  water 3.97 ms  render 100%
+    coast-day  High      51.3 fps  p99 20.32 ms  water 4.37 ms  render 100%
+    gulf-sea   High      68.3 fps  p99 15.56 ms  water 4.37 ms  render 100%
+    helm-eye   High      54.7 fps  p99 19.72 ms  water 3.1 ms  render 100%
+    bridge     High      58.8 fps  p99 17.87 ms  water 4.52 ms  render 100%
+    storm      Medium    65.0 fps  p99 17.3 ms  water 3.23 ms  render 67%

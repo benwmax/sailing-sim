@@ -1,0 +1,18 @@
+[gate] the Mac lock is held by its owner (sun glow 881 session 6e6e3d2b)
+[gate] gate-1203-1616: origin/main + 9e8cc3a12305e4459e73f8815eb6064748c2fbcc
+[gate 0 s] build
+[gate 51 s] package: Content changed, full recook
+[gate 312 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 495 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.7   21.71   16.89  ok
+beat15         High      51.0   22.13   18.77  ok
+storm          High      47.1   24.34   19.27  ok
+marina         High      53.8   19.81   17.41  ok
+coast-day      High      51.3   20.32   18.81  ok
+gulf-sea       High      68.3   15.56   13.34  ok
+helm-eye       High      54.7   19.72   17.26  ok
+bridge         High      58.8   17.87   15.87  ok
+storm          Medium    65.0    17.3   15.35  ok
+gate: pass
+[gate 495 s] gate passed
