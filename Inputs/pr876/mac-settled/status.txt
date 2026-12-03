@@ -1,0 +1,20 @@
+queued 13:00:18: after #878 r2 (P878BDONE)
+#876 settled 544e62c, main b5d94fea5 merged in, built, warnings 0 13:03:47
+  materials rebuilt: exits 0 0 0 13:04:19
+  changed: Content/Materials/M_WaterV4.uasset Content/Materials/M_Ground.uasset Content/World/Edges/M_ShoreEdge.uasset  (other Content changes left unstaged: 42)
+  BRANCH PUSHED claude/shore-wash-24opir = 87d1b86fa (main merged in, then the assets; no force) 13:04:24
+  SailingSim.Visual (exit 0): 115 passed, 0 failed, 115 total 13:08:36
+Success  SailingSim.Visual.HullClip
+Success  SailingSim.Visual.ShoreTravel
+Success  SailingSim.Visual.ShoreWash
+Success  SailingSim.Visual.WaveMatch
+Success  SailingSim.Visual.Whitecaps
+Success  SailingSim.Visual.WhitecapsSeen
+  SailingSim.Lake (exit 0): 20 passed, 0 failed, 20 total 13:09:59
+Success  SailingSim.Lake.LeeShoreChop
+Success  SailingSim.Lake.ShoreDetail
+Success  SailingSim.Lake.ShoreField
+Success  SailingSim.Lake.ShorelineMatchesMapData
+Success  SailingSim.Lake.ShoreMapAtRamp
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 13:10:22
+Success  SailingSim.Smoke.CameraOffShore

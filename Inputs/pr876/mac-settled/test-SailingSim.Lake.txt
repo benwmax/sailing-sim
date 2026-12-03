@@ -1,0 +1,22 @@
+Success  SailingSim.Lake.CanopySmooth
+Success  SailingSim.Lake.ClubBerth
+Success  SailingSim.Lake.Crowns
+Success  SailingSim.Lake.DockLinesHold
+Success  SailingSim.Lake.DocksAndBridgesStopTheBoat
+Success  SailingSim.Lake.GaugeLevel
+Success  SailingSim.Lake.HeightAtNonFinite
+Success  SailingSim.Lake.Houses
+Success  SailingSim.Lake.InIronsAtLaunch
+Success  SailingSim.Lake.LeeShoreChop
+Success  SailingSim.Lake.Marina
+Success  SailingSim.Lake.RunsAgroundInShallows
+Success  SailingSim.Lake.SeaStateSwan
+Success  SailingSim.Lake.ShelterBandBehindTrees
+Success  SailingSim.Lake.ShoreDetail
+Success  SailingSim.Lake.ShoreField
+Success  SailingSim.Lake.ShorelineMatchesMapData
+Success  SailingSim.Lake.ShoreMapAtRamp
+Success  SailingSim.Lake.TiedUpSitsStill
+Success  SailingSim.Lake.WindShadowAndFetch
+
+20 passed, 0 failed, 20 total
