@@ -106,29 +106,40 @@ def test_bank():
 
 def flatten(code):
     """WATER_PIXEL for hlsl_np: its branch opened out, sincos as two calls, the shore map's channels and the parameter's
-    w as names, and the pixel's footprint given (no ddx on numpy). Nothing else changes."""
+    w as names, and the pixel's footprint and the map's four neighbouring depths (swTap) given (no ddx and no texture on
+    numpy). Nothing else changes."""
     code = re.sub(r"\[branch\] if \(ShoreWash\.w > 0\.0 && sd < swFeel\)\s*\{", "", code)
     code = code[:code.rindex("}")]
     code = code.replace("float swSn, swCs;", "").replace("sincos(swTh, swSn, swCs);", "float swSn = sin(swTh), swCs = cos(swTh);")
     code = re.sub(r"float2 swDx = [^\n]*\n", "", code)
     code = re.sub(r"float swFoot = [^\n]*\n", "", code)
     code = re.sub(r"float swFootL = [^\n]*\n", "", code)
-    return code.replace("sm.g", "smG").replace("sm.ba", "smBA").replace("ShoreWash.w", "swW")
+    code = re.sub(r"float4 swTap = 0\.0;\n", "", code)
+    code = re.sub(r"\[branch\] if \(sd < 0\.6\) swTap = [^\n]*\n", "", code)
+    return code.replace("sm.g", "smG").replace("sm.ba", "smBA").replace("ShoreWash.w", "swW").replace("swTap.w", "swTapW")
 
 
-def beach(clock, foot=0.01, on=1.0, slope=0.1):
-    """A plane beach: the water deepens to the south (x is north, the bank at x = 0), so a wave travels north."""
-    xs = np.linspace(-14.0, -0.02, 700)
+def beach(clock, foot=0.01, on=1.0, slope=0.1, shelf=0.0, north=-0.02):
+    """A plane beach: the water deepens to the south (x is north, the bank at x = 0), so a wave travels north. With a
+    shelf, the first 6 m from the bank are that deep and flat (the lip at 6 m drops at the slope); north > 0 carries on over the land (depth 0)."""
+    xs = np.linspace(-14.0, north, 700)
     ys = np.linspace(0.0, 8.0, 5)
     Xn, Ye = np.meshgrid(xs, ys)
-    depth = -slope * Xn
+
+    def bed(x):
+        # (The map's cells are a metre: the shelf's depth is reached a metre from the bank.)
+        d = np.where(x < -6.0, shelf - slope * (x + 6.0), shelf * np.clip(-x, 0.0, 1.0)) if shelf > 0.0 else -slope * x
+        return np.where(x < 0.0, d, 0.0)
+    depth = bed(Xn)
+    reach = min(0.5 + foot, 3.0)
+    tap = np.stack([bed(Xn + reach), bed(Xn - reach), depth, depth], -1)
     # Seconds to the waterline at FShoreTravel's speed, sqrt(g clamp(d, 0.08, 1.5)), summed along the way in.
     step = xs[1] - xs[0]
-    speed = np.sqrt(9.81 * np.clip(-slope * xs, 0.08, 1.5))
+    speed = np.sqrt(9.81 * np.clip(bed(xs), 0.08, 1.5))
     tau = np.cumsum((step / speed)[::-1])[::-1]
     env = dict(uv=np.zeros(Xn.shape + (2,)), p=np.stack([Xn, Ye, np.zeros_like(Xn)], -1), sd=depth[..., None],
                smG=np.broadcast_to(tau, Xn.shape)[..., None], smBA=np.broadcast_to(np.array([1.0, 0.0]), Xn.shape + (2,)),
-               ShoreWash=np.array([clock, 2.2, 0.25]), swW=on, swFoot=foot, swFootL=foot,
+               ShoreWash=np.array([clock, 2.2, 0.25]), swW=on, swFoot=foot, swFootL=foot, swTap=tap, swTapW=tap[..., 3:4], ShoreRect=np.array([0.0, 0.0, 512.0, 1.0]),
                sx=np.zeros(Xn.shape + (1,)), sy=np.zeros(Xn.shape + (1,)))
     ns = H.run(flatten(W.WATER_PIXEL), env)
     return xs, depth, ns
@@ -173,6 +184,19 @@ def test_water():
     check("the front is at the waterline as the run-up starts", min(uh, 1.0 - uh) < 0.12, f"u {uh:.3f}")
     check("foam on the bore and at the waterline, none past the break", float(a["swLap"].max()) > 0.3 and float(a["swLap"][:, depth[2] > 1.05 * brk + 0.3].max()) < 0.02,
           f"max {float(a['swLap'].max()):.2f}")
+    # A shelf 3 cm deep and 6 m wide (the bulkhead lot): the wash keeps to the waterline, it does not paint the shelf.
+    # And the land has it only beside the water. (Over a whole wave: the wash comes and goes with the run-up.)
+    sh = [beach(20.0 + k / 8.0, shelf=0.03, north=6.0) for k in range(8)]
+    sx_ = sh[0][0]
+    wash = np.max([n["swWash"][2, :, 0] for _, _, n in sh], 0)
+    check("on a shallow shelf the wash keeps within 1.3 m of the waterline, with no second line at the shelf's lip",
+          float(wash[(sx_ > -0.3) & (sx_ < 0.0)].max()) > 0.5 and float(wash[(sx_ > -8.0) & (sx_ < -1.3)].max()) < 0.02,
+          f"at the line {float(wash[(sx_ > -0.3) & (sx_ < 0.0)].max()):.2f}, out on the shelf and past its lip {float(wash[(sx_ > -8.0) & (sx_ < -1.3)].max()):.3f}")
+    check("the land has the wash beside the water only", float(wash[(sx_ > 0.0) & (sx_ < 0.5)].max()) > 0.5 and float(wash[sx_ > 1.6].max()) == 0.0,
+          f"beside {float(wash[(sx_ > 0.0) & (sx_ < 0.5)].max()):.2f}, inland {float(wash[sx_ > 1.6].max()):.3f}")
+    pl = [beach(20.0 + k / 8.0) for k in range(8)]
+    wp = np.max([n["swWash"][2, :, 0] for _, _, n in pl], 0)
+    check("a plain 1 in 10 beach keeps its wash (the first 0.3 m)", float(wp[pl[0][0] > -0.3].min()) > 0.5, f"{float(wp[pl[0][0] > -0.3].min()):.2f}")
     _, _, off = beach(20.0, on=0.0)
     check("off: no slope and no foam", float(np.abs(off["sx"]).max()) == 0.0 and float(off["swLap"].max()) == 0.0)
     _, _, far = beach(20.0, foot=4.0)

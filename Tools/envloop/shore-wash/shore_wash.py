@@ -114,6 +114,8 @@ WATER_VERTEX = """
     // (FShoreWash::LandShare); over water it takes 0.4 of it (FShoreWash::BreathShare), gone by the depth the waves break
     // in: a dock's or a pier's stamp is 0.05 m and deeper, so the water round a piling only breathes. Only the vertices
     // in the shallows and on the land beside them do the work: a lake's waves break in under 0.9 m (FShoreWashDrive).
+    // And only the land within about two cells of the water rises (the largest depth two cells either way: the map says
+    // 0 for all land, so without this a hollow or a low lot anywhere inland flooded with every wave).
     [branch] if (ShoreWash.w > 0.0 && sd < 0.9)
     {
         float swTp = max(ShoreWash.y, 0.5);
@@ -125,7 +127,15 @@ WATER_VERTEX = """
         float swClock = ShoreWash.x;
         float swBeta = 0.1;
 """ + PHASE + LEVEL + """
-        swRise = swZ * lerp(0.4 * (1.0 - smoothstep(0.0, swBreak, sd)), 1.0, 1.0 - smoothstep(0.0, 0.05, sd)) * ShoreWash.w;
+        float swLand = 1.0;
+        [branch] if (sd < 0.05)
+        {
+            float2 swUV = float2(su.y, su.x);
+            float swSe = 2.0 / 512.0;
+            swLand = smoothstep(0.0, 0.02, sd + max(max(ShoreMap.SampleLevel(ShoreMapSampler, swUV + float2(0.0, swSe), 0).r, ShoreMap.SampleLevel(ShoreMapSampler, swUV - float2(0.0, swSe), 0).r),
+                max(ShoreMap.SampleLevel(ShoreMapSampler, swUV + float2(swSe, 0.0), 0).r, ShoreMap.SampleLevel(ShoreMapSampler, swUV - float2(swSe, 0.0), 0).r)));
+        }
+        swRise = swZ * lerp(0.4 * (1.0 - smoothstep(0.0, swBreak, sd)), swLand, 1.0 - smoothstep(0.0, 0.05, sd)) * ShoreWash.w;
     }
 """
 
@@ -184,11 +194,22 @@ float swLap = 0.0;
     float swU = frac(ShoreWash.x + swPsi - {LAG} + sm.g / swTp + swWob);
     float swBore = lerp(0.16, saturate(1.8 * smoothstep(0.0, clamp(3.0 * swFoot / swLen, 0.1, 0.3), swU) * exp(-swU / 0.12)), swSeen);
     // And the wash at the water's edge, in step with the run-up: full over the bank the water has climbed (the map's
-    // depth is 0 on land), gone a hand's depth out. Far off, where a pixel is wider than the wash, it widens with the
-    // pixel so the shore keeps a thin line that comes and goes with the waves (from 40 m the PC's sheet showed none).
+    // depth is 0 on land), gone a hand's depth out, and only within half a metre to a metre of the waterline: the map is
+    // read half a metre away each way, and the wash is there only where one of those is land or far shallower than here.
+    // (Depth alone painted a shelf a few centimetres deep white from side to side: the bulkhead lot on the PC, Dec 3, a
+    // wide white band with dark holes. A slope from the map's differences would draw a second line at a shelf's outer
+    // lip.) So a dock's stamp, 5 cm at its face, has no wash, only the bore's lace. Land further than a metre or so from
+    // any water has none either. Far off, where a pixel is wider than the wash, the reach and the depth widen with the
+    // pixel so the shore keeps a thin line that comes and goes with the waves (from 40 m the PC's sheets showed none,
+    // then a trace).
     float swFr = frac(ShoreWash.x + swPsi - {LAG});
     float swEdgeAmt = swFr < 0.3 ? smoothstep(0.0, 0.15, swFr) : pow(saturate(1.0 - (swFr - 0.3) / 0.7), 1.6);
-    float swWash = exp(-max(sd, 0.0) / min(0.04 + 0.25 * swH + 0.2 * swFootL, 0.45)) * (0.15 + 0.85 * swEdgeAmt);
+    float swR = min(0.5 + swFootL, 3.0) / ShoreRect.z;
+    float4 swTap = 0.0;
+    [branch] if (sd < 0.6) swTap = float4(ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x) + float2(0.0, swR), 0).r, ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x) - float2(0.0, swR), 0).r, ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x) + float2(swR, 0.0), 0).r, ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x) - float2(swR, 0.0), 0).r);
+    float swGate = 1.0 - smoothstep(0.0, 0.3, min(min(swTap.x, swTap.y), min(swTap.z, swTap.w)) / max(sd, 1e-3));
+    float swNear = smoothstep(0.0, 0.02, sd + max(max(swTap.x, swTap.y), max(swTap.z, swTap.w)));
+    float swWash = exp(-max(sd, 0.0) / min(0.04 + 0.25 * swH + 0.35 * swFootL, 0.6)) * swGate * swNear * (0.15 + 0.85 * swEdgeAmt);
     swLap = max(swBore * swBroken * smoothstep(0.05, 0.3, swH), swWash * smoothstep(0.03, 0.14, swH)) * {FOAM} * ShoreWash.w;
 }
 """.replace("{LAG}", "%.2f" % LAG).replace("{FOAM}", "%.2f" % FOAM)
