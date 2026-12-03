@@ -1,0 +1,24 @@
+Updating b5d94fea5..4f6d71886
+Fast-forward
+ Content/Learning/learning-tips.json                | 157 +++++++-
+ Inputs/drills/README.md                            |   5 +
+ Inputs/drills/learning-tips.json                   | 157 +++++++-
+ Inputs/drills/validate.py                          |  12 +-
+ Source/SailingSim/Private/Learning.cpp             |  22 +-
+ Source/SailingSim/Private/SailboatPawn.cpp         |  36 +-
+ Source/SailingSim/Private/SailingHUD.cpp           |  62 ++-
+ Source/SailingSim/Private/SailingSettings.cpp      |   4 +
+ Source/SailingSim/Private/UI/CoachQueue.cpp        | 297 +++++++++++++++
+ Source/SailingSim/Private/UI/SailHud.cpp           | 220 ++++++++---
+ Source/SailingSim/Public/Learning.h                |  16 +-
+ Source/SailingSim/Public/SailboatPawn.h            |  12 +
+ Source/SailingSim/Public/SailingHUD.h              |   5 +
+ Source/SailingSim/Public/UI/CoachQueue.h           | 131 +++++++
+ Source/SailingSim/Public/UI/SailHud.h              |  26 +-
+ Source/SailingSimTests/Private/CoachQueueTests.cpp | 421 +++++++++++++++++++++
+ docs/hud-coaching/README.md                        |  75 ++++
+ 17 files changed, 1581 insertions(+), 77 deletions(-)
+ create mode 100644 Source/SailingSim/Private/UI/CoachQueue.cpp
+ create mode 100644 Source/SailingSim/Public/UI/CoachQueue.h
+ create mode 100644 Source/SailingSimTests/Private/CoachQueueTests.cpp
+ create mode 100644 docs/hud-coaching/README.md
