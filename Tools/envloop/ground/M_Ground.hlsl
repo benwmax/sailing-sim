@@ -178,7 +178,8 @@ float edgeM = 20.0 - max(bf.x, bf.y);
 float ang = 6.2831853 * G.Hash(blk + float2(0.13, 0.71));
 float stripe = frac(dot(p.xy, float2(cos(ang), sin(ang))) / 5.0) < 0.5 ? -1.0 : 1.0;
 base *= 1.0 + 0.04 * stripe * smoothstep(0.55, 0.9, w[0]) * smoothstep(0.0, 3.0, edgeM);
-float wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n1, h)) * wet0;
+// (With the shore wash on, below, the waves wet the bank themselves: this fixed band is then the damp ground above them.)
+float wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n1, h)) * wet0 * (1.0 - 0.55 * ShoreWash.w);
 base *= 1.0 - dark * wet;
 // #804's rule from M_Terrain: a wet bank seen at a grazing angle glowed white; only near-flat ground keeps the scans' wet gloss.
 rwet = max(rwet, lerp(0.62, rwet, smoothstep(0.88, 0.97, N.z)));
@@ -190,6 +191,73 @@ nT = lerp(nT, float3(0, 0, 1), under);
 float film = (1.0 - smoothstep(0.02, 0.10, h)) * (h > -0.05 ? 1.0 : 0.0) * wet0;
 base = lerp(base, base * float3(0.62, 0.74, 0.46), film * 0.8);
 base = lerp(base, base * float3(0.55, 0.6, 0.45), under);
+// Waves at the shore (docs/shore-wash/, Tools/envloop/shore-wash/shore_wash.py): each wave's sheet of water runs up the
+// bank and drains back, with a foam edge, and the band it wetted dries behind it. The same clock, place-to-place timing
+// and wave sizes as M_WaterV4's wave train (MPC_World.ShoreWash: clock in cycles, period, wave height, on), so the
+// sheet starts as the crest reaches the waterline. Only on the shore's own ground, within a metre of the water's height.
+[branch] if (ShoreWash.w > 0.0 && wet0 > 0.0 && h > -0.02 && h < 1.0)
+{
+    float2 swXY = p.xy;
+    float swClock = ShoreWash.x, swTp = max(ShoreWash.y, 0.5), swH = ShoreWash.z;
+    float swOn = ShoreWash.w * wet0;
+    float swLace = smoothstep(0.45, 0.8, 0.5 + 0.5 * G.VNoise(p.xy / 0.11 + float2(3.7, -1.9)));
+
+float2 swQ = frac(swXY / 64.0);
+float swPsi = 0.10 * sin(6.2831853 * (3.0 * swQ.x + 2.0 * swQ.y)) + 0.07 * sin(6.2831853 * (5.0 * swQ.y - 2.0 * swQ.x) + 1.7);
+
+float swNz = max(N.z, 0.05);
+float swBeta = sqrt(saturate(1.0 - swNz * swNz)) / swNz;
+
+float swCyc = swClock + swPsi - 0.13;
+float swN = floor(swCyc);
+float swFr = swCyc - swN;
+float swHL = swH * 9.81 * swTp * swTp / 6.2831853;
+float swB = min(max(swBeta, 0.02), 0.3);
+float swSet = 0.35 * swB * sqrt(swHL);
+float swSwing = min(sqrt(swHL * (0.563 * swB * swB + 0.004)), 0.6 * swB * swTp * sqrt(9.81 * swH));
+float swR2 = 1.1 * (swSet + 0.5 * swSwing);
+float swSa = 5.0 * swQ.x - 3.0 * swQ.y;
+float swSb = 2.0 * swQ.x + 7.0 * swQ.y;
+float swS0 = 0.55 + 0.75 * saturate(0.5 + 0.3 * sin(6.2831853 * (swN * 0.3818359375 + swSa)) + 0.2 * sin(6.2831853 * (swN * 0.1533203125 - swSb) + 1.1));
+float swS1 = 0.55 + 0.75 * saturate(0.5 + 0.3 * sin(6.2831853 * ((swN - 1.0) * 0.3818359375 + swSa)) + 0.2 * sin(6.2831853 * ((swN - 1.0) * 0.1533203125 - swSb) + 1.1));
+float swS2 = 0.55 + 0.75 * saturate(0.5 + 0.3 * sin(6.2831853 * ((swN - 2.0) * 0.3818359375 + swSa)) + 0.2 * sin(6.2831853 * ((swN - 2.0) * 0.1533203125 - swSb) + 1.1));
+float swStroke = swFr < 0.3 ? sin(swFr * 5.2359878) : pow(saturate(cos((swFr - 0.3) * 2.2439948)), 1.3);
+float swZ = swSet + swSwing * (0.5 * swS0 * swStroke - 0.12);
+
+float swSet1 = 0.035 * sqrt(swHL);
+float swSwing1 = min(0.0981326 * sqrt(swHL), 0.06 * swTp * sqrt(9.81 * swH));
+float swBreath = 0.4 * (swSet1 + swSwing1 * (0.5 * swS0 * swStroke - 0.12));
+
+float swFall = max(swR2, 0.01) * swTp / 12.0;
+float swNow = swFr < 0.3 ? swZ : swSet + swSwing * (0.5 * swS0 - 0.12) - swFall * (swFr - 0.3);
+float swTop = max(max(swNow, swZ), max(swSet + swSwing * (0.5 * swS1 - 0.12) - swFall * (swFr + 0.7), swSet + swSwing * (0.5 * swS2 - 0.12) - swFall * (swFr + 1.7)));
+
+// A sheet runs up ground; on a face steeper than about 40 degrees the water only rises and falls.
+float swGround = smoothstep(0.6, 0.85, swNz);
+float swLevel = lerp(swBreath, swZ, swGround);
+float swWetTop = lerp(swBreath, swTop, swGround);
+float swHh = h + 0.10 * swSwing * ((0.5 + 0.5 * n2) - 0.5);
+float swIn = step(-0.01, h) * swOn;
+float swSheet = smoothstep(0.0, 0.004 + 0.03 * swSwing, swLevel - swHh) * swIn;
+float swWet = smoothstep(0.0, 0.02 + 0.08 * swR2, swWetTop - swHh) * swIn * (1.0 - swSheet);
+// (Feedback #29: only near-flat ground keeps a wet gloss; a sloping wet face mirrored the sky as a cream glow.)
+float swFlat = smoothstep(0.88, 0.97, swNz);
+base = lerp(base, base * 0.55, swWet);
+rough = lerp(rough, lerp(0.58, 0.42, swFlat), swWet);
+base = lerp(base, base * float3(0.40, 0.44, 0.40), swSheet);
+rough = lerp(rough, lerp(0.5, 0.30, swFlat), swSheet);
+// Foam: a bright edge on the water running in (it comes in over the first 15% of the cycle and thins as it drains),
+// and lace over the sheet behind it.
+float swEdgeAmt = swFr < 0.3 ? smoothstep(0.0, 0.15, swFr) : pow(saturate(1.0 - (swFr - 0.3) / 0.7), 1.6);
+float swEdge = exp(-max(swLevel - swHh, 0.0) / (0.10 * swR2 + 0.004));
+float swBody = 0.3 + 0.6 * smoothstep(0.0, 0.1, swFr) * (1.0 - smoothstep(0.3, 0.45, swFr));
+float swFoam = saturate(swEdgeAmt * swEdge + 0.35 * swBody * swLace) * swSheet * swGround * 0.70 * smoothstep(0.03, 0.14, swH);
+base = lerp(base, float3(0.82, 0.84, 0.82), swFoam);
+rough = lerp(rough, 0.9, swFoam);
+
+    // The scans' relief is under the water there.
+    nT = lerp(nT, float3(0, 0, 1), 0.7 * swSheet);
+}
 float3 T = normalize(float3(1, 0, 0) - N * N.x);
 float3 B = cross(N, T);
 WN = normalize(T * nT.x + B * nT.y + N * nT.z);

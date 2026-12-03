@@ -2678,6 +2678,18 @@ void AWaterSurface::UpdateMaterial()
 		const float Hs = float(FMath::Max(LongSignificantHeightAt(*Waves, GustCenter.X, GustCenter.Y), 0.1));
 		WaterMaterial->SetVectorParameterValue(TEXT("StormWater"), FLinearColor(Strength, Hs, 0.f, 0.f));
 	}
+	{
+		// Waves at the shore (docs/shore-wash/): one wave clock for M_WaterV4's wave train and foam at the bank and for the
+		// banks' own sheet of water (M_Ground and M_ShoreEdge read it from MPC_World: ASailingEnvironment). It runs on the
+		// render clock (so it stops with the world: photo mode), at the period and height of the sea at the boat.
+		// -SailingClassicShore draws the shore as before (the pulsing foam line, the fixed wet band).
+		const double Dt = LastShoreRender < 0.0 ? 0.0 : FMath::Clamp(RenderNow - LastShoreRender, 0.0, 0.5);
+		LastShoreRender = RenderNow;
+		ShoreDrive.Advance(Dt, Waves->SignificantHeightAt(GustCenter.X, GustCenter.Y), Waves->MeanPeriod());
+		static SailingArgs::FCachedFlag ClassicShoreArg(TEXT("SailingClassicShore"));
+		ShoreWashNow = FLinearColor(float(ShoreDrive.Clock), float(ShoreDrive.Period), float(ShoreDrive.Height), (bV4 && !ClassicShoreArg.Get()) ? 1.f : 0.f);
+		WaterMaterial->SetVectorParameterValue(TEXT("ShoreWash"), ShoreWashNow);
+	}
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
 		WaterMaterial->SetScalarParameterValue(TEXT("Rain"), float(GM->GetWeatherState().Rain));

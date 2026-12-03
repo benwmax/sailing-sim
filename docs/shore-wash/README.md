@@ -4,7 +4,7 @@ Bean, Dec 2 2026: "there are no waves lapping at the shore, the water just meets
 Plan: the Claude Doc "Shoreline wave action plan". Moving sketch of the maths: the "Shoreline Motion Preview" artifact
 (source kept in the project files as `shoreline-waves/shoreline-motion-preview.html`).
 
-## Step 1 (this page): the shore field. Code only, nothing drawn changes
+## Step 1: the shore field. Code only, nothing drawn changes
 
 `M_WaterV4` flattens every wave in the last 0.6 m of depth and draws a foam line that pulses in place. Nothing travels to
 the bank, because the water has no idea where the bank is or which way it faces: the shore map held one number a cell,
@@ -45,7 +45,59 @@ at the club ramp: depth untouched, a time and a direction in the shallows).
 Checked in the cloud: the header builds standalone with clang (`-Wall -Wextra -Werror -Wshadow`) and the numbers in
 the tests are from that build. Not run here: the Unreal build and the automation tests (Mac and PC).
 
-## Step 2 (next pull request, needs the label): what is drawn
+## Step 2: what is drawn (needs the label and the Mac's rebuilt materials)
 
-The water reads the new channels for a wave train that travels to the bank with foam that moves with it; the bank
-draws a sheet of water that runs up and drains, and a wet band that follows it. One switch turns it all off.
+Bean, Dec 3 2026: "i want to include this before dec 11 if possible", and the preview's defaults "look good" (foam 70,
+the wet band dries in 12 s). This is the lake's version. An ocean beach's surf, a boat's wake washing ashore and the
+shore's sound are later steps.
+
+One wave clock drives everything, so the parts agree: `Sailing::FShoreWashDrive` (`ShoreWash.h`) counts waves at the
+sea's period at the boat (the running sum of dt / period on the render clock, so the waves keep their place when the
+period changes, and stop with the world in photo mode). `AWaterSurface` gives it to `M_WaterV4` as `ShoreWash` (clock in
+cycles, period s, wave height m, on) and `ASailingEnvironment` to the banks as `MPC_World.ShoreWash`. The height is held
+to 0.5 m and the period to 1.2 to 3.5 s: a lake's.
+
+The HLSL is one text, `Tools/envloop/shore-wash/shore_wash.py`, pasted into each material's Custom node:
+
+| Where | What it draws |
+| --- | --- |
+| `M_WaterV4`, pixels | The wave train: crests are lines of equal travel time (the shore map's G), so they bend to the bed. Each wave leans forward as it shoals, grows by Green's law to 0.78 of the depth, breaks and runs in as a bore that dies at the waterline. Its foam rides the broken crests (within three waves' travel of the line; it comes in with the wave height, full from 35 cm), and a thin wash lies at the waterline in step with the run-up. It replaces the foam line that pulsed where it stood. |
+| `M_WaterV4`, vertices | The waterline itself rises and falls with each wave (0.4 of the level on a 1 in 10 bank), so the real water meets the sheet. |
+| `M_Ground` and `M_ShoreEdge` | The sheet of water each wave sends up the bank (Stockdon's set-up and swash for the bank's own slope, each wave its own size, fast in and slow out), a foam edge on the water running in and lace behind it, and the band the last three waves wetted, drying from its top in 12 s. On a face steeper than about 40 degrees there is no sheet: the water only rises and falls. The fixed wet band above stays at 45% as the damp ground. |
+
+Why the pixels and the banks draw it: the water mesh is half a metre to eight metres a vertex, too coarse for a wave
+train two to four metres long or a sheet a metre wide.
+
+Choices that keep it out of trouble:
+
+- Along the shore each wave arrives a little early or late and each has its own size. Both are smooth sines on a 64 m
+  tile, not hashed noise: the water and the bank are different materials and must read the same number at the same
+  place (a hash that differs by one bit would tear the sheet from its wave).
+- The wave sizes repeat every 1,024 waves, and the clock wraps there, so nothing jumps (about every 40 minutes, unseen).
+- Before a pixel is too big for the wave, the train fades to flat water and its foam to the foam's mean; the foam's lace
+  is the wash's soft bubble noise, not the foam texture (sailing-feedback #30's herringbone).
+- A wet sheet keeps its gloss only on near-flat ground (feedback #29's cream glow on sloping wet banks).
+- On a mud flat the sheet is held to what a bore can cover in the time it has (1.6 m on a 1 in 50 flat for the lake's
+  fresh-breeze chop). Stockdon's constant term is an ocean beach's long surge and sent it metres up the flat.
+- Low (which draws `M_Water` and `M_Terrain`) and the garrigue's `M_Terrain` keep today's shore.
+
+Off switch: `-SailingClassicShore` (the parameter's w is 0: the pulsing foam line and the fixed wet band, as before).
+It is also off with `-SailingClassicWater`.
+
+Not chosen yet, to judge on the stills: how white the surf foam is on an ordinary day, the sheet's darkness and gloss,
+and how the trains look round the docks (a dock's stamp in the shore map reads as a shallow, so waves turn toward it and
+lap against it, as the old foam line did).
+
+Checks without the engine (`python3 -I Tools/envloop/shore-wash/check_shore_wash.py`): the shader text, run on numpy by
+`Tools/texloop/dock/hlsl_np.py`, gives `FShoreWash`'s numbers on eight reference rows to 5e-7 (the rows are in
+`SailingSim.Visual.ShoreWash` too); the sheet is only where the ground is under the water's level; crests travel toward
+the bank and the slope's sign is right; nothing is drawn with the wash off, with no waves or in deep water. The four
+Custom node bodies (`V4_WPO`, `V4_SHADE`, `M_Ground`, `M_ShoreEdge`) were also compiled as functions with Slang's HLSL
+front end in the cloud: a syntax and type check only. Not run here: Unreal's own shader compile, the build, the automation
+tests, any frame in the game.
+
+To rebuild on the Mac (after `scripts/build.sh`): `MATERIALS_ONLY=build_water_v4` for `make_materials.py` (it also adds
+`MPC_World.ShoreWash`), `GROUND_MATERIAL_ONLY=1` for `import_ground.py`, and `scripts/make-shore-edges.sh
+--material-only`. Then `scripts/test.sh SailingSim.Visual.Shore`, `SailingSim.Visual.WaveMatch` and the water and world
+gates. Views to judge: the club ramp and beach, the slip (docks), a clay cut bank and a mud flat, the bulkhead lots, a
+calm day (nothing should show) and 20 kn; each with `-SailingClassicShore` beside it.

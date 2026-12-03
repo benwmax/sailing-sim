@@ -6,6 +6,7 @@
 #include "WakeGrid.h"
 #include "WaveDetail.h"
 #include "HullClip.h"
+#include "ShoreWash.h"
 #include "WaterSurface.generated.h"
 
 struct FLakeData;
@@ -202,6 +203,10 @@ public:
 	 *  wave takes from there to the waterline, and the unit direction it travels (north, east), from
 	 *  Sailing::FShoreTravel. M_WaterV4 reads the depth from the first channel as before. */
 	static void BuildShoreField(const TArray<float>& Depth, int32 Res, float CellM, TArray<float>& OutPixels);
+	/** Waves at the shore (docs/shore-wash/): what the water and the banks' materials read (M_WaterV4's ShoreWash and
+	 *  MPC_World.ShoreWash, set by ASailingEnvironment): the wave clock in cycles, the period (s), the wave height (m)
+	 *  and on (0 on Low, with -SailingClassicWater and with -SailingClassicShore: the shore is then drawn as before). */
+	FLinearColor GetShoreWash() const { return ShoreWashNow; }
 	/** Game-thread time spent on the water each frame (the FFT blend and upload, the wake grid), summed: bench.json. */
 	static double WaterCpuSeconds;
 	/** W2: game-thread time spent on the two-level wind map (bench.json windmap_cpu_ms). */
@@ -505,6 +510,10 @@ private:
 	bool bRowFramesSet = false;
 	double RowFadeStart = -1e9;
 	double RowDrift = 0.0, LastRowRender = -1.0;
+	/** The shore's wave clock (FShoreWashDrive: stepped on the render clock in UpdateMaterial, from the sea at the boat). */
+	Sailing::FShoreWashDrive ShoreDrive;
+	double LastShoreRender = -1.0;
+	FLinearColor ShoreWashNow = FLinearColor(0.f, 2.f, 0.f, 0.f);
 	float RowFadeAt(double Now) const;
 	void UpdateWindLevel(FWindLevel& Level, bool bNear, double T);
 	/** W2: the trees read the far wind map: their materials (M_Tree*) on the terrain's instanced components are swapped

@@ -16,6 +16,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(REPO, "Tools", "envloop", "shore-edges")
 sys.path.insert(0, TOOLS)
 import edge_layer as L  # noqa: E402  (no numpy at import: the editor's Python has none)
+# Waves at the shore (docs/shore-wash/): the run-up's HLSL, shared with the water and the ground.
+sys.path.insert(0, os.path.join(REPO, "Tools", "envloop", "shore-wash"))
+import shore_wash  # noqa: E402
 
 MODELS = os.path.join(REPO, "Artifacts", "models", "edges")
 DEST = "/Game/World/Edges"
@@ -53,6 +56,15 @@ def world_marks(pack):
             p.set_editor_property("default_value", value)
             scalars.append(p)
     mpc.set_editor_property("scalar_parameters", scalars)
+    # ShoreWash (docs/shore-wash/): the shore's wave clock (cycles, period s, wave height m, on), as make_materials.py's
+    # world_collection adds it; here too so this script runs on content built before it. Off by default.
+    vectors = list(mpc.get_editor_property("vector_parameters"))
+    if not any(str(x.get_editor_property("parameter_name")) == "ShoreWash" for x in vectors):
+        v = unreal.CollectionVectorParameter()
+        v.set_editor_property("parameter_name", "ShoreWash")
+        v.set_editor_property("default_value", unreal.LinearColor(0, 2, 0, 0))
+        vectors.append(v)
+        mpc.set_editor_property("vector_parameters", vectors)
     EAL.save_loaded_asset(mpc)
     return mpc
 
@@ -83,6 +95,23 @@ def custom(mat, code, inputs, output_type, x, y, extra_outputs=()):
     if outs:
         c.set_editor_property("additional_outputs", outs)
     return c
+
+
+# Waves at the shore (docs/shore-wash/, Tools/envloop/shore-wash/shore_wash.py): each wave's sheet of water runs up the
+# piece's ground and drains back, with a foam edge, and the band it wetted dries behind it; a wall only sees the water rise
+# and fall. The same text as M_Ground's, on the same clock as M_WaterV4's wave train, so a kit piece and the ground beside
+# it carry one sheet. After the layer code (the game's own: the cloud renders have no waves): c and r are its colour and
+# roughness, zz its height, n01 and n05 its 10 cm and half-metre noises.
+SHORE_WASH_CODE = """
+[branch] if (ShoreWash.w > 0.0 && zz - WaterZ > -0.02 && zz - WaterZ < 1.0)
+{
+    float2 swXY = WP.xy;
+    float swClock = ShoreWash.x, swTp = max(ShoreWash.y, 0.5), swH = ShoreWash.z;
+    float swOn = ShoreWash.w;
+    float swHt = zz - WaterZ;
+    float swLace = smoothstep(0.45, 0.8, n01);
+""" + shore_wash.bank(height="swHt", nz="Nw.z", col="c", rough="r", lace="swLace", rag="n05") + """}
+"""
 
 
 def edge_material(pack, mpc):
@@ -129,8 +158,13 @@ def edge_material(pack, mpc):
         p = node(mat, unreal.MaterialExpressionCollectionParameter, -1300, 300 + 80 * k, collection=mpc, parameter_name=name)
         inputs.append(name + "_in" if name == "WaterZ" else name)
         wires.append((p, "", name + "_in" if name == "WaterZ" else name))
+    # Waves at the shore (docs/shore-wash/): MPC_World.ShoreWash, a float4 (clock in cycles, period, wave height, on).
+    # While it is on, the waves wet the bank themselves and the fixed wet line is the damp above them (WetK).
+    wash = node(mat, unreal.MaterialExpressionCollectionParameter, -1300, 300 + 80 * (len(MARKS) + 1), collection=mpc, parameter_name="ShoreWash")
+    inputs.append("ShoreWash")
+    wires.append((wash, "", "ShoreWash"))
     # The colours: vector parameters with the pack's values (linear albedo).
-    prelude = ["float3 WP = WPin;", "float WaterZ = WaterZ_in * 0.01;"]
+    prelude = ["float3 WP = WPin;", "float WaterZ = WaterZ_in * 0.01;", "float WetK = 1.0 - 0.55 * ShoreWash.w;"]
     inputs[0] = "WPin"
     wires[0] = (wp, "", "WPin")
     for k, (name, rgb) in enumerate(sorted(pack["colours"].items())):
@@ -139,7 +173,7 @@ def edge_material(pack, mpc):
         inputs.append(name + "_in")
         wires.append((p, "", name + "_in"))   # the RGBA output: a vector parameter wired as float4, taken .rgb in the prelude
         prelude.append(f"float3 {name} = {name}_in.rgb;")
-    code = "\n".join(prelude) + "\n" + L.EDGE_LAYER_CODE + "\nRough = r;\nWet = wet;\nreturn c;\n"
+    code = "\n".join(prelude) + "\n" + L.EDGE_LAYER_CODE + SHORE_WASH_CODE + "\nRough = r;\nWet = wet;\nreturn c;\n"
     c = custom(mat, code, inputs, unreal.CustomMaterialOutputType.CMOT_FLOAT3, -300, 0,
                [("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("Wet", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
     for src, out, pin in wires:

@@ -1,0 +1,174 @@
+"""Waves at the shore: self-checks that need no engine.   python3 -I Tools/envloop/shore-wash/check_shore_wash.py
+
+  rows     the shader text (shore_wash.PHASE, LEVEL, WET_TOP), run on numpy by Tools/texloop/dock/hlsl_np.py, gives the
+           numbers Sailing::FShoreWash gives (ShoreWash.h): REFERENCE was printed by the C++, and
+           SailingSim.Visual.ShoreWash holds the C++ to the same rows
+  bank     the bank's text on a 1 in 10 bank through two waves: the sheet is only where the ground is under the water's
+           level, the wet band is never under the sheet's edge, foam and colours stay in range, nothing is drawn with
+           the wash off or with no waves
+  water    the water's wave train on a plane beach: its crests travel toward the bank, it adds no slope in deep water,
+           with the wash off or where the pixel is too big for the wave, and its foam is gone at zero depth
+  ground   M_Ground's generated HLSL carries the bank's text
+
+The water's text is real HLSL (a branch, sincos, the shore map's .g and .ba); flatten() rewrites those few things so the
+same lines run on numpy.
+"""
+import os
+import re
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "texloop", "dock"))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ground"))
+import hlsl_np as H  # noqa: E402
+import shore_wash as W  # noqa: E402
+
+H.NS["clamp"] = np.clip
+
+# H m, T s, slope, clock (cycles), x m, y m -> PhaseAt, SizeAt, LevelAt, WetTopAt, R2 (FShoreWash, printed by the C++).
+REFERENCE = [
+    (0.25, 2.2, 0.10, 3.40, 12.00, -7.50, 0.153337, 1.087462, 0.101653, 0.102386, 0.127102),
+    (0.25, 2.2, 0.10, 3.75, 12.00, -7.50, 0.153337, 1.087462, 0.060702, 0.094230, 0.127102),
+    (0.25, 2.2, 0.02, 100.20, -340.00, 951.25, -0.028992, 1.048578, 0.009279, 0.014732, 0.033322),
+    (0.25, 2.2, 0.30, 517.90, 2210.50, -80.00, 0.042387, 0.844941, 0.148178, 0.210010, 0.335508),
+    (0.10, 1.5, 0.06, 1023.95, 5.00, 5.00, 0.061268, 0.838913, 0.010330, 0.026706, 0.038998),
+    (0.50, 3.5, 0.15, 0.05, -15000.00, 23000.00, -0.113418, 0.892406, 0.172213, 0.233754, 0.398168),
+    (0.40, 3.0, 0.08, 77.31, 640.00, 64.00, 0.069417, 1.037570, 0.145082, 0.145082, 0.186720),
+    (0.03, 1.2, 0.10, 9.99, 1.00, 2.00, 0.106147, 1.173427, 0.006555, 0.019385, 0.024016),
+]
+
+FAIL = []
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + (f": {detail}" if detail else ""))
+    if not ok:
+        FAIL.append(name)
+
+
+def field(x, y):
+    """Scalars as (H, W, 1) arrays and the float2 position, as hlsl_np wants them."""
+    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+    return dict(uv=np.zeros(x.shape + (2,)), swXY=np.stack([x, y], -1))
+
+
+def test_rows():
+    worst = 0.0
+    for h, t, beta, clock, x, y, psi, size, level, top, r2 in REFERENCE:
+        env = field([[x]], [[y]])
+        env.update(swClock=clock, swTp=t, swH=h, swBeta=beta)
+        ns = H.run(W.PHASE + W.LEVEL + W.WET_TOP, env)
+        got = [float(np.ravel(ns[k])[0]) for k in ("swPsi", "swS0", "swZ", "swTop", "swR2")]
+        worst = max(worst, max(abs(a - b) for a, b in zip(got, (psi, size, level, top, r2))))
+    check("the shader text gives FShoreWash's numbers on every reference row", worst < 2e-5, f"worst difference {worst:.2e}")
+
+
+def test_bank():
+    xs = np.linspace(0.0, 24.0, 97)            # along the shore, m
+    ys = np.linspace(-0.5, 4.0, 181)           # up the bank, m (0 at the calm waterline)
+    X, Y = np.meshgrid(xs, ys)
+    code = W.bank(height="hh", nz="nz", col="base", rough="rough", lace="lace", rag="rag")
+    r2 = 0.127102
+    ok_sheet = ok_wet = ok_range = True
+    seen_sheet = seen_foam = 0.0
+    for clock in np.arange(5.0, 7.0, 0.05):
+        env = field(X, Y)
+        env.update(swClock=clock, swTp=2.2, swH=0.25, swOn=1.0, hh=(0.1 * Y)[..., None], nz=1.0 / np.sqrt(1.01),
+                   base=np.full(X.shape + (3,), 0.3), rough=np.full(X.shape + (1,), 0.9), lace=0.5, rag=0.5)
+        ns = H.run(code, env)
+        sheet, wet, foam, lev = ns["swSheet"], ns["swWet"], ns["swFoam"], ns["swLevel"]
+        ok_sheet &= bool((sheet[env["hh"] > lev + 1e-6] == 0).all()) and bool((sheet[env["hh"] < -0.011] == 0).all())
+        ok_wet &= bool((ns["swWetTop"] >= lev - 1e-9).all())
+        ok_range &= bool((foam >= 0).all() and (foam <= 1).all() and (ns["base"] >= 0).all() and (ns["base"] <= 0.85).all()
+                         and (ns["rough"] >= 0.29).all() and (ns["rough"] <= 0.91).all() and (lev < r2).all())
+        seen_sheet = max(seen_sheet, float((sheet * (env["hh"] > 0.03)).max()))
+        seen_foam = max(seen_foam, float(foam.max()))
+    check("the sheet is only where the ground is under the water's level", ok_sheet)
+    check("the wet band is never under the sheet's edge", ok_wet)
+    check("foam, colour, roughness and level stay in range", ok_range)
+    check("a wave's sheet climbs past 3 cm on a 1 in 10 bank and carries foam", seen_sheet > 0.9 and seen_foam > 0.3,
+          f"sheet {seen_sheet:.2f}, foam {seen_foam:.2f}")
+    for name, kw in (("off", dict(swH=0.25, swOn=0.0)), ("no waves", dict(swH=0.0, swOn=1.0))):
+        env = field(X, Y)
+        env.update(swClock=5.4, swTp=2.2, hh=(0.1 * Y)[..., None], nz=1.0 / np.sqrt(1.01), base=np.full(X.shape + (3,), 0.3),
+                   rough=np.full(X.shape + (1,), 0.9), lace=0.5, rag=0.5, **kw)
+        ns = H.run(code, env)
+        above = env["hh"][..., 0] > 0.001
+        check(f"nothing is drawn above the waterline with the wash {name}",
+              bool(np.allclose(ns["base"][above], 0.3) and np.allclose(ns["rough"][above], 0.9)))
+
+
+def flatten(code):
+    """WATER_PIXEL for hlsl_np: its branch opened out, sincos as two calls, the shore map's channels and the parameter's
+    w as names, and the pixel's footprint given (no ddx on numpy). Nothing else changes."""
+    code = re.sub(r"\[branch\] if \(ShoreWash\.w > 0\.0 && sd > 0\.0 && sd < swFeel\)\s*\{", "", code)
+    code = code[:code.rindex("}")]
+    code = code.replace("float swSn, swCs;", "").replace("sincos(swTh, swSn, swCs);", "float swSn = sin(swTh), swCs = cos(swTh);")
+    code = re.sub(r"float2 swDx = [^\n]*\n", "", code)
+    code = re.sub(r"float swFoot = [^\n]*\n", "", code)
+    return code.replace("sm.g", "smG").replace("sm.ba", "smBA").replace("ShoreWash.w", "swW")
+
+
+def beach(clock, foot=0.01, on=1.0, slope=0.1):
+    """A plane beach: the water deepens to the south (x is north, the bank at x = 0), so a wave travels north."""
+    xs = np.linspace(-14.0, -0.02, 700)
+    ys = np.linspace(0.0, 8.0, 5)
+    Xn, Ye = np.meshgrid(xs, ys)
+    depth = -slope * Xn
+    # Seconds to the waterline at FShoreTravel's speed, sqrt(g clamp(d, 0.08, 1.5)), summed along the way in.
+    step = xs[1] - xs[0]
+    speed = np.sqrt(9.81 * np.clip(-slope * xs, 0.08, 1.5))
+    tau = np.cumsum((step / speed)[::-1])[::-1]
+    env = dict(uv=np.zeros(Xn.shape + (2,)), p=np.stack([Xn, Ye, np.zeros_like(Xn)], -1), sd=depth[..., None],
+               smG=np.broadcast_to(tau, Xn.shape)[..., None], smBA=np.broadcast_to(np.array([1.0, 0.0]), Xn.shape + (2,)),
+               ShoreWash=np.array([clock, 2.2, 0.25]), swW=on, swFoot=foot,
+               sx=np.zeros(Xn.shape + (1,)), sy=np.zeros(Xn.shape + (1,)))
+    ns = H.run(flatten(W.WATER_PIXEL), env)
+    return xs, depth, ns
+
+
+def test_water():
+    xs, depth, a = beach(20.00)
+    _, _, b = beach(20.05)
+    form_a, form_b = a["swForm"][2, :, 0], b["swForm"][2, :, 0]
+    feel = float(np.ravel(a["swFeel"])[0])
+    brk = float(np.ravel(a["swBreak"])[0])
+    check("the wave feels the bed in 1.2 m and breaks in 0.42 m (FShoreWash::BreakDepth)", abs(feel - 1.203) < 0.01 and abs(brk - 0.418) < 0.01,
+          f"{feel:.3f} m, {brk:.3f} m")
+    # The crests (form passing its top) are further north, nearer the bank, a twentieth of a period later.
+    zone = (depth[2] > 0.1) & (depth[2] < 0.9)
+
+    def crests(f):
+        k = np.where((f[1:-1] > f[:-2]) & (f[1:-1] >= f[2:]) & (f[1:-1] > 0.9) & zone[1:-1])[0] + 1
+        return xs[k]
+    ca, cb = crests(form_a), crests(form_b)
+    moved = [float(cb[np.argmin(np.abs(cb - c))] - c) for c in ca] if len(ca) and len(cb) else []
+    check("crests travel toward the bank", bool(moved) and all(0.02 < m < 0.4 for m in moved), ", ".join(f"{m:+.2f} m" for m in moved))
+    check("no slope where the bed is out of the wave's reach", bool(np.abs(a["sx"][depth > feel]).max() == 0.0))
+    check("the slope is the surface falling toward the bank ahead of a crest",
+          bool(all(a["sx"][2, min(np.searchsorted(xs, c + 0.25), len(xs) - 1), 0] < 0 for c in ca)))
+    check("slopes stay under the clamp", float(np.abs(a["sx"]).max()) <= 0.6 and float(np.abs(a["sy"]).max()) < 1e-9)
+    check("foam on the broken crests, none at zero depth", float(a["swLap"].max()) > 0.4 and float(a["swLap"][:, -1].max()) < 0.36,
+          f"max {float(a['swLap'].max()):.2f}, at the line {float(a['swLap'][:, -1].max()):.2f}")
+    _, _, off = beach(20.0, on=0.0)
+    check("off: no slope and no foam", float(np.abs(off["sx"]).max()) == 0.0 and float(off["swLap"].max()) == 0.0)
+    _, _, far = beach(20.0, foot=4.0)
+    check("a pixel too big for the wave draws flat water", float(np.abs(far["sx"]).max()) == 0.0)
+
+
+def test_ground():
+    import ground_hlsl
+    code = ground_hlsl.build()
+    check("M_Ground's HLSL carries the bank's text", "swSheet" in code and "{SHORE_WASH}" not in code and "ShoreWash.w" in code)
+
+
+if __name__ == "__main__":
+    test_rows()
+    test_bank()
+    test_water()
+    test_ground()
+    print("FAILED: " + ", ".join(FAIL) if FAIL else "all passed")
+    sys.exit(1 if FAIL else 0)
