@@ -1,0 +1,8 @@
+queued 07:44:30: after p874u
+#875 f4a66a5 on main b5d94fea5 start 07:54:44
+  built, warnings 0
+  SailingSim.UI (exit 0): 55 passed, 0 failed, 55 total 07:55:32
+  SailingSim.Save (exit 0): 7 passed, 0 failed, 7 total 07:55:48
+  still gm-lesson
+  still gm-chart
+  still gm-handbook
