@@ -198,6 +198,10 @@ public:
 	static void BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
 		TArray<float>& OutDepth);
 	static constexpr float ShoreReachM = 3.25f;
+	/** docs/shore-wash/: the shore map as uploaded, four floats a cell: the depth (as BuildShoreDepth), the seconds a
+	 *  wave takes from there to the waterline, and the unit direction it travels (north, east), from
+	 *  Sailing::FShoreTravel. M_WaterV4 reads the depth from the first channel as before. */
+	static void BuildShoreField(const TArray<float>& Depth, int32 Res, float CellM, TArray<float>& OutPixels);
 	/** Game-thread time spent on the water each frame (the FFT blend and upload, the wake grid), summed: bench.json. */
 	static double WaterCpuSeconds;
 	/** W2: game-thread time spent on the two-level wind map (bench.json windmap_cpu_ms). */
@@ -446,7 +450,7 @@ private:
 	TMap<TWeakObjectPtr<AActor>, FVector> LastBow;
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;
-	struct FShoreFrame { TArray<float> Depth; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; };
+	struct FShoreFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; }; // four floats a cell (BuildShoreField)
 	TFuture<FShoreFrame> PendingShore;
 	bool bShorePending = false;
 	bool bShoreValid = false;

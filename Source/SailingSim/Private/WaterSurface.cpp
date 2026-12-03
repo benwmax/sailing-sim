@@ -2,6 +2,7 @@
 #include "GreenWater.h"
 #include "SailingFrame.h"
 #include "SeaState.h"
+#include "ShoreWash.h"
 #include "BenchRunner.h"
 #include "PerfScopes.h"
 #include "Ocean.h"
@@ -1646,6 +1647,22 @@ void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeT
 	}
 }
 
+void AWaterSurface::BuildShoreField(const TArray<float>& Depth, int32 Res, float CellM, TArray<float>& OutPixels)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_ShoreField);
+	const std::vector<float> D(Depth.GetData(), Depth.GetData() + Depth.Num());
+	std::vector<float> Time, DirRow, DirCol;
+	Sailing::FShoreTravel::Build(D, Res, CellM, Time, DirRow, DirCol);
+	OutPixels.SetNumUninitialized(Res * Res * 4);
+	for (int32 I = 0; I < Res * Res; ++I)
+	{
+		OutPixels[4 * I] = Depth[I];
+		OutPixels[4 * I + 1] = Time[I];
+		OutPixels[4 * I + 2] = DirRow[I];
+		OutPixels[4 * I + 3] = DirCol[I];
+	}
+}
+
 void AWaterSurface::UpdateShoreMap()
 {
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -1655,8 +1672,10 @@ void AWaterSurface::UpdateShoreMap()
 		if (!PendingShore.IsReady()) return;
 		const FShoreFrame Done = PendingShore.Get();
 		bShorePending = false;
-		if (!ShoreMap) ShoreMap = MakeFloatMap(kShoreRes, kShoreRes, PF_R32_FLOAT, false);
-		UploadFloats(ShoreMap, Done.Depth, kShoreRes, kShoreRes, 1);
+		// docs/shore-wash/: four floats a cell (depth, seconds to the waterline, the way the wave travels); 4 MB, uploaded
+		// only when the map is rebuilt.
+		if (!ShoreMap) ShoreMap = MakeFloatMap(kShoreRes, kShoreRes, PF_A32B32G32R32F, false);
+		UploadFloats(ShoreMap, Done.Pixels, kShoreRes, kShoreRes, 4);
 		WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
 		WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), kShoreRes * kShoreCellM, 1.f));
 		bShoreValid = true;
@@ -1682,7 +1701,9 @@ void AWaterSurface::UpdateShoreMap()
 		FShoreFrame Out;
 		Out.Origin = Origin;
 		Out.Level = Level;
-		BuildShoreDepth(*Lake, Terrain, Origin, kShoreRes, kShoreCellM, Out.Depth);
+		TArray<float> Depth;
+		BuildShoreDepth(*Lake, Terrain, Origin, kShoreRes, kShoreCellM, Depth);
+		BuildShoreField(Depth, kShoreRes, kShoreCellM, Out.Pixels);
 		return Out;
 	});
 	bShorePending = true;
