@@ -105,8 +105,34 @@ clip comes off past 60 deg of tilt (on again under 50): a boat that far over has
 `-SailingKnockdownAt=<s>,<deg>` lays her over in one frame, which the contacts treat as a jump (no slap); for the slap
 in stills, `-SailingKnockdownAt=<s>,<deg>,<seconds>` rolls her over that long (1.2 s is about a dinghy's), holding her to the angle each frame (added a slice a frame, her righting moment took most of each back: the Mac's first rolled stills never passed 40 deg). It runs on the boat's physics clock, so record continuously and pick the frames by the telemetry.
 
+## The sails on the water (Bean, Dec 3)
+
+"Make sure the sails also react realistically when capsizing: the jib would float on the surface somewhat, not just pierce
+into the water like a fixed object." Until now the sail cloth (`FSailCloth`) knew nothing of the sea: lying on her side,
+the jib and main followed the strips' shape straight down through the surface.
+
+Now, on the player's boat on Medium and up while she is tilted past 35 deg (and capsize water is on), the pawn hands each
+sail's cloth the sea's height under every vertex (`FSailClothDrive::WaterDepthCm`, the same `FWaveField::Height` the
+crew float on) and the world's up in the boat's frame. In the cloth's step:
+
+- Cloth that reaches the water is brought back up to 1.5 cm under the surface and loses its downward speed (the water's
+  push is not a speed it carries on with). It is done in each panel pass before the panels, so from a luff that is under
+  (on the forestay or the mast) the cloth comes up to the surface over a few panels instead of stretching.
+- Cloth at or under the surface is held by the water: it follows the strips' shape a tenth as hard, slows as in water and
+  doesn't flog. As she rights, the cloth above the water takes its shape at once and the wet cloth peels off after it.
+- The luff (on its spar), the main's foot (on the boom) and the jib's clew (the sheet ends there) stay where the rig puts
+  them. Cloth more than 2 m under (a turtled rig hanging down) hangs with it.
+- The runaway check (a cloth 6 m from its shape starts again from it) counts only a broken vertex while the water is on:
+  cloth floating on the surface can lie far from a shape that goes down under it.
+
+Low and AI boats draw the strips' shape as before (no cloth runs there). Test: `SailingSim.Visual.CapsizeWater.SailFloats`
+(a J/22 jib at 95 deg, the sea at the middle of her luff: without the water it goes through the surface, with it the
+cloth half a metre and more from the luff lies at the surface and no panel stretches past 1.6 times its length).
+
 ## Not in step 1
 
 - Green water over the rail through the roll (still off once capsized).
+- Wet, dark, heavy sails (step 3): the cloth floats, but it doesn't darken or drip off the leech by itself yet (the
+  contacts' drains make the streams).
 - Bubbles under the surface and lace foam (`M_WaterV4`, step 2), a crown and curtain mesh and wet, dark sails (step 3),
   the Moth's nose-dive, the Hobie's pitchpole and a keelboat's dragged rig as their own moments (step 4).

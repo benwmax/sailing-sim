@@ -40,6 +40,18 @@ struct FSailClothDrive
 	float Cunningham = 0.f;         // 0 = halyard soft (luff wrinkles in a breeze), 1 = tight
 	FVector GravityBody = FVector(0.0, 0.0, -1.0); // gravity in the boat frame (she heels)
 	bool bSimulate = true;          // false: draw the target shape (Low tier)
+	/**
+	 * Capsize water (docs/capsize-water/, Bean Dec 3: "the jib would float on the surface somewhat, not just pierce into
+	 * the water like a fixed object"): set while she is far over, how far under the water's surface a point of the cloth is
+	 * (cm along the world's vertical, negative above it; the cloth's frame), and the world's up in that frame. Then cloth
+	 * that reaches the water stops on it and lies there: a vertex up to kFloatReachCm under is brought back up to just under
+	 * the surface and loses its downward speed, cloth at the surface follows the strips' shape only loosely (the water holds
+	 * it: it peels off as she comes up), slows as in water and doesn't flog. The luff (on its spar) and the main's foot (on
+	 * the boom) and the sheeted corners stay where the rig puts them; cloth further under than kFloatReachCm (a turtled rig's)
+	 * hangs with it. Unset, none of it runs.
+	 */
+	TFunction<float(const FVector&)> WaterDepthCm;
+	FVector UpBody = FVector(0.0, 0.0, 1.0);
 };
 
 /** Rig clearance: a wire the sail can't pass through (boat frame, cm): a shroud, a spreader, a trapeze wire. */
@@ -187,6 +199,10 @@ public:
 	static constexpr int32 Cols = 16;
 	/** A vertex further than this from its target means the cloth ran away; Step starts it again from the target. */
 	static constexpr float kRunawayCm = 600.f;
+	/** Capsize water (FSailClothDrive::WaterDepthCm): cloth floats this far under the surface (cm), and is brought back up
+	 *  from at most FloatReachCm under it. */
+	static constexpr float kFloatCm = 1.5f;
+	static constexpr float kFloatReachCm = 200.f;
 
 	/** Sets up the planform for a sail (rebuilt when the boat changes or the main is reefed). */
 	void Init(const Sailing::FSailGeometry& Geo, ESailKind Kind);
@@ -319,6 +335,7 @@ private:
 	double Span() const { return (bHeadPoint ? HeadZ : ZHead) - ZFoot; }
 	TArray<double> RowChord;   // planform chord per row (m)
 	TArray<FVector> Pos, Prev, Target;
+	TArray<float> Surface;     // capsize water: the water's surface over each vertex this frame (cm along UpBody)
 	TArray<FVector2D> UVMeters, UVNormal, UVLeech;
 	TArray<float> RowLoad;     // each row's tension as the cloth feels it (eased toward its strip's: RowAt)
 	float MeanLoad = 1.f;
