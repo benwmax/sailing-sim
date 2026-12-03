@@ -1,0 +1,10 @@
+wash-beach-05m-classic: Shore wash: clock 5.41 cycles, period 2.75 s, height 0.177 m, on 0
+wash-beach-05m: Shore wash: clock 5.47 cycles, period 2.75 s, height 0.177 m, on 1
+wash-breakwater-05m-classic: Shore wash: clock 5.41 cycles, period 2.75 s, height 0.179 m, on 0
+wash-breakwater-05m: Shore wash: clock 5.44 cycles, period 2.75 s, height 0.179 m, on 1
+wash-bulkhead-05m-classic: Shore wash: clock 5.32 cycles, period 2.75 s, height 0.184 m, on 0
+wash-bulkhead-05m: Shore wash: clock 5.15 cycles, period 2.75 s, height 0.184 m, on 1
+wash-dock-05m-classic: Shore wash: clock 5.38 cycles, period 2.75 s, height 0.095 m, on 0
+wash-dock-05m: Shore wash: clock 5.47 cycles, period 2.75 s, height 0.095 m, on 1
+wash-slip-classic: Shore wash: clock 5.37 cycles, period 2.75 s, height 0.116 m, on 0
+wash-slip: Shore wash: clock 5.50 cycles, period 2.75 s, height 0.116 m, on 1
