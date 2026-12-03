@@ -1379,6 +1379,25 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		// docs/moth-physics/ (the PC's Moth soak, Dec 3: over in the shore's lee in minute 2, down for the other 28): capsized,
 		// the demo's sailor rights her (bCapsized holds 2 s past the capsize tilt first; the righting ends above, back aboard).
 		if (Boat.GetTelemetry().bCapsized) Controls.bRighting = true;
+		// (The PC's soak on #877, Dec 3: she sailed onto a bank at 12 min and righted and fell back against it for the rest of
+		// the run.) Aground, or under half a knot for 20 s (a righting and its restart take well under that), the demo starts
+		// her again from her launch, in deep water.
+		{
+			const FBoatTelemetry& Tm = Boat.GetTelemetry();
+			const bool bStuck = Tm.bAground || FMath::Abs(Tm.SpeedThroughWater) < 0.5 * kKnot;
+			DemoStuckFor = bStuck && Boat.GetState().Time > 20.0 ? DemoStuckFor + DeltaSeconds : 0.0;
+			if (DemoStuckFor > 20.0)
+			{
+				DemoStuckFor = 0.0;
+				++DemoRestarts;
+				const Vec3 O = Boat.OriginPosition();
+				UE_LOG(LogSailing, Log, TEXT("Demo: stuck at %.0f N %.0f E (t %.0f s, %s): restarting from the launch (%d)"), O.X, O.Y,
+					Boat.GetState().Time, Tm.bAground ? TEXT("aground") : TEXT("no way on"), DemoRestarts);
+				ResetBoat();
+				DemoGuard.Reset();
+				Controls.bRighting = false;
+			}
+		}
 		// Close-hauled from the start, tack after 9 s and every 12 s after that; the camera drifts around the boat.
 		const double T = Boat.GetState().Time;
 		if (bDemoTacks)
@@ -1402,6 +1421,12 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 			{
 				DemoGuard.StartAfterSeconds = FMath::Min(DemoGuard.StartAfterSeconds, 15.0);
 				DemoGuard.MaxLookM = FMath::Max(DemoGuard.MaxLookM, 800.0);
+				// (and never under 300 m: slow after a capsize, she looked 150 m ahead and sailed onto a bank as she got going)
+				DemoGuard.MinLookM = FMath::Max(DemoGuard.MinLookM, 300.0);
+				// A bear-away's course is chosen again with 400 m of clear water left, not 60: at 10 m/s that was 6 s from the bank
+				// (the PC soak's second minute on the bank; a course sweep on the chart with her capsizes' slow spells: 8 of 10
+				// westerlies kept over 4 m with 400, 3 of 10 with 60).
+				DemoGuard.RepickM = FMath::Max(DemoGuard.RepickM, 400.0);
 			}
 			DemoGuard.MastClearM = Boat.GetConfig().MastheadZ + 2.0;
 			const Vec3 O = Boat.OriginPosition();
