@@ -1,0 +1,6 @@
+queued 21:22:32: after #881 (P881DONE), before #878 833ee1e
+#882 1a9c574 on main ce4566af5 start 22:09:48
+  built, warnings 0
+  SailingSim.UI (exit 0): 58 passed, 0 failed, 58 total 22:11:05
+  still hud882-sample
+  still hud882-sample-hud130
