@@ -135,10 +135,8 @@ the bench is what shows it.
 
 ## Known limits
 
-- **Not built with Unreal yet.** The solver, the layer and their checks build with clang and gcc with warnings as
-  errors, and the hookup type-checks against a small stand-in for the engine's types, but the game itself has not been
-  compiled or run with it: the Mac's build, `scripts/test.sh SailingSim.Visual` and the boats and crew gates are the
-  real check, and the PC's for MSVC.
+- **Not gated or looked at yet.** The game builds and passes its tests with it on the Mac (below), but the boats and
+  crew frame-rate gates, the PC's MSVC build of the game code and a look at stills are still to come.
 - **Wires are not felt.** Shrouds, stays and lifelines are too thin for a rope's points to find. A loose sheet can
   cross a shroud, as the lay can.
 - **No undersides.** The height field is the boat from above. A rope cannot run under a bimini, a
@@ -157,8 +155,23 @@ the bench is what shows it.
   the pieces run side by side (`ParallelFor`), tight and sleeping ropes cost nothing, and the bake is off the game
   thread. The Mac's High crew view (about 46.5 against 45) is the judge. If it costs too much: lower
   `FLooseSettings::PointBudget`, lengthen `SegmentCm`, or leave the mainsheet tackle the lay (`kNeverLoose`).
-- **Feel.** The solver's settings are the defaults until Bean's line from the preview comes back
-  (`FLooseSettings::Rope`).
+- **Feel.** The game's ropes use Bean's settings from the preview (`RopeSim::GameFeel()`, Dec 2 2026: "Rope feel:
+  swing 0.10, wriggle 14, limp 4.00, grip 0.40, settle 5, wind 45%, block 0.005", the preview's Lively). The solver's
+  own defaults stay as the eleven solver checks' reference rope; the layer's checks (Loose tack, rules, cost) run on
+  Bean's. With his feel on the solver checks, three pass marks set for the stiffer rope are missed, as a livelier rope
+  would: a dropped rope sleeps in 3.5 s (mark 3), a sheet snatched in moves 18.5 cm in a frame (mark 15), and the same
+  rope at 30 and 120 fps ends 7 cm apart after two seconds of flogging (mark 2; it looks the same, it is not the same
+  to the centimetre). Every rope still comes to rest and sleeps (hanging ones within 4.5 s).
+
+## On the Mac (c46263d, Dec 3 2026, `Inputs/pr869/mac-c46263d` on the inputs branch)
+
+Built clean with Unreal (0 warnings). `SailingSim.Visual` 129 of 129, with RopeSim 16 of 16, RigClearance,
+SheetClearance, TrimmerTailsJib, SailShrouds and CrewHullClearance. SheetClearance took 42.3 s against 38.5 s on main
+and RigClearance 34.3 s against 32.2 s (the tests bake each boat's shape at once). Loose cost on the Mac: 0.13 ms a
+frame for ten awake pieces on one thread. SheetClearance lists 14 kinds of light contact against main's 9, each one or
+two samples and none failed: a sheet 1.2 to 1.3 cm into the mast once on the J/22 and Bluebonnet, a lazy sheet by the
+Catalina 22 helm's head once in a tack, the maxi's lazy sheet 7.4 cm into a rail sailor's back against 5.1 to 6.6 on
+main. That was with the solver's default feel; Bean's came after.
 
 ## Running it
 
@@ -169,6 +182,6 @@ the bench is what shows it.
 
 ## Next
 
-The Mac's build, tests and gates, and the PC's build. Then Bean's feel settings. After the release: the boat as a
+The Mac's gates (boats, crew), stills of a tack with and without `-SailingNoRopeSim`, and the PC's build. After the release: the boat as a
 true distance field (undersides, phase B), ropes that feel wires and one another, the frigate's running rigging as live
 lines, hand over hand, coils, dock lines.

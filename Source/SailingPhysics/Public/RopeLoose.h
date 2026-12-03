@@ -195,9 +195,25 @@ namespace Sailing
 			}
 		};
 
+		/** The feel of the game's ropes: what Bean set on the preview (docs/rope-sim/preview.html), Dec 2 2026:
+		 *  "Rope feel: swing 0.10, wriggle 14, limp 4.00, grip 0.40, settle 5, wind 45%, block 0.005" (the preview's
+		 *  Lively). Livelier than FSettings' own values, which stay the solver checks' reference rope. */
+		inline FSettings GameFeel()
+		{
+			FSettings Feel;
+			Feel.Damping = 0.10;                    // swing
+			Feel.BendDamping = 14.0;                // wriggle
+			Feel.BendCompliance = 4.00e-3;          // limp (shown in thousandths)
+			Feel.Friction = 0.40;                   // grip
+			Feel.ContactDamping = 5.0;              // settle
+			Feel.DragPerLength = 0.0011 * 0.45;     // wind: 45% of a 9 mm braid's drag
+			Feel.FittingFriction = 0.005;           // block
+			return Feel;
+		}
+
 		struct FLooseSettings
 		{
-			FSettings Rope;                // the feel (the preview's sliders)
+			FSettings Rope = GameFeel();   // the feel (the preview's sliders)
 			double SegmentCm = 5.0;        // a piece's points are this far apart when it is built,
 			int MinSegments = 6;
 			int MaxSegments = 96;          // and it is built again when its length has taken them to twice or half that
