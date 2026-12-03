@@ -1,0 +1,14 @@
+Success  SailingSim.Drills.CrewOverboard
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+Success  SailingSim.Drills.HeaveTo
+Success  SailingSim.Drills.LearningContent
+Success  SailingSim.Drills.LearningEvents
+Success  SailingSim.Drills.ReturnAndDock
+Success  SailingSim.Drills.SailATriangle
+Success  SailingSim.Drills.StartNotPinching
+Success  SailingSim.Drills.SunfishLessons
+Success  SailingSim.Drills.TipsSquareRig
+Success  SailingSim.Drills.TipsTiedUp
+
+10 passed, 1 failed, 11 total

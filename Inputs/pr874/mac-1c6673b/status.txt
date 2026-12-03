@@ -1,0 +1,29 @@
+queued 05:53:23
+(A) #874 1c6673b on main b5d94fea5 built, warnings 2 06:22:12
+  SailingSim.UI (exit 1): 57 passed, 1 failed, 58 total 06:22:45
+Success  SailingSim.UI.CoachQueue.Danger
+Success  SailingSim.UI.CoachQueue.Live
+Success  SailingSim.UI.CoachQueue.Pause
+Success  SailingSim.UI.CoachQueue.Recall
+Success  SailingSim.UI.CoachQueue.Timing
+Success  SailingSim.UI.LessonFold
+Fail     SailingSim.UI.TipCardNoTrim
+Fail     SailingSim.UI.TipCardNoTrim
+         ! Expected 'Two tips picked inside 2 s' to be true.
+Success  SailingSim.UI.TipHeadDo
+Success  SailingSim.UI.TitleFocus
+Success  SailingSim.UI.TrimVerdict
+
+57 passed, 1 failed, 58 total
+  SailingSim.Drills (exit 1): 10 passed, 1 failed, 11 total 06:23:02
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+Success  SailingSim.Drills.HeaveTo
+Success  SailingSim.Drills.LearningContent
+Success  SailingSim.Drills.LearningEvents
+Success  SailingSim.Drills.ReturnAndDock
+Success  SailingSim.Drills.SailATriangle
+Success  SailingSim.Drills.StartNotPinching
+Success  SailingSim.Drills.SunfishLessons
+  SailingSim.Slice (exit 0): 3 passed, 0 failed, 3 total 06:23:18
+  SailingSim.Career (exit 0): 15 passed, 0 failed, 15 total 06:23:34

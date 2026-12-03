@@ -1,0 +1,233 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "3387EB76C44022B92BAC0DAB7EFA5BF8",
+			"instanceName": "Bens-MacBook-Pro.local-10528",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-06.23.18",
+	"succeeded": 3,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.66944402456283569,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "FirstHour",
+			"fullTestPath": "SailingSim.Slice.FirstHour",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3387EB76C44022B92BAC0DAB7EFA5BF8"
+			],
+			"duration": 0.65276777744293213,
+			"dateTime": "2026.12.03-06.23.18",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "First job: 6 of 6 steps answered, 75 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "day-sailor.leave-the-dock: Gold, clean in 108 s, 0 contacts (hardest 0.0 kn): 5 lines at the slip, a way out of 116 m; backed out at 34 s; facing the way out (54 deg off) at 45 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "day-sailor.sail-a-triangle: Gold, done in 276 s, 0 contacts (hardest 0.0 kn)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "day-sailor.heave-to: Gold, done in 27 s, 0 contacts (hardest 0.0 kn)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "day-sailor.crew-overboard-figure-eight: Gold, proper in 85 s, 0 contacts (hardest 0.0 kn)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "day-sailor.crew-overboard-quick-stop: Gold, proper in 52 s, 0 contacts (hardest 0.0 kn)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "day-sailor.return-and-dock: Gold, gentle in 52 s, 0 contacts (hardest 0.0 kn)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "The first hour on the water: 11 min sailed",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PadCoverage",
+			"fullTestPath": "SailingSim.Slice.PadCoverage",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3387EB76C44022B92BAC0DAB7EFA5BF8"
+			],
+			"duration": 0.0083915814757347107,
+			"dateTime": "2026.12.03-06.23.18",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "8 first-hour actions checked on the pad",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SaveCarryOver",
+			"fullTestPath": "SailingSim.Slice.SaveCarryOver",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3387EB76C44022B92BAC0DAB7EFA5BF8"
+			],
+			"duration": 0.0082846656441688538,
+			"dateTime": "2026.12.03-06.23.18",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "2026-11-01-main-26a4eb6a.json: version 1, read as is, 2 lesson(s), 0 certificate(s)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "2026-11-02-main-86d28b4f.json: version 1, read as is, 7 lesson(s), 1 certificate(s)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "2026-11-07-main-821b8e5c.json: version 1, read as is, 0 lesson(s), 0 certificate(s)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "3 Friday build save(s) carried over: 2026-11-01-main-26a4eb6a.json, 2026-11-02-main-86d28b4f.json, 2026-11-07-main-821b8e5c.json",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-06.23.18"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
