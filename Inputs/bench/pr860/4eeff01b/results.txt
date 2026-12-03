@@ -1,0 +1,17 @@
+queued 05:53:23: the next gap between jobs
+kept the packaged app aside
+#860 4eeff01b on main b5d94fea5 start 06:10:27
+built, warnings 0
+SailingSim.Smoke: 39 passed, 0 failed, 39 total 06:11:23
+SailingSim.ShipWalk: 8 passed, 0 failed, 8 total 06:11:39
+  shot reefed-y270
+  crop reefed-y270 from (1440, 1080)
+packaged #860 06:15:06
+  helm-eye still default
+main b5d94fea5 06:16:40
+packaged main 06:20:04
+  build           view                            tier            avg_fps   p99_ms    gpu_ms   base    lumen  water  clouds_fog  post   other
+  pr860-4eeff01b  frigate helm-eye (Commonwealth   Gulf launch 2   cockpit   TWA 100   14 kn)  High    45.1   23.91  20.9        10.88  3.59   2.47  1.91  0.82  1.17
+  pr860-4eeff01b  frigate helm-eye (Commonwealth   Gulf launch 2   cockpit   TWA 100   14 kn)  Medium  67.1   15.95  14.55       5.79   2.55   2.36  1.17  0.62  2.36
+  main-b5d94fea5  frigate helm-eye (Commonwealth   Gulf launch 2   cockpit   TWA 100   14 kn)  High    45.8   23.44  20.96       10.48  3.54   2.3   1.77  0.81  2.33
+  main-b5d94fea5  frigate helm-eye (Commonwealth   Gulf launch 2   cockpit   TWA 100   14 kn)  Medium  67.0   15.92  14.77       6.14   2.23   2.24  1.18  0.61  2.35

@@ -1,0 +1,10 @@
+Success  SailingSim.ShipWalk.Beams
+Success  SailingSim.ShipWalk.Bluebonnet
+Success  SailingSim.ShipWalk.Commonwealth
+Success  SailingSim.ShipWalk.File
+Success  SailingSim.ShipWalk.Heel
+Success  SailingSim.ShipWalk.HelmStand
+Success  SailingSim.ShipWalk.Ladders
+Success  SailingSim.ShipWalk.Wander
+
+8 passed, 0 failed, 8 total
