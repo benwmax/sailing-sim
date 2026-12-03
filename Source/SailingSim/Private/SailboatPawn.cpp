@@ -3009,7 +3009,9 @@ void ASailboatPawn::UpdateCrewShown()
 		USkeletalMeshComponent* Figure = Crew[I];
 		if (!Figure) continue;
 		const bool bHelm = I == Crew.Num() - 1;
-		if (!(bCockpit && bHelm)) Figure->SetVisibility(bShow, true);   // (the cockpit view hides the helm itself)
+		// (the cockpit view hides the helm itself; a hidden crew hides it here too: a ship's wheel view is the walker's camera,
+		// which never hid it, so the frigate's helm stood drawn beside the wheel eye, Dec 3 2026)
+		if (!(bCockpit && bHelm) || !bShow) Figure->SetVisibility(bShow, true);
 		if (!bShow) Figure->VisibilityBasedAnimTickOption = bHelm ? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones : EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		else if (bWasHidden) Figure->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
 	}
