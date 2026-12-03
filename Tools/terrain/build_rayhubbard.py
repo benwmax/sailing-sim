@@ -283,17 +283,19 @@ def lake_xy(lat, lon):
 
 
 launch_spots = [
-    {"name": "Rush Creek Yacht Club", "lat": 32.82335, "lon": -96.50040, "heading": 300.0},
-    {"name": "Off Rush Creek, open water", "lat": 32.8290, "lon": -96.5060, "heading": 0.0},
+    # Player-facing names are invented (Bean, Dec 3 2026: no real business names; docs/boat-names/); "id" keeps the
+    # save ids the old names made (SailCatalog::SpotId), so saved launch spots still resolve.
+    {"name": "Lakeside Yacht Club", "id": "rush-creek-yacht-club", "lat": 32.82335, "lon": -96.50040, "heading": 300.0},
+    {"name": "Off the club, open water", "id": "off-rush-creek-open-water", "lat": 32.8290, "lon": -96.5060, "heading": 0.0},
     {"name": "South lake, near the dam", "lat": 32.8150, "lon": -96.5150, "heading": 30.0},
-    {"name": "Chandlers Landing", "lat": 32.8735, "lon": -96.4880, "heading": 270.0},
+    {"name": "East shore marina", "id": "chandlers-landing", "lat": 32.8735, "lon": -96.4880, "heading": 270.0},
     {"name": "North lake, below the SH-66 causeway", "lat": 32.9120, "lon": -96.5100, "heading": 180.0},
 ]
 for s in launch_spots:
     x, y = ll2xy(s["lat"], s["lon"])
     # Move each spot to the nearest water at least 2 m deep (spots are picked by hand from the map).
     r_, c_ = int(round((x - X0) / CELL)), int(round((y - Y0) / CELL))
-    if s["name"] != "Rush Creek Yacht Club":
+    if s.get("id") != "rush-creek-yacht-club":
         deep = height < -2.0
         rr, cc = np.nonzero(deep[max(0, r_ - 300):r_ + 300, max(0, c_ - 300):c_ + 300])
         rr = rr + max(0, r_ - 300); cc = cc + max(0, c_ - 300)
@@ -328,7 +330,7 @@ for i in range(3, len(shore_all) - 3):
     keep[i] = (a > 0.99 and b < 0.01) or (a < 0.01 and b > 0.99)
 shore = shore_all[keep]
 checkpoints = []
-for name, la, lo in (("Rush Creek Yacht Club docks", 32.8228, -96.4983), ("Chandlers Landing", 32.8751, -96.4805), ("Harry Myers Park", 32.9304, -96.4513)):
+for name, la, lo in (("Lakeside Yacht Club docks", 32.8228, -96.4983), ("East shore marina", 32.8751, -96.4805), ("Harry Myers Park", 32.9304, -96.4513)):
     x, y = ll2xy(la, lo)
     k = int(np.argmin(np.hypot(shore[:, 0] - x, shore[:, 1] - y)))
     checkpoints.append({"name": name, "shore": [round(float(shore[k, 0]), 2), round(float(shore[k, 1]), 2)]})

@@ -432,6 +432,9 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   `Saved/SaveGames/profile.json` (JSON, `version`, string ids only; the ini is version 0); new fields per the README; the mode is
   `settings.career.freeSail` and `lastSession.freeSail` (an older file's `openEverything` reads as it). UI stills at a size
   larger than the display's logical width need `-ForceRes` (`RESX=1920 RESY=1080 scripts/run-game.sh 6 -ForceRes ...`).
+- Player-facing names (`docs/boat-names/`, Bean Dec 3 2026): no real class, maker, club or business in text a player reads.
+  Boats show `Sailing::BoatDisplayName` ("Club Keelboat 22"); `BoatTypeName`, `FBoatConfig::Name`, `EBoatType` and save ids keep
+  the code names. Charted aid and landmark names go through `SailingChart::PlaceName`. Lessons say "the club keelboat".
 - Career (`docs/career/`): tiers, lessons, medal rules, checkrides and unlocks in `Content/Career/career.json` (`Tools/career/validate.py`); `Career.h`
   (plain) grades from `FDrillRunner` into the save's progress, `SailCareer::*` is the game's edge; locks are menu-only; `SailingSim.Career.*`.
   Two modes on the title (`docs/free-sail/`): Career, and Free Sail (`USailingSettings::bFreeSail`, `FSailSessionConfig::bFreeSail`,

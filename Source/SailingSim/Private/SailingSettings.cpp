@@ -177,6 +177,11 @@ int32 USailingSettings::MatchBoatName(const FString& Prefix)
 	{
 		if (Bare(UTF8_TO_TCHAR(Sailing::BoatTypeName(Sailing::EBoatType(I)))).StartsWith(Want, ESearchCase::IgnoreCase)) return I;
 	}
+	// The player-facing names ("ClubKeelboat") too, after every code name so old prefixes keep their boats.
+	for (int32 I = 0; I < int32(Sailing::EBoatType::Count); ++I)
+	{
+		if (Bare(UTF8_TO_TCHAR(Sailing::BoatDisplayName(Sailing::EBoatType(I)))).StartsWith(Want, ESearchCase::IgnoreCase)) return I;
+	}
 	return -1;
 }
 

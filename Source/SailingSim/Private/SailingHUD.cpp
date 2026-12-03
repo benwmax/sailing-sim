@@ -1007,7 +1007,7 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat)
 				const float A0 = I * PI / 6.f, A1 = (I + 1) * PI / 6.f;
 				DrawLine(P.X + 4.f * UIScale * FMath::Cos(A0), P.Y + 4.f * UIScale * FMath::Sin(A0), P.X + 4.f * UIScale * FMath::Cos(A1), P.Y + 4.f * UIScale * FMath::Sin(A1), Ink, 1.f);
 			}
-			DrawText(L.Name.ToUpper(), Ink, P.X + 6.f * UIScale, P.Y - 4.f * UIScale, Tiny, UIScale);
+			DrawText(SailingChart::PlaceName(L.Name).ToUpper(), Ink, P.X + 6.f * UIScale, P.Y - 4.f * UIScale, Tiny, UIScale);
 		}
 	}
 

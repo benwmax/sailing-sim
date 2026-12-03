@@ -16,7 +16,7 @@
         "LeaveTheDock"
       ],
       "topic": "weather",
-      "q": "Before leaving Rush Creek on a July afternoon, which check matters most for the next few hours?",
+      "q": "Before leaving the club on a July afternoon, which check matters most for the next few hours?",
       "options": [
         "The tide table",
         "The water temperature",
@@ -198,7 +198,7 @@
       ],
       "class": "dinghy",
       "topic": "sail",
-      "q": "Your Sunfish is tied at the dinghy dock with her sail up. Until you are sitting with the tiller in your hand, the sheet should be:",
+      "q": "Your dinghy is tied at the dinghy dock with her sail up. Until you are sitting with the tiller in your hand, the sheet should be:",
       "options": [
         "Cleated in tight",
         "Loose, so the sail luffs",
@@ -442,7 +442,7 @@
         "SailATriangle"
       ],
       "topic": "sail",
-      "q": "The no-go zone for a boat like the J/22 is roughly:",
+      "q": "The no-go zone for a boat like the club keelboat is roughly:",
       "options": [
         "Anywhere downwind",
         "Only directly into the wind",
@@ -493,7 +493,7 @@
       ],
       "class": "dinghy",
       "topic": "trim",
-      "q": "Close-hauled in a Sunfish, a puff heels the boat hard. The quickest way to keep her flat is to:",
+      "q": "Close-hauled in a small dinghy, a puff heels the boat hard. The quickest way to keep her flat is to:",
       "options": [
         "Hike out and ease the sheet a little",
         "Trim the sheet in hard",
@@ -952,7 +952,7 @@
       ],
       "class": "dinghy",
       "topic": "safety",
-      "q": "Turning back for a swimmer in a Sunfish, the sheet during the turn should be:",
+      "q": "Turning back for a swimmer in a small dinghy, the sheet during the turn should be:",
       "options": [
         "Trimmed in hard all the way round",
         "Eased so the sail luffs as you slow",
@@ -1008,7 +1008,7 @@
         "So the crew can rest"
       ],
       "answer": 2,
-      "why": "A J/22 weighs over 800 kg and glides a long way after the sails stop driving.",
+      "why": "The club keelboat weighs over 800 kg and glides a long way after the sails stop driving.",
       "class": "keelboat"
     },
     {
@@ -1152,7 +1152,7 @@
       ],
       "class": "dinghy",
       "topic": "dock",
-      "q": "Coming in to the dinghy dock in a Sunfish, how do you slow down?",
+      "q": "Coming in to the dinghy dock in a small dinghy, how do you slow down?",
       "options": [
         "Pull the daggerboard up",
         "Let the sheet go so the sail luffs, with the bow toward the wind",
@@ -1169,7 +1169,7 @@
       ],
       "class": "dinghy",
       "topic": "dock",
-      "q": "Why does a Sunfish stop so much sooner than a keelboat once the sail luffs?",
+      "q": "Why does a small dinghy stop so much sooner than a keelboat once the sail luffs?",
       "options": [
         "Its sail is smaller",
         "It is light, so it carries little way",
@@ -1202,7 +1202,7 @@
         "Any"
       ],
       "topic": "rules",
-      "q": "You are on port tack. A Catalina 22 on starboard tack is crossing ahead of you from the right. The best way to keep clear is usually to:",
+      "q": "You are on port tack. A 22-foot cruiser on starboard tack is crossing ahead of you from the right. The best way to keep clear is usually to:",
       "options": [
         "Bear away early to pass behind her",
         "Hold course and hail them",
@@ -1523,7 +1523,7 @@
         "Any"
       ],
       "topic": "safety",
-      "q": "If the lake gets rough and windy, the first sail-handling change on a J/22 is usually to:",
+      "q": "If the lake gets rough and windy, the first sail-handling change on the club keelboat is usually to:",
       "options": [
         "Trim everything tighter",
         "Sail closer to shore",

@@ -1345,7 +1345,7 @@ void SSailHud::Refresh()
 		PointsText = FText::FromString(TEXT("Kept clear of the starboard tacker"));
 		PointsColor = Starboard;
 		bSignals = true;
-		SignalsText = FText::FromString(TEXT("Five short blasts from the power boat ahead\nJ/22 Bluebird keeping clear astern"));
+		SignalsText = FText::FromString(TEXT("Five short blasts from the power boat ahead\nKeelboat Bluebird keeping clear astern"));
 	}
 	// Key hints: up to three, from the situation.
 	TArray<FString> Hints;
