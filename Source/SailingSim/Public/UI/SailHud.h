@@ -108,6 +108,8 @@ public:
 	/** The top centre's padding (heading tape, points chip): centred on the screen while TopCentreMinWidth fits between
 	 *  the left column (LeftWidth) and the minimap, else centred in the gap between them. */
 	static FMargin TopCentreMargin(float LayoutWidth, float LeftWidth);
+	/** The top centre's width now (the tape and the points chip are held to it, so the chip wraps in the gap). */
+	float TopCentreRoom() const;
 	/** The centre-right message stack's widest card: no wider than MessageMaxWidth, and kept right of the screen's centre
 	 *  (the boat) where the screen allows, never narrower than MessageMinWidth. LayoutWidth is the HUD's own width (after
 	 *  Settings > HUD size). */

@@ -920,13 +920,13 @@ void SSailHud::Construct(const FArguments& A)
 			.Padding(TAttribute<FMargin>::CreateLambda([this]() { return TopCentreMargin(LayoutWidth, TopLeftWidth); }))
 		[
 			SNew(SVerticalBox).Visibility_Lambda(NotOff)
-			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MaxDesiredWidth(650.f).MinDesiredWidth(260.f).HeightOverride(50.f)[ SNew(SCompassTape).Heading_Lambda(Heading).WindFrom_Lambda(WindFrom).Bare_Lambda(Bare) ] ]
+			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MaxDesiredWidth_Lambda([this]() { return FOptionalSize(FMath::Min(650.f, TopCentreRoom())); }).MinDesiredWidth(260.f).HeightOverride(50.f)[ SNew(SCompassTape).Heading_Lambda(Heading).WindFrom_Lambda(WindFrom).Bare_Lambda(Bare) ] ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f)[ ShadowText(TAttribute<FText>::CreateLambda([this]() { return HeadingText; }), EType::Value, FSlateColor(Fg), false) ]
 			// Rules points (Bean, Dec 3 2026: off the middle of the screen and the boat, and smaller): a slim chip under the
 			// heading, the number in its colour then what it was for, in small type.
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
 			[
-				SNew(SBox).MaxDesiredWidth(420.f).Visibility_Lambda([this]() { return bPoints && Mode < 2 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				SNew(SBox).MaxDesiredWidth_Lambda([this]() { return FOptionalSize(FMath::Min(420.f, TopCentreRoom())); }).Visibility_Lambda([this]() { return bPoints && Mode < 2 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				[
 					SNew(SBorder).BorderImage(Rounded(Ink.CopyWithNewOpacity(0.85f), 4.f, Line, 1.f)).Padding(FMargin(10.f, 4.f))
 					[
@@ -1087,6 +1087,12 @@ FMargin SSailHud::TopCentreMargin(float Width, float LeftWidth)
 	return FMargin(Left, M, Right, M);                                             // centred in the gap
 }
 
+float SSailHud::TopCentreRoom() const
+{
+	const FMargin Pad = TopCentreMargin(LayoutWidth, TopLeftWidth);
+	return FMath::Max(120.f, LayoutWidth - Pad.Left - Pad.Right);
+}
+
 bool SSailHud::RightPanelsShown() const
 {
 	return ((bDrill || bRace) && Mode < 2) || (bNav && Mode == 0);
@@ -1195,7 +1201,12 @@ void SSailHud::Tick(const FGeometry& G, const double Now, const float Dt)
 	}
 	// The left-hand column: drop the tip card's and the rules callout's explainers when they outgrow the room above the
 	// instruments.
-	if (LeftPanels.IsValid()) TopLeftWidth = float(LeftPanels->GetDesiredSize().X);
+	// The left column's laid-out width (its desired width counts wrapping text unwrapped).
+	if (LeftPanels.IsValid())
+	{
+		const float Laid = float(LeftPanels->GetTickSpaceGeometry().GetLocalSize().X);
+		if (Laid > 0.f) TopLeftWidth = Laid;
+	}
 	if (LeftPanels.IsValid() && LeftPanelsRoom.IsValid())
 	{
 		const float Room = float(LeftPanelsRoom->GetTickSpaceGeometry().GetLocalSize().Y);
