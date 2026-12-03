@@ -116,6 +116,16 @@ def world_collection():
         s.set_editor_property("default_value", default)
         scalars.append(s)
         added = True
+    # ShoreWash (docs/shore-wash/): the shore's wave clock (cycles, period s, wave height m, on), as make_materials.py's
+    # world_collection adds it; here too so this script runs on content built before it. Off by default.
+    vectors = list(mpc.get_editor_property("vector_parameters"))
+    if not any(str(x.get_editor_property("parameter_name")) == "ShoreWash" for x in vectors):
+        v = unreal.CollectionVectorParameter()
+        v.set_editor_property("parameter_name", "ShoreWash")
+        v.set_editor_property("default_value", unreal.LinearColor(0, 2, 0, 0))
+        vectors.append(v)
+        mpc.set_editor_property("vector_parameters", vectors)
+        added = True
     if added:
         mpc.set_editor_property("scalar_parameters", scalars)
         LIB.save_loaded_asset(mpc)
@@ -194,7 +204,7 @@ def build_material(arrays):
     mat.set_editor_property("tangent_space_normal", False)
     code = open(HLSL).read()
     f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
-    c = custom(mat, code, ["P", "N", "C", "CA", "WaterZ", "Cam", "Mown", "Season", "Detail", "Alb", "Nrm", "Rha"], -300, 0,
+    c = custom(mat, code, ["P", "N", "C", "CA", "WaterZ", "Cam", "Mown", "Season", "Detail", "ShoreWash", "Alb", "Nrm", "Rha"], -300, 0,
                [("Rough", f1), ("WN", f3), ("AO", f1)])
     connect(node(mat, unreal.MaterialExpressionWorldPosition, -1100, -200), "", c, "P")
     connect(node(mat, unreal.MaterialExpressionVertexNormalWS, -1100, -80), "", c, "N")
@@ -209,6 +219,8 @@ def build_material(arrays):
     connect(mown, "", c, "Mown")
     connect(collection_param(mat, "Season", -1100, 440), "", c, "Season")
     connect(collection_param(mat, "GroundDetail", -1100, 500), "", c, "Detail")
+    # Waves at the shore (docs/shore-wash/): a collection vector is float4 (clock, period, wave height, on).
+    connect(collection_param(mat, "ShoreWash", -1300, 500), "", c, "ShoreWash")
     for k, (pin, key) in enumerate((("Alb", "Albedo"), ("Nrm", "Normal"), ("Rha", "RHA"))):
         t = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1100, 560 + 120 * k, parameter_name=pin, texture=arrays[key])
         t.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR if key == "Albedo" else

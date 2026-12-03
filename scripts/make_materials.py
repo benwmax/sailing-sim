@@ -14,7 +14,12 @@
 Run with scripts/make-content.sh.
 """
 import os
+import sys
 import unreal
+
+# Waves at the shore (docs/shore-wash/): the HLSL M_WaterV4 shares with the banks' materials (M_Ground, M_ShoreEdge).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Tools", "envloop", "shore-wash"))
+import shore_wash  # noqa: E402
 
 NUM_WAVES = 48
 MEL = unreal.MaterialEditingLibrary
@@ -3648,13 +3653,14 @@ float om = 0.0;
 LongN = float4(lsx, lsy, ljxx * ljyy - ljxy * ljxy, 0.0);
 // The shore: waves grow a little as they feel the bottom (shoaling) and die on the beach.
 float2 su = (p.xy - ShoreRect.xy) / ShoreRect.z;
+float swRise = 0.0;
 [branch] if (ShoreRect.w > 0.0 && all(su > 0.0) && all(su < 1.0))
 {
     float sd = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0).r;
     float k = saturate(sd / 0.6) * (1.0 + 0.25 * saturate(1.0 - sd / 2.0));
     h *= k; d *= k; ho *= k;
     LongH *= k;
-}
+""" + shore_wash.WATER_VERTEX + """}
 // Inside the player's hulls: the drawn sea must not show in her cockpit, cabin or hulls. Where the water surface is
 // inside a hull, above its bottom (FHullClipMap: every hull's FHullShape::BottomZ, sheer and deck edge on one grid in
 // the boat frame, A origin and B/C/D her axes in the world, HullClipRect its corner and size), it drops just below that
@@ -3690,8 +3696,8 @@ float2 hr0 = p.xy - HullClipA.xy;
     hin = lerp(hin, oin, HullClipH.z);
 }
 // The water's height for the pixels (the boats' white water: V4_SHADE's hullFoam).
-LongN.w = h + ho;
-return float3(d.x * 100.0, d.y * 100.0, (h + ho - hin) * 100.0);
+LongN.w = h + ho + swRise;
+return float3(d.x * 100.0, d.y * 100.0, (h + ho + swRise - hin) * 100.0);
 """
 
 # T_FoamLace's channel means (Tools/water/make_foam_texture.py prints them; each matches the sine pattern it replaced).
@@ -3745,8 +3751,11 @@ float calm = saturate(0.25 + 0.75 * gustRatio);
 calm *= 1.0 - 0.5 * Rain;
 // The shore: depth from the shore map (deep where it doesn't reach).
 float2 su = (p.xy - ShoreRect.xy) / ShoreRect.z;
-float sd = 100.0;
-[branch] if (ShoreRect.w > 0.0 && all(su > 0.0) && all(su < 1.0)) sd = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0).r;
+// (The shore map: R depth, G seconds a wave takes from here to the waterline, B and A the way it travels, north and
+// east: AWaterSurface::BuildShoreField, docs/shore-wash/.)
+float4 sm = float4(100.0, 0.0, 0.0, 0.0);
+[branch] if (ShoreRect.w > 0.0 && all(su > 0.0) && all(su < 1.0)) sm = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0);
+float sd = sm.r;
 float shoal = saturate(1.0 - sd / 2.0) * saturate(sd / 0.1);
 // W4: shoaling waves break where they are high for the depth (McCowan: H over about 0.78 d), not wherever the bed is near:
 // the marina's shallow slips folded into "caps" at 6 kn (white water round the docks in the slip view). The fold the shoal adds
@@ -3900,7 +3909,7 @@ float rainSplash = 0.0;
 // streaks along the wind, and breaks up as it fades.
 // Shoaling waves steepen; in the last half metre they die on the beach.
 sx *= (1.0 + 0.6 * shoal) * saturate(sd / 0.4 + 0.2); sy *= (1.0 + 0.6 * shoal) * saturate(sd / 0.4 + 0.2);
-float Jt = J * jd - 0.25 * shoalBreak;
+""" + shore_wash.WATER_PIXEL + """float Jt = J * jd - 0.25 * shoalBreak;
 // W0: the threshold moves so coverage follows Monahan's law for the local wind against the mean (caps gather in puffs and
 // thin in lulls) times the water body's share (WindP.w: fresh water 0.4); AWaterSurface::WhitecapThreshold mirrors it.
 // W8: the threshold is solved on the sea being drawn (CapCal: the threshold that caps Monahan's cover for the mean wind
@@ -4029,7 +4038,7 @@ float wakeBreak = saturate(wakeFoam * 2.0 - (1.0 - bubbles) * 1.1) * 0.85;
 // kShoreRes; land is 0 deep), so the line is held within about a metre of where the depth reaches 0 (a dock's stamp, 0.6 m
 // deeper a metre out, keeps its half metre), and a shelf whose depth hardly changes draws none.
 float swash = 0.0;
-[branch] if (sd < 0.35)
+[branch] if (sd < 0.35 && ShoreWash.w < 1.0)   // (with the shore wash on, its travelling foam replaces this line: below)
 {
     float se = 1.0 / 512.0;
     float2 suv = float2(su.y, su.x);
@@ -4062,7 +4071,7 @@ float caps = max(crest, residue);
 // the foam texture's lace. The lace's thin bubble films, multiplied in and also shifting the lapping's phase (which
 // multiplied their frequency), aliased a metre from the camera into a herringbone along a wall and a checker under a dock.
 float lap = swash * saturate(0.35 + 0.65 * sin(T * 1.7 + dot(p.xy, wd) * 1.3 + bubbles * 2.5)) * (0.45 + 0.55 * bubbles);
-// Heavy rain: splashes and mist grey the surface.
+""" + shore_wash.WATER_LAP + """// Heavy rain: splashes and mist grey the surface.
 // W4 (docs/water-4): how the foam is drawn, not how much there is (caps is the mask the tests and -SailingDebugFoam
 // measure; it is not touched here). Drawn straight as opacity over albedo 0.85, a cap at 0.3-0.5 cover read nearly as
 // white as a solid one, flat to its edge: the decal look. Real foam isn't one white: an active crest is dense bubbly white
@@ -4230,7 +4239,7 @@ FoamTone = lerp(FoamTone, 1.0, saturate(hullFoam * 2.0) * (1.0 - saturate(caps *
 // rain's general greying, 0.10 Rain, by a 5 cm footprint).
 float splashSeen = 0.8 * rainSplash * (1.0 - smoothstep(0.02, 0.05, footMip));
 FoamTone = lerp(FoamTone, 1.0, saturate(splashSeen * 2.0) * (1.0 - saturate(caps * 4.0)));
-Foam = saturate(max(capsDrawn + wakeBreak + hullFoam, 0.85 * lap) + 0.10 * Rain + splashSeen);
+""" + shore_wash.WATER_TONE + """Foam = saturate(max(capsDrawn + wakeBreak + hullFoam, 0.85 * lap) + 0.10 * Rain + splashSeen);
 Dark = saturate((gustRatio - 0.95) * 2.5);
 Dark = max(Dark, HULL_NEAR_DARK * hullNear);
 // Glassy calm: W2: where the local wind falls under about 3 m/s the capillaries die, and under 1.5 m/s the water is a
@@ -4480,10 +4489,13 @@ def build_water_v4():
     wake_rect = vector(mat, "WakeGridRect", (0, 0, 25.6, 128), -1800, 2700)
     # Shore map (water depth, m): x0, y0, size (m), w = 1 when bound.
     shore_rect = vector(mat, "ShoreRect", (0, 0, 1, 0), -1800, 2800)
+    # Waves at the shore (docs/shore-wash/): the wave clock (cycles), the period (s), the wave height (m), w = 1 when on
+    # (AWaterSurface, FShoreWashDrive; 0 with -SailingClassicShore: the water is then drawn as before).
+    shore_wash_p = vector(mat, "ShoreWash", (0, 2, 0, 0), -2000, 2800)
     sea = sea_params(mat, -2000, 2400)
     common = ["P", "Cam", "T", "Fade", "Chop"] + [f"W{i}" for i in range(NUM_LONG)] + [f"A{i}" for i in range(NUM_LONG // 4)] \
         + ["OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect",
-           "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ"]
+           "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "ShoreWash"]
     hull_clip = [f"HullClip{c}" for c in "ABCDEFGH"]
     wpo = custom(mat, V4_WPO, common + hull_clip + ["HullClipMap", "HullClipRect"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400,
                  extra_outputs=[("LongN", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("LongH", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
@@ -4517,7 +4529,7 @@ def build_water_v4():
     wind = vector(mat, "WindParams", (1, 0, 5, 0), -1800, 900)
     rain = scalar(mat, "Rain", 0.0, -1800, 1000)
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
-    shade_common = ["P", "Cam", "T", "Fade", "OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect", "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "DetailE"]
+    shade_common = ["P", "Cam", "T", "Fade", "OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect", "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "DetailE", "ShoreWash"]
     shade = custom(mat, V4_SHADE.replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
                    .replace("STORM_FOAM_HOLES", os.environ.get("STORM_FOAM_HOLES", "0.3")).replace("STORM_FOAM_BUMP", os.environ.get("STORM_FOAM_BUMP", "1.0"))
                    .replace("STORM_CAP_VARY", os.environ.get("STORM_CAP_VARY", "0.8")).replace("STORM_CAP_RAG", os.environ.get("STORM_CAP_RAG", "0.06"))
@@ -4564,6 +4576,7 @@ def build_water_v4():
             connect(tx[n], "", c, n)
         connect(detail_q, "RGBA", c, "DetailQ")
         connect(shore_rect, "RGBA", c, "ShoreRect")
+        connect(shore_wash_p, "RGBA", c, "ShoreWash")
         connect(ocean_p, "RGBA", c, "OceanP")
         connect(ocean_rect, "RGBA", c, "OceanMaskRect")
         connect(detail_p, "RGBA", c, "DetailP")
@@ -5900,6 +5913,14 @@ def world_collection():
         o = unreal.CollectionVectorParameter()
         o.set_editor_property("parameter_name", "RenderOrigin")
         o.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+        vectors.append(o)
+        mpc.set_editor_property("vector_parameters", vectors)
+    # ShoreWash (docs/shore-wash/): the shore's wave clock for the banks' materials (cycles, period s, wave height m, on),
+    # set by ASailingEnvironment from AWaterSurface::GetShoreWash. Off by default.
+    if not any(str(x.get_editor_property("parameter_name")) == "ShoreWash" for x in vectors):
+        o = unreal.CollectionVectorParameter()
+        o.set_editor_property("parameter_name", "ShoreWash")
+        o.set_editor_property("default_value", unreal.LinearColor(0, 2, 0, 0))
         vectors.append(o)
         mpc.set_editor_property("vector_parameters", vectors)
     # Night (0 day .. 1 full night): lamps, lit windows and vehicle lights (Visual V6), set by ASailingEnvironment.
@@ -7246,7 +7267,12 @@ def builder_hashes():
                 continue
             seen.add(n)
             todo.extend(uses[n])
-        out[b] = hashlib.sha1("".join(nodes[n] for n in sorted(seen)).encode()).hexdigest()
+        text = "".join(nodes[n] for n in sorted(seen))
+        # Text a builder takes from another file (the shore wash HLSL shared with M_Ground and M_ShoreEdge) counts too.
+        if any("shore_wash" in uses[n] for n in seen):
+            with open(shore_wash.__file__, encoding="utf-8") as f:
+                text += f.read()
+        out[b] = hashlib.sha1(text.encode()).hexdigest()
     return out
 
 

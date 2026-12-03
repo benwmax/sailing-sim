@@ -1133,6 +1133,9 @@ private:
 	Sailing::FDemoShoalGuard DemoGuard;
 	bool bDemoGuard = false;
 	int32 DemoGuardLogged = 0;
+	/** The demo's way out when she is stuck (aground, on a bank, or without way for long): seconds so far, and how often. */
+	double DemoStuckFor = 0.0;
+	int32 DemoRestarts = 0;
 	// Easy mode's gate runs: -SailingCrudeTackAt=<s> in a demo puts the tiller hard over for 4 s at that sim time, then
 	// lets it go (a beginner's tack, as SailingSim.Physics.EasyMode sails it); the run's max heel goes to bench.json.
 	double CrudeTackAt = -1.0;

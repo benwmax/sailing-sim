@@ -303,6 +303,13 @@ namespace Sailing
 			const double GripRate = T.ForwardSpeed > 4.0 * kKnot ? Clamp(-0.35 * Error, -1.0, 1.0) : Clamp(-Current.ElevatorTrim, -1.0, 1.0);
 			Out.ElevatorTrim = Clamp(Current.ElevatorTrim + GripRate * Dt, -1.0, 1.0);
 		}
+		// Righting a capsized boat (FBoatControls::bRighting), the crew let the sheets fly: drawing, the sail on the water
+		// holds her down (docs/moth-physics/: the demo's moth was stuck at 55 deg with the main sheeted in).
+		if (Current.bRighting)
+		{
+			Out.MainSheet = 1.0;
+			Out.JibSheet = 1.0;
+		}
 		// docs/frigate-physics/: a square rig's yards, each mast's braced so its lowest set sail meets its own wind (the
 		// masts ahead head the ones aft) at the stall less the margin; square before the wind. The yards swing at the
 		// crew's pace in the model, so the target is set at once. Which sails are set is the officer's call (the
