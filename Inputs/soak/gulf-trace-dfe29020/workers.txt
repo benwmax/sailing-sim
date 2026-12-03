@@ -1,0 +1,45 @@
+== tick 4: game thread in SailboatPawn for 26.0 ms (1431.4243-1431.4503 s)
+   game-thread children: MoveComponent(SceneComp) Time 0.01; Sailing_BoatPhysics 0.01
+   Rendering Frames: 26.0 ms busy in the span; Rendering Frame 11231 14.2; Rendering Frame 11232 11.8
+   RenderThread 0: 26.0 ms busy in the span; WaitForTasks 13.5; UpdateSection RT 2.3; FRDGBuilder::AllocateTransientResources 0.6; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 0.5; UpdateTextureRegionsData 0.4
+   HttpManagerThread: 26.0 ms busy in the span; STAT_FCurlMultiPollIOManager_Poll_MultiPoll 26.0
+   Game Frames: 26.0 ms busy in the span; Game Frame 11231 26.0
+   RHIThread: 25.8 ms busy in the span; WaitForTasks 11.7; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 6.4; WorldTick 0.9; RenderGraphExecute 0.8; D3D12_Present 0.6
+   RHIFrameFlipStatTrackingRunnable: 25.3 ms busy in the span; IDXGIOutput::WaitForVBlank_NoBusyWait 25.3
+   Foreground Worker #0: 10.8 ms busy in the span; Oversubscription 2.9; FRDGBuilder::ProcessAsyncSetupQueue 0.8; TaskWorkerIsLookingForWork 0.7; FSceneRenderProcessor::DeleteSceneRenderers 0.4; RHI_CloseChain 0.4
+   RHISubmissionThread: 9.0 ms busy in the span; FD3D12Queue::ExecuteCommandLists 6.3; Submit 1.6; ExecuteCommandList 1.0
+   Foreground Worker #1: 7.8 ms busy in the span; TaskWorkerIsLookingForWork 1.3; UE::RHI::GPUProfiler::ProcessEvents 1.3; ParallelDraw 0.5; RHI_CloseChain 0.4; Radiosity 0.3
+   Background Worker #2: 6.6 ms busy in the span; ExecuteBackgroundTask 3.0; Update Pre 0.5; LumenScreenProbeGather 0.4; UpdateWorldRadianceCaches 0.3; AddLumenPrimitives 0.3
+   Background Worker #6: 4.4 ms busy in the span; ParallelDraw 0.4; TaskWorkerIsLookingForWork 0.4; NodeAndClusterCull 0.3; TemporalSuperResolution(sg.AntiAliasingQuality=%d%s) %dx%d -> %dx%d 0.3; FrontLayerTranslucencyGBuffer 0.2
+   Background Worker #8: 4.4 ms busy in the span; MainPass 1.4; TaskWorkerIsLookingForWork 0.4; LumenReflections 0.2; NoOcclusionPass 0.2; CopyCardsToSurfaceCache 0.2
+   across the workers (top self time): STAT_FCurlMultiPollIOManager_Poll_MultiPoll 26.0; Game Frame 11231 26.0; IDXGIOutput::WaitForVBlank_NoBusyWait 25.3; WaitForTasks 25.2; Rendering Frame 11231 14.2; Rendering Frame 11232 11.8; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 6.9; FD3D12Queue::ExecuteCommandLists 6.3; TaskWorkerIsLookingForWork 5.0; ExecuteBackgroundTask 3.0
+== tick 5: game thread in SailboatPawn for 26.4 ms (1467.6161-1467.6425 s)
+   game-thread children: MoveComponent(SceneComp) Time 0.01; Sailing_BoatPhysics 0.01
+   Rendering Frames: 26.4 ms busy in the span; Rendering Frame 13090 18.9; Rendering Frame 13091 7.4
+   RenderThread 0: 26.4 ms busy in the span; WaitForTasks 14.0; UpdateSection RT 1.4; FRDGBuilder::AllocateTransientResources 0.8; AddPass_Rasterize 0.4; UpdateTextureRegionsData 0.4
+   HttpManagerThread: 26.4 ms busy in the span; STAT_FCurlMultiPollIOManager_Poll_MultiPoll 26.4
+   Game Frames: 26.4 ms busy in the span; Game Frame 13090 26.4
+   RHIThread: 26.2 ms busy in the span; WaitForTasks 11.4; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 7.0; WorldTick 1.4; RenderGraphExecute 0.9; D3D12_Present 0.6
+   RHIFrameFlipStatTrackingRunnable: 25.8 ms busy in the span; IDXGIOutput::WaitForVBlank_NoBusyWait 25.8
+   Background Worker #6: 9.6 ms busy in the span; Oversubscription 7.1; ParallelDraw 0.4; PostPass 0.3; TranslucencyVolumeLighting 0.2; FVirtualShadowMapArray::BeginMarkPages 0.2
+   RHISubmissionThread: 8.2 ms busy in the span; FD3D12Queue::ExecuteCommandLists 6.0; Submit 1.2; ExecuteCommandList 0.9
+   Foreground Worker #1: 8.1 ms busy in the span; ParallelDraw 1.3; TaskWorkerIsLookingForWork 1.0; FRDGBuilder::ProcessAsyncSetupQueue 0.8; FSceneRenderProcessor::DeleteSceneRenderers 0.6; SceneCulling_Post_UpdateInstances 0.3
+   Foreground Worker #0: 7.9 ms busy in the span; TaskWorkerIsLookingForWork 0.6; Radiosity 0.5; UE::RHI::GPUProfiler::ProcessEvents 0.5; RHI_CloseChain 0.4; STAT_FAsyncDecodeWorker_Procedural 0.3
+   Background Worker #7: 4.7 ms busy in the span; PostPass 0.3; Nanite::ShadeBinning 0.3; TaskWorkerIsLookingForWork 0.3; NoOcclusionPass 0.3; NodeAndClusterCull 0.2
+   Background Worker #3: 4.6 ms busy in the span; LumenScreenProbeGather 0.6; Nanite::BasePass 0.4; UpdateWorldRadianceCaches 0.4; TaskWorkerIsLookingForWork 0.4; AddLumenPrimitives 0.3
+   across the workers (top self time): Game Frame 13090 26.4; STAT_FCurlMultiPollIOManager_Poll_MultiPoll 26.4; IDXGIOutput::WaitForVBlank_NoBusyWait 25.8; WaitForTasks 25.3; Rendering Frame 13090 18.9; Rendering Frame 13091 7.4; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 7.4; Oversubscription 7.1; FD3D12Queue::ExecuteCommandLists 6.0; TaskWorkerIsLookingForWork 5.2
+== tick 9: game thread in ParallelFor for 29.6 ms (1484.3271-1484.3568 s)
+   game-thread children: ParallelFor 29.65
+   Rendering Frames: 29.6 ms busy in the span; Rendering Frame 13956 22.5; Rendering Frame 13955 7.1
+   RenderThread 0: 29.6 ms busy in the span; WaitForTasks 17.8; UpdateSection RT 3.2; FRDGBuilder::AllocateTransientResources 0.7; UpdateTextureRegionsData 0.5; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 0.4
+   HttpManagerThread: 29.6 ms busy in the span; STAT_FCurlMultiPollIOManager_Poll_MultiPoll 29.6
+   Game Frames: 29.6 ms busy in the span; Game Frame 13955 29.6
+   Background Worker #9: 29.6 ms busy in the span; Sailing_TrafficBoatStep 29.5
+   RHIThread: 29.6 ms busy in the span; WaitForTasks 22.2; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 3.0; RenderGraphExecute 1.1; D3D12_Present 0.3; Update %s 0.3
+   RHIFrameFlipStatTrackingRunnable: 29.0 ms busy in the span; IDXGIOutput::WaitForVBlank_NoBusyWait 29.0
+   Background Worker #10: 14.9 ms busy in the span; ExecuteBackgroundTask 14.8
+   Background Worker #2: 7.9 ms busy in the span; Sailing_WakeGridRows 3.6; ExecuteBackgroundTask 1.1; PostPass 0.6; ParallelDraw 0.4; LumenReflections 0.4
+   Background Worker #3: 7.8 ms busy in the span; Sailing_WaterDetailBlend 5.2; UpdateWorldRadianceCaches 0.4; MainPass 0.3; FRDGBuilder::SubmitBufferUploads 0.3; LumenScreenProbeGather 0.2
+   Background Worker #5: 7.2 ms busy in the span; Sailing_WaterFoamGrid 5.5; LumenScreenProbeGather 0.5; UpdateWorldRadianceCaches 0.4; TaskWorkerIsLookingForWork 0.1
+   Foreground Worker #1: 7.2 ms busy in the span; FRDGBuilder::ProcessAsyncSetupQueue 1.3; TaskWorkerIsLookingForWork 0.6; UE::RHI::GPUProfiler::ProcessEvents 0.5; Collect Barriers 0.4; Radiosity 0.3
+   across the workers (top self time): WaitForTasks 40.0; Sailing_TrafficBoatStep 30.3; STAT_FCurlMultiPollIOManager_Poll_MultiPoll 29.6; Game Frame 13955 29.6; IDXGIOutput::WaitForVBlank_NoBusyWait 29.0; Rendering Frame 13956 22.5; Sailing_WakeGridRows 21.0; ExecuteBackgroundTask 15.9; Rendering Frame 13955 7.1; Sailing_WaterFoamGrid 5.5

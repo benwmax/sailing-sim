@@ -32,3 +32,26 @@ Summed over the 21: SailboatPawn self 403 ms (19 ms a tick); ParallelFor.Wait 10
 - A `TRACE_CPUPROFILER_EVENT_SCOPE` around the waits in `ASailboatPawn::Tick` (the step job's completion) would name the pawn's 25 ms directly.
 
 `status.txt` is the run's log.
+
+## Follow-up: every thread during three of the long ticks (`workers.txt`, Dec 3 02:35)
+
+One Insights export of every thread (`-threads=*`), from the trace kept on the PC, over three ticks:
+- **Tick 4:** 46.2 ms at 1431.4 s, pawn.
+- **Tick 5:** 45.6 ms at 1467.6 s, pawn.
+- **Tick 9:** 44.1 ms at 1484.3 s, TrafficStep.
+
+For each, the game thread's long span, and what every other thread did inside it.
+
+**Tick 9 (TrafficStep, the game thread in `ParallelFor` for 29.6 ms): one AI boat.**
+- `Background Worker #9` spends **29.5 ms in a single `Sailing_TrafficBoatStep`**. That's one traffic boat's physics step taking about 30 ms, against about 1.3 ms a tick for the whole fleet on average.
+- The other boats' steps had already finished; the game thread waits on this one.
+- The other workers are doing their usual jobs over the same span: `Sailing_WaterDetailBlend` 5.2 ms, `Sailing_WaterFoamGrid` 5.5, `Sailing_WakeGridRows` 3.6, a background task 14.8, render passes. They aren't blocking it.
+- **So one traffic boat now and then takes 20+ times its usual step.** The trace doesn't say which boat or why; it isn't scoped inside the step. Candidates: a sub-step catch-up, a collision or capsize, or a swell-driven solve that iterates.
+
+**Ticks 4 and 5 (pawn, 26.0 and 26.4 ms in `SailboatPawn`): no wait at all. It's the pawn's own CPU time.**
+- The game thread has no wait events inside the span: no `WaitForTasks`, no `ParallelFor.Wait`, no `FTaskBase::Wait`.
+- The task workers are light: render passes, Lumen, `Oversubscription` and "looking for work". No `Sailing_*` work runs on any worker during it.
+- The render thread is waiting for its own render tasks (`WaitForTasks` 13.5-14 ms); the RHI thread waits for the next frame.
+- **So the 26 ms is computation inside `ASailboatPawn::Tick` itself, in code outside every named scope.** `Sailing_BoatPhysics` and `MoveComponent` inside it are 0.01 ms each. A few `TRACE_CPUPROFILER_EVENT_SCOPE`s across the pawn's Tick (the camera, the crew and figures, the sail and rig updates not under `Sailing_RigLines`, the HUD feeds, the wave and wake sampling for the boat) would find it in one more Gulf run.
+
+**Both are on the Gulf only:** Galveston's bay had one game-thread frame over 50 ms in 2 h (`../galveston-88ddd68a/`), and the Dec 2 lake run traced from launch had none over 45 ms in its measured stretch. The swell's waves, the ocean and the Gulf's traffic (ships and the boats in the sea) are the obvious difference.
