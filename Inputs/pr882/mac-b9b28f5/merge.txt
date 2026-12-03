@@ -1,0 +1,7 @@
+Updating ce4566af5..b9b28f5bb
+Fast-forward
+ Source/SailingSim/Private/UI/SailHud.cpp           | 50 ++++++++++++++--------
+ Source/SailingSim/Public/UI/SailHud.h              |  7 +++
+ Source/SailingSimTests/Private/CoachQueueTests.cpp | 18 ++++++++
+ docs/hud-coaching/README.md                        |  9 ++++
+ 4 files changed, 67 insertions(+), 17 deletions(-)

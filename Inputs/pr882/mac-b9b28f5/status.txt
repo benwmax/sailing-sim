@@ -1,0 +1,9 @@
+queued 22:15:05: after the #881 gate rerun (P881GDONE), before #878 833ee1e; head b9b28f5b wanted
+#882 b9b28f5 on main ce4566af5 start 22:24:57
+  built, warnings 2
+Sentry/Private/Apple/AppleSentryBreadcrumb.cpp:64:18: warning: 'setData:' is deprecated: Use setData(value:key:) instead; the data property setter will become read-only in a future release. [-Wdeprecated-declarations]
+Sentry/Private/Mac/MacSentrySubsystem.cpp:144:29: warning: 'CGWindowListCreateImage' is deprecated: first deprecated in macOS 14.0 - Please use ScreenCaptureKit instead. [-Wdeprecated-declarations]
+  SailingSim.UI (exit 0): 59 passed, 0 failed, 59 total 22:26:49
+Success  SailingSim.UI.TopCentreMargin
+  still hud882-sample
+  still hud882-sample-hud130
