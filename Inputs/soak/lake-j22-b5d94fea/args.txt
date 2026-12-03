@@ -1,0 +1,1 @@
+Packaged/Windows-b5d94fea/SailingSim.exe -SailingBench=3600 -SailingBenchTrace -windowed -ResX=3840 -ResY=2160 -ForceRes -SailingQuality=Ultra -SailingScreenPct=100 -SailingWorld=Lake -SailingLaunch=1 -SailingDemo -SailingBoat=J22 -SailingHour=15 -SailingShowCrew=0 -SailingShot=soak1h-lake-j22
