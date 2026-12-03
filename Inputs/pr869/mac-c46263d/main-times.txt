@@ -1,0 +1,4 @@
+main: total 1, not passed 0: 
+main: Success      38.5 s  SailingSim.Visual.SheetClearance
+main: total 1, not passed 0: 
+main: Success      32.2 s  SailingSim.Visual.RigClearance

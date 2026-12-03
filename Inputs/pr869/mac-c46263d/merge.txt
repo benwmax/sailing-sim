@@ -1,0 +1,19 @@
+Merge made by the 'ort' strategy.
+ Source/SailingPhysics/Private/RopeLayChecks.cpp   |    7 +-
+ Source/SailingPhysics/Private/RopeLooseChecks.inl |  379 +++++
+ Source/SailingPhysics/Private/RopeSimChecks.inl   |  647 ++++++++
+ Source/SailingPhysics/Public/RopeLayChecks.h      |   45 +
+ Source/SailingPhysics/Public/RopeLoose.h          |  527 +++++++
+ Source/SailingPhysics/Public/RopeSim.h            |  815 ++++++++++
+ Source/SailingSim/Private/BoatModelVisuals.cpp    |  278 +++-
+ Source/SailingSim/Public/SailboatPawn.h           |    2 +
+ Source/SailingSimTests/Private/RopeLayTests.cpp   |   25 +
+ docs/rope-sim/README.md                           |  174 +++
+ docs/rope-sim/preview.html                        | 1686 +++++++++++++++++++++
+ 11 files changed, 4577 insertions(+), 8 deletions(-)
+ create mode 100644 Source/SailingPhysics/Private/RopeLooseChecks.inl
+ create mode 100644 Source/SailingPhysics/Private/RopeSimChecks.inl
+ create mode 100644 Source/SailingPhysics/Public/RopeLoose.h
+ create mode 100644 Source/SailingPhysics/Public/RopeSim.h
+ create mode 100644 docs/rope-sim/README.md
+ create mode 100644 docs/rope-sim/preview.html
