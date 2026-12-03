@@ -15,7 +15,7 @@
       "name": "Day Sailor",
       "status": "ready",
       "summary": "Handle a small keelboat in light to moderate air on sheltered water: leave and return to the dock, sail every point of sail, stop, and recover crew overboard.",
-      "learning": "The skills of a basic keelboat course (about the level of ASA 101), taught on Lake Ray Hubbard in the J/22.",
+      "learning": "The skills of a basic keelboat course, taught on Lake Ray Hubbard in the club keelboat.",
       "world": "ray-hubbard",
       "boats": ["J22"],
       "lessons": [
@@ -27,7 +27,7 @@
           "quiz_pass": 0.66, "conditions": "Lesson", "traffic": 0,
           "job": {
             "client": "Blue Heron Sailing School",
-            "brief": "Take the club's J/22 out of her slip and clear the marina for the afternoon's class.",
+            "brief": "Take the club keelboat out of her slip and clear the marina for the afternoon's class.",
             "objectives": ["Plan your way out from the wind", "Cast off and get the sails up", "Sail out without touching a dock or a boat", "Get 100 m clear of the marina"],
             "stars": { "bronze": 1, "silver": 2, "gold": 3 },
             "reward": { "money": 40, "reputation": 2 }
@@ -45,7 +45,7 @@
           "quiz": "SailATriangle",
           "quiz_pass": 0.66, "conditions": "Lesson", "traffic": 0,
           "job": {
-            "client": "Rush Creek race committee",
+            "client": "Lakeside race committee",
             "brief": "Sail the committee's new course around its three marks so they can check the layout before Saturday.",
             "objectives": ["Beat up to the windward mark", "Reach across to the wing mark", "Reach back to the start"],
             "stars": { "bronze": 1, "silver": 2, "gold": 3 },
@@ -122,7 +122,7 @@
           "quiz_pass": 0.66, "conditions": "Lesson", "traffic": 0,
           "job": {
             "client": "Blue Heron Sailing School",
-            "brief": "Bring the J/22 home to her slip at the end of the day without a scratch.",
+            "brief": "Bring the keelboat home to her slip at the end of the day without a scratch.",
             "objectives": ["Come in on a close reach or into the wind", "Luff the sails well before the dock", "Come alongside under 1 knot and get the lines on"],
             "stars": { "bronze": 1, "silver": 2, "gold": 3 },
             "reward": { "money": 50, "reputation": 3 }
@@ -154,7 +154,7 @@
       "name": "Club Racer",
       "status": "ready",
       "summary": "Sail a singlehanded dinghy off the yacht club: leave the dock, sail a course around marks, stop for a swimmer and come back alongside, all without a crew to help.",
-      "learning": "Small-boat handling in the Sunfish on Lake Ray Hubbard: a boat that answers every move of your weight and the sheet in your hand. The first course of the Blue Heron club's racing program; starts and racing rules in the J/22 come later.",
+      "learning": "Small-boat handling in the club dinghy on Lake Ray Hubbard: a boat that answers every move of your weight and the sheet in your hand. The first course of the Blue Heron club's racing program; starts and racing rules in the club keelboat come later.",
       "world": "ray-hubbard",
       "boats": ["Sunfish", "J22"],
       "opens_after": { "lessons": ["day-sailor.leave-the-dock", "day-sailor.sail-a-triangle", "day-sailor.heave-to"], "medal": "bronze",
@@ -163,13 +163,13 @@
       "lessons": [
         {
           "id": "club-racer.sunfish-leave-the-dock",
-          "title": "Sunfish: leave the dock",
+          "title": "Dinghy: leave the dock",
           "drill": "LeaveTheDock",
           "quiz": "LeaveTheDock",
           "quiz_pass": 0.66, "conditions": "Lesson", "traffic": 0,
           "job": {
-            "client": "Rush Creek junior program",
-            "brief": "Rig the club's Sunfish and get her away from the dinghy dock on your own.",
+            "client": "Lakeside junior program",
+            "brief": "Rig the club dinghy and get her away from the dinghy dock on your own.",
             "objectives": ["Plan your way out from the wind", "Cast off", "Sail out without touching anything", "Get 100 m clear"],
             "stars": { "bronze": 1, "silver": 2, "gold": 3 },
             "reward": { "money": 40, "reputation": 2 }
@@ -182,12 +182,12 @@
         },
         {
           "id": "club-racer.sunfish-course",
-          "title": "Sunfish: sail the course",
+          "title": "Dinghy: sail the course",
           "drill": "SailATriangle",
           "quiz": "SailATriangle",
           "quiz_pass": 0.66, "conditions": "Lesson", "traffic": 0,
           "job": {
-            "client": "Rush Creek race committee",
+            "client": "Lakeside race committee",
             "brief": "Sail the dinghy course before the juniors' race so the committee can time a lap.",
             "objectives": ["Beat up to the windward mark", "Reach across to the wing mark", "Reach back to the start"],
             "stars": { "bronze": 1, "silver": 2, "gold": 3 },
@@ -201,12 +201,12 @@
         },
         {
           "id": "club-racer.sunfish-quick-stop",
-          "title": "Sunfish: quick-stop for a swimmer",
+          "title": "Dinghy: quick-stop for a swimmer",
           "drill": "CrewOverboardQuickStop",
           "quiz": "CrewOverboardQuickStop",
           "quiz_pass": 0.66, "conditions": "Lesson", "traffic": 0,
           "job": {
-            "client": "Rush Creek junior program",
+            "client": "Lakeside junior program",
             "brief": "A swimmer is in the water by the course: get back to them and stop alongside.",
             "objectives": ["Head up at once", "Circle back below them", "Stop alongside"],
             "stars": { "bronze": 1, "silver": 2, "gold": 3 },
@@ -220,13 +220,13 @@
         },
         {
           "id": "club-racer.sunfish-return-and-dock",
-          "title": "Sunfish: return and dock",
+          "title": "Dinghy: return and dock",
           "drill": "ReturnAndDock",
           "quiz": "ReturnAndDock",
           "quiz_pass": 0.66, "conditions": "Lesson", "traffic": 0,
           "job": {
-            "client": "Rush Creek junior program",
-            "brief": "Bring the Sunfish back to the dinghy dock and tie her up.",
+            "client": "Lakeside junior program",
+            "brief": "Bring the dinghy back to the dinghy dock and tie her up.",
             "objectives": ["Come in heading up toward the wind", "Let the sheet go well before the dock", "Come alongside gently and get the line on"],
             "stars": { "bronze": 1, "silver": 2, "gold": 3 },
             "reward": { "money": 50, "reputation": 3 }

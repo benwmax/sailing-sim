@@ -100,7 +100,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildComponents()
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("Keelboat"), EType::Eyebrow, Accent) ]
-				+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("J/22"), EType::CardTitleM, Fg) ]
+				+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("Club Keelboat 22"), EType::CardTitleM, Fg) ]
 				+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("The lesson boat: forgiving, quick to answer the tiller."), EType::Small, Muted, true) ]
 			]
 		]
@@ -110,7 +110,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildComponents()
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("Dinghy"), EType::Eyebrow, Accent) ]
-				+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("Sunfish"), EType::CardTitleM, Fg) ]
+				+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("Club Dinghy 14"), EType::CardTitleM, Fg) ]
 				+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("One sail, one sheet, and you are the ballast."), EType::Small, Muted, true) ]
 			]
 		]);
@@ -154,7 +154,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildComponents()
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("Logbook"), EType::Eyebrow, AccentDeep) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)[ Text(TEXT("Rush Creek to the dam and back"), EType::CardTitleS, PaperInk, true) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)[ Text(TEXT("The club to the dam and back"), EType::CardTitleS, PaperInk, true) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Text(TEXT("Ink on chart paper: 4.2 nautical miles, 10 knots from the south gusting 13, two tacks short of perfect."), EType::Body, PaperInk, true) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)[ Text(TEXT("The quieter line on paper (PaperMuted)."), EType::Small, PaperMuted, true) ]
 	]);

@@ -35,6 +35,36 @@ namespace WildlifeActorLocal
 		return 12;
 	}
 
+	/** A sailboat's size for the birds (FBirdObservers::FBoat): her length, how far she reaches out from her centreline (half
+	 *  her beam, her boom eased right out, a square rig's yards) and her masthead; MidX is her hull's middle ahead of the
+	 *  model's origin. */
+	void SailboatSize(const Sailing::FBoatConfig& C, Sailing::FBirdObservers::FBoat& B, double& MidX)
+	{
+		double Bow = 0.0, Stern = 0.0;
+		for (const Sailing::FHullShape& H : C.Hulls) { Bow = FMath::Max(Bow, H.BowX); Stern = FMath::Min(Stern, H.SternX); }
+		MidX = 0.5 * (Bow + Stern);
+		B.LengthM = FMath::Max(C.LengthOverall, Bow - Stern);
+		double Side = 0.5 * C.Beam;
+		if (C.Main.NumStrips > 0) Side = FMath::Max(Side, C.MainFootChord * FMath::Sin(FMath::DegreesToRadians(C.MainMaxEaseDeg)));
+		for (const Sailing::FSquareSailDef& S : C.Square.Sails) Side = FMath::Max(Side, 0.5 * S.FootWidth);
+		B.SideM = Side;
+		B.TopM = C.MastheadZ + 0.5;   // (the masthead's fittings and wind vane)
+	}
+
+	/** A power vessel's height over the water for the birds: her wheelhouse, a trawler's outriggers, a tug's, a ship's mast. */
+	double VesselTopM(Sailing::ETrafficKind Kind)
+	{
+		switch (Kind)
+		{
+		case Sailing::ETrafficKind::Powerboat: return 3.0;
+		case Sailing::ETrafficKind::Trawler: return 10.0;
+		case Sailing::ETrafficKind::TugAndTow: return 12.0;
+		case Sailing::ETrafficKind::Ship: return 45.0;
+		case Sailing::ETrafficKind::Committee: return 6.0;
+		default: return 10.0;
+		}
+	}
+
 	int32 TierOf(ESailingQuality Q)
 	{
 		switch (Q)
@@ -327,8 +357,10 @@ void AWildlifeActor::GatherObservers(const FVector& CameraMapCm, Sailing::FBirdO
 		const Sailing::FBoatTelemetry& T = It->GetBoatModel().GetTelemetry();
 		const Sailing::Vec3 O = It->GetBoatModel().OriginPosition();
 		Sailing::FBirdObservers::FBoat B;
-		B.North = O.X;
-		B.East = O.Y;
+		double MidX = 0.0;
+		WildlifeActorLocal::SailboatSize(It->GetBoatModel().GetConfig(), B, MidX);
+		B.North = O.X + MidX * FMath::Cos(T.Heading);
+		B.East = O.Y + MidX * FMath::Sin(T.Heading);
 		B.HeadingRad = T.Heading;
 		B.SpeedMs = T.BoatSpeed;
 		B.bPlayer = *It == Player;
@@ -346,6 +378,10 @@ void AWildlifeActor::GatherObservers(const FVector& CameraMapCm, Sailing::FBirdO
 		B.East = P.Y / 100.0;
 		B.SpeedMs = V.Size2D() / 100.0;
 		B.HeadingRad = B.SpeedMs > 0.2 ? FMath::Atan2(V.Y, V.X) : FMath::DegreesToRadians(It->GetActorRotation().Yaw);
+		const Sailing::FPowerVesselType Type = Sailing::FPowerVesselType::For(It->GetKind());
+		B.LengthM = Type.Length;
+		B.SideM = 0.5 * Type.Beam * (It->GetKind() == Sailing::ETrafficKind::Trawler ? 2.5 : 1.0);   // a trawler's outriggers
+		B.TopM = WildlifeActorLocal::VesselTopM(It->GetKind());
 		Out.Boats.push_back(B);
 	}
 	for (auto It = LastVessel.CreateIterator(); It; ++It) if (!It.Key().IsValid()) It.RemoveCurrent();
@@ -438,8 +474,21 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 	DrawnInView = 0;
 	NearestInView.Reset();
 	const double SizeScale = DebugSize > 0.0 ? DebugSize : 1.0;
-	for (const Sailing::FBirdDraw& D : Draw)
+	// Birds on the water ride the waves as drawn and paddle a little (Sailing::FloatOnWater, Bean Dec 2); the waves only
+	// within 600 m (past it their heave is under a pixel), easing out from 300 m so no bird jumps.
+	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	const double SeaTime = GM ? GM->GetRenderTime() : 0.0;   // the sea as drawn (as the buoys)
+	const double ClockTime = GM ? GM->GetSimTime() : 0.0;    // held in photo mode, as the birds
+	for (const Sailing::FBirdDraw& Src : Draw)
 	{
+		Sailing::FBirdDraw D = Src;
+		if (GM && Sailing::WaterRide(D.State, D.Up) > 0.0)
+		{
+			double H = 0.0, Vz = 0.0, SlopeN = 0.0, SlopeE = 0.0;
+			const double Reach = 1.0 - FMath::SmoothStep(300.0, 600.0, double(D.DistanceM));
+			if (Reach > 0.0) GM->GetWaves().Sample(D.North, D.East, SeaTime, H, Vz, SlopeN, SlopeE);
+			Sailing::FloatOnWater(D, Reach * H, Reach * SlopeN, Reach * SlopeE, ClockTime);
+		}
 		const Sailing::FBirdLook& L = Looks.IsValidIndex(D.Bird) ? Looks[D.Bird] : Sailing::FBirdLook();
 		const FVector At(D.North * 100.0, D.East * 100.0, D.Up * 100.0);
 		// Far birds drawn bigger than life by the screen's coarse pixels (Sailing::BirdSeenScale; none close by), so a gull

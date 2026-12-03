@@ -65,7 +65,7 @@ bool FSailingGalleryIndexTest::RunTest(const FString&)
 	TestNull(TEXT("Baked tiles are not listed"), Find(Items, TEXT("/Game/World/Baked/SM_Marina_Tile_3")));
 	TestNull(TEXT("Nor the boats' parts"), Find(Items, TEXT("/Game/Boats/J22Hero/SM_J22H_Hull")));
 	const FGalleryItem* J22 = Find(Items, TEXT("Boat:0"));
-	TestTrue(TEXT("The boats come whole, from the fleet"), J22 && J22->BoatType == 0 && J22->Category == TEXT("Boats") && J22->Tags.Contains(TEXT("ASA 101")));
+	TestTrue(TEXT("The boats come whole, from the fleet"), J22 && J22->BoatType == 0 && J22->Category == TEXT("Boats") && J22->Tags.Contains(TEXT("Lesson boat")));
 	TestTrue(TEXT("Sorted: boats first, Other last"), Items.Num() > 1 && Items[0].Category == TEXT("Boats") && Items.Last().Category == TEXT("Other"));
 
 	// The search: every word, any case, against name, folder, category and tags; category and tags must match too.

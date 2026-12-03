@@ -1,4 +1,5 @@
 #include "SailboatPawn.h"
+#include "Chart.h"
 #include "CourseMarks.h"
 #include "SailingAngles.h"
 #include "Algo/AnyOf.h"
@@ -1177,6 +1178,21 @@ void ASailboatPawn::ApplyDifficulty()
 	FSceneLimits::For(!bTrafficBoat && !bGhost && GM && GM->GetScene()).ApplyTo(Boat.GetMutableConfig());
 }
 
+namespace
+{
+	/** -SailingReef=<n> on a square-rigger reefs her topsails (the frigate's sail stills, Nov 30 2026: the arg reached only a
+	 *  fore-and-aft reef). Applied at the reset and again when a start clears the controls (StartDrill). */
+	void SquareReefFromArg(const FBoatConfig& Cfg, int32 ReefArg, FBoatControls& Out)
+	{
+		for (int32 I = 0; I < int32(Cfg.Square.Sails.size()) && I < Sailing::kMaxSquareSails; ++I)
+		{
+			const Sailing::FSquareSailDef& Sq = Cfg.Square.Sails[size_t(I)];
+			if (Sq.Kind == Sailing::ESquareSailKind::Topsail)
+				Out.SquareReef[I] = (unsigned char)FMath::Clamp(ReefArg, 0, int32(Sq.ReefAreaFraction.size()));
+		}
+	}
+}
+
 void ASailboatPawn::ResetBoat()
 {
 	CameraShoreLiftCm = 0.f;   // #498: the view starts again from where the boat starts
@@ -1248,6 +1264,7 @@ void ASailboatPawn::ResetBoat()
 	if (!bTrafficBoat && FParse::Value(SailingArgs::Dev(), TEXT("SailingReef="), ReefArg))
 	{
 		Controls.Reef = FMath::Clamp(ReefArg, 0, int32(Boat.GetConfig().ReefLuffFraction.size()));
+		SquareReefFromArg(Boat.GetConfig(), ReefArg, Controls);
 	}
 	TrimAssist.Reset();
 	// Prologue step 2: the crew start again from the reset boat (the scene's checkpoint moves the player as it re-enters).
@@ -1836,13 +1853,13 @@ bool ASailboatPawn::TakeBearing()
 	{
 		// By day, aids are seen to a few miles; at night only the lights, out to their range.
 		const double Range = bDark ? (N.bLit ? (N.Light.RangeNm > 0.0 ? N.Light.RangeNm : 3.0) * SailingNav::MetersPerNauticalMile : 0.0) : 3.0 * SailingNav::MetersPerNauticalMile;
-		Consider(N.Name.IsEmpty() ? FString(TEXT("Aid")) : N.Name, FVector2D(N.X, N.Y), Range);
+		Consider(N.Name.IsEmpty() ? FString(TEXT("Aid")) : SailingChart::PlaceName(N.Name), FVector2D(N.X, N.Y), Range);
 	}
 	if (!bDark)
 	{
 		for (const FLandmark& L : Lake.Landmarks)
 		{
-			Consider(L.Name.IsEmpty() ? FString(TEXT("Landmark")) : L.Name, FVector2D(L.X, L.Y), (L.bConspicuous ? 8.0 : 4.0) * SailingNav::MetersPerNauticalMile);
+			Consider(L.Name.IsEmpty() ? FString(TEXT("Landmark")) : SailingChart::PlaceName(L.Name), FVector2D(L.X, L.Y), (L.bConspicuous ? 8.0 : 4.0) * SailingNav::MetersPerNauticalMile);
 		}
 	}
 	if (BestName.IsEmpty())
@@ -2600,6 +2617,11 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 	{
 		Eye = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(Helm->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 	}
+	// A ship's wheel (the frigate's double wheel, about 1.8 m across) fills the view from behind its hub: the eye stands at
+	// the weather side of it, clear of the rim, where her deck and sails show past it (Nov 30 2026). -SailingWheelEyeBehind
+	// keeps the helm's own head.
+	static SailingArgs::FCachedFlag WheelBehindArg(TEXT("SailingWheelEyeBehind"));
+	if (C.HasSquareRig() && !WheelBehindArg.Get()) Eye.Y = Side * 115.f;
 	// docs/cockpit-tack/: through a tack or gybe the helm's head drops under the boom and bobs with their steps, and the
 	// trimmer crosses just ahead of it: the eye follows it steadied (FCockpitEye), keeping off the other heads and the
 	// boom, and leads the look a little into the turn. -SailingCockpitRaw is the head as it was.
@@ -3001,7 +3023,9 @@ void ASailboatPawn::UpdateCrewShown()
 		USkeletalMeshComponent* Figure = Crew[I];
 		if (!Figure) continue;
 		const bool bHelm = I == Crew.Num() - 1;
-		if (!(bCockpit && bHelm)) Figure->SetVisibility(bShow, true);   // (the cockpit view hides the helm itself)
+		// (the cockpit view hides the helm itself; a hidden crew hides it here too: a ship's wheel view is the walker's camera,
+		// which never hid it, so the frigate's helm stood drawn beside the wheel eye, Dec 3 2026)
+		if (!(bCockpit && bHelm) || !bShow) Figure->SetVisibility(bShow, true);
 		if (!bShow) Figure->VisibilityBasedAnimTickOption = bHelm ? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones : EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		else if (bWasHidden) Figure->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
 	}
@@ -3348,8 +3372,8 @@ void ASailboatPawn::UpdateLogbook(float DeltaSeconds)
 		bLogStarted = true;
 		FLaunchSpot Spot;
 		const FString From = GM->GetLaunchSpot(Spot) ? Spot.Name : FString(TEXT("open water"));
-		Logbook.Begin(ASailingGameMode::WorldDisplayName(USailingSettings::Get()->World), UTF8_TO_TCHAR(Boat.GetConfig().Name), GM->GetUnixTime(), GM->GetUtcOffsetHours());
-		Logbook.Add(MakeLogEntry(TEXT("Event"), FString::Printf(TEXT("Underway from %s in the %hs; %s"), *From, Boat.GetConfig().Name,
+		Logbook.Begin(ASailingGameMode::WorldDisplayName(USailingSettings::Get()->World), UTF8_TO_TCHAR(BoatDisplayName(Boat.GetConfig().Type)), GM->GetUnixTime(), GM->GetUtcOffsetHours());
+		Logbook.Add(MakeLogEntry(TEXT("Event"), FString::Printf(TEXT("Underway from %s in the %hs; %s"), *From, BoatDisplayName(Boat.GetConfig().Type),
 			*FString(WeatherPresetName(GM->GetWeather().GetPreset())).ToLower())));
 		// Watches on the half hour of the local clock.
 		NextWatchUnix = FMath::CeilToDouble(GM->GetUnixTime() / 1800.0) * 1800.0;
@@ -3461,6 +3485,11 @@ void ASailboatPawn::StartDrill(ESailingDrill Drill)
 		Controls.MainSheet = Controls.JibSheet = 0.6;
 		TrimAssist.Reset(); // a new start: no held ease or tack call carried over (feedback #23)
 		if (!bTrafficBoat && FParse::Param(SailingArgs::Dev(), TEXT("SailingSpinnaker"))) Controls.bSpinnaker = Boat.GetConfig().HasSpinnaker();
+		if (int32 StartReef = 0; !bTrafficBoat && FParse::Value(SailingArgs::Dev(), TEXT("SailingReef="), StartReef))
+		{
+			Controls.Reef = FMath::Clamp(StartReef, 0, int32(Boat.GetConfig().ReefLuffFraction.size()));
+			SquareReefFromArg(Boat.GetConfig(), StartReef, Controls);
+		}
 		ApplyStateToTransform();
 	}
 	MaxContactKnots = 0.0;
@@ -4866,7 +4895,7 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		const FBoatConfig& C = Boat.GetConfig();
 		if (!C.HasSpinnaker())
 		{
-			StatusMessage = FString::Printf(TEXT("The %hs carries no spinnaker"), C.Name);
+			StatusMessage = FString::Printf(TEXT("The %hs carries no spinnaker"), BoatDisplayName(C.Type));
 		}
 		else
 		{
@@ -4881,7 +4910,7 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	{
 		const int32 Max = int32(Boat.GetConfig().ReefLuffFraction.size());
 		Controls.Reef = Max == 0 ? 0 : (Controls.Reef + 1) % (Max + 1);
-		StatusMessage = Max == 0 ? FString::Printf(TEXT("The %hs has no reef points"), Boat.GetConfig().Name)
+		StatusMessage = Max == 0 ? FString::Printf(TEXT("The %hs has no reef points"), BoatDisplayName(Boat.GetConfig().Type))
 			: (Controls.Reef == 0 ? FString(TEXT("Reefs shaken out: full main")) : FString::Printf(TEXT("Reef %d in"), Controls.Reef));
 		StatusUntil = Boat.GetState().Time + 3.0;
 	}
@@ -4999,7 +5028,7 @@ TArray<TPair<FString, FString>> ASailboatPawn::GetMenuRows() const
 	auto OnOff = [](bool b) { return FString(b ? TEXT("On") : TEXT("Off")); };
 	TArray<TPair<FString, FString>> Rows;
 	Rows.Add({ TEXT("Sailing area (restarts)"), FString(ASailingGameMode::WorldDisplayName(S->World)) });
-	Rows.Add({ TEXT("Boat"), FString(BoatTypeName(EBoatType(FMath::Clamp(S->BoatType, 0, int32(EBoatType::Count) - 1)))) });
+	Rows.Add({ TEXT("Boat"), FString(BoatDisplayName(EBoatType(FMath::Clamp(S->BoatType, 0, int32(EBoatType::Count) - 1)))) });
 	Rows.Add({ TEXT("Drill (Left/Right starts it)"), FString(DrillName(MenuDrill)) });
 	FString RaceState = TEXT("None (Right starts one)");
 	if (const ATrafficManager* TM = ATrafficManager::Find(GetWorld()))
@@ -5345,6 +5374,9 @@ void ASailboatPawn::UpdateCapture(float DeltaSeconds)
 			HelmFigure->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 			Location = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(HelmFigure->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 		}
+		// A ship's wheel: beside it, to weather, as the cockpit view (UpdateCockpitCamera).
+		static SailingArgs::FCachedFlag CaptureWheelBehindArg(TEXT("SailingWheelEyeBehind"));
+		if (Boat.GetConfig().HasSquareRig() && !CaptureWheelBehindArg.Get()) Location.Y = HelmSide * 115.f;
 		CaptureCamera->SetRelativeLocationAndRotation(Location, Rotation);
 		// We are the helmsman: hide the crew figures beside us (the camera is in one's head and the simple figures
 		// would fill a phone's frame); those further forward stay in view, as in the reference clips.

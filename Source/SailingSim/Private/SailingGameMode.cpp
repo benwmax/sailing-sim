@@ -427,7 +427,7 @@ const TCHAR* ASailingGameMode::WorldDisplayName(int32 World)
 {
 	if (World == 4) return TEXT("Texas coast (Clear Lake to Freeport, streamed)");
 	return World == 3 ? TEXT("Marseille (Vieux-Port, Frioul, the Calanques)") : (World == 2 ? TEXT("Gulf passage (Galveston to Freeport)")
-		: (World == 1 ? TEXT("Galveston Bay (Clear Lake, Kemah)") : TEXT("Lake Ray Hubbard (Rush Creek YC)")));
+		: (World == 1 ? TEXT("Galveston Bay (Clear Lake, Kemah)") : TEXT("Lake Ray Hubbard (Lakeside YC)")));
 }
 
 double ASailingGameMode::GetLocalHour() const

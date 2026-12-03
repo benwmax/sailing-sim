@@ -72,6 +72,91 @@ blotchy with dark speckled halos, and speckle on the water where they rose; main
 than 1.5 times the flock's speed (opening out of a circle, joining the line after a take-off): before, birds 60 m from
 their slots crossed at 40 to 160 m/s.
 
+## Flight fixes (Dec 2 2026, for the Dec 11 release)
+
+Bean, Dec 2: flapping had long gaps, birds just over the water glided farther than they could, some flapped too fast and
+robotically, all in step or nearly, and circling flocks circled for ever, like vultures. On the same hour of December
+at Ray Hubbard (a stand-in round lake, a boat at 2 m/s, every bird drawn), before and after:
+
+| | Before | After |
+|---|---|---|
+| Pelicans' glides starting under 2 m | 5.9 s on average, 6.0 s longest | 0.4 s on average, 1.5 s longest |
+| Pelicans' glides from 2 to 5 m | 5.8 s, 6.0 s | 0.9 s, 3.0 s |
+| Pelicans' glides circling over 40 m (thermals) | 5.7 s, 6.0 s | 11.3 s, 24.8 s |
+| Gulls' flapping bouts | always 3.0 s | 2 to 5.5 s (6 to 16 beats) |
+| Biggest change of a wingbeat's depth in one frame | 1.0 (a full beat to held wings at once) | 0.18 |
+| Two cormorants of a flock, wing phase drift in 8 s | none (one rate for all) | a quarter of a beat on average |
+| Longest spell of circling, an hour moored | 16 minutes and still circling at the end | 3.5 minutes, then they broke off |
+
+- **Glides by height.** A bird flaps in bouts of its own number of beats (`BeatsMin` to `BeatsMax`), then glides
+  `GlideMinS` to `GlideMaxS`, each bout and glide drawn afresh. A glide sinks at the bird's speed over its glide ratio
+  (`GlideRatio`: pelicans 12, gulls 10, terns 9, swallows 6), less in ground effect (McCormick's factor on the induced
+  half of the drag; brown pelicans skimming the water saved about half their induced drag, Hainsworth 1988), less for
+  shearwaters riding a breeze over the waves (a fifth of it by 22 kn), and ends before the bird is down to 0.2 m plus a
+  quarter of its span over the water; a glide the height won't allow is another bout. The sag shows (the bird drops
+  under its slot as it glides and climbs back flapping). Circling high (40 m and up, once a bird is past 15 m) they ride
+  rising air: glides five times as long and no sag; vultures and other soarers never sag.
+- **Wingbeats.** A bird's rate is its style's at a reference span scaled by span^-1/2 (`BirdBeatHz`: Pennycuick 1996's fit
+  for birds of one shape), so a Forster's tern beats faster than an osprey and a yellow-legged gull slower than a
+  Franklin's. Each bird's own rate is within 6% of that, each beat within 4% and its depth within 8%, so no two birds
+  stay in step. The downstroke takes 58% of a cruising beat (52% taking off: `StrokePhase` warps the even beat clock the
+  materials read, no material change). Bouts ease in and out over about a third of a beat: no snap between a full beat
+  and held wings, and the previous-frame wing in the motion vectors stays smooth. A take-off flaps 15% faster at full
+  depth for 4 s, then each bird starts its own bouts. Cruising depth by style (`StrokeAmp`): shearwaters and soarers 0.6
+  of the drawn full beat, pelicans 0.7, gulls 0.75, cormorants 0.8, terns and ducks 0.85, herons and swallows 0.9.
+- **Lines pass the flapping back.** In a line or vee each bird takes up the bout of the bird ahead about where it began
+  (its delay from their distance apart, 0.05 to 0.35 s late) with about as many beats, as pelicans do.
+- **Circling spells.** A circling flock (not one over fish) circles for `CircleMinS` to `CircleMaxS` (gulls 30 to 150 s,
+  terns 30 to 120, pelicans 60 to 240, swallows 20 to 90, soarers 120 to 480), then breaks off together
+  (`FBirdFlocks::BreakOff`): the bird out in front leads off toward a new goal 0.8 to 2.5 km away, the rest fall in
+  behind it in the order they are strung out and ease into their line, vee or loose places over about 15 s, and a high
+  flock glides down to its travelling height at no more than 2 m/s. At the goal it may circle again, land or fly on.
+  Flocks leaving the 2 km band at the end of their stay break off the same way. Circling flocks also climb no faster than
+  2 m/s now (a thermal), not 20 m/s.
+- Each bird's wing and glide numbers come from its own random stream (`WingRand`), and the spells' and break-off slots'
+  from hashes of the flock's seed: the flocks' own stream is drawn as before.
+- Tests: `SailingSim.Wildlife.WingBeats` (the stroke warp, rates by span, no snap, glides from under 3 m at most 3 s,
+  cormorants' beats drifting apart, gulls' bouts varying), `SailingSim.Wildlife.CircleBreakOff` (no spell past its
+  style's longest, break-offs, 46 of 47 flocks on one heading 25 s after breaking off). `scripts/wildlife-check.sh all`
+  passes, update time unchanged.
+- **Riding the water** (Bean, Dec 2: "birds on the water do not bob but they should a bit. they look fixed in place").
+  Sitting birds were drawn at the still water level, flat, each on its slot. Now `Sailing::FloatOnWater` (called by
+  `AWildlifeActor::DrawBirds`, so the flocks' logic is unchanged) puts each one on the waves as drawn: up and down with
+  the surface (`FWaveField::Sample` at the render time, as the buoys), pitched and rolled with 0.8 of its slope along and
+  across the bird; the waves only within 600 m, easing out from 300 m (past that the heave is under a pixel). Each bird
+  also paddles on its own time from its key: a slow drift round its place (a quarter of its span, 25 to 45 s round), a turn
+  of up to 14 deg either way (10 to 18 s) and a 1 to 2 cm bob (1.4 to 2.2 s), so on glassy water too no two sit still
+  together. Landing, diving and taking-off birds ride the surface over their last 1.5 m (`WaterRide`), so nothing jumps
+  as they touch down or lift. Standing herons are left on the bank. Test: `SailingSim.Wildlife.FloatOnWater`.
+- **Keeping clear of boats** (Bean, Dec 2: "when birds flying low come near a boat they should behave realistically,
+  reacting to the boat and veering off. i've seen them fly right through the sails several times"). The flocks knew the
+  boats only to flush rafts and follow the player; flying ones went straight through them (a mixed test lake with four
+  boats moving: 240 birds inside a boat in 16 minutes). Now each boat has a room no bird flies through
+  (`BoatKeepOutRadius`, `BoatSideClearance`): a capsule round her centreline from bow to stern, `SideM` out (half her
+  beam, her boom eased right out, a square rig's yards) and up to `TopM` (masthead plus 0.5 m; power vessels by kind,
+  3 m for a powerboat to 45 m for a ship), filled in by `AWildlifeActor::GatherObservers` from the boat's config.
+  - A flying flock lower than 3 m over her top that would come within its passing distance of that room in the next 8 s
+    (or is within 12 m of it) turns away by the least turn that clears her (`FBirdFlocks::AvoidBoats`: the arc of
+    headings that hit the capsule as she moves, its edge plus 3 deg), at up to twice its usual turn rate, keeping the side
+    it chose while it turns. The passing distance is a third of its kind's flush distance (5 to 25 m: gulls and terns
+    about 9 m, pelicans and herons 24, cormorants 15, ducks 18; swallows 3, they hawk right round a boat), each flock its
+    own 0.7 to 1.3 of it, plus the flock's spread. Under way she would rather be passed astern than across her bow (that
+    side counts 0.6 rad more turning), and her room is stretched ahead by the water she covers before the flock's tail
+    reaches where the leader is (a long line crossing ahead of a ship crosses far enough ahead that its last bird is over
+    before she arrives). Inside the margin a flock heads out of it, along its rim from the rim, straight out from deep in.
+  - A low circling flock she comes into (her room now and 8 s on) breaks off together and flies off away from her course
+    (`CircleAwayFromBoats`), down to its travelling height.
+  - Gulls following the player stay astern of her at 35 m or clear of her room by their passing distance.
+  - The last resort: a bird still inside a room under its top is set back out of it before its heading is worked out
+    (`KeepOutOfBoats`, `FStats::BoatNudges`); in the test it never happens (six more seeds: 128 of 126 million bird steps).
+  - A raft is flushed by its distance from her nearest part along her centreline, not her middle (a ship's bow ran over
+    rafts before they lifted), flies off out from her side, and a bird still waiting its turn to take off paddles out of
+    her way.
+  - Not yet: boats moored in the marinas and on the coast's moorings (they are many: the boats list needs a cheap way to
+    find the near ones first), so a bird crossing a marina low can still pass a moored mast.
+  - Test: `SailingSim.Wildlife.BoatAvoidance` (the room's shape; the mixed lake for 2 x 8 minutes: no bird ever in a room
+    under its top, 83 turns, no bird set back, 173 birds still within 25 m of a boat).
+
 ## Running it
 
 - `scripts/wildlife-check.sh [World|all] [--months 1,4,7,10] [--hour 10] [--sail] [--tier 2] [--spot N] [--species]`
@@ -89,7 +174,7 @@ their slots crossed at 40 to 160 m/s.
   -unattended -nosplash -nosound -stdout`, which ends with `Birds: done`. `/Game/Wildlife` is in
   `Config/DefaultGame.ini`'s `DirectoriesToAlwaysCook` (loaded by path: without it a package draws no birds).
 - Tests: `SailingSim.Wildlife.Tables`, `.Habitats`, `.Day`, `.Counts`, `.Flush`, `.Repeatable`, `.Keys`, `.View`,
-  `.Passes`, `.RaftWaits`, `.Sprites`.
+  `.Passes`, `.RaftWaits`, `.Sprites`, `.WingBeats`, `.CircleBreakOff`.
 - Args: `-SailingNoWildlife` leaves the birds out; `-SailingWildlifeScale=<f>` scales every bird's density;
   `-SailingDebugBirds[=<k>]` draws every bird k times its size (10) and whole, to find them in a still, and pins three
   quads (30, 60, 120 m ahead, 3 deg up) and three bodies (40, 80, 160 m, just over the horizon) in the view whatever the
@@ -110,7 +195,7 @@ their slots crossed at 40 to 160 m/s.
 
 ## Open
 
-- Tune by eye against video (the plan's method): wingbeat rates, flock spacing, the far quads' lighting (`SkyFill` on
+- Tune by eye against video (the plan's method): wingbeat rates and depths, bout and glide lengths, flock spacing, the far quads' lighting (`SkyFill` on
   `M_BirdFar`), how many birds a sunny July afternoon shows.
 - Splashes for plunges and landings are returned (`FBirdFlocks::Splashes`) but not drawn until Phase 2.
 - A crew remark when dolphins or a whale show is Bean's call (scenery only for now).
