@@ -74,6 +74,9 @@ public:
 	static ESailingDrill DrillFromId(const FString& Id);
 	static FString DrillId(ESailingDrill Drill);
 	static int32 LevelFromName(const FString& Name);
+	/** The sail trim events (jib.luffing, jib.stalled, main.luffing, main.stalled, trim.good). Trim advice lives only in
+	 *  the telltale panel (Bean, Dec 2 2026: docs/hud-coaching/), so the coach doesn't pick their tips. */
+	static bool IsTrimEvent(const FString& Event);
 
 	TArray<FDrillBriefing> Briefings;
 	TArray<FDrillBriefing> DinghyBriefings;   // a drill's "dinghy" block over its own briefing
@@ -154,6 +157,13 @@ public:
 	double ShownAt() const { return TipAt; }
 	const TArray<FString>& FiredEvents() const { return Fired; }
 	int32 TipsShown() const { return Shown.Num(); }
+	/** HUD coaching slice 1 (docs/hud-coaching/): every tip the coach picks, in order, numbered from 1, whether or not it
+	 *  became Current (a tip fired while another was up used to be lost; the HUD's queue now lines it up). The last
+	 *  MaxPicks are kept; read the ones after the serial you saw last. Cooldowns count from the pick. */
+	struct FPick { const FLearningTip* Tip = nullptr; double Time = 0.0; uint32 Serial = 0; };
+	static constexpr int32 MaxPicks = 16;
+	const TArray<FPick>& RecentPicks() const { return Picks; }
+	uint32 PickSerial() const { return Serial; }
 
 private:
 	FLearningEvents Events;
@@ -162,4 +172,6 @@ private:
 	TSet<FString> Shown;
 	const FLearningTip* Tip = nullptr;
 	double TipAt = -100.0;
+	TArray<FPick> Picks;
+	uint32 Serial = 0;
 };

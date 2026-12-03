@@ -516,6 +516,12 @@ void FLearningEvents::Update(const FLearningFrame& F, TArray<FString>& Out)
 
 // ---------------------------------------------------------------- coach
 
+bool FLearningContent::IsTrimEvent(const FString& Event)
+{
+	return Event == TEXT("jib.luffing") || Event == TEXT("jib.stalled") || Event == TEXT("main.luffing") || Event == TEXT("main.stalled")
+		|| Event == TEXT("trim.good");
+}
+
 void FLearningCoach::Reset()
 {
 	*this = FLearningCoach();
@@ -529,6 +535,7 @@ void FLearningCoach::Update(const FLearningFrame& F, const FLearningContent& Con
 	int32 BestScore = -1;
 	for (const FString& Event : Fired)
 	{
+		if (FLearningContent::IsTrimEvent(Event)) continue;   // the telltale panel's (docs/hud-coaching/)
 		for (const FLearningTip& T : Content.Tips)
 		{
 			if (T.Event != Event || !T.Fits(F.Drill) || !T.FitsBoat(F.bDinghy)) continue;
@@ -540,10 +547,17 @@ void FLearningCoach::Update(const FLearningFrame& F, const FLearningContent& Con
 		}
 	}
 	if (!Best) return;
-	// Keep a tip up at least 6 s unless something more urgent comes.
+	// Every pick is kept for the HUD's queue (docs/hud-coaching/), and its cooldown starts now, shown yet or not.
+	FPick Pick;
+	Pick.Tip = Best;
+	Pick.Time = F.Time;
+	Pick.Serial = ++Serial;
+	Picks.Add(Pick);
+	if (Picks.Num() > MaxPicks) Picks.RemoveAt(0);
+	LastShown.Add(Best->Id, F.Time);
+	Shown.Add(Best->Id);
+	// Current(): keep a tip up at least 6 s unless something more urgent comes.
 	if (Tip && F.Time - TipAt < 6.0 && Best->Level <= Tip->Level) return;
 	Tip = Best;
 	TipAt = F.Time;
-	LastShown.Add(Best->Id, F.Time);
-	Shown.Add(Best->Id);
 }

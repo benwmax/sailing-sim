@@ -1,4 +1,5 @@
 #include "UI/SailHud.h"
+#include "UI/CoachQueue.h"
 #include "Widgets/SInvalidationPanel.h"
 #include "PerfScopes.h"
 #include "BenchRunner.h"
@@ -710,6 +711,18 @@ namespace SailHudImpl
 
 	/** The live key for a tip: the controller's binding while the player is on the pad (SailingBindings::Label). */
 	FString KeyName(FName Action, bool bNegative) { return SailingBindings::Label(Action, bNegative, SailUI::UsingGamepad()); }
+
+	/** A tip card message for the queue (plain UTF-8 strings: UI/CoachQueue.h). */
+	SailCoach::FMessage CoachMessage(const FString& Key, const FString& Head, const FString& Body, int32 Level, SailCoach::ESource Source)
+	{
+		SailCoach::FMessage M;
+		M.Key = TCHAR_TO_UTF8(*Key);
+		M.Head = TCHAR_TO_UTF8(*Head);
+		M.Body = TCHAR_TO_UTF8(*Body);
+		M.Level = Level;
+		M.Source = Source;
+		return M;
+	}
 }
 
 void SSailHud::Construct(const FArguments& A)
@@ -793,10 +806,10 @@ void SSailHud::Construct(const FArguments& A)
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 			[
-				SNew(SBox).WidthOverride(400.f).Visibility_Lambda([this]() { return bTip ? EVisibility::Visible : EVisibility::Collapsed; })
+				SAssignNew(TipCard, SBox).WidthOverride(400.f).Visibility_Lambda([this]() { return bTip ? EVisibility::Visible : EVisibility::Collapsed; })
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(4.f)[ SNew(SBorder).BorderImage(Rounded(Accent, 2.f)) ] ]
+					+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(4.f)[ SNew(SBorder).BorderImage_Lambda([this]() { return Rounded(TipBarColor, 2.f); }) ] ]
 					+ SHorizontalBox::Slot().FillWidth(1.f)
 					[
 						PanelBox(SNew(SVerticalBox)
@@ -917,7 +930,7 @@ void SSailHud::Construct(const FArguments& A)
 				SNew(SBox).WidthOverride(RightColumnWidth).Visibility_Lambda([this]() { return bDrill ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				[
 					PanelBox(SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Drill"), EType::Eyebrow, Accent) ]
+						+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda([this]() { return bDrillFolded ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ SailUI::Text(TEXT("Drill"), EType::Eyebrow, Accent) ] ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 8.f)[ TextAttr(Attr(DrillTitle), EType::CardTitleS, FSlateColor(Fg)) ]
 						+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda(UpTo(5))[ SAssignNew(DrillList, SVerticalBox) ] ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda([this]() { return DrillFooter.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ TextAttr(Attr(DrillFooter), EType::Small, FSlateColor(Muted), true) ] ],
@@ -1123,7 +1136,7 @@ void SSailHud::Tick(const FGeometry& G, const double Now, const float Dt)
 	// waits for the layout to show the last one (RightFitHold) and starts again from 0 when the panels shown change.
 	if (RightPanels.IsValid() && RightPanelsRoom.IsValid())
 	{
-		const uint32 Key = (bDrill ? 1u : 0u) | (bRace ? 2u : 0u) | (bNav ? 4u : 0u) | (uint32(Mode) << 3);
+		const uint32 Key = (bDrill ? 1u : 0u) | (bRace ? 2u : 0u) | (bNav ? 4u : 0u) | (bDrillFolded ? 32u : 0u) | (uint32(Mode) << 3);
 		if (Key != RightFitKey)
 		{
 			RightFitKey = Key;
@@ -1159,6 +1172,12 @@ void SSailHud::Tick(const FGeometry& G, const double Now, const float Dt)
 	{
 		NextRefresh = Now + (SailUI::IsLow() ? 0.2 : 0.1);
 		Refresh();
+	}
+	// The tip card fades in and out (docs/hud-coaching/), on the boat's clock like its queue.
+	if (TipCard.IsValid())
+	{
+		const ASailboatPawn* Boat = Pawn();
+		TipCard->SetRenderOpacity(Boat ? TipQueue.Alpha(Boat->GetSimTime()) : 1.f);
 	}
 }
 
@@ -1223,45 +1242,13 @@ void SSailHud::Refresh()
 	bShallow = DepthM < AlarmM;
 	PointText = FText::FromString(P->IsTiedUp() ? FString(TEXT("Tied up"))   // feedback #488: not "In irons" at the dock
 		: FString::Printf(TEXT("%s · %s"), *SailingPointOfSail(Twa, T.bInIrons), Twa >= 0.0 ? TEXT("starboard") : TEXT("port")));
-	// The tip card: the coach's most pressing tip, kept at least 6 s unless something worse comes up.
 	const USailingSettings* S = USailingSettings::Get();
 	const bool bTipsOn = S->bLearningMode && (!Session || !Session->bHasActive || Session->Active.bLearningTips);
-	TArray<TPair<FString, int32>> Tips;
-	SailingCollectTips(*P, P->GetWorld(), Tips);
-	const TPair<FString, int32>* Best = nullptr;
-	for (int32 I = 1; I < Tips.Num(); ++I) if (!Best || Tips[I].Value > Best->Value) Best = &Tips[I];
 	const double Now = FPlatformTime::Seconds();
-	// Graphics G7: a tip the learning coach raised on an event (learning-tips.json) wins while it is up.
-	const FLearningTip* Learned = P->GetLearning().Current(P->GetSimTime());
-	if (Learned && (!Best || Learned->Level >= Best->Value || P->GetLearning().CurrentText() == LastTip))
-	{
-		const FString Body = P->GetLearning().CurrentText();
-		if (Body != LastTip)
-		{
-			LastTip = Body;
-			TipShownAt = Now;
-			TipTitle = FText::FromString(LearningTopicName(Learned->Topic));
-			TipBody = FText::FromString(Body);
-		}
-	}
-	else if (Best && (Best->Key != LastTip) && (Now - TipShownAt > TipHoldSeconds || Best->Value >= 2))
-	{
-		LastTip = Best->Key;
-		TipShownAt = Now;
-		const int32 Dot = Best->Key.Find(TEXT(":"));
-		TipTitle = FText::FromString(Dot > 0 ? Best->Key.Left(Dot) : Tips[0].Key);
-		TipBody = FText::FromString(Dot > 0 ? Best->Key.Mid(Dot + 1).TrimStart() : Best->Key);
-	}
-	if (P->IsTiedUp() && !Learned) LastTip.Reset();   // feedback #488: no sailing tip left on the card at the dock
-	// The trim panel's headline: the same telemetry, moment and hold as the card (#712's third Mac stills: judged every
-	// frame, it caught a two-strip stall between the card's 10 Hz looks and held it, beside a card saying all was well).
+	// The trim panel's headline: judged every refresh with its own hold (#712's third Mac stills). Trim advice lives only
+	// there now (docs/hud-coaching/): the tip card leaves the trim lines out.
 	bNoTrimPanel = Cfg.HasSquareRig();   // the frigate: braced yards, no telltale window (Nov 29 2026)
 	TrimShown = HoldTrimVerdict(TrimHold, TrimVerdict(T, Cfg, P->GetEasyAssists(), P->IsTiedUp(), P->GetSecondsSinceStart() < SailingNoGoTipHoldSeconds), Now);
-	// (While muted the coach's tips are consumed unseen: the card's last tip is cleared, so none from the scene's time shows
-	// once it lifts.)
-	const bool bMuted = TipsMutedByScene(GM->GetScene(), GM->IsSceneHandoverPending());
-	if (bMuted) LastTip.Reset();
-	bTip = bTipsOn && !LastTip.IsEmpty() && !bMuted;
 	// Toasts: the boat's status line, the states that matter (aground, capsized, contact).
 	FString Toast = P->GetStatusMessage();
 	FLinearColor Col = Starboard;
@@ -1270,18 +1257,35 @@ void SSailHud::Refresh()
 	else if (T.bCollision && T.BoatSpeed > 0.25 * kKnot) { Toast = TEXT("Contact!"); Col = Port; }
 	else if (bShallow && T.DepthUnderKeel < 1.0) { Toast = TEXT("Shallow water ahead"); Col = Warn; }
 	if (Toast != LastToast) { LastToast = Toast; ToastSince = Now; }
-	bToast = !Toast.IsEmpty() && Now - ToastSince < 3.6;
+	// A danger's line stays while the danger lasts (aground, capsized, shallow: docs/hud-coaching/); a moment's line
+	// (contact, the boat's own messages) for ToastSeconds.
+	const bool bToastState = T.bAground || T.bCapsized || (bShallow && T.DepthUnderKeel < 1.0);
+	bToast = !Toast.IsEmpty() && (bToastState || Now - ToastSince < ToastSeconds);
 	ToastText = FText::FromString(Toast);
 	ToastColor = Col;
-	// The drill panel.
+	// The drill panel. It folds to its current step (docs/hud-coaching/, Bean Dec 2 2026): open in full for
+	// LessonOpenSeconds when the lesson starts or a step changes, then back to one line under the minimap. The step's
+	// coaching line goes through the tip card once, on the change, instead of being parked under the step.
 	const FDrillRunner& D = P->GetDrill();
+	const double SimNow = P->GetSimTime();
 	bDrill = D.GetDrill() != ESailingDrill::None;
+	bool bLessonChanged = false;
+	FString LessonStep, LessonCoach;
+	if (!bDrill) { LessonKey.Reset(); bDrillFolded = false; }
 	if (bDrill && DrillList.IsValid())
 	{
+		const FString Key = FString::Printf(TEXT("%d.%d.%d"), int32(D.GetDrill()), D.GetStep(), D.IsComplete() ? 1 : 0);
+		if (Key != LessonKey || SimNow < LessonOpenUntil - LessonOpenSeconds - 1.0)   // a change, or a restart's clock
+		{
+			LessonKey = Key;
+			LessonOpenUntil = SimNow + LessonOpenSeconds;
+			bLessonChanged = true;
+		}
+		bDrillFolded = LessonFolded(Mode, SimNow, LessonOpenUntil);
 		DrillTitle = FText::FromString(FString(DrillName(D.GetDrill())).ToUpper());
 		DrillFooter = FText::FromString(FString::Printf(TEXT("%s · %s%s"), S->bLearningMode ? TEXT("Learning mode") : TEXT("Game mode"),
 			S->Difficulty == ESailingDifficulty::Easy ? TEXT("Easy") : TEXT("Realistic"), D.GetStatus().IsEmpty() ? TEXT("") : *(FString(TEXT(" · ")) + D.GetStatus())));
-		// The briefing's wording (keys follow rebinding) and, in learning mode, the coach's line under the current step.
+		// The briefing's wording (keys follow rebinding); the coach's line under the current step goes to the tip card.
 		const FDrillBriefing* Brief = FLearningContent::Get().Briefing(D.GetDrill(), D.IsDinghyRun());
 		const bool bBrief = Brief && Brief->Steps.Num() == D.GetSteps().Num();
 		TArray<TTuple<FString, int32, FString>> Steps;
@@ -1290,16 +1294,24 @@ void SSailHud::Refresh()
 			const int32 State = D.IsComplete() || I < D.GetStep() ? 2 : (I == D.GetStep() ? 1 : 0);
 			Steps.Add({ bBrief ? Brief->StepText(I) : D.GetSteps()[I], State, bBrief && State == 1 && S->bLearningMode ? Brief->Steps[I].Coach : FString() });
 		}
-		// Short of room above the sail trim panel (RightFit): the footer keeps only the drill's status, then the coach's line
-		// goes, then every step but the current one (with "Step k of n").
-		if (Fit(1)) DrillFooter = FText::FromString(D.GetStatus());
-		if (Fit(2)) for (TTuple<FString, int32, FString>& Row : Steps) Row.Get<2>().Reset();
-		if (Fit(3) && Steps.Num() > 0)
+		if (!D.IsComplete() && Steps.IsValidIndex(D.GetStep()))
+		{
+			LessonStep = Steps[D.GetStep()].Get<0>();
+			LessonCoach = FLearningContent::ResolveKeys(Steps[D.GetStep()].Get<2>());
+		}
+		// With the tip card on, the coach's line is said there; with tips off (Game mode keeps none) it stays in the panel.
+		const bool bCoachToCard = bTipsOn;
+		// Short of room above the sail trim panel (RightFit), or folded: the footer keeps only the drill's status, then the
+		// coach's line goes, then every step but the current one (the title then says "k of n").
+		auto DrillFit = [this, bCoachToCard](int32 Level) { return Fit(Level) || (bDrillFolded && Level <= 3) || (bCoachToCard && Level == 2); };
+		if (DrillFit(1)) DrillFooter = FText::FromString(D.GetStatus());
+		if (DrillFit(2)) for (TTuple<FString, int32, FString>& Row : Steps) Row.Get<2>().Reset();
+		if (DrillFit(3) && Steps.Num() > 0)
 		{
 			const int32 Current = FMath::Clamp(D.IsComplete() ? Steps.Num() - 1 : D.GetStep(), 0, Steps.Num() - 1);
 			Steps = { Steps[Current] };
-			DrillFooter = FText::FromString(D.GetStatus().IsEmpty() ? FString::Printf(TEXT("Step %d of %d"), Current + 1, D.GetSteps().Num())
-				: FString::Printf(TEXT("Step %d of %d · %s"), Current + 1, D.GetSteps().Num(), *D.GetStatus()));
+			DrillTitle = FText::FromString(FString::Printf(TEXT("%s · %d of %d"), *FString(DrillName(D.GetDrill())).ToUpper(), Current + 1, D.GetSteps().Num()));
+			DrillFooter = FText::FromString(D.GetStatus());
 		}
 		if (Steps != DrillSteps)
 		{
@@ -1333,6 +1345,56 @@ void SSailHud::Refresh()
 	}
 	RefreshScene(*P, *GM);
 	RefreshTraffic(*P, *GM);
+	// The tip card (docs/hud-coaching/): one queue for the coach's live conditions, the learning coach's event tips and
+	// the lesson steps' coaching lines. Timed by length, warnings wait their turn, only danger cuts in.
+	{
+		using SailCoach::ESource;
+		const FLearningCoach& Learning = P->GetLearning();
+		if (Learning.PickSerial() < TipPickSerial) TipPickSerial = 0;   // a new boat's coach
+		// #596: muted while a scripted scene runs (and through its handover); tips off in Game mode. What the coach says
+		// meanwhile is consumed unseen, so none of it shows once the card is back.
+		if (!bTipsOn || TipsMutedByScene(GM->GetScene(), GM->IsSceneHandoverPending())) TipQueue.Clear();
+		else
+		{
+			for (const FLearningCoach::FPick& Pick : Learning.RecentPicks())
+			{
+				if (Pick.Serial <= TipPickSerial || !Pick.Tip) continue;
+				TipQueue.Push(CoachMessage(Pick.Tip->Id, LearningTopicName(Pick.Tip->Topic), FLearningContent::ResolveKeys(Pick.Tip->Text), Pick.Tip->Level, ESource::Event), SimNow);
+			}
+			if (bLessonChanged && !LessonCoach.IsEmpty())
+				TipQueue.Push(CoachMessage(TEXT("lesson.") + LessonKey, LessonStep, LessonCoach, 0, ESource::Lesson), SimNow);
+			// feedback #488: no sailing tip at the dock (the lines hold her; the lesson says what to do).
+			if (P->IsTiedUp()) TipQueue.DropLive();
+			else
+			{
+				TArray<TPair<FString, int32>> Tips;
+				SailingCollectTips(*P, P->GetWorld(), Tips);
+				std::vector<SailCoach::FMessage> Live;
+				for (int32 I = 1; I < Tips.Num(); ++I)   // [0] is the point of sail (the instruments show it)
+				{
+					const FString& Tip = Tips[I].Key;
+					if (SailingIsTrimTip(Tip)) continue;   // the telltale panel's (Bean, Dec 2 2026)
+					FString Head = Tip, Body;
+					if (!Tip.Split(TEXT(":"), &Head, &Body)) Tip.Split(TEXT(". "), &Head, &Body);
+					if (Body.IsEmpty()) Head = Tip;
+					Live.push_back(CoachMessage(Tip, Head.TrimEnd(), Body.TrimStart(), Tips[I].Value, ESource::Live));
+				}
+				TipQueue.SetLive(Live, SimNow);
+			}
+		}
+		TipPickSerial = Learning.PickSerial();
+		// One teaching voice at a time: while the rules-of-the-road callout is up the card waits, its clock stopped.
+		TipQueue.Update(SimNow, bCoach && Mode < 2);
+		const SailCoach::FMessage* Shown = TipQueue.Shown();
+		bTip = Shown != nullptr;
+		if (Shown)
+		{
+			const bool bSorted = TipQueue.IsSorted();
+			TipTitle = FText::FromString(bSorted ? FString(TEXT("Sorted")) : FString(UTF8_TO_TCHAR(Shown->Head.c_str())));
+			TipBody = FText::FromString(bSorted ? FString(UTF8_TO_TCHAR(Shown->Head.c_str())) : FString(UTF8_TO_TCHAR(Shown->Body.c_str())));
+			TipBarColor = bSorted || Shown->Level == 1 ? Starboard : (Shown->Level >= 3 ? Port : (Shown->Level == 2 ? Warn : Accent));
+		}
+	}
 	// -SailingHudSample (docs/hud-layout/): a toast, a points card and a signal held up for layout stills at any size.
 	static SailingArgs::FCachedFlag HudSampleArg(TEXT("SailingHudSample"));
 	if (HudSampleArg.Get())
@@ -1473,6 +1535,12 @@ SSailHud::FTrimVerdict SSailHud::HoldTrimVerdict(FTrimVerdictHold& Hold, const F
 		Hold.ShownAt = Hold.SayAt = Now;
 	}
 	return Shown;
+}
+
+bool SSailHud::LessonFolded(int32 HudMode, double SimNow, double OpenUntil)
+{
+	// UI Helpful opens it on a change; UI Natural keeps it folded (little text: docs/ui-modes); UI Off has no panel.
+	return HudMode != 0 || SimNow >= OpenUntil;
 }
 
 bool SSailHud::TipsMutedByScene(const Sailing::FScriptedScene* Scene, bool bHandoverPending)

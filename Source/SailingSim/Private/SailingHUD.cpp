@@ -1600,6 +1600,16 @@ void SailingCollectBoatTips(const FBoatTelemetry& T, double WindwardSide, const 
 
 }
 
+bool SailingIsTrimTip(const FString& Tip)
+{
+	// The trim lines above, by their openings (keep in step with SailingCollectBoatTips).
+	static const TCHAR* const Openings[] = { TEXT("Jib is luffing"), TEXT("Jib is stalled"), TEXT("Jib telltales streaming"),
+		TEXT("Main is luffing"), TEXT("Main is stalled"), TEXT("Main leech telltales streaming"),
+		TEXT("Sail is luffing"), TEXT("Sail is stalled"), TEXT("Leech telltales streaming") };
+	for (const TCHAR* Opening : Openings) if (Tip.StartsWith(Opening, ESearchCase::CaseSensitive)) return true;
+	return false;
+}
+
 void ASailingHUD::DrawTips(const ASailboatPawn& Boat)
 {
 	using namespace SailingHUDLocal;

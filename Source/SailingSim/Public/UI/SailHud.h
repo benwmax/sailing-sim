@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/CoachQueue.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 
@@ -43,6 +44,14 @@ public:
 	 *  the two had talked at once with different instructions), and through a finished scene's handover to its lesson
 	 *  (bHandoverPending: the instructor's last line is still up). */
 	static bool TipsMutedByScene(const Sailing::FScriptedScene* Scene, bool bHandoverPending = false);
+	/** HUD coaching slice 1 (docs/hud-coaching/, Bean Dec 2 2026): the lesson panel folds to its current step ("LEAVE THE
+	 *  DOCK · 2 of 4" and the step) except for LessonOpenSeconds after the lesson starts or a step changes (OpenUntil, on
+	 *  the boat's clock), and only in UI Helpful (HudMode 0). */
+	static bool LessonFolded(int32 HudMode, double SimNow, double OpenUntil);
+	static constexpr double LessonOpenSeconds = 8.0;
+	/** A moment's status line (contact, the boat's own messages) shows this long; a danger's (aground, capsized,
+	 *  shallow) stays while the danger lasts. */
+	static constexpr double ToastSeconds = 3.6;
 	/** #602: where a map point (north, east m) falls on the minimap (north up, the boat at the centre, SpanM across the
 	 *  drawn square of Size px at Origin). One beyond the square's edge is pulled in onto it (bClamped), so its direction
 	 *  still shows. */
@@ -121,8 +130,16 @@ private:
 	FText CaptainWho = FText::FromString(TEXT("Captain")); // #402: who speaks: "Instructor" in the first job (its calls are instructor.*)
 	FText CaptainText, CaptainHint, CaptainStation; // step 2: the station the player is at ("You: jib trimmer")
 	double ToastSince = 0.0;
-	FString LastToast, LastTip;
-	double TipShownAt = 0.0;
+	FString LastToast;
+	/** The tip card's one message queue (docs/hud-coaching/) and the learning coach's last pick it has taken. */
+	SailCoach::FQueue TipQueue;
+	uint32 TipPickSerial = 0;
+	FLinearColor TipBarColor = FLinearColor::White;
+	TSharedPtr<class SBox> TipCard;
+	/** The lesson panel's fold: the drill and step it last saw, and until when (boat's clock) it stays open. */
+	FString LessonKey;
+	double LessonOpenUntil = -1.0;
+	bool bDrillFolded = false;
 	/** The sail trim panel's headline, judged in Refresh beside the tip card (HoldTrimVerdict). */
 	FTrimVerdictHold TrimHold;
 	FTrimVerdict TrimShown;
