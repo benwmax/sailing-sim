@@ -81,4 +81,7 @@ boat. They show as a slim chip under the heading at the top centre: the number i
 type, for 8 s as before, in UI Helpful and Natural. The toasts, signals and captions keep the centre-right stack.
 The top centre (tape and chip) is centred on the screen while 300 px fit between the left column and the minimap, else
 centred in the gap between them (`SSailHud::TopCentreMargin`; a fixed 530 each side left the tape a sliver at 130% HUD on
-4:3). The card's Why hint reads "Why: press ;".
+4:3). The gap is the padded overlay slot filled, with the content centred by an inner box: Slate's own centring in a slot
+with unequal left and right padding shifts the child by the whole difference, not half, which put the tape and chip under
+the minimap. The left column's width is read from its laid-out geometry, and the tape and chip are held to the gap so the
+chip wraps. The card's Why hint reads "Why: press ;".

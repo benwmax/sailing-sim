@@ -916,8 +916,12 @@ void SSailHud::Construct(const FArguments& A)
 		// Top-centre: the compass tape and heading (the toasts moved to the message stack, centre right).
 		// The heading tape and the points chip, top centre between the left column and the minimap: centred on the screen where
 		// there is room, else in the gap between them (at 130% HUD on a 4:3 screen a fixed 530 each side left the tape a sliver).
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top)
+		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Top)
 			.Padding(TAttribute<FMargin>::CreateLambda([this]() { return TopCentreMargin(LayoutWidth, TopLeftWidth); }))
+		[
+		// Centred inside the padded gap by the box: the overlay slot's own centring shifts the child by the whole
+		// left-right padding difference, not half of it, which put the tape and chip under the minimap at 130%.
+		SNew(SBox).HAlign(HAlign_Center)
 		[
 			SNew(SVerticalBox).Visibility_Lambda(NotOff)
 			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MaxDesiredWidth_Lambda([this]() { return FOptionalSize(FMath::Min(650.f, TopCentreRoom())); }).MinDesiredWidth(260.f).HeightOverride(50.f)[ SNew(SCompassTape).Heading_Lambda(Heading).WindFrom_Lambda(WindFrom).Bare_Lambda(Bare) ] ]
@@ -936,6 +940,7 @@ void SSailHud::Construct(const FArguments& A)
 					]
 				]
 			]
+		]
 		]
 		// The wrist compass (Phase 8): with the interface off, a glance at the wrist, bottom left where the instruments were.
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(M)
