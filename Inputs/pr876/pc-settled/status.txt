@@ -1,0 +1,32 @@
+2026-12-03 07:48:15 PR #876 settled pass at 87d1b86f (tip 87d1b86f); merging origin/main 4f07c3bbf
+2026-12-03 07:49:08 876s worktree D:\dev\ss-fix-wt\pr876-87d1b86f at 87d1b86f; crew junction True; D: 143 GB free
+2026-12-03 07:49:11 876s merged 4f07c3bbf: HEAD 5d41f4c8 parents 87d1b86fa 4f07c3bbf
+2026-12-03 07:49:11 876s committed materials: 87d1b86fa Shore wash: M_WaterV4, M_Ground and M_ShoreEdge rebuilt on the Mac for the settled look (544e62c5)
+2026-12-03 07:49:11 876s uncommitted content after lfs pull: 0 (want 0)
+2026-12-03 07:52:26 876s BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-03 08:07:58 876s SailingSim.Visual : 132 tests, succeeded 129, with warnings 3, failed 0, not run 0; 16 min
+2026-12-03 08:11:33 876s SailingSim.Lake : 20 tests, succeeded 19, with warnings 1, failed 0, not run 0; 4 min
+2026-12-03 08:12:13 876s SailingSim.Smoke : 39 tests, succeeded 38, with warnings 1, failed 0, not run 0; 1 min
+2026-12-03 08:17:37 package Packaged\Windows-pr876-87d1b86f; D: 125 GB free
+2026-12-03 08:19:07 warm-Windows-pr876-87d1b86f on Windows-pr876-87d1b86f : exit 0; 91 s; Saved 7B5CA7BE
+2026-12-03 08:19:07 876s cook/package shader error lines: 0
+2026-12-03 08:19:48 bench-beach-05m-wash on Windows-pr876-87d1b86f : exit 0; 41 s; Saved 7B5CA7BE
+2026-12-03 08:20:14 wash-beach-05m on Windows-pr876-87d1b86f : exit 0; 25 s; Saved 7B5CA7BE
+2026-12-03 08:20:14   still wash-beach-05m : True | Shore wash: clock 3.79 cycles, period 2.75 s, height 0.175 m, on 1
+2026-12-03 08:20:53 bench-beach-05m-classic on Windows-pr876-87d1b86f : exit 0; 39 s; Saved 7B5CA7BE
+2026-12-03 08:21:18 wash-beach-05m-classic on Windows-pr876-87d1b86f : exit 0; 26 s; Saved 7B5CA7BE
+2026-12-03 08:21:18   still wash-beach-05m-classic : True | Shore wash: clock 3.51 cycles, period 2.75 s, height 0.175 m, on 0
+2026-12-03 08:21:18   bench beach-05m: wash 50.8 fps / GPU 19.09 ms; classic 51.8 fps / GPU 18.81 ms
+2026-12-03 08:21:57 bench-bulkhead-05m-wash on Windows-pr876-87d1b86f : exit 0; 39 s; Saved 7B5CA7BE
+2026-12-03 08:22:24 wash-bulkhead-05m on Windows-pr876-87d1b86f : exit 0; 26 s; Saved 7B5CA7BE
+2026-12-03 08:22:24   still wash-bulkhead-05m : True | Shore wash: clock 3.57 cycles, period 2.75 s, height 0.183 m, on 1
+2026-12-03 08:23:02 bench-bulkhead-05m-classic on Windows-pr876-87d1b86f : exit 0; 39 s; Saved 7B5CA7BE
+2026-12-03 08:23:29 wash-bulkhead-05m-classic on Windows-pr876-87d1b86f : exit 0; 27 s; Saved 7B5CA7BE
+2026-12-03 08:23:29   still wash-bulkhead-05m-classic : True | Shore wash: clock 3.51 cycles, period 2.75 s, height 0.183 m, on 0
+2026-12-03 08:23:29   bench bulkhead-05m: wash 47.7 fps / GPU 20.35 ms; classic 47.1 fps / GPU 20.55 ms
+2026-12-03 08:24:08 bench-slip-wash on Windows-pr876-87d1b86f : exit 0; 39 s; Saved 7B5CA7BE
+2026-12-03 08:24:47 bench-slip-classic on Windows-pr876-87d1b86f : exit 0; 39 s; Saved 7B5CA7BE
+2026-12-03 08:24:47   bench slip: wash 44.5 fps / GPU 21.83 ms; classic 46 fps / GPU 21.19 ms
+2026-12-03 08:24:47 876s run-log shader error lines: 0
+2026-12-03 08:24:47 P876S DONE
+2026-12-03 08:24:47 P876S END
