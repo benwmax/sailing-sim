@@ -711,8 +711,9 @@ bool FVisualJibHeadTest::RunTest(const FString& Parameters)
  * fixed object"): a J/22 laid over 95 deg with her jib to leeward, the sea flat at the height of the middle of her luff
  * (the forestay half under, as a capsized rig lies). Without the water the cloth follows the strips' shape down through
  * the surface; with it, away from the luff the cloth lies at the surface (no vertex half a metre or more from the luff
- * deeper than 12 cm, half of those whose shape is under within 6 cm of it), and the cloth still hangs together (no panel
- * stretched past 1.6 times its length).
+ * and the clew deeper than 12 cm, half of those whose shape is under within 6 cm of it), and the cloth still hangs
+ * together (no panel edge stretched more than 6 cm: the head, on a forestay that is under, stays under with it). Offline
+ * (the cloth built standalone): 61.7 cm under dry, 1.6 wet, 185 of 185 at the surface, 4.2 cm.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualSailFloatsTest, "SailingSim.Visual.CapsizeWater.SailFloats", SailClothFlags)
 bool FVisualSailFloatsTest::RunTest(const FString& Parameters)
@@ -760,13 +761,14 @@ bool FVisualSailFloatsTest::RunTest(const FString& Parameters)
 		}
 		return Cloth.Positions();
 	};
-	// Half a metre and more from the luff (the cloth next to a luff that is under can't come up at once), not the sheeted clew.
+	// Half a metre and more from the luff and from the sheeted clew (the rig holds the cloth near them under with it).
 	auto IsFree = [&](int32 R, int32 Col)
 	{
-		return FVector::Dist(Target[R * FSailCloth::Cols + Col], Target[R * FSailCloth::Cols]) > 50.0 && !(R == 0 && Col == FSailCloth::Cols - 1);
+		const FVector& P = Target[R * FSailCloth::Cols + Col];
+		return FVector::Dist(P, Target[R * FSailCloth::Cols]) > 50.0 && FVector::Dist(P, Target[FSailCloth::Cols - 1]) > 50.0;
 	};
 	const TArray<FVector> Dry = Run(false), Wet = Run(true);
-	float DeepestDry = -1e9f, DeepestWet = -1e9f, Stretch = 0.f;
+	float DeepestDry = -1e9f, DeepestWet = -1e9f, Stretch = 0.f;   // Stretch: the most any panel edge is longer than in the shape (cm)
 	int32 Under = 0, AtSurface = 0;
 	for (int32 R = 0; R < FSailCloth::Rows; ++R)
 	{
@@ -775,12 +777,12 @@ bool FVisualSailFloatsTest::RunTest(const FString& Parameters)
 			const int32 I = R * FSailCloth::Cols + Col;
 			if (Col + 1 < FSailCloth::Cols)
 			{
-				Stretch = FMath::Max(Stretch, float(FVector::Dist(Wet[I], Wet[I + 1]) / FMath::Max(FVector::Dist(Target[I], Target[I + 1]), 1.0)));
+				Stretch = FMath::Max(Stretch, float(FVector::Dist(Wet[I], Wet[I + 1]) - FVector::Dist(Target[I], Target[I + 1])));
 			}
 			if (R + 1 < FSailCloth::Rows)
 			{
 				const int32 J = I + FSailCloth::Cols;
-				Stretch = FMath::Max(Stretch, float(FVector::Dist(Wet[I], Wet[J]) / FMath::Max(FVector::Dist(Target[I], Target[J]), 1.0)));
+				Stretch = FMath::Max(Stretch, float(FVector::Dist(Wet[I], Wet[J]) - FVector::Dist(Target[I], Target[J])));
 			}
 			if (!IsFree(R, Col)) continue;
 			DeepestDry = FMath::Max(DeepestDry, Depth(Dry[I]));
@@ -792,12 +794,12 @@ bool FVisualSailFloatsTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
-	AddInfo(FString::Printf(TEXT("Jib at 95 deg: deepest free vertex %.1f cm under without the water, %.1f cm with it; %d of %d vertices whose shape is under lie at the surface; worst panel stretch %.2f"),
+	AddInfo(FString::Printf(TEXT("Jib at 95 deg: deepest free vertex %.1f cm under without the water, %.1f cm with it; %d of %d vertices whose shape is under lie at the surface; worst panel stretched %.1f cm"),
 		DeepestDry, DeepestWet, AtSurface, Under, Stretch));
 	TestTrue(FString::Printf(TEXT("Without the water the jib goes through the surface (%.1f cm under)"), DeepestDry), DeepestDry > 30.f);
 	TestTrue(FString::Printf(TEXT("With it no free vertex is more than 12 cm under (%.1f)"), DeepestWet), DeepestWet < 12.f);
 	TestTrue(FString::Printf(TEXT("A good share of the cloth lies at the surface (%d of %d)"), AtSurface, Under), Under > 0 && AtSurface * 2 >= Under);
-	TestTrue(FString::Printf(TEXT("The cloth hangs together (worst panel %.2f of its length)"), Stretch), Stretch < 1.6f);
+	TestTrue(FString::Printf(TEXT("The cloth hangs together (no panel edge stretched more than 6 cm: %.1f)"), Stretch), Stretch < 6.f);
 	return true;
 }
 

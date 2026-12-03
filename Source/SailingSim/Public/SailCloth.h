@@ -203,6 +203,8 @@ public:
 	 *  from at most FloatReachCm under it. */
 	static constexpr float kFloatCm = 1.5f;
 	static constexpr float kFloatReachCm = 200.f;
+	/** Capsize water: cloth this far (cm, in the sail's shape) from the luff or a sheeted clew floats fully; nearer, less. */
+	static constexpr float kFloatFreeCm = 40.f;
 
 	/** Sets up the planform for a sail (rebuilt when the boat changes or the main is reefed). */
 	void Init(const Sailing::FSailGeometry& Geo, ESailKind Kind);

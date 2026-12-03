@@ -121,13 +121,17 @@ crew float on) and the world's up in the boat's frame. In the cloth's step:
 - Cloth at or under the surface is held by the water: it follows the strips' shape a tenth as hard, slows as in water and
   doesn't flog. As she rights, the cloth above the water takes its shape at once and the wet cloth peels off after it.
 - The luff (on its spar), the main's foot (on the boom) and the jib's clew (the sheet ends there) stay where the rig puts
-  them. Cloth more than 2 m under (a turtled rig hanging down) hangs with it.
+  them, and the water lifts the cloth fully only 40 cm (in the sail's shape) from the luff and the clew, less nearer: the
+  head of a jib on a forestay that is under stays under with it (lifted fully, the narrow head's panels were pulled 14 cm
+  past their length, PC run of 581049d). Cloth more than 2 m under (a turtled rig hanging down) hangs with it.
 - The runaway check (a cloth 6 m from its shape starts again from it) counts only a broken vertex while the water is on:
   cloth floating on the surface can lie far from a shape that goes down under it.
 
 Low and AI boats draw the strips' shape as before (no cloth runs there). Test: `SailingSim.Visual.CapsizeWater.SailFloats`
 (a J/22 jib at 95 deg, the sea at the middle of her luff: without the water it goes through the surface, with it the
-cloth half a metre and more from the luff lies at the surface and no panel stretches past 1.6 times its length).
+cloth half a metre and more from the luff and the clew lies at the surface and no panel edge stretches more than 6 cm;
+offline, with the cloth built standalone: 61.7 cm under without the water, 1.6 cm with it, 185 of 185 at the surface,
+4.2 cm worst stretch).
 
 ## Not in step 1
 

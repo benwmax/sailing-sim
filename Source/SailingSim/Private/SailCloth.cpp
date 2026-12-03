@@ -534,9 +534,18 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 						const int32 I = Index(R, C);
 						const float D = DepthAt(I);
 						if (D <= kFloatCm || D > kFloatReachCm) continue;
+						// Cloth held by the rig can't float: the water lifts it fully only kFloatFreeCm (in the sail's own
+						// shape) from the luff and the sheeted clew, so the head of a jib on a forestay that is under stays
+						// under with it, as does the cloth at a clew the sheet holds down.
+						float FreeShare = FMath::Clamp(float(FVector::Dist(Target[I], Target[Index(R, 0)])) / kFloatFreeCm, 0.f, 1.f);
+						if (Kind != ESailKind::Main)
+						{
+							FreeShare = FMath::Min(FreeShare, FMath::Clamp(float(FVector::Dist(Target[I], Target[Index(0, Cols - 1)])) / kFloatFreeCm, 0.f, 1.f));
+						}
+						const FVector Lift = Up * ((D - kFloatCm) * FreeShare);
 						// (Prev moves with it: the lift is the water's push, not a speed the cloth carries on with.)
-						Pos[I] += Up * (D - kFloatCm);
-						Prev[I] += Up * (D - kFloatCm);
+						Pos[I] += Lift;
+						Prev[I] += Lift;
 						FVector V = Pos[I] - Prev[I];
 						V -= Up * FMath::Min(float(FVector::DotProduct(V, Up)), 0.f);
 						Prev[I] = Pos[I] - V;
