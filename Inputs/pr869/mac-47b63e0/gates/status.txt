@@ -1,0 +1,23 @@
+queued 06:11:17: after p869c and pmain2
+gate --scope boats: #869 47b63e0 on main b5d94fea5 start 06:56:18
+  gate boats exit 1 07:53:49
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+    view      quality  avg_fps  p99_ms  render_pct  foreground
+    beam8     High     57.0     20.16   100         1.0
+    beat15    High     51.2     22.15   100         1.0
+    marina    High     54.1     19.48   100         1.0
+    helm-eye  High     55.4     19.54   100         1.0
+    slip      High     47.2     22.33   100         1.0
+    crew      High     46.6     23.25   100         1.0
+  waits for a slot of 75 min (not over 08:45-10:45) 07:55:19
+gate --scope crew: #869 47b63e0 on main b5d94fea5 start 10:46:38
+  gate crew exit 1 11:43:49
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+    view      quality  avg_fps  p99_ms  render_pct  foreground
+    beat15    High     52.3     21.85   100         1.0
+    helm-eye  High     55.3     19.48   100         1.0
+    slip      High     45.5     23.18   100         1.0
+    crew      High     46.7     23.35   100         1.0
+  crew High 46.7: not under 45, no NoRopeSim bench

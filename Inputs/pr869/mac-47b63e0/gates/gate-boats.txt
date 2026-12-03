@@ -1,0 +1,7 @@
+[gate] the Mac lock is held by its owner (rope 869 gates session 6e6e3d2b)
+[gate] gate-1203-0056: origin/main + claude/project-thread-dnnvzz
+[gate 0 s] build
+[gate 25 s] tests (SailingSim)
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+Tests failed: Artifacts/gate/test.out
