@@ -1,0 +1,10 @@
+Updating b5d94fea5..c3133eaf3
+Fast-forward
+ Content/Learning/drill-briefings.json             | 2 +-
+ Inputs/drills/drill-briefings.json                | 2 +-
+ Source/SailingSim/Private/Logbook.cpp             | 6 ++++--
+ Source/SailingSim/Private/UI/SailCatalog.cpp      | 2 +-
+ Source/SailingSimTests/Private/BoatNamesTests.cpp | 3 ++-
+ Source/SailingSimTests/Private/OceanTests.cpp     | 5 ++++-
+ docs/boat-names/README.md                         | 5 ++++-
+ 7 files changed, 17 insertions(+), 8 deletions(-)

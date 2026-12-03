@@ -1,0 +1,9 @@
+queued 07:45:37: after p875c
+#873 c3133ea on main b5d94fea5 start 07:57:20
+  built, warnings 0
+  SailingSim.Smoke.Logbook (exit 0): 2 passed, 0 failed, 2 total 07:58:07
+Success  SailingSim.Smoke.LogbookListsLocalTime
+Success  SailingSim.Smoke.LogbookWritesEntries
+  SailingSim.UI (exit 0): 49 passed, 0 failed, 49 total 07:58:26
+  SailingSim.Drills (exit 0): 11 passed, 0 failed, 11 total 07:58:43
+Success  SailingSim.Drills.DinghyContent

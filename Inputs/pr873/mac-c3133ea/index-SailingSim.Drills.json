@@ -1,0 +1,490 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "F5B1031F4945114A55F6C28CD620DEA3",
+			"instanceName": "Bens-MacBook-Pro.local-31583",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-07.58.42",
+	"succeeded": 11,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.96053469181060791,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "CrewOverboard",
+			"fullTestPath": "SailingSim.Drills.CrewOverboard",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.051339376717805862,
+			"dateTime": "2026.12.03-07.58.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Recovered in 0:51. Get them aboard, on either side, and keep them warm.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.41"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DinghyContent",
+			"fullTestPath": "SailingSim.Drills.DinghyContent",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.0083351247012615204,
+			"dateTime": "2026.12.03-07.58.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeaveTo",
+			"fullTestPath": "SailingSim.Drills.HeaveTo",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.063881412148475647,
+			"dateTime": "2026.12.03-07.58.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Hove to. This is how you stop to reef, rest or wait out a squall.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Jib released: 3.0 kn, step 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LearningContent",
+			"fullTestPath": "SailingSim.Drills.LearningContent",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.0082641243934631348,
+			"dateTime": "2026.12.03-07.58.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "6 briefings, 63 events, 77 tips, 94 questions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LearningEvents",
+			"fullTestPath": "SailingSim.Drills.LearningEvents",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.0082732513546943665,
+			"dateTime": "2026.12.03-07.58.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "cob-fast: Too fast for a pick-up. Ease both sheets and turn up into the wind to use the headwind as a brake. If you are not slowing, sail past and set up again.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReturnAndDock",
+			"fullTestPath": "SailingSim.Drills.ReturnAndDock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.031461622565984726,
+			"dateTime": "2026.12.03-07.58.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Docked gently. Well done.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SailATriangle",
+			"fullTestPath": "SailingSim.Drills.SailATriangle",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.15146608650684357,
+			"dateTime": "2026.12.03-07.58.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Triangle done in 4:36.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StartNotPinching",
+			"fullTestPath": "SailingSim.Drills.StartNotPinching",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.034468460828065872,
+			"dateTime": "2026.12.03-07.58.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 from TWA 80: lowest TWA 70 in the first 10 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 from TWA -80: lowest TWA 70 in the first 10 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 from TWA 120: lowest TWA 108 in the first 10 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish from TWA 80: lowest TWA 60 in the first 10 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish from TWA -80: lowest TWA 60 in the first 10 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish from TWA 120: lowest TWA 98 in the first 10 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SunfishLessons",
+			"fullTestPath": "SailingSim.Drills.SunfishLessons",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.58630150556564331,
+			"dateTime": "2026.12.03-07.58.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "FindBerth (Sunfish, wind from 180): 5 ms",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Wind from 180: Sunfish berth (-22.4, 97.5), hull 0.20 m clear of the dock, 5 lines, 6153 contact frames in a minute tied up, 1787 in 30 s cast off and luffing (net over 2 s at most 0.56 kn), grace still on, 0 counted, 1.6 m from the berth",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "FindBerth (Sunfish, wind from 0): 5 ms",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Wind from 0: Sunfish berth (-22.4, 97.5), hull 0.20 m clear of the dock, 5 lines, 6903 contact frames in a minute tied up, 41 in 30 s cast off and luffing (net over 2 s at most 0.02 kn), grace still on, 0 counted, 1.0 m from the berth",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "FindBerth (Sunfish, wind from 90): 5 ms",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Wind from 90: Sunfish berth (-22.4, 97.5), hull 0.20 m clear of the dock, 5 lines, 6883 contact frames in a minute tied up, 41 in 30 s cast off and luffing (net over 2 s at most 0.02 kn), grace still on, 0 counted, 0.8 m from the berth",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "FindBerth (Sunfish, wind from 270): 5 ms",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Wind from 270: Sunfish berth (-22.4, 97.5), hull 0.20 m clear of the dock, 5 lines, 6460 contact frames in a minute tied up, 2041 in 30 s cast off and luffing (net over 2 s at most 0.51 kn), grace still on, 0 counted, 1.3 m from the berth",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish triangle: Triangle done in 5:00.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish quick-stop: Recovered in 0:55. Get them aboard, on either side, and keep them warm.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish: triangle 301 s, quick-stop 55 s (the club-racer lessons' gold limits sit above these)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.58.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TipsSquareRig",
+			"fullTestPath": "SailingSim.Drills.TipsSquareRig",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.0084403343498706818,
+			"dateTime": "2026.12.03-07.58.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TipsTiedUp",
+			"fullTestPath": "SailingSim.Drills.TipsTiedUp",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"F5B1031F4945114A55F6C28CD620DEA3"
+			],
+			"duration": 0.008303377777338028,
+			"dateTime": "2026.12.03-07.58.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
