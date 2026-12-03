@@ -1,0 +1,44 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "74DAD6778E4AB392C1701EB6EE8C75F2",
+			"instanceName": "Bens-MacBook-Pro.local-43071",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-21.55.07",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.0080950409173965454,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "SunGlow",
+			"fullTestPath": "SailingSim.Visual.SunGlow",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"74DAD6778E4AB392C1701EB6EE8C75F2"
+			],
+			"duration": 0.0080950409173965454,
+			"dateTime": "2026.12.03-21.55.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

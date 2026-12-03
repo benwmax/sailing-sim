@@ -1,0 +1,70 @@
+#881 queued 19:02:23, after #880 581049dd (P880CDONE)
+#881 head 54156ff, merging main ce4566af5 start 21:50:34
+  built, warnings 0
+  make-content (MATERIALS_ONLY=build_water_v4) exit 1 21:51:57
+  M_WaterV4 unchanged by the rebuild
+  SailingSim.Visual.SunGlow (exit 1): 0 passed, 1 failed, 1 total 21:52:27
+Fail     SailingSim.Visual.SunGlow
+         ! Expected 'M_WaterV4 takes SunGlow (rebuild it: MATERIALS_ONLY=build_water_v4)' to be true.
+         ! Expected 'SunGlow is on by default' to be 1.000000, but it was 0.000000 and outside tolerance 0.000001.
+
+0 passed, 1 failed, 1 total
+#881 requeued 21:52:44: wt-code had no Tools/venv (now a link to the repo's)
+#881 head 54156ff, merging main ce4566af5 start 21:52:45
+  built, warnings 0
+  make-content (MATERIALS_ONLY=build_water_v4) exit 0 21:54:50
+    changed:  M Content/Materials/M_WaterV4.uasset
+    changed:  M Content/UI/T_Card_GalvestonBay.uasset
+    changed:  M Content/UI/T_Card_Marseille.uasset
+    changed:  M Content/UI/T_Card_RayHubbard.uasset
+    changed:  M Content/UI/T_Load_GalvestonBay_0.uasset
+    changed:  M Content/UI/T_Load_GalvestonBay_1.uasset
+    changed:  M Content/UI/T_Load_GalvestonBay_2.uasset
+    changed:  M Content/UI/T_Load_Marseille_0.uasset
+    changed:  M Content/UI/T_Load_Marseille_1.uasset
+    changed:  M Content/UI/T_Load_Marseille_2.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_0.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_1.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_10.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_11.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_2.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_3.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_4.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_5.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_6.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_7.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_8.uasset
+    changed:  M Content/UI/T_Load_RayHubbard_9.uasset
+    changed:  M Content/UI/T_Map_GalvestonBay.uasset
+    changed:  M Content/UI/T_Map_Marseille.uasset
+    changed:  M Content/UI/T_Map_RayHubbard.uasset
+    changed:  M Content/UI/T_MiniMap_GalvestonBay.uasset
+    changed:  M Content/UI/T_MiniMap_GulfPassage.uasset
+    changed:  M Content/UI/T_MiniMap_Marseille.uasset
+    changed:  M Content/UI/T_MiniMap_RayHubbard.uasset
+    changed:  M Content/UI/T_Title_GalvestonBay.uasset
+    changed:  M Content/UI/T_Title_Marseille.uasset
+    changed:  M Content/UI/T_Title_RayHubbard.uasset
+  committed M_WaterV4 only: 9e8cc3a12 on the merge of main (local branch mac-pr881, pushed by hand)
+  SailingSim.Visual.SunGlow (exit 0): 1 passed, 0 failed, 1 total 21:55:07
+  SailingSim.Visual (exit 0): 135 passed, 0 failed, 135 total 21:59:54
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 22:00:19
+  still gulf18-chase-sun
+  still gulf18-chase-sun-classic
+  still gulf18-chase-away
+  still gulf18-chase-away-classic
+  still gulf18-helm-sun
+  still gulf18-helm-sun-classic
+  still gulf18-helm-away
+  still gulf18-helm-away-classic
+  still gulf12-chase-south
+  still gulf12-chase-south-classic
+  still lake18-chase-sun
+  still lake18-chase-sun-classic
+  still gulf18-chase-sun-glow2
+  still gulf18-chase-sun-glow0.5
+gate --scope water --no-tests #881 9e8cc3a12 start 22:07:49
+  gate water exit 128 22:08:41
+[gate] the Mac lock is held by its owner (sun glow 881 session 6e6e3d2b)
+fatal: unable to access 'https://github.com/benwmax/sailing-sim.git/': Recv failure: Operation timed out
+  no bench CSV from this gate

@@ -1,0 +1,5 @@
+Leaf atlas: photo sprays, exposure x0.49 (drawn mean (35, 79, 25), photo (100, 129, 56))
+Leaf atlas: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/models/world/T_LeafAtlas.png 4096 px
+UI art textures: 31
+[2026.12.03-21.54.40:894][  0]LogPython: Materials built: 1 builders
+[2026.12.03-21.54.50:412][  0]LogPython: Lake map saved to /Game/Maps/Lake
