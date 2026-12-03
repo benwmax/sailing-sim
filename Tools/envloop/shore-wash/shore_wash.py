@@ -220,20 +220,27 @@ float swLap = 0.0;
 # the shore wash is on.
 WATER_LAP = """
 // Waves at the shore: the travelling foam (swLap, above: the cover) in place of the line that pulsed where it stood. It
-// is drawn as lace: a web of thin films where three octaves of the wash's value noise pass through their middle, cut
-// at a level the cover sets, so a little foam is threads and a lot is white water with holes, opaque where it is and
-// clear where it isn't. (Twice it was the cover times soft blobs of that noise: a grey film with dark holes, camouflage
-// on the water; the PC's and the Mac's stills, Dec 3.) Far off the web fades to the cover itself.
+// is drawn as lace, opaque where it is and clear where it isn't: the foam texture's own bubble films (T_FoamLace's R,
+// the whitecaps' lace: FX_HEX, in the wind's frame and drifting with it as theirs), at the caps' scale (3.2 m a tile:
+// cells a hand wide, for the first few metres) and four times that (cells half a metre wide with films that still show
+// from a boat's length off), cut at a level the cover sets: a little foam is a few threads, a lot is a net with white
+// knots. Only the cut is new; nothing is multiplied into a phase (sailing-feedback #30). While the waves are a lake's
+// wavelets the cut stops at a net, and reaches white water only as they near 0.4 m.
+// (What it has been, on the PC's and the Mac's stills, Dec 3: the cover times soft blobs of the wash's value noise, a
+// grey film with dark holes, camouflage on the water; then a web cut from that noise's ridges, which read as lace along
+// a beach's narrow line but as blotches with straight sides, the noise's 0.4 m lattice, on the bulkhead lot's wide
+// shelf, at any cut.) Far off the lace fades to the cover itself.
 float swLapDrawn = swLap;
 [branch] if (swLap > 0.004 && patFade < 1.0)
 {
-    float swWeb = 0.5 * (1.0 - abs(2.0 * WB_NOISE(wb1 * 1.1 + 13.7) - 1.0)) + 0.32 * (1.0 - abs(2.0 * WB_NOISE(wb2 + 5.3) - 1.0))
-        + 0.18 * (1.0 - abs(2.0 * WB_NOISE(wb3 * 0.8 - 9.1) - 1.0));
-    // The cut stops where the web is still threads (about a third white) while the waves are a lake's wavelets, and
-    // goes on to white water with holes only as they reach 0.4 m: at 0.18 m the PC's bulkhead lot (Dec 3, round 4) drew
-    // a row of solid white patches a metre wide, blobs where a lapping wavelet leaves lace.
-    float swCut = max(lerp(0.97, 0.3, swLap), lerp(0.70, 0.46, smoothstep(0.2, 0.4, ShoreWash.z)));
-    swLapDrawn = lerp(smoothstep(swCut - 0.07, swCut + 0.07, swWeb), swLap, patFade);
+    float2 fq = float2(dot(p.xy, wd), dot(p.xy, wn));
+    float2 fgx = float2(dot(fdx, wd), dot(fdx, wn)), fgy = float2(dot(fdy, wd), dot(fdy, wn));
+    float fDrift = 0.035 * WindP.z * 6.0;
+    float3 swFine, swCoarse;
+    FX_HEX(3.2, swFine);
+    FX_HEX(12.8, swCoarse);
+    float swCut = max(lerp(0.95, 0.0, swLap), lerp(0.30, 0.10, smoothstep(0.2, 0.4, ShoreWash.z)));
+    swLapDrawn = lerp(max(smoothstep(swCut - 0.06, swCut + 0.06, swFine.r), smoothstep(swCut - 0.06, swCut + 0.06, swCoarse.r)), swLap, patFade);
 }
 lap = lerp(lap, swLapDrawn, ShoreWash.w);
 """

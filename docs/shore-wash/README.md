@@ -61,7 +61,7 @@ The HLSL is one text, `Tools/envloop/shore-wash/shore_wash.py`, pasted into each
 
 | Where | What it draws |
 | --- | --- |
-| `M_WaterV4`, pixels | The wave train: crests are lines of equal travel time (the shore map's G), so they bend to the bed. Each wave leans forward as it shoals, grows by Green's law to 0.78 of the depth, breaks and runs in as a bore. Its foam is a narrow band of white water behind the bore's soft, wavering front (within three waves' travel of the line; it comes in with the wave height, full from 30 cm), and it reaches the waterline as the run-up starts. A wash lies at the water's edge in step with the run-up: full over the bank the water has climbed, gone a hand's depth out and within a metre or so of the waterline, and far off as wide as a pixel so the shore keeps a thin line that comes and goes. Both are a cover, drawn as lace: a web of thin films cut from the wash's value noise at a level the cover sets (threads when there is little, white water with holes when there is a lot). It replaces the foam line that pulsed where it stood. |
+| `M_WaterV4`, pixels | The wave train: crests are lines of equal travel time (the shore map's G), so they bend to the bed. Each wave leans forward as it shoals, grows by Green's law to 0.78 of the depth, breaks and runs in as a bore. Its foam is a narrow band of white water behind the bore's soft, wavering front (within three waves' travel of the line; it comes in with the wave height, full from 30 cm), and it reaches the waterline as the run-up starts. A wash lies at the water's edge in step with the run-up: full over the bank the water has climbed, gone a hand's depth out and within a metre or so of the waterline, and far off as wide as a pixel so the shore keeps a thin line that comes and goes. Both are a cover, drawn as lace: the foam texture's own bubble films (`T_FoamLace`'s R, the whitecaps' lace) at the caps' scale and at four times it, cut at a level the cover sets (a few threads when there is little, a net with white knots when there is a lot). It replaces the foam line that pulsed where it stood. |
 | `M_WaterV4`, vertices | The water itself climbs the bank and drains with each wave: on the land beside the water (within about two cells of it) the surface rises by the whole level (Stockdon's set-up and swash for a 1 in 10 bank, each wave its own size, fast in and slow out), so the real surface meets the real ground where the level is. Over water it rises by 0.4 of it, gone by the depth the waves break in: round a dock or a piling the water only breathes. |
 | `M_Ground` and `M_ShoreEdge` | What the water leaves: the band the last three waves wetted, drying from its top in 12 s; beads of bubbles along the water's edge; the lace a wave strands as it drains. No foam on a face steeper than about 40 degrees. The fixed wet band above stays at 45% as the damp ground. |
 
@@ -104,9 +104,12 @@ Choices that keep it out of trouble:
   white from side to side: the bulkhead lot on round 3's stills (`Inputs/pr876/pc-85dd5295/pair-bulkhead-05m`), a wide
   white band with dark holes. A slope taken from the map's differences would draw a second line at a shelf's outer lip.
   A dock's stamp (5 cm at its face) has no wash, only the bore's lace.
-- A lake's wavelets leave lace, never white water: the web's cut stops at about a third white under 0.2 m of wave
-  height and reaches white water with holes at 0.4 m. At 0.18 m the bulkhead lot's wash was a row of solid white
-  patches a metre wide (`Inputs/pr876/pc-02e73bef/`).
+- The lace is the whitecaps' own: `T_FoamLace`'s bubble films through the caps' hex tiling (`FX_HEX`), cut by the cover,
+  at 3.2 m a tile and at 12.8 m (cells half a metre wide whose films still show from a boat's length off). Rounds 3 to 5
+  cut a web from the wash's value noise instead: along a beach's narrow line it read as lace, but on the bulkhead lot's
+  wide shelf it was blotches with straight sides (the noise's 0.4 m lattice) at any cut
+  (`Inputs/pr876/pc-02e73bef/`, `pc-cf2c6d5c/`). A lake's wavelets leave a net, never white water: the cut stops there
+  under 0.2 m of wave height and reaches white water at 0.4 m.
 - Only the land within about two cells of the water rises. The map says 0 for all land, so the whole level would flood
   a hollow or a low lot anywhere inland with every wave.
 - Low (which draws `M_Water` and `M_Terrain`) and the garrigue's `M_Terrain` keep today's shore.
