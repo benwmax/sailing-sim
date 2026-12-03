@@ -696,8 +696,9 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 		M.bStraightMast = true;
 		// The hard top's helm hatch (saloon_lagoon42.json roof.helm_opening, x -2.8..-1.85, y -2.7..-1.95 to port; the roof's
 		// top 3.26 m): seated at 2.42 her helm's eye is at the roof's top, so the cockpit view looked into its lip. A helm
-		// there sits up tall with the head through the hatch: the eye at least 14 cm over the roof (docs/lagoon42-14).
-		M.HelmHatch = FBox(FVector(-280.0, -270.0, 0.0), FVector(-185.0, -195.0, 340.0));
+		// there stands at the wheel (the helm deck 2.0 m up) with the head through the hatch: the eye 3.55 m up, 29 cm over the
+		// roof. At 3.40 the hatch's near rim still filled the lower 40% of the PC's still (docs/lagoon42-14).
+		M.HelmHatch = FBox(FVector(-280.0, -270.0, 0.0), FVector(-185.0, -195.0, 355.0));
 		if (M.Hull && M.Mast && M.Boom && M.Rudder) return M;
 		M = FBoatModelMeshes();
 	}
