@@ -1,0 +1,25 @@
+Success  SailingSim.Coast.ChartSymbolsMatchNoaaChart
+Success  SailingSim.Coast.CurrentSetsTheBoat
+Success  SailingSim.Coast.CurrentTimesMatchNoaa
+Success  SailingSim.Coast.DepthsMatchChartSoundings
+Success  SailingSim.Coast.GalvestonSwell
+Success  SailingSim.Coast.GulfFront
+Success  SailingSim.Coast.KeptStaticFollowsTide
+Success  SailingSim.Coast.Landmarks
+Success  SailingSim.Coast.LightsFlashTheirCharacteristics
+Success  SailingSim.Coast.LongPassageStable
+Success  SailingSim.Coast.MarseilleCassis
+Success  SailingSim.Coast.MarseilleLights
+Success  SailingSim.Coast.MarseilleLoads
+Success  SailingSim.Coast.MarseilleMooredBoatsAfloat
+Success  SailingSim.Coast.MarseilleShoreAndSeams
+Success  SailingSim.Coast.MooredBoatsAfloat
+Success  SailingSim.Coast.MooredPowerClasses
+Success  SailingSim.Coast.Piers
+Success  SailingSim.Coast.PlottedFixesLandWithinTolerance
+Success  SailingSim.Coast.SunRisesAndSetsOnTime
+Success  SailingSim.Coast.TideStep
+Success  SailingSim.Coast.TideStepBatched
+Success  SailingSim.Coast.TideTimesMatchNoaa
+
+23 passed, 0 failed, 23 total

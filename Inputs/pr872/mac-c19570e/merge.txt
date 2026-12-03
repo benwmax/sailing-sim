@@ -1,0 +1,36 @@
+Updating dfe290200..c19570e01
+Fast-forward
+ CLAUDE.md                                         |   3 +
+ CREDITS.md                                        |   5 +-
+ Content/Career/career.json                        |  30 ++---
+ Content/Learning/drill-briefings.json             |  16 +--
+ Content/Learning/learning-tips.json               |   2 +-
+ Content/Learning/quiz-bank.json                   |  20 +--
+ Content/TerrainData/GulfPassage.json              |   2 +-
+ Content/TerrainData/RayHubbard.json               |   2 +-
+ Content/TerrainData/TexasCoast.json               |   2 +-
+ Inputs/drills/drill-briefings.json                |  16 +--
+ Inputs/drills/learning-tips.json                  |   2 +-
+ Inputs/drills/quiz-bank.json                      |  20 +--
+ Source/SailingPhysics/Private/BoatModel.cpp       |  21 +++
+ Source/SailingPhysics/Public/BoatModel.h          |   4 +
+ Source/SailingSim/Private/Chart.cpp               |  49 +++++++
+ Source/SailingSim/Private/Gallery.cpp             |   2 +-
+ Source/SailingSim/Private/SailboatPawn.cpp        |  15 ++-
+ Source/SailingSim/Private/SailingGameMode.cpp     |   2 +-
+ Source/SailingSim/Private/SailingHUD.cpp          |   2 +-
+ Source/SailingSim/Private/SailingSettings.cpp     |   5 +
+ Source/SailingSim/Private/TrafficManager.cpp      |   2 +-
+ Source/SailingSim/Private/UI/SailCatalog.cpp      |  10 +-
+ Source/SailingSim/Private/UI/SailComponents.cpp   |   6 +-
+ Source/SailingSim/Private/UI/SailFrontEnd.cpp     |   2 +-
+ Source/SailingSim/Private/UI/SailHud.cpp          |   2 +-
+ Source/SailingSim/Public/Chart.h                  |   8 ++
+ Source/SailingSimTests/Private/BoatNamesTests.cpp | 157 ++++++++++++++++++++++
+ Source/SailingSimTests/Private/GalleryTests.cpp   |   2 +-
+ Tools/coast/worlds/GulfPassage.json               |   2 +-
+ Tools/terrain/build_rayhubbard.py                 |  12 +-
+ docs/boat-names/README.md                         |  59 ++++++++
+ 31 files changed, 396 insertions(+), 86 deletions(-)
+ create mode 100644 Source/SailingSimTests/Private/BoatNamesTests.cpp
+ create mode 100644 docs/boat-names/README.md

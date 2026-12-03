@@ -1,0 +1,7 @@
+queued 02:52:20: after #871's tests
+#872 c19570e on main dfe290200 start 02:52:21
+built, warnings 0
+SailingSim.UI (exit 0): 49 passed, 0 failed, 49 total 02:53:17
+SailingSim.Career (exit 0): 15 passed, 0 failed, 15 total 02:53:33
+SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 02:53:55
+SailingSim.Coast (exit 0): 23 passed, 0 failed, 23 total 02:56:24

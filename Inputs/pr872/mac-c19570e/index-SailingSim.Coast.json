@@ -1,0 +1,1257 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Mac",
+			"instance": "3FD2F48AFC49C68784ACD193F2FC56E6",
+			"instanceName": "Mac-62360",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-02.56.24",
+	"succeeded": 19,
+	"succeededWithWarnings": 4,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 132.28288269042969,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "ChartSymbolsMatchNoaaChart",
+			"fullTestPath": "SailingSim.Coast.ChartSymbolsMatchNoaaChart",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.13061654567718506,
+			"dateTime": "2026.12.03-02.54.11",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file '../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/TerrainData/GalvestonBay.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "352 numbered lateral aids, 352 consistent",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CurrentSetsTheBoat",
+			"fullTestPath": "SailingSim.Coast.CurrentSetsTheBoat",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.063218295574188232,
+			"dateTime": "2026.12.03-02.54.11",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "After 2 min: 1.44 kn over the ground toward 295 T, log -0.04 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CurrentTimesMatchNoaa",
+			"fullTestPath": "SailingSim.Coast.CurrentTimesMatchNoaa",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.041826125234365463,
+			"dateTime": "2026.12.03-02.54.11",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Slack: 15 of 15 within 10 min (worst 4.1). Max flood/ebb: 17 of 17 within 20 min and 0.05 m/s (worst 117.0 min, 0.026 m/s)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DepthsMatchChartSoundings",
+			"fullTestPath": "SailingSim.Coast.DepthsMatchChartSoundings",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.12884083390235901,
+			"dateTime": "2026.12.03-02.54.11",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "6009 soundings: median error 0.00 m, 90th percentile 0.05 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GalvestonSwell",
+			"fullTestPath": "SailingSim.Coast.GalvestonSwell",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 2.593641996383667,
+			"dateTime": "2026.12.03-02.54.11",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file '../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/TerrainData/GalvestonBay.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "1 km off the Seawall: mask 1.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Pleasure Pier end: mask 1.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "between the jetty heads: mask 1.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bolivar Roads: mask 0.29",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Texas City Dike: mask 0.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Clear Lake: mask 0.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Mask built in 50 ms",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Close-hauled: Clear Lake 5.96 kn without the ocean, 5.96 with; off the Seawall 5.96 without, 5.82 with",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.14"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GulfFront",
+			"fullTestPath": "SailingSim.Coast.GulfFront",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0084818340837955475,
+			"dateTime": "2026.12.03-02.54.14",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Grid north -39240 to 8910 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Seawall 10959 m, longest jetty 5981 m, 32 Gulf groins; jetty ends 0 m and 0 m from Lights 6A and 5A",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.14"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KeptStaticFollowsTide",
+			"fullTestPath": "SailingSim.Coast.KeptStaticFollowsTide",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.010019082576036453,
+			"dateTime": "2026.12.03-02.54.14",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Landmarks",
+			"fullTestPath": "SailingSim.Coast.Landmarks",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.008188832551240921,
+			"dateTime": "2026.12.03-02.54.14",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "186 of 348 landmarks drawn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.14"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LightsFlashTheirCharacteristics",
+			"fullTestPath": "SailingSim.Coast.LightsFlashTheirCharacteristics",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0083382502198219299,
+			"dateTime": "2026.12.03-02.54.14",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "266 lit aids, 266 with a consistent rhythm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.14"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LongPassageStable",
+			"fullTestPath": "SailingSim.Coast.LongPassageStable",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 128.99143981933594,
+			"dateTime": "2026.12.03-02.54.14",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file '../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/TerrainData/GulfPassage.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.14"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.17"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.17"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.27"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.27"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.37"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.37"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.47"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.47"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.57"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.54.57"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.07"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.07"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.17"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.17"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.27"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.27"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.37"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.37"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.47"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.47"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.57"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.55.57"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.07"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.07"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.17"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.17"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "90 minutes: 7.3 nm by the log, waypoint 2 of 6 reached, max heel 27 deg, aground 0 samples, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 27,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MarseilleCassis",
+			"fullTestPath": "SailingSim.Coast.MarseilleCassis",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.053390666842460632,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file '../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/TerrainData/Marseille.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Cassis, Port de Cassis at -9130, 14210: 3.5 m of water",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Moored: Cassis 75, La Ciotat 333, Port-Miou 23",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Passage: 7 waypoints, 17.6 nm, shallowest 5.1 m (Vieux-Port entrance to Off the Pharo)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MarseilleLights",
+			"fullTestPath": "SailingSim.Coast.MarseilleLights",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0081308744847774506,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Ile de Planier: Fl W 5s 223ft 23M",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Chateau d'If: Fl(2) W 6s 89ft 11M",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Pointe de la Desirade: Fl G 4s 43ft 7M",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sourdaras: Q(9) W 15s 46ft 7M",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "73 aids, 54 lit, 15 lateral",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MarseilleLoads",
+			"fullTestPath": "SailingSim.Coast.MarseilleLoads",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0082394592463970184,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "home_slip: Vieux-Port, Quai de Rive Neuve, 6.0 m of water",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "anchorage: Frioul anchorage, off Port du Frioul, 14.1 m of water",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "gale: Offshore, past Planier (gale), 90.5 m of water",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MarseilleMooredBoatsAfloat",
+			"fullTestPath": "SailingSim.Coast.MarseilleMooredBoatsAfloat",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0082952901721000671,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "3822 moored boats: 1867 in the Vieux-Port, 771 at Frioul",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MarseilleShoreAndSeams",
+			"fullTestPath": "SailingSim.Coast.MarseilleShoreAndSeams",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.11953058838844299,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Fort Saint-Jean: the water's edge 1.4 m from the OSM coastline",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Chateau d'If: the water's edge 3.6 m from the OSM coastline",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Cap Croisette: the water's edge 0.9 m from the OSM coastline",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Cassis, Pointe des Lombards: the water's edge 0.4 m from the OSM coastline",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "La Ciotat, Bec de l'Aigle: the water's edge 4.1 m from the OSM coastline",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Open water: 2187068 neighbour pairs, largest step 13.5 m, 30 over 5 m; deepest 122 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MooredBoatsAfloat",
+			"fullTestPath": "SailingSim.Coast.MooredBoatsAfloat",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0082281231880187988,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "1163 moored boats, 1039 in marinas, 214 south of the old grid edge",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MooredPowerClasses",
+			"fullTestPath": "SailingSim.Coast.MooredPowerClasses",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0087142921984195709,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "490 power boats: runabout 56, express 133, trawler 17, sportfisher 116, motor yacht 168; 470 within 25% of their length",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Piers",
+			"fullTestPath": "SailingSim.Coast.Piers",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0083220824599266052,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PlottedFixesLandWithinTolerance",
+			"fullTestPath": "SailingSim.Coast.PlottedFixesLandWithinTolerance",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0082036256790161133,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst fix error: 21 m with bearings read to the degree, 134 m with +-2 degree compass error",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SunRisesAndSetsOnTime",
+			"fullTestPath": "SailingSim.Coast.SunRisesAndSetsOnTime",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0082417093217372894,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "12 Aug: sunrise 06:45, sunset 20:03 CDT",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "12 Oct: solar noon 13:05 CDT, sun 53.6 deg high",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.23"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TideStep",
+			"fullTestPath": "SailingSim.Coast.TideStep",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.0081706270575523376,
+			"dateTime": "2026.12.03-02.56.23",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TideStepBatched",
+			"fullTestPath": "SailingSim.Coast.TideStepBatched",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.009053792804479599,
+			"dateTime": "2026.12.03-02.56.24",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TideTimesMatchNoaa",
+			"fullTestPath": "SailingSim.Coast.TideTimesMatchNoaa",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3FD2F48AFC49C68784ACD193F2FC56E6"
+			],
+			"duration": 0.041760127991437912,
+			"dateTime": "2026.12.03-02.56.24",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "8771450: 42 of 42 highs and lows matched; worst 6.0 min (well-defined turns), worst height 0.5 cm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.24"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "8771013: 36 of 36 highs and lows matched; worst 5.5 min (well-defined turns), worst height 0.5 cm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.56.24"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
