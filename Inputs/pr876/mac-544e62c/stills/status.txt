@@ -1,0 +1,19 @@
+queued 12:07:58: after round 2 (P876R2DONE)
+#876 round 6 544e62c on main b5d94fea5 built, warnings 0 12:08:47
+  materials rebuilt LOCALLY (not committed): exits 0 0 0 12:09:29
+wash-bulkhead-05m: ok
+wash-bulkhead-05m-classic: ok
+wash-beach-05m: ok
+wash-beach-05m-classic: ok
+wash-beach-along: ok
+wash-beach-along-classic: ok
+wash-beach-blow: ok
+wash-beach-blow-classic: ok
+wash-dock-05m: ok
+wash-dock-05m-classic: ok
+wash-slip: ok
+  wash-slip uncooked: 51.3 fps, p99 21.34 ms
+wash-slip-classic: ok
+  wash-slip-classic uncooked: 51.4 fps, p99 20.98 ms
+  stills: 12 png; shore-wash lines: 58 12:15:25
+  pushed Inputs/pr876/mac-544e62c (3e1d91fedec3c1ec6b5f93560b8943ace7a13814)
