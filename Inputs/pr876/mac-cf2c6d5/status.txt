@@ -1,0 +1,38 @@
+queued 10:05:35: after the #869 gates (P869DDONE)
+#876 round 2 cf2c6d5 on main b5d94fea5 built, warnings 0 11:45:52
+  materials rebuilt LOCALLY (not committed): exits 0 0 0 11:46:24
+  SailingSim.Visual.Shore (exit 0): 2 passed, 0 failed, 2 total 11:46:41
+  SailingSim.Visual.WaveMatch (exit 0): 1 passed, 0 failed, 1 total 11:46:57
+  SailingSim.Lake (exit 0): 20 passed, 0 failed, 20 total 11:48:18
+  SailingSim.Visual.GroundDress (exit 0): 1 passed, 0 failed, 1 total 11:48:33
+wash-beach-05m: ok
+wash-beach-05m-classic: ok
+wash-beach-15m: ok
+wash-beach-15m-classic: ok
+wash-clay-05m: ok
+wash-clay-05m-classic: ok
+wash-clay-15m: ok
+wash-clay-15m-classic: ok
+wash-bulkhead-05m: ok
+wash-bulkhead-05m-classic: ok
+wash-dock-05m: ok
+wash-dock-05m-classic: ok
+wash-dock-15m: ok
+wash-dock-15m-classic: ok
+wash-breakwater-05m: ok
+wash-breakwater-05m-classic: ok
+wash-beach-along: ok
+wash-beach-along-classic: ok
+wash-beach-calm: ok
+wash-beach-calm-classic: ok
+wash-beach-blow: ok
+wash-beach-blow-classic: ok
+wash-clay-blow: ok
+wash-clay-blow-classic: ok
+wash-beach-lee: ok
+wash-slip: ok
+  wash-slip uncooked: 50.9 fps, p99 21.13 ms
+wash-slip-classic: ok
+  wash-slip-classic uncooked: 51.5 fps, p99 21.04 ms
+  stills: 27 png; shore-wash lines: 118 12:01:20
+  recording: 60 frames: sheet and gif
