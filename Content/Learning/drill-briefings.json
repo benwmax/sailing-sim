@@ -16,7 +16,7 @@
       "asa_skill": "Leaving the dock under sail",
       "goal": "Get from the slip to open water without touching the dock or another boat.",
       "why_it_matters": "Most bumps and scrapes happen in the first and last hundred metres of a sail, at slow speed with little steering.",
-      "setup": "Your boat starts tied up at Rush Creek with the main ready to hoist. The wind arrow shows where the breeze is coming from.",
+      "setup": "Your boat starts tied up at the club with the main ready to hoist. The wind arrow shows where the breeze is coming from.",
       "commands": [
         {
           "call": "Ready to cast off?",
@@ -80,7 +80,7 @@
       "dinghy": {
         "goal": "Get the dinghy away from the dock to open water on your own, without touching the dock or another boat.",
         "why_it_matters": "Alone in a dinghy you steer, trim and fend off with the same two hands. A plan made before you cast off is what keeps the first hundred metres calm.",
-        "setup": "The Sunfish starts tied at the dinghy dock at Rush Creek with her sail up and luffing and the sheet loose. The wind arrow shows where the breeze is coming from.",
+        "setup": "The dinghy starts tied at the club's dinghy dock with her sail up and luffing and the sheet loose. The wind arrow shows where the breeze is coming from.",
         "commands": [
           {
             "call": "Casting off",
@@ -141,7 +141,7 @@
       "name": "Sail a triangle",
       "asa_skill": "Points of sail, tacking and jibing around a course",
       "goal": "Beat to a windward mark, reach to a wing mark, and reach back to the start, sailing each leg on the right point of sail.",
-      "why_it_matters": "A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what the ASA 101 on-water check looks for.",
+      "why_it_matters": "A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.",
       "setup": "Three marks are laid relative to the wind: the windward mark straight upwind, the wing mark out to one side, and the start mark where you are now.",
       "commands": [
         {
@@ -376,7 +376,7 @@
         },
         {
           "sim_text": "Sail away on a beam reach, about five boat lengths",
-          "coach": "A beam reach gives you room to set up without going too far. About five J/22 lengths is roughly 35 metres."
+          "coach": "A beam reach gives you room to set up without going too far. About five keelboat lengths is roughly 35 metres."
         },
         {
           "sim_text": "Tack, then bear away to a broad reach back toward them",
@@ -536,7 +536,7 @@
       "asa_skill": "Approaching and docking under sail",
       "goal": "Bring the boat alongside the dock at under 1 knot and get the lines on.",
       "why_it_matters": "A keelboat carries its speed a long way, and the only brakes you have under sail are luffing and turning into the wind. Docking is planning, not reflexes.",
-      "setup": "You start out on the lake with a berth picked at Rush Creek.",
+      "setup": "You start out on the lake with a berth picked at the club.",
       "commands": [
         {
           "call": "Fenders out, lines ready",
@@ -556,7 +556,7 @@
         },
         {
           "sim_text": "Luff the sails to slow down well before the dock",
-          "coach": "Start luffing several boat lengths out. The J/22 weighs over 800 kg and keeps gliding. If you are too fast, turn away and go around."
+          "coach": "Start luffing several boat lengths out. The keelboat weighs over 800 kg and keeps gliding. If you are too fast, turn away and go around."
         },
         {
           "sim_text": "Come alongside under 1 knot and get the lines on (T)",
@@ -596,7 +596,7 @@
       "dinghy": {
         "goal": "Bring the dinghy alongside the dock at under 1 knot and get the line on.",
         "why_it_matters": "A dinghy is light and stops quickly once the sail luffs, but it also blows around quickly. Docking alone is about arriving slow and heading into the wind.",
-        "setup": "You start out on the lake with the dinghy dock at Rush Creek to come back to.",
+        "setup": "You start out on the lake with the club's dinghy dock to come back to.",
         "commands": [
           {
             "call": "Sheet free",
@@ -611,7 +611,7 @@
           },
           {
             "sim_text": "Let the sheet go to slow down well before the dock",
-            "coach": "Let the sheet run a few boat lengths out. A Sunfish is light and stops in a length or two once the sail luffs; if you are still fast, turn away and go around."
+            "coach": "Let the sheet run a few boat lengths out. A small dinghy is light and stops in a length or two once the sail luffs; if you are still fast, turn away and go around."
           },
           {
             "sim_text": "Come alongside under 1 knot and get the line on (T)",

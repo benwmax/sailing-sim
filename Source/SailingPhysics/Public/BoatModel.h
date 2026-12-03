@@ -64,7 +64,11 @@ namespace Sailing
 		Count
 	};
 
+	/** The boat's code name ("J/22", "Hobie 16"): logs, dev arguments (-SailingBoat=), file lookups and reference checks. */
 	SAILINGPHYSICS_API const char* BoatTypeName(EBoatType Type);
+	/** The name a player sees ("Club Keelboat 22"): invented, plain names, never a real class or maker (docs/boat-names/).
+	 *  Menus, the HUD, race entries, the logbook and status lines use this; code, saves and dev args keep BoatTypeName. */
+	SAILINGPHYSICS_API const char* BoatDisplayName(EBoatType Type);
 
 	/** A square-rigged ship (the frigate): her sails are yards and braces, not sheets (ShipSailPlans.h, ShipHandling.h).
 	 *  Per-type crew and visual code that assumes a fore-and-aft rig skips her until it learns hers. */

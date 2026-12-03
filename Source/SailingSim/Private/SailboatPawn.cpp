@@ -1,4 +1,5 @@
 #include "SailboatPawn.h"
+#include "Chart.h"
 #include "CourseMarks.h"
 #include "SailingAngles.h"
 #include "Algo/AnyOf.h"
@@ -1836,13 +1837,13 @@ bool ASailboatPawn::TakeBearing()
 	{
 		// By day, aids are seen to a few miles; at night only the lights, out to their range.
 		const double Range = bDark ? (N.bLit ? (N.Light.RangeNm > 0.0 ? N.Light.RangeNm : 3.0) * SailingNav::MetersPerNauticalMile : 0.0) : 3.0 * SailingNav::MetersPerNauticalMile;
-		Consider(N.Name.IsEmpty() ? FString(TEXT("Aid")) : N.Name, FVector2D(N.X, N.Y), Range);
+		Consider(N.Name.IsEmpty() ? FString(TEXT("Aid")) : SailingChart::PlaceName(N.Name), FVector2D(N.X, N.Y), Range);
 	}
 	if (!bDark)
 	{
 		for (const FLandmark& L : Lake.Landmarks)
 		{
-			Consider(L.Name.IsEmpty() ? FString(TEXT("Landmark")) : L.Name, FVector2D(L.X, L.Y), (L.bConspicuous ? 8.0 : 4.0) * SailingNav::MetersPerNauticalMile);
+			Consider(L.Name.IsEmpty() ? FString(TEXT("Landmark")) : SailingChart::PlaceName(L.Name), FVector2D(L.X, L.Y), (L.bConspicuous ? 8.0 : 4.0) * SailingNav::MetersPerNauticalMile);
 		}
 	}
 	if (BestName.IsEmpty())
@@ -3348,8 +3349,8 @@ void ASailboatPawn::UpdateLogbook(float DeltaSeconds)
 		bLogStarted = true;
 		FLaunchSpot Spot;
 		const FString From = GM->GetLaunchSpot(Spot) ? Spot.Name : FString(TEXT("open water"));
-		Logbook.Begin(ASailingGameMode::WorldDisplayName(USailingSettings::Get()->World), UTF8_TO_TCHAR(Boat.GetConfig().Name), GM->GetUnixTime(), GM->GetUtcOffsetHours());
-		Logbook.Add(MakeLogEntry(TEXT("Event"), FString::Printf(TEXT("Underway from %s in the %hs; %s"), *From, Boat.GetConfig().Name,
+		Logbook.Begin(ASailingGameMode::WorldDisplayName(USailingSettings::Get()->World), UTF8_TO_TCHAR(BoatDisplayName(Boat.GetConfig().Type)), GM->GetUnixTime(), GM->GetUtcOffsetHours());
+		Logbook.Add(MakeLogEntry(TEXT("Event"), FString::Printf(TEXT("Underway from %s in the %hs; %s"), *From, BoatDisplayName(Boat.GetConfig().Type),
 			*FString(WeatherPresetName(GM->GetWeather().GetPreset())).ToLower())));
 		// Watches on the half hour of the local clock.
 		NextWatchUnix = FMath::CeilToDouble(GM->GetUnixTime() / 1800.0) * 1800.0;
@@ -4866,7 +4867,7 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		const FBoatConfig& C = Boat.GetConfig();
 		if (!C.HasSpinnaker())
 		{
-			StatusMessage = FString::Printf(TEXT("The %hs carries no spinnaker"), C.Name);
+			StatusMessage = FString::Printf(TEXT("The %hs carries no spinnaker"), BoatDisplayName(C.Type));
 		}
 		else
 		{
@@ -4881,7 +4882,7 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	{
 		const int32 Max = int32(Boat.GetConfig().ReefLuffFraction.size());
 		Controls.Reef = Max == 0 ? 0 : (Controls.Reef + 1) % (Max + 1);
-		StatusMessage = Max == 0 ? FString::Printf(TEXT("The %hs has no reef points"), Boat.GetConfig().Name)
+		StatusMessage = Max == 0 ? FString::Printf(TEXT("The %hs has no reef points"), BoatDisplayName(Boat.GetConfig().Type))
 			: (Controls.Reef == 0 ? FString(TEXT("Reefs shaken out: full main")) : FString::Printf(TEXT("Reef %d in"), Controls.Reef));
 		StatusUntil = Boat.GetState().Time + 3.0;
 	}
@@ -4999,7 +5000,7 @@ TArray<TPair<FString, FString>> ASailboatPawn::GetMenuRows() const
 	auto OnOff = [](bool b) { return FString(b ? TEXT("On") : TEXT("Off")); };
 	TArray<TPair<FString, FString>> Rows;
 	Rows.Add({ TEXT("Sailing area (restarts)"), FString(ASailingGameMode::WorldDisplayName(S->World)) });
-	Rows.Add({ TEXT("Boat"), FString(BoatTypeName(EBoatType(FMath::Clamp(S->BoatType, 0, int32(EBoatType::Count) - 1)))) });
+	Rows.Add({ TEXT("Boat"), FString(BoatDisplayName(EBoatType(FMath::Clamp(S->BoatType, 0, int32(EBoatType::Count) - 1)))) });
 	Rows.Add({ TEXT("Drill (Left/Right starts it)"), FString(DrillName(MenuDrill)) });
 	FString RaceState = TEXT("None (Right starts one)");
 	if (const ATrafficManager* TM = ATrafficManager::Find(GetWorld()))
