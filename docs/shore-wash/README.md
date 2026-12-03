@@ -61,43 +61,52 @@ The HLSL is one text, `Tools/envloop/shore-wash/shore_wash.py`, pasted into each
 
 | Where | What it draws |
 | --- | --- |
-| `M_WaterV4`, pixels | The wave train: crests are lines of equal travel time (the shore map's G), so they bend to the bed. Each wave leans forward as it shoals, grows by Green's law to 0.78 of the depth, breaks and runs in as a bore that dies at the waterline. Its foam rides the broken crests (within three waves' travel of the line; it comes in with the wave height, full from 35 cm), and a thin wash lies at the waterline in step with the run-up. It replaces the foam line that pulsed where it stood. |
-| `M_WaterV4`, vertices | The waterline itself rises and falls with each wave (0.4 of the level on a 1 in 10 bank), so the real water meets the sheet. |
-| `M_Ground` and `M_ShoreEdge` | The sheet of water each wave sends up the bank (Stockdon's set-up and swash for a 1 in 10 bank, each wave its own size, fast in and slow out), a thin foam line at the edge of the water running in and a little lace behind it, and the band the last three waves wetted, drying from its top in 12 s. On a face steeper than about 40 degrees there is no sheet: the water only rises and falls. The fixed wet band above stays at 45% as the damp ground. |
+| `M_WaterV4`, pixels | The wave train: crests are lines of equal travel time (the shore map's G), so they bend to the bed. Each wave leans forward as it shoals, grows by Green's law to 0.78 of the depth, breaks and runs in as a bore. Its foam is the bore's front with lace thinning behind it (within three waves' travel of the line; it comes in with the wave height, full from 30 cm), and it reaches the waterline as the run-up starts. A patchy wash lies at the water's edge in step with the run-up: full over the bank the water has climbed, gone a hand's depth out. It replaces the foam line that pulsed where it stood. |
+| `M_WaterV4`, vertices | The water itself climbs the bank and drains with each wave: on land the surface rises by the whole level (Stockdon's set-up and swash for a 1 in 10 bank, each wave its own size, fast in and slow out), so the real surface meets the real ground where the level is. Over water it rises by 0.4 of it, gone by the depth the waves break in: round a dock or a piling the water only breathes. |
+| `M_Ground` and `M_ShoreEdge` | What the water leaves: the band the last three waves wetted, drying from its top in 12 s; beads of bubbles along the water's edge; the lace a wave strands as it drains. No foam on a face steeper than about 40 degrees. The fixed wet band above stays at 45% as the damp ground. |
 
-Why the pixels and the banks draw it: the water mesh is half a metre to eight metres a vertex, too coarse for a wave
-train two to four metres long or a sheet a metre wide.
+Why the pixels draw the train: the water mesh is half a metre to eight metres a vertex, too coarse for a wave train two
+to four metres long. The run-up is the mesh's own: near the camera its vertices are half a metre apart; far off, where
+they are metres apart, the rise is a blend between a vertex on land and one in the lake, and the bank's wet band and
+beads (drawn per pixel at the true level) carry the edge.
 
 Choices that keep it out of trouble:
 
 - Along the shore each wave arrives a little early or late and each has its own size. Both are smooth sines on a 64 m
   tile, not hashed noise: the water and the bank are different materials and must read the same number at the same
-  place (a hash that differs by one bit would tear the sheet from its wave).
+  place (a hash that differs by one bit would tear the wet band from its wave).
 - The wave sizes repeat every 1,024 waves, and the clock wraps there, so nothing jumps (about every 40 minutes, unseen).
 - Before a pixel is too big for the wave, the train fades to flat water and its foam to the foam's mean; the foam's lace
   is the wash's soft bubble noise, not the foam texture (sailing-feedback #30's herringbone).
-- A wet sheet keeps its gloss only on near-flat ground (feedback #29's cream glow on sloping wet banks).
-- The sheet's level is one number along a shore (the run-up on a 1 in 10 bank, as the water's own rise), not each
-  pixel's. The first stills (PC, Dec 3, `Inputs/pr876/pc-1befda3/`) had it follow the pixel's slope: a lidar bank's slope
-  changes by the metre, the level with it, and the sheet broke into white and brown blocks. The cost: on a mud flat the
-  same level reaches further than a real bore would (`FShoreWash` holds a flat's swash to a bore's reach; the banks
-  can't until they can read a smooth slope, from the shore map or a vertex).
-- The sheet is wet sand a little darker than the wet band (0.54 of dry), its foam a line a few centimetres wide at
-  the moving edge. Lace at a third over a sheet 0.4 as dark as the sand read as camouflage (the same stills).
+- The wet band keeps its gloss only on near-flat ground (feedback #29's cream glow on sloping wet banks).
+- The level is one number along a shore (the run-up on a 1 in 10 bank), not each pixel's. The first stills (PC, Dec 3,
+  `Inputs/pr876/pc-1befda3/`) had it follow the pixel's slope: a lidar bank's slope changes by the metre, the level with
+  it, and the run-up broke into white and brown blocks. The cost: on a mud flat the same level reaches further than a
+  real bore would (`FShoreWash` holds a flat's swash to a bore's reach; the banks can't until they can read a smooth
+  slope, from the shore map or a vertex).
+- The water that runs up the bank is the water: the surface's own rise, not ground drawn as a sheet. The first two cuts
+  drew the sheet in the banks' materials (tinted ground under a foam line, the surface rising 0.4 of the way to meet
+  it). On the game's stills (`Inputs/pr876/pc-05b654f4/`, `Inputs/pr876/mac-05b654f/`) the lace over it read as
+  camouflage, then, thinned to a line, as a grey kerb laid along the waterline, the same width everywhere, beside a flat
+  grey film on the water.
+- The shore's foam is patches with gaps (the bubble noise opened up), on one tone of its own: at 0.45 of itself
+  everywhere it was a film, and a whitecap's tone (1 inside its mask, 0.5 beside it) cut that film into hard-edged ovals
+  at 20 kn. The wash keeps within a hand's depth of the edge (it reached 0.3 m of depth: a metre and more of film).
 - Low (which draws `M_Water` and `M_Terrain`) and the garrigue's `M_Terrain` keep today's shore.
 
 Off switch: `-SailingClassicShore` (the parameter's w is 0: the pulsing foam line and the fixed wet band, as before).
 It is also off with `-SailingClassicWater`. `-SailingDebugShore` logs the wave clock, period and height the shore is
 drawn with ("Shore wash: ..."), to read a still against: on a lee shore the sea at the boat is small and so is the wash.
 
-Not chosen yet, to judge on the stills: how white the surf foam is on an ordinary day, the sheet's darkness and gloss,
-and how the trains look round the docks (a dock's stamp in the shore map reads as a shallow, so waves turn toward it and
+Not chosen yet, to judge on the stills: how white the foam is on an ordinary day, how far the water's rise reads from a
+boat's distance (the mesh is coarse there), and how the trains look round the docks (a dock's stamp in the shore map reads as a shallow, so waves turn toward it and
 lap against it, as the old foam line did).
 
 Checks without the engine (`python3 -I Tools/envloop/shore-wash/check_shore_wash.py`): the shader text, run on numpy by
 `Tools/texloop/dock/hlsl_np.py`, gives `FShoreWash`'s numbers on eight reference rows to 5e-7 (the rows are in
-`SailingSim.Visual.ShoreWash` too); the sheet is only where the ground is under the water's level; crests travel toward
-the bank and the slope's sign is right; nothing is drawn with the wash off, with no waves or in deep water. The four
+`SailingSim.Visual.ShoreWash` too); the wet band is only where a wave has been and the banks' foam keeps to the water's
+edge; crests and the bore's foam front travel toward the bank, the front reaches the waterline as the run-up starts and
+the slope's sign is right; nothing is drawn with the wash off, with no waves or in deep water. The four
 Custom node bodies (`V4_WPO`, `V4_SHADE`, `M_Ground`, `M_ShoreEdge`) were also compiled as functions with Slang's HLSL
 front end in the cloud: a syntax and type check only. Not run here: Unreal's own shader compile, the build, the automation
 tests, any frame in the game.

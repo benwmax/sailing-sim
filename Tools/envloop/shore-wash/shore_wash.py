@@ -5,14 +5,15 @@ w on) drives three things that have to agree, so their code is one text pasted i
 
   M_WaterV4's pixels   the wave train that travels to the bank along the shore map's travel time (ShoreWash.h,
                        FShoreTravel), its foam, and the thin foam at the waterline            WATER_PIXEL, WATER_LAP
-  M_WaterV4's vertices the waterline's own small rise and fall                                 WATER_VERTEX
-  the banks            the sheet of water that runs up and drains, its foam edge and the wet band it leaves behind:
-                       M_Ground (Tools/envloop/ground/ground_hlsl.py) and M_ShoreEdge (scripts/import_shore_edges.py)   bank()
+  M_WaterV4's vertices the water itself climbing the bank and draining with each wave              WATER_VERTEX
+  the banks            what the water leaves: the wet band, the line of bubbles at its edge and the lace stranded
+                       above it: M_Ground (Tools/envloop/ground/ground_hlsl.py) and M_ShoreEdge
+                       (scripts/import_shore_edges.py)                                              bank()
 
 The maths mirrors Sailing::FShoreWash (Source/SailingPhysics/Public/ShoreWash.h): keep them in step.
 SailingSim.Visual.ShoreWash holds the C++; check_shore_wash.py runs this text on numpy against the same numbers.
 
-PHASE, LEVEL, BREATH, WET_TOP and BANK_CORE keep to the HLSL subset Tools/texloop/dock/hlsl_np.py runs (declarations,
+PHASE, LEVEL, WET_TOP and BANK_CORE keep to the HLSL subset Tools/texloop/dock/hlsl_np.py runs (declarations,
 .x .y .z swizzles, one top-level ternary, no macros, no branches), so check_shore_wash.py runs the shader's own text. A
 caller wraps them in its own [branch]. Every name starts with sw.
 """
@@ -53,15 +54,6 @@ float swStroke = swFr < 0.3 ? sin(swFr * 5.2359878) : pow(saturate(cos((swFr - 0
 float swZ = swSet + swSwing * (0.5 * swS0 * swStroke - 0.12);
 """.replace("{LAG}", "%.2f" % LAG)
 
-# What the water surface itself does at the bank (M_WaterV4's vertices): 0.4 of the level on a 1 in 10 bank. A wall or
-# a steep face sees only this (no sheet climbs a bulkhead).
-# Needs: LEVEL. Gives: swBreath (m).
-BREATH = """
-float swSet1 = 0.035 * sqrt(swHL);
-float swSwing1 = min(0.0981326 * sqrt(swHL), 0.06 * swTp * sqrt(9.81 * swH));
-float swBreath = 0.4 * (swSet1 + swSwing1 * (0.5 * swS0 * swStroke - 0.12));
-"""
-
 # How high the bank is still wet: the highest of this wave so far and the tops of the two before it, each falling as it
 # dries (FShoreWash::WetTop).
 # Needs: LEVEL. Gives: swTop (m).
@@ -74,33 +66,34 @@ float swTop = max(max(swNow, swZ), max(swSet + swSwing * (0.5 * swS1 - 0.12) - s
 # The bank. Needs: float2 swXY; float swClock, swTp, swH, swOn (0..1); and the caller's names:
 #   {HEIGHT} metres above the calm water, {NZ} the surface normal's up component, {COL} float3 base colour and {ROUGH}
 #   roughness (both changed in place), {LACE} 0..1 patchy noise a decimetre across, {RAG} 0..1 noise half a metre across.
+# Gives: swWet (the wet band, 0..1) and swFoam (0..1).
 BANK_CORE = PHASE + """
 float swNz = max({NZ}, 0.05);
 // The level comes from one nominal slope (FShoreWash::BreathSlope, as the water's own rise does), not the pixel's. A lidar
-// bank's slope changes by the metre, and a level that followed it broke the sheet into patches (the PC's stills, Dec 3).
+// bank's slope changes by the metre, and a level that followed it broke the band into patches (the PC's stills, Dec 3).
 float swBeta = 0.1;
-""" + LEVEL + BREATH + WET_TOP + """
-// A sheet runs up ground; on a face steeper than about 40 degrees the water only rises and falls.
-float swGround = smoothstep(0.6, 0.85, swNz);
-float swLevel = lerp(swBreath, swZ, swGround);
-float swWetTop = lerp(swBreath, swTop, swGround);
-float swHh = {HEIGHT} + 0.10 * swSwing * ({RAG} - 0.5);
+""" + LEVEL + WET_TOP + """
+// The water itself climbs the bank (M_WaterV4's vertices rise by this level on land: WATER_VERTEX), so the bank draws
+// only what the water leaves. (The first two cuts drew the sheet here, as tinted ground under a foam line: on the Mac's
+// stills, Dec 3, it read as a grey kerb laid along the waterline, the same width everywhere.)
+// The wet band: up to the highest of the last waves, its top ragged along the shore.
 float swIn = step(-0.01, {HEIGHT}) * swOn;
-float swSheet = smoothstep(0.0, 0.004 + 0.03 * swSwing, swLevel - swHh) * swIn;
-float swWet = smoothstep(0.0, 0.02 + 0.08 * swR2, swWetTop - swHh) * swIn * (1.0 - swSheet);
+float swHw = {HEIGHT} + 0.35 * swR2 * ({RAG} - 0.5);
+float swWet = smoothstep(0.0, 0.02 + 0.08 * swR2, swTop - swHw) * swIn;
 // (Feedback #29: only near-flat ground keeps a wet gloss; a sloping wet face mirrored the sky as a cream glow.)
 float swFlat = smoothstep(0.88, 0.97, swNz);
 {COL} = lerp({COL}, {COL} * 0.62, swWet);
 {ROUGH} = lerp({ROUGH}, lerp(0.58, 0.42, swFlat), swWet);
-{COL} = lerp({COL}, {COL} * float3(0.52, 0.56, 0.54), swSheet);
-{ROUGH} = lerp({ROUGH}, lerp(0.5, 0.30, swFlat), swSheet);
-// Foam: a thin bright line at the edge of the water running in (it comes in over the first 15% of the cycle and thins
-// as it drains; a few centimetres wide on a 1 in 10 bank), and a little lace over the sheet behind it while it runs.
-// (The PC's stills, Dec 3: lace at a third over a sheet 0.4 as dark as the sand read as camouflage, not water.)
+// Foam, on ground only (nothing clings to a face steeper than about 40 degrees): beads of bubbles along the water's
+// edge, a centimetre or two of height either side of it (seen through the last of the water too), brightest as the
+// wave runs in; and the lace a wave strands between its top and the falling edge, thinning as it drains. Both are
+// broken by the lace noise: an unbroken line read as a cord.
+float swGround = smoothstep(0.6, 0.85, swNz);
 float swEdgeAmt = swFr < 0.3 ? smoothstep(0.0, 0.15, swFr) : pow(saturate(1.0 - (swFr - 0.3) / 0.7), 1.6);
-float swEdge = exp(-max(swLevel - swHh, 0.0) / (0.03 * swR2 + 0.002)) * smoothstep(0.0, 0.0015, swLevel - swHh) * swIn;
-float swBody = 0.3 + 0.6 * smoothstep(0.0, 0.1, swFr) * (1.0 - smoothstep(0.3, 0.45, swFr));
-float swFoam = saturate(swEdgeAmt * swEdge + 0.12 * swBody * {LACE} * swSheet) * swGround * {FOAM} * smoothstep(0.03, 0.14, swH);
+float swD = swZ - {HEIGHT};
+float swEdge = exp(-abs(swD) / (0.06 * swSwing + 0.004));
+float swLeft = saturate(1.0 + swD / (0.45 * swSwing + 0.01)) * step(swD, 0.0) * step({HEIGHT}, swNow);
+float swFoam = saturate((0.3 + 0.7 * swEdgeAmt) * swEdge * (0.3 + 0.7 * {LACE}) + 0.4 * swEdgeAmt * {LACE} * swLeft) * swGround * swIn * {FOAM} * smoothstep(0.03, 0.14, swH);
 {COL} = lerp({COL}, float3(0.74, 0.76, 0.74), swFoam);
 {ROUGH} = lerp({ROUGH}, 0.9, swFoam);
 """.replace("{FOAM}", "%.2f" % FOAM)
@@ -115,10 +108,12 @@ def bank(height, nz, col, rough, lace, rag):
 # M_WaterV4's vertices (V4_WPO, inside its shore branch where sd is the shore map's depth). Gives: swRise (m), declared
 # by the caller as 0 before the branch.
 WATER_VERTEX = """
-    // Waves at the shore (docs/shore-wash/): the waterline rises and falls with each wave, so the water itself meets
-    // the sheet the bank's material draws (Tools/envloop/shore-wash/shore_wash.py; ShoreWash: clock in cycles, period,
-    // wave height, on). Only the vertices in the shallows and on the land beside them do the work: a lake's waves break
-    // in under 0.9 m (FShoreWashDrive's limits).
+    // Waves at the shore (docs/shore-wash/): the water itself climbs the bank and drains with each wave, so the real
+    // surface meets the real ground wherever the level is (Tools/envloop/shore-wash/shore_wash.py; ShoreWash: clock in
+    // cycles, period, wave height, on). On land (the map's depth 0) the surface takes the whole level
+    // (FShoreWash::LandShare); over water it takes 0.4 of it (FShoreWash::BreathShare), gone by the depth the waves break
+    // in: a dock's or a pier's stamp is 0.05 m and deeper, so the water round a piling only breathes. Only the vertices
+    // in the shallows and on the land beside them do the work: a lake's waves break in under 0.9 m (FShoreWashDrive).
     [branch] if (ShoreWash.w > 0.0 && sd < 0.9)
     {
         float swTp = max(ShoreWash.y, 0.5);
@@ -130,7 +125,7 @@ WATER_VERTEX = """
         float swClock = ShoreWash.x;
         float swBeta = 0.1;
 """ + PHASE + LEVEL + """
-        swRise = 0.4 * swZ * (1.0 - smoothstep(0.0, swBreak, sd)) * ShoreWash.w;
+        swRise = swZ * lerp(0.4 * (1.0 - smoothstep(0.0, swBreak, sd)), 1.0, 1.0 - smoothstep(0.0, 0.05, sd)) * ShoreWash.w;
     }
 """
 
@@ -142,8 +137,9 @@ WATER_PIXEL = """
 // a vertex, too coarse for a wave train two to four metres long, so the pixels draw it. Its crests are lines of equal
 // travel time to the waterline (the shore map's G, FShoreTravel), so they bend to the bed: they lag over a shelf, wrap a
 // point and a rock. Each wave leans forward as it shoals (fast up, slow down), grows by Green's law until it is 0.78 of
-// the depth, breaks there (McCowan) and runs in as a bore that dies at the waterline. Its foam rides the broken crests
-// and thins out; nothing here is anchored to the wind's frame or to a texture (sailing-feedback #30).
+// the depth, breaks there (McCowan) and runs in as a bore that climbs the bank (the vertices' rise). Its foam rides the
+// bore's front and thins out behind it; nothing here is anchored to the wind's frame or to a texture (sailing-feedback
+// #30). The branch takes the water over the bank too (the map's depth is 0 there): no train, only the wash.
 float swTp = max(ShoreWash.y, 0.5);
 float swH = ShoreWash.z;
 float swC0 = 9.81 * swTp / 6.2831853;
@@ -152,7 +148,7 @@ float swBreak = max(min(pow(max(0.5 * swH * pow(swFeel, 0.25) / 0.39, 1e-4), 0.8
 float2 swDx = ddx(p.xy), swDy = ddy(p.xy);
 float swFoot = max(min(length(swDx), length(swDy)), max(length(swDx), length(swDy)) / 4.0);
 float swLap = 0.0;
-[branch] if (ShoreWash.w > 0.0 && sd > 0.0 && sd < swFeel)
+[branch] if (ShoreWash.w > 0.0 && sd < swFeel)
 {
     float2 swXY = p.xy;
 """ + PHASE + """
@@ -176,23 +172,33 @@ float swLap = 0.0;
     // The surface falls toward the shore ahead of a crest: slope = -amplitude x rate x wavenumber along the travel.
     float swSlope = clamp(-swAmp * swRate * 6.2831853 / swLen, -0.6, 0.6) * swOn;
     sx += swSlope * swDir.x; sy += swSlope * swDir.y;
-    // Foam: on the broken crests, within three waves' travel of the waterline (a wide shelf isn't all surf), gone at
-    // zero depth where the bank's sheet takes over; and a thin wash at the waterline in step with the bank's run-up.
-    float swBroken = (1.0 - smoothstep(0.8 * swBreak, swBreak, sd)) * saturate(sd / (0.15 * swBreak)) * (1.0 - smoothstep(1.5 * swTp, 3.0 * swTp, sm.g));
-    float swCrest = 0.22 + 0.78 * lerp(0.42, smoothstep(-0.1, 0.7, swForm), swSeen);
+    // Foam. A broken wave runs in as a bore: a bright front with lace thinning behind it, within three waves' travel
+    // of the waterline (a wide shelf isn't all surf). Its front reaches the waterline as the run-up starts (the same
+    // lag), so the foam that crosses the last metre is the foam that climbs the bank. (A lake's 15 cm wavelets make a
+    // faint bore; it comes in with the wave height, full from 30 cm.)
+    float swBroken = (1.0 - smoothstep(0.8 * swBreak, swBreak, sd)) * (1.0 - smoothstep(1.5 * swTp, 3.0 * swTp, sm.g)) * smoothstep(0.35, 0.8, swDl);
+    float swU = frac(ShoreWash.x + swPsi - {LAG} + sm.g / swTp);
+    float swBore = lerp(0.2, smoothstep(0.0, clamp(3.0 * swFoot / swLen, 0.03, 0.3), swU) * exp(-4.5 * swU), swSeen);
+    // And the wash at the water's edge, in step with the run-up: full over the bank the water has climbed (the map's
+    // depth is 0 on land), gone a hand's depth out. (The Mac's stills, Dec 3: out to 0.3 m of depth it was a flat grey
+    // film a metre and more wide; and the travel direction's own fade had taken it off the last cell by the bank.)
     float swFr = frac(ShoreWash.x + swPsi - {LAG});
     float swEdgeAmt = swFr < 0.3 ? smoothstep(0.0, 0.15, swFr) : pow(saturate(1.0 - (swFr - 0.3) / 0.7), 1.6);
-    // (At least the last 0.3 m of depth: a lidar shelf drops to that in a pace, and the PC's stills showed no line at all.)
-    float swWash = (1.0 - smoothstep(0.0, max(0.35 * swBreak, 0.3), sd)) * (0.3 + 0.7 * swEdgeAmt);
-    // (A lake's 15 cm wavelets leave a thin line at the bank, not a band of surf: the broken crests' foam comes in with
-    // the wave height, full from 35 cm.)
-    swLap = max(swCrest * swBroken * smoothstep(0.05, 0.35, swH), swWash * smoothstep(0.03, 0.14, swH)) * {FOAM} * ShoreWash.w * smoothstep(0.35, 0.8, swDl);
+    float swWash = exp(-max(sd, 0.0) / (0.04 + 0.25 * swH)) * (0.25 + 0.75 * swEdgeAmt);
+    swLap = max(swBore * swBroken * smoothstep(0.05, 0.3, swH), swWash * smoothstep(0.03, 0.14, swH)) * {FOAM} * ShoreWash.w;
 }
 """.replace("{LAG}", "%.2f" % LAG).replace("{FOAM}", "%.2f" % FOAM)
 
 # After V4_SHADE's own lapping line (lap) and its bubble noise: the new foam takes over where the shore wash is on.
 WATER_LAP = """
 // Waves at the shore: the travelling foam (swLap, above) in place of the line that pulsed where it stood, broken by the
-// same soft bubble noise.
-lap = lerp(lap, swLap * (0.45 + 0.55 * bubbles), ShoreWash.w);
+// same soft bubble noise into patches with gaps between them. (At 0.45 of itself everywhere it was a film: the Mac's
+// stills, Dec 3.)
+lap = lerp(lap, swLap * (0.2 + 0.8 * smoothstep(0.03, 0.4, bubbles)), ShoreWash.w);
+"""
+
+# After V4_SHADE's FoamTone is set for the caps, the wash and the hull: the shore's foam has one tone of its own. (A cap's
+# tone is 1 where its mask is above zero and 0.5 beside it: the shore's wash showed that step as hard-edged ovals.)
+WATER_TONE = """
+FoamTone = lerp(FoamTone, 0.8, ShoreWash.w * saturate(lap * 3.0) * (1.0 - saturate(caps * 4.0)));
 """

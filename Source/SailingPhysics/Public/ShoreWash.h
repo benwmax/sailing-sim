@@ -122,7 +122,10 @@ namespace Sailing
 		static constexpr double Lag = 0.13;
 		/** A bank the waves wetted dries in this long (Bean's pick from the preview, Dec 3 2026). */
 		static constexpr double DrySeconds = 12.0;
-		/** The water surface itself rises and falls at the bank by this share of the level on a 1 in 10 bank. */
+		/** The water surface itself climbs the bank: on land it takes the whole level on a 1 in 10 bank (LandShare), so the
+		 *  real surface meets the real ground where the level is; over water it rises and falls by BreathShare of it, gone
+		 *  by the depth the waves break in (a dock's stamp in the shore map is water, so a piling only sees this). */
+		static constexpr double LandShare = 1.0;
 		static constexpr double BreathShare = 0.4;
 		static constexpr double BreathSlope = 0.1;
 		/** The wave sizes repeat after this many waves (FShoreWashDrive wraps its clock there). */

@@ -3,11 +3,12 @@
   rows     the shader text (shore_wash.PHASE, LEVEL, WET_TOP), run on numpy by Tools/texloop/dock/hlsl_np.py, gives the
            numbers Sailing::FShoreWash gives (ShoreWash.h): REFERENCE was printed by the C++, and
            SailingSim.Visual.ShoreWash holds the C++ to the same rows
-  bank     the bank's text on a 1 in 10 bank through two waves: the sheet is only where the ground is under the water's
-           level, the wet band is never under the sheet's edge, foam and colours stay in range, nothing is drawn with
-           the wash off or with no waves
+  bank     the bank's text on a 1 in 10 bank through two waves: the wet band is only where a wave has been, the foam
+           keeps to the water's edge and the ground the wave has just left, foam and colours stay in range, nothing is
+           drawn with the wash off or with no waves
   water    the water's wave train on a plane beach: its crests travel toward the bank, it adds no slope in deep water,
-           with the wash off or where the pixel is too big for the wave, and its foam is gone at zero depth
+           with the wash off or where the pixel is too big for the wave; its foam is a bore's front that reaches the
+           waterline as the run-up starts, and the wash over the bank the water has climbed
   ground   M_Ground's generated HLSL carries the bank's text
 
 The water's text is real HLSL (a branch, sincos, the shore map's .g and .ba); flatten() rewrites those few things so the
@@ -72,25 +73,27 @@ def test_bank():
     X, Y = np.meshgrid(xs, ys)
     code = W.bank(height="hh", nz="nz", col="base", rough="rough", lace="lace", rag="rag")
     r2 = 0.127102
-    ok_sheet = ok_wet = ok_range = True
-    seen_sheet = seen_foam = 0.0
+    ok_wet = ok_foam = ok_range = True
+    seen_wet = seen_edge = seen_left = 0.0
     for clock in np.arange(5.0, 7.0, 0.05):
         env = field(X, Y)
         env.update(swClock=clock, swTp=2.2, swH=0.25, swOn=1.0, hh=(0.1 * Y)[..., None], nz=1.0 / np.sqrt(1.01),
                    base=np.full(X.shape + (3,), 0.3), rough=np.full(X.shape + (1,), 0.9), lace=0.5, rag=0.5)
         ns = H.run(code, env)
-        sheet, wet, foam, lev = ns["swSheet"], ns["swWet"], ns["swFoam"], ns["swLevel"]
-        ok_sheet &= bool((sheet[env["hh"] > lev + 1e-6] == 0).all()) and bool((sheet[env["hh"] < -0.011] == 0).all())
-        ok_wet &= bool((ns["swWetTop"] >= lev - 1e-9).all())
-        ok_range &= bool((foam >= 0).all() and (foam <= 1).all() and (ns["base"] >= 0).all() and (ns["base"] <= 0.85).all()
+        wet, foam, lev, top, hh = ns["swWet"], ns["swFoam"], ns["swZ"], ns["swTop"], env["hh"]
+        ok_wet &= bool((wet[hh > top + 1e-6] == 0).all()) and bool((wet[hh < -0.011] == 0).all()) and bool((top >= lev - 1e-9).all())
+        # Foam only near the water's edge or on ground this wave has been over; none far above the wet band.
+        ok_foam &= bool((foam[hh > np.maximum(top, lev) + 0.06] < 0.02).all()) and bool((foam[hh < lev - 0.08] < 0.02).all())
+        ok_range &= bool((foam >= 0).all() and (foam <= 0.7 + 1e-9).all() and (ns["base"] >= 0).all() and (ns["base"] <= 0.85).all()
                          and (ns["rough"] >= 0.29).all() and (ns["rough"] <= 0.91).all() and (lev < r2).all())
-        seen_sheet = max(seen_sheet, float((sheet * (env["hh"] > 0.03)).max()))
-        seen_foam = max(seen_foam, float(foam.max()))
-    check("the sheet is only where the ground is under the water's level", ok_sheet)
-    check("the wet band is never under the sheet's edge", ok_wet)
+        seen_wet = max(seen_wet, float((wet * (hh > 0.03)).max()))
+        seen_edge = max(seen_edge, float(foam[np.abs(hh - lev) < 0.004].max()))
+        seen_left = max(seen_left, float(foam[hh > lev + 0.02].max()))
+    check("the wet band is only where a wave has been, and never under the water's level", ok_wet)
+    check("foam keeps to the water's edge and the ground the wave has just left", ok_foam)
     check("foam, colour, roughness and level stay in range", ok_range)
-    check("a wave's sheet climbs past 3 cm on a 1 in 10 bank and carries foam", seen_sheet > 0.9 and seen_foam > 0.3,
-          f"sheet {seen_sheet:.2f}, foam {seen_foam:.2f}")
+    check("a wave wets the bank past 3 cm on a 1 in 10 bank, beads its edge and strands lace above it",
+          seen_wet > 0.9 and seen_edge > 0.3 and seen_left > 0.05, f"wet {seen_wet:.2f}, edge {seen_edge:.2f}, stranded {seen_left:.2f}")
     for name, kw in (("off", dict(swH=0.25, swOn=0.0)), ("no waves", dict(swH=0.0, swOn=1.0))):
         env = field(X, Y)
         env.update(swClock=5.4, swTp=2.2, hh=(0.1 * Y)[..., None], nz=1.0 / np.sqrt(1.01), base=np.full(X.shape + (3,), 0.3),
@@ -104,7 +107,7 @@ def test_bank():
 def flatten(code):
     """WATER_PIXEL for hlsl_np: its branch opened out, sincos as two calls, the shore map's channels and the parameter's
     w as names, and the pixel's footprint given (no ddx on numpy). Nothing else changes."""
-    code = re.sub(r"\[branch\] if \(ShoreWash\.w > 0\.0 && sd > 0\.0 && sd < swFeel\)\s*\{", "", code)
+    code = re.sub(r"\[branch\] if \(ShoreWash\.w > 0\.0 && sd < swFeel\)\s*\{", "", code)
     code = code[:code.rindex("}")]
     code = code.replace("float swSn, swCs;", "").replace("sincos(swTh, swSn, swCs);", "float swSn = sin(swTh), swCs = cos(swTh);")
     code = re.sub(r"float2 swDx = [^\n]*\n", "", code)
@@ -151,8 +154,22 @@ def test_water():
     check("the slope is the surface falling toward the bank ahead of a crest",
           bool(all(a["sx"][2, min(np.searchsorted(xs, c + 0.25), len(xs) - 1), 0] < 0 for c in ca)))
     check("slopes stay under the clamp", float(np.abs(a["sx"]).max()) <= 0.6 and float(np.abs(a["sy"]).max()) < 1e-9)
-    check("foam on the broken crests, none at zero depth", float(a["swLap"].max()) > 0.4 and float(a["swLap"][:, -1].max()) < 0.36,
-          f"max {float(a['swLap'].max()):.2f}, at the line {float(a['swLap'][:, -1].max()):.2f}")
+    # The bore's front (the foam's jump along the way in) is nearer the bank a twentieth of a period later, and reaches the
+    # waterline as the run-up starts (cycle 0 of the bank's stroke: clock + phase - lag whole).
+    inz = (depth[2] > 0.03) & (depth[2] < 0.8 * brk)
+
+    def front(ns):
+        u = ns["swU"][2, :, 0]
+        k = np.where((u[1:] > u[:-1] + 0.5) & inz[1:])[0]
+        return xs[k]
+    fa, fb = front(a), front(b)
+    fmoved = [float(fb[np.argmin(np.abs(fb - c))] - c) for c in fa] if len(fa) and len(fb) else []
+    check("the bore's foam front travels toward the bank", bool(fmoved) and all(0.02 < m < 0.4 for m in fmoved), ", ".join(f"{m:+.2f} m" for m in fmoved))
+    psi = float(a["swPsi"][2, -1, 0])
+    _, _, hit = beach(20.0 + (1.0 - (20.0 + psi - W.LAG) % 1.0) + 0.02)
+    check("the front is at the waterline as the run-up starts", float(hit["swU"][2, -1, 0]) < 0.06, f"u {float(hit['swU'][2, -1, 0]):.3f}")
+    check("foam on the bore and at the waterline, none past the break", float(a["swLap"].max()) > 0.3 and float(a["swLap"][:, depth[2] > 1.05 * brk + 0.3].max()) < 0.02,
+          f"max {float(a['swLap'].max()):.2f}")
     _, _, off = beach(20.0, on=0.0)
     check("off: no slope and no foam", float(np.abs(off["sx"]).max()) == 0.0 and float(off["swLap"].max()) == 0.0)
     _, _, far = beach(20.0, foot=4.0)
@@ -162,7 +179,7 @@ def test_water():
 def test_ground():
     import ground_hlsl
     code = ground_hlsl.build()
-    check("M_Ground's HLSL carries the bank's text", "swSheet" in code and "{SHORE_WASH}" not in code and "ShoreWash.w" in code)
+    check("M_Ground's HLSL carries the bank's text", "swWet" in code and "{SHORE_WASH}" not in code and "ShoreWash.w" in code)
 
 
 if __name__ == "__main__":

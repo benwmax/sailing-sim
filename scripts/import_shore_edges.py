@@ -97,10 +97,10 @@ def custom(mat, code, inputs, output_type, x, y, extra_outputs=()):
     return c
 
 
-# Waves at the shore (docs/shore-wash/, Tools/envloop/shore-wash/shore_wash.py): each wave's sheet of water runs up the
-# piece's ground and drains back, with a foam edge, and the band it wetted dries behind it; a wall only sees the water rise
-# and fall. The same text as M_Ground's, on the same clock as M_WaterV4's wave train, so a kit piece and the ground beside
-# it carry one sheet. After the layer code (the game's own: the cloud renders have no waves): c and r are its colour and
+# Waves at the shore (docs/shore-wash/, Tools/envloop/shore-wash/shore_wash.py): the water itself climbs the bank with
+# each wave (M_WaterV4's vertices); a piece draws what it leaves, the wet band, the beads of bubbles at the water's edge
+# and the stranded lace (none on a wall). The same text as M_Ground's, on the same clock as M_WaterV4, so a kit piece and
+# the ground beside it carry one band. After the layer code (the game's own: the cloud renders have no waves): c and r are its colour and
 # roughness, zz its height, n01 and n05 its 10 cm and half-metre noises.
 SHORE_WASH_CODE = """
 [branch] if (ShoreWash.w > 0.0 && zz - WaterZ > -0.02 && zz - WaterZ < 1.0)

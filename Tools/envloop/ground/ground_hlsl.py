@@ -261,10 +261,11 @@ nT = lerp(nT, float3(0, 0, 1), under);
 float film = (1.0 - smoothstep(0.02, 0.10, h)) * (h > -0.05 ? 1.0 : 0.0) * wet0;
 base = lerp(base, base * float3(0.62, 0.74, 0.46), film * 0.8);
 base = lerp(base, base * float3(0.55, 0.6, 0.45), under);
-// Waves at the shore (docs/shore-wash/, Tools/envloop/shore-wash/shore_wash.py): each wave's sheet of water runs up the
-// bank and drains back, with a foam edge, and the band it wetted dries behind it. The same clock, place-to-place timing
-// and wave sizes as M_WaterV4's wave train (MPC_World.ShoreWash: clock in cycles, period, wave height, on), so the
-// sheet starts as the crest reaches the waterline. Only on the shore's own ground, within a metre of the water's height.
+// Waves at the shore (docs/shore-wash/, Tools/envloop/shore-wash/shore_wash.py): the water itself climbs the bank with
+// each wave (M_WaterV4's vertices); the ground draws what it leaves: the band it wetted, drying behind it, the beads of
+// bubbles at its edge and the lace it strands. The same clock, place-to-place timing and wave sizes as M_WaterV4
+// (MPC_World.ShoreWash: clock in cycles, period, wave height, on). Only on the shore's own ground, within a metre of the
+// water's height.
 [branch] if (ShoreWash.w > 0.0 && wet0 > 0.0 && h > -0.02 && h < 1.0)
 {
     float2 swXY = p.xy;
@@ -272,8 +273,8 @@ base = lerp(base, base * float3(0.55, 0.6, 0.45), under);
     float swOn = ShoreWash.w * wet0;
     float swLace = smoothstep(0.5, 0.9, 0.5 + 0.32 * G.VNoise(p1 / 0.16 + float2(3.7, -1.9)) + 0.28 * G.VNoise(p3 / 0.06 + float2(-8.3, 2.2)));
 {SHORE_WASH}
-    // The scans' relief is under the water there.
-    nT = lerp(nT, float3(0, 0, 1), 0.7 * swSheet);
+    // Foam lies over the scans' relief.
+    nT = lerp(nT, float3(0, 0, 1), 0.6 * swFoam);
 }
 float3 T = normalize(float3(1, 0, 0) - N * N.x);
 float3 B = cross(N, T);
