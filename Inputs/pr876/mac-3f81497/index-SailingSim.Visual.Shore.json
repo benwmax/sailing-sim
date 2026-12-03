@@ -1,0 +1,59 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "800FA6A4E745A3541A4084BDC3C1D394",
+			"instanceName": "Bens-MacBook-Pro.local-91086",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-05.11.33",
+	"succeeded": 2,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.016291331499814987,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "ShoreTravel",
+			"fullTestPath": "SailingSim.Visual.ShoreTravel",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"800FA6A4E745A3541A4084BDC3C1D394"
+			],
+			"duration": 0.0079901665449142456,
+			"dateTime": "2026.12.03-05.11.33",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShoreWash",
+			"fullTestPath": "SailingSim.Visual.ShoreWash",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"800FA6A4E745A3541A4084BDC3C1D394"
+			],
+			"duration": 0.0083011649549007416,
+			"dateTime": "2026.12.03-05.11.33",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

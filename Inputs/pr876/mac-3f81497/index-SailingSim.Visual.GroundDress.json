@@ -1,0 +1,44 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "E4876104B74CB89BF64C8B8059BCB9F4",
+			"instanceName": "Bens-MacBook-Pro.local-92538",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-05.13.27",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.0078504569828510284,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "GroundDress",
+			"fullTestPath": "SailingSim.Visual.GroundDress",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"E4876104B74CB89BF64C8B8059BCB9F4"
+			],
+			"duration": 0.0078504569828510284,
+			"dateTime": "2026.12.03-05.13.27",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

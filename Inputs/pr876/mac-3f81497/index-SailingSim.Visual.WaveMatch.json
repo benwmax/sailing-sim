@@ -1,0 +1,81 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "FF61333CD14AA62A0025ECB99246DAA3",
+			"instanceName": "Bens-MacBook-Pro.local-91325",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-05.11.49",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.10648170858621597,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "WaveMatch",
+			"fullTestPath": "SailingSim.Visual.WaveMatch",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"FF61333CD14AA62A0025ECB99246DAA3"
+			],
+			"duration": 0.10648170858621597,
+			"dateTime": "2026.12.03-05.11.49",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": " 8 kn: Hs physics 0.224 m, drawn 0.223 m (-1%); long waves 87% of the variance; long part exact to 7.0e-08 m without choppiness, 0.6 cm RMS with it; whole surface 2.9 cm RMS point by point",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-05.11.49"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "15 kn: Hs physics 0.480 m, drawn 0.479 m (-0%); long waves 95% of the variance; long part exact to 0.0e+00 m without choppiness, 2.0 cm RMS with it; whole surface 4.4 cm RMS point by point",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-05.11.49"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "22 kn: Hs physics 0.844 m, drawn 0.848 m (+1%); long waves 98% of the variance; long part exact to 5.6e-17 m without choppiness, 4.4 cm RMS with it; whole surface 6.3 cm RMS point by point",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-05.11.49"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

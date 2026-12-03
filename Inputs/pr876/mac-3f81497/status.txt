@@ -1,0 +1,12 @@
+queued 03:26:30
+(A) #876 3f81497 on main b5d94fea5 built, warnings 0 05:10:42
+  make_materials (build_water_v4) exit 0 05:10:57
+  import_ground (material only) exit 0 05:11:07
+  make-shore-edges --material-only exit 0 05:11:17
+  Content changed: 46 files: M_Ground.uasset M_WaterV4.uasset M_ShoreEdge.uasset SM_Edge_Bulkhead_0.uasset SM_Edge_Bulkhead_0_Light.uasset SM_Edge_Bulkhead_1.uasset SM_Edge_Bulkhead_1_Light.uasset SM_Edge_Bulkhead_2.uasset SM_Edge_Bulkhead_2_Light.uasset SM_Edge_Claycut_0.uasset SM_Edge_Claycut_0_Light.uasset SM_Edge_Claycut_1.uasset SM_Edge_Claycut_1_Light.uasset SM_Edge_Claycut_2.uasset SM_Edge_Claycut_2_Light.uasset SM_Edge_Gravel_0.uasset SM_Edge_Gravel_0_Light.uasset SM_Edge_Gravel_1.uasset SM_Edge_Gravel_1_Light.uasset SM_Edge_Gravel_2.uasset SM_Edge_Gravel_2_Light.uasset SM_Edge_Limestone_0.uasset SM_Edge_Limestone_0_Light.uasset SM_Edge_Limestone_1.uasset SM_Edge_Limestone_1_Light.uasset SM_Edge_Limestone_2.uasset SM_Edge_Limestone_2_Light.uasset SM_Edge_Mudflat_0.uasset SM_Edge_Mudflat_0_Light.uasset SM_Edge_Mudflat_1.uasset SM_Edge_Mudflat_1_Light.uasset SM_Edge_Mudflat_2.uasset SM_Edge_Mudflat_2_Light.uasset SM_Edge_Reedcove_0.uasset SM_Edge_Reedcove_0_Light.uasset SM_Edge_Reedcove_1.uasset SM_Edge_Reedcove_1_Light.uasset SM_Edge_Reedcove_2.uasset SM_Edge_Reedcove_2_Light.uasset SM_Edge_Timber_0.uasset SM_Edge_Timber_0_Light.uasset SM_Edge_Timber_1.uasset SM_Edge_Timber_1_Light.uasset SM_Edge_Timber_2.uasset SM_Edge_Timber_2_Light.uasset MPC_World.uasset 
+  SailingSim.Visual.Shore (exit 0): 2 passed, 0 failed, 2 total 05:11:33
+  SailingSim.Visual.WaveMatch (exit 0): 1 passed, 0 failed, 1 total 05:11:49
+  SailingSim.Lake (exit 0): 20 passed, 0 failed, 20 total 05:13:11
+  SailingSim.Visual.GroundDress (exit 0): 1 passed, 0 failed, 1 total 05:13:27
+  assets kept on the Mac in /Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p876/assets (not pushed): ./Content/Materials/M_WaterV4.uasset ./Content/Materials/M_Ground.uasset ./Content/World/MPC_World.uasset ./Content/World/Edges/M_ShoreEdge.uasset 
+  BRANCH PUSHED claude/shore-wash-24opir = 1befda3e8 (main merged in, then the assets; no force)
