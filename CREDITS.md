@@ -110,8 +110,9 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
   Authors), SIL Open Font License 1.1.
 - Crew: MetaHumans by Epic Games, used under the MetaHuman licence (Unreal Engine products only; not redistributed).
 - Made with Unreal Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc.
-- Boat class and brand names (J/22, J/Boats, J Class, Catalina, Hobie, Corsair, Lagoon, ILCA, Sunfish) and ASA 101 are
-  trademarks of their owners, used to describe the boats and the course; no endorsement is implied.
+- Boat class and brand names in these credits (J/22, J/Boats, J Class, Catalina, Hobie, Corsair, Lagoon, ILCA, Sunfish)
+  and ASA are trademarks of their owners, named here only as sources of data and photos. The game's boats and clubs carry
+  invented names, and no affiliation or endorsement is implied.
 
 ## Sound and map credits
 
