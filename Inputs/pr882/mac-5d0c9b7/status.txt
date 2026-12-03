@@ -1,0 +1,7 @@
+queued 22:29:12: after #878 833ee1e (P878DDONE); head 5d0c9b7e wanted
+#882 5d0c9b7 on main ce4566af5 start 23:18:01
+  built, warnings 0
+  SailingSim.UI (exit 0): 59 passed, 0 failed, 59 total 23:19:05
+Success  SailingSim.UI.TopCentreMargin
+  still hud882-sample
+  still hud882-sample-hud130
