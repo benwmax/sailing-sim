@@ -102,6 +102,12 @@ public:
 	/** The right-hand column's width (minimap, drill, race and navigation panels) and the gap the messages keep from it. */
 	static constexpr float RightColumnWidth = 365.f;
 	static constexpr float MessageGap = 20.f;
+	static constexpr float MiniMapWidth = 210.f;
+	/** The heading tape's least width before the top centre gives up being centred on the screen. */
+	static constexpr float TopCentreMinWidth = 300.f;
+	/** The top centre's padding (heading tape, points chip): centred on the screen while TopCentreMinWidth fits between
+	 *  the left column (LeftWidth) and the minimap, else centred in the gap between them. */
+	static FMargin TopCentreMargin(float LayoutWidth, float LeftWidth);
 	/** The centre-right message stack's widest card: no wider than MessageMaxWidth, and kept right of the screen's centre
 	 *  (the boat) where the screen allows, never narrower than MessageMinWidth. LayoutWidth is the HUD's own width (after
 	 *  Settings > HUD size). */
@@ -168,6 +174,7 @@ private:
 	// explainer lines (the callout's reason, the tip card's footer) until the room holds FullLeftHeight again.
 	TSharedPtr<class SBox> LeftPanels, LeftPanelsRoom;
 	bool bCompactLeft = false;
+	float TopLeftWidth = 487.f;   // the left column's width last frame (TopCentreMargin)
 	float FullLeftHeight = 0.f;
 	TSharedPtr<struct FSlateBrush> MapBrush;
 	// Traffic (the rules coach's callout and the signals heard), the race and the coast's navigation panel.

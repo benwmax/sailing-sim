@@ -79,3 +79,6 @@ Tests: `SailingSim.UI.TipHeadDo` (every tip's head and do, their keys, a why for
 The rules points ("+20 Kept clear of the starboard tacker") no longer sit in the centre-right message stack, next to the
 boat. They show as a slim chip under the heading at the top centre: the number in its colour, then what it was for in small
 type, for 8 s as before, in UI Helpful and Natural. The toasts, signals and captions keep the centre-right stack.
+The top centre (tape and chip) is centred on the screen while 300 px fit between the left column and the minimap, else
+centred in the gap between them (`SSailHud::TopCentreMargin`; a fixed 530 each side left the tape a sliver at 130% HUD on
+4:3). The card's Why hint reads "Why: press ;".
