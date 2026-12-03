@@ -1,0 +1,12 @@
+wash-beach-05m-classic: [2026.12.03-05.50.15:716][ 80]LogSailing: Display: Shore wash: clock 5.51 cycles, period 2.75 s, height 0.177 m, on 0
+wash-beach-05m: [2026.12.03-05.48.06:204][960]LogSailing: Display: Shore wash: clock 5.60 cycles, period 2.75 s, height 0.177 m, on 1
+wash-beach-along-classic: [2026.12.03-05.52.14:014][ 80]LogSailing: Display: Shore wash: clock 5.47 cycles, period 2.75 s, height 0.177 m, on 0
+wash-beach-along: [2026.12.03-05.51.06:721][ 80]LogSailing: Display: Shore wash: clock 5.53 cycles, period 2.75 s, height 0.177 m, on 1
+wash-beach-blow-classic: [2026.12.03-05.59.59:707][ 80]LogSailing: Display: Shore wash: clock 4.37 cycles, period 3.50 s, height 0.343 m, on 0
+wash-beach-blow: [2026.12.03-05.58.55:932][ 80]LogSailing: Display: Shore wash: clock 4.48 cycles, period 3.50 s, height 0.343 m, on 1
+wash-bulkhead-05m-classic: [2026.12.03-05.55.56:831][ 80]LogSailing: Display: Shore wash: clock 5.57 cycles, period 2.75 s, height 0.184 m, on 0
+wash-bulkhead-05m: [2026.12.03-05.55.12:051][ 80]LogSailing: Display: Shore wash: clock 5.74 cycles, period 2.75 s, height 0.184 m, on 1
+wash-clay-05m-classic: [2026.12.03-05.54.24:831][ 80]LogSailing: Display: Shore wash: clock 5.50 cycles, period 2.75 s, height 0.208 m, on 0
+wash-clay-05m: [2026.12.03-05.53.18:886][ 80]LogSailing: Display: Shore wash: clock 5.32 cycles, period 2.75 s, height 0.208 m, on 1
+wash-dock-05m-classic: [2026.12.03-05.58.08:755][ 80]LogSailing: Display: Shore wash: clock 5.62 cycles, period 2.75 s, height 0.095 m, on 0
+wash-dock-05m: [2026.12.03-05.57.02:675][ 80]LogSailing: Display: Shore wash: clock 5.48 cycles, period 2.75 s, height 0.095 m, on 1
