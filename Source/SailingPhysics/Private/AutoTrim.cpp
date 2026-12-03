@@ -359,7 +359,7 @@ namespace Sailing
 			if (Ahead < 0.0) continue;
 			const double Run = Speed * (Delay + 0.6 * std::max(Turn + Dt, 0.0));
 			double H = 0.0, W = 0.0, Sx = 0.0, Sy = 0.0;
-			Waves->Sample(P.X + Hx * Run, P.Y + Hy * Run, Now + Ahead, H, W, Sx, Sy);
+			Waves->SampleAhead(P.X + Hx * Run, P.Y + Hy * Run, Now + Ahead, H, W, Sx, Sy); // (seconds ahead: not the clock's grid cache)
 			Sum += Sx * Ux + Sy * Uy;
 			++N;
 		}
