@@ -604,8 +604,7 @@ void CrewPlacement(const FCrewPlaceInput& In, FCrewPlacement& Out)
 		// legs in the well, on a helm seat 25 cm over the deck so they see over the rim. On the rail beside the wheel they faced the crew's row, and the cockpit camera, at their head,
 		// looked along it.
 		if (Cfg.Type == EBoatType::Catalina30) Out.Pelvis = FVector(-4.15, Side * 0.65, Hull.SheerHeight(-4.15) + 0.32);
-		// The Lagoon's helm on her helm seat (build_fleet.py lagoon_detail(): aft of the saloon on the starboard side,
-		// the cushion 0.49 m over the bridgedeck), not on a hull's deck aft.
+		// The Lagoon's helm on her helm seat at the port helm station (below), not on a hull's deck aft.
 	}
 	else if (Off > 0.55 * Rail || (bDeckCrew && !Out.bHelm))
 	{
@@ -666,12 +665,15 @@ void CrewPlacement(const FCrewPlaceInput& In, FCrewPlacement& Out)
 		}
 	}
 	if (bLagoonCockpit && FMath::Abs(Out.Pelvis.X + 3.3) < 0.7 && FMath::Abs(Out.Pelvis.Y) < 0.9) Out.Pelvis.Y = Side * 0.9;
-	if (Cfg.Type == EBoatType::Lagoon42 && Out.bHelm && P.Stance == ECrewStance::Helm)
+	if (Cfg.Type == EBoatType::Lagoon42 && Out.bHelm)
 	{
-		const Sailing::FHullShape& Stbd = Cfg.Hulls[1];
-		const double HelmY = FMath::Abs(Stbd.CenterY) - Stbd.DeckHalfBeam(0.0) + 0.55 - 0.35;
-		Out.Pelvis = FVector(-2.75 - 0.5, HelmY, 0.07);   // over the seat (CrewSeatSurfaceZ, below)
-		P.Side = 1.f;
+		// (Through a tack too: a big cat's helm stays at the wheel; the fleet model's crossed with the crew.)
+		P.Stance = ECrewStance::Helm;
+		// The Lagoon's helm on the seat at her port helm station, behind the wheel (the rebuild's, docs/lagoon42-14; it was the
+		// fleet model's, to starboard), facing forward: the head comes up through the roof's helm opening to see over it.
+		const FVector2D Seat = CrewLagoonHelmSeat();
+		Out.Pelvis = FVector(Seat.X, Seat.Y, 0.07);   // over the seat (CrewSeatSurfaceZ, below)
+		P.Side = -1.f;
 	}
 	// (On a hull's crowned deck, the seat is the crown under the thighs, a little inboard of the hips: the Hobie's.)
 	if (Cfg.bMultihull) Out.Pelvis.Z += FMath::Max(CrewSeatSurfaceZ(Cfg, Out.Pelvis.X, Out.Pelvis.Y), CrewSeatSurfaceZ(Cfg, Out.Pelvis.X, Out.Pelvis.Y - P.Side * 0.10));

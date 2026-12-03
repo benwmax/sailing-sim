@@ -1062,27 +1062,30 @@ namespace CrewPoseDetail
 
 namespace
 {
-	/** The Lagoon 42's helm station (build_fleet.py lagoon_detail(), raised in pc/lagoon-helm): the helm's y, and the heights
-	 *  over the bridgedeck of the seat's cushion (0.86, 0.45 by 0.6 m at x -3.25), the helm deck under the helm's feet (0.40,
-	 *  x -3.60 to -2.42, y within 0.40 of the helm's) and the step up to it (0.20, x -3.90 to -3.60). The station stands
-	 *  outboard of the starboard hull's inner deck edge (the helm's y is 2.16 m, the edge 1.97), so its heights are taken
-	 *  from the bridgedeck's level (CrewBetweenHullsZ), not from the surface under it. */
-	double LagoonHelmY(const Sailing::FBoatConfig& C)
-	{
-		const Sailing::FHullShape& Stbd = C.Hulls[1];
-		return FMath::Abs(Stbd.CenterY) - Stbd.DeckHalfBeam(0.0) + 0.55 - 0.35;
-	}
+	/** The Lagoon 42's helm station, the rebuild's (cockpit_lagoon42.json helm, docs/lagoon42-14): raised at the saloon's
+	 *  port aft corner under the hard top. Its deck (top 2.0 m over the waterline, x -2.9 to -1.75, y -2.85 to -1.44), the
+	 *  three steps up to it from the cockpit's sole (1.05 m) inboard of it (x -2.9 to -2.3, y -1.44 to -0.66), and the seat
+	 *  facing forward on it (top 2.42 m, x -2.6 to -2.2, y -2.75 to -2.05), 0.37 m behind the wheel (hub x -2.03, y -2.4,
+	 *  2.5 m up). Heights are the waterline's, absolute. (Until slice 13 the station was the fleet model's, to starboard.) */
+	constexpr double kLagoonSoleZ = 1.05, kLagoonHelmDeckTopZ = 2.0, kLagoonHelmSeatTopZ = 2.42;
+	constexpr double kLagoonHelmSeatX = -2.45, kLagoonHelmSeatY = -2.4;
 	bool IsLagoon(const Sailing::FBoatConfig& C) { return C.Type == Sailing::EBoatType::Lagoon42 && C.Hulls.size() >= 2; }
-	double LagoonBridgedeckZ(const Sailing::FBoatConfig& C) { return C.Hulls[0].SheerHeight(0.0) + 0.02; }
-	/** The helm deck's or the step's height over the bridgedeck at (X, Y), or -1 off them. */
-	double LagoonHelmDeckZ(const Sailing::FBoatConfig& C, double X, double Y)
+	/** The helm deck's or a step's top at (X, Y), or -1e9 off them. */
+	double LagoonHelmFloorZ(const Sailing::FBoatConfig& C, double X, double Y)
 	{
-		if (!IsLagoon(C) || FMath::Abs(Y - LagoonHelmY(C)) >= 0.40) return -1.0;
-		if (X > -3.60 && X < -2.42) return 0.40;
-		if (X > -3.90 && X <= -3.60) return 0.20;
-		return -1.0;
+		if (!IsLagoon(C) || X < -2.9 || X > -1.75) return -1e9;
+		if (Y >= -2.85 && Y <= -1.44) return kLagoonHelmDeckTopZ;
+		if (X <= -2.3 && Y > -1.44 && Y <= -0.66)
+		{
+			// (three steps, each a quarter of the rise, the lowest inboard)
+			const int32 Step = FMath::Clamp(int32((-0.66 - Y) / 0.26), 0, 2);
+			return kLagoonSoleZ + (Step + 1) * 0.25 * (kLagoonHelmDeckTopZ - kLagoonSoleZ);
+		}
+		return -1e9;
 	}
 }
+
+FVector2D CrewLagoonHelmSeat() { return FVector2D(kLagoonHelmSeatX, kLagoonHelmSeatY); }
 
 double CrewShipDeckZ(const Sailing::FBoatConfig& C, double X)
 {
@@ -1112,9 +1115,9 @@ double CrewFloorZ(const Sailing::FBoatConfig& C, double X, double Y, bool bTrave
 		const Sailing::FHullShape& H = C.Hulls[0];
 		if (X >= H.SternX && X <= H.BowX && FMath::Abs(Y) < H.DeckHalfBeam(X)) return CrewShipDeckZ(C, X);
 	}
-	// (The Lagoon's raised helm deck and its step: the helm's feet rest on them, not on the deck under them.)
-	const double HelmDeck = LagoonHelmDeckZ(C, X, Y);
-	if (HelmDeck >= 0.0) return LagoonBridgedeckZ(C) + HelmDeck;
+	// (The Lagoon's raised helm deck and its steps: the helm's feet rest on them, not on the deck under them.)
+	const double HelmFloor = LagoonHelmFloorZ(C, X, Y);
+	if (HelmFloor > -1e8) return HelmFloor;
 	FCrewCockpitWell W;
 	const bool bWell = CrewCockpitWell(C, W, bTravelerBridge);
 	for (int32 K = 0; K < int32(C.Hulls.size()); ++K)
@@ -1176,10 +1179,8 @@ double CrewBetweenHullsZ(const Sailing::FBoatConfig& C, double X, double Y)
 
 double CrewSeatSurfaceZ(const Sailing::FBoatConfig& C, double X, double Y)
 {
-	// docs/crew-hull-clip/: the Lagoon's helm seat (build_fleet.py lagoon_detail(): its cushion 0.45 by 0.6 m, aft of
-	// the saloon on the starboard side; raised in pc/lagoon-helm from 0.49 to 0.86 m over the bridgedeck so the helm
-	// sees over the saloon roof).
-	if (IsLagoon(C) && FMath::Abs(X + 3.25) < 0.225 && FMath::Abs(Y - LagoonHelmY(C)) < 0.3) return LagoonBridgedeckZ(C) + 0.86;
+	// The Lagoon's helm seat (the rebuild's, docs/lagoon42-14: x -2.6 to -2.2, y -2.75 to -2.05, its top 2.42 m up).
+	if (IsLagoon(C) && X > -2.6 && X < -2.2 && Y > -2.75 && Y < -2.05) return kLagoonHelmSeatTopZ;
 	FCrewCockpitWell W;
 	const bool bWell = CrewCockpitWell(C, W);
 	const double Crown = CrewPoseDetail::DeckCrown(C.Type);
@@ -1246,9 +1247,9 @@ bool CrewCabinTrunk(const Sailing::FBoatConfig& C, FCrewCabinTrunk& Out, bool bT
 
 bool CrewInsideBoat(const Sailing::FBoatConfig& C, double HullDepth, const FVector& P, bool bTravelerBridge)
 {
-	// The Lagoon's raised helm deck and its step are solid (pc/lagoon-helm).
-	const double HelmDeck = LagoonHelmDeckZ(C, P.X, P.Y);
-	if (HelmDeck >= 0.0 && P.Z >= LagoonBridgedeckZ(C) - 0.3 && P.Z < LagoonBridgedeckZ(C) + HelmDeck) return true;
+	// The Lagoon's raised helm deck and its steps are solid, from the cockpit's sole up (docs/lagoon42-14).
+	const double HelmFloor = LagoonHelmFloorZ(C, P.X, P.Y);
+	if (HelmFloor > -1e8 && P.Z >= kLagoonSoleZ - 0.05 && P.Z < HelmFloor) return true;
 	FCrewCockpitWell W;
 	const bool bWell = CrewCockpitWell(C, W, bTravelerBridge);
 	FCrewCabinTrunk Trunk;

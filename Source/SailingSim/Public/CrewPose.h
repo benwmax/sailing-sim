@@ -175,6 +175,9 @@ SAILINGSIM_API bool CrewNetSpan(const Sailing::FBoatConfig& Config, double& AftX
 /** What a multihull sailor sits on at (X, Y): a hull's crowned deck (its sheer in the cockpit well, where the keelboat
  *  stances' offsets apply), else the surface between the hulls, else the nearest hull's deck at its centreline. */
 SAILINGSIM_API double CrewSeatSurfaceZ(const Sailing::FBoatConfig& Config, double X, double Y);
+/** The Lagoon 42's helm, seated at her port helm station (the rebuild's, docs/lagoon42-14): the pelvis's x and y on the
+ *  seat, 0.37 m behind the wheel's hub (the height is CrewSeatSurfaceZ's there). */
+SAILINGSIM_API FVector2D CrewLagoonHelmSeat();
 /** A square-rigged ship's spar deck (m): her sheer is the bulwark's rail, the planks CrewShipBulwarkM below it (the frigate's
  *  walk map has the quarterdeck 4.0 m up and the forecastle 4.1 under a sheer of 5.5: Tools/shipkit/frigate). */
 constexpr double CrewShipBulwarkM = 1.4;

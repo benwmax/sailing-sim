@@ -93,11 +93,22 @@ player's boat, the gallery's, AI boats and the ghost. The cabins below are drawn
 
 Not imported, it warns and skips.
 
+## The helm at her port station
+
+The helm sailor now sits at the rebuild's helm station, at the saloon's port aft corner. Before, they sat at the fleet
+model's seat to starboard. The station is in `CrewPose.cpp`: the deck 2.0 m up, three steps up to it from the 1.05 m
+sole, and the seat 2.42 m up and 0.37 m behind the wheel. They stay at the wheel through a tack and gybe, facing forward
+with their hands on the rim. The cockpit camera follows their head, so it now looks out from the port helm, through the
+roof's helm opening.
+
+`SailingSim.Visual.MultihullCrewSeat` checks the helm on either tack: 0.3 to 0.5 m behind the hub, on its line.
+
+With `-SailingClassicLagoon42` the fleet model's starboard helm station is empty. The other cockpit crew still use the
+fleet's cockpit levels: the bridgedeck's, 1.57 m. The rebuild's sole is 1.05 m, with its settee and lounge at 1.45 m.
+Moving them to it is a follow-up.
+
 ## Not done here
 
-- **The helm and the cockpit camera** still sit at the fleet model's starboard helm seat (`CrewPose.cpp` `LagoonHelmY`,
-  `CrewMotion.cpp`). The rebuild's helm is to port, raised under the hard top. The physics has the station
-  (`kL42HelmSeat*`, `kL42HelmEye*`). Moving the crew there is a follow-up in this PR, once the PC's stills show her in place.
 - **Far copies:** slice 11's light twins (`light_lagoon42.py`) aren't exported as `_Light` parts yet. Nanite handles the
   distance for now.
 - **Library entries** for slice 10's materials (above).
