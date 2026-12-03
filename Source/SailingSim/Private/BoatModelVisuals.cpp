@@ -1277,7 +1277,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			const TCHAR* Side = bSelfTacker ? (S.JibSide > 0 ? TEXT("S") : TEXT("P")) : Tag;
 			const uint8 Look = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
 			const FVector Lead = RigPoint(ModelHull, *FString::Printf(TEXT("JibLead_%s"), Side));
-			const FVector Winch = RigPoint(ModelHull, *FString::Printf(TEXT("JibWinch_%s"), Side));
+			// (The rebuilt Lagoon 42's self-tacker leads from the car up to a box on the mast's front, JibSheetMast, and down inside
+			// it to the helm: its run aft over the roof is in the hull's mesh. Led straight to the winch it went through the mast's
+			// foot, SailingSim.Visual.SheetClearance: docs/lagoon42-14.)
+			const bool bMastLead = bSelfTacker && Has(ModelMast, TEXT("JibSheetMast"));
+			const FVector Winch = bMastLead ? RigPoint(ModelMast, TEXT("JibSheetMast")) : RigPoint(ModelHull, *FString::Printf(TEXT("JibWinch_%s"), Side));
 			// Rope realism 2: each sheet is tied to the clew with a bowline (ASA 101), the two side by side on the cringle;
 			// the sheet starts where the knot's standing part leaves it.
 			// (The lazy sheet's way over the cabin top, below: the knot leads where the sheet goes. A self-tacker's second set of
@@ -1313,7 +1317,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// Rope lay: on the player's boat a working sheet led to a winch goes on round its drum: in on the drum's tangent,
 			// three turns clockwise (seen from above) up the drum and off the top to its tail (ASA 101: two or three wraps).
 			// The J/22's sheet goes to a cam cleat (JibWinch is its fairlead): it runs on through the jaws into the tail.
-			const float Drum = bFineRopes && bWorking ? JibWinchDrumCm(Boat.GetConfig().Type) : 0.f;
+			const float Drum = bFineRopes && bWorking && !bMastLead ? JibWinchDrumCm(Boat.GetConfig().Type) : 0.f;
 			std::vector<Vec3> Turns;
 			if (Drum > 0.f)
 			{
