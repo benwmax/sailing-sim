@@ -68,4 +68,12 @@ namespace SailingChart
 
 	/** NOAA charts of Galveston Bay give soundings in feet: depth (m below MLLW) to the printed number. */
 	SAILINGSIM_API FString SoundingText(double DepthM);
+
+	/**
+	 * A charted aid's or landmark's name as the player reads it (the bearing readout, the chart's landmark labels):
+	 * the chart data keeps the real names (NOAA ENC, the Light List, OSM), but a business in one becomes a plain word
+	 * ("Lakewood Yacht Club Channel Daybeacon 1" -> "Yacht Club Channel Daybeacon 1") and an operator-coded platform
+	 * ("APACHE-GA-301") is a "Platform" (docs/boat-names/). Numbers and places are kept.
+	 */
+	SAILINGSIM_API FString PlaceName(const FString& Charted);
 }

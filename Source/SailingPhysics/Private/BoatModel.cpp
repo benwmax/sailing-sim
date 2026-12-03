@@ -38,6 +38,27 @@ namespace Sailing
 		}
 	}
 
+	const char* BoatDisplayName(EBoatType Type)
+	{
+		// Plain descriptive names (Bean, Dec 3 2026): no real class, builder or brand in player-facing text.
+		switch (Type)
+		{
+		case EBoatType::J22: return "Club Keelboat 22";
+		case EBoatType::Sunfish: return "Club Dinghy 14";
+		case EBoatType::ILCA7: return "Racing Dinghy 14";
+		case EBoatType::Catalina22: return "Weekender 22";
+		case EBoatType::Catalina30: return "Cruiser 30";
+		case EBoatType::Hobie16: return "Beach Cat 16";
+		case EBoatType::Corsair880: return "Trimaran 29";
+		case EBoatType::Lagoon42: return "Cruising Cat 42";
+		case EBoatType::Maxi: return "Maxi 100";
+		case EBoatType::Bluebonnet: return "Bluebonnet";
+		case EBoatType::Commonwealth: return "Commonwealth";
+		case EBoatType::Moth: return "Lacewing 11";
+		default: return "Boat";
+		}
+	}
+
 	void FHullShape::StationAt(double X, int& OutI, double& OutT) const
 	{
 		const int N = int(Stations.size());
