@@ -100,5 +100,7 @@ tests, any frame in the game.
 To rebuild on the Mac (after `scripts/build.sh`): `MATERIALS_ONLY=build_water_v4` for `make_materials.py` (it also adds
 `MPC_World.ShoreWash`), `GROUND_MATERIAL_ONLY=1` for `import_ground.py`, and `scripts/make-shore-edges.sh
 --material-only`. Then `scripts/test.sh SailingSim.Visual.Shore`, `SailingSim.Visual.WaveMatch` and the water and world
-gates. Views to judge: the club ramp and beach, the slip (docks), a clay cut bank and a mud flat, the bulkhead lots, a
+gates. Stills: `SCENES=docs/shore-wash/stills.csv OUT=<dir> scripts/capture-scenes.sh 8` (13 views at the env
+stations with an onshore wind and the boat head to wind behind the camera, each beside `-SailingClassicShore`; a 5 m
+view of something a metre wide wants 1:1 review). Views to judge: the club ramp and beach, the slip (docks), a clay cut bank and a mud flat, the bulkhead lots, a
 calm day (nothing should show) and 20 kn; each with `-SailingClassicShore` beside it.
