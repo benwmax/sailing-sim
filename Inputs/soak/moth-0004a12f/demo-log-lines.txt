@@ -1,0 +1,7 @@
+Demo: shallow water ahead at -1238 N 360 E (t 193 s), bearing away to TWA 90
+Demo: shallow water ahead at -1765 N 98 E (t 442 s), bearing away to TWA -150
+Demo: shallow water ahead at -1181 N 457 E (t 695 s), bearing away to TWA 90
+Demo: shallow water ahead at -1813 N 389 E (t 934 s), bearing away to TWA -90
+Demo: shallow water ahead at -1014 N 460 E (t 1091 s), bearing away to TWA 90
+Demo: shallow water ahead at -1028 N 703 E (t 1386 s), bearing away to TWA 90
+Demo: shallow water ahead at -1724 N 113 E (t 1650 s), bearing away to TWA -120
