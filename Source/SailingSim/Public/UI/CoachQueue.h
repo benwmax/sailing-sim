@@ -3,6 +3,12 @@
 #include <string>
 #include <vector>
 
+// Exported member by member (not the class: its std members would want a dll interface on MSVC, C4251) so the tests
+// module links on Windows; plain builds (the standalone check) define it empty.
+#ifndef SAILINGSIM_API
+#define SAILINGSIM_API
+#endif
+
 /**
  * HUD coaching slice 1 (docs/hud-coaching/, Bean Dec 2 2026): the tip card's one message queue. Plain C++ (no Unreal
  * headers) so the tests drive it on a clock of their own.
@@ -59,33 +65,33 @@ namespace SailCoach
 		static constexpr int MaxWaiting = 4;
 
 		/** Words in the text (runs of non-space characters). */
-		static int Words(const std::string& Text);
+		SAILINGSIM_API static int Words(const std::string& Text);
 		/** How long the message stays: BaseSeconds + PerWordSeconds a word of its head and body, at least MinSeconds. */
-		static double HoldSeconds(const FMessage& M);
+		SAILINGSIM_API static double HoldSeconds(const FMessage& M);
 
 		/** An event or lesson message joins the line (or is ignored: the same key is on the card or already waiting). */
-		void Push(const FMessage& M, double Now);
+		SAILINGSIM_API void Push(const FMessage& M, double Now);
 		/** The live conditions true now (every look; one missing from the list for LiveClearSeconds has ended). */
-		void SetLive(const std::vector<FMessage>& Live, double Now);
+		SAILINGSIM_API void SetLive(const std::vector<FMessage>& Live, double Now);
 		/** Advance to Now. Paused: nothing shows and the clock stops for every message (the card keeps its place). */
-		void Update(double Now, bool bPaused = false);
+		SAILINGSIM_API void Update(double Now, bool bPaused = false);
 		/** Everything goes, unseen (tips muted, turned off, a restart). */
-		void Clear();
+		SAILINGSIM_API void Clear();
 		/** The live conditions go without a sorted tick (tied up: the lines hold her, feedback #488). */
-		void DropLive();
+		SAILINGSIM_API void DropLive();
 
 		/** The last-tip key: the last message shown comes back on an empty card (timed as an event message). False if the
 		 *  card is busy or nothing has been shown. */
-		bool Recall(double Now);
+		SAILINGSIM_API bool Recall(double Now);
 		/** The last message put on the card (null before the first); the Why key reads it when the card is empty. */
 		const FMessage* LastMessage() const { return bHasLast ? &Last : nullptr; }
 
 		/** The message on the card (also while it fades out); null for none. */
-		const FMessage* Shown() const;
+		SAILINGSIM_API const FMessage* Shown() const;
 		/** The card shows the sorted tick for its warning. */
-		bool IsSorted() const;
+		SAILINGSIM_API bool IsSorted() const;
 		/** The card's opacity, 0..1, for the fades. */
-		float Alpha(double Now) const;
+		SAILINGSIM_API float Alpha(double Now) const;
 		int NumWaiting() const { return static_cast<int>(Waiting.size()); }
 		const FStats& GetStats() const { return Stats; }
 
