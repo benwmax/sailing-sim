@@ -1,0 +1,93 @@
+# Capsize water, step 1 (Dec 3 2026)
+
+Bean (Dec 3): when a boat capsizes there should be more movement of the water around her, foam, and splashes and spray
+that look real. The plan (the Claude Doc "Capsize water plan") has four steps; this is step 1, code only (`Source/` and
+`docs/`), in the Dec 11 release as a freeze exception. Steps 2 to 4 (bubbles under the surface and lace foam in
+`M_WaterV4`, a crown and curtain mesh and wet sails, per-boat moments) come after.
+
+## What a capsize looks like (the reference)
+
+From capsize and knockdown clips of dinghies, beach cats, foilers and keelboats:
+
+- **Going over:** nothing much happens until the rig hits. The sail comes down flat and slaps the water: a sheet of
+  water squirts out along the surface from under it, tears into drops, and a puff of fine mist comes off the air pushed
+  out from under the cloth. The lee rail buries with a short white curl. A beach cat's hull or a foiler landing does the
+  same, bigger.
+- **Lying there:** a ring of small waves runs out from where the rig hit. Foam marks where it hit and builds into a
+  band along the boat, where her hull, mast and sail work up and down against the waves. The water over a sail lying
+  just under the surface is smooth (no ripples). A boom or spreader dragged through the water leaves a white streak.
+- **Coming up:** water streams off the sail's leech and foot in curtains, then drips, for several seconds; the boom
+  and the board stream for a second or two.
+
+## What step 1 does
+
+`Sailing::FCapsizeWater` (`Source/SailingPhysics/Public/CapsizeWater.h`, plain C++) follows a fixed set of points on
+each boat against the water's height every frame: the sheer both sides at seven stations and the keel line at five on
+each hull, the mast every half metre, the boom, two points on each sail strip (swung with the boom and jib angles), and
+the board, keel and rudder tips. From 39 points on the Sunfish to 73 on the Hobie 16. It runs only while a boat is
+tilted past 50 deg or was within the last 12 s (righting, the drain). Its contacts:
+
+| Contact | When | What `CapsizeWaterVisuals.cpp` makes of it |
+| --- | --- | --- |
+| Entry | a point goes under faster than 0.6 m/s (strength: area x speed^2) | the slap: sheets and drops squirting out along the way the part was moving, a mist puff off a sail or hull, a blow on the wake grid (the surge and the rings), foam where it hit; a sail leaves a calm patch |
+| Drag | a point under water moves through it faster than 0.8 m/s | a white streak, a little torn water |
+| Churn | a point within 25 cm of the surface moves up and down faster than 0.15 m/s | foam (the band along a boat lying in a sea) |
+| Drain | a part that was under is out and still carries water (the sail holds it 5 s, the jib 4, boom and board 2) | drops and short sheets streaming off it (the player's boat) |
+
+The wake grid (`FWakeGrid`) gets two things:
+
+- **Kicks** (`FWakeGrid::FKick`): a Gaussian blow on the surface's vertical velocity plus foam and calm marks, applied
+  before the step. The solver carries the blow off as a ring of waves with the right dispersion. Every capsize drop that
+  falls back leaves a small one too (a fleck of foam and a tiny ring).
+- **Her whole attitude** (`FHull::bAttitude`, past 40 deg of tilt): the old draft formula (`DisplacedDepth`, the deck
+  plan tipped by the heel) holds only near upright, and turned turtle the heel reads near 0, so it pressed a turtled
+  hull as an upright one floating. Now, far over, each cell marches down the vertical through her hull to find what she
+  displaces there: on her side a strip about her depth wide and a half beam deep, turned turtle her deck.
+
+## Tiers and cost
+
+- **Medium:** the rings, the foam and the calm patch (the wake grid runs on Medium). No spray: `UpdateSpray`, like the
+  bow's spray, is High and Ultra only.
+- **High and Ultra:** the spray too. A capsize may hold at most 40% of the spray pool (480 of 1,200 on High, 1,200 of
+  3,000 on Ultra), so the bow's and the storm's keep theirs. Quads within 2 m of the camera shrink (the cockpit view: a
+  big see-through card up close costs the most fill and shows its flat edge).
+- **AI boats:** half the spray, the rings and foam in full, no streams. Boats more than 120 m from the camera make
+  none.
+- At most 256 kicks wait for a wake step. The attitude march runs only for a hull past 40 deg and only on cells inside
+  her plan box.
+
+Nothing runs while every boat is upright: the contacts return straight away below 50 deg with no linger left.
+
+## Switches
+
+- `sailing.CapsizeWater 0|1` (console, default 1; `GCapsizeWater` in `CapsizeWaterVisuals.cpp` is the one line to turn
+  it off for a release).
+- `-SailingClassicCapsizeWater`: off, as before (compare stills).
+- The physics never reads any of it.
+
+## Tests
+
+- `SailingSim.Visual.CapsizeWater.Contacts`: sailing upright makes nothing; a scripted Sunfish capsize (over in 1.5 s
+  with the boom to leeward, lying 4 s, righted over 3 s) gets rig entries going over, all on the side she went over to,
+  a strong slap, water streaming off the sail as she comes up and none while it lies there; a teleport makes no
+  entry; the J/22, Hobie 16 and Moth have their points; a beach cat splashes bigger than a dinghy.
+  Standalone (clang, `-Wall -Wextra -Werror -Wshadow`): 15 rig entries, none to starboard, strongest 11.7, 1,239 sail
+  drains after righting, 0 while lying.
+- `SailingSim.Visual.CapsizeWater.Draft`: upright, the attitude march agrees with the heel formula to 10 cm; on her side
+  her footprint is narrower than her beam and about a half beam deep; turned turtle she presses.
+- `SailingSim.Visual.CapsizeWater.Kick`: a kick marks the water white at once, its ring travels outward and the foam is
+  gone within half a minute.
+
+## Checking it
+
+- `scripts/run-game.sh 12 -SailingBoat=Sunfish -SailingKnockdownAt=4,95 -SailingQuality=High -SailingShot=cw-sunfish`
+  (and `-SailingClassicCapsizeWater` for the before).
+- Frame sheets: 8 frames 0.35 s apart from the slap, from the chase, low abeam, cockpit and drone cameras, for a Sunfish
+  capsize, a Hobie 16 capsize and a J/22 knockdown (`-SailingKnockdownAt=4,70`).
+- Cost: a capsize view 3 s after the slap on Medium and High (average and worst 1%), against the 60/45 floors.
+
+## Not in step 1
+
+- Green water over the rail through the roll (still off once capsized).
+- Bubbles under the surface and lace foam (`M_WaterV4`, step 2), a crown and curtain mesh and wet, dark sails (step 3),
+  the Moth's nose-dive, the Hobie's pitchpole and a keelboat's dragged rig as their own moments (step 4).

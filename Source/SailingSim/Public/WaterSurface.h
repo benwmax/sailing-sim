@@ -6,6 +6,7 @@
 #include "WakeGrid.h"
 #include "WaveDetail.h"
 #include "HullClip.h"
+#include "CapsizeWater.h"
 #include "WaterSurface.generated.h"
 
 struct FLakeData;
@@ -221,6 +222,11 @@ public:
 	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
 	 *  (M_BowWave's Breaking 0) doesn't break. */
 	static bool BowWave3On();
+	/** Capsize water's switch (docs/capsize-water/): the console's sailing.CapsizeWater (default on, GCapsizeWater in
+	 *  CapsizeWaterVisuals.cpp, the one line to turn it off for a release), off with -SailingClassicCapsizeWater. Off, a
+	 *  capsized boat makes no splash, rings, foam or streams of her own and the wake grid presses her hull by the heel
+	 *  formula, as before. */
+	static bool CapsizeWaterOn();
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	float FarPlaneSizeMeters = 40000.f;
@@ -441,9 +447,16 @@ private:
 		float Age = 0.f, Life = 1.f, Size = 0.03f;
 		uint8 Kind = 0;
 		float Seed = 0.f;
+		uint8 bCapsize = 0; // capsize water's: counted against its share of the pool, and a drop leaves a fleck of foam where it lands
 	};
 	TArray<FDroplet> Droplets;
 	TMap<TWeakObjectPtr<AActor>, FVector> LastBow;
+	// Capsize water (docs/capsize-water/): each boat's contacts with the water (CapsizeWaterVisuals.cpp), and the blows and
+	// marks on the surface they make, handed to the wake grid's next step (UpdateWakeGrid).
+	TMap<TWeakObjectPtr<AActor>, Sailing::FCapsizeWater> CapsizeContacts;
+	TArray<FWakeGrid::FKick> PendingKicks;
+	void UpdateCapsizeWater(float DeltaSeconds);
+	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;
 	struct FShoreFrame { TArray<float> Depth; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; };
