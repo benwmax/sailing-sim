@@ -109,7 +109,7 @@ SHORE_WASH_CODE = """
     float swClock = ShoreWash.x, swTp = max(ShoreWash.y, 0.5), swH = ShoreWash.z;
     float swOn = ShoreWash.w;
     float swHt = zz - WaterZ;
-    float swLace = smoothstep(0.45, 0.8, n01);
+    float swLace = smoothstep(0.5, 0.9, 0.55 * n01 + 0.45 * n003);
 """ + shore_wash.bank(height="swHt", nz="Nw.z", col="c", rough="r", lace="swLace", rag="n05") + """}
 """
 

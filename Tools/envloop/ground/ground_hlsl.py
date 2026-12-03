@@ -270,7 +270,7 @@ base = lerp(base, base * float3(0.55, 0.6, 0.45), under);
     float2 swXY = p.xy;
     float swClock = ShoreWash.x, swTp = max(ShoreWash.y, 0.5), swH = ShoreWash.z;
     float swOn = ShoreWash.w * wet0;
-    float swLace = smoothstep(0.45, 0.8, 0.5 + 0.5 * G.VNoise(p.xy / 0.11 + float2(3.7, -1.9)));
+    float swLace = smoothstep(0.5, 0.9, 0.5 + 0.32 * G.VNoise(p1 / 0.16 + float2(3.7, -1.9)) + 0.28 * G.VNoise(p3 / 0.06 + float2(-8.3, 2.2)));
 {SHORE_WASH}
     // The scans' relief is under the water there.
     nT = lerp(nT, float3(0, 0, 1), 0.7 * swSheet);

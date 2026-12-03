@@ -63,7 +63,7 @@ The HLSL is one text, `Tools/envloop/shore-wash/shore_wash.py`, pasted into each
 | --- | --- |
 | `M_WaterV4`, pixels | The wave train: crests are lines of equal travel time (the shore map's G), so they bend to the bed. Each wave leans forward as it shoals, grows by Green's law to 0.78 of the depth, breaks and runs in as a bore that dies at the waterline. Its foam rides the broken crests (within three waves' travel of the line; it comes in with the wave height, full from 35 cm), and a thin wash lies at the waterline in step with the run-up. It replaces the foam line that pulsed where it stood. |
 | `M_WaterV4`, vertices | The waterline itself rises and falls with each wave (0.4 of the level on a 1 in 10 bank), so the real water meets the sheet. |
-| `M_Ground` and `M_ShoreEdge` | The sheet of water each wave sends up the bank (Stockdon's set-up and swash for the bank's own slope, each wave its own size, fast in and slow out), a foam edge on the water running in and lace behind it, and the band the last three waves wetted, drying from its top in 12 s. On a face steeper than about 40 degrees there is no sheet: the water only rises and falls. The fixed wet band above stays at 45% as the damp ground. |
+| `M_Ground` and `M_ShoreEdge` | The sheet of water each wave sends up the bank (Stockdon's set-up and swash for a 1 in 10 bank, each wave its own size, fast in and slow out), a thin foam line at the edge of the water running in and a little lace behind it, and the band the last three waves wetted, drying from its top in 12 s. On a face steeper than about 40 degrees there is no sheet: the water only rises and falls. The fixed wet band above stays at 45% as the damp ground. |
 
 Why the pixels and the banks draw it: the water mesh is half a metre to eight metres a vertex, too coarse for a wave
 train two to four metres long or a sheet a metre wide.
@@ -77,8 +77,13 @@ Choices that keep it out of trouble:
 - Before a pixel is too big for the wave, the train fades to flat water and its foam to the foam's mean; the foam's lace
   is the wash's soft bubble noise, not the foam texture (sailing-feedback #30's herringbone).
 - A wet sheet keeps its gloss only on near-flat ground (feedback #29's cream glow on sloping wet banks).
-- On a mud flat the sheet is held to what a bore can cover in the time it has (1.6 m on a 1 in 50 flat for the lake's
-  fresh-breeze chop). Stockdon's constant term is an ocean beach's long surge and sent it metres up the flat.
+- The sheet's level is one number along a shore (the run-up on a 1 in 10 bank, as the water's own rise), not each
+  pixel's. The first stills (PC, Dec 3, `Inputs/pr876/pc-1befda3/`) had it follow the pixel's slope: a lidar bank's slope
+  changes by the metre, the level with it, and the sheet broke into white and brown blocks. The cost: on a mud flat the
+  same level reaches further than a real bore would (`FShoreWash` holds a flat's swash to a bore's reach; the banks
+  can't until they can read a smooth slope, from the shore map or a vertex).
+- The sheet is wet sand a little darker than the wet band (0.54 of dry), its foam a line a few centimetres wide at
+  the moving edge. Lace at a third over a sheet 0.4 as dark as the sand read as camouflage (the same stills).
 - Low (which draws `M_Water` and `M_Terrain`) and the garrigue's `M_Terrain` keep today's shore.
 
 Off switch: `-SailingClassicShore` (the parameter's w is 0: the pulsing foam line and the fixed wet band, as before).

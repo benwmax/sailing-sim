@@ -76,7 +76,9 @@ float swTop = max(max(swNow, swZ), max(swSet + swSwing * (0.5 * swS1 - 0.12) - s
 #   roughness (both changed in place), {LACE} 0..1 patchy noise a decimetre across, {RAG} 0..1 noise half a metre across.
 BANK_CORE = PHASE + """
 float swNz = max({NZ}, 0.05);
-float swBeta = sqrt(saturate(1.0 - swNz * swNz)) / swNz;
+// The level comes from one nominal slope (FShoreWash::BreathSlope, as the water's own rise does), not the pixel's. A lidar
+// bank's slope changes by the metre, and a level that followed it broke the sheet into patches (the PC's stills, Dec 3).
+float swBeta = 0.1;
 """ + LEVEL + BREATH + WET_TOP + """
 // A sheet runs up ground; on a face steeper than about 40 degrees the water only rises and falls.
 float swGround = smoothstep(0.6, 0.85, swNz);
@@ -88,17 +90,18 @@ float swSheet = smoothstep(0.0, 0.004 + 0.03 * swSwing, swLevel - swHh) * swIn;
 float swWet = smoothstep(0.0, 0.02 + 0.08 * swR2, swWetTop - swHh) * swIn * (1.0 - swSheet);
 // (Feedback #29: only near-flat ground keeps a wet gloss; a sloping wet face mirrored the sky as a cream glow.)
 float swFlat = smoothstep(0.88, 0.97, swNz);
-{COL} = lerp({COL}, {COL} * 0.55, swWet);
+{COL} = lerp({COL}, {COL} * 0.62, swWet);
 {ROUGH} = lerp({ROUGH}, lerp(0.58, 0.42, swFlat), swWet);
-{COL} = lerp({COL}, {COL} * float3(0.40, 0.44, 0.40), swSheet);
+{COL} = lerp({COL}, {COL} * float3(0.52, 0.56, 0.54), swSheet);
 {ROUGH} = lerp({ROUGH}, lerp(0.5, 0.30, swFlat), swSheet);
-// Foam: a bright edge on the water running in (it comes in over the first 15% of the cycle and thins as it drains),
-// and lace over the sheet behind it.
+// Foam: a thin bright line at the edge of the water running in (it comes in over the first 15% of the cycle and thins
+// as it drains; a few centimetres wide on a 1 in 10 bank), and a little lace over the sheet behind it while it runs.
+// (The PC's stills, Dec 3: lace at a third over a sheet 0.4 as dark as the sand read as camouflage, not water.)
 float swEdgeAmt = swFr < 0.3 ? smoothstep(0.0, 0.15, swFr) : pow(saturate(1.0 - (swFr - 0.3) / 0.7), 1.6);
-float swEdge = exp(-max(swLevel - swHh, 0.0) / (0.10 * swR2 + 0.004));
+float swEdge = exp(-max(swLevel - swHh, 0.0) / (0.03 * swR2 + 0.002)) * smoothstep(0.0, 0.0015, swLevel - swHh) * swIn;
 float swBody = 0.3 + 0.6 * smoothstep(0.0, 0.1, swFr) * (1.0 - smoothstep(0.3, 0.45, swFr));
-float swFoam = saturate(swEdgeAmt * swEdge + 0.35 * swBody * {LACE}) * swSheet * swGround * {FOAM} * smoothstep(0.03, 0.14, swH);
-{COL} = lerp({COL}, float3(0.82, 0.84, 0.82), swFoam);
+float swFoam = saturate(swEdgeAmt * swEdge + 0.12 * swBody * {LACE} * swSheet) * swGround * {FOAM} * smoothstep(0.03, 0.14, swH);
+{COL} = lerp({COL}, float3(0.74, 0.76, 0.74), swFoam);
 {ROUGH} = lerp({ROUGH}, 0.9, swFoam);
 """.replace("{FOAM}", "%.2f" % FOAM)
 
@@ -179,7 +182,8 @@ float swLap = 0.0;
     float swCrest = 0.22 + 0.78 * lerp(0.42, smoothstep(-0.1, 0.7, swForm), swSeen);
     float swFr = frac(ShoreWash.x + swPsi - {LAG});
     float swEdgeAmt = swFr < 0.3 ? smoothstep(0.0, 0.15, swFr) : pow(saturate(1.0 - (swFr - 0.3) / 0.7), 1.6);
-    float swWash = (1.0 - smoothstep(0.0, 0.35 * swBreak, sd)) * (0.3 + 0.7 * swEdgeAmt);
+    // (At least the last 0.3 m of depth: a lidar shelf drops to that in a pace, and the PC's stills showed no line at all.)
+    float swWash = (1.0 - smoothstep(0.0, max(0.35 * swBreak, 0.3), sd)) * (0.3 + 0.7 * swEdgeAmt);
     // (A lake's 15 cm wavelets leave a thin line at the bank, not a band of surf: the broken crests' foam comes in with
     // the wave height, full from 35 cm.)
     swLap = max(swCrest * swBroken * smoothstep(0.05, 0.35, swH), swWash * smoothstep(0.03, 0.14, swH)) * {FOAM} * ShoreWash.w * smoothstep(0.35, 0.8, swDl);
