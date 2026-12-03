@@ -2,6 +2,7 @@
 #include "UnrealClient.h"
 #include "BenchRunner.h"
 #include "Learning.h"
+#include "Handbook.h"
 #include "SailingSim.h"
 #include "SailSession.h"
 #include "SailSave.h"
@@ -158,9 +159,20 @@ void ASailingHUD::BeginPlay()
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingGameMenuTab="), TabArg);
 			int32 TabScreen = -1;
 			for (const SSailFrontEnd::FGameMenuTab& T : SSailFrontEnd::GameMenuTabs()) if (TabArg == T.Label) TabScreen = int32(T.Screen);
+			// The Handbook's stills: -SailingHandbookSeen=all|<n> files every tip (or the first n) as met on this sail, and
+			// -SailingHandbookTip=<tip id> opens on that tip's page.
+			FString SeenArg, TipArg;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingHandbookSeen="), SeenArg);
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingHandbookTip="), TipArg);
 			CloseFrontEnd();
 			FTimerHandle Later;
-			GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, TabScreen]() { OpenGameMenu(TabScreen); }), 4.f, false);
+			GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, TabScreen, SeenArg, TipArg]()
+			{
+				const TArray<FLearningTip>& AllTips = FLearningContent::Get().Tips;
+				const int32 SeenCount = SeenArg == TEXT("all") ? AllTips.Num() : FMath::Clamp(FCString::Atoi(*SeenArg), 0, AllTips.Num());
+				for (int32 TipIndex = 0; TipIndex < SeenCount; ++TipIndex) SailHandbook::NoteShown(AllTips[TipIndex].Id);
+				OpenGameMenu(TabScreen, TipArg);
+			}), 4.f, false);
 			return;
 		}
 		if (Screen == TEXT("FirstLaunch"))
@@ -442,7 +454,7 @@ void ASailingHUD::OpenPause()
 	OpenFrontEnd(ESailScreen::Pause);
 }
 
-void ASailingHUD::OpenGameMenu(int32 Tab)
+void ASailingHUD::OpenGameMenu(int32 Tab, const FString& HandbookTip)
 {
 	using namespace SailingHUDLocal;
 	if (IsFrontEndOpen() || !PlayerOwner) return;
@@ -458,12 +470,14 @@ void ASailingHUD::OpenGameMenu(int32 Tab)
 		bPausedByMenu = true;
 	}
 	Loading.Reset();
-	FrontEnd = SNew(SSailFrontEnd).Start(Start).GameMenu(true).Player(PlayerOwner).OnClose(FSimpleDelegate::CreateUObject(this, &ASailingHUD::CloseFrontEnd));
+	FrontEnd = SNew(SSailFrontEnd).Start(Start).GameMenu(true).HandbookTip(HandbookTip).Player(PlayerOwner).OnClose(FSimpleDelegate::CreateUObject(this, &ASailingHUD::CloseFrontEnd));
 	const TSharedPtr<SWidget> DefaultFocus = FrontEnd->FocusTarget();
 	ShowWidget(FrontEnd.ToSharedRef(), DefaultFocus.IsValid() ? DefaultFocus : TSharedPtr<SWidget>(FrontEnd));
 	FrontEnd->FocusCurrent();
 	SAIL_LOG(Display, TEXT("Game menu: open on tab %d (%s)"), int32(Start), bPausedByMenu ? TEXT("paused") : TEXT("running"));
 }
+
+void ASailingHUD::OpenHandbook(const FString& TipId) { OpenGameMenu(int32(ESailScreen::Handbook), TipId); }
 
 void ASailingHUD::OpenLearning(ESailScreen Screen)
 {

@@ -50,7 +50,9 @@ public:
 	 * ESailScreen of one of SSailFrontEnd::GameMenuTabs (a hotkey's), or -1 for the tab it was last closed on. It pauses
 	 * the sail except in a race. Nothing happens while another menu is up.
 	 */
-	void OpenGameMenu(int32 Tab);
+	void OpenGameMenu(int32 Tab, const FString& HandbookTip = FString());
+	/** The game menu on the Handbook, open at a learning tip's page (the "Why" of the tip on the water; docs/game-menu/). */
+	void OpenHandbook(const FString& TipId);
 	/** Graphics G7: the drill briefing or the quiz after it (paused, like the pause menu). */
 	void OpenLearning(ESailScreen Screen);
 	bool IsFrontEndOpen() const { return FrontEnd.IsValid() || Loading.IsValid(); }

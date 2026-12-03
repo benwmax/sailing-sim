@@ -21,8 +21,9 @@ class APlayerController;
  * USailSessionSubsystem, which reloads the map with it. Credits (from the Title and Settings) reads CREDITS.md.
  */
 enum class ESailScreen : uint8 { Title, World, Launch, Boat, Conditions, Mode, Pause, ConditionsInGame, Settings, Controls, Confirm, Briefing, Quiz, Credits, Career, Gallery, Feedback, FirstLaunch, Customize, Components, Logbook,
-	/** The game menu's own pages (HUD coaching plan slice 3, docs/game-menu/): the lesson running and the chart. */
-	Lesson, Chart };
+	/** The game menu's own pages (HUD coaching plan slices 3 and 4, docs/game-menu/): the lesson running, the chart and
+	 *  the sailor's handbook. */
+	Lesson, Chart, Handbook };
 
 struct FCareerLesson;
 
@@ -35,6 +36,8 @@ public:
 		/** The game menu (Tab; docs/game-menu/): Start is one of its tabs, a tab strip heads every page, Q/E and LB/RB move
 		 *  between tabs, Tab, Esc and the controller's View or B close it. Separate from the pause menu (Esc). */
 		SLATE_ARGUMENT(bool, GameMenu)
+		/** The Handbook's page to open on: a learning tip's id (the "Why" of a tip on the water). */
+		SLATE_ARGUMENT(FString, HandbookTip)
 		/** The menus closed (Resume, or the title's Logbook and Replays): the game takes input again. */
 		SLATE_EVENT(FSimpleDelegate, OnClose)
 	SLATE_END_ARGS()
@@ -111,6 +114,9 @@ public:
 	/** The game menu pauses the sail, except in a race (the plan's rule: a race's clock never stops for a menu). */
 	static bool GameMenuPauses(ESailMode Mode);
 	bool IsGameMenu() const { return bGameMenu; }
+	/** The Handbook's page on show ("tip:<id>", "term:<term>" or empty) and whether its list is the glossary. */
+	const FString& GetHandbookPick() const { return HandbookPick; }
+	bool ShowsGlossary() const { return bHandbookGlossary; }
 	/** The game menu's Chart tab is up: the HUD draws the chart under it (ASailingHUD::DrawHUD). */
 	bool ShowsChart() const { return bGameMenu && Current() == ESailScreen::Chart; }
 	/** Shows the game menu's tab (its index in GameMenuTabs): the page is rebuilt in place, the stack stays one deep. */
@@ -164,6 +170,13 @@ private:
 	FVector2D ChartStick = FVector2D::ZeroVector;
 	float ChartZoomStick = 0.f, ChartZoomCarry = 0.f;
 	EActiveTimerReturnType TickChartStick(double Time, float Delta);
+	/** The Handbook tab (slice 4, Handbook.h): the tips met by topic, or the glossary, beside the page picked. */
+	FEntry BuildHandbook();
+	/** The Handbook's list: the tips met (false) or the glossary (true); G or the pad's X swaps them. */
+	void SetHandbookGlossary(bool bGlossary);
+	bool bHandbookGlossary = false;
+	/** The page on show: "tip:<id>" or "term:<term>"; empty for the handbook's own cover. */
+	FString HandbookPick;
 	/** The developer-only asset gallery (docs/gallery/pc/, Inputs/gallery/brief.md G2; UI/SailGallery.cpp). */
 	FEntry BuildGallery();
 	/** UI overhaul (docs/ui-overhaul/; UI/SailComponents.cpp): the developer-only component page, every token, type style

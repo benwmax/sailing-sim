@@ -521,6 +521,7 @@ private:
 	FCareerProgress::FAward CareerAward;
 	FString DevFinishOutcome;   // DevFinishDrill's outcome, used on the next drill update
 	FLearningCoach Learning;
+	double HandbookTipAt = -100.0;   // the coach's last tip filed in the handbook (its ShownAt)
 	size_t LearningTrafficEvents = 0;
 	double NextDockScan = 0.0, NearestDock = -1.0;
 	void UpdateLearning();

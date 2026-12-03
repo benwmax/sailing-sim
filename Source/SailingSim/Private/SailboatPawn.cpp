@@ -8,6 +8,7 @@
 #include "PerfScopes.h"
 #include "SailingHUD.h"
 #include "UI/SailFrontEnd.h"
+#include "Handbook.h"
 #include "UI/SailHud.h"
 #include "UI/SailUIStyle.h"
 #include "Framework/Application/SlateApplication.h"
@@ -931,6 +932,8 @@ void ASailboatPawn::FinishCaptureTelemetry()
 void ASailboatPawn::BeginPlay()
 {
 	Super::BeginPlay();
+	// The handbook's "Came up today" starts empty on each sail (the map loads for every cast-off).
+	if (!bTrafficBoat && !bGhost) SailHandbook::StartSail();
 
 	// Boat detail pass: braided rope and 1x19 wire for the live rig lines (scripts/import_boat_detail.py), when imported;
 	// otherwise the flat MI_Boat_Rope / MI_Boat_Stainless stay. -SailingFlatRope compares.
@@ -3625,8 +3628,16 @@ void ASailboatPawn::UpdateLearning()
 		F.WindFromDeg = W.Wind.FromDegrees;
 		F.bTidal = GM->GetLake().IsTidal();
 	}
-	if (const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this); Session && Session->bHasActive) F.AirTempF = Session->Active.Conditions.AirTempF;
+	const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this);
+	if (Session && Session->bHasActive) F.AirTempF = Session->Active.Conditions.AirTempF;
 	Learning.Update(F, FLearningContent::Get());
+	// The handbook (docs/game-menu/): a tip that comes up with tips on is filed under its topic, and in today's list.
+	if (Learning.ShownAt() != HandbookTipAt)
+	{
+		HandbookTipAt = Learning.ShownAt();
+		const bool bTipsOn = !Session || !Session->bHasActive || Session->Active.bLearningTips;
+		if (const FLearningTip* Tip = Learning.Current(F.Time); Tip && bTipsOn && IsPlayerControlled()) SailHandbook::NoteShown(Tip->Id);
+	}
 }
 
 void ASailboatPawn::UpdateDrillVisuals()

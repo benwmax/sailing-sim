@@ -33,14 +33,14 @@ namespace
 	}
 }
 
-// The tabs: Lesson, Chart, Logbook, Controls in that order, round the ends both ways; the chart and logbook keys land on
+// The tabs: Lesson, Chart, Logbook, Handbook, Controls in that order, round the ends both ways; the chart and logbook keys land on
 // their tabs; it pauses the sail except in a race.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingGameMenuTabsTest, "SailingSim.UI.GameMenu.Tabs", GameMenuFlags)
 bool FSailingGameMenuTabsTest::RunTest(const FString&)
 {
 	const TArray<SSailFrontEnd::FGameMenuTab>& Tabs = SSailFrontEnd::GameMenuTabs();
-	const ESailScreen Order[] = { ESailScreen::Lesson, ESailScreen::Chart, ESailScreen::Logbook, ESailScreen::Controls };
-	if (!TestTrue(TEXT("At least the four tabs of slice 3"), Tabs.Num() >= UE_ARRAY_COUNT(Order))) return false;
+	const ESailScreen Order[] = { ESailScreen::Lesson, ESailScreen::Chart, ESailScreen::Logbook, ESailScreen::Handbook, ESailScreen::Controls };
+	if (!TestTrue(TEXT("At least the five tabs of slices 3 and 4"), Tabs.Num() >= UE_ARRAY_COUNT(Order))) return false;
 	for (int32 I = 0; I < UE_ARRAY_COUNT(Order); ++I)
 	{
 		TestTrue(FString::Printf(TEXT("Tab %d is %s"), I, Tabs[I].Label), Tabs[I].Screen == Order[I]);
