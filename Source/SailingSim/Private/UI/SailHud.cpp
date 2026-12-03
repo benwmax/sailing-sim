@@ -1431,7 +1431,10 @@ void SSailHud::Refresh()
 			TipBody = bSorted ? FText::GetEmpty() : FText::FromString(UTF8_TO_TCHAR(CardMsg->Body.c_str()));
 			TipWhy = FText::FromString(Why);
 			TipBarColor = bSorted || CardMsg->Level == 1 ? Starboard : (CardMsg->Level >= 3 ? Port : (CardMsg->Level == 2 ? Warn : Accent));
-			const FString WhyKey = KeyName(TEXT("CoachWhy"), false);
+			// Punctuation keys read as their mark on the card (the binding's name is "Semicolon").
+			FString WhyKey = KeyName(TEXT("CoachWhy"), false);
+			if (WhyKey == TEXT("Semicolon")) WhyKey = TEXT(";");
+			else if (WhyKey == TEXT("Apostrophe")) WhyKey = TEXT("'");
 			TipHint = Why.IsEmpty() || bSorted ? FText::GetEmpty() : FText::FromString(bTipWhy
 				? FString::Printf(TEXT("%s or Esc: back to sailing"), *WhyKey)
 				: FString::Printf(TEXT("%s  Why"), *WhyKey));
