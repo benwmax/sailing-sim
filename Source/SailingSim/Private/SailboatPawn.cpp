@@ -1172,6 +1172,21 @@ void ASailboatPawn::ApplyDifficulty()
 	FSceneLimits::For(!bTrafficBoat && !bGhost && GM && GM->GetScene()).ApplyTo(Boat.GetMutableConfig());
 }
 
+namespace
+{
+	/** -SailingReef=<n> on a square-rigger reefs her topsails (the frigate's sail stills, Nov 30 2026: the arg reached only a
+	 *  fore-and-aft reef). Applied at the reset and again when a start clears the controls (StartDrill). */
+	void SquareReefFromArg(const FBoatConfig& Cfg, int32 ReefArg, FBoatControls& Out)
+	{
+		for (int32 I = 0; I < int32(Cfg.Square.Sails.size()) && I < Sailing::kMaxSquareSails; ++I)
+		{
+			const Sailing::FSquareSailDef& Sq = Cfg.Square.Sails[size_t(I)];
+			if (Sq.Kind == Sailing::ESquareSailKind::Topsail)
+				Out.SquareReef[I] = (unsigned char)FMath::Clamp(ReefArg, 0, int32(Sq.ReefAreaFraction.size()));
+		}
+	}
+}
+
 void ASailboatPawn::ResetBoat()
 {
 	CameraShoreLiftCm = 0.f;   // #498: the view starts again from where the boat starts
@@ -1243,14 +1258,7 @@ void ASailboatPawn::ResetBoat()
 	if (!bTrafficBoat && FParse::Value(SailingArgs::Dev(), TEXT("SailingReef="), ReefArg))
 	{
 		Controls.Reef = FMath::Clamp(ReefArg, 0, int32(Boat.GetConfig().ReefLuffFraction.size()));
-		// A square-rigger reefs her topsails (the frigate's sail stills, Nov 30 2026: the arg reached only a fore-and-aft reef).
-		const FBoatConfig& ReefCfg = Boat.GetConfig();
-		for (int32 I = 0; I < int32(ReefCfg.Square.Sails.size()) && I < Sailing::kMaxSquareSails; ++I)
-		{
-			const Sailing::FSquareSailDef& Sq = ReefCfg.Square.Sails[size_t(I)];
-			if (Sq.Kind == Sailing::ESquareSailKind::Topsail)
-				Controls.SquareReef[I] = (unsigned char)FMath::Clamp(ReefArg, 0, int32(Sq.ReefAreaFraction.size()));
-		}
+		SquareReefFromArg(Boat.GetConfig(), ReefArg, Controls);
 	}
 	TrimAssist.Reset();
 	// Prologue step 2: the crew start again from the reset boat (the scene's checkpoint moves the player as it re-enters).
@@ -3471,6 +3479,11 @@ void ASailboatPawn::StartDrill(ESailingDrill Drill)
 		Controls.MainSheet = Controls.JibSheet = 0.6;
 		TrimAssist.Reset(); // a new start: no held ease or tack call carried over (feedback #23)
 		if (!bTrafficBoat && FParse::Param(SailingArgs::Dev(), TEXT("SailingSpinnaker"))) Controls.bSpinnaker = Boat.GetConfig().HasSpinnaker();
+		if (int32 StartReef = 0; !bTrafficBoat && FParse::Value(SailingArgs::Dev(), TEXT("SailingReef="), StartReef))
+		{
+			Controls.Reef = FMath::Clamp(StartReef, 0, int32(Boat.GetConfig().ReefLuffFraction.size()));
+			SquareReefFromArg(Boat.GetConfig(), StartReef, Controls);
+		}
 		ApplyStateToTransform();
 	}
 	MaxContactKnots = 0.0;
