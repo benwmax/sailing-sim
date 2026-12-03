@@ -83,7 +83,35 @@ namespace SailingPerf
 		double Begin;
 		bool bTraced = false;
 	};
+
+	/** docs/frame-pacing/: an Insights CPU event only (no slice counter, so the bench's numbers are unchanged), with a name
+	 *  made at run time (a boat's) or a literal. End() closes it before its block does; a null name traces nothing. */
+	struct FTraceScope
+	{
+		explicit FTraceScope(const TCHAR* Name)
+		{
+#if CPUPROFILERTRACE_ENABLED
+			bTraced = Name && UE_TRACE_CHANNELEXPR_IS_ENABLED(CpuChannel);
+			if (bTraced) FCpuProfilerTrace::OutputBeginDynamicEvent(Name);
+#endif
+		}
+		~FTraceScope() { End(); }
+		void End()
+		{
+#if CPUPROFILERTRACE_ENABLED
+			if (bTraced) FCpuProfilerTrace::OutputEndEvent();
+#endif
+			bTraced = false;
+		}
+		FTraceScope(const FTraceScope&) = delete;
+		FTraceScope& operator=(const FTraceScope&) = delete;
+		bool bTraced = false;
+	};
 }
+
+/** A trace-only scope that ends at SAILING_TRACE_END(Name) (or its block's end), for a stretch that keeps its indentation. */
+#define SAILING_TRACE_BEGIN(Name) SailingPerf::FTraceScope SailingTrace_##Name(TEXT("Sailing_") TEXT(#Name))
+#define SAILING_TRACE_END(Name) SailingTrace_##Name.End()
 
 #define SAILING_PERF_SCOPE_BEGIN(Slice) SailingPerf::FManualScope SailingPerfManual_##Slice(SailingPerf::ESlice::Slice)
 #define SAILING_PERF_SCOPE_END(Slice) SailingPerfManual_##Slice.End()

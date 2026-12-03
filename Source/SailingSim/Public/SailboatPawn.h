@@ -1235,6 +1235,13 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> PhotoContext;
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UInputAction>> Actions;
 
+	// docs/frame-pacing/: this boat's own name on her tick's trace events ("Sailing_PawnTick SailboatPawn_3 J22 (AI)"), made
+	// only while the CPU trace channel is on and again when her class or role changes; null when not tracing.
+	const TCHAR* TraceTickName(bool bAfterPhysics);
+	FString TraceTickLabel, TraceAfterLabel;
+	const char* TraceLabelBoat = nullptr;
+	int32 TraceLabelRole = -1;
+
 public:
 	// Perf 1: the physics task and its join tick (last, so the task is joined before the boat it steps is destroyed).
 	FBoatPhysicsTask PhysicsTask;

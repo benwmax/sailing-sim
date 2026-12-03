@@ -91,4 +91,10 @@ private:
 	int32 PopulatedLevel = -1;
 	/** Perf 1: the game's clock (unix seconds) for the tidal current, read once a frame on the game thread. */
 	double UnixNow = 0.0;
+	/** docs/frame-pacing/: each AI sailboat's step named in a CPU trace ("Sailing_TrafficBoat #3 Name J22 SailboatPawn_5"), by
+	 *  vessel id, made while tracing; StepTraceNames holds them in FTrafficSim::Step's order (its sailboats as listed in
+	 *  GetVessels), refreshed on the game thread before each step and only read by the workers. */
+	TMap<int32, FString> StepTraceLabels;
+	TArray<const TCHAR*> StepTraceNames;
+	void RefreshStepTraceNames();
 };

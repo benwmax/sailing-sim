@@ -1264,9 +1264,35 @@ void ASailboatPawn::ResetBoat()
 	if (!bTrafficBoat) BeginRun(TEXT("Sail"));
 }
 
+const TCHAR* ASailboatPawn::TraceTickName(bool bAfterPhysics)
+{
+#if CPUPROFILERTRACE_ENABLED
+	if (!UE_TRACE_CHANNELEXPR_IS_ENABLED(CpuChannel)) return nullptr;
+	const int32 TraceRole = bGhost ? 2 : bTrafficBoat ? 1 : 0;
+	if (TraceLabelBoat != Boat.GetConfig().Name || TraceLabelRole != TraceRole || TraceTickLabel.IsEmpty())
+	{
+		TraceLabelBoat = Boat.GetConfig().Name;
+		TraceLabelRole = TraceRole;
+		const TCHAR* TraceRoleText = TraceRole == 2 ? TEXT("ghost") : TraceRole == 1 ? TEXT("AI") : TEXT("player");
+		TraceTickLabel = FString::Printf(TEXT("Sailing_PawnTick %s %hs (%s)"), *GetName(), TraceLabelBoat, TraceRoleText);
+		TraceAfterLabel = FString::Printf(TEXT("Sailing_PawnAfterPhysics %s %hs (%s)"), *GetName(), TraceLabelBoat, TraceRoleText);
+	}
+	return bAfterPhysics ? *TraceAfterLabel : *TraceTickLabel;
+#else
+	(void)bAfterPhysics;
+	return nullptr;
+#endif
+}
+
 void ASailboatPawn::Tick(float DeltaSeconds)
 {
+	// docs/frame-pacing/: trace-only scopes (no slice counters, no behaviour) so a CPU trace names where a slow tick goes
+	// and on which boat (the PC's Gulf trace had 24-29 ms of unscoped pawn tick).
+	SailingPerf::FTraceScope NamedTick(TraceTickName(false));
+	SAILING_TRACE_BEGIN(PawnSuperTick);
 	Super::Tick(DeltaSeconds);
+	SAILING_TRACE_END(PawnSuperTick);
+	SAILING_TRACE_BEGIN(PawnPreamble); // keys, feedback recorder, showroom, photo-at
 	// The chase camera's lag comes back once the arm has updated at the boat's new place (it ticks after the pawn).
 	if (bChaseSnapPending && GFrameCounter > ChaseSnapFrame + 1)
 	{
@@ -1317,8 +1343,10 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 				SailingFrame::ToMapCm(GetWorld(), FreeCam->GetActorLocation()).Z / 100.0);
 		}
 	}
+	SAILING_TRACE_END(PawnPreamble);
 	if (!bTrafficBoat && (bWatching || bPhoto))
 	{
+		SAILING_TRACE_BEGIN(PawnWatchOrPhoto);
 		// The boat holds still (photo mode holds the world clock too: ASailingGameMode::SetWorldHeld); only the replay
 		// and the cameras move.
 		if (bPhoto && FreeCam)
@@ -1358,13 +1386,14 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	if (bTrafficBoat)
 	{
 		// The traffic simulation sails her; draw where she is, her rig and sails, and her lights.
-		ApplyStateToTransform();
+		{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnTrafficTransform); ApplyStateToTransform(); }
 		// Held for photo mode, her sails hold their shape with her.
 		const ASailingGameMode* HeldGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 		if (!HeldGM || !HeldGM->IsWorldHeld()) UpdateRigVisuals(DeltaSeconds);
-		UpdateNavLights();
+		{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnNavLights); UpdateNavLights(); }
 		return;
 	}
+	SAILING_TRACE_BEGIN(PawnChaseAndInput);
 	// Settings > Field of view: the chase camera follows the row as it changes (photo mode keeps its lens, the capture
 	// presets theirs, the cockpit sets its own each frame).
 	if (!IsCameraPlaced() && !IsCaptureMode() && Camera && Camera->FieldOfView != USailingSettings::Get()->ChaseFov()) Camera->SetFieldOfView(USailingSettings::Get()->ChaseFov());
@@ -1374,6 +1403,8 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	{
 		Controls.bRighting = false; // back aboard once she is up
 	}
+	SAILING_TRACE_END(PawnChaseAndInput);
+	SAILING_TRACE_BEGIN(PawnDemoPilot);
 	if (bDemo)
 	{
 		// Close-hauled from the start, tack after 9 s and every 12 s after that; the camera drifts around the boat.
@@ -1420,6 +1451,8 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		}
 		ApplyChaseRotation();
 	}
+	SAILING_TRACE_END(PawnDemoPilot);
+	SAILING_TRACE_BEGIN(PawnShipHelm);
 	if (!bTrafficBoat && !bGhost) UpdateShipManoeuvre();
 	if (bShipHelmsman && !bDemo && !ShipHandling.IsActive())
 	{
@@ -1429,6 +1462,8 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		Controls.Tiller = WalkPilot.Update(Boat);
 	}
 
+	SAILING_TRACE_END(PawnShipHelm);
+
 	const FWindField& Wind = GetWind();
 	const ASailingGameMode* GameMode = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 	const FWaveField* Waves = GameMode ? &GameMode->GetWaves() : nullptr;
@@ -1436,6 +1471,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	if (GameMode)
 	{
 		// The tidal current where the boat is (it changes over minutes and kilometers, so once a frame is plenty).
+		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnWaterCurrent);
 		const Vec3 O = Boat.OriginPosition();
 		Boat.SetWaterCurrent(GameMode->GetCurrentAt(O.X, O.Y));
 	}
@@ -1452,6 +1488,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	// is on the same instant. Graphics G4: the front end and the loading screen hold the boat where it is while the world
 	// keeps moving: its time is carried along with the clock instead. A boat more than a second off the clock (spawned,
 	// reset or held) joins it where it is. Without a game mode (a bare test world) the boat keeps its own steps.
+	SAILING_TRACE_BEGIN(PawnClock);
 	int32 Steps = 0;
 	if (ASailingGameMode* ClockMode = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
@@ -1475,6 +1512,8 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		ShowroomPilot.TargetTWADeg = 70.0 * ShowroomSide;
 		Controls.Tiller = ShowroomPilot.Update(Boat);
 	}
+	SAILING_TRACE_END(PawnClock);
+	SAILING_TRACE_BEGIN(PawnStepJob); // the job's inputs and the crew stations
 	// Stowed in her slip (covered and furled, as drawn), the sails give no force (docs/dock-look/).
 	Controls.bSailsDown = bSailsStowed && StowedDress && IsTiedUp();
 	// Perf 1: the steps run on a task when they can (BoatPhysicsTask.h); the join tick (TG_PostPhysics) does the rest.
@@ -1506,10 +1545,12 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		Job.Stations = &Stations;
 		if (Steps > 0) { GrindTaps = 0; bTravellerDumpPressed = false; } // handed to this frame's steps
 	}
+	SAILING_TRACE_END(PawnStepJob);
 	{
 		SAILING_PERF_SCOPE(BoatPhysics);
 		if (PhysicsTask.Start(this, PhysicsJoinTick, Job)) return;
 	}
+	NamedTick.End(); // (the after-physics part carries its own name)
 	TickAfterPhysics(DeltaSeconds);
 }
 
@@ -1548,24 +1589,29 @@ void ASailboatPawn::TraceBoatState()
 
 void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 {
+	SailingPerf::FTraceScope NamedTick(TraceTickName(true)); // docs/frame-pacing/: trace-only, as in Tick
 	if (PhysicsTask.IsPending()) { SAILING_PERF_SCOPE(BoatPhysics); PhysicsTask.Wait(); }
+	SAILING_TRACE_BEGIN(PawnRun);
 	if (!bTrafficBoat && !bGhost) TraceBoatState();
 	const ASailingGameMode* GameMode = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 	if (!bTrafficBoat && !bGhost) UpdateRun(DeltaSeconds);
-	ApplyStateToTransform(true);
+	SAILING_TRACE_END(PawnRun);
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnTransform); ApplyStateToTransform(true); }
 	UpdateRigVisuals(DeltaSeconds);
-	UpdateShipOutside(DeltaSeconds);
-	UpdateShipRig(DeltaSeconds);
-	UpdateShipFrames(DeltaSeconds);
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnShipOutside); UpdateShipOutside(DeltaSeconds); }
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnShipRig); UpdateShipRig(DeltaSeconds); }
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnShipFrames); UpdateShipFrames(DeltaSeconds); }
 	if (IsCaptureMode() && !bTrafficBoat) { SAILING_PERF_SCOPE(BoatCapture); UpdateCapture(DeltaSeconds); }
 
 	if (Water)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnWakeHandOff);
 		const FBoatTelemetry& T = Boat.GetTelemetry();
 		const Vec3 O = Boat.OriginPosition();
 		Water->SetBoatForWake(FVector2D(O.X, O.Y), T.Heading, T.BoatSpeed, T.Heel);
 	}
 	{ SAILING_PERF_SCOPE(BoatSound); UpdateSound(DeltaSeconds); }
+	SAILING_TRACE_BEGIN(PawnCameras); // walk, cockpit and mounted cameras, deck streaming, below-deck adapt, buffet
 	if (bCockpit && CanWalk() && !bTrafficBoat && (bWalking || HelmOnWalkMap()))
 	{
 		// A ship (docs/ship-walk/): her helm view is you at the wheel, and On deck walks you about her. A yacht's helm view
@@ -1582,7 +1628,9 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 		UpdateBelowAdapt(DeltaSeconds);
 	}
 	if (!bTrafficBoat && !bGhost) UpdateCameraBuffet(DeltaSeconds);
+	SAILING_TRACE_END(PawnCameras);
 	SAILING_PERF_SCOPE(BoatLearning); // the rest of the tick
+	SAILING_TRACE_BEGIN(PawnDrills);
 
 	// Drills: follow the boat and the crew's actions.
 	const FBoatTelemetry& Tel = Boat.GetTelemetry();
@@ -1626,6 +1674,8 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 			Save->Commit();
 		}
 	}
+	SAILING_TRACE_END(PawnDrills);
+	SAILING_TRACE_BEGIN(PawnSceneAndLearning);
 	// Prologue step 1: the scripted scene follows this boat (the game mode owns it and judges it on the sim clock). The
 	// crew-action button answers the call that asks for an action; step 2: the station merge reports the station and the
 	// controls the player worked (UpdateStations).
@@ -1649,6 +1699,8 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 	}
 	UpdateDrillVisuals();
 	if (!bTrafficBoat && !bGhost) UpdateLearning();
+	SAILING_TRACE_END(PawnSceneAndLearning);
+	SAILING_TRACE_BEGIN(PawnDevArgs);
 
 	// Screenshots and the gate: -SailingChart=<m per pixel> opens the chart, -SailingPlotFix takes three bearings.
 	if (!bChartArgsApplied && Boat.GetState().Time > 2.0 && GameMode)
@@ -1731,12 +1783,14 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 		}
 	}
 
+	SAILING_TRACE_END(PawnDevArgs);
+
 	// Dead reckoning on the compass heading and the log (speed through the water).
-	Plot.Advance(GetHeadingTrueDeg(), Tel.SpeedThroughWater, DeltaSeconds, Boat.GetState().Time);
-	UpdateNavLights();
-	UpdateLogbook(DeltaSeconds);
-	Recording.Record(Boat);
-	UpdateGhost(DeltaSeconds);
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnPlot); Plot.Advance(GetHeadingTrueDeg(), Tel.SpeedThroughWater, DeltaSeconds, Boat.GetState().Time); }
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnNavLights); UpdateNavLights(); }
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnLogbook); UpdateLogbook(DeltaSeconds); }
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnRecording); Recording.Record(Boat); }
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnGhost); UpdateGhost(DeltaSeconds); }
 }
 
 Sailing::FBoatModel* ASailboatPawn::InitTraffic(int32 Type, double X, double Y, double HeadingRad)
