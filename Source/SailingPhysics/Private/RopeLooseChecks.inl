@@ -249,9 +249,9 @@ namespace Sailing
 		// 1. A tack as the game hands it over: the sheets change over when the jib goes aback, 1.2 s before its clew is
 		// across (here a clew that sheets 25 cm aft of the mast and swings round its front). The new working sheet's lay
 		// is then the straight line from its lead to the clew on the far side, passing behind the mast, and the rope lies
-		// round the mast's front. Hauled to the lay's length it is stretched a tenth round the mast (half a second of
-		// that and the stuck rule lays it again, through the mast). It is not hauled until the clew has brought it
-		// round; then it is, and nothing is laid again.
+		// round the mast's front. Hauled all the same it is drawn snug to the mast (stretched a tenth, before hauling
+		// stopped for a rope that does not come). It is not hauled until the clew has brought it round; then it is, and
+		// nothing is laid again.
 		const FHeightField Field = LooseModelField();
 		std::vector<FCapsule> Round(1);
 		Round[0].A = Vec3(240.0, 0.0, 20.0);
@@ -330,16 +330,22 @@ namespace Sailing
 		};
 		// (Rule 0: without the rule; 1: with it; 2: with it, the clew stopping level with the mast, so the lay itself goes
 		// through the mast and has no side: the rope must not be laid again and again, and after CaughtSeconds it is
-		// hauled like any other.)
-		double Wrong[3] = { 0.0, 0.0, 0.0 }, Deep[3] = { 0.0, 0.0, 0.0 }, EndFront[3] = { 0.0, 0.0, 0.0 }, Strain[3] = { 0.0, 0.0, 0.0 };
-		int Relays[3] = { 0, 0, 0 };
+		// hauled like any other. 3: the same with a post 12 cm in radius, so the way round it is 6% longer than the lay
+		// through it: the rope is drawn snug to the post and keeps the rope it needs. At 47b63e0 a rope stretched 3% for
+		// half a second was laid again: here once, through the post, 9.6 cm deep; in the game three times in one tack of
+		// the J/22, Inputs/pr869/mac-47b63e0/game.)
+		std::vector<FCapsule> Thick = Round;
+		Thick[0].R = 12.0;
+		double Wrong[4] = { 0.0, 0.0, 0.0, 0.0 }, Deep[4] = { 0.0, 0.0, 0.0, 0.0 }, EndFront[4] = { 0.0, 0.0, 0.0, 0.0 }, Strain[4] = { 0.0, 0.0, 0.0, 0.0 };
+		int Relays[4] = { 0, 0, 0, 0 };
 		bool bFrontFirst = true;
 		const double CaughtSeconds = RopeSim::FLooseSettings().CaughtSeconds;
-		for (int Rule = 0; Rule < 3; ++Rule)
+		for (int Rule = 0; Rule < 4; ++Rule)
 		{
 			FLooseRopes Ropes;
 			if (Rule == 0) Ropes.Set.CaughtSeconds = -1.0;
-			const double Aft = Rule == 2 ? 62.0 : 72.0;
+			const double Aft = Rule >= 2 ? 62.0 : 72.0;
+			const std::vector<FCapsule>& Posts = Rule == 3 ? Thick : Round;
 			FFrame Frame;
 			std::vector<Vec3> Lay;
 			const double Fps = 60.0;
@@ -347,7 +353,7 @@ namespace Sailing
 			{
 				const double Time = double(K) / Fps;
 				const double Slack = LayAt(Time, Aft, Lay);
-				Ropes.Begin(Time, Frame, &Field, &Round);
+				Ropes.Begin(Time, Frame, &Field, &Posts);
 				const int Job = Ropes.Submit(1, 0.45, Slack, Lay);
 				Ropes.RunJob(Job);
 				const std::vector<Vec3>* Loose = Ropes.Result(Job);
@@ -365,10 +371,11 @@ namespace Sailing
 				const bool bWrong = (LayX > 240.0) != (DrawnX > 240.0);
 				if (bWrong) Wrong[Rule] += 1.0 / Fps;
 				if (Time > 1.5 && Time < 2.0 && DrawnX < 245.0) bFrontFirst = false;
-				if (Loose)
+				// (the thick post stands in the lay from the start: looked at once the rope has been pushed out of it)
+				if (Loose && (Rule != 3 || Time > 1.0))
 				{
 					Vec3 N;
-					for (size_t I = 0; I + 1 < Drawn.size(); ++I) for (int J = 0; J < 5; ++J) Deep[Rule] = std::max(Deep[Rule], -RopeSim::CapsuleDistance(Round[0], RopeSim::Lerp(Drawn[I], Drawn[I + 1], double(J) / 4.0), N));
+					for (size_t I = 0; I + 1 < Drawn.size(); ++I) for (int J = 0; J < 5; ++J) Deep[Rule] = std::max(Deep[Rule], -RopeSim::CapsuleDistance(Posts[0], RopeSim::Lerp(Drawn[I], Drawn[I + 1], double(J) / 4.0), N));
 					const double Rest = Ropes.RestOf(1);
 					if (Rest > 0.0) Strain[Rule] = std::max(Strain[Rule], RopeSim::PolyLength(Drawn) / Rest - 1.0);
 				}
@@ -385,7 +392,9 @@ namespace Sailing
 		R.Lines.push_back(Fmt("then laid again %.0f times (pass: 1), ending %.0f cm from the mast's station (pass: aft of it)", double(Relays[1]), EndFront[1]));
 		R.Lines.push_back(Fmt("the clew stopping level with the mast (the lay goes through it): laid again %.0f times in 6 s (pass: 1 at most), stretched %.2f%% at most (pass under 3)",
 			double(Relays[2]), 100.0 * Strain[2]));
-		R.bPass = bTack && bFrontFirst && Wrong[1] < CaughtSeconds + 0.25 && Strain[1] < 0.01 && Deep[1] < 0.5 * 0.45 && Relays[1] == 1 && EndFront[1] < 0.0 && Relays[2] <= 1 && Strain[2] < 0.03;
+		R.Lines.push_back(Fmt("the same with a post 12 cm in radius (6%% further round than through): laid again %.0f times in 6 s (pass: 0), stretched %.2f%% at most (pass under 4), %.1f mm into the post (pass under %.2f)",
+			double(Relays[3]), 100.0 * Strain[3], 10.0 * Deep[3], 5.0 * 0.45));
+		R.bPass = Relays[3] == 0 && Strain[3] < 0.04 && Deep[3] < 0.5 * 0.45 && bTack && bFrontFirst && Wrong[1] < CaughtSeconds + 0.25 && Strain[1] < 0.01 && Deep[1] < 0.5 * 0.45 && Relays[1] == 1 && EndFront[1] < 0.0 && Relays[2] <= 1 && Strain[2] < 0.03;
 		return R;
 	}
 
