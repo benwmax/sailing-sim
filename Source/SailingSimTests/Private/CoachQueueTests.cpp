@@ -288,7 +288,9 @@ bool FSailingTipCardNoTrimTest::RunTest(const FString&)
 		F.Knots = 3.0;
 		F.TwaDeg = 60.0;
 		F.TwsKnots = 10.0;
-		for (int32 I = 0; I < 40; ++I) { F.Time = I * 0.05; Coach.Update(F, Content); }
+		// The drill starts on the second frame (the events take their first frame as the last one, so a drill already
+		// running then has no start).
+		for (int32 I = 0; I < 40; ++I) { F.Time = I * 0.05; F.bDrillActive = I > 0; Coach.Update(F, Content); }
 		const TArray<FLearningCoach::FPick>& Picks = Coach.RecentPicks();
 		if (TestTrue(TEXT("Two tips picked inside 2 s"), Picks.Num() >= 2))
 		{
