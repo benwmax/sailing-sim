@@ -1,0 +1,8 @@
+2026-12-03 02:17:12 gulftrace on Windows-main-dfe29020 : exit 0; 1828 s; Saved 7B5CA7BE
+2026-12-03 02:17:13   trace 1529 MB; D: 335 GB free
+2026-12-03 02:17:14   gulftrace frames 1200-1500 s: 15653, over 45 ms 8; worst 2,641 ms at 1,200.5 s (game 12, render 17); 62 ms at 1,200.6 s (game 15, render 63); 51 ms at 1,200.6 s (game 47, render 51); 46 ms at 1,414.8 s (game 45, render 15); 46 ms at 1,451.0 s (game 45, render 20)
+2026-12-03 02:18:14 GULFTRACE STOPPED: Cannot convert value "+inf" to type "System.Double". Error: "The input string '+inf' was not in a correct format."
+2026-12-03 02:18:14 GULFTRACE END
+2026-12-03 02:23:28   export again: 15652 ticks with numeric times, 21 over 40 ms after the first 2 s
+2026-12-03 02:24:34   long_ticks: 21 long game-thread ticks (gulf)
+2026-12-03 02:24:34 GULFTRACE EXPORT DONE
