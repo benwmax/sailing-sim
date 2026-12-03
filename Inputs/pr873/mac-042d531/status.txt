@@ -1,0 +1,10 @@
+queued 15:23:57: after the #876 settled job
+#873 042d531 on main 70992a18b start 16:37:19
+  built, warnings 0
+  SailingSim.Smoke.Logbook (exit 0): 2 passed, 0 failed, 2 total 16:38:15
+Success  SailingSim.Smoke.LogbookListsLocalTime
+Success  SailingSim.Smoke.LogbookWritesEntries
+  SailingSim.UI (exit 0): 58 passed, 0 failed, 58 total 16:38:36
+  SailingSim.Drills (exit 0): 11 passed, 0 failed, 11 total 16:38:53
+Success  SailingSim.Drills.DinghyContent
+  still gm-logbook

@@ -1,0 +1,13 @@
+Success  SailingSim.Drills.CrewOverboard
+Success  SailingSim.Drills.DinghyContent
+Success  SailingSim.Drills.HeaveTo
+Success  SailingSim.Drills.LearningContent
+Success  SailingSim.Drills.LearningEvents
+Success  SailingSim.Drills.ReturnAndDock
+Success  SailingSim.Drills.SailATriangle
+Success  SailingSim.Drills.StartNotPinching
+Success  SailingSim.Drills.SunfishLessons
+Success  SailingSim.Drills.TipsSquareRig
+Success  SailingSim.Drills.TipsTiedUp
+
+11 passed, 0 failed, 11 total
