@@ -1,0 +1,22 @@
+queued 06:11:17: after p860b
+#869 47b63e0 on main b5d94fea5 start 06:23:35
+  built, warnings 0
+  SailingSim.Visual (exit 0): 130 passed, 0 failed, 130 total 06:28:39
+Success  SailingSim.Visual.RopeSim.ComesToRest
+Success  SailingSim.Visual.RopeSim.Cost
+Success  SailingSim.Visual.RopeSim.EndFeed
+Success  SailingSim.Visual.RopeSim.FailSafe
+Success  SailingSim.Visual.RopeSim.Field
+Success  SailingSim.Visual.RopeSim.FrameRates
+Success  SailingSim.Visual.RopeSim.Hang
+Success  SailingSim.Visual.RopeSim.Length
+Success  SailingSim.Visual.RopeSim.LooseCaught
+Success  SailingSim.Visual.RopeSim.LooseCost
+Success  SailingSim.Visual.RopeSim.LooseRules
+Success  SailingSim.Visual.RopeSim.LooseTack
+Success  SailingSim.Visual.RopeSim.OverCurve
+Success  SailingSim.Visual.RopeSim.StaysOut
+Success  SailingSim.Visual.RopeSim.Swing
+Success  SailingSim.Visual.RopeSim.TightSteady
+Success  SailingSim.Visual.RopeSim.Trim
+  clearance lines: 22; 'through the mast': 0

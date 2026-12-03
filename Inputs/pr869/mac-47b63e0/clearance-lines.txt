@@ -1,0 +1,22 @@
+LogAutomationCommandLine: Display: 	SailingSim.Visual.RigClearance
+LogAutomationCommandLine: Display: 	SailingSim.Visual.SheetClearance
+LogAutomationController: BeginEvents: SailingSim.Visual.RigClearance
+LogAutomationController: BeginEvents: SailingSim.Visual.SheetClearance
+LogAutomationController: Display: Test Completed. Result={Success} Name={RigClearance} Path={SailingSim.Visual.RigClearance}
+LogAutomationController: Display: Test Completed. Result={Success} Name={SheetClearance} Path={SailingSim.Visual.SheetClearance}
+LogAutomationController: Display: Test Started. Name={RigClearance} Path={SailingSim.Visual.RigClearance}
+LogAutomationController: Display: Test Started. Name={SheetClearance} Path={SailingSim.Visual.SheetClearance}
+LogAutomationController: EndEvents: SailingSim.Visual.RigClearance
+LogAutomationController: EndEvents: SailingSim.Visual.SheetClearance
+LogAutomationController: Sending RunTest RigClearance to 61505D28F8490F49A23CB4A1C49EB3FC
+LogAutomationController: Sending RunTest SheetClearance to 61505D28F8490F49A23CB4A1C49EB3FC
+LogAutomationWorker: Received RunTests RigClearance from 7AD91954BE40B5A632D463A9BD90353F
+LogAutomationWorker: Received RunTests SheetClearance from 7AD91954BE40B5A632D463A9BD90353F
+LogChaosDD: Creating Chaos Debug Draw Scene for world SailingRigClearanceWorld
+LogChaosDD: Creating Chaos Debug Draw Scene for world SailingSheetClearanceWorld
+LogWorld: Bringing World /Temp/Untitled_2.SailingRigClearanceWorld up for play (max tick rate 120) at 2026.12.03-00.24.43
+LogWorld: Bringing World /Temp/Untitled_4.SailingSheetClearanceWorld up for play (max tick rate 120) at 2026.12.03-00.27.41
+LogWorld: UWorld::CleanupWorld for SailingRigClearanceWorld, bSessionEnded=true, bCleanupResources=true
+LogWorld: UWorld::CleanupWorld for SailingSheetClearanceWorld, bSessionEnded=true, bCleanupResources=true
+Success  SailingSim.Visual.RigClearance
+Success  SailingSim.Visual.SheetClearance
