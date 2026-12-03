@@ -1,0 +1,1081 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "4A4FB961364DB5D6E094C592C6CD4AE8",
+			"instanceName": "Bens-MacBook-Pro.local-36395",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-19.06.48",
+	"succeeded": 37,
+	"succeededWithWarnings": 2,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 6.4806828498840332,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "ArgsReread",
+			"fullTestPath": "SailingSim.Smoke.BenchList.ArgsReread",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0079834610223770142,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Parse",
+			"fullTestPath": "SailingSim.Smoke.BenchList.Parse",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0084440000355243683,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ResetsRunState",
+			"fullTestPath": "SailingSim.Smoke.BenchList.ResetsRunState",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0082839988172054291,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RestoresCVars",
+			"fullTestPath": "SailingSim.Smoke.BenchList.RestoresCVars",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.014963127672672272,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CaptureHud",
+			"fullTestPath": "SailingSim.Smoke.FilmMode.CaptureHud",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0082842931151390076,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FrameClock",
+			"fullTestPath": "SailingSim.Smoke.FilmMode.FrameClock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0083569176495075226,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShotMoves",
+			"fullTestPath": "SailingSim.Smoke.FilmMode.ShotMoves",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.008233875036239624,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShotParse",
+			"fullTestPath": "SailingSim.Smoke.FilmMode.ShotParse",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0083551220595836639,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Switches",
+			"fullTestPath": "SailingSim.Smoke.FilmMode.Switches",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0082327499985694885,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AsyncPhysicsMatchesSync",
+			"fullTestPath": "SailingSim.Smoke.AsyncPhysicsMatchesSync",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 1.690685510635376,
+			"dateTime": "2026.12.03-19.06.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_Wind.S_Wind'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_GustRumble.S_GustRumble'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_SailFlog.S_SailFlog'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_Telltales.S_Telltales'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_BowWave.S_BowWave'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_HullSlap.S_HullSlap'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_Winch.S_Winch'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_SheetBlock.S_SheetBlock'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_HalyardSlap.S_HalyardSlap'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_RainDeck.S_RainDeck'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_RainWater.S_RainWater'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_SquallHiss.S_SquallHiss'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogUObjectGlobals: Failed to find object 'SoundBase /Game/Audio/Samples/S_Thunder.S_Thunder'",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.42"
+				}
+			],
+			"warnings": 13,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BoatNameMatch",
+			"fullTestPath": "SailingSim.Smoke.BoatNameMatch",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0054793320596218109,
+			"dateTime": "2026.12.03-19.06.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BoatSpawnsFloatsAndSails",
+			"fullTestPath": "SailingSim.Smoke.BoatSpawnsFloatsAndSails",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.60296261310577393,
+			"dateTime": "2026.12.03-19.06.43",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "After 10 s: moved 24.4 m, z 50.1 cm, heel -4.5 deg, speed 5.76 kn",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.43"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CameraAboveWater",
+			"fullTestPath": "SailingSim.Smoke.CameraAboveWater",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.48617920279502869,
+			"dateTime": "2026.12.03-19.06.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CameraOffShore",
+			"fullTestPath": "SailingSim.Smoke.CameraOffShore",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.17435045540332794,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ConditionsKeepTime",
+			"fullTestPath": "SailingSim.Smoke.ConditionsKeepTime",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0092771239578723907,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Front 3.000 km off at 150.0 s; after the preview and Back, 152.0 s of weather",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.44"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ConditionsKeepTimeSession",
+			"fullTestPath": "SailingSim.Smoke.ConditionsKeepTimeSession",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0086179189383983612,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CrashReportsInert",
+			"fullTestPath": "SailingSim.Smoke.CrashReportsInert",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0083570852875709534,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CrashReportsScrub",
+			"fullTestPath": "SailingSim.Smoke.CrashReportsScrub",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0083927512168884277,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CrewAnimation",
+			"fullTestPath": "SailingSim.Smoke.CrewAnimation",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.26688528060913086,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GalleryStage",
+			"fullTestPath": "SailingSim.Smoke.GalleryStage",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.012400168925523758,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 whole: 834756 triangles in 15 parts, 7.41 x 3.03 x 10.74 m, lowest point -0.00 m over the floor",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.44"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KeyRebinding",
+			"fullTestPath": "SailingSim.Smoke.KeyRebinding",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.028484873473644257,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LakeMapLoads",
+			"fullTestPath": "SailingSim.Smoke.LakeMapLoads",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0082896687090396881,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LogbookListsLocalTime",
+			"fullTestPath": "SailingSim.Smoke.LogbookListsLocalTime",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0083735845983028412,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "2026-10-10 1400 Lake_Ray_Hubbard__Rush_Creek_YC_",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.44"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LogbookWritesEntries",
+			"fullTestPath": "SailingSim.Smoke.LogbookWritesEntries",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0083420015871524811,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "29°32.68'N  95°01.16'W",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.44"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MetaHumanCrewMix",
+			"fullTestPath": "SailingSim.Smoke.MetaHumanCrewMix",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.93720197677612305,
+			"dateTime": "2026.12.03-19.06.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MoonPhase",
+			"fullTestPath": "SailingSim.Smoke.MoonPhase",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.008151710033416748,
+			"dateTime": "2026.12.03-19.06.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PhotoWorldHeld",
+			"fullTestPath": "SailingSim.Smoke.PhotoWorldHeld",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0087204575538635254,
+			"dateTime": "2026.12.03-19.06.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReferenceCapture",
+			"fullTestPath": "SailingSim.Smoke.ReferenceCapture",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.008149418979883194,
+			"dateTime": "2026.12.03-19.06.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReplayRecordsAndPlays",
+			"fullTestPath": "SailingSim.Smoke.ReplayRecordsAndPlays",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.035622622817754745,
+			"dateTime": "2026.12.03-19.06.45",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "600 frames over 59.9 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.45"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "At 30 s the replay is 0.000 m from where she was",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.45"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShippingSmokeArgs",
+			"fullTestPath": "SailingSim.Smoke.ShippingSmokeArgs",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0082518719136714935,
+			"dateTime": "2026.12.03-19.06.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShowCrew",
+			"fullTestPath": "SailingSim.Smoke.ShowCrew",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.13510783016681671,
+			"dateTime": "2026.12.03-19.06.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShowCrewShip",
+			"fullTestPath": "SailingSim.Smoke.ShowCrewShip",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.3433510959148407,
+			"dateTime": "2026.12.03-19.06.46",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Frigate: 8 figures built",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.46"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShowroomPreviewLive",
+			"fullTestPath": "SailingSim.Smoke.ShowroomPreviewLive",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0098661668598651886,
+			"dateTime": "2026.12.03-19.06.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShowroomSwap",
+			"fullTestPath": "SailingSim.Smoke.ShowroomSwap",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 1.0672699213027954,
+			"dateTime": "2026.12.03-19.06.46",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				}
+			],
+			"warnings": 2,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SoundLayers",
+			"fullTestPath": "SailingSim.Smoke.SoundLayers",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.17376375198364258,
+			"dateTime": "2026.12.03-19.06.47",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Silence 0.0000, wind 0.0149, wind in a gust 0.0186",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "MarinaHalyards: 0.0998",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Gulls: 0.0959",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Outboard: 0.1381",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Diesel: 0.2488",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Horn: 0.4019",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Thunder: 0.4732",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "ShoreLife: 0.1043",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StartHold",
+			"fullTestPath": "SailingSim.Smoke.StartHold",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.029110834002494812,
+			"dateTime": "2026.12.03-19.06.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StowExtension",
+			"fullTestPath": "SailingSim.Smoke.StowExtension",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.27854514122009277,
+			"dateTime": "2026.12.03-19.06.47",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22, crew hidden: extension from (-216, 0, 83) to (-216, 0, 83) cm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22, crew shown: extension from (-216, 1, 88) to (-233, -48, 86) cm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22, cockpit view (crew shown): extension from (-216, 1, 83) to (-216, 1, 83) cm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish, crew hidden: extension from (-130, 0, 37) to (-130, 0, 37) cm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish, crew shown: extension from (-130, 1, 42) to (-61, -19, 53) cm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish, cockpit view (crew shown): extension from (-130, 1, 37) to (-130, 1, 37) cm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sunfish, crew hidden again: extension from (-130, 1, 37) to (-130, 1, 37) cm",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-19.06.48"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "VesselLightsShowOverTheirArcs",
+			"fullTestPath": "SailingSim.Smoke.VesselLightsShowOverTheirArcs",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.021250959485769272,
+			"dateTime": "2026.12.03-19.06.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WrapDegrees",
+			"fullTestPath": "SailingSim.Smoke.WrapDegrees",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"4A4FB961364DB5D6E094C592C6CD4AE8"
+			],
+			"duration": 0.0081047490239143372,
+			"dateTime": "2026.12.03-19.06.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

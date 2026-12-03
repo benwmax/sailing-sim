@@ -1,0 +1,18 @@
+Auto-merging Source/SailingPhysics/Private/BoatModel.cpp
+Auto-merging Source/SailingPhysics/Private/Fleet.cpp
+Auto-merging Source/SailingPhysics/Public/BoatModel.h
+Merge made by the 'ort' strategy.
+ Source/SailingPhysics/Private/BoatModel.cpp        |  12 +
+ Source/SailingPhysics/Private/Fleet.cpp            | 130 ++++++---
+ Source/SailingPhysics/Private/Lagoon42HullData.inl | 113 ++++++++
+ Source/SailingPhysics/Public/BoatModel.h           |   3 +
+ Source/SailingSimTests/Private/L42PhysicsTests.cpp | 186 +++++++++++++
+ Tools/PolarSweep/main.cpp                          |  11 +
+ Tools/blender/build_fleet.py                       |  21 +-
+ Tools/shipkit/lagoon42/physics_inl_lagoon42.py     | 307 +++++++++++++++++++++
+ docs/lagoon42-13/README.md                         | 129 +++++++++
+ 9 files changed, 873 insertions(+), 39 deletions(-)
+ create mode 100644 Source/SailingPhysics/Private/Lagoon42HullData.inl
+ create mode 100644 Source/SailingSimTests/Private/L42PhysicsTests.cpp
+ create mode 100644 Tools/shipkit/lagoon42/physics_inl_lagoon42.py
+ create mode 100644 docs/lagoon42-13/README.md

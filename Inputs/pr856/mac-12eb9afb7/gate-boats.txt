@@ -1,0 +1,18 @@
+[gate] the Mac lock is held by its owner (lagoon 856 and soaks session 6e6e3d2b)
+Auto-merging Source/SailingPhysics/Private/BoatModel.cpp
+Auto-merging Source/SailingPhysics/Private/Fleet.cpp
+Auto-merging Source/SailingPhysics/Public/BoatModel.h
+[gate] gate-1203-1306: origin/main + claude/project-thread-ecoyil
+[gate 0 s] build
+[gate 34 s] package: Content changed, full recook
+[gate 207 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 326 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.9   20.71    16.6  ok
+beat15         High      50.2   22.37    18.6  ok
+marina         High      53.3   19.91   17.64  ok
+helm-eye       High      55.3   19.26   17.19  ok
+slip           High      46.4   23.13   20.96  ok
+crew           High      46.2   23.55   20.26  ok
+gate: pass
+[gate 326 s] gate passed
