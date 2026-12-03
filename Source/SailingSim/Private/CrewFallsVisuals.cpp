@@ -37,12 +37,17 @@ void ASailboatPawn::SetupCrewFalls()
 	if (CrewDeck) { CrewDeck->DestroyComponent(); CrewDeck = nullptr; }
 	CrewFalls = FCrewFalls();
 	bKnockdownDone = false;
+	KnockdownLaid = 0.0;
 	FString Knock;
 	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingKnockdownAt="), Knock, false))
 	{
-		// -SailingKnockdownAt=<s>[,<deg>]: at that sim time the boat is laid over (the stills' and tests' capsize).
-		FString At, Rate;
-		if (!Knock.Split(TEXT(","), &At, &Rate)) At = Knock;
+		// -SailingKnockdownAt=<s>[,<deg>[,<seconds>]]: at that sim time the boat is laid over (the stills' and tests'
+		// capsize); with seconds, rolled over that long instead of in one frame (docs/capsize-water/: a one-frame roll is a
+		// jump to the capsize water's contacts, so it makes no slap).
+		FString At, RateAndSeconds, Rate, Seconds;
+		if (!Knock.Split(TEXT(","), &At, &RateAndSeconds)) At = Knock;
+		if (!RateAndSeconds.Split(TEXT(","), &Rate, &Seconds)) Rate = RateAndSeconds;
+		KnockdownSeconds = Seconds.IsEmpty() ? 0.f : FMath::Max(0.f, FCString::Atof(*Seconds));
 		KnockdownAt = FCString::Atod(*At);
 		KnockdownRate = Rate.IsEmpty() ? 80.f : FCString::Atof(*Rate);
 	}
@@ -159,9 +164,14 @@ void ASailboatPawn::UpdateCrewFalls(float DeltaSeconds)
 	{
 		// Laid over by that many degrees about her fore-and-aft axis (a roll rate alone is damped out within a tenth of a second).
 		Sailing::FBoatState& M = Boat.GetMutableState();
-		M.Orientation = M.Orientation * Sailing::Quat::FromAxisAngle({ 1.0, 0.0, 0.0 }, FMath::DegreesToRadians(double(KnockdownRate)));
-		bKnockdownDone = true;
-		UE_LOG(LogTemp, Display, TEXT("Crew falls: knockdown at %.1f s (laid over %.0f deg)"), S.Time, KnockdownRate);
+		const double Laid = KnockdownSeconds > 0.f ? FMath::Min((S.Time - KnockdownAt) / double(KnockdownSeconds), 1.0) : 1.0;
+		M.Orientation = M.Orientation * Sailing::Quat::FromAxisAngle({ 1.0, 0.0, 0.0 }, FMath::DegreesToRadians(double(KnockdownRate)) * (Laid - KnockdownLaid));
+		KnockdownLaid = Laid;
+		if (Laid >= 1.0)
+		{
+			bKnockdownDone = true;
+			UE_LOG(LogTemp, Display, TEXT("Crew falls: knockdown at %.1f s (laid over %.0f deg in %.1f s)"), KnockdownAt, KnockdownRate, KnockdownSeconds);
+		}
 	}
 	if (!bCrewFalls || !CrewControl || !bCrewShownApplied) return;   // (no falls while the crew is hidden: Settings > Show crew)
 

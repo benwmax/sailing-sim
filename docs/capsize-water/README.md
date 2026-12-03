@@ -80,10 +80,10 @@ Nothing runs while every boat is upright: the contacts return straight away belo
 
 ## Checking it
 
-- `scripts/run-game.sh 12 -SailingBoat=Sunfish -SailingKnockdownAt=4,95 -SailingQuality=High -SailingShot=cw-sunfish`
+- `scripts/run-game.sh 12 -SailingBoat=Sunfish -SailingKnockdownAt=4,95,1.2 -SailingQuality=High -SailingShot=cw-sunfish`
   (and `-SailingClassicCapsizeWater` for the before).
 - Frame sheets: 8 frames 0.35 s apart from the slap, from the chase, low abeam, cockpit and drone cameras, for a Sunfish
-  capsize, a Hobie 16 capsize and a J/22 knockdown (`-SailingKnockdownAt=4,70`).
+  capsize, a Hobie 16 capsize and a J/22 knockdown (`-SailingKnockdownAt=4,70,1.5`).
 - Cost: a capsize view 3 s after the slap on Medium and High (average and worst 1%), against the 60/45 floors.
 
 ## PC stills of f84b6e9 (Dec 3)
@@ -94,8 +94,16 @@ point lying awash dipped in and out with the chop and slapped again and again (1
 in a 12 kn chop, offline), dragged spars threw sheets, and the blows (up to 1.5 m/s each, plus a 5 cm push from every
 drop landing) piled up on the grid to its 0.6 m clamp. Now a point must have been out for a second to slap again (none a
 second in the same chop), entries need 1 m/s, drags 1.5 m/s and only foam the water, blows are a quarter as strong and
-capped per boat, and only some landing drops leave a (tiny) mark. `-SailingKnockdownAt` lays her over in one frame (a
-jump: no slap going over), so the stills show the aftermath, not the slap.
+capped per boat, and only some landing drops leave a (tiny) mark.
+
+The second pass (`Inputs/pr880/pc-a43909b/`) still showed white curtains, on the walls of a dark trench beside her
+deck, and the trench was there in the classic stills too. It is the hull clip: `FHullClipMap::Drop` drops any water
+point inside her plan, over the sheer as well (upright, the water over a buried lee deck), so lying on her side the sea
+beside her deck was dropped to the clip's 2 m cap, and the foam showed on the trench's walls. With capsize water on, the
+clip comes off past 60 deg of tilt (on again under 50): a boat that far over has her cockpit flooded anyway.
+
+`-SailingKnockdownAt=<s>,<deg>` lays her over in one frame, which the contacts treat as a jump (no slap); for the slap
+in stills, `-SailingKnockdownAt=<s>,<deg>,<seconds>` rolls her over that long (1.2 s is about a dinghy's).
 
 ## Not in step 1
 

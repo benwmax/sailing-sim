@@ -1409,7 +1409,18 @@ void AWaterSurface::UpdateHullClip()
 		// shape is only for the V7 clip.
 		// -SailingNoHullClip: the sea drawn through every hull (compare what the clip hides, with -SailingHideBoat).
 		static SailingArgs::FCachedFlag NoClipArg(TEXT("SailingNoHullClip"));
-		Set(TEXT("HullClipA"), O.X, O.Y, O.Z, NoClipArg.Get() ? 0.0 : 1.0);
+		// docs/capsize-water/: far over, the clip comes off. FHullClipMap::Drop drops any water point inside her plan, over the
+		// sheer too (upright that is the water over a buried lee deck); lying on her side, the sea beside her deck is inside
+		// her plan, and the clip dug a trench there down to its cap (the dark pit beside a knocked-down Sunfish in the PC's
+		// stills, classic too). A boat that far over has her cockpit flooded anyway. Off past 60 deg of tilt, on again
+		// under 50 (no flicker at the edge).
+		if (CapsizeWaterOn())
+		{
+			const double TiltDeg = Q.Tilt() / kDegToRad;
+			bClipOffOver = bClipOffOver ? TiltDeg > 50.0 : TiltDeg > 60.0;
+		}
+		else bClipOffOver = false;
+		Set(TEXT("HullClipA"), O.X, O.Y, O.Z, NoClipArg.Get() || bClipOffOver ? 0.0 : 1.0);
 		Set(TEXT("HullClipB"), Ax.X, Ax.Y, Ax.Z, S.SheerZ);
 		Set(TEXT("HullClipC"), Ay.X, Ay.Y, Ay.Z, S.SheerRise);
 		Set(TEXT("HullClipD"), Az.X, Az.Y, Az.Z, S.SheerRiseFromX);

@@ -455,6 +455,7 @@ private:
 	// marks on the surface they make, handed to the wake grid's next step (UpdateWakeGrid).
 	TMap<TWeakObjectPtr<AActor>, Sailing::FCapsizeWater> CapsizeContacts;
 	TArray<FWakeGrid::FKick> PendingKicks;
+	bool bClipOffOver = false; // the player's boat is far over: no hull clip (UpdateHullClip)
 	void UpdateCapsizeWater(float DeltaSeconds);
 	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
