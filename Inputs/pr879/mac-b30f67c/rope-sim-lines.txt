@@ -1,0 +1,24 @@
+[2026.12.03-17.04.17:792][  1]LogTemp: Rope sim: the boat's shape for her ropes, 57596 nodes 2.0 cm apart, baked in 55 ms
+[2026.12.03-17.04.20:109][ 60]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0
+[2026.12.03-17.04.20:380][ 75]LogTemp: Rope sim: frame 75, the lazy jib sheet (look 1) starts again from its lay: the wrong side of the mast too long
+[2026.12.03-17.04.21:187][120]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.22:292][180]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.23:414][240]LogTemp: Rope sim: 13 pieces, 12 loose (12 awake), 430 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.24:512][300]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.25:635][360]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.26:753][420]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.27:860][480]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.28:947][540]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.30:103][600]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.31:266][660]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.32:425][720]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 0
+[2026.12.03-17.04.32:874][744]LogTemp: Rope sim: frame 744, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-17.04.33:222][763]LogTemp: Rope sim: frame 763, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-17.04.33:297][767]LogTemp: Rope sim: frame 767, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-17.04.33:544][780]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 184 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 3
+[2026.12.03-17.04.34:691][840]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 3
+[2026.12.03-17.04.35:836][900]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 3
+[2026.12.03-17.04.36:979][960]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 3
+[2026.12.03-17.04.38:107][ 20]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 3
+[2026.12.03-17.04.39:264][ 80]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 3
+[2026.12.03-17.04.40:416][140]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 1 times (solver 0, stretched 0, mast 1), jumps 3
