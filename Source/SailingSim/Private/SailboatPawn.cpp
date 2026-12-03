@@ -1196,6 +1196,7 @@ namespace
 void ASailboatPawn::ResetBoat()
 {
 	CameraShoreLiftCm = 0.f;   // #498: the view starts again from where the boat starts
+	bRopesStartAgain = true;   // rope physics: her loose ropes start again from the lay (UpdateModelRig)
 	SnapChaseCamera();         // ... and is there at once, not flown there over the lake
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{

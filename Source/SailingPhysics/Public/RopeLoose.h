@@ -296,6 +296,10 @@ namespace Sailing
 			double JumpCm = 60.0;          // an end moved this far in a frame, and faster than JumpSpeed (the boat put
 			double JumpSpeed = 3000.0;     // somewhere else, a restart), or the clock set: the rope starts again from the lay
 			double JumpSeconds = 0.5;
+			double SettleSeconds = 0.0;    // this long after the ropes start (their first frame, a jump, Reset: the boat was put down a
+			                               // moment ago and her jib is still finding its side, behind the mast as likely as round it) a rope
+			                               // the wrong side of a post goes back to its lay at once, not after CaughtSeconds: there is
+			                               // nothing of it to keep yet (the game: 3 s; 0: never)
 		};
 
 		class FLooseRopes
@@ -309,6 +313,7 @@ namespace Sailing
 			{
 				bJump = bBegun && (InTime < Time - 1e-9 || InTime - Time > Set.JumpSeconds);
 				Dt = bBegun ? std::clamp(InTime - Time, 0.0, 0.1) : 0.0;
+				Since = bBegun && !bJump ? Since + Dt : 0.0;
 				bBegun = true;
 				Time = InTime;
 				Frame = InFrame;
@@ -447,6 +452,16 @@ namespace Sailing
 				}
 				// (a lay through the mast holds its rope for CaughtSeconds at most: one that stays there must not keep its rope
 				// from ever being hauled; the wrong side ends in the fail-safe below)
+				// The boat was put down a moment ago (Set.SettleSeconds): the rope has only just been laid and the sail is still
+				// finding its side, so nothing will bring the rope round and there is nothing of it to keep. Its lay, at once
+				// (the game, Dec 3 2026: the lazy jib sheet laid again by the mast's fail-safe 1.5 s after every start).
+				if (bWrongSide && !bLayInside && Since < Set.SettleSeconds)
+				{
+					++Pc.Settles;
+					Pc.Event = 4;
+					BuildFrom(Pc, Lay, LayLen);
+					bWrongSide = false;
+				}
 				Pc.Inside = bLayInside ? Pc.Inside + Dt : 0.0;
 				const bool bHeld = bLayInside ? Pc.Inside <= Set.CaughtSeconds : bWrongSide;
 
@@ -536,7 +551,8 @@ namespace Sailing
 			}
 
 			/** What started the piece again from its lay this frame: -1 nothing, 0 the solver laid it again, 1 caught
-			 *  stretched, 2 the wrong side of the mast too long, 3 a jump. (-SailingDebugRopeSim names them.) */
+			 *  stretched, 2 the wrong side of the mast too long, 3 a jump, 4 the wrong side of the mast while the boat settles
+			 *  after a start (Set.SettleSeconds: not a fail-safe, counted by Settles). (-SailingDebugRopeSim names them.) */
 			int Event(int Job) const { return Job >= 0 && Job < NumJobs() ? Jobs[Job]->Event : -1; }
 
 			/** End the frame: a piece not seen in it is gone (a spinnaker dropped, another boat). */
@@ -571,6 +587,7 @@ namespace Sailing
 				LooseCount = 0;
 				AwakeCount = 0;
 				bBegun = false;
+				Since = 0.0;
 			}
 
 			int NumPieces() const { return int(Pieces.size()); }
@@ -596,6 +613,14 @@ namespace Sailing
 			{
 				int Sum = 0;
 				for (const std::unique_ptr<FPiece>& Pc : Pieces) Sum += Pc->Jumps;
+				return Sum;
+			}
+			/** How often a piece went back to its lay while the boat settled after a start (Set.SettleSeconds), all pieces
+			 *  now aboard. */
+			int Settles() const
+			{
+				int Sum = 0;
+				for (const std::unique_ptr<FPiece>& Pc : Pieces) Sum += Pc->Settles;
 				return Sum;
 			}
 			/** For the checks: a piece's length of rope now (0: not loose). */
@@ -628,6 +653,7 @@ namespace Sailing
 				int Relays = 0;
 				int RelaysBy[3] = { 0, 0, 0 };
 				int Jumps = 0;
+				int Settles = 0;
 				int Event = -1;
 				bool bLoose = false;
 				bool bRoom = true;
@@ -642,6 +668,7 @@ namespace Sailing
 			const std::vector<FCapsule>* Capsules = nullptr;
 			double Time = 0.0;
 			double Dt = 0.0;
+			double Since = 0.0;    // since the ropes started (the first Begin, a jump, Reset)
 			long long FrameCount = 0;
 			int LoosePoints = 0;
 			int LooseCount = 0;

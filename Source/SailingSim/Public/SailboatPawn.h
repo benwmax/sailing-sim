@@ -942,6 +942,7 @@ private:
 	bool bModelTravelerBridge = true; // FBoatModelMeshes::bTravelerBridge of the model drawn
 	// Rope physics (docs/rope-sim/): the player's boat's loose ropes from frame to frame (BoatModelVisuals.cpp).
 	TSharedPtr<struct FRopeLooseState> RopeLooseState;
+	bool bRopesStartAgain = false; // ResetBoat: the loose ropes start again from the lay at the next UpdateModelRig
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelMast;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelBoom;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelRudder;

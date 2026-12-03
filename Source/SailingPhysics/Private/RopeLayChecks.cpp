@@ -574,7 +574,7 @@ namespace Sailing
 	{
 		return { FreeLine(), DrapeOverTrunk(), NoShimmer(), Deterministic(), BlockTangent(), WinchTurns(), ManyCases(), OverASailor(), OverALifeline(), Knots(),
 			SimHang(), SimSwing(), SimLength(), SimOverCurve(), SimStaysOut(), SimTightSteady(), SimComesToRest(), SimTrim(), SimFrameRates(), SimFailSafe(), SimCost(),
-			SimEndFeed(), SimField(), SimLooseTack(), SimLooseCaught(), SimLooseFront(), SimLooseRules(), SimLooseCost() };
+			SimEndFeed(), SimField(), SimLooseTack(), SimLooseCaught(), SimLooseFront(), SimLooseSettle(), SimLooseRules(), SimLooseCost() };
 	}
 }
 

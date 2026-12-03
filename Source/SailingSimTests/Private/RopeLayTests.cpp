@@ -56,6 +56,7 @@ ROPE_SIM_TEST(Field)
 ROPE_SIM_TEST(LooseTack)
 ROPE_SIM_TEST(LooseCaught)
 ROPE_SIM_TEST(LooseFront)
+ROPE_SIM_TEST(LooseSettle)
 ROPE_SIM_TEST(LooseRules)
 ROPE_SIM_TEST(LooseCost)
 

@@ -506,7 +506,13 @@ namespace
 			for (const FLoosePiece& Piece : LoosePieces)
 			{
 				// (-SailingDebugRopeSim: every rope started again from its lay, by name and why)
-				if (bDebugEvents && Loose->Event(Piece.Job) >= 0)
+				if (bDebugEvents && Loose->Event(Piece.Job) == 4)
+				{
+					// (not a fail-safe: the boat was put down a moment ago, FLooseSettings::SettleSeconds)
+					UE_LOG(LogTemp, Log, TEXT("Rope sim: frame %llu, the %s (look %d) is put back on its lay while the boat settles after a start"), (unsigned long long)GFrameCounter,
+						Ropes[Piece.Lines[0]].Name, int32(Ropes[Piece.Lines[0]].Look));
+				}
+				else if (bDebugEvents && Loose->Event(Piece.Job) >= 0)
 				{
 					static const TCHAR* const Why[4] = { TEXT("the solver laid it again"), TEXT("caught stretched"), TEXT("the wrong side of the mast too long"), TEXT("a jump") };
 					UE_LOG(LogTemp, Log, TEXT("Rope sim: frame %llu, the %s (look %d) starts again from its lay: %s"), (unsigned long long)GFrameCounter, Ropes[Piece.Lines[0]].Name,
@@ -1811,6 +1817,15 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		{
 			if (!RopeLooseState.IsValid()) RopeLooseState = MakeShared<FRopeLooseState>();
 			FRopeLooseState& RS = *RopeLooseState;
+			// The boat put down again (ResetBoat: a start, a drill, the R key, another launch spot): her ropes start again from
+			// the lay, and while her sails find their side a rope the wrong side of the mast goes straight back to its lay
+			// (FLooseSettings::SettleSeconds, SailingSim.Visual.RopeSim.LooseSettle).
+			RS.Ropes.Set.SettleSeconds = 3.0;
+			if (bRopesStartAgain)
+			{
+				RS.Ropes.Reset();
+				RS.FeltTime = -1.0;
+			}
 			if (RS.BoatType != int32(Cfg.Type) || RS.HullDepth != HullDepth || RS.bBridge != bModelTravelerBridge)
 			{
 				RS.BoatType = int32(Cfg.Type);
@@ -1884,6 +1899,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			}
 		}
 		else RopeLooseState.Reset();
+		bRopesStartAgain = false;
 		if (bFineRopes)
 		{
 			LayFineRopes<FNearFlesh>(Ropes, DownD, [&](const FRigLine& L, const FVector& Sag, FNearFlesh& NearFlesh) { return LineContext(L, Sag, NearFlesh); },
@@ -1897,9 +1913,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			static SailingArgs::FCachedFlag DebugRopeSimArg(TEXT("SailingDebugRopeSim"));
 			if (DebugRopeSimArg.Get() && GFrameCounter % 60 == 0)
 			{
-				UE_LOG(LogTemp, Log, TEXT("Rope sim: %d pieces, %d loose (%d awake), %d points, laid again by a fail-safe %d times (solver %d, stretched %d, mast %d), jumps %d"),
+				UE_LOG(LogTemp, Log, TEXT("Rope sim: %d pieces, %d loose (%d awake), %d points, laid again by a fail-safe %d times (solver %d, stretched %d, mast %d), jumps %d, settled after a start %d"),
 					LooseRopes->NumPieces(), LooseRopes->NumLoose(), LooseRopes->NumAwake(), LooseRopes->NumLoosePoints(), LooseRopes->Relays(), LooseRopes->RelaysBy(0),
-					LooseRopes->RelaysBy(1), LooseRopes->RelaysBy(2), LooseRopes->Jumps());
+					LooseRopes->RelaysBy(1), LooseRopes->RelaysBy(2), LooseRopes->Jumps(), LooseRopes->Settles());
 			}
 		}
 		for (FRigLine& L : (bFineRopes ? NoLines : Ropes))

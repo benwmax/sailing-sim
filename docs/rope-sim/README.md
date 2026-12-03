@@ -81,6 +81,13 @@ No rope has code of its own, so it works from any boat's rig. The rules:
   mast by 3 cm, 14.9 cm in front of the J/22's mast's middle, a hand over the deck there), wherever the clew is. The
   lay alone (AI boats, `-SailingNoRopeSim`, Low) keeps the model's way, and so do boats whose via is already forward
   of the mast.
+- **A boat put down settles.** A boat that has just been put down (a start, a drill, the R key, another launch spot:
+  `ASailboatPawn::ResetBoat`) has her jib where the reset left it, and its clew swings out to its side behind the
+  mast, where nothing takes the lazy sheet round the front as a tack does. The rope lay behind the mast with its lay
+  round the front, and the mast's fail-safe laid it again 1.5 s after every start (frame 75 of the Mac's J/22 run at
+  b30f67c, frame 94 at 47b63e0). Now `ResetBoat` starts the ropes again from the lay, and for 3 s after they start
+  (`FLooseSettings::SettleSeconds`) a rope the wrong side of the mast goes straight back to its lay, in the frames
+  the boat is put down in. It is not a fail-safe and is counted apart ("settled after a start" in the debug line).
 - **Pulled on, it runs out.** A rope that is still easing to its lay's length and is stretched more than 0.2% gets
   the rope it is short of at once, up to the lay's length: a lazy sheet runs through its block as fast as the clew
   takes it, not at the speed of hands.
@@ -88,8 +95,8 @@ No rope has code of its own, so it works from any boat's rig. The rules:
   run gives the same ropes (no dice).
 - **Who gets it.** The player's boat on Medium and up. AI boats, the ghost, Low and `-SailingClassicRopes` are as
   before. `-SailingDebugRopeSim` logs the pieces, loose, awake, points and fail-safes by cause once a second, and every rope
-  that starts again from its lay by name and why (the solver, caught stretched, the mast, a jump); the bake logs its
-  size and time once.
+  that starts again from its lay by name and why (the solver, caught stretched, the mast, a jump), and every rope put
+  back on its lay while the boat settles after a start; the bake logs its size and time once.
 
 **The frigate.** Her running rigging is part of her model (`ShipModelVisuals.cpp`: rope runs as mesh parts), not live
 lines, so nothing here touches it and it costs her nothing. Live rope on her means rebuilding those runs as live
@@ -119,7 +126,7 @@ clock (so it is the same at 30, 45, 60 and 120 frames a second, and stops when t
 - **It sleeps.** A rope that has stopped moving costs nothing until its fittings, its feed or the boat move.
 - **It cannot blow up the game.** A bad number, a hitch or a reset lays the rope again from its fittings.
 
-## Checks (`scripts/rope-check.sh`, Dec 3 2026, clang -O2; gcc and -O0 pass too: 28 of 28)
+## Checks (`scripts/rope-check.sh`, Dec 3 2026, clang -O2; gcc and -O0 pass too: 29 of 29)
 
 | Check | Measured | Pass mark |
 | --- | --- | --- |
@@ -139,6 +146,7 @@ clock (so it is the same at 30, 45, 60 and 120 frames a second, and stops when t
 | Loose tack | both jib sheets through a tack as the game hands them over: 1.9 mm into boat or mast at most; no place on a drawn sheet moves more than 7.0 cm in a frame; the sheet let go passes 22.0 cm clear of the mast's middle, round its front; the new sheet is tight 0.17 s after; no fail-safe | half the radius; 12 cm; over 5 cm; 2.5 s; 0 |
 | Loose caught | a tack with the sheets changing over 1.2 s before the clew is across (a clew that sheets aft of the mast): the new working sheet is stretched 2.2% at most, no place moves more than 8.5 cm in a frame, no fail-safe, tight 0.55 s after. A genoa's lay changing its way round the mast: the rope waits unstretched (0.37%) and is laid again once after 1.57 s, never into the mast; with the lay itself through the mast, or through a post 12 cm in radius (6% further round than through), it is not laid again: it keeps the rope it needs, stretched 3.8% at most (at 47b63e0: laid again through the post, 9.6 cm deep) | under 5%; 12 cm; 0; 2.5 s; under 1%; under 1.75 s; once; 0; under 4% |
 | Loose front | the model boat's tack with the lazy sheet laid 35 cm behind the mast: laid again twice by the mast's fail-safe, a place moving 75.3 cm in a frame. Laid in front of the mast (18.4 cm in front of its middle here, its run to the lead passing the mast by 3.00 cm): nothing laid again, 7.2 cm in a frame at most, 0.00 mm into the mast, the new working sheet tight 0.55 s after, the sheet let go crossing 20.0 cm in front of the mast | 3 cm; 0; under 12 cm; under 2.25 mm; under 2.5 s; over 6.5 cm |
+| Loose settle | a boat put down, her jib's clew out to its side behind the mast (the lazy sheet's lay round the front). As it was: laid again once by the mast's fail-safe, a place moving 72.8 cm in a frame a second and a half after the start. Settling, put down twice: no fail-safe, back to its lay in the frames she is put down in (the last 0.38 s after), 4.9 cm in a frame at most after the first second, crossing 17.9 cm in front of the mast at the end. The clew from the centreline (its lay through the mast at first): the same, 4.5 cm. A tack 4 s after the start is not touched: no settling, no fail-safe, 7.5 cm in a frame, tight 0.55 s after | 0; under 1 s; under 12 cm; over 6.5 cm; 0 and 0; under 2.5 s |
 | Loose rules | tight, short and under-the-roof pieces stay the lay; the point budget holds; a piece not handed over is forgotten; a held clock and a second run match to the bit; a 2 m jump of the ends or the clock set back is on the new lay that frame (0.05 cm) | all true |
 | Loose cost | ten pieces, 522 points, all awake in a rolling boat: 0.37 to 0.40 ms a frame at 45 fps on one thread here | reported, not a pass mark |
 
@@ -183,7 +191,9 @@ the bench is what shows it.
   half a second), five "jumps" of the mainsheet tail (the traveller car's own, above) and the lazy sheet once at the
   start, the wrong side of the mast for 1.5 s. The J/22's sheets were wound round the mast by the tack ("A lazy sheet
   crosses in front of the mast"): laid in front they are not, and "given rope, not laid again" covers a rope that is
-  only dragged. The next debug run says whether a line remains.
+  only dragged. The Mac's run at b30f67c (`Inputs/pr879/mac-b30f67c`): no jib sheet line in the tack; the mainsheet
+  tail's three jumps (the traveller car's own) remain, and the lazy sheet's line at the start, which was the boat
+  settling ("A boat put down settles").
 - **25 rings a line.** A loose rope's shape is drawn with the lay's ring count; tight coils on deck are smoothed.
 - **Wind on deck.** 0.6 of the apparent wind everywhere; no shelter in the cockpit yet.
 - **Segments under 2 cm** can tremble by a fraction of a millimetre when nearly tight; the layer builds at 5 cm and
@@ -220,13 +230,18 @@ round the mast is not hauled, and stands 1 to 2.5 cm off it).
 
 At 47b63e0, the head that merged as #869 (`Inputs/pr869/mac-47b63e0`, `pc-47b63e0`): Mac build clean, Visual 130 of
 130, no "through the mast" line on any boat, SheetClearance 13 kinds of light contact; PC MSVC clean, Rope 27 of 27,
-SheetClearance, RigClearance and Smoke pass. Mac gates on High: boats beam8 57.0, beat15 51.2, marina 54.1, helm-eye
-55.4, slip 47.2, crew 46.6 fps; crew gate crew 46.7, slip 45.5 (floor 45; main's crew view 46.0). In the game the
-J/22 had 13 pieces, 7 loose, 124 to 183 points; the restarts in her tack are under "Fail-safes in a tack" above.
+SheetClearance, RigClearance and Smoke pass. The Mac's gates at that head stopped at a test main was failing then
+(`SailingSim.Drills.DinghyContent`) before they benched anything, so the frame rates first written here were an older
+run's and are withdrawn. Measured after the merge, on main 4f07c3bb with the rope physics on (`Inputs/mac-main/
+4f07c3bbf/gates-nt`: the boats and crew gates without their tests, High at full resolution): boats gate beam8 55.9,
+beat15 50.8, marina 54.3, helm-eye 55.0 (38.9 on its first launch, 55.0 on the rerun beside main: a flap), slip 47.0,
+crew 46.4 fps; crew gate beat15 50.5, helm-eye 54.9, slip 46.6, crew 46.1 (floor 45). The sweep of main before the
+ropes (dfe29020) had crew 46.0 and slip 46.4: the ropes cost nothing these views can measure. In the game the J/22
+had 13 pieces, 7 loose, 124 to 183 points; the restarts in her tack are under "Fail-safes in a tack" above.
 
 ## Running it
 
-    scripts/rope-check.sh                 # all 28 rope checks (10 lay, 18 sim), a few seconds
+    scripts/rope-check.sh                 # all 29 rope checks (10 lay, 19 sim), a few seconds
     scripts/test.sh SailingSim.Visual.RopeSim
     scripts/test.sh SailingSim.Visual     # with RigClearance, SheetClearance, TrimmerTailsJib: they read the drawn ropes
     scripts/run-game.sh 20 -SailingDemo -SailingDebugRopeSim      # and with -SailingNoRopeSim to compare

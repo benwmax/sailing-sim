@@ -329,6 +329,138 @@ namespace Sailing
 		return R;
 	}
 
+	FRopeLayCheck RopeLayChecks::SimLooseSettle()
+	{
+		FRopeLayCheck R;
+		R.Name = "Rope sim: a boat put down, her jib finding its side behind the mast";
+		// The game, Dec 3 2026 (the Mac's J/22 run with -SailingDebugRopeSim, frame 75, and frame 94 the run before): the
+		// lazy jib sheet laid again by the mast's fail-safe a second and a half after every start. A boat put down
+		// (ASailboatPawn::ResetBoat) has her jib where the reset left it, and its clew, which sheets aft of the mast,
+		// swings out to its side behind the mast: nothing takes the lazy sheet round the mast's front as a tack does. The
+		// rope lay behind the mast, its lay round the front, for CaughtSeconds; then it was laid again, for all to see.
+		// With FLooseSettings::SettleSeconds (the game: 3 s from the ropes' start, and ResetBoat starts them again) the
+		// rope goes straight back to its lay in the frames the boat is put down in, and nothing is laid again later.
+		// 0: the clew from port to starboard behind the mast, no settling (the fault). 1: the same, settling, and the boat
+		// put down again at 5 s (FLooseRopes::Reset). 2: the clew from the centreline, its lay through the mast at first.
+		// 3: settling does not touch a tack sailed later (SimLooseFront's tack, 4 s after the start).
+		const FHeightField Field = LooseModelField();
+		std::vector<FCapsule> Round(1);
+		Round[0].A = Vec3(240.0, 0.0, 20.0);
+		Round[0].B = Vec3(240.0, 0.0, 900.0);
+		Round[0].R = 5.0 + 1.1;
+		Round[0].bPost = true;
+		const FLooseTack Model;
+		const double Front = RopeSim::LazySheetFront(Round[0].R, 0.45, 240.0 - Model.Lead(false).X, Model.Lead(false).Y);
+		const Vec3 Via(240.0 + Front, 0.0, 20.0 + 0.45 + 5.0), Lead = Model.Lead(false);
+		const double Fps = 60.0, PutAgain = 5.0;
+		int Relays[3] = { 0, 0, 0 }, Settles[3] = { 0, 0, 0 };
+		double Late[3] = { 0.0, 0.0, 0.0 }, LastSettle[3] = { -1.0, -1.0, -1.0 }, CrossX[3] = { 0.0, 0.0, 0.0 }, Deep[3] = { 0.0, 0.0, 0.0 };
+		for (int Case = 0; Case < 3; ++Case)
+		{
+			FLooseRopes Ropes;
+			Ropes.Set.SettleSeconds = Case == 0 ? 0.0 : 3.0;
+			FFrame Frame;
+			std::vector<Vec3> Lay, Drawn, Last;
+			const double FromY = Case == 2 ? 0.0 : -45.0;
+			double Put = 0.0;
+			for (int K = 0; K <= int(9.0 * Fps); ++K)
+			{
+				const double Time = double(K) / Fps;
+				if (Case > 0 && K == int(PutAgain * Fps))
+				{
+					Relays[Case] += Ropes.Relays();
+					Settles[Case] += Ropes.Settles();
+					Ropes.Reset();
+					Put = Time;
+				}
+				// (the clew 18 cm aft of the mast's middle, out to starboard between 0.2 and 0.5 s after the boat is put down)
+				const double U = std::clamp((Time - Put - 0.2) / 0.3, 0.0, 1.0);
+				const Vec3 Clew(222.0, FromY + (45.0 - FromY) * (0.5 - 0.5 * std::cos(kSimPi * U)), 110.0);
+				Lay.clear();
+				LooseLayLine(Clew, Via, 0.03, Lay);
+				LooseLayLine(Via, Lead, 0.05, Lay);
+				const double L0 = (Via - Clew).Length(), L1 = (Lead - Via).Length();
+				Ropes.Begin(Time, Frame, &Field, &Round);
+				const int Job = Ropes.Submit(1u, 0.45, (0.03 * L0 + 0.05 * L1) / (L0 + L1), Lay);
+				for (int J = 0; J < Ropes.NumJobs(); ++J) Ropes.RunJob(J);
+				const std::vector<Vec3>* Loose = Ropes.Result(Job);
+				Drawn = Loose ? *Loose : Lay;
+				if (Ropes.Event(Job) == 4) LastSettle[Case] = std::max(LastSettle[Case], Time - Put);
+				if (Loose && Time - Put > 1.0)
+				{
+					Vec3 N;
+					for (size_t I = 0; I + 1 < Loose->size(); ++I) for (int J = 0; J < 5; ++J) Deep[Case] = std::max(Deep[Case], -RopeSim::CapsuleDistance(Round[0], RopeSim::Lerp((*Loose)[I], (*Loose)[I + 1], double(J) / 4.0), N));
+				}
+				// (what anyone sees: the boat is put down in a frame, her sails are on their side inside a second)
+				if (K > 0 && Time - Put > 1.0) Late[Case] = std::max(Late[Case], LooseApart(Drawn, Last));
+				Last = Drawn;
+				Ropes.End();
+			}
+			Relays[Case] += Ropes.Relays();
+			Settles[Case] += Ropes.Settles();
+			for (size_t I = 0; I + 1 < Drawn.size(); ++I)
+			{
+				const Vec3& P0 = Drawn[I];
+				const Vec3& P1 = Drawn[I + 1];
+				if (P0.Y * P1.Y <= 0.0 && P0.Y != P1.Y) CrossX[Case] = P0.X + (P1.X - P0.X) * P0.Y / (P0.Y - P1.Y);
+			}
+		}
+		// 3: a tack 4 s after the start, as SimLooseFront sails it.
+		int TackRelays = 0, TackSettles = 0;
+		double TackJump = 0.0, TackAgain = -1.0;
+		{
+			FLooseTack Tack;
+			Tack.FlipAt = FLooseTack::TackStart;
+			Tack.ClewX = 250.0;
+			Tack.Forward = 40.0;
+			Tack.ViaX = 240.0 + Front;
+			Tack.ViaZ = 20.0 + 0.45 + 5.0;
+			FLooseRopes Ropes;
+			Ropes.Set.SettleSeconds = 3.0;
+			FFrame Frame;
+			std::vector<Vec3> Lay[2], Drawn[2], Last[2];
+			const double Later = 4.0;
+			for (int K = 0; K <= int((10.0 + Later) * Fps); ++K)
+			{
+				const double Time = double(K) / Fps, TackTime = Time - Later;
+				Ropes.Begin(Time, Frame, &Field, &Round);
+				int Job[2];
+				for (int Sd = 0; Sd < 2; ++Sd)
+				{
+					const double Slack = Tack.Lay(TackTime, Sd == 0, Lay[Sd]);
+					Job[Sd] = Ropes.Submit(uint32_t(Sd + 1), 0.45, Slack, Lay[Sd]);
+				}
+				for (int J = 0; J < Ropes.NumJobs(); ++J) Ropes.RunJob(J);
+				for (int Sd = 0; Sd < 2; ++Sd)
+				{
+					const std::vector<Vec3>* Loose = Ropes.Result(Job[Sd]);
+					Drawn[Sd] = Loose ? *Loose : Lay[Sd];
+					if (K > 0 && Time > 0.5) TackJump = std::max(TackJump, LooseApart(Drawn[Sd], Last[Sd]));
+					Last[Sd] = Drawn[Sd];
+					if (Sd == 1 && TackTime > FLooseTack::TackStart + FLooseTack::TackSeconds && !Loose && TackAgain < 0.0) TackAgain = TackTime - FLooseTack::TackStart - FLooseTack::TackSeconds;
+				}
+				Ropes.End();
+			}
+			TackRelays = Ropes.Relays();
+			TackSettles = Ropes.Settles();
+		}
+		R.Lines.push_back(Fmt("the clew out to its side behind the mast, the lazy sheet's lay round the front. No settling (as it was): laid again by a fail-safe %.0f times, %.1f cm the most a place moved in a frame later than a second after the start",
+			double(Relays[0]), Late[0]));
+		R.Lines.push_back(Fmt("settling, put down twice: laid again by a fail-safe %.0f times (pass: 0), back to its lay %.0f times in the frames she is put down in (pass: 2 or more), the last %.2f s after (pass under 1); later %.1f cm in a frame at most (pass under 12)",
+			double(Relays[1]), double(Settles[1]), LastSettle[1], Late[1]));
+		R.Lines.push_back(Fmt("it crosses the boat %.1f cm in front of the mast's middle at the end (pass over %.1f), %.2f mm into the mast at most (pass under %.2f)",
+			CrossX[1] - 240.0, Round[0].R + 0.4, 10.0 * Deep[1], 5.0 * 0.45));
+		R.Lines.push_back(Fmt("the clew from the centreline, its lay through the mast at first: laid again by a fail-safe %.0f times (pass: 0), back to its lay %.0f times, the last %.2f s after (pass under 1)",
+			double(Relays[2]), double(Settles[2]), LastSettle[2]));
+		R.Lines.push_back(Fmt("and later %.1f cm in a frame at most (pass under 12), crossing %.1f cm in front of the mast's middle at the end (pass over %.1f)", Late[2], CrossX[2] - 240.0, Round[0].R + 0.4));
+		R.Lines.push_back(Fmt("a tack 4 s after the start: back to its lay for settling %.0f times, laid again by a fail-safe %.0f times (pass: 0 and 0); %.1f cm in a frame (pass under 12); the new working sheet the lay again %.2f s after the clew is across (pass under 2.5)",
+			double(TackSettles), double(TackRelays), TackJump, TackAgain));
+		R.bPass = Relays[1] == 0 && Settles[1] >= 2 && LastSettle[1] < 1.0 && Late[1] < 12.0 && CrossX[1] - 240.0 > Round[0].R + 0.4 && Deep[1] < 0.5 * 0.45
+			&& Relays[2] == 0 && LastSettle[2] < 1.0 && Late[2] < 12.0 && CrossX[2] - 240.0 > Round[0].R + 0.4
+			&& TackSettles == 0 && TackRelays == 0 && TackJump < 12.0 && TackAgain > 0.0 && TackAgain < 2.5;
+		return R;
+	}
+
 	FRopeLayCheck RopeLayChecks::SimLooseCaught()
 	{
 		FRopeLayCheck R;
