@@ -1,0 +1,13 @@
+Merge made by the 'ort' strategy.
+ Source/SailingPhysics/Private/RopeLayChecks.cpp |    5 +-
+ Source/SailingPhysics/Private/RopeSimChecks.inl |  647 +++++++++
+ Source/SailingPhysics/Public/RopeLayChecks.h    |   29 +
+ Source/SailingPhysics/Public/RopeSim.h          |  789 +++++++++++
+ Source/SailingSimTests/Private/RopeLayTests.cpp |   19 +
+ docs/rope-sim/README.md                         |  104 ++
+ docs/rope-sim/preview.html                      | 1686 +++++++++++++++++++++++
+ 7 files changed, 3278 insertions(+), 1 deletion(-)
+ create mode 100644 Source/SailingPhysics/Private/RopeSimChecks.inl
+ create mode 100644 Source/SailingPhysics/Public/RopeSim.h
+ create mode 100644 docs/rope-sim/README.md
+ create mode 100644 docs/rope-sim/preview.html

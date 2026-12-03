@@ -1,0 +1,25 @@
+#869 9acdf30 on main dfe290200 start 00:35:29
+built, warnings 0
+SailingSim.Visual.RopeSim (exit 0): 11 passed, 0 failed, 11 total
+Success  SailingSim.Visual.RopeSim.ComesToRest
+Success  SailingSim.Visual.RopeSim.Cost
+Success  SailingSim.Visual.RopeSim.FailSafe
+Success  SailingSim.Visual.RopeSim.FrameRates
+Success  SailingSim.Visual.RopeSim.Hang
+Success  SailingSim.Visual.RopeSim.Length
+Success  SailingSim.Visual.RopeSim.OverCurve
+Success  SailingSim.Visual.RopeSim.StaysOut
+Success  SailingSim.Visual.RopeSim.Swing
+Success  SailingSim.Visual.RopeSim.TightSteady
+Success  SailingSim.Visual.RopeSim.Trim
+SailingSim.Visual.RopeLay (exit 0): 10 passed, 0 failed, 10 total
+Success  SailingSim.Visual.RopeLay.BlockTangent
+Success  SailingSim.Visual.RopeLay.Deterministic
+Success  SailingSim.Visual.RopeLay.DrapeOverTrunk
+Success  SailingSim.Visual.RopeLay.FreeLine
+Success  SailingSim.Visual.RopeLay.Knots
+Success  SailingSim.Visual.RopeLay.ManyCases
+Success  SailingSim.Visual.RopeLay.NoShimmer
+Success  SailingSim.Visual.RopeLay.OverALifeline
+Success  SailingSim.Visual.RopeLay.OverASailor
+Success  SailingSim.Visual.RopeLay.WinchTurns

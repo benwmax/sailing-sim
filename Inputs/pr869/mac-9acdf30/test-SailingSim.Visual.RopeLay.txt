@@ -1,0 +1,12 @@
+Success  SailingSim.Visual.RopeLay.BlockTangent
+Success  SailingSim.Visual.RopeLay.Deterministic
+Success  SailingSim.Visual.RopeLay.DrapeOverTrunk
+Success  SailingSim.Visual.RopeLay.FreeLine
+Success  SailingSim.Visual.RopeLay.Knots
+Success  SailingSim.Visual.RopeLay.ManyCases
+Success  SailingSim.Visual.RopeLay.NoShimmer
+Success  SailingSim.Visual.RopeLay.OverALifeline
+Success  SailingSim.Visual.RopeLay.OverASailor
+Success  SailingSim.Visual.RopeLay.WinchTurns
+
+10 passed, 0 failed, 10 total

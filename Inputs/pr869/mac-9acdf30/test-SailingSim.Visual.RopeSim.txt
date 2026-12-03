@@ -1,0 +1,13 @@
+Success  SailingSim.Visual.RopeSim.ComesToRest
+Success  SailingSim.Visual.RopeSim.Cost
+Success  SailingSim.Visual.RopeSim.FailSafe
+Success  SailingSim.Visual.RopeSim.FrameRates
+Success  SailingSim.Visual.RopeSim.Hang
+Success  SailingSim.Visual.RopeSim.Length
+Success  SailingSim.Visual.RopeSim.OverCurve
+Success  SailingSim.Visual.RopeSim.StaysOut
+Success  SailingSim.Visual.RopeSim.Swing
+Success  SailingSim.Visual.RopeSim.TightSteady
+Success  SailingSim.Visual.RopeSim.Trim
+
+11 passed, 0 failed, 11 total
