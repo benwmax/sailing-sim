@@ -4458,6 +4458,29 @@ def foam_texture():
     return unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else linear_default()
 
 
+SUN_GLOW_CODE = """
+// docs/sun-glow/: sunlight through the thin tops of the waves, toward the eye (V points at the camera, L at the sun).
+float3 p = P * 0.01;
+float3 V = normalize(Cam * 0.01 - p);
+float3 glow = float3(0.0, 0.0, 0.0);
+[branch] if (SunGlow.x > 0.0 && L.z > -0.02)
+{
+    // The forward lobe (g 0.5): 0.48 looking straight at the sun, 0.2 at 37 deg off it, 0.06 at 90.
+    float mu = dot(-V, L);
+    float hg = 0.75 / (12.566 * pow(max(1.25 - mu, 1e-3), 1.5));
+    // On the crests: the drawn height (long waves, chop, wakes, swell: LongN.w) over the sea's significant height.
+    float crest = smoothstep(0.0, 0.7, LongN.w / max(SunGlow.y, 0.1));
+    // Thin water: a face tilted up toward the eye; a low sun goes through the crest, a high one mostly down into the body.
+    float steep = saturate((1.0 - N.z) * 6.0);
+    float lowSun = lerp(1.0, 0.3, smoothstep(0.35, 0.85, L.z));
+    // A metre of the body: its single scattering (albedo) after its extinction; the lake's silt eats it, the sea's is teal.
+    float3 col = Albedo.rgb * exp(-Ext.rgb);
+    glow = E * col * (hg * crest * (0.35 + 0.65 * steep) * lowSun * (1.0 - Foam) * BodyT * SunGlow.x);
+}
+return glow;
+"""
+
+
 def build_water_v4():
     """M_WaterV4 (Visual V4, Medium and High): the physics' long waves drawn exactly with Gerstner choppiness, the short
     waves from the FFT of the same spectrum, whitecaps from folding crests, the boats' own waves (iWave), rain rings,
@@ -4618,6 +4641,20 @@ def build_water_v4():
     connect(sea_ext, "", extinction, "B")
     connect(shade, "OceanShare", extinction, "Alpha")
     phase = scalar(mat, "WaterPhaseG", 0.3, -400, 1100)
+    # docs/sun-glow/ (GTA 6 water research idea 1): low sun shining through the thin tops of the waves, seen looking toward
+    # it. A Henyey-Greenstein forward lobe of the sun's illuminance, coloured by the body's own single scattering and a
+    # metre of its extinction (so the murky lake hardly glows and the open sea glows teal), on the crests (the drawn sea's
+    # height over its significant height: SunGlow.y) and steep faces, never through foam. SunGlow.x is the strength
+    # (AWaterSurface: 0 with -SailingClassicSunGlow, -SailingSunGlow=<f> for stills).
+    glow_in = {"P": pos, "Cam": cam, "LongN": interp, "L": node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -600, 1500),
+               "E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -600, 1600),
+               "SunGlow": vector(mat, "SunGlow", (1, 0.5, 0, 0), -600, 1700), "Albedo": albedo, "Ext": extinction}
+    glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
+    for name, n in glow_in.items():
+        connect(n, "RGBA" if name == "SunGlow" else "", glow, name)
+    connect(shade, "", glow, "N")
+    connect(shade, "Foam", glow, "Foam")
+    connect(shade, "BodyT", glow, "BodyT")
     foam_col = node(mat, unreal.MaterialExpressionConstant3Vector, -400, 1200, constant=unreal.LinearColor(0.85, 0.88, 0.9, 1))
     foam_rough = node(mat, unreal.MaterialExpressionConstant, -400, 1300, r=0.7)
     rough_mix = node(mat, unreal.MaterialExpressionLinearInterpolate, -200, 1300)
@@ -4661,6 +4698,11 @@ def build_water_v4():
     connect(albedo_dark, "", slw, "WaterAlbedo")
     connect(extinction, "", slw, "WaterExtinction")
     connect(phase, "", slw, "WaterPhaseG")
+    for pin in ("EmissiveColor", "Emissive Color", "Emissive"):   # docs/sun-glow/
+        if MEL.connect_material_expressions(glow, "", slw, pin):
+            break
+    else:
+        raise RuntimeError("connect failed: sun glow -> the single layer water BSDF's emissive")
     MEL.connect_material_property(slw, "", unreal.MaterialProperty.MP_FRONT_MATERIAL)
     MEL.connect_material_property(with_curvature(mat, wpo, 200, 1300), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
