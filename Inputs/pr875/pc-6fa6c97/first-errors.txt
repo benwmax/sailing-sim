@@ -1,0 +1,1 @@
+D:\dev\ss-fix-wt\pr875-6fa6c97a\Source\SailingSim\Private\UI\SailFrontEnd.cpp(2738,23): error C4459: declaration of 'Line' hides global declaration
