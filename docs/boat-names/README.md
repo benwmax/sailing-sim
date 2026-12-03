@@ -38,6 +38,9 @@ The lake's launch spots carry an explicit `"id"` in `RayHubbard.json` (written b
 which `SailCatalog` reads before deriving one from the name. The map frame's origin and code comments still say Rush
 Creek: it is where the origin is, not text a player reads. The Blue Heron Sailing School was invented already.
 
+Logbook files are named by the world's name when the sail began, so sails logged before the rename are files named
+`... Lake_Ray_Hubbard__Rush_Creek_YC_.json`. The files are left alone; `FLogbook::ListLabel` shows them as "Lakeside YC".
+
 ## Charted names
 
 The chart data keeps the real NOAA, Light List and OSM names. What a player reads goes through
