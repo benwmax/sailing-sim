@@ -217,6 +217,20 @@ namespace Sailing
 				bWake = true;
 			}
 
+			/** The last span's length of rope from now on (its far fitting Held or Running): the difference comes in or goes
+			 *  out through that fitting over the next Advance's steps, as a sheet is hauled or eased at a block the rope
+			 *  beyond which is not this rope's business. The rest of the rope is not dragged: what is new comes out of the
+			 *  fitting, what is taken goes into it. */
+			void SetEndRest(double InRest)
+			{
+				const int S = NumSpans() - 1;
+				if (S < 0 || Spans[S].End == EEnd::Free) return;
+				const double Change = std::max(InRest, MinRest(S)) - (Mat[S + 1] - Mat[S]);
+				if (Change == Feeds[S + 1]) return;
+				Feeds[S + 1] = Change;
+				bWake = true;
+			}
+
 			/** Lay a span along a path now (no velocity): the first frame, a boat swap, a teleport. A path shorter than the
 			 *  span's rope leaves it bunched along the path, and it shakes out in its first steps; Sag() hangs the slack
 			 *  below the path instead, Clear() lifts out of the boat whatever that put inside. */
@@ -334,6 +348,7 @@ namespace Sailing
 					{
 						if (Feeds[F] != 0.0) MoveMaterial(F, Feeds[F] * (U - Done));
 					}
+					if (Feeds[SpanCount] != 0.0) MoveEnd(Feeds[SpanCount] * (U - Done));
 					Done = U;
 					LastFrame.Gravity = Lerp(From.Gravity, Frame.Gravity, U);
 					LastFrame.Origin = Frame.Origin;
@@ -464,6 +479,17 @@ namespace Sailing
 				Respace(F - 1, Mat[F - 1], Old, Mat[F - 1], New);
 				Respace(F, Old, Mat[F + 1], New, Mat[F + 1]);
 				Mat[F] = New;
+			}
+
+			/** The rope's end moves along the rope by D (the last span grows by D): through its far fitting. */
+			void MoveEnd(double D)
+			{
+				const int S = NumSpans() - 1;
+				const double Old = Mat[S + 1];
+				const double New = std::max(Old + D, Mat[S] + std::min(MinRest(S), Old - Mat[S]));
+				if (New == Old) return;
+				Respace(S, Mat[S], Old, Mat[S], New);
+				Mat[S + 1] = New;
 			}
 
 			void Respace(int S, double OldA, double OldB, double NewA, double NewB)

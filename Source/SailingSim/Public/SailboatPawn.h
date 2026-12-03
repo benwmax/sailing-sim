@@ -940,6 +940,8 @@ private:
 	UPROPERTY() TObjectPtr<class UMaterialParameterCollection> BoatParameters;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelHull;
 	bool bModelTravelerBridge = true; // FBoatModelMeshes::bTravelerBridge of the model drawn
+	// Rope physics (docs/rope-sim/): the player's boat's loose ropes from frame to frame (BoatModelVisuals.cpp).
+	TSharedPtr<struct FRopeLooseState> RopeLooseState;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelMast;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelBoom;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelRudder;

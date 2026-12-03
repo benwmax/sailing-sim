@@ -1,0 +1,379 @@
+// docs/rope-sim/ (rope physics in the game): the checks of RopeLoose.h, the layer between the rope solver and a boat's
+// drawn ropes. Included by RopeLayChecks.cpp after RopeSimChecks.inl (it uses that file's model boat and helpers), so
+// scripts/rope-check.sh and SailingSim.Visual.RopeSim.* run the same code. Centimetres and seconds.
+
+#include "RopeLoose.h"
+
+namespace Sailing
+{
+	namespace
+	{
+		using RopeSim::FCapsule;
+		using RopeSim::FHeightField;
+		using RopeSim::FLooseRopes;
+
+		/** The model boat (FDeckAndTrunk) baked as the game bakes a boat: asked point by point whether it is solid. */
+		FHeightField LooseModelField(double Cell = 1.5)
+		{
+			const FDeckAndTrunk Boat;
+			FHeightField Field;
+			Field.Bake(Vec3(0.0, -120.0, -30.0), Vec3(400.0, 120.0, 100.0), Cell, 2.5, [&Boat](const Vec3& P) { Vec3 N; return Boat(P, N) < 0.0; });
+			return Field;
+		}
+
+		/** A line of the rig as the lay gives it: from A to B with its slack's sag, lifted over the model boat. */
+		void LooseLayLine(const Vec3& A, const Vec3& B, double Slack, std::vector<Vec3>& Out)
+		{
+			const FDeckAndTrunk Boat;
+			const double Len = (B - A).Length();
+			const Vec3 Sag = Vec3(0.0, 0.0, -1.0) * (Len * std::sqrt(std::max(Slack, 0.0) * 3.0 / 8.0));
+			std::vector<RopeLay::FPoint> Pts;
+			RopeLay::Lay(A, B, Sag, 0.45, Vec3(0.0, 0.0, 1.0), RopeLay::FSettings(), [&Boat](const Vec3& P) { Vec3 N; return Boat(P, N) < 0.0; }, Pts);
+			for (size_t I = Out.empty() ? 0 : 1; I < Pts.size(); ++I) Out.push_back(Pts[I].P);
+		}
+
+		/** How far a drawn rope's centreline is inside a field (its points and four places along every span). */
+		template <typename FieldFn>
+		double LooseDeepest(const std::vector<Vec3>& P, const FieldFn& Field)
+		{
+			double Deep = 0.0;
+			for (size_t I = 0; I + 1 < P.size(); ++I)
+			{
+				for (int K = 0; K < 5; ++K)
+				{
+					Vec3 N;
+					Deep = std::max(Deep, -Field(RopeSim::Lerp(P[I], P[I + 1], double(K) / 4.0), N));
+				}
+			}
+			return Deep;
+		}
+
+		/** The furthest any place along one drawn rope is from the same place (by its share of the length) on another. */
+		double LooseApart(const std::vector<Vec3>& A, const std::vector<Vec3>& B)
+		{
+			if (A.size() < 2 || B.size() < 2) return 0.0;
+			Vec3 Pa[49], Pb[49];
+			RopeSim::Resample(A, 49, Pa);
+			RopeSim::Resample(B, 49, Pb);
+			double Far = 0.0;
+			for (int I = 0; I < 49; ++I) Far = std::max(Far, (Pa[I] - Pb[I]).Length());
+			return Far;
+		}
+
+		/** The model boat's jib sheets through a tack (the mast stands on the trunk at x 240; the clew goes round its
+		 *  front from starboard to port between 2 s and 3.2 s; the sheets change places as it crosses the centreline). */
+		struct FLooseTack
+		{
+			static constexpr double TackStart = 2.0;
+			static constexpr double TackSeconds = 1.2;
+			Vec3 Clew(double Time) const
+			{
+				const double U = std::clamp((Time - TackStart) / TackSeconds, 0.0, 1.0);
+				const double S = 0.5 - 0.5 * std::cos(kSimPi * U);
+				return Vec3(300.0 + 25.0 * std::sin(kSimPi * S), 55.0 - 110.0 * S, 110.0);
+			}
+			bool StbdWorks(double Time) const { return Clew(Time).Y > 0.0; }
+			Vec3 Lead(bool bStbd) const { return Vec3(130.0, bStbd ? 78.0 : -78.0, 22.5); }
+			/** A sheet's lay and the slack the rig gives it, as UpdateModelRig makes them. */
+			double Lay(double Time, bool bStbd, std::vector<Vec3>& Out) const
+			{
+				Out.clear();
+				const Vec3 C = Clew(Time);
+				if (bStbd == StbdWorks(Time))
+				{
+					LooseLayLine(C, Lead(bStbd), 0.0005, Out);
+					return 0.0005;
+				}
+				const Vec3 Via(250.0, 0.0, 73.5);
+				LooseLayLine(C, Via, 0.03, Out);
+				LooseLayLine(Via, Lead(bStbd), 0.05, Out);
+				const double L0 = (Via - C).Length(), L1 = (Lead(bStbd) - Via).Length();
+				return (0.03 * L0 + 0.05 * L1) / (L0 + L1);
+			}
+		};
+	}
+
+	FRopeLayCheck RopeLayChecks::SimEndFeed()
+	{
+		FRopeLayCheck R;
+		R.Name = "Rope sim: a rope hauled and eased through its far fitting";
+		// 3.3 m hanging between two points 3 m apart; 25 cm hauled out through the far one in half a second, then 40 cm
+		// eased back in: the ledger says so to the micron, the rope lies as long as its ledger (1%), and the near half of it
+		// is not dragged along (its first point's place along the rope does not change).
+		FRope Rope;
+		Rope.Build({ Vec3(0.0, 0.0, 200.0), Vec3(300.0, 0.0, 200.0) }, { FSpanSpec{ 66, 330.0, EEnd::Held } });
+		RopeSim::FSettings Set;
+		FFrame Frame;
+		double WorstLength = 0.0;
+		auto Look = [&](double) { WorstLength = std::max(WorstLength, std::fabs(Rope.Length(0) / Rope.Rest(0) - 1.0)); };
+		SimRun(Rope, Set, Frame, FOpenAir(), 0.0, 3.0, 60.0, FNoEach(), Look);
+		const double Start = Rope.Rest(0);
+		SimRun(Rope, Set, Frame, FOpenAir(), 3.0, 3.5, 60.0, [&](double Time) { Rope.SetEndRest(330.0 - 25.0 * (Time - 3.0) / 0.5); }, Look);
+		const double Hauled = Rope.Rest(0);
+		SimRun(Rope, Set, Frame, FOpenAir(), 3.5, 4.5, 60.0, [&](double Time) { Rope.SetEndRest(305.0 + 40.0 * (Time - 3.5)); }, Look);
+		const double Eased = Rope.Rest(0);
+		SimRun(Rope, Set, Frame, FOpenAir(), 4.5, 8.0, 60.0, FNoEach(), Look);
+		double Low = 1e9;
+		for (const Vec3& P : Rope.Points()) Low = std::min(Low, P.Z);
+		R.Lines.push_back(Fmt("its rope: %.4f cm, hauled to %.4f (305), eased to %.4f (345)", Start, Hauled, Eased));
+		R.Lines.push_back(Fmt("it lay within %.2f%% of its ledger throughout; hanging %.1f cm deep at the end; laid again %.0f times", 100.0 * WorstLength, 200.0 - Low, double(Rope.Reseeds)));
+		R.bPass = std::fabs(Start - 330.0) < 1e-4 && std::fabs(Hauled - 305.0) < 1e-4 && std::fabs(Eased - 345.0) < 1e-4 && WorstLength < 0.01
+			&& Rope.Reseeds == 0 && Rope.MaterialAt(0) == 0.0 && 200.0 - Low > 60.0;
+		return R;
+	}
+
+	FRopeLayCheck RopeLayChecks::SimField()
+	{
+		FRopeLayCheck R;
+		R.Name = "Rope sim: the boat's shape baked from 'is this point in the boat'";
+		// The model boat baked at 1.5 cm, against the model itself at 60,000 points from 2 cm under its surface to 30 over.
+		const FDeckAndTrunk Boat;
+		const FHeightField Field = LooseModelField();
+		double FlatError = 0.0, Unsafe = 0.0, Fat = 0.0;
+		int Count = 0;
+		for (int I = 0; I < 60000; ++I)
+		{
+			// (a fixed lattice walk, no dice)
+			const double U = std::fmod(0.6180339887 * double(I), 1.0), V = std::fmod(0.7548776662 * double(I), 1.0), W = std::fmod(0.5698402910 * double(I), 1.0);
+			const Vec3 P(20.0 + 360.0 * U, -100.0 + 200.0 * V, 18.0 + 82.0 * W);
+			Vec3 N, M;
+			const double True = Boat(P, N), Baked = Field.Distance(P, M);
+			++Count;
+			// On the safe side: where the baked field says a 9 mm rope's centre may be, the boat is not.
+			if (Baked >= 0.45) Unsafe = std::max(Unsafe, -True);
+			// Not fat: it calls nothing solid that is further from the boat than a cell on the flat and two beside a step.
+			if (Baked < 0.0) Fat = std::max(Fat, True);
+			// Just over the open deck and the middle of the roof (where the nearest of the boat is what is underneath) it
+			// is the height itself.
+			const bool bDeck = std::fabs(P.Y) > 70.0 || P.X < 70.0 || P.X > 265.0;
+			const bool bRoof = std::fabs(P.Y) < 50.0 && P.X > 95.0 && P.X < 240.0 && P.Z > 70.0;
+			if ((bDeck && P.Z < 26.0) || (bRoof && P.Z < 76.0)) FlatError = std::max(FlatError, std::fabs(True - Baked));
+		}
+		Vec3 Side;
+		const double Beside = Field.Distance(Vec3(256.2, 0.0, 45.0), Side);
+		R.Lines.push_back(Fmt("%.0f nodes at %.1f cm; %.0f points looked at", double(Field.NumNodes()), Field.CellSize(), double(Count)));
+		R.Lines.push_back(Fmt("over the open deck and roof the baked distance is the model's within %.3f cm (pass under 0.1)", FlatError));
+		R.Lines.push_back(Fmt("where the bake lets a rope's centre be, the model boat is at most %.3f cm in (pass: 0)", Unsafe));
+		R.Lines.push_back(Fmt("the bake's solid reaches at most %.2f cm past the model's (pass under 3.5, two cells and the edge's round)", Fat));
+		R.Lines.push_back(Fmt("just in front of the trunk's face the way out is forward: normal (%.2f, %.2f, %.2f), distance %.2f cm", Side.X, Side.Y, Side.Z, Beside));
+		R.bPass = FlatError < 0.1 && Unsafe <= 0.0 && Fat < 3.5 && Side.X > 0.9 && Beside < 1.0;
+		return R;
+	}
+
+	FRopeLayCheck RopeLayChecks::SimLooseTack()
+	{
+		FRopeLayCheck R;
+		R.Name = "Rope sim: both jib sheets through a tack, as the game hands them over";
+		const FDeckAndTrunk Boat;
+		const FHeightField Field = LooseModelField();
+		std::vector<FCapsule> Round(1);
+		Round[0].A = Vec3(240.0, 0.0, 20.0);
+		Round[0].B = Vec3(240.0, 0.0, 900.0);
+		Round[0].R = 5.0;
+		auto Solid = [&](const Vec3& P, Vec3& N)
+		{
+			Vec3 M;
+			const double D0 = Boat(P, N), D1 = RopeSim::CapsuleDistance(Round[0], P, M);
+			if (D1 < D0) N = M;
+			return std::min(D0, D1);
+		};
+		const FLooseTack Tack;
+		FLooseRopes Ropes;
+		FFrame Frame;
+		std::vector<Vec3> Lay[2], Drawn[2], Last[2];
+		double Deepest = 0.0, Jump = 0.0, JumpAt = 0.0, WorkingAgain = -1.0, LetGoSlack = 0.0;
+		int MostPoints = 0;
+		bool bLazyLoose = true;
+		const double Fps = 60.0, End = 12.0;
+		for (int K = 0; K <= int(End * Fps); ++K)
+		{
+			const double Time = double(K) / Fps;
+			Ropes.Begin(Time, Frame, &Field, &Round);
+			int Job[2];
+			for (int Sd = 0; Sd < 2; ++Sd)
+			{
+				const double Slack = Tack.Lay(Time, Sd == 0, Lay[Sd]);
+				Job[Sd] = Ropes.Submit(uint32_t(Sd + 1), 0.45, Slack, Lay[Sd]);
+			}
+			for (int J = 0; J < Ropes.NumJobs(); ++J) Ropes.RunJob(J);
+			for (int Sd = 0; Sd < 2; ++Sd)
+			{
+				const std::vector<Vec3>* Loose = Ropes.Result(Job[Sd]);
+				Drawn[Sd] = Loose ? *Loose : Lay[Sd];
+				if (Loose) Deepest = std::max(Deepest, LooseDeepest(*Loose, Solid));
+				if (K > 0)
+				{
+					const double Moved = LooseApart(Drawn[Sd], Last[Sd]);
+					if (Moved > Jump) { Jump = Moved; JumpAt = Time; }
+				}
+				Last[Sd] = Drawn[Sd];
+				const bool bWorks = (Sd == 0) == Tack.StbdWorks(Time);
+				// (before the tack the lazy sheet, port, is a loose rope; after it the one let go, starboard, is)
+				if (!bWorks && Time > 0.5 && !Loose) bLazyLoose = false;
+				if (Sd == 1 && Time > FLooseTack::TackStart + FLooseTack::TackSeconds && !Loose && WorkingAgain < 0.0) WorkingAgain = Time;
+			}
+			Ropes.End();
+			MostPoints = std::max(MostPoints, Ropes.NumLoosePoints());
+			if (Time > 2.6 && Time < 2.62) LetGoSlack = Ropes.RestOf(1) / std::max((Tack.Clew(Time) - Tack.Lead(true)).Length(), 1.0) - 1.0;
+		}
+		// Where the sheet that was let go (starboard, now the lazy one) passes the mast: round its front, so on the
+		// starboard side of it (the straight line from its lead to the clew passes 8 cm to port of the mast's middle).
+		double PastMast = 0.0;
+		for (size_t I = 0; I + 1 < Drawn[0].size(); ++I)
+		{
+			const Vec3& P0 = Drawn[0][I];
+			const Vec3& P1 = Drawn[0][I + 1];
+			if ((P0.X - 240.0) * (P1.X - 240.0) <= 0.0 && P0.X != P1.X) PastMast = P0.Y + (P1.Y - P0.Y) * (240.0 - P0.X) / (P1.X - P0.X);
+		}
+		R.Lines.push_back(Fmt("deepest a loose sheet's centreline went into the boat or the mast: %.2f mm (pass under %.2f mm, half the rope's radius)", 10.0 * Deepest, 5.0 * 0.45));
+		R.Lines.push_back(Fmt("the most any place on a drawn sheet moved in a frame: %.1f cm, at %.2f s (pass under 12: the clew does 2.5; nothing is redrawn)", Jump, JumpAt));
+		R.Lines.push_back(Fmt("the sheet let go: %.1f%% of slack half a second in; it passes the mast %.1f cm to starboard of its middle (pass over 5: round the front)", 100.0 * LetGoSlack, PastMast));
+		R.Lines.push_back(Fmt("the new working sheet hauled tight and the lay again %.2f s after the tack (pass under 2.5)", WorkingAgain - FLooseTack::TackStart - FLooseTack::TackSeconds));
+		R.Lines.push_back(Fmt("at the end %.0f loose, %.0f awake; most points loose at once %.0f; laid again by a fail-safe %.0f times", double(Ropes.NumLoose()), double(Ropes.NumAwake()),
+			double(MostPoints), double(Ropes.Relays())));
+		R.bPass = Deepest < 0.5 * 0.45 && Jump < 12.0 && bLazyLoose && PastMast > 5.0 && WorkingAgain > 0.0 && WorkingAgain - FLooseTack::TackStart - FLooseTack::TackSeconds < 2.5
+			&& Ropes.Relays() == 0 && Ropes.NumLoose() == 1 && Ropes.NumAwake() == 0 && LetGoSlack > 0.01;
+		return R;
+	}
+
+	FRopeLayCheck RopeLayChecks::SimLooseRules()
+	{
+		FRopeLayCheck R;
+		R.Name = "Rope sim: the loose layer's rules";
+		R.bPass = true;
+		const FHeightField Field = LooseModelField(3.0);
+		const FLooseTack Tack;
+		FFrame Frame;
+		auto Run = [&](FLooseRopes& Ropes, double Time, const std::vector<std::vector<Vec3>>& Lays, const std::vector<double>& Slacks, std::vector<std::vector<Vec3>>& Out)
+		{
+			Ropes.Begin(Time, Frame, &Field, nullptr);
+			std::vector<int> Jobs;
+			for (size_t K = 0; K < Lays.size(); ++K) Jobs.push_back(Ropes.Submit(uint32_t(K + 1), 0.45, Slacks[K], Lays[K]));
+			for (int J = 0; J < Ropes.NumJobs(); ++J) Ropes.RunJob(J);
+			Out.assign(Lays.size(), std::vector<Vec3>());
+			for (size_t K = 0; K < Lays.size(); ++K) if (const std::vector<Vec3>* Loose = Ropes.Result(Jobs[K])) Out[K] = *Loose;
+			Ropes.End();
+		};
+		// 1. A tight piece is the lay and costs nothing; a short one too; one laid under the roof (through the trunk,
+		// where the height field knows nothing) too.
+		{
+			std::vector<std::vector<Vec3>> Lays(4), Out;
+			LooseLayLine(Vec3(300.0, 55.0, 110.0), Vec3(130.0, 78.0, 22.5), 0.0005, Lays[0]);
+			Lays[1] = { Vec3(300.0, 90.0, 60.0), Vec3(303.0, 90.0, 55.0), Vec3(306.0, 90.0, 60.0) };
+			Lays[2] = { Vec3(100.0, -90.0, 40.0), Vec3(170.0, 0.0, 30.0), Vec3(240.0, 90.0, 40.0) };
+			LooseLayLine(Vec3(300.0, 90.0, 110.0), Vec3(130.0, 100.0, 22.5), 0.03, Lays[3]);
+			FLooseRopes Ropes;
+			for (int K = 0; K <= 60; ++K) Run(Ropes, double(K) / 60.0, Lays, { 0.0005, 0.05, 0.05, 0.03 }, Out);
+			const bool bOk = Out[0].empty() && Out[1].empty() && Out[2].empty() && !Out[3].empty() && Ropes.NumLoose() == 1;
+			R.Lines.push_back(std::string("a tight piece, a 12 cm piece and one laid under the roof are the lay; the slack one beside them is loose: ") + (bOk ? "yes" : "NO"));
+			R.bPass = R.bPass && bOk;
+		}
+		// 2. The budget: three slack 3 m sheets with room for one and a half: one loose, and never more points than the budget.
+		{
+			std::vector<std::vector<Vec3>> Lays(3), Out;
+			for (int K = 0; K < 3; ++K) LooseLayLine(Vec3(300.0, 90.0 + 5.0 * K, 110.0), Vec3(20.0, 100.0 + 5.0 * K, 22.5), 0.03, Lays[size_t(K)]);
+			FLooseRopes Ropes;
+			Ropes.Set.PointBudget = 100;
+			int Most = 0;
+			for (int K = 0; K <= 60; ++K) { Run(Ropes, double(K) / 60.0, Lays, { 0.03, 0.03, 0.03 }, Out); Most = std::max(Most, Ropes.NumLoosePoints()); }
+			const bool bOk = Ropes.NumLoose() == 1 && Most <= 100 && !Out[0].empty() && Out[1].empty() && Out[2].empty();
+			R.Lines.push_back(Fmt("three slack sheets and a budget of 100 points: %.0f loose, %.0f points at most", double(Ropes.NumLoose()), double(Most)));
+			R.bPass = R.bPass && bOk;
+			// 3. A piece not handed over is forgotten.
+			Lays.resize(1);
+			Run(Ropes, 61.0 / 60.0, Lays, { 0.03 }, Out);
+			R.Lines.push_back(Fmt("two of them not handed over the next frame: %.0f piece kept", double(Ropes.NumPieces())));
+			R.bPass = R.bPass && Ropes.NumPieces() == 1;
+		}
+		// 4. The same clock again gives the same rope to the bit (photo mode holds the world), and so does the whole run again.
+		{
+			bool bHeld = true, bSame = true;
+			std::vector<std::vector<Vec3>> Lays(2), First, Again, Other;
+			FLooseRopes A, B;
+			for (int K = 0; K <= 240; ++K)
+			{
+				const double Time = double(K) / 60.0;
+				const double S0 = Tack.Lay(Time, true, Lays[0]), S1 = Tack.Lay(Time, false, Lays[1]);
+				Run(A, Time, Lays, { S0, S1 }, First);
+				Run(B, Time, Lays, { S0, S1 }, Other);
+				if (K % 40 == 39)
+				{
+					Run(A, Time, Lays, { S0, S1 }, Again);
+					Run(B, Time, Lays, { S0, S1 }, Other);
+					for (size_t Sd = 0; Sd < 2; ++Sd)
+					{
+						bHeld = bHeld && First[Sd].size() == Again[Sd].size();
+						for (size_t I = 0; bHeld && I < First[Sd].size(); ++I) bHeld = (First[Sd][I] - Again[Sd][I]).Length() == 0.0;
+					}
+				}
+				for (size_t Sd = 0; Sd < 2; ++Sd)
+				{
+					bSame = bSame && First[Sd].size() == Other[Sd].size();
+					for (size_t I = 0; bSame && I < First[Sd].size(); ++I) bSame = (First[Sd][I] - Other[Sd][I]).Length() == 0.0;
+				}
+			}
+			R.Lines.push_back(std::string("a held clock gives the same ropes to the bit: ") + (bHeld ? "yes" : "NO") + "; the run again does: " + (bSame ? "yes" : "NO"));
+			R.bPass = R.bPass && bHeld && bSame;
+		}
+		// 5. A jump (the boat put somewhere else, a restart): a slack sheet two seconds old has its ends moved 2 m in one
+		// frame, then the clock is set back. Each time it is on the new lay that frame, not stretched across the boat.
+		{
+			std::vector<std::vector<Vec3>> Lays(1), Out;
+			LooseLayLine(Vec3(300.0, 90.0, 110.0), Vec3(130.0, 100.0, 22.5), 0.03, Lays[0]);
+			FLooseRopes Ropes;
+			for (int K = 0; K <= 120; ++K) Run(Ropes, double(K) / 60.0, Lays, { 0.03 }, Out);
+			const double Before = Out[0].empty() ? 0.0 : LooseApart(Out[0], Lays[0]);
+			Lays[0].clear();
+			LooseLayLine(Vec3(100.0, -90.0, 110.0), Vec3(20.0, -100.0, 22.5), 0.03, Lays[0]);
+			Run(Ropes, 121.0 / 60.0, Lays, { 0.03 }, Out);
+			const double Moved = Out[0].empty() ? 0.0 : LooseApart(Out[0], Lays[0]);
+			for (int K = 122; K <= 180; ++K) Run(Ropes, double(K) / 60.0, Lays, { 0.03 }, Out);
+			Run(Ropes, 0.0, Lays, { 0.03 }, Out);
+			const double SetBack = Out[0].empty() ? 0.0 : LooseApart(Out[0], Lays[0]);
+			const bool bOk = Moved < 1.0 && SetBack < 1.0 && Ropes.Jumps() == 2 && Ropes.Relays() == 0 && Ropes.NumLoose() == 1;
+			R.Lines.push_back(Fmt("a slack sheet two seconds old (%.1f cm off its lay), its ends moved 2 m in a frame: %.2f cm from the new lay that frame; the clock set back: %.2f cm (pass: under 1)", Before, Moved, SetBack));
+			R.bPass = R.bPass && bOk;
+		}
+		return R;
+	}
+
+	FRopeLayCheck RopeLayChecks::SimLooseCost()
+	{
+		FRopeLayCheck R;
+		R.Name = "Rope sim: what the loose layer costs a frame";
+		// The tack's two sheets with eight more slack lines beside them, at 45 frames a second for ten seconds: the time a
+		// frame, all of it and the worst (printed, not a pass mark: the gate's frame rate is the judge).
+		const FHeightField Field = LooseModelField();
+		const FLooseTack Tack;
+		FLooseRopes Ropes;
+		FFrame Frame;
+		std::vector<std::vector<Vec3>> Lays(10);
+		for (int K = 2; K < 10; ++K) LooseLayLine(Vec3(300.0, 62.0 + 4.0 * K, 110.0), Vec3(60.0, 70.0 + 4.0 * K, 22.5), 0.02, Lays[size_t(K)]);
+		double Total = 0.0, Worst = 0.0;
+		int Frames = 0, MostPoints = 0, MostAwake = 0;
+		for (int K = 0; K <= 450; ++K)
+		{
+			const double Time = double(K) / 45.0;
+			const double S0 = Tack.Lay(Time, true, Lays[0]), S1 = Tack.Lay(Time, false, Lays[1]);
+			// (the boat rolling, so nothing sleeps)
+			const double Roll = 0.2 * std::sin(2.0 * kSimPi * 0.4 * Time);
+			Frame.Gravity = Vec3(0.0, kSimG * std::sin(Roll), -kSimG * std::cos(Roll));
+			const auto T0 = std::chrono::steady_clock::now();
+			Ropes.Begin(Time, Frame, &Field, nullptr);
+			for (size_t J = 0; J < Lays.size(); ++J) Ropes.Submit(uint32_t(J + 1), 0.45, J == 0 ? S0 : J == 1 ? S1 : 0.02, Lays[J]);
+			for (int J = 0; J < Ropes.NumJobs(); ++J) Ropes.RunJob(J);
+			Ropes.End();
+			const double Ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();
+			Total += Ms;
+			Worst = std::max(Worst, Ms);
+			++Frames;
+			MostPoints = std::max(MostPoints, Ropes.NumLoosePoints());
+			MostAwake = std::max(MostAwake, Ropes.NumAwake());
+		}
+		R.Lines.push_back(Fmt("ten pieces, up to %.0f points loose and %.0f pieces awake: %.3f ms a frame at 45 fps, %.3f at worst, on one thread here", double(MostPoints), double(MostAwake),
+			Total / std::max(Frames, 1), Worst));
+		R.Lines.push_back(Fmt("laid again by a fail-safe %.0f times (pass: 0)", double(Ropes.Relays())));
+		R.bPass = Ropes.Relays() == 0 && MostPoints > 300;
+		return R;
+	}
+}

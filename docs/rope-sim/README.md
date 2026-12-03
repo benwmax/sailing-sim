@@ -1,10 +1,13 @@
-# Rope sim (rope physics, phase A)
+# Rope sim (rope physics)
 
 Plan: the Claude Doc "Sheet rope physics plan" (Dec 2 2026), https://claude.ai/artifact/3ptg43acovMTDABnwvibgh.
 Bean's ask: sheets that lie on the boat's shapes without sticking out or clipping, and that swing and move like real
-rope when the jib is trimmed, eased, tacked or let fly. Phase A is the solver alone, with its checks and a page to tune
-its feel in a browser. **Nothing in the game uses it yet** (that is phase C), so this change cannot move a frame rate or
-a picture. No merge before Dec 11.
+rope when the jib is trimmed, eased, tacked or let fly. Dec 3: "i want the new rope physics added before dec 11" and
+"ropes on all boats should be updated (for the frigate this can be adjusted as needed for performance)".
+
+Two parts. **The solver** (phase A, `RopeSim.h`): one rope, its checks, and a page to tune its feel in a browser.
+**The loose rope layer** (`RopeLoose.h`, below): every rope the player's boat draws, on every boat, goes through it,
+and the slack ones are solver ropes. `-SailingNoRopeSim` keeps today's ropes (the lay alone).
 
 Feel preview (the same solver, ported to the browser): https://claude.ai/artifact/5E2A8baG4BHa69xLg89QYx, and
 `docs/rope-sim/preview.html` here (one file, open it in any browser).
@@ -12,9 +15,57 @@ Feel preview (the same solver, ported to the browser): https://claude.ai/artifac
 ## What is in it
 
 - `Source/SailingPhysics/Public/RopeSim.h`: `Sailing::RopeSim::FRope`, plain C++ with no Unreal headers, header only.
-- `Source/SailingPhysics/Private/RopeSimChecks.inl` and `RopeLayChecks.h/.cpp`: eleven checks, run by
-  `scripts/rope-check.sh` standalone (about a second) and as `SailingSim.Visual.RopeSim.*` in the editor.
+- `Source/SailingPhysics/Public/RopeLoose.h`: `FLooseRopes` (the layer), `FHeightField` (the boat as a rope meets it),
+  `FCapsule` (the mast, the crew). Plain C++ too.
+- `Source/SailingPhysics/Private/RopeSimChecks.inl`, `RopeLooseChecks.inl` and `RopeLayChecks.h/.cpp`: sixteen checks,
+  run by `scripts/rope-check.sh` standalone (a few seconds) and as `SailingSim.Visual.RopeSim.*` in the editor.
+- `Source/SailingSim/Private/BoatModelVisuals.cpp`: the hookup (`LayFineRopes` step 3, `BakeRopeField`,
+  `FRopeLooseState`, the call in `UpdateModelRig`).
 - `docs/rope-sim/preview.html`: the bench Bean tunes with.
+
+## The loose rope layer (in the game)
+
+The game already lays every rope of the player's boat along a clean path each frame (`RopeLay.h`: straight under load,
+sagged when slack, lifted over the boat, bent round blocks). The layer sits right after that. Each **piece** of rope
+(a sheet from clew to lead, the part from lead to winch, a tail, each part of the mainsheet tackle, the vang, a
+spinnaker sheet or guy) is handed over with its laid path and the slack the rig gives it, and comes back either as it
+was (tight: today's rope, untouched) or as a loose rope. The rest of the drawing is unchanged: 25 rings a line, the
+same vertex count, the same braid.
+
+No rope has code of its own, so it works from any boat's rig. The rules:
+
+- **Slack makes a rope loose.** More than 0.4% of slack and the piece becomes a solver rope; back under 0.2%, and its
+  length caught up, it is the lay again. The drawn rope turns from one into the other over a quarter of a second.
+- **A rope let go falls from where it was.** A piece that turns loose starts from the path it was drawn on the frame
+  before, not the new one. At a tack the old working sheet is a straight line one frame and a slack rope falling from
+  that line the next. Nothing is redrawn somewhere else (the pop the lay had).
+- **Hands move rope at the speed of hands.** A loose piece's length follows the lay's: in at 1.7 m/s, out at 1.5 m/s,
+  never shorter than the straight line between its ends. So the lazy sheet is pulled round the front of the mast by
+  the clew, lies on the cabin top, and the new working sheet comes tight hand over hand.
+- **A piece keeps who it is.** A jib sheet is one piece working and lazy (`FRigLine::Loose`, 10 + its colour), though
+  the lines it is drawn with change. Other lines are known by name, colour and place.
+- **It lies on the boat.** The boat is a height field baked when the boat changes (`BakeRopeField`: asks
+  `CrewInsideBoat`, the same solid boat the lay and the crew use, down each column of a 2 cm grid, 3.5 cm on the
+  biggest boats; on a worker, the lay alone until it is there). The mast is a capsule from the config (the one
+  `SailingSim.Visual.SheetClearance` checks), the crew's flesh the lay's capsules; the arm of the hand that holds a
+  rope is left out.
+- **It feels the boat.** Gravity as felt aboard (`FBoatTelemetry::AccelBody`, eased over 0.08 s, 3 g at most), her
+  turning (`AngularVelocity`, `AngularAccelBody`) and 0.6 of the apparent wind.
+- **It stays the lay where it cannot be right.** Pieces under 15 cm, pieces laid under an overhang (a point more than
+  6 cm under the height field: the field has no undersides), knots, coils and winch turns (baked paths), a
+  self-tacker's sheets, and anything past 900 loose points aboard.
+- **It cannot get stuck.** A rope stretched more than 3% for half a second (caught the wrong way round something), or
+  one the solver gave up on, is laid again. A jump (the boat put somewhere else, a restart, the clock set) starts
+  every rope again from its lay that frame.
+- **It holds still when the world does.** The same clock gives the same ropes to the bit (photo mode), and the same
+  run gives the same ropes (no dice).
+- **Who gets it.** The player's boat on Medium and up. AI boats, the ghost, Low and `-SailingClassicRopes` are as
+  before. `-SailingDebugRopeSim` logs the pieces, loose, awake, points and fail-safes once a second; the bake logs its
+  size and time once.
+
+**The frigate.** Her running rigging is part of her model (`ShipModelVisuals.cpp`: rope runs as mesh parts), not live
+lines, so nothing here touches it and it costs her nothing. Live rope on her means rebuilding those runs as live
+lines: after the release.
 
 ## How the rope works
 
@@ -40,7 +91,7 @@ clock (so it is the same at 30, 45, 60 and 120 frames a second, and stops when t
 - **It sleeps.** A rope that has stopped moving costs nothing until its fittings, its feed or the boat move.
 - **It cannot blow up the game.** A bad number, a hitch or a reset lays the rope again from its fittings.
 
-## Checks (`scripts/rope-check.sh`, Dec 3 2026, clang -O2; gcc and -O0 pass too)
+## Checks (`scripts/rope-check.sh`, Dec 3 2026, clang -O2; gcc and -O0 pass too: 26 of 26)
 
 | Check | Measured | Pass mark |
 | --- | --- | --- |
@@ -55,6 +106,11 @@ clock (so it is the same at 30, 45, 60 and 120 frames a second, and stops when t
 | Frame rates | 30, 45 and 60 fps end within 0.16 cm of 120 fps after 2 s | under 2 cm |
 | Fail-safe | held clock unchanged to the bit; a 2 s hitch runs 12 steps, not 480; a bad number is laid again once | all true |
 | Cost | 87 to 112 ns a point a step here (it varies run to run): 648 points cost 0.23 to 0.29 ms a frame at 60 fps | reported, not a pass mark |
+| End feed | a rope hauled 330 to 305 cm and eased to 345 through its far fitting: on its ledger to 0.00% throughout | under 1% |
+| Field | the baked boat against the model it was baked from: the same within 0.000 cm over deck and roof, never lets a rope into the model, reaches 2.5 cm past it at edges | 0.1 cm; 0; under 3.5 cm |
+| Loose tack | both jib sheets through a tack as the game hands them over: 1.9 mm into boat or mast at most; no place on a drawn sheet moves more than 7.0 cm in a frame; the sheet let go passes 19.7 cm in front of the mast; the new sheet is tight 0.17 s after; no fail-safe | half the radius; 12 cm; over 5 cm; 2.5 s; 0 |
+| Loose rules | tight, short and under-the-roof pieces stay the lay; the point budget holds; a piece not handed over is forgotten; a held clock and a second run match to the bit; a 2 m jump of the ends or the clock set back is on the new lay that frame (0.05 cm) | all true |
+| Loose cost | ten pieces, 522 points, all awake in a rolling boat: 0.37 to 0.40 ms a frame at 45 fps on one thread here | reported, not a pass mark |
 
 ## What the preview found
 
@@ -77,28 +133,42 @@ The checks now hang ropes from nearly tight to deep on long and short segments (
 a block (fault 1). That last check also passes under the old rule, so it records the behaviour without proving the fix;
 the bench is what shows it.
 
-## Known limits (for phase C)
+## Known limits
 
-- **Segments under 2 cm** (two rope diameters) can still tremble by a fraction of a millimetre when a span is nearly
-  tight, and such a span stays awake. Nothing is seen, it only costs. Phase C keeps segments at 2.5 cm or more.
-- **Thin things and long segments.** A rope round the 6 cm mast on 9 cm segments cut up to 4 cm into it for a step or
-  two in a fast tack in the preview. Segments must be no longer than the radius of what they wrap, or contact must
-  test the segment against the mast as a capsule.
+- **Not built with Unreal yet.** The solver, the layer and their checks build with clang and gcc with warnings as
+  errors, and the hookup type-checks against a small stand-in for the engine's types, but the game itself has not been
+  compiled or run with it: the Mac's build, `scripts/test.sh SailingSim.Visual` and the boats and crew gates are the
+  real check, and the PC's for MSVC.
+- **Wires are not felt.** Shrouds, stays and lifelines are too thin for a rope's points to find. A loose sheet can
+  cross a shroud, as the lay can.
+- **No undersides.** The height field is the boat from above. A rope cannot run under a bimini, a
+  bridgedeck or a side deck: such pieces stay the lay.
+- **Ropes do not feel one another.** The parts of a mainsheet tackle swing side by side and can cross when the sheet
+  is slack (worth a look in the Mac's stills).
+- **A sheet caught round the mast.** If a clew passes through the mast (an overlapping genoa in a tack), the sheet can
+  be left the wrong side: the stretch fail-safe lays it again after half a second, which shows as one redraw.
+- **25 rings a line.** A loose rope's shape is drawn with the lay's ring count; tight coils on deck are smoothed.
+- **Wind on deck.** 0.6 of the apparent wind everywhere; no shelter in the cockpit yet.
+- **Segments under 2 cm** can tremble by a fraction of a millimetre when nearly tight; the layer builds at 5 cm and
+  rebuilds between 2.5 and 10.
 - **Snap instants.** A span snapping tight is up to 5% off its length for one step (a straight span, so it does not
   show).
-- **Wind on deck.** The bench puts the open-air wind on the whole rope. A rope lying in the cockpit needs the boat's
-  shelter in phase C.
-- **Cost** is measured on a cloud machine: 0.31 to 0.39 ms a frame at 45 fps for 648 moving points, against the plan's
-  0.3 ms. The Mac's number comes with phase C; sleeping ropes cost nothing.
-- **Not built with MSVC or Unreal yet.** The checks build with clang and gcc with warnings as errors; the PC and Mac
-  builds are for after Dec 11.
+- **Cost** is measured on a cloud machine, on one thread: 0.4 ms a frame at 45 fps for ten awake pieces. In the game
+  the pieces run side by side (`ParallelFor`), tight and sleeping ropes cost nothing, and the bake is off the game
+  thread. The Mac's High crew view (about 46.5 against 45) is the judge. If it costs too much: lower
+  `FLooseSettings::PointBudget`, lengthen `SegmentCm`, or leave the mainsheet tackle the lay (`kNeverLoose`).
+- **Feel.** The solver's settings are the defaults until Bean's line from the preview comes back
+  (`FLooseSettings::Rope`).
 
 ## Running it
 
-    scripts/rope-check.sh                 # all 21 rope checks (10 lay, 11 sim), about a second
+    scripts/rope-check.sh                 # all 26 rope checks (10 lay, 16 sim), a few seconds
     scripts/test.sh SailingSim.Visual.RopeSim
+    scripts/test.sh SailingSim.Visual     # with RigClearance, SheetClearance, TrimmerTailsJib: they read the drawn ropes
+    scripts/run-game.sh 20 -SailingDemo -SailingDebugRopeSim      # and with -SailingNoRopeSim to compare
 
 ## Next
 
-Phase B: the boat as a distance field (hull, deck, cockpit, trunk, spars) from the physics geometry. Phase C: the
-player's J/22 sheets on the solver, blended with the lay by load. Bean's settings from the preview become `FSettings`.
+The Mac's build, tests and gates, and the PC's build. Then Bean's feel settings. After the release: the boat as a
+true distance field (undersides, phase B), ropes that feel wires and one another, the frigate's running rigging as live
+lines, hand over hand, coils, dock lines.

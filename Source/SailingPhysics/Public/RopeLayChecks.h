@@ -83,6 +83,22 @@ namespace Sailing
 		/** Eight 4 m ropes over the trunk: the time a point a step (printed, not a pass mark) and still out of the boat. */
 		SAILINGPHYSICS_API FRopeLayCheck SimCost();
 
+		// Rope physics in the game (docs/rope-sim/, RopeLoose.h): the layer between the solver and a boat's drawn ropes.
+		/** A hanging rope hauled 25 cm and eased 40 through its far fitting: its ledger exact, its length kept (1%). */
+		SAILINGPHYSICS_API FRopeLayCheck SimEndFeed();
+		/** The model boat baked from "is this point in the boat": the height itself over open deck and roof (1 mm), never
+		 *  letting a rope's centre into the boat, never solid more than two cells past it. */
+		SAILINGPHYSICS_API FRopeLayCheck SimField();
+		/** Both jib sheets through a tack as the game hands them over (lays and slacks changing places): no drawn rope
+		 *  jumps, none goes into the boat or the mast, the sheet let go falls slack and goes round the front of the mast,
+		 *  the new working sheet is hauled tight and is the lay again, no fail-safe fires, all comes to rest. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseTack();
+		/** Tight, short and under-cover pieces are the lay; the point budget holds; a piece not handed over is forgotten;
+		 *  a held clock and a second run give the same ropes to the bit. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseRules();
+		/** Ten pieces at 45 frames a second: the time a frame (printed, not a pass mark). */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseCost();
+
 		SAILINGPHYSICS_API std::vector<FRopeLayCheck> All();
 	}
 }

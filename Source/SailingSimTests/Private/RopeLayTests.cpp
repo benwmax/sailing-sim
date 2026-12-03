@@ -50,6 +50,12 @@ ROPE_SIM_TEST(Trim)
 ROPE_SIM_TEST(FrameRates)
 ROPE_SIM_TEST(FailSafe)
 ROPE_SIM_TEST(Cost)
+// The loose rope layer every boat's ropes go through (RopeLoose.h).
+ROPE_SIM_TEST(EndFeed)
+ROPE_SIM_TEST(Field)
+ROPE_SIM_TEST(LooseTack)
+ROPE_SIM_TEST(LooseRules)
+ROPE_SIM_TEST(LooseCost)
 
 #undef ROPE_SIM_TEST
 
