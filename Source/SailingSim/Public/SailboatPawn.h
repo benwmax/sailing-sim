@@ -295,6 +295,16 @@ public:
 	bool HasLastRun() const { return !LastRun.IsEmpty(); }
 	void WatchLastRun() { if (!LastRun.IsEmpty()) SetWatching(true); }
 	void SetChartOpenFromUI(bool bOpen) { bChartOpen = bOpen; }
+	/** The game menu's Chart tab (docs/game-menu/): this water has a chart (the coast's; the lake has none). */
+	bool HasChart() const;
+	/** The Chart tab opens the chart, centred as the chart key does (on her with the GPS on, else on the DR), or shuts it. */
+	void SetChartShownByMenu(bool bShow);
+	/** The Chart tab's drag: the paper follows the pointer (screen pixels: right and down). */
+	void DragChart(const FVector2D& ScreenPixels);
+	/** The Chart tab's zoom: notches in (positive) or out, as the wheel does on the chart. */
+	void ZoomChart(float Notches);
+	/** The Chart tab's commands that need no view of the water: the GPS on the chart, clearing the plot, back to her. */
+	void ChartCommand(FName Action);
 	void SetPhotoFromUI(bool bOn) { SetPhoto(bOn); }
 	// Graphics G4: the Controls screen rebinds through the same rows the old keys screen used (swaps on a conflict).
 	void UIBuildKeyRows() { BuildKeyRows(); }
