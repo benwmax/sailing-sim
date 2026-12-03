@@ -104,6 +104,7 @@ namespace
 			|| Action == TEXT("MenuUp") || Action == TEXT("MenuDown") || Action == TEXT("MenuLeft") || Action == TEXT("MenuRight")
 			|| Action == TEXT("Spinnaker") || Action == TEXT("Reef") || Action == TEXT("Board") || Action == TEXT("Righting") || Action == TEXT("EngineNeutral")
 			|| Action == TEXT("Chart") || Action == TEXT("Bearing") || Action == TEXT("Gps") || Action == TEXT("ClearPlot") || Action == TEXT("Wrist")
+			|| Action == TEXT("CoachWhy") || Action == TEXT("LastTip") || Action == TEXT("LessonSteps")
 			|| Action == TEXT("Logbook") || Action == TEXT("Replay") || Action == TEXT("Photo") || Action == TEXT("PhotoShot")
 			|| Action == TEXT("CockpitView") || Action == TEXT("ChangeView") || Action == TEXT("CrewAction") || Action == TEXT("TravellerDump") || Action == TEXT("Station")
 			|| Action == TEXT("PhotoRollReset") || Action == TEXT("PhotoToBoat") || Action == TEXT("PhotoOrbit") || Action == TEXT("PhotoHideUI")
@@ -1790,6 +1791,28 @@ double ASailboatPawn::GetHeadingTrueDeg() const
 	return SailingNav::NormalizeDeg(FMath::RadiansToDegrees(Boat.GetTelemetry().Heading));
 }
 
+void ASailboatPawn::SetCoachWhy(bool bOpen)
+{
+	if (bOpen == bCoachWhy) return;
+	bCoachWhy = bOpen;
+	if (bOpen)
+	{
+		// Bean, Dec 2 2026: the why pauses the game in lessons and free sail, never in a race.
+		const ATrafficManager* TM = ATrafficManager::Find(GetWorld());
+		const bool bRacing = TM && TM->GetRace() != nullptr;
+		if (!bRacing && !UGameplayStatics::IsGamePaused(this))
+		{
+			UGameplayStatics::SetGamePaused(this, true);
+			bPausedForWhy = true;
+		}
+	}
+	else if (bPausedForWhy)
+	{
+		bPausedForWhy = false;
+		UGameplayStatics::SetGamePaused(this, false);
+	}
+}
+
 void ASailboatPawn::GlanceAtWrist()
 {
 	const double Now = FPlatformTime::Seconds();
@@ -1931,7 +1954,9 @@ namespace
 			{ TEXT("Reef"), { TEXT("Reef"), TEXT("") } }, { TEXT("Board"), { TEXT("Board up / down"), TEXT("") } },
 			{ TEXT("Righting"), { TEXT("Right a capsized boat"), TEXT("") } }, { TEXT("EngineNeutral"), { TEXT("Engine to neutral"), TEXT("") } },
 			{ TEXT("ToggleLearning"), { TEXT("Learning mode"), TEXT("") } }, { TEXT("ToggleDifficulty"), { TEXT("Difficulty"), TEXT("") } },
-			{ TEXT("ToggleHud"), { TEXT("Instruments"), TEXT("") } }, { TEXT("Wrist"), { TEXT("Glance at your wrist compass"), TEXT("") } }, { TEXT("ResetBoat"), { TEXT("Reset the boat"), TEXT("") } },
+			{ TEXT("ToggleHud"), { TEXT("Instruments"), TEXT("") } }, { TEXT("Wrist"), { TEXT("Glance at your wrist compass"), TEXT("") } },
+			{ TEXT("CoachWhy"), { TEXT("Tips: why (pauses outside a race)"), TEXT("") } }, { TEXT("LastTip"), { TEXT("Tips: show the last tip again"), TEXT("") } },
+			{ TEXT("LessonSteps"), { TEXT("Lesson: show all the steps"), TEXT("") } }, { TEXT("ResetBoat"), { TEXT("Reset the boat"), TEXT("") } },
 			{ TEXT("Chart"), { TEXT("Chart"), TEXT("") } }, { TEXT("Bearing"), { TEXT("Take a bearing"), TEXT("") } },
 			{ TEXT("Gps"), { TEXT("GPS on the chart"), TEXT("") } }, { TEXT("ClearPlot"), { TEXT("Clear the plot"), TEXT("") } },
 			{ TEXT("Logbook"), { TEXT("Ship's log"), TEXT("") } }, { TEXT("Replay"), { TEXT("Watch your last run"), TEXT("") } },
@@ -2100,6 +2125,8 @@ void ASailboatPawn::MakeActions(UObject* Outer, const TArray<FSailingKeyBinding>
 		Action = NewObject<UInputAction>(Outer, *FString::Printf(TEXT("IA_%s"), *Binding.Action.ToString()));
 		Action->ValueType = Binding.Action == NAME_Look ? EInputActionValueType::Axis2D
 			: (IsButtonAction(Binding.Action) ? EInputActionValueType::Boolean : EInputActionValueType::Axis1D);
+		// The Why key pauses the game (docs/hud-coaching/): it, and Esc, must still work to close it again.
+		Action->bTriggerWhenPaused = Binding.Action == TEXT("CoachWhy") || Binding.Action == TEXT("Menu");
 	}
 }
 
@@ -4682,6 +4709,8 @@ void ASailboatPawn::OnZoom(const FInputActionValue& Value)
 
 void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 {
+	// Paused, only the Why key and Esc reach here (bTriggerWhenPaused), and only to close the why (docs/hud-coaching/).
+	if (UGameplayStatics::IsGamePaused(this) && Action != TEXT("CoachWhy") && !(Action == TEXT("Menu") && bCoachWhy)) return;
 	USailingSettings* Settings = USailingSettings::Get();
 	if (bKeysOpen)
 	{
@@ -4775,6 +4804,11 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		else if (Action == TEXT("MenuDown")) WatchSpeed = FMath::Max(WatchSpeed * 0.5f, 0.25f);
 		return;
 	}
+	// HUD coaching slice 2 (docs/hud-coaching/): Why, the last tip, the lesson's steps.
+	if (Action == TEXT("CoachWhy")) { SetCoachWhy(!bCoachWhy); return; }
+	if (Action == TEXT("Menu") && bCoachWhy) { SetCoachWhy(false); return; }   // Esc closes the why first
+	if (Action == TEXT("LastTip")) { ++LastTipPresses; return; }
+	if (Action == TEXT("LessonSteps")) { bLessonStepsOpen = !bLessonStepsOpen; return; }
 	if (Action == TEXT("Menu"))
 	{
 		// Graphics G4: Tab opens Pause (the old settings list stays for the runs that start without the front end).

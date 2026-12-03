@@ -135,6 +135,11 @@ private:
 	SailCoach::FQueue TipQueue;
 	uint32 TipPickSerial = 0;
 	FLinearColor TipBarColor = FLinearColor::White;
+	/** Slice 2's card: the level in words, the why (shown while the Why key has it open) and the key hint. */
+	FText TipEyebrow, TipWhy, TipHint;
+	bool bTipWhy = false;
+	int32 SeenLastTipPresses = 0;
+	bool bWhyWasOpen = false;
 	TSharedPtr<class SBox> TipCard;
 	/** The lesson panel's fold: the drill and step it last saw, and until when (boat's clock) it stays open. */
 	FString LessonKey;

@@ -27,7 +27,8 @@ namespace SailCoach
 	struct FMessage
 	{
 		std::string Key;       // identity: one message per key on the card or in the line
-		std::string Head, Body;
+		std::string Head, Body;   // on the water: what is happening, and the one thing to do (slice 2)
+		std::string Why;          // the reason, on request (the Why key); not counted in the hold
 		int Level = 0;         // 0 info, 1 good, 2 warning, 3 danger (the tip card's severities)
 		ESource Source = ESource::Event;
 	};
@@ -40,6 +41,7 @@ namespace SailCoach
 		int DroppedStale = 0;   // waited StaleSeconds and went unshown
 		int DroppedFull = 0;    // pushed out of a full line (the least urgent, oldest)
 		int Sorted = 0;         // warnings that ended with the sorted tick
+		int Recalled = 0;       // brought back by the last-tip key
 	};
 
 	class FQueue
@@ -72,6 +74,12 @@ namespace SailCoach
 		/** The live conditions go without a sorted tick (tied up: the lines hold her, feedback #488). */
 		void DropLive();
 
+		/** The last-tip key: the last message shown comes back on an empty card (timed as an event message). False if the
+		 *  card is busy or nothing has been shown. */
+		bool Recall(double Now);
+		/** The last message put on the card (null before the first); the Why key reads it when the card is empty. */
+		const FMessage* LastMessage() const { return bHasLast ? &Last : nullptr; }
+
 		/** The message on the card (also while it fades out); null for none. */
 		const FMessage* Shown() const;
 		/** The card shows the sorted tick for its warning. */
@@ -96,6 +104,8 @@ namespace SailCoach
 		bool bSorted = false;
 		double SortedAt = 0.0;
 		FMessage Out;
+		FMessage Last;
+		bool bHasLast = false;
 		bool bLeaving = false;
 		bool bOutSorted = false;
 		double LeftAt = 0.0;

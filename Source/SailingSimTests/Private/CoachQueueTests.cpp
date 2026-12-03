@@ -2,6 +2,7 @@
 #include "BoatModel.h"
 #include "EasyAssists.h"
 #include "Learning.h"
+#include "SailingSettings.h"
 #include "SailingHUD.h"
 #include "UI/CoachQueue.h"
 #include "UI/SailHud.h"
@@ -308,5 +309,111 @@ bool FSailingLessonFoldTest::RunTest(const FString&)
 	TestFalse(TEXT("... 7.9 s after"), SSailHud::LessonFolded(0, 17.9, Open));
 	TestTrue(TEXT("... 8 s after: folded"), SSailHud::LessonFolded(0, 18.0, Open));
 	TestTrue(TEXT("Natural keeps it folded"), SSailHud::LessonFolded(1, 10.0, Open));
+	return true;
+}
+
+// HUD coaching slice 2 (docs/hud-coaching/): every tip as headline, action and why; the last-tip and Why keys.
+
+namespace
+{
+	int32 CoachWordCount(const FString& Text)
+	{
+		// A key token ({key:Action}) is one word, as Inputs/drills/validate.py counts it.
+		TArray<FString> Parts;
+		Text.ParseIntoArrayWS(Parts);
+		return Parts.Num();
+	}
+}
+
+/** Every event tip carries a short headline and one thing to do, their keys bound; the old text is the why. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingTipHeadDoTest, "SailingSim.UI.TipHeadDo", CoachFlags)
+bool FSailingTipHeadDoTest::RunTest(const FString&)
+{
+	FLearningContent Content;
+	if (!TestTrue(TEXT("Content loads"), Content.Load(FLearningContent::Dir()))) return false;
+	TestTrue(TEXT("Tips loaded"), Content.Tips.Num() >= 60);
+	for (const FLearningTip& Tip : Content.Tips)
+	{
+		TestFalse(FString::Printf(TEXT("%s has a headline"), *Tip.Id), Tip.Head.IsEmpty());
+		TestFalse(FString::Printf(TEXT("%s has an action"), *Tip.Id), Tip.Do.IsEmpty());
+		TestFalse(FString::Printf(TEXT("%s keeps its why"), *Tip.Id), Tip.Text.IsEmpty());
+		TestTrue(FString::Printf(TEXT("%s headline at most 6 words"), *Tip.Id), CoachWordCount(Tip.Head) <= 6);
+		TestTrue(FString::Printf(TEXT("%s action at most 14 words"), *Tip.Id), CoachWordCount(Tip.Do) <= 14);
+		FString Bad;
+		TestTrue(FString::Printf(TEXT("%s headline keys bound (%s)"), *Tip.Id, *Bad), FLearningContent::KeysResolve(Tip.Head, &Bad));
+		TestTrue(FString::Printf(TEXT("%s action keys bound (%s)"), *Tip.Id, *Bad), FLearningContent::KeysResolve(Tip.Do, &Bad));
+	}
+	// The coded tips: every one that reaches the card has a why behind it; trim lines stay the telltale panel's.
+	const TCHAR* const Coded[] = {
+		TEXT("Stuck head to wind: push the tiller toward the boom and back the jib (B)."),
+		TEXT("Too close to the wind: bear away to about 45 degrees."),
+		TEXT("Close to the no-go zone: bear away a little before she slows."),
+		TEXT("Heavy weather helm: ease the main to balance her."),
+		TEXT("Dead downwind: try wing-on-wing (G)."),
+		TEXT("Sailing by the lee: steer a few degrees toward the wind."),
+	};
+	for (const TCHAR* Tip : Coded) TestFalse(FString::Printf(TEXT("A why for \"%s\""), Tip), SailingTipWhy(Tip).IsEmpty());
+	TestTrue(TEXT("No why for a trim line"), SailingTipWhy(TEXT("Jib is luffing: trim in")).IsEmpty());
+	return true;
+}
+
+/** The last-tip key brings the last message back on an empty card, for its reading time; never over a busy card. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingCoachQueueRecallTest, "SailingSim.UI.CoachQueue.Recall", CoachFlags)
+bool FSailingCoachQueueRecallTest::RunTest(const FString&)
+{
+	SailCoach::FQueue Q;
+	TestFalse(TEXT("Nothing shown yet: nothing to recall"), Q.Recall(0.0));
+	SailCoach::FMessage M = EventMsg("tip.a", 0);
+	M.Why = "Because.";
+	Q.Push(M, 0.0);
+	Q.Update(0.0, false);
+	TestEqual(TEXT("Shown"), OnCard(Q), FString(TEXT("tip.a")));
+	TestFalse(TEXT("A busy card: no recall"), Q.Recall(0.1));
+	double T = 0.0;
+	for (; T < 60.0 && Q.Shown(); T += 0.1) Q.Update(T, false);
+	TestTrue(TEXT("Gone after its hold"), Q.Shown() == nullptr);
+	TestTrue(TEXT("Recalled"), Q.Recall(T));
+	Q.Update(T, false);
+	TestEqual(TEXT("Back on the card"), OnCard(Q), FString(TEXT("tip.a")));
+	TestTrue(TEXT("With its why"), Q.Shown() && Q.Shown()->Why == "Because.");
+	TestEqual(TEXT("Counted"), Q.GetStats().Recalled, 1);
+	const double Back = T;
+	for (; T < Back + 60.0 && Q.Shown(); T += 0.1) Q.Update(T, false);
+	TestTrue(TEXT("Leaves after its reading time"), T - Back >= SailCoach::FQueue::MinSeconds && T - Back < 30.0);
+
+	// A live warning recalled stays an event message: it leaves after its hold even while the condition lasts.
+	SailCoach::FQueue L;
+	double U = 0.0;
+	for (; U < 3.0; U += 0.1) { L.SetLive({ LiveMsg("live.warn", 2) }, U); L.Update(U, false); }
+	TestEqual(TEXT("The warning is up"), OnCard(L), FString(TEXT("live.warn")));
+	for (; U < 6.0; U += 0.1) L.Update(U, false);   // the condition ended: sorted, then gone
+	for (; U < 10.0 && L.Shown(); U += 0.1) L.Update(U, false);
+	TestTrue(TEXT("Recalls the warning"), L.Recall(U));
+	TestTrue(TEXT("... as an event message"), L.Shown() && L.Shown()->Source == SailCoach::ESource::Event);
+	return true;
+}
+
+/** The slice 2 keys have keyboard defaults that no other boat command uses. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingCoachKeysTest, "SailingSim.UI.CoachKeys", CoachFlags)
+bool FSailingCoachKeysTest::RunTest(const FString&)
+{
+	const TArray<FSailingKeyBinding>& Defaults = GetDefault<USailingInputSettings>()->GetDefaults();
+	auto KeyOf = [&Defaults](const TCHAR* Action)
+	{
+		for (const FSailingKeyBinding& B : Defaults) if (B.Action == FName(Action) && !B.Key.IsGamepadKey()) return B.Key;
+		return FKey();
+	};
+	auto Users = [&Defaults](const FKey& Key)
+	{
+		int32 N = 0;
+		for (const FSailingKeyBinding& B : Defaults) if (B.Key == Key) ++N;
+		return N;
+	};
+	TestEqual(TEXT("Why on ;"), KeyOf(TEXT("CoachWhy")), EKeys::Semicolon);
+	TestEqual(TEXT("Last tip on '"), KeyOf(TEXT("LastTip")), EKeys::Apostrophe);
+	TestEqual(TEXT("Lesson steps on Home"), KeyOf(TEXT("LessonSteps")), EKeys::Home);
+	TestEqual(TEXT("; is the Why key's alone"), Users(EKeys::Semicolon), 1);
+	TestEqual(TEXT("' is the last-tip key's alone"), Users(EKeys::Apostrophe), 1);
+	TestEqual(TEXT("Home is the steps key's alone"), Users(EKeys::Home), 1);
 	return true;
 }

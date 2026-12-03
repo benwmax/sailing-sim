@@ -198,6 +198,8 @@ bool FLearningContent::Load(const FString& Directory, FString* OutError)
 			Tip.Event = Str(O, TEXT("event"));
 			Tip.Topic = Str(O, TEXT("asa_topic"));
 			Tip.Text = Str(O, TEXT("text"));
+			Tip.Head = Str(O, TEXT("head"));
+			Tip.Do = Str(O, TEXT("do"));
 			Tip.Drills = Drills(O);
 			Tip.Level = LevelFromName(Str(O, TEXT("level")));
 			Tip.Cooldown = O->GetNumberField(TEXT("cooldown_s"));

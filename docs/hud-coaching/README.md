@@ -45,3 +45,31 @@ Lesson tab (slice 3).
 
 Tests: `SailingSim.UI.CoachQueue.Timing`, `.Danger`, `.Live`, `.Pause`, `SailingSim.UI.TipCardNoTrim`,
 `SailingSim.UI.LessonFold`; the learning tests (`SailingSim.Drills.*`) still hold the coach's `Current()`.
+
+## Slice 2: one line on the water, the paragraph on request
+
+**Headline, action, why.** Every tip in `Inputs/drills/learning-tips.json` (copied to `Content/Learning`) now has a `head`
+(what is happening, at most 6 words) and a `do` (the one thing to do, at most 14 words) beside its `text`, which stays as the
+why. `Inputs/drills/validate.py` holds the lengths and the keys in all three. `FLearningTip::Head`/`Do` load them; content
+without them shows the old topic and text. The coded coach lines in `SailingHUD.cpp` are cut to "Headline: action" and
+`SailingTipWhy` holds the why behind each, by its headline.
+
+**The card** (UI Helpful): the level in words and colour ("Tip", "Well done", "Watch out", "Danger", "Lesson", "Sorted": never
+colour alone), the headline, the action at full brightness, and a hint naming the Why key when the tip has a why. UI Natural
+shows the level and the headline only, and the rules-of-the-road callout is Helpful only. Off shows nothing. The old
+"Learning tip" eyebrow and the "Hide tips with H" footer are gone.
+
+**Keys** (no free pad button, so keyboard only for now; slice 3's game menu gives them a home on the pad):
+
+| Command | Key | What it does |
+|---|---|---|
+| `CoachWhy` | `;` | Opens the why under the tip on the card (on an empty card, the last tip with its why). Pauses the game in lessons and free sail, never in a race (Bean, Dec 2). `;` again or Esc closes it. |
+| `LastTip` | `'` | Brings the last tip back on an empty card for its reading time. |
+| `LessonSteps` | Home | Holds the folded lesson panel open with every step; again folds it. |
+
+`CoachWhy` and `Menu` fire while the game is paused (`bTriggerWhenPaused`); `OnButton` ignores everything else while paused,
+and the Menu press only closes the why. In a race the clock runs, so the why closes with its card. `FQueue::Recall` puts the
+last message back as an event message (a recalled warning leaves after its hold even if the condition lasts).
+
+Tests: `SailingSim.UI.TipHeadDo` (every tip's head and do, their keys, a why for each coded line), `SailingSim.UI.CoachQueue.Recall`,
+`SailingSim.UI.CoachKeys` (the defaults, each key used once).

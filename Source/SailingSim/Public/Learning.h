@@ -28,7 +28,9 @@ struct FDrillBriefing
 
 struct FLearningTip
 {
-	FString Id, Event, Topic, Text;
+	/** HUD coaching (docs/hud-coaching/): Head is what is happening, Do the one thing to do (the card on the water);
+	 *  Text is the why (the Why key, the handbook). Head and Do are empty in older content: the card then says Text. */
+	FString Id, Event, Topic, Text, Head, Do;
 	TArray<ESailingDrill> Drills;   // empty: Any
 	int32 Level = 0;                // 0 info, 1 good, 2 warn, 3 danger (the tip card's severities)
 	double Cooldown = 30.0;

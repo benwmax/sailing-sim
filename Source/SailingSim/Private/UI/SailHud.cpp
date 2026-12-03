@@ -712,13 +712,23 @@ namespace SailHudImpl
 	/** The live key for a tip: the controller's binding while the player is on the pad (SailingBindings::Label). */
 	FString KeyName(FName Action, bool bNegative) { return SailingBindings::Label(Action, bNegative, SailUI::UsingGamepad()); }
 
+	/** The tip card's level in words, so it never rests on colour alone (docs/hud-coaching/). */
+	FString TipLevelWord(int32 Level, bool bLesson, bool bSorted)
+	{
+		if (bSorted) return TEXT("Sorted");
+		if (bLesson) return TEXT("Lesson");
+		return Level >= 3 ? TEXT("Danger") : (Level == 2 ? TEXT("Watch out") : (Level == 1 ? TEXT("Well done") : TEXT("Tip")));
+	}
+
 	/** A tip card message for the queue (plain UTF-8 strings: UI/CoachQueue.h). */
-	SailCoach::FMessage CoachMessage(const FString& Key, const FString& Head, const FString& Body, int32 Level, SailCoach::ESource Source)
+	SailCoach::FMessage CoachMessage(const FString& Key, const FString& Head, const FString& Body, int32 Level, SailCoach::ESource Source,
+		const FString& Why = FString())
 	{
 		SailCoach::FMessage M;
 		M.Key = TCHAR_TO_UTF8(*Key);
 		M.Head = TCHAR_TO_UTF8(*Head);
 		M.Body = TCHAR_TO_UTF8(*Body);
+		M.Why = TCHAR_TO_UTF8(*Why);
 		M.Level = Level;
 		M.Source = Source;
 		return M;
@@ -794,15 +804,18 @@ void SSailHud::Construct(const FArguments& A)
 			[
 			SAssignNew(LeftPanels, SBox).Clipping(EWidgetClipping::ClipToBounds)
 			[
-			SNew(SVerticalBox).Visibility_Lambda(Full)
+			SNew(SVerticalBox).Visibility_Lambda(NotOff)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
+				SNew(SBox).Visibility_Lambda(Full)
+				[
 				PanelBox(SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 22.f, 0.f)[ Field(TEXT("Time"), TAttribute<FText>::CreateLambda([this]() { return TimeText; })) ]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 22.f, 0.f)[ Field(TEXT("True wind"), TAttribute<FText>::CreateLambda([this]() { return WindText; })) ]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 22.f, 0.f)[ Field(TEXT("Sky"), TAttribute<FText>::CreateLambda([this]() { return SkyText; })) ]
 					+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).Visibility_Lambda([this]() { return bTidal ? EVisibility::Visible : EVisibility::Collapsed; })
 						[ Field(TEXT("Tide"), TAttribute<FText>::CreateLambda([this]() { return TideText; })) ] ], FMargin(16.f, 10.f))
+				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 			[
@@ -812,18 +825,24 @@ void SSailHud::Construct(const FArguments& A)
 					+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(4.f)[ SNew(SBorder).BorderImage_Lambda([this]() { return Rounded(TipBarColor, 2.f); }) ] ]
 					+ SHorizontalBox::Slot().FillWidth(1.f)
 					[
+						// HUD coaching slice 2 (docs/hud-coaching/): the level in words and colour, the headline, the one thing to do
+						// at full brightness, the why on request. UI Natural: the level and the headline only.
 						PanelBox(SNew(SVerticalBox)
-							+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Learning tip"), EType::Eyebrow, Accent) ]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 4.f)[ TextAttr(TAttribute<FText>::CreateLambda([this]() { return TipTitle; }), EType::Ui, FSlateColor(Fg), true) ]
-							+ SVerticalBox::Slot().AutoHeight()[ TextAttr(TAttribute<FText>::CreateLambda([this]() { return TipBody; }), EType::Small, FSlateColor(Muted), true) ]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda([this]() { return bCompactLeft ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ SailUI::Text(TEXT("Hide tips with H · Tips off in Game mode"), EType::Small, Dim) ] ],
+							+ SVerticalBox::Slot().AutoHeight()[ TextAttr(Attr(TipEyebrow), EType::Eyebrow, ColorAttr(TipBarColor)) ]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 4.f)[ TextAttr(Attr(TipTitle), EType::Ui, FSlateColor(Fg), true) ]
+							+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda([this]() { return Mode == 0 && !TipBody.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+								[ TextAttr(Attr(TipBody), EType::Small, FSlateColor(Fg), true) ] ]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda([this]() { return bTipWhy ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+								[ TextAttr(Attr(TipWhy), EType::Small, FSlateColor(Fg), true) ] ]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda([this]() { return (Mode == 0 || bTipWhy) && !TipHint.IsEmpty() && !bCompactLeft ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+								[ TextAttr(Attr(TipHint), EType::Small, FSlateColor(Dim), true) ] ],
 							FMargin(16.f, 12.f), 4.f)
 					]
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 			[
-				SNew(SBox).WidthOverride(400.f).Visibility_Lambda([this]() { return bCoach && Mode < 2 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				SNew(SBox).WidthOverride(400.f).Visibility_Lambda([this]() { return bCoach && Mode == 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(4.f)[ SNew(SBorder).BorderImage_Lambda([this]() { return Rounded(CoachRoleColor, 2.f); }) ] ]
@@ -1177,7 +1196,8 @@ void SSailHud::Tick(const FGeometry& G, const double Now, const float Dt)
 	if (TipCard.IsValid())
 	{
 		const ASailboatPawn* Boat = Pawn();
-		TipCard->SetRenderOpacity(Boat ? TipQueue.Alpha(Boat->GetSimTime()) : 1.f);
+		// The why holds the card up (paused, the clock it would fade in on has stopped).
+		TipCard->SetRenderOpacity(!Boat || Boat->IsCoachWhyOpen() ? 1.f : TipQueue.Alpha(Boat->GetSimTime()));
 	}
 }
 
@@ -1281,7 +1301,7 @@ void SSailHud::Refresh()
 			LessonOpenUntil = SimNow + LessonOpenSeconds;
 			bLessonChanged = true;
 		}
-		bDrillFolded = LessonFolded(Mode, SimNow, LessonOpenUntil);
+		bDrillFolded = LessonFolded(Mode, SimNow, LessonOpenUntil) && !P->IsLessonStepsOpen();   // slice 2: the steps key holds it open
 		DrillTitle = FText::FromString(FString(DrillName(D.GetDrill())).ToUpper());
 		DrillFooter = FText::FromString(FString::Printf(TEXT("%s · %s%s"), S->bLearningMode ? TEXT("Learning mode") : TEXT("Game mode"),
 			S->Difficulty == ESailingDifficulty::Easy ? TEXT("Easy") : TEXT("Realistic"), D.GetStatus().IsEmpty() ? TEXT("") : *(FString(TEXT(" · ")) + D.GetStatus())));
@@ -1353,13 +1373,19 @@ void SSailHud::Refresh()
 		if (Learning.PickSerial() < TipPickSerial) TipPickSerial = 0;   // a new boat's coach
 		// #596: muted while a scripted scene runs (and through its handover); tips off in Game mode. What the coach says
 		// meanwhile is consumed unseen, so none of it shows once the card is back.
-		if (!bTipsOn || TipsMutedByScene(GM->GetScene(), GM->IsSceneHandoverPending())) TipQueue.Clear();
+		const bool bCardOn = bTipsOn && !TipsMutedByScene(GM->GetScene(), GM->IsSceneHandoverPending());
+		if (!bCardOn) TipQueue.Clear();
 		else
 		{
 			for (const FLearningCoach::FPick& Pick : Learning.RecentPicks())
 			{
 				if (Pick.Serial <= TipPickSerial || !Pick.Tip) continue;
-				TipQueue.Push(CoachMessage(Pick.Tip->Id, LearningTopicName(Pick.Tip->Topic), FLearningContent::ResolveKeys(Pick.Tip->Text), Pick.Tip->Level, ESource::Event), SimNow);
+				// Slice 2: the headline and the one thing to do on the water, the tip's text as its why.
+				const FLearningTip& Tip = *Pick.Tip;
+				const FString Text = FLearningContent::ResolveKeys(Tip.Text);
+				const bool bShort = !Tip.Head.IsEmpty() && !Tip.Do.IsEmpty();
+				TipQueue.Push(CoachMessage(Tip.Id, bShort ? FLearningContent::ResolveKeys(Tip.Head) : LearningTopicName(Tip.Topic),
+					bShort ? FLearningContent::ResolveKeys(Tip.Do) : Text, Tip.Level, ESource::Event, bShort ? Text : FString()), SimNow);
 			}
 			if (bLessonChanged && !LessonCoach.IsEmpty())
 				TipQueue.Push(CoachMessage(TEXT("lesson.") + LessonKey, LessonStep, LessonCoach, 0, ESource::Lesson), SimNow);
@@ -1377,23 +1403,41 @@ void SSailHud::Refresh()
 					FString Head = Tip, Body;
 					if (!Tip.Split(TEXT(":"), &Head, &Body)) Tip.Split(TEXT(". "), &Head, &Body);
 					if (Body.IsEmpty()) Head = Tip;
-					Live.push_back(CoachMessage(Tip, Head.TrimEnd(), Body.TrimStart(), Tips[I].Value, ESource::Live));
+					Live.push_back(CoachMessage(Tip, Head.TrimEnd(), Body.TrimStart(), Tips[I].Value, ESource::Live, SailingTipWhy(Tip)));
 				}
 				TipQueue.SetLive(Live, SimNow);
 			}
 		}
 		TipPickSerial = Learning.PickSerial();
+		// Slice 2: the last-tip key brings the last tip back on an empty card; the Why key, on an empty card, the last tip
+		// with its why. With nothing to explain the why closes again.
+		const bool bWhyKey = P->IsCoachWhyOpen();
+		const bool bWhyOpened = bWhyKey && !bWhyWasOpen;
+		bWhyWasOpen = bWhyKey;
+		if (bCardOn && (P->GetLastTipPresses() != SeenLastTipPresses || bWhyOpened) && !TipQueue.Shown()) TipQueue.Recall(SimNow);
+		SeenLastTipPresses = P->GetLastTipPresses();
 		// One teaching voice at a time: while the rules-of-the-road callout is up the card waits, its clock stopped.
-		TipQueue.Update(SimNow, bCoach && Mode < 2);
+		TipQueue.Update(SimNow, bCoach && Mode == 0 && !bWhyKey);
 		const SailCoach::FMessage* Shown = TipQueue.Shown();
 		bTip = Shown != nullptr;
+		bTipWhy = false;
 		if (Shown)
 		{
 			const bool bSorted = TipQueue.IsSorted();
-			TipTitle = FText::FromString(bSorted ? FString(TEXT("Sorted")) : FString(UTF8_TO_TCHAR(Shown->Head.c_str())));
-			TipBody = FText::FromString(bSorted ? FString(UTF8_TO_TCHAR(Shown->Head.c_str())) : FString(UTF8_TO_TCHAR(Shown->Body.c_str())));
+			const FString Why = UTF8_TO_TCHAR(Shown->Why.c_str());
+			bTipWhy = bWhyKey && !Why.IsEmpty();
+			TipEyebrow = FText::FromString(TipLevelWord(Shown->Level, Shown->Source == SailCoach::ESource::Lesson, bSorted));
+			TipTitle = FText::FromString(UTF8_TO_TCHAR(Shown->Head.c_str()));
+			TipBody = bSorted ? FText::GetEmpty() : FText::FromString(UTF8_TO_TCHAR(Shown->Body.c_str()));
+			TipWhy = FText::FromString(Why);
 			TipBarColor = bSorted || Shown->Level == 1 ? Starboard : (Shown->Level >= 3 ? Port : (Shown->Level == 2 ? Warn : Accent));
+			const FString WhyKey = KeyName(TEXT("CoachWhy"), false);
+			TipHint = Why.IsEmpty() || bSorted ? FText::GetEmpty() : FText::FromString(bTipWhy
+				? FString::Printf(TEXT("%s or Esc: back to sailing"), *WhyKey)
+				: FString::Printf(TEXT("%s  Why"), *WhyKey));
 		}
+		// Nothing (left) to explain: back to sailing. In a race the clock runs, so the why closes with its card.
+		if (bWhyKey && !bTipWhy) { P->SetCoachWhy(false); bWhyWasOpen = false; }
 	}
 	// -SailingHudSample (docs/hud-layout/): a toast, a points card and a signal held up for layout stills at any size.
 	static SailingArgs::FCachedFlag HudSampleArg(TEXT("SailingHudSample"));

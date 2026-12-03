@@ -133,7 +133,23 @@ namespace SailCoach
 		bLeaving = false;
 		ShownAt = Now;
 		Hold = HoldSeconds(Cur);
+		Last = Cur;
+		bHasLast = true;
 		++Stats.Shown;
+	}
+
+	bool FQueue::Recall(double Now)
+	{
+		if (bHas || !bHasLast) return false;
+		Cur = Last;
+		Cur.Source = ESource::Event;   // back for its reading time, not while a condition lasts
+		bHas = true;
+		bSorted = false;
+		bLeaving = false;
+		ShownAt = Now;
+		Hold = HoldSeconds(Cur);
+		++Stats.Recalled;
+		return true;
 	}
 
 	void FQueue::End(double Now)

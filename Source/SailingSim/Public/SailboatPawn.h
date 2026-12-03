@@ -254,6 +254,14 @@ public:
 	 *  comes up for 8 s (the Wrist command again puts it down). WristAlpha is its fade, 0 down .. 1 up; -SailingWrist
 	 *  holds it up for stills. */
 	void GlanceAtWrist();
+	/** HUD coaching slice 2 (docs/hud-coaching/): the Why key opens the reason behind the tip on the card (the HUD draws it).
+	 *  Bean, Dec 2 2026: it pauses the game in lessons and free sail, never in a race; Why again (or Esc) closes it. */
+	void SetCoachWhy(bool bOpen);
+	bool IsCoachWhyOpen() const { return bCoachWhy; }
+	/** The last-tip key's presses so far (the HUD brings the last tip back once per press). */
+	int32 GetLastTipPresses() const { return LastTipPresses; }
+	/** The lesson-steps key holds the folded lesson panel open (press again to fold it). */
+	bool IsLessonStepsOpen() const { return bLessonStepsOpen; }
 	bool IsWristUp() const { return WristAlpha() > 0.f; }
 	float WristAlpha() const;
 	static constexpr double WristHoldSeconds = 8.0;
@@ -814,6 +822,10 @@ private:
 	FLogEntry MakeLogEntry(const TCHAR* Kind, const FString& Remarks) const;
 	FLogbook Logbook;
 	bool bLogOpen = false;
+	bool bCoachWhy = false;
+	bool bPausedForWhy = false;
+	bool bLessonStepsOpen = false;
+	int32 LastTipPresses = 0;
 	double WristUpAt = -1.0;
 	double WristDownAt = -1.0;
 	bool bHeldByUI = false;
