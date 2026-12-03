@@ -2689,6 +2689,10 @@ void AWaterSurface::UpdateMaterial()
 		static SailingArgs::FCachedFlag ClassicShoreArg(TEXT("SailingClassicShore"));
 		ShoreWashNow = FLinearColor(float(ShoreDrive.Clock), float(ShoreDrive.Period), float(ShoreDrive.Height), (bV4 && !ClassicShoreArg.Get()) ? 1.f : 0.f);
 		WaterMaterial->SetVectorParameterValue(TEXT("ShoreWash"), ShoreWashNow);
+		static SailingArgs::FCachedFlag DebugShoreArg(TEXT("SailingDebugShore"));
+		static int32 ShoreLogged = 0;
+		if (DebugShoreArg.Get() && (++ShoreLogged % 120) == 0)
+			SAIL_LOG(Display, TEXT("Shore wash: clock %.2f cycles, period %.2f s, height %.3f m, on %.0f"), ShoreWashNow.R, ShoreWashNow.G, ShoreWashNow.B, ShoreWashNow.A);
 	}
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{

@@ -82,7 +82,8 @@ Choices that keep it out of trouble:
 - Low (which draws `M_Water` and `M_Terrain`) and the garrigue's `M_Terrain` keep today's shore.
 
 Off switch: `-SailingClassicShore` (the parameter's w is 0: the pulsing foam line and the fixed wet band, as before).
-It is also off with `-SailingClassicWater`.
+It is also off with `-SailingClassicWater`. `-SailingDebugShore` logs the wave clock, period and height the shore is
+drawn with ("Shore wash: ..."), to read a still against: on a lee shore the sea at the boat is small and so is the wash.
 
 Not chosen yet, to judge on the stills: how white the surf foam is on an ordinary day, the sheet's darkness and gloss,
 and how the trains look round the docks (a dock's stamp in the shore map reads as a shallow, so waves turn toward it and

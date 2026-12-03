@@ -755,7 +755,7 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   direction: `AWaterSurface::BuildShoreField`, `FShoreTravel`); `FShoreWash`/`FShoreWashDrive` (`ShoreWash.h`) are the run-up and
   the wave clock (`M_WaterV4`'s `ShoreWash`, `MPC_World.ShoreWash`). The HLSL is one text for the water, `M_Ground` and
   `M_ShoreEdge`: `Tools/envloop/shore-wash/shore_wash.py` (`check_shore_wash.py` holds it to `FShoreWash`'s numbers); after
-  changing it regenerate `M_Ground.hlsl` and rebuild all three. Low and `M_Terrain` keep the old shore; `-SailingClassicShore`.
+  changing it regenerate `M_Ground.hlsl` and rebuild all three. Low and `M_Terrain` keep the old shore; `-SailingClassicShore`, `-SailingDebugShore` (logs the clock).
 - Calibration knobs, if the polar drifts: residuary table and `AddedResistanceCoef` (hull), sail `InducedAspectRatio`,
   keel/rudder area and `Center`. Don't tune to make a single test pass; check `--scenarios` too.
 - Avoid identifiers that collide with Unreal macros in physics code (`PI`, `check`, `verify`).
