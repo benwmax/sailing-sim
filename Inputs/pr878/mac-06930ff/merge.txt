@@ -1,0 +1,8 @@
+Updating b5d94fea5..06930fffb
+Fast-forward
+ Source/SailingSim/Private/SailboatPawn.cpp   | 76 ++++++++++++++++++++++++----
+ Source/SailingSim/Private/TrafficManager.cpp | 34 ++++++++++++-
+ Source/SailingSim/Public/PerfScopes.h        | 28 ++++++++++
+ Source/SailingSim/Public/SailboatPawn.h      |  7 +++
+ Source/SailingSim/Public/TrafficManager.h    |  6 +++
+ 5 files changed, 139 insertions(+), 12 deletions(-)

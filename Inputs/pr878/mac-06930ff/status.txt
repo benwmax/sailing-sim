@@ -1,0 +1,5 @@
+queued 08:59:01: the next gap (low priority)
+#878 06930ff on main b5d94fea5 start 10:45:00
+  built, warnings 0
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 10:46:04
+  SailingSim.Traffic (exit 0): 8 passed, 0 failed, 8 total 10:46:37
