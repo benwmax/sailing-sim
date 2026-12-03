@@ -572,6 +572,9 @@ namespace Sailing
 
 	std::vector<FRopeLayCheck> RopeLayChecks::All()
 	{
-		return { FreeLine(), DrapeOverTrunk(), NoShimmer(), Deterministic(), BlockTangent(), WinchTurns(), ManyCases(), OverASailor(), OverALifeline(), Knots() };
+		return { FreeLine(), DrapeOverTrunk(), NoShimmer(), Deterministic(), BlockTangent(), WinchTurns(), ManyCases(), OverASailor(), OverALifeline(), Knots(),
+			SimHang(), SimSwing(), SimLength(), SimOverCurve(), SimStaysOut(), SimTightSteady(), SimComesToRest(), SimTrim(), SimFrameRates(), SimFailSafe(), SimCost() };
 	}
 }
+
+#include "RopeSimChecks.inl"

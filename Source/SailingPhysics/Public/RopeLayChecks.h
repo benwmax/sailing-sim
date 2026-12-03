@@ -54,6 +54,35 @@ namespace Sailing
 		 *  joining on the knot's tangent, a bowline's loop round the clew, the same points every time. */
 		SAILINGPHYSICS_API FRopeLayCheck Knots();
 
+		// Rope physics phase A (docs/rope-sim/, RopeSim.h): the loose rope's solver.
+		/** 3.3 m of rope hung between two points 3 m apart sags as its catenary does (2%) and keeps its length (1%). */
+		SAILINGPHYSICS_API FRopeLayCheck SimHang();
+		/** A 2 m rope hung by one end swings at a hanging chain's period (2 pi / (1.2024 sqrt(g / L)), within 5%). */
+		SAILINGPHYSICS_API FRopeLayCheck SimSwing();
+		/** A 4 m tail whipped by its end and a 4 m sheet shaken by one end stay within 1% of their length. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLength();
+		/** A rope draped over a round spar lies on it (every point over the top within 2 mm of the surface, none in it). */
+		SAILINGPHYSICS_API FRopeLayCheck SimOverCurve();
+		/** The lazy sheet over the trunk with its clew flogging in a rolling boat: its centreline never more than half its
+		 *  radius into the trunk or the deck, and never laid again by the fail-safe. */
+		SAILINGPHYSICS_API FRopeLayCheck SimStaysOut();
+		/** Held at 1 a sheet is the lay (2 mm); eased to loose and taken up again over half a second, no point jumps. */
+		SAILINGPHYSICS_API FRopeLayCheck SimTightSteady();
+		/** A 1.5 m tail dropped on the side deck is asleep inside 3 s and does not move again; a rope hanging still between
+		 *  two points (long segments and short, nearly tight to deep) goes to sleep too. */
+		SAILINGPHYSICS_API FRopeLayCheck SimComesToRest();
+		/** A metre trimmed at the cleat: the sheet a metre shorter, the tail a metre longer, the braid a metre through the
+		 *  cleat; through a lead block the rope a moving clew needs comes from the other side, the total unchanged, and
+		 *  slack rope flogged on one side of a block does not creep through it. */
+		SAILINGPHYSICS_API FRopeLayCheck SimTrim();
+		/** Two seconds of a sheet and tail at 30, 45 and 60 frames a second end within 2 cm of the same rope at 120. */
+		SAILINGPHYSICS_API FRopeLayCheck SimFrameRates();
+		/** A held clock changes nothing to the bit, a reset and a 2 s hitch do not throw the rope, a point that is not a
+		 *  number lays it again once, a sleeping rope wakes when a fitting moves. */
+		SAILINGPHYSICS_API FRopeLayCheck SimFailSafe();
+		/** Eight 4 m ropes over the trunk: the time a point a step (printed, not a pass mark) and still out of the boat. */
+		SAILINGPHYSICS_API FRopeLayCheck SimCost();
+
 		SAILINGPHYSICS_API std::vector<FRopeLayCheck> All();
 	}
 }
