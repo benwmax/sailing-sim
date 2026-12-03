@@ -1,0 +1,105 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "2D0B770EA24D141F2EF083BD92FE9AF0",
+			"instanceName": "Bens-MacBook-Pro.local-63443",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-22.33.28",
+	"succeeded": 0,
+	"succeededWithWarnings": 1,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.29881575703620911,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "OceanSpectrum",
+			"fullTestPath": "SailingSim.Physics.OceanSpectrum",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"2D0B770EA24D141F2EF083BD92FE9AF0"
+			],
+			"duration": 0.29881575703620911,
+			"dateTime": "2026.12.03-22.33.27",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Hs 1.45 m (wind sea 0.82, swell 1.20; expected 1.45), mean period 5.9 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.33.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Measured on the surface: Hs 1.39 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.33.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Vertical velocity -0.0387 m/s, from the surface -0.0389",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.33.27"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file '../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/TerrainData/GulfPassage.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.33.27"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Mask: offshore 1.00, inside Bolivar Roads 0.37, West Bay 0.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.33.28"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

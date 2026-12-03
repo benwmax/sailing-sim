@@ -1,0 +1,14 @@
+J/22
+gale tack seed 1: in the sea   7.2 s ( 6.19 kn, slowest  0.38 =   6%), flat   3.2 s ( 6.58 kn, slowest  3.14 =  48%)
+gale tack seed 2: in the sea  33.1 s ( 6.31 kn, slowest  0.23 =   4%), flat   5.2 s ( 6.54 kn, slowest  1.77 =  27%)
+gale tack seed 3: in the sea  27.7 s ( 6.17 kn, slowest  0.87 =  14%), flat   5.6 s ( 6.60 kn, slowest  1.41 =  21%)
+gale tack seed 4: in the sea   8.1 s ( 5.15 kn, slowest  0.95 =  18%), flat   8.5 s ( 6.64 kn, slowest  1.37 =  21%)
+gale tack seed 5: in the sea   5.5 s ( 5.94 kn, slowest  1.37 =  23%), flat   4.7 s ( 6.74 kn, slowest  1.21 =  18%)
+gale tack seed 6: in the sea   8.7 s ( 5.35 kn, slowest  1.07 =  20%), flat   4.3 s ( 6.70 kn, slowest  1.27 =  19%)
+gale tacks: 6 of 6 in the sea, 6 of 6 on flat water
+gale TWA  50, sea                  Hs 3.52 m   5.04 kn (net  2.54, 1 s  1.93.. 8.77)  calm    283 N  waves    321 N (113%)  surge    -53 N  face +1.067 back -0.260 m/s2 ( 3% on faces)  heel 19.0
+gale TWA  50, flat                 Hs 0.00 m   6.54 kn (net  6.46, 1 s  6.07.. 7.13)  calm    684 N  waves      0 N (  0%)  surge     +0 N  face +0.000 back +0.000 m/s2 ( 0% on faces)  heel 18.3
+gale TWA 100, sea                  Hs 3.52 m   5.97 kn (net  3.29, 1 s  0.64..12.32)  calm    621 N  waves    233 N ( 38%)  surge    -22 N  face +0.861 back -0.801 m/s2 (12% on faces)  heel 16.2
+gale TWA 100, flat                 Hs 0.00 m   8.68 kn (net  8.25, 1 s  5.52..11.68)  calm   1379 N  waves      0 N (  0%)  surge     +0 N  face +0.000 back +0.000 m/s2 ( 0% on faces)  heel 11.1
+gale TWA 150, sea                  Hs 3.52 m   7.59 kn (net  2.11, 1 s  1.85..15.92)  calm    839 N  waves    129 N ( 15%)  surge    -31 N  face +0.950 back -0.638 m/s2 ( 6% on faces)  heel 16.2
+gale TWA 150, flat                 Hs 0.00 m   9.02 kn (net  7.71, 1 s  4.27..12.79)  calm   1356 N  waves      0 N (  0%)  surge     +0 N  face +0.000 back +0.000 m/s2 ( 0% on faces)  heel  6.1

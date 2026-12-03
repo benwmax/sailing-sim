@@ -1,0 +1,69 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "AFF715D0324A3224721884829BAF1F00",
+			"instanceName": "Bens-MacBook-Pro.local-63570",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-22.33.43",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.043111294507980347,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "OceanSampleExact",
+			"fullTestPath": "SailingSim.Physics.OceanSampleExact",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"AFF715D0324A3224721884829BAF1F00"
+			],
+			"duration": 0.043111294507980347,
+			"dateTime": "2026.12.03-22.33.43",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Hs 1.45 m; largest node difference 0.00000 (height m, velocity m/s, slopes x10)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.33.43"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Off the nodes: rms height 0.410 m, rms difference 0.023 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.33.43"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

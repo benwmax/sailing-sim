@@ -1,0 +1,588 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "DEAA2981FD48A3C590E4BFAE71B4AFCC",
+			"instanceName": "Bens-MacBook-Pro.local-63686",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-22.34.19",
+	"succeeded": 5,
+	"succeededWithWarnings": 3,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 19.308746337890625,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "AiGybesDownwind",
+			"fullTestPath": "SailingSim.Traffic.AiGybesDownwind",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"DEAA2981FD48A3C590E4BFAE71B4AFCC"
+			],
+			"duration": 0.48029503226280212,
+			"dateTime": "2026.12.03-22.33.59",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22, 2 km dead downwind in 12 kn: 2 gybes, deepest TWA 154, there in 818 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.00"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "t 0 at (-0, -0) heading -146 steer -155 TWA 146 side 1 3.9 kn; t 60 at (-141, -70) heading -154 steer -155 TWA 154 side 1 5.2 kn; t 120 at (-284, -140) heading -154 steer -155 TWA 154 side 1 5.2 kn; t 180 at (-427, -210) heading -154 steer -155 TWA 154 side 1 5.2 kn; t 240 at (-570, -281) heading -154 steer -155 TWA 154 side 1 5.2 kn; t 300 at (-713, -351) heading -154 steer -155 TWA 154 side 1 5.2 kn; t 360 at (-856, -421) heading -154 steer -155 TWA 154 side 1 5.2 kn; t 420 at (-998, -403) heading 154 steer 155 TWA -154 side -1 5.2 kn; t 480 at (-1141, -333) heading 154 steer 155 TWA -154 side -1 5.2 kn; t 540 at (-1284, -263) heading 154 steer 155 TWA -154 side -1 5.2 kn; t 600 at (-1427, -192) heading 154 steer 155 TWA -154 side -1 5.2 kn; t 660 at (-1570, -122) heading 154 steer 155 TWA -154 side -1 5.2 kn; t 720 at (-1713, -52) heading 154 steer 155 TWA -154 side -1 5.2 kn; t 780 at (-1856, 18) heading 154 steer 155 TWA -154 side -1 5.2 kn; ",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.00"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BusyBayNoCollisions",
+			"fullTestPath": "SailingSim.Traffic.BusyBayNoCollisions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"DEAA2981FD48A3C590E4BFAE71B4AFCC"
+			],
+			"duration": 3.4426226615905762,
+			"dateTime": "2026.12.03-22.34.00",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file '../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/TerrainData/GalvestonBay.detail' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.00"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Ship channel: 10 legs, 36.8 km",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.00"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "15 minutes, 13 vessels: 10 give-way actions, 7 whistle signals, 0 collisions, 0 aground samples",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.03"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CoachScoresThePlayer",
+			"fullTestPath": "SailingSim.Traffic.CoachScoresThePlayer",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"DEAA2981FD48A3C590E4BFAE71B4AFCC"
+			],
+			"duration": 0.42112749814987183,
+			"dateTime": "2026.12.03-22.34.03",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Port tack, bears away early: +10 (Kept clear of Kestrel early and plainly (Rule 12(a)(i), Rule 16))",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.04"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Port tack, holds on: -10 (Kestrel had to take action to avoid you: you were the give-way vessel (Rule 12(a)(i)))",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.04"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Starboard tack, holds course: +5 (Held your course as the stand-on vessel while Kestrel kept clear (Rule 17))",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.04"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HobieUprightOnAGustyRun",
+			"fullTestPath": "SailingSim.Traffic.HobieUprightOnAGustyRun",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"DEAA2981FD48A3C590E4BFAE71B4AFCC"
+			],
+			"duration": 1.160435676574707,
+			"dateTime": "2026.12.03-22.34.04",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Hobie 16, 3 km dead downwind in 14 kn gusting about 18: 2 gybes, deepest TWA 151, there in 835 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.05"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "t 0 at (-0, -0) heading -146 steer -138 TWA 148 side 1 3.9 kn; t 60 at (-215, -191) heading -142 steer -142 TWA 136 side 1 10.3 kn; t 120 at (-475, -448) heading -129 steer -135 TWA 120 side 1 10.5 kn; t 180 at (-700, -648) heading -141 steer -137 TWA 131 side 1 10.1 kn; t 240 at (-915, -850) heading -136 steer -138 TWA 138 side 1 9.9 kn; t 300 at (-1106, -1020) heading -126 steer -139 TWA 124 side 1 6.3 kn; t 360 at (-1267, -1196) heading -143 steer -139 TWA 135 side 1 8.8 kn; t 420 at (-1459, -1324) heading 134 steer 135 TWA -136 side -1 7.5 kn; t 480 at (-1629, -1144) heading 128 steer 135 TWA -127 side -1 7.0 kn; t 540 at (-1801, -955) heading 127 steer 137 TWA -131 side -1 7.6 kn; t 600 at (-2070, -707) heading 135 steer 138 TWA -141 side -1 10.9 kn; t 660 at (-2330, -467) heading 140 steer 139 TWA -127 side -1 10.6 kn; t 720 at (-2607, -239) heading 130 steer 138 TWA -138 side -1 9.6 kn; t 780 at (-2810, -32) heading 135 steer 136 TWA -137 side -1 9.9 kn; ",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.05"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ParallelStep",
+			"fullTestPath": "SailingSim.Traffic.ParallelStep",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"DEAA2981FD48A3C590E4BFAE71B4AFCC"
+			],
+			"duration": 6.9977173805236816,
+			"dateTime": "2026.12.03-22.34.05",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.06"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.06"
+				}
+			],
+			"warnings": 2,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RightOfWayDecisions",
+			"fullTestPath": "SailingSim.Traffic.RightOfWayDecisions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"DEAA2981FD48A3C590E4BFAE71B4AFCC"
+			],
+			"duration": 0.0083164982497692108,
+			"dateTime": "2026.12.03-22.34.12",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Port tack gives way to starboard tack: Rule 12(a)(i). Opposite tacks: the sailing vessel on port tack (wind over the port side) keeps clear of the sailing vessel on starboard tack.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Windward gives way to leeward: Rule 12(a)(ii). Same tack: the windward boat (the sailing vessel) keeps clear of the leeward boat (the sailing vessel).",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Overtaking sailboat gives way to the power-driven vessel ahead: Rule 13. The sailing vessel is overtaking (coming up from more than 22.5 degrees abaft the beam), so she keeps clear of the power-driven vessel, whatever kind of vessel either is.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Head-on: both give way: Rule 14. Meeting head-on: each alters course to starboard so they pass port to port.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Crossing: the vessel with the other on her starboard gives way: Rule 15. Crossing: the power-driven vessel (with the other vessel on the starboard side) keeps clear of the power-driven vessel and avoids crossing ahead.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Power gives way to sail: Rule 18. A power-driven vessel keeps out of the way of a sailing vessel. (The power-driven vessel gives way to the sailing vessel.)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sail gives way to fishing: Rule 18. A sailing vessel keeps out of the way of a vessel engaged in fishing. (The sailing vessel gives way to the vessel engaged in fishing.)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sail keeps clear of a ship constrained by her draft: Rules 9 and 18(d). A sailing vessel keeps out of the way of a vessel constrained by her draft, and must not impede her in the channel. (The sailing vessel gives way to the vessel constrained by her draft.)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Power gives way to a vessel restricted in her ability to maneuver: Rule 18. A power-driven vessel keeps out of the way of a vessel restricted in her ability to maneuver. (The power-driven vessel gives way to the vessel restricted in her ability to maneuver.)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Everyone keeps clear of a vessel at anchor: Rules 2 and 8. A sailing vessel keeps out of the way of a vessel at anchor. (The sailing vessel gives way to the vessel at anchor.)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Motorsailing gives way to sail: Rule 18. A power-driven vessel keeps out of the way of a sailing vessel. (The power-driven vessel gives way to the sailing vessel.)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.12"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RigRebuildRate",
+			"fullTestPath": "SailingSim.Traffic.RigRebuildRate",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"DEAA2981FD48A3C590E4BFAE71B4AFCC"
+			],
+			"duration": 0.0083532519638538361,
+			"dateTime": "2026.12.03-22.34.12",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RulesScenarios",
+			"fullTestPath": "SailingSim.Traffic.RulesScenarios",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"DEAA2981FD48A3C590E4BFAE71B4AFCC"
+			],
+			"duration": 6.7898788452148438,
+			"dateTime": "2026.12.03-22.34.12",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Port tack meets starboard tack (Rule 12(a)(i)): without rules 3 m; with 61 m (passing distance 40); give-way turned 30 deg, slowed 0%; stand-on turned 0 deg; 0 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.13"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Same tack: windward keeps clear of leeward (Rule 12(a)(ii)): without rules 18 m; with 55 m (passing distance 40); give-way turned 22 deg, slowed 19%; stand-on turned 0 deg; 0 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.13"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Overtaking: the faster powerboat keeps clear (Rule 13): without rules 0 m; with 339 m (passing distance 40); give-way turned 30 deg, slowed 0%; stand-on turned 0 deg; 1 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.13"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "A sailboat overtaking a powerboat keeps clear (Rule 13 before Rule 18): without rules 3 m; with 92 m (passing distance 40); give-way turned 19 deg, slowed 8%; stand-on turned 0 deg; 0 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.13"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Head-on: both alter to starboard (Rule 14): without rules 0 m; with 793 m (passing distance 40); give-way turned 30 deg, slowed 0%; stand-on turned 0 deg; 2 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Crossing: give way to the vessel on your starboard side (Rule 15): without rules 0 m; with 324 m (passing distance 40); give-way turned 30 deg, slowed 0%; stand-on turned 0 deg; 1 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Power gives way to sail (Rule 18(a)): without rules 7 m; with 401 m (passing distance 40); give-way turned 30 deg, slowed 0%; stand-on turned 1 deg; 1 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sail keeps clear of a vessel engaged in fishing (Rule 18(b)): without rules 16 m; with 99 m (passing distance 40); give-way turned 20 deg, slowed 0%; stand-on turned 0 deg; 0 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Sail does not impede a ship in the channel (Rules 9 and 18(d)): without rules 19 m; with 352 m (passing distance 296); give-way turned 123 deg, slowed 31%; stand-on turned 0 deg; 0 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.14"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Stand-on vessel acts when the other does not (Rule 17(b) and Rule 34(d)): without rules 0 m; with 323 m (passing distance 40); give-way turned 0 deg, slowed 0%; stand-on turned 180 deg; 2 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.14"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.16"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.16"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Busy water: sailboats, runabouts and a trawler for 20 minutes (All of Part B): without rules 0 m; with 21 m (passing distance 0); give-way turned 0 deg, slowed 0%; stand-on turned 0 deg; 32 signals; 0 collisions",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-22.34.19"
+				}
+			],
+			"warnings": 2,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
