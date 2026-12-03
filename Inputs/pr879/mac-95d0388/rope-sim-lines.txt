@@ -1,0 +1,27 @@
+[2026.12.03-17.32.53:941][  1]LogTemp: Rope sim: the boat's shape for her ropes, 57596 nodes 2.0 cm apart, baked in 57 ms
+[2026.12.03-17.32.55:113][  4]LogTemp: Rope sim: frame 4, the lazy jib sheet (look 1) is put back on its lay while the boat settles after a start
+[2026.12.03-17.32.55:220][  8]LogTemp: Rope sim: frame 8, the lazy jib sheet (look 1) is put back on its lay while the boat settles after a start
+[2026.12.03-17.32.55:430][ 17]LogTemp: Rope sim: frame 17, the lazy jib sheet (look 1) is put back on its lay while the boat settles after a start
+[2026.12.03-17.32.56:266][ 60]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.32.57:349][120]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.32.58:453][180]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.32.59:561][240]LogTemp: Rope sim: 13 pieces, 12 loose (12 awake), 426 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.33.00:662][300]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.33.01:783][360]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.33.02:901][420]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.33.04:013][480]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.33.05:101][540]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.33.06:257][600]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.33.07:418][660]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.33.08:576][720]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 183 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 0, settled after a start 3
+[2026.12.03-17.33.09:024][744]LogTemp: Rope sim: frame 744, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-17.33.09:221][755]LogTemp: Rope sim: frame 755, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-17.33.09:369][763]LogTemp: Rope sim: frame 763, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-17.33.09:443][767]LogTemp: Rope sim: frame 767, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-17.33.09:687][780]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 184 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 4, settled after a start 3
+[2026.12.03-17.33.10:831][840]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 4, settled after a start 3
+[2026.12.03-17.33.11:974][900]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 4, settled after a start 3
+[2026.12.03-17.33.13:108][960]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 4, settled after a start 3
+[2026.12.03-17.33.14:232][ 20]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 4, settled after a start 3
+[2026.12.03-17.33.15:391][ 80]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 4, settled after a start 3
+[2026.12.03-17.33.16:538][140]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 0 times (solver 0, stretched 0, mast 0), jumps 4, settled after a start 3

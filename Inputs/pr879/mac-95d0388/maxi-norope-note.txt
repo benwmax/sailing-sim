@@ -1,0 +1,1 @@
+[2026.12.03-17.34.17:109][644]LogSailing: Display: SailingBench result: {"frames":467,"seconds":9.05,"avg_fps":51.6,"avg_ms":19.37,"p99_ms":21.95,"max_ms":22.57,"rhi":"Metal","resolution":"1440x1080",

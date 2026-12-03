@@ -1,0 +1,13 @@
+Auto-merging Source/SailingSim/Private/SailboatPawn.cpp
+Auto-merging Source/SailingSim/Public/SailboatPawn.h
+Merge made by the 'ort' strategy.
+ Source/SailingPhysics/Private/RopeLayChecks.cpp   |   2 +-
+ Source/SailingPhysics/Private/RopeLooseChecks.inl | 254 ++++++++++++++++++++--
+ Source/SailingPhysics/Public/RopeLayChecks.h      |   6 +
+ Source/SailingPhysics/Public/RopeLoose.h          |  82 ++++++-
+ Source/SailingSim/Private/BoatModelVisuals.cpp    |  62 +++++-
+ Source/SailingSim/Private/SailboatPawn.cpp        |   1 +
+ Source/SailingSim/Public/SailboatPawn.h           |   1 +
+ Source/SailingSimTests/Private/RopeLayTests.cpp   |   2 +
+ docs/rope-sim/README.md                           |  71 ++++--
+ 9 files changed, 431 insertions(+), 50 deletions(-)
