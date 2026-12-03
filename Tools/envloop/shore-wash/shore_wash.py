@@ -194,8 +194,10 @@ float swLap = 0.0;
     float swU = frac(ShoreWash.x + swPsi - {LAG} + sm.g / swTp + swWob);
     float swBore = lerp(0.16, saturate(1.8 * smoothstep(0.0, clamp(3.0 * swFoot / swLen, 0.1, 0.3), swU) * exp(-swU / 0.12)), swSeen);
     // And the wash at the water's edge, in step with the run-up: full over the bank the water has climbed (the map's
-    // depth is 0 on land), gone a hand's depth out, and only within half a metre to a metre of the waterline: the map is
-    // read half a metre away each way, and the wash is there only where one of those is land or far shallower than here.
+    // depth is 0 on land), gone a hand's depth out, and only within a metre or so of the waterline: the map is read a
+    // cell away each way, and the wash is there only where one of those is land or far shallower than here. (A cell,
+    // not less: the map's own zero line is the last land cell's centre, up to a metre inland of the real waterline, and
+    // at half a cell the shelf's wash came in patches a metre apart, where the two lines happened to be close.)
     // (Depth alone painted a shelf a few centimetres deep white from side to side: the bulkhead lot on the PC, Dec 3, a
     // wide white band with dark holes. A slope from the map's differences would draw a second line at a shelf's outer
     // lip.) So a dock's stamp, 5 cm at its face, has no wash, only the bore's lace. Land further than a metre or so from
@@ -204,7 +206,7 @@ float swLap = 0.0;
     // then a trace).
     float swFr = frac(ShoreWash.x + swPsi - {LAG});
     float swEdgeAmt = swFr < 0.3 ? smoothstep(0.0, 0.15, swFr) : pow(saturate(1.0 - (swFr - 0.3) / 0.7), 1.6);
-    float swR = min(0.5 + swFootL, 3.0) / ShoreRect.z;
+    float swR = min(1.0 + swFootL, 3.0) / ShoreRect.z;
     float4 swTap = 0.0;
     [branch] if (sd < 0.6) swTap = float4(ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x) + float2(0.0, swR), 0).r, ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x) - float2(0.0, swR), 0).r, ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x) + float2(swR, 0.0), 0).r, ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x) - float2(swR, 0.0), 0).r);
     float swGate = 1.0 - smoothstep(0.0, 0.3, min(min(swTap.x, swTap.y), min(swTap.z, swTap.w)) / max(sd, 1e-3));
@@ -227,7 +229,10 @@ float swLapDrawn = swLap;
 {
     float swWeb = 0.5 * (1.0 - abs(2.0 * WB_NOISE(wb1 * 1.1 + 13.7) - 1.0)) + 0.32 * (1.0 - abs(2.0 * WB_NOISE(wb2 + 5.3) - 1.0))
         + 0.18 * (1.0 - abs(2.0 * WB_NOISE(wb3 * 0.8 - 9.1) - 1.0));
-    float swCut = lerp(0.97, 0.3, swLap);
+    // The cut stops where the web is still threads (about a third white) while the waves are a lake's wavelets, and
+    // goes on to white water with holes only as they reach 0.4 m: at 0.18 m the PC's bulkhead lot (Dec 3, round 4) drew
+    // a row of solid white patches a metre wide, blobs where a lapping wavelet leaves lace.
+    float swCut = max(lerp(0.97, 0.3, swLap), lerp(0.70, 0.46, smoothstep(0.2, 0.4, ShoreWash.z)));
     swLapDrawn = lerp(smoothstep(swCut - 0.07, swCut + 0.07, swWeb), swLap, patFade);
 }
 lap = lerp(lap, swLapDrawn, ShoreWash.w);

@@ -131,7 +131,7 @@ def beach(clock, foot=0.01, on=1.0, slope=0.1, shelf=0.0, north=-0.02):
         d = np.where(x < -6.0, shelf - slope * (x + 6.0), shelf * np.clip(-x, 0.0, 1.0)) if shelf > 0.0 else -slope * x
         return np.where(x < 0.0, d, 0.0)
     depth = bed(Xn)
-    reach = min(0.5 + foot, 3.0)
+    reach = min(1.0 + foot, 3.0)
     tap = np.stack([bed(Xn + reach), bed(Xn - reach), depth, depth], -1)
     # Seconds to the waterline at FShoreTravel's speed, sqrt(g clamp(d, 0.08, 1.5)), summed along the way in.
     step = xs[1] - xs[0]
@@ -189,9 +189,9 @@ def test_water():
     sh = [beach(20.0 + k / 8.0, shelf=0.03, north=6.0) for k in range(8)]
     sx_ = sh[0][0]
     wash = np.max([n["swWash"][2, :, 0] for _, _, n in sh], 0)
-    check("on a shallow shelf the wash keeps within 1.3 m of the waterline, with no second line at the shelf's lip",
-          float(wash[(sx_ > -0.3) & (sx_ < 0.0)].max()) > 0.5 and float(wash[(sx_ > -8.0) & (sx_ < -1.3)].max()) < 0.02,
-          f"at the line {float(wash[(sx_ > -0.3) & (sx_ < 0.0)].max()):.2f}, out on the shelf and past its lip {float(wash[(sx_ > -8.0) & (sx_ < -1.3)].max()):.3f}")
+    check("on a shallow shelf the wash keeps within 1.6 m of the waterline, with no second line at the shelf's lip",
+          float(wash[(sx_ > -0.3) & (sx_ < 0.0)].max()) > 0.5 and float(wash[(sx_ > -8.0) & (sx_ < -1.6)].max()) < 0.05,   # (under 0.05 of cover the web draws nothing)
+          f"at the line {float(wash[(sx_ > -0.3) & (sx_ < 0.0)].max()):.2f}, out on the shelf and past its lip {float(wash[(sx_ > -8.0) & (sx_ < -1.6)].max()):.3f}")
     check("the land has the wash beside the water only", float(wash[(sx_ > 0.0) & (sx_ < 0.5)].max()) > 0.5 and float(wash[sx_ > 1.6].max()) == 0.0,
           f"beside {float(wash[(sx_ > 0.0) & (sx_ < 0.5)].max()):.2f}, inland {float(wash[sx_ > 1.6].max()):.3f}")
     pl = [beach(20.0 + k / 8.0) for k in range(8)]
