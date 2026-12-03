@@ -1,0 +1,9 @@
+boat,variant,tier,avg_fps,p99_ms,gpu_ms
+Sunfish,wash,Medium,80.3,13.58,12.3
+Sunfish,classic,Medium,80.4,13.58,12.29
+Sunfish,wash,High,56.1,19.6,17.08
+Sunfish,classic,High,56.0,19.32,16.77
+J22,wash,Medium,76.0,13.9,12.96
+J22,classic,Medium,75.7,14.09,13.05
+J22,wash,High,52.4,20.68,17.62
+J22,classic,High,52.5,20.6,17.58

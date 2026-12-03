@@ -1,0 +1,133 @@
+queued 16:22:08: after #875 82b377e (P875DDONE)
+(A) #880 93dad7d on main 70992a18b start 16:40:53
+  built, warnings 0
+  SailingSim.Visual.CapsizeWater (exit 0): 3 passed, 0 failed, 3 total 16:41:36
+Success  SailingSim.Visual.CapsizeWater.Contacts
+Success  SailingSim.Visual.CapsizeWater.Draft
+Success  SailingSim.Visual.CapsizeWater.Kick
+  SailingSim.Visual (exit 0): 135 passed, 0 failed, 135 total 16:46:11
+Success  SailingSim.Visual.CapsizeWater.Contacts
+Success  SailingSim.Visual.CapsizeWater.Draft
+Success  SailingSim.Visual.CapsizeWater.Kick
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 16:46:34
+  cap-Sunfish-wash-chase: 16 frames
+  cap-Sunfish-wash-abeam-low: 16 frames
+  cap-Sunfish-wash-cockpit: 16 frames
+  cap-Sunfish-wash-drone: 16 frames
+  sheet cap-Sunfish-wash
+  cap-Sunfish-classic-chase: 16 frames
+  cap-Sunfish-classic-abeam-low: 16 frames
+  cap-Sunfish-classic-cockpit: 16 frames
+  cap-Sunfish-classic-drone: 16 frames
+  sheet cap-Sunfish-classic
+  cap-Hobie-wash-chase: 16 frames
+  cap-Hobie-wash-abeam-low: 16 frames
+  cap-Hobie-wash-cockpit: 16 frames
+  cap-Hobie-wash-drone: 16 frames
+  sheet cap-Hobie-wash
+  cap-Hobie-classic-chase: 16 frames
+  cap-Hobie-classic-abeam-low: 16 frames
+  cap-Hobie-classic-cockpit: 16 frames
+  cap-Hobie-classic-drone: 16 frames
+  sheet cap-Hobie-classic
+  cap-J22-wash-chase: 16 frames
+  cap-J22-wash-abeam-low: 16 frames
+  cap-J22-wash-cockpit: 16 frames
+  cap-J22-wash-drone: 16 frames
+  sheet cap-J22-wash
+  cap-J22-classic-chase: 16 frames
+  cap-J22-classic-abeam-low: 16 frames
+  cap-J22-classic-cockpit: 16 frames
+  cap-J22-classic-drone: 16 frames
+  sheet cap-J22-classic
+  pushed Inputs/pr880/mac-93dad7d (f71fb4bf7bef19a199060a681d885f70b7073ccc)
+  pushed Inputs/pr880/mac-93dad7d/sheets (64ce168dbe4b6d7c97a14149f884a3c1e740b92f)
+redo queued 17:02:39: stills picked from the knockdown's own frame (coordinator 17:00), then (B); after #879 (A) (P879ADONE)
+(A2) #880 93dad7d on main c71a313bd stills start 17:07:33
+  pushed Inputs/pr880/mac-93dad7d/stills (ec40460a026192011e17d7a26742aed165b73c93)
+p880r held the lock at the swap!
+  (stopped p880r after its stills 17:27:05: (B) is the water gate alone, p880b)
+whole #880 job on the new head queued 17:27:05, after #879 95d0388 (P879N3DONE)
+  cap-Hobie-classic-abeam-low: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Hobie-classic-chase: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Hobie-classic-cockpit: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Hobie-classic-drone: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Hobie-wash-abeam-low: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Hobie-wash-chase: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Hobie-wash-cockpit: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Hobie-wash-drone: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-J22-classic-abeam-low: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-J22-classic-chase: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-J22-classic-cockpit: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-J22-classic-drone: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-J22-wash-abeam-low: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-J22-wash-chase: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-J22-wash-cockpit: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-J22-wash-drone: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Sunfish-classic-abeam-low: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Sunfish-classic-chase: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Sunfish-classic-cockpit: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Sunfish-classic-drone: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Sunfish-wash-abeam-low: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Sunfish-wash-chase: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Sunfish-wash-cockpit: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+  cap-Sunfish-wash-drone: sheet of 25 (made by mksheets.py from the fixed roll ends: Sunfish 5.2 s, Hobie and J/22 5.5 s)
+#880 a5a7d2b on main c71a313bd start 17:34:57
+  built, warnings 0
+  SailingSim.Visual.CapsizeWater (exit 0): 3 passed, 0 failed, 3 total 17:35:51
+  SailingSim.Visual (exit 0): 135 passed, 0 failed, 135 total 17:40:27
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 17:40:51
+  cap-Sunfish-wash-chase: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-wash-abeam-low: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-wash-cockpit: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-wash-drone: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-classic-chase: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-classic-abeam-low: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-classic-cockpit: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-classic-drone: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Hobie-wash-chase: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-Hobie-wash-abeam-low: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-Hobie-wash-cockpit: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-Hobie-wash-drone: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-Hobie-classic-chase: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-Hobie-classic-abeam-low: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-Hobie-classic-cockpit: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-Hobie-classic-drone: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-wash-chase: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-wash-abeam-low: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-wash-cockpit: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-wash-drone: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-classic-chase: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-classic-abeam-low: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-classic-cockpit: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-classic-drone: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  pushed Inputs/pr880/mac-a5a7d2b/stills (40dcd363c9650011e4d36bdc06f187399967b753)
+  pushed Inputs/pr880/mac-a5a7d2b (9874b006336541a1abb73c4c8288121aaaf5a82d)
+gate --scope water --no-tests #880 a5a7d2b on main c71a313bd start 18:05:10
+  gate water exit 0 18:11:39
+[gate] the Mac lock is held by its owner (capsize 880 session 6e6e3d2b)
+[gate] gate-1203-1205: origin/main + claude/project-thread-7r6qjx
+[gate 0 s] build
+[gate 52 s] package
+[gate 209 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 388 s] bench done
+[gate 388 s] gate passed
+    beam8      High      56.0 fps  p99 20.51 ms  render 100%
+    beat15     High      50.6 fps  p99 22.75 ms  render 100%
+    storm      High      47.2 fps  p99 24.36 ms  render 100%
+    marina     High      54.2 fps  p99 19.23 ms  render 100%
+    coast-day  High      52.4 fps  p99 20.05 ms  render 100%
+    gulf-sea   High      68.7 fps  p99 15.61 ms  render 100%
+    helm-eye   High      54.9 fps  p99 19.5 ms  render 100%
+    bridge     High      59.4 fps  p99 17.74 ms  render 100%
+    storm      Medium    64.8 fps  p99 17.23 ms  render 67%
+  capsize view 3 s after the knockdown (packaged, low abeam, 6 s measured; p99 = the worst 1%):
+    boat     variant  tier    avg_fps  p99_ms  gpu_ms
+    Sunfish  wash     Medium  80.3     13.58   12.3
+    Sunfish  classic  Medium  80.4     13.58   12.29
+    Sunfish  wash     High    56.1     19.6    17.08
+    Sunfish  classic  High    56.0     19.32   16.77
+    J22      wash     Medium  76.0     13.9    12.96
+    J22      classic  Medium  75.7     14.09   13.05
+    J22      wash     High    52.4     20.68   17.62
+    J22      classic  High    52.5     20.6    17.58
