@@ -1,0 +1,21 @@
+Success  SailingSim.Fleet.Polar.Bluebonnet
+Success  SailingSim.Fleet.Polar.Catalina22
+Success  SailingSim.Fleet.Polar.Catalina30
+Success  SailingSim.Fleet.Polar.Commonwealth
+Success  SailingSim.Fleet.Polar.Corsair880
+Success  SailingSim.Fleet.Polar.Hobie16
+Success  SailingSim.Fleet.Polar.ILCA7
+Success  SailingSim.Fleet.Polar.J22
+Success  SailingSim.Fleet.Polar.Lagoon42
+Success  SailingSim.Fleet.Polar.Sunfish
+Success  SailingSim.Fleet.Ship.Manoeuvres
+Success  SailingSim.Fleet.ConfigsComplete
+Success  SailingSim.Fleet.DinghyCapsizeAndRighting
+Success  SailingSim.Fleet.DinghyPlanes
+Success  SailingSim.Fleet.Engines
+Success  SailingSim.Fleet.KeelboatsRecoverFromKnockdown
+Success  SailingSim.Fleet.KnockdownIsNotACapsize
+Success  SailingSim.Fleet.MultihullFliesAHullAndCapsizes
+Success  SailingSim.Fleet.SpinnakerAndReefing
+
+19 passed, 0 failed, 19 total

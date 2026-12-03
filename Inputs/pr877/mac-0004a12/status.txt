@@ -1,0 +1,12 @@
+queued 15:23:57: after the marseille-port arms (PMPDONE)
+#877 0004a12 on main 4f07c3bbf start 15:41:12
+  built, warnings 2
+  SailingSim.Physics (exit 0): 99 passed, 0 failed, 99 total 16:19:43
+  SailingSim.Fleet (exit 0): 19 passed, 0 failed, 19 total 16:26:27
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 16:26:51
+  Moth demo 600 s start 16:26:51
+  demo exit 0 16:37:12
+  Demo lines: 1, restarts 0, capsize mentions 0, errors 28
+    [2026.12.03-16.37.09:952][669]LogDemo: Cleaned up 0 splitscreen connections, owner deletion: enabled
+    [2026.12.03-16.27.04:879][  2]LogOutputDevice: Error: Ensure condition failed: OriginX <= OriginMax && OriginY <= OriginMax && OriginZ <= OriginMax  [File:./Runtime/Core/Private/Math/DoubleFloat.cpp] [Line: 21] 
+  demo fps avg 89.1, p99 12.59 ms

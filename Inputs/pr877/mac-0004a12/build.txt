@@ -1,0 +1,217 @@
+Setting up bundled DotNet SDK
+/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/ThirdParty/DotNet/10.0/mac-arm64
+Running dotnet Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll SailingSimEditor Mac Development -Project=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -WaitMutex -NoHotReload
+Log file: /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Log.txt
+Determining max actions to execute in parallel (18 physical cores, 18 logical cores)
+  Executing up to 18 processes, one per physical core
+Using 'git status' to determine working set for adaptive non-unity build (/Users/ben/myProjects/sailing-sim/Artifacts/wt-code).
+UbaServer - Listening on 0.0.0.0:1345
+Creating makefile for SailingSimEditor (build metadata has changed)
+Compiling with Mac SDK 27.2, minimum Target OS version 14.00
+UHT compiled-in object format Default
+Building SailingSimEditor...
+===== Toolchain Information =====
+Using Clang compiler 21.1.6 (/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++)
+  Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+Using Clang archiver (/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/libtool)
+  Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 169 action(s)
+  CPU 18 physical cores, 18 logical cores
+  Memory 48 GB physical, 33.72 GB/48 GB committed
+  UBA Storage capacity 40 GB
+[1/169] sh Executing post build script (PostBuild-1.sh) [NoUba]
+Sentry: Start debug symbols upload
+Sentry: Automatic symbols upload is not required for Editor target. Skipping...
+[2/169] Compile [Apple] SharedPCH.Core.Project.ValApi.ValExpApi.Cpp20.h
+[3/169] Compile [Apple] FixedStepper.cpp
+[4/169] Compile [Apple] Haze.cpp
+[5/169] Compile [Apple] FarLights.cpp
+[6/169] Compile [Apple] CameraBuffet.cpp
+[7/169] Compile [Apple] Foil.cpp
+[8/169] Compile [Apple] GeoAnchor.cpp
+[9/169] Compile [Apple] GreenWater.cpp
+[10/169] Compile [Apple] Fft.cpp
+[11/169] Compile [Apple] CrewStation.cpp
+[12/169] Compile [Apple] HullClip.cpp
+[13/169] Compile [Apple] AutoTrim.cpp
+[14/169] Compile [Apple] EasyAssists.cpp
+[15/169] Compile [Apple] CloudSky.cpp
+[16/169] Compile [Apple] PerModuleInline.gen.cpp
+[17/169] Compile [Apple] DemoHelm.cpp
+[18/169] Compile [Apple] Lights.cpp
+[19/169] Compile [Apple] Sail.cpp
+[20/169] Compile [Apple] MothTrials.cpp
+[21/169] Compile [Apple] LakeTerrain.cpp
+[22/169] Compile [Apple] Rules.cpp
+[23/169] Compile [Apple] PolarReference.cpp
+[24/169] Compile [Apple] SailingPhysicsModule.cpp
+[25/169] Compile [Apple] ShipFrames.cpp
+[26/169] Compile [Apple] LongWaves.cpp
+[27/169] Compile [Apple] Race.cpp
+[28/169] Compile [Apple] Ocean.cpp
+[29/169] Compile [Apple] LongWaveChecks.cpp
+[30/169] Compile [Apple] Scenarios.cpp
+[31/169] Compile [Apple] ShipRig.cpp
+[32/169] Compile [Apple] ShipHandling.cpp
+[33/169] Compile [Apple] Cannons.cpp
+[34/169] Compile [Apple] RulesCoach.cpp
+[35/169] Compile [Apple] SeaState.cpp
+[36/169] Compile [Apple] ReferenceChecks.cpp
+[37/169] Compile [Apple] ShipOrders.cpp
+[38/169] Compile [Apple] Skyline.cpp
+[39/169] Compile [Apple] SeaTrials.cpp
+[40/169] Compile [Apple] ShipSailPlans.cpp
+[41/169] Compile [Apple] SquareRig.cpp
+[42/169] Compile [Apple] Storm.cpp
+[43/169] Compile [Apple] Fleet.cpp
+[44/169] Compile [Apple] ShipWalk.cpp
+[45/169] Compile [Apple] BoatModel.cpp
+[46/169] Compile [Apple] Weather.cpp
+[47/169] Compile [Apple] ScriptedScene.cpp
+[48/169] Compile [Apple] WindClimate.cpp
+[49/169] Compile [Apple] Waves.cpp
+[50/169] Compile [Apple] WaveDetail.cpp
+[51/169] Compile [Apple] Tides.cpp
+[52/169] Compile [Apple] WeatherDay.cpp
+[53/169] Compile [Apple] TrafficScenarios.cpp
+[54/169] Compile [Apple] Wind.cpp
+[55/169] Compile [Apple] WorldStream.cpp
+[56/169] Compile [Apple] Traffic.cpp
+[57/169] Compile [Apple] Wildlife.cpp
+[58/169] Compile [Apple] RopeLayChecks.cpp
+[59/169] Link [Apple] libUnrealEditor-SailingPhysics.dylib
+[60/169] Compile [Apple] SharedPCH.UnrealEd.Project.ValApi.ValExpApi.Cpp20.h
+[61/169] Compile [Apple] PerModuleInline.gen.cpp
+[62/169] Compile [Apple] SailingShadersModule.cpp
+[63/169] Compile [Apple] BoatBudgetTests.cpp
+[64/169] Compile [Apple] AngleTests.cpp
+[65/169] Compile [Apple] SailingProbeCopy.cpp
+[66/169] Compile [Apple] BlowSeaTests.cpp
+[67/169] Link [Apple] libUnrealEditor-SailingShaders.dylib
+[68/169] Compile [Apple] BenchFastTests.cpp
+[69/169] Compile [Apple] BoatNamesTests.cpp
+[70/169] Compile [Apple] AudioTests.cpp
+[71/169] Compile [Apple] BluebonnetTests.cpp
+[72/169] Compile [Apple] BoatShaderTests.cpp
+[73/169] Compile [Apple] BoatTextureBudgetTests.cpp
+[74/169] Compile [Apple] C22PhysicsTests.cpp
+[75/169] Compile [Apple] CannonTests.cpp
+[76/169] Compile [Apple] CourseMarksTests.cpp
+[77/169] Compile [Apple] CareerTests.cpp
+[78/169] Compile [Apple] CoachQueueTests.cpp
+[79/169] Compile [Apple] Module.SailingSim.7.cpp
+[80/169] Compile [Apple] CrashReportTests.cpp
+[81/169] Compile [Apple] ChaseCameraTests.cpp
+[82/169] Compile [Apple] CoastTests.cpp
+[83/169] Compile [Apple] CrewFallsTests.cpp
+[84/169] Compile [Apple] CrewCaptureTests.cpp
+[85/169] Compile [Apple] Module.Sentry.cpp
+In file included from /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Intermediate/Build/Mac/arm64/UnrealEditor/Development/Sentry/Module.Sentry.cpp:32:
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Apple/AppleSentryBreadcrumb.cpp:64:18: warning: 'setData:' is deprecated: Use setData(value:key:) instead; the data property setter will become read-only in a future release. [-Wdeprecated-declarations]
+   64 |     BreadcrumbApple.data = FAppleSentryConverters::VariantMapToNative(data);
+      |                     ^
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/ThirdParty/Mac/Cocoa/include/SentryObjC/SentryObjCBreadcrumb.h:45:20: note: 'setData:' has been explicitly marked deprecated here
+   45 |     __attribute__((deprecated("Use setData(value:key:) instead; the data property setter will "
+      |                    ^
+In file included from /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Intermediate/Build/Mac/arm64/UnrealEditor/Development/Sentry/Module.Sentry.cpp:67:
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Mac/MacSentrySubsystem.cpp:144:29: warning: 'CGWindowListCreateImage' is deprecated: first deprecated in macOS 14.0 - Please use ScreenCaptureKit instead. [-Wdeprecated-declarations]
+  144 |     CGImageRef ScreenshotRef = CGWindowListCreateImage(WindowRect, kCGWindowListOptionIncludingWindow, WindowID, kCGWindowImageDefault);
+      |                                ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreGraphics.framework/Versions/A/Headers/CGWindow.h:271:33: note: 'CGWindowListCreateImage' has been explicitly marked deprecated here
+  271 | CG_EXTERN CGImageRef __nullable CGWindowListCreateImage(CGRect screenBounds,
+      |                                 ^
+2 warnings generated.
+[86/169] Link [Apple] libUnrealEditor-Sentry.dylib
+[87/169] Compile [Apple] CrewElbowTests.cpp
+[88/169] Compile [Apple] CrewOutfitTests.cpp
+[89/169] Compile [Apple] CrewCostTests.cpp
+[90/169] Compile [Apple] DemoShoalGuardTests.cpp
+[91/169] Compile [Apple] EasyModeTests.cpp
+[92/169] Compile [Apple] EnvironmentTests.cpp
+[93/169] Compile [Apple] Module.SailingSim.4.cpp
+[94/169] Compile [Apple] FarLightsTests.cpp
+[95/169] Compile [Apple] FarRingTests.cpp
+[96/169] Compile [Apple] FeedbackTests.cpp
+[97/169] Compile [Apple] CrewMotionTests.cpp
+[98/169] Compile [Apple] FilmModeTests.cpp
+[99/169] Compile [Apple] FleetTests.cpp
+[100/169] Compile [Apple] Module.SailingSim.1.cpp
+[101/169] Compile [Apple] FirstLaunchTests.cpp
+[102/169] Compile [Apple] GalleryTests.cpp
+[103/169] Compile [Apple] GeoTests.cpp
+[104/169] Compile [Apple] HardwareKitTests.cpp
+[105/169] Compile [Apple] GroundTests.cpp
+[106/169] Compile [Apple] HazeTests.cpp
+[107/169] Compile [Apple] HullClipTests.cpp
+[108/169] Compile [Apple] Module.SailingSim.2.cpp
+[109/169] Compile [Apple] KitFittingsTests.cpp
+[110/169] Compile [Apple] Hobie16PhysicsTests.cpp
+[111/169] Compile [Apple] LensDropsTests.cpp
+[112/169] Compile [Apple] LearningTests.cpp
+[113/169] Compile [Apple] LongWaveTests.cpp
+[114/169] Compile [Apple] PerModuleInline.gen.cpp
+[115/169] Compile [Apple] MarseilleTests.cpp
+[116/169] Compile [Apple] LakeTests.cpp
+[117/169] Compile [Apple] MaxiTests.cpp
+[118/169] Compile [Apple] PhysicsTests.cpp
+[119/169] Compile [Apple] RopeLayTests.cpp
+[120/169] Compile [Apple] ReferenceTests.cpp
+[121/169] Compile [Apple] OceanTests.cpp
+[122/169] Compile [Apple] PrologueTests.cpp
+[123/169] Compile [Apple] SailingSimTestsModule.cpp
+[124/169] Compile [Apple] SailRigTests.cpp
+[125/169] Compile [Apple] SailClothTests.cpp
+[126/169] Compile [Apple] PerfTests.cpp
+[127/169] Compile [Apple] PhotoModeTests.cpp
+[128/169] Compile [Apple] ShipFramesTests.cpp
+[129/169] Compile [Apple] Module.SailingSim.3.cpp
+[130/169] Compile [Apple] RigClearanceTests.cpp
+[131/169] Compile [Apple] ShipHandlingTests.cpp
+[132/169] Compile [Apple] SeaStateTests.cpp
+[133/169] Compile [Apple] SaveTests.cpp
+[134/169] Compile [Apple] ShipOutsideTests.cpp
+[135/169] Compile [Apple] ShipRigTests.cpp
+[136/169] Compile [Apple] Module.SailingSim.5.cpp
+[137/169] Compile [Apple] Module.SailingSim.6.cpp
+[138/169] Compile [Apple] ShipOrdersTests.cpp
+[139/169] Link [Apple] libUnrealEditor-SailingSim.dylib
+[140/169] Compile [Apple] ShipWatchTests.cpp
+[141/169] Compile [Apple] ShipWalkTests.cpp
+[142/169] Compile [Apple] SprayHullTests.cpp
+[143/169] Compile [Apple] StillArgsTests.cpp
+[144/169] Compile [Apple] SkyTests.cpp
+[145/169] Compile [Apple] ShowCrewTests.cpp
+[146/169] Compile [Apple] SquareRigTests.cpp
+[147/169] Compile [Apple] SkinTests.cpp
+[148/169] Compile [Apple] ShowroomTests.cpp
+[149/169] Compile [Apple] StormWaterTests.cpp
+[150/169] Compile [Apple] UiOverhaulTests.cpp
+[151/169] Compile [Apple] SmokeTests.cpp
+[152/169] Compile [Apple] SliceTests.cpp
+[153/169] Compile [Apple] StormTests.cpp
+[154/169] Compile [Apple] StartHoldTests.cpp
+[155/169] Compile [Apple] TrimmerHandsTests.cpp
+[156/169] Compile [Apple] W3PrepTests.cpp
+[157/169] Compile [Apple] TrafficTests.cpp
+[158/169] Compile [Apple] WeatherWaveTests.cpp
+[159/169] Compile [Apple] WildlifeSpriteTests.cpp
+[160/169] Compile [Apple] WindTests.cpp
+[161/169] Compile [Apple] WavePhysicsTests.cpp
+[162/169] Compile [Apple] WaterTests.cpp
+[163/169] Compile [Apple] WildlifeTests.cpp
+[164/169] Compile [Apple] WorldStreamingTests.cpp
+[165/169] Compile [Apple] VisualTests.cpp
+[166/169] Compile [Apple] UITests.cpp
+[167/169] Link [Apple] libUnrealEditor-SailingSimTests.dylib
+[168/169] Compile [Apple] Module.SentryEditor.cpp
+[169/169] Link [Apple] libUnrealEditor-SentryEditor.dylib
+
+Total time in Unreal Build Accelerator local executor: 52.38 seconds
+Output binary: /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor
+Deploying SailingSimEditor Mac Development...
+Deploying now!
+
+Result: Succeeded
+Total execution time: 55.87 seconds
+Trace written to file /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Trace.uba with size 39.7kb

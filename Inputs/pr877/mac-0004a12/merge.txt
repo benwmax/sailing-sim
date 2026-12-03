@@ -1,0 +1,7 @@
+Auto-merging Source/SailingSim/Private/SailboatPawn.cpp
+Auto-merging Source/SailingSim/Public/SailboatPawn.h
+Merge made by the 'ort' strategy.
+ Source/SailingPhysics/Private/AutoTrim.cpp |  7 ++++++
+ Source/SailingSim/Private/SailboatPawn.cpp | 36 ++++++++++++++++++++++++++++++
+ Source/SailingSim/Public/SailboatPawn.h    |  3 +++
+ 3 files changed, 46 insertions(+)
