@@ -2735,7 +2735,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildLesson()
 		FString Where = D->IsComplete() ? FString(TEXT("Finished")) : FString::Printf(TEXT("Step %d of %d"), At + 1, Steps.Num());
 		if (D->IsComplete() && B)
 		{
-			if (const FString* Line = B->Debrief.Find(D->GetOutcome()); Line && !Line->IsEmpty()) Where += TEXT(": ") + *Line;
+			if (const FString* DebriefLine = B->Debrief.Find(D->GetOutcome()); DebriefLine && !DebriefLine->IsEmpty()) Where += TEXT(": ") + *DebriefLine;
 		}
 		Left->AddSlot().AutoHeight()[ SailUI::Text(Where, EType::Button, D->IsComplete() ? Starboard : Accent, true) ];
 		if (!D->IsComplete() && !D->GetStatus().IsEmpty()) Left->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(D->GetStatus(), EType::Small, Muted, true) ];
@@ -2992,13 +2992,13 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildHandbook()
 				{
 					const FLearningTip* T = PageTip();
 					if (!T) return FString();
-					TArray<FString> Lines;
-					for (const int32 I : SailHandbook::TermsIn(T->Text))
+					TArray<FString> TermLines;
+					for (const int32 TermIndex : SailHandbook::TermsIn(T->Text))
 					{
-						const SailHandbook::FTerm& G = SailHandbook::Glossary()[I];
-						Lines.Add(FString::Printf(TEXT("%s: %s"), *G.Term, *G.Meaning));
+						const SailHandbook::FTerm& Word = SailHandbook::Glossary()[TermIndex];
+						TermLines.Add(FString::Printf(TEXT("%s: %s"), *Word.Term, *Word.Meaning));
 					}
-					return FString::Join(Lines, TEXT("\n\n"));
+					return FString::Join(TermLines, TEXT("\n\n"));
 				}), EType::Small, FSlateColor(Muted), true) ]
 		], FMargin(28.f, 24.f, 14.f, 24.f));
 	PaperScope.Reset();
