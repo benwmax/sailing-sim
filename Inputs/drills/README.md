@@ -60,6 +60,11 @@ events: {event id: plain-language detection}
 tips[]: {id, event, drills[], level, cooldown_s, once_per_session, asa_topic, text, class?}
 ```
 
+- HUD coaching (Dec 2026, `docs/hud-coaching/`): "one line on the water, the paragraph ashore". `head` is what is
+  happening (6 words or fewer) and `do` the one thing to do (14 words or fewer, a key token counts as one word); the tip
+  card shows those two. `text` is the why: it opens on the Why key (the game pauses, except in a race) and fills the
+  handbook. `validate.py` holds the lengths.
+
 - `class` is `keelboat` (shown only on a boat with a jib), `dinghy` (only on a boat with no jib) or absent (both). A
   keelboat tip that would fire on a dinghy has a dinghy twin, `<id>-dinghy`, on the same event. `validate.py` fails on
   an untagged tip, shown on a drill a dinghy sails, that names a jib, a crew, a keel, the J/22 or an engine.

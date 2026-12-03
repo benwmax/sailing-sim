@@ -1,0 +1,1686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<title>Rope Feel Preview</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+	:root {
+		--c-bg: #f2f0ea; --c-panel: #fbfaf7; --c-ink: #17232c; --c-muted: #5a6871; --c-line: #d8d3c7; --c-accent: #0b607c;
+		--c-accent-ink: #ffffff; --c-soft: #e7e3d8;
+		--c-stage: #dbe7ed; --c-grid: #bfd2dc; --c-hull: #f8f7f3; --c-deck: #e8e2d2; --c-trunk: #f3f0e7; --c-well: #cdc5b1;
+		--c-hatch: #b6ae9a; --c-spar: #8a939a; --c-sail: #ffffff; --c-edge: #69757e; --c-port: #c7332c; --c-stbd: #1c8749;
+		--c-fleck: #ffffff;
+		--f-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+		--f-body: "IBM Plex Sans", system-ui, sans-serif;
+		--f-mono: "IBM Plex Mono", ui-monospace, monospace;
+		color-scheme: light;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme="light"]) {
+			--c-bg: #0e161c; --c-panel: #151f27; --c-ink: #e7edf1; --c-muted: #94a4ae; --c-line: #293843; --c-accent: #62c4e0;
+			--c-accent-ink: #06222c; --c-soft: #1d2a34;
+			--c-stage: #0b2330; --c-grid: #16394b; --c-hull: #d8dcdf; --c-deck: #b7b4a6; --c-trunk: #cdcabe; --c-well: #8b8676;
+			--c-hatch: #757060; --c-spar: #99a4ac; --c-sail: #edf1f3; --c-edge: #3a4954; --c-port: #ff6f62; --c-stbd: #52d28c;
+			--c-fleck: #f4f6f7;
+			color-scheme: dark;
+		}
+	}
+	:root[data-theme="dark"] {
+		--c-bg: #0e161c; --c-panel: #151f27; --c-ink: #e7edf1; --c-muted: #94a4ae; --c-line: #293843; --c-accent: #62c4e0;
+		--c-accent-ink: #06222c; --c-soft: #1d2a34;
+		--c-stage: #0b2330; --c-grid: #16394b; --c-hull: #d8dcdf; --c-deck: #b7b4a6; --c-trunk: #cdcabe; --c-well: #8b8676;
+		--c-hatch: #757060; --c-spar: #99a4ac; --c-sail: #edf1f3; --c-edge: #3a4954; --c-port: #ff6f62; --c-stbd: #52d28c;
+		--c-fleck: #f4f6f7;
+		color-scheme: dark;
+	}
+
+	*, *::before, *::after { box-sizing: border-box; }
+	body { margin: 0; background: var(--c-bg); color: var(--c-ink); font: 400 15px/1.45 var(--f-body); -webkit-text-size-adjust: 100%; }
+	.wrap {
+		max-width: 1240px; margin: 0 auto;
+		padding: 22px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+	}
+	header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 14px; }
+	h1 { font: 600 30px/1.05 var(--f-display); letter-spacing: 0.01em; margin: 0; text-transform: uppercase; }
+	header p { margin: 0; color: var(--c-muted); max-width: 62ch; }
+	h2 { font: 600 15px/1.2 var(--f-display); letter-spacing: 0.09em; text-transform: uppercase; margin: 0 0 10px; color: var(--c-muted); }
+
+	.layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+	@media (max-width: 880px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+	.stage-box { position: relative; border: 1px solid var(--c-line); border-radius: 10px; overflow: hidden; background: var(--c-stage); }
+	#stage { display: block; width: 100%; height: min(62vh, 620px); min-height: 320px; touch-action: none; }
+	@media (max-width: 880px) { #stage { height: min(58vh, 460px); min-height: 300px; } }
+	.views, .zoom { position: absolute; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+	.views { left: 10px; right: 96px; }
+	.zoom { right: 10px; }
+	.chip {
+		font: 500 13px/1 var(--f-body); color: var(--c-ink); background: color-mix(in srgb, var(--c-panel) 86%, transparent);
+		border: 1px solid var(--c-line); border-radius: 999px; padding: 8px 12px; cursor: pointer; min-height: 32px;
+	}
+	.zoom .chip { width: 34px; padding: 8px 0; text-align: center; font-size: 16px; }
+	.chip:hover { border-color: var(--c-accent); }
+	.status { margin: 10px 2px 0; min-height: 1.45em; }
+	.status b { font-weight: 600; }
+
+	.actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; align-items: end; margin-top: 12px; }
+	@media (max-width: 620px) { .actions { grid-template-columns: minmax(0, 1fr); } }
+	.trim label { display: block; font-weight: 600; margin-bottom: 4px; }
+	.trim .ends { display: flex; justify-content: space-between; color: var(--c-muted); font-size: 13px; }
+	.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+	button { font: inherit; }
+	.btn {
+		font: 600 15px/1 var(--f-body); border-radius: 8px; padding: 12px 16px; min-height: 44px; cursor: pointer;
+		border: 1px solid var(--c-line); background: var(--c-panel); color: var(--c-ink);
+	}
+	.btn:hover { border-color: var(--c-accent); }
+	.btn.primary { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-accent-ink); }
+	.btn[aria-pressed="true"], .chip[aria-pressed="true"] { background: var(--c-ink); border-color: var(--c-ink); color: var(--c-bg); }
+	.btn.small { font-weight: 500; font-size: 14px; padding: 9px 12px; min-height: 38px; }
+	:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+
+	.readouts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin-top: 14px; background: var(--c-line); border: 1px solid var(--c-line); border-radius: 10px; overflow: hidden; }
+	@media (max-width: 620px) { .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .readouts > :last-child { grid-column: 1 / -1; } }
+	.ro { background: var(--c-panel); padding: 9px 12px; }
+	.ro dt { color: var(--c-muted); font-size: 12.5px; line-height: 1.25; }
+	.ro dd { margin: 3px 0 0; font: 500 16px/1.2 var(--f-mono); font-variant-numeric: tabular-nums; }
+	.ro dd[data-state="awake"]::before, .ro dd[data-state="asleep"]::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--dot); }
+	#ro-port { --dot: var(--c-port); } #ro-stbd { --dot: var(--c-stbd); }
+	.ro dd[data-state="asleep"] { color: var(--c-muted); }
+	dl { margin: 0; }
+
+	.panel { background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 10px; padding: 14px 14px 12px; }
+	.panel + .panel { margin-top: 14px; }
+	.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; margin-bottom: 12px; }
+	.row label { font-weight: 500; }
+	.row output { font: 500 13.5px/1 var(--f-mono); color: var(--c-muted); font-variant-numeric: tabular-nums; }
+	.row input[type="range"] { grid-column: 1 / -1; }
+	.row small { grid-column: 1 / -1; color: var(--c-muted); font-size: 12.5px; line-height: 1.3; }
+	input[type="range"] { width: 100%; margin: 6px 0 2px; accent-color: var(--c-accent); height: 22px; }
+	.checks { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 2px; }
+	.checks label { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; min-height: 32px; }
+	.checks input { width: 17px; height: 17px; accent-color: var(--c-accent); }
+	.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+	textarea {
+		width: 100%; min-height: 76px; resize: vertical; font: 400 12.5px/1.4 var(--f-mono); color: var(--c-ink);
+		background: var(--c-soft); border: 1px solid var(--c-line); border-radius: 8px; padding: 9px 10px;
+	}
+	.send { display: flex; gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+	.send span { color: var(--c-muted); font-size: 13px; }
+	.panel p { margin: 0 0 10px; color: var(--c-muted); font-size: 13.5px; }
+	footer { margin-top: 20px; color: var(--c-muted); font-size: 13.5px; max-width: 78ch; }
+	.key { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin: 0 4px 2px 0; }
+</style>
+
+<div class="wrap">
+	<header>
+		<h1>Rope feel preview</h1>
+		<p>Drag a rope to feel it. Trim, tack or let the jib fly, then move the sliders until the ropes move the way real ones do.</p>
+	</header>
+
+	<div class="layout">
+		<main>
+			<div class="stage-box">
+				<canvas id="stage" aria-label="A small keelboat's deck with its two jib sheets. Drag a rope to pull it, drag elsewhere to look around."></canvas>
+				<div class="views" role="group" aria-label="Views">
+					<button class="chip" data-view="quarter">Quarter</button>
+					<button class="chip" data-view="cockpit">Cockpit</button>
+					<button class="chip" data-view="above">Above</button>
+					<button class="chip" data-view="bow">Bow</button>
+				</div>
+				<div class="zoom" role="group" aria-label="Zoom">
+					<button class="chip" id="zoom-out" aria-label="Zoom out">&minus;</button>
+					<button class="chip" id="zoom-in" aria-label="Zoom in">+</button>
+				</div>
+			</div>
+			<p class="status" id="status" aria-live="polite"></p>
+
+			<div class="actions">
+				<div class="trim">
+					<label for="trim">Jib sheet</label>
+					<input type="range" id="trim" min="0" max="100" value="85">
+					<div class="ends"><span>Eased</span><span>Trimmed in</span></div>
+				</div>
+				<div class="buttons">
+					<button class="btn primary" id="tack">Tack</button>
+					<button class="btn" id="fly" aria-pressed="false">Let the jib fly</button>
+					<button class="btn" id="tidy">Tidy the ropes</button>
+				</div>
+			</div>
+
+			<dl class="readouts">
+				<div class="ro"><dt>Rope length off by</dt><dd id="ro-length">0.00%</dd></div>
+				<div class="ro"><dt>Fastest point</dt><dd id="ro-speed">0.0 m/s</dd></div>
+				<div class="ro"><dt>Cost a frame</dt><dd id="ro-cost">0.00 ms</dd></div>
+				<div class="ro"><dt>Port sheet</dt><dd id="ro-port" data-state="awake">awake</dd></div>
+				<div class="ro"><dt>Starboard sheet</dt><dd id="ro-stbd" data-state="awake">awake</dd></div>
+			</dl>
+
+			<footer>
+				<span class="key" style="background:var(--c-port)"></span>Port sheet
+				&nbsp; <span class="key" style="background:var(--c-stbd)"></span>Starboard sheet.
+				The boat here is a plain stand-in the size of a J/22 and the sail is only a sketch. The ropes are the real thing: this page
+				runs the same rope solver that is on the game's branch. A rope that has stopped moving goes to sleep and costs nothing.
+			</footer>
+		</main>
+
+		<aside>
+			<section class="panel">
+				<h2>Conditions</h2>
+				<div class="row">
+					<label for="wind">Wind</label><output id="wind-v" for="wind">14 kn</output>
+					<input type="range" id="wind" min="0" max="30" value="14">
+				</div>
+				<div class="row">
+					<label for="heel">Heel</label><output id="heel-v" for="heel">12°</output>
+					<input type="range" id="heel" min="0" max="30" value="12">
+				</div>
+				<div class="checks">
+					<label><input type="checkbox" id="chop"> Chop</label>
+					<label><input type="checkbox" id="slow"> Slow motion</label>
+					<label><input type="checkbox" id="labels" checked> Labels</label>
+					<button class="btn small" id="pause" aria-pressed="false">Pause</button>
+				</div>
+			</section>
+
+			<section class="panel">
+				<h2>Feel</h2>
+				<div class="presets" role="group" aria-label="Starting points">
+					<button class="chip" data-preset="built">As built</button>
+					<button class="chip" data-preset="lively">Livelier</button>
+					<button class="chip" data-preset="heavy">Heavier</button>
+				</div>
+				<div class="row">
+					<label for="f-swing">Swing dies away</label><output id="f-swing-v" for="f-swing"></output>
+					<input type="range" id="f-swing" min="0" max="150" value="25">
+					<small>Left: a hanging rope keeps swinging. Right: it stops soon.</small>
+				</div>
+				<div class="row">
+					<label for="f-wriggle">Wriggles die away</label><output id="f-wriggle-v" for="f-wriggle"></output>
+					<input type="range" id="f-wriggle" min="0" max="80" value="30">
+					<small>Left: whippy, like thin cord. Right: calm, like thick braid.</small>
+				</div>
+				<div class="row">
+					<label for="f-limp">Stiff or limp</label><output id="f-limp-v" for="f-limp"></output>
+					<input type="range" id="f-limp" min="0" max="100" value="50">
+					<small>Left: stiff new rope that holds a curve. Right: soft old rope.</small>
+				</div>
+				<div class="row">
+					<label for="f-grip">Grip on the deck</label><output id="f-grip-v" for="f-grip"></output>
+					<input type="range" id="f-grip" min="0" max="100" value="50">
+					<small>Left: slides like on ice. Right: stays where it lands.</small>
+				</div>
+				<div class="row">
+					<label for="f-settle">Settles on deck</label><output id="f-settle-v" for="f-settle"></output>
+					<input type="range" id="f-settle" min="0" max="30" value="8">
+					<small>How fast a rope lying on the boat stops creeping.</small>
+				</div>
+				<div class="row">
+					<label for="f-wind">Wind on the rope</label><output id="f-wind-v" for="f-wind"></output>
+					<input type="range" id="f-wind" min="0" max="100" value="30">
+					<small>How much the breeze pushes a loose rope about.</small>
+				</div>
+				<div class="row">
+					<label for="f-block">Friction in the block</label><output id="f-block-v" for="f-block"></output>
+					<input type="range" id="f-block" min="0" max="40" value="10">
+					<small>Left: rope runs freely through the lead block. Right: it drags.</small>
+				</div>
+			</section>
+
+			<section class="panel">
+				<h2>Send me your settings</h2>
+				<p>When the ropes feel right, copy this line and paste it into our thread.</p>
+				<textarea id="feel-text" readonly aria-label="Your rope feel settings"></textarea>
+				<div class="send">
+					<button class="btn small" id="copy">Copy</button>
+					<span id="copy-note" aria-live="polite"></span>
+				</div>
+			</section>
+		</aside>
+	</div>
+</div>
+
+<script>
+// The browser's copy of Source/SailingPhysics/Public/RopeSim.h: the same steps in the same order with the same
+// numbers, so what feels right here is what the game's solver does. Points are flat arrays (x, y, z, x, y, z ...).
+// A field is { dist(x, y, z) -> signed distance to the boat, normal(x, y, z, out) -> the way out }.
+// One thing here is not in the header: pin() holds a point where a hand has it (the page's grab).
+const RopeSim = (() => {
+	const HELD = 0, RUNNING = 1, FREE = 2;
+
+	function defaults() {
+		return {
+			StepSeconds: 1 / 240, MaxSteps: 12, Radius: 0.45, Damping: 0.25, BendDamping: 30.0, DragPerLength: 0.0011,
+			BendCompliance: 2e-3, StretchSoftness: 1e-4, LengthPasses: 3, LengthTolerance: 0.002, LengthAtRest: 0.02, LengthAccept: 0.5,
+			LengthTries: 3, LengthSweeps: 4, Friction: 0.5, ContactDamping: 8.0, FittingFriction: 0.01, FlowShare: 0.5,
+			TautBand: 0.005, HoldRate: 5.0, SleepSpeed: 1.5, SleepSeconds: 0.5, MaxSpeed: 4000.0, PushOutSpeed: 30.0,
+		};
+	}
+
+	function frame() {
+		return { Gravity: [0, 0, -981], Origin: [0, 0, 0], AngularVel: [0, 0, 0], AngularAccel: [0, 0, 0], Wind: [0, 0, 0] };
+	}
+
+	const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+	const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
+
+	// Count points evenly along a polyline (by its length). Line and Out are flat; Out is written from OutAt.
+	function resample(Line, N, Count, Out, OutAt) {
+		if (N === 0 || Count <= 0) return;
+		const segLen = (i) => len3(Line[3 * i + 3] - Line[3 * i], Line[3 * i + 4] - Line[3 * i + 1], Line[3 * i + 5] - Line[3 * i + 2]);
+		let Total = 0;
+		for (let I = 0; I + 1 < N; ++I) Total += segLen(I);
+		let Seg = 0, Before = 0;
+		for (let I = 0; I < Count; ++I) {
+			const Want = Count > 1 ? Total * I / (Count - 1) : 0;
+			let SegLen = Seg + 1 < N ? segLen(Seg) : 0;
+			while (Seg + 2 < N && Before + SegLen < Want) { Before += SegLen; ++Seg; SegLen = segLen(Seg); }
+			const T = SegLen > 1e-12 ? clamp((Want - Before) / SegLen, 0, 1) : 0;
+			const o = OutAt + 3 * I;
+			if (Seg + 1 < N) {
+				for (let c = 0; c < 3; ++c) Out[o + c] = Line[3 * Seg + c] + (Line[3 * Seg + 3 + c] - Line[3 * Seg + c]) * T;
+			} else {
+				for (let c = 0; c < 3; ++c) Out[o + c] = Line[3 * (N - 1) + c];
+			}
+		}
+		for (let c = 0; c < 3; ++c) Out[OutAt + 3 * (Count - 1) + c] = Line[3 * (N - 1) + c];
+	}
+
+	class Rope {
+		build(InFittings, InSpans, Down) {
+			Down = Down || [0, 0, -1];
+			this.Spans = InSpans.map((s) => ({ Segments: Math.max(s.Segments | 0, 1), Rest: s.Rest, End: s.End }));
+			const SC = this.Spans.length;
+			this.First = new Int32Array(SC + 1);
+			this.Mat = new Float64Array(SC + 1);
+			let MaxN = 1;
+			for (let S = 0; S < SC; ++S) {
+				this.First[S + 1] = this.First[S] + this.Spans[S].Segments;
+				this.Mat[S + 1] = this.Mat[S] + Math.max(this.Spans[S].Rest, 1e-6);
+				MaxN = Math.max(MaxN, this.Spans[S].Segments);
+			}
+			const Count = this.First[SC] + 1;
+			this.Count = Count;
+			this.P = new Float64Array(3 * Count);
+			this.Q = new Float64Array(3 * Count);
+			this.V = new Float64Array(3 * Count);
+			this.T = new Float64Array(3 * Count);
+			this.Touch = new Float64Array(3 * Count);
+			this.W = new Float64Array(Count).fill(1);
+			this.Hold = new Float64Array(SC);
+			this.HasTarget = new Uint8Array(SC);
+			this.Fit = new Float64Array(3 * (SC + 1));
+			for (let F = 0; F <= SC; ++F) {
+				const src = InFittings.length ? InFittings[Math.min(F, InFittings.length - 1)] : [0, 0, 0];
+				this.Fit.set(src, 3 * F);
+			}
+			this.SolveC = new Float64Array(MaxN);
+			this.SolveD = new Float64Array(MaxN);
+			this.Lam = new Float64Array(MaxN);
+			this.SegDir = new Float64Array(3 * MaxN);
+			this.TmpP = new Float64Array(3 * (MaxN + 1));
+			this.TmpV = new Float64Array(3 * (MaxN + 1));
+			const P = this.P, Fit = this.Fit;
+			for (let S = 0; S < SC; ++S) {
+				const A = this.First[S], N = this.Spans[S].Segments;
+				const RopeLen = this.Mat[S + 1] - this.Mat[S];
+				const bFree = this.Spans[S].End === FREE;
+				if (bFree) for (let c = 0; c < 3; ++c) Fit[3 * S + 3 + c] = Fit[3 * S + c] + Down[c] * RopeLen;
+				const cx = Fit[3 * S + 3] - Fit[3 * S], cy = Fit[3 * S + 4] - Fit[3 * S + 1], cz = Fit[3 * S + 5] - Fit[3 * S + 2];
+				for (let I = 0; I <= N; ++I) {
+					const u = I / N;
+					P[3 * (A + I)] = Fit[3 * S] + cx * u;
+					P[3 * (A + I) + 1] = Fit[3 * S + 1] + cy * u;
+					P[3 * (A + I) + 2] = Fit[3 * S + 2] + cz * u;
+				}
+				this.W[A] = 0;
+				this.W[A + N] = bFree ? 1 : 0;
+				if (!bFree && len3(cx, cy, cz) > 1e-9) this.sag(S, Down);
+			}
+			this.Q.set(P);
+			this.PrevFit = Float64Array.from(Fit);
+			this.FromFit = Float64Array.from(Fit);
+			this.Feeds = new Float64Array(SC + 1);
+			this.LastFrame = frame();
+			this.StepIndex = 0;
+			this.StepCount = 0;
+			this.InputTime = 0;
+			this.Ahead = 0;
+			this.Quiet = 0;
+			this.TopSpeed = 0;
+			this.Reseeds = 0;
+			this.bStarted = false;
+			this.bAsleep = false;
+			this.bWake = true;
+			this.PinAt = -1;
+			this.PinTo = [0, 0, 0];
+			this.PinPrev = [0, 0, 0];
+			this.PinFrom = [0, 0, 0];
+		}
+
+		numSpans() { return this.Spans.length; }
+		rest(S) { return this.Mat[S + 1] - this.Mat[S]; }
+		materialAt(Point) {
+			for (let S = 0; S < this.numSpans(); ++S) {
+				if (Point <= this.First[S + 1]) return this.Mat[S] + (this.Mat[S + 1] - this.Mat[S]) * (Point - this.First[S]) / this.Spans[S].Segments;
+			}
+			return this.Mat[this.Mat.length - 1];
+		}
+		length(S) {
+			const P = this.P;
+			let L = 0;
+			for (let I = this.First[S]; I < this.First[S + 1]; ++I) L += len3(P[3 * I + 3] - P[3 * I], P[3 * I + 4] - P[3 * I + 1], P[3 * I + 5] - P[3 * I + 2]);
+			return L;
+		}
+		spanOf(Point) {
+			for (let S = 0; S < this.numSpans(); ++S) if (Point <= this.First[S + 1]) return S;
+			return this.numSpans() - 1;
+		}
+
+		setFitting(F, x, y, z) {
+			const Fit = this.Fit;
+			if (len3(x - Fit[3 * F], y - Fit[3 * F + 1], z - Fit[3 * F + 2]) > 1e-9) this.bWake = true;
+			Fit[3 * F] = x; Fit[3 * F + 1] = y; Fit[3 * F + 2] = z;
+		}
+
+		setTarget(S, Line, InHold) {
+			const H = clamp(InHold, 0, 1);
+			if (H > 0 || this.Hold[S] > 0) this.bWake = true;
+			this.Hold[S] = H;
+			this.HasTarget[S] = Line.length >= 6 ? 1 : 0;
+			if (this.HasTarget[S]) resample(Line, Line.length / 3, this.Spans[S].Segments + 1, this.T, 3 * this.First[S]);
+		}
+
+		// Pass Amount of rope through fitting F toward the rope's end, over the next advance's steps.
+		feed(F, Amount) {
+			if (F <= 0 || F >= this.numSpans() || Amount === 0) return;
+			this.Feeds[F] -= Amount;
+			this.bWake = true;
+		}
+
+		// Lay a span along a path now (flat array), no velocity.
+		seed(S, Line) {
+			if (Line.length < 6) return;
+			const A = this.First[S], N = this.Spans[S].Segments, P = this.P;
+			resample(Line, Line.length / 3, N + 1, P, 3 * A);
+			for (let k = 3 * A; k < 3 * (A + N + 1); ++k) { this.Q[k] = P[k]; this.V[k] = 0; }
+			for (let c = 0; c < 3; ++c) { this.Fit[3 * S + c] = P[3 * A + c]; this.PrevFit[3 * S + c] = P[3 * A + c]; }
+			if (this.Spans[S].End !== FREE) {
+				for (let c = 0; c < 3; ++c) { this.Fit[3 * S + 3 + c] = P[3 * (A + N) + c]; this.PrevFit[3 * S + 3 + c] = P[3 * (A + N) + c]; }
+			}
+			this.bWake = true;
+		}
+
+		sag(S, Down) {
+			Down = Down || [0, 0, -1];
+			const A = this.First[S], N = this.Spans[S].Segments, P = this.P;
+			const RopeLen = this.Mat[S + 1] - this.Mat[S], Lies = this.length(S);
+			if (N < 2 || Lies <= 1e-9 || Lies >= RopeLen * 0.99) return;
+			const Base = P.slice(3 * A, 3 * (A + N + 1));
+			const lengthAt = (Depth) => {
+				for (let I = 0; I <= N; ++I) {
+					const U = I / N, D = Depth * 4 * U * (1 - U);
+					for (let c = 0; c < 3; ++c) P[3 * (A + I) + c] = Base[3 * I + c] + Down[c] * D;
+				}
+				return this.length(S);
+			};
+			let Lo = 0, Hi = 0;
+			for (let Try = 0; Try < 64 && lengthAt(Hi) < RopeLen; ++Try) { Lo = Hi; Hi += RopeLen / 64; }
+			for (let Try = 0; Try < 30; ++Try) {
+				const Depth = 0.5 * (Lo + Hi);
+				if (lengthAt(Depth) < RopeLen) Lo = Depth; else Hi = Depth;
+			}
+			lengthAt(Hi);
+			const Curve = P.slice(3 * A, 3 * (A + N + 1));
+			resample(Curve, N + 1, N + 1, P, 3 * A);
+			for (let k = 3 * A; k < 3 * (A + N + 1); ++k) { this.Q[k] = P[k]; this.V[k] = 0; }
+			this.bWake = true;
+		}
+
+		clear(S, Field, Radius) {
+			const P = this.P, Nrm = [0, 0, 0];
+			for (let I = this.First[S] + 1; I <= this.First[S + 1]; ++I) {
+				if (this.W[I] === 0) continue;
+				for (let Try = 0; Try < 8; ++Try) {
+					const In = Radius - Field.dist(P[3 * I], P[3 * I + 1], P[3 * I + 2]);
+					if (In <= 0) break;
+					Field.normal(P[3 * I], P[3 * I + 1], P[3 * I + 2], Nrm);
+					for (let c = 0; c < 3; ++c) P[3 * I + c] += Nrm[c] * (In + 1e-6);
+				}
+				for (let c = 0; c < 3; ++c) this.Q[3 * I + c] = P[3 * I + c];
+			}
+			this.bWake = true;
+		}
+
+		// The page's grab: hold a point where a hand has it. unpin() lets it go with the speed it had.
+		pin(Point, x, y, z) {
+			if (this.PinAt !== Point) {
+				this.unpin();
+				if (this.W[Point] === 0) return;
+				this.PinAt = Point;
+				this.W[Point] = 0;
+				for (let c = 0; c < 3; ++c) this.PinPrev[c] = this.P[3 * Point + c];
+			}
+			this.PinTo[0] = x; this.PinTo[1] = y; this.PinTo[2] = z;
+			this.bWake = true;
+		}
+		unpin() {
+			if (this.PinAt < 0) return;
+			this.W[this.PinAt] = 1;
+			this.PinAt = -1;
+			this.bWake = true;
+		}
+
+		advance(Time, Set, Frame, Field) {
+			const H = Set.StepSeconds;
+			const Due = Math.floor(Time / H + 1e-9);
+			if (!this.bStarted || Due < this.StepIndex) {
+				this.bStarted = true;
+				this.StepIndex = Due;
+				this.placeFittings(1);
+				this.PrevFit.set(this.Fit);
+				this.copyFrame(Frame, this.LastFrame);
+				this.InputTime = Time;
+				this.Ahead = 0;
+				return 0;
+			}
+			const Steps = Due - this.StepIndex;
+			if (Steps <= 0) return 0;
+			if (this.frameChanged(Frame)) this.bWake = true;
+			if (this.bAsleep && !this.bWake) {
+				this.StepIndex = Due;
+				this.InputTime = Time;
+				return 0;
+			}
+			if (this.bAsleep || this.bWake) this.Quiet = 0;
+			this.bAsleep = false;
+			this.bWake = false;
+			const Count = Math.min(Steps, Math.max(Set.MaxSteps, 1));
+			const SC = this.numSpans();
+			const Gap = Time - this.InputTime;
+			const From = { Gravity: this.LastFrame.Gravity.slice(), AngularVel: this.LastFrame.AngularVel.slice(), AngularAccel: this.LastFrame.AngularAccel.slice(), Wind: this.LastFrame.Wind.slice() };
+			this.FromFit.set(this.PrevFit);
+			for (let c = 0; c < 3; ++c) this.PinFrom[c] = this.PinPrev[c];
+			const LF = this.LastFrame;
+			let Done = 0;
+			for (let K = 1; K <= Count; ++K) {
+				const StepTime = (Due - Count + K) * H;
+				const U = Gap > 1e-12 ? clamp((StepTime - this.InputTime) / Gap, 0, 1) : 1;
+				for (let k = 0; k < 3 * (SC + 1); ++k) this.PrevFit[k] = this.FromFit[k] + (this.Fit[k] - this.FromFit[k]) * U;
+				this.placeFittings(0);
+				if (this.PinAt >= 0) {
+					for (let c = 0; c < 3; ++c) {
+						this.PinPrev[c] = this.PinFrom[c] + (this.PinTo[c] - this.PinFrom[c]) * U;
+						this.P[3 * this.PinAt + c] = this.PinPrev[c];
+					}
+				}
+				for (let F = 1; F < SC; ++F) {
+					if (this.Feeds[F] !== 0) this.moveMaterial(F, this.Feeds[F] * (U - Done));
+				}
+				Done = U;
+				for (let c = 0; c < 3; ++c) {
+					LF.Gravity[c] = From.Gravity[c] + (Frame.Gravity[c] - From.Gravity[c]) * U;
+					LF.Origin[c] = Frame.Origin[c];
+					LF.AngularVel[c] = From.AngularVel[c] + (Frame.AngularVel[c] - From.AngularVel[c]) * U;
+					LF.AngularAccel[c] = From.AngularAccel[c] + (Frame.AngularAccel[c] - From.AngularAccel[c]) * U;
+					LF.Wind[c] = From.Wind[c] + (Frame.Wind[c] - From.Wind[c]) * U;
+				}
+				this.stepOnce(Set, LF, Field);
+			}
+			for (let F = 0; F <= SC; ++F) this.Feeds[F] *= 1 - Done;
+			this.StepIndex = Due;
+			this.InputTime = Due * H;
+			this.Ahead = this.bAsleep ? 0 : Math.max(0, Time - this.InputTime);
+			if (!this.sound()) this.reseed();
+			return Count;
+		}
+
+		// The rope as it should be drawn at the time last given to advance.
+		draw(Out) {
+			const P = this.P, V = this.V, A = this.Ahead;
+			for (let k = 0; k < 3 * this.Count; ++k) Out[k] = P[k] + V[k] * A;
+		}
+
+		reseed() {
+			++this.Reseeds;
+			const P = this.P, Fit = this.Fit;
+			for (let S = 0; S < this.numSpans(); ++S) {
+				const A = this.First[S], N = this.Spans[S].Segments;
+				if (this.HasTarget[S]) {
+					for (let k = 3 * A; k < 3 * (A + N + 1); ++k) P[k] = this.T[k];
+				} else {
+					const bFree = this.Spans[S].End === FREE;
+					const B = bFree ? [Fit[3 * S], Fit[3 * S + 1], Fit[3 * S + 2] - this.rest(S)] : [Fit[3 * S + 3], Fit[3 * S + 4], Fit[3 * S + 5]];
+					for (let I = 0; I <= N; ++I) {
+						for (let c = 0; c < 3; ++c) P[3 * (A + I) + c] = Fit[3 * S + c] + (B[c] - Fit[3 * S + c]) * I / N;
+					}
+				}
+			}
+			this.Q.set(P);
+			this.V.fill(0);
+			this.bWake = true;
+			this.bAsleep = false;
+			this.Quiet = 0;
+		}
+
+		copyFrame(From, To) {
+			for (let c = 0; c < 3; ++c) {
+				To.Gravity[c] = From.Gravity[c]; To.Origin[c] = From.Origin[c]; To.AngularVel[c] = From.AngularVel[c];
+				To.AngularAccel[c] = From.AngularAccel[c]; To.Wind[c] = From.Wind[c];
+			}
+		}
+
+		placeFittings(Alpha) {
+			const P = this.P, SC = this.numSpans();
+			for (let S = 0; S < SC; ++S) {
+				const A = this.First[S];
+				for (let c = 0; c < 3; ++c) P[3 * A + c] = this.PrevFit[3 * S + c] + (this.Fit[3 * S + c] - this.PrevFit[3 * S + c]) * Alpha;
+				if (S + 1 === SC && this.Spans[S].End !== FREE) {
+					const B = this.First[S + 1];
+					for (let c = 0; c < 3; ++c) P[3 * B + c] = this.PrevFit[3 * S + 3 + c] + (this.Fit[3 * S + 3 + c] - this.PrevFit[3 * S + 3 + c]) * Alpha;
+				}
+			}
+		}
+
+		frameChanged(F) {
+			const L = this.LastFrame;
+			const d = (a, b) => len3(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+			const G = Math.max(len3(L.Gravity[0], L.Gravity[1], L.Gravity[2]), 1e-9);
+			return d(F.Gravity, L.Gravity) > 0.002 * G
+				|| d(F.Wind, L.Wind) > 1 + 0.02 * len3(L.Wind[0], L.Wind[1], L.Wind[2])
+				|| d(F.AngularVel, L.AngularVel) > 1e-3
+				|| d(F.AngularAccel, L.AngularAccel) > 1e-2;
+		}
+
+		sound() {
+			const P = this.P, V = this.V;
+			const Reach = (this.Mat[this.Mat.length - 1] - this.Mat[0]) * 1.5 + 100;
+			for (let S = 0; S < this.numSpans(); ++S) {
+				const A = this.First[S];
+				for (let I = A; I <= this.First[S + 1]; ++I) {
+					for (let c = 0; c < 3; ++c) if (!Number.isFinite(P[3 * I + c]) || !Number.isFinite(V[3 * I + c])) return false;
+					if (len3(P[3 * I] - P[3 * A], P[3 * I + 1] - P[3 * A + 1], P[3 * I + 2] - P[3 * A + 2]) > Reach) return false;
+				}
+			}
+			return true;
+		}
+
+		minRest(S) { return 0.25 * this.Spans[S].Segments; }
+
+		moveMaterial(F, D) {
+			const Mat = this.Mat;
+			const Lo = Mat[F - 1] + Math.min(this.minRest(F - 1), 0.5 * (Mat[F] - Mat[F - 1]));
+			const Hi = Mat[F + 1] - Math.min(this.minRest(F), 0.5 * (Mat[F + 1] - Mat[F]));
+			const New = clamp(Mat[F] + D, Math.min(Lo, Mat[F]), Math.max(Hi, Mat[F]));
+			if (New === Mat[F]) return;
+			const Old = Mat[F];
+			this.respace(F - 1, Mat[F - 1], Old, Mat[F - 1], New);
+			this.respace(F, Old, Mat[F + 1], New, Mat[F + 1]);
+			Mat[F] = New;
+		}
+
+		respace(S, OldA, OldB, NewA, NewB) {
+			const A = this.First[S], N = this.Spans[S].Segments, P = this.P, V = this.V, TP = this.TmpP, TV = this.TmpV;
+			if (N < 2 || OldB - OldA < 1e-9) return;
+			for (let I = 1; I < N; ++I) {
+				if (this.W[A + I] === 0) { for (let c = 0; c < 3; ++c) { TP[3 * I + c] = P[3 * (A + I) + c]; TV[3 * I + c] = V[3 * (A + I) + c]; } continue; }
+				const M = NewA + (NewB - NewA) * I / N;
+				const U = clamp((M - OldA) / (OldB - OldA), 0, 1) * N;
+				const K = Math.min(Math.floor(U), N - 1), f = U - K;
+				for (let c = 0; c < 3; ++c) {
+					TP[3 * I + c] = P[3 * (A + K) + c] + (P[3 * (A + K + 1) + c] - P[3 * (A + K) + c]) * f;
+					TV[3 * I + c] = V[3 * (A + K) + c] + (V[3 * (A + K + 1) + c] - V[3 * (A + K) + c]) * f;
+				}
+			}
+			for (let I = 1; I < N; ++I) for (let c = 0; c < 3; ++c) { P[3 * (A + I) + c] = TP[3 * I + c]; V[3 * (A + I) + c] = TV[3 * I + c]; }
+		}
+
+		worstLengthError(S, Seg) {
+			const P = this.P;
+			let Worst = 0;
+			for (let I = this.First[S]; I < this.First[S + 1]; ++I) {
+				const e = Math.abs(len3(P[3 * I + 3] - P[3 * I], P[3 * I + 4] - P[3 * I + 1], P[3 * I + 5] - P[3 * I + 2]) - Seg);
+				if (e > Worst) Worst = e;
+			}
+			return Worst;
+		}
+
+		solveLength(S, Set, bFromEnd) {
+			const A = this.First[S], N = this.Spans[S].Segments, P = this.P, W = this.W;
+			let Seg = (this.Mat[S + 1] - this.Mat[S]) / N;
+			const C = this.SolveC, Dd = this.SolveD, Lam = this.Lam, Dir = this.SegDir, TP = this.TmpP, TV = this.TmpV;
+			// Pulled bar tight (its fittings as far apart as it is long, or further): it is the straight line between them.
+			// Coming up to that, within TautBand, it is solved as a rope a little shorter than it is, so it draws straight
+			// smoothly, and is the line itself for the last tenth of the band. (The page's grab is the one case with a held
+			// point inside a span: left alone.)
+			const a0 = 3 * A, b0 = 3 * (A + N);
+			const bFarHeld = W[A + N] === 0;
+			if (bFarHeld && N >= 2 && !(this.PinAt > A && this.PinAt < A + N)) {
+				const Chord = len3(P[b0] - P[a0], P[b0 + 1] - P[a0 + 1], P[b0 + 2] - P[a0 + 2]);
+				const Slack = 1 - Chord / (Seg * N);
+				if (Slack <= 0.1 * Set.TautBand) {
+					for (let I = 1; I < N; ++I) for (let c = 0; c < 3; ++c) P[3 * (A + I) + c] = P[a0 + c] + (P[b0 + c] - P[a0 + c]) * I / N;
+					return;
+				}
+				if (Slack < Set.TautBand) Seg += (Chord / N - Seg) * (1 - Slack / Set.TautBand);
+			}
+			let Sweeps = 1;
+			let Worst = this.worstLengthError(S, Seg);
+			// The first step is always taken, and a rope inside the tolerance takes two whole steps (see RopeSim.h).
+			const bSmall = Worst <= Math.max(Set.LengthTolerance * Seg, Set.LengthAtRest);
+			for (let Pass = 0; Pass < Set.LengthPasses && (Pass === 0 || (bSmall ? Pass < 2 : Worst > Set.LengthTolerance * Seg)); ++Pass) {
+				for (let J = 0; J < N; ++J) {
+					const i = 3 * (A + J);
+					const dx = P[i + 3] - P[i], dy = P[i + 4] - P[i + 1], dz = P[i + 5] - P[i + 2];
+					const L = len3(dx, dy, dz);
+					if (L > 1e-9) { Dir[3 * J] = dx / L; Dir[3 * J + 1] = dy / L; Dir[3 * J + 2] = dz / L; }
+					else if (J > 0) { Dir[3 * J] = Dir[3 * J - 3]; Dir[3 * J + 1] = Dir[3 * J - 2]; Dir[3 * J + 2] = Dir[3 * J - 1]; }
+					else { Dir[0] = 0; Dir[1] = 0; Dir[2] = -1; }
+					Lam[J] = Seg - L;
+				}
+				let PrevUpper = 0;
+				for (let J = 0; J < N; ++J) {
+					const dotPrev = J > 0 ? Dir[3 * J - 3] * Dir[3 * J] + Dir[3 * J - 2] * Dir[3 * J + 1] + Dir[3 * J - 1] * Dir[3 * J + 2] : 0;
+					const dotNext = J + 1 < N ? Dir[3 * J] * Dir[3 * J + 3] + Dir[3 * J + 1] * Dir[3 * J + 4] + Dir[3 * J + 2] * Dir[3 * J + 5] : 0;
+					const Lower = J > 0 ? -W[A + J] * dotPrev : 0;
+					const Upper = J + 1 < N ? -W[A + J + 1] * dotNext : 0;
+					const Diag = W[A + J] + W[A + J + 1] + Set.StretchSoftness - Lower * PrevUpper;
+					C[J] = Upper / Diag;
+					Dd[J] = (Lam[J] - Lower * (J > 0 ? Dd[J - 1] : 0)) / Diag;
+					PrevUpper = C[J];
+				}
+				Lam[N - 1] = Dd[N - 1];
+				for (let J = N - 2; J >= 0; --J) Lam[J] = Dd[J] - C[J] * Lam[J + 1];
+				for (let I = 0; I <= N; ++I) {
+					let mx = 0, my = 0, mz = 0;
+					if (I > 0) { const l = Lam[I - 1]; mx += Dir[3 * I - 3] * l; my += Dir[3 * I - 2] * l; mz += Dir[3 * I - 1] * l; }
+					if (I < N) { const l = Lam[I]; mx -= Dir[3 * I] * l; my -= Dir[3 * I + 1] * l; mz -= Dir[3 * I + 2] * l; }
+					const w = W[A + I];
+					TP[3 * I] = P[3 * (A + I)]; TP[3 * I + 1] = P[3 * (A + I) + 1]; TP[3 * I + 2] = P[3 * (A + I) + 2];
+					TV[3 * I] = mx * w; TV[3 * I + 1] = my * w; TV[3 * I + 2] = mz * w;
+				}
+				if (bSmall) {
+					for (let k = 0; k < 3 * (N + 1); ++k) P[3 * A + k] = TP[k] + TV[k];
+					continue;
+				}
+				let Take = 1, Best = Worst, BestTake = 0;
+				for (let Try = 0; Try < Set.LengthTries; ++Try, Take *= 0.5) {
+					for (let k = 0; k < 3 * (N + 1); ++k) P[3 * A + k] = TP[k] + TV[k] * Take;
+					const Now = this.worstLengthError(S, Seg);
+					if (Now < Best) { Best = Now; BestTake = Take; }
+					if (Now <= Set.LengthAccept * Worst) break;
+				}
+				for (let k = 0; k < 3 * (N + 1); ++k) P[3 * A + k] = TP[k] + TV[k] * BestTake;
+				if (Best > Set.LengthAccept * Worst) Sweeps = Set.LengthSweeps;
+				if (BestTake === 0) break;
+				Worst = Best;
+			}
+			for (let Sweep = 0; Sweep < Sweeps; ++Sweep) {
+				const bBack = bFromEnd !== ((Sweep & 1) !== 0);
+				for (let K = 0; K < N; ++K) {
+					const J = bBack ? N - 1 - K : K;
+					const Sum = W[A + J] + W[A + J + 1];
+					const i = 3 * (A + J);
+					const dx = P[i + 3] - P[i], dy = P[i + 4] - P[i + 1], dz = P[i + 5] - P[i + 2];
+					const L = len3(dx, dy, dz);
+					if (Sum === 0 || L < 1e-9) continue;
+					const f = (L - Seg) / (L * Sum), wa = W[A + J] * f, wb = W[A + J + 1] * f;
+					P[i] += dx * wa; P[i + 1] += dy * wa; P[i + 2] += dz * wa;
+					P[i + 3] -= dx * wb; P[i + 4] -= dy * wb; P[i + 5] -= dz * wb;
+				}
+			}
+			const a = a0, b = b0;
+			for (let I = 1; I <= N; ++I) {
+				if (W[A + I] === 0) continue;
+				const i = 3 * (A + I);
+				const ax = P[i] - P[a], ay = P[i + 1] - P[a + 1], az = P[i + 2] - P[a + 2];
+				const DistA = len3(ax, ay, az), MostA = Seg * I;
+				if (DistA > MostA) { const s = MostA / DistA; P[i] = P[a] + ax * s; P[i + 1] = P[a + 1] + ay * s; P[i + 2] = P[a + 2] + az * s; }
+				if (!bFarHeld) continue;
+				const fx = P[i] - P[b], fy = P[i + 1] - P[b + 1], fz = P[i + 2] - P[b + 2];
+				const DistB = len3(fx, fy, fz), MostB = Seg * (N - I);
+				if (DistB <= MostB) continue;
+				{ const s = MostB / DistB; P[i] = P[b] + fx * s; P[i + 1] = P[b + 1] + fy * s; P[i + 2] = P[b + 2] + fz * s; }
+				if (len3(P[i] - P[a], P[i + 1] - P[a + 1], P[i + 2] - P[a + 2]) <= MostA * (1 + 1e-12)) continue;
+				// Too far from both: the nearest place that is not is on the circle where the two limits meet.
+				const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+				const Chord2 = ux * ux + uy * uy + uz * uz;
+				if (Chord2 < 1e-18) continue;
+				const Along = clamp((MostA * MostA - MostB * MostB + Chord2) / (2 * Chord2), 0, 1);
+				const t = (ax * ux + ay * uy + az * uz) / Chord2;
+				const ox = ax - ux * t, oy = ay - uy * t, oz = az - uz * t;
+				const OffNow = len3(ox, oy, oz), Off2 = MostA * MostA - Along * Along * Chord2;
+				P[i] = P[a] + ux * Along; P[i + 1] = P[a + 1] + uy * Along; P[i + 2] = P[a + 2] + uz * Along;
+				if (Off2 > 0 && OffNow > 1e-12) { const k = Math.sqrt(Off2) / OffNow; P[i] += ox * k; P[i + 1] += oy * k; P[i + 2] += oz * k; }
+			}
+		}
+
+		stepOnce(Set, Frame, Field) {
+			const H = Set.StepSeconds, Count = this.Count;
+			const P = this.P, Q = this.Q, V = this.V, W = this.W, Touch = this.Touch;
+			const Keep = Math.max(0, 1 - Set.Damping * H);
+			const G = Frame.Gravity, O = Frame.Origin, Om = Frame.AngularVel, Al = Frame.AngularAccel, Wd = Frame.Wind;
+			for (let I = 0; I < Count; ++I) {
+				if (W[I] === 0) continue;
+				const i = 3 * I;
+				Q[i] = P[i]; Q[i + 1] = P[i + 1]; Q[i + 2] = P[i + 2];
+				const rx = P[i] - O[0], ry = P[i + 1] - O[1], rz = P[i + 2] - O[2];
+				// omega x r
+				const ox = Om[1] * rz - Om[2] * ry, oy = Om[2] * rx - Om[0] * rz, oz = Om[0] * ry - Om[1] * rx;
+				let ax = G[0] - (Al[1] * rz - Al[2] * ry) - (Om[1] * oz - Om[2] * oy) - 2 * (Om[1] * V[i + 2] - Om[2] * V[i + 1]);
+				let ay = G[1] - (Al[2] * rx - Al[0] * rz) - (Om[2] * ox - Om[0] * oz) - 2 * (Om[2] * V[i] - Om[0] * V[i + 2]);
+				let az = G[2] - (Al[0] * ry - Al[1] * rx) - (Om[0] * oy - Om[1] * ox) - 2 * (Om[0] * V[i + 1] - Om[1] * V[i]);
+				const ux = Wd[0] - V[i], uy = Wd[1] - V[i + 1], uz = Wd[2] - V[i + 2];
+				const drag = Set.DragPerLength * len3(ux, uy, uz);
+				ax += ux * drag; ay += uy * drag; az += uz * drag;
+				V[i] = (V[i] + ax * H) * Keep; V[i + 1] = (V[i + 1] + ay * H) * Keep; V[i + 2] = (V[i + 2] + az * H) * Keep;
+				const Speed = len3(V[i], V[i + 1], V[i + 2]);
+				if (Speed > Set.MaxSpeed) { const s = Set.MaxSpeed / Speed; V[i] *= s; V[i + 1] *= s; V[i + 2] *= s; }
+				P[i] += V[i] * H; P[i + 1] += V[i + 1] * H; P[i + 2] += V[i + 2] * H;
+			}
+
+			++this.StepCount;
+			const BendSoft = Set.BendCompliance / (H * H);
+			const SC = this.numSpans();
+			for (let S = 0; S < SC; ++S) {
+				this.solveLength(S, Set, (this.StepCount & 1) !== 0);
+				const A = this.First[S], N = this.Spans[S].Segments;
+				const Two = 2 * (this.Mat[S + 1] - this.Mat[S]) / N;
+				for (let I = A; I + 2 <= A + N; ++I) {
+					const Sum = W[I] + W[I + 2];
+					const i = 3 * I;
+					const dx = P[i + 6] - P[i], dy = P[i + 7] - P[i + 1], dz = P[i + 8] - P[i + 2];
+					const L = len3(dx, dy, dz);
+					if (Sum === 0 || L >= Two) continue;
+					if (L < 1e-6 * Two) {
+						const Turn = 2.399963229728653 * I;
+						const f = -Two / (Sum + BendSoft), ex = Math.cos(Turn) * f, ey = Math.sin(Turn) * f;
+						P[i] += ex * W[I]; P[i + 1] += ey * W[I];
+						P[i + 6] -= ex * W[I + 2]; P[i + 7] -= ey * W[I + 2];
+						continue;
+					}
+					const f = (L - Two) / ((Sum + BendSoft) * L), wa = W[I] * f, wb = W[I + 2] * f;
+					P[i] += dx * wa; P[i + 1] += dy * wa; P[i + 2] += dz * wa;
+					P[i + 6] -= dx * wb; P[i + 7] -= dy * wb; P[i + 8] -= dz * wb;
+				}
+			}
+
+			Touch.fill(0);
+			const Nrm = [0, 0, 0];
+			for (let I = 0; I < Count; ++I) {
+				const i = 3 * I;
+				if (W[I] !== 0) {
+					const In = Set.Radius - Field.dist(P[i], P[i + 1], P[i + 2]);
+					if (In > 0) {
+						Field.normal(P[i], P[i + 1], P[i + 2], Nrm);
+						P[i] += Nrm[0] * In; P[i + 1] += Nrm[1] * In; P[i + 2] += Nrm[2] * In;
+						Touch[i] = Nrm[0]; Touch[i + 1] = Nrm[1]; Touch[i + 2] = Nrm[2];
+						const mx = P[i] - Q[i], my = P[i + 1] - Q[i + 1], mz = P[i + 2] - Q[i + 2];
+						const md = mx * Nrm[0] + my * Nrm[1] + mz * Nrm[2];
+						const sx = mx - Nrm[0] * md, sy = my - Nrm[1] * md, sz = mz - Nrm[2] * md;
+						const Slip = len3(sx, sy, sz);
+						if (Slip > 1e-12) {
+							const k = Math.min(1, Set.Friction * In / Slip);
+							P[i] -= sx * k; P[i + 1] -= sy * k; P[i + 2] -= sz * k;
+						}
+					}
+				}
+				if (I + 1 < Count && W[I] + W[I + 1] > 0) {
+					const mx = (P[i] + P[i + 3]) * 0.5, my = (P[i + 1] + P[i + 4]) * 0.5, mz = (P[i + 2] + P[i + 5]) * 0.5;
+					const In = Set.Radius - Field.dist(mx, my, mz);
+					if (In > 0) {
+						Field.normal(mx, my, mz, Nrm);
+						const Each = 2 * In / (W[I] + W[I + 1]), ea = Each * W[I], eb = Each * W[I + 1];
+						P[i] += Nrm[0] * ea; P[i + 1] += Nrm[1] * ea; P[i + 2] += Nrm[2] * ea;
+						P[i + 3] += Nrm[0] * eb; P[i + 4] += Nrm[1] * eb; P[i + 5] += Nrm[2] * eb;
+						Touch[i] = Nrm[0]; Touch[i + 1] = Nrm[1]; Touch[i + 2] = Nrm[2];
+						Touch[i + 3] = Nrm[0]; Touch[i + 4] = Nrm[1]; Touch[i + 5] = Nrm[2];
+					}
+				}
+			}
+
+			for (let S = 0; S < SC; ++S) {
+				if (this.Hold[S] <= 0 || !this.HasTarget[S]) continue;
+				const Pull = this.Hold[S] >= 1 ? 1 : 1 - Math.exp(-H * Set.HoldRate * this.Hold[S] / (1 - this.Hold[S]));
+				for (let I = this.First[S]; I <= this.First[S + 1]; ++I) {
+					if (W[I] !== 0) for (let c = 0; c < 3; ++c) P[3 * I + c] += (this.T[3 * I + c] - P[3 * I + c]) * Pull;
+				}
+			}
+
+			let TopSpeed = 0;
+			const Lying = Math.max(0, 1 - Set.ContactDamping * H);
+			for (let I = 0; I < Count; ++I) {
+				const i = 3 * I;
+				V[i] = (P[i] - Q[i]) / H; V[i + 1] = (P[i + 1] - Q[i + 1]) / H; V[i + 2] = (P[i + 2] - Q[i + 2]) / H;
+				if (W[I] === 0) { Q[i] = P[i]; Q[i + 1] = P[i + 1]; Q[i + 2] = P[i + 2]; continue; }
+				const tx = Touch[i], ty = Touch[i + 1], tz = Touch[i + 2];
+				const Out = V[i] * tx + V[i + 1] * ty + V[i + 2] * tz;
+				if (Out > Set.PushOutSpeed) { const k = Out - Set.PushOutSpeed; V[i] -= tx * k; V[i + 1] -= ty * k; V[i + 2] -= tz * k; }
+				if (tx !== 0 || ty !== 0 || tz !== 0) { V[i] *= Lying; V[i + 1] *= Lying; V[i + 2] *= Lying; }
+				const Speed = len3(V[i], V[i + 1], V[i + 2]);
+				if (Speed > Set.MaxSpeed) { const s = Set.MaxSpeed / Speed; V[i] *= s; V[i + 1] *= s; V[i + 2] *= s; }
+				TopSpeed = Math.max(TopSpeed, Math.min(Speed, Set.MaxSpeed));
+			}
+
+			const Share = Math.min(0.5, Set.BendDamping * H);
+			if (Share > 0) {
+				for (let S = 0; S < SC; ++S) {
+					const A = this.First[S], N = this.Spans[S].Segments;
+					let bx = V[3 * A], by = V[3 * A + 1], bz = V[3 * A + 2];
+					for (let I = A + 1; I < A + N; ++I) {
+						const i = 3 * I;
+						const mx = V[i], my = V[i + 1], mz = V[i + 2];
+						if (W[I] !== 0) {
+							V[i] += ((bx + V[i + 3]) * 0.5 - mx) * Share;
+							V[i + 1] += ((by + V[i + 4]) * 0.5 - my) * Share;
+							V[i + 2] += ((bz + V[i + 5]) * 0.5 - mz) * Share;
+						}
+						bx = mx; by = my; bz = mz;
+					}
+				}
+				TopSpeed = 0;
+				for (let I = 0; I < Count; ++I) { if (W[I] !== 0) TopSpeed = Math.max(TopSpeed, len3(V[3 * I], V[3 * I + 1], V[3 * I + 2])); }
+			}
+			this.TopSpeed = TopSpeed;
+
+			for (let F = 1; F < SC; ++F) {
+				if (this.Spans[F - 1].End !== RUNNING) continue;
+				const La = this.length(F - 1), Lb = this.length(F), Ra = this.rest(F - 1), Rb = this.rest(F);
+				// Only a stretched side pulls: slack rope does not find its own way through a block.
+				const Ta = Math.max(0, La / Ra - 1), Tb = Math.max(0, Lb / Rb - 1);
+				const Diff = Tb - Ta;
+				if (Math.abs(Diff) <= Set.FittingFriction || La + Lb < 1e-9) continue;
+				const Even = (Ra * Lb - Rb * La) / (La + Lb);
+				const Need = Diff > 0 ? Lb - Rb : La - Ra;
+				const Pass = Math.min(Math.abs(Even), Need) * (Diff > 0 ? 1 : -1);
+				this.moveMaterial(F, -Pass * (1 - Set.FittingFriction / Math.abs(Diff)) * Set.FlowShare);
+			}
+
+			this.Quiet = TopSpeed < Set.SleepSpeed ? this.Quiet + H : 0;
+			if (this.Quiet >= Set.SleepSeconds) {
+				this.bAsleep = true;
+				V.fill(0);
+			}
+		}
+	}
+
+	return { HELD, RUNNING, FREE, defaults, frame, resample, Rope };
+})();
+if (typeof module !== "undefined") module.exports = RopeSim;
+
+</script>
+<script>
+// The bench: a simplified J/22-sized boat (deck, cockpit well, cabin trunk, mast), a jib whose clew the two sheets are
+// tied to, and the sheets themselves run by RopeSim: clew -> lead block (running) -> cleat (held) -> tail (free).
+// Centimetres, boat frame: x forward, y to starboard, z up, deck at 0.
+const Bench = (() => {
+	"use strict";
+	const R = RopeSim, D2R = Math.PI / 180;
+	const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+	const hyp = Math.hypot;
+	const dist3 = (a, b) => hyp(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+	// ---------------------------------------------------------------- the boat
+	const HD = 50;                                             // deck to waterline
+	const WELL = { x0: -300, x1: -64, hy: 50, z: -36 };        // the cockpit
+	const TRUNK = { x0: -64, x1: 155, hy: 56, top: 27, bot: -60, r: 7 };
+	const MAST = { x: 67, r: 6, top: 820 };
+	const TACK = [330, 0, 6], FOOT = 240;                      // the jib's tack and the length of its foot
+	const lead = (s) => [40, 47 * s, 31];
+	const cleat = (s) => [-48, 40 * s, 30];
+	const D12 = dist3(lead(1), cleat(1));
+	const TOTAL = 520;                                         // a sheet's length
+	const SNUG = 0.3, LOOSE = 15;                              // slack left in a cleated sheet, and in one let go
+	const TH_MIN = 11 * D2R, TH_EASED = 52 * D2R, TH_FREE = 58 * D2R;
+	const N0 = 36, N1 = 10, N2 = 32;
+	const PIVOT = [0, 0, -HD];
+
+	function halfBeam(x) {
+		if (x >= -40) { const u = (x + 40) / 375; return 122 * Math.pow(Math.max(0, 1 - Math.pow(u, 2.1)), 0.62); }
+		const v = (-40 - x) / 295;
+		return 122 - 42 * Math.pow(v, 1.7);
+	}
+	const OUT = [];                                            // the deck's outline, bow, starboard side, stern, port side
+	{
+		const NS = 26;
+		for (let i = 0; i <= NS; ++i) { const x = 335 - 670 * Math.pow(i / NS, 1.5); OUT.push([x, halfBeam(x)]); }
+		for (let i = NS; i >= 1; --i) { const x = 335 - 670 * Math.pow(i / NS, 1.5); OUT.push([x, -halfBeam(x)]); }
+	}
+	function sdOutline(px, py) {
+		let d = Infinity, s = 1;
+		for (let i = 0, j = OUT.length - 1; i < OUT.length; j = i++) {
+			const xi = OUT[i][0], yi = OUT[i][1], ex = OUT[j][0] - xi, ey = OUT[j][1] - yi, wx = px - xi, wy = py - yi;
+			const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1);
+			const bx = wx - ex * t, by = wy - ey * t;
+			d = Math.min(d, bx * bx + by * by);
+			const c1 = py >= yi, c2 = py < OUT[j][1], c3 = ex * wy > ey * wx;
+			if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+		}
+		return s * Math.sqrt(d);
+	}
+	// The outline's distance on a grid (2.5 cm), so the field costs the same wherever the rope is.
+	const GX0 = -350, GY0 = -135, GC = 2.5, GNX = 281, GNY = 109;
+	const GRID = new Float32Array(GNX * GNY);
+	for (let j = 0; j < GNY; ++j) for (let i = 0; i < GNX; ++i) GRID[j * GNX + i] = sdOutline(GX0 + i * GC, GY0 + j * GC);
+	function outlineDist(x, y) {
+		const fx = clamp((x - GX0) / GC, 0, GNX - 1.001), fy = clamp((y - GY0) / GC, 0, GNY - 1.001);
+		const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * GNX + i;
+		const d = (GRID[k] * (1 - u) + GRID[k + 1] * u) * (1 - v) + (GRID[k + GNX] * (1 - u) + GRID[k + GNX + 1] * u) * v;
+		const ox = Math.max(GX0 - x, 0, x - (GX0 + (GNX - 1) * GC)), oy = Math.max(GY0 - y, 0, y - (GY0 + (GNY - 1) * GC));
+		return d + hyp(ox, oy);
+	}
+	const WCX = (WELL.x0 + WELL.x1) / 2, WHX = (WELL.x1 - WELL.x0) / 2;
+	const TCX = (TRUNK.x0 + TRUNK.x1) / 2, THX = (TRUNK.x1 - TRUNK.x0) / 2, TCZ = (TRUNK.top + TRUNK.bot) / 2, THZ = (TRUNK.top - TRUNK.bot) / 2;
+	const FIELD = {
+		dist(x, y, z) {
+			const mz = z > MAST.top ? z - MAST.top : z < -10 ? -10 - z : 0;
+			const dm = hyp(x - MAST.x, y, mz) - MAST.r;
+			if (z > TRUNK.top + 4) return Math.min(dm, z - TRUNK.top);   // above everything but the mast
+			const d2 = outlineDist(x, y), dz = Math.abs(z + HD / 2) - HD / 2;
+			let dh = Math.min(Math.max(d2, dz), 0) + hyp(Math.max(d2, 0), Math.max(dz, 0));
+			const wx = Math.abs(x - WCX) - WHX, wy = Math.abs(y) - WELL.hy, wz = WELL.z - z;
+			const dw = Math.min(Math.max(wx, wy, wz), 0) + hyp(Math.max(wx, 0), Math.max(wy, 0), Math.max(wz, 0));
+			dh = Math.max(dh, -dw);
+			const r = TRUNK.r, qx = Math.abs(x - TCX) - (THX - r), qy = Math.abs(y) - (TRUNK.hy - r), qz = Math.abs(z - TCZ) - (THZ - r);
+			const dt = hyp(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
+			return Math.min(dm, dh, dt);
+		},
+		normal(x, y, z, out) {
+			const e = 0.02;
+			const nx = this.dist(x + e, y, z) - this.dist(x - e, y, z);
+			const ny = this.dist(x, y + e, z) - this.dist(x, y - e, z);
+			const nz = this.dist(x, y, z + e) - this.dist(x, y, z - e);
+			const l = hyp(nx, ny, nz);
+			if (l < 1e-12) { out[0] = 0; out[1] = 0; out[2] = 1; return; }
+			out[0] = nx / l; out[1] = ny / l; out[2] = nz / l;
+		},
+	};
+
+	// ---------------------------------------------------------------- the jib and its sheets
+	function clewAt(th) {
+		const lift = clamp((Math.abs(th) - TH_MIN) / (47 * D2R), 0, 1);
+		return [TACK[0] - FOOT * Math.cos(th), FOOT * Math.sin(th), 50 + 28 * lift];
+	}
+	// Clew to lead, round the front of the mast where the straight line would go through it.
+	function pathLen(a, b) {
+		const r = MAST.r + 2, cx = MAST.x;
+		const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+		const t = L2 > 0 ? clamp(((cx - a[0]) * dx - a[1] * dy) / L2, 0, 1) : 0;
+		const nx = a[0] + dx * t - cx, ny = a[1] + dy * t;
+		let l2d = Math.sqrt(L2);
+		if (nx * nx + ny * ny < r * r) {
+			const da = hyp(a[0] - cx, a[1]), db = hyp(b[0] - cx, b[1]);
+			const ang = Math.acos(clamp(((a[0] - cx) * (b[0] - cx) + a[1] * b[1]) / (da * db), -1, 1));
+			const arc = Math.max(0, ang - Math.acos(clamp(r / da, -1, 1)) - Math.acos(clamp(r / db, -1, 1)));
+			l2d = Math.sqrt(Math.max(da * da - r * r, 0)) + Math.sqrt(Math.max(db * db - r * r, 0)) + r * arc + 2;
+		}
+		return hyp(l2d, b[2] - a[2]);
+	}
+	const taut = (s, clew) => pathLen(clew, lead(s)) + D12;
+	// How far out the sail can go on side s with this much sheet.
+	function invTaut(s, L) {
+		let lo = TH_MIN, hi = 80 * D2R;
+		if (taut(s, clewAt(s * lo)) >= L) return lo;
+		if (taut(s, clewAt(s * hi)) <= L) return hi;
+		for (let i = 0; i < 22; ++i) { const mid = 0.5 * (lo + hi); if (taut(s, clewAt(s * mid)) <= L) lo = mid; else hi = mid; }
+		return lo;
+	}
+	const flat = (pts) => { const o = []; for (const p of pts) o.push(p[0], p[1], p[2]); return o; };
+	function cutPath(pts, len) {
+		const out = [pts[0]];
+		let left = len;
+		for (let i = 0; i + 1 < pts.length && left > 0; ++i) {
+			const d = dist3(pts[i], pts[i + 1]);
+			if (d <= left) { out.push(pts[i + 1]); left -= d; }
+			else { const t = left / d; out.push([0, 1, 2].map((c) => pts[i][c] + (pts[i + 1][c] - pts[i][c]) * t)); left = 0; }
+		}
+		return out;
+	}
+	// A tail: from the cleat aft over the trunk's edge, down the bulkhead and along the cockpit sole.
+	const tailPath = (s) => [cleat(s), [-57, 40 * s, 28.2], [-62.8, 40 * s, 25.8], [-65.2, 39 * s, 20], [-65.2, 38 * s, -34],
+		[-71, 36 * s, -35.3], [-110, 30 * s, -35.3], [-200, 16 * s, -35.3], [-282, -6 * s, -35.3], [-262, -30 * s, -35.3], [-120, -38 * s, -35.3]];
+	// A lazy sheet: from the clew on the far side, across the cabin top ahead of the mast, to its own lead.
+	const lazyPath = (s, clew) => [clew, [120, -38 * s, 29], [136, -8 * s, 28.3], [124, 26 * s, 28.3], [88, 42 * s, 28.3], lead(s)];
+
+	const feel = { swing: 0.25, wriggle: 30, limp: 2e-3, grip: 0.5, settle: 8, wind: 30, block: 0.01 };
+	const PRESETS = {
+		built: { swing: 0.25, wriggle: 30, limp: 2e-3, grip: 0.5, settle: 8, wind: 30, block: 0.01 },
+		lively: { swing: 0.1, wriggle: 14, limp: 4e-3, grip: 0.4, settle: 5, wind: 45, block: 0.005 },
+		heavy: { swing: 0.6, wriggle: 55, limp: 1e-3, grip: 0.7, settle: 14, wind: 15, block: 0.02 },
+	};
+	const set = R.defaults();
+	function applyFeel() {
+		set.Damping = feel.swing; set.BendDamping = feel.wriggle; set.BendCompliance = feel.limp; set.Friction = feel.grip;
+		set.ContactDamping = feel.settle; set.DragPerLength = 0.0011 * feel.wind / 100; set.FittingFriction = feel.block;
+	}
+
+	const S = {
+		t: 0, w: 1, wT: 1, th: 0, flog: 0, flogPh: 0, heel: 0, pitch: 0, chop: 0, boom: 0, held: true, tackClock: 9,
+		trim: 0.85, letFly: false, windKn: 14, heelSet: 12, chopOn: false, slow: false, paused: false, labels: true,
+		clew: [0, 0, 0], cost: 0, steps: 0,
+	};
+	const sheets = [{ side: -1 }, { side: 1 }];
+	const frame = R.frame();
+	const thSet = () => TH_EASED + (TH_MIN - TH_EASED) * S.trim;
+
+	function buildSheet(sh) {
+		const s = sh.side, r = new R.Rope();
+		r.build([S.clew, lead(s), cleat(s)], [
+			{ Segments: N0, Rest: sh.cmd - D12, End: R.RUNNING },
+			{ Segments: N1, Rest: D12, End: R.HELD },
+			{ Segments: N2, Rest: TOTAL - sh.cmd, End: R.FREE }]);
+		if (sh.role === "lazy") r.seed(0, flat(lazyPath(s, S.clew)));
+		r.seed(2, flat(cutPath(tailPath(s), TOTAL - sh.cmd)));
+		r.clear(0, FIELD, set.Radius);
+		r.clear(2, FIELD, set.Radius);
+		sh.rope = r;
+		sh.out = new Float64Array(3 * r.Count);
+		sh.scr = new Float32Array(3 * r.Count);
+		sh.mat = new Float32Array(r.Count);
+		sh.delay = 0;
+	}
+
+	function reset() {
+		S.t = 0; S.w = 1; S.wT = 1; S.flog = 0; S.flogPh = 0; S.heel = 0; S.pitch = 0; S.chop = S.chopOn ? 1 : 0; S.tackClock = 9;
+		S.letFly = false;
+		S.th = -thSet();
+		S.boom = -7 * D2R;
+		S.clew = clewAt(S.th);
+		for (const sh of sheets) {
+			sh.role = sh.side < 0 ? "work" : "lazy";
+			sh.cmd = taut(sh.side, S.clew) + (sh.role === "work" ? SNUG : 40);
+			buildSheet(sh);
+		}
+		for (let i = 0; i < 300; ++i) update(1 / 60);          // let them settle before anyone looks
+	}
+
+	function tack() {
+		if (S.tackClock < 2.4) return;
+		S.tackClock = 0;
+		S.letFly = false;
+		S.wT = -S.wT;
+		for (const sh of sheets) {
+			if (sh.role === "work") { sh.role = "lazy"; sh.delay = 0.45; }
+			else { sh.role = "work"; sh.delay = 1.15; }
+		}
+	}
+
+	const grab = { on: false, sheet: null, point: -1, x: 0, y: 0, depth: 0 };
+
+	function update(dt) {
+		S.t += dt;
+		S.tackClock += dt;
+		S.w += clamp(S.wT - S.w, -dt / 0.9, dt / 0.9);
+		// The crew: a cleated sheet is eased under control and hauled hand over hand. A sheet let go (the lazy one, or
+		// the working one when the jib is let fly) is not pushed anywhere: the sail takes what it needs, further down.
+		const pulse = 0.5 + 0.9 * Math.max(0, Math.sin(2 * Math.PI * 2.1 * S.t));
+		for (const sh of sheets) {
+			sh.cleated = false;
+			if (sh.delay > 0) { sh.delay -= dt; sh.cleated = sh.role !== "work"; continue; }
+			if (sh.role !== "work" || S.letFly) continue;
+			sh.cleated = true;
+			const goal = taut(sh.side, clewAt(sh.side * thSet())) + SNUG;
+			if (goal > sh.cmd) sh.cmd = Math.min(goal, sh.cmd + 150 * dt);
+			else sh.cmd = Math.max(goal, sh.cmd - 170 * pulse * dt);
+		}
+		// The sail goes where the wind takes it, as far as its sheet lets it.
+		S.th += (-S.w * TH_FREE - S.th) * (1 - Math.exp(-dt / 0.2));
+		let held = false;
+		for (const sh of sheets) {
+			if (S.th * sh.side <= 0) continue;
+			if (!sh.cleated) continue;
+			const most = invTaut(sh.side, sh.cmd - SNUG);
+			if (Math.abs(S.th) > most) { S.th = sh.side * most; held = true; }
+		}
+		S.held = held;
+		S.flog += ((held ? 0 : 1) - S.flog) * (1 - Math.exp(-dt / (held ? 0.12 : 0.3)));
+		S.flogPh += dt * 2 * Math.PI * (2.5 + 0.07 * S.windKn);
+		const amp = S.flog * (5 + 0.9 * S.windKn);
+		const c = clewAt(S.th), st = Math.sin(S.th), ct = Math.cos(S.th);
+		const s1 = Math.sin(S.flogPh) + 0.35 * Math.sin(2.31 * S.flogPh + 0.7), s2 = Math.sin(1.31 * S.flogPh + 1.3), s3 = Math.sin(0.77 * S.flogPh);
+		S.clew = [c[0] + amp * (st * s1 - 0.2 * ct * s3), c[1] + amp * (ct * s1 + 0.2 * st * s3), c[2] + 0.5 * amp * s2];
+		S.boom += (-S.w * 7 * D2R - S.boom) * (1 - Math.exp(-dt / 0.35));
+
+		// The boat: heel to leeward with the sail's pull, and the chop if it is on.
+		S.chop += ((S.chopOn ? 1 : 0) - S.chop) * (1 - Math.exp(-dt / 0.8));
+		const heelGoal = S.w * S.heelSet * D2R * (0.5 + 0.5 * (1 - S.flog));
+		S.heelBase = (S.heelBase === undefined ? heelGoal : S.heelBase + (heelGoal - S.heelBase) * (1 - Math.exp(-dt / 0.5)));
+		const w1 = 2 * Math.PI / 2.9, w2 = 2 * Math.PI / 1.7, w3 = 2 * Math.PI / 2.3, a1 = 4.5 * D2R * S.chop, a2 = 1.5 * D2R * S.chop, b1 = 2.6 * D2R * S.chop;
+		S.heel = S.heelBase + a1 * Math.sin(w1 * S.t) + a2 * Math.sin(w2 * S.t + 1);
+		S.pitch = b1 * Math.sin(w3 * S.t + 0.5);
+		const sf = Math.sin(S.heel), cf = Math.cos(S.heel), sp = Math.sin(S.pitch), cp = Math.cos(S.pitch);
+		frame.Gravity = [981 * cf * sp, -981 * sf, -981 * cf * cp];
+		frame.Origin = PIVOT;
+		frame.AngularVel = [a1 * w1 * Math.cos(w1 * S.t) + a2 * w2 * Math.cos(w2 * S.t + 1), b1 * w3 * Math.cos(w3 * S.t + 0.5), 0];
+		frame.AngularAccel = [-a1 * w1 * w1 * Math.sin(w1 * S.t) - a2 * w2 * w2 * Math.sin(w2 * S.t + 1), -b1 * w3 * w3 * Math.sin(w3 * S.t + 0.5), 0];
+		const wind = S.windKn * 51.44, beta = 28 * D2R;
+		frame.Wind = [-wind * Math.cos(beta), -S.w * wind * Math.sin(beta), 0];
+
+		if (grab.on) holdGrab();
+		const t0 = performance.now();
+		let steps = 0;
+		for (const sh of sheets) {
+			const r = sh.rope, s = sh.side, L = lead(s), K = cleat(s);
+			const need = taut(s, S.clew) + (sh.cleated ? SNUG : LOOSE);
+			if (sh.cmd < need) sh.cmd = need;
+			r.setFitting(0, S.clew[0], S.clew[1], S.clew[2]);
+			r.setFitting(1, L[0], L[1], L[2]);
+			r.setFitting(2, K[0], K[1], K[2]);
+			r.feed(2, r.Mat[2] + r.Feeds[2] - sh.cmd);
+			steps += r.advance(S.t, set, frame, FIELD);
+			r.draw(sh.out);
+		}
+		const ms = performance.now() - t0;
+		S.cost += (ms - S.cost) * 0.05;
+		S.steps = steps;
+	}
+
+	// ---------------------------------------------------------------- the camera and the drawing
+	const VIEWS = {
+		quarter: { az: 205 * D2R, el: 36 * D2R, d: 760, tgt: [-15, 0, 10] },
+		cockpit: { az: 172 * D2R, el: 50 * D2R, d: 430, tgt: [-70, 0, 0] },
+		above: { az: 180 * D2R, el: 86 * D2R, d: 780, tgt: [10, 0, 0] },
+		bow: { az: 22 * D2R, el: 30 * D2R, d: 700, tgt: [20, 0, 20] },
+	};
+	const cam = { az: VIEWS.quarter.az, el: VIEWS.quarter.el, d: VIEWS.quarter.d, tgt: VIEWS.quarter.tgt.slice(), goal: null };
+	let canvas, ctx, cssW = 800, cssH = 500, dpr = 1, F = 600;
+	const C = {};                                              // colours, from the page's tokens
+	const cv = { pos: [0, 0, 0], f: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0], camB: [0, 0, 0], lightB: [0, 0, 1], sf: 0, cf: 1, sp: 0, cp: 1 };
+
+	function boatToWorld(p, out) {
+		const x = p[0] - PIVOT[0], y = p[1] - PIVOT[1], z = p[2] - PIVOT[2];
+		const x1 = x * cv.cp + z * cv.sp, z1 = z * cv.cp - x * cv.sp;
+		out[0] = x1 + PIVOT[0]; out[1] = y * cv.cf - z1 * cv.sf + PIVOT[1]; out[2] = z1 * cv.cf + y * cv.sf + PIVOT[2];
+		return out;
+	}
+	function dirToBoat(d, out) {
+		const y1 = d[1] * cv.cf + d[2] * cv.sf, z1 = d[2] * cv.cf - d[1] * cv.sf;
+		out[0] = d[0] * cv.cp - z1 * cv.sp; out[1] = y1; out[2] = z1 * cv.cp + d[0] * cv.sp;
+		return out;
+	}
+	function worldToBoat(p, out) {
+		dirToBoat([p[0] - PIVOT[0], p[1] - PIVOT[1], p[2] - PIVOT[2]], out);
+		out[0] += PIVOT[0]; out[1] += PIVOT[1]; out[2] += PIVOT[2];
+		return out;
+	}
+	function setCamera() {
+		if (cam.goal) {
+			const g = cam.goal, k = 0.18;
+			cam.az += (g.az - cam.az) * k; cam.el += (g.el - cam.el) * k; cam.d += (g.d - cam.d) * k;
+			for (let c = 0; c < 3; ++c) cam.tgt[c] += (g.tgt[c] - cam.tgt[c]) * k;
+			if (Math.abs(g.az - cam.az) < 1e-3 && Math.abs(g.d - cam.d) < 0.5 && Math.abs(g.el - cam.el) < 1e-3) cam.goal = null;
+		}
+		const ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
+		cv.pos = [cam.tgt[0] + cam.d * ce * ca, cam.tgt[1] + cam.d * ce * sa, cam.tgt[2] + cam.d * se];
+		cv.f = [-ce * ca, -ce * sa, -se]; cv.r = [sa, -ca, 0]; cv.u = [-se * ca, -se * sa, ce];
+		cv.sf = Math.sin(S.heel); cv.cf = Math.cos(S.heel); cv.sp = Math.sin(S.pitch); cv.cp = Math.cos(S.pitch);
+		worldToBoat(cv.pos, cv.camB);
+		dirToBoat([-0.36, -0.46, 0.81], cv.lightB);
+		F = Math.min(cssH * 1.25, cssW * 0.95);
+	}
+	const tw = [0, 0, 0];
+	// Boat point to the screen: [x, y, depth].
+	function proj(p, out) {
+		boatToWorld(p, tw);
+		return projW(tw, out);
+	}
+	function projW(q, out) {
+		const x = q[0] - cv.pos[0], y = q[1] - cv.pos[1], z = q[2] - cv.pos[2];
+		const d = x * cv.f[0] + y * cv.f[1] + z * cv.f[2];
+		const k = F / Math.max(d, 1);
+		out[0] = cssW / 2 + (x * cv.r[0] + y * cv.r[1]) * k;
+		out[1] = cssH / 2 - (x * cv.u[0] + y * cv.u[1] + z * cv.u[2]) * k;
+		out[2] = d;
+		return out;
+	}
+	function hexRgb(h) {
+		h = h.trim().replace("#", "");
+		if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+		const n = parseInt(h, 16);
+		return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+	}
+	const shade = (rgb, k) => `rgb(${Math.round(rgb[0] * k)},${Math.round(rgb[1] * k)},${Math.round(rgb[2] * k)})`;
+	const rgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+	function readColours() {
+		const cs = getComputedStyle(document.documentElement);
+		for (const k of ["stage", "grid", "hull", "deck", "trunk", "well", "hatch", "spar", "sail", "edge", "port", "stbd", "fleck", "ink", "accent"]) {
+			C[k] = hexRgb(cs.getPropertyValue("--c-" + k) || "#888888");
+		}
+	}
+	const lit = (n) => 0.74 + 0.26 * Math.max(0, n[0] * cv.lightB[0] + n[1] * cv.lightB[1] + n[2] * cv.lightB[2]);
+	const faces = (n, p) => (cv.camB[0] - p[0]) * n[0] + (cv.camB[1] - p[1]) * n[1] + (cv.camB[2] - p[2]) * n[2] > 0;
+	const tp = [0, 0, 0];
+	function pathOf(pts) {
+		ctx.beginPath();
+		for (let i = 0; i < pts.length; ++i) { proj(pts[i], tp); if (i) ctx.lineTo(tp[0], tp[1]); else ctx.moveTo(tp[0], tp[1]); }
+		ctx.closePath();
+	}
+	function fillPoly(pts, colour, edge) {
+		pathOf(pts);
+		ctx.fillStyle = colour; ctx.fill();
+		if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.stroke(); }
+	}
+
+	// Plan outlines used more than once.
+	const DECK = OUT.map((p) => [p[0], p[1], 0]);
+	const KEELLINE = OUT.map((p) => [p[0] * 0.965 - 4, p[1] * 0.8, -HD]);
+	const TRUNK_PLAN = [];
+	{
+		const r = TRUNK.r, cs = [[TRUNK.x1 - r, TRUNK.hy - r, 0], [TRUNK.x0 + r, TRUNK.hy - r, 90], [TRUNK.x0 + r, -TRUNK.hy + r, 180], [TRUNK.x1 - r, -TRUNK.hy + r, 270]];
+		for (const c of cs) for (let k = 0; k <= 4; ++k) { const a = (c[2] + 22.5 * k) * D2R; TRUNK_PLAN.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); }
+	}
+	const WELL_TOP = [[WELL.x0, -WELL.hy, 0], [WELL.x1, -WELL.hy, 0], [WELL.x1, WELL.hy, 0], [WELL.x0, WELL.hy, 0]];
+
+	function drawWater() {
+		ctx.fillStyle = shade(C.stage, 1);
+		ctx.fillRect(0, 0, cssW, cssH);
+		ctx.strokeStyle = rgba(C.grid, 0.5);
+		ctx.lineWidth = 1;
+		const a = [0, 0, 0], b = [0, 0, 0], NEAR = 30;
+		const line = (p, q) => {
+			// Clip to what is in front of the camera.
+			const dp = (p[0] - cv.pos[0]) * cv.f[0] + (p[1] - cv.pos[1]) * cv.f[1] + (p[2] - cv.pos[2]) * cv.f[2];
+			const dq = (q[0] - cv.pos[0]) * cv.f[0] + (q[1] - cv.pos[1]) * cv.f[1] + (q[2] - cv.pos[2]) * cv.f[2];
+			if (dp < NEAR && dq < NEAR) return;
+			let P = p, Q = q;
+			if (dp < NEAR) { const t = (NEAR - dp) / (dq - dp); P = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2]]; }
+			if (dq < NEAR) { const t = (NEAR - dq) / (dp - dq); Q = [q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t, q[2]]; }
+			projW(P, a); projW(Q, b);
+			ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+		};
+		for (let g = -1050; g <= 1050; g += 150) { line([g, -1050, -HD], [g, 1050, -HD]); line([-1050, g, -HD], [1050, g, -HD]); }
+	}
+
+	function drawHull() {
+		const n = DECK.length;
+		for (let i = 0; i < n; ++i) {
+			const j = (i + 1) % n, a = DECK[i], b = DECK[j], a2 = KEELLINE[i], b2 = KEELLINE[j];
+			// Outward normal: along the deck edge crossed with down the side, pointed away from the centreline.
+			const ex = b[0] - a[0], ey = b[1] - a[1], dx = a2[0] - a[0], dy = a2[1] - a[1], dz = a2[2] - a[2];
+			let nrm = [ey * dz, -ex * dz, ex * dy - ey * dx];
+			const l = hyp(nrm[0], nrm[1], nrm[2]) || 1;
+			nrm = [nrm[0] / l, nrm[1] / l, nrm[2] / l];
+			const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+			if (nrm[0] * (mx + 40) * 0.15 + nrm[1] * my < 0) nrm = [-nrm[0], -nrm[1], -nrm[2]];
+			if (!faces(nrm, a)) continue;
+			const col = shade(C.hull, lit(nrm));
+			fillPoly([a, b, b2, a2], col, col);
+		}
+		fillPoly(DECK, shade(C.deck, lit([0, 0, 1])), rgba(C.edge, 0.9));
+	}
+
+	function wellWalls() {
+		const z = WELL.z, x0 = WELL.x0, x1 = WELL.x1, hy = WELL.hy;
+		fillPoly([[x0, -hy, z], [x1, -hy, z], [x1, hy, z], [x0, hy, z]], shade(C.well, lit([0, 0, 1])));
+		const walls = [
+			[[1, 0, 0], [[x0, -hy, 0], [x0, hy, 0], [x0, hy, z], [x0, -hy, z]]],
+			[[-1, 0, 0], [[x1, -hy, 0], [x1, hy, 0], [x1, hy, z], [x1, -hy, z]]],
+			[[0, 1, 0], [[x0, -hy, 0], [x1, -hy, 0], [x1, -hy, z], [x0, -hy, z]]],
+			[[0, -1, 0], [[x0, hy, 0], [x1, hy, 0], [x1, hy, z], [x0, hy, z]]],
+		];
+		for (const [nrm, pts] of walls) if (faces(nrm, pts[0])) fillPoly(pts, shade(C.well, lit(nrm) * 0.93));
+	}
+
+	function drawTrunk() {
+		const n = TRUNK_PLAN.length, top = TRUNK.top;
+		for (let i = 0; i < n; ++i) {
+			const a = TRUNK_PLAN[i], b = TRUNK_PLAN[(i + 1) % n];
+			let nrm = [b[1] - a[1], -(b[0] - a[0]), 0];
+			const l = hyp(nrm[0], nrm[1]) || 1;
+			nrm = [nrm[0] / l, nrm[1] / l, 0];
+			if (nrm[0] * ((a[0] + b[0]) / 2 - TCX) / THX + nrm[1] * ((a[1] + b[1]) / 2) / TRUNK.hy < 0) nrm = [-nrm[0], -nrm[1], 0];
+			if (!faces(nrm, [a[0], a[1], 0])) continue;
+			const col = shade(C.trunk, lit(nrm) * 0.96);
+			fillPoly([[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], top], [a[0], a[1], top]], col, col);
+		}
+		fillPoly(TRUNK_PLAN.map((p) => [p[0], p[1], top]), shade(C.trunk, lit([0, 0, 1])), rgba(C.edge, 0.7));
+		fillPoly([[-58, -26, top], [2, -26, top], [2, 26, top], [-58, 26, top]], shade(C.hatch, lit([0, 0, 1])), rgba(C.edge, 0.6));
+	}
+
+	// Is a boat point hidden behind the cabin trunk, seen from the camera?
+	function behindTrunk(x, y, z) {
+		const o = cv.camB, dx = x - o[0], dy = y - o[1], dz = z - o[2];
+		let t0 = 0, t1 = 0.985;
+		const slab = (oo, dd, lo, hi) => {
+			if (Math.abs(dd) < 1e-9) return oo > lo && oo < hi;
+			let a = (lo - oo) / dd, b = (hi - oo) / dd;
+			if (a > b) { const s = a; a = b; b = s; }
+			if (a > t0) t0 = a;
+			if (b < t1) t1 = b;
+			return t0 < t1;
+		};
+		return slab(o[0], dx, TRUNK.x0 + 1, TRUNK.x1 - 1) && slab(o[1], dy, -TRUNK.hy + 1, TRUNK.hy - 1) && slab(o[2], dz, 0, TRUNK.top - 1);
+	}
+	const inWell = (x, y, z) => z < -0.6 && x > WELL.x0 && x < WELL.x1 && Math.abs(y) < WELL.hy;
+
+	function ropePiece(sh, I) {
+		const s = sh.scr, n = sh.rope.Count, i = 3 * I;
+		const ax = I > 0 ? (s[i - 3] + s[i]) / 2 : s[i], ay = I > 0 ? (s[i - 2] + s[i + 1]) / 2 : s[i + 1];
+		const bx = I + 1 < n ? (s[i + 3] + s[i]) / 2 : s[i], by = I + 1 < n ? (s[i + 4] + s[i + 1]) / 2 : s[i + 1];
+		const ppc = F / Math.max(s[i + 2], 1);
+		const wide = Math.max(2.6, 1.6 * ppc);
+		const col = sh.side < 0 ? C.port : C.stbd;
+		const trace = () => { ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(s[i], s[i + 1], bx, by); };
+		ctx.lineCap = "round";
+		ctx.setLineDash([]);
+		trace(); ctx.strokeStyle = rgba(C.ink, 0.28); ctx.lineWidth = wide + 1.8; ctx.stroke();
+		trace(); ctx.strokeStyle = shade(col, 1); ctx.lineWidth = wide; ctx.stroke();
+		// The braid's fleck rides on the rope's own length, so it runs through the block as the rope does.
+		const dash = Math.max(2.2, 2.4 * ppc);
+		ctx.lineCap = "butt";
+		ctx.setLineDash([dash, dash * 1.6]);
+		ctx.lineDashOffset = sh.mat[I] * ppc;
+		trace(); ctx.strokeStyle = rgba(C.fleck, 0.85); ctx.lineWidth = wide * 0.42; ctx.stroke();
+		ctx.setLineDash([]);
+	}
+
+	const q0 = [0, 0, 0], q1 = [0, 0, 0], q2 = [0, 0, 0];
+	function strokeLine(a, b, colour, width) {
+		proj(a, q0); proj(b, q1);
+		ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]);
+		ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.stroke();
+	}
+	function depthOf(p) { return proj(p, q2)[2]; }
+
+	function render() {
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		setCamera();
+		drawWater();
+		drawHull();
+
+		// Project the ropes once.
+		for (const sh of sheets) {
+			const r = sh.rope, o = sh.out, s = sh.scr;
+			for (let I = 0; I < r.Count; ++I) {
+				proj([o[3 * I], o[3 * I + 1], o[3 * I + 2]], q0);
+				s[3 * I] = q0[0]; s[3 * I + 1] = q0[1]; s[3 * I + 2] = q0[2];
+				sh.mat[I] = r.materialAt(I);
+			}
+		}
+
+		// The cockpit, and the rope lying in it, seen through its opening.
+		ctx.save();
+		pathOf(WELL_TOP);
+		ctx.clip();
+		wellWalls();
+		const later = [], hidden = [];
+		for (const sh of sheets) {
+			const o = sh.out;
+			for (let I = 0; I < sh.rope.Count; ++I) {
+				const x = o[3 * I], y = o[3 * I + 1], z = o[3 * I + 2];
+				if (inWell(x, y, z)) ropePiece(sh, I);
+				else if (behindTrunk(x, y, z)) hidden.push([sh, I]);
+				else later.push({ d: sh.scr[3 * I + 2], fn: () => ropePiece(sh, I) });
+			}
+		}
+		ctx.restore();
+		pathOf(WELL_TOP);
+		ctx.strokeStyle = rgba(C.edge, 0.8); ctx.lineWidth = 1; ctx.stroke();
+		for (const [sh, I] of hidden) ropePiece(sh, I);
+		drawTrunk();
+
+		// The rig: sails first (you see the ropes through the cloth), then everything else nearest last.
+		const boomEnd = [61 - 296 * Math.cos(S.boom), 296 * Math.sin(S.boom), 100];
+		const head = [93, 0, 631];
+		pathOf([[322, 0, 10], head, S.clew]);
+		ctx.fillStyle = rgba(C.sail, 0.5); ctx.fill(); ctx.strokeStyle = rgba(C.edge, 0.55); ctx.lineWidth = 1; ctx.stroke();
+		pathOf([[61, 0, 100], [MAST.x, 0, 800], boomEnd]);
+		ctx.fillStyle = rgba(C.sail, 0.34); ctx.fill(); ctx.strokeStyle = rgba(C.edge, 0.4); ctx.stroke();
+
+		const sparW = (p) => Math.max(2, 2 * MAST.r * F / Math.max(depthOf(p), 1));
+		for (let z = TRUNK.top; z < MAST.top; z += 66) {
+			const a = [MAST.x, 0, z], b = [MAST.x, 0, Math.min(z + 67, MAST.top)];
+			later.push({ d: depthOf(a) + 2, fn: () => strokeLine(a, b, shade(C.spar, 1), sparW(a)) });
+		}
+		later.push({ d: depthOf([-90, boomEnd[1] / 2, 100]), fn: () => strokeLine([61, 0, 100], boomEnd, rgba(C.spar, 0.5), Math.min(11, sparW(boomEnd) * 0.8)) });
+		later.push({ d: depthOf([200, 0, 350]), fn: () => strokeLine(TACK, [MAST.x, 0, 700], rgba(C.spar, 0.8), 1.2) });
+		for (const s of [-1, 1]) {
+			const L = lead(s), K = cleat(s);
+			later.push({ d: depthOf(L) + 1, fn: () => { proj(L, q0); ctx.beginPath(); ctx.arc(q0[0], q0[1], Math.max(3.4, 3.2 * F / q0[2]), 0, 7); ctx.fillStyle = shade(C.spar, 0.75); ctx.fill(); ctx.strokeStyle = rgba(C.fleck, 0.9); ctx.lineWidth = 1.2; ctx.stroke(); } });
+			later.push({ d: depthOf(K) + 1, fn: () => strokeLine([K[0] - 5, K[1], K[2] - 1], [K[0] + 5, K[1], K[2] - 1], shade(C.spar, 0.7), Math.max(4, 3.4 * F / depthOf(K))) });
+		}
+		later.push({ d: depthOf(S.clew) - 1, fn: () => { proj(S.clew, q0); ctx.beginPath(); ctx.arc(q0[0], q0[1], Math.max(3, 2.6 * F / q0[2]), 0, 7); ctx.strokeStyle = shade(C.spar, 0.7); ctx.lineWidth = 2; ctx.stroke(); } });
+		later.sort((a, b) => b.d - a.d);
+		for (const it of later) it.fn();
+
+		if (grab.on) {
+			const s = grab.sheet.scr, i = 3 * grab.point;
+			ctx.beginPath(); ctx.arc(s[i], s[i + 1], 9, 0, 7);
+			ctx.strokeStyle = shade(C.accent, 1); ctx.lineWidth = 2; ctx.stroke();
+		}
+		if (S.labels) drawLabels();
+	}
+
+	function drawLabels() {
+		const work = sheets.find((sh) => sh.role === "work"), lazy = sheets.find((sh) => sh.role === "lazy");
+		const at = (sh, I) => [sh.scr[3 * I], sh.scr[3 * I + 1]];
+		const items = [
+			["clew", proj(S.clew, [0, 0, 0]), 0, -14],
+			["lead block", proj(lead(work.side), [0, 0, 0]), 0, -12],
+			["cleat", proj(cleat(work.side), [0, 0, 0]), 0, -12],
+			["tail", at(work, work.rope.Count - 1), 0, 16],
+			["lazy sheet", at(lazy, Math.floor(N0 / 2)), 0, -12],
+		];
+		ctx.font = "500 11px 'IBM Plex Sans', system-ui, sans-serif";
+		ctx.textAlign = "center"; ctx.textBaseline = "middle";
+		ctx.lineJoin = "round";
+		for (const [text, p, dx, dy] of items) {
+			ctx.lineWidth = 3.5; ctx.strokeStyle = rgba(C.stage, 0.85); ctx.strokeText(text, p[0] + dx, p[1] + dy);
+			ctx.fillStyle = shade(C.ink, 1); ctx.fillText(text, p[0] + dx, p[1] + dy);
+		}
+	}
+
+	// ---------------------------------------------------------------- hands on the rope
+	function pick(x, y, reach) {
+		let best = null, bestD = reach * reach;
+		for (const sh of sheets) {
+			for (let I = 1; I < sh.rope.Count; ++I) {
+				if (sh.rope.W[I] === 0) continue;
+				const dx = sh.scr[3 * I] - x, dy = sh.scr[3 * I + 1] - y, d = dx * dx + dy * dy;
+				if (d < bestD) { bestD = d; best = { sheet: sh, point: I, depth: sh.scr[3 * I + 2] }; }
+			}
+		}
+		return best;
+	}
+	function holdGrab() {
+		const sh = grab.sheet, r = sh.rope, I = grab.point, D = grab.depth, k = D / F;
+		const sx = (grab.x - cssW / 2) * k, sy = -(grab.y - cssH / 2) * k;
+		const wp = [0, 1, 2].map((c) => cv.pos[c] + cv.f[c] * D + cv.r[c] * sx + cv.u[c] * sy);
+		const p = worldToBoat(wp, [0, 0, 0]);
+		// A hand cannot pull a point further from its fittings than the rope between them is long, or into the boat.
+		const Sp = r.spanOf(I), A = r.First[Sp], N = r.Spans[Sp].Segments, seg = r.rest(Sp) / N;
+		const tether = (anchor, most) => {
+			const a = [r.P[3 * anchor], r.P[3 * anchor + 1], r.P[3 * anchor + 2]], d = dist3(p, a);
+			if (d > most) for (let c = 0; c < 3; ++c) p[c] = a[c] + (p[c] - a[c]) * most / d;
+		};
+		tether(A, seg * (I - A) * 0.98);
+		if (r.W[A + N] === 0 && A + N !== I) tether(A + N, seg * (A + N - I) * 0.98);
+		const nrm = [0, 0, 0];
+		for (let k2 = 0; k2 < 4; ++k2) {
+			const inside = set.Radius - FIELD.dist(p[0], p[1], p[2]);
+			if (inside <= 0) break;
+			FIELD.normal(p[0], p[1], p[2], nrm);
+			for (let c = 0; c < 3; ++c) p[c] += nrm[c] * (inside + 0.01);
+		}
+		r.pin(I, p[0], p[1], p[2]);
+	}
+
+	function bindPointer() {
+		const pts = new Map();
+		let orbit = null, pinch = null;
+		const pos = (e) => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+		const letGo = () => { if (grab.on) { grab.sheet.rope.unpin(); grab.on = false; } };
+		canvas.addEventListener("pointerdown", (e) => {
+			const p = pos(e);
+			pts.set(e.pointerId, p);
+			try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older views */ }
+			if (pts.size === 1) {
+				const hit = pick(p.x, p.y, e.pointerType === "touch" ? 30 : 18);
+				if (hit) { Object.assign(grab, hit, { on: true, x: p.x, y: p.y }); canvas.style.cursor = "grabbing"; }
+				else orbit = { x: p.x, y: p.y, az: cam.az, el: cam.el };
+				cam.goal = null;
+			} else if (pts.size === 2) {
+				letGo(); orbit = null;
+				const [a, b] = [...pts.values()];
+				pinch = { d: hyp(a.x - b.x, a.y - b.y), cam: cam.d };
+			}
+			e.preventDefault();
+		});
+		canvas.addEventListener("pointermove", (e) => {
+			const p = pos(e);
+			if (!pts.has(e.pointerId)) { canvas.style.cursor = pick(p.x, p.y, 18) ? "grab" : "default"; return; }
+			pts.set(e.pointerId, p);
+			if (pinch && pts.size === 2) {
+				const [a, b] = [...pts.values()];
+				cam.d = clamp(pinch.cam * pinch.d / Math.max(hyp(a.x - b.x, a.y - b.y), 10), 260, 1100);
+			} else if (grab.on) { grab.x = p.x; grab.y = p.y; }
+			else if (orbit) {
+				cam.az = orbit.az - (p.x - orbit.x) * 0.008;
+				cam.el = clamp(orbit.el + (p.y - orbit.y) * 0.006, 24 * D2R, 87 * D2R);
+			}
+		});
+		const up = (e) => {
+			pts.delete(e.pointerId);
+			if (pts.size < 2) pinch = null;
+			if (pts.size === 0) { letGo(); orbit = null; canvas.style.cursor = "default"; }
+		};
+		canvas.addEventListener("pointerup", up);
+		canvas.addEventListener("pointercancel", up);
+		canvas.addEventListener("wheel", (e) => {
+			if (!e.ctrlKey && !e.metaKey) return;
+			e.preventDefault();
+			cam.d = clamp(cam.d * Math.exp(e.deltaY * 0.002), 260, 1100);
+		}, { passive: false });
+	}
+
+	// ---------------------------------------------------------------- the page
+	const $ = (id) => document.getElementById(id);
+	const SLIDERS = {
+		swing: { id: "f-swing", to: (v) => v / 100, from: (x) => x * 100, show: (x) => x.toFixed(2) },
+		wriggle: { id: "f-wriggle", to: (v) => v, from: (x) => x, show: (x) => x.toFixed(0) },
+		limp: { id: "f-limp", to: (v) => 2e-4 * Math.pow(100, v / 100), from: (x) => 100 * Math.log(x / 2e-4) / Math.log(100), show: (x) => (x * 1000).toFixed(2) },
+		grip: { id: "f-grip", to: (v) => v / 100, from: (x) => x * 100, show: (x) => x.toFixed(2) },
+		settle: { id: "f-settle", to: (v) => v, from: (x) => x, show: (x) => x.toFixed(0) },
+		wind: { id: "f-wind", to: (v) => v, from: (x) => x, show: (x) => x.toFixed(0) + "%" },
+		block: { id: "f-block", to: (v) => v / 1000, from: (x) => x * 1000, show: (x) => x.toFixed(3) },
+	};
+	function feelText() {
+		const s = SLIDERS;
+		return `Rope feel: swing ${s.swing.show(feel.swing)}, wriggle ${s.wriggle.show(feel.wriggle)}, limp ${s.limp.show(feel.limp)}, `
+			+ `grip ${s.grip.show(feel.grip)}, settle ${s.settle.show(feel.settle)}, wind ${s.wind.show(feel.wind)}, block ${s.block.show(feel.block)}`;
+	}
+	function showFeel() {
+		for (const k in SLIDERS) {
+			const s = SLIDERS[k];
+			$(s.id).value = Math.round(s.from(feel[k]));
+			$(s.id + "-v").textContent = s.show(feel[k]);
+		}
+		$("feel-text").value = feelText();
+		const match = Object.keys(PRESETS).find((p) => Object.keys(feel).every((k) => Math.abs(feel[k] - PRESETS[p][k]) <= 1e-9 + 0.02 * Math.abs(PRESETS[p][k])));
+		document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.preset === match ? "true" : "false"));
+		applyFeel();
+		try { localStorage.setItem("rope-feel", JSON.stringify(feel)); } catch (err) { /* no storage here */ }
+	}
+	function statusText() {
+		const tackName = S.wT > 0 ? "Starboard tack" : "Port tack";
+		if (S.tackClock < 2.4 && Math.abs(S.w - S.wT) > 0.05) return "Tacking: the old sheet is let go, the new one hauled in.";
+		if (S.letFly) return `${tackName}. The jib is flying and both sheets are slack.`;
+		if (!S.held) return `${tackName}. The jib is filling.`;
+		return `${tackName}. The ${S.wT > 0 ? "port (red)" : "starboard (green)"} sheet is working, the other is lazy.`;
+	}
+	let frameCount = 0;
+	function readouts() {
+		let worst = 0, fastest = 0;
+		for (const sh of sheets) {
+			const r = sh.rope;
+			let lies = 0, rope = 0;
+			for (let s = 0; s < r.numSpans(); ++s) { lies += r.length(s); rope += r.rest(s); }
+			worst = Math.max(worst, Math.abs(lies / rope - 1));
+			fastest = Math.max(fastest, r.TopSpeed);
+			$(sh.side < 0 ? "ro-port" : "ro-stbd").textContent = r.bAsleep ? "asleep" : "awake";
+			$(sh.side < 0 ? "ro-port" : "ro-stbd").dataset.state = r.bAsleep ? "asleep" : "awake";
+		}
+		$("ro-length").textContent = (100 * worst).toFixed(2) + "%";
+		$("ro-speed").textContent = (fastest / 100).toFixed(1) + " m/s";
+		$("ro-cost").textContent = S.cost.toFixed(2) + " ms";
+		$("status").textContent = statusText();
+	}
+
+	function resize() {
+		const b = canvas.getBoundingClientRect();
+		cssW = Math.max(200, b.width); cssH = Math.max(160, b.height);
+		dpr = Math.min(window.devicePixelRatio || 1, 2);
+		canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+	}
+
+	let last = 0;
+	function tick(now) {
+		const real = Math.min(0.05, Math.max(0, (now - last) / 1000));
+		last = now;
+		if (!S.paused && !document.hidden) update(real * (S.slow ? 0.25 : 1));
+		else if (grab.on) { holdGrab(); }
+		render();
+		if (++frameCount % 10 === 0) readouts();
+		requestAnimationFrame(tick);
+	}
+
+	function start() {
+		canvas = $("stage");
+		ctx = canvas.getContext("2d");
+		try { const saved = JSON.parse(localStorage.getItem("rope-feel") || "null"); if (saved) for (const k in feel) if (Number.isFinite(saved[k])) feel[k] = saved[k]; } catch (err) { /* no storage here */ }
+		readColours();
+		applyFeel();
+		reset();
+		resize();
+		showFeel();
+		bindPointer();
+		new ResizeObserver(resize).observe(canvas);
+		window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", readColours);
+		new MutationObserver(readColours).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+		for (const k in SLIDERS) {
+			$(SLIDERS[k].id).addEventListener("input", (e) => { feel[k] = SLIDERS[k].to(Number(e.target.value)); showFeel(); });
+		}
+		document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => { Object.assign(feel, PRESETS[b.dataset.preset]); showFeel(); }));
+		document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => { const v = VIEWS[b.dataset.view]; cam.goal = { az: v.az, el: v.el, d: v.d, tgt: v.tgt.slice() }; }));
+		$("zoom-in").addEventListener("click", () => { cam.goal = null; cam.d = clamp(cam.d * 0.85, 260, 1100); });
+		$("zoom-out").addEventListener("click", () => { cam.goal = null; cam.d = clamp(cam.d / 0.85, 260, 1100); });
+		$("trim").addEventListener("input", (e) => { S.trim = Number(e.target.value) / 100; });
+		$("tack").addEventListener("click", () => { tack(); $("fly").setAttribute("aria-pressed", "false"); });
+		$("fly").addEventListener("click", (e) => { S.letFly = !S.letFly; e.currentTarget.setAttribute("aria-pressed", String(S.letFly)); e.currentTarget.textContent = S.letFly ? "Sheet the jib in" : "Let the jib fly"; });
+		$("tidy").addEventListener("click", () => { reset(); $("fly").setAttribute("aria-pressed", "false"); $("fly").textContent = "Let the jib fly"; });
+		$("wind").addEventListener("input", (e) => { S.windKn = Number(e.target.value); $("wind-v").textContent = S.windKn + " kn"; });
+		$("heel").addEventListener("input", (e) => { S.heelSet = Number(e.target.value); $("heel-v").textContent = S.heelSet + "°"; });
+		$("chop").addEventListener("change", (e) => { S.chopOn = e.target.checked; });
+		$("slow").addEventListener("change", (e) => { S.slow = e.target.checked; });
+		$("labels").addEventListener("change", (e) => { S.labels = e.target.checked; });
+		$("pause").addEventListener("click", (e) => { S.paused = !S.paused; e.currentTarget.setAttribute("aria-pressed", String(S.paused)); e.currentTarget.textContent = S.paused ? "Resume" : "Pause"; });
+		$("copy").addEventListener("click", async () => {
+			const box = $("feel-text");
+			let done = false;
+			try { await navigator.clipboard.writeText(box.value); done = true; } catch (err) { /* fall through */ }
+			if (!done) { box.focus(); box.select(); }
+			$("copy-note").textContent = done ? "Copied. Paste it into the thread." : "Selected. Copy it and paste it into the thread.";
+		});
+		readouts();
+		last = performance.now();
+		requestAnimationFrame(tick);
+	}
+
+	return { start, S, sheets, feel, set, FIELD, update, reset, tack, cam, taut, clewAt };
+})();
+if (typeof document !== "undefined") {
+	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", Bench.start); else Bench.start();
+}
+if (typeof module !== "undefined") module.exports = Bench;
+
+</script>
+
+</body>
+</html>
