@@ -106,7 +106,8 @@ namespace Sailing
 
 	/**
 	 * The run-up on a bank. Heights in metres above the calm waterline. The materials mirror these formulas
-	 * (SHORE_WASH in scripts/make_materials.py); keep them in step.
+	 * (Tools/envloop/shore-wash/shore_wash.py, whose check_shore_wash.py runs the shader text against these numbers);
+	 * keep them in step.
 	 */
 	struct FShoreWash
 	{
@@ -117,20 +118,36 @@ namespace Sailing
 		static constexpr double MaxSlope = 0.3;
 		/** The share of a wave's cycle the water takes to run in (the rest it drains). */
 		static constexpr double RiseShare = 0.3;
+		/** The run-up starts this share of a cycle after the wave's phase at the waterline is zero: just before its crest. */
+		static constexpr double Lag = 0.13;
+		/** A bank the waves wetted dries in this long (Bean's pick from the preview, Dec 3 2026). */
+		static constexpr double DrySeconds = 12.0;
+		/** The water surface itself climbs the bank: on land it takes the whole level on a 1 in 10 bank (LandShare), so the
+		 *  real surface meets the real ground where the level is; over water it rises and falls by BreathShare of it, gone
+		 *  by the depth the waves break in (a dock's stamp in the shore map is water, so a piling only sees this). */
+		static constexpr double LandShare = 1.0;
+		static constexpr double BreathShare = 0.4;
+		static constexpr double BreathSlope = 0.1;
+		/** The wave sizes repeat after this many waves (FShoreWashDrive wraps its clock there). */
+		static constexpr double SizeCycle = 1024.0;
 
 		double Setup = 0.0;   // the mean water level's rise at the bank
 		double Swing = 0.0;   // the swash's full height, trough to top, of a typical wave
 		double R2 = 0.0;      // the run-up only 2% of waves pass
 
 		/** Stockdon, Holman, Howd and Sallenger 2006 (Coastal Engineering 53): set-up and swash from the wave height
-		 *  offshore, its period and the bank's slope. Fitted to ocean beaches; on a lake it is a guide. */
+		 *  offshore, its period and the bank's slope. Fitted to ocean beaches; on a lake it is a guide. The swash is held to
+		 *  what a bore can cover in the time it has to run in (twice the slope times sqrt(g H) for RiseShare of the period):
+		 *  Stockdon's constant term is the long-period surge of an ocean beach, and on a lake's mud flat it sent a sheet
+		 *  metres up the flat with every two-second wave. */
 		static FShoreWash For(double WaveHeightM, double PeriodS, double Slope)
 		{
 			FShoreWash W;
 			const double B = std::min(std::max(Slope, MinSlope), MaxSlope);
-			const double HL = std::max(WaveHeightM, 0.0) * Gravity * PeriodS * PeriodS / TwoPi;
+			const double H = std::max(WaveHeightM, 0.0);
+			const double HL = H * Gravity * PeriodS * PeriodS / TwoPi;
 			W.Setup = 0.35 * B * std::sqrt(HL);
-			W.Swing = std::sqrt(HL * (0.563 * B * B + 0.004));
+			W.Swing = std::min(std::sqrt(HL * (0.563 * B * B + 0.004)), 2.0 * B * RiseShare * PeriodS * std::sqrt(Gravity * H));
 			W.R2 = 1.1 * (W.Setup + 0.5 * W.Swing);
 			return W;
 		}
@@ -152,6 +169,47 @@ namespace Sailing
 		/** A wave's size from its number and a place along the shore (0..1 noise in, 0.55..1.3 out). */
 		static double SizeFor(double Noise01) { return 0.55 + 0.75 * std::min(std::max(Noise01, 0.0), 1.0); }
 
+		/** How early or late (in cycles) a wave arrives along the shore: smooth, on a 64 m tile. The water and the banks
+		 *  are different materials and read this at the same place, so it is sines, not hashed noise (swPsi). */
+		static double PhaseAt(double X, double Y)
+		{
+			const double Qx = X / 64.0 - std::floor(X / 64.0), Qy = Y / 64.0 - std::floor(Y / 64.0);
+			return 0.10 * std::sin(TwoPi * (3.0 * Qx + 2.0 * Qy)) + 0.07 * std::sin(TwoPi * (5.0 * Qy - 2.0 * Qx) + 1.7);
+		}
+
+		/** Wave number N's size at a place (0.55 to 1.3): the same for every SizeCycle waves (swS0). */
+		static double SizeAt(double N, double X, double Y)
+		{
+			const double Qx = X / 64.0 - std::floor(X / 64.0), Qy = Y / 64.0 - std::floor(Y / 64.0);
+			const double A = 5.0 * Qx - 3.0 * Qy, B = 2.0 * Qx + 7.0 * Qy;
+			return SizeFor(0.5 + 0.3 * std::sin(TwoPi * (N * 391.0 / SizeCycle + A)) + 0.2 * std::sin(TwoPi * (N * 157.0 / SizeCycle - B) + 1.1));
+		}
+
+		/** The water's level on the bank at a place, at the shore's wave clock (cycles: FShoreWashDrive): swZ. */
+		double LevelAt(double Clock, double X, double Y) const
+		{
+			const double Cyc = Clock + PhaseAt(X, Y) - Lag;
+			const double N = std::floor(Cyc);
+			return Level(Cyc - N, SizeAt(N, X, Y));
+		}
+
+		/** The top a wave of this size reaches. */
+		double TopOf(double Size) const { return Setup + Swing * (0.5 * Size - 0.12); }
+
+		/** How high the bank is still wet: this wave so far and the tops of the two before it, each falling R2 in
+		 *  DrySeconds (swTop). */
+		double WetTopAt(double Clock, double PeriodS, double X, double Y) const
+		{
+			const double Cyc = Clock + PhaseAt(X, Y) - Lag;
+			const double N = std::floor(Cyc);
+			const double Fr = Cyc - N;
+			const double Fall = std::max(R2, 0.01) * PeriodS / DrySeconds;
+			const double Here = Level(Fr, SizeAt(N, X, Y));
+			const double Now = Fr < RiseShare ? Here : TopOf(SizeAt(N, X, Y)) - Fall * (Fr - RiseShare);
+			const double Before = std::max(TopOf(SizeAt(N - 1.0, X, Y)) - Fall * (Fr + 1.0 - RiseShare), TopOf(SizeAt(N - 2.0, X, Y)) - Fall * (Fr + 2.0 - RiseShare));
+			return std::max(std::max(Now, Here), Before);
+		}
+
 		/** The depth a wave of this height breaks in (McCowan: height 0.78 of the depth, after shoaling by Green's law
 		 *  from where it first feels the bed). */
 		static double BreakDepth(double WaveHeightM, double PeriodS)
@@ -160,6 +218,40 @@ namespace Sailing
 			const double FeelDepth = DeepSpeed * DeepSpeed / Gravity;
 			const double Break = std::pow(0.5 * std::max(WaveHeightM, 0.0) * std::pow(FeelDepth, 0.25) / 0.39, 0.8);
 			return std::min(Break, 0.95 * FeelDepth);
+		}
+	};
+
+	/**
+	 * The shore's wave clock: what the water and the banks' materials are given each frame (the ShoreWash parameter:
+	 * the clock in wave cycles, the period, the wave height). The clock is the running sum of dt / period, so the waves
+	 * don't jump when the sea's period changes, and it wraps where the wave sizes repeat. The height and period follow the
+	 * sea at the boat over a few seconds. This is the lake's version: the height and period are held to a lake's (an
+	 * ocean beach's surf is a later step, docs/shore-wash/).
+	 */
+	struct FShoreWashDrive
+	{
+		static constexpr double MaxHeight = 0.5;
+		static constexpr double MinPeriod = 1.2;
+		static constexpr double MaxPeriod = 3.5;
+		/** The waves that reach the bank are the sea's longer ones: its peak period over its mean period. */
+		static constexpr double PeakOverMean = 1.15;
+		static constexpr double SettleSeconds = 4.0;
+
+		double Clock = 0.0;    // cycles, 0 to FShoreWash::SizeCycle
+		double Height = 0.0;   // m
+		double Period = 2.0;   // s
+		bool bStarted = false;
+
+		void Advance(double Dt, double SignificantHeightM, double MeanPeriodS)
+		{
+			const double H = SignificantHeightM > 0.0 ? std::min(SignificantHeightM, MaxHeight) : 0.0;
+			const double T = MeanPeriodS > 0.0 ? std::min(std::max(PeakOverMean * MeanPeriodS, MinPeriod), MaxPeriod) : MinPeriod;
+			const double Step = Dt > 0.0 ? Dt : 0.0;
+			if (!bStarted) { Height = H; Period = T; bStarted = true; }
+			const double K = 1.0 - std::exp(-Step / SettleSeconds);
+			Height += (H - Height) * K;
+			Period += (T - Period) * K;
+			Clock = std::fmod(Clock + Step / Period, FShoreWash::SizeCycle);
 		}
 	};
 }

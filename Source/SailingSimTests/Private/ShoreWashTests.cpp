@@ -87,6 +87,69 @@ bool FSailingShoreWashTest::RunTest(const FString& Parameters)
 	TestTrue(*FString::Printf(TEXT("The lake's fresh-breeze chop breaks in about 0.4 m of water (%.3f m)"), FShoreWash::BreakDepth(0.25, 2.2)),
 		FMath::IsNearlyEqual(FShoreWash::BreakDepth(0.25, 2.2), 0.418, 0.01));
 	TestTrue(TEXT("A wave never breaks deeper than where it first feels the bed"), FShoreWash::BreakDepth(2.5, 1.0) < 9.81 / (6.283185307179586 * 6.283185307179586));
+	// On a mud flat the sheet runs no further than a bore can in the time it has (not Stockdon's ocean surge).
+	const FShoreWash Flat = FShoreWash::For(0.25, 2.2, 0.02);
+	TestTrue(*FString::Printf(TEXT("On a 1 in 50 flat the biggest wave's sheet reaches under 2 m (%.2f m)"), Flat.TopOf(FShoreWash::SizeFor(1.0)) / 0.02), Flat.TopOf(FShoreWash::SizeFor(1.0)) / 0.02 < 2.0);
+
+	// The water's and the banks' materials run the same formulas as text (Tools/envloop/shore-wash/shore_wash.py); its
+	// check_shore_wash.py holds that text to these rows too. H, T, slope, clock, x, y: phase, size, level, wet top, R2.
+	struct FRow { double H, T, Slope, Clock, X, Y, Phase, Size, Level, Top, R2; };
+	static const FRow Rows[] = {
+		{0.25, 2.2, 0.10, 3.40, 12.00, -7.50, 0.153337, 1.087462, 0.101653, 0.102386, 0.127102},
+		{0.25, 2.2, 0.10, 3.75, 12.00, -7.50, 0.153337, 1.087462, 0.060702, 0.094230, 0.127102},
+		{0.25, 2.2, 0.02, 100.20, -340.00, 951.25, -0.028992, 1.048578, 0.009279, 0.014732, 0.033322},
+		{0.25, 2.2, 0.30, 517.90, 2210.50, -80.00, 0.042387, 0.844941, 0.148178, 0.210010, 0.335508},
+		{0.10, 1.5, 0.06, 1023.95, 5.00, 5.00, 0.061268, 0.838913, 0.010330, 0.026706, 0.038998},
+		{0.50, 3.5, 0.15, 0.05, -15000.00, 23000.00, -0.113418, 0.892406, 0.172213, 0.233754, 0.398168},
+		{0.40, 3.0, 0.08, 77.31, 640.00, 64.00, 0.069417, 1.037570, 0.145082, 0.145082, 0.186720},
+		{0.03, 1.2, 0.10, 9.99, 1.00, 2.00, 0.106147, 1.173427, 0.006555, 0.019385, 0.024016},
+	};
+	double Worst = 0.0;
+	for (const FRow& R : Rows)
+	{
+		const FShoreWash W = FShoreWash::For(R.H, R.T, R.Slope);
+		const double Phase = FShoreWash::PhaseAt(R.X, R.Y);
+		const double Size = FShoreWash::SizeAt(std::floor(R.Clock + Phase - FShoreWash::Lag), R.X, R.Y);
+		Worst = FMath::Max(Worst, FMath::Max3(FMath::Abs(Phase - R.Phase), FMath::Abs(Size - R.Size), FMath::Abs(W.LevelAt(R.Clock, R.X, R.Y) - R.Level)));
+		Worst = FMath::Max(Worst, FMath::Max(FMath::Abs(W.WetTopAt(R.Clock, R.T, R.X, R.Y) - R.Top), FMath::Abs(W.R2 - R.R2)));
+	}
+	TestTrue(*FString::Printf(TEXT("The run-up at a place and time is the rows the materials' text is held to (worst %.2e)"), Worst), Worst < 2e-6);
+
+	// Through a minute of waves, across the clock's wrap: the level and the wet line never jump, and the bank is wet
+	// at least as high as the water stands.
+	const FShoreWash W = FShoreWash::For(0.25, 2.2, 0.1);
+	double MaxStep = 0.0, MaxTopStep = 0.0, MinGap = 1.0;
+	double Prev = W.LevelAt(1000.0, 3.0, 4.0), PrevTop = W.WetTopAt(1000.0, 2.2, 3.0, 4.0);
+	for (int32 I = 1; I <= 60000; ++I)
+	{
+		const double Clock = FMath::Fmod(1000.0 + I * 0.001, FShoreWash::SizeCycle);
+		const double L = W.LevelAt(Clock, 3.0, 4.0), T = W.WetTopAt(Clock, 2.2, 3.0, 4.0);
+		MaxStep = FMath::Max(MaxStep, FMath::Abs(L - Prev));
+		MaxTopStep = FMath::Max(MaxTopStep, FMath::Abs(T - PrevTop));
+		MinGap = FMath::Min(MinGap, T - L);
+		Prev = L; PrevTop = T;
+	}
+	TestTrue(*FString::Printf(TEXT("The water's level never jumps, the wrap included (largest step %.2f mm in a thousandth of a wave)"), MaxStep * 1000.0), MaxStep < 0.001);
+	TestTrue(*FString::Printf(TEXT("The wet line never jumps (largest step %.2f mm)"), MaxTopStep * 1000.0), MaxTopStep < 0.001);
+	TestTrue(TEXT("The bank is wet at least as high as the water stands"), MinGap > -1e-9);
+
+	// The wave clock: it counts waves at the sea's period, keeps its place when the period changes, wraps where the
+	// sizes repeat, holds the lake's limits and survives a sea with no waves.
+	FShoreWashDrive D;
+	for (int32 I = 0; I < 6000; ++I) D.Advance(1.0 / 60.0, 0.3, I < 3000 ? 1.6 : 2.4);
+	TestTrue(*FString::Printf(TEXT("100 s of a sea going from 1.6 to 2.4 s mean period is about 46 waves (%.2f)"), D.Clock), FMath::IsNearlyEqual(D.Clock, 45.876, 0.01));
+	TestTrue(TEXT("The height and period settle on the sea's"), FMath::IsNearlyEqual(D.Height, 0.3, 1e-3) && FMath::IsNearlyEqual(D.Period, 2.4 * FShoreWashDrive::PeakOverMean, 1e-3));
+	FShoreWashDrive Wrap;
+	Wrap.Advance(0.0, 0.2, 2.0 / FShoreWashDrive::PeakOverMean);
+	Wrap.Clock = FShoreWash::SizeCycle - 0.01;
+	Wrap.Advance(0.1, 0.2, 2.0 / FShoreWashDrive::PeakOverMean);
+	TestTrue(*FString::Printf(TEXT("The clock wraps at %d waves (%.3f)"), int32(FShoreWash::SizeCycle), Wrap.Clock), FMath::IsNearlyEqual(Wrap.Clock, 0.04, 1e-6));
+	FShoreWashDrive Big;
+	Big.Advance(0.016, 2.5, 9.0);
+	TestTrue(TEXT("An ocean swell is held to the lake's limits (the surf is a later step)"), Big.Height == FShoreWashDrive::MaxHeight && Big.Period == FShoreWashDrive::MaxPeriod);
+	FShoreWashDrive Calm;
+	Calm.Advance(0.016, std::nan(""), std::nan(""));
+	TestTrue(TEXT("A sea with no waves gives no height and a finite clock"), Calm.Height == 0.0 && FMath::IsFinite(Calm.Clock) && Calm.Period == FShoreWashDrive::MinPeriod);
 	return true;
 }
 
