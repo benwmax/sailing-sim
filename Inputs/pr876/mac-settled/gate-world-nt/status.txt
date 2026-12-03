@@ -1,0 +1,84 @@
+queued 13:00:18: after #878 r2 (P878BDONE)
+#876 settled 544e62c, main b5d94fea5 merged in, built, warnings 0 13:03:47
+  materials rebuilt: exits 0 0 0 13:04:19
+  changed: Content/Materials/M_WaterV4.uasset Content/Materials/M_Ground.uasset Content/World/Edges/M_ShoreEdge.uasset  (other Content changes left unstaged: 42)
+  BRANCH PUSHED claude/shore-wash-24opir = 87d1b86fa (main merged in, then the assets; no force) 13:04:24
+  SailingSim.Visual (exit 0): 115 passed, 0 failed, 115 total 13:08:36
+Success  SailingSim.Visual.HullClip
+Success  SailingSim.Visual.ShoreTravel
+Success  SailingSim.Visual.ShoreWash
+Success  SailingSim.Visual.WaveMatch
+Success  SailingSim.Visual.Whitecaps
+Success  SailingSim.Visual.WhitecapsSeen
+  SailingSim.Lake (exit 0): 20 passed, 0 failed, 20 total 13:09:59
+Success  SailingSim.Lake.LeeShoreChop
+Success  SailingSim.Lake.ShoreDetail
+Success  SailingSim.Lake.ShoreField
+Success  SailingSim.Lake.ShorelineMatchesMapData
+Success  SailingSim.Lake.ShoreMapAtRamp
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 13:10:22
+Success  SailingSim.Smoke.CameraOffShore
+  pushed Inputs/pr876/mac-settled (8b29431070df270858993596c526f7f465e23b75)
+gate --scope water #876 87d1b86fa on main 5ba9d5e82 start 13:10:26
+  gate water exit 1 14:08:20
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+    beam8        High      56.5 fps  p99 20.31 ms  render 100%
+    beat15       High      51.0 fps  p99 22.31 ms  render 100%
+    storm        High      47.4 fps  p99 24.39 ms  render 100%
+    marina       High      54.7 fps  p99 19.13 ms  render 100%
+    coast-day    High      52.6 fps  p99 19.83 ms  render 100%
+    gulf-sea     High      69.0 fps  p99 15.42 ms  render 100%
+    helm-eye     High      55.7 fps  p99 19.16 ms  render 100%
+    bridge       High      59.9 fps  p99 17.65 ms  render 100%
+    storm        Medium    65.5 fps  p99 17.12 ms  render 67%
+  pushed Inputs/pr876/mac-settled/gate-water (970cebd656babd5d732c733eff80c170a1dcfbfe)
+gate --scope world #876 87d1b86fa on main 4f07c3bbf start 14:09:25
+rerun 14:59:00: the gates stopped at the test step on DinghyContent (main's, known), so they never packaged or benched; the CSVs listed for gate water were a stale file. Now: gate water and gate world with --no-tests (the tests ran above), then the packaged stills.
+gate --scope water --no-tests #876 87d1b86fa on main 4f07c3bbf start 14:59:01
+  gate water exit 0 15:08:37
+[gate] the Mac lock is held by its owner (shore wash 876 settled session 6e6e3d2b)
+[gate] gate-1203-0859: origin/main + claude/shore-wash-24opir
+[gate 0 s] build
+[gate 95 s] package: Content changed, full recook
+[gate 373 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 575 s] bench done
+[gate 575 s] gate passed
+    beam8        High      57.9 fps  p99 19.67 ms  render 100%
+    beat15       High      50.4 fps  p99 22.46 ms  render 100%
+    storm        High      47.2 fps  p99 24.7 ms  render 100%
+    marina       High      54.0 fps  p99 19.84 ms  render 100%
+    coast-day    High      51.9 fps  p99 20.22 ms  render 100%
+    gulf-sea     High      68.3 fps  p99 15.68 ms  render 100%
+    helm-eye     High      54.7 fps  p99 19.77 ms  render 100%
+    bridge       High      59.4 fps  p99 17.73 ms  render 100%
+    storm        Medium    64.6 fps  p99 17.31 ms  render 67%
+  pushed Inputs/pr876/mac-settled/gate-water-nt (49619ca4297adc7103e9aa95883302e2a4fe82f6)
+gate --scope world --no-tests #876 87d1b86fa on main 4f07c3bbf start 15:08:43
+  gate world exit 0 15:20:57
+[gate] the Mac lock is held by its owner (shore wash 876 settled session 6e6e3d2b)
+[gate] gate-1203-0908: origin/main + claude/shore-wash-24opir
+[gate 0 s] build
+[gate 51 s] package: the packaged game is already this tree
+[gate 51 s] bench marina,bridge,coast-night,marina-night,helm-eye,slip,coast-day,marseille-port,far-coast,far-coast-night,stream-run on High
+[gate 288 s] bench done
+far-coast-night High      32.3   68.83   17.92  UNDER 45
+[gate 290 s] main package: building main 4f07c3bbf in Artifacts/main-tree
+[gate 668 s] back to back with main 4f07c3bbf: far-coast-night High
+[gate 732 s] far-coast-night High: this tree 79.3, main 79.6
+far-coast-night High      32.3   68.83   17.92  under 45, but 79.3 on the rerun beside main 79.6: pass (flapping)
+gate: pass, 1 flapping: far-coast-night High under 45, but 79.3 on the rerun beside main 79.6
+[gate 732 s] gate passed
+    marina       High      52.3 fps  p99 20.19 ms  render 100%
+    coast-day    High      51.6 fps  p99 20.53 ms  render 100%
+    coast-night  High      56.5 fps  p99 18.54 ms  render 100%
+    helm-eye     High      55.1 fps  p99 19.51 ms  render 100%
+    slip         High      46.2 fps  p99 23.07 ms  render 100%
+    bridge       High      59.3 fps  p99 17.84 ms  render 100%
+    marina-night High      54.8 fps  p99 19.14 ms  render 100%
+    far-coast    High      64.3 fps  p99 16.39 ms  render 100%
+    far-coast-night High      32.3 fps  p99 68.83 ms  render 100%
+    marseille-port High      45.2 fps  p99 34.15 ms  render 100%
+    stream-run   High      51.0 fps  p99 21.81 ms  render 100%
+  packaged still wash-beach-05m
+  packaged still wash-bulkhead-05m

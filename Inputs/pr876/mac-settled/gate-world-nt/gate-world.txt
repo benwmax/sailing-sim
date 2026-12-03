@@ -1,0 +1,37 @@
+[gate] the Mac lock is held by its owner (shore wash 876 settled session 6e6e3d2b)
+[gate] gate-1203-0908: origin/main + claude/shore-wash-24opir
+[gate 0 s] build
+[gate 51 s] package: the packaged game is already this tree
+[gate 51 s] bench marina,bridge,coast-night,marina-night,helm-eye,slip,coast-day,marseille-port,far-coast,far-coast-night,stream-run on High
+[gate 288 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+marina         High      52.3   20.19   18.27  ok
+coast-day      High      51.6   20.53   18.72  ok
+coast-night    High      56.5   18.54    16.8  ok
+helm-eye       High      55.1   19.51   17.47  ok
+slip           High      46.2   23.07   20.75  ok
+bridge         High      59.3   17.84   15.75  ok
+marina-night   High      54.8   19.14    17.6  ok
+far-coast      High      64.3   16.39   14.34  ok
+far-coast-night High      32.3   68.83   17.92  UNDER 45
+marseille-port High      45.2   34.15    17.4  ok
+stream-run     High      51.0   21.81   18.56  ok
+gate: 1 view(s) under the gate or lost
+[gate 290 s] main package: building main 4f07c3bbf in Artifacts/main-tree
+[gate 668 s] back to back with main 4f07c3bbf: far-coast-night High
+[gate 732 s] far-coast-night High: this tree 79.3, main 79.6
+
+view           tier       fps  p99 ms  gpu ms  gate
+marina         High      52.3   20.19   18.27  ok
+coast-day      High      51.6   20.53   18.72  ok
+coast-night    High      56.5   18.54    16.8  ok
+helm-eye       High      55.1   19.51   17.47  ok
+slip           High      46.2   23.07   20.75  ok
+bridge         High      59.3   17.84   15.75  ok
+marina-night   High      54.8   19.14    17.6  ok
+far-coast      High      64.3   16.39   14.34  ok
+far-coast-night High      32.3   68.83   17.92  under 45, but 79.3 on the rerun beside main 79.6: pass (flapping)
+marseille-port High      45.2   34.15    17.4  ok
+stream-run     High      51.0   21.81   18.56  ok
+gate: pass, 1 flapping: far-coast-night High under 45, but 79.3 on the rerun beside main 79.6
+[gate 732 s] gate passed
