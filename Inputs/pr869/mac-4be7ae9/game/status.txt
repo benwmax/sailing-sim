@@ -1,0 +1,17 @@
+queued 03:08:56: waits for pmain2 and the p869b tests
+#869 4be7ae9 on main in game start 05:07:26
+debug run: 20 'Rope sim:' lines; bake: ]LogTemp: Rope sim: the boat's shape for her ropes, 57596 nodes 2.0 cm apart, baked in 64 ms 
+[2026.12.03-05.08.16:307][  1]LogTemp: Rope sim: the boat's shape for her ropes, 57596 nodes 2.0 cm apart, baked in 64 ms
+[2026.12.03-05.08.18:636][ 60]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.19:711][120]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.20:820][180]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.21:940][240]LogTemp: Rope sim: 13 pieces, 12 loose (12 awake), 387 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.23:037][300]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.24:160][360]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.25:282][420]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.26:393][480]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.27:482][540]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.28:642][600]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+[2026.12.03-05.08.29:806][660]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 140 points, laid again by a fail-safe 0 times
+  still tack-ropesim
+  still tack-norope
