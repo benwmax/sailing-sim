@@ -1,0 +1,134 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "8DA3BE69174B12A6D916208D6594792C",
+			"instanceName": "Bens-MacBook-Pro.local-30040",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-16.40.32",
+	"succeeded": 7,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.29605782032012939,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "AtomicWrite",
+			"fullTestPath": "SailingSim.Save.AtomicWrite",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"8DA3BE69174B12A6D916208D6594792C"
+			],
+			"duration": 0.13083928823471069,
+			"dateTime": "2026.12.03-16.40.31",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CrashReportsDefault",
+			"fullTestPath": "SailingSim.Save.CrashReportsDefault",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"8DA3BE69174B12A6D916208D6594792C"
+			],
+			"duration": 0.0083534978330135345,
+			"dateTime": "2026.12.03-16.40.31",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Ids",
+			"fullTestPath": "SailingSim.Save.Ids",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"8DA3BE69174B12A6D916208D6594792C"
+			],
+			"duration": 0.12350599467754364,
+			"dateTime": "2026.12.03-16.40.31",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "IniMigration",
+			"fullTestPath": "SailingSim.Save.IniMigration",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"8DA3BE69174B12A6D916208D6594792C"
+			],
+			"duration": 0.0082675404846668243,
+			"dateTime": "2026.12.03-16.40.31",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Migration",
+			"fullTestPath": "SailingSim.Save.Migration",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"8DA3BE69174B12A6D916208D6594792C"
+			],
+			"duration": 0.0082856230437755585,
+			"dateTime": "2026.12.03-16.40.32",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "NewerRefused",
+			"fullTestPath": "SailingSim.Save.NewerRefused",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"8DA3BE69174B12A6D916208D6594792C"
+			],
+			"duration": 0.0084641240537166595,
+			"dateTime": "2026.12.03-16.40.32",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RoundTrip",
+			"fullTestPath": "SailingSim.Save.RoundTrip",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"8DA3BE69174B12A6D916208D6594792C"
+			],
+			"duration": 0.0083417482674121857,
+			"dateTime": "2026.12.03-16.40.32",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
