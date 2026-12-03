@@ -1,0 +1,5 @@
+queued 06:30:00: after p873b
+#874 4f6d718 on main b5d94fea5 start 06:38:44
+  built, warnings 0
+  SailingSim.UI.TipCardNoTrim (exit 0): 1 passed, 0 failed, 1 total 06:39:35
+Success  SailingSim.UI.TipCardNoTrim
