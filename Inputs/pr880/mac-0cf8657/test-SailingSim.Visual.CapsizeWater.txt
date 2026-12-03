@@ -1,0 +1,6 @@
+Success  SailingSim.Visual.CapsizeWater.Contacts
+Success  SailingSim.Visual.CapsizeWater.Draft
+Success  SailingSim.Visual.CapsizeWater.Kick
+Success  SailingSim.Visual.CapsizeWater.SailFloats
+
+4 passed, 0 failed, 4 total

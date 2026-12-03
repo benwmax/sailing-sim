@@ -1,0 +1,23 @@
+Auto-merging Source/SailingSim/Public/SailboatPawn.h
+Merge made by the 'ort' strategy.
+ Source/SailingPhysics/Private/CapsizeWater.cpp     | 198 +++++++++++++++++++
+ Source/SailingPhysics/Public/CapsizeWater.h        | 111 +++++++++++
+ Source/SailingSim/Private/CapsizeWaterVisuals.cpp  | 212 +++++++++++++++++++++
+ Source/SailingSim/Private/CrewFallsVisuals.cpp     |  34 +++-
+ Source/SailingSim/Private/SailCloth.cpp            |  58 +++++-
+ Source/SailingSim/Private/SailVisuals.cpp          |  38 +++-
+ Source/SailingSim/Private/WakeGrid.cpp             |  68 ++++++-
+ Source/SailingSim/Private/WaterSurface.cpp         |  36 +++-
+ Source/SailingSim/Public/SailCloth.h               |  19 ++
+ Source/SailingSim/Public/SailboatPawn.h            |   3 +
+ Source/SailingSim/Public/WakeGrid.h                |  29 ++-
+ Source/SailingSim/Public/WaterSurface.h            |  14 ++
+ .../SailingSimTests/Private/CapsizeWaterTests.cpp  | 205 ++++++++++++++++++++
+ Source/SailingSimTests/Private/SailClothTests.cpp  |  98 ++++++++++
+ docs/capsize-water/README.md                       | 142 ++++++++++++++
+ 15 files changed, 1246 insertions(+), 19 deletions(-)
+ create mode 100644 Source/SailingPhysics/Private/CapsizeWater.cpp
+ create mode 100644 Source/SailingPhysics/Public/CapsizeWater.h
+ create mode 100644 Source/SailingSim/Private/CapsizeWaterVisuals.cpp
+ create mode 100644 Source/SailingSimTests/Private/CapsizeWaterTests.cpp
+ create mode 100644 docs/capsize-water/README.md
