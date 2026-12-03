@@ -1376,6 +1376,9 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	}
 	if (bDemo)
 	{
+		// docs/moth-physics/ (the PC's Moth soak, Dec 3: over in the shore's lee in minute 2, down for the other 28): capsized,
+		// the demo's sailor rights her (bCapsized holds 2 s past the capsize tilt first; the righting ends above, back aboard).
+		if (Boat.GetTelemetry().bCapsized) Controls.bRighting = true;
 		// Close-hauled from the start, tack after 9 s and every 12 s after that; the camera drifts around the boat.
 		const double T = Boat.GetState().Time;
 		if (bDemoTacks)
@@ -1392,6 +1395,14 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 			DemoGuard.Terrain = &GuardGM->GetLake().Terrain;
 			DemoGuard.Obstacles = &GuardGM->GetLake().Obstacles;
 			DemoGuard.Draft = Boat.GetConfig().Draft;
+			// A foiler covers a lake's width in a few minutes (16 kn and up): her lookout starts at 15 s, not the held angle's
+			// minute, and reads 800 m ahead, so she turns while she is well off the shore and its lee (a bank's trees take the
+			// wind for hundreds of metres, and a moth flying out of the wind falls over).
+			if (Boat.GetConfig().HasLiftingFoils())
+			{
+				DemoGuard.StartAfterSeconds = FMath::Min(DemoGuard.StartAfterSeconds, 15.0);
+				DemoGuard.MaxLookM = FMath::Max(DemoGuard.MaxLookM, 800.0);
+			}
 			DemoGuard.MastClearM = Boat.GetConfig().MastheadZ + 2.0;
 			const Vec3 O = Boat.OriginPosition();
 			double FromRad = 0.0, Factor = 1.0;
