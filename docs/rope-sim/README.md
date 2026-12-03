@@ -17,7 +17,7 @@ Feel preview (the same solver, ported to the browser): https://claude.ai/artifac
 - `Source/SailingPhysics/Public/RopeSim.h`: `Sailing::RopeSim::FRope`, plain C++ with no Unreal headers, header only.
 - `Source/SailingPhysics/Public/RopeLoose.h`: `FLooseRopes` (the layer), `FHeightField` (the boat as a rope meets it),
   `FCapsule` (the mast, the crew). Plain C++ too.
-- `Source/SailingPhysics/Private/RopeSimChecks.inl`, `RopeLooseChecks.inl` and `RopeLayChecks.h/.cpp`: sixteen checks,
+- `Source/SailingPhysics/Private/RopeSimChecks.inl`, `RopeLooseChecks.inl` and `RopeLayChecks.h/.cpp`: seventeen checks,
   run by `scripts/rope-check.sh` standalone (a few seconds) and as `SailingSim.Visual.RopeSim.*` in the editor.
 - `Source/SailingSim/Private/BoatModelVisuals.cpp`: the hookup (`LayFineRopes` step 3, `BakeRopeField`,
   `FRopeLooseState`, the call in `UpdateModelRig`).
@@ -57,6 +57,12 @@ No rope has code of its own, so it works from any boat's rig. The rules:
 - **It cannot get stuck.** A rope stretched more than 3% for half a second (caught the wrong way round something), or
   one the solver gave up on, is laid again. A jump (the boat put somewhere else, a restart, the clock set) starts
   every rope again from its lay that frame.
+- **It stays the lay's side of the mast.** The mast is a post (`FCapsule::bPost`): a rope cannot pass over its ends, so
+  it is one side of it or the other. A loose rope that is the other side from its lay for a tenth of a second is laid
+  again (`TurnsRound` counts how often the loop out along the rope and back along the lay goes round the mast). That
+  happens when the lay changes its way, as an overlapping genoa's lazy sheet does when the clew comes aft of the mast,
+  or when a clew passes through the mast. Not while the lay itself goes through the mast (it has no side then). The
+  rope is also kept 1 to 2.5 cm further off the mast than its skin, because the drawn rope's rings cut a bend's corner.
 - **It holds still when the world does.** The same clock gives the same ropes to the bit (photo mode), and the same
   run gives the same ropes (no dice).
 - **Who gets it.** The player's boat on Medium and up. AI boats, the ghost, Low and `-SailingClassicRopes` are as
@@ -91,7 +97,7 @@ clock (so it is the same at 30, 45, 60 and 120 frames a second, and stops when t
 - **It sleeps.** A rope that has stopped moving costs nothing until its fittings, its feed or the boat move.
 - **It cannot blow up the game.** A bad number, a hitch or a reset lays the rope again from its fittings.
 
-## Checks (`scripts/rope-check.sh`, Dec 3 2026, clang -O2; gcc and -O0 pass too: 26 of 26)
+## Checks (`scripts/rope-check.sh`, Dec 3 2026, clang -O2; gcc and -O0 pass too: 27 of 27)
 
 | Check | Measured | Pass mark |
 | --- | --- | --- |
@@ -109,6 +115,7 @@ clock (so it is the same at 30, 45, 60 and 120 frames a second, and stops when t
 | End feed | a rope hauled 330 to 305 cm and eased to 345 through its far fitting: on its ledger to 0.00% throughout | under 1% |
 | Field | the baked boat against the model it was baked from: the same within 0.000 cm over deck and roof, never lets a rope into the model, reaches 2.5 cm past it at edges | 0.1 cm; 0; under 3.5 cm |
 | Loose tack | both jib sheets through a tack as the game hands them over: 1.9 mm into boat or mast at most; no place on a drawn sheet moves more than 7.0 cm in a frame; the sheet let go passes 19.7 cm in front of the mast; the new sheet is tight 0.17 s after; no fail-safe | half the radius; 12 cm; over 5 cm; 2.5 s; 0 |
+| Loose caught | the lay changes its way round the mast: the rope is the wrong side for 0.18 s with the rule (0.70 s without, until the stretch rule), laid again once, never into the mast; with the lay itself through the mast it is not laid again and again | under 0.25 s; once; 0 |
 | Loose rules | tight, short and under-the-roof pieces stay the lay; the point budget holds; a piece not handed over is forgotten; a held clock and a second run match to the bit; a 2 m jump of the ends or the clock set back is on the new lay that frame (0.05 cm) | all true |
 | Loose cost | ten pieces, 522 points, all awake in a rolling boat: 0.37 to 0.40 ms a frame at 45 fps on one thread here | reported, not a pass mark |
 
@@ -143,8 +150,9 @@ the bench is what shows it.
   bridgedeck or a side deck: such pieces stay the lay.
 - **Ropes do not feel one another.** The parts of a mainsheet tackle swing side by side and can cross when the sheet
   is slack (worth a look in the Mac's stills).
-- **A sheet caught round the mast.** If a clew passes through the mast (an overlapping genoa in a tack), the sheet can
-  be left the wrong side: the stretch fail-safe lays it again after half a second, which shows as one redraw.
+- **A sheet the wrong side of the mast** is laid again within a tenth of a second (above), which shows as one redraw,
+  the same one the lay alone makes when it changes its way. Keeping an overlapping genoa's lazy sheet round the front
+  of the mast, as a real one lies, needs the lay to say so: after the release.
 - **25 rings a line.** A loose rope's shape is drawn with the lay's ring count; tight coils on deck are smoothed.
 - **Wind on deck.** 0.6 of the apparent wind everywhere; no shelter in the cockpit yet.
 - **Segments under 2 cm** can tremble by a fraction of a millimetre when nearly tight; the layer builds at 5 cm and
@@ -173,9 +181,15 @@ two samples and none failed: a sheet 1.2 to 1.3 cm into the mast once on the J/2
 Catalina 22 helm's head once in a tack, the maxi's lazy sheet 7.4 cm into a rail sailor's back against 5.1 to 6.6 on
 main. That was with the solver's default feel; Bean's came after.
 
+On the PC (4be7ae9, `Inputs/pr869/pc-4be7ae9`): MSVC clean, Rope 26 of 26, Smoke passes, but SheetClearance failed:
+Bluebonnet's lazy jib sheet 1.5 cm into the mast in three samples, reaching on port (one sample of 1.0 cm on the Mac,
+which passes). The contact is 19 cm in front of the mast's middle on a mast 18.75 cm in radius: the rope's centre lay
+on the mast's skin at its foot, drawn tight round the front of it. Fixed by the post rule and the mast's margin above;
+the PC and Mac run it again.
+
 ## Running it
 
-    scripts/rope-check.sh                 # all 26 rope checks (10 lay, 16 sim), a few seconds
+    scripts/rope-check.sh                 # all 27 rope checks (10 lay, 17 sim), a few seconds
     scripts/test.sh SailingSim.Visual.RopeSim
     scripts/test.sh SailingSim.Visual     # with RigClearance, SheetClearance, TrimmerTailsJib: they read the drawn ropes
     scripts/run-game.sh 20 -SailingDemo -SailingDebugRopeSim      # and with -SailingNoRopeSim to compare

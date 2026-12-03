@@ -93,6 +93,8 @@ namespace Sailing
 		 *  jumps, none goes into the boat or the mast, the sheet let go falls slack and goes round the front of the mast,
 		 *  the new working sheet is hauled tight and is the lay again, no fail-safe fires, all comes to rest. */
 		SAILINGPHYSICS_API FRopeLayCheck SimLooseTack();
+		/** A sheet left the wrong side of the mast from its lay (the lay changed its way) is laid again at once. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseCaught();
 		/** Tight, short and under-cover pieces are the lay; the point budget holds; a piece not handed over is forgotten;
 		 *  a held clock and a second run give the same ropes to the bit. */
 		SAILINGPHYSICS_API FRopeLayCheck SimLooseRules();

@@ -236,6 +236,90 @@ namespace Sailing
 		return R;
 	}
 
+	FRopeLayCheck RopeLayChecks::SimLooseCaught()
+	{
+		FRopeLayCheck R;
+		R.Name = "Rope sim: a sheet the wrong side of the mast from its lay is laid again";
+		// An overlapping genoa's lazy sheet (SailingSim.Visual.SheetClearance, Bluebonnet on the PC, Dec 3 2026): with the
+		// clew forward of the mast the lay goes over the cabin top in front of the mast, and the loose sheet lies there.
+		// The clew comes aft past the mast and the lay changes its way: across the boat aft of the mast. A rope cannot
+		// follow through the mast: left alone it stays round the front, drawn tight against the mast for as long as its
+		// stretch is under the stuck rule's. With the rule it is the lay's side again within a tenth of a second.
+		const FHeightField Field = LooseModelField();
+		std::vector<FCapsule> Round(1);
+		Round[0].A = Vec3(240.0, 0.0, 20.0);
+		Round[0].B = Vec3(240.0, 0.0, 900.0);
+		Round[0].R = 5.0;
+		Round[0].bPost = true;
+		const Vec3 Lead(130.0, -78.0, 22.5);
+		auto LayAt = [&](double Time, double Aft, std::vector<Vec3>& Out)
+		{
+			const double U = std::clamp((Time - 2.0) / 1.2, 0.0, 1.0);
+			const double S = 0.5 - 0.5 * std::cos(kSimPi * U);
+			const Vec3 Clew(300.0 - Aft * S, 55.0 + 10.0 * S, 110.0);
+			// (UpdateModelRig: the via on the centreline level with the clew once the clew is aft of it)
+			const Vec3 Via(std::min(250.0, Clew.X), 0.0, 73.5);
+			Out.clear();
+			LooseLayLine(Clew, Via, 0.03, Out);
+			LooseLayLine(Via, Lead, 0.05, Out);
+			const double L0 = (Via - Clew).Length(), L1 = (Lead - Via).Length();
+			return (0.03 * L0 + 0.05 * L1) / (L0 + L1);
+		};
+		// (Rule 0: without the rule; 1: with it; 2: with it, the clew stopping level with the mast, so the lay itself goes
+		// through the mast and has no side: the rope must not be laid again and again.)
+		double Wrong[3] = { 0.0, 0.0, 0.0 }, Deep[3] = { 0.0, 0.0, 0.0 }, EndFront[3] = { 0.0, 0.0, 0.0 };
+		int Relays[3] = { 0, 0, 0 };
+		bool bFrontFirst = true;
+		for (int Rule = 0; Rule < 3; ++Rule)
+		{
+			FLooseRopes Ropes;
+			if (Rule == 0) Ropes.Set.CaughtSeconds = -1.0;
+			const double Aft = Rule == 2 ? 62.0 : 72.0;
+			FFrame Frame;
+			std::vector<Vec3> Lay;
+			const double Fps = 60.0;
+			for (int K = 0; K <= int(8.0 * Fps); ++K)
+			{
+				const double Time = double(K) / Fps;
+				const double Slack = LayAt(Time, Aft, Lay);
+				Ropes.Begin(Time, Frame, &Field, &Round);
+				const int Job = Ropes.Submit(1, 0.45, Slack, Lay);
+				Ropes.RunJob(Job);
+				const std::vector<Vec3>* Loose = Ropes.Result(Job);
+				const std::vector<Vec3>& Drawn = Loose ? *Loose : Lay;
+				// (the drawn sheet and its lay on different sides of the mast: counted here by where each crosses the mast's
+				// station, not by the layer's own count)
+				double LayX = -1e9, DrawnX = -1e9;
+				for (const Vec3& P : Lay) if (std::fabs(P.Y) < 5.0) LayX = std::max(LayX, P.X);
+				for (size_t I = 0; I + 1 < Drawn.size(); ++I)
+				{
+					const Vec3& P0 = Drawn[I];
+					const Vec3& P1 = Drawn[I + 1];
+					if (P0.Y * P1.Y <= 0.0 && P0.Y != P1.Y) DrawnX = std::max(DrawnX, P0.X + (P1.X - P0.X) * P0.Y / (P0.Y - P1.Y));
+				}
+				const bool bWrong = (LayX > 240.0) != (DrawnX > 240.0);
+				if (bWrong) Wrong[Rule] += 1.0 / Fps;
+				if (Time > 1.5 && Time < 2.0 && DrawnX < 245.0) bFrontFirst = false;
+				if (Loose)
+				{
+					Vec3 N;
+					for (size_t I = 0; I + 1 < Drawn.size(); ++I) for (int J = 0; J < 5; ++J) Deep[Rule] = std::max(Deep[Rule], -RopeSim::CapsuleDistance(Round[0], RopeSim::Lerp(Drawn[I], Drawn[I + 1], double(J) / 4.0), N));
+				}
+				if (K == int(8.0 * Fps)) EndFront[Rule] = DrawnX - 240.0;
+				Ropes.End();
+			}
+			Relays[Rule] = Ropes.Relays();
+		}
+		R.Lines.push_back(std::string("before the clew comes aft the loose sheet lies round the front of the mast: ") + (bFrontFirst ? "yes" : "NO"));
+		R.Lines.push_back(Fmt("without the rule: %.2f s the wrong side of the mast from its lay, %.1f mm into the mast at most, laid again %.0f times, ending %.0f cm from the mast's station",
+			Wrong[0], 10.0 * Deep[0], double(Relays[0]), EndFront[0]));
+		R.Lines.push_back(Fmt("with it: %.2f s the wrong side (pass under 0.25), %.1f mm into the mast at most (pass under %.2f, half the rope's radius)", Wrong[1], 10.0 * Deep[1], 5.0 * 0.45));
+		R.Lines.push_back(Fmt("with it: laid again %.0f times (pass: 1), ending %.0f cm from the mast's station (pass: aft of it)", double(Relays[1]), EndFront[1]));
+		R.Lines.push_back(Fmt("the clew stopping level with the mast (the lay goes through it): laid again %.0f times in 6 s (pass: 1 at most)", double(Relays[2])));
+		R.bPass = bFrontFirst && Wrong[1] < 0.25 && Deep[1] < 0.5 * 0.45 && Relays[1] == 1 && EndFront[1] < 0.0 && Relays[2] <= 1;
+		return R;
+	}
+
 	FRopeLayCheck RopeLayChecks::SimLooseRules()
 	{
 		FRopeLayCheck R;

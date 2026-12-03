@@ -36,6 +36,7 @@ namespace Sailing
 			double R = 0.0;
 			bool bArm = false;   // an arm: a rope made fast within reach of Hand is in that hand, and the arm is not in its way
 			Vec3 Hand;
+			bool bPost = false;  // a post (the mast): nothing passes over its ends, so a rope is on one side of it or the other
 		};
 
 		inline double CapsuleDistance(const FCapsule& C, const Vec3& P, Vec3& OutNormal)
@@ -47,6 +48,47 @@ namespace Sailing
 			const double Dist = Off.Length();
 			OutNormal = Dist > 1e-9 ? Off / Dist : Vec3(0.0, 0.0, 1.0);
 			return Dist - C.R;
+		}
+
+		/** Do two paths with the same ends pass a post on different sides: how often the loop out along Path and back along
+		 *  Other goes round the post's axis (0: the same side). Counted where the loop crosses a half-plane from the axis. */
+		inline int TurnsRound(const FCapsule& C, const std::vector<Vec3>& Path, const std::vector<Vec3>& Other)
+		{
+			const Vec3 Axis = C.B - C.A;
+			const double Len = Axis.Length();
+			if (Len < 1e-9 || Path.size() < 2 || Other.size() < 2) return 0;
+			const Vec3 D = Axis / Len;
+			const Vec3 Side = std::fabs(D.X) < 0.9 ? Vec3(1.0, 0.0, 0.0) : Vec3(0.0, 1.0, 0.0);
+			const Vec3 U = (Side - D * Side.Dot(D)).Normalized();
+			const Vec3 V = D.Cross(U);
+			int Turns = 0;
+			bool bHave = false;
+			double U0 = 0.0, V0 = 0.0;
+			auto Step = [&](const Vec3& P)
+			{
+				const Vec3 Off = P - C.A;
+				const double U1 = Off.Dot(U), V1 = Off.Dot(V);
+				if (bHave && (V0 > 0.0) != (V1 > 0.0) && U0 + (U1 - U0) * V0 / (V0 - V1) > 0.0) Turns += V1 > V0 ? 1 : -1;
+				U0 = U1;
+				V0 = V1;
+				bHave = true;
+			};
+			for (size_t I = 0; I < Path.size(); ++I) Step(Path[I]);
+			for (size_t I = Other.size(); I-- > 0; ) Step(Other[I]);
+			Step(Path[0]);
+			return Turns;
+		}
+
+		/** Does a path pass inside a capsule (looked at every radius or so along it). */
+		inline bool PathInside(const FCapsule& C, const std::vector<Vec3>& Path)
+		{
+			Vec3 N;
+			for (size_t I = 0; I + 1 < Path.size(); ++I)
+			{
+				const int Steps = std::clamp(int((Path[I + 1] - Path[I]).Length() / std::max(C.R, 1.0)) + 1, 1, 64);
+				for (int K = 0; K <= Steps; ++K) if (CapsuleDistance(C, Path[I] + (Path[I + 1] - Path[I]) * (double(K) / double(Steps)), N) < 0.0) return true;
+			}
+			return false;
 		}
 
 		inline double PolyLength(const std::vector<Vec3>& Line)
@@ -229,6 +271,7 @@ namespace Sailing
 			int PointBudget = 900;         // loose points at once, the boat over: a piece that would pass it waits as the lay
 			double StuckStrain = 0.03;     // stretched this much for StuckSeconds (caught the wrong way round something):
 			double StuckSeconds = 0.5;     // laid again
+			double CaughtSeconds = 0.1;    // the wrong side of a post (FCapsule::bPost) from its lay for this long: laid again (under 0: never)
 			double JumpCm = 60.0;          // an end moved this far in a frame, and faster than JumpSpeed (the boat put
 			double JumpSpeed = 3000.0;     // somewhere else, a restart), or the clock set: the rope starts again from the lay
 			double JumpSeconds = 0.5;
@@ -380,7 +423,16 @@ namespace Sailing
 				// The fail-safes: a rope the solver had to lay again, or one caught stretched, starts again from the lay.
 				const double Strain = Pc.Rope.Length(0) / std::max(Pc.Rope.Rest(0), 1e-6) - 1.0;
 				Pc.Stuck = Strain > Set.StuckStrain ? Pc.Stuck + Dt : 0.0;
-				if (Pc.Rope.Reseeds > 0 || Pc.Stuck > Set.StuckSeconds)
+				// Or one the wrong side of the mast from its lay (the lay changed its way, or the clew went through the mast:
+				// a rope cannot follow). It is the lay's side that the rig's lengths are for.
+				bool bRound = false;
+				if (Set.CaughtSeconds >= 0.0)
+				{
+					// (not while the lay itself goes through the post: it has no side then)
+					for (const FCapsule* C : Pc.Near) if (C->bPost && TurnsRound(*C, Pc.Rope.Points(), Lay) != 0 && !PathInside(*C, Lay)) { bRound = true; break; }
+				}
+				Pc.Caught = bRound ? Pc.Caught + Dt : 0.0;
+				if (Pc.Rope.Reseeds > 0 || Pc.Stuck > Set.StuckSeconds || (bRound && Pc.Caught >= Set.CaughtSeconds))
 				{
 					++Pc.Relays;
 					BuildFrom(Pc, Lay, LayLen);
@@ -496,6 +548,7 @@ namespace Sailing
 				double Rest = 0.0;
 				double Mix = 1.0;      // 1: drawn as the lay, 0: as the loose rope
 				double Stuck = 0.0;
+				double Caught = 0.0;
 				long long Seen = -1;
 				int Relays = 0;
 				int Jumps = 0;
@@ -536,6 +589,7 @@ namespace Sailing
 				Pc.Rope.Reseeds = 0;
 				Pc.Rest = RestCm;
 				Pc.Stuck = 0.0;
+				Pc.Caught = 0.0;
 				Pc.bLoose = true;
 			}
 		};

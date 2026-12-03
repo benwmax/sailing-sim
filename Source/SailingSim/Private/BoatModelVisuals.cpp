@@ -1828,7 +1828,12 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 					Sailing::RopeSim::FCapsule Mast;
 					Mast.A = Vec3(Cfg.MastX, 0.0, Cfg.Hulls[0].SheerZ) * CmPerMeter;
 					Mast.B = Vec3(Cfg.MastX, 0.0, Cfg.MastheadZ) * CmPerMeter;
+					// (A rope's rings cut a bend's corner, so a rope round the mast is kept a little further off than its skin: 1 cm
+					// on a dinghy's mast, 2.5 on the biggest. And it is a post: a rope the other side of it from its lay is
+					// laid again, SailingSim.Visual.RopeSim.LooseCaught.)
 					Mast.R = 0.5 * Cfg.MastDiameter * CmPerMeter;
+					Mast.R += FMath::Clamp(0.1 * Mast.R + 0.6, 1.0, 2.5);
+					Mast.bPost = true;
 					RS.Round.push_back(Mast);
 				}
 				for (const FFlesh& F : Flesh)
