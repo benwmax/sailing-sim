@@ -1,0 +1,3 @@
+view,tier,avg_fps,p99_ms,gpu_ms,base,lumen,water,clouds_fog,post,other
+helm-eye,High,45.4,24.07,20.92,10.14,3.74,2.3,1.89,0.82,1.18
+helm-eye,Medium,66.3,16.06,14.94,5.92,2.39,2.54,1.15,0.49,2.46

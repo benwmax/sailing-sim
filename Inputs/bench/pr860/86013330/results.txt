@@ -1,0 +1,17 @@
+queued 03:08:56: after pmain2's sweep step
+kept the sweep's app aside
+#860 86013330 on main b5d94fea5 start 04:36:26
+built, warnings 2
+SailingSim.ShipWalk: 8 passed, 0 failed, 8 total 04:37:45
+SailingSim.ShipRig: 4 passed, 0 failed, 4 total 04:38:01
+SailingSim.Smoke: 39 passed, 0 failed, 39 total 04:38:23
+  shot beam-y270
+  shot reefed-y270
+  crop reefed-y270 from (1440, 1080)
+  crop beam-y270 from (1440, 1080)
+packaged 04:42:36
+  helm-eye still default
+  helm-eye still behind
+view,tier,avg_fps,p99_ms,gpu_ms,base,lumen,water,clouds_fog,post,other
+helm-eye,High,45.4,24.07,20.92,10.14,3.74,2.3,1.89,0.82,1.18
+helm-eye,Medium,66.3,16.06,14.94,5.92,2.39,2.54,1.15,0.49,2.46

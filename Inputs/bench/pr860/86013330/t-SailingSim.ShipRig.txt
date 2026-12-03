@@ -1,0 +1,6 @@
+Success  SailingSim.ShipRig.Motion
+Success  SailingSim.ShipRig.Pose
+Success  SailingSim.ShipRig.SetShape
+Success  SailingSim.ShipRig.Table
+
+4 passed, 0 failed, 4 total
