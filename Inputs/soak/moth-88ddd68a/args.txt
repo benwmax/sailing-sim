@@ -1,0 +1,1 @@
+Packaged/Windows-main-88ddd68a/SailingSim.exe -SailingBench=1800 -SailingBenchTrace -windowed -ResX=3840 -ResY=2160 -ForceRes -SailingQuality=Ultra -SailingScreenPct=100 -SailingWorld=Lake -SailingLaunch=1 -SailingBoat=Lacewing -SailingWind=14 -SailingTWA=100 -SailingHoldTWA=100 -SailingDemo -SailingHour=14 -SailingShowCrew=1 -SailingShot=soak30-moth
