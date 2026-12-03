@@ -921,6 +921,20 @@ void SSailHud::Construct(const FArguments& A)
 			SNew(SVerticalBox).Visibility_Lambda(NotOff)
 			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MaxDesiredWidth(650.f).MinDesiredWidth(260.f).HeightOverride(50.f)[ SNew(SCompassTape).Heading_Lambda(Heading).WindFrom_Lambda(WindFrom).Bare_Lambda(Bare) ] ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f)[ ShadowText(TAttribute<FText>::CreateLambda([this]() { return HeadingText; }), EType::Value, FSlateColor(Fg), false) ]
+			// Rules points (Bean, Dec 3 2026: off the middle of the screen and the boat, and smaller): a slim chip under the
+			// heading, the number in its colour then what it was for, in small type.
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
+			[
+				SNew(SBox).Visibility_Lambda([this]() { return bPoints && Mode < 2 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[
+					SNew(SBorder).BorderImage(Rounded(Ink.CopyWithNewOpacity(0.85f), 4.f, Line, 1.f)).Padding(FMargin(10.f, 4.f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)[ ShadowText(Attr(PointsValue), EType::Ui, ColorAttr(PointsColor), false) ]
+						+ SHorizontalBox::Slot().AutoWidth().MaxWidth(360.f).VAlign(VAlign_Center)[ ShadowText(Attr(PointsText), EType::Small, FSlateColor(Fg), true) ]
+					]
+				]
+			]
 		]
 		// The wrist compass (Phase 8): with the interface off, a glance at the wrist, bottom left where the instruments were.
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(M)
@@ -1000,7 +1014,7 @@ void SSailHud::Construct(const FArguments& A)
 			]
 		]
 		// Centre-right: the messages (Bean Nov 15: easier to read over the scene, centre right). The captain's call, toasts,
-		// rules points, signals heard and sound captions, each on a solid card, stacked from the screen's middle; left of the
+		// signals heard and sound captions, each on a solid card, stacked from the screen's middle; left of the
 		// right-hand panels when they show, and kept right of the boat where the screen is wide enough.
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center)
 			.Padding(TAttribute<FMargin>::CreateLambda([this, M]() { return FMargin(M, M, M + (RightPanelsShown() ? RightColumnWidth + MessageGap : 0.f), M); }))
@@ -1040,16 +1054,6 @@ void SSailHud::Construct(const FArguments& A)
 				[
 					SNew(SBox).Visibility_Lambda([this]() { return bToast ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 					[ MessageCard([this]() { return ToastColor; }, ShadowText(Attr(ToastText), EType::Ui, FSlateColor(Fg), true)) ]
-				]
-				// Rules points: the number large in its colour, then what it was for.
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 10.f)
-				[
-					SNew(SBox).Visibility_Lambda([this]() { return bPoints && Mode < 2 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-					[
-						MessageCard([this]() { return PointsColor; }, SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 14.f, 0.f)[ ShadowText(Attr(PointsValue), EType::CardTitleM, ColorAttr(PointsColor), false) ]
-							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ ShadowText(Attr(PointsText), EType::Ui, FSlateColor(Fg), true) ])
-					]
 				]
 				// Signals heard and vessels keeping clear: the last 8 seconds.
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 10.f)

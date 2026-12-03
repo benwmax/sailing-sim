@@ -73,3 +73,9 @@ last message back as an event message (a recalled warning leaves after its hold 
 
 Tests: `SailingSim.UI.TipHeadDo` (every tip's head and do, their keys, a why for each coded line), `SailingSim.UI.CoachQueue.Recall`,
 `SailingSim.UI.CoachKeys` (the defaults, each key used once).
+
+## Points chip (Bean, Dec 3 2026)
+
+The rules points ("+20 Kept clear of the starboard tacker") no longer sit in the centre-right message stack, next to the
+boat. They show as a slim chip under the heading at the top centre: the number in its colour, then what it was for in small
+type, for 8 s as before, in UI Helpful and Natural. The toasts, signals and captions keep the centre-right stack.
