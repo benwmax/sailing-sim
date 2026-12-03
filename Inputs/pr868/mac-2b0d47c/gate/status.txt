@@ -1,0 +1,20 @@
+(A) #868 2b0d47c on main dfe290200 start 02:04:55
+  built, warnings 0
+  SailingSim.Visual (exit 0): 114 passed, 0 failed, 114 total 02:10:06
+  pushed Inputs/pr868/mac-2b0d47c (0e9b5435b08cfa944fb02d3bc1cb0a48540997d2)
+(B) requeued 03:06:26 (restarted while the blackout change waits on Bean)
+(B) requeued 03:08:56 (restarted while the blackout change waits on Bean)
+(B) gate --scope water #868 2b0d47c on main b5d94fea5 start 05:13:33
+  gate exit 1 06:10:22
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+    view       quality  avg_fps  p99_ms  render_pct  foreground
+    beam8      High     56.5     20.31   100         1.0
+    beat15     High     51.0     22.31   100         1.0
+    storm      High     47.4     24.39   100         1.0
+    marina     High     54.7     19.13   100         1.0
+    coast-day  High     52.6     19.83   100         1.0
+    gulf-sea   High     69.0     15.42   100         1.0
+    helm-eye   High     55.7     19.16   100         1.0
+    bridge     High     59.9     17.65   100         1.0
+    storm      Medium   65.5     17.12   67          1.0
