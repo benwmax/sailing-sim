@@ -1,4 +1,5 @@
 #include "SailboatPawn.h"
+#include "Chart.h"
 #include "CourseMarks.h"
 #include "SailingAngles.h"
 #include "Algo/AnyOf.h"
@@ -105,6 +106,7 @@ namespace
 			|| Action == TEXT("MenuUp") || Action == TEXT("MenuDown") || Action == TEXT("MenuLeft") || Action == TEXT("MenuRight")
 			|| Action == TEXT("Spinnaker") || Action == TEXT("Reef") || Action == TEXT("Board") || Action == TEXT("Righting") || Action == TEXT("EngineNeutral")
 			|| Action == TEXT("Chart") || Action == TEXT("Bearing") || Action == TEXT("Gps") || Action == TEXT("ClearPlot") || Action == TEXT("Wrist")
+			|| Action == TEXT("CoachWhy") || Action == TEXT("LastTip") || Action == TEXT("LessonSteps")
 			|| Action == TEXT("Logbook") || Action == TEXT("Replay") || Action == TEXT("Photo") || Action == TEXT("PhotoShot")
 			|| Action == TEXT("CockpitView") || Action == TEXT("ChangeView") || Action == TEXT("CrewAction") || Action == TEXT("TravellerDump") || Action == TEXT("Station")
 			|| Action == TEXT("PhotoRollReset") || Action == TEXT("PhotoToBoat") || Action == TEXT("PhotoOrbit") || Action == TEXT("PhotoHideUI")
@@ -1181,6 +1183,21 @@ void ASailboatPawn::ApplyDifficulty()
 	FSceneLimits::For(!bTrafficBoat && !bGhost && GM && GM->GetScene()).ApplyTo(Boat.GetMutableConfig());
 }
 
+namespace
+{
+	/** -SailingReef=<n> on a square-rigger reefs her topsails (the frigate's sail stills, Nov 30 2026: the arg reached only a
+	 *  fore-and-aft reef). Applied at the reset and again when a start clears the controls (StartDrill). */
+	void SquareReefFromArg(const FBoatConfig& Cfg, int32 ReefArg, FBoatControls& Out)
+	{
+		for (int32 I = 0; I < int32(Cfg.Square.Sails.size()) && I < Sailing::kMaxSquareSails; ++I)
+		{
+			const Sailing::FSquareSailDef& Sq = Cfg.Square.Sails[size_t(I)];
+			if (Sq.Kind == Sailing::ESquareSailKind::Topsail)
+				Out.SquareReef[I] = (unsigned char)FMath::Clamp(ReefArg, 0, int32(Sq.ReefAreaFraction.size()));
+		}
+	}
+}
+
 void ASailboatPawn::ResetBoat()
 {
 	CameraShoreLiftCm = 0.f;   // #498: the view starts again from where the boat starts
@@ -1252,6 +1269,7 @@ void ASailboatPawn::ResetBoat()
 	if (!bTrafficBoat && FParse::Value(SailingArgs::Dev(), TEXT("SailingReef="), ReefArg))
 	{
 		Controls.Reef = FMath::Clamp(ReefArg, 0, int32(Boat.GetConfig().ReefLuffFraction.size()));
+		SquareReefFromArg(Boat.GetConfig(), ReefArg, Controls);
 	}
 	TrimAssist.Reset();
 	// Prologue step 2: the crew start again from the reset boat (the scene's checkpoint moves the player as it re-enters).
@@ -1843,6 +1861,28 @@ double ASailboatPawn::GetHeadingTrueDeg() const
 	return SailingNav::NormalizeDeg(FMath::RadiansToDegrees(Boat.GetTelemetry().Heading));
 }
 
+void ASailboatPawn::SetCoachWhy(bool bOpen)
+{
+	if (bOpen == bCoachWhy) return;
+	bCoachWhy = bOpen;
+	if (bOpen)
+	{
+		// Bean, Dec 2 2026: the why pauses the game in lessons and free sail, never in a race.
+		const ATrafficManager* TM = ATrafficManager::Find(GetWorld());
+		const bool bRacing = TM && TM->GetRace() != nullptr;
+		if (!bRacing && !UGameplayStatics::IsGamePaused(this))
+		{
+			UGameplayStatics::SetGamePaused(this, true);
+			bPausedForWhy = true;
+		}
+	}
+	else if (bPausedForWhy)
+	{
+		bPausedForWhy = false;
+		UGameplayStatics::SetGamePaused(this, false);
+	}
+}
+
 void ASailboatPawn::GlanceAtWrist()
 {
 	const double Now = FPlatformTime::Seconds();
@@ -1890,13 +1930,13 @@ bool ASailboatPawn::TakeBearing()
 	{
 		// By day, aids are seen to a few miles; at night only the lights, out to their range.
 		const double Range = bDark ? (N.bLit ? (N.Light.RangeNm > 0.0 ? N.Light.RangeNm : 3.0) * SailingNav::MetersPerNauticalMile : 0.0) : 3.0 * SailingNav::MetersPerNauticalMile;
-		Consider(N.Name.IsEmpty() ? FString(TEXT("Aid")) : N.Name, FVector2D(N.X, N.Y), Range);
+		Consider(N.Name.IsEmpty() ? FString(TEXT("Aid")) : SailingChart::PlaceName(N.Name), FVector2D(N.X, N.Y), Range);
 	}
 	if (!bDark)
 	{
 		for (const FLandmark& L : Lake.Landmarks)
 		{
-			Consider(L.Name.IsEmpty() ? FString(TEXT("Landmark")) : L.Name, FVector2D(L.X, L.Y), (L.bConspicuous ? 8.0 : 4.0) * SailingNav::MetersPerNauticalMile);
+			Consider(L.Name.IsEmpty() ? FString(TEXT("Landmark")) : SailingChart::PlaceName(L.Name), FVector2D(L.X, L.Y), (L.bConspicuous ? 8.0 : 4.0) * SailingNav::MetersPerNauticalMile);
 		}
 	}
 	if (BestName.IsEmpty())
@@ -1984,7 +2024,9 @@ namespace
 			{ TEXT("Reef"), { TEXT("Reef"), TEXT("") } }, { TEXT("Board"), { TEXT("Board up / down"), TEXT("") } },
 			{ TEXT("Righting"), { TEXT("Right a capsized boat"), TEXT("") } }, { TEXT("EngineNeutral"), { TEXT("Engine to neutral"), TEXT("") } },
 			{ TEXT("ToggleLearning"), { TEXT("Learning mode"), TEXT("") } }, { TEXT("ToggleDifficulty"), { TEXT("Difficulty"), TEXT("") } },
-			{ TEXT("ToggleHud"), { TEXT("Instruments"), TEXT("") } }, { TEXT("Wrist"), { TEXT("Glance at your wrist compass"), TEXT("") } }, { TEXT("ResetBoat"), { TEXT("Reset the boat"), TEXT("") } },
+			{ TEXT("ToggleHud"), { TEXT("Instruments"), TEXT("") } }, { TEXT("Wrist"), { TEXT("Glance at your wrist compass"), TEXT("") } },
+			{ TEXT("CoachWhy"), { TEXT("Tips: why (pauses outside a race)"), TEXT("") } }, { TEXT("LastTip"), { TEXT("Tips: show the last tip again"), TEXT("") } },
+			{ TEXT("LessonSteps"), { TEXT("Lesson: show all the steps"), TEXT("") } }, { TEXT("ResetBoat"), { TEXT("Reset the boat"), TEXT("") } },
 			{ TEXT("Chart"), { TEXT("Chart"), TEXT("") } }, { TEXT("Bearing"), { TEXT("Take a bearing"), TEXT("") } },
 			{ TEXT("Gps"), { TEXT("GPS on the chart"), TEXT("") } }, { TEXT("ClearPlot"), { TEXT("Clear the plot"), TEXT("") } },
 			{ TEXT("Logbook"), { TEXT("Ship's log"), TEXT("") } }, { TEXT("Replay"), { TEXT("Watch your last run"), TEXT("") } },
@@ -2154,6 +2196,8 @@ void ASailboatPawn::MakeActions(UObject* Outer, const TArray<FSailingKeyBinding>
 		Action = NewObject<UInputAction>(Outer, *FString::Printf(TEXT("IA_%s"), *Binding.Action.ToString()));
 		Action->ValueType = Binding.Action == NAME_Look ? EInputActionValueType::Axis2D
 			: (IsButtonAction(Binding.Action) ? EInputActionValueType::Boolean : EInputActionValueType::Axis1D);
+		// The Why key pauses the game (docs/hud-coaching/): it, and Esc, must still work to close it again.
+		Action->bTriggerWhenPaused = Binding.Action == TEXT("CoachWhy") || Binding.Action == TEXT("Menu");
 	}
 }
 
@@ -2655,6 +2699,11 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 	{
 		Eye = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(Helm->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 	}
+	// A ship's wheel (the frigate's double wheel, about 1.8 m across) fills the view from behind its hub: the eye stands at
+	// the weather side of it, clear of the rim, where her deck and sails show past it (Nov 30 2026). -SailingWheelEyeBehind
+	// keeps the helm's own head.
+	static SailingArgs::FCachedFlag WheelBehindArg(TEXT("SailingWheelEyeBehind"));
+	if (C.HasSquareRig() && !WheelBehindArg.Get()) Eye.Y = Side * 115.f;
 	// docs/cockpit-tack/: through a tack or gybe the helm's head drops under the boom and bobs with their steps, and the
 	// trimmer crosses just ahead of it: the eye follows it steadied (FCockpitEye), keeping off the other heads and the
 	// boom, and leads the look a little into the turn. -SailingCockpitRaw is the head as it was.
@@ -3056,7 +3105,9 @@ void ASailboatPawn::UpdateCrewShown()
 		USkeletalMeshComponent* Figure = Crew[I];
 		if (!Figure) continue;
 		const bool bHelm = I == Crew.Num() - 1;
-		if (!(bCockpit && bHelm)) Figure->SetVisibility(bShow, true);   // (the cockpit view hides the helm itself)
+		// (the cockpit view hides the helm itself; a hidden crew hides it here too: a ship's wheel view is the walker's camera,
+		// which never hid it, so the frigate's helm stood drawn beside the wheel eye, Dec 3 2026)
+		if (!(bCockpit && bHelm) || !bShow) Figure->SetVisibility(bShow, true);
 		if (!bShow) Figure->VisibilityBasedAnimTickOption = bHelm ? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones : EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		else if (bWasHidden) Figure->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
 	}
@@ -3403,8 +3454,8 @@ void ASailboatPawn::UpdateLogbook(float DeltaSeconds)
 		bLogStarted = true;
 		FLaunchSpot Spot;
 		const FString From = GM->GetLaunchSpot(Spot) ? Spot.Name : FString(TEXT("open water"));
-		Logbook.Begin(ASailingGameMode::WorldDisplayName(USailingSettings::Get()->World), UTF8_TO_TCHAR(Boat.GetConfig().Name), GM->GetUnixTime(), GM->GetUtcOffsetHours());
-		Logbook.Add(MakeLogEntry(TEXT("Event"), FString::Printf(TEXT("Underway from %s in the %hs; %s"), *From, Boat.GetConfig().Name,
+		Logbook.Begin(ASailingGameMode::WorldDisplayName(USailingSettings::Get()->World), UTF8_TO_TCHAR(BoatDisplayName(Boat.GetConfig().Type)), GM->GetUnixTime(), GM->GetUtcOffsetHours());
+		Logbook.Add(MakeLogEntry(TEXT("Event"), FString::Printf(TEXT("Underway from %s in the %hs; %s"), *From, BoatDisplayName(Boat.GetConfig().Type),
 			*FString(WeatherPresetName(GM->GetWeather().GetPreset())).ToLower())));
 		// Watches on the half hour of the local clock.
 		NextWatchUnix = FMath::CeilToDouble(GM->GetUnixTime() / 1800.0) * 1800.0;
@@ -3516,6 +3567,11 @@ void ASailboatPawn::StartDrill(ESailingDrill Drill)
 		Controls.MainSheet = Controls.JibSheet = 0.6;
 		TrimAssist.Reset(); // a new start: no held ease or tack call carried over (feedback #23)
 		if (!bTrafficBoat && FParse::Param(SailingArgs::Dev(), TEXT("SailingSpinnaker"))) Controls.bSpinnaker = Boat.GetConfig().HasSpinnaker();
+		if (int32 StartReef = 0; !bTrafficBoat && FParse::Value(SailingArgs::Dev(), TEXT("SailingReef="), StartReef))
+		{
+			Controls.Reef = FMath::Clamp(StartReef, 0, int32(Boat.GetConfig().ReefLuffFraction.size()));
+			SquareReefFromArg(Boat.GetConfig(), StartReef, Controls);
+		}
 		ApplyStateToTransform();
 	}
 	MaxContactKnots = 0.0;
@@ -4744,6 +4800,8 @@ void ASailboatPawn::OnZoom(const FInputActionValue& Value)
 
 void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 {
+	// Paused, only the Why key and Esc reach here (bTriggerWhenPaused), and only to close the why (docs/hud-coaching/).
+	if (UGameplayStatics::IsGamePaused(this) && Action != TEXT("CoachWhy") && !(Action == TEXT("Menu") && bCoachWhy)) return;
 	USailingSettings* Settings = USailingSettings::Get();
 	if (bKeysOpen)
 	{
@@ -4837,6 +4895,11 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		else if (Action == TEXT("MenuDown")) WatchSpeed = FMath::Max(WatchSpeed * 0.5f, 0.25f);
 		return;
 	}
+	// HUD coaching slice 2 (docs/hud-coaching/): Why, the last tip, the lesson's steps.
+	if (Action == TEXT("CoachWhy")) { SetCoachWhy(!bCoachWhy); return; }
+	if (Action == TEXT("Menu") && bCoachWhy) { SetCoachWhy(false); return; }   // Esc closes the why first
+	if (Action == TEXT("LastTip")) { ++LastTipPresses; return; }
+	if (Action == TEXT("LessonSteps")) { bLessonStepsOpen = !bLessonStepsOpen; return; }
 	// The game menu (HUD coaching plan slice 3, docs/game-menu/): Tab, the controller's View, and the chart and logbook keys
 	// open it (on their tab) wherever the front end runs; runs without it keep the old overlays.
 	ASailingHUD* const MenuHud = [this]() -> ASailingHUD*
@@ -4950,7 +5013,7 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		const FBoatConfig& C = Boat.GetConfig();
 		if (!C.HasSpinnaker())
 		{
-			StatusMessage = FString::Printf(TEXT("The %hs carries no spinnaker"), C.Name);
+			StatusMessage = FString::Printf(TEXT("The %hs carries no spinnaker"), BoatDisplayName(C.Type));
 		}
 		else
 		{
@@ -4965,7 +5028,7 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	{
 		const int32 Max = int32(Boat.GetConfig().ReefLuffFraction.size());
 		Controls.Reef = Max == 0 ? 0 : (Controls.Reef + 1) % (Max + 1);
-		StatusMessage = Max == 0 ? FString::Printf(TEXT("The %hs has no reef points"), Boat.GetConfig().Name)
+		StatusMessage = Max == 0 ? FString::Printf(TEXT("The %hs has no reef points"), BoatDisplayName(Boat.GetConfig().Type))
 			: (Controls.Reef == 0 ? FString(TEXT("Reefs shaken out: full main")) : FString::Printf(TEXT("Reef %d in"), Controls.Reef));
 		StatusUntil = Boat.GetState().Time + 3.0;
 	}
@@ -5083,7 +5146,7 @@ TArray<TPair<FString, FString>> ASailboatPawn::GetMenuRows() const
 	auto OnOff = [](bool b) { return FString(b ? TEXT("On") : TEXT("Off")); };
 	TArray<TPair<FString, FString>> Rows;
 	Rows.Add({ TEXT("Sailing area (restarts)"), FString(ASailingGameMode::WorldDisplayName(S->World)) });
-	Rows.Add({ TEXT("Boat"), FString(BoatTypeName(EBoatType(FMath::Clamp(S->BoatType, 0, int32(EBoatType::Count) - 1)))) });
+	Rows.Add({ TEXT("Boat"), FString(BoatDisplayName(EBoatType(FMath::Clamp(S->BoatType, 0, int32(EBoatType::Count) - 1)))) });
 	Rows.Add({ TEXT("Drill (Left/Right starts it)"), FString(DrillName(MenuDrill)) });
 	FString RaceState = TEXT("None (Right starts one)");
 	if (const ATrafficManager* TM = ATrafficManager::Find(GetWorld()))
@@ -5429,6 +5492,9 @@ void ASailboatPawn::UpdateCapture(float DeltaSeconds)
 			HelmFigure->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 			Location = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(HelmFigure->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 		}
+		// A ship's wheel: beside it, to weather, as the cockpit view (UpdateCockpitCamera).
+		static SailingArgs::FCachedFlag CaptureWheelBehindArg(TEXT("SailingWheelEyeBehind"));
+		if (Boat.GetConfig().HasSquareRig() && !CaptureWheelBehindArg.Get()) Location.Y = HelmSide * 115.f;
 		CaptureCamera->SetRelativeLocationAndRotation(Location, Rotation);
 		// We are the helmsman: hide the crew figures beside us (the camera is in one's head and the simple figures
 		// would fill a phone's frame); those further forward stay in view, as in the reference clips.

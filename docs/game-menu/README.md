@@ -48,7 +48,8 @@ it uses.
 - The glossary lives in code (`SailHandbook::Glossary()`, `Handbook.cpp`) so the tab needs no content change: a term is a
   name, a meaning and the lower-case forms that find it in a tip (whole words, two-word and hyphenated forms allowed).
   The meanings defer to the lessons' wording; it can move to `Content/Learning` later (that file needs Bean's label).
-- A tip's list title is its text's first clause (`TitleOf`); when slice 2 gives tips a headline, use that instead.
+- A tip's list title is its head (`TitleOf`, slice 2's headline), or the text's first clause for content without one; a
+  repeated head in one section is numbered ("Jib luffing (2)").
 
 ## Stills
 

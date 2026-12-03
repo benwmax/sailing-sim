@@ -134,7 +134,8 @@ TArray<int32> SailHandbook::TermsIn(const FString& Text)
 
 FString SailHandbook::TitleOf(const FLearningTip& Tip)
 {
-	const FString Text = FLearningContent::ResolveKeys(Tip.Text).TrimStartAndEnd();
+	// The card's head when the content has one (HUD coaching slice 2); older content falls back to the text's first clause.
+	const FString Text = FLearningContent::ResolveKeys(Tip.Head.IsEmpty() ? Tip.Text : Tip.Head).TrimStartAndEnd();
 	int32 Cut = Text.Len();
 	for (int32 I = 0; I < Text.Len(); ++I)
 	{
@@ -192,6 +193,18 @@ TArray<SailHandbook::FSection> SailHandbook::Build(const FLearningContent& Conte
 			if (TopicId == Topic.Id) S.Entries.Add(MakeEntry(T));
 		}
 		if (S.Entries.Num()) Out.Add(MoveTemp(S));
+	}
+	// Two tips with the same head (one reaching, one upwind) read "Jib luffing" and "Jib luffing (2)" in a section.
+	for (FSection& Section : Out)
+	{
+		TArray<FString> PlainTitles;
+		for (const FEntry& E : Section.Entries) PlainTitles.Add(E.Title);
+		for (int32 EntryIndex = 1; EntryIndex < Section.Entries.Num(); ++EntryIndex)
+		{
+			int32 SameCount = 1;
+			for (int32 Earlier = 0; Earlier < EntryIndex; ++Earlier) if (PlainTitles[Earlier] == PlainTitles[EntryIndex]) ++SameCount;
+			if (SameCount > 1) Section.Entries[EntryIndex].Title += FString::Printf(TEXT(" (%d)"), SameCount);
+		}
 	}
 	return Out;
 }

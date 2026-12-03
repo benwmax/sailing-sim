@@ -33,8 +33,9 @@ namespace SailHandbook
 	/** The glossary terms a text uses (whole words, any case, any of a term's forms), as indices in glossary order. */
 	SAILINGSIM_API TArray<int32> TermsIn(const FString& Text);
 
-	/** A tip's line in the list: the first clause of its text (to the first ':', '.', '!', '?' or ';'), at most nine
-	 *  words, and "(dinghy)" after a dinghy's wording. Key tokens are resolved. */
+	/** A tip's line in the list: its head (the card's headline), or for content without one the first clause of its text
+	 *  (to the first ':', '.', '!', '?' or ';'); at most nine words, and "(dinghy)" after a dinghy's wording. Key tokens
+	 *  are resolved. Build numbers a repeated title within a section ("Jib luffing (2)"). */
 	SAILINGSIM_API FString TitleOf(const FLearningTip& Tip);
 
 	struct FEntry

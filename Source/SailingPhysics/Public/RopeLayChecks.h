@@ -54,6 +54,53 @@ namespace Sailing
 		 *  joining on the knot's tangent, a bowline's loop round the clew, the same points every time. */
 		SAILINGPHYSICS_API FRopeLayCheck Knots();
 
+		// Rope physics phase A (docs/rope-sim/, RopeSim.h): the loose rope's solver.
+		/** 3.3 m of rope hung between two points 3 m apart sags as its catenary does (2%) and keeps its length (1%). */
+		SAILINGPHYSICS_API FRopeLayCheck SimHang();
+		/** A 2 m rope hung by one end swings at a hanging chain's period (2 pi / (1.2024 sqrt(g / L)), within 5%). */
+		SAILINGPHYSICS_API FRopeLayCheck SimSwing();
+		/** A 4 m tail whipped by its end and a 4 m sheet shaken by one end stay within 1% of their length. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLength();
+		/** A rope draped over a round spar lies on it (every point over the top within 2 mm of the surface, none in it). */
+		SAILINGPHYSICS_API FRopeLayCheck SimOverCurve();
+		/** The lazy sheet over the trunk with its clew flogging in a rolling boat: its centreline never more than half its
+		 *  radius into the trunk or the deck, and never laid again by the fail-safe. */
+		SAILINGPHYSICS_API FRopeLayCheck SimStaysOut();
+		/** Held at 1 a sheet is the lay (2 mm); eased to loose and taken up again over half a second, no point jumps. */
+		SAILINGPHYSICS_API FRopeLayCheck SimTightSteady();
+		/** A 1.5 m tail dropped on the side deck is asleep inside 3 s and does not move again; a rope hanging still between
+		 *  two points (long segments and short, nearly tight to deep) goes to sleep too. */
+		SAILINGPHYSICS_API FRopeLayCheck SimComesToRest();
+		/** A metre trimmed at the cleat: the sheet a metre shorter, the tail a metre longer, the braid a metre through the
+		 *  cleat; through a lead block the rope a moving clew needs comes from the other side, the total unchanged, and
+		 *  slack rope flogged on one side of a block does not creep through it. */
+		SAILINGPHYSICS_API FRopeLayCheck SimTrim();
+		/** Two seconds of a sheet and tail at 30, 45 and 60 frames a second end within 2 cm of the same rope at 120. */
+		SAILINGPHYSICS_API FRopeLayCheck SimFrameRates();
+		/** A held clock changes nothing to the bit, a reset and a 2 s hitch do not throw the rope, a point that is not a
+		 *  number lays it again once, a sleeping rope wakes when a fitting moves. */
+		SAILINGPHYSICS_API FRopeLayCheck SimFailSafe();
+		/** Eight 4 m ropes over the trunk: the time a point a step (printed, not a pass mark) and still out of the boat. */
+		SAILINGPHYSICS_API FRopeLayCheck SimCost();
+
+		// Rope physics in the game (docs/rope-sim/, RopeLoose.h): the layer between the solver and a boat's drawn ropes.
+		/** A hanging rope hauled 25 cm and eased 40 through its far fitting: its ledger exact, its length kept (1%). */
+		SAILINGPHYSICS_API FRopeLayCheck SimEndFeed();
+		/** The model boat baked from "is this point in the boat": the height itself over open deck and roof (1 mm), never
+		 *  letting a rope's centre into the boat, never solid more than two cells past it. */
+		SAILINGPHYSICS_API FRopeLayCheck SimField();
+		/** Both jib sheets through a tack as the game hands them over (lays and slacks changing places): no drawn rope
+		 *  jumps, none goes into the boat or the mast, the sheet let go falls slack and goes round the front of the mast,
+		 *  the new working sheet is hauled tight and is the lay again, no fail-safe fires, all comes to rest. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseTack();
+		/** A sheet left the wrong side of the mast from its lay (the lay changed its way) is laid again at once. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseCaught();
+		/** Tight, short and under-cover pieces are the lay; the point budget holds; a piece not handed over is forgotten;
+		 *  a held clock and a second run give the same ropes to the bit. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseRules();
+		/** Ten pieces at 45 frames a second: the time a frame (printed, not a pass mark). */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseCost();
+
 		SAILINGPHYSICS_API std::vector<FRopeLayCheck> All();
 	}
 }

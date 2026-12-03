@@ -197,7 +197,7 @@ namespace SailGallery
 			I.Category = TEXT("Boats");
 			I.Folder = TEXT("/Game/Boats");
 			I.Tags.Add(B.bDinghy ? TEXT("Dinghy") : B.bMultihull ? TEXT("Multihull") : TEXT("Keelboat"));
-			if (B.Type == 0) { I.Tags.Add(TEXT("ASA 101")); I.Tags.Add(TEXT("Hero detail")); I.bHero = true; }
+			if (B.Type == 0) { I.Tags.Add(TEXT("Lesson boat")); I.Tags.Add(TEXT("Hero detail")); I.bHero = true; }
 			Items.Add(I);
 		}
 		const TArray<FString>& Order = Categories();

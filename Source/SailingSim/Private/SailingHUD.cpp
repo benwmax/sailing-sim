@@ -1074,7 +1074,7 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 				const float A0 = I * PI / 6.f, A1 = (I + 1) * PI / 6.f;
 				DrawLine(P.X + 4.f * UIScale * FMath::Cos(A0), P.Y + 4.f * UIScale * FMath::Sin(A0), P.X + 4.f * UIScale * FMath::Cos(A1), P.Y + 4.f * UIScale * FMath::Sin(A1), Ink, 1.f);
 			}
-			DrawText(L.Name.ToUpper(), Ink, P.X + 6.f * UIScale, P.Y - 4.f * UIScale, Tiny, UIScale);
+			DrawText(SailingChart::PlaceName(L.Name).ToUpper(), Ink, P.X + 6.f * UIScale, P.Y - 4.f * UIScale, Tiny, UIScale);
 		}
 	}
 
@@ -1498,6 +1498,9 @@ void ASailingHUD::DrawControlsCard(const ASailboatPawn& Boat)
 		FLine{ TEXT("Pause menu (settings, restart, quit)"), TEXT("Esc"), Pad(TEXT("Menu"), false) },
 		One(TEXT("Instruments"), TEXT("ToggleHud")),
 		One(TEXT("Wrist compass (interface off)"), TEXT("Wrist")),
+		One(TEXT("Tip: why (pauses outside a race)"), TEXT("CoachWhy")),
+		One(TEXT("Last tip again"), TEXT("LastTip")),
+		One(TEXT("Lesson: all the steps"), TEXT("LessonSteps")),
 		One(TEXT("Reset boat"), TEXT("ResetBoat")),
 		FLine{ TEXT("Camera"), TEXT("Mouse, wheel"), Pad(TEXT("Look"), false) },
 		One(TEXT("Change view (chase, overview, helm)"), TEXT("ChangeView")),
@@ -1572,14 +1575,14 @@ void SailingCollectTips(const ASailboatPawn& Boat, const UWorld* World, TArray<T
 		{
 			// A squall line in a gale (the mistral's): no thunderstorm, no lightning.
 			if (W.Storm == EStormPhase::Building)
-				Tips.Add({ TEXT("Squall coming: a line of heavier rain and a harder gust behind it. Watch for the dark water upwind and be ready to depower."), 3 });
+				Tips.Add({ TEXT("Squall coming: watch upwind and be ready to depower."), 3 });
 			else if (W.Storm == EStormPhase::GustFront)
-				Tips.Add({ TEXT("Squall: depower (ease sheets, traveller down) and keep the bow off the wind until it passes."), 3 });
+				Tips.Add({ TEXT("Squall: ease the sheets, traveller down, bow off the wind."), 3 });
 		}
 		else if (W.Storm == EStormPhase::Building)
-			Tips.Add({ TEXT("Thunderstorm building to the west-northwest: watch for the dark line of the gust front on the water and reef or head in."), 3 });
+			Tips.Add({ TEXT("Thunderstorm building: reef or head in now."), 3 });
 		else if (W.Storm == EStormPhase::GustFront || W.Storm == EStormPhase::Rain)
-			Tips.Add({ TEXT("Storm: depower (ease sheets, hike), keep the bow off the wind, and stay clear of the mast in lightning."), 3 });
+			Tips.Add({ TEXT("Storm: ease the sheets, hike, keep the bow off the wind."), 3 });
 	}
 }
 
@@ -1603,12 +1606,11 @@ void SailingCollectBoatTips(const FBoatTelemetry& T, double WindwardSide, const 
 	const ENoGoCue Cue = NoGoCueFor(T, Easy);
 	if (bEasyRecovering)
 	{
-		Tips.Add({ TEXT("In irons: the jib is backed to push the bow off. Next time do it yourself: hold the jib out on the side the wind comes from (opposite where the bow should go), and as she drifts back push the tiller toward the side you want the bow to go."), 2 });
+		Tips.Add({ TEXT("In irons: the crew backed the jib for you. Next time, back it yourself."), 2 });
 	}
 	else if (T.bInIrons)
 	{
-		Tips.Add({ TEXT("Stuck head to wind. Push the tiller toward the boom and hold the jib out to the side the bow should go (backing it)."), 2 });
-		Tips.Add({ TEXT("You will drift backward first; the bow falls off, then trim in and sail away."), 0 });
+		Tips.Add({ TEXT("Stuck head to wind: push the tiller toward the boom and back the jib (B)."), 2 });
 	}
 	else if (bHoldNoGo)
 	{
@@ -1616,11 +1618,11 @@ void SailingCollectBoatTips(const FBoatTelemetry& T, double WindwardSide, const 
 	}
 	else if (Cue == ENoGoCue::Inside)
 	{
-		Tips.Add({ TEXT("Too close to the wind: the sails cannot draw. Bear away (steer away from the wind) to about 45 degrees."), 2 });
+		Tips.Add({ TEXT("Too close to the wind: bear away to about 45 degrees."), 2 });
 	}
 	else if (Cue == ENoGoCue::Near)
 	{
-		Tips.Add({ TEXT("Close to the no-go zone (the red band on the wind dial): bear away a little before she slows."), 2 });
+		Tips.Add({ TEXT("Close to the no-go zone: bear away a little before she slows."), 2 });
 	}
 
 	auto Count = [](const FSailStripState* Strips, int32 N, ESailFlow Flow) { int32 K = 0; for (int32 I = 0; I < N; ++I) K += Strips[I].Flow == Flow; return K; };
@@ -1659,16 +1661,50 @@ void SailingCollectBoatTips(const FBoatTelemetry& T, double WindwardSide, const 
 	if (T.NumSquareSails > 0) return;
 	if (HeelLeeward > 22.0)
 		Tips.Add({ USailingSettings::Get()->UseSimpleControls() ? TEXT("Heeling too much: hike out (F) and ease the main (S) in the puffs.")
-			: TEXT("Heeling too much: hike out (F), ease the main or drop the traveler (C), flatten with backstay (8)."), 3 });
+			: TEXT("Heeling too much: hike out (F), ease the main or drop the traveler (C)."), 3 });
 	else if (HeelLeeward > 12.0 && C.Hike < 0.8)
 		Tips.Add({ TEXT("Building breeze: get the crew hiking (F)."), 0 });
 	if (T.HelmForce > 40.0)
-		Tips.Add({ TEXT("Heavy weather helm: the boat wants to round up. Ease the main to balance her."), 2 });
+		Tips.Add({ TEXT("Heavy weather helm: ease the main to balance her."), 2 });
 	if (FMath::Abs(TwaDeg) > 160.0 && !C.bWingOnWing)
-		Tips.Add({ TEXT("Dead downwind: try wing-on-wing (G), jib out on the opposite side. Watch for an accidental gybe."), 0 });
+		Tips.Add({ TEXT("Dead downwind: try wing-on-wing (G)."), 0 });
 	if (FMath::Abs(TwaDeg) > 170.0)
-		Tips.Add({ TEXT("Sailing by the lee risks an accidental gybe: steer a few degrees toward the wind."), 2 });
+		Tips.Add({ TEXT("Sailing by the lee: steer a few degrees toward the wind."), 2 });
 
+}
+
+FString SailingTipWhy(const FString& Tip)
+{
+	// The why behind each line above, by its headline (the text before the colon): the Why key opens it on the card.
+	static const TCHAR* const Whys[][2] = {
+		{ TEXT("Squall coming"), TEXT("A squall is a line of heavier rain with a harder gust behind it. You can see it coming as dark water upwind. Ease the sheets and drop the traveller before it reaches you, not after.") },
+		{ TEXT("Squall"), TEXT("Depower until it passes: ease the sheets, drop the traveller and keep the bow off the wind so the boat stays on her feet. It usually blows through in a few minutes.") },
+		{ TEXT("Thunderstorm building"), TEXT("Watch for the dark line of the gust front on the water. Storms build fast in the afternoon and arrive before the rain: reef or head for the dock while it is still calm.") },
+		{ TEXT("Storm"), TEXT("Depower: ease the sheets and hike to keep her flat, and keep the bow off the wind so she doesn't stall in irons. In lightning, stay low and clear of the mast, shrouds and other metal.") },
+		{ TEXT("In irons"), TEXT("Stopped head to wind, the sails can't fill. Hold the jib out on the side the wind comes from (opposite where the bow should go), and as she drifts back push the tiller toward the side you want the bow to go.") },
+		{ TEXT("Stuck head to wind"), TEXT("In irons the sails can't fill. Backing the jib pushes the bow off; with the tiller toward the boom she drifts backward first, the bow falls off, then you trim in and sail away.") },
+		{ TEXT("Too close to the wind"), TEXT("No sail can draw inside the no-go zone, about 45 degrees either side of the wind. Steer away from the wind until the sails fill and the boat picks up speed.") },
+		{ TEXT("Close to the no-go zone"), TEXT("The red band on the wind dial is the no-go zone. Close to its edge the sails start to soften and the boat slows; bear away a little and keep her moving.") },
+		{ TEXT("Heeling too much"), TEXT("Too much heel slows the boat and makes her hard to steer. Put the crew's weight on the high side first, then depower: ease the main in the puffs, drop the traveller, pull on the backstay.") },
+		{ TEXT("Building breeze"), TEXT("Crew weight on the high side keeps the boat flat, and a flat boat is faster and easier to steer.") },
+		{ TEXT("Heavy weather helm"), TEXT("When the tiller pulls hard the boat wants to round up into the wind. Easing the main or flattening her takes the load off the rudder.") },
+		{ TEXT("Dead downwind"), TEXT("With the wind right behind, the jib hides behind the main. Hold it out on the other side to catch the wind. Watch for an accidental gybe.") },
+		{ TEXT("Sailing by the lee"), TEXT("The wind is coming over the same side as the boom, so an accidental gybe is close. A few degrees toward the wind puts it back behind the sail.") },
+	};
+	FString Head = Tip, Rest;
+	Tip.Split(TEXT(":"), &Head, &Rest);
+	for (const auto& W : Whys) if (Head == W[0]) return W[1];
+	return FString();
+}
+
+bool SailingIsTrimTip(const FString& Tip)
+{
+	// The trim lines above, by their openings (keep in step with SailingCollectBoatTips).
+	static const TCHAR* const Openings[] = { TEXT("Jib is luffing"), TEXT("Jib is stalled"), TEXT("Jib telltales streaming"),
+		TEXT("Main is luffing"), TEXT("Main is stalled"), TEXT("Main leech telltales streaming"),
+		TEXT("Sail is luffing"), TEXT("Sail is stalled"), TEXT("Leech telltales streaming") };
+	for (const TCHAR* Opening : Openings) if (Tip.StartsWith(Opening, ESearchCase::CaseSensitive)) return true;
+	return false;
 }
 
 void ASailingHUD::DrawTips(const ASailboatPawn& Boat)

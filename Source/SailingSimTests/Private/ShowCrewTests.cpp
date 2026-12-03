@@ -99,6 +99,15 @@ bool FSailingShowCrewShipTest::RunTest(const FString&)
 	Boat->SetBoat(int32(Sailing::EBoatType::J22));
 	W.Tick(30);
 	TestTrue(TEXT("Back on the J/22: her crew drawn again"), Visible(Boat) > 0);
+	// Dec 3 2026: taken aboard already at the helm (the cockpit view, which on a ship is the walker's camera beside the
+	// wheel), her helm figure was left drawn beside you: the crew's hiding skipped the helm in the cockpit.
+	Boat->SetCockpitView(true);
+	Boat->SetBoat(int32(Sailing::EBoatType::Commonwealth));
+	W.Tick(30);
+	TestEqual(TEXT("At the wheel: no helm figure drawn beside you"), Visible(Boat), 0);
+	Boat->SetCockpitView(false);
+	W.Tick(2);
+	TestEqual(TEXT("... nor out of the wheel view"), Visible(Boat), 0);
 	return true;
 }
 

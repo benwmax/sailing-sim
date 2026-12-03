@@ -20,6 +20,11 @@ SAILINGSIM_API void SailingCollectBoatTips(const Sailing::FBoatTelemetry& T, dou
  *  for the game's own start. In irons and the Easy crew's recovery still show at once. */
 constexpr double SailingNoGoTipHoldSeconds = 10.0;
 SAILINGSIM_API FString SailingPointOfSail(double TwaDeg, bool bInIrons);
+/** HUD coaching slice 1 (Bean Dec 2 2026): one of SailingCollectBoatTips' sail trim lines (luffing, stalled, streaming).
+ *  Trim advice lives only in the telltale panel (SSailHud::TrimVerdict), so the tip card leaves these out. */
+SAILINGSIM_API bool SailingIsTrimTip(const FString& Tip);
+/** HUD coaching slice 2: the why behind one of SailingCollectTips' lines (the Why key opens it); empty if it has none. */
+SAILINGSIM_API FString SailingTipWhy(const FString& Tip);
 
 /**
  * Cockpit instruments drawn on the canvas: boat speed, heading, apparent and true wind, heel, VMG, helm load

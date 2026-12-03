@@ -106,6 +106,31 @@ bool FSailingHandbookSectionsTest::RunTest(const FString&)
 	TestEqual(TEXT("A topic's heading"), S[3].Name, SailHandbook::TopicName(TEXT("rules")));
 	TestEqual(TEXT("Each entry's title"), S[2].Entries[0].Title, SailHandbook::TitleOf(*Trim));
 	TestEqual(TEXT("An unknown topic files under Other"), SailHandbook::TopicName(TEXT("astronomy")), SailHandbook::TopicName(TEXT("other")));
+	// Two tips sharing a head in one section: the second is numbered.
+	const FLearningTip* First = nullptr;
+	const FLearningTip* Second = nullptr;
+	for (int32 A = 0; A < Content.Tips.Num() && !Second; ++A)
+	{
+		for (int32 B = A + 1; B < Content.Tips.Num(); ++B)
+		{
+			const FLearningTip& TA = Content.Tips[A];
+			const FLearningTip& TB = Content.Tips[B];
+			if (TA.Topic == TB.Topic && SailHandbook::TitleOf(TA) == SailHandbook::TitleOf(TB)) { First = &TA; Second = &TB; break; }
+		}
+	}
+	if (First && Second)
+	{
+		const TArray<SailHandbook::FSection> Twin = SailHandbook::Build(Content, { First->Id, Second->Id }, {}, {});
+		if (TestEqual(TEXT("One topic for the twins"), Twin.Num(), 1) && TestEqual(TEXT("Both tips listed"), Twin[0].Entries.Num(), 2))
+		{
+			TestEqual(TEXT("The first keeps its title"), Twin[0].Entries[0].Title, SailHandbook::TitleOf(*First));
+			TestEqual(TEXT("The second is numbered"), Twin[0].Entries[1].Title, SailHandbook::TitleOf(*First) + TEXT(" (2)"));
+		}
+	}
+	else
+	{
+		AddInfo(TEXT("No two tips share a title: the numbering check is skipped"));
+	}
 	return true;
 }
 
