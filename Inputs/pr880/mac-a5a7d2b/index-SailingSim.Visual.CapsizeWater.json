@@ -1,0 +1,125 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "7EC4EC8F3D4B492DB8AAC69A89874D49",
+			"instanceName": "Bens-MacBook-Pro.local-1120",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-17.35.51",
+	"succeeded": 3,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.39700689911842346,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "Contacts",
+			"fullTestPath": "SailingSim.Visual.CapsizeWater.Contacts",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7EC4EC8F3D4B492DB8AAC69A89874D49"
+			],
+			"duration": 0.0079355798661708832,
+			"dateTime": "2026.12.03-17.35.50",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Going over: 14 entries (14 of the rig, 0 to starboard), strongest 11.7; righting: 1239 sail drains; churn 1449",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-17.35.50"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Draft",
+			"fullTestPath": "SailingSim.Visual.CapsizeWater.Draft",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7EC4EC8F3D4B492DB8AAC69A89874D49"
+			],
+			"duration": 0.0083496682345867157,
+			"dateTime": "2026.12.03-17.35.50",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Upright: whole-attitude draft within 0.099 m of the formula's",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-17.35.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Across her middle: upright 1.55 m wide 0.20 deep; on her side 0.85 wide 1.10 deep; turtled 2.35 wide 0.60 deep",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-17.35.50"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Kick",
+			"fullTestPath": "SailingSim.Visual.CapsizeWater.Kick",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7EC4EC8F3D4B492DB8AAC69A89874D49"
+			],
+			"duration": 0.38072165846824646,
+			"dateTime": "2026.12.03-17.35.50",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Kick: foam 0.71 at once, 0.001 after 30 s; ring 0.72 m out at 0.5 s, 2.26 m at 1.5 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-17.35.51"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
