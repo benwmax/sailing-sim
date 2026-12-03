@@ -1,0 +1,72 @@
+Setting up bundled DotNet SDK
+/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/ThirdParty/DotNet/10.0/mac-arm64
+Running dotnet Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll SailingSimEditor Mac Development -Project=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -WaitMutex -NoHotReload
+Log file: /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Log.txt
+Determining max actions to execute in parallel (18 physical cores, 18 logical cores)
+  Executing up to 18 processes, one per physical core
+Using 'git status' to determine working set for adaptive non-unity build (/Users/ben/myProjects/sailing-sim/Artifacts/wt-code).
+UbaServer - Listening on 0.0.0.0:1345
+Invalidating makefile for SailingSimEditor (source file removed)
+Compiling with Mac SDK 27.2, minimum Target OS version 14.00
+UHT compiled-in object format Default
+Building SailingSimEditor...
+===== Toolchain Information =====
+Using Clang compiler 21.1.6 (/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++)
+  Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+Using Clang archiver (/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/libtool)
+  Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 39 action(s)
+  CPU 18 physical cores, 18 logical cores
+  Memory 48 GB physical, 31.88 GB/48 GB committed
+  UBA Storage capacity 40 GB
+[1/39] sh Executing post build script (PostBuild-1.sh) [NoUba]
+Sentry: Start debug symbols upload
+Sentry: Automatic symbols upload is not required for Editor target. Skipping...
+[2/39] Compile [Apple] DemoHelm.cpp
+[3/39] Compile [Apple] Traffic.cpp
+[4/39] Compile [Apple] BoatModel.cpp
+[5/39] Link [Apple] libUnrealEditor-SailingPhysics.dylib
+[6/39] Compile [Apple] MarseilleTests.cpp
+[7/39] Compile [Apple] FirstLaunchTests.cpp
+[8/39] Compile [Apple] CrewCostTests.cpp
+[9/39] Compile [Apple] ChaseCameraTests.cpp
+[10/39] Compile [Apple] LakeTests.cpp
+[11/39] Compile [Apple] CoastTests.cpp
+[12/39] Compile [Apple] BluebonnetTests.cpp
+[13/39] Compile [Apple] OceanTests.cpp
+[14/39] Compile [Apple] CrewMotionTests.cpp
+[15/39] Compile [Apple] PerfTests.cpp
+[16/39] Compile [Apple] PhotoModeTests.cpp
+[17/39] Compile [Apple] Module.SailingSim.7.cpp
+[18/39] Compile [Apple] PrologueTests.cpp
+[19/39] Compile [Apple] StormTests.cpp
+[20/39] Compile [Apple] ShowCrewTests.cpp
+[21/39] Compile [Apple] StormWaterTests.cpp
+[22/39] Compile [Apple] RigClearanceTests.cpp
+[23/39] Compile [Apple] StartHoldTests.cpp
+[24/39] Compile [Apple] ShowroomTests.cpp
+[25/39] Compile [Apple] SliceTests.cpp
+[26/39] Compile [Apple] SmokeTests.cpp
+[27/39] Compile [Apple] Module.SailingSim.4.cpp
+[28/39] Compile [Apple] TrafficTests.cpp
+[29/39] Compile [Apple] WaterTests.cpp
+[30/39] Compile [Apple] Module.SailingSim.1.cpp
+[31/39] Compile [Apple] UITests.cpp
+[32/39] Compile [Apple] Module.SailingSim.2.cpp
+[33/39] Compile [Apple] VisualTests.cpp
+[34/39] Compile [Apple] WorldStreamingTests.cpp
+[35/39] Compile [Apple] Module.SailingSim.3.cpp
+[36/39] Compile [Apple] Module.SailingSim.6.cpp
+[37/39] Compile [Apple] Module.SailingSim.5.cpp
+[38/39] Link [Apple] libUnrealEditor-SailingSim.dylib
+[39/39] Link [Apple] libUnrealEditor-SailingSimTests.dylib
+
+Total time in Unreal Build Accelerator local executor: 23.81 seconds
+Output binary: /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor
+Deploying SailingSimEditor Mac Development...
+Deploying now!
+
+Result: Succeeded
+Total execution time: 27.23 seconds
+Trace written to file /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Trace.uba with size 12.7kb

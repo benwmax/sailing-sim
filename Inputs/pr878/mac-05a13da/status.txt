@@ -1,0 +1,18 @@
+queued 12:57:03: the next gap (low priority)
+#878 05a13da on main b5d94fea5 start 12:59:30
+  built, warnings 0
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 13:00:26
+  SailingSim.Traffic (exit 0): 8 passed, 0 failed, 8 total 13:01:02
+  SailingSim.Physics.PolarGate (exit 0): 1 passed, 0 failed, 1 total 13:02:20
+  polar.sh --quick (standalone) exit 0 13:02:48
+      15 135.0   7.20    7.25   +0.7    3.7    1.0    2.4     24  ORC, spinnaker, 15 kn interpolated 14-20
+      15 150.0   6.68    6.63   -0.8    2.6    1.4    3.4     36  ORC, spinnaker, 15 kn interpolated 14-20
+    
+    0 of 39 points outside tolerance, worst 8.0%
+  traffic.sh (standalone) exit 0 13:03:14
+        J/22 4 finishes (23:18)
+        J/22 1 finishes (23:45)
+        J/22 2 finishes (24:46)
+        J/22 3 finishes (25:03)
+        J/22 5 finishes (26:22)
+        Race over: results posted

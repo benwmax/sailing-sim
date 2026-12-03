@@ -1,0 +1,25 @@
+PASS  0 Port tack meets starboard tack                             Rule 12(a)(i)          no-rules      3 m  rules     61 m (safe  40)  give-way turn  30.2 slow 0.00  stand-on turn   0.4  collisions 0
+PASS  1 Same tack: windward keeps clear of leeward                 Rule 12(a)(ii)         no-rules     18 m  rules     55 m (safe  40)  give-way turn  21.9 slow 0.19  stand-on turn   0.4  collisions 0
+PASS  2 Overtaking: the faster powerboat keeps clear               Rule 13                no-rules      0 m  rules    339 m (safe  40)  give-way turn  29.9 slow 0.00  stand-on turn   0.0  collisions 0
+PASS  3 A sailboat overtaking a powerboat keeps clear              Rule 13 before Rule 18 no-rules      3 m  rules     92 m (safe  40)  give-way turn  19.2 slow 0.08  stand-on turn   0.0  collisions 0
+PASS  4 Head-on: both alter to starboard                           Rule 14                no-rules      0 m  rules    793 m (safe  40)  give-way turn  29.9 slow 0.00  stand-on turn   0.0  collisions 0
+PASS  5 Crossing: give way to the vessel on your starboard side    Rule 15                no-rules      0 m  rules    324 m (safe  40)  give-way turn  29.9 slow 0.00  stand-on turn   0.0  collisions 0
+PASS  6 Power gives way to sail                                    Rule 18(a)             no-rules      7 m  rules    401 m (safe  40)  give-way turn  30.0 slow 0.00  stand-on turn   1.1  collisions 0
+PASS  7 Sail keeps clear of a vessel engaged in fishing            Rule 18(b)             no-rules     16 m  rules     99 m (safe  40)  give-way turn  19.8 slow 0.00  stand-on turn   0.0  collisions 0
+PASS  8 Sail does not impede a ship in the channel                 Rules 9 and 18(d)      no-rules     19 m  rules    352 m (safe 296)  give-way turn 122.9 slow 0.31  stand-on turn   0.0  collisions 0
+PASS  9 Stand-on vessel acts when the other does not               Rule 17(b) and Rule 34(d) no-rules      0 m  rules    323 m (safe  40)  give-way turn   0.0 slow 0.00  stand-on turn 179.9  collisions 0
+PASS 10 Busy water: sailboats, runabouts and a trawler for 20 minutes All of Part B          no-rules      0 m  rules     21 m (safe   0)  give-way turn   0.0 slow 0.00  stand-on turn   0.0  collisions 0
+Race: over after 1582 s, 0 collisions
+  J/22 1   place 2 points 2  finish 1425 s marks 4
+  J/22 2   place 3 points 3  finish 1486 s marks 4
+  J/22 3   place 4 points 4  finish 1503 s marks 4
+  J/22 4   place 1 points 1  finish 1398 s marks 4
+  J/22 5   place 5 points 5  finish 1582 s marks 4
+    One minute: P flag down, one long sound
+    Start: class flag down, one sound
+    J/22 4 finishes (23:18)
+    J/22 1 finishes (23:45)
+    J/22 2 finishes (24:46)
+    J/22 3 finishes (25:03)
+    J/22 5 finishes (26:22)
+    Race over: results posted
