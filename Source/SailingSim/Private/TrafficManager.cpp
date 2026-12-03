@@ -318,7 +318,7 @@ void ATrafficManager::StartRace(int32 Boats, double SecondsToStart)
 		const double Lateral = (I - 0.5 * (Boats - 1)) * Spacing;
 		const FVector2D At = Line - W * (160.0 + 30.0 * (I % 2)) + FVector2D(-W.Y, W.X) * Lateral;
 		const EBoatType BoatType = bMixed ? Mixed[I % UE_ARRAY_COUNT(Mixed)] : Type;
-		const FString Name = FString::Printf(TEXT("%s %d"), UTF8_TO_TCHAR(BoatTypeName(BoatType)), I + 2);
+		const FString Name = FString::Printf(TEXT("%s %d"), UTF8_TO_TCHAR(BoatDisplayName(BoatType)), I + 2);
 		const int32 Id = AddSailboat(BoatType, At.X, At.Y, WF + 0.5 * PI, {}, Name);
 		if (FTrafficVessel* V = Sim.Find(Id)) V->RaceEntry = Race.AddEntry(Id, TCHAR_TO_UTF8(*Name));
 		RaceBoats.Add(Id);

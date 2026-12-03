@@ -108,7 +108,7 @@ namespace SailCatalog
 			{
 				FWorld W;
 				W.Index = 0; W.File = TEXT("RayHubbard"); W.Name = TEXT("Lake Ray Hubbard"); W.Tagline = TEXT("Fresh water · No tide");
-				W.Description = TEXT("Your home lake east of Dallas. Leave from Rush Creek Yacht Club in Heath, short-tack under the I-30 "
+				W.Description = TEXT("Your home lake east of Dallas. Leave from Lakeside Yacht Club in Heath, short-tack under the I-30 "
 					"causeway, and learn to read gusts coming off the trees. Pop-up afternoon storms in summer.");
 				W.MapTexture = TEXT("/Game/UI/T_Map_RayHubbard.T_Map_RayHubbard");
 				W.CardTexture = TEXT("/Game/UI/T_Card_RayHubbard.T_Card_RayHubbard");
@@ -209,11 +209,11 @@ namespace SailCatalog
 		const FWords& Words(int32 Type)
 		{
 			static const FWords W[] = {
-				{ TEXT("Keelboat · 3 to 4 crew"), TEXT("The keelboat you learn on at Rush Creek. Stable, responsive tiller, fractional rig. Shows every trim mistake without punishing it."), 2, { TEXT("Spinnaker") }, false, 14.f, 18.f },
+				{ TEXT("Keelboat · 3 to 4 crew"), TEXT("The keelboat you learn on at the club. Stable, responsive tiller, fractional rig. Shows every trim mistake without punishing it."), 2, { TEXT("Spinnaker") }, false, 14.f, 18.f },
 				{ TEXT("Dinghy · single-handed"), TEXT("The beach classic: a lateen rig on a surfboard of a hull. Wet, simple and quick to capsize, and quick to right again."), 3, { TEXT("Capsize"), TEXT("Lateen rig") }, true, 10.f, 15.f },
-				{ TEXT("Olympic dinghy · single"), TEXT("The Laser, now the ILCA 7. Hike hard upwind, steer through every wave. Rewards fitness and fine trim."), 4, { TEXT("Capsize"), TEXT("Hiking") }, true, 10.f, 16.f },
+				{ TEXT("Olympic dinghy · single"), TEXT("The Olympic single-hander. Hike hard upwind, steer through every wave. Rewards fitness and fine trim."), 4, { TEXT("Capsize"), TEXT("Hiking") }, true, 10.f, 16.f },
 				{ TEXT("Trailerable keelboat"), TEXT("The family weekender: a swing keel, a cabin and an outboard. Forgiving, roomy, a little sluggish."), 2, { TEXT("Outboard"), TEXT("Reef") }, false, 12.f, 16.f },
-				{ TEXT("Cruiser · ASA 103"), TEXT("A 30-foot cruiser with a wheel and an inboard diesel: the step up to coastal cruising and docking under power."), 3, { TEXT("Inboard"), TEXT("Wheel"), TEXT("Reef") }, false, 15.f, 20.f },
+				{ TEXT("Coastal cruiser"), TEXT("A 30-foot cruiser with a wheel and an inboard diesel: the step up to coastal cruising and docking under power."), 3, { TEXT("Inboard"), TEXT("Wheel"), TEXT("Reef") }, false, 15.f, 20.f },
 				{ TEXT("Beach catamaran"), TEXT("Twin hulls and a trapeze. Flies a hull in a breeze and goes very fast, until you bury a bow."), 4, { TEXT("Capsize"), TEXT("Trapeze") }, true, 12.f, 18.f },
 				{ TEXT("Trailerable trimaran"), TEXT("Folding amas and a big rig: double-digit speeds on a reach, a light touch on the helm."), 4, { TEXT("Outboard"), TEXT("Spinnaker") }, false, 14.f, 20.f },
 				{ TEXT("Cruising catamaran"), TEXT("Forty-two feet of steady platform with two engines. No heel, slow to tack, a lot of windage at the dock."), 3, { TEXT("Twin engines"), TEXT("Wheel") }, false, 16.f, 22.f },
@@ -237,7 +237,7 @@ namespace SailCatalog
 				const FWords& W = Words(T);
 				FBoat B;
 				B.Type = T;
-				B.Name = UTF8_TO_TCHAR(BoatTypeName(EBoatType(T)));
+				B.Name = UTF8_TO_TCHAR(BoatDisplayName(EBoatType(T)));
 				B.TypeLine = W.TypeLine; B.Description = W.Description; B.Handling = W.Handling;
 				for (const TCHAR* F : W.Flags) B.Flags.Add(F);
 				B.bDinghy = W.bDinghy; B.bMultihull = C.bMultihull; B.ComfortKn = W.Comfort; B.ReefKn = W.Reef;
