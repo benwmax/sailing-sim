@@ -1,0 +1,6 @@
+Success  SailingSim.Lake.ShoreDetail
+Success  SailingSim.Lake.ShoreField
+Success  SailingSim.Lake.ShorelineMatchesMapData
+Success  SailingSim.Lake.ShoreMapAtRamp
+
+4 passed, 0 failed, 4 total

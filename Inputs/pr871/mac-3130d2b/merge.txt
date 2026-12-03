@@ -1,0 +1,11 @@
+Updating dfe290200..3130d2b80
+Fast-forward
+ Source/SailingPhysics/Public/ShoreWash.h          | 165 ++++++++++++++++++++++
+ Source/SailingSim/Private/WaterSurface.cpp        |  27 +++-
+ Source/SailingSim/Public/WaterSurface.h           |   6 +-
+ Source/SailingSimTests/Private/ShoreWashTests.cpp | 127 +++++++++++++++++
+ docs/shore-wash/README.md                         |  51 +++++++
+ 5 files changed, 372 insertions(+), 4 deletions(-)
+ create mode 100644 Source/SailingPhysics/Public/ShoreWash.h
+ create mode 100644 Source/SailingSimTests/Private/ShoreWashTests.cpp
+ create mode 100644 docs/shore-wash/README.md

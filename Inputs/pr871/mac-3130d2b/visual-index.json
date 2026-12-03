@@ -1,0 +1,57 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Mac",
+			"instance": "DDAD0D3E154DE1C3B13AF8A23E4F2248",
+			"instanceName": "Mac-60552",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-02.52.04",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.17432712018489838,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "ShoreMapAtRamp",
+			"fullTestPath": "SailingSim.Lake.ShoreMapAtRamp",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"DDAD0D3E154DE1C3B13AF8A23E4F2248"
+			],
+			"duration": 0.17432712018489838,
+			"dateTime": "2026.12.03-02.52.04",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Ramp head (37.8, 133.5), 0.54 m up, dry for 3.9 m; steps in the shore map: 0 (worst 0.00 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-02.52.04"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

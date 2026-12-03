@@ -1,0 +1,12 @@
+(A) #871 3130d2b on main dfe290200 start 02:50:35
+  built, warnings 0
+  SailingSim.Visual.Shore (exit 0): 2 passed, 0 failed, 2 total 02:51:32
+Success  SailingSim.Visual.ShoreTravel
+Success  SailingSim.Visual.ShoreWash
+  SailingSim.Lake.Shore (exit 0): 4 passed, 0 failed, 4 total 02:51:48
+Success  SailingSim.Lake.ShoreDetail
+Success  SailingSim.Lake.ShoreField
+Success  SailingSim.Lake.ShorelineMatchesMapData
+Success  SailingSim.Lake.ShoreMapAtRamp
+  SailingSim.Lake.ShoreMapAtRamp (exit 0): 1 passed, 0 failed, 1 total 02:52:04
+Success  SailingSim.Lake.ShoreMapAtRamp
