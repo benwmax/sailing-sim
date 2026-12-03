@@ -16,7 +16,7 @@ don't break. If a licence lands later, the boat names are one function (`Sailing
 | Hobie 16 (`Hobie16`) | Beach Cat 16 |
 | Corsair 880 (`Corsair880`) | Trimaran 29 |
 | Lagoon 42 (`Lagoon42`) | Cruising Cat 42 |
-| Maxi 100, Bluebonnet, Commonwealth, Lacewing 11 | unchanged (already invented) |
+| Maxi 100, Bluebonnet, Commonwealth, Lacewing 11 | unchanged (already invented); Bluebonnet's card says "Racing yacht · 1937", never "J-Class" (a 2024 trademark filing) |
 
 Where the player name shows: the boat screen and showroom (`SailCatalog::Boats`), the pause menu's boat row, race
 entries ("Club Keelboat 22 3"), the logbook's boat and "Underway ... in the ..." line, and the spinnaker and reef status

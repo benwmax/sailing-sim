@@ -20,7 +20,8 @@ namespace BoatNamesTestsLocal
 
 	/** The real classes, makers and clubs the game used to name. */
 	const TCHAR* const Real[] = { TEXT("J/22"), TEXT("Sunfish"), TEXT("ILCA"), TEXT("Laser"), TEXT("Catalina"), TEXT("Hobie"),
-		TEXT("Corsair"), TEXT("Lagoon"), TEXT("Rush Creek"), TEXT("Chandlers"), TEXT("Pleasure Pier"), TEXT("ASA ") };
+		TEXT("Corsair"), TEXT("Lagoon"), TEXT("Rush Creek"), TEXT("Chandlers"), TEXT("Pleasure Pier"), TEXT("ASA "), TEXT("J-Class"),
+		TEXT("J Class") };
 
 	FString RealNameIn(const FString& Text)
 	{
