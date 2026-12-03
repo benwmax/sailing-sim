@@ -1,0 +1,42 @@
+queued 16:22:08: after #875 82b377e (P875DDONE)
+(A) #880 93dad7d on main 70992a18b start 16:40:53
+  built, warnings 0
+  SailingSim.Visual.CapsizeWater (exit 0): 3 passed, 0 failed, 3 total 16:41:36
+Success  SailingSim.Visual.CapsizeWater.Contacts
+Success  SailingSim.Visual.CapsizeWater.Draft
+Success  SailingSim.Visual.CapsizeWater.Kick
+  SailingSim.Visual (exit 0): 135 passed, 0 failed, 135 total 16:46:11
+Success  SailingSim.Visual.CapsizeWater.Contacts
+Success  SailingSim.Visual.CapsizeWater.Draft
+Success  SailingSim.Visual.CapsizeWater.Kick
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 16:46:34
+  cap-Sunfish-wash-chase: 16 frames
+  cap-Sunfish-wash-abeam-low: 16 frames
+  cap-Sunfish-wash-cockpit: 16 frames
+  cap-Sunfish-wash-drone: 16 frames
+  sheet cap-Sunfish-wash
+  cap-Sunfish-classic-chase: 16 frames
+  cap-Sunfish-classic-abeam-low: 16 frames
+  cap-Sunfish-classic-cockpit: 16 frames
+  cap-Sunfish-classic-drone: 16 frames
+  sheet cap-Sunfish-classic
+  cap-Hobie-wash-chase: 16 frames
+  cap-Hobie-wash-abeam-low: 16 frames
+  cap-Hobie-wash-cockpit: 16 frames
+  cap-Hobie-wash-drone: 16 frames
+  sheet cap-Hobie-wash
+  cap-Hobie-classic-chase: 16 frames
+  cap-Hobie-classic-abeam-low: 16 frames
+  cap-Hobie-classic-cockpit: 16 frames
+  cap-Hobie-classic-drone: 16 frames
+  sheet cap-Hobie-classic
+  cap-J22-wash-chase: 16 frames
+  cap-J22-wash-abeam-low: 16 frames
+  cap-J22-wash-cockpit: 16 frames
+  cap-J22-wash-drone: 16 frames
+  sheet cap-J22-wash
+  cap-J22-classic-chase: 16 frames
+  cap-J22-classic-abeam-low: 16 frames
+  cap-J22-classic-cockpit: 16 frames
+  cap-J22-classic-drone: 16 frames
+  sheet cap-J22-classic
