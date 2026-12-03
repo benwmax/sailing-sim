@@ -1,0 +1,24 @@
+#880 28be66cd queued 18:33:19, after #856 and the soaks (P856DONE)
+  (stopped before it started: the head is now 581049dd, coordinator 18:55)
+#880 581049dd queued 18:55:48, after #856 and the soaks (P856DONE)
+  (stopped before it started: the head is now 0cf8657d, coordinator 19:58)
+#880 0cf8657d queued 19:58:11, after #856 and the soaks (P856DONE)
+#880 0cf8657 on main ce4566af5 start 21:18:33 (branch head 0cf8657)
+  built, warnings 2
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Apple/AppleSentryBreadcrumb.cpp:64:18: warning: 'setData:' is deprecated: Use setData(value:key:) instead; the data property setter will become read-only in a future release. [-Wdeprecated-declarations]
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Mac/MacSentrySubsystem.cpp:144:29: warning: 'CGWindowListCreateImage' is deprecated: first deprecated in macOS 14.0 - Please use ScreenCaptureKit instead. [-Wdeprecated-declarations]
+  SailingSim.Visual.CapsizeWater (exit 0): 4 passed, 0 failed, 4 total 21:19:59
+Success  SailingSim.Visual.CapsizeWater.SailFloats
+[2026.12.03-21.19.58:915][600]LogAutomationCommandLine: Display: 	SailingSim.Visual.CapsizeWater.SailFloats
+[2026.12.03-21.19.59:398][609]LogAutomationController: Display: Test Started. Name={SailFloats} Path={SailingSim.Visual.CapsizeWater.SailFloats}
+[2026.12.03-21.19.59:398][609]LogAutomationController: Sending RunTest SailFloats to 9D0AD1F52A49FA8E8961259F47CE3A2A
+  SailingSim.Visual (exit 0): 138 passed, 0 failed, 138 total 21:24:41
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 21:25:07
+  cap-Sunfish-wash-chase: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-wash-abeam-low: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-wash-cockpit: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-Sunfish-wash-drone: 100 frames, roll ends at bench 5.22 s (frame 32), sheet of 25
+  cap-J22-wash-chase: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-wash-abeam-low: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-wash-cockpit: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
+  cap-J22-wash-drone: 100 frames, roll ends at bench 5.50 s (frame 35), sheet of 25
