@@ -1,0 +1,14 @@
+queued 06:14:12
+(A) #875 4991455 on main b5d94fea5 built, warnings 0 06:29:08
+  SailingSim.UI (exit 0): 55 passed, 0 failed, 55 total 06:29:35
+Success  SailingSim.UI.GameMenu.Keys
+Success  SailingSim.UI.GameMenu.Tabs
+Success  SailingSim.UI.GameMenu.Widget
+Success  SailingSim.UI.Handbook.Content
+Success  SailingSim.UI.Handbook.Sections
+Success  SailingSim.UI.Handbook.Widget
+Success  SailingSim.UI.PhotoFreeFly.Input
+Success  SailingSim.UI.EscOpensMenu
+Success  SailingSim.UI.PadNoCollisions
+  SailingSim.Save (exit 0): 7 passed, 0 failed, 7 total 06:29:51
+Success  SailingSim.Save.RoundTrip
