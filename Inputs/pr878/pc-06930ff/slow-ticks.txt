@@ -1,0 +1,62 @@
+== tick 1: 48.8 ms
+   game-thread self time, top: Sailing_PawnDemoPilot 29.8; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 3.8; Sailing_RigLines 3.0; Sailing_Water 2.6; Sailing_BoatVisuals 1.9
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 29.77; Sailing_PawnSceneAndLearning 0.02; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.01; Sailing_PawnChaseAndInput 0.01; Sailing_PawnTransform 0.01; Sailing_PawnSuperTick 0.00; Sailing_PawnPreamble 0.00; Sailing_PawnShipHelm 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 29.8; Sailing_PawnDemoPilot 29.8; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 10.4; Sailing_Traffic 1.3; Sailing_TrafficStep 1.2; Sailing_TrafficBoatStep 1.0
+   slowest Sailing_TrafficBoatStep: 0.6 ms on GameThread; boat: Sailing_TrafficBoat #1 Windsong J/22 SailboatPawn_2147480706
+== tick 2: 46.0 ms
+   game-thread self time, top: Sailing_TrafficBoat #2 Tern Catalina 22 SailboatPawn_2147480638 31.4; Frame 19.7; Sailing_BoatVisuals 1.9; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 1.6; Sailing_Water 1.6
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 0.02; Sailing_PawnCameras 0.01; Sailing_PawnTick SailboatPawn_2147480575 Catalina 30 (AI) 0.01; Sailing_PawnTransform 0.01; Sailing_PawnSceneAndLearning 0.01; Sailing_PawnTick SailboatPawn_2147480638 Catalina 22 (AI) 0.01; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.00; Sailing_PawnSuperTick 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_Traffic 32.9; Sailing_TrafficStep 32.9; Sailing_TrafficBoatStep 32.7; Sailing_TrafficBoat #2 Tern Catalina 22 SailboatPawn_2147480638 31.4; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 6.7; Sailing_TrafficBoat #1 Windsong J/22 SailboatPawn_2147480706 1.3
+   slowest Sailing_TrafficBoatStep: 31.4 ms on GameThread; boat: Sailing_TrafficBoat #2 Tern Catalina 22 SailboatPawn_2147480638
+== tick 3: 45.8 ms
+   game-thread self time, top: Sailing_PawnDemoPilot 32.0; Frame 26.5; FrameTime 17.9; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 3.8; Sailing_RigLines 1.2
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 31.97; Sailing_PawnChaseAndInput 0.01; Sailing_PawnSceneAndLearning 0.01; Sailing_PawnTransform 0.01; Sailing_PawnDevArgs 0.01; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.00; Sailing_PawnSuperTick 0.00; Sailing_PawnPreamble 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 32.0; Sailing_PawnDemoPilot 32.0; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 7.2; Sailing_Traffic 1.3; Sailing_TrafficStep 1.3; Sailing_TrafficBoatStep 0.7
+   slowest Sailing_TrafficBoatStep: 0.6 ms on Foreground Worker #1; boat: Sailing_TrafficBoat #2 Tern Catalina 22 SailboatPawn_2147480638
+== tick 4: 45.7 ms
+   game-thread self time, top: Sailing_PawnDemoPilot 31.9; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 3.8; Sailing_RigLines 1.1; Sailing_Water 1.1; Sailing_TrafficBoat #1 Windsong J/22 SailboatPawn_2147480706 1.0
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 31.90; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.01; Sailing_PawnRun 0.01; Sailing_PawnNavLights 0.01; Sailing_PawnSuperTick 0.00; Sailing_PawnPreamble 0.00; Sailing_PawnChaseAndInput 0.00; Sailing_PawnShipHelm 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 31.9; Sailing_PawnDemoPilot 31.9; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 7.0; Sailing_Traffic 1.6; Sailing_TrafficStep 1.6; Sailing_TrafficBoatStep 1.0
+   slowest Sailing_TrafficBoatStep: 0.8 ms on Foreground Worker #1; boat: Sailing_TrafficBoat #2 Tern Catalina 22 SailboatPawn_2147480638
+== tick 5: 45.5 ms
+   game-thread self time, top: ParallelFor.Wait 27.0; Sailing_Water 4.6; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 3.0; Sailing_TrafficBoat #1 Windsong J/22 SailboatPawn_2147480706 2.7; Sailing_RigLines 1.6
+   Sailing_Pawn* self: Sailing_PawnSceneAndLearning 0.02; Sailing_PawnChaseAndInput 0.01; Sailing_PawnDemoPilot 0.01; Sailing_PawnNavLights 0.01; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.00; Sailing_PawnSuperTick 0.00; Sailing_PawnPreamble 0.00; Sailing_PawnShipHelm 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_Traffic 29.5; Sailing_TrafficStep 29.4; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 6.4; Sailing_TrafficBoatStep 2.7; Sailing_TrafficBoat #1 Windsong J/22 SailboatPawn_2147480706 2.7; Sailing_PawnTick SailboatPawn_2147480638 Catalina 22 (AI) 0.3
+   slowest Sailing_TrafficBoatStep: 27.2 ms on Background Worker #3; boat: Sailing_TrafficBoat #2 Tern Catalina 22 SailboatPawn_2147480638
+== tick 6: 44.2 ms
+   game-thread self time, top: Sailing_PawnDemoPilot 24.7; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 4.0; Sailing_BoatVisuals 3.8; Sailing_RigLines 1.4; Sailing_Water 1.1
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 24.73; Sailing_PawnChaseAndInput 0.01; Sailing_PawnRun 0.01; Sailing_PawnSceneAndLearning 0.01; Sailing_PawnNavLights 0.01; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.00; Sailing_PawnSuperTick 0.00; Sailing_PawnPreamble 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 24.8; Sailing_PawnDemoPilot 24.7; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 11.1; Sailing_Traffic 1.5; Sailing_TrafficStep 1.4; Sailing_TrafficBoatStep 1.1
+   slowest Sailing_TrafficBoatStep: 0.7 ms on GameThread; boat: Sailing_TrafficBoat #1 Windsong J/22 SailboatPawn_2147480706
+== tick 7: 43.1 ms
+   game-thread self time, top: Frame 27.9; Sailing_PawnDemoPilot 25.9; FrameTime 22.4; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 4.6; Sailing_Water 2.4
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 25.93; Sailing_PawnLogbook 0.01; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.01; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 0.01; Sailing_PawnSceneAndLearning 0.01; Sailing_PawnSuperTick 0.00; Sailing_PawnPreamble 0.00; Sailing_PawnChaseAndInput 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 26.0; Sailing_PawnDemoPilot 25.9; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 7.4; Sailing_Traffic 1.8; Sailing_TrafficStep 1.7; Sailing_TrafficBoatStep 1.5
+   slowest Sailing_TrafficBoatStep: 0.6 ms on Foreground Worker #0; boat: Sailing_TrafficBoat #3 Osprey Catalina 30 SailboatPawn_2147480575
+== tick 8: 43.1 ms
+   game-thread self time, top: Sailing_PawnDemoPilot 28.9; FrameTime 20.3; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 4.1; Sailing_Water 1.3; Sailing_RigLines 1.2
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 28.91; Sailing_PawnShipRig 0.01; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.01; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 0.01; Sailing_PawnRun 0.01; Sailing_PawnSceneAndLearning 0.01; Sailing_PawnNavLights 0.01; Sailing_PawnSuperTick 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 28.9; Sailing_PawnDemoPilot 28.9; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 7.3; Sailing_Traffic 1.5; Sailing_TrafficStep 1.5; Sailing_TrafficBoatStep 0.7
+   slowest Sailing_TrafficBoatStep: 0.9 ms on Foreground Worker #1; boat: Sailing_TrafficBoat #2 Tern Catalina 22 SailboatPawn_2147480638
+== tick 9: 43.1 ms
+   game-thread self time, top: Sailing_PawnDemoPilot 27.0; FEngineLoop::Tick 25.4; FrameTime 20.2; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 5.4; Sailing_Water 2.2
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 26.97; Sailing_PawnDrills 0.02; Sailing_PawnTrafficTransform 0.02; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.01; Sailing_PawnChaseAndInput 0.01; Sailing_PawnRun 0.01; Sailing_PawnSceneAndLearning 0.01; Sailing_PawnLogbook 0.01
+   inclusive Sailing_Pawn*/Traffic*: Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 27.0; Sailing_PawnDemoPilot 27.0; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 8.3; Sailing_Traffic 1.4; Sailing_TrafficStep 1.3; Sailing_TrafficBoatStep 0.8
+   slowest Sailing_TrafficBoatStep: 0.7 ms on Foreground Worker #1; boat: Sailing_TrafficBoat #2 Tern Catalina 22 SailboatPawn_2147480638
+== tick 10: 42.2 ms
+   game-thread self time, top: Frame 23.2; Sailing_PawnDemoPilot 22.5; FrameTime 19.4; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 5.5; Sailing_WindMapRows 2.6
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 22.51; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.01; Sailing_PawnSceneAndLearning 0.01; Sailing_PawnRecording 0.01; Sailing_PawnTrafficTransform 0.01; Sailing_PawnSuperTick 0.00; Sailing_PawnPreamble 0.00; Sailing_PawnChaseAndInput 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 22.5; Sailing_PawnDemoPilot 22.5; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 8.4; Sailing_Traffic 2.3; Sailing_TrafficStep 2.3; Sailing_TrafficBoatStep 1.6
+   slowest Sailing_TrafficBoatStep: 0.7 ms on Foreground Worker #1; boat: Sailing_TrafficBoat #3 Osprey Catalina 30 SailboatPawn_2147480575
+== tick 11: 42.0 ms
+   game-thread self time, top: ParallelFor.Wait 27.4; Frame 18.4; Sailing_Water 3.2; Sailing_WindMapRows 2.4; Sailing_RigLines 1.4
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 0.01; Sailing_PawnChaseAndInput 0.01; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 0.01; Sailing_PawnTransform 0.01; Sailing_PawnSceneAndLearning 0.01; Sailing_PawnLogbook 0.01; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.00; Sailing_PawnSuperTick 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_Traffic 28.1; Sailing_TrafficStep 28.0; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 3.3; Sailing_TrafficBoatStep 1.1; Sailing_TrafficBoat #1 Windsong J/22 SailboatPawn_2147480706 1.1; Sailing_PawnTransform 0.1
+   slowest Sailing_TrafficBoatStep: 27.6 ms on Background Worker #9; boat: Sailing_TrafficBoat #2 Tern Catalina 22 SailboatPawn_2147480638
+== tick 12: 40.6 ms
+   game-thread self time, top: FrameTime 37.4; Sailing_PawnDemoPilot 26.2; FTaskBase::WaitImpl_StateChangeEvent_WaitFor 3.9; Sailing_RigLines 1.2; Sailing_Water 1.1
+   Sailing_Pawn* self: Sailing_PawnDemoPilot 26.15; Sailing_PawnSceneAndLearning 0.08; Sailing_PawnStepJob 0.01; Sailing_PawnTick SailboatPawn_2147480706 J/22 (AI) 0.01; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.00; Sailing_PawnSuperTick 0.00; Sailing_PawnPreamble 0.00; Sailing_PawnChaseAndInput 0.00
+   inclusive Sailing_Pawn*/Traffic*: Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 26.2; Sailing_PawnDemoPilot 26.2; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 7.1; Sailing_Traffic 1.2; Sailing_TrafficStep 1.2; Sailing_TrafficBoatStep 1.0
+   slowest Sailing_TrafficBoatStep: 0.6 ms on GameThread; boat: Sailing_TrafficBoat #1 Windsong J/22 SailboatPawn_2147480706
+
+Sailing_Pawn* self time summed over the slow ticks (ms): Sailing_PawnDemoPilot 248.9; Sailing_PawnSceneAndLearning 0.2; Sailing_PawnChaseAndInput 0.1; Sailing_PawnTick SailboatPawn_2147482377 J/22 (player) 0.1; Sailing_PawnRun 0.0; Sailing_PawnTransform 0.0; Sailing_PawnNavLights 0.0; Sailing_PawnLogbook 0.0; Sailing_PawnAfterPhysics SailboatPawn_2147482377 J/22 (player) 0.0; Sailing_PawnTrafficTransform 0.0; Sailing_PawnDrills 0.0; Sailing_PawnShipRig 0.0

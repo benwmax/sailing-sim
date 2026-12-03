@@ -1,0 +1,12 @@
+2026-12-03 05:54:34 PR #878 tip 06930fff (brief 06930ff); merging origin/main b5d94fea5
+2026-12-03 05:55:25 878 worktree D:\dev\ss-fix-wt\pr878-06930fff at 06930fff; crew junction True; D: 215 GB free
+2026-12-03 05:55:27 878 merged b5d94fea5: HEAD 06930fff parents b5d94fea5
+2026-12-03 05:58:26 878 BUILD: Result: Succeeded; project warnings 0; errors 0
+2026-12-03 06:02:13 package Packaged\Windows-pr878-06930fff; D: 197 GB free
+2026-12-03 06:03:44 warm-Windows-pr878-06930fff on Windows-pr878-06930fff : exit 0; 90 s; Saved 7B5CA7BE
+2026-12-03 06:34:11 gulf878 on Windows-pr878-06930fff : exit 0; 1827 s; Saved 7B5CA7BE
+2026-12-03 06:34:11   trace 1515 MB; D: 195 GB free
+2026-12-03 06:35:13   15673 ticks, 12 over 40 ms (after the trace's first 2 s)
+2026-12-03 06:36:14   slow878.py: ok 12
+2026-12-03 06:36:14 P878 DONE
+2026-12-03 06:36:14 P878 END
