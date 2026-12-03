@@ -112,6 +112,7 @@ def flatten(code):
     code = code.replace("float swSn, swCs;", "").replace("sincos(swTh, swSn, swCs);", "float swSn = sin(swTh), swCs = cos(swTh);")
     code = re.sub(r"float2 swDx = [^\n]*\n", "", code)
     code = re.sub(r"float swFoot = [^\n]*\n", "", code)
+    code = re.sub(r"float swFootL = [^\n]*\n", "", code)
     return code.replace("sm.g", "smG").replace("sm.ba", "smBA").replace("ShoreWash.w", "swW")
 
 
@@ -127,7 +128,7 @@ def beach(clock, foot=0.01, on=1.0, slope=0.1):
     tau = np.cumsum((step / speed)[::-1])[::-1]
     env = dict(uv=np.zeros(Xn.shape + (2,)), p=np.stack([Xn, Ye, np.zeros_like(Xn)], -1), sd=depth[..., None],
                smG=np.broadcast_to(tau, Xn.shape)[..., None], smBA=np.broadcast_to(np.array([1.0, 0.0]), Xn.shape + (2,)),
-               ShoreWash=np.array([clock, 2.2, 0.25]), swW=on, swFoot=foot,
+               ShoreWash=np.array([clock, 2.2, 0.25]), swW=on, swFoot=foot, swFootL=foot,
                sx=np.zeros(Xn.shape + (1,)), sy=np.zeros(Xn.shape + (1,)))
     ns = H.run(flatten(W.WATER_PIXEL), env)
     return xs, depth, ns
@@ -167,7 +168,9 @@ def test_water():
     check("the bore's foam front travels toward the bank", bool(fmoved) and all(0.02 < m < 0.4 for m in fmoved), ", ".join(f"{m:+.2f} m" for m in fmoved))
     psi = float(a["swPsi"][2, -1, 0])
     _, _, hit = beach(20.0 + (1.0 - (20.0 + psi - W.LAG) % 1.0) + 0.02)
-    check("the front is at the waterline as the run-up starts", float(hit["swU"][2, -1, 0]) < 0.06, f"u {float(hit['swU'][2, -1, 0]):.3f}")
+    # (The front wavers by up to 0.085 of a cycle along the shore: swWob.)
+    uh = float(hit["swU"][2, -1, 0])
+    check("the front is at the waterline as the run-up starts", min(uh, 1.0 - uh) < 0.12, f"u {uh:.3f}")
     check("foam on the bore and at the waterline, none past the break", float(a["swLap"].max()) > 0.3 and float(a["swLap"][:, depth[2] > 1.05 * brk + 0.3].max()) < 0.02,
           f"max {float(a['swLap'].max()):.2f}")
     _, _, off = beach(20.0, on=0.0)

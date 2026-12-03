@@ -61,7 +61,7 @@ The HLSL is one text, `Tools/envloop/shore-wash/shore_wash.py`, pasted into each
 
 | Where | What it draws |
 | --- | --- |
-| `M_WaterV4`, pixels | The wave train: crests are lines of equal travel time (the shore map's G), so they bend to the bed. Each wave leans forward as it shoals, grows by Green's law to 0.78 of the depth, breaks and runs in as a bore. Its foam is the bore's front with lace thinning behind it (within three waves' travel of the line; it comes in with the wave height, full from 30 cm), and it reaches the waterline as the run-up starts. A patchy wash lies at the water's edge in step with the run-up: full over the bank the water has climbed, gone a hand's depth out. It replaces the foam line that pulsed where it stood. |
+| `M_WaterV4`, pixels | The wave train: crests are lines of equal travel time (the shore map's G), so they bend to the bed. Each wave leans forward as it shoals, grows by Green's law to 0.78 of the depth, breaks and runs in as a bore. Its foam is a narrow band of white water behind the bore's soft, wavering front (within three waves' travel of the line; it comes in with the wave height, full from 30 cm), and it reaches the waterline as the run-up starts. A wash lies at the water's edge in step with the run-up: full over the bank the water has climbed, gone a hand's depth out, and far off as wide as a pixel so the shore keeps a thin line that comes and goes. Both are a cover, drawn as lace: a web of thin films cut from the wash's value noise at a level the cover sets (threads when there is little, white water with holes when there is a lot). It replaces the foam line that pulsed where it stood. |
 | `M_WaterV4`, vertices | The water itself climbs the bank and drains with each wave: on land the surface rises by the whole level (Stockdon's set-up and swash for a 1 in 10 bank, each wave its own size, fast in and slow out), so the real surface meets the real ground where the level is. Over water it rises by 0.4 of it, gone by the depth the waves break in: round a dock or a piling the water only breathes. |
 | `M_Ground` and `M_ShoreEdge` | What the water leaves: the band the last three waves wetted, drying from its top in 12 s; beads of bubbles along the water's edge; the lace a wave strands as it drains. No foam on a face steeper than about 40 degrees. The fixed wet band above stays at 45% as the damp ground. |
 
@@ -89,9 +89,16 @@ Choices that keep it out of trouble:
   it). On the game's stills (`Inputs/pr876/pc-05b654f4/`, `Inputs/pr876/mac-05b654f/`) the lace over it read as
   camouflage, then, thinned to a line, as a grey kerb laid along the waterline, the same width everywhere, beside a flat
   grey film on the water.
-- The shore's foam is patches with gaps (the bubble noise opened up), on one tone of its own: at 0.45 of itself
-  everywhere it was a film, and a whitecap's tone (1 inside its mask, 0.5 beside it) cut that film into hard-edged ovals
-  at 20 kn. The wash keeps within a hand's depth of the edge (it reached 0.3 m of depth: a metre and more of film).
+- The shore's foam is opaque lace or nothing, on one tone of its own. As the cover times the bubble noise it was a
+  grey film (round 1, `mac-05b654f`), then a grey film with dark holes (round 2, `pc-9c88207a`): camouflage on the
+  water both times, beside whitecaps that read as foam because they are white threads with clear gaps. A whitecap's
+  tone (1 inside its mask, 0.5 beside it) also cut the film into hard-edged ovals at 20 kn. The wash keeps within a
+  hand's depth of the edge (it reached 0.3 m of depth: a metre and more of film).
+- Nothing in the foam has a hard edge along the shore map's cells: the bore's front is soft and wavers, its band is
+  narrow, and the break depth fades in over half its depth. Round 2's bore (a hard front, a tail a fifth of a wave
+  long, a cut-off in 7 cm of depth) drew flat wedges with straight sides.
+- On Ray Hubbard's banks the water's edge hardly moves: the lidar bank is steep at the waterline, so a 10 cm run-up is
+  a hand's width of ground. What reads as lapping is the foam: the band that runs in, the wash that comes and goes.
 - Low (which draws `M_Water` and `M_Terrain`) and the garrigue's `M_Terrain` keep today's shore.
 
 Off switch: `-SailingClassicShore` (the parameter's w is 0: the pulsing foam line and the fixed wet band, as before).

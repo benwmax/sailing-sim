@@ -147,6 +147,7 @@ float swFeel = swC0 * swC0 / 9.81;                 // the depth the wave first f
 float swBreak = max(min(pow(max(0.5 * swH * pow(swFeel, 0.25) / 0.39, 1e-4), 0.8), 0.95 * swFeel), 0.05);
 float2 swDx = ddx(p.xy), swDy = ddy(p.xy);
 float swFoot = max(min(length(swDx), length(swDy)), max(length(swDx), length(swDy)) / 4.0);
+float swFootL = max(length(swDx), length(swDy));
 float swLap = 0.0;
 [branch] if (ShoreWash.w > 0.0 && sd < swFeel)
 {
@@ -172,33 +173,47 @@ float swLap = 0.0;
     // The surface falls toward the shore ahead of a crest: slope = -amplitude x rate x wavenumber along the travel.
     float swSlope = clamp(-swAmp * swRate * 6.2831853 / swLen, -0.6, 0.6) * swOn;
     sx += swSlope * swDir.x; sy += swSlope * swDir.y;
-    // Foam. A broken wave runs in as a bore: a bright front with lace thinning behind it, within three waves' travel
-    // of the waterline (a wide shelf isn't all surf). Its front reaches the waterline as the run-up starts (the same
-    // lag), so the foam that crosses the last metre is the foam that climbs the bank. (A lake's 15 cm wavelets make a
-    // faint bore; it comes in with the wave height, full from 30 cm.)
-    float swBroken = (1.0 - smoothstep(0.8 * swBreak, swBreak, sd)) * (1.0 - smoothstep(1.5 * swTp, 3.0 * swTp, sm.g)) * smoothstep(0.35, 0.8, swDl);
-    float swU = frac(ShoreWash.x + swPsi - {LAG} + sm.g / swTp);
-    float swBore = lerp(0.2, smoothstep(0.0, clamp(3.0 * swFoot / swLen, 0.03, 0.3), swU) * exp(-4.5 * swU), swSeen);
+    // Foam: how much of the water is covered, 0..1 (WATER_LAP draws that cover as lace). A broken wave runs in as a
+    // bore: a narrow band of white water behind a soft, wavering front, within three waves' travel of the waterline (a
+    // wide shelf isn't all surf). Its front reaches the waterline as the run-up starts (the same lag), so the foam that
+    // crosses the last metre is the foam that climbs the bank. (A lake's 15 cm wavelets make a faint bore; it comes in
+    // with the wave height, full from 30 cm. The PC's sheets, Dec 3: a hard front, a tail a fifth of a wave long and a
+    // break depth that cut off in 7 cm drew flat wedges with straight sides.)
+    float swBroken = (1.0 - smoothstep(0.5 * swBreak, 1.1 * swBreak, sd)) * (1.0 - smoothstep(1.5 * swTp, 3.0 * swTp, sm.g)) * smoothstep(0.35, 0.8, swDl);
+    float swWob = 0.05 * sin(4.7 * p.x + 1.3 * p.y) + 0.035 * sin(8.9 * p.y - 3.1 * p.x);
+    float swU = frac(ShoreWash.x + swPsi - {LAG} + sm.g / swTp + swWob);
+    float swBore = lerp(0.16, saturate(1.8 * smoothstep(0.0, clamp(3.0 * swFoot / swLen, 0.1, 0.3), swU) * exp(-swU / 0.12)), swSeen);
     // And the wash at the water's edge, in step with the run-up: full over the bank the water has climbed (the map's
-    // depth is 0 on land), gone a hand's depth out. (The Mac's stills, Dec 3: out to 0.3 m of depth it was a flat grey
-    // film a metre and more wide; and the travel direction's own fade had taken it off the last cell by the bank.)
+    // depth is 0 on land), gone a hand's depth out. Far off, where a pixel is wider than the wash, it widens with the
+    // pixel so the shore keeps a thin line that comes and goes with the waves (from 40 m the PC's sheet showed none).
     float swFr = frac(ShoreWash.x + swPsi - {LAG});
     float swEdgeAmt = swFr < 0.3 ? smoothstep(0.0, 0.15, swFr) : pow(saturate(1.0 - (swFr - 0.3) / 0.7), 1.6);
-    float swWash = exp(-max(sd, 0.0) / (0.04 + 0.25 * swH)) * (0.25 + 0.75 * swEdgeAmt);
+    float swWash = exp(-max(sd, 0.0) / min(0.04 + 0.25 * swH + 0.2 * swFootL, 0.45)) * (0.15 + 0.85 * swEdgeAmt);
     swLap = max(swBore * swBroken * smoothstep(0.05, 0.3, swH), swWash * smoothstep(0.03, 0.14, swH)) * {FOAM} * ShoreWash.w;
 }
 """.replace("{LAG}", "%.2f" % LAG).replace("{FOAM}", "%.2f" % FOAM)
 
-# After V4_SHADE's own lapping line (lap) and its bubble noise: the new foam takes over where the shore wash is on.
+# After V4_SHADE's own lapping line (lap), its bubble noise (WB_NOISE, wb1..3) and patFade: the new foam takes over where
+# the shore wash is on.
 WATER_LAP = """
-// Waves at the shore: the travelling foam (swLap, above) in place of the line that pulsed where it stood, broken by the
-// same soft bubble noise into patches with gaps between them. (At 0.45 of itself everywhere it was a film: the Mac's
-// stills, Dec 3.)
-lap = lerp(lap, swLap * (0.2 + 0.8 * smoothstep(0.03, 0.4, bubbles)), ShoreWash.w);
+// Waves at the shore: the travelling foam (swLap, above: the cover) in place of the line that pulsed where it stood. It
+// is drawn as lace: a web of thin films where three octaves of the wash's value noise pass through their middle, cut
+// at a level the cover sets, so a little foam is threads and a lot is white water with holes, opaque where it is and
+// clear where it isn't. (Twice it was the cover times soft blobs of that noise: a grey film with dark holes, camouflage
+// on the water; the PC's and the Mac's stills, Dec 3.) Far off the web fades to the cover itself.
+float swLapDrawn = swLap;
+[branch] if (swLap > 0.004 && patFade < 1.0)
+{
+    float swWeb = 0.5 * (1.0 - abs(2.0 * WB_NOISE(wb1 * 1.1 + 13.7) - 1.0)) + 0.32 * (1.0 - abs(2.0 * WB_NOISE(wb2 + 5.3) - 1.0))
+        + 0.18 * (1.0 - abs(2.0 * WB_NOISE(wb3 * 0.8 - 9.1) - 1.0));
+    float swCut = lerp(0.97, 0.3, swLap);
+    swLapDrawn = lerp(smoothstep(swCut - 0.07, swCut + 0.07, swWeb), swLap, patFade);
+}
+lap = lerp(lap, swLapDrawn, ShoreWash.w);
 """
 
 # After V4_SHADE's FoamTone is set for the caps, the wash and the hull: the shore's foam has one tone of its own. (A cap's
 # tone is 1 where its mask is above zero and 0.5 beside it: the shore's wash showed that step as hard-edged ovals.)
 WATER_TONE = """
-FoamTone = lerp(FoamTone, 0.8, ShoreWash.w * saturate(lap * 3.0) * (1.0 - saturate(caps * 4.0)));
+FoamTone = lerp(FoamTone, 0.9, ShoreWash.w * saturate(lap * 3.0) * (1.0 - saturate(caps * 4.0)));
 """
