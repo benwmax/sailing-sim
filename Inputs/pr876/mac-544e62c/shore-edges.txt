@@ -1,0 +1,23 @@
+Edges: SM_Edge_Bulkhead_0 3444 tris, light 429 faces
+Edges: SM_Edge_Bulkhead_1 3444 tris, light 429 faces
+Edges: SM_Edge_Bulkhead_2 3444 tris, light 430 faces
+Edges: SM_Edge_Limestone_0 15572 tris, light 1946 faces
+Edges: SM_Edge_Limestone_1 15404 tris, light 1924 faces
+Edges: SM_Edge_Limestone_2 15500 tris, light 1936 faces
+Edges: SM_Edge_Timber_0 988 tris, light 123 faces
+Edges: SM_Edge_Timber_1 1180 tris, light 147 faces
+Edges: SM_Edge_Timber_2 1052 tris, light 131 faces
+Edges: SM_Edge_Claycut_0 8524 tris, light 1065 faces
+Edges: SM_Edge_Claycut_1 8636 tris, light 1078 faces
+Edges: SM_Edge_Claycut_2 8636 tris, light 1079 faces
+Edges: SM_Edge_Gravel_0 12208 tris, light 1526 faces
+Edges: SM_Edge_Gravel_1 12208 tris, light 1526 faces
+Edges: SM_Edge_Gravel_2 12208 tris, light 1526 faces
+Edges: SM_Edge_Mudflat_0 4864 tris, light 608 faces
+Edges: SM_Edge_Mudflat_1 4864 tris, light 608 faces
+Edges: SM_Edge_Mudflat_2 4864 tris, light 608 faces
+Edges: SM_Edge_Reedcove_0 2412 tris, light 269 faces
+Edges: SM_Edge_Reedcove_1 2790 tris, light 310 faces
+Edges: SM_Edge_Reedcove_2 2886 tris, light 317 faces
+[2026.12.03-12.09.28:989][  0]LogPython: Built M_ShoreEdge from pack north-texas-lake (41 colours)
+[2026.12.03-12.09.29:362][  0]LogPython: Gave 42 shore edge pieces in /Game/World/Edges the rebuilt M_ShoreEdge
