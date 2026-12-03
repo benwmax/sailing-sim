@@ -167,24 +167,25 @@ bool FCapsizeWaterKickTest::RunTest(const FString&)
 	Kick.Foam = 0.8f;
 	const TArray<FWakeGrid::FHull> None;
 	const float Dt = 1.f / 60.f;
-	// The ring's radius: where the surface is moved most, out from the centre.
+	// The ring's radius: the mean distance out of the waves' energy (height squared). On deep water the short waves stay
+	// near the centre while the longer ones run out ahead, so the highest point stays near the centre: it is the energy
+	// that spreads (the solver's own dispersion, offline: 0.66 m at 0.5 s, 2.7 m at 1.5 s).
 	auto RingRadius = [&Grid, &Centre]()
 	{
 		const int32 N = Grid.Size();
 		const double Cell = Grid.CellSize();
-		float Best = 0.f, Radius = 0.f;
+		double Energy = 0.0, Moment = 0.0;
 		for (int32 R = 8; R < N - 8; ++R)
 		{
 			for (int32 C = 8; C < N - 8; ++C)
 			{
 				const FVector2D P = Grid.Origin() + FVector2D((R + 0.5) * Cell, (C + 0.5) * Cell);
-				const float Dist = float(FVector2D::Distance(P, Centre));
-				if (Dist < 1.f) continue;
-				const float A = FMath::Abs(Grid.Heights()[R * N + C]);
-				if (A > Best) { Best = A; Radius = Dist; }
+				const double E = FMath::Square(double(Grid.Heights()[R * N + C]));
+				Energy += E;
+				Moment += E * FVector2D::Distance(P, Centre);
 			}
 		}
-		return Radius;
+		return Energy > 0.0 ? float(Moment / Energy) : 0.f;
 	};
 	Grid.Step(Dt, None, { Kick });
 	const float FoamAtOnce = Grid.FoamAt(Centre);
@@ -198,7 +199,7 @@ bool FCapsizeWaterKickTest::RunTest(const FString&)
 	const float FoamLate = Grid.FoamAt(Centre);
 	AddInfo(FString::Printf(TEXT("Kick: foam %.2f at once, %.3f after 30 s; ring %.2f m out at 0.5 s, %.2f m at 1.5 s"), FoamAtOnce, FoamLate, Early, Later));
 	TestTrue(TEXT("The blow marks the water white"), FoamAtOnce > 0.6f);
-	TestTrue(TEXT("The ring travels outward"), Later > Early + 0.3f);
+	TestTrue(TEXT("The ring travels outward"), Later > Early + 1.f);
 	TestTrue(TEXT("The foam fades within half a minute"), FoamLate < 0.1f);
 	return true;
 }
