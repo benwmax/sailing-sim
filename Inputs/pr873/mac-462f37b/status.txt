@@ -1,0 +1,6 @@
+queued 06:13:35: after p869f
+#873 462f37b on main b5d94fea5 start 06:34:16
+  built, warnings 0
+  SailingSim.Drills (exit 0): 11 passed, 0 failed, 11 total 06:35:06
+Success  SailingSim.Drills.DinghyContent
+  SailingSim.UI (exit 0): 49 passed, 0 failed, 49 total 06:35:24
