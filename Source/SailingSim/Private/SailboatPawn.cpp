@@ -426,6 +426,7 @@ void ASailboatPawn::RebuildBoatVisuals()
 	bTravelerHook = false;
 	MastMaterial = nullptr;
 	bModelMastStraight = false;
+	ModelHelmHatch = FBox(ForceInit);
 	RigLines->ClearAllMeshSections();
 	bRigLinesBuilt = false;
 	RigLineKeys[0].Reset();
@@ -2631,6 +2632,13 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 		EI.TurnRate = S.AngularVelocity.Z;
 		EI.bPlayerLooking = Now - CockpitLookedAt < 2.0;
 		Eye = CockpitEye.Step(EI, FMath::Max(DeltaSeconds, 1e-3f), LeadDeg);
+	}
+	// Under a hard top with a helm hatch (the rebuilt Lagoon 42): the helm sits up with the head through it, so the eye
+	// clears the roof instead of looking into its underside and lip.
+	if (ModelHelmHatch.IsValid && Eye.X > ModelHelmHatch.Min.X - 20.0 && Eye.X < ModelHelmHatch.Max.X + 20.0
+		&& Eye.Y > ModelHelmHatch.Min.Y - 20.0 && Eye.Y < ModelHelmHatch.Max.Y + 20.0)
+	{
+		Eye.Z = FMath::Max(Eye.Z, ModelHelmHatch.Max.Z);
 	}
 
 	// Accelerations felt at the head (the boat's, low-passed over 0.3 s): surging forward pushes the head back, a wave

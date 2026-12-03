@@ -413,8 +413,10 @@ private:
 	// and rudder meshes and the rig lines drawn from their sockets instead of the procedural hull and shapes.
 	// bOwnOutboard: the hull carries its own outboard (the pawn draws no stand-in box on the transom). bTravelerBridge: the
 	// cockpit has the light J/22's traveler bridge for the crew's feet (FCrewGround; the hero's track is on the sole).
+	// HelmHatch (cm, her frame): a hard top over the helm with a hatch the helm looks up through (the rebuilt Lagoon 42):
+	// over its X/Y the cockpit eye stays at least at its Max.Z.
 	// bStraightMast: the mast doesn't bend (its fittings are in its mesh, not drawn from bent sockets: the rebuilt Lagoon 42).
-	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; bool bStraightMast = false; };
+	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; bool bStraightMast = false; FBox HelmHatch = FBox(ForceInit); };
 	FBoatModelMeshes ModelMeshesFor(Sailing::EBoatType Type) const;
 	/** Whether this boat draws the rebuilt Catalina 22 (/Game/Boats/C22Hero, docs/c22-12) rather than the fleet model. */
 	bool UseC22Hero(Sailing::EBoatType Type) const;
@@ -1081,6 +1083,8 @@ private:
 	float MastBendHeightCm = 800.f;
 	/** The model's mast stands straight (FBoatModelMeshes::bStraightMast): the tick holds MastBendCm at zero. */
 	bool bModelMastStraight = false;
+	/** FBoatModelMeshes::HelmHatch of the drawn model (invalid without one): UpdateCockpitCamera keeps the eye over it. */
+	FBox ModelHelmHatch = FBox(ForceInit);
 	double WetLineZ = -1e9;   // world cm: the highest recent water at the hull, drying back down
 	float DeckWetness = 0.f;
 	float PuddleLevel = 0.f;    // rain deck: 0..1, how full the deck's low spots are (fills with rain, drains and dries)

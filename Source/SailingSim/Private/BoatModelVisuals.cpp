@@ -694,6 +694,10 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 		M.bTravelerBridge = false;    // her traveller is on the hard top aft, over the cockpit
 		M.bMirrorTwinRudder = true;
 		M.bStraightMast = true;
+		// The hard top's helm hatch (saloon_lagoon42.json roof.helm_opening, x -2.8..-1.85, y -2.7..-1.95 to port; the roof's
+		// top 3.26 m): seated at 2.42 her helm's eye is at the roof's top, so the cockpit view looked into its lip. A helm
+		// there sits up tall with the head through the hatch: the eye at least 14 cm over the roof (docs/lagoon42-14).
+		M.HelmHatch = FBox(FVector(-280.0, -270.0, 0.0), FVector(-185.0, -195.0, 340.0));
 		if (M.Hull && M.Mast && M.Boom && M.Rudder) return M;
 		M = FBoatModelMeshes();
 	}
@@ -909,6 +913,7 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 	ModelMast = AddModelPart(Model.Mast, BoatRoot, ModelHull->GetSocketTransform(StepSocket, RTS_Component).GetLocation());
 	MastBendHeightCm = FMath::Max(Model.Mast->GetBounds().GetBox().Max.Z, 100.f);
 	bModelMastStraight = Model.bStraightMast;
+	ModelHelmHatch = Model.HelmHatch;
 	MastMaterial = ModelMast->CreateDynamicMaterialInstance(ModelMast->GetMaterialIndex(TEXT("Aluminium")) >= 0 ? ModelMast->GetMaterialIndex(TEXT("Aluminium")) : 0);
 	// The boom hangs on the gooseneck pivot (placed from the physics rig); the rudder turns on its stock.
 	ModelBoom = AddModelPart(Model.Boom, BoomPivot, FVector::ZeroVector);

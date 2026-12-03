@@ -99,7 +99,9 @@ The helm sailor now sits at the rebuild's helm station, at the saloon's port aft
 model's seat to starboard. The station is in `CrewPose.cpp`: the deck 2.0 m up, three steps up to it from the 1.05 m
 sole, and the seat 2.42 m up and 0.37 m behind the wheel. They stay at the wheel through a tack and gybe, facing forward
 with their hands on the rim. The cockpit camera follows their head, so it now looks out from the port helm, through the
-roof's helm opening.
+roof's helm opening. Seated, their eye is at the roof's top (3.26 m), and the PC's first cockpit still looked into the
+hard top's underside and lip. So over the opening the eye stays at least 3.40 m up, as a helm sitting up tall with the
+head through it (`FBoatModelMeshes::HelmHatch`, the rebuild only).
 
 `SailingSim.Visual.MultihullCrewSeat` checks the helm on either tack: 0.3 to 0.5 m behind the hub, on its line.
 
