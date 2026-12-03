@@ -1382,10 +1382,10 @@ void SSailHud::Refresh()
 				if (Pick.Serial <= TipPickSerial || !Pick.Tip) continue;
 				// Slice 2: the headline and the one thing to do on the water, the tip's text as its why.
 				const FLearningTip& Tip = *Pick.Tip;
-				const FString Text = FLearningContent::ResolveKeys(Tip.Text);
+				const FString WhyText = FLearningContent::ResolveKeys(Tip.Text);
 				const bool bShort = !Tip.Head.IsEmpty() && !Tip.Do.IsEmpty();
 				TipQueue.Push(CoachMessage(Tip.Id, bShort ? FLearningContent::ResolveKeys(Tip.Head) : LearningTopicName(Tip.Topic),
-					bShort ? FLearningContent::ResolveKeys(Tip.Do) : Text, Tip.Level, ESource::Event, bShort ? Text : FString()), SimNow);
+					bShort ? FLearningContent::ResolveKeys(Tip.Do) : WhyText, Tip.Level, ESource::Event, bShort ? WhyText : FString()), SimNow);
 			}
 			if (bLessonChanged && !LessonCoach.IsEmpty())
 				TipQueue.Push(CoachMessage(TEXT("lesson.") + LessonKey, LessonStep, LessonCoach, 0, ESource::Lesson), SimNow);
@@ -1418,19 +1418,19 @@ void SSailHud::Refresh()
 		SeenLastTipPresses = P->GetLastTipPresses();
 		// One teaching voice at a time: while the rules-of-the-road callout is up the card waits, its clock stopped.
 		TipQueue.Update(SimNow, bCoach && Mode == 0 && !bWhyKey);
-		const SailCoach::FMessage* Shown = TipQueue.Shown();
-		bTip = Shown != nullptr;
+		const SailCoach::FMessage* CardMsg = TipQueue.Shown();
+		bTip = CardMsg != nullptr;
 		bTipWhy = false;
-		if (Shown)
+		if (CardMsg)
 		{
 			const bool bSorted = TipQueue.IsSorted();
-			const FString Why = UTF8_TO_TCHAR(Shown->Why.c_str());
+			const FString Why = UTF8_TO_TCHAR(CardMsg->Why.c_str());
 			bTipWhy = bWhyKey && !Why.IsEmpty();
-			TipEyebrow = FText::FromString(TipLevelWord(Shown->Level, Shown->Source == SailCoach::ESource::Lesson, bSorted));
-			TipTitle = FText::FromString(UTF8_TO_TCHAR(Shown->Head.c_str()));
-			TipBody = bSorted ? FText::GetEmpty() : FText::FromString(UTF8_TO_TCHAR(Shown->Body.c_str()));
+			TipEyebrow = FText::FromString(TipLevelWord(CardMsg->Level, CardMsg->Source == SailCoach::ESource::Lesson, bSorted));
+			TipTitle = FText::FromString(UTF8_TO_TCHAR(CardMsg->Head.c_str()));
+			TipBody = bSorted ? FText::GetEmpty() : FText::FromString(UTF8_TO_TCHAR(CardMsg->Body.c_str()));
 			TipWhy = FText::FromString(Why);
-			TipBarColor = bSorted || Shown->Level == 1 ? Starboard : (Shown->Level >= 3 ? Port : (Shown->Level == 2 ? Warn : Accent));
+			TipBarColor = bSorted || CardMsg->Level == 1 ? Starboard : (CardMsg->Level >= 3 ? Port : (CardMsg->Level == 2 ? Warn : Accent));
 			const FString WhyKey = KeyName(TEXT("CoachWhy"), false);
 			TipHint = Why.IsEmpty() || bSorted ? FText::GetEmpty() : FText::FromString(bTipWhy
 				? FString::Printf(TEXT("%s or Esc: back to sailing"), *WhyKey)
