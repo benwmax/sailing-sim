@@ -77,6 +77,8 @@ namespace Sailing
 			/** Under 0 the sheets change over as the clew crosses the boat. Else at this time, as the game does it: when the
 			 *  jib goes aback, before its clew has come across; the new working sheet has no load on it until it has. */
 			double FlipAt = -1.0;
+			double ViaX = 250.0;    // where the lazy sheet crosses the boat: over the trunk's roof, 10 cm in front of the mast
+			double ViaZ = 73.5;
 			bool StbdWorks(double Time) const { return FlipAt >= 0.0 ? Time < FlipAt : Clew(Time).Y > 0.0; }
 			double WorkingSlack(double Time) const { return FlipAt >= 0.0 && Time >= FlipAt && Time < TackStart + TackSeconds + 0.3 ? 0.02 : 0.0005; }
 			Vec3 Lead(bool bStbd) const { return Vec3(130.0, bStbd ? 78.0 : -78.0, 22.5); }
@@ -90,7 +92,7 @@ namespace Sailing
 					LooseLayLine(C, Lead(bStbd), WorkingSlack(Time), Out);
 					return WorkingSlack(Time);
 				}
-				const Vec3 Via(250.0, 0.0, 73.5);
+				const Vec3 Via(ViaX, 0.0, ViaZ);
 				LooseLayLine(C, Via, 0.03, Out);
 				LooseLayLine(Via, Lead(bStbd), 0.05, Out);
 				const double L0 = (Via - C).Length(), L1 = (Lead(bStbd) - Via).Length();
@@ -239,6 +241,91 @@ namespace Sailing
 			double(MostPoints), double(Ropes.Relays())));
 		R.bPass = Deepest < 0.5 * 0.45 && Jump < 12.0 && bLazyLoose && PastMast > 5.0 && WorkingAgain > 0.0 && WorkingAgain - FLooseTack::TackStart - FLooseTack::TackSeconds < 2.5
 			&& Ropes.Relays() == 0 && Ropes.NumLoose() == 1 && Ropes.NumAwake() == 0 && LetGoSlack > 0.01;
+		return R;
+	}
+
+	FRopeLayCheck RopeLayChecks::SimLooseFront()
+	{
+		FRopeLayCheck R;
+		R.Name = "Rope sim: a lazy sheet's way across the boat, behind the mast and in front of it";
+		// The hero J/22 in the game (SailingSim.Visual.SheetClearance on the PC, Dec 3 2026: her jib sheet 2.3 cm into the
+		// mast's foot 4.3 s into a tack; the lazy sheet laid again three times in one tack on the Mac): her model lays the
+		// lazy sheet across the cabin top 35 cm behind the mast, and her jib's clew, which sheets just forward of the mast,
+		// goes round the mast's front in a tack. The model boat the same way (Way 0): the tack winds both sheets round the
+		// mast and each is laid again by the mast's fail-safe. With the crossing where UpdateModelRig puts it for a loose
+		// rope (Way 1: RopeSim::LazySheetFront in front of the mast, a hand over the deck there) nothing is laid again, the
+		// same tack, and the sheet let go lies round the mast's front.
+		const FHeightField Field = LooseModelField();
+		std::vector<FCapsule> Round(1);
+		Round[0].A = Vec3(240.0, 0.0, 20.0);
+		Round[0].B = Vec3(240.0, 0.0, 900.0);
+		Round[0].R = 5.0 + 1.1;   // (a 10 cm mast as the game gives it to the ropes)
+		Round[0].bPost = true;
+		const FLooseTack Model;
+		const double Front = RopeSim::LazySheetFront(Round[0].R, 0.45, 240.0 - Model.Lead(true).X, Model.Lead(true).Y);
+		// (the promise: the straight run from the crossing to the lead passes the mast by the rope's radius and 3 cm)
+		const Vec3 Run = Vec3(Model.Lead(true).X - (240.0 + Front), Model.Lead(true).Y, 0.0);
+		const double RunClear = std::fabs(Front * Run.Y) / std::max(Run.Length(), 1e-9) - Round[0].R - 0.45;
+		int Relays[2] = { 0, 0 }, MastRelays[2] = { 0, 0 }, EndLoose[2] = { 0, 0 };
+		double Deep[2] = { 0.0, 0.0 }, Jump[2] = { 0.0, 0.0 }, Again[2] = { -1.0, -1.0 }, CrossX[2] = { 0.0, 0.0 };
+		for (int Way = 0; Way < 2; ++Way)
+		{
+			FLooseTack Tack;
+			Tack.FlipAt = FLooseTack::TackStart;
+			Tack.ClewX = 250.0;
+			Tack.Forward = 40.0;
+			Tack.ViaX = Way == 0 ? 240.0 - 35.0 : 240.0 + Front;
+			if (Way == 1) Tack.ViaZ = 20.0 + 0.45 + 5.0;   // (in front of the trunk's face: over the deck)
+			FLooseRopes Ropes;
+			FFrame Frame;
+			std::vector<Vec3> Lay[2], Drawn[2], Last[2];
+			const double Fps = 60.0;
+			for (int K = 0; K <= int(10.0 * Fps); ++K)
+			{
+				const double Time = double(K) / Fps;
+				Ropes.Begin(Time, Frame, &Field, &Round);
+				int Job[2];
+				for (int Sd = 0; Sd < 2; ++Sd)
+				{
+					const double Slack = Tack.Lay(Time, Sd == 0, Lay[Sd]);
+					Job[Sd] = Ropes.Submit(uint32_t(Sd + 1), 0.45, Slack, Lay[Sd]);
+				}
+				for (int J = 0; J < Ropes.NumJobs(); ++J) Ropes.RunJob(J);
+				for (int Sd = 0; Sd < 2; ++Sd)
+				{
+					const std::vector<Vec3>* Loose = Ropes.Result(Job[Sd]);
+					Drawn[Sd] = Loose ? *Loose : Lay[Sd];
+					if (Loose)
+					{
+						Vec3 N;
+						for (size_t I = 0; I + 1 < Loose->size(); ++I) for (int J = 0; J < 5; ++J) Deep[Way] = std::max(Deep[Way], -RopeSim::CapsuleDistance(Round[0], RopeSim::Lerp((*Loose)[I], (*Loose)[I + 1], double(J) / 4.0), N));
+					}
+					if (K > 0 && Time > 0.5) Jump[Way] = std::max(Jump[Way], LooseApart(Drawn[Sd], Last[Sd]));
+					Last[Sd] = Drawn[Sd];
+					if (Sd == 1 && Time > FLooseTack::TackStart + FLooseTack::TackSeconds && !Loose && Again[Way] < 0.0) Again[Way] = Time - FLooseTack::TackStart - FLooseTack::TackSeconds;
+				}
+				Ropes.End();
+			}
+			Relays[Way] = Ropes.Relays();
+			MastRelays[Way] = Ropes.RelaysBy(2);
+			EndLoose[Way] = Ropes.NumLoose();
+			// Where the sheet let go (starboard, the lazy one at the end) crosses the centreline.
+			for (size_t I = 0; I + 1 < Drawn[0].size(); ++I)
+			{
+				const Vec3& P0 = Drawn[0][I];
+				const Vec3& P1 = Drawn[0][I + 1];
+				if (P0.Y * P1.Y <= 0.0 && P0.Y != P1.Y) CrossX[Way] = P0.X + (P1.X - P0.X) * P0.Y / (P0.Y - P1.Y);
+			}
+		}
+		R.Lines.push_back(Fmt("the crossing for a loose rope: %.1f cm in front of the mast's middle; its run to the lead passes the mast by %.2f cm (pass: 3, to a hundredth)", Front, RunClear));
+		R.Lines.push_back(Fmt("laid 35 cm behind the mast (the model's way): laid again by a fail-safe %.0f times in one tack, %.0f of them the mast's; %.1f cm the most a place moved in a frame",
+			double(Relays[0]), double(MastRelays[0]), Jump[0]));
+		R.Lines.push_back(Fmt("laid in front of the mast: laid again %.0f times (pass: 0); %.1f cm the most a place moved in a frame (pass under 12); %.2f mm into the mast (pass under %.2f)",
+			double(Relays[1]), Jump[1], 10.0 * Deep[1], 5.0 * 0.45));
+		R.Lines.push_back(Fmt("the new working sheet hauled tight and the lay again %.2f s after the clew is across (pass under 2.5); the sheet let go crosses the boat %.1f cm in front of the mast's middle (pass over 6.5), %.0f loose at the end (pass: 1)",
+			Again[1], CrossX[1] - 240.0, double(EndLoose[1])));
+		R.bPass = std::fabs(RunClear - 3.0) < 0.01 && Relays[1] == 0 && Jump[1] < 12.0 && Deep[1] < 0.5 * 0.45 && Again[1] > 0.0 && Again[1] < 2.5
+			&& CrossX[1] - 240.0 > Round[0].R + 0.4 && EndLoose[1] == 1;
 		return R;
 	}
 

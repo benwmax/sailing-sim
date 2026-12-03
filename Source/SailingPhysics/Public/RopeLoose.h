@@ -91,6 +91,23 @@ namespace Sailing
 			return false;
 		}
 
+		/** Where a lazy jib sheet's lay crosses the boat when the sheet is a loose rope: in front of the mast, as a real one
+		 *  lies. In a tack the clew goes round the mast's front and takes its sheets with it, so a sheet laid across behind
+		 *  the mast (a model's LazySheetVia a hand's width aft of it) is wound once round the mast at every tack, and the
+		 *  rope can only be laid again (RopeLayChecks::SimLooseFront; the J/22 in SailingSim.Visual.SheetClearance on the
+		 *  PC, Dec 3 2026). Returns how far forward of the post's axis the crossing is, for the straight run from there to
+		 *  a lead LeadAft behind the axis and LeadOut out from the centreline to pass the post (PostR, as the ropes meet
+		 *  it) by the rope's radius and Clear; no further than four times that. */
+		inline double LazySheetFront(double PostR, double RopeR, double LeadAft, double LeadOut, double Clear = 3.0)
+		{
+			const double Need = PostR + RopeR + Clear;
+			const double Out = std::fabs(LeadOut), Aft = std::max(LeadAft, 0.0);
+			// (the line from (d, 0) to (-Aft, Out) passes the axis d Out / hypot(d + Aft, Out) off: that is Need)
+			double D = 4.0 * Need;
+			if (Out > 1.05 * Need) D = (Need * Need * Aft + Need * Out * std::sqrt(Aft * Aft + Out * Out - Need * Need)) / (Out * Out - Need * Need);
+			return std::clamp(D, Need, 4.0 * Need);
+		}
+
 		inline double PolyLength(const std::vector<Vec3>& Line)
 		{
 			double L = 0.0;

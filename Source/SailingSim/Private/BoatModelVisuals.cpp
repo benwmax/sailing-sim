@@ -635,6 +635,14 @@ namespace
 	}
 }
 
+/** Rope physics: the mast as a loose rope meets it (cm). A rope's rings cut a bend's corner, so a rope round the mast is
+ *  kept a little further off than its skin: 1 cm on a dinghy's mast, 2.5 on the biggest. */
+static double RopeMastRadiusCm(const FBoatConfig& Cfg)
+{
+	const double Skin = 0.5 * Cfg.MastDiameter * CmPerMeter;
+	return Skin + FMath::Clamp(0.1 * Skin + 0.6, 1.0, 2.5);
+}
+
 /** Rope physics (docs/rope-sim/): the player's boat's loose ropes from frame to frame (RopeLoose.h), the boat's shape for
  *  them and what it was baked for, and the boat's felt gravity as they are given it (eased over a twelfth of a second: a
  *  slam is a jolt to a rope, not a kick). */
@@ -1274,6 +1282,10 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// AI boats and the ghost keep the free curve and the old drape. -SailingClassicRopes compares.
 	static SailingArgs::FCachedFlag ClassicRopesArg(TEXT("SailingClassicRopes"));
 	const bool bFineRopes = !bTrafficBoat && !bGhost && !ClassicRopesArg.Get();
+	// Rope physics (docs/rope-sim/, RopeLoose.h): the player's boat's slack ropes are loose ropes, on Medium and up;
+	// -SailingNoRopeSim keeps the lay alone.
+	static SailingArgs::FCachedFlag NoRopeSimArg(TEXT("SailingNoRopeSim"));
+	const bool bRopePhysics = bFineRopes && !NoRopeSimArg.Get() && USailingSettings::Get()->Quality != ESailingQuality::Low;
 	auto Label = [](TArray<FRigLine>& Lines, const TCHAR* Name) { for (FRigLine& L : Lines) if (!*L.Name) L.Name = Name; };
 	// Standing rigging: forestay, uppers via the spreaders, lowers, backstay (each where the class has it).
 	const float WireR = 0.25f * FMath::Clamp(float(Boat.GetConfig().MastheadZ / 8.0), 0.8f, 2.4f);
@@ -1413,7 +1425,22 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// (The lazy sheet's way over the cabin top, below: the knot leads where the sheet goes. A self-tacker's second set of
 			// lines lies on the first: its knot a speck, not a second bowline through the first.)
 			FVector LazyVia = RigPoint(ModelHull, TEXT("LazySheetVia"));
-			if (JibClewCm.X < LazyVia.X) LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
+			// Rope physics: a model whose lazy sheet crosses behind the mast (the hero J/22's via is a hand's width aft of it)
+			// has the rope wound once round the mast at every tack, because the clew goes round the mast's front and takes
+			// its sheets with it: the rope could only be laid again, twice a tack (and lay 2.3 cm into the mast's foot until
+			// it was: SailingSim.Visual.SheetClearance on the PC, Dec 3 2026). As a loose rope it crosses in front of the
+			// mast, as a real one lies: far enough forward for its run to the lead to clear the mast, a hand over the deck
+			// there, wherever the clew is (RopeSim::LazySheetFront, RopeLayChecks::SimLooseFront). The lay alone (AI boats,
+			// -SailingNoRopeSim, Low) and the square-rigger keep the model's way.
+			const FBoatConfig& JibCfg = Boat.GetConfig();
+			const double MastXCm = JibCfg.MastX * CmPerMeter;
+			if (bRopePhysics && !bSelfTacker && !JibCfg.HasSquareRig() && LazyVia.X < MastXCm)
+			{
+				const double LazyFront = MastXCm + Sailing::RopeSim::LazySheetFront(RopeMastRadiusCm(JibCfg), JibSheetR, MastXCm - Lead.X, Lead.Y);
+				const double LazyFloor = CrewFloorZ(JibCfg, LazyFront / CmPerMeter, 0.0, bModelTravelerBridge);
+				LazyVia = FVector(LazyFront, 0.0, LazyFloor > -1e8 ? LazyFloor * CmPerMeter + JibSheetR + 5.0 : LazyVia.Z);
+			}
+			else if (JibClewCm.X < LazyVia.X) LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
 			FVector ClewEnd = JibClewCm;
 			if (bFineRopes)
 			{
@@ -1780,8 +1807,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		// the boat, fall on the deck and are hauled in), on Medium and up; -SailingNoRopeSim keeps the lay alone. The boat's
 		// shape for them is baked on a worker when the boat changes; until it is there, the lay.
 		Sailing::RopeSim::FLooseRopes* LooseRopes = nullptr;
-		static SailingArgs::FCachedFlag NoRopeSimArg(TEXT("SailingNoRopeSim"));
-		if (bFineRopes && !NoRopeSimArg.Get() && USailingSettings::Get()->Quality != ESailingQuality::Low)
+		if (bRopePhysics)
 		{
 			if (!RopeLooseState.IsValid()) RopeLooseState = MakeShared<FRopeLooseState>();
 			FRopeLooseState& RS = *RopeLooseState;
@@ -1837,11 +1863,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 					Sailing::RopeSim::FCapsule Mast;
 					Mast.A = Vec3(Cfg.MastX, 0.0, Cfg.Hulls[0].SheerZ) * CmPerMeter;
 					Mast.B = Vec3(Cfg.MastX, 0.0, Cfg.MastheadZ) * CmPerMeter;
-					// (A rope's rings cut a bend's corner, so a rope round the mast is kept a little further off than its skin: 1 cm
-					// on a dinghy's mast, 2.5 on the biggest. And it is a post: a rope the other side of it from its lay is
-					// laid again, SailingSim.Visual.RopeSim.LooseCaught.)
-					Mast.R = 0.5 * Cfg.MastDiameter * CmPerMeter;
-					Mast.R += FMath::Clamp(0.1 * Mast.R + 0.6, 1.0, 2.5);
+					// (RopeMastRadiusCm: a little further off than its skin. And it is a post: a rope the other side of it from its
+					// lay is laid again, SailingSim.Visual.RopeSim.LooseCaught.)
+					Mast.R = RopeMastRadiusCm(Cfg);
 					Mast.bPost = true;
 					RS.Round.push_back(Mast);
 				}
