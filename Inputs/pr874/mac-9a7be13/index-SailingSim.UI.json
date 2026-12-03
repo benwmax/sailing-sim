@@ -1,0 +1,1468 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "1D74192BB44710A33A7CA6A2E7473495",
+			"instanceName": "Bens-MacBook-Pro.local-26503",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.03-07.54.40",
+	"succeeded": 56,
+	"succeededWithWarnings": 2,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 1.0696903467178345,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "Danger",
+			"fullTestPath": "SailingSim.UI.CoachQueue.Danger",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0079963356256484985,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Live",
+			"fullTestPath": "SailingSim.UI.CoachQueue.Live",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083034560084342957,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Pause",
+			"fullTestPath": "SailingSim.UI.CoachQueue.Pause",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082733333110809326,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Recall",
+			"fullTestPath": "SailingSim.UI.CoachQueue.Recall",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082920417189598083,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Timing",
+			"fullTestPath": "SailingSim.UI.CoachQueue.Timing",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.008202623575925827,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DefaultTitle",
+			"fullTestPath": "SailingSim.UI.Feedback.DefaultTitle",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083694569766521454,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Jpeg",
+			"fullTestPath": "SailingSim.UI.Feedback.Jpeg",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.03917645663022995,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogStreaming: Failed to read file '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Automation/Tmp/SailFeedbackJpeg/missing.png' error.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.38"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Recorder",
+			"fullTestPath": "SailingSim.UI.Feedback.Recorder",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083235837519168854,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Report",
+			"fullTestPath": "SailingSim.UI.Feedback.Report",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0084815807640552521,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SendsWithCrashReportsOff",
+			"fullTestPath": "SailingSim.UI.Feedback.SendsWithCrashReportsOff",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083370804786682129,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Index",
+			"fullTestPath": "SailingSim.UI.Gallery.Index",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.008350081741809845,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Registry",
+			"fullTestPath": "SailingSim.UI.Gallery.Registry",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.012126293033361435,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "5052 meshes under the gallery's folders, 1334 to list, 751 entries",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.38"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Mode",
+			"fullTestPath": "SailingSim.UI.Overhaul.Mode",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.14138737320899963,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Paper",
+			"fullTestPath": "SailingSim.UI.Overhaul.Paper",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.008243415504693985,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Tokens",
+			"fullTestPath": "SailingSim.UI.Overhaul.Tokens",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083620846271514893,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Type",
+			"fullTestPath": "SailingSim.UI.Overhaul.Type",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0084392502903938293,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Camera",
+			"fullTestPath": "SailingSim.UI.PhotoFreeFly.Camera",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.010324668139219284,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Input",
+			"fullTestPath": "SailingSim.UI.PhotoFreeFly.Input",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0061565004289150238,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Limits",
+			"fullTestPath": "SailingSim.UI.PhotoFreeFly.Limits",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082822926342487335,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Logic",
+			"fullTestPath": "SailingSim.UI.Showroom.Logic",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.008214123547077179,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Orbit",
+			"fullTestPath": "SailingSim.UI.Showroom.Orbit",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.009478248655796051,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WorldBehindMenus",
+			"fullTestPath": "SailingSim.UI.Showroom.WorldBehindMenus",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082747079432010651,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Timeline",
+			"fullTestPath": "SailingSim.UI.Splash.Timeline",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082765407860279083,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Widget",
+			"fullTestPath": "SailingSim.UI.Splash.Widget",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0081986263394355774,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LastValueWins",
+			"fullTestPath": "SailingSim.UI.StillArgs.LastValueWins",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083593763411045074,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PhotoPanelNoHud",
+			"fullTestPath": "SailingSim.UI.StillArgs.PhotoPanelNoHud",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082427486777305603,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BoatNames",
+			"fullTestPath": "SailingSim.UI.BoatNames",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083916224539279938,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CertificateOpens",
+			"fullTestPath": "SailingSim.UI.CertificateOpens",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082551278173923492,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Day Sailor opens: Club Racer",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.38"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ChoiceKeepsFocus",
+			"fullTestPath": "SailingSim.UI.ChoiceKeepsFocus",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.14030000567436218,
+			"dateTime": "2026.12.03-07.54.38",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CoachKeys",
+			"fullTestPath": "SailingSim.UI.CoachKeys",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083825439214706421,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ContentNames",
+			"fullTestPath": "SailingSim.UI.ContentNames",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082774162292480469,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ContinueKeepsItsDifficulty",
+			"fullTestPath": "SailingSim.UI.ContinueKeepsItsDifficulty",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082664601504802704,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Credits",
+			"fullTestPath": "SailingSim.UI.Credits",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0081318728625774384,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DeepKeelStarts",
+			"fullTestPath": "SailingSim.UI.DeepKeelStarts",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083368755877017975,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at Lakeside Yacht Club (8.2 m): fits",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at Off the club, open water (10.2 m): fits",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at South lake, near the dam (13.1 m): fits",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at East shore marina (9.1 m): fits",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at North lake, below the SH-66 causeway (2.2 m): She draws 4.5 m: too shallow here. Start from South lake, near the dam.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at Lakeside Yacht Club: 8.2 m deep, 114 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at Off the club, open water: 10.2 m deep, 820 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at South lake, near the dam: 13.1 m deep, 1465 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at East shore marina: 9.1 m deep, 392 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at North lake, below the SH-66 causeway: 2.2 m deep, 2471 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at Clear Lake, off the yacht clubs (2.0 m): She draws 4.5 m: too shallow here. Start from Bolivar Roads, the ship channel.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at Kemah channel, outbound (2.1 m): She draws 4.5 m: too shallow here. Start from Bolivar Roads, the ship channel.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at Galveston Bay, off Clear Lake (2.8 m): She draws 4.5 m: too shallow here. Start from Bolivar Roads, the ship channel.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at Red Fish Bar (2.8 m): She draws 4.5 m: too shallow here. Start from Bolivar Roads, the ship channel.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at Texas City Dike (2.2 m): She draws 4.5 m: too shallow here. Start from Bolivar Roads, the ship channel.",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at Bolivar Roads (6.0 m): fits",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Bluebonnet at Bolivar Roads, the ship channel (13.2 m): fits",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at Clear Lake, off the yacht clubs: 2.0 m deep, 35 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at Kemah channel, outbound: 2.1 m deep, 555 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at Galveston Bay, off Clear Lake: 2.8 m deep, 1477 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at Red Fish Bar: 2.8 m deep, 3109 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at Texas City Dike: 2.2 m deep, 1844 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at Bolivar Roads: 6.0 m deep, 656 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Commonwealth at Bolivar Roads, the ship channel: 13.2 m deep, 845 m clear",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EscOpensMenu",
+			"fullTestPath": "SailingSim.UI.EscOpensMenu",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082601234316825867,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FirstLaunch",
+			"fullTestPath": "SailingSim.UI.FirstLaunch",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0084034577012062073,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GamepadBindings",
+			"fullTestPath": "SailingSim.UI.GamepadBindings",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083261243999004364,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GraphicsRows",
+			"fullTestPath": "SailingSim.UI.GraphicsRows",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082656256854534149,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "JobPause",
+			"fullTestPath": "SailingSim.UI.JobPause",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0084560029208660126,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KeyboardOnlyRows",
+			"fullTestPath": "SailingSim.UI.KeyboardOnlyRows",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082290396094322205,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LessonFold",
+			"fullTestPath": "SailingSim.UI.LessonFold",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082163773477077484,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LessonKeepsFreeSail",
+			"fullTestPath": "SailingSim.UI.LessonKeepsFreeSail",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082290023565292358,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LoadingStill",
+			"fullTestPath": "SailingSim.UI.LoadingStill",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.028734959661960602,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-Bold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-Bold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-Bold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-Bold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2190, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogSlate: Could not find Glyph Index 0 with codepoint U+2192, getting last resort font data ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Content/UI/Fonts/Besley-SemiBold.ttf",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.03-07.54.39"
+				}
+			],
+			"warnings": 20,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MeasuringIgnoresSave",
+			"fullTestPath": "SailingSim.UI.MeasuringIgnoresSave",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083367899060249329,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MiniMapMarks",
+			"fullTestPath": "SailingSim.UI.MiniMapMarks",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083172060549259186,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OneCoach",
+			"fullTestPath": "SailingSim.UI.OneCoach",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083658322691917419,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PadCoversLessonKeys",
+			"fullTestPath": "SailingSim.UI.PadCoversLessonKeys",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.008471958339214325,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PadGlyphs",
+			"fullTestPath": "SailingSim.UI.PadGlyphs",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082962103188037872,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PadNoCollisions",
+			"fullTestPath": "SailingSim.UI.PadNoCollisions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0084343329071998596,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PaperGrain",
+			"fullTestPath": "SailingSim.UI.PaperGrain",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083280429244041443,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PhotoPanel",
+			"fullTestPath": "SailingSim.UI.PhotoPanel",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0098532512784004211,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PlaceNames",
+			"fullTestPath": "SailingSim.UI.PlaceNames",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083817914128303528,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SessionFlow",
+			"fullTestPath": "SailingSim.UI.SessionFlow",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.27351757884025574,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SliceBuild",
+			"fullTestPath": "SailingSim.UI.SliceBuild",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0081560835242271423,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TipCardNoTrim",
+			"fullTestPath": "SailingSim.UI.TipCardNoTrim",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083113759756088257,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TipHeadDo",
+			"fullTestPath": "SailingSim.UI.TipHeadDo",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0083472467958927155,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TitleFocus",
+			"fullTestPath": "SailingSim.UI.TitleFocus",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.0082247890532016754,
+			"dateTime": "2026.12.03-07.54.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TrimVerdict",
+			"fullTestPath": "SailingSim.UI.TrimVerdict",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"1D74192BB44710A33A7CA6A2E7473495"
+			],
+			"duration": 0.008412875235080719,
+			"dateTime": "2026.12.03-07.54.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

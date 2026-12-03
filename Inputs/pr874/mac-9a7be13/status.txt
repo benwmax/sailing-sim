@@ -1,0 +1,5 @@
+queued 07:43:37: the next gap (after the #869 boats gate)
+#874 9a7be13 on main b5d94fea5 start 07:53:50
+  built, warnings 0
+  SailingSim.UI (exit 0): 58 passed, 0 failed, 58 total 07:54:40
+Success  SailingSim.UI.TipCardNoTrim
