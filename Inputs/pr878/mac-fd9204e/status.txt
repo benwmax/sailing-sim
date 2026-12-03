@@ -1,0 +1,7 @@
+queued 15:55:39: end of the queue (after #880 (B): P880DONE)
+#878 fd9204e on main c71a313bd start 18:18:47
+  built, warnings 2
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Apple/AppleSentryBreadcrumb.cpp:64:18: warning: 'setData:' is deprecated: Use setData(value:key:) instead; the data property setter will become read-only in a future release. [-Wdeprecated-declarations]
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Mac/MacSentrySubsystem.cpp:144:29: warning: 'CGWindowListCreateImage' is deprecated: first deprecated in macOS 14.0 - Please use ScreenCaptureKit instead. [-Wdeprecated-declarations]
+  SailingSim.Physics.PolarGate (exit 0): 1 passed, 0 failed, 1 total 18:21:02
+  SailingSim.Traffic (exit 0): 8 passed, 0 failed, 8 total 18:21:38

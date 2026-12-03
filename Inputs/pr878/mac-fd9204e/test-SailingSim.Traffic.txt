@@ -1,0 +1,10 @@
+Success  SailingSim.Traffic.AiGybesDownwind
+Success  SailingSim.Traffic.BusyBayNoCollisions
+Success  SailingSim.Traffic.CoachScoresThePlayer
+Success  SailingSim.Traffic.HobieUprightOnAGustyRun
+Success  SailingSim.Traffic.ParallelStep
+Success  SailingSim.Traffic.RightOfWayDecisions
+Success  SailingSim.Traffic.RigRebuildRate
+Success  SailingSim.Traffic.RulesScenarios
+
+8 passed, 0 failed, 8 total

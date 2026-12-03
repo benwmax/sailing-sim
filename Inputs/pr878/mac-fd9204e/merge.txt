@@ -1,0 +1,17 @@
+Auto-merging Source/SailingPhysics/Private/AutoTrim.cpp
+Auto-merging Source/SailingSim/Private/SailboatPawn.cpp
+Auto-merging Source/SailingSim/Public/SailboatPawn.h
+Merge made by the 'ort' strategy.
+ Source/SailingPhysics/Private/AutoTrim.cpp   |  8 +++
+ Source/SailingPhysics/Private/BoatModel.cpp  | 26 ++++++++-
+ Source/SailingPhysics/Private/DemoHelm.cpp   |  5 ++
+ Source/SailingPhysics/Private/Traffic.cpp    |  7 ++-
+ Source/SailingPhysics/Public/TracePhase.h    | 29 ++++++++++
+ Source/SailingSim/Private/PerfScopes.cpp     | 18 +++++++
+ Source/SailingSim/Private/SailboatPawn.cpp   | 81 +++++++++++++++++++++++-----
+ Source/SailingSim/Private/TrafficManager.cpp | 34 +++++++++++-
+ Source/SailingSim/Public/PerfScopes.h        | 28 ++++++++++
+ Source/SailingSim/Public/SailboatPawn.h      |  7 +++
+ Source/SailingSim/Public/TrafficManager.h    |  6 +++
+ 11 files changed, 233 insertions(+), 16 deletions(-)
+ create mode 100644 Source/SailingPhysics/Public/TracePhase.h
