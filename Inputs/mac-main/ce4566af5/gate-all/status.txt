@@ -1,0 +1,64 @@
+gate --scope all --force on origin/main queued 23:21:13
+main ce4566af5 start 23:21:14
+  DinghyContent (exit 1): 0 passed, 1 failed, 1 total
+  DinghyContent still fails on main (#873 open): gate with --no-tests
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+
+0 passed, 1 failed, 1 total
+gate --scope all --force --no-tests start 23:21:56
+  gate all exit 0 23:40:55
+[gate] the Mac lock is held by its owner (gate all main session 6e6e3d2b)
+[gate 0 s] build
+[gate 2 s] package: Content changed, full recook
+[gate 170 s] bench every view on Low Medium High
+[gate 1138 s] bench done
+[gate 1138 s] gate passed
+    beam8          Low       93.3 fps  p99 11.72 ms  gpu 10.58 ms  render 71%
+    beam8          Medium    86.8 fps  p99 12.21 ms  gpu 11.27 ms  render 67%  ok
+    beam8          High      58.9 fps  p99 18.68 ms  gpu 15.85 ms  render 100%  ok
+    beat15         Low       90.7 fps  p99 12.26 ms  gpu 10.89 ms  render 71%
+    beat15         Medium    81.5 fps  p99 13.55 ms  gpu 12.01 ms  render 67%  ok
+    beat15         High      51.4 fps  p99 22.04 ms  gpu 18.27 ms  render 100%  ok
+    storm          Low      102.1 fps  p99 10.32 ms  gpu 9.66 ms  render 71%
+    storm          Medium    65.0 fps  p99 17.23 ms  gpu 15.2 ms  render 67%  ok
+    storm          High      47.3 fps  p99 24.67 ms  gpu 20.24 ms  render 100%  ok
+    marina         Low       92.4 fps  p99 12.04 ms  gpu 10.68 ms  render 71%
+    marina         Medium    78.1 fps  p99 13.43 ms  gpu 12.67 ms  render 67%  ok
+    marina         High      54.0 fps  p99 19.55 ms  gpu 17.07 ms  render 100%  ok
+    coast-day      Low       92.8 fps  p99 11.58 ms  gpu 10.64 ms  render 71%
+    coast-day      Medium    74.5 fps  p99 14.1 ms  gpu 13.26 ms  render 67%  ok
+    coast-day      High      52.2 fps  p99 19.97 ms  gpu 17.98 ms  render 100%  ok
+    coast-night    Low       82.8 fps  p99 13.96 ms  gpu 11.94 ms  render 71%
+    coast-night    Medium    96.0 fps  p99 10.85 ms  gpu 10.27 ms  render 67%  ok
+    coast-night    High      57.2 fps  p99 18.15 ms  gpu 16.3 ms  render 100%  ok
+    gulf-sea       Low      116.2 fps  p99 9.5 ms  gpu 8.47 ms  render 71%
+    gulf-sea       Medium   101.1 fps  p99 10.46 ms  gpu 9.72 ms  render 67%  ok
+    gulf-sea       High      68.1 fps  p99 15.55 ms  gpu 13.67 ms  render 100%  ok
+    helm-eye       Low       85.8 fps  p99 12.78 ms  gpu 11.56 ms  render 71%
+    helm-eye       Medium    84.3 fps  p99 12.69 ms  gpu 11.72 ms  render 67%  ok
+    helm-eye       High      54.8 fps  p99 19.61 ms  gpu 17.25 ms  render 100%  ok
+    slip           Low       85.5 fps  p99 12.81 ms  gpu 11.54 ms  render 71%
+    slip           Medium    68.3 fps  p99 15.68 ms  gpu 14.47 ms  render 67%  ok
+    slip           High      46.3 fps  p99 23.37 ms  gpu 20.55 ms  render 100%  ok
+    bridge         Low      111.6 fps  p99 10.5 ms  gpu 8.81 ms  render 71%
+    bridge         Medium    93.0 fps  p99 11.35 ms  gpu 10.54 ms  render 67%  ok
+    bridge         High      59.5 fps  p99 17.65 ms  gpu 15.61 ms  render 100%  ok
+    crew           Low       96.5 fps  p99 11.22 ms  gpu 10.23 ms  render 71%
+    crew           Medium    69.6 fps  p99 15.44 ms  gpu 14.13 ms  render 67%  ok
+    crew           High      46.1 fps  p99 23.54 ms  gpu 20.6 ms  render 100%  ok
+    marina-night   Low       84.8 fps  p99 13.96 ms  gpu 11.65 ms  render 71%
+    marina-night   Medium    79.5 fps  p99 13.5 ms  gpu 12.39 ms  render 67%  ok
+    marina-night   High      55.1 fps  p99 19.0 ms  gpu 17.15 ms  render 100%  ok
+    far-coast      Low      109.3 fps  p99 10.15 ms  gpu 9.03 ms  render 71%
+    far-coast      Medium    89.8 fps  p99 11.8 ms  gpu 10.98 ms  render 67%  ok
+    far-coast      High      64.3 fps  p99 16.33 ms  gpu 14.0 ms  render 100%  ok
+    far-coast-night Low      107.6 fps  p99 11.38 ms  gpu 9.17 ms  render 71%
+    far-coast-night Medium   117.4 fps  p99 9.06 ms  gpu 8.32 ms  render 67%  ok
+    far-coast-night High      79.8 fps  p99 13.13 ms  gpu 11.37 ms  render 100%  ok
+    marseille-port Low       86.7 fps  p99 12.47 ms  gpu 11.38 ms  render 71%
+    marseille-port Medium    72.0 fps  p99 15.05 ms  gpu 13.72 ms  render 67%  ok
+    marseille-port High      51.7 fps  p99 21.84 ms  gpu 18.17 ms  render 100%  ok
+    stream-run     Low      102.1 fps  p99 10.83 ms  gpu 9.54 ms  render 71%
+    stream-run     Medium    79.5 fps  p99 13.38 ms  gpu 12.41 ms  render 67%  ok
+    stream-run     High      51.5 fps  p99 20.63 ms  gpu 18.2 ms  render 100%  ok
