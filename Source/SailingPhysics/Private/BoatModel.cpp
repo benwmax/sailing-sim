@@ -1016,6 +1016,18 @@ namespace Sailing
 			const double Target = Throttle * Eng.MaxThrustN * (Throttle < 0.0 ? Eng.ReverseFraction : 1.0);
 			State.EngineThrust[E] = MoveToward(State.EngineThrust[E], Target, Eng.MaxThrustN * Dt);
 			const double T = State.EngineThrust[E];
+			if (Eng.SailingDragCdA > 0.0)
+			{
+				// Under sail (thrust off) the locked propeller and its leg drag through the water, fading out as the engine
+				// takes up the load (the thrust model's efficiency already holds the propeller's own losses under power).
+				const double Idle = Clamp(1.0 - std::fabs(T) / (0.05 * Eng.MaxThrustN), 0.0, 1.0);
+				const Vec3 PropWorld = Origin + Q.Rotate(Eng.Position);
+				const double Wet = Clamp((WaterAt(PropWorld) - PropWorld.Z) / 0.2, 0.0, 1.0);
+				const Vec3 Flow = Q.Unrotate(PointVelocityThroughWater(Eng.Position));
+				const double Speed = Flow.Length();
+				if (Idle * Wet > 0.0 && Speed > 1e-4)
+					AddBodyForce(Flow * (-0.5 * kWaterDensity * Eng.SailingDragCdA * Idle * Wet * Speed), Eng.Position);
+			}
 			if (std::fabs(T) < 1e-3) continue;
 			const double U = Q.Unrotate(PointVelocityThroughWater(Eng.Position)).X;
 			const double Vp = Eng.PropSpeedKnots * kKnot;
