@@ -1,0 +1,13 @@
+queued 15:23:57: after the main boats+crew bench (PMBDONE)
+marseille-port pair: #876 87d1b86fa + main 4f07c3bbf vs main 4f07c3bbf, start 15:32:17
+  main app: the crew gate's package of 4f07c3bbf
+  packaged both 15:37:01
+    run  arm   extra                 avg_fps  p99_ms  gpu_ms  water_ms  render_pct  foreground
+    1    main  53.3                  20.78    17.0    3.48    100       1.0
+    2    876   52.2                  21.32    17.3    4.13    100       1.0
+    3    876   -SailingClassicShore  46.9     79.43   17.49   3.64      100         1.0
+    4    main  49.9                  33.77    17.73   4.39    100       1.0
+    5    876   53.0                  21.43    17.12   3.67    100       1.0
+    6    876   -SailingClassicShore  43.3     35.9    26.74   5.71      100         1.0
+  means: (a) main 51.6, (b) #876 52.6, (c) #876 classic shore 45.1
+  (b) vs (c): +7.5 fps -> more than 1 fps apart

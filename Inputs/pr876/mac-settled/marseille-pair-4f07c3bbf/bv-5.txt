@@ -1,0 +1,2 @@
+view            quality  avg_fps  p99_ms  gpu_ms  base_ms  lumen_ms  water_ms  clouds_fog_ms  niagara_ms  post_ms  other_ms  cloth_cpu_ms  water_cpu_ms  game_ms  game_p99_ms  render_ms  rhi_ms  gpu_frame_ms  render_pct  foreground
+marseille-port  High     53.0     21.43   17.12   6.63     2.7       3.67      2.56           0.0         0.81     0.75      0.21          0.472         4.21     5.81         18.88      2.89    17.64         100         1.0
