@@ -1,0 +1,19 @@
+queued 06:30:00: after p869f
+#869 47b63e0 on main b5d94fea5 in game start 06:53:40
+debug run: 10 'starts again from its lay' lines, 19 fail-safe summary lines
+[2026.12.03-06.54.26:795][ 94]LogTemp: Rope sim: frame 94, the lazy jib sheet (look 1) starts again from its lay: the wrong side of the mast too long
+[2026.12.03-06.54.37:877][688]LogTemp: Rope sim: frame 688, the lazy jib sheet (look 1) starts again from its lay: caught stretched
+[2026.12.03-06.54.38:420][716]LogTemp: Rope sim: frame 716, the lazy jib sheet (look 1) starts again from its lay: caught stretched
+[2026.12.03-06.54.38:946][744]LogTemp: Rope sim: frame 744, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-06.54.39:041][749]LogTemp: Rope sim: frame 749, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-06.54.39:150][755]LogTemp: Rope sim: frame 755, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-06.54.39:300][763]LogTemp: Rope sim: frame 763, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-06.54.39:374][767]LogTemp: Rope sim: frame 767, the mainsheet tail (look 0) starts again from its lay: a jump
+[2026.12.03-06.54.39:506][774]LogTemp: Rope sim: frame 774, the lazy jib sheet (look 1) starts again from its lay: caught stretched
+[2026.12.03-06.54.39:894][794]LogTemp: Rope sim: frame 794, the mainsheet tail (look 0) starts again from its lay: caught stretched
+[2026.12.03-06.54.43:062][960]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 5 times (solver 0, stretched 4, mast 1), jumps 5
+[2026.12.03-06.54.44:211][ 20]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 5 times (solver 0, stretched 4, mast 1), jumps 5
+[2026.12.03-06.54.45:380][ 80]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 5 times (solver 0, stretched 4, mast 1), jumps 5
+[2026.12.03-06.54.46:538][140]LogTemp: Rope sim: 13 pieces, 7 loose (7 awake), 124 points, laid again by a fail-safe 5 times (solver 0, stretched 4, mast 1), jumps 5
+  still tack-close-ropesim
+  still tack-close-norope
