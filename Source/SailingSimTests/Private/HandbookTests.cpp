@@ -52,7 +52,7 @@ bool FSailingHandbookContentTest::RunTest(const FString&)
 		const FString Title = SailHandbook::TitleOf(T);
 		TArray<FString> Words;
 		Title.ParseIntoArrayWS(Words);
-		TestTrue(FString::Printf(TEXT("%s: a title (%s)"), *T.Id, *Title), Words.Num() >= 1 && Words.Num() <= 9 && !Title.Contains(TEXT("{key:")));
+		TestTrue(FString::Printf(TEXT("%s: a title (%s)"), *T.Id, *Title), Words.Num() >= 1 && Words.Num() <= (T.Class == TEXT("dinghy") ? 10 : 9) && !Title.Contains(TEXT("{key:")));
 	}
 	const TArray<SailHandbook::FTerm>& G = SailHandbook::Glossary();
 	TestTrue(TEXT("A glossary of 40 words or more"), G.Num() >= 40);

@@ -2289,7 +2289,10 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 			]
 		];
 	// (In the game menu Tab closes the menu: a controller's button is rebound with Y.)
-	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Rebind key")), Prompt(bGameMenu ? TEXT("Y") : TEXT("Tab"), TEXT("Y"), TEXT("Rebind button")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, FString());
+	TArray<Prompt> ControlPrompts = { Prompt(TEXT("Enter"), TEXT("A"), TEXT("Rebind key")), Prompt(bGameMenu ? TEXT("Y") : TEXT("Tab"), TEXT("Y"), TEXT("Rebind button")) };
+	if (bGameMenu) ControlPrompts.Add(Prompt(TEXT("Q / E"), TEXT("LB / RB"), TEXT("Tabs")));
+	ControlPrompts.Add(Prompt(TEXT("Esc"), TEXT("B"), bGameMenu ? TEXT("Close") : TEXT("Back")));
+	E.Footer = PromptBar(ControlPrompts, FString());
 	return E;
 }
 
@@ -2476,8 +2479,10 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildLogbook()
 		];
 	// No focus target: the front end itself takes the keys and scrolls the page.
 	// (In the game menu the bumpers move between its tabs, so the triggers turn the page.)
-	E.Footer = PromptBar({ Prompt(TEXT("↑ ↓"), TEXT("↑ ↓"), TEXT("Scroll")), Prompt(TEXT("PgUp / PgDn"), bGameMenu ? TEXT("LT / RT") : TEXT("LB / RB"), TEXT("Page")),
-		Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, TEXT("Each sail is also saved as a file in Saved/Logbook"));
+	TArray<Prompt> LogPrompts = { Prompt(TEXT("↑ ↓"), TEXT("↑ ↓"), TEXT("Scroll")), Prompt(TEXT("PgUp / PgDn"), bGameMenu ? TEXT("LT / RT") : TEXT("LB / RB"), TEXT("Page")) };
+	if (bGameMenu) LogPrompts.Add(Prompt(TEXT("Q / E"), TEXT("LB / RB"), TEXT("Tabs")));
+	LogPrompts.Add(Prompt(TEXT("Esc"), TEXT("B"), bGameMenu ? TEXT("Close") : TEXT("Back")));
+	E.Footer = PromptBar(LogPrompts, TEXT("Each sail is also saved as a file in Saved/Logbook"));
 	return E;
 }
 
@@ -2584,8 +2589,9 @@ void SSailFrontEnd::WrapGameMenu(FEntry& E)
 			+ SHorizontalBox::Slot().FillWidth(1.f)[ SNew(SSpacer) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 18.f, 0.f)[ TextOverScene(State, EType::Eyebrow, Fg) ]
+				// On glass, as the tab strip: over the chart's paper, text straight on the scene was lost (stills Dec 3).
+				PanelBox(SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4.f, 0.f, 18.f, 0.f)[ SailUI::Text(State, EType::Eyebrow, Fg) ]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
 					SNew(SSailButton).Look(EButtonLook::MenuItem).Padding(FMargin(6.f, 2.f)).OnClicked_Lambda([Self]() { Self->Close(); })
@@ -2594,7 +2600,7 @@ void SSailFrontEnd::WrapGameMenu(FEntry& E)
 						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)[ KeyCap(TEXT("Tab"), TEXT("View")) ]
 						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SailUI::Text(TEXT("Close"), EType::Label, Fg) ]
 					]
-				]
+				], FMargin(10.f, 8.f))
 			]
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 18.f, 0.f, 0.f)[ E.Content.ToSharedRef() ];

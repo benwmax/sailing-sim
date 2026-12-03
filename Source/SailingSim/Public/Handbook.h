@@ -34,7 +34,7 @@ namespace SailHandbook
 	SAILINGSIM_API TArray<int32> TermsIn(const FString& Text);
 
 	/** A tip's line in the list: the first clause of its text (to the first ':', '.', '!', '?' or ';'), at most nine
-	 *  words. Key tokens are resolved. */
+	 *  words, and "(dinghy)" after a dinghy's wording. Key tokens are resolved. */
 	SAILINGSIM_API FString TitleOf(const FLearningTip& Tip);
 
 	struct FEntry

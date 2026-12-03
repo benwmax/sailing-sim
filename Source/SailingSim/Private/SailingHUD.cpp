@@ -164,6 +164,7 @@ void ASailingHUD::BeginPlay()
 			FString SeenArg, TipArg;
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingHandbookSeen="), SeenArg);
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingHandbookTip="), TipArg);
+			bLearningScreensAuto = false;   // a drill's briefing would take the screen first (the Lesson tab's still)
 			CloseFrontEnd();
 			FTimerHandle Later;
 			GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, TabScreen, SeenArg, TipArg]()

@@ -151,7 +151,9 @@ FString SailHandbook::TitleOf(const FLearningTip& Tip)
 	if (bLong) Words.SetNum(9);
 	FString Title = FString::Join(Words, TEXT(" "));
 	if (bLong) Title += TEXT("…");
-	return Title.IsEmpty() ? Tip.Id : Title;
+	if (Title.IsEmpty()) return Tip.Id;
+	// A dinghy's wording of a keelboat tip opens with the same words: the list tells them apart.
+	return Tip.Class == TEXT("dinghy") ? Title + TEXT(" (dinghy)") : Title;
 }
 
 TArray<SailHandbook::FSection> SailHandbook::Build(const FLearningContent& Content, const TArray<FString>& Seen, const TArray<FString>& Read,
