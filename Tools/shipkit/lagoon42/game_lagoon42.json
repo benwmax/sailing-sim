@@ -1,0 +1,159 @@
+{
+ "about": "The Lagoon 42 rebuild's game parts (docs/lagoon42-14, slice 13): which of build_lagoon42.py's objects go in each part the game hangs a boat on, the game slot of each material, what stays out and why. export_game_lagoon42.py reads it. Positions in the rules are the body frame's (X forward, Y to starboard, Z up, metres, the design waterline at z 0); a rule is tested on each loose piece (island) of an object, the first that matches takes it.",
+ "parts": {
+  "SM_Lagoon42Hero_Hull": {
+   "note": "Everything fixed to the boat: both hulls, the bridgedeck, the decks and roof, the saloon's shell and its windows, the hatches, the cockpit with its helm station (all but the wheel), the coamings, the crossbeam, bowsprit and trampolines, the keels, saildrives and props, the deck gear and deck lines, the davits, the anchor and chain, the rails and the swim ladder stowed; the furler's foil on the forestay; the running rigging led aft over the roof to the winches (the halyards' and reefing lines' tails, the traveller's lines); the rig's fittings that are not on the mast (the chainplates' toggles and adjusters, the tack's fittings, the blocks on deck). The pivot is the body frame's origin. Nanite.",
+   "pivot": [0.0, 0.0, 0.0]
+  },
+  "SM_Lagoon42Hero_Mast": {
+   "note": "The white deck-stepped mast on the roof (MastStep), with its spreaders, tangs, sheaves, track and masthead, the fittings on it (gooseneck's mast half, the vang's and halyards' blocks at its foot, the tangs' T-balls) and the halyards' standing parts up its face. Nanite, as Bluebonnet's: her mast stands straight (no backstay, swept spreaders), so the game holds its bend at zero and her fittings stay on it.",
+   "pivot": "MastStep"
+  },
+  "SM_Lagoon42Hero_Boom": {
+   "note": "The boom about the gooseneck pin (Gooseneck), with its end fittings, the mainsheet's four-part blocks under it, the reefing sheaves and the open lazy bag with its battens and lazy jacks (drawn sailing: the zipped bag is the moored boat's). The lazy jacks' lines run up to the mast's spreaders, nearly over the pin, so they swing with the boom within a few centimetres.",
+   "pivot": "Gooseneck"
+  },
+  "SM_Lagoon42Hero_Rudder": {
+   "note": "The port rudder (blade and stock) about its stock at the hull's bottom (RudderPivot). The game turns it and draws the starboard one as its mirror about RudderPivot_1 (bMirrorTwinRudder).",
+   "pivot": "RudderPivot"
+  },
+  "SM_Lagoon42Hero_Wheel": {
+   "note": "The helm's wheel at the port helm station: rim, five spokes and hub, about its hub (WheelHub). The game turns it about its shaft (WheelAxis) with the rudders, and the helm's hands take its rim (WheelRim). The shaft into the console stays in the hull.",
+   "pivot": "WheelHub"
+  },
+  "SM_Lagoon42Hero_Interior": {
+   "note": "Below: the saloon's furniture, sole and galley, the hulls' cabins and stairs, about the body frame's origin. Drawn by the game on the player's boat only (BuildModelVisuals), through the saloon's tinted glass and the hatches.",
+   "pivot": [0.0, 0.0, 0.0]
+  }
+ },
+ "objects": {
+  "note": "Each build object's rules, first match wins: material (the island's commonest), max_z_below / max_z_above (its highest point under or over), min_z_above (its lowest point over), abs_cy_below (its centre's distance from the centreline), x_below (its centre's x), inside ([lo, hi]: the island's bounds inside that box), c_inside (its centre inside that box), span_above (its longest side over). A part name or 'out'.",
+  "L42_Hull": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Bridgedeck": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Deck": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Roof": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Saloon": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Hatches": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Coamings": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Crossbeam": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Bowsprit": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Trampolines": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Keels": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Saildrives": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Prop_P": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Prop_S": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_HullWindows": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_DeckGear": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_DeckLines": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Davits": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Anchor": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Rails": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_SwimLadder_Stowed": [{"part": "SM_Lagoon42Hero_Hull"}],
+  "L42_Cockpit": [
+   {"material": "Stainless", "inside": [[-2.09, -2.76, 2.14], [-2.0, -2.04, 2.86]], "part": "SM_Lagoon42Hero_Wheel"},
+   {"part": "SM_Lagoon42Hero_Hull"}
+  ],
+  "L42_Mast": [{"part": "SM_Lagoon42Hero_Mast"}],
+  "L42_RigFittings": [
+   {"c_inside": [[-0.82, -0.4, -1e9], [-0.02, 0.4, 1e9]], "min_z_above": 3.2, "part": "SM_Lagoon42Hero_Mast"},
+   {"part": "SM_Lagoon42Hero_Hull"}
+  ],
+  "L42_Wires": [
+   {"material": "Aluminium", "span_above": 5.0, "part": "SM_Lagoon42Hero_Hull"},
+   {"span_above": 1.0, "part": "out"},
+   {"part": "SM_Lagoon42Hero_Mast"}
+  ],
+  "L42_Running": [
+   {"min_z_above": 3.6, "part": "SM_Lagoon42Hero_Mast"},
+   {"part": "SM_Lagoon42Hero_Hull"}
+  ],
+  "L42_Boom": [{"part": "SM_Lagoon42Hero_Boom"}],
+  "L42_LazyBag_Open": [{"part": "SM_Lagoon42Hero_Boom"}],
+  "L42_LazyBag_Zipped": [{"part": "out"}],
+  "L42_Mainsheet": [{"part": "out"}],
+  "L42_Rudder_P": [{"part": "SM_Lagoon42Hero_Rudder"}],
+  "L42_Rudder_S": [{"part": "out"}],
+  "L42_SwimLadder_Down": [{"part": "out"}],
+  "L42_SaloonFurniture": [{"part": "SM_Lagoon42Hero_Interior"}],
+  "L42_SaloonSole": [{"part": "SM_Lagoon42Hero_Interior"}],
+  "L42_Galley": [{"part": "SM_Lagoon42Hero_Interior"}],
+  "L42_HullCabins": [{"part": "SM_Lagoon42Hero_Interior"}],
+  "L42_HullStairs": [{"part": "SM_Lagoon42Hero_Interior"}],
+  "L42_Sail_Main_Set": [{"part": "out"}],
+  "L42_Sail_Main_Reach": [{"part": "out"}],
+  "L42_Sail_Main_Run": [{"part": "out"}],
+  "L42_Sail_Main_Reefed": [{"part": "out"}],
+  "L42_Sail_Main_Luff": [{"part": "out"}],
+  "L42_Sail_Jib_Set": [{"part": "out"}],
+  "L42_Sail_Jib_Furled": [{"part": "out"}],
+  "L42_Sail_Code0_Set": [{"part": "out"}],
+  "L42_Sail_Code0_Furled": [{"part": "out"}]
+ },
+ "object_materials": {
+  "note": "Materials swapped on one object before it is cut: the keels' and saildrives' bottom paint takes the library's Keel slot (the same paint: make_materials.py), so the canoe slots the game measures (boat_packs.json PackCanoe) are the two hulls alone, as the physics' canoe volume is (the appendages are FBoatConfig::AppendageVolume).",
+  "L42_Keels": {"Antifouling": "Keel"},
+  "L42_Saildrives": {"Antifouling": "Keel"}
+ },
+ "materials": {
+  "note": "Each of the build's materials to a slot of the game's boat library (make_materials.py BOAT_LIBRARY: MI_Boat_<slot>); pack_slots folds the packed ones (Tools/blender/boat_packs.json). Slice 10 (docs/lagoon42-11) names the library entries she wants and doesn't have yet (NonSkidGrey, CushionGrey, Joinery, Floor, Upholstery, Counter, Trampoline, Galvanised); until they are added each takes the nearest the library has, as listed in docs/lagoon42-14. Spar (the bowsprit) is Aluminium, SailBag SailCover, as slice 10 says.",
+  "Topsides": "Topsides",
+  "Antifouling": "Antifouling",
+  "Deck": "Deck",
+  "NonSkidGrey": "NonSkid",
+  "Teak": "Teak",
+  "Graphics": "Graphics",
+  "Keel": "Keel",
+  "CabinWindow": "CabinWindow",
+  "Stainless": "Stainless",
+  "Aluminium": "Aluminium",
+  "PaintedAluminium": "PaintedAluminium",
+  "Spar": "Aluminium",
+  "Galvanised": "Stainless",
+  "CastBronze": "CastBronze",
+  "BlackPlastic": "BlackPlastic",
+  "WhitePlastic": "WhitePlastic",
+  "RedPlastic": "RedPlastic",
+  "CarbonMatte": "CarbonMatte",
+  "Rubber": "Rubber",
+  "Rope": "Rope",
+  "Webbing": "Webbing",
+  "Trampoline": "Webbing",
+  "SailBag": "SailCover",
+  "SailTape": "SailCover",
+  "SailPatch": "Sailcloth",
+  "SailUV": "SailCover",
+  "ClothMain": "Sailcloth",
+  "ClothJib": "Sailcloth",
+  "ClothCode0": "Sailcloth",
+  "Cushion": "Cushion",
+  "Upholstery": "Cushion",
+  "Joinery": "Laminate",
+  "Floor": "Sole",
+  "Counter": "BlackPlastic",
+  "Liner": "Liner",
+  "Linen": "Curtain",
+  "Screen": "CabinWindow",
+  "Bulb": "WhitePlastic"
+ },
+ "left_out": {
+  "L42_Wires' stays": "the standing rigging (forestay, uppers, lowers): the game draws it live from the sockets (BoatModelVisuals.cpp); its tangs and the top swivel stay on the mast, the furler's foil on the forestay in the hull",
+  "L42_Mainsheet": "the mainsheet's falls: the game draws them live from Boom_Mainsheet to MainsheetBlock",
+  "L42_Sail_*": "the sails: the game draws them as cloth from the physics' strips (FSailCloth); the furled jib and Code 0 and the main's luff are the moored boat's (the berthed dress, later)",
+  "L42_LazyBag_Zipped": "the zipped bag: the moored boat's; sailing she shows the open bag, in the boom",
+  "L42_Rudder_S": "the starboard rudder: the game mirrors the port one about RudderPivot_1",
+  "L42_SwimLadder_Down": "the ladder let down: a moored state; the stowed one is in the hull"
+ },
+ "sockets": {
+  "note": "The build's Lagoon42_sockets.json passes through (slice 8: under the fleet's part names SM_Lagoon42_*, renamed SM_Lagoon42Hero_*), with these added from the wheel (cockpit_lagoon42.json helm.wheel: centre, diameter, tube; the shaft forward along +x).",
+  "WheelHub": {"part": "SM_Lagoon42Hero_Hull", "from": "the wheel's centre", "why": "where the game hangs the wheel part (its origin)"},
+  "WheelAxis": {"part": "SM_Lagoon42Hero_Hull", "from": "10 cm forward of the hub along the shaft", "why": "the line the game turns the wheel about"},
+  "WheelRim": {"part": "SM_Lagoon42Hero_Wheel", "from": "the rim's top, over the hub, the king spoke upright", "why": "the rim's radius, where the helm's hands go"}
+ },
+ "required_sockets": {
+  "note": "What ASailboatPawn reads (BoatModelVisuals.cpp: the live rig, the self-tacking sheet, the mainsheet, both rudders, the wheel); the export stops if one is missing.",
+  "SM_Lagoon42Hero_Hull": ["MastStep", "RudderPivot", "RudderPivot_1", "ForestayTack", "ChainplateUpper_S", "ChainplateUpper_P", "ChainplateLower_S", "ChainplateLower_P", "JibLead_S", "JibLead_P", "JibWinch_S", "JibWinch_P", "LazySheetVia", "MainsheetBlock", "Traveler_C", "Traveler_S", "WheelHub", "WheelAxis"],
+  "SM_Lagoon42Hero_Mast": ["MastBase", "Hounds", "MastheadAft", "LowerTang", "SpreaderTip_S", "SpreaderTip_P", "Gooseneck"],
+  "SM_Lagoon42Hero_Boom": ["Boom_Mainsheet", "Boom_Clew"],
+  "SM_Lagoon42Hero_Wheel": ["WheelRim"]
+ }
+}

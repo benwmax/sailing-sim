@@ -425,6 +425,7 @@ void ASailboatPawn::RebuildBoatVisuals()
 	WheelRimRadiusCm = 0.f;
 	bTravelerHook = false;
 	MastMaterial = nullptr;
+	bModelMastStraight = false;
 	RigLines->ClearAllMeshSections();
 	bRigLinesBuilt = false;
 	RigLineKeys[0].Reset();

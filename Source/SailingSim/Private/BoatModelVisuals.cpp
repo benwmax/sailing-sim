@@ -493,6 +493,15 @@ bool ASailboatPawn::UseHobie16Hero(EBoatType Type) const
 	return FPackageName::DoesPackageExist(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_Hull"));
 }
 
+bool ASailboatPawn::UseLagoon42Hero(EBoatType Type) const
+{
+	// The rebuilt Lagoon 42 (Tools/shipkit/lagoon42, docs/lagoon42-14) on every Lagoon 42 once imported, as the Hobie 16: the
+	// player's, the gallery's, AI boats and the ghost (the cabins below stay the player's: BuildModelVisuals).
+	// -SailingClassicLagoon42 keeps the fleet model, for compared stills and benches.
+	if (Type != EBoatType::Lagoon42 || FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicLagoon42"))) return false;
+	return FPackageName::DoesPackageExist(TEXT("/Game/Boats/Lagoon42Hero/SM_Lagoon42Hero_Hull"));
+}
+
 TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 {
 	// The same paths ModelMeshesFor loads (keep them in step): the showroom loads them asynchronously before SetBoat.
@@ -518,6 +527,18 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 		for (const TCHAR* Part : { TEXT("RudderBlade"), TEXT("TillerBar"), TEXT("Car") })
 		{
 			if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_%s"), Part))) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_%s.SM_Hobie16Hero_%s"), Part, Part)));
+		}
+		return Paths;
+	}
+	if (UseLagoon42Hero(Type))
+	{
+		for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder") })
+		{
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/Lagoon42Hero/SM_Lagoon42Hero_%s.SM_Lagoon42Hero_%s"), Part, Part)));
+		}
+		for (const TCHAR* Part : { TEXT("Wheel"), TEXT("Interior") })
+		{
+			if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Boats/Lagoon42Hero/SM_Lagoon42Hero_%s"), Part))) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/Lagoon42Hero/SM_Lagoon42Hero_%s.SM_Lagoon42Hero_%s"), Part, Part)));
 		}
 		return Paths;
 	}
@@ -648,6 +669,31 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 		M.TillerBar = LoadH16(TEXT("TillerBar"));
 		M.Car = LoadH16(TEXT("Car"));
 		M.bMirrorTwinRudder = true;   // (her crew's ground as the fleet model's: no cockpit, so the bridge flag reads nothing)
+		if (M.Hull && M.Mast && M.Boom && M.Rudder) return M;
+		M = FBoatModelMeshes();
+	}
+	// Lagoon 42 rebuild (docs/lagoon42-14): the rebuilt Lagoon 42 (Tools/shipkit/lagoon42, cut into the game's parts by
+	// export_game_lagoon42.py and imported to /Game/Boats/Lagoon42Hero by scripts/make-lagoon42-hero.sh) on every Lagoon 42 once
+	// it is imported. Her port rudder is drawn on both stocks, mirrored on the starboard one; her wheel at the port helm turns
+	// with them (the hull's WheelHub and WheelAxis); the cabins below are a part of their own (each optional, as
+	// ModelAssetPaths checks). Her mast stands straight (TickModelVisuals).
+	if (UseLagoon42Hero(Type))
+	{
+		auto LoadL42 = [](const TCHAR* Part) -> UStaticMesh*
+		{
+			const FString Path = FString::Printf(TEXT("/Game/Boats/Lagoon42Hero/SM_Lagoon42Hero_%s"), Part);
+			return FPackageName::DoesPackageExist(Path) ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s.SM_Lagoon42Hero_%s"), *Path, Part)) : nullptr;
+		};
+		M.Hull = LoadL42(TEXT("Hull"));
+		M.Mast = LoadL42(TEXT("Mast"));
+		M.Boom = LoadL42(TEXT("Boom"));
+		M.Rudder = LoadL42(TEXT("Rudder"));
+		if (M.Hull && M.Hull->FindSocket(TEXT("WheelHub"))) M.Wheel = LoadL42(TEXT("Wheel"));
+		M.Interior = LoadL42(TEXT("Interior"));
+		M.bOwnOutboard = true;        // (two diesels inboard, on saildrives: no outboard to stand in)
+		M.bTravelerBridge = false;    // her traveller is on the hard top aft, over the cockpit
+		M.bMirrorTwinRudder = true;
+		M.bStraightMast = true;
 		if (M.Hull && M.Mast && M.Boom && M.Rudder) return M;
 		M = FBoatModelMeshes();
 	}
@@ -862,6 +908,7 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 	const FName StepSocket = Model.Hull->FindSocket(TEXT("MastStep")) || !Model.Hull->FindSocket(TEXT("MastBase")) ? FName(TEXT("MastStep")) : FName(TEXT("MastBase"));
 	ModelMast = AddModelPart(Model.Mast, BoatRoot, ModelHull->GetSocketTransform(StepSocket, RTS_Component).GetLocation());
 	MastBendHeightCm = FMath::Max(Model.Mast->GetBounds().GetBox().Max.Z, 100.f);
+	bModelMastStraight = Model.bStraightMast;
 	MastMaterial = ModelMast->CreateDynamicMaterialInstance(ModelMast->GetMaterialIndex(TEXT("Aluminium")) >= 0 ? ModelMast->GetMaterialIndex(TEXT("Aluminium")) : 0);
 	// The boom hangs on the gooseneck pivot (placed from the physics rig); the rudder turns on its stock.
 	ModelBoom = AddModelPart(Model.Boom, BoomPivot, FVector::ZeroVector);
@@ -1061,7 +1108,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	MastBendCm = FMath::FInterpTo(MastBendCm, 2.f + 7.f * float(Controls.Backstay) + 4.f * Breeze * Breeze, DeltaSeconds, 2.f);
 	// J-Class 14: Bluebonnet's mast stands straight (her runners hold it): her standing rigging and fittings are in the mast's
 	// mesh as built (Tools/shipkit/jclass/export_game.py) and would not bend with M_BoatMast.
-	if (Boat.GetConfig().Type == EBoatType::Bluebonnet) MastBendCm = 0.f;
+	// The rebuilt Lagoon 42's too (docs/lagoon42-14, bStraightMast): a cruising cat's deck-stepped mast with swept spreaders
+	// and no backstay, its fittings in its mesh (Nanite, not M_BoatMast).
+	if (Boat.GetConfig().Type == EBoatType::Bluebonnet || bModelMastStraight) MastBendCm = 0.f;
 	if (MastMaterial)
 	{
 		MastMaterial->SetScalarParameterValue(TEXT("BendCm"), MastBendCm);

@@ -258,6 +258,15 @@ elif "hobie16hero" in sys.argv:
     unreal.log("Import done")
     if sys.platform != "win32":  # see below: on Windows let -run=pythonscript return
         os._exit(0)
+elif "lagoon42hero" in sys.argv:
+    # The Lagoon 42 rebuild (Tools/shipkit/lagoon42: build_lagoon42.py, then export_game_lagoon42.py;
+    # scripts/make-lagoon42-hero.sh): every Lagoon 42 once imported (ASailboatPawn::UseLagoon42Hero), the fleet model standing
+    # in until then. Nanite with a fallback under it, the mast too (as Bluebonnet's: her mast stands straight, its fittings
+    # on it), her own wheel and the cabins below; no berthed dress yet (the marina keeps the fleet's).
+    import_boat("Lagoon42Hero", "/Game/Boats/Lagoon42Hero", lods=True, berthed=False, nanite_mast=True)
+    unreal.log("Import done")
+    if sys.platform != "win32":  # see below: on Windows let -run=pythonscript return
+        os._exit(0)
 elif "maxi" in sys.argv:
     # The prologue's maxi (Tools/boats/maxi/build_maxi.py): Nanite with LODs under it, no berthed dress.
     import_boat("Maxi", "/Game/Boats/Maxi", lods=True)
