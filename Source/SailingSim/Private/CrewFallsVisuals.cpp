@@ -38,6 +38,7 @@ void ASailboatPawn::SetupCrewFalls()
 	CrewFalls = FCrewFalls();
 	bKnockdownDone = false;
 	KnockdownLaid = 0.0;
+	KnockdownStartHeel = 0.0;
 	FString Knock;
 	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingKnockdownAt="), Knock, false))
 	{
@@ -165,7 +166,18 @@ void ASailboatPawn::UpdateCrewFalls(float DeltaSeconds)
 		// Laid over by that many degrees about her fore-and-aft axis (a roll rate alone is damped out within a tenth of a second).
 		Sailing::FBoatState& M = Boat.GetMutableState();
 		const double Laid = KnockdownSeconds > 0.f ? FMath::Min((S.Time - KnockdownAt) / double(KnockdownSeconds), 1.0) : 1.0;
-		M.Orientation = M.Orientation * Sailing::Quat::FromAxisAngle({ 1.0, 0.0, 0.0 }, FMath::DegreesToRadians(double(KnockdownRate)) * (Laid - KnockdownLaid));
+		const double Total = FMath::DegreesToRadians(double(KnockdownRate));
+		if (KnockdownSeconds <= 0.f) M.Orientation = M.Orientation * Sailing::Quat::FromAxisAngle({ 1.0, 0.0, 0.0 }, Total);
+		else
+		{
+			// Rolled over the seconds: held to the angle each frame from her heel at the start (added a slice at a time,
+			// her righting moment took most of each slice back: the Mac's stills of 93dad7d5 never got past 40 deg), on
+			// her heading, level fore and aft, with the roll rate the physics carries between frames.
+			const Sailing::Vec3 Ax = M.Orientation.Rotate({ 1.0, 0.0, 0.0 }), Ay = M.Orientation.Rotate({ 0.0, 1.0, 0.0 }), Az = M.Orientation.Rotate({ 0.0, 0.0, 1.0 });
+			if (KnockdownLaid <= 0.0) KnockdownStartHeel = FMath::Atan2(Ay.Z, Az.Z);
+			M.Orientation = Sailing::Quat::FromYawPitchRoll(FMath::Atan2(Ax.Y, Ax.X), 0.0, KnockdownStartHeel + Total * Laid);
+			M.AngularVelocity.X = Laid < 1.0 ? Total / double(KnockdownSeconds) : 0.0;
+		}
 		KnockdownLaid = Laid;
 		if (Laid >= 1.0)
 		{

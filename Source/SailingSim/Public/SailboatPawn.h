@@ -932,6 +932,7 @@ private:
 	float KnockdownRate = 80.f; // deg
 	float KnockdownSeconds = 0.f; // over this long (0: in one frame); docs/capsize-water/
 	double KnockdownLaid = 0.0;   // the share laid over so far
+	double KnockdownStartHeel = 0.0; // rad, her heel when the roll began
 	void SetupCrewFalls();
 	void UpdateCrewFalls(float DeltaSeconds);
 	void SetCrewPhysicsActive(bool bActive);
