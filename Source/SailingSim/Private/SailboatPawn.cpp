@@ -1426,7 +1426,8 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 			DemoGuard.MastClearM = Boat.GetConfig().MastheadZ + 2.0;
 			const Vec3 O = Boat.OriginPosition();
 			double FromRad = 0.0, Factor = 1.0;
-			GetWind().ReadableAt(O.X, O.Y, T, FromRad, Factor);
+			{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnDemoWind); GetWind().ReadableAt(O.X, O.Y, T, FromRad, Factor); }
+			TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnDemoGuard); // (its check, index, course and escape inside: Sailing_Phys_DemoGuard*)
 			DemoPilot.TargetTWADeg = DemoGuard.Update(T, O.X, O.Y, FromRad, Boat.GetTelemetry().BoatSpeed, DemoBaseTwa, bDemoTacks);
 			if (DemoGuard.Avoidances() != DemoGuardLogged)
 			{
@@ -1437,7 +1438,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		// The run guard: off dead downwind by the gusts' margin (docs/hobie-run/); -SailingNoRunGuard compares without it.
 		static SailingArgs::FCachedFlag NoRunGuardArg(TEXT("SailingNoRunGuard"));
 		DemoPilot.Wind = NoRunGuardArg.Get() ? nullptr : &GetWind();
-		Controls.Tiller = DemoPilot.Update(Boat);
+		{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnDemoHelm); Controls.Tiller = DemoPilot.Update(Boat); }
 		if (CrudeTackAt >= 0.0 && T >= CrudeTackAt)
 		{
 			// A beginner's tack: the tiller hard over toward the boom (bow toward the wind), then let go.

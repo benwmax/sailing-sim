@@ -1,5 +1,6 @@
 // Perf 1: see PerfScopes.h.
 #include "PerfScopes.h"
+#include "TracePhase.h"
 #include "RenderTimer.h"
 #include "RHI.h"
 #include "ProceduralMeshComponent.h"
@@ -9,6 +10,23 @@
 namespace SailingPerf
 {
 	double GSliceSeconds[int32(ESlice::Count)] = {};
+
+	/** docs/frame-pacing/: the physics' named phases (Sailing::FTracePhase) as Insights CPU events, when the channel is on. */
+	static bool PhysicsTracePhase(const char* Name, bool bBegin)
+	{
+#if CPUPROFILERTRACE_ENABLED
+		if (!bBegin) { FCpuProfilerTrace::OutputEndEvent(); return false; }
+		if (!Name || !UE_TRACE_CHANNELEXPR_IS_ENABLED(CpuChannel)) return false;
+		FCpuProfilerTrace::OutputBeginDynamicEvent(ANSI_TO_TCHAR(Name));
+		return true;
+#else
+		(void)Name;
+		(void)bBegin;
+		return false;
+#endif
+	}
+	// Installed as the module loads (the hook is constant-initialised to null in SailingPhysics, so the order is safe).
+	static const bool bPhysicsTraceHookInstalled = (Sailing::GTracePhaseHook = &PhysicsTracePhase, true);
 
 	const TCHAR* SliceName(ESlice Slice)
 	{
