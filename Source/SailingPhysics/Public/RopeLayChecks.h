@@ -95,6 +95,12 @@ namespace Sailing
 		SAILINGPHYSICS_API FRopeLayCheck SimLooseTack();
 		/** A sheet left the wrong side of the mast from its lay (the lay changed its way) is laid again at once. */
 		SAILINGPHYSICS_API FRopeLayCheck SimLooseCaught();
+		/** A lazy sheet laid across behind the mast is wound round it by a tack and laid again; laid in front of the mast
+		 *  (RopeSim::LazySheetFront, as the game lays a loose one) the same tack lays nothing again. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseFront();
+		/** A boat put down, her jib's clew out to its side behind the mast: with FLooseSettings::SettleSeconds the lazy
+		 *  sheet goes straight back to its lay and nothing is laid again later; a tack sailed later is not touched. */
+		SAILINGPHYSICS_API FRopeLayCheck SimLooseSettle();
 		/** Tight, short and under-cover pieces are the lay; the point budget holds; a piece not handed over is forgotten;
 		 *  a held clock and a second run give the same ropes to the bit. */
 		SAILINGPHYSICS_API FRopeLayCheck SimLooseRules();
