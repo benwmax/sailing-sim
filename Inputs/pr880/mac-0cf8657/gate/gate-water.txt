@@ -1,0 +1,34 @@
+[gate] the Mac lock is held by its owner (capsize 880 session 6e6e3d2b)
+Auto-merging Source/SailingSim/Public/SailboatPawn.h
+[gate] gate-1203-1537: origin/main + 0cf8657dfca2d78db1c69f912193f562b61b4362
+[gate 0 s] build
+[gate 122 s] package
+[gate 217 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 400 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      56.0   21.03   16.72  ok
+beat15         High      50.4   22.43    19.1  ok
+storm          High      47.3   24.32    19.2  ok
+marina         High      54.2   19.39   17.19  ok
+coast-day      High      51.8   20.23    18.4  ok
+gulf-sea       High      68.3   15.54   13.23  ok
+helm-eye       High      54.8   19.73   17.37  ok
+bridge         High      44.6   30.92   22.48  UNDER 45
+storm          Medium    64.8   17.26   14.98  ok
+gate: 1 view(s) under the gate or lost
+[gate 401 s] main package: building main ce4566af5 in Artifacts/main-tree
+[gate 726 s] back to back with main ce4566af5: bridge High
+[gate 790 s] bridge High: this tree 59.1, main 59.8
+
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      56.0   21.03   16.72  ok
+beat15         High      50.4   22.43    19.1  ok
+storm          High      47.3   24.32    19.2  ok
+marina         High      54.2   19.39   17.19  ok
+coast-day      High      51.8   20.23    18.4  ok
+gulf-sea       High      68.3   15.54   13.23  ok
+helm-eye       High      54.8   19.73   17.37  ok
+bridge         High      44.6   30.92   22.48  under 45, but 59.1 on the rerun beside main 59.8: pass (flapping)
+storm          Medium    64.8   17.26   14.98  ok
+gate: pass, 1 flapping: bridge High under 45, but 59.1 on the rerun beside main 59.8
+[gate 790 s] gate passed
