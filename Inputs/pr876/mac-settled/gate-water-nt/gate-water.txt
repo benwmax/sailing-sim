@@ -1,0 +1,18 @@
+[gate] the Mac lock is held by its owner (shore wash 876 settled session 6e6e3d2b)
+[gate] gate-1203-0859: origin/main + claude/shore-wash-24opir
+[gate 0 s] build
+[gate 95 s] package: Content changed, full recook
+[gate 373 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 575 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      57.9   19.67   16.12  ok
+beat15         High      50.4   22.46   18.92  ok
+storm          High      47.2    24.7   20.31  ok
+marina         High      54.0   19.84   17.26  ok
+coast-day      High      51.9   20.22   18.36  ok
+gulf-sea       High      68.3   15.68   13.59  ok
+helm-eye       High      54.7   19.77   17.25  ok
+bridge         High      59.4   17.73   15.81  ok
+storm          Medium    64.6   17.31   14.91  ok
+gate: pass
+[gate 575 s] gate passed
