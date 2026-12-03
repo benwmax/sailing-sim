@@ -1,0 +1,34 @@
+queued 15:01:01: after the #876 world gate and stills (P876SDONE)
+gate --scope boats --no-tests on main 4f07c3bbf start 15:21:37
+  gate boats exit 0 15:28:35
+[gate] the Mac lock is held by its owner (main bench session 6e6e3d2b)
+[gate 0 s] build
+[gate 38 s] package: Content changed, full recook
+[gate 251 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 376 s] bench done
+helm-eye       High      38.9   34.17   26.05  UNDER 45
+[gate 378 s] main package: main.app is already main 4f07c3bbf
+[gate 378 s] back to back with main 4f07c3bbf: helm-eye High
+[gate 418 s] helm-eye High: this tree 55.0, main 54.1
+helm-eye       High      38.9   34.17   26.05  under 45, but 55.0 on the rerun beside main 54.1: pass (flapping)
+gate: pass, 1 flapping: helm-eye High under 45, but 55.0 on the rerun beside main 54.1
+[gate 418 s] gate passed
+    beam8      High      55.9 fps  p99 21.09 ms  gpu 16.71 ms  render 100%
+    beat15     High      50.8 fps  p99 22.14 ms  gpu 18.73 ms  render 100%
+    marina     High      54.3 fps  p99 19.4 ms  gpu 17.49 ms  render 100%
+    helm-eye   High      38.9 fps  p99 34.17 ms  gpu 24.29 ms  render 100%
+    slip       High      47.0 fps  p99 23.14 ms  gpu 20.8 ms  render 100%
+    crew       High      46.4 fps  p99 23.91 ms  gpu 20.24 ms  render 100%
+gate --scope crew --no-tests on main 4f07c3bbf start 15:28:35
+  gate crew exit 0 15:31:18
+[gate] the Mac lock is held by its owner (main bench session 6e6e3d2b)
+[gate 0 s] build
+[gate 81 s] package: the packaged game is already this tree
+[gate 81 s] bench beat15,crew,helm-eye,slip on High
+[gate 162 s] bench done
+[gate 162 s] gate passed
+    beat15     High      50.5 fps  p99 22.96 ms  gpu 18.61 ms  render 100%
+    helm-eye   High      54.9 fps  p99 19.92 ms  gpu 17.08 ms  render 100%
+    slip       High      46.6 fps  p99 23.33 ms  gpu 20.75 ms  render 100%
+    crew       High      46.1 fps  p99 24.2 ms  gpu 20.46 ms  render 100%
+crew and slip at or over 45 on High (or not benched): no -SailingNoRopeSim launch

@@ -1,0 +1,26 @@
+[gate] the Mac lock is held by its owner (main bench session 6e6e3d2b)
+[gate 0 s] build
+[gate 38 s] package: Content changed, full recook
+[gate 251 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 376 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.9   21.09   16.44  ok
+beat15         High      50.8   22.14   18.89  ok
+marina         High      54.3    19.4    17.5  ok
+helm-eye       High      38.9   34.17   26.05  UNDER 45
+slip           High      47.0   23.14   21.06  ok
+crew           High      46.4   23.91   20.27  ok
+gate: 1 view(s) under the gate or lost
+[gate 378 s] main package: main.app is already main 4f07c3bbf
+[gate 378 s] back to back with main 4f07c3bbf: helm-eye High
+[gate 418 s] helm-eye High: this tree 55.0, main 54.1
+
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.9   21.09   16.44  ok
+beat15         High      50.8   22.14   18.89  ok
+marina         High      54.3    19.4    17.5  ok
+helm-eye       High      38.9   34.17   26.05  under 45, but 55.0 on the rerun beside main 54.1: pass (flapping)
+slip           High      47.0   23.14   21.06  ok
+crew           High      46.4   23.91   20.27  ok
+gate: pass, 1 flapping: helm-eye High under 45, but 55.0 on the rerun beside main 54.1
+[gate 418 s] gate passed

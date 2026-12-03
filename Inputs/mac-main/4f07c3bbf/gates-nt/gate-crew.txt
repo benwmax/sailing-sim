@@ -1,0 +1,12 @@
+[gate] the Mac lock is held by its owner (main bench session 6e6e3d2b)
+[gate 0 s] build
+[gate 81 s] package: the packaged game is already this tree
+[gate 81 s] bench beat15,crew,helm-eye,slip on High
+[gate 162 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beat15         High      50.5   22.96   19.01  ok
+helm-eye       High      54.9   19.92   17.15  ok
+slip           High      46.6   23.33   20.78  ok
+crew           High      46.1    24.2   21.02  ok
+gate: pass
+[gate 162 s] gate passed
