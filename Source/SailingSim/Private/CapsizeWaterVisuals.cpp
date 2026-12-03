@@ -34,6 +34,11 @@ namespace CapsizeWaterLocal
 	constexpr float kPoolShare = 0.4f;        // the share of the spray pool a capsize may hold (the bow and the storm keep theirs)
 	constexpr float kCameraFadeM = 2.f;       // splash quads shrink inside this distance of the camera (overdraw, flat edges)
 	constexpr double kReachM = 120.0;         // boats farther from the camera make none (as UpdateSpray's)
+	// Blows per boat per frame. PC stills of f84b6e9: blows piled on one spot (every entry pushing down at up to 1.5 m/s,
+	// a 5 cm push from each drop landing, a dragged spar's 15 a second) raised the grid to its 0.6 m clamp in a white wall.
+	// A slap's blow is now 0.35 m/s at most: about 4 cm of ring on the grid (the solver, offline), knee-high spray above it.
+	constexpr int32 kKicksPerBoat = 16;
+	constexpr float kMaxDown = 0.35f;
 }
 
 bool AWaterSurface::CapsizeWaterOn()
@@ -112,6 +117,13 @@ void AWaterSurface::UpdateCapsizeWater(float DeltaSeconds)
 		// AI boats: half the spray and no streams (a fleet capsize nearby looks right without the cost).
 		const float Sc = float(CapsizeSplashScale(Cfg.Type)) * (bPlayer ? 1.f : 0.5f);
 		const float RootSc = FMath::Sqrt(Sc);
+		int32 BoatKicks = 0;
+		auto Kick = [&](const FWakeGrid::FKick& K)
+		{
+			if (BoatKicks >= kKicksPerBoat) return;
+			++BoatKicks;
+			AddKick(K);
+		};
 		for (const FWaterContactEvent& E : Contacts.Events())
 		{
 			const FVector P(E.At.X, E.At.Y, Waves->Height(E.At.X, E.At.Y, T) + 0.03);
@@ -152,20 +164,20 @@ void AWaterSurface::UpdateCapsizeWater(float DeltaSeconds)
 				FWakeGrid::FKick K;
 				K.At = At;
 				K.Radius = FMath::Clamp(0.6f * FMath::Sqrt(float(E.Area)), 0.2f, 1.5f) * RootSc;
-				K.Down = FMath::Min(0.25f * FMath::Sqrt(float(E.Strength)), 1.5f);
+				K.Down = FMath::Min(0.07f * FMath::Sqrt(float(E.Strength)), kMaxDown);
 				K.Foam = FMath::Clamp(0.3f + 0.25f * Amp, 0.f, 0.95f);
 				K.Calm = E.Part == EWaterPart::Sail ? 0.6f : 0.f;
-				AddKick(K);
+				Kick(K);
 				break;
 			}
 			case EWaterContact::Drag:
 				// A spar or rail dragged through the water: a white streak behind it, and a little torn water off it.
-				if (Chance(15.f * Dt)) AddKick({ At, 0.3f * RootSc, 0.05f, FMath::Clamp(0.4f + 0.1f * float(E.Strength), 0.f, 0.85f), 0.f });
-				if (Chance(6.f * Dt)) Emit(P, V * 0.3f + FVector(0, 0, 0.6f), 0.15f * RootSc, ESprayKind::Sheet, SprayRng.FRandRange(0.3f, 0.5f));
+				if (Chance(8.f * Dt)) Kick({ At, 0.3f * RootSc, 0.f, FMath::Clamp(0.4f + 0.1f * float(E.Strength), 0.f, 0.8f), 0.f });
+				if (bPlayer && Chance(2.f * Dt)) Emit(P, V * 0.3f + FVector(0, 0, 0.6f), 0.15f * RootSc, ESprayKind::Sheet, SprayRng.FRandRange(0.3f, 0.5f));
 				break;
 			case EWaterContact::Churn:
 				// Working up and down against the waves: the band of foam along a boat lying in a sea.
-				if (Chance(6.f * Dt)) AddKick({ At, 0.35f, 0.f, FMath::Clamp(0.25f * float(E.Strength) + 0.1f, 0.f, 0.6f), 0.f });
+				if (Chance(3.f * Dt)) Kick({ At, 0.35f, 0.f, FMath::Clamp(0.25f * float(E.Strength) + 0.1f, 0.f, 0.45f), 0.f });
 				break;
 			case EWaterContact::Drain:
 			{
@@ -189,7 +201,7 @@ void AWaterSurface::UpdateCapsizeWater(float DeltaSeconds)
 		for (int32 I = 0; I < int32(Points.size()) && I < int32(Where.size()); ++I)
 		{
 			if (Points[I].Part != EWaterPart::Sail || Depths[I] <= 0.0 || Depths[I] > 0.5 || !Chance(2.f * Dt)) continue;
-			AddKick({ FVector2D(Where[I].X, Where[I].Y), FMath::Clamp(0.7f * FMath::Sqrt(float(Points[I].Area)), 0.3f, 2.f), 0.f, 0.f, 0.8f });
+			Kick({ FVector2D(Where[I].X, Where[I].Y), FMath::Clamp(0.7f * FMath::Sqrt(float(Points[I].Area)), 0.3f, 2.f), 0.f, 0.f, 0.8f });
 		}
 	}
 	// Boats gone out of reach (or removed) start afresh when they come back.

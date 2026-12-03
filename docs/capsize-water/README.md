@@ -29,8 +29,8 @@ tilted past 50 deg or was within the last 12 s (righting, the drain). Its contac
 
 | Contact | When | What `CapsizeWaterVisuals.cpp` makes of it |
 | --- | --- | --- |
-| Entry | a point goes under faster than 0.6 m/s (strength: area x speed^2) | the slap: sheets and drops squirting out along the way the part was moving, a mist puff off a sail or hull, a blow on the wake grid (the surge and the rings), foam where it hit; a sail leaves a calm patch |
-| Drag | a point under water moves through it faster than 0.8 m/s | a white streak, a little torn water |
+| Entry | a point goes under faster than 1 m/s after at least 1 s out of the water (strength: area x speed^2) | the slap: sheets and drops squirting out along the way the part was moving, a mist puff off a sail or hull, a blow on the wake grid (the surge and the rings), foam where it hit; a sail leaves a calm patch |
+| Drag | a point under water moves through it faster than 1.5 m/s | a white streak, a little torn water |
 | Churn | a point within 25 cm of the surface moves up and down faster than 0.15 m/s | foam (the band along a boat lying in a sea) |
 | Drain | a part that was under is out and still carries water (the sail holds it 5 s, the jib 4, boom and board 2) | drops and short sheets streaming off it (the player's boat) |
 
@@ -53,7 +53,7 @@ The wake grid (`FWakeGrid`) gets two things:
   big see-through card up close costs the most fill and shows its flat edge).
 - **AI boats:** half the spray, the rings and foam in full, no streams. Boats more than 120 m from the camera make
   none.
-- At most 256 kicks wait for a wake step. The attitude march runs only for a hull past 40 deg and only on cells inside
+- A slap's blow pushes at most 0.35 m/s (about 4 cm of ring on the grid); at most 16 blows per boat per frame, and 256 waiting for a wake step. The attitude march runs only for a hull past 40 deg and only on cells inside
   her plan box.
 
 Nothing runs while every boat is upright: the contacts return straight away below 50 deg with no linger left.
@@ -85,6 +85,17 @@ Nothing runs while every boat is upright: the contacts return straight away belo
 - Frame sheets: 8 frames 0.35 s apart from the slap, from the chase, low abeam, cockpit and drone cameras, for a Sunfish
   capsize, a Hobie 16 capsize and a J/22 knockdown (`-SailingKnockdownAt=4,70`).
 - Cost: a capsize view 3 s after the slap on Medium and High (average and worst 1%), against the 60/45 floors.
+
+## PC stills of f84b6e9 (Dec 3)
+
+The first Ultra stills (`Inputs/pr880/pc-f84b6e9/`) showed a curved, opaque white wall several metres downwind of a
+Sunfish lying on her side. With the first thresholds (0.6 m/s to enter, 0.8 m/s to drag, no rest between entries) a
+point lying awash dipped in and out with the chop and slapped again and again (1.6 slaps a second for a Sunfish lying
+in a 12 kn chop, offline), dragged spars threw sheets, and the blows (up to 1.5 m/s each, plus a 5 cm push from every
+drop landing) piled up on the grid to its 0.6 m clamp. Now a point must have been out for a second to slap again (none a
+second in the same chop), entries need 1 m/s, drags 1.5 m/s and only foam the water, blows are a quarter as strong and
+capped per boat, and only some landing drops leave a (tiny) mark. `-SailingKnockdownAt` lays her over in one frame (a
+jump: no slap going over), so the stills show the aftermath, not the slap.
 
 ## Not in step 1
 

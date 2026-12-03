@@ -51,13 +51,17 @@ namespace Sailing
 	class SAILINGPHYSICS_API FCapsizeWater
 	{
 	public:
-		/** The thresholds: a point entering slower than EntrySpeed (m/s) makes no Entry, a point moving through the water
-		 *  slower than DragSpeed no Drag, one moving up and down slower than ChurnSpeed no Churn. The contacts only run
-		 *  while she is tilted past ActiveTiltDeg or was within the last LingerSeconds (righting, and the drain after). */
+		/** The thresholds: a point entering slower than EntrySpeed (m/s) makes no Entry, nor one that was out of the water
+		 *  for less than MinDrySeconds (a point lying awash, dipping in and out with the waves, slaps only once), a point
+		 *  moving through the water slower than DragSpeed no Drag, one moving up and down slower than ChurnSpeed no Churn.
+		 *  The contacts only run while she is tilted past ActiveTiltDeg or was within the last LingerSeconds (righting,
+		 *  and the drain after). PC stills of f84b6e9: at 0.6 m/s and 0.8 m/s a Sunfish lying in a 12 kn chop slapped and
+		 *  dragged all the time, and the spray piled up into a white wall downwind of her. */
 		struct FParams
 		{
-			double EntrySpeed = 0.6;
-			double DragSpeed = 0.8;
+			double EntrySpeed = 1.0;
+			double MinDrySeconds = 1.0;
+			double DragSpeed = 1.5;
 			double ChurnSpeed = 0.15;
 			double ChurnBand = 0.25;      // m either side of the surface a point counts for Churn
 			double ActiveTiltDeg = 50.0;
@@ -99,7 +103,7 @@ namespace Sailing
 	private:
 		std::vector<FWaterContactPoint> ContactPoints;
 		std::vector<Vec3> PrevWorld;
-		std::vector<double> Depth, PrevDepth, Carry;
+		std::vector<double> Depth, PrevDepth, Carry, Dry;
 		std::vector<FWaterContactEvent> FrameEvents;
 		double Linger = 0.0;
 		bool bHave = false;

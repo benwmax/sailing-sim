@@ -128,6 +128,7 @@ namespace Sailing
 		Depth.assign(N, -1.0);
 		PrevDepth.assign(N, -1.0);
 		Carry.assign(N, 0.0);
+		Dry.assign(N, 1e9); // long out of the water: a first entry counts
 	}
 
 	void FCapsizeWater::Update(double Dt, const Vec3& Origin, const Quat& Orientation, double BoomAngle, double JibAngle,
@@ -143,6 +144,7 @@ namespace Sailing
 		{
 			bHave = false;
 			std::fill(Carry.begin(), Carry.end(), 0.0);
+			std::fill(Dry.begin(), Dry.end(), 1e9);
 			return;
 		}
 		// A jump (a reset, a teleport, a long hitch) makes no splash: start afresh from here.
@@ -172,7 +174,7 @@ namespace Sailing
 					E.Area = P.Area;
 					FrameEvents.push_back(E);
 				};
-				if (PrevDepth[I] <= 0.0 && Depth[I] > 0.0 && Rate > Params.EntrySpeed) Emit(EWaterContact::Entry, P.Area * Rate * Rate);
+				if (PrevDepth[I] <= 0.0 && Depth[I] > 0.0 && Rate > Params.EntrySpeed && Dry[I] >= Params.MinDrySeconds) Emit(EWaterContact::Entry, P.Area * Rate * Rate);
 				if (Depth[I] > 0.0)
 				{
 					Carry[I] = std::min(1.0, Carry[I] + Dt / 0.5);
@@ -187,6 +189,8 @@ namespace Sailing
 				if (std::fabs(Depth[I]) < Params.ChurnBand && std::fabs(Rate) > Params.ChurnSpeed) Emit(EWaterContact::Churn, std::fabs(Rate));
 			}
 		}
+		// How long each point has been out of the water (a jump keeps the count: it was out or in where it was).
+		for (size_t I = 0; I < N; ++I) Dry[I] = Depth[I] > 0.0 ? 0.0 : Dry[I] + Dt;
 		PrevWorld = World;
 		PrevDepth = Depth;
 		bHave = true;

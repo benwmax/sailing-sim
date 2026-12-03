@@ -2350,7 +2350,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		D.Age += Dt;
 		const bool bLanded = !bMist && D.P.Z < Waves->Height(D.P.X, D.P.Y, T) - 0.05;
 		// docs/capsize-water/: a capsize splash's drop falling back leaves a fleck of foam and a tiny ring where it lands.
-		if (bLanded && D.bCapsize && D.Kind == uint8(ESprayKind::Drops)) AddKick({ FVector2D(D.P.X, D.P.Y), 0.15f, 0.08f, 0.35f, 0.f });
+		if (bLanded && D.bCapsize && D.Kind == uint8(ESprayKind::Drops) && SprayRng.FRand() < 0.3f) AddKick({ FVector2D(D.P.X, D.P.Y), 0.15f, 0.02f, 0.35f, 0.f });
 		if (D.Age > D.Life || bLanded || (D.Age > 0.15f && InsideABoat(D.P))) Droplets.RemoveAtSwap(I);
 	}
 	// Draw: each a quad facing the camera, stretched along its motion across the view (the blur of a 1/60 s exposure),
