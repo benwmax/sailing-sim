@@ -501,8 +501,17 @@ namespace
 			const int32 NumJobs = Loose->NumJobs();
 			if (NumJobs > 2) ParallelFor(NumJobs, [Loose](int32 J) { Loose->RunJob(J); });
 			else for (int32 J = 0; J < NumJobs; ++J) Loose->RunJob(J);
+			static SailingArgs::FCachedFlag DebugRopeEventsArg(TEXT("SailingDebugRopeSim"));
+			const bool bDebugEvents = DebugRopeEventsArg.Get();
 			for (const FLoosePiece& Piece : LoosePieces)
 			{
+				// (-SailingDebugRopeSim: every rope started again from its lay, by name and why)
+				if (bDebugEvents && Loose->Event(Piece.Job) >= 0)
+				{
+					static const TCHAR* const Why[4] = { TEXT("the solver laid it again"), TEXT("caught stretched"), TEXT("the wrong side of the mast too long"), TEXT("a jump") };
+					UE_LOG(LogTemp, Log, TEXT("Rope sim: frame %llu, the %s (look %d) starts again from its lay: %s"), (unsigned long long)GFrameCounter, Ropes[Piece.Lines[0]].Name,
+						int32(Ropes[Piece.Lines[0]].Look), Why[FMath::Clamp(Loose->Event(Piece.Job), 0, 3)]);
+				}
 				const std::vector<Vec3>* Sim = Loose->Result(Piece.Job);
 				const int32 Count = Sim ? int32(Sim->size()) : 0;
 				const int32 NumLines = Piece.Lines.Num();
@@ -1864,8 +1873,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			static SailingArgs::FCachedFlag DebugRopeSimArg(TEXT("SailingDebugRopeSim"));
 			if (DebugRopeSimArg.Get() && GFrameCounter % 60 == 0)
 			{
-				UE_LOG(LogTemp, Log, TEXT("Rope sim: %d pieces, %d loose (%d awake), %d points, laid again by a fail-safe %d times"), LooseRopes->NumPieces(), LooseRopes->NumLoose(),
-					LooseRopes->NumAwake(), LooseRopes->NumLoosePoints(), LooseRopes->Relays());
+				UE_LOG(LogTemp, Log, TEXT("Rope sim: %d pieces, %d loose (%d awake), %d points, laid again by a fail-safe %d times (solver %d, stretched %d, mast %d), jumps %d"),
+					LooseRopes->NumPieces(), LooseRopes->NumLoose(), LooseRopes->NumAwake(), LooseRopes->NumLoosePoints(), LooseRopes->Relays(), LooseRopes->RelaysBy(0),
+					LooseRopes->RelaysBy(1), LooseRopes->RelaysBy(2), LooseRopes->Jumps());
 			}
 		}
 		for (FRigLine& L : (bFineRopes ? NoLines : Ropes))

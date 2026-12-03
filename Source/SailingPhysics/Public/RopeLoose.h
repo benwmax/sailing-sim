@@ -271,7 +271,8 @@ namespace Sailing
 			int PointBudget = 900;         // loose points at once, the boat over: a piece that would pass it waits as the lay
 			double StuckStrain = 0.03;     // stretched this much for StuckSeconds (caught the wrong way round something):
 			double StuckSeconds = 0.5;     // laid again
-			double CaughtSeconds = 0.1;    // the wrong side of a post (FCapsule::bPost) from its lay for this long: laid again (under 0: never)
+			double CaughtSeconds = 1.5;    // the wrong side of a post (FCapsule::bPost) from its lay: not hauled, for this long; then laid again (under 0: neither)
+			double RunStrain = 0.002;      // stretched more than this, a rope runs out through its block (see RunJob)
 			double JumpCm = 60.0;          // an end moved this far in a frame, and faster than JumpSpeed (the boat put
 			double JumpSpeed = 3000.0;     // somewhere else, a restart), or the clock set: the rope starts again from the lay
 			double JumpSeconds = 0.5;
@@ -339,6 +340,7 @@ namespace Sailing
 				FPiece& Pc = *Jobs[Job];
 				const std::vector<Vec3>& Lay = Pc.Lay;
 				const Vec3 A = Lay.front(), B = Lay.back();
+				Pc.Event = -1;
 				const double LayLen = PolyLength(Lay), Chord = (B - A).Length();
 				Pc.bDrawn = false;
 
@@ -360,6 +362,7 @@ namespace Sailing
 				if (Pc.bLoose && bJumped)
 				{
 					++Pc.Jumps;
+					Pc.Event = 3;
 					if (!bWant)
 					{
 						Pc.bLoose = false;
@@ -409,9 +412,37 @@ namespace Sailing
 				Field.Near = Pc.Near.data();
 				Field.NumNear = int(Pc.Near.size());
 
-				// Its length follows the lay's, at the speed of hands, and is never less than the straight line.
-				if (Pc.Rest > LayLen) Pc.Rest = std::max(LayLen, Pc.Rest - Set.HaulSpeed * Dt);
+				// The wrong side of the mast from its lay (the sheets change over before the clew has come across, and the new
+				// working sheet's lay is the straight line to the clew, behind the mast or through it, while the rope lies round
+				// the mast's front): the sail brings it round, hands cannot.
+				bool bWrongSide = false, bLayInside = false;
+				if (Set.CaughtSeconds >= 0.0)
+				{
+					for (const FCapsule* C : Pc.Near)
+					{
+						if (!C->bPost) continue;
+						bWrongSide = bWrongSide || TurnsRound(*C, Pc.Rope.Points(), Lay) != 0;
+						bLayInside = bLayInside || PathInside(*C, Lay);
+					}
+				}
+				// (a lay through the mast holds its rope for CaughtSeconds at most: one that stays there must not keep its rope
+				// from ever being hauled; the wrong side ends in the fail-safe below)
+				Pc.Inside = bLayInside ? Pc.Inside + Dt : 0.0;
+				const bool bHeld = bLayInside ? Pc.Inside <= Set.CaughtSeconds : bWrongSide;
+
+				// Its length follows the lay's, at the speed of hands, and is never less than the straight line. A rope held
+				// round the mast is not hauled: it would only be pulled into the mast. And a rope pulled on runs out through
+				// its block: to the lay's length when it is easing, as far as it is pulled while it is held.
+				if (Pc.Rest > LayLen)
+				{
+					if (!bHeld) Pc.Rest = std::max(LayLen, Pc.Rest - Set.HaulSpeed * Dt);
+				}
 				else Pc.Rest = std::min(LayLen, Pc.Rest + Set.EaseSpeed * Dt);
+				const double Has = Pc.Rope.Length(0);
+				if (Dt > 0.0 && Has > Pc.Rest * (1.0 + Set.RunStrain))
+				{
+					Pc.Rest = std::max(Pc.Rest, bHeld ? Has : std::min(Has, LayLen));
+				}
 				Pc.Rest = std::max(Pc.Rest, Chord * (1.0 + Set.TautSlack));
 				Pc.Rope.SetFitting(0, A);
 				Pc.Rope.SetFitting(1, B);
@@ -423,18 +454,16 @@ namespace Sailing
 				// The fail-safes: a rope the solver had to lay again, or one caught stretched, starts again from the lay.
 				const double Strain = Pc.Rope.Length(0) / std::max(Pc.Rope.Rest(0), 1e-6) - 1.0;
 				Pc.Stuck = Strain > Set.StuckStrain ? Pc.Stuck + Dt : 0.0;
-				// Or one the wrong side of the mast from its lay (the lay changed its way, or the clew went through the mast:
-				// a rope cannot follow). It is the lay's side that the rig's lengths are for.
-				bool bRound = false;
-				if (Set.CaughtSeconds >= 0.0)
-				{
-					// (not while the lay itself goes through the post: it has no side then)
-					for (const FCapsule* C : Pc.Near) if (C->bPost && TurnsRound(*C, Pc.Rope.Points(), Lay) != 0 && !PathInside(*C, Lay)) { bRound = true; break; }
-				}
-				Pc.Caught = bRound ? Pc.Caught + Dt : 0.0;
-				if (Pc.Rope.Reseeds > 0 || Pc.Stuck > Set.StuckSeconds || (bRound && Pc.Caught >= Set.CaughtSeconds))
+				// Or one the sail did not bring round: still the wrong side of the mast from its lay after CaughtSeconds (the
+				// clew went through the mast, or the lay changed its way). It is the lay's side that the rig's lengths are for.
+				// (Not while the lay itself goes through the post: it has no side then.)
+				Pc.Caught = bWrongSide && !bLayInside ? Pc.Caught + Dt : 0.0;
+				const int Cause = Pc.Rope.Reseeds > 0 ? 0 : Pc.Stuck > Set.StuckSeconds ? 1 : Pc.Caught > 0.0 && Pc.Caught >= Set.CaughtSeconds ? 2 : -1;
+				if (Cause >= 0)
 				{
 					++Pc.Relays;
+					++Pc.RelaysBy[Cause];
+					Pc.Event = Cause;
 					BuildFrom(Pc, Lay, LayLen);
 					Pc.Mix = 1.0;
 				}
@@ -472,6 +501,10 @@ namespace Sailing
 			{
 				return Job >= 0 && Job < NumJobs() && Jobs[Job]->bDrawn ? &Jobs[Job]->Sim : nullptr;
 			}
+
+			/** What started the piece again from its lay this frame: -1 nothing, 0 the solver laid it again, 1 caught
+			 *  stretched, 2 the wrong side of the mast too long, 3 a jump. (-SailingDebugRopeSim names them.) */
+			int Event(int Job) const { return Job >= 0 && Job < NumJobs() ? Jobs[Job]->Event : -1; }
 
 			/** End the frame: a piece not seen in it is gone (a spinnaker dropped, another boat). */
 			void End()
@@ -518,6 +551,13 @@ namespace Sailing
 				for (const std::unique_ptr<FPiece>& Pc : Pieces) Sum += Pc->Relays;
 				return Sum;
 			}
+			/** The same by cause: 0 the solver laid it again, 1 caught stretched, 2 the wrong side of the mast too long. */
+			int RelaysBy(int Cause) const
+			{
+				int Sum = 0;
+				if (Cause >= 0 && Cause < 3) for (const std::unique_ptr<FPiece>& Pc : Pieces) Sum += Pc->RelaysBy[Cause];
+				return Sum;
+			}
 			/** How often a piece started again from the lay after a jump, all pieces now aboard. */
 			int Jumps() const
 			{
@@ -549,9 +589,12 @@ namespace Sailing
 				double Mix = 1.0;      // 1: drawn as the lay, 0: as the loose rope
 				double Stuck = 0.0;
 				double Caught = 0.0;
+				double Inside = 0.0;
 				long long Seen = -1;
 				int Relays = 0;
+				int RelaysBy[3] = { 0, 0, 0 };
 				int Jumps = 0;
+				int Event = -1;
 				bool bLoose = false;
 				bool bRoom = true;
 				bool bHadPrev = false;
@@ -590,6 +633,7 @@ namespace Sailing
 				Pc.Rest = RestCm;
 				Pc.Stuck = 0.0;
 				Pc.Caught = 0.0;
+				Pc.Inside = 0.0;
 				Pc.bLoose = true;
 			}
 		};

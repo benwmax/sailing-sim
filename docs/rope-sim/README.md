@@ -57,16 +57,24 @@ No rope has code of its own, so it works from any boat's rig. The rules:
 - **It cannot get stuck.** A rope stretched more than 3% for half a second (caught the wrong way round something), or
   one the solver gave up on, is laid again. A jump (the boat put somewhere else, a restart, the clock set) starts
   every rope again from its lay that frame.
-- **It stays the lay's side of the mast.** The mast is a post (`FCapsule::bPost`): a rope cannot pass over its ends, so
-  it is one side of it or the other. A loose rope that is the other side from its lay for a tenth of a second is laid
-  again (`TurnsRound` counts how often the loop out along the rope and back along the lay goes round the mast). That
-  happens when the lay changes its way, as an overlapping genoa's lazy sheet does when the clew comes aft of the mast,
-  or when a clew passes through the mast. Not while the lay itself goes through the mast (it has no side then). The
-  rope is also kept 1 to 2.5 cm further off the mast than its skin, because the drawn rope's rings cut a bend's corner.
+- **Round the mast it waits for the sail.** The mast is a post (`FCapsule::bPost`): a rope cannot pass over its ends,
+  so it is one side of it or the other (`TurnsRound` counts how often the loop out along the rope and back along the
+  lay goes round the mast). In a tack the game changes the sheets over when the jib goes aback, before its clew is
+  across: the new working sheet's lay is then the straight line to the clew on the far side, behind the mast or
+  through it, while the rope lies round the mast's front. Such a rope is not hauled (hands cannot bring it round, the
+  sail does) and is given what the clew pulls out of it; once the clew has brought it round it is hauled as any
+  other. If nothing brings it round in 1.5 s (`CaughtSeconds`: an overlapping genoa's lazy sheet when the clew comes
+  aft of the mast and the lay changes its way, or a clew through the mast) it is laid again, the lay's side. A lay that
+  stays through the mast holds its rope for 1.5 s and no longer. The rope is also kept 1 to 2.5 cm further off the
+  mast than its skin, because the drawn rope's rings cut a bend's corner.
+- **Pulled on, it runs out.** A rope that is still easing to its lay's length and is stretched more than 0.2% gets
+  the rope it is short of at once, up to the lay's length: a lazy sheet runs through its block as fast as the clew
+  takes it, not at the speed of hands.
 - **It holds still when the world does.** The same clock gives the same ropes to the bit (photo mode), and the same
   run gives the same ropes (no dice).
 - **Who gets it.** The player's boat on Medium and up. AI boats, the ghost, Low and `-SailingClassicRopes` are as
-  before. `-SailingDebugRopeSim` logs the pieces, loose, awake, points and fail-safes once a second; the bake logs its
+  before. `-SailingDebugRopeSim` logs the pieces, loose, awake, points and fail-safes by cause once a second, and every rope
+  that starts again from its lay by name and why (the solver, caught stretched, the mast, a jump); the bake logs its
   size and time once.
 
 **The frigate.** Her running rigging is part of her model (`ShipModelVisuals.cpp`: rope runs as mesh parts), not live
@@ -114,8 +122,8 @@ clock (so it is the same at 30, 45, 60 and 120 frames a second, and stops when t
 | Cost | 87 to 112 ns a point a step here (it varies run to run): 648 points cost 0.23 to 0.29 ms a frame at 60 fps | reported, not a pass mark |
 | End feed | a rope hauled 330 to 305 cm and eased to 345 through its far fitting: on its ledger to 0.00% throughout | under 1% |
 | Field | the baked boat against the model it was baked from: the same within 0.000 cm over deck and roof, never lets a rope into the model, reaches 2.5 cm past it at edges | 0.1 cm; 0; under 3.5 cm |
-| Loose tack | both jib sheets through a tack as the game hands them over: 1.9 mm into boat or mast at most; no place on a drawn sheet moves more than 7.0 cm in a frame; the sheet let go passes 19.7 cm in front of the mast; the new sheet is tight 0.17 s after; no fail-safe | half the radius; 12 cm; over 5 cm; 2.5 s; 0 |
-| Loose caught | the lay changes its way round the mast: the rope is the wrong side for 0.18 s with the rule (0.70 s without, until the stretch rule), laid again once, never into the mast; with the lay itself through the mast it is not laid again and again | under 0.25 s; once; 0 |
+| Loose tack | both jib sheets through a tack as the game hands them over: 1.9 mm into boat or mast at most; no place on a drawn sheet moves more than 7.0 cm in a frame; the sheet let go passes 22.0 cm clear of the mast's middle, round its front; the new sheet is tight 0.17 s after; no fail-safe | half the radius; 12 cm; over 5 cm; 2.5 s; 0 |
+| Loose caught | a tack with the sheets changing over 1.2 s before the clew is across (a clew that sheets aft of the mast): the new working sheet is stretched 2.2% at most (10.7% when hauled all the same), no place moves more than 8.5 cm in a frame (14.9), no fail-safe, tight 0.55 s after. A genoa's lay changing its way round the mast: the rope waits unstretched (0.37%; 5.6% hauled) and is laid again once after 1.57 s, never into the mast; with the lay itself through the mast it is not laid again and again | under 5%; 12 cm; 0; 2.5 s; under 1%; under 1.75 s; once; 0 |
 | Loose rules | tight, short and under-the-roof pieces stay the lay; the point budget holds; a piece not handed over is forgotten; a held clock and a second run match to the bit; a 2 m jump of the ends or the clock set back is on the new lay that frame (0.05 cm) | all true |
 | Loose cost | ten pieces, 522 points, all awake in a rolling boat: 0.37 to 0.40 ms a frame at 45 fps on one thread here | reported, not a pass mark |
 
@@ -150,9 +158,12 @@ the bench is what shows it.
   bridgedeck or a side deck: such pieces stay the lay.
 - **Ropes do not feel one another.** The parts of a mainsheet tackle swing side by side and can cross when the sheet
   is slack (worth a look in the Mac's stills).
-- **A sheet the wrong side of the mast** is laid again within a tenth of a second (above), which shows as one redraw,
-  the same one the lay alone makes when it changes its way. Keeping an overlapping genoa's lazy sheet round the front
-  of the mast, as a real one lies, needs the lay to say so: after the release.
+- **A genoa's lazy sheet** lies round the front of the mast, as a real one does, for 1.5 s after the clew has come aft
+  of the mast; then it is laid again the lay's side (across the boat aft of the mast), which shows as one redraw.
+  Keeping it round the front needs the lay to say so: after the release.
+- **Fail-safes in a tack.** The Mac's J/22 run at 4be7ae9 laid ropes again five times in one tack (the log did not
+  say which or why). The rule above removes the cause found in the checks (a sheet hauled round the mast); whether it
+  was the game's is for the next `-SailingDebugRopeSim` run, which now names each one.
 - **25 rings a line.** A loose rope's shape is drawn with the lay's ring count; tight coils on deck are smoothed.
 - **Wind on deck.** 0.6 of the apparent wind everywhere; no shelter in the cockpit yet.
 - **Segments under 2 cm** can tremble by a fraction of a millimetre when nearly tight; the layer builds at 5 cm and
@@ -184,8 +195,8 @@ main. That was with the solver's default feel; Bean's came after.
 On the PC (4be7ae9, `Inputs/pr869/pc-4be7ae9`): MSVC clean, Rope 26 of 26, Smoke passes, but SheetClearance failed:
 Bluebonnet's lazy jib sheet 1.5 cm into the mast in three samples, reaching on port (one sample of 1.0 cm on the Mac,
 which passes). The contact is 19 cm in front of the mast's middle on a mast 18.75 cm in radius: the rope's centre lay
-on the mast's skin at its foot, drawn tight round the front of it. Fixed by the post rule and the mast's margin above;
-the PC and Mac run it again.
+on the mast's skin at its foot, drawn tight round the front of it. Fixed by the mast's rule and margin above (a rope
+round the mast is not hauled, and stands 1 to 2.5 cm off it); the PC and Mac run it again.
 
 ## Running it
 

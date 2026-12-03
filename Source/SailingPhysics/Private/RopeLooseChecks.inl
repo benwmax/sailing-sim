@@ -70,9 +70,15 @@ namespace Sailing
 			{
 				const double U = std::clamp((Time - TackStart) / TackSeconds, 0.0, 1.0);
 				const double S = 0.5 - 0.5 * std::cos(kSimPi * U);
-				return Vec3(300.0 + 25.0 * std::sin(kSimPi * S), 55.0 - 110.0 * S, 110.0);
+				return Vec3(ClewX + Forward * std::sin(kSimPi * S), 55.0 - 110.0 * S, 110.0);
 			}
-			bool StbdWorks(double Time) const { return Clew(Time).Y > 0.0; }
+			double ClewX = 300.0;   // (the mast is at 240)
+			double Forward = 25.0;  // how far forward the clew swings on its way across
+			/** Under 0 the sheets change over as the clew crosses the boat. Else at this time, as the game does it: when the
+			 *  jib goes aback, before its clew has come across; the new working sheet has no load on it until it has. */
+			double FlipAt = -1.0;
+			bool StbdWorks(double Time) const { return FlipAt >= 0.0 ? Time < FlipAt : Clew(Time).Y > 0.0; }
+			double WorkingSlack(double Time) const { return FlipAt >= 0.0 && Time >= FlipAt && Time < TackStart + TackSeconds + 0.3 ? 0.02 : 0.0005; }
 			Vec3 Lead(bool bStbd) const { return Vec3(130.0, bStbd ? 78.0 : -78.0, 22.5); }
 			/** A sheet's lay and the slack the rig gives it, as UpdateModelRig makes them. */
 			double Lay(double Time, bool bStbd, std::vector<Vec3>& Out) const
@@ -81,8 +87,8 @@ namespace Sailing
 				const Vec3 C = Clew(Time);
 				if (bStbd == StbdWorks(Time))
 				{
-					LooseLayLine(C, Lead(bStbd), 0.0005, Out);
-					return 0.0005;
+					LooseLayLine(C, Lead(bStbd), WorkingSlack(Time), Out);
+					return WorkingSlack(Time);
 				}
 				const Vec3 Via(250.0, 0.0, 73.5);
 				LooseLayLine(C, Via, 0.03, Out);
@@ -239,18 +245,75 @@ namespace Sailing
 	FRopeLayCheck RopeLayChecks::SimLooseCaught()
 	{
 		FRopeLayCheck R;
-		R.Name = "Rope sim: a sheet the wrong side of the mast from its lay is laid again";
-		// An overlapping genoa's lazy sheet (SailingSim.Visual.SheetClearance, Bluebonnet on the PC, Dec 3 2026): with the
-		// clew forward of the mast the lay goes over the cabin top in front of the mast, and the loose sheet lies there.
-		// The clew comes aft past the mast and the lay changes its way: across the boat aft of the mast. A rope cannot
-		// follow through the mast: left alone it stays round the front, drawn tight against the mast for as long as its
-		// stretch is under the stuck rule's. With the rule it is the lay's side again within a tenth of a second.
+		R.Name = "Rope sim: a sheet the wrong side of the mast from its lay";
+		// 1. A tack as the game hands it over: the sheets change over when the jib goes aback, 1.2 s before its clew is
+		// across (here a clew that sheets 25 cm aft of the mast and swings round its front). The new working sheet's lay
+		// is then the straight line from its lead to the clew on the far side, passing behind the mast, and the rope lies
+		// round the mast's front. Hauled to the lay's length it is stretched a tenth round the mast (half a second of
+		// that and the stuck rule lays it again, through the mast). It is not hauled until the clew has brought it
+		// round; then it is, and nothing is laid again.
 		const FHeightField Field = LooseModelField();
 		std::vector<FCapsule> Round(1);
 		Round[0].A = Vec3(240.0, 0.0, 20.0);
 		Round[0].B = Vec3(240.0, 0.0, 900.0);
 		Round[0].R = 5.0;
 		Round[0].bPost = true;
+		double TackDeep[2] = { 0.0, 0.0 }, TackJump[2] = { 0.0, 0.0 }, TackAgain[2] = { -1.0, -1.0 }, TackStrain[2] = { 0.0, 0.0 };
+		int TackRelays[2] = { 0, 0 };
+		for (int Rule = 0; Rule < 2; ++Rule)
+		{
+			FLooseTack Tack;
+			Tack.FlipAt = FLooseTack::TackStart;
+			Tack.ClewX = 215.0;
+			Tack.Forward = 60.0;
+			FLooseRopes Ropes;
+			if (Rule == 0) Ropes.Set.CaughtSeconds = -1.0;
+			FFrame Frame;
+			std::vector<Vec3> Lay[2], Drawn[2], Last[2];
+			const double Fps = 60.0;
+			for (int K = 0; K <= int(10.0 * Fps); ++K)
+			{
+				const double Time = double(K) / Fps;
+				Ropes.Begin(Time, Frame, &Field, &Round);
+				int Job[2];
+				for (int Sd = 0; Sd < 2; ++Sd)
+				{
+					const double Slack = Tack.Lay(Time, Sd == 0, Lay[Sd]);
+					Job[Sd] = Ropes.Submit(uint32_t(Sd + 1), 0.45, Slack, Lay[Sd]);
+				}
+				for (int J = 0; J < Ropes.NumJobs(); ++J) Ropes.RunJob(J);
+				for (int Sd = 0; Sd < 2; ++Sd)
+				{
+					const std::vector<Vec3>* Loose = Ropes.Result(Job[Sd]);
+					Drawn[Sd] = Loose ? *Loose : Lay[Sd];
+					if (Loose)
+					{
+						Vec3 N;
+						for (size_t I = 0; I + 1 < Loose->size(); ++I) for (int J = 0; J < 5; ++J) TackDeep[Rule] = std::max(TackDeep[Rule], -RopeSim::CapsuleDistance(Round[0], RopeSim::Lerp((*Loose)[I], (*Loose)[I + 1], double(J) / 4.0), N));
+						const double Rest = Ropes.RestOf(uint32_t(Sd + 1));
+						if (Rest > 0.0) TackStrain[Rule] = std::max(TackStrain[Rule], RopeSim::PolyLength(*Loose) / Rest - 1.0);
+					}
+					if (K > 0) TackJump[Rule] = std::max(TackJump[Rule], LooseApart(Drawn[Sd], Last[Sd]));
+					Last[Sd] = Drawn[Sd];
+					if (Sd == 1 && Time > FLooseTack::TackStart + FLooseTack::TackSeconds && !Loose && TackAgain[Rule] < 0.0) TackAgain[Rule] = Time - FLooseTack::TackStart - FLooseTack::TackSeconds;
+				}
+				Ropes.End();
+			}
+			TackRelays[Rule] = Ropes.Relays();
+		}
+		R.Lines.push_back(Fmt("a tack, the sheets changing over 1.2 s before the clew is across. Hauled all the same: stretched %.1f%% round the mast, %.1f cm the most a place moved in a frame, %.1f mm into the mast",
+			100.0 * TackStrain[0], TackJump[0], 10.0 * TackDeep[0]));
+		R.Lines.push_back(Fmt("not hauled until the clew brings it round: stretched %.2f%% at most (pass under 5), %.1f cm in a frame (pass under 12), %.2f mm into the mast (pass under %.2f)",
+			100.0 * TackStrain[1], TackJump[1], 10.0 * TackDeep[1], 5.0 * 0.45));
+		R.Lines.push_back(Fmt("laid again by a fail-safe %.0f times, hauled, and %.0f times, not hauled (pass: 0); the new working sheet hauled tight and the lay again %.2f s after the clew is across (pass under 2.5)",
+			double(TackRelays[0]), double(TackRelays[1]), TackAgain[1]));
+		const bool bTack = TackRelays[1] == 0 && TackDeep[1] < 0.5 * 0.45 && TackJump[1] < 12.0 && TackAgain[1] > 0.0 && TackAgain[1] < 2.5 && TackStrain[1] < 0.05;
+
+		// 2. An overlapping genoa's lazy sheet (SailingSim.Visual.SheetClearance, Bluebonnet on the PC, Dec 3 2026): with the
+		// clew forward of the mast the lay goes over the cabin top in front of the mast, and the loose sheet lies there.
+		// The clew comes aft past the mast and the lay changes its way: across the boat aft of the mast. A rope cannot
+		// follow through the mast and nothing will bring it round: it lies round the front, not hauled into the mast, and
+		// after CaughtSeconds it is laid again, the lay's side.
 		const Vec3 Lead(130.0, -78.0, 22.5);
 		auto LayAt = [&](double Time, double Aft, std::vector<Vec3>& Out)
 		{
@@ -266,10 +329,12 @@ namespace Sailing
 			return (0.03 * L0 + 0.05 * L1) / (L0 + L1);
 		};
 		// (Rule 0: without the rule; 1: with it; 2: with it, the clew stopping level with the mast, so the lay itself goes
-		// through the mast and has no side: the rope must not be laid again and again.)
-		double Wrong[3] = { 0.0, 0.0, 0.0 }, Deep[3] = { 0.0, 0.0, 0.0 }, EndFront[3] = { 0.0, 0.0, 0.0 };
+		// through the mast and has no side: the rope must not be laid again and again, and after CaughtSeconds it is
+		// hauled like any other.)
+		double Wrong[3] = { 0.0, 0.0, 0.0 }, Deep[3] = { 0.0, 0.0, 0.0 }, EndFront[3] = { 0.0, 0.0, 0.0 }, Strain[3] = { 0.0, 0.0, 0.0 };
 		int Relays[3] = { 0, 0, 0 };
 		bool bFrontFirst = true;
+		const double CaughtSeconds = RopeSim::FLooseSettings().CaughtSeconds;
 		for (int Rule = 0; Rule < 3; ++Rule)
 		{
 			FLooseRopes Ropes;
@@ -304,19 +369,23 @@ namespace Sailing
 				{
 					Vec3 N;
 					for (size_t I = 0; I + 1 < Drawn.size(); ++I) for (int J = 0; J < 5; ++J) Deep[Rule] = std::max(Deep[Rule], -RopeSim::CapsuleDistance(Round[0], RopeSim::Lerp(Drawn[I], Drawn[I + 1], double(J) / 4.0), N));
+					const double Rest = Ropes.RestOf(1);
+					if (Rest > 0.0) Strain[Rule] = std::max(Strain[Rule], RopeSim::PolyLength(Drawn) / Rest - 1.0);
 				}
 				if (K == int(8.0 * Fps)) EndFront[Rule] = DrawnX - 240.0;
 				Ropes.End();
 			}
 			Relays[Rule] = Ropes.Relays();
 		}
-		R.Lines.push_back(std::string("before the clew comes aft the loose sheet lies round the front of the mast: ") + (bFrontFirst ? "yes" : "NO"));
-		R.Lines.push_back(Fmt("without the rule: %.2f s the wrong side of the mast from its lay, %.1f mm into the mast at most, laid again %.0f times, ending %.0f cm from the mast's station",
-			Wrong[0], 10.0 * Deep[0], double(Relays[0]), EndFront[0]));
-		R.Lines.push_back(Fmt("with it: %.2f s the wrong side (pass under 0.25), %.1f mm into the mast at most (pass under %.2f, half the rope's radius)", Wrong[1], 10.0 * Deep[1], 5.0 * 0.45));
-		R.Lines.push_back(Fmt("with it: laid again %.0f times (pass: 1), ending %.0f cm from the mast's station (pass: aft of it)", double(Relays[1]), EndFront[1]));
-		R.Lines.push_back(Fmt("the clew stopping level with the mast (the lay goes through it): laid again %.0f times in 6 s (pass: 1 at most)", double(Relays[2])));
-		R.bPass = bFrontFirst && Wrong[1] < 0.25 && Deep[1] < 0.5 * 0.45 && Relays[1] == 1 && EndFront[1] < 0.0 && Relays[2] <= 1;
+		R.Lines.push_back(std::string("a genoa's clew coming aft past the mast. Before it does the loose sheet lies round the front of the mast: ") + (bFrontFirst ? "yes" : "NO"));
+		R.Lines.push_back(Fmt("hauled all the same: %.2f s the wrong side of the mast from its lay, stretched %.1f%% at most, %.1f mm into the mast, laid again %.0f times",
+			Wrong[0], 100.0 * Strain[0], 10.0 * Deep[0], double(Relays[0])));
+		R.Lines.push_back(Fmt("not hauled: %.2f s the wrong side (pass under %.2f), stretched %.2f%% at most (pass under 1)", Wrong[1], CaughtSeconds + 0.25, 100.0 * Strain[1]));
+		R.Lines.push_back(Fmt("and %.1f mm into the mast (pass under %.2f, half the rope's radius)", 10.0 * Deep[1], 5.0 * 0.45));
+		R.Lines.push_back(Fmt("then laid again %.0f times (pass: 1), ending %.0f cm from the mast's station (pass: aft of it)", double(Relays[1]), EndFront[1]));
+		R.Lines.push_back(Fmt("the clew stopping level with the mast (the lay goes through it): laid again %.0f times in 6 s (pass: 1 at most), stretched %.2f%% at most (pass under 3)",
+			double(Relays[2]), 100.0 * Strain[2]));
+		R.bPass = bTack && bFrontFirst && Wrong[1] < CaughtSeconds + 0.25 && Strain[1] < 0.01 && Deep[1] < 0.5 * 0.45 && Relays[1] == 1 && EndFront[1] < 0.0 && Relays[2] <= 1 && Strain[2] < 0.03;
 		return R;
 	}
 
