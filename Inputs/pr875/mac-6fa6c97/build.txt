@@ -1,0 +1,134 @@
+Setting up bundled DotNet SDK
+/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/ThirdParty/DotNet/10.0/mac-arm64
+Running dotnet Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll SailingSimEditor Mac Development -Project=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -WaitMutex -NoHotReload
+Log file: /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Log.txt
+Determining max actions to execute in parallel (18 physical cores, 18 logical cores)
+  Executing up to 18 processes, one per physical core
+Using 'git status' to determine working set for adaptive non-unity build (/Users/ben/myProjects/sailing-sim/Artifacts/wt-code).
+UbaServer - Listening on 0.0.0.0:1345
+Invalidating makefile for SailingSimEditor (source file added)
+Compiling with Mac SDK 27.2, minimum Target OS version 14.00
+UHT compiled-in object format Default
+Building SailingSimEditor...
+===== Toolchain Information =====
+Using Clang compiler 21.1.6 (/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++)
+  Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+Using Clang archiver (/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/libtool)
+  Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 99 action(s)
+  CPU 18 physical cores, 18 logical cores
+  Memory 48 GB physical, 33.3 GB/48 GB committed
+  UBA Storage capacity 40 GB
+[1/99] sh Executing post build script (PostBuild-1.sh) [NoUba]
+Sentry: Start debug symbols upload
+Sentry: Automatic symbols upload is not required for Editor target. Skipping...
+[2/99] Compile [Apple] GreenWater.cpp
+[3/99] Compile [Apple] CrewStation.cpp
+[4/99] Compile [Apple] ShipHandling.cpp
+[5/99] Compile [Apple] HullClip.cpp
+[6/99] Compile [Apple] AutoTrim.cpp
+[7/99] Compile [Apple] EasyAssists.cpp
+[8/99] Compile [Apple] ShipOrders.cpp
+[9/99] Compile [Apple] DemoHelm.cpp
+[10/99] Compile [Apple] PolarReference.cpp
+[11/99] Compile [Apple] MothTrials.cpp
+[12/99] Compile [Apple] Scenarios.cpp
+[13/99] Compile [Apple] SeaTrials.cpp
+[14/99] Compile [Apple] RulesCoach.cpp
+[15/99] Compile [Apple] ShipSailPlans.cpp
+[16/99] Compile [Apple] ReferenceChecks.cpp
+[17/99] Compile [Apple] TrafficScenarios.cpp
+[18/99] Compile [Apple] ScriptedScene.cpp
+[19/99] Compile [Apple] RopeLayChecks.cpp
+[20/99] Compile [Apple] Fleet.cpp
+[21/99] Compile [Apple] BoatModel.cpp
+[22/99] Compile [Apple] Traffic.cpp
+[23/99] Link [Apple] libUnrealEditor-SailingPhysics.dylib
+[24/99] Compile [Apple] BlowSeaTests.cpp
+[25/99] Compile [Apple] BenchFastTests.cpp
+[26/99] Compile [Apple] C22PhysicsTests.cpp
+[27/99] Compile [Apple] AudioTests.cpp
+[28/99] Compile [Apple] BoatNamesTests.cpp
+[29/99] Compile [Apple] CareerTests.cpp
+[30/99] Compile [Apple] BluebonnetTests.cpp
+[31/99] Compile [Apple] CrewCostTests.cpp
+[32/99] Compile [Apple] ChaseCameraTests.cpp
+[33/99] Compile [Apple] CoastTests.cpp
+[34/99] Compile [Apple] GameMenuTests.cpp
+clang++: error: no such file or directory: '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Source/SailingSimTests/Private/GameMenuTests.cpp'
+clang++: error: no input files
+[35/99] Compile [Apple] Module.SailingSim.2.cpp
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/Build/Mac/arm64/UnrealEditor/Development/SailingSim/Module.SailingSim.2.cpp:26:10: fatal error: '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Source/SailingSim/Private/Handbook.cpp' file not found
+   26 | #include "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Source/SailingSim/Private/Handbook.cpp"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+[36/99] Compile [Apple] EasyModeTests.cpp
+[37/99] Compile [Apple] HandbookTests.cpp
+clang++: error: no such file or directory: '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Source/SailingSimTests/Private/HandbookTests.cpp'
+clang++: error: no input files
+[38/99] Compile [Apple] CrewMotionTests.cpp
+[39/99] Compile [Apple] EnvironmentTests.cpp
+[40/99] Compile [Apple] FarLightsTests.cpp
+[41/99] Compile [Apple] DemoShoalGuardTests.cpp
+[42/99] Compile [Apple] FarRingTests.cpp
+[43/99] Compile [Apple] Module.SailingSim.7.cpp
+[44/99] Compile [Apple] FilmModeTests.cpp
+[45/99] Compile [Apple] GalleryTests.cpp
+[46/99] Compile [Apple] FleetTests.cpp
+[47/99] Compile [Apple] FirstLaunchTests.cpp
+[48/99] Compile [Apple] GroundTests.cpp
+[49/99] Compile [Apple] GeoTests.cpp
+[50/99] Compile [Apple] HullClipTests.cpp
+[51/99] Compile [Apple] Hobie16PhysicsTests.cpp
+[52/99] Compile [Apple] HazeTests.cpp
+[53/99] Compile [Apple] MarseilleTests.cpp
+[54/99] Compile [Apple] LearningTests.cpp
+[55/99] Compile [Apple] Module.SailingSim.4.cpp
+[56/99] Compile [Apple] MaxiTests.cpp
+[57/99] Compile [Apple] LakeTests.cpp
+[58/99] Compile [Apple] Module.SailingSim.1.cpp
+[59/99] Compile [Apple] PhysicsTests.cpp
+[60/99] Compile [Apple] ReferenceTests.cpp
+[61/99] Compile [Apple] OceanTests.cpp
+[62/99] Compile [Apple] RopeLayTests.cpp
+[63/99] Compile [Apple] PrologueTests.cpp
+[64/99] Compile [Apple] SailClothTests.cpp
+[65/99] Compile [Apple] PerfTests.cpp
+[66/99] Compile [Apple] PhotoModeTests.cpp
+[67/99] Compile [Apple] ShipHandlingTests.cpp
+[68/99] Compile [Apple] SeaStateTests.cpp
+[69/99] Compile [Apple] ShipOrdersTests.cpp
+[70/99] Compile [Apple] SaveTests.cpp
+[71/99] Compile [Apple] ShipWatchTests.cpp
+[72/99] Compile [Apple] RigClearanceTests.cpp
+[73/99] Compile [Apple] ShowCrewTests.cpp
+[74/99] Compile [Apple] SkyTests.cpp
+[75/99] Compile [Apple] SkinTests.cpp
+[76/99] Compile [Apple] SquareRigTests.cpp
+[77/99] Compile [Apple] ShowroomTests.cpp
+[78/99] Compile [Apple] StormWaterTests.cpp
+[79/99] Compile [Apple] UiOverhaulTests.cpp
+[80/99] Compile [Apple] StormTests.cpp
+[81/99] Compile [Apple] TrimmerHandsTests.cpp
+[82/99] Compile [Apple] StartHoldTests.cpp
+[83/99] Compile [Apple] SmokeTests.cpp
+[84/99] Compile [Apple] SliceTests.cpp
+[85/99] Compile [Apple] Module.SailingSim.3.cpp
+[86/99] Compile [Apple] TrafficTests.cpp
+[87/99] Compile [Apple] Module.SailingSim.5.cpp
+[88/99] Compile [Apple] Module.SailingSim.6.cpp
+[89/99] Compile [Apple] W3PrepTests.cpp
+[90/99] Compile [Apple] WeatherWaveTests.cpp
+[91/99] Compile [Apple] WavePhysicsTests.cpp
+[92/99] Compile [Apple] WindTests.cpp
+[93/99] Compile [Apple] WaterTests.cpp
+[94/99] Compile [Apple] VisualTests.cpp
+[95/99] Compile [Apple] WildlifeTests.cpp
+[96/99] Compile [Apple] UITests.cpp
+[97/99] Compile [Apple] WorldStreamingTests.cpp
+Total time in Unreal Build Accelerator local executor: 28.58 seconds
+
+Result: Failed (OtherCompilationError)
+Total execution time: 31.90 seconds
+Trace written to file /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Trace.uba with size 25.0kb

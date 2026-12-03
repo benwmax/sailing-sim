@@ -1,0 +1,8 @@
+queued 03:21:11
+(A) #875 6fa6c97 merge/build FAIL 05:10:18
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p875/t/build.txt:clang++: error: no such file or directory: '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Source/SailingSimTests/Private/GameMenuTests.cpp'
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p875/t/build.txt:clang++: error: no input files
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p875/t/build.txt:/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/Build/Mac/arm64/UnrealEditor/Development/SailingSim/Module.SailingSim.2.cpp:26:10: fatal error: '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Source/SailingSim/Private/Handbook.cpp' file not found
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p875/t/build.txt:1 error generated.
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p875/t/build.txt:clang++: error: no such file or directory: '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Source/SailingSimTests/Private/HandbookTests.cpp'
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p875/t/build.txt:clang++: error: no input files

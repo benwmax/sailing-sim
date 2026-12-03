@@ -1,0 +1,30 @@
+Auto-merging Source/SailingSim/Private/SailboatPawn.cpp
+Auto-merging Source/SailingSim/Private/SailingHUD.cpp
+Auto-merging Source/SailingSim/Private/SailingSettings.cpp
+Auto-merging Source/SailingSim/Private/UI/SailFrontEnd.cpp
+Merge made by the 'ort' strategy.
+ Source/SailingSim/Private/Handbook.cpp            | 218 ++++++++
+ Source/SailingSim/Private/SailSave.cpp            |  25 +
+ Source/SailingSim/Private/SailboatPawn.cpp        |  92 +++-
+ Source/SailingSim/Private/SailingBindings.cpp     |   4 +-
+ Source/SailingSim/Private/SailingHUD.cpp          |  88 ++-
+ Source/SailingSim/Private/SailingSettings.cpp     |  16 +-
+ Source/SailingSim/Private/UI/SailFrontEnd.cpp     | 626 +++++++++++++++++++++-
+ Source/SailingSim/Public/Handbook.h               |  69 +++
+ Source/SailingSim/Public/SailSave.h               |   4 +
+ Source/SailingSim/Public/SailboatPawn.h           |  11 +
+ Source/SailingSim/Public/SailingHUD.h             |  12 +-
+ Source/SailingSim/Public/UI/SailFrontEnd.h        |  64 ++-
+ Source/SailingSimTests/Private/GameMenuTests.cpp  | 192 +++++++
+ Source/SailingSimTests/Private/HandbookTests.cpp  | 171 ++++++
+ Source/SailingSimTests/Private/PhotoModeTests.cpp |   5 +-
+ Source/SailingSimTests/Private/SaveTests.cpp      |   4 +
+ Source/SailingSimTests/Private/UITests.cpp        |  15 +-
+ docs/game-menu/README.md                          |  64 +++
+ docs/save/README.md                               |   7 +-
+ 19 files changed, 1647 insertions(+), 40 deletions(-)
+ create mode 100644 Source/SailingSim/Private/Handbook.cpp
+ create mode 100644 Source/SailingSim/Public/Handbook.h
+ create mode 100644 Source/SailingSimTests/Private/GameMenuTests.cpp
+ create mode 100644 Source/SailingSimTests/Private/HandbookTests.cpp
+ create mode 100644 docs/game-menu/README.md
