@@ -355,6 +355,41 @@ bool FSailingWaterLifeFeedsTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("gulls went to the fish (%d joins)"), Flocks.Stats().FeedJoins), Flocks.Stats().FeedJoins > 0);
 	TestTrue(TEXT("and wheeled over them"), MaxFeeding > 0 && NearSpot > 0);
 	TestTrue(FString::Printf(TEXT("and dipped into them (%d)"), Plunges), Plunges > 0);
+	// a boat sails up and lies to on the fish (#867's boats, Bean Dec 2: birds flew through the sails): the wheeling flocks
+	// break off for her and leave those fish to her, and no bird flies through her
+	{
+		const int32 TurnsBefore = Flocks.Stats().BoatTurns;
+		int32 Inside = 0, LatePlunges = 0, LateAround = 0, FeedingLate = 0;
+		for (int32 K = 0; K < 30 * 150; ++K)
+		{
+			const double Time = K * Dt;
+			const double Run = FMath::Min(Time * 3.0, 300.0);   // from 300 m south at 3 m/s, there at 100 s
+			const FBirdObservers B = At(Spot.North - 300.0 + Run, Spot.East, 0.0, Run < 300.0 ? 3.0 : 0.0);
+			const FBirdObservers::FBoat& Boat = B.Boats[0];
+			Flocks.SetFeedingSpots(Spots);
+			Flocks.Update(Dt, C, B, Map);
+			for (const FBirdDraw& D : Flocks.Draw())
+			{
+				double ON = 0.0, OE = 0.0;
+				const double Side = BoatSideClearance(Boat, D.North, D.East, ON, OE);
+				Inside += D.Up < Boat.TopM && Side < 0.0;
+				if (Time > 120.0) LateAround += Side < 60.0;
+			}
+			if (Time > 120.0)
+			{
+				FeedingLate = FMath::Max(FeedingLate, Flocks.Stats().Feeding);
+				for (const FBirdSplash& S : Flocks.Splashes()) LatePlunges += S.bPlunge && FMath::Sqrt(FMath::Square(S.North - Boat.North) + FMath::Square(S.East - Boat.East)) < 15.0;
+			}
+		}
+		const int32 Turns = Flocks.Stats().BoatTurns - TurnsBefore;
+		AddInfo(FString::Printf(TEXT("boat on the fish: %d turns, %d inside; last 30 s: %d bird frames within 60 m of her, %d dives by her, %d flocks feeding"),
+			Turns, Inside, LateAround, LatePlunges, FeedingLate));
+		TestTrue(FString::Printf(TEXT("a boat sailing into the wheeling gulls breaks them up (%d turns)"), Turns), Turns > 0);
+		TestEqual(TEXT("no gull flies through her"), Inside, 0);
+		TestEqual(TEXT("lying on the fish, no gull dives beside her"), LatePlunges, 0);
+		// (they used to wheel straight back to the fish and break off again, round and round her: thousands of bird frames)
+		TestTrue(FString::Printf(TEXT("they leave those fish to her (%d bird frames within 60 m in her last 30 s)"), LateAround), LateAround < 1000);
+	}
 	// the fish go down: the gulls move on
 	for (int32 K = 0; K < 30 * 60; ++K)
 	{

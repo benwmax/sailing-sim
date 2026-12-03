@@ -49,7 +49,11 @@ still shows through it, mostly by its birds.
   pools and motion vectors), `Splashes()` (new this frame, by kind, for the spray system's presets) and `Rings()`.
 - `Feeds()` hands the schools feeding hard enough to `FBirdFlocks::SetFeedingSpots`; `FBirdFlocks::StepFeeding` sends a
   passing flock of a feeding style to the nearest one within 1 km (terns 9 in 10, gulls 8, shearwaters 7, pelicans 6),
-  circles it low (5 to 12 m by style) and dives three times as often as a tern's usual circle.
+  circles it low (5 to 12 m by style) and dives three times as often as a tern's usual circle. The circle stays over the
+  fish (it used to drift downwind with the wind like a thermal's, 300 m off them in five minutes); a boat coming into it
+  breaks it up (#867's `CircleAwayFromBoats`) and the flock leaves those fish to her (`FeedSkipped`) instead of wheeling
+  straight back and breaking off again round and round her (`SailingSim.Wildlife.WaterFeeds` sails a boat up and lies
+  to on the fish).
 - Water checks use the habitat map's 50 m cells and, through `FWaterLife::SetHeightAt`, the terrain itself: without it
   5 to 10% of the Vieux-Port's mullet splashes landed on the quays.
 - Its own random stream (`HashCombine(seed, ...)`): adding water life moves no bird.

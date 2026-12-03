@@ -119,6 +119,45 @@ at Ray Hubbard (a stand-in round lake, a boat at 2 m/s, every bird drawn), befor
   cormorants' beats drifting apart, gulls' bouts varying), `SailingSim.Wildlife.CircleBreakOff` (no spell past its
   style's longest, break-offs, 46 of 47 flocks on one heading 25 s after breaking off). `scripts/wildlife-check.sh all`
   passes, update time unchanged.
+- **Riding the water** (Bean, Dec 2: "birds on the water do not bob but they should a bit. they look fixed in place").
+  Sitting birds were drawn at the still water level, flat, each on its slot. Now `Sailing::FloatOnWater` (called by
+  `AWildlifeActor::DrawBirds`, so the flocks' logic is unchanged) puts each one on the waves as drawn: up and down with
+  the surface (`FWaveField::Sample` at the render time, as the buoys), pitched and rolled with 0.8 of its slope along and
+  across the bird; the waves only within 600 m, easing out from 300 m (past that the heave is under a pixel). Each bird
+  also paddles on its own time from its key: a slow drift round its place (a quarter of its span, 25 to 45 s round), a turn
+  of up to 14 deg either way (10 to 18 s) and a 1 to 2 cm bob (1.4 to 2.2 s), so on glassy water too no two sit still
+  together. Landing, diving and taking-off birds ride the surface over their last 1.5 m (`WaterRide`), so nothing jumps
+  as they touch down or lift. Standing herons are left on the bank. Test: `SailingSim.Wildlife.FloatOnWater`.
+- **Keeping clear of boats** (Bean, Dec 2: "when birds flying low come near a boat they should behave realistically,
+  reacting to the boat and veering off. i've seen them fly right through the sails several times"). The flocks knew the
+  boats only to flush rafts and follow the player; flying ones went straight through them (a mixed test lake with four
+  boats moving: 240 birds inside a boat in 16 minutes). Now each boat has a room no bird flies through
+  (`BoatKeepOutRadius`, `BoatSideClearance`): a capsule round her centreline from bow to stern, `SideM` out (half her
+  beam, her boom eased right out, a square rig's yards) and up to `TopM` (masthead plus 0.5 m; power vessels by kind,
+  3 m for a powerboat to 45 m for a ship), filled in by `AWildlifeActor::GatherObservers` from the boat's config.
+  - A flying flock lower than 3 m over her top that would come within its passing distance of that room in the next 8 s
+    (or is within 12 m of it) turns away by the least turn that clears her (`FBirdFlocks::AvoidBoats`: the arc of
+    headings that hit the capsule as she moves, its edge plus 3 deg), at up to twice its usual turn rate, keeping the side
+    it chose while it turns. The passing distance is a third of its kind's flush distance (5 to 25 m: gulls and terns
+    about 9 m, pelicans and herons 24, cormorants 15, ducks 18; swallows 3, they hawk right round a boat), each flock its
+    own 0.7 to 1.3 of it, plus the flock's spread. Under way she would rather be passed astern than across her bow (that
+    side counts 0.6 rad more turning), and her room is stretched ahead by the water she covers before the flock's tail
+    reaches where the leader is (a long line crossing ahead of a ship crosses far enough ahead that its last bird is over
+    before she arrives). Inside the margin a flock heads out of it, along its rim from the rim, straight out from deep in.
+  - A low circling flock she comes into (her room now and 8 s on) breaks off together and flies off away from her course
+    (`CircleAwayFromBoats`), down to its travelling height.
+    Birds wheeling over feeding fish leave those fish to her (they skip that boil after); a roost flight, a flight to
+    shelter or a migrant pass keeps its way and height and only turns round her.
+  - Gulls following the player stay astern of her at 35 m or clear of her room by their passing distance.
+  - The last resort: a bird still inside a room under its top is set back out of it before its heading is worked out
+    (`KeepOutOfBoats`, `FStats::BoatNudges`); in the test it never happens (six more seeds: 128 of 126 million bird steps).
+  - A raft is flushed by its distance from her nearest part along her centreline, not her middle (a ship's bow ran over
+    rafts before they lifted), flies off out from her side, and a bird still waiting its turn to take off paddles out of
+    her way.
+  - Not yet: boats moored in the marinas and on the coast's moorings (they are many: the boats list needs a cheap way to
+    find the near ones first), so a bird crossing a marina low can still pass a moored mast.
+  - Test: `SailingSim.Wildlife.BoatAvoidance` (the room's shape; the mixed lake for 2 x 8 minutes: no bird ever in a room
+    under its top, 83 turns, no bird set back, 173 birds still within 25 m of a boat).
 
 ## Running it
 

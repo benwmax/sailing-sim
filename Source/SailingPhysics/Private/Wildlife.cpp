@@ -102,6 +102,63 @@ namespace Sailing
 			}
 		}
 
+		// Boats (BoatKeepOutRadius; Bean Dec 2: birds flew right through the sails). A flock flying lower than kAvoidOverM over
+		// a boat's top turns away from her when it would come within its passing distance of her room in the next
+		// kAvoidLookS seconds (or is within kAvoidReactM of that already), by the least turn that clears her, at up to
+		// kAvoidTurnScale times its usual turn rate; a low circling flock she comes into breaks off and flies away from her.
+		// The passing distance is a share of the kind's flush distance (swallows sweep by close), plus the flock's own spread.
+		// A bird still in her room (the tail of a long line she sails into) is set back out of it, the last resort.
+		constexpr double kAvoidLookS = 8.0;
+		constexpr double kAvoidReactM = 12.0;
+		constexpr double kAvoidTurnScale = 2.0;
+		constexpr double kAvoidOverM = 3.0;
+		constexpr double kAvoidMarginRad = 0.06;     // past the edge of what would hit her
+		constexpr double kAvoidKeepSideS = 1.5;      // a flock keeps to the side it chose while it turned this recently
+		constexpr double kAvoidBowCostRad = 0.6;     // under way, crossing ahead of her bow counts as this much more turning
+
+		/** The directions (radians, north 0, clockwise) that run a point P (from a boat's centre, metres north and east) into
+		 *  the capsule of radius R round her centreline (half length Half along the unit H): the arc [Lo, Hi] (Lo the port
+		 *  edge, Hi the starboard edge, Hi - Lo under pi), and whether each edge goes round her bow (else her stern). False
+		 *  when P is inside it. */
+		bool BlockedArc(double PN, double PE, double HN, double HE, double Half, double R, double& Lo, double& Hi, bool& bLoBow, bool& bHiBow)
+		{
+			double Ref = 0.0;
+			for (int I = 0; I < 2; ++I)
+			{
+				const double S = I == 0 ? 1.0 : -1.0;
+				const double EN = S * Half * HN - PN, EE = S * Half * HE - PE;
+				const double D = std::sqrt(EN * EN + EE * EE);
+				if (D <= R) return false;
+				const double Theta = std::atan2(EE, EN);
+				const double Alpha = std::asin(std::min(1.0, R / D));
+				if (I == 0) { Ref = Theta; Lo = Theta - Alpha; Hi = Theta + Alpha; bLoBow = bHiBow = true; }
+				else
+				{
+					const double T = Ref + WrapPi(Theta - Ref);
+					if (T - Alpha < Lo) { Lo = T - Alpha; bLoBow = false; }
+					if (T + Alpha > Hi) { Hi = T + Alpha; bHiBow = false; }
+				}
+			}
+			// inside the straight part between the ends
+			const double Along = std::max(-Half, std::min(Half, PN * HN + PE * HE));
+			const double XN = PN - Along * HN, XE = PE - Along * HE;
+			return XN * XN + XE * XE > R * R;
+		}
+
+		/** The heading at air speed S, drifting (DN, DE) with the wind, that takes a bird along the unit (UN, UE) relative to a
+		 *  boat moving at (VN, VE); when it is too slow for that, straight along it. */
+		double HeadingRelativeTo(double UN, double UE, double S, double DN, double DE, double VN, double VE)
+		{
+			// S h = L u + c, with c = the boat's velocity less the drift and |h| = 1: the larger root L of L^2 + 2 L u.c + c.c = S^2
+			const double CN = VN - DN, CE = VE - DE;
+			const double UC = UN * CN + UE * CE;
+			const double Disc = UC * UC - (CN * CN + CE * CE) + S * S;
+			if (Disc < 0.0) return std::atan2(UE, UN);
+			const double L = -UC + std::sqrt(Disc);
+			if (L <= 0.0) return std::atan2(UE, UN);
+			return std::atan2(L * UE + CE, L * UN + CN);
+		}
+
 		/** A bird's own random numbers (wingbeats and glides), apart from its flock's stream, so adding them moved no flock. */
 		double WingRand(uint64_t FlockSeed, size_t K, uint32_t& Draws)
 		{
@@ -538,6 +595,71 @@ namespace Sailing
 		default: break;
 		}
 		return L;
+	}
+
+	double WaterRide(EBirdState State, double Up)
+	{
+		switch (State)
+		{
+		case EBirdState::OnWater: return 1.0;
+		case EBirdState::Landing:
+		case EBirdState::TakingOff:
+		case EBirdState::Diving: return Clamp01(1.0 - std::fabs(Up) / 1.5);
+		default: return 0.0;
+		}
+	}
+
+	void FloatOnWater(FBirdDraw& D, double WaveH, double SlopeN, double SlopeE, double TimeS)
+	{
+		const double W = WaterRide(D.State, D.Up);
+		if (W <= 0.0) return;
+		// each bird its own periods and phases, from its key (the same bird keeps them while it lives)
+		const uint64_t Seed = HashCombine(D.Key, 0xB0B1ull);
+		auto U = [Seed](uint64_t K) { return double(HashCombine(Seed, K) >> 11) * (1.0 / 9007199254740992.0); };
+		const double Size = std::max(0.3, double(D.SizeM));
+		if (D.State == EBirdState::OnWater)
+		{
+			// paddling: a slow drift round its place (a quarter of its span, half a minute or so round) and a turn either
+			// way of up to 14 deg (a raft faces the wind, each bird a little off it), and a small bob from its strokes
+			const double Drift = kTwoPi * (TimeS / (25.0 + 20.0 * U(1)) + U(2));
+			const double R = 0.25 * Size;
+			D.North += R * std::cos(Drift);
+			D.East += R * 0.6 * std::sin(Drift);
+			D.HeadingRad = float(D.HeadingRad + 0.25 * std::sin(kTwoPi * (TimeS / (10.0 + 8.0 * U(3)) + U(4))));
+			D.Up += 0.012 * Size * std::sin(kTwoPi * (TimeS / (1.4 + 0.8 * U(5)) + U(6)));
+		}
+		// on the waves: heave with the surface, pitch and roll with its slope along and across the bird (most of it: a
+		// bird rides a little flatter than the face it sits on)
+		D.Up += W * WaveH;
+		const double CH = std::cos(D.HeadingRad), SH = std::sin(D.HeadingRad);
+		const double Along = SlopeN * CH + SlopeE * SH;        // rising ahead: nose up
+		const double Across = -SlopeN * SH + SlopeE * CH;      // rising to its right: right wing up (bank is right wing down)
+		D.PitchRad = float(D.PitchRad + W * 0.8 * std::atan(Along));
+		D.BankRad = float(D.BankRad - W * 0.8 * std::atan(Across));
+	}
+
+	double BoatKeepOutRadius(const FBirdObservers::FBoat& Boat)
+	{
+		return std::max(0.5, Boat.SideM);
+	}
+
+	double BoatSideClearance(const FBirdObservers::FBoat& Boat, double North, double East, double& OutN, double& OutE)
+	{
+		const double CH = std::cos(Boat.HeadingRad), SH = std::sin(Boat.HeadingRad);
+		const double DN = North - Boat.North, DE = East - Boat.East;
+		const double Half = 0.5 * std::max(1.0, Boat.LengthM);
+		const double Along = std::max(-Half, std::min(Half, DN * CH + DE * SH));
+		const double XN = DN - Along * CH, XE = DE - Along * SH;   // from the nearest point of her centreline
+		const double D = std::sqrt(XN * XN + XE * XE);
+		if (D > 1e-6) { OutN = XN / D; OutE = XE / D; }
+		else
+		{
+			// on the centreline: out to whichever side of it the point is (starboard on it)
+			const double Across = -DN * SH + DE * CH;
+			const double S = Across < 0.0 ? -1.0 : 1.0;
+			OutN = -SH * S; OutE = CH * S;
+		}
+		return D - BoatKeepOutRadius(Boat);
 	}
 
 	double BirdSeenScale(double DistanceM, double PixelAngleRad)
@@ -1135,7 +1257,7 @@ namespace Sailing
 		}
 		// Members' places from the first frame.
 		Flocks.push_back(std::move(F));
-		StepMembers(Flocks.back(), 0.0, Map);
+		StepMembers(Flocks.back(), 0.0, Obs, Map);
 		++St.Spawned;
 		return true;
 	}
@@ -1277,15 +1399,20 @@ namespace Sailing
 		double Reach = 0.0;
 		for (const FMember& M : F.Members) Reach = std::max(Reach, (M.N - F.N) * (M.N - F.N) + (M.E - F.E) * (M.E - F.E));
 		Reach = std::sqrt(Reach);
+		// (from her nearest part along her centreline, bow to stern: a ship's bow is 100 m from her middle)
+		auto FromHer = [](const FBirdObservers::FBoat& Boat, double N, double E)
+		{
+			double ON = 0.0, OE = 0.0;
+			return BoatSideClearance(Boat, N, E, ON, OE) + BoatKeepOutRadius(Boat);
+		};
 		for (const FBirdObservers::FBoat& Boat : Obs.Boats)
 		{
 			const double CN = F.N - Boat.North, CE = F.E - Boat.East;
-			if (!bForce && std::sqrt(CN * CN + CE * CE) > Reach + Flush) continue;
+			if (!bForce && std::sqrt(CN * CN + CE * CE) > Reach + Flush + 0.5 * Boat.LengthM) continue;
 			for (const FMember& M : F.Members)
 			{
-				const double DN = M.N - Boat.North, DE = M.E - Boat.East;
-				const double D2 = DN * DN + DE * DE;
-				if (D2 < Best) { Best = D2; Near = &Boat; }
+				const double D = FromHer(Boat, M.N, M.E);
+				if (D * D < Best) { Best = D * D; Near = &Boat; }
 			}
 		}
 		if (!Near || (!bForce && Best > Flush * Flush)) return false;
@@ -1294,7 +1421,9 @@ namespace Sailing
 		F.bResting = false;
 		F.bCircling = false;
 		++St.Flushes;
-		const double Away = std::atan2(F.E - Near->East, F.N - Near->North);
+		double AwayN = 0.0, AwayE = 0.0;
+		BoatSideClearance(*Near, F.N, F.E, AwayN, AwayE);
+		const double Away = std::atan2(AwayE, AwayN);   // out from her side (or round her bow or stern)
 		const double Ahead = Near->HeadingRad;
 		// mostly away from the boat, swung toward where it is heading (it flies off ahead, not back across the bow)
 		const double Dir = Away + 0.5 * WrapPi(Ahead - Away) * (Near->SpeedMs > 0.5 ? 0.5 : 0.0);
@@ -1314,7 +1443,7 @@ namespace Sailing
 		}
 		std::vector<std::pair<double, size_t>> Order;
 		for (size_t K = 0; K < F.Members.size(); ++K)
-			Order.push_back({std::hypot(F.Members[K].N - Near->North, F.Members[K].E - Near->East), K});
+			Order.push_back({FromHer(*Near, F.Members[K].N, F.Members[K].E), K});
 		std::sort(Order.begin(), Order.end());
 		for (size_t R = 0; R < Order.size(); ++R)
 		{
@@ -1429,6 +1558,170 @@ namespace Sailing
 		}
 	}
 
+	double FBirdFlocks::PassDistance(const FFlock& F) const
+	{
+		const FWildBird& B = Table.Birds[size_t(F.Bird)];
+		const double Flush = B.FlushM > 0.0 ? B.FlushM : BirdStyleParams(B.Style).FlushM;
+		// about a third of the room it would flush at, 5 to 25 m; swallows hawk insects right round a boat
+		const double Pass = B.Style == EBirdStyle::Insect ? 3.0 : std::max(5.0, std::min(25.0, 0.3 * Flush));
+		return Pass * (0.7 + 0.6 * double(HashCombine(F.Seed, 0xB0A7ull) >> 11) * (1.0 / 9007199254740992.0));
+	}
+
+	bool FBirdFlocks::AvoidBoats(FFlock& F, double Speed, double DriftN, double DriftE, const FBirdObservers& Obs, double& Want)
+	{
+		if (Obs.Boats.empty()) return false;
+		const bool bKeepSide = F.AvoidSide != 0 && F.Age - F.AvoidAge < kAvoidKeepSideS;
+		double Pass = -1.0, Tail = 0.0;   // worked out once a boat is near
+		double Best = 1e18, Desired = Want;
+		int BestSide = 0;
+		const double WantN = Speed * std::cos(Want) + DriftN, WantE = Speed * std::sin(Want) + DriftE;
+		for (const FBirdObservers::FBoat& Boat : Obs.Boats)
+		{
+			if (F.Up - 2.0 > Boat.TopM + kAvoidOverM) continue;   // well over her
+			const double PN = F.N - Boat.North, PE = F.E - Boat.East;
+			const double Half = 0.5 * std::max(1.0, Boat.LengthM);
+			const double Room = BoatKeepOutRadius(Boat);
+			const double Reach = Half + Room + kAvoidLookS * (Speed + Boat.SpeedMs) + kAvoidReactM + 80.0;
+			if (PN * PN + PE * PE > Reach * Reach) continue;
+			if (Pass < 0.0)
+			{
+				// the flock's own spread across its track, and how far its tail trails (its birds fly the leader's track)
+				double Spread = 0.0;
+				for (const FMember& M : F.Members) { Spread = std::max(Spread, std::fabs(M.OffB)); Tail = std::max(Tail, M.OffA); }
+				Pass = PassDistance(F) + Spread + 0.5 * Table.Birds[size_t(F.Bird)].SizeM;
+			}
+			const double R = Room + Pass;
+			const double HN = std::cos(Boat.HeadingRad), HE = std::sin(Boat.HeadingRad);
+			// her room stretched ahead by the water she covers before the tail reaches where the leader is now: a line that
+			// crosses ahead of her crosses far enough ahead that its last bird is over before she gets there
+			const double Ext = 0.5 * Boat.SpeedMs * Tail / std::max(2.0, Speed);
+			const double QN = PN - Ext * HN, QE = PE - Ext * HE;   // from the stretched room's centre
+			const double HalfLong = Half + Ext;
+			const double VN = Boat.SpeedMs * HN, VE = Boat.SpeedMs * HE;
+			const double RN = WantN - VN, RE = WantE - VE;   // the way it wants to go, as she sees it
+			const double RV = std::sqrt(RN * RN + RE * RE);
+			const double Phi = std::atan2(RE, RN);
+			const double Along = std::max(-HalfLong, std::min(HalfLong, QN * HN + QE * HE));
+			const double XN = QN - Along * HN, XE = QE - Along * HE;   // from the nearest point of her (stretched) centreline
+			const double Dist = std::sqrt(XN * XN + XE * XE);
+			double Lo = 0.0, Hi = 0.0, Psi = 0.0, Urgency = 0.0;
+			bool bLoBow = false, bHiBow = false;
+			int Side = 0;
+			if (BlockedArc(QN, QE, HN, HE, HalfLong, R, Lo, Hi, bLoBow, bHiBow))
+			{
+				// that way runs into her room (and its margin): turn the least way that clears it, if it is soon, rather astern
+				// of her than across her bow under way (a line's tail flies the leader's track later, when she has come on)
+				if (RV < 1e-3) continue;
+				const double Rel = Lo + WrapPi(Phi - Lo);
+				if (Rel < Lo || Rel > Hi) continue;
+				const double TimeIn = (Dist - R) / RV;
+				if (TimeIn > kAvoidLookS && Dist - R > kAvoidReactM) continue;
+				const double Bow = Boat.SpeedMs > 0.5 ? kAvoidBowCostRad : 0.0;
+				const double PortCost = Rel - Lo + (bLoBow ? Bow : 0.0), StarboardCost = Hi - Rel + (bHiBow ? Bow : 0.0);
+				Side = bKeepSide ? F.AvoidSide : (PortCost < StarboardCost ? -1 : 1);
+				Psi = Side < 0 ? Lo - kAvoidMarginRad : Hi + kAvoidMarginRad;
+				Urgency = TimeIn;
+			}
+			else
+			{
+				// inside the margin already: out of it, along its rim from the rim, straight out from deep inside
+				const double Out = Dist > 1e-6 ? std::atan2(XE, XN) : Boat.HeadingRad + 0.5 * kPi;
+				const double Q = std::min(1.0, Dist / std::max(1e-6, R));
+				const double Dev = 0.5 * kPi * Q;
+				if (RV > 1e-3 && std::cos(Phi - Out) >= std::cos(Dev)) continue;   // on its way out that steeply already
+				Side = bKeepSide ? F.AvoidSide : (WrapPi(Phi - Out) < 0.0 ? -1 : 1);
+				Psi = Out + double(Side) * Dev;
+				Urgency = Q - 1.0;   // before any boat still ahead
+			}
+			if (Urgency < Best)
+			{
+				Best = Urgency;
+				BestSide = Side;
+				Desired = HeadingRelativeTo(std::cos(Psi), std::sin(Psi), Speed, DriftN, DriftE, VN, VE);
+			}
+		}
+		if (BestSide == 0) return false;
+		if (F.Age - F.AvoidAge > kAvoidKeepSideS) ++St.BoatTurns;
+		F.AvoidSide = BestSide;
+		F.AvoidAge = F.Age;
+		Want = Desired;
+		return true;
+	}
+
+	bool FBirdFlocks::CircleAwayFromBoats(FFlock& F, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map)
+	{
+		if (F.bLeaving || Obs.Boats.empty()) return false;
+		double Radius = -1.0, Low = 0.0;
+		for (const FBirdObservers::FBoat& Boat : Obs.Boats)
+		{
+			const double PN = F.N - Boat.North, PE = F.E - Boat.East;
+			const double Half = 0.5 * std::max(1.0, Boat.LengthM);
+			const double Ahead = Boat.SpeedMs * kAvoidLookS;   // her room now and over the next few seconds
+			const double Room = BoatKeepOutRadius(Boat);
+			const double Reach = Half + Ahead + Room + 200.0;
+			if (PN * PN + PE * PE > Reach * Reach) continue;
+			if (Radius < 0.0)
+			{
+				Radius = 0.0;
+				for (const FMember& M : F.Members) { Radius = std::max(Radius, M.OffA); Low = std::min(Low, M.OffC); }
+			}
+			if (F.Up + Low - 1.0 > Boat.TopM + kAvoidOverM) continue;   // circling over her
+			const double HN = std::cos(Boat.HeadingRad), HE = std::sin(Boat.HeadingRad);
+			const double Along = std::max(-Half, std::min(Half + Ahead, PN * HN + PE * HE));
+			const double XN = PN - Along * HN, XE = PE - Along * HE;
+			const double Dist = std::sqrt(XN * XN + XE * XE);
+			if (Dist > Room + Radius + PassDistance(F)) continue;
+			// she is coming into the circle: off together, away from her course (a trip keeps its way and height; feeding
+			// birds leave those fish to her)
+			if (F.FeedId != 0) { F.FeedSkipped = F.FeedId; F.FeedId = 0; }
+			if (F.Trip != ETrip::None)
+			{
+				BreakOff(F, Map, true);
+				++St.BoatTurns;
+				F.AvoidSide = 0;
+				F.AvoidAge = F.Age;
+				return true;
+			}
+			const FWildBird& B = Table.Birds[size_t(F.Bird)];
+			const FBirdStyleParams& P = BirdStyleParams(B.Style);
+			const double Out = Dist > 1e-6 ? std::atan2(XE, XN) : Boat.HeadingRad + 0.5 * kPi;
+			double GN = F.N + 800.0 * std::cos(Out), GE = F.E + 800.0 * std::sin(Out);
+			for (int Try = 0; Try < 7; ++Try)
+			{
+				const double A = Out + (Try & 1 ? 1.0 : -1.0) * 0.35 * double((Try + 1) / 2);
+				const double D = F.Rng.Uniform(600.0, 1200.0);
+				const double TN = F.N + D * std::cos(A), TE = F.E + D * std::sin(A);
+				if (Map.BitsAt(TN, TE) & B.Habitats) { GN = TN; GE = TE; break; }
+			}
+			F.GoalN = GN;
+			F.GoalE = GE;
+			F.TargetUp = F.Rng.Uniform(P.AltMinM, P.AltMaxM);
+			BreakOff(F, Map, true);   // (keeping that goal and height)
+			++St.BoatTurns;
+			F.AvoidSide = 0;
+			F.AvoidAge = F.Age;
+			return true;
+		}
+		return false;
+	}
+
+	void FBirdFlocks::KeepOutOfBoats(FMember& M, double SpanM, const FBirdObservers& Obs)
+	{
+		for (const FBirdObservers::FBoat& Boat : Obs.Boats)
+		{
+			if (M.Up >= Boat.TopM + 0.5) continue;
+			const double DN = M.N - Boat.North, DE = M.E - Boat.East;
+			const double Far = 0.5 * std::max(1.0, Boat.LengthM) + BoatKeepOutRadius(Boat) + SpanM + 1.0;
+			if (DN * DN + DE * DE > Far * Far) continue;
+			double ON = 0.0, OE = 0.0;
+			const double Side = BoatSideClearance(Boat, M.N, M.E, ON, OE) - (0.5 * SpanM + 0.3);
+			if (Side >= 0.0) continue;
+			M.N -= Side * ON;
+			M.E -= Side * OE;
+			++St.BoatNudges;
+		}
+	}
+
 	void FBirdFlocks::StepLeader(FFlock& F, double Dt, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map)
 	{
 		const FWildBird& B = Table.Birds[size_t(F.Bird)];
@@ -1456,14 +1749,27 @@ namespace Sailing
 		};
 		if (F.bCircling)
 		{
-			// the centre drifts with the wind (a thermal, a bait ball) and wanders toward its goal
 			const double ToGoal = std::atan2(F.GoalE - F.E, F.GoalN - F.N);
-			F.N += (0.4 * WN + 0.5 * std::cos(ToGoal)) * Dt;
-			F.E += (0.4 * WE + 0.5 * std::sin(ToGoal)) * Dt;
+			if (F.FeedId != 0)
+			{
+				// over feeding fish the circle keeps over them (StepFeeding keeps the goal on the spot), not drifting downwind
+				const double D = std::hypot(F.GoalN - F.N, F.GoalE - F.E);
+				const double Step = std::min(D, 2.0 * Dt);
+				F.N += Step * std::cos(ToGoal);
+				F.E += Step * std::sin(ToGoal);
+			}
+			else
+			{
+				// the centre drifts with the wind (a thermal) and wanders toward its goal
+				F.N += (0.4 * WN + 0.5 * std::cos(ToGoal)) * Dt;
+				F.E += (0.4 * WE + 0.5 * std::sin(ToGoal)) * Dt;
+			}
 			const double Ground = Map.TopAt(F.N, F.E);
 			// (spiralling up no faster than a thermal lifts them, 1 to 3 m/s; down as a glide)
 			const double Climb = (F.TargetUp + Ground - F.Up) * std::min(1.0, 0.2 * Dt);
 			F.Up += std::max(-kMaxDescentMs * Dt, std::min(kMaxDescentMs * Dt, Climb));
+			// a boat coming into a low circle breaks it up: they fly off together away from her
+			if (CircleAwayFromBoats(F, Obs, Map)) return;
 			// after a spell they break off together and fly on (not circling forever, Bean Dec 2), maybe to circle again;
 			// over feeding fish they stay while the fish do (StepFeeding sends them on when the boil goes down)
 			if (F.FeedId == 0) F.CircleLeft -= Dt;
@@ -1473,22 +1779,25 @@ namespace Sailing
 		const FBirdObservers::FBoat* Player = PlayerBoat(Obs);
 		if (F.bFollowBoat && Player)
 		{
+			// astern of her, 35 m back or clear of her by its passing distance
 			const FBirdObservers::FBoat& Boat = *Player;
-			F.GoalN = Boat.North - 35.0 * std::cos(Boat.HeadingRad);
-			F.GoalE = Boat.East - 35.0 * std::sin(Boat.HeadingRad);
+			const double Back = std::max(35.0, 0.5 * Boat.LengthM + BoatKeepOutRadius(Boat) + PassDistance(F) + 10.0);
+			F.GoalN = Boat.North - Back * std::cos(Boat.HeadingRad);
+			F.GoalE = Boat.East - Back * std::sin(Boat.HeadingRad);
 		}
 		const double ToN = F.GoalN - F.N, ToE = F.GoalE - F.E;
 		const double ToGoalM = std::hypot(ToN, ToE);
-		// steer to the goal at the style's turn rate, with a little wander (insect hunters zigzag)
-		// (a trip flies straighter)
-		const double Wander = F.Trip != ETrip::None ? 0.25 * P.Wander : P.Wander;
-		const double Want = std::atan2(ToE, ToN) + Wander * 1.2 * std::sin(F.Age * (0.7 + 0.13 * double(F.Seed % 7)));
-		const double MaxTurn = P.TurnRateDeg * kPi / 180.0 * Dt;
-		F.Heading = WrapPi(F.Heading + std::max(-MaxTurn, std::min(MaxTurn, WrapPi(Want - F.Heading))));
 		double Speed = P.CruiseMs;
 		if (F.bFollowBoat && Player) Speed = std::max(2.0, std::min(P.CruiseMs * 1.3, Player->SpeedMs + 0.05 * ToGoalM));
 		if (F.bLanding) Speed *= 0.6;
 		if (F.Trip == ETrip::Shelter) Speed *= 1.2;   // hurrying ahead of the storm
+		// steer to the goal at the style's turn rate, with a little wander (insect hunters zigzag; a trip flies straighter),
+		// or turn away from a boat
+		const double Wander = F.Trip != ETrip::None ? 0.25 * P.Wander : P.Wander;
+		double Want = std::atan2(ToE, ToN) + Wander * 1.2 * std::sin(F.Age * (0.7 + 0.13 * double(F.Seed % 7)));
+		const bool bAvoid = AvoidBoats(F, Speed, 0.6 * WN, 0.6 * WE, Obs, Want);
+		const double MaxTurn = P.TurnRateDeg * kPi / 180.0 * Dt * (bAvoid ? kAvoidTurnScale : 1.0);
+		F.Heading = WrapPi(F.Heading + std::max(-MaxTurn, std::min(MaxTurn, WrapPi(Want - F.Heading))));
 		// ground track: the air speed along the heading plus most of the wind (gulls into the wind hang)
 		const double VN = Speed * std::cos(F.Heading) + 0.6 * WN, VE = Speed * std::sin(F.Heading) + 0.6 * WE;
 		F.N += VN * Dt;
@@ -1674,7 +1983,7 @@ namespace Sailing
 		M.Phase = StrokePhase(M.Beat, kDownShareCruise + (kDownShareEffort - kDownShareCruise) * Effort);
 	}
 
-	void FBirdFlocks::StepMembers(FFlock& F, double Dt, const FWildlifeHabitatMap& Map)
+	void FBirdFlocks::StepMembers(FFlock& F, double Dt, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map)
 	{
 		const FWildBird& B = Table.Birds[size_t(F.Bird)];
 		const FBirdStyleParams& P = BirdStyleParams(B.Style);
@@ -1774,8 +2083,8 @@ namespace Sailing
 
 			if (M.State == EBirdState::TakingOff)
 			{
-				// sat still until its turn, then a running take-off: away, low, wings hard
-				if (M.StateT < M.TakeOffDelay) { bAllLanded = false; continue; }
+				// sat still until its turn (paddling out of a boat's way), then a running take-off: away, low, wings hard
+				if (M.StateT < M.TakeOffDelay) { KeepOutOfBoats(M, Span * M.Scale, Obs); bAllLanded = false; continue; }
 				const double T = M.StateT - M.TakeOffDelay;
 				const double V = P.CruiseMs * Smooth(0.0, 2.5, T);
 				const double Join = Smooth(1.5, 4.0, T);
@@ -1788,6 +2097,7 @@ namespace Sailing
 				M.E += SE;
 				M.Up += std::min(2.0, 0.8 * T) * Dt;
 				M.Up += (TU - M.Up) * std::min(1.0, Join * 1.0 * Dt);
+				KeepOutOfBoats(M, Span * M.Scale, Obs);
 				M.Heading = WrapPi(M.Heading + WrapPi(std::atan2(M.E - OldE, M.N - OldN) - M.Heading) * std::min(1.0, 3.0 * Dt));
 				M.Sag = 0.0;
 				StepWings(F, K, Dt, Map.TopAt(M.N, M.E), 1.0 - Smooth(2.5, 4.0, T), false);
@@ -1809,6 +2119,7 @@ namespace Sailing
 				M.N += (TN - M.N) * std::min(1.0, 2.0 * Dt) * (1.0 - Close) + std::cos(M.Heading) * P.CruiseMs * (1.0 - Close) * 0.4 * Dt;
 				M.E += (TE - M.E) * std::min(1.0, 2.0 * Dt) * (1.0 - Close) + std::sin(M.Heading) * P.CruiseMs * (1.0 - Close) * 0.4 * Dt;
 				M.Up = std::max(0.0, M.Up - std::max(0.5, M.Up) * Smooth(0.0, 1.0, T) * Dt);
+				KeepOutOfBoats(M, Span * M.Scale, Obs);
 				M.Sag = 0.0;
 				if (M.BeatsLeft <= 0) M.BeatsLeft = M.BoutBeats = 1;
 				StepWings(F, K, Dt, Map.TopAt(M.N, M.E), 0.6, false);   // a few deep beats to stop
@@ -1842,6 +2153,7 @@ namespace Sailing
 				// fold and drop
 				const double T = M.StateT;
 				M.Up = std::max(0.0, M.DiveFromUp * (1.0 - T * T / 0.8));
+				KeepOutOfBoats(M, Span * M.Scale, Obs);
 				M.Pitch = -1.2;
 				M.Amp = 0.0;
 				M.BeatsLeft = 0;
@@ -1888,11 +2200,17 @@ namespace Sailing
 			M.Up += (TU - M.Up) * std::min(1.0, 2.0 * Dt);
 			if (Dt > 0.0)
 			{
+				// never through a boat (her hull, rig and sails: BoatKeepOutRadius)
+				KeepOutOfBoats(M, Span * M.Scale, Obs);
 				const double MN = M.N - OldN, ME = M.E - OldE;
 				const double Moved = std::sqrt(MN * MN + ME * ME);
 				M.Heading = Moved > 0.01 ? std::atan2(M.E - OldE, M.N - OldN) : TH;
 			}
-			else M.N = TN, M.E = TE, M.Up = TU, M.Heading = TH;
+			else
+			{
+				M.N = TN; M.E = TE; M.Up = TU; M.Heading = TH;
+				KeepOutOfBoats(M, Span * M.Scale, Obs);
+			}
 			// bank into the turn
 			const double YawRate = Dt > 0.0 ? WrapPi(M.Heading - OldH) / Dt : 0.0;
 			const double Bank = std::atan(F.Speed * YawRate / kG);
@@ -2086,7 +2404,7 @@ namespace Sailing
 		F.MemberDt += Dt;
 		if (F.bDrawn || F.bLanding || ((Frame + F.Seed) & 3u) == 0)
 		{
-			StepMembers(F, F.MemberDt, Map);
+			StepMembers(F, F.MemberDt, Obs, Map);
 			F.MemberDt = 0.0;
 		}
 	}
