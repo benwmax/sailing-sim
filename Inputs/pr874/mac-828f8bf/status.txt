@@ -1,0 +1,4 @@
+queued 03:17:24
+(A) #874 828f8bf merge/build FAIL 05:07:24
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p874/t/build.txt:/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Source/SailingSim/Private/UI/SailHud.cpp:1421:30: error: declaration shadows a local variable [-Werror,-Wshadow]
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p874/t/build.txt:1 error generated.
