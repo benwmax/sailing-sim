@@ -1,0 +1,30 @@
+Updating b5d94fea5..05b654f4f
+Fast-forward
+ CLAUDE.md                                         |   5 +
+ Content/Materials/M_Ground.uasset                 |   4 +-
+ Content/Materials/M_WaterV4.uasset                |   4 +-
+ Content/World/Edges/M_ShoreEdge.uasset            |   4 +-
+ Content/World/MPC_World.uasset                    |   4 +-
+ Source/SailingPhysics/Public/ShoreWash.h          | 254 ++++++++++++++++++++++
+ Source/SailingSim/Private/SailingEnvironment.cpp  |   2 +
+ Source/SailingSim/Private/WaterSurface.cpp        |  43 +++-
+ Source/SailingSim/Public/WaterSurface.h           |  15 +-
+ Source/SailingSimTests/Private/ShoreWashTests.cpp | 190 ++++++++++++++++
+ Tools/envloop/ground/M_Ground.hlsl                |  73 ++++++-
+ Tools/envloop/ground/ground_hlsl.py               |  28 ++-
+ Tools/envloop/ground/ground_material.py           |   2 +
+ Tools/envloop/shore-edges/edge_layer.py           |   6 +-
+ Tools/envloop/shore-wash/check_shore_wash.py      | 174 +++++++++++++++
+ Tools/envloop/shore-wash/shore_wash.py            | 198 +++++++++++++++++
+ docs/shore-wash/README.md                         | 111 ++++++++++
+ docs/shore-wash/stills.csv                        |  26 +++
+ scripts/import_ground.py                          |  14 +-
+ scripts/import_shore_edges.py                     |  38 +++-
+ scripts/make_materials.py                         |  48 +++-
+ 21 files changed, 1211 insertions(+), 32 deletions(-)
+ create mode 100644 Source/SailingPhysics/Public/ShoreWash.h
+ create mode 100644 Source/SailingSimTests/Private/ShoreWashTests.cpp
+ create mode 100644 Tools/envloop/shore-wash/check_shore_wash.py
+ create mode 100644 Tools/envloop/shore-wash/shore_wash.py
+ create mode 100644 docs/shore-wash/README.md
+ create mode 100644 docs/shore-wash/stills.csv
