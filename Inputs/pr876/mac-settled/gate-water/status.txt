@@ -1,0 +1,34 @@
+queued 13:00:18: after #878 r2 (P878BDONE)
+#876 settled 544e62c, main b5d94fea5 merged in, built, warnings 0 13:03:47
+  materials rebuilt: exits 0 0 0 13:04:19
+  changed: Content/Materials/M_WaterV4.uasset Content/Materials/M_Ground.uasset Content/World/Edges/M_ShoreEdge.uasset  (other Content changes left unstaged: 42)
+  BRANCH PUSHED claude/shore-wash-24opir = 87d1b86fa (main merged in, then the assets; no force) 13:04:24
+  SailingSim.Visual (exit 0): 115 passed, 0 failed, 115 total 13:08:36
+Success  SailingSim.Visual.HullClip
+Success  SailingSim.Visual.ShoreTravel
+Success  SailingSim.Visual.ShoreWash
+Success  SailingSim.Visual.WaveMatch
+Success  SailingSim.Visual.Whitecaps
+Success  SailingSim.Visual.WhitecapsSeen
+  SailingSim.Lake (exit 0): 20 passed, 0 failed, 20 total 13:09:59
+Success  SailingSim.Lake.LeeShoreChop
+Success  SailingSim.Lake.ShoreDetail
+Success  SailingSim.Lake.ShoreField
+Success  SailingSim.Lake.ShorelineMatchesMapData
+Success  SailingSim.Lake.ShoreMapAtRamp
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 13:10:22
+Success  SailingSim.Smoke.CameraOffShore
+  pushed Inputs/pr876/mac-settled (8b29431070df270858993596c526f7f465e23b75)
+gate --scope water #876 87d1b86fa on main 5ba9d5e82 start 13:10:26
+  gate water exit 1 14:08:20
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+    beam8        High      56.5 fps  p99 20.31 ms  render 100%
+    beat15       High      51.0 fps  p99 22.31 ms  render 100%
+    storm        High      47.4 fps  p99 24.39 ms  render 100%
+    marina       High      54.7 fps  p99 19.13 ms  render 100%
+    coast-day    High      52.6 fps  p99 19.83 ms  render 100%
+    gulf-sea     High      69.0 fps  p99 15.42 ms  render 100%
+    helm-eye     High      55.7 fps  p99 19.16 ms  render 100%
+    bridge       High      59.9 fps  p99 17.65 ms  render 100%
+    storm        Medium    65.5 fps  p99 17.12 ms  render 67%
