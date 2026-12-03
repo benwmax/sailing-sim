@@ -1,0 +1,31 @@
+queued 16:17:37: after #878 round 3 (P878CDONE)
+(1) #856 12eb9afb7 on main c71a313bd start 18:21:42
+  built, warnings 0
+  SailingSim.Physics (exit 0): 102 passed, 0 failed, 102 total 18:59:33
+  SailingSim.Fleet (exit 0): 19 passed, 0 failed, 19 total 19:06:24
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 19:06:48
+  gate --scope boats --no-tests start 19:06:48
+  gate boats exit 0 19:12:16
+[gate] the Mac lock is held by its owner (lagoon 856 and soaks session 6e6e3d2b)
+[gate] gate-1203-1306: origin/main + claude/project-thread-ecoyil
+[gate 0 s] build
+[gate 34 s] package: Content changed, full recook
+[gate 207 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 326 s] bench done
+[gate 326 s] gate passed
+    beam8      High      55.9 fps  p99 20.71 ms  gpu 16.76 ms  render 100%
+    beat15     High      50.2 fps  p99 22.37 ms  gpu 18.98 ms  render 100%
+    marina     High      53.3 fps  p99 19.91 ms  gpu 17.54 ms  render 100%
+    helm-eye   High      55.3 fps  p99 19.26 ms  gpu 17.15 ms  render 100%
+    slip       High      46.4 fps  p99 23.13 ms  gpu 20.57 ms  render 100%
+    crew       High      46.2 fps  p99 23.55 ms  gpu 20.44 ms  render 100%
+  pushed Inputs/pr856/mac-12eb9afb7 (856954dbdc20a0c7be4c10002f91d1d226797db1)
+(2) 1 h soak, main ce4566af5 packaged, Lake J/22 demo, High full res, HUD on, start 19:16:00
+    run 3604 s, 206210 frames, 60 RSS samples
+    first 10 min: 58.3 fps, p99 19.33 ms
+    last 10 min:  56.2 fps, p99 20.02 ms
+    p99 drift: +1.947 ms/h (per-minute p99, 60 minutes)
+    RSS growth: +874.9 MB/h after 5 min; peak 10105 MB, first 9358 MB, last 10105 MB
+    worst frame 198.4 ms; frames over 33.3 ms after warm-up: 1
+    worst 5 frames (frame_ms, at t_s): 198.4 @ 3603.2014, 185.5 @ 0.1855, 103.6 @ 0.2890, 51.5 @ 0.3899, 49.4 @ 0.3384
+  soak done 20:17:08
