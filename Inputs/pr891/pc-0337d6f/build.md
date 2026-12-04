@@ -50,3 +50,24 @@ Lightning: strike at 61.941 s (2.0 km), flash
 Lightning: strike at 69.821 s (2.0 km), flash
 Lightning: strike at 82.709 s (0.5 km), flash
 ```
+
+## Cloud-glow sweep (`cloud-sweep.webp`, Dec 4 14:36-14:41 local)
+
+The same package and the same storm-lumen High view. Each tile is labelled with its parts, hold and mean luma.
+
+| FlashHold | FlashParts=7 | FlashParts=2 |
+|---|---|---|
+| 0.03 | 125.2 | 124.3 |
+| 0.06 | 147.3 | 147.4 |
+| 0.1 | 166.6 | 166.7 |
+| 0.15 | 182.0 | 182.1 |
+| 0.2 | 193.2 | 192.7 |
+
+**Baseline (`-SailingFlashHold=0`): 105.4.**
+
+- **Parts 7 and parts 2 give the same frame at every level** (within 0.5 luma). At these holds the parts setting doesn't change the held picture.
+- **Brightness climbs steadily with the hold:** about +20 luma at 0.03, +42 at 0.06, +61 at 0.1, +77 at 0.15 and +88 at 0.2.
+- **How it looks:**
+  - 0.03-0.06 lift the storm deck and sea a little and keep the scene's contrast.
+  - From 0.1 the sea and sky go pale grey-blue.
+  - At 0.2 the frame is mostly washed out.

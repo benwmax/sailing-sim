@@ -39,3 +39,23 @@ The setup is the same, re-shot on the same package with `-SailingCamPitch=-6 -Sa
 - **yaw 320:** from the starboard quarter. A small splash at the stem (right edge) in both, about the same.
 
 **A bow view needs a camera placed ahead of her:** `-SailingPhoto=<s> -SailingPhotoCam="<fwd m>,<right m>,<up m>,<yaw>,<pitch>"` (photo mode, e.g. `"8,-3,1.5,180,-5"`), or `-SailingCamWorld` with capture. I can do that if wanted.
+
+## Bow views at last (Dec 4 14:41-14:46 local)
+
+**Setup:** Chase capture with `-SailingCaptureBearing=-30`, a bearing off her bow; with TWA positive the lee side is port, so negative. That finally puts the camera ahead of her on the lee bow.
+- Capture mode has no distance or height control, so it isn't exactly the brief's 8 m out and 2 m up.
+- The telemetry gives speed and heel. Each pair is #889 on top and `-SailingClassicBowCrash` below, labelled with speed and heel at the frame (the bench's end, 12 s).
+
+| View | Args | STW kn (#889 / classic) | heel deg (#889 / classic) |
+|---|---|---|---|
+| `bow-speedwall.webp` | 20 kn, TWA 110 | 8.99 / 8.73 | -0.9 / -1.3 |
+| `bow-slam.webp` | 12 kn, 1.5 m swell, TWA 45 | 3.21 / 3.18 | 2.3 / 2.2 |
+| `bow-heel.webp` | 16 kn, TWA 50 | 5.14 / 5.16 | 11.5 / 11.7 |
+
+- **Speed wall at 9 kn:** a thin sheet of streaked spray runs back from her forefoot along the lee bow in #889. Classic shows a little less. The difference is small at this size.
+- **The slam and heel views missed their targets.** In 12 s she hadn't reached the briefed 6 kn or 15 deg: 3.2 kn and about 2 deg in the slam run, 11.5 deg in the heel run.
+  - The slam view shows no bow spray in either take.
+- **The 10 s slam recording** (`bow-slam-clip.webp`, `bow-slam-clip-classic.webp`: every 5th frame of 100, 0.1 s apart under a fixed step, each labelled with time, STW and heel):
+  - She goes 2.5-4.8 kn with 2-6 deg of heel, still accelerating from the start.
+  - No slam spray shows in any frame of either run.
+  - Catching a slam needs a longer warm-up (30-60 s, so she is up to 6 kn in the swell) or a stronger wind.
