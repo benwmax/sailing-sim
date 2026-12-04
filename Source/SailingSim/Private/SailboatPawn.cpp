@@ -3904,6 +3904,12 @@ void ASailboatPawn::UpdateSound(float DeltaSeconds)
 	P.HullSpeedRatio = float(T.BoatSpeed / (1.34 * std::sqrt(Boat.GetConfig().WaterlineLength / kFoot) * kKnot));
 	// Bow slamming: the boat pitching quickly while making way.
 	P.BowSlam = FMath::Clamp(float(FMath::Abs(Boat.GetState().AngularVelocity.Y)) * 3.f * FMath::Clamp(float(T.BoatSpeed) / 2.5f, 0.f, 1.f), 0.f, 1.f);
+	// The bow crash kit (docs/bow-crash/): the slap is heard when the wings fly (the hardest hull's slam pulse, a third of a
+	// second's decay), not only when she pitches fast.
+	if (const Sailing::FBowCrash* Strip = AWaterSurface::BowCrashOn() && Water ? Water->BowCrashFor(this) : nullptr)
+	{
+		P.BowSlam = FMath::Clamp(P.BowSlam + 0.6f * float(Strip->MaxSlamPulse()), 0.f, 1.f);
+	}
 	const float Dt = FMath::Max(DeltaSeconds, 1e-3f);
 	const float SheetRate = FMath::Clamp(float(-((Controls.MainSheet - PrevMainSheet) + (Controls.JibSheet - PrevJibSheet)) / Dt) * 2.f, -1.f, 1.f);
 	PrevMainSheet = Controls.MainSheet;

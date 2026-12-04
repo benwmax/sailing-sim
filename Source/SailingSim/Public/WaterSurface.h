@@ -7,6 +7,7 @@
 #include "WaveDetail.h"
 #include "HullClip.h"
 #include "CapsizeWater.h"
+#include "BowCrash.h"
 #include "ShoreWash.h"
 #include "WaterSurface.generated.h"
 
@@ -257,6 +258,13 @@ public:
 	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
 	 *  (M_BowWave's Breaking 0) doesn't break. */
 	static bool BowWave3On();
+	/** The bow crash kit's switch (docs/bow-crash/): sailing.BowCrash (default on, GBowCrash in BowCrashVisuals.cpp, the one
+	 *  line to turn it off for a release), off with -SailingClassicBowCrash. On, every hull has a contact strip: slams and
+	 *  slaps throw spray as wings along the flare, mark the wake grid (a ring and foam), jump the bow's curl, and every hull
+	 *  in the water gets the curl and the peel. Off, the one-point slam on the first hull as before. */
+	static bool BowCrashOn();
+	/** This boat's contact strip (BowCrashVisuals.cpp), or null when the kit is off or she is out of reach. */
+	const Sailing::FBowCrash* BowCrashFor(const AActor* Boat) const;
 	/** Capsize water's switch (docs/capsize-water/): the console's sailing.CapsizeWater (default on, GCapsizeWater in
 	 *  CapsizeWaterVisuals.cpp, the one line to turn it off for a release), off with -SailingClassicCapsizeWater. Off, a
 	 *  capsized boat makes no splash, rings, foam or streams of her own and the wake grid presses her hull by the heel
@@ -484,6 +492,7 @@ private:
 		uint8 Kind = 0;
 		float Seed = 0.f;
 		uint8 bCapsize = 0; // capsize water's: counted against its share of the pool, and a drop leaves a fleck of foam where it lands
+		uint8 bBowCrash = 0; // the bow crash kit's: counted against its share of the pool (kBowCrashPoolShare)
 	};
 	TArray<FDroplet> Droplets;
 	TMap<TWeakObjectPtr<AActor>, FVector> LastBow;
@@ -493,6 +502,13 @@ private:
 	TArray<FWakeGrid::FKick> PendingKicks;
 	bool bClipOffOver = false; // the player's boat is far over: no hull clip (UpdateHullClip)
 	void UpdateCapsizeWater(float DeltaSeconds);
+	// The bow crash kit (docs/bow-crash/, BowCrashVisuals.cpp): each boat's contact strip, updated before the wake grid's step
+	// (its blows go into it); UpdateSpray throws the wings from this frame's contacts.
+	TMap<TWeakObjectPtr<AActor>, Sailing::FBowCrash> BowCrashStrips;
+	// -SailingDebugBowCrash: the player's boat's contacts and the bow spray thrown, logged once a second.
+	struct FBowCrashStats { int32 Entries = 0; int32 Slaps = 0; int32 Emitted = 0; int32 Refused = 0; float MaxClosing = 0.f; float Seconds = 0.f; };
+	FBowCrashStats BowCrashStats;
+	void UpdateBowCrash(float DeltaSeconds);
 	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;

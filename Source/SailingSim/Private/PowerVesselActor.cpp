@@ -10,12 +10,22 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "SailingAudio.h"
+#include "Waves.h"
+#include "HAL/IConsoleManager.h"
 #include "Components/AudioComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 using namespace Sailing;
+
+namespace PowerVesselLocal
+{
+	// The release switch for vessel water Build 2 (docs/vessel-ride/). 0 here ships power vessels at height 0 with the scripted rock.
+	int32 GPowerVesselRide = 1;
+	FAutoConsoleVariableRef CVarPowerVesselRide(TEXT("sailing.PowerVesselRide"), GPowerVesselRide,
+		TEXT("Power vessels ride the waves (1 on, 0 off: height 0 and a scripted rock, as before)."));
+}
 
 namespace
 {
@@ -345,7 +355,30 @@ void APowerVesselActor::UpdateFrom(const FTrafficVessel& V, bool bDark, const FV
 	// Feedback #26: drawn back along her course to the world's render time (at most a step), as the water and the boats are.
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 	const double Lag = GM ? FMath::Clamp(GM->GetSimTime() - GM->GetRenderTime(), 0.0, 1.0 / 60.0) : 0.0;
-	SetActorLocationAndRotation(SailingFrame::ToWorld(GetWorld(), S.X - S.VX * Lag, S.Y - S.VY * Lag, 0.0), Rot);
+	// Vessel water Build 2 (docs/vessel-ride/): she rides the sea drawn under her, at the render time: height the mean of the
+	// waves at her bow, stern, beams and middle, pitch and roll their slopes, low-passed by her length (a powerboat follows
+	// the chop, a ship hardly moves). A third of the scripted rock stays, so she is never frozen on flat water.
+	static SailingArgs::FCachedFlag ClassicRideArg(TEXT("SailingClassicPowerVessels"));
+	const double DrawX = S.X - S.VX * Lag, DrawY = S.Y - S.VY * Lag;
+	if (GM && PowerVesselLocal::GPowerVesselRide != 0 && !ClassicRideArg.Get())
+	{
+		const FWaveField& Waves = GM->GetWaves();
+		const double RenderT = GM->GetRenderTime();
+		const float RideDt = LastRideTime < 0.f ? 0.f : FMath::Clamp(Time - LastRideTime, 0.f, 0.25f);
+		LastRideTime = Time;
+		Ride.Update(RideDt, DrawX, DrawY, S.Heading, V.Power.Type.Length, V.Power.Type.Beam,
+			[&Waves, RenderT](double X, double Y) { return Waves.Height(X, Y, RenderT); });
+		const double RockPitch = FMath::DegreesToRadians(0.33 * Motion * FMath::Sin(Time * 0.9f + S.Id));
+		const double RockRoll = FMath::DegreesToRadians(0.33 * Motion * 1.6f * FMath::Sin(Time * 0.7f + 2.f * S.Id));
+		const Quat Q = Quat::FromYawPitchRoll(S.Heading, Ride.PitchDown() + RockPitch, Ride.RollUp() + RockRoll);
+		SetActorLocationAndRotation(SailingFrame::ToWorld(GetWorld(), DrawX, DrawY, Ride.Heave()), FQuat(Q.X, Q.Y, Q.Z, Q.W));
+	}
+	else
+	{
+		Ride.Reset();
+		LastRideTime = -1.f;
+		SetActorLocationAndRotation(SailingFrame::ToWorld(GetWorld(), DrawX, DrawY, 0.0), Rot);
+	}
 	const FVector D = Observer - GetActorLocation();
 	const float Rel = SailingAngles::WrapDegrees(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X) - S.Heading));
 	const float Dist = float(D.Size()) / 100.f;

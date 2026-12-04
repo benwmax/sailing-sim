@@ -145,6 +145,9 @@ public:
 	 *  of the sheet) and W the crest's share there (0..1, faded at its ends); empty when no curl is drawn. UpdateSpray peels
 	 *  the bow's sheets from it. */
 	const TArray<FVector4>& GetBowLip() const { return BowLip; }
+	/** Each lip point's side of her (+1 starboard, -1 port), in GetBowLip()'s order: the bow crash kit draws a curl on every
+	 *  hull in the water, so a catamaran's second hull's lip lies all to one side of the first's bow. */
+	const TArray<float>& GetBowLipSide() const { return BowLipSide; }
 	/** Where she is drawn (map frame): her physics pose, or for the player's boat the pose between her last two steps at
 	 *  the world's render time (feedback #26). The water's hull clip follows this, not the physics, so the two agree. */
 	const Sailing::Vec3& GetDrawnOrigin() const { return DrawnOrigin; }
@@ -1008,6 +1011,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Drips;   // rain deck: falling drips (M_Spray quads)
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> BowWave;   // spray hull: the bow wave's curl (world space)
 	TArray<FVector4> BowLip;                                             // bow wave 2: its lip (GetBowLip)
+	TArray<float> BowLipSide;                                            // the bow crash kit: each lip point's side (GetBowLipSide)
 	FVector JibClewCm = FVector::ZeroVector;  // body frame, from the jib mesh
 	/** Feedback #25: the spinnaker's pole, corners and gear as last drawn (SpinnakerRigCm; bValid only while a poled spinnaker is up). */
 	FSpinnakerRig SpinRig;
