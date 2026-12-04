@@ -19,6 +19,13 @@ HUD modes are unchanged: Full shows everything; Minimal hides the minimap, tip a
 compass, drill panel and messages, and shows the sail trim panel's two telltale windows without words (UI Natural,
 docs/trim-panel/); Off keeps toasts, the captain's call and sound captions.
 
+## The compass tape's transparency (Bean, Dec 4 2026)
+
+Bean asked for the top-centre compass tape to be more transparent so it blends into the scene. The whole tape (ticks,
+numbers, their drop shadows, cardinals, the true wind mark, the heading caret and, in UI Helpful, the panel behind it) is
+drawn at `CompassTapeAlphaDefault` = 0.6 of its old strength (`SailHudImpl::CompassTapeAlpha` in `SailHud.cpp`). The
+heading number under the tape is unchanged. For stills, `-SailingCompassAlpha=<0..1>` overrides it (1 = the old look).
+
 ## The right column
 
 The minimap, the drill/race/navigation panels and the sail trim panel are one column from the top-right corner to the
