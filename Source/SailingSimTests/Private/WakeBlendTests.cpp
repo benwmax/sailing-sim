@@ -132,7 +132,7 @@ bool FWakeBlendClockTest::RunTest(const FString&)
 	// 30 fps with 30% jitter and the worker late every tenth frame, and 5-50 ms frames late every third, 50 seeds each.
 	// The wake never steps back.
 	{
-		int32 Backward = 0, Runs = 0;
+		int32 Backward = 0, JitterRuns = 0;
 		for (int32 Seed = 1; Seed <= 50; ++Seed)
 		{
 			FRandomStream Rng(Seed);
@@ -143,9 +143,9 @@ bool FWakeBlendClockTest::RunTest(const FString&)
 				B.Add(Rng.FRandRange(0.005f, 0.05f));
 			}
 			Backward += ReplayWake(A, false, 10).Backward + ReplayWake(B, false, 3).Backward;
-			Runs += 2;
+			JitterRuns += 2;
 		}
-		AddInfo(FString::Printf(TEXT("Jittery frames, late worker: %d backward steps over %d runs"), Backward, Runs));
+		AddInfo(FString::Printf(TEXT("Jittery frames, late worker: %d backward steps over %d runs"), Backward, JitterRuns));
 		TestEqual(TEXT("Jittery frames, late worker: the wake never steps back"), Backward, 0);
 	}
 	// Photo mode holds the world (no sim time): the wake stands still and starts again on pace.
