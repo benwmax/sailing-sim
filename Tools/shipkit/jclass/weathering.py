@@ -412,16 +412,17 @@ class W:
         n.inputs["W"].default_value = seed
         return n.outputs["Value"], n.outputs["Color"]
 
-    def ao(self, dist):
-        """0 deep in a crevice, 1 in the open."""
+    def ao(self, dist, samples=8):
+        """0 deep in a crevice, 1 in the open. More samples where a hard threshold follows (8 thresholded reads as a
+        speckle: the moth's alloy oxide, docs/moth-12)."""
         n = self.N.new("ShaderNodeAmbientOcclusion")
-        n.samples = 8
+        n.samples = samples
         n.only_local = True
         n.inputs["Distance"].default_value = dist
         return n.outputs["AO"]
 
-    def crevice(self, dist, lo=0.35, hi=0.9):
-        return self.m("SUBTRACT", 1.0, self.smooth(self.ao(dist), lo, hi))
+    def crevice(self, dist, lo=0.35, hi=0.9, samples=8):
+        return self.m("SUBTRACT", 1.0, self.smooth(self.ao(dist, samples), lo, hi))
 
     def edge(self, radius):
         """1 on a convex or concave edge (within about radius of it), 0 on a flat face."""

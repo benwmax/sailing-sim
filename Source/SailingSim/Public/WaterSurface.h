@@ -6,6 +6,8 @@
 #include "WakeGrid.h"
 #include "WaveDetail.h"
 #include "HullClip.h"
+#include "CapsizeWater.h"
+#include "ShoreWash.h"
 #include "WaterSurface.generated.h"
 
 struct FLakeData;
@@ -198,6 +200,14 @@ public:
 	static void BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
 		TArray<float>& OutDepth);
 	static constexpr float ShoreReachM = 3.25f;
+	/** docs/shore-wash/: the shore map as uploaded, four floats a cell: the depth (as BuildShoreDepth), the seconds a
+	 *  wave takes from there to the waterline, and the unit direction it travels (north, east), from
+	 *  Sailing::FShoreTravel. M_WaterV4 reads the depth from the first channel as before. */
+	static void BuildShoreField(const TArray<float>& Depth, int32 Res, float CellM, TArray<float>& OutPixels);
+	/** Waves at the shore (docs/shore-wash/): what the water and the banks' materials read (M_WaterV4's ShoreWash and
+	 *  MPC_World.ShoreWash, set by ASailingEnvironment): the wave clock in cycles, the period (s), the wave height (m)
+	 *  and on (0 on Low, with -SailingClassicWater and with -SailingClassicShore: the shore is then drawn as before). */
+	FLinearColor GetShoreWash() const { return ShoreWashNow; }
 	/** Game-thread time spent on the water each frame (the FFT blend and upload, the wake grid), summed: bench.json. */
 	static double WaterCpuSeconds;
 	/** W2: game-thread time spent on the two-level wind map (bench.json windmap_cpu_ms). */
@@ -221,6 +231,11 @@ public:
 	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
 	 *  (M_BowWave's Breaking 0) doesn't break. */
 	static bool BowWave3On();
+	/** Capsize water's switch (docs/capsize-water/): the console's sailing.CapsizeWater (default on, GCapsizeWater in
+	 *  CapsizeWaterVisuals.cpp, the one line to turn it off for a release), off with -SailingClassicCapsizeWater. Off, a
+	 *  capsized boat makes no splash, rings, foam or streams of her own and the wake grid presses her hull by the heel
+	 *  formula, as before. */
+	static bool CapsizeWaterOn();
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	float FarPlaneSizeMeters = 40000.f;
@@ -441,12 +456,20 @@ private:
 		float Age = 0.f, Life = 1.f, Size = 0.03f;
 		uint8 Kind = 0;
 		float Seed = 0.f;
+		uint8 bCapsize = 0; // capsize water's: counted against its share of the pool, and a drop leaves a fleck of foam where it lands
 	};
 	TArray<FDroplet> Droplets;
 	TMap<TWeakObjectPtr<AActor>, FVector> LastBow;
+	// Capsize water (docs/capsize-water/): each boat's contacts with the water (CapsizeWaterVisuals.cpp), and the blows and
+	// marks on the surface they make, handed to the wake grid's next step (UpdateWakeGrid).
+	TMap<TWeakObjectPtr<AActor>, Sailing::FCapsizeWater> CapsizeContacts;
+	TArray<FWakeGrid::FKick> PendingKicks;
+	bool bClipOffOver = false; // the player's boat is far over: no hull clip (UpdateHullClip)
+	void UpdateCapsizeWater(float DeltaSeconds);
+	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;
-	struct FShoreFrame { TArray<float> Depth; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; };
+	struct FShoreFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; }; // four floats a cell (BuildShoreField)
 	TFuture<FShoreFrame> PendingShore;
 	bool bShorePending = false;
 	bool bShoreValid = false;
@@ -501,6 +524,10 @@ private:
 	bool bRowFramesSet = false;
 	double RowFadeStart = -1e9;
 	double RowDrift = 0.0, LastRowRender = -1.0;
+	/** The shore's wave clock (FShoreWashDrive: stepped on the render clock in UpdateMaterial, from the sea at the boat). */
+	Sailing::FShoreWashDrive ShoreDrive;
+	double LastShoreRender = -1.0;
+	FLinearColor ShoreWashNow = FLinearColor(0.f, 2.f, 0.f, 0.f);
 	float RowFadeAt(double Now) const;
 	void UpdateWindLevel(FWindLevel& Level, bool bNear, double T);
 	/** W2: the trees read the far wind map: their materials (M_Tree*) on the terrain's instanced components are swapped

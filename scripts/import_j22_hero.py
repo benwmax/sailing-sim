@@ -86,8 +86,8 @@ c = lerp(c, NameColour.rgb, saturate(nameCover) * nameIn);
 // Chalk, as M_BoatSurface: the tops first, in 40 cm blotches (wear.BLOT), pale gelcoat toward chalk.
 float ox = max(dirtK, 0.3 * timeK) * gcAll * (0.55 + 0.45 * up);
 float2 blq = LP.xz / 40.0 + LP.yy / 55.0, blqi = floor(blq), blqf = smoothstep(0.0, 1.0, frac(blq));
-float bl00 = frac(sin(dot(blqi, float2(12.99, 78.23))) * 43758.5), bl10 = frac(sin(dot(blqi + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-float bl01 = frac(sin(dot(blqi + float2(0, 1), float2(12.99, 78.23))) * 43758.5), bl11 = frac(sin(dot(blqi + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+float bl00 = BHASH((blqi) + float2(12.99, 78.23)), bl10 = BHASH((blqi + float2(1, 0)) + float2(12.99, 78.23));
+float bl01 = BHASH((blqi + float2(0, 1)) + float2(12.99, 78.23)), bl11 = BHASH((blqi + float2(1, 1)) + float2(12.99, 78.23));
 ox = saturate(ox * (0.55 + 0.9 * lerp(lerp(bl00, bl10, blqf.x), lerp(bl01, bl11, blqf.x), blqf.y)));
 float lum = dot(c, float3(0.3, 0.59, 0.11));
 float3 chalk = lerp(lerp(float3(lum, lum, lum), float3(0.82, 0.80, 0.74), 0.5) * 1.02, c * 1.25 + lum * 0.35 + 0.01, saturate(1.0 - lum * 2.5));
@@ -103,8 +103,8 @@ for (int o = 0; o < 3; ++o)
     float2 q = (LP.xy + LP.zz * float2(0.6, -0.4)) / sc + o * 17.3;
     float2 qi = floor(q), qf = frac(q);
     qf = qf * qf * (3.0 - 2.0 * qf);
-    float a00 = frac(sin(dot(qi, float2(12.99, 78.23))) * 43758.5), a10 = frac(sin(dot(qi + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-    float a01 = frac(sin(dot(qi + float2(0, 1), float2(12.99, 78.23))) * 43758.5), a11 = frac(sin(dot(qi + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+    float a00 = BHASH((qi) + float2(12.99, 78.23)), a10 = BHASH((qi + float2(1, 0)) + float2(12.99, 78.23));
+    float a01 = BHASH((qi + float2(0, 1)) + float2(12.99, 78.23)), a11 = BHASH((qi + float2(1, 1)) + float2(12.99, 78.23));
     vn += amp * lerp(lerp(a00, a10, qf.x), lerp(a01, a11, qf.x), qf.y);
     amp *= 0.5;
     sc /= 4.1;
@@ -121,8 +121,8 @@ float nsK = X.r * up;
 c *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.975, 0.90), 0.5 * timeK * nsK);
 float2 sq = LP.xy / 1.5 + float2(11.0, 0.0), sqi = floor(sq), sqf = frac(sq);
 sqf = sqf * sqf * (3.0 - 2.0 * sqf);
-float sc00 = frac(sin(dot(sqi, float2(12.99, 78.23))) * 43758.5), sc10 = frac(sin(dot(sqi + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-float sc01 = frac(sin(dot(sqi + float2(0, 1), float2(12.99, 78.23))) * 43758.5), sc11 = frac(sin(dot(sqi + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+float sc00 = BHASH((sqi) + float2(12.99, 78.23)), sc10 = BHASH((sqi + float2(1, 0)) + float2(12.99, 78.23));
+float sc01 = BHASH((sqi + float2(0, 1)) + float2(12.99, 78.23)), sc11 = BHASH((sqi + float2(1, 1)) + float2(12.99, 78.23));
 float nsScuff = saturate((lerp(lerp(sc00, sc10, sqf.x), lerp(sc01, sc11, sqf.x), sqf.y) - 0.5) * 1.6 + 0.5);
 float nsBlot = saturate((vn - 0.60 + 0.22 * dirtK) * 3.0) * smoothstep(0.2, 0.6, dirtK) * (0.35 + 1.3 * nsScuff);
 const float3 nsDirt = float3(0.205, 0.198, 0.178);       // grey-tan lake dust and clay (Bean's foredeck photo)
@@ -147,7 +147,7 @@ float wlSlimeK = 0.85 * smoothstep(0.4, 0.95, wlD), wlDepth = 4.0 + 16.0 * smoot
 float3 wlX = float3(LP.x / 23.0, LP.x / 1.5, (LP.x + 0.3 * zcm) / 3.5);
 float3 wlI = floor(wlX), wlF = frac(wlX);
 wlF = wlF * wlF * (3.0 - 2.0 * wlF);
-float3 wlN = lerp(frac(sin(wlI * 12.99 + float3(0.0, 7.1, 14.2)) * 43758.5), frac(sin((wlI + 1.0) * 12.99 + float3(0.0, 7.1, 14.2)) * 43758.5), wlF);
+float3 wlN = lerp(float3(BHASH(float2((wlI * 12.99 + float3(0.0, 7.1, 14.2)).x, 1.0)), BHASH(float2((wlI * 12.99 + float3(0.0, 7.1, 14.2)).y, 2.0)), BHASH(float2((wlI * 12.99 + float3(0.0, 7.1, 14.2)).z, 3.0))), float3(BHASH(float2(((wlI + 1.0) * 12.99 + float3(0.0, 7.1, 14.2)).x, 1.0)), BHASH(float2(((wlI + 1.0) * 12.99 + float3(0.0, 7.1, 14.2)).y, 2.0)), BHASH(float2(((wlI + 1.0) * 12.99 + float3(0.0, 7.1, 14.2)).z, 3.0))), wlF);
 float wlTop = wlH + (0.25 + 0.08 * wlH) * (2.0 * (0.6 * wlN.x + 0.4 * wlN.y) - 1.0);
 float wlLine = smoothstep(-0.6, -0.1, zcm) * (1.0 - smoothstep(wlTop - 0.2 - 0.06 * wlH, wlTop, zcm));
 float wlU = saturate(zcm / max(wlTop, 0.1));
@@ -160,8 +160,8 @@ float wlBelow = wlFresh * (1.0 - smoothstep(-1.0, 0.0, zcm));
 float wlFilm = wlBelow * 0.45 * wlD * (0.6 + 0.4 * vn);
 c = lerp(c, float3(0.171, 0.187, 0.133), wlFilm);
 float2 wlQ = float2(LP.x / 14.0, zcm / 3.0), wlQi = floor(wlQ), wlQf = smoothstep(0.0, 1.0, frac(wlQ));
-float wlBlot = 0.65 * lerp(lerp(frac(sin(dot(wlQi, float2(12.99, 78.23))) * 43758.5), frac(sin(dot(wlQi + float2(1, 0), float2(12.99, 78.23))) * 43758.5), wlQf.x),
-                           lerp(frac(sin(dot(wlQi + float2(0, 1), float2(12.99, 78.23))) * 43758.5), frac(sin(dot(wlQi + float2(1, 1), float2(12.99, 78.23))) * 43758.5), wlQf.x), wlQf.y) + 0.35 * vn;
+float wlBlot = 0.65 * lerp(lerp(BHASH((wlQi) + float2(12.99, 78.23)), BHASH((wlQi + float2(1, 0)) + float2(12.99, 78.23)), wlQf.x),
+                           lerp(BHASH((wlQi + float2(0, 1)) + float2(12.99, 78.23)), BHASH((wlQi + float2(1, 1)) + float2(12.99, 78.23)), wlQf.x), wlQf.y) + 0.35 * vn;
 float wlDp = saturate(-zcm / wlDepth);
 float wlSlime = wlFresh * wlSlimeK * (1.0 - smoothstep(-0.5, 0.2, zcm)) * pow(1.0 - wlDp, 1.5) * smoothstep(0.3 + 0.25 * wlDp, 0.65, wlBlot);
 c = lerp(c, float3(0.073, 0.089, 0.025), wlSlime);
@@ -170,7 +170,7 @@ Rough = lerp(Rough, 0.8, wlCover);
 // Dock rash and fender marks, as M_BoatSurface: soft sparse smudges in the topsides' fender band, most of them in the
 // first year of use (timeK); care can't polish them out.
 float2 cs = float2(LP.x / 45.0, zcm / 16.0);
-float patchS = frac(sin(dot(floor(cs), float2(41.3, 17.7))) * 4375.5);
+float patchS = BHASH((floor(cs)) + float2(41.3, 17.7));
 float2 fs = frac(cs) - 0.5;
 float smudge = 1.0 - smoothstep(0.12, 0.45, length(fs * float2(1.0, 1.8)));
 float scuff = 0.7 * saturate(4.0 * timeK) * IsHull * gcAll * step(abs(nw.z), 0.6) * smoothstep(25.0, 40.0, zcm) * (1.0 - smoothstep(70.0, 95.0, zcm)) * step(0.82, patchS) * smudge;
@@ -179,7 +179,7 @@ float streak = 0.5 + 0.5 * sin(WP.x * 0.21 + sin(WP.x * 0.047) * 3.0);
 // (Clipping audit 2, as M_BoatSurface: at most 6 cm of ragged edge, half of it slow noise, softer as the band grows.)
 float wlx = WP.x / 110.0, wli = floor(wlx), wlf = frac(wlx);
 wlf = wlf * wlf * (3.0 - 2.0 * wlf);
-float wln = lerp(frac(sin(wli * 37.13) * 43758.5), frac(sin((wli + 1.0) * 37.13) * 43758.5), wlf);
+float wln = lerp(BHASH(float2(wli * 37.13, 7.0)), BHASH(float2((wli + 1.0) * 37.13, 7.0)), wlf);
 float wetLine = WaterZ + WetBand * 0.8 + min(WetBand * 0.4, 6.0) * (1.2 * streak + 0.8 * wln - 1.0);
 float wetEdge = 3.0 + 0.1 * WetBand;
 float wet = (1.0 - smoothstep(wetLine - wetEdge, wetLine + wetEdge, WP.z)) * (1.0 - up);
@@ -189,12 +189,12 @@ float wetAll = saturate(max(wet, saturate(DeckWet) * up * 0.8));
 float below = wetLine - WP.z;
 float2 bq = float2(WP.x + WP.y, WP.z) / 0.9;
 float2 bf = frac(bq) - 0.5;
-float bh = frac(sin(dot(floor(bq), float2(17.31, 91.7))) * 43758.5), br = 0.18 + 0.2 * frac(bh * 7.13);
+float bh = BHASH((floor(bq)) + float2(17.31, 91.7)), br = 0.18 + 0.2 * frac(bh * 7.13);
 float beadAt = (1.0 - smoothstep(br - 0.06, br, length(bf))) * step(0.4, bh);
 float spatter = saturate(SprayWet) * (1.0 - smoothstep(0.0, 30.0 + 40.0 * saturate(SprayWet), -below)) * step(below, 0.0);
 float bead = beadAt * (1.0 - up) * max(wet * (1.0 - smoothstep(0.0, 8.0, below)), spatter * step(0.8, bh));
 float dlane = (WP.x + WP.y * 0.7) / 1.6;
-float dh = frac(sin(floor(dlane) * 37.7) * 4375.5);
+float dh = BHASH(float2(floor(dlane) * 37.7, 7.0));
 float drip = wet * step(0.7, dh) * (1.0 - smoothstep(0.04, 0.14, abs(frac(dlane) - 0.5))) * (1.0 - smoothstep(3.0, 3.0 + 14.0 * frac(dh * 3.7), below));
 c *= 1.0 - 0.20 * wet - 0.10 * drip;
 wetAll = saturate(max(wetAll, max(bead, drip)));
@@ -206,8 +206,8 @@ Rough = lerp(Rough, lerp(0.06, Rough, 0.25 + 0.4 * X.r), wetAll);
 float2 pq = WP.xy / 37.0;
 float2 pci = floor(pq), pf = frac(pq);
 pf = pf * pf * (3.0 - 2.0 * pf);
-float p00 = frac(sin(dot(pci, float2(12.99, 78.23))) * 43758.5), p10 = frac(sin(dot(pci + float2(1, 0), float2(12.99, 78.23))) * 43758.5);
-float p01 = frac(sin(dot(pci + float2(0, 1), float2(12.99, 78.23))) * 43758.5), p11 = frac(sin(dot(pci + float2(1, 1), float2(12.99, 78.23))) * 43758.5);
+float p00 = BHASH((pci) + float2(12.99, 78.23)), p10 = BHASH((pci + float2(1, 0)) + float2(12.99, 78.23));
+float p01 = BHASH((pci + float2(0, 1)) + float2(12.99, 78.23)), p11 = BHASH((pci + float2(1, 1)) + float2(12.99, 78.23));
 float pn = lerp(lerp(p00, p10, pf.x), lerp(p01, p11, pf.x), pf.y);
 float level = saturate((nw.z - 0.92) * 12.5);
 float pudK = level * (1.0 - smoothstep(Puddle * 0.62 - 0.04, Puddle * 0.62 + 0.02, pn)) * step(0.02, Puddle);
@@ -222,14 +222,14 @@ float rring = 0.0f, rbead = 0.0f;
     // cockpit.) The ring bends the normal outward, which is what shows on a puddle: the reflection wobbles.
     float2 rc = WP.xy / 14.0;
     float2 rcf = frac(rc) - 0.5;
-    float rh = frac(sin(dot(floor(rc), float2(41.7, 19.3))) * 43758.5);
+    float rh = BHASH((floor(rc)) + float2(41.7, 19.3));
     float rph = frac(Time * (1.1 + 0.5 * rh) + rh * 7.0);
     float2 rto = rcf - (float2(frac(rh * 13.1), frac(rh * 5.7)) * 0.5 - 0.25);
     float rdist = length(rto) * 14.0;
     rring = exp(-pow((rdist - rph * 5.0) / 0.6, 2.0)) * (1.0 - rph) * rfade * max(pudK, 0.5 * saturate(DeckWet) * up);
     NormalOut = normalize(NormalOut + float3(rto / max(length(rto), 1e-3) * rring * 1.2, 0.0));
     float2 rbf = frac(WP.xy / 0.8) - 0.5;
-    float rbh = frac(sin(dot(floor(WP.xy / 0.8), float2(23.17, 61.3))) * 43758.5);
+    float rbh = BHASH((floor(WP.xy / 0.8)) + float2(23.17, 61.3));
     rbead = (1.0 - smoothstep(0.14 + 0.16 * rbh, 0.2 + 0.16 * rbh, length(rbf))) * step(0.5, rbh) * rfade * (1.0 - pudK) * level * gcAll;
 }
 c *= (1.0 - 0.3 * pudK) * (1.0 + 0.6 * rring);
@@ -455,7 +455,7 @@ def hero_material(defaults):
     # wired into an unused pin, is what makes the material include it.
     extra["GDF"] = (node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -900, 2800), "")
     c = node(mat, unreal.MaterialExpressionCustom, -500, 400)
-    c.set_editor_property("code", DETAIL_CODE)
+    c.set_editor_property("code", boat_hash_hlsl() + DETAIL_CODE)
     c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     pins = ["Base", "R", "N", "X", "Depth", "NSN", "NSM", "GCN", "GCM", "TKN", "TKM"] + list(extra)
     ins = []
@@ -511,6 +511,14 @@ Rough = rough;
 Op = lerp(Opacity, 0.97, acHaze);
 return col;
 """
+
+
+def boat_hash_hlsl():
+    """make_materials.py's BOAT_HASH_HLSL (docs/water-sinehash): the exact integer cell hash the boat surfaces share."""
+    import ast
+    tree = ast.parse(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_materials.py")).read())
+    return next(ast.literal_eval(n.value) for n in tree.body
+                if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "BOAT_HASH_HLSL")
 
 
 def acrylic_wear():

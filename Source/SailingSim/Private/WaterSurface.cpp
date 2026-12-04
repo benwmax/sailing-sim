@@ -2,6 +2,7 @@
 #include "GreenWater.h"
 #include "SailingFrame.h"
 #include "SeaState.h"
+#include "ShoreWash.h"
 #include "BenchRunner.h"
 #include "PerfScopes.h"
 #include "Ocean.h"
@@ -945,6 +946,8 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		// Photo mode holds the world (ASailingGameMode::SetWorldHeld): the wake and the spray stop where they are.
 		const ASailingGameMode* HeldGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 		const float SimDt = HeldGM && HeldGM->IsWorldHeld() ? 0.f : DeltaSeconds;
+		// docs/capsize-water/: a capsizing boat's contacts first, so this frame's blows go into the wake grid's next step.
+		UpdateCapsizeWater(SimDt);
 		UpdateWakeGrid(SimDt);
 		UpdateShoreMap();
 		// docs/spray-backlit/: -SailingNoSpray draws no spray at all, to tell what on the water is spray in a still.
@@ -1407,7 +1410,18 @@ void AWaterSurface::UpdateHullClip()
 		// shape is only for the V7 clip.
 		// -SailingNoHullClip: the sea drawn through every hull (compare what the clip hides, with -SailingHideBoat).
 		static SailingArgs::FCachedFlag NoClipArg(TEXT("SailingNoHullClip"));
-		Set(TEXT("HullClipA"), O.X, O.Y, O.Z, NoClipArg.Get() ? 0.0 : 1.0);
+		// docs/capsize-water/: far over, the clip comes off. FHullClipMap::Drop drops any water point inside her plan, over the
+		// sheer too (upright that is the water over a buried lee deck); lying on her side, the sea beside her deck is inside
+		// her plan, and the clip dug a trench there down to its cap (the dark pit beside a knocked-down Sunfish in the PC's
+		// stills, classic too). A boat that far over has her cockpit flooded anyway. Off past 60 deg of tilt, on again
+		// under 50 (no flicker at the edge).
+		if (CapsizeWaterOn())
+		{
+			const double TiltDeg = Q.Tilt() / kDegToRad;
+			bClipOffOver = bClipOffOver ? TiltDeg > 50.0 : TiltDeg > 60.0;
+		}
+		else bClipOffOver = false;
+		Set(TEXT("HullClipA"), O.X, O.Y, O.Z, NoClipArg.Get() || bClipOffOver ? 0.0 : 1.0);
 		Set(TEXT("HullClipB"), Ax.X, Ax.Y, Ax.Z, S.SheerZ);
 		Set(TEXT("HullClipC"), Ay.X, Ay.Y, Ay.Z, S.SheerRise);
 		Set(TEXT("HullClipD"), Az.X, Az.Y, Az.Z, S.SheerRiseFromX);
@@ -1496,6 +1510,11 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		if (FVector2D::Distance(FVector2D(O.X, O.Y), BoatPos) > Reach) continue;
 		const FBoatTelemetry& Tm = M.GetTelemetry();
 		const double Surface = Waves ? Waves->Height(O.X, O.Y, T) : 0.0;
+		// docs/capsize-water/: far over or turned turtle, her draft comes from her whole attitude (the heel formula holds
+		// only near upright, and turned turtle the heel reads near 0).
+		const Quat& Q = M.GetState().Orientation;
+		const bool bAttitude = CapsizeWaterOn() && Q.Tilt() > 40.0 * kDegToRad;
+		const Vec3 Ax = Q.Rotate(Vec3(1.0, 0.0, 0.0)), Ay = Q.Rotate(Vec3(0.0, 1.0, 0.0)), Az = Q.Rotate(Vec3(0.0, 0.0, 1.0));
 		for (const FHullShape& S : M.GetConfig().Hulls)
 		{
 			FWakeGrid::FHull H;
@@ -1505,6 +1524,10 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 			H.Sink = float(Surface - O.Z);
 			H.CanoeDepth = float(M.HullDepth());
 			H.Speed = float(Tm.SpeedThroughWater);
+			H.bAttitude = bAttitude;
+			H.AxisX = FVector3f(float(Ax.X), float(Ax.Y), float(Ax.Z));
+			H.AxisY = FVector3f(float(Ay.X), float(Ay.Y), float(Ay.Z));
+			H.AxisZ = FVector3f(float(Az.X), float(Az.Y), float(Az.Z));
 			Shapes->Add(S);
 			Hulls.Add(H);
 		}
@@ -1542,10 +1565,13 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 	const FVector2D Centre = BoatPos;
 	const float Dt = WakeDtPending;
 	WakeDtPending = 0.f;
-	PendingWake = Async(EAsyncExecution::ThreadPool, [Grid, Shapes, Hulls, Centre, Dt]()
+	// docs/capsize-water/: the blows and marks since the last step (UpdateCapsizeWater, the splash's drops landing).
+	TArray<FWakeGrid::FKick> Kicks = MoveTemp(PendingKicks);
+	PendingKicks.Reset();
+	PendingWake = Async(EAsyncExecution::ThreadPool, [Grid, Shapes, Hulls, Centre, Dt, Kicks]()
 	{
 		Grid->Follow(Centre);
-		Grid->Step(Dt, Hulls);
+		Grid->Step(Dt, Hulls, Kicks);
 		FWakeFrame Out;
 		Out.N = Grid->Size();
 		Out.Cell = Grid->CellSize();
@@ -1646,6 +1672,22 @@ void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeT
 	}
 }
 
+void AWaterSurface::BuildShoreField(const TArray<float>& Depth, int32 Res, float CellM, TArray<float>& OutPixels)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_ShoreField);
+	const std::vector<float> D(Depth.GetData(), Depth.GetData() + Depth.Num());
+	std::vector<float> Time, DirRow, DirCol;
+	Sailing::FShoreTravel::Build(D, Res, CellM, Time, DirRow, DirCol);
+	OutPixels.SetNumUninitialized(Res * Res * 4);
+	for (int32 I = 0; I < Res * Res; ++I)
+	{
+		OutPixels[4 * I] = Depth[I];
+		OutPixels[4 * I + 1] = Time[I];
+		OutPixels[4 * I + 2] = DirRow[I];
+		OutPixels[4 * I + 3] = DirCol[I];
+	}
+}
+
 void AWaterSurface::UpdateShoreMap()
 {
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -1655,8 +1697,10 @@ void AWaterSurface::UpdateShoreMap()
 		if (!PendingShore.IsReady()) return;
 		const FShoreFrame Done = PendingShore.Get();
 		bShorePending = false;
-		if (!ShoreMap) ShoreMap = MakeFloatMap(kShoreRes, kShoreRes, PF_R32_FLOAT, false);
-		UploadFloats(ShoreMap, Done.Depth, kShoreRes, kShoreRes, 1);
+		// docs/shore-wash/: four floats a cell (depth, seconds to the waterline, the way the wave travels); 4 MB, uploaded
+		// only when the map is rebuilt.
+		if (!ShoreMap) ShoreMap = MakeFloatMap(kShoreRes, kShoreRes, PF_A32B32G32R32F, false);
+		UploadFloats(ShoreMap, Done.Pixels, kShoreRes, kShoreRes, 4);
 		WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
 		WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), kShoreRes * kShoreCellM, 1.f));
 		bShoreValid = true;
@@ -1682,7 +1726,9 @@ void AWaterSurface::UpdateShoreMap()
 		FShoreFrame Out;
 		Out.Origin = Origin;
 		Out.Level = Level;
-		BuildShoreDepth(*Lake, Terrain, Origin, kShoreRes, kShoreCellM, Out.Depth);
+		TArray<float> Depth;
+		BuildShoreDepth(*Lake, Terrain, Origin, kShoreRes, kShoreCellM, Depth);
+		BuildShoreField(Depth, kShoreRes, kShoreCellM, Out.Pixels);
 		return Out;
 	});
 	bShorePending = true;
@@ -2334,7 +2380,10 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		D.V += ((bMist ? G * 0.05f : G) + (WindAt2m - D.V) * (bMist ? 2.5f : 1.2f)) * Dt;
 		D.P += D.V * Dt;
 		D.Age += Dt;
-		if (D.Age > D.Life || (!bMist && D.P.Z < Waves->Height(D.P.X, D.P.Y, T) - 0.05) || (D.Age > 0.15f && InsideABoat(D.P))) Droplets.RemoveAtSwap(I);
+		const bool bLanded = !bMist && D.P.Z < Waves->Height(D.P.X, D.P.Y, T) - 0.05;
+		// docs/capsize-water/: a capsize splash's drop falling back leaves a fleck of foam and a tiny ring where it lands.
+		if (bLanded && D.bCapsize && D.Kind == uint8(ESprayKind::Drops) && SprayRng.FRand() < 0.3f) AddKick({ FVector2D(D.P.X, D.P.Y), 0.15f, 0.02f, 0.35f, 0.f });
+		if (D.Age > D.Life || bLanded || (D.Age > 0.15f && InsideABoat(D.P))) Droplets.RemoveAtSwap(I);
 	}
 	// Draw: each a quad facing the camera, stretched along its motion across the view (the blur of a 1/60 s exposure),
 	// fading with age and as it falls back (SprayQuadFor). Past 25 m the droplets read as mist (no grain, wider, and fainter
@@ -2656,6 +2705,22 @@ void AWaterSurface::UpdateMaterial()
 		const float Strength = StormWaterNow();
 		const float Hs = float(FMath::Max(LongSignificantHeightAt(*Waves, GustCenter.X, GustCenter.Y), 0.1));
 		WaterMaterial->SetVectorParameterValue(TEXT("StormWater"), FLinearColor(Strength, Hs, 0.f, 0.f));
+	}
+	{
+		// Waves at the shore (docs/shore-wash/): one wave clock for M_WaterV4's wave train and foam at the bank and for the
+		// banks' own sheet of water (M_Ground and M_ShoreEdge read it from MPC_World: ASailingEnvironment). It runs on the
+		// render clock (so it stops with the world: photo mode), at the period and height of the sea at the boat.
+		// -SailingClassicShore draws the shore as before (the pulsing foam line, the fixed wet band).
+		const double Dt = LastShoreRender < 0.0 ? 0.0 : FMath::Clamp(RenderNow - LastShoreRender, 0.0, 0.5);
+		LastShoreRender = RenderNow;
+		ShoreDrive.Advance(Dt, Waves->SignificantHeightAt(GustCenter.X, GustCenter.Y), Waves->MeanPeriod());
+		static SailingArgs::FCachedFlag ClassicShoreArg(TEXT("SailingClassicShore"));
+		ShoreWashNow = FLinearColor(float(ShoreDrive.Clock), float(ShoreDrive.Period), float(ShoreDrive.Height), (bV4 && !ClassicShoreArg.Get()) ? 1.f : 0.f);
+		WaterMaterial->SetVectorParameterValue(TEXT("ShoreWash"), ShoreWashNow);
+		static SailingArgs::FCachedFlag DebugShoreArg(TEXT("SailingDebugShore"));
+		static int32 ShoreLogged = 0;
+		if (DebugShoreArg.Get() && (++ShoreLogged % 120) == 0)
+			SAIL_LOG(Display, TEXT("Shore wash: clock %.2f cycles, period %.2f s, height %.3f m, on %.0f"), ShoreWashNow.R, ShoreWashNow.G, ShoreWashNow.B, ShoreWashNow.A);
 	}
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{

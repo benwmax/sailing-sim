@@ -29,6 +29,11 @@ def load(name):
     check(d.get("schema_version") == 1, f"{name}: schema_version must be 1")
     return d
 
+HEAD_WORDS, DO_WORDS = 6, 14
+def words(text):
+    """Words as the player reads them: a key token is one."""
+    return len(re.sub(r"\{key:[^}]*\}", "K", text).split())
+
 def tokens(text, where):
     for t in re.findall(r"\{key:([^}]*)\}", text):
         check(t in KEYS, f"{where}: unknown key token {{key:{t}}}")
@@ -98,9 +103,14 @@ for x in t["tips"]:
     check(isinstance(x["cooldown_s"], (int, float)) and x["cooldown_s"] >= 0, f"tip {x['id']}: bad cooldown")
     check(len(x["text"]) <= 240, f"tip {x['id']}: text over 240 characters ({len(x['text'])})")
     tokens(x["text"], f"tip {x['id']}")
+    # HUD coaching (docs/hud-coaching/): the card on the water shows head and do; text is the why, on request.
+    check(x.get("head") and x.get("do"), f"tip {x['id']}: needs head and do")
+    check(words(x.get("head", "")) <= HEAD_WORDS, f"tip {x['id']}: head over {HEAD_WORDS} words")
+    check(words(x.get("do", "")) <= DO_WORDS, f"tip {x['id']}: do over {DO_WORDS} words")
+    tokens(x.get("head", "") + " " + x.get("do", ""), f"tip {x['id']} head/do")
     check(x.get("class", "keelboat") in CLASSES, f"tip {x['id']}: bad class {x.get('class')}")
     if "class" not in x and any(dr in DINGHY_DRILLS or dr == "Any" for dr in x["drills"]):
-        hit = KEELBOAT_WORDS.search(x["text"].replace("Crew overboard", ""))
+        hit = KEELBOAT_WORDS.search(" ".join([x["text"], x.get("head", ""), x.get("do", "")]).replace("Crew overboard", ""))
         check(not hit, f"tip {x['id']}: shown on a dinghy but says '{hit.group(0) if hit else ''}' (tag it keelboat and add a dinghy twin)")
 unused = set(events) - {x["event"] for x in t["tips"]}
 check(not unused, f"learning-tips: events with no tip: {sorted(unused)}")

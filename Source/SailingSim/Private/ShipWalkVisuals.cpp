@@ -184,6 +184,15 @@ void ASailboatPawn::PlaceWalkerAtHelm()
 				if (F.Kind == Sailing::EShipFrameKind::Wheel) { X = Sailing::FWalkMap::HelmStandX(Helm->X, F.Origin.X); break; }
 			}
 		}
+		// A square-rigger's wheel view stands beside the wheel, to weather, where her deck and sails show past it (Bean, Nov 30
+		// 2026: from behind the hub the spokes filled half the view). -SailingWheelEyeBehind keeps the spot behind it.
+		static SailingArgs::FCachedFlag WheelBehindArg(TEXT("SailingWheelEyeBehind"));
+		if (Boat.GetConfig().HasSquareRig() && !WheelBehindArg.Get())
+		{
+			const double Side = Boat.GetState().WindwardSide >= 0.0 ? 1.0 : -1.0;
+			for (const double Off : { 1.15, 1.0, 0.9 })
+				if (Walker.Reset(WalkMap, Helm->Deck, X, Helm->Y + Side * Off, Helm->YawDeg)) return;
+		}
 		if (X != Helm->X && Walker.Reset(WalkMap, Helm->Deck, X, Helm->Y, Helm->YawDeg)) return;
 		if (Walker.Reset(WalkMap, Helm->Deck, Helm->X, Helm->Y, Helm->YawDeg)) return;
 	}

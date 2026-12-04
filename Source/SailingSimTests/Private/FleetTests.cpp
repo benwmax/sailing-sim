@@ -232,6 +232,7 @@ bool FSailingFleetConfigsTest::RunTest(const FString& Parameters)
 		{ EBoatType::Corsair880, "Corsair 880", 40.0, 10.0, 0.0, 15.0 }, { EBoatType::Lagoon42, "Lagoon 42", 35.0, 4.0, 0.0, 12.0 },
 		{ EBoatType::Maxi, "Maxi 100", 25.0, 18.0, 0.0, 9.0 }, { EBoatType::Bluebonnet, "Bluebonnet", 25.0, 22.0, 0.0, 4.0 },
 		{ EBoatType::Commonwealth, "Commonwealth", 25.0, 12.0, 0.0, 0.0 },
+		{ EBoatType::Moth, "Lacewing 11", 50.0, 8.0, 6.0, 3.0 }, // docs/moth-physics/: in the physics, no model yet
 	};
 	TSet<FString> Names;
 	for (const FWant& W : Want)

@@ -92,7 +92,7 @@ namespace Sailing
 		double GetHeldEase() const { return bEaseHeld ? HeldEase : -1.0; }
 		static constexpr double EaseHoldReleaseDeg = 15.0;
 
-		void Reset() { bEaseHeld = false; CrewTack = 0; MainEase = 0.0; SpinEase = 0.0; FeltWind = 0.0; SetUpWind = 0.0; bSensed = false; MainHand = TravelerHand = JibHand = FHand(); bMainSeen = bJibSeen = false; }
+		void Reset() { bEaseHeld = false; CrewTack = 0; MainEase = 0.0; SpinEase = 0.0; FeltWind = 0.0; SetUpWind = 0.0; bSensed = false; MainHand = TravelerHand = JibHand = FHand(); bMainSeen = bJibSeen = false; bFoilHikeSet = false; FoilHike = 0.0; }
 
 	private:
 		double MainEase = 0.0; // rad, extra ease from heel feedback
@@ -118,6 +118,9 @@ namespace Sailing
 		// Feedback #23: the player's own ease, kept (PlayerEasedMain).
 		bool bEaseHeld = false;
 		double HeldEase = 0.0, HeldEaseAwaDeg = 0.0;
+		// docs/moth-physics/: a foiler's sailor balances her with their body (no hull to lean on once she flies).
+		bool bFoilHikeSet = false;
+		double FoilHike = 0.0;
 		int HeldEaseSide = 0;
 		/** One hand on a control: a move at the control's rate past the dead band, a creep below it. */
 		double Work(FHand& Hand, double Now, double Target, double DegPerUnit, double RateOut, double RateIn, double Dt) const;
@@ -179,6 +182,14 @@ namespace Sailing
 		/** Degrees more margin per unit of her speed over the true wind's past 0.25 (to 0.6). */
 		double RunMarginPerSpeedShare = 60.0;
 		double RunBearAwayMax = 0.08;
+
+		/**
+		 * docs/moth-physics/: a foiler's helm steers her under the rig, as a cyclist steers under a fall: heeling to leeward
+		 * past the heel the sailor flies her at, bear away; to windward, head up. Tiller per radian of that heel error, and
+		 * the roll rate's lead (s). Off the foils the hull carries her and this fades out.
+		 */
+		double FoilSteerGain = 1.5;
+		double FoilSteerLead = 0.3;
 
 		double Update(const FBoatModel& Boat) const;
 		/** The margin from dead downwind (deg) the run guard keeps at a point, for the wind given (ByTheLeeMarginDeg without). */

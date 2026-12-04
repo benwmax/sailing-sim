@@ -1089,6 +1089,21 @@ double CrewShipDeckZ(const Sailing::FBoatConfig& C, double X)
 	return C.Hulls[0].SheerHeight(X) - CrewShipBulwarkM;
 }
 
+double CrewWingZ(const Sailing::FBoatConfig& C, double X, double Y)
+{
+	if (C.Type != Sailing::EBoatType::Moth || C.Hulls.empty()) return -1e9;
+	const Sailing::FHullShape& H = C.Hulls[0];
+	// wings_moth.json: the bars meet the deck edge at x 0.58 (front) and -1.5 (rear); the outer rail runs 0.22 to -1.38.
+	const double Root = H.DeckHalfBeam(FMath::Clamp(X, H.SternX, H.BowX)), Tip = 0.5 * C.Beam;
+	const double Ay = FMath::Abs(Y);
+	if (Ay < Root || Ay > Tip) return -1e9;
+	const double T = (Ay - Root) / FMath::Max(Tip - Root, 0.1);
+	const double Front = FMath::Lerp(0.58, 0.22, T), Rear = FMath::Lerp(-1.5, -1.38, T);
+	if (X < Rear || X > Front) return -1e9;
+	// Rising 14 deg from the deck edge, the mesh sagging 1.2 cm between the bars.
+	return H.SheerHeight(FMath::Clamp(X, -1.5, 0.58)) + (Ay - Root) * FMath::Tan(FMath::DegreesToRadians(14.0)) - 0.012;
+}
+
 double CrewFloorZ(const Sailing::FBoatConfig& C, double X, double Y, bool bTravelerBridge)
 {
 	// A square-rigged ship: her spar deck, inside the bulwarks (docs/ship-rig/).
@@ -1119,6 +1134,8 @@ double CrewFloorZ(const Sailing::FBoatConfig& C, double X, double Y, bool bTrave
 		// (The deck's crown too: the Hobie's and the maxi's feet were planted on the sheer, inside it.)
 		return H.SheerHeight(X) + CrewPoseDetail::DeckCrownAbove(C.Type, H, X, H.DeckHalfBeam(X), Yh);
 	}
+	const double Wing = CrewWingZ(C, X, Y);
+	if (Wing > -1e8) return Wing;
 	return CrewBetweenHullsZ(C, X, Y);
 }
 
@@ -1175,6 +1192,8 @@ double CrewSeatSurfaceZ(const Sailing::FBoatConfig& C, double X, double Y)
 		if (K == 0 && bWell && InWell(C, W, X, Yh, Floor)) return H.SheerHeight(X);
 		return H.SheerHeight(X) + CrewPoseDetail::DeckCrownAbove(C.Type, H, X, Half, Yh);
 	}
+	const double Wing = CrewWingZ(C, X, Y);
+	if (Wing > -1e8) return Wing;
 	const double Between = CrewBetweenHullsZ(C, X, Y);
 	if (Between > -1e8) return Between;
 	// Out over the water (on the wire) or past the nets: the deck of the hull nearest the sailor's side.

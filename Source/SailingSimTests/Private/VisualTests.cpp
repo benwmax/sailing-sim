@@ -1317,7 +1317,9 @@ bool FVisualCrewFeetTest::RunTest(const FString& Parameters)
 									AddError(What + TEXT(" is inside the boat"));
 								}
 								const FHullShape& Near = Cfg.Hulls[0];
-								if (bInPlan && !Cfg.bMultihull && (FMath::Abs(At.Y) > Near.DeckHalfBeam(At.X) || At.X < Near.SternX))
+								// (The moth's plan is her hull and her hiking wings: docs/moth-physics/.)
+								if (bInPlan && !Cfg.bMultihull && (FMath::Abs(At.Y) > Near.DeckHalfBeam(At.X) || At.X < Near.SternX)
+									&& CrewWingZ(Cfg, At.X, At.Y) < -1e8)
 								{
 									AddError(What + TEXT(" is outside the hull plan"));
 								}

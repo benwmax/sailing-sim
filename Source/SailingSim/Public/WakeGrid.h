@@ -29,6 +29,24 @@ public:
 		const Sailing::FHullShape* Shape = nullptr;
 		float CanoeDepth = 0.2f;
 		float Speed = 0.f;      // m/s through the water
+		/** Capsize water (docs/capsize-water/): her body axes in the map frame, for a hull lying far over or turned turtle.
+		 *  With them her draft at a cell is found from her whole attitude (DisplacedDepth): the heel formula holds only
+		 *  for a hull near upright, and turned turtle the heel reads near 0. Off (false) below 40 deg of tilt. */
+		bool bAttitude = false;
+		FVector3f AxisX = FVector3f(1.f, 0.f, 0.f), AxisY = FVector3f(0.f, 1.f, 0.f), AxisZ = FVector3f(0.f, 0.f, 1.f);
+	};
+
+	/** Capsize water (docs/capsize-water/): a blow on the surface (a sail or mast slapping down, a hull landing, a spray drop
+	 *  falling back) or a mark on it. Down pushes the water down (m/s, at its centre, a Gaussian of Radius m): the solver
+	 *  carries it off as a ring of waves. Foam (0..1) marks the water white there, Calm (0..1) the smooth, ripple-damped
+	 *  water under a sail lying on it (the slick channel). */
+	struct FKick
+	{
+		FVector2D At = FVector2D::ZeroVector;
+		float Radius = 0.3f;
+		float Down = 0.f;
+		float Foam = 0.f;
+		float Calm = 0.f;
 	};
 
 	void Init(int32 InN, float InCell);
@@ -41,8 +59,14 @@ public:
 	bool IsValid() const { return N > 0; }
 	/** Keeps the grid around a point (shifts by whole cells when it drifts more than a quarter of the grid off centre). */
 	void Follow(const FVector2D& Point);
-	/** Advances at a fixed 30 Hz, forced by the hulls. */
-	void Step(float DeltaSeconds, const TArray<FHull>& Hulls);
+	/** Advances at a fixed 30 Hz, forced by the hulls (and this frame's kicks, applied once before the steps). */
+	void Step(float DeltaSeconds, const TArray<FHull>& Hulls, const TArray<FKick>& Kicks = TArray<FKick>());
+	/** Applies kicks to the surface now (Step does it for its own). */
+	void ApplyKicks(const TArray<FKick>& Kicks);
+	/** Her draft (m) at a map point, as the step presses it. For the tests. */
+	float DraftAt(const FHull& Hull, const FVector2D& Point) const { return DisplacedDepth(Hull, Point); }
+	/** The foam (0..1) at a map point (0 outside). For the tests. */
+	float FoamAt(const FVector2D& Point) const;
 
 	int32 Size() const { return N; }
 	float CellSize() const { return Cell; }
@@ -72,6 +96,7 @@ public:
 private:
 	void StepOnce(float Dt, const TArray<FHull>& Hulls);
 	float DisplacedDepth(const FHull& Hull, const FVector2D& Point) const;
+	float DisplacedDepthAttitude(const FHull& Hull, const FVector2D& Point) const;
 	float SideRatio(const FHull& Hull, const FVector2D& Point) const;
 
 	int32 N = 0;

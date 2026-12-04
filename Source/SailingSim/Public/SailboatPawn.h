@@ -254,6 +254,14 @@ public:
 	 *  comes up for 8 s (the Wrist command again puts it down). WristAlpha is its fade, 0 down .. 1 up; -SailingWrist
 	 *  holds it up for stills. */
 	void GlanceAtWrist();
+	/** HUD coaching slice 2 (docs/hud-coaching/): the Why key opens the reason behind the tip on the card (the HUD draws it).
+	 *  Bean, Dec 2 2026: it pauses the game in lessons and free sail, never in a race; Why again (or Esc) closes it. */
+	void SetCoachWhy(bool bOpen);
+	bool IsCoachWhyOpen() const { return bCoachWhy; }
+	/** The last-tip key's presses so far (the HUD brings the last tip back once per press). */
+	int32 GetLastTipPresses() const { return LastTipPresses; }
+	/** The lesson-steps key holds the folded lesson panel open (press again to fold it). */
+	bool IsLessonStepsOpen() const { return bLessonStepsOpen; }
 	bool IsWristUp() const { return WristAlpha() > 0.f; }
 	float WristAlpha() const;
 	static constexpr double WristHoldSeconds = 8.0;
@@ -413,7 +421,7 @@ private:
 	// and rudder meshes and the rig lines drawn from their sockets instead of the procedural hull and shapes.
 	// bOwnOutboard: the hull carries its own outboard (the pawn draws no stand-in box on the transom). bTravelerBridge: the
 	// cockpit has the light J/22's traveler bridge for the crew's feet (FCrewGround; the hero's track is on the sole).
-	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
+	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
 	FBoatModelMeshes ModelMeshesFor(Sailing::EBoatType Type) const;
 	/** Whether this boat draws the rebuilt Catalina 22 (/Game/Boats/C22Hero, docs/c22-12) rather than the fleet model. */
 	bool UseC22Hero(Sailing::EBoatType Type) const;
@@ -814,6 +822,10 @@ private:
 	FLogEntry MakeLogEntry(const TCHAR* Kind, const FString& Remarks) const;
 	FLogbook Logbook;
 	bool bLogOpen = false;
+	bool bCoachWhy = false;
+	bool bPausedForWhy = false;
+	bool bLessonStepsOpen = false;
+	int32 LastTipPresses = 0;
 	double WristUpAt = -1.0;
 	double WristDownAt = -1.0;
 	bool bHeldByUI = false;
@@ -918,6 +930,9 @@ private:
 	bool bCrewFalls = false, bKnockdownDone = false;
 	double KnockdownAt = -1.0;
 	float KnockdownRate = 80.f; // deg
+	float KnockdownSeconds = 0.f; // over this long (0: in one frame); docs/capsize-water/
+	double KnockdownLaid = 0.0;   // the share laid over so far
+	double KnockdownStartHeel = 0.0; // rad, her heel when the roll began
 	void SetupCrewFalls();
 	void UpdateCrewFalls(float DeltaSeconds);
 	void SetCrewPhysicsActive(bool bActive);
@@ -940,6 +955,9 @@ private:
 	UPROPERTY() TObjectPtr<class UMaterialParameterCollection> BoatParameters;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelHull;
 	bool bModelTravelerBridge = true; // FBoatModelMeshes::bTravelerBridge of the model drawn
+	// Rope physics (docs/rope-sim/): the player's boat's loose ropes from frame to frame (BoatModelVisuals.cpp).
+	TSharedPtr<struct FRopeLooseState> RopeLooseState;
+	bool bRopesStartAgain = false; // ResetBoat: the loose ropes start again from the lay at the next UpdateModelRig
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelMast;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelBoom;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelRudder;
@@ -955,6 +973,12 @@ private:
 	/** Catalina 22 rebuild (docs/c22-13): the swing keel on its pin (the hull's KeelPin) and the rudder's blade on its bolt
 	 *  (the rudder part's RudderBolt), turned in the tick by KeelSwingTurn and BladeKickTurn. Null for every other model. */
 	UPROPERTY(Transient) TObjectPtr<USceneComponent> KeelPivot;
+	/** The foiling moth (docs/moth-13, docs/moth-physics): the elevator on the rudder's ElevatorPivot (pitched by the twist
+	 *  grip), the main foil's flap on the hull's FlapHinge (by the wand's linkage) and the wand on WandPivot (swung to the
+	 *  water), each built about its own pivot; turned in the tick from the physics' telemetry. Null for every other model. */
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> ElevatorPivot;
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> FlapPivot;
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> WandPivot;
 	// (One a rudder: the rebuilt Hobie 16's two blades kick up together, each on its own head's bolt.)
 	UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> BladePivots;
 	/** Hobie 16 rebuild (docs/hobie16-11): the tiller crossbar (SM_Hobie16Hero_TillerBar), held by the tick on both tiller
@@ -1110,6 +1134,9 @@ private:
 	Sailing::FDemoShoalGuard DemoGuard;
 	bool bDemoGuard = false;
 	int32 DemoGuardLogged = 0;
+	/** The demo's way out when she is stuck (aground, on a bank, or without way for long): seconds so far, and how often. */
+	double DemoStuckFor = 0.0;
+	int32 DemoRestarts = 0;
 	// Easy mode's gate runs: -SailingCrudeTackAt=<s> in a demo puts the tiller hard over for 4 s at that sim time, then
 	// lets it go (a beginner's tack, as SailingSim.Physics.EasyMode sails it); the run's max heel goes to bench.json.
 	double CrudeTackAt = -1.0;

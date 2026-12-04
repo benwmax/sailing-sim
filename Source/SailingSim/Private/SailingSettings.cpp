@@ -177,6 +177,11 @@ int32 USailingSettings::MatchBoatName(const FString& Prefix)
 	{
 		if (Bare(UTF8_TO_TCHAR(Sailing::BoatTypeName(Sailing::EBoatType(I)))).StartsWith(Want, ESearchCase::IgnoreCase)) return I;
 	}
+	// The player-facing names ("ClubKeelboat") too, after every code name so old prefixes keep their boats.
+	for (int32 I = 0; I < int32(Sailing::EBoatType::Count); ++I)
+	{
+		if (Bare(UTF8_TO_TCHAR(Sailing::BoatDisplayName(Sailing::EBoatType(I)))).StartsWith(Want, ESearchCase::IgnoreCase)) return I;
+	}
 	return -1;
 }
 
@@ -360,6 +365,10 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("ToggleDifficulty"), EKeys::K);
 	Add(TEXT("ToggleHud"), EKeys::H);
 	Add(TEXT("Wrist"), EKeys::Period);          // UI overhaul: the wrist compass, for sailing with the interface off (keyboard only)
+	// HUD coaching slice 2 (docs/hud-coaching/): the tip's why, the last tip again, the lesson's steps. No free pad button.
+	Add(TEXT("CoachWhy"), EKeys::Semicolon);
+	Add(TEXT("LastTip"), EKeys::Apostrophe);
+	Add(TEXT("LessonSteps"), EKeys::Home);
 	Add(TEXT("ResetBoat"), EKeys::R);
 	Add(TEXT("DockLines"), EKeys::T);
 	Add(TEXT("BackJib"), EKeys::B);

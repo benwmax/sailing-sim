@@ -68,7 +68,12 @@ def smoothstep(a, b, x):
 
 
 def hash2(ix, iy):
-    return np.modf(np.abs(np.sin(ix * 127.1 + iy * 311.7) * 43758.5453))[0]
+    """M_Ground's Hash: Hoskins' hash12 (docs/water-sinehash), float32 as the shader."""
+    ix, iy = np.asarray(ix, np.float32), np.asarray(iy, np.float32)
+    x, y, z = (np.mod(v * np.float32(0.1031), np.float32(1.0)) for v in (ix, iy, ix))
+    d = x * (y + np.float32(33.33)) + y * (z + np.float32(33.33)) + z * (x + np.float32(33.33))
+    x, y, z = x + d, y + d, z + d
+    return np.mod((x + y) * z, np.float32(1.0))
 
 
 def vnoise(x, y):
@@ -296,6 +301,8 @@ def shade(P, N, C, Near, WaterZ, Mown, Season, bank, footprint, cam, detail=1.0)
     # The wet band (as today's M_Terrain: up the swash about half a metre, ragged) and the algae film just over the line.
     h = P[:, 2] - WaterZ
     n_ = vnoise((0.8253 * x - 0.5646 * y) / 3.1, (0.5646 * x + 0.8253 * y) / 3.1)   # = weights()' n1
+    # (In game the waves wet the bank themselves, docs/shore-wash/: ground_hlsl.py lowers this band to 45% under
+    # MPC_World.ShoreWash and adds the run-up from Tools/envloop/shore-wash/shore_wash.py. Here there are no waves.)
     wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n_, h)) * np.maximum(Near, h < 0.05)
     dark = w @ DARKEN
     base *= (1.0 - dark * wet)[:, None]

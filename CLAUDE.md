@@ -432,6 +432,9 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   `Saved/SaveGames/profile.json` (JSON, `version`, string ids only; the ini is version 0); new fields per the README; the mode is
   `settings.career.freeSail` and `lastSession.freeSail` (an older file's `openEverything` reads as it). UI stills at a size
   larger than the display's logical width need `-ForceRes` (`RESX=1920 RESY=1080 scripts/run-game.sh 6 -ForceRes ...`).
+- Player-facing names (`docs/boat-names/`, Bean Dec 3 2026): no real class, maker, club or business in text a player reads.
+  Boats show `Sailing::BoatDisplayName` ("Club Keelboat 22"); `BoatTypeName`, `FBoatConfig::Name`, `EBoatType` and save ids keep
+  the code names. Charted aid and landmark names go through `SailingChart::PlaceName`. Lessons say "the club keelboat".
 - Career (`docs/career/`): tiers, lessons, medal rules, checkrides and unlocks in `Content/Career/career.json` (`Tools/career/validate.py`); `Career.h`
   (plain) grades from `FDrillRunner` into the save's progress, `SailCareer::*` is the game's edge; locks are menu-only; `SailingSim.Career.*`.
   Two modes on the title (`docs/free-sail/`): Career, and Free Sail (`USailingSettings::bFreeSail`, `FSailSessionConfig::bFreeSail`,
@@ -748,6 +751,12 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   `M_BoatSurface`, the json tables to `Content/TerrainData/Ships/Commonwealth.*.json`). `ShipOutside.h` loads the outside
   parts by state (`-SailingClassicFrigate`, `-SailingFrigateLight=0|1`); `SailingSim.ShipOutside.*`.
 - Capsize state is by `Quat::Tilt()` (0..180), not heel: a turtled boat reads heel near 0.
+- Shore wash (`docs/shore-wash/`): the shore map is four floats a cell (depth, seconds to the waterline, the wave's travel
+  direction: `AWaterSurface::BuildShoreField`, `FShoreTravel`); `FShoreWash`/`FShoreWashDrive` (`ShoreWash.h`) are the run-up and
+  the wave clock (`M_WaterV4`'s `ShoreWash`, `MPC_World.ShoreWash`). The HLSL is one text for the water, `M_Ground` and
+  `M_ShoreEdge`: `Tools/envloop/shore-wash/shore_wash.py` (`check_shore_wash.py` holds it to `FShoreWash`'s numbers); after
+  changing it regenerate `M_Ground.hlsl` and rebuild all three. The water's own vertices climb the bank (the whole level on land within two cells of water, 0.4 over water); the wash foam keeps to the waterline by the map's neighbouring depths, never by depth alone (a shallow shelf went white);
+  the banks draw only the wet band, the edge's beads and stranded lace (a sheet drawn on the ground read as a kerb). Low and `M_Terrain` keep the old shore; `-SailingClassicShore`, `-SailingDebugShore` (logs the clock).
 - Calibration knobs, if the polar drifts: residuary table and `AddedResistanceCoef` (hull), sail `InducedAspectRatio`,
   keel/rudder area and `Center`. Don't tune to make a single test pass; check `--scenarios` too.
 - Avoid identifiers that collide with Unreal macros in physics code (`PI`, `check`, `verify`).

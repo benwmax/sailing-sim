@@ -20,7 +20,8 @@ Inputs (per pixel): WP world position in metres, Nw world normal, VC vertex colo
 across), n003 n01 n05 n2 noise in 0..1 at 3 cm, 10 cm, 0.5 m and 2 m (in game: one tiling noise texture at four
 scales, mipped; here value noise faded by the pixel's footprint), ns streak noise (narrow vertical cells).
 Uniforms (MPC_World in game): WaterZ the lake now, PoolZ the conservation pool, HighZ the top of the stain band,
-LowZ the lowest recent water, WrackZ the debris line, Swash the wet height above the water. The colours (SoilA,
+LowZ the lowest recent water, WrackZ the debris line, Swash the wet height above the water, WetK the fixed wet line's
+strength (1; in game it drops to 0.45 while the waves wet the bank themselves: docs/shore-wash/). The colours (SoilA,
 Concrete, StainHigh, ...) are named parameters too: their values, like the levels, come from the region pack
 (packs/<name>/pack.json "marks" and "colours"), so another region changes data, not shader.
 Outputs: c (linear albedo), r (roughness), wet.
@@ -134,7 +135,7 @@ float wrack = (1.0 - smoothstep(0.0, 0.07 + 0.05 * n05, abs(zz - WrackZ + (n2 - 
 c = lerp(c, Wrack, 0.55 * wrack * step(0.35, n01));
 // Wet: from the water up the swash; porous ground wicks a little higher; steel just darkens a touch.
 float wetTop = WaterZ + Swash * (0.75 + 0.5 * n2) + 0.1 * ground * (0.5 + n05) + 0.03 * (n01 - 0.5);
-float wet = 1.0 - smoothstep(wetTop - 0.03, wetTop + 0.04, zz);
+float wet = (1.0 - smoothstep(wetTop - 0.03, wetTop + 0.04, zz)) * WetK;
 float porous = 1.0 - 0.6 * wSteel - wReed - wLeaf;
 c = c * lerp(1.0, 0.5, wet * porous);
 r = lerp(r, 0.22, wet * saturate(porous + 0.3));
@@ -146,6 +147,7 @@ def values(pack, level="pool"):
     pack's levels, or metres from the pool). In game these are MPC_World (levels) and the material instance (colours)."""
     import numpy as np   # here, not at the top: scripts/import_shore_edges.py reads this module in the editor's Python
     u = dict(pack["marks"])
+    u["WetK"] = 1.0   # the fixed wet line at full strength (the game lowers it under the shore wash: import_shore_edges.py)
     u["WaterZ"] = pack["levels"][level] if isinstance(level, str) else float(level)
     u.update({k: np.array(v, float) for k, v in pack["colours"].items()})
     return u

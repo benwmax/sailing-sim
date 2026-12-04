@@ -1,0 +1,56 @@
+{
+ "step": 16,
+ "grow_px": 2,
+ "views": {
+  "light_100_abeam": {
+   "pixels": 13557,
+   "mean": 1.89,
+   "p95": 9.0,
+   "p99": 20.0,
+   "max": 112.0,
+   "share_over_step": 0.0163,
+   "id_other_share": 0.0064,
+   "outline_moved_share": 0.0027
+  },
+  "light_100_bow": {
+   "pixels": 9458,
+   "mean": 2.02,
+   "p95": 11.0,
+   "p99": 20.0,
+   "max": 48.0,
+   "share_over_step": 0.0183,
+   "id_other_share": 0.0146,
+   "outline_moved_share": 0.0082
+  },
+  "light_50_abeam": {
+   "pixels": 50684,
+   "mean": 2.19,
+   "p95": 13.0,
+   "p99": 24.0,
+   "max": 120.0,
+   "share_over_step": 0.0314,
+   "id_other_share": 0.0074,
+   "outline_moved_share": 0.004
+  },
+  "light_50_bow": {
+   "pixels": 34592,
+   "mean": 2.05,
+   "p95": 11.0,
+   "p99": 23.0,
+   "max": 83.0,
+   "share_over_step": 0.0244,
+   "id_other_share": 0.0102,
+   "outline_moved_share": 0.0033
+  }
+ },
+ "noise_100_abeam": {
+  "pixels": 13557,
+  "mean": 1.44,
+  "p95": 5.0,
+  "p99": 10.0,
+  "max": 33.0,
+  "share_over_step": 0.0016,
+  "id_other_share": 0.0,
+  "outline_moved_share": 0.0
+ }
+}

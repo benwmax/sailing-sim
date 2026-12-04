@@ -1,4 +1,5 @@
 #include "ReferenceChecks.h"
+#include "MothTrials.h"
 #include "AutoTrim.h"
 #include "FixedStepper.h"
 #include "PolarReference.h"
@@ -407,6 +408,55 @@ namespace Sailing
 			const FSpeedRun G = SpeedRun(Ilca, 16.0, 110.0, false, 0.14, 13000.0, 180.0);
 			Out.push_back(Check("Top speed", "ILCA 7 broad reach, 16 kn gusting 22: peak", G.PeakKnots, 10.0, 18.0, "kn", "ILCA about 15 kn GPS in a big gust; class GPS logs to 21.6-22.2 kn in 40 kn"));
 			Out.push_back(Check("Top speed", "ILCA 7 broad reach, 16 kn gusting 22: heel at most", G.MaxTiltDeg, 0.0, 70.0, "deg", "A good sailor keeps her up on a heavy-air reach (past 70 deg the model counts a capsize)"));
+		}
+
+		// docs/moth-physics/: the foiling moth (Lacewing 11) against the class's published figures.
+		{
+			const FBoatConfig Moth = FBoatConfig::Make(EBoatType::Moth);
+			const char* Pub = "moth-sailing.org, North Sails moth guide: take-off at 6-8 kn of boat speed in 7-9 kn of wind";
+			FMothRunSpec Off;
+			Off.TrueWindKnots = 4.0; Off.RampToKnots = 14.0; Off.TwaDeg = 100.0; Off.Seconds = 150.0; Off.StartKnots = 2.0;
+			Off.bFlatWater = true; Off.SettleSeconds = 0.0;
+			const FMothRun T = RunMoth(Moth, Off);
+			// (+1 kn on the published band each way: the figures are forum and coaching numbers, not measurements.)
+			Out.push_back(Check("Moth", "Take-off, wind rising 4 to 14 kn: boat speed", T.TakeoffKnots, 5.0, 9.0, "kn", Pub));
+			Out.push_back(Check("Moth", "Take-off, wind rising 4 to 14 kn: true wind", T.TakeoffWindKnots, 6.0, 10.0, "kn", Pub));
+			// Upwind: the best VMG of three angles, in 12 kn.
+			double BestVmg = 0.0, BestSpeed = 0.0;
+			for (double Twa : { 40.0, 45.0, 50.0 })
+			{
+				FMothRunSpec Up;
+				Up.TrueWindKnots = 12.0; Up.TwaDeg = Twa; Up.Seconds = bQuick ? 30.0 : 60.0;
+				const FMothRun U = RunMoth(Moth, Up);
+				if (U.MeanVmgKnots > BestVmg) { BestVmg = U.MeanVmgKnots; BestSpeed = U.MeanKnots; }
+			}
+			Out.push_back(Check("Moth", "Upwind in 12 kn, best VMG: boat speed", BestSpeed, 12.0, 20.0, "kn",
+				"North Sails moth guide: 15-20 kn upwind foiling (low end 12: the game's sailor is a club sailor)"));
+			FMothRunSpec Reach;
+			Reach.TrueWindKnots = 16.0; Reach.TwaDeg = 110.0; Reach.Seconds = bQuick ? 40.0 : 90.0;
+			Out.push_back(Check("Moth", "Reach in 16 kn, TWA 110: mean speed", RunMoth(Moth, Reach).MeanKnots, 20.0, 30.0, "kn",
+				"Class and sailmaker figures: 20-25+ kn reaching, 25-30 kn downwind"));
+			FMothRunSpec Top;
+			Top.TrueWindKnots = 18.0; Top.TwaDeg = 130.0; Top.Seconds = bQuick ? 60.0 : 180.0; Top.Gust = 0.14; Top.Seed = 3;
+			const FMothRun P = RunMoth(Moth, Top);
+			Out.push_back(Check("Moth", "Broad reach, 18 kn gusting 24: peak (1 s GPS mean)", P.PeakKnots, 25.0, 36.0, "kn",
+				"Class GPS records about 36 kn; about 30 kn peaks in a breeze"));
+			Out.push_back(Check("Moth", "Broad reach, 18 kn gusting 24: share of the time flying", P.FoilingShare, 0.95, 1.0, "", "A moth sailed well stays up"));
+			FMothRunSpec Ride;
+			Ride.TrueWindKnots = 12.0; Ride.TwaDeg = 100.0; Ride.Seconds = bQuick ? 90.0 : 300.0;
+			const FMothRun R = RunMoth(Moth, Ride);
+			Out.push_back(Check("Moth", "Ride height in 12 kn and the lake's chop (mean)", R.MeanRide, 0.40, 0.60, "m", "docs/moth-1/physics.md: 0.4-0.6 m"));
+			Out.push_back(Check("Moth", "Ride height in 12 kn and the lake's chop: share flying", R.FoilingShare, 0.99, 1.0, "", "docs/moth-1/physics.md: no touchdown in 5 min"));
+			const EMothCrash Crashes[] = { EMothCrash::Nosedive, EMothCrash::LeewardCapsize, EMothCrash::WindwardCapsize };
+			const char* CrashNames[] = { "nosedive (ride height wound up)", "leeward capsize (sailor slips in)", "windward capsize (sheet let go)" };
+			for (int I = 0; I < 3; ++I)
+			{
+				FMothRunSpec Crash;
+				Crash.TrueWindKnots = 16.0; Crash.TwaDeg = 110.0; Crash.Seconds = 80.0; Crash.Crash = Crashes[I]; Crash.CrashAt = 20.0;
+				const FMothRun C = RunMoth(Moth, Crash);
+				Out.push_back(Check("Moth", std::string("Crash: ") + CrashNames[I] + ", reached", C.bCrashed ? 1.0 : 0.0, 1.0, 1.0, "", "docs/moth-1/physics.md: crash states (a), (b), (c)"));
+				Out.push_back(Check("Moth", std::string("Crash: ") + CrashNames[I] + ", sailing again", C.RecoverSeconds, 0.0, 60.0, "s", "Righted by the sailor on the board, as any dinghy"));
+			}
 		}
 
 		// Portsmouth: lap time on a windward-leeward course relative to the ILCA, by wind band (US Sailing D-PN, no spinnakers).

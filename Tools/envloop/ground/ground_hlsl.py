@@ -11,7 +11,8 @@ Custom node inputs (positions in cm as the engine gives them, with MPC_World.Ren
 does): P (world position), N (VertexNormalWS: fine on the terrain's procedural mesh), C (VertexColor RGB), CA
 (VertexColor A: Near), WaterZ (MPC_World), Cam (CameraPositionWS), Mown (the terrain's UV0.x, written by
 LakeTerrainActor::BuildChunk from SailingGround::MownAt), Season (MPC_World, 0 summer .. 1 dormant), Detail (MPC_World.GroundDetail: 1 on
-Ultra keeps the rotated second scale inside BAND_A, 0 on the other tiers halves the near fetches), and three Texture2DArray objects Alb, Nrm, Rha (8 slices in
+Ultra keeps the rotated second scale inside BAND_A, 0 on the other tiers halves the near fetches), ShoreWash (MPC_World, float4:
+the shore's wave clock, docs/shore-wash/), and three Texture2DArray objects Alb, Nrm, Rha (8 slices in
 the region pack's role order; sRGB colour, linear BC5 normal, linear RHA) with their samplers.
 Outputs: return value base colour; Rough; WN (world normal: the material sets tangent_space_normal off, because the
 terrain mesh carries no tangents); AO.
@@ -24,6 +25,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+# Waves at the shore (docs/shore-wash/): the run-up's HLSL, shared with the water and the shore kit's material.
+WASH = os.path.join(os.path.dirname(HERE), "shore-wash")
+if WASH not in sys.path:
+    sys.path.insert(0, WASH)
+import shore_wash  # noqa: E402
 
 
 def arr3(rows):
@@ -71,7 +77,8 @@ def build(pack=None):
     body = BODY
     for k, v in idx.items():
         body = body.replace("{" + k.upper() + "}", str(v))
-    return head + "\n" + body.replace("{MACRO_A}", f"{gm.MACRO_A:.4f}").replace("{MACRO_B}", f"{gm.MACRO_B:.4f}")
+    wash = shore_wash.bank(height="h", nz="N.z", col="base", rough="rough", lace="swLace", rag="(0.5 + 0.5 * n2)")
+    return head + "\n" + body.replace("{MACRO_A}", f"{gm.MACRO_A:.4f}").replace("{MACRO_B}", f"{gm.MACRO_B:.4f}").replace("{SHORE_WASH}", wash)
 
 
 # Value noise and hash as in ground_material.vnoise / hash2 (sin hash: the GPU's sin differs in the last bits; the look
@@ -79,7 +86,8 @@ def build(pack=None):
 BODY = r"""
 struct GroundFn
 {
-    float Hash(float2 i) { return frac(abs(sin(i.x * 127.1 + i.y * 311.7) * 43758.5453)); }
+    // docs/water-sinehash: Hoskins' hash12 ("Hash without Sine"); the sine hash it replaces lost its range reduction on the PC.
+    float Hash(float2 i) { float3 p3 = frac(float3(i.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
     float VNoise(float2 q)
     {
         float2 i = floor(q), f = q - i;
@@ -240,7 +248,8 @@ float edgeM = 20.0 - max(bf.x, bf.y);
 float ang = 6.2831853 * G.Hash(blk + float2(0.13, 0.71));
 float stripe = frac(dot(p.xy, float2(cos(ang), sin(ang))) / 5.0) < 0.5 ? -1.0 : 1.0;
 base *= 1.0 + 0.04 * stripe * smoothstep(0.55, 0.9, w[{LAWN}]) * smoothstep(0.0, 3.0, edgeM);
-float wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n1, h)) * wet0;
+// (With the shore wash on, below, the waves wet the bank themselves: this fixed band is then the damp ground above them.)
+float wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n1, h)) * wet0 * (1.0 - 0.55 * ShoreWash.w);
 base *= 1.0 - dark * wet;
 // #804's rule from M_Terrain: a wet bank seen at a grazing angle glowed white; only near-flat ground keeps the scans' wet gloss.
 rwet = max(rwet, lerp(0.62, rwet, smoothstep(0.88, 0.97, N.z)));
@@ -252,6 +261,21 @@ nT = lerp(nT, float3(0, 0, 1), under);
 float film = (1.0 - smoothstep(0.02, 0.10, h)) * (h > -0.05 ? 1.0 : 0.0) * wet0;
 base = lerp(base, base * float3(0.62, 0.74, 0.46), film * 0.8);
 base = lerp(base, base * float3(0.55, 0.6, 0.45), under);
+// Waves at the shore (docs/shore-wash/, Tools/envloop/shore-wash/shore_wash.py): the water itself climbs the bank with
+// each wave (M_WaterV4's vertices); the ground draws what it leaves: the band it wetted, drying behind it, the beads of
+// bubbles at its edge and the lace it strands. The same clock, place-to-place timing and wave sizes as M_WaterV4
+// (MPC_World.ShoreWash: clock in cycles, period, wave height, on). Only on the shore's own ground, within a metre of the
+// water's height.
+[branch] if (ShoreWash.w > 0.0 && wet0 > 0.0 && h > -0.02 && h < 1.0)
+{
+    float2 swXY = p.xy;
+    float swClock = ShoreWash.x, swTp = max(ShoreWash.y, 0.5), swH = ShoreWash.z;
+    float swOn = ShoreWash.w * wet0;
+    float swLace = smoothstep(0.5, 0.9, 0.5 + 0.32 * G.VNoise(p1 / 0.16 + float2(3.7, -1.9)) + 0.28 * G.VNoise(p3 / 0.06 + float2(-8.3, 2.2)));
+{SHORE_WASH}
+    // Foam lies over the scans' relief.
+    nT = lerp(nT, float3(0, 0, 1), 0.6 * swFoam);
+}
 float3 T = normalize(float3(1, 0, 0) - N * N.x);
 float3 B = cross(N, T);
 WN = normalize(T * nT.x + B * nT.y + N * nT.z);

@@ -1,0 +1,99 @@
+{
+ "about": "The moth's game parts (slice 9, docs/moth-13): her build (build_moth.py's moth.blend, with light_moth.py's twins) cut into the parts the game hangs her on, for export_game_moth.py. Body frame metres (X forward, Y starboard, Z up, origin on the design waterline at rest: the physics' frame; Moth_sockets.json is the same frame in cm). Which of the build's objects go in each part, the pivot each part turns about, the game slot (MI_Boat_*) of each of the build's materials, what stays out and why. Each part's light twin is the same objects' twins (light_of), joined the same way. Edit this file, never the FBX.",
+ "parts": {
+  "SM_Moth_Hull": {
+   "note": "Everything fixed to the hull: the hull and deck, the wings' frame, mesh and lacing, the gantry, the bow fitting, the deck's fittings and blocks, the wand's fitting, and the main foil's strut, pod and foil (fixed: she changes her ride height with the flap, not the strut). Nanite.",
+   "pivot": [0.0, 0.0, 0.0],
+   "objects": ["MOTH_Hull", "MOTH_WingFrame", "MOTH_WingDeck", "MOTH_Lacing", "MOTH_GantryL", "MOTH_GantryR", "MOTH_GantryLLow",
+               "MOTH_GantryRLow", "MOTH_BowFitting", "MOTH_Fittings:hull", "MOTH_Blocks:hull", "MOTH_RigFittings:hull",
+               "MOTH_WandFitting", "MOTH_Strut", "MOTH_Pod", "MOTH_MainFoil", "MOTH_RudderHead:hull"]
+  },
+  "SM_Moth_Mast": {
+   "note": "The carbon mast and the rig's fittings on it (spreaders' brackets, tangs, the masthead's), about its foot (MastBase). Not Nanite: M_BoatMast bends it, so it stays under 40k triangles (checked here). Its carbon stays unpacked as its own slot and is imported as CarbonMast.",
+   "pivot": "MastBase",
+   "keep": ["Carbon"],
+   "max_tris": 40000,
+   "nanite": false,
+   "objects": ["MOTH_Mast", "MOTH_RigFittings:mast"]
+  },
+  "SM_Moth_Boom": {
+   "note": "The boom and what rides on it (the mainsheet's and vang's blocks, its fittings), about the gooseneck. Nanite.",
+   "pivot": "Gooseneck",
+   "objects": ["MOTH_Boom", "MOTH_Blocks:boom", "MOTH_Fittings:boom", "MOTH_RigFittings:boom"]
+  },
+  "SM_Moth_Rudder": {
+   "note": "The rudder's head, blade, tiller, its universal joint, the extension and the twist grip, about the rudder's axis at the gantry (RudderPivot): the game turns it about the vertical there. The elevator is a part of its own on the rudder's ElevatorPivot. Nanite.",
+   "pivot": "RudderPivot",
+   "objects": ["MOTH_RudderHead:rudder", "MOTH_Rudder", "MOTH_Tiller", "MOTH_TillerExtension", "MOTH_TwistGrip"]
+  },
+  "SM_Moth_Elevator": {
+   "note": "The elevator about its pivot at the rudder's foot (ElevatorPivot): it hangs on the rudder part, so it steers with it, and the game pitches it as the twist grip turns. Nanite.",
+   "pivot": "ElevatorPivot",
+   "objects": ["MOTH_Elevator"]
+  },
+  "SM_Moth_Flap": {
+   "note": "The main foil's flap about its hinge (FlapHinge): the game turns it as the wand's pushrod moves it. Nanite.",
+   "pivot": "FlapHinge",
+   "objects": ["MOTH_Flap"]
+  },
+  "SM_Moth_Wand": {
+   "note": "The wand and its paddle about its pivot in the bow fitting (WandPivot): the game swings it to the water. Nanite.",
+   "pivot": "WandPivot",
+   "objects": ["MOTH_Wand", "MOTH_WandPaddle"]
+  },
+  "SM_Moth_Rigging": {
+   "note": "The standing rigging (shrouds to the wings, the forestay) as built, at rest: for the game to draw until her live rig lines are wired from the sockets (ShroudBase_L/R, SpreaderTip_L/R, Hounds, ForestayTack), as the keelboats' are. Same pivot as the hull. Not Nanite (thin wires).",
+   "pivot": [0.0, 0.0, 0.0],
+   "nanite": false,
+   "objects": ["MOTH_Rigging"]
+  },
+  "SM_Moth_Lines": {
+   "note": "Her running lines (mainsheet, vang, cunningham, the wand's shock cord) as built, at rest: as the rigging, until live ropes run from the sockets (MainsheetBoom, MainsheetDeck, MainsheetRatchet, VangBoom, VangDeck, Cunningham). Same pivot as the hull. Not Nanite.",
+   "pivot": [0.0, 0.0, 0.0],
+   "nanite": false,
+   "objects": ["MOTH_Lines"]
+  }
+ },
+ "split": {
+  "note": "Objects that hold loose fittings for more than one part. Each loose piece goes to the part (a line's side, its name unless it says) whose line (between two sockets) its centre is nearest, when within that line's reach; the rest stay on the hull. The spreaders' line (tip to tip, through the mast) takes their end fittings onto the mast. The rudder's line (its axis, kept to MOTH_RudderHead) keeps the head's pintles and stock on the rudder; the head's four brackets that hold the gantry to the hull (40-60 cm forward of the axis) stay on the hull, or they would swing with the helm.",
+  "objects": ["MOTH_Fittings", "MOTH_Blocks", "MOTH_RigFittings", "MOTH_RudderHead"],
+  "lines": {
+   "mast": {"from": "MastBase", "to": "Masthead", "within_m": 0.09, "above_m": 0.12},
+   "spreaders": {"side": "mast", "from": "SpreaderTip_L", "to": "SpreaderTip_R", "within_m": 0.06, "above_m": 0.0},
+   "boom": {"from": "Gooseneck", "to": "BoomEnd", "within_m": 0.09, "above_m": 0.0},
+   "rudder": {"objects": ["MOTH_RudderHead"], "from": "RudderPivot", "to": "ElevatorPivot", "within_m": 0.12, "above_m": 0.0}
+  }
+ },
+ "materials": {
+  "note": "Each of the build's materials to a slot of the game's boat library (make_materials.py BOAT_LIBRARY: MI_Boat_<slot>); pack_slots folds the packed ones (Tools/blender/boat_packs.json). Her hull paint is the canoe's Topsides, so SailingSim's canoe measures find it. The foils' satin grey paint has no slot of its own yet: CarbonMatte (dark satin) stands in. The wing mesh is Webbing, drawn solid: the library has no see-through mesh (a masked material is a later step).",
+  "Hull": "Topsides",
+  "Deck": "Deck",
+  "Carbon": "Carbon",
+  "Alloy": "Aluminium",
+  "Foil": "CarbonMatte",
+  "Rope": "Rope",
+  "Wire": "Rope",
+  "Grip": "Rubber",
+  "Mesh": "Webbing"
+ },
+ "slot_map_on_import": {
+  "note": "Slots a part keeps unpacked (its 'keep') that the importer turns into another material: the mast's carbon bends in M_BoatMast.",
+  "SM_Moth_Mast": {"Carbon": "CarbonMast"}
+ },
+ "left_out": {
+  "MOTH_Sail, MOTH_LuffSleeve, MOTH_Battens": "the sail, its luff sleeve and battens: the game draws sails as cloth from the physics' strips (FSailCloth, battens in M_SailCloth)",
+  "light_of": "the light twins: exported as each part's SM_Moth_<Part>_Light, never in the detailed part"
+ },
+ "required_sockets": {
+  "note": "What the parts' pivots and the game's moving parts need; the export stops if one is missing.",
+  "names": ["MastBase", "Masthead", "Gooseneck", "BoomEnd", "RudderPivot", "ElevatorPivot", "FlapHinge", "WandPivot", "WandTip",
+            "TillerJoint", "TwistGrip", "Hounds", "SpreaderTip_L", "SpreaderTip_R", "ShroudBase_L", "ShroudBase_R", "ForestayTack", "Tack", "Head", "Clew"]
+ },
+ "socket_parts": {
+  "note": "Which part owns each socket (the rest are the hull's): a socket on a moving part moves with it.",
+  "SM_Moth_Mast": ["Masthead", "Hounds", "SpreaderTip_L", "SpreaderTip_R", "Head"],
+  "SM_Moth_Boom": ["BoomEnd", "Clew", "MainsheetBoom", "VangBoom"],
+  "SM_Moth_Rudder": ["TillerJoint", "TwistGrip", "ElevatorPivot"],
+  "SM_Moth_Wand": ["WandTip"]
+ }
+}
