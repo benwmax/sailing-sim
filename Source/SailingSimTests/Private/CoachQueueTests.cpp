@@ -6,6 +6,7 @@
 #include "SailingHUD.h"
 #include "UI/CoachQueue.h"
 #include "UI/SailHud.h"
+#include "UI/SailUIStyle.h"
 
 // HUD coaching slice 1 (docs/hud-coaching/, Bean Dec 2 2026): the tip card's one message queue, trim advice only in the
 // telltale panel, the learning coach's picks kept, the lesson panel's fold.
@@ -417,5 +418,22 @@ bool FSailingCoachKeysTest::RunTest(const FString&)
 	TestEqual(TEXT("; is the Why key's alone"), Users(EKeys::Semicolon), 1);
 	TestEqual(TEXT("' is the last-tip key's alone"), Users(EKeys::Apostrophe), 1);
 	TestEqual(TEXT("Home is the steps key's alone"), Users(EKeys::Home), 1);
+	return true;
+}
+
+/** The heading tape and points chip keep a usable gap at 130% HUD on a 4:3 screen (Bean, Dec 3 2026: the points chip). */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingTopCentreMarginTest, "SailingSim.UI.TopCentreMargin", CoachFlags)
+bool FSailingTopCentreMarginTest::RunTest(const FString&)
+{
+	const float LeftW = 487.f;
+	const FMargin Wide = SSailHud::TopCentreMargin(1440.f, LeftW);
+	TestTrue(TEXT("1440 wide: centred on the screen"), FMath::IsNearlyEqual(Wide.Left, Wide.Right));
+	TestTrue(TEXT("... clear of the left column"), Wide.Left >= SailUI::HudMargin + LeftW);
+	TestTrue(TEXT("... room for the tape"), 1440.f - Wide.Left - Wide.Right >= SSailHud::TopCentreMinWidth);
+	const float Narrow = 1440.f / 1.3f;   // 130% HUD
+	const FMargin Gap = SSailHud::TopCentreMargin(Narrow, LeftW);
+	TestTrue(TEXT("130%: clear of the left column"), Gap.Left >= SailUI::HudMargin + LeftW);
+	TestTrue(TEXT("... and of the minimap"), Gap.Right >= SailUI::HudMargin + SSailHud::MiniMapWidth);
+	TestTrue(TEXT("... the tape keeps its least width"), Narrow - Gap.Left - Gap.Right >= 260.f);
 	return true;
 }
