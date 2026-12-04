@@ -178,7 +178,11 @@ bool FWakeBlendClockTest::RunTest(const FString&)
 		TestEqual(TEXT("Second step: slot 1"), C.Arrive(1.0 + FWakeGrid::kStepSeconds), 1);
 		TestEqual(TEXT("Third step: slot 2"), C.Arrive(1.0 + 2.0 * FWakeGrid::kStepSeconds), 2);
 		P = C.Advance(0.016);
-		TestTrue(TEXT("Three steps: the clock starts a step behind the newest"), P.Older == 1 && P.Newer == 2 && FMath::IsNearlyEqual(P.Blend, 0.f, 1e-4f));
+		// Exactly on the middle step: either pair draws it (rounding decides which side of it the clock lands).
+		const bool bOnMiddle = (P.Older == 1 && P.Newer == 2 && FMath::IsNearlyEqual(P.Blend, 0.f, 1e-4f))
+			|| (P.Older == 0 && P.Newer == 1 && FMath::IsNearlyEqual(P.Blend, 1.f, 1e-4f));
+		TestTrue(TEXT("Three steps: the clock starts a step behind the newest"), bOnMiddle
+			&& FMath::IsNearlyEqual(C.RenderTime(), 1.0 + FWakeGrid::kStepSeconds, 1e-6));
 		TestEqual(TEXT("Fourth step: over the oldest"), C.Arrive(1.0 + 3.0 * FWakeGrid::kStepSeconds), 0);
 		TestEqual(TEXT("Time going back: starts again in slot 0"), C.Arrive(0.5), 0);
 		P = C.Advance(0.016);
