@@ -2205,7 +2205,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const double HeelNow = M.GetTelemetry().Heel;
 			const float HeelK = bBowCrash ? FMath::SmoothStep(5.f, 10.f, FMath::RadiansToDegrees(float(FMath::Abs(HeelNow)))) : 0.f;
 			const float Lee = HeelNow > 0.0 ? -1.f : 1.f;                     // positive heel lifts starboard: port is to leeward
-			const int32 Peel = FMath::Min(int32(Rate * (1.f + Wall) * Dt + SprayRng.FRand()), FMath::RoundToInt((6.f + 6.f * Wall) * Dense));
+			// (The wall stands with bigger, longer-lived sheets, not more of them: at 12 a frame it filled the whole pool and
+			// starved the slams' wings on the PC's 26 kn run.)
+			const int32 Peel = FMath::Min(int32(Rate * (1.f + 0.5f * Wall) * Dt + SprayRng.FRand()), FMath::RoundToInt(6.f * Dense));
 			// Bow wave 2 (docs/bow-wave/): the sheets peel from the curl's lip as the pawn drew it (where its crest stands, the
 			// formula's or the wake grid's, on the water as drawn), picked by the crest's share; without a curl (Low, far AI
 			// boats) from the deck edge on the bare waves, as before.
@@ -2309,6 +2311,14 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 						const float Size = SprayRng.FRandRange(0.1f, 0.25f) * HS * (0.7f + 0.3f * C / 2.5f);
 						const float Life = SprayRng.FRandRange(0.6f, 1.4f);
 						EmitBow(P + FVector(0, 0, 0.05f), V, Size, ESprayKind::Drops, Life);
+						// One drop in four leaves a puff of mist, as the one-point slam's did: the white mass that reads as a slam
+						// (the PC's burst crops on bac9e16: the wings alone were a thin sheet beside the classic's white).
+						if (!bSideSlap && SprayRng.FRand() < 0.25f)
+						{
+							const float PuffSize = SprayRng.FRandRange(0.35f, 0.8f) * HS;
+							const float PuffLife = SprayRng.FRandRange(1.2f, 2.4f);
+							EmitBow(P + FVector(0, 0, 0.2f), V * 0.35f, PuffSize, ESprayKind::Mist, PuffLife);
+						}
 					}
 				}
 				// A hard hit (past 1.2 m/s): a puff of mist that hangs over the bow and blows aft.

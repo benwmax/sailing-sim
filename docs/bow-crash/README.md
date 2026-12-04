@@ -42,7 +42,7 @@ second hull had no curl, no peel and no slam). Bean approved the vessel-water wo
   past hull Froude 0.25 (by 0.65 in full: a J/22 from 4 to 10 kn; `Wall` = smoothstep) a share `Wall` of the peel's sheets stand beside her from
   0.15 to 0.55 of her length (shrouds to quarter) instead of the bow, thrown up at speed x (0.35 to 0.75) x sqrt(scale)
   (about 0.55 V^2/2g: shin high at 6 kn, deck high at 10, shoulder high at 14 on a J/22), living 0.5 s x `Wall` longer
-  (to 0.9 s) and stand up to twice as big; the peel's rate and its 6-a-frame cap grow by 1 + `Wall`, and the curl's cap rises from 0.5 m toward 1 m.
+  (to 0.9 s) and stand up to twice as big; the peel's rate grows by 1 + `Wall` / 2 under the same 6-a-frame cap (at 12 a frame the wall filled the pool), and the curl's cap rises from 0.5 m toward 1 m.
   Heel (E2): past 5-10 deg about 70-75% of the peel goes to leeward, and the leeward curl stands 1.3x, the windward 0.6x. A side slap is a short sheet up the topsides and outward. Per boat a
   frame at most 80 drops and 6 mist bursts at the High pool's size (the one-point slam's cap); the bow crash holds at most
   45% of the pool (`kBowCrashPoolShare`, `FDroplet::bBowCrash`). AI boats throw half. The peel comes off every hull in
@@ -81,4 +81,4 @@ ahead and above; the frigate's bow in a 2 m swell; a 10 s clip each of the J/22 
 
 `-SailingDebugBowCrash` logs the player's boat's contacts once a second (`BowCrash debug: ... entries, slaps, max closing,
 bow spray thrown, refused`): entries 0 means the strip never fired; refused > 0 means the pool's 45% share is full.
-Entry sheets are 1.5x the first build's size.
+Entry sheets are 1.5x the first build's size, and one entry drop in four leaves a puff of mist (as the one-point slam's did).
