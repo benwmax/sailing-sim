@@ -1,0 +1,37 @@
+queued 16:08:30: after #885 (P885DONE)
+(2) #868 cc99f7e on main b0ef20c34 start 16:08:34
+  built, warnings 2
+  SailingSim.Visual.DetailBlendClock (exit 0): 1 passed, 0 failed, 1 total
+  SailingSim.Visual (exit 0): 140 passed, 0 failed, 140 total
+  SailingSim.Drills.DinghyContent (exit 0): 1 passed, 0 failed, 1 total
+    PC VSync off: now under half speed 0.5%, over 1.5x 2.5%, advance error p95 8.26 ms (max 40.68), clamped 0, restarts 1
+    PC VSync off: before under half speed 30.3%, over 1.5x 25.3%, advance error p95 19.49 ms (max 43.47), clamped 540, restarts 1
+    PC VSync on: now under half speed 0.0%, over 1.5x 0.0%, advance error p95 3.55 ms (max 6.68), clamped 0, restarts 1
+    PC VSync on: before under half speed 28.5%, over 1.5x 26.5%, advance error p95 17.72 ms (max 21.89), clamped 520, restarts 1
+    PC after #839: now under half speed 0.0%, over 1.5x 0.5%, advance error p95 4.34 ms (max 10.51), clamped 0, restarts 1
+    PC after #839: before under half speed 30.3%, over 1.5x 31.1%, advance error p95 18.76 ms (max 23.39), clamped 536, restarts 1
+    PC 40 fps cap: now under half speed 0.0%, over 1.5x 0.0%, advance error p95 0.01 ms (max 0.63), clamped 0, restarts 1
+    PC 40 fps cap: before under half speed 25.0%, over 1.5x 0.0%, advance error p95 18.49 ms (max 19.44), clamped 668, restarts 1
+    Exact 25 ms frames: under half speed 0.0%, over 1.5x 0.0%, advance error p95 0.00 ms (max 0.00), clamped 0, restarts 1
+    Held 200 frames: under half speed 0.2%, over 1.5x 0.0%, advance error p95 0.00 ms (max 16.67), clamped 0, restarts 1
+    A 250 ms hitch: under half speed 0.2%, over 1.5x 0.2%, advance error p95 0.01 ms (max 235.83), clamped 0, restarts 2
+  gate --scope water  start 16:15:12
+  gate water exit 0 17:25:08
+[gate] the Mac lock is held by its owner (stutter 868 session 6e6e3d2b)
+[gate] gate-1204-1015: origin/main + claude/project-thread-9f3fy6
+[gate 0 s] build
+[gate 28 s] tests (SailingSim)
+542 passed, 0 failed, 542 total
+[gate 3724 s] package
+[gate 3991 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 4195 s] bench done
+[gate 4195 s] gate passed
+    beam8      High      55.6 fps  p99 20.73 ms  gpu 17.0 ms  render 100%
+    beat15     High      50.6 fps  p99 22.52 ms  gpu 18.56 ms  render 100%
+    storm      High      46.8 fps  p99 24.75 ms  gpu 20.42 ms  render 100%
+    marina     High      53.4 fps  p99 20.0 ms  gpu 17.35 ms  render 100%
+    coast-day  High      51.4 fps  p99 20.7 ms  gpu 18.26 ms  render 100%
+    gulf-sea   High      68.5 fps  p99 15.83 ms  gpu 13.59 ms  render 100%
+    helm-eye   High      54.6 fps  p99 19.85 ms  gpu 17.19 ms  render 100%
+    bridge     High      59.2 fps  p99 18.34 ms  gpu 16.02 ms  render 100%
+    storm      Medium    64.5 fps  p99 17.84 ms  gpu 15.33 ms  render 67%

@@ -1,0 +1,3 @@
+Success  SailingSim.Drills.DinghyContent
+
+1 passed, 0 failed, 1 total

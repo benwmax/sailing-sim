@@ -1,0 +1,10 @@
+Updating b0ef20c34..cc99f7e82
+Fast-forward
+ Source/SailingSim/Private/WaterSurface.cpp         |  52 ++++-
+ Source/SailingSim/Public/WaterSurface.h            |  25 +++
+ .../SailingSimTests/Private/DetailBlendTraces.inl  | 242 +++++++++++++++++++++
+ Source/SailingSimTests/Private/WaterTests.cpp      | 151 +++++++++++++
+ docs/small-wave-stutter/README.md                  |  57 +++++
+ 5 files changed, 519 insertions(+), 8 deletions(-)
+ create mode 100644 Source/SailingSimTests/Private/DetailBlendTraces.inl
+ create mode 100644 docs/small-wave-stutter/README.md

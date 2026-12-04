@@ -1,0 +1,20 @@
+[gate] the Mac lock is held by its owner (stutter 868 session 6e6e3d2b)
+[gate] gate-1204-1015: origin/main + claude/project-thread-9f3fy6
+[gate 0 s] build
+[gate 28 s] tests (SailingSim)
+542 passed, 0 failed, 542 total
+[gate 3724 s] package
+[gate 3991 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 4195 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.6   20.73   17.03  ok
+beat15         High      50.6   22.52   18.65  ok
+storm          High      46.8   24.75   19.65  ok
+marina         High      53.4    20.0   17.95  ok
+coast-day      High      51.4    20.7   18.42  ok
+gulf-sea       High      68.5   15.83   13.46  ok
+helm-eye       High      54.6   19.85   17.14  ok
+bridge         High      59.2   18.34   15.87  ok
+storm          Medium    64.5   17.84   15.15  ok
+gate: pass
+[gate 4195 s] gate passed

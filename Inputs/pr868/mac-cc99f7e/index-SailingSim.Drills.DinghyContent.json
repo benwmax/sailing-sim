@@ -1,0 +1,44 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "419514A9E343E93594E446AF8249C795",
+			"instanceName": "Bens-MacBook-Pro.local-66689",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.04-16.15.12",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.0080194175243377686,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "DinghyContent",
+			"fullTestPath": "SailingSim.Drills.DinghyContent",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"419514A9E343E93594E446AF8249C795"
+			],
+			"duration": 0.0080194175243377686,
+			"dateTime": "2026.12.04-16.15.12",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

@@ -1,0 +1,177 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "7D00EFDF5A4E5753547168AA3B0B8D4E",
+			"instanceName": "Bens-MacBook-Pro.local-25010",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.04-16.09.58",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.0080850832164287567,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "DetailBlendClock",
+			"fullTestPath": "SailingSim.Visual.DetailBlendClock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"7D00EFDF5A4E5753547168AA3B0B8D4E"
+			],
+			"duration": 0.0080850832164287567,
+			"dateTime": "2026.12.04-16.09.58",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "PC VSync off: now under half speed 0.5%, over 1.5x 2.5%, advance error p95 8.26 ms (max 40.68), clamped 0, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "PC VSync off: before under half speed 30.3%, over 1.5x 25.3%, advance error p95 19.49 ms (max 43.47), clamped 540, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "PC VSync on: now under half speed 0.0%, over 1.5x 0.0%, advance error p95 3.55 ms (max 6.68), clamped 0, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "PC VSync on: before under half speed 28.5%, over 1.5x 26.5%, advance error p95 17.72 ms (max 21.89), clamped 520, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "PC after #839: now under half speed 0.0%, over 1.5x 0.5%, advance error p95 4.34 ms (max 10.51), clamped 0, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "PC after #839: before under half speed 30.3%, over 1.5x 31.1%, advance error p95 18.76 ms (max 23.39), clamped 536, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "PC 40 fps cap: now under half speed 0.0%, over 1.5x 0.0%, advance error p95 0.01 ms (max 0.63), clamped 0, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "PC 40 fps cap: before under half speed 25.0%, over 1.5x 0.0%, advance error p95 18.49 ms (max 19.44), clamped 668, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Exact 25 ms frames: under half speed 0.0%, over 1.5x 0.0%, advance error p95 0.00 ms (max 0.00), clamped 0, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Held 200 frames: under half speed 0.2%, over 1.5x 0.0%, advance error p95 0.00 ms (max 16.67), clamped 0, restarts 1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "A 250 ms hitch: under half speed 0.2%, over 1.5x 0.2%, advance error p95 0.01 ms (max 235.83), clamped 0, restarts 2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-16.09.58"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
