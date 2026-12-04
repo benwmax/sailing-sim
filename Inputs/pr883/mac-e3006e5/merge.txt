@@ -1,0 +1,18 @@
+Merge made by the 'ort' strategy.
+ Source/SailingPhysics/Private/BoatModel.cpp        |  51 ++++-
+ Source/SailingPhysics/Private/Fleet.cpp            |  10 +
+ Source/SailingPhysics/Private/Scenarios.cpp        |   5 +-
+ Source/SailingPhysics/Private/SeaTrials.cpp        |  19 ++
+ Source/SailingPhysics/Public/BoatModel.h           |  10 +
+ Source/SailingPhysics/Public/Scenarios.h           |   6 +-
+ Source/SailingPhysics/Public/SeaTrials.h           |   4 +
+ Source/SailingSim/Private/SailboatPawn.cpp         |   4 +
+ Source/SailingSimTests/Private/MaxiTests.cpp       |  16 +-
+ Source/SailingSimTests/Private/PhysicsTests.cpp    |   5 +-
+ .../SailingSimTests/Private/SpeedDampingTests.cpp  | 105 ++++++++++
+ .../SailingSimTests/Private/TrimmerHandsTests.cpp  |  10 +-
+ .../SailingSimTests/Private/WavePhysicsTests.cpp   |  18 +-
+ docs/speed-damping/README.md                       | 216 +++++++++++++++++++++
+ 14 files changed, 460 insertions(+), 19 deletions(-)
+ create mode 100644 Source/SailingSimTests/Private/SpeedDampingTests.cpp
+ create mode 100644 docs/speed-damping/README.md

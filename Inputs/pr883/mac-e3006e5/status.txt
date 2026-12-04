@@ -1,0 +1,10 @@
+queued 03:13:18
+#883 e3006e5 on main a50d93d08 start 03:13:19
+  merge/build FAIL 03:14:10
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p883b/a-e3006e5/build.txt:/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Source/SailingSimTests/Private/MaxiTests.cpp:172:35: error: deduced conflicting types ('FGustReachResult *' vs 'const FGustReachResult *') for initializer list element type
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p883b/a-e3006e5/build.txt-  172 |     for (const FGustReachResult* R : { &Off, &On })
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p883b/a-e3006e5/build.txt-      |                                      ^ ~~~~  ~~~
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p883b/a-e3006e5/build.txt-1 error generated.
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p883b/a-e3006e5/build.txt-[120/174] Compile [Apple] PerModuleInline.gen.cpp
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p883b/a-e3006e5/build.txt-[121/174] Compile [Apple] LakeTests.cpp
+/Users/ben/myProjects/sailing-sim/Artifacts/claude-6e6e/fix/p883b/a-e3006e5/build.txt-[122/174] Compile [Apple] PhysicsTests.cpp
