@@ -1,0 +1,5 @@
+# #889 bac9e16 stills (Mac, packaged Development, High at 100%)
+
+- Bow view: `-SailingWorld=Gulf -SailingSwell=1.5 -SailingWind=20 -SailingTWA=45 -SailingHoldTWA=45 -SailingBenchWarmup=5 -SailingBoat=<J22|Hobie> -SailingCamDist=8 -SailingCamYaw=-45 -SailingCamPitch=-14`, with and without `-SailingClassicBowCrash`.
+- Clips: J/22 and Hobie 16 in the Gulf (`-SailingWorld=Gulf -SailingSwell=1.5 -SailingWind=20 -SailingTWA=45 -SailingHoldTWA=45 -SailingBenchWarmup=5`), the lee-bow view `-SailingCamTarget=1,0,0.2 -SailingCamDist=4 -SailingCamYaw=-60 -SailingCamPitch=-8`, 10 s at a 30 fps fixed step (`-benchmark -fps=30 -SailingRecord=10`).
+- Speed wall (head 5d25845): J/22 chase on the lake, `-SailingWorld=Lake -SailingLaunch=1 -SailingCapture=Chase -SailingBenchWarmup=25`, wind 8/11/14 kn at TWA 110 (boat speed can't be set; each line in status.txt gives the STW and heel over the last frames), heeled at 14 kn TWA 50, and a pair at 26 kn with and without `-SailingClassicBowCrash`. Targets: white about shin, deck, shoulder high beside her at 6, 10, 14 kn; leeward when heeled. Clips: spray should stop between crests, no white under about 3 kn.

@@ -1,0 +1,26 @@
+queued 21:32:41: after #889 steps 1-3 (P889ADONE); trimmed
+#889 bac9e16 stills start 21:42:02
+  bow-J22-new ok
+  bow-J22-classic ok
+  bow-Hobie-new ok
+  bow-Hobie-classic ok
+  clip-J22-leebow 300 frames
+  clip-Hobie-leebow 300 frames
+  wall-J22-wind8 ok, STW 5.1 kn, heel 4 deg, TWA 46
+  wall-J22-wind11 ok, STW 5.3 kn, heel 5 deg, TWA 35
+  wall-J22-wind14 ok, STW 4.6 kn, heel 17 deg, TWA 30
+  wall-J22-heeled ok, STW 4.6 kn, heel 20 deg, TWA 38
+  wall-J22-pair-new ok, STW 4.8 kn, heel 12 deg, TWA 49
+  wall-J22-pair-classic ok, STW 4.8 kn, heel 12 deg, TWA 49
+  bow-J22-new: 7 lines; last: 1.0 s entries 13 slaps 0 max closing 0.87 m/s bow spray thrown 42 refused 0 (pool share)
+  bow-J22-classic: 0 lines; last: 
+  bow-Hobie-new: 7 lines; last: 1.0 s entries 48 slaps 11 max closing 1.27 m/s bow spray thrown 179 refused 0 (pool share)
+  bow-Hobie-classic: 0 lines; last: 
+  clip-J22-leebow: 17 lines; last: 1.0 s entries 23 slaps 8 max closing 2.52 m/s bow spray thrown 428 refused 0 (pool share)
+  clip-Hobie-leebow: 17 lines; last: 1.0 s entries 28 slaps 0 max closing 0.97 m/s bow spray thrown 52 refused 0 (pool share)
+  wall-J22-wind8: 27 lines; last: 1.0 s entries 0 slaps 0 max closing 0.00 m/s bow spray thrown 0 refused 0 (pool share)
+  wall-J22-wind11: 27 lines; last: 1.0 s entries 5 slaps 0 max closing 0.68 m/s bow spray thrown 22 refused 0 (pool share)
+  wall-J22-wind14: 27 lines; last: 1.0 s entries 9 slaps 0 max closing 0.85 m/s bow spray thrown 33 refused 0 (pool share)
+  wall-J22-heeled: 27 lines; last: 1.0 s entries 0 slaps 0 max closing 0.00 m/s bow spray thrown 0 refused 0 (pool share)
+  wall-J22-pair-new: 27 lines; last: 1.0 s entries 15 slaps 1 max closing 1.10 m/s bow spray thrown 79 refused 0 (pool share)
+  wall-J22-pair-classic: 0 lines; last: 
