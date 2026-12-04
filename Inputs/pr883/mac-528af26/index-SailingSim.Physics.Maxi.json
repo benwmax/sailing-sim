@@ -1,0 +1,665 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "D9315AE3204864FD0FDD29BACF98C8C1",
+			"instanceName": "Bens-MacBook-Pro.local-64700",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.04-03.46.11",
+	"succeeded": 2,
+	"succeededWithWarnings": 1,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 30.526853561401367,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "MaxiGale",
+			"fullTestPath": "SailingSim.Physics.MaxiGale",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"D9315AE3204864FD0FDD29BACF98C8C1"
+			],
+			"duration": 1.511422872543335,
+			"dateTime": "2026.12.04-03.45.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 50 s: heel 22.9 deg, closest to the wind 71 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 52 s: heel 34.6 deg, closest to the wind 64 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 54 s: heel 40.4 deg, closest to the wind 48 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 56 s: heel 24.3 deg, closest to the wind 70 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 58 s: heel 21.0 deg, closest to the wind 70 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 60 s: heel 25.5 deg, closest to the wind 70 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.41"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 62 s: heel 33.9 deg, closest to the wind 65 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 64 s: heel 28.8 deg, closest to the wind 69 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 66 s: heel 22.6 deg, closest to the wind 70 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 68 s: heel 28.5 deg, closest to the wind 68 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Limits off, gust after 70 s: heel 43.9 deg, closest to the wind 38 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Gust 30 -> 40 kn at TWA 70, two reefs, limits off (the worst start): heel 43.9 deg, 15.8 -> 16.5 kn, closest to the wind 38 deg, course error 34 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Gust 30 -> 40 kn at TWA 70, two reefs, limits on: heel 31.9 deg, 14.7 -> 19.1 kn, closest to the wind 65 deg, course error 7 deg, capsized 0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Gust at TWA 100, limits on: heel 29.6 deg, 20.7 -> 24.9 kn, course error 9 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MaxiHull",
+			"fullTestPath": "SailingSim.Physics.MaxiHull",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"D9315AE3204864FD0FDD29BACF98C8C1"
+			],
+			"duration": 0.019511919468641281,
+			"dateTime": "2026.12.04-03.45.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Mass 40165 kg, canoe depth 0.959 m (ref.json 0.950), canoe volume 37.13 m^3 (sections.json 37.13), appendages 3.03 m^3",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Centre of buoyancy (-2.375, -0.259), export (-2.342, -0.272)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "At rest: pitch 0.04 deg, heel -0.85 deg, sinkage -0.001 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at   5 deg:   210666 N m (GZ 0.53 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  10 deg:   401598 N m (GZ 1.02 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  20 deg:   697332 N m (GZ 1.77 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  30 deg:   935399 N m (GZ 2.37 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  45 deg:  1129090 N m (GZ 2.87 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  60 deg:  1127513 N m (GZ 2.86 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at  90 deg:  1838616 N m (GZ 4.67 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "RM at 110 deg:  2087605 N m (GZ 5.30 m)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "GM 5.91 m",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.42"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MaxiPolar",
+			"fullTestPath": "SailingSim.Physics.MaxiPolar",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"D9315AE3204864FD0FDD29BACF98C8C1"
+			],
+			"duration": 28.995918273925781,
+			"dateTime": "2026.12.04-03.45.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  52.0   8.20  9.01  +9.9% heel 15.0 rudder  2.5",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.44"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  60.0   8.70  9.62 +10.6% heel 15.0 rudder  2.7",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.46"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.47"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.47"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6  90.0   9.00 10.51 +16.8% heel 10.3 rudder  1.9",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.48"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 120.0s  8.50  9.21  +8.3% heel  8.1 rudder  1.1",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.50"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "   6 150.0s  6.70  6.02 -10.2% heel  1.5 rudder  0.5",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.52"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  52.0  11.70 11.65  -0.4% heel 19.5 rudder  3.4",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.53"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  60.0  12.30 12.44  +1.1% heel 18.6 rudder  4.0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.55"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.57"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.57"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10  90.0  12.70 14.45 +13.8% heel 21.1 rudder  5.7",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.57"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 120.0s 12.40 14.19 +14.4% heel 20.6 rudder  5.3",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.45.59"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  10 150.0s 10.40 10.41  +0.1% heel  3.1 rudder  0.8",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.01"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  52.0  13.70 12.14 -11.4% heel 21.1 rudder  2.0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.03"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  60.0  14.10 13.09  -7.2% heel 20.9 rudder  2.8",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.05"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16  90.0  14.60 16.02  +9.7% heel 19.9 rudder  5.0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.07"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: FMacPlatformProcess::CreateProc: posix_spawn(\"/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id\") failed (86, Bad CPU type in executable)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.07"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogHAL: Failed to launch Tool. (/Users/Shared/Epic Games/UE_5.8/Engine/Extras/ThirdPartyNotUE/libimobiledevice/Mac/idevice_id)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.07"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 120.0s 14.90 16.30  +9.4% heel 15.8 rudder  4.2",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.09"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "  16 150.0s 13.70 15.23 +11.2% heel  4.0 rudder  1.0",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Worst error 16.8%",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.11"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Tack in 30 kn, two reefs: done in 16.8 s, 10.2 -> min 3.5 kn; full sail: not done",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-03.46.11"
+				}
+			],
+			"warnings": 6,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

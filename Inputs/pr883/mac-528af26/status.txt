@@ -1,0 +1,43 @@
+queued 03:17:41: after the Ultra check (P883BDONE)
+#883 528af26 on main a50d93d08 start 03:18:34
+  built, warnings 2
+  SailingSim.Physics.TackLookAhead (exit 0): 1 passed, 0 failed, 1 total 03:45:24
+Success  SailingSim.Physics.TackLookAhead
+  SailingSim.Physics.Maxi (exit 0): 3 passed, 0 failed, 3 total 03:46:11
+Success  SailingSim.Physics.MaxiGale
+Success  SailingSim.Physics.MaxiHull
+Success  SailingSim.Physics.MaxiPolar
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 03:46:34
+Success  SailingSim.Smoke.AsyncPhysicsMatchesSync
+Success  SailingSim.Smoke.BenchList.ArgsReread
+Success  SailingSim.Smoke.BenchList.Parse
+Success  SailingSim.Smoke.BenchList.ResetsRunState
+Success  SailingSim.Smoke.BenchList.RestoresCVars
+Success  SailingSim.Smoke.BoatNameMatch
+Success  SailingSim.Smoke.BoatSpawnsFloatsAndSails
+Success  SailingSim.Smoke.CameraAboveWater
+Success  SailingSim.Smoke.CameraOffShore
+Success  SailingSim.Smoke.ConditionsKeepTime
+Success  SailingSim.Smoke.ConditionsKeepTimeSession
+Success  SailingSim.Smoke.CrashReportsInert
+Success  SailingSim.Smoke.CrashReportsScrub
+Success  SailingSim.Smoke.CrewAnimation
+Success  SailingSim.Smoke.FilmMode.CaptureHud
+Success  SailingSim.Smoke.FilmMode.FrameClock
+Success  SailingSim.Smoke.FilmMode.ShotMoves
+Success  SailingSim.Smoke.FilmMode.ShotParse
+Success  SailingSim.Smoke.FilmMode.Switches
+Success  SailingSim.Smoke.GalleryStage
+    MaxiGale: Limits off, gust after 50 s: heel 22.9 deg, closest to the wind 71 deg, capsized 0
+    MaxiGale: Limits off, gust after 52 s: heel 34.6 deg, closest to the wind 64 deg, capsized 0
+    MaxiGale: Limits off, gust after 54 s: heel 40.4 deg, closest to the wind 48 deg, capsized 0
+    MaxiGale: Limits off, gust after 56 s: heel 24.3 deg, closest to the wind 70 deg, capsized 0
+    MaxiGale: Limits off, gust after 58 s: heel 21.0 deg, closest to the wind 70 deg, capsized 0
+    MaxiGale: Limits off, gust after 60 s: heel 25.5 deg, closest to the wind 70 deg, capsized 0
+    MaxiGale: Limits off, gust after 62 s: heel 33.9 deg, closest to the wind 65 deg, capsized 0
+    MaxiGale: Limits off, gust after 64 s: heel 28.8 deg, closest to the wind 69 deg, capsized 0
+    MaxiGale: Limits off, gust after 66 s: heel 22.6 deg, closest to the wind 70 deg, capsized 0
+    MaxiGale: Limits off, gust after 68 s: heel 28.5 deg, closest to the wind 68 deg, capsized 0
+    MaxiGale: Limits off, gust after 70 s: heel 43.9 deg, closest to the wind 38 deg, capsized 0
+    MaxiGale: Gust 30 -> 40 kn at TWA 70, two reefs, limits off (the worst start): heel 43.9 deg, 15.8 -> 16.5 kn, closest to the wind 38 deg, course error 34 deg, capsized 0
+    MaxiGale: Gust 30 -> 40 kn at TWA 70, two reefs, limits on: heel 31.9 deg, 14.7 -> 19.1 kn, closest to the wind 65 deg, course error 7 deg, capsized 0
