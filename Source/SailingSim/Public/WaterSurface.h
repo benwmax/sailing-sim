@@ -80,6 +80,11 @@ public:
 	 *  turned kRowTurnDegrees from B. Returns true when it started one. */
 	static bool StepRowFrames(FVector2D& A, FVector2D& B, double& FadeStart, const FVector2D& Dir, double Now);
 	static constexpr double kRowFadeSeconds = 45.0;
+	/** docs/far-grain/ (Bean, Dec 4: distant grain from a high camera, worst in a blow): M_WaterV4's FarCaps vector. x 1 =
+	 *  the far caps' fixes on (0 with -SailingClassicFarCaps), y the sea's peak wavelength (m) and z its group speed (m/s),
+	 *  from its mean period (the caps' groups), w a real cap's size against 20 kn on the lake (the flecks melt into plain
+	 *  cover once a cell is bigger than 12-32 m times it). */
+	static FLinearColor FarCapsParams(bool bClassic, double MeanPeriodS, double WindMs, float StormStrength, float WhitecapScale);
 	static constexpr double kRowTurnDegrees = 3.0;
 	/** docs/far-cap-sprites/ (far-caps option B): the far caps' sprites, High and Ultra. A tile's cover (Monahan's for the
 	 *  local wind, times the water body's share and the light-air onset), and how many sprite slots of a cap's area it
@@ -327,7 +332,16 @@ private:
 	double FoamStepAt = -1.0;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> RippleBMap;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> CapillaryBMap; // docs/near-water/: the 2-10 cm wavelets near the camera
-	UPROPERTY(Transient) TObjectPtr<UTexture2D> WakeGridMap;
+	/** docs/wake-blend/: the wake grid's last three finished steps (a ring, FWakeBlendClock picks the slots); the water
+	 *  blends two of them (WakeGridPrev, WakeGrid, WakeBlend), each read through its own rect (the grid re-centres in
+	 *  whole cells between steps). */
+	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> WakeGridMaps;
+	FLinearColor WakeSlotRect[FWakeBlendClock::kSlots];
+	FWakeBlendClock WakeClock;
+	int32 WakeBoundOlder = -1, WakeBoundNewer = -1;   // the slots bound to WakeGridPrev and WakeGrid (-1: bind again)
+	/** Picks this frame's pair of wake steps on the render clock (Dt: this frame's sim time) and sets the water's
+	 *  WakeGridPrev, WakeGrid, their rects and WakeBlend. -SailingClassicWakeBlend: the newest alone, as before. */
+	void ApplyWakeBlend(float Dt);
 	/** W3: the sea map's atlas (SeaState.h): seven tiles of RGBA half floats, re-uploaded when the field gets a new map. */
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SeaAtlas;
 	uint32 UploadedSeaGeneration = 0;
@@ -422,7 +436,7 @@ private:
 	TFuture<FDetailUploadPtr> PendingUpload;
 	bool bUploadPending = false;
 	FWakeGrid Wake;  // stepped on a worker: touched by the game thread only while no step is pending
-	struct FWakeFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; int32 N = 0; float Cell = 0.f; };
+	struct FWakeFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; int32 N = 0; float Cell = 0.f; int64 Steps = 0; };
 	TFuture<FWakeFrame> PendingWake;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> ShoreMap;
 	// The player's hulls for M_WaterV4's clip (UpdateHullClip), rebuilt when her boat or canoe depth changes.

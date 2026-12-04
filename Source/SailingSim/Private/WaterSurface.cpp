@@ -480,7 +480,14 @@ void AWaterSurface::CreateWaterMaterial()
 			WaitForWorkers();
 			Wake.Init(WakeN, WakeBaseCell);
 			// Bow wave 3: half floats (heights to a fraction of a millimetre, the fold to 1/2000): half the upload at 30 Hz.
-			WakeGridMap = MakeFloatMap(WakeN, WakeN, PF_FloatRGBA, false);
+			// docs/wake-blend/: a ring of three, so the water can blend the last steps at the frames' own pace.
+			WakeGridMaps.Reset();
+			for (int32 I = 0; I < FWakeBlendClock::kSlots; ++I)
+			{
+				WakeGridMaps.Add(MakeFloatMap(WakeN, WakeN, PF_FloatRGBA, false));
+				WakeSlotRect[I] = FLinearColor(0.f, 0.f, 0.f, float(WakeN));
+			}
+			WakeClock.Reset();
 		}
 		WaterMaterial->SetTextureParameterValue(TEXT("DetailA"), DetailAMap);
 		WaterMaterial->SetTextureParameterValue(TEXT("DetailB"), DetailBMap);
@@ -497,7 +504,11 @@ void AWaterSurface::CreateWaterMaterial()
 		WaterMaterial->SetTextureParameterValue(TEXT("CapillaryB"), CapillaryBMap);
 		// docs/near-water/: the capillaries' tile and the distances they are drawn to (High and Ultra).
 		WaterMaterial->SetVectorParameterValue(TEXT("CapillaryP"), FLinearColor(float(Capillary.Tile), kCapillaryNearM, kCapillaryFarM, Tier >= 2 ? 1.f : 0.f));
-		WaterMaterial->SetTextureParameterValue(TEXT("WakeGrid"), WakeGridMap);
+		// (The pair is bound by ApplyWakeBlend each frame; both on the first slot until a step arrives.)
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGrid"), WakeGridMaps[0]);
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), WakeGridMaps[0]);
+		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), 1.f);
+		WakeBoundOlder = WakeBoundNewer = -1;
 		if (ShoreMap && bShoreValid)
 		{
 			WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
@@ -1458,23 +1469,26 @@ float AWaterSurface::DrawnWakeHeightAt(double MapX, double MapY) const
 
 void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 {
-	if (!Wake.IsValid() || !WakeGridMap || !WaterMaterial) return;
+	if (!Wake.IsValid() || WakeGridMaps.Num() != FWakeBlendClock::kSlots || !WaterMaterial) return;
 	WakeDtPending += DeltaSeconds;
 	// The grid steps on a worker (two FFTs of up to 256^2 a step); the game thread only gathers the hulls and uploads
-	// the last finished step, a frame behind.
-	if (bWakePending)
+	// the last finished step, a frame behind. docs/wake-blend/: into the ring's slot for its step (a new step into the
+	// oldest; a frame with no new step over the newest again), then the water blends two steps on the render clock.
+	if (bWakePending && PendingWake.IsReady())
 	{
-		if (!PendingWake.IsReady()) return;
 		FWakeFrame Done = PendingWake.Consume();
 		bWakePending = false;
-		UploadHalfs(WakeGridMap, Done.Pixels, Done.N, Done.N, 4);
-		// W4: keep its foam channel for the foam grid.
+		const int32 Slot = WakeClock.Arrive(double(Done.Steps) * double(FWakeGrid::kStepSeconds));
+		UploadHalfs(WakeGridMaps[Slot], Done.Pixels, Done.N, Done.N, 4);
+		WakeSlotRect[Slot] = FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), Done.N * Done.Cell, float(Done.N));
+		// W4: keep its foam channel for the foam grid (the newest step: unchanged).
 		WakeFoamN = Done.N;
 		WakeFoamOrigin = Done.Origin;
 		WakeFoamCell = Done.Cell;
 		WakeFoamPixels = MakeShared<const TArray<float>, ESPMode::ThreadSafe>(MoveTemp(Done.Pixels));
-		WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRect"), FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), Done.N * Done.Cell, float(Done.N)));
 	}
+	ApplyWakeBlend(DeltaSeconds);
+	if (bWakePending) return;
 
 	const FWaveField* Waves = GetWaves();
 	const double T = GetSimTime();
@@ -1581,6 +1595,7 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		Out.N = Grid->Size();
 		Out.Cell = Grid->CellSize();
 		Out.Origin = Grid->Origin();
+		Out.Steps = Grid->StepCount();
 		const TArray<float>& H = Grid->Heights();
 		const TArray<float>& F = Grid->Foam();
 		const TArray<float>& Sl = Grid->Slick();
@@ -1597,6 +1612,51 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		return Out;
 	});
 	bWakePending = true;
+}
+
+FLinearColor AWaterSurface::FarCapsParams(bool bClassic, double MeanPeriodS, double WindMs, float StormStrength, float WhitecapScale)
+{
+	// The peak period from the mean (Tm01 is about 0.83 Tp for a JONSWAP sea); deep-water wavelength and group speed.
+	const double Tp = FMath::Clamp(1.2 * MeanPeriodS, 1.5, 16.0);
+	const double G = 9.81;
+	const double Wavelength = G * Tp * Tp / (2.0 * UE_DOUBLE_PI);
+	const double GroupSpeed = G * Tp / (4.0 * UE_DOUBLE_PI);
+	// A real cap's size: W8's by the wind (FWaveDetail::CapBlurMeters, held from 20 kn up), bigger in a blow (the storm
+	// look's strength, 18 to 26 kn) and on a long fetch (the body's whitecap share: lake 0.4, Gulf 1).
+	const double Ref = FWaveDetail::CapBlurMeters(20.0 * kKnot);
+	const double ByWind = Ref > 0.0 ? FWaveDetail::CapBlurMeters(FMath::Max(WindMs, 0.0)) / Ref : 1.0;
+	const double BySea = FMath::Lerp(0.85, 1.25, FMath::Clamp((double(WhitecapScale) - 0.4) / 0.6, 0.0, 1.0));
+	const double Size = FMath::Clamp(ByWind * (1.0 + 0.6 * FMath::Clamp(double(StormStrength), 0.0, 1.0)) * BySea, 0.4, 2.2);
+	return FLinearColor(bClassic ? 0.f : 1.f, float(Wavelength), float(GroupSpeed), float(Size));
+}
+
+void AWaterSurface::ApplyWakeBlend(float Dt)
+{
+	// docs/wake-blend/ (Dec 4 2026): the grid's steps are 1/30 s apart and the water drew the newest as it came, so at
+	// 45-60 fps her wake moved on some frames and held on others. The clock (FWakeBlendClock) runs about a step behind
+	// the newest and the water blends the two steps around it, so the wake moves every frame by that frame's length.
+	// -SailingClassicWakeBlend draws the newest alone, as before (side-by-side recordings, the Dec 9-10 sweep).
+	static SailingArgs::FCachedFlag ClassicWakeBlendArg(TEXT("SailingClassicWakeBlend"));
+	FWakeBlendClock::FPick Pick = WakeClock.Advance(Dt);
+	if (WakeClock.NewestSlot() < 0) return;
+	if (ClassicWakeBlendArg.Get())
+	{
+		Pick.Older = Pick.Newer = WakeClock.NewestSlot();
+		Pick.Blend = 1.f;
+	}
+	if (Pick.Older != WakeBoundOlder)
+	{
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), WakeGridMaps[Pick.Older]);
+		WakeBoundOlder = Pick.Older;
+	}
+	if (Pick.Newer != WakeBoundNewer)
+	{
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGrid"), WakeGridMaps[Pick.Newer]);
+		WakeBoundNewer = Pick.Newer;
+	}
+	WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRectPrev"), WakeSlotRect[Pick.Older]);
+	WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRect"), WakeSlotRect[Pick.Newer]);
+	WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), FMath::Clamp(Pick.Blend, 0.f, 1.f));
 }
 
 void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
@@ -2710,6 +2770,11 @@ void AWaterSurface::UpdateMaterial()
 		const float Strength = StormWaterNow();
 		const float Hs = float(FMath::Max(LongSignificantHeightAt(*Waves, GustCenter.X, GustCenter.Y), 0.1));
 		WaterMaterial->SetVectorParameterValue(TEXT("StormWater"), FLinearColor(Strength, Hs, 0.f, 0.f));
+		// docs/far-grain/: the far caps' fixes (M_WaterV4's FarCaps): on, the sea's peak wavelength and group speed (the
+		// caps' groups), their size against the lake's 20 kn. -SailingClassicFarCaps draws the far caps as before.
+		static SailingArgs::FCachedFlag ClassicFarCapsArg(TEXT("SailingClassicFarCaps"));
+		WaterMaterial->SetVectorParameterValue(TEXT("FarCaps"), FarCapsParams(ClassicFarCapsArg.Get(), Waves->MeanPeriod(),
+			Waves->GetParams().AirWindKnots() * kKnot, Strength, WhitecapScaleHere()));
 	}
 	{
 		// Sun glow (docs/sun-glow/): M_WaterV4's SunGlow (strength, Hs m): low sun through the crests, looking toward it. The
