@@ -1,0 +1,57 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Mac",
+			"instance": "5EE2A280A442B83D68A6959B3B28332B",
+			"instanceName": "Mac-8734",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.04-21.21.40",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.0080990418791770935,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "VesselRide",
+			"fullTestPath": "SailingSim.Visual.VesselRide",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"5EE2A280A442B83D68A6959B3B28332B"
+			],
+			"duration": 0.0080990418791770935,
+			"dateTime": "2026.12.04-21.21.40",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Powerboat in a 1 m chop: bow/stern gap mean 0.17 m, worst 0.50 m, pitch up to 13.2 deg; ship: pitch up to 0.23 deg, roll 1.89 deg",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-21.21.40"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

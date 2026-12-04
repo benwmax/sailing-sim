@@ -1,0 +1,140 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Mac",
+			"instance": "5835A7047C48EA1408367BBC4A881987",
+			"instanceName": "Mac-6420",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.04-21.21.25",
+	"succeeded": 4,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.033143624663352966,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "BothHulls",
+			"fullTestPath": "SailingSim.Visual.BowCrash.BothHulls",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"5835A7047C48EA1408367BBC4A881987"
+			],
+			"duration": 0.0081618353724479675,
+			"dateTime": "2026.12.04-21.21.25",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Type 5 dropped bow first: 16 entries on the port hull, 16 on the starboard",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-21.21.25"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Type 7 dropped bow first: 16 entries on the port hull, 16 on the starboard",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-21.21.25"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Chop",
+			"fullTestPath": "SailingSim.Visual.BowCrash.Chop",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"5835A7047C48EA1408367BBC4A881987"
+			],
+			"duration": 0.0084193311631679535,
+			"dateTime": "2026.12.04-21.21.25",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22, 1 m head sea, a minute: 972 contacts (378 slams, 594 slaps), at most 8 a frame, 96 drops a frame before the cap, push 0.21 m/s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-21.21.25"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Drop",
+			"fullTestPath": "SailingSim.Visual.BowCrash.Drop",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"5835A7047C48EA1408367BBC4A881987"
+			],
+			"duration": 0.008272167295217514,
+			"dateTime": "2026.12.04-21.21.25",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "J/22 dropped bow first at 1.5 m/s: 8 port and 8 starboard entries, 8 stations, strongest 0.58, pulse 1.00",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-21.21.25"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "QuietFlat",
+			"fullTestPath": "SailingSim.Visual.BowCrash.QuietFlat",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"5835A7047C48EA1408367BBC4A881987"
+			],
+			"duration": 0.0082902908325195312,
+			"dateTime": "2026.12.04-21.21.25",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

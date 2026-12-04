@@ -1,0 +1,30 @@
+Auto-merging Source/SailingSim/Private/SailboatPawn.cpp
+Auto-merging Source/SailingSim/Private/WaterSurface.cpp
+Auto-merging Source/SailingSim/Public/WaterSurface.h
+Merge made by the 'ort' strategy.
+ Source/SailingPhysics/Private/BowCrash.cpp         | 249 +++++++++++++++++++++
+ Source/SailingPhysics/Private/VesselRide.cpp       |  35 +++
+ Source/SailingPhysics/Public/BowCrash.h            | 144 ++++++++++++
+ Source/SailingPhysics/Public/VesselRide.h          |  40 ++++
+ Source/SailingSim/Private/BoatModelVisuals.cpp     | 223 +++++++++++-------
+ Source/SailingSim/Private/BowCrashVisuals.cpp      | 104 +++++++++
+ Source/SailingSim/Private/PowerVesselActor.cpp     |  35 ++-
+ Source/SailingSim/Private/SailboatPawn.cpp         |   6 +
+ Source/SailingSim/Private/WaterSurface.cpp         | 141 +++++++++++-
+ Source/SailingSim/Public/PowerVesselActor.h        |   6 +
+ Source/SailingSim/Public/SailboatPawn.h            |   4 +
+ Source/SailingSim/Public/WaterSurface.h            |  13 ++
+ Source/SailingSimTests/Private/BowCrashTests.cpp   | 161 +++++++++++++
+ Source/SailingSimTests/Private/VesselRideTests.cpp |  80 +++++++
+ docs/bow-crash/README.md                           |  75 +++++++
+ docs/vessel-ride/README.md                         |  21 ++
+ 16 files changed, 1242 insertions(+), 95 deletions(-)
+ create mode 100644 Source/SailingPhysics/Private/BowCrash.cpp
+ create mode 100644 Source/SailingPhysics/Private/VesselRide.cpp
+ create mode 100644 Source/SailingPhysics/Public/BowCrash.h
+ create mode 100644 Source/SailingPhysics/Public/VesselRide.h
+ create mode 100644 Source/SailingSim/Private/BowCrashVisuals.cpp
+ create mode 100644 Source/SailingSimTests/Private/BowCrashTests.cpp
+ create mode 100644 Source/SailingSimTests/Private/VesselRideTests.cpp
+ create mode 100644 docs/bow-crash/README.md
+ create mode 100644 docs/vessel-ride/README.md

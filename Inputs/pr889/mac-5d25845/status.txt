@@ -1,0 +1,7 @@
+queued 20:47:01: after the #888 stills (P888BDONE)
+#889 5d25845 on main 76112d6ec start 21:20:03
+  built, warnings 2
+  SailingSim.Visual.BowCrash (exit 0): 4 passed, 0 failed, 4 total 21:21:25
+  SailingSim.Visual.VesselRide (exit 0): 1 passed, 0 failed, 1 total 21:21:41
+  SailingSim.Visual (exit 0): 145 passed, 0 failed, 145 total 21:26:20
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 21:26:44
