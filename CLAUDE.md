@@ -757,6 +757,8 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   `M_ShoreEdge`: `Tools/envloop/shore-wash/shore_wash.py` (`check_shore_wash.py` holds it to `FShoreWash`'s numbers); after
   changing it regenerate `M_Ground.hlsl` and rebuild all three. The water's own vertices climb the bank (the whole level on land within two cells of water, 0.4 over water); the wash foam keeps to the waterline by the map's neighbouring depths, never by depth alone (a shallow shelf went white);
   the banks draw only the wet band, the edge's beads and stranded lace (a sheet drawn on the ground read as a kerb). Low and `M_Terrain` keep the old shore; `-SailingClassicShore`, `-SailingDebugShore` (logs the clock).
+- Sun glow (`docs/sun-glow/`): M_WaterV4's emissive carries low sun through the crests (`SUN_GLOW_CODE`: forward lobe x the
+  body's albedo after 1 m of its extinction x crest over `SunGlow.y` Hs); `-SailingClassicSunGlow`, `-SailingSunGlow=<f>`.
 - Calibration knobs, if the polar drifts: residuary table and `AddedResistanceCoef` (hull), sail `InducedAspectRatio`,
   keel/rudder area and `Center`. Don't tune to make a single test pass; check `--scenarios` too.
 - Avoid identifiers that collide with Unreal macros in physics code (`PI`, `check`, `verify`).

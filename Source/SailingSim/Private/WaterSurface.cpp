@@ -625,6 +625,11 @@ double AWaterSurface::StormWaterStrength(double AirKnots)
 	return Sailing::SmoothStep(18.0, 26.0, AirKnots);
 }
 
+float AWaterSurface::SunGlowStrength(bool bClassic, float Scale)
+{
+	return bClassic ? 0.f : FMath::Clamp(Scale, 0.f, 10.f);
+}
+
 double AWaterSurface::LongSignificantHeightAt(const Sailing::FWaveField& Field, double X, double Y)
 {
 	// The trains M_WaterV4's vertices draw (LongH), with the sea map's ratios there, as FWaveField::SignificantHeightAt
@@ -2705,6 +2710,21 @@ void AWaterSurface::UpdateMaterial()
 		const float Strength = StormWaterNow();
 		const float Hs = float(FMath::Max(LongSignificantHeightAt(*Waves, GustCenter.X, GustCenter.Y), 0.1));
 		WaterMaterial->SetVectorParameterValue(TEXT("StormWater"), FLinearColor(Strength, Hs, 0.f, 0.f));
+	}
+	{
+		// Sun glow (docs/sun-glow/): M_WaterV4's SunGlow (strength, Hs m): low sun through the crests, looking toward it. The
+		// whole drawn sea's significant height near the camera (swell included), against which the shader finds the crests.
+		// -SailingClassicSunGlow draws the water as before; -SailingSunGlow=<f> sets the strength for compared stills.
+		static SailingArgs::FCachedFlag ClassicSunGlowArg(TEXT("SailingClassicSunGlow"));
+		static SailingArgs::FOnce SunGlowParsed;
+		static float SunGlowScale = 1.f;
+		if (SunGlowParsed.Take())
+		{
+			SunGlowScale = 1.f;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingSunGlow="), SunGlowScale);
+		}
+		const float Hs = float(FMath::Max(Waves->SignificantHeightAt(GustCenter.X, GustCenter.Y), 0.1));
+		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, 0.f, 0.f));
 	}
 	{
 		// Waves at the shore (docs/shore-wash/): one wave clock for M_WaterV4's wave train and foam at the bank and for the
