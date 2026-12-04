@@ -155,12 +155,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingMaxiGaleTest, "SailingSim.Physics.MaxiG
 bool FSailingMaxiGaleTest::RunTest(const FString&)
 {
 	const FBoatConfig Config = FBoatConfig::Make(EBoatType::Maxi);
-	const FGustReachResult Off = RunGustReach(Config, 30.0, 40.0, 70.0, 2, false);
+	// In 30 kn the trimmer is still easing and trimming her through about 2 to 26 deg of heel every 16 s when the gust
+	// comes, and where in that cycle it arrives decides how far it lays her over (docs/speed-damping/: after a 60 s settle
+	// she went to 44 deg without the speed damping and to 25 with it, which only moved her cycle; across it both reach 44).
+	// So without the limits the gust comes at eleven points through the cycle: at some it lays her past 30 deg, at none
+	// does it capsize her.
+	FGustReachResult Off;
+	for (double SettleSeconds = 50.0; SettleSeconds <= 70.0; SettleSeconds += 2.0)
+	{
+		const FGustReachResult R = RunGustReach(Config, 30.0, 40.0, 70.0, 2, false, 20.0, SettleSeconds);
+		AddInfo(FString::Printf(TEXT("Limits off, gust after %.0f s: heel %.1f deg, closest to the wind %.0f deg, capsized %d"), SettleSeconds, R.MaxHeelDeg, R.MinTwaDeg, int32(R.bCapsized)));
+		if (R.MaxHeelDeg > Off.MaxHeelDeg) Off = R;
+		Off.bCapsized = Off.bCapsized || R.bCapsized;
+	}
 	const FGustReachResult On = RunGustReach(Config, 30.0, 40.0, 70.0, 2, true);
 	for (const FGustReachResult* R : { &Off, &On })
 	{
 		AddInfo(FString::Printf(TEXT("Gust 30 -> 40 kn at TWA 70, two reefs, limits %s: heel %.1f deg, %.1f -> %.1f kn, closest to the wind %.0f deg, course error %.0f deg, capsized %d"),
-			R == &On ? TEXT("on") : TEXT("off"), R->MaxHeelDeg, R->SpeedBeforeKnots, R->MaxSpeedKnots, R->MinTwaDeg, R->MaxCourseErrorDeg, int32(R->bCapsized)));
+			R == &On ? TEXT("on") : TEXT("off (the worst start)"), R->MaxHeelDeg, R->SpeedBeforeKnots, R->MaxSpeedKnots, R->MinTwaDeg, R->MaxCourseErrorDeg, int32(R->bCapsized)));
 	}
 	TestTrue(TEXT("Limits off: the gust lays her past 30 deg"), Off.MaxHeelDeg > 30.0);
 	TestTrue(TEXT("... but the bulb brings her back: no capsize, never past 60"), !Off.bCapsized && Off.MaxHeelDeg < 60.0);

@@ -32,10 +32,12 @@ namespace Sailing
 	/**
 	 * Reaching at TwaDeg in a steady MeanKnots with Reefs in, trimmed and steered by a good crew (FAutoTrim, FAutopilot);
 	 * then a gust: the wind builds to GustKnots over 3 s and holds HoldSeconds, the sheets held where they were (the crew
-	 * have not reacted), the helm still steering. bLimits applies FSceneLimits (the prologue's).
+	 * have not reacted), the helm still steering. bLimits applies FSceneLimits (the prologue's). The gust comes after
+	 * SettleSeconds of steady wind; in a breeze the trimmer is still easing and trimming her through a cycle of heel then
+	 * (the maxi in 30 kn: about 2 to 26 deg every 16 s), so where in it the gust arrives changes the outcome.
 	 */
 	SAILINGPHYSICS_API FGustReachResult RunGustReach(const FBoatConfig& Config, double MeanKnots, double GustKnots, double TwaDeg, int Reefs,
-		bool bLimits, double HoldSeconds = 20.0);
+		bool bLimits, double HoldSeconds = 20.0, double SettleSeconds = 60.0);
 
 	struct FIronsResult
 	{

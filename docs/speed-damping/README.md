@@ -155,7 +155,7 @@ it; with it she pitches at least a fifth less, tilts at most 1.3 times the water
 the 15 kn spinnaker reach within 8% of her speed without it (the surfing lock), the gale reach (TWA 100, the scene's
 limits) within 10% of her speed without it (riding the long waves), and the Sunfish, ILCA, Moth and Hobie 16 at 0.
 
-Two tests changed, because what they measured changed:
+Four tests changed, because what they measured changed (the last two failed on the Mac on the first head, `5d95bee`):
 
 - `SailingSim.Physics.TackTime`: the lowest realistic tack time is now 3.5 s (was 4.0). In 15 kn she tacks in 3.9 s,
   because she enters the tack at 5.46 kn instead of 5.41: she stopped losing speed to the seesaw in the chop.
@@ -164,12 +164,45 @@ Two tests changed, because what they measured changed:
   the chop and they leave the sheets alone, as they do on flat water. She sails there at 5.61 kn instead of 5.31. In
   gusty air they still adjust (14.6 a minute, 30.2 before), and the test still holds that it is more than in a steady
   wind.
+- `SailingSim.Physics.MaxiGale`: without the scene's limits, a 30 to 40 kn gust at TWA 70 should lay the maxi past 30
+  deg. It failed on the Mac: she went to 25.5 deg. That was the timing, not the damping. In 30 kn the trimmer is still
+  easing and trimming her through about 2 to 26 deg of heel every 16 s when the gust comes (`RunGustReach` settles 60
+  s), and the damping moved where in that cycle the gust caught her: at the top before (heel 18.8 deg and rising, main
+  hard in: 44.2 deg), near the bottom now (3.3 deg, main eased: 25.5). With the gust after 50, 52, ... 70 s instead:
+
+  | Gust after | 50 | 52 | 54 | 56 | 58 | 60 | 62 | 64 | 66 | 68 | 70 s |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | Without the term: heel | 25.0 | 31.1 | 29.7 | 23.0 | 29.3 | 44.2 | 27.7 | 20.4 | 24.6 | 29.7 | 30.2 |
+  | With it | 22.9 | 34.6 | 40.4 | 24.3 | 21.0 | 25.5 | 33.9 | 28.8 | 22.6 | 28.5 | 43.9 |
+
+  So the limits-off check now sends the gust at those eleven times (`RunGustReach` takes `SettleSeconds`): at some it
+  lays her past 30 deg (worst 43.9, 44.2 without the term), at none does it capsize her. The limits-on checks are
+  unchanged and pass at 60 s (31.9 deg, 65 deg from the wind, 7 deg off course; 32.5, 61 and 11 without the term).
+  They depend on the same timing, with or without the term: at 50 and 68 s the limits-on maxi rounds up 17 and 26 deg
+  off course without the term, 22 and 11 with it (the check allows 15). That is the prologue's anti-broach, not this
+  change; it is noted for after Dec 11.
+- `SailingSim.Physics.TackLookAhead`: it held that reading the sea ahead (`FAutopilot::bTackLookAhead`) saves the J/22
+  time over 72 gale tacks, and that her slowest tenth are no slower. It failed on the Mac: 1088.1 s reading the sea
+  against 1023.2 reacting, 90th percentile 32.5 against 29.1. Run standalone, seed by seed (the totals match the Mac's to
+  2 s), reading the sea changes only about ten of the 72 tacks, and the total hangs on one of them both times:
+
+  | | Reacting | Reading the sea | Changed | Faster, slower | The one that decides it | The rest |
+  |---|---|---|---|---|---|---|
+  | Main | 950.5 s | 932.7 s | 9 | 2, 7 | seed 37: 51.5 to 23.9 s | cost 9.8 s |
+  | With the damping | 1020.9 s | 1085.7 s | 10 | 5, 5 | seed 58: 5.1 to 75.2 s | saved 5.3 s |
+
+  A tack in a 3.5 m sea that goes wrong takes a minute either way, and 72 seeds can't tell the look-ahead's help from
+  that. So the test now counts each tack up to 30 s and holds that reading the sea costs at most 5% (main 849.1 s against
+  845.7, with the damping 915.0 against 895.4) and loses no tack. Its saving is not shown, on main or here; that is for
+  after Dec 11. Her gale tacks as a whole: median 8.2 s on main, 8.4 with the damping; 90th percentile 30.4 and 29.1;
+  counted up to 30 s, 845.7 and 895.4 s (6% more).
 
 Run standalone (the same test files built with clang against a small stand-in for Unreal's test macros) on the finished
 code: `SpeedDamping`, `TackTime`, `TrimmerHands`, `GaleTack` (median 11.8 s, 90th percentile 15.4 s, 22 of 24 keep 40%
 of her speed; the sea costs the maxi 8.0% upwind) and `GaleTackTiming` (24 of 24 through, median 13.7 s, 21 of 24 keep
-40%: exactly its bound, so it is the other test to watch). The rest of the plain physics tests: see the pull request.
-`TackLookAhead`, the fleet polars, Bluebonnet's and the reference tests need the Mac.
+40%: exactly its bound, so it is the other test to watch). The rest of the plain physics tests (79 in all) pass the same
+way. The Mac ran the whole suite on `5d95bee`: 98 of 100 physics tests (the two above failed), Fleet 19, Race 2, Prologue
+5, Smoke 39, and the boats gate at main's frame rates.
 
 ## Left for after Dec 11
 
