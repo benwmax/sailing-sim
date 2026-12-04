@@ -1,0 +1,20 @@
+queued 23:45:09
+(1) 1 h soak, main ce4566af5 packaged, Gulf Lagoon 42 demo, High full res, start 23:48:29
+    run 3604 s, 213650 frames, 60 RSS samples
+    first 10 min: 58.0 fps, p99 18.81 ms
+    last 10 min:  59.9 fps, p99 18.01 ms
+    p99 drift: -1.034 ms/h (per-minute p99, 60 minutes)
+    RSS growth: +788.3 MB/h after 5 min; peak 9237 MB, first 8438 MB, last 9237 MB
+    worst frame 179.9 ms; frames over 33.3 ms after warm-up: 7
+    worst 5 frames (frame_ms, at t_s): 515.5 @ 0.5630, 179.9 @ 3603.1948, 163.0 @ 0.1630, 66.2 @ 545.2134, 56.5 @ 0.7101
+  soak done 00:49:36
+  pushed Inputs/mac-main/ce4566af5/soak-lagoon-1h (aeedba0546d029667f45d30a815e5089e0ff35bd)
+(2) 1 h soak, main d82484747 packaged, Lake Hobie 16 demo, High full res, start 02:00:34
+    run 3604 s, 201609 frames, 60 RSS samples
+    first 10 min: 55.9 fps, p99 20.35 ms
+    last 10 min:  55.1 fps, p99 21.50 ms
+    p99 drift: +0.634 ms/h (per-minute p99, 60 minutes)
+    RSS growth: +596.7 MB/h after 5 min; peak 10069 MB, first 9308 MB, last 10069 MB
+    worst frame 202.9 ms; frames over 33.3 ms after warm-up: 1
+    worst 5 frames (frame_ms, at t_s): 202.9 @ 3603.2207, 193.5 @ 0.1935, 106.5 @ 0.2999, 50.2 @ 0.3501, 46.5 @ 0.3966
+  soak done 03:01:42
