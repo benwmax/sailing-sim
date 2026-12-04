@@ -1,0 +1,6 @@
+run 3604 s, 219457 frames, 60 RSS samples
+first 10 min: 59.9 fps, p99 18.74 ms
+last 10 min:  60.9 fps, p99 18.51 ms
+p99 drift: +0.764 ms/h (per-minute p99, 60 minutes)
+RSS growth: +865.1 MB/h after 5 min; peak 10055 MB, first 9295 MB, last 10055 MB
+worst frame 188.6 ms; frames over 33.3 ms after warm-up: 1

@@ -1,0 +1,74 @@
+queued 03:32:17: after #883 528af26 (P883CDONE)
+(a) main a50d93d08 start 03:46:40
+  DinghyContent (exit 1): 0 passed, 1 failed, 1 total
+  DinghyContent still fails on main: gate with --no-tests
+Fail     SailingSim.Drills.DinghyContent
+         ! Expected 'Sail a triangle dinghy text says no 'keelboat': A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.' to be true.
+
+0 passed, 1 failed, 1 total
+gate --scope all --force --no-tests start 03:47:38
+  gate all exit 0 04:05:17
+[gate] the Mac lock is held by its owner (overnight main session 6e6e3d2b)
+[gate 0 s] build
+[gate 2 s] package
+[gate 89 s] bench every view on Low Medium High
+[gate 1058 s] bench done
+[gate 1058 s] gate passed
+    beam8          Low       94.1 fps  p99 11.76 ms  gpu 10.5 ms  render 71%
+    beam8          Medium    87.7 fps  p99 12.15 ms  gpu 11.11 ms  render 67%  ok
+    beam8          High      59.0 fps  p99 18.68 ms  gpu 15.82 ms  render 100%  ok
+    beat15         Low       90.6 fps  p99 12.3 ms  gpu 10.9 ms  render 71%
+    beat15         Medium    80.9 fps  p99 13.78 ms  gpu 12.04 ms  render 67%  ok
+    beat15         High      51.3 fps  p99 22.33 ms  gpu 18.36 ms  render 100%  ok
+    storm          Low      102.0 fps  p99 10.42 ms  gpu 9.67 ms  render 71%
+    storm          Medium    64.7 fps  p99 17.39 ms  gpu 15.3 ms  render 67%  ok
+    storm          High      47.2 fps  p99 24.33 ms  gpu 20.24 ms  render 100%  ok
+    marina         Low       92.2 fps  p99 12.02 ms  gpu 10.7 ms  render 71%
+    marina         Medium    79.0 fps  p99 13.43 ms  gpu 12.45 ms  render 67%  ok
+    marina         High      52.3 fps  p99 20.18 ms  gpu 17.94 ms  render 100%  ok
+    coast-day      Low       92.7 fps  p99 11.65 ms  gpu 10.64 ms  render 71%
+    coast-day      Medium    74.2 fps  p99 14.25 ms  gpu 13.32 ms  render 67%  ok
+    coast-day      High      52.1 fps  p99 20.11 ms  gpu 18.01 ms  render 100%  ok
+    coast-night    Low       82.5 fps  p99 14.02 ms  gpu 11.98 ms  render 71%
+    coast-night    Medium    95.8 fps  p99 10.88 ms  gpu 10.27 ms  render 67%  ok
+    coast-night    High      57.1 fps  p99 18.14 ms  gpu 16.33 ms  render 100%  ok
+    gulf-sea       Low      115.2 fps  p99 9.57 ms  gpu 8.53 ms  render 71%
+    gulf-sea       Medium   100.4 fps  p99 10.51 ms  gpu 9.81 ms  render 67%  ok
+    gulf-sea       High      68.4 fps  p99 15.61 ms  gpu 13.48 ms  render 100%  ok
+    helm-eye       Low       85.6 fps  p99 12.78 ms  gpu 11.59 ms  render 71%
+    helm-eye       Medium    83.5 fps  p99 12.9 ms  gpu 11.77 ms  render 67%  ok
+    helm-eye       High      54.7 fps  p99 19.83 ms  gpu 17.15 ms  render 100%  ok
+    slip           Low       85.3 fps  p99 12.9 ms  gpu 11.58 ms  render 71%
+    slip           Medium    68.2 fps  p99 15.78 ms  gpu 14.44 ms  render 67%  ok
+    slip           High      46.1 fps  p99 23.61 ms  gpu 20.61 ms  render 100%  ok
+    bridge         Low      111.4 fps  p99 10.54 ms  gpu 8.82 ms  render 71%
+    bridge         Medium    92.5 fps  p99 11.47 ms  gpu 10.65 ms  render 67%  ok
+    bridge         High      59.1 fps  p99 18.04 ms  gpu 15.76 ms  render 100%  ok
+    crew           Low       96.2 fps  p99 11.28 ms  gpu 10.26 ms  render 71%
+    crew           Medium    69.5 fps  p99 15.56 ms  gpu 14.17 ms  render 67%  ok
+    crew           High      46.2 fps  p99 23.46 ms  gpu 20.57 ms  render 100%  ok
+    marina-night   Low       84.6 fps  p99 13.85 ms  gpu 11.69 ms  render 71%
+    marina-night   Medium    79.4 fps  p99 13.5 ms  gpu 12.44 ms  render 67%  ok
+    marina-night   High      55.0 fps  p99 19.11 ms  gpu 17.15 ms  render 100%  ok
+    far-coast      Low      108.1 fps  p99 10.3 ms  gpu 9.14 ms  render 71%
+    far-coast      Medium    89.4 fps  p99 11.83 ms  gpu 11.03 ms  render 67%  ok
+    far-coast      High      64.1 fps  p99 16.5 ms  gpu 14.05 ms  render 100%  ok
+    far-coast-night Low      107.3 fps  p99 11.41 ms  gpu 9.21 ms  render 71%
+    far-coast-night Medium   116.7 fps  p99 9.06 ms  gpu 8.41 ms  render 67%  ok
+    far-coast-night High      79.3 fps  p99 13.25 ms  gpu 11.44 ms  render 100%  ok
+    marseille-port Low       86.5 fps  p99 12.53 ms  gpu 11.41 ms  render 71%
+    marseille-port Medium    71.9 fps  p99 15.27 ms  gpu 13.75 ms  render 67%  ok
+    marseille-port High      51.6 fps  p99 21.48 ms  gpu 18.11 ms  render 100%  ok
+    stream-run     Low      101.1 fps  p99 10.93 ms  gpu 9.66 ms  render 71%
+    stream-run     Medium    78.7 fps  p99 13.57 ms  gpu 12.54 ms  render 67%  ok
+    stream-run     High      51.4 fps  p99 21.16 ms  gpu 18.26 ms  render 100%  ok
+  pushed Inputs/mac-main/a50d93d08/gate-all (e28c73b3c8fa3bf0f361f86e1b0935ac47774c21)
+(b) 1 h soak sunfish-lake, main a50d93d08 packaged, High full res, start 04:08:14
+    run 3604 s, 219457 frames, 60 RSS samples
+    first 10 min: 59.9 fps, p99 18.74 ms
+    last 10 min:  60.9 fps, p99 18.51 ms
+    p99 drift: +0.764 ms/h (per-minute p99, 60 minutes)
+    RSS growth: +865.1 MB/h after 5 min; peak 10055 MB, first 9295 MB, last 10055 MB
+    worst frame 188.6 ms; frames over 33.3 ms after warm-up: 1
+    worst 5 frames (frame_ms, at t_s): 188.6 @ 3603.2019, 182.9 @ 0.1829, 101.7 @ 0.2846, 48.3 @ 0.3329, 47.3 @ 0.3802
+  soak done 05:09:22
