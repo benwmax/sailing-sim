@@ -12,9 +12,11 @@ using namespace Sailing;
 
 /**
  * docs/trimmer-hands/: the crew trim like people. The J/22 upwind in 15 kn: on flat water in a steady wind nobody touches a
- * sheet; in the lake's chop (5 km) the hands make a few adjustments a minute (under 20 across main, traveller and jib) and
- * the mainsheet travels under 3 times its length a minute, where the polar's ideal trim chases every roll (over 10); in
- * gusty air they adjust more than in a steady breeze; and the boat is as fast as with ideal trim within 3%.
+ * sheet; in the lake's chop (5 km) the hands make at most a few adjustments a minute (under 20 across main, traveller and
+ * jib) and the mainsheet travels under 3 times its length a minute, where the polar's ideal trim chases every roll (over
+ * 10); in gusty air they adjust more than in a steady breeze; and the boat is as fast as with ideal trim within 3%. Since
+ * docs/speed-damping/ she cuts through the chop instead of seesawing in it, and in a steady wind the hands leave the
+ * sheets alone there too (they made 13 adjustments a minute for the seesaw, none now).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingTrimmerHandsTest, "SailingSim.Physics.TrimmerHands",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -36,7 +38,7 @@ bool FSailingTrimmerHandsTest::RunTest(const FString&)
 	AddInfo(Line(TEXT("Lake chop, gusty"), Gusty));
 	AddInfo(Line(TEXT("Lake chop, ideal trim"), Ideal));
 	TestTrue(TEXT("Flat water, steady wind: the sheets are left alone"), Flat.AdjustmentsPerMin < 1.0 && Flat.MainTravelPerMin < 0.1);
-	TestTrue(TEXT("In the chop: a few adjustments a minute, not every roll"), Chop.AdjustmentsPerMin > 1.0 && Chop.AdjustmentsPerMin < 20.0);
+	TestTrue(TEXT("In the chop: at most a few adjustments a minute, not every roll"), Chop.AdjustmentsPerMin < 20.0);
 	TestTrue(TEXT("... the mainsheet under 3 travels a minute"), Chop.MainTravelPerMin < 3.0 && Chop.JibTravelPerMin < 3.0);
 	TestTrue(TEXT("... the traveller under 6"), Chop.TravelerTravelPerMin < 6.0);
 	TestTrue(TEXT("... where ideal trim chases every roll"), Ideal.MainTravelPerMin > 10.0);
