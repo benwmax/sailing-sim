@@ -674,6 +674,115 @@ bool FVisualHobie16HeroMeshTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Lagoon 42 rebuild (docs/lagoon42-14): the rebuilt Lagoon 42 (/Game/Boats/Lagoon42Hero: Tools/shipkit/lagoon42, cut by
+// export_game_lagoon42.py, imported by scripts/make-lagoon42-hero.sh) is every Lagoon 42 once imported, so it is held to her
+// physics (docs/lagoon42-13: the physics hulls are the rebuild's) as Hobie16HeroMesh holds the Hobie: both canoe bodies (the
+// hull part's canoe slots, the keels and saildrives aside, cut at the design waterline) to the physics hulls' length, her
+// beam, their volume (2%) and centre of buoyancy (2 cm); the keels' foot to her draft and the rudder's foot to the physics
+// rudder's; MastStep on MastX, the mast's Gooseneck on (MainLuffX, BoomZ); the wheel's hub at the physics' helm and its rim's
+// radius. The sockets the pawn reads must be there (game_lagoon42.json's required_sockets), every part Nanite (her mast
+// stands straight), every slot a boat material. Not imported, the fleet model stands in (FleetMesh holds it) and the
+// model's checks are skipped.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualLagoon42HeroMeshTest, "SailingSim.Visual.Lagoon42HeroMesh", VisualFlags)
+bool FVisualLagoon42HeroMeshTest::RunTest(const FString& Parameters)
+{
+	using namespace Sailing;
+	auto Load = [](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Boats/Lagoon42Hero/SM_Lagoon42Hero_%s.SM_Lagoon42Hero_%s"), Part, Part), nullptr, LOAD_NoWarn | LOAD_Quiet); };
+	UStaticMesh* Hull = Load(TEXT("Hull"));
+	if (!Hull)
+	{
+		AddWarning(TEXT("The rebuilt Lagoon 42 isn't imported (scripts/make-lagoon42-hero.sh); the fleet model stands in. Model checks skipped"));
+		return true;
+	}
+	UStaticMesh* Mast = Load(TEXT("Mast"));
+	UStaticMesh* Boom = Load(TEXT("Boom"));
+	UStaticMesh* Rudder = Load(TEXT("Rudder"));
+	if (!TestNotNull(TEXT("SM_Lagoon42Hero_Mast"), Mast) || !TestNotNull(TEXT("SM_Lagoon42Hero_Boom"), Boom) || !TestNotNull(TEXT("SM_Lagoon42Hero_Rudder"), Rudder)) return false;
+	UStaticMesh* WheelPart = Load(TEXT("Wheel"));
+	UStaticMesh* InteriorPart = Load(TEXT("Interior"));
+	TestNotNull(TEXT("SM_Lagoon42Hero_Wheel"), WheelPart);
+	TestNotNull(TEXT("SM_Lagoon42Hero_Interior"), InteriorPart);
+	const FBoatConfig C = FBoatConfig::Make(EBoatType::Lagoon42);
+	const FBoatModel Physics(C);
+	const double Tol = 0.02;
+	const UStaticMeshSocket* PivotSocket = Hull->FindSocket(TEXT("RudderPivot"));
+#if WITH_EDITORONLY_DATA
+	const FCanoeMeasure M = MeasureCanoe(Hull, [](FName Slot) { return SailingBoatPacks::IsCanoeSlot(Slot); });
+	if (!TestTrue(TEXT("Source mesh"), M.bValid)) return false;
+	double Bow = -1e9, Stern = 1e9;
+	for (const FHullShape& H : C.Hulls) { Bow = FMath::Max(Bow, H.BowX); Stern = FMath::Min(Stern, H.SternX); }
+	const Vec3 PhysCB = Physics.DesignBuoyancyCentre();
+	TestTrue(FString::Printf(TEXT("Length %.3f m (physics hulls %.3f)"), M.Canoe.GetSize().X, Bow - Stern), FMath::Abs(M.Canoe.GetSize().X - (Bow - Stern)) < Tol);
+	TestTrue(FString::Printf(TEXT("Beam %.3f m (physics %.2f)"), M.Canoe.GetSize().Y, C.Beam), FMath::Abs(M.Canoe.GetSize().Y - C.Beam) < Tol);
+	TestTrue(FString::Printf(TEXT("Canoe bodies' volume %.4f m^3 within 2%% of the physics %.4f"), M.Volume, Physics.DesignDisplacedVolume()),
+		FMath::Abs(M.Volume - Physics.DesignDisplacedVolume()) < 0.02 * Physics.DesignDisplacedVolume());
+	TestTrue(FString::Printf(TEXT("Centre of buoyancy (%.3f, %.3f, %.3f) within 2 cm of the physics (%.3f, %.3f, %.3f)"), M.CB.X, M.CB.Y, M.CB.Z, PhysCB.X, PhysCB.Y, PhysCB.Z),
+		FVector3d::Dist(M.CB, FVector3d(PhysCB.X, PhysCB.Y, PhysCB.Z)) < Tol);
+	TestTrue(FString::Printf(TEXT("Draft %.3f m to the keels' foot (physics %.3f)"), -M.MinZ, C.Draft), FMath::Abs(-M.MinZ - C.Draft) < Tol);
+	if (TestNotNull(TEXT("Hull socket RudderPivot"), PivotSocket))
+	{
+		const double FootZ = PivotSocket->RelativeLocation.Z / 100.0 + MeasureCanoe(Rudder, [](FName) { return false; }).MinZ;
+		for (const FFoilDef& F : C.Foils)
+		{
+			if (F.Role != EFoilRole::Rudder) continue;
+			const double PhysFoot = F.Params.Center.Z - 0.5 * F.Span();
+			TestTrue(FString::Printf(TEXT("Rudder's foot %.3f m (physics %.3f)"), FootZ, PhysFoot), FMath::Abs(FootZ - PhysFoot) < Tol);
+			break;
+		}
+	}
+#endif
+	if (const UStaticMeshSocket* Step = Hull->FindSocket(TEXT("MastStep")))
+	{
+		TestTrue(FString::Printf(TEXT("MastStep x %.3f m (physics MastX %.3f)"), Step->RelativeLocation.X / 100.0, C.MastX), FMath::Abs(Step->RelativeLocation.X / 100.0 - C.MastX) < 0.01);
+		if (const UStaticMeshSocket* Goose = Mast->FindSocket(TEXT("Gooseneck")))
+		{
+			const FVector3d G = FVector3d(Step->RelativeLocation + Goose->RelativeLocation) / 100.0;
+			TestTrue(FString::Printf(TEXT("Gooseneck (%.3f, %.3f) m within 2 cm of the physics' (MainLuffX %.3f, BoomZ %.3f)"), G.X, G.Z, C.MainLuffX, C.BoomZ),
+				FVector2d::Distance(FVector2d(G.X, G.Z), FVector2d(C.MainLuffX, C.BoomZ)) < Tol);
+		}
+	}
+	const UStaticMeshSocket* Stbd = Hull->FindSocket(TEXT("ChainplateUpper_S"));
+	const UStaticMeshSocket* Port = Hull->FindSocket(TEXT("ChainplateUpper_P"));
+	if (TestNotNull(TEXT("Rig sockets"), Stbd) && TestNotNull(TEXT("Rig sockets (port)"), Port))
+	{
+		TestTrue(TEXT("Starboard chainplate on +Y"), Stbd->RelativeLocation.Y > 100.f && Port->RelativeLocation.Y < -100.f);
+	}
+	// The wheel at the port helm (cockpit_lagoon42.json helm.wheel, the physics' kL42Wheel: x -2.03, y -2.4, z 2.5, 0.7 m across).
+	if (const UStaticMeshSocket* Hub = Hull->FindSocket(TEXT("WheelHub")))
+	{
+		TestTrue(FString::Printf(TEXT("Wheel's hub (%.2f, %.2f, %.2f) m at the port helm"), Hub->RelativeLocation.X / 100.0, Hub->RelativeLocation.Y / 100.0, Hub->RelativeLocation.Z / 100.0),
+			FVector::Dist(Hub->RelativeLocation, FVector(-203.0, -240.0, 250.0)) < 2.0);
+		if (WheelPart)
+		{
+			if (const UStaticMeshSocket* Rim = WheelPart->FindSocket(TEXT("WheelRim")))
+			{
+				TestTrue(FString::Printf(TEXT("Wheel's rim %.1f cm from the hub (0.7 m wheel)"), Rim->RelativeLocation.Size()), FMath::Abs(Rim->RelativeLocation.Size() - 33.2) < 1.0);
+			}
+		}
+	}
+	struct FNeed { UStaticMesh* Part; TArray<const TCHAR*> Names; };
+	const FNeed Needs[] = {
+		{ Hull, { TEXT("MastStep"), TEXT("RudderPivot"), TEXT("RudderPivot_1"), TEXT("ForestayTack"), TEXT("ChainplateUpper_S"), TEXT("ChainplateUpper_P"), TEXT("ChainplateLower_S"),
+			TEXT("ChainplateLower_P"), TEXT("JibLead_S"), TEXT("JibLead_P"), TEXT("JibWinch_S"), TEXT("JibWinch_P"), TEXT("LazySheetVia"), TEXT("MainsheetBlock"), TEXT("Traveler_C"),
+			TEXT("Traveler_S"), TEXT("WheelHub"), TEXT("WheelAxis") } },
+		{ Mast, { TEXT("MastBase"), TEXT("Hounds"), TEXT("MastheadAft"), TEXT("LowerTang"), TEXT("SpreaderTip_S"), TEXT("SpreaderTip_P"), TEXT("Gooseneck") } },
+		{ Boom, { TEXT("Boom_Mainsheet"), TEXT("Boom_Clew") } } };
+	for (const FNeed& Need : Needs)
+	{
+		for (const TCHAR* Name : Need.Names) TestNotNull(FString::Printf(TEXT("%s: socket %s"), *Need.Part->GetName(), Name), Need.Part->FindSocket(Name));
+	}
+	for (UStaticMesh* Part : { Hull, Mast, Boom, Rudder, WheelPart, InteriorPart })
+	{
+		if (!Part) continue;
+		TestTrue(FString::Printf(TEXT("%s is Nanite"), *Part->GetName()), Part->IsNaniteEnabled());
+		for (const FStaticMaterial& Mat : Part->GetStaticMaterials())
+		{
+			TestTrue(FString::Printf(TEXT("%s: slot %s has a boat material"), *Part->GetName(), *Mat.MaterialSlotName.ToString()), Mat.MaterialInterface && Mat.MaterialInterface->GetName().StartsWith(TEXT("MI_Boat_")));
+		}
+	}
+	return true;
+}
+
 // Visual V7: the other seven boats (Tools/blender/build_fleet.py) are held to their physics like the J/22: the canoe
 // bodies' length and beam to the extent of the physics hulls, the draft (hull, keel or board, and the rudders where a
 // beach cat has no board) to FBoatConfig::Draft, and the displaced volume (2%) and centre of buoyancy (2 cm) to the

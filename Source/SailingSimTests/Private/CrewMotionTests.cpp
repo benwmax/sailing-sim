@@ -677,6 +677,14 @@ bool FVisualMultihullCrewSeatTest::RunTest(const FString& Parameters)
 					{
 						TestTrue(What + TEXT(": the helm is on the main hull, in reach of the tiller"), FMath::Abs(P.Y) < Cfg.Hulls[0].DeckHalfBeam(P.X));
 					}
+					// docs/lagoon42-14: the Lagoon's helm on the seat at her port helm station, 0.3 to 0.5 m behind the wheel's hub
+					// (x -2.03, y -2.4, 2.5 m up), on either tack.
+					if (Type == EBoatType::Lagoon42 && Pl.bHelm)
+					{
+						const double Behind = -2.03 - P.X;
+						TestTrue(FString::Printf(TEXT("%s: the helm %.2f m behind the port wheel, %.2f m off its line"), *What, Behind, FMath::Abs(P.Y + 2.4)),
+							Behind > 0.3 && Behind < 0.5 && FMath::Abs(P.Y + 2.4) < 0.1);
+					}
 				}
 				for (int32 A = 0; A < Pelvises.Num(); ++A)
 				{

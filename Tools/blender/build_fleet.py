@@ -1842,6 +1842,7 @@ elif TAG == "Lagoon42":
     hull.face([(s0, sw, dz), (s0, -sw, dz), (s0, -sw, roof), (s0, sw, roof)], "CabinWindow")
     hull.grid([[(x, sw * v, roof + 0.08 * (1 - v * v)) for v in [-1 + 2 * k / 8 for k in range(9)]] for x in stations(s0 - 0.2, s1 - 0.6, 8)], "Topsides", flip=True)
     mast_step_z = roof + 0.08
+    JT_X = 0.62                                     # the self-tacking track's x (rig_lagoon42's JibLead)
     # Bimini over the cockpit aft of the saloon, on stainless legs; the forward trampoline and crossbeam.
     for side in (1, -1):
         for x in (s0 - 0.1, b0 + 0.4):
@@ -1853,21 +1854,27 @@ elif TAG == "Lagoon42":
     hull.grid(rows, "BlackPlastic", flip=True)
     lifelines(HS[0], b0, HS[0].h["bow_x"] - 1.0)
     lifelines(HS[1], b0, HS[1].h["bow_x"] - 1.0)
-    socket("ForestayTack", (b1 + 0.9, 0, dz))
+    # Slice 12 (docs/lagoon42-13): the physics' self-tacker is the rebuild's, tacked on the furler at x 5.92, so the
+    # forestay comes down to the rebuild's tack (rig_lagoon42: ForestayTack x 6.05, 1.56 up) on a short centre beam run
+    # forward from the crossbeam; at the crossbeam (x 5.2) the stay passed 0.7 m behind the jib's luff, through its cloth.
+    fx, fz = 6.05, 1.56
+    tube(hull, [(b1 + 0.9, 0, dz - 0.05), (fx + 0.06, 0, fz - 0.06)], 0.08, "Topsides", 12)
+    socket("ForestayTack", (fx, 0, fz))
     for Hh, tag in ((HS[1], "S"), (HS[0], "P")):
         side = 1 if tag == "S" else -1
         socket(f"ChainplateUpper_{tag}", (mast_x - 1.0, Hh.cy + side * (Hh.sharp_half_beam(mast_x) - 0.1), Hh.deck_z(mast_x, Hh.cy)))
         socket(f"ChainplateLower_{tag}", (mast_x - 0.6, Hh.cy + side * (Hh.sharp_half_beam(mast_x) - 0.15), Hh.deck_z(mast_x, Hh.cy)))
-        # The self-tacking track across the saloon roof's forward end, under the jib's clew (Fleet.cpp: x 0.45).
-        socket(f"JibLead_{tag}", (0.45, side * 0.5, roof + 0.08 * (1 - (0.5 / sw) ** 2) + 0.05))
+        # The self-tacking track across the saloon roof's forward end, under the jib's clew (slice 12: the rebuild's
+        # track at x 0.62, its car's ends 1.2 m out; Fleet.cpp's clew at x 0.82, 4.4 m up).
+        socket(f"JibLead_{tag}", (JT_X, side * 1.2, roof + 0.08 * (1 - (1.2 / sw) ** 2) + 0.05))
         socket(f"JibWinch_{tag}", (s0 + 0.3, side * (sw - 0.2), roof + 0.06))
         winch(s0 + 0.3, side * (sw - 0.2), roof, 0.0875)
-    socket("LazySheetVia", (0.45, 0, roof + 0.13))
+    socket("LazySheetVia", (JT_X, 0, roof + 0.13))
     # The self-tacking track itself: an aluminium rail across the roof's crown, end stops, and its car's blocks.
-    track = [(0.45, y, roof + 0.08 * (1 - (y / sw) ** 2) + 0.02) for y in [-0.9 + 1.8 * k / 12 for k in range(13)]]
+    track = [(JT_X, y, roof + 0.08 * (1 - (y / sw) ** 2) + 0.02) for y in [-1.3 + 2.6 * k / 12 for k in range(13)]]
     tube(hull, track, 0.018, "Aluminium", 8)
-    for y in (-0.9, 0.9):
-        box(hull, (0.45, y, roof + 0.08 * (1 - (y / sw) ** 2) + 0.035), (0.06, 0.04, 0.04), "BlackPlastic")
+    for y in (-1.3, 1.3):
+        box(hull, (JT_X, y, roof + 0.08 * (1 - (y / sw) ** 2) + 0.035), (0.06, 0.04, 0.04), "BlackPlastic")
     traveler = (s0 + 0.2, roof + 0.1, sw - 0.3)
     tube(hull, [(traveler[0], -traveler[2], traveler[1]), (traveler[0], traveler[2], traveler[1])], 0.02, "Aluminium", 8)
     lagoon_detail(b0, b1, dz, inner, s0, s1, sw, roof)
