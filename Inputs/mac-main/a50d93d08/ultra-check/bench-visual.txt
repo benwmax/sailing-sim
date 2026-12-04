@@ -1,0 +1,3 @@
+view      quality  avg_fps  p99_ms  gpu_ms  base_ms  lumen_ms  water_ms  clouds_fog_ms  niagara_ms  post_ms  other_ms  cloth_cpu_ms  water_cpu_ms  game_ms  game_p99_ms  render_ms  rhi_ms  gpu_frame_ms  render_pct  foreground
+storm     Ultra    19.6     59.8    48.45   14.58    3.13      4.71      24.05          0.0         1.31     0.66      0.438         4.316         8.56     20.22        51.04      3.33    49.81         100         1.0
+helm-eye  Ultra    26.4     54.48   44.23   15.0     5.74      2.74      5.25           0.0         0.52     14.99     0.396         1.116         5.6      16.61        37.8       3.28    36.91         100         1.0
