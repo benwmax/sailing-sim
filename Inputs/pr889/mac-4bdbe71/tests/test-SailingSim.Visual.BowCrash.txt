@@ -1,0 +1,6 @@
+Success  SailingSim.Visual.BowCrash.BothHulls
+Success  SailingSim.Visual.BowCrash.Chop
+Success  SailingSim.Visual.BowCrash.Drop
+Success  SailingSim.Visual.BowCrash.QuietFlat
+
+4 passed, 0 failed, 4 total

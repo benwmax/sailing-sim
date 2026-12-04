@@ -1,0 +1,6 @@
+#889 4bdbe71 on main 76112d6ec start 22:42:24
+  built, warnings 2
+  SailingSim.Visual.BowCrash (exit 0): 4 passed, 0 failed, 4 total 22:43:47
+  SailingSim.Visual.VesselRide (exit 0): 1 passed, 0 failed, 1 total 22:44:03
+  SailingSim.Visual (exit 0): 145 passed, 0 failed, 145 total 22:48:39
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 22:49:03
