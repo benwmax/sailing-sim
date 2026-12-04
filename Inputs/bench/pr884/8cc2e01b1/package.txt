@@ -1,0 +1,1675 @@
+
+Running AutomationTool...
+
+Setting up bundled DotNet SDK
+/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/ThirdParty/DotNet/10.0/mac-arm64
+Start UAT Interactively: dotnet AutomationTool.dll BuildCookRun -project=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -noP4 -utf8output -unattended -platform=Mac -clientconfig=Development -build -cook -cookincremental -stage -pak -iostore -package -archive -archivedirectory=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Packaged
+/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/ThirdParty/DotNet/10.0/mac-arm64/dotnet
+Starting AutomationTool...
+Parsing command line: BuildCookRun -project=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -noP4 -utf8output -unattended -platform=Mac -clientconfig=Development -build -cook -cookincremental -stage -pak -iostore -package -archive -archivedirectory=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Packaged
+Initializing script modules...
+Total script module initialization time: 0.14 s.
+Using /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/ThirdParty/DotNet/10.0/mac-arm64/dotnet
+Executing commands...
+Setting up ProjectParams for /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject
+********** BUILD COMMAND STARTED **********
+Running: /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/ThirdParty/DotNet/10.0/mac-arm64/dotnet "/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll" -Target="SailingSimEditor Mac Development -Project=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject" -Target="SailingSim Mac Development -Project=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject  -remoteini=\"/Users/ben/myProjects/sailing-sim/Artifacts/wt-code\"  -skipdeploy " -log="/Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/UBA-SailingSimEditor-Mac-Development.txt"
+Log file: /Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/UBA-SailingSimEditor-Mac-Development.txt
+Determining max actions to execute in parallel (18 physical cores, 18 logical cores)
+  Executing up to 18 processes, one per physical core
+Using 'git status' to determine working set for adaptive non-unity build (/Users/ben/myProjects/sailing-sim/Artifacts/wt-code).
+UbaServer - Listening on 0.0.0.0:1345
+Invalidating makefile for SailingSim (ispc deleted)
+Creating makefile for SailingSimEditor (build metadata has changed)
+/Users/Shared/Epic Games/UE_5.8/Engine/Source/ThirdParty/Apple/MetalShaderConverter/MetalShaderConverter.build.cs: warning: Referenced directory '/Users/Shared/Epic Games/UE_5.8/Engine/Source/ThirdParty/Apple/MetalShaderConverter/include/metal_irconverter_ext' does not exist.
+Compiling with non-standard Xcode: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer
+Compiling with Mac SDK 27.2, minimum Target OS version 14.00
+UHT compiled-in object format Default
+Building SailingSim and SailingSimEditor...
+===== Toolchain Information =====
+SailingSim Mac Development:
+  Using Clang compiler 21.1.6 (/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++)
+    Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+  Using Clang archiver (/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/libtool)
+    Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+SailingSimEditor Mac Development:
+  Using Clang compiler 21.1.6 (/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++)
+    Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+  Using Clang archiver (/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/libtool)
+    Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 247 action(s)
+  CPU 18 physical cores, 18 logical cores
+  Memory 48 GB physical, 33.69 GB/48 GB committed
+  UBA Storage capacity 40 GB
+** For SailingSimEditor-Mac-Development **
+[1/247] sh Executing post build script (PostBuild-1.sh) [NoUba]
+Sentry: Start debug symbols upload
+Sentry: Automatic symbols upload is not required for Editor target. Skipping...
+[2/247] Compile [Apple] SharedPCH.Core.Project.ValApi.ValExpApi.Cpp20.h
+** For SailingSim-Mac-Development **
+[3/247] Compile [Apple] SharedPCH.Core.Project.ValApi.ValExpApi.Cpp20.h
+[4/247] Compile [Apple] FixedStepper.cpp
+[5/247] Compile [Apple] FarLights.cpp
+[6/247] Compile [Apple] CameraBuffet.cpp
+[7/247] Compile [Apple] Foil.cpp
+[8/247] Compile [Apple] Haze.cpp
+[9/247] Compile [Apple] GeoAnchor.cpp
+[10/247] Compile [Apple] GreenWater.cpp
+[11/247] Compile [Apple] Fft.cpp
+[12/247] Compile [Apple] CrewStation.cpp
+[13/247] Compile [Apple] AutoTrim.cpp
+[14/247] Compile [Apple] EasyAssists.cpp
+[15/247] Compile [Apple] CloudSky.cpp
+[16/247] Compile [Apple] DemoHelm.cpp
+[17/247] Compile [Apple] CapsizeWater.cpp
+[18/247] Compile [Apple] Lights.cpp
+[19/247] Compile [Apple] HullClip.cpp
+[20/247] Compile [Apple] Sail.cpp
+[21/247] Compile [Apple] Rules.cpp
+[22/247] Compile [Apple] LakeTerrain.cpp
+[23/247] Compile [Apple] PolarReference.cpp
+[24/247] Compile [Apple] SailingPhysicsModule.cpp
+[25/247] Compile [Apple] MothTrials.cpp
+[26/247] Compile [Apple] Race.cpp
+[27/247] Compile [Apple] Ocean.cpp
+[28/247] Compile [Apple] ShipFrames.cpp
+[29/247] Compile [Apple] LongWaves.cpp
+[30/247] Compile [Apple] RulesCoach.cpp
+[31/247] Compile [Apple] LongWaveChecks.cpp
+[32/247] Compile [Apple] Scenarios.cpp
+[33/247] Compile [Apple] SeaState.cpp
+[34/247] Compile [Apple] Cannons.cpp
+[35/247] Compile [Apple] ReferenceChecks.cpp
+[36/247] Compile [Apple] ShipRig.cpp
+[37/247] Compile [Apple] ShipHandling.cpp
+[38/247] Compile [Apple] ShipOrders.cpp
+[39/247] Compile [Apple] SeaTrials.cpp
+[40/247] Compile [Apple] SquareRig.cpp
+[41/247] Compile [Apple] ShipSailPlans.cpp
+[42/247] Compile [Apple] Skyline.cpp
+[43/247] Compile [Apple] Fleet.cpp
+[44/247] Compile [Apple] Storm.cpp
+[45/247] Compile [Apple] BoatModel.cpp
+[46/247] Compile [Apple] ShipWalk.cpp
+** For SailingSimEditor-Mac-Development **
+[47/247] Compile [Apple] CameraBuffet.cpp
+** For SailingSim-Mac-Development **
+[48/247] Compile [Apple] Weather.cpp
+[49/247] Compile [Apple] Waves.cpp
+[50/247] Compile [Apple] WindClimate.cpp
+[51/247] Compile [Apple] ScriptedScene.cpp
+[52/247] Compile [Apple] WaveDetail.cpp
+[53/247] Compile [Apple] Tides.cpp
+** For SailingSimEditor-Mac-Development **
+[54/247] Compile [Apple] AutoTrim.cpp
+** For SailingSim-Mac-Development **
+[55/247] Compile [Apple] TrafficScenarios.cpp
+** For SailingSimEditor-Mac-Development **
+[56/247] Compile [Apple] FarLights.cpp
+** For SailingSim-Mac-Development **
+[57/247] Compile [Apple] WorldStream.cpp
+[58/247] Compile [Apple] Wind.cpp
+[59/247] Compile [Apple] WeatherDay.cpp
+** For SailingSimEditor-Mac-Development **
+[60/247] Compile [Apple] FixedStepper.cpp
+[61/247] Compile [Apple] Foil.cpp
+[62/247] Compile [Apple] CrewStation.cpp
+[63/247] Compile [Apple] Haze.cpp
+[64/247] Compile [Apple] Fft.cpp
+[65/247] Compile [Apple] EasyAssists.cpp
+[66/247] Compile [Apple] CloudSky.cpp
+[67/247] Compile [Apple] CapsizeWater.cpp
+[68/247] Compile [Apple] DemoHelm.cpp
+[69/247] Compile [Apple] GeoAnchor.cpp
+[70/247] Compile [Apple] GreenWater.cpp
+[71/247] Compile [Apple] PerModuleInline.gen.cpp
+[72/247] Compile [Apple] HullClip.cpp
+[73/247] Compile [Apple] Lights.cpp
+** For SailingSim-Mac-Development **
+[74/247] Compile [Apple] Traffic.cpp
+** For SailingSimEditor-Mac-Development **
+[75/247] Compile [Apple] LakeTerrain.cpp
+[76/247] Compile [Apple] PolarReference.cpp
+[77/247] Compile [Apple] MothTrials.cpp
+[78/247] Compile [Apple] Rules.cpp
+[79/247] Compile [Apple] Sail.cpp
+[80/247] Compile [Apple] Cannons.cpp
+[81/247] Compile [Apple] Race.cpp
+[82/247] Compile [Apple] Ocean.cpp
+** For SailingSim-Mac-Development **
+[83/247] Compile [Apple] Wildlife.cpp
+** For SailingSimEditor-Mac-Development **
+[84/247] Compile [Apple] LongWaves.cpp
+[85/247] Compile [Apple] ShipFrames.cpp
+[86/247] Compile [Apple] SailingPhysicsModule.cpp
+[87/247] Compile [Apple] LongWaveChecks.cpp
+[88/247] Compile [Apple] ShipRig.cpp
+[89/247] Compile [Apple] BoatModel.cpp
+[90/247] Compile [Apple] ReferenceChecks.cpp
+[91/247] Compile [Apple] ShipHandling.cpp
+[92/247] Compile [Apple] RulesCoach.cpp
+[93/247] Compile [Apple] SeaState.cpp
+[94/247] Compile [Apple] ShipOrders.cpp
+[95/247] Compile [Apple] Scenarios.cpp
+[96/247] Compile [Apple] SquareRig.cpp
+[97/247] Compile [Apple] Skyline.cpp
+[98/247] Compile [Apple] Fleet.cpp
+[99/247] Compile [Apple] Storm.cpp
+[100/247] Compile [Apple] ShipSailPlans.cpp
+[101/247] Compile [Apple] SeaTrials.cpp
+[102/247] Compile [Apple] ShipWalk.cpp
+[103/247] Compile [Apple] Weather.cpp
+[104/247] Compile [Apple] WindClimate.cpp
+[105/247] Compile [Apple] Tides.cpp
+[106/247] Compile [Apple] Waves.cpp
+[107/247] Compile [Apple] ScriptedScene.cpp
+[108/247] Compile [Apple] WaveDetail.cpp
+[109/247] Compile [Apple] TrafficScenarios.cpp
+** For SailingSim-Mac-Development **
+[110/247] Compile [Apple] RopeLayChecks.cpp
+** For SailingSimEditor-Mac-Development **
+[111/247] Compile [Apple] Wind.cpp
+[112/247] Compile [Apple] WorldStream.cpp
+[113/247] Compile [Apple] WeatherDay.cpp
+[114/247] Compile [Apple] Traffic.cpp
+[115/247] Compile [Apple] Wildlife.cpp
+[116/247] Compile [Apple] RopeLayChecks.cpp
+[117/247] Link [Apple] libUnrealEditor-SailingPhysics.dylib
+** For SailingSim-Mac-Development **
+[118/247] Compile [Apple] SharedPCH.Engine.Project.ValApi.ValExpApi.Cpp20.h
+[119/247] Compile [Apple] SailingShadersModule.cpp
+** For SailingSimEditor-Mac-Development **
+[120/247] Compile [Apple] SharedPCH.UnrealEd.Project.ValApi.ValExpApi.Cpp20.h
+** For SailingSim-Mac-Development **
+[121/247] Compile [Apple] SailingProbeCopy.cpp
+** For SailingSimEditor-Mac-Development **
+[122/247] Compile [Apple] SailingShadersModule.cpp
+[123/247] Compile [Apple] PerModuleInline.gen.cpp
+[124/247] Compile [Apple] SailingProbeCopy.cpp
+[125/247] Link [Apple] libUnrealEditor-SailingShaders.dylib
+** For SailingSim-Mac-Development **
+[126/247] Compile [Apple] Module.SailingSim.8.cpp
+** For SailingSimEditor-Mac-Development **
+[127/247] Compile [Apple] AngleTests.cpp
+** For SailingSim-Mac-Development **
+[128/247] Compile [Apple] Module.Sentry.cpp
+In file included from /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Intermediate/Build/Mac/arm64/UnrealGame/Development/Sentry/Module.Sentry.cpp:31:
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Apple/AppleSentryBreadcrumb.cpp:64:18: warning: 'setData:' is deprecated: Use setData(value:key:) instead; the data property setter will become read-only in a future release. [-Wdeprecated-declarations]
+   64 |     BreadcrumbApple.data = FAppleSentryConverters::VariantMapToNative(data);
+      |                     ^
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/ThirdParty/Mac/Cocoa/include/SentryObjC/SentryObjCBreadcrumb.h:45:20: note: 'setData:' has been explicitly marked deprecated here
+   45 |     __attribute__((deprecated("Use setData(value:key:) instead; the data property setter will "
+      |                    ^
+In file included from /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Intermediate/Build/Mac/arm64/UnrealGame/Development/Sentry/Module.Sentry.cpp:66:
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Mac/MacSentrySubsystem.cpp:144:29: warning: 'CGWindowListCreateImage' is deprecated: first deprecated in macOS 14.0 - Please use ScreenCaptureKit instead. [-Wdeprecated-declarations]
+  144 |     CGImageRef ScreenshotRef = CGWindowListCreateImage(WindowRect, kCGWindowListOptionIncludingWindow, WindowID, kCGWindowImageDefault);
+      |                                ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreGraphics.framework/Versions/A/Headers/CGWindow.h:271:33: note: 'CGWindowListCreateImage' has been explicitly marked deprecated here
+  271 | CG_EXTERN CGImageRef __nullable CGWindowListCreateImage(CGRect screenBounds,
+      |                                 ^
+2 warnings generated.
+[129/247] Compile [Apple] Module.SailingSim.5.cpp
+[130/247] Compile [Apple] Module.SailingSim.4.cpp
+** For SailingSimEditor-Mac-Development **
+[131/247] Compile [Apple] Module.Sentry.cpp
+In file included from /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Intermediate/Build/Mac/arm64/UnrealEditor/Development/Sentry/Module.Sentry.cpp:32:
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Apple/AppleSentryBreadcrumb.cpp:64:18: warning: 'setData:' is deprecated: Use setData(value:key:) instead; the data property setter will become read-only in a future release. [-Wdeprecated-declarations]
+   64 |     BreadcrumbApple.data = FAppleSentryConverters::VariantMapToNative(data);
+      |                     ^
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/ThirdParty/Mac/Cocoa/include/SentryObjC/SentryObjCBreadcrumb.h:45:20: note: 'setData:' has been explicitly marked deprecated here
+   45 |     __attribute__((deprecated("Use setData(value:key:) instead; the data property setter will "
+      |                    ^
+In file included from /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Intermediate/Build/Mac/arm64/UnrealEditor/Development/Sentry/Module.Sentry.cpp:67:
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Plugins/Sentry/Source/Sentry/Private/Mac/MacSentrySubsystem.cpp:144:29: warning: 'CGWindowListCreateImage' is deprecated: first deprecated in macOS 14.0 - Please use ScreenCaptureKit instead. [-Wdeprecated-declarations]
+  144 |     CGImageRef ScreenshotRef = CGWindowListCreateImage(WindowRect, kCGWindowListOptionIncludingWindow, WindowID, kCGWindowImageDefault);
+      |                                ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreGraphics.framework/Versions/A/Headers/CGWindow.h:271:33: note: 'CGWindowListCreateImage' has been explicitly marked deprecated here
+  271 | CG_EXTERN CGImageRef __nullable CGWindowListCreateImage(CGRect screenBounds,
+      |                                 ^
+2 warnings generated.
+[132/247] Link [Apple] libUnrealEditor-Sentry.dylib
+** For SailingSim-Mac-Development **
+[133/247] Compile [Apple] Module.SailingSim.1.cpp
+** For SailingSimEditor-Mac-Development **
+[134/247] Compile [Apple] BenchFastTests.cpp
+[135/247] Compile [Apple] AudioTests.cpp
+** For SailingSim-Mac-Development **
+[136/247] Compile [Apple] Module.SailingSim.2.cpp
+** For SailingSimEditor-Mac-Development **
+[137/247] Compile [Apple] Module.SailingSim.8.cpp
+[138/247] Compile [Apple] BlowSeaTests.cpp
+** For SailingSim-Mac-Development **
+[139/247] Compile [Apple] Module.SailingSim.3.cpp
+** For SailingSimEditor-Mac-Development **
+[140/247] Compile [Apple] Module.SailingSim.5.cpp
+[141/247] Compile [Apple] BoatBudgetTests.cpp
+[142/247] Compile [Apple] BoatShaderTests.cpp
+[143/247] Compile [Apple] Module.SailingSim.4.cpp
+[144/247] Compile [Apple] BoatTextureBudgetTests.cpp
+[145/247] Compile [Apple] Module.SailingSim.1.cpp
+[146/247] Compile [Apple] BoatNamesTests.cpp
+[147/247] Compile [Apple] C22PhysicsTests.cpp
+[148/247] Compile [Apple] Module.SailingSim.2.cpp
+[149/247] Compile [Apple] BluebonnetTests.cpp
+[150/247] Compile [Apple] CannonTests.cpp
+[151/247] Compile [Apple] CapsizeWaterTests.cpp
+[152/247] Compile [Apple] Module.SailingSim.3.cpp
+[153/247] Compile [Apple] CourseMarksTests.cpp
+[154/247] Compile [Apple] CrashReportTests.cpp
+[155/247] Compile [Apple] CareerTests.cpp
+[156/247] Compile [Apple] CoachQueueTests.cpp
+** For SailingSim-Mac-Development **
+[157/247] Compile [Apple] Module.SailingSim.6.cpp
+** For SailingSimEditor-Mac-Development **
+[158/247] Compile [Apple] CrewFallsTests.cpp
+[159/247] Compile [Apple] ChaseCameraTests.cpp
+[160/247] Compile [Apple] CrewCaptureTests.cpp
+[161/247] Compile [Apple] CrewElbowTests.cpp
+[162/247] Compile [Apple] CrewOutfitTests.cpp
+[163/247] Compile [Apple] CoastTests.cpp
+[164/247] Compile [Apple] CrewCostTests.cpp
+** For SailingSim-Mac-Development **
+[165/247] Compile [Apple] Module.SailingSim.7.cpp
+** For SailingSimEditor-Mac-Development **
+[166/247] Compile [Apple] EasyModeTests.cpp
+[167/247] Compile [Apple] DemoShoalGuardTests.cpp
+[168/247] Compile [Apple] EnvironmentTests.cpp
+[169/247] Compile [Apple] FarLightsTests.cpp
+[170/247] Compile [Apple] FarRingTests.cpp
+** For SailingSim-Mac-Development **
+[171/247] Link [Apple] SailingSim
+** For SailingSimEditor-Mac-Development **
+[172/247] Compile [Apple] FeedbackTests.cpp
+** For SailingSim-Mac-Development **
+[173/247] Updating version file: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/Build/Versions.xcconfig [NoUba]
+** For SailingSimEditor-Mac-Development **
+[174/247] Compile [Apple] FilmModeTests.cpp
+[175/247] Compile [Apple] CrewMotionTests.cpp
+[176/247] Compile [Apple] GalleryTests.cpp
+[177/247] Compile [Apple] FleetTests.cpp
+[178/247] Compile [Apple] GroundTests.cpp
+[179/247] Compile [Apple] HardwareKitTests.cpp
+[180/247] Compile [Apple] FirstLaunchTests.cpp
+[181/247] Compile [Apple] GeoTests.cpp
+[182/247] Compile [Apple] HazeTests.cpp
+[183/247] Compile [Apple] KitFittingsTests.cpp
+[184/247] Compile [Apple] HullClipTests.cpp
+[185/247] Compile [Apple] Hobie16PhysicsTests.cpp
+[186/247] Compile [Apple] Module.SailingSim.6.cpp
+[187/247] Compile [Apple] LensDropsTests.cpp
+[188/247] Compile [Apple] LongWaveTests.cpp
+[189/247] Compile [Apple] LearningTests.cpp
+[190/247] Compile [Apple] PerModuleInline.gen.cpp
+[191/247] Compile [Apple] MarseilleTests.cpp
+[192/247] Compile [Apple] LakeTests.cpp
+[193/247] Compile [Apple] MaxiTests.cpp
+[194/247] Compile [Apple] PhysicsTests.cpp
+[195/247] Compile [Apple] Module.SailingSim.7.cpp
+[196/247] Link [Apple] libUnrealEditor-SailingSim.dylib
+[197/247] Compile [Apple] RopeLayTests.cpp
+[198/247] Compile [Apple] SailingSimTestsModule.cpp
+[199/247] Compile [Apple] ReferenceTests.cpp
+[200/247] Compile [Apple] SailRigTests.cpp
+[201/247] Compile [Apple] PrologueTests.cpp
+[202/247] Compile [Apple] OceanTests.cpp
+[203/247] Compile [Apple] PerfTests.cpp
+[204/247] Compile [Apple] PhotoModeTests.cpp
+[205/247] Compile [Apple] SailClothTests.cpp
+[206/247] Compile [Apple] ShipFramesTests.cpp
+[207/247] Compile [Apple] SeaStateTests.cpp
+[208/247] Compile [Apple] SaveTests.cpp
+[209/247] Compile [Apple] RigClearanceTests.cpp
+[210/247] Compile [Apple] ShipHandlingTests.cpp
+[211/247] Compile [Apple] ShipOutsideTests.cpp
+[212/247] Compile [Apple] ShipRigTests.cpp
+[213/247] Compile [Apple] ShipOrdersTests.cpp
+[214/247] Compile [Apple] ShipWatchTests.cpp
+[215/247] Compile [Apple] ShipWalkTests.cpp
+[216/247] Compile [Apple] ShoreWashTests.cpp
+[217/247] Compile [Apple] SprayHullTests.cpp
+[218/247] Compile [Apple] SkyTests.cpp
+[219/247] Compile [Apple] StillArgsTests.cpp
+[220/247] Compile [Apple] ShowCrewTests.cpp
+[221/247] Compile [Apple] SkinTests.cpp
+[222/247] Compile [Apple] ShowroomTests.cpp
+[223/247] Compile [Apple] SquareRigTests.cpp
+[224/247] Compile [Apple] StormWaterTests.cpp
+[225/247] Compile [Apple] SmokeTests.cpp
+[226/247] Compile [Apple] SliceTests.cpp
+[227/247] Compile [Apple] StormTests.cpp
+[228/247] Compile [Apple] TrimmerHandsTests.cpp
+[229/247] Compile [Apple] StartHoldTests.cpp
+** For SailingSim-Mac-Development **
+[230/247] ApplePostBuildSync Executing PostBuildSync [/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim] [NoUba]
+Discovering modules, targets and source code for project...
+Adding projects for all targets...
+Adding projects for all targets took 0.36s
+Adding projects for all game projects took 0.00s
+Adding projects for all modules took 0.89s
+/Users/Shared/Epic Games/UE_5.8/Engine/Source/ThirdParty/Apple/MetalShaderConverter/MetalShaderConverter.build.cs: warning: Referenced directory '/Users/Shared/Epic Games/UE_5.8/Engine/Source/ThirdParty/Apple/MetalShaderConverter/include/metal_irconverter_ext' does not exist.
+Compiling with non-standard Xcode: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer
+Compiling with Mac SDK 27.2, minimum Target OS version 14.00
+Adding additional Xcode project info took 0.71s
+Writing project files... 100%
+Writing xcode workspace /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFiles/SailingSim_Mac_SailingSim.xcworkspace
+Writing project files took 0.18s
+params: UBT_NO_POST_DEPLOY=true /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer/usr/bin/xcodebuild build -workspace "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFiles/SailingSim_Mac_SailingSim.xcworkspace" -scheme "SailingSim" -configuration "Development" -destination generic/platform="macOS" CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION=YES  -allowProvisioningUpdates UE_XCODE_BUILD_MODE=PostBuildSync -hideShellScriptEnvironment
+No certs of truth reported, skipping certificate verification...
+Known Apple certificate for this team is installed!
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build -workspace /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFiles/SailingSim_Mac_SailingSim.xcworkspace -scheme SailingSim -configuration Development -destination generic/platform=macOS CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION=YES -allowProvisioningUpdates UE_XCODE_BUILD_MODE=PostBuildSync -hideShellScriptEnvironment
+
+Build settings from command line:
+    CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION = YES
+    UE_XCODE_BUILD_MODE = PostBuildSync
+
+2026-12-04 07:40:21.839 xcodebuild[64757:16005029] [MT] IDESchemeActionsInvocationRecord: Device <IDEOSXSupportCore.IDEMacPlaceholder: 0x7bbc23a580 (Any Mac | undefined_arch)> is missing operatingSystemVersion, operatingSystemVersionWithBuildNumber.
+Run pre-actions
+
+SchemeAction Touch\ UBT\ generated\ tiles /var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/SchemeScriptAction-i90zqi.sh
+    cd /var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/
+    /bin/sh -c /var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/SchemeScriptAction-i90zqi.sh
+
+ComputePackagePrebuildTargetDependencyGraph
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'SailingSim' in project 'SailingSim (Mac)' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+Build description signature: 6dff6d968533875c3a506ce768955ba6
+Build description path: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac/build/XCBuildData/6dff6d968533875c3a506ce768955ba6.xcbuilddata
+ProcessProductPackaging /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+
+    Entitlements:
+
+    {
+}
+
+    builtin-productPackagingUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements -entitlements -format xml -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent
+
+ProcessProductPackagingDER /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent.der (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /usr/bin/derq query -f xml -i /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent.der --raw
+
+ProcessProductPackaging /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app.xcent (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+
+    Entitlements:
+
+    {
+    "com.apple.security.app-sandbox" = 1;
+    "com.apple.security.get-task-allow" = 1;
+    "com.apple.security.network.client" = 1;
+    "com.apple.security.network.server" = 1;
+}
+
+    builtin-productPackagingUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements -entitlements -format xml -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent
+
+ProcessProductPackagingDER /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app.xcent /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app.xcent.der (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /usr/bin/derq query -f xml -i /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent.der --raw
+
+CompileAssetCatalogVariant thinned /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/Assets.xcassets (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /Applications/Xcode.app/Contents/Developer/usr/bin/actool /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/Assets.xcassets --compile /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --enable-on-demand-resources NO --development-region English --target-device mac --minimum-deployment-target 14.00 --platform macosx
+/* com.apple.actool.compilation-results */
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim (Mac).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_thinned
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim (Mac).build/Mac/SailingSim.build/assetcatalog_output/thinned/AppIcon.icns
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim (Mac).build/Mac/SailingSim.build/assetcatalog_output/thinned/Assets.car
+
+
+CpResource /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources/UEMetadata /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/UEMetadata (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/UEMetadata /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources
+
+LinkAssetCatalog /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/Assets.xcassets (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-linkAssetCatalog --thinned /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_output/thinned --thinned-dependencies /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_unthinned --output /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources --plist-output /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources/Assets.car (in target 'SailingSim' from project 'SailingSim (Mac)')
+note: Emplaced /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources/AppIcon.icns (in target 'SailingSim' from project 'SailingSim (Mac)')
+
+PhaseScriptExecution Copy\ Executable\ and\ Staged\ Data\ into\ .app /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/Script-9E670C810D4423AE8DF90C9D.sh (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /bin/sh -c /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\\\ \\\(Mac\\\).build/Mac/SailingSim.build/Script-9E670C810D4423AE8DF90C9D.sh
+Copying executable and any standalone dylibs into /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/MacOS but do not overwrite unless src is newer
+
+ProcessInfoPlistFile /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Info.plist /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Info.Template.plist (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-infoPlistUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Info.Template.plist -producttype com.apple.product-type.application -genpkginfo /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/PkgInfo -expandbuildsettings -format xml -platform macosx -additionalcontentfile /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Info.plist
+
+CodeSign /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+
+    Signing Identity:     "Sign to Run Locally"
+
+    /usr/bin/codesign --force --sign - --entitlements /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app: replacing existing signature
+
+RegisterExecutionPolicyException /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-RegisterExecutionPolicyException /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app
+
+Validate /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-validationUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app -no-validate-extension -infoplist-subpath Contents/Info.plist
+
+Touch /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /usr/bin/touch -c /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app
+
+RegisterWithLaunchServices /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-lsregisterurl --record-path /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac/build/XCBuildData/registered-launchservices.txt -- /System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister -f -R -trusted /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app
+
+PruneExplicitPrecompiledModules /Users/ben/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SwiftExplicitPrecompiledModules
+
+** BUILD SUCCEEDED **
+
+** For SailingSimEditor-Mac-Development **
+[231/247] Compile [Apple] UiOverhaulTests.cpp
+** For SailingSim-Mac-Development **
+[232/247] WriteMetadata SailingSim.target [NoUba]
+[233/247] sh Executing post build script (PostBuild-1.sh) [NoUba]
+Sentry: Start debug symbols upload
+Sentry: Reading plugin settings from: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Config/DefaultEngine.ini
+Sentry: Automatic symbols upload is disabled in plugin settings. Skipping...
+** For SailingSimEditor-Mac-Development **
+[234/247] Compile [Apple] W3PrepTests.cpp
+[235/247] Compile [Apple] TrafficTests.cpp
+[236/247] Compile [Apple] WildlifeSpriteTests.cpp
+[237/247] Compile [Apple] WeatherWaveTests.cpp
+[238/247] Compile [Apple] WindTests.cpp
+[239/247] Compile [Apple] WavePhysicsTests.cpp
+[240/247] Compile [Apple] WaterTests.cpp
+[241/247] Compile [Apple] WildlifeTests.cpp
+[242/247] Compile [Apple] VisualTests.cpp
+[243/247] Compile [Apple] WorldStreamingTests.cpp
+[244/247] Compile [Apple] UITests.cpp
+[245/247] Link [Apple] libUnrealEditor-SailingSimTests.dylib
+[246/247] Compile [Apple] Module.SentryEditor.cpp
+[247/247] Link [Apple] libUnrealEditor-SentryEditor.dylib
+
+Total time in Unreal Build Accelerator local executor: 57.64 seconds
+Output binary: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim
+Output binary: /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor
+Deploying SailingSim Mac Development...
+Deploying now!
+Deploying SailingSimEditor Mac Development...
+Deploying now!
+
+Result: Succeeded
+Total execution time: 60.61 seconds
+Trace written to file /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Trace.uba with size 55.6kb
+Took 60.77s to run dotnet, ExitCode=0
+No build products were made
+Build command time: 60.78 s
+********** BUILD COMMAND COMPLETED **********
+********** COOK COMMAND STARTED **********
+Running UnrealEditor Cook for project /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject
+Commandlet log file is /Users/Shared/Epic Games/UE_5.8/Engine/Programs/AutomationTool/Saved/Cook-2026.12.04-07.40.38.txt
+Running: /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor-Cmd "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject" -run=Cook  -TargetPlatform=Mac  -unversioned -iterate -fileopenlog -abslog="/Users/Shared/Epic Games/UE_5.8/Engine/Programs/AutomationTool/Saved/Cook-2026.12.04-07.40.38.txt" -stdout -CrashForUAT -unattended -NoLogTimes
+Opening shared memory
+Shared memory doesn't exist, checking legacy lock file
+Checking for a '/tmp/UnrealTraceServer.pid' lock file
+Forking process
+Wait until we know the daemon has started.
+Parent received signal 30
+Daemon signalled successful start
+Forked complete (ret=0)
+LogInit: Display: Running engine for game: SailingSim
+LogCore: Display: Requested channels: 'cpu,gpu,frame,log,bookmark,screenshot,region'
+LogTrace: Display: Control listening on port 1985
+LogCsvProfiler: Display: Metadata set : platform="Mac"
+LogCsvProfiler: Display: Metadata set : config="Development"
+LogCsvProfiler: Display: Metadata set : buildversion="++UE5+Release-5.8-CL-58902052"
+LogCsvProfiler: Display: Metadata set : engineversion="5.8.4-58902052+++UE5+Release-5.8"
+LogCsvProfiler: Display: Metadata set : enginereleaseversion="5.8.4"
+LogCsvProfiler: Display: Metadata set : os="macOS 27.2.1 26B131"
+LogCsvProfiler: Display: Metadata set : cpu="Apple|Apple M5 Pro"
+LogCsvProfiler: Display: Metadata set : pgoenabled="0"
+LogCsvProfiler: Display: Metadata set : pgoprofilingenabled="0"
+LogCsvProfiler: Display: Metadata set : ltoenabled="0"
+LogCsvProfiler: Display: Metadata set : asan="0"
+LogCsvProfiler: Display: Metadata set : mergedmodules="0"
+LogCsvProfiler: Display: Metadata set : compacttset="0"
+LogCsvProfiler: Display: Metadata set : commandline="" /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -run=Cook -TargetPlatform=Mac -unversioned -iterate -fileopenlog -abslog="/Users/Shared/Epic Games/UE_5.8/Engine/Programs/AutomationTool/Saved/Cook-2026.12.04-07.40.38.txt" -stdout -CrashForUAT -unattended -NoLogTimes""
+LogCsvProfiler: Display: Metadata set : loginid="1cbdeab82644d66032054eb963469c43"
+LogCsvProfiler: Display: Metadata set : llm="0"
+LogCsvProfiler: Display: Metadata set : zenstreaming="0"
+Running dotnet Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll -Mode=ValidatePlatforms -OutputSDKs -AllPlatforms -project=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -log=/Users/ben/Library/Logs/Unreal Engine/SailingSimEditor/AutoSDKInfo.txt -verbose -timestamps
+LogCsvProfiler: Display: Metadata set : systemresolution.resx="1280"
+LogCsvProfiler: Display: Metadata set : systemresolution.resy="720"
+LogAudio: Display: Audio Device Manager not initializing due to all audio being disabled. If this is not intentional, please check command line arguments for "-nosound".
+LogAssetRegistry: Display: FindShardedCacheFiles: 1 via .ref, 0 via migration fallback, 1 total
+LogAssetRegistry: Display: CleanupOrphanedCacheFiles (PreLoad): 1 .ref files found, 1 referenced binaries
+LogAssetRegistry: Display: CleanupOrphanedCacheFiles: 1 total binaries, 1 referenced (kept), 0 old-style pre-migration (kept), 0 orphans deleted, 0 orphans locked (kept)
+LogAssetRegistry: Display: LoadCacheFiles: loading 1 cache files, memory-mapping=enabled
+Log file: /Users/ben/Library/Logs/Unreal Engine/SailingSimEditor/AutoSDKInfo.txt
+LogConfig: Display: Loading VulkanPC ini files took 0.05 seconds
+LogConfig: Display: Loading Mac ini files took 0.05 seconds
+LogConfig: Display: Loading Unix ini files took 0.05 seconds
+LogConfig: Display: Loading IOS ini files took 0.05 seconds
+LogConfig: Display: Loading Android ini files took 0.05 seconds
+LogConfig: Display: Loading Windows ini files took 0.05 seconds
+LogConfig: Display: Loading TVOS ini files took 0.05 seconds
+LogConfig: Display: Loading LinuxArm64 ini files took 0.05 seconds
+LogConfig: Display: Loading VisionOS ini files took 0.05 seconds
+LogConfig: Display: Loading Linux ini files took 0.05 seconds
+LogAssetRegistry: Display: Asset registry cache read as 130.2 MiB from ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/CachedAssetRegistry/CachedAssetRegistry_0_DA2616D3144FC6A685AFD288A2AD9B58.bin (memory-mapped=no, platform unsupported)
+##PlatformValidate: Win64 INVALID <UNKNOWN>
+##PlatformValidate: Mac VALID 26.1.1
+##PlatformValidate: IOS VALID 26.1.1
+##PlatformValidate: Android INVALID r27c
+##PlatformValidate: Linux INVALID <UNKNOWN>
+##PlatformValidate: LinuxArm64 INVALID <UNKNOWN>
+##PlatformValidate: TVOS VALID 26.1.1
+##PlatformValidate: VisionOS VALID 26.1.1
+Unable to find required SDK version 'MainVersion' for platform Win64. Check your SDK.json files
+Unable to find required SDK version 'MainVersion' for platform Linux. Check your SDK.json files
+Unable to find required SDK version 'MainVersion' for platform LinuxArm64. Check your SDK.json files
+Trace written to file /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Trace.uba with size 303b
+LogAnalytics: Display: Provider StudioTelemetry.Provider.Log is disabled for this application
+LogAnalytics: Display: Provider StudioTelemetry.Provider.CSV is disabled for this application
+LogAnalytics: Display: Provider StudioTelemetry.Provider.Horde is disabled for this application
+LogAnalytics: Display: Provider StudioTelemetry.Provider.Log is disabled for this application
+LogAnalytics: Display: Provider StudioTelemetry.Provider.CSV is disabled for this application
+LogAnalytics: Display: Provider StudioTelemetry.Provider.Horde is disabled for this application
+LogAsyncCompilation: Display: MemorySharingInfo: UsedMemory=481318MiB, MaxMemoryAvailable=54272MiB
+2026-12-04 07:40:40.736 UnrealEditor-Cmd[65127:16006646] [UE4] Shutdown handler: initialize.
+LogStreaming: Display: AsyncLoading2 - Created: Async Loading Thread: false, Async Post Load: false, Multithreaded: false
+LogHAL: Display: Platform has ~ 48 GB [51539607552 / 68719476736 / 48], which maps to Largest [LargestMinGB=32, LargerMinGB=12, DefaultMinGB=8, SmallerMinGB=6, SmallestMinGB=0)
+LogCsvProfiler: Display: Metadata set : extradevelopmentmemorymb="0"
+LogObj: Display: Attempting to load config data for Default__DownlinkBandwidthManagerConfig before the Class has been constructed/registered/linked (likely during module loading or early startup). This will result in the load silently failing and should be fixed.
+LogTextureFormatASTC: Display: ASTCEnc version 5.0.1 library loaded
+LogTextureFormatManager: Display: Loaded Base TextureFormat: TextureFormatASTC
+LogTextureFormatManager: Display: Loaded Base TextureFormat: TextureFormatDXT
+LogTextureFormatManager: Display: Loaded Base TextureFormat: TextureFormatETC2
+LogTextureFormatManager: Display: Loaded Base TextureFormat: TextureFormatIntelISPCTexComp
+LogTextureFormatOodle: Display: Oodle Texture TFO init; latest sdk version = 2.9.16
+LogTextureFormatOodle: Display: Oodle Texture loading DLL: liboo2texmac64.2.9.16.dylib
+LogTextureFormatManager: Display: Loaded Base TextureFormat: TextureFormatOodle
+LogTextureFormatManager: Display: Loaded Base TextureFormat: TextureFormatUncompressed
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'IOS'
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'IOSClient'
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'Mac'
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'MacEditor'
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'MacServer'
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'MacClient'
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'TVOS'
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'TVOSClient'
+LogTargetPlatformManager: Display: Failed to SetupSDK for platform 'Android'
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'VisionOS'
+LogTargetPlatformManager: Display: Loaded TargetPlatform 'VisionOSClient'
+LogTargetPlatformManager: Display: Building Assets For Mac
+LogObj: Display: Attempting to load config data for Default__SlateThemeManager before the Class has been constructed/registered/linked (likely during module loading or early startup). This will result in the load silently failing and should be fixed.
+LogCsvProfiler: Display: Metadata set : verbatimrhiname="Null"
+LogCsvProfiler: Display: Metadata set : rhiname="Null"
+LogCsvProfiler: Display: Metadata set : rhifeaturelevel="SM6"
+LogCsvProfiler: Display: Metadata set : shaderplatform="METAL_SM6"
+LogCsvProfiler: Display: Metadata set : gpu=""
+LogCsvProfiler: Display: Metadata set : gpudriver=""
+LogTemp: Display: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer
+
+LogDerivedDataCache: Display: ../../../Engine/DerivedDataCache/Compressed.ddp: Opened pak cache for reading. (2911 MiB)
+LogZenServiceInstance: Display: Launching zen utility '/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/zen service status'.
+LogZenServiceInstance: Display: Writing plugin version info to '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zen_plugin_versions.json'
+LogZenServiceInstance: Display: Read zen version cache file from '/Users/ben/Library/Application Support/Epic/UnrealEngine/5.8/Saved/Zen/zen.version', version: '5.8.13-202605190511-macosx-arm64-release-094f62c'
+LogZenServiceInstance: Display: Read zen version cache file from '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zen.version', version: '5.8.13-202605190511-macosx-arm64-release-094f62c'
+LogZenServiceInstance: Display: Installed service at '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zenserver' is up to date
+LogZenServiceInstance: Warning: Failed attach as sponsor process to executable '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zenserver' on port 8558, too many sponsored processes attached already or zenserver is unresponsive
+LogZenServiceInstance: Display: Unreal Zen Storage Server HTTP service at http://[::1]:8558 status: OK!.
+LogDerivedDataCache: Display: ZenLocal: Using ZenServer HTTP service at [::1] with namespace ue.ddc. Status: OK!.
+LogDerivedDataCache: Display: /Users/ben/Library/Application Support/Epic/UnrealEngine/Common/DerivedDataCache: Performance: Latency=0.01ms. RandomReadSpeed=427.12MBs, RandomWriteSpeed=475.13MBs. Assigned SpeedClass 'Local'
+LogUbaHorde: Display: UBA/Horde Configuration [Uba.Provider.Horde]: Not Enabled
+LogShaderCompilers: Display: No distributed shader compiler controller found
+LogShaderCompilers: Display: Using 15 local workers for shader compilation
+LogShaderCompilers: Display: Compiling shader autogen file: ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ShaderAutogen/METAL_SM6/AutogenShaderHeaders.ush
+LogShaderCompilers: Display: Autogen file is unchanged, skipping write.
+LogAssetRegistry: Display: AssetDataGatherer spent 0.000s loading caches from ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/CachedAssetRegistry.
+LogEditorDomain: Display: EditorDomain is Disabled
+LogDeviceProfileManager: Display: Deviceprofile LinuxArm64Editor not found.
+LogDeviceProfileManager: Display: Deviceprofile LinuxArm64 not found.
+LogCsvProfiler: Display: Metadata set : deviceprofile="MacEditor"
+LogStreaming: Display: FlushAsyncLoading(1): 1 QueuedPackages, 0 AsyncPackages
+LogTextureEncodingSettings: Display: Texture Encode Speed: Final (cook).
+LogTextureEncodingSettings: Display: Oodle Texture Encode Speed settings: Fast: RDO Off Lambda=0, Effort=Normal Final: RDO Off Lambda=0, Effort=Normal
+LogTextureEncodingSettings: Display: Shared linear texture encoding: Disabled
+LogMeshReduction: Display: HLOD mesh reduction module (r.ProxyLODMeshReductionModule) set to "ProxyLODMeshReduction" which doesn't exist.
+LogMeshReduction: Display: Using QuadricMeshReduction for automatic static mesh reduction
+LogMeshReduction: Display: Using SkeletalMeshReduction for automatic skeletal mesh reduction
+LogMeshReduction: Display: No automatic mesh merging module available
+LogMeshReduction: Display: No distributed automatic mesh merging module available
+LogVirtualization: Display: VirtualizationSystem name found in ini file: None
+LogVirtualization: Display: FNullVirtualizationSystem mounted, virtualization will be disabled
+LogWorldPartition: Display: FWorldPartitionClassDescRegistry::Initialize started...
+LogWorldPartition: Display: FWorldPartitionClassDescRegistry::Initialize took 2.052 ms
+LogMetaSound: Display: MetaSound Page Target Initialized to 'Default'
+LogAudio: Display: Registering Engine Module Parameter Interfaces...
+LogAudioCaptureCore: Display: No Audio Capture implementations found. Audio input will be silent.
+LogAudioCaptureCore: Display: No Audio Capture implementations found. Audio input will be silent.
+LogSentrySdk: Warning: Sentry requires minimal configuration for its initialization - please provide the DSN in plugin settings.
+LogCsvProfiler: Display: Metadata set : largeworldcoordinates="1"
+LogCsvProfiler: Display: Metadata set : raytracing="0"
+LogCook: Display: CookProcessCount=1. CookMultiprocess is disabled and the cooker is running as a single process.
+LogCook: Display: CookSettings for Memory:
+	MemoryMaxUsedVirtual 0MiB
+	MemoryMaxUsedPhysical 0MiB
+	MemoryMinFreeVirtual 2048MiB
+	MemoryMinFreePhysical 2048MiB
+	MemoryTriggerGCAtPressureLevel None
+	SoftGCMemoryUseTrigger disabled
+	SoftGCTimeBudgetTrigger enabled (0.05 budget, 30s min period)
+LogCook: Display: SkipOnlyEditorOnly is enabled, unsolicited packages will not be cooked unless they are referenced from the cooked version of the instigator package.
+LogCook: Display: ---- Pre Content Initialisation: End ----
+LogCook: Display: ---- Post Content Initialisation: Start ----
+LogAssetRegistry: Display: Package /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Content/Crew/MetaHumanSources/Bow/Bow.uasset uses an unknown custom version and cannot be loaded for the AssetRegistry
+LogAssetRegistry: Display: Package /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Content/Crew/MetaHumanSources/Helm/Helm.uasset uses an unknown custom version and cannot be loaded for the AssetRegistry
+LogAssetRegistry: Display: Package /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Content/Crew/MetaHumanSources/Trimmer/Trimmer.uasset uses an unknown custom version and cannot be loaded for the AssetRegistry
+LogEditorDomain: Display: Cycle detected in parents of class /Script/RigVMDeveloper.RigVMUnitNode. Allow flags for editordomain and incremental cooking will be invalid.
+LogZenStore: Display: Establishing oplog 'SailingSim.1b056e99/EditorDomain'
+LogZenStore: Display: Zen project 'SailingSim.1b056e99' already exists
+LogZenStore: Display: Zen oplog 'SailingSim.1b056e99/EditorDomain' already exists
+LogCook: Display: Waiting for Asset Registry
+LogAssetRegistry: Display: Starting OnFilesLoaded.Broadcast
+LogAssetRegistry: Display: Completed OnFilesLoaded.Broadcast: 0.007s
+LogAssetRegistry: Display: Asset registry cache written as 130.2 MiB to ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/CachedAssetRegistry/CachedAssetRegistry_*.ref
+LogAssetRegistry: Display: CleanupOrphanedCacheFiles (PostWrite): 1 .ref files found, 1 referenced binaries
+LogAssetRegistry: Display:   CachedAssetRegistry_0_DA2616D3144FC6A685AFD288A2AD9B58.bin: deleted (orphaned, unreferenced by any .ref)
+LogAssetRegistry: Display: CleanupOrphanedCacheFiles: 2 total binaries, 1 referenced (kept), 0 old-style pre-migration (kept), 1 orphans deleted, 0 orphans locked (kept)
+LogAssetRegistry: Display: CleanupOrphanedCacheFiles (PostWrite): 1 .ref files found, 1 referenced binaries
+LogAssetRegistry: Display: CleanupOrphanedCacheFiles: 1 total binaries, 1 referenced (kept), 0 old-style pre-migration (kept), 0 orphans deleted, 0 orphans locked (kept)
+LogCook: Display: INCREMENTAL COOK DEPENDENCIES: Enabled. Incremental Cook Dependencies are enabled in Editor.ini:[CookSettings]:LegacyIterative=false.
+LogZenStore: Display: Establishing oplog 'SailingSim.1b056e99/Mac'
+LogZenStore: Display: Zen project 'SailingSim.1b056e99' already exists
+LogStorageServerPlatformFile: Display: Found '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/ue.projectstore'
+LogStorageServerPlatformFile: Display: Using connection settings from ue.projectstore: HostAddrs='[::1]+192.168.50.154+100.82.214.34' and HostPort='8558'
+LogStorageServerPlatformFile: Display: Found '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/ue.projectstore'
+LogStorageServerPlatformFile: Display: Using password authentication from ue.projectstore
+LogStorageServerPlatformFile: Display: Using settings from ue.projectstore: ServerProject='SailingSim.1b056e99' and ServerPlatform='Mac'
+LogStorageServerConnection: Display: Creating zen store connection to [::1]:8558 ("::1").
+LogStorageServerConnection: Display: Zen store connection established to [::1]:8558.
+LogCook: Display: CalculateGlobalDependenciesHash(Mac):
+LogCook: Display: 	FGuid CookIncrementalVersion = ffa12fdc-c822-1fe2-7757-627a12f1d3a7
+LogCook: Display: 	[Editor]:CookSettings.ProjectCookIncrementalVersion = 00000000-0000-0000-0000-000000000000
+LogCook: Display: 	[Engine]:Core.System.CanStripEditorOnlyExportsAndImports = True
+LogCook: Display: 	[Engine]:Core.System.CanSkipEditorReferencedPackagesWhenCooking = False
+LogCook: Display: 	CanUseUnversionedPropertySerialization = True
+LogCook: Display: 	[Editor]:CookSettings.AutomaticOptionalInclusionAssetType = /Script/Niagara.NiagaraScript, /Script/Niagara.NiagaraEmitter, /Script/Niagara.NiagaraSystem, /Script/NiagaraEditor.NiagaraParameterDefinitions, /Script/Niagara.NiagaraEffectType, /Script/Niagara.NiagaraValidationRuleSet, /Script/OptimusCore.OptimusDeformer
+LogCook: Display: 	IsCookFlagSet(ECookInitializationFlags::Unversioned) = True
+LogCook: Display: 	FCoreRedirects::AppendHashOfGlobalRedirects = fe115619418645ec9a2b729820bb199ae47e339fa9d2ec98a7c79fec86c1286f
+LogCook: Display: 	GlobalDependenciesHash(Mac) = afaef717dc8d18003780acec53d92cbdbdf8ec4d12c1cf65ba6995a311990cc9
+LogCook: Display: CookArtifact '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Metadata/ValidationCookArtifact.json' loaded.
+LogCook: Display: INCREMENTAL COOK: Global settings are still valid. Keeping previously cooked packages for platform Mac and cooking only packages that have been modified.
+LogZenStore: Display: Zen oplog 'SailingSim.1b056e99/Mac' already exists
+LogZenStoreWriter: Display: Fetching oplog...
+LogZenStoreWriter: Display: Fetching file manifest...
+LogZenStoreWriter: Display: Fetched '2853' file(s) from oplog 'SailingSim.1b056e99/Mac'
+LogZenStoreWriter: Display: Fetched '6672' packages(s) from oplog 'SailingSim.1b056e99/Mac'
+LogCook: Display: Populating cooked package(s) from ZenStore package store on platform 'Mac'
+LogCook: Display: Found 6672 cooked package(s) in package store.
+LogCook: Display: Sandbox cleanup took 0.013 seconds for platforms Mac
+LogCook: Display: Compiling global changed shaders for platform 'Mac'
+LogShaderLibrary: Display: Reading asset info file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-Global-SF_METAL_SM6-METAL_SM6.assetinfo.json: found 538 existing mappings
+LogShaderLibrary: Display: Loaded asset info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-Global-SF_METAL_SM6-METAL_SM6.assetinfo.json for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-Global-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 538 entries
+LogShaderLibrary: Display: Loaded shader type info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderTypeInfo-Global-SF_METAL_SM6-METAL_SM6.stinfo for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-Global-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 12611 entries
+LogShaderLibrary: Display: Reading asset info file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-Global-SF_METAL_SM6-METAL_SM6.assetinfo.json: found 538 existing mappings
+LogShaderLibrary: Display: Loaded asset info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-Global-SF_METAL_SM6-METAL_SM6.assetinfo.json for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-Global-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 538 entries
+LogShaderLibrary: Display: Loaded shader type info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderTypeInfo-Global-SF_METAL_SM6-METAL_SM6.stinfo for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-Global-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 12611 entries
+LogShaderLibrary: Display: Reading asset info file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-Global-SF_METAL_SM6-METAL_SM6.assetinfo.json: found 538 existing mappings
+LogShaderLibrary: Display: Loaded asset info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-Global-SF_METAL_SM6-METAL_SM6.assetinfo.json for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-Global-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 538 entries
+LogShaderLibrary: Display: Loaded shader type info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderTypeInfo-Global-SF_METAL_SM6-METAL_SM6.stinfo for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-Global-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 12611 entries
+LogShaderLibrary: Display:
+LogShaderLibrary: Display: Shader Library 'Global' (SF_METAL_SM6-METAL_SM6) Stats:
+LogShaderLibrary: Display: =================
+LogShaderLibrary: Display: Assets: 1, Unique Shadermaps: 538 (53800.00%)
+LogShaderLibrary: Display: Total Shaders: 12611, Unique Shaders: 12611 (100.00%)
+LogShaderLibrary: Display: Total Shader Size: 368.22mb, Unique Shaders Size: 368.22mb (100.00%)
+LogShaderLibrary: Display: === Extended info:
+LogShaderLibrary: Display: Minimum number of shaders in shadermap: 1
+LogShaderLibrary: Display: Median number of shaders in shadermap: 3
+LogShaderLibrary: Display: Maximum number of shaders in shadermap: 918
+LogShaderLibrary: Display: Number of shadermaps referencing top 10 most shared shaders:
+LogShaderLibrary: Display:     1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+LogShaderLibrary: Display: Unique shaders itemization (sorted by compressed size):
+LogShaderLibrary: Display: SF_Compute: 8924 shaders (70.76%), compressed size: 174.60 MB (20.03 KB avg per shader), uncompressed size: 246.63 MB (28.30 KB avg per shader)
+LogShaderLibrary: Display: SF_RayGen: 697 shaders (5.53%), compressed size: 132.87 MB (195.21 KB avg per shader), uncompressed size: 296.62 MB (435.79 KB avg per shader)
+LogShaderLibrary: Display: SF_Pixel: 2813 shaders (22.31%), compressed size: 58.15 MB (21.17 KB avg per shader), uncompressed size: 80.50 MB (29.30 KB avg per shader)
+LogShaderLibrary: Display: SF_Vertex: 145 shaders (1.15%), compressed size: 0.87 MB (6.17 KB avg per shader), uncompressed size: 1.26 MB (8.91 KB avg per shader)
+LogShaderLibrary: Display: SF_RayHitGroup: 17 shaders (0.13%), compressed size: 0.76 MB (45.84 KB avg per shader), uncompressed size: 2.60 MB (156.40 KB avg per shader)
+LogShaderLibrary: Display: SF_RayCallable: 7 shaders (0.06%), compressed size: 0.48 MB (70.94 KB avg per shader), uncompressed size: 1.31 MB (191.04 KB avg per shader)
+LogShaderLibrary: Display: SF_RayMiss: 8 shaders (0.06%), compressed size: 0.47 MB (60.25 KB avg per shader), uncompressed size: 1.08 MB (138.41 KB avg per shader)
+LogShaderLibrary: Display: Textual dump saved to '../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Shaders/SF_METAL_SM6-METAL_SM6/ShaderDebug-Global-SF_METAL_SM6-METAL_SM6/Dump.txt'
+LogShaderLibrary: Display: =================
+LogCook: Display: Discovering localized assets for cultures: en
+LogCook: Display: Found 0 localized assets
+LogCook: Display: ---- Post Content Initialisation: End ----
+LogCook: Display: Cooked packages 0 Packages Remain 6377 Total 6377
+LogCook: Display: Cook Diagnostics: OpenFileHandles=191, VirtualMemory=484431MiB, VirtualMemoryAvailable=28267MiB
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Eyebrows_M_FlatThick has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Eyebrows/Eyebrows_M_FlatThick/Eyebrows_M_FlatThick_CardsAtlas_Attribute which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Eyebrows_M_FlatThick has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Eyebrows/Eyebrows_M_FlatThick/Eyebrows_M_FlatThick_CardsAtlas_Tangent which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Mustache_S_Horseshoe has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Mustaches/Mustache_S_Horseshoe/Mustache_S_Horseshoe_CardsAtlas_Attribute which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Mustache_S_Horseshoe has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Mustaches/Mustache_S_Horseshoe/Mustache_S_Horseshoe_CardsAtlas_Tangent which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Mustache_S_Horseshoe has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Mustaches/Mustache_S_Horseshoe/Mustache_S_Horseshoe_ColorXYDepthGroupID which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Mustache_S_Horseshoe has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Mustaches/Mustache_S_Horseshoe/Mustache_S_Horseshoe_RooUVSeedCoverage which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Mustache_S_Horseshoe has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Mustaches/Mustache_S_Horseshoe/Mustache_S_Horseshoe_TangentCoordU which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Hair_S_Casual has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Hair/Hair_S_Casual/Hair_S_Casual_CardsAtlas_Tangent which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Hair_S_Casual has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Hair/Hair_S_Casual/Hair_S_Casual_ColorXYDepthGroupID which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Hair_S_Casual has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Hair/Hair_S_Casual/Hair_S_Casual_TangentStrandU which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Beard_M_MuttonChops has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Beards/Beard_M_MuttonChops/Beard_M_MuttonChops_CardsAtlas_Attribute which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Beard_M_MuttonChops has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Beards/Beard_M_MuttonChops/Beard_M_MuttonChops_CardsAtlas_Tangent which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Beard_M_MuttonChops has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Beards/Beard_M_MuttonChops/Beard_M_MuttonChops_ColorXYDepthGroupID which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/Beard_M_MuttonChops has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/GroomAssets/Beards/Beard_M_MuttonChops/Beard_M_MuttonChops_TangentStrandU which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/MI_WI_Hair_S_Casual_Hair has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/HighlightsTextures/HighlightMask_thin which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/MI_WI_Hair_S_Casual_Hair_Cards has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/HighlightsTextures/HighlightMask_thin which does not exist.
+LogCook: Display: Package /Game/Crew/MetaHumans/Helm/Grooms/MI_WI_Hair_S_Casual_Hair_Helmet has a dependency on package /Game/Crew/MetaHumans/Common/Optional/Grooms/HighlightsTextures/HighlightMask_thin which does not exist.
+LogCook: Display: Garbage collection triggered (Soft). Triggered by conditions:
+  CookSettings.SoftGCTimeTrigger: Periodic triggering of SoftGC: No duration data.
+LogCookCommandlet: Display: GarbageCollection... (Periodic GC)
+LogCook: Display: Cooked packages 6672 Packages Remain 0 Total 6672
+LogCook: Display: Cook Diagnostics: OpenFileHandles=175, VirtualMemory=484493MiB, VirtualMemoryAvailable=28184MiB
+LogCook: Display: ---- Finalisation: Start ----
+LogShaderLibrary: Display: Reading asset info file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-SailingSim-SF_METAL_SM6-METAL_SM6.assetinfo.json: found 209 existing mappings
+LogShaderLibrary: Display: Loaded asset info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-SailingSim-SF_METAL_SM6-METAL_SM6.assetinfo.json for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-SailingSim-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 209 entries
+LogShaderLibrary: Display: Loaded shader type info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderTypeInfo-SailingSim-SF_METAL_SM6-METAL_SM6.stinfo for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-SailingSim-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 3218 entries
+LogShaderLibrary: Display: Reading asset info file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-SailingSim-SF_METAL_SM6-METAL_SM6.assetinfo.json: found 209 existing mappings
+LogShaderLibrary: Display: Loaded asset info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-SailingSim-SF_METAL_SM6-METAL_SM6.assetinfo.json for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-SailingSim-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 209 entries
+LogShaderLibrary: Display: Loaded shader type info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderTypeInfo-SailingSim-SF_METAL_SM6-METAL_SM6.stinfo for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-SailingSim-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 3218 entries
+LogShaderLibrary: Display: Reading asset info file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-SailingSim-SF_METAL_SM6-METAL_SM6.assetinfo.json: found 209 existing mappings
+LogShaderLibrary: Display: Loaded asset info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderAssetInfo-SailingSim-SF_METAL_SM6-METAL_SM6.assetinfo.json for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-SailingSim-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 209 entries
+LogShaderLibrary: Display: Loaded shader type info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderTypeInfo-SailingSim-SF_METAL_SM6-METAL_SM6.stinfo for the shader library /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-SailingSim-SF_METAL_SM6-METAL_SM6.ushaderbytecode: 3218 entries
+LogCook: Display: CookArtifact '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Metadata/ValidationCookArtifact.json' saved.
+LogAssetRegistryGenerator: Display: Saving asset registry v24.
+LogAssetRegistryGenerator: Display: Generated development asset registry /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Metadata/DevelopmentAssetRegistry.bin num assets 6677, size is 5575.20kb, XxHash64[LE] = 0xFAFBFC4628AA7823, waited on hash 0.00 seconds
+LogAssetRegistryGenerator: Display: Generated asset registry num assets 6670, size is 2490.66kb
+LogShaderLibrary: Display:
+LogShaderLibrary: Display: Shader Library 'SailingSim' (SF_METAL_SM6-METAL_SM6) Stats:
+LogShaderLibrary: Display: =================
+LogShaderLibrary: Display: Assets: 200, Unique Shadermaps: 209 (104.50%)
+LogShaderLibrary: Display: Total Shaders: 4947, Unique Shaders: 3218 (65.05%)
+LogShaderLibrary: Display: Total Shader Size: 218.06mb, Unique Shaders Size: 201.06mb (92.20%)
+LogShaderLibrary: Display: === Extended info:
+LogShaderLibrary: Display: Minimum number of shaders in shadermap: 1
+LogShaderLibrary: Display: Median number of shaders in shadermap: 14
+LogShaderLibrary: Display: Maximum number of shaders in shadermap: 737
+LogShaderLibrary: Display: Number of shadermaps referencing top 10 most shared shaders:
+LogShaderLibrary: Display:     130, 61, 40, 37, 35, 35, 35, 33, 19, 18
+LogShaderLibrary: Display: Unique shaders itemization (sorted by compressed size):
+LogShaderLibrary: Display: SF_RayHitGroup: 624 shaders (19.39%), compressed size: 162.39 MB (266.49 KB avg per shader), uncompressed size: 509.21 MB (835.62 KB avg per shader)
+LogShaderLibrary: Display: SF_Compute: 699 shaders (21.72%), compressed size: 16.51 MB (24.19 KB avg per shader), uncompressed size: 23.72 MB (34.76 KB avg per shader)
+LogShaderLibrary: Display: SF_Pixel: 985 shaders (30.61%), compressed size: 10.89 MB (11.32 KB avg per shader), uncompressed size: 15.30 MB (15.91 KB avg per shader)
+LogShaderLibrary: Display: SF_Vertex: 903 shaders (28.06%), compressed size: 10.13 MB (11.49 KB avg per shader), uncompressed size: 15.17 MB (17.20 KB avg per shader)
+LogShaderLibrary: Display: SF_RayCallable: 3 shaders (0.09%), compressed size: 0.73 MB (249.13 KB avg per shader), uncompressed size: 2.29 MB (780.07 KB avg per shader)
+LogShaderLibrary: Display: SF_RayMiss: 4 shaders (0.12%), compressed size: 0.41 MB (104.25 KB avg per shader), uncompressed size: 1.06 MB (271.54 KB avg per shader)
+LogShaderLibrary: Display: Textual dump saved to '../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Shaders/SF_METAL_SM6-METAL_SM6/ShaderDebug-SailingSim-SF_METAL_SM6-METAL_SM6/Dump.txt'
+LogShaderLibrary: Display: =================
+LogCook: Display: Dependent plugin "SteamShared" referenced by "EOS Shared" wasn't found in enabled plugins list when creating cook metadata file... skipping
+LogCook: Display: Dependent plugin "UAF" referenced by "IK Rig" wasn't found in enabled plugins list when creating cook metadata file... skipping
+LogCook: Display: Dependent plugin "UAFAnimGraph" referenced by "IK Rig" wasn't found in enabled plugins list when creating cook metadata file... skipping
+LogCook: Display: Dependent plugin "AVCodecsCore" referenced by "Sentry" wasn't found in enabled plugins list when creating cook metadata file... skipping
+LogCook: Display: Finalize package store(s)...
+LogZenStoreWriter: Display: Flushing...
+LogZenStoreWriter: Display: Saving Zen filesystem manifest '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Metadata/zenfs.manifest'
+LogZenStoreWriter: Display: Output:	50357 Public runtime script objects
+LogCook: Display: Cook by the book total time in tick 0.400880s total time 3.717510
+LogCook: Display: Peak Used virtual 484715 MiB Peak Used physical 2483 MiB
+LogCook: Display: Packages Cooked: 2, Packages Incrementally Skipped: 6663, Packages Skipped by Platform: 7, Total Packages: 6672
+LogCookStats: Display: Hierarchy Timer Information:
+LogCookStats: Display:   Root: 0.000s (0)
+LogCookStats: Display:     CleanSandbox: 0.013s (1)
+LogCookStats: Display:     CollectFilesToCook: 0.054s (1)
+LogCookStats: Display:       CookModificationDelegate: 0.000s (1)
+LogCookStats: Display:     GenerateLongPackageName: 0.008s (1)
+LogCookStats: Display:     TickMainCookLoop: 0.401s (2)
+LogCookStats: Display:       PumpPollables: 0.000s (2)
+LogCookStats: Display:       PumpRequests: 0.369s (1)
+LogCookStats: Display:       LoadPackageForCooking: 0.008s (2)
+LogCookStats: Display:       ValidateSourcePackage: 0.000s (2)
+LogCookStats: Display:       PostLoadPackageFixup: 0.000s (1)
+LogCookStats: Display:       SavingPackages: 0.010s (3)
+LogCookStats: Display:         PollPendingCookedPlatformDatas: 0.000s (6)
+LogCookStats: Display:         PrepareSave: 0.002s (6)
+LogCookStats: Display:         PrecachePlatformDataForNextPackage: 0.000s (1)
+LogCookStats: Display:           PrepareSave: 0.000s (1)
+LogCookStats: Display:         SaveCookedPackage: 0.008s (2)
+LogCookStats: Display:           GEditorSavePackage: 0.008s (2)
+LogCookStats: Display:             VerifyCanCookPackage: 0.000s (2)
+LogCookStats: Display:           TargetDomainDependencies: 0.000s (2)
+LogCookStats: Display:         ClearAllCachedCookedPlatformData: 0.000s (2)
+LogCookStats: Display:       WaitForAsync: 0.012s (1)
+LogCookStats: Display:     CookByTheBookFinished: 1.492s (1)
+LogCookStats: Display:       SavingCurrentIniSettings: 0.015s (1)
+LogCookStats: Display:         ProcessingAccessedStrings: 0.001s (1)
+LogCookStats: Display:       ChunkGeneration: 0.005s (1)
+LogCookStats: Display:       FinishPopulateShaderLibrary: 0.034s (1)
+LogCookStats: Display:       CalculateReferencedSet: 0.000s (1)
+LogCookStats: Display:       CookArtifacts.UpdateOplogPackages: 0.002s (1)
+LogCookStats: Display:       PruneShaderLibrary: 0.000s (1)
+LogCookStats: Display:       GeneratorPreSave: 0.000s (1)
+LogCookStats: Display:       BuildChunkManifest: 0.019s (1)
+LogCookStats: Display:         FixupPackageDependenciesForChunks: 0.003s (1)
+LogCookStats: Display:       SaveManifests: 0.000s (1)
+LogCookStats: Display:       SaveAssetRegistry: 0.125s (1)
+LogCookStats: Display:       WriteCookerOpenOrder: 0.000s (1)
+LogCookStats: Display:       WriteCookMetadata: 0.000s (1)
+LogCookStats: Display:       WriteReferencedSet: 0.002s (1)
+LogCookStats: Display:       FinalizePackageStore: 0.047s (1)
+LogCookStats: Display: Incrementally Modified Counts for Each Class:
+LogCookStats: Display: 	Total, 2
+LogCookStats: Display: 	/Script/Engine.Material, 1
+LogCookStats: Display: 	/Script/Engine.World, 1
+LogCookStats: Display: Misc Cook Stats
+LogCookStats: Display: ===============
+LogCookStats: Display: Validation
+LogCookStats: Display:     Stats=[]
+LogCookStats: Display: Niagara
+LogCookStats: Display:     NiagaraScriptTranslationCount=0
+LogCookStats: Display:     NiagaraCpuScriptCompileCount=0
+LogCookStats: Display:     NiagaraCpuScriptDdcCacheHitCount=0
+LogCookStats: Display:     NiagaraCpuScriptDdcCacheMissCount=0
+LogCookStats: Display:     NiagaraGpuScriptCompileCount=0
+LogCookStats: Display:     NiagaraGpuScriptDdcCacheHitCount=0
+LogCookStats: Display:     NiagaraGpuScriptDdcCacheMissCount=0
+LogCookStats: Display:     NiagaraSystemWaitForCompilationCompleteTime=0.000000
+LogCookStats: Display: OpenColorIOShader.Misc
+LogCookStats: Display:     ShadersCompiled=0
+LogCookStats: Display: ComputeKernelShader.Misc
+LogCookStats: Display:     ShadersCompiled=0
+LogCookStats: Display: NiagaraShader.Misc
+LogCookStats: Display:     ShadersCompiled=0
+LogCookStats: Display: ShaderCompiler
+LogCookStats: Display:     BlockingTimeSec=0.000041
+LogCookStats: Display:     AsyncCompileTimeSec=0.000000
+LogCookStats: Display:     GlobalBeginCompileShaderTimeSec=0.000000
+LogCookStats: Display:     GlobalBeginCompileShaderCalls=0
+LogCookStats: Display:     ProcessAsyncResultsTimeSec=0.000038
+LogCookStats: Display: GlobalShader.Misc
+LogCookStats: Display:     ShadersCompiled=0
+LogCookStats: Display: Material
+LogCookStats: Display:     FinishCacheShadersSec=0.000478
+LogCookStats: Display: Cook.Profile.Params
+LogCookStats: Display:     CookProject=SailingSim
+LogCookStats: Display:     CookCultures=
+LogCookStats: Display:     CookLabel=
+LogCookStats: Display:     TargetPlatforms=Mac
+LogCookStats: Display:     IsCookAll=false
+LogCookStats: Display:     IsCookOnTheFly=false
+LogCookStats: Display:     IsIncrementalCook=true
+LogCookStats: Display:     IsIterativeCook=true
+LogCookStats: Display:     IsFastCook=false
+LogCookStats: Display:     IsUnversioned=true
+LogCookStats: Display: CookOnTheFlyServer.Package.Load
+LogCookStats: Display:     NumRequestedLoads=1
+LogCookStats: Display:     NumPackagesLoaded=12
+LogCookStats: Display:     NumInlineLoads=11
+LogCookStats: Display: CookOnTheFlyServer.Package.Save
+LogCookStats: Display:     NumPackagesIncrementallySkipped=6663
+LogCookStats: Display: CookOnTheFlyServer.QueueSize
+LogCookStats: Display:     PeakRequest=2
+LogCookStats: Display:     PeakLoad=2
+LogCookStats: Display:     PeakSave=2
+LogCookStats: Display: Package.Load
+LogCookStats: Display:     LoadPackageTimeSec=0.164280
+LogCookStats: Display: Package.Save
+LogCookStats: Display:     NumPackagesSaved=2
+LogCookStats: Display:     SavePackageTimeSec=0.003810
+LogCookStats: Display:     TagPackageExportsPresaveTimeSec=0.000000
+LogCookStats: Display:     TagPackageExportsTimeSec=0.000000
+LogCookStats: Display:     FullyLoadLoadersTimeSec=0.000000
+LogCookStats: Display:     ResetLoadersTimeSec=0.000000
+LogCookStats: Display:     TagPackageExportsGetObjectsWithOuter=0.000000
+LogCookStats: Display:     TagPackageExportsGetObjectsWithMarks=0.000000
+LogCookStats: Display:     SerializeImportsTimeSec=0.000000
+LogCookStats: Display:     SortExportsSeekfreeInnerTimeSec=0.000000
+LogCookStats: Display:     SerializeExportsTimeSec=0.000000
+LogCookStats: Display:     SerializeBulkDataTimeSec=0.000006
+LogCookStats: Display:     AsyncWriteTimeSec=0.000000
+LogCookStats: Display:     MBWritten=0.000000
+LogCookStats: Display: Package.DifferentPackagesSizeMBPerAsset
+LogCookStats: Display: Package.NumberOfDifferencesInPackagesPerAsset
+LogCookStats: Display: Package.PackageDifferencesSizeMBPerAsset
+LogCookStats: Display: Package.DiffTotal
+LogCookStats: Display:     NumberOfDifferentPackages=0
+LogCookStats: Display:     DifferentPackagesSizeMB=0.000000
+LogCookStats: Display:     NumberOfDifferencesInPackages=0
+LogCookStats: Display:     PackageDifferencesSizeMB=0.000000
+LogCookStats: Display: UnversionedProperties
+LogCookStats: Display:     SavedStructs=0
+LogCookStats: Display:     SavedMB=0
+LogCookStats: Display:     EquivalentTaggedMB=0
+LogCookStats: Display:     CompressionRatio=nan
+LogCookStats: Display:     BitfieldWasteKB=0
+LogCookStats: Display:
+LogCookStats: Display: Cook Profile
+LogCookStats: Display: ============
+LogCookStats: Display:  0.CookWallTimeSec=14.781508
+LogCookStats: Display:  0. 0.StartupWallTimeSec=10.904840
+LogCookStats: Display:  0. 1.CookProcessingTime=3.876668
+LogCookStats: Display:  0. 1. 1.StartCookByTheBookTimeSec=1.967269
+LogCookStats: Display:  0. 1. 1. 0.BlockOnAssetRegistryTimeSec=0.757526
+LogCookStats: Display:  0. 1. 1. 1.GameCookModificationDelegateTimeSec=0.000379
+LogCookStats: Display:  0. 1. 2.TickCookOnTheSideTimeSec=0.398973
+LogCookStats: Display:  0. 1. 2. 0.TickCookOnTheSideLoadPackagesTimeSec=0.007517
+LogCookStats: Display:  0. 1. 2. 1.TickCookOnTheSideSaveCookedPackageTimeSec=0.008121
+LogCookStats: Display:  0. 1. 2. 1. 0.TickCookOnTheSideResolveRedirectorsTimeSec=0.000000
+LogCookStats: Display:  0. 1. 2. 2.TickCookOnTheSidePrepareSaveTimeSec=0.001673
+LogCookStats: Display:  0. 1. 3.TickLoopGCTimeSec=0.014267
+LogCookStats: Display:  0. 1. 4.TickLoopRecompileShaderRequestsTimeSec=0.000000
+LogCookStats: Display:  0. 1. 5.TickLoopShaderProcessAsyncResultsTimeSec=0.000002
+LogCookStats: Display:  0. 1. 6.TickLoopProcessDeferredCommandsTimeSec=0.000007
+LogCookStats: Display:  0. 1. 7.TickLoopTickCommandletStatsTimeSec=0.000000
+LogCookStats: Display:  0. 1. 8.TickLoopFlushRenderingCommandsTimeSec=0.000041
+LogCookStats: Display:  0. 1. 9.ShaderFlushTimeSec=0.000000
+LogCookStats: Display:  0. 1. 10.ValidationTimeSec=0.000000
+LogCookStats: Display:
+LogCookStats: Display: DDC Summary Stats
+LogCookStats: Display: =================
+LogCookStats: Display: BackEnd         = Installed
+LogCookStats: Display: HasLocalCache   =      true
+LogCookStats: Display: HasSharedCache  =     false
+LogCookStats: Display: HasCloudCache   =     false
+LogCookStats: Display: HasZenCache     =      true
+LogCookStats: Display: TotalGetHits    =       682
+LogCookStats: Display: TotalGetMisses  =         0
+LogCookStats: Display: TotalGets       =       682
+LogCookStats: Display: TotalGetHitPct  =  1.000000
+LogCookStats: Display: GetMissPct      =  0.000000
+LogCookStats: Display: TotalPutHits    =         0
+LogCookStats: Display: TotalPutMisses  =         0
+LogCookStats: Display: TotalPuts       =         0
+LogCookStats: Display: TotalPutHitPct  =  0.000000
+LogCookStats: Display: PutMissPct      =  0.000000
+LogCookStats: Display: LocalGetHits    =       682
+LogCookStats: Display: LocalGetMisses  =         0
+LogCookStats: Display: LocalGetTotal   =       682
+LogCookStats: Display: LocalGetHitPct  =  1.000000
+LogCookStats: Display: SharedGetHits   =         0
+LogCookStats: Display: SharedGetTotal  =         0
+LogCookStats: Display: SharedGetHitPct =  0.000000
+LogCookStats: Display: ZenLocalGetHits =       682
+LogCookStats: Display: ZenLocalGetTotal=       682
+LogCookStats: Display: ZenLocalGetHitPct=  1.000000
+LogCookStats: Display: ZenRemoteGetHits=         0
+LogCookStats: Display: ZenRemoteGetTotal=         0
+LogCookStats: Display: ZenRemoteGetHitPct=  0.000000
+LogCookStats: Display: ZenRemoteReadSpeed=  0.000000
+LogCookStats: Display: ZenRemoteWriteSpeed=  0.000000
+LogCookStats: Display: ZenRemoteLatency=  0.000000
+LogCookStats: Display: CloudGetHits    =         0
+LogCookStats: Display: CloudGetTotal   =         0
+LogCookStats: Display: CloudGetHitPct  =  0.000000
+LogCookStats: Display: LocalLatency    =  5.997034
+LogCookStats: Display: LocalReadSpeed  =2750.477284
+LogCookStats: Display: LocalWriteSpeed =  0.000000
+LogCookStats: Display: SharedLatency   =  0.000000
+LogCookStats: Display: SharedReadSpeed =  0.000000
+LogCookStats: Display: SharedWriteSpeed=  0.000000
+LogCookStats: Display: CloudLatency    =  0.000000
+LogCookStats: Display: CloudReadSpeed  =  0.000000
+LogCookStats: Display: CloudWriteSpeed =  0.000000
+LogCookStats: Display:
+LogCookStats: Display: DDC Resource Stats
+LogCookStats: Display: =======================================================================================================
+LogCookStats: Display: Asset Type                          Total Time (Sec)  GameThread Time (Sec)  Assets Built  MB Processed
+LogCookStats: Display: ----------------------------------  ----------------  ---------------------  ------------  ------------
+LogCookStats: Display: GlobalShader                                    1.93                   0.01             0        370.80
+LogCookStats: Display: StaticMesh                                      0.01                   0.00             0          0.65
+LogCookStats: Display: DistanceField                                   0.01                   0.00             0          0.47
+LogCookStats: Display: CardRepresentation                              0.00                   0.00             0          0.01
+LogCookStats: Display: NavCollision                                    0.00                   0.00             0          0.02
+LogCookStats: Display: MaterialShader                                  0.00                   0.00             0          1.17
+LogCookStats: Display: BulkDataList                                    0.00                   0.00             0          0.00
+LogCookStats: Display: BodySetup                                       0.00                   0.00             0          0.42
+LogCookStats: Display: SkeletalMesh                                    0.00                   0.00             0          0.06
+LogCookStats: Display:
+LogCookStats: Display: Accumulated DDC Resource Stats Per Asset Type
+LogCookStats: Display: =======================================================================================================
+LogCookStats: Display: AnimationSequence                               0.00                   0.00             0          0.00
+LogCookStats: Display: Audio                                           0.00                   0.00             0          0.00
+LogCookStats: Display: CardRepresentation                              0.00                   0.00             0          0.01
+LogCookStats: Display: DistanceField                                   0.01                   0.00             0          0.47
+LogCookStats: Display: MaterialShader                                  0.00                   0.00             0          1.17
+LogCookStats: Display: MaterialTranslation                             0.00                   0.00             0          0.00
+LogCookStats: Display: NiagaraScript                                   0.00                   0.00             0          0.00
+LogCookStats: Display: SkeletalMesh                                    0.00                   0.00             0          0.06
+LogCookStats: Display: StaticMesh                                      0.01                   0.00             0          0.65
+LogCookStats: Display: Texture                                         0.00                   0.00             0          0.00
+LogCookStats: Display: Other                                           1.94                   0.01             0        371.24
+LogPackageBuildDependencyTracker: Display: Package Accesses (140 referencing packages with a total of 637 unique accesses)
+LogConfigBuildDependencyTracker: Display: Config Accesses (45 referencing packages with a total of 101 unique accesses). 1815 unique accesses that were not associated with a package.
+LogCook: Display: ---- Finalisation: End ----
+LogCook: Display: Done!
+LogSavePackage: Display: Took 0.001245s to verify the EDL loading graph.
+LogInit: Display:
+LogInit: Display: Warning/Error Summary (Unique only)
+LogInit: Display: -----------------------------------
+LogInit: Display: LogZenServiceInstance: Warning: Failed attach as sponsor process to executable '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zenserver' on port 8558, too many sponsored processes attached already or zenserver is unresponsive
+LogInit: Display: LogSentrySdk: Warning: Sentry requires minimal configuration for its initialization - please provide the DSN in plugin settings.
+LogInit: Display:
+LogInit: Display: Success - 0 error(s), 2 warning(s)
+LogInit: Display:
+Execution of commandlet took:  3.88 seconds, PeakPhysMemoryMB=2483 MB, PeakVirtMemoryMB=484715 MB
+LogAssetRegistry: Display: CleanupOrphanedCacheFiles (PostWrite): 1 .ref files found, 1 referenced binaries
+LogAssetRegistry: Display: CleanupOrphanedCacheFiles: 1 total binaries, 1 referenced (kept), 0 old-style pre-migration (kept), 0 orphans deleted, 0 orphans locked (kept)
+LogStreaming: Display: ============ Loader Stats ============
+LogStreaming: Display: Unique Partial Flushes: 0
+LogStreaming: Display: ============ Loader Stats End ============
+LogShaderCompilers: Display: Exiting ShaderCompilingThread
+2026-12-04 07:40:54.703 UnrealEditor-Cmd[65127:16006607] [UE4] Shutdown handler: cleanup.
+Opening shared memory
+Shared memory doesn't exist, checking legacy lock file
+Checking for a '/tmp/UnrealTraceServer.pid' lock file
+Forking process
+Opening shared memory
+Starting the store
+Reading settings from '/Users/ben/UnrealEngine/UnrealTrace/Settings.ini'
+
+Unable to open settings file /Users/ben/UnrealEngine/UnrealTrace/Settings.ini.
+
+Store settings (/Users/ben/UnrealEngine/UnrealTrace/Settings.ini):
+ - Store port: 1989
+ - Recorder port: 1981
+ - Thread count: 0
+ - Sponsored mode: 1
+ - Directory: '/Users/ben/UnrealEngine/UnrealTrace/Store/001'
+Watcher enabled on /Users/ben/UnrealEngine/UnrealTrace/Store/001
+Signalling parent 65131
+Terminating server, no sponsors or connections active.
+Received signal 15
+Daemon is exiting without errors.
+Listening cancelled, closing port...
+Listening cancelled, closing port...
+Took 16.24s to run UnrealEditor-Cmd, ExitCode=0
+Cook command time: 16.27 s
+********** COOK COMMAND COMPLETED **********
+********** STAGE COMMAND STARTED **********
+Creating UECommandLine.txt
+Creating Staging Manifest...
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/Keywords.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/WordCount.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseEditorSettings.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Mac/MacEditorPerProjectUserSettings.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseLightmass.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseUnrealInsightsSettings.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/PropertyNames.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/RepairData.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/Engine.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/Editor.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseSourceControlSettings.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/PortableObjectImport.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/Category.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseEditorKeyBindings.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BasePakFileRules.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseEditor.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/PortableObjectExport.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseEditorPerProjectUserSettings.ini
+Excluding config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Localization/ToolTips.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/PluginBase.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/ConsoleVariables.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseCompat.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Mac/BaseMacEngine.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Mac/BaseMacInput.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Mac/DataDrivenPlatformInfo.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/VulkanPC/DataDrivenPlatformInfo.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseInstallBundle.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseInput.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseDeviceProfiles.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseMaterialExpressions.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Base.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseScalability.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseRuntimeOptions.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseHardware.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseGameUserSettings.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseGame.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Mac/MacGame.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Layouts/UE4ClassicLayout.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/Layouts/DefaultLayout.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/BaseEngine.ini
+Including config file /Users/Shared/Epic Games/UE_5.8/Engine/Config/ConfigRedirects.ini
+Excluding config file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Config/DefaultEditor.ini
+Including config file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Config/DefaultInput.ini
+Including config file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Config/DefaultEngine.ini
+Including config file /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Config/DefaultGame.ini
+Unable to find directory "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Content/BuildStamp" for staging, retrieved from "/Script/UnrealEd.ProjectPackagingSettings" "DirectoriesToAlwaysStageAsUFS"
+Reading oplog from Zen...
+Reading oplog from http://[::1]:8558/prj/SailingSim.1b056e99/oplog/Mac/entries?trim_by_referencedset=true
+Parsed 6667 package entries from oplog.
+Cleaning Stage Directory: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac
+Creating pak using staging manifest.
+DumpManifest: /Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/PrePak_Mac_NonUFSFiles.txt, NumItems: 24
+DumpManifest: /Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/PrePak_Mac_NonUFSFilesDebug.txt, NumItems: 5
+DumpManifest: /Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/PrePak_Mac_UFSFiles.txt, NumItems: 14082
+No matching platform for PakFileRules for Section ExcludeContentForMobile : Mac
+Using 0 pak order files:
+Running UnrealPak with arguments: "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject"  -cryptokeys="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Metadata/Crypto.json" -unattended -compressionformats=Oodle -compresslevel=4 -compressmethod=Kraken  -ProjectStore="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/ue.projectstore" -platform=Mac  -CreateMultiple="/Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/PakCommands.txt"
+Running: /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealPak "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject"  -cryptokeys="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Metadata/Crypto.json" -unattended -compressionformats=Oodle -compresslevel=4 -compressmethod=Kraken  -ProjectStore="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/ue.projectstore" -platform=Mac  -CreateMultiple="/Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/PakCommands.txt"
+OodleDataCompression: Display: Oodle v2.9.16 format for pak/iostore with method=Kraken, level=4=Normal
+LogStreaming: Display: AsyncLoading2 - Created: Async Loading Thread: false, Async Post Load: false, Multithreaded: false
+LogPakFile: Display: ProjectDir: ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/
+LogPakFile: Display: Parsing crypto keys from a crypto key cache file
+LogPakFile: Display: CompressionFormats in priority order: Oodle, Zlib
+LogZenServiceInstance: Display: Launching zen utility '/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/zen service status'.
+LogZenServiceInstance: Display: Writing plugin version info to '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zen_plugin_versions.json'
+LogZenServiceInstance: Display: Read zen version cache file from '/Users/ben/Library/Application Support/Epic/UnrealEngine/5.8/Saved/Zen/zen.version', version: '5.8.13-202605190511-macosx-arm64-release-094f62c'
+LogZenServiceInstance: Display: Read zen version cache file from '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zen.version', version: '5.8.13-202605190511-macosx-arm64-release-094f62c'
+LogZenServiceInstance: Display: Installed service at '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zenserver' is up to date
+LogZenServiceInstance: Warning: Failed attach as sponsor process to executable '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zenserver' on port 8558, too many sponsored processes attached already or zenserver is unresponsive
+LogZenServiceInstance: Display: Unreal Zen Storage Server HTTP service at http://[::1]:8558 status: OK!.
+LogZenStore: Display: Opening oplog SailingSim.1b056e99 / Mac
+LogIoStore: Display: Fetched 6668 oplog items from Zen in 2.39 seconds
+LogIoStore: Display: Parsed 6668 oplog items 0.02 seconds, 15137 chunks
+LogIoStore: Display: Loaded 12276 chunk hashes from Zen in 0.10 seconds, 12276 hashes updated in 0.00 seconds
+LogPakFile: Display: Oodle enabled on 'NoPluginCompression' files
+LogPakFile: Display: Loading response file /Users/Shared/Epic Games/UE_5.8/Engine/Programs/AutomationTool/Saved/ResponseFiles/PakList_SailingSim-Mac.txt
+LogPakFile: Display: Added 1804 entries to add to pak file.
+LogPakFile: Display: Collecting files to add to pak file...
+LogPakFile: Display: Collected 1804 files in 0.00s.
+LogPakFile: Display: Creating pak /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim/Content/Paks/SailingSim-Mac.pak.
+LogPakFile: Display: Created pak file: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim/Content/Paks/SailingSim-Mac.pak
+LogPakFile: Display: CompressionFormat 0 [Oodle] : 463 files, 283876277 -> 125627465 bytes
+LogPakFile: Display: CompressionFormat 2 [None] : 1341 files, 786353 -> 786353 bytes
+LogPakFile: Display: Added 1804 files, 126741816 bytes total
+LogPakFile: Display: PrimaryIndex size: 40942 bytes
+LogPakFile: Display: PathHashIndex size: 54653 bytes
+LogPakFile: Display: FullDirectoryIndex size: 59422 bytes
+LogPakFile: Display: Compression summary: 44.25% of original size. Compressed Size 125627465 bytes, Original Size 283876277 bytes.
+LogPakFile: Display: Encryption - DISABLED
+LogPakFile: Display:
+LogPakFile: Display: Writer and Compression Threads exited.
+LogPakFile: Display: UnrealPak executed in 2.736410 seconds
+Took 3.73s to run UnrealPak, ExitCode=0
+Running UnrealPak with arguments: "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject" /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -CreateGlobalContainer="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim/Content/Paks/global.utoc" -ProjectStore="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/ue.projectstore" -CookedDirectory="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac" -Commands="/Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/IoStoreCommands.txt" -compressionformats=Oodle -compresslevel=4 -compressmethod=Kraken   -cryptokeys="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Metadata/Crypto.json" -compressionMinBytesSaved=1024 -compressionMinPercentSaved=5 -WriteBackMetadataToAssetRegistry=Disabled -platform=Mac  -unattended
+Running: /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealPak "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject" /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -CreateGlobalContainer="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim/Content/Paks/global.utoc" -ProjectStore="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/ue.projectstore" -CookedDirectory="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac" -Commands="/Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/IoStoreCommands.txt" -compressionformats=Oodle -compresslevel=4 -compressmethod=Kraken   -cryptokeys="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Metadata/Crypto.json" -compressionMinBytesSaved=1024 -compressionMinPercentSaved=5 -WriteBackMetadataToAssetRegistry=Disabled -platform=Mac  -unattended
+LogTrace: Display: Control listening on port 1985
+OodleDataCompression: Display: Oodle v2.9.16 format for pak/iostore with method=Kraken, level=4=Normal
+LogStreaming: Display: AsyncLoading2 - Created: Async Loading Thread: false, Async Post Load: false, Multithreaded: false
+LogPakFile: Display: ProjectDir: ../../../../../../ben/myProjects/sailing-sim/Artifacts/wt-code/
+LogIoStore: Display: ==================== IoStore Utils ====================
+LogIoStore: Display: Parsing crypto keys from a crypto key cache file '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Metadata/Crypto.json'
+LogIoStore: Display: Container signing - DISABLED
+LogIoStore: Display: Directory index - ENABLED
+LogIoStore: Display: Using compression format 'Oodle'
+LogConfig: Display: Read in platform Mac ini files took 0.01 seconds
+LogIoStore: Display: Using memory mapping alignment '16384'
+LogIoStore: Display: Using compression block size '65536'
+LogIoStore: Display: Using compression block alignment '65536'
+LogIoStore: Display: Using compression min bytes saved '1024'
+LogIoStore: Display: Using compression min percent saved '5'
+LogIoStore: Display: Using max partition size '0'
+LogIoStore: Display: Not using DDC for compression
+LogIoStore: Display: Container metadata disabled
+LogIoStore: Display: Using command list file: '/Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/IoStoreCommands.txt'
+LogIoStore: Display: Selected Oodle level 4 (Normal) from command line for shaders
+LogZenServiceInstance: Display: Launching zen utility '/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/zen service status'.
+LogZenServiceInstance: Display: Writing plugin version info to '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zen_plugin_versions.json'
+LogZenServiceInstance: Display: Read zen version cache file from '/Users/ben/Library/Application Support/Epic/UnrealEngine/5.8/Saved/Zen/zen.version', version: '5.8.13-202605190511-macosx-arm64-release-094f62c'
+LogZenServiceInstance: Display: Read zen version cache file from '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zen.version', version: '5.8.13-202605190511-macosx-arm64-release-094f62c'
+LogZenServiceInstance: Display: Installed service at '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zenserver' is up to date
+LogZenServiceInstance: Warning: Failed attach as sponsor process to executable '/Users/ben/Library/Application Support/Epic/UnrealEngine/Common/Zen/Install/zenserver' on port 8558, too many sponsored processes attached already or zenserver is unresponsive
+LogZenServiceInstance: Display: Unreal Zen Storage Server HTTP service at http://[::1]:8558 status: OK!.
+LogZenStore: Display: Opening oplog SailingSim.1b056e99 / Mac
+LogIoStore: Display: Fetched 6668 oplog items from Zen in 2.44 seconds
+LogIoStore: Display: Parsed 6668 oplog items 0.02 seconds, 15137 chunks
+LogIoStore: Display: Loaded 12276 chunk hashes from Zen in 0.05 seconds, 12276 hashes updated in 0.00 seconds
+LogIoStore: Display: Searching for cooked assets in folder '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac'
+LogIoStore: Display: Found '4' files
+LogIoStore: Display: Creating container targets...
+LogIoStore: Display: Processing shader libraries, compressing with Oodle Mermaid, level 4 (Normal)
+LogIoStore: Display: Shader library chunk override is disabled
+LogShaderLibrary: Display: Created IoStoreShaderArchive header: shaders grouped in 1071 groups (236 of them didn't need new indices), average uncompressed size 616810 bytes, min 3871 bytes, max 3482763 bytes (r.ShaderCodeLibrary.MaxShaderGroupSize=1048576)
+LogIoStore: Display: Global-SF_METAL_SM6(METAL_SM6): Recompressed 12611 shaders as 1071 groups. Library size changed from 377052 KB (1.71 : 1 ratio) to 290816 KB (2.22 : 1 ratio), 77.13% of previous.
+LogIoStore: Display: Save IoStoreShaderCodeArchive 'Global-SF_METAL_SM6-METAL_SM6' with ChunkId 'f150c46002ec7d9b00000008' for target file '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-Global-SF_METAL_SM6-METAL_SM6.ushaderbytecode'
+LogShaderLibrary: Display: Created IoStoreShaderArchive header: shaders grouped in 819 groups (465 of them didn't need new indices), average uncompressed size 725613 bytes, min 4559 bytes, max 1865160 bytes (r.ShaderCodeLibrary.MaxShaderGroupSize=1048576)
+LogIoStore: Display: SailingSim-SF_METAL_SM6(METAL_SM6): Recompressed 3218 shaders as 819 groups. Library size changed from 205882 KB (2.82 : 1 ratio) to 193147 KB (3.00 : 1 ratio), 93.81% of previous.
+LogIoStore: Display: Save IoStoreShaderCodeArchive 'SailingSim-SF_METAL_SM6-METAL_SM6' with ChunkId '8674e7ce15fbaadd00000008' for target file '/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/Cooked/Mac/SailingSim/Content/ShaderArchive-SailingSim-SF_METAL_SM6-METAL_SM6.ushaderbytecode'
+LogIoStore: Display: Shaders processed in 1.92 seconds
+LogIoStore: Display: Initialized WriteRequestManager with MaxConcurrentSourceReads=9 (18 cores), MaxSourceBufferMemory=3072MiB
+LogIoStore: Display: Processing redirects...
+LogIoStore: Display: Creating disk layout...
+LogIoStore: Display: Ordered 6665 packages using fallback bundle order
+LogIoStore: Display: Disabled WriteRequestManager memory throttling, MaxConcurrentSourceReads=9 (18 cores)
+LogIoStore: Display: Writing container(s)...
+LogIoStore: Display: Writing chunks 4999/14170... [3252 compressed] [8377 compression tasks] [Scheduled: 2039 MiB] [Physical: 3305 MiB, Virtual: 483666 MiB]
+LogIoStore: Display: Writing chunks 8519/14170... [6630 compressed] [5866 compression tasks] [Scheduled: 2045 MiB] [Physical: 4249 MiB, Virtual: 484221 MiB]
+LogIoStore: Display: Writing chunks 8893/14170... [7001 compressed] [605 compression tasks] [Scheduled: 2047 MiB] [Physical: 3731 MiB, Virtual: 482992 MiB]
+LogIoStore: Display: Writing chunks 9473/14170... [7580 compressed] [7641 compression tasks] [Scheduled: 2047 MiB] [Physical: 4785 MiB, Virtual: 484003 MiB]
+LogIoStore: Display: Writing chunks 10559/14170... [8666 compressed] [5909 compression tasks] [Scheduled: 2046 MiB] [Physical: 5177 MiB, Virtual: 484336 MiB]
+LogIoStore: Display: Writing chunks 10989/14170... [9096 compressed] [1662 compression tasks] [Scheduled: 2047 MiB] [Physical: 4908 MiB, Virtual: 483951 MiB]
+LogIoStore: Display: Writing chunks 11325/14170... [9432 compressed] [3498 compression tasks] [Scheduled: 2046 MiB] [Physical: 5165 MiB, Virtual: 484166 MiB]
+LogIoStore: Display: Writing chunks 11642/14170... [9749 compressed] [8886 compression tasks] [Scheduled: 2047 MiB] [Physical: 5584 MiB, Virtual: 484535 MiB]
+LogIoStore: Display: Writing chunks 11993/14170... [10100 compressed] [4676 compression tasks] [Scheduled: 1933 MiB] [Physical: 5158 MiB, Virtual: 484056 MiB]
+LogIoStore: Display: Writing chunks 12700/14170... [10807 compressed] [92 compression tasks] [Scheduled: 902 MiB] [Physical: 4891 MiB, Virtual: 483751 MiB]
+LogIoStore: Display: Writing and compressing took 21.93 seconds, writes to disk took 0.87 seconds for 4,682,478,544 bytes @ 5,397,171,291 bytes per second.
+LogIoStore: Display: global: Found perfect hashmap for 1 items.
+LogIoStore: Display: SailingSim-Mac: Found perfect hashmap for 14169 items.
+LogIoStore: Display: Finalize took 0.0 seconds for 2 writers to write 3,557,757 bytes, 203,607,243 bytes per second
+LogIoStore: Display: Writing tocs... [Physical: 4909 MiB, Virtual: 483739 MiB]
+LogIoStore: Display: 12,276 / 14,170 hashes were loaded from the hash database, by type:
+LogIoStore: Display:     ExportBundleData           6,665
+LogIoStore: Display:     BulkData                   5,610
+LogIoStore: Display:     OptionalBulkData           1
+LogIoStore: Display: 12,276 / 14,170 chunks attempted to compress, by type:
+LogIoStore: Display:     ExportBundleData           6,665 / 6,665
+LogIoStore: Display:     BulkData                   5,610 / 5,610
+LogIoStore: Display:     OptionalBulkData           1 / 1
+LogIoStore: Display:     ScriptObjects              0 / 1
+LogIoStore: Display:     ContainerHeader            0 / 1
+LogIoStore: Display:     ShaderCodeLibrary          0 / 2
+LogIoStore: Display:     ShaderCode                 0 / 1,890
+LogIoStore: Display: Source bytes read:
+LogIoStore: Display:     Zen:                     11,411,029,816
+LogIoStore: Display:         ExportBundleData       1,755,301,257 bytes over 6,665 reads
+LogIoStore: Display:         BulkData               9,622,174,127 bytes over 5,610 reads
+LogIoStore: Display:         OptionalBulkData         33,554,432 bytes over 1 reads
+LogIoStore: Display:     Loose File:                           0
+LogIoStore: Display:     Memory:                     992,056,376
+LogIoStore: Display:         ShaderCodeLibrary           897,280 bytes over 4 reads
+LogIoStore: Display:         ShaderCode              991,159,096 bytes over 3,780 reads
+LogIoStore: Display: Calculating stats...
+LogIoStore: Display:
+LogIoStore: Display: Container Summary
+LogIoStore: Display: ==================
+LogIoStore: Display:
+LogIoStore: Display:            Container      Flags      Chunk(s) #       TOC (KiB)       Raw Size (MiB)           Size (MiB)
+LogIoStore: Display: ---------------------------------------------------------------------------------------------------------
+LogIoStore: Display:               global  -/-/-/-/-               1            0.79                 3.15                 3.15 -
+LogIoStore: Display:       SailingSim-Mac  C/-/-/I/-           14169         3473.58             11621.47              4462.41 (61.60% Oodle)
+LogIoStore: Display: ---------------------------------------------------------------------------------------------------------
+LogIoStore: Display:                Total                      14170         3474.37             11624.62              4465.56
+LogIoStore: Display:
+LogIoStore: Display: ** Flags: (C)ompressed / (E)ncrypted / (S)igned) / (I)ndexed) / (O)nDemand **
+LogIoStore: Display:
+LogIoStore: Display: Compression block padding:   265.73 MiB
+LogIoStore: Display:
+LogIoStore: Display: Container Directory Index
+LogIoStore: Display: ==========================
+LogIoStore: Display:
+LogIoStore: Display:            Container      Size (KiB)
+LogIoStore: Display: ------------------------------------
+LogIoStore: Display:               global            0.00
+LogIoStore: Display:       SailingSim-Mac          588.95
+LogIoStore: Display:
+LogIoStore: Display: Container Patch Report
+LogIoStore: Display: ========================
+LogIoStore: Display:
+LogIoStore: Display:            Container          Total #       Modified #          Added #   Modified (MiB)      Added (MiB)
+LogIoStore: Display: ---------------------------------------------------------------------------------------------------------
+LogIoStore: Display:               global                1                0                0             0.00             0.00
+LogIoStore: Display:       SailingSim-Mac            14169                0            14169             0.00          4196.68
+LogIoStore: Display: ---------------------------------------------------------------------------------------------------------
+LogIoStore: Display:
+LogIoStore: Display: PackageStore
+LogIoStore: Display: =============
+LogIoStore: Display:
+LogIoStore: Display:            Container      Size (KiB)      Packages #     Localized #
+LogIoStore: Display: --------------------------------------------------------------------
+LogIoStore: Display:       SailingSim-Mac             236            6665               0
+LogIoStore: Display: --------------------------------------------------------------------
+LogIoStore: Display:                Total             236            6665               0
+LogIoStore: Display:
+LogIoStore: Display:
+LogIoStore: Display: Input:      6665 Packages
+LogIoStore: Display: Input:         0   B UExp
+LogIoStore: Display: Input:      1.63 GiB UAsset
+LogIoStore: Display: Input:      8.99 GiB UBulk
+LogIoStore: Display: Input:    284.00 MiB for 1071 Global shaders
+LogIoStore: Display: Input:     29.14 MiB for 232 Shared shaders
+LogIoStore: Display: Input:         0   B for 0 Unique shaders
+LogIoStore: Display: Input:    159.48 MiB for 587 Inline shaders
+LogIoStore: Display:
+LogIoStore: Display: Output:    16631 Imported package entries
+LogIoStore: Display: Output:      888 Packages without imports
+LogIoStore: Display: Output:        0 Public runtime script objects
+LogIoStore: Display: Output:     3.15 MiB InitialLoadData
+LogIoStore: Display:
+LogIoStore: Display: Success
+LogPakFile: Display: UnrealPak executed in 26.518619 seconds
+Took 26.79s to run UnrealPak, ExitCode=0
+DumpManifest: /Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/FinalCopyMac_UFSFiles.txt, NumItems: 14083
+DumpManifest: /Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/FinalCopyMac_NonUFSFiles.txt, NumItems: 24
+DumpManifest: /Users/ben/Library/Logs/Unreal Engine/LocalBuildLogs/FinalCopyMac_NonUFSFilesDebug.txt, NumItems: 5
+Copying NonUFSFiles to staging directory: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac
+Copying DebugFiles to staging directory: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac
+Discovering modules, targets and source code for project...
+Adding projects for all targets...
+Adding projects for all targets took 0.00s
+Adding projects for all game projects took 0.00s
+Adding projects for all modules took 0.00s
+/Users/Shared/Epic Games/UE_5.8/Engine/Source/ThirdParty/Apple/MetalShaderConverter/MetalShaderConverter.build.cs: warning: Referenced directory '/Users/Shared/Epic Games/UE_5.8/Engine/Source/ThirdParty/Apple/MetalShaderConverter/include/metal_irconverter_ext' does not exist.
+Compiling with non-standard Xcode: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer
+Compiling with Mac SDK 27.2, minimum Target OS version 14.00
+Adding additional Xcode project info took 0.00s
+Writing project files...
+Writing xcode workspace /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFiles/SailingSim_Mac_SailingSim.xcworkspace
+Writing project files... 100%
+Writing project files took 0.00s
+No certs of truth reported, skipping certificate verification...
+Known Apple certificate for this team is installed!
+params: UBT_NO_POST_DEPLOY=true /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer/usr/bin/xcodebuild build -workspace "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFiles/SailingSim_Mac_SailingSim.xcworkspace" -scheme "SailingSim" -configuration "Development" -destination generic/platform="macOS" CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION=YES SYMROOT="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds" EFFECTIVE_PLATFORM_NAME=Mac UE_OVERRIDE_STAGE_DIR="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac" -allowProvisioningUpdates UE_XCODE_BUILD_MODE=Stage -hideShellScriptEnvironment
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build -workspace /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFiles/SailingSim_Mac_SailingSim.xcworkspace -scheme SailingSim -configuration Development -destination generic/platform=macOS CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION=YES SYMROOT=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds EFFECTIVE_PLATFORM_NAME=Mac UE_OVERRIDE_STAGE_DIR=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac -allowProvisioningUpdates UE_XCODE_BUILD_MODE=Stage -hideShellScriptEnvironment
+
+Build settings from command line:
+    CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION = YES
+    EFFECTIVE_PLATFORM_NAME = Mac
+    SYMROOT = /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds
+    UE_OVERRIDE_STAGE_DIR = /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac
+    UE_XCODE_BUILD_MODE = Stage
+
+2026-12-04 07:41:27.810 xcodebuild[65437:16008681] [MT] IDESchemeActionsInvocationRecord: Device <IDEOSXSupportCore.IDEMacPlaceholder: 0x7973b56580 (Any Mac | undefined_arch)> is missing operatingSystemVersion, operatingSystemVersionWithBuildNumber.
+Run pre-actions
+
+SchemeAction Touch\ UBT\ generated\ tiles /var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/SchemeScriptAction-4If8AC.sh
+    cd /var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/
+    /bin/sh -c /var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/SchemeScriptAction-4If8AC.sh
+
+ComputePackagePrebuildTargetDependencyGraph
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'SailingSim' in project 'SailingSim (Mac)' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+Build description signature: ecc055faabee53f49bc47bafbc10ff03
+Build description path: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/XCBuildData/ecc055faabee53f49bc47bafbc10ff03.xcbuilddata
+MkDir /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /bin/mkdir -p /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents
+
+MkDir /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Resources (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /bin/mkdir -p /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Resources
+
+ProcessProductPackaging /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+
+    Entitlements:
+
+    {
+}
+
+    builtin-productPackagingUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements -entitlements -format xml -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent
+
+ProcessProductPackagingDER /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent.der (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /usr/bin/derq query -f xml -i /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent.der --raw
+
+ProcessProductPackaging /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app.xcent (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+
+    Entitlements:
+
+    {
+    "com.apple.security.app-sandbox" = 1;
+    "com.apple.security.get-task-allow" = 1;
+    "com.apple.security.network.client" = 1;
+    "com.apple.security.network.server" = 1;
+}
+
+    builtin-productPackagingUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements -entitlements -format xml -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent
+
+ProcessProductPackagingDER /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app.xcent /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app.xcent.der (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /usr/bin/derq query -f xml -i /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent.der --raw
+
+CompileAssetCatalogVariant thinned /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Resources /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/Assets.xcassets (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /Applications/Xcode.app/Contents/Developer/usr/bin/actool /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/Assets.xcassets --compile /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --enable-on-demand-resources NO --development-region English --target-device mac --minimum-deployment-target 14.00 --platform macosx
+/* com.apple.actool.compilation-results */
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim (Mac).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_thinned
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim (Mac).build/Mac/SailingSim.build/assetcatalog_output/thinned/AppIcon.icns
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim (Mac).build/Mac/SailingSim.build/assetcatalog_output/thinned/Assets.car
+
+
+CpResource /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Resources/UEMetadata /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/UEMetadata (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/UEMetadata /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Resources
+
+LinkAssetCatalog /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/Assets.xcassets (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-linkAssetCatalog --thinned /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_output/thinned --thinned-dependencies /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_unthinned --output /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Resources --plist-output /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Resources/AppIcon.icns (in target 'SailingSim' from project 'SailingSim (Mac)')
+note: Emplaced /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Resources/Assets.car (in target 'SailingSim' from project 'SailingSim (Mac)')
+
+ProcessInfoPlistFile /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Info.plist /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Info.Template.plist (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-infoPlistUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Info.Template.plist -producttype com.apple.product-type.application -genpkginfo /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/PkgInfo -expandbuildsettings -format xml -platform macosx -additionalcontentfile /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/Info.plist
+
+PhaseScriptExecution Copy\ Executable\ and\ Staged\ Data\ into\ .app /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ (Mac).build/Mac/SailingSim.build/Script-9E670C810D4423AE8DF90C9D.sh (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /bin/sh -c /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\\\ \\\(Mac\\\).build/Mac/SailingSim.build/Script-9E670C810D4423AE8DF90C9D.sh
+Copying executable and any standalone dylibs into /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/MacOS but do not overwrite unless src is newer
+Syncing /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac to /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app/Contents/UE
+
+CodeSign /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+
+    Signing Identity:     "Sign to Run Locally"
+
+    /usr/bin/codesign --force --sign - --entitlements /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app: replacing existing signature
+
+RegisterExecutionPolicyException /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-RegisterExecutionPolicyException /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app
+
+Validate /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-validationUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app -no-validate-extension -infoplist-subpath Contents/Info.plist
+
+Touch /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /usr/bin/touch -c /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app
+
+RegisterWithLaunchServices /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-lsregisterurl --record-path /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/XCBuildData/registered-launchservices.txt -- /System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister -f -R -trusted /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac/SailingSim.app
+
+PruneExplicitPrecompiledModules /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/ben/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+
+** BUILD SUCCEEDED **
+
+Stage command time: 54.40 s
+********** STAGE COMMAND COMPLETED **********
+********** PACKAGE COMMAND STARTED **********
+Discovering modules, targets and source code for project...
+Adding projects for all targets...
+Adding projects for all targets took 0.00s
+Adding projects for all game projects took 0.00s
+Adding projects for all modules took 0.00s
+/Users/Shared/Epic Games/UE_5.8/Engine/Source/ThirdParty/Apple/MetalShaderConverter/MetalShaderConverter.build.cs: warning: Referenced directory '/Users/Shared/Epic Games/UE_5.8/Engine/Source/ThirdParty/Apple/MetalShaderConverter/include/metal_irconverter_ext' does not exist.
+Adding additional Xcode project info took 0.00s
+Writing project files...
+Writing xcode workspace /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFiles/SailingSim_Mac_SailingSim.xcworkspace
+Writing project files... 100%
+Writing project files took 0.00s
+params: UBT_NO_POST_DEPLOY=true /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Artifacts/xcode-shim/Xcode.app/Contents/Developer/usr/bin/xcodebuild build -workspace "/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFiles/SailingSim_Mac_SailingSim.xcworkspace" -scheme "SailingSim" -configuration "Development" -destination generic/platform="macOS" CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION=YES UE_OVERRIDE_STAGE_DIR="/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac" -allowProvisioningUpdates UE_XCODE_BUILD_MODE=Package -hideShellScriptEnvironment
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build -workspace /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFiles/SailingSim_Mac_SailingSim.xcworkspace -scheme SailingSim -configuration Development -destination generic/platform=macOS CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION=YES UE_OVERRIDE_STAGE_DIR=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac -allowProvisioningUpdates UE_XCODE_BUILD_MODE=Package -hideShellScriptEnvironment
+
+Build settings from command line:
+    CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION = YES
+    UE_OVERRIDE_STAGE_DIR = /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac
+    UE_XCODE_BUILD_MODE = Package
+
+2026-12-04 07:41:50.349 xcodebuild[65590:16009728] [MT] IDESchemeActionsInvocationRecord: Device <IDEOSXSupportCore.IDEMacPlaceholder: 0x79f1b16580 (Any Mac | undefined_arch)> is missing operatingSystemVersion, operatingSystemVersionWithBuildNumber.
+Run pre-actions
+
+SchemeAction Touch\ UBT\ generated\ tiles /var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/SchemeScriptAction-wl4Wjz.sh
+    cd /var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/
+    /bin/sh -c /var/folders/wb/xdf0bf4s4p14y1fh74mbvgx40000gn/T/SchemeScriptAction-wl4Wjz.sh
+
+ComputePackagePrebuildTargetDependencyGraph
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'SailingSim' in project 'SailingSim (Mac)' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+Build description signature: 18db41e2a7fb8f7449208043eef80202
+Build description path: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac/build/XCBuildData/18db41e2a7fb8f7449208043eef80202.xcbuilddata
+ProcessProductPackaging /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+
+    Entitlements:
+
+    {
+}
+
+    builtin-productPackagingUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements -entitlements -format xml -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent
+
+ProcessProductPackagingDER /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent.der (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /usr/bin/derq query -f xml -i /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app-Simulated.xcent.der --raw
+
+ProcessProductPackaging /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app.xcent (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+
+    Entitlements:
+
+    {
+    "com.apple.security.app-sandbox" = 1;
+    "com.apple.security.get-task-allow" = 1;
+    "com.apple.security.network.client" = 1;
+    "com.apple.security.network.server" = 1;
+}
+
+    builtin-productPackagingUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Sandbox.Server.entitlements -entitlements -format xml -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent
+
+ProcessProductPackagingDER /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app.xcent /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/SailingSim.app.xcent.der (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /usr/bin/derq query -f xml -i /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent.der --raw
+
+CompileAssetCatalogVariant thinned /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/Assets.xcassets (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /Applications/Xcode.app/Contents/Developer/usr/bin/actool /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/Assets.xcassets --compile /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --enable-on-demand-resources NO --development-region English --target-device mac --minimum-deployment-target 14.00 --platform macosx
+/* com.apple.actool.compilation-results */
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim (Mac).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_thinned
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim (Mac).build/Mac/SailingSim.build/assetcatalog_output/thinned/AppIcon.icns
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim (Mac).build/Mac/SailingSim.build/assetcatalog_output/thinned/Assets.car
+
+
+CpResource /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources/UEMetadata /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/UEMetadata (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/UEMetadata /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources
+
+LinkAssetCatalog /Users/Shared/Epic\ Games/UE_5.8/Engine/Build/Mac/Resources/Assets.xcassets (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-linkAssetCatalog --thinned /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_output/thinned --thinned-dependencies /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist_unthinned --output /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources --plist-output /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources/AppIcon.icns (in target 'SailingSim' from project 'SailingSim (Mac)')
+note: Emplaced /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Resources/Assets.car (in target 'SailingSim' from project 'SailingSim (Mac)')
+
+PhaseScriptExecution Copy\ Executable\ and\ Staged\ Data\ into\ .app /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ (Mac).build/Mac/SailingSim.build/Script-A52A4225B4D0F5FE8CB2DF53.sh (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /bin/sh -c /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\\\ \\\(Mac\\\).build/Mac/SailingSim.build/Script-A52A4225B4D0F5FE8CB2DF53.sh
+Copying executable and any standalone dylibs into /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/MacOS but do not overwrite unless src is newer
+Syncing /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Saved/StagedBuilds/Mac to /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/UE
+
+ProcessInfoPlistFile /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Info.plist /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Info.Template.plist (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-infoPlistUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Build/Mac/Resources/Info.Template.plist -producttype com.apple.product-type.application -genpkginfo /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/PkgInfo -expandbuildsettings -format xml -platform macosx -additionalcontentfile /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/assetcatalog_generated_info.plist -o /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app/Contents/Info.plist
+
+CodeSign /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+
+    Signing Identity:     "Sign to Run Locally"
+
+    /usr/bin/codesign --force --sign - --entitlements /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SailingSim\ \(Mac\).build/Mac/SailingSim.build/SailingSim.app.xcent --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app: replacing existing signature
+
+RegisterExecutionPolicyException /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-RegisterExecutionPolicyException /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app
+
+Validate /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-validationUtility /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app -no-validate-extension -infoplist-subpath Contents/Info.plist
+
+Touch /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    /usr/bin/touch -c /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app
+
+RegisterWithLaunchServices /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app (in target 'SailingSim' from project 'SailingSim (Mac)')
+    cd /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac
+    builtin-lsregisterurl --record-path /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Intermediate/ProjectFilesMac/build/XCBuildData/registered-launchservices.txt -- /System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister -f -R -trusted /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app
+
+PruneExplicitPrecompiledModules /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/ben/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/SwiftExplicitPrecompiledModules
+
+** BUILD SUCCEEDED **
+
+==================================================================================================================================================
+Finalized /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app for running fully self-contained
+==================================================================================================================================================
+Package command time: 20.61 s
+********** PACKAGE COMMAND COMPLETED **********
+********** ARCHIVE COMMAND STARTED **********
+Archiving to /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Packaged
+staging targets: 'SailingSim', 'Development'
+==================================================================================================================================================
+Copying Development package /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Binaries/Mac/SailingSim.app to archive directory /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Packaged/Mac/SailingSim.app
+==================================================================================================================================================
+Archive command time: 0.04 s
+********** ARCHIVE COMMAND COMPLETED **********
+BuildCookRun time: 152.59 s
+BUILD SUCCESSFUL
+AutomationTool executed for 0h 2m 32s
+AutomationTool exiting with ExitCode=0 (Success)
+Packaged app(s) in 154 s (INCREMENTAL COOK:):
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Packaged/Mac/SailingSim.app
+/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Packaged/Mac/SailingSim-Mac-Shipping.app

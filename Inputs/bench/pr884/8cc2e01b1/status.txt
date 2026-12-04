@@ -1,0 +1,44 @@
+queued 13:30:54
+(1) gate --scope water --no-tests #881 9e8cc3a12 on main a50d93d08 start 13:30:55
+  gate water exit 0 13:38:01
+[gate] the Mac lock is held by its owner (frigate 884 session 6e6e3d2b)
+[gate] gate-1204-0730: origin/main + claude/project-thread-4m4pk6
+[gate 0 s] build
+[gate 52 s] package: Content changed, full recook
+[gate 228 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 425 s] bench done
+[gate 425 s] gate passed
+    beam8      High      55.8 fps  p99 21.12 ms  gpu 16.87 ms  render 100%
+    beat15     High      50.3 fps  p99 22.25 ms  gpu 18.71 ms  render 100%
+    storm      High      47.2 fps  p99 24.56 ms  gpu 20.26 ms  render 100%
+    marina     High      53.8 fps  p99 19.71 ms  gpu 17.4 ms  render 100%
+    coast-day  High      51.6 fps  p99 20.35 ms  gpu 18.18 ms  render 100%
+    gulf-sea   High      68.2 fps  p99 15.62 ms  gpu 13.65 ms  render 100%
+    helm-eye   High      54.9 fps  p99 19.63 ms  gpu 17.29 ms  render 100%
+    bridge     High      59.2 fps  p99 17.89 ms  gpu 15.99 ms  render 100%
+    storm      Medium    64.4 fps  p99 17.39 ms  gpu 15.33 ms  render 67%
+  pushed Inputs/pr881/mac-9e8cc3a/gate-water-main (dc9b81bc666efb29c41e6673031de11ed6761a2a)
+(2) #884 8cc2e01b1 on main a50d93d08 start 13:38:06
+  built, warnings 2
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total
+  package exit 0 13:42:10
+  #884 frigate demo, 5 min, Gulf launch 2, High full res:
+[2026.12.04-13.42.32:539][  0]LogSailing: Boat ready: Commonwealth in 367.6 ms
+    fps 54.9, p99 19.86 ms
+    304 s of telemetry: mean STW 4.02 kn (max 6.17), under 1 kn 0 s (0.0%), longest 0 s; head to wind (|TWA|<35, <1 kn) 0 s; |TWA| median 65 (min 35, max 82)
+        0- 60 s: STW 1.80 kn, |TWA| 54, under 1 kn 0%
+       60-120 s: STW 2.57 kn, |TWA| 66, under 1 kn 0%
+      120-180 s: STW 4.85 kn, |TWA| 68, under 1 kn 0%
+      180-240 s: STW 5.17 kn, |TWA| 64, under 1 kn 0%
+      240-300 s: STW 5.56 kn, |TWA| 67, under 1 kn 0%
+      300-360 s: STW 6.12 kn, |TWA| 75, under 1 kn 0%
+  main a50d93d08 frigate demo, 5 min (Mac reference):
+[2026.12.04-13.51.32:026][  0]LogSailing: Boat ready: Commonwealth in 370.5 ms
+    fps 55.8, p99 19.66 ms
+    304 s of telemetry: mean STW 1.61 kn (max 3.13), under 1 kn 102 s (33.7%), longest 49 s; head to wind (|TWA|<35, <1 kn) 7 s; |TWA| median 51 (min 28, max 73)
+        0- 60 s: STW 1.36 kn, |TWA| 48, under 1 kn 53%
+       60-120 s: STW 1.87 kn, |TWA| 56, under 1 kn 32%
+      120-180 s: STW 1.85 kn, |TWA| 53, under 1 kn 2%
+      180-240 s: STW 1.54 kn, |TWA| 52, under 1 kn 49%
+      240-300 s: STW 1.52 kn, |TWA| 44, under 1 kn 28%
+      300-360 s: STW 0.26 kn, |TWA| 43, under 1 kn 100%
