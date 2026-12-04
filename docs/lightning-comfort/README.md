@@ -1,0 +1,46 @@
+# Lightning comfort: fewer, softer flashes
+
+Bean, Dec 4 2026 (storm visuals plan, question 4): "yes, before" the Dec 11 release. Code only (`Source/`, `docs/`).
+
+## What was wrong
+
+- **Flicker at about 15 Hz.** A strike's flash light was scaled by `0.6 + 0.4 |sin(47 t)|`, a dip every 67 ms, so one
+  strike was four or five flashes. The flash light is a directional light, so each dip changes the whole frame.
+  Photosensitivity guidance (WCAG 2.3.1; Ofcom and ITU-R BT.1702 for broadcast) allows at most three general flashes a
+  second.
+- **The bolt's light blinked at 8 Hz.** A ground strike showed its bolt three times in 0.35 s (on 80 ms, off 40 ms),
+  and its point light (20 km reach) blinked with it.
+- **The flash lit the fog.** `LightningFlash` kept the engine's default `VolumetricScatteringIntensity` of 1. In rain the
+  volumetric fog is thick, so the flash whited out the frame (`docs/storm-lumen/stills/flash-new.jpg`).
+- **No setting** for players who are sensitive to flashing light.
+
+## The change (`LightningComfort.h`, `ASailingEnvironment::UpdateLightning`)
+
+| | Before | Now | Reduce lightning flashes |
+|---|---|---|---|
+| Pulses per strike | 4-5 (15 Hz flicker) | 1 | 1, rising over 0.15 s |
+| Flashes per second, most | no limit | 3 (a strike lights the scene 1/3 s after the last flash at the earliest) | 1 |
+| Flash peak | 22 lux x strength | same | a third |
+| Fade | 0.3 s | 0.3 s | about 0.8 s |
+| Bolt | 3 blinks in 0.35 s | shown once, 0.25 s | once, light a quarter, glow half |
+| Flash in the fog | full | none | none |
+| Cloud glow (M_CloudLayers `Flash`) | follows the flash | follows the flash | a third |
+
+Thunder is unchanged: every strike still rumbles at its own delay, including strikes that don't flash because one did
+less than a third of a second before.
+
+## Setting
+
+Settings > Accessibility > **Reduce lightning flashes** (off by default). Save: `settings.display.reduceFlashes`
+(`docs/save/`); an older file reads it off. Command line `-SailingReduceFlashes=0|1` beats the setting (stills).
+
+## Comparing
+
+- `-SailingClassicLightning`: the old flicker, the blinking bolt and the fog glow.
+- `-SailingFlashHold` (stills): the first strike held at full flash (a third with reduced flashes).
+- `SailingSim.Visual.LightningComfort` steps the rules through a strike every 50 ms at 30, 60 and 144 fps and counts the
+  flash's rises: at most 3 in any second, 1 reduced; the classic flicker counts 15-20, so the check would catch it.
+- `SailingSim.Save.RoundTrip` holds the new save field.
+
+Stills wanted (Mac and PC, storm High, `-SailingFlashHold`): main, this branch, this branch with
+`-SailingReduceFlashes=1`, and this branch with `-SailingClassicLightning` (should match main). Then the storm gate.

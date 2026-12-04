@@ -61,6 +61,7 @@ namespace SailSaveTestsLocal
 		T.bNightHud = false;      // (default on)
 		T.HudScale = 115;
 		T.TextScale = 130;
+		T.bReduceFlashes = true;  // (default off)
 		T.SpeedUnits = TEXT("kmh");
 		T.DepthUnits = TEXT("fathoms");
 		T.bHeadingsTrue = true;
@@ -181,6 +182,7 @@ bool FSailingSaveRoundTripTest::RunTest(const FString&)
 	TestEqual(TEXT("night hud"), Y.bNightHud, X.bNightHud);
 	TestEqual(TEXT("hud scale"), Y.HudScale, X.HudScale);
 	TestEqual(TEXT("text scale"), Y.TextScale, X.TextScale);
+	TestEqual(TEXT("reduce flashes"), Y.bReduceFlashes, X.bReduceFlashes);
 	TestEqual(TEXT("speed units"), Y.SpeedUnits, X.SpeedUnits);
 	TestEqual(TEXT("depth units"), Y.DepthUnits, X.DepthUnits);
 	TestEqual(TEXT("headings true"), Y.bHeadingsTrue, X.bHeadingsTrue);
