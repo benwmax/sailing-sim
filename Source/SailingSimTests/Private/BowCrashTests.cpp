@@ -61,7 +61,7 @@ bool FBowCrashDropTest::RunTest(const FString&)
 	TestEqual(TEXT("Every wing is thrown outward from its side"), OutwardWrong, 0);
 	// From the forefoot (the first station in) aft, they enter one after another: the splash runs aft along the bow. (The
 	// stations on her raked stem's overhang, forward of the forefoot, fill in last, as a real bow buries.)
-	int32 First = INT32_MAX, FirstFrame = INT32_MAX;
+	int32 First = MAX_int32, FirstFrame = MAX_int32;
 	for (const TPair<int32, int32>& P : EnteredAt) if (P.Value < FirstFrame || (P.Value == FirstFrame && P.Key < First)) { First = P.Key; FirstFrame = P.Value; }
 	int32 Prev = -1, OutOfOrder = 0, Aft = 0;
 	for (int32 I = First; I < 8; ++I)
