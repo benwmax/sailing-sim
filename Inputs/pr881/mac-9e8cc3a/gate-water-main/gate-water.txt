@@ -1,2 +1,20 @@
-[gate] the Mac lock is held by its owner (overnight main session 6e6e3d2b)
-fatal: couldn't find remote ref 9e8cc3a12
+[gate] the Mac lock is held by its owner (frigate 884 session 6e6e3d2b)
+Auto-merging Source/SailingSim/Private/WaterSurface.cpp
+Auto-merging Source/SailingSim/Public/WaterSurface.h
+[gate] gate-1204-0730: origin/main + claude/project-thread-4m4pk6
+[gate 0 s] build
+[gate 52 s] package: Content changed, full recook
+[gate 228 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 425 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.8   21.12   16.73  ok
+beat15         High      50.3   22.25   19.22  ok
+storm          High      47.2   24.56   20.37  ok
+marina         High      53.8   19.71    17.5  ok
+coast-day      High      51.6   20.35   18.25  ok
+gulf-sea       High      68.2   15.62   13.64  ok
+helm-eye       High      54.9   19.63   17.62  ok
+bridge         High      59.2   17.89    15.9  ok
+storm          Medium    64.4   17.39   14.96  ok
+gate: pass
+[gate 425 s] gate passed
