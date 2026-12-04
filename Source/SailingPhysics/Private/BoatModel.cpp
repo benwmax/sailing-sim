@@ -1,4 +1,5 @@
 #include "BoatModel.h"
+#include "TracePhase.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -740,10 +741,16 @@ namespace Sailing
 		return Shallow * (1.0 - B) + Deep * B;
 	}
 
+	// docs/frame-pacing/: the trace hook (null unless the game installs one; TracePhase.h).
+	FTracePhaseHook GTracePhaseHook = nullptr;
+
 	void FBoatModel::Step(double Dt, const FBoatControls& Controls, const FWindField& Wind, const FWaveField* Waves)
 	{
+		FTracePhase StepPhase("Sailing_Phys_BoatStep"); // (trace-only phases through this step: TracePhase.h)
 		CurrentWaves = Waves;
+		FTracePhase OrbitalPhase("Sailing_Phys_OrbitalFlow");
 		SampleOrbitalFlow(Waves);
+		OrbitalPhase.End();
 		const FBoatConfig& C = Config;
 		const Quat& Q = State.Orientation;
 		const Vec3 Origin = OriginPosition();
@@ -767,6 +774,7 @@ namespace Sailing
 		auto WaterAt = [&](const Vec3& P) { return Waves ? Waves->Height(P.X, P.Y, State.Time) : 0.0; };
 
 		// Hydrostatics and heave/roll/pitch damping: each hull column against the water surface.
+		FTracePhase HydroPhase("Sailing_Phys_Hydrostatics");
 		double HullVolume[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 		if (ColumnMeanVolume.size() != Columns.size()) { ColumnMeanVolume.assign(Columns.size(), 0.0); bColumnMeanFresh = true; }
 		ColumnWater.resize(Columns.size());
@@ -906,6 +914,8 @@ namespace Sailing
 		}
 		bColumnMeanFresh = false;
 
+		HydroPhase.End();
+		FTracePhase BuoyCrewPhase("Sailing_Phys_AppendageCrewKeel");
 		// The fixed appendages' buoyancy at their centroid (out of the water only when she is far over or turtled).
 		if (C.AppendageVolume > 0.0)
 		{
@@ -941,6 +951,8 @@ namespace Sailing
 			TorqueWorld += Moved.Cross(Vec3(0.0, 0.0, -F.SwingMass * kGravity));
 		}
 
+		BuoyCrewPhase.End();
+		FTracePhase ResistancePhase("Sailing_Phys_HullResistance");
 		// Hull resistance per hull (ITTC-57 friction + residuary by Froude number), along the hull's motion.
 		const double HeelAbs = std::fabs(Q.Heel());
 		double MaxFroude = 0.0;
@@ -1071,6 +1083,8 @@ namespace Sailing
 			}
 		}
 
+		ResistancePhase.End();
+		FTracePhase EnginePhase("Sailing_Phys_Engines");
 		// Engines: thrust lags the throttle by about a second; it falls off toward the propeller's pitch speed.
 		double PropWash[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 		double PropWashX[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
@@ -1106,6 +1120,8 @@ namespace Sailing
 			}
 		}
 
+		EnginePhase.End();
+		FTracePhase FoilPhase("Sailing_Phys_Foils");
 		// Keels, boards and rudders.
 		double Hinge = 0.0;
 		{
@@ -1251,8 +1267,10 @@ namespace Sailing
 		// docs/moth-physics/: the lifting foils at the struts' feet, the wand and its flap.
 		if (C.HasLiftingFoils()) ComputeLiftingFoils(Dt, Controls, Waves, ForceBody, TorqueBody);
 
+		FoilPhase.End();
 		// Sails and windage.
-		ComputeSails(Dt, Controls, Wind, ForceBody, TorqueBody);
+		{ FTracePhase SailPhase("Sailing_Phys_Sails"); ComputeSails(Dt, Controls, Wind, ForceBody, TorqueBody); }
+		FTracePhase RigWaterPhase("Sailing_Phys_RigInWater");
 
 		// Rig in the water (capsized): the sails and mast drag through the water and the sealed mast floats a little.
 		{
@@ -1288,6 +1306,8 @@ namespace Sailing
 			}
 		}
 
+		RigWaterPhase.End();
+		FTracePhase ContactPhase("Sailing_Phys_Contact");
 		// Contact: the bottom (grounding), docks and bridges, dock lines.
 		Telemetry.bAground = false;
 		Telemetry.bCollision = false;
@@ -1534,6 +1554,8 @@ namespace Sailing
 				}
 			}
 		}
+		ContactPhase.End();
+		FTracePhase VesselPhase("Sailing_Phys_VesselContactMooring");
 		// Other vessels: the same contact as a dock, moving with the other hull (a fender-off, not a crash model).
 		Telemetry.bVesselContact = false;
 		for (const FObstacleSegment& S : MovingObstacles)
@@ -1571,6 +1593,8 @@ namespace Sailing
 			}
 		}
 
+		VesselPhase.End();
+		FTracePhase IntegratePhase("Sailing_Phys_IntegrateCrewTelemetry");
 		// Combine and integrate (semi-implicit Euler). Added mass and inertia act along body axes.
 		ForceWorld += Q.Rotate(ForceBody);
 		const Vec3 TorqueTotalBody = Q.Unrotate(TorqueWorld) + TorqueBody;

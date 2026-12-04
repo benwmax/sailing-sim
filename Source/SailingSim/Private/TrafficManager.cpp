@@ -71,7 +71,17 @@ void ATrafficManager::BeginPlay()
 	// for the whole frame's steps: the player's boat, whose time it is, has already stepped).
 	Sim.SetWorld(&GM->GetWind(), &GM->GetWaves(), Lake.IsLoaded() ? &Lake.Terrain : nullptr,
 		[this, GM](double X, double Y) { const FLakeData& L = GM->GetLake(); return L.IsTidal() ? L.Tides.CurrentAt(X, Y, UnixNow) : Sailing::Vec3(); });
-	Sim.ParallelFor = [](int Count, const std::function<void(int)>& Body) { ::ParallelFor(Count, [&Body](int32 I) { TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_TrafficBoatStep); Body(I); }); };
+	Sim.ParallelFor = [this](int Count, const std::function<void(int)>& Body)
+	{
+		// docs/frame-pacing/: the boat's own name inside the step's event (null, so untraced, if the list is not this step's).
+		const TArray<const TCHAR*>& Names = StepTraceNames;
+		::ParallelFor(Count, [&Body, &Names, Count](int32 I)
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_TrafficBoatStep);
+			SailingPerf::FTraceScope Named(Names.Num() == Count ? Names[I] : nullptr);
+			Body(I);
+		});
+	};
 	Sim.SetTime(GM->GetSimTime());
 }
 
@@ -452,6 +462,27 @@ void ATrafficManager::UpdateHorns(double Now)
 	Blasts.RemoveAll([&](const FBlast& B) { return B.End < Now; });
 }
 
+void ATrafficManager::RefreshStepTraceNames()
+{
+	StepTraceNames.Reset();
+#if CPUPROFILERTRACE_ENABLED
+	if (!UE_TRACE_CHANNELEXPR_IS_ENABLED(CpuChannel)) return;
+	// Labels first (a TMap may move its strings as it grows), then the pointers, in the order FTrafficSim::Step lists its
+	// sailboats for ParallelFor.
+	for (const FTrafficVessel& V : Sim.GetVessels())
+	{
+		if (!V.IsSail() || StepTraceLabels.Contains(V.Id)) continue;
+		const TObjectPtr<ASailboatPawn>* Pawn = SailActors.Find(V.Id);
+		StepTraceLabels.Add(V.Id, FString::Printf(TEXT("Sailing_TrafficBoat #%d %hs %hs %s"), V.Id, V.Name.c_str(),
+			V.Boat ? V.Boat->GetConfig().Name : "", (Pawn && *Pawn) ? *(*Pawn)->GetName() : TEXT("-")));
+	}
+	for (const FTrafficVessel& V : Sim.GetVessels())
+	{
+		if (V.IsSail()) StepTraceNames.Add(*StepTraceLabels.FindChecked(V.Id));
+	}
+#endif
+}
+
 void ATrafficManager::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -488,6 +519,7 @@ void ATrafficManager::Tick(float DeltaSeconds)
 	// Run the traffic on the game's clock (the boat's physics time), a frame at a time.
 	const double Lag = GM->GetSimTime() - Sim.GetTime();
 	if (Lag > 2.0) Sim.SetTime(GM->GetSimTime() - 0.1); // after a pause or a reset: catch up rather than fast-forward
+	RefreshStepTraceNames();
 	{ SAILING_PERF_SCOPE(TrafficStep); Sim.Step(FMath::Clamp(GM->GetSimTime() - Sim.GetTime(), 0.0, 0.25)); }
 	// Other hulls near the player's boat, for her contact physics.
 	Player->GetMutableBoatModel().SetMovingObstacles(Sim.HullsNear(Me.X, Me.Y, 80.0, FTrafficSim::PlayerId));
