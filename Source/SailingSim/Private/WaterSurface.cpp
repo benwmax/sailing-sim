@@ -2258,20 +2258,28 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const float Stem = E.bFore ? (E.Index == 0 ? 1.f : E.Index == 1 ? 0.6f : 0.f) : 0.f;
 				const bool bSideSlap = E.Kind == Sailing::EBowCrashKind::Slap && !E.bFore;
 				const int32 Sheets = FMath::Max(1, N / 3);
+				// Reference footage (water/visuals-dec4/reference-targets.md A1): a hard slam's wings clear the deck by half a
+				// beam to a beam; Wagner's wedge entry sends the water off faster than the bow falls (1.6x at 45 deg deadrise,
+				// 2.7x at 30). So past 1.2 m/s the bow's up-speed range grows from 0.8-2.2 to 1.2-3.5 times the closing speed,
+				// held under 7 m/s x sqrt(size) (about 2.5 m above the sea on a J/22); light slams stay under the deck edge.
+				const float Wedge = bSideSlap ? 0.f : FMath::Clamp((C - 1.2f) / 0.8f, 0.f, 1.f);
+				const float UpLo = FMath::Lerp(0.8f, 1.2f, Wedge), UpHi = FMath::Lerp(2.2f, 3.5f, Wedge);
+				const float UpMax = 7.f * RootHS;
 				for (int32 I = 0; I < N + Sheets; ++I)
 				{
 					const bool bSheet = I < Sheets;
 					// (Each seeded draw its own const: the order of draws inside one expression differs between compilers.)
 					const float Along = SprayRng.FRandRange(-0.5f, 0.5f) * Spacing;
 					const float OutK = bSideSlap ? SprayRng.FRandRange(0.3f, 0.9f) : SprayRng.FRandRange(0.8f, 2.6f);
-					const float UpK = bSideSlap ? SprayRng.FRandRange(1.f, 2.f) : SprayRng.FRandRange(0.8f, 2.2f);
+					const float UpK = bSideSlap ? SprayRng.FRandRange(1.f, 2.f) : SprayRng.FRandRange(UpLo, UpHi);
 					const float AheadK = SprayRng.FRandRange(0.5f, 1.2f) * Stem;
 					const FVector P = FVector(E.At.X, E.At.Y, SeaAt + 0.03) + Ahead * Along;
-					const FVector V = BoatV * 0.6f + (Out * OutK + Ahead * AheadK) * C * RootHS + FVector(0, 0, UpK * C * RootHS);
+					const FVector V = BoatV * 0.6f + (Out * OutK + Ahead * AheadK) * C * RootHS + FVector(0, 0, FMath::Min(UpK * C * RootHS, UpMax));
 					if (bSheet)
 					{
 						const float Size = SprayRng.FRandRange(0.25f, 0.5f) * HS * (bSideSlap ? 0.7f : 1.f);
-						const float Life = SprayRng.FRandRange(0.25f, 0.4f);
+						// A real sheet stays whole to about deck height before it tears (A2): it lives past its rise.
+						const float Life = bSideSlap ? SprayRng.FRandRange(0.25f, 0.4f) : FMath::Min(SprayRng.FRandRange(0.3f, 0.45f) + 0.2f * C, 0.9f);
 						EmitBow(P, V * 0.8f, Size, ESprayKind::Sheet, Life);
 					}
 					else
@@ -2287,7 +2295,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					--Bursts;
 					const float MistOut = SprayRng.FRandRange(0.3f, 1.f);
 					const float MistUp = SprayRng.FRandRange(1.f, 2.f) * C / 2.5f;
-					const float MistSize = SprayRng.FRandRange(0.6f, 1.2f) * HS;
+					const float MistSize = SprayRng.FRandRange(0.6f, 1.2f) * HS * (1.f + 0.5f * C);   // as big as the bow section in a gale (A3)
 					const float MistLife = SprayRng.FRandRange(1.5f, 2.8f);
 					EmitBow(FVector(E.At.X, E.At.Y, SeaAt + 0.2), BoatV * 0.4f + Out * MistOut + FVector(0, 0, MistUp), MistSize, ESprayKind::Mist, MistLife);
 				}

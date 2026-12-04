@@ -31,7 +31,11 @@ second hull had no curl, no peel and no slam). Bean approved the vessel-water wo
 - `AWaterSurface::UpdateSpray` (High and Ultra): the **wings**. Each contact throws from its skin point, spread along the
   station's share of the hull: sheets first, then drops (`BowCrashDropCount`: by strength, closing and speed), mist past
   1.2 m/s; velocity = boat x 0.6 + outward x (0.8 to 2.6) x closing + up x (0.8 to 2.2) x closing (x sqrt of the hull's
-  scale), the stem's two stations throwing ahead too. A side slap is a short sheet up the topsides and outward. Per boat a
+  scale), the stem's two stations throwing ahead too. Past 1.2 m/s the up range grows to 1.2 to 3.5 by 2 m/s (Wagner's
+  wedge entry: the water leaves faster than the bow falls), capped at 7 m/s x sqrt(scale), so a hard J/22 slam tops out
+  near 2.5 m above the sea and a light one stays under the deck edge. Bow sheets live 0.3-0.45 s + 0.2 s x closing (to
+  0.9 s) so they stay whole through their rise; mist puffs grow by 1 + closing / 2. These three follow the reference
+  footage notes (`/mnt/project-files/water/visuals-dec4/reference-targets.md`, A1-A3). A side slap is a short sheet up the topsides and outward. Per boat a
   frame at most 80 drops and 6 mist bursts at the High pool's size (the one-point slam's cap); the bow crash holds at most
   45% of the pool (`kBowCrashPoolShare`, `FDroplet::bBowCrash`). AI boats throw half. The peel comes off every hull in
   the water; each lip point carries its own side (`ASailboatPawn::GetBowLipSide`).
