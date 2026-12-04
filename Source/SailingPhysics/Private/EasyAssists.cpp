@@ -69,6 +69,34 @@ namespace Sailing
 			Reset();
 			return Out;
 		}
+		if (StepIrons(Boat, Out, Assists, Dt)) return Out;
+		const FBoatTelemetry& T = Boat.GetTelemetry();
+		const double Twa = T.TrueWindAngle * kRadToDeg;
+		// The bear-away guard: the tiller let go (or near it) inside the no-go cue while she still has way on, the crew
+		// bears her off to the cue's edge on the tack she is on, in proportion to how far inside she is.
+		const double Inside = Assists.NoGoCueDeg - std::fabs(Twa);
+		if (Inside > 0.0 && std::fabs(Controls.Tiller) < Assists.GuardDeadband && T.ForwardSpeed > Assists.StuckKnots * kKnot)
+		{
+			const double Nudge = std::min(Inside / Assists.NoGoCueDeg * 2.0, 1.0) * Assists.GuardTiller;
+			Out.Tiller = Controls.Tiller - (Twa >= 0.0 ? 1.0 : -1.0) * Nudge;
+		}
+		// docs/wave-steering/: the tiller let go off the wind, the crew steer her down a face and up its back. Bearing
+		// away turns the bow away from the wind: to port (-) on starboard tack.
+		const double Swing = WaveHelm.WaveSteerFor(Boat, Twa, Dt);
+		if (Assists.bWaveHelm && Inside <= 0.0 && std::fabs(Controls.Tiller) < Assists.GuardDeadband)
+			Out.Tiller = Clamp(Out.Tiller - (Twa >= 0.0 ? 1.0 : -1.0) * Assists.WaveHelmShare * WaveHelm.Gain * Swing * kDegToRad, -1.0, 1.0);
+		return Out;
+	}
+
+	FBoatControls FEasyHelm::RecoverIrons(const FBoatModel& Boat, const FBoatControls& Controls, const FEasyAssists& Assists, double Dt)
+	{
+		FBoatControls Out = Controls;
+		StepIrons(Boat, Out, Assists, Dt);
+		return Out;
+	}
+
+	bool FEasyHelm::StepIrons(const FBoatModel& Boat, FBoatControls& Out, const FEasyAssists& Assists, double Dt)
+	{
 		const FBoatTelemetry& T = Boat.GetTelemetry();
 		const double Twa = T.TrueWindAngle * kRadToDeg;
 		const bool bStuck = std::fabs(Twa) < Assists.NoGoCueDeg && T.ForwardSpeed < Assists.StuckKnots * kKnot;
@@ -84,23 +112,7 @@ namespace Sailing
 		{
 			Reset(); // off the wind: the player and the trim have her again (or a shift put her on the other tack)
 		}
-		if (Side == 0)
-		{
-			// The bear-away guard: the tiller let go (or near it) inside the no-go cue while she still has way on, the crew
-			// bears her off to the cue's edge on the tack she is on, in proportion to how far inside she is.
-			const double Inside = Assists.NoGoCueDeg - std::fabs(Twa);
-			if (Inside > 0.0 && std::fabs(Controls.Tiller) < Assists.GuardDeadband && T.ForwardSpeed > Assists.StuckKnots * kKnot)
-			{
-				const double Nudge = std::min(Inside / Assists.NoGoCueDeg * 2.0, 1.0) * Assists.GuardTiller;
-				Out.Tiller = Controls.Tiller - (Twa >= 0.0 ? 1.0 : -1.0) * Nudge;
-			}
-			// docs/wave-steering/: the tiller let go off the wind, the crew steer her down a face and up its back. Bearing
-			// away turns the bow away from the wind: to port (-) on starboard tack.
-			const double Swing = WaveHelm.WaveSteerFor(Boat, Twa, Dt);
-			if (Assists.bWaveHelm && Inside <= 0.0 && std::fabs(Controls.Tiller) < Assists.GuardDeadband)
-				Out.Tiller = Clamp(Out.Tiller - (Twa >= 0.0 ? 1.0 : -1.0) * Assists.WaveHelmShare * WaveHelm.Gain * Swing * kDegToRad, -1.0, 1.0);
-			return Out;
-		}
+		if (Side == 0) return false;
 		// Once the jib is backed the sheet holds it on its side (BoatModel chose it from the jib's own wind, which head to
 		// wind can differ from the masthead's): steer for the tack it pushes her onto.
 		if (Boat.GetState().BackedJibSide != 0) Side = Boat.GetState().BackedJibSide;
@@ -111,7 +123,32 @@ namespace Sailing
 		Out.bBackJib = true;   // held to windward, it pushes the bow off (BoatModel picks the side from the jib's wind)
 		Out.JibSheet = Assists.RecoveryJibSheet;
 		Out.MainSheet = 1.0;   // the main let run so it does not drive her back up
-		return Out;
+		return true;
+	}
+
+	double FDemoIrons::BuildFraction(const FBoatModel& Boat) const
+	{
+		return Clamp(Boat.GetTelemetry().ForwardSpeed / (BuildKnots * kKnot), 0.0, 1.0);
+	}
+
+	double FDemoIrons::TargetTwaDeg(const FBoatModel& Boat, double LegTwaDeg, double TrueWindKnots)
+	{
+		BuildKnots = std::max(std::min(BuildWindShare * TrueWindKnots, BuildMaxKnots), 0.5);
+		const double Fraction = BuildFraction(Boat);
+		if (Helm.IsRecovering()) bBuilding = true;
+		else if (bBuilding && Fraction >= 1.0) bBuilding = false;
+		if (!bBuilding) return LegTwaDeg;
+		// On the tack she is on: the leg's own side may have flipped (a forced tack) while she was stuck.
+		const double Side = Boat.GetTelemetry().TrueWindAngle >= 0.0 ? 1.0 : -1.0;
+		const double Leg = std::min(std::fabs(LegTwaDeg), BuildTwaDeg);
+		return Side * (BuildTwaDeg + (Leg - BuildTwaDeg) * Fraction);
+	}
+
+	FBoatControls FDemoIrons::Controls(const FBoatModel& Boat, const FBoatControls& In, double Dt)
+	{
+		FBoatControls Eased = In;
+		if (bBuilding) Eased.MainSheet = std::max(Eased.MainSheet, BuildMainEase * (1.0 - BuildFraction(Boat)));
+		return Helm.RecoverIrons(Boat, Eased, Assists, Dt);
 	}
 
 	namespace
@@ -213,6 +250,39 @@ namespace Sailing
 				Out.FilledSeconds = R.Boat.GetState().Time;
 			}
 		}
+		Out.FinalTwaDeg = R.Boat.GetTelemetry().TrueWindAngle * kRadToDeg;
+		Out.FinalSpeedKnots = R.Boat.GetTelemetry().ForwardSpeed / kKnot;
+		return Out;
+	}
+
+	FDemoIronsResult RunDemoIrons(EBoatType Type, bool bRecover, double TrueWindKnots, double Seconds)
+	{
+		FWindParams WP;
+		WP.SpeedKnots = TrueWindKnots;
+		const FWindField Wind(WP);
+		FEasyRig R(Type, false); // the demo never runs Easy mode
+		R.Boat.Reset(0.0, 0.0, 0.0, 0.0); // bow straight into the wind (from +X), no way on
+		R.Controls.MainSheet = R.Controls.JibSheet = 0.5;
+		FDemoIrons Demo;
+		const bool bDemo = bRecover && FDemoIrons::AppliesTo(R.Boat.GetConfig());
+		FAutopilot Pilot;
+		FDemoIronsResult Out;
+		double Moving = 0.0;
+		const int Steps = int(Seconds * PhysicsHz);
+		for (int I = 0; I < Steps; ++I)
+		{
+			Pilot.TargetTWADeg = bDemo ? Demo.TargetTwaDeg(R.Boat, 45.0, TrueWindKnots) : 45.0;
+			R.Controls = R.Trim.Update(R.Boat, R.Controls, PhysicsDt);
+			R.Controls.Tiller = Pilot.Update(R.Boat);
+			R.Boat.Step(PhysicsDt, bDemo ? Demo.Controls(R.Boat, R.Controls, PhysicsDt) : R.Controls, Wind);
+			const FBoatTelemetry& T = R.Boat.GetTelemetry();
+			if (std::fabs(T.TrueWindAngle) * kRadToDeg > 40.0 && T.ForwardSpeed > 1.5 * kKnot)
+			{
+				if (Out.FilledSeconds < 0.0) Out.FilledSeconds = R.Boat.GetState().Time;
+				Moving += 1.0;
+			}
+		}
+		Out.MovingShare = Steps > 0 ? Moving / Steps : 0.0;
 		Out.FinalTwaDeg = R.Boat.GetTelemetry().TrueWindAngle * kRadToDeg;
 		Out.FinalSpeedKnots = R.Boat.GetTelemetry().ForwardSpeed / kKnot;
 		return Out;

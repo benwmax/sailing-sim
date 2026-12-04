@@ -157,3 +157,31 @@ bool FSailingEasyHeelCapAgroundTest::RunTest(const FString&)
 	}
 	return true;
 }
+
+// docs/demo-irons/: the demo autopilot head to wind with no way on (the PC's Hobie 16 soak, Dec 4 2026, drifted astern in
+// irons for 30 min). With FDemoIrons the crew back the jib, bear off and build way on a reach before heading up; without it
+// a catamaran never gets out. Una-rigged dinghies are left to the helm (FDemoIrons::AppliesTo).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingDemoIronsTest, "SailingSim.Physics.DemoIrons", EasyModeTestsLocal::EasyFlags)
+bool FSailingDemoIronsTest::RunTest(const FString&)
+{
+	for (const double Tws : { 10.0, 14.0 })
+	{
+		const FDemoIronsResult Fix = RunDemoIrons(EBoatType::Hobie16, true, Tws, 120.0);
+		const FDemoIronsResult None = RunDemoIrons(EBoatType::Hobie16, false, Tws, 120.0);
+		AddInfo(FString::Printf(TEXT("Hobie 16 %.0f kn: sailing after %.1f s, moving %.0f%% (without: %.0f%%, TWA %.0f, %.1f kn)"), Tws, Fix.FilledSeconds,
+			100.0 * Fix.MovingShare, 100.0 * None.MovingShare, None.FinalTwaDeg, None.FinalSpeedKnots));
+		TestTrue(FString::Printf(TEXT("Hobie 16 %.0f kn: out of irons within 25 s"), Tws), Fix.FilledSeconds > 0.0 && Fix.FilledSeconds < 25.0);
+		TestTrue(FString::Printf(TEXT("Hobie 16 %.0f kn: moving most of two minutes"), Tws), Fix.MovingShare > 0.75);
+		TestTrue(FString::Printf(TEXT("Hobie 16 %.0f kn: without the crew she stays in irons"), Tws), None.FilledSeconds < 0.0);
+	}
+	const FDemoIronsResult Keel = RunDemoIrons(EBoatType::J22, true, 10.0, 120.0);
+	const FDemoIronsResult KeelNone = RunDemoIrons(EBoatType::J22, false, 10.0, 120.0);
+	AddInfo(FString::Printf(TEXT("J/22 10 kn: sailing after %.1f s (without: %.1f s)"), Keel.FilledSeconds, KeelNone.FilledSeconds));
+	TestTrue(TEXT("J/22 10 kn: out of irons no later than without"), Keel.FilledSeconds > 0.0 && Keel.FilledSeconds <= KeelNone.FilledSeconds);
+	const FDemoIronsResult Dinghy = RunDemoIrons(EBoatType::Sunfish, true, 10.0, 60.0);
+	const FDemoIronsResult DinghyNone = RunDemoIrons(EBoatType::Sunfish, false, 10.0, 60.0);
+	TestTrue(TEXT("Sunfish (no jib): unchanged"), Dinghy.FilledSeconds == DinghyNone.FilledSeconds && Dinghy.FinalTwaDeg == DinghyNone.FinalTwaDeg);
+	const FDemoIronsResult Cat = RunDemoIrons(EBoatType::Lagoon42, true, 14.0, 120.0);
+	AddInfo(FString::Printf(TEXT("Lagoon 42 14 kn (known: rounds up again at 2 kn, the guard restarts her): moving %.0f%%"), 100.0 * Cat.MovingShare));
+	return true;
+}

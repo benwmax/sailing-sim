@@ -117,6 +117,7 @@ void FBoatStepJob::Run() const
 		if (Handling) Handling->Update(*Boat, *Controls, StepDt);
 		MarkBeforeLast(I);
 		if (Easy && EasyHelm && Easy->bEnabled) Boat->Step(StepDt, EasyHelm->Update(*Boat, *Controls, *Easy, StepDt), *Wind, Waves);
+		else if (DemoIrons) Boat->Step(StepDt, DemoIrons->Controls(*Boat, *Controls, StepDt), *Wind, Waves);
 		else Boat->Step(StepDt, *Controls, *Wind, Waves);
 	}
 }
