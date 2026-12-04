@@ -34,6 +34,12 @@ namespace SailingLightning
 	inline constexpr float ReducedBoltLight = 0.f;
 	inline constexpr float ReducedBoltGlow = 0.5f;
 
+	/** The cloud's own glow around a strike (M_CloudLayers' Flash.w, emission linear in it): at the flash's full level it
+	 *  whited the frame out (PC, Dec 4: mean luma 106 -> 235 from the glow alone; the flash light and bolt hardly showed).
+	 *  The glow is held to this share of it: 0.06 lifts the storm frame about 40% (luma 147) and keeps its contrast
+	 *  (docs/lightning-comfort/, the PC's sweep 0.03-0.2). -SailingCloudFlash=<share> overrides, for stills. */
+	inline constexpr float CloudGlowShare = 0.06f;
+
 	/** The flash light's share of the fog (VolumetricScatteringIntensity): none, or it whites out the frame in rain. */
 	inline constexpr float FlashFogScattering = 0.f;
 

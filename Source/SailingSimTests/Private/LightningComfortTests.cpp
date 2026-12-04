@@ -140,6 +140,7 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("The bolt shows once"), Shows, 1);
 	TestEqual(TEXT("No fog glow from the flash"), SailingLightning::FlashFogScattering, 0.f);
+	TestTrue(TEXT("The cloud's glow is held well under the white-out (PC sweep: 0.2 already washed out)"), SailingLightning::CloudGlowShare <= 0.1f);
 
 	// Rain takes the light: today's grey from a storm deck's daylight up, dimmer below, a trace at night.
 	const FLinearColor Day = SailingLightning::RainGlow(1.f, 0.f), Storm = SailingLightning::RainGlow(SailingLightning::RainRefAmbient, 0.f);

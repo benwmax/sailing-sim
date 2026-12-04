@@ -54,3 +54,11 @@ can't show the rate or the length of a flash, but it also shows the fog's scatte
 whites the frame out (it is off in #887 and the frame did not change). Next: held stills by part (`-SailingFlashParts=1`,
 `=2`, `=4`) and by level (`-SailingFlashHold=0.33`, `=0.5`), to find which part and what level whites it out, and a
 `-SailingDebugFlash` storm run for the rate.
+
+## The cloud glow (PC, Dec 4, 0337d6f8f)
+
+Held stills by part: flash light only 109.7, cloud glow only 235.5, bolt only 104.8, no flash 105.9 (mean luma). The
+cloud's own glow (`M_CloudLayers` `Flash.w`, emission linear in it) is the white-out. Sweep of the glow's level
+(`-SailingFlashHold=<level>`, everything and cloud only alike): 0.03 125, 0.06 147, 0.1 167, 0.15 182, 0.2 193.
+The glow is now held to `CloudGlowShare` 0.06 of the flash (about +40%, contrast kept; reduced flashes a third of that);
+`-SailingCloudFlash=<share>` overrides for stills, `-SailingClassicLightning` keeps the full glow. Bean picks the level.

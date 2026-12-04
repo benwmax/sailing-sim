@@ -1367,7 +1367,7 @@ namespace
 	 *  level (1 without a value; a third with reduced flashes); -SailingFlashParts=<mask> keeps only some of the flash
 	 *  (1 the flash light, 2 the cloud's glow, 4 the bolt and its light; 7 by default), to find what whites out a frame;
 	 *  -SailingDebugFlash logs each flash and each strike held back by the comfort gap. */
-	struct FFlashArgs { float HoldLevel = -1.f; int32 Parts = 7; bool bDebug = false; };
+	struct FFlashArgs { float HoldLevel = -1.f; int32 Parts = 7; bool bDebug = false; float CloudShare = SailingLightning::CloudGlowShare; };
 	const FFlashArgs& FlashArgs()
 	{
 		static uint32 Gen = MAX_uint32;
@@ -1382,6 +1382,7 @@ namespace
 			if (FParse::Value(Cmd, TEXT("SailingFlashHold="), Level)) Args.HoldLevel = FMath::Clamp(Level, 0.f, 1.f);
 			FParse::Value(Cmd, TEXT("SailingFlashParts="), Args.Parts);
 			Args.bDebug = FParse::Param(Cmd, TEXT("SailingDebugFlash"));
+			if (FParse::Value(Cmd, TEXT("SailingCloudFlash="), Args.CloudShare)) Args.CloudShare = FMath::Clamp(Args.CloudShare, 0.f, 1.f);
 		}
 		return Args;
 	}
@@ -1718,7 +1719,9 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 	// The game mode keeps the front on the physics clock (sim time), not the weather's.
 	CloudMaterial->SetVectorParameterValue(TEXT("FrontB"), FLinearColor(float(F.SpeedMs * (GM->GetSimTime() - F.StartTime)), F.bActive ? 1.f : 0.f,
 		float(W.Sky[ECloudLayer::Storm].Coverage), float(W.CloudDarkness)));
-	CloudMaterial->SetVectorParameterValue(TEXT("Flash"), FLinearColor(FlashParams.X, FlashParams.Y, FlashParams.Z, (FlashArgs().Parts & 2) ? Flash * FlashParams.W : 0.f));
+	// Lightning comfort: the cloud's glow held to a share of the flash (it alone whited the frame out); the classic look keeps it all.
+	const float CloudGlow = ClassicLightning() ? 1.f : FlashArgs().CloudShare;
+	CloudMaterial->SetVectorParameterValue(TEXT("Flash"), FLinearColor(FlashParams.X, FlashParams.Y, FlashParams.Z, (FlashArgs().Parts & 2) ? Flash * FlashParams.W * CloudGlow : 0.f));
 	// Extinction per metre at full density: thicker in a storm.
 	CloudMaterial->SetScalarParameterValue(TEXT("CloudDensity"), FMath::Lerp(0.045f, 0.065f, float(W.CloudDarkness)) /* Graphics G1: real cumulus extinction, 0.05-0.1 /m */);
 }
