@@ -1,0 +1,1 @@
+Packaged/Windows-a50d93d0/SailingSim.exe -SailingBench=1800 -SailingBenchTrace -windowed -ResX=3840 -ResY=2160 -ForceRes -SailingQuality=Ultra -SailingScreenPct=100 -SailingWorld=Lake -SailingLaunch=1 -SailingBoat=Hobie -SailingDemo -SailingHour=15 -SailingShowCrew=0 -SailingShot=soak30-hobie
