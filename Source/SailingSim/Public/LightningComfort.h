@@ -9,14 +9,14 @@
  * Photosensitivity guidance (WCAG 2.3.1, Ofcom/ITU-R BT.1702) allows at most three general flashes a second. The flash
  * light is a directional light over the whole frame, so every pulse is a general flash. The old flash flickered at about
  * 15 Hz (0.6 + 0.4 |sin 47 t|, four dips a strike) and the bolt's point light blinked at 8 Hz; now a strike is one pulse,
- * and a new strike lights the scene again only a third of a second after the last one did (thunder still sounds for
- * every strike). Settings > Accessibility > Reduce lightning flashes dims the flash to a third, fades it in and out
- * slowly and allows one a second. -SailingClassicLightning keeps the old flicker and fog glow, for stills compared.
+ * and a new strike lights the scene again only 0.4 s after the last one did (thunder still sounds for every strike).
+ * Settings > Accessibility > Reduce lightning flashes dims the flash to a third, fades it in and out slowly, allows one a
+ * second and leaves the bolt's own light off. -SailingClassicLightning keeps the old flicker and fog glow, for stills compared.
  */
 namespace SailingLightning
 {
-	/** Shortest time between two flashes (s): three a second at most. */
-	inline constexpr float MinFlashGap = 1.f / 3.f;
+	/** Shortest time between two flashes (s): 2.5 a second at most, a margin under the guidance's three. */
+	inline constexpr float MinFlashGap = 0.4f;
 	/** Reduced: one flash a second at most. */
 	inline constexpr float ReducedMinFlashGap = 1.f;
 	/** Reduced: the flash's peak (and the cloud's glow) is a third of the full flash. */
@@ -29,8 +29,9 @@ namespace SailingLightning
 	inline constexpr float ReducedRiseSeconds = 0.15f;
 	/** The bolt (a cloud-to-ground strike) shows once, this long (s), instead of three blinks. */
 	inline constexpr float BoltSeconds = 0.25f;
-	/** Reduced: the bolt's light on the scene and its own glow. */
-	inline constexpr float ReducedBoltLight = 0.25f;
+	/** Reduced: the bolt's light on the scene (none: it would switch on and off in a frame; the flash light, which
+	 *  fades, lights the scene instead) and its own glow. */
+	inline constexpr float ReducedBoltLight = 0.f;
 	inline constexpr float ReducedBoltGlow = 0.5f;
 
 	/** The flash light's share of the fog (VolumetricScatteringIntensity): none, or it whites out the frame in rain. */
@@ -39,8 +40,7 @@ namespace SailingLightning
 	/** A strike at Now may light the scene: no flash yet, or the last one started at least the gap before. */
 	inline bool MayFlash(double Now, double LastFlashStart, bool bReduce)
 	{
-		return LastFlashStart < 0.0 || Now - LastFlashStart >= double(bReduce ? ReducedMinFlashGap : MinFlashGap) - 1e-6
-			|| Now < LastFlashStart;   // the clock went back (a restart)
+		return LastFlashStart < 0.0 || Now - LastFlashStart >= double(bReduce ? ReducedMinFlashGap : MinFlashGap);
 	}
 
 	/** The flash's strength (0..1) for a strike that lights the scene at Strength (0.35 far .. 1 near). */
@@ -61,9 +61,9 @@ namespace SailingLightning
 	}
 
 	/** The old flash's flicker (-SailingClassicLightning): about 15 Hz. */
-	inline float ClassicFlicker(double WorldSeconds)
+	inline float ClassicFlicker(float WorldSeconds)
 	{
-		return 0.6f + 0.4f * FMath::Abs(FMath::Sin(float(WorldSeconds) * 47.f));
+		return 0.6f + 0.4f * FMath::Abs(FMath::Sin(WorldSeconds * 47.f));   // as main had it (float world seconds)
 	}
 
 	/** The bolt is drawn at BoltAge (s since the strike): once, for BoltSeconds; the classic look blinks three times. */

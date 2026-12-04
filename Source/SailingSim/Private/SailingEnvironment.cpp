@@ -1367,17 +1367,15 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 	// -SailingClassicLightning keeps the old 15 Hz flicker, the blinking bolt and the flash's fog glow, for stills compared.
 	const bool bClassic = ClassicLightning();
 	const bool bReduce = !bClassic && USailingSettings::Get()->IsReduceFlashes();
-	if (LightningClock < 0.0 || T < LastLightningT) { FlashStart = -1.0; FlashPeak = 0.f; }   // the clock went back
-	LastLightningT = T;
-	LightningClock = FMath::Max(LightningClock, 0.0) + DeltaSeconds;
+	LightningClock += DeltaSeconds;
 	while (NextStrike < int32(Strikes.size()) && Strikes[NextStrike].Time <= T)
 	{
 		const FLightningStrike& S = Strikes[NextStrike++];
 		if (bNoLightning) continue;
 		const float Distance = FVector2D::Distance(FVector2D(S.X, S.Y), Listener);
 		const float Near = FMath::Clamp(1.f - Distance / 15000.f, 0.f, 1.f);
-		// Lightning comfort: a strike lights the scene only a third of a second (reduced: a second) after the last flash
-		// began, so there are never more than three flashes a second; its thunder sounds either way.
+		// Lightning comfort: a strike lights the scene only 0.4 s (reduced: a second) after the last flash began, so
+		// there are never more than three flashes a second; its thunder sounds either way.
 		if (bClassic || SailingLightning::MayFlash(LightningClock, FlashStart, bReduce))
 		{
 			if (bClassic) Flash = FMath::Max(Flash, 0.35f + 0.65f * Near);

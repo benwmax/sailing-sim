@@ -45,7 +45,7 @@ namespace
 			float Level;
 			if (bClassic)
 			{
-				Level = Classic * SailingLightning::ClassicFlicker(Clock);
+				Level = Classic * SailingLightning::ClassicFlicker(float(Clock));
 				Classic = FMath::Max(0.f, Classic - Dt * SailingLightning::FadePerSecond);
 			}
 			else
@@ -88,7 +88,7 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 		const FFlashRun Classic = Run(false, true, 0.05f, 10.f, Fps);
 		TestTrue(FString::Printf(TEXT("%.0f fps: at most 3 flashes a second (%d)"), Fps, MostPerSecond(Full.Onsets)), MostPerSecond(Full.Onsets) <= 3);
 		TestTrue(FString::Printf(TEXT("%.0f fps: reduced, at most 1 a second (%d)"), Fps, MostPerSecond(Reduced.Onsets)), MostPerSecond(Reduced.Onsets) <= 1);
-		TestTrue(TEXT("Flashes still happen"), Full.Onsets.Num() >= 25 && Reduced.Onsets.Num() >= 9);
+		TestTrue(TEXT("Flashes still happen"), Full.Onsets.Num() >= 20 && Reduced.Onsets.Num() >= 9);
 		// The classic flicker (about 15 Hz) is what this replaces: the count must catch it.
 		if (Fps >= 60.f)
 		{
@@ -121,6 +121,7 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("The bolt shows once"), Shows, 1);
 	TestEqual(TEXT("No fog glow from the flash"), SailingLightning::FlashFogScattering, 0.f);
+	TestEqual(TEXT("Reduced: the bolt has no light of its own (it can't fade)"), SailingLightning::ReducedBoltLight, 0.f);
 	return true;
 }
 

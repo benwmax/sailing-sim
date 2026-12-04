@@ -19,20 +19,21 @@ Bean, Dec 4 2026 (storm visuals plan, question 4): "yes, before" the Dec 11 rele
 | | Before | Now | Reduce lightning flashes |
 |---|---|---|---|
 | Pulses per strike | 4-5 (15 Hz flicker) | 1 | 1, rising over 0.15 s |
-| Flashes per second, most | no limit | 3 (a strike lights the scene 1/3 s after the last flash at the earliest) | 1 |
-| Flash peak | 22 lux x strength | same | a third |
+| Flashes per second, most | no limit | 2.5 (a strike lights the scene 0.4 s after the last flash at the earliest) | 1 |
+| Flash peak | 22 lux x strength (14 with `-SailingClassicStormGrade`) | same | a third |
 | Fade | 0.3 s | 0.3 s | about 0.8 s |
-| Bolt | 3 blinks in 0.35 s | shown once, 0.25 s | once, light a quarter, glow half |
+| Bolt | 3 blinks in 0.35 s, with its light | shown once, 0.25 s, with its light | shown once, glow half, no light of its own |
 | Flash in the fog | full | none | none |
 | Cloud glow (M_CloudLayers `Flash`) | follows the flash | follows the flash | a third |
 
 Thunder is unchanged: every strike still rumbles at its own delay, including strikes that don't flash because one did
-less than a third of a second before.
+less than 0.4 s before.
 
 ## Setting
 
 Settings > Accessibility > **Reduce lightning flashes** (off by default). Save: `settings.display.reduceFlashes`
-(`docs/save/`); an older file reads it off. Command line `-SailingReduceFlashes=0|1` beats the setting (stills).
+(`docs/save/`); an older file reads it off. Command line `-SailingReduceFlashes=0|1` beats the setting (stills); benches
+and other measured runs ignore the player's setting.
 
 ## Comparing
 

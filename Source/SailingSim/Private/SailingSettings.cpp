@@ -115,8 +115,9 @@ int32 USailingSettings::ReduceFlashesArg()
 
 bool USailingSettings::IsReduceFlashes() const
 {
+	// Benches and stills keep the full flash unless the command line asks (the player's choice is theirs alone).
 	const int32 Arg = ReduceFlashesArg();
-	return Arg >= 0 ? Arg != 0 : bReduceFlashes;
+	return Arg >= 0 ? Arg != 0 : (bReduceFlashes && !IsMeasuring());
 }
 
 bool USailingSettings::IsEasy() const
