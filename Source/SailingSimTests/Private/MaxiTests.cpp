@@ -169,7 +169,8 @@ bool FSailingMaxiGaleTest::RunTest(const FString&)
 		Off.bCapsized = Off.bCapsized || R.bCapsized;
 	}
 	const FGustReachResult On = RunGustReach(Config, 30.0, 40.0, 70.0, 2, true);
-	for (const FGustReachResult* R : { &Off, &On })
+	const FGustReachResult* const Both[] = { &Off, &On };
+	for (const FGustReachResult* R : Both)
 	{
 		AddInfo(FString::Printf(TEXT("Gust 30 -> 40 kn at TWA 70, two reefs, limits %s: heel %.1f deg, %.1f -> %.1f kn, closest to the wind %.0f deg, course error %.0f deg, capsized %d"),
 			R == &On ? TEXT("on") : TEXT("off (the worst start)"), R->MaxHeelDeg, R->SpeedBeforeKnots, R->MaxSpeedKnots, R->MinTwaDeg, R->MaxCourseErrorDeg, int32(R->bCapsized)));
