@@ -123,6 +123,7 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("The bolt shows once"), Shows, 1);
 	TestEqual(TEXT("No fog glow from the flash"), SailingLightning::FlashFogScattering, 0.f);
+	TestTrue(TEXT("The cloud's glow is held well under the white-out (PC sweep: 0.2 already washed out)"), SailingLightning::CloudGlowShare <= 0.1f);
 	TestEqual(TEXT("Reduced: the bolt has no light of its own (it can't fade)"), SailingLightning::ReducedBoltLight, 0.f);
 	return true;
 }
