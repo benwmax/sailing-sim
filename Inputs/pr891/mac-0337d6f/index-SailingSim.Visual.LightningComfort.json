@@ -1,0 +1,44 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "A89772D8854A4CDAF76E62BB12314D05",
+			"instanceName": "Bens-MacBook-Pro.local-99141",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.04-20.48.00",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.008126918226480484,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "LightningComfort",
+			"fullTestPath": "SailingSim.Visual.LightningComfort",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"A89772D8854A4CDAF76E62BB12314D05"
+			],
+			"duration": 0.008126918226480484,
+			"dateTime": "2026.12.04-20.48.00",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

@@ -1,0 +1,20 @@
+Auto-merging Source/SailingSim/Private/UI/SailFrontEnd.cpp
+Merge made by the 'ort' strategy.
+ Source/SailingSim/Private/SailSave.cpp             |   4 +
+ Source/SailingSim/Private/SailingEnvironment.cpp   | 118 +++++++++++++---
+ Source/SailingSim/Private/SailingSettings.cpp      |  21 +++
+ Source/SailingSim/Private/UI/SailFrontEnd.cpp      |   4 +
+ Source/SailingSim/Public/LightningComfort.h        | 104 ++++++++++++++
+ Source/SailingSim/Public/SailSave.h                |   2 +
+ Source/SailingSim/Public/SailingEnvironment.h      |  10 ++
+ Source/SailingSim/Public/SailingSettings.h         |  10 ++
+ .../Private/LightningComfortTests.cpp              | 156 +++++++++++++++++++++
+ Source/SailingSimTests/Private/SaveTests.cpp       |   2 +
+ docs/lightning-comfort/README.md                   |  56 ++++++++
+ docs/lightning-comfort/rain-light.md               |  32 +++++
+ docs/save/README.md                                |   2 +-
+ 13 files changed, 497 insertions(+), 24 deletions(-)
+ create mode 100644 Source/SailingSim/Public/LightningComfort.h
+ create mode 100644 Source/SailingSimTests/Private/LightningComfortTests.cpp
+ create mode 100644 docs/lightning-comfort/README.md
+ create mode 100644 docs/lightning-comfort/rain-light.md

@@ -1,0 +1,9 @@
+Success  SailingSim.Save.AtomicWrite
+Success  SailingSim.Save.CrashReportsDefault
+Success  SailingSim.Save.Ids
+Success  SailingSim.Save.IniMigration
+Success  SailingSim.Save.Migration
+Success  SailingSim.Save.NewerRefused
+Success  SailingSim.Save.RoundTrip
+
+7 passed, 0 failed, 7 total

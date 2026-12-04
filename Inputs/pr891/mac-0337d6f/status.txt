@@ -1,0 +1,34 @@
+queued 20:46:55: first after the resume; #891 + #887 from the #891 tree
+#887 fe749e5 + #891 0337d6f (from the #891 tree) on main 76112d6ec start 20:46:56
+  #891 contains #887's head
+  built, warnings 0
+  SailingSim.Visual.LightningComfort (exit 0): 1 passed, 0 failed, 1 total 20:48:00
+  SailingSim.Visual (exit 0): 141 passed, 0 failed, 141 total 20:52:43
+  SailingSim.Save (exit 0): 7 passed, 0 failed, 7 total 20:53:00
+  SailingSim.UI (exit 0): 59 passed, 0 failed, 59 total 20:53:18
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 20:53:41
+  package (#891 tree) exit 0 20:56:33
+  flash-891: still ok, 47.7 fps, p99 24.27 ms
+  flash-887: still ok, 47.7 fps, p99 24.17 ms
+  flash-891-parts1: still ok, 47.7 fps, p99 24.18 ms
+  flash-891-parts2: still ok, 48.0 fps, p99 24.06 ms
+  flash-891-parts4: still ok, 47.8 fps, p99 24.16 ms
+  flash-891-hold0.33: still ok, 47.5 fps, p99 24.52 ms
+  flash-891-hold0.5: still ok, 48.8 fps, p99 24.02 ms
+  rate-new (90 s, -SailingDebugFlash ): 10 flash lines, 0 held back, 49.3 fps
+LogCsvProfiler: Display: Metadata set : commandline="" -SailingBench=90 -windowed -ResX=1920 -ResY=1080 -SailingShot=rate-new -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlic
+LogInit: Command Line:  -SailingBench=90 -windowed -ResX=1920 -ResY=1080 -SailingShot=rate-new -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -SailingDebugFlash -SailingH
+[2026.12.04-20.58.36:767][  1]LogSailing: Lightning: strike at 0.160 s (2.7 km), flash
+[2026.12.04-20.58.46:931][489]LogSailing: Lightning: strike at 10.430 s (3.7 km), flash
+  rate-classic (90 s, -SailingDebugFlash -SailingClassicLightning): 10 flash lines, 0 held back, 49.2 fps
+LogCsvProfiler: Display: Metadata set : commandline="" -SailingBench=90 -windowed -ResX=1920 -ResY=1080 -SailingShot=rate-classic -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpu
+LogInit: Command Line:  -SailingBench=90 -windowed -ResX=1920 -ResY=1080 -SailingShot=rate-classic -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -SailingDebugFlash -Sail
+[2026.12.04-21.00.15:494][  1]LogSailing: Lightning: strike at 0.164 s (2.7 km), flash
+[2026.12.04-21.00.25:650][489]LogSailing: Lightning: strike at 10.421 s (3.7 km), flash
+  flash-891            mean luminance 233.6, share at 250+ 5.2%
+  flash-887            mean luminance 233.3, share at 250+ 5.3%
+  flash-891-parts1     mean luminance 108.1, share at 250+ 0.0%
+  flash-891-parts2     mean luminance 233.2, share at 250+ 5.1%
+  flash-891-parts4     mean luminance 109.0, share at 250+ 0.0%
+  flash-891-hold0.33   mean luminance 206.1, share at 250+ 0.0%
+  flash-891-hold0.5    mean luminance 218.0, share at 250+ 0.1%

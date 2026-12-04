@@ -1,0 +1,10 @@
+LogCsvProfiler: Display: Metadata set : commandline="" -SailingBench=90 -windowed -ResX=1920 -ResY=1080 -SailingShot=rate-classic -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -SailingDebugFlash -SailingHour=16 -SailingWorld=Lake -SailingLaunch=1 -SailingWeather=Thunderstorm -SailingWeatherTime=200 -SailingTWA=100 -SailingHoldTWA=100 -SailingCamYaw=200 -SailingCamPitch=-8 -SailingClassicLightning -SailingBoat=J22 -installed""
+LogInit: Command Line:  -SailingBench=90 -windowed -ResX=1920 -ResY=1080 -SailingShot=rate-classic -SailingQuality=High -SailingScreenPct=100 -SailingNoHud -SailingNoGpuSlices -SailingDebugFlash -SailingHour=16 -SailingWorld=Lake -SailingLaunch=1 -SailingWeather=Thunderstorm -SailingWeatherTime=200 -SailingTWA=100 -SailingHoldTWA=100 -SailingCamYaw=200 -SailingCamPitch=-8 -SailingClassicLightning -SailingBoat=J22 -installed
+[2026.12.04-21.00.15:494][  1]LogSailing: Lightning: strike at 0.164 s (2.7 km), flash
+[2026.12.04-21.00.25:650][489]LogSailing: Lightning: strike at 10.421 s (3.7 km), flash
+[2026.12.04-21.00.39:234][187]LogSailing: Lightning: strike at 24.005 s (1.9 km), flash
+[2026.12.04-21.00.50:195][737]LogSailing: Lightning: strike at 34.966 s (3.7 km), flash
+[2026.12.04-21.01.03:583][399]LogSailing: Lightning: strike at 48.355 s (2.9 km), flash
+[2026.12.04-21.01.16:561][ 35]LogSailing: Lightning: strike at 61.332 s (2.0 km), flash
+[2026.12.04-21.01.24:436][419]LogSailing: Lightning: strike at 69.207 s (2.0 km), flash
+[2026.12.04-21.01.37:320][ 37]LogSailing: Lightning: strike at 82.091 s (0.5 km), flash

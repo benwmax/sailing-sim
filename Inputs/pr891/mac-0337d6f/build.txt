@@ -1,0 +1,94 @@
+Setting up bundled DotNet SDK
+/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/ThirdParty/DotNet/10.0/mac-arm64
+Running dotnet Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll SailingSimEditor Mac Development -Project=/Users/ben/myProjects/sailing-sim/Artifacts/wt-code/SailingSim.uproject -WaitMutex -NoHotReload
+Log file: /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Log.txt
+Determining max actions to execute in parallel (18 physical cores, 18 logical cores)
+  Executing up to 18 processes, one per physical core
+Using 'git status' to determine working set for adaptive non-unity build (/Users/ben/myProjects/sailing-sim/Artifacts/wt-code).
+UbaServer - Listening on 0.0.0.0:1345
+Invalidating makefile for SailingSimEditor (source file added)
+Compiling with Mac SDK 27.2, minimum Target OS version 14.00
+UHT compiled-in object format Default
+Building SailingSimEditor...
+===== Toolchain Information =====
+Using Clang compiler 21.1.6 (/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++)
+  Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+Using Clang archiver (/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/libtool)
+  Apple clang version 21.0.0 (clang-2100.4.1.1) Target: arm64-apple-darwin27.2.0 Thread model: posix InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 61 action(s)
+  CPU 18 physical cores, 18 logical cores
+  Memory 48 GB physical, 22.28 GB/48 GB committed
+  UBA Storage capacity 40 GB
+[1/61] sh Executing post build script (PostBuild-1.sh) [NoUba]
+Sentry: Start debug symbols upload
+Sentry: Automatic symbols upload is not required for Editor target. Skipping...
+[2/61] Compile [Apple] EasyAssists.cpp
+[3/61] Compile [Apple] Scenarios.cpp
+[4/61] Link [Apple] libUnrealEditor-SailingPhysics.dylib
+[5/61] Compile [Apple] CrewFallsTests.cpp
+[6/61] Compile [Apple] BenchFastTests.cpp
+[7/61] Compile [Apple] BoatNamesTests.cpp
+[8/61] Compile [Apple] AudioTests.cpp
+[9/61] Compile [Apple] CoachQueueTests.cpp
+[10/61] Compile [Apple] CareerTests.cpp
+[11/61] Compile [Apple] CrewCostTests.cpp
+[12/61] Compile [Apple] ChaseCameraTests.cpp
+[13/61] Compile [Apple] CoastTests.cpp
+[14/61] Compile [Apple] BluebonnetTests.cpp
+[15/61] Compile [Apple] EasyModeTests.cpp
+[16/61] Compile [Apple] FilmModeTests.cpp
+[17/61] Compile [Apple] GalleryTests.cpp
+[18/61] Compile [Apple] LightningComfortTests.cpp
+[19/61] Compile [Apple] FirstLaunchTests.cpp
+[20/61] Compile [Apple] Module.SailingSim.8.cpp
+[21/61] Compile [Apple] GeoTests.cpp
+[22/61] Compile [Apple] LearningTests.cpp
+[23/61] Compile [Apple] MarseilleTests.cpp
+[24/61] Compile [Apple] CrewMotionTests.cpp
+[25/61] Compile [Apple] LakeTests.cpp
+[26/61] Compile [Apple] MaxiTests.cpp
+[27/61] Compile [Apple] ReferenceTests.cpp
+[28/61] Compile [Apple] Module.SailingSim.5.cpp
+[29/61] Compile [Apple] PrologueTests.cpp
+[30/61] Compile [Apple] OceanTests.cpp
+[31/61] Compile [Apple] ShoreWashTests.cpp
+[32/61] Compile [Apple] PerfTests.cpp
+[33/61] Compile [Apple] SaveTests.cpp
+[34/61] Compile [Apple] PhotoModeTests.cpp
+[35/61] Compile [Apple] Module.SailingSim.4.cpp
+[36/61] Compile [Apple] RigClearanceTests.cpp
+[37/61] Compile [Apple] Module.SailingSim.1.cpp
+[38/61] Compile [Apple] ShowCrewTests.cpp
+[39/61] Compile [Apple] Module.SailingSim.2.cpp
+[40/61] Compile [Apple] ShowroomTests.cpp
+[41/61] Compile [Apple] SkinTests.cpp
+[42/61] Compile [Apple] Module.SailingSim.3.cpp
+[43/61] Compile [Apple] SpeedDampingTests.cpp
+[44/61] Compile [Apple] StormWaterTests.cpp
+[45/61] Compile [Apple] UiOverhaulTests.cpp
+[46/61] Compile [Apple] SunGlowTests.cpp
+[47/61] Compile [Apple] SliceTests.cpp
+[48/61] Compile [Apple] StartHoldTests.cpp
+[49/61] Compile [Apple] StormTests.cpp
+[50/61] Compile [Apple] SmokeTests.cpp
+[51/61] Compile [Apple] WavePhysicsTests.cpp
+[52/61] Compile [Apple] WindTests.cpp
+[53/61] Compile [Apple] TrafficTests.cpp
+[54/61] Compile [Apple] WaterTests.cpp
+[55/61] Compile [Apple] Module.SailingSim.6.cpp
+[56/61] Compile [Apple] VisualTests.cpp
+[57/61] Compile [Apple] WorldStreamingTests.cpp
+[58/61] Compile [Apple] UITests.cpp
+[59/61] Compile [Apple] Module.SailingSim.7.cpp
+[60/61] Link [Apple] libUnrealEditor-SailingSim.dylib
+[61/61] Link [Apple] libUnrealEditor-SailingSimTests.dylib
+
+Total time in Unreal Build Accelerator local executor: 28.26 seconds
+Output binary: /Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor
+Deploying SailingSimEditor Mac Development...
+Deploying now!
+
+Result: Succeeded
+Total execution time: 31.87 seconds
+Trace written to file /Users/ben/Library/Application Support/Epic/UnrealBuildTool/Trace.uba with size 17.3kb
