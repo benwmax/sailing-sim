@@ -1,0 +1,16 @@
+queued 20:46:57: after #887 (P887DONE)
+#888 e94f1f8 start 21:01:58: merge main 76112d6ec into the head
+  built, warnings 2
+  make-content (MATERIALS_ONLY=build_water_v4) exit 0 21:03:37
+  committed M_WaterV4 only: d02ca67ef (local branch mac-pr888, to push by hand)
+ M Content/Maps/Lake.umap
+ M Content/UI/T_Card_GalvestonBay.uasset
+ M Content/UI/T_Card_Marseille.uasset
+ M Content/UI/T_Card_RayHubbard.uasset
+ M Content/UI/T_Load_GalvestonBay_0.uasset
+  SailingSim.Visual (exit 0): 144 passed, 0 failed, 144 total 21:08:29
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 21:08:53
+Success  SailingSim.Visual.FarGrain.Flecks
+Success  SailingSim.Visual.FarGrain.Params
+Success  SailingSim.Visual.FarGrain.TableRepeat
+Success  SailingSim.Visual.WakeBlendClock

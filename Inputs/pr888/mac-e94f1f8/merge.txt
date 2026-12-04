@@ -1,0 +1,17 @@
+Auto-merging Source/SailingSim/Private/WaterSurface.cpp
+Auto-merging Source/SailingSim/Public/WaterSurface.h
+Merge made by the 'ort' strategy.
+ Source/SailingSim/Private/SailSession.cpp     |   5 +-
+ Source/SailingSim/Private/SailboatPawn.cpp    |   4 +-
+ Source/SailingSim/Private/UI/SailCatalog.cpp  |   5 +
+ Source/SailingSim/Private/UI/SailFrontEnd.cpp |   3 +-
+ Source/SailingSim/Private/WaterSurface.cpp    |  52 +++++++--
+ Source/SailingSim/Public/UI/SailCatalog.h     |   7 ++
+ Source/SailingSim/Public/WaterSurface.h       |  25 +++++
+ Source/SailingSimTests/Private/UITests.cpp    |   8 ++
+ Source/SailingSimTests/Private/WaterTests.cpp | 151 ++++++++++++++++++++++++++
+ docs/lagoon42-remodel-note.md                 |  57 ++++++++++
+ docs/small-wave-stutter/README.md             |  57 ++++++++++
+ 11 files changed, 363 insertions(+), 11 deletions(-)
+ create mode 100644 docs/lagoon42-remodel-note.md
+ create mode 100644 docs/small-wave-stutter/README.md
