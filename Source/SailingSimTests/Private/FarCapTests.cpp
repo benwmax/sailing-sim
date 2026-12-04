@@ -13,15 +13,15 @@ namespace
 
 	double Frac(double X) { return X - FMath::Floor(X); }
 
-	/** The water's WHASH (Hoskins' hash12 of float3(c.xyx) * 0.1031, cells wrapped at 289): HASH12_HLSL. */
-	double WHash(double Cx, double Cy)
+	/** The water's WHASH (Hoskins' hash12 of float3(c.xyx) * 0.1031): HASH12_HLSL. */
+	double WHashRaw(double Cx, double Cy)
 	{
-		Cx = FMath::Fmod(Cx, 289.0);
-		Cy = FMath::Fmod(Cy, 289.0);
 		const double X = Frac(Cx * 0.1031), Y = Frac(Cy * 0.1031), Z = Frac(Cx * 0.1031);
 		const double D = X * (Y + 33.33) + Y * (Z + 33.33) + Z * (X + 33.33);
 		return Frac((X + Y + 2.0 * D) * (Z + D));
 	}
+	/** FLK_H: WHASH of the cell wrapped at 289. */
+	double WHash(double Cx, double Cy) { return WHashRaw(FMath::Fmod(Cx, 289.0), FMath::Fmod(Cy, 289.0)); }
 
 	/** One level of FLK2 (V4_SHADE) at a point (Q0 across the wind, Q1 downwind, drift included), cell Size, a layer's
 	 *  cover, the footprint FootG and time T: the fleck's white, and the cover it leaves as plain even cover (OutRest). */
@@ -74,8 +74,8 @@ namespace
 		for (int32 I = 0; I < 3; ++I)
 		{
 			const double C0 = FMath::Fmod(V[I][0], 289.0), C1 = FMath::Fmod(V[I][1], 289.0);
-			OutOff[I][0] = WHash(C0 + 0.37, C1 + 0.37);
-			OutOff[I][1] = WHash(C0 + 71.0, C1 + 13.0);
+			OutOff[I][0] = WHashRaw(C0 + 0.37, C1 + 0.37);
+			OutOff[I][1] = WHashRaw(C0 + 71.0, C1 + 13.0);
 		}
 	}
 }

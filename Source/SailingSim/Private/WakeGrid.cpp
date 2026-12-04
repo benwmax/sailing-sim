@@ -312,10 +312,16 @@ FWakeBlendClock::FPick FWakeBlendClock::Advance(double Dt)
 		Render += Dt;
 		Lag += 0.1 * ((Hi - Render) - Lag);
 		Render += kPaceGain * (Lag - kTargetLag) * Dt / Step;
-		// Far out of the window (a hitch past the solver's four-step cap, a skip in time): start again a step behind.
-		if (Render > Hi + Step || Render < Lo - Step)
+		// Far behind the window (a hitch past the solver's four-step cap, a skip in time): start again a step behind
+		// the newest (a jump forward). Far ahead of it (the steps came late): hold at the newest (the clamp below) and
+		// forget the lag, never jump back: the drawn wake never steps backwards.
+		if (Render < Lo - Step)
 		{
 			Render = Hi - kTargetLag;
+			Lag = kTargetLag;
+		}
+		else if (Render > Hi + Step)
+		{
 			Lag = kTargetLag;
 		}
 	}

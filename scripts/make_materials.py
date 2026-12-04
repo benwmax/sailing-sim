@@ -4037,9 +4037,11 @@ float4 ct = Texture2DSample(DetailC, DetailCSampler, duv);
 // tiling, as the foam lace is (FX_HEX): three taps on a triangle grid about 0.6 of a tile across (at 1.3 tiles, a tile's shift mostly kept the same
 // three corners and the cover still correlated 0.45 with itself one tile along; at 0.6, under 0.02), each corner at its own
 // random place in the tile, with plain barycentric weights (no variance gain), so the mean cover is exactly the table's.
-// Faded in from footprints of 2.5 to 4 texels so the near caps, which read the live fold at the chop's own places, never
-// cross-fade against a moved copy. -SailingClassicFarCaps (FarCaps.x 0) reads the one tile, as before.
-float fcHex = FarCaps.x * smoothstep(2.5, 4.0, footMip * 128.0 / DetailP.x);
+// Faded in from footprints of 2.5 to 4 texels on views from above (the slope to the pixel 0.02 to 0.05), where the repeat
+// shows; on low views only from 8 to 16 texels, so out to a few hundred metres from the helm the caps stay on the crests
+// the chop draws there (the table's own places). -SailingClassicFarCaps (FarCaps.x 0) reads the one tile, as before.
+float fcTex = footMip * 128.0 / DetailP.x;
+float fcHex = FarCaps.x * max(smoothstep(8.0, 16.0, fcTex), smoothstep(2.5, 4.0, fcTex) * smoothstep(0.02, 0.05, (cam.z - p.z) / max(dist, 1.0)));
 [branch] if (fcHex > 0.001)
 {
     float2 hq = p.xy / (0.6 * DetailP.x);
@@ -4288,7 +4290,9 @@ float farRest = 0.0;
     farRest *= 1.0 - FarCapSprites * FCS_W;
     fleck = saturate(fleck + farRest);
 }
-else if (useTable > 0.0)
+else
+{
+[branch] if (useTable > 0.0)
 {
     // (The flecks as they were: -SailingClassicFarCaps.)
     float fS = min(length(fdx), length(fdy)), fL = max(length(fdx), length(fdy));
@@ -4319,6 +4323,7 @@ else if (useTable > 0.0)
     float fcsD = max(dist, 1.0);
     float FCS_W = smoothstep(300.0, 400.0, fcsD) * (1.0 - smoothstep(1100.0, 1250.0, fcsD)) * (1.0 - smoothstep(0.05, 0.14, (cam.z - p.z) / fcsD));
     fleck *= 1.0 - FarCapSprites * FCS_W;
+}
 }
 capsDrawn = lerp(capsDrawn, max(fleck, residue), useTable);
 float capsOnly = capsDrawn;   // docs/blow-sea/: the whitecaps without the boats' trails, for the storm water look's foam

@@ -339,6 +339,10 @@ private:
 	FLinearColor WakeSlotRect[FWakeBlendClock::kSlots];
 	FWakeBlendClock WakeClock;
 	int32 WakeBoundOlder = -1, WakeBoundNewer = -1;   // the slots bound to WakeGridPrev and WakeGrid (-1: bind again)
+	/** Each slot's step as uploaded (its heights for DrawnWakeHeightAt: the bow curl meets the blend the water draws). */
+	struct FWakeSlotFrame { TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> Pixels; FVector2D Origin = FVector2D::ZeroVector; float Cell = 0.f; int32 N = 0; };
+	FWakeSlotFrame WakeSlotFrames[FWakeBlendClock::kSlots];
+	FWakeBlendClock::FPick WakeDrawn = { -1, -1, 1.f };   // the pair and blend drawn this frame
 	/** Picks this frame's pair of wake steps on the render clock (Dt: this frame's sim time) and sets the water's
 	 *  WakeGridPrev, WakeGrid, their rects and WakeBlend. -SailingClassicWakeBlend: the newest alone, as before. */
 	void ApplyWakeBlend(float Dt);

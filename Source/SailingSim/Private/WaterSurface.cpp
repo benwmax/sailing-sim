@@ -488,6 +488,9 @@ void AWaterSurface::CreateWaterMaterial()
 				WakeSlotRect[I] = FLinearColor(0.f, 0.f, 0.f, float(WakeN));
 			}
 			WakeClock.Reset();
+			for (FWakeSlotFrame& F : WakeSlotFrames) F = FWakeSlotFrame();
+			WakeDrawn = FWakeBlendClock::FPick();
+			WakeDrawn.Older = WakeDrawn.Newer = -1;
 		}
 		WaterMaterial->SetTextureParameterValue(TEXT("DetailA"), DetailAMap);
 		WaterMaterial->SetTextureParameterValue(TEXT("DetailB"), DetailBMap);
@@ -1452,19 +1455,26 @@ void AWaterSurface::UpdateHullClip()
 
 float AWaterSurface::DrawnWakeHeightAt(double MapX, double MapY) const
 {
-	const TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> Px = WakeFoamPixels;
-	const int32 N = WakeFoamN;
-	if (!Px.IsValid() || N < 2 || WakeFoamCell <= 0.f || Px->Num() < 4 * N * N) return 0.f;
-	// As M_WaterV4's V4_WPO samples it: rows north (X), columns east (Y), texel centres half a cell in.
-	const double Lx = (MapX - WakeFoamOrigin.X) / WakeFoamCell - 0.5, Ly = (MapY - WakeFoamOrigin.Y) / WakeFoamCell - 0.5;
-	if (Lx <= -0.5 || Ly <= -0.5 || Lx >= N - 0.5 || Ly >= N - 0.5) return 0.f;
-	const int32 R0 = FMath::Clamp(FMath::FloorToInt(Lx), 0, N - 1), C0 = FMath::Clamp(FMath::FloorToInt(Ly), 0, N - 1);
-	const int32 R1 = FMath::Min(R0 + 1, N - 1), C1 = FMath::Min(C0 + 1, N - 1);
-	const float Tx = float(FMath::Clamp(Lx - R0, 0.0, 1.0)), Ty = float(FMath::Clamp(Ly - C0, 0.0, 1.0));
-	const TArray<float>& P = *Px;
-	const float A = FMath::Lerp(P[4 * (R0 * N + C0)], P[4 * (R0 * N + C1)], Ty);
-	const float B = FMath::Lerp(P[4 * (R1 * N + C0)], P[4 * (R1 * N + C1)], Ty);
-	return FMath::Lerp(A, B, Tx);
+	// docs/wake-blend/: the water draws two steps blended (ApplyWakeBlend's pick), so the bow curl reads the same two.
+	auto HeightIn = [MapX, MapY](const FWakeSlotFrame& F) -> float
+	{
+		const int32 N = F.N;
+		if (!F.Pixels.IsValid() || N < 2 || F.Cell <= 0.f || F.Pixels->Num() < 4 * N * N) return 0.f;
+		// As M_WaterV4's V4_WPO samples it: rows north (X), columns east (Y), texel centres half a cell in.
+		const double Lx = (MapX - F.Origin.X) / F.Cell - 0.5, Ly = (MapY - F.Origin.Y) / F.Cell - 0.5;
+		if (Lx <= -0.5 || Ly <= -0.5 || Lx >= N - 0.5 || Ly >= N - 0.5) return 0.f;
+		const int32 R0 = FMath::Clamp(FMath::FloorToInt(Lx), 0, N - 1), C0 = FMath::Clamp(FMath::FloorToInt(Ly), 0, N - 1);
+		const int32 R1 = FMath::Min(R0 + 1, N - 1), C1 = FMath::Min(C0 + 1, N - 1);
+		const float Tx = float(FMath::Clamp(Lx - R0, 0.0, 1.0)), Ty = float(FMath::Clamp(Ly - C0, 0.0, 1.0));
+		const TArray<float>& P = *F.Pixels;
+		const float A = FMath::Lerp(P[4 * (R0 * N + C0)], P[4 * (R0 * N + C1)], Ty);
+		const float B = FMath::Lerp(P[4 * (R1 * N + C0)], P[4 * (R1 * N + C1)], Ty);
+		return FMath::Lerp(A, B, Tx);
+	};
+	if (WakeDrawn.Newer < 0) return 0.f;
+	const float New = HeightIn(WakeSlotFrames[WakeDrawn.Newer]);
+	if (WakeDrawn.Blend >= 0.999f || WakeDrawn.Older == WakeDrawn.Newer) return New;
+	return FMath::Lerp(HeightIn(WakeSlotFrames[WakeDrawn.Older]), New, WakeDrawn.Blend);
 }
 
 void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
@@ -1486,6 +1496,10 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		WakeFoamOrigin = Done.Origin;
 		WakeFoamCell = Done.Cell;
 		WakeFoamPixels = MakeShared<const TArray<float>, ESPMode::ThreadSafe>(MoveTemp(Done.Pixels));
+		WakeSlotFrames[Slot].Pixels = WakeFoamPixels;
+		WakeSlotFrames[Slot].Origin = Done.Origin;
+		WakeSlotFrames[Slot].Cell = Done.Cell;
+		WakeSlotFrames[Slot].N = Done.N;
 	}
 	ApplyWakeBlend(DeltaSeconds);
 	if (bWakePending) return;
@@ -1657,6 +1671,9 @@ void AWaterSurface::ApplyWakeBlend(float Dt)
 	WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRectPrev"), WakeSlotRect[Pick.Older]);
 	WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRect"), WakeSlotRect[Pick.Newer]);
 	WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), FMath::Clamp(Pick.Blend, 0.f, 1.f));
+	WakeDrawn.Older = Pick.Older;
+	WakeDrawn.Newer = Pick.Newer;
+	WakeDrawn.Blend = FMath::Clamp(Pick.Blend, 0.f, 1.f);
 }
 
 void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
@@ -2773,7 +2790,11 @@ void AWaterSurface::UpdateMaterial()
 		// docs/far-grain/: the far caps' fixes (M_WaterV4's FarCaps): on, the sea's peak wavelength and group speed (the
 		// caps' groups), their size against the lake's 20 kn. -SailingClassicFarCaps draws the far caps as before.
 		static SailingArgs::FCachedFlag ClassicFarCapsArg(TEXT("SailingClassicFarCaps"));
-		WaterMaterial->SetVectorParameterValue(TEXT("FarCaps"), FarCapsParams(ClassicFarCapsArg.Get(), Waves->MeanPeriod(),
+		// (The wind sea's peak by the growth law, not the field's mean period: in the Gulf that includes the swell, whose
+		// groups would be kilometres long.)
+		const double SeaWindMs = Waves->GetParams().WindSpeedKnots * kKnot;
+		const double WindSeaTp = FWaveField::TargetPeakPeriod(SeaWindMs, Waves->ReferenceFetch());
+		WaterMaterial->SetVectorParameterValue(TEXT("FarCaps"), FarCapsParams(ClassicFarCapsArg.Get(), WindSeaTp / 1.2,
 			Waves->GetParams().AirWindKnots() * kKnot, Strength, WhitecapScaleHere()));
 	}
 	{

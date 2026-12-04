@@ -40,3 +40,10 @@ frame-late upload and the step's own remainder): 10 cm at 6 kn.
   arrival, `FWakeBlendClock`): the drawn wake's time advances by the frame's length within 10% on 99% of frames (100% in
   the offline replay), never steps back, and stays under 100 ms behind the frame; the old way replays as the judder (on
   pace on under 1% of frames). Also a worker late every seventh frame, photo mode holding the world, and a 250 ms hitch.
+
+## QA review (Dec 4, separate critical reviewer)
+
+PASS WITH NOTES. Fixed: when the steps came late the clock jumped back a step (random jittery frames with a late worker:
+backward steps in many runs); it now holds at the newest step. The bow curl (`DrawnWakeHeightAt`) read the newest step
+while the water drew the blend; it now blends the same two slots. Open note: inside the grid the pixel shader takes 10
+wake reads on nearly every frame; if the water gate shows it, blend only the height and slopes (the brief's fallback).

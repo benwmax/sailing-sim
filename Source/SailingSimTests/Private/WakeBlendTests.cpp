@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "WakeGrid.h"
+#include "Math/RandomStream.h"
 
 // docs/wake-blend/ (Dec 4 2026): the wake grid steps at a fixed 30 Hz on a worker and the water drew the newest finished
 // step as it came, a frame late, so at 45-60 fps the wake moved on some frames and held on others. The water now blends
@@ -126,6 +127,26 @@ bool FWakeBlendClockTest::RunTest(const FString&)
 		AddInfo(FString::Printf(TEXT("60 fps, worker late every 7th frame: %s"), *Describe(New)));
 		TestTrue(TEXT("Late worker: on pace on 99% of frames"), New.OnPace >= 0.99 * New.Frames);
 		TestEqual(TEXT("Late worker: never steps back"), New.Backward, 0);
+	}
+	// Jittery frames with a late worker (QA, Dec 4: the clock used to jump back a step when it ran past the newest step):
+	// 30 fps with 30% jitter and the worker late every tenth frame, and 5-50 ms frames late every third, 50 seeds each.
+	// The wake never steps back.
+	{
+		int32 Backward = 0, Runs = 0;
+		for (int32 Seed = 1; Seed <= 50; ++Seed)
+		{
+			FRandomStream Rng(Seed);
+			TArray<double> A, B;
+			for (int32 I = 0; I < 600; ++I)
+			{
+				A.Add((1.0 / 30.0) * Rng.FRandRange(0.7f, 1.3f));
+				B.Add(Rng.FRandRange(0.005f, 0.05f));
+			}
+			Backward += ReplayWake(A, false, 10).Backward + ReplayWake(B, false, 3).Backward;
+			Runs += 2;
+		}
+		AddInfo(FString::Printf(TEXT("Jittery frames, late worker: %d backward steps over %d runs"), Backward, Runs));
+		TestEqual(TEXT("Jittery frames, late worker: the wake never steps back"), Backward, 0);
 	}
 	// Photo mode holds the world (no sim time): the wake stands still and starts again on pace.
 	{
