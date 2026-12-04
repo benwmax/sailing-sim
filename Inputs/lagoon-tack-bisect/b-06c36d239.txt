@@ -1,0 +1,5 @@
+Lagoon 42
+tack  6 kn: done in 21.9 s, speed 2.55 -> min 0.91 -> 1.60 after 10 s
+tack 10 kn: done in 14.2 s, speed 3.59 -> min 1.24 -> 1.36 after 10 s
+tack 16 kn: done in 10.6 s, speed 4.69 -> min 1.48 -> 1.79 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 1.30 -> min 1.30 -> 2.78 after 10 s

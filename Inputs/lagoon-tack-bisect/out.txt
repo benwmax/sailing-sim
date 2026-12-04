@@ -1,0 +1,46 @@
+base a50d93d08
+== #856 head 1868518bb
+tack  6 kn: done in 21.9 s, speed 2.53 -> min 0.92 -> 1.57 after 10 s
+tack 10 kn: done in 14.4 s, speed 3.53 -> min 1.25 -> 1.34 after 10 s
+tack 16 kn: NOT DONE in -1.0 s, speed 2.77 -> min 1.01 -> 1.55 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 2.49 -> min 2.49 -> 3.40 after 10 s
+== main a50d93d08 + #856 1868518bb
+tack  6 kn: done in 21.9 s, speed 2.53 -> min 0.92 -> 1.57 after 10 s
+tack 10 kn: done in 14.4 s, speed 3.53 -> min 1.25 -> 1.34 after 10 s
+tack 16 kn: NOT DONE in -1.0 s, speed 2.77 -> min 1.01 -> 1.55 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 2.49 -> min 2.49 -> 3.40 after 10 s
+== main e59a7592b + #856 1868518bb
+tack  6 kn: done in 21.9 s, speed 2.53 -> min 0.92 -> 1.57 after 10 s
+tack 10 kn: done in 14.5 s, speed 3.53 -> min 1.25 -> 1.34 after 10 s
+tack 16 kn: NOT DONE in -1.0 s, speed 2.72 -> min 1.02 -> 1.51 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 2.55 -> min 2.55 -> 3.21 after 10 s
+== main bd85bde42 + #856 1868518bb
+tack  6 kn: done in 21.9 s, speed 2.53 -> min 0.92 -> 1.57 after 10 s
+tack 10 kn: done in 14.5 s, speed 3.53 -> min 1.25 -> 1.34 after 10 s
+tack 16 kn: NOT DONE in -1.0 s, speed 2.72 -> min 1.02 -> 1.51 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 2.55 -> min 2.55 -> 3.21 after 10 s
+== main ea11fdeb1 + #856 1868518bb
+tack  6 kn: done in 21.9 s, speed 2.53 -> min 0.92 -> 1.57 after 10 s
+tack 10 kn: done in 14.5 s, speed 3.53 -> min 1.25 -> 1.34 after 10 s
+tack 16 kn: NOT DONE in -1.0 s, speed 2.72 -> min 1.02 -> 1.51 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 2.55 -> min 2.55 -> 3.21 after 10 s
+== main 7796369c7 (#856 merged)
+tack  6 kn: done in 21.9 s, speed 2.53 -> min 0.92 -> 1.57 after 10 s
+tack 10 kn: done in 14.5 s, speed 3.53 -> min 1.25 -> 1.34 after 10 s
+tack 16 kn: NOT DONE in -1.0 s, speed 2.72 -> min 1.02 -> 1.51 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 2.55 -> min 2.55 -> 3.21 after 10 s
+== #856 branch 12eb9afb7
+tack 16 kn: NOT DONE in -1.0 s, speed 2.77 -> min 1.01 -> 1.55 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 2.49 -> min 2.49 -> 3.40 after 10 s
+== #856 branch 65b460203
+tack 16 kn: NOT DONE in -1.0 s, speed 2.77 -> min 1.01 -> 1.55 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 2.49 -> min 2.49 -> 3.40 after 10 s
+== #856 branch 9affa0e4e
+tack 16 kn: done in 10.6 s, speed 4.69 -> min 1.48 -> 1.79 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 1.30 -> min 1.30 -> 2.78 after 10 s
+== #856 branch 06c36d239
+tack 16 kn: done in 10.6 s, speed 4.69 -> min 1.48 -> 1.79 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 1.30 -> min 1.30 -> 2.78 after 10 s
+== #856 branch b1907b3f0
+tack 16 kn: done in 10.6 s, speed 4.69 -> min 1.48 -> 1.79 after 10 s
+tack 25 kn: NOT DONE in -1.0 s, speed 1.30 -> min 1.30 -> 2.78 after 10 s
