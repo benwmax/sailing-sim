@@ -1,0 +1,25 @@
+queued 13:58:03
+1) #856 1868518b on main a50d93d08 start 13:58:03
+  built, warnings 2
+  SailingSim.Fleet (exit 0): 19 passed, 0 failed, 19 total 14:05:47
+pq2 (steps 2 and 3) queued 14:38:46: after #885 (P885DONE)
+  SailingSim.Physics (exit 0): 102 passed, 0 failed, 102 total 14:43:16
+  SailingSim.Visual (exit 0): 138 passed, 0 failed, 138 total 14:48:08
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 14:48:33
+  pushed Inputs/pr856/mac-1868518b (5bf81f6b1445ed4b4f4203d44381e9e7b238e2b8)
+  gate --scope boats --no-tests start 14:48:39
+pq2 (steps 2 and 3) queued 14:50:24: after #885 and #886 (P886DONE)
+  gate boats exit 0 14:54:40
+[gate] the Mac lock is held by its owner (lagoon queue session 6e6e3d2b)
+[gate] gate-1204-0848: origin/main + claude/project-thread-ecoyil
+[gate 0 s] build
+[gate 39 s] package: Content changed, full recook
+[gate 219 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 360 s] bench done
+[gate 360 s] gate passed
+    beam8      High      55.4 fps  p99 21.03 ms  gpu 16.92 ms  render 100%
+    beat15     High      50.5 fps  p99 22.78 ms  gpu 18.6 ms  render 100%
+    marina     High      53.7 fps  p99 19.88 ms  gpu 17.57 ms  render 100%
+    helm-eye   High      55.0 fps  p99 19.7 ms  gpu 17.26 ms  render 100%
+    slip       High      46.0 fps  p99 24.03 ms  gpu 21.04 ms  render 100%
+    crew       High      45.8 fps  p99 23.79 ms  gpu 20.63 ms  render 100%

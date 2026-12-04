@@ -1,0 +1,15 @@
+[gate] the Mac lock is held by its owner (lagoon queue session 6e6e3d2b)
+[gate] gate-1204-0848: origin/main + claude/project-thread-ecoyil
+[gate 0 s] build
+[gate 39 s] package: Content changed, full recook
+[gate 219 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 360 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.4   21.03   16.63  ok
+beat15         High      50.5   22.78   18.54  ok
+marina         High      53.7   19.88   17.76  ok
+helm-eye       High      55.0    19.7   17.15  ok
+slip           High      46.0   24.03   21.08  ok
+crew           High      45.8   23.79   20.58  ok
+gate: pass
+[gate 360 s] gate passed
