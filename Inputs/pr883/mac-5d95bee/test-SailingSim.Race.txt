@@ -1,0 +1,4 @@
+Success  SailingSim.Race.AiFleetRace
+Success  SailingSim.Race.ScoringRules
+
+2 passed, 0 failed, 2 total

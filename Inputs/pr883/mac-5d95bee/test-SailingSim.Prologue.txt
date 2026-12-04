@@ -1,0 +1,7 @@
+Success  SailingSim.Prologue.Gale
+Success  SailingSim.Prologue.Repeats
+Success  SailingSim.Prologue.Scene
+Success  SailingSim.Prologue.Stations
+Success  SailingSim.Prologue.Validator
+
+5 passed, 0 failed, 5 total

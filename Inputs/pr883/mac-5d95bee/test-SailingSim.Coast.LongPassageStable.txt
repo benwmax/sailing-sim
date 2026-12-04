@@ -1,0 +1,3 @@
+Success  SailingSim.Coast.LongPassageStable
+
+1 passed, 0 failed, 1 total

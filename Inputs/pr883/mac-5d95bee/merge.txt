@@ -1,0 +1,15 @@
+Updating ce4566af5..5d95beeb5
+Fast-forward
+ Source/SailingPhysics/Private/BoatModel.cpp        |  51 +++++-
+ Source/SailingPhysics/Private/Fleet.cpp            |  10 ++
+ Source/SailingPhysics/Private/SeaTrials.cpp        |  19 +++
+ Source/SailingPhysics/Public/BoatModel.h           |  10 ++
+ Source/SailingPhysics/Public/SeaTrials.h           |   4 +
+ Source/SailingSim/Private/SailboatPawn.cpp         |   4 +
+ Source/SailingSimTests/Private/PhysicsTests.cpp    |   5 +-
+ .../SailingSimTests/Private/SpeedDampingTests.cpp  | 105 ++++++++++++
+ .../SailingSimTests/Private/TrimmerHandsTests.cpp  |  10 +-
+ docs/speed-damping/README.md                       | 183 +++++++++++++++++++++
+ 10 files changed, 394 insertions(+), 7 deletions(-)
+ create mode 100644 Source/SailingSimTests/Private/SpeedDampingTests.cpp
+ create mode 100644 docs/speed-damping/README.md

@@ -1,0 +1,36 @@
+queued 00:41:01: next free lock (between the soak parts)
+#883 5d95bee on main ce4566af5 start 00:49:37
+  built, warnings 2
+Sentry/Private/Apple/AppleSentryBreadcrumb.cpp:64:18: warning: 'setData:' is deprecated: Use setData(value:key:) instead; the data property setter will become read-only in a future release. [-Wdeprecated-declarations]
+Sentry/Private/Mac/MacSentrySubsystem.cpp:144:29: warning: 'CGWindowListCreateImage' is deprecated: first deprecated in macOS 14.0 - Please use ScreenCaptureKit instead. [-Wdeprecated-declarations]
+  SailingSim.Physics (exit 1): 98 passed, 2 failed, 100 total 01:28:37
+Fail     SailingSim.Physics.MaxiGale
+         ! Expected 'Limits off: the gust lays her past 30 deg' to be true.
+Success  SailingSim.Physics.MaxiHull
+Success  SailingSim.Physics.MaxiPolar
+Success  SailingSim.Physics.MicroburstVicroy
+Success  SailingSim.Physics.OceanSpectrum
+Success  SailingSim.Physics.OverWaterGusts
+Success  SailingSim.Physics.ParallelBoatsShareTheSea
+Success  SailingSim.Physics.PierEndContact
+--
+Fail     SailingSim.Physics.TackLookAhead
+         ! Expected 'Reading the sea ahead, the J/22's gale tacks take less time in all (1088.1 s against 1023.2)' to be true.
+         ! Expected '... and her slow tacks are no slower (p90 32.5 s against 29.1)' to be true.
+Success  SailingSim.Physics.TackTime
+Success  SailingSim.Physics.TaskStep
+Success  SailingSim.Physics.TrimAssistKeepsEase
+Success  SailingSim.Physics.TrimmerHands
+Success  SailingSim.Physics.TurtledCountsAsCapsized
+Success  SailingSim.Physics.WaveAddedResistanceScaling
+  SailingSim.Fleet (exit 0): 19 passed, 0 failed, 19 total 01:35:29
+  SailingSim.Race (exit 0): 2 passed, 0 failed, 2 total 01:40:18
+  SailingSim.Prologue (exit 0): 5 passed, 0 failed, 5 total 01:41:08
+  SailingSim.Coast.LongPassageStable (exit 0): 1 passed, 0 failed, 1 total 01:43:33
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 01:43:58
+    GaleTackTiming [Success]: Median 13.7 s, 90th percentile 15.9 s, 21 of 24 keep 40%; outliers: seed 4: 15.9 s, 38%; seed 13: 14.4 s, 33%; seed 19: 20.9 s, 39%
+    ReferenceChecks [Success]: Top speed  J/22 spinnaker run, 20 kn gusting 25: peak                12.00 kn    [  8.00 ..  12.00] ok
+  sd883-damped.gif: 300 frames at 0.05 s
+  sd883-damped.mp4
+  sd883-nodamping.gif: 300 frames at 0.05 s
+  sd883-nodamping.mp4
