@@ -1,0 +1,21 @@
+[gate] the Mac lock is held by its owner (vessel water 889 session 6e6e3d2b)
+Auto-merging Source/SailingSim/Private/SailboatPawn.cpp
+Auto-merging Source/SailingSim/Private/WaterSurface.cpp
+Auto-merging Source/SailingSim/Public/WaterSurface.h
+[gate] gate-1204-1526: origin/main + claude/project-thread-gporak
+[gate 0 s] build
+[gate 28 s] package
+[gate 199 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 397 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.6   20.71   16.71  ok
+beat15         High      50.8   22.32    18.6  ok
+storm          High      47.2   24.52   20.46  ok
+marina         High      53.9   19.49   17.34  ok
+coast-day      High      51.9   20.26   18.01  ok
+gulf-sea       High      69.3   15.26   13.17  ok
+helm-eye       High      54.7   19.71   17.08  ok
+bridge         High      58.9   18.07   16.06  ok
+storm          Medium    64.7   17.35   15.35  ok
+gate: pass
+[gate 397 s] gate passed
