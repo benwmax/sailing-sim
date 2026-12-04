@@ -1,0 +1,42 @@
+queued 20:47:01: after the #888 stills (P888BDONE)
+#889 5d25845 on main 76112d6ec start 21:20:03
+  built, warnings 2
+  SailingSim.Visual.BowCrash (exit 0): 4 passed, 0 failed, 4 total 21:21:25
+  SailingSim.Visual.VesselRide (exit 0): 1 passed, 0 failed, 1 total 21:21:41
+  SailingSim.Visual (exit 0): 145 passed, 0 failed, 145 total 21:26:20
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 21:26:44
+  pushed Inputs/pr889/mac-5d25845 (788e07c939fb934fcf868baa7522ac8b7b957496)
+  gate --scope water --no-tests start 21:26:48
+  gate water exit 0 21:33:26
+[gate] the Mac lock is held by its owner (vessel water 889 session 6e6e3d2b)
+[gate] gate-1204-1526: origin/main + claude/project-thread-gporak
+[gate 0 s] build
+[gate 28 s] package
+[gate 199 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 397 s] bench done
+[gate 397 s] gate passed
+    beam8      High      55.6 fps  p99 20.71 ms  gpu 16.84 ms  render 100%
+    beat15     High      50.8 fps  p99 22.32 ms  gpu 18.51 ms  render 100%
+    storm      High      47.2 fps  p99 24.52 ms  gpu 20.26 ms  render 100%
+    marina     High      53.9 fps  p99 19.49 ms  gpu 17.22 ms  render 100%
+    coast-day  High      51.9 fps  p99 20.26 ms  gpu 18.07 ms  render 100%
+    gulf-sea   High      69.3 fps  p99 15.26 ms  gpu 13.44 ms  render 100%
+    helm-eye   High      54.7 fps  p99 19.71 ms  gpu 17.14 ms  render 100%
+    bridge     High      58.9 fps  p99 18.07 ms  gpu 15.91 ms  render 100%
+    storm      Medium    64.7 fps  p99 17.35 ms  gpu 15.28 ms  render 67%
+  pushed Inputs/pr889/mac-5d25845/gate-water (b439ab78b0f798c52608b2ee5b3150ab51296030)
+  gate --scope boats --no-tests start 21:33:31
+  gate boats exit 0 21:39:22
+[gate] the Mac lock is held by its owner (vessel water 889 session 6e6e3d2b)
+[gate] gate-1204-1533: origin/main + claude/project-thread-gporak
+[gate 0 s] build
+[gate 53 s] package
+[gate 213 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 350 s] bench done
+[gate 350 s] gate passed
+    beam8      High      58.6 fps  p99 18.64 ms  gpu 15.82 ms  render 100%
+    beat15     High      50.4 fps  p99 22.64 ms  gpu 18.64 ms  render 100%
+    marina     High      54.1 fps  p99 19.39 ms  gpu 17.58 ms  render 100%
+    helm-eye   High      54.8 fps  p99 19.58 ms  gpu 17.18 ms  render 100%
+    slip       High      45.9 fps  p99 24.04 ms  gpu 20.79 ms  render 100%
+    crew       High      46.1 fps  p99 23.72 ms  gpu 20.74 ms  render 100%
