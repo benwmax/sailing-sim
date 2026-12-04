@@ -246,6 +246,28 @@ namespace Sailing
 		int Hull = 0;
 	};
 
+	/**
+	 * docs/lagoon-irons/: a crew's way out of irons for a boat whose sails turn her head to wind faster than her rudders can
+	 * answer below a couple of knots (the Lagoon 42: her rig's centre of effort well aft of her keels, 0.47 m^2 rudders on
+	 * 15.5 t). FIronsGuard (IronsGuard.h) reads it; off (bEnabled false) for every other boat, which then never changes.
+	 */
+	struct FIronsGuardConfig
+	{
+		bool bEnabled = false;
+		double StuckKnots = 1.5;      // slower than this ahead (or StuckWindShare of the true wind, if more)...
+		double StuckWindShare = 0.25;
+		double StuckTwaDeg = 40.0;    // ...inside this of the true wind (or any sternway past AsternKnots) counts as stuck
+		double AsternKnots = 0.3;
+		double StuckSeconds = 2.0;    // for this long, then the crew act
+		double RecoveredTwaDeg = 70.0; // jib backed, main let run, helm over until the wind is this far aft
+		double BuildTwaDeg = 80.0;    // then a close reach with the main eased off...
+		double BuildMainSheet = 0.6;  // ...at least this far (0 hard in, 1 let run)
+		double BuildKnots = 4.0;      // until she makes this for BuildSeconds
+		double BuildSeconds = 3.0;
+		double HeadUpDegPerSecond = 1.5; // then she comes up to the course this fast, the main trimmed as she goes
+		double GiveUpSeconds = 90.0;  // a phase that runs this long starts again from the stuck check
+	};
+
 	/** Physical particulars and model tuning for one boat. FBoatConfig::Make builds each boat in the fleet. */
 	struct SAILINGPHYSICS_API FBoatConfig
 	{
@@ -304,6 +326,7 @@ namespace Sailing
 		// to windward: the yaw moment is HeelYawCoef x 1/2 rho V^2 x LWL^2 x canoe depth x sin(heel). With the drive pulled
 		// out to leeward by the heeled rig, it is why a keelboat's weather helm grows as she heels (Keuning & Sonnenberg).
 		double HeelYawCoef = 0.0;
+		FIronsGuardConfig IronsGuard; // docs/lagoon-irons/: the Lagoon 42 only
 		double ExtraRollDamping = 0.0;    // N m s; the easy difficulty adds some
 		// Easy mode's righting assist (EasyAssists.h; 0 = none): from HeelCapSoftDeg short of HeelCapDeg it adds a righting
 		// moment growing with the square of the heel, HeelCapLeverM times the boat's weight at the cap.

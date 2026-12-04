@@ -552,6 +552,11 @@ namespace Sailing
 				return Foil(EFoilRole::Rudder, Vec3(kL42RudderX, Y, kL42RudderTipZ + 0.5 * RudderSpan), kL42RudderArea, RudderChord, 3.0, 15.0, Hull);
 			};
 			C.Foils = { Keel(-kL42HullCenterY, 0), Keel(kL42HullCenterY, 1), Rudder(-kL42HullCenterY, 0), Rudder(kL42HullCenterY, 1) };
+			// docs/lagoon-irons/: below about 2 kn her sails turn her head to wind faster than her rudders can answer (her rig's
+			// centre of effort sits about 1.7 m aft of her keels' centre of pressure; two 0.47 m^2 spade rudders on 15.5 t), so
+			// from rest or after a slow tack she lies in irons and falls back. The demo's and Easy mode's crews get her out
+			// (FIronsGuard: jib backed, main let run, a close reach to build way, then up to the course).
+			C.IronsGuard.bEnabled = true;
 			C.MaxRudderAngleDeg = 35.0; C.RudderStockToCP = kL42RudderStockX - kL42RudderX; C.TillerLength = 0.45; C.HelmStiffness = 40000.0; C.RudderResponseTime = 0.4;
 
 			// Rig (rig_lagoon42): the mast stepped on the roof at x -0.42, its truck 20.6 m over the light boat's waterline.
