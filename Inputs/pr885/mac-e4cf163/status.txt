@@ -1,0 +1,7 @@
+queued 16:14:56: after #890 (P890DONE)
+#885 e4cf163 on main b0ef20c34 start 17:27:16
+  built, warnings 0
+  SailingSim.Physics: 105 passed, 0 failed, 105 total 18:06:50
+Success  SailingSim.Physics.DemoIrons
+Success  SailingSim.Physics.EasyMode
+  PARKED 18:06:50 (Bean: pause mac work): Smoke, package and the 25 min Hobie demo not run
