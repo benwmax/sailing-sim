@@ -81,6 +81,30 @@ public:
 	static bool StepRowFrames(FVector2D& A, FVector2D& B, double& FadeStart, const FVector2D& Dir, double Now);
 	static constexpr double kRowFadeSeconds = 45.0;
 	static constexpr double kRowTurnDegrees = 3.0;
+	/** docs/small-wave-stutter/ (Bean, Dec 2: the water stutters every 1.5-2 s, the boat and clouds don't): the short
+	 *  waves (FWaveDetail) are evaluated at 30 Hz and blended, on a worker, for the instant the next frame draws them
+	 *  (Ahead). The frame pair has to advance when Ahead passes the newer frame, not when the clock does, or the blend
+	 *  clamps at the newer frame and the chop holds, then jumps (under half speed on ~30% of the PC's frames). */
+	static constexpr double kDetailStepSeconds = 1.0 / 30.0;
+	/** The render clock's step, smoothed (the next frame's length is predicted from it): a frame that repeats the
+	 *  clock (photo mode holds the world) leaves it as it is, so the chop doesn't creep back while held. */
+	struct FDetailClock
+	{
+		double LastRender = -1.0;   // the render time at the last call
+		double StepSmooth = -1.0;   // < 0 until the clock has stepped once
+	};
+	/** The instant this frame's blend is drawn at: RenderNow plus the smoothed step (FallbackDt until it has one),
+	 *  clamped to one detail step. Advances the clock state. */
+	static double DetailAhead(FDetailClock& Clock, double RenderNow, double FallbackDt);
+	/** Whether the frame pair (frames at PrevTime and NextTime) must be evaluated again on the game thread: none yet,
+	 *  the clock went back past the older frame, or jumped well past the newer one (a long hitch, a skip in time). */
+	static bool DetailNeedsRestart(bool bHaveFrames, double PrevTime, double NextTime, double Ahead);
+	/** After a restart, the older frame's time: the step boundary at or before Ahead. */
+	static double DetailRestartBase(double Ahead) { return FMath::FloorToDouble(Ahead / kDetailStepSeconds) * kDetailStepSeconds; }
+	/** The pair advances (when the next frame is ready) while Ahead has reached the newer frame. */
+	static bool DetailAdvanceDue(double NextTime, double Ahead) { return Ahead >= NextTime; }
+	/** The blend weight toward the newer frame for Ahead (clamped: 1 only while the next frame is late). */
+	static float DetailBlendWeight(double PrevTime, double Ahead) { return float(FMath::Clamp((Ahead - PrevTime) / kDetailStepSeconds, 0.0, 1.0)); }
 	/** docs/far-cap-sprites/ (far-caps option B): the far caps' sprites, High and Ultra. A tile's cover (Monahan's for the
 	 *  local wind, times the water body's share and the light-air onset), and how many sprite slots of a cap's area it
 	 *  takes, each live with what probability per 4 s life (mean life 0.7937 of it), so the caps' area is the cover. */
@@ -360,6 +384,7 @@ private:
 	TSharedPtr<Sailing::FWaveDetail, ESPMode::ThreadSafe> Detail;
 	Sailing::FWaveDetailParams DetailConfigured;
 	FDetailFramePtr FramePrev, FrameNext;
+	FDetailClock DetailClock;   // docs/small-wave-stutter/: the instant the blend aims at
 	TFuture<FDetailFramePtr> PendingFrame;
 	bool bFramePending = false;
 	// The storm hitches (docs/storm-hitches/): a new sea's FWaveDetail is configured and its first two frames evaluated on a
