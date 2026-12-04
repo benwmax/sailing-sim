@@ -44,6 +44,13 @@
 #include "CrewPose.h"
 #include "RopeLay.h"
 #include "RopeKnots.h"
+#include "RopeLoose.h"
+#include "Async/Async.h"
+#include "Async/Future.h"
+#include "Async/ParallelFor.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+
+#include <cmath>
 
 using namespace Sailing;
 
@@ -89,7 +96,13 @@ namespace
 		TArray<FVector> Path;
 		// Rope realism 2: the Path's points are the rings themselves (a knot, baked with its own spacing): Path.Num() rings.
 		bool bPathRings = false;
+		// Rope physics (docs/rope-sim/): which piece of loose rope the line belongs to. 0: one of its own, known by its name,
+		// its look and its place among the lines like it. Lines that follow one another in a rope with the same number are
+		// one piece end to end (a lazy sheet's two lines over the cabin top), and the number stays with the rope when the
+		// lines change (a jib sheet is the same rope working and lazy). kNeverLoose: always the lay.
+		uint32 Loose = 0;
 	};
+	constexpr uint32 kNeverLoose = MAX_uint32;
 
 	/** Rope lay (docs/rope-lay): the player's boat's ropes. Every rope there has kRopeRings + 1 rings of kRopeSides sides
 	 *  (the section keeps its vertex count; the rings are packed where the rope bends), against kLineSegments + 1 of
@@ -363,10 +376,13 @@ namespace
 	 *  whole, its lines in the order they run (a line runs on into the one that starts where it ends: EndBendCm), with its
 	 *  joins rounded on their blocks and its own bends over edges; then each line's kRopeRings + 1 rings, packed where it
 	 *  bends, its spans checked clear. UStartCm: how far along its rope each line starts (the braid runs on through a
-	 *  block; the mainsheet tackle's parts follow one another round its sheaves). */
+	 *  block; the mainsheet tackle's parts follow one another round its sheaves).
+	 *  Rope physics (docs/rope-sim/, RopeLoose.h): with Loose, each piece of rope's laid path is handed to it once the rope
+	 *  is rounded, and where it gives the piece back as a loose rope (slack, swinging, lying on the boat) the line's rings
+	 *  are placed along that instead; a piece pulled tight comes back as the lay. The rings are still checked clear. */
 	template <typename FNearFleshT, typename ContextFn, typename BlockedFn>
 	void LayFineRopes(const TArray<FRigLine>& Ropes, const FVector& Down, const ContextFn& Context, const BlockedFn& Blocked,
-		TArray<std::vector<Vec3>>& Rings, TArray<double>& UStartCm, TArray<int32>& PrevOut)
+		Sailing::RopeSim::FLooseRopes* Loose, TArray<std::vector<Vec3>>& Rings, TArray<double>& UStartCm, TArray<int32>& PrevOut)
 	{
 		const int32 N = Ropes.Num();
 		Rings.SetNum(N);
@@ -413,8 +429,27 @@ namespace
 				if (FVector::DistSquared(Ropes[J].A, Ropes[K].B) < 9.0) { Next[K] = J; Prev[J] = K; break; }
 			}
 		}
-		// 3. Each rope rounded as a whole, then each line's rings; the braid's start runs on along the rope.
-		double Tackle = 0.0;
+		// 3. Each rope rounded as a whole.
+		TArray<TArray<int32, TInlineAllocator<8>>> Chains;
+		// (rope physics: the pieces handed to Loose, each the lines it runs through; a line that came back loose)
+		struct FLoosePiece { int32 Job = -1; TArray<int32, TInlineAllocator<4>> Lines; };
+		TArray<FLoosePiece> LoosePieces;
+		TArray<bool> Loosened;
+		Loosened.Init(false, N);
+		auto CanLoose = [&Ropes, &Dense](int32 K)
+		{
+			return Ropes[K].Loose != kNeverLoose && Ropes[K].Path.Num() < 2 && Ropes[K].RadiusCm > 0.05f && Dense[K].size() >= 2;
+		};
+		// (a piece's key: its own number, or its name, its look and its place among the lines like it)
+		auto LooseKey = [&Ropes](int32 K) -> uint32
+		{
+			const FRigLine& L = Ropes[K];
+			if (L.Loose != 0) return 0x80000000u | L.Loose;
+			uint32 Hash = 2166136261u, Ordinal = 0;
+			for (const TCHAR* C = L.Name; *C; ++C) Hash = (Hash ^ uint32(*C)) * 16777619u;
+			for (int32 J = 0; J < K; ++J) if (Ropes[J].Look == L.Look && FCString::Strcmp(Ropes[J].Name, L.Name) == 0) ++Ordinal;
+			return (Hash & 0x7fff0000u) | (uint32(L.Look) << 8) | (Ordinal & 0xffu);
+		};
 		for (int32 Head = 0; Head < N; ++Head)
 		{
 			if (Prev[Head] != INDEX_NONE) continue;
@@ -429,6 +464,102 @@ namespace
 			}
 			const double Radius = Ropes[Head].RadiusCm;
 			RopeLay::RoundChain(Members, Joins, 6.0 * Radius, RopeLay::kDipShare * Radius);
+			for (int32 At = 0; Loose && At < Order.Num(); )
+			{
+				const int32 K0 = Order[At];
+				int32 EndAt = At + 1;
+				if (!CanLoose(K0)) { At = EndAt; continue; }
+				while (EndAt < Order.Num() && Ropes[K0].Loose != 0 && Ropes[Order[EndAt]].Loose == Ropes[K0].Loose && CanLoose(Order[EndAt])) ++EndAt;
+				// The piece's laid path end to end, and the slack the rig gives it (by its lines' lengths).
+				std::vector<Vec3> Path;
+				double SlackSum = 0.0, LenSum = 0.0;
+				for (int32 M = At; M < EndAt; ++M)
+				{
+					const int32 K = Order[M];
+					for (size_t I = Path.empty() ? 0 : 1; I < Dense[K].size(); ++I) Path.push_back(Dense[K][I].P);
+					const double Len = FVector::Dist(Ropes[K].A, Ropes[K].B);
+					SlackSum += double(Ropes[K].Slack) * Len;
+					LenSum += Len;
+				}
+				const int32 Job = Loose->Submit(LooseKey(K0), Ropes[K0].RadiusCm, LenSum > 1e-6 ? SlackSum / LenSum : 0.0, Path);
+				if (Job >= 0)
+				{
+					FLoosePiece& Piece = LoosePieces.AddDefaulted_GetRef();
+					Piece.Job = Job;
+					for (int32 M = At; M < EndAt; ++M) Piece.Lines.Add(Order[M]);
+				}
+				At = EndAt;
+			}
+			Chains.Add(MoveTemp(Order));
+		}
+		// 3b. Rope physics: every piece worked out (side by side: they don't touch one another), and the loose ones' points
+		// put in place of the lay's, shared among the piece's lines by their laid lengths. A piece starts and ends where the
+		// lay does (its fittings), so it meets its neighbours as the lay did.
+		if (Loose)
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_RopeSim);
+			const int32 NumJobs = Loose->NumJobs();
+			if (NumJobs > 2) ParallelFor(NumJobs, [Loose](int32 J) { Loose->RunJob(J); });
+			else for (int32 J = 0; J < NumJobs; ++J) Loose->RunJob(J);
+			static SailingArgs::FCachedFlag DebugRopeEventsArg(TEXT("SailingDebugRopeSim"));
+			const bool bDebugEvents = DebugRopeEventsArg.Get();
+			for (const FLoosePiece& Piece : LoosePieces)
+			{
+				// (-SailingDebugRopeSim: every rope started again from its lay, by name and why)
+				if (bDebugEvents && Loose->Event(Piece.Job) == 4)
+				{
+					// (not a fail-safe: the boat was put down a moment ago, FLooseSettings::SettleSeconds)
+					UE_LOG(LogTemp, Log, TEXT("Rope sim: frame %llu, the %s (look %d) is put back on its lay while the boat settles after a start"), (unsigned long long)GFrameCounter,
+						Ropes[Piece.Lines[0]].Name, int32(Ropes[Piece.Lines[0]].Look));
+				}
+				else if (bDebugEvents && Loose->Event(Piece.Job) >= 0)
+				{
+					static const TCHAR* const Why[4] = { TEXT("the solver laid it again"), TEXT("caught stretched"), TEXT("the wrong side of the mast too long"), TEXT("a jump") };
+					UE_LOG(LogTemp, Log, TEXT("Rope sim: frame %llu, the %s (look %d) starts again from its lay: %s"), (unsigned long long)GFrameCounter, Ropes[Piece.Lines[0]].Name,
+						int32(Ropes[Piece.Lines[0]].Look), Why[FMath::Clamp(Loose->Event(Piece.Job), 0, 3)]);
+				}
+				const std::vector<Vec3>* Sim = Loose->Result(Piece.Job);
+				const int32 Count = Sim ? int32(Sim->size()) : 0;
+				const int32 NumLines = Piece.Lines.Num();
+				if (Count < 2 || Count <= NumLines) continue;
+				TArray<double, TInlineAllocator<4>> Lens;
+				double Total = 0.0;
+				for (const int32 K : Piece.Lines)
+				{
+					double Len = 0.0;
+					for (size_t I = 0; I + 1 < Dense[K].size(); ++I) Len += (Dense[K][I + 1].P - Dense[K][I].P).Length();
+					Lens.Add(Len);
+					Total += Len;
+				}
+				const Vec3 First = Dense[Piece.Lines[0]].front().P, Last = Dense[Piece.Lines.Last()].back().P;
+				int32 From = 0;
+				double Cum = 0.0;
+				for (int32 M = 0; M < NumLines; ++M)
+				{
+					const int32 K = Piece.Lines[M];
+					Cum += Lens[M];
+					const int32 Want = int32(std::lround(double(Count - 1) * Cum / FMath::Max(Total, 1e-6)));
+					const int32 To = M + 1 == NumLines ? Count - 1 : FMath::Clamp(Want, From + 1, Count - 1 - (NumLines - 1 - M));
+					Dense[K].clear();
+					for (int32 I = From; I <= To; ++I)
+					{
+						RopeLay::FPoint Q;
+						Q.P = (*Sim)[size_t(I)];
+						Q.T = double(I - From) / double(FMath::Max(To - From, 1));
+						Dense[K].push_back(Q);
+					}
+					Loosened[K] = true;
+					From = To;
+				}
+				Dense[Piece.Lines[0]].front().P = First;
+				Dense[Piece.Lines.Last()].back().P = Last;
+			}
+		}
+		// 3c. Each line's rings; the braid's start runs on along the rope.
+		double Tackle = 0.0;
+		for (const TArray<int32, TInlineAllocator<8>>& Order : Chains)
+		{
+			const int32 Head = Order[0];
 			double Along = 0.0;
 			for (const int32 K : Order)
 			{
@@ -441,8 +572,9 @@ namespace
 				{
 					RopeLay::PlaceRings(Dense[K], kRopeRings, 0.35, Rings[K]);
 				}
-				// (a line that touched nothing, near no sailor and clear of the lifelines has no span to check)
-				if (Laid[K] && (Lifted[K] || Near[K].Num() > 0 || Reaches[K]))
+				// (a line that touched nothing, near no sailor and clear of the lifelines has no span to check; a loose rope's
+				// rings are always checked: its own boat is the lay's grown by a cell, and nothing of the crew is thin to it)
+				if (Laid[K] && (Lifted[K] || Near[K].Num() > 0 || Reaches[K] || Loosened[K]))
 				{
 					const FRigLine& L = Ropes[K];
 					auto InLine = [&](const Vec3& P) { return Blocked(L, Near[K], Reaches[K], ToFVector(P)); };
@@ -474,7 +606,65 @@ namespace
 	}
 
 #include "J22CoilData.inl"
+
+	/** Rope physics (docs/rope-sim/): the boat as a loose rope meets it, baked from the solid boat the lay and the crew
+	 *  already use (CrewInsideBoat), on a worker: a 2 cm grid on the small boats, coarser on the big ones (150,000 nodes at
+	 *  most), from 0.6 m under the lowest sheer to 1.7 m over the highest. */
+	TSharedPtr<Sailing::RopeSim::FHeightField, ESPMode::ThreadSafe> BakeRopeField(const FBoatConfig& Cfg, double HullDepth, bool bBridge)
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_RopeFieldBake);
+		const double BakeStart = FPlatformTime::Seconds();
+		double X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9, ZLow = 1e9, ZHigh = -1e9;
+		for (const FHullShape& H : Cfg.Hulls)
+		{
+			X0 = FMath::Min(X0, H.SternX);
+			X1 = FMath::Max(X1, H.BowX);
+			for (int32 I = 0; I <= 24; ++I)
+			{
+				const double X = FMath::Lerp(H.SternX, H.BowX, double(I) / 24.0);
+				const double Half = FMath::Max(H.MaxHalfBeam, H.DeckHalfBeam(X));
+				Y0 = FMath::Min(Y0, H.CenterY - Half);
+				Y1 = FMath::Max(Y1, H.CenterY + Half);
+				ZLow = FMath::Min(ZLow, H.SheerHeight(X));
+				ZHigh = FMath::Max(ZHigh, H.SheerHeight(X));
+			}
+		}
+		TSharedPtr<Sailing::RopeSim::FHeightField, ESPMode::ThreadSafe> Field = MakeShared<Sailing::RopeSim::FHeightField, ESPMode::ThreadSafe>();
+		if (X1 <= X0 || Y1 <= Y0) return Field;
+		const Vec3 Lo((X0 - 0.3) * CmPerMeter, (Y0 - 0.3) * CmPerMeter, (ZLow - 0.6) * CmPerMeter);
+		const Vec3 Hi((X1 + 0.3) * CmPerMeter, (Y1 + 0.3) * CmPerMeter, (ZHigh + 1.7) * CmPerMeter);
+		const double Cell = Sailing::RopeSim::FHeightField::CellFor(Lo, Hi, 2.0, 150000);
+		Field->Bake(Lo, Hi, Cell, 2.5, [&Cfg, HullDepth, bBridge](const Vec3& P) { return CrewInsideBoat(Cfg, HullDepth, FVector(P.X, P.Y, P.Z) / CmPerMeter, bBridge); });
+		UE_LOG(LogTemp, Log, TEXT("Rope sim: the boat's shape for her ropes, %d nodes %.1f cm apart, baked in %.0f ms"), Field->NumNodes(), Field->CellSize(),
+			(FPlatformTime::Seconds() - BakeStart) * 1000.0);
+		return Field;
+	}
 }
+
+/** Rope physics: the mast as a loose rope meets it (cm). A rope's rings cut a bend's corner, so a rope round the mast is
+ *  kept a little further off than its skin: 1 cm on a dinghy's mast, 2.5 on the biggest. */
+static double RopeMastRadiusCm(const FBoatConfig& Cfg)
+{
+	const double Skin = 0.5 * Cfg.MastDiameter * CmPerMeter;
+	return Skin + FMath::Clamp(0.1 * Skin + 0.6, 1.0, 2.5);
+}
+
+/** Rope physics (docs/rope-sim/): the player's boat's loose ropes from frame to frame (RopeLoose.h), the boat's shape for
+ *  them and what it was baked for, and the boat's felt gravity as they are given it (eased over a twelfth of a second: a
+ *  slam is a jolt to a rope, not a kick). */
+struct FRopeLooseState
+{
+	Sailing::RopeSim::FLooseRopes Ropes;
+	TSharedPtr<Sailing::RopeSim::FHeightField, ESPMode::ThreadSafe> Field;
+	TFuture<TSharedPtr<Sailing::RopeSim::FHeightField, ESPMode::ThreadSafe>> Pending;
+	std::vector<Sailing::RopeSim::FCapsule> Round;
+	Sailing::Vec3 Felt = Sailing::Vec3(0.0, 0.0, -981.0);
+	double FeltTime = -1.0;
+	double HullDepth = 0.0;
+	int32 BoatType = -1;
+	bool bBridge = true;
+	bool bBaking = false;
+};
 
 bool ASailboatPawn::UseC22Hero(EBoatType Type) const
 {
@@ -1098,6 +1288,10 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// AI boats and the ghost keep the free curve and the old drape. -SailingClassicRopes compares.
 	static SailingArgs::FCachedFlag ClassicRopesArg(TEXT("SailingClassicRopes"));
 	const bool bFineRopes = !bTrafficBoat && !bGhost && !ClassicRopesArg.Get();
+	// Rope physics (docs/rope-sim/, RopeLoose.h): the player's boat's slack ropes are loose ropes, on Medium and up;
+	// -SailingNoRopeSim keeps the lay alone.
+	static SailingArgs::FCachedFlag NoRopeSimArg(TEXT("SailingNoRopeSim"));
+	const bool bRopePhysics = bFineRopes && !NoRopeSimArg.Get() && USailingSettings::Get()->Quality != ESailingQuality::Low;
 	auto Label = [](TArray<FRigLine>& Lines, const TCHAR* Name) { for (FRigLine& L : Lines) if (!*L.Name) L.Name = Name; };
 	// Standing rigging: forestay, uppers via the spreaders, lowers, backstay (each where the class has it).
 	const float WireR = 0.25f * FMath::Clamp(float(Boat.GetConfig().MastheadZ / 8.0), 0.8f, 2.4f);
@@ -1227,6 +1421,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			const bool bWorking = bSelfTacker || (Tag[0] == TEXT('S')) == (S.JibSide > 0);
 			const TCHAR* Side = bSelfTacker ? (S.JibSide > 0 ? TEXT("S") : TEXT("P")) : Tag;
 			const uint8 Look = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
+			// (rope physics: the sheet from the clew to its lead is one piece of rope working and lazy, the part from the lead
+			// to the winch another; a self-tacker's two sets of lines lie on one another and stay the lay)
+			const uint32 SheetPiece = bSelfTacker ? kNeverLoose : 10u + Look, LeadPiece = bSelfTacker ? kNeverLoose : 20u + Look;
 			const FVector Lead = RigPoint(ModelHull, *FString::Printf(TEXT("JibLead_%s"), Side));
 			const FVector Winch = RigPoint(ModelHull, *FString::Printf(TEXT("JibWinch_%s"), Side));
 			// Rope realism 2: each sheet is tied to the clew with a bowline (ASA 101), the two side by side on the cringle;
@@ -1234,7 +1431,22 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// (The lazy sheet's way over the cabin top, below: the knot leads where the sheet goes. A self-tacker's second set of
 			// lines lies on the first: its knot a speck, not a second bowline through the first.)
 			FVector LazyVia = RigPoint(ModelHull, TEXT("LazySheetVia"));
-			if (JibClewCm.X < LazyVia.X) LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
+			// Rope physics: a model whose lazy sheet crosses behind the mast (the hero J/22's via is a hand's width aft of it)
+			// has the rope wound once round the mast at every tack, because the clew goes round the mast's front and takes
+			// its sheets with it: the rope could only be laid again, twice a tack (and lay 2.3 cm into the mast's foot until
+			// it was: SailingSim.Visual.SheetClearance on the PC, Dec 3 2026). As a loose rope it crosses in front of the
+			// mast, as a real one lies: far enough forward for its run to the lead to clear the mast, a hand over the deck
+			// there, wherever the clew is (RopeSim::LazySheetFront, RopeLayChecks::SimLooseFront). The lay alone (AI boats,
+			// -SailingNoRopeSim, Low) and the square-rigger keep the model's way.
+			const FBoatConfig& JibCfg = Boat.GetConfig();
+			const double MastXCm = JibCfg.MastX * CmPerMeter;
+			if (bRopePhysics && !bSelfTacker && !JibCfg.HasSquareRig() && LazyVia.X < MastXCm)
+			{
+				const double LazyFront = MastXCm + Sailing::RopeSim::LazySheetFront(RopeMastRadiusCm(JibCfg), JibSheetR, MastXCm - Lead.X, Lead.Y);
+				const double LazyFloor = CrewFloorZ(JibCfg, LazyFront / CmPerMeter, 0.0, bModelTravelerBridge);
+				LazyVia = FVector(LazyFront, 0.0, LazyFloor > -1e8 ? LazyFloor * CmPerMeter + JibSheetR + 5.0 : LazyVia.Z);
+			}
+			else if (JibClewCm.X < LazyVia.X) LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
 			FVector ClewEnd = JibClewCm;
 			if (bFineRopes)
 			{
@@ -1248,6 +1460,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			{
 				Ropes.Add({ ClewEnd, Lead, JibSheetR, FMath::Lerp(0.02f, 0.0005f, Loaded) + 0.004f * float(Controls.JibSheet) * (1.f - Loaded), Look });
 				Ropes.Last().EndBendCm = 2.5f;   // round the lead block's sheave
+				Ropes.Last().Loose = SheetPiece;
 			}
 			else
 			{
@@ -1258,8 +1471,10 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				const FVector Via = LazyVia;
 				Ropes.Add({ ClewEnd, Via, JibSheetR, 0.03f, Look });
 				Ropes.Last().EndBendCm = 10.f;   // over the cabin top
+				Ropes.Last().Loose = SheetPiece;
 				Ropes.Add({ Via, Lead, JibSheetR, 0.05f, Look });
 				Ropes.Last().EndBendCm = 2.5f;
+				Ropes.Last().Loose = SheetPiece;
 			}
 			// Rope lay: on the player's boat a working sheet led to a winch goes on round its drum: in on the drum's tangent,
 			// three turns clockwise (seen from above) up the drum and off the top to its tail (ASA 101: two or three wraps).
@@ -1274,6 +1489,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			}
 			Ropes.Add({ Lead, Turns.empty() ? Winch : ToFVector(Turns[0]), JibSheetR, bWorking ? 0.f : 0.02f, Look });
 			Ropes.Last().EndBendCm = !bWorking ? 0.f : Turns.empty() ? 1.f : 0.01f;
+			Ropes.Last().Loose = LeadPiece;
 			Label(Ropes, bWorking ? TEXT("jib sheet") : TEXT("lazy jib sheet"));
 			if (!Turns.empty())
 			{
@@ -1593,11 +1809,114 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			}
 			return false;
 		};
+		// Rope physics (docs/rope-sim/, RopeLoose.h): the player's boat's slack ropes are loose ropes (they hang, swing with
+		// the boat, fall on the deck and are hauled in), on Medium and up; -SailingNoRopeSim keeps the lay alone. The boat's
+		// shape for them is baked on a worker when the boat changes; until it is there, the lay.
+		Sailing::RopeSim::FLooseRopes* LooseRopes = nullptr;
+		if (bRopePhysics)
+		{
+			if (!RopeLooseState.IsValid()) RopeLooseState = MakeShared<FRopeLooseState>();
+			FRopeLooseState& RS = *RopeLooseState;
+			// The boat put down again (ResetBoat: a start, a drill, the R key, another launch spot): her ropes start again from
+			// the lay, and while her sails find their side a rope the wrong side of the mast goes straight back to its lay
+			// (FLooseSettings::SettleSeconds, SailingSim.Visual.RopeSim.LooseSettle).
+			RS.Ropes.Set.SettleSeconds = 3.0;
+			if (bRopesStartAgain)
+			{
+				RS.Ropes.Reset();
+				RS.FeltTime = -1.0;
+			}
+			if (RS.BoatType != int32(Cfg.Type) || RS.HullDepth != HullDepth || RS.bBridge != bModelTravelerBridge)
+			{
+				RS.BoatType = int32(Cfg.Type);
+				RS.HullDepth = HullDepth;
+				RS.bBridge = bModelTravelerBridge;
+				RS.Field.Reset();
+				RS.Ropes.Reset();
+				// (the automation tests bake it there and then: the same ropes every run, whatever the machine's hurry)
+				if (GIsAutomationTesting)
+				{
+					RS.Field = BakeRopeField(Cfg, HullDepth, bModelTravelerBridge);
+					RS.bBaking = false;
+				}
+				else
+				{
+					TSharedPtr<FBoatConfig, ESPMode::ThreadSafe> BakeCfg = MakeShared<FBoatConfig, ESPMode::ThreadSafe>(Cfg);
+					const bool bBakeBridge = bModelTravelerBridge;
+					RS.Pending = Async(EAsyncExecution::ThreadPool, [BakeCfg, HullDepth, bBakeBridge]() { return BakeRopeField(*BakeCfg, HullDepth, bBakeBridge); });
+					RS.bBaking = true;
+				}
+			}
+			if (RS.bBaking && RS.Pending.IsReady())
+			{
+				RS.Field = RS.Pending.Get();
+				RS.bBaking = false;
+			}
+			if (RS.Field.IsValid() && RS.Field->Valid())
+			{
+				// What the boat does to a rope aboard, in her own frame and in cm: gravity less her acceleration at her centre
+				// of gravity (the crew's felt gravity, FCrewBalance), her turning, and the apparent wind (0.6 of it on deck).
+				const FVector GravityB = BoatRoot->GetComponentTransform().InverseTransformVectorNoScale(FVector(0.0, 0.0, -9.81));
+				Vec3 Felt = (Vec3(GravityB.X, GravityB.Y, GravityB.Z) - T.AccelBody) * CmPerMeter;
+				const double FeltSize = Felt.Length();
+				if (!(FeltSize < 3.0 * 981.0)) Felt = FeltSize > 0.0 && FMath::IsFinite(FeltSize) ? Felt * (3.0 * 981.0 / FeltSize) : Vec3(0.0, 0.0, -981.0);
+				const double SinceFelt = RS.FeltTime >= 0.0 ? S.Time - RS.FeltTime : -1.0;
+				if (SinceFelt < 0.0 || SinceFelt > 0.5) RS.Felt = Felt;
+				else RS.Felt = RS.Felt + (Felt - RS.Felt) * (1.0 - FMath::Exp(-SinceFelt / 0.08));
+				RS.FeltTime = S.Time;
+				Sailing::RopeSim::FFrame RopeFrame;
+				RopeFrame.Gravity = RS.Felt;
+				RopeFrame.Origin = Boat.GetCenterOfGravity() * CmPerMeter;
+				RopeFrame.AngularVel = S.AngularVelocity;
+				RopeFrame.AngularAccel = T.AngularAccelBody;
+				RopeFrame.Wind = Vec3(-FMath::Cos(T.ApparentWindAngle), -FMath::Sin(T.ApparentWindAngle), 0.0) * (0.6 * T.ApparentWindSpeed * CmPerMeter);
+				// The round things aboard: the mast (the config's, as SailingSim.Visual.SheetClearance has it: from the sheer to
+				// the masthead) and the crew's flesh as the lay has it. (The wires are too thin for a rope's points to find:
+				// a loose sheet can cross a shroud, as the lay can.)
+				RS.Round.clear();
+				{
+					Sailing::RopeSim::FCapsule Mast;
+					Mast.A = Vec3(Cfg.MastX, 0.0, Cfg.Hulls[0].SheerZ) * CmPerMeter;
+					Mast.B = Vec3(Cfg.MastX, 0.0, Cfg.MastheadZ) * CmPerMeter;
+					// (RopeMastRadiusCm: a little further off than its skin. And it is a post: a rope the other side of it from its
+					// lay is laid again, SailingSim.Visual.RopeSim.LooseCaught.)
+					Mast.R = RopeMastRadiusCm(Cfg);
+					Mast.bPost = true;
+					RS.Round.push_back(Mast);
+				}
+				for (const FFlesh& F : Flesh)
+				{
+					Sailing::RopeSim::FCapsule Limb;
+					Limb.A = ToVec3(F.A);
+					Limb.B = ToVec3(F.B);
+					Limb.R = F.R;
+					Limb.bArm = F.Hand.X < 1e8;
+					Limb.Hand = ToVec3(F.Hand);
+					RS.Round.push_back(Limb);
+				}
+				RS.Ropes.Begin(S.Time, RopeFrame, RS.Field.Get(), &RS.Round);
+				LooseRopes = &RS.Ropes;
+			}
+		}
+		else RopeLooseState.Reset();
+		bRopesStartAgain = false;
 		if (bFineRopes)
 		{
 			LayFineRopes<FNearFlesh>(Ropes, DownD, [&](const FRigLine& L, const FVector& Sag, FNearFlesh& NearFlesh) { return LineContext(L, Sag, NearFlesh); },
 				[&](const FRigLine& L, const FNearFlesh& NearFlesh, bool bReaches, const FVector& C) { return BlockedFor(L, NearFlesh, bReaches, C); },
-				FineRings, FineUStartCm, FinePrev);
+				LooseRopes, FineRings, FineUStartCm, FinePrev);
+		}
+		if (LooseRopes)
+		{
+			LooseRopes->End();
+			// (-SailingDebugRopeSim: what the loose ropes are doing, once a second or so)
+			static SailingArgs::FCachedFlag DebugRopeSimArg(TEXT("SailingDebugRopeSim"));
+			if (DebugRopeSimArg.Get() && GFrameCounter % 60 == 0)
+			{
+				UE_LOG(LogTemp, Log, TEXT("Rope sim: %d pieces, %d loose (%d awake), %d points, laid again by a fail-safe %d times (solver %d, stretched %d, mast %d), jumps %d, settled after a start %d"),
+					LooseRopes->NumPieces(), LooseRopes->NumLoose(), LooseRopes->NumAwake(), LooseRopes->NumLoosePoints(), LooseRopes->Relays(), LooseRopes->RelaysBy(0),
+					LooseRopes->RelaysBy(1), LooseRopes->RelaysBy(2), LooseRopes->Jumps(), LooseRopes->Settles());
+			}
 		}
 		for (FRigLine& L : (bFineRopes ? NoLines : Ropes))
 		{

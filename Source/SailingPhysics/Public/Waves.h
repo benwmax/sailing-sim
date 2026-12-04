@@ -104,6 +104,8 @@ namespace Sailing
 		double Height(double X, double Y, double T) const;
 		/** Height, vertical velocity and surface slope (dh/dx, dh/dy) at a point. */
 		void Sample(double X, double Y, double T, double& OutHeight, double& OutVerticalVelocity, double& OutSlopeX, double& OutSlopeY) const;
+		/** Sample for a time away from the clock (a look ahead): the ocean through FOcean::SampleExact, not its grid cache. */
+		void SampleAhead(double X, double Y, double T, double& OutHeight, double& OutVerticalVelocity, double& OutSlopeX, double& OutSlopeY) const;
 
 		/**
 		 * docs/surfing/: the water's horizontal orbital velocity (m/s, X and Y) Below meters under the surface (stretched:
@@ -207,6 +209,7 @@ namespace Sailing
 		const FWaveParams& GetParams() const { return Params; }
 
 	private:
+		void SampleWith(double X, double Y, double T, bool bExactOcean, double& OutHeight, double& OutVerticalVelocity, double& OutSlopeX, double& OutSlopeY) const;
 		void ComputeTargetAmplitudes();
 
 		FWaveComponent Components[kWaveComponents];

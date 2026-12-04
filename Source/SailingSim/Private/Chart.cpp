@@ -2,6 +2,7 @@
 #include "LakeData.h"
 #include "SailingSim.h"
 #include "Dom/JsonObject.h"
+#include "Internationalization/Regex.h"
 #include "Misc/FileHelper.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -177,4 +178,52 @@ namespace SailingChart
 		if (Feet < 0.0) return FString::Printf(TEXT("_%d"), FMath::RoundToInt(-Feet));
 		return FString::Printf(TEXT("%d"), FMath::FloorToInt(Feet)); // charts round soundings down (to the safe side)
 	}
+
+	FString PlaceName(const FString& Charted)
+	{
+		// Businesses named in the Galveston and Gulf charts' aids and landmarks (Bean, Dec 3 2026: no real business names
+		// in the game). The first match wins, so longer names come before the shorter ones inside them.
+		struct FSwap { const TCHAR* From; const TCHAR* To; };
+		static const FSwap Swaps[] = {
+			{ TEXT("Hilton Hotel Marina"), TEXT("Hotel Marina") },
+			{ TEXT("Texas Corinthian Yacht Club"), TEXT("Yacht Club") },
+			{ TEXT("Lakewood Yacht Club"), TEXT("Yacht Club") },
+			{ TEXT("Galveston Bay Cruising Association"), TEXT("Sailing Club") },
+			{ TEXT("Galveston Island Marina"), TEXT("Island Marina") },
+			{ TEXT("Pelican Rest Marina"), TEXT("Marina") },
+			{ TEXT("Watergate Marina"), TEXT("Marina") },
+			{ TEXT("Marina Del Sol"), TEXT("Marina") },
+			{ TEXT("Waterford Harbor"), TEXT("Marina") },
+			{ TEXT("Harborwalk"), TEXT("Marina") },
+			{ TEXT("Clean Harbors"), TEXT("Industrial") },
+			{ TEXT("Grasso Marine Dock"), TEXT("Marine Dock") },
+			{ TEXT("Phillips Petroleum Dock"), TEXT("Petroleum Dock") },
+			{ TEXT("Dow Barge Canal"), TEXT("Barge Canal") },
+			{ TEXT("Freeport LNG"), TEXT("Freeport Gas Terminal") },
+			{ TEXT("Vopak"), TEXT("Terminal") },
+			{ TEXT("Houston Lighting and Power"), TEXT("Power Plant") },
+			{ TEXT("Houston Pilots"), TEXT("Pilots") },
+			{ TEXT("Seawolf Fishing"), TEXT("Fishing") },
+			{ TEXT("Texas Sustainable Oyster Farm"), TEXT("Oyster Farm") },
+			{ TEXT("Lone Star Oyster"), TEXT("Oyster") },
+			{ TEXT("Tour CMA CGM"), TEXT("Tower") },
+		};
+		FString Out = Charted;
+		for (const FSwap& S : Swaps)
+		{
+			const int32 At = Out.Find(S.From, ESearchCase::IgnoreCase);
+			if (At == INDEX_NONE) continue;
+			const FString Rest = Out.Mid(At + FCString::Strlen(S.From));
+			Out = Out.Left(At) + S.To + Rest;
+			break;
+		}
+		// Offshore platforms charted by operator code: "APACHE-GA-301", "SAMEDAN-118-3", "Fieldwood-123-3", "SD-BA-250-L-1",
+		// "BLACK POOL GA ST 307 L". A hyphenated name with a number, or a capitals-only name with a number.
+		bool bLower = false, bDigit = false;
+		for (const TCHAR Ch : Out) { bLower |= FChar::IsLower(Ch); bDigit |= FChar::IsDigit(Ch); }
+		FRegexMatcher Coded(FRegexPattern(TEXT("^[A-Za-z]+(-[A-Z]+)*-[0-9]")), Out);
+		if (Coded.FindNext() || (bDigit && !bLower && Out.Len() > 4)) return TEXT("Platform");
+		return Out;
+	}
+
 }

@@ -1,5 +1,6 @@
 #include "AutoTrim.h"
 #include "CrewStation.h"
+#include "TracePhase.h"
 
 namespace Sailing
 {
@@ -303,6 +304,13 @@ namespace Sailing
 			const double GripRate = T.ForwardSpeed > 4.0 * kKnot ? Clamp(-0.35 * Error, -1.0, 1.0) : Clamp(-Current.ElevatorTrim, -1.0, 1.0);
 			Out.ElevatorTrim = Clamp(Current.ElevatorTrim + GripRate * Dt, -1.0, 1.0);
 		}
+		// Righting a capsized boat (FBoatControls::bRighting), the crew let the sheets fly: drawing, the sail on the water
+		// holds her down (docs/moth-physics/: the demo's moth was stuck at 55 deg with the main sheeted in).
+		if (Current.bRighting)
+		{
+			Out.MainSheet = 1.0;
+			Out.JibSheet = 1.0;
+		}
 		// docs/frigate-physics/: a square rig's yards, each mast's braced so its lowest set sail meets its own wind (the
 		// masts ahead head the ones aft) at the stall less the margin; square before the wind. The yards swing at the
 		// crew's pace in the model, so the target is set at once. Which sails are set is the officer's call (the
@@ -358,7 +366,7 @@ namespace Sailing
 			if (Ahead < 0.0) continue;
 			const double Run = Speed * (Delay + 0.6 * std::max(Turn + Dt, 0.0));
 			double H = 0.0, W = 0.0, Sx = 0.0, Sy = 0.0;
-			Waves->Sample(P.X + Hx * Run, P.Y + Hy * Run, Now + Ahead, H, W, Sx, Sy);
+			Waves->SampleAhead(P.X + Hx * Run, P.Y + Hy * Run, Now + Ahead, H, W, Sx, Sy); // (seconds ahead: not the clock's grid cache)
 			Sum += Sx * Ux + Sy * Uy;
 			++N;
 		}
@@ -391,7 +399,9 @@ namespace Sailing
 		const FWaveField* Waves = Boat.GetWaves();
 		if (!Waves || Waves->GetParams().bCalibrationSea) return 0.0;
 		const Vec3 P = Boat.GetState().Position;
+		FTracePhase SeaPhase("Sailing_Phys_PilotSeaHeight");
 		const double Sea = SmoothStep(0.3, 0.6, Waves->SignificantHeightAt(P.X, P.Y));
+		SeaPhase.End();
 		// Off the wind only: upwind the slope she feels comes too late to meet a face (-1 to -3.5% at half the swing).
 		const FBoatConfig& Cfg = Boat.GetConfig();
 		const double Abs = std::fabs(TwaDeg);
@@ -445,6 +455,7 @@ namespace Sailing
 				if (TackLookAt < 0.0 || Now - TackLookAt >= 0.1)
 				{
 					TackLookAt = Now;
+					FTracePhase FacePhase("Sailing_Phys_PilotTackFaceAhead"); // docs/frame-pacing/ (trace only)
 					bTackLookGo = TackFaceAhead(Boat, 0.0) <= TackLookMaxFace;
 				}
 				bReady = bTackLookGo;
@@ -456,10 +467,12 @@ namespace Sailing
 		WaveSteerNow = 0.0;
 		if (bWaveSteering && !(bTackAsked && !bTackGo) && TargetTWADeg * T.TrueWindAngle >= 0.0)
 		{
+			FTracePhase SteerPhase("Sailing_Phys_PilotWaveSteer");
 			const double Swing = WaveSteerFor(Boat, Target, Since);
 			WaveSteerNow = Swing;
 			Target = (Target >= 0.0 ? 1.0 : -1.0) * Clamp(std::fabs(Target) + Swing, 0.0, 179.0);
 		}
+		FTracePhase GuardPhase("Sailing_Phys_PilotRunGuardAndHelm"); // the run guard and the tiller, to the end
 		// The run guard (docs/hobie-run/): hold off dead downwind by a margin that grows with the gusts, and head up hard
 		// near it; a gybe she is told to make goes through.
 		double GainNow = Gain, RunSide = 0.0;
@@ -482,7 +495,9 @@ namespace Sailing
 				const bool bMultihull = Boat.GetConfig().Hulls.size() > 1;
 				const double SpeedShare = bMultihull && T.TrueWindSpeed > 0.5 ? std::max(T.ForwardSpeed, 0.0) / T.TrueWindSpeed : 0.0;
 				const double FastMargin = RunMarginPerSpeedShare * Clamp(SpeedShare - 0.25, 0.0, 0.35);
+				FTracePhase MarginPhase("Sailing_Phys_PilotRunMargin");
 				Target = Side * std::min(std::fabs(Target), 180.0 - std::min(RunMarginDeg(P.X, P.Y) + FastMargin, 40.0));
+				MarginPhase.End();
 				// The sail feels the apparent wind: a fast boat's swings with her speed, so it goes by the lee (and the boom
 				// across) before the true wind does. Deep or by the lee in it, she heads up a little more, smartly.
 				const double Awa = T.ApparentWindAngle * kRadToDeg;

@@ -2398,7 +2398,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildLogbook()
 	LogScroll = SNew(SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot().Padding(0.f, 0.f, 18.f, 0.f)[ Page ];
 	const TSharedRef<SWidget> PageSheet = PanelBox(SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Ship's log"), EType::Eyebrow, Accent) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(PageTitle, EType::CardTitle, Fg) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(PageTitle, EType::CardTitle, Fg, true) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 16.f)[ SailUI::Text(PageNote, EType::Body, Muted, true) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 18.f, 6.f)[ Line7(HeadCells, TEXT("Remarks"), EType::Label, Muted) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 18.f, 0.f)[ Rule() ]
@@ -2936,7 +2936,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildCareer()
 				+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(TEXT("First job"), EType::CardTitleS, Fg) ]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 24.f, 0.f)[ Pill(TEXT("Not sailed"), false) ]   // #599 (was "Waiting")
 			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(TEXT("Take the J/22 across to the lesson dock with your instructor aboard."), EType::Small, Muted, true) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(TEXT("Take the club keelboat across to the lesson dock with your instructor aboard."), EType::Small, Muted, true) ]
 		];
 		Tiers->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)[ FirstJob ];
 		FirstJobFocus = FirstJob;

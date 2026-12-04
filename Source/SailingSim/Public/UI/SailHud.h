@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/CoachQueue.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 
@@ -43,6 +44,14 @@ public:
 	 *  the two had talked at once with different instructions), and through a finished scene's handover to its lesson
 	 *  (bHandoverPending: the instructor's last line is still up). */
 	static bool TipsMutedByScene(const Sailing::FScriptedScene* Scene, bool bHandoverPending = false);
+	/** HUD coaching slice 1 (docs/hud-coaching/, Bean Dec 2 2026): the lesson panel folds to its current step ("LEAVE THE
+	 *  DOCK · 2 of 4" and the step) except for LessonOpenSeconds after the lesson starts or a step changes (OpenUntil, on
+	 *  the boat's clock), and only in UI Helpful (HudMode 0). */
+	static bool LessonFolded(int32 HudMode, double SimNow, double OpenUntil);
+	static constexpr double LessonOpenSeconds = 8.0;
+	/** A moment's status line (contact, the boat's own messages) shows this long; a danger's (aground, capsized,
+	 *  shallow) stays while the danger lasts. */
+	static constexpr double ToastSeconds = 3.6;
 	/** #602: where a map point (north, east m) falls on the minimap (north up, the boat at the centre, SpanM across the
 	 *  drawn square of Size px at Origin). One beyond the square's edge is pulled in onto it (bClamped), so its direction
 	 *  still shows. */
@@ -93,6 +102,14 @@ public:
 	/** The right-hand column's width (minimap, drill, race and navigation panels) and the gap the messages keep from it. */
 	static constexpr float RightColumnWidth = 365.f;
 	static constexpr float MessageGap = 20.f;
+	static constexpr float MiniMapWidth = 210.f;
+	/** The heading tape's least width before the top centre gives up being centred on the screen. */
+	static constexpr float TopCentreMinWidth = 300.f;
+	/** The top centre's padding (heading tape, points chip): centred on the screen while TopCentreMinWidth fits between
+	 *  the left column (LeftWidth) and the minimap, else centred in the gap between them. */
+	static FMargin TopCentreMargin(float LayoutWidth, float LeftWidth);
+	/** The top centre's width now (the tape and the points chip are held to it, so the chip wraps in the gap). */
+	float TopCentreRoom() const;
 	/** The centre-right message stack's widest card: no wider than MessageMaxWidth, and kept right of the screen's centre
 	 *  (the boat) where the screen allows, never narrower than MessageMinWidth. LayoutWidth is the HUD's own width (after
 	 *  Settings > HUD size). */
@@ -121,8 +138,21 @@ private:
 	FText CaptainWho = FText::FromString(TEXT("Captain")); // #402: who speaks: "Instructor" in the first job (its calls are instructor.*)
 	FText CaptainText, CaptainHint, CaptainStation; // step 2: the station the player is at ("You: jib trimmer")
 	double ToastSince = 0.0;
-	FString LastToast, LastTip;
-	double TipShownAt = 0.0;
+	FString LastToast;
+	/** The tip card's one message queue (docs/hud-coaching/) and the learning coach's last pick it has taken. */
+	SailCoach::FQueue TipQueue;
+	uint32 TipPickSerial = 0;
+	FLinearColor TipBarColor = FLinearColor::White;
+	/** Slice 2's card: the level in words, the why (shown while the Why key has it open) and the key hint. */
+	FText TipEyebrow, TipWhy, TipHint;
+	bool bTipWhy = false;
+	int32 SeenLastTipPresses = 0;
+	bool bWhyWasOpen = false;
+	TSharedPtr<class SBox> TipCard;
+	/** The lesson panel's fold: the drill and step it last saw, and until when (boat's clock) it stays open. */
+	FString LessonKey;
+	double LessonOpenUntil = -1.0;
+	bool bDrillFolded = false;
 	/** The sail trim panel's headline, judged in Refresh beside the tip card (HoldTrimVerdict). */
 	FTrimVerdictHold TrimHold;
 	FTrimVerdict TrimShown;
@@ -146,6 +176,7 @@ private:
 	// explainer lines (the callout's reason, the tip card's footer) until the room holds FullLeftHeight again.
 	TSharedPtr<class SBox> LeftPanels, LeftPanelsRoom;
 	bool bCompactLeft = false;
+	float TopLeftWidth = 487.f;   // the left column's width last frame (TopCentreMargin)
 	float FullLeftHeight = 0.f;
 	TSharedPtr<struct FSlateBrush> MapBrush;
 	// Traffic (the rules coach's callout and the signals heard), the race and the coast's navigation panel.

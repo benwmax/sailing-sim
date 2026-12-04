@@ -153,6 +153,7 @@ void FWakeGrid::Follow(const FVector2D& Point)
 
 float FWakeGrid::DisplacedDepth(const FHull& Hull, const FVector2D& P) const
 {
+	if (Hull.bAttitude) return DisplacedDepthAttitude(Hull, P);
 	// The point in the hull's body frame, and how deep the hull bottom is there (heeled and heaved).
 	const FVector2D D = P - Hull.Position;
 	const float Cs = FMath::Cos(Hull.Heading), Sn = FMath::Sin(Hull.Heading);
@@ -166,6 +167,70 @@ float FWakeGrid::DisplacedDepth(const FHull& Hull, const FVector2D& P) const
 	return FMath::Clamp(-Bottom - Yc * FMath::Sin(Hull.Heel) + Hull.Sink, 0.f, kMaxDepth);
 }
 
+float FWakeGrid::DisplacedDepthAttitude(const FHull& Hull, const FVector2D& P) const
+{
+	// Capsize water (docs/capsize-water/): a hull far over or turned turtle. Down the vertical through the point, from the
+	// water's surface (Sink above her origin) to the deepest draft counted, find the lowest point inside her (between her
+	// bottom and her sheer, inside her deck's half beam): that depth is what she displaces there. 10 cm steps; a cell
+	// she doesn't reach is out in a few tests (the plan's bounds first).
+	const Sailing::FHullShape& S = *Hull.Shape;
+	const FVector3f R0(float(P.X - Hull.Position.X), float(P.Y - Hull.Position.Y), Hull.Sink);
+	// The body frame point at depth d below the surface: B(d) = B0 - d * Down, Down = the world's up in her frame.
+	const FVector3f B0(FVector3f::DotProduct(R0, Hull.AxisX), FVector3f::DotProduct(R0, Hull.AxisY), FVector3f::DotProduct(R0, Hull.AxisZ));
+	const FVector3f Up(Hull.AxisX.Z, Hull.AxisY.Z, Hull.AxisZ.Z);
+	const float Reach = FMath::Min(kMaxDepth, float(2.0 * S.MaxHalfBeam + S.SheerZ + S.SheerRise) + Hull.CanoeDepth + 0.2f);
+	// Quick out: along the line her body X and Y run between B0 and B(Reach); outside her plan box there is nothing.
+	const FVector3f B1 = B0 - Reach * Up;
+	const float HalfBox = float(S.MaxHalfBeam) + 0.05f;
+	if (FMath::Max(B0.X, B1.X) < float(S.SternX) || FMath::Min(B0.X, B1.X) > float(S.BowX)) return 0.f;
+	if (FMath::Max(B0.Y, B1.Y) < float(S.CenterY) - HalfBox || FMath::Min(B0.Y, B1.Y) > float(S.CenterY) + HalfBox) return 0.f;
+	constexpr float kStepM = 0.1f;
+	for (float Dd = Reach; Dd > 0.f; Dd -= kStepM)
+	{
+		const FVector3f B = B0 - Dd * Up;
+		if (B.X < float(S.SternX) || B.X > float(S.BowX)) continue;
+		const float Yc = B.Y - float(S.CenterY);
+		if (FMath::Abs(Yc) > float(S.DeckHalfBeam(B.X))) continue;
+		if (B.Z < float(S.BottomZ(B.X, Yc, Hull.CanoeDepth)) || B.Z > float(S.SheerHeight(B.X))) continue;
+		return Dd;
+	}
+	return 0.f;
+}
+
+void FWakeGrid::ApplyKicks(const TArray<FKick>& Kicks)
+{
+	if (!IsValid() || Kicks.Num() == 0) return;
+	for (const FKick& K : Kicks)
+	{
+		const float Radius = FMath::Max(K.Radius, 0.5f * Cell);
+		const FVector2D L = (K.At - Corner) / Cell;
+		const int32 Span = FMath::CeilToInt(2.f * Radius / Cell);
+		const int32 R0 = FMath::FloorToInt(L.X), C0 = FMath::FloorToInt(L.Y);
+		for (int32 R = FMath::Max(R0 - Span, kSponge); R <= FMath::Min(R0 + Span, N - 1 - kSponge); ++R)
+		{
+			for (int32 C = FMath::Max(C0 - Span, kSponge); C <= FMath::Min(C0 + Span, N - 1 - kSponge); ++C)
+			{
+				const FVector2D Pc = Corner + FVector2D((R + 0.5f) * Cell, (C + 0.5f) * Cell);
+				const float W = FMath::Exp(-float(FVector2D::DistSquared(Pc, K.At)) / (Radius * Radius));
+				if (W < 0.02f) continue;
+				const int32 I = R * N + C;
+				Velocity[I] -= K.Down * W;
+				FoamField[I] = FMath::Max(FoamField[I], FMath::Clamp(K.Foam, 0.f, 1.f) * W);
+				SlickField[I] = FMath::Max(SlickField[I], FMath::Clamp(K.Calm, 0.f, 1.f) * W);
+			}
+		}
+	}
+}
+
+float FWakeGrid::FoamAt(const FVector2D& Point) const
+{
+	if (!IsValid()) return 0.f;
+	const FVector2D L = (Point - Corner) / Cell;
+	const int32 R = FMath::FloorToInt(L.X), C = FMath::FloorToInt(L.Y);
+	if (R < 0 || C < 0 || R >= N || C >= N) return 0.f;
+	return FoamField[R * N + C];
+}
+
 float FWakeGrid::SideRatio(const FHull& Hull, const FVector2D& P) const
 {
 	// How far out from her centreline a point is, as a share of her half beam there (0 middle, 1 at the deck edge).
@@ -177,9 +242,10 @@ float FWakeGrid::SideRatio(const FHull& Hull, const FVector2D& P) const
 	return FMath::Min(FMath::Abs(Y - float(S.CenterY)) / HalfBeam, 1.f);
 }
 
-void FWakeGrid::Step(float DeltaSeconds, const TArray<FHull>& Hulls)
+void FWakeGrid::Step(float DeltaSeconds, const TArray<FHull>& Hulls, const TArray<FKick>& Kicks)
 {
 	if (!IsValid()) return;
+	ApplyKicks(Kicks);
 	Accumulator = FMath::Min(Accumulator + DeltaSeconds, 4.f * kStep);
 	while (Accumulator >= kStep)
 	{

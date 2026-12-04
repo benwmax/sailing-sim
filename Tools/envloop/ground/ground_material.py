@@ -301,6 +301,8 @@ def shade(P, N, C, Near, WaterZ, Mown, Season, bank, footprint, cam, detail=1.0)
     # The wet band (as today's M_Terrain: up the swash about half a metre, ragged) and the algae film just over the line.
     h = P[:, 2] - WaterZ
     n_ = vnoise((0.8253 * x - 0.5646 * y) / 3.1, (0.5646 * x + 0.8253 * y) / 3.1)   # = weights()' n1
+    # (In game the waves wet the bank themselves, docs/shore-wash/: ground_hlsl.py lowers this band to 45% under
+    # MPC_World.ShoreWash and adds the run-up from Tools/envloop/shore-wash/shore_wash.py. Here there are no waves.)
     wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n_, h)) * np.maximum(Near, h < 0.05)
     dark = w @ DARKEN
     base *= (1.0 - dark * wet)[:, None]

@@ -5,6 +5,7 @@
 #include "Race.h"
 #include "Waves.h"
 #include "Wind.h"
+#include "TracePhase.h"
 #include <algorithm>
 #include <cmath>
 #include <queue>
@@ -715,6 +716,7 @@ namespace Sailing
 
 	void FTrafficSim::Apply(FTrafficVessel& V, double Dt)
 	{
+		FTracePhase CurrentPhase("Sailing_Phys_TrafficCurrent"); // docs/frame-pacing/: trace-only phases (TracePhase.h)
 		const Vec3 Current = CurrentAt ? CurrentAt(V.IsSail() ? V.Boat->OriginPosition().X : V.Power.X, V.IsSail() ? V.Boat->OriginPosition().Y : V.Power.Y) : Vec3();
 		if (!V.IsSail())
 		{
@@ -725,8 +727,10 @@ namespace Sailing
 			P.Step(Dt, V.bAnchored ? Vec3() : Current);
 			return;
 		}
+		CurrentPhase.End();
 		FBoatModel& B = *V.Boat;
 		B.SetWaterCurrent(Current);
+		FTracePhase HelmPhase("Sailing_Phys_TrafficWindAndTrim");
 		// W1: the wind she is sailing in (SailableHeading chose the course in it).
 		const double Twa = WrapAngle(LocalWindFrom(B.GetState().Position.X, B.GetState().Position.Y) - V.SteerHeading);
 		V.Pilot.TargetTWADeg = Clamp(Twa / kDeg, -180.0, 180.0);
@@ -744,7 +748,8 @@ namespace Sailing
 			V.Controls.MainSheet = 1.0;
 			V.Controls.JibSheet = 1.0;
 		}
-		V.Controls.Tiller = V.Pilot.Update(B);
+		HelmPhase.End();
+		{ FTracePhase PilotPhase("Sailing_Phys_TrafficPilot"); V.Controls.Tiller = V.Pilot.Update(B); }
 		B.Step(Dt, V.Controls, *Wind, Waves);
 	}
 
