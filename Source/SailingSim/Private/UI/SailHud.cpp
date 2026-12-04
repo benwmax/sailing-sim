@@ -89,6 +89,24 @@ namespace SailHudImpl
 		return BestW > 0.0 ? Best / BestW : 0.0;
 	}
 
+	/** How strongly the top-centre compass tape is drawn, 0..1 (Bean, Dec 4 2026: more transparent so it blends into the
+	 *  scene). Every mark, number, shadow and the panel behind it is scaled by this; the heading number under the tape is
+	 *  not. -SailingCompassAlpha=<0..1> overrides it for stills, read once per command line like -SailingHudScale. */
+	constexpr float CompassTapeAlphaDefault = 0.6f;
+	float CompassTapeAlpha()
+	{
+		static uint32 Gen = MAX_uint32;
+		static float ArgAlpha = -1.f;
+		if (Gen != SailingArgs::Generation())
+		{
+			Gen = SailingArgs::Generation();
+			ArgAlpha = -1.f;
+			float V = 0.f;
+			if (SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingCompassAlpha="), V)) ArgAlpha = FMath::Clamp(V, 0.f, 1.f);
+		}
+		return ArgAlpha >= 0.f ? ArgAlpha : CompassTapeAlphaDefault;
+	}
+
 	/** The compass tape (5.8): a 5-degree tick, numbers every 30, cardinals in yellow, the true wind mark, a caret. */
 	class SCompassTape : public SLeafWidget
 	{
@@ -108,7 +126,10 @@ namespace SailHudImpl
 			const bool bBare = Bare.Get(false);
 			const FVector2f Drop(1.f, 1.5f);
 			const FLinearColor DropColor(0.f, 0.f, 0.f, 0.7f);
-			if (!bBare) FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(), Rounded(IsLow() ? PanelSolid : Panel, RadiusButton), ESlateDrawEffect::None, NightCol(IsLow() ? PanelSolid : Panel));
+			// The tape's own transparency: every colour below goes through Tape() before the night palette.
+			const float TapeAlpha = CompassTapeAlpha();
+			auto Tape = [TapeAlpha](const FLinearColor& C) { return NightCol(C.CopyWithNewOpacity(C.A * TapeAlpha)); };
+			if (!bBare) FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(), Rounded(IsLow() ? PanelSolid : Panel, RadiusButton), ESlateDrawEffect::None, Tape(IsLow() ? PanelSolid : Panel));
 			for (int32 D = FMath::FloorToInt((H - 62.f) / 5.f) * 5; D <= H + 62.f; D += 5)
 			{
 				const float X = Cx + (D - H) * PxPerDeg;
@@ -117,16 +138,16 @@ namespace SailHudImpl
 				const float Fade = bBare ? FMath::Min(1.f, Edge * 2.2f) : Edge;
 				const int32 N = ((D % 360) + 360) % 360;
 				const bool bBig = N % 30 == 0;
-				if (bBare) FSlateDrawElement::MakeLines(Out, Layer, G.ToPaintGeometry(), { FVector2f(X, S.Y - 2.f) + Drop, FVector2f(X, S.Y - (bBig ? 14.f : 7.f)) + Drop }, ESlateDrawEffect::None, NightCol(DropColor.CopyWithNewOpacity(0.8f * Fade)), true, 3.f);
-				FSlateDrawElement::MakeLines(Out, Layer + 1, G.ToPaintGeometry(), { FVector2f(X, S.Y - 2.f), FVector2f(X, S.Y - (bBig ? 14.f : 7.f)) }, ESlateDrawEffect::None, NightCol((bBare ? Fg : Muted).CopyWithNewOpacity(Fade)), true, bBare ? 2.f : 1.f);
+				if (bBare) FSlateDrawElement::MakeLines(Out, Layer, G.ToPaintGeometry(), { FVector2f(X, S.Y - 2.f) + Drop, FVector2f(X, S.Y - (bBig ? 14.f : 7.f)) + Drop }, ESlateDrawEffect::None, Tape(DropColor.CopyWithNewOpacity(0.8f * Fade)), true, 3.f);
+				FSlateDrawElement::MakeLines(Out, Layer + 1, G.ToPaintGeometry(), { FVector2f(X, S.Y - 2.f), FVector2f(X, S.Y - (bBig ? 14.f : 7.f)) }, ESlateDrawEffect::None, Tape((bBare ? Fg : Muted).CopyWithNewOpacity(Fade)), true, bBare ? 2.f : 1.f);
 				if (bBig)
 				{
 					const TCHAR* Card = N == 0 ? TEXT("N") : N == 90 ? TEXT("E") : N == 180 ? TEXT("S") : N == 270 ? TEXT("W") : nullptr;
 					const FString L = Card ? FString(Card) : FString::FromInt(N);
 					if (bBare) FSlateDrawElement::MakeText(Out, Layer, G.ToPaintGeometry(FVector2f(40.f, 20.f), FSlateLayoutTransform(FVector2f(X - L.Len() * 4.f, 6.f) + Drop)), L, Font(EType::Label),
-						ESlateDrawEffect::None, NightCol(DropColor.CopyWithNewOpacity(0.7f * Fade)));
+						ESlateDrawEffect::None, Tape(DropColor.CopyWithNewOpacity(0.7f * Fade)));
 					FSlateDrawElement::MakeText(Out, Layer + 1, G.ToPaintGeometry(FVector2f(40.f, 20.f), FSlateLayoutTransform(FVector2f(X - L.Len() * 4.f, 6.f))), L, Font(EType::Label),
-						ESlateDrawEffect::None, NightCol((Card ? Accent : Fg).CopyWithNewOpacity(Fade)));
+						ESlateDrawEffect::None, Tape((Card ? Accent : Fg).CopyWithNewOpacity(Fade)));
 				}
 			}
 			// The true wind: where it comes from.
@@ -134,9 +155,9 @@ namespace SailHudImpl
 			if (FMath::Abs(W) < 60.f)
 			{
 				const float X = Cx + W * PxPerDeg;
-				FSlateDrawElement::MakeLines(Out, Layer + 2, G.ToPaintGeometry(), { FVector2f(X - 6.f, 2.f), FVector2f(X, 12.f), FVector2f(X + 6.f, 2.f) }, ESlateDrawEffect::None, NightCol(WindTrue), true, 2.5f);
+				FSlateDrawElement::MakeLines(Out, Layer + 2, G.ToPaintGeometry(), { FVector2f(X - 6.f, 2.f), FVector2f(X, 12.f), FVector2f(X + 6.f, 2.f) }, ESlateDrawEffect::None, Tape(WindTrue), true, 2.5f);
 			}
-			FSlateDrawElement::MakeLines(Out, Layer + 3, G.ToPaintGeometry(), { FVector2f(Cx - 7.f, S.Y), FVector2f(Cx, S.Y - 10.f), FVector2f(Cx + 7.f, S.Y) }, ESlateDrawEffect::None, NightCol(Accent), true, 2.5f);
+			FSlateDrawElement::MakeLines(Out, Layer + 3, G.ToPaintGeometry(), { FVector2f(Cx - 7.f, S.Y), FVector2f(Cx, S.Y - 10.f), FVector2f(Cx + 7.f, S.Y) }, ESlateDrawEffect::None, Tape(Accent), true, 2.5f);
 			return Layer + 3;
 		}
 	private:
