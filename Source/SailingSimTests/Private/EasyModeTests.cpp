@@ -181,7 +181,19 @@ bool FSailingDemoIronsTest::RunTest(const FString&)
 	const FDemoIronsResult Dinghy = RunDemoIrons(EBoatType::Sunfish, true, 10.0, 60.0);
 	const FDemoIronsResult DinghyNone = RunDemoIrons(EBoatType::Sunfish, false, 10.0, 60.0);
 	TestTrue(TEXT("Sunfish (no jib): unchanged"), Dinghy.FilledSeconds == DinghyNone.FilledSeconds && Dinghy.FinalTwaDeg == DinghyNone.FinalTwaDeg);
-	const FDemoIronsResult Cat = RunDemoIrons(EBoatType::Lagoon42, true, 14.0, 120.0);
-	AddInfo(FString::Printf(TEXT("Lagoon 42 14 kn (known: rounds up again at 2 kn, the guard restarts her): moving %.0f%%"), 100.0 * Cat.MovingShare));
+	// The demo's beat (FDemoBeat): a multihull on 60 s legs at 50 deg stays out of irons; on the keelboats' 12 s legs at 45 deg
+	// a Hobie in light air tacked back into them every leg (the Mac's 25 min demo: 28% of the time).
+	const FDemoBeat CatBeat = FDemoBeat::For(FBoatConfig::Make(EBoatType::Hobie16));
+	TestTrue(TEXT("A multihull's demo beat: longer legs, freer"), CatBeat.LegSeconds > 30.0 && CatBeat.BeatDeg > 45.0);
+	TestTrue(TEXT("The J/22's demo beat is unchanged"), FDemoBeat::For(FBoatConfig()).LegSeconds == 12.0 && FDemoBeat::For(FBoatConfig()).BeatDeg == 45.0);
+	for (const double Tws : { 8.0, 12.0 })
+	{
+		const FDemoBeatResult Cat = RunDemoBeat(EBoatType::Hobie16, Tws, CatBeat, 300.0);
+		const FDemoBeatResult Old = RunDemoBeat(EBoatType::Hobie16, Tws, FDemoBeat(), 300.0);
+		AddInfo(FString::Printf(TEXT("Hobie 16 demo beat %.0f kn: in irons %.0f%%, %.1f kn (12 s legs at 45: %.0f%%, %.1f kn)"), Tws, 100.0 * Cat.IronsShare,
+			Cat.MeanKnots, 100.0 * Old.IronsShare, Old.MeanKnots));
+		TestTrue(FString::Printf(TEXT("Hobie 16 demo beat %.0f kn: under 5%% in irons"), Tws), Cat.IronsShare < 0.05);
+		TestTrue(FString::Printf(TEXT("Hobie 16 demo beat %.0f kn: sailing (over 4 kn on average)"), Tws), Cat.MeanKnots > 4.0);
+	}
 	return true;
 }

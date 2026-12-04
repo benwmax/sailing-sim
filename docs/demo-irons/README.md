@@ -54,6 +54,46 @@ Corsair     14 kn  fix: filled  15.0 s moving 0.87 end    45   9.8 kn | none: fi
 Corsair     18 kn  fix: filled  12.2 s moving 0.90 end    46  11.0 kn | none: filled  21.3 moving 0.82 end    46  11.0 kn
 ```
 
+## Round 2: the multihulls' beat
+
+**What the Mac found.** The Mac's 25 min Hobie 16 lake demo on d5bab0b showed the recovery working: 41 spells in irons, a median of 10 s each, and no restarts. But she went straight back into irons about every 37 s. She spent 28% of the run in irons, at a mean of 2.4 kn.
+
+**Why.** The demo tacked every 12 s at 45 deg. A catamaran loses her way in each tack and never rebuilt it before the next one.
+
+**The fix.** `FDemoBeat::For` now gives a multihull 60 s legs at 50 deg, used by the pawn and by the shoal guard's beat. Keelboats keep the old 12 s legs at 45 deg, which the bench views depend on.
+
+**Standalone check.** `RunDemoBeat` runs 600 s in a steady wind from a close-hauled start. "Old" is the keelboat schedule.
+
+```
+Hobie       6 kn beat 50/60s: irons  0.0%  3.92 kn rec 0 | old irons 21.7%  1.10 kn rec 12
+Hobie       8 kn beat 50/60s: irons  0.0%  5.52 kn rec 0 | old irons 25.4%  1.48 kn rec 13
+Hobie      12 kn beat 50/60s: irons  0.0%  8.74 kn rec 0 | old irons  0.0%  5.62 kn rec 0
+Hobie      16 kn beat 50/60s: irons  0.0% 11.21 kn rec 0 | old irons  0.0%  7.97 kn rec 0
+Hobie      20 kn beat 50/60s: irons  9.5%  9.76 kn rec 10 | old irons 31.7%  2.16 kn rec 32
+Corsair     6 kn beat 50/60s: irons  0.0%  3.89 kn rec 0 | old irons  3.7%  2.48 kn rec 2
+Corsair     8 kn beat 50/60s: irons  0.0%  5.11 kn rec 0 | old irons 13.6%  2.18 kn rec 8
+Corsair    12 kn beat 50/60s: irons  0.0%  8.03 kn rec 0 | old irons  9.9%  3.28 kn rec 7
+Corsair    16 kn beat 50/60s: irons  0.0% 10.43 kn rec 0 | old irons  9.1%  4.25 kn rec 8
+Corsair    20 kn beat 50/60s: irons  0.0% 11.28 kn rec 0 | old irons 11.9%  4.46 kn rec 12
+J22         6 kn beat 45/12s: irons  0.7%  1.78 kn rec 1 | old irons  0.7%  1.78 kn rec 1
+J22         8 kn beat 45/12s: irons  0.0%  3.98 kn rec 0 | old irons  0.0%  3.98 kn rec 0
+J22        12 kn beat 45/12s: irons  0.0%  5.09 kn rec 0 | old irons  0.0%  5.09 kn rec 0
+J22        16 kn beat 45/12s: irons  0.0%  5.37 kn rec 0 | old irons  0.0%  5.37 kn rec 0
+J22        20 kn beat 45/12s: irons  0.0%  4.69 kn rec 0 | old irons  0.0%  4.69 kn rec 0
+C22         6 kn beat 45/12s: irons  0.0%  1.84 kn rec 0 | old irons  0.0%  1.84 kn rec 0
+C22         8 kn beat 45/12s: irons  1.1%  2.29 kn rec 4 | old irons  1.1%  2.29 kn rec 4
+C22        12 kn beat 45/12s: irons  0.0%  3.72 kn rec 0 | old irons  0.0%  3.72 kn rec 0
+C22        16 kn beat 45/12s: irons  0.0%  4.21 kn rec 0 | old irons  0.0%  4.21 kn rec 0
+C22        20 kn beat 45/12s: irons  0.0%  3.91 kn rec 0 | old irons  0.0%  3.91 kn rec 0
+Sunfish     6 kn beat 45/12s: irons 40.1%  0.67 kn rec 0 | old irons 40.1%  0.67 kn rec 0
+Sunfish     8 kn beat 45/12s: irons  0.0%  2.55 kn rec 0 | old irons  0.0%  2.55 kn rec 0
+Sunfish    12 kn beat 45/12s: irons  0.0%  4.46 kn rec 0 | old irons  0.0%  4.46 kn rec 0
+Sunfish    16 kn beat 45/12s: irons  0.0%  4.79 kn rec 0 | old irons  0.0%  4.79 kn rec 0
+Sunfish    20 kn beat 45/12s: irons  6.1%  2.84 kn rec 0 | old irons  6.1%  2.84 kn rec 0
+```
+
+The Lagoon 42 was pulled from Dec 11 (Bean, Dec 4). Her round-1 note below stands for her remodel.
+
 **The Lagoon 42 is not solved.** The recovery gets her off to 60 deg in 30-40 s. Then she rounds up again at about 2 kn, with the pilot's tiller hard over and the main eased, which is her low-speed balance. The Lagoon thread owns that. Until it is fixed, the guard restarts her from the launch after a minute with no way on.
 
-Test: `SailingSim.Physics.DemoIrons`.
+Test: `SailingSim.Physics.DemoIrons` (the recovery, and the multihull beat at 8 and 12 kn).

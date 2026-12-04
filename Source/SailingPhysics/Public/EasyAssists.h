@@ -181,6 +181,29 @@ namespace Sailing
 		double BuildKnots = 4.0;
 	};
 
+	/** docs/demo-irons/: the demo's beat, tacking every LegSeconds at BeatDeg TWA. A multihull loses her way in each tack and
+	 *  needs time to build it again: 12 s legs at 45 deg left the Hobie 16 in irons 28% of a 25 min demo (Mac, #885). */
+	struct FDemoBeat
+	{
+		double BeatDeg = 45.0;
+		double LegSeconds = 12.0;
+		static FDemoBeat For(const FBoatConfig& Config)
+		{
+			FDemoBeat Out;
+			if (Config.Hulls.size() > 1) { Out.BeatDeg = 50.0; Out.LegSeconds = 60.0; }
+			return Out;
+		}
+	};
+	/** The demo's beat in a steady wind from a close-hauled start for Seconds, with FDemoIrons: its share in irons and mean
+	 *  speed through the water. */
+	struct FDemoBeatResult
+	{
+		double IronsShare = 0.0;
+		double MeanKnots = 0.0;
+		int Recoveries = 0;
+	};
+	SAILINGPHYSICS_API FDemoBeatResult RunDemoBeat(EBoatType Type, double TrueWindKnots, const FDemoBeat& Beat, double Seconds);
+
 	/** docs/demo-irons/: head to wind with no way on, as the demo sails: an autopilot on a 45 deg leg and the trim assist,
 	 *  with (bRecover) or without FDemoIrons. FilledSeconds: past 40 deg and 1.5 kn ahead; MovingShare: the share of the run
 	 *  spent so. */

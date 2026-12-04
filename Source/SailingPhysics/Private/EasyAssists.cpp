@@ -288,6 +288,43 @@ namespace Sailing
 		return Out;
 	}
 
+	FDemoBeatResult RunDemoBeat(EBoatType Type, double TrueWindKnots, const FDemoBeat& Beat, double Seconds)
+	{
+		FWindParams WP;
+		WP.SpeedKnots = TrueWindKnots;
+		const FWindField Wind(WP);
+		FEasyRig R(Type, false);
+		R.Boat.Reset(0.0, 0.0, -Beat.BeatDeg * kDegToRad, 2.0); // starboard tack (wind from +X on her starboard bow)
+		R.Controls.MainSheet = R.Controls.JibSheet = 0.3;
+		FDemoIrons Demo;
+		const bool bDemo = FDemoIrons::AppliesTo(R.Boat.GetConfig());
+		FAutopilot Pilot;
+		Pilot.MaxTiller = 0.8; // as the pawn's demo pilot
+		FDemoBeatResult Out;
+		double Irons = 0.0, Speed = 0.0;
+		bool bWasRecovering = false;
+		const int Steps = int(Seconds * PhysicsHz);
+		for (int I = 0; I < Steps; ++I)
+		{
+			// The pawn's schedule: the first leg 9 s, then one every LegSeconds.
+			const double T = I * PhysicsDt;
+			const int Leg = T < 9.0 ? 0 : 1 + int((T - 9.0) / Beat.LegSeconds);
+			const double LegTwa = Beat.BeatDeg * (Leg % 2 == 0 ? 1.0 : -1.0);
+			Pilot.TargetTWADeg = bDemo ? Demo.TargetTwaDeg(R.Boat, LegTwa, TrueWindKnots) : LegTwa;
+			R.Controls = R.Trim.Update(R.Boat, R.Controls, PhysicsDt);
+			R.Controls.Tiller = Pilot.Update(R.Boat);
+			R.Boat.Step(PhysicsDt, bDemo ? Demo.Controls(R.Boat, R.Controls, PhysicsDt) : R.Controls, Wind);
+			const FBoatTelemetry& Tm = R.Boat.GetTelemetry();
+			if (Tm.bInIrons) Irons += 1.0;
+			Speed += Tm.SpeedThroughWater;
+			if (Demo.IsRecovering() && !bWasRecovering) ++Out.Recoveries;
+			bWasRecovering = Demo.IsRecovering();
+		}
+		Out.IronsShare = Steps > 0 ? Irons / Steps : 0.0;
+		Out.MeanKnots = Steps > 0 ? Speed / Steps / kKnot : 0.0;
+		return Out;
+	}
+
 	FEasyTackResult RunEasyTack(EBoatType Type, bool bEasy, double TrueWindKnots, double HoldSeconds)
 	{
 		FWindParams WP;

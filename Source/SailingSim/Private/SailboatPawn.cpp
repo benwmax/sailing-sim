@@ -1468,8 +1468,12 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		const double T = Boat.GetState().Time;
 		if (bDemoTacks)
 		{
-			const int32 Leg = T < 9.0 ? 0 : 1 + int32((T - 9.0) / 12.0);
-			DemoBaseTwa = 45.0 * DemoFirstSign * (Leg % 2 == 0 ? 1.0 : -1.0);
+			// docs/demo-irons/: a multihull beats on longer legs a little freer (FDemoBeat: the Mac's 25 min Hobie 16 demo on
+			// 12 s legs at 45 deg was in irons 28% of the time); keelboats keep the old schedule (the bench views).
+			const FDemoBeat Beat = FDemoBeat::For(Boat.GetConfig());
+			DemoGuard.BeatTwaDeg = Beat.BeatDeg;
+			const int32 Leg = T < 9.0 ? 0 : 1 + int32((T - 9.0) / Beat.LegSeconds);
+			DemoBaseTwa = Beat.BeatDeg * DemoFirstSign * (Leg % 2 == 0 ? 1.0 : -1.0);
 		}
 		DemoPilot.TargetTWADeg = DemoBaseTwa;
 		// docs/demo-shoal-guard/ (sailing-feedback #31): left alone the demo beats until it meets the shore upwind and sits
