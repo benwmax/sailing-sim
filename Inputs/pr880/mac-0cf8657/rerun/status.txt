@@ -1,0 +1,14 @@
+queued 01:21:03: after #883's boats gate starts, then the next free lock
+#880 0cf8657 on main d82484747 start 01:52:24
+  built and packaged 01:55:56
+  wash    52.9 fps over 7.1 s (376 frames), p99 20.63, max 23.06 ms, gpu 17.81 ms, foreground 1.0, render 100%
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+TypeError: not enough arguments for format string
+    log lines kept:       16
+  classic 53.0 fps over 7.1 s (376 frames), p99 20.7, max 22.69 ms, gpu 17.91 ms, foreground 1.0, render 100%
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+TypeError: not enough arguments for format string
+    log lines kept:       16
+  removed the #880 package so the Hobie soak repackages main

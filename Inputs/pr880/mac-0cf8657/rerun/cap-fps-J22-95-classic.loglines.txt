@@ -1,0 +1,16 @@
+LogCsvProfiler: Display: Metadata set : commandline="" -SailingBench=8 -windowed -ResX=1920 -ResY=1080 -SailingShot=cap-fps-J22-95-classic -SailingQuality=High -SailingScreenPct=100 -SailingBoat=J22 -SailingKnockdownAt=4
+LogPluginManager: Mounting Engine plugin ToolPresets
+LogInit: Command Line:  -SailingBench=8 -windowed -ResX=1920 -ResY=1080 -SailingShot=cap-fps-J22-95-classic -SailingQuality=High -SailingScreenPct=100 -SailingBoat=J22 -SailingKnockdownAt=4,95,1.5 -SailingBenchWarmup=7 -
+[2026.12.04-01.56.36:240][  0]LogConfig: Set CVar [[r.DOF.Scatter.ForegroundCompositing:1    ; additive foreground scattering]]
+[2026.12.04-01.56.36:302][  0]LogMetal: Display: No .metalmap file found for toolpresets_sf_metal_sm6-metal_sm6!
+[2026.12.04-01.56.38:360][  0]LogOutputDevice: Error: Ensure condition failed: !IsComponentPSOPrecachingEnabled() || bPSOPrecacheCalled  [File:./Runtime/Engine/Private/PSOPrecache.cpp] [Line: 296] 
+[2026.12.04-01.56.38:360][  0]LogOutputDevice: Error: [Callstack] 0x0e75a4bc SailingSim!FPSOPrecacheComponentData::CheckPSOPrecachingAndBoostPriority(EPSOPrecachePriority) (.cold.1)   [UnknownFile]) 
+[2026.12.04-01.56.38:360][  0]LogOutputDevice: Error: [Callstack] 0x06d03004 SailingSim!FPSOPrecacheComponentData::CheckPSOPrecachingAndBoostPriority(EPSOPrecachePriority)   [UnknownFile]) 
+[2026.12.04-01.56.38:652][  0]LogSailing: Display: SailingBench: measuring 8.0 s after 7.0 s warm-up
+[2026.12.04-01.56.38:838][  1]LogSailing: Display: SailingBench: at 0 s: boat at 5.6 N -37.6 E, 0.0 m since the last line
+[2026.12.04-01.56.44:242][266]LogTemp: Display: Crew falls: knockdown at 4.0 s (laid over 95 deg in 1.5 s)
+[2026.12.04-01.56.48:957][513]LogRHI: Display:     ┃     0 │      0 │    0 │    0 │  0.0% ┊          │ 0.000 ms ┃     0 │      0 │    0 │    0 │   0.0% ┊          │  0.000 ms ┃              
+[2026.12.04-01.56.50:563][600]LogRHI: Display:     ┃     0 │      0 │    0 │    0 │  0.0% ┊          │ 0.000 ms ┃     0 │      0 │    0 │    0 │   0.0% ┊          │  0.000 ms ┃              
+[2026.12.04-01.56.52:164][685]LogRHI: Display:     ┃     0 │      0 │    0 │    0 │  0.0% ┊          │ 0.000 ms ┃     0 │      0 │    0 │    0 │   0.0% ┊          │  0.000 ms ┃              
+[2026.12.04-01.56.54:713][814]LogSailing: Display: SailingBench result: {"frames":376,"seconds":7.10,"avg_fps":53.0,"avg_ms":18.87,"p99_ms":20.70,"max_ms":22.69,"rhi":"Metal","resolution":"1440x1080","quality":"High","we
+[2026.12.04-01.56.54:714][814]LogMac: FPlatformMisc::RequestExit(0, SailingBench finished)
