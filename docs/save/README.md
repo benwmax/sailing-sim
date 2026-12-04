@@ -62,7 +62,8 @@ starts and ends, when a drill is passed (with its lesson's medal), after each qu
     "lessons": { "day-sailor.leave-the-dock": { "medal": "silver", "medalEasy": false, "bestSeconds": 212.4, "runs": 2, "quizPassed": true, "quizBest": 2, "quizOf": 3 } },
     "checkrides": {},
     "certificates": {},
-    "scenes": { "prologue": { "done": true, "plays": 1, "bestSeconds": 611.5, "stepsPassed": 7, "stepsAssisted": 0, "retries": 1, "completedAt": "2026-10-18T20:01:02.000Z" } }
+    "scenes": { "prologue": { "done": true, "plays": 1, "bestSeconds": 611.5, "stepsPassed": 7, "stepsAssisted": 0, "retries": 1, "completedAt": "2026-10-18T20:01:02.000Z" } },
+    "handbook": { "seen": [ "jib-luff-upwind", "irons" ], "read": [ "jib-luff-upwind" ] }
   }
 }
 ```
@@ -114,6 +115,10 @@ skipped from then on), plays, the quickest finish and the last finish's counts; 
 `lastSession.freeSail` the mode Continue sails in. These were added in version 1 without a version change: an older
 version-1 file reads them as empty. Career 1 wrote `settings.career.openEverything` (Settings > Gameplay > Open
 everything); Free Sail replaced it, so a file without `freeSail` reads that field as the mode, and the next write drops it.
+
+`progress.handbook` (Dec 2026, `docs/game-menu/`) is the Handbook tab's: `seen`, the learning tips met on the water, and
+`read`, those opened in the Handbook since, by tip id in the order met. Added in version 1 without a version change: an
+older file has none and the Handbook starts empty. A tip id the content no longer has is kept and not shown.
 
 `settings.audio`'s `boat`, `world`, `weather` and `signals` (the mix by group under `volume`), `mono` and `captions`
 (sound captions) were added in version 1 without a version change (slice sound pass, Nov 2026): a file without them

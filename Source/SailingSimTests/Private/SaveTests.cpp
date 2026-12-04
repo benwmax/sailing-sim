@@ -103,6 +103,8 @@ namespace SailSaveTestsLocal
 		L.RealDay = TEXT("2025-06-01");
 		L.SceneId = TEXT("first-job");
 		S.Progress.DrillsPassed = { TEXT("LeaveTheDock"), TEXT("SailATriangle") };
+		S.Progress.TipsSeen = { TEXT("jib-luff-upwind"), TEXT("irons") };
+		S.Progress.TipsRead = { TEXT("jib-luff-upwind") };
 		S.Progress.RacesSailed = 4;
 		S.Progress.RacesWon = 1;
 		S.Progress.LogbookSessions = 7;
@@ -225,6 +227,8 @@ bool FSailingSaveRoundTripTest::RunTest(const FString&)
 	TestEqual(TEXT("real day"), M.RealDay, L.RealDay);
 	TestEqual(TEXT("scene (#599: the first job)"), M.SceneId, L.SceneId);
 	TestEqual(TEXT("drills passed"), B.Progress.DrillsPassed, A.Progress.DrillsPassed);
+	TestEqual(TEXT("handbook: tips met"), B.Progress.TipsSeen, A.Progress.TipsSeen);
+	TestEqual(TEXT("handbook: tips read"), B.Progress.TipsRead, A.Progress.TipsRead);
 	TestEqual(TEXT("races sailed"), B.Progress.RacesSailed, A.Progress.RacesSailed);
 	TestEqual(TEXT("races won"), B.Progress.RacesWon, A.Progress.RacesWon);
 	TestEqual(TEXT("log sessions"), B.Progress.LogbookSessions, A.Progress.LogbookSessions);

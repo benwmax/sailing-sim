@@ -237,6 +237,16 @@ void USailingInputSettings::PostReloadConfig(FProperty* PropertyThatWasLoaded)
 void USailingInputSettings::AddMissingActions()
 {
 	if (Bindings.Num() == 0) return; // the defaults are in effect
+	// The game menu (docs/game-menu/) took Tab from the pause menu (Esc stays fixed on it, and the controller's Menu button)
+	// and the controller's View tap from the controls card (its key, /, stays). A saved list from before has those old
+	// defaults taken off first, so the new command gets them below; a key someone chose themselves is left alone.
+	if (!Bindings.ContainsByPredicate([](const FSailingKeyBinding& B) { return B.Action == TEXT("GameMenu"); }))
+	{
+		Bindings.RemoveAll([](const FSailingKeyBinding& B)
+		{
+			return (B.Action == TEXT("Menu") && B.Key == EKeys::Tab) || (B.Action == TEXT("ControlsCard") && B.Key == EKeys::Gamepad_Special_Left);
+		});
+	}
 	TSet<FName> Known;
 	for (const FSailingKeyBinding& B : Bindings) Known.Add(B.Action);
 	// A new command gets its default keys, except one another command in its layer already holds in the saved list (the
@@ -496,8 +506,10 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("OrdersClose"), EKeys::BackSpace);
 	Add(TEXT("OrdersClose"), EKeys::Gamepad_FaceButton_Right);
 	Add(TEXT("ControlsCard"), EKeys::Slash);
-	Add(TEXT("ControlsCard"), EKeys::Gamepad_Special_Left);
-	Add(TEXT("Menu"), EKeys::Tab);
+	// The game menu (HUD coaching plan slice 3, docs/game-menu/): Tab and a tap of the controller's View (its half-second
+	// hold is photo mode). The pause menu is the controller's Menu button, and Esc (fixed: MapFixedKeys).
+	Add(TEXT("GameMenu"), EKeys::Tab);
+	Add(TEXT("GameMenu"), EKeys::Gamepad_Special_Left);
 	Add(TEXT("Menu"), EKeys::Gamepad_Special_Right);
 	Add(TEXT("MenuUp"), EKeys::Up);
 	Add(TEXT("MenuUp"), EKeys::Gamepad_DPad_Up);
