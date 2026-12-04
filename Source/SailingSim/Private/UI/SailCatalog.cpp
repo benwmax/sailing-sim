@@ -45,6 +45,7 @@ namespace SailCatalog
 			TSharedPtr<FJsonObject> Root;
 			if (!FFileHelper::LoadFileToString(Text, *(FLakeData::DefaultDirectory() / (W.File + TEXT(".json"))))
 				|| !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid()) return;
+			Root->TryGetBoolField(TEXT("ocean"), W.bOcean);   // docs/ocean-gale/: the same flag FLakeData reads
 			if (const TSharedPtr<FJsonObject>* Grid = nullptr; Root->TryGetObjectField(TEXT("grid"), Grid))
 			{
 				const double Cell = (*Grid)->GetNumberField(TEXT("cell_m"));
@@ -296,7 +297,8 @@ namespace SailCatalog
 		case ESailSky::Storms: return ELoadingLook::Storm;
 		case ESailSky::Fog:        // runs as overcast (WeatherPresetFor): a grey still until fog has a look of its own
 		case ESailSky::Overcast:
-		case ESailSky::Rain: return ELoadingLook::Grey;
+		case ESailSky::Rain:
+		case ESailSky::Gale: return ELoadingLook::Grey;   // docs/ocean-gale/: a grey sea under the gale's deck (no shelf cloud)
 		default: break;
 		}
 		return SunElevationDeg(K.LocalHour, K.Month, K.Day, WorldIndex) < 12.0 ? ELoadingLook::LowSun : ELoadingLook::Day;
@@ -423,6 +425,11 @@ namespace SailCatalog
 			: TEXT("A thunderstorm arrives within minutes: its gust front brings 40 kn or more, then it clears in about ten minutes. ");
 		if (Sky == 5) S += TEXT("Steady rain all day: the deck is wet and slippery, and visibility is down to about 2 miles. ");
 		if (Sky == 4) S += WorldIndex == 1 ? TEXT("Visibility under half a mile; sound signals and radar matter. ") : TEXT("Low cloud and poor visibility. ");
+		// docs/ocean-gale/: the Ocean gale card (ESailSky::Gale, the mistral's gale with its squall line, held). Plain words:
+		// what it will do to a small boat, and what to do about it before leaving.
+		if (Sky == int32(ESailSky::Gale))
+			S += TEXT("A gale at sea: waves of 3 to 4 m (10 to 13 ft), flying spray, rain, and a squall line about four minutes in. ")
+				TEXT("Small boats will capsize and keelboats will be knocked over: reef (make the sail smaller) before you go out. ");
 		S += FString::Printf(TEXT("Sunset %s."), *ClockText(SunsetHour(Month, Day, WorldIndex)));
 		return S;
 	}
@@ -590,6 +597,13 @@ namespace SailCatalog
 		Out.Add({ ECreditKind::Notice, UnrealNotice() });
 		Out.Add({ ECreditKind::Paragraph, TEXT("CREDITS.md is missing from this build.") });
 		return Out;
+	}
+
+	bool IsOceanWorld(int32 Index)
+	{
+		// World() maps the Gulf passage (2) to Galveston's card; an unknown index falls back to the lake (not ocean).
+		for (const FWorld& W : Worlds()) if (W.Index == (Index == 2 ? 1 : Index)) return W.bOcean;
+		return false;
 	}
 
 	bool InSliceWorld(int32 Index)

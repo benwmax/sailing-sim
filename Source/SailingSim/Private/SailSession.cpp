@@ -45,6 +45,12 @@ const TArray<FSailPreset>& USailSessionSubsystem::Presets()
 		Add(TEXT("Glassy"), TEXT("Glassy morning"), TEXT("2 kn · clear, haze · 07:30"), 120.f, 2.f, 4.f, ESailSky::Clear, 7.5f, 8, 9, 79.f, false);
 		Add(TEXT("Norther"), TEXT("Blue norther"), TEXT("20 kn N · overcast · cold"), 0.f, 20.f, 28.f, ESailSky::Overcast, 11.f, 11, 22, 48.f, false);
 		Add(TEXT("SeaBreeze"), TEXT("Bay sea breeze"), TEXT("14 kn SE · fair · 15:00"), 140.f, 14.f, 18.f, ESailSky::Fair, 15.f, 6, 20, 88.f, true);
+		// docs/ocean-gale/ (Bean, Dec 4 2026: "let users turn this storm on on the ocean like they can other weather
+		// settings"): the prologue's gale (EWeatherPreset::Mistral, a 3.5 m sea and its squall line), open sea only. A Force 8
+		// gale is 34 to 40 kn: 35 gusting 45. From the south-southeast, onshore on the Texas coast and on Marseille's (a wind
+		// off the land shuts the ocean mask and the big sea never comes: docs/gulf-swell/).
+		Add(TEXT("OceanGale"), TEXT("Ocean gale"), TEXT("35 kn SSE · gusts 45 · big seas"), 160.f, 35.f, 45.f, ESailSky::Gale, 13.f, 11, 15, 64.f, false);
+		Out.Last().bOceanOnly = true;
 		// "Live from today": no station history is bundled, so it is today's date at the hour with a Texas climatological
 		// breeze for the month (the summary says so).
 		const FDateTime Now = FDateTime::Now();
@@ -115,14 +121,47 @@ int32 USailSessionSubsystem::WeatherPresetFor(ESailSky Sky)
 	case ESailSky::Fair: return 1;
 	case ESailSky::Storms: return 4;
 	case ESailSky::Rain: return 3;     // steady rain from the start (the storm's rain only comes with its front)
+	case ESailSky::Gale: return int32(ESailingWeather::Mistral);   // docs/ocean-gale/: the prologue's gale, held
 	default: return 2;
 	}
 }
 
 FString USailSessionSubsystem::SkyName(ESailSky Sky)
 {
-	static const TCHAR* Names[] = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Storms"), TEXT("Fog"), TEXT("Rain") };
+	static const TCHAR* Names[] = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Storms"), TEXT("Fog"), TEXT("Rain"), TEXT("Gale") };
 	return Names[FMath::Clamp(int32(Sky), 0, int32(UE_ARRAY_COUNT(Names)) - 1)];
+}
+
+bool USailSessionSubsystem::PresetAvailable(const FSailPreset& Preset, int32 World)
+{
+	if (Preset.bGalvestonOnly && World != 1) return false;
+	if (Preset.bOceanOnly && !SailCatalog::IsOceanWorld(World)) return false;
+	return true;
+}
+
+float USailSessionSubsystem::WindMaxKn(int32 World)
+{
+	return SailCatalog::IsOceanWorld(World) ? 40.f : 30.f;
+}
+
+float USailSessionSubsystem::GustMaxKn(int32 World)
+{
+	return SailCatalog::IsOceanWorld(World) ? 50.f : 40.f;
+}
+
+bool USailSessionSubsystem::FitConditionsToWorld(FSailConditions& Conditions, int32 World)
+{
+	bool bChanged = false;
+	if (Conditions.Sky == ESailSky::Gale && !SailCatalog::IsOceanWorld(World))
+	{
+		ApplyPreset(Conditions, Presets()[0]);
+		bChanged = true;
+	}
+	const float WindTop = WindMaxKn(World), GustTop = GustMaxKn(World);
+	if (Conditions.WindKn > WindTop) { Conditions.WindKn = WindTop; bChanged = true; }
+	if (Conditions.GustKn > GustTop) { Conditions.GustKn = GustTop; bChanged = true; }
+	if (Conditions.GustKn < Conditions.WindKn) { Conditions.GustKn = Conditions.WindKn; bChanged = true; }
+	return bChanged;
 }
 
 FString USailSessionSubsystem::ModeName(ESailMode Mode)
@@ -198,6 +237,8 @@ void USailSessionSubsystem::ResetForRun()
 void USailSessionSubsystem::StartSession(const FSailSessionConfig& Config, UObject* WorldContext)
 {
 	Active = Config;
+	// docs/ocean-gale/: never a gale on the lake (a session saved on the sea, then started on the lake).
+	FitConditionsToWorld(Active.Conditions, Active.Mode == ESailMode::Passage ? PassageWorld(Active.World) : Active.World);
 	Active.SavedAt = FDateTime::Now();
 	bHasActive = true;
 	bHasPending = false;
