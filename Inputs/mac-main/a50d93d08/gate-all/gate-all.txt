@@ -1,0 +1,56 @@
+[gate] the Mac lock is held by its owner (overnight main session 6e6e3d2b)
+[gate 0 s] build
+[gate 2 s] package
+[gate 89 s] bench every view on Low Medium High
+[gate 1058 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          Low       94.1   11.76   10.21  ok
+beam8          Medium    87.7   12.15    11.4  ok
+beam8          High      59.0   18.68   15.83  ok
+beat15         Low       90.6    12.3   11.03  ok
+beat15         Medium    80.9   13.78   12.72  ok
+beat15         High      51.3   22.33   18.66  ok
+storm          Low      102.0   10.42    9.71  ok
+storm          Medium    64.7   17.39   15.62  ok
+storm          High      47.2   24.33   19.38  ok
+marina         Low       92.2   12.02   10.56  ok
+marina         Medium    79.0   13.43   12.49  ok
+marina         High      52.3   20.18   18.21  ok
+coast-day      Low       92.7   11.65   10.33  ok
+coast-day      Medium    74.2   14.25   13.51  ok
+coast-day      High      52.1   20.11   18.23  ok
+coast-night    Low       82.5   14.02   11.46  ok
+coast-night    Medium    95.8   10.88   10.21  ok
+coast-night    High      57.1   18.14   16.32  ok
+gulf-sea       Low      115.2    9.57    8.57  ok
+gulf-sea       Medium   100.4   10.51    9.49  ok
+gulf-sea       High      68.4   15.61   13.21  ok
+helm-eye       Low       85.6   12.78   11.65  ok
+helm-eye       Medium    83.5    12.9   12.22  ok
+helm-eye       High      54.7   19.83   17.59  ok
+slip           Low       85.3    12.9   11.27  ok
+slip           Medium    68.2   15.78    14.6  ok
+slip           High      46.1   23.61   20.94  ok
+bridge         Low      111.4   10.54    8.23  ok
+bridge         Medium    92.5   11.47   10.71  ok
+bridge         High      59.1   18.04   15.75  ok
+crew           Low       96.2   11.28   10.19  ok
+crew           Medium    69.5   15.56    14.2  ok
+crew           High      46.2   23.46   21.29  ok
+marina-night   Low       84.6   13.85   12.03  ok
+marina-night   Medium    79.4    13.5   12.53  ok
+marina-night   High      55.0   19.11   17.32  ok
+far-coast      Low      108.1    10.3    8.96  ok
+far-coast      Medium    89.4   11.83   11.11  ok
+far-coast      High      64.1    16.5   14.54  ok
+far-coast-night Low      107.3   11.41     9.5  ok
+far-coast-night Medium   116.7    9.06     8.6  ok
+far-coast-night High      79.3   13.25   11.53  ok
+marseille-port Low       86.5   12.53   11.62  ok
+marseille-port Medium    71.9   15.27   13.58  ok
+marseille-port High      51.6   21.48   18.26  ok
+stream-run     Low      101.1   10.93    9.69  ok
+stream-run     Medium    78.7   13.57   12.71  ok
+stream-run     High      51.4   21.16   18.47  ok
+gate: pass
+[gate 1058 s] gate passed
