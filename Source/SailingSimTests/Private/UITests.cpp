@@ -99,6 +99,14 @@ bool FSailingUISessionFlowTest::RunTest(const FString&)
 	TestEqual(TEXT("Lake: boat"), S->BoatType, 0);
 	TestEqual(TEXT("Lake: overcast"), int32(S->WeatherPreset), int32(ESailingWeather::Overcast));
 	TestTrue(TEXT("Lake: easy"), S->Difficulty == ESailingDifficulty::Easy);
+	// docs/lagoon42-remodel-note.md: the Lagoon 42 is pulled from the game until she is rebuilt (Bean, Dec 4 2026). Only she
+	// is withdrawn, and a saved or carried-over session with her sails the J/22.
+	for (int32 T = 0; T < int32(Sailing::EBoatType::Count); ++T)
+		TestEqual(FString::Printf(TEXT("%hs: withdrawn only if the Lagoon"), Sailing::BoatTypeName(Sailing::EBoatType(T))), SailCatalog::IsWithdrawnBoat(T), T == int32(Sailing::EBoatType::Lagoon42));
+	FSailSessionConfig L = B;
+	L.Boat = int32(Sailing::EBoatType::Lagoon42);
+	USailSessionSubsystem::ApplyToSettings(L);
+	TestEqual(TEXT("A session with the withdrawn Lagoon sails the J/22"), S->BoatType, int32(Sailing::EBoatType::J22));
 	// The Sky row's Rain: steady rain from the start (the Rain preset), named for the loading screen.
 	B.Conditions.Sky = ESailSky::Rain;
 	USailSessionSubsystem::ApplyToSettings(B);
