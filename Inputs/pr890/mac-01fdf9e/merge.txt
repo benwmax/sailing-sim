@@ -1,0 +1,11 @@
+Updating b0ef20c34..01fdf9e7b
+Fast-forward
+ Source/SailingSim/Private/SailSession.cpp     |  5 ++-
+ Source/SailingSim/Private/SailboatPawn.cpp    |  4 +-
+ Source/SailingSim/Private/UI/SailCatalog.cpp  |  5 +++
+ Source/SailingSim/Private/UI/SailFrontEnd.cpp |  3 +-
+ Source/SailingSim/Public/UI/SailCatalog.h     |  7 ++++
+ Source/SailingSimTests/Private/UITests.cpp    |  8 ++++
+ docs/lagoon42-remodel-note.md                 | 57 +++++++++++++++++++++++++++
+ 7 files changed, 86 insertions(+), 3 deletions(-)
+ create mode 100644 docs/lagoon42-remodel-note.md

@@ -1,0 +1,17 @@
+Success  SailingSim.Career.Checkride
+Success  SailingSim.Career.Content
+Success  SailingSim.Career.DaySailorPlaythrough
+Success  SailingSim.Career.DrillFinish
+Success  SailingSim.Career.EasyMedal
+Success  SailingSim.Career.FreeSail
+Success  SailingSim.Career.Grading
+Success  SailingSim.Career.Jobs
+Success  SailingSim.Career.MedalLines
+Success  SailingSim.Career.MedalWords
+Success  SailingSim.Career.ReturnStartHeading
+Success  SailingSim.Career.SaveRoundTrip
+Success  SailingSim.Career.ScriptStepsGate
+Success  SailingSim.Career.TexasCoastUnlock
+Success  SailingSim.Career.Unlocks
+
+15 passed, 0 failed, 15 total
