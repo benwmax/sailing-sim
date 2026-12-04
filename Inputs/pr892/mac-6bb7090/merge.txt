@@ -1,0 +1,24 @@
+Auto-merging Source/SailingSim/Private/SailSession.cpp
+Auto-merging Source/SailingSim/Private/SailboatPawn.cpp
+Auto-merging Source/SailingSim/Private/UI/SailCatalog.cpp
+Auto-merging Source/SailingSim/Private/UI/SailFrontEnd.cpp
+Auto-merging Source/SailingSim/Public/UI/SailCatalog.h
+Auto-merging Source/SailingSimTests/Private/UITests.cpp
+Merge made by the 'ort' strategy.
+ Source/SailingSim/Private/SailSession.cpp         |  43 ++++-
+ Source/SailingSim/Private/SailboatPawn.cpp        |   2 +-
+ Source/SailingSim/Private/SailingGameMode.cpp     |  28 +++
+ Source/SailingSim/Private/UI/SailCatalog.cpp      |  16 +-
+ Source/SailingSim/Private/UI/SailFrontEnd.cpp     |  32 +++-
+ Source/SailingSim/Private/UI/SailHud.cpp          |   2 +-
+ Source/SailingSim/Public/SailSession.h            |  16 +-
+ Source/SailingSim/Public/SailingGameMode.h        |   7 +
+ Source/SailingSim/Public/SprayHaze.h              |  53 ++++++
+ Source/SailingSim/Public/UI/SailCatalog.h         |   5 +
+ Source/SailingSimTests/Private/OceanGaleTests.cpp | 206 ++++++++++++++++++++++
+ Source/SailingSimTests/Private/UITests.cpp        |   2 +-
+ docs/ocean-gale/README.md                         |  89 ++++++++++
+ 13 files changed, 487 insertions(+), 14 deletions(-)
+ create mode 100644 Source/SailingSim/Public/SprayHaze.h
+ create mode 100644 Source/SailingSimTests/Private/OceanGaleTests.cpp
+ create mode 100644 docs/ocean-gale/README.md

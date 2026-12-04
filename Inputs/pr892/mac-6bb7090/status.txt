@@ -1,0 +1,48 @@
+queued 20:47:05: after the #889 stills (P889BDONE; #888 gate takes the lock whenever its push comes); trimmed: one J/22 gale pair
+#892 6bb7090 on main 76112d6ec start 21:48:40
+  built, warnings 0
+  SailingSim.UI (exit 0): 61 passed, 0 failed, 61 total 21:49:35
+  SailingSim.Save (exit 0): 8 passed, 0 failed, 8 total 21:49:51
+  SailingSim.Career (exit 0): 15 passed, 0 failed, 15 total 21:50:07
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 21:50:30
+  SailingSim.Visual.SprayHaze (exit 0): 1 passed, 0 failed, 1 total 21:50:46
+  PhysicsQuick (exit 0): 45 passed, 0 failed, 45 total 21:56:46
+Success  SailingSim.Save.OceanGale
+Success  SailingSim.UI.OceanGale.Card
+Success  SailingSim.UI.OceanGale.Weather
+Success  SailingSim.UI.SessionFlow
+Success  SailingSim.Visual.SprayHaze
+  conditions-lake-100: ok
+  conditions-texas-100: ok
+  conditions-lake-130: ok
+  conditions-texas-130: ok
+  package exit 0 22:01:23
+  gale-j22-chase: 1 min ok, 4.5 min ok, 56.3 fps, p99 19.9 ms (record only)
+    log fatal/ensure lines: 1
+    274 s: STW mean 4.15 kn, SOG max 11.6 kn, |heel| max 73 deg, |pitch| max 24 deg, wave max 2.4 m, capsized 0% of the time (0 capsizes), SOG mean last 60 s 4.74 kn
+  gale-j22-chase-classichaze: 1 min ok, 4.5 min ok, 56.0 fps, p99 19.92 ms (record only)
+    log fatal/ensure lines: 1
+    274 s: STW mean 4.16 kn, SOG max 11.7 kn, |heel| max 73 deg, |pitch| max 24 deg, wave max 2.4 m, capsized 0% of the time (0 capsizes), SOG mean last 60 s 4.78 kn
+  lake-storm: ok
+  lake-storm-classichaze: ok
+  lake-storm vs lake-storm-classichaze: mean abs difference 1.21 of 255 (mean luminance 108.5, 108.7)
+  gale-j22-chase-1min vs gale-j22-chase-classichaze-1min: mean abs difference 5.60 of 255 (mean luminance 123.1, 124.6)
+  gale-j22-chase-4.5min vs gale-j22-chase-classichaze-4.5min: mean abs difference 7.83 of 255 (mean luminance 97.5, 96.9)
+  gate --scope water --no-tests start 22:11:28
+  gate water exit 0 22:17:05
+[gate] the Mac lock is held by its owner (ocean gale 892 session 6e6e3d2b)
+[gate] gate-1204-1611: origin/main + claude/project-thread-tddfil
+[gate 0 s] build
+[gate 50 s] package
+[gate 140 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 336 s] bench done
+[gate 336 s] gate passed
+    beam8      High      55.6 fps  p99 20.77 ms  gpu 16.82 ms  render 100%
+    beat15     High      50.9 fps  p99 22.15 ms  gpu 18.73 ms  render 100%
+    storm      High      47.3 fps  p99 24.49 ms  gpu 20.2 ms  render 100%
+    marina     High      54.1 fps  p99 19.38 ms  gpu 17.19 ms  render 100%
+    coast-day  High      51.6 fps  p99 20.14 ms  gpu 18.36 ms  render 100%
+    gulf-sea   High      68.7 fps  p99 15.3 ms  gpu 13.55 ms  render 100%
+    helm-eye   High      55.1 fps  p99 19.46 ms  gpu 17.28 ms  render 100%
+    bridge     High      59.1 fps  p99 17.82 ms  gpu 15.86 ms  render 100%
+    storm      Medium    64.6 fps  p99 17.34 ms  gpu 15.28 ms  render 67%

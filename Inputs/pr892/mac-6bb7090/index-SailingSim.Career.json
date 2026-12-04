@@ -1,0 +1,305 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "3A28200623445E6503EC988A54D184FE",
+			"instanceName": "Bens-MacBook-Pro.local-34962",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.04-21.50.07",
+	"succeeded": 15,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.15858334302902222,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "Checkride",
+			"fullTestPath": "SailingSim.Career.Checkride",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0078646652400493622,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Earn silver or better in 6 more lessons",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-21.50.07"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Club Racer: Earn silver or better in 4 more lessons",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-21.50.07"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Content",
+			"fullTestPath": "SailingSim.Career.Content",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0082390420138835907,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Broken file: t: unknown boat Dragon; t.a: quiz Nope has no quiz in Content/Learning; t.a: gold asks less than silver; t unlocks: unknown tier nowhere",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-21.50.07"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DaySailorPlaythrough",
+			"fullTestPath": "SailingSim.Career.DaySailorPlaythrough",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.043880704790353775,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Heave to: Gold in 27 s",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.04-21.50.07"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DrillFinish",
+			"fullTestPath": "SailingSim.Career.DrillFinish",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0083144158124923706,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EasyMedal",
+			"fullTestPath": "SailingSim.Career.EasyMedal",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0083577893674373627,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FreeSail",
+			"fullTestPath": "SailingSim.Career.FreeSail",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0083201676607131958,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Grading",
+			"fullTestPath": "SailingSim.Career.Grading",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0084434971213340759,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Jobs",
+			"fullTestPath": "SailingSim.Career.Jobs",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0083556696772575378,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MedalLines",
+			"fullTestPath": "SailingSim.Career.MedalLines",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0082897059619426727,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MedalWords",
+			"fullTestPath": "SailingSim.Career.MedalWords",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0081160850822925568,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReturnStartHeading",
+			"fullTestPath": "SailingSim.Career.ReturnStartHeading",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.008336331695318222,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SaveRoundTrip",
+			"fullTestPath": "SailingSim.Career.SaveRoundTrip",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0080084577202796936,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ScriptStepsGate",
+			"fullTestPath": "SailingSim.Career.ScriptStepsGate",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0077401250600814819,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TexasCoastUnlock",
+			"fullTestPath": "SailingSim.Career.TexasCoastUnlock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.008129999041557312,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Unlocks",
+			"fullTestPath": "SailingSim.Career.Unlocks",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"3A28200623445E6503EC988A54D184FE"
+			],
+			"duration": 0.0081866681575775146,
+			"dateTime": "2026.12.04-21.50.07",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

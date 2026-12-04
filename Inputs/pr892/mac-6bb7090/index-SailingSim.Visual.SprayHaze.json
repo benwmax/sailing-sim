@@ -1,0 +1,44 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "Bens-MacBook-Pro.local",
+			"instance": "5E3FC4D67D459E164643F3890A2F716D",
+			"instanceName": "Bens-MacBook-Pro.local-35257",
+			"platform": "MacEditor",
+			"oSVersion": "macOS 27.2.1 26B131",
+			"model": "Default",
+			"gPU": "Apple M5 Pro",
+			"cPUModel": "Apple M5 Pro",
+			"rAMInGB": 48,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.04-21.50.46",
+	"succeeded": 1,
+	"succeededWithWarnings": 0,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.0079879164695739746,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "SprayHaze",
+			"fullTestPath": "SailingSim.Visual.SprayHaze",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"5E3FC4D67D459E164643F3890A2F716D"
+			],
+			"duration": 0.0079879164695739746,
+			"dateTime": "2026.12.04-21.50.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

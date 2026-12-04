@@ -1,0 +1,24 @@
+[gate] the Mac lock is held by its owner (ocean gale 892 session 6e6e3d2b)
+Auto-merging Source/SailingSim/Private/SailSession.cpp
+Auto-merging Source/SailingSim/Private/SailboatPawn.cpp
+Auto-merging Source/SailingSim/Private/UI/SailCatalog.cpp
+Auto-merging Source/SailingSim/Private/UI/SailFrontEnd.cpp
+Auto-merging Source/SailingSim/Public/UI/SailCatalog.h
+Auto-merging Source/SailingSimTests/Private/UITests.cpp
+[gate] gate-1204-1611: origin/main + claude/project-thread-tddfil
+[gate 0 s] build
+[gate 50 s] package
+[gate 140 s] bench beam8,beat15,storm,marina,gulf-sea,bridge,helm-eye,coast-day on High, storm on Medium
+[gate 336 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      55.6   20.77   16.65  ok
+beat15         High      50.9   22.15   18.83  ok
+storm          High      47.3   24.49   21.12  ok
+marina         High      54.1   19.38   17.31  ok
+coast-day      High      51.6   20.14   18.54  ok
+gulf-sea       High      68.7    15.3    13.5  ok
+helm-eye       High      55.1   19.46   17.46  ok
+bridge         High      59.1   17.82   15.84  ok
+storm          Medium    64.6   17.34   15.71  ok
+gate: pass
+[gate 336 s] gate passed
