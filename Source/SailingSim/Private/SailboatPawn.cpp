@@ -1418,7 +1418,14 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		}
 		// Close-hauled from the start, tack after 9 s and every 12 s after that; the camera drifts around the boat.
 		const double T = Boat.GetState().Time;
-		if (bDemoTacks)
+		if (bDemoTacks && Boat.GetConfig().HasSquareRig())
+		{
+			// A square-rigger lies no closer than about six points (67.5 deg) and can't come about every 12 s: the frigate's
+			// demo soak (Dec 3 2026) held her at TWA 50 tacking, 1.4 kn and under 1 kn a third of the time. She stays on
+			// her first tack at 70 deg; the shoal guard still bears her away from the shore.
+			DemoBaseTwa = 70.0 * DemoFirstSign;
+		}
+		else if (bDemoTacks)
 		{
 			const int32 Leg = T < 9.0 ? 0 : 1 + int32((T - 9.0) / 12.0);
 			DemoBaseTwa = 45.0 * DemoFirstSign * (Leg % 2 == 0 ? 1.0 : -1.0);
