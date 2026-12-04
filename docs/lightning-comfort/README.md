@@ -43,5 +43,14 @@ and other measured runs ignore the player's setting.
   flash's rises: at most 3 in any second, 1 reduced; the classic flicker counts 15-20, so the check would catch it.
 - `SailingSim.Save.RoundTrip` holds the new save field.
 
-Stills wanted (Mac and PC, storm High, `-SailingFlashHold`): main, this branch, this branch with
-`-SailingReduceFlashes=1`, and this branch with `-SailingClassicLightning` (should match main). Then the storm gate.
+Diagnosis args: `-SailingFlashHold=<level>` holds the flash at a level (0..1); `-SailingFlashParts=<mask>` keeps only
+part of it (1 the flash light, 2 the cloud's glow, 4 the bolt and its light); `-SailingDebugFlash` logs every strike as
+"flash" or "held back (comfort gap)", for counting flashes a second over a storm run.
+
+## PC first pass (Dec 4, tree 2c3700d4 + main b0ef20c34)
+
+The held-flash stills of main, #887 and #891 were the same white-out (mean luma 234.7 / 235.6 / 235.6). A held frame
+can't show the rate or the length of a flash, but it also shows the fog's scattering of the flash light was not what
+whites the frame out (it is off in #887 and the frame did not change). Next: held stills by part (`-SailingFlashParts=1`,
+`=2`, `=4`) and by level (`-SailingFlashHold=0.33`, `=0.5`), to find which part and what level whites it out, and a
+`-SailingDebugFlash` storm run for the rate.
