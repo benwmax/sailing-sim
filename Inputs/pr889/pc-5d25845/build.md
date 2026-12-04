@@ -28,3 +28,14 @@ These use the bench screenshot with `-SailingNoHud`, and the chase camera placed
   - At the bow (lower left of the hull) neither take shows a crash or spray sheet at this moment.
 
 **A re-shoot with the camera ahead** (yaw near 0 ± 40, 6-8 m) would show the bow crash itself. Say the word and I'll queue it. The Hobie and speed stills were dropped in the trimmed schedule.
+
+## Re-shoot with the camera ahead (Dec 4, 13:40-13:45 local)
+
+The setup is the same, re-shot on the same package with `-SailingCamPitch=-6 -SailingCamDist=7` at yaw 0, 40 and 320 (`pair-j22-ahead-yaw*.webp`; #889 top, classic bottom).
+
+**These still don't look at the bow.** Yaw 0 is from astern and above the cockpit, looking forward along her. Yaw 40 and 320 are from her quarters. So the chase camera's yaw turns about a point behind her: no setting of it puts the camera ahead of the stem.
+- **yaw 0:** the cockpit and crew from behind, the bow out of frame. The two takes look the same.
+- **yaw 40:** from the port quarter. A little white water at the bow (lower left of the hull) in both takes, a touch more in #889.
+- **yaw 320:** from the starboard quarter. A small splash at the stem (right edge) in both, about the same.
+
+**A bow view needs a camera placed ahead of her:** `-SailingPhoto=<s> -SailingPhotoCam="<fwd m>,<right m>,<up m>,<yaw>,<pitch>"` (photo mode, e.g. `"8,-3,1.5,180,-5"`), or `-SailingCamWorld` with capture. I can do that if wanted.
