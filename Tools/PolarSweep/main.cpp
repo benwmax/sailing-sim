@@ -266,6 +266,17 @@ int main(int Argc, char** Argv)
 		}
 		return 0;
 	}
+	if (Argc > 1 && std::strcmp(Argv[1], "--scenarios") == 0 && Type == EBoatType::Lagoon42)
+	{
+		// The Lagoon 42 (docs/lagoon42-13): her own tacks on the wheel (the J/22's scenarios below are the J/22's).
+		for (const double Tws : { 6.0, 10.0, 16.0, 25.0 })
+		{
+			const FTackResult T = RunTack(Config, Tws, 0);
+			std::printf("tack %2.0f kn: %s in %.1f s, speed %.2f -> min %.2f -> %.2f after 10 s\n", Tws, T.bCompleted ? "done" : "NOT DONE",
+				T.TackSeconds, T.SpeedBeforeKnots, T.MinSpeedKnots, T.SpeedAfter10sKnots);
+		}
+		return 0;
+	}
 	if (Argc > 1 && std::strcmp(Argv[1], "--scenarios") == 0)
 	{
 		for (double Tws : { 6.0, 10.0, 15.0 })
