@@ -1,0 +1,1 @@
+Packaged/Windows-a50d93d0/SailingSim.exe -SailingBench=3600 -SailingBenchTrace -windowed -ResX=3840 -ResY=2160 -ForceRes -SailingQuality=Ultra -SailingScreenPct=100 -SailingWorld=1 "-SailingStartAt=-20900,23500,120" -SailingDemo -SailingHour=15 -SailingShowCrew=0 -SailingShot=soak1h-galveston
