@@ -83,18 +83,8 @@ bool FSailingOceanGaleCardTest::RunTest(const FString&)
 		USailSessionSubsystem::ApplyPreset(Lake, USailSessionSubsystem::Presets()[1]);
 		TestFalse(TEXT("The July storm on the lake: unchanged"), USailSessionSubsystem::FitConditionsToWorld(Lake, 0));
 	}
-	// A session started on the sea runs the mistral's weather.
-	{
-		FSailSessionConfig S = USailSessionSubsystem::MakeDefault();
-		S.World = 4;
-		USailSessionSubsystem::ApplyPreset(S.Conditions, *Card);
-		USailingSettings* Settings = USailingSettings::Get();
-		const ESailingWeather Was = Settings->WeatherPreset;
-		const int32 WasWorld = Settings->World, WasSpot = Settings->LaunchSpot, WasBoat = Settings->BoatType;
-		USailSessionSubsystem::ApplyToSettings(S);
-		TestTrue(TEXT("Texas coast: the mistral's gale"), Settings->WeatherPreset == ESailingWeather::Mistral);
-		Settings->WeatherPreset = Was; Settings->World = WasWorld; Settings->LaunchSpot = WasSpot; Settings->BoatType = WasBoat;
-	}
+	// A session on the card runs the mistral's weather (ApplyToSettings writes WeatherPresetFor(sky); not called here, it saves).
+	TestEqual(TEXT("The card's sky runs the mistral"), USailSessionSubsystem::WeatherPresetFor(Card->Values.Sky), int32(ESailingWeather::Mistral));
 
 	// "What to expect" says plainly what it does to a small boat, and what to do first.
 	const FString Expect = SailCatalog::Expect(Card->Values.WindKn, Card->Values.GustKn, int32(ESailSky::Gale), 13.f, 11, 15, 0, 4);

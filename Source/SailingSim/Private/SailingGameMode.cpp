@@ -191,6 +191,7 @@ void ASailingGameMode::InitGame(const FString& MapName, const FString& Options, 
 		}
 		SessionDate = FDateTime(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12), FMath::Clamp(C.Day, 1, FDateTime::DaysInMonth(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12))));
 		bSessionDate = true;
+		bOceanGale = C.Sky == ESailSky::Gale;
 		if (!Lake.IsCoast() && FMath::Abs(C.LakeLevelFt) > 0.01f)
 		{
 			Lake.Terrain.SetLevelBelowPool(-C.LakeLevelFt * 0.3048);   // above the pool raises the water: the shore drops by as much
@@ -628,6 +629,7 @@ void ASailingGameMode::PreviewConditions(const FSailConditions& C)
 		R.SessionDate = SessionDate;
 		R.bSessionDate = bSessionDate;
 		R.bWindArgsRead = bWindArgsRead;
+		R.bOceanGale = bOceanGale;
 		R.WeatherStartTime = WeatherStartTime;
 		const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this);
 		R.bSessionConditions = Session && Session->bHasActive;
@@ -670,8 +672,15 @@ void ASailingGameMode::EndPreview(bool bKeep)
 	SessionDate = R.SessionDate;
 	bSessionDate = R.bSessionDate;
 	bWindArgsRead = R.bWindArgsRead;
+	bOceanGale = R.bOceanGale;
 	// #623 follow-up: put back, the weather keeps its clock (the front where it was), not a timeline started over.
 	ApplyWeatherSettings(R.WeatherStartTime);
+}
+
+FString ASailingGameMode::GetWeatherDisplayName() const
+{
+	if (bOceanGale && !bScene && Weather.GetPreset() == EWeatherPreset::Mistral) return USailSessionSubsystem::SkyName(ESailSky::Gale);
+	return FString(UTF8_TO_TCHAR(WeatherPresetName(Weather.GetPreset())));
 }
 
 void ASailingGameMode::ApplyConditionsLocal(const FSailConditions& C, TOptional<double> KeepWeatherStartTime)
@@ -686,6 +695,7 @@ void ASailingGameMode::ApplyConditionsLocal(const FSailConditions& C, TOptional<
 	WindFromOverride = C.RealDay.IsEmpty() ? C.WindFromDeg : NAN;
 	GustOverride = C.RealDay.IsEmpty() ? FMath::Clamp(C.GustKn / FMath::Max(C.WindKn, 1.f) - 1.f, 0.f, 1.f) : NAN;
 	bGustLabel = C.RealDay.IsEmpty();
+	bOceanGale = C.Sky == ESailSky::Gale;
 	SessionDate = FDateTime(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12), 1) + FTimespan::FromDays(FMath::Max(C.Day, 1) - 1);
 	bSessionDate = true;
 	bWindArgsRead = true;   // the session's values stand
@@ -763,11 +773,12 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 		Weather.ClearCues();
 		SceneWeatherSerial = -1;
 	}
-	// docs/ocean-gale/: the Ocean gale card sails the mistral's gale outside the prologue. Its sea comes with the wind the
-	// card chose (the mistral's own is from 320 deg: off the land on the Texas coast, where the ocean mask shuts the big sea
-	// out), and the gale holds: the squall line comes through about four minutes in, then the deck stays (the uncued
-	// timeline cleared at 5.5 minutes and eased the wind 12%). -SailingClassicOceanGale keeps the uncued timeline.
-	else if (EWeatherPreset(Settings->WeatherPreset) == EWeatherPreset::Mistral && !ClassicOceanGaleArg.Get())
+	// docs/ocean-gale/: the Ocean gale card (bOceanGale: the conditions' sky is Gale) sails the mistral's gale outside the
+	// prologue. Its sea comes with the wind the card chose (the mistral's own is from 320 deg: off the land on the Texas
+	// coast, where the ocean mask shuts the big sea out), and the gale holds: the squall line comes through about four
+	// minutes in, then the deck stays (the uncued timeline cleared at 5.5 minutes and eased the wind 12%).
+	// -SailingClassicOceanGale keeps the uncued timeline. -SailingWeather=Mistral runs are unchanged.
+	else if (bOceanGale && EWeatherPreset(Settings->WeatherPreset) == EWeatherPreset::Mistral && !ClassicOceanGaleArg.Get())
 	{
 		if (!FMath::IsNaN(WindFromOverride)) Weather.SetPrevailingFrom(WindFromOverride);
 		Weather.CueClearing(1.0e18);   // never (FWeatherSystem's own "never")

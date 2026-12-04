@@ -429,7 +429,7 @@ namespace SailCatalog
 		// what it will do to a small boat, and what to do about it before leaving.
 		if (Sky == int32(ESailSky::Gale))
 			S += TEXT("A gale at sea: waves of 3 to 4 m (10 to 13 ft), flying spray, rain, and a squall line about four minutes in. ")
-				TEXT("Small boats will capsize and keelboats will be knocked over: reef (make the sail smaller) before you go out. ");
+				TEXT("Small boats can capsize and keelboats can be knocked flat: reef (make the sail smaller) before you go out. ");
 		S += FString::Printf(TEXT("Sunset %s."), *ClockText(SunsetHour(Month, Day, WorldIndex)));
 		return S;
 	}

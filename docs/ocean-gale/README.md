@@ -30,13 +30,16 @@ light rain from a low deck and a squall line), through a new sky, `ESailSky::Gal
   eases 12%, the deck breaks, visibility opens to 25 km). Outside the prologue (`!bScene`) the game mode cues the clearing
   for never (`CueClearing(1e18)`): the squall line still comes through, then the gale stays as the player chose it.
 - **What to expect** says: "A gale at sea: waves of 3 to 4 m (10 to 13 ft), flying spray, rain, and a squall line about
-  four minutes in. Small boats will capsize and keelboats will be knocked over: reef (make the sail smaller) before you
+  four minutes in. Small boats can capsize and keelboats can be knocked flat: reef (make the sail smaller) before you
   go out." The loading screen uses the grey look.
 - **Saves.** `Gale` is the last value of `ESailSky` and the save file writes skies by name (`"sky": "Gale"`), so older
   saves load unchanged and a gale save loads back to the gale. (An older build reading a gale save falls back to Fair.)
 
-`-SailingClassicOceanGale` keeps the uncued mistral (its own direction for the sea, clearing at 5.5 minutes) for a
-session started on the card, for comparisons. The prologue is unchanged (it cues its own weather).
+The game mode knows the card by the applied conditions' sky (`bOceanGale`, set from a session and from in-game Apply and
+previews, put back with a preview). Only then does the mistral hold and take the card's direction for its sea; the HUD
+and the logbook call it "Gale", not "Mistral" (`GetWeatherDisplayName`). `-SailingClassicOceanGale` keeps the uncued mistral
+(its own direction for the sea, clearing at 5.5 minutes) for comparisons. The prologue and `-SailingWeather=Mistral` runs
+are unchanged.
 
 ## A2. Spray haze (plan item O3)
 
