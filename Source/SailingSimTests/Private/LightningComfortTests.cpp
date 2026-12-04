@@ -17,6 +17,8 @@ namespace
 		TArray<float> Onsets;     // seconds at which the level started rising
 		float MaxLevel = 0.f;
 		float MaxRisePerFrame = 0.f;
+		TArray<float> RainOnsets;  // rises of the rain's glow (RainGlow at a dark storm's ambient)
+		float MaxRainAdd = 0.f;    // the most the flash added to the rain's brightest channel
 	};
 
 	/** Strikes every Spacing seconds for Seconds, stepped at Fps, the way UpdateLightning lights them. */
@@ -25,8 +27,8 @@ namespace
 		FFlashRun Out;
 		const float Dt = 1.f / Fps;
 		double Clock = 0.0, FlashStart = -1.0, NextStrike = 0.0;
-		float Peak = 0.f, Classic = 0.f, Prev = 0.f;
-		bool bRising = false;
+		float Peak = 0.f, Classic = 0.f, Prev = 0.f, PrevRain = 0.f;
+		bool bRising = false, bRainRising = false;
 		for (int32 Frame = 0; Frame < int32(Seconds * Fps); ++Frame)
 		{
 			Clock += Dt;
@@ -52,6 +54,13 @@ namespace
 			{
 				Level = SailingLightning::Level(Peak, float(Clock - FlashStart), bReduce);
 			}
+			// The rain at a dark storm's ambient (where its flash share shows most against its own glow).
+			const float RainBase = SailingLightning::RainGlow(0.02f, 0.f).B;
+			const float Rain = SailingLightning::RainGlow(0.02f, bClassic ? Classic : Level).B;
+			if (Rain > PrevRain + 1e-4f && !bRainRising) Out.RainOnsets.Add(float(Clock));
+			bRainRising = Rain > PrevRain + 1e-4f;
+			PrevRain = Rain;
+			Out.MaxRainAdd = FMath::Max(Out.MaxRainAdd, Rain - RainBase);
 			const bool bUp = Level > Prev + 1e-4f;
 			if (bUp && !bRising) Out.Onsets.Add(float(Clock));
 			bRising = bUp;
@@ -94,6 +103,14 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 		{
 			TestTrue(FString::Printf(TEXT("%.0f fps: the classic flicker is caught (%d a second)"), Fps, MostPerSecond(Classic.Onsets)), MostPerSecond(Classic.Onsets) > 3);
 		}
+		// Rain takes the light: its glow pulses with the flash, never on its own, and never past its gain cap.
+		TestTrue(FString::Printf(TEXT("%.0f fps: rain glow, at most 3 rises a second (%d)"), Fps, MostPerSecond(Full.RainOnsets)), MostPerSecond(Full.RainOnsets) <= 3);
+		TestTrue(FString::Printf(TEXT("%.0f fps: rain glow reduced, at most 1 a second (%d)"), Fps, MostPerSecond(Reduced.RainOnsets)), MostPerSecond(Reduced.RainOnsets) <= 1);
+		TestTrue(TEXT("Rain glow rises only with the flash"), Full.RainOnsets.Num() <= Full.Onsets.Num() + 1 && Reduced.RainOnsets.Num() <= Reduced.Onsets.Num() + 1);
+		const float RainCap = SailingLightning::RainFlashGain * SailingLightning::RainBaseColor.B * SailingLightning::RainFlashTint.B + 1e-4f;
+		TestTrue(FString::Printf(TEXT("Rain flash add within its cap (%.3f)"), Full.MaxRainAdd), Full.MaxRainAdd <= RainCap);
+		TestTrue(FString::Printf(TEXT("Reduced rain flash add a third of the cap (%.3f)"), Reduced.MaxRainAdd),
+			Reduced.MaxRainAdd <= RainCap * SailingLightning::ReducedPeak + 1e-4f);
 		TestTrue(TEXT("Reduced peak at most a third"), Reduced.MaxLevel <= SailingLightning::ReducedPeak + 1e-4f);
 		// Reduced rises over 0.15 s: no frame jumps more than its share of the peak (plus one frame of slack at 30 fps).
 		TestTrue(FString::Printf(TEXT("%.0f fps: reduced rise is gradual (%.3f per frame)"), Fps, Reduced.MaxRisePerFrame),
@@ -124,6 +141,15 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The bolt shows once"), Shows, 1);
 	TestEqual(TEXT("No fog glow from the flash"), SailingLightning::FlashFogScattering, 0.f);
 	TestTrue(TEXT("The cloud's glow is held well under the white-out (PC sweep: 0.2 already washed out)"), SailingLightning::CloudGlowShare <= 0.1f);
+
+	// Rain takes the light: today's grey from a storm deck's daylight up, dimmer below, a trace at night.
+	const FLinearColor Day = SailingLightning::RainGlow(1.f, 0.f), Storm = SailingLightning::RainGlow(SailingLightning::RainRefAmbient, 0.f);
+	const FLinearColor Dusk = SailingLightning::RainGlow(0.03f, 0.f), Night = SailingLightning::RainGlow(0.f, 0.f);
+	TestEqual(TEXT("Rain: clear day = M_Rain's grey"), Day.G, SailingLightning::RainBaseColor.G, 1e-5f);
+	TestEqual(TEXT("Rain: storm daylight = M_Rain's grey"), Storm.G, SailingLightning::RainBaseColor.G, 1e-5f);
+	TestTrue(TEXT("Rain: dimmer at dusk"), Dusk.G < Storm.G * 0.5f);
+	TestEqual(TEXT("Rain: a trace at night"), Night.G, SailingLightning::RainBaseColor.G * SailingLightning::RainAmbientFloor, 1e-5f);
+	TestTrue(TEXT("Rain: a flash adds a cool glint"), SailingLightning::RainGlow(0.f, 1.f).B > SailingLightning::RainGlow(0.f, 1.f).R);
 	TestEqual(TEXT("Reduced: the bolt has no light of its own (it can't fade)"), SailingLightning::ReducedBoltLight, 0.f);
 	return true;
 }

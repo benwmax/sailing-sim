@@ -579,6 +579,17 @@ void ASailingEnvironment::Tick(float DeltaSeconds)
 			FMath::Max(NightAmount, FMath::Clamp(float(W.CloudDarkness) * 1.4f - 0.6f, 0.f, 0.6f)));
 	}
 	UpdateLightning(SimDt, CamPos);
+	UpdateRainLight();
+}
+
+void ASailingEnvironment::UpdateRainLight()
+{
+	// Rain takes the light (LightningComfort.h RainGlow, docs/lightning-comfort/rain-light.md): after UpdateLightning, so
+	// it reads this frame's limited flash. -SailingClassicRainLight keeps M_Rain's fixed grey, for stills compared.
+	if (!RainMaterial) return;
+	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicRainLight"));
+	const FLinearColor Glow = ClassicArg.Get() ? SailingLightning::RainBaseColor : SailingLightning::RainGlow(SceneAmbient, Flash);
+	RainMaterial->SetVectorParameterValue(TEXT("RainColor"), Glow);
 }
 
 namespace
@@ -999,7 +1010,8 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		// docs/overcast-brightness/: under a closed deck, a quarter. Lit from the glowing deck at full strength the ground
 		// read about half the deck's brightness (a lawn's albedo is a fifth): grass, trees and water as bright as an overcast
 		// that photos show near white over them. Measured against the G5 overcast shore (deck to trees about 9:1 there).
-		SkyLightActor->GetLightComponent()->SetIntensity(SkyIntensity * FMath::Lerp(1.f, kDeckSkyLight, ClosedDeck(W)) * (1.f - 0.6f * float(W.CloudDarkness)) * FMath::Lerp(1.f, 0.08f, Night));
+		SceneAmbient = FMath::Lerp(1.f, kDeckSkyLight, ClosedDeck(W)) * (1.f - 0.6f * float(W.CloudDarkness)) * FMath::Lerp(1.f, 0.08f, Night);
+		SkyLightActor->GetLightComponent()->SetIntensity(SkyIntensity * SceneAmbient);
 		SkyLightActor->GetLightComponent()->SetLightColor(FMath::Lerp(FLinearColor::White, FLinearColor(0.55f, 0.65f, 1.f), Night));
 	}
 }

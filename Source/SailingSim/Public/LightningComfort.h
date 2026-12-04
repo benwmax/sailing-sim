@@ -72,6 +72,34 @@ namespace SailingLightning
 		return 0.6f + 0.4f * FMath::Abs(FMath::Sin(WorldSeconds * 47.f));   // as main had it (float world seconds)
 	}
 
+	/**
+	 * Rain takes the light (docs/lightning-comfort/rain-light.md): M_Rain is unlit, its glow the vector RainColor, which
+	 * nothing set, so the streaks were the same grey in any light and glowed against a dark sky at dusk and at night.
+	 * Its glow now follows the scene's ambient (the sky light's share of a clear day, SceneAmbient), held to today's grey
+	 * from a storm deck's daylight up (the look it was tuned in) and dimming below it, plus a cool share of the flash.
+	 * The flash share is the comfort-limited Flash itself times a fixed gain: no pulse of its own, the reduced curve when
+	 * flashes are reduced, and never more than RainFlashGain of the base grey's brightest channel.
+	 */
+	inline const FLinearColor RainBaseColor(0.55f, 0.58f, 0.62f, 1.f);   // M_Rain's RainColor default (make_materials.py)
+	inline const FLinearColor RainFlashTint(0.78f, 0.84f, 1.f, 0.f);
+	/** The scene's ambient under a storm deck in daylight (kDeckSkyLight 0.25 x the darkness' 1 - 0.6 x 0.85): the rain keeps
+	 *  its grey from here up and dims below it. */
+	inline constexpr float RainRefAmbient = 0.12f;
+	/** The dimmest the rain's own glow goes (a moonless night): a trace, so a gust of rain still reads in a flash. */
+	inline constexpr float RainAmbientFloor = 0.08f;
+	/** The flash adds at most this share of the base grey's brightest channel (a near strike makes the rain glint, it
+	 *  doesn't turn the frame white). */
+	inline constexpr float RainFlashGain = 0.6f;
+
+	/** The rain's RainColor for the scene's ambient (0..1 of a clear day) and the flash's current level (0..1, limited). */
+	inline FLinearColor RainGlow(float SceneAmbient, float FlashLevel)
+	{
+		const float Light = FMath::Clamp(SceneAmbient / RainRefAmbient, RainAmbientFloor, 1.f);
+		const float F = FMath::Clamp(FlashLevel, 0.f, 1.f) * RainFlashGain * RainBaseColor.B;
+		return FLinearColor(RainBaseColor.R * Light + RainFlashTint.R * F, RainBaseColor.G * Light + RainFlashTint.G * F,
+			RainBaseColor.B * Light + RainFlashTint.B * F, 1.f);
+	}
+
 	/** The bolt is drawn at BoltAge (s since the strike): once, for BoltSeconds; the classic look blinks three times. */
 	inline bool BoltVisible(float BoltAge, bool bClassic)
 	{
