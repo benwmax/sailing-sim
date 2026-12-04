@@ -1,0 +1,8 @@
+queued 13:58:03
+1) #856 1868518b on main a50d93d08 start 13:58:03
+  built, warnings 2
+  SailingSim.Fleet (exit 0): 19 passed, 0 failed, 19 total 14:05:47
+pq2 (steps 2 and 3) queued 14:38:46: after #885 (P885DONE)
+  SailingSim.Physics (exit 0): 102 passed, 0 failed, 102 total 14:43:16
+  SailingSim.Visual (exit 0): 138 passed, 0 failed, 138 total 14:48:08
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 14:48:33

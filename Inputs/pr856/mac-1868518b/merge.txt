@@ -1,0 +1,20 @@
+Updating a50d93d08..1868518bb
+Fast-forward
+ Content/Boats/Lagoon42/SM_Lagoon42_Boom.uasset     |   4 +-
+ Content/Boats/Lagoon42/SM_Lagoon42_Hull.uasset     |   4 +-
+ Content/Boats/Lagoon42/SM_Lagoon42_Mast.uasset     |   4 +-
+ Content/Boats/Lagoon42/SM_Lagoon42_Rudder.uasset   |   4 +-
+ Source/SailingPhysics/Private/BoatModel.cpp        |  12 +
+ Source/SailingPhysics/Private/Fleet.cpp            | 130 ++++++---
+ Source/SailingPhysics/Private/Lagoon42HullData.inl | 113 ++++++++
+ Source/SailingPhysics/Public/BoatModel.h           |   3 +
+ Source/SailingSimTests/Private/L42PhysicsTests.cpp | 186 +++++++++++++
+ Tools/PolarSweep/main.cpp                          |  11 +
+ Tools/blender/build_fleet.py                       |  21 +-
+ Tools/shipkit/lagoon42/physics_inl_lagoon42.py     | 307 +++++++++++++++++++++
+ docs/lagoon42-13/README.md                         | 129 +++++++++
+ 13 files changed, 881 insertions(+), 47 deletions(-)
+ create mode 100644 Source/SailingPhysics/Private/Lagoon42HullData.inl
+ create mode 100644 Source/SailingSimTests/Private/L42PhysicsTests.cpp
+ create mode 100644 Tools/shipkit/lagoon42/physics_inl_lagoon42.py
+ create mode 100644 docs/lagoon42-13/README.md
