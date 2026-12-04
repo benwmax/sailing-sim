@@ -303,6 +303,10 @@ void ASailboatPawn::SetBoat(int32 Type)
 	{
 		Config.CrewMass = CrewKg; // reference captures: the crew weight aboard the boat in the clip
 	}
+	// docs/speed-damping/: -SailingNoSpeedDamping sails every boat without the speed term in her heave and pitch damping
+	// (before and after compares of her motion in waves).
+	static SailingArgs::FCachedFlag NoSpeedDampingArg(TEXT("SailingNoSpeedDamping"));
+	if (NoSpeedDampingArg.Get()) Config.HeaveDampingSpeedCoef = 0.0;
 	Boat = FBoatModel(Config);
 	Boat.GetMutableState().Time = Time; // the weather clock runs on
 	if (const ASailingGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr)

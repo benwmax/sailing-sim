@@ -772,11 +772,35 @@ namespace Sailing
 		ColumnWater.resize(Columns.size());
 		double SlopeSurge = 0.0, CalmDrag = 0.0, WaveDrag = 0.0, WaveFoilSurge = 0.0; // telemetry (docs/wave-physics/, docs/foil-inertia/)
 		double RudderWet = -1.0; // telemetry: the most immersed rudder's wet share (docs/ilca-tiller/)
+		// docs/speed-damping/: with way on, the bottom's lift damps her heave and pitch: her motion along her bottom's normal.
+		// Not her roll (the keel's lift and the calibrated roll damping carry that, and the heel tables and broaches were
+		// tuned on them), and not her yaw: turning while heeled moves her bow up or down in the world, but along her
+		// bottom, not through it (counted, it slowed the maxi's gale tacks). It damps her against the water's own heave
+		// and pitch along her (FlowMeanV, FlowSlope: a line fitted to the water's vertical velocity over her columns), not
+		// against each column's own wave and not against still water. Measured against each column's wave, chop near her
+		// length lifted her wherever she sat on a face (the water there rises), so she locked onto it and surfed (the J/22
+		// at 8.5 kn on a 15 kn reach, 15% over her polar); chop much shorter than her sums out of the fitted line. Measured
+		// against still water, it fought her riding the long waves: in the prologue gale's 3.5 m sea the J/22 reached at
+		// 4.5 kn instead of 6.0. It is a displacement hull's: it grows with her speed to her hull speed (Froude 0.4) and
+		// fades out by Froude 0.55, where she climbs her own bow wave and surfs and her calibrated surfing takes over. Held
+		// on past hull speed, the maxi ran slower in the gale's sea than on flat water (SailingSim.Physics.Surfing).
+		constexpr double kSpeedDampingFullFroude = 0.4;
+		constexpr double kSpeedDampingGoneFroude = 0.55;
+		const double SqrtGL = std::sqrt(kGravity * std::max(C.WaterlineLength, 0.5));
+		const double WayRaw = std::fabs(Q.Unrotate(State.Velocity - WaterCurrent).X);
+		const double WayMs = std::min(WayRaw, kSpeedDampingFullFroude * SqrtGL)
+			* (1.0 - SmoothStep(kSpeedDampingFullFroude, kSpeedDampingGoneFroude, WayRaw / SqrtGL));
+		const double SpeedDamping = C.HeaveDampingSpeedCoef * kWaterDensity * WayMs;
+		const Vec3 PitchAxis = Q.Right();
+		const Vec3 OmegaPitch = PitchAxis * PitchAxis.Dot(OmegaWorld);
 		const Vec3 Axis = Q.Up();
 		const bool bUpright = Axis.Z >= 0.0;
 		// First the water at each column's low end (the bottom when upright, the deck when inverted), and per hull the
 		// plane through it (area-weighted least squares): her mean waterplane in these waves, for the slope push.
 		double PlaneW[8] = {}, PlaneX[8] = {}, PlaneY[8] = {}, PlaneH[8] = {}, PlaneXX[8] = {}, PlaneXY[8] = {}, PlaneYY[8] = {}, PlaneXH[8] = {}, PlaneYH[8] = {};
+		Vec3 FwdH = Q.Forward(); FwdH.Z = 0.0;
+		{ const double FL = std::sqrt(FwdH.X * FwdH.X + FwdH.Y * FwdH.Y); FwdH = FL > 1e-6 ? FwdH * (1.0 / FL) : Vec3(1.0, 0.0, 0.0); }
+		double FlowU[8] = {}, FlowV[8] = {}, FlowUU[8] = {}, FlowUV[8] = {};
 		for (size_t I = 0; I < Columns.size(); ++I)
 		{
 			const FColumn& Col = Columns[I];
@@ -792,6 +816,20 @@ namespace Sailing
 			const double W = Col.Area, X = CW.Low.X - Origin.X, Y = CW.Low.Y - Origin.Y;
 			PlaneW[H] += W; PlaneX[H] += W * X; PlaneY[H] += W * Y; PlaneH[H] += W * CW.Water;
 			PlaneXX[H] += W * X * X; PlaneXY[H] += W * X * Y; PlaneYY[H] += W * Y * Y; PlaneXH[H] += W * X * CW.Water; PlaneYH[H] += W * Y * CW.Water;
+			const double U = X * FwdH.X + Y * FwdH.Y;
+			FlowU[H] += W * U; FlowV[H] += W * CW.VZ; FlowUU[H] += W * U * U; FlowUV[H] += W * U * CW.VZ;
+		}
+		// docs/speed-damping/: per hull, the water's vertical velocity along her as a line (least squares over her columns):
+		// the long waves' heave and pitch at her scale, which the speed term damps her against. Chop much shorter than her
+		// sums out of it.
+		double FlowMeanU[8] = {}, FlowMeanV[8] = {}, FlowSlope[8] = {};
+		for (int H = 0; H < NumHulls && H < 8; ++H)
+		{
+			if (PlaneW[H] <= 0.0) continue;
+			const double MU = FlowU[H] / PlaneW[H], MV = FlowV[H] / PlaneW[H];
+			const double Suu = FlowUU[H] / PlaneW[H] - MU * MU;
+			FlowMeanU[H] = MU; FlowMeanV[H] = MV;
+			if (Suu > 1e-6) FlowSlope[H] = (FlowUV[H] / PlaneW[H] - MU * MV) / Suu;
 		}
 		double PlaneMeanX[8] = {}, PlaneMeanY[8] = {}, PlaneMeanH[8] = {}, PlaneSlopeX[8] = {}, PlaneSlopeY[8] = {};
 		for (int H = 0; H < NumHulls && H < 8; ++H)
@@ -851,7 +889,18 @@ namespace Sailing
 			const Vec3 Point = Low + Dir * (0.5 * F * Len);
 			const Vec3 PointVel = State.Velocity + OmegaWorld.Cross(Point - CGWorld);
 			const double Wet = std::min(1.0, F * Len / 0.1);
-			const double Damping = -C.HeaveDamping * Col.Area * Wet * (PointVel.Z - CW.VZ);
+			double Damping = -C.HeaveDamping * Col.Area * Wet * (PointVel.Z - CW.VZ);
+			if (SpeedDamping > 0.0)
+			{
+				double WaterW = 0.0;
+				if (Col.Hull < 8)
+				{
+					const int H = Col.Hull;
+					const double U = (Point.X - Origin.X) * FwdH.X + (Point.Y - Origin.Y) * FwdH.Y;
+					WaterW = FlowMeanV[H] + FlowSlope[H] * (U - FlowMeanU[H]);
+				}
+				Damping -= SpeedDamping * Col.Area * Wet * (State.Velocity.Z + OmegaPitch.Cross(Point - CGWorld).Z - WaterW);
+			}
 			AddWorldForce(Vec3(0.0, 0.0, kWaterDensity * kGravity * Volume + Damping), Point);
 			if (Col.Hull < 8) HullVolume[Col.Hull] += Volume;
 		}

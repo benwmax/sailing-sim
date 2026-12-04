@@ -79,6 +79,8 @@ namespace Sailing
 			H.SheerZ = 0.22; H.SheerRise = 0.06; H.SheerRiseFromX = 0.8; H.BilgePower = 9.0; H.BowOverhangSlope = 0.6; H.SternOverhangSlope = 0.3;
 			H.PlaningLift = 0.010;
 			C.Hulls = { H };
+			// Her bottom's lift is her PlaningLift; the speed term on top slowed her on the plane in gusts (docs/speed-damping/).
+			C.HeaveDampingSpeedCoef = 0.0;
 			C.LengthOverall = 4.19; C.WaterlineLength = 3.96; C.Beam = 1.24; C.WaterlineBeam = 1.1; C.Draft = 0.89;
 			C.Residuary = kPlaningDinghy;
 			C.WettedAreaCoef = 3.2; C.FormFactor = 1.15; C.HullLateralArea = 0.10; C.MunkAddedMass = 40.0; C.YawDampingLinear = 60.0; C.HeaveDamping = 900.0;
@@ -121,6 +123,8 @@ namespace Sailing
 			H.SheerZ = 0.30; H.SheerRise = 0.08; H.SheerRiseFromX = 0.8; H.BilgePower = 7.0; H.BowOverhangSlope = 0.8; H.SternOverhangSlope = 0.3;
 			H.PlaningLift = 0.010;
 			C.Hulls = { H };
+			// Her bottom's lift is her PlaningLift; the speed term on top slowed her on the plane in gusts (docs/speed-damping/).
+			C.HeaveDampingSpeedCoef = 0.0;
 			C.LengthOverall = 4.23; C.WaterlineLength = 3.81; C.Beam = 1.37; C.WaterlineBeam = 1.1; C.Draft = 0.79;
 			// Above Froude 1.3 (15.4 kn on her 3.81 m waterline) the shared table is flat, and the ILCA ran on to 16.2 kn in a
 			// steady 22 kn and 16.8 in W1's puffs, past her published top speeds of about 15 to 17 kn (GPS peaks in a big
@@ -328,6 +332,10 @@ namespace Sailing
 			// make 2/3 of the formula hull's (0.456 m over 4.94 against 0.54 over 4.62); 27 keeps what the D-PN bands were
 			// fitted to (at 18 she lapped 0.74 of the ILCA in 15 kn, the band's fast edge; at 27 0.79, its middle 0.805).
 			C.Type = EBoatType::Hobie16; C.AddedResistanceCoef = 27.0; C.AddedResistanceSpeedCap = 4.0; C.TrimHeelLimitDeg = 10.7; C.TrimMaxEaseDeg = 45.0; C.Name = "Hobie 16"; C.bMultihull = true;
+			// Her slim hulls have little bottom to lift (slender-wing theory gives each about a quarter of the J/22's lift
+			// slope), she sails past the term's fade, and her run guard was tuned without it: with it one of its eight runs went
+			// by the lee and capsized (docs/speed-damping/).
+			C.HeaveDampingSpeedCoef = 0.0;
 			// Since slice 9 of her rebuild (docs/hobie16-10) she sails on the rebuilt model's own hulls, rudders and sail plan
 			// (Hobie16HullData.inl, from Tools/shipkit/hobie16/export_physics_hobie16.py).
 			C.CrewMass = 150.0; C.CrewCG = Vec3(-0.7, 0.0, 0.60); C.CrewCount = 2;
@@ -787,6 +795,8 @@ namespace Sailing
 			// wand at the bow. The physics: docs/moth-physics/README.md.
 			FBoatConfig C;
 			C.Type = EBoatType::Moth; C.Name = "Lacewing 11";
+			// Her hull leaves the water at speed and her takeoff was tuned without the bottom's lift (docs/speed-damping/).
+			C.HeaveDampingSpeedCoef = 0.0;
 			// Sailed flat-to-windward with the sheet in the hand (one sailor, no cleat).
 			C.TrimHeelLimitDeg = 8.0; C.TrimReachHeelLimitDeg = 6.0; C.TrimMaxEaseDeg = 50.0;
 			C.DinghyEasePerHeelDeg = 2.0; C.DinghySheetRate = 2.5;

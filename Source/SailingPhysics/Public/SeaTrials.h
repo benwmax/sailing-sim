@@ -84,6 +84,10 @@ namespace Sailing
 		double FaceCourseErrDeg = 0.0, BackCourseErrDeg = 0.0;
 		double MeanHeelDeg = 0.0, MaxTiltDeg = 0.0;
 		double MeanTwaDeg = 0.0;
+		// docs/speed-damping/: her pitch (rms about its mean, deg) and the tilt of the water along her first hull's waterline
+		// (bow height less stern height over its length, rms, deg); their ratio is how closely she copies the waves'
+		// tilt (over 1: she overshoots it, rocking at her own rhythm).
+		double PitchRmsDeg = 0.0, WaterTiltRmsDeg = 0.0, PitchPerTilt = 0.0;
 		double Hs = 0.0;           // significant height where she sailed
 		bool bCapsized = false;
 	};
