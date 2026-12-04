@@ -111,6 +111,8 @@ public:
 	/** The whitecap scale in a blow: Base (WhitecapScaleFor) raised toward kStormWhitecapScale by the storm water strength. */
 	static float StormWhitecapScale(float Base, float Storm);
 	static constexpr float kStormWhitecapScale = 0.8f;
+	/** Sun glow (docs/sun-glow/): M_WaterV4's SunGlow.x, 0 with -SailingClassicSunGlow, else -SailingSunGlow's scale (1) held to 0..10. */
+	static float SunGlowStrength(bool bClassic, float Scale);
 	/** The significant height of the LongComponents trains alone at a point (sea map ratios included): M_WaterV4's StormWater.y. */
 	static double LongSignificantHeightAt(const Sailing::FWaveField& Field, double X, double Y);
 	/** Storm water step 6 (docs/storm-water/gale-streaks/): what a gale tears off the caps, by the sea's mean wind. Gale

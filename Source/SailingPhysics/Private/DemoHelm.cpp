@@ -1,5 +1,6 @@
 #include "DemoHelm.h"
 #include "SailingMath.h"
+#include "TracePhase.h"
 #include <algorithm>
 #include <cmath>
 
@@ -64,6 +65,7 @@ namespace Sailing
 
 	void FDemoShoalGuard::IndexObstacles() const
 	{
+		FTracePhase Phase("Sailing_Phys_DemoGuardIndex"); // docs/frame-pacing/ (trace only)
 		Indexed = Obstacles;
 		IndexedCount = Obstacles->size();
 		Buckets.clear();
@@ -145,6 +147,7 @@ namespace Sailing
 
 	bool FDemoShoalGuard::CourseClear(double X, double Y, double WindFromRad, double BaseTwaDeg, bool bBeating, double Look) const
 	{
+		FTracePhase Phase("Sailing_Phys_DemoGuardCourseClear");
 		if (!bBeating) return ClearAhead(X, Y, WrapAngle(WindFromRad - BaseTwaDeg * kDegToRad), Look) >= Look;
 		// Short tacks make good straight upwind; each leg runs a few boat lengths either side of that line.
 		if (ClearAhead(X, Y, WindFromRad, Look) < Look) return false;
@@ -157,6 +160,7 @@ namespace Sailing
 
 	double FDemoShoalGuard::PickEscape(double X, double Y, double WindFromRad, double BaseTwaDeg, double AwayFrom) const
 	{
+		FTracePhase Phase("Sailing_Phys_DemoGuardPickEscape");
 		const double Side = BaseTwaDeg >= 0.0 ? 1.0 : -1.0;
 		const bool bThin = Terrain && Terrain->DepthAt(X, Y) < Draft + KeelMarginM;
 		double Best = 150.0 * Side, BestScore = -1e9, BestPref = -1e9;
@@ -197,6 +201,7 @@ namespace Sailing
 		if (Time < StartAfterSeconds || (!Terrain && (!Obstacles || Obstacles->empty()))) return BaseTwaDeg;
 		if (Time < NextCheck) return bAvoiding ? AvoidTwa : BaseTwaDeg;
 		NextCheck = Time + CheckEverySeconds;
+		FTracePhase Phase("Sailing_Phys_DemoGuardCheck"); // docs/frame-pacing/: the lookout's look (trace only)
 		if (Terrain)
 		{
 			const double Here = Terrain->DepthAt(X, Y);

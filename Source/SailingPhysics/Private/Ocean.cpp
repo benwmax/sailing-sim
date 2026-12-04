@@ -384,6 +384,32 @@ namespace Sailing
 		OutSlopeY *= M;
 	}
 
+	void FOcean::SampleExact(double X, double Y, double T, double& OutHeight, double& OutVz, double& OutSlopeX, double& OutSlopeY) const
+	{
+		OutHeight = OutVz = OutSlopeX = OutSlopeY = 0.0;
+		const double M = MaskAt(X, Y);
+		if (M <= 0.0) return;
+		// The grid is Re sum F e^{i k.x}, F = a e^{i (phase - omega t)} (Evaluate): each mode is a cos(theta), theta = phase -
+		// omega t + k.x, its rate a omega sin(theta) and its slopes -a k sin(theta).
+		for (int C = 0; C < NumCascades; ++C)
+		{
+			for (const FMode& Mode : Modes[C])
+			{
+				if (Mode.Amplitude <= 0.0) continue;
+				const double Theta = Mode.Phase - Mode.Omega * T + Mode.Kx * X + Mode.Ky * Y;
+				const double S = std::sin(Theta), Co = std::cos(Theta);
+				OutHeight += Mode.Amplitude * Co;
+				OutVz += Mode.Amplitude * Mode.Omega * S;
+				OutSlopeX -= Mode.Amplitude * Mode.Kx * S;
+				OutSlopeY -= Mode.Amplitude * Mode.Ky * S;
+			}
+		}
+		OutHeight *= M;
+		OutVz *= M;
+		OutSlopeX *= M;
+		OutSlopeY *= M;
+	}
+
 	void FOcean::OrbitalAcceleration(double X, double Y, double T, double Depth, double& OutAx, double& OutAy) const
 	{
 		OutAx = OutAy = 0.0;
