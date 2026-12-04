@@ -1,0 +1,20 @@
+queued 20:46:59: after #888 steps 1-3 (P888TESTS); trimmed set
+High stills on #888 mac-pr888 d02ca67ef start 21:12:22
+  w-gulf-28kn-80m-up-High-new ok
+  w-gulf-28kn-80m-across-High-new ok
+  w-gulf-35kn-80m-up-High-new ok
+  w-gulf-35kn-80m-up-High-new-foam ok
+  w-gulf-35kn-80m-across-High-new ok
+  w-gulf-35kn-80m-across-High-new-foam ok
+  w-lake-28kn-80m-across-High-new ok
+  w-gulf-28kn-80m-up-High-before ok
+  w-gulf-28kn-80m-across-High-before ok
+  w-gulf-35kn-80m-up-High-before ok
+  w-gulf-35kn-80m-up-High-before-foam ok
+  w-gulf-35kn-80m-across-High-before ok
+  w-gulf-35kn-80m-across-High-before-foam ok
+  w-lake-28kn-80m-across-High-before ok
+  clip: 300 frames
+  wake-j22-new-High: 600 frames, mean STW 4.7 kn
+  wake-j22-classic-High: 600 frames, mean STW 4.7 kn
+  sheet-new-vs-before.jpg: 14 stills
