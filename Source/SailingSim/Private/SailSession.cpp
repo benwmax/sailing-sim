@@ -2,6 +2,7 @@
 #include "SailingSettings.h"
 #include "SailSave.h"
 #include "UI/SailCatalog.h"
+#include "BoatModel.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -159,7 +160,9 @@ void USailSessionSubsystem::ApplyToSettings(const FSailSessionConfig& Config)
 	// Passage mode on Galveston sails the Gulf world (the passage to Freeport); on Marseille its own passage to Cassis.
 	S->World = Config.Mode == ESailMode::Passage ? PassageWorld(Config.World) : Config.World;
 	S->LaunchSpot = Config.Mode == ESailMode::Passage ? PassageStartSpot(Config.World, Config.LaunchSpot) : Config.LaunchSpot;
-	S->BoatType = Config.Boat;
+	// A boat pulled from the game (SailCatalog::IsWithdrawnBoat: the Lagoon until her remodel) in a saved or carried-over
+	// session sails as the J/22.
+	S->BoatType = SailCatalog::IsWithdrawnBoat(Config.Boat) ? int32(Sailing::EBoatType::J22) : Config.Boat;
 	S->WeatherPreset = ESailingWeather(WeatherPresetFor(Config.Conditions.Sky));
 	S->StartHour = FMath::Clamp(Config.Conditions.LocalHour, 5.f, 22.f);
 	S->TrafficLevel = FMath::Clamp(Config.Traffic, 0, 2);
