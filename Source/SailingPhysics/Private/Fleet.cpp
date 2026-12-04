@@ -536,13 +536,19 @@ namespace Sailing
 
 			// Keels (appendages_lagoon42): under each hull a long, low fixed keel, 2.0 m^2 under the canoe body from its root
 			// to the foot at the drawn draft; its chord the area over that span, so the foil's foot is the keel's.
+			// Its x is the balance knob (as the J/22's and the maxi's): the foil carries the canoe bodies' side force too, which
+			// the keels' own quarter chord (kL42KeelX, +0.93) leaves out. There she carried 7 to 10 deg of weather helm upwind
+			// and, once the jib's foot went up to clear the roof, could not hold 42 deg at 16 kn (the reference tack started
+			// at 2.7 kn and never finished; docs/lagoon-irons/). At +0.3, where the old physics had her keels, she tacks in
+			// 24, 16 and 12 s at 6, 10 and 16 kn and her polar stays inside 20%.
+			constexpr double KeelBalanceX = 0.3;
 			const double KeelSpan = kL42KeelRootZ - kL42KeelTipZ;
 			const double KeelChord = kL42KeelArea / KeelSpan;
 			const double RudderSpan = kL42RudderTopZ - kL42RudderTipZ;
 			const double RudderChord = kL42RudderArea / RudderSpan;
 			auto Keel = [&](double Y, int Hull)
 			{
-				FFoilDef K = Foil(EFoilRole::Keel, Vec3(kL42KeelX, Y, kL42KeelTipZ + 0.5 * KeelSpan), kL42KeelArea, KeelChord, 0.9, 18.0, Hull);
+				FFoilDef K = Foil(EFoilRole::Keel, Vec3(KeelBalanceX, Y, kL42KeelTipZ + 0.5 * KeelSpan), kL42KeelArea, KeelChord, 0.9, 18.0, Hull);
 				K.ContactLeadingX = kL42KeelLeadX; K.ContactTrailingX = kL42KeelTrailX; // the keel's flat foot grounds
 				return K;
 			};

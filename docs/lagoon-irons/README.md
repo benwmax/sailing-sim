@@ -2,8 +2,8 @@
 
 From rest in 12 kn, the Lagoon 42 rounds up into the wind within 20 to 30 seconds. She then falls back at about 2 kn
 and stays there. It happens on main and after slice 12 (#856), with the trimmer's hands on or off, and the autopilot
-can't stop it. The fix in this PR is a crew technique for the Lagoon only, called `FIronsGuard`. Her physics is
-unchanged.
+can't stop it. The fix in this PR is a crew technique for the Lagoon only, called `FIronsGuard`. Her physics changes in one
+number, her keels' balance point, which also brings back her 16 kn tack (below).
 
 ## Words used here
 
@@ -50,21 +50,48 @@ tiller.
 
 Its settings are in `FIronsGuardConfig` in `BoatModel.h`. The defaults are the Lagoon's.
 
+## The keels' balance point (the 16 kn tack)
+
+The sim thread bisected a regression: since #856 the Lagoon's 16 kn reference tack (`polar.sh --scenarios`) never
+finished. The commit that started it is the one that raised the jib's level foot to 3.45 m, so its clew clears the
+saloon roof (`SailingSim.Visual.RigClearance`).
+
+- **What happens.** That change moves the jib's centre of effort up and aft. With #856's keel foil at the keels' own
+  quarter chord (x +0.93), she then can't hold 42° at 16 kn. The autopilot's rudder sits at its limit, and she drifts
+  into irons before the tack starts.
+- **What the jib's height does.** Moving the jib's foot alone doesn't fix it. At 2.6 m the tack finishes, but the clew
+  goes back into the roof. At 3.1 m it already fails.
+- **The fix.** The keel foil's x is the balance knob, as for the J/22 and the maxi. The foil carries the canoe bodies'
+  side force too, which the keels' quarter chord leaves out. This PR sets it to +0.3, where the old physics had her keels.
+
+| | keel x +0.93 (#856) | keel x +0.3 (this PR) |
+|---|---|---|
+| tack 6 kn | 21.9 s | 24.3 s |
+| tack 10 kn | 14.5 s | 15.8 s |
+| tack 16 kn | not finished (from 2.72 kn) | 11.6 s (from 4.93 kn) |
+| tack 25 kn | not finished (from 2.55 kn) | not finished (from 6.97 kn), as on #856's branch before the jib change |
+| polar | 12/12, worst 16.9% | 12/12, worst 17.1% |
+
+The sails don't change, so `RigClearance` keeps passing.
+
 ## Measured (standalone, 12 kn, flat water)
 
 Each case starts from rest and runs 180 s. Shares are of the time after the first 30 s.
 
 | start TWA | course | without the guard | with the guard |
 |---|---|---|---|
-| 60 | 45 | irons 100%, 1.95 kn astern | irons 0%, astern 0%, ends at 37° and 4.1 kn |
-| 60 | 60 | irons 100%, astern | irons 0%, astern 0%, ends at 55° and 5.5 kn |
-| 90 | 45 | irons 100%, astern | irons 0%, astern 0%, ends at 36° and 3.7 kn |
-| 90 | 60 | irons 100%, astern | irons 0%, astern 0%, ends at 55° and 5.5 kn |
+| 60 | 45 | irons 100%, 1.95 kn astern | irons 0%, astern 0%, ends at 39° and 4.2 kn |
+| 60 | 60 | irons 100%, astern | irons 0%, astern 0%, ends at 56° and 5.6 kn |
+| 90 | 45 | irons 100%, astern | irons 0%, astern 0%, ends at 39° and 4.2 kn |
+| 90 | 60 | irons 100%, 1.6 kn astern | irons 0%, astern 0%, ends at 56° and 5.6 kn |
+
+These are with the keel at +0.3. Without the guard she still lies in irons from rest at that balance point: the guard is
+what gets her out.
 
 **A tack at speed.** At 5 kn on a 60° course, the helm tacks her at 90 s. Without the guard she ended in irons, at
-2 kn astern. With the guard she goes through, is never astern afterwards, and ends at -55° and 5.5 kn.
+2 kn astern. With the guard she goes through, is never astern afterwards, and ends at -56° and 5.6 kn.
 
-**Holding a 45° course.** On a 45° course the autopilot holds her at about 37°. Her rudders sit at the autopilot's
+**Holding a 45° course.** On a 45° course the autopilot holds her at about 39°. Her rudders sit at the autopilot's
 limit against her weather helm. That is the balance problem above, not the guard.
 
 ## Tests
