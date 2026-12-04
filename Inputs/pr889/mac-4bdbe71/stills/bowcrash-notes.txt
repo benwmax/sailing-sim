@@ -1,0 +1,12 @@
+bow-J22-new: 7 lines; last: 1.0 s entries 17 slaps 0 max closing 1.04 m/s bow spray thrown 99 refused 0 (pool share)
+bow-J22-classic: 0 lines; last: 
+bow-Hobie-new: 7 lines; last: 1.0 s entries 47 slaps 11 max closing 1.83 m/s bow spray thrown 197 refused 0 (pool share)
+bow-Hobie-classic: 0 lines; last: 
+clip-J22-leebow: 17 lines; last: 1.0 s entries 23 slaps 8 max closing 2.51 m/s bow spray thrown 474 refused 0 (pool share)
+clip-Hobie-leebow: 17 lines; last: 1.0 s entries 30 slaps 0 max closing 1.00 m/s bow spray thrown 69 refused 0 (pool share)
+wall-J22-wind8: 27 lines; last: 1.0 s entries 0 slaps 0 max closing 0.00 m/s bow spray thrown 0 refused 0 (pool share)
+wall-J22-wind11: 27 lines; last: 1.0 s entries 0 slaps 0 max closing 0.00 m/s bow spray thrown 0 refused 0 (pool share)
+wall-J22-wind14: 27 lines; last: 1.0 s entries 3 slaps 2 max closing 0.81 m/s bow spray thrown 41 refused 0 (pool share)
+wall-J22-heeled: 27 lines; last: 1.0 s entries 11 slaps 0 max closing 1.09 m/s bow spray thrown 112 refused 0 (pool share)
+wall-J22-pair-new: 27 lines; last: 1.0 s entries 26 slaps 5 max closing 1.68 m/s bow spray thrown 343 refused 0 (pool share)
+wall-J22-pair-classic: 0 lines; last: 
