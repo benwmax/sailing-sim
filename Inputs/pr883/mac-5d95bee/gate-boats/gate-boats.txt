@@ -1,0 +1,15 @@
+[gate] the Mac lock is held by its owner (speed damping 883 session 6e6e3d2b)
+[gate] gate-1203-1946: origin/main + claude/project-thread-4nr560
+[gate 0 s] build
+[gate 36 s] package
+[gate 201 s] bench beam8,beat15,marina,crew,helm-eye,slip on High
+[gate 324 s] bench done
+view           tier       fps  p99 ms  gpu ms  gate
+beam8          High      56.6   20.64   16.38  ok
+beat15         High      51.2   22.09   18.13  ok
+marina         High      54.3   19.55   17.36  ok
+helm-eye       High      55.2   19.41   17.07  ok
+slip           High      46.5   23.03    21.3  ok
+crew           High      46.6    23.3   20.54  ok
+gate: pass
+[gate 324 s] gate passed
