@@ -35,7 +35,12 @@ second hull had no curl, no peel and no slam). Bean approved the vessel-water wo
   wedge entry: the water leaves faster than the bow falls), capped at 7 m/s x sqrt(scale), so a hard J/22 slam tops out
   near 2.5 m above the sea and a light one stays under the deck edge. Bow sheets live 0.3-0.45 s + 0.2 s x closing (to
   0.9 s) so they stay whole through their rise; mist puffs grow by 1 + closing / 2. These three follow the reference
-  footage notes (`/mnt/project-files/water/visuals-dec4/reference-targets.md`, A1-A3). A side slap is a short sheet up the topsides and outward. Per boat a
+  footage notes (`/mnt/project-files/water/visuals-dec4/reference-targets.md`, A1-A3). The speed wall (E1): with the switch on,
+  past hull Froude 0.4 (by 0.8 in full; `Wall` = smoothstep) a share `Wall` of the peel's sheets stand beside her from
+  0.15 to 0.55 of her length (shrouds to quarter) instead of the bow, thrown up at speed x (0.35 to 0.75) x sqrt(scale)
+  (about 0.55 V^2/2g: shin high at 6 kn, deck high at 10, shoulder high at 14 on a J/22), living 0.5 s x `Wall` longer
+  (to 0.9 s); the peel's rate and its 6-a-frame cap grow by 1 + `Wall`, and the curl's cap rises from 0.5 m toward 1 m.
+  Heel (E2): past 5-10 deg about 70-75% of the peel goes to leeward, and the leeward curl stands 1.3x, the windward 0.6x. A side slap is a short sheet up the topsides and outward. Per boat a
   frame at most 80 drops and 6 mist bursts at the High pool's size (the one-point slam's cap); the bow crash holds at most
   45% of the pool (`kBowCrashPoolShare`, `FDroplet::bBowCrash`). AI boats throw half. The peel comes off every hull in
   the water; each lip point carries its own side (`ASailboatPawn::GetBowLipSide`).

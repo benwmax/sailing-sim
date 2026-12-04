@@ -2392,6 +2392,10 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	const bool bCrash = AWaterSurface::BowCrashOn();
 	const Sailing::FBowCrash* Strip = bCrash && Water ? Water->BowCrashFor(this) : nullptr;
 	const std::vector<FHullShape>& Hulls = Boat.GetConfig().Hulls;
+	// Reference footage E1/E2 (docs/bow-crash/): the speed wall by hull Froude number and the leeward side's share by heel.
+	const double HeelNow = Boat.GetTelemetry().Heel;
+	const float HeelK = bCrash ? FMath::SmoothStep(5.f, 10.f, FMath::RadiansToDegrees(float(FMath::Abs(HeelNow)))) : 0.f;
+	const float Wall = bCrash ? FMath::SmoothStep(0.4f, 0.8f, Speed / FMath::Sqrt(9.81f * float(FMath::Max(Boat.GetConfig().WaterlineLength, 1.0)))) : 0.f;
 	TArray<int32, TInlineAllocator<4>> CurlHulls;
 	for (int32 HI = 0; HI < (bCrash ? int32(Hulls.size()) : 1); ++HI)
 	{
@@ -2433,13 +2437,17 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		// The slam pulse (0..1, decaying over a third of a second): the curl leaps when she buries her bow, and its lip thickens.
 		const float Pulse = Strip ? float(Strip->SlamPulse(HI)) : 0.f;
 		const float BaseHead = FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), 0.5f) * Scale;    // m, at the crest (bow-curl-crest: 0.25 read as a wet film at 17 kn)
-		const float Head = bCrash ? FMath::Min(BaseHead * (1.f + 1.5f * Pulse) + 0.25f * Pulse * Scale, 0.9f) : BaseHead;
+		// Speed wall (reference footage E1): past hull Froude 0.4 the crest's cap rises from 0.5 m toward 1 m (x Scale).
+		const float FastHead = bCrash ? FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), (0.5f + 0.5f * Wall) * Scale) : BaseHead;
+		const float Head = bCrash ? FMath::Min(FastHead * (1.f + 1.5f * Pulse) + 0.25f * Pulse * Scale, 0.9f + 0.4f * Wall) : BaseHead;
 		const float Lip = FMath::Max(SpeedLip, Pulse);
 		// From where the bow meets the water (BowX is the stem's top: raked bows overhang it; the spray peels from 0.55-0.8 of it).
 		const double X0 = Hull.BowX * 0.8, X1 = Hull.BowX * 0.45;
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const double S = Side == 0 ? 1.0 : -1.0;
+			// Heel (reference footage E2): the leeward curl stands 1.3x, the windward 0.6x, past about 10 deg.
+			const float SideGain = FMath::Lerp(1.f, (S > 0.0) == (HeelNow < 0.0) ? 1.3f : 0.6f, HeelK);
 			const int32 Base = V.Num();
 			for (int32 I = 0; I < NS; ++I)
 			{
@@ -2447,7 +2455,7 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 				const double X = FMath::Lerp(X0, X1, double(Tt));
 				const double Aft = X0 - X;                                         // m aft of the stem
 				const float Rise = FMath::Sin(0.5f * PI * FMath::Min(Tt / 0.15f, 1.f)) * FMath::Exp(-2.6f * FMath::Max(Tt - 0.12f, 0.f));
-				const float H = Head * Rise;
+				const float H = Head * Rise * SideGain;
 				// The root: where this station's side meets the sea as she heels and pitches now (heeled, the lee waterline lies
 				// well outboard of the upright half-beam: rooted there the sheet lay on her topsides). The side is first taken as
 				// a wall at the deck's half-beam; along it the world height is linear in body z, so one step solves for the sea.

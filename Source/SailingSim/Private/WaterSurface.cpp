@@ -2194,7 +2194,16 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		if (Speed > 2.0)
 		{
 			const float Rate = Dense * float(Speed - 2.0) * 14.f * Scale;
-			const int32 Peel = FMath::Min(int32(Rate * Dt + SprayRng.FRand()), FMath::RoundToInt(6.f * Dense));
+			// The speed wall (reference footage E1, water/visuals-dec4/reference-targets.md): at speed a keelboat carries white
+			// water beside her to about 0.55 V^2/2g (shin high at 6 kn, deck high at 10, shoulder high at 14 on a J/22), standing
+			// further aft (shrouds to quarter) as she speeds up. Wall grows with her Froude number, 0.4 to 0.8; bow crash only.
+			// Heel (E2): past about 10 deg the leeward side carries the white and the windward waterline is nearly clean.
+			const double FrL = FMath::Max(M.GetConfig().WaterlineLength, 1.0);
+			const float Wall = bBowCrash ? FMath::SmoothStep(0.4f, 0.8f, float(Speed / FMath::Sqrt(9.81 * FrL))) : 0.f;
+			const double HeelNow = M.GetTelemetry().Heel;
+			const float HeelK = bBowCrash ? FMath::SmoothStep(5.f, 10.f, FMath::RadiansToDegrees(float(FMath::Abs(HeelNow)))) : 0.f;
+			const float Lee = HeelNow > 0.0 ? -1.f : 1.f;                     // positive heel lifts starboard: port is to leeward
+			const int32 Peel = FMath::Min(int32(Rate * (1.f + Wall) * Dt + SprayRng.FRand()), FMath::RoundToInt((6.f + 6.f * Wall) * Dense));
 			// Bow wave 2 (docs/bow-wave/): the sheets peel from the curl's lip as the pawn drew it (where its crest stands, the
 			// formula's or the wake grid's, on the water as drawn), picked by the crest's share; without a curl (Low, far AI
 			// boats) from the deck edge on the bare waves, as before.
@@ -2208,12 +2217,16 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			if (PeelStrip) for (int32 HI = 0; HI < int32(M.GetConfig().Hulls.size()); ++HI) if (PeelStrip->BowInWater(HI)) PeelHulls.Add(HI);
 			for (int32 I = 0; I < Peel; ++I)
 			{
-				float S = SprayRng.FRand() < 0.5f ? -1.f : 1.f;
+				const float SideRoll = SprayRng.FRand();
+				float S = HeelK > 0.f ? (SideRoll < 0.5f + 0.25f * HeelK ? Lee : -Lee) : (SideRoll < 0.5f ? -1.f : 1.f);
 				const FHullShape& PH = PeelHulls.Num() > 0 ? M.GetConfig().Hulls[PeelHulls[SprayRng.RandHelper(PeelHulls.Num())]] : Hull;
-				const double X = PH.BowX * SprayRng.FRandRange(0.55f, 0.8f);
+				const double BowAt = PH.BowX * SprayRng.FRandRange(0.55f, 0.8f);
+				// (Extra draws only with the wall or heel on, so the classic path keeps its sequence.)
+				const bool bWallDrop = Wall > 0.f && SprayRng.FRand() < Wall;      // this sheet stands beside her, aft of the bow
+				const double X = bWallDrop ? PH.SternX + (PH.BowX - PH.SternX) * SprayRng.FRandRange(0.15f, 0.55f) : BowAt;
 				const Vec3 W = M.BodyToWorld(Vec3(X, PH.CenterY + S * 0.9 * PH.DeckHalfBeam(X), 0.0));
 				FVector P(W.X, W.Y, Waves->Height(W.X, W.Y, T) + 0.02);
-				if (LipSum > 0.05)
+				if (LipSum > 0.05 && !bWallDrop)
 				{
 					double Pick = double(SprayRng.FRand()) * LipSum;
 					int32 K = 0;
@@ -2222,10 +2235,16 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					// (Each lip point's own side when the pawn gives it: a catamaran's second hull lies all to one side of the first's bow.)
 					S = BowLipSide.IsValidIndex(K) && bBowCrash ? BowLipSide[K]
 						: (FVector::DotProduct(FVector(P.X - Bow.X, P.Y - Bow.Y, 0.0), Side) < 0.0 ? -1.f : 1.f);
+					// (Heeled, most of the windward lip's sheets are dropped: about 70% of the white goes to leeward.)
+					if (HeelK > 0.f && S != Lee && SprayRng.FRand() < 0.6f * HeelK) continue;
 				}
-				const FVector V = FVector(BowV.X, BowV.Y, 0.0) * 0.85f + Side * S * float(Speed) * SprayRng.FRandRange(0.15f, 0.3f)
-					+ FVector(0, 0, SprayRng.FRandRange(0.3f, 0.9f) * FMath::Sqrt(float(Speed) / 3.f));
-				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale, ESprayKind::Sheet, SprayRng.FRandRange(0.25f, 0.45f));
+				const float OutK = SprayRng.FRandRange(0.15f, 0.3f);
+				const float UpOld = SprayRng.FRandRange(0.3f, 0.9f) * FMath::Sqrt(float(Speed) / 3.f);
+				const float UpWall = Wall > 0.f ? float(Speed) * SprayRng.FRandRange(0.35f, 0.75f) * FMath::Sqrt(Scale) : 0.f;
+				const FVector V = FVector(BowV.X, BowV.Y, 0.0) * 0.85f + Side * S * float(Speed) * OutK
+					+ FVector(0, 0, FMath::Lerp(UpOld, UpWall, Wall));
+				const float SheetLife = FMath::Min(SprayRng.FRandRange(0.25f, 0.45f) + 0.5f * Wall, 0.9f);
+				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale, ESprayKind::Sheet, SheetLife);
 				if (SprayRng.FRand() < 0.5f) Emit(P, V * 1.1f, SprayRng.FRandRange(0.08f, 0.18f) * Scale, ESprayKind::Drops, SprayRng.FRandRange(0.4f, 0.8f));
 			}
 		}
