@@ -400,7 +400,10 @@ bool FLogbookLocalTimeTest::RunTest(const FString& Parameters)
 	FString When, Where;
 	FLogbook::ListLabel(Base, When, Where);
 	TestEqual(TEXT("The list shows the game's 14:00"), When, FString(TEXT("10 Oct 2026, 14:00")));
-	TestEqual(TEXT("The list shows the water"), Where, FString(TEXT("Lake Ray Hubbard, Rush Creek YC")));
+	TestEqual(TEXT("A sail logged under the club's old name lists the new one"), Where, FString(TEXT("Lake Ray Hubbard, Lakeside YC")));
+	Log.Begin(TEXT("Lake Ray Hubbard (Lakeside YC)"), TEXT("Club Keelboat 22"), Sailed, -5.0);
+	FLogbook::ListLabel(FPaths::GetBaseFilename(Log.GetFilePath()), When, Where);
+	TestEqual(TEXT("The list shows the water"), Where, FString(TEXT("Lake Ray Hubbard, Lakeside YC")));
 	FLogbook::ListLabel(TEXT("notes"), When, Where);
 	TestEqual(TEXT("A name without a stamp is shown as it is"), When, FString(TEXT("notes")));
 	return true;

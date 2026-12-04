@@ -37,11 +37,13 @@ FString FLogbook::LocalStamp(double UnixTime, double UtcOffsetHours)
 
 void FLogbook::ListLabel(const FString& BaseName, FString& When, FString& Where)
 {
-	// The file name's water has underscores for everything but letters and digits: "Lake_Ray_Hubbard__Rush_Creek_YC_"
-	// reads "Lake Ray Hubbard, Rush Creek YC".
+	// The file name's water has underscores for everything but letters and digits: "Lake_Ray_Hubbard__Lakeside_YC_"
+	// reads "Lake Ray Hubbard, Lakeside YC".
 	When = BaseName.Left(15);
 	Where = BaseName.Mid(16).Replace(TEXT("__"), TEXT(", ")).Replace(TEXT("_"), TEXT(" ")).TrimStartAndEnd();
 	Where.RemoveFromEnd(TEXT(","));
+	// Sails logged before the names were invented (docs/boat-names/) keep their file names; the list shows the new name.
+	Where = Where.Replace(TEXT("Rush Creek YC"), TEXT("Lakeside YC"), ESearchCase::CaseSensitive);
 	FDateTime Date;
 	if (BaseName.Len() >= 15 && FDateTime::Parse(BaseName.Left(10) + TEXT(" ") + BaseName.Mid(11, 2) + TEXT(":") + BaseName.Mid(13, 2) + TEXT(":00"), Date))
 	{
