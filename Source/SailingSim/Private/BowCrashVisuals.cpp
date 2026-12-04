@@ -76,6 +76,14 @@ void AWaterSurface::UpdateBowCrash(float DeltaSeconds)
 			Strip.Configure(Cfg, M.HullDepth());
 		}
 		Strip.Update(Dt, O, M.GetState().Orientation, Sea);
+		if (!It->bTrafficBoat)
+		{
+			for (const FBowCrashEvent& E : Strip.Events())
+			{
+				(E.Kind == EBowCrashKind::Entry ? BowCrashStats.Entries : BowCrashStats.Slaps) += 1;
+				BowCrashStats.MaxClosing = FMath::Max(BowCrashStats.MaxClosing, float(E.Closing));
+			}
+		}
 		if (Strip.Events().empty()) continue;
 
 		// The sea keeps the mark: one blow at each skin point that hit (the solver makes the surge and the ring, the foam grid
@@ -95,6 +103,17 @@ void AWaterSurface::UpdateBowCrash(float DeltaSeconds)
 			Kick.Foam = float(K.Foam);
 			AddKick(Kick);
 		}
+	}
+	static SailingArgs::FCachedFlag DebugArg(TEXT("SailingDebugBowCrash"));
+	BowCrashStats.Seconds += Dt;
+	if (BowCrashStats.Seconds >= 1.f)
+	{
+		if (DebugArg.Get())
+		{
+			SAIL_LOG(Display, TEXT("BowCrash debug: %.1f s entries %d slaps %d max closing %.2f m/s bow spray thrown %d refused %d (pool share)"),
+				BowCrashStats.Seconds, BowCrashStats.Entries, BowCrashStats.Slaps, BowCrashStats.MaxClosing, BowCrashStats.Emitted, BowCrashStats.Refused);
+		}
+		BowCrashStats = FBowCrashStats();
 	}
 	// Boats gone out of reach (or removed) start afresh when they come back.
 	for (auto Iter = BowCrashStrips.CreateIterator(); Iter; ++Iter)

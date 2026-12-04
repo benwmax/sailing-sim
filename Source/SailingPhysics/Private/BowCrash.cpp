@@ -205,14 +205,16 @@ namespace Sailing
 					double SeaH = 0.0, SeaVz = 0.0;
 					Sea(A.X, A.Y, SeaH, SeaVz);
 					Closing = SeaVz - AV.Z;
-					if (Closing <= Params.SlapSpeed) continue;
-					Kind = EBowCrashKind::Slap;
+					// (Forward stations: a plunge into a crest throws the wings; further aft it is a slap on her side.)
+					if (St.bFore && Closing > Params.PlungeSpeed) Kind = EBowCrashKind::Entry;
+					else if (Closing > Params.SlapSpeed) Kind = EBowCrashKind::Slap;
+					else continue;
 				}
 				Vec3 Body;
 				double Half = 0.0;
 				if (!SkinAtSea(H, St.X, Side, Depth, Origin, Q, Height, Body, Half))
 				{
-					if (Kind == EBowCrashKind::Slap) continue;
+					if (!bEntry) continue;
 					// The forefoot meeting the sea: at its keel line.
 					Body = Vec3(St.X, H.CenterY, H.BottomZ(St.X, 0.0, Depth));
 					Half = 0.0;

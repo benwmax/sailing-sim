@@ -2395,7 +2395,7 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	// Reference footage E1/E2 (docs/bow-crash/): the speed wall by hull Froude number and the leeward side's share by heel.
 	const double HeelNow = Boat.GetTelemetry().Heel;
 	const float HeelK = bCrash ? FMath::SmoothStep(5.f, 10.f, FMath::RadiansToDegrees(float(FMath::Abs(HeelNow)))) : 0.f;
-	const float Wall = bCrash ? FMath::SmoothStep(0.4f, 0.8f, Speed / FMath::Sqrt(9.81f * float(FMath::Max(Boat.GetConfig().WaterlineLength, 1.0)))) : 0.f;
+	const float Wall = bCrash ? FMath::SmoothStep(0.25f, 0.65f, Speed / FMath::Sqrt(9.81f * float(FMath::Max(Boat.GetConfig().WaterlineLength, 1.0)))) : 0.f;
 	TArray<int32, TInlineAllocator<4>> CurlHulls;
 	for (int32 HI = 0; HI < (bCrash ? int32(Hulls.size()) : 1); ++HI)
 	{
@@ -2437,7 +2437,7 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		// The slam pulse (0..1, decaying over a third of a second): the curl leaps when she buries her bow, and its lip thickens.
 		const float Pulse = Strip ? float(Strip->SlamPulse(HI)) : 0.f;
 		const float BaseHead = FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), 0.5f) * Scale;    // m, at the crest (bow-curl-crest: 0.25 read as a wet film at 17 kn)
-		// Speed wall (reference footage E1): past hull Froude 0.4 the crest's cap rises from 0.5 m toward 1 m (x Scale).
+		// Speed wall (reference footage E1): past hull Froude 0.25 the crest's cap rises from 0.5 m toward 1 m (x Scale).
 		const float FastHead = bCrash ? FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), (0.5f + 0.5f * Wall) * Scale) : BaseHead;
 		const float Head = bCrash ? FMath::Min(FastHead * (1.f + 1.5f * Pulse) + 0.25f * Pulse * Scale, 0.9f + 0.4f * Wall) : BaseHead;
 		const float Lip = FMath::Max(SpeedLip, Pulse);

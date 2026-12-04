@@ -2127,7 +2127,8 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
 	auto EmitBow = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
 	{
-		if (BowHeld >= BowShare || Droplets.Num() >= Spray->GetInstanceCount()) return;
+		if (BowHeld >= BowShare || Droplets.Num() >= Spray->GetInstanceCount()) { ++BowCrashStats.Refused; return; }
+		++BowCrashStats.Emitted;
 		FDroplet D;
 		D.P = P;
 		D.V = V;
@@ -2196,10 +2197,11 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const float Rate = Dense * float(Speed - 2.0) * 14.f * Scale;
 			// The speed wall (reference footage E1, water/visuals-dec4/reference-targets.md): at speed a keelboat carries white
 			// water beside her to about 0.55 V^2/2g (shin high at 6 kn, deck high at 10, shoulder high at 14 on a J/22), standing
-			// further aft (shrouds to quarter) as she speeds up. Wall grows with her Froude number, 0.4 to 0.8; bow crash only.
+			// further aft (shrouds to quarter) as she speeds up. Wall grows with her Froude number, 0.25 to 0.65 (a J/22 from 4
+			// to 10 kn: 0.4 to 0.8 began past 6 kn, and the PC's 7-9 kn stills showed next to none); bow crash only.
 			// Heel (E2): past about 10 deg the leeward side carries the white and the windward waterline is nearly clean.
 			const double FrL = FMath::Max(M.GetConfig().WaterlineLength, 1.0);
-			const float Wall = bBowCrash ? FMath::SmoothStep(0.4f, 0.8f, float(Speed / FMath::Sqrt(9.81 * FrL))) : 0.f;
+			const float Wall = bBowCrash ? FMath::SmoothStep(0.25f, 0.65f, float(Speed / FMath::Sqrt(9.81 * FrL))) : 0.f;
 			const double HeelNow = M.GetTelemetry().Heel;
 			const float HeelK = bBowCrash ? FMath::SmoothStep(5.f, 10.f, FMath::RadiansToDegrees(float(FMath::Abs(HeelNow)))) : 0.f;
 			const float Lee = HeelNow > 0.0 ? -1.f : 1.f;                     // positive heel lifts starboard: port is to leeward
@@ -2244,7 +2246,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const FVector V = FVector(BowV.X, BowV.Y, 0.0) * 0.85f + Side * S * float(Speed) * OutK
 					+ FVector(0, 0, FMath::Lerp(UpOld, UpWall, Wall));
 				const float SheetLife = FMath::Min(SprayRng.FRandRange(0.25f, 0.45f) + 0.5f * Wall, 0.9f);
-				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale, ESprayKind::Sheet, SheetLife);
+				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale * (1.f + Wall), ESprayKind::Sheet, SheetLife);
 				if (SprayRng.FRand() < 0.5f) Emit(P, V * 1.1f, SprayRng.FRandRange(0.08f, 0.18f) * Scale, ESprayKind::Drops, SprayRng.FRandRange(0.4f, 0.8f));
 			}
 		}
@@ -2296,7 +2298,8 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					const FVector V = BoatV * 0.6f + (Out * OutK + Ahead * AheadK) * C * RootHS + FVector(0, 0, FMath::Min(UpK * C * RootHS, UpMax));
 					if (bSheet)
 					{
-						const float Size = SprayRng.FRandRange(0.25f, 0.5f) * HS * (bSideSlap ? 0.7f : 1.f);
+						// (Half as big again as first built: the PC's stills could not tell the wings from the one-point slam.)
+						const float Size = SprayRng.FRandRange(0.25f, 0.5f) * HS * (bSideSlap ? 0.7f : 1.5f);
 						// A real sheet stays whole to about deck height before it tears (A2): it lives past its rise.
 						const float Life = bSideSlap ? SprayRng.FRandRange(0.25f, 0.4f) : FMath::Min(SprayRng.FRandRange(0.3f, 0.45f) + 0.2f * C, 0.9f);
 						EmitBow(P, V * 0.8f, Size, ESprayKind::Sheet, Life);

@@ -480,6 +480,9 @@ private:
 	// The bow crash kit (docs/bow-crash/, BowCrashVisuals.cpp): each boat's contact strip, updated before the wake grid's step
 	// (its blows go into it); UpdateSpray throws the wings from this frame's contacts.
 	TMap<TWeakObjectPtr<AActor>, Sailing::FBowCrash> BowCrashStrips;
+	// -SailingDebugBowCrash: the player's boat's contacts and the bow spray thrown, logged once a second.
+	struct FBowCrashStats { int32 Entries = 0; int32 Slaps = 0; int32 Emitted = 0; int32 Refused = 0; float MaxClosing = 0.f; float Seconds = 0.f; };
+	FBowCrashStats BowCrashStats;
 	void UpdateBowCrash(float DeltaSeconds);
 	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);

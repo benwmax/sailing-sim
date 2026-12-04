@@ -14,7 +14,9 @@ namespace Sailing
 	 *  - an Entry when a forward station that was dry (its bottom on the centreline above the sea, now or within the last
 	 *    MinDrySeconds) goes under faster than EntrySpeed: the forefoot falling onto a wave. As she buries, the stations
 	 *    enter one after another from the stem aft, so the splash runs aft along the bow by itself;
-	 *  - a Slap where the sea climbs a side faster than SlapSpeed while she is making way: a crest hitting her bow or beam.
+	 *  - an Entry too when the sea climbs a forward station's side faster than PlungeSpeed while she is making way: her bow
+ *    plunging into a crest (a keelboat's forefoot may never leave the water in a long swell);
+ *  - a Slap where the sea climbs a side faster than SlapSpeed while she is making way: a crest hitting her beam.
 	 * Each contact is reported at both skin points of a station (where her side meets the sea), with the side's outward
 	 * direction, so the spray is thrown as wings along the flare. Strength = closing speed x the half-beam at the sea (the
 	 * water pushed aside per second, per metre of depth). SlamPulse per hull is what the bow's curl jumps with.
@@ -74,6 +76,9 @@ namespace Sailing
 		{
 			double EntrySpeed = 0.45;     // m/s: a forward station going under slower makes no Entry
 			double SlapSpeed = 0.8;       // m/s: the sea climbing a side slower makes no Slap
+			// m/s: a crest climbing a forward station's side this fast is an Entry (a plunge into a crest), dry or not. Without
+			// it a keelboat in a long swell, whose forefoot never leaves the water, threw only side slaps (PC stills, Dec 4).
+			double PlungeSpeed = 0.6;
 			double SlapBoatSpeed = 1.0;   // m/s: slaps only while she makes way (a boat lying moored rocks, it doesn't slam)
 			double MinDrySeconds = 0.25;  // s: a station counts as dry this long after its bottom went under
 			double RestSeconds = 0.25;    // s: a station's side makes one contact at most this often
