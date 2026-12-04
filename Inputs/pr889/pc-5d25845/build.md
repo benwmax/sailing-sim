@@ -59,3 +59,34 @@ The setup is the same, re-shot on the same package with `-SailingCamPitch=-6 -Sa
   - She goes 2.5-4.8 kn with 2-6 deg of heel, still accelerating from the start.
   - No slam spray shows in any frame of either run.
   - Catching a slam needs a longer warm-up (30-60 s, so she is up to 6 kn in the swell) or a stronger wind.
+
+## slam2 and heel2: a 45 s warm-up (Dec 4 14:58-15:07 local)
+
+Chase capture at `-SailingCaptureBearing=-30`, `-SailingBenchWarmup=45`; the still is the bench shot at about 49 s. Each pair is #889 on top and classic below, labelled with speed and heel.
+
+| Pair | Args | STW kn (#889 / classic) | heel deg (#889 / classic) |
+|---|---|---|---|
+| `slam2.webp` | Gulf, 1.5 m swell, 16 kn, TWA 45 | 5.40 / 5.40 | 12.1 / 11.7 |
+| `heel2.webp` | 16 kn, TWA 50 | 5.77 / 5.76 | 9.3 / 9.2 (under 13, so rerun at 20 kn) |
+| `heel2-20kn.webp` | 20 kn, TWA 50 | 6.77 / 6.77 | 12.6 / 12.4 |
+
+**The 10 s slam clips** (`slam2-clip.webp` and `slam2-clip-classic.webp`):
+- Every 5th frame of 100, 0.1 s apart under a fixed step, from 45 s on; each labelled with time, STW and heel.
+- She is up to speed: 4.8-6.3 kn, heel 10-17 deg.
+- **Both runs throw white water off the stem as she meets the swell**, at the same moments (about 46.5, 47, 49.5, 51 and 52.5 s), because the runs are deterministic.
+- At this tile size the #889 and classic bursts look about the same. A full-size crop of one burst would be needed to judge the new kit's shape.
+- Heel never reached 13 at 16 kn; at 20 kn it is 12.6.
+
+## wall3 and slam3 (Dec 4 15:07-15:12 local)
+
+**`wall3.webp`:** Gulf, 20 kn, TWA 100 held, 45 s warm-up, Chase capture at bearing -90.
+- **She did not pass 10 kn:** 7.05 kn (#889) and 7.07 kn (classic), heel 7.2.
+- **The camera came out on her windward side, not the lee:** the deck and cockpit face the camera.
+  - So in Chase capture a negative bearing is to windward here, with TWA positive.
+  - That means the earlier "lee bow" shots at -30 were probably from the weather bow too. +90 and +30 would be the lee side.
+- Capture mode takes no pitch or distance, so the framing is the preset's.
+- A little white water shows along her waterline forward in both takes; no clear wall of spray at 7 kn.
+
+**The slam3 clips** (`slam3-clip.webp`, `slam3-clip-classic.webp`): lake, 20 kn, TWA 45, 45 s warm-up, bearing -30.
+- She sails at 5.1-6.1 kn.
+- Lake chop gives smaller bow bursts than the Gulf swell, about the same in both takes.
