@@ -64,6 +64,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Misc/ConfigCacheIni.h"
 #include "TrafficRigRate.h"
+#include "UI/SailCatalog.h"
 
 using namespace Sailing;
 
@@ -5242,7 +5243,8 @@ void ASailboatPawn::ChangeMenuValue(int32 Direction)
 		S->Save();
 		break;
 	case RowBoat:
-		S->BoatType = (S->BoatType + int32(EBoatType::Count) + Direction) % int32(EBoatType::Count);
+		do S->BoatType = (S->BoatType + int32(EBoatType::Count) + Direction) % int32(EBoatType::Count);
+		while (SailCatalog::IsWithdrawnBoat(S->BoatType)); // pulled until rebuilt (docs/lagoon42-remodel-note.md)
 		SetBoat(S->BoatType);
 		break;
 	case RowDrill:
