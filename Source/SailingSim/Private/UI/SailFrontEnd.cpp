@@ -2109,6 +2109,10 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildSettings()
 		Add(SNew(SSailChoice).Label(TEXT("Mono audio")).Options({ TEXT("Off"), TEXT("On") }).Index_Lambda([S]() { return S->bMonoAudio ? 1 : 0; })
 			.OnChanged_Lambda([S](int32 I) { S->bMonoAudio = I == 1; S->Save(); })
 			.Note(TEXT("Every sound in both ears, for hearing on one side or a single speaker. Applies from the next session.")));
+		// Lightning comfort (docs/lightning-comfort/).
+		Add(SNew(SSailChoice).Label(TEXT("Reduce lightning flashes")).Options({ TEXT("Off"), TEXT("On") }).Index_Lambda([S]() { return S->bReduceFlashes ? 1 : 0; })
+			.OnChanged_Lambda([S](int32 I) { S->bReduceFlashes = I == 1; S->Save(); })
+			.Note(TEXT("Lightning lights the sky and the water more softly, fading in and out, at most once a second. The thunder is the same.")));
 		Help = TEXT("Every screen works with the keyboard, a controller or the mouse; the prompts follow whichever you used last.");
 		break;
 	}

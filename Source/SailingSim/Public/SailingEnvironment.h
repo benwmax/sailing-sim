@@ -206,6 +206,11 @@ private:
 
 	int32 NextStrike = 0;
 	float Flash = 0.f;
+	/** Lightning comfort (LightningComfort.h): the current flash's peak, when it began on LightningClock (-1: none yet),
+	 *  and the clock itself (the sim seconds UpdateLightning has stepped; it only goes forward). */
+	float FlashPeak = 0.f;
+	double FlashStart = -1.0;
+	double LightningClock = 0.0;
 	float BoltTime = -1.f;
 	TArray<FThunder> Thunder;
 	struct FPendingThunder { float Delay; float Loudness; float X = 0.f; float Y = 0.f; float Distance = 0.f; };

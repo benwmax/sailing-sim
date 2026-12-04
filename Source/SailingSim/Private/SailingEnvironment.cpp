@@ -1,4 +1,5 @@
 #include "SailingEnvironment.h"
+#include "LightningComfort.h"
 #include "GroundDress.h"
 #include "SoundCaptions.h"
 #include "SailingAudio.h"
@@ -246,6 +247,8 @@ ASailingEnvironment::ASailingEnvironment()
 	FlashLight->SetAtmosphereSunLight(false);
 	FlashLight->SetForwardShadingPriority(-2);
 	FlashLight->SetMobility(EComponentMobility::Movable);
+	// Lightning comfort: the flash lights the scene, not the fog (UpdateLightning keeps it; -SailingClassicLightning 1).
+	FlashLight->VolumetricScatteringIntensity = 0.f;
 }
 
 void ASailingEnvironment::SunPosition(double ClockHour, double DayOfYear, double LatitudeDeg, double LongitudeDeg, double UtcOffsetHours, double& OutElevation, double& OutAzimuth)
@@ -1341,6 +1344,36 @@ namespace
 		static SailingArgs::FCachedFlag Classic(TEXT("SailingClassicStormGrade"));
 		return Classic.Get();
 	}
+
+	bool ClassicLightning()
+	{
+		static SailingArgs::FCachedFlag Classic(TEXT("SailingClassicLightning"));
+		return Classic.Get();
+	}
+
+	/** Stills and diagnosis (docs/lightning-comfort/): -SailingFlashHold[=<level>] holds the first strike's flash at that
+	 *  level (1 without a value; a third with reduced flashes); -SailingFlashParts=<mask> keeps only some of the flash
+	 *  (1 the flash light, 2 the cloud's glow, 4 the bolt and its light; 7 by default), to find what whites out a frame;
+	 *  -SailingDebugFlash logs each flash and each strike held back by the comfort gap. */
+	struct FFlashArgs { float HoldLevel = -1.f; int32 Parts = 7; bool bDebug = false; float CloudShare = SailingLightning::CloudGlowShare; };
+	const FFlashArgs& FlashArgs()
+	{
+		static uint32 Gen = MAX_uint32;
+		static FFlashArgs Args;
+		if (Gen != SailingArgs::Generation())
+		{
+			Gen = SailingArgs::Generation();
+			Args = FFlashArgs();
+			const TCHAR* Cmd = SailingArgs::Dev();
+			if (FParse::Param(Cmd, TEXT("SailingFlashHold"))) Args.HoldLevel = 1.f;
+			float Level = 0.f;
+			if (FParse::Value(Cmd, TEXT("SailingFlashHold="), Level)) Args.HoldLevel = FMath::Clamp(Level, 0.f, 1.f);
+			FParse::Value(Cmd, TEXT("SailingFlashParts="), Args.Parts);
+			Args.bDebug = FParse::Param(Cmd, TEXT("SailingDebugFlash"));
+			if (FParse::Value(Cmd, TEXT("SailingCloudFlash="), Args.CloudShare)) Args.CloudShare = FMath::Clamp(Args.CloudShare, 0.f, 1.f);
+		}
+		return Args;
+	}
 }
 
 void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& CameraPos)
@@ -1353,25 +1386,44 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 	// W8: -SailingNoLightning for stills compared before and after (a flash lights the water white at random times).
 	static SailingArgs::FCachedFlag NoLightningArg(TEXT("SailingNoLightning"));
 	const bool bNoLightning = NoLightningArg.Get();
+	// Lightning comfort (LightningComfort.h, docs/lightning-comfort/): one pulse a strike, three flashes a second at most;
+	// Settings > Accessibility > Reduce lightning flashes (-SailingReduceFlashes=0|1) dims and slows them.
+	// -SailingClassicLightning keeps the old 15 Hz flicker, the blinking bolt and the flash's fog glow, for stills compared.
+	const bool bClassic = ClassicLightning();
+	const bool bReduce = !bClassic && USailingSettings::Get()->IsReduceFlashes();
+	LightningClock += DeltaSeconds;
 	while (NextStrike < int32(Strikes.size()) && Strikes[NextStrike].Time <= T)
 	{
 		const FLightningStrike& S = Strikes[NextStrike++];
 		if (bNoLightning) continue;
 		const float Distance = FVector2D::Distance(FVector2D(S.X, S.Y), Listener);
 		const float Near = FMath::Clamp(1.f - Distance / 15000.f, 0.f, 1.f);
-		Flash = FMath::Max(Flash, 0.35f + 0.65f * Near);
-		// Visual V5: the flash lights the cloud from inside around the strike (M_CloudLayers) and, for a ground
-		// strike, the channel lights the water.
-		FlashParams = FVector4f(float(S.X), float(S.Y), S.bCloudToGround ? 2500.f : 4500.f, 1.f);
-		if (S.bCloudToGround)
+		// Lightning comfort: a strike lights the scene only 0.4 s (reduced: a second) after the last flash began, so
+		// there are never more than three flashes a second; its thunder sounds either way.
+		const bool bMayFlash = bClassic || SailingLightning::MayFlash(LightningClock, FlashStart, bReduce);
+		if (FlashArgs().bDebug)
 		{
-			BuildBolt(SailingFrame::ToWorld(GetWorld(), S.X, S.Y, 0.0), (bLayeredClouds ? 0.7f : kCloudBaseKm) * 1000.f * CmPerMeter);
-			BoltTime = 0.f;
-			BoltLight->SetWorldLocation(SailingFrame::ToWorld(GetWorld(), S.X, S.Y, 300.0));
+			UE_LOG(LogSailing, Log, TEXT("Lightning: strike at %.3f s (%.1f km), %s"), LightningClock, Distance / 1000.f,
+				bMayFlash ? TEXT("flash") : TEXT("held back (comfort gap), thunder only"));
 		}
-		// Light from the strike's direction.
-		const FVector Dir = (FVector(Listener.X - S.X, Listener.Y - S.Y, -1500.f)).GetSafeNormal();
-		FlashLight->SetWorldRotation(Dir.Rotation());
+		if (bMayFlash)
+		{
+			if (bClassic) Flash = FMath::Max(Flash, 0.35f + 0.65f * Near);
+			FlashPeak = SailingLightning::Peak(0.35f + 0.65f * Near, bReduce);
+			FlashStart = LightningClock;
+			// Visual V5: the flash lights the cloud from inside around the strike (M_CloudLayers) and, for a ground
+			// strike, the channel lights the water.
+			FlashParams = FVector4f(float(S.X), float(S.Y), S.bCloudToGround ? 2500.f : 4500.f, 1.f);
+			if (S.bCloudToGround)
+			{
+				BuildBolt(SailingFrame::ToWorld(GetWorld(), S.X, S.Y, 0.0), (bLayeredClouds ? 0.7f : kCloudBaseKm) * 1000.f * CmPerMeter);
+				BoltTime = 0.f;
+				BoltLight->SetWorldLocation(SailingFrame::ToWorld(GetWorld(), S.X, S.Y, 300.0));
+			}
+			// Light from the strike's direction.
+			const FVector Dir = (FVector(Listener.X - S.X, Listener.Y - S.Y, -1500.f)).GetSafeNormal();
+			FlashLight->SetWorldRotation(Dir.Rotation());
+		}
 		PendingThunder.Add({ float(FWeatherSystem::ThunderDelaySeconds(S, Listener.X, Listener.Y)), FMath::Clamp(2500.f / FMath::Max(Distance, 300.f), 0.1f, 1.f),
 			float(S.X), float(S.Y), Distance });
 	}
@@ -1417,34 +1469,43 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 
 	// Stills (docs/storm-lumen/): -SailingFlashHold holds the storm's first strike at full flash, so a still shows the
 	// scene lit by lightning (a flash lasts about 0.3 s; a bench's screenshot never lands on one).
-	static SailingArgs::FCachedFlag FlashHoldArg(TEXT("SailingFlashHold"));
-	const bool bFlashHold = FlashHoldArg.Get() && !bNoLightning && !Strikes.empty();
+	const bool bFlashHold = FlashArgs().HoldLevel >= 0.f && !bNoLightning && !Strikes.empty();
 	if (bFlashHold)
 	{
 		const FLightningStrike& S = Strikes[0];
 		FlashParams = FVector4f(float(S.X), float(S.Y), S.bCloudToGround ? 2500.f : 4500.f, 1.f);
 		FlashLight->SetWorldRotation(FVector(Listener.X - S.X, Listener.Y - S.Y, -1500.f).GetSafeNormal().Rotation());
-		Flash = 1.f;
+		Flash = FlashArgs().HoldLevel * (bReduce ? SailingLightning::ReducedPeak : 1.f);
 	}
-	// Flash: a few flickers, then gone.
+	else if (!bClassic)
+	{
+		// One pulse: up at once (reduced: over 0.15 s), then fading.
+		Flash = SailingLightning::Level(FlashPeak, float(LightningClock - FlashStart), bReduce);
+	}
 	if (Flash > 0.f)
 	{
-		const float Flicker = bFlashHold ? 1.f : 0.6f + 0.4f * FMath::Abs(FMath::Sin(GetWorld()->GetTimeSeconds() * 47.f));
+		// The classic flash flickered at about 15 Hz (a few dips a strike); now it is one steady pulse.
+		const float Flicker = (bClassic && !bFlashHold) ? SailingLightning::ClassicFlicker(GetWorld()->GetTimeSeconds()) : 1.f;
 		// Feedback #24: 22 (was 14): a near strike lights the water and the sails past the gloom's own light for a moment.
-		FlashLight->SetIntensity((ClassicStormGradeFlash() ? 14.f : 22.f) * Flash * Flicker);
-		Flash = FMath::Max(0.f, Flash - DeltaSeconds * 3.5f);
+		FlashLight->SetIntensity((FlashArgs().Parts & 1) ? (ClassicStormGradeFlash() ? 14.f : 22.f) * Flash * Flicker : 0.f);
+		if (bClassic) Flash = FMath::Max(0.f, Flash - DeltaSeconds * SailingLightning::FadePerSecond);
 	}
 	else
 	{
 		FlashLight->SetIntensity(0.f);
 	}
+	// The flash lights the scene, not the fog: in rain the fog's scattering of a full-frame light whited out the frame
+	// (docs/storm-lumen/stills/flash-new.jpg). Only on a change (it re-creates the light's render state).
+	const float FogScattering = bClassic ? 1.f : SailingLightning::FlashFogScattering;
+	if (FlashLight->VolumetricScatteringIntensity != FogScattering) FlashLight->SetVolumetricScatteringIntensity(FogScattering);
 	if (BoltTime >= 0.f)
 	{
 		BoltTime += DeltaSeconds;
-		const bool bVisible = BoltTime < 0.35f && FMath::Fmod(BoltTime, 0.12f) < 0.08f;
+		// The bolt shows once for a quarter second (the classic look blinked three times, 8 Hz, with its light).
+		const bool bVisible = SailingLightning::BoltVisible(BoltTime, bClassic) && (FlashArgs().Parts & 4) != 0;
 		Bolt->SetVisibility(bVisible);
-		if (BoltMaterial) BoltMaterial->SetScalarParameterValue(TEXT("Intensity"), 400.f);
-		BoltLight->SetIntensity(bVisible ? 4.0e9f : 0.f);
+		if (BoltMaterial) BoltMaterial->SetScalarParameterValue(TEXT("Intensity"), 400.f * (bReduce ? SailingLightning::ReducedBoltGlow : 1.f));
+		BoltLight->SetIntensity(bVisible ? 4.0e9f * (bReduce ? SailingLightning::ReducedBoltLight : 1.f) : 0.f);
 		if (BoltTime > 0.4f) BoltTime = -1.f;
 	}
 	else
@@ -1646,7 +1707,9 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 	// The game mode keeps the front on the physics clock (sim time), not the weather's.
 	CloudMaterial->SetVectorParameterValue(TEXT("FrontB"), FLinearColor(float(F.SpeedMs * (GM->GetSimTime() - F.StartTime)), F.bActive ? 1.f : 0.f,
 		float(W.Sky[ECloudLayer::Storm].Coverage), float(W.CloudDarkness)));
-	CloudMaterial->SetVectorParameterValue(TEXT("Flash"), FLinearColor(FlashParams.X, FlashParams.Y, FlashParams.Z, Flash * FlashParams.W));
+	// Lightning comfort: the cloud's glow held to a share of the flash (it alone whited the frame out); the classic look keeps it all.
+	const float CloudGlow = ClassicLightning() ? 1.f : FlashArgs().CloudShare;
+	CloudMaterial->SetVectorParameterValue(TEXT("Flash"), FLinearColor(FlashParams.X, FlashParams.Y, FlashParams.Z, (FlashArgs().Parts & 2) ? Flash * FlashParams.W * CloudGlow : 0.f));
 	// Extinction per metre at full density: thicker in a storm.
 	CloudMaterial->SetScalarParameterValue(TEXT("CloudDensity"), FMath::Lerp(0.045f, 0.065f, float(W.CloudDarkness)) /* Graphics G1: real cumulus extinction, 0.05-0.1 /m */);
 }

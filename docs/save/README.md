@@ -34,7 +34,7 @@ starts and ends, when a drill is passed (with its lesson's medal), after each qu
     "audio": { "volume": 0.8, "boat": 1, "world": 1, "weather": 1, "signals": 1, "mono": false, "captions": true },
     "display": { "resolutionScale": 0, "frameCap": 0, "cinematicLook": false, "lensWater": true, "cameraShake": true, "nightHud": true,
                  "cameraView": "chase", "lookSpeed": 1, "invertLook": false, "cameraRecentre": true, "photoSpeed": 2,
-                 "hudScale": 100, "textScale": 100,
+                 "hudScale": 100, "textScale": 100, "reduceFlashes": false,
                  "speedUnits": "kn", "depthUnits": "ft", "headingsTrue": false, "autoStart": false, "pauseOnFocusLoss": false },
     "graphics": { "antiAliasing": -1, "shadowQuality": -1, "lightingQuality": -1, "reflectionQuality": -1, "cloudQuality": -1,
                   "waterQuality": -1, "foliageQuality": -1, "viewDistanceQuality": -1, "motionBlur": -1, "fieldOfView": 0,
