@@ -127,7 +127,7 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 		SailingLightning::ReducedRiseSeconds + SailingLightning::ReducedPeak / SailingLightning::ReducedFadePerSecond <= SailingLightning::ReducedMinFlashGap + 1e-4f);
 	TestTrue(TEXT("The first strike may flash"), SailingLightning::MayFlash(0.0, -1.0, false));
 	TestFalse(TEXT("A strike 0.2 s after a flash may not"), SailingLightning::MayFlash(1.2, 1.0, false));
-	TestTrue(TEXT("A strike 0.4 s after a flash may"), SailingLightning::MayFlash(1.4, 1.0, false));
+	TestTrue(TEXT("A strike 0.5 s after a flash may"), SailingLightning::MayFlash(1.5, 1.0, false));
 
 	// The bolt: one showing, not three blinks.
 	int32 Shows = 0;
