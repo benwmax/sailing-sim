@@ -3498,7 +3498,7 @@ void ASailboatPawn::UpdateLogbook(float DeltaSeconds)
 		const FString From = GM->GetLaunchSpot(Spot) ? Spot.Name : FString(TEXT("open water"));
 		Logbook.Begin(ASailingGameMode::WorldDisplayName(USailingSettings::Get()->World), UTF8_TO_TCHAR(BoatDisplayName(Boat.GetConfig().Type)), GM->GetUnixTime(), GM->GetUtcOffsetHours());
 		Logbook.Add(MakeLogEntry(TEXT("Event"), FString::Printf(TEXT("Underway from %s in the %hs; %s"), *From, BoatDisplayName(Boat.GetConfig().Type),
-			*FString(WeatherPresetName(GM->GetWeather().GetPreset())).ToLower())));
+			*GM->GetWeatherDisplayName().ToLower())));
 		// Watches on the half hour of the local clock.
 		NextWatchUnix = FMath::CeilToDouble(GM->GetUnixTime() / 1800.0) * 1800.0;
 		PassageIndex = GM->GetLake().Passage.Num() > 0 ? 0 : -1;
