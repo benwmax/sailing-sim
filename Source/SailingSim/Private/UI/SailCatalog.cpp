@@ -607,6 +607,11 @@ namespace SailCatalog
 			|| Type == int32(EBoatType::Bluebonnet) || Type == int32(EBoatType::Commonwealth);
 	}
 
+	bool IsWithdrawnBoat(int32 Type)
+	{
+		return Type == int32(Sailing::EBoatType::Lagoon42);
+	}
+
 	bool InSliceTier(const FString& TierId)
 	{
 		return !USailingSettings::SliceOnly() || TierId == TEXT("day-sailor") || TierId == TEXT("club-racer") || TierId == TEXT("coastal-cruiser");

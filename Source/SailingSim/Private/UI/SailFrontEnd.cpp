@@ -1202,7 +1202,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 	// selection: moving along the strip shows that boat (FSailShowroom swaps her in, debounced). Career 1: a locked boat
 	// can still be looked at, but not chosen; her card and the Next button say which certificate opens her.
 	const FCareerProgress Career = SailCareer::Progress();
-	if (!Career.IsBoatOpen(FSailSave::BoatId(Pending.Boat))) Pending.Boat = 0;
+	if (!Career.IsBoatOpen(FSailSave::BoatId(Pending.Boat)) || SailCatalog::IsWithdrawnBoat(Pending.Boat)) Pending.Boat = 0;
 	FocusedBoat = Pending.Boat;
 	bViewMode = false;
 	BoatCards.Reset();
@@ -1232,6 +1232,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 		// The fleet: the prologue's maxi isn't in the strip (brief section 8).
 		if (T == int32(Sailing::EBoatType::Maxi)) continue;
 		if (!SailCatalog::InSliceBoat(T)) continue;   // #399: the slice's boats only in a slice build
+		if (SailCatalog::IsWithdrawnBoat(T)) continue; // pulled until rebuilt (the Lagoon: docs/lagoon42-remodel-note.md)
 		const FString Locked = LockOf(T);
 		TSharedRef<SSailButton> Card = SNew(SSailButton).Padding(FMargin(8.f, 6.f))
 			.IsSelected_Lambda([this, T]() { return FocusedBoat == T; })
