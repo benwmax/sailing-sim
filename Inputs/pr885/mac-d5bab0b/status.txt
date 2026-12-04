@@ -1,0 +1,33 @@
+queued 14:38:46: after #856's boats gate push, stopping pq before its step 2
+#885 d5bab0b on main b0ef20c34 start 14:54:45
+  built, warnings 2
+Plugins/Sentry/Source/Sentry/Private/Apple/AppleSentryBreadcrumb.cpp:64:18: warning: 'setData:' is deprecated: Use setData(value:key:) instead; the data property setter will become read-only in a future release. [-Wdeprecated-declarations]
+Plugins/Sentry/Source/Sentry/Private/Mac/MacSentrySubsystem.cpp:144:29: warning: 'CGWindowListCreateImage' is deprecated: first deprecated in macOS 14.0 - Please use ScreenCaptureKit instead. [-Wdeprecated-declarations]
+  SailingSim.Physics (exit 0): 105 passed, 0 failed, 105 total 15:34:45
+  SailingSim.Smoke (exit 0): 39 passed, 0 failed, 39 total 15:35:09
+Success  SailingSim.Physics.DemoIrons
+Success  SailingSim.Physics.EasyMode
+  package exit 0 15:38:04
+  hobie lake demo, 25 min, High full res, chase telemetry, start 15:38:04
+[2026.12.04-15.38.27:503][  0]LogSailing: Boat ready: Hobie 16 in 127.8 ms
+    log: 'Demo: in irons' 41, 'Demo: stuck at' 0
+[2026.12.04-15.38.50:837][333]LogSailing: Demo: in irons at 630 N -538 E (t 23 s, TWA 4, -1.0 kn): backing the jib (1)
+[2026.12.04-15.39.35:688][848]LogSailing: Demo: in irons at 571 N -551 E (t 68 s, TWA -7, -0.3 kn): backing the jib (2)
+[2026.12.04-15.40.00:473][233]LogSailing: Demo: in irons at 559 N -547 E (t 93 s, TWA -12, -0.5 kn): backing the jib (3)
+[2026.12.04-15.40.46:947][ 81]LogSailing: Demo: in irons at 510 N -574 E (t 139 s, TWA 7, -0.5 kn): backing the jib (4)
+[2026.12.04-15.41.22:976][383]LogSailing: Demo: in irons at 484 N -600 E (t 175 s, TWA 5, -0.3 kn): backing the jib (5)
+[2026.12.04-15.42.03:500][987]LogSailing: Demo: in irons at 466 N -575 E (t 216 s, TWA 0, 0.4 kn): backing the jib (6)
+[2026.12.04-15.42.30:152][667]LogSailing: Demo: in irons at 464 N -560 E (t 242 s, TWA -0, -0.1 kn): backing the jib (7)
+[2026.12.04-15.43.00:527][584]LogSailing: Demo: in irons at 451 N -581 E (t 273 s, TWA 2, -0.2 kn): backing the jib (8)
+    in irons (|TWA| < 45 and STW < 1 kn): 425 s (28.3%)
+  lagoon lake demo, 25 min, High full res, chase telemetry, start 16:03:36
+  lagoon demo stopped at 16:08:24: Bean pulled the Lagoon 42 from Dec 11 (coordinator 16:08); her results below are partial
+[2026.12.04-16.03.38:925][  0]LogSailing: Boat ready: Lagoon 42 in 144.2 ms
+    log: 'Demo: in irons' 5, 'Demo: stuck at' 1
+[2026.12.04-16.04.06:706][630]LogSailing: Demo: in irons at 10 N -74 E (t 27 s, TWA 11, 0.8 kn): backing the jib (1)
+[2026.12.04-16.05.43:438][432]LogSailing: Demo: in irons at 30 N -48 E (t 124 s, TWA 30, 0.8 kn): backing the jib (2)
+[2026.12.04-16.06.26:769][983]LogSailing: Demo: in irons at 32 N -24 E (t 167 s, TWA 34, 0.9 kn): backing the jib (3)
+[2026.12.04-16.07.01:153][990]LogSailing: Demo: in irons at 31 N -2 E (t 202 s, TWA 41, 0.9 kn): backing the jib (4)
+[2026.12.04-16.07.46:590][618]LogSailing: Demo: stuck at 33 N 15 E (t 247 s, aground): restarting from the launch (1)
+[2026.12.04-16.08.15:407][365]LogSailing: Demo: in irons at 8 N -76 E (t 276 s, TWA -4, 0.5 kn): backing the jib (5)
+    no telemetry CSV

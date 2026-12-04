@@ -1,0 +1,12 @@
+Updating b0ef20c34..d5bab0b5e
+Fast-forward
+ Source/SailingPhysics/Private/EasyAssists.cpp    | 106 +++++++++++++++++++----
+ Source/SailingPhysics/Public/EasyAssists.h       |  49 +++++++++++
+ Source/SailingSim/Private/BoatPhysicsTask.cpp    |   1 +
+ Source/SailingSim/Private/SailboatPawn.cpp       |  30 +++++--
+ Source/SailingSim/Public/BoatPhysicsTask.h       |   2 +
+ Source/SailingSim/Public/SailboatPawn.h          |   4 +
+ Source/SailingSimTests/Private/EasyModeTests.cpp |  28 ++++++
+ docs/demo-irons/README.md                        |  59 +++++++++++++
+ 8 files changed, 256 insertions(+), 23 deletions(-)
+ create mode 100644 docs/demo-irons/README.md

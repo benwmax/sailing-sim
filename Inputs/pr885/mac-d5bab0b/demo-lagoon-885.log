@@ -1,0 +1,1259 @@
+﻿Log file open, 12/04/26 10:03:36
+LogInit: Running DelayedAutoRegister Phase StartOfEnginePreInit
+LogCore: Display: UTS: The Unreal Trace Server binary is not available ('../../../Engine/Binaries/Mac/UnrealTraceServer')
+LogTrace: Initializing trace...
+LogTrace: Finished trace initialization.
+LogCsvProfiler: Display: Metadata set : platform="Mac"
+LogCsvProfiler: Display: Metadata set : config="Development"
+LogCsvProfiler: Display: Metadata set : buildversion="++UE5+Release-5.8-CL-58902052"
+LogCsvProfiler: Display: Metadata set : engineversion="5.8.4-58902052+++UE5+Release-5.8"
+LogCsvProfiler: Display: Metadata set : enginereleaseversion="5.8.4"
+LogCsvProfiler: Display: Metadata set : os="macOS 27.2.1 26B131"
+LogCsvProfiler: Display: Metadata set : cpu="Apple|Apple M5 Pro"
+LogCsvProfiler: Display: Metadata set : pgoenabled="0"
+LogCsvProfiler: Display: Metadata set : pgoprofilingenabled="0"
+LogCsvProfiler: Display: Metadata set : ltoenabled="0"
+LogCsvProfiler: Display: Metadata set : asan="0"
+LogCsvProfiler: Display: Metadata set : mergedmodules="0"
+LogCsvProfiler: Display: Metadata set : compacttset="0"
+LogCsvProfiler: Display: Metadata set : commandline="" -SailingBench=1500 -windowed -ResX=1920 -ResY=1080 -SailingShot=demo-lagoon-885 -SailingQuality=High -SailingScreenPct=100 -SailingWorld=Lake -SailingDemo -SailingCapture=Chase -SailingBoat=Lagoon -installed""
+LogCsvProfiler: Display: Metadata set : loginid="ccc4e890874fdd47cbb6a0abd8cdd413"
+LogCsvProfiler: Display: Metadata set : llm="0"
+LogPakFile: Initializing PakPlatformFile
+LogIoDispatcher: Display: Mounted container '../../../SailingSim/Content/Paks/global.utoc', Id='ffffffffffffffff', Order=0, Slot=0, Options=(None), Flags=(), HasSoftRefs=False
+LogPakFile: Display: Initialized I/O dispatcher file backend. Mounted the global container: ../../../SailingSim/Content/Paks/global.utoc
+LogPakFile: Display: Found Pak file ../../../SailingSim/Content/Paks/SailingSim-Mac.pak attempting to mount.
+LogPakFile: Display: Mounting pak file ../../../SailingSim/Content/Paks/SailingSim-Mac.pak.
+LogIoDispatcher: Display: Mounted container '../../../SailingSim/Content/Paks/SailingSim-Mac.utoc', Id='64803bbe1d4423c1', Order=4, Slot=0, Options=(None), Flags=(Compressed|Indexed), HasSoftRefs=False
+LogFilePackageStore: Mounting container: Id=64803bbe1d4423c1, Order=4, NumPackages=6665
+LogPakFile: Display: Mounted IoStore container "../../../SailingSim/Content/Paks/SailingSim-Mac.utoc"
+LogPakFile: Display: Mounted Pak file '../../../SailingSim/Content/Paks/SailingSim-Mac.pak', mount point: '../../../'
+LogCsvProfiler: Display: Metadata set : zenstreaming="0"
+LogInit: Running DelayedAutoRegister Phase FileSystemReady
+LogInit: Running DelayedAutoRegister Phase TaskGraphSystemReady
+LogStats: Stats thread started at 0.149645
+LogInit: Running DelayedAutoRegister Phase StatSystemReady
+LogCsvProfiler: Display: Metadata set : systemresolution.resx="1280"
+LogCsvProfiler: Display: Metadata set : systemresolution.resy="720"
+LogICUInternationalization: OS requested locale 'en-US' is not supported. Using the OS requested language of 'en-US' as the locale.
+LogICUInternationalization: ICU TimeZone Detection - Raw Offset: -6:00, Platform Override: ''
+LogInit: Session CrashGUID >====================================================
+         Session CrashGUID >   UECC-Mac-5916A19A614CF24357895C8911969D8A
+         Session CrashGUID >====================================================
+LogConfig: No local boot hotfix file found at: [/Users/ben/Library/Containers/com.benwmax.SailingSim/Data/Library/Application Support/Epic/SailingSim/Saved/PersistentDownloadDir/HotfixForNextBoot.txt]
+LogInit: Running DelayedAutoRegister Phase IniSystemReady
+LogAudio: Display: Pre-Initializing Audio Device Manager...
+LogAudio: Display: AudioInfo: 'OPUS' Registered
+LogAudio: Display: AudioInfo: 'OGG' Registered
+LogAudio: Display: AudioInfo: 'ADPCM' Registered
+LogAudio: Display: AudioInfo: 'PCM' Registered
+LogAudio: Display: AudioInfo: 'BINKA' Registered
+LogAudio: Display: AudioInfo: 'RADA' Registered
+LogAudio: Display: Audio Device Manager Pre-Initialized
+LogPluginManager: Mounting Engine plugin Paper2D
+LogPluginManager: Mounting Engine plugin AISupport
+LogPluginManager: Mounting Engine plugin EnvironmentQueryEditor
+LogPluginManager: Mounting Engine plugin ACLPlugin
+LogPluginManager: Mounting Engine plugin AnimationData
+LogPluginManager: Mounting Engine plugin AnimatorKit
+LogPluginManager: Mounting Engine plugin ControlRig
+LogPluginManager: Mounting Engine plugin ControlRigModules
+LogPluginManager: Mounting Engine plugin ControlRigSpline
+LogPluginManager: Mounting Engine plugin DeformerGraph
+LogPluginManager: Mounting Engine plugin EaseCurveTool
+LogPluginManager: Mounting Engine plugin GameplayInsights
+LogPluginManager: Mounting Engine plugin IKRig
+LogPluginManager: Mounting Engine plugin PhysicsControl
+LogPluginManager: Mounting Engine plugin RigLogic
+LogPluginManager: Mounting Engine plugin SkeletalMeshModelingTools
+LogPluginManager: Mounting Engine plugin TweeningUtils
+LogPluginManager: Mounting Engine plugin AudioInsights
+LogPluginManager: Mounting Engine plugin AudioInsightsRuntime
+LogPluginManager: Mounting Engine plugin AudioModulationInsights
+LogPluginManager: Mounting Engine plugin BaseMaterial
+LogPluginManager: Mounting Engine plugin CameraShakePreviewer
+LogPluginManager: Mounting Engine plugin EngineCameras
+LogPluginManager: Mounting Engine plugin GameplayCameras
+LogPluginManager: Mounting Engine plugin ChaosCloth
+LogPluginManager: Mounting Engine plugin ChaosVD
+LogPluginManager: Mounting Engine plugin CompositeCore
+LogPluginManager: Mounting Engine plugin OodleNetwork
+LogPluginManager: Mounting Engine plugin Dataflow
+LogPluginManager: Mounting Engine plugin AnimationSharing
+LogPluginManager: Mounting Engine plugin ConcertMain
+LogPluginManager: Mounting Engine plugin ConcertSyncClient
+LogPluginManager: Mounting Engine plugin ConcertSyncCore
+LogPluginManager: Mounting Engine plugin ConcertSharedSlate
+LogPluginManager: Mounting Engine plugin DumpGPUServices
+LogPluginManager: Mounting Engine plugin NamingTokens
+LogPluginManager: Mounting Engine plugin PluginUtils
+LogPluginManager: Mounting Engine plugin ProjectLauncher
+LogPluginManager: Mounting Engine plugin FileSandbox
+LogPluginManager: Mounting Engine plugin UObjectPlugin
+LogPluginManager: Mounting Engine plugin AssetManagerEditor
+LogPluginManager: Mounting Engine plugin BlueprintHeaderView
+LogPluginManager: Mounting Engine plugin BlueprintMaterialTextureNodes
+LogPluginManager: Mounting Engine plugin ColorGrading
+LogPluginManager: Mounting Engine plugin ConsoleVariables
+LogPluginManager: Mounting Engine plugin ContentBrowserAssetDataSource
+LogPluginManager: Mounting Engine plugin CurveEditorTools
+LogPluginManager: Mounting Engine plugin DataValidation
+LogPluginManager: Mounting Engine plugin EditorScriptingUtilities
+LogPluginManager: Mounting Engine plugin EngineAssetDefinitions
+LogPluginManager: Mounting Engine plugin FacialAnimation
+LogPluginManager: Mounting Engine plugin GeometryMode
+LogPluginManager: Mounting Engine plugin MaterialAssetWizard
+LogPluginManager: Mounting Engine plugin LightMixer
+LogPluginManager: Mounting Engine plugin ObjectMixer
+LogPluginManager: Mounting Engine plugin ProxyLODPlugin
+LogPluginManager: Mounting Engine plugin SequencerAnimTools
+LogPluginManager: Mounting Engine plugin SpeedTreeImporter
+LogPluginManager: Mounting Engine plugin UMGWidgetPreview
+LogAssetRegistry: Premade AssetRegistry loaded from '../../../SailingSim/AssetRegistry.bin'.
+LogPluginManager: Mounting Engine plugin UVEditor
+LogPluginManager: Mounting Engine plugin EnhancedInput
+LogPluginManager: Mounting Engine plugin DatasmithContent
+LogPluginManager: Mounting Engine plugin GLTFExporter
+LogPluginManager: Mounting Engine plugin VariantManager
+LogPluginManager: Mounting Engine plugin VariantManagerContent
+LogPluginManager: Mounting Engine plugin Scribble
+LogPluginManager: Mounting Engine plugin AutomationUtils
+LogPluginManager: Mounting Engine plugin BackChannel
+LogPluginManager: Mounting Engine plugin Buoyancy
+LogPluginManager: Mounting Engine plugin ChaosCaching
+LogPluginManager: Mounting Engine plugin ChaosEditor
+LogPluginManager: Mounting Engine plugin ChaosNiagara
+LogPluginManager: Mounting Engine plugin ChaosSolverPlugin
+LogPluginManager: Mounting Engine plugin ChaosUserDataPT
+LogPluginManager: Mounting Engine plugin CharacterAI
+LogPluginManager: Mounting Engine plugin ControlRigPhysics
+LogPluginManager: Mounting Engine plugin EditorDataStorage
+LogPluginManager: Mounting Engine plugin EditorDataStorageFeatures
+LogPluginManager: Mounting Engine plugin EditorPerformance
+LogPluginManager: Mounting Engine plugin EditorTRSGizmo
+LogPluginManager: Mounting Engine plugin Fracture
+LogPluginManager: Mounting Engine plugin FullBodyIK
+LogPluginManager: Mounting Engine plugin GeometryCollectionPlugin
+LogPluginManager: Mounting Engine plugin GeometryDataflow
+LogPluginManager: Mounting Engine plugin GizmoFramework
+LogPluginManager: Mounting Engine plugin GlobalConfigurationData
+LogPluginManager: Mounting Engine plugin InterchangeAxfAssets
+LogPluginManager: Mounting Engine plugin Landmass
+LogPluginManager: Mounting Engine plugin LevelSequenceNavigatorBridge
+LogPluginManager: Mounting Engine plugin LocalizableMessage
+LogPluginManager: Mounting Engine plugin MutableAssetUserData
+LogPluginManager: Mounting Engine plugin PlanarCut
+LogPluginManager: Mounting Engine plugin PlatformCrypto
+LogPluginManager: Mounting Engine plugin PythonScriptPlugin
+LogPluginManager: Mounting Engine plugin RuntimeTelemetry
+LogPluginManager: Mounting Engine plugin ToolPresets
+LogPluginManager: Mounting Engine plugin Water
+LogPluginManager: Mounting Engine plugin Cascade
+LogPluginManager: Mounting Engine plugin Niagara
+LogPluginManager: Mounting Engine plugin NiagaraPreviewContent
+LogPluginManager: Mounting Engine plugin NiagaraSimCaching
+LogPluginManager: Mounting Engine plugin AlembicImporter
+LogPluginManager: Mounting Engine plugin InterchangeAssets
+LogPluginManager: Mounting Engine plugin InterchangeEditor
+LogPluginManager: Mounting Engine plugin Interchange
+LogPluginManager: Mounting Engine plugin AvfMedia
+LogPluginManager: Mounting Engine plugin ImgMedia
+LogPluginManager: Mounting Engine plugin MP4Utilities
+LogPluginManager: Mounting Engine plugin MediaCompositing
+LogPluginManager: Mounting Engine plugin MediaPlate
+LogPluginManager: Mounting Engine plugin TmvMedia
+LogPluginManager: Mounting Engine plugin WebMMedia
+LogPluginManager: Mounting Engine plugin WmfMedia
+LogPluginManager: Mounting Engine plugin MeshPainting
+LogPluginManager: Mounting Engine plugin TcpMessaging
+LogPluginManager: Mounting Engine plugin UdpMessaging
+LogPluginManager: Mounting Engine plugin MetaHumanSDK
+LogPluginManager: Mounting Engine plugin ActorSequence
+LogPluginManager: Mounting Engine plugin LevelSequenceEditor
+LogPluginManager: Mounting Engine plugin SequenceValidator
+LogPluginManager: Mounting Engine plugin SequencerScripting
+LogPluginManager: Mounting Engine plugin TemplateSequence
+LogPluginManager: Mounting Engine plugin Mutable
+LogPluginManager: Mounting Engine plugin NNEDenoiser
+LogPluginManager: Mounting Engine plugin NNERuntimeORT
+LogPluginManager: Mounting Engine plugin OnlineBase
+LogPluginManager: Mounting Engine plugin OnlineServices
+LogPluginManager: Mounting Engine plugin OnlineSubsystem
+LogPluginManager: Mounting Engine plugin OnlineSubsystemNull
+LogPluginManager: Mounting Engine plugin OnlineSubsystemUtils
+LogPluginManager: Mounting Engine plugin PCG
+LogPluginManager: Mounting Engine plugin AutomatedPerfTestTools
+LogPluginManager: Mounting Engine plugin LauncherChunkInstaller
+LogPluginManager: Mounting Engine plugin ActorLayerUtilities
+LogPluginManager: Mounting Engine plugin AndroidFileServer
+LogPluginManager: Mounting Engine plugin AndroidPermission
+LogPluginManager: Mounting Engine plugin AppleImageUtils
+LogPluginManager: Mounting Engine plugin AppleMoviePlayer
+LogPluginManager: Mounting Engine plugin ArchVisCharacter
+LogPluginManager: Mounting Engine plugin AssetTags
+LogPluginManager: Mounting Engine plugin AudioCapture
+LogPluginManager: Mounting Engine plugin AudioSynesthesia
+LogPluginManager: Mounting Engine plugin AudioWidgets
+LogPluginManager: Mounting Engine plugin CableComponent
+LogPluginManager: Mounting Engine plugin ChunkDownloader
+LogPluginManager: Mounting Engine plugin ComputeFramework
+LogPluginManager: Mounting Engine plugin CustomMeshComponent
+LogPluginManager: Mounting Engine plugin SQLiteCore
+LogPluginManager: Mounting Engine plugin ExampleDeviceProfileSelector
+LogPluginManager: Mounting Engine plugin GeometryCache
+LogPluginManager: Mounting Engine plugin GeometryProcessing
+LogPluginManager: Mounting Engine plugin GooglePAD
+LogPluginManager: Mounting Engine plugin HairStrands
+LogPluginManager: Mounting Engine plugin InputDebugging
+LogPluginManager: Mounting Engine plugin LocationServicesBPLibrary
+LogPluginManager: Mounting Engine plugin MeshModelingToolset
+LogPluginManager: Mounting Engine plugin Metasound
+LogPluginManager: Mounting Engine plugin MobilePatchingUtils
+LogPluginManager: Mounting Engine plugin ModelViewViewModel
+LogPluginManager: Mounting Engine plugin MsQuic
+LogPluginManager: Mounting Engine plugin ProceduralMeshComponent
+LogPluginManager: Mounting Engine plugin PropertyAccessEditor
+LogPluginManager: Mounting Engine plugin PropertyBindingUtils
+LogPluginManager: Mounting Engine plugin ResonanceAudio
+LogPluginManager: Mounting Engine plugin RigVM
+LogPluginManager: Mounting Engine plugin SignificanceManager
+LogPluginManager: Mounting Engine plugin SkeletalMerging
+LogPluginManager: Mounting Engine plugin SoundFields
+LogPluginManager: Mounting Engine plugin StateTree
+LogPluginManager: Mounting Engine plugin Synthesis
+LogPluginManager: Mounting Engine plugin WaveTable
+LogPluginManager: Mounting Engine plugin WebMMoviePlayer
+LogPluginManager: Mounting Engine plugin InterchangeTests
+LogPluginManager: Mounting Engine plugin TraceUtilities
+LogPluginManager: Mounting Engine plugin Takes
+LogPluginManager: Mounting Engine plugin WorldMetrics
+LogPluginManager: Mounting Project plugin Sentry
+LogInit: Running DelayedAutoRegister Phase EarliestPossiblePluginsLoaded
+LogConfig: Applying CVar settings from Section [/Script/CompositeCore.CompositeCorePluginSettings] File [Engine]
+LogAnalytics: Display: Provider StudioTelemetry.Provider.Log is disabled for this application
+LogAnalytics: Display: Provider StudioTelemetry.Provider.CSV is disabled for this application
+LogAnalytics: Display: Provider StudioTelemetry.Provider.Horde is disabled for this application
+LogStudioTelemetry: Started StudioTelemetry Session
+LogInit: Creating http thread with maximum 256 concurrent requests
+LogOnline: OSS: Created online subsystem instance for: NULL
+LogOnline: OSS: TryLoadSubsystemAndSetDefault: Loaded subsystem for type [NULL]
+LogInit: ExecutableName: SailingSim
+LogInit: Build: ++UE5+Release-5.8-CL-58902052
+LogInit: Platform=Mac
+LogInit: MachineId=ccc4e890874fdd47cbb6a0abd8cdd413
+LogInit: DeviceId=
+LogInit: Engine Version: 5.8.4-58902052+++UE5+Release-5.8
+LogInit: Compatible Engine Version: 5.8.0-55116800+++UE5+Release-5.8
+LogInit: Net CL: 55116800
+LogInit: OS: macOS 27.2.1 (26B131), CPU: Apple M5 Pro, GPU: Apple M5 Pro
+LogInit: CPU Model ID: 0, microcode revision: 0
+LogInit: Compiled (64-bit): Oct  5 2026 20:35:12
+LogInit: Architecture: arm64
+LogInit: Compiled with Clang: 17.0.0 (clang-1700.4.4.1)
+LogInit: Build Configuration: Development
+LogInit: Branch Name: ++UE5+Release-5.8
+LogInit: Command Line:  -SailingBench=1500 -windowed -ResX=1920 -ResY=1080 -SailingShot=demo-lagoon-885 -SailingQuality=High -SailingScreenPct=100 -SailingWorld=Lake -SailingDemo -SailingCapture=Chase -SailingBoat=Lagoon -installed
+LogInit: Base Directory: /Users/ben/myProjects/sailing-sim/Artifacts/wt-code/Packaged/Mac/SailingSim.app/Contents/UE/SailingSim/Binaries/Mac/
+LogInit: Allocator: Binned3
+LogInit: Installed Engine Build: 1
+LogInit: This binary is optimized with LTO: no, PGO: no, instrumented for PGO data collection: no
+LogDevObjectVersion: Number of dev versions registered: 44
+LogDevObjectVersion:   Dev-Blueprints (B0D832E4-1F89-4F0D-ACCF-7EB736FD4AA2): 10
+LogDevObjectVersion:   Dev-Build (E1C64328-A22C-4D53-A36C-8E866417BD8C): 0
+LogDevObjectVersion:   Dev-Core (375EC13C-06E4-48FB-B500-84F0262A717E): 4
+LogDevObjectVersion:   Dev-Editor (E4B068ED-F494-42E9-A231-DA0B2E46BB41): 40
+LogDevObjectVersion:   Dev-Framework (CFFC743F-43B0-4480-9391-14DF171D2073): 37
+LogDevObjectVersion:   Dev-Mobile (B02B49B5-BB20-44E9-A304-32B752E40360): 3
+LogDevObjectVersion:   Dev-Networking (A4E4105C-59A1-49B5-A7C5-40C4547EDFEE): 0
+LogDevObjectVersion:   Dev-Online (39C831C9-5AE6-47DC-9A44-9C173E1C8E7C): 0
+LogDevObjectVersion:   Dev-Physics (78F01B33-EBEA-4F98-B9B4-84EACCB95AA2): 20
+LogDevObjectVersion:   Dev-Platform (6631380F-2D4D-43E0-8009-CF276956A95A): 0
+LogDevObjectVersion:   Dev-Rendering (12F88B9F-8875-4AFC-A67C-D90C383ABD29): 49
+LogDevObjectVersion:   Dev-Sequencer (7B5AE74C-D270-4C10-A958-57980B212A5A): 13
+LogDevObjectVersion:   Dev-VR (D7296918-1DD6-4BDD-9DE2-64A83CC13884): 3
+LogDevObjectVersion:   Dev-LoadTimes (C2A15278-BFE7-4AFE-6C17-90FF531DF755): 1
+LogDevObjectVersion:   Private-Geometry (6EACA3D4-40EC-4CC1-B786-8BED09428FC5): 3
+LogDevObjectVersion:   Dev-AnimPhys (29E575DD-E0A3-4627-9D10-D276232CDCEA): 17
+LogDevObjectVersion:   Dev-Anim (AF43A65D-7FD3-4947-9873-3E8ED9C1BB05): 15
+LogDevObjectVersion:   Dev-ReflectionCapture (6B266CEC-1EC7-4B8F-A30B-E4D90942FC07): 1
+LogDevObjectVersion:   Dev-Automation (0DF73D61-A23F-47EA-B727-89E90C41499A): 1
+LogDevObjectVersion:   FortniteMain (601D1886-AC64-4F84-AA16-D3DE0DEAC7D6): 268
+LogDevObjectVersion:   FortniteValkyrie (8DBC2C5B-54A7-43E0-A768-FCBB7DA29060): 8
+LogDevObjectVersion:   FortniteSeason (5B4C06B7-2463-4AF8-805B-BF70CDF5D0DD): 15
+LogDevObjectVersion:   FortniteRelease (E7086368-6B23-4C58-8439-1B7016265E91): 20
+LogDevObjectVersion:   Dev-Enterprise (9DFFBCD6-494F-0158-E221-12823C92A888): 11
+LogDevObjectVersion:   Dev-Niagara (F2AED0AC-9AFE-416F-8664-AA7FFA26D6FC): 1
+LogDevObjectVersion:   Dev-Destruction (174F1F0B-B4C6-45A5-B13F-2EE8D0FB917D): 10
+LogDevObjectVersion:   Dev-Physics-Ext (35F94A83-E258-406C-A318-09F59610247C): 41
+LogDevObjectVersion:   Dev-PhysicsMaterial-Chaos (B68FC16E-8B1B-42E2-B453-215C058844FE): 1
+LogDevObjectVersion:   Dev-CineCamera (B2E18506-4273-CFC2-A54E-F4BB758BBA07): 1
+LogDevObjectVersion:   Dev-VirtualProduction (64F58936-FD1B-42BA-BA96-7289D5D0FA4E): 1
+LogDevObjectVersion:   UE5-Main (697DD581-E64F-41AB-AA4A-51ECBEB7B628): 123
+LogDevObjectVersion:   UE5-Release (D89B5E42-24BD-4D46-8412-ACA8DF641779): 68
+LogDevObjectVersion:   UE5-SpecialProject (59DA5D52-1232-4948-B878-597870B8E98B): 9
+LogDevObjectVersion:   Dev-MediaFramework (6F0ED827-A609-4895-9C91-998D90180EA4): 2
+LogDevObjectVersion:   Dev-NaniteResearch (30D58BE3-95EA-4282-A6E3-B159D8EBB06A): 1
+LogDevObjectVersion:   Dev-PhysicsControl (E68A5C1A-42C3-CA0D-B014-41B228C1F2DD): 33
+LogDevObjectVersion:   Dev-ComputeFramework (6304A3E7-0059-4F59-8CFC-21BD7721FD4E): 0
+LogDevObjectVersion:   Dev-RigVM (DC49959B-53C0-4DE7-9156-EA885E7C5D39): 25
+LogDevObjectVersion:   Dev-ControlRig (A7820CFB-20A7-4359-8C54-2C149623CF50): 43
+LogDevObjectVersion:   Dev-RigPhysics (B7F3D285-4A1C-5E08-2D6B-9F71C50E8A14): 6
+LogDevObjectVersion:   Dev-Optimus (93EDE1AA-10CA-7375-4DF9-8A2849B157A0): 14
+LogDevObjectVersion:   Dev-IKRig (F6DFBB78-BB50-A0E4-4018-B84D60CBAF23): 14
+LogDevObjectVersion:   FN-Main-InterchangePipeline (B69D2E47-E2A8-4003-BF77-18A492C4D899): 2
+LogDevObjectVersion:   Dev-Scribble (DC49359B-53C0-4DE7-9126-EA885E1C5D39): 0
+LogInit: Presizing for max 2097152 objects, including 1 objects not considered by GC.
+LogStreaming: Display: AsyncLoading2 - Created: Async Loading Thread: true, Async Post Load: true, Multithreaded: false
+LogInit: Object subsystem initialized
+LogConfig: Set CVar [[con.DebugEarlyDefault:1]]
+LogConfig: CVar [[con.DebugLateDefault:1]] deferred - dummy variable created
+LogConfig: CVar [[con.DebugLateCheat:1]] deferred - dummy variable created
+LogConfig: CVar [[LogNamedEventFilters:Frame *]] deferred - dummy variable created
+LogConfig: Set CVar [[r.setres:1280x720]]
+LogConfig: Set CVar [[g.TimeoutForBlockOnRenderFence:300000]]
+LogConfig: CVar [[framepro.ScopeMinTimeMicroseconds:10]] deferred - dummy variable created
+LogConfig: Set CVar [[fx.NiagaraAllowRuntimeScalabilityChanges:1]]
+LogConfig: CVar [[QualityLevelMapping:high]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[con.DebugLateDefault:1]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[con.DebugLateCheat:1]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[LogNamedEventFilters:Frame *]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[framepro.ScopeMinTimeMicroseconds:10]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[QualityLevelMapping:high]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: Applying CVar settings from Section [/Script/Engine.RendererSettings] File [Engine]
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[VisualizeCalibrationColorMaterialPath:/Engine/EngineMaterials/PPM_DefaultCalibrationColor.PPM_DefaultCalibrationColor]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[VisualizeCalibrationGrayscaleMaterialPath:/Engine/EngineMaterials/PPM_DefaultCalibrationGrayscale.PPM_DefaultCalibrationGrayscale]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.GPUCrashDebugging:0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[MaxSkinBones:(Default=65536,PerPlatform=(("Mobile", 256)))]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.Substrate.RoughDiffuse:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.Substrate.ShadingQuality:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.Substrate.TileCoord8bits:0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.Substrate.Glints:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.Substrate.ClosuresPerPixel:4]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.Refraction.Blur:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.AllowStaticLighting:0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.Shadow.Virtual.Enable:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.DynamicGlobalIlluminationMethod:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.ReflectionMethod:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.SkyAtmosphere:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.GenerateMeshDistanceFields:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.Substrate:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.RayTracing:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.RayTracing.EnableOnDemand:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.SkinCache.CompileShaders:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.Nanite.ProjectEnabled:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.GPUSkin.Support16BitBoneIndex:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[r.GPUSkin.UnlimitedBoneInfluences:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Applying CVar settings from Section [/Script/Engine.RendererOverrideSettings] File [Engine]
+[2026.12.04-16.03.36:644][  0]LogConfig: Applying CVar settings from Section [/Script/Engine.StreamingSettings] File [Engine]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.MinBulkDataSizeForAsyncLoading:131072]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.AsyncLoadingThreadEnabled:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.EventDrivenLoaderEnabled:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.WarnIfTimeLimitExceeded:0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.TimeLimitExceededMultiplier:1.5]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.TimeLimitExceededMinTime:0.005]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.UseBackgroundLevelStreaming:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.PriorityAsyncLoadingExtraTime:15.0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.LevelStreamingActorsUpdateTimeLimit:5.0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.PriorityLevelStreamingActorsUpdateExtraTime:5.0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.LevelStreamingComponentsRegistrationGranularity:10]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.UnregisterComponentsTimeLimit:1.0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.LevelStreamingComponentsUnregistrationGranularity:5]]
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[s.MaxPackageSummarySize:16384]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[s.FlushStreamingOnExit:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[FixedBootOrder:/Script/Engine/Default__SoundBase]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[FixedBootOrder:/Script/Engine/Default__MaterialInterface]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[FixedBootOrder:/Script/Engine/Default__DeviceProfileManager]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: Applying CVar settings from Section [/Script/Engine.GarbageCollectionSettings] File [Engine]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.MaxObjectsNotConsideredByGC:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.NumRetriesBeforeForcingGC:10]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.AllowParallelGC:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.TimeBetweenPurgingPendingKillObjects:61.1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.MaxObjectsInEditor:25165824]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.IncrementalBeginDestroyEnabled:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.CreateGCClusters:1]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.MinGCClusterSize:5]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.AssetClustreringEnabled:0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.ActorClusteringEnabled:0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Set CVar [[gc.VerifyUObjectsAreNotFGCObjects:0]]
+[2026.12.04-16.03.36:644][  0]LogConfig: Applying CVar settings from Section [/Script/Engine.NetworkSettings] File [Engine]
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[NetworkEmulationProfiles:(ProfileName="Average",ToolTip="Simulates average internet conditions")]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[NetworkEmulationProfiles:(ProfileName="Bad",ToolTip="Simulates laggy internet conditions")]] deferred - dummy variable created
+[2026.12.04-16.03.36:644][  0]LogConfig: CVar [[NetworkEmulationProfiles:(ProfileName="BufferBloat",ToolTip="Simulates a connection affected by buffer bloat (in and out)")]] deferred - dummy variable created
+[2026.12.04-16.03.36:645][  0]LogCsvProfiler: Display: Metadata set : systemresolution.resx="1440"
+[2026.12.04-16.03.36:645][  0]LogCsvProfiler: Display: Metadata set : systemresolution.resy="1080"
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [ViewDistanceQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkeletalMeshLODBias:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.ViewDistanceScale:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [AntiAliasingQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.FXAA.Quality:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TemporalAA.Quality:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TSR.History.R11G11B10:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TSR.History.ScreenPercentage:200]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TSR.History.UpdateQuality:3]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TSR.ShadingRejection.Flickering:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TSR.RejectionAntiAliasingQuality:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TSR.ReprojectionField:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TSR.Resurrection:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [ShadowQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LightFunctionQuality:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.ShadowQuality:5]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.CSM.MaxCascades:10]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.MaxResolution:2048]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.MaxCSMResolution:2048]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.RadiusThreshold:0.01]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.DistanceScale:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.CSM.TransitionScale:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.PreShadowResolutionFactor:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DistanceFieldShadowing:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.VolumetricFog:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.VolumetricFog.GridPixelSize:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.VolumetricFog.GridSizeZ:128]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.VolumetricFog.HistoryMissSupersampleCount:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LightMaxDrawDistanceScale:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.CapsuleShadows:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.MaxPhysicalPages:4096]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.ResolutionLodBiasDirectional:-1.5]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving:-1.5]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.ResolutionLodBiasLocal:0.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.ResolutionLodBiasLocalMoving:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.SMRT.RayCountDirectional:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.SMRT.SamplesPerRayDirectional:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.SMRT.RayCountLocal:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.SMRT.SamplesPerRayLocal:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Shadow.Virtual.MarkCoarsePagesLocal:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.NumSamplesPerPixel:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.DownsampleMode:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.ScreenTraces.Quality:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.FrontLayerTranslucency.Allow:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.FrontLayerTranslucency.SpecularOnly:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.FrontLayerTranslucency.SoftShadows:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.FrontLayerTranslucency.TexturedRectLights:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.Spatial.UseHistorySpatialVariance:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.Volume.GridPixelSize:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MegaLights.Volume.GridSizeZ:128]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [GlobalIlluminationQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DistanceFieldAO:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkylightIntensityMultiplier:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.AOQuality:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.DiffuseIndirect.Allow:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.FinalGatherMethod:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.SurfaceCache.AtlasSize:4096]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.SurfaceCache.CardTexelDensityScale:100]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.SurfaceCache.CardMinResolution:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.SurfaceCache.CardMaxResolution:512]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.DirectLighting.MaxLightsPerTile:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.DirectLighting.UpdateFactor:32]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.Radiosity.UpdateFactor:64]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.Radiosity.ProbeSpacing:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.Radiosity.HemisphereProbeResolution:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TraceMeshSDFs.Allow:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution:32]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget:150]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.DownsampleFactor:16]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.NumAdaptiveProbes:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.TracingOctahedronResolution:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.IrradianceFormat:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.StochasticInterpolation:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.FullResolutionJitterWidth:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.TwoSidedFoliageBackfaceDiffuse:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ScreenTraces.HZBTraversal.FullResDepth:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.DownsampleFactor:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.SliceCount:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.BentNormal:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.HZB:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.ForegroundSampleRejectPower:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.FoliageOcclusionStrength:.7]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.GridPixelSize:32]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.TraceFromVolume:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.ShareRadianceCacheWithOpaque:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.SpatialFilter:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.TracingOctahedronResolution:3]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.RadianceCache.ProbeResolution:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.RadianceCache.GridResolution:24]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget:100]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.HardwareRayTracing.HitLighting.Allowed:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.RayTracing.Scene.BuildMode:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.RayTracing.Geometry.SkeletalMeshes:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MeshCardRepresentation.SkeletalMesh:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.RayTracing.DynamicGeometry.MaxUpdatePrimitivesPerFrame:-1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [ReflectionQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SSR.Quality:3]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SSR.HalfResSceneColor:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.Reflections.Allow:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.Reflections.DownsampleFactor:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.Reflections.MaxRoughnessToTraceForFoliage:0.4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.MaxRoughnessToEvaluateRoughSpecularForFoliage:0.8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.Reflections.ScreenSpaceReconstruction.NumSamples:5]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.Reflections.ScreenSpaceReconstruction.MinWeight:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyReflections.FrontLayer.Allow:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyReflections.FrontLayer.Enable:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [PostProcessQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MotionBlurQuality:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MotionBlur.HalfResGather:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.AmbientOcclusionMipLevelFactor:0.4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.AmbientOcclusionMaxQuality:100]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.AmbientOcclusionLevels:-1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.AmbientOcclusionRadiusScale:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DepthOfFieldQuality:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.RenderTargetPoolMin:400]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LensFlareQuality:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SceneColorFringeQuality:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.EyeAdaptationQuality:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.BloomQuality:5]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Bloom.ScreenPercentage:50.000]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.FastBlurThreshold:100]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Upscale.Quality:3]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LightShaftQuality:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Filter.SizeScale:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LUT.Shaper:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LUT.Size:32]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Tonemapper.Quality:5]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Gather.ResolutionDivisor:2         ; lower gathering resolution]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Gather.AccumulatorQuality:1        ; higher gathering accumulator quality]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Gather.PostfilterMethod:1          ; Median3x3 postfilering method]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Gather.EnableBokehSettings:0       ; no bokeh simulation when gathering]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Gather.RingCount:4                 ; medium number of samples when gathering]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Scatter.ForegroundCompositing:1    ; additive foreground scattering]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Scatter.BackgroundCompositing:2    ; additive background scattering]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Scatter.EnableBokehSettings:1      ; bokeh simulation when scattering]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Scatter.MaxSpriteRatio:0.1         ; only a maximum of 10% of scattered bokeh]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Recombine.Quality:1                ; cheap slight out of focus]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Recombine.EnableBokehSettings:0    ; no bokeh simulation on slight out of focus]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.TemporalAAQuality:1                ; more stable temporal accumulation]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Kernel.MaxForegroundRadius:0.025]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DOF.Kernel.MaxBackgroundRadius:0.025]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [TextureQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Streaming.MipBias:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Streaming.AmortizeCPUToGPUCopy:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Streaming.MaxNumTexturesToStreamPerFrame:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Streaming.Boost:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MaxAnisotropy:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.VT.MaxAnisotropy:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Streaming.LimitPoolSizeToVRAM:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Streaming.PoolSize:1000]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Streaming.MaxEffectiveScreenSize:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [EffectsQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TranslucencyLightingVolume.Dim:64]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.RefractionQuality:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SceneColorFormat:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.DetailMode:3]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.TranslucencyLightingVolume.Blur:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.MaterialQualityLevel:1 ; High quality]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SSS.Scale:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SSS.SampleSet:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SSS.Quality:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SSS.HalfRes:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SSGI.Quality:3]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.EmitterSpawnRateScale:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.ParticleLightQuality:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.AerialPerspectiveLUT.FastApplyOnOpaque:1 ; Always have FastSkyLUT 1 in this case to avoid wrong sky]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.AerialPerspectiveLUT.SampleCountMaxPerSlice:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.AerialPerspectiveLUT.DepthResolution:16.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.FastSkyLUT:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.FastSkyLUT.SampleCountMin:4.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.FastSkyLUT.SampleCountMax:128.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.SampleCountMin:4.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.SampleCountMax:128.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.TransmittanceLUT.UseSmallFormat:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.TransmittanceLUT.SampleCount:10.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.SkyAtmosphere.MultiScatteringLUT.SampleCount:15.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Fog.SeparateComposition:-1	; Allow fog separate composition when FSSS is enabled.]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[fx.Niagara.QualityLevel:3]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Refraction.OffsetQuality:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HeterogeneousVolumes.Allowed:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HeterogeneousVolumes.DownsampleFactor:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HeterogeneousVolumes.MaxStepCount:256]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HeterogeneousVolumes.Shadows.Resolution:512]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HeterogeneousVolumes.Shadows.Precision:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HeterogeneousVolumes.UseExistenceMask:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [FoliageQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[foliage.DensityScale:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[grass.DensityScale:1.0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[pcg.Quality:3]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [ShadingQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HairStrands.SkyLighting.IntegrationType:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HairStrands.SkyAO.SampleCount:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HairStrands.Visibility.MSAA.SamplePerPixel:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.AnisotropicMaterials:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [LandscapeQuality@3] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogInit: Selected Device Profile: [Mac]
+[2026.12.04-16.03.36:645][  0]LogInit: Selected Device Profile: [Mac]
+[2026.12.04-16.03.36:645][  0]LogHAL: Display: Platform has ~ 48 GB [51539607552 / 68719476736 / 48], which maps to Largest [LargestMinGB=32, LargerMinGB=12, DefaultMinGB=8, SmallerMinGB=6, SmallestMinGB=0)
+[2026.12.04-16.03.36:645][  0]LogDeviceProfileManager: Going up to parent DeviceProfile []
+[2026.12.04-16.03.36:645][  0]LogDeviceProfileManager: Pushing Device Profile CVar: [[r.Shaders.ZeroInitialise:1 -> 1]]
+[2026.12.04-16.03.36:645][  0]LogDeviceProfileManager: Pushing Device Profile CVar: [[r.Shaders.BoundsChecking:1 -> 1]]
+[2026.12.04-16.03.36:645][  0]LogDeviceProfileManager: Pushing Device Profile CVar: [[UI.SlateSDFText.RasterizationMode:Bitmap -> Msdf]]
+[2026.12.04-16.03.36:645][  0]LogDeviceProfileManager: Pushing Device Profile CVar: [[UI.SlateSDFText.ResolutionLevel:2 -> 2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [GlobalIlluminationQuality@2] File [Scalability]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.AOQuality:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.SurfaceCache.AtlasSize:3584]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.SurfaceCache.CardMinResolution:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.DirectLighting.MaxLightsPerTile:4]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.DirectLighting.UpdateFactor:64]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.Radiosity.UpdateFactor:128]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.Radiosity.ProbeSpacing:8]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.LumenScene.Radiosity.HemisphereProbeResolution:3]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TraceMeshSDFs.Allow:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution:16]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget:100]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.DownsampleFactor:32]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.NumAdaptiveProbes:16]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.IrradianceFormat:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.StochasticInterpolation:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.TwoSidedFoliageBackfaceDiffuse:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.DownsampleFactor:2]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.BentNormal:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.HZB:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.ScreenProbeGather.ShortRangeAO.HorizonSearch.ForegroundSampleRejectPower:1.5]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.GridPixelSize:64]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.TraceFromVolume:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.TranslucencyVolume.RadianceCache.NumProbesToTraceBudget:70]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.Lumen.HardwareRayTracing.HitLighting.Allowed:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.RayTracing.Scene.BuildMode:0]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [Startup] File [../../../Engine/Config/ConsoleVariables.ini]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[p.chaos.AllowCreatePhysxBodies:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[fx.SkipVectorVMBackendOptimizations:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [Startup_Mac] File [../../../Engine/Config/ConsoleVariables.ini]
+[2026.12.04-16.03.36:645][  0]LogConfig: Applying CVar settings from Section [ConsoleVariables] File [Engine]
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[r.HairStrands.Visibility.MSAA.SamplePerPixel:1]]
+[2026.12.04-16.03.36:645][  0]LogConfig: CVar [[r.SceneCulling.ExplicitCellBounds:1]] deferred - dummy variable created
+[2026.12.04-16.03.36:645][  0]LogConfig: Set CVar [[Slate.NoAnimationOnTabForegroundedEvent:1]]
+[2026.12.04-16.03.36:645][  0]LogInit: macOS 27.2.1 (26B131)
+[2026.12.04-16.03.36:645][  0]LogInit: Model: Mac17,8
+[2026.12.04-16.03.36:645][  0]LogInit: CPU: Apple M5 Pro
+[2026.12.04-16.03.36:645][  0]LogInit: CPU Page size=16384, Cores=18, HT=18
+[2026.12.04-16.03.36:645][  0]LogInit: Computer: Bens-MacBook-Pro.local
+[2026.12.04-16.03.36:645][  0]LogInit: User: ben
+[2026.12.04-16.03.36:645][  0]LogInit: High frequency timer resolution =24.000000 MHz
+[2026.12.04-16.03.36:645][  0]LogInit: Power Source: AC Power
+[2026.12.04-16.03.36:646][  0]LogApplePlatformMisc: Network path changed (IsConstrained=0, IsExpensive=0)
+[2026.12.04-16.03.36:646][  0]LogInit: Memory total: Physical=48.0GB (48GB approx) Pagefile=3.0GB Virtual=51.0GB
+[2026.12.04-16.03.36:646][  0]LogCsvProfiler: Display: Metadata set : extradevelopmentmemorymb="0"
+[2026.12.04-16.03.36:646][  0]LogSpline: Registered spline type: TypeId=0x54E3AD22, Impl=MultiSpline, Value=Vector
+[2026.12.04-16.03.36:646][  0]LogChaosDD: Chaos Debug Draw Startup
+[2026.12.04-16.03.36:646][  0]LogInit: Physics initialised using underlying interface: Chaos
+[2026.12.04-16.03.36:647][  0]LogInit: Using OS detected language (en-US).
+[2026.12.04-16.03.36:647][  0]LogInit: Using OS detected locale (en-US).
+[2026.12.04-16.03.36:647][  0]LogTextLocalizationManager: No specific localization for 'en-US' exists, so 'en' will be used for the language.
+[2026.12.04-16.03.36:687][  0]LogAppleController: [HandleMouseConnected] Handling physical mouse connection...
+[2026.12.04-16.03.36:687][  0]LogAppleController: [HandleMouseConnected] Handling physical mouse connection...
+[2026.12.04-16.03.36:688][  0]LogObj: Display: Attempting to load config data for Default__SlateThemeManager before the Class has been constructed/registered/linked (likely during module loading or early startup). This will result in the load silently failing and should be fixed.
+[2026.12.04-16.03.36:689][  0]LogSlate: New Slate User Created. Platform User Id 0, User Index 0, Is Virtual User: 0
+[2026.12.04-16.03.36:689][  0]LogSlate: Slate User Registered.  User Index 0, Is Virtual User: 0
+[2026.12.04-16.03.36:696][  0]LogInit: Running DelayedAutoRegister Phase PreRHIInit
+[2026.12.04-16.03.36:698][  0]LogRHI: Texture pool is 25804 MB (70% of 36864 MB)
+[2026.12.04-16.03.36:698][  0]LogMetal: Display:       Vendor ID: 4203
+[2026.12.04-16.03.36:698][  0]LogMetal: Display:       Device ID: 909195082
+[2026.12.04-16.03.36:698][  0]LogMetal: Display:       VRAM (MB): 36864
+[2026.12.04-16.03.36:698][  0]LogMac: Attached monitors:
+[2026.12.04-16.03.36:699][  0]LogMac: Screen: Built-in Retina Display, Resolution: 1728x1117, Points: 1728x1117, WorkArea: (0, 83) -> (1728, 1084), Scale: 1.00
+[2026.12.04-16.03.36:699][  0]LogMac: Found 1 attached monitors.
+[2026.12.04-16.03.36:699][  0]LogRHI: RHI Adapter Info:
+[2026.12.04-16.03.36:699][  0]LogRHI:             Name: Apple M5 Pro
+[2026.12.04-16.03.36:699][  0]LogRHI:   Driver Version:  (internal:0.0.0, unified:0.0.0)
+[2026.12.04-16.03.36:699][  0]LogRHI:      Driver Date: 1-1-1970
+[2026.12.04-16.03.36:702][  0]LogVRS: Current RHI does not support Variable Rate Shading
+[2026.12.04-16.03.36:702][  0]LogRHI: Render tracing channels set: 'Submission' -> 0xf
+[2026.12.04-16.03.36:702][  0]LogCsvProfiler: Display: Metadata set : verbatimrhiname="Metal"
+[2026.12.04-16.03.36:702][  0]LogCsvProfiler: Display: Metadata set : rhiname="Metal"
+[2026.12.04-16.03.36:702][  0]LogCsvProfiler: Display: Metadata set : rhifeaturelevel="SM6"
+[2026.12.04-16.03.36:702][  0]LogCsvProfiler: Display: Metadata set : shaderplatform="METAL_SM6"
+[2026.12.04-16.03.36:702][  0]LogCsvProfiler: Display: Metadata set : gpu="Apple M5 Pro"
+[2026.12.04-16.03.36:702][  0]LogCsvProfiler: Display: Metadata set : gpudriver=""
+[2026.12.04-16.03.36:702][  0]LogInit: Initializing FReadOnlyCVARCache
+[2026.12.04-16.03.36:705][  0]LogRendererCore: Ray tracing is enabled (dynamic). Reason: r.RayTracing=1 and r.RayTracing.EnableOnDemand=1.
+[2026.12.04-16.03.36:705][  0]LogRendererCore: Ray tracing shaders are enabled.
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for global_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogShaderLibrary: Display: Using IoDispatcher for shader code library Global. Total 12611 unique shaders.
+[2026.12.04-16.03.36:705][  0]LogShaderLibrary: Display: Cooked Context: Loaded Shared Shader Library Global
+[2026.12.04-16.03.36:705][  0]LogShaderLibrary: Display: Logical shader library 'Global' has been created as a monolithic library, components 1
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for global_sc_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for global_sc_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for paper2d_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for aclplugin_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for controlrig_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for animatorkit_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for deformergraph_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for controlrigmodules_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for physicscontrol_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for controlrigspline_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for riglogic_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for tweeningutils_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for skeletalmeshmodelingtools_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for audioinsights_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for audiomodulationinsights_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for audioinsightsruntime_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for basematerial_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for consolevariables_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for easecurvetool_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for gameplaycameras_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for geometrymode_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for ikrig_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for materialassetwizard_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for lightmixer_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for gltfexporter_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for concertsyncclient_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for objectmixer_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for scribble_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for namingtokens_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for buoyancy_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for speedtreeimporter_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for chaoscaching_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for umgwidgetpreview_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for chaosniagara_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for controlrigphysics_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for chaossolverplugin_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for chaosvd_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for blueprintheaderview_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for editordatastorage_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for geometrydataflow_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for uveditor_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for editordatastoragefeatures_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for datasmithcontent_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for pythonscriptplugin_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for cascade_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for toolpresets_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for niagara_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for interchangeaxfassets_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for water_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for landmass_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for niagarasimcaching_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for niagarapreviewcontent_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for dataflow_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for editortrsgizmo_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for interchangeassets_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for mediacompositing_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for interchange_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for mediaplate_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for pcg_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for animationsharing_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:705][  0]LogMetal: Display: No .metalmap file found for automatedperftesttools_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for metahumansdk_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for audiosynesthesia_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for audiowidgets_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for sequencerscripting_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for geometryprocessing_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for mutable_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for hairstrands_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for nnedenoiser_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for synthesis_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for meshmodelingtoolset_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for wavetable_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for metasound_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for traceutilities_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for resonanceaudio_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for propertybindingutils_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for fullbodyik_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for rigvm_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for geometrycollectionplugin_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for statetree_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for takes_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogMetal: Display: No .metalmap file found for sentry_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:706][  0]LogTemp: Display: Clearing the OS Cache
+[2026.12.04-16.03.36:706][  0]LogInit: Running DelayedAutoRegister Phase ShaderTypesReady
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: --- StereoAspects begin ---
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: Platform=METAL_SM6 (52)
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bInstancedStereo = 0
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bMobilePlatform = 0
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bMobilePostprocessing = 1
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bMobileMultiView = 0
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bMultiViewportCapable = 1
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bInstancedStereoNative = 0
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: ---
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bMobileMultiViewCoreSupport = 0
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bMobileMultiViewNative = 0
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: ---
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bInstancedStereoEnabled = 0
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: bMobileMultiViewEnabled = 0
+[2026.12.04-16.03.36:715][  0]LogInit: FStereoShaderAspects: --- StereoAspects end ---
+[2026.12.04-16.03.36:715][  0]LogSlate: Using FreeType 2.14.1
+[2026.12.04-16.03.36:715][  0]LogSlate: SlateFontServices - WITH_FREETYPE: 1, WITH_HARFBUZZ: 1
+[2026.12.04-16.03.36:768][  0]LogMetal: Display: No .metalmap file found for sailingsim_sf_metal_sm6-metal_sm6!
+[2026.12.04-16.03.36:769][  0]LogShaderLibrary: Display: Using IoDispatcher for shader code library SailingSim. Total 3218 unique shaders.
+[2026.12.04-16.03.36:769][  0]LogShaderLibrary: Display: Cooked Context: Loaded Shared Shader Library SailingSim
+[2026.12.04-16.03.36:769][  0]LogShaderLibrary: Display: Logical shader library 'SailingSim' has been created as a monolithic library, components 1
+[2026.12.04-16.03.36:769][  0]LogShaderLibrary: Display: Tried to open again shader library 'SailingSim', but could not find new components for it (existing components: 1).
+[2026.12.04-16.03.36:769][  0]LogInit: Using OS detected language (en-US).
+[2026.12.04-16.03.36:769][  0]LogInit: Using OS detected locale (en-US).
+[2026.12.04-16.03.36:769][  0]LogTextLocalizationManager: No localization for 'en-US' exists, so 'en' will be used for the language.
+[2026.12.04-16.03.36:769][  0]LogTextLocalizationManager: No localization for 'en-US' exists, so 'en' will be used for the locale.
+[2026.12.04-16.03.36:769][  0]LogSlate: FontCache flush requested. Reason: Culture for localization was changed
+[2026.12.04-16.03.36:769][  0]LogSlate: FontCache flush requested. Reason: Culture for localization was changed
+[2026.12.04-16.03.36:769][  0]LogAssetRegistry: ActiveMountsLoading is disabled.
+[2026.12.04-16.03.36:769][  0]LogAssetRegistry: FAssetRegistry took 0.0001 seconds to start up
+[2026.12.04-16.03.36:770][  0]LogInit: Running DelayedAutoRegister Phase PreObjectSystemReady
+[2026.12.04-16.03.36:837][  0]LogDeviceProfileManager: Display: Deviceprofile LinuxArm64Editor not found.
+[2026.12.04-16.03.36:837][  0]LogDeviceProfileManager: Display: Deviceprofile LinuxArm64 not found.
+[2026.12.04-16.03.36:838][  0]LogInit: Selected Device Profile: [Mac]
+[2026.12.04-16.03.36:838][  0]LogDeviceProfileManager: Active device profile: [0x12eae5738][0x865014c800 82] Mac
+[2026.12.04-16.03.36:838][  0]LogCsvProfiler: Display: Metadata set : deviceprofile="Mac"
+[2026.12.04-16.03.36:838][  0]LogInit: Running DelayedAutoRegister Phase DeviceProfileManagerReady
+[2026.12.04-16.03.36:839][  0]LogStreaming: Display: FlushAsyncLoading(8): 8 QueuedPackages, 0 AsyncPackages
+[2026.12.04-16.03.36:839][  0]LogFilePackageStore: Updated: NewPackages=6665, OldPackages=0, TotalPackages=6666
+[2026.12.04-16.03.36:843][  0]LogStreaming: Display: Partially loaded package /Engine/EngineMaterials/WorldGridMaterial (state: WaitingForIo) to avoid deadlock when it was recursively flushed by package /Engine/EngineMaterials/DefaultTextMaterialOpaque (state: PostLoad). UniqueCallstack(-1).
+[2026.12.04-16.03.36:845][  0]LogStreaming: Display: Partially loaded package /Engine/EngineMaterials/DefaultDeferredDecalMaterial (state: WaitingForIo) to avoid deadlock when it was recursively flushed by package /Engine/EngineMaterials/DefaultTextMaterialOpaque (state: PostLoad). UniqueCallstack(-1).
+[2026.12.04-16.03.36:845][  0]LogStreaming: Display: Partially loaded package /Engine/EngineMaterials/DefaultLightFunctionMaterial (state: WaitingForIo) to avoid deadlock when it was recursively flushed by package /Engine/EngineMaterials/DefaultTextMaterialOpaque (state: PostLoad). UniqueCallstack(-1).
+[2026.12.04-16.03.36:846][  0]LogStreaming: Display: Partially loaded package /Engine/EngineMaterials/DefaultPostProcessMaterial (state: WaitingForIo) to avoid deadlock when it was recursively flushed by package /Engine/EngineMaterials/DefaultTextMaterialOpaque (state: PostLoad). UniqueCallstack(-1).
+[2026.12.04-16.03.36:996][  0]LogAudioCaptureCore: Display: No Audio Capture implementations found. Audio input will be silent.
+[2026.12.04-16.03.36:999][  0]LogMetaSound: Display: MetaSound Page Target Initialized to 'Default'
+[2026.12.04-16.03.37:001][  0]LogPackageLocalizationCache: Processed 82 localized package path(s) for 1 prioritized culture(s) in 0.000162 seconds
+[2026.12.04-16.03.37:002][  0]LogStats: UGameplayTagsManager::InitializeManager -  0.000 s
+[2026.12.04-16.03.37:018][  0]LogConfig: Applying CVar settings from Section [/Script/NNEDenoiser.NNEDenoiserSettings] File [Engine]
+[2026.12.04-16.03.37:020][  0]LogAudioCaptureCore: Display: No Audio Capture implementations found. Audio input will be silent.
+[2026.12.04-16.03.37:028][  0]LogInit: Running DelayedAutoRegister Phase ObjectSystemReady
+[2026.12.04-16.03.37:028][  0]LogModuleManager: StartProcessingNewlyLoadedObjects
+[2026.12.04-16.03.37:028][  0]LogMoviePlayer: FAVMoviePlayer ctor...
+[2026.12.04-16.03.37:029][  0]LogMoviePlayer: Initializing movie player
+[2026.12.04-16.03.37:031][  0]LogInit: XR: Instanced Stereo Rendering is Disabled
+[2026.12.04-16.03.37:031][  0]LogInit: XR: Mobile Multiview is Disabled
+[2026.12.04-16.03.37:034][  0]LogNiagaraDebuggerClient: Niagara Debugger Client Initialized | Session: F829240B1F09433D8000000000008300 | Instance: 26B746C37E4DAB36283109B6F60A6C37 (Bens-MacBook-Pro.local-44675).
+[2026.12.04-16.03.37:037][  0]LogNNERuntimeORT: MakeRuntimeORTDml:
+[2026.12.04-16.03.37:037][  0]LogNNERuntimeORT:   DirectML:  no
+[2026.12.04-16.03.37:037][  0]LogNNERuntimeORT:   RHI D3D12: no
+[2026.12.04-16.03.37:037][  0]LogNNERuntimeORT:   D3D12:     n/a (checked in CanCreateModelGPU)
+[2026.12.04-16.03.37:037][  0]LogNNERuntimeORT: Interface availability:
+[2026.12.04-16.03.37:037][  0]LogNNERuntimeORT:   GPU: n/a (checked in CanCreateModelGPU)
+[2026.12.04-16.03.37:037][  0]LogNNERuntimeORT:   RDG: no
+[2026.12.04-16.03.37:037][  0]LogNNERuntimeORT: NNERuntimeORTDml is not available!
+[2026.12.04-16.03.37:048][  0]LogAudio: Display: Registering Engine Module Parameter Interfaces...
+[2026.12.04-16.03.37:048][  0]LogMetaSound: MetaSound Engine Initialized
+[2026.12.04-16.03.37:058][  0]LogAndroidPermission: UAndroidPermissionCallbackProxy::GetInstance
+[2026.12.04-16.03.37:073][  0]LogUObjectArray: 35165 objects as part of root set at end of initial load.
+[2026.12.04-16.03.37:073][  0]LogUObjectArray: 4 objects are not in the root set, but can never be destroyed because they are in the DisregardForGC set.
+[2026.12.04-16.03.37:073][  0]LogUObjectArray: CloseDisregardForGC: 35165/35165 objects in disregard for GC pool
+[2026.12.04-16.03.37:103][  0]LogEngine: Initializing Engine...
+[2026.12.04-16.03.37:103][  0]LogSentrySdk: Sentry plugin auto initialization: true
+[2026.12.04-16.03.37:103][  0]LogSentrySdk: DSN is not configured.
+[2026.12.04-16.03.37:103][  0]LogSentrySdk: Warning: Sentry requires minimal configuration for its initialization - please provide the DSN in plugin settings.
+[2026.12.04-16.03.37:276][  0]LogNetVersion: Set ProjectVersion to 1.0.0.0. Version Checksum will be recalculated on next use.
+[2026.12.04-16.03.37:276][  0]LogInit: Texture streaming: Enabled
+[2026.12.04-16.03.37:276][  0]LogAudio: Display: Initializing Audio Device Manager...
+[2026.12.04-16.03.37:276][  0]LogAudio: Display: Loading Default Audio Settings Objects...
+[2026.12.04-16.03.37:277][  0]LogAudio: Display: No default SoundConcurrencyObject specified (or failed to load).
+[2026.12.04-16.03.37:277][  0]LogAudio: Display: Audio Device Manager Initialized
+[2026.12.04-16.03.37:277][  0]LogAudio: Display: Creating Audio Device:                 Id: 1, Scope: Shared, Realtime: True
+[2026.12.04-16.03.37:277][  0]LogAudioMixer: Display: bUseRenderScheduler set to true.
+[2026.12.04-16.03.37:277][  0]LogAudioMixer: Display: Audio Mixer Platform Settings:
+[2026.12.04-16.03.37:277][  0]LogAudioMixer: Display: 	Sample Rate:						  48000
+[2026.12.04-16.03.37:277][  0]LogAudioMixer: Display: 	Callback Buffer Frame Size Requested: 1024
+[2026.12.04-16.03.37:277][  0]LogAudioMixer: Display: 	Callback Buffer Frame Size To Use:	  1024
+[2026.12.04-16.03.37:277][  0]LogAudioMixer: Display: 	Number of buffers to queue:			  2
+[2026.12.04-16.03.37:277][  0]LogAudioMixer: Display: 	Max Channels (voices):				  32
+[2026.12.04-16.03.37:277][  0]LogAudioMixer: Display: 	Number of Async Source Workers:		  0
+[2026.12.04-16.03.37:277][  0]LogAudio: Display: AudioDevice MaxSources: 32
+[2026.12.04-16.03.37:277][  0]LogAudio: Display: Audio Spatialization Plugin: None (built-in).
+[2026.12.04-16.03.37:277][  0]LogAudio: Display: Audio Reverb Plugin: None (built-in).
+[2026.12.04-16.03.37:277][  0]LogAudio: Display: Audio Occlusion Plugin: None (built-in).
+[2026.12.04-16.03.37:277][  0]LogAudioMixerAudioUnit: Display: Bytes per submitted buffer: 8192
+[2026.12.04-16.03.37:309][  0]LogAudioMixerAudioUnit: Warning: Error querying Sample Rate: 2003332927
+[2026.12.04-16.03.37:335][  0]LogAudioMixer: Display: Initializing audio mixer using platform API: 'CoreAudio'
+[2026.12.04-16.03.37:335][  0]LogAudioMixer: Display: Using Audio Hardware Device Unknown
+[2026.12.04-16.03.37:336][  0]LogAudioMixer: Display: Initializing Sound Submixes...
+[2026.12.04-16.03.37:336][  0]LogAudioMixer: Display: Creating Master Submix 'MasterSubmixDefault'
+[2026.12.04-16.03.37:336][  0]LogAudioMixer: Display: Creating Master Submix 'MasterReverbSubmixDefault'
+[2026.12.04-16.03.37:337][  0]LogAudioMixer: Display: Output buffers initialized: Frames=1024, Channels=2, Samples=2048, InstanceID=1
+[2026.12.04-16.03.37:337][  0]LogAudioMixer: Display: Starting AudioMixerPlatformInterface::RunInternal(), InstanceID=1
+[2026.12.04-16.03.37:367][  0]LogInit: FAudioDevice initialized with ID 1.
+[2026.12.04-16.03.37:367][  0]LogAudioMixer: Initializing Audio Bus Subsystem for audio device with ID 1
+[2026.12.04-16.03.37:367][  0]LogCsvProfiler: Display: Metadata set : largeworldcoordinates="1"
+[2026.12.04-16.03.37:369][  0]LogChaosDD: Creating Chaos Debug Draw Scene for world Untitled
+[2026.12.04-16.03.37:377][  0]LogAudio: Display: Audio Device (ID: 1) registered with world 'Untitled'.
+[2026.12.04-16.03.37:377][  0]LogSlate: Updating window title bar state: overlay mode, drag disabled, window buttons hidden, title bar hidden
+[2026.12.04-16.03.37:377][  0]LogInit: Display: Game Engine Initialized.
+[2026.12.04-16.03.37:377][  0]LogMutable: Creating Mutable Customizable Object System.
+[2026.12.04-16.03.37:380][  0]LogCsvProfiler: Display: Metadata set : raytracing="1"
+[2026.12.04-16.03.37:388][  0]LogInit: Display: Starting Game.
+[2026.12.04-16.03.37:388][  0]LogGlobalStatus: Browse Started Browse: "/Game/Maps/Lake?Name=Player"
+[2026.12.04-16.03.37:388][  0]LogNet: Browse: /Game/Maps/Lake?Name=Player
+[2026.12.04-16.03.37:388][  0]LogLoad: LoadMap: /Game/Maps/Lake?Name=Player
+[2026.12.04-16.03.37:388][  0]LogWorld: BeginTearingDown for /Temp/Untitled_0
+[2026.12.04-16.03.37:388][  0]LogWorld: UWorld::CleanupWorld for Untitled, bSessionEnded=true, bCleanupResources=true
+[2026.12.04-16.03.37:388][  0]LogSlate: InvalidateAllWidgets triggered.  All widgets were invalidated
+[2026.12.04-16.03.37:390][  0]LogAudio: Display: Audio Device unregistered from world 'Untitled'.
+[2026.12.04-16.03.37:390][  0]LogUObjectHash: Compacting FUObjectHashTables data took   0.35ms
+[2026.12.04-16.03.37:398][  0]LogAudio: Display: Audio Device (ID: 1) registered with world 'Lake'.
+[2026.12.04-16.03.37:398][  0]LogChaosDD: Creating Chaos Debug Draw Scene for world Lake
+[2026.12.04-16.03.37:399][  0]LogLoad: Game class is 'SailingGameMode'
+[2026.12.04-16.03.37:400][  0]LogWorld: Bringing World /Game/Maps/Lake.Lake up for play (max tick rate 0) at 2026.12.04-10.03.37
+[2026.12.04-16.03.37:583][  0]LogSailing: Lake RayHubbard: 1 m shore detail loaded (59.7 MB)
+[2026.12.04-16.03.37:710][  0]LogSailing: Display: Lake Lake Ray Hubbard: 3277x5434 terrain, 35 docks, 0 decks, 0 moored boats, 40 bridges, 11719 buildings, 35165 houses, 5 launch spots, 0 navaids, 0 tide stations
+[2026.12.04-16.03.37:721][  0]LogSailing: Display: World streaming: RayHubbard, 15 tiles of 6.4 km over the whole grid (resident)
+[2026.12.04-16.03.37:766][  0]LogSailing: Display: Sea fetch map: 543 x 327 cells of 50 m, median depth 6.2 m, built in 45 ms
+[2026.12.04-16.03.37:766][  0]LogWorld: Bringing up level for play took: 0.366509
+[2026.12.04-16.03.37:766][  0]LogEnhancedInput: Enhanced Input local player subsystem has initialized the user settings!
+[2026.12.04-16.03.37:768][  0]LogSailing: Display: Session: world ray-hubbard, spot 0, boat J22, mode free, weather ESailingWeather::AfternoonBreeze at 15.0 h (seed 2027), Realistic, Career; quality 2, 1440x1080 (window mode 2), RHI Metal, GPU Apple M5 Pro
+[2026.12.04-16.03.37:768][  0]LogSailing: Display: Quality 2: AA 2, screen 100%, VSM 1, ray tracing supported 1 enabled 1, Lumen HW 1, Substrate 1
+[2026.12.04-16.03.37:768][  0]LogSailing: Display: Sunset 17:20 local (day 338)
+[2026.12.04-16.03.37:821][  0]LogSailing: Display: Shelter map for wind from 180 built in 51 ms
+[2026.12.04-16.03.37:886][  0]LogSailing: Display: Trees: 271782 lidar crowns placed, 17044 canopy-map trees outside their band
+[2026.12.04-16.03.37:918][  0]LogSailing: Display: Trees: 3967 inside G2 houses removed
+[2026.12.04-16.03.37:935][  0]LogSailing: Display: Trees: 20353 young yard trees
+[2026.12.04-16.03.37:959][  0]LogSailing: Display: Trees: 305212 (Nanite models; leaf cards within 250 m)
+[2026.12.04-16.03.38:278][  0]LogSailing: Display: Reeds: 70482 cattail, 16484 rush, 281546 bank grass, 3440 weed clumps and 77968 far strips (first at X=10542.049 Y=-4182.206 Z=0.103)
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482167' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482166' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482165' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482164' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482163' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482162' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482161' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482160' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482159' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482158' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482157' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482156' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482155' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482154' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482153' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482152' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482151' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482150' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482149' which is static to it. Aborting.
+[2026.12.04-16.03.38:410][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482148' which is static to it. Aborting.
+[2026.12.04-16.03.38:411][  0]PIE: Warning: AttachTo: '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.Root' is not static , cannot attach '/Game/Maps/Lake.Lake:PersistentLevel.LakeTerrainActor_0.InstancedStaticMeshComponent_2147482147' which is static to it. Aborting.
+[2026.12.04-16.03.38:411][  0]LogSailing: Display: Shore edges: 17738 pieces (5008 lot wall segments in 754 runs, 12730 natural shore nodes), 21 of 21 meshes
+[2026.12.04-16.03.38:553][  0]LogSailing: Display: Understory: 15084 crowns by the water; 29632 yaupon, 32250 dogwood, 32709 coralberry, 7086 saplings, 984 logs, 826 brush piles, 150 snags
+[2026.12.04-16.03.38:745][  0]LogSailing: Display: Houses: 35165 from the G2 footprints in 553 tiles (553 baked, 0 procedural)
+[2026.12.04-16.03.38:766][  0]LogSailing: Display: Buildings: 0 ranch, 0 two-storey, 0 blocks; 0 near the water modelled, 321 private docks
+[2026.12.04-16.03.38:766][  0]LogSailing: Display: Terrain instances: 571616 in 112 components: SM_Reeds_2 281546; SM_Reeds_4 77968; SM_Reeds_0 70482; SM_Shrub_3 32709; SM_Shrub_2 32250; SM_Shrub_1 19631; SM_Reeds_1 16484; SM_Shrub_0 10001; SM_Sapling_0 4017; SM_Reeds_3 3440; SM_Sapling_1 3069; SM_Edge_Mudflat_1 1577;
+[2026.12.04-16.03.38:771][  0]LogSailing: Display: Water: tier 2, M_WaterV4
+[2026.12.04-16.03.38:784][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Boats/Lagoon42/SM_Lagoon42_TillerExt (0x6760DE53819F4723) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:845][  0]LogTemp: MetaHuman Bow: 4 grooms
+[2026.12.04-16.03.38:845][  0]LogOutputDevice: Warning: 
+
+Script Stack (0 frames) :
+
+[2026.12.04-16.03.38:885][  0]LogStats: FPlatformStackWalk::StackWalkAndDump -  0.040 s
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: === Handled ensure: ===
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: Ensure condition failed: !IsComponentPSOPrecachingEnabled() || bPSOPrecacheCalled  [File:./Runtime/Engine/Private/PSOPrecache.cpp] [Line: 296] 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: Stack: 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x0c63179c SailingSim!FPSOPrecacheComponentData::CheckPSOPrecachingAndBoostPriority(EPSOPrecachePriority) (.cold.1)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x04bd7004 SailingSim!FPSOPrecacheComponentData::CheckPSOPrecachingAndBoostPriority(EPSOPrecachePriority)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x085b55e4 SailingSim!UGroomComponent::CreateSceneProxy()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x040a5750 SailingSim!FActorPrimitiveComponentInterface::CreateSceneProxy()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x062a30a0 SailingSim!void FScene::BatchAddPrimitivesInternal<UPrimitiveComponent>(TArrayView<UPrimitiveComponent*, int>)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x062a29b0 SailingSim!FScene::AddPrimitive(UPrimitiveComponent*)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x041bcc24 SailingSim!UPrimitiveComponent::CreateRenderState_Concurrent(FRegisterComponentContext*)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x04098884 SailingSim!UActorComponent::ExecuteRegisterEvents(FRegisterComponentContext*)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x040a0708 SailingSim!UActorComponent::RegisterComponentWithWorld(UWorld*, FRegisterComponentContext*)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x0889eb9c SailingSim!ASailboatPawn::AddMetaHumanFigure(int, int)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x08899094 SailingSim!ASailboatPawn::RebuildBoatVisuals()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x08896728 SailingSim!ASailboatPawn::SetBoat(int)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x088a1dc4 SailingSim!ASailboatPawn::BeginPlay()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x03d30964 SailingSim!AActor::DispatchBeginPlay(bool)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x052bd06c SailingSim!AWorldSettings::NotifyBeginPlay()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x044c71a8 SailingSim!AGameStateBase::HandleBeginPlay()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x0890578c SailingSim!ASailingGameMode::StartPlay()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x051e764c SailingSim!UWorld::BeginPlay()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x05323934 SailingSim!UEngine::LoadMap(FWorldContext&, FURL, UPendingNetGame*, FString&)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x05320d08 SailingSim!UEngine::Browse(FWorldContext&, FURL, FString&)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x04472098 SailingSim!UGameInstance::StartGameInstance()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x0444a910 SailingSim!UGameEngine::Start()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x07d6c6a4 SailingSim!FEngineLoop::Init()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x07d72b6c SailingSim!GuardedMain(char16_t const*)   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x07d84088 SailingSim!-[UEAppDelegate runGameThread:]   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x0117c9a0 SailingSim!-[FCocoaGameThread main]   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x9fc51c98 Foundation!__NSThread__start__()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x9f5c8ce4 libsystem_pthread.dylib!_pthread_start()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: [Callstack] 0x9f5c3cd0 libsystem_pthread.dylib!thread_start()   [UnknownFile]) 
+[2026.12.04-16.03.38:885][  0]LogOutputDevice: Error: 
+[2026.12.04-16.03.38:891][  0]LogStats:                SubmitErrorReport -  0.000 s
+[2026.12.04-16.03.38:891][  0]LogStats:                    SendNewReport -  0.000 s
+[2026.12.04-16.03.38:891][  0]LogStats:             FDebug::EnsureFailed -  0.046 s
+[2026.12.04-16.03.38:899][  0]LogTemp: MetaHuman Bow: 4 grooms
+[2026.12.04-16.03.38:909][  0]LogTemp: MetaHuman Trimmer: 2 grooms
+[2026.12.04-16.03.38:924][  0]LogTemp: MetaHuman Helm: 4 grooms
+[2026.12.04-16.03.38:925][  0]LogSailing: Boat ready: Lagoon 42 in 144.2 ms
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_Wind (0x3812C66AF28478AA) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:925][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_Wind.S_Wind'
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_GustRumble (0x9D67BD68FAC784A0) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:925][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_GustRumble.S_GustRumble'
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_SailFlog (0xD672B45E89F9ACA) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:925][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_SailFlog.S_SailFlog'
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_Telltales (0x5D852A9BD6A257A0) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:925][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_Telltales.S_Telltales'
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_BowWave (0x4065514E0DC315E4) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:925][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_BowWave.S_BowWave'
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_HullSlap (0xD3BA129665619FC) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:925][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_HullSlap.S_HullSlap'
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_Winch (0xE5AE30B85891444) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:925][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_Winch.S_Winch'
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_SheetBlock (0xC0D151F58D1968AF) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:925][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_SheetBlock.S_SheetBlock'
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_HalyardSlap (0xB498F05F7D123C9F) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:925][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_HalyardSlap.S_HalyardSlap'
+[2026.12.04-16.03.38:925][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_RainDeck (0x93B253EA1222AA22) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:926][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_RainDeck.S_RainDeck'
+[2026.12.04-16.03.38:926][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_RainWater (0x34029233AA7E181B) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:926][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_RainWater.S_RainWater'
+[2026.12.04-16.03.38:926][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_SquallHiss (0xF1C8440D5FA6CD5D) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:926][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_SquallHiss.S_SquallHiss'
+[2026.12.04-16.03.38:926][  0]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Audio/Samples/S_Thunder (0x604A356F8BE30026) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.38:926][  0]LogUObjectGlobals: Warning: Failed to find object 'SoundBase /Game/Audio/Samples/S_Thunder.S_Thunder'
+[2026.12.04-16.03.38:928][  0]LogSailing: Display: Sound: sample pack, 14 loops and 23 one-shots
+[2026.12.04-16.03.38:928][  0]LogSailing: Display: Sound: 7 recorded samples in place of synth voices
+[2026.12.04-16.03.38:928][  0]LogSailing: Display: Sound: master limiter added by append (submix master; input +0.0 dB, output +0.0 dB, threshold -1.5 dB)
+[2026.12.04-16.03.38:928][  0]LogTemp: Display: Reference capture: Chase, 50 deg, auto exposure frozen at 2.5 s, motion blur 0.00
+[2026.12.04-16.03.38:928][  0]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/Besley-Bold.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.38:928][  0]LogSlate: Display: Took 0.000499 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/Besley-Bold.ttf' (151K) on Game thread.
+[2026.12.04-16.03.38:928][  0]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/Besley-Bold.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.38:928][  0]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/Besley-Bold.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.38:930][  0]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/Besley-SemiBold.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.38:930][  0]LogSlate: Display: Took 0.000120 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/Besley-SemiBold.ttf' (152K) on Game thread.
+[2026.12.04-16.03.38:930][  0]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/Besley-SemiBold.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.38:930][  0]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/Besley-SemiBold.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.38:934][  0]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-SemiBold.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.38:934][  0]LogSlate: Display: Took 0.000067 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-SemiBold.ttf' (66K) on Game thread.
+[2026.12.04-16.03.38:934][  0]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-SemiBold.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.38:934][  0]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-SemiBold.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.38:935][  0]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/B612-Bold.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.38:935][  0]LogSlate: Display: Took 0.000087 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/B612-Bold.ttf' (99K) on Game thread.
+[2026.12.04-16.03.38:935][  0]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/B612-Bold.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.38:935][  0]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/B612-Bold.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.38:935][  0]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Medium.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.38:935][  0]LogSlate: Display: Took 0.000061 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Medium.ttf' (66K) on Game thread.
+[2026.12.04-16.03.38:935][  0]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Medium.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.38:935][  0]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Medium.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.38:936][  0]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/B612-Regular.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.38:936][  0]LogSlate: Display: Took 0.000373 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/B612-Regular.ttf' (150K) on Game thread.
+[2026.12.04-16.03.38:936][  0]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/B612-Regular.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.38:936][  0]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/B612-Regular.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.38:937][  0]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.38:937][  0]LogSlate: Display: Took 0.000075 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' (64K) on Game thread.
+[2026.12.04-16.03.38:937][  0]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.38:937][  0]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.38:938][  0]LogSailing: UI fonts preloaded in 10.5 ms
+[2026.12.04-16.03.39:099][  0]LogSailing: Display: Far lights: 0 lights (0 colours), 5443 shore sprites, 0 horizon ships on 0 lanes, 6 city domes
+[2026.12.04-16.03.39:115][  0]LogSailing: Display: Marina: 1146 dock kit instances in 9 meshes
+[2026.12.04-16.03.39:120][  0]LogSailing: Display: Marina Rush Creek Yacht Club: 3 rows, 122 slips (83 occupied), 2 buildings, 24 of 24 tiles baked, home slip rcyc.dock.b.n18
+[2026.12.04-16.03.39:131][  0]LogSailing: Display: Marina shore: 1334 pieces in 24 meshes (lake level offset 0.00 m)
+[2026.12.04-16.03.39:182][  0]LogSailing: Display: Riprap: 11640 boulders
+[2026.12.04-16.03.39:182][  0]LogSailing: Display: Bridges RayHubbard: 40 ways, 45922 quads in 93 tiles (93 baked), 88 lanes, 328 vehicles; shore 25060 quads in 19 tiles (19 baked)
+[2026.12.04-16.03.39:196][  0]LogSailing: Display: Night lights: 563 fixtures, a pool of 160
+[2026.12.04-16.03.39:208][  0]LogSailing: Display: Wildlife: habitat map at 6, -38 in 8 ms
+[2026.12.04-16.03.39:208][  0]LogSailing: Display: Wildlife: RayHubbard, 11 birds in the table, tier 2 budget far 300 mid 60 near 12, 0 styles without a body mesh, 273 harbour cells
+[2026.12.04-16.03.39:208][  0]LogSailing: Display: SailingBench: measuring 1500.0 s after 3.0 s warm-up
+[2026.12.04-16.03.39:208][  0]LogLoad: Took 1.820645 seconds to LoadMap(/Game/Maps/Lake)
+[2026.12.04-16.03.39:208][  0]LogGlobalStatus: LoadMap Load map complete /Game/Maps/Lake
+[2026.12.04-16.03.39:236][  0]LogSlate: Display: Synchronously lazy loading font file '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.39:236][  0]LogSlate: Display: Took 0.002414 seconds to synchronously load lazily loaded font '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' (155K) on Game thread.
+[2026.12.04-16.03.39:236][  0]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.39:236][  0]LogSlate: Display: Font face '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.39:237][  0]LogAppleController: [HandleMouseConnected] Handling physical mouse connection...
+[2026.12.04-16.03.39:237][  0]LogAppleController: [HandleMouseConnected] Handling physical mouse connection...
+[2026.12.04-16.03.39:237][  0]LogRHI: Display: ShaderPipelineCache: Paused Batching. 1
+[2026.12.04-16.03.39:237][  0]LogPakFile: AllPaks IndexSizes: DirectoryHashSize=32, PathHashSize=16, EntriesSize=40960, DirTreeIndexSize=163464, TotalSize=204472
+[2026.12.04-16.03.39:237][  0]LogRHI: Display: ShaderPipelineCache: Resumed Batching. 0
+[2026.12.04-16.03.39:237][  0]LogRHI: Display: ShaderPipelineCache: Batching Resumed.
+[2026.12.04-16.03.39:237][  0]LogInit: Running DelayedAutoRegister Phase EndOfEngineInit
+[2026.12.04-16.03.39:237][  0]LogSailing: LLM switched off before startup
+[2026.12.04-16.03.39:237][  0]LogInit: Display: Engine is initialized. Leaving FEngineLoop::Init()
+[2026.12.04-16.03.39:237][  0]LogLoad: (Engine Initialization) Total time: 2.81 seconds
+[2026.12.04-16.03.39:239][  0]LogContentStreaming: Texture pool size now 1000 MB
+[2026.12.04-16.03.39:239][  0]LogCsvProfiler: Display: Metadata set : streamingpoolsizemb="1000"
+[2026.12.04-16.03.39:240][  0]LogSlate: InvalidateAllWidgets triggered.  All widgets were invalidated
+[2026.12.04-16.03.39:240][  0]LogSlate: Display: Flushing composite font cache on Game thread. Clearing 4 entries in composite font map and 8 entries in font face map.
+[2026.12.04-16.03.39:318][  0]LogStats: FPlatformStackWalk::StackWalkAndDump -  0.031 s
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: === Handled ensure: ===
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: Ensure condition failed: OriginX <= OriginMax && OriginY <= OriginMax && OriginZ <= OriginMax  [File:./Runtime/Core/Private/Math/DoubleFloat.cpp] [Line: 21] 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: Found precision loss while converting matrix to GPU format, verify the input transforms. This error usually indicates the view transform is invalid, or the PreViewTranslation/ViewOrigin was not set up correctly.
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: Stack: 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x0c307f48 SailingSim!CheckMatrixPrecision(UE::Math::TMatrix<double> const&)::$_0::operator()() const   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x011b51a0 SailingSim!FDFMatrix::MakeToRelativeWorldMatrix(UE::Math::TVector<float>, UE::Math::TMatrix<double> const&)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x055f0940 SailingSim!UE::Core::Private::Function::TFunctionRefCaller<FDistanceFieldSceneData::UpdateDistanceFieldObjectBuffers(FRDGBuilder&, FRDGExternalAccessQueue&, FScene*, TArray<FDistanceFieldAssetMipId, TSizedDefaultAllocator<32>>&, TArray<FSetElementId, TSizedDefaultAllocator<32>>&)::$_1, void, int>::Call(void*, int&)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x014df4d8 SailingSim!void ParallelForImpl::ParallelForInternal<TFunctionRef<void (int)>, ParallelFor(int, TFunctionRef<void (int)>, bool, bool)::'lambda'(), std::nullptr_t>(char16_t const*, int, int, TFunctionRef<void (int)>, ParallelFor(int, TFunctionRef<void (int)>, bool, bool)::'lambda'(), EParallelForFlags, TArrayView<std::nullptr_t, int> const&)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x05587f9c SailingSim!FDistanceFieldSceneData::UpdateDistanceFieldObjectBuffers(FRDGBuilder&, FRDGExternalAccessQueue&, FScene*, TArray<FDistanceFieldAssetMipId, TSizedDefaultAllocator<32>>&, TArray<FSetElementId, TSizedDefaultAllocator<32>>&)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x0558a49c SailingSim!PrepareDistanceFieldScene(FRDGBuilder&, FRDGExternalAccessQueue&, FSceneRenderUpdateInputs const&)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x05533790 SailingSim!FDeferredShadingSceneRenderer::Render(FRDGBuilder&, FSceneRenderUpdateInputs const*)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x063caff8 SailingSim!FRendererModule::BeginRenderingViewFamilies(FCanvas*, TArrayView<FSceneViewFamily* const, int>)::$_3::__invoke(FRDGBuilder&, FSceneRenderFunctionInputs const&)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x063c6b6c SailingSim!UE::Core::Private::Function::TFunctionRefCaller<FSceneRenderProcessor::Execute()::$_3, void, FRHICommandListImmediate&>::Call(void*, FRHICommandListImmediate&)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x01fa57c0 SailingSim!ExecuteCommand(FRHICommandList*, TVariant<TUniqueFunction<void ()>, TUniqueFunction<void (FRHICommandList&)>, TUniqueFunction<void (FRHICommandListImmediate&)>> const&, FRenderCommandTag const&)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x01fa3840 SailingSim!void UE::RenderCommandPipe::FCommandList::ConsumeCommands<FRenderThreadCommandPipe::ExecuteCommands(UE::RenderCommandPipe::FCommandList&)::$_0>(FRenderThreadCommandPipe::ExecuteCommands(UE::RenderCommandPipe::FCommandList&)::$_0 const&)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x01fdcdf0 SailingSim!UE::Core::Private::Function::TFunctionRefCaller<FRenderThreadCommandPipe::EnqueueAndLaunch(TUniqueFunction<void (FRHICommandListImmediate&)>&&, FRenderCommandTag const&)::$_0, void>::Call(void*)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x01fdcc48 SailingSim!TGraphTask<TFunctionGraphTaskImpl<void (), (ESubsequentsMode::Type)1>>::ExecuteTask()   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x00e6dd28 SailingSim!UE::Tasks::Private::FTaskBase::TryExecuteTask()   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x00e74248 SailingSim!FNamedTaskThread::ProcessTasksNamedThread(int, bool)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x00e7333c SailingSim!FNamedTaskThread::ProcessTasksUntilQuit(int)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x01f9b924 SailingSim!RenderingThreadMain(FEvent*)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x01fc7a14 SailingSim!FRenderingThread::Run()   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x010bd070 SailingSim!FRunnableThreadPThread::Run()   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x01025954 SailingSim!FRunnableThreadPThread::_ThreadProc(void*)   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x9f5c8ce4 libsystem_pthread.dylib!_pthread_start()   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: [Callstack] 0x9f5c3cd0 libsystem_pthread.dylib!thread_start()   [UnknownFile]) 
+[2026.12.04-16.03.39:318][  0]LogOutputDevice: Error: 
+[2026.12.04-16.03.39:324][  0]LogStats:                SubmitErrorReport -  0.000 s
+[2026.12.04-16.03.39:324][  0]LogStats:                    SendNewReport -  0.000 s
+[2026.12.04-16.03.39:324][  0]LogStats:             FDebug::EnsureFailed -  0.037 s
+[2026.12.04-16.03.39:339][  0]LogRenderer: Pixel format for LUT is PF_A2B10G10R10
+[2026.12.04-16.03.39:378][  0]LogRenderer: Forcing update for all mesh draw commands: SkyLight real-time capture change
+[2026.12.04-16.03.39:400][  0]LogSlate: Slate font cache was flushed
+[2026.12.04-16.03.39:400][  0]LogSlate: InvalidateAllWidgets triggered.  All widgets were invalidated
+[2026.12.04-16.03.39:400][  0]LogTrace: Display: Control listening on port 1985
+[2026.12.04-16.03.39:403][  1]LogSailing: Display: Crew figures hidden (4)
+[2026.12.04-16.03.39:405][  1]LogStreaming: Display: FlushAsyncLoading(1084): 1 QueuedPackages, 0 AsyncPackages
+[2026.12.04-16.03.39:453][  1]LogSailing: Display: Trees: 465 components (449 tiles)
+[2026.12.04-16.03.39:461][  1]LogSailing: Boat ready: J/22 in 5.0 ms
+[2026.12.04-16.03.39:473][  1]LogSailing: Boat ready: Catalina 22 in 9.9 ms
+[2026.12.04-16.03.39:476][  1]LogStreaming: Warning: LoadPackage: SkipPackage: /Game/Boats/Catalina30/SM_Catalina30_TillerExt (0xB6D85EF10B944C1C) - The package to load does not exist on disk or in the loader
+[2026.12.04-16.03.39:476][  1]LogSailing: Boat ready: Catalina 30 in 2.5 ms
+[2026.12.04-16.03.39:491][  1]LogSailing: Display: Water: trees read the local wind (M_TreeBark)
+[2026.12.04-16.03.39:491][  1]LogSailing: Display: Water: trees read the local wind (M_TreeLeaves)
+[2026.12.04-16.03.39:491][  1]LogSailing: Display: Water: trees read the local wind (M_TreeCrown)
+[2026.12.04-16.03.39:505][  1]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.03.39:505][  1]LogSailing: Wildlife: 27 flocks, 336 birds (60 resting), drawn 309 quads 4 bodies, 137 in view (nearest lake_waterfowl 82 m bearing 281 elevation -0.0 deg), 0 flushes, update 0.121 ms
+[2026.12.04-16.03.39:509][  1]LogSlate: Display: Synchronously lazy loading font file '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.39:509][  1]LogSlate: Display: Took 0.000149 seconds to synchronously load lazily loaded font '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' (155K) on Game thread.
+[2026.12.04-16.03.39:509][  1]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.39:509][  1]LogSlate: Display: Font face '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.39:811][  3]LogSailing: Water bounce: sky mean (0.0818, 0.1431, 0.2412), sun on the water (2.3055, 1.8205, 1.2090) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.02494, 0.02914, 0.02595), x sky light 1.000 = (0.02494, 0.02914, 0.02595); sun light 10.000, cloud shade 1.00, cloud darkness 0.00
+[2026.12.04-16.03.40:020][ 11]LogTemp: Rope sim: the boat's shape for her ropes, 151164 nodes 2.7 cm apart, baked in 617 ms
+[2026.12.04-16.03.40:532][ 36]LogSailing: Display: Sky cache: first panorama in 0.72 s (4096x512, 96 steps); live clouds now to 5.0 km
+[2026.12.04-16.03.41:465][ 88]LogSailing: Water bounce: sky mean (0.1528, 0.1428, 0.1323), sun on the water (0.8069, 0.6372, 0.4232) (probe 0.9561, 0.7549, 0.5010) x direct 0.56, lower hemisphere (0.01717, 0.01639, 0.01205), x sky light 1.000 = (0.01717, 0.01639, 0.01205); sun light 3.500, cloud shade 0.19, cloud darkness 0.00
+[2026.12.04-16.03.43:465][203]LogSailing: Water bounce: sky mean (0.1526, 0.1426, 0.1309), sun on the water (0.8069, 0.6372, 0.4232) (probe 0.9561, 0.7549, 0.5010) x direct 0.39, lower hemisphere (0.01614, 0.01546, 0.01158), x sky light 1.000 = (0.01614, 0.01546, 0.01158); sun light 3.500, cloud shade 0.13, cloud darkness 0.00
+[2026.12.04-16.03.44:417][260]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.03.47:247][435]LogSailing: Display: World instances: 903220: LakeTerrainActor/SM_Reeds_2 281546; LakeTerrainActor/SM_Reeds_4 77968; LakeTerrainActor/SM_Reeds_0 70482; LakeTerrainActor/SM_PostOak_1_Far 41721; LakeTerrainActor/SM_PostOak_0_Far 41581; LakeTerrainActor/SM_Shrub_3 32709; LakeTerrainActor/SM_Shrub_2 32250; LakeTerrainActor/SM_LiveOak_1_Far 26867; LakeTerrainActor/SM_LiveOak_0_Far 26541; LakeTerrainActor/SM_CedarElm_1_Far 26160; LakeTerrainActor/SM_CedarElm_0_Far 25817; LakeTerrainActor/SM_Shrub_1 19631; LakeTerrainActor/SM_Sugarberry_0_Far 18491; LakeTerrainActor/SM_Sugarberry_1_Far 18481; LakeTerrainActor/SM_Reeds_1 16484; LakeTerrainActor/SM_BlackWillow_1_Far 15126;
+[2026.12.04-16.03.47:247][435]LogSailing: Display: Distance-field instances: 316756: LakeTerrainActor/ISM 310541 in 472; MarinaActor/ISM 3898 in 69; WaterSurface/movable ISM 1200 in 1; LakeTerrainActor/mesh 553 in 553; BridgesActor/movable ISM 328 in 3; BridgesActor/mesh 112 in 112; SailboatPawn/movable mesh 90 in 90; MarinaActor/mesh 24 in 24; PowerVesselActor/movable mesh 8 in 8; SailingEnvironment/movable mesh 2 in 2;
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-SemiBold.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Took 0.000146 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-SemiBold.ttf' (66K) on Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-SemiBold.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-SemiBold.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Medium.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Took 0.000105 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Medium.ttf' (66K) on Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Medium.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Medium.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Took 0.000072 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' (64K) on Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Synchronously lazy loading font file '../../../SailingSim/Content/UI/Fonts/B612-Bold.ttf' with subface index 0 in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Took 0.000088 seconds to synchronously load lazily loaded font '../../../SailingSim/Content/UI/Fonts/B612-Bold.ttf' (99K) on Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../SailingSim/Content/UI/Fonts/B612-Bold.ttf' subface 0 in Game thread.
+[2026.12.04-16.03.47:437][446]LogSlate: Display: Font face '../../../SailingSim/Content/UI/Fonts/B612-Bold.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.04-16.03.48:303][498]LogConsoleManager: Warning: Performance warning: Console object named 'r.VolumetricCloud.DistanceToSampleMaxCount' shows many (500) FindConsoleObject() calls (consider caching e.g. using static)
+[2026.12.04-16.03.49:416][565]LogSailing: Wildlife: 28 flocks, 345 birds (58 resting), drawn 300 quads 13 bodies, 115 in view (nearest ring_billed_gull 517 m bearing 202 elevation -0.2 deg), 1 flushes, update 0.059 ms
+[2026.12.04-16.03.49:432][566]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.03.54:432][873]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.03.59:425][181]LogSailing: Wildlife: 29 flocks, 346 birds (59 resting), drawn 313 quads 0 bodies, 26 in view (nearest ring_billed_gull 469 m bearing 85 elevation 1.1 deg), 1 flushes, update 0.062 ms
+[2026.12.04-16.03.59:442][182]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.04:445][492]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.06:706][630]LogSailing: Demo: in irons at 10 N -74 E (t 27 s, TWA 11, 0.8 kn): backing the jib (1)
+[2026.12.04-16.04.09:432][798]LogSailing: Wildlife: 31 flocks, 403 birds (63 resting), drawn 314 quads 0 bodies, 13 in view (nearest ring_billed_gull 402 m bearing 74 elevation 2.0 deg), 1 flushes, update 0.065 ms
+[2026.12.04-16.04.09:450][799]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.14:451][101]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.19:441][400]LogSailing: Wildlife: 33 flocks, 443 birds (101 resting), drawn 307 quads 0 bodies, 12 in view (nearest ring_billed_gull 330 m bearing 62 elevation 2.6 deg), 1 flushes, update 0.073 ms
+[2026.12.04-16.04.19:457][401]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.24:471][698]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.27:637][888]LogSailing: Water bounce: sky mean (0.1550, 0.1438, 0.1309), sun on the water (0.8024, 0.6331, 0.4198) (probe 0.9492, 0.7490, 0.4990) x direct 0.43, lower hemisphere (0.01659, 0.01579, 0.01166), x sky light 1.000 = (0.01659, 0.01579, 0.01166); sun light 3.500, cloud shade 0.15, cloud darkness 0.00
+[2026.12.04-16.04.29:444][997]LogSailing: Wildlife: 31 flocks, 436 birds (102 resting), drawn 306 quads 1 bodies, 12 in view (nearest ring_billed_gull 257 m bearing 47 elevation 3.2 deg), 1 flushes, update 0.079 ms
+[2026.12.04-16.04.29:477][999]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.31:646][131]LogSailing: Water bounce: sky mean (0.1501, 0.1399, 0.1279), sun on the water (0.8010, 0.6317, 0.4187) (probe 0.0000, 0.0000, 0.0000) x direct 0.43, lower hemisphere (0.01615, 0.01542, 0.01142), x sky light 1.000 = (0.01615, 0.01542, 0.01142); sun light 3.500, cloud shade 0.14, cloud darkness 0.00
+[2026.12.04-16.04.34:489][301]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.39:459][600]LogSailing: Wildlife: 33 flocks, 475 birds (99 resting), drawn 306 quads 1 bodies, 12 in view (nearest ring_billed_gull 188 m bearing 28 elevation 3.7 deg), 1 flushes, update 0.076 ms
+[2026.12.04-16.04.39:491][602]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.44:508][904]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.49:463][204]LogSailing: Wildlife: 33 flocks, 440 birds (104 resting), drawn 304 quads 3 bodies, 12 in view (nearest ring_billed_gull 145 m bearing 359 elevation 2.5 deg), 1 flushes, update 0.081 ms
+[2026.12.04-16.04.49:511][207]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.54:511][511]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.04.59:475][812]LogSailing: Wildlife: 33 flocks, 440 birds (104 resting), drawn 305 quads 2 bodies, 10 in view (nearest ring_billed_gull 593 m bearing 351 elevation 0.9 deg), 1 flushes, update 0.092 ms
+[2026.12.04-16.04.59:523][815]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.04:524][117]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.09:482][414]LogSailing: Wildlife: 33 flocks, 409 birds (104 resting), drawn 307 quads 0 bodies, 10 in view (nearest ring_billed_gull 664 m bearing 346 elevation 1.4 deg), 1 flushes, update 0.064 ms
+[2026.12.04-16.05.09:534][417]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.09:783][432]LogSailing: Water bounce: sky mean (0.1462, 0.1367, 0.1265), sun on the water (0.7979, 0.6290, 0.4165) (probe 0.0000, 0.0000, 0.0000) x direct 0.64, lower hemisphere (0.01704, 0.01623, 0.01173), x sky light 1.000 = (0.01704, 0.01623, 0.01173); sun light 3.500, cloud shade 0.23, cloud darkness 0.00
+[2026.12.04-16.05.13:802][673]LogSailing: Water bounce: sky mean (0.1470, 0.1370, 0.1265), sun on the water (0.7964, 0.6276, 0.4153) (probe 0.0000, 0.0000, 0.0000) x direct 0.72, lower hemisphere (0.01759, 0.01669, 0.01189), x sky light 1.000 = (0.01759, 0.01669, 0.01189); sun light 3.500, cloud shade 0.26, cloud darkness 0.00
+[2026.12.04-16.05.14:534][717]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.19:485][ 15]LogSailing: Wildlife: 35 flocks, 417 birds (105 resting), drawn 307 quads 0 bodies, 11 in view (nearest ring_billed_gull 795 m bearing 346 elevation 0.7 deg), 1 flushes, update 0.064 ms
+[2026.12.04-16.05.19:548][ 19]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.21:835][155]LogSailing: Water bounce: sky mean (0.1472, 0.1377, 0.1265), sun on the water (0.7964, 0.6276, 0.4153) (probe 0.0000, 0.0000, 0.0000) x direct 0.59, lower hemisphere (0.01685, 0.01608, 0.01163), x sky light 1.000 = (0.01685, 0.01608, 0.01163); sun light 3.500, cloud shade 0.20, cloud darkness 0.00
+[2026.12.04-16.05.24:552][317]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.27:863][510]LogSailing: Water bounce: sky mean (0.1443, 0.1350, 0.1250), sun on the water (0.7949, 0.6263, 0.4142) (probe 0.0000, 0.0000, 0.0000) x direct 0.72, lower hemisphere (0.01733, 0.01649, 0.01177), x sky light 1.000 = (0.01733, 0.01649, 0.01177); sun light 3.500, cloud shade 0.26, cloud darkness 0.00
+[2026.12.04-16.05.29:487][606]LogSailing: Wildlife: 36 flocks, 418 birds (104 resting), drawn 306 quads 0 bodies, 3 in view (nearest osprey 1129 m bearing 359 elevation 1.2 deg), 1 flushes, update 0.071 ms
+[2026.12.04-16.05.29:555][610]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.34:562][905]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.35:905][984]LogSailing: Water bounce: sky mean (0.1460, 0.1360, 0.1260), sun on the water (0.7949, 0.6263, 0.4142) (probe 0.0000, 0.0000, 0.0000) x direct 0.63, lower hemisphere (0.01698, 0.01613, 0.01167), x sky light 1.000 = (0.01698, 0.01613, 0.01167); sun light 3.500, cloud shade 0.21, cloud darkness 0.00
+[2026.12.04-16.05.39:499][198]LogSailing: Wildlife: 36 flocks, 430 birds (133 resting), drawn 306 quads 0 bodies, 9 in view (nearest ring_billed_gull 480 m bearing 80 elevation 1.1 deg), 1 flushes, update 0.066 ms
+[2026.12.04-16.05.39:566][202]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.43:438][432]LogSailing: Demo: in irons at 30 N -48 E (t 124 s, TWA 30, 0.8 kn): backing the jib (2)
+[2026.12.04-16.05.43:935][461]LogSailing: Water bounce: sky mean (0.1489, 0.1389, 0.1279), sun on the water (0.7934, 0.6249, 0.4131) (probe 0.0000, 0.0000, 0.0000) x direct 0.80, lower hemisphere (0.01825, 0.01731, 0.01218), x sky light 1.000 = (0.01825, 0.01731, 0.01218); sun light 3.500, cloud shade 0.28, cloud darkness 0.00
+[2026.12.04-16.05.44:574][499]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.45:956][580]LogSailing: Water bounce: sky mean (0.1489, 0.1389, 0.1274), sun on the water (0.7934, 0.6249, 0.4131) (probe 0.0000, 0.0000, 0.0000) x direct 0.88, lower hemisphere (0.01874, 0.01775, 0.01231), x sky light 1.000 = (0.01874, 0.01775, 0.01231); sun light 3.500, cloud shade 0.31, cloud darkness 0.00
+[2026.12.04-16.05.49:507][791]LogSailing: Wildlife: 39 flocks, 496 birds (174 resting), drawn 304 quads 0 bodies, 10 in view (nearest ring_billed_gull 422 m bearing 68 elevation 2.7 deg), 1 flushes, update 0.073 ms
+[2026.12.04-16.05.49:574][795]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.54:574][ 93]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.05.58:000][296]LogSailing: Water bounce: sky mean (0.1577, 0.1475, 0.1367), sun on the water (0.8530, 0.6716, 0.4437) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.02069, 0.01958, 0.01348), x sky light 1.000 = (0.02069, 0.01958, 0.01348); sun light 3.770, cloud shade 0.38, cloud darkness 0.00
+[2026.12.04-16.05.59:514][385]LogSailing: Wildlife: 38 flocks, 456 birds (173 resting), drawn 326 quads 0 bodies, 20 in view (nearest ring_billed_gull 403 m bearing 51 elevation 3.1 deg), 1 flushes, update 0.078 ms
+[2026.12.04-16.05.59:581][389]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.00:011][415]LogSailing: Water bounce: sky mean (0.1543, 0.1433, 0.1333), sun on the water (0.8404, 0.6617, 0.4372) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.02029, 0.01911, 0.01316), x sky light 1.000 = (0.02029, 0.01911, 0.01316); sun light 3.714, cloud shade 0.37, cloud darkness 0.00
+[2026.12.04-16.06.02:020][533]LogSailing: Water bounce: sky mean (0.1670, 0.1572, 0.1470), sun on the water (0.9498, 0.7478, 0.4941) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.02227, 0.02115, 0.01457), x sky light 1.000 = (0.02227, 0.02115, 0.01457); sun light 4.198, cloud shade 0.42, cloud darkness 0.00
+[2026.12.04-16.06.04:590][686]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.06:035][771]LogSailing: Water bounce: sky mean (0.1733, 0.1636, 0.1533), sun on the water (1.0000, 0.7871, 0.5198) (probe 1.1787, 0.9302, 0.6250) x direct 1.00, lower hemisphere (0.02322, 0.02209, 0.01523), x sky light 1.000 = (0.02322, 0.02209, 0.01523); sun light 4.428, cloud shade 0.44, cloud darkness 0.00
+[2026.12.04-16.06.09:517][976]LogSailing: Wildlife: 40 flocks, 493 birds (208 resting), drawn 344 quads 0 bodies, 10 in view (nearest ring_billed_gull 421 m bearing 34 elevation 3.0 deg), 1 flushes, update 0.102 ms
+[2026.12.04-16.06.09:602][981]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.10:054][  7]LogSailing: Water bounce: sky mean (0.1807, 0.1709, 0.1631), sun on the water (1.0720, 0.8438, 0.5572) (probe 1.2646, 0.9971, 0.6704) x direct 1.00, lower hemisphere (0.02443, 0.02326, 0.01622), x sky light 1.000 = (0.02443, 0.02326, 0.01622); sun light 4.747, cloud shade 0.47, cloud darkness 0.00
+[2026.12.04-16.06.14:060][243]LogSailing: Water bounce: sky mean (0.1924, 0.1821, 0.1738), sun on the water (1.1475, 0.9032, 0.5965) (probe 1.3604, 1.0723, 0.7212) x direct 1.00, lower hemisphere (0.02606, 0.02482, 0.01730), x sky light 1.000 = (0.02606, 0.02482, 0.01730); sun light 5.081, cloud shade 0.51, cloud darkness 0.00
+[2026.12.04-16.06.14:607][275]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.18:079][478]LogSailing: Water bounce: sky mean (0.2007, 0.1924, 0.1846), sun on the water (1.2521, 0.9852, 0.6503) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.02760, 0.02649, 0.01845), x sky light 1.000 = (0.02760, 0.02649, 0.01845); sun light 5.555, cloud shade 0.56, cloud darkness 0.00
+[2026.12.04-16.06.19:529][563]LogSailing: Wildlife: 41 flocks, 502 birds (208 resting), drawn 319 quads 25 bodies, 10 in view (nearest ring_billed_gull 466 m bearing 17 elevation 2.7 deg), 1 flushes, update 0.080 ms
+[2026.12.04-16.06.19:614][568]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.20:079][595]LogSailing: Water bounce: sky mean (0.2080, 0.2002, 0.1924), sun on the water (1.3098, 1.0306, 0.6803) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.02870, 0.02762, 0.01925), x sky light 1.000 = (0.02870, 0.02762, 0.01925); sun light 5.811, cloud shade 0.58, cloud darkness 0.00
+[2026.12.04-16.06.22:080][711]LogSailing: Water bounce: sky mean (0.2192, 0.2119, 0.2041), sun on the water (1.4037, 1.1045, 0.7291) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.03043, 0.02935, 0.02046), x sky light 1.000 = (0.03043, 0.02935, 0.02046); sun light 6.227, cloud shade 0.62, cloud darkness 0.00
+[2026.12.04-16.06.24:094][828]LogSailing: Water bounce: sky mean (0.2295, 0.2217, 0.2158), sun on the water (1.5009, 1.1811, 0.7796) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.03209, 0.03092, 0.02168), x sky light 1.000 = (0.03209, 0.03092, 0.02168); sun light 6.659, cloud shade 0.67, cloud darkness 0.00
+[2026.12.04-16.06.24:627][859]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.26:100][944]LogSailing: Water bounce: sky mean (0.2432, 0.2363, 0.2295), sun on the water (1.6064, 1.2640, 0.8344) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.03413, 0.03301, 0.02308), x sky light 1.000 = (0.03413, 0.03301, 0.02308); sun light 7.127, cloud shade 0.71, cloud darkness 0.00
+[2026.12.04-16.06.26:769][983]LogSailing: Demo: in irons at 32 N -24 E (t 167 s, TWA 34, 0.9 kn): backing the jib (3)
+[2026.12.04-16.06.28:107][ 62]LogSailing: Water bounce: sky mean (0.2485, 0.2412, 0.2363), sun on the water (1.6592, 1.3056, 0.8618) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.03501, 0.03383, 0.02378), x sky light 1.000 = (0.03501, 0.03383, 0.02378); sun light 7.361, cloud shade 0.74, cloud darkness 0.00
+[2026.12.04-16.06.29:541][145]LogSailing: Wildlife: 42 flocks, 503 birds (208 resting), drawn 344 quads 0 bodies, 27 in view (nearest ring_billed_gull 523 m bearing 5 elevation 2.4 deg), 1 flushes, update 0.106 ms
+[2026.12.04-16.06.29:643][151]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.32:114][295]LogSailing: Water bounce: sky mean (0.2637, 0.2583, 0.2539), sun on the water (1.7867, 1.4055, 0.9272) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.03735, 0.03629, 0.02555), x sky light 1.000 = (0.03735, 0.03629, 0.02555); sun light 7.942, cloud shade 0.79, cloud darkness 0.00
+[2026.12.04-16.06.34:645][442]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.36:123][528]LogSailing: Water bounce: sky mean (0.2793, 0.2729, 0.2686), sun on the water (1.9049, 1.4985, 0.9886) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.03965, 0.03846, 0.02707), x sky light 1.000 = (0.03965, 0.03846, 0.02707); sun light 8.467, cloud shade 0.85, cloud darkness 0.00
+[2026.12.04-16.06.39:544][727]LogSailing: Wildlife: 41 flocks, 495 birds (208 resting), drawn 313 quads 0 bodies, 27 in view (nearest ring_billed_gull 546 m bearing 1 elevation 2.6 deg), 1 flushes, update 0.085 ms
+[2026.12.04-16.06.39:655][733]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.40:141][761]LogSailing: Water bounce: sky mean (0.2910, 0.2866, 0.2842), sun on the water (2.0428, 1.6069, 1.0601) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.04176, 0.04068, 0.02871), x sky light 1.000 = (0.04176, 0.04068, 0.02871); sun light 9.080, cloud shade 0.91, cloud darkness 0.00
+[2026.12.04-16.06.42:158][878]LogSailing: Water bounce: sky mean (0.2993, 0.2939, 0.2920), sun on the water (2.0904, 1.6439, 1.0840) (probe 2.4629, 1.9414, 1.3047) x direct 1.00, lower hemisphere (0.04287, 0.04168, 0.02948), x sky light 1.000 = (0.04287, 0.04168, 0.02948); sun light 9.310, cloud shade 0.93, cloud darkness 0.00
+[2026.12.04-16.06.44:669][ 22]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.46:179][110]LogSailing: Water bounce: sky mean (0.3135, 0.3096, 0.3125), sun on the water (2.2366, 1.7589, 1.1598) (probe 2.6348, 2.0762, 1.3955) x direct 1.00, lower hemisphere (0.04526, 0.04414, 0.03154), x sky light 1.000 = (0.04526, 0.04414, 0.03154); sun light 9.961, cloud shade 1.00, cloud darkness 0.00
+[2026.12.04-16.06.48:195][227]LogSailing: Water bounce: sky mean (0.3076, 0.3042, 0.3047), sun on the water (2.1751, 1.7105, 1.1279) (probe 2.5645, 2.0215, 1.3584) x direct 1.00, lower hemisphere (0.04426, 0.04322, 0.03074), x sky light 1.000 = (0.04426, 0.04322, 0.03074); sun light 9.687, cloud shade 0.97, cloud darkness 0.00
+[2026.12.04-16.06.49:553][307]LogSailing: Wildlife: 41 flocks, 460 birds (185 resting), drawn 304 quads 0 bodies, 3 in view (nearest ring_billed_gull 582 m bearing 4 elevation 2.3 deg), 1 flushes, update 0.074 ms
+[2026.12.04-16.06.49:682][315]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.52:211][464]LogSailing: Water bounce: sky mean (0.3159, 0.3130, 0.3125), sun on the water (2.2420, 1.7631, 1.1626) (probe 2.6406, 2.0820, 1.3994) x direct 1.00, lower hemisphere (0.04552, 0.04449, 0.03156), x sky light 1.000 = (0.04552, 0.04449, 0.03156); sun light 9.985, cloud shade 1.00, cloud darkness 0.00
+[2026.12.04-16.06.54:370][592]LogSailing: Demo: shallow water ahead at 32 N -6 E (t 195 s), bearing away to TWA -150
+[2026.12.04-16.06.54:695][611]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.06.59:566][897]LogSailing: Wildlife: 41 flocks, 514 birds (219 resting), drawn 304 quads 0 bodies, 1 in view (nearest great_blue_heron 1597 m bearing 21 elevation -0.1 deg), 1 flushes, update 0.076 ms
+[2026.12.04-16.06.59:701][905]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.01:153][990]LogSailing: Demo: in irons at 31 N -2 E (t 202 s, TWA 41, 0.9 kn): backing the jib (4)
+[2026.12.04-16.07.04:711][198]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.09:572][482]LogSailing: Wildlife: 40 flocks, 513 birds (185 resting), drawn 304 quads 21 bodies, 27 in view (nearest ring_billed_gull 618 m bearing 355 elevation 2.3 deg), 1 flushes, update 0.077 ms
+[2026.12.04-16.07.09:728][491]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.14:732][777]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.19:589][ 55]LogSailing: Wildlife: 40 flocks, 488 birds (185 resting), drawn 304 quads 23 bodies, 27 in view (nearest ring_billed_gull 624 m bearing 355 elevation 2.0 deg), 1 flushes, update 0.082 ms
+[2026.12.04-16.07.19:746][ 64]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.24:756][354]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.29:595][634]LogSailing: Wildlife: 40 flocks, 488 birds (185 resting), drawn 304 quads 23 bodies, 18 in view (nearest american_white_pelican 1244 m bearing 5 elevation 0.4 deg), 1 flushes, update 0.078 ms
+[2026.12.04-16.07.29:768][644]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.34:779][933]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.39:595][210]LogSailing: Wildlife: 40 flocks, 488 birds (225 resting), drawn 304 quads 23 bodies, 37 in view (nearest american_white_pelican 95 m bearing 34 elevation 5.7 deg), 1 flushes, update 0.113 ms
+[2026.12.04-16.07.39:790][221]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.44:799][514]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.46:590][618]LogSailing: Demo: stuck at 33 N 15 E (t 247 s, aground): restarting from the launch (1)
+[2026.12.04-16.07.46:590][618]LogSailing: Demo: shallow water ahead at 6 N -38 E (t 247 s), bearing away to TWA -150
+[2026.12.04-16.07.49:606][803]LogSailing: Wildlife: 40 flocks, 488 birds (225 resting), drawn 304 quads 23 bodies, 165 in view (nearest ring_billed_gull 791 m bearing 214 elevation 0.2 deg), 1 flushes, update 0.072 ms
+[2026.12.04-16.07.49:800][815]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.54:802][130]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.07.59:608][431]LogSailing: Wildlife: 40 flocks, 511 birds (221 resting), drawn 305 quads 23 bodies, 77 in view (nearest ring_billed_gull 480 m bearing 157 elevation 0.5 deg), 1 flushes, update 0.081 ms
+[2026.12.04-16.07.59:803][443]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.08.02:458][593]LogSailing: Water bounce: sky mean (0.3086, 0.3037, 0.3027), sun on the water (2.1656, 1.7000, 1.1174) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.04428, 0.04308, 0.03053), x sky light 1.000 = (0.04428, 0.04308, 0.03053); sun light 9.758, cloud shade 0.98, cloud darkness 0.00
+[2026.12.04-16.08.04:815][727]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.08.06:470][824]LogSailing: Water bounce: sky mean (0.3164, 0.3115, 0.3105), sun on the water (2.2165, 1.7399, 1.1436) (probe 0.0000, 0.0000, 0.0000) x direct 1.00, lower hemisphere (0.04537, 0.04415, 0.03130), x sky light 1.000 = (0.04537, 0.04415, 0.03130); sun light 9.987, cloud shade 1.00, cloud darkness 0.00
+[2026.12.04-16.08.09:614][  9]LogSailing: Wildlife: 40 flocks, 511 birds (221 resting), drawn 304 quads 0 bodies, 33 in view (nearest double_crested_cormorant 682 m bearing 85 elevation -0.2 deg), 1 flushes, update 0.078 ms
+[2026.12.04-16.08.09:818][ 22]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.08.14:825][328]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.08.15:407][365]LogSailing: Demo: in irons at 8 N -76 E (t 276 s, TWA -4, 0.5 kn): backing the jib (5)
+[2026.12.04-16.08.19:624][625]LogSailing: Wildlife: 37 flocks, 494 birds (221 resting), drawn 308 quads 0 bodies, 57 in view (nearest double_crested_cormorant 686 m bearing 84 elevation -0.2 deg), 1 flushes, update 0.089 ms
+[2026.12.04-16.08.19:830][638]LogSailing: Far lights: 0 showing, 0 looms (dark 0, visibility 25 km)
+[2026.12.04-16.08.24:066][901]LogCore: Engine exit requested (reason: Mac GracefulTerminationHandler)
+[2026.12.04-16.08.24:814][902]Log file closed, 12/04/26 10:08:24
