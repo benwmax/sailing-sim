@@ -258,6 +258,27 @@ rough = lerp(rough, 0.9, swFoam);
     // Foam lies over the scans' relief.
     nT = lerp(nT, float3(0, 0, 1), 0.6 * swFoam);
 }
+// The wet world (docs/wet-world/, Tools/envloop/wet-world/wet_world.py GROUND): rain darkens the ground by each surface's own
+// wet darkening and glosses the flats (MPC_World.Wetness), and in steady rain puddles stand in the low spots of bare flat
+// ground (not the lawn, the rough grass or the leaf litter), mirror-smooth.
+{
+    float wtNz = N.z;
+    float wtLow = saturate(0.5 + 0.4 * n1 + 0.2 * n2);
+    float wtBare = saturate(1.0 - w[0] - w[1] - w[7]);
+    float wtDry = 1.0 - under;
+
+float wtFlat = smoothstep(0.88, 0.97, wtNz);
+float wtWet = saturate(Wetness.y) * wtDry;
+float wtFilm = saturate(Wetness.x) * wtDry;
+base *= 1.0 - dark * wtWet * (0.75 + 0.25 * wtFlat);
+float wtR = lerp(0.62, min(rwet, 0.30), wtFlat);
+rough = lerp(rough, min(rough, wtR), max(wtFilm, 0.35 * wtWet));
+float wtPud = saturate((wtLow - 1.0 + 0.5 * saturate(Wetness.z)) / 0.08) * smoothstep(0.95, 0.99, wtNz) * wtBare * wtDry;
+base *= 1.0 - 0.3 * wtPud;
+rough = lerp(rough, 0.07, wtPud);
+
+    nT = lerp(nT, float3(0, 0, 1), wtPud);
+}
 float3 T = normalize(float3(1, 0, 0) - N * N.x);
 float3 B = cross(N, T);
 WN = normalize(T * nT.x + B * nT.y + N * nT.z);

@@ -766,6 +766,13 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   two layers, melt into plain cover from above, gather in wave groups (`FarCaps`, `AWaterSurface::FarCapsParams`), and the
   fold table is read with hex tiling far out; `-SailingClassicFarCaps`, `SailingSim.Visual.FarGrain.*` (`FarCapFleckV2`
   mirrors FLK2: keep them in step).
+- Wet world and shore plants in the wind (`docs/wet-world/`): `wet_world.py` (`Tools/envloop/wet-world/`) is the HLSL text the
+  plants, trees and land share (gust waves, bend about the foot, sheen, tree thrash, wet ground and surfaces); `check_wet_world.py`
+  runs it on numpy. `FGroundWetness`/`FBlownLeaf` (`WetWorld.h`) -> `MPC_World.Wetness` (film, soaked, puddles) and `PlantWind`
+  (`BlownLeaves.cpp`); the gust waves' phase is `FGustTravel`'s summed run (`MPC_World.GustTravel`), never speed x time in a shader. Plants swap to wind twins (`ShorePlants.h`: `MI_PlantWind_*`, `MI_ShoreWind_*`) only when built.
+  Tier defaults (storm budget): plant motion range `SailingPlants::WindRangeM` (`MPC_World.PlantWindRange`), leaves and puddles; High has
+  Medium's, Ultra the long range, 250 leaves and puddles (`-SailingPlantWindRange=<m>`, `-SailingLeafBudget=<n>`, `-SailingPuddles=0|1`).
+  `-SailingStillPlants`, `-SailingClassicWet`, `-SailingWet=<0..1>`, `-SailingNoBlownLeaves`; after changing the text regenerate `M_Ground.hlsl`.
 - Calibration knobs, if the polar drifts: residuary table and `AddedResistanceCoef` (hull), sail `InducedAspectRatio`,
   keel/rudder area and `Center`. Don't tune to make a single test pass; check `--scenarios` too.
 - Avoid identifiers that collide with Unreal macros in physics code (`PI`, `check`, `verify`).
