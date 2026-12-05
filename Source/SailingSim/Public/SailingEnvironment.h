@@ -92,6 +92,8 @@ private:
 	void UpdateRainCurtains(const FVector& CameraPos, float DeltaSeconds);
 	void UpdateRainWall(const FVector& CameraPos);
 	void UpdateLightning(float DeltaSeconds, const FVector& CameraPos);
+	/** M_Rain's RainColor from the scene's ambient and the limited flash (LightningComfort.h RainGlow). */
+	void UpdateRainLight();
 	void BuildBolt(const FVector& Ground, float CloudBaseCm);
 	/** Visual V5 (Medium and High): paints the weather map on a worker every couple of seconds and drives M_CloudLayers. */
 	void UpdateCloudLayers(const FVector& CameraPos);
@@ -206,6 +208,14 @@ private:
 
 	int32 NextStrike = 0;
 	float Flash = 0.f;
+	/** Lightning comfort (LightningComfort.h): the current flash's peak, when it began on LightningClock (-1: none yet),
+	 *  and the clock itself (the sim seconds UpdateLightning has stepped; it only goes forward). */
+	float FlashPeak = 0.f;
+	double FlashStart = -1.0;
+	double LightningClock = 0.0;
+	/** The sky light's share of a clear day's (deck, storm darkness, night), set with the sky light; the rain's glow
+	 *  follows it (UpdateRainLight). */
+	float SceneAmbient = 1.f;
 	float BoltTime = -1.f;
 	TArray<FThunder> Thunder;
 	struct FPendingThunder { float Delay; float Loudness; float X = 0.f; float Y = 0.f; float Distance = 0.f; };

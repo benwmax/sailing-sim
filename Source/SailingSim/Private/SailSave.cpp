@@ -226,6 +226,7 @@ FString FSailSave::ToJson() const
 	Set->SetObjectField(TEXT("graphics"), Graphics);
 	Display->SetNumberField(TEXT("hudScale"), S.HudScale);
 	Display->SetNumberField(TEXT("textScale"), S.TextScale);
+	Display->SetBoolField(TEXT("reduceFlashes"), S.bReduceFlashes);
 	Display->SetStringField(TEXT("speedUnits"), S.SpeedUnits);
 	Display->SetStringField(TEXT("depthUnits"), S.DepthUnits);
 	Display->SetBoolField(TEXT("headingsTrue"), S.bHeadingsTrue);
@@ -503,6 +504,7 @@ FSailSave::EResult FSailSave::FromJson(const FString& Text, FSailSave& Out, FStr
 			Read(*D, TEXT("nightHud"), S.bNightHud);
 			Read(*D, TEXT("hudScale"), S.HudScale);
 			Read(*D, TEXT("textScale"), S.TextScale);
+			Read(*D, TEXT("reduceFlashes"), S.bReduceFlashes);
 			Read(*D, TEXT("speedUnits"), S.SpeedUnits);
 			Read(*D, TEXT("depthUnits"), S.DepthUnits);
 			Read(*D, TEXT("headingsTrue"), S.bHeadingsTrue);
@@ -733,6 +735,7 @@ void FSailSave::Capture(const USailingSettings& In, const USailSessionSave& InSe
  	S.bVSync = In.bVSync;
 	S.HudScale = In.HudScale;
 	S.TextScale = In.TextScale;
+	S.bReduceFlashes = In.bReduceFlashes;
 	S.SpeedUnits = SpeedIds[FMath::Clamp(In.SpeedUnits, 0, 2)];
 	S.DepthUnits = DepthIds[FMath::Clamp(In.DepthUnits, 0, 2)];
 	S.bHeadingsTrue = In.bHeadingsTrue;
@@ -829,6 +832,7 @@ void FSailSave::Apply(USailingSettings& Out, USailSessionSave& OutSession) const
  	Out.bVSync = S.bVSync;
 	Out.HudScale = S.HudScale;
 	Out.TextScale = S.TextScale;
+	Out.bReduceFlashes = S.bReduceFlashes;
 	Out.SpeedUnits = FMath::Max(IndexOf(SpeedIds, 3, S.SpeedUnits), 0);
 	Out.DepthUnits = FMath::Max(IndexOf(DepthIds, 3, S.DepthUnits), 0);
 	Out.bHeadingsTrue = S.bHeadingsTrue;

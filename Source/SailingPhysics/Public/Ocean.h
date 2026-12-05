@@ -62,6 +62,14 @@ namespace Sailing
 		/** Height, vertical velocity and slopes (dh/dx, dh/dy) at a point and time. */
 		void Sample(double X, double Y, double T, double& OutHeight, double& OutVz, double& OutSlopeX, double& OutSlopeY) const;
 		/**
+		 * The same from the modes summed at the point (docs/frame-pacing/): for reads at other times than the boats' clock,
+		 * like a helm's look seconds ahead. Sample's grid cache keeps CacheSize grid times and expects them to move
+		 * forward with the clock; a look ahead through it evaluated about 14 grids (27 ms on the PC) and recycled slots that
+		 * other boats' steps were reading. Equal to Sample at the grid's nodes and times (within its float storage); between
+		 * them it is the continuous surface rather than the blend. A few thousand modes: well under a millisecond.
+		 */
+		void SampleExact(double X, double Y, double T, double& OutHeight, double& OutVz, double& OutSlopeX, double& OutSlopeY) const;
+		/**
 		 * The water's horizontal orbital velocity (m/s, X and Y) at a point and time, Depth meters under the surface: each
 		 * cascade's surface field decays as exp(-k Depth) at its velocity-weighted mean wavenumber (deep water).
 		 */

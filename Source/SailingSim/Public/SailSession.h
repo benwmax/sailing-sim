@@ -11,8 +11,9 @@
  */
 UENUM(BlueprintType)
 // Rain is last so the int uses of the others (SailCatalog::Expect) and old saves (string ids) keep their meaning; the
-// Conditions screen shows it after Overcast (SkyRowOrder).
-enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain };
+// Conditions screen shows it after Overcast (SkyRowOrder). docs/ocean-gale/: Gale (the Ocean gale card, open sea only) is
+// after it for the same reason.
+enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain, Gale };
 
 UENUM(BlueprintType)
 enum class ESailMode : uint8 { Free, Drill, Race, Passage };
@@ -70,6 +71,8 @@ struct FSailPreset
 	FString Name, Summary;
 	FSailConditions Values;
 	bool bGalvestonOnly = false;
+	/** docs/ocean-gale/: live only on open-sea worlds (SailCatalog::IsOceanWorld): the Ocean gale card. */
+	bool bOceanOnly = false;
 };
 
 /** The last session, kept in GameUserSettings.ini for Continue. */
@@ -138,6 +141,15 @@ public:
 	/** The weather preset (Sailing::EWeatherPreset) a sky choice runs on. */
 	static int32 WeatherPresetFor(ESailSky Sky);
 	static FString SkyName(ESailSky Sky);
+	/** docs/ocean-gale/: whether a preset card can be chosen in a world (Galveston-only and ocean-only cards). */
+	static bool PresetAvailable(const FSailPreset& Preset, int32 World);
+	/** docs/ocean-gale/: the Conditions screen's wind and gust sliders' tops in a world: 30 and 40 kn on the lake, 40 and 50 kn
+	 *  on the open sea (the Ocean gale's 35 gusting 45 must show as it is, not clamped to the lake's 30). */
+	static float WindMaxKn(int32 World);
+	static float GustMaxKn(int32 World);
+	/** docs/ocean-gale/: conditions a world can't sail (the gale chosen on the sea, then the lake picked) go back to the lesson
+	 *  day, keeping the lake level; the wind and gusts are held under the world's slider tops. True when it changed them. */
+	static bool FitConditionsToWorld(FSailConditions& Conditions, int32 World);
 	static FString ModeName(ESailMode Mode);
 	/** Compass point for a direction in degrees (16 points). */
 	static FString CompassPoint(float Degrees);

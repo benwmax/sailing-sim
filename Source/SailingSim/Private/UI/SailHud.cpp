@@ -1251,7 +1251,7 @@ void SSailHud::Refresh()
 	const USailSessionSubsystem* Session = USailSessionSubsystem::Get(P);
 	// Without a session's own temperature, the weather's air (the mistral's cold 13 C).
 	const float TempF = Session && Session->bHasActive ? Session->Active.Conditions.AirTempF : float(Wx.AirC * 9.0 / 5.0 + 32.0);
-	SkyText = FText::FromString(FString::Printf(TEXT("%s · %.0f°F"), UTF8_TO_TCHAR(WeatherPresetName(GM->GetWeather().GetPreset())), TempF));
+	SkyText = FText::FromString(FString::Printf(TEXT("%s · %.0f°F"), *GM->GetWeatherDisplayName(), TempF));
 	bTidal = Lake.IsTidal();
 	bCoast = Lake.IsCoast();
 	if (bTidal)

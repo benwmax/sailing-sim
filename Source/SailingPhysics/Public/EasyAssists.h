@@ -135,14 +135,86 @@ namespace Sailing
 	{
 	public:
 		FBoatControls Update(const FBoatModel& Boat, const FBoatControls& Controls, const FEasyAssists& Assists, double Dt);
+		/** The irons recovery alone, whether Easy mode is on or not (its knobs from Assists): the demo autopilot's crew
+		 *  (docs/demo-irons/). No bear-away guard or wave helm. */
+		FBoatControls RecoverIrons(const FBoatModel& Boat, const FBoatControls& Controls, const FEasyAssists& Assists, double Dt);
 		bool IsRecovering() const { return Side != 0; }
 		void Reset() { StuckTime = 0.0; Side = 0; }
 
 	private:
+		/** Watches for irons and, once recovering, puts the recovery's controls on Out; true while recovering. */
+		bool StepIrons(const FBoatModel& Boat, FBoatControls& Out, const FEasyAssists& Assists, double Dt);
 		double StuckTime = 0.0;
 		int Side = 0; // the tack she is falling off onto (+1 wind from starboard), 0 when not recovering
 		FAutopilot WaveHelm; // docs/wave-steering/: its sense of the slope, for the swing
 	};
+
+	/** docs/demo-irons/: the demo autopilot's crew out of irons. Easy mode is off in the demo, so this runs FEasyHelm's irons
+	 *  recovery alone (backed jib, tiller over, main let run), then has the helm build way on a reach before it heads up:
+	 *  the target TWA ramps from BuildTwaDeg back to the leg's as she reaches BuildKnots, on the tack she is on (no forced
+	 *  tack meanwhile), and the main is held eased in step. Without it a catamaran put head to wind by a forced tack drifted
+	 *  astern for a whole soak (Hobie 16, Dec 4 2026). The game thread calls TargetTwaDeg once a frame, the physics step
+	 *  Controls each step (never at the same time: the pawn joins its physics task in the same frame). */
+	struct SAILINGPHYSICS_API FDemoIrons
+	{
+		FEasyHelm Helm;
+		FEasyAssists Assists;          // Easy off: only the recovery's knobs are read
+		double BuildTwaDeg = 75.0;     // the reach she builds way on after a recovery
+		double BuildWindShare = 0.4;   // ... until she makes this share of the true wind's speed,
+		double BuildMaxKnots = 4.0;    // ... or this
+		double BuildMainEase = 0.8;    // the main's sheet held out to this at no way, to 0 at BuildKnots (a cat rounds up on it)
+
+		/** The leg's target TWA, or the build-way reach's while she is building way after a recovery. */
+		double TargetTwaDeg(const FBoatModel& Boat, double LegTwaDeg, double TrueWindKnots);
+		/** The controls this step: the recovery's while she is in irons, the main eased while she builds way. */
+		FBoatControls Controls(const FBoatModel& Boat, const FBoatControls& In, double Dt);
+		/** Boats with a jib to back: a una-rigged dinghy (Sunfish, ILCA, Moth) gets out on the helm alone, and letting her main
+		 *  run held her in irons longer (Sunfish 6 kn: moving 1% of two minutes against 47%). Not the square-rigged frigate. */
+		static bool AppliesTo(const FBoatConfig& Config) { return Config.HasJib() && !Config.HasSquareRig(); }
+		bool IsRecovering() const { return Helm.IsRecovering(); }
+		bool IsBuilding() const { return bBuilding; }
+		void Reset() { Helm.Reset(); bBuilding = false; }
+
+	private:
+		double BuildFraction(const FBoatModel& Boat) const;
+		bool bBuilding = false;
+		double BuildKnots = 4.0;
+	};
+
+	/** docs/demo-irons/: the demo's beat, tacking every LegSeconds at BeatDeg TWA. A multihull loses her way in each tack and
+	 *  needs time to build it again: 12 s legs at 45 deg left the Hobie 16 in irons 28% of a 25 min demo (Mac, #885). */
+	struct FDemoBeat
+	{
+		double BeatDeg = 45.0;
+		double LegSeconds = 12.0;
+		static FDemoBeat For(const FBoatConfig& Config)
+		{
+			FDemoBeat Out;
+			if (Config.Hulls.size() > 1) { Out.BeatDeg = 50.0; Out.LegSeconds = 60.0; }
+			return Out;
+		}
+	};
+	/** The demo's beat in a steady wind from a close-hauled start for Seconds, with FDemoIrons: its share in irons and mean
+	 *  speed through the water. */
+	struct FDemoBeatResult
+	{
+		double IronsShare = 0.0;
+		double MeanKnots = 0.0;
+		int Recoveries = 0;
+	};
+	SAILINGPHYSICS_API FDemoBeatResult RunDemoBeat(EBoatType Type, double TrueWindKnots, const FDemoBeat& Beat, double Seconds);
+
+	/** docs/demo-irons/: head to wind with no way on, as the demo sails: an autopilot on a 45 deg leg and the trim assist,
+	 *  with (bRecover) or without FDemoIrons. FilledSeconds: past 40 deg and 1.5 kn ahead; MovingShare: the share of the run
+	 *  spent so. */
+	struct FDemoIronsResult
+	{
+		double FilledSeconds = -1.0;
+		double MovingShare = 0.0;
+		double FinalTwaDeg = 0.0;
+		double FinalSpeedKnots = 0.0;
+	};
+	SAILINGPHYSICS_API FDemoIronsResult RunDemoIrons(EBoatType Type, bool bRecover, double TrueWindKnots, double Seconds);
 
 	/** The Easy mode checks (SailingSim.Physics.EasyMode, scripts/polar.sh --easy). */
 	struct FEasyReachResult

@@ -437,6 +437,16 @@ namespace Sailing
 
 	void FWaveField::Sample(double X, double Y, double T, double& OutHeight, double& OutVerticalVelocity, double& OutSlopeX, double& OutSlopeY) const
 	{
+		SampleWith(X, Y, T, false, OutHeight, OutVerticalVelocity, OutSlopeX, OutSlopeY);
+	}
+
+	void FWaveField::SampleAhead(double X, double Y, double T, double& OutHeight, double& OutVerticalVelocity, double& OutSlopeX, double& OutSlopeY) const
+	{
+		SampleWith(X, Y, T, true, OutHeight, OutVerticalVelocity, OutSlopeX, OutSlopeY);
+	}
+
+	void FWaveField::SampleWith(double X, double Y, double T, bool bExactOcean, double& OutHeight, double& OutVerticalVelocity, double& OutSlopeX, double& OutSlopeY) const
+	{
 		OutHeight = OutVerticalVelocity = OutSlopeX = OutSlopeY = 0.0;
 		float Ratio[kSeaChannels];
 		SeaRatiosAt(X, Y, Ratio);
@@ -456,7 +466,8 @@ namespace Sailing
 		if (Ocean)
 		{
 			double H, Vz, Sx, Sy;
-			Ocean->Sample(X, Y, T, H, Vz, Sx, Sy);
+			if (bExactOcean) Ocean->SampleExact(X, Y, T, H, Vz, Sx, Sy);
+			else Ocean->Sample(X, Y, T, H, Vz, Sx, Sy);
 			OutHeight += H;
 			OutVerticalVelocity += Vz;
 			OutSlopeX += Sx;

@@ -98,7 +98,8 @@ namespace Sailing
 		return R;
 	}
 
-	FGustReachResult RunGustReach(const FBoatConfig& Config, double MeanKnots, double GustKnots, double TwaDeg, int Reefs, bool bLimits, double HoldSeconds)
+	FGustReachResult RunGustReach(const FBoatConfig& Config, double MeanKnots, double GustKnots, double TwaDeg, int Reefs, bool bLimits, double HoldSeconds,
+		double SettleSeconds)
 	{
 		FWindParams WindParams;
 		WindParams.SpeedKnots = MeanKnots;
@@ -116,7 +117,7 @@ namespace Sailing
 		Controls.Reef = Reefs;
 
 		FGustReachResult R;
-		const int Settle = int(60.0 * PhysicsHz), Ramp = int(3.0 * PhysicsHz), Hold = int(HoldSeconds * PhysicsHz);
+		const int Settle = int(SettleSeconds * PhysicsHz), Ramp = int(3.0 * PhysicsHz), Hold = int(HoldSeconds * PhysicsHz);
 		double Heading = 0.0;
 		for (int I = 0; I < Settle + Ramp + Hold; ++I)
 		{

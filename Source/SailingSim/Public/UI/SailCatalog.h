@@ -44,6 +44,8 @@ namespace SailCatalog
 		TArray<FSpot> Spots;
 		double GridNorth = 0.0, GridEast = 0.0, GridHeightM = 1.0, GridWidthM = 1.0;   // the map image's extent
 		bool bTidal = false;
+		/** The open sea (the bake's "ocean": the FFT ocean and its swell): the ocean-only weather cards (docs/ocean-gale/). */
+		bool bOcean = false;
 		Sailing::FGeoAnchor Anchor;   // the bake's projection (FLakeData::Anchor without loading the terrain)
 		FString MapTexture, CardTexture, TitleTexture;
 		TArray<FString> LoadingTextures;
@@ -79,8 +81,18 @@ namespace SailCatalog
 	SAILINGSIM_API const TCHAR* LoadingLookName(ELoadingLook Look);
 	/** The slice build's menus (USailingSettings::SliceOnly): true for what they show; always true outside a slice build. */
 	SAILINGSIM_API bool InSliceWorld(int32 Index);
+	/** docs/ocean-gale/: whether a world (0 lake, 1 Galveston Bay, 2 the Gulf passage, 3 Marseille, 4 the Texas coast) is
+	 *  open sea, where the ocean-only weather (the Ocean gale card) can be chosen. */
+	SAILINGSIM_API bool IsOceanWorld(int32 Index);
 	SAILINGSIM_API bool InSliceBoat(int32 Type);
 	SAILINGSIM_API bool InSliceTier(const FString& TierId);
+	/**
+	 * docs/lagoon42-remodel-note.md: a boat pulled from the game until she is rebuilt (the Lagoon 42, Bean Dec 4 2026: "does
+	 * not look very good"). No menu offers her in any build (the Boat screen's strip, the in-game boat row) and a saved or
+	 * carried-over session falls back to the J/22; her physics, models and generators stay, and the dev args
+	 * (-SailingBoat=Lagoon, -SailingShowroom) still sail her for the remodel and the tests.
+	 */
+	SAILINGSIM_API bool IsWithdrawnBoat(int32 Type);
 	/** docs/jclass-14/: why a boat can't start from a world's launch spot (too shallow for her keel, LaunchSpotFits), naming the
 	 *  spots she can start from; empty when she can. */
 	SAILINGSIM_API FString DepthLockReason(int32 WorldIndex, int32 Spot, int32 BoatType);

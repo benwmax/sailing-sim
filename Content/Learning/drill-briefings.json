@@ -141,7 +141,7 @@
       "name": "Sail a triangle",
       "asa_skill": "Points of sail, tacking and jibing around a course",
       "goal": "Beat to a windward mark, reach to a wing mark, and reach back to the start, sailing each leg on the right point of sail.",
-      "why_it_matters": "A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a basic keelboat course's on-water check looks for.",
+      "why_it_matters": "A triangle puts every point of sail, a series of tacks and a jibe into one short course, which is what a beginner sailing course's on-water check looks for.",
       "setup": "Three marks are laid relative to the wind: the windward mark straight upwind, the wing mark out to one side, and the start mark where you are now.",
       "commands": [
         {

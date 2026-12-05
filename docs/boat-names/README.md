@@ -16,7 +16,7 @@ don't break. If a licence lands later, the boat names are one function (`Sailing
 | Hobie 16 (`Hobie16`) | Beach Cat 16 |
 | Corsair 880 (`Corsair880`) | Trimaran 29 |
 | Lagoon 42 (`Lagoon42`) | Cruising Cat 42 |
-| Maxi 100, Bluebonnet, Commonwealth, Lacewing 11 | unchanged (already invented) |
+| Maxi 100, Bluebonnet, Commonwealth, Lacewing 11 | unchanged (already invented); Bluebonnet's card says "Racing yacht · 1937", never "J-Class" (a 2024 trademark filing) |
 
 Where the player name shows: the boat screen and showroom (`SailCatalog::Boats`), the pause menu's boat row, race
 entries ("Club Keelboat 22 3"), the logbook's boat and "Underway ... in the ..." line, and the spinnaker and reef status
@@ -37,6 +37,9 @@ In lessons, tips and the quiz the boats are "the club keelboat" and "the club di
 The lake's launch spots carry an explicit `"id"` in `RayHubbard.json` (written by `Tools/terrain/build_rayhubbard.py`),
 which `SailCatalog` reads before deriving one from the name. The map frame's origin and code comments still say Rush
 Creek: it is where the origin is, not text a player reads. The Blue Heron Sailing School was invented already.
+
+Logbook files are named by the world's name when the sail began, so sails logged before the rename are files named
+`... Lake_Ray_Hubbard__Rush_Creek_YC_.json`. The files are left alone; `FLogbook::ListLabel` shows them as "Lakeside YC".
 
 ## Charted names
 

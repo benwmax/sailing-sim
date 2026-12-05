@@ -45,6 +45,7 @@ namespace SailCatalog
 			TSharedPtr<FJsonObject> Root;
 			if (!FFileHelper::LoadFileToString(Text, *(FLakeData::DefaultDirectory() / (W.File + TEXT(".json"))))
 				|| !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid()) return;
+			Root->TryGetBoolField(TEXT("ocean"), W.bOcean);   // docs/ocean-gale/: the same flag FLakeData reads
 			if (const TSharedPtr<FJsonObject>* Grid = nullptr; Root->TryGetObjectField(TEXT("grid"), Grid))
 			{
 				const double Cell = (*Grid)->GetNumberField(TEXT("cell_m"));
@@ -218,7 +219,7 @@ namespace SailCatalog
 				{ TEXT("Trailerable trimaran"), TEXT("Folding amas and a big rig: double-digit speeds on a reach, a light touch on the helm."), 4, { TEXT("Outboard"), TEXT("Spinnaker") }, false, 14.f, 20.f },
 				{ TEXT("Cruising catamaran"), TEXT("Forty-two feet of steady platform with two engines. No heel, slow to tack, a lot of windage at the dock."), 3, { TEXT("Twin engines"), TEXT("Wheel") }, false, 16.f, 22.f },
 				{ TEXT("Racing maxi · 12 crew"), TEXT("The prologue's 100-foot offshore racer: twin wheels, three grinders, a 6 m keel and black membrane sails. Fast and heavy, and every trim is a crew job."), 5, { TEXT("Wheel"), TEXT("Grinders"), TEXT("Inboard") }, false, 18.f, 25.f },
-				{ TEXT("J-Class yacht · 1937"), TEXT("Bluebonnet, our own J-Class: 131 feet of varnish and cotton, a 157-foot mast, a wheel and thirty crew. No engine, and she needs deep water under her 15-foot keel."), 5, { TEXT("Wheel"), TEXT("Spinnaker"), TEXT("No engine") }, false, 16.f, 22.f },
+				{ TEXT("Racing yacht · 1937"), TEXT("Bluebonnet, our own 1930s racing yacht: 131 feet of varnish and cotton, a 157-foot mast, a wheel and thirty crew. No engine, and she needs deep water under her 15-foot keel."), 5, { TEXT("Wheel"), TEXT("Spinnaker"), TEXT("No engine") }, false, 16.f, 22.f },
 				{ TEXT("Frigate · 1797"), TEXT("Commonwealth, our own heavy frigate: 215 feet overall, three masts of square sails, a deck of 24-pounders and 450 crew. You give the orders; she tacks in minutes, not seconds, and needs deep water under her 21-foot keel."), 5, { TEXT("Square rig"), TEXT("Wheel"), TEXT("No engine") }, false, 18.f, 26.f },
 			};
 			return W[FMath::Clamp(Type, 0, int32(UE_ARRAY_COUNT(W)) - 1)];
@@ -296,7 +297,8 @@ namespace SailCatalog
 		case ESailSky::Storms: return ELoadingLook::Storm;
 		case ESailSky::Fog:        // runs as overcast (WeatherPresetFor): a grey still until fog has a look of its own
 		case ESailSky::Overcast:
-		case ESailSky::Rain: return ELoadingLook::Grey;
+		case ESailSky::Rain:
+		case ESailSky::Gale: return ELoadingLook::Grey;   // docs/ocean-gale/: a grey sea under the gale's deck (no shelf cloud)
 		default: break;
 		}
 		return SunElevationDeg(K.LocalHour, K.Month, K.Day, WorldIndex) < 12.0 ? ELoadingLook::LowSun : ELoadingLook::Day;
@@ -423,6 +425,11 @@ namespace SailCatalog
 			: TEXT("A thunderstorm arrives within minutes: its gust front brings 40 kn or more, then it clears in about ten minutes. ");
 		if (Sky == 5) S += TEXT("Steady rain all day: the deck is wet and slippery, and visibility is down to about 2 miles. ");
 		if (Sky == 4) S += WorldIndex == 1 ? TEXT("Visibility under half a mile; sound signals and radar matter. ") : TEXT("Low cloud and poor visibility. ");
+		// docs/ocean-gale/: the Ocean gale card (ESailSky::Gale, the mistral's gale with its squall line, held). Plain words:
+		// what it will do to a small boat, and what to do about it before leaving.
+		if (Sky == int32(ESailSky::Gale))
+			S += TEXT("A gale at sea: waves of 3 to 4 m (10 to 13 ft), flying spray, rain, and a squall line about four minutes in. ")
+				TEXT("Small boats can capsize and keelboats can be knocked flat: reef (make the sail smaller) before you go out. ");
 		S += FString::Printf(TEXT("Sunset %s."), *ClockText(SunsetHour(Month, Day, WorldIndex)));
 		return S;
 	}
@@ -592,6 +599,13 @@ namespace SailCatalog
 		return Out;
 	}
 
+	bool IsOceanWorld(int32 Index)
+	{
+		// World() maps the Gulf passage (2) to Galveston's card; an unknown index falls back to the lake (not ocean).
+		for (const FWorld& W : Worlds()) if (W.Index == (Index == 2 ? 1 : Index)) return W.bOcean;
+		return false;
+	}
+
 	bool InSliceWorld(int32 Index)
 	{
 		// Ray Hubbard (the slice) and Galveston Bay (the stretch, #407: decided at the Nov 14 build).
@@ -605,6 +619,11 @@ namespace SailCatalog
 		// on his word the same day, listed since #819 drew her.)
 		return !USailingSettings::SliceOnly() || Type == int32(EBoatType::J22) || Type == int32(EBoatType::Sunfish) || Type == int32(EBoatType::Catalina22)
 			|| Type == int32(EBoatType::Bluebonnet) || Type == int32(EBoatType::Commonwealth);
+	}
+
+	bool IsWithdrawnBoat(int32 Type)
+	{
+		return Type == int32(Sailing::EBoatType::Lagoon42);
 	}
 
 	bool InSliceTier(const FString& TierId)

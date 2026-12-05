@@ -53,7 +53,7 @@ namespace
 	constexpr int32 kRingQuads = 128;     // quads across each ring
 	constexpr float kFinestSpacingM = 0.5f;
 	constexpr float kTrailSeconds = 8.f;
-	constexpr double kDetailStep = 1.0 / 30.0;  // FFT short waves: evaluated at 30 Hz, blended between
+	constexpr double kDetailStep = AWaterSurface::kDetailStepSeconds;  // FFT short waves: evaluated at 30 Hz, blended between
 	constexpr float kDetailFadeM = 300.f;
 	// docs/near-water/: the capillary wavelets (1 cm texels) are drawn in full to this far and faded out by the next: a pixel
 	// there covers a centimetre or so at 1440p (and the mips' slope variance takes over before it).
@@ -480,7 +480,17 @@ void AWaterSurface::CreateWaterMaterial()
 			WaitForWorkers();
 			Wake.Init(WakeN, WakeBaseCell);
 			// Bow wave 3: half floats (heights to a fraction of a millimetre, the fold to 1/2000): half the upload at 30 Hz.
-			WakeGridMap = MakeFloatMap(WakeN, WakeN, PF_FloatRGBA, false);
+			// docs/wake-blend/: a ring of three, so the water can blend the last steps at the frames' own pace.
+			WakeGridMaps.Reset();
+			for (int32 I = 0; I < FWakeBlendClock::kSlots; ++I)
+			{
+				WakeGridMaps.Add(MakeFloatMap(WakeN, WakeN, PF_FloatRGBA, false));
+				WakeSlotRect[I] = FLinearColor(0.f, 0.f, 0.f, float(WakeN));
+			}
+			WakeClock.Reset();
+			for (FWakeSlotFrame& F : WakeSlotFrames) F = FWakeSlotFrame();
+			WakeDrawn = FWakeBlendClock::FPick();
+			WakeDrawn.Older = WakeDrawn.Newer = -1;
 		}
 		WaterMaterial->SetTextureParameterValue(TEXT("DetailA"), DetailAMap);
 		WaterMaterial->SetTextureParameterValue(TEXT("DetailB"), DetailBMap);
@@ -497,7 +507,11 @@ void AWaterSurface::CreateWaterMaterial()
 		WaterMaterial->SetTextureParameterValue(TEXT("CapillaryB"), CapillaryBMap);
 		// docs/near-water/: the capillaries' tile and the distances they are drawn to (High and Ultra).
 		WaterMaterial->SetVectorParameterValue(TEXT("CapillaryP"), FLinearColor(float(Capillary.Tile), kCapillaryNearM, kCapillaryFarM, Tier >= 2 ? 1.f : 0.f));
-		WaterMaterial->SetTextureParameterValue(TEXT("WakeGrid"), WakeGridMap);
+		// (The pair is bound by ApplyWakeBlend each frame; both on the first slot until a step arrives.)
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGrid"), WakeGridMaps[0]);
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), WakeGridMaps[0]);
+		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), 1.f);
+		WakeBoundOlder = WakeBoundNewer = -1;
 		if (ShoreMap && bShoreValid)
 		{
 			WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
@@ -623,6 +637,11 @@ double AWaterSurface::FarCapSizeStepNext(double Cur, int32 Total, double SinceCh
 double AWaterSurface::StormWaterStrength(double AirKnots)
 {
 	return Sailing::SmoothStep(18.0, 26.0, AirKnots);
+}
+
+float AWaterSurface::SunGlowStrength(bool bClassic, float Scale)
+{
+	return bClassic ? 0.f : FMath::Clamp(Scale, 0.f, 10.f);
 }
 
 double AWaterSurface::LongSignificantHeightAt(const Sailing::FWaveField& Field, double X, double Y)
@@ -948,6 +967,8 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		const float SimDt = HeldGM && HeldGM->IsWorldHeld() ? 0.f : DeltaSeconds;
 		// docs/capsize-water/: a capsizing boat's contacts first, so this frame's blows go into the wake grid's next step.
 		UpdateCapsizeWater(SimDt);
+		// docs/bow-crash/: every boat's contact strip, so its slams' blows go into this step too (UpdateSpray throws the wings).
+		UpdateBowCrash(SimDt);
 		UpdateWakeGrid(SimDt);
 		UpdateShoreMap();
 		// docs/spray-backlit/: -SailingNoSpray draws no spray at all, to tell what on the water is spray in a still.
@@ -1089,18 +1110,31 @@ void AWaterSurface::UpdateDetail()
 	};
 
 	const double T = GetRenderTime();
-	if (!FramePrev || !FrameNext || T < FramePrev->Time - 1e-6 || T > FrameNext->Time + 3.0 * kDetailStep)
+	// docs/small-wave-stutter/: the blend made this frame is drawn next frame, so it aims at that frame's instant (Ahead,
+	// this one plus the render clock's smoothed step), and the frame pair follows Ahead, not T. Following T, the pair
+	// lagged Ahead by up to a frame and the clamped blend held the chop on the newer frame, then jumped (about half of
+	// the PC's frames under half or over 1.5 times speed; every fourth frame held at a 40 fps cap).
+	// -SailingClassicDetailBlend is the old way, for side-by-side recordings.
+	static SailingArgs::FCachedFlag ClassicBlendArg(TEXT("SailingClassicDetailBlend"));
+	const bool bClassicBlend = ClassicBlendArg.Get();
+	const double Ahead = bClassicBlend ? T + FMath::Clamp(double(GetWorld()->GetDeltaSeconds()), 0.0, kDetailStep)
+		: DetailAhead(DetailClock, T, GetWorld()->GetDeltaSeconds());
+	const double PairClock = bClassicBlend ? T : Ahead;
+	const bool bRestart = bClassicBlend
+		? (!FramePrev || !FrameNext || T < FramePrev->Time - 1e-6 || T > FrameNext->Time + 3.0 * kDetailStep)
+		: DetailNeedsRestart(FramePrev && FrameNext, FramePrev ? FramePrev->Time : 0.0, FrameNext ? FrameNext->Time : 0.0, Ahead);
+	if (bRestart)
 	{
-		// Start (or a jump in time): the two frames around now on this thread, the next one in the background.
+		// Start (or a jump in time): the two frames around the blend's instant on this thread, the next one in the background.
 		if (bFramePending) { PendingFrame.Wait(); bFramePending = false; }
-		const double T0 = FMath::FloorToDouble(T / kDetailStep) * kDetailStep;
+		const double T0 = bClassicBlend ? FMath::FloorToDouble(T / kDetailStep) * kDetailStep : DetailRestartBase(Ahead);
 		FramePrev = Evaluate(T0);
 		FrameNext = Evaluate(T0 + kDetailStep);
 		Launch(T0 + 2.0 * kDetailStep);
 	}
 	// (After a swap no frame is in flight: the new detail's next one starts here.)
 	if (!bFramePending) Launch(FrameNext->Time + kDetailStep);
-	while (T >= FrameNext->Time && bFramePending && PendingFrame.IsReady())
+	while (DetailAdvanceDue(FrameNext->Time, PairClock) && bFramePending && PendingFrame.IsReady())
 	{
 		FDetailFramePtr Ready = PendingFrame.Get();
 		bFramePending = false;
@@ -1149,8 +1183,7 @@ void AWaterSurface::UpdateDetail()
 
 	// Blend the two frames to the next frame's instant (this one plus this frame's length): A = height, displacement,
 	// Jacobian; B = slopes and their squares.
-	const double Ahead = T + FMath::Clamp(double(GetWorld()->GetDeltaSeconds()), 0.0, kDetailStep);
-	const float W = float(FMath::Clamp((Ahead - FramePrev->Time) / kDetailStep, 0.0, 1.0));
+	const float W = DetailBlendWeight(FramePrev->Time, Ahead);
 	const FDetailFramePtr Prev = FramePrev, Next = FrameNext;
 	const bool bRipple = Prev->Ripple.N > 0 && Next->Ripple.N == Prev->Ripple.N;
 	const bool bCapillary = Prev->Capillary.N > 0 && Next->Capillary.N == Prev->Capillary.N;
@@ -1436,40 +1469,54 @@ void AWaterSurface::UpdateHullClip()
 
 float AWaterSurface::DrawnWakeHeightAt(double MapX, double MapY) const
 {
-	const TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> Px = WakeFoamPixels;
-	const int32 N = WakeFoamN;
-	if (!Px.IsValid() || N < 2 || WakeFoamCell <= 0.f || Px->Num() < 4 * N * N) return 0.f;
-	// As M_WaterV4's V4_WPO samples it: rows north (X), columns east (Y), texel centres half a cell in.
-	const double Lx = (MapX - WakeFoamOrigin.X) / WakeFoamCell - 0.5, Ly = (MapY - WakeFoamOrigin.Y) / WakeFoamCell - 0.5;
-	if (Lx <= -0.5 || Ly <= -0.5 || Lx >= N - 0.5 || Ly >= N - 0.5) return 0.f;
-	const int32 R0 = FMath::Clamp(FMath::FloorToInt(Lx), 0, N - 1), C0 = FMath::Clamp(FMath::FloorToInt(Ly), 0, N - 1);
-	const int32 R1 = FMath::Min(R0 + 1, N - 1), C1 = FMath::Min(C0 + 1, N - 1);
-	const float Tx = float(FMath::Clamp(Lx - R0, 0.0, 1.0)), Ty = float(FMath::Clamp(Ly - C0, 0.0, 1.0));
-	const TArray<float>& P = *Px;
-	const float A = FMath::Lerp(P[4 * (R0 * N + C0)], P[4 * (R0 * N + C1)], Ty);
-	const float B = FMath::Lerp(P[4 * (R1 * N + C0)], P[4 * (R1 * N + C1)], Ty);
-	return FMath::Lerp(A, B, Tx);
+	// docs/wake-blend/: the water draws two steps blended (ApplyWakeBlend's pick), so the bow curl reads the same two.
+	auto HeightIn = [MapX, MapY](const FWakeSlotFrame& F) -> float
+	{
+		const int32 N = F.N;
+		if (!F.Pixels.IsValid() || N < 2 || F.Cell <= 0.f || F.Pixels->Num() < 4 * N * N) return 0.f;
+		// As M_WaterV4's V4_WPO samples it: rows north (X), columns east (Y), texel centres half a cell in.
+		const double Lx = (MapX - F.Origin.X) / F.Cell - 0.5, Ly = (MapY - F.Origin.Y) / F.Cell - 0.5;
+		if (Lx <= -0.5 || Ly <= -0.5 || Lx >= N - 0.5 || Ly >= N - 0.5) return 0.f;
+		const int32 R0 = FMath::Clamp(FMath::FloorToInt(Lx), 0, N - 1), C0 = FMath::Clamp(FMath::FloorToInt(Ly), 0, N - 1);
+		const int32 R1 = FMath::Min(R0 + 1, N - 1), C1 = FMath::Min(C0 + 1, N - 1);
+		const float Tx = float(FMath::Clamp(Lx - R0, 0.0, 1.0)), Ty = float(FMath::Clamp(Ly - C0, 0.0, 1.0));
+		const TArray<float>& P = *F.Pixels;
+		const float A = FMath::Lerp(P[4 * (R0 * N + C0)], P[4 * (R0 * N + C1)], Ty);
+		const float B = FMath::Lerp(P[4 * (R1 * N + C0)], P[4 * (R1 * N + C1)], Ty);
+		return FMath::Lerp(A, B, Tx);
+	};
+	if (WakeDrawn.Newer < 0) return 0.f;
+	const float New = HeightIn(WakeSlotFrames[WakeDrawn.Newer]);
+	if (WakeDrawn.Blend >= 0.999f || WakeDrawn.Older == WakeDrawn.Newer) return New;
+	return FMath::Lerp(HeightIn(WakeSlotFrames[WakeDrawn.Older]), New, WakeDrawn.Blend);
 }
 
 void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 {
-	if (!Wake.IsValid() || !WakeGridMap || !WaterMaterial) return;
+	if (!Wake.IsValid() || WakeGridMaps.Num() != FWakeBlendClock::kSlots || !WaterMaterial) return;
 	WakeDtPending += DeltaSeconds;
 	// The grid steps on a worker (two FFTs of up to 256^2 a step); the game thread only gathers the hulls and uploads
-	// the last finished step, a frame behind.
-	if (bWakePending)
+	// the last finished step, a frame behind. docs/wake-blend/: into the ring's slot for its step (a new step into the
+	// oldest; a frame with no new step over the newest again), then the water blends two steps on the render clock.
+	if (bWakePending && PendingWake.IsReady())
 	{
-		if (!PendingWake.IsReady()) return;
 		FWakeFrame Done = PendingWake.Consume();
 		bWakePending = false;
-		UploadHalfs(WakeGridMap, Done.Pixels, Done.N, Done.N, 4);
-		// W4: keep its foam channel for the foam grid.
+		const int32 Slot = WakeClock.Arrive(double(Done.Steps) * double(FWakeGrid::kStepSeconds));
+		UploadHalfs(WakeGridMaps[Slot], Done.Pixels, Done.N, Done.N, 4);
+		WakeSlotRect[Slot] = FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), Done.N * Done.Cell, float(Done.N));
+		// W4: keep its foam channel for the foam grid (the newest step: unchanged).
 		WakeFoamN = Done.N;
 		WakeFoamOrigin = Done.Origin;
 		WakeFoamCell = Done.Cell;
 		WakeFoamPixels = MakeShared<const TArray<float>, ESPMode::ThreadSafe>(MoveTemp(Done.Pixels));
-		WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRect"), FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), Done.N * Done.Cell, float(Done.N)));
+		WakeSlotFrames[Slot].Pixels = WakeFoamPixels;
+		WakeSlotFrames[Slot].Origin = Done.Origin;
+		WakeSlotFrames[Slot].Cell = Done.Cell;
+		WakeSlotFrames[Slot].N = Done.N;
 	}
+	ApplyWakeBlend(DeltaSeconds);
+	if (bWakePending) return;
 
 	const FWaveField* Waves = GetWaves();
 	const double T = GetSimTime();
@@ -1576,6 +1623,7 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		Out.N = Grid->Size();
 		Out.Cell = Grid->CellSize();
 		Out.Origin = Grid->Origin();
+		Out.Steps = Grid->StepCount();
 		const TArray<float>& H = Grid->Heights();
 		const TArray<float>& F = Grid->Foam();
 		const TArray<float>& Sl = Grid->Slick();
@@ -1592,6 +1640,54 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		return Out;
 	});
 	bWakePending = true;
+}
+
+FLinearColor AWaterSurface::FarCapsParams(bool bClassic, double MeanPeriodS, double WindMs, float StormStrength, float WhitecapScale)
+{
+	// The peak period from the mean (Tm01 is about 0.83 Tp for a JONSWAP sea); deep-water wavelength and group speed.
+	const double Tp = FMath::Clamp(1.2 * MeanPeriodS, 1.5, 16.0);
+	const double G = 9.81;
+	const double Wavelength = G * Tp * Tp / (2.0 * UE_DOUBLE_PI);
+	const double GroupSpeed = G * Tp / (4.0 * UE_DOUBLE_PI);
+	// A real cap's size: W8's by the wind (FWaveDetail::CapBlurMeters, held from 20 kn up), bigger in a blow (the storm
+	// look's strength, 18 to 26 kn) and on a long fetch (the body's whitecap share: lake 0.4, Gulf 1).
+	const double Ref = FWaveDetail::CapBlurMeters(20.0 * kKnot);
+	const double ByWind = Ref > 0.0 ? FWaveDetail::CapBlurMeters(FMath::Max(WindMs, 0.0)) / Ref : 1.0;
+	const double BySea = FMath::Lerp(0.85, 1.25, FMath::Clamp((double(WhitecapScale) - 0.4) / 0.6, 0.0, 1.0));
+	const double Size = FMath::Clamp(ByWind * (1.0 + 0.6 * FMath::Clamp(double(StormStrength), 0.0, 1.0)) * BySea, 0.4, 2.2);
+	return FLinearColor(bClassic ? 0.f : 1.f, float(Wavelength), float(GroupSpeed), float(Size));
+}
+
+void AWaterSurface::ApplyWakeBlend(float Dt)
+{
+	// docs/wake-blend/ (Dec 4 2026): the grid's steps are 1/30 s apart and the water drew the newest as it came, so at
+	// 45-60 fps her wake moved on some frames and held on others. The clock (FWakeBlendClock) runs about a step behind
+	// the newest and the water blends the two steps around it, so the wake moves every frame by that frame's length.
+	// -SailingClassicWakeBlend draws the newest alone, as before (side-by-side recordings, the Dec 9-10 sweep).
+	static SailingArgs::FCachedFlag ClassicWakeBlendArg(TEXT("SailingClassicWakeBlend"));
+	FWakeBlendClock::FPick Pick = WakeClock.Advance(Dt);
+	if (WakeClock.NewestSlot() < 0) return;
+	if (ClassicWakeBlendArg.Get())
+	{
+		Pick.Older = Pick.Newer = WakeClock.NewestSlot();
+		Pick.Blend = 1.f;
+	}
+	if (Pick.Older != WakeBoundOlder)
+	{
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), WakeGridMaps[Pick.Older]);
+		WakeBoundOlder = Pick.Older;
+	}
+	if (Pick.Newer != WakeBoundNewer)
+	{
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGrid"), WakeGridMaps[Pick.Newer]);
+		WakeBoundNewer = Pick.Newer;
+	}
+	WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRectPrev"), WakeSlotRect[Pick.Older]);
+	WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRect"), WakeSlotRect[Pick.Newer]);
+	WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), FMath::Clamp(Pick.Blend, 0.f, 1.f));
+	WakeDrawn.Older = Pick.Older;
+	WakeDrawn.Newer = Pick.Newer;
+	WakeDrawn.Blend = FMath::Clamp(Pick.Blend, 0.f, 1.f);
 }
 
 void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
@@ -2111,6 +2207,28 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	// Bows slamming into the waves: the closing speed between the bow and the water surface throws up spray to each side,
 	// carried forward with the boat: a sheet off the bow wave first, which tears into clumps of droplets, and the mist
 	// they leave drifting downwind. How much and how high follow the slam and the speed.
+	// The bow crash kit (docs/bow-crash/, BowCrashOn): the slam is each hull's contact strip's (UpdateBowCrash), its spray
+	// thrown as wings from both skin points of every station that hit, within its share of the pool; the peel comes off
+	// every hull in the water.
+	const bool bBowCrash = BowCrashOn();
+	int32 BowHeld = 0;
+	if (bBowCrash) for (const FDroplet& D : Droplets) BowHeld += D.bBowCrash;
+	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
+	auto EmitBow = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
+	{
+		if (BowHeld >= BowShare || Droplets.Num() >= Spray->GetInstanceCount()) { ++BowCrashStats.Refused; return; }
+		++BowCrashStats.Emitted;
+		FDroplet D;
+		D.P = P;
+		D.V = V;
+		D.Life = Life;
+		D.Size = Size;
+		D.Kind = uint8(Kind);
+		D.Seed = SprayRng.FRand();
+		D.bBowCrash = 1;
+		Droplets.Add(D);
+		++BowHeld;
+	};
 	for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It)
 	{
 		if (It->bGhost) continue;
@@ -2166,32 +2284,144 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		if (Speed > 2.0)
 		{
 			const float Rate = Dense * float(Speed - 2.0) * 14.f * Scale;
-			const int32 Peel = FMath::Min(int32(Rate * Dt + SprayRng.FRand()), FMath::RoundToInt(6.f * Dense));
+			// The speed wall (reference footage E1, water/visuals-dec4/reference-targets.md): at speed a keelboat carries white
+			// water beside her to about 0.55 V^2/2g (shin high at 6 kn, deck high at 10, shoulder high at 14 on a J/22), standing
+			// further aft (shrouds to quarter) as she speeds up. Wall grows with her Froude number, 0.25 to 0.65 (a J/22 from 4
+			// to 10 kn: 0.4 to 0.8 began past 6 kn, and the PC's 7-9 kn stills showed next to none); bow crash only.
+			// Heel (E2): past about 10 deg the leeward side carries the white and the windward waterline is nearly clean.
+			const double FrL = FMath::Max(M.GetConfig().WaterlineLength, 1.0);
+			const float Wall = bBowCrash ? FMath::SmoothStep(0.25f, 0.65f, float(Speed / FMath::Sqrt(9.81 * FrL))) : 0.f;
+			const double HeelNow = M.GetTelemetry().Heel;
+			const float HeelK = bBowCrash ? FMath::SmoothStep(5.f, 10.f, FMath::RadiansToDegrees(float(FMath::Abs(HeelNow)))) : 0.f;
+			const float Lee = HeelNow > 0.0 ? -1.f : 1.f;                     // positive heel lifts starboard: port is to leeward
+			// (The wall stands with bigger, longer-lived sheets, not more of them: at 12 a frame it filled the whole pool and
+			// starved the slams' wings on the PC's 26 kn run.)
+			const int32 Peel = FMath::Min(int32(Rate * (1.f + 0.5f * Wall) * Dt + SprayRng.FRand()), FMath::RoundToInt(6.f * Dense));
 			// Bow wave 2 (docs/bow-wave/): the sheets peel from the curl's lip as the pawn drew it (where its crest stands, the
 			// formula's or the wake grid's, on the water as drawn), picked by the crest's share; without a curl (Low, far AI
 			// boats) from the deck edge on the bare waves, as before.
 			const TArray<FVector4>& BowLip = It->GetBowLip();
+			const TArray<float>& BowLipSide = It->GetBowLipSide();
 			double LipSum = 0.0;
 			if (BowWave2On()) for (const FVector4& L : BowLip) LipSum += L.W;
+			// The bow crash kit: without a lip, the peel leaves every hull whose bow is in the water (the rate shared).
+			TArray<int32, TInlineAllocator<4>> PeelHulls;
+			const Sailing::FBowCrash* PeelStrip = bBowCrash ? BowCrashFor(*It) : nullptr;
+			if (PeelStrip) for (int32 HI = 0; HI < int32(M.GetConfig().Hulls.size()); ++HI) if (PeelStrip->BowInWater(HI)) PeelHulls.Add(HI);
 			for (int32 I = 0; I < Peel; ++I)
 			{
-				float S = SprayRng.FRand() < 0.5f ? -1.f : 1.f;
-				const double X = Hull.BowX * SprayRng.FRandRange(0.55f, 0.8f);
-				const Vec3 W = M.BodyToWorld(Vec3(X, Hull.CenterY + S * 0.9 * Hull.DeckHalfBeam(X), 0.0));
+				const float SideRoll = SprayRng.FRand();
+				float S = HeelK > 0.f ? (SideRoll < 0.5f + 0.25f * HeelK ? Lee : -Lee) : (SideRoll < 0.5f ? -1.f : 1.f);
+				const FHullShape& PH = PeelHulls.Num() > 0 ? M.GetConfig().Hulls[PeelHulls[SprayRng.RandHelper(PeelHulls.Num())]] : Hull;
+				const double BowAt = PH.BowX * SprayRng.FRandRange(0.55f, 0.8f);
+				// (Extra draws only with the wall or heel on, so the classic path keeps its sequence.)
+				const bool bWallDrop = Wall > 0.f && SprayRng.FRand() < Wall;      // this sheet stands beside her, aft of the bow
+				const double X = bWallDrop ? PH.SternX + (PH.BowX - PH.SternX) * SprayRng.FRandRange(0.15f, 0.55f) : BowAt;
+				const Vec3 W = M.BodyToWorld(Vec3(X, PH.CenterY + S * 0.9 * PH.DeckHalfBeam(X), 0.0));
 				FVector P(W.X, W.Y, Waves->Height(W.X, W.Y, T) + 0.02);
-				if (LipSum > 0.05)
+				if (LipSum > 0.05 && !bWallDrop)
 				{
 					double Pick = double(SprayRng.FRand()) * LipSum;
 					int32 K = 0;
 					for (; K + 1 < BowLip.Num() && Pick > BowLip[K].W; ++K) Pick -= BowLip[K].W;
 					P = FVector(BowLip[K].X, BowLip[K].Y, BowLip[K].Z + 0.02);
-					S = FVector::DotProduct(FVector(P.X - Bow.X, P.Y - Bow.Y, 0.0), Side) < 0.0 ? -1.f : 1.f;
+					// (Each lip point's own side when the pawn gives it: a catamaran's second hull lies all to one side of the first's bow.)
+					S = BowLipSide.IsValidIndex(K) && bBowCrash ? BowLipSide[K]
+						: (FVector::DotProduct(FVector(P.X - Bow.X, P.Y - Bow.Y, 0.0), Side) < 0.0 ? -1.f : 1.f);
+					// (Heeled, most of the windward lip's sheets are dropped: about 70% of the white goes to leeward.)
+					if (HeelK > 0.f && S != Lee && SprayRng.FRand() < 0.6f * HeelK) continue;
 				}
-				const FVector V = FVector(BowV.X, BowV.Y, 0.0) * 0.85f + Side * S * float(Speed) * SprayRng.FRandRange(0.15f, 0.3f)
-					+ FVector(0, 0, SprayRng.FRandRange(0.3f, 0.9f) * FMath::Sqrt(float(Speed) / 3.f));
-				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale, ESprayKind::Sheet, SprayRng.FRandRange(0.25f, 0.45f));
+				const float OutK = SprayRng.FRandRange(0.15f, 0.3f);
+				const float UpOld = SprayRng.FRandRange(0.3f, 0.9f) * FMath::Sqrt(float(Speed) / 3.f);
+				const float UpWall = Wall > 0.f ? float(Speed) * SprayRng.FRandRange(0.35f, 0.75f) * FMath::Sqrt(Scale) : 0.f;
+				const FVector V = FVector(BowV.X, BowV.Y, 0.0) * 0.85f + Side * S * float(Speed) * OutK
+					+ FVector(0, 0, FMath::Lerp(UpOld, UpWall, Wall));
+				const float SheetLife = FMath::Min(SprayRng.FRandRange(0.25f, 0.45f) + 0.5f * Wall, 0.9f);
+				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale * (1.f + Wall), ESprayKind::Sheet, SheetLife);
 				if (SprayRng.FRand() < 0.5f) Emit(P, V * 1.1f, SprayRng.FRandRange(0.08f, 0.18f) * Scale, ESprayKind::Drops, SprayRng.FRandRange(0.4f, 0.8f));
 			}
+		}
+		if (bBowCrash)
+		{
+			// The wings: each contact throws from both skin points of its station, out along the side's normal and up by the
+			// closing speed, carried with the boat; the stem's two stations throw ahead too, the shoulder out. Sheets first,
+			// then drops, mist only past 1.2 m/s. A slap on her side is a short sheet up the topsides and outward. The per-boat
+			// cap a frame is the one-point slam's (80 drops, 6 bursts at the High pool's size).
+			const Sailing::FBowCrash* Strip = BowCrashFor(*It);
+			if (!Strip) continue;
+			const bool bPlayer = !It->bTrafficBoat;
+			int32 Budget = FMath::RoundToInt(float(Sailing::kBowCrashDropsPerFrame) * Dense);
+			int32 Bursts = FMath::RoundToInt(6.f * Dense);
+			const FVector BoatV(BowV.X, BowV.Y, 0.0);
+			for (const Sailing::FBowCrashEvent& E : Strip->Events())
+			{
+				if (Budget <= 0) break;
+				const FHullShape& EH = M.GetConfig().Hulls[E.Hull];
+				const float HS = FMath::Clamp(float(EH.MaxHalfBeam) / 1.2f, 0.5f, 1.5f);
+				const float RootHS = FMath::Sqrt(HS);
+				const float C = float(FMath::Min(E.Closing, 3.0));
+				const int32 N = FMath::Min(Sailing::BowCrashDropCount(E, Dense * (bPlayer ? 1.f : 0.5f), Speed), Budget);
+				Budget -= N;
+				if (N <= 0) continue;
+				const FVector Out(E.Outward.X, E.Outward.Y, 0.0), Ahead(E.Forward.X, E.Forward.Y, 0.0);
+				const double SeaAt = Waves->Height(E.At.X, E.At.Y, T);
+				// Spread along the station's share of the hull (the strip's stations are 0.2-0.5 m apart on a keelboat).
+				const float Spacing = 0.07f * float(FMath::Max(EH.BowX - EH.SternX, 1.0));
+				const float Stem = E.bFore ? (E.Index == 0 ? 1.f : E.Index == 1 ? 0.6f : 0.f) : 0.f;
+				const bool bSideSlap = E.Kind == Sailing::EBowCrashKind::Slap && !E.bFore;
+				const int32 Sheets = FMath::Max(1, N / 3);
+				// Reference footage (water/visuals-dec4/reference-targets.md A1): a hard slam's wings clear the deck by half a
+				// beam to a beam; Wagner's wedge entry sends the water off faster than the bow falls (1.6x at 45 deg deadrise,
+				// 2.7x at 30). So past 1.2 m/s the bow's up-speed range grows from 0.8-2.2 to 1.2-3.5 times the closing speed,
+				// held under 7 m/s x sqrt(size) (about 2.5 m above the sea on a J/22); light slams stay under the deck edge.
+				const float Wedge = bSideSlap ? 0.f : FMath::Clamp((C - 1.2f) / 0.8f, 0.f, 1.f);
+				const float UpLo = FMath::Lerp(0.8f, 1.2f, Wedge), UpHi = FMath::Lerp(2.2f, 3.5f, Wedge);
+				const float UpMax = 7.f * RootHS;
+				for (int32 I = 0; I < N + Sheets; ++I)
+				{
+					const bool bSheet = I < Sheets;
+					// (Each seeded draw its own const: the order of draws inside one expression differs between compilers.)
+					const float Along = SprayRng.FRandRange(-0.5f, 0.5f) * Spacing;
+					const float OutK = bSideSlap ? SprayRng.FRandRange(0.3f, 0.9f) : SprayRng.FRandRange(0.8f, 2.6f);
+					const float UpK = bSideSlap ? SprayRng.FRandRange(1.f, 2.f) : SprayRng.FRandRange(UpLo, UpHi);
+					const float AheadK = SprayRng.FRandRange(0.5f, 1.2f) * Stem;
+					const FVector P = FVector(E.At.X, E.At.Y, SeaAt + 0.03) + Ahead * Along;
+					const FVector V = BoatV * 0.6f + (Out * OutK + Ahead * AheadK) * C * RootHS + FVector(0, 0, FMath::Min(UpK * C * RootHS, UpMax));
+					if (bSheet)
+					{
+						// (Half as big again as first built: the PC's stills could not tell the wings from the one-point slam.)
+						const float Size = SprayRng.FRandRange(0.25f, 0.5f) * HS * (bSideSlap ? 0.7f : 1.5f);
+						// A real sheet stays whole to about deck height before it tears (A2): it lives past its rise.
+						const float Life = bSideSlap ? SprayRng.FRandRange(0.25f, 0.4f) : FMath::Min(SprayRng.FRandRange(0.3f, 0.45f) + 0.2f * C, 0.9f);
+						EmitBow(P, V * 0.8f, Size, ESprayKind::Sheet, Life);
+					}
+					else
+					{
+						const float Size = SprayRng.FRandRange(0.1f, 0.25f) * HS * (0.7f + 0.3f * C / 2.5f);
+						const float Life = SprayRng.FRandRange(0.6f, 1.4f);
+						EmitBow(P + FVector(0, 0, 0.05f), V, Size, ESprayKind::Drops, Life);
+						// One drop in four leaves a puff of mist, as the one-point slam's did: the white mass that reads as a slam
+						// (the PC's burst crops on bac9e16: the wings alone were a thin sheet beside the classic's white).
+						if (!bSideSlap && SprayRng.FRand() < 0.25f)
+						{
+							const float PuffSize = SprayRng.FRandRange(0.35f, 0.8f) * HS;
+							const float PuffLife = SprayRng.FRandRange(1.2f, 2.4f);
+							EmitBow(P + FVector(0, 0, 0.2f), V * 0.35f, PuffSize, ESprayKind::Mist, PuffLife);
+						}
+					}
+				}
+				// A hard hit (past 1.2 m/s): a puff of mist that hangs over the bow and blows aft.
+				if (C > 1.2f && Bursts > 0 && !bSideSlap && SprayRng.FRand() < 0.5f)
+				{
+					--Bursts;
+					const float MistOut = SprayRng.FRandRange(0.3f, 1.f);
+					const float MistUp = SprayRng.FRandRange(1.f, 2.f) * C / 2.5f;
+					const float MistSize = SprayRng.FRandRange(0.6f, 1.2f) * HS * (1.f + 0.5f * C);   // as big as the bow section in a gale (A3)
+					const float MistLife = SprayRng.FRandRange(1.5f, 2.8f);
+					EmitBow(FVector(E.At.X, E.At.Y, SeaAt + 0.2), BoatV * 0.4f + Out * MistOut + FVector(0, 0, MistUp), MistSize, ESprayKind::Mist, MistLife);
+				}
+			}
+			continue;
 		}
 		if (Bow.Z > H + 0.15 || Closing < 0.45 || Speed < 1.5) continue;
 		const float Slam = float(FMath::Min(Closing, 2.5));
@@ -2705,6 +2935,30 @@ void AWaterSurface::UpdateMaterial()
 		const float Strength = StormWaterNow();
 		const float Hs = float(FMath::Max(LongSignificantHeightAt(*Waves, GustCenter.X, GustCenter.Y), 0.1));
 		WaterMaterial->SetVectorParameterValue(TEXT("StormWater"), FLinearColor(Strength, Hs, 0.f, 0.f));
+		// docs/far-grain/: the far caps' fixes (M_WaterV4's FarCaps): on, the sea's peak wavelength and group speed (the
+		// caps' groups), their size against the lake's 20 kn. -SailingClassicFarCaps draws the far caps as before.
+		static SailingArgs::FCachedFlag ClassicFarCapsArg(TEXT("SailingClassicFarCaps"));
+		// (The wind sea's peak by the growth law, not the field's mean period: in the Gulf that includes the swell, whose
+		// groups would be kilometres long.)
+		const double SeaWindMs = Waves->GetParams().WindSpeedKnots * kKnot;
+		const double WindSeaTp = FWaveField::TargetPeakPeriod(SeaWindMs, Waves->ReferenceFetch());
+		WaterMaterial->SetVectorParameterValue(TEXT("FarCaps"), FarCapsParams(ClassicFarCapsArg.Get(), WindSeaTp / 1.2,
+			Waves->GetParams().AirWindKnots() * kKnot, Strength, WhitecapScaleHere()));
+	}
+	{
+		// Sun glow (docs/sun-glow/): M_WaterV4's SunGlow (strength, Hs m): low sun through the crests, looking toward it. The
+		// whole drawn sea's significant height near the camera (swell included), against which the shader finds the crests.
+		// -SailingClassicSunGlow draws the water as before; -SailingSunGlow=<f> sets the strength for compared stills.
+		static SailingArgs::FCachedFlag ClassicSunGlowArg(TEXT("SailingClassicSunGlow"));
+		static SailingArgs::FOnce SunGlowParsed;
+		static float SunGlowScale = 1.f;
+		if (SunGlowParsed.Take())
+		{
+			SunGlowScale = 1.f;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingSunGlow="), SunGlowScale);
+		}
+		const float Hs = float(FMath::Max(Waves->SignificantHeightAt(GustCenter.X, GustCenter.Y), 0.1));
+		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, 0.f, 0.f));
 	}
 	{
 		// Waves at the shore (docs/shore-wash/): one wave clock for M_WaterV4's wave train and foam at the bank and for the
@@ -2929,6 +3183,30 @@ void AWaterSurface::UpdateWindLevel(FWindLevel& Level, bool bNear, double T)
 float AWaterSurface::RowFadeAt(double Now) const
 {
 	return float(FMath::Clamp((Now - RowFadeStart) / kRowFadeSeconds, 0.0, 1.0));
+}
+
+double AWaterSurface::DetailAhead(FDetailClock& Clock, double RenderNow, double FallbackDt)
+{
+	// The next frame's length, predicted from the render clock's steps smoothed over about six frames: the last step
+	// alone doubled the error on the PC's traces (frame times alternate), no prediction lags a frame. A repeated time
+	// (the world held) or one that went back leaves the estimate alone; a long step counts as one detail step.
+	const double Step = RenderNow - Clock.LastRender;
+	if (Clock.LastRender >= 0.0 && Step > 0.0)
+	{
+		const double D = FMath::Min(Step, kDetailStepSeconds);
+		Clock.StepSmooth = Clock.StepSmooth < 0.0 ? D : Clock.StepSmooth + 0.15 * (D - Clock.StepSmooth);
+	}
+	Clock.LastRender = RenderNow;
+	const double Predict = Clock.StepSmooth >= 0.0 ? Clock.StepSmooth : FallbackDt;
+	return RenderNow + FMath::Clamp(Predict, 0.0, kDetailStepSeconds);
+}
+
+bool AWaterSurface::DetailNeedsRestart(bool bHaveFrames, double PrevTime, double NextTime, double Ahead)
+{
+	// Tested on Ahead (up to a step past the clock): the older frame can be past the clock now, so testing the clock
+	// against it would evaluate two frames on the game thread every time the pair advanced early. Four steps past the
+	// newer frame = the old guard's three past it on the clock, plus Ahead's lead.
+	return !bHaveFrames || Ahead < PrevTime - 1e-6 || Ahead > NextTime + 4.0 * kDetailStepSeconds;
 }
 
 bool AWaterSurface::StepRowFrames(FVector2D& A, FVector2D& B, double& FadeStart, const FVector2D& Dir, double Now)

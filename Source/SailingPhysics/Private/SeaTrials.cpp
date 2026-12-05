@@ -123,6 +123,10 @@ namespace Sailing
 		int Faces = 0, Backs = 0;
 		int PhaseCount[5] = {}, SurfSeconds = 0, Seconds1 = 0;
 		double FaceErr = 0.0, BackErr = 0.0;
+		// docs/speed-damping/: pitch and the water's tilt along her first hull's waterline (sums for their rms).
+		const FHullShape& Hull0 = Config.Hulls[0];
+		const Vec3 BowWl(Hull0.WaterlineMidX + Hull0.WaterlineHalfLength, Hull0.CenterY, 0.0), SternWl(Hull0.WaterlineMidX - Hull0.WaterlineHalfLength, Hull0.CenterY, 0.0);
+		double PitchSum = 0.0, PitchSq = 0.0, TiltSum = 0.0, TiltSq = 0.0;
 		R.HullSpeedKnots = 1.34 * std::sqrt(Config.WaterlineLength / 0.3048);
 		R.MinKnots = 1e9;
 		double T = 0.0;
@@ -162,6 +166,18 @@ namespace Sailing
 				R.MaxTiltDeg = std::max(R.MaxTiltDeg, Boat.GetState().Orientation.Tilt() * kRadToDeg);
 				R.bCapsized |= Tm.bCapsized;
 				const FWaveField* W = Sea.GetWaves();
+				const double Pitch = Boat.GetState().Orientation.Pitch();
+				PitchSum += Pitch;
+				PitchSq += Pitch * Pitch;
+				if (W)
+				{
+					const Vec3 Bow = Boat.OriginPosition() + Boat.GetState().Orientation.Rotate(BowWl);
+					const Vec3 Stern = Boat.OriginPosition() + Boat.GetState().Orientation.Rotate(SternWl);
+					const double Tilt = std::atan2(W->Height(Bow.X, Bow.Y, Boat.GetState().Time) - W->Height(Stern.X, Stern.Y, Boat.GetState().Time),
+						2.0 * Hull0.WaterlineHalfLength);
+					TiltSum += Tilt;
+					TiltSq += Tilt * Tilt;
+				}
 				if (W)
 				{
 					// The slope she feels along her course: the waves' push over her weight (the hull's own average of the
@@ -200,6 +216,9 @@ namespace Sailing
 		R.FaceCourseErrDeg = Faces ? FaceErr / Faces : 0.0;
 		R.BackCourseErrDeg = Backs ? BackErr / Backs : 0.0;
 		R.Hs = HsSum / std::max(1.0, std::floor(Seconds));
+		R.PitchRmsDeg = std::sqrt(std::max(0.0, PitchSq / N - (PitchSum / N) * (PitchSum / N))) * kRadToDeg;
+		R.WaterTiltRmsDeg = std::sqrt(std::max(0.0, TiltSq / N - (TiltSum / N) * (TiltSum / N))) * kRadToDeg;
+		R.PitchPerTilt = R.WaterTiltRmsDeg > 1e-6 ? R.PitchRmsDeg / R.WaterTiltRmsDeg : 0.0;
 		if (R.MinKnots > 1e8) R.MinKnots = 0.0;
 		return R;
 	}
