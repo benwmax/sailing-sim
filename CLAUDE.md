@@ -562,6 +562,15 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   with `FarFloats`/`MidFloats`). The budget goes to birds in the camera's view first (`FBirdObservers::bHasView`); bodies only
   at 12 px and up (`BodyMinPixels`), the rest quads; far birds drawn up to 2x life (`Sailing::BirdSeenScale`, screen pixels
   vs the eye). `scripts/wildlife-check.sh [World|all]` runs every world standalone;
+  Water life (Phase 2, `docs/wildlife-2/`): `FWaterLife` (`WaterLife.h`, plain) makes the tables' fish, turtle, shark and ray
+  events (jumps, schools and boils, fins, heads) with splashes and rings, and hands boils to `FBirdFlocks::SetFeedingSpots`
+  (birds go to them and dive); `wildlife-check.sh` runs it too (`--no-water`). Not drawn yet (2b).
+  Phase 2c: roost flights at dawn and dusk, shelter ahead of a gust front (`FWildlifeConditions::FrontAheadM`) and
+  migrant passes high in spring and fall are flock trips (`ETrip`, `StartTrip`, `SeekShelter`; `SailingSim.Wildlife.RoostFlights`,
+  `.StormShelter`, `.MigrantPasses`).
+  Water touches (`docs/water-touches/`): `WaterTouch.h` turns splashes into wake-grid kicks and spray, and packs rings into
+  `TouchRings` (64x70) for `M_WaterV4`'s `TOUCH_RINGS` (keep it in step with `TouchRingSlope`); `sailing.WaterTouches`,
+  `-SailingClassicWaterTouches`, `-SailingDebugWaterTouches`.
   `-SailingNoWildlife`, `-SailingWildlifeScale=<f>`, `-SailingDebugBirds[=<k>]` (every bird k times its size, three quads and three bodies pinned in view, and a `Wildlife debug:` log line), `-SailingDebugBirdsPlain` (the engine's default material on every bird).
 - Wind on the water (W2, `docs/water-2/`): `AWaterSurface` keeps two wrap-around wind maps (near 256^2 over 3.2 km,
   512^2 on Ultra; far 128^2 over 16 km; texel i at i mod Res, refreshed in strips): RGB = roughness, local direction
@@ -759,6 +768,10 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   the banks draw only the wet band, the edge's beads and stranded lace (a sheet drawn on the ground read as a kerb). Low and `M_Terrain` keep the old shore; `-SailingClassicShore`, `-SailingDebugShore` (logs the clock).
 - Sun glow (`docs/sun-glow/`): M_WaterV4's emissive carries low sun through the crests (`SUN_GLOW_CODE`: forward lobe x the
   body's albedo after 1 m of its extinction x crest over `SunGlow.y` Hs); `-SailingClassicSunGlow`, `-SailingSunGlow=<f>`.
+- Bow wave 4 (`docs/bow-wave-4/`): each hull's own wake-grid limits by waterline (`FWakeGrid::LimitsFor`: the old 2.3 m / 0.6 m /
+  Fr 0.30 up to 30 m, the frigate's 3.1 / 0.95 / 0.14), white water between a multihull's hulls (`TunnelFor`), foil-strut spray
+  (`BowWave4Visuals.cpp`, `BowWave4.h`) and the bow wave's peeling sheet (`PeelSection` in `UpdateBowWave`); `sailing.BowWave4`,
+  `-SailingClassicBowWave4`, `-SailingDebugStrutSpray`.
 - Wake blend (`docs/wake-blend/`): the wake grid's last three finished steps live in a ring of textures (`WakeGridMaps`);
   `FWakeBlendClock` (WakeGrid.h) runs a render clock about a step behind the newest and M_WaterV4 blends two steps
   (`WakeGridPrev`/`WakeGrid`, own rects, `WakeBlend`); `-SailingClassicWakeBlend`, `SailingSim.Visual.WakeBlendClock`.

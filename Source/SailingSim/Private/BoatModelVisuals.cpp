@@ -36,6 +36,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "ProceduralMeshComponent.h"
+#include "BowWave4.h"
 #include "WaterSurface.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
@@ -2418,6 +2419,13 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	}
 	const float Fade = FMath::Clamp((Speed - 1.5f) / 1.5f, 0.f, 1.f);
 	const float SpeedLip = FMath::Clamp((Speed - 2.f) / 2.5f, 0.f, 1.f);
+	// Bow wave 4 (docs/bow-wave-4/, bow-wave plan phase 6): the peeling sheet. Past hull speed (a hull Froude number of 0.38,
+	// full by 0.55) or in a slam, the curl's lip overturns: past its shoulder the sheet leaves the sea as a tongue that rises,
+	// curls over outward and down and hangs clear of the water (Sailing::PeelSection), and UpdateSpray peels its sheets from
+	// the tongue's tip instead of the lip at her side. Off with sailing.BowWave4 0 or -SailingClassicBowWave4 (and classic).
+	const bool bPeel = !bClassic && AWaterSurface::BowWave4On();
+	const double HullFroude = double(Speed) / FMath::Sqrt(9.81 * FMath::Max(Boat.GetConfig().WaterlineLength, 1.0));
+	constexpr double kShoulderU = 0.3;
 	// pc/ultra-spray (docs/ultra-spray): M_BowWave's close-up streaks and flecks, on Ultra (vertex colour blue; -SailingNoUltraSpray compares).
 	static SailingArgs::FCachedFlag NoUltraSprayArg(TEXT("SailingNoUltraSpray"));
 	const float Fine = USailingSettings::Get()->Quality == ESailingQuality::Ultra && !NoUltraSprayArg.Get() ? 1.f : 0.f;
@@ -2441,6 +2449,8 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		const float FastHead = bCrash ? FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), (0.5f + 0.5f * Wall) * Scale) : BaseHead;
 		const float Head = bCrash ? FMath::Min(FastHead * (1.f + 1.5f * Pulse) + 0.25f * Pulse * Scale, 0.9f + 0.4f * Wall) : BaseHead;
 		const float Lip = FMath::Max(SpeedLip, Pulse);
+		const double Peel = bPeel ? Sailing::BowPeelFor(HullFroude, double(Pulse)) : 0.0;
+		const int32 LipJ = Peel > 0.3 ? NU - 2 : 1;   // the row UpdateSpray peels from: the tongue's tip once it has curled over
 		// From where the bow meets the water (BowX is the stem's top: raked bows overhang it; the spray peels from 0.55-0.8 of it).
 		const double X0 = Hull.BowX * 0.8, X1 = Hull.BowX * 0.45;
 		for (int32 Side = 0; Side < 2; ++Side)
@@ -2493,16 +2503,27 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 				const float Crest = bClassic ? H : FMath::Max(H, Grid * Fade);
 				const float Extra = bClassic ? H : FMath::Max(Crest - Grid, 0.f);
 				const double Width = 0.12 * Scale + 0.36 * Aft;                    // out to the Kelvin wedge
+				// Across: highest at the hull, a shoulder (the lip, curling outward at speed), then down to the sea; 4 cm off
+				// her skin.
+				auto ProfileAt = [Lip](float U) { return FMath::Pow(1.f - U, 1.3f) + Lip * 0.35f * FMath::Sin(PI * FMath::Min(U / 0.45f, 1.f)) * (1.f - U); };
+				auto ReachAt = [Lip, Width](float U) { return 0.04 + U * Width + 0.04 * Lip * FMath::Sin(PI * U); };
 				for (int32 J = 0; J < NU; ++J)
 				{
 					const float U = float(J) / (NU - 1);
-					// Across: highest at the hull, a shoulder (the lip, curling outward at speed), then down to the sea; 4 cm off
-					// her skin.
-					const float Profile = FMath::Pow(1.f - U, 1.3f) + Lip * 0.35f * FMath::Sin(PI * FMath::Min(U / 0.45f, 1.f)) * (1.f - U);
-					const double Reach = 0.04 + U * Width + 0.04 * Lip * FMath::Sin(PI * U);
+					const float Profile = ProfileAt(U);
+					double Reach = ReachAt(U);
+					double Rise2 = double(Extra * Profile);
+					// Bow wave 4: past the shoulder, toward the overturned tongue by Peel.
+					if (Peel > 0.0 && U > kShoulderU)
+					{
+						double TongueReach = 0.0, TongueHeight = 0.0;
+						Sailing::PeelSection(U, kShoulderU, ReachAt(float(kShoulderU)), double(Extra * ProfileAt(float(kShoulderU))), Width, TongueReach, TongueHeight);
+						Reach = FMath::Lerp(Reach, TongueReach, Peel);
+						Rise2 = FMath::Lerp(Rise2, TongueHeight, Peel);
+					}
 					const double WX = Root.X + Out.X * Reach, WY = Root.Y + Out.Y * Reach;
 					const double Sea = Waves.Height(WX, WY, Time) + WakeAt(WX, WY);
-					const double Top = Sea + double(Extra * Profile) + 0.01;
+					const double Top = Sea + Rise2 + 0.01;
 					FVector P = SailingFrame::ToWorld(GetWorld(), WX, WY, 0.0);
 					P.Z = WaterSurfaceZ + Top * CmPerMeter;
 					V.Add(P);
@@ -2512,7 +2533,7 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 					// Bow wave 2: the crest is where the sheet stands highest at her side, the formula's or the grid's (classic: the
 					// formula's rise alone).
 					const float CrestW = bClassic ? Rise : FMath::Clamp(Crest / FMath::Max(Head, 0.02f), 0.f, 1.f);
-					if (J == 1)
+					if (J == LipJ)
 					{
 						BowLip.Add(FVector4(WX, WY, Top, double(CrestW * Fade * Ends * FMath::SmoothStep(0.1f, 0.35f, Tt))));
 						BowLipSide.Add(float(S));
