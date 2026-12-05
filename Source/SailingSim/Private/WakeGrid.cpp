@@ -5,7 +5,7 @@
 namespace
 {
 	constexpr float kAlpha = 0.25f;    // damping (1/s)
-	constexpr float kStep = 1.f / 30.f;
+	constexpr float kStep = FWakeGrid::kStepSeconds;
 	constexpr float kPressure = 0.7f;  // the hull as a pressure on the surface: share of its draft at each cell (rho g d)
 	// The deepest draft the pressure counts (m): Bluebonnet's 2.28 m canoe is the deepest hull the solver was tuned on.
 	// The frigate's 5.9 m pressed a 4 m head on the grid: the surface beside her sat past the height clamp and foamed
@@ -246,12 +246,99 @@ void FWakeGrid::Step(float DeltaSeconds, const TArray<FHull>& Hulls, const TArra
 {
 	if (!IsValid()) return;
 	ApplyKicks(Kicks);
-	Accumulator = FMath::Min(Accumulator + DeltaSeconds, 4.f * kStep);
-	while (Accumulator >= kStep)
+	const int32 Count = TakeSteps(Accumulator, DeltaSeconds);
+	for (int32 I = 0; I < Count; ++I)
 	{
-		Accumulator -= kStep;
 		StepOnce(kStep, Hulls);
+		++Steps;
 	}
+}
+
+int32 FWakeGrid::TakeSteps(float& InOutAccumulator, float DeltaSeconds)
+{
+	InOutAccumulator = FMath::Min(InOutAccumulator + FMath::Max(DeltaSeconds, 0.f), 4.f * kStep);
+	int32 Count = 0;
+	while (InOutAccumulator >= kStep)
+	{
+		InOutAccumulator -= kStep;
+		++Count;
+	}
+	return Count;
+}
+
+void FWakeBlendClock::Reset()
+{
+	for (int32 I = 0; I < kSlots; ++I) Times[I] = -1.0;
+	Newest = -1;
+	Filled = 0;
+	Render = 0.0;
+	Lag = 0.0;
+	bRunning = false;
+}
+
+int32 FWakeBlendClock::Arrive(double T)
+{
+	if (Newest >= 0 && FMath::Abs(T - Times[Newest]) < 1e-6) return Newest;
+	if (Newest >= 0 && T < Times[Newest]) Reset();
+	Newest = (Newest + 1) % kSlots;
+	Times[Newest] = T;
+	Filled = FMath::Min(Filled + 1, kSlots);
+	return Newest;
+}
+
+FWakeBlendClock::FPick FWakeBlendClock::Advance(double Dt)
+{
+	FPick Pick;
+	if (Newest < 0) return Pick;
+	Pick.Older = Pick.Newer = Newest;
+	if (Filled < kSlots)
+	{
+		Render = Times[Newest];
+		return Pick;
+	}
+	const int32 Oldest = (Newest + 1) % kSlots, Mid = (Newest + 2) % kSlots;
+	const double Lo = Times[Oldest], Md = Times[Mid], Hi = Times[Newest];
+	const double Step = FWakeGrid::kStepSeconds;
+	if (!bRunning)
+	{
+		Render = Hi - kTargetLag;
+		Lag = kTargetLag;
+		bRunning = true;
+	}
+	else
+	{
+		// The frame's own length, leaning a little toward the target lag behind the newest step (its lag smoothed over
+		// about ten frames: it saws by up to a step as steps arrive).
+		Render += Dt;
+		Lag += 0.1 * ((Hi - Render) - Lag);
+		Render += kPaceGain * (Lag - kTargetLag) * Dt / Step;
+		// Far behind the window (a hitch past the solver's four-step cap, a skip in time): start again a step behind
+		// the newest (a jump forward). Far ahead of it (the steps came late): hold at the newest (the clamp below) and
+		// forget the lag, never jump back: the drawn wake never steps backwards.
+		if (Render < Lo - Step)
+		{
+			Render = Hi - kTargetLag;
+			Lag = kTargetLag;
+		}
+		else if (Render > Hi + Step)
+		{
+			Lag = kTargetLag;
+		}
+	}
+	Render = FMath::Clamp(Render, Lo, Hi);
+	if (Render <= Md)
+	{
+		Pick.Older = Oldest;
+		Pick.Newer = Mid;
+		Pick.Blend = Md > Lo ? float((Render - Lo) / (Md - Lo)) : 1.f;
+	}
+	else
+	{
+		Pick.Older = Mid;
+		Pick.Newer = Newest;
+		Pick.Blend = Hi > Md ? float((Render - Md) / (Hi - Md)) : 1.f;
+	}
+	return Pick;
 }
 
 void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)

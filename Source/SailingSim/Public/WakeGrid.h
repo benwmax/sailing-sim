@@ -61,6 +61,13 @@ public:
 	void Follow(const FVector2D& Point);
 	/** Advances at a fixed 30 Hz, forced by the hulls (and this frame's kicks, applied once before the steps). */
 	void Step(float DeltaSeconds, const TArray<FHull>& Hulls, const TArray<FKick>& Kicks = TArray<FKick>());
+	/** The solver's fixed step (s). */
+	static constexpr float kStepSeconds = 1.f / 30.f;
+	/** How many fixed steps Step takes for DeltaSeconds: adds it to InOutAccumulator (capped at four steps, so a long hitch
+	 *  drops time rather than running a burst) and takes whole steps off it. Step's own rule, for the tests. */
+	static int32 TakeSteps(float& InOutAccumulator, float DeltaSeconds);
+	/** Fixed steps taken since the grid was made (Init keeps counting): the solver's own clock is this x kStepSeconds. */
+	int64 StepCount() const { return Steps; }
 	/** Applies kicks to the surface now (Step does it for its own). */
 	void ApplyKicks(const TArray<FKick>& Kicks);
 	/** Her draft (m) at a map point, as the step presses it. For the tests. */
@@ -111,6 +118,56 @@ private:
 	TArray<std::complex<float>> Spectrum;     // scratch
 	TArray<std::complex<float>> Displacement; // scratch: the horizontal displacement, X real and Y imaginary (bow wave 3)
 	float Accumulator = 0.f;
+	int64 Steps = 0;
 	bool bHasDepth = false;
 	bool bPlaced = false;
+};
+
+/**
+ * docs/wake-blend/ (Dec 4 2026, the wake judder): the grid steps at a fixed 30 Hz on a worker and each finished step was
+ * uploaded, a frame late, into one texture the water read as it was: at 45-60 fps the wake moved on some frames and held
+ * on others. AWaterSurface now keeps the last three finished steps in a ring of three textures and the water blends two
+ * of them, at a render clock that runs about one step behind the newest (so the blend never runs past it). Three, not
+ * two: a finished step arrives when the frames have added up to a step, so its lag behind the frame jitters by up to a
+ * step, and a window of two steps lets the clock run at the frames' own pace through that jitter (two textures held the
+ * pace on 96% of the PC's VSync-off frames, three on all of them). Plain logic, so SailingSim.Visual.WakeBlendClock
+ * replays recorded frame times through it.
+ */
+struct SAILINGSIM_API FWakeBlendClock
+{
+	static constexpr int32 kSlots = 3;
+	/** The two slots the water draws this frame and the blend toward the newer (0 = the older, 1 = the newer). */
+	struct FPick
+	{
+		int32 Older = 0;
+		int32 Newer = 0;
+		float Blend = 1.f;
+	};
+	/** A finished step's frame arrived at solver time T (s). Returns the slot to upload it into: the newest again when
+	 *  it holds no new step (same T), else the oldest, which becomes the newest. Time going back (a new grid) restarts. */
+	int32 Arrive(double T);
+	/** Advances the render clock by Dt (s; 0 while the world is held) and picks the pair to draw. Until three steps have
+	 *  arrived, the newest alone. */
+	FPick Advance(double Dt);
+	/** The newest slot (-1 before the first frame). */
+	int32 NewestSlot() const { return Newest; }
+	/** The solver time (s) a slot holds (< 0 if empty). */
+	double SlotTime(int32 Slot) const { return Times[Slot]; }
+	/** The render clock (s, the solver's clock): where the drawn wake is. */
+	double RenderTime() const { return Render; }
+	void Reset();
+
+	/** How far behind the newest step the render clock is kept on average (s): one step, the middle of the window. */
+	static constexpr double kTargetLag = FWakeGrid::kStepSeconds;
+	/** How fast the clock's pace leans toward that (share of the error per step of time): small, so a frame's advance
+	 *  stays within a few percent of its length. */
+	static constexpr double kPaceGain = 0.05;
+
+private:
+	double Times[kSlots] = { -1.0, -1.0, -1.0 };
+	int32 Newest = -1;
+	int32 Filled = 0;
+	double Render = 0.0;
+	double Lag = 0.0;   // the smoothed distance from the render clock to the newest step (s)
+	bool bRunning = false;
 };
