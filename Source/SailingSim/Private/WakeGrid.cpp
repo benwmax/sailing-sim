@@ -128,7 +128,7 @@ FIntPoint FWakeGrid::FollowCorner(const FVector2D& Point)
 	}
 	const FVector2D Centre = Corner + FVector2D(0.5f * Size, 0.5f * Size);
 	const FVector2D Off = Point - Centre;
-	if (FMath::Abs(Off.X) < 0.25f * Size && FMath::Abs(Off.Y) < 0.25f * Size) return FIntPoint(0, 0);
+	if (FMath::Abs(Off.X) < FollowShare * Size && FMath::Abs(Off.Y) < FollowShare * Size) return FIntPoint(0, 0);
 	// Shift by whole cells: what is still inside the grid keeps its waves.
 	const int32 DR = FMath::RoundToInt(Off.X / Cell), DC = FMath::RoundToInt(Off.Y / Cell);
 	Corner += FVector2D(DR * Cell, DC * Cell);

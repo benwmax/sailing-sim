@@ -26,6 +26,8 @@ namespace Sailing
 		struct FHullNear
 		{
 			float X = 0.f, Y = 0.f, ReachSq = 0.f, NearStir = 0.f, Froude = 0.f;
+			/** Part 3 (hull flow): the waterline foam this hull lays beside her (0..1; 0 for the player's). */
+			float Lap = 0.f;
 		};
 		/** A blow on the surface (FWakeGrid::FKick), its place from the grid's corner (m). */
 		struct FKick
@@ -37,6 +39,8 @@ namespace Sailing
 		float Cell = 0.25f;
 		bool bBowFoam = true;
 		bool bFold = true;
+		/** Part 3: the fine hull grid's channel: bubbles (SW_WakeBubbles) in the slick's place. */
+		bool bBubbles = false;
 		std::vector<float> H, Velocity, Foam, Slick, Fold;
 		std::vector<float> Depth, Stir, StirMid, PrevDepth, PrevStir, PrevStirMid;
 		bool bHasDepth = false;

@@ -44,6 +44,21 @@ namespace Sailing
 		/** Stepping at the frames' own times (a jittery 45-75 fps) instead of a fixed 30 Hz gives the same wake: RMS height
 		 *  difference within 10% of the wake's RMS, foam within 15% in total. */
 		SAILINGPHYSICS_API FGpuWaveCheck WakeFrameTime();
+		/** Part 3 (hull flow), bubbles on the fine grid (SW_WakeBubbles): behind a patch at 2.6 m/s the bubbles (over 0.2)
+		 *  reach at least 2 m further astern than the foam and cover more water, stay within 0..1, and 6 s after she has
+		 *  gone between a tenth and three quarters of them is left (they fade, but outlast the foam). */
+		SAILINGPHYSICS_API FGpuWaveCheck WakeBubbles();
+		/** Part 3, waterline foam for another boat (SW_WakeLap): a patch at rest with Lap 0.5 rings itself with foam at 0.5,
+		 *  one cell wide, and adds none under her or a metre off; with Lap 0 (the player's) none. */
+		SAILINGPHYSICS_API FGpuWaveCheck WakeLap();
+		/** Part 3, the fine hull grid: the patch at 2.6 m/s on a 0.0625 m grid that follows her (HullFlow::kFineFollowShare)
+		 *  against the main 0.25 m grid. Averaged onto the main cells inside the fine grid's blend (HullFlow::FineWeight 1)
+		 *  the two agree (correlation over 0.8), and the fine one holds more of the short waves (higher slope RMS). */
+		SAILINGPHYSICS_API FGpuWaveCheck WakeFineGrid();
+		/** Part 3, the layout (HullFlow.h): on High and Ultra the fine grid holds the J/22, the Hobie 16 and a 12.8 m cat with a
+		 *  metre to spare each end inside its full-weight water, the patch's edge stays out of the sponge, the frigate gets
+		 *  none; the rings drop only under the patch, a ring cell in from its edge. */
+		SAILINGPHYSICS_API FGpuWaveCheck HullFlowLayout();
 		/** All of the above, in order. */
 		SAILINGPHYSICS_API std::vector<FGpuWaveCheck> RunAll();
 	}

@@ -123,6 +123,7 @@ namespace SailingWake
 			SHADER_PARAMETER(float, Cell)
 			SHADER_PARAMETER(float, Dt)
 			SHADER_PARAMETER(uint32, bWriteOut)
+			SHADER_PARAMETER(uint32, bBubbles)
 			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, SlickIn)
 			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, StampCur)
 			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, FoldIn)
@@ -301,6 +302,7 @@ void SailingWakeRender(FRHICommandListImmediate& RHICmdList, FSailingWakeState& 
 			P->Cell = In.Cell;
 			P->Dt = Dt;
 			P->bWriteOut = bLast ? 1u : 0u;
+			P->bBubbles = In.bBubbles ? 1u : 0u;
 			P->SlickIn = GraphBuilder.CreateSRV(Updated);
 			P->StampCur = GraphBuilder.CreateSRV(Cur);
 			P->FoldIn = GraphBuilder.CreateSRV(Fold);

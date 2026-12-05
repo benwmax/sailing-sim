@@ -37,6 +37,10 @@ GPU_WATER_TEST(RoundTrip)
 GPU_WATER_TEST(WakeExactSteps)
 GPU_WATER_TEST(WakeKelvin)
 GPU_WATER_TEST(WakeFrameTime)
+GPU_WATER_TEST(WakeBubbles)
+GPU_WATER_TEST(WakeLap)
+GPU_WATER_TEST(WakeFineGrid)
+GPU_WATER_TEST(HullFlowLayout)
 
 #undef GPU_WATER_TEST
 

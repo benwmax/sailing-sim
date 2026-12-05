@@ -8,6 +8,10 @@ texture upload.
 Part 2 does the same for the wake grid (`FWakeGrid`'s solver): stepped on the GPU at each frame's own time, so the water
 draws this frame's wake with no 30 Hz steps, no blend of two and no upload.
 
+Part 3 is the hull flow (V5 of the water plan; phases 4 and 5 of the bow wave plan): bubbles under the wake, waterline
+foam on the nearest other boats, and on High and Ultra a fine wake grid at the hull with a dense patch of water mesh to
+show it. It runs only with the GPU wake.
+
 It is **off by default**. `-SailingGpuWater` (or the console variable `sailing.GpuWater 1`) turns both on;
 `-SailingGpuWater=0` keeps the CPU path. `-SailingCpuWake` keeps the CPU wake with the GPU short waves (to compare the two
 halves). Nothing else changes when it is off.
@@ -103,6 +107,65 @@ mixed run, and the water gate's `water_cpu_ms` (the wake worker should be gone).
 state (1 MB on High, 4 MB on Ultra) each time one arrives; the stamp now runs on the game thread's workers (inside the
 hulls' box only).
 
+## Part 3: hull flow and bubbles
+
+On with the GPU wake (`sailing.HullFlow 1`, the default; `-SailingNoHullFlow` or `sailing.HullFlow 0` compares). All the
+numbers are in `Source/SailingPhysics/Public/HullFlow.h`; `M_WaterV4` mirrors `FineWeight`, `RingDrop` and
+`BubblesFromSlick` (held to them by an offline HLSL-as-C++ run: within 6e-6).
+
+**The fine hull grid (High and Ultra).** A second wake grid on the same GPU solver, a few centimetres a cell, around the
+player's boat: High 256 cells of 6 cm (15.4 m round a J/22), Ultra 512 of 4 cm (20.5 m). A longer boat gets a coarser
+cell, so the grid holds her and 4 m round her (a 12.8 m cat: 8.2 cm on High); past 12 cm, or half the main grid's cell,
+it stays off (the frigate). It follows her within 2% of its size (a shift every few frames, `FWakeGrid::FollowShare`), so
+she never nears its edge. Its stamp is `FWakeGrid::GpuStamp` at its own cells, so her stem, cushion and split are
+pressed in at 6 cm instead of 25 cm. The water draws it instead of the main grid inside its rect, blended over a metre
+inside its sponge. It needs no new texture: the GPU wake never blends two steps, so `WakeGridPrev` is free. `WakeBlend`
+2 is the fine mode, with `WakeGridPrev` the fine grid and `WakeGridRectPrev` its rect.
+
+**The dense patch.** A square of water mesh over the fine grid: High at most 96 quads a side at 15 cm or more (88 at
+0.15 m = 13.2 m for a J/22, about 15,500 triangles), Ultra at most 192 at 10 cm (188 = 18.8 m, about 71,000). It has the
+same material, so it gets the same waves, hull clip and everything else. The camera's rings drop 3 m out of its way
+beneath it (`HullPatch`, `RingDrop`). Each ring knows its spacing from its custom primitive data 0 (the patch carries
+-1), so nothing drops within one ring cell of the patch's edge, and the ring's sloping triangles lie under the patch. A
+ring as coarse as a quarter of the patch (seen from far off) is not dropped. The patch sits on the fine grid's centre,
+snapped to two spacings so its vertices don't swim.
+
+**Bubbles.** On the fine grid the slick's channel holds bubbles instead (`SW_WakeBubbles`). They are born where the water
+is white (the bow wave's spilling crest drives air under) and under a stirring hull (her trail), last 8 s (the foam 4 s)
+and spread slowly. The main grid's bubbles come from its slick: the freshest of her stirred lane. `SUN_GLOW_CODE` lights
+them as a pale patch of the water body's own colour (turquoise offshore, paler khaki on the lake), brighter looking into
+the sun, never through foam. `SunGlow.z` is the strength (`-SailingWakeBubbles=<f>` for stills).
+
+**Waterline foam for other boats.** The nearest four other boats in the main grid (`HullFlow::kLapBoats`; a catamaran's
+hulls count as one boat) lay foam in the cells just outside their draft: 0.3 at rest up to 0.75 at 3 m/s
+(`HullFlow::LapFor`). These are the hull terms' third value (`SW_WakeLap`). The player's boat keeps `FHullClipMap`'s
+own waterline foam.
+
+Checks (standalone and `SailingSim.Visual.GpuWater.*`):
+
+| Check | Holds | Cloud result |
+|---|---|---|
+| WakeBubbles | behind a patch at 2.6 m/s, bubbles over 0.2 reach 2 m or more further astern than foam and cover more; 6 s after she has gone, 0.1 to 0.75 of them is left | 23.2 m vs 18.4 m; 1480 cells vs 1130; 0.62 left |
+| WakeLap | Lap 0.5: foam 0.5 on every waterline cell, nothing added under her or a metre off; Lap 0: none | 12 cells at 0.500; none added |
+| WakeFineGrid | 6.25 cm grid following the patch (43 moves) vs the 25 cm grid, averaged onto the main cells where the fine grid is drawn alone | correlation 0.990; slope RMS 0.107 vs 0.070; crest 0.193 vs 0.134 m |
+| HullFlowLayout | J/22, Hobie 16, a 12.8 m cat held with a metre to spare each end on High and Ultra; patch edge out of the sponge; frigate off; ring drop and fine weight | as the table above |
+
+What the Mac and PC must check for part 3:
+
+1. Rebuild M_WaterV4 (`MATERIALS_ONLY=build_water_v4`): `MaterialExpressionCustomPrimitiveData` in the WPO, and the
+   new `WakeBubble` output.
+2. Stills with `-SailingGpuWater` and with `-SailingNoHullFlow`: J/22 at 3 and 6 kn, from the lee bow close, low abeam,
+   chase, helm, and above. Look for a seam at the patch's edge and the rings showing through it (the camera far
+   astern, then close), the bow's split, and the bubbly lane.
+3. An AI fleet nearby (`-SailingTraffic=1`): waterline foam on the four nearest.
+4. The water gate with and without `-SailingNoHullFlow` on High and Ultra: the fine grid's GPU time (a 256² solve per
+   frame, two inverse transforms) and the patch's triangles.
+
+Risks: the patch and the ring under it near its edge may z-fight where the ring isn't dropped yet (one ring cell). If
+it shows, lift the patch's outer band a centimetre. `FWakeGrid::Init` gives the fine grid the CPU solver's arrays it
+never uses (14 MB on Ultra). When `#904` (foam memory, O4 bubble glow) merges first, fold `WakeBubble` into its
+`Bubble` (max) as well, so the albedo turns turquoise under the wake too.
+
 ## Risks (part 1)
 
 - Mip generation on a UAV render target can differ per RHI; `MipCS` writes each level itself, so `bAutoGenerateMips`
@@ -112,5 +175,6 @@ hulls' box only).
 
 ## Next parts
 
-3. Hull flow and bubbles (V5).
-4. GPU spray (V6), with its Niagara asset made on the Mac by script.
+4. GPU spray (V6), with its Niagara asset made on the Mac by script, after the ocean gale pack (#898) merges. It replaces
+   the per-drop CPU spray (bow, slam, wall, drips) behind its own switch, keeps a deck-hit count (`GetDeckSprayHits`,
+   the deck's wetness), and keeps `-SailingClassicGaleSpray`'s meaning if the smoke streamers move too.

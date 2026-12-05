@@ -23,11 +23,13 @@ struct FSailingWakeInputs
 	TArray<uint32> StampCells;           // FWakeGrid::GpuStamp
 	TArray<FVector4f> StampValues;       // draft, stir, mid-stir, 0
 	TArray<FVector4f> HullPlace;         // FWakeGrid::GpuHullTerms: x, y from the corner, reach squared
-	TArray<FVector4f> HullTerms;         // near stir, Froude
+	TArray<FVector4f> HullTerms;         // near stir, Froude, waterline foam (part 3: 0 for the player's hulls)
 	TArray<FVector4f> KickA;             // FWakeGrid::FKick: x, y from the corner, radius, down
 	TArray<FVector4f> KickB;             // foam, calm
 	bool bBowFoam = true;
 	bool bFold = true;
+	/** Part 3 (hull flow): the fine hull grid keeps the bubbles under the surface in the slick's channel (SW_WakeBubbles). */
+	bool bBubbles = false;
 	FRHITexture* Out = nullptr;          // M_WaterV4's WakeGrid: height, foam, slick, fold (RGBA16F with a UAV)
 	/** When set, the frame's last state (height, velocity, foam, slick a cell, float4) is copied into it for the CPU's
 	 *  readers (the bow curl, the foam grid). */

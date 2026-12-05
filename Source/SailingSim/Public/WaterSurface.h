@@ -540,6 +540,38 @@ private:
 	void UpdateGpuWake(float DeltaSeconds);
 	/** Takes a finished readback for DrawnWakeHeightAt and the foam grid; asks for the next. */
 	void PollGpuWakeReadback();
+
+	/** docs/gpu-water/ part 3 (hull flow, V5): on with the GPU wake (sailing.HullFlow, -SailingNoHullFlow compares): the
+	 *  bubbles under the water (the main grid's from its slick, the fine grid's own), waterline foam for the nearest other
+	 *  boats (HullFlow::kLapBoats), and on High and Ultra the fine hull grid with its dense water patch. */
+	static bool HullFlowOn();
+	bool bHullFlow = false;
+	/** The fine hull grid (High, Ultra): FineWake keeps its place and makes its stamp, the GPU holds its surface in
+	 *  FineWakeMap (height, foam, bubbles, fold), bound as WakeGridPrev with WakeBlend 2 (M_WaterV4's fine mode) and its
+	 *  rect as WakeGridRectPrev. */
+	FWakeGrid FineWake;
+	bool bFineWakeOn = false;
+	bool bFineWakeReset = true;
+	int32 FineWakeN = 0;
+	float FineWakeCell = 0.f;
+	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> FineWakeMap;
+	TSharedPtr<FSailingWakeState, ESPMode::ThreadSafe> FineWakeState;
+	/** The dense water patch over the fine grid (HullFlow::kPatchQuads*): M_WaterV4 with custom primitive data 0 = -1 (the
+	 *  rings carry their spacing there, which tells the shader how far to drop them under it: HullPatch). */
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> HullPatch;
+	float HullPatchSpacing = 0.f;
+	int32 HullPatchQuads = 0;
+	/** The player's boat's length (m), from GatherWakeHulls (the fine grid's cell). */
+	float WakePlayerLength = 0.f;
+	/** The fine grid and patch this frame (after the main grid's UpdateGpuWake has built In for its own hulls). */
+	void UpdateFineWake(float Dt, bool bMainReset, const TArray<FWakeGrid::FHull>& Hulls, const TArray<float>& Laps,
+		const TArray<FWakeGrid::FKick>& Kicks);
+	void UpdateHullPatch();
+	/** Each hull's waterline foam (HullFlow::LapFor) for the nearest HullFlow::kLapBoats other boats, 0 for the rest and
+	 *  the player's. */
+	void WakeLaps(const TArray<FWakeGrid::FHull>& Hulls, TArray<float>& OutLaps) const;
+	/** Turns the fine grid and patch off (unbinds the fine mode). */
+	void StopFineWake();
 	FWakeGrid Wake;  // stepped on a worker: touched by the game thread only while no step is pending
 	struct FWakeFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; int32 N = 0; float Cell = 0.f; int64 Steps = 0; };
 	TFuture<FWakeFrame> PendingWake;

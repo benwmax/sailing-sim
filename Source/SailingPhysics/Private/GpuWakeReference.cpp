@@ -169,8 +169,14 @@ namespace Sailing
 					Fold[I] = 1.f;
 				}
 				float2 Near(0.f, 0.f);
+				float Lap = 0.f;
 				const float2 P((float(R) + 0.5f) * Cell, (float(C) + 0.5f) * Cell);
-				for (const FHullNear& Hl : Hulls) Near = SW_WakeNear(P, float4(Hl.X, Hl.Y, Hl.ReachSq, 0.f), float2(Hl.NearStir, Hl.Froude), Near);
+				for (const FHullNear& Hl : Hulls)
+				{
+					const float4 Place(Hl.X, Hl.Y, Hl.ReachSq, 0.f);
+					Near = SW_WakeNear(P, Place, float2(Hl.NearStir, Hl.Froude), Near);
+					Lap = SW_WakeLap(P, Place, Hl.Lap, Lap);
+				}
 				FSWWakeCellIn In;
 				In.Out = float2(Out[2 * I], Out[2 * I + 1]);
 				In.Pressure = Pressure[I];
@@ -184,6 +190,7 @@ namespace Sailing
 				In.PrevStir = PrevStir[I];
 				In.PrevStirMid = PrevStirMid[I];
 				In.NearStir = Near.x;
+				In.Lap = Lap;
 				In.Edge = SW_WakeEdge(R, C, N);
 				In.Dt = Dt;
 				In.bBowFoam = bBowFoam;
@@ -197,7 +204,7 @@ namespace Sailing
 		Velocity.swap(NewV);
 		Foam.swap(NewFoam);
 
-		// SlickCS: the lane, from the old lane's neighbours.
+		// SlickCS: the lane, from the old lane's neighbours (part 3: the bubbles on the fine hull grid, from this step's foam).
 		std::vector<float> NewSlick(NN);
 		for (int R = 0; R < N; ++R)
 		{
@@ -206,7 +213,9 @@ namespace Sailing
 				const size_t I = size_t(R) * N + C;
 				const float Up = R > 0 ? Slick[I - N] : 0.f, Down = R < N - 1 ? Slick[I + N] : 0.f;
 				const float Left = C > 0 ? Slick[I - 1] : 0.f, Right = C < N - 1 ? Slick[I + 1] : 0.f;
-				NewSlick[I] = SW_WakeSlick(Slick[I], Up, Down, Left, Right, Stir[I], SW_WakeEdge(R, C, N), Dt, Cell);
+				const int Edge = SW_WakeEdge(R, C, N);
+				NewSlick[I] = bBubbles ? SW_WakeBubbles(Slick[I], Up, Down, Left, Right, Stir[I], Foam[I], Edge, Dt, Cell)
+				                       : SW_WakeSlick(Slick[I], Up, Down, Left, Right, Stir[I], Edge, Dt, Cell);
 			}
 		}
 		Slick.swap(NewSlick);

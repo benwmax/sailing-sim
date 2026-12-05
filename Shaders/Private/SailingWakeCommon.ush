@@ -13,6 +13,12 @@
 #define SW_WAKE_SLICK_SECONDS 12.0    // kSlickSeconds
 #define SW_WAKE_SLICK_DIFFUSION 0.3   // kSlickDiffusion (m^2/s)
 #define SW_WAKE_GRAVITY 9.81
+// docs/gpu-water/ part 3 (hull flow, V5): GPU only, FWakeGrid has none of these.
+#define SW_WAKE_BUBBLE_SECONDS 8.0    // bubbles' e-folding life (s): they outlast the foam (4 s) under the surface
+#define SW_WAKE_BUBBLE_DIFFUSION 0.03 // their spread (m^2/s): a cloud widening slowly as it rises
+#define SW_WAKE_BUBBLE_STIR 0.8       // share of a hull's stir that is air under her (the bubbly trail from her stern)
+#define SW_WAKE_LAP_DEPTH 0.005       // a cell beside a hull: no draft of its own...
+#define SW_WAKE_LAP_BESIDE 0.02       // ...and a neighbour pressed this deep (m)
 
 /** One mode's step: the transformed q + i v at the mode (Z) and the conjugate of its mirror's (Zm). */
 struct FSWWakeMode
@@ -100,6 +106,7 @@ struct FSWWakeCellIn
 	float PrevStir;
 	float PrevStirMid;
 	float NearStir;
+	float Lap;           // part 3: the waterline foam of the hulls within reach (0..1; 0 for the player's, FWakeGrid has none)
 	int Edge;
 	float Dt;
 	bool bBowFoam;
@@ -136,6 +143,8 @@ SW_FUNC FSWWakeCellOut SW_WakeCell(FSWWakeCellIn In)
 	{
 		Foam = max(Foam, 0.7 * min(In.PrevStirMid, In.NearStir));
 	}
+	// Part 3: the water lapping white along another boat's waterline (the cells just outside her draft).
+	if (In.Lap > 0.0 && In.Depth < SW_WAKE_LAP_DEPTH && In.Beside > SW_WAKE_LAP_BESIDE) Foam = max(Foam, In.Lap);
 	O.H = Kept;
 	O.Velocity = Vel;
 	O.Foam = Foam;
@@ -163,6 +172,29 @@ SW_FUNC float SW_WakeKickWeight(float2 P, float2 At, float Radius, float Cell)
 	const float2 D = P - At;
 	const float W = exp(-(D.x * D.x + D.y * D.y) / (R * R));
 	return W < 0.02 ? 0.0 : W;
+}
+
+/** Part 3 (hull flow): the air under the water, in the slick's place on the fine hull grid. Spread from its four neighbours
+ *  (0 past the grid) and decayed as the slick, but over SW_WAKE_BUBBLE_SECONDS; born where the water is white (the bow
+ *  wave's crest drives air under as it spills, Foam is this step's) and under a stirring hull (her trail), faded into the
+ *  sponge. */
+SW_FUNC float SW_WakeBubbles(float B, float Up, float Down, float Left, float Right, float Stir, float Foam, int Edge, float Dt, float Cell)
+{
+	const float Decay = exp(-Dt / SW_WAKE_BUBBLE_SECONDS);
+	const float Mix = min(SW_WAKE_BUBBLE_DIFFUSION * Dt / (Cell * Cell), 0.2);
+	float V = B + Mix * (Up + Down + Left + Right - 4.0 * B);
+	V *= Decay;
+	V = max(V, max(SW_WAKE_BUBBLE_STIR * Stir, Foam));
+	if (Edge < SW_WAKE_SPONGE) V *= float(Edge) / float(SW_WAKE_SPONGE);
+	return V;
+}
+
+/** Part 3: the strongest waterline foam of the hulls whose reach takes in the cell. Hull as SW_WakeNear's. */
+SW_FUNC float SW_WakeLap(float2 P, float4 Hull, float Lap, float Acc)
+{
+	const float2 D = P - float2(Hull.x, Hull.y);
+	if (D.x * D.x + D.y * D.y < Hull.z) return max(Acc, Lap);
+	return Acc;
 }
 
 /** The fastest hull within reach of a cell (as Stir, 0..1) and the highest length Froude number: one hull's terms.
