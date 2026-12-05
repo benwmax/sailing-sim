@@ -1,4 +1,5 @@
 #include "Ocean.h"
+#include "OceanSeas.h"
 #include "PortableRandom.h"
 #include "SailingMath.h"
 #include "LakeTerrain.h"
@@ -72,6 +73,8 @@ namespace Sailing
 		for (auto& W : Work) W.resize(size_t(N) * N);
 		Configure(FOceanParams());
 	}
+
+	FOcean::~FOcean() = default;
 
 	void FOcean::Configure(const FOceanParams& InParams)
 	{
@@ -175,6 +178,19 @@ namespace Sailing
 		HsWind = 4.0 * std::sqrt(M0W);
 		Tm01 = M1 > 0.0 ? 2.0 * kPi * M0 / M1 : 0.0;
 		MeanDir = std::atan2(DirY, DirX);
+
+		// docs/big-seas/: the physics reads the ladder; the classic modes above stay for the renderer.
+		bBigSeas = Params.Layout == EOceanLayout::BigSeas;
+		if (bBigSeas)
+		{
+			if (!Seas) Seas.reset(new FOceanSeas());
+			Seas->Configure(Params);
+			HsTotal = Seas->SignificantHeight();
+			HsWind = Seas->WindSeaHs();
+			Tm01 = Seas->MeanPeriod();
+			MeanDir = Seas->MeanDirection();
+			BandList = Seas->Bands();
+		}
 	}
 
 	const FOcean::FGrid& FOcean::Evaluate(int C, double T) const
@@ -334,6 +350,31 @@ namespace Sailing
 		return Out;
 	}
 
+	void FOcean::ModeList(std::vector<FOceanModeInfo>& Out) const
+	{
+		if (bBigSeas)
+		{
+			Seas->ModeList(Out);
+			return;
+		}
+		Out.clear();
+		for (int C = 0; C < NumCascades; ++C)
+			for (const FMode& M : Modes[C])
+			{
+				if (M.Amplitude <= 0.0) continue;
+				FOceanModeInfo I;
+				I.Kx = M.Kx;
+				I.Ky = M.Ky;
+				I.Omega = M.Omega;
+				I.Variance = 0.5 * M.Amplitude * M.Amplitude;
+				I.Phase = M.Phase;
+				const double K = std::hypot(M.Kx, M.Ky);
+				I.Along = K > 1e-9 ? M.Omega / K : 0.0;
+				I.Cascade = C;
+				Out.push_back(I);
+			}
+	}
+
 	double FOcean::MaskAt(double X, double Y) const
 	{
 		if (Mask.Rows == 0) return 1.0;
@@ -350,6 +391,7 @@ namespace Sailing
 	{
 		const double M = MaskAt(X, Y);
 		if (M <= 0.0) return 0.0;
+		if (bBigSeas) return M * Seas->Height(X, Y, T);
 		const double T0 = std::floor(T * GridRate) / GridRate, W = (T - T0) * GridRate;
 		double H = 0.0;
 		for (int C = 0; C < NumCascades; ++C)
@@ -367,6 +409,15 @@ namespace Sailing
 		OutHeight = OutVz = OutSlopeX = OutSlopeY = 0.0;
 		const double M = MaskAt(X, Y);
 		if (M <= 0.0) return;
+		if (bBigSeas)
+		{
+			Seas->Sample(X, Y, T, OutHeight, OutVz, OutSlopeX, OutSlopeY);
+			OutHeight *= M;
+			OutVz *= M;
+			OutSlopeX *= M;
+			OutSlopeY *= M;
+			return;
+		}
 		const double T0 = std::floor(T * GridRate) / GridRate, W = (T - T0) * GridRate;
 		for (int C = 0; C < NumCascades; ++C)
 		{
@@ -391,7 +442,8 @@ namespace Sailing
 		if (M <= 0.0) return;
 		// The grid is Re sum F e^{i k.x}, F = a e^{i (phase - omega t)} (Evaluate): each mode is a cos(theta), theta = phase -
 		// omega t + k.x, its rate a omega sin(theta) and its slopes -a k sin(theta).
-		for (int C = 0; C < NumCascades; ++C)
+		if (bBigSeas) Seas->SampleExact(X, Y, T, OutHeight, OutVz, OutSlopeX, OutSlopeY);
+		else for (int C = 0; C < NumCascades; ++C)
 		{
 			for (const FMode& Mode : Modes[C])
 			{
@@ -415,6 +467,13 @@ namespace Sailing
 		OutAx = OutAy = 0.0;
 		const double M = MaskAt(X, Y);
 		if (M <= 0.0) return;
+		if (bBigSeas)
+		{
+			Seas->OrbitalAcceleration(X, Y, T, Depth, OutAx, OutAy);
+			OutAx *= M;
+			OutAy *= M;
+			return;
+		}
 		const double T0 = std::floor(T * GridRate) / GridRate;
 		for (int C = 0; C < NumCascades; ++C)
 		{
@@ -432,6 +491,13 @@ namespace Sailing
 		OutU = OutV = 0.0;
 		const double M = MaskAt(X, Y);
 		if (M <= 0.0) return;
+		if (bBigSeas)
+		{
+			Seas->OrbitalVelocity(X, Y, T, Depth, OutU, OutV);
+			OutU *= M;
+			OutV *= M;
+			return;
+		}
 		const double T0 = std::floor(T * GridRate) / GridRate, W = (T - T0) * GridRate;
 		for (int C = 0; C < NumCascades; ++C)
 		{
