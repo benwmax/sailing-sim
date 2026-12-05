@@ -459,16 +459,57 @@ def build_water():
 
 
 # ---------------------------------------------------------------- rain
+# Rain v2 (docs/rain-v2/, RainV2.h): every new parameter's default gives back the old formula exactly (Tail 0.09, Fill
+# 0.65, Jitter 0, MinPx 0, SheetOn 0, SunGlint.w 0), so -SailingClassicRain, which sets none of them, is the old rain.
+# Tools/rain/check_rain.py mirrors RAIN_CODE and holds that.
 RAIN_CODE = """
 float2 uv = UV * float2(Columns, 1.0);
 float col = floor(uv.x);
 float rnd = frac(sin(col * 12.9898 + 4.1) * 43758.5453);
 float rnd2 = frac(sin(col * 78.233 + 1.7) * 12543.123);
+float rnd3 = frac(sin(col * 39.346 + 7.3) * 23421.631);
+// Gust sheets (Rain v2): the rain thickens on the side a gust is on (eight compass sectors round the camera, sampled
+// from the wind field by ASailingEnvironment::UpdateRain, RainV2.h SectorFactors) and in bands travelling downwind.
+float sheet = 1.0;
+if (SheetOn > 0.5)
+{
+    float2 d = WP.xy - Cam.xy;
+    float s = atan2(d.y, d.x) * (4.0 / 3.14159265);   // compass bearing (+X north, +Y east) in 45 deg sectors
+    s = s < 0.0 ? s + 8.0 : s;
+    float k0 = floor(s);
+    float a = s - k0;
+    float f[8] = { SheetA.x, SheetA.y, SheetA.z, SheetA.w, SheetB.x, SheetB.y, SheetB.z, SheetB.w };
+    int i0 = ((int)k0) % 8;
+    sheet = lerp(f[i0], f[(i0 + 1) % 8], a);
+    float along = dot(WP.xy / 100.0, SheetWind.xy) - T * SheetWind.z;   // m along the wind, moving downwind with it
+    float band = sin(along * 6.2831853 / 55.0) * sin(along * 6.2831853 / 148.5 + 1.3);   // RainV2.h SheetLengthM, x2.7
+    sheet *= 1.0 + SheetWind.w * band;
+}
+float fill = saturate(Fill * sheet);
 float y = frac(uv.y * Stretch + T * Speed * (0.75 + 0.5 * rnd) + rnd2);
-float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.09, y));
+float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, Tail, y));
+// No smear (Rain v2): a streak at least MinPx pixels across (its ink kept), so far streaks don't flicker under TAA.
+float hw = 0.08;
+float ink = 1.0;
+if (MinPx > 0.0)
+{
+    float px = max(abs(ddx(uv.x)), abs(ddy(uv.x)));   // columns per pixel
+    px = px > 2.0 ? 0.0 : px;   // the cylinder's UV seam (a jump of every column at once): not a real footprint
+    hw = clamp(0.5 * MinPx * px, 0.08, 0.5);
+    ink = 0.08 / hw;
+}
+float cx = 0.5 + Jitter * (rnd3 - 0.5) * (1.0 - 2.0 * hw);
 float x = frac(uv.x);
-float thin = smoothstep(0.42, 0.5, x) * (1.0 - smoothstep(0.5, 0.58, x));
-return streak * thin * step(0.35, rnd);
+float thin = smoothstep(cx - hw, cx, x) * (1.0 - smoothstep(cx, cx + hw, x));
+return streak * thin * ink * step(1.0 - fill, rnd) * (0.5 + 0.5 * sheet);
+"""
+
+# Rain v2: rain between you and a low, clear sun goes silver (forward scatter, RainV2.h SunGlint: power 8, warm tint);
+# SunGlint.xyz is toward the sun (map frame), .w the strength (0: none, the old rain).
+RAIN_GLINT_CODE = """
+float3 v = normalize(WP - Cam);
+float g = SunGlint.w * pow(saturate(dot(v, SunGlint.xyz)), 8.0);
+return RainColor.rgb + float3(1.0, 0.95, 0.86) * g;
 """
 
 
@@ -479,19 +520,35 @@ def build_rain():
     mat.set_editor_property("two_sided", True)
     uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -800, 0)
     t = node(mat, unreal.MaterialExpressionTime, -800, 100)
-    cols = scalar(mat, "Columns", 180.0, -800, 200)
-    stretch = scalar(mat, "Stretch", 3.0, -800, 300)
-    speed = scalar(mat, "Speed", 2.2, -800, 400)
-    c = custom(mat, RAIN_CODE, ["UV", "T", "Columns", "Stretch", "Speed"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
-    for a, b in ((uv, "UV"), (t, "T"), (cols, "Columns"), (stretch, "Stretch"), (speed, "Speed")):
-        connect(a, "", c, b)
+    wp = node(mat, unreal.MaterialExpressionWorldPosition, -800, 1000)
+    cam = node(mat, unreal.MaterialExpressionCameraPositionWS, -800, 1100)
+    inputs = {"UV": uv, "T": t,
+              "Columns": scalar(mat, "Columns", 180.0, -800, 200),
+              "Stretch": scalar(mat, "Stretch", 3.0, -800, 300),
+              "Speed": scalar(mat, "Speed", 2.2, -800, 400),
+              "Tail": scalar(mat, "Tail", 0.09, -800, 500),
+              "Fill": scalar(mat, "Fill", 0.65, -800, 600),
+              "Jitter": scalar(mat, "Jitter", 0.0, -800, 700),
+              "MinPx": scalar(mat, "MinPx", 0.0, -800, 800),
+              "SheetOn": scalar(mat, "SheetOn", 0.0, -800, 900),
+              "WP": wp, "Cam": cam,
+              "SheetA": vector(mat, "SheetA", (1, 1, 1, 1), -800, 1200),
+              "SheetB": vector(mat, "SheetB", (1, 1, 1, 1), -800, 1300),
+              "SheetWind": vector(mat, "SheetWind", (1, 0, 0, 0), -800, 1400)}
+    c = custom(mat, RAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
+    for name, n in inputs.items():
+        connect(n, "", c, name)
     amount = scalar(mat, "Rain", 0.0, -500, 300)
     op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
     connect(c, "", op, "A")
     connect(amount, "", op, "B")
     tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
+    glint = vector(mat, "SunGlint", (0, 0, 1, 0), -500, 500)
+    lit = custom(mat, RAIN_GLINT_CODE, ["RainColor", "SunGlint", "WP", "Cam"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -350, 450)
+    for a, b in ((tint, "RainColor"), (glint, "SunGlint"), (wp, "WP"), (cam, "Cam")):
+        connect(a, "", lit, b)
     em = node(mat, unreal.MaterialExpressionMultiply, -250, 350)
-    connect(tint, "", em, "A")
+    connect(lit, "", em, "A")
     connect(op, "", em, "B")
     MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)

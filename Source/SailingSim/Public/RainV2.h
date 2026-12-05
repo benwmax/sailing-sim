@@ -1,0 +1,169 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ * Rain v2 (docs/rain-v2/, storm plan item 1, Dec 18 release): layered, lit rain that sweeps in sheets with each gust.
+ * Kept apart from ASailingEnvironment so SailingSim.Visual.RainV2 can check it, as LightningComfort.h is.
+ *
+ * Before: two cylinders round the camera (4 m and 14 m out) drew the same 180 columns of thin streaks at one density, the
+ * far one scrolling at about 29 m/s (three times a raindrop's speed) to keep up with the near one. In stills it read as a
+ * few thin, even lines.
+ *
+ * Now:
+ * - Layers. Each tier draws a set of rain cylinders (Medium 2, High 3, Ultra 4: the deep dive's tier table), each with
+ *   its own streak spacing, streak length and opacity: near rain long, bright and sparse, far rain short, fine and faint,
+ *   the outermost a soft mist. Every layer falls at a raindrop's real speed (FallMs), so the scroll in the material is
+ *   worked out from the layer's height (Speed = FallMs x Stretch / HeightM): parallax gives the depth.
+ * - Gust sheets. The wind field is sampled round the camera in eight compass sectors (SectorBearingDeg) at SheetSampleM;
+ *   each sector's gust (its speed over the mean) thickens or thins the rain on that side (SheetFactor). A gust coming
+ *   down the lake thickens the upwind side first, then all round as it lands, then thins as it passes. The material adds a
+ *   slow band pattern travelling downwind at the wind's speed (SheetLengthM), so the thickening moves across the view.
+ * - Light. RainColor is RainGlow (LightningComfort.h: the scene's ambient plus the limited flash), unchanged. A steady
+ *   forward-scatter glint (SunGlint) makes rain between you and a low, visible sun go silver; it has no flash in it, so
+ *   the comfort limits hold as they are.
+ * - No smear. A streak is drawn at least MinStreakPx pixels wide (the material widens it from the screen-space
+ *   derivative, keeping its ink), so thin far streaks don't flicker and smear under TAA.
+ *
+ * -SailingClassicRain keeps the two old cylinders and M_Rain's old look (the material's defaults are the old formula).
+ */
+namespace SailingRain
+{
+	/** A raindrop's fall (m/s): a heavy shower's 2-3 mm drops fall at about 7-8 m/s (Gunn and Kinzer 1949). */
+	inline constexpr float NearFallMs = 7.5f;
+	/** Fine far drops: the far layers' rain reads as finer, slower drizzle. */
+	inline constexpr float FarFallMs = 6.0f;
+	/** The fewest pixels a streak is drawn across (the deep dive: "at least about a pixel and a half wide"). */
+	inline constexpr float MinStreakPx = 1.5f;
+
+	/** One rain cylinder. */
+	struct FLayer
+	{
+		float RadiusM = 4.f;
+		float HeightM = 16.f;
+		float LiftM = 2.f;        // the cylinder's centre above the camera
+		float Columns = 180.f;    // streak columns round the cylinder
+		float Stretch = 3.f;      // streak cycles along its height
+		float FallMs = NearFallMs;
+		float StreakM = 0.48f;    // a streak's length (m): the drop's motion blur
+		float Fill = 0.65f;       // share of columns that carry a streak at the mean wind
+		float Opacity = 0.35f;    // the layer's ink at full rain (M_Rain's Rain = rain x Opacity)
+		float Jitter = 0.6f;      // streaks wander across their column (0: centred, as before)
+
+		/** The material's scroll (cycles per second) for the layer's real fall speed. */
+		float Speed() const { return FallMs * Stretch / FMath::Max(HeightM, 1.f); }
+		/** The streak's tail as a share of one cycle (M_Rain's Tail). */
+		float Tail() const { return FMath::Clamp(StreakM * Stretch / FMath::Max(HeightM, 1.f), 0.02f, 0.5f); }
+		/** Column spacing on the cylinder (m). */
+		float SpacingM() const { return 2.f * UE_PI * RadiusM / FMath::Max(Columns, 1.f); }
+	};
+
+	/** The four layers, near to far; a tier draws the first LayerCount of them. */
+	inline FLayer LayerAt(int32 Index)
+	{
+		FLayer L;
+		switch (Index)
+		{
+		case 0: // the near rain: long bright streaks past your face, sparse
+			L.RadiusM = 4.f; L.HeightM = 16.f; L.LiftM = 2.f; L.Columns = 150.f; L.Stretch = 3.f; L.FallMs = NearFallMs;
+			L.StreakM = 0.9f; L.Fill = 0.5f; L.Opacity = 0.32f; L.Jitter = 0.6f;
+			break;
+		case 1: // the body of the shower
+			L.RadiusM = 12.f; L.HeightM = 36.f; L.LiftM = 6.f; L.Columns = 420.f; L.Stretch = 6.f; L.FallMs = NearFallMs;
+			L.StreakM = 0.7f; L.Fill = 0.6f; L.Opacity = 0.26f; L.Jitter = 0.7f;
+			break;
+		case 2: // the far rain: short, fine, faint
+			L.RadiusM = 30.f; L.HeightM = 60.f; L.LiftM = 10.f; L.Columns = 900.f; L.Stretch = 8.f; L.FallMs = FarFallMs;
+			L.StreakM = 0.6f; L.Fill = 0.7f; L.Opacity = 0.2f; L.Jitter = 0.8f;
+			break;
+		default: // the mist at 60 m: streaks so fine and short they read as grey air, thickening in the gusts
+			L.RadiusM = 60.f; L.HeightM = 90.f; L.LiftM = 15.f; L.Columns = 1400.f; L.Stretch = 10.f; L.FallMs = FarFallMs;
+			L.StreakM = 0.5f; L.Fill = 0.85f; L.Opacity = 0.14f; L.Jitter = 0.9f;
+			break;
+		}
+		return L;
+	}
+
+	inline constexpr int32 MaxLayers = 4;
+
+	/** Layers per quality tier (0 Low, 1 Medium, 2 High, 3 Ultra): Low and Medium 2, High 3, Ultra 4. */
+	inline int32 LayerCount(int32 QualityTier)
+	{
+		return QualityTier >= 3 ? 4 : QualityTier == 2 ? 3 : 2;
+	}
+
+	/** The old pair (-SailingClassicRain): 4 m and 14 m, 180 columns, the material's defaults for everything else. */
+	inline FLayer ClassicLayer(int32 Index)
+	{
+		FLayer L;
+		L.RadiusM = Index == 0 ? 4.f : 14.f;
+		L.HeightM = Index == 0 ? 16.f : 40.f;
+		L.LiftM = Index == 0 ? 2.f : 6.f;
+		return L;
+	}
+
+	/** Gust sheets: the wind is sampled this far out in each of SectorCount compass sectors. */
+	inline constexpr int32 SectorCount = 8;
+	inline constexpr float SheetSampleM = 40.f;
+	/** How hard a gust thickens the rain: density x (1 + SheetGain (speed / mean - 1)), held to [SheetMin, SheetMax]. */
+	inline constexpr float SheetGain = 1.6f;
+	inline constexpr float SheetMin = 0.45f;
+	inline constexpr float SheetMax = 1.8f;
+	/** The travelling band pattern's wavelength along the wind (m) and its depth (0: none). */
+	inline constexpr float SheetLengthM = 55.f;
+	inline constexpr float SheetBandDepth = 0.35f;
+
+	/** Compass bearing of sector K's centre (deg, 0 = map north +X, 90 = east +Y): the material's atan2(east, north). */
+	inline float SectorBearingDeg(int32 K) { return 360.f * float(K) / float(SectorCount); }
+
+	/** The density multiplier for a gust ratio (speed at the place / the mean wind). 1 at the mean. */
+	inline float SheetFactor(float GustRatio)
+	{
+		return FMath::Clamp(1.f + SheetGain * (GustRatio - 1.f), SheetMin, SheetMax);
+	}
+
+	/**
+	 * The eight sector factors, from a sampler giving the wind speed (m/s) at a point (map metres, +X north, +Y east), round
+	 * the camera at (CamX, CamY), against the mean wind MeanMs. A light mean (under 1 m/s) has no sheets.
+	 */
+	template <typename SpeedAtFn>
+	void SectorFactors(double CamX, double CamY, float MeanMs, SpeedAtFn&& SpeedAt, float Out[SectorCount])
+	{
+		for (int32 K = 0; K < SectorCount; ++K)
+		{
+			if (MeanMs < 1.f) { Out[K] = 1.f; continue; }
+			const double B = double(SectorBearingDeg(K)) * UE_DOUBLE_PI / 180.0;
+			const double X = CamX + SheetSampleM * FMath::Cos(B), Y = CamY + SheetSampleM * FMath::Sin(B);
+			Out[K] = SheetFactor(float(SpeedAt(X, Y)) / MeanMs);
+		}
+	}
+
+	/** The material's reading of the sectors at a bearing (deg): linear between the two nearest centres, wrapping. */
+	inline float SectorAt(const float Factors[SectorCount], float BearingDeg)
+	{
+		const float S = FMath::Fmod(FMath::Fmod(BearingDeg, 360.f) + 360.f, 360.f) / (360.f / SectorCount);
+		const int32 K0 = FMath::FloorToInt(S) % SectorCount;
+		const int32 K1 = (K0 + 1) % SectorCount;
+		const float A = S - FMath::FloorToFloat(S);
+		return FMath::Lerp(Factors[K0], Factors[K1], A);
+	}
+
+	/** Forward-scatter glint: the most it adds (times SunGlintTint) looking straight at a clear sun, its tightness, and
+	 *  the sun height (deg) over which it fades in. */
+	inline constexpr float SunGlintGain = 0.7f;
+	inline constexpr float SunGlintPower = 8.f;
+	inline constexpr float SunGlintFadeDeg = 4.f;
+	inline const FLinearColor SunGlintTint(1.f, 0.95f, 0.86f, 0.f);
+
+	/** The glint's strength (0..SunGlintGain) for the sun's visibility through the clouds (0..1) and its height (deg). */
+	inline float SunGlint(float SunVisibility, float SunElevationDeg)
+	{
+		return SunGlintGain * FMath::Clamp(SunVisibility, 0.f, 1.f) * FMath::Clamp(SunElevationDeg / SunGlintFadeDeg, 0.f, 1.f);
+	}
+
+	/** What the glint adds looking at a pixel CosToSun (cos of its angle from the sun) away, as the material does. */
+	inline float GlintAt(float Strength, float CosToSun)
+	{
+		return Strength * FMath::Pow(FMath::Clamp(CosToSun, 0.f, 1.f), SunGlintPower);
+	}
+}
