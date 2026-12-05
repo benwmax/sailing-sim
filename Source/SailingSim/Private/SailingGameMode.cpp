@@ -1005,7 +1005,8 @@ void ASailingGameMode::ApplyQualitySettings()
 					continue;
 				}
 				Var->Set(*Pair.Value, ECVF_SetByCode);
-				SAIL_LOG(Display, TEXT("Measure cvar %s: asked %s, live %s"), *Pair.Key, *Pair.Value, *Var->GetString());
+				SAIL_LOG(Display, TEXT("Measure cvar %s: asked %s, live %s%s"), *Pair.Key, *Pair.Value, *Var->GetString(),
+					Var->TestFlags(ECVF_ReadOnly) ? TEXT(" (read-only: the renderer may only read it at startup)") : TEXT(""));
 			}
 		}
 	}

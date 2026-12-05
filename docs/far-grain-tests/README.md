@@ -22,42 +22,56 @@ Test: `SailingSim.Visual.MeasureCVars`.
 
 ## Variants
 
+One launch per variant (not `FAST=1` lists: a list restores cvars at code priority and leaves some pinned for the
+next view). Values must have no spaces (`bench-mac.sh` splits `ARGS` on spaces).
+
 | Id | Args added | Tests |
 |---|---|---|
 | base | (none) | the tier as it ships |
 | tsr | `-SailingAA=4` | TSR instead of TAA |
 | slw1 | `-SailingCVars="r.Water.SingleLayer.Reflection.DownsampleFactor=1"` | full-resolution water reflections |
 | cr48 | `-SailingCVars="r.VolumetricCloud.ReflectionRaySampleMaxCount=48"` | more reflected cloud samples |
-| nolr | `-SailingCVars="r.Lumen.Reflections.Allow=0"` | no traced reflections at all: the stand-in for item 5 (far reflections faded to the sky's) |
+| nolr | `-SailingCVars="r.Lumen.Reflections.Allow=0"` | no Lumen reflections anywhere (SLW falls back to screen-space + captures): a rough hint only |
+| fade | `-SailingFarReflFade=1,400,1500` | item 5 itself, the far reflection fade (needs #896's M_WaterV4; skip until it is in the build) |
 | nofc | `-SailingNoFarCaps` | far cap sprites off (High) |
 | all | `-SailingAA=4 -SailingCVars="r.Water.SingleLayer.Reflection.DownsampleFactor=1;r.VolumetricCloud.ReflectionRaySampleMaxCount=48"` | the three settings together |
 
-`nolr` is not a candidate to ship (near reflections of the boat and shore would go): if it is clearly the calmest far
-sea, item 5 is worth building, since it does the same only past a few hundred metres.
+Check every run's log for `Measure cvar <name>: asked <v>, live <v>`. The first slw1 run must say `live 1`, not
+`no such console variable`; if it says that, stop and report (the cvar name would be wrong in the tier too).
 
 ## Views (capture mode: fixed exposure, no governor, comparable)
 
-Common: `-SailingCapture=Drone -SailingHour=15 -SailingWindFrom=180 -SailingBenchWarmup=4 -SailingScreenPct=100` (High)
-or `-SailingScreenPct=67` (Medium), and `-SailingQuality=High|Medium`.
+Packaged build of this branch, `scripts/bench-mac.sh` (PC: `bench-win.ps1` with the same game args).
 
 | View | Args |
 |---|---|
-| g35x | `-SailingWorld=Gulf -SailingWind=35 -SailingCamWorld=0,0,80,90,-7` (Bean's case: high, across the wind, a blow) |
-| g28u | `-SailingWorld=Gulf -SailingWind=28 -SailingCamWorld=0,0,80,180,-7` |
-| l28x | `-SailingWind=28 -SailingCamWorld=0,0,30,90,-7` (the lake) |
+| g35x | `-SailingWorld=Gulf -SailingWind=35 -SailingCapture=Drone -SailingCamWorld=0,0,80,90,-7` (Bean's case: high, across the wind, a blow) |
+| g28u | `-SailingWorld=Gulf -SailingWind=28 -SailingCapture=Drone -SailingCamWorld=0,0,80,180,-7` |
+| l28x | `-SailingWind=28 -SailingCapture=Drone -SailingCamWorld=0,0,30,90,-7` (the lake) |
 | g20h | `-SailingWorld=Gulf -SailingWind=20 -SailingCapture=HelmEye` (the player's eye; nothing should change near the boat) |
 
-For each view: one still and a 3 s clip (30 fps fixed step, the same recording mode as #888's `clip-gulf-35kn-80m-across`),
-since the grain is mostly frame-to-frame crawl that a still can't show.
+Common to all: `-SailingHour=15 -SailingWindFrom=180 -SailingQuality=High -SailingScreenPct=100` (Medium:
+`-SailingQuality=Medium -SailingScreenPct=67`).
 
-Matrix: High, all 4 views x all 7 variants (28 runs); Medium, g35x x base, tsr, slw1, cr48 (4 runs).
+Still (example, g35x tsr High):
 
-Cost: the gate's storm view on High and Medium with base, tsr, slw1, cr48 and all (`ONLY=storm BENCH_EXTRA="<args>"
-scripts/bench-visual.sh`), GPU slices from bench.json (water, post, clouds_fog). The budget: High's storm view keeps 45 fps
-(it sits at about 47).
+    SHOT=g35x-tsr-High ARGS="-SailingWorld=Gulf -SailingWind=35 -SailingCapture=Drone -SailingCamWorld=0,0,80,90,-7 -SailingHour=15 -SailingWindFrom=180 -SailingQuality=High -SailingScreenPct=100 -SailingBenchWarmup=4 -SailingAA=4" scripts/bench-mac.sh 2
 
-Governor: one 60 s normal (not capture) run of g35x on High with `-SailingBench=60`, and the log's
-`Resolution governor:` lines, to see whether play drops to 82% where the grain shows.
+Clip, 3 s at a 30 fps fixed step, same args plus the film clock (frames land in `Saved/Bench/rec/`; keep them as an mp4):
+
+    SHOT=g35x-tsr-High-clip RECORD=3 RECORD_INTERVAL=0.0333333 ARGS="<same> -benchmark -fps=30" scripts/bench-mac.sh 6
+
+Matrix: High, all 4 views x every variant (fade once #896 is in); Medium, g35x x base, tsr, slw1, cr48. PC: the
+High matrix, plus Ultra base and tsr on g35x.
+
+Cost: the gate's storm view on High and Medium for base, tsr, slw1, cr48 and all, `PIN_HIGH=1 ONLY=storm
+BENCH_EXTRA="<args>" scripts/bench-visual.sh`, GPU slices from bench.json (water, post, clouds_fog). The budget: High's
+storm view keeps 45 fps (it sits at about 47).
+
+Governor: one 60 s run in normal play, not capture mode, so the governor is live: `ARGS="-SailingWorld=Gulf
+-SailingWind=35 -SailingHour=15 -SailingWindFrom=180 -SailingQuality=High -SailingCamPitch=-10 -SailingCamDist=40"
+scripts/bench-mac.sh 60` (no `-SailingCapture`, no `-SailingScreenPct`; the chase camera, so not g35x's framing),
+then the log's `Resolution governor:` lines. That shows whether play drops to 82% in a blow.
 
 ## Judging
 

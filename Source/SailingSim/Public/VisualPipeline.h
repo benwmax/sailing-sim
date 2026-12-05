@@ -38,7 +38,9 @@ SAILINGSIM_API TArray<FQualityCVar> QualityCVars(ESailingQuality Quality);
 /** Measuring (docs/far-grain-tests/): -SailingCVars="<name>=<value>;<name>=<value>" sets any console variables after the
  *  tier's, for A/B stills of tier settings that have no switch of their own (the water's reflection resolution, the
  *  clouds' reflection samples). Pairs split on ';', name and value trimmed; a pair without '=' or with an empty side is
- *  dropped. Never for players: use the tier's own settings. */
+ *  dropped. The first -SailingCVars on the line wins. Some cvars are rewritten later and won't hold: the cloud view and
+ *  shadow sample caps and DistanceToSampleMaxCount (ASailingEnvironment, per weather), r.Lumen.DiffuseIndirect.Allow,
+ *  r.ScreenPercentage (High's governor outside the capture mode: use -SailingScreenPct). Never for players. */
 SAILINGSIM_API TArray<TPair<FString, FString>> ParseMeasureCVars(const FString& Arg);
 
 /** The volumetric clouds' view-ray sample scale per tier (UVolumetricCloudComponent::ViewSampleCountScale): Ultra 3,
