@@ -8,7 +8,7 @@ all three.
 ## How it works
 
 - `FFoamMemory` (`Source/SailingPhysics/Public/FoamMemory.h`, plain C++) is a square map of 1 m cells around the camera:
-  256 on Medium, 384 on High, 512 on Ultra (none on Low or with `-SailingClassicWater`, which draws M_Water). Two channels: foam (R) and
+  256 on Medium and High (High was 384 until the storm view's budget, Dec 5: `-SailingFoamMemoryCells=384` brings it back for measuring), 512 on Ultra (none on Low or with `-SailingClassicWater`, which draws M_Water). Two channels: foam (R) and
   freshness (G). B is reserved for the far wake lanes (cloud list item 10); A is spare.
 - It steps at 10 Hz on a worker (rows through `ParallelFor`, background priority), fed by the same cap fold the shader
   uses: the chop's `JCap` x the long trains' Jacobian, folded with `FoldScale` against the solved threshold
@@ -33,6 +33,7 @@ all three.
 - `-SailingNoFoamMemory`: the layer off (map rect width 0, state reset).
 - `-SailingClassicGaleStreaks`: the old O2 gale streak density (0.35..0.85 over 30..40 kn), no whitening from memory.
 - `-SailingNoBubbleGlow`: no turquoise on fresh foam. The glow is part of the layer, so `-SailingNoFoamMemory` removes it too.
+- `-SailingFoamMemoryCells=<64..1024>` (measuring): the grid's cells a side, rounded to 8.
 - `-SailingFoamMemoryHz=<2..20>` (measuring): the step rate, 10 by default. Offline, 4 Hz gives the same cover and the
   same streaks as 10 Hz (project files `water/foam-memory/step-rate-10hz-top-4hz-bottom.png`) for 40% of the worker time;
   the Mac compares worker time, hitches over 33 ms and the look in the game before the default changes.

@@ -3355,7 +3355,17 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 		}
 	}
 	static SailingArgs::FCachedFlag NoFoamMemoryArg(TEXT("SailingNoFoamMemory"));
-	const int32 Cells = FoamMemoryCells(NoFoamMemoryArg.Get() || !bV4, Tier, USailingSettings::Get()->Quality == ESailingQuality::Ultra);
+	int32 Cells = FoamMemoryCells(NoFoamMemoryArg.Get() || !bV4, Tier, USailingSettings::Get()->Quality == ESailingQuality::Ultra);
+	// -SailingFoamMemoryCells=<64..1024> (measuring: High's 384 against its default 256), whole lattice blocks of 8.
+	static SailingArgs::FOnce CellsParsed;
+	static int32 CellsArg = 0;
+	if (CellsParsed.Take())
+	{
+		CellsArg = 0;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingFoamMemoryCells="), CellsArg);
+		if (CellsArg > 0) CellsArg = FMath::Clamp(CellsArg / 8 * 8, 64, 1024);
+	}
+	if (Cells > 0 && CellsArg > 0) Cells = CellsArg;
 	if (Cells <= 0)
 	{
 		if (WaterMaterial) WaterMaterial->SetVectorParameterValue(TEXT("FoamMemoryRect"), FLinearColor(0.f, 0.f, 256.f, 0.f));
