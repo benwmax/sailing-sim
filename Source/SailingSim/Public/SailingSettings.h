@@ -228,6 +228,12 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Accessibility")
 	int32 TextScale = 100;
 
+	/** Lightning comfort (docs/lightning-comfort/, LightningComfort.h): lightning lights the scene at a third of its
+	 *  brightness, fades in and out slowly and at most once a second, for players sensitive to flashing light. Off by
+	 *  default (the flash is already one pulse, three a second at most). -SailingReduceFlashes=0|1 overrides. */
+	UPROPERTY(config, EditAnywhere, Category = "Accessibility")
+	bool bReduceFlashes = false;
+
 	/** Boat speed and wind: 0 knots, 1 mph, 2 km/h. */
 	UPROPERTY(config, EditAnywhere, Category = "Gameplay")
 	int32 SpeedUnits = 0;
@@ -309,6 +315,10 @@ public:
 	bool IsShowCrew() const;
 	/** -SailingShowCrew=0|1, or -1 when the command line doesn't say. */
 	static int32 ShowCrewArg();
+	/** Lightning flashes are reduced: -SailingReduceFlashes=0|1 decides, otherwise bReduceFlashes. */
+	bool IsReduceFlashes() const;
+	/** -SailingReduceFlashes=0|1, or -1 when the command line doesn't say. */
+	static int32 ReduceFlashesArg();
 	/** The run is in Free Sail mode: -SailingFreeSail=0|1 decides, then the running session's mode (RunFreeSail), otherwise
 	 *  bFreeSail (docs/free-sail). */
 	bool IsFreeSail() const;

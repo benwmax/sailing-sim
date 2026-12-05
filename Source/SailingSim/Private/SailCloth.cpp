@@ -439,11 +439,14 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 		}
 	}
 
-	// A cloth that has run away from its target (a bad frame's strips, a non-finite vertex) starts again from it.
+	// A cloth that has run away from its target (a bad frame's strips, a non-finite vertex) starts again from it. On the
+	// water (capsize water) only a non-finite vertex counts: cloth floating on the surface can lie far from a target that
+	// goes under it.
+	const bool bWater = Drive.bSimulate && bool(Drive.WaterDepthCm);
 	bool bRunaway = Pos.Num() != Target.Num();
 	for (int32 I = 0; I < Pos.Num() && !bRunaway; ++I)
 	{
-		bRunaway = !Pos[I].ContainsNaN() ? FVector::DistSquared(Pos[I], Target[I]) > FMath::Square(kRunawayCm) : true;
+		bRunaway = !Pos[I].ContainsNaN() ? !bWater && FVector::DistSquared(Pos[I], Target[I]) > FMath::Square(kRunawayCm) : true;
 	}
 	if (!Drive.bSimulate || !bStarted || bRunaway)
 	{
@@ -454,6 +457,16 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 		Prev = Pos;
 		if (!Drive.bSimulate) return;
 	}
+
+	// Capsize water: the surface over each vertex, once a frame (along the world's up in this frame; the substeps move the
+	// cloth a few centimetres, over which the sea's surface is flat enough).
+	const FVector Up = Drive.UpBody.GetSafeNormal();
+	if (bWater)
+	{
+		Surface.SetNumUninitialized(Pos.Num());
+		for (int32 I = 0; I < Pos.Num(); ++I) Surface[I] = Drive.WaterDepthCm(Pos[I]) + float(FVector::DotProduct(Pos[I], Up));
+	}
+	auto DepthAt = [&](int32 I) { return Surface[I] - float(FVector::DotProduct(Pos[I], Up)); };
 
 	// Position-based cloth at a fixed 60 Hz (up to three substeps a frame).
 	const float H = 1.f / 60.f;
@@ -486,11 +499,13 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 					continue;
 				}
 				const float U = float(C) / (Cols - 1);
-				const FVector Velocity = (Pos[I] - Prev[I]) * 0.94f;
+				// Capsize water: cloth at or under the surface is held by the water (slow, loosely shaped, no flogging).
+				const bool bWet = bWater && DepthAt(I) > -5.f;
+				const FVector Velocity = (Pos[I] - Prev[I]) * (bWet ? 0.6f : 0.94f);
 				Prev[I] = Pos[I];
-				FVector Next = Pos[I] + Velocity + (Target[I] - Pos[I]) * Stiff;
+				FVector Next = Pos[I] + Velocity + (Target[I] - Pos[I]) * (bWet ? 0.1f * Stiff : Stiff);
 				// Flogging: a wave running aft along a slack panel at 3-5 Hz, stronger in more wind.
-				const float Slack = (1.f - Load) * Width * (1.f - HeadHold);
+				const float Slack = bWet ? 0.f : (1.f - Load) * Width * (1.f - HeadHold);
 				const float Wind = FMath::Clamp(Drive.ApparentWindKnots / 15.f, 0.2f, 1.6f);
 				Next += Normals[I] * (Slack * Wind * 1.4f * FMath::Sin(2.f * PI * 4.f * T - U * 9.f + R * 0.25f) * FMath::Sqrt(U + 0.05f));
 				// A slack spinnaker sags as it collapses.
@@ -504,6 +519,39 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 		// sailcloth does.
 		for (int32 Pass = 0; Pass < 3; ++Pass)
 		{
+			// Capsize water: cloth that reached the water lies on it, losing its downward speed into the water. Each pass
+			// before the panels, so the panels have the last word: from a luff (on its spar) that is under, the cloth comes
+			// up to the surface over a few panels instead of stretching. Not the luff, the main's foot (on the boom) or the
+			// corners the sheets hold (the rig lines end at them).
+			if (bWater)
+			{
+				for (int32 R = 0; R < Rows; ++R)
+				{
+					for (int32 C = 1; C < Cols; ++C)
+					{
+						if (Kind == ESailKind::Main && R == 0) continue;
+						if (R == 0 && C == Cols - 1 && Kind != ESailKind::Main) continue;
+						const int32 I = Index(R, C);
+						const float D = DepthAt(I);
+						if (D <= kFloatCm || D > kFloatReachCm) continue;
+						// Cloth held by the rig can't float: the water lifts it fully only kFloatFreeCm (in the sail's own
+						// shape) from the luff and the sheeted clew, so the head of a jib on a forestay that is under stays
+						// under with it, as does the cloth at a clew the sheet holds down.
+						float FreeShare = FMath::Clamp(float(FVector::Dist(Target[I], Target[Index(R, 0)])) / kFloatFreeCm, 0.f, 1.f);
+						if (Kind != ESailKind::Main)
+						{
+							FreeShare = FMath::Min(FreeShare, FMath::Clamp(float(FVector::Dist(Target[I], Target[Index(0, Cols - 1)])) / kFloatFreeCm, 0.f, 1.f));
+						}
+						const FVector Lift = Up * ((D - kFloatCm) * FreeShare);
+						// (Prev moves with it: the lift is the water's push, not a speed the cloth carries on with.)
+						Pos[I] += Lift;
+						Prev[I] += Lift;
+						FVector V = Pos[I] - Prev[I];
+						V -= Up * FMath::Min(float(FVector::DotProduct(V, Up)), 0.f);
+						Prev[I] = Pos[I] - V;
+					}
+				}
+			}
 			auto Edge = [&](int32 A, int32 B, float K)
 			{
 				const float Rest = FVector::Dist(Target[A], Target[B]);

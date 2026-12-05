@@ -64,6 +64,8 @@ struct SAILINGSIM_API FSailSave
 		bool bVSync = false;
 		int32 HudScale = 100;
 		int32 TextScale = 100;
+		// Lightning comfort (docs/lightning-comfort/): "reduceFlashes" under "display" (an older file has none and reads it off).
+		bool bReduceFlashes = false;
 		FString SpeedUnits = TEXT("kn");     // kn, mph, kmh
 		FString DepthUnits = TEXT("ft");     // ft, m, fathoms
 		bool bHeadingsTrue = false;

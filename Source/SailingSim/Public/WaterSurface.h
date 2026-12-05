@@ -6,6 +6,9 @@
 #include "WakeGrid.h"
 #include "WaveDetail.h"
 #include "HullClip.h"
+#include "CapsizeWater.h"
+#include "BowCrash.h"
+#include "ShoreWash.h"
 #include "WaterSurface.generated.h"
 
 struct FLakeData;
@@ -78,7 +81,36 @@ public:
 	 *  turned kRowTurnDegrees from B. Returns true when it started one. */
 	static bool StepRowFrames(FVector2D& A, FVector2D& B, double& FadeStart, const FVector2D& Dir, double Now);
 	static constexpr double kRowFadeSeconds = 45.0;
+	/** docs/far-grain/ (Bean, Dec 4: distant grain from a high camera, worst in a blow): M_WaterV4's FarCaps vector. x 1 =
+	 *  the far caps' fixes on (0 with -SailingClassicFarCaps), y the sea's peak wavelength (m) and z its group speed (m/s),
+	 *  from its mean period (the caps' groups), w a real cap's size against 20 kn on the lake (the flecks melt into plain
+	 *  cover once a cell is bigger than 12-32 m times it). */
+	static FLinearColor FarCapsParams(bool bClassic, double MeanPeriodS, double WindMs, float StormStrength, float WhitecapScale);
 	static constexpr double kRowTurnDegrees = 3.0;
+	/** docs/small-wave-stutter/ (Bean, Dec 2: the water stutters every 1.5-2 s, the boat and clouds don't): the short
+	 *  waves (FWaveDetail) are evaluated at 30 Hz and blended, on a worker, for the instant the next frame draws them
+	 *  (Ahead). The frame pair has to advance when Ahead passes the newer frame, not when the clock does, or the blend
+	 *  clamps at the newer frame and the chop holds, then jumps (under half speed on ~30% of the PC's frames). */
+	static constexpr double kDetailStepSeconds = 1.0 / 30.0;
+	/** The render clock's step, smoothed (the next frame's length is predicted from it): a frame that repeats the
+	 *  clock (photo mode holds the world) leaves it as it is, so the chop doesn't creep back while held. */
+	struct FDetailClock
+	{
+		double LastRender = -1.0;   // the render time at the last call
+		double StepSmooth = -1.0;   // < 0 until the clock has stepped once
+	};
+	/** The instant this frame's blend is drawn at: RenderNow plus the smoothed step (FallbackDt until it has one),
+	 *  clamped to one detail step. Advances the clock state. */
+	static double DetailAhead(FDetailClock& Clock, double RenderNow, double FallbackDt);
+	/** Whether the frame pair (frames at PrevTime and NextTime) must be evaluated again on the game thread: none yet,
+	 *  the clock went back past the older frame, or jumped well past the newer one (a long hitch, a skip in time). */
+	static bool DetailNeedsRestart(bool bHaveFrames, double PrevTime, double NextTime, double Ahead);
+	/** After a restart, the older frame's time: the step boundary at or before Ahead. */
+	static double DetailRestartBase(double Ahead) { return FMath::FloorToDouble(Ahead / kDetailStepSeconds) * kDetailStepSeconds; }
+	/** The pair advances (when the next frame is ready) while Ahead has reached the newer frame. */
+	static bool DetailAdvanceDue(double NextTime, double Ahead) { return Ahead >= NextTime; }
+	/** The blend weight toward the newer frame for Ahead (clamped: 1 only while the next frame is late). */
+	static float DetailBlendWeight(double PrevTime, double Ahead) { return float(FMath::Clamp((Ahead - PrevTime) / kDetailStepSeconds, 0.0, 1.0)); }
 	/** docs/far-cap-sprites/ (far-caps option B): the far caps' sprites, High and Ultra. A tile's cover (Monahan's for the
 	 *  local wind, times the water body's share and the light-air onset), and how many sprite slots of a cap's area it
 	 *  takes, each live with what probability per 4 s life (mean life 0.7937 of it), so the caps' area is the cover. */
@@ -109,6 +141,8 @@ public:
 	/** The whitecap scale in a blow: Base (WhitecapScaleFor) raised toward kStormWhitecapScale by the storm water strength. */
 	static float StormWhitecapScale(float Base, float Storm);
 	static constexpr float kStormWhitecapScale = 0.8f;
+	/** Sun glow (docs/sun-glow/): M_WaterV4's SunGlow.x, 0 with -SailingClassicSunGlow, else -SailingSunGlow's scale (1) held to 0..10. */
+	static float SunGlowStrength(bool bClassic, float Scale);
 	/** The significant height of the LongComponents trains alone at a point (sea map ratios included): M_WaterV4's StormWater.y. */
 	static double LongSignificantHeightAt(const Sailing::FWaveField& Field, double X, double Y);
 	/** Storm water step 6 (docs/storm-water/gale-streaks/): what a gale tears off the caps, by the sea's mean wind. Gale
@@ -198,6 +232,14 @@ public:
 	static void BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
 		TArray<float>& OutDepth);
 	static constexpr float ShoreReachM = 3.25f;
+	/** docs/shore-wash/: the shore map as uploaded, four floats a cell: the depth (as BuildShoreDepth), the seconds a
+	 *  wave takes from there to the waterline, and the unit direction it travels (north, east), from
+	 *  Sailing::FShoreTravel. M_WaterV4 reads the depth from the first channel as before. */
+	static void BuildShoreField(const TArray<float>& Depth, int32 Res, float CellM, TArray<float>& OutPixels);
+	/** Waves at the shore (docs/shore-wash/): what the water and the banks' materials read (M_WaterV4's ShoreWash and
+	 *  MPC_World.ShoreWash, set by ASailingEnvironment): the wave clock in cycles, the period (s), the wave height (m)
+	 *  and on (0 on Low, with -SailingClassicWater and with -SailingClassicShore: the shore is then drawn as before). */
+	FLinearColor GetShoreWash() const { return ShoreWashNow; }
 	/** Game-thread time spent on the water each frame (the FFT blend and upload, the wake grid), summed: bench.json. */
 	static double WaterCpuSeconds;
 	/** W2: game-thread time spent on the two-level wind map (bench.json windmap_cpu_ms). */
@@ -221,6 +263,18 @@ public:
 	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
 	 *  (M_BowWave's Breaking 0) doesn't break. */
 	static bool BowWave3On();
+	/** The bow crash kit's switch (docs/bow-crash/): sailing.BowCrash (default on, GBowCrash in BowCrashVisuals.cpp, the one
+	 *  line to turn it off for a release), off with -SailingClassicBowCrash. On, every hull has a contact strip: slams and
+	 *  slaps throw spray as wings along the flare, mark the wake grid (a ring and foam), jump the bow's curl, and every hull
+	 *  in the water gets the curl and the peel. Off, the one-point slam on the first hull as before. */
+	static bool BowCrashOn();
+	/** This boat's contact strip (BowCrashVisuals.cpp), or null when the kit is off or she is out of reach. */
+	const Sailing::FBowCrash* BowCrashFor(const AActor* Boat) const;
+	/** Capsize water's switch (docs/capsize-water/): the console's sailing.CapsizeWater (default on, GCapsizeWater in
+	 *  CapsizeWaterVisuals.cpp, the one line to turn it off for a release), off with -SailingClassicCapsizeWater. Off, a
+	 *  capsized boat makes no splash, rings, foam or streams of her own and the wake grid presses her hull by the heel
+	 *  formula, as before. */
+	static bool CapsizeWaterOn();
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	float FarPlaneSizeMeters = 40000.f;
@@ -310,7 +364,20 @@ private:
 	double FoamStepAt = -1.0;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> RippleBMap;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> CapillaryBMap; // docs/near-water/: the 2-10 cm wavelets near the camera
-	UPROPERTY(Transient) TObjectPtr<UTexture2D> WakeGridMap;
+	/** docs/wake-blend/: the wake grid's last three finished steps (a ring, FWakeBlendClock picks the slots); the water
+	 *  blends two of them (WakeGridPrev, WakeGrid, WakeBlend), each read through its own rect (the grid re-centres in
+	 *  whole cells between steps). */
+	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> WakeGridMaps;
+	FLinearColor WakeSlotRect[FWakeBlendClock::kSlots];
+	FWakeBlendClock WakeClock;
+	int32 WakeBoundOlder = -1, WakeBoundNewer = -1;   // the slots bound to WakeGridPrev and WakeGrid (-1: bind again)
+	/** Each slot's step as uploaded (its heights for DrawnWakeHeightAt: the bow curl meets the blend the water draws). */
+	struct FWakeSlotFrame { TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> Pixels; FVector2D Origin = FVector2D::ZeroVector; float Cell = 0.f; int32 N = 0; };
+	FWakeSlotFrame WakeSlotFrames[FWakeBlendClock::kSlots];
+	FWakeBlendClock::FPick WakeDrawn = { -1, -1, 1.f };   // the pair and blend drawn this frame
+	/** Picks this frame's pair of wake steps on the render clock (Dt: this frame's sim time) and sets the water's
+	 *  WakeGridPrev, WakeGrid, their rects and WakeBlend. -SailingClassicWakeBlend: the newest alone, as before. */
+	void ApplyWakeBlend(float Dt);
 	/** W3: the sea map's atlas (SeaState.h): seven tiles of RGBA half floats, re-uploaded when the field gets a new map. */
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SeaAtlas;
 	uint32 UploadedSeaGeneration = 0;
@@ -343,6 +410,7 @@ private:
 	TSharedPtr<Sailing::FWaveDetail, ESPMode::ThreadSafe> Detail;
 	Sailing::FWaveDetailParams DetailConfigured;
 	FDetailFramePtr FramePrev, FrameNext;
+	FDetailClock DetailClock;   // docs/small-wave-stutter/: the instant the blend aims at
 	TFuture<FDetailFramePtr> PendingFrame;
 	bool bFramePending = false;
 	// The storm hitches (docs/storm-hitches/): a new sea's FWaveDetail is configured and its first two frames evaluated on a
@@ -405,7 +473,7 @@ private:
 	TFuture<FDetailUploadPtr> PendingUpload;
 	bool bUploadPending = false;
 	FWakeGrid Wake;  // stepped on a worker: touched by the game thread only while no step is pending
-	struct FWakeFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; int32 N = 0; float Cell = 0.f; };
+	struct FWakeFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; int32 N = 0; float Cell = 0.f; int64 Steps = 0; };
 	TFuture<FWakeFrame> PendingWake;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> ShoreMap;
 	// The player's hulls for M_WaterV4's clip (UpdateHullClip), rebuilt when her boat or canoe depth changes.
@@ -441,12 +509,28 @@ private:
 		float Age = 0.f, Life = 1.f, Size = 0.03f;
 		uint8 Kind = 0;
 		float Seed = 0.f;
+		uint8 bCapsize = 0; // capsize water's: counted against its share of the pool, and a drop leaves a fleck of foam where it lands
+		uint8 bBowCrash = 0; // the bow crash kit's: counted against its share of the pool (kBowCrashPoolShare)
 	};
 	TArray<FDroplet> Droplets;
 	TMap<TWeakObjectPtr<AActor>, FVector> LastBow;
+	// Capsize water (docs/capsize-water/): each boat's contacts with the water (CapsizeWaterVisuals.cpp), and the blows and
+	// marks on the surface they make, handed to the wake grid's next step (UpdateWakeGrid).
+	TMap<TWeakObjectPtr<AActor>, Sailing::FCapsizeWater> CapsizeContacts;
+	TArray<FWakeGrid::FKick> PendingKicks;
+	bool bClipOffOver = false; // the player's boat is far over: no hull clip (UpdateHullClip)
+	void UpdateCapsizeWater(float DeltaSeconds);
+	// The bow crash kit (docs/bow-crash/, BowCrashVisuals.cpp): each boat's contact strip, updated before the wake grid's step
+	// (its blows go into it); UpdateSpray throws the wings from this frame's contacts.
+	TMap<TWeakObjectPtr<AActor>, Sailing::FBowCrash> BowCrashStrips;
+	// -SailingDebugBowCrash: the player's boat's contacts and the bow spray thrown, logged once a second.
+	struct FBowCrashStats { int32 Entries = 0; int32 Slaps = 0; int32 Emitted = 0; int32 Refused = 0; float MaxClosing = 0.f; float Seconds = 0.f; };
+	FBowCrashStats BowCrashStats;
+	void UpdateBowCrash(float DeltaSeconds);
+	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;
-	struct FShoreFrame { TArray<float> Depth; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; };
+	struct FShoreFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; }; // four floats a cell (BuildShoreField)
 	TFuture<FShoreFrame> PendingShore;
 	bool bShorePending = false;
 	bool bShoreValid = false;
@@ -501,6 +585,10 @@ private:
 	bool bRowFramesSet = false;
 	double RowFadeStart = -1e9;
 	double RowDrift = 0.0, LastRowRender = -1.0;
+	/** The shore's wave clock (FShoreWashDrive: stepped on the render clock in UpdateMaterial, from the sea at the boat). */
+	Sailing::FShoreWashDrive ShoreDrive;
+	double LastShoreRender = -1.0;
+	FLinearColor ShoreWashNow = FLinearColor(0.f, 2.f, 0.f, 0.f);
 	float RowFadeAt(double Now) const;
 	void UpdateWindLevel(FWindLevel& Level, bool bNear, double T);
 	/** W2: the trees read the far wind map: their materials (M_Tree*) on the terrain's instanced components are swapped

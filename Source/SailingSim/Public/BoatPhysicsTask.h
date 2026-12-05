@@ -59,6 +59,8 @@ struct SAILINGSIM_API FBoatStepJob
 	bool bSimple = false;              // the simple layout: the crew handles traveler and sail shape
 	const Sailing::FEasyAssists* Easy = nullptr; // Easy mode: its helm steps the boat on a copy of the controls
 	Sailing::FEasyHelm* EasyHelm = nullptr;
+	/** docs/demo-irons/: the demo autopilot's crew out of irons, on a copy of the controls when Easy mode is off. */
+	Sailing::FDemoIrons* DemoIrons = nullptr;
 	/** Prologue step 2: at a crew station the merge steps the controls (the crew's and the player's hands) instead. */
 	Sailing::FStationControls* Stations = nullptr;
 	Sailing::FStationInput StationInput;

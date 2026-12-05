@@ -14,7 +14,12 @@
 Run with scripts/make-content.sh.
 """
 import os
+import sys
 import unreal
+
+# Waves at the shore (docs/shore-wash/): the HLSL M_WaterV4 shares with the banks' materials (M_Ground, M_ShoreEdge).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Tools", "envloop", "shore-wash"))
+import shore_wash  # noqa: E402
 
 NUM_WAVES = 48
 MEL = unreal.MaterialEditingLibrary
@@ -3593,6 +3598,56 @@ def long_wave_terms():
     return "\n".join(lines)
 
 
+NUM_SHIP_WAKES = 4  # FKelvinWake::MaxSources
+
+
+def ship_wake_terms():
+    """docs/ship-wake/ (vessel water Build 3): the passing power vessels' Kelvin wakes, the same closed form the boats
+    float on (FKelvinWake::Add in KelvinWake.cpp: keep them in step). ShipWakeA<i> is her position now (map m, AWaterSurface
+    carries it on to WaveTime) and heading (cos, sin); ShipWakeB<i> her speed (m/s), length (m) and amplitude (m; 0 = no
+    source). Only the drawn copy fades waves shorter than four vertex spacings (the mesh can't carry them). Adds to the
+    height h and the long slopes lsx, lsy (the pixels' normals)."""
+    def wave(t, w):
+        return (f"{{ float c = rsqrt(1.0 + {t} * {t}); float s = {t} * c; float k = 9.80665 / max(kV * kV * c * c, 1e-4); "
+                f"float lam = 6.2831853 / k; float mn = max(0.03 * kL, 0.4); float r = lam / (1.5 * kL); "
+                f"float a = {w} * smoothstep(mn, 2.0 * mn, lam) / (1.0 + r * r * r * r) * smoothstep(2.0 * spacing, 4.0 * spacing, lam); "
+                f"float sp, cp; sincos(k * (kxa * c + abs(kya) * s), sp, cp); "
+                f"kH += a * cp; kGx -= a * sp * k * c; kGy -= a * sp * k * s * kSy; }}")
+    blocks = []
+    for i in range(NUM_SHIP_WAKES):
+        a, b = f"ShipWakeA{i}", f"ShipWakeB{i}"
+        blocks.append(f"""[branch] if ({b}.z > 0.0 && {b}.x >= 0.3)
+{{
+    float kV = {b}.x, kL = max({b}.y, 1.0);
+    float kdx = p.x - {a}.x, kdy = p.y - {a}.y;
+    float kxa = kdx * {a}.z + kdy * {a}.w;      // along her heading (negative astern)
+    float kya = -kdx * {a}.w + kdy * {a}.z;     // to starboard
+    float kR = sqrt(kxa * kxa + kya * kya);
+    [branch] if (kxa < 0.0 && kR < 1500.0)
+    {{
+        float kFade = smoothstep(0.25 * kL, kL, kR) * (1.0 - smoothstep(1000.0, 1500.0, kR));
+        float kTh = atan2(abs(kya), -kxa);
+        float kOv = max(kTh - 0.339836909, 0.0) / 0.0174532925;
+        float kBase = {b}.z * kFade * exp(-kOv * kOv);
+        float kTan = min(tan(min(kTh, 0.339836909)), 0.9999 * 0.353553391);
+        float kRr = max(kR, kL);
+        float kDisc = sqrt(max(1.0 - 8.0 * kTan * kTan, 0.0));
+        float kTt = (1.0 - kDisc) / (4.0 * max(kTan, 1e-6));
+        float kTd = (1.0 + kDisc) / (4.0 * max(kTan, 1e-6));
+        float kWt = 0.35 * (1.0 - smoothstep(0.7, 1.0, min(kTh / 0.339836909, 1.0))) * sqrt(kL / kRr);
+        float kWd = kTan < 1e-6 ? 0.0 : pow(kL / kRr, 1.0 / 3.0);
+        float kSy = kya < 0.0 ? -1.0 : 1.0;
+        float kH = 0.0, kGx = 0.0, kGy = 0.0;
+        {wave("kTt", "kWt")}
+        {wave("kTd", "kWd")}
+        h += kBase * kH;
+        lsx += kBase * (kGx * {a}.z - kGy * {a}.w);
+        lsy += kBase * (kGx * {a}.w + kGy * {a}.z);
+    }}
+}}""")
+    return "// docs/ship-wake/: passing power vessels' Kelvin wakes (FKelvinWake), after the long waves' distance fade.\n" + "\n".join(blocks)
+
+
 V4_WPO = """
 // The vertex: the long waves (their height and choppy displacement; and their slopes and fold, which the pixels get
 // interpolated: at 3.6 m and longer the mesh carries them, each train fading before the mesh spacing would alias it).
@@ -3609,6 +3664,7 @@ h *= fade; d *= fade;
 lsx *= fade; lsy *= fade;
 LongH = h;   // docs/blow-sea/: the long waves' own height (no chop, wake or ocean), for the storm water look's crests
 ljxx = lerp(1.0, ljxx, fade); ljyy = lerp(1.0, ljyy, fade); ljxy *= fade;
+""" + ship_wake_terms() + """
 // The short waves (FFT of the same spectrum, FWaveDetail), near the camera.
 float df = saturate(1.0 - dist / DetailP.z);
 [branch] if (df > 0.0)
@@ -3626,9 +3682,17 @@ float df = saturate(1.0 - dist / DetailP.z);
         d += float2(DetailQ.y * dd.g - DetailQ.z * dd.b, DetailQ.z * dd.g + DetailQ.y * dd.b) * df * SShort;
     }
 }
-// The water the boats push around (FWakeGrid).
+// The water the boats push around (FWakeGrid). docs/wake-blend/: two of its 30 Hz steps blended on the render clock
+// (WakeBlend toward the newer, WakeGrid), each through its own rect (the grid re-centres in whole cells between steps).
 float2 wg = (p.xy - WakeGridRect.xy) / WakeGridRect.z;
-[branch] if (all(wg > 0.0) && all(wg < 1.0)) h += WakeGrid.SampleLevel(WakeGridSampler, float2(wg.y, wg.x), 0).r;
+float wkN = 0.0, wkP = 0.0;
+[branch] if (all(wg > 0.0) && all(wg < 1.0)) wkN = WakeGrid.SampleLevel(WakeGridSampler, float2(wg.y, wg.x), 0).r;
+[branch] if (WakeBlend < 0.999)
+{
+    float2 wgp = (p.xy - WakeGridRectPrev.xy) / WakeGridRectPrev.z;
+    [branch] if (all(wgp > 0.0) && all(wgp < 1.0)) wkP = WakeGridPrev.SampleLevel(WakeGridPrevSampler, float2(wgp.y, wgp.x), 0).r;
+}
+h += WakeBlend < 0.999 ? lerp(wkP, wkN, WakeBlend) : wkN;
 float ho = 0.0;
 float om = 0.0;
 [branch] if (OceanP.z > 0.0)
@@ -3648,13 +3712,14 @@ float om = 0.0;
 LongN = float4(lsx, lsy, ljxx * ljyy - ljxy * ljxy, 0.0);
 // The shore: waves grow a little as they feel the bottom (shoaling) and die on the beach.
 float2 su = (p.xy - ShoreRect.xy) / ShoreRect.z;
+float swRise = 0.0;
 [branch] if (ShoreRect.w > 0.0 && all(su > 0.0) && all(su < 1.0))
 {
     float sd = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0).r;
     float k = saturate(sd / 0.6) * (1.0 + 0.25 * saturate(1.0 - sd / 2.0));
     h *= k; d *= k; ho *= k;
     LongH *= k;
-}
+""" + shore_wash.WATER_VERTEX + """}
 // Inside the player's hulls: the drawn sea must not show in her cockpit, cabin or hulls. Where the water surface is
 // inside a hull, above its bottom (FHullClipMap: every hull's FHullShape::BottomZ, sheer and deck edge on one grid in
 // the boat frame, A origin and B/C/D her axes in the world, HullClipRect its corner and size), it drops just below that
@@ -3690,8 +3755,8 @@ float2 hr0 = p.xy - HullClipA.xy;
     hin = lerp(hin, oin, HullClipH.z);
 }
 // The water's height for the pixels (the boats' white water: V4_SHADE's hullFoam).
-LongN.w = h + ho;
-return float3(d.x * 100.0, d.y * 100.0, (h + ho - hin) * 100.0);
+LongN.w = h + ho + swRise;
+return float3(d.x * 100.0, d.y * 100.0, (h + ho + swRise - hin) * 100.0);
 """
 
 # T_FoamLace's channel means (Tools/water/make_foam_texture.py prints them; each matches the sine pattern it replaced).
@@ -3745,8 +3810,11 @@ float calm = saturate(0.25 + 0.75 * gustRatio);
 calm *= 1.0 - 0.5 * Rain;
 // The shore: depth from the shore map (deep where it doesn't reach).
 float2 su = (p.xy - ShoreRect.xy) / ShoreRect.z;
-float sd = 100.0;
-[branch] if (ShoreRect.w > 0.0 && all(su > 0.0) && all(su < 1.0)) sd = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0).r;
+// (The shore map: R depth, G seconds a wave takes from here to the waterline, B and A the way it travels, north and
+// east: AWaterSurface::BuildShoreField, docs/shore-wash/.)
+float4 sm = float4(100.0, 0.0, 0.0, 0.0);
+[branch] if (ShoreRect.w > 0.0 && all(su > 0.0) && all(su < 1.0)) sm = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0);
+float sd = sm.r;
 float shoal = saturate(1.0 - sd / 2.0) * saturate(sd / 0.1);
 // W4: shoaling waves break where they are high for the depth (McCowan: H over about 0.78 d), not wherever the bed is near:
 // the marina's shallow slips folded into "caps" at 6 kn (white water round the docks in the slip view). The fold the shoal adds
@@ -3824,18 +3892,45 @@ float far = saturate((dist - 0.5 * DetailP.z) / (2.0 * DetailP.z));
 // draws near), faded in as the mesh's waves fade out.
 slopeVar += (1.0 - fade) * 0.35 * (0.003 + 0.00512 * WindP.z) * calm;
 // The boats' own waves: slopes by finite differences, and their foam.
+// docs/wake-blend/: two of the grid's 30 Hz steps blended on the render clock (WakeBlend toward the newer, WakeGrid), each
+// read through its own rect; outside a grid a step reads as flat water (height 0, fold 1). Its slopes are each step's own
+// (in metres of its cells) before the blend.
 float2 wg = (p.xy - WakeGridRect.xy) / WakeGridRect.z;
+float2 wgp = (p.xy - WakeGridRectPrev.xy) / WakeGridRectPrev.z;
+bool wkInN = all(wg > 0.001) && all(wg < 0.999);
+bool wkInP = WakeBlend < 0.999 && all(wgp > 0.001) && all(wgp < 0.999);
 float wakeFoam = 0.0;
 float wakeSlick = 0.0;
-[branch] if (all(wg > 0.001) && all(wg < 0.999))
+[branch] if (wkInN || wkInP)
 {
-    float e = 1.0 / WakeGridRect.w;
-    float2 uv = float2(wg.y, wg.x);
-    float4 c = WakeGrid.SampleLevel(WakeGridSampler, uv, 0);
+    float4 c = float4(0.0, 0.0, 0.0, 1.0);
+    float2 hs = 0.0;
+    [branch] if (wkInN)
+    {
+        float e = 1.0 / WakeGridRect.w;
+        float2 uv = float2(wg.y, wg.x);
+        c = WakeGrid.SampleLevel(WakeGridSampler, uv, 0);
+        hs = float2(WakeGrid.SampleLevel(WakeGridSampler, uv + float2(0.0, e), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(0.0, e), 0).r,
+                    WakeGrid.SampleLevel(WakeGridSampler, uv + float2(e, 0.0), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(e, 0.0), 0).r)
+             / (2.0 * WakeGridRect.z / WakeGridRect.w);
+    }
+    [branch] if (WakeBlend < 0.999)
+    {
+        float4 cp = float4(0.0, 0.0, 0.0, 1.0);
+        float2 hsp = 0.0;
+        [branch] if (wkInP)
+        {
+            float ep = 1.0 / WakeGridRectPrev.w;
+            float2 uvp = float2(wgp.y, wgp.x);
+            cp = WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvp, 0);
+            hsp = float2(WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvp + float2(0.0, ep), 0).r - WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvp - float2(0.0, ep), 0).r,
+                         WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvp + float2(ep, 0.0), 0).r - WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvp - float2(ep, 0.0), 0).r)
+                  / (2.0 * WakeGridRectPrev.z / WakeGridRectPrev.w);
+        }
+        c = lerp(cp, c, WakeBlend);
+        hs = lerp(hsp, hs, WakeBlend);
+    }
     wakeSlick = c.b;
-    float hx = WakeGrid.SampleLevel(WakeGridSampler, uv + float2(0.0, e), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(0.0, e), 0).r;
-    float hy = WakeGrid.SampleLevel(WakeGridSampler, uv + float2(e, 0.0), 0).r - WakeGrid.SampleLevel(WakeGridSampler, uv - float2(e, 0.0), 0).r;
-    float cell = WakeGridRect.z / WakeGridRect.w;
     // Bow wave 3 (docs/bow-wave/): her waves' water moves toward their crests (FWakeGrid::Fold, A: the Jacobian of that
     // displacement, under 1 on a crest), so a crest is steeper than the height alone says, by 1 / fold along it, and a
     // trough flatter: sharp crests and rounded troughs, as a real wake has. The fold also joins the long waves' (J), so
@@ -3843,7 +3938,7 @@ float wakeSlick = 0.0;
     // gathering); in flat water her own never fold (0.68 at the lowest at 6 kn).
     float wakeFold = clamp(c.a, 0.05, 2.0);
     float wakeSharp = 1.0 / max(wakeFold, 0.5);
-    sx += hx / (2.0 * cell) * wakeSharp; sy += hy / (2.0 * cell) * wakeSharp;
+    sx += hs.x * wakeSharp; sy += hs.y * wakeSharp;
     J *= wakeFold;
     wakeFoam = c.g;
 }
@@ -3900,7 +3995,7 @@ float rainSplash = 0.0;
 // streaks along the wind, and breaks up as it fades.
 // Shoaling waves steepen; in the last half metre they die on the beach.
 sx *= (1.0 + 0.6 * shoal) * saturate(sd / 0.4 + 0.2); sy *= (1.0 + 0.6 * shoal) * saturate(sd / 0.4 + 0.2);
-float Jt = J * jd - 0.25 * shoalBreak;
+""" + shore_wash.WATER_PIXEL + """float Jt = J * jd - 0.25 * shoalBreak;
 // W0: the threshold moves so coverage follows Monahan's law for the local wind against the mean (caps gather in puffs and
 // thin in lulls) times the water body's share (WindP.w: fresh water 0.4); AWaterSurface::WhitecapThreshold mirrors it.
 // W8: the threshold is solved on the sea being drawn (CapCal: the threshold that caps Monahan's cover for the mean wind
@@ -3987,6 +4082,31 @@ float crest, residue;
 [branch] if (useTable > 0.0)
 {
 float4 ct = Texture2DSample(DetailC, DetailCSampler, duv);
+// docs/far-grain/ C5 (Dec 4 2026, Bean's distant grain): the table is one 23 m tile (the long chop's fold baked at each
+// texel's place), fully read from mip 1.3 and still 8 texels a tile at mip 4, so from a high camera most of the sea was one
+// stamp repeated every 23 m (and the flecks below inherit it). Past where the table takes over, it is read with hex
+// tiling, as the foam lace is (FX_HEX): three taps on a triangle grid about 0.6 of a tile across (at 1.3 tiles, a tile's shift mostly kept the same
+// three corners and the cover still correlated 0.45 with itself one tile along; at 0.6, under 0.02), each corner at its own
+// random place in the tile, with plain barycentric weights (no variance gain), so the mean cover is exactly the table's.
+// Faded in from footprints of 2.5 to 4 texels on views from above (the slope to the pixel 0.02 to 0.05), where the repeat
+// shows; on low views only from 8 to 16 texels, so out to a few hundred metres from the helm the caps stay on the crests
+// the chop draws there (the table's own places). -SailingClassicFarCaps (FarCaps.x 0) reads the one tile, as before.
+float fcTex = footMip * 128.0 / DetailP.x;
+float fcHex = FarCaps.x * max(smoothstep(8.0, 16.0, fcTex), smoothstep(2.5, 4.0, fcTex) * smoothstep(0.02, 0.05, (cam.z - p.z) / max(dist, 1.0)));
+[branch] if (fcHex > 0.001)
+{
+    float2 hq = p.xy / (0.6 * DetailP.x);
+    float2 hsk = float2(hq.x, -0.57735027 * hq.x + 1.15470054 * hq.y);
+    float2 hb = floor(hsk); float3 ht = float3(hsk - hb, 0.0); ht.z = 1.0 - ht.x - ht.y;
+    float hs = step(0.0, -ht.z); float hs2 = 2.0 * hs - 1.0;
+    float hw1 = -ht.z * hs2, hw2 = hs - ht.y * hs2, hw3 = hs - ht.x * hs2;
+    float2 hgx = float2(fdx.y, fdx.x) / DetailP.x, hgy = float2(fdy.y, fdy.x) / DetailP.x;
+    #define FC_HOFF(v_) float2(WHASH(fmod(v_, 289.0) + 0.37), WHASH(fmod(v_, 289.0) + float2(71.0, 13.0)))
+    float4 hct = hw1 * Texture2DSampleGrad(DetailC, DetailCSampler, duv + FC_HOFF(hb + float2(hs, hs)), hgx, hgy)
+               + hw2 * Texture2DSampleGrad(DetailC, DetailCSampler, duv + FC_HOFF(hb + float2(hs, 1.0 - hs)), hgx, hgy)
+               + hw3 * Texture2DSampleGrad(DetailC, DetailCSampler, duv + FC_HOFF(hb + float2(1.0 - hs, hs)), hgx, hgy);
+    ct = lerp(ct, hct / max(hw1 + hw2 + hw3, 1e-4), fcHex);
+}
 float4 lct = log(max(ct, 1e-6));   // cover is about exponential in the threshold: interpolate it in log
 // (A single texel's cover is a step in the threshold, a coarse mip's about exponential: linear at mip 0, in log from mip
 // 3, as AWaterSurface::CapCover.)
@@ -4029,7 +4149,7 @@ float wakeBreak = saturate(wakeFoam * 2.0 - (1.0 - bubbles) * 1.1) * 0.85;
 // kShoreRes; land is 0 deep), so the line is held within about a metre of where the depth reaches 0 (a dock's stamp, 0.6 m
 // deeper a metre out, keeps its half metre), and a shelf whose depth hardly changes draws none.
 float swash = 0.0;
-[branch] if (sd < 0.35)
+[branch] if (sd < 0.35 && ShoreWash.w < 1.0)   // (with the shore wash on, its travelling foam replaces this line: below)
 {
     float se = 1.0 / 512.0;
     float2 suv = float2(su.y, su.x);
@@ -4062,7 +4182,7 @@ float caps = max(crest, residue);
 // the foam texture's lace. The lace's thin bubble films, multiplied in and also shifting the lapping's phase (which
 // multiplied their frequency), aliased a metre from the camera into a herringbone along a wall and a checker under a dock.
 float lap = swash * saturate(0.35 + 0.65 * sin(T * 1.7 + dot(p.xy, wd) * 1.3 + bubbles * 2.5)) * (0.45 + 0.55 * bubbles);
-// Heavy rain: splashes and mist grey the surface.
+""" + shore_wash.WATER_LAP + """// Heavy rain: splashes and mist grey the surface.
 // W4 (docs/water-4): how the foam is drawn, not how much there is (caps is the mask the tests and -SailingDebugFoam
 // measure; it is not touched here). Drawn straight as opacity over albedo 0.85, a cap at 0.3-0.5 cover read nearly as
 // white as a solid one, flat to its edge: the decal look. Real foam isn't one white: an active crest is dense bubbly white
@@ -4150,9 +4270,82 @@ float capsDrawn = lerp(capsDrawnOld, pow(saturate(max(softV * crestV > 0.0 ? ler
 // under 1) and thin in the troughs (1 + clamp(4 (1 - J), -0.9, 0.9): its mean over a wave is 1, as J's is). The
 // probability makes the mean the cover. Keep FarCapFleck (WaterTests.cpp) in step: SailingSim.Visual.FarCapFlecks holds
 // the mean to the cover.
+// docs/far-grain/ (Dec 4 2026; Bean: "the camera high above the boat looking out at the horizon... especially bad if the
+// weather is somewhat stormy... the distant waves all have a repeating pattern of foam/whitecaps and so it looks like
+// noise/grainy"). Four faults, four changes (FarCaps.x 1; -SailingClassicFarCaps, FarCaps.x 0, draws them as above):
+// C1 no saturation: pr_ above was 1 from about 3.4% cover (a storm's 30 kn), every cell holding a dash, then g_ brightened
+//    them all: a full lattice of identical dashes. A cell now holds a fleck at most 30% of the time; the cover the flecks
+//    can't carry is drawn as plain even cover (farRest), and nothing is brightened. The mean is still the cover.
+// C2 melt with distance: a fleck stands for a real cap. Where a cell is bigger than a real cap could fill (12 to 32 m,
+//    scaled by FarCaps.w: bigger caps in a blow and at sea), the flecks melt into plain cover: a storm sea reads evenly
+//    paler toward the horizon instead of carrying the same 3-pixel dashes to it. Only on views from above (the slope to
+//    the pixel 0.01 to 0.03): low views keep their flecks, a real cap standing up off the sea there (and the sprites).
+// C3 break the lattice: each fleck its own size (half-length 0.15 to 0.42 of the cell, many small, few large: a squared
+//    hash) and place (anywhere it fits across, 0.2 to 0.7 along), and a second layer of cells 1.37 times the size (no
+//    common lattice) carrying half the cover. The probability uses the sizes' mean area, so the mean holds.
+// C4 groups: past the long waves' fade the caps came evenly; real ones come in sets with empty water between. The cover
+//    is multiplied by a mean-1 factor (0.1 to 1.9) of two octaves of value noise in the wind's frame, 6 and 25 peak
+//    wavelengths along (FarCaps.y) and half that across, drifting downwind at the group speed (FarCaps.z), weighted in as
+//    the mesh's long waves fade.
+// Keep FarCapFleckV2 (FarCapTests.cpp) in step: SailingSim.Visual.FarCapFlecks holds the mean to the cover.
 float fleck = 0.0;
+float farRest = 0.0;
+[branch] if (useTable > 0.0 && FarCaps.x > 0.5)
+{
+    float fS = min(length(fdx), length(fdy)), fL = max(length(fdx), length(fdy));
+    float fG = sqrt(fS * fL);
+    float kLev = max(log2(max(5.0 * fG, 2.0) / 2.0), 0.0);
+    float kF = floor(kLev), kW = kLev - kF;
+    float fcov = crest * (1.0 + clamp(4.0 * (1.0 - J), -0.9, 0.9));
+    // C4: wave groups (value noise, two octaves, mean 0.5 each; the factor 1 + 0.9 (2 n - 1) has mean 1).
+    float gLp = max(FarCaps.y, 4.0);
+    float2 gq = float2(dot(p.xy, wd) - FarCaps.z * T, 2.0 * dot(p.xy, wn));
+    #define FG_VN(x_) (lerp(lerp(WHASH(fmod(floor(x_), 289.0)), WHASH(fmod(floor(x_) + float2(1.0, 0.0), 289.0)), smoothstep(0.0, 1.0, frac(x_).x)), \
+                            lerp(WHASH(fmod(floor(x_) + float2(0.0, 1.0), 289.0)), WHASH(fmod(floor(x_) + float2(1.0, 1.0), 289.0)), smoothstep(0.0, 1.0, frac(x_).x)), smoothstep(0.0, 1.0, frac(x_).y)))
+    float gN = 0.65 * FG_VN(gq / (6.0 * gLp) + 17.0) + 0.35 * FG_VN(gq / (25.0 * gLp) + 53.0);
+    fcov *= lerp(1.0, 1.0 + 0.9 * (2.0 * gN - 1.0), 1.0 - fade);
+    float2 wq = float2(dot(p.xy, wn), dot(p.xy, wd) - 2.0 * T);
+    #define FLK_H(c_) WHASH(fmod(c_, 289.0))
+    // E[hl^2] for hl = 0.15 + 0.27 u^2 (u uniform): 0.0225 + 0.027 + 0.01458; hw = 0.214 hl; the tail adds 0.3633 x its
+    // old 0.01422 (it scales with the dash).
+    #define FLK2_MEANHL2 0.06408
+    #define FLK2(s_, cov_, out_, rest_) { float2 q_ = wq / (s_); float2 id_ = floor(q_); float2 f_ = q_ - id_; \
+        float ep_ = T / 4.0 + FLK_H(id_ + 7.3); float age_ = frac(ep_); float n_ = floor(ep_); \
+        float h_ = FLK_H(id_ + float2(n_ * 3.17, n_ * 1.93)); \
+        float u_ = FLK_H(id_ + n_ + 4.4); float hl_ = 0.15 + 0.27 * u_ * u_; float hw_ = 0.214 * hl_; \
+        float2 c_ = float2(hl_ + (1.0 - 2.0 * hl_) * FLK_H(id_ + n_ + 2.1), 0.2 + 0.5 * FLK_H(id_ + n_ + 5.9)); \
+        float aa_ = clamp(fG / ((s_) * hw_), 1e-3, 1.0); float aam_ = clamp(fG / ((s_) * 0.214 * 0.24), 1e-3, 1.0); \
+        float ar_ = 3.14159265 * 0.214 * FLK2_MEANHL2 * (1.0 + aam_ * aam_ / 12.0) + 0.005166; \
+        float br_ = 0.5 + 0.5 * FLK_H(id_ + n_ + 9.7); \
+        float k_ = ar_ * 0.3413 * 0.75; float pr_ = min((cov_) / k_, 0.3); rest_ = max((cov_) - 0.3 * k_, 0.0); \
+        float dash_ = saturate((1.0 - length((f_ - c_) / float2(hl_, hw_))) / aa_ + 0.5); \
+        float tail_ = 0.35 * saturate(1.0 - length((f_ - c_ - float2(0.0, 0.381 * hl_)) / (float2(0.667, 0.381) * hl_))); \
+        float life_ = saturate(8.0 * age_) * pow(1.0 - age_, 1.5); \
+        out_ = saturate(step(h_, pr_) * max(dash_, tail_) * life_ * br_); }
+    float fl0, fl1, fm0, fm1, rs0, rs1, rm0, rm1;
+    FLK2(2.0 * exp2(kF), 0.5 * fcov, fl0, rs0);
+    FLK2(4.0 * exp2(kF), 0.5 * fcov, fl1, rs1);
+    wq = wq + float2(37.1, 11.3);
+    FLK2(2.74 * exp2(kF), 0.5 * fcov, fm0, rm0);
+    FLK2(5.48 * exp2(kF), 0.5 * fcov, fm1, rm1);
+    fleck = saturate(lerp(fl0, fl1, kW) + lerp(fm0, fm1, kW));
+    farRest = lerp(rs0, rs1, kW) + lerp(rm0, rm1, kW);
+    // C2: melt into plain cover where a cell outgrows a real cap, on views from above.
+    float cellM = 2.0 * exp2(kLev);
+    float melt = smoothstep(12.0 * FarCaps.w, 32.0 * FarCaps.w, cellM) * smoothstep(0.01, 0.03, (cam.z - p.z) / max(dist, 1.0));
+    fleck *= 1.0 - melt;
+    farRest = lerp(farRest, fcov, melt);
+    float fcsD = max(dist, 1.0);
+    float FCS_W = smoothstep(300.0, 400.0, fcsD) * (1.0 - smoothstep(1100.0, 1250.0, fcsD)) * (1.0 - smoothstep(0.05, 0.14, (cam.z - p.z) / fcsD));
+    fleck *= 1.0 - FarCapSprites * FCS_W;
+    farRest *= 1.0 - FarCapSprites * FCS_W;
+    fleck = saturate(fleck + farRest);
+}
+else
+{
 [branch] if (useTable > 0.0)
 {
+    // (The flecks as they were: -SailingClassicFarCaps.)
     float fS = min(length(fdx), length(fdy)), fL = max(length(fdx), length(fdy));
     float fG = sqrt(fS * fL);
     float kLev = max(log2(max(5.0 * fG, 2.0) / 2.0), 0.0);
@@ -4181,6 +4374,7 @@ float fleck = 0.0;
     float fcsD = max(dist, 1.0);
     float FCS_W = smoothstep(300.0, 400.0, fcsD) * (1.0 - smoothstep(1100.0, 1250.0, fcsD)) * (1.0 - smoothstep(0.05, 0.14, (cam.z - p.z) / fcsD));
     fleck *= 1.0 - FarCapSprites * FCS_W;
+}
 }
 capsDrawn = lerp(capsDrawn, max(fleck, residue), useTable);
 float capsOnly = capsDrawn;   // docs/blow-sea/: the whitecaps without the boats' trails, for the storm water look's foam
@@ -4230,7 +4424,7 @@ FoamTone = lerp(FoamTone, 1.0, saturate(hullFoam * 2.0) * (1.0 - saturate(caps *
 // rain's general greying, 0.10 Rain, by a 5 cm footprint).
 float splashSeen = 0.8 * rainSplash * (1.0 - smoothstep(0.02, 0.05, footMip));
 FoamTone = lerp(FoamTone, 1.0, saturate(splashSeen * 2.0) * (1.0 - saturate(caps * 4.0)));
-Foam = saturate(max(capsDrawn + wakeBreak + hullFoam, 0.85 * lap) + 0.10 * Rain + splashSeen);
+""" + shore_wash.WATER_TONE + """Foam = saturate(max(capsDrawn + wakeBreak + hullFoam, 0.85 * lap) + 0.10 * Rain + splashSeen);
 Dark = saturate((gustRatio - 0.95) * 2.5);
 Dark = max(Dark, HULL_NEAR_DARK * hullNear);
 // Glassy calm: W2: where the local wind falls under about 3 m/s the capillaries die, and under 1.5 m/s the water is a
@@ -4449,6 +4643,29 @@ def foam_texture():
     return unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else linear_default()
 
 
+SUN_GLOW_CODE = """
+// docs/sun-glow/: sunlight through the thin tops of the waves, toward the eye (V points at the camera, L at the sun).
+float3 p = P * 0.01;
+float3 V = normalize(Cam * 0.01 - p);
+float3 glow = float3(0.0, 0.0, 0.0);
+[branch] if (SunGlow.x > 0.0 && L.z > -0.02)
+{
+    // The forward lobe (g 0.5): 0.48 looking straight at the sun, 0.2 at 37 deg off it, 0.06 at 90.
+    float mu = dot(-V, L);
+    float hg = 0.75 / (12.566 * pow(max(1.25 - mu, 1e-3), 1.5));
+    // On the crests: the drawn height (long waves, chop, wakes, swell: LongN.w) over the sea's significant height.
+    float crest = smoothstep(0.0, 0.7, LongN.w / max(SunGlow.y, 0.1));
+    // Thin water: a face tilted up toward the eye; a low sun goes through the crest, a high one mostly down into the body.
+    float steep = saturate((1.0 - N.z) * 6.0);
+    float lowSun = lerp(1.0, 0.3, smoothstep(0.35, 0.85, L.z));
+    // A metre of the body: its single scattering (albedo) after its extinction; the lake's silt eats it, the sea's is teal.
+    float3 col = Albedo.rgb * exp(-Ext.rgb);
+    glow = E * col * (hg * crest * (0.35 + 0.65 * steep) * lowSun * (1.0 - Foam) * BodyT * SunGlow.x);
+}
+return glow;
+"""
+
+
 def build_water_v4():
     """M_WaterV4 (Visual V4, Medium and High): the physics' long waves drawn exactly with Gerstner choppiness, the short
     waves from the FFT of the same spectrum, whitecaps from folding crests, the boats' own waves (iWave), rain rings,
@@ -4468,7 +4685,7 @@ def build_water_v4():
     def tex(name, y):
         return node(mat, unreal.MaterialExpressionTextureObjectParameter, -1800, y, parameter_name=name, texture=linear,
                     sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    tx = {n: tex(n, 1300 + 150 * i) for i, n in enumerate(("OceanA", "OceanB", "OceanMask", "DetailA", "DetailB", "RippleB", "WakeGrid", "ShoreMap", "DetailC", "FoamGrid", "CapillaryB", "DetailD", "DetailE"))}
+    tx = {n: tex(n, 1300 + 150 * i) for i, n in enumerate(("OceanA", "OceanB", "OceanMask", "DetailA", "DetailB", "RippleB", "WakeGrid", "ShoreMap", "DetailC", "FoamGrid", "CapillaryB", "DetailD", "DetailE", "WakeGridPrev"))}
     ocean_p = vector(mat, "OceanParams", (480, 60, 0, 6000), -1800, 2400)
     ocean_rect = vector(mat, "OceanMaskRect", (0, 0, 1, 1), -1800, 2500)
     # x: chop tile (m), y: ripple tile (m), z: distance the short waves fade over (m), w: 1 = ripples on (High).
@@ -4478,14 +4695,22 @@ def build_water_v4():
     # docs/chop-cascades/: the long chop's tile (m), its turn's cos and sin, w = 1 when on (AWaterSurface::DrawnLongChop).
     detail_q = vector(mat, "DetailQ", (61.7, 0.7986, 0.6018, 0), -2000, 2700)
     wake_rect = vector(mat, "WakeGridRect", (0, 0, 25.6, 128), -1800, 2700)
+    # docs/wake-blend/: the older of the two wake steps drawn (WakeGridPrev's rect) and the blend toward the newer
+    # (AWaterSurface::ApplyWakeBlend; 1 = the newest alone, -SailingClassicWakeBlend).
+    wake_rect_prev = vector(mat, "WakeGridRectPrev", (0, 0, 25.6, 128), -2000, 2900)
+    wake_blend = scalar(mat, "WakeBlend", 1.0, -2000, 3000)
     # Shore map (water depth, m): x0, y0, size (m), w = 1 when bound.
     shore_rect = vector(mat, "ShoreRect", (0, 0, 1, 0), -1800, 2800)
+    # Waves at the shore (docs/shore-wash/): the wave clock (cycles), the period (s), the wave height (m), w = 1 when on
+    # (AWaterSurface, FShoreWashDrive; 0 with -SailingClassicShore: the water is then drawn as before).
+    shore_wash_p = vector(mat, "ShoreWash", (0, 2, 0, 0), -2000, 2800)
     sea = sea_params(mat, -2000, 2400)
     common = ["P", "Cam", "T", "Fade", "Chop"] + [f"W{i}" for i in range(NUM_LONG)] + [f"A{i}" for i in range(NUM_LONG // 4)] \
         + ["OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect",
-           "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ"]
+           "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
     hull_clip = [f"HullClip{c}" for c in "ABCDEFGH"]
-    wpo = custom(mat, V4_WPO, common + hull_clip + ["HullClipMap", "HullClipRect"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400,
+    ship_wake = [f"ShipWake{c}{i}" for i in range(NUM_SHIP_WAKES) for c in "AB"]
+    wpo = custom(mat, V4_WPO, common + hull_clip + ["HullClipMap", "HullClipRect"] + ship_wake, unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400,
                  extra_outputs=[("LongN", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("LongH", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
     # The player's boat (AWaterSurface::UpdateHullClip): A origin (m) and on, B/C/D her x/y/z axes in the world. The
     # rest is the main hull's shape for the V7 clip (-SailingClassicHullClip): B/C/D.w sheer z, sheer rise, sheer rise
@@ -4496,6 +4721,10 @@ def build_water_v4():
     hull_nodes = {n: vector(mat, n, v, -1800, 3000 + 100 * i) for i, (n, v) in enumerate(zip(hull_clip, defaults))}
     for n, v in hull_nodes.items():
         connect(v, "RGBA", wpo, n)
+    # docs/ship-wake/: up to four passing vessels' wakes (AWaterSurface::UpdateShipWakes): A her position now (map m) and
+    # heading (cos, sin), B her speed (m/s), length (m), amplitude (m; 0 = none).
+    for i, n in enumerate(ship_wake):
+        connect(vector(mat, n, (0, 0, 1, 0), -2200, 3000 + 100 * i), "RGBA", wpo, n)
     # FHullClipMap (RGBA: bottom z, sheer z, side margin, end margin, in the boat frame) and its corner x, y and size.
     hull_map = tex("HullClipMap", 3900)
     hull_rect = vector(mat, "HullClipRect", (0, 0, 1, 1), -1800, 4000)
@@ -4517,14 +4746,14 @@ def build_water_v4():
     wind = vector(mat, "WindParams", (1, 0, 5, 0), -1800, 900)
     rain = scalar(mat, "Rain", 0.0, -1800, 1000)
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
-    shade_common = ["P", "Cam", "T", "Fade", "OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect", "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "DetailE"]
+    shade_common = ["P", "Cam", "T", "Fade", "OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect", "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "DetailE", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
     shade = custom(mat, V4_SHADE.replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
                    .replace("STORM_FOAM_HOLES", os.environ.get("STORM_FOAM_HOLES", "0.3")).replace("STORM_FOAM_BUMP", os.environ.get("STORM_FOAM_BUMP", "1.0"))
                    .replace("STORM_CAP_VARY", os.environ.get("STORM_CAP_VARY", "0.8")).replace("STORM_CAP_RAG", os.environ.get("STORM_CAP_RAG", "0.06"))
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
                    .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
-                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH"],
+                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 400,
                    extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1)])
     for n in ("HullClipA", "HullClipB", "HullClipC", "HullClipD"):
@@ -4543,6 +4772,9 @@ def build_water_v4():
     connect(polarized, "", shade, "Polarized")
     connect(scalar(mat, "Glitter", 0.0, -2000, 1050), "", shade, "Glitter")
     connect(scalar(mat, "FarCapSprites", 0.0, -2000, 1150), "", shade, "FarCapSprites")
+    # docs/far-grain/: x 1 = the far caps' fixes (0: -SailingClassicFarCaps), y the sea's peak wavelength (m), z its group
+    # speed (m/s), w the caps' size against 20 kn on the lake (AWaterSurface::FarCapsParams).
+    connect(vector(mat, "FarCaps", (1, 30, 3.4, 1), -2200, 1150), "RGBA", shade, "FarCaps")
     connect(scalar(mat, "FoamLife", 1.0, -2000, 1200), "", shade, "FoamLife")   # docs/storm-look/: 0 = -SailingClassicFoam
     connect(scalar(mat, "DebugFoam", 0.0, -2000, 1100), "", shade, "DebugFoam")
     connect(vector(mat, "StormWater", (0, 0.5, 0, 0), -2000, 1250), "RGBA", shade, "StormWater")   # docs/blow-sea/: (strength, Hs m)
@@ -4560,10 +4792,13 @@ def build_water_v4():
     connect(interp, "", shade, "LongN")
     connect(interp_h, "", shade, "LongH")
     for c in (wpo, shade):
-        for n in ("OceanA", "OceanB", "OceanMask", "DetailA", "WakeGrid", "ShoreMap", "DetailD"):
+        for n in ("OceanA", "OceanB", "OceanMask", "DetailA", "WakeGrid", "ShoreMap", "DetailD", "WakeGridPrev"):
             connect(tx[n], "", c, n)
+        connect(wake_rect_prev, "RGBA", c, "WakeGridRectPrev")
+        connect(wake_blend, "", c, "WakeBlend")
         connect(detail_q, "RGBA", c, "DetailQ")
         connect(shore_rect, "RGBA", c, "ShoreRect")
+        connect(shore_wash_p, "RGBA", c, "ShoreWash")
         connect(ocean_p, "RGBA", c, "OceanP")
         connect(ocean_rect, "RGBA", c, "OceanMaskRect")
         connect(detail_p, "RGBA", c, "DetailP")
@@ -4605,6 +4840,20 @@ def build_water_v4():
     connect(sea_ext, "", extinction, "B")
     connect(shade, "OceanShare", extinction, "Alpha")
     phase = scalar(mat, "WaterPhaseG", 0.3, -400, 1100)
+    # docs/sun-glow/ (GTA 6 water research idea 1): low sun shining through the thin tops of the waves, seen looking toward
+    # it. A Henyey-Greenstein forward lobe of the sun's illuminance, coloured by the body's own single scattering and a
+    # metre of its extinction (so the murky lake hardly glows and the open sea glows teal), on the crests (the drawn sea's
+    # height over its significant height: SunGlow.y) and steep faces, never through foam. SunGlow.x is the strength
+    # (AWaterSurface: 0 with -SailingClassicSunGlow, -SailingSunGlow=<f> for stills).
+    glow_in = {"P": pos, "Cam": cam, "LongN": interp, "L": node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -600, 1500),
+               "E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -600, 1600),
+               "SunGlow": vector(mat, "SunGlow", (1, 0.5, 0, 0), -600, 1700), "Albedo": albedo, "Ext": extinction}
+    glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
+    for name, n in glow_in.items():
+        connect(n, "RGBA" if name == "SunGlow" else "", glow, name)
+    connect(shade, "", glow, "N")
+    connect(shade, "Foam", glow, "Foam")
+    connect(shade, "BodyT", glow, "BodyT")
     foam_col = node(mat, unreal.MaterialExpressionConstant3Vector, -400, 1200, constant=unreal.LinearColor(0.85, 0.88, 0.9, 1))
     foam_rough = node(mat, unreal.MaterialExpressionConstant, -400, 1300, r=0.7)
     rough_mix = node(mat, unreal.MaterialExpressionLinearInterpolate, -200, 1300)
@@ -4648,6 +4897,11 @@ def build_water_v4():
     connect(albedo_dark, "", slw, "WaterAlbedo")
     connect(extinction, "", slw, "WaterExtinction")
     connect(phase, "", slw, "WaterPhaseG")
+    for pin in ("EmissiveColor", "Emissive Color", "Emissive"):   # docs/sun-glow/
+        if MEL.connect_material_expressions(glow, "", slw, pin):
+            break
+    else:
+        raise RuntimeError("connect failed: sun glow -> the single layer water BSDF's emissive")
     MEL.connect_material_property(slw, "", unreal.MaterialProperty.MP_FRONT_MATERIAL)
     MEL.connect_material_property(with_curvature(mat, wpo, 200, 1300), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
@@ -5900,6 +6154,14 @@ def world_collection():
         o = unreal.CollectionVectorParameter()
         o.set_editor_property("parameter_name", "RenderOrigin")
         o.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+        vectors.append(o)
+        mpc.set_editor_property("vector_parameters", vectors)
+    # ShoreWash (docs/shore-wash/): the shore's wave clock for the banks' materials (cycles, period s, wave height m, on),
+    # set by ASailingEnvironment from AWaterSurface::GetShoreWash. Off by default.
+    if not any(str(x.get_editor_property("parameter_name")) == "ShoreWash" for x in vectors):
+        o = unreal.CollectionVectorParameter()
+        o.set_editor_property("parameter_name", "ShoreWash")
+        o.set_editor_property("default_value", unreal.LinearColor(0, 2, 0, 0))
         vectors.append(o)
         mpc.set_editor_property("vector_parameters", vectors)
     # Night (0 day .. 1 full night): lamps, lit windows and vehicle lights (Visual V6), set by ASailingEnvironment.
@@ -7246,7 +7508,12 @@ def builder_hashes():
                 continue
             seen.add(n)
             todo.extend(uses[n])
-        out[b] = hashlib.sha1("".join(nodes[n] for n in sorted(seen)).encode()).hexdigest()
+        text = "".join(nodes[n] for n in sorted(seen))
+        # Text a builder takes from another file (the shore wash HLSL shared with M_Ground and M_ShoreEdge) counts too.
+        if any("shore_wash" in uses[n] for n in seen):
+            with open(shore_wash.__file__, encoding="utf-8") as f:
+                text += f.read()
+        out[b] = hashlib.sha1(text.encode()).hexdigest()
     return out
 
 

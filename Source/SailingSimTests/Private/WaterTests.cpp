@@ -1627,3 +1627,154 @@ bool FWaterRowFramesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Half the threshold starts no cross-fade"), AWaterSurface::StepRowFrames(A2, B2, Start2, FVector2D(FMath::Cos(Small), FMath::Sin(Small)), 0.0));
 	return true;
 }
+
+// docs/small-wave-stutter/ (Bean, Dec 2: the water stutters every 1.5-2 s, not the boat or the clouds): the short waves are
+// evaluated at 30 Hz and blended for the instant the next frame draws them. Replays the PC's recorded frame times through
+// UpdateDetail's clock (AWaterSurface::DetailAhead, DetailNeedsRestart, DetailAdvanceDue, DetailBlendWeight; the
+// workers' frames taken as ready) and holds the drawn chop's advance close to each frame's length. The old way (the pair
+// following the clock, not the blend's instant) is replayed beside it: it held or jumped on about half the frames.
+#include "DetailBlendTraces.inl"
+
+namespace
+{
+	struct FDetailReplay
+	{
+		int32 Frames = 0, Slow = 0, Fast = 0, Clamped = 0, Restarts = 0, Backward = 0;
+		double P95ErrMs = 0.0, MaxErrMs = 0.0;
+	};
+
+	// Frame lengths in seconds; RenderSteps (same count) is the render clock's own step (0 while the world is held).
+	FDetailReplay ReplayDetailBlend(const TArray<double>& FrameDt, const TArray<double>& RenderSteps, bool bClassic, int32 Warmup = 60)
+	{
+		const double Step = AWaterSurface::kDetailStepSeconds;
+		AWaterSurface::FDetailClock Clock;
+		bool bHave = false;
+		double Prev = 0.0, Next = 0.0, T = 1000.0;
+		TArray<double> TAt, SAt;
+		FDetailReplay R;
+		for (int32 I = 0; I < FrameDt.Num(); ++I)
+		{
+			T += RenderSteps[I];
+			const double Dt = FrameDt[I];
+			double Ahead = 0.0, Key = 0.0;
+			bool bRestart = false;
+			if (bClassic)
+			{
+				Ahead = T + FMath::Clamp(Dt, 0.0, Step);
+				Key = T;
+				bRestart = !bHave || T < Prev - 1e-6 || T > Next + 3.0 * Step;
+			}
+			else
+			{
+				Ahead = AWaterSurface::DetailAhead(Clock, T, Dt);
+				Key = Ahead;
+				bRestart = AWaterSurface::DetailNeedsRestart(bHave, Prev, Next, Ahead);
+			}
+			if (bRestart)
+			{
+				Prev = bClassic ? FMath::FloorToDouble(T / Step) * Step : AWaterSurface::DetailRestartBase(Ahead);
+				Next = Prev + Step;
+				bHave = true;
+				++R.Restarts;
+			}
+			while (AWaterSurface::DetailAdvanceDue(Next, Key)) { Prev = Next; Next += Step; }
+			if (Ahead - Prev > Step + 1e-9) ++R.Clamped;
+			const double W = AWaterSurface::DetailBlendWeight(Prev, Ahead);
+			TAt.Add(T);
+			SAt.Add(Prev + W * Step);
+		}
+		// The blend made at frame I is drawn at frame I + 1: its advance against that frame's length.
+		TArray<double> Err;
+		for (int32 I = FMath::Max(Warmup, 1); I + 1 < TAt.Num(); ++I)
+		{
+			const double DT = TAt[I + 1] - TAt[I];
+			const double DS = SAt[I] - SAt[I - 1];
+			if (DS < -1e-9) ++R.Backward;
+			++R.Frames;
+			if (DT > 1e-9)
+			{
+				const double Ratio = DS / DT;
+				R.Slow += Ratio < 0.5;
+				R.Fast += Ratio > 1.5;
+			}
+			Err.Add(FMath::Abs(DS - DT) * 1000.0);
+		}
+		Err.Sort();
+		if (Err.Num())
+		{
+			R.P95ErrMs = Err[FMath::Min(int32(Err.Num() * 0.95), Err.Num() - 1)];
+			R.MaxErrMs = Err.Last();
+		}
+		return R;
+	}
+
+	FString DescribeReplay(const FDetailReplay& R)
+	{
+		return FString::Printf(TEXT("under half speed %.1f%%, over 1.5x %.1f%%, advance error p95 %.2f ms (max %.2f), clamped %d, restarts %d"),
+			100.0 * R.Slow / FMath::Max(R.Frames, 1), 100.0 * R.Fast / FMath::Max(R.Frames, 1), R.P95ErrMs, R.MaxErrMs, R.Clamped, R.Restarts);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWaterDetailBlendClockTest, "SailingSim.Visual.DetailBlendClock", WaterFlags)
+bool FWaterDetailBlendClockTest::RunTest(const FString& Parameters)
+{
+	struct FTrace { const TCHAR* Name; const double* Ms; int32 Num; };
+	const FTrace Traces[] = {
+		{ TEXT("PC VSync off"), kTraceVSyncOffMs, int32(UE_ARRAY_COUNT(kTraceVSyncOffMs)) },
+		{ TEXT("PC VSync on"), kTraceVSyncOnMs, int32(UE_ARRAY_COUNT(kTraceVSyncOnMs)) },
+		{ TEXT("PC after #839"), kTraceWarm839Ms, int32(UE_ARRAY_COUNT(kTraceWarm839Ms)) },
+		{ TEXT("PC 40 fps cap"), kTraceCap40Ms, int32(UE_ARRAY_COUNT(kTraceCap40Ms)) },
+	};
+	for (const FTrace& Tr : Traces)
+	{
+		TArray<double> Dt;
+		for (int32 I = 0; I < Tr.Num; ++I) Dt.Add(Tr.Ms[I] / 1000.0);
+		const FDetailReplay New = ReplayDetailBlend(Dt, Dt, false);
+		const FDetailReplay Old = ReplayDetailBlend(Dt, Dt, true);
+		AddInfo(FString::Printf(TEXT("%s: now %s"), Tr.Name, *DescribeReplay(New)));
+		AddInfo(FString::Printf(TEXT("%s: before %s"), Tr.Name, *DescribeReplay(Old)));
+		const double Off = double(New.Slow + New.Fast) / FMath::Max(New.Frames, 1);
+		TestTrue(FString::Printf(TEXT("%s: the chop keeps pace on 96%% of frames"), Tr.Name), Off <= 0.04);
+		TestTrue(FString::Printf(TEXT("%s: advance error p95 under 10 ms"), Tr.Name), New.P95ErrMs < 10.0);
+		TestEqual(FString::Printf(TEXT("%s: the blend never waits clamped on the newer frame"), Tr.Name), New.Clamped, 0);
+		TestEqual(FString::Printf(TEXT("%s: only the start evaluates frames on the game thread"), Tr.Name), New.Restarts, 1);
+		TestEqual(FString::Printf(TEXT("%s: the chop never steps back"), Tr.Name), New.Backward, 0);
+		// (The replay sees the fault it fixes: the old way was off pace on a fifth of the frames or more.)
+		TestTrue(FString::Printf(TEXT("%s: the old way replays as the stutter"), Tr.Name), double(Old.Slow + Old.Fast) / FMath::Max(Old.Frames, 1) > 0.2);
+	}
+	// An exact 40 fps cap: every frame the same, so the chop's every step the same (the old way held every fourth).
+	{
+		TArray<double> Dt;
+		Dt.Init(0.025, 600);
+		const FDetailReplay New = ReplayDetailBlend(Dt, Dt, false);
+		AddInfo(FString::Printf(TEXT("Exact 25 ms frames: %s"), *DescribeReplay(New)));
+		TestTrue(TEXT("Exact 25 ms frames: every advance within 0.1 ms"), New.MaxErrMs < 0.1);
+	}
+	// Photo mode holds the world: the render clock stops while frames go on. The chop stands still, never creeps back,
+	// and starts again without evaluating frames on the game thread.
+	{
+		TArray<double> Dt, Render;
+		for (int32 I = 0; I < 600; ++I)
+		{
+			Dt.Add(1.0 / 60.0);
+			Render.Add(I >= 200 && I < 400 ? 0.0 : 1.0 / 60.0);
+		}
+		const FDetailReplay New = ReplayDetailBlend(Dt, Render, false);
+		AddInfo(FString::Printf(TEXT("Held 200 frames: %s"), *DescribeReplay(New)));
+		TestEqual(TEXT("Held: the chop never steps back"), New.Backward, 0);
+		TestEqual(TEXT("Held: one restart (the start)"), New.Restarts, 1);
+		TestEqual(TEXT("Held: never clamped"), New.Clamped, 0);
+	}
+	// A quarter-second hitch: one restart at most, and back in step.
+	{
+		TArray<double> Dt;
+		Dt.Init(1.0 / 60.0, 600);
+		Dt[300] = 0.25;
+		const FDetailReplay New = ReplayDetailBlend(Dt, Dt, false);
+		AddInfo(FString::Printf(TEXT("A 250 ms hitch: %s"), *DescribeReplay(New)));
+		TestTrue(TEXT("Hitch: at most one restart past the start"), New.Restarts <= 2);
+		TestEqual(TEXT("Hitch: the chop never steps back"), New.Backward, 0);
+		TestTrue(TEXT("Hitch: off pace only around it"), New.Slow + New.Fast <= 4);
+	}
+	return true;
+}

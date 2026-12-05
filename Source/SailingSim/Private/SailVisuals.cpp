@@ -2,6 +2,10 @@
 #include "SailboatPawn.h"
 #include "SailingSim.h"
 #include "SailingSettings.h"
+#include "SailingFrame.h"
+#include "SailingGameMode.h"
+#include "WaterSurface.h"
+#include "Waves.h"
 #include "ProceduralMeshComponent.h"
 #include "BenchRunner.h"
 #include "Async/ParallelFor.h"
@@ -266,6 +270,21 @@ void ASailboatPawn::UpdateSailCloths(TArrayView<const FSailUpdate> Sails, float 
 	{
 		if (U.Cloth->IsValid()) U.Cloth->SetObstacles(bJibInsideShrouds && U.Cloth->GetKind() == ESailKind::Jib ? JibSailObstacles : SailObstacles);
 	}
+	// Capsize water (docs/capsize-water/): far over, the sails meet the sea and lie on it (FSailClothDrive::WaterDepthCm).
+	// The sea's height under each vertex in the map frame (the waves are there), at the boat's own clock.
+	const ASailingGameMode* WaterMode = GetWorld() ? Cast<ASailingGameMode>(GetWorld()->GetAuthGameMode()) : nullptr;
+	const Sailing::FWaveField* SailWaves = WaterMode ? &WaterMode->GetWaves() : nullptr;
+	const bool bSailWater = Drive.bSimulate && AWaterSurface::CapsizeWaterOn() &&
+		Boat.GetState().Orientation.Tilt() > 35.0 * Sailing::kDegToRad;
+	const FVector SeaOrigin = SailingFrame::OriginCm(GetWorld());
+	const double SeaTime = Boat.GetState().Time;
+	const double SeaZ = WaterSurfaceZ;
+	TArray<FTransform, TInlineAllocator<3>> SailFrames;
+	SailFrames.SetNum(Sails.Num());
+	for (int32 K = 0; K < Sails.Num(); ++K)
+	{
+		if (Sails[K].Mesh) SailFrames[K] = Sails[K].Mesh->GetComponentTransform();
+	}
 	const double Start = FPlatformTime::Seconds();
 	ParallelFor(Sails.Num(), [&](int32 K)
 	{
@@ -275,7 +294,24 @@ void ASailboatPawn::UpdateSailCloths(TArrayView<const FSailUpdate> Sails, float 
 		if (!Cloth.IsValid()) return;
 		FWork& W = Work[K];
 		FSailCloth::FRenderScratch& S = Cloth.Render;
-		Cloth.Step(U.Strips, U.Side, Drive);
+		if (bSailWater && U.Mesh)
+		{
+			FSailClothDrive SailDrive = Drive;
+			const FTransform Xf = SailFrames[K];
+			SailDrive.UpBody = Xf.InverseTransformVectorNoScale(FVector::UpVector);
+			SailDrive.WaterDepthCm = [Xf, SailWaves, SeaOrigin, SeaTime, SeaZ](const FVector& ClothCm)
+			{
+				const FVector AtWorld = Xf.TransformPosition(ClothCm);
+				const double Wave = SailWaves ?
+					SailWaves->Height((AtWorld.X + SeaOrigin.X) / 100.0, (AtWorld.Y + SeaOrigin.Y) / 100.0, SeaTime) : 0.0;
+				return float(SeaZ + Wave * Sailing::CmPerMeter - AtWorld.Z);
+			};
+			Cloth.Step(U.Strips, U.Side, SailDrive);
+		}
+		else
+		{
+			Cloth.Step(U.Strips, U.Side, Drive);
+		}
 		Cloth.ComputeNormals(S.Normals);
 		Cloth.ComputeTangents(S.Tangents);
 		if (!bClassicGrid)

@@ -20,6 +20,8 @@ class USailingWorldSynth;
  * gives the player's boat the other hulls to bump into, sounds the vessels' whistle signals, coaches the player on
  * the rules (Sailing::FRulesCoach), and runs fleet races (Sailing::FRaceRunner) with a committee boat and marks.
  */
+class ASailingGameMode;
+
 UCLASS()
 class SAILINGSIM_API ATrafficManager : public AActor
 {
@@ -63,6 +65,11 @@ private:
 	Sailing::FVesselSnapshot PlayerSnapshot() const;
 
 	Sailing::FTrafficSim Sim;
+	/** Ship wakes (docs/ship-wake/): the power vessels whose wakes reach her, to the game mode's waves; LastWakeHeading
+	 *  (by vessel id) gives each one's turn rate (a turning boat's V is not a Kelvin V: it fades). */
+	void UpdateWakeSources(ASailingGameMode* GM, double PlayerX, double PlayerY);
+	TMap<int32, double> LastWakeHeading;
+	double LastWakeTime = -1.0;
 	Sailing::FRaceRunner Race;
 	Sailing::FRulesCoach Coach;
 	bool bRace = false;
@@ -91,4 +98,10 @@ private:
 	int32 PopulatedLevel = -1;
 	/** Perf 1: the game's clock (unix seconds) for the tidal current, read once a frame on the game thread. */
 	double UnixNow = 0.0;
+	/** docs/frame-pacing/: each AI sailboat's step named in a CPU trace ("Sailing_TrafficBoat #3 Name J22 SailboatPawn_5"), by
+	 *  vessel id, made while tracing; StepTraceNames holds them in FTrafficSim::Step's order (its sailboats as listed in
+	 *  GetVessels), refreshed on the game thread before each step and only read by the workers. */
+	TMap<int32, FString> StepTraceLabels;
+	TArray<const TCHAR*> StepTraceNames;
+	void RefreshStepTraceNames();
 };

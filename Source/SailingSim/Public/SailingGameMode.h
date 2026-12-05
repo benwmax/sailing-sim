@@ -40,8 +40,19 @@ public:
 
 	const Sailing::FWindField& GetWind() const { return Wind; }
 	const Sailing::FWaveField& GetWaves() const { return Waves; }
+	/**
+	 * Ship wakes (docs/ship-wake/): the traffic hands over the passing vessels whose wakes reach the player (at most
+	 * FKelvinWake::MaxSources, nearest first); they go into the waves at the next weather update, so the boats float on
+	 * them and M_WaterV4 draws them. Off (ShipWakesOn false): none.
+	 */
+	void SetWakeSources(const TArray<Sailing::FWakeSource>& Sources) { PendingWake = Sources; }
+	/** sailing.ShipWakes (1 on) and -SailingNoShipWakes for one run. */
+	static bool ShipWakesOn();
 	const Sailing::FWeatherState& GetWeatherState() const { return WeatherState; }
 	const Sailing::FWeatherSystem& GetWeather() const { return Weather; }
+	/** The weather's name for the player (HUD, logbook): the preset's, or "Gale" for the Ocean gale card (docs/ocean-gale/:
+	 *  it runs the mistral, whose name on a Texas gale would be wrong). */
+	FString GetWeatherDisplayName() const;
 	/** The lake (terrain, docks, bridges, launch spots); empty if no lake data is found (open water). */
 	const FLakeData& GetLake() const { return Lake; }
 	/** Where the boat is launched (from the settings' launch spot); false on open water. */
@@ -175,6 +186,8 @@ public:
 	bool IsWindowMarching() const { return bWindowMarching; }
 
 private:
+	TArray<Sailing::FWakeSource> PendingWake;
+
 	// World streaming.
 	FWorldStreamer Streamer;
 	UPROPERTY(Transient) TObjectPtr<class UMaterialParameterCollection> WorldCollection;
@@ -274,6 +287,7 @@ private:
 		FDateTime SessionDate;
 		double WeatherStartTime = 0.0;   // the weather's clock before the preview, kept when it is put back
 		bool bSessionConditions = false; FSailConditions SessionConditions;   // the session's own conditions, if there is a session
+		bool bOceanGale = false;
 	};
 	FWeatherInputs PreviewRestore;
 	FSailConditions LastPreviewed;
@@ -284,6 +298,9 @@ private:
 	double WindScale = 1.0;
 	// Graphics G4: the wind direction (true, from) and gust intensity a session or the command line fixes; NaN = the preset's.
 	float WindFromOverride = NAN, GustOverride = NAN;
+	// docs/ocean-gale/: the conditions applied are the Ocean gale card's (ESailSky::Gale): the mistral, its sea from the
+	// chosen wind, held (ApplyWeatherSettings), and named "Gale" (GetWeatherDisplayName).
+	bool bOceanGale = false;
 	// Nov 11 2026 review: GustOverride is a day's label ("10 gusting 13", the session's), read the way a sailor reads it
 	// (Sailing::ApplySailorGust: the usual strongest gust is the label), not the stations' gust factor (-SailingGust=,
 	// the reference captures, and the prologue's stand-in keep that). GustLabelScale is its scale on the calibrated

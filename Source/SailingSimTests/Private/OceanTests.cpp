@@ -90,6 +90,53 @@ bool FOceanSpectrumTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// docs/frame-pacing/: the helm's look ahead (FAutopilot::TackFaceAhead) reads the ocean summed at the point, not through the
+// clock's grid cache (which a look ahead used to fill with ~14 grids, 27 ms on the PC). It is the same surface.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOceanSampleExactTest, "SailingSim.Physics.OceanSampleExact", Flags)
+bool FOceanSampleExactTest::RunTest(const FString& Parameters)
+{
+	FOcean Ocean;
+	Ocean.Configure(GulfSea());
+	const double Hs = Ocean.SignificantHeight();
+	// On a node of both cascades' grids (7.5 m and 0.9375 m) at a grid time (30 Hz), the two agree to the grid's floats.
+	double MaxNode = 0.0;
+	for (int32 I = 0; I < 8; ++I)
+	{
+		const double X = 15.0 * I, Y = 30.0 * (I % 3), T = 20.0 + I / 30.0;
+		double H, Vz, Sx, Sy, HE, VzE, SxE, SyE;
+		Ocean.Sample(X, Y, T, H, Vz, Sx, Sy);
+		Ocean.SampleExact(X, Y, T, HE, VzE, SxE, SyE);
+		MaxNode = FMath::Max(MaxNode, FMath::Max(FMath::Abs(H - HE), FMath::Abs(Vz - VzE)));
+		MaxNode = FMath::Max(MaxNode, 10.0 * FMath::Max(FMath::Abs(Sx - SxE), FMath::Abs(Sy - SyE)));
+	}
+	AddInfo(FString::Printf(TEXT("Hs %.2f m; largest node difference %.5f (height m, velocity m/s, slopes x10)"), Hs, MaxNode));
+	TestTrue(TEXT("SampleExact equals Sample on the grid's nodes and times"), MaxNode < 1e-3);
+	// Between nodes and grid times: the continuous surface against the bilinear, time-blended one.
+	double SumDiff = 0.0, SumH = 0.0;
+	int32 N = 0;
+	for (int32 I = 0; I < 20; ++I)
+		for (int32 J = 0; J < 20; ++J)
+		{
+			const double X = 3.3 + I * 11.7, Y = 1.9 + J * 13.1, T = 41.013 + 0.37 * I;
+			double H, Vz, Sx, Sy, HE, VzE, SxE, SyE;
+			Ocean.Sample(X, Y, T, H, Vz, Sx, Sy);
+			Ocean.SampleExact(X, Y, T, HE, VzE, SxE, SyE);
+			SumDiff += FMath::Square(H - HE);
+			SumH += FMath::Square(HE);
+			++N;
+		}
+	const double RmsDiff = FMath::Sqrt(SumDiff / N), RmsH = FMath::Sqrt(SumH / N);
+	AddInfo(FString::Printf(TEXT("Off the nodes: rms height %.3f m, rms difference %.3f m"), RmsH, RmsDiff));
+	TestTrue(TEXT("Off the nodes they differ only by the grid's smoothing of the shortest waves (rms under 15%)"), RmsDiff < 0.15 * RmsH);
+	// The waves' sum keeps the chop the same: SampleAhead differs from Sample only in the ocean.
+	FWaveField Waves;
+	double H1, V1, X1, Y1, H2, V2, X2, Y2;
+	Waves.Sample(12.0, 34.0, 5.0, H1, V1, X1, Y1);
+	Waves.SampleAhead(12.0, 34.0, 5.0, H2, V2, X2, Y2);
+	TestEqual(TEXT("Without an ocean SampleAhead is Sample"), H1, H2);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGalvestonSwellTest, "SailingSim.Coast.GalvestonSwell", Flags)
 bool FGalvestonSwellTest::RunTest(const FString& Parameters)
 {
@@ -353,7 +400,10 @@ bool FLogbookLocalTimeTest::RunTest(const FString& Parameters)
 	FString When, Where;
 	FLogbook::ListLabel(Base, When, Where);
 	TestEqual(TEXT("The list shows the game's 14:00"), When, FString(TEXT("10 Oct 2026, 14:00")));
-	TestEqual(TEXT("The list shows the water"), Where, FString(TEXT("Lake Ray Hubbard, Rush Creek YC")));
+	TestEqual(TEXT("A sail logged under the club's old name lists the new one"), Where, FString(TEXT("Lake Ray Hubbard, Lakeside YC")));
+	Log.Begin(TEXT("Lake Ray Hubbard (Lakeside YC)"), TEXT("Club Keelboat 22"), Sailed, -5.0);
+	FLogbook::ListLabel(FPaths::GetBaseFilename(Log.GetFilePath()), When, Where);
+	TestEqual(TEXT("The list shows the water"), Where, FString(TEXT("Lake Ray Hubbard, Lakeside YC")));
 	FLogbook::ListLabel(TEXT("notes"), When, Where);
 	TestEqual(TEXT("A name without a stamp is shown as it is"), When, FString(TEXT("notes")));
 	return true;

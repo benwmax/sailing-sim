@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Traffic.h"
+#include "VesselRide.h"
 #include "PowerVesselActor.generated.h"
 
 class UStaticMeshComponent;
@@ -66,6 +67,11 @@ private:
 	struct FPuff { FVector P, V; float Age = 0.f, Life = 1.f, Size0 = 1.f, Size1 = 4.f, Shade = 0.1f, Alpha = 0.5f; };
 	TArray<FPuff> Puffs;
 	float LastExhaustTime = -1.f, EmitDebt = 0.f;
+	// Vessel water Build 2 (docs/vessel-ride/): she rides the waves drawn under her (height, pitch and roll from the sea at
+	// five points, low-passed by her length). sailing.PowerVesselRide 0 or -SailingClassicPowerVessels: height 0 and the
+	// scripted rock, as before.
+	Sailing::FVesselRide Ride;
+	float LastRideTime = -1.f;
 	FRandomStream ExhaustRng;
 	UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> Exhaust;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SmokeMaterial;

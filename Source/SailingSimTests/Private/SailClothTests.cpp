@@ -705,4 +705,102 @@ bool FVisualJibHeadTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+/**
+ * docs/capsize-water/ (Bean Dec 3: "the jib would float on the surface somewhat, not just pierce into the water like a
+ * fixed object"): a J/22 laid over 95 deg with her jib to leeward, the sea flat at the height of the middle of her luff
+ * (the forestay half under, as a capsized rig lies). Without the water the cloth follows the strips' shape down through
+ * the surface; with it, away from the luff the cloth lies at the surface (no vertex half a metre or more from the luff
+ * and the clew deeper than 12 cm, half of those whose shape is under within 6 cm of it), and the cloth still hangs
+ * together (no panel edge stretched more than 6 cm: the head, on a forestay that is under, stays under with it). Offline
+ * (the cloth built standalone): 61.7 cm under dry, 1.6 wet, 185 of 185 at the surface, 4.2 cm.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualSailFloatsTest, "SailingSim.Visual.CapsizeWater.SailFloats", SailClothFlags)
+bool FVisualSailFloatsTest::RunTest(const FString& Parameters)
+{
+	using namespace Sailing;
+	const FBoatConfig C = FBoatConfig::J22();
+	FSailStripState Strips[kMaxSailStrips];
+	for (int32 I = 0; I < C.Jib.NumStrips; ++I)
+	{
+		Strips[I].Camber = 0.10;
+		Strips[I].AngleFromCenterline = -(25.0 + 3.0 * I) * kDegToRad;   // eased to port (Sail.h: + = starboard)
+		Strips[I].Flow = ESailFlow::Luffing;
+	}
+	FSailCloth Shape;
+	Shape.Init(C.Jib, ESailKind::Jib);
+	TArray<FVector> Target;
+	Shape.ComputeTarget(Strips, -1, Target);
+	// She lies on the side her jib is on (to leeward: positive heel, starboard up, when it is to port).
+	double MeanY = 0.0;
+	for (const FVector& P : Target) MeanY += P.Y;
+	const double HeelRad = (MeanY < 0.0 ? 95.0 : -95.0) * kDegToRad;
+	const FVector Up(0.0, FMath::Sin(HeelRad), FMath::Cos(HeelRad));   // the world's up in the boat frame
+	double LuffUp = 0.0;
+	for (int32 R = 0; R < FSailCloth::Rows; ++R) LuffUp += FVector::DotProduct(Target[R * FSailCloth::Cols], Up);
+	const float SeaUp = float(LuffUp / FSailCloth::Rows);
+	auto Depth = [&](const FVector& P) { return SeaUp - float(FVector::DotProduct(P, Up)); };
+
+	auto Run = [&](bool bWater)
+	{
+		FSailCloth Cloth;
+		Cloth.Init(C.Jib, ESailKind::Jib);
+		FSailClothDrive Drive;
+		Drive.DeltaSeconds = 1.f / 60.f;
+		Drive.ApparentWindKnots = 10.f;
+		Drive.GravityBody = -Up;
+		if (bWater)
+		{
+			Drive.UpBody = Up;
+			Drive.WaterDepthCm = Depth;
+		}
+		for (int32 K = 0; K < 240; ++K)
+		{
+			Drive.Time = K / 60.f;
+			Cloth.Step(Strips, -1, Drive);
+		}
+		return Cloth.Positions();
+	};
+	// Half a metre and more from the luff and from the sheeted clew (the rig holds the cloth near them under with it).
+	auto IsFree = [&](int32 R, int32 Col)
+	{
+		const FVector& P = Target[R * FSailCloth::Cols + Col];
+		return FVector::Dist(P, Target[R * FSailCloth::Cols]) > 50.0 && FVector::Dist(P, Target[FSailCloth::Cols - 1]) > 50.0;
+	};
+	const TArray<FVector> Dry = Run(false), Wet = Run(true);
+	float DeepestDry = -1e9f, DeepestWet = -1e9f, Stretch = 0.f;   // Stretch: the most any panel edge is longer than in the shape (cm)
+	int32 Under = 0, AtSurface = 0;
+	for (int32 R = 0; R < FSailCloth::Rows; ++R)
+	{
+		for (int32 Col = 0; Col < FSailCloth::Cols; ++Col)
+		{
+			const int32 I = R * FSailCloth::Cols + Col;
+			if (Col + 1 < FSailCloth::Cols)
+			{
+				Stretch = FMath::Max(Stretch, float(FVector::Dist(Wet[I], Wet[I + 1]) - FVector::Dist(Target[I], Target[I + 1])));
+			}
+			if (R + 1 < FSailCloth::Rows)
+			{
+				const int32 J = I + FSailCloth::Cols;
+				Stretch = FMath::Max(Stretch, float(FVector::Dist(Wet[I], Wet[J]) - FVector::Dist(Target[I], Target[J])));
+			}
+			if (!IsFree(R, Col)) continue;
+			DeepestDry = FMath::Max(DeepestDry, Depth(Dry[I]));
+			DeepestWet = FMath::Max(DeepestWet, Depth(Wet[I]));
+			if (Depth(Target[I]) > FSailCloth::kFloatCm)
+			{
+				++Under;
+				if (FMath::Abs(Depth(Wet[I]) - FSailCloth::kFloatCm) < 6.f) ++AtSurface;
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("Jib at 95 deg: deepest free vertex %.1f cm under without the water, %.1f cm with it; %d of %d vertices whose shape is under lie at the surface; worst panel stretched %.1f cm"),
+		DeepestDry, DeepestWet, AtSurface, Under, Stretch));
+	TestTrue(FString::Printf(TEXT("Without the water the jib goes through the surface (%.1f cm under)"), DeepestDry), DeepestDry > 30.f);
+	TestTrue(FString::Printf(TEXT("With it no free vertex is more than 12 cm under (%.1f)"), DeepestWet), DeepestWet < 12.f);
+	TestTrue(FString::Printf(TEXT("A good share of the cloth lies at the surface (%d of %d)"), AtSurface, Under), Under > 0 && AtSurface * 2 >= Under);
+	TestTrue(FString::Printf(TEXT("The cloth hangs together (no panel edge stretched more than 6 cm: %.1f)"), Stretch), Stretch < 6.f);
+	return true;
+}
+
 #endif

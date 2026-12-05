@@ -1255,7 +1255,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 	// selection: moving along the strip shows that boat (FSailShowroom swaps her in, debounced). Career 1: a locked boat
 	// can still be looked at, but not chosen; her card and the Next button say which certificate opens her.
 	const FCareerProgress Career = SailCareer::Progress();
-	if (!Career.IsBoatOpen(FSailSave::BoatId(Pending.Boat))) Pending.Boat = 0;
+	if (!Career.IsBoatOpen(FSailSave::BoatId(Pending.Boat)) || SailCatalog::IsWithdrawnBoat(Pending.Boat)) Pending.Boat = 0;
 	FocusedBoat = Pending.Boat;
 	bViewMode = false;
 	BoatCards.Reset();
@@ -1285,6 +1285,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 		// The fleet: the prologue's maxi isn't in the strip (brief section 8).
 		if (T == int32(Sailing::EBoatType::Maxi)) continue;
 		if (!SailCatalog::InSliceBoat(T)) continue;   // #399: the slice's boats only in a slice build
+		if (SailCatalog::IsWithdrawnBoat(T)) continue; // pulled until rebuilt (the Lagoon: docs/lagoon42-remodel-note.md)
 		const FString Locked = LockOf(T);
 		TSharedRef<SSailButton> Card = SNew(SSailButton).Padding(FMargin(8.f, 6.f))
 			.IsSelected_Lambda([this, T]() { return FocusedBoat == T; })
@@ -1499,12 +1500,24 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildConditions(bool bInGame)
 	FSailConditions* C = &Pending.Conditions;
 	auto Touch = [this]() { Pending.Conditions.PresetId = NAME_None; Pending.Conditions.RealDay.Empty(); };
 	const bool bGalveston = Pending.World == 1;
+	// docs/ocean-gale/: the open sea has the Ocean gale card, a Gale sky and the sliders' higher tops; a gale carried over to
+	// the lake goes back to the lesson day.
+	const bool bOcean = SailCatalog::IsOceanWorld(Pending.World);
+	USailSessionSubsystem::FitConditionsToWorld(Pending.Conditions, Pending.World);
+	TArray<ESailSky> SkyOrder = SailFrontEndImpl::SkyRowOrder;
+	TArray<FString> SkyOptions = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Rain"), TEXT("Storms"), TEXT("Fog") };
+	if (bOcean)
+	{
+		SkyOrder.Add(ESailSky::Gale);
+		SkyOptions.Add(TEXT("Gale"));
+	}
 	auto Panels = [this]() { return bViewMode ? EVisibility::Hidden : EVisibility::Visible; };
 	TSharedRef<SUniformGridPanel> Presets = SNew(SUniformGridPanel).SlotPadding(FMargin(4.f));
 	int32 Slot = 0;
 	for (const FSailPreset& P : USailSessionSubsystem::Presets())
 	{
-		const bool bOk = !P.bGalvestonOnly || bGalveston;
+		const bool bOk = USailSessionSubsystem::PresetAvailable(P, Pending.World);
+		const FString Locked = P.bOceanOnly ? FString(TEXT("Open sea only")) : FString(TEXT("Galveston only"));
 		TSharedRef<SSailButton> B = SNew(SSailButton).Padding(FMargin(12.f, 8.f)).IsEnabled(bOk)
 			.IsSelected_Lambda([this, Id = P.Id]() { return Pending.Conditions.PresetId == Id; })
 			.OnClicked_Lambda([this, P, bInGame]()
@@ -1516,7 +1529,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildConditions(bool bInGame)
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(P.Name, EType::Ui, Fg) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)[ SailUI::Text(bOk ? P.Summary : FString(TEXT("Galveston only")), EType::Small, Muted, true) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)[ SailUI::Text(bOk ? P.Summary : Locked, EType::Small, Muted, true) ]
 		];
 		Presets->AddSlot(Slot % 2, Slot / 2)[ B ];
 		++Slot;
@@ -1559,17 +1572,23 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildConditions(bool bInGame)
 	// skipped going up.
 	TArray<TSharedRef<SWidget>> Rows;
 	auto Row = [&](TSharedRef<SWidget> W) { Rows.Add(W); };
-	Row(SNew(SSailSlider).Label(TEXT("Wind speed")).Min(0.f).Max(30.f).Step(1.f).Value_Lambda([C]() { return C->WindKn; })
+	Row(SNew(SSailSlider).Label(TEXT("Wind speed")).Min(0.f).Max(USailSessionSubsystem::WindMaxKn(Pending.World)).Step(1.f).Value_Lambda([C]() { return C->WindKn; })
 		.ValueText_Lambda([C, Kn]() { return Kn(C->WindKn); }).OnChanged_Lambda([C, Touch](float V) { C->WindKn = V; C->GustKn = FMath::Max(C->GustKn, V); Touch(); }));
-	Row(SNew(SSailSlider).Label(TEXT("Gusts to")).Min(0.f).Max(40.f).Step(1.f).Value_Lambda([C]() { return C->GustKn; })
+	Row(SNew(SSailSlider).Label(TEXT("Gusts to")).Min(0.f).Max(USailSessionSubsystem::GustMaxKn(Pending.World)).Step(1.f).Value_Lambda([C]() { return C->GustKn; })
 		.ValueText_Lambda([C, Kn]() { return Kn(C->GustKn); }).OnChanged_Lambda([C, Touch](float V) { C->GustKn = FMath::Max(V, C->WindKn); Touch(); }));
 	// (The wind dial was too big for one column: the direction is a slider here, its compass point beside it.)
 	Row(SNew(SSailSlider).Label(TEXT("Wind from")).Min(0.f).Max(355.f).Step(5.f).Value_Lambda([C]() { return C->WindFromDeg; })
 		.ValueText_Lambda([C]() { return FString::Printf(TEXT("%s  %03.0f°"), *USailSessionSubsystem::CompassPoint(C->WindFromDeg), C->WindFromDeg); })
 		.OnChanged_Lambda([C, Touch](float V) { C->WindFromDeg = V; Touch(); }));
-	Row(SNew(SSailChoice).Label(TEXT("Sky")).Options({ TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Rain"), TEXT("Storms"), TEXT("Fog") })
-		.Index_Lambda([C]() { return SailFrontEndImpl::SkyRowOrder.IndexOfByKey(C->Sky); })
-		.OnChanged_Lambda([C, Touch](int32 I) { C->Sky = SailFrontEndImpl::SkyRowOrder[FMath::Clamp(I, 0, SailFrontEndImpl::SkyRowOrder.Num() - 1)]; Touch(); }));
+	Row(SNew(SSailChoice).Label(TEXT("Sky")).Options(SkyOptions)
+		.Index_Lambda([C, SkyOrder]() { return SkyOrder.IndexOfByKey(C->Sky); })
+		.OnChanged_Lambda([C, Touch, SkyOrder](int32 I)
+		{
+			C->Sky = SkyOrder[FMath::Clamp(I, 0, SkyOrder.Num() - 1)];
+			// docs/ocean-gale/: a gale sky in a breeze is a contradiction: it brings the card's gale wind (still the sliders').
+			if (C->Sky == ESailSky::Gale && C->WindKn < 28.f) { C->WindKn = 35.f; C->GustKn = FMath::Max(C->GustKn, 45.f); }
+			Touch();
+		}));
 	Row(SNew(SSailSlider).Label(TEXT("Time of day")).Min(5.f).Max(22.f).Step(0.25f).Value_Lambda([C]() { return C->LocalHour; })
 		.ValueText_Lambda([C]() { return SailCatalog::ClockText(C->LocalHour); }).OnChanged_Lambda([C](float V) { C->LocalHour = V; C->PresetId = NAME_None; }));
 	Row(SNew(SSailSlider).Label(TEXT("Date")).Min(1.f).Max(12.f).Step(1.f).Value_Lambda([C]() { return float(C->Month); })
@@ -2168,6 +2187,10 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildSettings()
 		Add(SNew(SSailChoice).Label(TEXT("Mono audio")).Options({ TEXT("Off"), TEXT("On") }).Index_Lambda([S]() { return S->bMonoAudio ? 1 : 0; })
 			.OnChanged_Lambda([S](int32 I) { S->bMonoAudio = I == 1; S->Save(); })
 			.Note(TEXT("Every sound in both ears, for hearing on one side or a single speaker. Applies from the next session.")));
+		// Lightning comfort (docs/lightning-comfort/).
+		Add(SNew(SSailChoice).Label(TEXT("Reduce lightning flashes")).Options({ TEXT("Off"), TEXT("On") }).Index_Lambda([S]() { return S->bReduceFlashes ? 1 : 0; })
+			.OnChanged_Lambda([S](int32 I) { S->bReduceFlashes = I == 1; S->Save(); })
+			.Note(TEXT("Lightning lights the sky and the water more softly, fading in and out, at most once a second. The thunder is the same.")));
 		Help = TEXT("Every screen works with the keyboard, a controller or the mouse; the prompts follow whichever you used last.");
 		break;
 	}
@@ -2463,7 +2486,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildLogbook()
 	LogScroll = SNew(SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot().Padding(0.f, 0.f, 18.f, 0.f)[ Page ];
 	const TSharedRef<SWidget> PageSheet = PanelBox(SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Ship's log"), EType::Eyebrow, Accent) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(PageTitle, EType::CardTitle, Fg) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(PageTitle, EType::CardTitle, Fg, true) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 16.f)[ SailUI::Text(PageNote, EType::Body, Muted, true) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 18.f, 6.f)[ Line7(HeadCells, TEXT("Remarks"), EType::Label, Muted) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 18.f, 0.f)[ Rule() ]

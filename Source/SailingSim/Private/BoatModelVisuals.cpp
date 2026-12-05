@@ -506,7 +506,13 @@ namespace
 			for (const FLoosePiece& Piece : LoosePieces)
 			{
 				// (-SailingDebugRopeSim: every rope started again from its lay, by name and why)
-				if (bDebugEvents && Loose->Event(Piece.Job) >= 0)
+				if (bDebugEvents && Loose->Event(Piece.Job) == 4)
+				{
+					// (not a fail-safe: the boat was put down a moment ago, FLooseSettings::SettleSeconds)
+					UE_LOG(LogTemp, Log, TEXT("Rope sim: frame %llu, the %s (look %d) is put back on its lay while the boat settles after a start"), (unsigned long long)GFrameCounter,
+						Ropes[Piece.Lines[0]].Name, int32(Ropes[Piece.Lines[0]].Look));
+				}
+				else if (bDebugEvents && Loose->Event(Piece.Job) >= 0)
 				{
 					static const TCHAR* const Why[4] = { TEXT("the solver laid it again"), TEXT("caught stretched"), TEXT("the wrong side of the mast too long"), TEXT("a jump") };
 					UE_LOG(LogTemp, Log, TEXT("Rope sim: frame %llu, the %s (look %d) starts again from its lay: %s"), (unsigned long long)GFrameCounter, Ropes[Piece.Lines[0]].Name,
@@ -633,6 +639,14 @@ namespace
 			(FPlatformTime::Seconds() - BakeStart) * 1000.0);
 		return Field;
 	}
+}
+
+/** Rope physics: the mast as a loose rope meets it (cm). A rope's rings cut a bend's corner, so a rope round the mast is
+ *  kept a little further off than its skin: 1 cm on a dinghy's mast, 2.5 on the biggest. */
+static double RopeMastRadiusCm(const FBoatConfig& Cfg)
+{
+	const double Skin = 0.5 * Cfg.MastDiameter * CmPerMeter;
+	return Skin + FMath::Clamp(0.1 * Skin + 0.6, 1.0, 2.5);
 }
 
 /** Rope physics (docs/rope-sim/): the player's boat's loose ropes from frame to frame (RopeLoose.h), the boat's shape for
@@ -1274,6 +1288,10 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// AI boats and the ghost keep the free curve and the old drape. -SailingClassicRopes compares.
 	static SailingArgs::FCachedFlag ClassicRopesArg(TEXT("SailingClassicRopes"));
 	const bool bFineRopes = !bTrafficBoat && !bGhost && !ClassicRopesArg.Get();
+	// Rope physics (docs/rope-sim/, RopeLoose.h): the player's boat's slack ropes are loose ropes, on Medium and up;
+	// -SailingNoRopeSim keeps the lay alone.
+	static SailingArgs::FCachedFlag NoRopeSimArg(TEXT("SailingNoRopeSim"));
+	const bool bRopePhysics = bFineRopes && !NoRopeSimArg.Get() && USailingSettings::Get()->Quality != ESailingQuality::Low;
 	auto Label = [](TArray<FRigLine>& Lines, const TCHAR* Name) { for (FRigLine& L : Lines) if (!*L.Name) L.Name = Name; };
 	// Standing rigging: forestay, uppers via the spreaders, lowers, backstay (each where the class has it).
 	const float WireR = 0.25f * FMath::Clamp(float(Boat.GetConfig().MastheadZ / 8.0), 0.8f, 2.4f);
@@ -1413,7 +1431,22 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// (The lazy sheet's way over the cabin top, below: the knot leads where the sheet goes. A self-tacker's second set of
 			// lines lies on the first: its knot a speck, not a second bowline through the first.)
 			FVector LazyVia = RigPoint(ModelHull, TEXT("LazySheetVia"));
-			if (JibClewCm.X < LazyVia.X) LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
+			// Rope physics: a model whose lazy sheet crosses behind the mast (the hero J/22's via is a hand's width aft of it)
+			// has the rope wound once round the mast at every tack, because the clew goes round the mast's front and takes
+			// its sheets with it: the rope could only be laid again, twice a tack (and lay 2.3 cm into the mast's foot until
+			// it was: SailingSim.Visual.SheetClearance on the PC, Dec 3 2026). As a loose rope it crosses in front of the
+			// mast, as a real one lies: far enough forward for its run to the lead to clear the mast, a hand over the deck
+			// there, wherever the clew is (RopeSim::LazySheetFront, RopeLayChecks::SimLooseFront). The lay alone (AI boats,
+			// -SailingNoRopeSim, Low) and the square-rigger keep the model's way.
+			const FBoatConfig& JibCfg = Boat.GetConfig();
+			const double MastXCm = JibCfg.MastX * CmPerMeter;
+			if (bRopePhysics && !bSelfTacker && !JibCfg.HasSquareRig() && LazyVia.X < MastXCm)
+			{
+				const double LazyFront = MastXCm + Sailing::RopeSim::LazySheetFront(RopeMastRadiusCm(JibCfg), JibSheetR, MastXCm - Lead.X, Lead.Y);
+				const double LazyFloor = CrewFloorZ(JibCfg, LazyFront / CmPerMeter, 0.0, bModelTravelerBridge);
+				LazyVia = FVector(LazyFront, 0.0, LazyFloor > -1e8 ? LazyFloor * CmPerMeter + JibSheetR + 5.0 : LazyVia.Z);
+			}
+			else if (JibClewCm.X < LazyVia.X) LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
 			FVector ClewEnd = JibClewCm;
 			if (bFineRopes)
 			{
@@ -1780,11 +1813,19 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		// the boat, fall on the deck and are hauled in), on Medium and up; -SailingNoRopeSim keeps the lay alone. The boat's
 		// shape for them is baked on a worker when the boat changes; until it is there, the lay.
 		Sailing::RopeSim::FLooseRopes* LooseRopes = nullptr;
-		static SailingArgs::FCachedFlag NoRopeSimArg(TEXT("SailingNoRopeSim"));
-		if (bFineRopes && !NoRopeSimArg.Get() && USailingSettings::Get()->Quality != ESailingQuality::Low)
+		if (bRopePhysics)
 		{
 			if (!RopeLooseState.IsValid()) RopeLooseState = MakeShared<FRopeLooseState>();
 			FRopeLooseState& RS = *RopeLooseState;
+			// The boat put down again (ResetBoat: a start, a drill, the R key, another launch spot): her ropes start again from
+			// the lay, and while her sails find their side a rope the wrong side of the mast goes straight back to its lay
+			// (FLooseSettings::SettleSeconds, SailingSim.Visual.RopeSim.LooseSettle).
+			RS.Ropes.Set.SettleSeconds = 3.0;
+			if (bRopesStartAgain)
+			{
+				RS.Ropes.Reset();
+				RS.FeltTime = -1.0;
+			}
 			if (RS.BoatType != int32(Cfg.Type) || RS.HullDepth != HullDepth || RS.bBridge != bModelTravelerBridge)
 			{
 				RS.BoatType = int32(Cfg.Type);
@@ -1837,11 +1878,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 					Sailing::RopeSim::FCapsule Mast;
 					Mast.A = Vec3(Cfg.MastX, 0.0, Cfg.Hulls[0].SheerZ) * CmPerMeter;
 					Mast.B = Vec3(Cfg.MastX, 0.0, Cfg.MastheadZ) * CmPerMeter;
-					// (A rope's rings cut a bend's corner, so a rope round the mast is kept a little further off than its skin: 1 cm
-					// on a dinghy's mast, 2.5 on the biggest. And it is a post: a rope the other side of it from its lay is
-					// laid again, SailingSim.Visual.RopeSim.LooseCaught.)
-					Mast.R = 0.5 * Cfg.MastDiameter * CmPerMeter;
-					Mast.R += FMath::Clamp(0.1 * Mast.R + 0.6, 1.0, 2.5);
+					// (RopeMastRadiusCm: a little further off than its skin. And it is a post: a rope the other side of it from its
+					// lay is laid again, SailingSim.Visual.RopeSim.LooseCaught.)
+					Mast.R = RopeMastRadiusCm(Cfg);
 					Mast.bPost = true;
 					RS.Round.push_back(Mast);
 				}
@@ -1860,6 +1899,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			}
 		}
 		else RopeLooseState.Reset();
+		bRopesStartAgain = false;
 		if (bFineRopes)
 		{
 			LayFineRopes<FNearFlesh>(Ropes, DownD, [&](const FRigLine& L, const FVector& Sag, FNearFlesh& NearFlesh) { return LineContext(L, Sag, NearFlesh); },
@@ -1873,9 +1913,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			static SailingArgs::FCachedFlag DebugRopeSimArg(TEXT("SailingDebugRopeSim"));
 			if (DebugRopeSimArg.Get() && GFrameCounter % 60 == 0)
 			{
-				UE_LOG(LogTemp, Log, TEXT("Rope sim: %d pieces, %d loose (%d awake), %d points, laid again by a fail-safe %d times (solver %d, stretched %d, mast %d), jumps %d"),
+				UE_LOG(LogTemp, Log, TEXT("Rope sim: %d pieces, %d loose (%d awake), %d points, laid again by a fail-safe %d times (solver %d, stretched %d, mast %d), jumps %d, settled after a start %d"),
 					LooseRopes->NumPieces(), LooseRopes->NumLoose(), LooseRopes->NumAwake(), LooseRopes->NumLoosePoints(), LooseRopes->Relays(), LooseRopes->RelaysBy(0),
-					LooseRopes->RelaysBy(1), LooseRopes->RelaysBy(2), LooseRopes->Jumps());
+					LooseRopes->RelaysBy(1), LooseRopes->RelaysBy(2), LooseRopes->Jumps(), LooseRopes->Settles());
 			}
 		}
 		for (FRigLine& L : (bFineRopes ? NoLines : Ropes))
@@ -2343,14 +2383,41 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	{
 		MID->SetScalarParameterValue(TEXT("Breaking"), AWaterSurface::BowWave3On() ? 1.f : 0.f);
 	}
-	const FHullShape& Hull = Boat.GetConfig().Hulls[0];
 	const FWaveField& Waves = GM->GetWaves();
 	// Where and when she is drawn (between her steps for the player's boat, feedback #26), so the sheet stays on her stem.
 	const double Time = DrawnTime;
-	const float Scale = FMath::Clamp(float(Hull.MaxHalfBeam) / 1.2f, 0.5f, 1.5f);
-	const float Head = FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), 0.5f) * Scale;    // m, at the crest (bow-curl-crest: 0.25 read as a wet film at 17 kn)
+	// The bow crash kit (docs/bow-crash/, AWaterSurface::BowCrashOn): a curl on every hull whose bow is in the water (a
+	// catamaran's starboard hull had none; the Hobie's flying hull and a trimaran's dry amas get none), each jumping with
+	// its hull's slam pulse from the contact strip. Off: the first hull's, as before.
+	const bool bCrash = AWaterSurface::BowCrashOn();
+	const Sailing::FBowCrash* Strip = bCrash && Water ? Water->BowCrashFor(this) : nullptr;
+	const std::vector<FHullShape>& Hulls = Boat.GetConfig().Hulls;
+	// Reference footage E1/E2 (docs/bow-crash/): the speed wall by hull Froude number and the leeward side's share by heel.
+	const double HeelNow = Boat.GetTelemetry().Heel;
+	const float HeelK = bCrash ? FMath::SmoothStep(5.f, 10.f, FMath::RadiansToDegrees(float(FMath::Abs(HeelNow)))) : 0.f;
+	const float Wall = bCrash ? FMath::SmoothStep(0.25f, 0.65f, Speed / FMath::Sqrt(9.81f * float(FMath::Max(Boat.GetConfig().WaterlineLength, 1.0)))) : 0.f;
+	TArray<int32, TInlineAllocator<4>> CurlHulls;
+	for (int32 HI = 0; HI < (bCrash ? int32(Hulls.size()) : 1); ++HI)
+	{
+		if (bCrash && Hulls.size() > 1)
+		{
+			// In the water: her keel line under the sea 40% aft of the stem's top.
+			const FHullShape& H = Hulls[HI];
+			const double XC = 0.6 * H.BowX;
+			const Vec3 Keel = DrawnBodyToWorld(Vec3(XC, H.CenterY, H.BottomZ(XC, 0.0, Boat.HullDepth())));
+			if (Keel.Z > Waves.Height(Keel.X, Keel.Y, Time)) continue;
+		}
+		CurlHulls.Add(HI);
+	}
+	if (CurlHulls.Num() == 0)
+	{
+		BowWave->SetVisibility(false);
+		BowLip.Reset();
+		BowLipSide.Reset();
+		return;
+	}
 	const float Fade = FMath::Clamp((Speed - 1.5f) / 1.5f, 0.f, 1.f);
-	const float Lip = FMath::Clamp((Speed - 2.f) / 2.5f, 0.f, 1.f);
+	const float SpeedLip = FMath::Clamp((Speed - 2.f) / 2.5f, 0.f, 1.f);
 	// pc/ultra-spray (docs/ultra-spray): M_BowWave's close-up streaks and flecks, on Ultra (vertex colour blue; -SailingNoUltraSpray compares).
 	static SailingArgs::FCachedFlag NoUltraSprayArg(TEXT("SailingNoUltraSpray"));
 	const float Fine = USailingSettings::Get()->Quality == ESailingQuality::Ultra && !NoUltraSprayArg.Get() ? 1.f : 0.f;
@@ -2358,92 +2425,111 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	TArray<FVector2D> UV;
 	TArray<FLinearColor> Col;
 	TArray<int32> Tris;
-	V.Reserve(2 * NS * NU); UV.Reserve(2 * NS * NU); Col.Reserve(2 * NS * NU);
+	V.Reserve(2 * CurlHulls.Num() * NS * NU); UV.Reserve(2 * CurlHulls.Num() * NS * NU); Col.Reserve(2 * CurlHulls.Num() * NS * NU);
 	const AWaterSurface* Drawn = bClassic ? nullptr : Water.Get();
 	auto WakeAt = [Drawn](double X, double Y) { return Drawn ? double(Drawn->DrawnWakeHeightAt(X, Y)) : 0.0; };
 	BowLip.Reset();
-	// From where the bow meets the water (BowX is the stem's top: raked bows overhang it; the spray peels from 0.55-0.8 of it).
-	const double X0 = Hull.BowX * 0.8, X1 = Hull.BowX * 0.45;
-	for (int32 Side = 0; Side < 2; ++Side)
+	BowLipSide.Reset();
+	for (const int32 HI : CurlHulls)
 	{
-		const double S = Side == 0 ? 1.0 : -1.0;
-		const int32 Base = V.Num();
-		for (int32 I = 0; I < NS; ++I)
+		const FHullShape& Hull = Hulls[HI];
+		const float Scale = FMath::Clamp(float(Hull.MaxHalfBeam) / 1.2f, 0.5f, 1.5f);
+		// The slam pulse (0..1, decaying over a third of a second): the curl leaps when she buries her bow, and its lip thickens.
+		const float Pulse = Strip ? float(Strip->SlamPulse(HI)) : 0.f;
+		const float BaseHead = FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), 0.5f) * Scale;    // m, at the crest (bow-curl-crest: 0.25 read as a wet film at 17 kn)
+		// Speed wall (reference footage E1): past hull Froude 0.25 the crest's cap rises from 0.5 m toward 1 m (x Scale).
+		const float FastHead = bCrash ? FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), (0.5f + 0.5f * Wall) * Scale) : BaseHead;
+		const float Head = bCrash ? FMath::Min(FastHead * (1.f + 1.5f * Pulse) + 0.25f * Pulse * Scale, 0.9f + 0.4f * Wall) : BaseHead;
+		const float Lip = FMath::Max(SpeedLip, Pulse);
+		// From where the bow meets the water (BowX is the stem's top: raked bows overhang it; the spray peels from 0.55-0.8 of it).
+		const double X0 = Hull.BowX * 0.8, X1 = Hull.BowX * 0.45;
+		for (int32 Side = 0; Side < 2; ++Side)
 		{
-			const float Tt = float(I) / (NS - 1);
-			const double X = FMath::Lerp(X0, X1, double(Tt));
-			const double Aft = X0 - X;                                         // m aft of the stem
-			const float Rise = FMath::Sin(0.5f * PI * FMath::Min(Tt / 0.15f, 1.f)) * FMath::Exp(-2.6f * FMath::Max(Tt - 0.12f, 0.f));
-			const float H = Head * Rise;
-			// The root: where this station's side meets the sea as she heels and pitches now (heeled, the lee waterline lies
-			// well outboard of the upright half-beam: rooted there the sheet lay on her topsides). The side is first taken as
-			// a wall at the deck's half-beam; along it the world height is linear in body z, so one step solves for the sea.
-			double YHull = Hull.CenterY + S * FMath::Max(Hull.DeckHalfBeam(X), 0.02);
-			auto SeaZ = [&](double Y)
+			const double S = Side == 0 ? 1.0 : -1.0;
+			// Heel (reference footage E2): the leeward curl stands 1.3x, the windward 0.6x, past about 10 deg.
+			const float SideGain = FMath::Lerp(1.f, (S > 0.0) == (HeelNow < 0.0) ? 1.3f : 0.6f, HeelK);
+			const int32 Base = V.Num();
+			for (int32 I = 0; I < NS; ++I)
 			{
-				const Vec3 Z0 = DrawnBodyToWorld(Vec3(X, Y, 0.0)), Z1 = DrawnBodyToWorld(Vec3(X, Y, 1.0));
-				const double Sea0 = Waves.Height(Z0.X, Z0.Y, Time);
-				return FMath::Abs(Z1.Z - Z0.Z) > 1e-3 ? FMath::Clamp((Sea0 - Z0.Z) / (Z1.Z - Z0.Z), -1.5, 1.5) : 0.0;
-			};
-			double Zb = SeaZ(YHull);
-			// bowwave-stem: then in to the skin at that height. A fine, flared entry is much narrower at the water than at the
-			// deck (the J/22's 0.3 m against 0.6 a side, 0.6 m aft of the stem): rooted at the deck's edge the sheet stood out on
-			// open water, its crest a flat white band off the stem. The half-beam where the hull's surface (FHullShape::BottomZ)
-			// reaches the sea's height, by bisection, then the sea's height there again.
-			const double Deck = FMath::Max(Hull.DeckHalfBeam(X), 0.02);
-			if (Zb < Hull.SheerHeight(X) && Hull.BottomZ(X, 0.0, Boat.HullDepth()) < Zb)
-			{
-				double Lo = 0.0, Hi = Deck;
-				for (int32 K = 0; K < 16; ++K)
+				const float Tt = float(I) / (NS - 1);
+				const double X = FMath::Lerp(X0, X1, double(Tt));
+				const double Aft = X0 - X;                                         // m aft of the stem
+				const float Rise = FMath::Sin(0.5f * PI * FMath::Min(Tt / 0.15f, 1.f)) * FMath::Exp(-2.6f * FMath::Max(Tt - 0.12f, 0.f));
+				const float H = Head * Rise * SideGain;
+				// The root: where this station's side meets the sea as she heels and pitches now (heeled, the lee waterline lies
+				// well outboard of the upright half-beam: rooted there the sheet lay on her topsides). The side is first taken as
+				// a wall at the deck's half-beam; along it the world height is linear in body z, so one step solves for the sea.
+				double YHull = Hull.CenterY + S * FMath::Max(Hull.DeckHalfBeam(X), 0.02);
+				auto SeaZ = [&](double Y)
 				{
-					const double Mid = 0.5 * (Lo + Hi);
-					(Hull.BottomZ(X, Mid, Boat.HullDepth()) < Zb ? Lo : Hi) = Mid;
+					const Vec3 Z0 = DrawnBodyToWorld(Vec3(X, Y, 0.0)), Z1 = DrawnBodyToWorld(Vec3(X, Y, 1.0));
+					const double Sea0 = Waves.Height(Z0.X, Z0.Y, Time);
+					return FMath::Abs(Z1.Z - Z0.Z) > 1e-3 ? FMath::Clamp((Sea0 - Z0.Z) / (Z1.Z - Z0.Z), -1.5, 1.5) : 0.0;
+				};
+				double Zb = SeaZ(YHull);
+				// bowwave-stem: then in to the skin at that height. A fine, flared entry is much narrower at the water than at the
+				// deck (the J/22's 0.3 m against 0.6 a side, 0.6 m aft of the stem): rooted at the deck's edge the sheet stood out on
+				// open water, its crest a flat white band off the stem. The half-beam where the hull's surface (FHullShape::BottomZ)
+				// reaches the sea's height, by bisection, then the sea's height there again.
+				const double Deck = FMath::Max(Hull.DeckHalfBeam(X), 0.02);
+				if (Zb < Hull.SheerHeight(X) && Hull.BottomZ(X, 0.0, Boat.HullDepth()) < Zb)
+				{
+					double Lo = 0.0, Hi = Deck;
+					for (int32 K = 0; K < 16; ++K)
+					{
+						const double Mid = 0.5 * (Lo + Hi);
+						(Hull.BottomZ(X, Mid, Boat.HullDepth()) < Zb ? Lo : Hi) = Mid;
+					}
+					YHull = Hull.CenterY + S * FMath::Max(Hi, 0.02);
+					Zb = SeaZ(YHull);
 				}
-				YHull = Hull.CenterY + S * FMath::Max(Hi, 0.02);
-				Zb = SeaZ(YHull);
+				const Vec3 Root = DrawnBodyToWorld(Vec3(X, YHull, Zb));
+				const Vec3 Off = DrawnBodyToWorld(Vec3(X, YHull + S, Zb));
+				FVector2D Out(Off.X - Root.X, Off.Y - Root.Y);
+				Out = Out.GetSafeNormal();
+				// Bow wave 2: the grid's crest beside her here, read 15 and 30 cm out (the cells under her are pressed down), and
+				// what the sheet adds over the drawn water to reach the higher crest. Classic: the formula over the bare waves.
+				const float Grid = Drawn ? float(FMath::Max(WakeAt(Root.X + Out.X * 0.15, Root.Y + Out.Y * 0.15), WakeAt(Root.X + Out.X * 0.3, Root.Y + Out.Y * 0.3))) : 0.f;
+				const float Crest = bClassic ? H : FMath::Max(H, Grid * Fade);
+				const float Extra = bClassic ? H : FMath::Max(Crest - Grid, 0.f);
+				const double Width = 0.12 * Scale + 0.36 * Aft;                    // out to the Kelvin wedge
+				for (int32 J = 0; J < NU; ++J)
+				{
+					const float U = float(J) / (NU - 1);
+					// Across: highest at the hull, a shoulder (the lip, curling outward at speed), then down to the sea; 4 cm off
+					// her skin.
+					const float Profile = FMath::Pow(1.f - U, 1.3f) + Lip * 0.35f * FMath::Sin(PI * FMath::Min(U / 0.45f, 1.f)) * (1.f - U);
+					const double Reach = 0.04 + U * Width + 0.04 * Lip * FMath::Sin(PI * U);
+					const double WX = Root.X + Out.X * Reach, WY = Root.Y + Out.Y * Reach;
+					const double Sea = Waves.Height(WX, WY, Time) + WakeAt(WX, WY);
+					const double Top = Sea + double(Extra * Profile) + 0.01;
+					FVector P = SailingFrame::ToWorld(GetWorld(), WX, WY, 0.0);
+					P.Z = WaterSurfaceZ + Top * CmPerMeter;
+					V.Add(P);
+					UV.Add(FVector2D(U, Tt));
+					// Fades: in from the stem, out aft, into the sea at the outer edge (the material) and softly at the root.
+					const float Ends = FMath::SmoothStep(0.f, 0.18f, Tt) * (1.f - Tt * Tt);
+					// Bow wave 2: the crest is where the sheet stands highest at her side, the formula's or the grid's (classic: the
+					// formula's rise alone).
+					const float CrestW = bClassic ? Rise : FMath::Clamp(Crest / FMath::Max(Head, 0.02f), 0.f, 1.f);
+					if (J == 1)
+					{
+						BowLip.Add(FVector4(WX, WY, Top, double(CrestW * Fade * Ends * FMath::SmoothStep(0.1f, 0.35f, Tt))));
+						BowLipSide.Add(float(S));
+					}
+					// bowwave-stem: M_BowWave's crest is a band across the sheet's width (in u), so over the first stations, where
+					// the sheet is only 15-30 cm wide, it whitened the whole of it: a flat white blob at the stem in a chop. The crest
+					// (G) builds in over the first third, where the sheet has widened (the curl tops over a little aft of the stem).
+					Col.Add(FLinearColor(Lip, CrestW * FMath::SmoothStep(0.1f, 0.35f, Tt), Fine, Fade * Ends * FMath::SmoothStep(0.f, 0.2f, U + 0.05f)));
+				}
 			}
-			const Vec3 Root = DrawnBodyToWorld(Vec3(X, YHull, Zb));
-			const Vec3 Off = DrawnBodyToWorld(Vec3(X, YHull + S, Zb));
-			FVector2D Out(Off.X - Root.X, Off.Y - Root.Y);
-			Out = Out.GetSafeNormal();
-			// Bow wave 2: the grid's crest beside her here, read 15 and 30 cm out (the cells under her are pressed down), and
-			// what the sheet adds over the drawn water to reach the higher crest. Classic: the formula over the bare waves.
-			const float Grid = Drawn ? float(FMath::Max(WakeAt(Root.X + Out.X * 0.15, Root.Y + Out.Y * 0.15), WakeAt(Root.X + Out.X * 0.3, Root.Y + Out.Y * 0.3))) : 0.f;
-			const float Crest = bClassic ? H : FMath::Max(H, Grid * Fade);
-			const float Extra = bClassic ? H : FMath::Max(Crest - Grid, 0.f);
-			const double Width = 0.12 * Scale + 0.36 * Aft;                    // out to the Kelvin wedge
-			for (int32 J = 0; J < NU; ++J)
+			for (int32 I = 0; I + 1 < NS; ++I)
 			{
-				const float U = float(J) / (NU - 1);
-				// Across: highest at the hull, a shoulder (the lip, curling outward at speed), then down to the sea; 4 cm off
-				// her skin.
-				const float Profile = FMath::Pow(1.f - U, 1.3f) + Lip * 0.35f * FMath::Sin(PI * FMath::Min(U / 0.45f, 1.f)) * (1.f - U);
-				const double Reach = 0.04 + U * Width + 0.04 * Lip * FMath::Sin(PI * U);
-				const double WX = Root.X + Out.X * Reach, WY = Root.Y + Out.Y * Reach;
-				const double Sea = Waves.Height(WX, WY, Time) + WakeAt(WX, WY);
-				const double Top = Sea + double(Extra * Profile) + 0.01;
-				FVector P = SailingFrame::ToWorld(GetWorld(), WX, WY, 0.0);
-				P.Z = WaterSurfaceZ + Top * CmPerMeter;
-				V.Add(P);
-				UV.Add(FVector2D(U, Tt));
-				// Fades: in from the stem, out aft, into the sea at the outer edge (the material) and softly at the root.
-				const float Ends = FMath::SmoothStep(0.f, 0.18f, Tt) * (1.f - Tt * Tt);
-				// Bow wave 2: the crest is where the sheet stands highest at her side, the formula's or the grid's (classic: the
-				// formula's rise alone).
-				const float CrestW = bClassic ? Rise : FMath::Clamp(Crest / FMath::Max(Head, 0.02f), 0.f, 1.f);
-				if (J == 1) BowLip.Add(FVector4(WX, WY, Top, double(CrestW * Fade * Ends * FMath::SmoothStep(0.1f, 0.35f, Tt))));
-				// bowwave-stem: M_BowWave's crest is a band across the sheet's width (in u), so over the first stations, where
-				// the sheet is only 15-30 cm wide, it whitened the whole of it: a flat white blob at the stem in a chop. The crest
-				// (G) builds in over the first third, where the sheet has widened (the curl tops over a little aft of the stem).
-				Col.Add(FLinearColor(Lip, CrestW * FMath::SmoothStep(0.1f, 0.35f, Tt), Fine, Fade * Ends * FMath::SmoothStep(0.f, 0.2f, U + 0.05f)));
-			}
-		}
-		for (int32 I = 0; I + 1 < NS; ++I)
-		{
-			for (int32 J = 0; J + 1 < NU; ++J)
-			{
-				const int32 A = Base + I * NU + J, B = A + 1, C = A + NU, D = C + 1;
-				if (Side == 0) Tris.Append({ A, C, D, A, D, B }); else Tris.Append({ A, D, C, A, B, D });
+				for (int32 J = 0; J + 1 < NU; ++J)
+				{
+					const int32 A = Base + I * NU + J, B = A + 1, C = A + NU, D = C + 1;
+					if (Side == 0) Tris.Append({ A, C, D, A, D, B }); else Tris.Append({ A, D, C, A, B, D });
+				}
 			}
 		}
 	}
@@ -2452,9 +2538,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	TArray<FProcMeshTangent> Tan;
 	N.SetNum(V.Num());
 	Tan.SetNum(V.Num());
-	for (int32 Side = 0; Side < 2; ++Side)
+	for (int32 StripI = 0; StripI < 2 * CurlHulls.Num(); ++StripI)
 	{
-		const int32 Base = Side * NS * NU;
+		const int32 Base = StripI * NS * NU;
 		for (int32 I = 0; I < NS; ++I)
 		{
 			for (int32 J = 0; J < NU; ++J)
@@ -2517,6 +2603,13 @@ void ASailboatPawn::UpdateBoatWetness(float DeltaSeconds)
 		}
 		LastBowM = BowNow;
 		bHasLastBow = true;
+		// The bow crash kit (docs/bow-crash/): every slam and slap along her bows and sides throws water up her topsides, and
+		// the camera's buffet takes the hardest closing anywhere along her forward stations, not one point's.
+		if (const Sailing::FBowCrash* Strip = AWaterSurface::BowCrashOn() && Water ? Water->BowCrashFor(this) : nullptr)
+		{
+			for (const Sailing::FBowCrashEvent& E : Strip->Events()) Throw += 0.012f * float(FMath::Min(E.Closing, 2.5));
+			BuffetSlamClosing = T.SpeedThroughWater > 1.5 ? FMath::Max(BuffetSlamClosing, Strip->MaxBowClosing()) : 0.0;
+		}
 		SprayWetness = FMath::Clamp(SprayWetness + Throw - DeltaSeconds / 40.f, 0.f, 1.f);
 	}
 	// Storm look 2 (docs/storm-look/green-water/): solid water over her sheer (the bow buried, the lee rail under) comes

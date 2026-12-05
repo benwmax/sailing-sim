@@ -178,7 +178,8 @@ float edgeM = 20.0 - max(bf.x, bf.y);
 float ang = 6.2831853 * G.Hash(blk + float2(0.13, 0.71));
 float stripe = frac(dot(p.xy, float2(cos(ang), sin(ang))) / 5.0) < 0.5 ? -1.0 : 1.0;
 base *= 1.0 + 0.04 * stripe * smoothstep(0.55, 0.9, w[0]) * smoothstep(0.0, 3.0, edgeM);
-float wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n1, h)) * wet0;
+// (With the shore wash on, below, the waves wet the bank themselves: this fixed band is then the damp ground above them.)
+float wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n1, h)) * wet0 * (1.0 - 0.55 * ShoreWash.w);
 base *= 1.0 - dark * wet;
 // #804's rule from M_Terrain: a wet bank seen at a grazing angle glowed white; only near-flat ground keeps the scans' wet gloss.
 rwet = max(rwet, lerp(0.62, rwet, smoothstep(0.88, 0.97, N.z)));
@@ -190,6 +191,73 @@ nT = lerp(nT, float3(0, 0, 1), under);
 float film = (1.0 - smoothstep(0.02, 0.10, h)) * (h > -0.05 ? 1.0 : 0.0) * wet0;
 base = lerp(base, base * float3(0.62, 0.74, 0.46), film * 0.8);
 base = lerp(base, base * float3(0.55, 0.6, 0.45), under);
+// Waves at the shore (docs/shore-wash/, Tools/envloop/shore-wash/shore_wash.py): the water itself climbs the bank with
+// each wave (M_WaterV4's vertices); the ground draws what it leaves: the band it wetted, drying behind it, the beads of
+// bubbles at its edge and the lace it strands. The same clock, place-to-place timing and wave sizes as M_WaterV4
+// (MPC_World.ShoreWash: clock in cycles, period, wave height, on). Only on the shore's own ground, within a metre of the
+// water's height.
+[branch] if (ShoreWash.w > 0.0 && wet0 > 0.0 && h > -0.02 && h < 1.0)
+{
+    float2 swXY = p.xy;
+    float swClock = ShoreWash.x, swTp = max(ShoreWash.y, 0.5), swH = ShoreWash.z;
+    float swOn = ShoreWash.w * wet0;
+    float swLace = smoothstep(0.5, 0.9, 0.5 + 0.32 * G.VNoise(p1 / 0.16 + float2(3.7, -1.9)) + 0.28 * G.VNoise(p3 / 0.06 + float2(-8.3, 2.2)));
+
+float2 swQ = frac(swXY / 64.0);
+float swPsi = 0.10 * sin(6.2831853 * (3.0 * swQ.x + 2.0 * swQ.y)) + 0.07 * sin(6.2831853 * (5.0 * swQ.y - 2.0 * swQ.x) + 1.7);
+
+float swNz = max(N.z, 0.05);
+// The level comes from one nominal slope (FShoreWash::BreathSlope, as the water's own rise does), not the pixel's. A lidar
+// bank's slope changes by the metre, and a level that followed it broke the band into patches (the PC's stills, Dec 3).
+float swBeta = 0.1;
+
+float swCyc = swClock + swPsi - 0.13;
+float swN = floor(swCyc);
+float swFr = swCyc - swN;
+float swHL = swH * 9.81 * swTp * swTp / 6.2831853;
+float swB = min(max(swBeta, 0.02), 0.3);
+float swSet = 0.35 * swB * sqrt(swHL);
+float swSwing = min(sqrt(swHL * (0.563 * swB * swB + 0.004)), 0.6 * swB * swTp * sqrt(9.81 * swH));
+float swR2 = 1.1 * (swSet + 0.5 * swSwing);
+float swSa = 5.0 * swQ.x - 3.0 * swQ.y;
+float swSb = 2.0 * swQ.x + 7.0 * swQ.y;
+float swS0 = 0.55 + 0.75 * saturate(0.5 + 0.3 * sin(6.2831853 * (swN * 0.3818359375 + swSa)) + 0.2 * sin(6.2831853 * (swN * 0.1533203125 - swSb) + 1.1));
+float swS1 = 0.55 + 0.75 * saturate(0.5 + 0.3 * sin(6.2831853 * ((swN - 1.0) * 0.3818359375 + swSa)) + 0.2 * sin(6.2831853 * ((swN - 1.0) * 0.1533203125 - swSb) + 1.1));
+float swS2 = 0.55 + 0.75 * saturate(0.5 + 0.3 * sin(6.2831853 * ((swN - 2.0) * 0.3818359375 + swSa)) + 0.2 * sin(6.2831853 * ((swN - 2.0) * 0.1533203125 - swSb) + 1.1));
+float swStroke = swFr < 0.3 ? sin(swFr * 5.2359878) : pow(saturate(cos((swFr - 0.3) * 2.2439948)), 1.3);
+float swZ = swSet + swSwing * (0.5 * swS0 * swStroke - 0.12);
+
+float swFall = max(swR2, 0.01) * swTp / 12.0;
+float swNow = swFr < 0.3 ? swZ : swSet + swSwing * (0.5 * swS0 - 0.12) - swFall * (swFr - 0.3);
+float swTop = max(max(swNow, swZ), max(swSet + swSwing * (0.5 * swS1 - 0.12) - swFall * (swFr + 0.7), swSet + swSwing * (0.5 * swS2 - 0.12) - swFall * (swFr + 1.7)));
+
+// The water itself climbs the bank (M_WaterV4's vertices rise by this level on land: WATER_VERTEX), so the bank draws
+// only what the water leaves. (The first two cuts drew the sheet here, as tinted ground under a foam line: on the Mac's
+// stills, Dec 3, it read as a grey kerb laid along the waterline, the same width everywhere.)
+// The wet band: up to the highest of the last waves, its top ragged along the shore.
+float swIn = step(-0.01, h) * swOn;
+float swHw = h + 0.35 * swR2 * ((0.5 + 0.5 * n2) - 0.5);
+float swWet = smoothstep(0.0, 0.02 + 0.08 * swR2, swTop - swHw) * swIn;
+// (Feedback #29: only near-flat ground keeps a wet gloss; a sloping wet face mirrored the sky as a cream glow.)
+float swFlat = smoothstep(0.88, 0.97, swNz);
+base = lerp(base, base * 0.62, swWet);
+rough = lerp(rough, lerp(0.58, 0.42, swFlat), swWet);
+// Foam, on ground only (nothing clings to a face steeper than about 40 degrees): beads of bubbles along the water's
+// edge, a centimetre or two of height either side of it (seen through the last of the water too), brightest as the
+// wave runs in; and the lace a wave strands between its top and the falling edge, thinning as it drains. Both are
+// broken by the lace noise: an unbroken line read as a cord.
+float swGround = smoothstep(0.6, 0.85, swNz);
+float swEdgeAmt = swFr < 0.3 ? smoothstep(0.0, 0.15, swFr) : pow(saturate(1.0 - (swFr - 0.3) / 0.7), 1.6);
+float swD = swZ - h;
+float swEdge = exp(-abs(swD) / (0.06 * swSwing + 0.004));
+float swLeft = saturate(1.0 + swD / (0.45 * swSwing + 0.01)) * step(swD, 0.0) * step(h, swNow);
+float swFoam = saturate((0.3 + 0.7 * swEdgeAmt) * swEdge * (0.3 + 0.7 * swLace) + 0.4 * swEdgeAmt * swLace * swLeft) * swGround * swIn * 0.70 * smoothstep(0.03, 0.14, swH);
+base = lerp(base, float3(0.74, 0.76, 0.74), swFoam);
+rough = lerp(rough, 0.9, swFoam);
+
+    // Foam lies over the scans' relief.
+    nT = lerp(nT, float3(0, 0, 1), 0.6 * swFoam);
+}
 float3 T = normalize(float3(1, 0, 0) - N * N.x);
 float3 B = cross(N, T);
 WN = normalize(T * nT.x + B * nT.y + N * nT.z);

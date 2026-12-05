@@ -914,13 +914,33 @@ void SSailHud::Construct(const FArguments& A)
 			]
 		]
 		// Top-centre: the compass tape and heading (the toasts moved to the message stack, centre right).
-		// (Centred on the screen and padded clear of the strip and the right-hand panels: it narrows on a 4:3 screen rather than
-		// overlapping them.)
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(M + 530.f, M, M + 530.f, M))
+		// The heading tape and the points chip, top centre between the left column and the minimap: centred on the screen where
+		// there is room, else in the gap between them (at 130% HUD on a 4:3 screen a fixed 530 each side left the tape a sliver).
+		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Top)
+			.Padding(TAttribute<FMargin>::CreateLambda([this]() { return TopCentreMargin(LayoutWidth, TopLeftWidth); }))
+		[
+		// Centred inside the padded gap by the box: the overlay slot's own centring shifts the child by the whole
+		// left-right padding difference, not half of it, which put the tape and chip under the minimap at 130%.
+		SNew(SBox).HAlign(HAlign_Center)
 		[
 			SNew(SVerticalBox).Visibility_Lambda(NotOff)
-			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MaxDesiredWidth(650.f).MinDesiredWidth(260.f).HeightOverride(50.f)[ SNew(SCompassTape).Heading_Lambda(Heading).WindFrom_Lambda(WindFrom).Bare_Lambda(Bare) ] ]
+			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MaxDesiredWidth_Lambda([this]() { return FOptionalSize(FMath::Min(650.f, TopCentreRoom())); }).MinDesiredWidth(260.f).HeightOverride(50.f)[ SNew(SCompassTape).Heading_Lambda(Heading).WindFrom_Lambda(WindFrom).Bare_Lambda(Bare) ] ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f)[ ShadowText(TAttribute<FText>::CreateLambda([this]() { return HeadingText; }), EType::Value, FSlateColor(Fg), false) ]
+			// Rules points (Bean, Dec 3 2026: off the middle of the screen and the boat, and smaller): a slim chip under the
+			// heading, the number in its colour then what it was for, in small type.
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
+			[
+				SNew(SBox).MaxDesiredWidth_Lambda([this]() { return FOptionalSize(FMath::Min(420.f, TopCentreRoom())); }).Visibility_Lambda([this]() { return bPoints && Mode < 2 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[
+					SNew(SBorder).BorderImage(Rounded(Ink.CopyWithNewOpacity(0.85f), 4.f, Line, 1.f)).Padding(FMargin(10.f, 4.f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)[ ShadowText(Attr(PointsValue), EType::Ui, ColorAttr(PointsColor), false) ]
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ ShadowText(Attr(PointsText), EType::Small, FSlateColor(Fg), true) ]
+					]
+				]
+			]
+		]
 		]
 		// The wrist compass (Phase 8): with the interface off, a glance at the wrist, bottom left where the instruments were.
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(M)
@@ -936,7 +956,7 @@ void SSailHud::Construct(const FArguments& A)
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 10.f)
-			[ SNew(SBox).WidthOverride(210.f).HeightOverride(210.f).Visibility_Lambda(Full)[ SNew(SMiniMap).Player(Player).Map(MapBrush) ] ]
+			[ SNew(SBox).WidthOverride(MiniMapWidth).HeightOverride(MiniMapWidth).Visibility_Lambda(Full)[ SNew(SMiniMap).Player(Player).Map(MapBrush) ] ]
 			+ SVerticalBox::Slot().FillHeight(1.f).HAlign(HAlign_Right)
 			[
 			SAssignNew(RightPanelsRoom, SBox).VAlign(VAlign_Top)
@@ -1000,7 +1020,7 @@ void SSailHud::Construct(const FArguments& A)
 			]
 		]
 		// Centre-right: the messages (Bean Nov 15: easier to read over the scene, centre right). The captain's call, toasts,
-		// rules points, signals heard and sound captions, each on a solid card, stacked from the screen's middle; left of the
+		// signals heard and sound captions, each on a solid card, stacked from the screen's middle; left of the
 		// right-hand panels when they show, and kept right of the boat where the screen is wide enough.
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center)
 			.Padding(TAttribute<FMargin>::CreateLambda([this, M]() { return FMargin(M, M, M + (RightPanelsShown() ? RightColumnWidth + MessageGap : 0.f), M); }))
@@ -1041,16 +1061,6 @@ void SSailHud::Construct(const FArguments& A)
 					SNew(SBox).Visibility_Lambda([this]() { return bToast ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 					[ MessageCard([this]() { return ToastColor; }, ShadowText(Attr(ToastText), EType::Ui, FSlateColor(Fg), true)) ]
 				]
-				// Rules points: the number large in its colour, then what it was for.
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 10.f)
-				[
-					SNew(SBox).Visibility_Lambda([this]() { return bPoints && Mode < 2 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-					[
-						MessageCard([this]() { return PointsColor; }, SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 14.f, 0.f)[ ShadowText(Attr(PointsValue), EType::CardTitleM, ColorAttr(PointsColor), false) ]
-							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ ShadowText(Attr(PointsText), EType::Ui, FSlateColor(Fg), true) ])
-					]
-				]
 				// Signals heard and vessels keeping clear: the last 8 seconds.
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 10.f)
 				[
@@ -1070,6 +1080,22 @@ void SSailHud::Construct(const FArguments& A)
 		]
 	];
 	Refresh();
+}
+
+FMargin SSailHud::TopCentreMargin(float Width, float LeftWidth)
+{
+	const float M = SailUI::HudMargin;
+	const float Left = M + FMath::Max(LeftWidth, 0.f) + MessageGap;
+	const float Right = M + MiniMapWidth + MessageGap;
+	const float Sym = FMath::Max(Left, Right);
+	if (Width - 2.f * Sym >= TopCentreMinWidth) return FMargin(Sym, M, Sym, M);   // centred on the screen
+	return FMargin(Left, M, Right, M);                                             // centred in the gap
+}
+
+float SSailHud::TopCentreRoom() const
+{
+	const FMargin Pad = TopCentreMargin(LayoutWidth, TopLeftWidth);
+	return FMath::Max(120.f, LayoutWidth - Pad.Left - Pad.Right);
 }
 
 bool SSailHud::RightPanelsShown() const
@@ -1180,6 +1206,12 @@ void SSailHud::Tick(const FGeometry& G, const double Now, const float Dt)
 	}
 	// The left-hand column: drop the tip card's and the rules callout's explainers when they outgrow the room above the
 	// instruments.
+	// The left column's laid-out width (its desired width counts wrapping text unwrapped).
+	if (LeftPanels.IsValid())
+	{
+		const float Laid = float(LeftPanels->GetTickSpaceGeometry().GetLocalSize().X);
+		if (Laid > 0.f) TopLeftWidth = Laid;
+	}
 	if (LeftPanels.IsValid() && LeftPanelsRoom.IsValid())
 	{
 		const float Room = float(LeftPanelsRoom->GetTickSpaceGeometry().GetLocalSize().Y);
@@ -1219,7 +1251,7 @@ void SSailHud::Refresh()
 	const USailSessionSubsystem* Session = USailSessionSubsystem::Get(P);
 	// Without a session's own temperature, the weather's air (the mistral's cold 13 C).
 	const float TempF = Session && Session->bHasActive ? Session->Active.Conditions.AirTempF : float(Wx.AirC * 9.0 / 5.0 + 32.0);
-	SkyText = FText::FromString(FString::Printf(TEXT("%s · %.0f°F"), UTF8_TO_TCHAR(WeatherPresetName(GM->GetWeather().GetPreset())), TempF));
+	SkyText = FText::FromString(FString::Printf(TEXT("%s · %.0f°F"), *GM->GetWeatherDisplayName(), TempF));
 	bTidal = Lake.IsTidal();
 	bCoast = Lake.IsCoast();
 	if (bTidal)
@@ -1436,8 +1468,8 @@ void SSailHud::Refresh()
 			if (WhyKey == TEXT("Semicolon")) WhyKey = TEXT(";");
 			else if (WhyKey == TEXT("Apostrophe")) WhyKey = TEXT("'");
 			TipHint = Why.IsEmpty() || bSorted ? FText::GetEmpty() : FText::FromString(bTipWhy
-				? FString::Printf(TEXT("%s or Esc: back to sailing"), *WhyKey)
-				: FString::Printf(TEXT("%s  Why"), *WhyKey));
+				? FString::Printf(TEXT("Back to sailing: %s or Esc"), *WhyKey)
+				: FString::Printf(TEXT("Why: press %s"), *WhyKey));
 		}
 		// Nothing (left) to explain: back to sailing. In a race the clock runs, so the why closes with its card.
 		if (bWhyKey && !bTipWhy) { P->SetCoachWhy(false); bWhyWasOpen = false; }

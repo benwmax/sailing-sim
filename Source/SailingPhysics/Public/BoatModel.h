@@ -240,6 +240,9 @@ namespace Sailing
 		double PropSpeedKnots = 7.0;   // speed at which the thrust ahead falls to zero (pitch speed)
 		double PropDiameter = 0.25;    // m
 		double PropWalk = 0.06;        // side force in reverse as a fraction of thrust (right-handed: stern to port)
+		// Drag area (Cd x A, m^2) of a propeller and its leg that stay in the water under sail: a fixed propeller locked
+		// in gear and its saildrive. 0 for a raised outboard or a folding propeller (every boat but the Lagoon so far).
+		double SailingDragCdA = 0.0;
 		int Hull = 0;
 	};
 
@@ -283,6 +286,16 @@ namespace Sailing
 		// fleet's 0.4 and 2.0 (calibrated with the J/22's polar). A boat whose own lines say otherwise sets its own (Bluebonnet).
 		double HeelFrictionCoef = 0.4, HeelResiduaryCoef = 2.0;
 		double HeaveDamping = 900.0;      // N s/m^3 per m^2 of submerged column (radiation damping stand-in)
+		// docs/speed-damping/: with way on, water streams under her bottom, and a column moving up or down at w through
+		// it meets it at an angle w / speed: the bottom works like a wide, short wing and its lift pushes back. So her heave
+		// and pitch damping grow with her speed through the water: HeaveDampingSpeedCoef x rho x speed (N s/m^3 per m^2)
+		// on top of HeaveDamping, against the water's heave and pitch along her (BoatModel.cpp says why). 1.0 means a lift
+		// slope of 2 per radian, more than the bottom's lift alone (slender-wing theory gives the J/22's about 0.6): it also
+		// stands in for the growth of her wave-making damping with speed. Without it she overshot the tilt of every short
+		// wave sailing upwind (the J/22 1.65 times in the Gulf, Bluebonnet 2.1 times). It grows to her hull speed (Froude
+		// 0.4) and fades out by Froude 0.55, where surfing takes over. The planing dinghies (their PlaningLift is the
+		// bottom's lift), the foiler (her hull flies) and the Hobie 16 (slim hulls) set 0.
+		double HeaveDampingSpeedCoef = 1.0;
 		double YawDampingLinear = 400.0;  // N m s, low-speed yaw damping
 		double HullLateralCd = 1.0;
 		double HullLateralArea = 0.55;    // m^2 at each of two stations (shared among the hulls by displacement)
