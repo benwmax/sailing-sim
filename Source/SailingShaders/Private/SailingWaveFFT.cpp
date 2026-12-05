@@ -177,7 +177,7 @@ namespace SailingWaveFFT
 		if (C.Modes.IsValid() && (State.ModesId[Slot] != C.ModesId || State.ModesN[Slot] != N || !State.Modes[Slot].IsValid()) && C.Modes->Num() >= int32(2 * NN))
 		{
 			ModesBuf = CreateStructuredBuffer(GraphBuilder, TEXT("SailingWaveModes"), sizeof(FVector4f), 2 * NN, C.Modes->GetData(), sizeof(FVector4f) * 2 * NN);
-			State.Modes[Slot] = ConvertToExternalBuffer(GraphBuilder, ModesBuf);
+			State.Modes[Slot] = GraphBuilder.ConvertToExternalBuffer(ModesBuf);
 			State.ModesId[Slot] = C.ModesId;
 			State.ModesN[Slot] = N;
 		}
