@@ -117,8 +117,9 @@ bool FGaleExtrasBoatTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("%.0f kn at sea: the old flog"), Kn), G.Amp == Old.Amp && G.Hz == Old.Hz);
 	}
 	const FFlog G40 = FlogFor(40.f, true), G60 = FlogFor(60.f, true);
-	TestTrue(FString::Printf(TEXT("40 kn at sea: harder (%.2f) and faster (%.1f Hz)"), G40.Amp, G40.Hz), G40.Amp > 1.6f && G40.Hz > 4.5f);
-	TestTrue(TEXT("Bounded: 2.4 and 6 Hz"), G60.Amp <= 2.4f && G60.Hz <= 6.f);
+	// Harder, at the same 4 Hz beat: a faster beat moved the cloth less (the flog is a push per substep; GaleSpray.h).
+	TestTrue(FString::Printf(TEXT("40 kn at sea: harder (%.2f), same beat (%.1f Hz)"), G40.Amp, G40.Hz), G40.Amp > 1.6f && G40.Hz == 4.f);
+	TestTrue(TEXT("Bounded: 2.4 at 4 Hz"), G60.Amp <= 2.4f && G60.Hz == 4.f);
 	return true;
 }
 
