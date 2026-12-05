@@ -5720,26 +5720,33 @@ float2 c = UV * 2.0 - 1.0;
 float2 m = float2(UV.x * SizeX, UV.y * SizeY);      // m across and down the card
 float dist = max(distance(WP, Cam) * 0.01, 1.0);    // m
 float pix = dist * 0.0011;                          // m a pixel covers there (1080 rows over about 70 deg)
-// The billow field's lobes (2.5 km tile, 19.5 m texels here) in a loose oval, torn at the edges by the detail noise (770 m
-// tile, 12 m texels), each boiling slowly through its third axis (Phase, s: 4 and 9 whole tiles every 1000 s, where the
-// C++ wraps it) from the card's own seed.
-float3 q = float3(m.x * 0.0004, m.y * 0.0008, Seed * 5.17 + Phase * 0.004);
-float b = Billow.SampleLevel(BillowSampler, q, clamp(log2(pix / 19.5), 0.0, 6.0)).r;
-float3 dq = float3(m.x * 0.0013, m.y * 0.0026, Seed * 3.31 + Phase * 0.009);
-float h = Detail.SampleLevel(DetailSampler, dq, clamp(log2(pix / 12.0), 0.0, 5.0)).r;
-// Ragged, not a soft lens (Mac stills Dec 5: the first cut read as faint smudges): the billows decide most of the shape
-// and the oval only keeps it on the card; then the detail noise eats deep into it and the edge is cut steep (SCUD_EDGE), so
-// it breaks into torn shreds with dark cores.
-float oval = 1.0 - smoothstep(0.2, 1.0, length(c * float2(1.0, 1.3)));
-float dens = saturate((b - 0.72) * 4.0 + oval * 1.1 - 0.5);
-dens = saturate((dens - (1.0 - h) * 0.75 * (1.0 - 0.4 * oval)) * SCUD_EDGE);
+// Torn low cloud, not a lens (Mac stills Dec 5: the first two cuts read as smooth ovals; at a 2.5 km tile a 900 m card saw
+// less than one billow lobe). Billow lobes at a 714 m tile (5.6 m texels) plus an octave at 2.3x, stretched along the card
+// (the wind's way), eaten by two octaves of the detail noise at a 200 m tile (3.1 m texels); each layer boils slowly
+// through its third axis (Phase, s: 4 and 9 whole tiles every 1000 s, where the C++ wraps it) from the card's own seed.
+// Mips follow the pixel's footprint.
+float3 q = float3(m.x * 0.0014, m.y * 0.0028, Seed * 5.17 + Phase * 0.004);
+float bm = clamp(log2(pix / 5.6), 0.0, 6.0);
+float b = Billow.SampleLevel(BillowSampler, q, bm).r;
+float b2 = Billow.SampleLevel(BillowSampler, q * float3(2.3, 2.3, 1.0) + float3(0.37, 0.61, 0.0), min(bm + 1.2, 6.0)).r;
+float3 dq = float3(m.x * 0.005, m.y * 0.01, Seed * 3.31 + Phase * 0.009);
+float dm = clamp(log2(pix / 3.1), 0.0, 5.0);
+float h = Detail.SampleLevel(DetailSampler, dq, dm).r;
+float h2 = Detail.SampleLevel(DetailSampler, dq * float3(2.7, 2.7, 1.0) + float3(0.21, 0.43, 0.0), min(dm + 1.4, 5.0)).r;
+// The oval only keeps the cloud on the card; the noise draws its outline, the erosion tears it, the edge is cut steep
+// (SCUD_EDGE), and the inside varies (thin, paler patches and dense cores).
+float oval = 1.0 - smoothstep(0.15, 1.0, length(c * float2(1.0, 1.6)));
+float shape = (b - 0.72) * 3.5 + (b2 - 0.75) * 1.5 + oval * 1.0 - 0.45;
+float ero = (1.0 - h) * 0.7 + (1.0 - h2) * 0.35;
+float dens = saturate((shape - ero * (1.0 - 0.3 * oval)) * SCUD_EDGE);
+dens *= lerp(0.55, 1.0, h2);
 // Not on top of the camera (a card that size seen from under 150 m is a grey wall), and soft at the card's own edge.
 float nearF = smoothstep(150.0, 400.0, dist);
 float edge = smoothstep(1.0, 0.85, max(abs(c.x), abs(c.y)));
 return saturate(Amount * dens * nearF * edge * SCUD_OPACITY);
 """
 # The densest a card gets (its core) and its colour: storm scud is darker than the deck above it (wet, in the deck's shade).
-SCUD = dict(Opacity=0.92, Edge=2.2, Color=(0.20, 0.21, 0.24, 1))
+SCUD = dict(Opacity=0.92, Edge=2.2, Color=(0.22, 0.22, 0.23, 1))   # the shelf's grey, not bluer (pasted-on look)
 
 
 def build_scud():
