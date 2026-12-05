@@ -38,11 +38,11 @@ it on any tier.
 
 Ragged low cloud racing under the deck. Each is a see-through card facing the camera, lit like the rain curtains (the sun
 through the deck above it, the sky light, the lightning), its cloud from the billow and detail noise in a loose oval, torn
-at the edges and boiling slowly. The first cut (Mac stills, Dec 5) read as faint soft smudges and the second as smooth
-dark ovals: at a 2.5 km noise tile a 900 m card saw less than one billow lobe, so the oval drew the outline. The third
-samples the billows at a 714 m tile plus an octave, stretched along the wind, eaten by two octaves of detail noise at a
-200 m tile, cut with a steep edge (`SCUD` Edge 2.2), with thin patches inside; opacity 0.92, albedo the shelf's grey
-(0.22). The ISM keeps one instance per card of the tier, spares at zero
+at the edges and boiling slowly. Three looks were tried on the Mac stills (Dec 5): faint soft smudges, then smooth dark ovals (at a 2.5 km noise tile a 900 m
+card saw less than one billow lobe), then round lobed "leopard spots". The fourth stretches the billows about seven to one
+along the card, adds an octave at 2.3x for ragged variation and frays the edges with one detail layer, cut gently
+(`SCUD` Edge 1.3) so the shreds thin into the deck; opacity 0.85, a neutral grey albedo 0.26. Three texture samples per pixel.
+The ISM keeps one instance per card of the tier, spares at zero
 scale, so the count never changes under it.
 
 | Tier | Cards |
