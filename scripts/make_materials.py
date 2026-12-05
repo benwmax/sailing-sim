@@ -3598,6 +3598,56 @@ def long_wave_terms():
     return "\n".join(lines)
 
 
+NUM_SHIP_WAKES = 4  # FKelvinWake::MaxSources
+
+
+def ship_wake_terms():
+    """docs/ship-wake/ (vessel water Build 3): the passing power vessels' Kelvin wakes, the same closed form the boats
+    float on (FKelvinWake::Add in KelvinWake.cpp: keep them in step). ShipWakeA<i> is her position now (map m, AWaterSurface
+    carries it on to WaveTime) and heading (cos, sin); ShipWakeB<i> her speed (m/s), length (m) and amplitude (m; 0 = no
+    source). Only the drawn copy fades waves shorter than four vertex spacings (the mesh can't carry them). Adds to the
+    height h and the long slopes lsx, lsy (the pixels' normals)."""
+    def wave(t, w):
+        return (f"{{ float c = rsqrt(1.0 + {t} * {t}); float s = {t} * c; float k = 9.80665 / max(kV * kV * c * c, 1e-4); "
+                f"float lam = 6.2831853 / k; float mn = max(0.03 * kL, 0.4); float r = lam / (1.5 * kL); "
+                f"float a = {w} * smoothstep(mn, 2.0 * mn, lam) / (1.0 + r * r * r * r) * smoothstep(2.0 * spacing, 4.0 * spacing, lam); "
+                f"float sp, cp; sincos(k * (kxa * c + abs(kya) * s), sp, cp); "
+                f"kH += a * cp; kGx -= a * sp * k * c; kGy -= a * sp * k * s * kSy; }}")
+    blocks = []
+    for i in range(NUM_SHIP_WAKES):
+        a, b = f"ShipWakeA{i}", f"ShipWakeB{i}"
+        blocks.append(f"""[branch] if ({b}.z > 0.0 && {b}.x >= 0.3)
+{{
+    float kV = {b}.x, kL = max({b}.y, 1.0);
+    float kdx = p.x - {a}.x, kdy = p.y - {a}.y;
+    float kxa = kdx * {a}.z + kdy * {a}.w;      // along her heading (negative astern)
+    float kya = -kdx * {a}.w + kdy * {a}.z;     // to starboard
+    float kR = sqrt(kxa * kxa + kya * kya);
+    [branch] if (kxa < 0.0 && kR < 1500.0)
+    {{
+        float kFade = smoothstep(0.25 * kL, kL, kR) * (1.0 - smoothstep(1000.0, 1500.0, kR));
+        float kTh = atan2(abs(kya), -kxa);
+        float kOv = max(kTh - 0.339836909, 0.0) / 0.0174532925;
+        float kBase = {b}.z * kFade * exp(-kOv * kOv);
+        float kTan = min(tan(min(kTh, 0.339836909)), 0.9999 * 0.353553391);
+        float kRr = max(kR, kL);
+        float kDisc = sqrt(max(1.0 - 8.0 * kTan * kTan, 0.0));
+        float kTt = (1.0 - kDisc) / (4.0 * max(kTan, 1e-6));
+        float kTd = (1.0 + kDisc) / (4.0 * max(kTan, 1e-6));
+        float kWt = 0.35 * (1.0 - smoothstep(0.7, 1.0, min(kTh / 0.339836909, 1.0))) * sqrt(kL / kRr);
+        float kWd = kTan < 1e-6 ? 0.0 : pow(kL / kRr, 1.0 / 3.0);
+        float kSy = kya < 0.0 ? -1.0 : 1.0;
+        float kH = 0.0, kGx = 0.0, kGy = 0.0;
+        {wave("kTt", "kWt")}
+        {wave("kTd", "kWd")}
+        h += kBase * kH;
+        lsx += kBase * (kGx * {a}.z - kGy * {a}.w);
+        lsy += kBase * (kGx * {a}.w + kGy * {a}.z);
+    }}
+}}""")
+    return "// docs/ship-wake/: passing power vessels' Kelvin wakes (FKelvinWake), after the long waves' distance fade.\n" + "\n".join(blocks)
+
+
 V4_WPO = """
 // The vertex: the long waves (their height and choppy displacement; and their slopes and fold, which the pixels get
 // interpolated: at 3.6 m and longer the mesh carries them, each train fading before the mesh spacing would alias it).
@@ -3614,6 +3664,7 @@ h *= fade; d *= fade;
 lsx *= fade; lsy *= fade;
 LongH = h;   // docs/blow-sea/: the long waves' own height (no chop, wake or ocean), for the storm water look's crests
 ljxx = lerp(1.0, ljxx, fade); ljyy = lerp(1.0, ljyy, fade); ljxy *= fade;
+""" + ship_wake_terms() + """
 // The short waves (FFT of the same spectrum, FWaveDetail), near the camera.
 float df = saturate(1.0 - dist / DetailP.z);
 [branch] if (df > 0.0)
@@ -4658,7 +4709,8 @@ def build_water_v4():
         + ["OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect",
            "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
     hull_clip = [f"HullClip{c}" for c in "ABCDEFGH"]
-    wpo = custom(mat, V4_WPO, common + hull_clip + ["HullClipMap", "HullClipRect"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400,
+    ship_wake = [f"ShipWake{c}{i}" for i in range(NUM_SHIP_WAKES) for c in "AB"]
+    wpo = custom(mat, V4_WPO, common + hull_clip + ["HullClipMap", "HullClipRect"] + ship_wake, unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400,
                  extra_outputs=[("LongN", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("LongH", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
     # The player's boat (AWaterSurface::UpdateHullClip): A origin (m) and on, B/C/D her x/y/z axes in the world. The
     # rest is the main hull's shape for the V7 clip (-SailingClassicHullClip): B/C/D.w sheer z, sheer rise, sheer rise
@@ -4669,6 +4721,10 @@ def build_water_v4():
     hull_nodes = {n: vector(mat, n, v, -1800, 3000 + 100 * i) for i, (n, v) in enumerate(zip(hull_clip, defaults))}
     for n, v in hull_nodes.items():
         connect(v, "RGBA", wpo, n)
+    # docs/ship-wake/: up to four passing vessels' wakes (AWaterSurface::UpdateShipWakes): A her position now (map m) and
+    # heading (cos, sin), B her speed (m/s), length (m), amplitude (m; 0 = none).
+    for i, n in enumerate(ship_wake):
+        connect(vector(mat, n, (0, 0, 1, 0), -2200, 3000 + 100 * i), "RGBA", wpo, n)
     # FHullClipMap (RGBA: bottom z, sheer z, side margin, end margin, in the boat frame) and its corner x, y and size.
     hull_map = tex("HullClipMap", 3900)
     hull_rect = vector(mat, "HullClipRect", (0, 0, 1, 1), -1800, 4000)
