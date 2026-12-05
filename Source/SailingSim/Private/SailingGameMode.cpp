@@ -197,6 +197,16 @@ void ASailingGameMode::InitGame(const FString& MapName, const FString& Options, 
 			Lake.Terrain.SetLevelBelowPool(-C.LakeLevelFt * 0.3048);   // above the pool raises the water: the shore drops by as much
 		}
 	}
+	// docs/storm-reference/: -SailingOceanGale runs the Ocean gale card without the menus (benches, stills, the storm
+	// reference set): with -SailingWeather=Mistral on an open sea world, the gale holds and its sea comes with the card's
+	// wind, 160 deg unless -SailingWindFrom says otherwise (docs/ocean-gale/).
+	if (FParse::Param(SailingArgs::Dev(), TEXT("SailingOceanGale")))
+	{
+		bOceanGale = true;
+		float From = 160.f;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingWindFrom="), From);
+		WindFromOverride = From;
+	}
 	// Prologue: the scene's wind, by its preset (step 4: the mistral's own 32 kn gusting 40) or, with the stand-in boat
 	// or no preset, scaled to the setting's wind and gusts (the command line still wins).
 	if (IsPrologueRun())

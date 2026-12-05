@@ -1,0 +1,86 @@
+# A storm sky that moves: churn, textured underside, scud
+
+Storm plan rank 2, "Bring the storm sky to life" (the Claude Doc "Storm visuals: deep dive and improvement plan", Dec
+2026), Mac material slot Mon Dec 7, for the Dec 18 release. What was wrong (read from main): the storm cloud only drifted
+sideways as a block (the cloud shader had no time term besides the drift), there was no low ragged cloud under its base,
+and the sky under the deck was one flat grey.
+
+## 1. Churn (M_CloudLayers, `CLOUD_CODE`'s `//@STORM_CHURN@` block)
+
+The storm cloud's own texture now rises slowly up the shelf's face and back over it, the roll a shelf cloud shows. It is
+one more sample of the shape noise inside the march the cloud shader already runs, and only where there is storm cloud.
+
+Why it can't bring the grain back (the cloud renderer turns anything that changes too fast or too finely into speckle):
+- **A rigid shift, never a warp.** The whole storm texture slides along one direction, so nothing stretches however long
+  a session runs, and it is filtered exactly like the still texture (the march's footprint, 110 m or more).
+- **A hard speed cap.** `SailingStormSky::kChurnMaxSpeedMs`, 8 m/s, whatever the storm or a launch argument asks
+  (`FChurnClock::Advance` clamps it; a long frame steps a quarter second at most). At 30 fps that moves the texture 0.24%
+  of its finest footprint a frame.
+- **Not in the far sky.** Full churn within 2.5 km of the camera, none past 4.5 km, where the live clouds hand over to the
+  sky cache's panorama (marched a strip at a time over four seconds; with motion its strips would disagree). The fade is by
+  value (the still and the moving samples cross-faded), so the band between doesn't stretch either.
+
+Speed: a quarter of the front's speed plus the wind, 2 to 8 m/s. `-SailingChurnSpeed=<m/s>` sets it for look rounds
+(still capped), `-SailingNoChurn` turns it off. A squall line (the gale's) has no storm layer, so it doesn't churn.
+
+## 2. Textured underside (`//@STORM_UNDERSIDE@`)
+
+Under the shelf and the rain core, not at the shelf's clean leading lip, the base now hangs in lumps 200 to 500 m across
+(the billow noise at a 2 km tile): thinner between them, darker on their crowns, paler in the gaps (`CHURN` UnderEat 0.45,
+UnderTone 0.8, dark 0.7, light 1.2 in `scripts/make_materials.py`). Near the camera the lumps drift with the outflow
+(capped at 12 m/s); far off, and in the sky cache, they are the same lumps standing still, so the handover matches.
+
+## 3. Scud cards (M_Scud, `ASailingEnvironment::UpdateStormSky`)
+
+Ragged low cloud racing under the deck. Each is a see-through card facing the camera, lit like the rain curtains (the sun
+through the deck above it, the sky light, the lightning), its cloud from the billow and detail noise in a loose oval, torn
+at the edges and boiling slowly.
+
+| Tier | Cards |
+|---|---|
+| Low | none |
+| Medium | 12 |
+| High | 24 |
+| Ultra | 40 |
+
+- **Where:** under a thunderstorm from 300 m behind its shelf's lip through the rain core, gone at its back
+  (`StormScudAt`); in a gale or a squall line everywhere under a dark deck from 22 kn, full at 32 (`GaleScud`).
+- **Height:** half to four fifths of the deck's base (230 to 420 m under the shelf). **Size:** 350 to 900 m wide, 120 to
+  300 m tall.
+- **Motion:** the wind at their height (1.3 times the 10 m wind, capped at 25 m/s), downwind. Each card belongs to a cell
+  of a grid that drifts with that wind, so it keeps its size and seed as it crosses the sky; cards come and go only at the
+  edge of the 6 km ring, faded out. They fade in from 150 to 400 m from the camera, so you never sit inside one.
+- `-SailingNoScud` turns them off; `-SailingScudCards=<n>` another count (measuring). Without the Mac's rebuilt `M_Scud`
+  the game simply shows none.
+
+## 4. No hard boat shadow under a dark deck
+
+The Mac's reference stills (Dec 5) showed the boat casting a sharp shadow on the water under the storm deck, on every tier,
+which reads as direct sun. The direct beam now goes as the deck overhead darkens past 0.55 of its darkness (full at 0.85):
+a storm's gloom is the boat's own (it follows her distance from the front), so ahead of the shelf the sun still shines,
+and a fair overcast stays under 0.55. `-SailingClassicDeckSun` compares.
+
+## Cost (estimates, not measured)
+
+Churn and underside: two more noise samples per storm step near the camera, about 0 to 0.1 ms on High. Scud: 12 to 40
+see-through cards, about 0.1 to 0.2 ms. The ledger is `docs/storm-budget/`.
+
+## Tests and checks
+
+- `SailingSim.Visual.SkyChurn`: only a thunderstorm churns; the caps hold; a hitch can't jump it; under 1% of a footprint a
+  frame; gone by 4.5 km; an hour of steps all forward.
+- `SailingSim.Visual.ScudCards`: cards per tier; in the ring, under the deck, wider than tall; none where the weather has
+  none; a card moves with the drift keeping its seed and size; the near ones never drop out; speeds capped; where a storm
+  and a gale put them.
+- `python3 -I Tools/clouds/check_sky_churn.py` (offline): the shader blocks go in at their markers and only there, braces
+  balance, the C++ and the material agree on the distances, the churn stops before the cache, the cache's panorama has no
+  motion, the wraps land on whole noise tiles.
+- `SAILING_CLASSIC_SKY_CHURN=1 scripts/make-content.sh` builds the cloud material without the blocks.
+
+## Checks asked (Mac and PC)
+
+- Mac: `MATERIALS_ONLY=build_cloud_layers,build_cloud_cache,build_scud` material rebuild; build; tests
+  `SailingSim.Visual`; storm gate; the storm reference set on this build (`scripts/storm-reference.sh pr-<sha>`), and
+  `ONLY=under-deck,shelf-arriving,gulf-gale-air EXTRA="-SailingNoChurn -SailingNoScud -SailingClassicDeckSun"` for the
+  before in the same build. Clips are what to look at: does the shelf roll, does the scud race, is there any grain.
+- PC: MSVC build, `SailingSim.Visual` tests, the reference set's Ultra stills and clips.
