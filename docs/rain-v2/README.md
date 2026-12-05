@@ -14,13 +14,14 @@ parallax. In stills the rain read as a few thin, even lines. Rain took the light
 
 ## What it does now
 
-**Layers.** Each tier draws a set of rain cylinders, near to far (the deep dive's tier table):
+**Layers.** Each tier draws a set of rain cylinders, near to far: Low, Medium and High two, Ultra four. (The deep dive's
+table gave High three; the Dec 5 budget call moved the third to Ultra, see Cost.)
 
 | Layer | Radius | Columns | Streak | Fall | Ink | Tiers |
 |---|---|---|---|---|---|---|
 | Near | 4 m | 150 (17 cm apart) | 0.9 m | 7.5 m/s | 0.32 | all |
 | Body | 12 m | 420 | 0.7 m | 7.5 m/s | 0.26 | all |
-| Far | 30 m | 900 | 0.6 m | 6 m/s | 0.20 | High, Ultra |
+| Far | 30 m | 900 | 0.6 m | 6 m/s | 0.20 | Ultra (High with `-SailingRainLayers=3`) |
 | Mist | 60 m | 1400 | 0.5 m | 6 m/s | 0.14 | Ultra |
 
 Every layer falls at a raindrop's real speed (the material's scroll is worked out from the layer's height), so near
@@ -35,7 +36,7 @@ clock (its phase wraps at 1485 m, where both bands repeat), so the thickening vi
 `-SailingNoRainGust` turns the sheets off. (The brief suggested `FWindField::GustFactorAt` at the camera; sampling the
 wind's speed in eight sectors 40 m out gives the same gust plus which side it is on, so the far layers show it first.)
 
-**Drop box (High 2,000 drops, Ultra 6,000).** Real drops passing your face: one instanced quad per drop in a 12 m box
+**Drop box (Ultra 6,000 drops; High 2,000 only with `-SailingRainDrops=2000`).** Real drops passing your face: one instanced quad per drop in a 12 m box
 round the camera. `M_RainDrops` places each one from three seeds (set once, a fixed stream) and the sim clock (the fall
 at 7.5 m/s plus the wind's drift, wrapped on the CPU), the copy nearest the camera, stretched 18 cm along its motion,
 3 mm wide near and widened to 1.5 px further out (ink lowered to match), faded inside 80 cm and at the box's edge. No
@@ -63,14 +64,20 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
 - `-SailingNoRainGust`: layers and glint, no gust sheets.
 - `-SailingNoRainDrops`: no drop box.
 - `-SailingRainLayers=<n>`: draw n layers (1-4) whatever the tier, to measure the cost per layer.
+- `-SailingRainDrops=<n>`: draw n drops (0-6,000) whatever the tier (`-SailingNoRainDrops` still wins).
 - `-SailingClassicRainLight`: the fixed grey of before #891 (also drops the glint).
 
 ## Cost (estimate, unmeasured)
 
-See-through layers that fill the screen are paid per pixel, so the layer count is the dial. Medium draws the same two
-cylinders as before (net about 0). High adds one (+0.1 to 0.2 ms), Ultra two. The CPU side is eight wind samples a
-frame. The drop box is a few thousand small quads (High +0.05 to 0.1 ms, a guess). If the storm gate is short on High, drop
-High to two layers in `SailingRain::LayerCount`, then halve `DropCount`.
+See-through layers that fill the screen are paid per pixel, so the layer count is the dial. Medium and High draw the same
+two cylinders as before (net about 0, to be measured); Ultra adds two plus the drop box. The CPU side is eight wind samples
+a frame.
+
+Budget call (storm research thread, Dec 5, provisional until Bean reviews it): after the sky batch the gate's lake storm
+view on High had 0.10-0.15 ms left over 45 fps and Medium about 0.3 ms for rain, plants and foam together. So High's
+default is now Medium's version (two layers, no drop box); its third layer and the drops moved to Ultra. Both come back
+by changing a default (`SailingRain::LayerCount`, `DropCount`; `HighDrops` holds High's 2,000), and are measurable on
+High with `-SailingRainLayers=3 -SailingRainDrops=2000`.
 
 ## Checks for the Mac (slot Dec 8) and PC
 

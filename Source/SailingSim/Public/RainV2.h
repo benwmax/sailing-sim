@@ -34,7 +34,7 @@
  *
  * -SailingClassicRain keeps the two old cylinders and M_Rain's old look (the material's defaults are the old formula).
  * -SailingRainLayers=<n> draws n layers (measuring the cost per layer), -SailingNoRainGust the sheets off,
- * -SailingNoRainDrops the drop box off.
+ * -SailingNoRainDrops the drop box off, -SailingRainDrops=<n> n drops whatever the tier (measuring).
  */
 namespace SailingRain
 {
@@ -95,10 +95,12 @@ namespace SailingRain
 
 	inline constexpr int32 MaxLayers = 4;
 
-	/** Layers per quality tier (0 Low, 1 Medium, 2 High, 3 Ultra): Low and Medium 2, High 3, Ultra 4. */
+	/** Layers per quality tier (0 Low, 1 Medium, 2 High, 3 Ultra): Low, Medium and High 2, Ultra 4. High had 3 until
+		the storm gate's lake view left it 0.1 ms over 45 fps (Dec 5 budget call, Bean reviews it); -SailingRainLayers=3
+		puts the third back for measuring, and changing this default brings it back for good. */
 	inline int32 LayerCount(int32 QualityTier)
 	{
-		return QualityTier >= 3 ? 4 : QualityTier == 2 ? 3 : 2;
+		return QualityTier >= 3 ? 4 : 2;
 	}
 
 	/** -SailingRainLayers=<n> (0: none given) over the tier's count, held to 1..MaxLayers. */
@@ -187,9 +189,17 @@ namespace SailingRain
 		return SunGlintGain * FMath::Clamp(SunVisibility, 0.f, 1.f) * FMath::Clamp(SunElevationDeg / SunGlintFadeDeg, 0.f, 1.f);
 	}
 
-	/** The drop box (High 2,000 drops, Ultra 6,000; none below): a cube DropBoxM across centred on the camera. */
+	/** The drop box (Ultra 6,000 drops; none below, High's 2,000 moved to Ultra by the Dec 5 budget call): a cube DropBoxM
+		across centred on the camera. HighDrops is what High would draw if the budget gives it back. */
 	inline constexpr float DropBoxM = 12.f;
-	inline int32 DropCount(int32 QualityTier) { return QualityTier >= 3 ? 6000 : QualityTier == 2 ? 2000 : 0; }
+	inline constexpr int32 MaxDrops = 6000;
+	inline constexpr int32 HighDrops = 2000;
+	inline int32 DropCount(int32 QualityTier) { return QualityTier >= 3 ? MaxDrops : 0; }
+	/** -SailingRainDrops=<n> (negative: none given) over the tier's count, held to 0..MaxDrops. */
+	inline int32 DropCountFor(int32 QualityTier, int32 Override)
+	{
+		return Override >= 0 ? FMath::Min(Override, MaxDrops) : DropCount(QualityTier);
+	}
 	/** A drop's drawn length (cm): its motion over a 60 Hz frame (7.5 m/s: 12.5 cm) plus the drop. */
 	inline constexpr float DropLengthCm = 18.f;
 	/** A drop's real width (cm) and the screen angle of MinStreakPx at 1440 lines over a 90 deg field (rad): the drawn width

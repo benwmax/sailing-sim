@@ -19,15 +19,16 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 {
 	using namespace SailingRain;
 
-	// Layers per tier: Low and Medium 2, High 3, Ultra 4 (the deep dive's tier table).
+	// Layers per tier: Low, Medium and High 2, Ultra 4 (High's third moved to Ultra by the Dec 5 budget call).
 	TestEqual(TEXT("Low draws 2 layers"), LayerCount(0), 2);
 	TestEqual(TEXT("Medium draws 2 layers"), LayerCount(1), 2);
-	TestEqual(TEXT("High draws 3 layers"), LayerCount(2), 3);
+	TestEqual(TEXT("High draws 2 layers"), LayerCount(2), 2);
 	TestEqual(TEXT("Ultra draws 4 layers"), LayerCount(3), 4);
 
 	TestEqual(TEXT("-SailingRainLayers=3 on Medium draws 3"), LayerCountFor(1, 3), 3);
 	TestEqual(TEXT("-SailingRainLayers is held to the four made"), LayerCountFor(3, 9), MaxLayers);
-	TestEqual(TEXT("No -SailingRainLayers: the tier's count"), LayerCountFor(2, 0), 3);
+	TestEqual(TEXT("No -SailingRainLayers: the tier's count"), LayerCountFor(2, 0), 2);
+	TestEqual(TEXT("-SailingRainLayers=3 on High draws 3"), LayerCountFor(2, 3), 3);
 
 	for (int32 I = 0; I < MaxLayers; ++I)
 	{
@@ -99,10 +100,14 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Sheet phase: wrapped after a long session"), SheetPhase(36000.0, 8.0), FMath::Fmod(288000.0, SheetRepeatM), 1e-6);
 	TestTrue(TEXT("Sheet phase: never negative"), SheetPhase(5.0, -3.0) >= 0.0);
 
-	// The drop box: High and Ultra only, inside the box, moving with the drops' velocity, fixed in the world.
+	// The drop box: Ultra by default, inside the box, moving with the drops' velocity, fixed in the world.
 	TestEqual(TEXT("Drops: none on Medium"), DropCount(1), 0);
-	TestEqual(TEXT("Drops: 2,000 on High"), DropCount(2), 2000);
+	TestEqual(TEXT("Drops: none on High by default"), DropCount(2), 0);
 	TestEqual(TEXT("Drops: 6,000 on Ultra"), DropCount(3), 6000);
+	TestEqual(TEXT("-SailingRainDrops=2000 on High draws 2,000"), DropCountFor(2, HighDrops), 2000);
+	TestEqual(TEXT("-SailingRainDrops is held to the box's most"), DropCountFor(3, 99999), MaxDrops);
+	TestEqual(TEXT("-SailingRainDrops=0 draws none"), DropCountFor(3, 0), 0);
+	TestEqual(TEXT("No -SailingRainDrops: the tier's count"), DropCountFor(3, -1), 6000);
 	TestEqual(TEXT("Drops: a real drop near"), DropDrawnWidthCm(50.f), DropWidthCm, 1e-6f);
 	TestTrue(TEXT("Drops: widened far out (1.5 px)"), DropDrawnWidthCm(600.f) > 1.f);
 	{

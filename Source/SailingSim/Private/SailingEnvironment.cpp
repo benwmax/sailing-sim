@@ -554,7 +554,11 @@ void ASailingEnvironment::BeginPlay()
 	// The drop box: its seeds are set once (a fixed stream, so every run has the same drops); the material does the rest.
 	{
 		static SailingArgs::FCachedFlag NoDropsArg(TEXT("SailingNoRainDrops"));
-		const int32 Drops = (bClassicRain || NoDropsArg.Get()) ? 0 : SailingRain::DropCount(int32(USailingSettings::Get()->Quality));
+		// -SailingRainDrops=<n>: another count, for measuring (High's 2,000 come back with -SailingRainDrops=2000).
+		int32 DropsOverride = -1;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingRainDrops="), DropsOverride);
+		const int32 Drops = (bClassicRain || NoDropsArg.Get())
+			? 0 : SailingRain::DropCountFor(int32(USailingSettings::Get()->Quality), DropsOverride);
 		RainDropsMid = nullptr;
 		if (RainDrops)
 		{
