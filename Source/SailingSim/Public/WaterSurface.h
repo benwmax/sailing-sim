@@ -9,6 +9,7 @@
 #include "CapsizeWater.h"
 #include "BowCrash.h"
 #include "ShoreWash.h"
+#include "FoamMemory.h"
 #include "WaterSurface.generated.h"
 
 struct FLakeData;
@@ -143,6 +144,9 @@ public:
 	static constexpr float kStormWhitecapScale = 0.8f;
 	/** Sun glow (docs/sun-glow/): M_WaterV4's SunGlow.x, 0 with -SailingClassicSunGlow, else -SailingSunGlow's scale (1) held to 0..10. */
 	static float SunGlowStrength(bool bClassic, float Scale);
+	/** Foam memory (docs/foam-memory/): the layer's cells a side on this tier (Tier 1 Medium, 2 High; bUltra the Ultra
+	 *  setting), 0 when off (Low, classic water). */
+	static int32 FoamMemoryCells(bool bClassic, int32 InTier, bool bUltra);
 	/** The significant height of the LongComponents trains alone at a point (sea map ratios included): M_WaterV4's StormWater.y. */
 	static double LongSignificantHeightAt(const Sailing::FWaveField& Field, double X, double Y);
 	/** Storm water step 6 (docs/storm-water/gale-streaks/): what a gale tears off the caps, by the sea's mean wind. Gale
@@ -444,6 +448,10 @@ private:
 		// W4: the blended whitecap Jacobian and what the foam grid needs to read it (tile, chop scale, fold scale).
 		std::vector<float> JCap;
 		float Tile = 23.f, CapShort = 1.f, FoldScale = 1.f;
+		// Foam memory: the long trains as the caps' solve saw them (sea map ratios in), their fold's limit and choppiness, the
+		// frame's instant, and the caps' share the solve aimed at.
+		TArray<Sailing::FWaveComponent> LongTrains;
+		double TrainOmegaMax = 0.0, TrainChop = 1.0, CapTime = 0.0, CapTarget = 0.0;
 		~FDetailUpload() { for (uint8* P : A) delete[] P; for (uint8* P : B) delete[] P; for (uint8* P : C) delete[] P; for (uint8* P : Ripple) delete[] P; for (uint8* P : Capillary) delete[] P; for (uint8* P : D) delete[] P; for (uint8* P : E) delete[] P; }
 	};
 	using FDetailUploadPtr = TSharedPtr<FDetailUpload, ESPMode::ThreadSafe>;
@@ -465,6 +473,17 @@ private:
 	bool bFoamPending = false;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FoamGridMap;
 	void UpdateFoamGrid(const FDetailUploadPtr& Done);
+	/** Foam memory (docs/foam-memory/; storm deep dive O2, O4): the foam the breakers leave, remembered for 20-40 s over
+	 *  256 m (Medium, High) or 512 m (Ultra) round the camera at 1 m (Sailing::FFoamMemory), stepped at 10 Hz on a worker after a detail frame. M_WaterV4
+	 *  reads it (FoamMemory: R foam, G freshness; FoamMemoryRect) to draw wind-drawn streaks and the turquoise under fresh
+	 *  foam. Medium and above, not with -SailingClassicWater; -SailingNoFoamMemory turns it off, -SailingFoamMemoryHz=<2..20>
+	 *  sets the step rate (10). */
+	TSharedPtr<Sailing::FFoamMemory, ESPMode::ThreadSafe> FoamMemoryState;
+	TFuture<FFoamFrame> PendingFoamMemory;
+	bool bFoamMemoryPending = false;
+	double FoamMemoryStepAt = -1.0;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> FoamMemoryMap;
+	void UpdateFoamMemory(const FDetailUploadPtr& Done);
 	// The wake grid's foam (its second channel) as last uploaded, for the foam grid: the boats' wash lingers and drifts too.
 	TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> WakeFoamPixels; // the last wake frame (two channels; foam is the second)
 	FVector2D WakeFoamOrigin = FVector2D::ZeroVector;
