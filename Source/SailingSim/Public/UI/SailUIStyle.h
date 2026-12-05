@@ -62,6 +62,16 @@ namespace SailUI
 	SAILINGSIM_API bool IsUpper(EType Type);
 	SAILINGSIM_API FText Txt(const FString& S, EType Type);
 
+	/**
+	 * Text set big in a fixed width (the Boat screen's name over the scene): the largest size, from MaxSize down to MinSize
+	 * in whole points, at which every word of S fits Width and S wraps, at its spaces, to at most MaxLines lines. Slate
+	 * never breaks a word, so a word wider than its box ran out of it and was cut off ("Commonwealth" at 80). MeasureWidth
+	 * is a string's width at a size (Slate units). MinSize when nothing fits.
+	 */
+	SAILINGSIM_API float FitFontSize(const FString& S, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth);
+	/** Font at FitFontSize (measured with Slate's font measure; Font as it is when Slate isn't up). */
+	SAILINGSIM_API FSlateFontInfo FitFont(const FSlateFontInfo& Font, const FString& S, float Width, int32 MaxLines, float MinSize);
+
 	// Brushes: rounded panels, borders, focus rings.
 	const FSlateBrush* Rounded(const FLinearColor& Fill, float Radius, const FLinearColor& Outline = FLinearColor::Transparent, float OutlineWidth = 0.f);
 	const FSlateBrush* White();

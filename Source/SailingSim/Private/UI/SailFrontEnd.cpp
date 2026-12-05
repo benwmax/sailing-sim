@@ -1246,7 +1246,12 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).WidthOverride(120.f).HeightOverride(50.f)[ SNew(SBoatIcon).Type(T) ] ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(B.Name, EType::Label, Locked.IsEmpty() ? Fg : Muted) ]
+			// (Wrapped and centred: a long name at a large text size, or with the whole fleet in the strip, ran past its card.)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+			[
+				SNew(STextBlock).Text(SailUI::Txt(B.Name, EType::Label)).Font(Font(EType::Label)).ColorAndOpacity(SailUI::OnSurface(Locked.IsEmpty() ? Fg : Muted))
+					.AutoWrapText(true).Justification(ETextJustify::Center)
+			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
 				// Her meshes loading (brief section 5's spinner), or the lock.
@@ -1299,12 +1304,21 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 			],
 			FMargin(18.f, 16.f));
 	}
-	TSharedRef<SWidget> Left = SNew(SBox).WidthOverride(400.f)
+	// Her name at 80 where it fits the column in two lines, smaller where it doesn't: Slate wraps only at spaces, so a long
+	// word ("Commonwealth", "Keelboat") ran past the 400 px column and was cut off. Measured once per name.
+	constexpr float NameWidth = 400.f;
+	auto NameFontFor = [NameFont, Cur, Fit = NameWidth - 4.f, Last = FString(), LastFont = NameFont]() mutable   // (4 px: the shadow)
+	{
+		const FString& Name = Cur().Name;
+		if (Name != Last) { Last = Name; LastFont = SailUI::FitFont(NameFont, Name, Fit, 2, 40.f); }
+		return LastFont;
+	};
+	TSharedRef<SWidget> Left = SNew(SBox).WidthOverride(NameWidth)
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 12.f)
 		[
-			SNew(STextBlock).Font(NameFont).ColorAndOpacity(Fg).AutoWrapText(true).LineHeightPercentage(0.85f)
+			SNew(STextBlock).Font_Lambda(MoveTemp(NameFontFor)).ColorAndOpacity(Fg).AutoWrapText(true).LineHeightPercentage(0.85f)
 				.ShadowOffset(FVector2D(1.f, 2.f)).ShadowColorAndOpacity(Ink.CopyWithNewOpacity(0.7f))
 				.Text_Lambda([Cur]() { return FText::FromString(Cur().Name); })
 		]

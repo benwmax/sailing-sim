@@ -283,6 +283,13 @@ public:
 	int32 GetBoatTypeIndex() const { return int32(Boat.GetConfig().Type); }
 	/** The type loading for ShowBoat, or -1. */
 	int32 GetShowroomLoadingType() const { return ShowroomLoad.IsValid() ? ShowroomLoadType : -1; }
+	/** A ship drawn from her export (the frigate): whether every stage of her model is on the boat (the outside parts, the
+	 *  rig's and the frames' own). True for a boat drawn otherwise. */
+	bool IsShipModelBuilt() const { return !bShipOutsideModel || (bShipOutsideLoaded && !ShipRigLoad.IsValid() && !ShipFramesLoad.IsValid()); }
+	bool HasShipModel() const { return bShipOutsideModel; }
+	/** Every part a ship's exported model loads (the outside parts, then the rig's and the frames' own), for the showroom's
+	 *  async load before she is built; empty when she is drawn from her config. */
+	static TArray<FSoftObjectPath> ShipModelAssetPaths(const char* ConfigName);
 	/** When the last ShowBoat swap was built (platform seconds; 0 none): the Boat screen's dip hides the change. */
 	double GetShowroomSwapTime() const { return ShowroomSwapTime; }
 	/**

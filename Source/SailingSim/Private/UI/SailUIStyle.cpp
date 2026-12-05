@@ -234,6 +234,46 @@ namespace SailUI
 		UE_LOG(LogSailing, Log, TEXT("UI fonts preloaded in %.1f ms"), (FPlatformTime::Seconds() - Start) * 1000.0);
 	}
 
+	float FitFontSize(const FString& S, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth)
+	{
+		TArray<FString> Words;
+		S.ParseIntoArrayWS(Words);
+		if (Words.Num() == 0 || Width <= 0.f) return MaxSize;
+		MaxLines = FMath::Max(MaxLines, 1);
+		for (float Size = FMath::FloorToFloat(MaxSize); Size > MinSize; Size -= 1.f)
+		{
+			// Greedy wrap at the spaces, as Slate wraps: a word starts a new line when the line with it would overflow.
+			const float Space = MeasureWidth(TEXT(" "), Size);
+			int32 Lines = 1;
+			float Line = 0.f;
+			bool bFits = true;
+			for (const FString& Word : Words)
+			{
+				const float W = MeasureWidth(Word, Size);
+				if (W > Width) { bFits = false; break; }
+				if (Line <= 0.f) Line = W;
+				else if (Line + Space + W <= Width) Line += Space + W;
+				else { ++Lines; Line = W; }
+			}
+			if (bFits && Lines <= MaxLines) return Size;
+		}
+		return MinSize;
+	}
+
+	FSlateFontInfo FitFont(const FSlateFontInfo& Font, const FString& S, float Width, int32 MaxLines, float MinSize)
+	{
+		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return Font;
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		FSlateFontInfo Out = Font;
+		Out.Size = FitFontSize(S, Font.Size, MinSize, Width, MaxLines, [&Measure, &Font](const FString& Str, float Size)
+		{
+			FSlateFontInfo At = Font;
+			At.Size = Size;
+			return float(Measure->Measure(Str, At).X);
+		});
+		return Out;
+	}
+
 	bool IsUpper(EType T)
 	{
 		return T == EType::Eyebrow || T == EType::Label;

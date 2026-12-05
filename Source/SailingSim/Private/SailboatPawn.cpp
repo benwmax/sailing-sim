@@ -413,6 +413,10 @@ void ASailboatPawn::RebuildBoatVisuals()
 {
 	for (USceneComponent* Part : BoatParts) if (Part) Part->DestroyComponent();
 	BoatParts.Reset();
+	// The berthed dress was one of those parts: a boat without one (drawn from her config, or a ship) must not keep the last
+	// one's pointer, and what the tick last showed for it starts again (the sails are shown again below).
+	StowedDress = nullptr;
+	bStowedShown = false;
 	RudderPivots.Reset();
 	RudderAxes.Reset();
 	Crew.Reset();
@@ -807,15 +811,17 @@ void ASailboatPawn::RebuildBoatVisuals()
 		Mid->SetScalarParameterValue(TEXT("LeechLean"), 0.f);
 		Mid->SetScalarParameterValue(TEXT("Window"), 0.f);
 	}
-	JibSail->SetVisibility(C.HasJib());
+	// The sails, telltales and running rigging live on from boat to boat, so each boat sets them for herself: shown, and the
+	// jib where she has one. Hidden for a ship whose sails are the outside model's (shown by the rig's pose: no stand-in
+	// cloth beside them). (The showroom's missing sails: only the jib was put back, so every boat shown after the frigate
+	// kept her main and telltales hidden; the berthed dress's hiding is the tick's to redo, bStowedShown above.)
+	const bool bStandInSails = !bShipOutsideModel;
+	MainSail->SetVisibility(bStandInSails);
+	JibSail->SetVisibility(bStandInSails && C.HasJib());
+	if (TelltaleRibbons) TelltaleRibbons->SetVisibility(bStandInSails);
+	if (RigLines) RigLines->SetVisibility(true);
 	if (C.HasJib()) JibSail->ClearAllMeshSections();
 	MainSail->ClearAllMeshSections();
-	if (bShipOutsideModel)   // her sails are the outside model's, shown by the rig's pose: no stand-in cloth beside them
-	{
-		MainSail->SetVisibility(false);
-		JibSail->SetVisibility(false);
-		if (TelltaleRibbons) TelltaleRibbons->SetVisibility(false);
-	}
 	SpinSail->ClearAllMeshSections();
 	SpinSail->SetVisibility(false);
 
