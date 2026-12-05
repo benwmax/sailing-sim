@@ -34,8 +34,9 @@ are `GaleSpray.h`'s: starting values, to be tuned against stills, not measured.
 - **Green water (O8).** When the sea comes over her sheer (`GreenWaterOn`), a full gale throws 2.5 times the sheets, 1.4
   times as big and long-lived, and the deck film (`Wash`) drains 1.8 times slower (`GreenFor`).
 - **Flogging (O8).** A slack panel's flog was capped at 24 kn of apparent wind (amplitude clamp(AWS / 15, 0.2, 1.6)) at a
-  fixed 4 Hz. At sea it now grows to 2.4 by 44 kn and its beat rises from 4 to 6 Hz by 48 kn (`FlogFor`), on a phase the
-  cloth carries from substep to substep (`FSailCloth::FlogPhase`) so the beat can change with the wind without a jump. Up
+  fixed 4 Hz. At sea it now grows to 2.4 by 44 kn (`FlogFor`), still at 4 Hz, on a phase the cloth carries from substep
+  to substep (`FSailCloth::FlogPhase`). A faster beat (4 to 6 Hz by 48 kn) was tried and dropped: the flog is a push per
+  substep, so a faster beat moved the cloth less (the PC's GaleExtras.Cloth, Dec 5: 13% less at 40 kn). Up
   to 24 kn, and off the sea, it is exactly the old flog. Reefing is the player's (the Reef key); a reefed main is the
   smaller cloth it already was.
 
@@ -59,7 +60,7 @@ Tuning args: `-SailingSmokeAlpha=<f>` scales the streamers' opacity; `-SailingSp
   smoke or under 1.4 m/s; 4 m at a hard hit; over 2 m (a J/22's cabin top is about 1.3 m) at a light one; held under
   5 m x sqrt(size); the mist's life; counts inside the bow crash's 80-a-frame cap.
 - `Boat`: driving spray only with smoke; the deck's rings grow with hits and never pass rain's 1; green water as before
-  without a gale; the flog the old one off the sea and up to 24 kn, harder, faster and bounded past it.
+  without a gale; the flog the old one off the sea and up to 24 kn, harder and bounded past it.
 - `Cloth`: a luffing J/22 jib at 18 kn flogs within 5 mm of the old flog with the gale flog on; at 40 kn it moves more, its
   sharpest fold stays within the old flog's x 1.5 + 5 deg, and no vertex runs a metre from its shape.
 

@@ -14,8 +14,8 @@
  *    it leaves hangs for several seconds as it drifts downwind.
  *  - O1 and O8 driving spray: fine drops torn off the crests just upwind of the player's boat fly flat across her, past the
  *    camera (its lens takes them) and onto her deck, where they ring the wet deck as rain does.
- *  - O8 the boat in the storm: green water comes aboard thicker and lies on the deck longer; slack sails flog harder and
- *    faster above a fresh breeze (the cloth's flog was capped at 24 kn of apparent wind and 4 Hz).
+ *  - O8 the boat in the storm: green water comes aboard thicker and lies on the deck longer; slack sails flog harder
+ *    above a fresh breeze (the cloth's flog was capped at 24 kn of apparent wind).
  *
  * Everything here is keyed on the air's mean wind over open-sea worlds only (as the spray haze, SprayHaze.h), so the lake
  * and its storm gate are untouched; below about 29 kn nothing changes anywhere. The GPU spray part of O1 (a Niagara system
@@ -161,8 +161,9 @@ namespace SailingGaleSpray
 	/**
 	 * O8 flogging: a slack panel's flog (SailCloth.cpp) was its amplitude times clamp(apparent / 15 kn, 0.2, 1.6) at 4 Hz:
 	 * capped from 24 kn. A sail's flog grows with the dynamic pressure and its frequency with the wind over the panel's
-	 * size (a flag's Strouhal-like scaling). Up to 24 kn as before; then the amplitude grows to 2.4 at 44 kn and the beat from
-	 * 4 Hz to 6 Hz by 48 kn. The panel lengths still hold the cloth, so a harder flog is a sharper, faster snap, not a bigger sail.
+	 * size (a flag's Strouhal-like scaling). Up to 24 kn as before; then the amplitude grows to 2.4 at 44 kn. The beat stays
+	 * 4 Hz: the flog is a push per substep, so the cloth's travel falls with the beat (about as Hz^1.5) and a faster beat made
+	 * the 40 kn flog move 13% less, not more (PC, Dec 5: GaleExtras.Cloth). Hz stays in FFlog for a later compensated beat.
 	 */
 	struct FFlog { float Amp = 1.f, Hz = 4.f; };
 	inline FFlog FlogFor(float ApparentKnots, bool bGale)
@@ -171,7 +172,6 @@ namespace SailingGaleSpray
 		F.Amp = FMath::Clamp(ApparentKnots / 15.f, 0.2f, 1.6f);
 		if (!bGale || !(ApparentKnots > 24.f)) return F;
 		F.Amp = FMath::Min(1.6f + (ApparentKnots - 24.f) * 0.04f, 2.4f);
-		F.Hz = 4.f * (1.f + 0.5f * FMath::SmoothStep(24.f, 48.f, ApparentKnots));
 		return F;
 	}
 }
