@@ -1,8 +1,9 @@
 # Rain v2: layered, lit rain that sweeps in sheets with each gust
 
 Storm plan item 1 (the "Storm visuals: deep dive and improvement plan" doc), Dec 18 release, Mac slot Dec 8.
-Code: `RainV2.h` (the numbers), `ASailingEnvironment::UpdateRain` / `UpdateRainLight`, `M_Rain` in
-`scripts/make_materials.py` (`RAIN_CODE`, `RAIN_GLINT_CODE`). Tests: `SailingSim.Visual.RainV2`,
+Code: `RainV2.h` (the numbers), `ASailingEnvironment::UpdateRain` / `UpdateRainLight`, `M_Rain` and `M_RainDrops` in
+`scripts/make_materials.py` (`RAIN_CODE`, `RAIN_GLINT_CODE`, `RAIN_DROPS_WPO`, `RAIN_DROPS_CODE`; builders `build_rain`,
+`build_rain_drops`). Tests: `SailingSim.Visual.RainV2`,
 `python3 -I Tools/rain/check_rain.py` (no engine).
 
 ## What was there
@@ -29,8 +30,23 @@ rain sweeps past fast and far rain drifts: that is where the depth comes from. S
 **Gust sheets.** Each frame the wind field is sampled 40 m out in eight compass sectors round the camera. A sector whose
 wind is over the mean gets thicker rain (more columns carry a streak), a lull gets thinner: density x (1 + 1.6 (gust
 ratio - 1)), held to 0.45-1.8. A gust coming down the lake thickens the upwind side first, then all round as it lands,
-then thins as it passes. On top, a slow band pattern (55 m and 148 m waves) travels downwind at the wind's speed, so the
-thickening visibly moves across the view. `-SailingNoRainSheets` turns the sheets off.
+then thins as it passes. On top, a slow band pattern (55 m and 148 m waves) travels downwind at the wind's speed on the sim
+clock (its phase wraps at 1485 m, where both bands repeat), so the thickening visibly moves across the view.
+`-SailingNoRainGust` turns the sheets off. (The brief suggested `FWindField::GustFactorAt` at the camera; sampling the
+wind's speed in eight sectors 40 m out gives the same gust plus which side it is on, so the far layers show it first.)
+
+**Drop box (High 2,000 drops, Ultra 6,000).** Real drops passing your face: one instanced quad per drop in a 12 m box
+round the camera. `M_RainDrops` places each one from three seeds (set once, a fixed stream) and the sim clock (the fall
+at 7.5 m/s plus the wind's drift, wrapped on the CPU), the copy nearest the camera, stretched 18 cm along its motion,
+3 mm wide near and widened to 1.5 px further out (ink lowered to match), faded inside 80 cm and at the box's edge. No
+CPU work per drop. It takes the same `RainColor` (light and limited flash) as the layers. `-SailingNoRainDrops`.
+
+**Ends of the tubes.** At 35 kn the rain leans about 70 deg, so each layer fades out over its top and bottom 12%
+(`EdgeFade`): no rim against the sky.
+
+**Draw order.** The layers draw far to near (`TranslucencySortPriority` 4 down to 1) and the drops after them (5), so
+the order never flickers between tubes that all sit on the camera. Rain curtains, the rain wall and spray keep the
+engine's default (0), so they draw before the rain round you. Scud cards (batch 1) should stay at 0 or below.
 
 **Light.** `RainColor` is still `SailingLightning::RainGlow` (ambient plus the comfort-limited flash, #891). New: a steady
 forward-scatter glint, so rain between you and a low, visible sun goes silver (power 8, about 0.6 of full at 20 deg
@@ -44,18 +60,21 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
 
 - `-SailingClassicRain`: the old two cylinders, old sizes, old look (every new material parameter's default is the old
   formula; `Tools/rain/check_rain.py` holds that at 40,000 samples).
-- `-SailingNoRainSheets`: layers and glint, no gust sheets.
+- `-SailingNoRainGust`: layers and glint, no gust sheets.
+- `-SailingNoRainDrops`: no drop box.
+- `-SailingRainLayers=<n>`: draw n layers (1-4) whatever the tier, to measure the cost per layer.
 - `-SailingClassicRainLight`: the fixed grey of before #891 (also drops the glint).
 
 ## Cost (estimate, unmeasured)
 
 See-through layers that fill the screen are paid per pixel, so the layer count is the dial. Medium draws the same two
 cylinders as before (net about 0). High adds one (+0.1 to 0.2 ms), Ultra two. The CPU side is eight wind samples a
-frame. If the storm gate is short on High, drop High to two layers in `SailingRain::LayerCount`.
+frame. The drop box is a few thousand small quads (High +0.05 to 0.1 ms, a guess). If the storm gate is short on High, drop
+High to two layers in `SailingRain::LayerCount`, then halve `DropCount`.
 
 ## Checks for the Mac (slot Dec 8) and PC
 
-- Mac: `MATERIALS_ONLY=build_rain scripts/make-content.sh` (only M_Rain changes), build, `scripts/test.sh
+- Mac: `MATERIALS_ONLY=build_rain,build_rain_drops scripts/make-content.sh` (M_Rain changes, M_RainDrops is new), build, `scripts/test.sh
   SailingSim.Visual.RainV2`, `SailingSim.Visual.LightningComfort`, Smoke. Storm gate (`scripts/gate.sh --scope clouds`).
 - Clips (10 s, Medium and High, helm and chase): `-SailingWeather=Thunderstorm -SailingWeatherTime=<in the core>` at
   15, 25 and 35 kn (`-SailingWind=`), with and without `-SailingClassicRain`. Look for: depth (near streaks fast, far
@@ -66,6 +85,5 @@ frame. If the storm gate is short on High, drop High to two layers in `SailingRa
 
 ## Not in this PR (next steps in the plan)
 
-- The box of real drops near the camera (High and Ultra): a few thousand GPU-placed drops passing your face.
 - Cover (Ultra): rain stopped under the boom tent or below decks.
 - Painted streak textures: the streaks are still drawn from a formula (no new assets in this PR).

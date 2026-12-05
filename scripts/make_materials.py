@@ -5,7 +5,8 @@
   reaches);
   pixel shader adds per-pixel wave normals, wind ripples from the cat's-paw map (the wind field's surface
   roughness), rain ripples, whitecaps and wake foam.
-- M_Rain: translucent falling streaks for cylinders around the camera.
+- M_Rain: translucent falling streaks for cylinders around the camera (Rain v2: one instance per layer).
+- M_RainDrops: Rain v2's box of drops round the camera (High and Ultra), placed by WPO.
 - M_RainCurtain (W5b): a storm's rain curtains and rain foot seen from afar, instanced cards facing the camera.
 - M_Emissive: unlit glow (lightning).
 - M_Sail: two-sided lit cloth.
@@ -460,7 +461,7 @@ def build_water():
 
 # ---------------------------------------------------------------- rain
 # Rain v2 (docs/rain-v2/, RainV2.h): every new parameter's default gives back the old formula exactly (Tail 0.09, Fill
-# 0.65, Jitter 0, MinPx 0, SheetOn 0, SunGlint.w 0), so -SailingClassicRain, which sets none of them, is the old rain.
+# 0.65, Jitter 0, MinPx 0, EdgeFade 0, SheetOn 0, SunGlint.w 0), so -SailingClassicRain, which sets none of them, is the old rain.
 # Tools/rain/check_rain.py mirrors RAIN_CODE and holds that.
 RAIN_CODE = """
 float2 uv = UV * float2(Columns, 1.0);
@@ -481,13 +482,14 @@ if (SheetOn > 0.5)
     float f[8] = { SheetA.x, SheetA.y, SheetA.z, SheetA.w, SheetB.x, SheetB.y, SheetB.z, SheetB.w };
     int i0 = ((int)k0) % 8;
     sheet = lerp(f[i0], f[(i0 + 1) % 8], a);
-    float along = dot(WP.xy / 100.0, SheetWind.xy) - T * SheetWind.z;   // m along the wind, moving downwind with it
+    float along = dot(WP.xy / 100.0, SheetWind.xy) - SheetWind.z;   // m along the wind; .z the sim clock's travel (RainV2.h SheetPhase)
     float band = sin(along * 6.2831853 / 55.0) * sin(along * 6.2831853 / 148.5 + 1.3);   // RainV2.h SheetLengthM, x2.7
     sheet *= 1.0 + SheetWind.w * band;
 }
 float fill = saturate(Fill * sheet);
 float y = frac(uv.y * Stretch + T * Speed * (0.75 + 0.5 * rnd) + rnd2);
 float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, Tail, y));
+streak *= lerp(1.0, smoothstep(0.0, 0.12, UV.y) * (1.0 - smoothstep(0.88, 1.0, UV.y)), EdgeFade);   // no rim against the sky when leaned
 // No smear (Rain v2): a streak at least MinPx pixels across (its ink kept), so far streaks don't flicker under TAA.
 float hw = 0.08;
 float ink = 1.0;
@@ -530,6 +532,7 @@ def build_rain():
               "Fill": scalar(mat, "Fill", 0.65, -800, 600),
               "Jitter": scalar(mat, "Jitter", 0.0, -800, 700),
               "MinPx": scalar(mat, "MinPx", 0.0, -800, 800),
+              "EdgeFade": scalar(mat, "EdgeFade", 0.0, -800, 850),
               "SheetOn": scalar(mat, "SheetOn", 0.0, -800, 900),
               "WP": wp, "Cam": cam,
               "SheetA": vector(mat, "SheetA", (1, 1, 1, 1), -800, 1200),
@@ -552,6 +555,82 @@ def build_rain():
     connect(op, "", em, "B")
     MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+# Rain v2 drop box (docs/rain-v2/, RainV2.h DropRelative; High and Ultra): one instanced quad per drop, placed here from
+# its three seeds (per-instance custom data 0-2, set once) and DropShift (xyz: the fall and drift so far on the sim clock,
+# wrapped by the CPU; w: the box, cm), the copy nearest the camera, stretched along DropDir (its motion), never under
+# RainV2.h DropMinAngle wide. Tools/rain/check_rain.py mirrors both texts.
+RAIN_DROPS_WPO = """
+float box = DropShift.w;
+float3 rel = (frac((Seed * box + DropShift.xyz - Cam) / box + 0.5) - 0.5) * box;
+float d = max(length(rel), 1.0);
+float3 along = DropDir.xyz;
+float3 across = cross(along, rel / d);
+across = across / max(length(across), 1e-4);
+float width = max(0.3, d * 0.0021);
+float2 q = UV - 0.5;
+return Cam + rel + across * (q.x * width) + along * (q.y * 18.0) - WP;
+"""
+
+RAIN_DROPS_CODE = """
+float box = DropShift.w;
+float3 rel = WP - Cam;
+float d = max(length(rel), 1.0);
+float ink = 0.3 / max(0.3, d * 0.0021);
+float tent = saturate(1.0 - abs(UV.x - 0.5) * 2.0);
+float head = lerp(0.3, 1.0, UV.y);
+float3 a = abs(rel) / (0.5 * box);
+float inside = 1.0 - smoothstep(0.7, 1.0, max(a.x, max(a.y, a.z)));
+float nearFade = smoothstep(30.0, 80.0, d);
+return tent * head * ink * inside * nearFade;
+"""
+
+
+def build_rain_drops():
+    """M_RainDrops (Rain v2 drop box, High and Ultra): unlit see-through drops placed by WPO from seeds and the sim clock."""
+    mat = new_material("M_RainDrops")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0)
+    shift = vector(mat, "DropShift", (0, 0, 0, 1200), -900, 300)
+    seed = node(mat, unreal.MaterialExpressionAppendVector, -700, 500)
+    sx = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 450, data_index=0)
+    sy = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 520, data_index=1)
+    sz = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 590, data_index=2)
+    sxy = node(mat, unreal.MaterialExpressionAppendVector, -900, 480)
+    connect(sx, "", sxy, "A")
+    connect(sy, "", sxy, "B")
+    connect(sxy, "", seed, "A")
+    connect(sz, "", seed, "B")
+    wpo_inputs = {"UV": uv, "Seed": seed, "DropShift": shift,
+                  "DropDir": vector(mat, "DropDir", (0, 0, -1, 0), -900, 650),
+                  "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 750),
+                  "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 850)}
+    wpo = custom(mat, RAIN_DROPS_WPO, list(wpo_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 600)
+    for name, n in wpo_inputs.items():
+        connect(n, "", wpo, name)
+    px_inputs = {"UV": uv, "DropShift": shift,
+                 "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 950),
+                 "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 1050)}
+    c = custom(mat, RAIN_DROPS_CODE, list(px_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
+    for name, n in px_inputs.items():
+        connect(n, "", c, name)
+    amount = scalar(mat, "Rain", 0.0, -500, 300)
+    op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
+    connect(c, "", op, "A")
+    connect(amount, "", op, "B")
+    tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
+    em = node(mat, unreal.MaterialExpressionMultiply, -250, 350)
+    connect(tint, "", em, "A")
+    connect(op, "", em, "B")
+    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
@@ -7593,6 +7672,7 @@ build(build_house_kit_materials)
 build(build_terrain)
 build(build_far_weed)
 build(build_rain)
+build(build_rain_drops)
 build(build_rain_curtain)
 build(build_rain_wall)
 build(build_smoke)

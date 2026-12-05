@@ -5,7 +5,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 // Rain v2 (docs/rain-v2/, RainV2.h): the layers per tier, each falling at a raindrop's speed, streaks never thinner than
-// MinStreakPx, gust sheets that thicken the rain on a gust's side and stay bounded, and a sun glint with no flash in it.
+// MinStreakPx, gust sheets that thicken the rain on a gust's side and stay bounded, the drop box, and a sun glint with no
+// flash in it.
 
 namespace
 {
@@ -23,6 +24,10 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Medium draws 2 layers"), LayerCount(1), 2);
 	TestEqual(TEXT("High draws 3 layers"), LayerCount(2), 3);
 	TestEqual(TEXT("Ultra draws 4 layers"), LayerCount(3), 4);
+
+	TestEqual(TEXT("-SailingRainLayers=3 on Medium draws 3"), LayerCountFor(1, 3), 3);
+	TestEqual(TEXT("-SailingRainLayers is held to the four made"), LayerCountFor(3, 9), MaxLayers);
+	TestEqual(TEXT("No -SailingRainLayers: the tier's count"), LayerCountFor(2, 0), 3);
 
 	for (int32 I = 0; I < MaxLayers; ++I)
 	{
@@ -87,6 +92,43 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 
 	// The band pattern's depth leaves the rain at least half as thick as the sector says (never gone).
 	TestTrue(TEXT("Sheet bands: shallow enough"), SheetBandDepth > 0.f && SheetBandDepth <= 0.5f);
+
+	// The sheets' phase: the sim clock's travel, wrapped where both bands repeat (27 x 55 m), the same for the same time.
+	TestEqual(TEXT("Sheet phase: repeat = 27 x SheetLengthM"), SheetRepeatM, 27.0 * double(SheetLengthM), 1e-9);
+	TestEqual(TEXT("Sheet phase: 10 s at 8 m/s"), SheetPhase(10.0, 8.0), 80.0, 1e-9);
+	TestEqual(TEXT("Sheet phase: wrapped after a long session"), SheetPhase(36000.0, 8.0), FMath::Fmod(288000.0, SheetRepeatM), 1e-6);
+	TestTrue(TEXT("Sheet phase: never negative"), SheetPhase(5.0, -3.0) >= 0.0);
+
+	// The drop box: High and Ultra only, inside the box, moving with the drops' velocity, fixed in the world.
+	TestEqual(TEXT("Drops: none on Medium"), DropCount(1), 0);
+	TestEqual(TEXT("Drops: 2,000 on High"), DropCount(2), 2000);
+	TestEqual(TEXT("Drops: 6,000 on Ultra"), DropCount(3), 6000);
+	TestEqual(TEXT("Drops: a real drop near"), DropDrawnWidthCm(50.f), DropWidthCm, 1e-6f);
+	TestTrue(TEXT("Drops: widened far out (1.5 px)"), DropDrawnWidthCm(600.f) > 1.f);
+	{
+		const float Seed[3] = { 0.31f, 0.77f, 0.12f };
+		const double V[3] = { -6.0, 3.0, -7.5 };
+		const double Box = double(DropBoxM) * 100.0;
+		const double Cam[3] = { 123456.0, -654321.0, 250.0 };
+		double S0[3], S1[3], R0[3], R1[3];
+		DropShift(4000.0, V[0], V[1], V[2], S0);
+		DropShift(4000.0 + 1.0 / 60.0, V[0], V[1], V[2], S1);
+		DropRelative(Seed, S0, Cam, R0);
+		DropRelative(Seed, S1, Cam, R1);
+		bool bInside = true, bMoves = true;
+		for (int32 K = 0; K < 3; ++K)
+		{
+			bInside &= S0[K] >= 0.0 && S0[K] < Box && R0[K] >= -Box * 0.5 && R0[K] < Box * 0.5;
+			const double Step = R1[K] - R0[K];
+			bMoves &= FMath::Abs(Step - V[K] * 100.0 / 60.0) < 0.05 || FMath::Abs(FMath::Abs(Step) - Box) < 20.0;
+		}
+		TestTrue(TEXT("Drops: inside the box round the camera"), bInside);
+		TestTrue(TEXT("Drops: a frame later moved by their velocity (or wrapped)"), bMoves);
+		const double Cam2[3] = { Cam[0] + 50.0, Cam[1], Cam[2] };
+		double R2[3];
+		DropRelative(Seed, S0, Cam2, R2);
+		TestEqual(TEXT("Drops: fixed in the world as the camera moves"), Cam2[0] + R2[0], Cam[0] + R0[0], 1e-6);
+	}
 
 	// Sun glint: none at night or behind the deck, strongest looking at a clear sun, tight, and never a flash: it does not
 	// change from frame to frame with the lightning (RainGlow alone carries the flash, LightningComfort's cap holds).

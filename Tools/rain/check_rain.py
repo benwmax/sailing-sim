@@ -9,6 +9,9 @@
   sectors   the shader's sector lookup equals RainV2.h SectorAt (bearings from +X north toward +Y east), wrapping past north
   sheets    a gust sector thickens the streaks (more columns carry one), a lull thins them, the bands move downwind
   fall      the streaks still run toward larger V with time (the cylinder flip in UpdateRain makes that downward)
+  drops     RAIN_DROPS_WPO keeps every drop in the 12 m box round the camera, moves it by its velocity each frame (or
+            wraps it across), leaves it fixed in the world as the camera moves; widths as RainV2.h says
+  phase     the sheets' phase wraps where both bands repeat (1485 m), so the wrap never shows
 
 port() is a scalar Python copy of RAIN_CODE, line for line; the `text` check fails if the shader changes under it.
 """
@@ -53,12 +56,13 @@ MIRRORED = [
     "float f[8] = { SheetA.x, SheetA.y, SheetA.z, SheetA.w, SheetB.x, SheetB.y, SheetB.z, SheetB.w };",
     "int i0 = ((int)k0) % 8;",
     "sheet = lerp(f[i0], f[(i0 + 1) % 8], a);",
-    "float along = dot(WP.xy / 100.0, SheetWind.xy) - T * SheetWind.z;",
+    "float along = dot(WP.xy / 100.0, SheetWind.xy) - SheetWind.z;",
     "float band = sin(along * 6.2831853 / 55.0) * sin(along * 6.2831853 / 148.5 + 1.3);",
     "sheet *= 1.0 + SheetWind.w * band;",
     "float fill = saturate(Fill * sheet);",
     "float y = frac(uv.y * Stretch + T * Speed * (0.75 + 0.5 * rnd) + rnd2);",
     "float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, Tail, y));",
+    "streak *= lerp(1.0, smoothstep(0.0, 0.12, UV.y) * (1.0 - smoothstep(0.88, 1.0, UV.y)), EdgeFade);",
     "float hw = 0.08;",
     "float ink = 1.0;",
     "if (MinPx > 0.0)",
@@ -77,7 +81,31 @@ GLINT_MIRRORED = [
     "return RainColor.rgb + float3(1.0, 0.95, 0.86) * g;",
 ]
 
-DEFAULTS = dict(Columns=180.0, Stretch=3.0, Speed=2.2, Tail=0.09, Fill=0.65, Jitter=0.0, MinPx=0.0, SheetOn=0.0,
+DROPS_WPO_MIRRORED = [
+    "float box = DropShift.w;",
+    "float3 rel = (frac((Seed * box + DropShift.xyz - Cam) / box + 0.5) - 0.5) * box;",
+    "float d = max(length(rel), 1.0);",
+    "float3 along = DropDir.xyz;",
+    "float3 across = cross(along, rel / d);",
+    "across = across / max(length(across), 1e-4);",
+    "float width = max(0.3, d * 0.0021);",
+    "float2 q = UV - 0.5;",
+    "return Cam + rel + across * (q.x * width) + along * (q.y * 18.0) - WP;",
+]
+DROPS_CODE_MIRRORED = [
+    "float box = DropShift.w;",
+    "float3 rel = WP - Cam;",
+    "float d = max(length(rel), 1.0);",
+    "float ink = 0.3 / max(0.3, d * 0.0021);",
+    "float tent = saturate(1.0 - abs(UV.x - 0.5) * 2.0);",
+    "float head = lerp(0.3, 1.0, UV.y);",
+    "float3 a = abs(rel) / (0.5 * box);",
+    "float inside = 1.0 - smoothstep(0.7, 1.0, max(a.x, max(a.y, a.z)));",
+    "float nearFade = smoothstep(30.0, 80.0, d);",
+    "return tent * head * ink * inside * nearFade;",
+]
+
+DEFAULTS = dict(Columns=180.0, Stretch=3.0, Speed=2.2, Tail=0.09, Fill=0.65, Jitter=0.0, MinPx=0.0, EdgeFade=0.0, SheetOn=0.0,
                 SheetA=(1.0, 1.0, 1.0, 1.0), SheetB=(1.0, 1.0, 1.0, 1.0), SheetWind=(1.0, 0.0, 0.0, 0.0))
 
 
@@ -129,12 +157,13 @@ def port(UV, T, WP=(0.0, 0.0, 0.0), Cam=(0.0, 0.0, 0.0), ddx_uvx=0.0, ddy_uvx=0.
         i0 = fmod_c(int(k0), 8)
         sheet = lerp(f[i0], f[fmod_c(i0 + 1, 8)], a)
         sw = p["SheetWind"]
-        along = (WP[0] / 100.0) * sw[0] + (WP[1] / 100.0) * sw[1] - T * sw[2]
+        along = (WP[0] / 100.0) * sw[0] + (WP[1] / 100.0) * sw[1] - sw[2]
         band = math.sin(along * 6.2831853 / 55.0) * math.sin(along * 6.2831853 / 148.5 + 1.3)
         sheet *= 1.0 + sw[3] * band
     fill = saturate(p["Fill"] * sheet)
     y = frac(uvy * p["Stretch"] + T * p["Speed"] * (0.75 + 0.5 * rnd) + rnd2)
     streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, p["Tail"], y))
+    streak *= lerp(1.0, smoothstep(0.0, 0.12, UV[1]) * (1.0 - smoothstep(0.88, 1.0, UV[1])), p["EdgeFade"])
     hw = 0.08
     ink = 1.0
     if p["MinPx"] > 0.0:
@@ -154,7 +183,7 @@ def material_strings():
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             name = node.targets[0].id
-            if name in ("RAIN_CODE", "RAIN_GLINT_CODE") and isinstance(node.value, ast.Constant):
+            if name in ("RAIN_CODE", "RAIN_GLINT_CODE", "RAIN_DROPS_WPO", "RAIN_DROPS_CODE") and isinstance(node.value, ast.Constant):
                 out[name] = node.value.value
     return out
 
@@ -192,6 +221,11 @@ def check_text():
                 break
     glint = [norm(re.sub(r"//.*$", "", l)) for l in code.get("RAIN_GLINT_CODE", "").splitlines()]
     check([l for l in glint if l] == [norm(l) for l in GLINT_MIRRORED], "text: RAIN_GLINT_CODE is the mirrored glint")
+    for key, want in (("RAIN_DROPS_WPO", DROPS_WPO_MIRRORED), ("RAIN_DROPS_CODE", DROPS_CODE_MIRRORED)):
+        got = [norm(re.sub(r"//.*$", "", l)) for l in code.get(key, "").splitlines()]
+        check([l for l in got if l] == [norm(l) for l in want], "text: %s is the mirrored drop text" % key)
+    check(abs(header_float("DropLengthCm") - 18.0) < 1e-9 and abs(header_float("DropWidthCm") - 0.3) < 1e-9
+          and abs(header_float("DropMinAngle") - 0.0021) < 1e-12, "text: drop length 18 cm, width 0.3 cm, angle 0.0021 = RainV2.h")
     check(abs(header_float("SheetLengthM") - 55.0) < 1e-9, "text: band wavelength 55 m = RainV2.h SheetLengthM")
     check(abs(55.0 * 2.7 - 148.5) < 1e-9, "text: second band 148.5 m = 2.7 x SheetLengthM")
     check(abs(header_float("SunGlintPower") - 8.0) < 1e-9, "text: glint power 8 = RainV2.h SunGlintPower")
@@ -307,6 +341,57 @@ def check_fall():
     check(ok, "fall: streaks scroll toward larger V with time, as before (UpdateRain's flip turns that downward)")
 
 
+def drop_shift(t, v, box=1200.0):
+    """RainV2.h DropShift (cm, each axis wrapped into [0, box))."""
+    out = []
+    for vk in v:
+        p = math.fmod(t * vk * 100.0, box)
+        out.append(p + box if p < 0.0 else p)
+    return out
+
+
+def drop_rel(seed, shift, cam, box=1200.0):
+    """RAIN_DROPS_WPO's placement (= RainV2.h DropRelative)."""
+    return [(frac((seed[k] * box + shift[k] - cam[k]) / box + 0.5) - 0.5) * box for k in range(3)]
+
+
+def check_drops():
+    rng = random.Random(5)
+    v = (-6.0, 3.0, -7.5)   # m/s: a 13 kn wind from the north-west, the drops' fall
+    inside, smooth, worst_jump = True, True, 0.0
+    for _ in range(300):
+        seed = (rng.random(), rng.random(), rng.random())
+        cam = (rng.uniform(-2e6, 2e6), rng.uniform(-2e6, 2e6), rng.uniform(0, 3e3))
+        t = rng.uniform(0.0, 7200.0)
+        a = drop_rel(seed, drop_shift(t, v), cam)
+        b = drop_rel(seed, drop_shift(t + 1.0 / 60.0, v), cam)
+        inside &= all(-600.0 - 1e-6 <= x < 600.0 + 1e-6 for x in a)
+        step = [b[k] - a[k] for k in range(3)]
+        # Over a frame a drop moves by its velocity (cm), unless it wrapped to the far side of the box.
+        moved = all(abs(step[k] - v[k] * 100.0 / 60.0) < 0.05 or abs(abs(step[k]) - 1200.0) < 20.0 for k in range(3))
+        smooth &= moved
+    check(inside, "drops: every drop inside the 12 m box round the camera, 2,000 km of map and two hours of clock")
+    check(smooth, "drops: a frame later each drop has moved by its velocity (or wrapped across the box)")
+    # A camera moving with the boat leaves the drops where they are in the world (they don't ride with it).
+    seed, t = (0.3, 0.6, 0.2), 100.0
+    sh = drop_shift(t, v)
+    c0, c1 = (1000.0, 2000.0, 150.0), (1050.0, 2000.0, 150.0)
+    r0, r1 = drop_rel(seed, sh, c0), drop_rel(seed, sh, c1)
+    world0, world1 = [c0[k] + r0[k] for k in range(3)], [c1[k] + r1[k] for k in range(3)]
+    check(all(abs(world0[k] - world1[k]) < 1e-6 or abs(abs(world0[k] - world1[k]) - 1200.0) < 1e-6 for k in range(3)),
+          "drops: fixed in the world as the camera moves (not glued to the lens)")
+    w_near, w_far = max(0.3, 50.0 * 0.0021), max(0.3, 600.0 * 0.0021)
+    check(abs(w_near - 0.3) < 1e-9 and abs(w_far - 1.26) < 1e-9, "drops: a real 3 mm drop near, widened to ~1.5 px at 6 m")
+
+
+def check_phase():
+    # RainV2.h SheetPhase wraps at 1485 m, where both bands repeat: the pattern is continuous across the wrap.
+    def band(along):
+        return math.sin(along * 6.2831853 / 55.0) * math.sin(along * 6.2831853 / 148.5 + 1.3)
+    worst = max(abs(band(x - 1485.0) - band(x)) for x in [i * 3.7 for i in range(400)])
+    check(worst < 1e-5, "sheets: both bands repeat at 1485 m, so the wrapped phase never jumps (worst %.1g)" % worst)
+
+
 def main():
     check_text()
     check_classic()
@@ -314,6 +399,8 @@ def main():
     check_sectors()
     check_sheets()
     check_fall()
+    check_drops()
+    check_phase()
     if FAILS:
         print("%d check(s) failed" % len(FAILS))
         sys.exit(1)

@@ -657,7 +657,9 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   M_Rain instance, falling at a drop's speed), the gust sheets (wind sampled in eight sectors round the camera,
   `SectorFactors`; the material's `RAIN_CODE` reads `SheetA`/`SheetB` by compass bearing) and the sun glint; M_Rain's
   parameter defaults are the old formula (`-SailingClassicRain`), held by `Tools/rain/check_rain.py`, which mirrors
-  `RAIN_CODE` line for line (keep them in step). `-SailingNoRainSheets`; `SailingSim.Visual.RainV2`.
+  `RAIN_CODE` line for line (keep them in step). Drop box (High 2,000, Ultra 6,000): `M_RainDrops` places each instance by WPO
+  from its seeds and `DropShift` (sim clock, wrapped on the CPU: `DropRelative` mirrors it). `-SailingNoRainGust`,
+  `-SailingNoRainDrops`, `-SailingRainLayers=<n>`; `SailingSim.Visual.RainV2`.
 - Rain on deck (`docs/rain-deck/`): `MPC_Boat.Rain` and `Puddle` (`PuddleLevel`, filled by rain, spilled by heel) drive
   puddles, rain rings and beads in `BOAT_CODE` and `DETAIL_CODE` (before the below-horizon roughness, which stays last);
   `UpdateDrips` drops `M_Spray` quads off the boom and sheer (High/Ultra; `-SailingNoDrips`; `-SailingPuddle=<0..1>` for

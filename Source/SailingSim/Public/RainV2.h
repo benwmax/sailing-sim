@@ -25,7 +25,16 @@
  * - No smear. A streak is drawn at least MinStreakPx pixels wide (the material widens it from the screen-space
  *   derivative, keeping its ink), so thin far streaks don't flicker and smear under TAA.
  *
+ * - Drop box (High and Ultra). A box of real drops round the camera (DropBoxM across): one instanced quad per drop, placed
+ *   by M_RainDrops from its three seeds and the sim clock (DropShift: the fall and drift so far, wrapped by the CPU so
+ *   the material's numbers stay small), stretched along its motion, never under MinStreakPx wide. No CPU work per drop.
+ *
+ * Every motion is on the sim clock (the sheets' bands, the drops), so -SailingWeatherTime gives the same frame each run and
+ * photo mode's held world holds them; only the cylinders' streak scroll keeps M_Rain's own material time, as before.
+ *
  * -SailingClassicRain keeps the two old cylinders and M_Rain's old look (the material's defaults are the old formula).
+ * -SailingRainLayers=<n> draws n layers (measuring the cost per layer), -SailingNoRainGust the sheets off,
+ * -SailingNoRainDrops the drop box off.
  */
 namespace SailingRain
 {
@@ -92,6 +101,12 @@ namespace SailingRain
 		return QualityTier >= 3 ? 4 : QualityTier == 2 ? 3 : 2;
 	}
 
+	/** -SailingRainLayers=<n> (0: none given) over the tier's count, held to 1..MaxLayers. */
+	inline int32 LayerCountFor(int32 QualityTier, int32 Override)
+	{
+		return Override > 0 ? FMath::Clamp(Override, 1, MaxLayers) : LayerCount(QualityTier);
+	}
+
 	/** The old pair (-SailingClassicRain): 4 m and 14 m, 180 columns, the material's defaults for everything else. */
 	inline FLayer ClassicLayer(int32 Index)
 	{
@@ -112,6 +127,17 @@ namespace SailingRain
 	/** The travelling band pattern's wavelength along the wind (m) and its depth (0: none). */
 	inline constexpr float SheetLengthM = 55.f;
 	inline constexpr float SheetBandDepth = 0.35f;
+
+	/** The bands' two wavelengths (55 m and 2.7 x it, 148.5 m) repeat together every 1485 m (27 x 55): the phase the material
+	 *  reads is wrapped to that, so it stays a small number however long the session. */
+	inline constexpr double SheetRepeatM = 1485.0;
+
+	/** The bands' phase (m along the wind they have travelled) at SimSeconds for a wind of WindMs, wrapped to SheetRepeatM. */
+	inline double SheetPhase(double SimSeconds, double WindMs)
+	{
+		const double P = FMath::Fmod(SimSeconds * WindMs, SheetRepeatM);
+		return P < 0.0 ? P + SheetRepeatM : P;
+	}
 
 	/** Compass bearing of sector K's centre (deg, 0 = map north +X, 90 = east +Y): the material's atan2(east, north). */
 	inline float SectorBearingDeg(int32 K) { return 360.f * float(K) / float(SectorCount); }
@@ -159,6 +185,46 @@ namespace SailingRain
 	inline float SunGlint(float SunVisibility, float SunElevationDeg)
 	{
 		return SunGlintGain * FMath::Clamp(SunVisibility, 0.f, 1.f) * FMath::Clamp(SunElevationDeg / SunGlintFadeDeg, 0.f, 1.f);
+	}
+
+	/** The drop box (High 2,000 drops, Ultra 6,000; none below): a cube DropBoxM across centred on the camera. */
+	inline constexpr float DropBoxM = 12.f;
+	inline int32 DropCount(int32 QualityTier) { return QualityTier >= 3 ? 6000 : QualityTier == 2 ? 2000 : 0; }
+	/** A drop's drawn length (cm): its motion over a 60 Hz frame (7.5 m/s: 12.5 cm) plus the drop. */
+	inline constexpr float DropLengthCm = 18.f;
+	/** A drop's real width (cm) and the screen angle of MinStreakPx at 1440 lines over a 90 deg field (rad): the drawn width
+	 *  is the larger of the drop and that angle times its distance, its ink lowered to match (M_RainDrops). */
+	inline constexpr float DropWidthCm = 0.3f;
+	inline constexpr float DropMinAngle = 0.0021f;
+	/** The drop box's ink at full rain (M_RainDrops' Rain = rain x DropOpacity). */
+	inline constexpr float DropOpacity = 0.5f;
+
+	/** A drop's drawn width (cm) at DistanceCm from the camera. */
+	inline float DropDrawnWidthCm(float DistanceCm) { return FMath::Max(DropWidthCm, DistanceCm * DropMinAngle); }
+
+	/** The drops' shift (cm) at SimSeconds for their velocity (m/s, map frame), each axis wrapped into [0, box): the
+	 *  material adds it to each drop's seed position, and its own wrap round the camera hides the jump. */
+	inline void DropShift(double SimSeconds, double VX, double VY, double VZ, double Out[3])
+	{
+		const double Box = double(DropBoxM) * 100.0;
+		const double V[3] = { VX, VY, VZ };
+		for (int32 K = 0; K < 3; ++K)
+		{
+			const double P = FMath::Fmod(SimSeconds * V[K] * 100.0, Box);
+			Out[K] = P < 0.0 ? P + Box : P;
+		}
+	}
+
+	/** The material's placement of a drop (cm, relative to the camera) from its seeds (0..1), the shift and the camera (cm):
+	 *  the copy of the drop's lattice point nearest the camera, inside the box. Mirrors RAIN_DROPS_WPO. */
+	inline void DropRelative(const float Seed[3], const double Shift[3], const double Cam[3], double Out[3])
+	{
+		const double Box = double(DropBoxM) * 100.0;
+		for (int32 K = 0; K < 3; ++K)
+		{
+			const double X = (double(Seed[K]) * Box + Shift[K] - Cam[K]) / Box + 0.5;
+			Out[K] = (X - FMath::FloorToDouble(X) - 0.5) * Box;
+		}
 	}
 
 	/** What the glint adds looking at a pixel CosToSun (cos of its angle from the sun) away, as the material does. */
