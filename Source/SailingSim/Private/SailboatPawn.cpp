@@ -1434,30 +1434,47 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		// the demo's sailor rights her (bCapsized holds 2 s past the capsize tilt first; the righting ends above, back aboard).
 		if (Boat.GetTelemetry().bCapsized) Controls.bRighting = true;
 		// (The PC's soak on #877, Dec 3: she sailed onto a bank at 12 min and righted and fell back against it for the rest of
-		// the run.) Aground, or under half a knot for 20 s (a righting and its restart take well under that), the demo starts
-		// her again from her launch, in deep water.
+		// the run.) Aground for 20 s, or under half a knot ahead for 60 s (a righting and its restart take well under 20, an
+		// irons recovery under 60), the demo starts her again from her launch, in deep water. docs/demo-irons/: ahead, not
+		// through the water: the PC's Hobie soak (Dec 4) drifted astern head to wind at 0.7 kn for 30 min, which the old
+		// test's |speed| < 0.5 kn never caught.
 		{
 			const FBoatTelemetry& Tm = Boat.GetTelemetry();
-			const bool bStuck = Tm.bAground || FMath::Abs(Tm.SpeedThroughWater) < 0.5 * kKnot;
+			const bool bStuck = Tm.bAground || Tm.ForwardSpeed < 0.5 * kKnot;
 			DemoStuckFor = bStuck && Boat.GetState().Time > 20.0 ? DemoStuckFor + DeltaSeconds : 0.0;
-			if (DemoStuckFor > 20.0)
+			if (DemoStuckFor > (Tm.bAground ? 20.0 : 60.0))
 			{
 				DemoStuckFor = 0.0;
 				++DemoRestarts;
 				const Vec3 O = Boat.OriginPosition();
 				UE_LOG(LogSailing, Log, TEXT("Demo: stuck at %.0f N %.0f E (t %.0f s, %s): restarting from the launch (%d)"), O.X, O.Y,
-					Boat.GetState().Time, Tm.bAground ? TEXT("aground") : TEXT("no way on"), DemoRestarts);
+					Boat.GetState().Time, Tm.bAground ? TEXT("aground") : Tm.bInIrons ? TEXT("in irons") : TEXT("no way on"), DemoRestarts);
 				ResetBoat();
 				DemoGuard.Reset();
+				DemoIrons.Reset();
 				Controls.bRighting = false;
 			}
+			// docs/demo-irons/: the crew's irons recovery (backed jib, tiller over, main let run) runs in the physics step
+			// (FBoatStepJob::DemoIrons); count and log each one.
+			if (DemoIrons.IsRecovering() && !bDemoIronsLogged)
+			{
+				++DemoIronsRecoveries;
+				const Vec3 O = Boat.OriginPosition();
+				UE_LOG(LogSailing, Log, TEXT("Demo: in irons at %.0f N %.0f E (t %.0f s, TWA %.0f, %.1f kn): backing the jib (%d)"), O.X, O.Y,
+					Boat.GetState().Time, Tm.TrueWindAngle * kRadToDeg, Tm.ForwardSpeed / kKnot, DemoIronsRecoveries);
+			}
+			bDemoIronsLogged = DemoIrons.IsRecovering();
 		}
 		// Close-hauled from the start, tack after 9 s and every 12 s after that; the camera drifts around the boat.
 		const double T = Boat.GetState().Time;
 		if (bDemoTacks)
 		{
-			const int32 Leg = T < 9.0 ? 0 : 1 + int32((T - 9.0) / 12.0);
-			DemoBaseTwa = 45.0 * DemoFirstSign * (Leg % 2 == 0 ? 1.0 : -1.0);
+			// docs/demo-irons/: a multihull beats on longer legs a little freer (FDemoBeat: the Mac's 25 min Hobie 16 demo on
+			// 12 s legs at 45 deg was in irons 28% of the time); keelboats keep the old schedule (the bench views).
+			const FDemoBeat Beat = FDemoBeat::For(Boat.GetConfig());
+			DemoGuard.BeatTwaDeg = Beat.BeatDeg;
+			const int32 Leg = T < 9.0 ? 0 : 1 + int32((T - 9.0) / Beat.LegSeconds);
+			DemoBaseTwa = Beat.BeatDeg * DemoFirstSign * (Leg % 2 == 0 ? 1.0 : -1.0);
 		}
 		DemoPilot.TargetTWADeg = DemoBaseTwa;
 		// docs/demo-shoal-guard/ (sailing-feedback #31): left alone the demo beats until it meets the shore upwind and sits
@@ -1493,6 +1510,12 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 				DemoGuardLogged = DemoGuard.Avoidances();
 				UE_LOG(LogSailing, Log, TEXT("Demo: shallow water ahead at %.0f N %.0f E (t %.0f s), bearing away to TWA %.0f"), O.X, O.Y, T, DemoGuard.AvoidTwaDeg());
 			}
+		}
+		// docs/demo-irons/: after an irons recovery her helm builds way on a reach before heading up to the leg's angle, on the
+		// tack she is on (a forced tack while she was stuck waits until she is moving).
+		if (FDemoIrons::AppliesTo(Boat.GetConfig()))
+		{
+			DemoPilot.TargetTWADeg = DemoIrons.TargetTwaDeg(Boat, DemoPilot.TargetTWADeg, GetWind().GetParams().SpeedKnots);
 		}
 		// The run guard: off dead downwind by the gusts' margin (docs/hobie-run/); -SailingNoRunGuard compares without it.
 		static SailingArgs::FCachedFlag NoRunGuardArg(TEXT("SailingNoRunGuard"));
@@ -1598,6 +1621,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	Job.bSimple = bSimple;
 	Job.Easy = &EasyAssists;
 	Job.EasyHelm = &EasyHelm;
+	Job.DemoIrons = bDemo && !bTrafficBoat && !bGhost && FDemoIrons::AppliesTo(Boat.GetConfig()) ? &DemoIrons : nullptr;
 	if (!bTrafficBoat && !bGhost && Boat.GetConfig().HasSquareRig()) Job.Handling = &ShipHandling;
 	UpdateStations(Job.StationInput);
 	if (Stations.IsActive())
