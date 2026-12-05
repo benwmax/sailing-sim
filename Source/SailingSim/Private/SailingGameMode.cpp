@@ -1164,6 +1164,24 @@ void ASailingGameMode::UpdateWeather(float DeltaSeconds)
 	UpdateSeaMap(WaveParams.WindSpeedKnots, WaveParams.WindFromDegrees);
 	// Ripples and chop follow a puff within seconds, the longest lake waves over minutes (FWaveField::GrowthSeconds).
 	Waves.Update(DeltaSeconds);
+	// Ship wakes (docs/ship-wake/): the traffic's passing vessels, set here beside the waves' own update (the boats' physics
+	// reads both after the game mode's tick).
+	if (ShipWakesOn()) Waves.SetWakeSources(PendingWake.GetData(), PendingWake.Num());
+	else Waves.SetWakeSources(nullptr, 0);
+}
+
+namespace ShipWakeLocal
+{
+	// The release switch: 0 ships the sea without passing vessels' wakes (as before vessel water Build 3).
+	int32 GShipWakes = 1;
+	FAutoConsoleVariableRef CVarShipWakes(TEXT("sailing.ShipWakes"), GShipWakes,
+		TEXT("Ship wakes (1 on, 0 off): passing vessels' Kelvin wakes in the waves the boats float on and M_WaterV4 draws."));
+}
+
+bool ASailingGameMode::ShipWakesOn()
+{
+	static SailingArgs::FCachedFlag NoArg(TEXT("SailingNoShipWakes"));
+	return ShipWakeLocal::GShipWakes != 0 && !NoArg.Get();
 }
 
 void ASailingGameMode::UpdateSeaMap(double Knots, double FromDegrees)

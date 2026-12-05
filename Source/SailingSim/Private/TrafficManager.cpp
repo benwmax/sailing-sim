@@ -483,6 +483,36 @@ void ATrafficManager::RefreshStepTraceNames()
 #endif
 }
 
+void ATrafficManager::UpdateWakeSources(ASailingGameMode* GM, double PlayerX, double PlayerY)
+{
+	using namespace Sailing;
+	// The vessels whose wakes can reach her: moving power vessels within the wake's 1.5 km (plus their length), nearest first.
+	const double Now = Sim.GetTime();
+	const double Dt = LastWakeTime >= 0.0 ? Now - LastWakeTime : 0.0;
+	LastWakeTime = Now;
+	struct FCandidate { double Dist; FWakeSource Source; };
+	TArray<FCandidate, TInlineAllocator<16>> Near;
+	for (const FTrafficVessel& V : Sim.GetVessels())
+	{
+		if (V.IsSail()) continue;
+		FWakeSource S = FKelvinWake::SourceFor(V, Now);
+		// A turning boat's waves don't stand in a V behind her: fade it out from 2 to 8 deg a second of turn (the ship and
+		// the tug turn at 0.8 and 2; the powerboat's 15 takes hers away until she steadies).
+		double& Last = LastWakeHeading.FindOrAdd(V.Id, V.Power.Heading);
+		const double Rate = Dt > 1e-3 ? FMath::Abs(WrapAngle(V.Power.Heading - Last)) / Dt : 0.0;
+		Last = V.Power.Heading;
+		S.Amplitude *= 1.0 - SmoothStep(2.0 * kDegToRad, 8.0 * kDegToRad, Rate);
+		if (S.Amplitude <= 1e-3) continue;
+		const double D = FMath::Sqrt(FMath::Square(V.Power.X - PlayerX) + FMath::Square(V.Power.Y - PlayerY));
+		if (D > FKelvinWake::FadeEndM + V.Power.Type.Length) continue;
+		Near.Add({ D, S });
+	}
+	Near.Sort([](const FCandidate& A, const FCandidate& B) { return A.Dist < B.Dist; });
+	TArray<FWakeSource> Sources;
+	for (int32 I = 0; I < Near.Num() && I < FKelvinWake::MaxSources; ++I) Sources.Add(Near[I].Source);
+	GM->SetWakeSources(Sources);
+}
+
 void ATrafficManager::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -509,6 +539,7 @@ void ATrafficManager::Tick(float DeltaSeconds)
 	// Perf 1 fix 6: no traffic, no race and no horn sounding: keep the clock and skip the rest (0.9 ms on the PC).
 	if (Sim.GetVessels().empty() && !bRace && Blasts.IsEmpty())
 	{
+		GM->SetWakeSources({});
 		Sim.SetTime(GM->GetSimTime());
 		Player->GetMutableBoatModel().SetMovingObstacles({});
 		return;
@@ -523,6 +554,7 @@ void ATrafficManager::Tick(float DeltaSeconds)
 	{ SAILING_PERF_SCOPE(TrafficStep); Sim.Step(FMath::Clamp(GM->GetSimTime() - Sim.GetTime(), 0.0, 0.25)); }
 	// Other hulls near the player's boat, for her contact physics.
 	Player->GetMutableBoatModel().SetMovingObstacles(Sim.HullsNear(Me.X, Me.Y, 80.0, FTrafficSim::PlayerId));
+	UpdateWakeSources(GM, Me.X, Me.Y);
 
 	// Visuals.
 	FVector Camera = FVector::ZeroVector;
