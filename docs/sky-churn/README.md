@@ -29,10 +29,19 @@ Under the shelf and the rain core, not at the shelf's clean leading lip, the bas
 (the billow noise at a 2 km tile): thinner between them, darker on their crowns, paler in the gaps (`CHURN` UnderEat 0.45,
 UnderTone 0.8, dark 0.7, light 1.2 in `scripts/make_materials.py`). Near the camera the lumps drift with the outflow
 (capped at 12 m/s); far off, and in the sky cache, they are the same lumps standing still, so the handover matches. The
-pale gaps never push the cloud's AO past 1. `CloudUnderside` (a scalar on both cloud materials, copied to the cache) turns it
-off on a tier that can't afford it. It is on for High and Ultra only: on Medium it cost 0.63 ms in the shelf-arriving
-view (Mac, Dec 5: 62.7 fps without it, 60.3 with), most of Medium's 0.79 ms storm budget. `-SailingUnderside=0|1` overrides
-it on any tier.
+pale gaps never push the cloud's AO past 1. It is on Ultra only: on Medium it cost 0.63 ms in the shelf-arriving
+view (Mac, Dec 5: 62.7 fps without it, 60.3 with), most of Medium's 0.79 ms storm budget, and High had no room for it.
+
+**Compiled variants (Dec 5).** Turning a block off at run time was not enough: the Mac measured the rebuilt cloud
+materials about 0.4 ms slower on High with the underside and churn switched off, the same as main's materials swapped
+in gave back (the code inside the march costs registers whether it runs or not). So `make_materials.py` builds three
+cloud materials and two caches (`CLOUD_VARIANTS`, `CACHE_VARIANTS`): `M_CloudLayers` (churn and underside, Ultra),
+`M_CloudLayers_Churn` (churn only, Medium and High), `M_CloudLayers_Plain` (neither: exactly the sky before the storm
+sky), and `M_CloudCache` (still underside) and `M_CloudCache_Plain`. `ASailingEnvironment::BeginPlay` picks one
+(`PickSkyVariant`, logged as "Sky variant: ..."); a variant not built yet falls back to the full one with a warning.
+`-SailingUnderside=1` takes the full one on any tier, `-SailingUnderside=0` turns the underside off in it (`CloudUnderside`,
+copied to the cache), and `-SailingSkyVariant=full|churn|plain` picks one for measuring. Rebuild with
+`MATERIALS_ONLY=build_cloud_layers,build_cloud_cache`.
 
 ## 3. Scud cards (M_Scud, `ASailingEnvironment::UpdateStormSky`)
 
@@ -94,5 +103,6 @@ see-through cards, about 0.1 to 0.2 ms. The ledger is `docs/storm-budget/`.
   `SailingSim.Visual`; storm gate; the storm reference set on this build (`scripts/storm-reference.sh pr-<sha>`), and
   `ONLY=under-deck,shelf-arriving,gulf-gale-air EXTRA="-SailingNoChurn -SailingNoScud -SailingClassicDeckSun"` for the
   before in the same build. Clips are what to look at: does the shelf roll, does the scud race, is there any grain.
-- Medium cost of the underside: `ONLY=under-deck,shelf-arriving EXTRA=-SailingUnderside=0` on Medium beside the default.
+- Medium cost of the underside: `ONLY=under-deck,shelf-arriving EXTRA=-SailingUnderside=1` on Medium beside the default.
+- Cost of each variant: the storm view on High and Medium with `-SailingSkyVariant=plain`, `churn` and `full` beside main, alternating.
 - PC: MSVC build, `SailingSim.Visual` tests, the reference set's Ultra stills and clips.

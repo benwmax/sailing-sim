@@ -136,6 +136,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CloudMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudLayersMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheMaterial;   // C2: M_CloudCache (a hard reference: cooked)
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheVariant;    // docs/sky-churn/: the cache's compiled variant in use
+	bool bSkyUnderside = false;   // docs/sky-churn/: the cloud material in use has the textured underside's code (Ultra)
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> SkyDome;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SkyMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CacheMaterial;

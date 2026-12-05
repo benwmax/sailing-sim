@@ -5372,21 +5372,24 @@ STORM_UNDERSIDE_CODE = """
 """
 
 
-def churn_code(code):
-    """CLOUD_CODE with the churn and underside blocks in (docs/sky-churn/). SAILING_CLASSIC_SKY_CHURN=1 builds without them."""
+def churn_code(code, churn=True, under=True):
+    """CLOUD_CODE with the churn and underside blocks in (docs/sky-churn/), each only if asked: a block left in but switched
+    off at run time still cost the march about 0.3 ms on the Mac's High (its registers), so the variants that don't use a
+    block are built without it (CLOUD_VARIANTS). SAILING_CLASSIC_SKY_CHURN=1 builds every variant without them."""
     import os
     if os.environ.get("SAILING_CLASSIC_SKY_CHURN"):
-        return code.replace("//@STORM_CHURN@", "").replace("//@STORM_UNDERSIDE@", "")
-    c = code.replace("//@STORM_CHURN@", STORM_CHURN_CODE.strip("\n")).replace("//@STORM_UNDERSIDE@", STORM_UNDERSIDE_CODE.strip("\n"))
+        churn = under = False
+    c = code.replace("//@STORM_CHURN@", STORM_CHURN_CODE.strip("\n") if churn else "")
+    c = c.replace("//@STORM_UNDERSIDE@", STORM_UNDERSIDE_CODE.strip("\n") if under else "")
     for k, v in (("CHURN_NEAR", CHURN["NearM"]), ("CHURN_FAR", CHURN["FarM"]), ("UNDER_EAT", CHURN["UnderEat"]), ("UNDER_TONE", CHURN["UnderTone"]),
                  ("UNDER_DARK", CHURN["UnderDark"]), ("UNDER_LIGHT", CHURN["UnderLight"])):
         c = c.replace(k, repr(float(v)))
     return c
 
 
-def cloud_code():
+def cloud_code(churn=True, under=True):
     import os
-    c = churn_code(CLOUD_CODE).replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("DEBUGSTORM", "float3(dSm * 50.0, 0.0, 0.0)" if os.environ.get("SAILING_DEBUG_STORM") else "0.0")
+    c = churn_code(CLOUD_CODE, churn, under).replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("DEBUGSTORM", "float3(dSm * 50.0, 0.0, 0.0)" if os.environ.get("SAILING_DEBUG_STORM") else "0.0")
     if os.environ.get("SAILING_DEBUG_LAYERS"):
         # Which layer is which: cumulus red, stratus green, storm blue (albedo, so exposure is untouched).
         c = c.replace("    // Lightning inside the cloud", "    Albedo = normalize(float3(dCu, dSt, dSm) + 1e-4) * 0.9;\n    // Lightning inside the cloud")
@@ -5414,9 +5417,22 @@ def cloud_tops(mat, c, y):
     connect(scalar(mat, "CloudUnderside", 1.0, -1600, y + 400), "", c, "UnderOn")   # docs/sky-churn/: the storm's textured underside (0 off)
 
 
+# docs/sky-churn/: the cloud materials per variant (name, churn block, underside block). ASailingEnvironment picks one at
+# BeginPlay (Ultra the full one, Medium and High the churn one; -SailingSkyVariant=full|churn|plain for measuring); plain
+# is the shader as it was before the storm sky. The sky cache never churns, so it has only two.
+CLOUD_VARIANTS = (("M_CloudLayers", True, True), ("M_CloudLayers_Churn", True, False), ("M_CloudLayers_Plain", False, False))
+CACHE_VARIANTS = (("M_CloudCache", True), ("M_CloudCache_Plain", False))
+
+
 def build_cloud_layers():
+    """M_CloudLayers and its variants (CLOUD_VARIANTS)."""
+    for name, churn, under in CLOUD_VARIANTS:
+        build_cloud_layers_variant(name, churn, under)
+
+
+def build_cloud_layers_variant(name, churn, under):
     """M_CloudLayers (Visual V5, Medium and High): the volumetric clouds from the weather map and the storm's structure."""
-    mat = new_material("M_CloudLayers")
+    mat = new_material(name)
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_VOLUME)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     mat.set_editor_property("used_with_volumetric_cloud", True)
@@ -5440,7 +5456,7 @@ def build_cloud_layers():
     F1, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
     wxtop = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 260, parameter_name="CumulusTop", texture=linear,
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    c = custom(mat, cloud_code(), ["P", "Cam", "Alt", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift", "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "GlowLum", "GlowA", "GlowB", "DeckGlow", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "Churn", "UnderOn"], F1,
+    c = custom(mat, cloud_code(churn, under), ["P", "Cam", "Alt", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift", "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "GlowLum", "GlowA", "GlowB", "DeckGlow", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "Churn", "UnderOn"], F1,
                -900, 300, extra_outputs=[("Albedo", F3), ("Emit", F3), ("Cons", F1), ("AO", F1)])
     connect(pos, "", c, "P")
     connect(node(mat, unreal.MaterialExpressionCameraPositionWS, -1600, -100), "", c, "Cam")
@@ -5632,12 +5648,12 @@ return lerp(prev, float3(S, Amb, Tr), CacheShadow.z);
 """
 
 
-def cache_code():
+def cache_code(under=True):
     """CACHE_HEAD, CLOUD_CODE as the step's density, CACHE_SHADOW, CLOUD_CODE again as the shadow ray's, CACHE_TAIL."""
     # (The cache keeps no emission: the far clouds' city glow is added where M_SkyDome composites them.)
     # (Nor a deck's glow: under a closed deck the cache steps aside, bClosedDeck.)
     # (Nor the churn's motion, docs/sky-churn/: the panorama has no time term; its underside lumps are the still ones.)
-    body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0; float4 Churn = 0.0;\n" + cloud_code()
+    body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0; float4 Churn = 0.0;\n" + cloud_code(False, under)
     view = body.replace("return d * Density;", "dens = d * Density; ao = AO; alb = dot(Albedo, float3(0.3, 0.59, 0.11));")
     shadow = body.replace("return d * Density;", "sd = d * Density;")
     return HASH12_HLSL + CACHE_HEAD + view + CACHE_SHADOW + shadow + CACHE_TAIL
@@ -5668,8 +5684,14 @@ def build_sky_env_probe():
 
 
 def build_cloud_cache():
+    """M_CloudCache and its variant without the underside (CACHE_VARIANTS)."""
+    for name, under in CACHE_VARIANTS:
+        build_cloud_cache_variant(name, under)
+
+
+def build_cloud_cache_variant(name, under):
     """M_CloudCache (C2): the far clouds' panorama, drawn to a render target a strip at a time (see CACHE_HEAD)."""
-    mat = new_material("M_CloudCache")
+    mat = new_material(name)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -1600, -200)
     linear = linear_default()
@@ -5687,7 +5709,7 @@ def build_cloud_cache():
     dens = scalar(mat, "CloudDensity", 0.02, -1600, 2400)
     wxtop = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 260, parameter_name="CumulusTop", texture=linear,
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    c = custom(mat, cache_code(), ["UV", "Cam", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift",
+    c = custom(mat, cache_code(under), ["UV", "Cam", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift",
                                    "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "CacheEl", "CacheMax", "CacheShadow", "CachePrev", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "UnderOn"],
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, 300)
     connect(uv, "", c, "UV")

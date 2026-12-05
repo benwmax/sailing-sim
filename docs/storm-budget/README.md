@@ -22,7 +22,7 @@ runs every lake batch too, so the 0.3 ms stop line will be reached on Medium fir
 | Slot | Batch | Medium spent | Medium left | High spent | High left | Status |
 |---|---|---|---|---|---|---|
 | Dec 5 | Baseline | | 0.79 | | 1.39 | measured (Mac) |
-| Mon Dec 7 | 1. Sky churn, textured underside (High and Ultra only), scud cards (8 / 24 / 40), no deck sun | about 0 (within +-0.5 ms, noise) | 0.79 | 0.22 or less | about 1.2 | measured (Mac, Dec 5, see below) |
+| Mon Dec 7 | 1. Sky churn, textured underside (Ultra only), scud cards (8 / 24 / 40), no deck sun | about 0 (within +-0.5 ms, noise) | 0.79 | 0.22 or less | about 1.2 | measured (Mac, Dec 5, see below) |
 | Tue Dec 8 | 2. Rain in layers | est. 0.2-0.4 (gross; it replaces the two rain cylinders) | | | | |
 | Wed Dec 9 | 3. Shore plants, blown leaves, wet world | est. 0.08-0.23 | | | | |
 | Thu Dec 10 | 4. Foam that remembers, streaks, bubble glow | est. 0.13-0.28 | | | | |
@@ -36,6 +36,12 @@ ms), under-deck 62.5 -> 63.0 (noise). So it is High and Ultra only (`CloudUnders
 on Medium). The clouds gate passed (storm High 44.9 back to back vs main's 45.9: flapping; storm Medium 61.0). Medium
 lake-gale 57.4, shore-trees 57.8 and night-strike 58.0 fps sat under 60 in the reference set; whether main does too is
 being measured.
+
+Same session against main (Mac, Dec 5, a427481): Medium storm 62.2 vs 62.3 fps (no cost), High 46.2 vs 45.2 (+0.43 ms
+GPU, head at the 45 floor). Each switch alone was 0.1 ms or less; main's M_CloudLayers and M_CloudCache swapped into the
+head gave the 0.4 ms back, so the cost was code compiled into the march even when switched off. Fix: compiled variants
+(docs/sky-churn/ section 2), Medium and High on `M_CloudLayers_Churn`, the underside Ultra only. Variant costs: being
+measured.
 
 Removing the hard sun from under the deck (batch 1) may give a little back: the sun's shadow pass still runs (the light
 stays on for the sky), only its direct light on the scene goes.

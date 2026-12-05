@@ -63,6 +63,39 @@ using namespace Sailing;
 namespace
 {
 	constexpr float kCloudBaseKm = 1.4f;
+
+	// docs/sky-churn/: the compiled cloud materials (CLOUD_VARIANTS and CACHE_VARIANTS in make_materials.py). A block
+	// compiled in but switched off at run time still cost the march about 0.4 ms on the Mac's High (its registers), so a
+	// tier gets the material with only the code it uses: Ultra the full one (churn and textured underside), Medium and
+	// High the churn one. -SailingUnderside=1 asks for the full one on any tier; -SailingSkyVariant=full|churn|plain
+	// (plain = the sky as it was before the storm sky) is for measuring.
+	enum class ESkyVariant : uint8 { Full, Churn, Plain };
+
+	ESkyVariant PickSkyVariant()
+	{
+		ESkyVariant V = USailingSettings::Get()->Quality >= ESailingQuality::Ultra ? ESkyVariant::Full : ESkyVariant::Churn;
+		int32 Under = 0;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderside="), Under) && Under != 0) V = ESkyVariant::Full;
+		FString Arg;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingSkyVariant="), Arg))
+		{
+			if (Arg.Equals(TEXT("full"), ESearchCase::IgnoreCase)) V = ESkyVariant::Full;
+			else if (Arg.Equals(TEXT("churn"), ESearchCase::IgnoreCase)) V = ESkyVariant::Churn;
+			else if (Arg.Equals(TEXT("plain"), ESearchCase::IgnoreCase)) V = ESkyVariant::Plain;
+		}
+		return V;
+	}
+
+	// The variant's material (always cooked: /Game/Materials), or the full one while a variant is not built yet.
+	UMaterialInterface* SkyVariantMaterial(const TCHAR* Base, const TCHAR* Suffix, UMaterialInterface* Full)
+	{
+		if (!Suffix || !*Suffix) return Full;
+		const FString Name = FString(Base) + Suffix;
+		const FString Path = FString::Printf(TEXT("/Game/Materials/%s.%s"), *Name, *Name);
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!M) UE_LOG(LogSailing, Warning, TEXT("Sky variant %s is not built yet; using %s"), *Name, Base);
+		return M ? M : Full;
+	}
 }
 
 namespace
@@ -415,7 +448,14 @@ void ASailingEnvironment::BeginPlay()
 	{
 		if (UVolumetricCloudComponent* CloudComp = Clouds->FindComponentByClass<UVolumetricCloudComponent>())
 		{
-			CloudMaterial = UMaterialInstanceDynamic::Create(CloudLayersMaterial, this);
+			const ESkyVariant Variant = PickSkyVariant();
+			bSkyUnderside = Variant == ESkyVariant::Full;
+			const TCHAR* Suffix = Variant == ESkyVariant::Churn ? TEXT("_Churn") : Variant == ESkyVariant::Plain ? TEXT("_Plain") : TEXT("");
+			// (The material names are spelled out for Tools/clouds/check_sky_churn.py: /Game/Materials/M_CloudLayers_Churn.M_CloudLayers_Churn,
+			// /Game/Materials/M_CloudLayers_Plain.M_CloudLayers_Plain, /Game/Materials/M_CloudCache_Plain.M_CloudCache_Plain.)
+			CloudCacheVariant = SkyVariantMaterial(TEXT("M_CloudCache"), bSkyUnderside ? TEXT("") : TEXT("_Plain"), CloudCacheMaterial);
+			UE_LOG(LogSailing, Log, TEXT("Sky variant: M_CloudLayers%s, %s"), Suffix, CloudCacheVariant ? *CloudCacheVariant->GetName() : TEXT("no cache"));
+			CloudMaterial = UMaterialInstanceDynamic::Create(SkyVariantMaterial(TEXT("M_CloudLayers"), Suffix, CloudLayersMaterial), this);
 			CloudComp->SetMaterial(CloudMaterial);
 			// Graphics G1: more samples on the shadow rays inside the cloud (their jitter was most of the speckle) and, on
 			// High and Ultra, along the view ray. -SailingCloudScale=<view>,<shadow> overrides, for measuring.
@@ -492,10 +532,10 @@ void ASailingEnvironment::BeginPlay()
 		MoonLight->SetAtmosphereSunDiskColorScale(FLinearColor::Black);
 		// C2 (Inputs/clouds-trees/plan.md): the sky cache, two panoramas of the far clouds (radiance terms and transmittance,
 		// half floats) the dome cross-fades between; -SailingNoSkyCache keeps every cloud in the live march.
-		bSkyCache = SkyMaterial && CloudMaterial && CloudCacheMaterial && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoSkyCache"));
+		bSkyCache = SkyMaterial && CloudMaterial && CloudCacheVariant && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoSkyCache"));
 		if (bSkyCache)
 		{
-			CacheMaterial = UMaterialInstanceDynamic::Create(CloudCacheMaterial, this);
+			CacheMaterial = UMaterialInstanceDynamic::Create(CloudCacheVariant, this);
 			CacheMaterial->SetTextureParameterValue(TEXT("WeatherMap"), WeatherMapTexture);
 			CacheMaterial->SetTextureParameterValue(TEXT("CumulusTop"), CumulusTopTexture);
 			for (int32 I = 0; I < 2; ++I)
@@ -1350,12 +1390,12 @@ void ASailingEnvironment::UpdateStormSky(const FVector& CameraPos, float DeltaSe
 	const FVector2D Cam = SailingFrame::ToMap(GetWorld(), CameraPos);
 	const FGustFront& F = W.Front;
 
-	// The textured underside on or off (CloudUnderside, copied to the sky cache): High and Ultra only. On Medium it cost
-	// 0.63 ms in the shelf-arriving view (Mac, Dec 5: 62.7 -> 60.3 fps), most of Medium's 0.79 ms storm budget
-	// (docs/storm-budget/). -SailingUnderside=0|1 overrides it on any tier.
+	// The textured underside on or off (CloudUnderside, copied to the sky cache): only the full variant has its code
+	// (PickSkyVariant: Ultra, or -SailingUnderside=1). On Medium it cost 0.63 ms in the shelf-arriving view (Mac, Dec 5:
+	// 62.7 -> 60.3 fps), and High had no room for it (docs/storm-budget/). -SailingUnderside=0 turns it off in the full one.
 	if (CloudMaterial)
 	{
-		int32 UnderArg = USailingSettings::Get()->Quality >= ESailingQuality::High ? 1 : 0;
+		int32 UnderArg = bSkyUnderside ? 1 : 0;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderside="), UnderArg);
 		CloudMaterial->SetScalarParameterValue(TEXT("CloudUnderside"), UnderArg != 0 ? 1.f : 0.f);
 	}

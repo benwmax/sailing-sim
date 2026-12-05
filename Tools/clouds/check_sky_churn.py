@@ -42,7 +42,7 @@ def load_make_materials():
     src = open(MM, encoding="utf-8").read()
     tree = ast.parse(src)
     ns = {}
-    wanted = {"CLOUD_CODE", "CHURN", "STORM_CHURN_CODE", "STORM_UNDERSIDE_CODE", "SCUD_CODE", "SCUD"}
+    wanted = {"CLOUD_CODE", "CHURN", "STORM_CHURN_CODE", "STORM_UNDERSIDE_CODE", "SCUD_CODE", "SCUD", "CLOUD_VARIANTS", "CACHE_VARIANTS"}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and node.targets[0].id in wanted:
             ns[node.targets[0].id] = eval(compile(ast.Expression(node.value), MM, "eval"), {"dict": dict})
@@ -100,10 +100,27 @@ def main():
     under = cpp_const(sky, "kUnderMaxSpeedMs")
     check(under / 30.0 / foot < 0.01, f"the underside's {under} m/s cap: {under / 30.0 / foot * 100:.2f}% a frame (< 1%)")
 
-    cache_fn = re.search(r"def cache_code\(\):(.*?)\n\n\n", src, re.S).group(1)
+    cache_fn = re.search(r"def cache_code\(under=True\):(.*?)\n\n\n", src, re.S).group(1)
     check("float4 Churn = 0.0;" in cache_fn, "the sky cache's body declares Churn = 0 (no motion in the panorama)")
-    layers_fn = re.search(r"def build_cloud_layers\(\):(.*?)\n\n\n", src, re.S).group(1)
+    layers_fn = re.search(r"def build_cloud_layers_variant\(name, churn, under\):(.*?)\n\n\n", src, re.S).group(1)
     check('"Churn"' in layers_fn and '("Churn", "Churn")' in layers_fn, "M_CloudLayers wires the Churn input")
+
+    # 6b. Compile-time variants: an unused block costs registers in the march even when a runtime branch skips it
+    #     (the Mac measured ~0.4 ms on High), so tiers that leave a part off get a material without its code.
+    names = [v[0] for v in ns["CLOUD_VARIANTS"]]
+    check(names == ["M_CloudLayers", "M_CloudLayers_Churn", "M_CloudLayers_Plain"], f"cloud variants {names}")
+    full, churn_only, plain = (ns["churn_code"](cloud, c, u) for _, c, u in ns["CLOUD_VARIANTS"])
+    check(full == built, "M_CloudLayers (full) is the default build")
+    check("Churn.y > 0.0" in churn_only and "UnderOn" not in churn_only, "M_CloudLayers_Churn has the churn and no underside code")
+    check("Churn.y > 0.0" not in plain and "UnderOn" not in plain, "M_CloudLayers_Plain has neither block")
+    check(plain == classic, "M_CloudLayers_Plain is exactly the classic build")
+    check(balanced(churn_only) and balanced(plain), "braces balance in every variant")
+    cnames = [v[0] for v in ns["CACHE_VARIANTS"]]
+    check(cnames == ["M_CloudCache", "M_CloudCache_Plain"], f"cache variants {cnames}")
+    check([v[1] for v in ns["CACHE_VARIANTS"]] == [True, False], "M_CloudCache keeps the still underside, M_CloudCache_Plain drops it")
+    check("cloud_code(False, under)" in cache_fn, "the cache never builds the churn block")
+    for name in names + cnames:
+        check(f"/Game/Materials/{name}.{name}" in env, f"the game loads {name}")
 
     for rate in re.findall(r"Phase \* ([0-9.]+)", ns["SCUD_CODE"]):
         tiles = float(rate) * 1000.0
