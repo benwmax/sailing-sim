@@ -3598,6 +3598,60 @@ def long_wave_terms():
     return "\n".join(lines)
 
 
+FAR_WAKE_RES = 1024  # FFarWakeMap::Res
+
+
+def far_wake_hlsl():
+    """docs/far-wake/ (vessel water V2): every vessel's lane at any distance, from AWaterSurface's far wake map
+    (FFarWakeMap: wrap-around, FAR_WAKE_RES cells of FarWakeRect.z / FAR_WAKE_RES m round FarWakeRect.xy, w 1 = on; point
+    sampled). Each cell: when she passed (s, render clock), how far across her track (m, signed), her beam (m, 0 empty),
+    floor = white x 255 + fraction = smoothing. The cell under the pixel says whether any lane is here (one tap for most
+    of the sea); then its four nearest centres, weighted among the ones that hold a track. The look mirrors
+    FFarWakeMap::Look (keep in step): laneSlick (the wind's ripples smoothed: a paler lane) and laneWhite (the white core
+    for her first length, then thin lines along the edges). fwAa (the pixel's footprint) is taken outside the branch."""
+    n = FAR_WAKE_RES
+    tap = lambda i, j: (f"float4 fw{i}{j} = FarWakeMap.SampleLevel(FarWakeMapSampler, (float2(fwB.y + {j}.0, fwB.x + {i}.0) + 0.5) / {n}.0, 0); "
+                        f"float fwW{i}{j} = {'fwF.x' if i else '(1.0 - fwF.x)'} * {'fwF.y' if j else '(1.0 - fwF.y)'} * step(1e-6, fw{i}{j}.z);")
+    return f"""// docs/far-wake/: lanes astern at any distance (FFarWakeMap; FFarWakeMap::Look mirrors this).
+float laneSlick = 0.0, laneWhite = 0.0;
+float fwAa = 0.5 * length(fwidth(p.xy));
+[branch] if (FarWakeRect.w > 0.0 && all(abs(p.xy - FarWakeRect.xy) < 0.5 * FarWakeRect.z - 8.0))
+{{
+    float fwCell = FarWakeRect.z / {n}.0;
+    float2 fwN = floor(p.xy / fwCell);
+    float4 fwC = FarWakeMap.SampleLevel(FarWakeMapSampler, (float2(fwN.y, fwN.x) + 0.5) / {n}.0, 0);
+    [branch] if (fwC.z > 0.0)
+    {{
+        float2 fwQ = p.xy / fwCell - 0.5;
+        float2 fwB = floor(fwQ);
+        float2 fwF = fwQ - fwB;
+        {tap(0, 0)}
+        {tap(0, 1)}
+        {tap(1, 0)}
+        {tap(1, 1)}
+        float fwW = fwW00 + fwW01 + fwW10 + fwW11;
+        float4 fwS = (fwW00 * fw00 + fwW01 * fw01 + fwW10 * fw10 + fwW11 * fw11) / max(fwW, 1e-6);
+        float fwAge = max(T - fwS.x, 0.0);
+        float fwBk = saturate((fwS.z - 2.0) / 25.0);
+        float fwLife = lerp(45.0, 300.0, fwBk);
+        float fwTw = lerp(6.0, 45.0, fwBk);
+        float fwWhite = floor(fwS.w) / 255.0;
+        float fwSlk = fwS.w - floor(fwS.w);
+        float fwD = abs(fwS.y);
+        float fwHw = 0.5 * fwS.z * (1.0 + 0.5 * sqrt(saturate(fwAge / (0.3 * fwLife))));
+        float fwSoft = max(0.25 * fwHw, fwAa);
+        float fwIn = 1.0 - smoothstep(fwHw - fwSoft, fwHw + fwSoft, fwD);
+        float fwFade = 1.0 - smoothstep(0.3 * fwLife, fwLife, fwAge);
+        laneSlick = fwSlk * fwIn * fwFade * step(0.1, fwS.z);
+        float fwCore = fwWhite * fwIn * (1.0 - smoothstep(0.3 * fwTw, fwTw, fwAge));
+        float fwEw = max(0.08 * fwHw + 0.3, fwAa);
+        float fwE = (fwD - fwHw) / fwEw;
+        laneWhite = max(fwCore, 0.6 * fwWhite * exp(-fwE * fwE) * (1.0 - smoothstep(0.15 * fwLife, 0.5 * fwLife, fwAge))) * step(0.1, fwS.z);
+    }}
+}}
+"""
+
+
 NUM_SHIP_WAKES = 4  # FKelvinWake::MaxSources
 
 
@@ -3941,6 +3995,12 @@ float wakeSlick = 0.0;
     sx += hs.x * wakeSharp; sy += hs.y * wakeSharp;
     J *= wakeFold;
     wakeFoam = c.g;
+}
+""" + far_wake_hlsl() + """// Inside the wake grid its own water is the lane (her near field): the far lane hands over across its outer tenth.
+{
+    float fwGrid = wkInN ? saturate(min(min(wg.x, 1.0 - wg.x), min(wg.y, 1.0 - wg.y)) / 0.1) : 0.0;
+    laneSlick *= 1.0 - fwGrid; laneWhite *= 1.0 - fwGrid;
+    wakeSlick = max(wakeSlick, laneSlick);
 }
 float om = 0.0;
 [branch] if (OceanP.z > 0.0)
@@ -4424,7 +4484,10 @@ FoamTone = lerp(FoamTone, 1.0, saturate(hullFoam * 2.0) * (1.0 - saturate(caps *
 // rain's general greying, 0.10 Rain, by a 5 cm footprint).
 float splashSeen = 0.8 * rainSplash * (1.0 - smoothstep(0.02, 0.05, footMip));
 FoamTone = lerp(FoamTone, 1.0, saturate(splashSeen * 2.0) * (1.0 - saturate(caps * 4.0)));
-""" + shore_wash.WATER_TONE + """Foam = saturate(max(capsDrawn + wakeBreak + hullFoam, 0.85 * lap) + 0.10 * Rain + splashSeen);
+""" + shore_wash.WATER_TONE + """// docs/far-wake/: the lanes' white, bubbly near (the boats' wash noise) and its mean cover far off, where the noise would shimmer.
+float laneFoam = laneWhite * lerp(saturate(bubbles * 2.2), 0.55, smoothstep(40.0, 120.0, dist));
+FoamTone = lerp(FoamTone, 0.9, saturate(laneFoam * 2.0) * (1.0 - saturate(caps * 4.0)));
+Foam = saturate(max(capsDrawn + wakeBreak + hullFoam + laneFoam, 0.85 * lap) + 0.10 * Rain + splashSeen);
 Dark = saturate((gustRatio - 0.95) * 2.5);
 Dark = max(Dark, HULL_NEAR_DARK * hullNear);
 // Glassy calm: W2: where the local wind falls under about 3 m/s the capillaries die, and under 1.5 m/s the water is a
@@ -4753,7 +4816,7 @@ def build_water_v4():
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
                    .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
-                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps"],
+                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 400,
                    extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1)])
     for n in ("HullClipA", "HullClipB", "HullClipC", "HullClipD"):
@@ -4775,6 +4838,10 @@ def build_water_v4():
     # docs/far-grain/: x 1 = the far caps' fixes (0: -SailingClassicFarCaps), y the sea's peak wavelength (m), z its group
     # speed (m/s), w the caps' size against 20 kn on the lake (AWaterSurface::FarCapsParams).
     connect(vector(mat, "FarCaps", (1, 30, 3.4, 1), -2200, 1150), "RGBA", shade, "FarCaps")
+    # docs/far-wake/: the lanes' map (FFarWakeMap, point sampled, wrapping) and its centre x, y, size (m), w 1 = on
+    # (AWaterSurface::UpdateFarWake; 0 on Low and Medium, -SailingNoFarWake, sailing.FarWake 0).
+    connect(tex("FarWakeMap", 4300), "", shade, "FarWakeMap")
+    connect(vector(mat, "FarWakeRect", (0, 0, 4096, 0), -2200, 1250), "RGBA", shade, "FarWakeRect")
     connect(scalar(mat, "FoamLife", 1.0, -2000, 1200), "", shade, "FoamLife")   # docs/storm-look/: 0 = -SailingClassicFoam
     connect(scalar(mat, "DebugFoam", 0.0, -2000, 1100), "", shade, "DebugFoam")
     connect(vector(mat, "StormWater", (0, 0.5, 0, 0), -2000, 1250), "RGBA", shade, "StormWater")   # docs/blow-sea/: (strength, Hs m)
