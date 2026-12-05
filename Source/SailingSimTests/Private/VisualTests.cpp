@@ -71,6 +71,9 @@ bool FVisualTierSettingsTest::RunTest(const FString& Parameters)
 	TestNotEqual(TEXT("TSR is off on High"), CVarOf(High, TEXT("r.AntiAliasingMethod")), 4.f);
 	TestTrue(TEXT("Cloud samples rise with the tier"), CVarOf(Low, TEXT("r.VolumetricCloud.ViewRaySampleMaxCount")) <= CVarOf(Med, TEXT("r.VolumetricCloud.ViewRaySampleMaxCount"))
 		&& CVarOf(Med, TEXT("r.VolumetricCloud.ViewRaySampleMaxCount")) <= CVarOf(High, TEXT("r.VolumetricCloud.ViewRaySampleMaxCount")));
+	// docs/far-grain-tests/: the water's reflections at full resolution on every tier (half resolution crawled far out).
+	TestEqual(TEXT("Medium: water reflections at full resolution"), CVarOf(Med, TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor")), 1.f);
+	TestEqual(TEXT("High: water reflections at full resolution"), CVarOf(High, TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor")), 1.f);
 	TestTrue(TEXT("Physical camera on Medium and High only"), !UsesPhysicalCamera(ESailingQuality::Low) && UsesPhysicalCamera(ESailingQuality::Medium) && UsesPhysicalCamera(ESailingQuality::High));
 	// Graphics G1: Ultra (a desktop GPU) is High and more: Epic scalability, TSR at native, clouds traced at half
 	// resolution with the most samples; the Mac tiers keep the quarter-resolution clouds.
@@ -1802,5 +1805,22 @@ bool FVisualStormGradeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A cold cast in the shadows, blue over red, small"), Storm.ShadowGain.Z > 1.0 && Storm.ShadowGain.X < 1.0
 		&& Storm.ShadowGain.Z - Storm.ShadowGain.X < 0.2);
 	TestTrue(TEXT("Darker edges"), Storm.Vignette > Fair.Vignette);
+	return true;
+}
+
+// docs/far-grain-tests/: -SailingCVars="<name>=<value>;..." (measuring) parses to trimmed pairs and drops bad ones.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualMeasureCVarsTest, "SailingSim.Visual.MeasureCVars", VisualFlags)
+bool FVisualMeasureCVarsTest::RunTest(const FString& Parameters)
+{
+	const TArray<TPair<FString, FString>> P = ParseMeasureCVars(TEXT("\"r.Water.SingleLayer.Reflection.DownsampleFactor=1; r.VolumetricCloud.ReflectionRaySampleMaxCount = 48;;bad;=2;r.X=\""));
+	TestEqual(TEXT("Two good pairs"), P.Num(), 2);
+	if (P.Num() == 2)
+	{
+		TestEqual(TEXT("First name"), P[0].Key, FString(TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor")));
+		TestEqual(TEXT("First value"), P[0].Value, FString(TEXT("1")));
+		TestEqual(TEXT("Second name trimmed"), P[1].Key, FString(TEXT("r.VolumetricCloud.ReflectionRaySampleMaxCount")));
+		TestEqual(TEXT("Second value trimmed"), P[1].Value, FString(TEXT("48")));
+	}
+	TestEqual(TEXT("Empty: nothing"), ParseMeasureCVars(FString()).Num(), 0);
 	return true;
 }

@@ -1,6 +1,7 @@
 #include "SailingEnvironment.h"
 #include "LightningComfort.h"
 #include "RainV2.h"
+#include "StormSky.h"
 #include "GroundDress.h"
 #include "SoundCaptions.h"
 #include "SailingAudio.h"
@@ -63,6 +64,39 @@ using namespace Sailing;
 namespace
 {
 	constexpr float kCloudBaseKm = 1.4f;
+
+	// docs/sky-churn/: the compiled cloud materials (CLOUD_VARIANTS and CACHE_VARIANTS in make_materials.py). A block
+	// compiled in but switched off at run time still cost the march about 0.4 ms on the Mac's High (its registers), so a
+	// tier gets the material with only the code it uses: Ultra the full one (churn and textured underside), Medium and
+	// High the churn one. -SailingUnderside=1 asks for the full one on any tier; -SailingSkyVariant=full|churn|plain
+	// (plain = the sky as it was before the storm sky) is for measuring.
+	enum class ESkyVariant : uint8 { Full, Churn, Plain };
+
+	ESkyVariant PickSkyVariant()
+	{
+		ESkyVariant V = USailingSettings::Get()->Quality >= ESailingQuality::Ultra ? ESkyVariant::Full : ESkyVariant::Churn;
+		int32 Under = 0;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderside="), Under) && Under != 0) V = ESkyVariant::Full;
+		FString Arg;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingSkyVariant="), Arg))
+		{
+			if (Arg.Equals(TEXT("full"), ESearchCase::IgnoreCase)) V = ESkyVariant::Full;
+			else if (Arg.Equals(TEXT("churn"), ESearchCase::IgnoreCase)) V = ESkyVariant::Churn;
+			else if (Arg.Equals(TEXT("plain"), ESearchCase::IgnoreCase)) V = ESkyVariant::Plain;
+		}
+		return V;
+	}
+
+	// The variant's material (always cooked: /Game/Materials), or the full one while a variant is not built yet.
+	UMaterialInterface* SkyVariantMaterial(const TCHAR* Base, const TCHAR* Suffix, UMaterialInterface* Full)
+	{
+		if (!Suffix || !*Suffix) return Full;
+		const FString Name = FString(Base) + Suffix;
+		const FString Path = FString::Printf(TEXT("/Game/Materials/%s.%s"), *Name, *Name);
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!M) UE_LOG(LogSailing, Warning, TEXT("Sky variant %s is not built yet; using %s"), *Name, Base);
+		return M ? M : Full;
+	}
 }
 
 namespace
@@ -241,6 +275,25 @@ ASailingEnvironment::ASailingEnvironment()
 	RainWall->SetUsingAbsoluteRotation(true);
 	RainWall->SetUsingAbsoluteScale(true);
 	RainWall->SetVisibility(false);
+	// docs/sky-churn/: the scud cards. Their material (M_Scud) is loaded at BeginPlay, so a build without the Mac's rebuilt
+	// materials just shows no scud.
+	ScudCards = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ScudCards"));
+	ScudCards->SetupAttachment(RootComponent);
+	ScudCards->SetStaticMesh(Plane.Object);
+	ScudCards->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ScudCards->SetCastShadow(false);
+	ScudCards->NumCustomDataFloats = 5;   // amount, seed, width (m), height (m), sun through the deck
+	// Draw order agreed with the rain (docs/storm-budget/): rain drop box 5, rain layers 4..1, curtains, wall and spray 0;
+	// the scud is behind them all, far away under the deck.
+	ScudCards->TranslucencySortPriority = -1;
+	ScudCards->bVisibleInRayTracing = false;
+	ScudCards->SetAffectDistanceFieldLighting(false);
+	ScudCards->bAffectDynamicIndirectLighting = false;
+	ScudCards->SetCanEverAffectNavigation(false);
+	ScudCards->SetUsingAbsoluteLocation(true);
+	ScudCards->SetUsingAbsoluteRotation(true);
+	ScudCards->SetUsingAbsoluteScale(true);
+	ScudCards->SetVisibility(false);
 
 	Bolt = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Bolt"));
 	Bolt->SetupAttachment(RootComponent);
@@ -424,7 +477,14 @@ void ASailingEnvironment::BeginPlay()
 	{
 		if (UVolumetricCloudComponent* CloudComp = Clouds->FindComponentByClass<UVolumetricCloudComponent>())
 		{
-			CloudMaterial = UMaterialInstanceDynamic::Create(CloudLayersMaterial, this);
+			const ESkyVariant Variant = PickSkyVariant();
+			bSkyUnderside = Variant == ESkyVariant::Full;
+			const TCHAR* Suffix = Variant == ESkyVariant::Churn ? TEXT("_Churn") : Variant == ESkyVariant::Plain ? TEXT("_Plain") : TEXT("");
+			// (The material names are spelled out for Tools/clouds/check_sky_churn.py: /Game/Materials/M_CloudLayers_Churn.M_CloudLayers_Churn,
+			// /Game/Materials/M_CloudLayers_Plain.M_CloudLayers_Plain, /Game/Materials/M_CloudCache_Plain.M_CloudCache_Plain.)
+			CloudCacheVariant = SkyVariantMaterial(TEXT("M_CloudCache"), bSkyUnderside ? TEXT("") : TEXT("_Plain"), CloudCacheMaterial);
+			UE_LOG(LogSailing, Log, TEXT("Sky variant: M_CloudLayers%s, %s"), Suffix, CloudCacheVariant ? *CloudCacheVariant->GetName() : TEXT("no cache"));
+			CloudMaterial = UMaterialInstanceDynamic::Create(SkyVariantMaterial(TEXT("M_CloudLayers"), Suffix, CloudLayersMaterial), this);
 			CloudComp->SetMaterial(CloudMaterial);
 			// Graphics G1: more samples on the shadow rays inside the cloud (their jitter was most of the speckle) and, on
 			// High and Ultra, along the view ray. -SailingCloudScale=<view>,<shadow> overrides, for measuring.
@@ -501,10 +561,10 @@ void ASailingEnvironment::BeginPlay()
 		MoonLight->SetAtmosphereSunDiskColorScale(FLinearColor::Black);
 		// C2 (Inputs/clouds-trees/plan.md): the sky cache, two panoramas of the far clouds (radiance terms and transmittance,
 		// half floats) the dome cross-fades between; -SailingNoSkyCache keeps every cloud in the live march.
-		bSkyCache = SkyMaterial && CloudMaterial && CloudCacheMaterial && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoSkyCache"));
+		bSkyCache = SkyMaterial && CloudMaterial && CloudCacheVariant && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoSkyCache"));
 		if (bSkyCache)
 		{
-			CacheMaterial = UMaterialInstanceDynamic::Create(CloudCacheMaterial, this);
+			CacheMaterial = UMaterialInstanceDynamic::Create(CloudCacheVariant, this);
 			CacheMaterial->SetTextureParameterValue(TEXT("WeatherMap"), WeatherMapTexture);
 			CacheMaterial->SetTextureParameterValue(TEXT("CumulusTop"), CumulusTopTexture);
 			for (int32 I = 0; I < 2; ++I)
@@ -582,6 +642,11 @@ void ASailingEnvironment::BeginPlay()
 	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier"), bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
 		RainDrops ? RainDrops->GetInstanceCount() : 0);
 	RainCurtainMaterial = RainCurtains->CreateAndSetMaterialInstanceDynamic(0);
+	if (UMaterialInterface* Scud = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Scud.M_Scud"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		ScudCards->SetMaterial(0, Scud);
+		ScudMaterial = ScudCards->CreateAndSetMaterialInstanceDynamic(0);
+	}
 	BoltMaterial = Bolt->CreateAndSetMaterialInstanceDynamic(0);
 	if (BoltMaterial)
 	{
@@ -623,6 +688,7 @@ void ASailingEnvironment::Tick(float DeltaSeconds)
 	UpdateRain(CamPos);
 	UpdateRainCurtains(CamPos, SimDt);
 	UpdateRainWall(CamPos);
+	UpdateStormSky(CamPos, SimDt);
 	if (WorldCollection)
 	{
 		// The trees on the shore sway with the wind there (MPC_World.Wind: direction it blows toward, speed with gusts).
@@ -905,7 +971,14 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		// docs/overcast-brightness/: the 12% floor stood for the light a deck scatters down. Under a closed deck that light
 		// now comes from the deck itself (its base glows, DeckGlow below, and the sky light carries it to the ground), so the
 		// direct beam has no floor there.
-		const float Floor = 0.12f * (1.f - ClosedDeck(W));
+		// docs/sky-churn/ (the Mac's storm reference stills, Dec 5: the boat cast a sharp shadow on the water under the dark
+		// storm deck on every tier): ClosedDeck reads only the stratus layer, so under a storm's or a gale's deck the floor
+		// stayed at 12% and the light kept full shadows. A deck darker than 0.55 overhead now takes the floor away too. The
+		// darkness is the boat's (W8, LocalizeStorm), but only the floor goes: the march toward the sun (SunVisibility) still
+		// lights the water ahead of the shelf and in a fair day's gaps. -SailingClassicDeckSun compares.
+		static SailingArgs::FCachedFlag ClassicDeckSun(TEXT("SailingClassicDeckSun"));
+		const float DarkDeck = ClassicDeckSun.Get() ? 0.f : FMath::SmoothStep(0.55f, 0.85f, float(W.CloudDarkness));
+		const float Floor = 0.12f * (1.f - FMath::Max(ClosedDeck(W), DarkDeck));
 		CloudShade = Floor + (1.f - Floor) * SunVisibility;
 	}
 	// -SailingCloudShade=<0..1> (measuring): the direct sun reaching the camera held, so a cloud's shadow can be compared
@@ -1447,6 +1520,142 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 		RainCurtains->SetCustomDataValue(2 * K + 1, 3, float(C.Shade), false);
 	}
 	RainCurtains->MarkRenderStateDirty();
+}
+
+void ASailingEnvironment::UpdateStormSky(const FVector& CameraPos, float DeltaSeconds)
+{
+	// docs/sky-churn/ (storm plan rank 2): the storm cloud churns and ragged scud races under its deck.
+	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	if (!GM) return;
+	const FWeatherState& W = GM->GetWeatherState();
+	const double Now = GM->GetSimTime();
+	const FVector2D Cam = SailingFrame::ToMap(GetWorld(), CameraPos);
+	const FGustFront& F = W.Front;
+
+	// The textured underside on or off (CloudUnderside, copied to the sky cache): only the full variant has its code
+	// (PickSkyVariant: Ultra, or -SailingUnderside=1). On Medium it cost 0.63 ms in the shelf-arriving view (Mac, Dec 5:
+	// 62.7 -> 60.3 fps), and High had no room for it (docs/storm-budget/). -SailingUnderside=0 turns it off in the full one.
+	if (CloudMaterial)
+	{
+		int32 UnderArg = bSkyUnderside ? 1 : 0;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderside="), UnderArg);
+		CloudMaterial->SetScalarParameterValue(TEXT("CloudUnderside"), UnderArg != 0 ? 1.f : 0.f);
+	}
+
+	// Churn. -SailingNoChurn compares; -SailingChurnSpeed=<m/s> sets the rise for look rounds (never past the hard cap).
+	static SailingArgs::FCachedFlag NoChurnArg(TEXT("SailingNoChurn"));
+	const double Churn = NoChurnArg.Get() ? 0.0 : SailingStormSky::ChurnAmount(W);
+	if (CloudMaterial)
+	{
+		if (Churn > 0.0)
+		{
+			double Rise = SailingStormSky::RiseSpeedFor(F.SpeedMs + W.Wind.SpeedKnots * kKnot);
+			double RiseArg = 0.0;
+			if (FParse::Value(SailingArgs::Dev(), TEXT("SailingChurnSpeed="), RiseArg)) Rise = RiseArg;
+			// The underside drifts the way the outflow blows under it: along the front's travel, at its speed.
+			const double Move = F.MoveDegrees * kDegToRad;
+			const double Under = FMath::Max(F.SpeedMs, 4.0);
+			SailingStormSky::FChurnClock Clock{ ChurnRise, ChurnUnderX, ChurnUnderY };
+			Clock.Advance(DeltaSeconds, Rise, FMath::Cos(Move) * Under, FMath::Sin(Move) * Under);
+			ChurnRise = Clock.Rise; ChurnUnderX = Clock.UnderX; ChurnUnderY = Clock.UnderY;
+		}
+		// x: the rise (m), y: the amount (0 off: the shader's blocks are skipped), zw: the underside's drift (m).
+		CloudMaterial->SetVectorParameterValue(TEXT("Churn"), FLinearColor(float(ChurnRise), float(Churn), float(ChurnUnderX), float(ChurnUnderY)));
+	}
+
+	// Scud. -SailingNoScud compares; -SailingScudCards=<n> another count (measuring).
+	static SailingArgs::FCachedFlag NoScudArg(TEXT("SailingNoScud"));
+	int32 Cards = SailingStormSky::ScudCardsFor(USailingSettings::Get()->Quality);
+	int32 CardsArg = -1;
+	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingScudCards="), CardsArg) && CardsArg >= 0) Cards = FMath::Min(CardsArg, 200);
+	const bool bStorm = F.bActive && !W.bSquall;
+	const double Gale = SailingStormSky::GaleScud(W);
+	if (!ScudCards || !ScudMaterial || NoScudArg.Get() || Cards == 0 || (!bStorm && Gale <= 0.0))
+	{
+		if (ScudCards && ScudCards->GetInstanceCount() > 0) ScudCards->ClearInstances();
+		if (ScudCards) ScudCards->SetVisibility(false);
+		return;
+	}
+	const FVector2D V = SailingStormSky::ScudVelocity(W.Wind.SpeedKnots, W.Wind.FromDegrees);
+	const double Dt = FMath::Clamp(double(DeltaSeconds), 0.0, 0.25);
+	// Not wrapped: a wrap that isn't a whole number of cells moves every card at once, and a double keeps centimetres for
+	// years at 25 m/s.
+	ScudOffsetX += V.X * Dt;
+	ScudOffsetY += V.Y * Dt;
+	// (Wrapped every 1000 s: M_Scud's boil moves its noise 4 and 9 whole tiles in that time, so the wrap shows nothing.)
+	ScudPhase = FMath::Fmod(ScudPhase + Dt, 1000.0);
+	const double StormCover = FMath::Clamp(W.Sky[ECloudLayer::Storm].Coverage * 1.5, 0.0, 1.0);
+	const double BaseM = bStorm ? FStormShape::ShelfBaseM : FMath::Max(W.Sky[ECloudLayer::Stratus].BaseKm * 1000.0, 300.0);
+	const double FrontT = Now;
+	TArray<SailingStormSky::FScudCard> Plan;
+	SailingStormSky::PlanScud(Cam.X, Cam.Y, ScudOffsetX, ScudOffsetY, Cards, BaseM,
+		[&](double X, double Y)
+		{
+			const double Storm = bStorm ? StormCover * SailingStormSky::StormScudAt(F.DistanceAhead(X, Y, FrontT)) : 0.0;
+			return FMath::Max(Storm, Gale);
+		}, Plan);
+	// The sun reaching each card through the deck (as the rain curtains), by its cell, twice a second.
+	auto CellKey = [](const SailingStormSky::FScudCard& C) { return (uint64(uint32(C.CellI)) << 32) | uint64(uint32(C.CellJ)); };
+	auto ShadeOf = [&](const SailingStormSky::FScudCard& C)
+	{
+		return SunDirection.Z > 0.0 && bHasWeatherMap ? LastWeatherMap.SunTransmittance(W.Sky, F, F.SpeedMs * (Now - F.StartTime),
+			GM->GetWeatherTime(), C.X, C.Y, SunDirection.X, SunDirection.Y, SunDirection.Z) : 1.0;
+	};
+	ScudShadeClock -= DeltaSeconds;
+	if (ScudShadeClock <= 0.f)
+	{
+		ScudShadeClock = 0.5f;
+		ScudShade.Reset();
+		for (const SailingStormSky::FScudCard& C : Plan) ScudShade.Add(CellKey(C), ShadeOf(C));
+	}
+	else
+	{
+		// A card that came into the ring since the last refresh gets its own shade now (no jump at the next one).
+		for (const SailingStormSky::FScudCard& C : Plan)
+			if (!ScudShade.Contains(CellKey(C))) ScudShade.Add(CellKey(C), ShadeOf(C));
+	}
+	// A fixed instance count (the tier's cards): the plan's count changes as cards cross the ring's edge, and rebuilding the
+	// ISM then re-adds every instance with empty custom data for a frame. Spare instances wait at the camera with zero scale
+	// and no amount.
+	if (ScudCards->GetInstanceCount() != Cards)
+	{
+		ScudCards->ClearInstances();
+		for (int32 K = 0; K < Cards; ++K) ScudCards->AddInstance(FTransform::Identity, true);
+	}
+	ScudCards->SetVisibility(Plan.Num() > 0);
+	if (Plan.Num() == 0) return;
+	const int32 Spare = Cards - Plan.Num();
+	for (int32 K = 0; K < Spare; ++K)
+	{
+		ScudCards->UpdateInstanceTransform(K, FTransform(FQuat::Identity, CameraPos, FVector::ZeroVector), true, false, true);
+		ScudCards->SetCustomDataValue(K, 0, 0.f, false);
+	}
+	ScudMaterial->SetScalarParameterValue(TEXT("ScudPhase"), float(ScudPhase));
+	const FVector CamMapCm = SailingFrame::ToMapCm(GetWorld(), CameraPos);
+	for (int32 Pi = 0; Pi < Plan.Num(); ++Pi)
+	{
+		// Farthest first (after the spares): an ISM's translucent instances blend in index order, so the near cards draw
+		// over the far ones.
+		const int32 K = Spare + Pi;
+		const SailingStormSky::FScudCard& C = Plan[Plan.Num() - 1 - Pi];
+		const FVector P(C.X, C.Y, C.Z);
+		// Facing the camera (the plane's +Z), its width level: a ragged sheet seen from wherever you are.
+		FVector N = CamMapCm / CmPerMeter - P;
+		N = N.SizeSquared() > 1.0 ? N.GetSafeNormal() : FVector(1, 0, 0);
+		FVector Side = FVector::CrossProduct(FVector(0, 0, 1), N);
+		Side = Side.SizeSquared() > 1e-6 ? Side.GetSafeNormal() : FVector(0, 1, 0);
+		const FVector Up = FVector::CrossProduct(N, Side);
+		const FQuat Q(FMatrix(Side, Up, N, FVector::ZeroVector));
+		const FTransform T(Q, SailingFrame::FromMapCm(GetWorld(), P * CmPerMeter), FVector(C.Width, C.Height, 1.0));
+		ScudCards->UpdateInstanceTransform(K, T, true, false, true);
+		const double* Shade = ScudShade.Find(CellKey(C));   // always there (filled above)
+		ScudCards->SetCustomDataValue(K, 0, float(C.Amount), false);
+		ScudCards->SetCustomDataValue(K, 1, float(C.Seed), false);
+		ScudCards->SetCustomDataValue(K, 2, float(C.Width), false);
+		ScudCards->SetCustomDataValue(K, 3, float(C.Height), false);
+		ScudCards->SetCustomDataValue(K, 4, float(Shade ? *Shade : 0.5), false);
+	}
+	ScudCards->MarkRenderStateDirty();
 }
 
 void ASailingEnvironment::UpdateRainWall(const FVector& CameraPos)
@@ -2124,7 +2333,7 @@ void ASailingEnvironment::UpdateSkyCache(const FVector& CameraPos, float DeltaSe
 			FLinearColor V;
 			if (CloudMaterial->GetVectorParameterValue(FHashedMaterialParameterInfo(Name), V)) CacheMaterial->SetVectorParameterValue(Name, V);
 		}
-		for (const TCHAR* Name : { TEXT("CloudDensity"), TEXT("MaxStepDepth"), TEXT("CloudFootFloor"), TEXT("CloudEdgeTop"), TEXT("CloudBillow2"), TEXT("CloudCapStepFloor") })   // pc/ultra-cloud-tops: Ultra's three as the live clouds
+		for (const TCHAR* Name : { TEXT("CloudDensity"), TEXT("MaxStepDepth"), TEXT("CloudFootFloor"), TEXT("CloudEdgeTop"), TEXT("CloudBillow2"), TEXT("CloudCapStepFloor"), TEXT("CloudUnderside") })   // pc/ultra-cloud-tops: Ultra's three as the live clouds
 		{
 			float S;
 			if (CloudMaterial->GetScalarParameterValue(FHashedMaterialParameterInfo(Name), S)) CacheMaterial->SetScalarParameterValue(Name, S);
