@@ -8,7 +8,7 @@ all three.
 ## How it works
 
 - `FFoamMemory` (`Source/SailingPhysics/Public/FoamMemory.h`, plain C++) is a square map of 1 m cells around the camera:
-  256 on Medium, 384 on High, 512 on Ultra (none on Low or with `-SailingClassicWater`). Two channels: foam (R) and
+  256 on Medium, 384 on High, 512 on Ultra (none on Low or with `-SailingClassicWater`, which draws M_Water). Two channels: foam (R) and
   freshness (G). B is reserved for the far wake lanes (cloud list item 10); A is spare.
 - It steps at 10 Hz on a worker (rows through `ParallelFor`, background priority), fed by the same cap fold the shader
   uses: the chop's `JCap` x the long trains' Jacobian, folded with `FoldScale` against the solved threshold
@@ -32,7 +32,10 @@ all three.
 
 - `-SailingNoFoamMemory`: the layer off (map rect width 0, state reset).
 - `-SailingClassicGaleStreaks`: the old O2 gale streak density (0.35..0.85 over 30..40 kn), no whitening from memory.
-- `-SailingNoBubbleGlow`: no turquoise on fresh foam.
+- `-SailingNoBubbleGlow`: no turquoise on fresh foam. The glow is part of the layer, so `-SailingNoFoamMemory` removes it too.
+- `-SailingFoamMemoryHz=<2..20>` (measuring): the step rate, 10 by default. Offline, 4 Hz gives the same cover and the
+  same streaks as 10 Hz (project files `water/foam-memory/step-rate-10hz-top-4hz-bottom.png`) for 40% of the worker time;
+  the Mac compares worker time, hitches over 33 ms and the look in the game before the default changes.
 
 `-SailingDebugFoam` and the cover tests (`Whitecaps`, `FarGrain`) do **not** see the memory: they count caps, and the
 memory is drawn foam, not cap mask.
@@ -61,6 +64,18 @@ each switch.
 
 Offline pictures (top down, numpy mirror of the shader, wind up the page): project files
 `water/foam-memory/offline-preview-25-35-45-55kn.png` (not in git: images are LFS).
+
+## Medium fallback
+
+Medium has the least room in the lake storm (0.79 ms spare on the Dec 5 baseline). If the Mac's Medium cost is too high,
+in order: step at 4 Hz on Medium, drop Medium to 192 cells (192 m), then fade the memory read out sooner with distance.
+
+## Threads and safety
+
+The step runs rows three apart in parallel; a cell's move and its spread along the wind together stay under 0.95 of a cell
+either way, so no two parallel rows write the same row. The cap lattice is built over the grid the step will use
+(`FFoamMemory::NextOrigin`), and a band whose threshold is still calm keeps its points calm. `WaitForWorkers` waits for
+the step, as for the other water workers.
 
 ## Tests
 

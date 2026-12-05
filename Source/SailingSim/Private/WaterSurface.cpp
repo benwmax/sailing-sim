@@ -2718,6 +2718,7 @@ void AWaterSurface::WaitForWorkers()
 	if (bConfigPending) { PendingConfig.Wait(); bConfigPending = false; }
 	if (bUploadPending) { PendingUpload.Wait(); bUploadPending = false; }
 	if (bFoamPending) { PendingFoam.Wait(); bFoamPending = false; }
+	if (bFoamMemoryPending) { PendingFoamMemory.Wait(); bFoamMemoryPending = false; }
 }
 
 void AWaterSurface::EndPlay(const EEndPlayReason::Type Reason)
@@ -3354,7 +3355,7 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 		}
 	}
 	static SailingArgs::FCachedFlag NoFoamMemoryArg(TEXT("SailingNoFoamMemory"));
-	const int32 Cells = FoamMemoryCells(NoFoamMemoryArg.Get(), Tier, USailingSettings::Get()->Quality == ESailingQuality::Ultra);
+	const int32 Cells = FoamMemoryCells(NoFoamMemoryArg.Get() || !bV4, Tier, USailingSettings::Get()->Quality == ESailingQuality::Ultra);
 	if (Cells <= 0)
 	{
 		if (WaterMaterial) WaterMaterial->SetVectorParameterValue(TEXT("FoamMemoryRect"), FLinearColor(0.f, 0.f, 256.f, 0.f));
@@ -3362,10 +3363,19 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 		return;
 	}
 	if (bFoamMemoryPending || !Done || Done->JCap.empty() || Done->N <= 0) return;
-	// At the layer's 10 Hz on the render clock (the world held: no step, so the lines don't wander under a still).
+	// At the layer's rate (10 Hz; -SailingFoamMemoryHz=<2..20> for the worker-time comparison) on the render clock (the world
+	// held: no step, so the lines don't wander under a still).
+	static SailingArgs::FOnce HzParsed;
+	static double StepSeconds = FFoamMemory::kStepSeconds;
+	if (HzParsed.Take())
+	{
+		float Hz = float(1.0 / FFoamMemory::kStepSeconds);
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingFoamMemoryHz="), Hz); // measuring
+		StepSeconds = 1.0 / FMath::Clamp(double(Hz), 2.0, 20.0);
+	}
 	const double Now = GetRenderTime();
-	const double Dt = FoamMemoryStepAt < 0.0 ? FFoamMemory::kStepSeconds : Now - FoamMemoryStepAt;
-	if (FoamMemoryStepAt >= 0.0 && Now >= FoamMemoryStepAt && Dt < 0.999 * FFoamMemory::kStepSeconds) return;
+	const double Dt = FoamMemoryStepAt < 0.0 ? StepSeconds : Now - FoamMemoryStepAt;
+	if (FoamMemoryStepAt >= 0.0 && Now >= FoamMemoryStepAt && Dt < 0.999 * StepSeconds) return;
 	FoamMemoryStepAt = Now;
 	if (!FoamMemoryState || FoamMemoryState->Size() != Cells)
 	{
@@ -3411,7 +3421,9 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 		// each at the vertex spacing the mesh has there (M_WaterV4: max(0.5, dist / 64)), as the solve and the shader take them.
 		constexpr int32 kLat = 8;
 		const int32 LN = N / kLat + 2;
-		const double LX0 = (FMath::FloorToDouble(Cam.X / Cell) - N / 2) * Cell, LY0 = (FMath::FloorToDouble(Cam.Y / Cell) - N / 2) * Cell;
+		int32 GX0 = 0, GY0 = 0;
+		F.NextOrigin(Cam.X, Cam.Y, GX0, GY0);   // over the grid the step will source (it recentres only now and then)
+		const double LX0 = GX0 * Cell, LY0 = GY0 * Cell;
 		TArray<float> LatJ, LatThr;
 		LatJ.SetNumUninitialized(LN * LN);
 		LatThr.SetNumUninitialized(LN * LN);
@@ -3436,7 +3448,8 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 					double Jl[4] = { 1.0, 1.0, 1.0, 1.0 };
 					if (bTrains) LongJ.Evaluate(X, Y, D->CapTime, Jl);
 					LatJ[A * LN + B] = float(FMath::Lerp(Jl[K0], Jl[K0 + 1], W));
-					LatThr[A * LN + B] = FMath::Lerp(Thrs[K0], Thrs[K0 + 1], float(W));
+					// A band still calm (FWaveDetail's sentinel, under -0.5) keeps the point calm: never blend it into a threshold.
+					LatThr[A * LN + B] = (Thrs[K0] < -0.5f || Thrs[K0 + 1] < -0.5f) ? -1.f : FMath::Lerp(Thrs[K0], Thrs[K0 + 1], float(W));
 				}
 		}
 		const int32 DN = D->N;
@@ -3466,7 +3479,7 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 			}
 			const float Jt = 1.f - FoldScale * (1.f - Lattice(LatJ, X, Y) * Jd);
 			const float Thr = Lattice(LatThr, X, Y);
-			if (Thr < -0.5f) return 0.f;   // FWaveDetail::CapThreshold: calm water, nothing breaks
+			if (Thr < -0.25f) return 0.f;   // FWaveDetail::CapThreshold: calm water, nothing breaks (a calm corner blends past -0.25)
 			return FMath::Clamp((Thr - Jt) / 0.05f + 0.5f, 0.f, 1.f);
 		};
 		// The boats' wash (the wake grid's foam, as W4's foam grid takes it).

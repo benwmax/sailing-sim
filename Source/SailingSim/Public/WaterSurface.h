@@ -145,7 +145,7 @@ public:
 	/** Sun glow (docs/sun-glow/): M_WaterV4's SunGlow.x, 0 with -SailingClassicSunGlow, else -SailingSunGlow's scale (1) held to 0..10. */
 	static float SunGlowStrength(bool bClassic, float Scale);
 	/** Foam memory (docs/foam-memory/): the layer's cells a side on this tier (Tier 1 Medium, 2 High; bUltra the Ultra
-	 *  setting), 0 when off (Low, -SailingClassicFoamMemory). */
+	 *  setting), 0 when off (Low, classic water). */
 	static int32 FoamMemoryCells(bool bClassic, int32 InTier, bool bUltra);
 	/** The significant height of the LongComponents trains alone at a point (sea map ratios included): M_WaterV4's StormWater.y. */
 	static double LongSignificantHeightAt(const Sailing::FWaveField& Field, double X, double Y);
@@ -468,21 +468,22 @@ private:
 		double LastTime = -1.0;
 	};
 	TSharedPtr<FFoamGrid, ESPMode::ThreadSafe> FoamState;
+	struct FFoamFrame { TArray<float> Pixels; float X0 = 0.f, Y0 = 0.f, Size = 0.f; int32 N = 0; };
+	TFuture<FFoamFrame> PendingFoam;
+	bool bFoamPending = false;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> FoamGridMap;
+	void UpdateFoamGrid(const FDetailUploadPtr& Done);
 	/** Foam memory (docs/foam-memory/; storm deep dive O2, O4): the foam the breakers leave, remembered for 20-40 s over
 	 *  256-512 m round the camera at 1 m (Sailing::FFoamMemory), stepped at 10 Hz on a worker after a detail frame. M_WaterV4
 	 *  reads it (FoamMemory: R foam, G freshness; FoamMemoryRect) to draw wind-drawn streaks and the turquoise under fresh
-	 *  foam. Medium and above; -SailingClassicFoamMemory turns it off. */
+	 *  foam. Medium and above, not with -SailingClassicWater; -SailingNoFoamMemory turns it off, -SailingFoamMemoryHz=<2..20>
+	 *  sets the step rate (10). */
 	TSharedPtr<Sailing::FFoamMemory, ESPMode::ThreadSafe> FoamMemoryState;
 	TFuture<FFoamFrame> PendingFoamMemory;
 	bool bFoamMemoryPending = false;
 	double FoamMemoryStepAt = -1.0;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FoamMemoryMap;
 	void UpdateFoamMemory(const FDetailUploadPtr& Done);
-	struct FFoamFrame { TArray<float> Pixels; float X0 = 0.f, Y0 = 0.f, Size = 0.f; int32 N = 0; };
-	TFuture<FFoamFrame> PendingFoam;
-	bool bFoamPending = false;
-	UPROPERTY(Transient) TObjectPtr<UTexture2D> FoamGridMap;
-	void UpdateFoamGrid(const FDetailUploadPtr& Done);
 	// The wake grid's foam (its second channel) as last uploaded, for the foam grid: the boats' wash lingers and drifts too.
 	TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> WakeFoamPixels; // the last wake frame (two channels; foam is the second)
 	FVector2D WakeFoamOrigin = FVector2D::ZeroVector;

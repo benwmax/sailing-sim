@@ -129,6 +129,7 @@ namespace Sailing
 			FreshField.assign(size_t(N) * N, 0.f);
 			bPlaced = false;
 			Steps = 0;
+			Clock = 0.0;
 			Correction = 1.0;
 			SourceMean = -1.0;
 		}
@@ -141,6 +142,15 @@ namespace Sailing
 		const std::vector<float>& Foam() const { return FoamField; }
 		const std::vector<float>& Fresh() const { return FreshField; }
 		int64_t StepCount() const { return Steps; }
+		/** The grid's first cell after a Step with the camera here (unchanged until the camera is kRecentreShare of the
+		 *  grid off centre; the first step centres it): build anything the step's source reads over this grid. */
+		void NextOrigin(double CamX, double CamY, int& OutX, int& OutY) const
+		{
+			const int CX = int(std::floor(CamX / Cell)) - N / 2, CY = int(std::floor(CamY / Cell)) - N / 2;
+			OutX = OX;
+			OutY = OY;
+			if (!bPlaced || std::abs(CX - OX) > int(kRecentreShare * N) || std::abs(CY - OY) > int(kRecentreShare * N)) { OutX = CX; OutY = CY; }
+		}
 		/** The feed's slow correction (1 = the analytic gain alone). */
 		double GainCorrection() const { return Correction; }
 
@@ -171,21 +181,13 @@ namespace Sailing
 			Dt = std::min(std::max(Dt, 0.0), 0.5);
 			++Steps;
 			// Recentre in whole cells (the foam stays put in the world), only once the camera is well off centre.
-			const int CX = int(std::floor(CamX / Cell)) - N / 2, CY = int(std::floor(CamY / Cell)) - N / 2;
-			int SX = 0, SY = 0;
-			if (!bPlaced)
-			{
-				OX = CX;
-				OY = CY;
-				bPlaced = true;
-			}
-			else if (std::abs(CX - OX) > int(kRecentreShare * N) || std::abs(CY - OY) > int(kRecentreShare * N))
-			{
-				SX = CX - OX;
-				SY = CY - OY;
-				OX = CX;
-				OY = CY;
-			}
+			int NX = OX, NY = OY;
+			NextOrigin(CamX, CamY, NX, NY);
+			const int SX = bPlaced ? NX - OX : 0, SY = bPlaced ? NY - OY : 0;
+			OX = NX;
+			OY = NY;
+			bPlaced = true;
+			Clock += Dt;
 			const double Kn = Knots(P.WindMs);
 			const double Life = FoamLifeSeconds(Kn);
 			const float Keep = float(std::exp(-Dt / Life));
@@ -202,7 +204,7 @@ namespace Sailing
 			const double K = 2.0 * kPi / L, K2 = K / kSecondSpacing;
 			const double Uc = kConvergeShare * std::max(P.WindMs, 0.0);
 			const double Spread = std::sqrt(2.0 * kAlongSpread * std::max(P.WindMs, 0.0) * Dt) / Cell;   // cells, either way along the wind
-			const double T = Steps * kStepSeconds;
+			const double T = Clock;
 			// The wander (a phase, radians) and strength on a lattice every kLattice cells, over the previous grid (the foam
 			// moves from there): each set's strength times the sine and cosine of its wander, interpolated per cell.
 			const int OXo = OX - SX, OYo = OY - SY;   // the previous grid's first cell
@@ -232,8 +234,10 @@ namespace Sailing
 			// convergence take it, half either way along the wind (the spread). Every cell's foam lands somewhere, so the
 			// converging water gathers it into lines: the continuity equation, exactly, with no mass made or lost (a
 			// semi-Lagrangian gather multiplied it threefold at 30 kn: a line narrower than a cell, interpolated). A cell moves
-			// under a cell a step, so source row R lands in rows R - SX - 1 to R - SX + 1: rows three apart run at once.
-			const double MaxMove = 0.9;
+			// under a cell a step (the move and the spread together held under 0.95 of a cell, either way), so source row R lands in
+			// rows R - SX - 1 to R - SX + 1: rows three apart run at once and never write the same row.
+			const double AR = std::min(std::max(Wx * Spread, -0.45), 0.45), AC = std::min(std::max(Wy * Spread, -0.45), 0.45);
+			const double MaxMoveR = 0.95 - std::abs(AR), MaxMoveC = 0.95 - std::abs(AC);
 			auto Deposit = [this](std::vector<float>& To, double R, double C, float V)
 			{
 				const int R0 = int(std::floor(R)), C0 = int(std::floor(C));
@@ -272,10 +276,9 @@ namespace Sailing
 								return double(Top + FA * (Bot - Top));
 							};
 							const double Vn = -Uc * (Sa * Lat(Lat1C) + Ca * Lat(Lat1S) + Sb * Lat(Lat2C) + Cb * Lat(Lat2S));
-							const double MR = std::min(std::max((P.DriftX + Vn * Nx) * Dt / Cell, -MaxMove), MaxMove);
-							const double MC = std::min(std::max((P.DriftY + Vn * Ny) * Dt / Cell, -MaxMove), MaxMove);
+							const double MR = std::min(std::max((P.DriftX + Vn * Nx) * Dt / Cell, -MaxMoveR), MaxMoveR);
+							const double MC = std::min(std::max((P.DriftY + Vn * Ny) * Dt / Cell, -MaxMoveC), MaxMoveC);
 							const double DR = R - SX + MR, DC = C - SY + MC;
-							const double AR = std::min(Wx * Spread, 0.45), AC = std::min(Wy * Spread, 0.45);
 							Deposit(NextFoam, DR + AR, DC + AC, 0.5f * F * Keep);
 							Deposit(NextFoam, DR - AR, DC - AC, 0.5f * F * Keep);
 							Deposit(NextFresh, DR + AR, DC + AC, 0.5f * Fr * KeepFresh);
@@ -352,7 +355,7 @@ namespace Sailing
 			// The slow correction toward the target (clamped: a calm sea has no caps to feed it, and the first seconds have
 			// not filled the layer yet, so it only moves once the layer has had a foam life to settle).
 			const double Mean = MeanFoam();
-			if (Gain > 0.0 && Steps * kStepSeconds > Life && Mean > 1e-6)
+			if (Gain > 0.0 && Clock > Life && Mean > 1e-6)
 			{
 				const double Rate = std::min(Dt / 20.0, 1.0);
 				Correction *= std::exp(Rate * std::log(Target / Mean));
@@ -415,6 +418,7 @@ namespace Sailing
 		int OX = 0, OY = 0;     // the grid's first cell, in whole cells of the world
 		std::vector<float> FoamField, FreshField;
 		int64_t Steps = 0;
+		double Clock = 0.0;   // seconds stepped
 		bool bPlaced = false;
 		double Correction = 1.0;
 		double SourceMean = -1.0;

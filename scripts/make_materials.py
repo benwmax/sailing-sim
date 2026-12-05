@@ -3762,8 +3762,9 @@ FOAM_MEMORY_DRAW = """// ---- Foam memory: draw (docs/foam-memory/; storm O2, O4
     FoamTone = lerp(FoamTone, lerp(0.55, 0.85, saturate(memFresh * 1.5)), saturate((memDrawn - Foam) / max(memDrawn, 1e-3)));
     Foam = max(Foam, memDrawn);
 }
-// O4: the bubble glow's mask (BUBBLE_GLOW): the layer's freshness, and the near foam grid's recent caps.
-Bubble = FoamMemoryP.x * smoothstep(0.1, 0.8, max(memFresh, 0.8 * persist));
+// O4: the bubble glow's mask (BUBBLE_GLOW): the layer's freshness, and the near foam grid's recent caps; part of the layer
+// (none with -SailingNoFoamMemory, so its stills isolate it).
+Bubble = FoamMemoryP.x * step(0.5, FoamMemoryRect.w) * smoothstep(0.1, 0.8, max(memFresh, 0.8 * persist));
 // ---- end foam memory: draw ----
 """
 # O4 (docs/foam-memory/): the water's albedo where it has just broken: the bubbles scatter the light back after a short

@@ -5,7 +5,7 @@
 // Build and run from the repo root (clang or g++):
 //   SRC=Source/SailingPhysics; clang++ -std=c++17 -O2 -I$SRC/Public $(ls $SRC/Private/*.cpp | grep -v SailingPhysicsModule.cpp) \
 //     Tools/FoamMemory/main.cpp -o Artifacts/foam-memory
-//   Artifacts/foam-memory <knots> [cells 384] [seconds 150] [out dir Artifacts/foam-memory-out]
+//   Artifacts/foam-memory <knots> [cells 384] [seconds 150] [out dir Artifacts/foam-memory-out] [step Hz 10]
 // It prints the caps' cover (target and measured), the layer's mean foam against FFoamMemory::TargetCover, the mean
 // freshness, the feed's correction and the step's time on one core; and writes <out>/mem-<kn>.f32 (cells^2 floats of foam,
 // then cells^2 of freshness, row = north).
@@ -29,6 +29,7 @@ int main(int argc, char** argv)
 	const int N = argc > 2 ? std::atoi(argv[2]) : 384;
 	const double Seconds = argc > 3 ? std::atof(argv[3]) : 150.0;
 	const std::string Out = argc > 4 ? argv[4] : "Artifacts/foam-memory-out";
+	const double StepS = 1.0 / (argc > 5 ? std::max(std::atof(argv[5]), 1.0) : 1.0 / FFoamMemory::kStepSeconds);
 	const double U = Kn * 0.514444;
 	// The open sea (a 200 km fetch), wind toward the north.
 	FWaveDetail Detail;
@@ -58,11 +59,11 @@ int main(int argc, char** argv)
 	auto Caps = [&](double X, double Y) { return float(std::min(std::max((Threshold - Jt(X, Y)) / 0.05 + 0.5, 0.0), 1.0)); };
 	double StepMs = 0.0;
 	int Steps = 0;
-	for (double T = 0.0; T < Seconds; T += FFoamMemory::kStepSeconds, ++Steps)
+	for (double T = 0.0; T < Seconds; T += StepS, ++Steps)
 	{
 		Detail.Evaluate(0, T, Chop);
 		Detail.Evaluate(1, T, LongChop);
-		if (Steps % 10 == 0)
+		if (Steps % std::max(int(std::lround(1.0 / StepS)), 1) == 0)
 		{
 			std::vector<float> Samples;
 			for (int I = 0; I < 4096; ++I) Samples.push_back(float(Jt(I * 1.37, (I * 7919 % 4096) * 0.91)));
@@ -70,7 +71,7 @@ int main(int argc, char** argv)
 			FWaveDetail::CapThreshold(Samples, CapTarget, Threshold, Slope);
 		}
 		const auto T0 = std::chrono::steady_clock::now();
-		Memory.Step(FFoamMemory::kStepSeconds, 0.0, 0.0, P, Caps);
+		Memory.Step(StepS, 0.0, 0.0, P, Caps);
 		StepMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();
 	}
 	double Cover = 0.0;
