@@ -1,0 +1,58 @@
+# Waterspouts (storm plan O9, Dec 18 batch 7)
+
+Bean, Dec 4 2026: "also water spouts". A warm, light day at sea where fair-weather waterspouts form under the cloud line
+offshore, drift with it and die within a quarter of an hour. Brief: `/mnt/project-files/storm/dec18-briefs/batch7-waterspouts-ocean-grade.md`.
+
+## Where they come from
+
+- **Waterspout day** Conditions card (`SailSession.cpp`, id `Waterspout`): 10 kn from 110 deg gusting 14, 11:30, Aug 20,
+  90 F, sky `ESailSky::Waterspouts` (the fair cumulus afternoon, `EWeatherPreset::AfternoonBreeze`). Open sea only
+  (`bOceanOnly`, `SailCatalog::IsOceanWorld`), like the Ocean gale card; the Sky row offers Waterspouts on the sea and
+  `FitConditionsToWorld` takes it off the lake. The card's text says what to do: sail at right angles to a spout's track.
+- **`-SailingWaterspout=<bearing deg>,<distance m>[,<age s>]`**: one spout placed from the boat (true bearing), at that age
+  (default 240 s, mature), drifting with the wind, no wander. For stills and the knockdown run; works on any world.
+- Nowhere else: no card, no arg, no spouts.
+
+## The physics (`Source/SailingPhysics/Public/Waterspout.h`)
+
+- Life in Golden's (1974) five stages as shares of a 4 to 18 minute life: dark spot (0-8%), spiral (8-16%), spray ring
+  (16-26%, the funnel lowering from the cloud), mature (26-80%), decay (80-100%: tilts, thins, unravels).
+- Air: a Burgers-Rott vortex, 24-34 m/s (47-66 kn) at 1.12 core radii (core 6-11 m), times the stage's strength, a little
+  inflow at the surface, faded out between 10 and 20 core radii. Measured on an 8 m, 28 m/s spout: 55 kn at 9 m, 35 kn at
+  20 m, 17 kn at 40 m, 9 kn at 80 m, 3 kn at 120 m, nothing past 160 m.
+- Spawner (`FWaterspoutSpawner`): on the card, about six an hour, the first within a minute, at most three at once, born
+  1.5-3.5 km upwind of the boat and up to 1.5 km either side (never within 500 m), drifting downwind at 4-8 m/s. Seeded.
+- `FWindField` adds the spouts' air in `VelocityAt` (sails, hull, spray, AI boats). **The vortex is separable**:
+  `sailing.WaterspoutAir 0` or `-SailingWaterspoutAir=0` keeps it off the boats; the water's near wind map still draws it
+  (`SceneVelocityAt`: the dark spot and spiral on the water).
+- J/22 knockdown (standalone, 12 kn, beam reach): her own heel 8 deg; a spout passing 9 m off heels her about 26 deg,
+  30 m off about 22, and she is back to her own heel within 30 s; 270 m off changes nothing. That is a hard heel, not
+  flat: the gust lasts a few seconds as the spout drifts past. If Bean wants it harsher, `PeakWindMs` (the spawner's
+  24-34 m/s) and the drift speed are the knobs.
+
+## The look (`Source/SailingSim/Private/WaterspoutVisuals.cpp`, `M_Waterspout`)
+
+- Each spout is a procedural tube round its bent axis (40 rings x 20 sides inside 3 km, 20 x 12 beyond and on Medium,
+  drawn to 15 km), rebuilt each frame from `FunnelRadiusAt` / `FunnelOpacityAt`: a rope a few metres across at the foot,
+  widening up to a collar under the cloud base, lowering from the cloud as it forms, fading into the cloud (no hard edge),
+  wriggling, thinning and breaking up as it dies.
+- A spray skirt at its foot: 20-40 m across, 8-20 m tall, densest at the water (section 1, `Skirt` = 1).
+- `M_Waterspout` (`build_waterspout` in `make_materials.py`): lit translucent, two-sided, no shadow, out of ray tracing
+  and distance fields; see-through face-on and dense where the wall is seen edge-on, spiral streaks wound round it
+  turning with its spin; cloud grey funnel (`FunnelColor`), white spray (`SprayColor`), `Density` 0.7. Lit, so it takes
+  the scene's light (and the limited lightning flash) like the rain.
+- `-SailingNoWaterspoutLook` hides them (air and wind map stay).
+- Translucency sort priority 0 (with the curtains, rain wall and spray in the storm briefs' draw order).
+
+## Checks (Mac)
+
+Material change: `MATERIALS_ONLY=build_waterspout scripts/make-content.sh` (or the editor Python), then build, tests
+`SailingSim.Physics.Waterspout` (Profile, Stages, Look, FarField, Spawner, Knockdown), `SailingSim.UI`, `SailingSim.Save`,
+`SailingSim.Visual.OceanGrade`. Stills on the Gulf (`-SailingWorld=Gulf`, 10 kn from 110, 11:30):
+
+- stages: `-SailingWaterspout=90,2000,<age>` with age 30 (dark spot), 75 (spiral), 120 (spray ring), 300 (mature), 560
+  (decay), camera toward the bearing;
+- close: `-SailingWaterspout=90,500,300`; far: `-SailingWaterspout=90,6000,300`;
+- the card through `-SailingUIScript` (Conditions screen with the card selected, Medium and High);
+- J/22 through a spout's foot: `-SailingWaterspout=0,150,300 -SailingDemo` recorded, heel in the telemetry;
+- cost: storm/sea view with and without `-SailingNoWaterspoutLook`, Medium first (it has 0.79 ms spare), then High.

@@ -430,6 +430,11 @@ namespace SailCatalog
 		if (Sky == int32(ESailSky::Gale))
 			S += TEXT("A gale at sea: waves of 3 to 4 m (10 to 13 ft), flying spray, rain, and a squall line about four minutes in. ")
 				TEXT("Small boats can capsize and keelboats can be knocked flat: reef (make the sail smaller) before you go out. ");
+		// docs/waterspouts/: the Waterspout day card. The lesson is the real one: watch the cloud line, and get out of a
+		// spout's way by sailing at right angles to its track, never toward it.
+		if (Sky == int32(ESailSky::Waterspouts))
+			S += TEXT("Warm and showery: waterspouts form under the cloud line offshore and drift with it. Close up a spout's wind ")
+				TEXT("can knock a boat flat. Watch where each one is heading and sail at right angles to its track to stay clear. ");
 		S += FString::Printf(TEXT("Sunset %s."), *ClockText(SunsetHour(Month, Day, WorldIndex)));
 		return S;
 	}

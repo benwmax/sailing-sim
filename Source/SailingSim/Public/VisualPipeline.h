@@ -108,3 +108,13 @@ struct FStormGrade
 };
 SAILINGSIM_API float StormGradeAmount(double CloudDarkness, double Night);
 SAILINGSIM_API FStormGrade StormGradeFor(float Storm, bool bClassic);
+/**
+ * docs/ocean-grade/ (storm plan O5): at sea the storm grade takes the water's colour with it (the turquoise of broken
+ * water, the green in a wave's face; real gale footage keeps them). Three looks for Bean to pick from stills, sea worlds
+ * only (the lake's grade never changes): 0 (A) today's grade; 1 (B) the sea keeps more colour (saturation 1 - 0.45 Storm,
+ * not 0.6); 2 (C) as B, and whites stay white (the deck's cooler white balance cut to a third: the slate cast stays in the
+ * shadows, where ShadowGain puts it). Off (0) until Bean picks: sailing.OceanGrade or -SailingOceanGrade=0|1|2.
+ */
+SAILINGSIM_API FStormGrade StormGradeFor(float Storm, bool bClassic, int32 OceanLook);
+/** The ocean look in force: 0 off the open sea (bOcean false) whatever the setting, else sailing.OceanGrade (0..2). */
+SAILINGSIM_API int32 OceanGradeLook(bool bOcean);

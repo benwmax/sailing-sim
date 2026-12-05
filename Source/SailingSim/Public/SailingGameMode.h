@@ -39,6 +39,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	const Sailing::FWindField& GetWind() const { return Wind; }
+	/** docs/waterspouts/: the spouts alive now (Waterspout day, or -SailingWaterspout= for stills); the funnel and spray read them. */
+	const Sailing::FWaterspoutField& GetWaterspouts() const { return Waterspouts; }
 	const Sailing::FWaveField& GetWaves() const { return Waves; }
 	const Sailing::FWeatherState& GetWeatherState() const { return WeatherState; }
 	const Sailing::FWeatherSystem& GetWeather() const { return Weather; }
@@ -234,6 +236,12 @@ private:
 	Sailing::FWeatherSystem Weather;
 	Sailing::FWeatherState WeatherState;
 	Sailing::FWindField Wind;
+	// docs/waterspouts/: spouts form only on the Waterspout day card (ESailSky::Waterspouts, bWaterspouts) or with
+	// -SailingWaterspout=<bearing deg>,<distance m>[,<age s>] (one placed spout, for stills and the knockdown run).
+	Sailing::FWaterspoutField Waterspouts;
+	Sailing::FWaterspoutSpawner WaterspoutSpawner;
+	bool bWaterspoutArgDone = false, bWaterspoutArg = false;
+	void UpdateWaterspouts(double Now, double BoatX, double BoatY);
 	Sailing::FWaveField Waves{ 2027 };
 	FLakeData Lake;
 	TSharedPtr<Sailing::FShelterMap> Shelter;
@@ -278,6 +286,7 @@ private:
 		double WeatherStartTime = 0.0;   // the weather's clock before the preview, kept when it is put back
 		bool bSessionConditions = false; FSailConditions SessionConditions;   // the session's own conditions, if there is a session
 		bool bOceanGale = false;
+		bool bWaterspouts = false;
 	};
 	FWeatherInputs PreviewRestore;
 	FSailConditions LastPreviewed;
@@ -291,6 +300,8 @@ private:
 	// docs/ocean-gale/: the conditions applied are the Ocean gale card's (ESailSky::Gale): the mistral, its sea from the
 	// chosen wind, held (ApplyWeatherSettings), and named "Gale" (GetWeatherDisplayName).
 	bool bOceanGale = false;
+	// docs/waterspouts/: the conditions applied are the Waterspout day card's (ESailSky::Waterspouts): spouts form offshore.
+	bool bWaterspouts = false;
 	// Nov 11 2026 review: GustOverride is a day's label ("10 gusting 13", the session's), read the way a sailor reads it
 	// (Sailing::ApplySailorGust: the usual strongest gust is the label), not the stations' gust factor (-SailingGust=,
 	// the reference captures, and the prologue's stand-in keep that). GustLabelScale is its scale on the calibrated

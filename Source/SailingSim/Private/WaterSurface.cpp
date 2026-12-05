@@ -3109,8 +3109,9 @@ void AWaterSurface::UpdateWindLevel(FWindLevel& Level, bool bNear, double T)
 			double Speed, DX, DY;
 			if (bNear)
 			{
-				// The full wind at 10 m: puffs, cells, fine turbulence, shifts, lee, the gust front.
-				const Vec3 V = Wind->VelocityAt(Vec3(WX, WY, 10.0), T);
+				// The full wind at 10 m: puffs, cells, fine turbulence, shifts, lee, the gust front, and a waterspout's swirl
+				// (SceneVelocityAt: drawn even when the spout is kept off the boats, docs/waterspouts/).
+				const Vec3 V = Wind->SceneVelocityAt(Vec3(WX, WY, 10.0), T);
 				Speed = FMath::Sqrt(V.X * V.X + V.Y * V.Y);
 				DX = Speed > 1e-3 ? V.X / Speed : 1.0;
 				DY = Speed > 1e-3 ? V.Y / Speed : 0.0;

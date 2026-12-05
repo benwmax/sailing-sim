@@ -131,6 +131,16 @@ namespace
 	constexpr float kBelowDecksStops = 6.f;
 	constexpr float kUltraCloudBillow2 = 1.5f;   // the second billow octave's weight (0, off, elsewhere)
 }
+namespace
+{
+	/** docs/ocean-grade/: the storm grade's sea look (VisualPipeline.h OceanGradeLook): 0 on the lake whatever the setting. */
+	int32 EnvOceanLook(const UWorld* World)
+	{
+		const ASailingGameMode* GM = World ? World->GetAuthGameMode<ASailingGameMode>() : nullptr;
+		return OceanGradeLook(GM && GM->GetLake().bOcean);
+	}
+}
+
 ASailingEnvironment::ASailingEnvironment()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -212,6 +222,9 @@ ASailingEnvironment::ASailingEnvironment()
 	RainWall->SetUsingAbsoluteRotation(true);
 	RainWall->SetUsingAbsoluteScale(true);
 	RainWall->SetVisibility(false);
+	// docs/waterspouts/: the funnel's material (the meshes are made when the first spout forms: UpdateWaterspouts).
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SpoutMat(TEXT("/Game/Materials/M_Waterspout.M_Waterspout"));
+	SpoutMaterial = SpoutMat.Object;
 
 	Bolt = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Bolt"));
 	Bolt->SetupAttachment(RootComponent);
@@ -544,6 +557,7 @@ void ASailingEnvironment::Tick(float DeltaSeconds)
 	UpdateRain(CamPos);
 	UpdateRainCurtains(CamPos, SimDt);
 	UpdateRainWall(CamPos);
+	UpdateWaterspouts(CamPos);
 	if (WorldCollection)
 	{
 		// The trees on the shore sway with the wind there (MPC_World.Wind: direction it blows toward, speed with gusts).
@@ -689,7 +703,7 @@ void ASailingEnvironment::ApplyCameraLook(bool bPhysicalCamera, double CloudDark
 	{
 		// Feedback #24: and cooler again under a storm deck by day (StormGradeFor's WhiteTempOffset).
 		static SailingArgs::FCachedFlag ClassicStormGrade(TEXT("SailingClassicStormGrade"));
-		const FStormGrade Deck = StormGradeFor(StormGradeAmount(CloudDarkness, NightAmount), ClassicStormGrade.Get());
+		const FStormGrade Deck = StormGradeFor(StormGradeAmount(CloudDarkness, NightAmount), ClassicStormGrade.Get(), EnvOceanLook(GetWorld()));
 		PP.WhiteTemp = FMath::Lerp(6900.f, 6500.f, FMath::Clamp(float(CloudDarkness) * 1.5f, 0.f, 1.f)) + Deck.WhiteTempOffset;
 	}
 	PP.LocalExposureHighlightContrastScale = 0.7f;
@@ -732,8 +746,8 @@ void ASailingEnvironment::ApplyCinematicLook(FPostProcessSettings& PP, double Cl
 	// grey either; StormGradeFor, on the cloud darkness itself as before).
 	static SailingArgs::FCachedFlag ClassicStormGrade(TEXT("SailingClassicStormGrade"));
 	// The LUT fades on the cloud darkness itself, as before; the storm's darker edges only under a storm deck by day.
-	const FStormGrade Storm = StormGradeFor(Dark, ClassicStormGrade.Get());
-	const FStormGrade Deck = StormGradeFor(StormGradeAmount(CloudDarkness, NightAmount), ClassicStormGrade.Get());
+	const FStormGrade Storm = StormGradeFor(Dark, ClassicStormGrade.Get(), EnvOceanLook(GetWorld()));
+	const FStormGrade Deck = StormGradeFor(StormGradeAmount(CloudDarkness, NightAmount), ClassicStormGrade.Get(), EnvOceanLook(GetWorld()));
 	PP.ColorGradingLUT = CinematicLUT;
 	PP.bOverride_ColorGradingLUT = CinematicLUT != nullptr;
 	PP.ColorGradingIntensity = Storm.LutIntensity;
@@ -1122,7 +1136,7 @@ void ASailingEnvironment::UpdateClouds(float DeltaSeconds)
 		// Feedback #24: grey, but with the storm's contrast and a cold cast in the shadows (StormGradeFor;
 		// -SailingClassicStormGrade is the old saturation-only grade).
 		static SailingArgs::FCachedFlag ClassicStormGrade(TEXT("SailingClassicStormGrade"));
-		const FStormGrade Grade = StormGradeFor(StormGradeAmount(W.CloudDarkness, NightAmount), ClassicStormGrade.Get());
+		const FStormGrade Grade = StormGradeFor(StormGradeAmount(W.CloudDarkness, NightAmount), ClassicStormGrade.Get(), EnvOceanLook(GetWorld()));
 		FPostProcessSettings& PP = PostProcess->Settings;
 		PP.bOverride_ColorSaturation = PP.bOverride_ColorContrast = PP.bOverride_ColorGainShadows = PP.bOverride_ColorGainMidtones = true;
 		PP.ColorSaturation = FVector4(1.f, 1.f, 1.f, Grade.Saturation);
