@@ -20,6 +20,9 @@ import unreal
 # Waves at the shore (docs/shore-wash/): the HLSL M_WaterV4 shares with the banks' materials (M_Ground, M_ShoreEdge).
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Tools", "envloop", "shore-wash"))
 import shore_wash  # noqa: E402
+# Shore plants in the wind and the wet world (docs/wet-world/): the HLSL the plants, trees and land materials share.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Tools", "envloop", "wet-world"))
+import wet_world as W  # noqa: E402
 
 NUM_WAVES = 48
 MEL = unreal.MaterialEditingLibrary
@@ -1136,10 +1139,27 @@ float3 weed = lerp(float3(0.045, 0.062, 0.022), float3(0.12, 0.105, 0.05), satur
 float cover = rank * smoothstep(-0.55, -0.1, n + 0.4 * m) * (0.75 + 0.25 * saturate(n + 0.6));    // in long patches: some banks stay bare
 col = lerp(col, weed, cover);
 Rough = lerp(Rough, 0.95, cover);
+// Wet world (docs/wet-world/, Tools/envloop/wet-world/wet_world.py GROUND): rain darkens the land and glosses the flats, puddles
+// in steady rain (MPC_World.Wetness). Low tier and the garrigue keep M_Terrain, so it rains on them too.
+{
+    float wtGrass = saturate((C.g - C.r) * 30.0) * (1.0 - Land);
+    float3 base = col;
+    float rough = Rough;
+    float dark = lerp(0.42, 0.22, wtGrass);
+    float rwet = lerp(0.35, 0.55, wtGrass);
+    float wtNz = N.z;
+    float wtLow = saturate(0.5 + 0.35 * m + 0.3 * f);
+    float wtBare = 1.0 - wtGrass;
+    float wtDry = 1.0 - under;
+""" + W.GROUND + """
+    col = base;
+    Rough = rough;
+}
 return col;
 """
-    c = custom(mat, HASH12_HLSL + code, ["C", "CA", "P", "WaterZ", "Land", "Cam", "N"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 100,
+    c = custom(mat, HASH12_HLSL + code, ["C", "CA", "P", "WaterZ", "Land", "Cam", "N", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 100,
                extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    connect(wetness_param(mat, -800, 750), "", c, "Wetness")
     connect(node(mat, unreal.MaterialExpressionVertexNormalWS, -800, 650), "", c, "N")
     connect(vc, "", c, "C")
     connect(vc, "A", c, "CA")
@@ -1190,10 +1210,21 @@ float gn = lerp(frac(sin(gi * 41.3) * 43758.5), frac(sin((gi + 1.0) * 41.3) * 43
 gn = 0.7 * gn + 0.3 * frac(sin(floor(gs * 4.0) * 17.7) * 43758.5);
 float gap = step(0.22 + 0.45 * h * h, gn);
 Fade = smoothstep(120.0, 170.0, length(WP - Cam) * 0.01) * gap;
-return lerp(green, straw, smoothstep(0.55, 0.9, clump) * 0.7);
+float3 col = lerp(green, straw, smoothstep(0.55, 0.9, clump) * 0.7);
+// Wet world (docs/wet-world/): the gust waves run along the far banks as light on the bent grass (colour only: no motion here).
+float2 pwXY = p.xy;
+float2 pwDir = Wind.xy;
+float pwU = Wind.z;
+float pwT = T;
+float pwOn = PlantOn;
+""" + W.GUST + W.SHEEN_CODE + """
+return col;
 """
-    c = custom(mat, code, ["WP", "Cam", "WaterZ"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
+    c = custom(mat, code, ["WP", "Cam", "WaterZ", "Wind", "T", "PlantOn"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
                extra_outputs=[("Fade", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, -800, 300, collection=world_collection(), parameter_name="Wind"), "", c, "Wind")
+    connect(node(mat, unreal.MaterialExpressionTime, -800, 400), "", c, "T")
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, -800, 500, collection=world_collection(), parameter_name="PlantWind"), "", c, "PlantOn")
     connect(node(mat, unreal.MaterialExpressionWorldPosition, -800, 0), "", c, "WP")
     connect(node(mat, unreal.MaterialExpressionCameraPositionWS, -800, 100), "", c, "Cam")
     wz = node(mat, unreal.MaterialExpressionCollectionParameter, -800, 200)
@@ -1208,6 +1239,182 @@ return lerp(green, straw, smoothstep(0.55, 0.9, clump) * 0.7);
     MEL.connect_material_property(dither, "", unreal.MaterialProperty.MP_OPACITY_MASK)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+# Shore plants in the wind (docs/wet-world/, storm plan item 4). The vertex side: every point of a blade turns about its
+# clump's foot (the instance's pivot: TransformPosition of the local origin; ObjectPositionWS is the bounds centre on
+# instances) by wet_world.py's BEND, in the gust waves of its GUST. PLANT_WPO's inputs: WPm (map-frame position, m), WPr and
+# Piv (render-frame position and pivot, cm), Cam (render frame, cm), Wind, T, PlantOn.
+PLANT_WPO = HASH12_HLSL + """
+float2 pwXY = WPm.xy * 0.01;
+float2 pwDir = normalize(Wind.xy + float2(1e-4, 0.0));
+float pwU = Wind.z * (1.0 + 0.5 * Wind.w);
+float pwT = T;
+float pwH = (WPr.z - Piv.z) * 0.01;
+float pwRand = WHASH(floor(Piv.xy * 0.01 * 4.0));
+float pwDist = length(WPr - Cam) * 0.01;
+float pwOn = PlantOn;
+""" + W.GUST + W.BEND + """
+return pwOff * 100.0;
+"""
+
+# The pixel side: the blade's colour darker toward its foot, the gust waves' sheen, and a little gloss when wet.
+PLANT_PIXEL = """
+float2 pwXY = WPm.xy * 0.01;
+float2 pwDir = normalize(Wind.xy + float2(1e-4, 0.0));
+float pwU = Wind.z * (1.0 + 0.5 * Wind.w);
+float pwT = T;
+float pwOn = PlantOn;
+float3 col = Col * lerp(0.6, 1.0, saturate((WPr.z - Piv.z) * 0.01 / 0.8));
+""" + W.GUST + W.SHEEN_CODE + """
+col *= 1.0 - 0.12 * saturate(Wetness.y);
+Rough = lerp(R, min(R, 0.4), saturate(Wetness.x));
+return col;
+"""
+
+
+def plant_inputs(mat, x, y):
+    """The nodes PLANT_WPO and PLANT_PIXEL read: name -> (node, output)."""
+    piv = node(mat, unreal.MaterialExpressionTransformPosition, x, y,
+               transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL,
+               transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    connect(node(mat, unreal.MaterialExpressionConstant3Vector, x - 200, y, constant=unreal.LinearColor(0, 0, 0, 0)), "", piv, "")
+    mpc = world_collection()
+    return {
+        "WPm": (node(mat, unreal.MaterialExpressionWorldPosition, x, y + 100), ""),
+        # Render-frame position and camera (heights and distances only): MaterialExpressionWorldPosition straight, no RenderOrigin.
+        "WPr": (MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, x, y + 200), ""),
+        "Piv": (piv, ""),
+        "Cam": (MEL.create_material_expression(mat, unreal.MaterialExpressionCameraPositionWS, x, y + 300), ""),
+        "Wind": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 400, collection=mpc, parameter_name="Wind"), ""),
+        "T": (node(mat, unreal.MaterialExpressionTime, x, y + 500), ""),
+        "PlantOn": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 600, collection=mpc, parameter_name="PlantWind"), ""),
+        "Wetness": (wetness_param(mat, x, y + 700), ""),
+    }
+
+
+def plant_wind(mat, col_node, col_out, rough_node, rough_out, x=-1400, y=0):
+    """Wires a plant material: WPO from PLANT_WPO, base colour and roughness through PLANT_PIXEL."""
+    ins = plant_inputs(mat, x, y)
+    wpo = custom(mat, PLANT_WPO, ["WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y)
+    for k in ("WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn"):
+        connect(ins[k][0], ins[k][1], wpo, k)
+    pix = custom(mat, PLANT_PIXEL, ["WPm", "WPr", "Piv", "Wind", "T", "PlantOn", "Wetness", "Col", "R"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y + 400,
+                 extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    for k in ("WPm", "WPr", "Piv", "Wind", "T", "PlantOn", "Wetness"):
+        connect(ins[k][0], ins[k][1], pix, k)
+    connect(col_node, col_out, pix, "Col")
+    connect(rough_node, rough_out, pix, "R")
+    MEL.connect_material_property(pix, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(pix, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    mat.set_editor_property("max_world_position_offset_displacement", W.PLANT_MAX_WPO_CM)
+
+
+SHORE_FOLDER = "/Game/World/Shore"
+
+
+def build_shore_plants():
+    """Shore plants in the wind (docs/wet-world/). M_ShorePlant and its MI_PlantWind_<slot> (the cattails, rushes and bank
+    grass of Tools/blender/build_reeds.py: the MI_World_Reed/ReedHead colours, ShorePlants.cpp swaps them in); M_ShoreFoliageWind
+    and an MI_ShoreWind_<x> twin of every Poly Haven foliage instance MI_Shore_<x> import_shore.py made (the club's grass and
+    ferns: same textures); M_BlownLeaf, the gale's flying leaves (BlownLeaves.cpp)."""
+    mat = world_material("M_ShorePlant")
+    col = vector(mat, "Color", (0.17, 0.21, 0.08, 1), -900, -300)
+    rough = scalar(mat, "Roughness", 0.75, -900, -200)
+    plant_wind(mat, col, "RGB", rough, "")
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    for slot in ("Reed", "ReedHead"):
+        c, r = WORLD_LIBRARY[slot][0], WORLD_LIBRARY[slot][1]
+        path = f"{WORLD_FOLDER}/MI_PlantWind_{slot}"
+        mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else \
+            ASSETS.create_asset(f"MI_PlantWind_{slot}", WORLD_FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, mat)
+        MEL.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(c[0], c[1], c[2], 1.0))
+        MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", r)
+        MEL.update_material_instance(mi)
+        unreal.EditorAssetLibrary.save_loaded_asset(mi)
+
+    # The club's Poly Haven grass and ferns: their parent's texture parameters (import_shore.py parent()), each default of
+    # its own sampler type (#542), plus the wind. Skipped where the shore pieces were never imported.
+    grey = unreal.load_asset(f"{SHORE_FOLDER}/Textures/T_Shore_LinearWhite")
+    if grey:
+        fol = world_material("M_ShoreFoliageWind")
+        fol.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+        fol.set_editor_property("two_sided", True)
+        def sample(pname, sampler, default, y):
+            e = node(fol, unreal.MaterialExpressionTextureSampleParameter2D, -900, y, parameter_name=pname, texture=default)
+            e.set_editor_property("sampler_type", sampler)
+            return e
+        base = sample("BaseColor", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, unreal.load_asset("/Engine/EngineResources/DefaultTexture"), -600)
+        nrm = sample("Normal", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, unreal.load_asset("/Engine/EngineMaterials/DefaultNormal"), -400)
+        rgh = sample("Roughness", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, grey, -200)
+        alpha = sample("Alpha", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, grey, 0)
+        MEL.connect_material_property(nrm, "RGB", unreal.MaterialProperty.MP_NORMAL)
+        MEL.connect_material_property(alpha, "R", unreal.MaterialProperty.MP_OPACITY_MASK)
+        plant_wind(fol, base, "RGB", rgh, "R", y=200)
+        MEL.recompile_material(fol)
+        unreal.EditorAssetLibrary.save_loaded_asset(fol)
+        twins = 0
+        for asset in unreal.EditorAssetLibrary.list_assets(SHORE_FOLDER, recursive=False):
+            name = asset.split(".")[-1]
+            if not name.startswith("MI_Shore_"):
+                continue
+            src = unreal.load_asset(asset)
+            parent = src.get_editor_property("parent") if src else None
+            if not parent or parent.get_name() != "M_ShoreFoliage":
+                continue
+            twin_name = "MI_ShoreWind_" + name[len("MI_Shore_"):]
+            twin_path = f"{SHORE_FOLDER}/{twin_name}"
+            twin = unreal.load_asset(twin_path) if unreal.EditorAssetLibrary.does_asset_exist(twin_path) else \
+                ASSETS.create_asset(twin_name, SHORE_FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            MEL.set_material_instance_parent(twin, fol)
+            for pname in ("BaseColor", "Normal", "Roughness", "Alpha"):
+                tex = MEL.get_material_instance_texture_parameter_value(src, pname)
+                if tex:
+                    MEL.set_material_instance_texture_parameter_value(twin, pname, tex)
+            MEL.update_material_instance(twin)
+            unreal.EditorAssetLibrary.save_loaded_asset(twin)
+            twins += 1
+        unreal.log(f"Shore plants: M_ShoreFoliageWind and {twins} MI_ShoreWind_* twins")
+    else:
+        unreal.log_warning("Shore plants: no /Game/World/Shore (import_shore.py not run): the club's grass keeps still")
+
+    # M_BlownLeaf: a leaf drawn on the engine's 1 m plane (UV 0..1), cut to a pointed oval with a midrib; per-instance
+    # custom data 0 its colour (0 green .. 1 brown), two-sided and lit through like the tree leaves.
+    leaf = world_material("M_BlownLeaf")
+    leaf.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    leaf.set_editor_property("two_sided", True)
+    leaf.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    code = """
+float2 q = UV * 2.0 - 1.0;
+float along = q.y;
+float hw = 0.55 * pow(saturate(1.0 - along * along), 0.8) * (along > 0.0 ? 1.0 - 0.35 * along : 1.0);
+float edge = abs(q.x) - hw;
+Mask = edge < 0.0 && along > -0.92 ? 1.0 : 0.0;
+Mask = max(Mask, (abs(q.x) < 0.04 && along < -0.85) ? 1.0 : 0.0);
+float3 green = float3(0.10, 0.16, 0.04);
+float3 brown = float3(0.26, 0.15, 0.06);
+float3 c = lerp(green, brown, saturate(Hue));
+c *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.05, abs(q.x)));
+c *= 1.0 - 0.25 * saturate(Wetness.y);
+Sss = c * float3(0.55, 0.65, 0.3);
+return c;
+"""
+    lc = custom(leaf, code, ["UV", "Hue", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
+                extra_outputs=[("Mask", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("Sss", unreal.CustomMaterialOutputType.CMOT_FLOAT3)])
+    connect(node(leaf, unreal.MaterialExpressionTextureCoordinate, -800, 0), "", lc, "UV")
+    connect(node(leaf, unreal.MaterialExpressionPerInstanceCustomData, -800, 100, data_index=0, const_default_value=0.5), "", lc, "Hue")
+    connect(wetness_param(leaf, -800, 200), "", lc, "Wetness")
+    MEL.connect_material_property(lc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(lc, "Mask", unreal.MaterialProperty.MP_OPACITY_MASK)
+    MEL.connect_material_property(lc, "Sss", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    lr = custom(leaf, "return lerp(0.6, 0.3, saturate(Wetness.x));", ["Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -300, 300)
+    connect(wetness_param(leaf, -500, 300), "", lr, "Wetness")
+    MEL.connect_material_property(lr, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(leaf)
+    unreal.EditorAssetLibrary.save_loaded_asset(leaf)
 
 
 def build_lens_distortion():
@@ -6066,14 +6273,16 @@ float2 wdir = Wind.xy;
     wdir = normalize(lerp(Wind.xy, w.gb * 2.0 - 1.0, a) + float2(1e-4, 0.0));
     speed = lerp(speed, w.r * 20.0, a);
 }
+// Wet world (docs/wet-world/, Tools/envloop/wet-world/wet_world.py): the gust waves running across the shore rock each tree
+// as they pass, and from about 21 kn the crowns thrash. Below a fresh breeze this is V6's sway unchanged.
 float s = VC.r;
-float lean = speed * speed * 0.0022;
-float osc = 0.6 * sin(T * (0.9 + 0.25 * sin(phase)) + phase) + 0.3 * sin(T * 2.3 + phase * 1.7);
-float sway = lean * (0.75 + 0.35 * osc) * s;
-float3 off = float3(wdir * sway, -0.25 * sway * s);
-float flutter = Leaf * saturate(speed * 0.12) * 0.035;
-off += float3(sin(T * 9.0 + VC.g * 40.0), cos(T * 7.3 + VC.g * 31.0), sin(T * 8.1 + VC.g * 17.0)) * flutter;
-return off * 100.0;
+float VCg = VC.g;
+float2 pwXY = inst.xy;
+float2 pwDir = wdir;
+float pwU = speed;
+float pwT = T;
+""" + W.GUST + W.TREE_SWAY + """
+return off * 100.0 * PlantOn;
 """
 
 
@@ -6108,8 +6317,22 @@ def world_collection():
         o.set_editor_property("default_value", unreal.LinearColor(0, 2, 0, 0))
         vectors.append(o)
         mpc.set_editor_property("vector_parameters", vectors)
+    # Wetness (docs/wet-world/, Sailing::FGroundWetness): x the film of water while it rains, y the ground soaked dark, z the
+    # puddles; set by ASailingEnvironment. Dry by default.
+    if not any(str(x.get_editor_property("parameter_name")) == "Wetness" for x in vectors):
+        o = unreal.CollectionVectorParameter()
+        o.set_editor_property("parameter_name", "Wetness")
+        o.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+        vectors.append(o)
+        mpc.set_editor_property("vector_parameters", vectors)
     # Night (0 day .. 1 full night): lamps, lit windows and vehicle lights (Visual V6), set by ASailingEnvironment.
     scalars = list(mpc.get_editor_property("scalar_parameters"))
+    # PlantWind (docs/wet-world/): scales the shore plants' and trees' motion; 1 by default, 0 with -SailingStillPlants.
+    if not any(str(x.get_editor_property("parameter_name")) == "PlantWind" for x in scalars):
+        n = unreal.CollectionScalarParameter()
+        n.set_editor_property("parameter_name", "PlantWind")
+        n.set_editor_property("default_value", 1.0)
+        scalars.append(n)
     # WaterZ (Graphics G2): the water surface's world height (cm), for the wet band along every shore.
     # Site (E1): the world's wear site, 0 lake / 1 bay / 2 Gulf (WearSiteFor), for the baked tiles that carry no seed.
     # Autumn, Spring (T1): the season on the trees, from the session's date (ASailingEnvironment).
@@ -6166,6 +6389,11 @@ def scan_texture(name, src, folder, kind, flip_green=False):
     return tex
 
 
+def wetness_param(mat, x, y):
+    """MPC_World.Wetness (docs/wet-world/): x film, y soaked, z puddles (a collection vector: float4 into a Custom node)."""
+    return node(mat, unreal.MaterialExpressionCollectionParameter, x, y, collection=world_collection(), parameter_name="Wetness")
+
+
 def tree_wind(mat, leaf, x=-1200, y=600):
     mpc = world_collection()
     wind = node(mat, unreal.MaterialExpressionCollectionParameter, x, y, collection=mpc, parameter_name="Wind")
@@ -6176,7 +6404,9 @@ def tree_wind(mat, leaf, x=-1200, y=600):
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     far_tex = node(mat, unreal.MaterialExpressionTextureObjectParameter, x, y + 500, parameter_name="WindFar", texture=white)
     far_rect = vector(mat, "WindFarRect", (0, 0, 16000, 0), x, y + 600)
-    c = custom(mat, TREE_WIND_CODE, ["VC", "ObjPos", "Wind", "T", "Leaf", "WindFar", "WindFarRect"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 400, y)
+    on = node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 700, collection=mpc, parameter_name="PlantWind")
+    c = custom(mat, TREE_WIND_CODE, ["VC", "ObjPos", "Wind", "T", "Leaf", "WindFar", "WindFarRect", "PlantOn"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 400, y)
+    connect(on, "", c, "PlantOn")
     connect(far_tex, "", c, "WindFar")
     connect(far_rect, "RGBA", c, "WindFarRect")
     connect(vc, "", c, "VC")
@@ -6185,7 +6415,7 @@ def tree_wind(mat, leaf, x=-1200, y=600):
     connect(t, "", c, "T")
     connect(lf, "", c, "Leaf")
     MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
-    mat.set_editor_property("max_world_position_offset_displacement", 120.0)
+    mat.set_editor_property("max_world_position_offset_displacement", W.TREE_MAX_WPO_CM)
 
 
 def world_material(name):
@@ -6253,7 +6483,9 @@ c = lerp(c, c * float3(1.15, 1.08, 0.85), VC.r * 0.35);
     k = node(leaves, unreal.MaterialExpressionConstant3Vector, -500, 200, constant=unreal.LinearColor(0.55, 0.65, 0.3, 1))
     connect(tint, "", sss, "A")
     connect(k, "", sss, "B")
-    rough = node(leaves, unreal.MaterialExpressionConstant, -300, 300, r=0.62)
+    # Wet world: leaves take a sheen in the rain (MPC_World.Wetness.x).
+    rough = custom(leaves, "return lerp(0.62, %.2f, saturate(Wetness.x));" % W.LEAF_WET_ROUGH, ["Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -300, 300)
+    connect(wetness_param(leaves, -500, 300), "", rough, "Wetness")
     # T1: a crown's inside is in its own shade. The cards' vertex red is how far out they sit (the sunny outside 1); the
     # sky and Lumen's indirect light reach the inside a third as much (direct sun is the shadow maps').
     ao = custom(leaves, "return lerp(0.3, 1.0, saturate(VC.r * 1.4));", ["VC"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -300, 400)
@@ -6331,11 +6563,16 @@ c = c * lerp(0.85, 1.15, VC.b) * lerp(0.32, 1.0, VA) * lerp(0.6, 1.1, hollow);
         for t in (tc, tn, tr):
             connect(tiled, "", t, "UVs")
         # A shade darker and greyer than the scan's daylight photo (the old bark's range: 0.16 to 0.30).
-        dim = custom(bark, "return C * float3(0.62, 0.6, 0.58);", ["C"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, -100)
+        # Wet world: bark goes nearly black and a little glossy in the rain (W.BARK).
+        dim = custom(bark, "float3 col = C * float3(0.62, 0.6, 0.58);\nfloat rough = R;\n" + W.BARK + "Rough = rough;\nreturn col;\n",
+                     ["C", "R", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, -100,
+                     extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
         connect(tc, "RGB", dim, "C")
+        connect(tr, "R", dim, "R")
+        connect(wetness_param(bark, -400, 600), "", dim, "Wetness")
         MEL.connect_material_property(dim, "", unreal.MaterialProperty.MP_BASE_COLOR)
         MEL.connect_material_property(tn, "RGB", unreal.MaterialProperty.MP_NORMAL)
-        MEL.connect_material_property(tr, "R", unreal.MaterialProperty.MP_ROUGHNESS)
+        MEL.connect_material_property(dim, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
     else:
         code = """
 // Grey-brown bark with vertical furrows and lichen.
@@ -6343,13 +6580,18 @@ float f = 0.5 + 0.5 * sin(UV.x * 6.2832 * 7.0 + sin(UV.y * 9.0) * 1.5);
 float n = frac(sin(dot(floor(UV * float2(24.0, 6.0)), float2(12.9898, 78.233))) * 43758.5453);
 float3 c = lerp(float3(0.16, 0.13, 0.11), float3(0.30, 0.27, 0.23), f * 0.7 + n * 0.3);
 c = lerp(c, float3(0.35, 0.38, 0.30), step(0.92, n) * 0.6);
-return c;
+float3 col = c;
+float rough = 0.85;
+""" + W.BARK + """
+Rough = rough;
+return col;
 """
-        bc = custom(bark, code, ["UV"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0)
+        bc = custom(bark, code, ["UV", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
+                    extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
         connect(uv, "", bc, "UV")
-        r = node(bark, unreal.MaterialExpressionConstant, -300, 200, r=0.85)
+        connect(wetness_param(bark, -800, 200), "", bc, "Wetness")
         MEL.connect_material_property(bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
-        MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+        MEL.connect_material_property(bc, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
     tree_wind(bark, False)
     MEL.recompile_material(bark)
     unreal.EditorAssetLibrary.save_loaded_asset(bark)
@@ -6847,6 +7089,8 @@ else if (Pattern > 6.5)
     c = lerp(c * float3(0.55, 0.6, 0.45), c, saturate(uv.y / 2.5));
 }
 Out = r;
+// docs/wet-world/: build_world_surface pastes wet_world.py's SURFACE in place of the next line.
+//@WET_SURFACE
 Emit = float3(0, 0, 0);
 if (Pattern > 2.5 && Pattern < 3.5)
 {
@@ -6859,6 +7103,22 @@ if (Pattern > 2.5 && Pattern < 3.5)
 Emit += c * Glow * Night;
 Nrm = normalize(float3(-bump.x, -bump.y, 1.0));
 return c;
+"""
+
+
+# Wet world (docs/wet-world/): the generated world's surfaces in the rain. How much a face looks up comes from position
+# derivatives (VertexNormalWS isn't world space on Nanite instances in a Custom node); either side counts (two-sided parts).
+WET_SURFACE = """// Wet world (docs/wet-world/, wet_world.py SURFACE): decks, roads and roofs darken and gloss in rain, walls darken a little.
+{
+    float3 wtGn = normalize(cross(ddy(WP), ddx(WP)));
+    float wtUp = saturate(abs(wtGn.z) * 1.4 - 0.4);
+    float wtGlow = Glow > 0.0 ? 1.0 : 0.0;
+    float3 col = c;
+    float rough = Out;
+""" + W.SURFACE + """
+    c = col;
+    Out = rough;
+}
 """
 
 
@@ -6876,7 +7136,7 @@ def build_world_surface():
     night.set_editor_property("collection", world_collection())
     night.set_editor_property("parameter_name", "Night")
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
-    c = custom(mat, HASH12_HLSL + WORLD_SURFACE_CODE, ["UV", "Color", "Rough", "Pattern", "Windows", "Glow", "Night", "WP", "Site", "UV1", "Metal", "VC"] + [f"CD{k}" for k in range(10, 16)],
+    c = custom(mat, HASH12_HLSL + WORLD_SURFACE_CODE.replace("//@WET_SURFACE", WET_SURFACE), ["UV", "Color", "Rough", "Pattern", "Windows", "Glow", "Night", "WP", "Site", "UV1", "Metal", "VC", "Wetness"] + [f"CD{k}" for k in range(10, 16)],
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 100,
                extra_outputs=[("Out", F1), ("Emit", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Nrm", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Met", F1)])
     connect(node(mat, unreal.MaterialExpressionWorldPosition, -900, 800), "", c, "WP")
@@ -6891,6 +7151,7 @@ def build_world_surface():
     connect(uv, "", c, "UV")
     connect(node(mat, unreal.MaterialExpressionTextureCoordinate, -900, -100, coordinate_index=1), "", c, "UV1")   # bridge weathering
     connect(node(mat, unreal.MaterialExpressionVertexColor, -900, -200), "", c, "VC")   # the rocks' open/rind/edge (rock_kit.py)
+    connect(wetness_param(mat, -900, -300), "", c, "Wetness")
     connect(color, "RGBA", c, "Color")
     connect(rough, "", c, "Rough")
     connect(pattern, "", c, "Pattern")
@@ -7457,6 +7718,9 @@ def builder_hashes():
         if any("shore_wash" in uses[n] for n in seen):
             with open(shore_wash.__file__, encoding="utf-8") as f:
                 text += f.read()
+        if any("W" in uses[n] for n in seen):   # the wet world's HLSL (Tools/envloop/wet-world/wet_world.py)
+            with open(W.__file__, encoding="utf-8") as f:
+                text += f.read()
         out[b] = hashlib.sha1(text.encode()).hexdigest()
     return out
 
@@ -7535,6 +7799,7 @@ build(build_house_materials)
 build(build_house_kit_materials)
 build(build_terrain)
 build(build_far_weed)
+build(build_shore_plants)
 build(build_rain)
 build(build_rain_curtain)
 build(build_rain_wall)

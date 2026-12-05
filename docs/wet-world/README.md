@@ -1,0 +1,97 @@
+# Shore plants in the wind, blown leaves and the wet world
+
+Storm plan item 4 (cloud work list Dec 5, Mac slot Dec 9), for the Dec 18 release. Plan doc: "Storm visuals: deep dive
+and improvement plan".
+
+## What it does, in plain words
+
+- **Reeds and grass bend in gust waves.** A gust is a patch of faster air a few tens of metres across that the wind
+  carries downwind. Over a reed bed or a grassy bank you now see it as a wave of bending running downwind, and the bent
+  blades show their paler backs, so the waves read as light rippling across the grass even far off. In a breeze the
+  cattails sway a little; in a gale they lie over about 50 degrees. Each blade turns about its foot, so it keeps its
+  length and the tip drops as it leans.
+- **Trees thrash.** Below a fresh breeze the trees sway exactly as before. Above that the gust waves rock each tree as
+  they pass, and from about 21 knots the crowns whip about (more at the limb tips, across the wind too) and the leaves
+  flutter harder. A gale on the shore now looks violent.
+- **Blown leaves.** From about 25 knots (all of them by about 40 knots) leaves are torn off the trees and bank upwind of
+  you and fly downwind at nearly the wind's speed, tumbling, lifted a little by the gusts. Over the water they land, float
+  and drift slowly, then sink. Only near a shore with land upwind: out in open water there are none.
+- **The land goes dark and glossy in rain, then dries.** Three numbers, kept by the weather code where the camera is:
+  - the film of water (gloss on flat ground, decks, roads and roofs) comes in within seconds of rain and runs off within a
+    minute or two after it stops;
+  - the soaked dark colour comes in over about a minute of rain and dries over several minutes (faster in sun and wind,
+    slower at night in still air);
+  - puddles gather in the low spots of bare flat ground (never on the lawn or under trees' leaf litter) after a few
+    minutes of steady rain, mirror-smooth, and are the last to dry. A drizzle wets the ground but never makes puddles.
+  Real ground can take hours to dry; a session is short, so drying is sped up so you see a shower come and go (the same
+  choice as the shore wash's 12 s drying band). Slopes shed water and stay damp and dull (the rule from feedback #29's
+  cream glow), only near-flat ground goes glossy.
+  Wet: the land (`M_Ground`, and `M_Terrain` on Low and Marseille), docks, decks, roads, roofs and walls
+  (`M_WorldSurface`: rough wood, concrete and asphalt darken; gloss paint, glass and metal don't), tree bark (nearly
+  black) and leaves (a sheen), the reeds and grass.
+
+## Where it lives
+
+| Part | File |
+|---|---|
+| Shader text shared by every material (gust waves, bend, sheen, tree thrash, wet ground, wet surfaces, bark) | `Tools/envloop/wet-world/wet_world.py` |
+| Offline checks (runs the shader text itself on numpy, and the wetness timeline from the header's numbers) | `Tools/envloop/wet-world/check_wet_world.py` |
+| Wetness and leaf flight (plain C++) | `Source/SailingPhysics/Public/WetWorld.h` (`FGroundWetness`, `FBlownLeaf`, `BlownLeafShare`) |
+| Game side: steps the wetness, sets `MPC_World.Wetness` and `PlantWind`, flies the leaves | `Source/SailingSim/Private/BlownLeaves.cpp` (called from `ASailingEnvironment::Tick`) |
+| Wind twins for the plants | `Source/SailingSim/Public/ShorePlants.h`, `ShorePlants.cpp`; used by `ALakeTerrainActor::PlaceReeds` (cattails, rushes, bank grass) and `AMarinaActor` (the club's grass and ferns) |
+| Materials | `scripts/make_materials.py`: `build_shore_plants` (new: `M_ShorePlant` + `MI_PlantWind_Reed/ReedHead`, `M_ShoreFoliageWind` + one `MI_ShoreWind_<x>` twin per Poly Haven foliage instance, `M_BlownLeaf`), `TREE_WIND_CODE` (trees), `build_terrain`, `WORLD_SURFACE_CODE` (via `WET_SURFACE`), `build_far_weed` (sheen only), `build_trees_materials` (bark and leaves wet). `M_Ground`: `Tools/envloop/ground/ground_hlsl.py` -> `M_Ground.hlsl`, `scripts/import_ground.py` (new `Wetness` input) |
+| MPC_World | new vector `Wetness` (x film, y soaked, z puddles; 0 by default), new scalar `PlantWind` (1 by default) |
+| Tests | `SailingSim.Visual.WetWorld`, `SailingSim.Visual.BlownLeaves`, `SailingSim.Visual.ShorePlantTwins` |
+
+The still materials are untouched: a plant swaps to its wind twin only when the twin was built, so a build without the
+material rebuild looks exactly as before.
+
+## Switches (for compared stills)
+
+- `-SailingStillPlants`: reeds, grass and trees hold still (still materials, `PlantWind` 0).
+- `-SailingClassicWet`: the land stays dry in any weather.
+- `-SailingWet=<0..1>`: holds the land at that wetness (film, soaked and puddles alike), for stills of the wet look in fair
+  weather.
+- `-SailingNoBlownLeaves`; `-SailingDebugLeaves` logs the count every 2 s.
+
+## Cost (estimates: to be measured on the Mac's world gate)
+
+- Plants: a short vertex function on the reeds, bank grass and the club's grass within 160 m (the components stop the
+  vertex offset there, the shader fades it out from 110 to 150 m so nothing pops), and a few pixel instructions. The reed
+  meshes are Nanite: a material with a vertex offset takes Nanite's slower programmable path inside that distance. This
+  is the cost to watch: estimate 0.2-0.5 ms on High at a reedy shore view (slip, g5-shore), less on Medium.
+- Their shadows stay put (the components are `ShadowCacheInvalidationBehavior::Static`): moving shadows would redraw the
+  virtual shadow pages every frame. If the stills show it, that is a later choice with its own cost.
+- Trees: the same vertex function as before plus a few sines. Bounds grew from 1.2 m to 2.2 m of possible movement.
+- Wet world: a few pixel instructions on the ground, the generated world and the bark; no textures. Estimate under
+  0.1 ms.
+- Leaves: at most 60 (Medium), 150 (High), 250 (Ultra) quads in one instanced mesh, none on Low, none at all below
+  25 kn (nothing is even created on a fair day). One small batch update a frame on the game thread.
+- Storm budget: High 45, Medium 60. The lake storm gate had about 1 ms spare (Dec 4): watch the storm view on both.
+
+## Checks this needs (Mac slot Dec 9, PC alongside)
+
+Mac:
+1. `scripts/make-content.sh` (or `MATERIALS_ONLY=build_shore_plants,build_trees_materials,build_world_surface,build_terrain,build_far_weed`
+   with `make_materials.py`), then `scripts/import_ground.py` with `GROUND_MATERIAL_ONLY=1`, then the asset commit
+   (cloud can't push LFS). Check the log for `Shore plants: M_ShoreFoliageWind and N MI_ShoreWind_* twins` (N > 0).
+   Python names not tried offline: `unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL/WORLD` and the
+   `transform_source_type`/`transform_type` properties of `MaterialExpressionTransformPosition` (the plants' pivot).
+2. Build, then tests `SailingSim.Visual.WetWorld`, `BlownLeaves`, `ShorePlantTwins`, `SailingSim.Visual`, `SailingSim.Smoke`.
+3. `scripts/gate.sh --scope world` and the storm view (Medium and High).
+4. Clips, 10 s each, High, with and without `-SailingStillPlants`:
+   - a reedy bank in 15 kn and in 35 kn (`-SailingWind=35`), camera 20 m off: the gust waves and the lean;
+   - the club's grass from the dock in 30 kn;
+   - trees on the shore in 12 kn (should look as before) and in a thunderstorm's gust front;
+   - the leaves: `-SailingWeather=Thunderstorm` near a wooded shore, `-SailingDebugLeaves`.
+5. Stills, the same shore view: `-SailingWet=0`, `0.5`, `1`, and a thunderstorm before, during and 2 and 10 min after
+   its rain (`-SailingWeatherTime=`).
+
+PC: MSVC build and the three tests.
+
+## Not in this
+
+- The shore edges' own material (`M_ShoreEdge`) keeps its swash wetness only; the rain doesn't wet it yet.
+- `ground_material.py` (the offline ground renderer) doesn't draw rain.
+- Leaves only come from land upwind of the camera; they don't pile up on decks.
+- Plant shadows don't move with the plants (see Cost).

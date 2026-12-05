@@ -1,4 +1,5 @@
 #include "MarinaActor.h"
+#include "ShorePlants.h"
 #include "SailingFrame.h"
 #include "BenchRunner.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
@@ -659,6 +660,8 @@ void AMarinaActor::BuildShore(const FMarina& Marina, const FLakeTerrain* Terrain
 		C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
 		// grass and ferns to 150 m, the rest to 600 m
 		C->SetCullDistances(0, KV.Key.Contains(TEXT("Grass")) || KV.Key.Contains(TEXT("Fern")) ? 15000 : 60000);
+		// Wet world (docs/wet-world/): the grass and ferns bend in the gust waves (their wind twins, when built).
+		if (KV.Key.Contains(TEXT("Grass")) || KV.Key.Contains(TEXT("Fern"))) SailingPlants::ApplyWind(C);
 		C->RegisterComponent();
 		C->AddInstances(SailingFrame::ToWorldTransforms(GetWorld(), KV.Value), false, true);
 		Shore.Add(C);
