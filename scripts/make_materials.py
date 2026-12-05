@@ -5748,6 +5748,13 @@ float pix = dist * 0.0011;                          // m a pixel covers there (1
 // edges into fibres; the edge is cut gently (SCUD_EDGE) so the shreds thin into the deck behind. Each layer boils slowly
 // through its third axis (Phase, s: 4 and 9 whole tiles every 1000 s, where the C++ wraps it) from the card's own seed.
 // Mips follow the pixel's footprint against each texture's finer axis (no shimmer across the streaks).
+// Cut 4 read as scud but a little combed up close (Mac, Dec 5: strands parallel and alike in length), so each band of
+// the card gets its own slant (up to about 3 deg, shearing about the card's middle) and its own stretch (0.6x to 1.4x the
+// streak length), from sines of the height 120 and 170 m long (a card is 120-300 m tall: two or three bands). The slant's
+// change with height stays under 1 across a 900 m card (450 x 0.035 x 0.052 = 0.82), so the shear never folds the noise.
+float tilt = sin(m.y * 0.052 + Seed * 6.28) * 0.035 + (Seed - 0.5) * 0.03;
+float stretch = 1.0 + 0.4 * sin(m.y * 0.037 + Seed * 9.1);
+m = float2((m.x - SizeX * 0.5) * stretch, m.y + (m.x - SizeX * 0.5) * tilt);
 float3 q = float3(m.x * 0.0005, m.y * 0.0035, Seed * 5.17 + Phase * 0.004);
 float bm = clamp(log2(pix / 2.2), 0.0, 6.0);
 float b = Billow.SampleLevel(BillowSampler, q, bm).r;

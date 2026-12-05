@@ -51,6 +51,9 @@ at the edges and boiling slowly. Three looks were tried on the Mac stills (Dec 5
 card saw less than one billow lobe), then round lobed "leopard spots". The fourth stretches the billows about seven to one
 along the card, adds an octave at 2.3x for ragged variation and frays the edges with one detail layer, cut gently
 (`SCUD` Edge 1.3) so the shreds thin into the deck; opacity 0.85, a neutral grey albedo 0.26. Three texture samples per pixel.
+The Mac read the fourth as scud (Dec 5: long thin ragged streaks in two or three bands, nothing pops, 21.20 vs 21.19 ms
+with and without on High) but a little combed up close, so the fifth gives each band its own slant (up to about 3 deg)
+and streak length (0.6x to 1.4x) from sines of the height 120 and 170 m long; no extra samples.
 The ISM keeps one instance per card of the tier, spares at zero
 scale, so the count never changes under it.
 
