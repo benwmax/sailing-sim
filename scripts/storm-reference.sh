@@ -75,7 +75,7 @@ clip() {
 		ARGS="$VARGS -SailingQuality=$Q -benchmark -fps=$CLIP_FPS -SailingBenchWarmup=3 ${EXTRA:-}" \
 		"$(dirname "$0")/bench-mac.sh" "$CLIP_SECONDS" "$W" "$H" > /dev/null || true
 	local N
-	N=$(ls "$BENCH_DIR/rec"/frame_*.png 2>/dev/null | wc -l | tr -d ' ')
+	N=$(find "$BENCH_DIR/rec" -maxdepth 1 -name 'frame_*.png' 2>/dev/null | wc -l | tr -d ' ')   # find, not ls: under pipefail a clip with no frames must not end the run
 	if [[ "$N" -gt 0 ]] && command -v ffmpeg > /dev/null; then
 		ffmpeg -loglevel error -y -framerate "$CLIP_FPS" -i "$BENCH_DIR/rec/frame_%04d.png" -c:v libx264 -pix_fmt yuv420p -crf 18 \
 			"$OUT/clips/$NAME-$(lower "$Q").mp4" && echo "$NAME $Q: clip of $N frames"

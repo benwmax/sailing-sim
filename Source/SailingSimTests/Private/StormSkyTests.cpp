@@ -9,7 +9,7 @@
 
 namespace StormSkyTestsLocal
 {
-	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
+	constexpr EAutomationTestFlags StormSkyFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
 
 	Sailing::FWeatherState Storm(double Coverage)
 	{
@@ -23,7 +23,7 @@ namespace StormSkyTestsLocal
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingSkyChurnTest, "SailingSim.Visual.SkyChurn", StormSkyTestsLocal::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingSkyChurnTest, "SailingSim.Visual.SkyChurn", StormSkyTestsLocal::StormSkyFlags)
 bool FSailingSkyChurnTest::RunTest(const FString&)
 {
 	using namespace SailingStormSky;
@@ -76,19 +76,19 @@ bool FSailingSkyChurnTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingScudCardsTest, "SailingSim.Visual.ScudCards", StormSkyTestsLocal::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingScudCardsTest, "SailingSim.Visual.ScudCards", StormSkyTestsLocal::StormSkyFlags)
 bool FSailingScudCardsTest::RunTest(const FString&)
 {
 	using namespace SailingStormSky;
 	TestEqual(TEXT("No scud on Low"), ScudCardsFor(ESailingQuality::Low), 0);
-	TestEqual(TEXT("12 on Medium"), ScudCardsFor(ESailingQuality::Medium), 12);
+	TestEqual(TEXT("8 on Medium"), ScudCardsFor(ESailingQuality::Medium), 8);
 	TestEqual(TEXT("24 on High"), ScudCardsFor(ESailingQuality::High), 24);
 	TestEqual(TEXT("40 on Ultra"), ScudCardsFor(ESailingQuality::Ultra), 40);
 
 	auto Everywhere = [](double, double) { return 1.0; };
 	auto Nowhere = [](double, double) { return 0.0; };
 	TArray<FScudCard> Cards;
-	for (const int32 N : { 12, 24, 40 })
+	for (const int32 N : { 8, 24, 40 })
 	{
 		PlanScud(1234.0, -5678.0, 0.0, 0.0, N, 520.0, Everywhere, Cards);
 		TestTrue(*FString::Printf(TEXT("%d cards: no more than asked"), N), Cards.Num() <= N);

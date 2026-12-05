@@ -203,6 +203,9 @@ void ASailingGameMode::InitGame(const FString& MapName, const FString& Options, 
 	if (FParse::Param(SailingArgs::Dev(), TEXT("SailingOceanGale")))
 	{
 		bOceanGale = true;
+		FString WeatherArg;
+		if (!FParse::Value(SailingArgs::Dev(), TEXT("SailingWeather="), WeatherArg) || !WeatherArg.Equals(TEXT("Mistral"), ESearchCase::IgnoreCase))
+			UE_LOG(LogSailing, Warning, TEXT("-SailingOceanGale without -SailingWeather=Mistral: only the wind's direction changes"));
 		float From = 160.f;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingWindFrom="), From);
 		WindFromOverride = From;

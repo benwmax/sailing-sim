@@ -22,7 +22,7 @@ runs every lake batch too, so the 0.3 ms stop line will be reached on Medium fir
 | Slot | Batch | Medium spent | Medium left | High spent | High left | Status |
 |---|---|---|---|---|---|---|
 | Dec 5 | Baseline | | 0.79 | | 1.39 | measured (Mac) |
-| Mon Dec 7 | 1. Sky churn, textured underside, scud cards (12 / 24 / 40), no deck sun | est. 0.1-0.25 | est. 0.54-0.69 | est. 0.1-0.3 | est. 1.09-1.29 | written, Mac check asked |
+| Mon Dec 7 | 1. Sky churn, textured underside, scud cards (8 / 24 / 40), no deck sun | est. 0.1-0.25 | est. 0.54-0.69 | est. 0.1-0.3 | est. 1.09-1.29 | written, Mac check asked |
 | Tue Dec 8 | 2. Rain in layers | est. 0.2-0.4 (gross; it replaces the two rain cylinders) | | | | |
 | Wed Dec 9 | 3. Shore plants, blown leaves, wet world | est. 0.08-0.23 | | | | |
 | Thu Dec 10 | 4. Foam that remembers, streaks, bubble glow | est. 0.13-0.28 | | | | |

@@ -3,7 +3,7 @@
 # frame's time, GPU slices, a still), a 10 s clip, and the night view's held strike still.
 # Usage: scripts\windows\storm-reference-win.ps1 [-Label main-8eddba2] [-Tiers Medium,High,Ultra] [-ResX 1920 -ResY 1080]
 #   -Seconds 12 measured; -Only a,b just those views; -NoClips stills and frame times only; -ClipSeconds 10 -ClipFps 30;
-#   -Extra "..." more game arguments for every run (a switch to compare, e.g. -Extra -SailingNoChurn); -Package as bench-win.ps1.
+#   -Extra "..." more game arguments for every run (a switch to compare, e.g. -Extra '-SailingNoChurn': quoted, or PowerShell reads it as a parameter name); -Package as bench-win.ps1.
 # Writes Artifacts\storm-reference\<Label>\ (stills, clips as .mp4 when ffmpeg is on the PATH, else the frames folder
 # zipped, frames, summary.csv/.md, sheet.jpg) for the inputs branch: Inputs/bench/storm-reference-<label>/pc/.
 param(
@@ -47,11 +47,13 @@ foreach ($Q in $Tiers) {
 	foreach ($Name in $Views.Keys) {
 		$VArgs = $Views[$Name]
 		$Shot = "$Name-$($Q.ToLower())"
+		# High at full resolution, as the Mac's gate pins it (docs/bench-fullres/), so the two compare.
+		$Pin = if ($Q -eq 'High') { ' -SailingScreenPct=100' } else { '' }
 		# Measured: every frame's time from the start (-SailingBenchTrace) and the bench's still.
 		$BenchJson = Join-Path $Artifacts 'bench.json'
 		Remove-Item -Force -ErrorAction SilentlyContinue $BenchJson
 		& (Join-Path $PSScriptRoot 'bench-win.ps1') -Seconds $Seconds -ResX $ResX -ResY $ResY -Quality $Q -Shot $Shot `
-			-GameArgs "$VArgs -SailingBenchTrace $Extra" -Demo -Package $Package | Out-Null
+			-GameArgs "$VArgs -SailingBenchTrace$Pin $Extra" -Demo -Package $Package | Out-Null
 		if (Test-Path $BenchJson) {
 			Copy-Item -Force $BenchJson (Join-Path $Out "frames\$Shot.bench.json")
 			$Trace = Find-Bench "$Shot.frames.csv"

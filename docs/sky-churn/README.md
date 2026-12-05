@@ -28,7 +28,10 @@ Speed: a quarter of the front's speed plus the wind, 2 to 8 m/s. `-SailingChurnS
 Under the shelf and the rain core, not at the shelf's clean leading lip, the base now hangs in lumps 200 to 500 m across
 (the billow noise at a 2 km tile): thinner between them, darker on their crowns, paler in the gaps (`CHURN` UnderEat 0.45,
 UnderTone 0.8, dark 0.7, light 1.2 in `scripts/make_materials.py`). Near the camera the lumps drift with the outflow
-(capped at 12 m/s); far off, and in the sky cache, they are the same lumps standing still, so the handover matches.
+(capped at 12 m/s); far off, and in the sky cache, they are the same lumps standing still, so the handover matches. The
+pale gaps never push the cloud's AO past 1. `CloudUnderside` (a scalar on both cloud materials, copied to the cache) turns it
+off on a tier that can't afford it; `-SailingUnderside=0` measures that. It stays on everywhere until the Mac's Medium
+numbers are in (Medium has 0.79 ms spare in the lake storm).
 
 ## 3. Scud cards (M_Scud, `ASailingEnvironment::UpdateStormSky`)
 
@@ -39,7 +42,7 @@ at the edges and boiling slowly.
 | Tier | Cards |
 |---|---|
 | Low | none |
-| Medium | 12 |
+| Medium | 8 |
 | High | 24 |
 | Ultra | 40 |
 
@@ -56,13 +59,15 @@ at the edges and boiling slowly.
 ## 4. No hard boat shadow under a dark deck
 
 The Mac's reference stills (Dec 5) showed the boat casting a sharp shadow on the water under the storm deck, on every tier,
-which reads as direct sun. The direct beam now goes as the deck overhead darkens past 0.55 of its darkness (full at 0.85):
-a storm's gloom is the boat's own (it follows her distance from the front), so ahead of the shelf the sun still shines,
-and a fair overcast stays under 0.55. `-SailingClassicDeckSun` compares.
+which reads as direct sun. The cause: the direct beam kept a 12% floor whatever the march toward the sun found, and only a
+closed stratus deck took that floor away, never a storm's or a gale's deck. Now a deck darker than 0.55 overhead (gone at
+0.85) takes the floor away too. Only the floor: the march toward the sun still decides the rest, so ahead of the shelf
+(where the boat's darkness is already high, 0.74 at 500 m) the sun still shines on her, and a fair day's gaps stay sunlit.
+`-SailingClassicDeckSun` compares.
 
 ## Cost (estimates, not measured)
 
-Churn and underside: two more noise samples per storm step near the camera, about 0 to 0.1 ms on High. Scud: 12 to 40
+Churn and underside: two more noise samples per storm step near the camera, about 0 to 0.1 ms on High. Scud: 8 to 40
 see-through cards, about 0.1 to 0.2 ms. The ledger is `docs/storm-budget/`.
 
 ## Tests and checks
@@ -83,4 +88,5 @@ see-through cards, about 0.1 to 0.2 ms. The ledger is `docs/storm-budget/`.
   `SailingSim.Visual`; storm gate; the storm reference set on this build (`scripts/storm-reference.sh pr-<sha>`), and
   `ONLY=under-deck,shelf-arriving,gulf-gale-air EXTRA="-SailingNoChurn -SailingNoScud -SailingClassicDeckSun"` for the
   before in the same build. Clips are what to look at: does the shelf roll, does the scud race, is there any grain.
+- Medium cost of the underside: `ONLY=under-deck,shelf-arriving EXTRA=-SailingUnderside=0` on Medium beside the default.
 - PC: MSVC build, `SailingSim.Visual` tests, the reference set's Ultra stills and clips.

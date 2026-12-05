@@ -5198,7 +5198,7 @@ AO = 1.0;
     // W8: the rolled front face (SHELF_FACE deep, above the base) is pale and lit, the underside behind it dark slate
     // (FStormShape::ShelfShade, SailingSim.Visual.ShelfCloud).
     AO *= lerp(1.0, lerp(0.25, 0.8, shelfH), shelf);
-    AO *= underTone;   // docs/sky-churn/: the underside's mottling (1 without it)
+    AO = saturate(AO * underTone);   // docs/sky-churn/: the underside's mottling (1 without it; the pale gaps never past 1)
     // Its sunlit face glows by emission, not by the march's scattering: the scattered light jumps between the lit skin
     // and the dark interior from one jittered sample to the next (the grain), while light emitted in proportion to the
     // extinction (here d * Density, per metre) integrates to the same radiance wherever the ray closes. SunLum: the sun's
@@ -5300,7 +5300,8 @@ STORM_UNDERSIDE_CODE = """
         // lumps 200-500 m across (the billow field at a 2 km tile, filtered at the footprint): thinner between them, darker on
         // their crowns, paler in the gaps. Near the camera the lumps drift with the outflow (Churn.zw), cross-faded by value
         // (never by position) into the still ones the far sky and the cache draw.
-        [branch] if (nearBase > 0.0 && lip < 0.99)
+        // UnderOn (CloudUnderside, copied to the cache): 0 drops it on a tier that can't afford it (docs/storm-budget/).
+        [branch] if (UnderOn > 0.0 && nearBase > 0.0 && lip < 0.99)
         {
             float uW = nearBase * (1.0 - lip);
             float uMip = clamp(log2(foot / 15.6), 0.0, 6.0);   // billow texel here: 2 km / 128
@@ -5354,6 +5355,7 @@ def cloud_tops(mat, c, y):
     connect(scalar(mat, "CloudEdgeTop", 4.0, -1600, y + 100), "", c, "EdgeTop")
     connect(scalar(mat, "CloudBillow2", 0.0, -1600, y + 200), "", c, "Billow2")
     connect(scalar(mat, "CloudCapStepFloor", 0.0, -1600, y + 300), "", c, "CapFloor")   # pc/near-cloud-grain: Ultra's near-step cap floor (m)
+    connect(scalar(mat, "CloudUnderside", 1.0, -1600, y + 400), "", c, "UnderOn")   # docs/sky-churn/: the storm's textured underside (0 off)
 
 
 def build_cloud_layers():
@@ -5382,7 +5384,7 @@ def build_cloud_layers():
     F1, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
     wxtop = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 260, parameter_name="CumulusTop", texture=linear,
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    c = custom(mat, cloud_code(), ["P", "Cam", "Alt", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift", "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "GlowLum", "GlowA", "GlowB", "DeckGlow", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "Churn"], F1,
+    c = custom(mat, cloud_code(), ["P", "Cam", "Alt", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift", "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "GlowLum", "GlowA", "GlowB", "DeckGlow", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "Churn", "UnderOn"], F1,
                -900, 300, extra_outputs=[("Albedo", F3), ("Emit", F3), ("Cons", F1), ("AO", F1)])
     connect(pos, "", c, "P")
     connect(node(mat, unreal.MaterialExpressionCameraPositionWS, -1600, -100), "", c, "Cam")
@@ -5630,7 +5632,7 @@ def build_cloud_cache():
     wxtop = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 260, parameter_name="CumulusTop", texture=linear,
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     c = custom(mat, cache_code(), ["UV", "Cam", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift",
-                                   "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "CacheEl", "CacheMax", "CacheShadow", "CachePrev", "FootFloor", "EdgeTop", "Billow2", "CapFloor"],
+                                   "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "CacheEl", "CacheMax", "CacheShadow", "CachePrev", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "UnderOn"],
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, 300)
     connect(uv, "", c, "UV")
     connect(vecs["CacheCam"], "RGBA", c, "Cam")
@@ -5654,7 +5656,7 @@ def build_cloud_cache():
 
 
 # docs/sky-churn/ (storm plan rank 2): scud, the ragged low cloud racing under a storm's deck or in a gale. One camera-facing
-# card each (ASailingEnvironment::UpdateStormSky places them from StormSky.h: Medium 12, High 24, Ultra 40), lit like the
+# card each (ASailingEnvironment::UpdateStormSky places them from StormSky.h: Medium 8, High 24, Ultra 40), lit like the
 # rain curtains (the sun through the deck per card, the sky light, the lightning). Cards have no march, so no grain rule
 # binds them; the noise is still filtered by the pixel's footprint (SampleLevel by distance: a card turns every frame).
 SCUD_CODE = """

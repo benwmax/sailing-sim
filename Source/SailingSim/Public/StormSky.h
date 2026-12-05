@@ -87,7 +87,7 @@ namespace SailingStormSky
 		switch (Q)
 		{
 		case ESailingQuality::Low: return 0;
-		case ESailingQuality::Medium: return 12;
+		case ESailingQuality::Medium: return 8;   // Medium has 0.8 ms spare in the lake storm (docs/storm-budget/)
 		case ESailingQuality::High: return 24;
 		default: return 40;
 		}
@@ -133,7 +133,8 @@ namespace SailingStormSky
 	/**
 	 * The cards round the camera (CamX, CamY, map m) for this frame. The grid lies in a frame that has drifted (OffsetX,
 	 * OffsetY) m with the low wind, so a cell's card moves with the wind; AmountAt(X, Y) is the weather's scud at a point
-	 * (0..1); BaseM the deck's base. Up to Cards cards, nearest first; cards with no amount are left out.
+	 * (0..1); BaseM the deck's base. Up to Cards cards, nearest first (the caller draws them farthest first: an ISM's
+	 * translucent instances blend in index order); cards with no amount are left out.
 	 */
 	inline void PlanScud(double CamX, double CamY, double OffsetX, double OffsetY, int32 Cards, double BaseM,
 		TFunctionRef<double(double, double)> AmountAt, TArray<FScudCard>& Out)
@@ -150,20 +151,21 @@ namespace SailingStormSky
 			for (int32 DJ = -R; DJ <= R; ++DJ)
 			{
 				const int64 I = I0 + DI, J = J0 + DJ;
+				// The cell's hash, salted once per use so the seed, the jitter and the size are independent of each other.
 				const uint32 H = HashCombine(GetTypeHash(I * 92821), GetTypeHash(J * 68917 + 7));
+				auto U = [H](uint32 Salt, uint32 N) { return double(HashCombine(H, Salt) % N) / double(N); };
 				FScudCard C;
 				C.CellI = I; C.CellJ = J;
-				C.Seed = double(H % 1000u) / 1000.0;
-				const double Jx = double((H >> 10) % 1000u) / 1000.0 - 0.5, Jy = double((H >> 20) % 1000u) / 1000.0 - 0.5;
+				C.Seed = U(1u, 1000u);
+				const double Jx = U(2u, 1000u) - 0.5, Jy = U(3u, 1000u) - 0.5;
 				C.X = (double(I) + 0.5 + 0.8 * Jx) * Cell + OffsetX;
 				C.Y = (double(J) + 0.5 + 0.8 * Jy) * Cell + OffsetY;
 				const double D = FMath::Sqrt(FMath::Square(C.X - CamX) + FMath::Square(C.Y - CamY));
 				if (D > kScudRingM) continue;
 				C.Z = ScudHeightM(BaseM, C.Seed);
 				// Ragged, wider than tall: 350-900 m by 120-300 m (from the seed's other digits).
-				const double S2 = double((H >> 7) % 997u) / 997.0;
-				C.Width = FMath::Lerp(350.0, 900.0, S2);
-				C.Height = FMath::Lerp(120.0, 300.0, double((H >> 17) % 991u) / 991.0);
+				C.Width = FMath::Lerp(350.0, 900.0, U(4u, 997u));
+				C.Height = FMath::Lerp(120.0, 300.0, U(5u, 991u));
 				C.Amount = FMath::Clamp(AmountAt(C.X, C.Y), 0.0, 1.0) * (1.0 - FMath::SmoothStep(0.75 * kScudRingM, kScudRingM, D));
 				if (C.Amount < 0.01) continue;
 				Near.Add({ D, C });
