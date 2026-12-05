@@ -2,6 +2,7 @@
 #include "BenchRunner.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
@@ -225,4 +226,32 @@ FStormGrade StormGradeFor(float Storm, bool bClassic)
 	G.Vignette = FMath::Lerp(0.45f, 0.6f, S);
 	G.WhiteTempOffset = -450.f * S;
 	return G;
+}
+
+FStormGrade StormGradeFor(float Storm, bool bClassic, int32 OceanLook)
+{
+	FStormGrade G = StormGradeFor(Storm, bClassic);
+	if (bClassic || OceanLook <= 0) return G;
+	const float S = FMath::Clamp(Storm, 0.f, 1.f);
+	G.Saturation = 1.f - 0.45f * S;                    // B and C: the sea keeps more of its colour
+	if (OceanLook >= 2) G.WhiteTempOffset = -150.f * S;  // C: whites stay white (the cold cast left to the shadows)
+	return G;
+}
+
+namespace
+{
+	int32 GOceanGrade = 0;
+	FAutoConsoleVariableRef CVarOceanGrade(TEXT("sailing.OceanGrade"), GOceanGrade,
+		TEXT("Storm grade at sea (docs/ocean-grade/): 0 today's (A), 1 keeps more colour (B), 2 also keeps whites white (C). Lake unchanged."));
+}
+
+int32 OceanGradeLook(bool bOcean)
+{
+	static SailingArgs::FOnce ArgOnce;
+	if (ArgOnce.Take())
+	{
+		int32 V = 0;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingOceanGrade="), V)) GOceanGrade = V;
+	}
+	return bOcean ? FMath::Clamp(GOceanGrade, 0, 2) : 0;
 }
