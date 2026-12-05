@@ -20,6 +20,9 @@ class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UTexture2D;
+class UTextureRenderTarget2D;
+class FSailingWaveFFTState;
+struct FGpuDetailCheck;
 namespace Sailing { class FWaveField; class FWindField; }
 
 /**
@@ -92,6 +95,8 @@ public:
 	 *  (Ahead). The frame pair has to advance when Ahead passes the newer frame, not when the clock does, or the blend
 	 *  clamps at the newer frame and the chop holds, then jumps (under half speed on ~30% of the PC's frames). */
 	static constexpr double kDetailStepSeconds = 1.0 / 30.0;
+	/** GPU water: the minute the packed modes are rotated to (float phase stays small: docs/gpu-water). */
+	static double GpuModesBase(double T) { return FMath::FloorToDouble(T / 60.0) * 60.0; }
 	/** The render clock's step, smoothed (the next frame's length is predicted from it): a frame that repeats the
 	 *  clock (photo mode holds the world) leaves it as it is, so the chop doesn't creep back while held. */
 	struct FDetailClock
@@ -472,6 +477,48 @@ private:
 	int32 WakeFoamN = 0;
 	TFuture<FDetailUploadPtr> PendingUpload;
 	bool bUploadPending = false;
+
+	// docs/gpu-water/ (Jan 15 update, opt-in until the Mac and PC gates and Bean's look): the short waves on the GPU at the
+	// frame's own time (SailingWaveFFTRender) into render targets the material reads in the maps' place. The CPU keeps only
+	// what it reads itself (the chop's and the long chop's whitecap Jacobian for the cap thresholds and the foam grid): no
+	// ripples or capillaries, no blend into maps, no packing, no uploads. -SailingGpuWater[=0|1] or sailing.GpuWater.
+	bool bGpuDetail = false;
+	/** Whether this run asks for the GPU short waves (the switch; the water also needs V4 and a renderer). */
+	static bool GpuDetailWanted();
+	/** DetailA, B, C, D, E, RippleB, CapillaryB as render targets (GpuMap*). */
+	enum EGpuMap { GpuMapA = 0, GpuMapB, GpuMapC, GpuMapD, GpuMapE, GpuMapRipple, GpuMapCapillary, GpuMapCount };
+	UPROPERTY(Transient) TArray<TObjectPtr<UTextureRenderTarget2D>> GpuDetailMaps;
+	/** A detail's cascades packed for the GPU at one base time (FWaveDetail::PackModes), with the sea's development they
+	 *  were configured at (the frame's scale is the development now over it). Slots as FSailingWaveFFTInputs. */
+	struct FGpuDetailModes
+	{
+		const Sailing::FWaveDetail* Source = nullptr;
+		TSharedPtr<Sailing::FWaveDetail, ESPMode::ThreadSafe> Keep;   // the detail the modes came from (its specs)
+		double TBase = 0.0;
+		double Development = 1.0;
+		uint64 Id = 0;
+		int32 N[4] = { 0, 0, 0, 0 };
+		double Tile[4] = { 1.0, 1.0, 1.0, 1.0 };
+		TSharedPtr<const TArray<FVector4f>, ESPMode::ThreadSafe> Modes[4];
+	};
+	using FGpuDetailModesPtr = TSharedPtr<FGpuDetailModes, ESPMode::ThreadSafe>;
+	/** Packs every cascade of D (long chop at LongIndex) at base time TBase (a worker can run it). */
+	static FGpuDetailModesPtr PackGpuModes(const TSharedPtr<Sailing::FWaveDetail, ESPMode::ThreadSafe>& D, int32 LongIndex, double TBase, double Development, uint64 Id);
+	FGpuDetailModesPtr GpuModes;
+	TFuture<FGpuDetailModesPtr> PendingGpuModes;
+	bool bGpuModesPending = false;
+	uint64 GpuModesCounter = 0;
+	double DetailDevelopmentNow = 1.0;   // the sea's development this frame (UpdateDetail's P.Development)
+	float GpuCapFirst = 0.5f, GpuCapStep = 0.05f;   // the fold table's thresholds from the CPU's cap solve (CapTable)
+	TSharedPtr<FSailingWaveFFTState, ESPMode::ThreadSafe> GpuDetailState;
+	/** Makes or drops the render targets for the switch and the tier, and binds them (CreateWaterMaterial). */
+	void BindGpuDetailMaps();
+	/** Keeps the GPU's modes on the drawn detail and the current minute, and renders this frame's maps (Tick, after UpdateDetail). */
+	void UpdateGpuDetail();
+	/** -SailingGpuWaterCheck: every 2 s the chop's first row read back and held against FWaveDetail::Evaluate (logged). */
+	TSharedPtr<FGpuDetailCheck, ESPMode::ThreadSafe> GpuCheck;
+	double GpuCheckNext = 0.0;
+	void UpdateGpuDetailCheck(double T, double Scale);
 	FWakeGrid Wake;  // stepped on a worker: touched by the game thread only while no step is pending
 	struct FWakeFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; int32 N = 0; float Cell = 0.f; int64 Steps = 0; };
 	TFuture<FWakeFrame> PendingWake;
