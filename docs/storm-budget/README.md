@@ -22,12 +22,20 @@ runs every lake batch too, so the 0.3 ms stop line will be reached on Medium fir
 | Slot | Batch | Medium spent | Medium left | High spent | High left | Status |
 |---|---|---|---|---|---|---|
 | Dec 5 | Baseline | | 0.79 | | 1.39 | measured (Mac) |
-| Mon Dec 7 | 1. Sky churn, textured underside, scud cards (8 / 24 / 40), no deck sun | est. 0.1-0.25 | est. 0.54-0.69 | est. 0.1-0.3 | est. 1.09-1.29 | written, Mac check asked |
+| Mon Dec 7 | 1. Sky churn, textured underside (High and Ultra only), scud cards (8 / 24 / 40), no deck sun | about 0 (within +-0.5 ms, noise) | 0.79 | 0.22 or less | about 1.2 | measured (Mac, Dec 5, see below) |
 | Tue Dec 8 | 2. Rain in layers | est. 0.2-0.4 (gross; it replaces the two rain cylinders) | | | | |
 | Wed Dec 9 | 3. Shore plants, blown leaves, wet world | est. 0.08-0.23 | | | | |
 | Thu Dec 10 | 4. Foam that remembers, streaks, bubble glow | est. 0.13-0.28 | | | | |
 | Sat Dec 12 | 6. Smoking sea, slam bursts, boat in the storm (ocean) | ocean only | | | | |
 | Sun Dec 13 | 7. Waterspouts, ocean grade (ocean) | ocean only | | | | |
+
+Batch 1, measured (Mac, Dec 5, materials db8674ab6, same build with and without `-SailingNoChurn -SailingNoScud
+-SailingClassicDeckSun`): every view within 0.5 ms; Medium shelf-arriving -0.32, under-deck +0.05, gulf-gale-air -0.07;
+High +0.22 or less; Ultra under-deck +0.52. The textured underside alone, Medium: shelf-arriving 62.7 -> 60.3 fps (+0.63
+ms), under-deck 62.5 -> 63.0 (noise). So it is High and Ultra only (`CloudUnderside`; `-SailingUnderside=1` puts it back
+on Medium). The clouds gate passed (storm High 44.9 back to back vs main's 45.9: flapping; storm Medium 61.0). Medium
+lake-gale 57.4, shore-trees 57.8 and night-strike 58.0 fps sat under 60 in the reference set; whether main does too is
+being measured.
 
 Removing the hard sun from under the deck (batch 1) may give a little back: the sun's shadow pass still runs (the light
 stays on for the sky), only its direct light on the scene goes.

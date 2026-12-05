@@ -1350,11 +1350,12 @@ void ASailingEnvironment::UpdateStormSky(const FVector& CameraPos, float DeltaSe
 	const FVector2D Cam = SailingFrame::ToMap(GetWorld(), CameraPos);
 	const FGustFront& F = W.Front;
 
-	// The textured underside on or off (CloudUnderside, copied to the sky cache): -SailingUnderside=0|1 measures it on a
-	// tier (docs/storm-budget/: Medium is the tight one; the default stays on until the Mac's numbers say otherwise).
+	// The textured underside on or off (CloudUnderside, copied to the sky cache): High and Ultra only. On Medium it cost
+	// 0.63 ms in the shelf-arriving view (Mac, Dec 5: 62.7 -> 60.3 fps), most of Medium's 0.79 ms storm budget
+	// (docs/storm-budget/). -SailingUnderside=0|1 overrides it on any tier.
 	if (CloudMaterial)
 	{
-		int32 UnderArg = 1;
+		int32 UnderArg = USailingSettings::Get()->Quality >= ESailingQuality::High ? 1 : 0;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderside="), UnderArg);
 		CloudMaterial->SetScalarParameterValue(TEXT("CloudUnderside"), UnderArg != 0 ? 1.f : 0.f);
 	}

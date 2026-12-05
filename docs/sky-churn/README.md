@@ -30,8 +30,9 @@ Under the shelf and the rain core, not at the shelf's clean leading lip, the bas
 UnderTone 0.8, dark 0.7, light 1.2 in `scripts/make_materials.py`). Near the camera the lumps drift with the outflow
 (capped at 12 m/s); far off, and in the sky cache, they are the same lumps standing still, so the handover matches. The
 pale gaps never push the cloud's AO past 1. `CloudUnderside` (a scalar on both cloud materials, copied to the cache) turns it
-off on a tier that can't afford it; `-SailingUnderside=0` measures that. It stays on everywhere until the Mac's Medium
-numbers are in (Medium has 0.79 ms spare in the lake storm).
+off on a tier that can't afford it. It is on for High and Ultra only: on Medium it cost 0.63 ms in the shelf-arriving
+view (Mac, Dec 5: 62.7 fps without it, 60.3 with), most of Medium's 0.79 ms storm budget. `-SailingUnderside=0|1` overrides
+it on any tier.
 
 ## 3. Scud cards (M_Scud, `ASailingEnvironment::UpdateStormSky`)
 
