@@ -1257,6 +1257,7 @@ float pwH = (WPr.z - Piv.z) * 0.01;
 float pwRand = WHASH(floor(Piv.xy * 0.01 * 4.0));
 float pwDist = length(WPr - Cam) * 0.01;
 float pwOn = PlantOn;
+float pwRange = Range;
 """ + W.GUST + W.BEND + """
 return pwOff * 100.0;
 """
@@ -1295,14 +1296,15 @@ def plant_inputs(mat, x, y):
         "PlantOn": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 600, collection=mpc, parameter_name="PlantWind"), ""),
         "Wetness": (wetness_param(mat, x, y + 700), ""),
         "Travel": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 800, collection=mpc, parameter_name="GustTravel"), ""),
+        "Range": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 900, collection=mpc, parameter_name="PlantWindRange"), ""),
     }
 
 
 def plant_wind(mat, col_node, col_out, rough_node, rough_out, x=-1400, y=0):
     """Wires a plant material: WPO from PLANT_WPO, base colour and roughness through PLANT_PIXEL."""
     ins = plant_inputs(mat, x, y)
-    wpo = custom(mat, PLANT_WPO, ["WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn", "Travel"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y)
-    for k in ("WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn", "Travel"):
+    wpo = custom(mat, PLANT_WPO, ["WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn", "Travel", "Range"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y)
+    for k in ("WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn", "Travel", "Range"):
         connect(ins[k][0], ins[k][1], wpo, k)
     pix = custom(mat, PLANT_PIXEL, ["WPm", "WPr", "Piv", "Wind", "T", "PlantOn", "Wetness", "Travel", "Col", "R"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y + 400,
                  extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
@@ -6345,6 +6347,12 @@ def world_collection():
         n = unreal.CollectionScalarParameter()
         n.set_editor_property("parameter_name", "GustTravel")
         n.set_editor_property("default_value", 0.0)
+        scalars.append(n)
+    # PlantWindRange (docs/wet-world/): how far the shore plants move, m, per tier (SailingPlants::WindRangeM).
+    if not any(str(x.get_editor_property("parameter_name")) == "PlantWindRange" for x in scalars):
+        n = unreal.CollectionScalarParameter()
+        n.set_editor_property("parameter_name", "PlantWindRange")
+        n.set_editor_property("default_value", W.PLANT_RANGE_M["High"])
         scalars.append(n)
     # WaterZ (Graphics G2): the water surface's world height (cm), for the wet band along every shore.
     # Site (E1): the world's wear site, 0 lake / 1 bay / 2 Gulf (WearSiteFor), for the baked tiles that carry no seed.

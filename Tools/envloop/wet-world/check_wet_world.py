@@ -32,9 +32,9 @@ def grid(n=64):
     return dict(uv=np.zeros(X.shape + (2,)), pwXY=np.stack([X, Y], -1))
 
 
-def plant(u, t, h, rand=0.5, dist=20.0, on=1.0, d=(1.0, 0.0)):
+def plant(u, t, h, rand=0.5, dist=20.0, on=1.0, d=(1.0, 0.0), rng=160.0):
     env = grid()
-    env.update(pwDir=np.array(d, float), pwU=u, pwT=t, pwTravel=(W.GUST_SPEED * u + 1.0) * t, pwH=h, pwRand=rand, pwDist=dist, pwOn=on)
+    env.update(pwDir=np.array(d, float), pwU=u, pwT=t, pwTravel=(W.GUST_SPEED * u + 1.0) * t, pwH=h, pwRand=rand, pwDist=dist, pwOn=on, pwRange=rng)
     return H.run(W.GUST + W.BEND, env)
 
 
@@ -85,7 +85,14 @@ def test_bend():
     light = np.max(np.abs(plant(4.0, 5.0, 1.2)["pwOff"][..., 0]))
     gale = np.mean(plant(18.0, 5.0, 1.2)["pwOff"][..., 0])
     check("a reed sways a little in a light breeze and leans hard in a gale", light < 0.15 and gale > 0.45, f"light {light:.2f} m, gale mean {gale:.2f} m")
-    far = plant(18.0, 5.0, 1.2, dist=W.FADE_M[1] + 1.0)["pwOff"]
+    far = plant(18.0, 5.0, 1.2, dist=W.FADE_SHARE[1] * 160.0 + 1.0)["pwOff"]
+    for tier, r in W.PLANT_RANGE_M.items():
+        if r <= 0.0:
+            check(f"{tier}: no plant motion at all", np.max(np.abs(plant(18.0, 5.0, 1.2, dist=5.0, rng=r)["pwOff"])) == 0.0)
+        else:
+            near = np.max(np.abs(plant(18.0, 5.0, 1.2, dist=0.5 * W.FADE_SHARE[0] * r, rng=r)["pwOff"]))
+            past = np.max(np.abs(plant(18.0, 5.0, 1.2, dist=W.FADE_SHARE[1] * r + 0.5, rng=r)["pwOff"]))
+            check(f"{tier}: plants move inside {r:.0f} m and are still before it", near > 0.2 and past == 0.0, f"{near:.2f} m / {past:.3f} m")
     off = plant(18.0, 5.0, 1.2, on=0.0)["pwOff"]
     check("no motion past the fade distance or with -SailingStillPlants", np.all(far == 0.0) and np.all(off == 0.0))
     # The gale's lean is uneven: gust waves show as a real difference across the bed.
@@ -251,8 +258,12 @@ def test_wiring():
     check("ShorePlants.cpp's twin names are the ones build_shore_plants writes",
           "MI_PlantWind_" in plants and "MI_ShoreWind_" in plants and 'f"MI_PlantWind_{slot}"' in src and '"MI_ShoreWind_" + name' in src)
     # The plants' fade ends inside the distance the components stop running the vertex offset.
-    m = re.search(r"WpoDisableM = ([0-9.]+)f;", open(os.path.join(REPO, "Source", "SailingSim", "Public", "ShorePlants.h"), encoding="utf-8").read())
-    check("the plants' motion has faded out before the vertex offset stops", m is not None and W.FADE_M[1] < float(m.group(1)))
+    sp = open(os.path.join(REPO, "Source", "SailingSim", "Private", "ShorePlants.cpp"), encoding="utf-8").read()
+    ranges = {k: float(v) for k, v in re.findall(r"ESailingQuality::(\w+): return ([0-9.]+)f;", sp)}
+    check("ShorePlants.cpp's ranges per tier are wet_world.PLANT_RANGE_M", ranges == W.PLANT_RANGE_M, str(ranges))
+    check("the plants' motion has faded out before the vertex offset stops", W.FADE_SHARE[1] < 1.0 and "SetWorldPositionOffsetDisableDistance(int32(Range * 100.f))" in sp)
+    check("the game sets MPC_World.PlantWindRange and the WPO reads it",
+          'TEXT("PlantWindRange")' in env and "float pwRange = Range;" in src and 'parameter_name="PlantWindRange"' in src)
 
 
 if __name__ == "__main__":

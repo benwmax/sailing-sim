@@ -54,11 +54,15 @@ material rebuild looks exactly as before.
 - `-SailingWet=<0..1>`: holds the land at that wetness (film, soaked and puddles alike), for stills of the wet look in fair
   weather.
 - `-SailingNoBlownLeaves`; `-SailingDebugLeaves` logs the count every 2 s.
+- `-SailingPlantWindRange=<m>`: how far the shore plants move (0 keeps them still), instead of the tier's range.
 
 ## Cost (estimates: to be measured on the Mac's world gate)
 
-- Plants: a short vertex function on the reeds, bank grass and the club's grass within 160 m (the components stop the
-  vertex offset there, the shader fades it out from 110 to 150 m so nothing pops), and a few pixel instructions. The reed
+- Plants: a short vertex function on the reeds, bank grass and the club's grass within the tier's range (Low 0, i.e. still;
+  Medium 80 m, High 160 m, Ultra 200 m: `SailingPlants::WindRangeM`, `MPC_World.PlantWindRange`; the components stop the
+  vertex offset at the range, the shader fades it out over 69-94% of it so nothing pops), and a few pixel instructions.
+  `-SailingPlantWindRange=<m>` overrides it for measuring; the storm budget's fallback is a shorter High range (Medium's
+  80 m) before anything is cut. The reed
   meshes are Nanite: a material with a vertex offset takes Nanite's slower programmable path inside that distance. This
   is the cost to watch: estimate 0.2-0.5 ms on High at a reedy shore view (slip, g5-shore), less on Medium.
 - Their shadows stay put (the components are `ShadowCacheInvalidationBehavior::Static`): moving shadows would redraw the
@@ -80,6 +84,9 @@ Mac:
    `transform_source_type`/`transform_type` properties of `MaterialExpressionTransformPosition` (the plants' pivot).
 2. Build, then tests `SailingSim.Visual.WetWorld`, `BlownLeaves`, `GustTravel`, `ShorePlantTwins`, `SailingSim.Visual`, `SailingSim.Smoke`.
 3. `scripts/gate.sh --scope world` and the storm view (Medium and High).
+   Plant cost, in one session at the slip and a reedy shore view on High in 35 kn: `-SailingPlantWindRange=80`, `120`,
+   `160`, and `-SailingStillPlants` (motion off) for the base; GPU slices (base/shadow share) of each. Send the numbers to
+   the storm research thread's ledger.
 4. Clips, 10 s each, High, with and without `-SailingStillPlants`:
    - a reedy bank in 15 kn and in 35 kn (`-SailingWind=35`), camera 20 m off: the gust waves and the lean;
    - the club's grass from the dock in 30 kn;
@@ -96,3 +103,9 @@ PC: MSVC build and the three tests.
 - `ground_material.py` (the offline ground renderer) doesn't draw rain.
 - Leaves only come from land upwind of the camera; they don't pile up on decks.
 - Plant shadows don't move with the plants (see Cost).
+- Reeds and grass read the open wind (MPC Wind), not the local one: in a wind shadow they move as in open air while the
+  trees beside them follow the far wind map. If the Mac clip shows it, the fix is to read the far map as the trees do
+  (`BindTreeWind`'s pattern).
+- Trees in a gale: from about 21 kn a faster, smaller whip at its own fixed frequencies fades in over the slower sway
+  (`TREE_SWAY`'s `whip`, amplitude from the wind). Pale leaf undersides showing in patches when the flutter is high are
+  not done yet; judge the gust-front clip with that in mind.

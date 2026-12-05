@@ -40,10 +40,14 @@ float pwGate = saturate((pwU - 3.0) / 6.0);
 # the angle eases in over the first metre.
 MAX_BEND = 0.85      # rad, about 50 deg: reeds flattened in a gale
 BEND_WIND = 18.0     # m/s (35 kn) at which the steady lean reaches its full share
-FADE_M = (110.0, 150.0)   # the motion fades out here (the components stop running the vertex offset at 160 m)
+# The plants' motion range is per tier (SailingPlants::WindRangeM, MPC_World.PlantWindRange; -SailingPlantWindRange=<m>):
+# the motion fades out over FADE_SHARE of it and the components stop running the vertex offset at the range itself. The
+# storm budget's fallback is a shorter range on High before anything is cut (Medium's 80 m).
+PLANT_RANGE_M = {"Low": 0.0, "Medium": 80.0, "High": 160.0, "Ultra": 200.0}
+FADE_SHARE = (0.69, 0.94)
 MAX_HEIGHT = 2.4     # m: the tallest cattail stalk at its tallest scale
 # Needs: GUST, float pwH (m above the clump's foot, world size), float pwRand (0..1, per clump), float pwDist (m to the
-# camera), float pwOn (MPC_World.PlantWind).
+# camera), float pwOn (MPC_World.PlantWind), float pwRange (m, MPC_World.PlantWindRange).
 # Gives: float3 pwOff (m, world: add to the vertex), pwTheta (rad, the tip's angle now).
 BEND = """
 float pwW = saturate(pwU / {BENDW});
@@ -52,11 +56,11 @@ float pwFlut = 0.06 * saturate(pwU / 8.0) * sin(pwT * (5.0 + 3.0 * pwRand) + pwR
 float pwTheta = min({MAXB} * pwSteady * (0.55 + 0.45 * pwG * pwGate + 0.15 * pwRand) + pwFlut * (0.6 + pwG), {MAXB});
 float pwHc = min(max(pwH, 0.0), {MAXH});
 float pwPhi = pwTheta * (0.4 + 0.6 * saturate(pwHc / 1.0));
-float pwFade = (1.0 - smoothstep({F0}, {F1}, pwDist)) * pwOn;
+float pwFade = (1.0 - smoothstep({F0} * max(pwRange, 1.0), {F1} * max(pwRange, 1.0), pwDist)) * pwOn * step(1.0, pwRange);
 float pwSide = 0.12 * pwFlut * pwHc;
 float3 pwOff = float3(pwDir * (pwHc * sin(pwPhi)) + float2(-pwDir.y, pwDir.x) * pwSide, pwHc * (cos(pwPhi) - 1.0)) * pwFade;
 """.replace("{BENDW}", "%.1f" % BEND_WIND).replace("{MAXB}", "%.2f" % MAX_BEND).replace("{MAXH}", "%.1f" % MAX_HEIGHT) \
-   .replace("{F0}", "%.1f" % FADE_M[0]).replace("{F1}", "%.1f" % FADE_M[1])
+   .replace("{F0}", "%.2f" % FADE_SHARE[0]).replace("{F1}", "%.2f" % FADE_SHARE[1])
 
 # The bent blades show their paler, drier backs: the gust waves read as light running across the grass even far off, where
 # the blades are under a pixel and no longer move. Colour only (pixels), so it costs nothing in the vertex shader.

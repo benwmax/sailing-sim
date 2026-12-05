@@ -9,6 +9,7 @@
 #include "LakeData.h"
 #include "SailingGameMode.h"
 #include "SailingSettings.h"
+#include "ShorePlants.h"
 #include "WaterSurface.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -75,6 +76,8 @@ void ASailingEnvironment::UpdateWetWorld(float SimDt, double WindMs)
 	// The gust waves' run (summed, never speed x time in the shader: see FGustTravel).
 	GustRun.Step(SimDt, WindMs);
 	UKismetMaterialLibrary::SetScalarParameterValue(this, WorldCollection, TEXT("GustTravel"), float(GustRun.M));
+	// How far the shore plants move (per tier, -SailingPlantWindRange=<m>): the material's fade follows it.
+	UKismetMaterialLibrary::SetScalarParameterValue(this, WorldCollection, TEXT("PlantWindRange"), SailingPlants::WindRangeM());
 }
 
 void ASailingEnvironment::UpdateBlownLeaves(const FVector& CamPos, float SimDt, const FVector2D& AirMs)

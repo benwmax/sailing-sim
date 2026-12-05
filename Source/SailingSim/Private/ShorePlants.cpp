@@ -1,5 +1,6 @@
 #include "ShorePlants.h"
 #include "BenchRunner.h"
+#include "SailingSettings.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 
@@ -18,10 +19,25 @@ FString SailingPlants::WindTwinPath(const FString& MaterialName)
 	return FString();
 }
 
+float SailingPlants::WindRangeM()
+{
+	float Forced = -1.f;
+	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingPlantWindRange="), Forced) && Forced >= 0.f) return Forced;
+	switch (USailingSettings::Get()->Quality)
+	{
+	case ESailingQuality::Low: return 0.0f;
+	case ESailingQuality::Medium: return 80.0f;
+	case ESailingQuality::High: return 160.0f;
+	case ESailingQuality::Ultra: return 200.0f;
+	}
+	return 160.0f;
+}
+
 int32 SailingPlants::ApplyWind(UStaticMeshComponent* C)
 {
 	static SailingArgs::FCachedFlag StillArg(TEXT("SailingStillPlants"));
-	if (!C || StillArg.Get()) return 0;
+	const float Range = WindRangeM();
+	if (!C || StillArg.Get() || Range < 1.f) return 0;
 	int32 Swapped = 0;
 	for (int32 I = 0; I < C->GetNumMaterials(); ++I)
 	{
@@ -34,6 +50,6 @@ int32 SailingPlants::ApplyWind(UStaticMeshComponent* C)
 			++Swapped;
 		}
 	}
-	if (Swapped > 0) C->SetWorldPositionOffsetDisableDistance(int32(WpoDisableM * 100.f));
+	if (Swapped > 0) C->SetWorldPositionOffsetDisableDistance(int32(Range * 100.f));
 	return Swapped;
 }
