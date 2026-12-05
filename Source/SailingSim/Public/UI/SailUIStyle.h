@@ -70,7 +70,7 @@ namespace SailUI
 	 */
 	SAILINGSIM_API float FitFontSize(const FString& S, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth);
 	/** Font at FitFontSize (measured with Slate's font measure; Font as it is when Slate isn't up). */
-	SAILINGSIM_API FSlateFontInfo FitFont(const FSlateFontInfo& Font, const FString& S, float Width, int32 MaxLines, float MinSize);
+	SAILINGSIM_API FSlateFontInfo FitFont(const FSlateFontInfo& InFont, const FString& S, float Width, int32 MaxLines, float MinSize);
 
 	// Brushes: rounded panels, borders, focus rings.
 	const FSlateBrush* Rounded(const FLinearColor& Fill, float Radius, const FLinearColor& Outline = FLinearColor::Transparent, float OutlineWidth = 0.f);

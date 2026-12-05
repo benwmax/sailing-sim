@@ -240,6 +240,7 @@ namespace SailUI
 		S.ParseIntoArrayWS(Words);
 		if (Words.Num() == 0 || Width <= 0.f) return MaxSize;
 		MaxLines = FMath::Max(MaxLines, 1);
+		MinSize = FMath::Min(MinSize, MaxSize);
 		for (float Size = FMath::FloorToFloat(MaxSize); Size > MinSize; Size -= 1.f)
 		{
 			// Greedy wrap at the spaces, as Slate wraps: a word starts a new line when the line with it would overflow.
@@ -260,14 +261,14 @@ namespace SailUI
 		return MinSize;
 	}
 
-	FSlateFontInfo FitFont(const FSlateFontInfo& Font, const FString& S, float Width, int32 MaxLines, float MinSize)
+	FSlateFontInfo FitFont(const FSlateFontInfo& InFont, const FString& S, float Width, int32 MaxLines, float MinSize)
 	{
-		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return Font;
+		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return InFont;
 		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-		FSlateFontInfo Out = Font;
-		Out.Size = FitFontSize(S, Font.Size, MinSize, Width, MaxLines, [&Measure, &Font](const FString& Str, float Size)
+		FSlateFontInfo Out = InFont;
+		Out.Size = FitFontSize(S, InFont.Size, MinSize, Width, MaxLines, [&Measure, &InFont](const FString& Str, float Size)
 		{
-			FSlateFontInfo At = Font;
+			FSlateFontInfo At = InFont;
 			At.Size = Size;
 			return float(Measure->Measure(Str, At).X);
 		});

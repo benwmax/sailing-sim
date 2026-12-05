@@ -1,4 +1,5 @@
 #include "UI/SailFrontEnd.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "BenchRunner.h"
 #include "SailingSim.h"
 #include "UI/SailWidgets.h"
@@ -1246,11 +1247,12 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).WidthOverride(120.f).HeightOverride(50.f)[ SNew(SBoatIcon).Type(T) ] ]
-			// (Wrapped and centred: a long name at a large text size, or with the whole fleet in the strip, ran past its card.)
+			// (Shrunk to the card's width, never grown: a long name at 130% text, or with the whole fleet in the strip, ran past
+			// its card. One line, so every card's Loading/Locked line stays level.)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
 			[
-				SNew(STextBlock).Text(SailUI::Txt(B.Name, EType::Label)).Font(Font(EType::Label)).ColorAndOpacity(SailUI::OnSurface(Locked.IsEmpty() ? Fg : Muted))
-					.AutoWrapText(true).Justification(ETextJustify::Center)
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+				[ SailUI::Text(B.Name, EType::Label, Locked.IsEmpty() ? Fg : Muted) ]
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
