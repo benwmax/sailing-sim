@@ -4620,17 +4620,28 @@ FAR_REFL_CODE = """
 // of the traced specular is replaced by the sky light's own captured reflection (stable: no tracing, no denoiser), with the
 // same Fresnel (F0 = 0.08 Specular, as the engine's) along the same mirror direction (N is the shade's final facet, already
 // lifted above the horizon). FarRefl.z 0 (the default, and -SailingClassicFarReflection) leaves the water as it was.
-// Returns the mirror direction (the sky light sample's Direction); W the share moved, SpecOut the traced specular left,
-// FW the emitted reflection's weight (Fresnel x share).
+// Both sides use the engine's split-sum reflectance (EnvBRDFApprox: F0 A + F90 B, F90 = saturate(50 F0)), so the light moved
+// adds up to what was there: lowering Specular alone barely touches a grazing view (F90 stays 1 down to F0 0.02), and raw
+// Schlick at the facet overshoots on rough far water. The traced side keeps (1 - W) of the total: F0' solved from it
+// (below F0 0.02, F90 = 50 F0, so the total is F0 (A + 50 B)). Also scales the sun's own specular (the far glitter fades
+// with it). Returns the mirror direction (the sky light sample's Direction); W the share moved, SpecOut the Specular
+// left to the traced reflection, FW the sky reflection's weight.
 float3 p = P * 0.01;
 float3 V = normalize(Cam * 0.01 - p);
 float3 n = normalize(N);
 float d = length(p.xy - Cam.xy * 0.01);
-W = FarRefl.z > 0.0 ? FarRefl.z * smoothstep(FarRefl.x, max(FarRefl.y, FarRefl.x + 1.0), d) * (1.0 - Foam) : 0.0;
-SpecOut = Spec * (1.0 - W);
-float c = saturate(dot(n, V));
+W = FarRefl.z > 0.0 ? FarRefl.z * smoothstep(FarRefl.x, max(FarRefl.y, FarRefl.x + 1.0), d) * (1.0 - saturate(Foam)) : 0.0;
+float NoV = max(dot(n, V), 1e-3);
+float4 r4 = saturate(Rough) * float4(-1.0, -0.0275, -0.572, 0.022) + float4(1.0, 0.0425, 1.04, -0.04);
+float a004 = min(r4.x * r4.x, exp2(-9.28 * NoV)) * r4.x + r4.y;
+float2 AB = float2(-1.04, 1.04) * a004 + r4.zw;
 float F0 = 0.08 * Spec;
-FW = W * (F0 + (1.0 - F0) * pow(1.0 - c, 5.0));
+float total = F0 * AB.x + saturate(50.0 * F0) * AB.y;
+FW = W * total;
+float keep = (1.0 - W) * total;
+float knee = 0.02 * AB.x + AB.y;
+float F0k = keep >= knee ? (keep - AB.y) / max(AB.x, 1e-4) : keep / max(AB.x + 50.0 * AB.y, 1e-4);
+SpecOut = W > 0.0 ? saturate(F0k / 0.08) : Spec;
 float3 r = 2.0 * dot(n, V) * n - V;
 r.z = max(r.z, 0.02);
 return normalize(r);
@@ -4860,13 +4871,14 @@ def build_water_v4():
     # docs/far-reflection-fade/: far out, part of the traced specular moves to the sky light's stable reflection (FarRefl,
     # AWaterSurface::FarReflParams; z 0 = off).
     far_in = {"P": pos, "Cam": cam, "FarRefl": vector(mat, "FarRefl", (400, 1500, 0, 0), -600, 1900)}
-    far = custom(mat, FAR_REFL_CODE, list(far_in.keys()) + ["N", "Spec", "Foam"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1900,
+    far = custom(mat, FAR_REFL_CODE, list(far_in.keys()) + ["N", "Spec", "Foam", "Rough"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1900,
                  extra_outputs=[("W", F1), ("SpecOut", F1), ("FW", F1)])
     for name, n in far_in.items():
         connect(n, "RGBA" if name == "FarRefl" else "", far, name)
     connect(shade, "", far, "N")
     connect(shade, "Spec", far, "Spec")
     connect(shade, "Foam", far, "Foam")
+    connect(rough_mix, "", far, "Rough")
     sky_env = node(mat, unreal.MaterialExpressionSkyLightEnvMapSample, 0, 1900)
     connect(far, "", sky_env, "Direction")
     connect(rough_mix, "", sky_env, "Roughness")
