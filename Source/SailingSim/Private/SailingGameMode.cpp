@@ -990,6 +990,26 @@ void ASailingGameMode::ApplyQualitySettings()
 		IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Enable"))->Set(LumenHW, ECVF_SetByCode);
 		IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"))->Set(LumenHW, ECVF_SetByCode);
 	}
+	// Measuring (docs/far-grain-tests/): -SailingCVars="<name>=<value>;..." after everything above, each read back in the log
+	// (a refused or unknown name says so), for A/B stills of tier settings that have no switch of their own.
+	{
+		FString CVarArg;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingCVars="), CVarArg, false))
+		{
+			for (const TPair<FString, FString>& Pair : ParseMeasureCVars(CVarArg))
+			{
+				IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Pair.Key);
+				if (!Var)
+				{
+					SAIL_LOG(Warning, TEXT("Measure cvar %s: no such console variable"), *Pair.Key);
+					continue;
+				}
+				Var->Set(*Pair.Value, ECVF_SetByCode);
+				SAIL_LOG(Display, TEXT("Measure cvar %s: asked %s, live %s%s"), *Pair.Key, *Pair.Value, *Var->GetString(),
+					Var->TestFlags(ECVF_ReadOnly) ? TEXT(" (read-only: the renderer may only read it at startup)") : TEXT(""));
+			}
+		}
+	}
 	// The Water row: that tier's water (rings and the V4 material), whatever the Quality tier.
 	const ESailingQuality WaterTier = Row(S->WaterQuality) >= 0 ? ESailingQuality(Row(S->WaterQuality)) : Quality;
 	for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It)
@@ -1164,6 +1184,24 @@ void ASailingGameMode::UpdateWeather(float DeltaSeconds)
 	UpdateSeaMap(WaveParams.WindSpeedKnots, WaveParams.WindFromDegrees);
 	// Ripples and chop follow a puff within seconds, the longest lake waves over minutes (FWaveField::GrowthSeconds).
 	Waves.Update(DeltaSeconds);
+	// Ship wakes (docs/ship-wake/): the traffic's passing vessels, set here beside the waves' own update (the boats' physics
+	// reads both after the game mode's tick).
+	if (ShipWakesOn()) Waves.SetWakeSources(PendingWake.GetData(), PendingWake.Num());
+	else Waves.SetWakeSources(nullptr, 0);
+}
+
+namespace ShipWakeLocal
+{
+	// The release switch: 0 ships the sea without passing vessels' wakes (as before vessel water Build 3).
+	int32 GShipWakes = 1;
+	FAutoConsoleVariableRef CVarShipWakes(TEXT("sailing.ShipWakes"), GShipWakes,
+		TEXT("Ship wakes (1 on, 0 off): passing vessels' Kelvin wakes in the waves the boats float on and M_WaterV4 draws."));
+}
+
+bool ASailingGameMode::ShipWakesOn()
+{
+	static SailingArgs::FCachedFlag NoArg(TEXT("SailingNoShipWakes"));
+	return ShipWakeLocal::GShipWakes != 0 && !NoArg.Get();
 }
 
 void ASailingGameMode::UpdateSeaMap(double Knots, double FromDegrees)
