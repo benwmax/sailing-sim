@@ -264,6 +264,8 @@ public:
 	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
 	 *  (M_BowWave's Breaking 0) doesn't break. */
 	static bool BowWave3On();
+	/** Bow wave 4 (docs/bow-wave-4/): sailing.BowWave4 and not -SailingClassicBowWave4. */
+	static bool BowWave4On();
 	/** The bow crash kit's switch (docs/bow-crash/): sailing.BowCrash (default on, GBowCrash in BowCrashVisuals.cpp, the one
 	 *  line to turn it off for a release), off with -SailingClassicBowCrash. On, every hull has a contact strip: slams and
 	 *  slaps throw spray as wings along the flare, mark the wake grid (a ring and foam), jump the bow's curl, and every hull
@@ -521,6 +523,7 @@ private:
 		uint8 bCapsize = 0; // capsize water's: counted against its share of the pool, and a drop leaves a fleck of foam where it lands
 		uint8 bBowCrash = 0; // the bow crash kit's: counted against its share of the pool (kBowCrashPoolShare)
 		uint8 bTouch = 0; // water touches' (an animal's splash): counted against its share of the pool (docs/water-touches/)
+		uint8 bStrut = 0; // a foil strut's (docs/bow-wave-4/): counted against its share of the pool
 	};
 	TArray<FDroplet> Droplets;
 	TMap<TWeakObjectPtr<AActor>, FVector> LastBow;
@@ -547,6 +550,11 @@ private:
 	struct FWaterTouchStats { int32 Splashes = 0; int32 Kicks = 0; int32 Quads = 0; int32 Refused = 0; int32 Rings = 0; int32 Skipped = 0; int32 Crowded = 0; float Seconds = 0.f; };
 	FWaterTouchStats WaterTouchStats;
 	void UpdateWaterTouches(float DeltaSeconds);
+	// Bow wave 4 (docs/bow-wave-4/, BowWave4Visuals.cpp): a foiler's struts cutting the sea (the Moth flying): a white streak
+	// on the wake grid and their sheets and rooster tails from the spray pool (High and Ultra). -SailingDebugStrutSpray logs it.
+	struct FStrutStats { int32 Crossings = 0; int32 Kicks = 0; int32 Quads = 0; int32 Refused = 0; float Seconds = 0.f; };
+	FStrutStats StrutStats;
+	void UpdateStrutSpray(float DeltaSeconds);
 	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;

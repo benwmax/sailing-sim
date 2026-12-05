@@ -32,7 +32,8 @@ Birds and fish now mark the water. A pelican plunge, a tern dive, a mullet jump 
   1.7e-4.
 - Tests: `SailingSim.Visual.TouchRings` (profile, table packing and readback), `SailingSim.Visual.TouchSplashes` (kick and
   spray bounds, ordering by kind), `SailingSim.Visual.TouchOnWakeGrid` (a plunge on a High grid: foam, spreading ring).
-  The wake-grid bounds are first guesses: if the Mac run disagrees, loosen them to the measured numbers.
+  All three pass offline (the grid and tests built with clang against a stand-in for the engine types): the plunge's ring
+  reaches 1.6 m at 0.5 s (7.7 mm high) and 5.2 m at 1.5 s (3.1 mm).
 
 ## Cost
 

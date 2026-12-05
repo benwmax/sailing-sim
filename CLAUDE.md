@@ -768,6 +768,10 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   the banks draw only the wet band, the edge's beads and stranded lace (a sheet drawn on the ground read as a kerb). Low and `M_Terrain` keep the old shore; `-SailingClassicShore`, `-SailingDebugShore` (logs the clock).
 - Sun glow (`docs/sun-glow/`): M_WaterV4's emissive carries low sun through the crests (`SUN_GLOW_CODE`: forward lobe x the
   body's albedo after 1 m of its extinction x crest over `SunGlow.y` Hs); `-SailingClassicSunGlow`, `-SailingSunGlow=<f>`.
+- Bow wave 4 (`docs/bow-wave-4/`): each hull's own wake-grid limits by waterline (`FWakeGrid::LimitsFor`: the old 2.3 m / 0.6 m /
+  Fr 0.30 up to 30 m, the frigate's 3.1 / 0.95 / 0.14), white water between a multihull's hulls (`TunnelFor`), foil-strut spray
+  (`BowWave4Visuals.cpp`, `BowWave4.h`) and the bow wave's peeling sheet (`PeelSection` in `UpdateBowWave`); `sailing.BowWave4`,
+  `-SailingClassicBowWave4`, `-SailingDebugStrutSpray`.
 - Wake blend (`docs/wake-blend/`): the wake grid's last three finished steps live in a ring of textures (`WakeGridMaps`);
   `FWakeBlendClock` (WakeGrid.h) runs a render clock about a step behind the newest and M_WaterV4 blends two steps
   (`WakeGridPrev`/`WakeGrid`, own rects, `WakeBlend`); `-SailingClassicWakeBlend`, `SailingSim.Visual.WakeBlendClock`.
