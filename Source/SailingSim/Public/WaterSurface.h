@@ -23,6 +23,8 @@ class UTexture2D;
 class UTextureRenderTarget2D;
 class FSailingWaveFFTState;
 struct FGpuDetailCheck;
+class FSailingWakeState;
+struct FGpuWakeReadback;
 namespace Sailing { class FWaveField; class FWindField; }
 
 /**
@@ -325,6 +327,8 @@ private:
 	void UpdateFarCaps(float DeltaSeconds);
 	/** Steps the wake grid with every hull in range and uploads it. */
 	void UpdateWakeGrid(float DeltaSeconds);
+	/** Every hull in the wake grid's reach (shapes copied for a worker), after fitting the grid's cell to the player's boat. */
+	void GatherWakeHulls(TSharedPtr<TArray<Sailing::FHullShape>, ESPMode::ThreadSafe>& Shapes, TArray<FWakeGrid::FHull>& Hulls);
 	/** Medium and High: the player's hull plan for M_WaterV4, which drops the water inside it (no sea in the cockpit). */
 	void UpdateHullClip();
 	/** Makes the water material instance for the tier and binds every map to it. */
@@ -519,6 +523,23 @@ private:
 	TSharedPtr<FGpuDetailCheck, ESPMode::ThreadSafe> GpuCheck;
 	double GpuCheckNext = 0.0;
 	void UpdateGpuDetailCheck(double T, double Scale);
+
+	/** docs/gpu-water/ part 2: the wake grid on the GPU (with the short waves, unless -SailingCpuWake): stepped at the
+	 *  frame's own time into GpuWakeMap, bound as both WakeGrid and WakeGridPrev (no blend). The CPU grid (Wake) keeps the
+	 *  place and makes the hull stamp; its surface is read back a few frames late for the bow curl and the foam grid. */
+	bool bGpuWake = false;
+	bool bGpuWakeReset = true;
+	int32 GpuWakeN = 0;
+	float GpuWakeCell = 0.f;
+	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> GpuWakeMap;
+	TSharedPtr<FSailingWakeState, ESPMode::ThreadSafe> GpuWakeState;
+	TSharedPtr<FGpuWakeReadback, ESPMode::ThreadSafe> GpuWakeRead;
+	bool GpuWakeWanted() const;
+	/** Turns the GPU wake on or off (to GpuWakeWanted), rebinding the water's wake maps. */
+	void SwitchGpuWake();
+	void UpdateGpuWake(float DeltaSeconds);
+	/** Takes a finished readback for DrawnWakeHeightAt and the foam grid; asks for the next. */
+	void PollGpuWakeReadback();
 	FWakeGrid Wake;  // stepped on a worker: touched by the game thread only while no step is pending
 	struct FWakeFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; int32 N = 0; float Cell = 0.f; int64 Steps = 0; };
 	TFuture<FWakeFrame> PendingWake;

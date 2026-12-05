@@ -36,6 +36,19 @@ namespace SailingHlsl
 	inline float sin(float V) { return std::sin(V); }
 	inline float cos(float V) { return std::cos(V); }
 	inline float sqrt(float V) { return std::sqrt(V); }
+	inline float exp(float V) { return std::exp(V); }
+	inline float abs(float V) { return std::fabs(V); }
+	inline float lerp(float A, float B, float T) { return A + (B - A) * T; }
+	inline float smoothstep(float A, float B, float X)
+	{
+		const float T = saturate((X - A) / (B - A));
+		return T * T * (3.f - 2.f * T);
+	}
+	// min, max and clamp take mixed operands as HLSL's literals do (an unsuffixed literal takes the other side's type there;
+	// here the pair is computed in the wider type and narrowed where it is stored).
+	template <typename A, typename B> inline auto min(A X, B Y) -> decltype(X + Y) { return X < Y ? X : Y; }
+	template <typename A, typename B> inline auto max(A X, B Y) -> decltype(X + Y) { return X > Y ? X : Y; }
+	template <typename A, typename B, typename C> inline auto clamp(A X, B Lo, C Hi) -> decltype(X + Lo + Hi) { return X < Lo ? Lo : (X > Hi ? Hi : X); }
 	inline uint reversebits(uint V)
 	{
 		uint R = 0;

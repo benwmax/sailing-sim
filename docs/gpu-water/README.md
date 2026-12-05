@@ -1,12 +1,16 @@
-# GPU water, part 1: the short waves on the GPU (Jan 15 update)
+# GPU water: the short waves and the wake on the GPU (Jan 15 update)
 
 Bean's Dec 4 decision moved GPU water to the Jan 15 update. This is the first of its pull requests. It moves the
 short-wave FFT (`FWaveDetail`'s four cascades) from the CPU workers to compute shaders that run every frame, so the
 short waves are made at the frame's own time: no 30 Hz steps, no blend between two steps, no half-float pack and no
 texture upload.
 
-It is **off by default**. `-SailingGpuWater` (or the console variable `sailing.GpuWater 1`) turns it on;
-`-SailingGpuWater=0` keeps the CPU path. Nothing else changes when it is off.
+Part 2 does the same for the wake grid (`FWakeGrid`'s solver): stepped on the GPU at each frame's own time, so the water
+draws this frame's wake with no 30 Hz steps, no blend of two and no upload.
+
+It is **off by default**. `-SailingGpuWater` (or the console variable `sailing.GpuWater 1`) turns both on;
+`-SailingGpuWater=0` keeps the CPU path. `-SailingCpuWake` keeps the CPU wake with the GPU short waves (to compare the two
+halves). Nothing else changes when it is off.
 
 ## What runs where
 
@@ -65,7 +69,41 @@ the largest difference from the CPU's evaluation at the same time. That is the o
    difference under 1e-3 m, and stills beside the CPU path (should look the same, minus the step blend).
 4. The water gate with and without `-SailingGpuWater`: GPU ms (water slice) and CPU (`water_cpu_ms` should fall).
 
-## Risks
+## Part 2: the wake grid
+
+| Step | Before (CPU worker, 30 Hz) | With `-SailingGpuWater` (every frame) |
+|---|---|---|
+| Hull draft, stir, mid-stir per cell | `StepOnce`'s first loop | CPU, same code (`FWakeGrid::StampCell`), only inside the hulls' reach box; sent as a list of cells (`GpuStamp`) |
+| Near stir, Froude per cell | same loop | GPU from a list of hulls (`GpuHullTerms`, `SW_WakeNear`) |
+| Pressure, forward FFT, exact mode step, inverse FFTs | worker FFTs | `PressureCS`, `FftCS` (shared with part 1), `ModeCS`, `FftCS` x2 |
+| Fold, height, velocity, foam, slick | worker loops | `UpdateCS`, `SlickCS` (writes the water's `WakeGrid` map on the frame's last step) |
+| Grid follows the boat, kicks | `Follow`, `ApplyKicks` | `FollowCorner` on the CPU, `ShiftCS`, `KickCS` |
+| Upload, three-texture ring, blend clock | yes | none: one render target bound as `WakeGrid` and `WakeGridPrev`, `WakeBlend` 1 |
+| Bow curl heights, foam grid's wake channel | the uploaded frame | read back from the GPU (one copy in flight, a few frames late) |
+
+A frame's time is cut into steps of at most 1/30 s (capped at four, as before). The modes are solved exactly over any step
+(`WakeExactSteps`), and stepping at jittery 45-75 fps gives the same wake as 30 Hz within 0.7% RMS (`WakeFrameTime`).
+
+Files: `Shaders/Private/SailingWakeCommon.ush` (the arithmetic, shared with `GpuWakeReference.cpp`),
+`Shaders/Private/SailingWake.usf`, `Source/SailingShaders/{Public,Private}/SailingWake.*`, `AWaterSurface::UpdateGpuWake`,
+`SwitchGpuWake`, `PollGpuWakeReadback`, `GatherWakeHulls` (the old hull loop, now shared).
+
+Wake checks (standalone and `SailingSim.Visual.GpuWater.Wake*`):
+
+| Check | Holds | Cloud result |
+|---|---|---|
+| WakeExactSteps | one 4/30 s step = two = four | 1.5e-5 of the height |
+| WakeKelvin | a hull-sized patch at 1.5 m/s leaves its highest waves 15-24 deg off the track | 18.3 deg (Kelvin 19.5) |
+| WakeFrameTime | frame-time steps vs 30 Hz | 0.7% RMS height, 0.6% foam |
+| GpuWake.MatchesWakeGrid (Unreal) | the GPU's arithmetic vs `FWakeGrid` itself, J/22 at 6 kn heeled, a kick, a grid move, 30 Hz and frame times | heights 0.4e-3 to 0.9e-3 of the largest, fold 9e-5, slick 7e-7, foam identical (run in the cloud against FWakeGrid compiled with a stand-in for Unreal's containers) |
+
+Part 2 checks on the Mac and PC, beside part 1's: wake stills with and without `-SailingGpuWater` (J/22 at 6 kn from the
+chase view and from above: same wake, no judder), the frigate (long grid) and a capsize (kicks), `-SailingCpuWake` for a
+mixed run, and the water gate's `water_cpu_ms` (the wake worker should be gone). Risks: the readback copies the whole
+state (1 MB on High, 4 MB on Ultra) each time one arrives; the stamp now runs on the game thread's workers (inside the
+hulls' box only).
+
+## Risks (part 1)
 
 - Mip generation on a UAV render target can differ per RHI; `MipCS` writes each level itself, so `bAutoGenerateMips`
   is only there to allocate the chain.
@@ -74,6 +112,5 @@ the largest difference from the CPU's evaluation at the same time. That is the o
 
 ## Next parts
 
-2. The wake solver on the GPU (hull stamps, spectral step), with readback for the bow curl and the foam grid.
 3. Hull flow and bubbles (V5).
 4. GPU spray (V6), with its Niagara asset made on the Mac by script.

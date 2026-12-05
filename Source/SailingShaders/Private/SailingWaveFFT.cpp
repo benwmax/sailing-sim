@@ -1,4 +1,5 @@
 #include "SailingWaveFFT.h"
+#include "SailingWaveFFTPasses.h"
 #include "GlobalShader.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
@@ -196,17 +197,22 @@ namespace SailingWaveFFT
 			P->Work = GraphBuilder.CreateUAV(Work);
 			FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingWaveSpectrum N=%d", N), TShaderMapRef<FSpectrumCS>(ShaderMap), P, Groups8(N));
 		}
+		AddFft2(GraphBuilder, ShaderMap, Work, N, 4, 1.f);   // FWaveDetail's transform: inverse sense, no normalization
+		return Work;
+	}
+
+	void AddFft2(FRDGBuilder& GraphBuilder, FGlobalShaderMap* ShaderMap, FRDGBufferRef Lines, int32 N, int32 Fields, float Sign)
+	{
 		for (uint32 Columns = 0; Columns < 2; ++Columns)
 		{
 			FFftCS::FParameters* P = GraphBuilder.AllocParameters<FFftCS::FParameters>();
 			P->N = uint32(N);
 			P->Log2N = Log2(N);
-			P->Sign = 1.f;   // FWaveDetail's transform: inverse sense, no normalization
+			P->Sign = Sign;
 			P->bColumns = Columns;
-			P->Lines = GraphBuilder.CreateUAV(Work);
-			FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingWaveFFT %s", Columns ? TEXT("columns") : TEXT("rows")), TShaderMapRef<FFftCS>(ShaderMap), P, FIntVector(N, 4, 1));
+			P->Lines = GraphBuilder.CreateUAV(Lines);
+			FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingFFT %s", Columns ? TEXT("columns") : TEXT("rows")), TShaderMapRef<FFftCS>(ShaderMap), P, FIntVector(N, Fields, 1));
 		}
-		return Work;
 	}
 }
 

@@ -35,6 +35,15 @@ namespace Sailing
 		SAILINGPHYSICS_API FGpuWaveCheck Mips();
 		/** The transform's forward sense then its inverse over N^2 gives the input back (1e-5): the wake solver's (PR 2). */
 		SAILINGPHYSICS_API FGpuWaveCheck RoundTrip();
+		/** Part 2, the wake solver (FGpuWakeReference): a free surface stepped once over 4/30 s, twice over 2/30 s and four
+		 *  times over 1/30 s comes out the same (the modes are solved exactly over any step), within 1e-4 of its height. */
+		SAILINGPHYSICS_API FGpuWaveCheck WakeExactSteps();
+		/** A hull-sized pressure patch driven straight at 1.5 m/s (length Froude number 0.35) leaves a Kelvin wake: its
+		 *  highest waves lie 15 to 24 degrees off the track (19.5 in theory), measured 4 to 14 m astern. */
+		SAILINGPHYSICS_API FGpuWaveCheck WakeKelvin();
+		/** Stepping at the frames' own times (a jittery 45-75 fps) instead of a fixed 30 Hz gives the same wake: RMS height
+		 *  difference within 10% of the wake's RMS, foam within 15% in total. */
+		SAILINGPHYSICS_API FGpuWaveCheck WakeFrameTime();
 		/** All of the above, in order. */
 		SAILINGPHYSICS_API std::vector<FGpuWaveCheck> RunAll();
 	}

@@ -1,5 +1,6 @@
 #include "GpuWaveChecks.h"
 #include "GpuWaveReference.h"
+#include "GpuWakeReference.h"
 #include "PortableRandom.h"
 #include "WaveDetail.h"
 #include <algorithm>
@@ -246,8 +247,174 @@ namespace Sailing
 		return R;
 	}
 
+	namespace
+	{
+		/** A hull-like pressure patch for the wake checks: an elliptic draft (half length A, half beam B, 0.25 m deep at its
+		 *  middle) at (X, Y) m from the grid's corner, heading north, stirring at Speed (FWakeGrid's rules: full from 2.5 m/s,
+		 *  mid-stir fading from 20% to 65% of the half beam). */
+		FGpuWakeReference::FStamp PatchStamp(const FGpuWakeReference& W, double X, double Y, double Speed, std::vector<FGpuWakeReference::FHullNear>& OutNear)
+		{
+			const double A = 1.2, B = 0.45, Deep = 0.25;
+			const size_t NN = size_t(W.N) * size_t(W.N);
+			FGpuWakeReference::FStamp S;
+			S.Depth.assign(NN, 0.f);
+			S.Stir.assign(NN, 0.f);
+			S.StirMid.assign(NN, 0.f);
+			const float St = float(std::min(std::fabs(Speed) / 2.5, 1.0));
+			for (int R = 0; R < W.N; ++R)
+			{
+				for (int C = 0; C < W.N; ++C)
+				{
+					const double Px = (R + 0.5) * W.Cell - X, Py = (C + 0.5) * W.Cell - Y;
+					const double E = 1.0 - (Px * Px) / (A * A) - (Py * Py) / (B * B);
+					if (E <= 0.0) continue;
+					const size_t I = size_t(R) * W.N + C;
+					S.Depth[I] = float(Deep * E);
+					if (S.Depth[I] > 0.02f)
+					{
+						S.Stir[I] = St;
+						const double Side = std::min(std::fabs(Py) / B, 1.0);
+						const double T = std::min(std::max((Side - 0.2) / 0.45, 0.0), 1.0);
+						S.StirMid[I] = float(St * (1.0 - T * T * (3.0 - 2.0 * T)));
+					}
+				}
+			}
+			FGpuWakeReference::FHullNear Hn;
+			Hn.X = float(X);
+			Hn.Y = float(Y);
+			Hn.ReachSq = float((2.0 * A + 2.0) * (2.0 * A + 2.0));
+			Hn.NearStir = St;
+			Hn.Froude = float(std::fabs(Speed) / std::sqrt(9.81 * 2.0 * A));
+			OutNear.assign(1, Hn);
+			return S;
+		}
+
+		/** Runs the patch north at Speed from X0 for Seconds, each step of the list in turn (cycled), the patch placed at each
+		 *  step's middle time. */
+		void RunPatch(FGpuWakeReference& W, double X0, double Y0, double Speed, double Seconds, const std::vector<float>& Steps)
+		{
+			double T = 0.0;
+			size_t K = 0;
+			std::vector<FGpuWakeReference::FHullNear> Near;
+			while (T < Seconds - 1e-9)
+			{
+				const float Dt = float(std::min(double(Steps[K++ % Steps.size()]), Seconds - T));
+				const FGpuWakeReference::FStamp S = PatchStamp(W, X0 + Speed * (T + 0.5 * Dt), Y0, Speed, Near);
+				W.Step(Dt, S, Near);
+				T += Dt;
+			}
+		}
+	}
+
+	FGpuWaveCheck GpuWaveChecks::WakeExactSteps()
+	{
+		FGpuWaveCheck Out;
+		Out.Name = "WakeExactSteps";
+		const int N = 64;
+		const float Cell = 0.25f;
+		auto Run = [&](int Count)
+		{
+			FGpuWakeReference W;
+			W.Init(N, Cell);
+			for (int R = 0; R < N; ++R)
+			{
+				for (int C = 0; C < N; ++C)
+				{
+					const double Dx = (R + 0.5 - 0.5 * N) * Cell, Dy = (C + 0.5 - 0.5 * N) * Cell;
+					W.H[size_t(R) * N + C] = float(0.1 * std::exp(-(Dx * Dx + Dy * Dy) / 1.0));
+				}
+			}
+			FGpuWakeReference::FStamp Flat;
+			Flat.Depth.assign(size_t(N) * N, 0.f);
+			Flat.Stir = Flat.Depth;
+			Flat.StirMid = Flat.Depth;
+			for (int I = 0; I < Count; ++I) W.Step(float(4.0 / 30.0 / Count), Flat, {});
+			return W.H;
+		};
+		const std::vector<float> One = Run(1), Two = Run(2), Four = Run(4);
+		double Ref = 0.0, D2 = 0.0, D4 = 0.0;
+		for (int R = 16; R < N - 16; ++R)
+		{
+			for (int C = 16; C < N - 16; ++C)
+			{
+				const size_t I = size_t(R) * N + C;
+				Ref = std::max(Ref, double(std::fabs(One[I])));
+				D2 = std::max(D2, double(std::fabs(Two[I] - One[I])));
+				D4 = std::max(D4, double(std::fabs(Four[I] - One[I])));
+			}
+		}
+		const double Rel = std::max(D2, D4) / std::max(Ref, 1e-12);
+		Out.bPass = Ref > 0.01 && Rel < 1e-4;
+		Out.Lines.push_back(Format("a 0.1 m bump after 4/30 s: one step vs two %.2e, vs four %.2e of its height %.4f m", D2 / Ref, D4 / Ref, Ref));
+		return Out;
+	}
+
+	FGpuWaveCheck GpuWaveChecks::WakeKelvin()
+	{
+		FGpuWaveCheck Out;
+		Out.Name = "WakeKelvin";
+		const int N = 256;
+		const float Cell = 0.25f;
+		const double Speed = 1.5, Seconds = 22.0, X0 = 10.0, Y0 = 0.5 * N * Cell;
+		FGpuWakeReference W;
+		W.Init(N, Cell);
+		RunPatch(W, X0, Y0, Speed, Seconds, { float(1.0 / 15.0) });
+		const double Bow = X0 + Speed * Seconds;
+		std::vector<double> Angles;
+		for (double Astern = 4.0; Astern <= 14.0 + 1e-9; Astern += 0.5)
+		{
+			const int R = int((Bow - Astern) / Cell);
+			for (int Side = -1; Side <= 1; Side += 2)
+			{
+				double Best = 0.0, BestY = 0.0;
+				for (int K = 2; K < int(0.45 * N); ++K)
+				{
+					const int C = int(Y0 / Cell) + Side * K;
+					if (C < 0 || C >= N) break;
+					const double A = std::fabs(W.H[size_t(R) * N + C]);
+					if (A > Best) { Best = A; BestY = (K + 0.5) * Cell; }
+				}
+				Angles.push_back(std::atan2(BestY, Astern) * 180.0 / 3.14159265358979);
+			}
+		}
+		std::sort(Angles.begin(), Angles.end());
+		const double Median = Angles[Angles.size() / 2];
+		Out.bPass = Median > 15.0 && Median < 24.0;
+		Out.Lines.push_back(Format("highest waves %.1f deg off the track (median of %.0f rows, quartiles %.1f to %.1f); Kelvin 19.5",
+			Median, double(Angles.size()), Angles[Angles.size() / 4], Angles[3 * Angles.size() / 4]));
+		return Out;
+	}
+
+	FGpuWaveCheck GpuWaveChecks::WakeFrameTime()
+	{
+		FGpuWaveCheck Out;
+		Out.Name = "WakeFrameTime";
+		const int N = 128;
+		const float Cell = 0.25f;
+		const double Speed = 1.8, Seconds = 8.0, X0 = 6.0, Y0 = 0.5 * N * Cell;
+		FGpuWakeReference Fixed, Frames;
+		Fixed.Init(N, Cell);
+		Frames.Init(N, Cell);
+		RunPatch(Fixed, X0, Y0, Speed, Seconds, { float(1.0 / 30.0) });
+		RunPatch(Frames, X0, Y0, Speed, Seconds, { float(1.0 / 60.0), float(1.0 / 45.0), float(1.0 / 75.0), float(1.0 / 52.0), float(1.0 / 48.0) });
+		double Sq = 0.0, DiffSq = 0.0, FoamA = 0.0, FoamB = 0.0;
+		for (size_t I = 0; I < Fixed.H.size(); ++I)
+		{
+			Sq += double(Fixed.H[I]) * Fixed.H[I];
+			DiffSq += double(Frames.H[I] - Fixed.H[I]) * (Frames.H[I] - Fixed.H[I]);
+			FoamA += Fixed.Foam[I];
+			FoamB += Frames.Foam[I];
+		}
+		const double Rel = std::sqrt(DiffSq / std::max(Sq, 1e-20));
+		const double FoamRel = std::fabs(FoamB - FoamA) / std::max(FoamA, 1e-9);
+		Out.bPass = Sq > 0.0 && Rel < 0.1 && FoamRel < 0.15;
+		Out.Lines.push_back(Format("heights: RMS difference %.3f of the wake's RMS %.4f m; foam total %.1f vs %.1f at 30 Hz (%.3f)",
+			Rel, std::sqrt(Sq / double(Fixed.H.size())), FoamB, FoamA, FoamRel));
+		return Out;
+	}
+
 	std::vector<FGpuWaveCheck> GpuWaveChecks::RunAll()
 	{
-		return { MatchesCpu(), LongClock(), CapJacobian(), FoldTable(), Mips(), RoundTrip() };
+		return { MatchesCpu(), LongClock(), CapJacobian(), FoldTable(), Mips(), RoundTrip(), WakeExactSteps(), WakeKelvin(), WakeFrameTime() };
 	}
 }
