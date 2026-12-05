@@ -680,6 +680,9 @@ void ASailingGameMode::EndPreview(bool bKeep)
 FString ASailingGameMode::GetWeatherDisplayName() const
 {
 	if (bOceanGale && !bScene && Weather.GetPreset() == EWeatherPreset::Mistral) return USailSessionSubsystem::SkyName(ESailSky::Gale);
+	// docs/hurricane/: "Hurricane, outer bands", "Hurricane, rain band", "... eyewall", "... eye".
+	if (Weather.GetPreset() == EWeatherPreset::Hurricane && HurricaneZone != Sailing::EHurricaneZone::Outside)
+		return FString::Printf(TEXT("Hurricane, %hs"), Sailing::FHurricane::ZoneName(HurricaneZone));
 	return FString(UTF8_TO_TCHAR(WeatherPresetName(Weather.GetPreset())));
 }
 
@@ -782,6 +785,22 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 	{
 		if (!FMath::IsNaN(WindFromOverride)) Weather.SetPrevailingFrom(WindFromOverride);
 		Weather.CueClearing(1.0e18);   // never (FWeatherSystem's own "never")
+	}
+	// docs/hurricane/: the storm is put so the start has the chosen wind (the session's or -SailingWind=, else Force 9) from
+	// the chosen direction (else the east-southeast): its outer bands, the centre about 120 km off in the Gulf. Set piece:
+	// -SailingHurricaneEye=<minutes> puts the start on the storm's track with the eye reaching her then (time-compressed).
+	if (!RealDay && EWeatherPreset(Settings->WeatherPreset) == EWeatherPreset::Hurricane)
+	{
+		double EyeMinutes = 0.0;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingHurricaneEye="), EyeMinutes);
+		HurricaneSeaCapM = Sailing::FHurricane::kSeaCapM;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingHurricaneSeaCap="), HurricaneSeaCapM);
+		Weather.SetHurricaneStart(WindOverrideKnots > 0.f ? double(WindOverrideKnots) : FWeatherSystem::kHurricaneStartKnots,
+			FMath::IsNaN(WindFromOverride) ? FWeatherSystem::kHurricaneFromDeg : double(WindFromOverride), FMath::Max(EyeMinutes, 0.0));
+		const Sailing::FHurricane& H = Weather.GetHurricane();
+		SAIL_LOG(Display, TEXT("Hurricane: %.0f kn at %.0f km, centre moving %03.0f at %.1f m/s (x%.1f), Rmax %.0f km"),
+			H.VmaxKnots, FMath::Sqrt(FMath::Square(H.X0 - (bStart ? Start.X : 0.0)) + FMath::Square(H.Y0 - (bStart ? Start.Y : 0.0))) / 1000.0,
+			H.TrackDeg, H.TrackMs, H.TimeScale, H.RmaxM / 1000.0);
 	}
 
 	// The clock: today's date (or -SailingDate=YYYY-MM-DD) at the start time, in this machine's time zone (Texas).
@@ -1081,11 +1100,23 @@ void ASailingGameMode::UpdateWeather(float DeltaSeconds)
 			BoatPos = Boat->GetBoatModel().OriginPosition();
 		}
 	}
+	// docs/hurricane/: the storm on the sim clock (its T0 was weather time), and everything single-valued (the wind and its
+	// gusts, the rain, the gloom, the visibility, the sea) the boat's: the wind field reads the storm at every other point.
+	// The session's wind and direction placed the storm (ApplyWeatherSettings); they are not laid over it here. Easy mode's
+	// gentler gusts still apply. -SailingHurricaneSeaCap=<m> moves the sea's cap (FHurricane::kSeaCapM; 0 = none).
+	HurricaneZone = Sailing::EHurricaneZone::Outside;
+	if (WeatherState.Hurricane.bActive)
+	{
+		WeatherState.Hurricane.T0 += WeatherStartTime;
+		WeatherState.LocalizeHurricane(BoatPos.X, BoatPos.Y, Now, HurricaneSeaCapM);
+		if (bEasy) WeatherState.Wind.GustIntensity *= Sailing::FEasyAssists().WindVariabilityScale;
+		HurricaneZone = WeatherState.Hurricane.ZoneAt(BoatPos.X, BoatPos.Y, Now);
+	}
 	// W1: the wind's patterns drift around the boat; a change of direction turns them about her, not the map origin.
 	FWeatherSystem::ApplyToWind(WeatherState, Wind, Now, BoatPos.X, BoatPos.Y);
 	// W5b: a storm rains where its core (or the radar's rain) is: the rain and the visibility are the boat's (the water,
 	// the deck, the sound and the haze follow them).
-	if (WeatherState.bStormRain)
+	if (WeatherState.bStormRain && !WeatherState.Hurricane.bActive)   // (the hurricane's are LocalizeHurricane's, above)
 	{
 		WeatherState.Rain = WeatherState.RainAt(BoatPos.X, BoatPos.Y, Now);
 		// W8: and the storm's gloom is the boat's too (sunshine ahead of the front until the shelf is close).

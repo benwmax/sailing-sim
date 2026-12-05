@@ -510,8 +510,12 @@ namespace Sailing
 			Shift += PuffShift;
 		}
 		if (Shelter) Factor *= Shelter->FactorAt(X, Y);
+		// docs/hurricane/: the storm's own direction and strength here (its speed relative to the field's mean, the boat's).
+		Vec3 Down = DownwindDir;
+		double StormSpeed;
+		if (HurricaneMean(X, Y, T, StormSpeed, Down)) Factor *= StormSpeed / std::max(MeanSpeed10, 0.5);
 		// Downwind direction turned by the shift; it comes from the opposite way.
-		OutFromRadians = WrapAngle(std::atan2(DownwindDir.Y, DownwindDir.X) + Shift + kPi);
+		OutFromRadians = WrapAngle(std::atan2(Down.Y, Down.X) + Shift + kPi);
 		OutFactor = Factor;
 	}
 
@@ -559,9 +563,14 @@ namespace Sailing
 			Gust = std::max(0.2, Gust + Sigma * DU);
 			Shift += PuffShift + std::atan(Sigma * DV / Gust);
 		}
-		const double Speed = MeanSpeedAtHeight(WorldPos.Z) * Gust;
+		double Speed = MeanSpeedAtHeight(WorldPos.Z) * Gust;
+		// docs/hurricane/: in a hurricane the mean wind is the storm's at this point (its profile, bands and track), on the
+		// same height profile; the gusts, puffs and shifts ride on it.
+		Vec3 Down = DownwindDir;
+		double StormSpeed;
+		if (HurricaneMean(WorldPos.X, WorldPos.Y, TimeSeconds, StormSpeed, Down)) Speed = StormSpeed * Profile(WorldPos.Z) / ProfileNorm * Gust;
 		const double C = std::cos(Shift), S = std::sin(Shift);
-		const Vec3 Dir(DownwindDir.X * C - DownwindDir.Y * S, DownwindDir.X * S + DownwindDir.Y * C, 0.0);
+		const Vec3 Dir(Down.X * C - Down.Y * S, Down.X * S + Down.Y * C, 0.0);
 		Vec3 Wind = Dir * Speed;
 		if (Shelter)
 		{
@@ -606,9 +615,21 @@ namespace Sailing
 		return VelocityAt(Vec3(X, Y, 10.0), TimeSeconds).LengthXY() / 8.0;
 	}
 
+	bool FWindField::HurricaneMean(double X, double Y, double T, double& OutSpeed, Vec3& OutDir) const
+	{
+		if (!Hurricane.bActive) return false;
+		double Vx, Vy;
+		Hurricane.WindAt(X, Y, T, Vx, Vy);
+		OutSpeed = std::sqrt(Vx * Vx + Vy * Vy);
+		if (OutSpeed > 1e-3) OutDir = Vec3(Vx / OutSpeed, Vy / OutSpeed, 0.0);
+		return true;
+	}
+
 	double FWindField::MeanSurfaceRoughnessAt(double X, double Y, double TimeSeconds) const
 	{
 		double Speed = MeanSpeed10;
+		Vec3 StormDir;
+		if (double StormSpeed; HurricaneMean(X, Y, TimeSeconds, StormSpeed, StormDir)) Speed = StormSpeed;
 		if (const double W = Front.Behind(X, Y, TimeSeconds); W > 0.0)
 		{
 			const double From = Front.OutflowFromDegrees * kDegToRad;

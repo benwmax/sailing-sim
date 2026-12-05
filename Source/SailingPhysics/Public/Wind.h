@@ -3,6 +3,7 @@
 #include "SailingPhysicsApi.h"
 #include "SailingMath.h"
 #include "Storm.h"
+#include "Hurricane.h"
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -162,6 +163,13 @@ namespace Sailing
 		void SetParamsAt(const FWindParams& InParams, double T, double AnchorX = 0.0, double AnchorY = 0.0);
 
 		void SetFront(const FGustFront& InFront) { Front = InFront; }
+		/**
+		 * docs/hurricane/: a hurricane's wind field (FHurricane): where it is active, the mean wind at each point is the
+		 * storm's (speed and direction from its centre, bands, track), and the layers (puffs, turbulence, shifts) ride on it.
+		 * The weather keeps Params at the storm's wind at the boat, so the patterns drift with her air.
+		 */
+		void SetHurricane(const FHurricane& InHurricane) { Hurricane = InHurricane; }
+		const FHurricane& GetHurricane() const { return Hurricane; }
 		/** Lee of land and trees (optional): slows and roughens the wind near the shore. */
 		void SetShelter(const class FShelterMap* InShelter) { Shelter = InShelter; }
 		const FGustFront& GetFront() const { return Front; }
@@ -238,6 +246,9 @@ namespace Sailing
 		double CellKA[kCellWaves] = {}, CellKC[kCellWaves] = {}, CellOmega[kCellWaves] = {}, CellPhase[kCellWaves] = {};
 		FDriftFrame Puffs, Air;   // puffs drift at the wind aloft; fine turbulence and shifts at the mean wind
 		FGustFront Front;
+		FHurricane Hurricane;
 		const class FShelterMap* Shelter = nullptr;
+		/** docs/hurricane/: the storm's mean 10 m wind here (m/s) and its downwind unit vector; false without a storm. */
+		bool HurricaneMean(double X, double Y, double T, double& OutSpeed, Vec3& OutDir) const;
 	};
 }
