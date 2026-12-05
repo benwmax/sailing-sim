@@ -121,6 +121,12 @@ namespace Sailing
 
 		/** Land fraction (0 water .. 1 land) at a map point, optional: cumulus build over the land on a summer day. */
 		std::function<double(double X, double Y)> LandFraction;
+		/**
+		 * docs/hurricane/: optional, the low deck's structure at a world point (0..1: FHurricane::DeckPresence, its eyewall,
+		 * spiral bands, overcast and clear eye). Set, the stratus layer's presence is mostly it (not a coverage solved over the
+		 * map), so the bands and the eye show in the sky. Read on a quarter-resolution grid (the bands are kilometres wide).
+		 */
+		std::function<double(double X, double Y)> DeckPresence;
 
 		/** Paints the map around a world point at weather time T. The map lies in the clouds' drifting frame: OriginX/Y
 		 *  are field coordinates, and world = field + Drift * T. */

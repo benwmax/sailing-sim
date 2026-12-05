@@ -52,6 +52,13 @@ const TArray<FSailPreset>& USailSessionSubsystem::Presets()
 		// off the land shuts the ocean mask and the big sea never comes: docs/gulf-swell/).
 		Add(TEXT("OceanGale"), TEXT("Ocean gale"), TEXT("35 kn SSE · gusts 45 · big seas"), 160.f, 35.f, 45.f, ESailSky::Gale, 13.f, 11, 15, 64.f, false);
 		Out.Last().bOceanOnly = true;
+		// docs/hurricane/ (Bean, Dec 4 2026: "a then b": free weather on the open sea first, outer bands Force 9-10, switchable
+		// like the other weather): a hurricane offshore, its outer bands on the boat. The wind is the start's (the storm is put
+		// so she has it: FHurricane::PlaceForWind), from the east-southeast (onshore on the Texas coast: the storm's centre lies
+		// to the southwest in the Gulf); the gusts are the storm's own (about 1.25 times), the slider's only say so. September,
+		// the season's peak, in the warm tropical air.
+		Add(TEXT("Hurricane"), TEXT("Hurricane"), TEXT("45 kn ESE · outer rain bands · very big seas"), 115.f, 45.f, 56.f, ESailSky::Hurricane, 13.f, 9, 10, 82.f, false);
+		Out.Last().bOceanOnly = true;
 		// "Live from today": no station history is bundled, so it is today's date at the hour with a Texas climatological
 		// breeze for the month (the summary says so).
 		const FDateTime Now = FDateTime::Now();
@@ -123,13 +130,14 @@ int32 USailSessionSubsystem::WeatherPresetFor(ESailSky Sky)
 	case ESailSky::Storms: return 4;
 	case ESailSky::Rain: return 3;     // steady rain from the start (the storm's rain only comes with its front)
 	case ESailSky::Gale: return int32(ESailingWeather::Mistral);   // docs/ocean-gale/: the prologue's gale, held
+	case ESailSky::Hurricane: return int32(ESailingWeather::Hurricane);   // docs/hurricane/
 	default: return 2;
 	}
 }
 
 FString USailSessionSubsystem::SkyName(ESailSky Sky)
 {
-	static const TCHAR* Names[] = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Storms"), TEXT("Fog"), TEXT("Rain"), TEXT("Gale") };
+	static const TCHAR* Names[] = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Storms"), TEXT("Fog"), TEXT("Rain"), TEXT("Gale"), TEXT("Hurricane") };
 	return Names[FMath::Clamp(int32(Sky), 0, int32(UE_ARRAY_COUNT(Names)) - 1)];
 }
 
@@ -142,18 +150,23 @@ bool USailSessionSubsystem::PresetAvailable(const FSailPreset& Preset, int32 Wor
 
 float USailSessionSubsystem::WindMaxKn(int32 World)
 {
-	return SailCatalog::IsOceanWorld(World) ? 40.f : 30.f;
+	return SailCatalog::IsOceanWorld(World) ? 60.f : 30.f;
 }
 
 float USailSessionSubsystem::GustMaxKn(int32 World)
 {
-	return SailCatalog::IsOceanWorld(World) ? 50.f : 40.f;
+	return SailCatalog::IsOceanWorld(World) ? 75.f : 40.f;
+}
+
+bool USailSessionSubsystem::IsOceanOnlySky(ESailSky Sky)
+{
+	return Sky == ESailSky::Gale || Sky == ESailSky::Hurricane;
 }
 
 bool USailSessionSubsystem::FitConditionsToWorld(FSailConditions& Conditions, int32 World)
 {
 	bool bChanged = false;
-	if (Conditions.Sky == ESailSky::Gale && !SailCatalog::IsOceanWorld(World))
+	if (IsOceanOnlySky(Conditions.Sky) && !SailCatalog::IsOceanWorld(World))
 	{
 		ApplyPreset(Conditions, Presets()[0]);
 		bChanged = true;

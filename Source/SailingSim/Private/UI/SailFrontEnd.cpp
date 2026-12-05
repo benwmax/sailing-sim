@@ -1457,6 +1457,9 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildConditions(bool bInGame)
 	{
 		SkyOrder.Add(ESailSky::Gale);
 		SkyOptions.Add(TEXT("Gale"));
+		// docs/hurricane/: the hurricane's outer bands, open sea only.
+		SkyOrder.Add(ESailSky::Hurricane);
+		SkyOptions.Add(TEXT("Hurricane"));
 	}
 	auto Panels = [this]() { return bViewMode ? EVisibility::Hidden : EVisibility::Visible; };
 	TSharedRef<SUniformGridPanel> Presets = SNew(SUniformGridPanel).SlotPadding(FMargin(4.f));
@@ -1534,6 +1537,8 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildConditions(bool bInGame)
 			C->Sky = SkyOrder[FMath::Clamp(I, 0, SkyOrder.Num() - 1)];
 			// docs/ocean-gale/: a gale sky in a breeze is a contradiction: it brings the card's gale wind (still the sliders').
 			if (C->Sky == ESailSky::Gale && C->WindKn < 28.f) { C->WindKn = 35.f; C->GustKn = FMath::Max(C->GustKn, 45.f); }
+			// docs/hurricane/: and a hurricane's outer bands start at Force 9 (the wind picks how close the storm is).
+			if (C->Sky == ESailSky::Hurricane && C->WindKn < 34.f) { C->WindKn = 45.f; C->GustKn = FMath::Max(C->GustKn, 56.f); }
 			Touch();
 		}));
 	Row(SNew(SSailSlider).Label(TEXT("Time of day")).Min(5.f).Max(22.f).Step(0.25f).Value_Lambda([C]() { return C->LocalHour; })

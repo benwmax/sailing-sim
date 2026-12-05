@@ -12,8 +12,8 @@
 UENUM(BlueprintType)
 // Rain is last so the int uses of the others (SailCatalog::Expect) and old saves (string ids) keep their meaning; the
 // Conditions screen shows it after Overcast (SkyRowOrder). docs/ocean-gale/: Gale (the Ocean gale card, open sea only) is
-// after it for the same reason.
-enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain, Gale };
+// after it for the same reason, and docs/hurricane/: Hurricane (open sea only) after that.
+enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain, Gale, Hurricane };
 
 UENUM(BlueprintType)
 enum class ESailMode : uint8 { Free, Drill, Race, Passage };
@@ -71,7 +71,7 @@ struct FSailPreset
 	FString Name, Summary;
 	FSailConditions Values;
 	bool bGalvestonOnly = false;
-	/** docs/ocean-gale/: live only on open-sea worlds (SailCatalog::IsOceanWorld): the Ocean gale card. */
+	/** docs/ocean-gale/: live only on open-sea worlds (SailCatalog::IsOceanWorld): the Ocean gale and Hurricane cards. */
 	bool bOceanOnly = false;
 };
 
@@ -143,10 +143,12 @@ public:
 	static FString SkyName(ESailSky Sky);
 	/** docs/ocean-gale/: whether a preset card can be chosen in a world (Galveston-only and ocean-only cards). */
 	static bool PresetAvailable(const FSailPreset& Preset, int32 World);
-	/** docs/ocean-gale/: the Conditions screen's wind and gust sliders' tops in a world: 30 and 40 kn on the lake, 40 and 50 kn
-	 *  on the open sea (the Ocean gale's 35 gusting 45 must show as it is, not clamped to the lake's 30). */
+	/** docs/ocean-gale/: the Conditions screen's wind and gust sliders' tops in a world: 30 and 40 kn on the lake, and on the
+	 *  open sea 60 and 75 kn (docs/hurricane/: a hurricane's start wind reaches Force 11; was 40 and 50 for the Ocean gale). */
 	static float WindMaxKn(int32 World);
 	static float GustMaxKn(int32 World);
+	/** docs/hurricane/: an open-sea-only sky (Gale, Hurricane). */
+	static bool IsOceanOnlySky(ESailSky Sky);
 	/** docs/ocean-gale/: conditions a world can't sail (the gale chosen on the sea, then the lake picked) go back to the lesson
 	 *  day, keeping the lake level; the wind and gusts are held under the world's slider tops. True when it changed them. */
 	static bool FitConditionsToWorld(FSailConditions& Conditions, int32 World);

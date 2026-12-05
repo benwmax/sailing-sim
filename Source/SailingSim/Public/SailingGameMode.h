@@ -291,6 +291,11 @@ private:
 	// docs/ocean-gale/: the conditions applied are the Ocean gale card's (ESailSky::Gale): the mistral, its sea from the
 	// chosen wind, held (ApplyWeatherSettings), and named "Gale" (GetWeatherDisplayName).
 	bool bOceanGale = false;
+	// docs/hurricane/: where the boat is in the hurricane (its outer bands, a rain band, the eyewall, the eye), for the HUD's
+	// and the logbook's weather name (GetWeatherDisplayName); Outside without one.
+	Sailing::EHurricaneZone HurricaneZone = Sailing::EHurricaneZone::Outside;
+	// docs/hurricane/: the sea's cap (FHurricane::kSeaCapM, or -SailingHurricaneSeaCap=<m>, read in ApplyWeatherSettings).
+	double HurricaneSeaCapM = 5.0;
 	// Nov 11 2026 review: GustOverride is a day's label ("10 gusting 13", the session's), read the way a sailor reads it
 	// (Sailing::ApplySailorGust: the usual strongest gust is the label), not the stations' gust factor (-SailingGust=,
 	// the reference captures, and the prologue's stand-in keep that). GustLabelScale is its scale on the calibrated

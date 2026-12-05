@@ -273,10 +273,39 @@ namespace Sailing
 				Ci[I] = Fbm(A / 9000.0, B / 1400.0, 37u, 4);
 			}
 		}
+		// docs/hurricane/: the storm's deck (its bands, eyewall and eye) shapes the stratus: read every fourth texel in the
+		// world frame (where the texel lies now) and interpolated, a little of the broad noise kept for texture.
+		if (DeckPresence)
+		{
+			constexpr int Step = 4, M = N / Step + 1;
+			std::vector<double> Coarse(size_t(M) * M);
+			for (int R = 0; R < M; ++R)
+				for (int C = 0; C < M; ++C) Coarse[size_t(R) * M + C] = Clamp(DeckPresence(X0 + (R * Step + 0.5) * Cell + Ox, Y0 + (C * Step + 0.5) * Cell + Oy), 0.0, 1.0);
+			for (int R = 0; R < N; ++R)
+			{
+				const int Ra = std::min(R / Step, M - 2);
+				const double Fr = (R - Ra * Step) / double(Step);
+				for (int C = 0; C < N; ++C)
+				{
+					const int Ca = std::min(C / Step, M - 2);
+					const double Fc = (C - Ca * Step) / double(Step);
+					const double Top = Lerp(Coarse[size_t(Ra) * M + Ca], Coarse[size_t(Ra) * M + Ca + 1], Fc);
+					const double Bottom = Lerp(Coarse[size_t(Ra + 1) * M + Ca], Coarse[size_t(Ra + 1) * M + Ca + 1], Fc);
+					double& S = St[size_t(R) * N + C];
+					S = Lerp(S, Lerp(Top, Bottom, Fr), 0.8);
+				}
+			}
+		}
 		// Cumulus presence ramps over a whole standard deviation: the renderer raises each cell's top with it (domes, not
 		// flat-topped prisms).
 		Threshold(Cu, Sky[ECloudLayer::Cumulus].Coverage, Rgba, 0, 1.1);
-		Threshold(St, Sky[ECloudLayer::Stratus].Coverage, Rgba, 1);
+		// docs/hurricane/: the storm's deck is the presence itself (the bands closed, the gaps between them broken, the eye
+		// clear), not a coverage solved over the map: near the core most of the map is overcast, in the outer bands half.
+		if (DeckPresence)
+		{
+			for (size_t I = 0; I < Count; ++I) Rgba[I * 4 + 1] = float(Clamp((St[I] - 0.2) / 0.6, 0.0, 1.0));
+		}
+		else Threshold(St, Sky[ECloudLayer::Stratus].Coverage, Rgba, 1);
 		Threshold(Ci, Sky[ECloudLayer::Cirrus].Coverage, Rgba, 2);
 
 		// Storm: its extent along the gust front (a cell some 35 km long), with a ragged end. The front is in the world
