@@ -71,7 +71,7 @@ bool AWaterSurface::WaterTouchesOn()
 	return WaterTouchLocal::GWaterTouches != 0 && !ClassicArg.Get();
 }
 
-void AWaterSurface::SetWaterTouches(const std::vector<Sailing::FWaterSplash>& Splashes, const std::vector<Sailing::FWaterRing>& Rings)
+void AWaterSurface::SetWaterTouches(const std::vector<Sailing::FWaterSplash>& NewSplashes, const std::vector<Sailing::FWaterRing>& NewRings)
 {
 	if (!WaterTouchesOn())
 	{
@@ -79,12 +79,12 @@ void AWaterSurface::SetWaterTouches(const std::vector<Sailing::FWaterSplash>& Sp
 		TouchRingsNow.clear();
 		return;
 	}
-	for (const Sailing::FWaterSplash& S : Splashes)
+	for (const Sailing::FWaterSplash& S : NewSplashes)
 	{
 		if (int32(PendingTouches.size()) >= WaterTouchLocal::kMaxPending) break;
 		PendingTouches.push_back(S);
 	}
-	TouchRingsNow = Rings;
+	TouchRingsNow = NewRings;
 }
 
 void AWaterSurface::UpdateWaterTouches(float DeltaSeconds)

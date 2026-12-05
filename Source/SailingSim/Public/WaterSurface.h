@@ -285,7 +285,7 @@ public:
 	/** docs/water-touches/ (AWildlifeActor, each frame): the animals' splashes since the last call (FWaterLife::Splashes, the
 	 *  birds' plunges and landings included; added to those waiting) and the rings spreading now (FWaterLife::Rings, ranked
 	 *  nearest in view first; they replace the last call's). UpdateWaterTouches draws them on the next tick. */
-	void SetWaterTouches(const std::vector<Sailing::FWaterSplash>& Splashes, const std::vector<Sailing::FWaterRing>& Rings);
+	void SetWaterTouches(const std::vector<Sailing::FWaterSplash>& NewSplashes, const std::vector<Sailing::FWaterRing>& NewRings);
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	float FarPlaneSizeMeters = 40000.f;
