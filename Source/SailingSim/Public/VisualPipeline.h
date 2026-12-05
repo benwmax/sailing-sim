@@ -35,6 +35,12 @@ SAILINGSIM_API int32 QualityGIScalabilityLevel(ESailingQuality Quality);
 /** Every console variable a tier sets (ApplyQualitySettings applies them after the scalability level). */
 SAILINGSIM_API TArray<FQualityCVar> QualityCVars(ESailingQuality Quality);
 
+/** Measuring (docs/far-grain-tests/): -SailingCVars="<name>=<value>;<name>=<value>" sets any console variables after the
+ *  tier's, for A/B stills of tier settings that have no switch of their own (the water's reflection resolution, the
+ *  clouds' reflection samples). Pairs split on ';', name and value trimmed; a pair without '=' or with an empty side is
+ *  dropped. Never for players: use the tier's own settings. */
+SAILINGSIM_API TArray<TPair<FString, FString>> ParseMeasureCVars(const FString& Arg);
+
 /** The volumetric clouds' view-ray sample scale per tier (UVolumetricCloudComponent::ViewSampleCountScale): Ultra 3,
  *  High 0.65 in fair weather (docs/slip-clouds/; 1 under a storm deck), Medium and Low 1. It only takes effect up to
  *  r.VolumetricCloud.ViewRaySampleMaxCount (QualityCVars), so on Ultra the two rise together (docs/cloud-shimmer). */

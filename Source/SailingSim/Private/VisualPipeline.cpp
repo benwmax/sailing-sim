@@ -138,6 +138,23 @@ TArray<FQualityCVar> QualityCVars(ESailingQuality Quality)
 	return V;
 }
 
+TArray<TPair<FString, FString>> ParseMeasureCVars(const FString& Arg)
+{
+	TArray<TPair<FString, FString>> Out;
+	TArray<FString> Pairs;
+	Arg.TrimQuotes().ParseIntoArray(Pairs, TEXT(";"), true);
+	for (const FString& Pair : Pairs)
+	{
+		FString Name, Value;
+		if (!Pair.Split(TEXT("="), &Name, &Value)) continue;
+		Name.TrimStartAndEndInline();
+		Value.TrimStartAndEndInline();
+		if (Name.IsEmpty() || Value.IsEmpty()) continue;
+		Out.Emplace(Name, Value);
+	}
+	return Out;
+}
+
 bool UsesPhysicalCamera(ESailingQuality Quality)
 {
 	return Quality != ESailingQuality::Low;

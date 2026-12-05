@@ -1804,3 +1804,20 @@ bool FVisualStormGradeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Darker edges"), Storm.Vignette > Fair.Vignette);
 	return true;
 }
+
+// docs/far-grain-tests/: -SailingCVars="<name>=<value>;..." (measuring) parses to trimmed pairs and drops bad ones.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualMeasureCVarsTest, "SailingSim.Visual.MeasureCVars", VisualFlags)
+bool FVisualMeasureCVarsTest::RunTest(const FString& Parameters)
+{
+	const TArray<TPair<FString, FString>> P = ParseMeasureCVars(TEXT("\"r.Water.SingleLayer.Reflection.DownsampleFactor=1; r.VolumetricCloud.ReflectionRaySampleMaxCount = 48;;bad;=2;r.X=\""));
+	TestEqual(TEXT("Two good pairs"), P.Num(), 2);
+	if (P.Num() == 2)
+	{
+		TestEqual(TEXT("First name"), P[0].Key, FString(TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor")));
+		TestEqual(TEXT("First value"), P[0].Value, FString(TEXT("1")));
+		TestEqual(TEXT("Second name trimmed"), P[1].Key, FString(TEXT("r.VolumetricCloud.ReflectionRaySampleMaxCount")));
+		TestEqual(TEXT("Second value trimmed"), P[1].Value, FString(TEXT("48")));
+	}
+	TestEqual(TEXT("Empty: nothing"), ParseMeasureCVars(FString()).Num(), 0);
+	return true;
+}
