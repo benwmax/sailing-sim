@@ -361,6 +361,9 @@ bool FSailingShowroomNameFitTest::RunTest(const FString&)
 	const float Three = SailUI::FitFontSize(TEXT("Club Keelboat 22"), 80.f, 40.f, 400.f, 2, Mono);
 	TestTrue(FString::Printf(TEXT("Three words in two lines (%.0f)"), Three), Mono(TEXT("Club Keelboat"), Three) <= 400.f || Mono(TEXT("Keelboat 22"), Three) <= 400.f);
 	TestEqual(TEXT("Nothing fits: the floor"), SailUI::FitFontSize(TEXT("Supercalifragilisticexpialidocious"), 80.f, 40.f, 400.f, 2, Mono), 40.f);
+	// Bean Dec 5 2026: one size for the whole fleet, the smallest name's.
+	const float All = SailUI::FitFontSizeAll({ TEXT("Moth"), TEXT("Commonwealth"), TEXT("Club Keelboat 22") }, 80.f, 40.f, 400.f, 2, Mono);
+	TestEqual(TEXT("The fleet's size is the tightest name's"), All, FMath::Min(Long, Three));
 
 	// Every boat in the catalogue, in the game's own face: each word inside the column, in at most two lines.
 	if (FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
@@ -368,9 +371,12 @@ bool FSailingShowroomNameFitTest::RunTest(const FString&)
 		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 		FSlateFontInfo NameFont = SailUI::Font(SailUI::EType::Logo);
 		NameFont.Size = 80;
+		TArray<FString> Names;
+		for (const SailCatalog::FBoat& B : SailCatalog::Boats()) Names.Add(B.Name);
+		const FSlateFontInfo F = SailUI::FitFontAll(NameFont, Names, 396.f, 2, 40.f);
+		AddInfo(FString::Printf(TEXT("Fleet name size %.0f"), F.Size));
 		for (const SailCatalog::FBoat& B : SailCatalog::Boats())
 		{
-			const FSlateFontInfo F = SailUI::FitFont(NameFont, B.Name, 396.f, 2, 40.f);
 			TArray<FString> Words;
 			B.Name.ParseIntoArrayWS(Words);
 			float Widest = 0.f;

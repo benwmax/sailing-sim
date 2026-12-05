@@ -275,6 +275,27 @@ namespace SailUI
 		return Out;
 	}
 
+	float FitFontSizeAll(const TArray<FString>& Names, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth)
+	{
+		float Size = MaxSize;
+		for (const FString& N : Names) Size = FMath::Min(Size, FitFontSize(N, MaxSize, MinSize, Width, MaxLines, MeasureWidth));
+		return Size;
+	}
+
+	FSlateFontInfo FitFontAll(const FSlateFontInfo& InFont, const TArray<FString>& Names, float Width, int32 MaxLines, float MinSize)
+	{
+		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return InFont;
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		FSlateFontInfo Out = InFont;
+		Out.Size = FitFontSizeAll(Names, InFont.Size, MinSize, Width, MaxLines, [&Measure, &InFont](const FString& Str, float Size)
+		{
+			FSlateFontInfo At = InFont;
+			At.Size = Size;
+			return float(Measure->Measure(Str, At).X);
+		});
+		return Out;
+	}
+
 	bool IsUpper(EType T)
 	{
 		return T == EType::Eyebrow || T == EType::Label;
