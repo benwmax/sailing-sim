@@ -234,6 +234,68 @@ namespace SailUI
 		UE_LOG(LogSailing, Log, TEXT("UI fonts preloaded in %.1f ms"), (FPlatformTime::Seconds() - Start) * 1000.0);
 	}
 
+	float FitFontSize(const FString& S, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth)
+	{
+		TArray<FString> Words;
+		S.ParseIntoArrayWS(Words);
+		if (Words.Num() == 0 || Width <= 0.f) return MaxSize;
+		MaxLines = FMath::Max(MaxLines, 1);
+		MinSize = FMath::Min(MinSize, MaxSize);
+		for (float Size = FMath::FloorToFloat(MaxSize); Size > MinSize; Size -= 1.f)
+		{
+			// Greedy wrap at the spaces, as Slate wraps: a word starts a new line when the line with it would overflow.
+			const float Space = MeasureWidth(TEXT(" "), Size);
+			int32 Lines = 1;
+			float LineW = 0.f;
+			bool bFits = true;
+			for (const FString& Word : Words)
+			{
+				const float W = MeasureWidth(Word, Size);
+				if (W > Width) { bFits = false; break; }
+				if (LineW <= 0.f) LineW = W;
+				else if (LineW + Space + W <= Width) LineW += Space + W;
+				else { ++Lines; LineW = W; }
+			}
+			if (bFits && Lines <= MaxLines) return Size;
+		}
+		return MinSize;
+	}
+
+	FSlateFontInfo FitFont(const FSlateFontInfo& InFont, const FString& S, float Width, int32 MaxLines, float MinSize)
+	{
+		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return InFont;
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		FSlateFontInfo Out = InFont;
+		Out.Size = FitFontSize(S, InFont.Size, MinSize, Width, MaxLines, [&Measure, &InFont](const FString& Str, float Size)
+		{
+			FSlateFontInfo At = InFont;
+			At.Size = Size;
+			return float(Measure->Measure(Str, At).X);
+		});
+		return Out;
+	}
+
+	float FitFontSizeAll(const TArray<FString>& Names, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth)
+	{
+		float Size = MaxSize;
+		for (const FString& N : Names) Size = FMath::Min(Size, FitFontSize(N, MaxSize, MinSize, Width, MaxLines, MeasureWidth));
+		return Size;
+	}
+
+	FSlateFontInfo FitFontAll(const FSlateFontInfo& InFont, const TArray<FString>& Names, float Width, int32 MaxLines, float MinSize)
+	{
+		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return InFont;
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		FSlateFontInfo Out = InFont;
+		Out.Size = FitFontSizeAll(Names, InFont.Size, MinSize, Width, MaxLines, [&Measure, &InFont](const FString& Str, float Size)
+		{
+			FSlateFontInfo At = InFont;
+			At.Size = Size;
+			return float(Measure->Measure(Str, At).X);
+		});
+		return Out;
+	}
+
 	bool IsUpper(EType T)
 	{
 		return T == EType::Eyebrow || T == EType::Label;
