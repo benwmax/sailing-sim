@@ -86,6 +86,14 @@ public:
 	 *  from its mean period (the caps' groups), w a real cap's size against 20 kn on the lake (the flecks melt into plain
 	 *  cover once a cell is bigger than 12-32 m times it). */
 	static FLinearColor FarCapsParams(bool bClassic, double MeanPeriodS, double WindMs, float StormStrength, float WhitecapScale);
+	/** docs/far-reflection-fade/ (deep dive item 5): M_WaterV4's FarRefl vector: past x m (fully by y) a share z of the
+	 *  traced specular moves to the sky light's captured reflection. z is kDefaultFarReflShare (0 until the grain A/B,
+	 *  docs/far-grain-tests/, picks a value); -SailingFarReflFade=<share>[,<start m>,<end m>] for stills;
+	 *  -SailingClassicFarReflection forces 0. Parsed from that switch's text (empty: the default). */
+	static FLinearColor FarReflParams(bool bClassic, const FString& Arg);
+	static constexpr float kDefaultFarReflShare = 0.f;
+	static constexpr float kDefaultFarReflStartM = 400.f;
+	static constexpr float kDefaultFarReflEndM = 1500.f;
 	static constexpr double kRowTurnDegrees = 3.0;
 	/** docs/small-wave-stutter/ (Bean, Dec 2: the water stutters every 1.5-2 s, the boat and clouds don't): the short
 	 *  waves (FWaveDetail) are evaluated at 30 Hz and blended, on a worker, for the instant the next frame draws them

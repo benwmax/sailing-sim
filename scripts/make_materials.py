@@ -4614,6 +4614,28 @@ float3 glow = float3(0.0, 0.0, 0.0);
 return glow;
 """
 
+FAR_REFL_CODE = """
+// docs/far-reflection-fade/ (deep dive item 5): far out the water is almost all reflection, and the traced reflection's
+// noise (half resolution, denoised, a few cloud samples) is the sea's grain there. Past FarRefl.x m (fully by .y), FarRefl.z
+// of the traced specular is replaced by the sky light's own captured reflection (stable: no tracing, no denoiser), with the
+// same Fresnel (F0 = 0.08 Specular, as the engine's) along the same mirror direction (N is the shade's final facet, already
+// lifted above the horizon). FarRefl.z 0 (the default, and -SailingClassicFarReflection) leaves the water as it was.
+// Returns the mirror direction (the sky light sample's Direction); W the share moved, SpecOut the traced specular left,
+// FW the emitted reflection's weight (Fresnel x share).
+float3 p = P * 0.01;
+float3 V = normalize(Cam * 0.01 - p);
+float3 n = normalize(N);
+float d = length(p.xy - Cam.xy * 0.01);
+W = FarRefl.z > 0.0 ? FarRefl.z * smoothstep(FarRefl.x, max(FarRefl.y, FarRefl.x + 1.0), d) * (1.0 - Foam) : 0.0;
+SpecOut = Spec * (1.0 - W);
+float c = saturate(dot(n, V));
+float F0 = 0.08 * Spec;
+FW = W * (F0 + (1.0 - F0) * pow(1.0 - c, 5.0));
+float3 r = 2.0 * dot(n, V) * n - V;
+r.z = max(r.z, 0.02);
+return normalize(r);
+"""
+
 
 def build_water_v4():
     """M_WaterV4 (Visual V4, Medium and High): the physics' long waves drawn exactly with Gerstner choppiness, the short
@@ -4835,17 +4857,36 @@ def build_water_v4():
     connect(shade, "FoamTone", foam_tinted, "B")
     connect(foam_tinted, "", slw, "BaseColor")
     connect(rough_mix, "", slw, "Roughness")
-    connect(shade, "Spec", slw, "Specular")
+    # docs/far-reflection-fade/: far out, part of the traced specular moves to the sky light's stable reflection (FarRefl,
+    # AWaterSurface::FarReflParams; z 0 = off).
+    far_in = {"P": pos, "Cam": cam, "FarRefl": vector(mat, "FarRefl", (400, 1500, 0, 0), -600, 1900)}
+    far = custom(mat, FAR_REFL_CODE, list(far_in.keys()) + ["N", "Spec", "Foam"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1900,
+                 extra_outputs=[("W", F1), ("SpecOut", F1), ("FW", F1)])
+    for name, n in far_in.items():
+        connect(n, "RGBA" if name == "FarRefl" else "", far, name)
+    connect(shade, "", far, "N")
+    connect(shade, "Spec", far, "Spec")
+    connect(shade, "Foam", far, "Foam")
+    sky_env = node(mat, unreal.MaterialExpressionSkyLightEnvMapSample, 0, 1900)
+    connect(far, "", sky_env, "Direction")
+    connect(rough_mix, "", sky_env, "Roughness")
+    far_refl = node(mat, unreal.MaterialExpressionMultiply, 100, 1900)
+    connect(sky_env, "", far_refl, "A")
+    connect(far, "FW", far_refl, "B")
+    emissive = node(mat, unreal.MaterialExpressionAdd, 150, 1700)
+    connect(glow, "", emissive, "A")
+    connect(far_refl, "", emissive, "B")
+    connect(far, "SpecOut", slw, "Specular")
     connect(to_tangent, "", slw, "Normal")
     connect(shade, "Foam", slw, "TopMaterialOpacity")
     connect(albedo_dark, "", slw, "WaterAlbedo")
     connect(extinction, "", slw, "WaterExtinction")
     connect(phase, "", slw, "WaterPhaseG")
     for pin in ("EmissiveColor", "Emissive Color", "Emissive"):   # docs/sun-glow/
-        if MEL.connect_material_expressions(glow, "", slw, pin):
+        if MEL.connect_material_expressions(emissive, "", slw, pin):
             break
     else:
-        raise RuntimeError("connect failed: sun glow -> the single layer water BSDF's emissive")
+        raise RuntimeError("connect failed: sun glow + far reflection -> the single layer water BSDF's emissive")
     MEL.connect_material_property(slw, "", unreal.MaterialProperty.MP_FRONT_MATERIAL)
     MEL.connect_material_property(with_curvature(mat, wpo, 200, 1300), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
