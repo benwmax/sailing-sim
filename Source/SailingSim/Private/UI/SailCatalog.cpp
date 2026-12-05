@@ -650,7 +650,7 @@ namespace SailCatalog
 			: FString::Printf(TEXT("The water at %s is too shallow for her: %.1f m deep, and her keel needs %.1f m (she draws %.1f m)."),
 				*Here.Name, Here.DepthM, 1.2 * Draft, Draft);
 		return Deepest ? FString::Printf(TEXT("%s To sail her, go back and start from %s."), *Need, *Deepest->Name)
-			: FString::Printf(TEXT("%s No launch spot in this world is deep enough."), *Need);
+			: FString::Printf(TEXT("%s No launch spot in this world can take her."), *Need);
 	}
 
 	FString DepthLockLabel(int32 WorldIndex, int32 Spot, int32 BoatType)
