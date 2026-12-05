@@ -246,15 +246,15 @@ namespace SailUI
 			// Greedy wrap at the spaces, as Slate wraps: a word starts a new line when the line with it would overflow.
 			const float Space = MeasureWidth(TEXT(" "), Size);
 			int32 Lines = 1;
-			float Line = 0.f;
+			float LineW = 0.f;
 			bool bFits = true;
 			for (const FString& Word : Words)
 			{
 				const float W = MeasureWidth(Word, Size);
 				if (W > Width) { bFits = false; break; }
-				if (Line <= 0.f) Line = W;
-				else if (Line + Space + W <= Width) Line += Space + W;
-				else { ++Lines; Line = W; }
+				if (LineW <= 0.f) LineW = W;
+				else if (LineW + Space + W <= Width) LineW += Space + W;
+				else { ++Lines; LineW = W; }
 			}
 			if (bFits && Lines <= MaxLines) return Size;
 		}
