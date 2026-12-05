@@ -5,6 +5,7 @@
 #include "GaleSpray.h"
 #include "BenchRunner.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/Parse.h"
 
 namespace GaleSprayLocal
 {
@@ -12,6 +13,37 @@ namespace GaleSprayLocal
 	int32 GGaleSpray = 1;
 	FAutoConsoleVariableRef CVarGaleSpray(TEXT("sailing.GaleSpray"), GGaleSpray,
 		TEXT("Ocean gale extras (1 on, 0 off): smoking sea, slam plumes, driving spray onto the deck and lens, heavier green water, harder flogging. Open sea only."));
+}
+
+namespace GaleSprayLocal
+{
+	int32 GMediumSpray = 0;
+	FAutoConsoleVariableRef CVarMediumSpray(TEXT("sailing.MediumSpray"), GMediumSpray,
+		TEXT("Smoking sea on Medium: spray quads (0 none, the default until measured; at most 1200). docs/gale-spray/"));
+}
+
+int32 SailingGaleSpray::MediumSprayCap()
+{
+	static SailingArgs::FOnce ArgOnce;
+	if (ArgOnce.Take())
+	{
+		int32 V = 0;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingMediumSpray="), V)) GaleSprayLocal::GMediumSpray = V;
+	}
+	return On() ? FMath::Clamp(GaleSprayLocal::GMediumSpray, 0, 1200) : 0;
+}
+
+float SailingGaleSpray::SmokeShare()
+{
+	static SailingArgs::FOnce ArgOnce;
+	static float Share = SmokePoolShare;
+	if (ArgOnce.Take())
+	{
+		Share = SmokePoolShare;
+		float V = 0.f;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingSmokeShare="), V)) Share = FMath::Clamp(V, 0.f, 1.f);
+	}
+	return Share;
 }
 
 bool SailingGaleSpray::On()

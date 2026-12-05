@@ -84,3 +84,14 @@ Tuning args: `-SailingSmokeAlpha=<f>` scales the streamers' opacity; `-SailingSp
   right; smaller or fewer is in `StreamerFor` and `SmokeSamples`.
 - Plumes too tall or too regular: `PlumeFor`'s 2-4 m and the 1.4-2.4 m/s band.
 - The deck's rings when the boat is in the lee of a wave (they should come and go with the spray).
+
+## Medium and the smoke share (Dec 5 follow-up)
+
+Medium draws no spray (UpdateSpray runs on High and up). Bean wants storms impressive from Medium up, and the smoking sea
+is what the ocean storm lacks most, so Medium can run the smoke streamers alone: `sailing.MediumSpray` or
+`-SailingMediumSpray=<n>` gives Medium a pool of n quads (at most 1200) used only by the streamers (no bow, slam, crest or
+driving spray there). It is 0 (off) until the Mac measures the Ocean gale card on Medium at 0, 150 and 300; then the
+default becomes the largest that fits, or stays 0 as a measured trade for Bean.
+
+On High the streamers' share of the 1,200 pool is 30% (360 quads); `-SailingSmokeShare=<0..1>` changes it for the judge
+clips (helm and air views at 0.3 and 0.5).

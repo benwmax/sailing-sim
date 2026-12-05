@@ -537,6 +537,8 @@ private:
 	// (sim time) and the driving spray's carried fraction of a drop.
 	int32 DeckSprayHitsFrame = 0;
 	float DeckSprayRate = 0.f;
+	// docs/gale-spray/: this frame's spray update is Medium's smoke-only pool (sailing.MediumSpray).
+	bool bSmokeOnlySpray = false;
 	TMap<TWeakObjectPtr<AActor>, double> LastPlume;
 	float DrivingCarry = 0.f;
 	struct FShoreFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; }; // four floats a cell (BuildShoreField)

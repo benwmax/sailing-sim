@@ -64,7 +64,14 @@ namespace
 	constexpr int32 kMaxDroplets = 1200;
 	// Graphics G8 Ultra showcase: two and a half times the bow spray on Ultra (the 4090 has the room; still CPU droplets in
 	// the same ISM, so High's look and cost don't move).
-	int32 MaxDroplets() { return USailingSettings::Get()->Quality == ESailingQuality::Ultra ? 3000 : kMaxDroplets; }
+	// docs/gale-spray/: on Medium only the smoking sea, in a pool of sailing.MediumSpray quads (0: no spray, as before).
+	int32 MaxDroplets()
+	{
+		const ESailingQuality Q = USailingSettings::Get()->Quality;
+		if (Q == ESailingQuality::Ultra) return 3000;
+		if (Q <= ESailingQuality::Medium) return FMath::Max(SailingGaleSpray::MediumSprayCap(), 1);
+		return kMaxDroplets;
+	}
 	constexpr float kTornReachM = 25.f;   // storm look item 4: torn crests near the camera only (drops past it draw as mist)
 	constexpr int32 kShoreRes = 512;            // shore map: 512 m around the boat at 1 m
 	constexpr float kShoreCellM = 1.f;
@@ -974,7 +981,9 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		UpdateShoreMap();
 		// docs/spray-backlit/: -SailingNoSpray draws no spray at all, to tell what on the water is spray in a still.
 		static SailingArgs::FCachedFlag NoSprayArg(TEXT("SailingNoSpray"));
-		if (Tier >= 2 && !NoSprayArg.Get()) UpdateSpray(SimDt);
+		// docs/gale-spray/: Medium draws no spray, except the smoking sea when sailing.MediumSpray gives it a pool.
+		bSmokeOnlySpray = Tier == 1 && SailingGaleSpray::MediumSprayCap() > 0;
+		if ((Tier >= 2 || bSmokeOnlySpray) && !NoSprayArg.Get()) UpdateSpray(SimDt);
 		const double FarCapStart = FPlatformTime::Seconds();
 		UpdateFarCaps(DeltaSeconds);
 		FarCapCpuSeconds += FPlatformTime::Seconds() - FarCapStart;
@@ -2235,7 +2244,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const ASailingGameMode* SprayGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 	const bool bGaleExtras = SailingGaleSpray::On();
 	const float Smoke = bGaleExtras ? SailingGaleSpray::SmokeFor(Waves->GetParams().AirWindKnots(), SprayGM && SprayGM->GetLake().bOcean) : 0.f;
-	for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It)
+	for (TActorIterator<ASailboatPawn> It(GetWorld()); It && !bSmokeOnlySpray; ++It)   // (Medium's smoke-only pool: no boat spray)
 	{
 		if (It->bGhost) continue;
 		const FBoatModel& M = It->GetBoatModel();
@@ -2528,7 +2537,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	// docs/gale-spray/ (O1 and O8, driving spray): in a gale at sea fine drops torn off the crests just upwind of the player's
 	// boat fly flat across her, past the camera (the lens takes them, below) and onto her deck (counted where they land, and
 	// the pawn rings the wet deck with them). Started on the sea's upper half (the crests' side), carried at most of the wind.
-	if (Smoke > 0.f && FVector2D(WindAt2m.X, WindAt2m.Y).Size() > 1.0)
+	if (Smoke > 0.f && !bSmokeOnlySpray && FVector2D(WindAt2m.X, WindAt2m.Y).Size() > 1.0)
 	{
 		const ASailboatPawn* Player = nullptr;
 		for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It) if (!It->bTrafficBoat && !It->bGhost) { Player = *It; break; }
@@ -2588,7 +2597,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const bool bSolved = CapSlopeSmooth > 0.f;
 	const bool bCalmSea = bSolved && CapThrSmooth[0] < -0.5f;   // FWaveDetail::CapThreshold: nothing breaks
 	const double CapAt = FMath::Lerp(0.45, bSolved ? double(CapThrSmooth[0]) : 0.45, double(Gale.Gale));
-	if (WindMs > 6.5 && FramePrev && !bCalmSea)
+	if (WindMs > 6.5 && FramePrev && !bCalmSea && !bSmokeOnlySpray)
 	{
 		const FWaveComponent* C = Waves->GetComponents();
 		for (int32 K = 0; K < Gale.Samples; ++K)
@@ -2675,7 +2684,8 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	{
 		int32 SmokeHeld = 0;
 		for (const FDroplet& D : Droplets) SmokeHeld += D.bSmoke;
-		const int32 SmokeShare = FMath::RoundToInt(SailingGaleSpray::SmokePoolShare * float(Spray->GetInstanceCount()));
+		// (Medium's smoke-only pool is all streamers.)
+		const int32 SmokeShare = bSmokeOnlySpray ? Spray->GetInstanceCount() : FMath::RoundToInt(SailingGaleSpray::SmokeShare() * float(Spray->GetInstanceCount()));
 		const FWaveComponent* C = Waves->GetComponents();
 		const int32 Tries = FMath::RoundToInt(float(SailingGaleSpray::SmokeSamples) * Smoke);
 		for (int32 K = 0; K < Tries && SmokeHeld < SmokeShare && Droplets.Num() < Spray->GetInstanceCount(); ++K)
