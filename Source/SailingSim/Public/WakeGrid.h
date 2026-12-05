@@ -57,7 +57,7 @@ public:
 	static float CellFor(int32 InN, float BaseCell, float HullLength);
 	static constexpr float kGridLengths = 3.5f;
 	bool IsValid() const { return N > 0; }
-	/** Keeps the grid around a point (shifts by whole cells when it drifts more than a quarter of the grid off centre). */
+	/** Keeps the grid around a point (shifts by whole cells when it drifts more than FollowShare of the grid off centre). */
 	void Follow(const FVector2D& Point);
 	/** Advances at a fixed 30 Hz, forced by the hulls (and this frame's kicks, applied once before the steps). */
 	void Step(float DeltaSeconds, const TArray<FHull>& Hulls, const TArray<FKick>& Kicks = TArray<FKick>());
@@ -93,15 +93,42 @@ public:
 	/** Height (m) at a map point (0 outside). */
 	float HeightAt(const FVector2D& Point) const;
 
+	/** docs/gpu-water/ part 2: the GPU solver (SailingWake.usf) keeps the surface on the GPU; this grid keeps only its place
+	 *  and makes each step's hull stamp, the part that needs the hull shapes. The cells a hull presses or stirs: index
+	 *  (R * N + C) and (draft m, faded into the sponge as the step does; stir; mid-stir). */
+	struct FGpuStamp
+	{
+		TArray<int32> Cells;
+		TArray<FVector3f> Values;
+	};
+	/** This step's stamp (what StepOnce computes for Depth, Stir and StirMid), on the calling thread's workers. */
+	void GpuStamp(const TArray<FHull>& Hulls, FGpuStamp& Out) const;
+	/** A hull's reach terms for the GPU (SW_WakeNear): her place from the grid's corner (m), the reach squared, the near stir
+	 *  and her length Froude number, as StepOnce reckons them. False for a hull without a shape. */
+	bool GpuHullTerms(const FHull& Hull, FVector4f& OutPlace, FVector2f& OutTerms) const;
+	/** Follow without the surface (the GPU holds it): moves the corner and returns the whole-cell shift (rows, columns) the
+	 *  GPU must make (0, 0 when it stays; the first placement is (0, 0) too). */
+	FIntPoint FollowCorner(const FVector2D& Point);
+	/** One step of the CPU solver of Dt seconds, for SailingSim.Visual.GpuWake.MatchesWakeGrid. */
+	void StepOnceForTest(float Dt, const TArray<FHull>& Hulls) { StepOnce(Dt, Hulls); ++Steps; }
+	/** The surface's vertical velocity (m/s), for the tests. */
+	const TArray<float>& VelocityField() const { return Velocity; }
+
 	/** Bow wave 2 (docs/bow-wave/): foam where a hull's bow wave presses up beside her once she is fast for her length
 	 *  (AWaterSurface sets it from AWaterSurface::BowWave2On before each step). */
 	bool bBowFoam = true;
 	/** Bow wave 3 (docs/bow-wave/): make the fold (Fold); off, it stays 1 and the step skips its transform (AWaterSurface sets
 	 *  it from AWaterSurface::BowWave3On before each step). */
 	bool bFold = true;
+	/** How far the point may drift off the grid's centre (share of its size) before Follow re-centres it: a quarter for the
+	 *  main grid; docs/gpu-water/ part 3's fine hull grid follows within a few cells (HullFlow::kFineFollowShare). */
+	float FollowShare = 0.25f;
 
 private:
 	void StepOnce(float Dt, const TArray<FHull>& Hulls);
+	/** One cell's stamp from every hull (StepOnce's first loop): draft (faded into the sponge), stir, near stir, mid-stir
+	 *  and the highest length Froude number within reach. */
+	void StampCell(const TArray<FHull>& Hulls, int32 R, int32 C, float& OutD, float& OutSt, float& OutNr, float& OutMid, float& OutFr) const;
 	float DisplacedDepth(const FHull& Hull, const FVector2D& Point) const;
 	float DisplacedDepthAttitude(const FHull& Hull, const FVector2D& Point) const;
 	float SideRatio(const FHull& Hull, const FVector2D& Point) const;

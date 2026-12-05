@@ -1,0 +1,207 @@
+// docs/gpu-water/ part 2: FWakeGrid's step (WakeGrid.cpp StepOnce) as the GPU runs it, one function per piece of
+// arithmetic. SailingWake.usf calls them, and so does the CPU reference (GpuWakeReference.cpp, through HlslShim.h): a change
+// here is checked against the CPU solver without a GPU. Include after SailingWaveFFTCommon.ush (SW_FUNC, SW_CMul).
+// Keep every constant in step with WakeGrid.cpp's.
+
+#define SW_WAKE_ALPHA 0.25            // kAlpha: damping (1/s)
+#define SW_WAKE_PRESSURE 0.7          // kPressure: share of the draft pressed on the surface
+#define SW_WAKE_SPONGE 8              // kSponge: cells of absorbing border
+#define SW_WAKE_CHOP 1.0              // kChop: bow wave 3's horizontal displacement share
+#define SW_WAKE_HEIGHT_CLAMP 0.6      // the surface's kept height (m)
+#define SW_WAKE_FOAM_RATE 0.25        // kFoamRate (m/s)
+#define SW_WAKE_FOAM_LIFE 4.0         // kFoamLife (s)
+#define SW_WAKE_SLICK_SECONDS 12.0    // kSlickSeconds
+#define SW_WAKE_SLICK_DIFFUSION 0.3   // kSlickDiffusion (m^2/s)
+#define SW_WAKE_GRAVITY 9.81
+// docs/gpu-water/ part 3 (hull flow, V5): GPU only, FWakeGrid has none of these.
+#define SW_WAKE_BUBBLE_SECONDS 8.0    // bubbles' e-folding life (s): they outlast the foam (4 s) under the surface
+#define SW_WAKE_BUBBLE_DIFFUSION 0.03 // their spread (m^2/s): a cloud widening slowly as it rises
+#define SW_WAKE_BUBBLE_STIR 0.8       // share of a hull's stir that is air under her (the bubbly trail from her stern)
+#define SW_WAKE_LAP_DEPTH 0.005       // a cell beside a hull: no draft of its own...
+#define SW_WAKE_LAP_BESIDE 0.02       // ...and a neighbour pressed this deep (m)
+
+/** One mode's step: the transformed q + i v at the mode (Z) and the conjugate of its mirror's (Zm). */
+struct FSWWakeMode
+{
+	float2 Out;    // (q1 + i v1) / N^2
+	float2 Disp;   // bow wave 3: (i kx - ky) / |k| q1 / N^2
+};
+
+/** Cells from the grid's nearest edge. */
+SW_FUNC int SW_WakeEdge(int R, int C, int N)
+{
+	return min(min(R, N - 1 - R), min(C, N - 1 - C));
+}
+
+/** The mode's signed wavenumber index along a grid axis (0..N/2-1, then -N/2..-1). */
+SW_FUNC int SW_WakeSignedIndex(int I, int N)
+{
+	return I < N / 2 ? I : I - N;
+}
+
+/** Deep-water omega (rad/s) of mode (Kr, Kc) on a grid of wavenumber step Dk (2 pi / (N Cell)). */
+SW_FUNC float SW_WakeOmega(int Kr, int Kc, float Dk)
+{
+	return sqrt(SW_WAKE_GRAVITY * Dk * sqrt(float(Kr * Kr + Kc * Kc)));
+}
+
+/** The pressure blur's weight at offset (X, Y): 2 along an axis through the centre, 4 at it, 1 at a corner. */
+SW_FUNC float SW_WakeBlurWeight(int X, int Y)
+{
+	return (X == 0 ? 2.0 : 1.0) * (Y == 0 ? 2.0 : 1.0);
+}
+
+/** Mode by mode, q = h + p obeys q'' + alpha q' + omega^2 q = 0 over Dt (p held): solved exactly. */
+SW_FUNC FSWWakeMode SW_WakeModeStep(float2 Z, float2 Zm, float W, int Kr, int Kc, bool bNyquist, bool bFold, float Dt, float Norm)
+{
+	FSWWakeMode M;
+	const float2 Q = 0.5 * (Z + Zm);
+	const float2 Dz = Z - Zm;
+	const float2 V = float2(0.5 * Dz.y, -0.5 * Dz.x);   // (0, -0.5) * (Z - Zm)
+	float2 Q1;
+	float2 V1;
+	if (W < 1e-4)
+	{
+		Q1 = Q;
+		V1 = float2(0.0, 0.0);
+	}
+	else
+	{
+		const float Decay = exp(-0.5 * SW_WAKE_ALPHA * Dt);
+		const float Wd = sqrt(max(W * W - 0.25 * SW_WAKE_ALPHA * SW_WAKE_ALPHA, 1e-6));
+		const float Cs = cos(Wd * Dt);
+		const float Sn = sin(Wd * Dt);
+		const float S = Sn / Wd;
+		Q1 = Decay * (Q * Cs + (V + 0.5 * SW_WAKE_ALPHA * Q) * S);
+		V1 = Decay * (V * Cs - (W * W * Q + 0.5 * SW_WAKE_ALPHA * V) * S);
+	}
+	M.Out = float2(Q1.x - V1.y, Q1.y + V1.x) * Norm;     // Q1 + i V1
+	M.Disp = float2(0.0, 0.0);
+	if (bFold && !(W < 1e-4) && !bNyquist)
+	{
+		const float Kn = sqrt(float(Kr * Kr + Kc * Kc));
+		M.Disp = SW_CMul(Q1, float2(-float(Kc) / Kn, float(Kr) / Kn)) * Norm;
+	}
+	return M;
+}
+
+/** Bow wave 3's fold: the Jacobian from the displacement's differences north (Dn: R+1 minus R-1) and east (De), over the
+ *  spans Sx = chop / (rows spanned x cell), Sy likewise. */
+SW_FUNC float SW_WakeFold(float2 Dn, float2 De, float Sx, float Sy)
+{
+	return (1.0 + Dn.x * Sx) * (1.0 + De.y * Sy) - (De.x * Sy) * (Dn.y * Sx);
+}
+
+struct FSWWakeCellIn
+{
+	float2 Out;          // the inverse transform at the cell: next q (real) and velocity (imaginary)
+	float Pressure;
+	float OldH;
+	float Foam;
+	float Depth;
+	float PrevDepth;
+	float Beside;        // the deepest draft of the four neighbours
+	float NearFroude;
+	float Stir;
+	float PrevStir;
+	float PrevStirMid;
+	float NearStir;
+	float Lap;           // part 3: the waterline foam of the hulls within reach (0..1; 0 for the player's, FWakeGrid has none)
+	int Edge;
+	float Dt;
+	bool bBowFoam;
+};
+
+struct FSWWakeCellOut
+{
+	float H;
+	float Velocity;
+	float Foam;
+};
+
+/** The cell's new height, velocity and foam after the transform (StepOnce's last per-cell loop). */
+SW_FUNC FSWWakeCellOut SW_WakeCell(FSWWakeCellIn In)
+{
+	FSWWakeCellOut O;
+	float Next = In.Out.x - In.Pressure;
+	float Vel = In.Out.y;
+	if (In.Edge < SW_WAKE_SPONGE)
+	{
+		const float K = lerp(0.82, 1.0, float(In.Edge) / float(SW_WAKE_SPONGE));
+		Next *= K;
+		Vel *= K;
+	}
+	const float Kept = clamp(Next, -SW_WAKE_HEIGHT_CLAMP, SW_WAKE_HEIGHT_CLAMP);
+	const float Rate = abs(Kept - In.OldH) / In.Dt;
+	float Churn = max(0.0, Rate - SW_WAKE_FOAM_RATE) * 1.2 + (In.PrevDepth > 0.04 && In.Depth < 0.005 ? 4.0 * In.PrevDepth : 0.0);
+	if (In.bBowFoam && In.Depth < 0.005 && In.NearFroude > 0.3 && Kept > 0.015)
+	{
+		if (In.Beside > 0.02) Churn += 75.0 * (Kept - 0.015) * smoothstep(0.3, 0.42, In.NearFroude);
+	}
+	float Foam = clamp(In.Foam * exp(-In.Dt / SW_WAKE_FOAM_LIFE) + Churn * In.Dt * 2.0, 0.0, 1.0);
+	if (In.PrevStir > 0.0 && In.Stir == 0.0)
+	{
+		Foam = max(Foam, 0.7 * min(In.PrevStirMid, In.NearStir));
+	}
+	// Part 3: the water lapping white along another boat's waterline (the cells just outside her draft).
+	if (In.Lap > 0.0 && In.Depth < SW_WAKE_LAP_DEPTH && In.Beside > SW_WAKE_LAP_BESIDE) Foam = max(Foam, In.Lap);
+	O.H = Kept;
+	O.Velocity = Vel;
+	O.Foam = Foam;
+	return O;
+}
+
+/** The wake's smooth lane: diffused from its four neighbours (0 past the grid), decayed, set where a hull stirs, faded
+ *  into the sponge. */
+SW_FUNC float SW_WakeSlick(float S, float Up, float Down, float Left, float Right, float Stir, int Edge, float Dt, float Cell)
+{
+	const float Decay = exp(-Dt / SW_WAKE_SLICK_SECONDS);
+	const float Mix = min(SW_WAKE_SLICK_DIFFUSION * Dt / (Cell * Cell), 0.2);
+	float V = S + Mix * (Up + Down + Left + Right - 4.0 * S);
+	V *= Decay;
+	V = max(V, Stir);
+	if (Edge < SW_WAKE_SPONGE) V *= float(Edge) / float(SW_WAKE_SPONGE);
+	return V;
+}
+
+/** A kick's weight at a cell centre (P, m from the grid's corner): a Gaussian of its radius (at least half a cell), 0 under
+ *  0.02 (ApplyKicks's cut). */
+SW_FUNC float SW_WakeKickWeight(float2 P, float2 At, float Radius, float Cell)
+{
+	const float R = max(Radius, 0.5 * Cell);
+	const float2 D = P - At;
+	const float W = exp(-(D.x * D.x + D.y * D.y) / (R * R));
+	return W < 0.02 ? 0.0 : W;
+}
+
+/** Part 3 (hull flow): the air under the water, in the slick's place on the fine hull grid. Spread from its four neighbours
+ *  (0 past the grid) and decayed as the slick, but over SW_WAKE_BUBBLE_SECONDS; born where the water is white (the bow
+ *  wave's crest drives air under as it spills, Foam is this step's) and under a stirring hull (her trail), faded into the
+ *  sponge. */
+SW_FUNC float SW_WakeBubbles(float B, float Up, float Down, float Left, float Right, float Stir, float Foam, int Edge, float Dt, float Cell)
+{
+	const float Decay = exp(-Dt / SW_WAKE_BUBBLE_SECONDS);
+	const float Mix = min(SW_WAKE_BUBBLE_DIFFUSION * Dt / (Cell * Cell), 0.2);
+	float V = B + Mix * (Up + Down + Left + Right - 4.0 * B);
+	V *= Decay;
+	V = max(V, max(SW_WAKE_BUBBLE_STIR * Stir, Foam));
+	if (Edge < SW_WAKE_SPONGE) V *= float(Edge) / float(SW_WAKE_SPONGE);
+	return V;
+}
+
+/** Part 3: the strongest waterline foam of the hulls whose reach takes in the cell. Hull as SW_WakeNear's. */
+SW_FUNC float SW_WakeLap(float2 P, float4 Hull, float Lap, float Acc)
+{
+	const float2 D = P - float2(Hull.x, Hull.y);
+	if (D.x * D.x + D.y * D.y < Hull.z) return max(Acc, Lap);
+	return Acc;
+}
+
+/** The fastest hull within reach of a cell (as Stir, 0..1) and the highest length Froude number: one hull's terms.
+ *  Hull: (x, y from the grid's corner, reach squared, unused); Terms: (near stir, Froude). */
+SW_FUNC float2 SW_WakeNear(float2 P, float4 Hull, float2 Terms, float2 Acc)
+{
+	const float2 D = P - float2(Hull.x, Hull.y);
+	if (D.x * D.x + D.y * D.y < Hull.z) return float2(max(Acc.x, Terms.x), max(Acc.y, Terms.y));
+	return Acc;
+}

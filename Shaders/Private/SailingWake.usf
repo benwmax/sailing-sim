@@ -1,0 +1,237 @@
+// docs/gpu-water/ part 2: FWakeGrid's solver (WakeGrid.cpp StepOnce) on the GPU, stepped at each frame's own time. The
+// arithmetic is SailingWakeCommon.ush, which the CPU reference (GpuWakeReference.cpp) runs too; the transforms are
+// SailingWaveFFT.usf's FftCS. A cell (R, C) is element R * N + C of every buffer and texel (C, R) of the output, as the CPU
+// grid uploaded it. The hulls' stamp (draft, stir, mid-stir) comes from the CPU (FWakeGrid::GpuStamp) as a list of cells.
+#include "/Engine/Public/Platform.ush"
+#include "/SailingShaders/Private/SailingWaveFFTCommon.ush"
+#include "/SailingShaders/Private/SailingWakeCommon.ush"
+
+uint N;
+float Cell;
+float Dt;
+
+// ---- Stamp: this step's hull stamp, cleared then scattered from the CPU's list -------------------------------------------
+uint StampCount;
+StructuredBuffer<uint> StampCells;
+StructuredBuffer<float4> StampValues;      // draft, stir, mid-stir, 0
+RWStructuredBuffer<float4> StampDst;
+
+[numthreads(8, 8, 1)]
+void ClearStampCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	StampDst[Id.y * N + Id.x] = float4(0.0, 0.0, 0.0, 0.0);
+}
+
+[numthreads(64, 1, 1)]
+void ScatterStampCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= StampCount) return;
+	const uint I = StampCells[Id.x];
+	if (I < N * N) StampDst[I] = StampValues[Id.x];
+}
+
+// ---- Shift: the grid moved by whole cells (FWakeGrid::Follow): each cell takes the one Move rows and columns on ----------
+int2 Move;                                 // rows, columns
+StructuredBuffer<float4> ShiftSrc;
+RWStructuredBuffer<float4> ShiftDst;
+
+[numthreads(8, 8, 1)]
+void ShiftCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const int SR = int(Id.y) + Move.x;
+	const int SC = int(Id.x) + Move.y;
+	float4 V = float4(0.0, 0.0, 0.0, 0.0);
+	if (SR >= 0 && SR < int(N) && SC >= 0 && SC < int(N)) V = ShiftSrc[uint(SR) * N + uint(SC)];
+	ShiftDst[Id.y * N + Id.x] = V;
+}
+
+// ---- Kicks: blows and marks on the surface (FWakeGrid::ApplyKicks), each cell outside the sponge takes each in turn -----
+uint KickCount;
+StructuredBuffer<float4> KickA;            // x, y from the corner (m), radius, down (m/s)
+StructuredBuffer<float4> KickB;            // foam, calm
+RWStructuredBuffer<float4> StateRW;        // height, velocity, foam, slick
+
+[numthreads(8, 8, 1)]
+void KickCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	if (SW_WakeEdge(int(Id.y), int(Id.x), int(N)) < SW_WAKE_SPONGE) return;
+	const uint I = Id.y * N + Id.x;
+	float4 S = StateRW[I];
+	const float2 P = float2((float(Id.y) + 0.5) * Cell, (float(Id.x) + 0.5) * Cell);
+	for (uint K = 0; K < KickCount; ++K)
+	{
+		const float4 A = KickA[K];
+		const float W = SW_WakeKickWeight(P, A.xy, A.z, Cell);
+		if (W <= 0.0) continue;
+		const float4 B = KickB[K];
+		S.y -= A.w * W;
+		S.z = max(S.z, saturate(B.x) * W);
+		S.w = max(S.w, saturate(B.y) * W);
+	}
+	StateRW[I] = S;
+}
+
+// ---- Pressure: the draft softened over a cell, and q + i v packed for the forward transform ------------------------------
+StructuredBuffer<float4> StateIn;
+StructuredBuffer<float4> StampCur;
+RWStructuredBuffer<float> PressureOut;
+RWStructuredBuffer<float2> Spec;
+
+[numthreads(8, 8, 1)]
+void PressureCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const int R = int(Id.y);
+	const int C = int(Id.x);
+	float Sum = 0.0;
+	float Weight = 0.0;
+	for (int Y = -1; Y <= 1; ++Y)
+	{
+		for (int X = -1; X <= 1; ++X)
+		{
+			const int RR = R + Y;
+			const int CC = C + X;
+			if (RR < 0 || RR >= int(N) || CC < 0 || CC >= int(N)) continue;
+			const float K = SW_WakeBlurWeight(X, Y);
+			Sum += K * StampCur[uint(RR) * N + uint(CC)].x;
+			Weight += K;
+		}
+	}
+	const uint I = Id.y * N + Id.x;
+	const float P = SW_WAKE_PRESSURE * Sum / Weight;
+	PressureOut[I] = P;
+	const float4 S = StateIn[I];
+	Spec[I] = float2(S.x + P, S.y);
+}
+
+// ---- Modes: each over the step; the displacement beside it (bow wave 3) -----------------------------------------------------
+uint bFold;
+StructuredBuffer<float2> SpecIn;
+RWStructuredBuffer<float2> ModesOut;       // N^2 of q + i v, then (with the fold) N^2 of displacement
+
+[numthreads(8, 8, 1)]
+void ModeCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const int R = int(Id.y);
+	const int C = int(Id.x);
+	const int Ni = int(N);
+	const int Rm = (Ni - R) % Ni;
+	const int Cm = (Ni - C) % Ni;
+	const int Kr = SW_WakeSignedIndex(R, Ni);
+	const int Kc = SW_WakeSignedIndex(C, Ni);
+	const uint I = Id.y * N + Id.x;
+	const float2 Z = SpecIn[I];
+	const float2 Mirror = SpecIn[uint(Rm) * N + uint(Cm)];
+	const float Dk = float(SW_TWO_PI) / (float(N) * Cell);
+	const float NN = float(N) * float(N);
+	const FSWWakeMode M = SW_WakeModeStep(Z, float2(Mirror.x, -Mirror.y), SW_WakeOmega(Kr, Kc, Dk), Kr, Kc,
+		R == Ni / 2 || C == Ni / 2, bFold != 0, Dt, 1.0 / NN);
+	ModesOut[I] = M.Out;
+	if (bFold != 0) ModesOut[N * N + I] = M.Disp;
+}
+
+// ---- Update: the fold, then each cell's height, velocity and foam ---------------------------------------------------------
+uint bBowFoam;
+uint bFirst;                               // the grid's first step: the previous draft is this one
+uint HullCount;
+StructuredBuffer<float2> Back;             // the inverse transforms (ModesOut)
+StructuredBuffer<float> PressureIn;
+StructuredBuffer<float4> StampPrev;
+StructuredBuffer<float4> HullPlace;        // x, y from the corner (m), reach squared
+StructuredBuffer<float4> HullTerms;        // near stir, Froude, waterline foam (part 3)
+RWStructuredBuffer<float4> StateOut;
+RWStructuredBuffer<float> FoldOut;
+
+[numthreads(8, 8, 1)]
+void UpdateCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const int R = int(Id.y);
+	const int C = int(Id.x);
+	const int Ni = int(N);
+	const uint I = Id.y * N + Id.x;
+	const uint Ru = uint(max(R - 1, 0));
+	const uint Rd = uint(min(R + 1, Ni - 1));
+	const uint Cl = uint(max(C - 1, 0));
+	const uint Cr = uint(min(C + 1, Ni - 1));
+	const uint NN = N * N;
+	float Fold = 1.0;
+	if (bFold != 0)
+	{
+		const float Sx = SW_WAKE_CHOP / (float(int(Rd) - int(Ru)) * Cell);
+		const float Sy = SW_WAKE_CHOP / (float(int(Cr) - int(Cl)) * Cell);
+		const float2 Dn = Back[NN + Rd * N + Id.x] - Back[NN + Ru * N + Id.x];
+		const float2 De = Back[NN + Id.y * N + Cr] - Back[NN + Id.y * N + Cl];
+		Fold = SW_WakeFold(Dn, De, Sx, Sy);
+	}
+	FoldOut[I] = Fold;
+
+	const float2 P = float2((float(R) + 0.5) * Cell, (float(C) + 0.5) * Cell);
+	float2 Near = float2(0.0, 0.0);
+	float Lap = 0.0;
+	for (uint H = 0; H < HullCount; ++H)
+	{
+		const float4 Place = HullPlace[H];
+		const float4 Terms = HullTerms[H];
+		Near = SW_WakeNear(P, Place, Terms.xy, Near);
+		Lap = SW_WakeLap(P, Place, Terms.z, Lap);
+	}
+
+	const float4 S = StateIn[I];
+	const float4 Cur = StampCur[I];
+	const float4 Prev = StampPrev[I];
+	FSWWakeCellIn In;
+	In.Out = Back[I];
+	In.Pressure = PressureIn[I];
+	In.OldH = S.x;
+	In.Foam = S.z;
+	In.Depth = Cur.x;
+	In.PrevDepth = bFirst != 0 ? Cur.x : Prev.x;
+	In.Beside = max(max(StampCur[Ru * N + Id.x].x, StampCur[Rd * N + Id.x].x), max(StampCur[Id.y * N + Cl].x, StampCur[Id.y * N + Cr].x));
+	In.NearFroude = Near.y;
+	In.Stir = Cur.y;
+	In.PrevStir = Prev.y;
+	In.PrevStirMid = Prev.z;
+	In.NearStir = Near.x;
+	In.Lap = Lap;
+	In.Edge = SW_WakeEdge(R, C, Ni);
+	In.Dt = Dt;
+	In.bBowFoam = bBowFoam != 0;
+	const FSWWakeCellOut O = SW_WakeCell(In);
+	StateOut[I] = float4(O.H, O.Velocity, O.Foam, S.w);
+}
+
+// ---- Slick: the lane from the old lane's neighbours; the last step of a frame also writes the water's texture ------------
+// Part 3: on the fine hull grid (bBubbles) the channel holds the bubbles under the surface instead (SW_WakeBubbles).
+uint bWriteOut;
+uint bBubbles;
+StructuredBuffer<float4> SlickIn;          // UpdateCS's state (the slick still the old one)
+StructuredBuffer<float> FoldIn;
+RWStructuredBuffer<float4> SlickOut;
+RWTexture2D<float4> WakeOut;               // height, foam, slick (bubbles on the fine grid), fold (M_WaterV4's WakeGrid)
+
+[numthreads(8, 8, 1)]
+void SlickCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const int R = int(Id.y);
+	const int C = int(Id.x);
+	const int Ni = int(N);
+	const uint I = Id.y * N + Id.x;
+	const float4 S = SlickIn[I];
+	const float Up = R > 0 ? SlickIn[I - N].w : 0.0;
+	const float Down = R < Ni - 1 ? SlickIn[I + N].w : 0.0;
+	const float Left = C > 0 ? SlickIn[I - 1].w : 0.0;
+	const float Right = C < Ni - 1 ? SlickIn[I + 1].w : 0.0;
+	const int Edge = SW_WakeEdge(R, C, Ni);
+	const float Slick = bBubbles != 0
+		? SW_WakeBubbles(S.w, Up, Down, Left, Right, StampCur[I].y, S.z, Edge, Dt, Cell)
+		: SW_WakeSlick(S.w, Up, Down, Left, Right, StampCur[I].y, Edge, Dt, Cell);
+	const float4 V = float4(S.x, S.y, S.z, Slick);
+	SlickOut[I] = V;
+	if (bWriteOut != 0) WakeOut[uint2(Id.x, Id.y)] = float4(V.x, V.z, V.w, FoldIn[I]);
+}

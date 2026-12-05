@@ -116,21 +116,31 @@ float FWakeGrid::CellFor(int32 InN, float BaseCell, float HullLength)
 	return FMath::Max(BaseCell, Wanted);
 }
 
-void FWakeGrid::Follow(const FVector2D& Point)
+FIntPoint FWakeGrid::FollowCorner(const FVector2D& Point)
 {
-	if (!IsValid()) return;
+	if (!IsValid()) return FIntPoint(0, 0);
 	const float Size = N * Cell;
 	if (!bPlaced)
 	{
 		Corner = FVector2D(FMath::GridSnap(Point.X - 0.5f * Size, Cell), FMath::GridSnap(Point.Y - 0.5f * Size, Cell));
 		bPlaced = true;
-		return;
+		return FIntPoint(0, 0);
 	}
 	const FVector2D Centre = Corner + FVector2D(0.5f * Size, 0.5f * Size);
 	const FVector2D Off = Point - Centre;
-	if (FMath::Abs(Off.X) < 0.25f * Size && FMath::Abs(Off.Y) < 0.25f * Size) return;
+	if (FMath::Abs(Off.X) < FollowShare * Size && FMath::Abs(Off.Y) < FollowShare * Size) return FIntPoint(0, 0);
 	// Shift by whole cells: what is still inside the grid keeps its waves.
 	const int32 DR = FMath::RoundToInt(Off.X / Cell), DC = FMath::RoundToInt(Off.Y / Cell);
+	Corner += FVector2D(DR * Cell, DC * Cell);
+	return FIntPoint(DR, DC);
+}
+
+void FWakeGrid::Follow(const FVector2D& Point)
+{
+	if (!IsValid()) return;
+	const FIntPoint Move = FollowCorner(Point);
+	const int32 DR = Move.X, DC = Move.Y;
+	if (DR == 0 && DC == 0) return;
 	auto Shift = [&](TArray<float>& A)
 	{
 		TArray<float> B;
@@ -148,7 +158,6 @@ void FWakeGrid::Follow(const FVector2D& Point)
 		A = MoveTemp(B);
 	};
 	for (TArray<float>* A : { &H, &Velocity, &Depth, &PrevDepth, &FoamField, &SlickField, &Stir, &StirMid }) Shift(*A);
-	Corner += FVector2D(DR * Cell, DC * Cell);
 }
 
 float FWakeGrid::DisplacedDepth(const FHull& Hull, const FVector2D& P) const
@@ -341,6 +350,96 @@ FWakeBlendClock::FPick FWakeBlendClock::Advance(double Dt)
 	return Pick;
 }
 
+void FWakeGrid::StampCell(const TArray<FHull>& Hulls, int32 R, int32 C, float& OutD, float& OutSt, float& OutNr, float& OutMid, float& OutFr) const
+{
+	const FVector2D P = Corner + FVector2D((R + 0.5f) * Cell, (C + 0.5f) * Cell);
+	float D = 0.f, St = 0.f, Nr = 0.f, Mid = 0.f, Fr = 0.f;
+	for (const FHull& Hull : Hulls)
+	{
+		if (Hull.Shape && FVector2D::DistSquared(P, Hull.Position) < FMath::Square(float(Hull.Shape->BowX - Hull.Shape->SternX) + 2.f))
+		{
+			const float HullD = DisplacedDepth(Hull, P);
+			Nr = FMath::Max(Nr, FMath::Min(FMath::Abs(Hull.Speed) / 2.5f, 1.f));
+			// Bow wave 2 (docs/bow-wave/): her speed for her length (the waterline's, or 85% of her overall length).
+			const float Lwl = Hull.Shape->WaterlineHalfLength > 0.0 ? 2.f * float(Hull.Shape->WaterlineHalfLength) : 0.85f * float(Hull.Shape->BowX - Hull.Shape->SternX);
+			Fr = FMath::Max(Fr, FMath::Abs(Hull.Speed) / FMath::Sqrt(9.81f * FMath::Max(Lwl, 0.5f)));
+			D = FMath::Max(D, HullD);
+			// sailing-feedback #9: the lane she leaves goes with her speed (full from 2.5 m/s, about 5 kn), so a
+			// boat drifting or tied up leaves none.
+			if (HullD > 0.02f)
+			{
+				const float HullSt = FMath::Min(FMath::Abs(Hull.Speed) / 2.5f, 1.f);
+				St = FMath::Max(St, HullSt);
+				// Her middle (full to 20% of her half beam, none past 65%, inside her wetted width): where the bubble trail starts.
+				Mid = FMath::Max(Mid, HullSt * (1.f - FMath::SmoothStep(0.2f, 0.65f, SideRatio(Hull, P))));
+			}
+		}
+	}
+	// docs/wake-diamond/: a hull that reaches the grid's edge (a ship passing a small boat's grid) presses fading out
+	// over the band inside the sponge instead of ending in a cliff at the edge, whose waves the periodic transform
+	// would start on the far side of the grid as well.
+	const int32 Edge = FMath::Min(FMath::Min(R, N - 1 - R), FMath::Min(C, N - 1 - C));
+	if (Edge < 2 * kSponge) D *= FMath::SmoothStep(float(kSponge), float(2 * kSponge), float(Edge));
+	OutD = D;
+	OutSt = St;
+	OutNr = Nr;
+	OutMid = Mid;
+	OutFr = Fr;
+}
+
+void FWakeGrid::GpuStamp(const TArray<FHull>& Hulls, FGpuStamp& Out) const
+{
+	Out.Cells.Reset();
+	Out.Values.Reset();
+	if (!IsValid()) return;
+	// Only cells within some hull's reach can be pressed or stirred (StampCell's test): the box round every reach.
+	int32 R0 = N, R1 = -1, C0 = N, C1 = -1;
+	for (const FHull& Hull : Hulls)
+	{
+		if (!Hull.Shape) continue;
+		const double Reach = double(Hull.Shape->BowX - Hull.Shape->SternX) + 2.0;
+		const FVector2D L = (Hull.Position - Corner) / Cell;
+		const double Span = Reach / Cell + 1.0;
+		R0 = FMath::Min(R0, FMath::Max(0, FMath::FloorToInt(L.X - Span)));
+		R1 = FMath::Max(R1, FMath::Min(N - 1, FMath::CeilToInt(L.X + Span)));
+		C0 = FMath::Min(C0, FMath::Max(0, FMath::FloorToInt(L.Y - Span)));
+		C1 = FMath::Max(C1, FMath::Min(N - 1, FMath::CeilToInt(L.Y + Span)));
+	}
+	if (R1 < R0 || C1 < C0) return;
+	// Each row's pressed cells, then joined in row order (the GPU scatters them; every cell appears once).
+	TArray<FGpuStamp> Rows;
+	Rows.SetNum(R1 - R0 + 1);
+	WakeParallel(R1 - R0 + 1, [&](int32 RI)
+	{
+		const int32 R = R0 + RI;
+		FGpuStamp& Row = Rows[RI];
+		for (int32 C = C0; C <= C1; ++C)
+		{
+			float D = 0.f, St = 0.f, Nr = 0.f, Mid = 0.f, Fr = 0.f;
+			StampCell(Hulls, R, C, D, St, Nr, Mid, Fr);
+			if (D <= 0.f && St <= 0.f && Mid <= 0.f) continue;
+			Row.Cells.Add(R * N + C);
+			Row.Values.Add(FVector3f(D, St, Mid));
+		}
+	});
+	for (const FGpuStamp& Row : Rows)
+	{
+		Out.Cells.Append(Row.Cells);
+		Out.Values.Append(Row.Values);
+	}
+}
+
+bool FWakeGrid::GpuHullTerms(const FHull& Hull, FVector4f& OutPlace, FVector2f& OutTerms) const
+{
+	if (!Hull.Shape) return false;
+	const FVector2D Rel = Hull.Position - Corner;
+	const float Reach = float(Hull.Shape->BowX - Hull.Shape->SternX) + 2.f;
+	const float Lwl = Hull.Shape->WaterlineHalfLength > 0.0 ? 2.f * float(Hull.Shape->WaterlineHalfLength) : 0.85f * float(Hull.Shape->BowX - Hull.Shape->SternX);
+	OutPlace = FVector4f(float(Rel.X), float(Rel.Y), Reach * Reach, 0.f);
+	OutTerms = FVector2f(FMath::Min(FMath::Abs(Hull.Speed) / 2.5f, 1.f), FMath::Abs(Hull.Speed) / FMath::Sqrt(9.81f * FMath::Max(Lwl, 0.5f)));
+	return true;
+}
+
 void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 {
 	// Each hull's draft at every cell (its pressure on the surface).
@@ -351,34 +450,8 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 	{
 		for (int32 C = 0; C < N; ++C)
 		{
-			const FVector2D P = Corner + FVector2D((R + 0.5f) * Cell, (C + 0.5f) * Cell);
 			float D = 0.f, St = 0.f, Nr = 0.f, Mid = 0.f, Fr = 0.f;
-			for (const FHull& Hull : Hulls)
-			{
-				if (Hull.Shape && FVector2D::DistSquared(P, Hull.Position) < FMath::Square(float(Hull.Shape->BowX - Hull.Shape->SternX) + 2.f))
-				{
-					const float HullD = DisplacedDepth(Hull, P);
-					Nr = FMath::Max(Nr, FMath::Min(FMath::Abs(Hull.Speed) / 2.5f, 1.f));
-					// Bow wave 2 (docs/bow-wave/): her speed for her length (the waterline's, or 85% of her overall length).
-					const float Lwl = Hull.Shape->WaterlineHalfLength > 0.0 ? 2.f * float(Hull.Shape->WaterlineHalfLength) : 0.85f * float(Hull.Shape->BowX - Hull.Shape->SternX);
-					Fr = FMath::Max(Fr, FMath::Abs(Hull.Speed) / FMath::Sqrt(9.81f * FMath::Max(Lwl, 0.5f)));
-					D = FMath::Max(D, HullD);
-					// sailing-feedback #9: the lane she leaves goes with her speed (full from 2.5 m/s, about 5 kn), so a
-					// boat drifting or tied up leaves none.
-					if (HullD > 0.02f)
-					{
-						const float HullSt = FMath::Min(FMath::Abs(Hull.Speed) / 2.5f, 1.f);
-						St = FMath::Max(St, HullSt);
-						// Her middle (full to 20% of her half beam, none past 65%, inside her wetted width): where the bubble trail starts.
-						Mid = FMath::Max(Mid, HullSt * (1.f - FMath::SmoothStep(0.2f, 0.65f, SideRatio(Hull, P))));
-					}
-				}
-			}
-			// docs/wake-diamond/: a hull that reaches the grid's edge (a ship passing a small boat's grid) presses fading out
-			// over the band inside the sponge instead of ending in a cliff at the edge, whose waves the periodic transform
-			// would start on the far side of the grid as well.
-			const int32 Edge = FMath::Min(FMath::Min(R, N - 1 - R), FMath::Min(C, N - 1 - C));
-			if (Edge < 2 * kSponge) D *= FMath::SmoothStep(float(kSponge), float(2 * kSponge), float(Edge));
+			StampCell(Hulls, R, C, D, St, Nr, Mid, Fr);
 			Depth[R * N + C] = D;
 			Stir[R * N + C] = St;
 			NearStir[R * N + C] = Nr;
