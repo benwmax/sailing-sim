@@ -8,6 +8,7 @@
 #include "HullClip.h"
 #include "CapsizeWater.h"
 #include "BowCrash.h"
+#include "FarWake.h"
 #include "ShoreWash.h"
 #include "WaterSurface.generated.h"
 
@@ -268,6 +269,8 @@ public:
 	 *  slaps throw spray as wings along the flare, mark the wake grid (a ring and foam), jump the bow's curl, and every hull
 	 *  in the water gets the curl and the peel. Off, the one-point slam on the first hull as before. */
 	static bool BowCrashOn();
+	/** docs/far-wake/: every vessel's lane at any distance (High and Ultra; sailing.FarWake, -SailingNoFarWake). */
+	static bool FarWakeOn();
 	/** This boat's contact strip (BowCrashVisuals.cpp), or null when the kit is off or she is out of reach. */
 	const Sailing::FBowCrash* BowCrashFor(const AActor* Boat) const;
 	/** Capsize water's switch (docs/capsize-water/): the console's sailing.CapsizeWater (default on, GCapsizeWater in
@@ -527,6 +530,11 @@ private:
 	struct FBowCrashStats { int32 Entries = 0; int32 Slaps = 0; int32 Emitted = 0; int32 Refused = 0; float MaxClosing = 0.f; float Seconds = 0.f; };
 	FBowCrashStats BowCrashStats;
 	void UpdateBowCrash(float DeltaSeconds);
+	// Far wake lanes (docs/far-wake/, FarWakeVisuals.cpp): FFarWakeMap round the camera, its changed cells uploaded.
+	TUniquePtr<Sailing::FFarWakeMap> FarWake;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> FarWakeTexture;
+	bool bFarWakeWasOn = false;
+	void UpdateFarWake();
 	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;
