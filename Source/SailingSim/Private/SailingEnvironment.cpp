@@ -1432,19 +1432,30 @@ void ASailingEnvironment::UpdateStormSky(const FVector& CameraPos, float DeltaSe
 		for (const SailingStormSky::FScudCard& C : Plan)
 			if (!ScudShade.Contains(CellKey(C))) ScudShade.Add(CellKey(C), ShadeOf(C));
 	}
-	if (ScudCards->GetInstanceCount() != Plan.Num())
+	// A fixed instance count (the tier's cards): the plan's count changes as cards cross the ring's edge, and rebuilding the
+	// ISM then re-adds every instance with empty custom data for a frame. Spare instances wait at the camera with zero scale
+	// and no amount.
+	if (ScudCards->GetInstanceCount() != Cards)
 	{
 		ScudCards->ClearInstances();
-		for (int32 K = 0; K < Plan.Num(); ++K) ScudCards->AddInstance(FTransform::Identity, true);
+		for (int32 K = 0; K < Cards; ++K) ScudCards->AddInstance(FTransform::Identity, true);
 	}
 	ScudCards->SetVisibility(Plan.Num() > 0);
 	if (Plan.Num() == 0) return;
+	const int32 Spare = Cards - Plan.Num();
+	for (int32 K = 0; K < Spare; ++K)
+	{
+		ScudCards->UpdateInstanceTransform(K, FTransform(FQuat::Identity, CameraPos, FVector::ZeroVector), true, false, true);
+		ScudCards->SetCustomDataValue(K, 0, 0.f, false);
+	}
 	ScudMaterial->SetScalarParameterValue(TEXT("ScudPhase"), float(ScudPhase));
 	const FVector CamMapCm = SailingFrame::ToMapCm(GetWorld(), CameraPos);
-	for (int32 K = 0; K < Plan.Num(); ++K)
+	for (int32 Pi = 0; Pi < Plan.Num(); ++Pi)
 	{
-		// Farthest first: an ISM's translucent instances blend in index order, so the near cards draw over the far ones.
-		const SailingStormSky::FScudCard& C = Plan[Plan.Num() - 1 - K];
+		// Farthest first (after the spares): an ISM's translucent instances blend in index order, so the near cards draw
+		// over the far ones.
+		const int32 K = Spare + Pi;
+		const SailingStormSky::FScudCard& C = Plan[Plan.Num() - 1 - Pi];
 		const FVector P(C.X, C.Y, C.Z);
 		// Facing the camera (the plane's +Z), its width level: a ragged sheet seen from wherever you are.
 		FVector N = CamMapCm / CmPerMeter - P;

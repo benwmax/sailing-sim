@@ -5727,16 +5727,19 @@ float3 q = float3(m.x * 0.0004, m.y * 0.0008, Seed * 5.17 + Phase * 0.004);
 float b = Billow.SampleLevel(BillowSampler, q, clamp(log2(pix / 19.5), 0.0, 6.0)).r;
 float3 dq = float3(m.x * 0.0013, m.y * 0.0026, Seed * 3.31 + Phase * 0.009);
 float h = Detail.SampleLevel(DetailSampler, dq, clamp(log2(pix / 12.0), 0.0, 5.0)).r;
-float oval = 1.0 - smoothstep(0.3, 1.0, length(c * float2(1.0, 1.3)));
-float dens = saturate((b - 0.79) * 3.0 + oval * 1.3 - 0.6);
-dens = saturate(dens - (1.0 - h) * 0.5 * (1.0 - 0.5 * oval));
+// Ragged, not a soft lens (Mac stills Dec 5: the first cut read as faint smudges): the billows decide most of the shape
+// and the oval only keeps it on the card; then the detail noise eats deep into it and the edge is cut steep (SCUD_EDGE), so
+// it breaks into torn shreds with dark cores.
+float oval = 1.0 - smoothstep(0.2, 1.0, length(c * float2(1.0, 1.3)));
+float dens = saturate((b - 0.72) * 4.0 + oval * 1.1 - 0.5);
+dens = saturate((dens - (1.0 - h) * 0.75 * (1.0 - 0.4 * oval)) * SCUD_EDGE);
 // Not on top of the camera (a card that size seen from under 150 m is a grey wall), and soft at the card's own edge.
 float nearF = smoothstep(150.0, 400.0, dist);
 float edge = smoothstep(1.0, 0.85, max(abs(c.x), abs(c.y)));
 return saturate(Amount * dens * nearF * edge * SCUD_OPACITY);
 """
 # The densest a card gets (its core) and its colour: storm scud is darker than the deck above it (wet, in the deck's shade).
-SCUD = dict(Opacity=0.8, Color=(0.30, 0.32, 0.36, 1))
+SCUD = dict(Opacity=0.92, Edge=2.2, Color=(0.20, 0.21, 0.24, 1))
 
 
 def build_scud():
@@ -5757,7 +5760,7 @@ def build_scud():
     for k, n in enumerate(("Billow", "Detail")):
         inputs[n] = node(mat, unreal.MaterialExpressionTextureObjectParameter, -900, 800 + 60 * k, parameter_name=n,
                          texture=unreal.load_asset(f"/Game/Materials/Clouds/T_Cloud{n}"))
-    c = custom(mat, SCUD_CODE.replace("SCUD_OPACITY", repr(float(SCUD["Opacity"]))), list(inputs.keys()),
+    c = custom(mat, SCUD_CODE.replace("SCUD_OPACITY", repr(float(SCUD["Opacity"]))).replace("SCUD_EDGE", repr(float(SCUD["Edge"]))), list(inputs.keys()),
                unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
     for name, n in inputs.items():
         connect(n, "", c, name)

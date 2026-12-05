@@ -38,7 +38,10 @@ it on any tier.
 
 Ragged low cloud racing under the deck. Each is a see-through card facing the camera, lit like the rain curtains (the sun
 through the deck above it, the sky light, the lightning), its cloud from the billow and detail noise in a loose oval, torn
-at the edges and boiling slowly.
+at the edges and boiling slowly. The first cut (Mac stills, Dec 5) read as faint soft smudges, so the second is mostly
+billow-shaped with the oval only holding it on the card, eaten deep by the detail noise and cut with a steep edge
+(`SCUD` Edge 2.2), denser (0.92) and darker (albedo 0.2). The ISM keeps one instance per card of the tier, spares at zero
+scale, so the count never changes under it.
 
 | Tier | Cards |
 |---|---|
