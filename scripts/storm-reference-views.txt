@@ -1,0 +1,14 @@
+# docs/storm-reference/: the storm reference set's eight fixed views (storm plan step 0), one per line: name|game arguments.
+# Read by scripts/storm-reference.sh (Mac) and scripts/windows/storm-reference-win.ps1 (PC); the tier is added by them.
+# Lake views run the thunderstorm (its front comes from 290 deg and reaches the start at 150 s of weather time); the Gulf
+# views run the Ocean gale card (-SailingOceanGale: the mistral's gale, 35 kn from 160 deg, its sea with it). Lightning
+# stays on: its strikes are seeded, so runs match. Change a line only with a note in docs/storm-reference/README.md: every
+# later storm change is compared against these.
+shelf-arriving|-SailingWorld=Lake -SailingLaunch=1 -SailingWeather=Thunderstorm -SailingWeatherTime=150 -SailingStormDelay=200 -SailingDate=2026-10-15 -SailingHour=15 -SailingWind=14 -SailingTWA=70 -SailingHoldTWA=70 -SailingCapture=Chase -SailingCaptureAbsolute -SailingCaptureBearing=110
+under-deck|-SailingWorld=Lake -SailingLaunch=1 -SailingWeather=Thunderstorm -SailingHour=16 -SailingWeatherTime=200 -SailingTWA=100 -SailingHoldTWA=100 -SailingCamYaw=200 -SailingCamPitch=-8
+rain-core|-SailingWorld=Lake -SailingLaunch=1 -SailingWeather=Thunderstorm -SailingHour=16 -SailingWeatherTime=330 -SailingTWA=100 -SailingHoldTWA=100 -SailingCamYaw=200 -SailingCamPitch=-4 -SailingCamDist=14
+lake-gale|-SailingWorld=Lake -SailingLaunch=1 -SailingWeather=Thunderstorm -SailingHour=16 -SailingWeatherTime=165 -SailingTWA=120 -SailingHoldTWA=120 -SailingCamYaw=160 -SailingCamPitch=-3 -SailingCamDist=22
+shore-trees|-SailingWorld=Lake -SailingDrill=LeavetheDock -SailingWeather=Thunderstorm -SailingHour=16 -SailingWeatherTime=170 -SailingCamYaw=160 -SailingCamPitch=-6 -SailingCamDist=30
+night-strike|-SailingDate=2026-10-22 -SailingWorld=Lake -SailingLaunch=1 -SailingWeather=Thunderstorm -SailingHour=21 -SailingWeatherTime=260 -SailingTWA=100 -SailingHoldTWA=100 -SailingCamYaw=200 -SailingCamPitch=2 -SailingCamDist=16
+gulf-gale-helm|-SailingWorld=Gulf -SailingLaunch=2 -SailingWeather=Mistral -SailingOceanGale -SailingWind=35 -SailingDate=2026-11-20 -SailingHour=13 -SailingWeatherTime=60 -SailingTWA=60 -SailingHoldTWA=60 -SailingCapture=HelmEye
+gulf-gale-air|-SailingWorld=Gulf -SailingLaunch=2 -SailingWeather=Mistral -SailingOceanGale -SailingWind=35 -SailingDate=2026-11-20 -SailingHour=13 -SailingWeatherTime=60 -SailingTWA=60 -SailingHoldTWA=60 -SailingCamYaw=210 -SailingCamPitch=-18 -SailingCamDist=60
