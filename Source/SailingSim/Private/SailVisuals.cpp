@@ -6,6 +6,7 @@
 #include "SailingGameMode.h"
 #include "WaterSurface.h"
 #include "Waves.h"
+#include "GaleSpray.h"
 #include "ProceduralMeshComponent.h"
 #include "BenchRunner.h"
 #include "Async/ParallelFor.h"
@@ -219,6 +220,11 @@ void ASailboatPawn::UpdateSailCloths(TArrayView<const FSailUpdate> Sails, float 
 	Drive.Time = VisualTime;
 	Drive.ApparentWindKnots = float(Boat.GetTelemetry().ApparentWindSpeed / kKnot);
 	Drive.Cunningham = float(Controls.Cunningham);
+	// docs/gale-spray/ (O8): past 24 kn of apparent wind a slack sail flogs harder and faster, at sea (SailingGaleSpray::FlogFor).
+	if (const ASailingGameMode* FlogGM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
+	{
+		Drive.bGaleFlog = SailingGaleSpray::On() && FlogGM->GetLake().bOcean;
+	}
 	Drive.GravityBody = BoatRoot->GetComponentTransform().InverseTransformVectorNoScale(FVector(0.f, 0.f, -1.f));
 	// Low draws the physics shape directly; Medium and High run the cloth (and traffic boats in the distance don't).
 	Drive.bSimulate = USailingSettings::Get()->Quality != ESailingQuality::Low && !bTrafficBoat;

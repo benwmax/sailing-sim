@@ -38,6 +38,7 @@ struct FSailClothDrive
 	float Time = 0.f;
 	float ApparentWindKnots = 10.f;
 	float Cunningham = 0.f;         // 0 = halyard soft (luff wrinkles in a breeze), 1 = tight
+	bool bGaleFlog = false;         // docs/gale-spray/: flog by SailingGaleSpray::FlogFor past 24 kn (harder, faster); false as before
 	FVector GravityBody = FVector(0.0, 0.0, -1.0); // gravity in the boat frame (she heels)
 	bool bSimulate = true;          // false: draw the target shape (Low tier)
 	/**
@@ -342,5 +343,7 @@ private:
 	TArray<float> RowLoad;     // each row's tension as the cloth feels it (eased toward its strip's: RowAt)
 	float MeanLoad = 1.f;
 	bool bStarted = false;
+	// docs/gale-spray/: the flog's phase (radians), carried from substep to substep so its beat can change with the wind.
+	float FlogPhase = 0.f;
 	float Accumulator = 0.f;
 };
