@@ -142,13 +142,21 @@ int32 ATrafficManager::AddPower(ETrafficKind Kind, double X, double Y, double He
 	{
 		Actor->Build(Kind, Name.StartsWith(TEXT("Tanker")));
 		PowerActors.Add(Id, Actor);
-		// -SailingNearShip=<m>: the player is moved this far abeam of the first ship, on her heading (measuring stills).
-		double NearM = 0.0;
+		// -SailingNearShip=<m>[,<deg>]: the player is moved this far abeam (to starboard) of the first ship, on her heading
+		// turned by <deg> (measuring stills; docs/ship-wake/: -55 or 125 lays her beam-on to the wake's cusp waves).
+		FString NearArg;
 		ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
-		if (Kind == ETrafficKind::Ship && GM && !GM->NearShipStart && FParse::Value(SailingArgs::Dev(), TEXT("SailingNearShip="), NearM) && NearM > 0.0)
+		if (Kind == ETrafficKind::Ship && GM && !GM->NearShipStart && FParse::Value(SailingArgs::Dev(), TEXT("SailingNearShip="), NearArg, false))
 		{
-			GM->NearShipStart = FLaunchSpot{ TEXT("Near ship"), X - NearM * FMath::Sin(Heading), Y + NearM * FMath::Cos(Heading), FMath::RadiansToDegrees(Heading) };
-			if (ASailboatPawn* Player = Cast<ASailboatPawn>(UGameplayStatics::GetPlayerPawn(this, 0))) Player->ResetBoat();
+			FString MStr, DegStr;
+			if (!NearArg.Split(TEXT(","), &MStr, &DegStr)) MStr = NearArg;
+			const double NearM = FCString::Atod(*MStr);
+			const double TurnDeg = DegStr.IsEmpty() ? 0.0 : FCString::Atod(*DegStr);
+			if (NearM > 0.0)
+			{
+				GM->NearShipStart = FLaunchSpot{ TEXT("Near ship"), X - NearM * FMath::Sin(Heading), Y + NearM * FMath::Cos(Heading), FMath::RadiansToDegrees(Heading) + TurnDeg };
+				if (ASailboatPawn* Player = Cast<ASailboatPawn>(UGameplayStatics::GetPlayerPawn(this, 0))) Player->ResetBoat();
+			}
 		}
 	}
 	return Id;

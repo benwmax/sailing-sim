@@ -61,8 +61,11 @@ finite differences), `.Field` (nothing changes without sources; `Height` and `Sa
 
 ## Feel check (Bean, before it ships on by default)
 
-Galveston Bay with ship-channel traffic: `-SailingWorld=1 -SailingTraffic=2 -SailingTrafficNear`, sit beside the channel
-and let a ship pass; compare with `-SailingNoShipWakes`. Tune by eye: the amplitudes in `FKelvinWake::AmplitudeFor` and
+Galveston Bay with ship-channel traffic: `-SailingWorld=1 -SailingTraffic=2 -SailingTrafficNear -SailingNearShip=150,-55
+-SailingWind=3` puts her 150 m to starboard of the tanker as it starts, beam-on to the wake's cusp waves (they run 35 deg
+off the ship's track, forward and outward; `-SailingNearShip=<m>` alone leaves her on the ship's heading, where the
+wake mostly pitches her: Mac, Dec 5: pitch 2-3x, roll unchanged). The wake reaches her about 110 s in. Compare with
+`-SailingNoShipWakes`. Tune by eye: the amplitudes in `FKelvinWake::AmplitudeFor` and
 `kTransverseShare` in KelvinWake.cpp.
 
 ## Not yet
