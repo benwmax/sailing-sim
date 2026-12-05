@@ -9,6 +9,8 @@
 #include "Fonts/FontMeasure.h"
 #include "Rendering/SlateRenderer.h"
 #include "Framework/Application/IInputProcessor.h"
+#include "GenericPlatform/InputDeviceRegistry.h"
+#include "SailingBindings.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/CommandLine.h"
@@ -403,6 +405,24 @@ namespace SailUI
 		// nightly's first-launch screen opening with the focus on Picture quality instead of Start your first job).
 		constexpr double MouseHoverWindowSeconds = 0.5;
 
+		// The prompts take the names of the pad last used (docs/dualsense/): a DualSense says Cross and L1, an Xbox pad A and LB.
+		void NotePadDevice(FInputDeviceId Device)
+		{
+			if (!Device.IsValid()) return;   // a synthetic key (-SailingUIScript) names no device: keep the names as they are
+			const TOptional<FInputDeviceDescriptor> Desc = FInputDeviceRegistry::FindDescriptor(Device);
+			const SailingBindings::EPadStyle Style = SailingBindings::PadStyleFor(Desc.IsSet(),
+				Desc.IsSet() ? Desc->InputDeviceName.ToString() : FString(), Desc.IsSet() ? Desc->HardwareDeviceIdentifier.ToString() : FString(),
+				PLATFORM_WINDOWS != 0);
+			static TOptional<SailingBindings::EPadStyle> Logged;
+			if (!Logged.IsSet() || *Logged != Style)
+			{
+				Logged = Style;
+				SAIL_LOG(Display, TEXT("Controller: %s names (device %d, %s)"), Style == SailingBindings::EPadStyle::PlayStation ? TEXT("PlayStation") : TEXT("Xbox"),
+					Device.GetId(), Desc.IsSet() ? *Desc->ToString() : TEXT("no descriptor"));
+			}
+			SailingBindings::SetPadStyle(Style);
+		}
+
 		class FDeviceTracker : public IInputProcessor
 		{
 		public:
@@ -412,7 +432,13 @@ namespace SailUI
 				// comes back only sets where the cursor is (macOS reports a jump from wherever it last saw it).
 				if (!App.IsActive()) bHaveCursor = false;
 			}
-			virtual bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& E) override { GGamepad = E.GetKey().IsGamepadKey(); GMouseActive = false; return false; }
+			virtual bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& E) override
+			{
+				GGamepad = E.GetKey().IsGamepadKey();
+				GMouseActive = false;
+				if (GGamepad) NotePadDevice(E.GetInputDeviceId());
+				return false;
+			}
 			virtual bool HandleMouseMoveEvent(FSlateApplication&, const FPointerEvent& E) override
 			{
 				// A real move is one measured from a position we saw ourselves: the window's first mouse event after it
@@ -429,7 +455,7 @@ namespace SailUI
 			}
 			virtual bool HandleAnalogInputEvent(FSlateApplication&, const FAnalogInputEvent& E) override
 			{
-				if (FMath::Abs(E.GetAnalogValue()) > 0.5f) { GGamepad = true; GMouseActive = false; }
+				if (FMath::Abs(E.GetAnalogValue()) > 0.5f) { GGamepad = true; GMouseActive = false; NotePadDevice(E.GetInputDeviceId()); }
 				return false;
 			}
 			virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent&) override { GGamepad = false; return false; }
