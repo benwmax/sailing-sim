@@ -568,6 +568,9 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   Phase 2c: roost flights at dawn and dusk, shelter ahead of a gust front (`FWildlifeConditions::FrontAheadM`) and
   migrant passes high in spring and fall are flock trips (`ETrip`, `StartTrip`, `SeekShelter`; `SailingSim.Wildlife.RoostFlights`,
   `.StormShelter`, `.MigrantPasses`).
+  Water touches (`docs/water-touches/`): `WaterTouch.h` turns splashes into wake-grid kicks and spray, and packs rings into
+  `TouchRings` (64x70) for `M_WaterV4`'s `TOUCH_RINGS` (keep it in step with `TouchRingSlope`); `sailing.WaterTouches`,
+  `-SailingClassicWaterTouches`, `-SailingDebugWaterTouches`.
   `-SailingNoWildlife`, `-SailingWildlifeScale=<f>`, `-SailingDebugBirds[=<k>]` (every bird k times its size, three quads and three bodies pinned in view, and a `Wildlife debug:` log line), `-SailingDebugBirdsPlain` (the engine's default material on every bird).
 - Wind on the water (W2, `docs/water-2/`): `AWaterSurface` keeps two wrap-around wind maps (near 256^2 over 3.2 km,
   512^2 on Ultra; far 128^2 over 16 km; texel i at i mod Res, refreshed in strips): RGB = roughness, local direction

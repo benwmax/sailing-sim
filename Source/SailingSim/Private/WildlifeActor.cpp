@@ -8,6 +8,7 @@
 #include "SailingGameMode.h"
 #include "SailingSettings.h"
 #include "SailingSim.h"
+#include "WaterSurface.h"
 #include "Async/Async.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -181,6 +182,14 @@ void AWildlifeActor::BeginPlay()
 	Flocks.SetBudget(Budget);
 	float Scale = 1.f;
 	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingWildlifeScale="), Scale)) Flocks.SetDensityScale(FMath::Max(0.0, double(Scale)));
+	// docs/water-touches/: the water life, on its own random stream (adding it moves no bird), with the same density knob.
+	bWaterLife = !Table.WaterLife.empty() && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoWaterLife"));
+	if (bWaterLife)
+	{
+		WaterLife.Reset(Table, 0x3a7e71f3ULL ^ uint64(GetTypeHash(Lake.FileName)));
+		WaterLife.SetBudget(Sailing::WaterLifeBudgetForTier(Tier));
+		WaterLife.SetDensityScale(FMath::Max(0.0, double(Scale)));
+	}
 	float DebugK = 10.f;
 	// (FParse::Param takes the bare flag only: -SailingDebugBirds=4 is read by the Value.)
 	const bool bDebugValue = FParse::Value(SailingArgs::Dev(), TEXT("SailingDebugBirds="), DebugK);
@@ -744,6 +753,16 @@ void AWildlifeActor::Tick(float DeltaSeconds)
 		StartMapBuild(N, E, false);
 	}
 
+	// docs/water-touches/: jumps by a quay or a bank land in the water by the terrain itself (the map's 50 m cells put 5 to
+	// 10% of the Vieux-Port's mullet splashes on the quays): a copy of the terrain round the camera, as BuildWorld's.
+	if (bWaterLife && Map.get() != WaterHeightMap)
+	{
+		const FLakeData& Lake = GM->GetLake();
+		auto Terrain = std::make_shared<const Sailing::FLakeTerrain>(Lake.bStreamed ? Lake.Terrain.WindowAround(N, E, MapHalfM + 500.0) : Lake.Terrain);
+		const double Tide = GM->GetTideHeight();
+		WaterLife.SetHeightAt([Terrain, Tide](double North, double East) { return Terrain->HeightAt(North, East) - Tide; });
+		WaterHeightMap = Map.get();
+	}
 	// On the sim clock: held (photo mode) the birds hold too.
 	const double Now = GM->GetSimTime();
 	const double Dt = LastSimTime < 0.0 ? 0.0 : FMath::Clamp(Now - LastSimTime, 0.0, 0.25);
@@ -751,7 +770,40 @@ void AWildlifeActor::Tick(float DeltaSeconds)
 	Sailing::FBirdObservers Obs;
 	GatherObservers(CameraMap, Obs, Dt);
 	const double T0 = FPlatformTime::Seconds();
-	Flocks.Update(Dt, Conditions(CameraMap), Obs, *Map);
+	const Sailing::FWildlifeConditions Cond = Conditions(CameraMap);
+	// docs/water-touches/ (wildlife Phase 2b's wiring): boils draw the birds (before their update), the birds' plunges and
+	// landings become the water's splashes and rings (after it, before the water life's own update).
+	if (bWaterLife) Flocks.SetFeedingSpots(WaterLife.Feeds());
+	Flocks.Update(Dt, Cond, Obs, *Map);
+	if (bWaterLife)
+	{
+		WaterLife.AddBirdSplashes(Flocks.Splashes());
+		WaterLife.Update(Dt, Cond, Obs, *Map);
+	}
+	{
+		if (!WaterActor.IsValid())
+		{
+			for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) { WaterActor = *It; break; }
+		}
+		if (AWaterSurface* Water = WaterActor.Get())
+		{
+			if (bWaterLife) Water->SetWaterTouches(WaterLife.Splashes(), WaterLife.Rings());
+			else
+			{
+				// Without the water life the birds' splashes still mark the water (no rings: those come from FWaterLife).
+				std::vector<Sailing::FWaterSplash> Birds;
+				for (const Sailing::FBirdSplash& B : Flocks.Splashes())
+				{
+					Sailing::FWaterSplash S;
+					S.North = B.North; S.East = B.East; S.SizeM = B.SizeM;
+					S.Kind = B.bPlunge ? Sailing::ESplashKind::Plunge : Sailing::ESplashKind::Landing;
+					S.Strength = B.bPlunge ? 1.f : 0.4f;
+					Birds.push_back(S);
+				}
+				Water->SetWaterTouches(Birds, std::vector<Sailing::FWaterRing>());
+			}
+		}
+	}
 	const double UpdateMs = (FPlatformTime::Seconds() - T0) * 1000.0;
 	DrawBirds(CameraMap);
 	if (!bRaftsLogged && !Flocks.PlacedRafts().empty() && Flocks.PlacedRafts()[0].State != 0)

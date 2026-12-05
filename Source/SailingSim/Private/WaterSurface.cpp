@@ -969,6 +969,8 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		UpdateCapsizeWater(SimDt);
 		// docs/bow-crash/: every boat's contact strip, so its slams' blows go into this step too (UpdateSpray throws the wings).
 		UpdateBowCrash(SimDt);
+		// docs/water-touches/: the animals' splashes (their blows go into this step too) and rings.
+		UpdateWaterTouches(SimDt);
 		UpdateWakeGrid(SimDt);
 		UpdateShoreMap();
 		// docs/spray-backlit/: -SailingNoSpray draws no spray at all, to tell what on the water is spray in a still.

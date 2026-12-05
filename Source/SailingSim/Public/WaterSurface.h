@@ -9,6 +9,7 @@
 #include "CapsizeWater.h"
 #include "BowCrash.h"
 #include "ShoreWash.h"
+#include "WaterTouch.h"
 #include "WaterSurface.generated.h"
 
 struct FLakeData;
@@ -275,6 +276,14 @@ public:
 	 *  capsized boat makes no splash, rings, foam or streams of her own and the wake grid presses her hull by the heel
 	 *  formula, as before. */
 	static bool CapsizeWaterOn();
+	/** Water touches' switch (docs/water-touches/): the console's sailing.WaterTouches (default on, GWaterTouches in
+	 *  WaterTouchVisuals.cpp, the one line to turn it off for a release), off with -SailingClassicWaterTouches. Off, the
+	 *  animals' splashes and rings leave the water as it was: no blows on the wake grid, no spray, no rings. */
+	static bool WaterTouchesOn();
+	/** docs/water-touches/ (AWildlifeActor, each frame): the animals' splashes since the last call (FWaterLife::Splashes, the
+	 *  birds' plunges and landings included; added to those waiting) and the rings spreading now (FWaterLife::Rings, ranked
+	 *  nearest in view first; they replace the last call's). UpdateWaterTouches draws them on the next tick. */
+	void SetWaterTouches(const std::vector<Sailing::FWaterSplash>& Splashes, const std::vector<Sailing::FWaterRing>& Rings);
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	float FarPlaneSizeMeters = 40000.f;
@@ -511,6 +520,7 @@ private:
 		float Seed = 0.f;
 		uint8 bCapsize = 0; // capsize water's: counted against its share of the pool, and a drop leaves a fleck of foam where it lands
 		uint8 bBowCrash = 0; // the bow crash kit's: counted against its share of the pool (kBowCrashPoolShare)
+		uint8 bTouch = 0; // water touches' (an animal's splash): counted against its share of the pool (docs/water-touches/)
 	};
 	TArray<FDroplet> Droplets;
 	TMap<TWeakObjectPtr<AActor>, FVector> LastBow;
@@ -527,6 +537,16 @@ private:
 	struct FBowCrashStats { int32 Entries = 0; int32 Slaps = 0; int32 Emitted = 0; int32 Refused = 0; float MaxClosing = 0.f; float Seconds = 0.f; };
 	FBowCrashStats BowCrashStats;
 	void UpdateBowCrash(float DeltaSeconds);
+	// Water touches (docs/water-touches/, WaterTouchVisuals.cpp): the animals' splashes waiting for the next tick, the rings now,
+	// and the rings packed for M_WaterV4 (TouchRings, TouchP).
+	std::vector<Sailing::FWaterSplash> PendingTouches;
+	std::vector<Sailing::FWaterRing> TouchRingsNow;
+	Sailing::FTouchRingTable TouchTable;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> TouchRingMap;
+	bool bTouchRingsOn = false;   // TouchP.z as last set
+	struct FWaterTouchStats { int32 Splashes = 0; int32 Kicks = 0; int32 Quads = 0; int32 Refused = 0; int32 Rings = 0; int32 Skipped = 0; int32 Crowded = 0; float Seconds = 0.f; };
+	FWaterTouchStats WaterTouchStats;
+	void UpdateWaterTouches(float DeltaSeconds);
 	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;
