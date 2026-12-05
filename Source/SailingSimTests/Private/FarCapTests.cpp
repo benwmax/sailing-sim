@@ -226,3 +226,24 @@ bool FFarGrainParamsTest::RunTest(const FString&)
 	TestTrue(TEXT("Size within its clamp"), Lake.A >= 0.4f && Gale.A <= 2.2f);
 	return true;
 }
+
+// docs/far-reflection-fade/: M_WaterV4's FarRefl from -SailingFarReflFade (off by default until the grain A/B picks a share).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarReflParamsTest, "SailingSim.Visual.FarGrain.ReflParams", FarCapFlags)
+bool FFarReflParamsTest::RunTest(const FString& Parameters)
+{
+	const FLinearColor Def = AWaterSurface::FarReflParams(false, FString());
+	TestEqual(TEXT("Default share"), Def.B, AWaterSurface::kDefaultFarReflShare);
+	TestEqual(TEXT("Default start"), Def.R, AWaterSurface::kDefaultFarReflStartM);
+	TestEqual(TEXT("Default end"), Def.G, AWaterSurface::kDefaultFarReflEndM);
+	const FLinearColor A = AWaterSurface::FarReflParams(false, TEXT("0.7"));
+	TestEqual(TEXT("Share only"), A.B, 0.7f);
+	TestEqual(TEXT("Share only keeps the start"), A.R, AWaterSurface::kDefaultFarReflStartM);
+	const FLinearColor B = AWaterSurface::FarReflParams(false, TEXT("2,300,900"));
+	TestEqual(TEXT("Share clamped to 1"), B.B, 1.f);
+	TestEqual(TEXT("Start 300"), B.R, 300.f);
+	TestEqual(TEXT("End 900"), B.G, 900.f);
+	const FLinearColor C = AWaterSurface::FarReflParams(false, TEXT("0.5,800,200"));
+	TestTrue(TEXT("End kept past the start"), C.G > C.R);
+	TestEqual(TEXT("Classic: off"), AWaterSurface::FarReflParams(true, TEXT("1")).B, 0.f);
+	return true;
+}
