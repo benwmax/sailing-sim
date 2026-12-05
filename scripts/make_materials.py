@@ -3667,39 +3667,48 @@ def ship_wake_terms():
                 f"float a = {w} * smoothstep(mn, 2.0 * mn, lam) / (1.0 + r * r * r * r) * smoothstep(2.0 * spacing, 4.0 * spacing, lam); "
                 f"float sp, cp; sincos(k * (kxa * c + abs(kya) * s), sp, cp); "
                 f"kH += a * cp; kGx -= a * sp * k * c; kGy -= a * sp * k * s * kSy; }}")
-    blocks = []
-    for i in range(NUM_SHIP_WAKES):
-        a, b = f"ShipWakeA{i}", f"ShipWakeB{i}"
-        blocks.append(f"""[branch] if ({b}.z > 0.0 && {b}.x >= 0.3)
+    a_list = ", ".join(f"ShipWakeA{i}" for i in range(NUM_SHIP_WAKES))
+    b_list = ", ".join(f"ShipWakeB{i}" for i in range(NUM_SHIP_WAKES))
+    # One loop body (not four copies): the vertex shader stays small (registers, occupancy) and the whole thing is skipped
+    # when there are no sources (AWaterSurface packs them first-to-last, so ShipWakeB0.z 0 means none).
+    return f"""// docs/ship-wake/: passing power vessels' Kelvin wakes (FKelvinWake), after the long waves' distance fade.
+[branch] if (ShipWakeB0.z > 0.0)
 {{
-    float kV = {b}.x, kL = max({b}.y, 1.0);
-    float kdx = p.x - {a}.x, kdy = p.y - {a}.y;
-    float kxa = kdx * {a}.z + kdy * {a}.w;      // along her heading (negative astern)
-    float kya = -kdx * {a}.w + kdy * {a}.z;     // to starboard
-    float kR = sqrt(kxa * kxa + kya * kya);
-    [branch] if (kxa < 0.0 && kR < 1500.0)
+    float4 swA[{NUM_SHIP_WAKES}] = {{ {a_list} }};
+    float4 swB[{NUM_SHIP_WAKES}] = {{ {b_list} }};
+    [loop] for (int swI = 0; swI < {NUM_SHIP_WAKES}; swI++)
     {{
-        float kFade = smoothstep(0.25 * kL, kL, kR) * (1.0 - smoothstep(1000.0, 1500.0, kR));
-        float kTh = atan2(abs(kya), -kxa);
-        float kOv = max(kTh - 0.339836909, 0.0) / 0.0174532925;
-        float kBase = {b}.z * kFade * exp(-kOv * kOv);
-        float kTan = min(tan(min(kTh, 0.339836909)), 0.9999 * 0.353553391);
-        float kRr = max(kR, kL);
-        float kDisc = sqrt(max(1.0 - 8.0 * kTan * kTan, 0.0));
-        float kTt = (1.0 - kDisc) / (4.0 * max(kTan, 1e-6));
-        float kTd = (1.0 + kDisc) / (4.0 * max(kTan, 1e-6));
-        float kWt = 0.35 * (1.0 - smoothstep(0.7, 1.0, min(kTh / 0.339836909, 1.0))) * sqrt(kL / kRr);
-        float kWd = kTan < 1e-6 ? 0.0 : pow(kL / kRr, 1.0 / 3.0);
-        float kSy = kya < 0.0 ? -1.0 : 1.0;
-        float kH = 0.0, kGx = 0.0, kGy = 0.0;
-        {wave("kTt", "kWt")}
-        {wave("kTd", "kWd")}
-        h += kBase * kH;
-        lsx += kBase * (kGx * {a}.z - kGy * {a}.w);
-        lsy += kBase * (kGx * {a}.w + kGy * {a}.z);
+        float4 swa = swA[swI], swb = swB[swI];
+        [branch] if (swb.z <= 0.0) break;
+        float kV = swb.x, kL = max(swb.y, 1.0);
+        float kdx = p.x - swa.x, kdy = p.y - swa.y;
+        float kxa = kdx * swa.z + kdy * swa.w;      // along her heading (negative astern)
+        float kya = -kdx * swa.w + kdy * swa.z;     // to starboard
+        float kR = sqrt(kxa * kxa + kya * kya);
+        [branch] if (kxa < 0.0 && kR < 1500.0 && kV >= 0.3)
+        {{
+            float kFade = smoothstep(0.25 * kL, kL, kR) * (1.0 - smoothstep(1000.0, 1500.0, kR));
+            float kTh = atan2(abs(kya), -kxa);
+            float kOv = max(kTh - 0.339836909, 0.0) / 0.0174532925;
+            float kBase = swb.z * kFade * exp(-kOv * kOv);
+            float kTan = min(tan(min(kTh, 0.339836909)), 0.9999 * 0.353553391);
+            float kRr = max(kR, kL);
+            float kDisc = sqrt(max(1.0 - 8.0 * kTan * kTan, 0.0));
+            float kTt = (1.0 - kDisc) / (4.0 * max(kTan, 1e-6));
+            float kTd = (1.0 + kDisc) / (4.0 * max(kTan, 1e-6));
+            float kWt = 0.35 * (1.0 - smoothstep(0.7, 1.0, min(kTh / 0.339836909, 1.0))) * sqrt(kL / kRr);
+            float kWd = kTan < 1e-6 ? 0.0 : pow(kL / kRr, 1.0 / 3.0);
+            float kSy = kya < 0.0 ? -1.0 : 1.0;
+            float kH = 0.0, kGx = 0.0, kGy = 0.0;
+            {wave("kTt", "kWt")}
+            {wave("kTd", "kWd")}
+            h += kBase * kH;
+            lsx += kBase * (kGx * swa.z - kGy * swa.w);
+            lsy += kBase * (kGx * swa.w + kGy * swa.z);
+        }}
     }}
-}}""")
-    return "// docs/ship-wake/: passing power vessels' Kelvin wakes (FKelvinWake), after the long waves' distance fade.\n" + "\n".join(blocks)
+}}
+"""
 
 
 V4_WPO = """

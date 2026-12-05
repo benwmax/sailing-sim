@@ -35,7 +35,8 @@ they were handed over with each vessel's velocity.
 
 `M_WaterV4` draws the same formula in its vertex shader (`ship_wake_terms()` in `scripts/make_materials.py`, parameters
 `ShipWakeA0..3` = position now and heading cos/sin, `ShipWakeB0..3` = speed, length, amplitude), added to the height and
-the long slopes after the long waves' distance fade. Only the drawn copy fades waves shorter than four vertex spacings
+the long slopes after the long waves' distance fade. One loop over the sources (not four copies, so the vertex shader stays
+small), skipped whole when there are none (`ShipWakeB0.z` 0: sources are packed first to last; docs/far-wake/ PR, Dec 5). Only the drawn copy fades waves shorter than four vertex spacings
 (the mesh can't carry them). `AWaterSurface::UpdateMaterial` pushes them each frame. Keep the HLSL in step with
 `FKelvinWake::Add`: an offline check compiled the generated HLSL as C++ against `FKelvinWake::Add` at 60,000 points
 (three vessels): largest height difference 1.3e-5 m, slope 7e-6.
