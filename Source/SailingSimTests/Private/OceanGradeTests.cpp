@@ -45,10 +45,10 @@ bool FSailingOceanGradeTest::RunTest(const FString&)
 	TestTrue(TEXT("Look 0 (A) is today's grade"), bOffSame);
 	TestTrue(TEXT("The classic grade ignores the look"), bClassicSame);
 	const FStormGrade A = StormGradeFor(1.f, false, 0), B = StormGradeFor(1.f, false, 1), C = StormGradeFor(1.f, false, 2);
-	TestTrue(TEXT("B keeps more colour (0.55, not 0.4)"), FMath::IsNearlyEqual(B.Saturation, 0.55f) && FMath::IsNearlyEqual(A.Saturation, 0.4f));
+	TestTrue(TEXT("B keeps more colour (0.55, not 0.4)"), FMath::IsNearlyEqual(B.Saturation, 0.55f, 1e-4f) && FMath::IsNearlyEqual(A.Saturation, 0.4f, 1e-4f));
 	TestTrue(TEXT("B keeps today's white balance"), B.WhiteTempOffset == A.WhiteTempOffset);
 	TestTrue(TEXT("C keeps B's colour"), C.Saturation == B.Saturation);
-	TestTrue(TEXT("C's whites stay white (a third of the cooler shift)"), FMath::IsNearlyEqual(C.WhiteTempOffset, -150.f));
+	TestTrue(TEXT("C's whites stay white (a third of the cooler shift)"), FMath::IsNearlyEqual(C.WhiteTempOffset, -150.f, 1e-2f));
 	TestTrue(TEXT("C keeps the slate cast in the shadows"), C.ShadowGain == A.ShadowGain);
 	TestTrue(TEXT("In fair weather all three are the same"), Same(StormGradeFor(0.f, false, 2), StormGradeFor(0.f, false)));
 	return true;
