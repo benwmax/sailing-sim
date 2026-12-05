@@ -71,6 +71,9 @@ bool FVisualTierSettingsTest::RunTest(const FString& Parameters)
 	TestNotEqual(TEXT("TSR is off on High"), CVarOf(High, TEXT("r.AntiAliasingMethod")), 4.f);
 	TestTrue(TEXT("Cloud samples rise with the tier"), CVarOf(Low, TEXT("r.VolumetricCloud.ViewRaySampleMaxCount")) <= CVarOf(Med, TEXT("r.VolumetricCloud.ViewRaySampleMaxCount"))
 		&& CVarOf(Med, TEXT("r.VolumetricCloud.ViewRaySampleMaxCount")) <= CVarOf(High, TEXT("r.VolumetricCloud.ViewRaySampleMaxCount")));
+	// docs/far-grain-tests/: the water's reflections at full resolution on every tier (half resolution crawled far out).
+	TestEqual(TEXT("Medium: water reflections at full resolution"), CVarOf(Med, TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor")), 1.f);
+	TestEqual(TEXT("High: water reflections at full resolution"), CVarOf(High, TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor")), 1.f);
 	TestTrue(TEXT("Physical camera on Medium and High only"), !UsesPhysicalCamera(ESailingQuality::Low) && UsesPhysicalCamera(ESailingQuality::Medium) && UsesPhysicalCamera(ESailingQuality::High));
 	// Graphics G1: Ultra (a desktop GPU) is High and more: Epic scalability, TSR at native, clouds traced at half
 	// resolution with the most samples; the Mac tiers keep the quarter-resolution clouds.

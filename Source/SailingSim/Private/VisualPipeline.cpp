@@ -124,8 +124,11 @@ TArray<FQualityCVar> QualityCVars(ESailingQuality Quality)
 #if PLATFORM_MAC
 	V.Add({ TEXT("r.HairStrands.Voxelization"), 0.f });
 #endif
-	// Single Layer Water (Visual V4, Medium and High): its reflections traced at half resolution and denoised.
-	V.Add({ TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor"), bLow ? 1.f : 2.f });
+	// Single Layer Water (Visual V4, Medium and High): its reflections traced at full resolution (docs/far-grain-tests/, Dec
+	// 2026). At half resolution the denoiser's leftovers crawled on the far sea, which is almost all reflection: full
+	// resolution cut that frame-to-frame crawl by 30% in the Gulf 28 kn view from 80 m (and 12% at 35 kn on Medium) for
+	// 0.9 fps on Medium's storm view (64.3 -> 63.4) and none on High's (46.6).
+	V.Add({ TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor"), 1.f });
 	// Anti-aliasing and resolution: Medium renders at 67% and upscales temporally; High renders at native.
 	// (0 = none, 2 = TAA, 4 = TSR, 5 = SMAA.) MetalFX is not in this engine build; see docs/visual-1/README.md.
 	if (!bLow)

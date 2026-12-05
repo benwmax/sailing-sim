@@ -84,3 +84,33 @@ the reference look in project files water/visuals-dec4/reference-targets.md.
 A setting ships on a tier only if it cuts the far band's crawl by a clear margin (about 20% or more) and keeps the
 storm view over its floor. Winners go in `QualityCVars` with a comment citing this page; `-SailingClassicGrainTier`
 would not be needed (the A/B above is the record).
+
+## Results (Mac, Dec 5 2026, d66c6bc53 + #896 with its M_WaterV4 built locally)
+
+Storm view fps (GPU ms), Medium / High: base 64.3 (15.37) / 46.6 (20.52); tsr 59.8 (16.54) / 41.1 (23.36); slw1 63.4
+(15.59) / 46.6 (20.55); cr48 62.0 (15.93) / 45.6 (20.99); all 57.5 (17.22) / 40.4 (23.80). The governor at 35 kn on
+High only went down to 94%.
+
+Crawl (frame-to-frame change in the far band, relative to its mean; lower is calmer), High unless noted:
+
+| Variant | g28u | g35x | g35x Medium | l28x |
+|---|---|---|---|---|
+| base | .0117 | .0032 | .0034 | .0245 |
+| tsr | .0120 | .0030 | .0025 | .0222 |
+| slw1 | **.0082** | .0030 | .0030 | .0232 |
+| cr48 | .0115 | .0031 | .0034 | .0246 |
+| fade (1, 400-1500 m) | .0089 | .0030 | | .0244 |
+| nofc | .0113 | .0030 | | .0237 |
+| nolr | .0046 | .0027 | | .0234 |
+| all | .0080 | .0029 | | .0206 |
+
+slw1 raises the stills' spatial grain (g28u 3.55 -> 4.36): that is sharper reflected detail, not noise, since its crawl
+falls. g20h (helm eye) wasn't comparable by number (each launch framed differently); by eye only nolr changed near the
+boat.
+
+Decisions:
+- **Full-resolution water reflections ship on Medium and High** (`QualityCVars`): the one clear win at nearly no cost.
+- TSR: not on the Mac tiers (Medium falls under 60, High under 45 in the storm view; little calmer).
+- 48 reflected cloud samples: no measurable gain.
+- The far reflection fade (#896) calms g28u by 24% on its own but takes the far sun glitter; it ships in the material
+  off by default, to be weighed on top of full-resolution reflections (not measured together yet).
