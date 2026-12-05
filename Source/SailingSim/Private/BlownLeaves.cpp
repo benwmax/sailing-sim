@@ -21,16 +21,27 @@
 
 namespace
 {
-	/** The most leaves in the air and afloat at once, by tier (none on Low). */
+	/** The most leaves in the air and afloat at once, by tier (none on Low; High has Medium's count for the storm budget,
+	 *  Dec 5), or -SailingLeafBudget=<n> for measuring. */
 	int32 WetWorldLeafBudget()
 	{
+		int32 Forced = -1;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingLeafBudget="), Forced) && Forced >= 0) return FMath::Min(Forced, 1000);
 		switch (USailingSettings::Get()->Quality)
 		{
 		case ESailingQuality::Low: return 0;
 		case ESailingQuality::Medium: return 60;
-		case ESailingQuality::High: return 150;
+		case ESailingQuality::High: return 60;
 		default: return 250;
 		}
+	}
+
+	/** Puddles on the ground and the docks: Ultra only for the storm budget (Dec 5), or -SailingPuddles=0|1. */
+	bool WetWorldPuddles()
+	{
+		int32 Forced = -1;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingPuddles="), Forced) && Forced >= 0) return Forced != 0;
+		return USailingSettings::Get()->Quality == ESailingQuality::Ultra;
 	}
 
 	FVector2D WetWorldCameraMap(const UWorld* World, FVector& OutCamPos)
@@ -58,7 +69,7 @@ void ASailingEnvironment::UpdateWetWorld(float SimDt, double WindMs)
 	// Daylight dries: the sun's share, less under a storm's deck.
 	const double Daylight = (1.0 - NightAmount) * (1.0 - 0.7 * FMath::Clamp(GM->GetWeatherState().CloudDarkness, 0.0, 1.0));
 	GroundWet.Step(SimDt, Rain, WindMs, Daylight);
-	FLinearColor Wet(float(GroundWet.Sheen), float(GroundWet.Wet), float(GroundWet.Soak), 0.f);
+	FLinearColor Wet(float(GroundWet.Sheen), float(GroundWet.Wet), WetWorldPuddles() ? float(GroundWet.Soak) : 0.f, 0.f);
 	// -SailingClassicWet: the land stays dry whatever the weather (compared stills); -SailingWet=<0..1> holds it at that
 	// wetness (film, soaked and puddles alike) for stills of the wet look in fair weather.
 	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicWet"));
@@ -67,7 +78,7 @@ void ASailingEnvironment::UpdateWetWorld(float SimDt, double WindMs)
 	else if (FParse::Value(SailingArgs::Dev(), TEXT("SailingWet="), Forced) && Forced >= 0.f)
 	{
 		const float F = FMath::Clamp(Forced, 0.f, 1.f);
-		Wet = FLinearColor(F, F, F, 0.f);
+		Wet = FLinearColor(F, F, WetWorldPuddles() ? F : 0.f, 0.f);
 	}
 	UKismetMaterialLibrary::SetVectorParameterValue(this, WorldCollection, TEXT("Wetness"), Wet);
 	// -SailingStillPlants: reeds, grass and trees hold still (the plants keep their still materials too: ShorePlants.cpp).

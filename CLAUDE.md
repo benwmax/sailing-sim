@@ -770,6 +770,8 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   plants, trees and land share (gust waves, bend about the foot, sheen, tree thrash, wet ground and surfaces); `check_wet_world.py`
   runs it on numpy. `FGroundWetness`/`FBlownLeaf` (`WetWorld.h`) -> `MPC_World.Wetness` (film, soaked, puddles) and `PlantWind`
   (`BlownLeaves.cpp`); the gust waves' phase is `FGustTravel`'s summed run (`MPC_World.GustTravel`), never speed x time in a shader. Plants swap to wind twins (`ShorePlants.h`: `MI_PlantWind_*`, `MI_ShoreWind_*`) only when built.
+  Tier defaults (storm budget): plant motion range `SailingPlants::WindRangeM` (`MPC_World.PlantWindRange`), leaves and puddles; High has
+  Medium's, Ultra the long range, 250 leaves and puddles (`-SailingPlantWindRange=<m>`, `-SailingLeafBudget=<n>`, `-SailingPuddles=0|1`).
   `-SailingStillPlants`, `-SailingClassicWet`, `-SailingWet=<0..1>`, `-SailingNoBlownLeaves`; after changing the text regenerate `M_Ground.hlsl`.
 - Calibration knobs, if the polar drifts: residuary table and `AddedResistanceCoef` (hull), sail `InducedAspectRatio`,
   keel/rudder area and `Center`. Don't tune to make a single test pass; check `--scenarios` too.

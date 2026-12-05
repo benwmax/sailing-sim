@@ -27,7 +27,7 @@ float SailingPlants::WindRangeM()
 	{
 	case ESailingQuality::Low: return 0.0f;
 	case ESailingQuality::Medium: return 80.0f;
-	case ESailingQuality::High: return 160.0f;
+	case ESailingQuality::High: return 80.0f;	// Medium's range: the storm budget (Dec 5); Ultra keeps the long one
 	case ESailingQuality::Ultra: return 200.0f;
 	}
 	return 160.0f;

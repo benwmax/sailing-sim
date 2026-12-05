@@ -55,14 +55,18 @@ material rebuild looks exactly as before.
   weather.
 - `-SailingNoBlownLeaves`; `-SailingDebugLeaves` logs the count every 2 s.
 - `-SailingPlantWindRange=<m>`: how far the shore plants move (0 keeps them still), instead of the tier's range.
+- `-SailingLeafBudget=<n>`: the most blown leaves at once, instead of the tier's count.
+- `-SailingPuddles=0|1`: puddles on the ground and docks (Ultra only by default for the storm budget; the film and the
+  dark soaked ground show on every tier from Medium).
 
 ## Cost (estimates: to be measured on the Mac's world gate)
 
 - Plants: a short vertex function on the reeds, bank grass and the club's grass within the tier's range (Low 0, i.e. still;
-  Medium 80 m, High 160 m, Ultra 200 m: `SailingPlants::WindRangeM`, `MPC_World.PlantWindRange`; the components stop the
+  Medium and High 80 m, Ultra 200 m: `SailingPlants::WindRangeM`, `MPC_World.PlantWindRange`; the components stop the
   vertex offset at the range, the shader fades it out over 69-94% of it so nothing pops), and a few pixel instructions.
   `-SailingPlantWindRange=<m>` overrides it for measuring; the storm budget's fallback is a shorter High range (Medium's
-  80 m) before anything is cut. The reed
+  80 m) before anything is cut, and that is the default now (storm research thread, Dec 5, provisional until Bean's
+  review: the lake storm view had 0.10-0.15 ms left on High after the sky batch). The long range is Ultra's. The reed
   meshes are Nanite: a material with a vertex offset takes Nanite's slower programmable path inside that distance. This
   is the cost to watch: estimate 0.2-0.5 ms on High at a reedy shore view (slip, g5-shore), less on Medium.
 - Their shadows stay put (the components are `ShadowCacheInvalidationBehavior::Static`): moving shadows would redraw the
@@ -70,7 +74,7 @@ material rebuild looks exactly as before.
 - Trees: the same vertex function as before plus a few sines. Bounds grew from 1.2 m to 2.2 m of possible movement.
 - Wet world: a few pixel instructions on the ground, the generated world and the bark; no textures. Estimate under
   0.1 ms.
-- Leaves: at most 60 (Medium), 150 (High), 250 (Ultra) quads in one instanced mesh, none on Low, none at all below
+- Leaves: at most 60 (Medium and High; `-SailingLeafBudget=<n>`), 250 (Ultra) quads in one instanced mesh, none on Low, none at all below
   25 kn (nothing is even created on a fair day). One small batch update a frame on the game thread.
 - Storm budget: High 45, Medium 60. The lake storm gate had about 1 ms spare (Dec 4): watch the storm view on both.
 
@@ -84,9 +88,11 @@ Mac:
    `transform_source_type`/`transform_type` properties of `MaterialExpressionTransformPosition` (the plants' pivot).
 2. Build, then tests `SailingSim.Visual.WetWorld`, `BlownLeaves`, `GustTravel`, `ShorePlantTwins`, `SailingSim.Visual`, `SailingSim.Smoke`.
 3. `scripts/gate.sh --scope world` and the storm view (Medium and High).
-   Plant cost, in one session at the slip and a reedy shore view on High in 35 kn: `-SailingPlantWindRange=80`, `120`,
-   `160`, and `-SailingStillPlants` (motion off) for the base; GPU slices (base/shadow share) of each. Send the numbers to
-   the storm research thread's ledger.
+   Plant cost (storm research thread, Dec 5): in one session, alternating runs with the effect on and off, on Medium then
+   High, on two views: the gate's storm view and its nearest shore or marina view (slip). Off = `-SailingStillPlants
+   -SailingNoBlownLeaves -SailingClassicWet`; on = the defaults; then the High fallbacks back on one at a time
+   (`-SailingPlantWindRange=160`, `-SailingLeafBudget=150`, `-SailingPuddles=1`) at 35 kn in a thunderstorm. GPU slices
+   for each; numbers to the storm research thread's ledger (`/mnt/project-files/storm/frame-budget-ledger.md`).
 4. Clips, 10 s each, High, with and without `-SailingStillPlants`:
    - a reedy bank in 15 kn and in 35 kn (`-SailingWind=35`), camera 20 m off: the gust waves and the lean;
    - the club's grass from the dock in 30 kn;

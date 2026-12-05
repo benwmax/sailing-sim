@@ -32,7 +32,7 @@ def grid(n=64):
     return dict(uv=np.zeros(X.shape + (2,)), pwXY=np.stack([X, Y], -1))
 
 
-def plant(u, t, h, rand=0.5, dist=20.0, on=1.0, d=(1.0, 0.0), rng=160.0):
+def plant(u, t, h, rand=0.5, dist=20.0, on=1.0, d=(1.0, 0.0), rng=80.0):
     env = grid()
     env.update(pwDir=np.array(d, float), pwU=u, pwT=t, pwTravel=(W.GUST_SPEED * u + 1.0) * t, pwH=h, pwRand=rand, pwDist=dist, pwOn=on, pwRange=rng)
     return H.run(W.GUST + W.BEND, env)
@@ -85,7 +85,7 @@ def test_bend():
     light = np.max(np.abs(plant(4.0, 5.0, 1.2)["pwOff"][..., 0]))
     gale = np.mean(plant(18.0, 5.0, 1.2)["pwOff"][..., 0])
     check("a reed sways a little in a light breeze and leans hard in a gale", light < 0.15 and gale > 0.45, f"light {light:.2f} m, gale mean {gale:.2f} m")
-    far = plant(18.0, 5.0, 1.2, dist=W.FADE_SHARE[1] * 160.0 + 1.0)["pwOff"]
+    far = plant(18.0, 5.0, 1.2, dist=W.FADE_SHARE[1] * 80.0 + 1.0)["pwOff"]
     for tier, r in W.PLANT_RANGE_M.items():
         if r <= 0.0:
             check(f"{tier}: no plant motion at all", np.max(np.abs(plant(18.0, 5.0, 1.2, dist=5.0, rng=r)["pwOff"])) == 0.0)

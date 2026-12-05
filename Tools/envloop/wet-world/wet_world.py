@@ -43,7 +43,9 @@ BEND_WIND = 18.0     # m/s (35 kn) at which the steady lean reaches its full sha
 # The plants' motion range is per tier (SailingPlants::WindRangeM, MPC_World.PlantWindRange; -SailingPlantWindRange=<m>):
 # the motion fades out over FADE_SHARE of it and the components stop running the vertex offset at the range itself. The
 # storm budget's fallback is a shorter range on High before anything is cut (Medium's 80 m).
-PLANT_RANGE_M = {"Low": 0.0, "Medium": 80.0, "High": 160.0, "Ultra": 200.0}
+# Storm budget (Dec 5, storm research thread, provisional until Bean's Sunday review): High takes Medium's range; the
+# longer range is Ultra's. Bring High back by changing its number here and in ShorePlants.cpp.
+PLANT_RANGE_M = {"Low": 0.0, "Medium": 80.0, "High": 80.0, "Ultra": 200.0}
 FADE_SHARE = (0.69, 0.94)
 MAX_HEIGHT = 2.4     # m: the tallest cattail stalk at its tallest scale
 # Needs: GUST, float pwH (m above the clump's foot, world size), float pwRand (0..1, per clump), float pwDist (m to the
