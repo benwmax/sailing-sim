@@ -237,6 +237,8 @@ private:
 	/** Wet world (docs/wet-world/, storm plan item 4): the land wets in the rain where the camera is and dries after it
 	 *  (Sailing::FGroundWetness -> MPC_World.Wetness); the plants' motion switch (MPC_World.PlantWind). */
 	Sailing::FGroundWetness GroundWet;
+	/** The gust waves' run downwind for the plant and tree materials (MPC_World.GustTravel). */
+	Sailing::FGustTravel GustRun;
 	void UpdateWetWorld(float SimDt, double WindMs);
 	/** The gale's blown leaves (BlownLeaves.cpp): leaves torn off the trees upwind on the shore, flying over the water. */
 	UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> BlownLeafMesh;

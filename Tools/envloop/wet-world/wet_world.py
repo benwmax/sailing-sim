@@ -18,17 +18,20 @@ motion (0 with -SailingStillPlants, for compared stills).
 # downwind. Smooth sines (not hashed noise) so the vertex and pixel shaders and every material agree at a place.
 GUST_LEN = 14.0      # m: the patches' size along the wind
 GUST_SPEED = 0.8     # share of the wind's speed they travel at (plus 1 m/s, so light air still moves them)
-# Needs: float2 pwXY (map metres), float2 pwDir (unit, toward), float pwU (m/s), float pwT (s).
+GUST_WRAP_M = 140.0  # m: the run wraps here (10 of the 14 m waves, 23 of the 2.3x harmonic: seamless, and float-exact)
+# The waves' run is summed on the CPU (Sailing::FGustTravel -> MPC_World.GustTravel), never speed x time in the shader:
+# with speed x T a change of wind jumps the phase by dU x T (hours of T: the whole bed whips at every puff).
+# Needs: float2 pwXY (map metres), float2 pwDir (unit, toward), float pwU (m/s: the gate), float pwTravel (m: the run).
 # Gives: pwG (0..1, 1 in a gust's core), pwGate (0..1: no waves in light air).
 GUST = """
 float pwAlong = dot(pwXY, pwDir);
 float pwAcross = dot(pwXY, float2(-pwDir.y, pwDir.x));
-float pwPh = (pwAlong - ({SPEED} * pwU + 1.0) * pwT) / {LEN};
+float pwPh = (pwAlong - pwTravel) / {LEN};
 float pwRaw = 0.5 + 0.35 * sin(6.2831853 * pwPh + 1.3 * sin(pwAcross / 23.0)) + 0.15 * sin(14.451326 * pwPh + pwAcross / 9.0 + 0.7);
 float pwG0 = saturate(pwRaw);
 float pwG = pwG0 * pwG0 * (3.0 - 2.0 * pwG0);
 float pwGate = saturate((pwU - 3.0) / 6.0);
-""".replace("{SPEED}", "%.2f" % GUST_SPEED).replace("{LEN}", "%.1f" % GUST_LEN)
+""".replace("{LEN}", "%.1f" % GUST_LEN)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Reeds and grass bend. Each point of a blade turns about the clump's foot (so blades keep their length and the tips drop

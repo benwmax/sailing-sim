@@ -40,8 +40,9 @@ and improvement plan".
 | Game side: steps the wetness, sets `MPC_World.Wetness` and `PlantWind`, flies the leaves | `Source/SailingSim/Private/BlownLeaves.cpp` (called from `ASailingEnvironment::Tick`) |
 | Wind twins for the plants | `Source/SailingSim/Public/ShorePlants.h`, `ShorePlants.cpp`; used by `ALakeTerrainActor::PlaceReeds` (cattails, rushes, bank grass) and `AMarinaActor` (the club's grass and ferns) |
 | Materials | `scripts/make_materials.py`: `build_shore_plants` (new: `M_ShorePlant` + `MI_PlantWind_Reed/ReedHead`, `M_ShoreFoliageWind` + one `MI_ShoreWind_<x>` twin per Poly Haven foliage instance, `M_BlownLeaf`), `TREE_WIND_CODE` (trees), `build_terrain`, `WORLD_SURFACE_CODE` (via `WET_SURFACE`), `build_far_weed` (sheen only), `build_trees_materials` (bark and leaves wet). `M_Ground`: `Tools/envloop/ground/ground_hlsl.py` -> `M_Ground.hlsl`, `scripts/import_ground.py` (new `Wetness` input) |
-| MPC_World | new vector `Wetness` (x film, y soaked, z puddles; 0 by default), new scalar `PlantWind` (1 by default) |
-| Tests | `SailingSim.Visual.WetWorld`, `SailingSim.Visual.BlownLeaves`, `SailingSim.Visual.ShorePlantTwins` |
+| Gust tempo | The gust waves' position is a run summed on the CPU (`FGustTravel`, `MPC_World.GustTravel`), never wind speed x time in the shader: with speed x time every puff jumps the phase by dU x T and the whole bed whips. Tree sway frequencies are fixed; wind changes only their size. |
+| MPC_World | new vector `Wetness` (x film, y soaked, z puddles; 0 by default), new scalar `PlantWind` (1 by default), new scalar `GustTravel` (the gust waves' run downwind in m, summed by `Sailing::FGustTravel`, wrapped at 140 m) |
+| Tests | `SailingSim.Visual.WetWorld`, `SailingSim.Visual.BlownLeaves`, `SailingSim.Visual.GustTravel`, `SailingSim.Visual.ShorePlantTwins` |
 
 The still materials are untouched: a plant swaps to its wind twin only when the twin was built, so a build without the
 material rebuild looks exactly as before.
@@ -77,7 +78,7 @@ Mac:
    (cloud can't push LFS). Check the log for `Shore plants: M_ShoreFoliageWind and N MI_ShoreWind_* twins` (N > 0).
    Python names not tried offline: `unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL/WORLD` and the
    `transform_source_type`/`transform_type` properties of `MaterialExpressionTransformPosition` (the plants' pivot).
-2. Build, then tests `SailingSim.Visual.WetWorld`, `BlownLeaves`, `ShorePlantTwins`, `SailingSim.Visual`, `SailingSim.Smoke`.
+2. Build, then tests `SailingSim.Visual.WetWorld`, `BlownLeaves`, `GustTravel`, `ShorePlantTwins`, `SailingSim.Visual`, `SailingSim.Smoke`.
 3. `scripts/gate.sh --scope world` and the storm view (Medium and High).
 4. Clips, 10 s each, High, with and without `-SailingStillPlants`:
    - a reedy bank in 15 kn and in 35 kn (`-SailingWind=35`), camera 20 m off: the gust waves and the lean;

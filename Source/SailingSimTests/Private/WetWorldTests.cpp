@@ -116,6 +116,29 @@ bool FSailingBlownLeavesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingGustTravelTest, "SailingSim.Visual.GustTravel", WetFlags)
+bool FSailingGustTravelTest::RunTest(const FString& Parameters)
+{
+	using Sailing::FGustTravel;
+	// The run grows at 0.8 U + 1 m/s and wraps inside [0, WrapM).
+	FGustTravel G;
+	G.Step(10.0, 10.0);
+	TestTrue(TEXT("10 s at 10 m/s runs 90 m"), FMath::Abs(G.M - 90.0) < 1e-9);
+	G.Step(10.0, 10.0);
+	TestTrue(TEXT("the run wraps at 140 m"), FMath::Abs(G.M - 40.0) < 1e-9);
+	// A change of wind changes how fast the waves run, not where they are: no jump at the change, even hours in.
+	FGustTravel H;
+	const double Dt = 1.0 / 60.0;
+	for (int I = 0; I < 60 * 3600; ++I) H.Step(Dt, 8.0);
+	const double Before = H.M;
+	H.Step(Dt, 20.0);
+	double Moved = H.M - Before;
+	if (Moved < 0.0) Moved += FGustTravel::WrapM;
+	TestTrue(TEXT("a puff an hour in moves the waves one frame's run, not a jump"), Moved > 0.0 && Moved < 0.5);
+	TestTrue(TEXT("the run stays inside its wrap"), H.M >= 0.0 && H.M < FGustTravel::WrapM);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingShorePlantTwinsTest, "SailingSim.Visual.ShorePlantTwins", WetFlags)
 bool FSailingShorePlantTwinsTest::RunTest(const FString& Parameters)
 {

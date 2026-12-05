@@ -34,7 +34,7 @@ def grid(n=64):
 
 def plant(u, t, h, rand=0.5, dist=20.0, on=1.0, d=(1.0, 0.0)):
     env = grid()
-    env.update(pwDir=np.array(d, float), pwU=u, pwT=t, pwH=h, pwRand=rand, pwDist=dist, pwOn=on)
+    env.update(pwDir=np.array(d, float), pwU=u, pwT=t, pwTravel=(W.GUST_SPEED * u + 1.0) * t, pwH=h, pwRand=rand, pwDist=dist, pwOn=on)
     return H.run(W.GUST + W.BEND, env)
 
 
@@ -52,6 +52,14 @@ def test_gust():
     g = a
     check("gust strength stays in 0..1 and covers both", g.min() >= 0.0 and g.max() <= 1.0 and g.max() > 0.8 and g.min() < 0.2,
           f"{g.min():.2f}..{g.max():.2f}")
+    # The run wraps at GUST_WRAP_M without a seam, and the phase comes from the summed run, not speed x time.
+    env = grid()
+    env.update(pwDir=np.array([1.0, 0.0]), pwU=u, pwTravel=37.0)
+    g1 = H.run(W.GUST, env)["pwG"]
+    env.update(pwTravel=37.0 + W.GUST_WRAP_M)
+    g2 = H.run(W.GUST, env)["pwG"]
+    check("the gust run wraps without a seam", np.allclose(g1, g2, atol=1e-6))
+    check("GUST reads the summed run, never speed x time", "pwTravel" in W.GUST and "pwT" not in W.GUST.replace("pwTravel", ""))
     calm = plant(2.0, 10.0, 1.0)
     check("no gust waves in light air", float(np.max(calm["pwGate"])) == 0.0)
 
@@ -87,7 +95,7 @@ def test_bend():
 
 def test_sheen():
     env = grid()
-    env.update(pwDir=np.array([1.0, 0.0]), pwU=16.0, pwT=4.0, pwOn=1.0, col=np.full((64, 64, 3), 0.1))
+    env.update(pwDir=np.array([1.0, 0.0]), pwU=16.0, pwT=4.0, pwTravel=(W.GUST_SPEED * 16.0 + 1.0) * 4.0, pwOn=1.0, col=np.full((64, 64, 3), 0.1))
     ns = H.run(W.GUST + W.SHEEN_CODE, env)
     c = ns["col"]
     check("the sheen lightens the grass in the gust waves, by at most a third", c.min() >= 0.1 - 1e-9 and c.max() <= 0.1 * 1.35 + 0.03 and c.max() > 0.11,
@@ -104,7 +112,7 @@ float3 off = float3(wdir * sway, -0.25 * sway * s);
 
 def tree(speed, t, s=1.0, leaf=1.0, code=None):
     env = grid(16)
-    env.update(pwDir=np.array([0.6, 0.8]), pwU=speed, pwT=t, speed=speed, wdir=np.array([0.6, 0.8]), phase=np.linspace(0, 6, 16)[None, :, None] * np.ones((16, 16, 1)),
+    env.update(pwDir=np.array([0.6, 0.8]), pwU=speed, pwT=t, pwTravel=(W.GUST_SPEED * speed + 1.0) * t, speed=speed, wdir=np.array([0.6, 0.8]), phase=np.linspace(0, 6, 16)[None, :, None] * np.ones((16, 16, 1)),
                T=t, s=s, Leaf=leaf, VCg=0.3)
     return H.run(code or (W.GUST + W.TREE_SWAY), env)
 
@@ -222,6 +230,14 @@ def test_wiring():
     src = open(os.path.join(REPO, "scripts", "make_materials.py"), encoding="utf-8").read()
     for name in ("W.GUST", "W.BEND", "W.SHEEN_CODE", "W.TREE_SWAY", "W.GROUND", "W.SURFACE", "W.BARK", "W.TREE_MAX_WPO_CM", "W.PLANT_MAX_WPO_CM"):
         check(f"make_materials.py pastes {name}", name in src)
+    hdr = open(os.path.join(REPO, "Source/SailingPhysics/Public/WetWorld.h")).read()
+    import re as _re
+    def hconst(n):
+        return float(_re.search(n + r" = ([0-9.]+)", hdr).group(1))
+    check("FGustTravel matches wet_world.py", hconst("SpeedShare") == W.GUST_SPEED and hconst("WrapM") == W.GUST_WRAP_M and hconst("FloorMs") == 1.0)
+    mm = open(os.path.join(REPO, "scripts/make_materials.py")).read()
+    check("every material with GUST reads MPC_World.GustTravel", mm.count("float pwTravel = Travel;") == 4 and mm.count('parameter_name="GustTravel"') >= 3)
+    check("the game sets MPC_World.GustTravel", 'TEXT("GustTravel")' in open(os.path.join(REPO, "Source/SailingSim/Private/BlownLeaves.cpp")).read())
     for name in ("Wetness", "PlantWind"):
         check(f"MPC_World gets {name}", f'"{name}"' in src)
     import ground_hlsl

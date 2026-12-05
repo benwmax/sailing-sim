@@ -72,6 +72,9 @@ void ASailingEnvironment::UpdateWetWorld(float SimDt, double WindMs)
 	// -SailingStillPlants: reeds, grass and trees hold still (the plants keep their still materials too: ShorePlants.cpp).
 	static SailingArgs::FCachedFlag StillArg(TEXT("SailingStillPlants"));
 	UKismetMaterialLibrary::SetScalarParameterValue(this, WorldCollection, TEXT("PlantWind"), StillArg.Get() ? 0.f : 1.f);
+	// The gust waves' run (summed, never speed x time in the shader: see FGustTravel).
+	GustRun.Step(SimDt, WindMs);
+	UKismetMaterialLibrary::SetScalarParameterValue(this, WorldCollection, TEXT("GustTravel"), float(GustRun.M));
 }
 
 void ASailingEnvironment::UpdateBlownLeaves(const FVector& CamPos, float SimDt, const FVector2D& AirMs)

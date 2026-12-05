@@ -179,6 +179,24 @@ namespace Sailing
 		}
 	};
 
+	/** The gust waves' run downwind (m) for the plants' and trees' materials (MPC_World.GustTravel; wet_world.py's GUST).
+	 *  Summed here at the waves' speed so a change of wind changes how fast they run, not where they are: speed x time in
+	 *  the shader jumps every plant's phase by dU x T at each puff. Wrapped at WrapM, a whole number of both of GUST's
+	 *  waves (14 m and its 2.3x harmonic), so the wrap never shows and the float stays exact. */
+	struct FGustTravel
+	{
+		static constexpr double SpeedShare = 0.8;	// wet_world.GUST_SPEED
+		static constexpr double FloorMs = 1.0;		// light air still moves them
+		static constexpr double WrapM = 140.0;		// wet_world.GUST_WRAP_M
+		double M = 0.0;
+
+		static double Speed(double WindMs) { return SpeedShare * std::max(WindMs, 0.0) + FloorMs; }
+		void Step(double Dt, double WindMs)
+		{
+			M = std::fmod(M + Speed(WindMs) * std::max(Dt, 0.0), WrapM);
+		}
+	};
+
 	/** How many leaves a gale tears off: none below about 25 kn, all of the budget by about 40 kn (m/s in, 0..1 out). */
 	inline double BlownLeafShare(double WindMs)
 	{

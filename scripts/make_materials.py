@@ -1216,12 +1216,14 @@ float2 pwXY = p.xy;
 float2 pwDir = Wind.xy;
 float pwU = Wind.z;
 float pwT = T;
+float pwTravel = Travel;
 float pwOn = PlantOn;
 """ + W.GUST + W.SHEEN_CODE + """
 return col;
 """
-    c = custom(mat, code, ["WP", "Cam", "WaterZ", "Wind", "T", "PlantOn"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
+    c = custom(mat, code, ["WP", "Cam", "WaterZ", "Wind", "T", "PlantOn", "Travel"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
                extra_outputs=[("Fade", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, -800, 600, collection=world_collection(), parameter_name="GustTravel"), "", c, "Travel")
     connect(node(mat, unreal.MaterialExpressionCollectionParameter, -800, 300, collection=world_collection(), parameter_name="Wind"), "", c, "Wind")
     connect(node(mat, unreal.MaterialExpressionTime, -800, 400), "", c, "T")
     connect(node(mat, unreal.MaterialExpressionCollectionParameter, -800, 500, collection=world_collection(), parameter_name="PlantWind"), "", c, "PlantOn")
@@ -1250,6 +1252,7 @@ float2 pwXY = WPm.xy * 0.01;
 float2 pwDir = normalize(Wind.xy + float2(1e-4, 0.0));
 float pwU = Wind.z * (1.0 + 0.5 * Wind.w);
 float pwT = T;
+float pwTravel = Travel;
 float pwH = (WPr.z - Piv.z) * 0.01;
 float pwRand = WHASH(floor(Piv.xy * 0.01 * 4.0));
 float pwDist = length(WPr - Cam) * 0.01;
@@ -1264,6 +1267,7 @@ float2 pwXY = WPm.xy * 0.01;
 float2 pwDir = normalize(Wind.xy + float2(1e-4, 0.0));
 float pwU = Wind.z * (1.0 + 0.5 * Wind.w);
 float pwT = T;
+float pwTravel = Travel;
 float pwOn = PlantOn;
 float3 col = Col * lerp(0.6, 1.0, saturate((WPr.z - Piv.z) * 0.01 / 0.8));
 """ + W.GUST + W.SHEEN_CODE + """
@@ -1290,18 +1294,19 @@ def plant_inputs(mat, x, y):
         "T": (node(mat, unreal.MaterialExpressionTime, x, y + 500), ""),
         "PlantOn": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 600, collection=mpc, parameter_name="PlantWind"), ""),
         "Wetness": (wetness_param(mat, x, y + 700), ""),
+        "Travel": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 800, collection=mpc, parameter_name="GustTravel"), ""),
     }
 
 
 def plant_wind(mat, col_node, col_out, rough_node, rough_out, x=-1400, y=0):
     """Wires a plant material: WPO from PLANT_WPO, base colour and roughness through PLANT_PIXEL."""
     ins = plant_inputs(mat, x, y)
-    wpo = custom(mat, PLANT_WPO, ["WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y)
-    for k in ("WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn"):
+    wpo = custom(mat, PLANT_WPO, ["WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn", "Travel"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y)
+    for k in ("WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn", "Travel"):
         connect(ins[k][0], ins[k][1], wpo, k)
-    pix = custom(mat, PLANT_PIXEL, ["WPm", "WPr", "Piv", "Wind", "T", "PlantOn", "Wetness", "Col", "R"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y + 400,
+    pix = custom(mat, PLANT_PIXEL, ["WPm", "WPr", "Piv", "Wind", "T", "PlantOn", "Wetness", "Travel", "Col", "R"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y + 400,
                  extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
-    for k in ("WPm", "WPr", "Piv", "Wind", "T", "PlantOn", "Wetness"):
+    for k in ("WPm", "WPr", "Piv", "Wind", "T", "PlantOn", "Wetness", "Travel"):
         connect(ins[k][0], ins[k][1], pix, k)
     connect(col_node, col_out, pix, "Col")
     connect(rough_node, rough_out, pix, "R")
@@ -6281,6 +6286,7 @@ float2 pwXY = inst.xy;
 float2 pwDir = wdir;
 float pwU = speed;
 float pwT = T;
+float pwTravel = Travel;
 """ + W.GUST + W.TREE_SWAY + """
 return off * 100.0 * PlantOn;
 """
@@ -6332,6 +6338,13 @@ def world_collection():
         n = unreal.CollectionScalarParameter()
         n.set_editor_property("parameter_name", "PlantWind")
         n.set_editor_property("default_value", 1.0)
+        scalars.append(n)
+    # GustTravel (docs/wet-world/): the gust waves' run downwind, m, summed by Sailing::FGustTravel and wrapped at
+    # wet_world.GUST_WRAP_M (never speed x time in a shader: a change of wind would jump every plant's phase).
+    if not any(str(x.get_editor_property("parameter_name")) == "GustTravel" for x in scalars):
+        n = unreal.CollectionScalarParameter()
+        n.set_editor_property("parameter_name", "GustTravel")
+        n.set_editor_property("default_value", 0.0)
         scalars.append(n)
     # WaterZ (Graphics G2): the water surface's world height (cm), for the wet band along every shore.
     # Site (E1): the world's wear site, 0 lake / 1 bay / 2 Gulf (WearSiteFor), for the baked tiles that carry no seed.
@@ -6405,8 +6418,9 @@ def tree_wind(mat, leaf, x=-1200, y=600):
     far_tex = node(mat, unreal.MaterialExpressionTextureObjectParameter, x, y + 500, parameter_name="WindFar", texture=white)
     far_rect = vector(mat, "WindFarRect", (0, 0, 16000, 0), x, y + 600)
     on = node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 700, collection=mpc, parameter_name="PlantWind")
-    c = custom(mat, TREE_WIND_CODE, ["VC", "ObjPos", "Wind", "T", "Leaf", "WindFar", "WindFarRect", "PlantOn"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 400, y)
+    c = custom(mat, TREE_WIND_CODE, ["VC", "ObjPos", "Wind", "T", "Leaf", "WindFar", "WindFarRect", "PlantOn", "Travel"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 400, y)
     connect(on, "", c, "PlantOn")
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 800, collection=mpc, parameter_name="GustTravel"), "", c, "Travel")
     connect(far_tex, "", c, "WindFar")
     connect(far_rect, "RGBA", c, "WindFarRect")
     connect(vc, "", c, "VC")
