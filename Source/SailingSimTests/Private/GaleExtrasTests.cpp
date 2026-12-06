@@ -58,6 +58,20 @@ bool FGaleExtrasSmokeTest::RunTest(const FString&)
 	TestTrue(TEXT("Streamers: carried slower than the wind, low lift, a few seconds"),
 		Near.Carry > 0.5f && Far.Carry < 1.f && Far.Lift < 1.f && Near.Life >= 2.f && Far.Life <= 5.f);
 	TestTrue(FString::Printf(TEXT("Far streamers at most about 10 m across (%.1f)"), Far.Size), Far.Size <= 10.5f);
+	// Drawn as streaks along the wind, never round puffs, and seen: in fast, held, gone at the end of its life.
+	bool bStreak = true;
+	float PeakAlpha = 0.f;
+	for (float L = 0.f; L <= 1.f; L += 0.05f)
+	{
+		const FSmokeQuad Q = SmokeQuadFor(2.f, L);
+		bStreak &= Q.Length >= 4.f * Q.Width;
+		PeakAlpha = FMath::Max(PeakAlpha, Q.Alpha);
+	}
+	TestTrue(TEXT("Streamer quads at least four times as long as wide"), bStreak);
+	TestTrue(TEXT("Streamer peak opacity is kSmokeAlpha"), FMath::IsNearlyEqual(PeakAlpha, kSmokeAlpha, 1e-3f));
+	TestTrue(TEXT("Streamer held at full opacity through mid-life"), FMath::IsNearlyEqual(SmokeQuadFor(2.f, 0.3f).Alpha, kSmokeAlpha, 1e-4f)
+		&& FMath::IsNearlyEqual(SmokeQuadFor(2.f, 0.5f).Alpha, kSmokeAlpha, 1e-4f));
+	TestTrue(TEXT("Streamer starts and ends unseen"), SmokeQuadFor(2.f, 0.f).Alpha < 1e-4f && SmokeQuadFor(2.f, 1.f).Alpha < 1e-4f);
 	// The near spindrift starts with the smoke.
 	TestEqual(TEXT("Spindrift untouched without smoke"), NearSpindrift(0.3f, 0.f), 0.3f);
 	TestTrue(TEXT("Spindrift from the smoke at 32 kn"), NearSpindrift(0.f, SmokeFor(32.0, true)) > 0.f);

@@ -103,3 +103,20 @@ at 0).
 
 On High the streamers' share of the 1,200 pool is 30% (360 quads); `-SailingSmokeShare=<0..1>` changes it for the judge
 clips (helm and air views at 0.3 and 0.5).
+
+## Streamers fixed (Dec 6, after the Mac's eye check)
+
+The Mac's look check at e2b041dc5 found no smoking sea on either tier. Its spray log showed why:
+
+- High: `smoke 0.74: 0 streamers` in every line. The streamers are emitted after the bow and crest spray, which kept the
+  1,200 pool full every frame at 35 kn. The other emitters now stop short of the streamers' share (`SmokeShare()` of the
+  pool, less the streamers already alive), so the streamers always get it.
+- Medium: 300 streamers alive, but drawn as the spume's camera-facing quad: seen from behind the boat, looking downwind,
+  their level motion across the view is small, so each was a faint round smudge (peak opacity 0.08 x a short envelope).
+  Streamers are now drawn by `SailingGaleSpray::SmokeQuadFor`: a soft streak 3 to 6 times its size long along the wind,
+  a third to two thirds of its size wide, turned about the wind line to face the camera (it keeps its length from any
+  side), held at `kSmokeAlpha` 0.16 through mid-life. `-SailingSmokeAlpha=<f>` scales it for the judge stills; the
+  low-sun tan that spume and mist showed at 0.18 (docs/spray-backlit/) is the thing to watch.
+
+The cost numbers before this fix measured a pool that drew no streamers on High and faint ones on Medium, so the main
+against head pairs are run again.

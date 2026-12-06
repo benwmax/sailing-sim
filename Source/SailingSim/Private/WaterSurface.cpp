@@ -2210,9 +2210,13 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const FVector2D CamM = SailingFrame::ToMap(GetWorld(), Cam);   // droplets fly in the map frame
 	const Vec3 WindV = Wind ? Wind->VelocityAt(Vec3(CamM.X, CamM.Y, 2.0), T) : Vec3();
 	const FVector WindAt2m(WindV.X, WindV.Y, 0.0);
+	// docs/gale-spray/: the smoking sea's streamers keep their share of the pool. Emitted last, they found it full of the near
+	// crests' and bows' spray every frame on High (the Mac's log, Dec 6: 0 streamers at 35 kn, drops ~800, spume ~300);
+	// the other emitters stop short of the share the streamers have yet to take (set below, once the smoke is known).
+	int32 SmokeReserve = 0;
 	auto Emit = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
 	{
-		if (Droplets.Num() >= Spray->GetInstanceCount()) return;
+		if (Droplets.Num() >= Spray->GetInstanceCount() - SmokeReserve) return;
 		FDroplet D;
 		D.P = P;
 		D.V = V;
@@ -2235,7 +2239,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
 	auto EmitBow = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
 	{
-		if (BowHeld >= BowShare || Droplets.Num() >= Spray->GetInstanceCount()) { ++BowCrashStats.Refused; return; }
+		if (BowHeld >= BowShare || Droplets.Num() >= Spray->GetInstanceCount() - SmokeReserve) { ++BowCrashStats.Refused; return; }
 		++BowCrashStats.Emitted;
 		FDroplet D;
 		D.P = P;
@@ -2253,6 +2257,12 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const ASailingGameMode* SprayGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 	const bool bGaleExtras = SailingGaleSpray::On();
 	const float Smoke = bGaleExtras ? SailingGaleSpray::SmokeFor(Waves->GetParams().AirWindKnots(), SprayGM && SprayGM->GetLake().bOcean) : 0.f;
+	if (Smoke > 0.f && !bSmokeOnlySpray)
+	{
+		int32 SmokeNow = 0;
+		for (const FDroplet& D : Droplets) SmokeNow += D.bSmoke;
+		SmokeReserve = FMath::Max(0, FMath::RoundToInt(SailingGaleSpray::SmokeShare() * float(Spray->GetInstanceCount())) - SmokeNow);
+	}
 	for (TActorIterator<ASailboatPawn> It(GetWorld()); It && !bSmokeOnlySpray; ++It)   // (Medium's smoke-only pool: no boat spray)
 	{
 		if (It->bGhost) continue;
@@ -2857,6 +2867,22 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				Xf[I] = FTransform(FQuat::Identity, Cam, FVector::ZeroVector);
 				continue;
 			}
+			if (D.bSmoke)
+			{
+				// docs/gale-spray/: a streamer lies along its level motion (the wind) and turns about that line to face the camera.
+				const FVector Along = FVector(D.V.X, D.V.Y, 0.0).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+				FVector Facing = ToCam - FVector::DotProduct(ToCam, Along) * Along;
+				if (Facing.SizeSquared() < 1.0) Facing = FVector::UpVector;   // (looking straight along it: lie flat)
+				const FVector SN = Facing.GetSafeNormal();
+				const FVector SY = FVector::CrossProduct(SN, Along);
+				const SailingGaleSpray::FSmokeQuad SQ = SailingGaleSpray::SmokeQuadFor(D.Size, D.Age / D.Life);
+				Xf[I] = FTransform(FMatrix(Along, SY, SN, FVector::ZeroVector).ToQuat(), W, FVector(SQ.Length, SQ.Width, 1.f));
+				Data[0] = SQ.Alpha * SmokeAlphaScale;
+				Data[1] = 0.f;
+				Data[2] = D.Seed;
+				Spray->SetCustomData(I, MakeArrayView(Data, 3), false);
+				continue;
+			}
 			const FVector N = ToCam.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 			// Its motion across the view (m/s); spume's level motion only, so its streak lies along the water.
 			const FVector Vel = D.Kind == uint8(ESprayKind::Spume) ? FVector(D.V.X, D.V.Y, 0.0) : D.V;
@@ -2868,7 +2894,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const FQuat Q = FMatrix(X, Y, N, FVector::ZeroVector).ToQuat();
 			const FSprayQuad Quad = SprayQuadFor(ESprayKind(D.Kind), D.Size, D.Age / D.Life, Dist, Smear, float(D.V.Z));
 			Xf[I] = FTransform(Q, W, FVector(Quad.Length, Quad.Width, 1.f));
-			Data[0] = Quad.Alpha * (D.bSmoke ? SmokeAlphaScale : D.Kind == uint8(ESprayKind::Spume) ? SpumeAlphaScale : D.Kind == uint8(ESprayKind::Mist) ? MistAlphaScale : 1.f);
+			Data[0] = Quad.Alpha * (D.Kind == uint8(ESprayKind::Spume) ? SpumeAlphaScale : D.Kind == uint8(ESprayKind::Mist) ? MistAlphaScale : 1.f);
 			Data[1] = Quad.Grain;
 			Data[2] = D.Seed;
 			Spray->SetCustomData(I, MakeArrayView(Data, 3), false);
