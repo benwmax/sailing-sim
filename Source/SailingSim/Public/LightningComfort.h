@@ -34,6 +34,24 @@ namespace SailingLightning
 	inline constexpr float ReducedBoltLight = 0.f;
 	inline constexpr float ReducedBoltGlow = 0.5f;
 
+	/** Night flash exposure (docs/lightning-comfort/flash-exposure.md, Dec 6): the exposure is metered on the scene's own
+	 *  light (VisualPipeline's incident meter), and on a dark scene the histogram opens it up to its band brighter than the
+	 *  meter. A strike's flash light lands on that open exposure: at night (Hour 22, chase) the first flash frame clipped
+	 *  8.7% of the pixels, the sails and hull white, while a held flash, once the histogram had closed to the meter's dark
+	 *  limit, clipped 0.8%. While a flash is up the exposure's bright limit (AutoExposureMinBrightness) is pulled toward
+	 *  its dark limit, the whole way from this flash level up, so the first frame already has the exposure a held flash
+	 *  settles to. -SailingClassicFlashExposure keeps the open exposure, for stills compared. */
+	inline constexpr float FlashExposureFullLevel = 0.2f;
+
+	/** The exposure's bright limit (EV100) while the flash is at FlashLevel: MinEV (the band's bright side) pulled toward
+	 *  MaxEV (its dark side). Share scales the pull (below decks the cabin keeps its own, open exposure). */
+	inline float FlashExposureMin(float MinEV, float MaxEV, float FlashLevel, float Share = 1.f)
+	{
+		if (MaxEV <= MinEV || FlashLevel <= 0.f) return MinEV;
+		const float W = FMath::Clamp(FlashLevel / FlashExposureFullLevel, 0.f, 1.f) * FMath::Clamp(Share, 0.f, 1.f);
+		return MinEV + (MaxEV - MinEV) * W;
+	}
+
 	/** The cloud's own glow around a strike (M_CloudLayers' Flash.w, emission linear in it): at the flash's full level it
 	 *  whited the frame out (PC, Dec 4: mean luma 106 -> 235 from the glow alone; the flash light and bolt hardly showed).
 	 *  The glow is held to this share of it: 0.06 lifts the storm frame about 40% (luma 147) and keeps its contrast
