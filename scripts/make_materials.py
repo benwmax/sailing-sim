@@ -3762,8 +3762,76 @@ return float3(d.x * 100.0, d.y * 100.0, (h + ho + swRise - hin) * 100.0);
 # T_FoamLace's channel means (Tools/water/make_foam_texture.py prints them; each matches the sine pattern it replaced).
 FOAM_MEAN = "float3(0.2498, 0.1249, 0.2500)"
 
+# ---------------------------------------------------------------- foam memory (docs/foam-memory/; storm O2, O4)
+# The foam the breakers leave, remembered 20-40 s over 256-512 m round the camera (Sailing::FFoamMemory, AWaterSurface::
+# UpdateFoamMemory): FoamMemory R the share of each 1 m cell under old foam, G how freshly the water broke, B reserved for
+# the far wake map (vessel water V2), A spare; FoamMemoryRect x0, y0, size (m), w 1 when on (-SailingNoFoamMemory: 0).
+# FoamMemoryP x 1 = the bubble glow (-SailingNoBubbleGlow: 0), y 1 = O2's streak cover on the gale rows
+# (-SailingClassicGaleStreaks: 0). Read with FoamGrid's sampler (both clamp, bilinear): no new sampler slot.
+# O2's streak cover by the air's mean wind (knots): FFoamMemory::StreakCover (keep them in step;
+# SailingSim.Visual.StreakCover holds the C++).
+STREAK_COVER = "(smoothstep(26.0, 32.0, k_) / (1.0 + exp(-((k_) - 52.0) / 8.0)))"
+FOAM_MEMORY_READ = """// ---- Foam memory: read (docs/foam-memory/) ----
+float memF = 0.0, memFresh = 0.0, memIn = 0.0;
+float2 mgr = (p.xy - FoamMemoryRect.xy) / max(FoamMemoryRect.z, 1.0);
+[branch] if (FoamMemoryRect.w > 0.0 && all(mgr > 0.0) && all(mgr < 1.0))
+{
+    // Cross-faded to the gale rows (below) over the layer's outer 15%, so its square edge never shows.
+    memIn = saturate(min(min(mgr.x, 1.0 - mgr.x), min(mgr.y, 1.0 - mgr.y)) / 0.075);
+    float4 mm = FoamMemory.SampleLevel(FoamGridSampler, float2(mgr.y, mgr.x), 0);
+    memF = mm.r * memIn;
+    memFresh = mm.g * memIn;
+}
+// ---- end foam memory: read ----
+"""
+# O2 on the gale rows (inside the gale block): from 32 kn the rows fill in by the streak cover (the rows' 0.40 at 32 kn,
+# where the old curve and the new one meet), all of them drawn from about 41 kn; under 32 kn they are as before.
+GALE_O2_DENS = """float galeKn = WindP.z / 0.5144;   // O2: not held at 40 kn
+    float galeSC = """ + STREAK_COVER.replace("k_", "galeKn") + """;
+    galeDens = (FoamMemoryP.y > 0.5 && galeKn > 32.0) ? min(0.402 * galeSC / 0.0758, 1.0) : galeDens;
+"""
+# ... and past the rows' fill the sea whitens: a mottled floor rising with the streak cover (none under about 39 kn, half
+# the sea at 55, all of it at 80). Inside the memory layer the rows give way to it (it draws the streaks there).
+GALE_O2_WHITEN = """galeS = max(galeS, FoamMemoryP.y * saturate((galeSC - 0.2) / 0.75) * lerp(0.6, 1.0, smoothstep(0.1, 0.6, cells)) * lerp(0.7, 1.0, foamStreak));
+    galeS *= 1.0 - memIn;
+"""
+FOAM_MEMORY_DRAW = """// ---- Foam memory: draw (docs/foam-memory/; storm O2, O4) ----
+// The layer's foam is the share of its 1 m cell under old foam, gathered by the wind into lines along it: drawn as the foam
+// texture's strings (the streak channel) cut at the quantile that keeps that share, ragged by the lace, so a cell 30%
+// covered shows three tenths of its area as veins along the wind and a full one is white. Where the pattern has faded
+// (patFade) the share is drawn as plain cover; near the camera (20-80 m) the strings fade halfway to it (docs/water-facets:
+// large straight strings there read as bands). Aged foam's tone, fresher toward the caps' white. Not in the caps' mask:
+// the cover tests and -SailingDebugFoam see only the caps, as with the gale rows. Under 0.03 the pattern isn't taken
+// (docs/storm-water/foam-cost/): the faint trails of a breeze are drawn as plain cover.
+[branch] if (memF > FOAM_SEEN)
+{
+    float memNear = 0.5 * (1.0 - smoothstep(20.0, 80.0, dist));
+    float memQ = 1.0 - memF;
+    float memVein = smoothstep(memQ - 0.12, memQ + 0.12, foamStreak) * lerp(0.75, 1.0, smoothstep(0.1, 0.6, lace));
+    float memPat = memF > 0.03 ? lerp(memVein, memF, max(patFade, memNear)) : memF;
+    float memDrawn = 0.8 * memPat;
+    FoamTone = lerp(FoamTone, lerp(0.55, 0.85, saturate(memFresh * 1.5)), saturate((memDrawn - Foam) / max(memDrawn, 1e-3)));
+    Foam = max(Foam, memDrawn);
+}
+// O4: the bubble glow's mask (BUBBLE_GLOW): the layer's freshness, and the near foam grid's recent caps; part of the layer
+// (none with -SailingNoFoamMemory, so its stills isolate it).
+Bubble = FoamMemoryP.x * step(0.5, FoamMemoryRect.w) * smoothstep(0.1, 0.8, max(memFresh, 0.8 * persist));
+// ---- end foam memory: draw ----
+"""
+# O4 (docs/foam-memory/): the water's albedo where it has just broken: the bubbles scatter the light back after a short
+# path, so the body's own colour shows paler, filtered by about 0.9 m of its extinction (the sea's teal turns pale
+# turquoise, the lake's silt a paler khaki), never darker than 1.6 times the body. FFoamMemory::BubbleAlbedo and
+# BubbleMix mirror it (SailingSim.Visual.FoamMemory.BubbleColour). Its own node on the albedo, before the ruffle darkening
+# and the surface's transmission, so the sun glow (which reads the albedo) is untouched.
+BUBBLE_GLOW_CODE = """
+float3 bub = min(max(1.6 * Albedo.rgb, 0.85 * exp(-0.9 * Ext.rgb)), 0.9);
+return lerp(Albedo.rgb, bub, 0.75 * saturate(Bubble));
+"""
+
+
 V4_SHADE = HASH12_HLSL + """
 FoamTone = 1.0;
+Bubble = 0.0;   // docs/foam-memory/ (O4): how freshly the water broke here, for BUBBLE_GLOW
 float3 p = P * 0.01;
 float3 cam = Cam * 0.01;
 float dist = distance(p.xy, cam.xy);
@@ -4163,14 +4231,14 @@ float persist = 0.0;
 float2 fg = (p.xy - FoamGridRect.xy) / max(FoamGridRect.z, 1.0);
 [branch] if (FoamGridRect.w > 0.0 && all(fg > 0.0) && all(fg < 1.0))
     persist = FoamGrid.SampleLevel(FoamGridSampler, float2(fg.y, fg.x), 0).r * saturate(min(min(fg.x, 1.0 - fg.x), min(fg.y, 1.0 - fg.y)) * 12.0);
-// docs/storm-water/foam-cost/: the pattern where foam is drawn (a gale sea's streaks are everywhere: galeW, below). Drawn
+""" + FOAM_MEMORY_READ + """// docs/storm-water/foam-cost/: the pattern where foam is drawn (a gale sea's streaks are everywhere: galeW, below). Drawn
 // means visibly: 1/255 of opacity or more (the residue's ramp, the table's exponential cover and the trail's decay never
 // quite reach zero, so "above zero" took the pattern almost everywhere); under that the pattern changes no shown value.
 #define FOAM_SEEN 0.004
 // (The trail is drawn as 0.85 trail^1.2 at 0.45 of its pattern at least, so it reaches 1/255 from a trail of 0.022, and
 // trail <= persist: 0.004 there had kept the taps on wherever the foam grid had held foam at all.)
 [branch] if (patFade < 1.0 && (crest > FOAM_SEEN || 0.25 * residue > FOAM_SEEN || wakeBreak > FOAM_SEEN || persist > 0.022
-    || meanKn > 24.0)) FOAM_PAT();
+    || meanKn > 24.0 || memF > 0.03)) FOAM_PAT();
 float laceE = lerp(lace, 0.09, patFade);   // far: the near caps' mean whiteness (0.92), below
 float patternE = lerp(smoothstep(0.55, 0.95, foamStreak), 0.06, patFade);
 crest *= saturate(0.8 + 1.3 * laceE);
@@ -4511,6 +4579,7 @@ float galeFx = fwidth(across);
 [branch] if (galeW > 0.0)
 {
     float galeDens = lerp(0.35, 0.85, smoothstep(30.0, 40.0, meanKn));
+    """ + GALE_O2_DENS + """
     float galeAlong = along - 0.03 * slowMs * T;
     float galeS = 0.0;
     #define GALE_ROW(S_, L_, k_, out_) {         float x_ = across / (S_) + 1.6 * (SLK_VN(float2(galeAlong / ((L_) * 1.5), across / ((S_) * 5.0)) + 4.1 * (k_)) - 0.5)             + 0.5 * (SLK_VN(float2(galeAlong / ((L_) * 0.4), across / (S_) * 0.7) + 2.3 * (k_) + 8.0) - 0.5);         float id_ = floor(x_); float h_ = SLK_H(float2(id_, 7.1 * (k_) + 1.3));         float c_ = 0.5 + 0.3 * (frac(h_ * 31.7) - 0.5);         float w_ = lerp(0.08, 0.22, frac(h_ * 13.7)) * lerp(0.35, 1.25, SLK_VN(float2(galeAlong / 7.0 + id_ * 5.1, id_ + 3.0 * (k_))));         float aa_ = max(galeFx / (S_), 1e-4);         float prof_ = saturate(1.0 - abs(frac(x_) - c_) / (0.5 * w_ + aa_));         float ln_ = lerp(prof_ * prof_ * (3.0 - 2.0 * prof_), 0.5 * w_, saturate(aa_ / w_ - 0.5));         float seg_ = smoothstep(0.42, 0.72, SLK_VN(float2(galeAlong / (L_) + id_ * 3.7, id_ * 1.3 + 9.0 * (k_))));         out_ = ln_ * seg_ * step(h_, galeDens); }
@@ -4520,11 +4589,11 @@ float galeFx = fwidth(across);
     // Ragged and stringy, not ruled: broken up by the foam texture's streaks (drawn along the wind) and mottled by its
     // marbling.
     galeS = max(g1, 0.7 * g2) * galeW * lerp(0.25, 1.0, smoothstep(0.03, 0.35, foamStreak)) * lerp(0.55, 1.0, smoothstep(0.1, 0.6, cells));
-    float galeDrawn = 0.7 * galeS;
+    """ + GALE_O2_WHITEN + """    float galeDrawn = 0.7 * galeS;
     FoamTone = lerp(FoamTone, 0.6, saturate((galeDrawn - Foam) / max(galeDrawn, 1e-3)));
     Foam = max(Foam, galeDrawn);
 }
-// Storm look 1: fresh foam stands a centimetre or two proud of the water, a heap of bubbles (aged lace lies flat in its
+""" + FOAM_MEMORY_DRAW + """// Storm look 1: fresh foam stands a centimetre or two proud of the water, a heap of bubbles (aged lace lies flat in its
 // films), so the light catches it: a height from the drawn foam, its freshness (FoamTone) and its marbling, its slope
 // from the screen derivatives solved for the surface through the pixel's footprint (fdx, fdy: the 2x2 inverse), faded
 // with the pattern and capped at a slope of 0.4. The foam and the water share one normal (single layer water). Taken here,
@@ -4666,6 +4735,22 @@ return glow;
 """
 
 
+def foam_memory_inputs(mat, shade, tex):
+    """docs/foam-memory/: the foam memory layer's texture (FoamMemory), its rect and switches (FoamMemoryP) into the shade."""
+    connect(tex("FoamMemory", 3250), "", shade, "FoamMemory")
+    connect(vector(mat, "FoamMemoryRect", (0, 0, 256, 0), -2200, 1500), "RGBA", shade, "FoamMemoryRect")
+    connect(vector(mat, "FoamMemoryP", (1, 1, 0, 0), -2200, 1600), "RGBA", shade, "FoamMemoryP")
+
+
+def bubble_glow(mat, albedo, extinction, shade):
+    """docs/foam-memory/ (O4): the body's albedo, paler and turquoise where the water has just broken (BUBBLE_GLOW_CODE)."""
+    glow = custom(mat, BUBBLE_GLOW_CODE, ["Albedo", "Ext", "Bubble"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 800)
+    connect(albedo, "", glow, "Albedo")
+    connect(extinction, "", glow, "Ext")
+    connect(shade, "Bubble", glow, "Bubble")
+    return glow
+
+
 def build_water_v4():
     """M_WaterV4 (Visual V4, Medium and High): the physics' long waves drawn exactly with Gerstner choppiness, the short
     waves from the FFT of the same spectrum, whitecaps from folding crests, the boats' own waves (iWave), rain rings,
@@ -4753,9 +4838,10 @@ def build_water_v4():
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
                    .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
-                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps"],
+                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps",
+                                                  "FoamMemory", "FoamMemoryRect", "FoamMemoryP"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 400,
-                   extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1)])
+                   extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1), ("Bubble", F1)])
     for n in ("HullClipA", "HullClipB", "HullClipC", "HullClipD"):
         connect(hull_nodes[n], "RGBA", shade, n)
     connect(hull_map, "", shade, "HullClipMap")
@@ -4812,6 +4898,7 @@ def build_water_v4():
     connect(node(mat, unreal.MaterialExpressionTextureObjectParameter, -2000, 1600, parameter_name="FoamTex", texture=foam_texture(),
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR), "", shade, "FoamTex")
     connect(vector(mat, "FoamGridRect", (0, 0, 64, 0), -2000, 1500), "RGBA", shade, "FoamGridRect")
+    foam_memory_inputs(mat, shade, tex)   # docs/foam-memory/
     connect(vector(mat, "CapTable", (0.5, 0.05, 0, 0), -2000, 1200), "RGBA", shade, "CapT")
     connect(vector(mat, "CapCalib", (0, 0, 0, 0), -2000, 1300), "RGBA", shade, "CapCal")
     connect(vector(mat, "CapCalibFar", (0, 0, 0, 0), -2000, 1400), "RGBA", shade, "CapCalFar")
@@ -4874,7 +4961,7 @@ def build_water_v4():
     connect(one, "", dark_scale, "A")
     connect(dark_k, "", dark_scale, "B")
     albedo_dark0 = node(mat, unreal.MaterialExpressionMultiply, 0, 900)
-    connect(albedo, "", albedo_dark0, "A")
+    connect(bubble_glow(mat, albedo, extinction, shade), "", albedo_dark0, "A")   # docs/foam-memory/ (O4)
     connect(dark_scale, "", albedo_dark0, "B")
     # docs/lake-body/: the body's light leaves through the surface's transmission (BodyT).
     # BodyTransmission 0 (AWaterSurface: -SailingNoBodyTransmission) draws the body as before, for comparing.
