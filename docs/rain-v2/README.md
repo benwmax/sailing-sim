@@ -68,6 +68,24 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
   ambient and the flash (`Rain debug:` lines). `-SailingRainGain=<f>` (0-20) multiplies the rain's strength, for
   diagnostic stills only.
 - `-SailingClassicRainLight`: the fixed grey of before #891 (also drops the glint).
+- `-SailingRainLift=<f>` (default 2), `-SailingRainVeil=<f>` (default 0.3): how much light a streak adds and how much it
+  dims what is behind it (see "Streaks add light"). `-SailingRainOldBlend`: v2's layers with the old, darkening wiring.
+- `-SailingRainLate`: the layers use `M_RainLate`, drawn after motion blur, to test whether the temporal AA averages thin
+  moving streaks into a faint veil. Compare with `-SailingAA=0` (no AA) on the same view.
+
+## Streaks add light (Dec 6 eye check)
+
+The Mac's first eye check (WeatherTime 330, helm view, 25 and 35 kn) saw no streaks with v2 or with classic rain. Cause
+(the storm research thread's read, checked against the code): M_Rain is translucent and unlit, with emissive = colour x
+streak and opacity = streak, and Unreal's translucent blend multiplies the emissive by the opacity again. A streak of
+coverage c over a background b gave colour x c^2 + b x (1 - c): with c at most 0.35 and the colour near the haze's grey,
+a slightly darker line, never a lighter one. Real drops are small wide-angle lenses that show the bright sky: a streak is
+a light line on anything darker (hull, shore, dark water, cloud base) and nearly vanishes against bright sky.
+
+Now (`RAIN_EMIT_CODE`, `RAIN_OPACITY_CODE`, `AddLight` 1 on v2) a streak gives RainColor x Lift x c + b x (1 - Veil x c).
+`AddLight` 0, the material's default and classic rain, is the old wiring exactly (`check_rain.py` holds both). Lift and
+Veil are starting values for the eye check. Judge on a dark backdrop within 30 m (sail and hull from the cockpit, a dark
+shore) as well as the helm view toward the horizon: light streaks clearly seen against dark, a soft veil against sky.
 
 ## Cost (estimate, unmeasured)
 

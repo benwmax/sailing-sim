@@ -145,6 +145,17 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Glint: gone at 60 deg off the sun"), GlintAt(1.f, 0.5f) < 0.01f);
 	TestTrue(TEXT("Glint: under a white-out (brightest channel with the clear-day grey under 1.4)"),
 		SailingLightning::RainBaseColor.B + SunGlintGain * SunGlintTint.R < 1.4f);
+
+	// Streaks add light (RAIN_EMIT_CODE): through the translucent blend a streak of coverage c over a background b gives
+	// RainColor x Lift x c + b x (1 - Veil x c), so on a dark backdrop it is a lighter line, never a darker one.
+	{
+		const float Lit = SailingLightning::RainBaseColor.G, Bg = 0.1f, C = 0.15f;
+		const float Old = Lit * C * C + Bg * (1.f - C);
+		const float New = Lit * StreakLift * C + Bg * (1.f - StreakVeil * C);
+		TestTrue(TEXT("Light: the old wiring darkened even a dark backdrop's streak only slightly (the failed eye check)"), FMath::Abs(Old - Bg) < 0.02f);
+		TestTrue(TEXT("Light: streaks add light on a dark backdrop"), New > Bg + 0.1f);
+		TestTrue(TEXT("Light: the veil dims less than it lights"), StreakVeil < 1.f && StreakLift >= 1.f);
+	}
 	return true;
 }
 

@@ -597,6 +597,28 @@ void ASailingEnvironment::BeginPlay()
 	RainDebugGain = 1.f;
 	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainGain="), RainDebugGain);
 	RainDebugGain = FMath::Clamp(RainDebugGain, 0.f, 20.f);
+	// Rain v2 light: streaks add light (RainV2.h StreakLift). For the eye check: -SailingRainLift=<f>, -SailingRainVeil=<f>,
+	// -SailingRainOldBlend (v2's layers with the old darkening wiring), -SailingRainLate (M_RainLate, drawn after motion blur
+	// so the temporal AA can't average thin moving streaks away).
+	RainAddLight = FParse::Param(SailingArgs::Dev(), TEXT("SailingRainOldBlend")) ? 0.f : 1.f;
+	RainLift = SailingRain::StreakLift;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLift="), RainLift);
+	RainLift = FMath::Clamp(RainLift, 0.f, 50.f);
+	RainVeil = SailingRain::StreakVeil;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainVeil="), RainVeil);
+	RainVeil = FMath::Clamp(RainVeil, 0.01f, 1.f);
+	if (!bClassicRain && FParse::Param(SailingArgs::Dev(), TEXT("SailingRainLate")))
+	{
+		if (UMaterialInterface* Late = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RainLate.M_RainLate"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			for (UStaticMeshComponent* C : RainLayers)
+				if (C) C->SetMaterial(0, Late);
+		}
+		else
+		{
+			SAIL_LOG(Warning, TEXT("Rain: -SailingRainLate but no M_RainLate (run make_materials.py build_rain_late)"));
+		}
+	}
 	RainMids.Reset();
 	for (int32 I = 0; I < RainLayers.Num(); ++I)
 	{
@@ -615,6 +637,9 @@ void ASailingEnvironment::BeginPlay()
 		Mid->SetScalarParameterValue(TEXT("Jitter"), L.Jitter);
 		Mid->SetScalarParameterValue(TEXT("MinPx"), SailingRain::MinStreakPx);
 		Mid->SetScalarParameterValue(TEXT("SheetOn"), 1.f);
+		Mid->SetScalarParameterValue(TEXT("AddLight"), RainAddLight);
+		Mid->SetScalarParameterValue(TEXT("Lift"), RainLift);
+		Mid->SetScalarParameterValue(TEXT("Veil"), RainVeil);
 	}
 	// The drop box: its seeds are set once (a fixed stream, so every run has the same drops); the material does the rest.
 	{
@@ -631,6 +656,12 @@ void ASailingEnvironment::BeginPlay()
 			if (Drops > 0)
 			{
 				RainDropsMid = RainDrops->CreateAndSetMaterialInstanceDynamic(0);
+				if (RainDropsMid)
+				{
+					RainDropsMid->SetScalarParameterValue(TEXT("AddLight"), RainAddLight);
+					RainDropsMid->SetScalarParameterValue(TEXT("Lift"), RainLift);
+					RainDropsMid->SetScalarParameterValue(TEXT("Veil"), RainVeil);
+				}
 				FRandomStream Seeds(0x7A1D);
 				TArray<FTransform> Xf;
 				Xf.Init(FTransform::Identity, Drops);
@@ -1357,10 +1388,10 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		if (Second != RainDebugSecond)
 		{
 			RainDebugSecond = Second;
-			SAIL_LOG(Display, TEXT("Rain debug: t %lld s, rain here %.3f (%s), %s, %d layers drawn, strength near %.3f, gain %.2f, ambient %.3f, flash %.2f"),
+			SAIL_LOG(Display, TEXT("Rain debug: t %lld s, rain here %.3f (%s), %s, %d layers drawn, strength near %.3f, gain %.2f, ambient %.3f, flash %.2f, add light %.0f lift %.2f veil %.2f"),
 				Second, RainHere, bRaining ? TEXT("raining") : TEXT("dry: hidden"), bClassicRain ? TEXT("classic") : TEXT("v2"), Drawn,
 				float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0).Opacity) * RainDebugGain, RainDebugGain,
-				SceneAmbient, Flash);
+				SceneAmbient, Flash, bClassicRain ? 0.f : RainAddLight, RainLift, RainVeil);
 		}
 	}
 	for (int32 I = 0; I < RainLayers.Num(); ++I)

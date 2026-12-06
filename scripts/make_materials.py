@@ -514,9 +514,49 @@ float g = SunGlint.w * pow(saturate(dot(v, SunGlint.xyz)), 8.0);
 return RainColor.rgb + float3(1.0, 0.95, 0.86) * g;
 """
 
+# Rain v2 light (docs/rain-v2/, RainV2.h StreakLift/StreakVeil): a drop is a small wide-angle lens that shows the bright sky,
+# so a streak adds light. The translucent blend multiplies the emissive by the opacity again, so the old wiring (emissive =
+# colour x streak, opacity = streak) added colour x streak^2 and took streak x background away: with the streak at most 0.35
+# and the colour near the haze's grey every streak was a slightly darker line. With AddLight 1 the emissive is divided by
+# the opacity's own share, so the streak adds RainColor x Lift x streak and dims what is behind it only by Veil x streak.
+# AddLight 0 (the default, -SailingClassicRain) is the old wiring exactly.
+RAIN_EMIT_CODE = """
+return Lit * lerp(Op, Lift / max(Veil, 0.001), AddLight);
+"""
 
-def build_rain():
-    mat = new_material("M_Rain")
+RAIN_OPACITY_CODE = """
+return Op * lerp(1.0, Veil, AddLight);
+"""
+
+
+def rain_light(mat, lit, op, x, y):
+    """Rain v2: the emissive and opacity of a rain streak from its colour (lit) and coverage (op): RAIN_EMIT_CODE."""
+    add = scalar(mat, "AddLight", 0.0, x - 250, y + 200)
+    lift = scalar(mat, "Lift", 1.0, x - 250, y + 270)
+    veil = scalar(mat, "Veil", 1.0, x - 250, y + 340)
+    em = custom(mat, RAIN_EMIT_CODE, ["Lit", "Op", "AddLight", "Lift", "Veil"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x, y)
+    for a, b in ((lit, "Lit"), (op, "Op"), (add, "AddLight"), (lift, "Lift"), (veil, "Veil")):
+        connect(a, "", em, b)
+    alpha = custom(mat, RAIN_OPACITY_CODE, ["Op", "AddLight", "Veil"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, x, y + 150)
+    for a, b in ((op, "Op"), (add, "AddLight"), (veil, "Veil")):
+        connect(a, "", alpha, b)
+    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
+
+
+def late_translucency(mat):
+    """M_RainLate: drawn after motion blur and the temporal AA's history, so a thin streak moving its own length a frame
+    is not averaged into a faint veil (-SailingRainLate, a test variant)."""
+    try:
+        mat.set_editor_property("translucency_pass", unreal.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR)
+    except Exception as e:   # the property's Python name differs: the variant is the plain material, say so
+        unreal.log_warning("M_RainLate: could not set the after-motion-blur pass (%s)" % e)
+
+
+def build_rain(name="M_Rain", late=False):
+    mat = new_material(name)
+    if late:
+        late_translucency(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
@@ -550,13 +590,14 @@ def build_rain():
     lit = custom(mat, RAIN_GLINT_CODE, ["RainColor", "SunGlint", "WP", "Cam"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -350, 450)
     for a, b in ((tint, "RainColor"), (glint, "SunGlint"), (wp, "WP"), (cam, "Cam")):
         connect(a, "", lit, b)
-    em = node(mat, unreal.MaterialExpressionMultiply, -250, 350)
-    connect(lit, "", em, "A")
-    connect(op, "", em, "B")
-    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    rain_light(mat, lit, op, -100, 350)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+def build_rain_late():
+    """M_RainLate: M_Rain drawn after motion blur (-SailingRainLate, Rain v2's TAA test)."""
+    build_rain("M_RainLate", late=True)
 
 
 # Rain v2 drop box (docs/rain-v2/, RainV2.h DropRelative; High and Ultra): one instanced quad per drop, placed here from
@@ -625,11 +666,7 @@ def build_rain_drops():
     connect(c, "", op, "A")
     connect(amount, "", op, "B")
     tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
-    em = node(mat, unreal.MaterialExpressionMultiply, -250, 350)
-    connect(tint, "", em, "A")
-    connect(op, "", em, "B")
-    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    rain_light(mat, tint, op, -100, 350)
     MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
@@ -7898,6 +7935,7 @@ build(build_house_kit_materials)
 build(build_terrain)
 build(build_far_weed)
 build(build_rain)
+build(build_rain_late)
 build(build_rain_drops)
 build(build_rain_curtain)
 build(build_rain_wall)

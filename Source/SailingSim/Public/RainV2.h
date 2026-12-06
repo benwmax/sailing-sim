@@ -44,6 +44,16 @@ namespace SailingRain
 	inline constexpr float FarFallMs = 6.0f;
 	/** The fewest pixels a streak is drawn across (the deep dive: "at least about a pixel and a half wide"). */
 	inline constexpr float MinStreakPx = 1.5f;
+	/**
+	 * Streaks add light (make_materials.py RAIN_EMIT_CODE, the storm thread's Dec 6 read of the failed eye check): each drop is
+	 * a small wide-angle lens that shows the bright sky, so a streak reads as a light line on anything darker (hull, shore,
+	 * dark water, cloud base) and fades into bright sky. The old wiring (emissive = colour x streak, opacity = streak) went
+	 * through the translucent blend's second multiply by the opacity and drew a slightly darker line. Now a streak adds
+	 * RainColor x StreakLift x its coverage and dims what is behind it by StreakVeil x its coverage. Starting values for the
+	 * Mac's eye check (-SailingRainLift=, -SailingRainVeil= sweep them; -SailingRainOldBlend is the old wiring on v2).
+	 */
+	inline constexpr float StreakLift = 2.f;
+	inline constexpr float StreakVeil = 0.3f;
 
 	/** One rain cylinder. */
 	struct FLayer

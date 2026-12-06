@@ -183,7 +183,7 @@ def material_strings():
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             name = node.targets[0].id
-            if name in ("RAIN_CODE", "RAIN_GLINT_CODE", "RAIN_DROPS_WPO", "RAIN_DROPS_CODE") and isinstance(node.value, ast.Constant):
+            if name in ("RAIN_CODE", "RAIN_GLINT_CODE", "RAIN_DROPS_WPO", "RAIN_DROPS_CODE", "RAIN_EMIT_CODE", "RAIN_OPACITY_CODE") and isinstance(node.value, ast.Constant):
                 out[name] = node.value.value
     return out
 
@@ -392,8 +392,42 @@ def check_phase():
     check(worst < 1e-5, "sheets: both bands repeat at 1485 m, so the wrapped phase never jumps (worst %.1g)" % worst)
 
 
+EMIT_MIRRORED = ["return Lit * lerp(Op, Lift / max(Veil, 0.001), AddLight);"]
+OPACITY_MIRRORED = ["return Op * lerp(1.0, Veil, AddLight);"]
+
+
+def blended(lit, op, bg, add_light=0.0, lift=1.0, veil=1.0):
+    """M_Rain's pixel over a background through Unreal's translucent blend (colour x opacity + background x (1 - opacity))."""
+    em = lit * lerp(op, lift / max(veil, 0.001), add_light)
+    alpha = op * lerp(1.0, veil, add_light)
+    return em * alpha + bg * (1.0 - alpha)
+
+
+def check_light():
+    code = material_strings()
+    for key, want in (("RAIN_EMIT_CODE", EMIT_MIRRORED), ("RAIN_OPACITY_CODE", OPACITY_MIRRORED)):
+        got = [norm(re.sub(r"//.*$", "", l)) for l in code.get(key, "").splitlines()]
+        check([l for l in got if l] == [norm(l) for l in want], "light: %s is the mirrored text" % key)
+    lift, veil = header_float("StreakLift"), header_float("StreakVeil")
+    lit = 0.55
+    # The old wiring: a streak over the haze's own grey, or anything darker than about 3x the colour x coverage, is darker.
+    old_darker = all(blended(lit, op, bg) < bg for op in (0.05, 0.15, 0.35) for bg in (0.3, 0.55, 0.8))
+    check(old_darker, "light: old wiring (AddLight 0) draws every streak darker than a grey-or-brighter background (the eye check)")
+    worst = max(abs(blended(lit, op, bg) - (lit * op * op + bg * (1.0 - op))) for op in (0.0, 0.1, 0.35) for bg in (0.0, 0.5, 1.0))
+    check(worst < 1e-12, "light: AddLight 0 is the old material exactly (colour x op^2 + background x (1 - op))")
+    adds = all(abs(blended(lit, op, bg, 1.0, lift, veil) - (lit * lift * op + bg * (1.0 - veil * op))) < 1e-12
+               for op in (0.0, 0.1, 0.35) for bg in (0.0, 0.5, 1.0))
+    check(adds, "light: AddLight 1 adds colour x Lift x streak and dims the background by Veil x streak")
+    dark = all(blended(lit, op, 0.1, 1.0, lift, veil) > 0.1 + 0.5 * lit * lift * op for op in (0.05, 0.15, 0.35))
+    check(dark, "light: on a dark backdrop (0.1) a streak is a clearly lighter line (Lift %.1f, Veil %.2f)" % (lift, veil))
+    sky = max(abs(blended(lit, 0.15, 1.0, 1.0, lift, veil) - 1.0) for _ in (0,))
+    check(sky < 0.2, "light: against bright sky (1.0) a streak changes it by under 0.2 (a soft veil, %.3f)" % sky)
+    check(blended(lit, 0.0, 0.4, 1.0, lift, veil) == 0.4, "light: no streak, no change")
+
+
 def main():
     check_text()
+    check_light()
     check_classic()
     check_ink()
     check_sectors()
