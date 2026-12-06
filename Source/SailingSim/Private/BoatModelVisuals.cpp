@@ -687,6 +687,8 @@ bool ASailboatPawn::UseHobie16Hero(EBoatType Type) const
 TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 {
 	// The same paths ModelMeshesFor loads (keep them in step): the showroom loads them asynchronously before SetBoat.
+	// A ship drawn from her export (the frigate) loads all of hers, every stage's parts (ShipModelAssetPaths).
+	if (Sailing::IsSquareRigged(Type)) return ShipModelAssetPaths(FBoatConfig::Make(Type).Name);
 	TArray<FSoftObjectPath> Paths;
 	if (UseC22Hero(Type))
 	{

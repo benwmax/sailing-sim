@@ -642,8 +642,25 @@ namespace SailCatalog
 		// (The deepest spot she fits: the start the game falls back to, ASailingGameMode::GetLaunchSpot.)
 		const FSpot* Deepest = nullptr;
 		for (const FSpot& S : W.Spots) if (LaunchSpotFits(S.DepthM, Draft, S.ClearM, Length) && (!Deepest || S.DepthM > Deepest->DepthM)) Deepest = &S;
-		const FString Need = LaunchSpotFits(Here.DepthM, Draft) ? FString::Printf(TEXT("She is %.0f m long: no room for her here."), Length)
-			: FString::Printf(TEXT("She draws %.1f m: too shallow here."), Draft);
-		return Deepest ? FString::Printf(TEXT("%s Start from %s."), *Need, *Deepest->Name) : Need;
+		// Bean Dec 5 2026: say why, with the numbers, never just "locked". (LaunchSpotFits: a fifth of her draft under the
+		// keel, and a ship two lengths of open water to the nearest dock.)
+		const FString Need = LaunchSpotFits(Here.DepthM, Draft)
+			? FString::Printf(TEXT("No room to start her at %s: she is %.0f m long and needs %.0f m of open water to the nearest dock; it has %.0f m."),
+				*Here.Name, Length, 2.0 * Length, Here.ClearM)
+			: FString::Printf(TEXT("The water at %s is too shallow for her: %.1f m deep, and her keel needs %.1f m (she draws %.1f m)."),
+				*Here.Name, Here.DepthM, 1.2 * Draft, Draft);
+		return Deepest ? FString::Printf(TEXT("%s To sail her, go back and start from %s."), *Need, *Deepest->Name)
+			: FString::Printf(TEXT("%s No launch spot in this world can take her."), *Need);
+	}
+
+	FString DepthLockLabel(int32 WorldIndex, int32 Spot, int32 BoatType)
+	{
+		const FWorld& W = World(WorldIndex);
+		const TArray<FBoat>& Fleet = Boats();
+		if (!W.Spots.IsValidIndex(Spot) || !Fleet.IsValidIndex(BoatType)) return FString();
+		const FSpot& Here = W.Spots[Spot];
+		const FBoat& B = Fleet[BoatType];
+		if (LaunchSpotFits(Here.DepthM, B.DraftM, Here.ClearM, B.LengthM)) return FString();
+		return LaunchSpotFits(Here.DepthM, B.DraftM) ? FString(TEXT("No room here")) : FString(TEXT("Too shallow here"));
 	}
 }

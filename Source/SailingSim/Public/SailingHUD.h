@@ -50,6 +50,14 @@ public:
 	void OpenFrontEnd(ESailScreen Screen);
 	void CloseFrontEnd();
 	void OpenPause();
+	/**
+	 * The game menu (HUD coaching plan slice 3, docs/game-menu/): Tab's menu of tabs, apart from the pause menu. Tab is the
+	 * ESailScreen of one of SSailFrontEnd::GameMenuTabs (a hotkey's), or -1 for the tab it was last closed on. It pauses
+	 * the sail except in a race. Nothing happens while another menu is up.
+	 */
+	void OpenGameMenu(int32 Tab, const FString& HandbookTip = FString());
+	/** The game menu on the Handbook, open at a learning tip's page (the "Why" of the tip on the water; docs/game-menu/). */
+	void OpenHandbook(const FString& TipId);
 	/** Graphics G7: the drill briefing or the quiz after it (paused, like the pause menu). */
 	void OpenLearning(ESailScreen Screen);
 	bool IsFrontEndOpen() const { return FrontEnd.IsValid() || Loading.IsValid(); }
@@ -66,7 +74,7 @@ private:
 	/** Coast instruments: compass (magnetic), depth sounder, log, GPS speed and course, tide and current. */
 	void DrawNavigation(const ASailboatPawn& Boat, float Top);
 	/** The chart view: the NOAA chart of the area with the aids, soundings, compass rose and the navigator's plot. */
-	void DrawChart(const ASailboatPawn& Boat);
+	void DrawChart(const ASailboatPawn& Boat, bool bInMenu = false);
 	/** Traffic: the rules callout (learning) or the rules score (game), signals heard, and the race panel. */
 	void DrawTraffic(const ASailboatPawn& Boat);
 	/** The ship's log page (Y). */
@@ -86,6 +94,8 @@ private:
 	TSharedPtr<class SSailHud> SlateHud;   // the in-game HUD (Graphics G4): replaces the canvas instruments
 	TSharedPtr<class SSailPhotoPanel> PhotoPanel;   // photo mode's panel and frame guides (docs/photo-mode/pc/)
 	bool bPausedByMenu = false;
+	/** The game menu's tab when it last closed (an ESailScreen; -1: none yet, the first tab). */
+	int32 LastGameMenuTab = -1;
 	/** -SailingUIScript=Enter,Down,Wait,... : keys sent to the menus every 0.6 s (the front end's end-to-end check). */
 	virtual void Tick(float DeltaSeconds) override;
 	double NextScriptKey = 0.0;

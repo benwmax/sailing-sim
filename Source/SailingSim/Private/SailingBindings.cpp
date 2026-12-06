@@ -130,10 +130,10 @@ namespace SailingBindings
 		if (IsPhotoAction(A) || IsPhotoAction(B)) return IsPhotoAction(A) == IsPhotoAction(B);
 		// Walking a ship (docs/ship-walk/): its own layer too (the menu, the view and the controls card are the boat
 		// context's keys, which stay live under it, so walking keys must not take theirs).
-		auto Shared = [](FName N) { return N == TEXT("Menu") || N == TEXT("ControlsCard") || N == TEXT("ChangeView") || N == TEXT("Look"); };
+		auto Shared = [](FName N) { return N == TEXT("Menu") || N == TEXT("GameMenu") || N == TEXT("ControlsCard") || N == TEXT("ChangeView") || N == TEXT("Look"); };
 		if (IsOrdersAction(A) || IsOrdersAction(B)) return IsOrdersAction(A) == IsOrdersAction(B) || Shared(A) || Shared(B);
 		if (IsWalkAction(A) || IsWalkAction(B)) return IsWalkAction(A) == IsWalkAction(B) || Shared(A) || Shared(B);
-		auto Global = [](FName N) { return N == TEXT("Menu") || N == TEXT("ControlsCard"); };
+		auto Global = [](FName N) { return N == TEXT("Menu") || N == TEXT("GameMenu") || N == TEXT("ControlsCard"); };
 		return Global(A) || Global(B) || IsStationAction(A) == IsStationAction(B);
 	}
 
