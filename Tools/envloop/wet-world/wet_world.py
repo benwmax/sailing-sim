@@ -113,7 +113,8 @@ float wtFlat = smoothstep(0.88, 0.97, wtNz);
 float wtWet = saturate(Wetness.y) * wtDry;
 float wtFilm = saturate(Wetness.x) * wtDry;
 base *= 1.0 - dark * wtWet * (0.75 + 0.25 * wtFlat);
-float wtR = lerp(0.62, min(rwet, {FILM}), wtFlat);
+// The film glosses bare flats to {FILM}; grass keeps its own wet roughness (a soaked lawn read as silver at {FILM}: eye check Dec 6).
+float wtR = lerp(0.62, lerp(rwet, min(rwet, {FILM}), wtBare), wtFlat);
 rough = lerp(rough, min(rough, wtR), max(wtFilm, 0.35 * wtWet));
 float wtPud = saturate((wtLow - 1.0 + 0.5 * saturate(Wetness.z)) / 0.08) * smoothstep(0.95, 0.99, wtNz) * wtBare * wtDry;
 base *= 1.0 - 0.3 * wtPud;

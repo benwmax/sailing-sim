@@ -30,8 +30,10 @@ namespace
 		switch (USailingSettings::Get()->Quality)
 		{
 		case ESailingQuality::Low: return 0;
-		case ESailingQuality::Medium: return 60;
-		case ESailingQuality::High: return 60;
+		// None on Medium and High: 5 to 8 cm leaves are a pixel or two from the water, and 60 never showed in the Dec 6 eye
+		// check (storm research: a cost with no look). Ultra keeps them for close shore views.
+		case ESailingQuality::Medium: return 0;
+		case ESailingQuality::High: return 0;
 		default: return 250;
 		}
 	}
@@ -166,6 +168,9 @@ void ASailingEnvironment::UpdateBlownLeaves(const FVector& CamPos, float SimDt, 
 	const AWaterSurface* WaterSurface = nullptr;
 	for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) { WaterSurface = *It; break; }
 	const double WaterWorldZ = WaterSurface ? WaterSurface->GetActorLocation().Z : 0.0;
+	// -SailingDebugLeaves draws every leaf four times its size (to find them in an eye check) and logs the count.
+	static SailingArgs::FCachedFlag DebugArg(TEXT("SailingDebugLeaves"));
+	const float DebugScale = DebugArg.Get() ? 4.f : 1.f;
 	TArray<FTransform> Xf;
 	Xf.Reserve(BlownLeaves.Num());
 	int32 Alive = 0;
@@ -191,11 +196,10 @@ void ASailingEnvironment::UpdateBlownLeaves(const FVector& CamPos, float SimDt, 
 		FVector W = SailingFrame::ToWorld(GetWorld(), L.Pos[0], L.Pos[1], 0.0);
 		W.Z = WaterWorldZ + (L.Pos[2] - Water) * 100.0 + (L.OnWater >= 0.0 ? 1.0 : 0.0);
 		const FQuat Q = FQuat(FRotator(FMath::RadiansToDegrees(L.Spin[0]), FMath::RadiansToDegrees(L.Spin[1]), FMath::RadiansToDegrees(L.Spin[2])));
-		const float Size = 0.05f + 0.03f * float((I * 37) % 11) / 10.f;   // the plane is 1 m: 5 to 8 cm leaves
+		const float Size = (0.05f + 0.03f * float((I * 37) % 11) / 10.f) * DebugScale;   // the plane is 1 m: 5 to 8 cm leaves
 		Xf.Add(FTransform(Q, W, FVector(Size * S, Size * 0.7f * S, 1.f)));
 	}
 	BlownLeafMesh->BatchUpdateInstancesTransforms(0, Xf, true, true, false);
-	static SailingArgs::FCachedFlag DebugArg(TEXT("SailingDebugLeaves"));
 	if (DebugArg.Get() && GFrameCounter % 120 == 0)
 	{
 		SAIL_LOG(Display, TEXT("Blown leaves: %d of %d flying, wind %.1f m/s, share %.2f"), Alive, BlownLeaves.Num(), WindMs, Share);

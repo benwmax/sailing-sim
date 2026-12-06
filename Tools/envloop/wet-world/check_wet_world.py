@@ -174,6 +174,12 @@ def test_ground():
     grass = ground_env([1, 1, 1, 0])
     grass["wtBare"] = 0.0
     check("no puddles on grass", float(np.max(H.run(W.GROUND, grass)["wtPud"])) == 0.0)
+    # A soaked lawn keeps its own wet roughness: glossed to the bare film's 0.30 it read as a silver sheet (eye check Dec 6).
+    lawn = ground_env([1, 1, 0, 0])
+    lawn["wtBare"] = 0.0
+    lawn["rwet"] = 0.55
+    g = H.run(W.GROUND, lawn)
+    check("soaked grass stays matte (its own wet roughness, not the bare film)", float(np.min(g["rough"])) >= 0.55 - 1e-6)
 
 
 def test_surface():

@@ -53,7 +53,7 @@ material rebuild looks exactly as before.
 - `-SailingClassicWet`: the land stays dry in any weather.
 - `-SailingWet=<0..1>`: holds the land at that wetness (film, soaked and puddles alike), for stills of the wet look in fair
   weather.
-- `-SailingNoBlownLeaves`; `-SailingDebugLeaves` logs the count every 2 s.
+- `-SailingNoBlownLeaves`; `-SailingDebugLeaves` draws the leaves four times their size and logs the count every 2 s.
 - `-SailingPlantWindRange=<m>`: how far the shore plants move (0 keeps them still), instead of the tier's range.
 - `-SailingLeafBudget=<n>`: the most blown leaves at once, instead of the tier's count.
 - `-SailingPuddles=0|1`: puddles on the ground and docks (Ultra only by default for the storm budget; the film and the
@@ -74,7 +74,8 @@ material rebuild looks exactly as before.
 - Trees: the same vertex function as before plus a few sines. Bounds grew from 1.2 m to 2.2 m of possible movement.
 - Wet world: a few pixel instructions on the ground, the generated world and the bark; no textures. Estimate under
   0.1 ms.
-- Leaves: at most 60 (Medium and High; `-SailingLeafBudget=<n>`), 250 (Ultra) quads in one instanced mesh, none on Low, none at all below
+- Leaves: 250 quads on Ultra only (`-SailingLeafBudget=<n>`; Medium and High have none since the Dec 6 eye check: 60 leaves of
+  5 to 8 cm were never seen from the water, a cost with no look) in one instanced mesh, none on Low, none at all below
   25 kn (nothing is even created on a fair day). One small batch update a frame on the game thread.
 - Storm budget: High 45, Medium 60. The lake storm gate had about 1 ms spare (Dec 4): watch the storm view on both.
 
@@ -115,3 +116,14 @@ PC: MSVC build and the three tests.
 - Trees in a gale: from about 21 kn a faster, smaller whip at its own fixed frequencies fades in over the slower sway
   (`TREE_SWAY`'s `whip`, amplitude from the wind). Pale leaf undersides showing in patches when the flutter is high are
   not done yet; judge the gust-front clip with that in mind.
+
+## Eye check, Dec 6 (Mac, 6216513)
+
+- Rain gloss shows: the club beach goes from grey 78 dry to 73 at half wet and 68 soaked; puddles mirror the sky. Soaked
+  grass read as a flat silver sheet, because the film's 0.30 roughness reached the lawn too. Now only bare ground takes the
+  film's gloss and grass keeps its own wet roughness (0.55 to 0.6; `check_wet_world.py` holds it).
+- Blown leaves: none seen at 60, so Medium and High have none; Ultra keeps 250 (check them with `-SailingDebugLeaves`).
+- Puddles cost 0.06 ms on High's storm view: the first High extra to come back if the storm budget has room after foam.
+- The reeds' gust wave and the range: the views tried had no reeds within 80 m, so they are still to judge from a boat at
+  60, 120 and 200 m off a reed bank.
+
