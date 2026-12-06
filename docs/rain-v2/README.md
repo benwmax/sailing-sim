@@ -76,6 +76,8 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
 - `-SailingDebugRainOpaque`: the engine's plain grey on the v2 layers (culling reversed): a grey wall round the camera
   means the layers draw and M_Rain gives nothing; no wall means the layer isn't drawn. The layer lines also give the time
   since each was last on screen.
+- `-SailingRainBoldNear`: the near layer's first look (150 columns, half filled, ink 0.32); the default since Dec 6 is
+  two thirds as wide and as bright (225 columns, a third filled, ink 0.21), as many streaks, the same length.
 - `-SailingRainLate`: the layers use `M_RainLate`, drawn after motion blur, to test whether the temporal AA averages thin
   moving streaks into a faint veil. Compare with `-SailingAA=0` (no AA) on the same view.
 

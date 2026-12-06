@@ -601,6 +601,7 @@ void ASailingEnvironment::BeginPlay()
 	// -SailingRainOldBlend (v2's layers with the old darkening wiring), -SailingRainLate (M_RainLate, drawn after motion blur
 	// so the temporal AA can't average thin moving streaks away).
 	RainAddLight = FParse::Param(SailingArgs::Dev(), TEXT("SailingRainOldBlend")) ? 0.f : 1.f;
+	bRainBoldNear = FParse::Param(SailingArgs::Dev(), TEXT("SailingRainBoldNear"));
 	RainLift = SailingRain::StreakLift;
 	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLift="), RainLift);
 	RainLift = FMath::Clamp(RainLift, 0.f, 50.f);
@@ -627,7 +628,7 @@ void ASailingEnvironment::BeginPlay()
 		RainMids.Add(Mid);
 		if (!C) continue;
 		// v2 draws each layer tall enough for a gale's lean (RainV2.h DrawnLayer), the same streaks in metres.
-		const SailingRain::FLayer L = bClassicRain ? SailingRain::ClassicLayer(I) : SailingRain::DrawnLayer(SailingRain::LayerAt(I));
+		const SailingRain::FLayer L = bClassicRain ? SailingRain::ClassicLayer(I) : SailingRain::DrawnLayer(SailingRain::LayerAt(I, bRainBoldNear));
 		C->SetRelativeScale3D(FVector(L.RadiusM * 2.f, L.RadiusM * 2.f, L.HeightM));
 		// -SailingDebugRainOpaque: the engine's plain grey on the layers, culling reversed so the camera inside sees the
 		// walls: a grey wall round the camera means the mesh draws and M_Rain gives nothing; no wall, the layer isn't drawn.
@@ -1414,7 +1415,7 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 			bLogLayers = true;
 			SAIL_LOG(Display, TEXT("Rain debug: t %lld s, rain here %.3f (%s), %s, %d layers drawn, strength near %.3f, gain %.2f, ambient %.3f, flash %.2f, add light %.0f lift %.2f veil %.2f"),
 				Second, RainHere, bRaining ? TEXT("raining") : TEXT("dry: hidden"), bClassicRain ? TEXT("classic") : TEXT("v2"), Drawn,
-				float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0).Opacity) * RainDebugGain, RainDebugGain,
+				float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0, bRainBoldNear).Opacity) * RainDebugGain, RainDebugGain,
 				SceneAmbient, Flash, bClassicRain ? 0.f : RainAddLight, RainLift, RainVeil);
 		}
 	}
@@ -1456,7 +1457,7 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		bSheets ? SailingRain::SheetBandDepth : 0.f);
 	for (int32 I = 0; I < Drawn && I < RainMids.Num(); ++I)
 	{
-		const SailingRain::FLayer L = bClassicRain ? SailingRain::ClassicLayer(I) : SailingRain::LayerAt(I);
+		const SailingRain::FLayer L = bClassicRain ? SailingRain::ClassicLayer(I) : SailingRain::LayerAt(I, bRainBoldNear);
 		if (UStaticMeshComponent* C = RainLayers[I])
 		{
 			C->SetWorldLocation(CameraPos + FVector(0.f, 0.f, L.LiftM * 100.f));

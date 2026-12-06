@@ -78,14 +78,22 @@ namespace SailingRain
 	};
 
 	/** The four layers, near to far; a tier draws the first LayerCount of them. */
-	inline FLayer LayerAt(int32 Index)
+	inline FLayer LayerAt(int32 Index, bool bBoldNear = false)
 	{
 		FLayer L;
 		switch (Index)
 		{
-		case 0: // the near rain: long bright streaks past your face, sparse
+		case 0: // the near rain: long, thin, faint lines past your face, sparse
 			L.RadiusM = 4.f; L.HeightM = 16.f; L.LiftM = 2.f; L.Columns = 150.f; L.Stretch = 3.f; L.FallMs = NearFallMs;
 			L.StreakM = 0.9f; L.Fill = 0.5f; L.Opacity = 0.32f; L.Jitter = 0.6f;
+			// Softened after the first eye check (Dec 6; storm research thread from real footage: the drops nearest the lens
+			// are the faintest, half-seen grey lines; thick white near streaks are game rain's tell): two thirds as wide
+			// (1.5x the columns, two thirds the fill, so as many streaks) and two thirds of the light, length unchanged.
+			// -SailingRainBoldNear keeps the first look.
+			if (!bBoldNear)
+			{
+				L.Columns = 225.f; L.Fill = 0.5f / 1.5f; L.Opacity = 0.32f * 2.f / 3.f;
+			}
 			break;
 		case 1: // the body of the shower
 			L.RadiusM = 12.f; L.HeightM = 36.f; L.LiftM = 6.f; L.Columns = 420.f; L.Stretch = 6.f; L.FallMs = NearFallMs;

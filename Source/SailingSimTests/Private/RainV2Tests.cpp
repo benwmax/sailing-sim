@@ -47,7 +47,8 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 			// Depth: each layer further out, finer (more columns) and fainter than the one inside it.
 			TestTrue(N + TEXT(" further out"), L.RadiusM > P.RadiusM);
 			TestTrue(N + TEXT(" finer"), L.Columns > P.Columns);
-			TestTrue(N + TEXT(" fainter"), L.Opacity < P.Opacity);
+			// The near layer is the faint exception (half-seen lines at the lens); from the body of the rain out, fainter.
+			if (I > 1) TestTrue(N + TEXT(" fainter"), L.Opacity < P.Opacity);
 			TestTrue(N + TEXT(" streaks no longer"), L.StreakM <= P.StreakM);
 		}
 	}
@@ -145,6 +146,17 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Glint: gone at 60 deg off the sun"), GlintAt(1.f, 0.5f) < 0.01f);
 	TestTrue(TEXT("Glint: under a white-out (brightest channel with the clear-day grey under 1.4)"),
 		SailingLightning::RainBaseColor.B + SunGlintGain * SunGlintTint.R < 1.4f);
+
+	// The near layer softened (Dec 6): two thirds as wide and as bright, as many streaks, the same length; the bold switch
+	// keeps the first look.
+	{
+		const FLayer Soft = LayerAt(0), Bold = LayerAt(0, true);
+		TestEqual(TEXT("Near: two thirds as wide"), Bold.Columns / Soft.Columns, 2.f / 3.f, 1e-4f);
+		TestEqual(TEXT("Near: as many streaks"), Soft.Columns * Soft.Fill, Bold.Columns * Bold.Fill, 1e-3f);
+		TestEqual(TEXT("Near: two thirds of the light"), Soft.Opacity / Bold.Opacity, 2.f / 3.f, 1e-4f);
+		TestEqual(TEXT("Near: length unchanged"), Soft.Tail(), Bold.Tail(), 1e-6f);
+		TestTrue(TEXT("Near: the faintest layer"), Soft.Opacity < LayerAt(1).Opacity);
+	}
 
 	// Sized for a gale's lean: a level sight line along the wind meets every drawn layer's wall at 72 deg, inside its
 	// unfaded part, and the streaks keep their size and fall speed.

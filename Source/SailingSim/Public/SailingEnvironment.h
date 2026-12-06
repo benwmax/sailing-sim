@@ -207,6 +207,8 @@ private:
 	float RainAddLight = 1.f;
 	float RainLift = 2.f;
 	float RainVeil = 0.3f;
+	/** -SailingRainBoldNear: the near layer's first, bolder look (RainV2.h LayerAt). */
+	bool bRainBoldNear = false;
 	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
 	int64 RainDebugSecond = -1;
 	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
