@@ -579,8 +579,10 @@ def build_rain(name="M_Rain", late=False):
               "SheetB": vector(mat, "SheetB", (1, 1, 1, 1), -800, 1300),
               "SheetWind": vector(mat, "SheetWind", (1, 0, 0, 0), -800, 1400)}
     c = custom(mat, RAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
+    # Vector parameters go into Custom nodes by their RGBA output: "" is RGB, and the code reads .w of SheetA, SheetB and
+    # SheetWind (wired by "", the shader didn't compile and M_Rain drew nothing at all, v2 or classic: Dec 6 eye check).
     for name, n in inputs.items():
-        connect(n, "", c, name)
+        connect(n, "RGBA" if name in ("SheetA", "SheetB", "SheetWind") else "", c, name)
     amount = scalar(mat, "Rain", 0.0, -500, 300)
     op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
     connect(c, "", op, "A")
@@ -589,7 +591,7 @@ def build_rain(name="M_Rain", late=False):
     glint = vector(mat, "SunGlint", (0, 0, 1, 0), -500, 500)
     lit = custom(mat, RAIN_GLINT_CODE, ["RainColor", "SunGlint", "WP", "Cam"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -350, 450)
     for a, b in ((tint, "RainColor"), (glint, "SunGlint"), (wp, "WP"), (cam, "Cam")):
-        connect(a, "", lit, b)
+        connect(a, "RGBA" if b in ("RainColor", "SunGlint") else "", lit, b)
     rain_light(mat, lit, op, -100, 350)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
@@ -654,13 +656,13 @@ def build_rain_drops():
                   "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 850)}
     wpo = custom(mat, RAIN_DROPS_WPO, list(wpo_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 600)
     for name, n in wpo_inputs.items():
-        connect(n, "", wpo, name)
+        connect(n, "RGBA" if name in ("DropShift", "DropDir") else "", wpo, name)
     px_inputs = {"UV": uv, "DropShift": shift,
                  "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 950),
                  "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 1050)}
     c = custom(mat, RAIN_DROPS_CODE, list(px_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
     for name, n in px_inputs.items():
-        connect(n, "", c, name)
+        connect(n, "RGBA" if name == "DropShift" else "", c, name)
     amount = scalar(mat, "Rain", 0.0, -500, 300)
     op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
     connect(c, "", op, "A")

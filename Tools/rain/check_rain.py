@@ -425,8 +425,21 @@ def check_light():
     check(blended(lit, 0.0, 0.4, 1.0, lift, veil) == 0.4, "light: no streak, no change")
 
 
+def check_wiring():
+    # Vector parameters reach a Custom node by their RGBA output ("" is RGB): every .w the rain code reads must come in so.
+    src = open(MATERIALS).read()
+    check('connect(n, "RGBA" if name in ("SheetA", "SheetB", "SheetWind") else "", c, name)' in src,
+          "wiring: SheetA, SheetB, SheetWind reach RAIN_CODE by RGBA (their .w is read)")
+    check('connect(a, "RGBA" if b in ("RainColor", "SunGlint") else "", lit, b)' in src,
+          "wiring: SunGlint reaches RAIN_GLINT_CODE by RGBA (its .w is read)")
+    check('connect(n, "RGBA" if name in ("DropShift", "DropDir") else "", wpo, name)' in src
+          and 'connect(n, "RGBA" if name == "DropShift" else "", c, name)' in src,
+          "wiring: DropShift reaches both drop texts by RGBA (its .w is read)")
+
+
 def main():
     check_text()
+    check_wiring()
     check_light()
     check_classic()
     check_ink()

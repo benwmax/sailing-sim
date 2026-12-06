@@ -79,6 +79,14 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
 - `-SailingRainLate`: the layers use `M_RainLate`, drawn after motion blur, to test whether the temporal AA averages thin
   moving streaks into a faint veil. Compare with `-SailingAA=0` (no AA) on the same view.
 
+## Why no rain drew (Dec 6)
+
+The eye check saw no rain, v2 or classic, while the layers were registered, visible and fed (an opaque test material on
+them drew a wall). M_Rain's Custom nodes read `.w` of vector parameters (`SheetA`, `SheetB`, `SheetWind`, `SunGlint`;
+`DropShift` in M_RainDrops) that were wired by their default output, which is RGB (the project's gotcha: vector parameters
+go into Custom nodes by their RGBA output). The shader didn't compile and the material drew nothing. Classic rain uses the
+same M_Rain with its defaults, so it vanished too. Now they are wired by RGBA (`check_rain.py` checks the wiring).
+
 ## Sized for the lean (Dec 6)
 
 Each layer is a cylinder centred on the camera and leaned with the wind (about 61 deg at 25 kn, 69 at 35, 73 at 45). A
