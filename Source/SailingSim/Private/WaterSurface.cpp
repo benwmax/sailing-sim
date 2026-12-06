@@ -1450,7 +1450,14 @@ void AWaterSurface::UpdateHullClip()
 		// under 65 (FHullClipMap::ClipOffOver): a knockdown keeps it, or the sea shows inside her cabin.
 		if (CapsizeWaterOn())
 		{
-			bClipOffOver = FHullClipMap::ClipOffOver(bClipOffOver, Q.Tilt() / kDegToRad);
+			const double TiltDeg = Q.Tilt() / kDegToRad;
+			const bool bWasOff = bClipOffOver;
+			bClipOffOver = FHullClipMap::ClipOffOver(bClipOffOver, TiltDeg);
+			if (bClipOffOver != bWasOff)
+			{
+				// One line per change, to match a still to the clip's state (a knockdown's cabin, the trench beside her deck).
+				UE_LOG(LogTemp, Display, TEXT("Hull clip %s at tilt %.1f deg"), bClipOffOver ? TEXT("off") : TEXT("on"), TiltDeg);
+			}
 		}
 		else bClipOffOver = false;
 		Set(TEXT("HullClipA"), O.X, O.Y, O.Z, NoClipArg.Get() || bClipOffOver ? 0.0 : 1.0);
