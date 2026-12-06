@@ -619,6 +619,9 @@ void ASailingEnvironment::Tick(float DeltaSeconds)
 		const double Mean = FMath::Max(W.Wind.SpeedKnots * kKnot, 0.5);
 		UKismetMaterialLibrary::SetVectorParameterValue(this, WorldCollection, TEXT("Wind"),
 			FLinearColor(float(V.X / FMath::Max(Speed, 1e-3)), float(V.Y / FMath::Max(Speed, 1e-3)), float(Speed), float(FMath::Clamp(Speed / Mean - 1.0, 0.0, 1.0))));
+		// Wet world (docs/wet-world/): the land wets and dries; the gale's leaves fly downwind off the shore.
+		UpdateWetWorld(SimDt, Speed);
+		UpdateBlownLeaves(CamPos, SimDt, FVector2D(V.X, V.Y));
 		// Graphics G2: the water's height, for the wet band along the shores (M_Terrain).
 		if (!WaterActor.IsValid()) { TActorIterator<AWaterSurface> It(GetWorld()); if (It) WaterActor = *It; }
 		if (WaterActor.IsValid()) UKismetMaterialLibrary::SetScalarParameterValue(this, WorldCollection, TEXT("WaterZ"), float(WaterActor->GetActorLocation().Z));

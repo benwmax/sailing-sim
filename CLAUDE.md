@@ -766,6 +766,13 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   two layers, melt into plain cover from above, gather in wave groups (`FarCaps`, `AWaterSurface::FarCapsParams`), and the
   fold table is read with hex tiling far out; `-SailingClassicFarCaps`, `SailingSim.Visual.FarGrain.*` (`FarCapFleckV2`
   mirrors FLK2: keep them in step).
+- Wet world and shore plants in the wind (`docs/wet-world/`): `wet_world.py` (`Tools/envloop/wet-world/`) is the HLSL text the
+  plants, trees and land share (gust waves, bend about the foot, sheen, tree thrash, the gusts' leaf flip `TREE_FLIP` carried to the crowns' colour by a vertex interpolator, wet ground and surfaces); `check_wet_world.py`
+  runs it on numpy. `FGroundWetness`/`FBlownLeaf` (`WetWorld.h`) -> `MPC_World.Wetness` (film, soaked, puddles) and `PlantWind`
+  (`BlownLeaves.cpp`); the gust waves' phase is `FGustTravel`'s summed run (`MPC_World.GustTravel`), never speed x time in a shader. Plants swap to wind twins (`ShorePlants.h`: `MI_PlantWind_*`, `MI_ShoreWind_*`) only when built.
+  Tier defaults (storm budget): plant motion range `SailingPlants::WindRangeM` (`MPC_World.PlantWindRange`), leaves and puddles; High has
+  Medium's, Ultra the long range and puddles; no tier has blown leaves (never seen from the water) (`-SailingPlantWindRange=<m>`, `-SailingLeafBudget=<n>`, `-SailingPuddles=0|1`).
+  `-SailingStillPlants`, `-SailingClassicWet`, `-SailingWet=<0..1>`, `-SailingNoBlownLeaves`; after changing the text regenerate `M_Ground.hlsl`.
 - Storm sky (`docs/sky-churn/`): `CLOUD_CODE`'s storm branch takes `churn_code()`'s blocks at `//@STORM_CHURN@` and
   `//@STORM_UNDERSIDE@` (M_CloudLayers' `Churn`: rise m, amount, underside drift m). Only rigid shifts of the noise, capped
   (`StormSky.h`: 8 and 12 m/s) and faded out by 4.5 km (the sky cache has no time term: its body declares `Churn = 0`);

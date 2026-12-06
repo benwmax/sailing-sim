@@ -1,4 +1,5 @@
 #include "LakeTerrainActor.h"
+#include "ShorePlants.h"
 #include "SailingFrame.h"
 #include "WorldStreaming.h"
 #include "BenchRunner.h"
@@ -1431,6 +1432,9 @@ void ALakeTerrainActor::PlaceReeds()
 		UHierarchicalInstancedStaticMeshComponent* C = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
 		C->SetupAttachment(RootComponent);
 		C->SetStaticMesh(Meshes[Kind]);
+		// Wet world (docs/wet-world/): cattails, rushes and the bank grass bend in the gust waves (MI_PlantWind_*); the floating
+		// weed lies on the water and the far strips only shimmer (M_FarWeed's sheen), so they keep their materials.
+		if (Kind <= 2) SailingPlants::ApplyWind(C);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->bAffectDynamicIndirectLighting = false;
 		C->bAffectDistanceFieldLighting = false;

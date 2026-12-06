@@ -5,6 +5,7 @@
 #include "Async/Future.h"
 #include "CloudSky.h"
 #include "LensDrops.h"
+#include "WetWorld.h"
 #include "SailingEnvironment.generated.h"
 
 class ADirectionalLight;
@@ -184,6 +185,9 @@ private:
 	FVector SunDirection = FVector(0.0, 0.0, 1.0); // toward the sun (map frame), for the storm's own shade (rain curtains)
 public:
 	float GetNightAmount() const { return NightAmount; }
+	/** Wet world (docs/wet-world/): how wet the land is now (MPC_World.Wetness), and how many leaves are flying. */
+	const Sailing::FGroundWetness& GetGroundWetness() const { return GroundWet; }
+	int32 GetBlownLeafCount() const;
 private:
 	struct FWeatherMapFrame { Sailing::FWeatherMap Map; TArray<FFloat16> Half; TArray<FFloat16> TopHalf; };
 	Sailing::FWeatherMap LastWeatherMap;
@@ -242,5 +246,18 @@ private:
 	/** Storm Lumen (docs/storm-lumen/): Lumen's diffuse GI is off under the storm deck on High; put back in EndPlay. */
 	bool bStormLumenOff = false;
 	void SetStormLumenOff(bool bOff, double CloudDarkness);
+	/** Wet world (docs/wet-world/, storm plan item 4): the land wets in the rain where the camera is and dries after it
+	 *  (Sailing::FGroundWetness -> MPC_World.Wetness); the plants' motion switch (MPC_World.PlantWind). */
+	Sailing::FGroundWetness GroundWet;
+	/** The gust waves' run downwind for the plant and tree materials (MPC_World.GustTravel). */
+	Sailing::FGustTravel GustRun;
+	void UpdateWetWorld(float SimDt, double WindMs);
+	/** The gale's blown leaves (BlownLeaves.cpp): leaves torn off the trees upwind on the shore, flying over the water. */
+	UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> BlownLeafMesh;
+	TArray<Sailing::FBlownLeaf> BlownLeaves;
+	FRandomStream LeafRng = FRandomStream(0x1EAF5);
+	double LeafSpawnDebt = 0.0;
+	bool bLeavesTried = false;
+	void UpdateBlownLeaves(const FVector& CamPos, float SimDt, const FVector2D& AirMs);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 };
