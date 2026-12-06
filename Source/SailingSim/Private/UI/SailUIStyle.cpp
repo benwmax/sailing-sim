@@ -292,6 +292,24 @@ namespace SailUI
 		return Size;
 	}
 
+	FString WrapAtSpaces(const FString& S, const FSlateFontInfo& InFont, float Width)
+	{
+		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return S;
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		TArray<FString> Words;
+		S.ParseIntoArrayWS(Words);
+		FString Out, Current;
+		for (const FString& Word : Words)
+		{
+			const FString Joined = Current.IsEmpty() ? Word : Current + TEXT(" ") + Word;
+			if (Current.IsEmpty() || FitMeasureWidth(*Measure, InFont, Joined, InFont.Size) <= Width) { Current = Joined; continue; }
+			Out += (Out.IsEmpty() ? FString() : FString(TEXT("\n"))) + Current;
+			Current = Word;
+		}
+		if (!Current.IsEmpty()) Out += (Out.IsEmpty() ? FString() : FString(TEXT("\n"))) + Current;
+		return Out;
+	}
+
 	FSlateFontInfo FitFontAll(const FSlateFontInfo& InFont, const TArray<FString>& Names, float Width, int32 MaxLines, float MinSize)
 	{
 		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return InFont;

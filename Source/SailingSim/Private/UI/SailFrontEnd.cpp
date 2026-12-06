@@ -1333,9 +1333,20 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 12.f)
 		[
-			SNew(STextBlock).Font(FleetNameFont).ColorAndOpacity(Fg).AutoWrapText(true).LineHeightPercentage(0.85f)
-				.ShadowOffset(FVector2D(1.f, 2.f)).ShadowColorAndOpacity(Ink.CopyWithNewOpacity(0.7f))
-				.Text_Lambda([Cur]() { return FText::FromString(Cur().Name); })
+			// (Broken into lines here and shrunk to the column if it still runs over: on the Mac at 1440 wide "Commonwealth"
+			// drew a letter wider than any measure of it, and the column cut the h off, Dec 6 2026. The scale box only acts
+			// when the fitted size is wrong, so every name normally keeps the one size.)
+			SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)
+			[
+				SNew(STextBlock).Font(FleetNameFont).ColorAndOpacity(Fg).LineHeightPercentage(0.85f)
+					.ShadowOffset(FVector2D(1.f, 2.f)).ShadowColorAndOpacity(Ink.CopyWithNewOpacity(0.7f))
+					.Text_Lambda([Cur, FleetNameFont, Fit = NameWidth - 4.f, Last = FString(), Wrapped = FText()]() mutable
+					{
+						const FString& Name = Cur().Name;
+						if (Name != Last) { Last = Name; Wrapped = FText::FromString(SailUI::WrapAtSpaces(Name, FleetNameFont, Fit)); }
+						return Wrapped;
+					})
+			]
 		]
 		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda(Panels)[ BoatSlip.ToSharedRef() ] ]
 	];

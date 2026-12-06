@@ -383,6 +383,10 @@ bool FSailingShowroomNameFitTest::RunTest(const FString&)
 			for (const FString& W : Words)
 				for (const float Scale : { 0.75f, 1.f, 1.3f }) Widest = FMath::Max(Widest, float(Measure->Measure(W, F, Scale).X) / Scale);
 			TestTrue(FString::Printf(TEXT("%s at %.0f: widest word %.0f of 396"), *B.Name, F.Size, Widest), Widest <= 396.f || F.Size <= 40.f);
+			// The title is drawn from WrapAtSpaces' lines: at most two.
+			TArray<FString> TitleLines;
+			SailUI::WrapAtSpaces(B.Name, F, 396.f).ParseIntoArrayLines(TitleLines);
+			TestTrue(FString::Printf(TEXT("%s in %d lines"), *B.Name, TitleLines.Num()), TitleLines.Num() >= 1 && TitleLines.Num() <= 2);
 		}
 	}
 	return true;

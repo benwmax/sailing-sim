@@ -78,6 +78,9 @@ namespace SailUI
 	/** One size for a set of names (the Boat screen's fleet, Bean Dec 5 2026: every name the same size, all fitting): the
 	 *  smallest of their FitFontSize sizes. */
 	SAILINGSIM_API float FitFontSizeAll(const TArray<FString>& Names, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth);
+	/** S broken at its spaces into lines no wider than Width in Font (greedy, as Slate wraps; FitMeasureWidth), joined by
+	 *  newlines. Slate not up: S unchanged. */
+	SAILINGSIM_API FString WrapAtSpaces(const FString& S, const FSlateFontInfo& InFont, float Width);
 	/** Font at FitFontSizeAll (Slate's font measure; Font as it is when Slate isn't up). */
 	SAILINGSIM_API FSlateFontInfo FitFontAll(const FSlateFontInfo& InFont, const TArray<FString>& Names, float Width, int32 MaxLines, float MinSize);
 
