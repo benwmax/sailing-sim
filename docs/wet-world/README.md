@@ -58,7 +58,8 @@ material rebuild looks exactly as before.
 - `-SailingWet=<0..1>`: holds the land at that wetness (film, soaked and puddles alike), for stills of the wet look in fair
   weather.
 - `-SailingNoBlownLeaves`; `-SailingDebugLeaves` draws the leaves four times their size and logs the count every 2 s.
-- `-SailingDebugFlip`: every tree crown that takes the leaf flip turns magenta (does the value reach the pixels?).
+- `-SailingDebugFlip`: every tree crown that takes the leaf flip turns magenta (the value reaches the pixels); cyan means the
+  flag reaches the pixel shader but the vertex-interpolated flip does not; still green means neither (the flag or the material).
 - `-SailingPlantWindRange=<m>`: how far the shore plants move (0 keeps them still), instead of the tier's range.
 - `-SailingLeafBudget=<n>`: the most blown leaves at once, instead of the tier's count.
 - `-SailingPuddles=0|1`: puddles on the ground and docks (Ultra only by default for the storm budget; the film and the

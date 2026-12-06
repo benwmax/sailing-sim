@@ -6728,7 +6728,7 @@ float t = VC.b;
 c *= lerp(float3(0.82, 0.86, 0.78), float3(1.15, 1.1, 0.9), t);
 c = lerp(c, c * float3(1.15, 1.08, 0.85), VC.r * 0.35);
 """ + TREE_LOOK + W.FLIP_TONE + "return c;\n"
-    tint = custom(leaves, code, ["Tex", "VC", "Tint", "Dec", "Hue", "Autumn", "Spring", "Flip"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0)
+    tint = custom(leaves, code, ["Tex", "VC", "Tint", "Dec", "Hue", "Autumn", "Spring", "Flip", "PlantPx"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0)
     connect(tex, "RGB", tint, "Tex")
     connect(vc, "", tint, "VC")
     tree_look_inputs(leaves, tint, -800, 400)
@@ -6753,6 +6753,8 @@ c = lerp(c, c * float3(1.15, 1.08, 0.85), VC.r * 0.35);
         tn.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
         MEL.connect_material_property(tn, "RGB", unreal.MaterialProperty.MP_NORMAL)
     connect(tree_wind(leaves, True), "", tint, "Flip")
+    # -SailingDebugFlip read in the pixel shader too (W.FLIP_TONE: cyan = the flag arrives, the interpolated value doesn't).
+    connect(node(leaves, unreal.MaterialExpressionCollectionParameter, -800, 700, collection=world_collection(), parameter_name="PlantWind"), "", tint, "PlantPx")
     MEL.recompile_material(leaves)
     unreal.EditorAssetLibrary.save_loaded_asset(leaves)
 
@@ -6777,7 +6779,7 @@ float hollow = saturate(0.5 + 0.35 * (j.x + j.y + j.z) / 2.4);
 Nrm = normalize(lerp(gn, normalize(j + float3(0.0, 0.0, 0.9)), lerp(0.85, 0.6, VA)));
 c = c * lerp(0.85, 1.15, VC.b) * lerp(0.32, 1.0, VA) * lerp(0.6, 1.1, hollow);
 """ + TREE_LOOK + W.FLIP_TONE + "return c;\n"
-    cc = custom(crown, code, ["WP", "VC", "VA", "V", "Tint", "Dec", "Hue", "Autumn", "Spring", "Flip"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -600, 0,
+    cc = custom(crown, code, ["WP", "VC", "VA", "V", "Tint", "Dec", "Hue", "Autumn", "Spring", "Flip", "PlantPx"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -600, 0,
                 extra_outputs=[("Nrm", unreal.CustomMaterialOutputType.CMOT_FLOAT3)])
     tree_look_inputs(crown, cc, -900, 500)
     connect(wp, "", cc, "WP")
@@ -6790,6 +6792,7 @@ c = c * lerp(0.85, 1.15, VC.b) * lerp(0.32, 1.0, VA) * lerp(0.6, 1.1, hollow);
     MEL.connect_material_property(cc, "", unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(rr, "", unreal.MaterialProperty.MP_ROUGHNESS)
     connect(tree_wind(crown, False), "", cc, "Flip")
+    connect(node(crown, unreal.MaterialExpressionCollectionParameter, -900, 700, collection=world_collection(), parameter_name="PlantWind"), "", cc, "PlantPx")
     MEL.recompile_material(crown)
     unreal.EditorAssetLibrary.save_loaded_asset(crown)
 

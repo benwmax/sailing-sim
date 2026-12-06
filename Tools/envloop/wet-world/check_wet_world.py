@@ -163,11 +163,15 @@ def test_flip():
     a, b = flip(18.0, 0.0), flip(18.0, 2.0)
     check("the pale band moves with the gust waves", float(np.mean(np.abs(a - b))) > 0.05)
     env = grid(4)
-    env.update(c=np.full((4, 4, 3), [0.05, 0.09, 0.03]), Flip=np.ones((4, 4, 1)))
+    env.update(c=np.full((4, 4, 3), [0.05, 0.09, 0.03]), Flip=np.ones((4, 4, 1)), PlantPx=1.0)
     pale = np.asarray(H.run(W.FLIP_TONE, env)["c"], float)
     lum0, lum1 = 0.3 * 0.05 + 0.59 * 0.09 + 0.11 * 0.03, float(np.mean(pale.reshape(-1, 3) @ np.array([0.3, 0.59, 0.11])))
     env["Flip"] = np.full((4, 4, 1), 2.0)
+    env["PlantPx"] = 2.0
     check("the debug flip paints crowns magenta", np.allclose(np.asarray(H.run(W.FLIP_TONE, env)["c"], float), [1.0, 0.0, 1.0]))
+    env["Flip"] = np.zeros((4, 4, 1))
+    check("the flag without the vertex value paints cyan", np.allclose(np.asarray(H.run(W.FLIP_TONE, env)["c"], float), [0.0, 1.0, 1.0]))
+    env["Flip"], env["PlantPx"] = np.ones((4, 4, 1)), 1.0
     check("a flipped crown goes paler and greyer, not white", 1.3 * lum0 < lum1 < 2.0 * lum0 and float(np.max(pale)) < 0.2,
           f"luminance {lum0:.3f} -> {lum1:.3f}")
 
