@@ -19,16 +19,16 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 {
 	using namespace SailingRain;
 
-	// Layers per tier: Low, Medium and High 2, Ultra 4 (High's third moved to Ultra by the Dec 5 budget call).
+	// Layers per tier: Low and Medium 2, High 3, Ultra 4 (the Dec 6 storm budget call).
 	TestEqual(TEXT("Low draws 2 layers"), LayerCount(0), 2);
 	TestEqual(TEXT("Medium draws 2 layers"), LayerCount(1), 2);
-	TestEqual(TEXT("High draws 2 layers"), LayerCount(2), 2);
+	TestEqual(TEXT("High draws 3 layers"), LayerCount(2), 3);
 	TestEqual(TEXT("Ultra draws 4 layers"), LayerCount(3), 4);
 
 	TestEqual(TEXT("-SailingRainLayers=3 on Medium draws 3"), LayerCountFor(1, 3), 3);
 	TestEqual(TEXT("-SailingRainLayers is held to the four made"), LayerCountFor(3, 9), MaxLayers);
-	TestEqual(TEXT("No -SailingRainLayers: the tier's count"), LayerCountFor(2, 0), 2);
-	TestEqual(TEXT("-SailingRainLayers=3 on High draws 3"), LayerCountFor(2, 3), 3);
+	TestEqual(TEXT("No -SailingRainLayers: the tier's count"), LayerCountFor(2, 0), 3);
+	TestEqual(TEXT("-SailingRainLayers=2 on High draws 2"), LayerCountFor(2, 2), 2);
 
 	for (int32 I = 0; I < MaxLayers; ++I)
 	{

@@ -653,7 +653,7 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   `MPC_Boat.SprayWet` (raises the splash band; the topsides' film, beads, drips and spatter in `BOAT_CODE` and the hero's
   `DETAIL_CODE`); `UpdateBowWave` draws the bow wave's curl (`M_BowWave`, world-space sheet on the waves, not on Low;
   `-SailingNoBowWave`).
-- Rain v2 (`docs/rain-v2/`): `RainV2.h` holds the rain layers per tier (Low, Medium and High 2, Ultra 4 cylinders, each its own
+- Rain v2 (`docs/rain-v2/`): `RainV2.h` holds the rain layers per tier (Low and Medium 2, High 3, Ultra 4 cylinders, each its own
   M_Rain instance, falling at a drop's speed), the gust sheets (wind sampled in eight sectors round the camera,
   `SectorFactors`; the material's `RAIN_CODE` reads `SheetA`/`SheetB` by compass bearing) and the sun glint; M_Rain's
   parameter defaults are the old formula (`-SailingClassicRain`), held by `Tools/rain/check_rain.py`, which mirrors

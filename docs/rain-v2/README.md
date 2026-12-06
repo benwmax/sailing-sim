@@ -14,14 +14,13 @@ parallax. In stills the rain read as a few thin, even lines. Rain took the light
 
 ## What it does now
 
-**Layers.** Each tier draws a set of rain cylinders, near to far: Low, Medium and High two, Ultra four. (The deep dive's
-table gave High three; the Dec 5 budget call moved the third to Ultra, see Cost.)
+**Layers.** Each tier draws a set of rain cylinders, near to far: Low and Medium two, High three, Ultra four (see Cost).
 
 | Layer | Radius | Columns | Streak | Fall | Ink | Tiers |
 |---|---|---|---|---|---|---|
 | Near | 4 m | 150 (17 cm apart) | 0.9 m | 7.5 m/s | 0.32 | all |
 | Body | 12 m | 420 | 0.7 m | 7.5 m/s | 0.26 | all |
-| Far | 30 m | 900 | 0.6 m | 6 m/s | 0.20 | Ultra (High with `-SailingRainLayers=3`) |
+| Far | 30 m | 900 | 0.6 m | 6 m/s | 0.20 | High, Ultra |
 | Mist | 60 m | 1400 | 0.5 m | 6 m/s | 0.14 | Ultra |
 
 Every layer falls at a raindrop's real speed (the material's scroll is worked out from the layer's height), so near
@@ -69,15 +68,21 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
 
 ## Cost (estimate, unmeasured)
 
-See-through layers that fill the screen are paid per pixel, so the layer count is the dial. Medium and High draw the same
-two cylinders as before (net about 0, to be measured); Ultra adds two plus the drop box. The CPU side is eight wind samples
-a frame.
+Measured on the Mac (storm view of the gate, three alternating runs in one session, mean GPU ms):
 
-Budget call (storm research thread, Dec 5, provisional until Bean reviews it): after the sky batch the gate's lake storm
-view on High had 0.10-0.15 ms left over 45 fps and Medium about 0.3 ms for rain, plants and foam together. So High's
-default is now Medium's version (two layers, no drop box); its third layer and the drops moved to Ultra. Both come back
-by changing a default (`SailingRain::LayerCount`, `DropCount`; `HighDrops` holds High's 2,000), and are measurable on
-High with `-SailingRainLayers=3 -SailingRainDrops=2000`.
+| Setting | High | Medium |
+|---|---|---|
+| `-SailingClassicRain` | 20.79 | 15.91 |
+| 2 layers, no drops | 20.55-20.77 | 15.79 |
+| 1 layer | | 15.87 |
+| 3 layers, no drops (High's default) | 20.66 | |
+| 2 layers + 1,000 drops | 20.98 (+0.21) | |
+| 2 layers + 2,000 drops | 21.44 (+0.67, 44.7 fps) | |
+| 3 layers + 2,000 drops | 21.56 (+0.77, 44.5 fps) | 16.26 (+0.35) |
+
+The layers are free; the whole cost is the drop box. So (storm budget call, Dec 6): Medium two layers, High three, both
+without drops; Ultra four layers and 6,000 drops. 1,000 drops on High (`HighDrops`, `-SailingRainDrops=1000`) is the first
+extra to come back once plants and foam are measured. The CPU side is eight wind samples a frame.
 
 ## Checks for the Mac (slot Dec 8) and PC
 

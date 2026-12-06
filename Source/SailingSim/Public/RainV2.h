@@ -95,12 +95,12 @@ namespace SailingRain
 
 	inline constexpr int32 MaxLayers = 4;
 
-	/** Layers per quality tier (0 Low, 1 Medium, 2 High, 3 Ultra): Low, Medium and High 2, Ultra 4. High had 3 until
-		the storm gate's lake view left it 0.1 ms over 45 fps (Dec 5 budget call, Bean reviews it); -SailingRainLayers=3
-		puts the third back for measuring, and changing this default brings it back for good. */
+	/** Layers per quality tier (0 Low, 1 Medium, 2 High, 3 Ultra): Low and Medium 2, High 3, Ultra 4. Measured on the
+		Mac's storm view (Dec 6): High's third layer costs nothing over two (20.66 vs 20.77 ms), and on Medium one layer
+		costs the same as two. -SailingRainLayers=<n> runs any other count. */
 	inline int32 LayerCount(int32 QualityTier)
 	{
-		return QualityTier >= 3 ? 4 : 2;
+		return QualityTier >= 3 ? 4 : QualityTier == 2 ? 3 : 2;
 	}
 
 	/** -SailingRainLayers=<n> (0: none given) over the tier's count, held to 1..MaxLayers. */
@@ -189,8 +189,9 @@ namespace SailingRain
 		return SunGlintGain * FMath::Clamp(SunVisibility, 0.f, 1.f) * FMath::Clamp(SunElevationDeg / SunGlintFadeDeg, 0.f, 1.f);
 	}
 
-	/** The drop box (Ultra 6,000 drops; none below, High's 2,000 moved to Ultra by the Dec 5 budget call): a cube DropBoxM
-		across centred on the camera. HighDrops is what High would draw if the budget gives it back. */
+	/** The drop box (Ultra 6,000 drops; none below): a cube DropBoxM across centred on the camera. On High 2,000 drops cost
+		0.67 ms on the storm view (44.7 fps, under the floor) and 1,000 cost 0.21 ms (Mac, Dec 6), so High has none until the
+		budget has room; HighDrops is what it would draw. */
 	inline constexpr float DropBoxM = 12.f;
 	inline constexpr int32 MaxDrops = 6000;
 	inline constexpr int32 HighDrops = 2000;
