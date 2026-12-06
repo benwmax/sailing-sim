@@ -22,7 +22,7 @@ The 1.5 s hold, not a wide band, keeps the edge from flickering. A roll back ove
 rolling her between 52 and 62 deg leaves the clip off rather than popping it on and off each roll. A boat swap resets it.
 
 - Code only (`HullClip.h`, `WaterSurface.cpp/.h`), no material change.
-- Test: `SailingSim.Visual.HullClipOverSwitch`.
+- Test: `SailingSim.Visual.HullClipOverSwitch`. The log has `Hull clip off|on at tilt X deg` at each change.
 - Past 60 deg, and for 1.5 s after she comes back under 57, the sea still shows through her hull, as before. A real cure is a clip that knows her cabin trunk and
   drops only water inside her. That is a change to `M_WaterV4`, which needs the material queue.
 
@@ -30,6 +30,6 @@ rolling her between 52 and 62 deg leaves the clip off rather than popping it on 
 
 1. Mac: `scripts/build.sh` and `scripts/test.sh SailingSim.Visual`.
 2. Mac: the same 45 kn gale helm still as the bug. After the knockdown, at about 55 deg, the cabin should show no foam.
-   Log the tilt history and how often the clip switches.
+   Count the `Hull clip off|on` log lines.
 3. Mac: the 32 kn card. No trench beside the deck while she is far over.
 4. PC: MSVC build and `SailingSim.Visual`.

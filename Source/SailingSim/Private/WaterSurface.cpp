@@ -1453,7 +1453,11 @@ void AWaterSurface::UpdateHullClip()
 		if (CapsizeWaterOn())
 		{
 			const double Dt = GetWorld() ? double(GetWorld()->GetDeltaSeconds()) : 0.0;
-			bClipOffOver = ClipOverSwitch.Update(Q.Tilt() / kDegToRad, Dt);
+			const double TiltDeg = Q.Tilt() / kDegToRad;
+			const bool bWasOff = bClipOffOver;
+			bClipOffOver = ClipOverSwitch.Update(TiltDeg, Dt);
+			// One line per change, to match a still to the clip's state (a knockdown's cabin, the trench beside her deck).
+			if (bClipOffOver != bWasOff) UE_LOG(LogTemp, Display, TEXT("Hull clip %s at tilt %.1f deg"), bClipOffOver ? TEXT("off") : TEXT("on"), TiltDeg);
 		}
 		else
 		{
