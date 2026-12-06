@@ -3555,7 +3555,7 @@ def build_sail_cloth():
     shadow_mask = node(mat, unreal.MaterialExpressionMax, -250, 700)
     connect(dither, "", shadow_mask, "A")
     connect(win_shadow, "", shadow_mask, "B")
-    shadow_pass = node(mat, unreal.MaterialExpressionShadowPassSwitch, -100, 600)
+    shadow_pass = node(mat, unreal.MaterialExpressionShadowReplace, -100, 600)   # ("Shadow Pass Switch" in the editor)
     connect(dither, "", shadow_pass, "Default")
     connect(shadow_mask, "", shadow_pass, "Shadow")
     MEL.connect_material_property(shadow_pass, "", unreal.MaterialProperty.MP_OPACITY_MASK)

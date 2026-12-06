@@ -19,7 +19,7 @@ pattern is mostly sky reflection, which the shadow does not change, so the pane 
 
 ## The change
 
-In the shadow passes the window is cloth (`ShadowPassSwitch`: the opacity mask is `max(dither, WindowShadow)`).
+In the shadow passes the window is cloth (`MaterialExpressionShadowReplace`, the editor's Shadow Pass Switch: the opacity mask is `max(dither, WindowShadow)`).
 `WindowShadow` is a new `M_SailCloth` scalar, 1 by default. The jib's shadow is now one solid sail. What the eye sees
 through the window, its film, its gloss and its stitching are unchanged. Contact shadows and Lumen's GI still see
 the window as clear; neither can light a pane on the sea.
