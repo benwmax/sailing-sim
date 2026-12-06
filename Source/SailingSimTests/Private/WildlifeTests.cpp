@@ -178,7 +178,7 @@ bool FSailingWildlifeCountsTest::RunTest(const FString&)
 		FBirdFlocks Flocks;
 		Flocks.Reset(T, 7);
 		Flocks.SetBudget(Budget);
-		Flocks.SetDensityScale(3.0);
+		Flocks.SetDensityScale(5.0);   // (Dec 5: the start densities were cut to about half; busy spells and lulls stay on)
 		// near the shore, so the shore birds and the open-water birds both have room
 		const FBirdObservers Obs = At(LakeR - 1200.0, 0.0);
 		const FWildlifeConditions C = Noon();
@@ -456,8 +456,9 @@ bool FSailingWildlifeViewTest::RunTest(const FString&)
 	return true;
 }
 
-// Some flocks come by the boat: the first within a minute of arriving (placed partway in), then every few minutes; and far
-// birds are drawn bigger than life by the screen's coarse pixels, never shrinking as they near.
+// Some flocks come by the boat, but not every few minutes (Bean Dec 5: "flocks flying by the ship ... every few minutes"):
+// passes are rarer, at irregular gaps no shorter than kPassGapMinS; and far birds are drawn bigger than life by the
+// screen's coarse pixels, never shrinking as they near.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWildlifePassesTest, "SailingSim.Wildlife.Passes", WildlifeTestsLocal::Flags)
 bool FSailingWildlifePassesTest::RunTest(const FString&)
 {
@@ -468,34 +469,45 @@ bool FSailingWildlifePassesTest::RunTest(const FString&)
 	FWildlifeHabitatMap Map;
 	Map.Build(RoundLake(), 0.0, 0.0);
 	const FBirdObservers Obs = At(0.0, 0.0);
-	const FWildlifeConditions C = Noon();
-	int32 Runs = 0, Early = 0, Passes = 0;
-	double FirstSum = 0.0;
+	int32 Runs = 0, Passes = 0, RunsWithOne = 0;
+	double MinGap = 1e9, MaxGap = 0.0;
 	for (const int32 Seed : { 3, 4, 5, 6, 7, 8 })
 	{
 		FBirdFlocks Flocks;
 		Flocks.Reset(T, static_cast<uint64_t>(Seed));
 		Flocks.SetBudget(BirdBudgetForTier(2));
-		double First = -1.0;
 		bool bAway = false;
+		int32 RunPasses = 0, Sent = 0;
+		double LastSent = -1.0;
 		const double Dt = 1.0 / 30.0;
-		for (int32 K = 0; K < 30 * 60 * 10; ++K)
+		for (int32 K = 0; K < 30 * 60 * 20; ++K)
 		{
+			FWildlifeConditions C = Noon();
+			C.LocalHour = 10.0 + K * Dt / 3600.0;   // the clock runs (the busy spells follow it)
 			Flocks.Update(Dt, C, Obs, Map);
+			if (Flocks.Stats().PassesSent != Sent)
+			{
+				Sent = Flocks.Stats().PassesSent;
+				if (LastSent >= 0.0) { MinGap = FMath::Min(MinGap, K * Dt - LastSent); MaxGap = FMath::Max(MaxGap, K * Dt - LastSent); }
+				LastSent = K * Dt;
+			}
 			if (K % 15) continue;
 			double Nearest = 1e9;
 			for (const FBirdDraw& D : Flocks.Draw()) if (Airborne(D)) Nearest = FMath::Min(Nearest, double(D.DistanceM));
-			if (Nearest < 150.0 && First < 0.0) First = K * Dt;
 			if (Nearest > 250.0) bAway = true;
-			if (Nearest < 150.0 && bAway) { ++Passes; bAway = false; }
+			if (Nearest < 150.0 && bAway) { ++RunPasses; bAway = false; }
 		}
 		++Runs;
-		Early += First >= 0.0 && First <= 60.0;
-		FirstSum += First >= 0.0 ? First : 600.0;
+		Passes += RunPasses;
+		RunsWithOne += RunPasses > 0;
+		AddInfo(FString::Printf(TEXT("seed %d: %d sent, %d passes"), Seed, Sent, RunPasses));
 	}
-	TestTrue(FString::Printf(TEXT("a flying bird within 150 m in the first minute (%d of %d runs, mean %.0f s)"), Early, Runs, FirstSum / Runs),
-		Early * 3 >= Runs * 2);
-	TestTrue(FString::Printf(TEXT("and more come by (%d passes in %d runs of 10 min)"), Passes, Runs), Passes >= Runs * 2);
+	TestTrue(FString::Printf(TEXT("birds still come by now and then (%d of %d runs of 20 min, %d passes)"), RunsWithOne, Runs, Passes),
+		RunsWithOne * 2 >= Runs);
+	TestTrue(FString::Printf(TEXT("but not every few minutes (%d passes in %d runs of 20 min: one every %.1f min)"), Passes, Runs,
+		20.0 * Runs / FMath::Max(1, Passes)), Passes <= Runs * 4);
+	TestTrue(FString::Printf(TEXT("flocks sent her way at irregular gaps, never close together (%.0f to %.0f s)"), MinGap, MaxGap),
+		MinGap >= 119.0 && MaxGap >= 2.0 * MinGap);
 
 	const double Pixels[] = { 1.0 / 720.0, 1.0 / 960.0, 1.0 / 1920.0 };
 	TestEqual(TEXT("life size close by"), BirdSeenScale(50.0, 1.0 / 960.0), 1.0);
@@ -513,6 +525,76 @@ bool FSailingWildlifePassesTest::RunTest(const FString&)
 		}
 	}
 	TestEqual(TEXT("a bird's size on screen never shrinks as it comes closer"), Shrinks, 0);
+	return true;
+}
+
+// Busy spells and quiet stretches (Bean Dec 5: "randomize it more, make it more natural"): each bird's expected flocks
+// rise and fall with a slow tide on the local clock, about 1 on average, part shared by every bird; the flocks follow
+// it down into lulls with next to nothing about.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWildlifeSpellsTest, "SailingSim.Wildlife.Spells", WildlifeTestsLocal::Flags)
+bool FSailingWildlifeSpellsTest::RunTest(const FString&)
+{
+	using namespace WildlifeTestsLocal;
+	FWildlifeTable T;
+	if (!LoadTable(TableJson({ Bird(TEXT("gull"), TEXT("flap_hang"), TEXT("\"open_water\""), 6, 30),
+		Bird(TEXT("cormorant"), TEXT("fast_low"), TEXT("\"open_water\""), 5, 20),
+		Bird(TEXT("pelican"), TEXT("heavy_glider"), TEXT("\"open_water\""), 8, 30) }), T, *this)) return false;
+	// the tide itself, over a day's light for twelve runs
+	double Sum = 0.0, Corr = 0.0, VarA = 0.0, VarB = 0.0;
+	int32 N = 0, Low = 0, High = 0, Differ = 0;
+	for (int32 Seed = 1; Seed <= 12; ++Seed)
+	{
+		FBirdFlocks F;
+		F.Reset(T, static_cast<uint64_t>(Seed));
+		for (double Hour = 7.0; Hour < 19.0; Hour += 1.0 / 120.0)
+		{
+			FWildlifeConditions C = Noon();
+			C.LocalHour = Hour;
+			const double A = F.Tide(0, C), B = F.Tide(1, C);
+			Sum += A;
+			Low += A < 0.3;
+			High += A > 1.5;
+			Differ += FMath::Abs(A - B) > 0.05;
+			Corr += (A - 1.0) * (B - 1.0); VarA += FMath::Square(A - 1.0); VarB += FMath::Square(B - 1.0);
+			++N;
+		}
+		F.SetBusySpells(false);
+		TestTrue(TEXT("off, the tide is 1"), F.Tide(0, Noon()) == 1.0);
+	}
+	const double R = Corr / FMath::Sqrt(FMath::Max(1e-9, VarA * VarB));
+	TestTrue(FString::Printf(TEXT("about 1 on average (%.2f)"), Sum / N), FMath::Abs(Sum / N - 1.0) < 0.15);
+	TestTrue(FString::Printf(TEXT("quiet stretches: under 0.3 for %.0f%% of the day"), 100.0 * Low / N), Low * 20 >= N && Low * 4 <= N);
+	TestTrue(FString::Printf(TEXT("busy spells: over 1.5 for %.0f%% of the day"), 100.0 * High / N), High * 20 >= N);
+	TestTrue(FString::Printf(TEXT("each bird's own, but the sky's partly shared (differ %.0f%% of the time, correlation %.2f)"),
+		100.0 * Differ / N, R), Differ * 2 >= N && R > 0.3 && R < 0.95);
+
+	// the flocks follow it: over two hours the count in the quietest quarter of the time is well under the busiest's
+	FWildlifeHabitatMap Map;
+	Map.Build(RoundLake(), 0.0, 0.0);
+	const FBirdObservers Obs = At(0.0, 0.0);
+	FBirdFlocks Flocks;
+	Flocks.Reset(T, 5);
+	Flocks.SetBudget(BirdBudgetForTier(2));
+	Flocks.SetDensityScale(3.0);
+	TArray<TPair<double, double>> TideAndCount;
+	const double Dt = 1.0 / 10.0;
+	for (int32 K = 0; K < int32(2 * 3600 / Dt); ++K)
+	{
+		FWildlifeConditions C = Noon();
+		C.LocalHour = 9.0 + K * Dt / 3600.0;
+		Flocks.Update(Dt, C, Obs, Map);
+		if (K % 100) continue;
+		double Want = 0.0, Have = 0.0;
+		for (int32 B = 0; B < Flocks.TableBirds(); ++B) { Want += Flocks.ExpectedNow(B); Have += Flocks.FlockCountOf(B); }
+		TideAndCount.Add(TPair<double, double>(Want, Have));
+	}
+	TideAndCount.Sort([](const TPair<double, double>& A, const TPair<double, double>& B) { return A.Key < B.Key; });
+	const int32 Q = TideAndCount.Num() / 4;
+	double Quiet = 0.0, Busy = 0.0;
+	for (int32 I = 0; I < Q; ++I) { Quiet += TideAndCount[I].Value; Busy += TideAndCount[TideAndCount.Num() - 1 - I].Value; }
+	TestTrue(FString::Printf(TEXT("the flocks follow: %.1f flocks in the quietest quarter, %.1f in the busiest"), Quiet / Q, Busy / Q),
+		Quiet * 2.0 < Busy);
+	TestTrue(TEXT("and some flocks left early in a lull"), Flocks.Stats().Drained > 0);
 	return true;
 }
 
@@ -542,7 +624,8 @@ bool FSailingWildlifeRaftWaitsTest::RunTest(const FString&)
 	{
 		FBirdFlocks Flocks;
 		Flocks.Reset(T, static_cast<uint64_t>(Seed));
-		Flocks.SetDensityScale(4.0);
+		Flocks.SetDensityScale(5.3);   // the density before Dec 5's cut, without the lulls
+		Flocks.SetBusySpells(false);
 		FBirdObservers Cam = At(0.0, 0.0);
 		Cam.Boats.clear();
 		for (int32 K = 0; K < 30 * 5; ++K) Flocks.Update(Dt, C, Cam, Map);
@@ -754,7 +837,8 @@ bool FSailingWildlifeCircleBreakOffTest::RunTest(const FString&)
 	FBirdBudget All;
 	All.Far = 4000; All.Mid = 4000; All.Near = 4000;
 	Flocks.SetBudget(All);
-	Flocks.SetDensityScale(6.0);
+	Flocks.SetDensityScale(12.0);   // the density before Dec 5's cut, without the lulls
+	Flocks.SetBusySpells(false);
 	const FWildlifeConditions C = Noon(1);
 	const FBirdObservers O = At(0.0, 0.0);
 	const double Dt = 1.0 / 20.0;
@@ -902,7 +986,8 @@ bool FSailingWildlifeBoatAvoidanceTest::RunTest(const FString&)
 		FBirdBudget All;
 		All.Far = 4000; All.Mid = 4000; All.Near = 4000;
 		Flocks.SetBudget(All);
-		Flocks.SetDensityScale(3.0);
+		Flocks.SetDensityScale(7.0);   // the density before Dec 5's cut (and more flocks met: fewer come by her), without the lulls
+		Flocks.SetBusySpells(false);
 		std::unordered_map<uint64, bool> Near;
 		const int64 Frames = int64(8 * 60 / Dt);
 		for (int64 K = 0; K < Frames; ++K)
