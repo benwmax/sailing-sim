@@ -283,6 +283,13 @@ public:
 	int32 GetBoatTypeIndex() const { return int32(Boat.GetConfig().Type); }
 	/** The type loading for ShowBoat, or -1. */
 	int32 GetShowroomLoadingType() const { return ShowroomLoad.IsValid() ? ShowroomLoadType : -1; }
+	/** A ship drawn from her export (the frigate): whether every stage of her model is on the boat (the outside parts, the
+	 *  rig's and the frames' own). True for a boat drawn otherwise. */
+	bool IsShipModelBuilt() const { return !bShipOutsideModel || (bShipOutsideLoaded && !ShipRigLoad.IsValid() && !ShipFramesLoad.IsValid()); }
+	bool HasShipModel() const { return bShipOutsideModel; }
+	/** Every part a ship's exported model loads (the outside parts, then the rig's and the frames' own), for the showroom's
+	 *  async load before she is built; empty when she is drawn from her config. */
+	static TArray<FSoftObjectPath> ShipModelAssetPaths(const char* ConfigName);
 	/** When the last ShowBoat swap was built (platform seconds; 0 none): the Boat screen's dip hides the change. */
 	double GetShowroomSwapTime() const { return ShowroomSwapTime; }
 	/**
@@ -306,6 +313,16 @@ public:
 	bool HasLastRun() const { return !LastRun.IsEmpty(); }
 	void WatchLastRun() { if (!LastRun.IsEmpty()) SetWatching(true); }
 	void SetChartOpenFromUI(bool bOpen) { bChartOpen = bOpen; }
+	/** The game menu's Chart tab (docs/game-menu/): this water has a chart (the coast's; the lake has none). */
+	bool HasChart() const;
+	/** The Chart tab opens the chart, centred as the chart key does (on her with the GPS on, else on the DR), or shuts it. */
+	void SetChartShownByMenu(bool bShow);
+	/** The Chart tab's drag: the paper follows the pointer (screen pixels: right and down). */
+	void DragChart(const FVector2D& ScreenPixels);
+	/** The Chart tab's zoom: notches in (positive) or out, as the wheel does on the chart. */
+	void ZoomChart(float Notches);
+	/** The Chart tab's commands that need no view of the water: the GPS on the chart, clearing the plot, back to her. */
+	void ChartCommand(FName Action);
 	void SetPhotoFromUI(bool bOn) { SetPhoto(bOn); }
 	// Graphics G4: the Controls screen rebinds through the same rows the old keys screen used (swaps on a conflict).
 	void UIBuildKeyRows() { BuildKeyRows(); }
@@ -522,6 +539,7 @@ private:
 	FCareerProgress::FAward CareerAward;
 	FString DevFinishOutcome;   // DevFinishDrill's outcome, used on the next drill update
 	FLearningCoach Learning;
+	double HandbookTipAt = -100.0;   // the coach's last tip filed in the handbook (its ShownAt)
 	size_t LearningTrafficEvents = 0;
 	double NextDockScan = 0.0, NearestDock = -1.0;
 	void UpdateLearning();

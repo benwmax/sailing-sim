@@ -2,6 +2,7 @@
 
 #include "SailingPhysicsApi.h"
 #include "SailingMath.h"
+#include "KelvinWake.h"
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -203,6 +204,15 @@ namespace Sailing
 		/** Bands() with the lake components' variance as it is at a point (the sea map's ratios). */
 		void BandsAt(double X, double Y, std::vector<FWaveBand>& Out) const;
 
+		/**
+		 * Ship wakes (docs/ship-wake/, vessel water Build 3): up to FKelvinWake::MaxSources passing vessels' Kelvin wakes,
+		 * added to Height, Sample and SampleAhead (not to the orbital flow or the bands), so the boats float on the wakes
+		 * M_WaterV4 draws from the same sources. Set by the game mode each frame from the traffic (N 0 clears them).
+		 */
+		void SetWakeSources(const FWakeSource* InSources, int N);
+		int GetWakeSourceCount() const { return NumWake; }
+		const FWakeSource& GetWakeSource(int I) const { return Wake[I]; }
+
 		/** Open sea: an FFT ocean (wind sea and swell) added to everything this field reports. */
 		void SetOcean(std::shared_ptr<FOcean> InOcean) { Ocean = std::move(InOcean); bBandsDirty = true; }
 		const FOcean* GetOcean() const { return Ocean.get(); }
@@ -218,6 +228,8 @@ namespace Sailing
 		double BandWidth[kWaveBands];
 		FWaveParams Params;
 		std::shared_ptr<FOcean> Ocean;
+		FWakeSource Wake[FKelvinWake::MaxSources];
+		int NumWake = 0;
 		std::shared_ptr<const FSeaMap> SeaMap;
 		uint32_t SeaMapGeneration = 0;
 		double Depth = 0.0;

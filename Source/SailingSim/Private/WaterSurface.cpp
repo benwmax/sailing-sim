@@ -2886,6 +2886,26 @@ void AWaterSurface::UpdateMaterial()
 			FLinearColor(C[4 * I].Amplitude, C[4 * I + 1].Amplitude, C[4 * I + 2].Amplitude, C[4 * I + 3].Amplitude));
 	}
 	WaterMaterial->SetScalarParameterValue(TEXT("WaveTime"), float(GetRenderTime()));
+	{
+		// docs/ship-wake/: the passing power vessels' Kelvin wakes the boats float on (FWaveField's wake sources), drawn by
+		// M_WaterV4 from the same formula: each one's position carried on to the render clock, heading, speed, length and
+		// amplitude (0 = none). sailing.ShipWakes 0 / -SailingNoShipWakes leave the game mode's list empty, so nothing draws.
+		const double Now = GetRenderTime();
+		const int32 Count = Waves->GetWakeSourceCount();
+		for (int32 I = 0; I < Sailing::FKelvinWake::MaxSources; ++I)
+		{
+			FLinearColor A(0.f, 0.f, 1.f, 0.f), B(0.f, 0.f, 0.f, 0.f);
+			if (I < Count)
+			{
+				const Sailing::FWakeSource& S = Waves->GetWakeSource(I);
+				const double Dt = Now - S.T0;
+				A = FLinearColor(float(S.X + S.VX * Dt), float(S.Y + S.VY * Dt), float(FMath::Cos(S.Heading)), float(FMath::Sin(S.Heading)));
+				B = FLinearColor(float(S.Speed), float(S.Length), float(S.Amplitude), 0.f);
+			}
+			WaterMaterial->SetVectorParameterValue(*FString::Printf(TEXT("ShipWakeA%d"), I), A);
+			WaterMaterial->SetVectorParameterValue(*FString::Printf(TEXT("ShipWakeB%d"), I), B);
+		}
+	}
 	// W2: the near and far wind maps (centre, size; both wrap-around, sampled at world position / size) and the
 	// windrows' slow downwind direction.
 	// docs/lake-streaks/: the centres of the passes the water shows (the edge fades), how far it has blended from each map's

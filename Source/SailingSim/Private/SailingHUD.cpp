@@ -2,6 +2,7 @@
 #include "UnrealClient.h"
 #include "BenchRunner.h"
 #include "Learning.h"
+#include "Handbook.h"
 #include "SailingSim.h"
 #include "SailSession.h"
 #include "SailSave.h"
@@ -148,6 +149,31 @@ void ASailingHUD::BeginPlay()
 			FTimerHandle Later;
 			const ESailScreen Learn = Screen == TEXT("Briefing") ? ESailScreen::Briefing : ESailScreen::Quiz;
 			GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, Learn]() { OpenLearning(Learn); }), 4.f, false);
+			return;
+		}
+		if (Screen == TEXT("GameMenu"))
+		{
+			// The game menu's stills (docs/game-menu/): -SailingGameMenuTab=<tab label> (Lesson, Chart, Logbook, Controls...),
+			// a few seconds in, like Pause, so the view behind it is the sailing.
+			FString TabArg;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingGameMenuTab="), TabArg);
+			int32 TabScreen = -1;
+			for (const SSailFrontEnd::FGameMenuTab& T : SSailFrontEnd::GameMenuTabs()) if (TabArg == T.Label) TabScreen = int32(T.Screen);
+			// The Handbook's stills: -SailingHandbookSeen=all|<n> files every tip (or the first n) as met on this sail, and
+			// -SailingHandbookTip=<tip id> opens on that tip's page.
+			FString SeenArg, TipArg;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingHandbookSeen="), SeenArg);
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingHandbookTip="), TipArg);
+			bLearningScreensAuto = false;   // a drill's briefing would take the screen first (the Lesson tab's still)
+			CloseFrontEnd();
+			FTimerHandle Later;
+			GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, TabScreen, SeenArg, TipArg]()
+			{
+				const TArray<FLearningTip>& AllTips = FLearningContent::Get().Tips;
+				const int32 SeenCount = SeenArg == TEXT("all") ? AllTips.Num() : FMath::Clamp(FCString::Atoi(*SeenArg), 0, AllTips.Num());
+				for (int32 TipIndex = 0; TipIndex < SeenCount; ++TipIndex) SailHandbook::NoteShown(AllTips[TipIndex].Id);
+				OpenGameMenu(TabScreen, TipArg);
+			}), 4.f, false);
 			return;
 		}
 		if (Screen == TEXT("FirstLaunch"))
@@ -429,6 +455,31 @@ void ASailingHUD::OpenPause()
 	OpenFrontEnd(ESailScreen::Pause);
 }
 
+void ASailingHUD::OpenGameMenu(int32 Tab, const FString& HandbookTip)
+{
+	using namespace SailingHUDLocal;
+	if (IsFrontEndOpen() || !PlayerOwner) return;
+	const TArray<SSailFrontEnd::FGameMenuTab>& Tabs = SSailFrontEnd::GameMenuTabs();
+	if (Tabs.Num() == 0) return;
+	ESailScreen Start = Tabs[0].Screen;
+	const int32 Want = Tab >= 0 ? Tab : LastGameMenuTab;
+	if (Want >= 0 && Want <= 255 && SSailFrontEnd::GameMenuTabIndex(ESailScreen(Want)) != INDEX_NONE) Start = ESailScreen(Want);
+	const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this);
+	if (SSailFrontEnd::GameMenuPauses(Session && Session->bHasActive ? Session->Active.Mode : ESailMode::Free))
+	{
+		UGameplayStatics::SetGamePaused(this, true);
+		bPausedByMenu = true;
+	}
+	Loading.Reset();
+	FrontEnd = SNew(SSailFrontEnd).Start(Start).GameMenu(true).HandbookTip(HandbookTip).Player(PlayerOwner).OnClose(FSimpleDelegate::CreateUObject(this, &ASailingHUD::CloseFrontEnd));
+	const TSharedPtr<SWidget> DefaultFocus = FrontEnd->FocusTarget();
+	ShowWidget(FrontEnd.ToSharedRef(), DefaultFocus.IsValid() ? DefaultFocus : TSharedPtr<SWidget>(FrontEnd));
+	FrontEnd->FocusCurrent();
+	SAIL_LOG(Display, TEXT("Game menu: open on tab %d (%s)"), int32(Start), bPausedByMenu ? TEXT("paused") : TEXT("running"));
+}
+
+void ASailingHUD::OpenHandbook(const FString& TipId) { OpenGameMenu(int32(ESailScreen::Handbook), TipId); }
+
 void ASailingHUD::OpenLearning(ESailScreen Screen)
 {
 	using namespace SailingHUDLocal;
@@ -466,6 +517,12 @@ void ASailingHUD::WatchDrill()
 void ASailingHUD::CloseFrontEnd()
 {
 	using namespace SailingHUDLocal;
+	if (FrontEnd.IsValid() && FrontEnd->IsGameMenu())
+	{
+		// The game menu opens again on the tab it closed on; the chart goes back to the sail's view.
+		LastGameMenuTab = int32(FrontEnd->Current());
+		if (ASailboatPawn* Pawn = PlayerOwner ? Cast<ASailboatPawn>(PlayerOwner->GetPawn()) : nullptr) Pawn->SetChartShownByMenu(false);
+	}
 	RemoveWidgets();
 	FrontEnd.Reset();
 	Loading.Reset();
@@ -487,7 +544,17 @@ void ASailingHUD::DrawHUD()
 {
 	using namespace SailingHUDLocal;
 	Super::DrawHUD();
-	if (IsFrontEndOpen()) return;   // the menus own the screen
+	if (IsFrontEndOpen())
+	{
+		// The menus own the screen, but for the game menu's Chart tab: the chart is drawn here, under its tabs and prompts.
+		const ASailboatPawn* ChartBoat = PlayerOwner ? Cast<ASailboatPawn>(PlayerOwner->GetPawn()) : nullptr;
+		if (FrontEnd.IsValid() && FrontEnd->ShowsChart() && ChartBoat && ChartBoat->IsChartOpen() && Canvas)
+		{
+			UIScale = FMath::Clamp(Canvas->ClipY / 1080.f, 0.7f, 2.f);
+			DrawChart(*ChartBoat, true);
+		}
+		return;
+	}
 	const ASailboatPawn* Boat = PlayerOwner ? Cast<ASailboatPawn>(PlayerOwner->GetPawn()) : nullptr;
 	if (!Boat || !Canvas)
 	{
@@ -839,7 +906,7 @@ void ASailingHUD::DrawNavigation(const ASailboatPawn& Boat, float Top)
 	Text(TEXT("P chart   U bearing   O GPS   Y log"), X + 12.f, Y + 2.f, Dim, 0.75f);
 }
 
-void ASailingHUD::DrawChart(const ASailboatPawn& Boat)
+void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 {
 	using namespace SailingHUDLocal;
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -1116,7 +1183,8 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat)
 	}
 
 	// Compass rose: true outside (star at north), magnetic inside, turned by the variation.
-	const FVector2D Rose(SW - 150.f * UIScale, SH - 170.f * UIScale);
+	// (In the game menu the rose, the scale and the title block keep clear of its tabs above and its prompts below.)
+	const FVector2D Rose(SW - 150.f * UIScale, SH - (bInMenu ? 230.f : 170.f) * UIScale);
 	const float RO = 110.f * UIScale, RI = 80.f * UIScale;
 	Circle(Rose, RO, Magenta, 1.f);
 	Circle(Rose, RI, Magenta, 1.f);
@@ -1142,19 +1210,21 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat)
 
 	// Scale bar: one nautical mile (or a tenth).
 	const double BarM = Zoom > 3.0 ? SailingNav::MetersPerNauticalMile : 0.1 * SailingNav::MetersPerNauticalMile;
-	const float BarPx = float(BarM / Mpp), BX = 30.f * UIScale, BY = SH - 40.f * UIScale;
+	const float BarPx = float(BarM / Mpp), BX = 30.f * UIScale, BY = SH - (bInMenu ? 110.f : 40.f) * UIScale;
 	DrawRect(Ink, BX, BY, BarPx, 4.f * UIScale);
 	DrawText(Zoom > 3.0 ? TEXT("1 nautical mile") : TEXT("0.1 nautical mile"), Ink, BX, BY - 18.f * UIScale, Small, UIScale);
 
 	// Title block and keys.
-	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.85f), 10.f * UIScale, 10.f * UIScale, 520.f * UIScale, 92.f * UIScale);
-	Text(FString::Printf(TEXT("%s  (NOAA ENC)  soundings in feet at MLLW"), *Lake.LakeName), 20.f, 16.f, Ink, 0.95f);
+	const float TB = bInMenu ? 140.f : 10.f;
+	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.85f), 10.f * UIScale, TB * UIScale, 520.f * UIScale, (bInMenu ? 66.f : 92.f) * UIScale);
+	Text(FString::Printf(TEXT("%s  (NOAA ENC)  soundings in feet at MLLW"), *Lake.LakeName), 20.f, TB + 6.f, Ink, 0.95f);
 	FTideEvent Next;
 	const bool bNext = GM->GetNextTide(Next);
 	const int32 NextMin = bNext ? int32(FMath::Fmod((Next.Time + GM->GetUtcOffsetHours() * 3600.0) / 60.0, 1440.0)) : 0;
 	Text(FString::Printf(TEXT("Tide %+.1f ft%s   Not for navigation"), GM->GetTideHeight() / 0.3048,
-		bNext ? *FString::Printf(TEXT(", %s %02d:%02d"), Next.Type == FTideEvent::High ? TEXT("high") : TEXT("low"), NextMin / 60, NextMin % 60) : TEXT("")), 20.f, 40.f, Ink, 0.85f);
-	Text(TEXT("Mouse pans, wheel zooms, P closes.  U bearing on what the camera faces,  O GPS,  I clear the plot"), 20.f, 64.f, Ink, 0.7f);
+		bNext ? *FString::Printf(TEXT(", %s %02d:%02d"), Next.Type == FTideEvent::High ? TEXT("high") : TEXT("low"), NextMin / 60, NextMin % 60) : TEXT("")), 20.f, TB + 30.f, Ink, 0.85f);
+	// (The game menu's prompt bar lists its keys.)
+	if (!bInMenu) Text(TEXT("Mouse pans, wheel zooms, P closes.  U bearing on what the camera faces,  O GPS,  I clear the plot"), 20.f, 64.f, Ink, 0.7f);
 }
 
 void ASailingHUD::DrawInstruments(const ASailboatPawn& Boat)
@@ -1424,7 +1494,8 @@ void ASailingHUD::DrawControlsCard(const ASailboatPawn& Boat)
 				*Pad(TEXT("PhotoValueDown"), false), *Pad(TEXT("PhotoValueUp"), false), *Pad(TEXT("PhotoResetTab"), false), *Pad(TEXT("PhotoHideUI"), false)) },
 		One(TEXT("Learning mode"), TEXT("ToggleLearning")),
 		One(TEXT("Difficulty"), TEXT("ToggleDifficulty")),
-		One(TEXT("Settings (area, races, traffic, weather, keys)"), TEXT("Menu")),
+		One(TEXT("Game menu (lesson, chart, logbook, controls)"), TEXT("GameMenu")),
+		FLine{ TEXT("Pause menu (settings, restart, quit)"), TEXT("Esc"), Pad(TEXT("Menu"), false) },
 		One(TEXT("Instruments"), TEXT("ToggleHud")),
 		One(TEXT("Wrist compass (interface off)"), TEXT("Wrist")),
 		One(TEXT("Tip: why (pauses outside a race)"), TEXT("CoachWhy")),
