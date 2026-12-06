@@ -1576,7 +1576,7 @@ namespace
 	 *  level (1 without a value; a third with reduced flashes); -SailingFlashParts=<mask> keeps only some of the flash
 	 *  (1 the flash light, 2 the cloud's glow, 4 the bolt and its light; 7 by default), to find what whites out a frame;
 	 *  -SailingDebugFlash logs each flash and each strike held back by the comfort gap. */
-	struct FFlashArgs { float HoldLevel = -1.f; int32 Parts = 7; bool bDebug = false; float CloudShare = SailingLightning::CloudGlowShare; };
+	struct FFlashArgs { float HoldLevel = -1.f; int32 Parts = 7; bool bDebug = false; float CloudShare = SailingLightning::CloudGlowShare; float NightScale = SailingLightning::NightFlashLightScale; };
 	const FFlashArgs& FlashArgs()
 	{
 		static uint32 Gen = MAX_uint32;
@@ -1592,6 +1592,7 @@ namespace
 			FParse::Value(Cmd, TEXT("SailingFlashParts="), Args.Parts);
 			Args.bDebug = FParse::Param(Cmd, TEXT("SailingDebugFlash"));
 			if (FParse::Value(Cmd, TEXT("SailingCloudFlash="), Args.CloudShare)) Args.CloudShare = FMath::Clamp(Args.CloudShare, 0.f, 1.f);
+			if (FParse::Value(Cmd, TEXT("SailingNightFlash="), Args.NightScale)) Args.NightScale = FMath::Clamp(Args.NightScale, 0.f, 1.f);
 		}
 		return Args;
 	}
@@ -1624,8 +1625,9 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 		const bool bMayFlash = bClassic || SailingLightning::MayFlash(LightningClock, FlashStart, bReduce);
 		if (FlashArgs().bDebug)
 		{
-			UE_LOG(LogSailing, Log, TEXT("Lightning: strike at %.3f s (%.1f km), %s"), LightningClock, Distance / 1000.f,
-				bMayFlash ? TEXT("flash") : TEXT("held back (comfort gap), thunder only"));
+			UE_LOG(LogSailing, Log, TEXT("Lightning: strike at %.3f s (%.1f km), %s, night %.2f, flash light scale %.2f"), LightningClock, Distance / 1000.f,
+				bMayFlash ? TEXT("flash") : TEXT("held back (comfort gap), thunder only"), NightAmount,
+				bClassic ? 1.f : SailingLightning::FlashLightScale(NightAmount, FlashArgs().NightScale));
 		}
 		if (bMayFlash)
 		{
@@ -1708,7 +1710,10 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 		// The classic flash flickered at about 15 Hz (a few dips a strike); now it is one steady pulse.
 		const float Flicker = (bClassic && !bFlashHold) ? SailingLightning::ClassicFlicker(GetWorld()->GetTimeSeconds()) : 1.f;
 		// Feedback #24: 22 (was 14): a near strike lights the water and the sails past the gloom's own light for a moment.
-		FlashLight->SetIntensity((FlashArgs().Parts & 1) ? (ClassicStormGradeFlash() ? 14.f : 22.f) * Flash * Flicker : 0.f);
+		// Night flash (LightningComfort.h): the light is scaled down toward night, where the open exposure let a near
+		// strike's first frame clip the sails and hull white.
+		const float NightScale = bClassic ? 1.f : SailingLightning::FlashLightScale(NightAmount, FlashArgs().NightScale);
+		FlashLight->SetIntensity((FlashArgs().Parts & 1) ? (ClassicStormGradeFlash() ? 14.f : 22.f) * Flash * Flicker * NightScale : 0.f);
 		if (bClassic) Flash = FMath::Max(0.f, Flash - DeltaSeconds * SailingLightning::FadePerSecond);
 	}
 	else
