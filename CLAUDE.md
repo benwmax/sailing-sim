@@ -773,6 +773,15 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   Tier defaults (storm budget): plant motion range `SailingPlants::WindRangeM` (`MPC_World.PlantWindRange`), leaves and puddles; High has
   Medium's, Ultra the long range, 250 leaves and puddles (`-SailingPlantWindRange=<m>`, `-SailingLeafBudget=<n>`, `-SailingPuddles=0|1`).
   `-SailingStillPlants`, `-SailingClassicWet`, `-SailingWet=<0..1>`, `-SailingNoBlownLeaves`; after changing the text regenerate `M_Ground.hlsl`.
+- Storm sky (`docs/sky-churn/`): `CLOUD_CODE`'s storm branch takes `churn_code()`'s blocks at `//@STORM_CHURN@` and
+  `//@STORM_UNDERSIDE@` (M_CloudLayers' `Churn`: rise m, amount, underside drift m). Only rigid shifts of the noise, capped
+  (`StormSky.h`: 8 and 12 m/s) and faded out by 4.5 km (the sky cache has no time term: its body declares `Churn = 0`);
+  `Tools/clouds/check_sky_churn.py` holds the shader to the C++. Scud cards: `ASailingEnvironment::UpdateStormSky`,
+  `M_Scud`, `SailingStormSky::PlanScud` (Medium 8, High 24, Ultra 40). `-SailingNoChurn`, `-SailingChurnSpeed=`,
+  `-SailingNoScud`, `-SailingScudCards=`, `-SailingUnderside=0|1` (the underside is Ultra only: compiled variants `M_CloudLayers` full, `_Churn` on Medium and High, `_Plain`, and `M_CloudCache`/`_Plain`, picked at BeginPlay; `-SailingSkyVariant=full|churn|plain`), `-SailingClassicDeckSun` (a deck darker than 0.55 takes the sun's 12% floor away).
+  Storm reference set (`docs/storm-reference/`): `scripts/storm-reference.sh` / `storm-reference-win.ps1`, views in
+  `scripts/storm-reference-views.txt`, `-SailingOceanGale` runs the Ocean gale card from the command line; frame budget in
+  `docs/storm-budget/`.
 - Calibration knobs, if the polar drifts: residuary table and `AddedResistanceCoef` (hull), sail `InducedAspectRatio`,
   keel/rudder area and `Center`. Don't tune to make a single test pass; check `--scenarios` too.
 - Avoid identifiers that collide with Unreal macros in physics code (`PI`, `check`, `verify`).
