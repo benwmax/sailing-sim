@@ -12,7 +12,11 @@ and improvement plan".
   length and the tip drops as it leans.
 - **Trees thrash.** Below a fresh breeze the trees sway exactly as before. Above that the gust waves rock each tree as
   they pass, and from about 21 knots the crowns whip about (more at the limb tips, across the wind too) and the leaves
-  flutter harder. A gale on the shore now looks violent.
+  flutter harder. A gale on the shore now looks violent. From about 14 knots the strongest part of each gust wave flips
+  the leaves: the crowns it crosses go paler and greyer for a moment (`TREE_FLIP`, worked out per vertex and carried to
+  the leaf cards and the far opaque crowns, `FLIP_TONE`), so a gust is seen running along a tree line even where the
+  motion is under a pixel. The crowns already sit bent downwind in a gale (`TREE_SWAY`'s lean, up to 1.1 m) and thrash
+  about that bent pose.
 - **Blown leaves.** From about 25 knots (all of them by about 40 knots) leaves are torn off the trees and bank upwind of
   you and fly downwind at nearly the wind's speed, tumbling, lifted a little by the gusts. Over the water they land, float
   and drift slowly, then sink. Only near a shore with land upwind: out in open water there are none.
@@ -114,8 +118,8 @@ PC: MSVC build and the three tests.
   trees beside them follow the far wind map. If the Mac clip shows it, the fix is to read the far map as the trees do
   (`BindTreeWind`'s pattern).
 - Trees in a gale: from about 21 kn a faster, smaller whip at its own fixed frequencies fades in over the slower sway
-  (`TREE_SWAY`'s `whip`, amplitude from the wind). Pale leaf undersides showing in patches when the flutter is high are
-  not done yet; judge the gust-front clip with that in mind.
+  (`TREE_SWAY`'s `whip`, amplitude from the wind). The gusts' pale leaf undersides are `TREE_FLIP`
+  (from 14 kn, full by 27 kn, at most 0.55 of the way to the underside colour, about 1.5 times the crown's brightness).
 
 ## Eye check, Dec 6 (Mac, 6216513)
 
@@ -124,6 +128,8 @@ PC: MSVC build and the three tests.
   film's gloss and grass keeps its own wet roughness (0.55 to 0.6; `check_wet_world.py` holds it).
 - Blown leaves: none seen at 60, so Medium and High have none; Ultra keeps 250 (check them with `-SailingDebugLeaves`).
 - Puddles cost 0.06 ms on High's storm view: the first High extra to come back if the storm budget has room after foam.
+- Trees moved about as on main (crown sway 2.19 against 1.93 at 35 kn), so a gust front did not show on a tree line: the
+  leaf flip above was added for it. Judge it from 150 m and 400 m off a tree line at 35 kn, main against head.
 - The reeds' gust wave and the range: the views tried had no reeds within 80 m, so they are still to judge from a boat at
   60, 120 and 200 m off a reed bank.
 

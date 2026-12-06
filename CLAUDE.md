@@ -767,7 +767,7 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   fold table is read with hex tiling far out; `-SailingClassicFarCaps`, `SailingSim.Visual.FarGrain.*` (`FarCapFleckV2`
   mirrors FLK2: keep them in step).
 - Wet world and shore plants in the wind (`docs/wet-world/`): `wet_world.py` (`Tools/envloop/wet-world/`) is the HLSL text the
-  plants, trees and land share (gust waves, bend about the foot, sheen, tree thrash, wet ground and surfaces); `check_wet_world.py`
+  plants, trees and land share (gust waves, bend about the foot, sheen, tree thrash, the gusts' leaf flip `TREE_FLIP` carried to the crowns' colour by a vertex interpolator, wet ground and surfaces); `check_wet_world.py`
   runs it on numpy. `FGroundWetness`/`FBlownLeaf` (`WetWorld.h`) -> `MPC_World.Wetness` (film, soaked, puddles) and `PlantWind`
   (`BlownLeaves.cpp`); the gust waves' phase is `FGustTravel`'s summed run (`MPC_World.GustTravel`), never speed x time in a shader. Plants swap to wind twins (`ShorePlants.h`: `MI_PlantWind_*`, `MI_ShoreWind_*`) only when built.
   Tier defaults (storm budget): plant motion range `SailingPlants::WindRangeM` (`MPC_World.PlantWindRange`), leaves and puddles; High has

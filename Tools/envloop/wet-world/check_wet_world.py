@@ -146,6 +146,29 @@ def test_trees():
           f"{travel(9.0) * 100:.1f} cm vs {travel(20.0) * 100:.1f} cm")
 
 
+def test_flip():
+    """Leaf undersides (W.TREE_FLIP, W.FLIP_TONE): none on a light day or with the plants still, a pale band in the gusts of a
+    gale that travels with the gust waves, and a crown that only pales, never goes white."""
+    def flip(speed, t, on=1.0):
+        env = grid(16)
+        env.update(pwDir=np.array([0.6, 0.8]), pwU=speed, pwT=t, pwTravel=(W.GUST_SPEED * speed + 1.0) * t, speed=speed,
+                   wdir=np.array([0.6, 0.8]), phase=np.zeros((16, 16, 1)), T=t, s=1.0, Leaf=1.0, VCg=0.3, PlantOn=on, Flip=0.0)
+        return np.asarray(H.run(W.GUST + W.TREE_SWAY + W.TREE_FLIP, env)["Flip"], float)
+    check("no leaf flip in a fresh breeze", max(float(np.max(flip(6.0, t))) for t in np.linspace(0, 10, 11)) == 0.0)
+    check("no leaf flip with the plants held still", max(float(np.max(flip(18.0, t, on=0.0))) for t in np.linspace(0, 10, 11)) == 0.0)
+    gale = np.stack([flip(18.0, t) for t in np.linspace(0, 10, 11)])
+    share = float(np.mean(gale > 0.5))
+    check("in a gale part of the shore flips at a time, not all of it", 0.05 < share < 0.6, f"{share:.0%} of crowns well flipped")
+    a, b = flip(18.0, 0.0), flip(18.0, 2.0)
+    check("the pale band moves with the gust waves", float(np.mean(np.abs(a - b))) > 0.05)
+    env = grid(4)
+    env.update(c=np.full((4, 4, 3), [0.05, 0.09, 0.03]), Flip=np.ones((4, 4, 1)))
+    pale = np.asarray(H.run(W.FLIP_TONE, env)["c"], float)
+    lum0, lum1 = 0.3 * 0.05 + 0.59 * 0.09 + 0.11 * 0.03, float(np.mean(pale.reshape(-1, 3) @ np.array([0.3, 0.59, 0.11])))
+    check("a flipped crown goes paler and greyer, not white", 1.3 * lum0 < lum1 < 2.0 * lum0 and float(np.max(pale)) < 0.2,
+          f"luminance {lum0:.3f} -> {lum1:.3f}")
+
+
 def ground_env(wet, n=48):
     env = dict(uv=np.zeros((n, n, 2)), Wetness=np.array(wet, float), base=np.full((n, n, 3), 0.3), rough=np.full((n, n, 1), 0.9),
                dark=0.4, rwet=0.35, wtNz=np.linspace(0.8, 1.0, n)[None, :, None] * np.ones((n, n, 1)),
@@ -241,7 +264,7 @@ def test_timeline():
 
 def test_wiring():
     src = open(os.path.join(REPO, "scripts", "make_materials.py"), encoding="utf-8").read()
-    for name in ("W.GUST", "W.BEND", "W.SHEEN_CODE", "W.TREE_SWAY", "W.GROUND", "W.SURFACE", "W.BARK", "W.TREE_MAX_WPO_CM", "W.PLANT_MAX_WPO_CM"):
+    for name in ("W.GUST", "W.BEND", "W.SHEEN_CODE", "W.TREE_SWAY", "W.TREE_FLIP", "W.FLIP_TONE", "W.GROUND", "W.SURFACE", "W.BARK", "W.TREE_MAX_WPO_CM", "W.PLANT_MAX_WPO_CM"):
         check(f"make_materials.py pastes {name}", name in src)
     hdr = open(os.path.join(REPO, "Source/SailingPhysics/Public/WetWorld.h")).read()
     import re as _re
@@ -277,6 +300,7 @@ if __name__ == "__main__":
     test_bend()
     test_sheen()
     test_trees()
+    test_flip()
     test_ground()
     test_surface()
     test_timeline()

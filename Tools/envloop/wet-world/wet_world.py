@@ -93,6 +93,21 @@ float3 off = float3(wdir * (sway + 0.35 * whip) + float2(-wdir.y, wdir.x) * (0.2
 float flutter = Leaf * saturate(speed * 0.12) * 0.035 * (1.0 + 1.5 * thrash);
 off += float3(sin(T * 9.0 + VCg * 40.0), cos(T * 7.3 + VCg * 31.0), sin(T * 8.1 + VCg * 17.0)) * flutter;
 """.replace("{LEAN}", "%.2f" % MAX_LEAN).replace("{T0}", "%.1f" % THRASH_FROM).replace("{T1}", "%.1f" % THRASH_FULL)
+# Leaf undersides (storm research, Dec 6: the trees moved about as on main, and from the water motion is under a pixel).
+# In a gust the leaves flip and a crown goes pale for a second or two; the pale band runs along the shore with the gust wave,
+# and as a colour change it reads at any distance. TREE_FLIP runs in the trees' vertex code after GUST and TREE_SWAY (needs
+# pwG, pwGate, speed, s, PlantOn) and writes the Custom node's Flip output (0..1, carried to the pixels by a vertex
+# interpolator); FLIP_TONE turns the leaf colour c toward the pale, grey-green underside by it.
+FLIP_FROM = 7.0      # m/s (14 kn): leaves start to show their undersides in the strong gusts
+FLIP_FULL = 14.0     # m/s (27 kn): every passing gust turns the crowns
+FLIP_MAX = 0.55      # share of the way to the underside colour at the height of a gust
+TREE_FLIP = """
+Flip = PlantOn * pwGate * smoothstep(0.5, 0.9, pwG) * saturate((speed - {F0}) / ({F1} - {F0})) * lerp(0.4, 1.0, saturate(s));
+""".replace("{F0}", "%.1f" % FLIP_FROM).replace("{F1}", "%.1f" % FLIP_FULL)
+FLIP_TONE = """
+float flipLum = dot(c, float3(0.3, 0.59, 0.11));
+c = lerp(c, flipLum * float3(1.0, 1.12, 0.92) * 1.8, {MAX} * saturate(Flip));
+""".replace("{MAX}", "%.2f" % FLIP_MAX)
 # The material's max_world_position_offset_displacement (cm) for the trees and the plants: what the code above can reach.
 TREE_MAX_WPO_CM = 220.0
 PLANT_MAX_WPO_CM = 220.0
