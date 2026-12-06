@@ -43,6 +43,15 @@ sky), and `M_CloudCache` (still underside) and `M_CloudCache_Plain`. `ASailingEn
 copied to the cache), and `-SailingSkyVariant=full|churn|plain` picks one for measuring. Rebuild with
 `MATERIALS_ONLY=build_cloud_layers,build_cloud_cache`.
 
+**Fair weather (Dec 6).** The Mac's bisect of the gate's High slip view (fair weather) found #900 cost it about 0.8 ms
+(47.0 to 45.1 fps), with no storm in the sky: High drew `M_CloudLayers_Churn` whatever the weather, and its churn code,
+skipped at run time, still slowed the march, which in broken fair-weather cumulus has far more cloud to step through than
+under a closed deck. The scud cards are hidden and have no instances outside a storm or a gale, so they are not it. Now the
+sky draws `M_CloudLayers_Plain` outside a storm on every tier (`ASailingEnvironment::UpdateCloudVariant`): it changes to the
+tier's storm variant as soon as a storm front is active (the churn starts from 0 there, so the change shows nothing; the
+new instance copies every parameter of the old one) and back after 30 s without one. The log says which ("Sky variant:
+..."). `-SailingSkyVariant=` and `-SailingUnderside=1` pin one variant for the whole run, as before.
+
 ## 3. Scud cards (M_Scud, `ASailingEnvironment::UpdateStormSky`)
 
 Ragged low cloud racing under the deck. Each is a see-through card facing the camera, lit like the rain curtains (the sun

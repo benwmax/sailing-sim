@@ -71,6 +71,14 @@ namespace
 	// (plain = the sky as it was before the storm sky) is for measuring.
 	enum class ESkyVariant : uint8 { Full, Churn, Plain };
 
+	bool SkyVariantForced()
+	{
+		int32 Under = 0;
+		FString Arg;
+		return (FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderside="), Under) && Under != 0)
+			|| FParse::Value(SailingArgs::Dev(), TEXT("SailingSkyVariant="), Arg);
+	}
+
 	ESkyVariant PickSkyVariant()
 	{
 		ESkyVariant V = USailingSettings::Get()->Quality >= ESailingQuality::Ultra ? ESkyVariant::Full : ESkyVariant::Churn;
@@ -455,7 +463,15 @@ void ASailingEnvironment::BeginPlay()
 			// /Game/Materials/M_CloudLayers_Plain.M_CloudLayers_Plain, /Game/Materials/M_CloudCache_Plain.M_CloudCache_Plain.)
 			CloudCacheVariant = SkyVariantMaterial(TEXT("M_CloudCache"), bSkyUnderside ? TEXT("") : TEXT("_Plain"), CloudCacheMaterial);
 			UE_LOG(LogSailing, Log, TEXT("Sky variant: M_CloudLayers%s, %s"), Suffix, CloudCacheVariant ? *CloudCacheVariant->GetName() : TEXT("no cache"));
-			CloudMaterial = UMaterialInstanceDynamic::Create(SkyVariantMaterial(TEXT("M_CloudLayers"), Suffix, CloudLayersMaterial), this);
+			// Outside a storm the sky draws the plain material (docs/sky-churn/, fair-weather cost): the churn's code, even
+			// skipped, cost High's slip view 0.8 ms in fair weather (Mac bisect, Dec 6). UpdateStormSky swaps to the storm
+			// variant while a storm churns and back after a quiet spell; -SailingSkyVariant and -SailingUnderside=1 pin one.
+			CloudComponent = CloudComp;
+			CloudStormParent = SkyVariantMaterial(TEXT("M_CloudLayers"), Suffix, CloudLayersMaterial);
+			CloudCalmParent = SkyVariantForced() ? CloudStormParent.Get() : SkyVariantMaterial(TEXT("M_CloudLayers"), TEXT("_Plain"), CloudStormParent);
+			bCloudStormOn = CloudCalmParent == CloudStormParent;
+			UE_LOG(LogSailing, Log, TEXT("Sky variant outside a storm: %s"), *GetNameSafe(CloudCalmParent));
+			CloudMaterial = UMaterialInstanceDynamic::Create(bCloudStormOn ? CloudStormParent : CloudCalmParent, this);
 			CloudComp->SetMaterial(CloudMaterial);
 			// Graphics G1: more samples on the shadow rays inside the cloud (their jitter was most of the speckle) and, on
 			// High and Ultra, along the view ray. -SailingCloudScale=<view>,<shadow> overrides, for measuring.
@@ -1380,6 +1396,22 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 	RainCurtains->MarkRenderStateDirty();
 }
 
+void ASailingEnvironment::UpdateCloudVariant(bool bStormSky, double Now)
+{
+	if (!CloudMaterial || !CloudComponent || !CloudStormParent || !CloudCalmParent || CloudStormParent == CloudCalmParent) return;
+	if (bStormSky) CloudStormSeenAt = Now;
+	const bool bWant = bStormSky || (bCloudStormOn && Now - CloudStormSeenAt < 30.0);
+	if (bWant == bCloudStormOn) return;
+	// A new instance of the other variant with every parameter the old one had (the same inputs: only the storm's blocks
+	// differ), so the swap changes nothing on screen.
+	UMaterialInstanceDynamic* Next = UMaterialInstanceDynamic::Create(bWant ? CloudStormParent.Get() : CloudCalmParent.Get(), this);
+	Next->CopyParameterOverrides(CloudMaterial);
+	CloudMaterial = Next;
+	CloudComponent->SetMaterial(CloudMaterial);
+	bCloudStormOn = bWant;
+	UE_LOG(LogSailing, Log, TEXT("Sky variant: %s (%s)"), *GetNameSafe(CloudMaterial->Parent), bWant ? TEXT("storm churning") : TEXT("no storm for 30 s"));
+}
+
 void ASailingEnvironment::UpdateStormSky(const FVector& CameraPos, float DeltaSeconds)
 {
 	// docs/sky-churn/ (storm plan rank 2): the storm cloud churns and ragged scud races under its deck.
@@ -1403,6 +1435,10 @@ void ASailingEnvironment::UpdateStormSky(const FVector& CameraPos, float DeltaSe
 	// Churn. -SailingNoChurn compares; -SailingChurnSpeed=<m/s> sets the rise for look rounds (never past the hard cap).
 	static SailingArgs::FCachedFlag NoChurnArg(TEXT("SailingNoChurn"));
 	const double Churn = NoChurnArg.Get() ? 0.0 : SailingStormSky::ChurnAmount(W);
+
+	// The storm variant only while a storm can churn (docs/sky-churn/, fair-weather cost): on as soon as the front is
+	// active (its churn starts from 0, so the swap shows nothing), back to the plain material after 30 s without one.
+	UpdateCloudVariant(SailingStormSky::ChurnAmount(W) > 0.0, Now);
 	if (CloudMaterial)
 	{
 		if (Churn > 0.0)
