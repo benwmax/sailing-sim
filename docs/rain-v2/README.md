@@ -70,6 +70,9 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
 - `-SailingClassicRainLight`: the fixed grey of before #891 (also drops the glint).
 - `-SailingRainLift=<f>` (default 2), `-SailingRainVeil=<f>` (default 0.3): how much light a streak adds and how much it
   dims what is behind it (see "Streaks add light"). `-SailingRainOldBlend`: v2's layers with the old, darkening wiring.
+- `-SailingDebugRainFat`: every layer drawn as 24 full-height bands a turn (a check that the layers draw at all); with
+  `-SailingDebugRain` each layer also logs `Rain debug layer` lines (registered, visible, offset from the camera, scale,
+  material and the parameter values read back).
 - `-SailingRainLate`: the layers use `M_RainLate`, drawn after motion blur, to test whether the temporal AA averages thin
   moving streaks into a faint veil. Compare with `-SailingAA=0` (no AA) on the same view.
 

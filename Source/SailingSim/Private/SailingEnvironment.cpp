@@ -640,6 +640,15 @@ void ASailingEnvironment::BeginPlay()
 		Mid->SetScalarParameterValue(TEXT("AddLight"), RainAddLight);
 		Mid->SetScalarParameterValue(TEXT("Lift"), RainLift);
 		Mid->SetScalarParameterValue(TEXT("Veil"), RainVeil);
+		// -SailingDebugRainFat: few, wide, full-height bands on every layer, impossible to miss if the layers draw at all.
+		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingDebugRainFat")))
+		{
+			Mid->SetScalarParameterValue(TEXT("Columns"), 24.f);
+			Mid->SetScalarParameterValue(TEXT("Fill"), 1.f);
+			Mid->SetScalarParameterValue(TEXT("Tail"), 0.5f);
+			Mid->SetScalarParameterValue(TEXT("Jitter"), 0.f);
+			Mid->SetScalarParameterValue(TEXT("MinPx"), 0.f);
+		}
 	}
 	// The drop box: its seeds are set once (a fixed stream, so every run has the same drops); the material does the rest.
 	{
@@ -1382,12 +1391,14 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 	// -SailingDebugRain: once a sim second, what the rain round the camera is doing (is it raining here, how strong, which
 	// layers draw), for stills where the rain can't be seen.
 	static SailingArgs::FCachedFlag DebugRainArg(TEXT("SailingDebugRain"));
+	bool bLogLayers = false;
 	if (DebugRainArg.Get())
 	{
 		const int64 Second = int64(FMath::FloorToDouble(GM->GetSimTime()));
 		if (Second != RainDebugSecond)
 		{
 			RainDebugSecond = Second;
+			bLogLayers = true;
 			SAIL_LOG(Display, TEXT("Rain debug: t %lld s, rain here %.3f (%s), %s, %d layers drawn, strength near %.3f, gain %.2f, ambient %.3f, flash %.2f, add light %.0f lift %.2f veil %.2f"),
 				Second, RainHere, bRaining ? TEXT("raining") : TEXT("dry: hidden"), bClassicRain ? TEXT("classic") : TEXT("v2"), Drawn,
 				float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0).Opacity) * RainDebugGain, RainDebugGain,
@@ -1441,6 +1452,24 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		UMaterialInstanceDynamic* Mid = RainMids[I];
 		if (!Mid) continue;
 		Mid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * (bClassicRain ? 0.35f : L.Opacity) * RainDebugGain);
+		if (bLogLayers)
+		{
+			// Is the layer really there: registered, visible, round the camera, its size, its material and the values the
+			// material instance holds (read back), so a still with no streaks can tell "not drawn" from "drawn too faint".
+			UStaticMeshComponent* C = RainLayers[I];
+			float RainP = -1.f, LiftP = -1.f, AddP = -1.f;
+			Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Rain")), RainP);
+			Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Lift")), LiftP);
+			Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("AddLight")), AddP);
+			const UMaterialInterface* Used = C ? C->GetMaterial(0) : nullptr;
+			const UMaterial* Base = Used ? Used->GetMaterial() : nullptr;
+			SAIL_LOG(Display, TEXT("Rain debug layer %d: registered %d visible %d hidden-in-game %d, offset from camera %s m, scale %s, bounds radius %.1f m, material %s (base %s, translucent %d, two-sided %d), Rain %.3f AddLight %.0f Lift %.2f"),
+				I, int32(C && C->IsRegistered()), int32(C && C->IsVisible()), int32(C && C->bHiddenInGame),
+				C ? *((C->GetComponentLocation() - CameraPos) / 100.0).ToCompactString() : TEXT("-"),
+				C ? *C->GetComponentScale().ToCompactString() : TEXT("-"), C ? C->Bounds.SphereRadius / 100.f : 0.f,
+				Used ? *Used->GetName() : TEXT("none"), Base ? *Base->GetName() : TEXT("none"),
+				Used ? int32(Used->GetBlendMode() == BLEND_Translucent) : -1, Used ? int32(Used->IsTwoSided()) : -1, RainP, AddP, LiftP);
+		}
 		if (bClassicRain) continue;
 		Mid->SetScalarParameterValue(TEXT("SheetOn"), bSheets ? 1.f : 0.f);
 		// The outer layers lean far over at 35 kn (about 70 deg): their ends fade so no rim shows against the sky.
