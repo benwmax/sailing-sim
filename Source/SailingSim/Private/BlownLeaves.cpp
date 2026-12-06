@@ -21,21 +21,15 @@
 
 namespace
 {
-	/** The most leaves in the air and afloat at once, by tier (none on Low; High has Medium's count for the storm budget,
-	 *  Dec 5), or -SailingLeafBudget=<n> for measuring. */
+	/** The most leaves in the air and afloat at once: none by default (Dec 6 eye checks), or -SailingLeafBudget=<n>. */
 	int32 WetWorldLeafBudget()
 	{
 		int32 Forced = -1;
 		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingLeafBudget="), Forced) && Forced >= 0) return FMath::Min(Forced, 1000);
-		switch (USailingSettings::Get()->Quality)
-		{
-		case ESailingQuality::Low: return 0;
-		// None on Medium and High: 5 to 8 cm leaves are a pixel or two from the water, and 60 never showed in the Dec 6 eye
-		// check (storm research: a cost with no look). Ultra keeps them for close shore views.
-		case ESailingQuality::Medium: return 0;
-		case ESailingQuality::High: return 0;
-		default: return 250;
-		}
+		// None on any tier by default: 5 to 8 cm leaves are a pixel or two from the water. In the Dec 6 eye checks 60 (High)
+		// and then 200 flying on Ultra at 45 kn were never seen, even drawn four times their size (storm research: a cost
+		// with no look). -SailingLeafBudget=<n> still runs them.
+		return 0;
 	}
 
 	/** Puddles on the ground and the docks: Ultra only for the storm budget (Dec 5), or -SailingPuddles=0|1. */

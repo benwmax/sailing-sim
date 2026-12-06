@@ -155,7 +155,7 @@ def test_flip():
                    wdir=np.array([0.6, 0.8]), phase=np.zeros((16, 16, 1)), T=t, s=1.0, Leaf=1.0, VCg=0.3, PlantOn=on, Flip=0.0)
         return np.asarray(H.run(W.GUST + W.TREE_SWAY + W.TREE_FLIP, env)["Flip"], float)
     check("no leaf flip in a moderate breeze (under 10 kn)", max(float(np.max(flip(W.FLIP_FROM - 0.5, t))) for t in np.linspace(0, 10, 11)) == 0.0)
-    check("-SailingDebugFlip (PlantWind 2) flips every crown fully", float(np.min(flip(2.0, 0.0, on=2.0))) == 1.0)
+    check("-SailingDebugFlip (PlantWind 2) marks every crown", float(np.min(flip(2.0, 0.0, on=2.0))) == 2.0)
     check("no leaf flip with the plants held still", max(float(np.max(flip(18.0, t, on=0.0))) for t in np.linspace(0, 10, 11)) == 0.0)
     gale = np.stack([flip(18.0, t) for t in np.linspace(0, 10, 11)])
     share = float(np.mean(gale > 0.5))
@@ -166,6 +166,8 @@ def test_flip():
     env.update(c=np.full((4, 4, 3), [0.05, 0.09, 0.03]), Flip=np.ones((4, 4, 1)))
     pale = np.asarray(H.run(W.FLIP_TONE, env)["c"], float)
     lum0, lum1 = 0.3 * 0.05 + 0.59 * 0.09 + 0.11 * 0.03, float(np.mean(pale.reshape(-1, 3) @ np.array([0.3, 0.59, 0.11])))
+    env["Flip"] = np.full((4, 4, 1), 2.0)
+    check("the debug flip paints crowns magenta", np.allclose(np.asarray(H.run(W.FLIP_TONE, env)["c"], float), [1.0, 0.0, 1.0]))
     check("a flipped crown goes paler and greyer, not white", 1.3 * lum0 < lum1 < 2.0 * lum0 and float(np.max(pale)) < 0.2,
           f"luminance {lum0:.3f} -> {lum1:.3f}")
 

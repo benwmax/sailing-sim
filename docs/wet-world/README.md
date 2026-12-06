@@ -58,7 +58,7 @@ material rebuild looks exactly as before.
 - `-SailingWet=<0..1>`: holds the land at that wetness (film, soaked and puddles alike), for stills of the wet look in fair
   weather.
 - `-SailingNoBlownLeaves`; `-SailingDebugLeaves` draws the leaves four times their size and logs the count every 2 s.
-- `-SailingDebugFlip`: every tree crown fully flipped (pale undersides), to judge the look at a distance.
+- `-SailingDebugFlip`: every tree crown that takes the leaf flip turns magenta (does the value reach the pixels?).
 - `-SailingPlantWindRange=<m>`: how far the shore plants move (0 keeps them still), instead of the tier's range.
 - `-SailingLeafBudget=<n>`: the most blown leaves at once, instead of the tier's count.
 - `-SailingPuddles=0|1`: puddles on the ground and docks (Ultra only by default for the storm budget; the film and the
@@ -79,8 +79,8 @@ material rebuild looks exactly as before.
 - Trees: the same vertex function as before plus a few sines. Bounds grew from 1.2 m to 2.2 m of possible movement.
 - Wet world: a few pixel instructions on the ground, the generated world and the bark; no textures. Estimate under
   0.1 ms.
-- Leaves: 250 quads on Ultra only (`-SailingLeafBudget=<n>`; Medium and High have none since the Dec 6 eye check: 60 leaves of
-  5 to 8 cm were never seen from the water, a cost with no look) in one instanced mesh, none on Low, none at all below
+- Leaves: none by default since the Dec 6 eye checks (5 to 8 cm leaves were never seen from the water, on High or Ultra);
+  `-SailingLeafBudget=<n>` quads in one instanced mesh in one instanced mesh, none on Low, none at all below
   25 kn (nothing is even created on a fair day). One small batch update a frame on the game thread.
 - Storm budget: High 45, Medium 60. The lake storm gate had about 1 ms spare (Dec 4): watch the storm view on both.
 
@@ -122,17 +122,17 @@ PC: MSVC build and the three tests.
 - Trees in a gale: from about 21 kn a faster, smaller whip at its own fixed frequencies fades in over the slower sway
   (`TREE_SWAY`'s `whip`, amplitude from the wind). The gusts' pale leaf undersides are `TREE_FLIP`
   (from 10 kn, full by 22 kn, at most 0.7 of the way to the underside colour, about 1.65 times the crown's brightness;
-  raised after the Dec 6 eye check, where 14-27 kn could not be seen at 150 m). `-SailingDebugFlip` shows every crown fully
-  flipped (it sets `PlantWind` to 2, which the trees read as a flag; the reeds and grass bend twice as far in it).
+  raised after the Dec 6 eye check, where 14-27 kn could not be seen at 150 m). `-SailingDebugFlip` paints every crown drawn by
+  `M_TreeLeaves`/`M_TreeCrown` magenta (it sets `PlantWind` to 2, which the trees read as a flag; the reeds and grass bend
+  twice as far in it): a check that the flip reaches the pixels.
 
 ## Eye check, Dec 6 (Mac, 6216513)
 
 - Rain gloss shows: the club beach goes from grey 78 dry to 73 at half wet and 68 soaked; puddles mirror the sky. Soaked
   grass read as a flat silver sheet, because the film's 0.30 roughness reached the lawn too. Now only bare ground takes the
   film's gloss and grass keeps its own wet roughness (0.55 to 0.6; `check_wet_world.py` holds it).
-- Blown leaves: none seen at 60, so Medium and High have none; Ultra keeps 250 (check them with `-SailingDebugLeaves`). They fly
-  only above 12.5 m/s at the camera, so near a sheltered shore they rarely do; if a gale view on Ultra shows none, Ultra goes
-  to 0 too.
+- Blown leaves: none seen at 60 on High, nor 200 flying on Ultra at 45 kn even at four times their size, so no tier has
+  them by default; the code stays, and `-SailingLeafBudget=<n>` runs them.
 - Puddles cost 0.06 ms on High's storm view: the first High extra to come back if the storm budget has room after foam.
 - Trees moved about as on main (crown sway 2.19 against 1.93 at 35 kn), so a gust front did not show on a tree line: the
   leaf flip above was added for it. Judge it from 150 m and 400 m off a tree line at 35 kn, main against head.
