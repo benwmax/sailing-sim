@@ -12,8 +12,8 @@ and improvement plan".
   length and the tip drops as it leans.
 - **Trees thrash.** Below a fresh breeze the trees sway exactly as before. Above that the gust waves rock each tree as
   they pass, and from about 21 knots the crowns whip about (more at the limb tips, across the wind too) and the leaves
-  flutter harder. A gale on the shore now looks violent. From about 10 knots the strongest part of each gust wave flips
-  the leaves: the crowns it crosses go paler and greyer for a moment (`TREE_FLIP`, worked out per vertex and carried to
+  flutter harder. A gale on the shore now looks violent. From about 8 knots the wind turns some leaves and each gust wave's core
+  flips the rest: the crowns it crosses go paler and greyer for a moment (`TREE_FLIP`, worked out per vertex and carried to
   the leaf cards and the far opaque crowns, `FLIP_TONE`), so a gust is seen running along a tree line even where the
   motion is under a pixel. The crowns already sit bent downwind in a gale (`TREE_SWAY`'s lean, up to 1.1 m) and thrash
   about that bent pose.
@@ -122,8 +122,9 @@ PC: MSVC build and the three tests.
   (`BindTreeWind`'s pattern).
 - Trees in a gale: from about 21 kn a faster, smaller whip at its own fixed frequencies fades in over the slower sway
   (`TREE_SWAY`'s `whip`, amplitude from the wind). The gusts' pale leaf undersides are `TREE_FLIP`
-  (from 10 kn, full by 22 kn, at most 0.7 of the way to the underside colour, about 1.65 times the crown's brightness;
-  raised after the Dec 6 eye check, where 14-27 kn could not be seen at 150 m). `-SailingDebugFlip` paints every crown drawn by
+  (from 8 kn, full by 18 kn; 0.35 between gusts, all of it in a gust's core; at most 0.85 of the way to the underside
+  colour, about 2.1 times the crown's brightness; raised twice after the Dec 6 eye checks: the magenta debug (p901j) showed
+  the value reaching every crown, so the earlier look was simply too faint at 150 m). `-SailingDebugFlip` paints every crown drawn by
   `M_TreeLeaves`/`M_TreeCrown` magenta (it sets `PlantWind` to 2, which the trees read as a flag; the reeds and grass bend
   twice as far in it): a check that the flip reaches the pixels.
 

@@ -154,12 +154,14 @@ def test_flip():
         env.update(pwDir=np.array([0.6, 0.8]), pwU=speed, pwT=t, pwTravel=(W.GUST_SPEED * speed + 1.0) * t, speed=speed,
                    wdir=np.array([0.6, 0.8]), phase=np.zeros((16, 16, 1)), T=t, s=1.0, Leaf=1.0, VCg=0.3, PlantOn=on, Flip=0.0)
         return np.asarray(H.run(W.GUST + W.TREE_SWAY + W.TREE_FLIP, env)["Flip"], float)
-    check("no leaf flip in a moderate breeze (under 10 kn)", max(float(np.max(flip(W.FLIP_FROM - 0.5, t))) for t in np.linspace(0, 10, 11)) == 0.0)
+    check("no leaf flip in a moderate breeze (under 8 kn)", max(float(np.max(flip(W.FLIP_FROM - 0.5, t))) for t in np.linspace(0, 10, 11)) == 0.0)
     check("-SailingDebugFlip (PlantWind 2) marks every crown", float(np.min(flip(2.0, 0.0, on=2.0))) == 2.0)
     check("no leaf flip with the plants held still", max(float(np.max(flip(18.0, t, on=0.0))) for t in np.linspace(0, 10, 11)) == 0.0)
     gale = np.stack([flip(18.0, t) for t in np.linspace(0, 10, 11)])
-    share = float(np.mean(gale > 0.5))
+    share = float(np.mean(gale > 0.75))
     check("in a gale part of the shore flips at a time, not all of it", 0.05 < share < 0.6, f"{share:.0%} of crowns well flipped")
+    storm = np.stack([flip(11.0, t) for t in np.linspace(0, 10, 11)])
+    check("in a 22 kn storm the crowns read pale on average (seen at 150 m)", float(np.mean(storm)) > 0.4, f"mean flip {float(np.mean(storm)):.2f}")
     a, b = flip(18.0, 0.0), flip(18.0, 2.0)
     check("the pale band moves with the gust waves", float(np.mean(np.abs(a - b))) > 0.05)
     env = grid(4)
@@ -172,7 +174,7 @@ def test_flip():
     env["Flip"] = np.zeros((4, 4, 1))
     check("the flag without the vertex value paints cyan", np.allclose(np.asarray(H.run(W.FLIP_TONE, env)["c"], float), [0.0, 1.0, 1.0]))
     env["Flip"], env["PlantPx"] = np.ones((4, 4, 1)), 1.0
-    check("a flipped crown goes paler and greyer, not white", 1.3 * lum0 < lum1 < 2.0 * lum0 and float(np.max(pale)) < 0.2,
+    check("a flipped crown goes paler and greyer, not white", 1.8 * lum0 < lum1 < 2.4 * lum0 and float(np.max(pale)) < 0.2,
           f"luminance {lum0:.3f} -> {lum1:.3f}")
 
 

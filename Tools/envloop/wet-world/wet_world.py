@@ -98,19 +98,21 @@ off += float3(sin(T * 9.0 + VCg * 40.0), cos(T * 7.3 + VCg * 31.0), sin(T * 8.1 
 # and as a colour change it reads at any distance. TREE_FLIP runs in the trees' vertex code after GUST and TREE_SWAY (needs
 # pwG, pwGate, speed, s, PlantOn) and writes the Custom node's Flip output (0..1, carried to the pixels by a vertex
 # interpolator); FLIP_TONE turns the leaf colour c toward the pale, grey-green underside by it.
-FLIP_FROM = 5.0      # m/s (10 kn): leaves start to show their undersides in the strong gusts
-FLIP_FULL = 11.0     # m/s (22 kn): every passing gust turns the crowns (cottonwoods and willows go pale from about 20 kn)
-FLIP_MAX = 0.7       # share of the way to the underside colour at the height of a gust
+FLIP_FROM = 4.0      # m/s (8 kn): leaves start to show their undersides in the strong gusts
+FLIP_FULL = 9.0      # m/s (18 kn): every passing gust turns the crowns (cottonwoods and willows go pale from about 18 kn)
+FLIP_MAX = 0.85      # share of the way to the underside colour at the height of a gust
+# Dec 6 eye check (p901j): the flip reached every crown but read under half a grey level at 150 m in a 9-14 m/s storm, so the
+# whole wind turns some leaves (0.35 between gusts) and a gust's core all of them, toward a paler underside (x2.2 luminance).
 # PlantWind (PlantOn) above 1.5 is -SailingDebugFlip: Flip 2, every crown that draws these materials turns magenta (a check
 # that the value reaches the pixels: the Dec 6 forced-flip still showed no change). FLIP_TONE also reads PlantWind in the
 # pixel shader (PlantPx): a crown that goes CYAN gets the flag but not the vertex value (the interpolator is lost on the
 # way); one that stays green never got the flag or doesn't draw these materials.
 TREE_FLIP = """
-Flip = PlantOn > 1.5 ? 2.0 : PlantOn * pwGate * smoothstep(0.5, 0.9, pwG) * saturate((speed - {F0}) / ({F1} - {F0})) * lerp(0.4, 1.0, saturate(s));
+Flip = PlantOn > 1.5 ? 2.0 : PlantOn * pwGate * lerp(0.35, 1.0, smoothstep(0.3, 0.8, pwG)) * saturate((speed - {F0}) / ({F1} - {F0})) * lerp(0.4, 1.0, saturate(s));
 """.replace("{F0}", "%.1f" % FLIP_FROM).replace("{F1}", "%.1f" % FLIP_FULL)
 FLIP_TONE = """
 float flipLum = dot(c, float3(0.3, 0.59, 0.11));
-c = lerp(c, flipLum * float3(1.0, 1.12, 0.92) * 1.8, {MAX} * saturate(Flip));
+c = lerp(c, flipLum * float3(1.0, 1.1, 0.95) * 2.2, {MAX} * saturate(Flip));
 c = PlantPx > 1.5 ? float3(0.0, 1.0, 1.0) : c;
 c = Flip > 1.5 ? float3(1.0, 0.0, 1.0) : c;
 """.replace("{MAX}", "%.2f" % FLIP_MAX)
