@@ -78,7 +78,7 @@ widens), foam on the wake's crests.
 ## Which wakes are carried (Dec 6)
 
 `ATrafficManager::UpdateWakeSources` keeps a moving power vessel only if `FKelvinWake::ReachHeight` at the player is at
-least `MinReachHeight` (1.5 cm): the highest of her diverging waves that will pass the player while she holds her course
+least `MinReachHeight` (7 cm; 1.5 cm kept a powerboat 940 m off, reach 6 cm, and the slip view on the ship-wake permutation): the highest of her diverging waves that will pass the player while she holds her course
 (abeam or ahead: at the offset from her track; astern inside her V plus 5 deg: at the distance; astern outside it: none,
 she is drawing away). A far small boat or one drawing away would only switch the water to its ship-wake permutation (Mac,
 Dec 6: two such sources at the slip cost 0.6 ms on High). `SailingSim.Physics.ShipWake.Reach`.

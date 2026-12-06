@@ -60,8 +60,10 @@ namespace Sailing
 		 *  distance her waves reach it from (abeam: the offset from her track; astern: the distance), faded as Add fades. */
 		static double ReachHeight(const FWakeSource& S, double X, double Y);
 		/** Sources whose ReachHeight at the player is under this are left out (m): they hardly rock her and would cost the
-		 *  water's vertex shader its ship-wake permutation (Mac, Dec 6: 0.6 ms at the slip for two far powerboats). */
-		static constexpr double MinReachHeight = 0.015;
+		 *  water's vertex shader its ship-wake permutation (Mac, Dec 6: 0.4-0.6 ms at the slip for one powerboat 940 m off,
+		 *  reach 6 cm, lost in the lake's own chop). 7 cm keeps a powerboat's wake within about 600 m at cruise, a tug's
+		 *  within about 1 km, a ship's out to the 1.5 km fade, a trawler's only as she passes close. */
+		static constexpr double MinReachHeight = 0.07;
 		/** Where the transverse waves along her track repeat (m): 2 pi V^2 / g. */
 		static double TransverseWavelength(double Speed) { return 2.0 * kPi * Speed * Speed / kGravity; }
 	};

@@ -219,6 +219,10 @@ bool FShipWakeReachTest::RunTest(const FString&)
 	TestTrue(TEXT("Astern outside her V: none reaches"), PastV == 0.0);
 	TestTrue(TEXT("Past 1.5 km: none"), TooFar == 0.0);
 	TestTrue(TEXT("A small boat's wake 900 m off: left out"), SmallFar < FKelvinWake::MinReachHeight);
+	FWakeSource Runabout = S;                                               // a 7 m powerboat at cruise (0.3 m), 940 m abeam
+	Runabout.Length = 7.0; Runabout.Amplitude = 0.3; Runabout.Speed = 17.7 * kKnot;
+	TestTrue(TEXT("A powerboat 940 m off: left out (the slip, Mac Dec 6)"), FKelvinWake::ReachHeight(Runabout, 0.0, 940.0) < FKelvinWake::MinReachHeight);
+	TestTrue(TEXT("The same powerboat 300 m off: kept"), FKelvinWake::ReachHeight(Runabout, 0.0, 300.0) >= FKelvinWake::MinReachHeight);
 	return true;
 }
 
