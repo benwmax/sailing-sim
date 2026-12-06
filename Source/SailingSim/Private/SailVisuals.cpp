@@ -220,7 +220,7 @@ void ASailboatPawn::UpdateSailCloths(TArrayView<const FSailUpdate> Sails, float 
 	Drive.Time = VisualTime;
 	Drive.ApparentWindKnots = float(Boat.GetTelemetry().ApparentWindSpeed / kKnot);
 	Drive.Cunningham = float(Controls.Cunningham);
-	// docs/gale-spray/ (O8): past 24 kn of apparent wind a slack sail flogs harder and faster, at sea (SailingGaleSpray::FlogFor).
+	// docs/gale-spray/ (O8): past 24 kn of apparent wind a slack sail flogs harder (same 4 Hz beat), at sea (SailingGaleSpray::FlogFor).
 	if (const ASailingGameMode* FlogGM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
 		Drive.bGaleFlog = SailingGaleSpray::On() && FlogGM->GetLake().bOcean;

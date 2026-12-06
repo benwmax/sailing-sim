@@ -28,9 +28,9 @@ namespace SailingGaleSpray
 {
 	/** Whether the extras run (sailing.GaleSpray, default 1, and no -SailingClassicGaleSpray). GaleSpray.cpp. */
 	SAILINGSIM_API bool On();
-	/** The smoking sea on Medium (which draws no other spray): the spray pool's size there, 0 (none) until the Mac measures
-	 * it. sailing.MediumSpray or -SailingMediumSpray=<n> (quads, at most 1200). On Medium the spray update runs the smoke
-	 * streamers only, with the whole of that pool. */
+	/** The smoking sea on Medium (which draws no other spray): the spray pool's size there, 300 by default (the Mac,
+	 * Dec 6: under 0.1 ms on the Medium gale view; 0 turns it off). sailing.MediumSpray or -SailingMediumSpray=<n> (quads, at most 1200). On Medium the spray update runs the smoke
+	 * streamers only, with the whole of that pool, and only while the sea smokes or streamers are alive. */
 	SAILINGSIM_API int32 MediumSprayCap();
 	/** The streamers' share of the pool on High and Ultra: SmokePoolShare, or -SailingSmokeShare=<0..1> for the judge clips. */
 	SAILINGSIM_API float SmokeShare();

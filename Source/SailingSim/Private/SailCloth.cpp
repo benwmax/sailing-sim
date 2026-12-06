@@ -512,7 +512,7 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 				Prev[I] = Pos[I];
 				FVector Next = Pos[I] + Velocity + (Target[I] - Pos[I]) * (bWet ? 0.1f * Stiff : Stiff);
 				// Flogging: a wave running aft along a slack panel at 3-5 Hz, stronger in more wind. (docs/gale-spray/: at sea past
-				// 24 kn of apparent wind, harder and faster by SailingGaleSpray::FlogFor, on a phase carried between substeps.)
+				// 24 kn of apparent wind, harder at the same beat by SailingGaleSpray::FlogFor, on a phase carried between substeps.)
 				const float Slack = bWet ? 0.f : (1.f - Load) * Width * (1.f - HeadHold);
 				const float Wind = Flog.Amp;
 				const float Beat = Drive.bGaleFlog ? FlogBeat : 2.f * PI * 4.f * T;

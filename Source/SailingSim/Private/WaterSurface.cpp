@@ -981,8 +981,17 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		UpdateShoreMap();
 		// docs/spray-backlit/: -SailingNoSpray draws no spray at all, to tell what on the water is spray in a still.
 		static SailingArgs::FCachedFlag NoSprayArg(TEXT("SailingNoSpray"));
-		// docs/gale-spray/: Medium draws no spray, except the smoking sea when sailing.MediumSpray gives it a pool.
-		bSmokeOnlySpray = Tier == 1 && SailingGaleSpray::MediumSprayCap() > 0;
+		// docs/gale-spray/: Medium draws no spray, except the smoking sea when sailing.MediumSpray gives it a pool, and then only
+		// while the sea smokes (29 kn and up on the open sea) or its last streamers are still alive: in fair weather Medium
+		// does no spray work at all, as before.
+		bSmokeOnlySpray = false;
+		if (Tier == 1 && SailingGaleSpray::MediumSprayCap() > 0)
+		{
+			const FWaveField* SmokeWaves = GetWaves();
+			const ASailingGameMode* SmokeGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+			const bool bSmoking = SmokeWaves && SmokeGM && SailingGaleSpray::SmokeFor(SmokeWaves->GetParams().AirWindKnots(), SmokeGM->GetLake().bOcean) > 0.f;
+			bSmokeOnlySpray = bSmoking || Droplets.Num() > 0;
+		}
 		if ((Tier >= 2 || bSmokeOnlySpray) && !NoSprayArg.Get()) UpdateSpray(SimDt);
 		const double FarCapStart = FPlatformTime::Seconds();
 		UpdateFarCaps(DeltaSeconds);

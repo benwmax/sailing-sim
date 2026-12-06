@@ -91,8 +91,15 @@ Tuning args: `-SailingSmokeAlpha=<f>` scales the streamers' opacity; `-SailingSp
 Medium draws no spray (UpdateSpray runs on High and up). Bean wants storms impressive from Medium up, and the smoking sea
 is what the ocean storm lacks most, so Medium can run the smoke streamers alone: `sailing.MediumSpray` or
 `-SailingMediumSpray=<n>` gives Medium a pool of n quads (at most 1200) used only by the streamers (no bow, slam, crest or
-driving spray there). It is 0 (off) until the Mac measures the Ocean gale card on Medium at 0, 150 and 300; then the
-default becomes the largest that fits, or stays 0 as a measured trade for Bean.
+driving spray there). The default is 300: the Mac (Dec 6, Ocean gale view, Medium, fps / GPU ms) measured 0 at
+72.6 / 13.59, 150 at 72.6 / 13.59 and 300 at 72.4 / 13.63, under 0.1 ms, close to High's 360 streamer quads. Medium runs
+the spray update only while the sea smokes (29 kn and up on the open sea) or its last streamers live, so fair weather and
+the lake pay nothing; `-SailingMediumSpray=0` turns it off.
+
+Main against this branch, three alternating runs each (Mac, Dec 6, fps / GPU ms): gale High 48.8 / 19.52 vs 48.7 / 19.60,
+gale Medium 72.6 / 13.60 both, slip High 46.2 / 20.64 vs 46.2 / 20.78, slip Medium 71.1 / 13.90 vs 71.6 / 13.79, helm High
+53.1 / 17.85 vs 53.2 / 17.84, helm Medium 81.5 / 12.05 vs 81.5 / 12.00: all within 0.14 ms (those Medium runs had the pool
+at 0).
 
 On High the streamers' share of the 1,200 pool is 30% (360 quads); `-SailingSmokeShare=<0..1>` changes it for the judge
 clips (helm and air views at 0.3 and 0.5).
