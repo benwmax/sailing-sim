@@ -94,6 +94,8 @@ private:
 	/** docs/waterspouts/: each spout's funnel and spray skirt (WaterspoutVisuals.cpp), rebuilt each frame from the game
 	 * mode's spouts (Waterspout.h's shape: FunnelRadiusAt, FunnelOpacityAt, SprayRingRadius). */
 	void UpdateWaterspouts(const FVector& CameraPos);
+	/** docs/sky-churn/: the storm cloud's churn (M_CloudLayers' Churn) and the scud cards under its deck (StormSky.h). */
+	void UpdateStormSky(const FVector& CameraPos, float DeltaSeconds);
 	void UpdateLightning(float DeltaSeconds, const FVector& CameraPos);
 	/** M_Rain's RainColor from the scene's ambient and the limited flash (LightningComfort.h RainGlow). */
 	void UpdateRainLight();
@@ -137,6 +139,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CloudMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudLayersMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheMaterial;   // C2: M_CloudCache (a hard reference: cooked)
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheVariant;    // docs/sky-churn/: the cache's compiled variant in use
+	bool bSkyUnderside = false;   // docs/sky-churn/: the cloud material in use has the textured underside's code (Ultra)
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> SkyDome;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SkyMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CacheMaterial;
@@ -201,6 +205,14 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainWall;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainCurtainMaterial;
 	struct FRainCurtain { double X = 0.0, Y = 0.0, Rate = 0.0, Seed = 0.0, Shade = 1.0; };
+	/** docs/sky-churn/: the scud cards (M_Scud, loaded at BeginPlay; hidden until the Mac's material rebuild exists). */
+	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> ScudCards;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ScudMaterial;
+	double ChurnRise = 0.0, ChurnUnderX = 0.0, ChurnUnderY = 0.0;   // SailingStormSky::FChurnClock's state
+	double ScudOffsetX = 0.0, ScudOffsetY = 0.0;                    // how far the scud's grid has drifted (m, map frame)
+	double ScudPhase = 0.0;                                         // the cards' own slow boil (s, capped)
+	float ScudShadeClock = 0.f;
+	TMap<uint64, double> ScudShade;                                 // each card's sun through the deck, by its cell (every 0.5 s)
 	TArray<FRainCurtain> Curtains;
 	float CurtainClock = 0.f;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UProceduralMeshComponent> Bolt;

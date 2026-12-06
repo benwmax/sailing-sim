@@ -119,6 +119,7 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 			M->SetUsingAbsoluteScale(true);
 			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			M->SetCastShadow(false);
+			M->TranslucencySortPriority = 0;   // the storm briefs' draw order: with the curtains, rain wall and spray (scud -1)
 			M->bVisibleInRayTracing = false;
 			M->SetAffectDistanceFieldLighting(false);
 			M->bAffectDynamicIndirectLighting = false;

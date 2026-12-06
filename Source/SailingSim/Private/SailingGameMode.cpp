@@ -199,6 +199,19 @@ void ASailingGameMode::InitGame(const FString& MapName, const FString& Options, 
 			Lake.Terrain.SetLevelBelowPool(-C.LakeLevelFt * 0.3048);   // above the pool raises the water: the shore drops by as much
 		}
 	}
+	// docs/storm-reference/: -SailingOceanGale runs the Ocean gale card without the menus (benches, stills, the storm
+	// reference set): with -SailingWeather=Mistral on an open sea world, the gale holds and its sea comes with the card's
+	// wind, 160 deg unless -SailingWindFrom says otherwise (docs/ocean-gale/).
+	if (FParse::Param(SailingArgs::Dev(), TEXT("SailingOceanGale")))
+	{
+		bOceanGale = true;
+		FString WeatherArg;
+		if (!FParse::Value(SailingArgs::Dev(), TEXT("SailingWeather="), WeatherArg) || !WeatherArg.Equals(TEXT("Mistral"), ESearchCase::IgnoreCase))
+			UE_LOG(LogSailing, Warning, TEXT("-SailingOceanGale without -SailingWeather=Mistral: only the wind's direction changes"));
+		float From = 160.f;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingWindFrom="), From);
+		WindFromOverride = From;
+	}
 	// Prologue: the scene's wind, by its preset (step 4: the mistral's own 32 kn gusting 40) or, with the stand-in boat
 	// or no preset, scaled to the setting's wind and gusts (the command line still wins).
 	if (IsPrologueRun())
@@ -998,6 +1011,26 @@ void ASailingGameMode::ApplyQualitySettings()
 		IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Enable"))->Set(LumenHW, ECVF_SetByCode);
 		IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"))->Set(LumenHW, ECVF_SetByCode);
 	}
+	// Measuring (docs/far-grain-tests/): -SailingCVars="<name>=<value>;..." after everything above, each read back in the log
+	// (a refused or unknown name says so), for A/B stills of tier settings that have no switch of their own.
+	{
+		FString CVarArg;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingCVars="), CVarArg, false))
+		{
+			for (const TPair<FString, FString>& Pair : ParseMeasureCVars(CVarArg))
+			{
+				IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Pair.Key);
+				if (!Var)
+				{
+					SAIL_LOG(Warning, TEXT("Measure cvar %s: no such console variable"), *Pair.Key);
+					continue;
+				}
+				Var->Set(*Pair.Value, ECVF_SetByCode);
+				SAIL_LOG(Display, TEXT("Measure cvar %s: asked %s, live %s%s"), *Pair.Key, *Pair.Value, *Var->GetString(),
+					Var->TestFlags(ECVF_ReadOnly) ? TEXT(" (read-only: the renderer may only read it at startup)") : TEXT(""));
+			}
+		}
+	}
 	// The Water row: that tier's water (rings and the V4 material), whatever the Quality tier.
 	const ESailingQuality WaterTier = Row(S->WaterQuality) >= 0 ? ESailingQuality(Row(S->WaterQuality)) : Quality;
 	for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It)
@@ -1173,6 +1206,24 @@ void ASailingGameMode::UpdateWeather(float DeltaSeconds)
 	UpdateSeaMap(WaveParams.WindSpeedKnots, WaveParams.WindFromDegrees);
 	// Ripples and chop follow a puff within seconds, the longest lake waves over minutes (FWaveField::GrowthSeconds).
 	Waves.Update(DeltaSeconds);
+	// Ship wakes (docs/ship-wake/): the traffic's passing vessels, set here beside the waves' own update (the boats' physics
+	// reads both after the game mode's tick).
+	if (ShipWakesOn()) Waves.SetWakeSources(PendingWake.GetData(), PendingWake.Num());
+	else Waves.SetWakeSources(nullptr, 0);
+}
+
+namespace ShipWakeLocal
+{
+	// The release switch: 0 ships the sea without passing vessels' wakes (as before vessel water Build 3).
+	int32 GShipWakes = 1;
+	FAutoConsoleVariableRef CVarShipWakes(TEXT("sailing.ShipWakes"), GShipWakes,
+		TEXT("Ship wakes (1 on, 0 off): passing vessels' Kelvin wakes in the waves the boats float on and M_WaterV4 draws."));
+}
+
+bool ASailingGameMode::ShipWakesOn()
+{
+	static SailingArgs::FCachedFlag NoArg(TEXT("SailingNoShipWakes"));
+	return ShipWakeLocal::GShipWakes != 0 && !NoArg.Get();
 }
 
 namespace SailingGameModeSpouts
