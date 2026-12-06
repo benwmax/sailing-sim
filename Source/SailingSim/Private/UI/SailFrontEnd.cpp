@@ -1,4 +1,5 @@
 #include "UI/SailFrontEnd.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "BenchRunner.h"
 #include "SailingSim.h"
 #include "UI/SailWidgets.h"
@@ -1277,16 +1278,27 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 
 	// The strip: the fleet in compact cards (nine with Bluebonnet), LB/RB (and Q/E) at its ends.
 	TSharedRef<SHorizontalBox> Strip = SNew(SHorizontalBox);
+	// The strip's boats: the prologue's maxi isn't in it (brief section 8), #399: the slice's boats only in a slice build, and
+	// none pulled until rebuilt (the Lagoon: docs/lagoon42-remodel-note.md).
+	auto InStrip = [](int32 T) { return T != int32(Sailing::EBoatType::Maxi) && SailCatalog::InSliceBoat(T) && !SailCatalog::IsWithdrawnBoat(T); };
+	// Bean Dec 5 2026: every boat's name the same size, on the cards and big over the scene, all fitting. (The boat shown is
+	// measured too, in case she isn't in the strip.)
+	TArray<FString> StripNames, CardNames;
+	for (const SailCatalog::FBoat& B : Fleet) if (InStrip(B.Type)) { StripNames.Add(B.Name); CardNames.Add(SailUI::IsUpper(EType::Label) ? B.Name.ToUpper() : B.Name); }
+	StripNames.AddUnique(SailCatalog::Boat(Pending.Boat).Name);
+	constexpr float CardNameWidth = 120.f;   // (the card's icon box: the narrowest a card gets)
+	const FSlateFontInfo CardNameFont = SailUI::FitFontAll(Font(EType::Label), CardNames, CardNameWidth, 1, 9.f);
 	Strip->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
 	[ SNew(SSailButton).Look(EButtonLook::MenuItem).Padding(FMargin(6.f, 2.f)).OnClicked_Lambda([this]() { StepBoat(-1); })[ KeyCap(TEXT("Q"), TEXT("LB")) ] ];
 	for (const SailCatalog::FBoat& B : Fleet)
 	{
 		const int32 T = B.Type;
-		// The fleet: the prologue's maxi isn't in the strip (brief section 8).
-		if (T == int32(Sailing::EBoatType::Maxi)) continue;
-		if (!SailCatalog::InSliceBoat(T)) continue;   // #399: the slice's boats only in a slice build
-		if (SailCatalog::IsWithdrawnBoat(T)) continue; // pulled until rebuilt (the Lagoon: docs/lagoon42-remodel-note.md)
+		if (!InStrip(T)) continue;
 		const FString Locked = LockOf(T);
+		// The card's short line: "Locked" only for a career lock; a spot too shallow (or too tight) for her says so, and her
+		// slip gives the depths (Bean Dec 5 2026: not "locked" for water depth).
+		const FString CardLock = !Career.BoatLockReason(FSailSave::BoatId(T)).IsEmpty() ? FString(TEXT("Locked"))
+			: SailCatalog::DepthLockLabel(Pending.World, Pending.LaunchSpot, T);
 		TSharedRef<SSailButton> Card = SNew(SSailButton).Padding(FMargin(8.f, 6.f))
 			.IsSelected_Lambda([this, T]() { return FocusedBoat == T; })
 			.OnFocused_Lambda([this, T]() { FocusedBoat = T; })
@@ -1299,11 +1311,22 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).WidthOverride(120.f).HeightOverride(50.f)[ SNew(SBoatIcon).Type(T) ] ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(B.Name, EType::Label, Locked.IsEmpty() ? Fg : Muted) ]
+			// (One size for every card's name, CardNameFont; the scale box is the backstop for a card squeezed narrower than its
+			// icon. One line, so every card's status line stays level.)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+			[
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+				[
+					SNew(STextBlock).Text(SailUI::Txt(B.Name, EType::Label)).Font(CardNameFont)
+						.ColorAndOpacity(SailUI::OnSurface(Locked.IsEmpty() ? Fg : Muted))
+				]
+			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
-				// Her meshes loading (brief section 5's spinner), or the lock.
-				TextAttr(TAttribute<FText>::CreateLambda([this, T, Locked]()
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+				[
+				// Her meshes loading (brief section 5's spinner), the career lock, or why she can't start from this spot.
+				TextAttr(TAttribute<FText>::CreateLambda([this, T, CardLock]()
 				{
 					const ASailboatPawn* P = Pawn();
 					if (P && P->GetShowroomLoadingType() == T)
@@ -1311,8 +1334,9 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 						static const TCHAR* Dots[] = { TEXT("Loading ·"), TEXT("Loading · ·"), TEXT("Loading · · ·") };
 						return FText::FromString(Dots[int32(FPlatformTime::Seconds() * 4.0) % 3]);
 					}
-					return FText::FromString(Locked.IsEmpty() ? FString() : FString(TEXT("Locked")));
+					return FText::FromString(CardLock);
 				}), EType::Small, FSlateColor(Muted))
+				]
 			]
 		];
 		BoatCards.Add(Card);
@@ -1335,7 +1359,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 			+ SVerticalBox::Slot().AutoHeight()[ TextAttr(Attr([](const SailCatalog::FBoat& B) { return B.TypeLine.ToUpper(); }), EType::Eyebrow, FSlateColor(Accent)) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 10.f)
 			[
-				SNew(SBox).Visibility_Lambda([this]() { return FocusedBoat == 0 || !SailCareer::Progress().BoatLockReason(FSailSave::BoatId(FocusedBoat)).IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed; })
+				SNew(SBox).Visibility_Lambda([this, LockOf]() { return FocusedBoat == 0 || !LockOf(FocusedBoat).IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed; })
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).Visibility_Lambda([this]() { return FocusedBoat == 0 ? EVisibility::Visible : EVisibility::Collapsed; })[ Pill(TEXT("Your lesson boat"), true) ] ]
@@ -1352,14 +1376,30 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 			],
 			FMargin(18.f, 16.f));
 	}
-	TSharedRef<SWidget> Left = SNew(SBox).WidthOverride(400.f)
+	// Her name in one size for the whole fleet, the largest at which every name in the strip fits the column in two lines
+	// (Bean Dec 5 2026: the same size for every boat). Slate wraps only at spaces, so a long word ("Commonwealth",
+	// "Keelboat") at 80 ran past the 400 px column and was cut off. (4 px of the width: the shadow.)
+	constexpr float NameWidth = 400.f;
+	const FSlateFontInfo FleetNameFont = SailUI::FitFontAll(NameFont, StripNames, NameWidth - 4.f, 2, 24.f);
+	TSharedRef<SWidget> Left = SNew(SBox).WidthOverride(NameWidth)
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 12.f)
 		[
-			SNew(STextBlock).Font(NameFont).ColorAndOpacity(Fg).AutoWrapText(true).LineHeightPercentage(0.85f)
-				.ShadowOffset(FVector2D(1.f, 2.f)).ShadowColorAndOpacity(Ink.CopyWithNewOpacity(0.7f))
-				.Text_Lambda([Cur]() { return FText::FromString(Cur().Name); })
+			// (Broken into lines here, and shrunk to the column if it still runs over: the fit's old 40 pt floor was wider than
+			// "Commonwealth" in Besley Bold, and the column cut its h off, Dec 6 2026. The floor is 24 now; the scale box is a
+			// backstop that acts only when the fitted size is wrong, so every name normally keeps the one size.)
+			SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)
+			[
+				SNew(STextBlock).Font(FleetNameFont).ColorAndOpacity(Fg).LineHeightPercentage(0.85f)
+					.ShadowOffset(FVector2D(1.f, 2.f)).ShadowColorAndOpacity(Ink.CopyWithNewOpacity(0.7f))
+					.Text_Lambda([Cur, FleetNameFont, Fit = NameWidth - 4.f, Last = FString(), Wrapped = FText()]() mutable
+					{
+						const FString& Name = Cur().Name;
+						if (Name != Last) { Last = Name; Wrapped = FText::FromString(SailUI::WrapAtSpaces(Name, FleetNameFont, Fit)); }
+						return Wrapped;
+					})
+			]
 		]
 		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda(Panels)[ BoatSlip.ToSharedRef() ] ]
 	];
