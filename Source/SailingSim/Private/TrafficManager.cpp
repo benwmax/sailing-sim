@@ -498,7 +498,7 @@ void ATrafficManager::UpdateWakeSources(ASailingGameMode* GM, double PlayerX, do
 	const double Now = Sim.GetTime();
 	const double Dt = LastWakeTime >= 0.0 ? Now - LastWakeTime : 0.0;
 	LastWakeTime = Now;
-	struct FCandidate { double Dist; FWakeSource Source; };
+	struct FCandidate { double Dist; FWakeSource Source; int32 Id; ETrafficKind Kind; double Reach; };
 	TArray<FCandidate, TInlineAllocator<16>> Near;
 	for (const FTrafficVessel& V : Sim.GetVessels())
 	{
@@ -515,12 +515,25 @@ void ATrafficManager::UpdateWakeSources(ASailingGameMode* GM, double PlayerX, do
 		if (D > FKelvinWake::FadeEndM + V.Power.Type.Length) continue;
 		// Only wakes that will reach her with some height (drawing away outside her V, or small and far, they would only
 		// switch the water to its ship-wake permutation: docs/ship-wake/).
-		if (FKelvinWake::ReachHeight(S, PlayerX, PlayerY) < FKelvinWake::MinReachHeight) continue;
-		Near.Add({ D, S });
+		const double Reach = FKelvinWake::ReachHeight(S, PlayerX, PlayerY);
+		if (Reach < FKelvinWake::MinReachHeight) continue;
+		Near.Add({ D, S, V.Id, V.Kind, Reach });
 	}
 	Near.Sort([](const FCandidate& A, const FCandidate& B) { return A.Dist < B.Dist; });
 	TArray<FWakeSource> Sources;
-	for (int32 I = 0; I < Near.Num() && I < FKelvinWake::MaxSources; ++I) Sources.Add(Near[I].Source);
+	FString Ids, Detail;
+	for (int32 I = 0; I < Near.Num() && I < FKelvinWake::MaxSources; ++I)
+	{
+		Sources.Add(Near[I].Source);
+		Ids += FString::Printf(TEXT("%d,"), Near[I].Id);
+		Detail += FString::Printf(TEXT(" [%s %.0f m off, %.1f kn, reach %.3f m]"), UTF8_TO_TCHAR(TrafficKindName(Near[I].Kind)), Near[I].Dist,
+			Near[I].Source.Speed / kKnot, Near[I].Reach);
+	}
+	if (Ids != LastWakeLog)
+	{
+		LastWakeLog = Ids;
+		UE_LOG(LogSailing, Log, TEXT("Ship wakes: %d sources%s"), Sources.Num(), *Detail);
+	}
 	GM->SetWakeSources(Sources);
 }
 
