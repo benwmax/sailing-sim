@@ -263,14 +263,16 @@ namespace SailUI
 
 	float FitMeasureWidth(FSlateFontMeasure& Measure, const FSlateFontInfo& InFont, const FString& Str, float Size)
 	{
-		// The widest the string draws at any screen scale Slate may render at (DPI and the 100-130% text setting), in Slate
-		// units, plus 3%: glyphs are hinted and their advances rounded at the pixel size they are drawn at, so a word measured
-		// at scale 1 drew a few pixels wider on the Mac at 1440 wide ("Commonwealt|h", Dec 6 2026).
+		// The widest the string draws over the screen scales the menus are drawn at, in Slate units, plus 3%. Glyph advances
+		// are hinted and rounded at the pixel size they are drawn at, so a word measured only at scale 1 drew a few pixels
+		// wider on the Mac at 1440 wide ("Commonwealt|h", Dec 6 2026). The scale list samples a continuous range; the 3% is
+		// the safety net between samples (about half a pixel a glyph on a 12-letter word).
 		FSlateFontInfo At = InFont;
 		At.Size = Size;
+		const float AppScale = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetApplicationScale() : 1.f;
 		float Widest = 0.f;
-		for (const float Scale : { 0.5f, 0.6667f, 0.75f, 0.8f, 1.f, 1.25f, 1.3f, 1.5f, 1.75f, 2.f })
-			Widest = FMath::Max(Widest, float(Measure.Measure(Str, At, Scale).X) / Scale);
+		for (const float Scale : { 0.75f, 0.9f, 1.f, 1.1f, 1.25f, 1.5f, AppScale })
+			if (Scale > 0.f) Widest = FMath::Max(Widest, float(Measure.Measure(Str, At, Scale).X) / Scale);
 		return 1.03f * Widest;
 	}
 
@@ -293,9 +295,17 @@ namespace SailUI
 	FSlateFontInfo FitFontAll(const FSlateFontInfo& InFont, const TArray<FString>& Names, float Width, int32 MaxLines, float MinSize)
 	{
 		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return InFont;
-		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		// (Once per set of names and box: the Boat screen is built on every visit, and the first measure at each size and
+		// scale loads glyphs. Plain values only in the static.)
+		static TMap<FString, float> Fitted;
+		const FString Key = FString::Printf(TEXT("%s|%s|%.1f|%.1f|%d|%.1f|%.3f|%s"), InFont.FontObject ? *InFont.FontObject->GetPathName() : TEXT(""),
+			*InFont.TypefaceFontName.ToString(), InFont.Size, Width, MaxLines, MinSize, FSlateApplication::Get().GetApplicationScale(),
+			*FString::Join(Names, TEXT("|")));
 		FSlateFontInfo Out = InFont;
+		if (const float* Known = Fitted.Find(Key)) { Out.Size = *Known; return Out; }
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 		Out.Size = FitFontSizeAll(Names, InFont.Size, MinSize, Width, MaxLines, [&Measure, &InFont](const FString& Str, float Size) { return FitMeasureWidth(*Measure, InFont, Str, Size); });
+		Fitted.Add(Key, Out.Size);
 		return Out;
 	}
 
