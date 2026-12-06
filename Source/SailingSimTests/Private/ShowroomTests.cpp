@@ -380,7 +380,8 @@ bool FSailingShowroomNameFitTest::RunTest(const FString&)
 			TArray<FString> Words;
 			B.Name.ParseIntoArrayWS(Words);
 			float Widest = 0.f;
-			for (const FString& W : Words) Widest = FMath::Max(Widest, float(Measure->Measure(W, F).X));
+			for (const FString& W : Words)
+				for (const float Scale : { 0.75f, 1.f, 1.3f }) Widest = FMath::Max(Widest, float(Measure->Measure(W, F, Scale).X) / Scale);
 			TestTrue(FString::Printf(TEXT("%s at %.0f: widest word %.0f of 396"), *B.Name, F.Size, Widest), Widest <= 396.f || F.Size <= 40.f);
 		}
 	}

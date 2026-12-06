@@ -16,6 +16,8 @@ class SWidget;
  * glass with chart-paper text and sea aqua for focus and the main action; yellow is only Caution now. The paper
  * tokens (Paper .. AccentDeep) are for surfaces drawn as chart paper: ink text on Paper, AccentDeep for the accent on it.
  */
+class FSlateFontMeasure;
+
 namespace SailUI
 {
 	// Colour (3.1).
@@ -69,6 +71,8 @@ namespace SailUI
 	 * is a string's width at a size (Slate units). MinSize when nothing fits.
 	 */
 	SAILINGSIM_API float FitFontSize(const FString& S, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth);
+	/** A string's width for the fitting: the widest it draws over the screen scales Slate renders at, plus a small margin. */
+	SAILINGSIM_API float FitMeasureWidth(FSlateFontMeasure& Measure, const FSlateFontInfo& InFont, const FString& Str, float Size);
 	/** Font at FitFontSize (measured with Slate's font measure; Font as it is when Slate isn't up). */
 	SAILINGSIM_API FSlateFontInfo FitFont(const FSlateFontInfo& InFont, const FString& S, float Width, int32 MaxLines, float MinSize);
 	/** One size for a set of names (the Boat screen's fleet, Bean Dec 5 2026: every name the same size, all fitting): the

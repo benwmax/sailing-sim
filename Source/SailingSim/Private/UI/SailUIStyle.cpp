@@ -261,17 +261,25 @@ namespace SailUI
 		return MinSize;
 	}
 
+	float FitMeasureWidth(FSlateFontMeasure& Measure, const FSlateFontInfo& InFont, const FString& Str, float Size)
+	{
+		// The widest the string draws at any screen scale Slate may render at (DPI and the 100-130% text setting), in Slate
+		// units, plus 3%: glyphs are hinted and their advances rounded at the pixel size they are drawn at, so a word measured
+		// at scale 1 drew a few pixels wider on the Mac at 1440 wide ("Commonwealt|h", Dec 6 2026).
+		FSlateFontInfo At = InFont;
+		At.Size = Size;
+		float Widest = 0.f;
+		for (const float Scale : { 0.5f, 0.6667f, 0.75f, 0.8f, 1.f, 1.25f, 1.3f, 1.5f, 1.75f, 2.f })
+			Widest = FMath::Max(Widest, float(Measure.Measure(Str, At, Scale).X) / Scale);
+		return 1.03f * Widest;
+	}
+
 	FSlateFontInfo FitFont(const FSlateFontInfo& InFont, const FString& S, float Width, int32 MaxLines, float MinSize)
 	{
 		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return InFont;
 		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 		FSlateFontInfo Out = InFont;
-		Out.Size = FitFontSize(S, InFont.Size, MinSize, Width, MaxLines, [&Measure, &InFont](const FString& Str, float Size)
-		{
-			FSlateFontInfo At = InFont;
-			At.Size = Size;
-			return float(Measure->Measure(Str, At).X);
-		});
+		Out.Size = FitFontSize(S, InFont.Size, MinSize, Width, MaxLines, [&Measure, &InFont](const FString& Str, float Size) { return FitMeasureWidth(*Measure, InFont, Str, Size); });
 		return Out;
 	}
 
@@ -287,12 +295,7 @@ namespace SailUI
 		if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) return InFont;
 		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 		FSlateFontInfo Out = InFont;
-		Out.Size = FitFontSizeAll(Names, InFont.Size, MinSize, Width, MaxLines, [&Measure, &InFont](const FString& Str, float Size)
-		{
-			FSlateFontInfo At = InFont;
-			At.Size = Size;
-			return float(Measure->Measure(Str, At).X);
-		});
+		Out.Size = FitFontSizeAll(Names, InFont.Size, MinSize, Width, MaxLines, [&Measure, &InFont](const FString& Str, float Size) { return FitMeasureWidth(*Measure, InFont, Str, Size); });
 		return Out;
 	}
 
