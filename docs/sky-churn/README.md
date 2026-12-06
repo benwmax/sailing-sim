@@ -49,7 +49,11 @@ skipped at run time, still slowed the march, which in broken fair-weather cumulu
 under a closed deck. The scud cards are hidden and have no instances outside a storm or a gale, so they are not it. Now the
 sky draws `M_CloudLayers_Plain` outside a storm on every tier (`ASailingEnvironment::UpdateCloudVariant`): it changes to the
 tier's storm variant as soon as a storm front is active (the churn starts from 0 there, so the change shows nothing; the
-new instance copies every parameter of the old one) and back after 30 s without one. The log says which ("Sky variant:
+new instance copies every parameter of the old one) and back after 30 s without one. The storm variant draws for the first ten frames of a session
+(behind the loading screen) so its shaders and pipeline states exist before the first front; the sky cache copies its
+parameters from whichever instance is live when each panorama starts. "A front is active" is `SailingStormSky::ChurnAmount`
+over 0: the lake's thunderstorm only (a squall line, the Mistral gale and the Ocean gale card stay on the plain material;
+their scud is `GaleScud`, separate cards). The log says which ("Sky variant:
 ..."). `-SailingSkyVariant=` and `-SailingUnderside=1` pin one variant for the whole run, as before.
 
 ## 3. Scud cards (M_Scud, `ASailingEnvironment::UpdateStormSky`)

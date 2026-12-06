@@ -469,9 +469,11 @@ void ASailingEnvironment::BeginPlay()
 			CloudComponent = CloudComp;
 			CloudStormParent = SkyVariantMaterial(TEXT("M_CloudLayers"), Suffix, CloudLayersMaterial);
 			CloudCalmParent = SkyVariantForced() ? CloudStormParent.Get() : SkyVariantMaterial(TEXT("M_CloudLayers"), TEXT("_Plain"), CloudStormParent);
-			bCloudStormOn = CloudCalmParent == CloudStormParent;
+			// The storm variant draws first, for CloudWarmFrames frames behind the loading screen, so its shaders and
+			// pipeline states are made before a front ever arrives (no hitch at the first shelf cloud of a session).
+			bCloudStormOn = true;
 			UE_LOG(LogSailing, Log, TEXT("Sky variant outside a storm: %s"), *GetNameSafe(CloudCalmParent));
-			CloudMaterial = UMaterialInstanceDynamic::Create(bCloudStormOn ? CloudStormParent : CloudCalmParent, this);
+			CloudMaterial = UMaterialInstanceDynamic::Create(CloudStormParent, this);
 			CloudComp->SetMaterial(CloudMaterial);
 			// Graphics G1: more samples on the shadow rays inside the cloud (their jitter was most of the speckle) and, on
 			// High and Ultra, along the view ray. -SailingCloudScale=<view>,<shadow> overrides, for measuring.
@@ -1400,6 +1402,7 @@ void ASailingEnvironment::UpdateCloudVariant(bool bStormSky, double Now)
 {
 	if (!CloudMaterial || !CloudComponent || !CloudStormParent || !CloudCalmParent || CloudStormParent == CloudCalmParent) return;
 	if (bStormSky) CloudStormSeenAt = Now;
+	if (CloudWarmFrames > 0) { --CloudWarmFrames; return; }   // the storm variant's warm-up (BeginPlay)
 	const bool bWant = bStormSky || (bCloudStormOn && Now - CloudStormSeenAt < 30.0);
 	if (bWant == bCloudStormOn) return;
 	// A new instance of the other variant with every parameter the old one had (the same inputs: only the storm's blocks

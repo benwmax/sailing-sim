@@ -144,6 +144,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCalmParent;
 	bool bCloudStormOn = false;
 	double CloudStormSeenAt = -1e9;
+	int32 CloudWarmFrames = 10;   // frames the storm variant draws at the start (its shaders made before a front arrives)
 	void UpdateCloudVariant(bool bStormSky, double Now);
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> SkyDome;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SkyMaterial;
