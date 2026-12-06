@@ -98,11 +98,12 @@ off += float3(sin(T * 9.0 + VCg * 40.0), cos(T * 7.3 + VCg * 31.0), sin(T * 8.1 
 # and as a colour change it reads at any distance. TREE_FLIP runs in the trees' vertex code after GUST and TREE_SWAY (needs
 # pwG, pwGate, speed, s, PlantOn) and writes the Custom node's Flip output (0..1, carried to the pixels by a vertex
 # interpolator); FLIP_TONE turns the leaf colour c toward the pale, grey-green underside by it.
-FLIP_FROM = 7.0      # m/s (14 kn): leaves start to show their undersides in the strong gusts
-FLIP_FULL = 14.0     # m/s (27 kn): every passing gust turns the crowns
-FLIP_MAX = 0.55      # share of the way to the underside colour at the height of a gust
+FLIP_FROM = 5.0      # m/s (10 kn): leaves start to show their undersides in the strong gusts
+FLIP_FULL = 11.0     # m/s (22 kn): every passing gust turns the crowns (cottonwoods and willows go pale from about 20 kn)
+FLIP_MAX = 0.7       # share of the way to the underside colour at the height of a gust
+# PlantWind (PlantOn) above 1.5 is -SailingDebugFlip: every crown shows full flip, to check the look at a distance.
 TREE_FLIP = """
-Flip = PlantOn * pwGate * smoothstep(0.5, 0.9, pwG) * saturate((speed - {F0}) / ({F1} - {F0})) * lerp(0.4, 1.0, saturate(s));
+Flip = PlantOn > 1.5 ? 1.0 : PlantOn * pwGate * smoothstep(0.5, 0.9, pwG) * saturate((speed - {F0}) / ({F1} - {F0})) * lerp(0.4, 1.0, saturate(s));
 """.replace("{F0}", "%.1f" % FLIP_FROM).replace("{F1}", "%.1f" % FLIP_FULL)
 FLIP_TONE = """
 float flipLum = dot(c, float3(0.3, 0.59, 0.11));

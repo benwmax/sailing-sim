@@ -84,8 +84,11 @@ void ASailingEnvironment::UpdateWetWorld(float SimDt, double WindMs)
 	}
 	UKismetMaterialLibrary::SetVectorParameterValue(this, WorldCollection, TEXT("Wetness"), Wet);
 	// -SailingStillPlants: reeds, grass and trees hold still (the plants keep their still materials too: ShorePlants.cpp).
+	// -SailingDebugFlip: 2, which the trees read as "every crown fully flipped" (wet_world.TREE_FLIP; their sway stays 1x, the
+	// reeds and grass bend twice as far): to judge the gusts' pale leaf undersides at a distance.
 	static SailingArgs::FCachedFlag StillArg(TEXT("SailingStillPlants"));
-	UKismetMaterialLibrary::SetScalarParameterValue(this, WorldCollection, TEXT("PlantWind"), StillArg.Get() ? 0.f : 1.f);
+	static SailingArgs::FCachedFlag FlipArg(TEXT("SailingDebugFlip"));
+	UKismetMaterialLibrary::SetScalarParameterValue(this, WorldCollection, TEXT("PlantWind"), StillArg.Get() ? 0.f : FlipArg.Get() ? 2.f : 1.f);
 	// The gust waves' run (summed, never speed x time in the shader: see FGustTravel).
 	GustRun.Step(SimDt, WindMs);
 	UKismetMaterialLibrary::SetScalarParameterValue(this, WorldCollection, TEXT("GustTravel"), float(GustRun.M));

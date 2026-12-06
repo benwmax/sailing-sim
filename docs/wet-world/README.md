@@ -12,7 +12,7 @@ and improvement plan".
   length and the tip drops as it leans.
 - **Trees thrash.** Below a fresh breeze the trees sway exactly as before. Above that the gust waves rock each tree as
   they pass, and from about 21 knots the crowns whip about (more at the limb tips, across the wind too) and the leaves
-  flutter harder. A gale on the shore now looks violent. From about 14 knots the strongest part of each gust wave flips
+  flutter harder. A gale on the shore now looks violent. From about 10 knots the strongest part of each gust wave flips
   the leaves: the crowns it crosses go paler and greyer for a moment (`TREE_FLIP`, worked out per vertex and carried to
   the leaf cards and the far opaque crowns, `FLIP_TONE`), so a gust is seen running along a tree line even where the
   motion is under a pixel. The crowns already sit bent downwind in a gale (`TREE_SWAY`'s lean, up to 1.1 m) and thrash
@@ -58,6 +58,7 @@ material rebuild looks exactly as before.
 - `-SailingWet=<0..1>`: holds the land at that wetness (film, soaked and puddles alike), for stills of the wet look in fair
   weather.
 - `-SailingNoBlownLeaves`; `-SailingDebugLeaves` draws the leaves four times their size and logs the count every 2 s.
+- `-SailingDebugFlip`: every tree crown fully flipped (pale undersides), to judge the look at a distance.
 - `-SailingPlantWindRange=<m>`: how far the shore plants move (0 keeps them still), instead of the tier's range.
 - `-SailingLeafBudget=<n>`: the most blown leaves at once, instead of the tier's count.
 - `-SailingPuddles=0|1`: puddles on the ground and docks (Ultra only by default for the storm budget; the film and the
@@ -87,7 +88,8 @@ material rebuild looks exactly as before.
 
 Mac:
 1. `scripts/make-content.sh` (or `MATERIALS_ONLY=build_shore_plants,build_trees_materials,build_world_surface,build_terrain,build_far_weed`
-   with `make_materials.py`), then `scripts/import_ground.py` with `GROUND_MATERIAL_ONLY=1`, then the asset commit
+   with `make_materials.py`), then `scripts/import_ground.py` with `GROUND_MATERIAL_ONLY=1` (give the editor its absolute path:
+   a relative `-script=` resolves against `Engine/Binaries/Mac`), then the asset commit
    (cloud can't push LFS). Check the log for `Shore plants: M_ShoreFoliageWind and N MI_ShoreWind_* twins` (N > 0).
    Python names not tried offline: `unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL/WORLD` and the
    `transform_source_type`/`transform_type` properties of `MaterialExpressionTransformPosition` (the plants' pivot).
@@ -119,14 +121,18 @@ PC: MSVC build and the three tests.
   (`BindTreeWind`'s pattern).
 - Trees in a gale: from about 21 kn a faster, smaller whip at its own fixed frequencies fades in over the slower sway
   (`TREE_SWAY`'s `whip`, amplitude from the wind). The gusts' pale leaf undersides are `TREE_FLIP`
-  (from 14 kn, full by 27 kn, at most 0.55 of the way to the underside colour, about 1.5 times the crown's brightness).
+  (from 10 kn, full by 22 kn, at most 0.7 of the way to the underside colour, about 1.65 times the crown's brightness;
+  raised after the Dec 6 eye check, where 14-27 kn could not be seen at 150 m). `-SailingDebugFlip` shows every crown fully
+  flipped (it sets `PlantWind` to 2, which the trees read as a flag; the reeds and grass bend twice as far in it).
 
 ## Eye check, Dec 6 (Mac, 6216513)
 
 - Rain gloss shows: the club beach goes from grey 78 dry to 73 at half wet and 68 soaked; puddles mirror the sky. Soaked
   grass read as a flat silver sheet, because the film's 0.30 roughness reached the lawn too. Now only bare ground takes the
   film's gloss and grass keeps its own wet roughness (0.55 to 0.6; `check_wet_world.py` holds it).
-- Blown leaves: none seen at 60, so Medium and High have none; Ultra keeps 250 (check them with `-SailingDebugLeaves`).
+- Blown leaves: none seen at 60, so Medium and High have none; Ultra keeps 250 (check them with `-SailingDebugLeaves`). They fly
+  only above 12.5 m/s at the camera, so near a sheltered shore they rarely do; if a gale view on Ultra shows none, Ultra goes
+  to 0 too.
 - Puddles cost 0.06 ms on High's storm view: the first High extra to come back if the storm budget has room after foam.
 - Trees moved about as on main (crown sway 2.19 against 1.93 at 35 kn), so a gust front did not show on a tree line: the
   leaf flip above was added for it. Judge it from 150 m and 400 m off a tree line at 35 kn, main against head.

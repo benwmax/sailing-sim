@@ -6516,7 +6516,7 @@ float pwU = speed;
 float pwT = T;
 float pwTravel = Travel;
 """ + W.GUST + W.TREE_SWAY + W.TREE_FLIP + """
-return off * 100.0 * PlantOn;
+return off * 100.0 * saturate(PlantOn);
 """
 
 
