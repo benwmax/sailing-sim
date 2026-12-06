@@ -23,12 +23,15 @@ about 0.02 EV a frame. Under a storm the band is only about 0.36 EV wide anyway.
 
 ## The fix
 
-The flash light is scaled by how dark the scene is (`SailingLightning::FlashLightScale`, from
-`ASailingEnvironment::SceneAmbient`):
+The flash light is scaled with the night (`SailingLightning::FlashLightScale`, from
+`ASailingEnvironment::NightAmount`, the sun's elevation):
 
-- It is unchanged from a storm's daylight up (`RainRefAmbient`, 0.12).
-- At night it is down to `NightFlashLightScale` (0.75).
-- At dusk it is in between.
+- It is unchanged by day, storm or not.
+- At full night it is down to `NightFlashLightScale` (0.75), the value set and the value lit.
+- Through twilight it is in between.
+
+(The first cut of this head scaled by the scene's ambient share, which a night storm never takes below about 0.04, so
+"0.75" lit at about 0.82; QA round 2.)
 
 The change takes effect on the frame it is set and does not depend on eye adaptation. These are unchanged:
 
@@ -38,7 +41,8 @@ The change takes effect on the frame it is set and does not depend on eye adapta
 - Reduce lightning flashes
 - the classic look (`-SailingClassicLightning`)
 
-`-SailingNightFlash=<scale>` overrides the night scale for stills. `-SailingNightFlash=1` is the old light.
+`-SailingNightFlash=<scale>` overrides the night scale for stills. `-SailingNightFlash=1` is the old light; held-flash
+night stills (`-SailingFlashHold`) are now dimmer too, so add `-SailingNightFlash=1` to compare with the old 0.8%.
 
 ## Check
 
@@ -46,6 +50,7 @@ The Mac reruns the same night strike with `-SailingNightFlash` at 1 (old), 0.9, 
 strike to 1 s after, it records the share of clipped pixels and the mean luma.
 
 - Keep the largest scale whose first frame clips no more than about 1%.
+- Also run the bolt alone (`-SailingFlashParts=4`) on the same strike: its point light is unscaled, and it should clip 0%.
 - If that scale is under 0.6, the night flash becomes visibly dimmer. That is a look call for Bean.
 
 `SailingSim.Visual.LightningComfort` holds the rule.

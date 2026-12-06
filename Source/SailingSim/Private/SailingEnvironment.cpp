@@ -1711,7 +1711,7 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 		// Feedback #24: 22 (was 14): a near strike lights the water and the sails past the gloom's own light for a moment.
 		// Night flash (LightningComfort.h): the light is scaled down toward night, where the open exposure let a near
 		// strike's first frame clip the sails and hull white.
-		const float NightScale = bClassic ? 1.f : SailingLightning::FlashLightScale(SceneAmbient, FlashArgs().NightScale);
+		const float NightScale = bClassic ? 1.f : SailingLightning::FlashLightScale(NightAmount, FlashArgs().NightScale);
 		FlashLight->SetIntensity((FlashArgs().Parts & 1) ? (ClassicStormGradeFlash() ? 14.f : 22.f) * Flash * Flicker * NightScale : 0.f);
 		if (bClassic) Flash = FMath::Max(0.f, Flash - DeltaSeconds * SailingLightning::FadePerSecond);
 	}

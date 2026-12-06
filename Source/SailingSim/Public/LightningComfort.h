@@ -110,16 +110,15 @@ namespace SailingLightning
 	/** Night flash (docs/lightning-comfort/night-flash.md, Dec 6): at night (Hour 22, storm, chase camera) a near strike's
 	 *  first frame clipped 8.7% of the pixels, the sails and hull white; the next frame (the flash about 6% down) clipped
 	 *  none, so the clip is a cliff just past the peak. The exposure can't close in time (eye adaptation moves about 1 EV
-	 *  a second), so the flash light itself is scaled down as the scene's light goes from a storm's daylight
-	 *  (RainRefAmbient: unchanged) to night (this scale). The cloud glow and bolt are unchanged.
+	 *  a second), so the flash light itself is scaled down with the night (ASailingEnvironment::NightAmount, from the
+	 *  sun's elevation): unchanged by day, this scale at full night. The cloud glow and bolt are unchanged.
 	 *  -SailingNightFlash=<scale> overrides it, for the Mac's sweep. */
 	inline constexpr float NightFlashLightScale = 0.75f;
 
-	/** The flash light's scale for the scene's ambient share (ASailingEnvironment::SceneAmbient). */
-	inline float FlashLightScale(float SceneAmbient, float NightScale = NightFlashLightScale)
+	/** The flash light's scale for the night amount (0 day .. 1 night). */
+	inline float FlashLightScale(float NightAmount, float NightScale = NightFlashLightScale)
 	{
-		const float Day = FMath::Clamp(SceneAmbient / RainRefAmbient, 0.f, 1.f);
-		return FMath::Lerp(FMath::Clamp(NightScale, 0.f, 1.f), 1.f, Day);
+		return FMath::Lerp(1.f, FMath::Clamp(NightScale, 0.f, 1.f), FMath::Clamp(NightAmount, 0.f, 1.f));
 	}
 
 }
