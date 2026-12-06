@@ -105,6 +105,35 @@ namespace SailingRain
 
 	inline constexpr int32 MaxLayers = 4;
 
+	/**
+	 * The lean the layers are sized for (deg from upright): a drop falling at 7 m/s through 35 kn leans about 69 deg, 45 kn 73.
+	 * A leaned cylinder centred on the camera meets a level sight line along the wind at R x tan(lean) along its axis: past
+	 * its half height (less EdgeFade's faded ends) the line leaves through the end and sees no rain (the storm research
+	 * thread's read, Dec 6). So v2 draws each layer tall enough for this lean (DrawnLayer); its streaks keep their size and
+	 * fall speed in metres, so only the cylinder and its streak count along the height change, and seen level the frame's
+	 * cover is unchanged.
+	 */
+	inline constexpr float SizedLeanDeg = 72.f;
+	/** M_Rain's EdgeFade fades 12% at each end (RAIN_CODE): the share of the height that draws at full strength. */
+	inline constexpr float EdgeFadeKeep = 0.76f;
+
+	/** The height a layer needs (m) for a level sight line at SizedLeanDeg to meet its wall before its faded end. */
+	inline float SizedHeightM(const FLayer& L)
+	{
+		const float Reach = L.RadiusM * FMath::Tan(FMath::DegreesToRadians(SizedLeanDeg)) + FMath::Abs(L.LiftM);
+		return FMath::Max(L.HeightM, 2.f * Reach / EdgeFadeKeep);
+	}
+
+	/** The layer as v2 draws it: sized for the lean, with as many streak cycles per metre (Stretch) as designed, so the
+		material's scroll (Speed) and streak length (Tail) are unchanged. */
+	inline FLayer DrawnLayer(const FLayer& L)
+	{
+		FLayer D = L;
+		D.HeightM = SizedHeightM(L);
+		D.Stretch = L.Stretch * D.HeightM / FMath::Max(L.HeightM, 1.f);
+		return D;
+	}
+
 	/** Layers per quality tier (0 Low, 1 Medium, 2 High, 3 Ultra): Low and Medium 2, High 3, Ultra 4. Measured on the
 		Mac's storm view (Dec 6): High's third layer costs nothing over two (20.66 vs 20.77 ms), and on Medium one layer
 		costs the same as two. -SailingRainLayers=<n> runs any other count. */

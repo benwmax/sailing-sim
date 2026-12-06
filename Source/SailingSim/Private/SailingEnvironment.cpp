@@ -626,8 +626,21 @@ void ASailingEnvironment::BeginPlay()
 		UMaterialInstanceDynamic* Mid = C ? C->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
 		RainMids.Add(Mid);
 		if (!C) continue;
-		const SailingRain::FLayer L = bClassicRain ? SailingRain::ClassicLayer(I) : SailingRain::LayerAt(I);
+		// v2 draws each layer tall enough for a gale's lean (RainV2.h DrawnLayer), the same streaks in metres.
+		const SailingRain::FLayer L = bClassicRain ? SailingRain::ClassicLayer(I) : SailingRain::DrawnLayer(SailingRain::LayerAt(I));
 		C->SetRelativeScale3D(FVector(L.RadiusM * 2.f, L.RadiusM * 2.f, L.HeightM));
+		// -SailingDebugRainOpaque: the engine's plain grey on the layers, culling reversed so the camera inside sees the
+		// walls: a grey wall round the camera means the mesh draws and M_Rain gives nothing; no wall, the layer isn't drawn.
+		if (!bClassicRain && FParse::Param(SailingArgs::Dev(), TEXT("SailingDebugRainOpaque")))
+		{
+			if (UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				C->SetMaterial(0, Plain);
+				C->bReverseCulling = true;
+				C->MarkRenderStateDirty();
+			}
+			continue;
+		}
 		if (!Mid || bClassicRain) continue;
 		Mid->SetScalarParameterValue(TEXT("Columns"), L.Columns);
 		Mid->SetScalarParameterValue(TEXT("Stretch"), L.Stretch);
@@ -1463,12 +1476,13 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 			Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("AddLight")), AddP);
 			const UMaterialInterface* Used = C ? C->GetMaterial(0) : nullptr;
 			const UMaterial* Base = Used ? Used->GetMaterial() : nullptr;
-			SAIL_LOG(Display, TEXT("Rain debug layer %d: registered %d visible %d hidden-in-game %d, offset from camera %s m, scale %s, bounds radius %.1f m, material %s (base %s, translucent %d, two-sided %d), Rain %.3f AddLight %.0f Lift %.2f"),
+			SAIL_LOG(Display, TEXT("Rain debug layer %d: registered %d visible %d hidden-in-game %d, offset from camera %s m, scale %s, bounds radius %.1f m, material %s (base %s, translucent %d, two-sided %d), Rain %.3f AddLight %.0f Lift %.2f, on screen %.2f s ago"),
 				I, int32(C && C->IsRegistered()), int32(C && C->IsVisible()), int32(C && C->bHiddenInGame),
 				C ? *((C->GetComponentLocation() - CameraPos) / 100.0).ToCompactString() : TEXT("-"),
 				C ? *C->GetComponentScale().ToCompactString() : TEXT("-"), C ? C->Bounds.SphereRadius / 100.f : 0.f,
 				Used ? *Used->GetName() : TEXT("none"), Base ? *Base->GetName() : TEXT("none"),
-				Used ? int32(Used->GetBlendMode() == BLEND_Translucent) : -1, Used ? int32(Used->IsTwoSided()) : -1, RainP, AddP, LiftP);
+				Used ? int32(Used->GetBlendMode() == BLEND_Translucent) : -1, Used ? int32(Used->IsTwoSided()) : -1, RainP, AddP, LiftP,
+				C ? float(GetWorld()->GetTimeSeconds() - C->GetLastRenderTimeOnScreen()) : -1.f);
 		}
 		if (bClassicRain) continue;
 		Mid->SetScalarParameterValue(TEXT("SheetOn"), bSheets ? 1.f : 0.f);

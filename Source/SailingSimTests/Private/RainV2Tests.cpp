@@ -146,6 +146,17 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Glint: under a white-out (brightest channel with the clear-day grey under 1.4)"),
 		SailingLightning::RainBaseColor.B + SunGlintGain * SunGlintTint.R < 1.4f);
 
+	// Sized for a gale's lean: a level sight line along the wind meets every drawn layer's wall at 72 deg, inside its
+	// unfaded part, and the streaks keep their size and fall speed.
+	for (int32 I = 0; I < MaxLayers; ++I)
+	{
+		const FLayer L = LayerAt(I), D = DrawnLayer(L);
+		const float Along = D.RadiusM * FMath::Tan(FMath::DegreesToRadians(SizedLeanDeg)) + FMath::Abs(D.LiftM);
+		TestTrue(FString::Printf(TEXT("Lean: layer %d meets a level sight line at %.0f deg"), I, SizedLeanDeg), Along <= 0.5f * D.HeightM * EdgeFadeKeep + 1e-3f);
+		TestEqual(FString::Printf(TEXT("Lean: layer %d streak scroll unchanged"), I), D.Speed(), L.Speed(), 1e-4f);
+		TestEqual(FString::Printf(TEXT("Lean: layer %d streak length unchanged"), I), D.Tail(), L.Tail(), 1e-4f);
+	}
+
 	// Streaks add light (RAIN_EMIT_CODE): through the translucent blend a streak of coverage c over a background b gives
 	// RainColor x Lift x c + b x (1 - Veil x c), so on a dark backdrop it is a lighter line, never a darker one.
 	{

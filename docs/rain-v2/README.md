@@ -73,8 +73,20 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
 - `-SailingDebugRainFat`: every layer drawn as 24 full-height bands a turn (a check that the layers draw at all); with
   `-SailingDebugRain` each layer also logs `Rain debug layer` lines (registered, visible, offset from the camera, scale,
   material and the parameter values read back).
+- `-SailingDebugRainOpaque`: the engine's plain grey on the v2 layers (culling reversed): a grey wall round the camera
+  means the layers draw and M_Rain gives nothing; no wall means the layer isn't drawn. The layer lines also give the time
+  since each was last on screen.
 - `-SailingRainLate`: the layers use `M_RainLate`, drawn after motion blur, to test whether the temporal AA averages thin
   moving streaks into a faint veil. Compare with `-SailingAA=0` (no AA) on the same view.
+
+## Sized for the lean (Dec 6)
+
+Each layer is a cylinder centred on the camera and leaned with the wind (about 61 deg at 25 kn, 69 at 35, 73 at 45). A
+level sight line along the wind meets the wall R x tan(lean) along the axis: past the half height, less EdgeFade's ends,
+it leaves through the end and sees no rain, so the wide layers showed only across the wind (the storm research thread's
+read). v2 now draws every layer tall enough for 72 deg (`RainV2.h SizedHeightM`, `DrawnLayer`): 4 m 38 m tall, 12 m
+113 m, 30 m 270 m, 60 m 526 m, with Stretch scaled so the streaks keep their length and fall speed in metres. Seen level
+the frame's cover is unchanged; only looking steeply up or down shows more wall.
 
 ## Streaks add light (Dec 6 eye check)
 
