@@ -53,3 +53,11 @@ shader adds one point tap per water pixel within 2 km, four more inside a lane. 
 
 Twin-screw ridges and a fast water bus's breaking ridges; lanes bending the Kelvin V for turning powerboats; foam memory
 (cloud list item 9) is its own layer.
+
+## Compiled only where drawn (Dec 6)
+
+The lanes' pixel code is in M_WaterV4's `FarWake` static-switch permutation only (two shading nodes, a switch per
+output; `WATER_V4_VARIANTS` in make_materials.py): `MI_WaterV4_FarWake`, or `MI_WaterV4_ShipsFarWake` with the ship
+wakes. `AWaterSurface::WaterV4Parent` picks it when `FarWakeOn()` (High and Ultra, `sailing.FarWake`, no
+`-SailingNoFarWake`), so the Medium water and the switched-off lanes don't carry it (Mac, Dec 6: the Medium slip view's
+water slice was 1 ms heavier with the code present and the lanes off).

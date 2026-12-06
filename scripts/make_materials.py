@@ -116,6 +116,14 @@ def linear_default():
 
 
 def connect(a, a_out, b, b_in):
+    # A tuple of targets: the same input on each (M_WaterV4's twin custom nodes); a dict of sources: the output's static
+    # switch (M_WaterV4's shade outputs, by pin name).
+    if isinstance(b, tuple):
+        for t in b:
+            connect(a, a_out, t, b_in)
+        return
+    if isinstance(a, dict):
+        a, a_out = a[a_out], ""
     if not MEL.connect_material_expressions(a, a_out, b, b_in):
         raise RuntimeError(f"connect failed: {a.get_name()}.{a_out} -> {b.get_name()}.{b_in}")
 
@@ -3711,6 +3719,22 @@ def ship_wake_terms():
 """
 
 
+
+def far_wake_block():
+    """The far wake lanes in V4_SHADE, then their hand-over to the wake grid (its own water is the lane: her near field)."""
+    return far_wake_hlsl() + """// Inside the wake grid its own water is the lane (her near field): the far lane hands over across its outer tenth.
+{
+    float fwGrid = wkInN ? saturate(min(min(wg.x, 1.0 - wg.x), min(wg.y, 1.0 - wg.y)) / 0.1) : 0.0;
+    laneSlick *= 1.0 - fwGrid; laneWhite *= 1.0 - fwGrid;
+    wakeSlick = max(wakeSlick, laneSlick);
+}"""
+
+
+# M_WaterV4's permutations (docs/ship-wake/, docs/far-wake/): code a runtime branch skips still costs the shader its
+# registers, so the ship wakes (vertex) and the far wake lanes (pixel) are compiled only where they are used. Instances
+# of M_WaterV4 by static switches; AWaterSurface::WaterV4Parent picks one (keep the names in step).
+WATER_V4_VARIANTS = {"MI_WaterV4_Ships": (True, False), "MI_WaterV4_FarWake": (False, True), "MI_WaterV4_ShipsFarWake": (True, True)}
+
 V4_WPO = """
 // The vertex: the long waves (their height and choppy displacement; and their slopes and fold, which the pixels get
 // interpolated: at 3.6 m and longer the mesh carries them, each train fading before the mesh spacing would alias it).
@@ -4005,12 +4029,7 @@ float wakeSlick = 0.0;
     J *= wakeFold;
     wakeFoam = c.g;
 }
-""" + far_wake_hlsl() + """// Inside the wake grid its own water is the lane (her near field): the far lane hands over across its outer tenth.
-{
-    float fwGrid = wkInN ? saturate(min(min(wg.x, 1.0 - wg.x), min(wg.y, 1.0 - wg.y)) / 0.1) : 0.0;
-    laneSlick *= 1.0 - fwGrid; laneWhite *= 1.0 - fwGrid;
-    wakeSlick = max(wakeSlick, laneSlick);
-}
+FAR_WAKE_BLOCK
 float om = 0.0;
 [branch] if (OceanP.z > 0.0)
 {
@@ -4837,15 +4856,28 @@ def build_water_v4():
     rain = scalar(mat, "Rain", 0.0, -1800, 1000)
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
     shade_common = ["P", "Cam", "T", "Fade", "OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect", "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "DetailE", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
-    shade = custom(mat, V4_SHADE.replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
+    def shade_node(block, y):
+        return custom(mat, V4_SHADE.replace("FAR_WAKE_BLOCK", block).replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
                    .replace("STORM_FOAM_HOLES", os.environ.get("STORM_FOAM_HOLES", "0.3")).replace("STORM_FOAM_BUMP", os.environ.get("STORM_FOAM_BUMP", "1.0"))
                    .replace("STORM_CAP_VARY", os.environ.get("STORM_CAP_VARY", "0.8")).replace("STORM_CAP_RAG", os.environ.get("STORM_CAP_RAG", "0.06"))
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
                    .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
                                                   "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect"],
-                   unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 400,
-                   extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1)])
+                   unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, y,
+                   extra_outputs=[(o, F1) for o in SHADE_EXTRA])
+    # docs/far-wake/: the lanes' pixel code only in the FarWake permutation (High and Ultra; WATER_V4_VARIANTS), so the
+    # Medium water and -SailingNoFarWake don't carry it. Two shading nodes, a static switch per output.
+    SHADE_EXTRA = ("Foam", "Rough", "Dark", "Spec", "OceanShare", "FoamTone", "BodyT")
+    shade_far = shade_node(far_wake_block(), 400)
+    shade_plain = shade_node("float laneSlick = 0.0, laneWhite = 0.0;", 1000)
+    shade = (shade_far, shade_plain)   # connect() feeds every input to both
+    shade_out = {}
+    for k, pin in enumerate(("",) + SHADE_EXTRA):
+        sw = node(mat, unreal.MaterialExpressionStaticSwitchParameter, -450, 400 + 60 * k, parameter_name="FarWake", default_value=False)
+        connect(shade_far, pin, sw, "True")
+        connect(shade_plain, pin, sw, "False")
+        shade_out[pin] = sw
     for n in ("HullClipA", "HullClipB", "HullClipC", "HullClipD"):
         connect(hull_nodes[n], "RGBA", shade, n)
     connect(hull_map, "", shade, "HullClipMap")
@@ -4878,14 +4910,14 @@ def build_water_v4():
             connect(w, "RGBA", c, f"W{i}")
         for i, a in enumerate(amps[:NUM_LONG // 4]):
             connect(a, "RGBA", c, f"A{i}")
-    for c in wpos + (shade,):
+    for c in wpos + shade:
         connect(pos, "", c, "P")
         connect(cam, "", c, "Cam")
         connect(time, "", c, "T")
         connect(fade, "", c, "Fade")
     connect(interp, "", shade, "LongN")
     connect(interp_h, "", shade, "LongH")
-    for c in wpos + (shade,):
+    for c in wpos + shade:
         for n in ("OceanA", "OceanB", "OceanMask", "DetailA", "WakeGrid", "ShoreMap", "DetailD", "WakeGridPrev"):
             connect(tx[n], "", c, n)
         connect(wake_rect_prev, "RGBA", c, "WakeGridRectPrev")
@@ -4928,11 +4960,11 @@ def build_water_v4():
     albedo = node(mat, unreal.MaterialExpressionLinearInterpolate, -400, 900)
     connect(body_albedo, "", albedo, "A")
     connect(sea_albedo, "", albedo, "B")
-    connect(shade, "OceanShare", albedo, "Alpha")
+    connect(shade_out, "OceanShare", albedo, "Alpha")
     extinction = node(mat, unreal.MaterialExpressionLinearInterpolate, -400, 1000)
     connect(body_ext, "", extinction, "A")
     connect(sea_ext, "", extinction, "B")
-    connect(shade, "OceanShare", extinction, "Alpha")
+    connect(shade_out, "OceanShare", extinction, "Alpha")
     phase = scalar(mat, "WaterPhaseG", 0.3, -400, 1100)
     # docs/sun-glow/ (GTA 6 water research idea 1): low sun shining through the thin tops of the waves, seen looking toward
     # it. A Henyey-Greenstein forward lobe of the sun's illuminance, coloured by the body's own single scattering and a
@@ -4945,23 +4977,23 @@ def build_water_v4():
     glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
     for name, n in glow_in.items():
         connect(n, "RGBA" if name == "SunGlow" else "", glow, name)
-    connect(shade, "", glow, "N")
-    connect(shade, "Foam", glow, "Foam")
-    connect(shade, "BodyT", glow, "BodyT")
+    connect(shade_out, "", glow, "N")
+    connect(shade_out, "Foam", glow, "Foam")
+    connect(shade_out, "BodyT", glow, "BodyT")
     foam_col = node(mat, unreal.MaterialExpressionConstant3Vector, -400, 1200, constant=unreal.LinearColor(0.85, 0.88, 0.9, 1))
     foam_rough = node(mat, unreal.MaterialExpressionConstant, -400, 1300, r=0.7)
     rough_mix = node(mat, unreal.MaterialExpressionLinearInterpolate, -200, 1300)
-    connect(shade, "Rough", rough_mix, "A")
+    connect(shade_out, "Rough", rough_mix, "A")
     connect(foam_rough, "", rough_mix, "B")
-    connect(shade, "Foam", rough_mix, "Alpha")
+    connect(shade_out, "Foam", rough_mix, "Alpha")
     to_tangent = node(mat, unreal.MaterialExpressionTransform, -300, 500)
     to_tangent.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD)
     to_tangent.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_TANGENT)
-    connect(shade, "", to_tangent, "")
+    connect(shade_out, "", to_tangent, "")
     # Ruffled water (a puff, the gust front) reflects less of the sky: scale the scattering a little darker there.
     dark_k = node(mat, unreal.MaterialExpressionMultiply, -200, 950)
     dk = node(mat, unreal.MaterialExpressionConstant, -400, 1450, r=-0.35)
-    connect(shade, "Dark", dark_k, "A")
+    connect(shade_out, "Dark", dark_k, "A")
     connect(dk, "", dark_k, "B")
     dark_scale = node(mat, unreal.MaterialExpressionAdd, -100, 950)
     one = node(mat, unreal.MaterialExpressionConstant, -400, 1500, r=1.0)
@@ -4974,7 +5006,7 @@ def build_water_v4():
     # BodyTransmission 0 (AWaterSurface: -SailingNoBodyTransmission) draws the body as before, for comparing.
     body_t = node(mat, unreal.MaterialExpressionLinearInterpolate, 0, 1000)
     connect(node(mat, unreal.MaterialExpressionConstant, -100, 1000, r=1.0), "", body_t, "A")
-    connect(shade, "BodyT", body_t, "B")
+    connect(shade_out, "BodyT", body_t, "B")
     connect(scalar(mat, "BodyTransmission", 1.0, -100, 1050), "", body_t, "Alpha")
     albedo_dark = node(mat, unreal.MaterialExpressionMultiply, 100, 900)
     connect(albedo_dark0, "", albedo_dark, "A")
@@ -4982,12 +5014,12 @@ def build_water_v4():
     slw = node(mat, unreal.MaterialExpressionSubstrateSingleLayerWaterBSDF, 200, 600)
     foam_tinted = node(mat, unreal.MaterialExpressionMultiply, -100, 1200)  # W4: FoamTone (active crest 1, residue 0.5)
     connect(foam_col, "", foam_tinted, "A")
-    connect(shade, "FoamTone", foam_tinted, "B")
+    connect(shade_out, "FoamTone", foam_tinted, "B")
     connect(foam_tinted, "", slw, "BaseColor")
     connect(rough_mix, "", slw, "Roughness")
-    connect(shade, "Spec", slw, "Specular")
+    connect(shade_out, "Spec", slw, "Specular")
     connect(to_tangent, "", slw, "Normal")
-    connect(shade, "Foam", slw, "TopMaterialOpacity")
+    connect(shade_out, "Foam", slw, "TopMaterialOpacity")
     connect(albedo_dark, "", slw, "WaterAlbedo")
     connect(extinction, "", slw, "WaterExtinction")
     connect(phase, "", slw, "WaterPhaseG")
@@ -5000,14 +5032,16 @@ def build_water_v4():
     MEL.connect_material_property(with_curvature(mat, wpo, 200, 1300), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
-    # docs/ship-wake/: the ShipWakes permutation (the wakes' vertex code compiled in), for waters with power vessels.
-    path = f"{FOLDER}/MI_WaterV4_Ships"
-    mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else \
-        ASSETS.create_asset("MI_WaterV4_Ships", FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-    MEL.set_material_instance_parent(mi, mat)
-    MEL.set_material_instance_static_switch_parameter_value(mi, "ShipWakes", True)
-    MEL.update_material_instance(mi)
-    unreal.EditorAssetLibrary.save_loaded_asset(mi)
+    # The permutations (WATER_V4_VARIANTS): the ship wakes' vertex code, the far wake lanes' pixel code, or both.
+    for name, (ships, far) in WATER_V4_VARIANTS.items():
+        path = f"{FOLDER}/{name}"
+        mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else \
+            ASSETS.create_asset(name, FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, mat)
+        MEL.set_material_instance_static_switch_parameter_value(mi, "ShipWakes", ships)
+        MEL.set_material_instance_static_switch_parameter_value(mi, "FarWake", far)
+        MEL.update_material_instance(mi)
+        unreal.EditorAssetLibrary.save_loaded_asset(mi)
 
 
 # ---------------------------------------------------------------- sky, Visual V5
