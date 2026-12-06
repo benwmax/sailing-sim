@@ -270,7 +270,14 @@ bool FSailingBluebonnetStartsTest::RunTest(const FString&)
 			const FString Reason = SailCatalog::DepthLockReason(WorldIndex, S, Blue);
 			AddInfo(FString::Printf(TEXT("Bluebonnet at %s (%.1f m): %s"), *W.Spots[S].Name, W.Spots[S].DepthM, Reason.IsEmpty() ? TEXT("fits") : *Reason));
 			if (Reason.IsEmpty()) ++Fits;
-			else TestTrue(FString::Printf(TEXT("... names a deep spot at %s"), *W.Spots[S].Name), Reason.Contains(WorldIndex == 1 ? TEXT("Bolivar Roads") : TEXT("near the dam")));
+			else
+			{
+				TestTrue(FString::Printf(TEXT("... names a deep spot at %s"), *W.Spots[S].Name), Reason.Contains(WorldIndex == 1 ? TEXT("Bolivar Roads") : TEXT("near the dam")));
+				// Bean Dec 5 2026: says why (the water too shallow, with the depths), never "locked".
+				TestTrue(FString::Printf(TEXT("... says the water is too shallow at %s"), *W.Spots[S].Name), Reason.Contains(TEXT("too shallow")) && Reason.Contains(TEXT("draws")));
+				TestFalse(TEXT("... without the word locked"), Reason.Contains(TEXT("lock")));
+				TestEqual(TEXT("... and her card says so"), SailCatalog::DepthLockLabel(WorldIndex, S, Blue), FString(TEXT("Too shallow here")));
+			}
 		}
 		// (Galveston: Bolivar Roads, and the ship channel's spot for the frigate, docs/frigate-physics/.)
 		TestEqual(FString::Printf(TEXT("%s: Bluebonnet's spots"), *W.Name), Fits, WorldIndex == 1 ? 2 : 4);

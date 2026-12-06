@@ -36,7 +36,8 @@ checks for `SM_Bluebonnet_Hull` first).
   `LaunchSpotFits` wants a fifth of the boat's draft under her keel: her 4.52 m needs 5.4 m. Every club boat fits every
   spot (the shallowest is 2.0 m, the deepest club keel 1.6 m); she fits Bolivar Roads (6.0 m) at Galveston and four of
   the lake's five spots (8.2 to 13.1 m; not the north lake's 2.2 m), and every Gulf passage spot. The Boat screen
-  locks her card at a spot too shallow and names the deepest spot she can start from (`SailCatalog::DepthLockReason`);
+  marks her card "Too shallow here" at a spot too shallow (never "Locked", Bean Dec 5 2026) and her slip gives the spot's
+  depth, the depth she needs and the deepest spot she can start from (`SailCatalog::DepthLockLabel`, `DepthLockReason`);
   if she arrives there anyway (an old save, a lesson), `ASailingGameMode::GetLaunchSpot` starts her at the world's
   deepest spot. The maxi's 6 m keel follows the same rule: the prologue starts her in the Gulf (11 to 18 m), the lake's
   four deep spots fit her, and at Galveston, where nothing does, she now starts at Bolivar Roads instead of a marina.

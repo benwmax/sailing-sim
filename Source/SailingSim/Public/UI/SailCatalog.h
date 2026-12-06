@@ -96,6 +96,8 @@ namespace SailCatalog
 	/** docs/jclass-14/: why a boat can't start from a world's launch spot (too shallow for her keel, LaunchSpotFits), naming the
 	 *  spots she can start from; empty when she can. */
 	SAILINGSIM_API FString DepthLockReason(int32 WorldIndex, int32 Spot, int32 BoatType);
+	/** The Boat screen card's short line for the same case ("Too shallow here", "No room here"); empty when she can start. */
+	SAILINGSIM_API FString DepthLockLabel(int32 WorldIndex, int32 Spot, int32 BoatType);
 	/** The HUD minimap for a settings world (0 lake, 1 Galveston Bay, 2 the Gulf passage): its texture and grid extent. */
 	struct FMiniMap
 	{
