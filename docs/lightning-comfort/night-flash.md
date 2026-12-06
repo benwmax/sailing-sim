@@ -27,7 +27,7 @@ The flash light is scaled with the night (`SailingLightning::FlashLightScale`, f
 `ASailingEnvironment::NightAmount`, the sun's elevation):
 
 - It is unchanged by day, storm or not.
-- At full night it is down to `NightFlashLightScale` (0.75), the value set and the value lit.
+- At full night it is down to `NightFlashLightScale` (0.5), the value set and the value lit.
 - Through twilight it is in between.
 
 (The first cut of this head scaled by the scene's ambient share, which a night storm never takes below about 0.04, so
@@ -43,6 +43,21 @@ The change takes effect on the frame it is set and does not depend on eye adapta
 
 `-SailingNightFlash=<scale>` overrides the night scale for stills. `-SailingNightFlash=1` is the old light; held-flash
 night stills (`-SailingFlashHold`) are now dimmer too, so add `-SailingNightFlash=1` to compare with the old 0.8%.
+
+## Mac sweep (Dec 6, 62e14a4, same strike, 10 fps)
+
+| Night scale | First frame clipped | +0.1 s | Mean luma, first frame |
+|---|---|---|---|
+| 1 (old) | 8.63% | 1.87% | 140.4 |
+| 0.9 | 7.54% | 0.88% | 140.5 |
+| 0.75 | 5.08% | 0.22% | 139.5 |
+| 0.6 | 2.30% | 0.06% | 139.3 |
+| 0.5 | 0.72% | 0.03% | 138.8 |
+| 0.4 | 0.04% | 0.01% | 138.1 |
+
+The bolt alone clips 0%. By eye the four stills (1, 0.6, 0.5, 0.4) look nearly the same, a big white burst with sky and
+water unchanged. Only the sails change: flat white at 1, cloth shading and a readable sail number at 0.5. 0.5 is the
+largest scale under 1%, so it is the default.
 
 ## Check
 

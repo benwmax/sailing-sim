@@ -111,9 +111,11 @@ namespace SailingLightning
 	 *  first frame clipped 8.7% of the pixels, the sails and hull white; the next frame (the flash about 6% down) clipped
 	 *  none, so the clip is a cliff just past the peak. The exposure can't close in time (eye adaptation moves about 1 EV
 	 *  a second), so the flash light itself is scaled down with the night (ASailingEnvironment::NightAmount, from the
-	 *  sun's elevation): unchanged by day, this scale at full night. The cloud glow and bolt are unchanged.
+	 *  sun's elevation): unchanged by day, this scale at full night. The cloud glow and bolt are unchanged. The Mac's
+	 *  sweep (same strike, first frame clipped): 1 8.6%, 0.75 5.1%, 0.6 2.3%, 0.5 0.7%, 0.4 0.04%; the frame's mean luma
+	 *  hardly moves (140 -> 139), only the sails and hull keep their shading.
 	 *  -SailingNightFlash=<scale> overrides it, for the Mac's sweep. */
-	inline constexpr float NightFlashLightScale = 0.75f;
+	inline constexpr float NightFlashLightScale = 0.5f;
 
 	/** The flash light's scale for the night amount (0 day .. 1 night). */
 	inline float FlashLightScale(float NightAmount, float NightScale = NightFlashLightScale)
