@@ -373,7 +373,7 @@ bool FSailingShowroomNameFitTest::RunTest(const FString&)
 		NameFont.Size = 80;
 		TArray<FString> Names;
 		for (const SailCatalog::FBoat& B : SailCatalog::Boats()) Names.Add(B.Name);
-		const FSlateFontInfo F = SailUI::FitFontAll(NameFont, Names, 396.f, 2, 40.f);
+		const FSlateFontInfo F = SailUI::FitFontAll(NameFont, Names, 396.f, 2, 24.f);   // (the Boat screen's floor)
 		AddInfo(FString::Printf(TEXT("Fleet name size %.0f"), F.Size));
 		for (const SailCatalog::FBoat& B : SailCatalog::Boats())
 		{
@@ -382,7 +382,8 @@ bool FSailingShowroomNameFitTest::RunTest(const FString&)
 			float Widest = 0.f;
 			for (const FString& W : Words)
 				for (const float Scale : { 0.75f, 1.f, 1.3f }) Widest = FMath::Max(Widest, float(Measure->Measure(W, F, Scale).X) / Scale);
-			TestTrue(FString::Printf(TEXT("%s at %.0f: widest word %.0f of 396"), *B.Name, F.Size, Widest), Widest <= 396.f || F.Size <= 40.f);
+			TestTrue(FString::Printf(TEXT("%s at %.0f: widest word %.0f of 396"), *B.Name, F.Size, Widest), Widest <= 396.f);   // (no exception at the floor: the 40 pt floor hid the clipped frigate)
+			TestTrue(FString::Printf(TEXT("%s: the fleet size is above the floor (%.0f)"), *B.Name, F.Size), F.Size > 24.f);
 			// The title is drawn from WrapAtSpaces' lines: at most two.
 			TArray<FString> TitleLines;
 			SailUI::WrapAtSpaces(B.Name, F, 396.f).ParseIntoArrayLines(TitleLines);

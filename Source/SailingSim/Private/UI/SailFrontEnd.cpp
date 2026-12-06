@@ -1327,15 +1327,15 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBoat()
 	// (Bean Dec 5 2026: the same size for every boat). Slate wraps only at spaces, so a long word ("Commonwealth",
 	// "Keelboat") at 80 ran past the 400 px column and was cut off. (4 px of the width: the shadow.)
 	constexpr float NameWidth = 400.f;
-	const FSlateFontInfo FleetNameFont = SailUI::FitFontAll(NameFont, StripNames, NameWidth - 4.f, 2, 40.f);
+	const FSlateFontInfo FleetNameFont = SailUI::FitFontAll(NameFont, StripNames, NameWidth - 4.f, 2, 24.f);
 	TSharedRef<SWidget> Left = SNew(SBox).WidthOverride(NameWidth)
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 12.f)
 		[
-			// (Broken into lines here and shrunk to the column if it still runs over: on the Mac at 1440 wide "Commonwealth"
-			// drew a letter wider than any measure of it, and the column cut the h off, Dec 6 2026. The scale box only acts
-			// when the fitted size is wrong, so every name normally keeps the one size.)
+			// (Broken into lines here, and shrunk to the column if it still runs over: the fit's old 40 pt floor was wider than
+			// "Commonwealth" in Besley Bold, and the column cut its h off, Dec 6 2026. The floor is 24 now; the scale box is a
+			// backstop that acts only when the fitted size is wrong, so every name normally keeps the one size.)
 			SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)
 			[
 				SNew(STextBlock).Font(FleetNameFont).ColorAndOpacity(Fg).LineHeightPercentage(0.85f)
