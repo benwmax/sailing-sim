@@ -599,7 +599,6 @@ void ASailingEnvironment::Tick(float DeltaSeconds)
 	const FWeatherState& W = GM->GetWeatherState();
 	// Held for photo mode: lightning and the rain curtains' fall stop with the world clock.
 	const float SimDt = GM->IsWorldHeld() ? 0.f : DeltaSeconds;
-	bExposureBand = false;   // UpdateSun sets it when it meters the exposure this frame
 	UpdateSun(GM->GetDrawnHour());   // photo mode's time of day draws another hour, the clock untouched
 	UpdateClouds(DeltaSeconds);
 	UpdateCloudLayers(CamPos);
@@ -647,7 +646,6 @@ void ASailingEnvironment::Tick(float DeltaSeconds)
 	}
 	UpdateLightning(SimDt, CamPos);
 	UpdateRainLight();
-	ApplyFlashExposure();
 }
 
 void ASailingEnvironment::UpdateRainLight()
@@ -971,10 +969,6 @@ void ASailingEnvironment::UpdateSun(double Hour)
 			PP.AutoExposureMinBrightness = float(EV) - Band * BandBright + 2.5f * IntoSun - kBelowDecksStops * Below;
 			PP.AutoExposureMaxBrightness = float(EV) + Band * BandDark + 2.5f * IntoSun;
 			PP.AutoExposureBias = USailingSettings::Get()->BrightnessBias();   // Settings > Brightness
-			ExposureMinEV = PP.AutoExposureMinBrightness;
-			ExposureMaxEV = PP.AutoExposureMaxBrightness;
-			ExposureBelow = Below;
-			bExposureBand = true;
 			// Film mode (FilmMode.h): -SailingEV=<EV100> locks the exposure outside the capture mode too (the chase rig's
 			// shots match the tripod's). The capture camera's own lock still wins in the capture mode.
 			float FixedEV = 0.f;
@@ -982,7 +976,6 @@ void ASailingEnvironment::UpdateSun(double Hour)
 			{
 				PP.AutoExposureMinBrightness = PP.AutoExposureMaxBrightness = FixedEV;
 				PP.AutoExposureBias = 0.f;
-				bExposureBand = false;
 			}
 			DumpExposureSettings(float(EV), Band, IntoSun);
 		}
@@ -1761,22 +1754,6 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 	}
 	for (FThunder& Th : Thunder) Th.Age += DeltaSeconds;
 	Thunder.RemoveAll([](const FThunder& Th) { return Th.Age > Th.Duration; });
-}
-
-void ASailingEnvironment::ApplyFlashExposure()
-{
-	// Lightning comfort (LightningComfort.h, docs/lightning-comfort/flash-exposure.md): a flash's first frame used the
-	// exposure the dark scene had opened, and the sails and hull clipped white for a frame. While a flash is up the
-	// exposure may not open past the meter's dark limit. -SailingClassicFlashExposure (or -SailingClassicLightning) keeps it open.
-	if (!bExposureBand || !PostProcess) return;
-	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicFlashExposure"));
-	if (ClassicArg.Get() || ClassicLightning()) return;
-	const float MinEV = SailingLightning::FlashExposureMin(ExposureMinEV, ExposureMaxEV, Flash, 1.f - ExposureBelow);
-	PostProcess->Settings.AutoExposureMinBrightness = MinEV;
-	if (FlashArgs().bDebug && Flash > 0.f && LightningClock - FlashStart < 0.001 + GetWorld()->GetDeltaSeconds())
-	{
-		UE_LOG(LogSailing, Log, TEXT("Lightning: flash %.2f, exposure EV %.2f..%.2f (open limit was %.2f)"), Flash, MinEV, ExposureMaxEV, ExposureMinEV);
-	}
 }
 
 void ASailingEnvironment::BuildBolt(const FVector& Ground, float CloudBaseCm)

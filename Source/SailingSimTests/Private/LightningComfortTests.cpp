@@ -151,21 +151,6 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Rain: a trace at night"), Night.G, SailingLightning::RainBaseColor.G * SailingLightning::RainAmbientFloor, 1e-5f);
 	TestTrue(TEXT("Rain: a flash adds a cool glint"), SailingLightning::RainGlow(0.f, 1.f).B > SailingLightning::RainGlow(0.f, 1.f).R);
 	TestEqual(TEXT("Reduced: the bolt has no light of its own (it can't fade)"), SailingLightning::ReducedBoltLight, 0.f);
-
-	// Night flash exposure: from a strike's first frame the exposure is at the band's dark side, not where the dark scene
-	// had opened it; it opens again as the flash fades, and a cabin (below decks) keeps its own exposure.
-	{
-		const float MinEV = -3.f, MaxEV = -1.8f;
-		TestEqual(TEXT("Exposure: no flash, the band as metered"), SailingLightning::FlashExposureMin(MinEV, MaxEV, 0.f), MinEV, 1e-5f);
-		const float Peak = SailingLightning::Level(SailingLightning::Peak(0.35f, false), 0.f, false);
-		TestEqual(TEXT("Exposure: a far strike's first frame is already closed to the dark side"), SailingLightning::FlashExposureMin(MinEV, MaxEV, Peak), MaxEV, 1e-5f);
-		const float ReducedFirst = SailingLightning::Level(SailingLightning::Peak(1.f, true), 1.f / 60.f, true);
-		TestTrue(TEXT("Exposure: reduced flashes close it as they rise"), SailingLightning::FlashExposureMin(MinEV, MaxEV, ReducedFirst) > MinEV);
-		const float Fading = SailingLightning::FlashExposureMin(MinEV, MaxEV, 0.1f);
-		TestTrue(TEXT("Exposure: opens again as the flash fades"), Fading > MinEV && Fading < MaxEV);
-		TestEqual(TEXT("Exposure: below decks keeps its own"), SailingLightning::FlashExposureMin(MinEV - 6.f, MaxEV, 1.f, 0.f), MinEV - 6.f, 1e-5f);
-		TestEqual(TEXT("Exposure: a fixed EV is left alone"), SailingLightning::FlashExposureMin(2.f, 2.f, 1.f), 2.f, 1e-5f);
-	}
 	return true;
 }
 

@@ -96,9 +96,6 @@ private:
 	void UpdateLightning(float DeltaSeconds, const FVector& CameraPos);
 	/** M_Rain's RainColor from the scene's ambient and the limited flash (LightningComfort.h RainGlow). */
 	void UpdateRainLight();
-	/** Lightning comfort: closes the exposure while a flash is up (SailingLightning::FlashExposureMin), after UpdateLightning
-	 *  so the flash's first frame already has it. */
-	void ApplyFlashExposure();
 	void BuildBolt(const FVector& Ground, float CloudBaseCm);
 	/** Visual V5 (Medium and High): paints the weather map on a worker every couple of seconds and drives M_CloudLayers. */
 	void UpdateCloudLayers(const FVector& CameraPos);
@@ -231,12 +228,6 @@ private:
 	/** The sky light's share of a clear day's (deck, storm darkness, night), set with the sky light; the rain's glow
 	 *  follows it (UpdateRainLight). */
 	float SceneAmbient = 1.f;
-	/** The exposure band UpdateSun set this frame (EV100) and the below-decks share; ApplyFlashExposure narrows it in a
-	 *  flash. bExposureBand: UpdateSun set them (physical camera, no fixed EV). */
-	float ExposureMinEV = 0.f;
-	float ExposureMaxEV = 0.f;
-	float ExposureBelow = 0.f;
-	bool bExposureBand = false;
 	float BoltTime = -1.f;
 	TArray<FThunder> Thunder;
 	struct FPendingThunder { float Delay; float Loudness; float X = 0.f; float Y = 0.f; float Distance = 0.f; };
