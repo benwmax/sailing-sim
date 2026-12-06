@@ -34,7 +34,36 @@ public:
 		 *  for a hull near upright, and turned turtle the heel reads near 0. Off (false) below 40 deg of tilt. */
 		bool bAttitude = false;
 		FVector3f AxisX = FVector3f(1.f, 0.f, 0.f), AxisY = FVector3f(0.f, 1.f, 0.f), AxisZ = FVector3f(0.f, 0.f, 1.f);
+		/** Bow wave 4 (docs/bow-wave-4/): her own solver limits (LimitsFor): the deepest draft her pressure counts (m), the
+		 *  highest or lowest the surface near her may stand (m), and the length Froude number from which her bow wave's crest
+		 *  spills white. The defaults are every hull's before (2.3 m, 0.6 m, 0.30). */
+		float MaxDepth = 2.3f;
+		float MaxHeight = 0.6f;
+		float BowFoamFroude = 0.3f;
+		/** Bow wave 4: the water between a multihull's hulls (TunnelFor), in her body frame: X from TunnelX0 to TunnelX1, Y
+		 *  from TunnelY0 to TunnelY1. Empty (TunnelY1 <= TunnelY0): none. Set on one hull of the boat. */
+		float TunnelX0 = 0.f, TunnelX1 = 0.f, TunnelY0 = 0.f, TunnelY1 = 0.f;
 	};
+
+	/** Bow wave 4 (docs/bow-wave-4/): a hull's own solver limits by her waterline length (m). Up to 30 m (every boat but the
+	 *  frigate: Bluebonnet's 2.28 m canoe was the deepest the solver was tuned on) the limits as before; from 30 to 50 m they
+	 *  grow toward a ship's: the frigate's 5.9 m draft pressed a 4 m head on the grid and sat at the 0.6 m clamp (a flat
+	 *  white sheet: docs/frigate-import/), so on her 52 m waterline she counts 3.1 m and stands up to 0.95 m. Her bluff bow
+	 *  piles water at her stem ("a bone in her teeth") from a length Froude number of 0.14 (6 kn), where a fine bow needs 0.30. */
+	struct FLimits
+	{
+		float MaxDepth = 2.3f;
+		float MaxHeight = 0.6f;
+		float BowFoamFroude = 0.3f;
+	};
+	static FLimits LimitsFor(float WaterlineLength);
+	/** Bow wave 4: the water between a multihull's hulls, in her body frame, from her hulls: between the innermost sides of
+	 *  the outermost hulls (each hull's widest half beam in from its centreline), along the length they share. False (and
+	 *  nothing set) for a monohull or hulls that overlap. */
+	static bool TunnelFor(const std::vector<Sailing::FHullShape>& Hulls, float& OutX0, float& OutX1, float& OutY0, float& OutY1);
+	/** Bow wave 4: how white the crest beside her bow spills at this length Froude number, for a hull whose crest starts to
+	 *  spill at Start (0 below it, 1 from 1.4 x Start: 0.30 to 0.42 for a fine bow, as bow wave 2's). */
+	static float BowFoamShare(float Froude, float Start) { return Froude > Start ? FMath::SmoothStep(Start, 1.4f * Start, Froude) : 0.f; }
 
 	/** Capsize water (docs/capsize-water/): a blow on the surface (a sail or mast slapping down, a hull landing, a spray drop
 	 *  falling back) or a mark on it. Down pushes the water down (m/s, at its centre, a Gaussian of Radius m): the solver
@@ -99,6 +128,11 @@ public:
 	/** Bow wave 3 (docs/bow-wave/): make the fold (Fold); off, it stays 1 and the step skips its transform (AWaterSurface sets
 	 *  it from AWaterSurface::BowWave3On before each step). */
 	bool bFold = true;
+	/** Bow wave 4 (docs/bow-wave-4/): the white water between a multihull's hulls (AWaterSurface sets it from
+	 *  AWaterSurface::BowWave4On before each step; off, a hull's tunnel is ignored). */
+	bool bTunnelFoam = true;
+	/** The tunnel share (0..1) of a map point for a hull: inside the water between her hulls, fading over her ends. For the tests. */
+	float TunnelAt(const FHull& Hull, const FVector2D& Point) const;
 
 private:
 	void StepOnce(float Dt, const TArray<FHull>& Hulls);
@@ -114,6 +148,9 @@ private:
 	TArray<float> StirMid, PrevStirMid;       // as Stir, fading to 0 toward her sides: where her bubble trail starts
 	TArray<float> NearStir;                   // per cell, this step: the fastest hull within reach of it (0..1, as Stir)
 	TArray<float> NearFroude;                 // per cell, this step: the highest length Froude number of a hull within reach
+	TArray<float> NearBowFoam;                // per cell, this step: the most a nearby hull's bow wave spills white (BowFoamShare)
+	TArray<float> NearClamp;                  // per cell, this step: the height limit (m), the largest of the hulls within reach
+	TArray<float> Tunnel;                     // per cell, this step: the water between a multihull's hulls (0..1, her speed)
 	TArray<float> Omega;                      // per mode, rad/s (deep water)
 	TArray<std::complex<float>> Spectrum;     // scratch
 	TArray<std::complex<float>> Displacement; // scratch: the horizontal displacement, X real and Y imaginary (bow wave 3)
