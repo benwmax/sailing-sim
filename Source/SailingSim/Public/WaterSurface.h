@@ -468,7 +468,7 @@ private:
 		double LastTime = -1.0;
 	};
 	TSharedPtr<FFoamGrid, ESPMode::ThreadSafe> FoamState;
-	struct FFoamFrame { TArray<float> Pixels; float X0 = 0.f, Y0 = 0.f, Size = 0.f; int32 N = 0; };
+	struct FFoamFrame { TArray<float> Pixels; float X0 = 0.f, Y0 = 0.f, Size = 0.f; int32 N = 0; float Peak = 1.f; };
 	TFuture<FFoamFrame> PendingFoam;
 	bool bFoamPending = false;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FoamGridMap;
@@ -481,6 +481,7 @@ private:
 	TSharedPtr<Sailing::FFoamMemory, ESPMode::ThreadSafe> FoamMemoryState;
 	TFuture<FFoamFrame> PendingFoamMemory;
 	bool bFoamMemoryPending = false;
+	bool bFoamMemoryEmpty = true;   // the last step left no foam (or none has run): calm water then costs nothing
 	double FoamMemoryStepAt = -1.0;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FoamMemoryMap;
 	void UpdateFoamMemory(const FDetailUploadPtr& Done);

@@ -3343,7 +3343,14 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 	{
 		FFoamFrame Frame = PendingFoamMemory.Consume();
 		bFoamMemoryPending = false;
-		if (Frame.N > 0 && WaterMaterial)
+		// An empty layer (calm water, or the foam all faded) is not uploaded and its rect's w is 0: M_WaterV4 skips the read
+		// on that per-frame value, so a calm marina pays nothing for the layer.
+		bFoamMemoryEmpty = Frame.Peak < 1e-3f;
+		if (Frame.N > 0 && WaterMaterial && bFoamMemoryEmpty)
+		{
+			WaterMaterial->SetVectorParameterValue(TEXT("FoamMemoryRect"), FLinearColor(Frame.X0, Frame.Y0, Frame.Size, 0.f));
+		}
+		else if (Frame.N > 0 && WaterMaterial)
 		{
 			if (!FoamMemoryMap || FoamMemoryMap->GetSizeX() != Frame.N)
 			{
@@ -3370,6 +3377,7 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 	{
 		if (WaterMaterial) WaterMaterial->SetVectorParameterValue(TEXT("FoamMemoryRect"), FLinearColor(0.f, 0.f, 256.f, 0.f));
 		FoamMemoryState.Reset();
+		bFoamMemoryEmpty = true;
 		return;
 	}
 	if (bFoamMemoryPending || !Done || Done->JCap.empty() || Done->N <= 0) return;
@@ -3382,6 +3390,13 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 		float Hz = float(1.0 / FFoamMemory::kStepSeconds);
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingFoamMemoryHz="), Hz); // measuring
 		StepSeconds = 1.0 / FMath::Clamp(double(Hz), 2.0, 20.0);
+	}
+	// Idle: no cap breaks anywhere (every band's threshold is the calm sentinel) and nothing is left to fade: no step, no
+	// upload (a boat's wash in calm water is the wake grid's and W4's foam grid's, not this layer's).
+	if (bFoamMemoryEmpty && CapThrSmooth[0] < -0.5f && CapThrSmooth[1] < -0.5f && CapThrSmooth[2] < -0.5f && CapThrSmooth[3] < -0.5f)
+	{
+		FoamMemoryStepAt = -1.0;
+		return;
 	}
 	const double Now = GetRenderTime();
 	const double Dt = FoamMemoryStepAt < 0.0 ? StepSeconds : Now - FoamMemoryStepAt;
@@ -3507,12 +3522,15 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 		Out.Pixels.SetNumZeroed(N * N * 4);
 		const std::vector<float>& Foam = F.Foam();
 		const std::vector<float>& Fresh = F.Fresh();
-		// RGBA: R foam, G freshness, B reserved for the far wake map (vessel water V2), A spare.
+		// RGBA: R foam, G freshness, B and A spare.
+		float Peak = 0.f;
 		for (int32 I = 0; I < N * N; ++I)
 		{
 			Out.Pixels[4 * I + 0] = Foam[I];
 			Out.Pixels[4 * I + 1] = Fresh[I];
+			Peak = FMath::Max(Peak, FMath::Max(Foam[I], Fresh[I]));
 		}
+		Out.Peak = Peak;
 		Out.X0 = float(F.OriginX());
 		Out.Y0 = float(F.OriginY());
 		Out.Size = float(N * Cell);

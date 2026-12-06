@@ -66,6 +66,13 @@ each switch.
 Offline pictures (top down, numpy mirror of the shader, wind up the page): project files
 `water/foam-memory/offline-preview-25-35-45-55kn.png` (not in git: images are LFS).
 
+## Calm water
+
+When no cap breaks anywhere (every band's solved threshold is the calm sentinel) and the layer holds no foam, the worker
+does not step and nothing is uploaded. When a step leaves the layer empty, the texture is not uploaded and
+`FoamMemoryRect.w` is 0, so M_WaterV4 skips the read on that per-frame value, not only outside the layer's square.
+A boat's wash in calm water stays the wake grid's and W4's foam grid's.
+
 ## Medium fallback
 
 Medium has the least room in the lake storm (0.79 ms spare on the Dec 5 baseline). If the Mac's Medium cost is too high,
