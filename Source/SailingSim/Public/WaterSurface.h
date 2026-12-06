@@ -56,6 +56,8 @@ public:
 	bool IsDetailedWater() const { return bV4; }
 	/** Visual V5: spray that just hit the camera's glass (1 = a fresh burst, fading over a few seconds). */
 	float GetLensSpray() const { return LensSpray; }
+	/** docs/gale-spray/: spray drops landing on the boats near the camera, a second (smoothed over about half a second). */
+	float GetDeckSprayHits() const { return DeckSprayRate; }
 
 	/** Horizontal choppiness of the drawn waves (Gerstner lambda) and the frequency below which the physics' own trains
 	 *  are drawn (above it the FFT takes over): the upper edge of FWaveField's eighth band, so the long waves are exactly
@@ -511,6 +513,7 @@ private:
 		float Seed = 0.f;
 		uint8 bCapsize = 0; // capsize water's: counted against its share of the pool, and a drop leaves a fleck of foam where it lands
 		uint8 bBowCrash = 0; // the bow crash kit's: counted against its share of the pool (kBowCrashPoolShare)
+		uint8 bSmoke = 0;    // docs/gale-spray/: a smoking sea's streamer, counted against SailingGaleSpray::SmokePoolShare
 	};
 	TArray<FDroplet> Droplets;
 	TMap<TWeakObjectPtr<AActor>, FVector> LastBow;
@@ -530,6 +533,14 @@ private:
 	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;
+	// docs/gale-spray/: drops that landed on a boat this frame, their rate (a second, smoothed), each hull's last slam plume
+	// (sim time) and the driving spray's carried fraction of a drop.
+	int32 DeckSprayHitsFrame = 0;
+	float DeckSprayRate = 0.f;
+	// docs/gale-spray/: this frame's spray update is Medium's smoke-only pool (sailing.MediumSpray).
+	bool bSmokeOnlySpray = false;
+	TMap<TWeakObjectPtr<AActor>, double> LastPlume;
+	float DrivingCarry = 0.f;
 	struct FShoreFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; }; // four floats a cell (BuildShoreField)
 	TFuture<FShoreFrame> PendingShore;
 	bool bShorePending = false;

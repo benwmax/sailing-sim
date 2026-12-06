@@ -1,5 +1,6 @@
 #include "WaterSurface.h"
 #include "GreenWater.h"
+#include "GaleSpray.h"
 #include "SailingFrame.h"
 #include "SeaState.h"
 #include "ShoreWash.h"
@@ -63,7 +64,14 @@ namespace
 	constexpr int32 kMaxDroplets = 1200;
 	// Graphics G8 Ultra showcase: two and a half times the bow spray on Ultra (the 4090 has the room; still CPU droplets in
 	// the same ISM, so High's look and cost don't move).
-	int32 MaxDroplets() { return USailingSettings::Get()->Quality == ESailingQuality::Ultra ? 3000 : kMaxDroplets; }
+	// docs/gale-spray/: on Medium only the smoking sea, in a pool of sailing.MediumSpray quads (0: no spray, as before).
+	int32 MaxDroplets()
+	{
+		const ESailingQuality Q = USailingSettings::Get()->Quality;
+		if (Q == ESailingQuality::Ultra) return 3000;
+		if (Q <= ESailingQuality::Medium) return FMath::Max(SailingGaleSpray::MediumSprayCap(), 1);
+		return kMaxDroplets;
+	}
 	constexpr float kTornReachM = 25.f;   // storm look item 4: torn crests near the camera only (drops past it draw as mist)
 	constexpr int32 kShoreRes = 512;            // shore map: 512 m around the boat at 1 m
 	constexpr float kShoreCellM = 1.f;
@@ -973,7 +981,18 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		UpdateShoreMap();
 		// docs/spray-backlit/: -SailingNoSpray draws no spray at all, to tell what on the water is spray in a still.
 		static SailingArgs::FCachedFlag NoSprayArg(TEXT("SailingNoSpray"));
-		if (Tier >= 2 && !NoSprayArg.Get()) UpdateSpray(SimDt);
+		// docs/gale-spray/: Medium draws no spray, except the smoking sea when sailing.MediumSpray gives it a pool, and then only
+		// while the sea smokes (29 kn and up on the open sea) or its last streamers are still alive: in fair weather Medium
+		// does no spray work at all, as before.
+		bSmokeOnlySpray = false;
+		if (Tier == 1 && SailingGaleSpray::MediumSprayCap() > 0)
+		{
+			const FWaveField* SmokeWaves = GetWaves();
+			const ASailingGameMode* SmokeGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+			const bool bSmoking = SmokeWaves && SmokeGM && SailingGaleSpray::SmokeFor(SmokeWaves->GetParams().AirWindKnots(), SmokeGM->GetLake().bOcean) > 0.f;
+			bSmokeOnlySpray = bSmoking || Droplets.Num() > 0;
+		}
+		if ((Tier >= 2 || bSmokeOnlySpray) && !NoSprayArg.Get()) UpdateSpray(SimDt);
 		const double FarCapStart = FPlatformTime::Seconds();
 		UpdateFarCaps(DeltaSeconds);
 		FarCapCpuSeconds += FPlatformTime::Seconds() - FarCapStart;
@@ -2191,9 +2210,13 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const FVector2D CamM = SailingFrame::ToMap(GetWorld(), Cam);   // droplets fly in the map frame
 	const Vec3 WindV = Wind ? Wind->VelocityAt(Vec3(CamM.X, CamM.Y, 2.0), T) : Vec3();
 	const FVector WindAt2m(WindV.X, WindV.Y, 0.0);
+	// docs/gale-spray/: the smoking sea's streamers keep their share of the pool. Emitted last, they found it full of the near
+	// crests' and bows' spray every frame on High (the Mac's log, Dec 6: 0 streamers at 35 kn, drops ~800, spume ~300);
+	// the other emitters stop short of the share the streamers have yet to take (set below, once the smoke is known).
+	int32 SmokeReserve = 0;
 	auto Emit = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
 	{
-		if (Droplets.Num() >= Spray->GetInstanceCount()) return;
+		if (Droplets.Num() >= Spray->GetInstanceCount() - SmokeReserve) return;
 		FDroplet D;
 		D.P = P;
 		D.V = V;
@@ -2216,7 +2239,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
 	auto EmitBow = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
 	{
-		if (BowHeld >= BowShare || Droplets.Num() >= Spray->GetInstanceCount()) { ++BowCrashStats.Refused; return; }
+		if (BowHeld >= BowShare || Droplets.Num() >= Spray->GetInstanceCount() - SmokeReserve) { ++BowCrashStats.Refused; return; }
 		++BowCrashStats.Emitted;
 		FDroplet D;
 		D.P = P;
@@ -2229,7 +2252,18 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		Droplets.Add(D);
 		++BowHeld;
 	};
-	for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It)
+	// Ocean gale extras (docs/gale-spray/, GaleSpray.h): how much the sea smokes, on the open sea only, from about 29 kn of
+	// the air's mean wind. 0 (and nothing below changes) on the lake, in lighter wind or with -SailingClassicGaleSpray.
+	const ASailingGameMode* SprayGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	const bool bGaleExtras = SailingGaleSpray::On();
+	const float Smoke = bGaleExtras ? SailingGaleSpray::SmokeFor(Waves->GetParams().AirWindKnots(), SprayGM && SprayGM->GetLake().bOcean) : 0.f;
+	if (Smoke > 0.f && !bSmokeOnlySpray)
+	{
+		int32 SmokeNow = 0;
+		for (const FDroplet& D : Droplets) SmokeNow += D.bSmoke;
+		SmokeReserve = FMath::Max(0, FMath::RoundToInt(SailingGaleSpray::SmokeShare() * float(Spray->GetInstanceCount())) - SmokeNow);
+	}
+	for (TActorIterator<ASailboatPawn> It(GetWorld()); It && !bSmokeOnlySpray; ++It)   // (Medium's smoke-only pool: no boat spray)
 	{
 		if (It->bGhost) continue;
 		const FBoatModel& M = It->GetBoatModel();
@@ -2245,7 +2279,10 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			if (Green.DepthM > 0.02)
 			{
 				const float Dense = float(MaxDroplets()) / float(kMaxDroplets);
-				const int32 Count = FMath::Min(FMath::RoundToInt(Dense * Dt * 500.f * FMath::Min(float(Green.DepthM), 0.3f) + SprayRng.FRand()), FMath::RoundToInt(10.f * Dense));
+				// docs/gale-spray/ (O8): in a gale at sea solid water comes over thicker (more and bigger sheets; 1 below it).
+				const SailingGaleSpray::FGreenStorm GreenK = SailingGaleSpray::GreenFor(Smoke);
+				const int32 Count = FMath::Min(FMath::RoundToInt(Dense * Dt * 500.f * GreenK.Count * FMath::Min(float(Green.DepthM), 0.3f) + SprayRng.FRand()),
+					FMath::RoundToInt(10.f * Dense * GreenK.Count));
 				const Vec3 BoatV = M.GetState().Velocity;
 				const Vec3 Inboard = M.GetState().Orientation.Rotate(Vec3(0.0, Green.Side < 0.0 ? 1.0 : -1.0, 0.0));
 				for (int32 I = 0; I < Count; ++I)
@@ -2254,8 +2291,8 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					const float Along = SprayRng.FRandRange(-0.6f, 0.6f);
 					const float Push = SprayRng.FRandRange(0.6f, 1.8f) * float(FMath::Abs(Green.Side));
 					const float Up = SprayRng.FRandRange(0.4f, 1.4f) * FMath::Sqrt(FMath::Min(float(Green.DepthM) / 0.1f, 2.f));
-					const float Size = SprayRng.FRandRange(0.3f, 0.6f);
-					const float Life = SprayRng.FRandRange(0.3f, 0.55f);
+					const float Size = SprayRng.FRandRange(0.3f, 0.6f) * GreenK.Size;
+					const float Life = SprayRng.FRandRange(0.3f, 0.55f) * GreenK.Size;
 					const Vec3 A = M.BodyToWorld(Vec3(Green.X + Along, 0.0, 0.0)) - M.BodyToWorld(Vec3(Green.X, 0.0, 0.0));
 					const FVector P(Green.At.X + A.X, Green.At.Y + A.Y, Green.At.Z + 0.05);
 					const FVector V = FVector(BoatV.X, BoatV.Y, 0.0) * 0.15f + FVector(Inboard.X, Inboard.Y, 0.0) * Push + FVector(0, 0, Up);
@@ -2421,6 +2458,62 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					EmitBow(FVector(E.At.X, E.At.Y, SeaAt + 0.2), BoatV * 0.4f + Out * MistOut + FVector(0, 0, MistUp), MistSize, ESprayKind::Mist, MistLife);
 				}
 			}
+			// docs/gale-spray/ (O1 slam bursts): in a gale at sea the hardest hit at her bow this frame throws a plume taller than
+			// the boat, and its mist hangs for several seconds as it blows downwind. One a boat every PlumeRestSeconds; within the
+			// bow crash's share of the pool.
+			if (Smoke > 0.f)
+			{
+				const Sailing::FBowCrashEvent* Hit = nullptr;
+				for (const Sailing::FBowCrashEvent& E : Strip->Events())
+				{
+					if (E.bFore && E.Index <= 2 && E.Kind == Sailing::EBowCrashKind::Entry && (!Hit || E.Closing > Hit->Closing)) Hit = &E;
+				}
+				double* LastT = LastPlume.Find(*It);
+				const bool bRested = !LastT || T - *LastT > double(SailingGaleSpray::PlumeRestSeconds) || T < *LastT;
+				const FHullShape* PH = Hit ? &M.GetConfig().Hulls[Hit->Hull] : nullptr;
+				const float PHS = PH ? FMath::Clamp(float(PH->MaxHalfBeam) / 1.2f, 0.5f, 1.5f) : 1.f;
+				const SailingGaleSpray::FSlamPlume Plume = Hit && bRested ? SailingGaleSpray::PlumeFor(float(Hit->Closing), Smoke, PHS) : SailingGaleSpray::FSlamPlume();
+				if (Plume.Strength > 0.f)
+				{
+					LastPlume.Add(*It, T);
+					const float Share = Dense * (bPlayer ? 1.f : 0.5f);
+					const FVector POut(Hit->Outward.X, Hit->Outward.Y, 0.0), PAhead(Hit->Forward.X, Hit->Forward.Y, 0.0);
+					const FVector Base(Hit->At.X, Hit->At.Y, Waves->Height(Hit->At.X, Hit->At.Y, T) + 0.05);
+					const int32 Sheets = FMath::RoundToInt(float(Plume.Sheets) * Share), Drops = FMath::RoundToInt(float(Plume.Drops) * Share);
+					const int32 Mists = FMath::Max(1, FMath::RoundToInt(float(Plume.Mists) * Share));
+					for (int32 I = 0; I < Sheets + Drops; ++I)
+					{
+						// (Each seeded draw its own const: the order of draws inside one expression differs between compilers.)
+						const float PSide = SprayRng.FRand() < 0.5f ? -1.f : 1.f;
+						const float POutK = SprayRng.FRandRange(0.2f, 1.f);
+						const float PAheadK = SprayRng.FRandRange(-0.3f, 0.6f);
+						const float PUpK = SprayRng.FRandRange(0.7f, 1.f);
+						const FVector PAcross = FVector(-PAhead.Y, PAhead.X, 0.0) * PSide;
+						const FVector PV = BoatV * 0.6f + (POut * 0.5f + PAcross * 0.5f) * POutK * float(FMath::Min(Hit->Closing, 3.0)) + PAhead * PAheadK
+							+ FVector(0, 0, Plume.UpMs * PUpK);
+						if (I < Sheets)
+						{
+							const float PSize = SprayRng.FRandRange(0.4f, 0.8f) * PHS;
+							const float PLife = SprayRng.FRandRange(0.5f, 0.9f);
+							EmitBow(Base, PV * 0.85f, PSize, ESprayKind::Sheet, PLife);
+						}
+						else
+						{
+							const float PSize = SprayRng.FRandRange(0.1f, 0.25f) * PHS;
+							const float PLife = SprayRng.FRandRange(1.2f, 2.f);
+							EmitBow(Base + FVector(0, 0, 0.1f), PV, PSize, ESprayKind::Drops, PLife);
+						}
+					}
+					for (int32 I = 0; I < Mists; ++I)
+					{
+						const float PUp = SprayRng.FRandRange(0.3f, 0.8f) * Plume.TopM;
+						const float Rise = SprayRng.FRandRange(0.5f, 1.5f);
+						const float PSize = SprayRng.FRandRange(0.8f, 1.2f) * Plume.MistSize;
+						const float PLife = SprayRng.FRandRange(Plume.MistLifeLo, Plume.MistLifeHi);
+						EmitBow(Base + FVector(0, 0, PUp), BoatV * 0.3f + FVector(0, 0, Rise), PSize, ESprayKind::Mist, PLife);
+					}
+				}
+			}
 			continue;
 		}
 		if (Bow.Z > H + 0.15 || Closing < 0.45 || Speed < 1.5) continue;
@@ -2460,6 +2553,40 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		}
 	}
 
+	// docs/gale-spray/ (O1 and O8, driving spray): in a gale at sea fine drops torn off the crests just upwind of the player's
+	// boat fly flat across her, past the camera (the lens takes them, below) and onto her deck (counted where they land, and
+	// the pawn rings the wet deck with them). Started on the sea's upper half (the crests' side), carried at most of the wind.
+	if (Smoke > 0.f && !bSmokeOnlySpray && FVector2D(WindAt2m.X, WindAt2m.Y).Size() > 1.0)
+	{
+		const ASailboatPawn* Player = nullptr;
+		for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It) if (!It->bTrafficBoat && !It->bGhost) { Player = *It; break; }
+		const Vec3 PO = Player ? Player->GetBoatModel().OriginPosition() : Vec3();
+		if (Player && FVector2D::Distance(FVector2D(PO.X, PO.Y), CamM) < 60.0)
+		{
+			const float Dense = float(MaxDroplets()) / float(kMaxDroplets);
+			DrivingCarry += SailingGaleSpray::DrivingRate(Smoke) * Dense * Dt;
+			const int32 N = FMath::Min(int32(DrivingCarry), FMath::RoundToInt(12.f * Dense));
+			DrivingCarry = FMath::Min(DrivingCarry - float(N), 1.f);
+			const FVector Downwind = FVector(WindAt2m.X, WindAt2m.Y, 0.0).GetSafeNormal();
+			const FVector Across(-Downwind.Y, Downwind.X, 0.0);
+			for (int32 I = 0; I < N; ++I)
+			{
+				// (Each seeded draw its own const: the order of draws inside one expression differs between compilers.)
+				const float Up = SprayRng.FRandRange(SailingGaleSpray::DriveUpwindLo, SailingGaleSpray::DriveUpwindHi);
+				const float Side = SprayRng.FRandRange(-SailingGaleSpray::DriveAcross, SailingGaleSpray::DriveAcross);
+				const float Lift = SprayRng.FRandRange(SailingGaleSpray::DriveLiftLo, SailingGaleSpray::DriveLiftHi);
+				const float Carry = SprayRng.FRandRange(0.7f, 0.95f);
+				const float Rise = SprayRng.FRandRange(0.2f, 1.f);
+				const float Size = SprayRng.FRandRange(0.03f, 0.08f);
+				const float Life = SprayRng.FRandRange(1.f, 1.6f);
+				const FVector At = FVector(PO.X, PO.Y, 0.0) - Downwind * Up + Across * Side;
+				const double Sea = Waves->Height(At.X, At.Y, T);
+				if (Sea < 0.0) continue;   // a trough: nothing to tear off
+				Emit(FVector(At.X, At.Y, Sea + Lift), WindAt2m * Carry + FVector(0, 0, Rise), Size, ESprayKind::Drops, Life);
+			}
+		}
+	}
+
 	// -SailingDebugSpray (stills and tuning): a steady fountain of every kind 3 m ahead of the camera.
 	static SailingArgs::FCachedFlag DebugSprayArg(TEXT("SailingDebugSpray"));
 	if (DebugSprayArg.Get() && UGameplayStatics::GetPlayerCameraManager(this, 0))
@@ -2489,7 +2616,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const bool bSolved = CapSlopeSmooth > 0.f;
 	const bool bCalmSea = bSolved && CapThrSmooth[0] < -0.5f;   // FWaveDetail::CapThreshold: nothing breaks
 	const double CapAt = FMath::Lerp(0.45, bSolved ? double(CapThrSmooth[0]) : 0.45, double(Gale.Gale));
-	if (WindMs > 6.5 && FramePrev && !bCalmSea)
+	if (WindMs > 6.5 && FramePrev && !bCalmSea && !bSmokeOnlySpray)
 	{
 		const FWaveComponent* C = Waves->GetComponents();
 		for (int32 K = 0; K < Gale.Samples; ++K)
@@ -2549,8 +2676,10 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					Emit(Lip + FVector(DropX, DropY, 0.0), WindAt2m * DropCarry + FVector(0, 0, DropLift), DropSize, ESprayKind::Drops, DropLife);
 				}
 			}
-			// Spindrift: a sheet of mist torn off the crest, carried at most of the wind's speed, low over the water.
-			if (Gale.Spindrift > 0.f && SprayRng.FRand() < Gale.Spindrift)
+			// Spindrift: a sheet of mist torn off the crest, carried at most of the wind's speed, low over the water. (docs/gale-spray/:
+			// with the smoking sea it starts with the smoke, from about 30 kn.)
+			const float Spindrift = SailingGaleSpray::NearSpindrift(Gale.Spindrift, Smoke);
+			if (Spindrift > 0.f && SprayRng.FRand() < Spindrift)
 			{
 				// (Each seeded draw its own const: the order of draws inside one expression differs between compilers.)
 				const FVector P(X, Y, H + 0.25);
@@ -2564,6 +2693,52 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const float SheetLife = SprayRng.FRandRange(0.3f, 0.6f);
 				Emit(P, V * 0.9f, SheetSize, ESprayKind::Sheet, SheetLife);
 			}
+		}
+	}
+
+	// docs/gale-spray/ (O1 smoking sea): past the near crests' spray, out to SmokeFarM, the wind takes the tops off the breaking
+	// crests in long low streamers of spume, so the sea seems to smoke downwind. The same fold test as the near crests (the long
+	// trains' Jacobian times the chop's); within the streamers' share of the pool; bigger the farther out.
+	if (Smoke > 0.f && FramePrev && !bCalmSea && WindMs > 6.5)
+	{
+		int32 SmokeHeld = 0;
+		for (const FDroplet& D : Droplets) SmokeHeld += D.bSmoke;
+		// (Medium's smoke-only pool is all streamers.)
+		const int32 SmokeShare = bSmokeOnlySpray ? Spray->GetInstanceCount() : FMath::RoundToInt(SailingGaleSpray::SmokeShare() * float(Spray->GetInstanceCount()));
+		const FWaveComponent* C = Waves->GetComponents();
+		const int32 Tries = FMath::RoundToInt(float(SailingGaleSpray::SmokeSamples) * Smoke);
+		for (int32 K = 0; K < Tries && SmokeHeld < SmokeShare && Droplets.Num() < Spray->GetInstanceCount(); ++K)
+		{
+			const float R = SailingGaleSpray::SmokeRadius(SprayRng.FRand());
+			const float A = SprayRng.FRandRange(0.f, 2.f * UE_PI);
+			const double X = CamM.X + R * FMath::Cos(A), Y = CamM.Y + R * FMath::Sin(A);
+			double Jxx = 1.0, Jyy = 1.0, Jxy = 0.0;
+			for (int32 I = 0; I < LongComponents; ++I)
+			{
+				const double Kk = FMath::Sqrt(C[I].Kx * C[I].Kx + C[I].Ky * C[I].Ky);
+				const double Q = Choppiness * C[I].Amplitude * FMath::Sin(C[I].Kx * X + C[I].Ky * Y - C[I].Omega * T + C[I].Phase) / Kk;
+				Jxx -= Q * C[I].Kx * C[I].Kx;
+				Jyy -= Q * C[I].Ky * C[I].Ky;
+				Jxy -= Q * C[I].Kx * C[I].Ky;
+			}
+			double Hd, Dx, Dy, Jd;
+			FWaveDetail::Sample(FramePrev->Chop, X, Y, Hd, Dx, Dy, Jd);
+			if ((Jxx * Jyy - Jxy * Jxy) * Jd > CapAt) continue;
+			const float U1 = SprayRng.FRand();
+			const float U2 = SprayRng.FRand();
+			const float U3 = SprayRng.FRand();
+			const float U4 = SprayRng.FRand();
+			const SailingGaleSpray::FStreamer S = SailingGaleSpray::StreamerFor(R, U1, U2, U3, U4);
+			FDroplet D;
+			D.P = FVector(X, Y, Waves->Height(X, Y, T) + Hd + 0.2);
+			D.V = WindAt2m * S.Carry + FVector(0, 0, S.Lift);
+			D.Life = S.Life;
+			D.Size = S.Size;
+			D.Kind = uint8(ESprayKind::Spume);
+			D.Seed = SprayRng.FRand();
+			D.bSmoke = 1;
+			Droplets.Add(D);
+			++SmokeHeld;
 		}
 	}
 
@@ -2613,7 +2788,15 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		const bool bLanded = !bMist && D.P.Z < Waves->Height(D.P.X, D.P.Y, T) - 0.05;
 		// docs/capsize-water/: a capsize splash's drop falling back leaves a fleck of foam and a tiny ring where it lands.
 		if (bLanded && D.bCapsize && D.Kind == uint8(ESprayKind::Drops) && SprayRng.FRand() < 0.3f) AddKick({ FVector2D(D.P.X, D.P.Y), 0.15f, 0.02f, 0.35f, 0.f });
-		if (D.Age > D.Life || bLanded || (D.Age > 0.15f && InsideABoat(D.P))) Droplets.RemoveAtSwap(I);
+		const bool bAboard = D.Age > 0.15f && InsideABoat(D.P);
+		// docs/gale-spray/: a drop landing on a boat near the camera (the pawn rings her wet deck with them).
+		if (bAboard && D.Kind == uint8(ESprayKind::Drops)) ++DeckSprayHitsFrame;
+		if (D.Age > D.Life || bLanded || bAboard) Droplets.RemoveAtSwap(I);
+	}
+	if (Dt > 0.f)
+	{
+		DeckSprayRate = FMath::Lerp(DeckSprayRate, float(DeckSprayHitsFrame) / Dt, FMath::Min(1.f, 2.f * Dt));
+		DeckSprayHitsFrame = 0;
 	}
 	// Draw: each a quad facing the camera, stretched along its motion across the view (the blur of a 1/60 s exposure),
 	// fading with age and as it falls back (SprayQuadFor). Past 25 m the droplets read as mist (no grain, wider, and fainter
@@ -2637,13 +2820,16 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	// -SailingSpumeAlpha=<f> and -SailingMistAlpha=<f> scale those kinds' opacity at draw time (A/B stills of a fainter spray);
 	// -SailingDebugSprayLog logs the spray's wind, gale shares and live counts by kind every 5 s.
 	static SailingArgs::FOnce SprayAlphaParsed;
-	static float SpumeAlphaScale = 1.f, MistAlphaScale = 1.f;
+	static float SpumeAlphaScale = 1.f, MistAlphaScale = 1.f, SmokeAlphaScale = 1.f;
 	if (SprayAlphaParsed.Take())
 	{
 		SpumeAlphaScale = 1.f;
 		MistAlphaScale = 1.f;
+		SmokeAlphaScale = 1.f;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingSpumeAlpha="), SpumeAlphaScale);
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingMistAlpha="), MistAlphaScale);
+		// docs/gale-spray/: -SailingSmokeAlpha=<f> scales the smoking sea's streamers alone.
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingSmokeAlpha="), SmokeAlphaScale);
 	}
 	static SailingArgs::FCachedFlag SprayLogArg(TEXT("SailingDebugSprayLog"));
 	static double NextSprayLog = 0.0;
@@ -2651,9 +2837,10 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	{
 		NextSprayLog = T + 5.0;
 		int32 ByKind[4] = {0, 0, 0, 0};
-		for (const FDroplet& D : Droplets) ++ByKind[FMath::Min<int32>(D.Kind, 3)];
-		UE_LOG(LogTemp, Display, TEXT("Spray: air %.1f kn, gale %.2f, torn %.2f, spume share %.2f scale %.2f; live drops %d sheet %d mist %d spume %d"),
-			Waves->GetParams().AirWindKnots(), Gale.Gale, Gale.Torn, Gale.Spume, Gale.SpumeScale, ByKind[0], ByKind[1], ByKind[2], ByKind[3]);
+		int32 SmokeLive = 0;
+		for (const FDroplet& D : Droplets) { ++ByKind[FMath::Min<int32>(D.Kind, 3)]; SmokeLive += D.bSmoke; }
+		UE_LOG(LogTemp, Display, TEXT("Spray: air %.1f kn, gale %.2f, torn %.2f, spume share %.2f scale %.2f; live drops %d sheet %d mist %d spume %d (smoke %.2f: %d streamers; deck hits %.0f/s)"),
+			Waves->GetParams().AirWindKnots(), Gale.Gale, Gale.Torn, Gale.Spume, Gale.SpumeScale, ByKind[0], ByKind[1], ByKind[2], ByKind[3], Smoke, SmokeLive, DeckSprayRate);
 	}
 	auto Shown = [&Kinds](uint8 Kind, float DistM)
 	{
@@ -2674,9 +2861,26 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const FVector W = SailingFrame::ToWorld(GetWorld(), D.P.X, D.P.Y, D.P.Z) + FVector(0.0, 0.0, Z0);
 			const FVector ToCam = Cam - W;
 			const float Dist = float(ToCam.Size()) / CmPerMeter;
-			if (!Shown(D.Kind, Dist))
+			// (docs/gale-spray/: the smoking sea's streamers are "smoke" to -SailingSprayOnly, not spume.)
+			if (D.bSmoke ? !(Kinds.IsEmpty() || Kinds.Contains(TEXT("smoke"))) : !Shown(D.Kind, Dist))
 			{
 				Xf[I] = FTransform(FQuat::Identity, Cam, FVector::ZeroVector);
+				continue;
+			}
+			if (D.bSmoke)
+			{
+				// docs/gale-spray/: a streamer lies along its level motion (the wind) and turns about that line to face the camera.
+				const FVector Along = FVector(D.V.X, D.V.Y, 0.0).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+				FVector Facing = ToCam - FVector::DotProduct(ToCam, Along) * Along;
+				if (Facing.SizeSquared() < 1.0) Facing = FVector::UpVector;   // (looking straight along it: lie flat)
+				const FVector SN = Facing.GetSafeNormal();
+				const FVector SY = FVector::CrossProduct(SN, Along);
+				const SailingGaleSpray::FSmokeQuad SQ = SailingGaleSpray::SmokeQuadFor(D.Size, D.Age / D.Life);
+				Xf[I] = FTransform(FMatrix(Along, SY, SN, FVector::ZeroVector).ToQuat(), W, FVector(SQ.Length, SQ.Width, 1.f));
+				Data[0] = SQ.Alpha * SmokeAlphaScale;
+				Data[1] = 0.f;
+				Data[2] = D.Seed;
+				Spray->SetCustomData(I, MakeArrayView(Data, 3), false);
 				continue;
 			}
 			const FVector N = ToCam.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
