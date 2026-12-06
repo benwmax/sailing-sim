@@ -20,16 +20,24 @@ class APlayerController;
  * choices kept), and in game Pause, Change conditions, Settings and Controls. Cast off hands the session to
  * USailSessionSubsystem, which reloads the map with it. Credits (from the Title and Settings) reads CREDITS.md.
  */
-enum class ESailScreen : uint8 { Title, World, Launch, Boat, Conditions, Mode, Pause, ConditionsInGame, Settings, Controls, Confirm, Briefing, Quiz, Credits, Career, Gallery, Feedback, FirstLaunch, Customize, Components, Logbook };
+enum class ESailScreen : uint8 { Title, World, Launch, Boat, Conditions, Mode, Pause, ConditionsInGame, Settings, Controls, Confirm, Briefing, Quiz, Credits, Career, Gallery, Feedback, FirstLaunch, Customize, Components, Logbook,
+	/** The game menu's own pages (HUD coaching plan slices 3 and 4, docs/game-menu/): the lesson running, the chart and
+	 *  the sailor's handbook. */
+	Lesson, Chart, Handbook };
 
 struct FCareerLesson;
 
 class SAILINGSIM_API SSailFrontEnd : public SCompoundWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SSailFrontEnd) : _Start(ESailScreen::Title) {}
+	SLATE_BEGIN_ARGS(SSailFrontEnd) : _Start(ESailScreen::Title), _GameMenu(false) {}
 		SLATE_ARGUMENT(ESailScreen, Start)
 		SLATE_ARGUMENT(TWeakObjectPtr<APlayerController>, Player)
+		/** The game menu (Tab; docs/game-menu/): Start is one of its tabs, a tab strip heads every page, Q/E and LB/RB move
+		 *  between tabs, Tab, Esc and the controller's View or B close it. Separate from the pause menu (Esc). */
+		SLATE_ARGUMENT(bool, GameMenu)
+		/** The Handbook's page to open on: a learning tip's id (the "Why" of a tip on the water). */
+		SLATE_ARGUMENT(FString, HandbookTip)
 		/** The menus closed (Resume, or the title's Logbook and Replays): the game takes input again. */
 		SLATE_EVENT(FSimpleDelegate, OnClose)
 	SLATE_END_ARGS()
@@ -86,6 +94,34 @@ public:
 	ESailScreen Current() const { return Stack.Num() ? Stack.Last().Screen : ESailScreen::Title; }
 	/** What FocusCurrent focuses on the current screen (tests). */
 	TSharedPtr<SWidget> FocusTarget() const { return Stack.Num() ? Stack.Last().Focus : TSharedPtr<SWidget>(); }
+	/**
+	 * The game menu (HUD coaching plan slice 3, docs/game-menu/): one menu for the things you look up while sailing, in
+	 * tabs. A new section is a screen with a builder and one row in GameMenuTabs; hotkeys open the menu on their tab
+	 * (ASailingHUD::OpenGameMenu).
+	 */
+	struct FGameMenuTab
+	{
+		ESailScreen Screen = ESailScreen::Lesson;
+		const TCHAR* Label = TEXT("");
+		/** The boat command whose key opens the menu on this tab (and, pressed in the menu, goes to it or closes it). */
+		const TCHAR* Hotkey = TEXT("");
+	};
+	static const TArray<FGameMenuTab>& GameMenuTabs();
+	/** The tab's place in GameMenuTabs, or INDEX_NONE for a screen that is not a tab. */
+	static int32 GameMenuTabIndex(ESailScreen Screen);
+	/** The tab Dir steps along from Index, round the ends. */
+	static int32 StepGameMenuTab(int32 Index, int32 Dir);
+	/** The game menu pauses the sail, except in a race (the plan's rule: a race's clock never stops for a menu). */
+	static bool GameMenuPauses(ESailMode Mode);
+	bool IsGameMenu() const { return bGameMenu; }
+	/** The Handbook's page on show ("tip:<id>", "term:<term>" or empty) and whether its list is the glossary. */
+	const FString& GetHandbookPick() const { return HandbookPick; }
+	bool ShowsGlossary() const { return bHandbookGlossary; }
+	/** The game menu's Chart tab is up: the HUD draws the chart under it (ASailingHUD::DrawHUD). */
+	bool ShowsChart() const { return bGameMenu && Current() == ESailScreen::Chart; }
+	/** Shows the game menu's tab (its index in GameMenuTabs): the page is rebuilt in place, the stack stays one deep. */
+	void SetGameMenuTab(int32 Index);
+
 	/** #404's nightly playthrough (the UI script's Answer:all): answers the open quiz right through its own answer and
 	 *  Next buttons' handlers, question by question, until the score shows (so the lesson's or checkride's quiz is
 	 *  recorded as a player's is). Returns how many questions it answered. */
@@ -117,6 +153,30 @@ private:
 	/** Release readiness: every credit in CREDITS.md, after the Unreal Engine notice, as scrolling text. */
 	FEntry BuildCredits();
 	FEntry BuildLogbook();
+	/** The game menu's Lesson tab: the lesson running, its steps with the current one marked, and its briefing. */
+	FEntry BuildLesson();
+	/** The game menu's Chart tab: the chart itself is the HUD's canvas (ASailingHUD::DrawChart); this page is its keys. */
+	FEntry BuildChart();
+	/** The game menu: the tab strip over a tab's page (and its prompts for the tabs and closing). */
+	void WrapGameMenu(FEntry& E);
+	/** A screen's header, or nothing in the game menu (its tab strip names the page). */
+	TSharedRef<SWidget> ScreenHeader(const FString& Eyebrow, const FString& Title) const;
+	/** The game menu's own keys (tabs, close, the tab hotkeys, the chart's keys); Handled when it took one. */
+	FReply GameMenuKeyDown(const FKeyEvent& Event);
+	/** The chart goes back to the sail's view (leaving its tab, or the menu closing). */
+	void EndChartTab();
+	bool bGameMenu = false;
+	/** The Chart tab: the left stick pans the chart (applied each frame by TickChartStick), the triggers zoom it. */
+	FVector2D ChartStick = FVector2D::ZeroVector;
+	float ChartZoomStick = 0.f, ChartZoomCarry = 0.f;
+	EActiveTimerReturnType TickChartStick(double Time, float Delta);
+	/** The Handbook tab (slice 4, Handbook.h): the tips met by topic, or the glossary, beside the page picked. */
+	FEntry BuildHandbook();
+	/** The Handbook's list: the tips met (false) or the glossary (true); G or the pad's X swaps them. */
+	void SetHandbookGlossary(bool bGlossary);
+	bool bHandbookGlossary = false;
+	/** The page on show: "tip:<id>" or "term:<term>"; empty for the handbook's own cover. */
+	FString HandbookPick;
 	/** The developer-only asset gallery (docs/gallery/pc/, Inputs/gallery/brief.md G2; UI/SailGallery.cpp). */
 	FEntry BuildGallery();
 	/** UI overhaul (docs/ui-overhaul/; UI/SailComponents.cpp): the developer-only component page, every token, type style

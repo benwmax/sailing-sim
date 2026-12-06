@@ -8,6 +8,8 @@
 #include "BenchRunner.h"
 #include "PerfScopes.h"
 #include "SailingHUD.h"
+#include "UI/SailFrontEnd.h"
+#include "Handbook.h"
 #include "UI/SailHud.h"
 #include "UI/SailUIStyle.h"
 #include "Framework/Application/SlateApplication.h"
@@ -101,7 +103,7 @@ namespace
 	bool IsButtonAction(FName Action)
 	{
 		return Action == TEXT("WingOnWing") || Action == TEXT("ToggleLearning") || Action == TEXT("ToggleDifficulty")
-			|| Action == TEXT("ToggleHud") || Action == TEXT("ResetBoat") || Action == TEXT("Menu") || Action == TEXT("ControlsCard") || Action == TEXT("DockLines") || Action == TEXT("BackJib")
+			|| Action == TEXT("ToggleHud") || Action == TEXT("ResetBoat") || Action == TEXT("Menu") || Action == TEXT("GameMenu") || Action == TEXT("ControlsCard") || Action == TEXT("DockLines") || Action == TEXT("BackJib")
 			|| Action == TEXT("MenuUp") || Action == TEXT("MenuDown") || Action == TEXT("MenuLeft") || Action == TEXT("MenuRight")
 			|| Action == TEXT("Spinnaker") || Action == TEXT("Reef") || Action == TEXT("Board") || Action == TEXT("Righting") || Action == TEXT("EngineNeutral")
 			|| Action == TEXT("Chart") || Action == TEXT("Bearing") || Action == TEXT("Gps") || Action == TEXT("ClearPlot") || Action == TEXT("Wrist")
@@ -937,6 +939,8 @@ void ASailboatPawn::FinishCaptureTelemetry()
 void ASailboatPawn::BeginPlay()
 {
 	Super::BeginPlay();
+	// The handbook's "Came up today" starts empty on each sail (the map loads for every cast-off).
+	if (!bTrafficBoat && !bGhost) SailHandbook::StartSail();
 
 	// Boat detail pass: braided rope and 1x19 wire for the live rig lines (scripts/import_boat_detail.py), when imported;
 	// otherwise the flat MI_Boat_Rope / MI_Boat_Stainless stay. -SailingFlatRope compares.
@@ -1917,6 +1921,56 @@ void ASailboatPawn::SetChartOpen(bool bOpen)
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport()) Viewport->bDisableWorldRendering = bOpen;
 }
 
+bool ASailboatPawn::HasChart() const
+{
+	const ASailingGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr;
+	return GM && GM->GetChart().Triangles.Num() > 0;
+}
+
+void ASailboatPawn::SetChartShownByMenu(bool bShow)
+{
+	if (!bShow)
+	{
+		if (bChartOpen) SetChartOpen(false);
+		return;
+	}
+	if (!HasChart()) return;
+	SetChartOpen(true);
+	ChartCenter = bShowGps ? GetMapPosition() : Plot.Dr;
+}
+
+void ASailboatPawn::DragChart(const FVector2D& ScreenPixels)
+{
+	// The chart draws east to the right and north up (ASailingHUD::DrawChart's ToScreen): dragging the paper right shows
+	// what lies to the west, dragging it down what lies to the north.
+	ChartCenter += FVector2D(ScreenPixels.Y, -ScreenPixels.X) * ChartMetersPerPixel;
+}
+
+void ASailboatPawn::ZoomChart(float Notches)
+{
+	ChartMetersPerPixel = FMath::Clamp(ChartMetersPerPixel * FMath::Pow(0.8, double(Notches)), 0.5, 60.0);
+}
+
+void ASailboatPawn::ChartCommand(FName Action)
+{
+	if (Action == TEXT("Gps"))
+	{
+		bShowGps = !bShowGps;
+		StatusMessage = bShowGps ? TEXT("GPS on: the chart shows where you are") : TEXT("GPS off: navigate by bearings and dead reckoning");
+		StatusUntil = Boat.GetState().Time + 3.0;
+	}
+	else if (Action == TEXT("ClearPlot"))
+	{
+		Plot.Start(GetMapPosition(), Boat.GetState().Time);
+		StatusMessage = TEXT("Plot cleared: dead reckoning from here");
+		StatusUntil = Boat.GetState().Time + 3.0;
+	}
+	else if (Action == TEXT("ChartCentre"))
+	{
+		ChartCenter = bShowGps ? GetMapPosition() : Plot.Dr;
+	}
+}
+
 FVector2D ASailboatPawn::GetMapPosition() const
 {
 	const Vec3 O = Boat.OriginPosition();
@@ -2121,7 +2175,8 @@ namespace
 			{ TEXT("OrdersSelect"), { TEXT("Orders panel: give the order"), TEXT("") } }, { TEXT("OrdersClose"), { TEXT("Orders panel: close"), TEXT("") } },
 			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes)"), TEXT("") } },
 			{ TEXT("ChangeView"), { TEXT("Change view (chase, overview, helm)"), TEXT("") } },
-			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Settings"), TEXT("") } },
+			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Pause menu (Esc too)"), TEXT("") } },
+			{ TEXT("GameMenu"), { TEXT("Game menu: lesson, chart, logbook, controls"), TEXT("") } },
 			{ TEXT("CrewAction"), { TEXT("Crew station: answer the captain"), TEXT("") } }, { TEXT("Grind"), { TEXT("Crew station: grind the jib winch"), TEXT("") } },
 			{ TEXT("TravellerDump"), { TEXT("Crew station: dump the traveller"), TEXT("") } }, { TEXT("Station"), { TEXT("Crew station: move to the next"), TEXT("") } },
 		};
@@ -3750,8 +3805,16 @@ void ASailboatPawn::UpdateLearning()
 		F.WindFromDeg = W.Wind.FromDegrees;
 		F.bTidal = GM->GetLake().IsTidal();
 	}
-	if (const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this); Session && Session->bHasActive) F.AirTempF = Session->Active.Conditions.AirTempF;
+	const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this);
+	if (Session && Session->bHasActive) F.AirTempF = Session->Active.Conditions.AirTempF;
 	Learning.Update(F, FLearningContent::Get());
+	// The handbook (docs/game-menu/): a tip that comes up with tips on is filed under its topic, and in today's list.
+	if (Learning.ShownAt() != HandbookTipAt)
+	{
+		HandbookTipAt = Learning.ShownAt();
+		const bool bTipsOn = !Session || !Session->bHasActive || Session->Active.bLearningTips;
+		if (const FLearningTip* Tip = Learning.Current(F.Time); Tip && bTipsOn && IsPlayerControlled()) SailHandbook::NoteShown(Tip->Id);
+	}
 }
 
 void ASailboatPawn::UpdateDrillVisuals()
@@ -4964,9 +5027,30 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	if (Action == TEXT("Menu") && bCoachWhy) { SetCoachWhy(false); return; }   // Esc closes the why first
 	if (Action == TEXT("LastTip")) { ++LastTipPresses; return; }
 	if (Action == TEXT("LessonSteps")) { bLessonStepsOpen = !bLessonStepsOpen; return; }
+	// The game menu (HUD coaching plan slice 3, docs/game-menu/): Tab, the controller's View, and the chart and logbook keys
+	// open it (on their tab) wherever the front end runs; runs without it keep the old overlays.
+	ASailingHUD* const MenuHud = [this]() -> ASailingHUD*
+	{
+		APlayerController* PC = Cast<APlayerController>(GetController());
+		ASailingHUD* Hud = PC ? PC->GetHUD<ASailingHUD>() : nullptr;
+		return Hud && Hud->UsesFrontEnd() && !bTrafficBoat ? Hud : nullptr;
+	}();
+	if (Action == TEXT("GameMenu"))
+	{
+		if (MenuHud) { bMenuOpen = false; bControlsCard = false; MenuHud->OpenGameMenu(-1); }
+		else { bControlsCard = !bControlsCard; bMenuOpen = false; }
+		return;
+	}
+	if (MenuHud && (Action == TEXT("Chart") || Action == TEXT("Logbook")))
+	{
+		bLogOpen = false;
+		MenuHud->OpenGameMenu(int32(Action == TEXT("Chart") ? ESailScreen::Chart : ESailScreen::Logbook));
+		return;
+	}
 	if (Action == TEXT("Menu"))
 	{
-		// Graphics G4: Tab opens Pause (the old settings list stays for the runs that start without the front end).
+		// Graphics G4: the Menu command (Esc, the controller's Menu) opens Pause (the old settings list stays for the runs
+		// that start without the front end).
 		if (APlayerController* PC = Cast<APlayerController>(GetController()))
 		{
 			if (ASailingHUD* Hud = PC->GetHUD<ASailingHUD>(); Hud && Hud->UsesFrontEnd() && !bTrafficBoat)
