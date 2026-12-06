@@ -517,13 +517,14 @@ private:
 	struct FDroplet
 	{
 		FVector P = FVector::ZeroVector, V = FVector::ZeroVector;
+		// (Kept apart from the other pool shares below so parallel branches adding their own flags merge cleanly.)
+		uint8 bTouch = 0; // water touches' (an animal's splash): counted against its share of the pool (docs/water-touches/)
+		uint8 bStrut = 0; // a foil strut's (docs/bow-wave-4/): counted against its share of the pool
 		float Age = 0.f, Life = 1.f, Size = 0.03f;
 		uint8 Kind = 0;
 		float Seed = 0.f;
 		uint8 bCapsize = 0; // capsize water's: counted against its share of the pool, and a drop leaves a fleck of foam where it lands
 		uint8 bBowCrash = 0; // the bow crash kit's: counted against its share of the pool (kBowCrashPoolShare)
-		uint8 bTouch = 0; // water touches' (an animal's splash): counted against its share of the pool (docs/water-touches/)
-		uint8 bStrut = 0; // a foil strut's (docs/bow-wave-4/): counted against its share of the pool
 	};
 	TArray<FDroplet> Droplets;
 	TMap<TWeakObjectPtr<AActor>, FVector> LastBow;
