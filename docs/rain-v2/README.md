@@ -64,6 +64,9 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
 - `-SailingNoRainDrops`: no drop box.
 - `-SailingRainLayers=<n>`: draw n layers (1-4) whatever the tier, to measure the cost per layer.
 - `-SailingRainDrops=<n>`: draw n drops (0-6,000) whatever the tier (`-SailingNoRainDrops` still wins).
+- `-SailingDebugRain`: logs once a sim second the rain at the camera, whether the layers draw, their strength, the
+  ambient and the flash (`Rain debug:` lines). `-SailingRainGain=<f>` (0-20) multiplies the rain's strength, for
+  diagnostic stills only.
 - `-SailingClassicRainLight`: the fixed grey of before #891 (also drops the glint).
 
 ## Cost (estimate, unmeasured)

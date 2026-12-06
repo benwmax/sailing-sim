@@ -594,6 +594,9 @@ void ASailingEnvironment::BeginPlay()
 	bClassicRain = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicRain"));
 	RainLayersOverride = 0;
 	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLayers="), RainLayersOverride);
+	RainDebugGain = 1.f;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainGain="), RainDebugGain);
+	RainDebugGain = FMath::Clamp(RainDebugGain, 0.f, 20.f);
 	RainMids.Reset();
 	for (int32 I = 0; I < RainLayers.Num(); ++I)
 	{
@@ -1345,6 +1348,21 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		LensMaterial->SetVectorParameterValue(TEXT("WindScreen"), FLinearColor(LensAir.Screen.X, LensAir.Screen.Y, LensAir.Speed, 0.f));
 	}
 	const int32 Drawn = RainLayersDrawn();
+	// -SailingDebugRain: once a sim second, what the rain round the camera is doing (is it raining here, how strong, which
+	// layers draw), for stills where the rain can't be seen.
+	static SailingArgs::FCachedFlag DebugRainArg(TEXT("SailingDebugRain"));
+	if (DebugRainArg.Get())
+	{
+		const int64 Second = int64(FMath::FloorToDouble(GM->GetSimTime()));
+		if (Second != RainDebugSecond)
+		{
+			RainDebugSecond = Second;
+			SAIL_LOG(Display, TEXT("Rain debug: t %lld s, rain here %.3f (%s), %s, %d layers drawn, strength near %.3f, gain %.2f, ambient %.3f, flash %.2f"),
+				Second, RainHere, bRaining ? TEXT("raining") : TEXT("dry: hidden"), bClassicRain ? TEXT("classic") : TEXT("v2"), Drawn,
+				float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0).Opacity) * RainDebugGain, RainDebugGain,
+				SceneAmbient, Flash);
+		}
+	}
 	for (int32 I = 0; I < RainLayers.Num(); ++I)
 		if (RainLayers[I]) RainLayers[I]->SetVisibility(bRaining && I < Drawn);
 	if (RainDrops) RainDrops->SetVisibility(bRaining && RainDropsMid != nullptr);
@@ -1391,7 +1409,7 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		}
 		UMaterialInstanceDynamic* Mid = RainMids[I];
 		if (!Mid) continue;
-		Mid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * (bClassicRain ? 0.35f : L.Opacity));
+		Mid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * (bClassicRain ? 0.35f : L.Opacity) * RainDebugGain);
 		if (bClassicRain) continue;
 		Mid->SetScalarParameterValue(TEXT("SheetOn"), bSheets ? 1.f : 0.f);
 		// The outer layers lean far over at 35 kn (about 70 deg): their ends fade so no rim shows against the sky.
@@ -1410,7 +1428,7 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		RainDrops->SetWorldLocation(CameraPos);
 		RainDropsMid->SetVectorParameterValue(TEXT("DropShift"), FLinearColor(float(Shift[0]), float(Shift[1]), float(Shift[2]), SailingRain::DropBoxM * 100.f));
 		RainDropsMid->SetVectorParameterValue(TEXT("DropDir"), FLinearColor(float(Dir.X), float(Dir.Y), float(Dir.Z), 0.f));
-		RainDropsMid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * SailingRain::DropOpacity);
+		RainDropsMid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * SailingRain::DropOpacity * RainDebugGain);
 	}
 }
 

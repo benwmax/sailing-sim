@@ -201,6 +201,10 @@ private:
 	bool bClassicRain = false;
 	/** -SailingRainLayers=<n> read once in BeginPlay (0: none given; parsing the command line each frame is wasted work). */
 	int32 RainLayersOverride = 0;
+	/** -SailingRainGain=<f> (diagnostic stills only): multiplies every rain layer's and the drop box's strength. */
+	float RainDebugGain = 1.f;
+	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
+	int64 RainDebugSecond = -1;
 	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainDrops;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainDropsMid;
