@@ -149,9 +149,10 @@ def test_trees():
 def test_flip():
     """Leaf undersides (W.TREE_FLIP, W.FLIP_TONE): none on a light day or with the plants still, a pale band in the gusts of a
     gale that travels with the gust waves, and a crown that only pales, never goes white."""
-    def flip(speed, t, on=1.0):
+    def flip(speed, t, on=1.0, open_wind=None):
         env = grid(16)
-        env.update(pwDir=np.array([0.6, 0.8]), pwU=speed, pwT=t, pwTravel=(W.GUST_SPEED * speed + 1.0) * t, speed=speed,
+        ow = speed if open_wind is None else open_wind
+        env.update(openSpeed=ow, pwDir=np.array([0.6, 0.8]), pwU=speed, pwT=t, pwTravel=(W.GUST_SPEED * speed + 1.0) * t, speed=speed,
                    wdir=np.array([0.6, 0.8]), phase=np.zeros((16, 16, 1)), T=t, s=1.0, Leaf=1.0, VCg=0.3, PlantOn=on, Flip=0.0)
         return np.asarray(H.run(W.GUST + W.TREE_SWAY + W.TREE_FLIP, env)["Flip"], float)
     check("no leaf flip in a moderate breeze (under 8 kn)", max(float(np.max(flip(W.FLIP_FROM - 0.5, t))) for t in np.linspace(0, 10, 11)) == 0.0)
@@ -162,6 +163,8 @@ def test_flip():
     check("in a gale part of the shore flips at a time, not all of it", 0.05 < share < 0.6, f"{share:.0%} of crowns well flipped")
     storm = np.stack([flip(11.0, t) for t in np.linspace(0, 10, 11)])
     check("in a 22 kn storm the crowns read pale on average (seen at 150 m)", float(np.mean(storm)) > 0.4, f"mean flip {float(np.mean(storm)):.2f}")
+    lee = np.stack([flip(3.0, t, open_wind=12.0) for t in np.linspace(0, 10, 11)])
+    check("a shore tree in the land's lee still flips in a storm's open wind", float(np.mean(lee)) > 0.3, f"mean flip {float(np.mean(lee)):.2f}")
     a, b = flip(18.0, 0.0), flip(18.0, 2.0)
     check("the pale band moves with the gust waves", float(np.mean(np.abs(a - b))) > 0.05)
     env = grid(4)

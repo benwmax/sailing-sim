@@ -108,7 +108,10 @@ FLIP_MAX = 0.85      # share of the way to the underside colour at the height of
 # pixel shader (PlantPx): a crown that goes CYAN gets the flag but not the vertex value (the interpolator is lost on the
 # way); one that stays green never got the flag or doesn't draw these materials.
 TREE_FLIP = """
-Flip = PlantOn > 1.5 ? 2.0 : PlantOn * pwGate * lerp(0.35, 1.0, smoothstep(0.3, 0.8, pwG)) * saturate((speed - {F0}) / ({F1} - {F0})) * lerp(0.4, 1.0, saturate(s));
+// p901k: the shore trees' own wind (the far map, in the land's lee) left the flip near zero in a storm; leaves turn in the
+// wind over the crowns, so the flip takes at least 0.8 of the open wind (openSpeed: MPC_World.Wind's, before the far map).
+float fU = max(speed, 0.8 * openSpeed);
+Flip = PlantOn > 1.5 ? 2.0 : PlantOn * lerp(0.35, 1.0, smoothstep(0.3, 0.8, pwG)) * saturate((fU - {F0}) / ({F1} - {F0})) * lerp(0.4, 1.0, saturate(s));
 """.replace("{F0}", "%.1f" % FLIP_FROM).replace("{F1}", "%.1f" % FLIP_FULL)
 FLIP_TONE = """
 float flipLum = dot(c, float3(0.3, 0.59, 0.11));

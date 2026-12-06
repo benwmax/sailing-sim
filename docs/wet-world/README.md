@@ -123,7 +123,7 @@ PC: MSVC build and the three tests.
 - Trees in a gale: from about 21 kn a faster, smaller whip at its own fixed frequencies fades in over the slower sway
   (`TREE_SWAY`'s `whip`, amplitude from the wind). The gusts' pale leaf undersides are `TREE_FLIP`
   (from 8 kn, full by 18 kn; 0.35 between gusts, all of it in a gust's core; at most 0.85 of the way to the underside
-  colour, about 2.1 times the crown's brightness; raised twice after the Dec 6 eye checks: the magenta debug (p901j) showed
+  colour, about 2.1 times the crown's brightness; driven by at least 0.8 of the open wind, since the trees' own wind in the land's lee left it near zero in p901k; raised twice after the Dec 6 eye checks: the magenta debug (p901j) showed
   the value reaching every crown, so the earlier look was simply too faint at 150 m). `-SailingDebugFlip` paints every crown drawn by
   `M_TreeLeaves`/`M_TreeCrown` magenta (it sets `PlantWind` to 2, which the trees read as a flag; the reeds and grass bend
   twice as far in it): a check that the flip reaches the pixels.

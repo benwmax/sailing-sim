@@ -6495,6 +6495,7 @@ TREE_WIND_CODE = """
 float3 inst = ObjPos * 0.01;
 float phase = dot(inst.xy, float2(0.0131, 0.0173));
 float speed = Wind.z * (1.0 + 0.5 * Wind.w);
+float openSpeed = speed;   // wet world: the leaf flip's floor (W.TREE_FLIP)
 float2 wdir = Wind.xy;
 // W2: each tree reads the wind where it stands, from the water's far wind map (AWaterSurface binds it when the trees are
 // in the world: WindFarRect.w = 1): the puffs crossing the shore, the lee, the shifts; the camera's wind beyond the map.
