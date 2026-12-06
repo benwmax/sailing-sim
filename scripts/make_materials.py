@@ -3727,7 +3727,7 @@ h *= fade; d *= fade;
 lsx *= fade; lsy *= fade;
 LongH = h;   // docs/blow-sea/: the long waves' own height (no chop, wake or ocean), for the storm water look's crests
 ljxx = lerp(1.0, ljxx, fade); ljyy = lerp(1.0, ljyy, fade); ljxy *= fade;
-""" + ship_wake_terms() + """
+SHIP_WAKE_TERMS
 // The short waves (FFT of the same spectrum, FWaveDetail), near the camera.
 float df = saturate(1.0 - dist / DetailP.z);
 [branch] if (df > 0.0)
@@ -4782,8 +4782,24 @@ def build_water_v4():
            "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
     hull_clip = [f"HullClip{c}" for c in "ABCDEFGH"]
     ship_wake = [f"ShipWake{c}{i}" for i in range(NUM_SHIP_WAKES) for c in "AB"]
-    wpo = custom(mat, V4_WPO, common + hull_clip + ["HullClipMap", "HullClipRect"] + ship_wake, unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400,
-                 extra_outputs=[("LongN", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("LongH", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    # docs/ship-wake/ (#907): the ship wakes' code is compiled only into the ShipWakes permutation (MI_WaterV4_Ships, which
+    # AWaterSurface uses where traffic has power vessels). Even skipped by a branch it cost the vertex shader 0.3-0.5 ms on
+    # the lake storm view with no ships (Mac, Dec 5): registers. So two vertex nodes, the static switch picks one.
+    wpo_out = [("LongN", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("LongH", unreal.CustomMaterialOutputType.CMOT_FLOAT1)]
+    wpo_ships = custom(mat, V4_WPO.replace("SHIP_WAKE_TERMS", ship_wake_terms()), common + hull_clip + ["HullClipMap", "HullClipRect"] + ship_wake,
+                       unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -700, extra_outputs=wpo_out)
+    wpo_plain = custom(mat, V4_WPO.replace("SHIP_WAKE_TERMS", ""), common + hull_clip + ["HullClipMap", "HullClipRect"],
+                       unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400, extra_outputs=wpo_out)
+    wpos = (wpo_ships, wpo_plain)
+
+    def ship_switch(pin, y):
+        sw = node(mat, unreal.MaterialExpressionStaticSwitchParameter, -500, y, parameter_name="ShipWakes", default_value=False)
+        connect(wpo_ships, pin, sw, "True")
+        connect(wpo_plain, pin, sw, "False")
+        return sw
+    wpo = ship_switch("", -500)
+    wpo_long_n = ship_switch("LongN", -950)
+    wpo_long_h = ship_switch("LongH", -850)
     # The player's boat (AWaterSurface::UpdateHullClip): A origin (m) and on, B/C/D her x/y/z axes in the world. The
     # rest is the main hull's shape for the V7 clip (-SailingClassicHullClip): B/C/D.w sheer z, sheer rise, sheer rise
     # from x; E bow x, stern x, widest x, half beam; F aft length, transom beam loss, centre y, bilge power; G waterline
@@ -4792,22 +4808,24 @@ def build_water_v4():
                 (-0.15, 2.9, 0.4, 0), (1.1, 0.5, 0, 0))
     hull_nodes = {n: vector(mat, n, v, -1800, 3000 + 100 * i) for i, (n, v) in enumerate(zip(hull_clip, defaults))}
     for n, v in hull_nodes.items():
-        connect(v, "RGBA", wpo, n)
+        for c in wpos:
+            connect(v, "RGBA", c, n)
     # docs/ship-wake/: up to four passing vessels' wakes (AWaterSurface::UpdateShipWakes): A her position now (map m) and
     # heading (cos, sin), B her speed (m/s), length (m), amplitude (m; 0 = none).
     for i, n in enumerate(ship_wake):
-        connect(vector(mat, n, (0, 0, 1, 0), -2200, 3000 + 100 * i), "RGBA", wpo, n)
+        connect(vector(mat, n, (0, 0, 1, 0), -2200, 3000 + 100 * i), "RGBA", wpo_ships, n)
     # FHullClipMap (RGBA: bottom z, sheer z, side margin, end margin, in the boat frame) and its corner x, y and size.
     hull_map = tex("HullClipMap", 3900)
     hull_rect = vector(mat, "HullClipRect", (0, 0, 1, 1), -1800, 4000)
-    connect(hull_map, "", wpo, "HullClipMap")
-    connect(hull_rect, "RGBA", wpo, "HullClipRect")
+    for c in wpos:
+        connect(hull_map, "", c, "HullClipMap")
+        connect(hull_rect, "RGBA", c, "HullClipRect")
     # docs/spray/: her velocity over the ground (m/s, map frame) and speed, w = 1 when set.
     hull_v = vector(mat, "HullClipV", (0, 0, 0, 0), -1800, 4100)
     interp = node(mat, unreal.MaterialExpressionVertexInterpolator, -400, -900)
-    connect(wpo, "LongN", interp, "")
+    connect(wpo_long_n, "", interp, "")
     interp_h = node(mat, unreal.MaterialExpressionVertexInterpolator, -400, -800)
-    connect(wpo, "LongH", interp_h, "")
+    connect(wpo_long_h, "", interp_h, "")
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     gust_tex = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1800, 700, parameter_name="GustMap", texture=white)
     gust_rect = vector(mat, "GustRect", (0, 0, 3200, 1), -1800, 800)
@@ -4854,20 +4872,20 @@ def build_water_v4():
     connect(scalar(mat, "FoamLife", 1.0, -2000, 1200), "", shade, "FoamLife")   # docs/storm-look/: 0 = -SailingClassicFoam
     connect(scalar(mat, "DebugFoam", 0.0, -2000, 1100), "", shade, "DebugFoam")
     connect(vector(mat, "StormWater", (0, 0.5, 0, 0), -2000, 1250), "RGBA", shade, "StormWater")   # docs/blow-sea/: (strength, Hs m)
-    for c in (wpo,):
+    for c in wpos:
         connect(chop, "", c, "Chop")
         for i, w in enumerate(waves[:NUM_LONG]):
             connect(w, "RGBA", c, f"W{i}")
         for i, a in enumerate(amps[:NUM_LONG // 4]):
             connect(a, "RGBA", c, f"A{i}")
-    for c in (wpo, shade):
+    for c in wpos + (shade,):
         connect(pos, "", c, "P")
         connect(cam, "", c, "Cam")
         connect(time, "", c, "T")
         connect(fade, "", c, "Fade")
     connect(interp, "", shade, "LongN")
     connect(interp_h, "", shade, "LongH")
-    for c in (wpo, shade):
+    for c in wpos + (shade,):
         for n in ("OceanA", "OceanB", "OceanMask", "DetailA", "WakeGrid", "ShoreMap", "DetailD", "WakeGridPrev"):
             connect(tx[n], "", c, n)
         connect(wake_rect_prev, "RGBA", c, "WakeGridRectPrev")
@@ -4982,6 +5000,14 @@ def build_water_v4():
     MEL.connect_material_property(with_curvature(mat, wpo, 200, 1300), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    # docs/ship-wake/: the ShipWakes permutation (the wakes' vertex code compiled in), for waters with power vessels.
+    path = f"{FOLDER}/MI_WaterV4_Ships"
+    mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else \
+        ASSETS.create_asset("MI_WaterV4_Ships", FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, mat)
+    MEL.set_material_instance_static_switch_parameter_value(mi, "ShipWakes", True)
+    MEL.update_material_instance(mi)
+    unreal.EditorAssetLibrary.save_loaded_asset(mi)
 
 
 # ---------------------------------------------------------------- sky, Visual V5

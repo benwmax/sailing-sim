@@ -423,7 +423,7 @@ void AWaterSurface::CreateWaterMaterial()
 {
 	// -SailingClassicWater: M_Water on every tier (measuring the V4 water's cost).
 	bV4 = Tier >= 1 && DetailedMaterial != nullptr && !FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicWater"));
-	UMaterialInterface* Parent = bV4 ? DetailedMaterial.Get() : ClassicMaterial.Get();
+	UMaterialInterface* Parent = bV4 ? WaterV4Parent() : ClassicMaterial.Get();
 	if (!Parent) return;
 	WaterMaterial = UMaterialInstanceDynamic::Create(Parent, this);
 	FarPlane->SetMaterial(0, WaterMaterial);
@@ -2855,6 +2855,63 @@ void AWaterSurface::UpdateSeaMap()
 	});
 }
 
+namespace ShipVariantLocal
+{
+	// How long the water keeps the ShipWakes permutation after the last wake source has gone (s): a ship turning back into
+	// range, or two passing one after the other, doesn't swap the material back and forth.
+	constexpr double kQuietSeconds = 30.0;
+
+	/** -SailingShipVariant=on|off|auto (measuring): always the ShipWakes permutation, never, or by the sources (default). */
+	int32 Forced()
+	{
+		static int32 Value = [] {
+			FString Arg;
+			if (FParse::Value(SailingArgs::Dev(), TEXT("SailingShipVariant="), Arg))
+			{
+				if (Arg.Equals(TEXT("on"), ESearchCase::IgnoreCase)) return 1;
+				if (Arg.Equals(TEXT("off"), ESearchCase::IgnoreCase)) return 0;
+			}
+			return -1;
+		}();
+		return Value;
+	}
+}
+
+UMaterialInterface* AWaterSurface::WaterV4Parent()
+{
+	if (bShipVariant && !bShipsMaterialTried)
+	{
+		bShipsMaterialTried = true;
+		ShipsMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MI_WaterV4_Ships.MI_WaterV4_Ships"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!ShipsMaterial) UE_LOG(LogSailing, Log, TEXT("Ship wakes: MI_WaterV4_Ships is not built yet; the water draws no ship wakes"));
+	}
+	return bShipVariant && ShipsMaterial ? ShipsMaterial.Get() : DetailedMaterial.Get();
+}
+
+void AWaterSurface::UpdateShipVariant(int32 SourceCount)
+{
+	// docs/ship-wake/: the wakes' vertex code cost 0.3-0.5 ms with no ship about even skipped by a branch (Mac, Dec 5), so it
+	// is compiled only into the ShipWakes permutation, drawn while there are wake sources.
+	if (!bV4 || !WaterMaterial) return;
+	const double Now = GetRenderTime();
+	if (SourceCount > 0) LastShipWakeTime = Now;
+	const int32 ForcedMode = ShipVariantLocal::Forced();
+	const bool bWant = ForcedMode >= 0 ? ForcedMode == 1 : (SourceCount > 0 || (bShipVariant && Now - LastShipWakeTime < ShipVariantLocal::kQuietSeconds));
+	if (bWant == bShipVariant) return;
+	bShipVariant = bWant;
+	UMaterialInterface* Parent = WaterV4Parent();
+	if (Parent == WaterMaterial->Parent) return;
+	UMaterialInstanceDynamic* Next = UMaterialInstanceDynamic::Create(Parent, this);
+	Next->CopyParameterOverrides(WaterMaterial);   // every map, rect and value bound so far
+	WaterMaterial = Next;
+	FarPlane->SetMaterial(0, WaterMaterial);
+	for (UProceduralMeshComponent* Ring : Rings)
+	{
+		if (Ring) Ring->SetMaterial(0, WaterMaterial);
+	}
+	UE_LOG(LogSailing, Log, TEXT("Ship wakes: water material %s (%d sources)"), *Parent->GetName(), SourceCount);
+}
+
 void AWaterSurface::UpdateMaterial()
 {
 	const FWaveField* Waves = GetWaves();
@@ -2885,6 +2942,7 @@ void AWaterSurface::UpdateMaterial()
 		// amplitude (0 = none). sailing.ShipWakes 0 / -SailingNoShipWakes leave the game mode's list empty, so nothing draws.
 		const double Now = GetRenderTime();
 		const int32 Count = Waves->GetWakeSourceCount();
+		UpdateShipVariant(Count);
 		for (int32 I = 0; I < Sailing::FKelvinWake::MaxSources; ++I)
 		{
 			FLinearColor A(0.f, 0.f, 1.f, 0.f), B(0.f, 0.f, 0.f, 0.f);

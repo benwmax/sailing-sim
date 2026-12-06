@@ -351,6 +351,16 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> OceanMaskMap;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ClassicMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> DetailedMaterial;
+	/** docs/ship-wake/: M_WaterV4's ShipWakes permutation (MI_WaterV4_Ships, the wakes' vertex code compiled in), loaded on
+	 *  first use; null until make_materials.py has built it (then the plain one draws no ship wakes). */
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ShipsMaterial;
+	bool bShipsMaterialTried = false;
+	bool bShipVariant = false;          // WaterMaterial's parent is ShipsMaterial
+	double LastShipWakeTime = -1.0e9;   // render time a wake source was last present
+	/** Picks the plain or the ShipWakes permutation for the wake sources present (on as one appears, off after a quiet
+	 *  spell), carrying every parameter over to the new instance. -SailingShipVariant=on|off|auto. */
+	void UpdateShipVariant(int32 SourceCount);
+	UMaterialInterface* WaterV4Parent();
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> DetailAMap;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> DetailBMap;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> DetailCMap;
