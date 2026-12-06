@@ -100,7 +100,13 @@ The second pass (`Inputs/pr880/pc-a43909b/`) still showed white curtains, on the
 deck, and the trench was there in the classic stills too. It is the hull clip: `FHullClipMap::Drop` drops any water
 point inside her plan, over the sheer as well (upright, the water over a buried lee deck), so lying on her side the sea
 beside her deck was dropped to the clip's 2 m cap, and the foam showed on the trench's walls. With capsize water on, the
-clip comes off past 60 deg of tilt (on again under 50): a boat that far over has her cockpit flooded anyway.
+clip comes off past 75 deg of tilt (on again under 65, `FHullClipMap::ClipOffOver`): a boat that far over has her cockpit flooded anyway.
+
+**Dec 6: the cut moved from 60 to 75 deg.** At 60 (on again under 50) a J/22 heeled about 50 deg in an ocean gale
+(`-SailingWind=45`) pitched past 60, the clip came off and stayed off until she was back under 50, and from the helm the
+sea, gale foam and all, was drawn inside her cabin through the companionway (a black-and-white cellular pattern). A
+knockdown keeps the clip now; it comes off only lying on her side, where the trench was. Compare with
+`-SailingClassicCapsizeWater` (the clip never comes off) and `-SailingNoHullClip` (always off).
 
 `-SailingKnockdownAt=<s>,<deg>` lays her over in one frame, which the contacts treat as a jump (no slap); for the slap
 in stills, `-SailingKnockdownAt=<s>,<deg>,<seconds>` rolls her over that long (1.2 s is about a dinghy's), holding her to the angle each frame (added a slice a frame, her righting moment took most of each back: the Mac's first rolled stills never passed 40 deg). It runs on the boat's physics clock, so record continuously and pick the frames by the telemetry.

@@ -115,6 +115,22 @@ bool FVisualHullClipTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s: water over the sheer drops inside the gunwale"), *Name),
 			Map.Drop(MidX, EdgeY, SheerZ + 0.1, FMath::Cos(FMath::DegreesToRadians(25.0))) > 0.1);
 	}
+	// docs/capsize-water/: the clip stays on through a knockdown (a J/22 at 50 deg pitching past 60 in an ocean gale
+	// showed the sea inside her cabin) and comes off only lying on her side.
+	{
+		bool bOff = false;
+		for (const double Tilt : { 50.0, 62.0, 70.0, 55.0 })
+		{
+			bOff = FHullClipMap::ClipOffOver(bOff, Tilt);
+			TestFalse(FString::Printf(TEXT("Hull clip stays on through a knockdown (%.0f deg)"), Tilt), bOff);
+		}
+		bOff = FHullClipMap::ClipOffOver(bOff, 88.0);
+		TestTrue(TEXT("Hull clip comes off lying on her side (88 deg)"), bOff);
+		bOff = FHullClipMap::ClipOffOver(bOff, 70.0);
+		TestTrue(TEXT("Hull clip stays off coming up through 70 deg (no flicker)"), bOff);
+		bOff = FHullClipMap::ClipOffOver(bOff, 60.0);
+		TestFalse(TEXT("Hull clip back on under 65 deg"), bOff);
+	}
 	// M_WaterV4 mirrors FHullClipMap::Drop (keep them in step).
 	FString Script;
 	if (FFileHelper::LoadFileToString(Script, *FPaths::Combine(FPaths::ProjectDir(), TEXT("scripts/make_materials.py"))))
