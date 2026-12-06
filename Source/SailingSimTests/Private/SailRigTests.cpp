@@ -72,5 +72,12 @@ bool FVisualSailRigTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("M_SailCloth has Age (unset)"), Main->GetScalarParameterValue(TEXT("Age"), Age) && Age < 0.f);
 		TestTrue(TEXT("M_SailCloth has Care"), Main->GetScalarParameterValue(TEXT("Care"), Care) && Care >= 0.f);
 	}
+	// docs/jib-window-shadow/: the jib's window shadows like cloth unless -SailingClassicWindowShadow sets WindowShadow 0.
+	const UMaterialInterface* Jib = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MI_Sail_Jib.MI_Sail_Jib"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (TestNotNull(TEXT("MI_Sail_Jib"), Jib))
+	{
+		float WindowShadow = -1.f;
+		TestTrue(TEXT("M_SailCloth has WindowShadow (1: the window shadows like cloth)"), Jib->GetScalarParameterValue(TEXT("WindowShadow"), WindowShadow) && WindowShadow == 1.f);
+	}
 	return true;
 }

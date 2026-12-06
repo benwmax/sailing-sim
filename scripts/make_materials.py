@@ -3547,7 +3547,18 @@ def build_sail_cloth():
     dither = node(mat, unreal.MaterialExpressionMaterialFunctionCall, -400, 600)
     dither.set_editor_property("material_function", unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA"))
     connect(wmask, "", dither, "Alpha Threshold")
-    MEL.connect_material_property(dither, "", unreal.MaterialProperty.MP_OPACITY_MASK)
+    # docs/jib-window-shadow/: in the shadow passes the window is cloth (WindowShadow 1). Our shadows can't pass the cloth's
+    # third of the sun, so the sail's shadow on the sea is solid and the dithered window let a hard-edged, evenly lit pane of
+    # sun through it: from the helm a flat pale-green quad on the lee water (Gulf 20 kn, close-hauled). The pawn sets 0 for
+    # -SailingClassicWindowShadow (the window lets the sun through, as before).
+    win_shadow = scalar(mat, "WindowShadow", 1.0, -400, 750)
+    shadow_mask = node(mat, unreal.MaterialExpressionMax, -250, 700)
+    connect(dither, "", shadow_mask, "A")
+    connect(win_shadow, "", shadow_mask, "B")
+    shadow_pass = node(mat, unreal.MaterialExpressionShadowPassSwitch, -100, 600)
+    connect(dither, "", shadow_pass, "Default")
+    connect(shadow_mask, "", shadow_pass, "Shadow")
+    MEL.connect_material_property(shadow_pass, "", unreal.MaterialProperty.MP_OPACITY_MASK)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     # Instances: the J/22 main (battens, insignia, number), the jib, the spinnaker (nylon, red).

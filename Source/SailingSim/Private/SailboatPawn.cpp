@@ -793,6 +793,10 @@ void ASailboatPawn::RebuildBoatVisuals()
 		Mid->SetScalarParameterValue(TEXT("LeechLean"), LeechLean(C.Jib));
 		Mid->SetScalarParameterValue(TEXT("PanelWidth"), Lay.PanelWidth);
 		Mid->SetScalarParameterValue(TEXT("Window"), Lay.JibWindow);
+		// docs/jib-window-shadow/: the window casts the cloth's shadow (M_SailCloth's WindowShadow, 1 by default);
+		// -SailingClassicWindowShadow lets the sun through it as before (a lit pane on the sea inside the sail's shadow).
+		static SailingArgs::FCachedFlag ClassicWindowShadowArg(TEXT("SailingClassicWindowShadow"));
+		Mid->SetScalarParameterValue(TEXT("WindowShadow"), ClassicWindowShadowArg.Get() ? 0.f : 1.f);
 	}
 	// Realism audit 7: the spinnaker's own cloth (M_SailCloth Layout 5: horizontal panels, a radial head) and the
 	// sailmaker's detail; it had kept the material's defaults, a main's crosscut lines on red nylon.
