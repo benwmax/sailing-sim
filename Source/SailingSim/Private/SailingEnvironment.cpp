@@ -592,6 +592,8 @@ void ASailingEnvironment::BeginPlay()
 	// Rain v2: each layer its own instance of M_Rain with its streaks (RainV2.h LayerAt). -SailingClassicRain keeps the old
 	// two cylinders at their old sizes and leaves every new parameter at its default, which is the old formula.
 	bClassicRain = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicRain"));
+	RainLayersOverride = 0;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLayers="), RainLayersOverride);
 	RainMids.Reset();
 	for (int32 I = 0; I < RainLayers.Num(); ++I)
 	{
@@ -748,10 +750,9 @@ void ASailingEnvironment::UpdateRainLight()
 int32 ASailingEnvironment::RainLayersDrawn() const
 {
 	if (bClassicRain) return FMath::Min(2, RainLayers.Num());
-	// -SailingRainLayers=<n>: another count, for measuring the cost per layer.
-	int32 Override = 0;
-	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLayers="), Override);
-	return FMath::Min(SailingRain::LayerCountFor(int32(USailingSettings::Get()->Quality), Override), RainLayers.Num());
+	// -SailingRainLayers=<n> (read in BeginPlay): another count, for measuring the cost per layer. The tier is read live, so
+	// a change of quality in Settings changes the layers at once (the drop box keeps BeginPlay's count until the next load).
+	return FMath::Min(SailingRain::LayerCountFor(int32(USailingSettings::Get()->Quality), RainLayersOverride), RainLayers.Num());
 }
 
 namespace
