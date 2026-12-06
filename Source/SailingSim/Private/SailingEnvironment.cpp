@@ -1625,8 +1625,9 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 		const bool bMayFlash = bClassic || SailingLightning::MayFlash(LightningClock, FlashStart, bReduce);
 		if (FlashArgs().bDebug)
 		{
-			UE_LOG(LogSailing, Log, TEXT("Lightning: strike at %.3f s (%.1f km), %s"), LightningClock, Distance / 1000.f,
-				bMayFlash ? TEXT("flash") : TEXT("held back (comfort gap), thunder only"));
+			UE_LOG(LogSailing, Log, TEXT("Lightning: strike at %.3f s (%.1f km), %s, night %.2f, flash light scale %.2f"), LightningClock, Distance / 1000.f,
+				bMayFlash ? TEXT("flash") : TEXT("held back (comfort gap), thunder only"), NightAmount,
+				bClassic ? 1.f : SailingLightning::FlashLightScale(NightAmount, FlashArgs().NightScale));
 		}
 		if (bMayFlash)
 		{
