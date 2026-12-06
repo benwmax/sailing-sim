@@ -1419,6 +1419,7 @@ void AWaterSurface::UpdateHullClip()
 		if (!HullClipTexture || Type != HullClipBoatType || FMath::Abs(HullClip.MainDepth - M.HullDepth()) > 0.005)
 		{
 			HullClip.Build(Hulls, M.HullDepth());
+			if (Type != HullClipBoatType) ClipOverSwitch.Reset();   // a new boat starts upright, clipped
 			HullClipBoatType = Type;
 			if (!HullClipTexture)
 			{
@@ -1447,13 +1448,22 @@ void AWaterSurface::UpdateHullClip()
 		// sheer too (upright that is the water over a buried lee deck); lying on her side, the sea beside her deck is inside
 		// her plan, and the clip dug a trench there down to its cap (the dark pit beside a knocked-down Sunfish in the PC's
 		// stills, classic too). A boat that far over has her cockpit flooded anyway. Off past 60 deg of tilt, on again
-		// under 50 (no flicker at the edge).
+		// after 1.5 s under 57 (FHullClipOverSwitch; docs/cabin-water-knockdown/: waiting for 50 left the sea in
+		// her cabin while she sailed on at 55 after a knockdown).
 		if (CapsizeWaterOn())
 		{
+			const double Dt = GetWorld() ? double(GetWorld()->GetDeltaSeconds()) : 0.0;
 			const double TiltDeg = Q.Tilt() / kDegToRad;
-			bClipOffOver = bClipOffOver ? TiltDeg > 50.0 : TiltDeg > 60.0;
+			const bool bWasOff = bClipOffOver;
+			bClipOffOver = ClipOverSwitch.Update(TiltDeg, Dt);
+			// One line per change, to match a still to the clip's state (a knockdown's cabin, the trench beside her deck).
+			if (bClipOffOver != bWasOff) UE_LOG(LogTemp, Display, TEXT("Hull clip %s at tilt %.1f deg"), bClipOffOver ? TEXT("off") : TEXT("on"), TiltDeg);
 		}
-		else bClipOffOver = false;
+		else
+		{
+			ClipOverSwitch.Reset();
+			bClipOffOver = false;
+		}
 		Set(TEXT("HullClipA"), O.X, O.Y, O.Z, NoClipArg.Get() || bClipOffOver ? 0.0 : 1.0);
 		Set(TEXT("HullClipB"), Ax.X, Ax.Y, Ax.Z, S.SheerZ);
 		Set(TEXT("HullClipC"), Ay.X, Ay.Y, Ay.Z, S.SheerRise);

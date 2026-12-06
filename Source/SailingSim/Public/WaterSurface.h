@@ -519,6 +519,7 @@ private:
 	TMap<TWeakObjectPtr<AActor>, Sailing::FCapsizeWater> CapsizeContacts;
 	TArray<FWakeGrid::FKick> PendingKicks;
 	bool bClipOffOver = false; // the player's boat is far over: no hull clip (UpdateHullClip)
+	Sailing::FHullClipOverSwitch ClipOverSwitch;
 	void UpdateCapsizeWater(float DeltaSeconds);
 	// The bow crash kit (docs/bow-crash/, BowCrashVisuals.cpp): each boat's contact strip, updated before the wake grid's step
 	// (its blows go into it); UpdateSpray throws the wings from this frame's contacts.
