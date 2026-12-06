@@ -474,7 +474,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FoamGridMap;
 	void UpdateFoamGrid(const FDetailUploadPtr& Done);
 	/** Foam memory (docs/foam-memory/; storm deep dive O2, O4): the foam the breakers leave, remembered for 20-40 s over
-	 *  256 m (Medium, High) or 512 m (Ultra) round the camera at 1 m (Sailing::FFoamMemory), stepped at 10 Hz on a worker after a detail frame. M_WaterV4
+	 *  256 m (Medium), 384 m (High) or 512 m (Ultra) round the camera at 1 m (Sailing::FFoamMemory), stepped at 10 Hz on a worker after a detail frame. M_WaterV4
 	 *  reads it (FoamMemory: R foam, G freshness; FoamMemoryRect) to draw wind-drawn streaks and the turquoise under fresh
 	 *  foam. Medium and above, not with -SailingClassicWater; -SailingNoFoamMemory turns it off, -SailingFoamMemoryHz=<2..20>
 	 *  sets the step rate (10). */

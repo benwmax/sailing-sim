@@ -13,7 +13,7 @@ bool FSailingFoamMemoryWaterTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("Low: off"), AWaterSurface::FoamMemoryCells(false, 0, false), 0);
 	TestEqual(TEXT("Medium: 256 m at 1 m"), AWaterSurface::FoamMemoryCells(false, 1, false), 256);
-	TestEqual(TEXT("High: 256 m (the storm view's budget)"), AWaterSurface::FoamMemoryCells(false, 2, false), 256);
+	TestEqual(TEXT("High: 384 m"), AWaterSurface::FoamMemoryCells(false, 2, false), 384);
 	TestEqual(TEXT("Ultra: 512 m"), AWaterSurface::FoamMemoryCells(false, 2, true), 512);
 	TestEqual(TEXT("-SailingNoFoamMemory: off"), AWaterSurface::FoamMemoryCells(true, 2, true), 0);
 

@@ -8,7 +8,7 @@ all three.
 ## How it works
 
 - `FFoamMemory` (`Source/SailingPhysics/Public/FoamMemory.h`, plain C++) is a square map of 1 m cells around the camera:
-  256 on Medium and High (High was 384 until the storm view's budget, Dec 5: `-SailingFoamMemoryCells=384` brings it back for measuring), 512 on Ultra (none on Low or with `-SailingClassicWater`, which draws M_Water). Two channels: foam (R) and
+  256 on Medium, 384 on High, 512 on Ultra (none on Low or with `-SailingClassicWater`, which draws M_Water). Two channels: foam (R) and
   freshness (G). B is reserved for the far wake lanes (cloud list item 10); A is spare.
 - It steps at 10 Hz on a worker (rows through `ParallelFor`, background priority), fed by the same cap fold the shader
   uses: the chop's `JCap` x the long trains' Jacobian, folded with `FoldScale` against the solved threshold
@@ -72,6 +72,15 @@ When no cap breaks anywhere (every band's solved threshold is the calm sentinel)
 does not step and nothing is uploaded. When a step leaves the layer empty, the texture is not uploaded and
 `FoamMemoryRect.w` is 0, so M_WaterV4 skips the read on that per-frame value, not only outside the layer's square.
 A boat's wash in calm water stays the wake grid's and W4's foam grid's.
+
+## Measured on the Mac (Dec 6, head c1ccd3e83 on main b5cb5e93c, alternating runs)
+
+- Main against head, GPU ms: storm High 20.23 vs 20.13, storm Medium 16.09 vs 15.89, slip High 20.81 vs 21.01, slip
+  Medium 14.21 vs 14.12: all within noise. Water CPU +0.03-0.09 ms. The switches, 384 cells and 4 Hz: nothing measurable.
+- Frame-time tails, High, storm view and the Ocean gale demo: p99 off 24.7 / 23.2, 256 cells 24.5 / 22.7, 384 cells
+  24.3 / 23.4 ms; worst frames the same in every run, off included. So High takes 384 at 10 Hz (storm ledger's call).
+- Worker step (`Sailing_WaterFoamMemory`, pool threads, not the game thread): 256 cells mean 3.3 ms (storm), 2.4 (slip);
+  384 cells mean 6.5-6.7 ms, worst 8.5, about 9 a second.
 
 ## Medium fallback
 

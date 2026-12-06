@@ -13,7 +13,7 @@ namespace Sailing
 	 * down the wind instead of being a pattern printed on the sea.
 	 *
 	 * W4's foam grid (AWaterSurface::FFoamGrid) already remembers each cap for about 4 s over 64 m at 0.25 m: Monahan's
-	 * stage-B residue. This is the layer under it: 1 m cells, 256 of them a side on Medium and High, 512 on Ultra,
+	 * stage-B residue. This is the layer under it: 1 m cells, 256 / 384 / 512 of them a side on Medium / High / Ultra,
 	 * stepped at 10 Hz. Two channels:
 	 *  - Foam (0..1): the share of the cell under old foam. Fed by the caps (and the boats' wash), carried by the surface
 	 *    drift, gathered across the wind into lines by Langmuir circulation (windrows: the surface converges along lines
@@ -46,8 +46,8 @@ namespace Sailing
 	public:
 		static constexpr float kCellM = 1.f;
 		/** Cells a side by quality tier (0 Low: off, 1 Medium, 2 High, 3 Ultra). */
-		// Medium and High 256 (High's frame budget, storm ledger Dec 5: 384 waits for room), Ultra (3) 512.
-		static int CellsForTier(int Tier) { return Tier <= 0 ? 0 : (Tier <= 2 ? 256 : 512); }
+		// Medium 256, High 384, Ultra (3) 512 (Mac Dec 6: 384 on High free on the GPU, no frame-time tail; storm ledger).
+		static int CellsForTier(int Tier) { return Tier <= 0 ? 0 : (Tier == 1 ? 256 : (Tier == 2 ? 384 : 512)); }
 		/** The layer's step (s): 10 Hz. Lines form over seconds; a faster step only costs worker time. */
 		static constexpr double kStepSeconds = 0.1;
 		/** The freshness e-fold (s). */
