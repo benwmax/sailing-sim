@@ -513,6 +513,9 @@ void ATrafficManager::UpdateWakeSources(ASailingGameMode* GM, double PlayerX, do
 		if (S.Amplitude <= 1e-3) continue;
 		const double D = FMath::Sqrt(FMath::Square(V.Power.X - PlayerX) + FMath::Square(V.Power.Y - PlayerY));
 		if (D > FKelvinWake::FadeEndM + V.Power.Type.Length) continue;
+		// Only wakes that will reach her with some height (drawing away outside her V, or small and far, they would only
+		// switch the water to its ship-wake permutation: docs/ship-wake/).
+		if (FKelvinWake::ReachHeight(S, PlayerX, PlayerY) < FKelvinWake::MinReachHeight) continue;
 		Near.Add({ D, S });
 	}
 	Near.Sort([](const FCandidate& A, const FCandidate& B) { return A.Dist < B.Dist; });

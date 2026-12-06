@@ -74,3 +74,11 @@ wake mostly pitches her: Mac, Dec 5: pitch 2-3x, roll unchanged). The wake reach
 The power vessels' own bow wave and wash near the hull (after Dec 11), a far wake map with lanes and slicks (V2), wakes
 reflecting off the shore, wakes in shallow water (the closed form is deep water: in the channel's shallows the real V
 widens), foam on the wake's crests.
+
+## Which wakes are carried (Dec 6)
+
+`ATrafficManager::UpdateWakeSources` keeps a moving power vessel only if `FKelvinWake::ReachHeight` at the player is at
+least `MinReachHeight` (1.5 cm): the highest of her diverging waves that will pass the player while she holds her course
+(abeam or ahead: at the offset from her track; astern inside her V plus 5 deg: at the distance; astern outside it: none,
+she is drawing away). A far small boat or one drawing away would only switch the water to its ship-wake permutation (Mac,
+Dec 6: two such sources at the slip cost 0.6 ms on High). `SailingSim.Physics.ShipWake.Reach`.
