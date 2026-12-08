@@ -54,6 +54,7 @@ material rebuild looks exactly as before.
 ## Switches (for compared stills)
 
 - `-SailingStillPlants`: reeds, grass and trees hold still (still materials, `PlantWind` 0).
+- `-SailingNoCoveReeds`: no cattail and rush clumps on the reed coves; `-SailingCoveReedShadows=0`: those clumps cast no shadow (measuring).
 - `-SailingClassicWet`: the land stays dry in any weather.
 - `-SailingWet=<0..1>`: holds the land at that wetness (film, soaked and puddles alike), for stills of the wet look in fair
   weather.

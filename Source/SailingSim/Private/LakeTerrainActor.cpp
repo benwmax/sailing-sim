@@ -1541,7 +1541,8 @@ void ALakeTerrainActor::PlaceShoreEdges()
 	// cove piece (export_edges.py leaves the kit's baked stand-ins out: they could not bend). By kind: 0 cattail, 1 rush.
 	TArray<FTransform> CoveReeds[2];
 	UStaticMesh* CoveMeshes[2] = { nullptr, nullptr };
-	if (!FParse::Param(SailingArgs::Dev(), TEXT("SailingNoReeds")))
+	// -SailingNoCoveReeds leaves the cove clumps out (measuring); -SailingCoveReedShadows=0 keeps them but without shadows.
+	if (!FParse::Param(SailingArgs::Dev(), TEXT("SailingNoReeds")) && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoCoveReeds")))
 	{
 		CoveMeshes[0] = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, TEXT("/Game/World/Props/SM_Reeds_0.SM_Reeds_0"), nullptr, LOAD_NoWarn | LOAD_Quiet));
 		CoveMeshes[1] = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, TEXT("/Game/World/Props/SM_Reeds_1.SM_Reeds_1"), nullptr, LOAD_NoWarn | LOAD_Quiet));
@@ -1642,6 +1643,8 @@ void ALakeTerrainActor::PlaceShoreEdges()
 		Comp->bVisibleInRayTracing = false;
 		Comp->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
 		Comp->SetCullDistances(0, 400.f * 100.f);
+		int32 CoveShadows = 1;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingCoveReedShadows="), CoveShadows) && CoveShadows == 0) Comp->SetCastShadow(false);
 		Comp->SetUseConservativeBounds(true);
 		Comp->SetCanEverAffectNavigation(false);
 		Comp->RegisterComponent();
