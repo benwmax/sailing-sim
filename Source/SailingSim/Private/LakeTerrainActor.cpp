@@ -1537,6 +1537,31 @@ void ALakeTerrainActor::PlaceShoreEdges()
 		for (int32 Dx = -2; Dx <= 2; ++Dx) for (int32 Dy = -2; Dy <= 2; ++Dy) Lots.Add(Cell + FIntPoint(Dx, Dy));
 	}
 	const bool bCoarse = T.GetCell() >= 9.99;
+	// Wet world (docs/wet-world/): the reed coves' cattails and rushes are Track B's clumps on the wind twins, stood here on each
+	// cove piece (export_edges.py leaves the kit's baked stand-ins out: they could not bend). By kind: 0 cattail, 1 rush.
+	TArray<FTransform> CoveReeds[2];
+	UStaticMesh* CoveMeshes[2] = { nullptr, nullptr };
+	if (!FParse::Param(SailingArgs::Dev(), TEXT("SailingNoReeds")))
+	{
+		CoveMeshes[0] = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, TEXT("/Game/World/Props/SM_Reeds_0.SM_Reeds_0"), nullptr, LOAD_NoWarn | LOAD_Quiet));
+		CoveMeshes[1] = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, TEXT("/Game/World/Props/SM_Reeds_1.SM_Reeds_1"), nullptr, LOAD_NoWarn | LOAD_Quiet));
+	}
+	auto StandCove = [&](const FVector2D& Mid, const FVector2D& Along, const FVector2D& Water, uint32 Seed)
+	{
+		// The kit's stand: 0.5 m of water to the bank, patchy; over the 4 m piece and from 4 m out to 3 m in, by the ground.
+		for (int32 K = 0; K < 12; ++K)
+		{
+			const uint32 Hk = Hash(Seed + uint32(K) * 2654435761u);
+			const double U = (((Hk & 1023) / 1023.0) - 0.5) * PieceM, V = ((Hk >> 10) & 1023) / 1023.0 * 7.0 - 4.0;
+			const FVector2D Q = Mid + Along * U - Water * V;
+			const double Z = T.HeightAt(Q.X, Q.Y);
+			if (Z < -0.45 || Z > 0.5 || ((Hk >> 20) & 7) == 0) continue;
+			const int32 Kind = Z < 0.05 ? 0 : 1;
+			if (!CoveMeshes[Kind]) continue;
+			const float S = 0.75f + 0.55f * ((Hk >> 23) & 255) / 255.f;
+			CoveReeds[Kind].Add(FTransform(FRotator(0.f, float(Hash(Hk) & 255) * 1.41f, 0.f), FVector(Q.X, Q.Y, FMath::Max(Z, -0.35)) * CmPerMeter, FVector(S)));
+		}
+	};
 	for (int32 R = 4; R < T.GetRows() - 4; ++R)
 	{
 		for (int32 C = 4; C < T.GetCols() - 4; ++C)
@@ -1571,6 +1596,7 @@ void ALakeTerrainActor::PlaceShoreEdges()
 			const FVector2D P(X + Water.X * Shift, Y + Water.Y * Shift);
 			const FVector2D Along(-Water.Y, Water.X);
 			Lay(Type, P - Along * 0.5 * PieceM, P + Along * 0.5 * PieceM, Water, Hh, 0.0);
+			if (Type == TEXT("reedcove")) StandCove(P, Along, Water, Hh);
 			++Natural;
 		}
 	}
@@ -1601,7 +1627,29 @@ void ALakeTerrainActor::PlaceShoreEdges()
 			EdgeModels.Add(Comp);
 		}
 	}
-	SAIL_LOG(Display, TEXT("Shore edges: %d pieces (%d lot wall segments in %d runs, %d natural shore nodes), %d of %d meshes"), Instances, Walls, Runs.Num(), Natural, Loaded, int32(UE_ARRAY_COUNT(Types)) * Variants);
+	int32 CoveSwapped[2] = { 0, 0 };
+	for (int32 Kind = 0; Kind < 2; ++Kind)
+	{
+		if (!CoveMeshes[Kind] || CoveReeds[Kind].Num() == 0) continue;
+		// As PlaceReeds' cattails and rushes: hierarchical, drawn to 400 m, on the wind twins.
+		UHierarchicalInstancedStaticMeshComponent* Comp = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+		Comp->SetupAttachment(RootComponent);
+		Comp->SetStaticMesh(CoveMeshes[Kind]);
+		CoveSwapped[Kind] = SailingPlants::ApplyWind(Comp);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->bAffectDynamicIndirectLighting = false;
+		Comp->bAffectDistanceFieldLighting = false;
+		Comp->bVisibleInRayTracing = false;
+		Comp->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
+		Comp->SetCullDistances(0, 400.f * 100.f);
+		Comp->SetUseConservativeBounds(true);
+		Comp->SetCanEverAffectNavigation(false);
+		Comp->RegisterComponent();
+		Comp->AddInstances(SailingFrame::ToWorldTransforms(GetWorld(), CoveReeds[Kind]), false, true);
+		EdgeModels.Add(Comp);
+	}
+	SAIL_LOG(Display, TEXT("Shore edges: %d pieces (%d lot wall segments in %d runs, %d natural shore nodes), %d of %d meshes; reed coves %d cattail and %d rush clumps (wind twins %d/%d)"),
+		Instances, Walls, Runs.Num(), Natural, Loaded, int32(UE_ARRAY_COUNT(Types)) * Variants, CoveReeds[0].Num(), CoveReeds[1].Num(), CoveSwapped[0], CoveSwapped[1]);
 }
 
 void ALakeTerrainActor::PlaceUnderstory()
