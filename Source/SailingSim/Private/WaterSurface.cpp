@@ -423,7 +423,7 @@ void AWaterSurface::CreateWaterMaterial()
 {
 	// -SailingClassicWater: M_Water on every tier (measuring the V4 water's cost).
 	bV4 = Tier >= 1 && DetailedMaterial != nullptr && !FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicWater"));
-	UMaterialInterface* Parent = bV4 ? DetailedMaterial.Get() : ClassicMaterial.Get();
+	UMaterialInterface* Parent = bV4 ? WaterV4Parent() : ClassicMaterial.Get();
 	if (!Parent) return;
 	WaterMaterial = UMaterialInstanceDynamic::Create(Parent, this);
 	FarPlane->SetMaterial(0, WaterMaterial);
@@ -970,6 +970,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		// docs/bow-crash/: every boat's contact strip, so its slams' blows go into this step too (UpdateSpray throws the wings).
 		UpdateBowCrash(SimDt);
 		UpdateWakeGrid(SimDt);
+		UpdateFarWake();
 		UpdateShoreMap();
 		// docs/spray-backlit/: -SailingNoSpray draws no spray at all, to tell what on the water is spray in a still.
 		static SailingArgs::FCachedFlag NoSprayArg(TEXT("SailingNoSpray"));
@@ -1177,6 +1178,7 @@ void AWaterSurface::UpdateDetail()
 			if (Done->RippleN > 0) UploadPackedMips(RippleBMap, Done->Ripple, Done->RippleN);
 			if (Done->CapillaryN > 0) UploadPackedMips(CapillaryBMap, Done->Capillary, Done->CapillaryN);
 			UpdateFoamGrid(Done);
+			UpdateFoamMemory(Done);
 		}
 	}
 	if (bUploadPending) return;
@@ -1356,6 +1358,12 @@ void AWaterSurface::UpdateDetail()
 			Out->Tile = float(A.Tile);
 			Out->CapShort = CapShort;
 			Out->FoldScale = FoldScale;
+			// Foam memory (docs/foam-memory/): what its feed needs to fold the long trains in as this solve did.
+			Out->LongTrains = Long;
+			Out->TrainOmegaMax = OmegaMax;
+			Out->TrainChop = Choppiness;
+			Out->CapTime = CapTime;
+			Out->CapTarget = CapTarget;
 		}
 		if (bRipple)
 		{
@@ -1419,6 +1427,7 @@ void AWaterSurface::UpdateHullClip()
 		if (!HullClipTexture || Type != HullClipBoatType || FMath::Abs(HullClip.MainDepth - M.HullDepth()) > 0.005)
 		{
 			HullClip.Build(Hulls, M.HullDepth());
+			if (Type != HullClipBoatType) ClipOverSwitch.Reset();   // a new boat starts upright, clipped
 			HullClipBoatType = Type;
 			if (!HullClipTexture)
 			{
@@ -1447,13 +1456,22 @@ void AWaterSurface::UpdateHullClip()
 		// sheer too (upright that is the water over a buried lee deck); lying on her side, the sea beside her deck is inside
 		// her plan, and the clip dug a trench there down to its cap (the dark pit beside a knocked-down Sunfish in the PC's
 		// stills, classic too). A boat that far over has her cockpit flooded anyway. Off past 60 deg of tilt, on again
-		// under 50 (no flicker at the edge).
+		// after 1.5 s under 57 (FHullClipOverSwitch; docs/cabin-water-knockdown/: waiting for 50 left the sea in
+		// her cabin while she sailed on at 55 after a knockdown).
 		if (CapsizeWaterOn())
 		{
+			const double Dt = GetWorld() ? double(GetWorld()->GetDeltaSeconds()) : 0.0;
 			const double TiltDeg = Q.Tilt() / kDegToRad;
-			bClipOffOver = bClipOffOver ? TiltDeg > 50.0 : TiltDeg > 60.0;
+			const bool bWasOff = bClipOffOver;
+			bClipOffOver = ClipOverSwitch.Update(TiltDeg, Dt);
+			// One line per change, to match a still to the clip's state (a knockdown's cabin, the trench beside her deck).
+			if (bClipOffOver != bWasOff) UE_LOG(LogTemp, Display, TEXT("Hull clip %s at tilt %.1f deg"), bClipOffOver ? TEXT("off") : TEXT("on"), TiltDeg);
 		}
-		else bClipOffOver = false;
+		else
+		{
+			ClipOverSwitch.Reset();
+			bClipOffOver = false;
+		}
 		Set(TEXT("HullClipA"), O.X, O.Y, O.Z, NoClipArg.Get() || bClipOffOver ? 0.0 : 1.0);
 		Set(TEXT("HullClipB"), Ax.X, Ax.Y, Ax.Z, S.SheerZ);
 		Set(TEXT("HullClipC"), Ay.X, Ay.Y, Ay.Z, S.SheerRise);
@@ -2711,6 +2729,7 @@ void AWaterSurface::WaitForWorkers()
 	if (bConfigPending) { PendingConfig.Wait(); bConfigPending = false; }
 	if (bUploadPending) { PendingUpload.Wait(); bUploadPending = false; }
 	if (bFoamPending) { PendingFoam.Wait(); bFoamPending = false; }
+	if (bFoamMemoryPending) { PendingFoamMemory.Wait(); bFoamMemoryPending = false; }
 }
 
 void AWaterSurface::EndPlay(const EEndPlayReason::Type Reason)
@@ -2854,6 +2873,64 @@ void AWaterSurface::UpdateSeaMap()
 	});
 }
 
+namespace ShipVariantLocal
+{
+	// How long the water keeps the ShipWakes permutation after the last wake source has gone (s): a ship turning back into
+	// range, or two passing one after the other, doesn't swap the material back and forth.
+	constexpr double kQuietSeconds = 30.0;
+
+	/** -SailingShipVariant=on|off|auto (measuring): always the ShipWakes permutation, never, or by the sources (default). */
+	int32 Forced()
+	{
+		static int32 Value = [] {
+			FString Arg;
+			if (FParse::Value(SailingArgs::Dev(), TEXT("SailingShipVariant="), Arg))
+			{
+				if (Arg.Equals(TEXT("on"), ESearchCase::IgnoreCase)) return 1;
+				if (Arg.Equals(TEXT("off"), ESearchCase::IgnoreCase)) return 0;
+			}
+			return -1;
+		}();
+		return Value;
+	}
+}
+
+UMaterialInterface* AWaterSurface::WaterV4Parent()
+{
+	static const TCHAR* const Names[4] = { nullptr, TEXT("MI_WaterV4_Ships"), TEXT("MI_WaterV4_FarWake"), TEXT("MI_WaterV4_ShipsFarWake") };
+	const int32 Index = (bShipVariant ? 1 : 0) + (FarWakeOn() ? 2 : 0);
+	if (!bWaterV4VariantTried[Index])
+	{
+		bWaterV4VariantTried[Index] = true;
+		const FString Path = FString::Printf(TEXT("/Game/Materials/%s.%s"), Names[Index], Names[Index]);
+		WaterV4Variants[Index] = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!WaterV4Variants[Index]) UE_LOG(LogSailing, Log, TEXT("Water: %s is not built yet; M_WaterV4 draws (no ship wakes or far lanes)"), Names[Index]);
+	}
+	return Index > 0 && WaterV4Variants[Index] ? WaterV4Variants[Index].Get() : DetailedMaterial.Get();
+}
+
+void AWaterSurface::UpdateWaterVariant(int32 SourceCount)
+{
+	// docs/ship-wake/, docs/far-wake/: code a branch skips still costs the shader (the ship wakes 0.3-0.5 ms with no ship
+	// about, Mac Dec 5), so each is compiled only into its permutation and the water swaps to the one it needs.
+	if (!bV4 || !WaterMaterial) return;
+	const double Now = GetRenderTime();
+	if (SourceCount > 0) LastShipWakeTime = Now;
+	const int32 ForcedMode = ShipVariantLocal::Forced();
+	bShipVariant = ForcedMode >= 0 ? ForcedMode == 1 : (SourceCount > 0 || (bShipVariant && Now - LastShipWakeTime < ShipVariantLocal::kQuietSeconds));
+	UMaterialInterface* Parent = WaterV4Parent();
+	if (!Parent || Parent == WaterMaterial->Parent) return;
+	UMaterialInstanceDynamic* Next = UMaterialInstanceDynamic::Create(Parent, this);
+	Next->CopyParameterOverrides(WaterMaterial);   // every map, rect and value bound so far
+	WaterMaterial = Next;
+	FarPlane->SetMaterial(0, WaterMaterial);
+	for (UProceduralMeshComponent* Ring : Rings)
+	{
+		if (Ring) Ring->SetMaterial(0, WaterMaterial);
+	}
+	UE_LOG(LogSailing, Log, TEXT("Water material %s (%d ship wake sources)"), *Parent->GetName(), SourceCount);
+}
+
 void AWaterSurface::UpdateMaterial()
 {
 	const FWaveField* Waves = GetWaves();
@@ -2884,6 +2961,7 @@ void AWaterSurface::UpdateMaterial()
 		// amplitude (0 = none). sailing.ShipWakes 0 / -SailingNoShipWakes leave the game mode's list empty, so nothing draws.
 		const double Now = GetRenderTime();
 		const int32 Count = Waves->GetWakeSourceCount();
+		UpdateWaterVariant(Count);
 		for (int32 I = 0; I < Sailing::FKelvinWake::MaxSources; ++I)
 		{
 			FLinearColor A(0.f, 0.f, 1.f, 0.f), B(0.f, 0.f, 0.f, 0.f);
@@ -2923,6 +3001,11 @@ void AWaterSurface::UpdateMaterial()
 	// Storm look 1 (docs/storm-look/whitecaps/): -SailingClassicFoam draws the caps as before (M_WaterV4's FoamLife 0).
 	static SailingArgs::FCachedFlag ClassicFoamArg(TEXT("SailingClassicFoam"));
 	WaterMaterial->SetScalarParameterValue(TEXT("FoamLife"), ClassicFoamArg.Get() ? 0.f : 1.f);
+	// Foam memory (docs/foam-memory/): x the bubble glow under fresh foam (O4; -SailingNoBubbleGlow), y the gale streaks'
+	// cover by StreakCover past 40 kn (O2; -SailingClassicGaleStreaks keeps the rows that stop growing at 40 kn).
+	static SailingArgs::FCachedFlag NoBubbleGlowArg(TEXT("SailingNoBubbleGlow"));
+	static SailingArgs::FCachedFlag ClassicGaleStreaksArg(TEXT("SailingClassicGaleStreaks"));
+	WaterMaterial->SetVectorParameterValue(TEXT("FoamMemoryP"), FLinearColor(NoBubbleGlowArg.Get() ? 0.f : 1.f, ClassicGaleStreaksArg.Get() ? 0.f : 1.f, 0.f, 0.f));
 	static SailingArgs::FCachedFlag PolarizedArg(TEXT("SailingPolarized"));
 	const bool bPolarizedArg = PolarizedArg.Get();
 	WaterMaterial->SetScalarParameterValue(TEXT("Polarized"), (GPolarized != 0 || bPolarizedArg) ? 1.f : 0.f);
@@ -3335,6 +3418,214 @@ void AWaterSurface::UpdateWakeMap(float DeltaSeconds)
 		Px[0] = V; Px[1] = V; Px[2] = V; Px[3] = 255;
 	}
 	Upload(WakeMap, WakePixels, kWakeRes);
+}
+
+int32 AWaterSurface::FoamMemoryCells(bool bClassic, int32 InTier, bool bUltra)
+{
+	if (bClassic || InTier < 1) return 0;
+	return FFoamMemory::CellsForTier(bUltra ? 3 : InTier);
+}
+
+void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
+{
+	// Foam memory (docs/foam-memory/). Upload the last step if it is done; then step again from this detail frame.
+	if (bFoamMemoryPending && PendingFoamMemory.IsReady())
+	{
+		FFoamFrame Frame = PendingFoamMemory.Consume();
+		bFoamMemoryPending = false;
+		// An empty layer (calm water, or the foam all faded) is not uploaded and its rect's w is 0: M_WaterV4 skips the read
+		// on that per-frame value, so a calm marina pays nothing for the layer.
+		bFoamMemoryEmpty = Frame.Peak < 1e-3f;
+		if (Frame.N > 0 && WaterMaterial && bFoamMemoryEmpty)
+		{
+			WaterMaterial->SetVectorParameterValue(TEXT("FoamMemoryRect"), FLinearColor(Frame.X0, Frame.Y0, Frame.Size, 0.f));
+		}
+		else if (Frame.N > 0 && WaterMaterial)
+		{
+			if (!FoamMemoryMap || FoamMemoryMap->GetSizeX() != Frame.N)
+			{
+				FoamMemoryMap = MakeFloatMap(Frame.N, Frame.N, PF_FloatRGBA, false);
+				WaterMaterial->SetTextureParameterValue(TEXT("FoamMemory"), FoamMemoryMap);
+			}
+			UploadHalfs(FoamMemoryMap, Frame.Pixels, Frame.N, Frame.N, 4);
+			WaterMaterial->SetVectorParameterValue(TEXT("FoamMemoryRect"), FLinearColor(Frame.X0, Frame.Y0, Frame.Size, 1.f));
+		}
+	}
+	static SailingArgs::FCachedFlag NoFoamMemoryArg(TEXT("SailingNoFoamMemory"));
+	int32 Cells = FoamMemoryCells(NoFoamMemoryArg.Get() || !bV4, Tier, USailingSettings::Get()->Quality == ESailingQuality::Ultra);
+	// -SailingFoamMemoryCells=<64..1024> (measuring: High's 384 against its default 256), whole lattice blocks of 8.
+	static SailingArgs::FOnce CellsParsed;
+	static int32 CellsArg = 0;
+	if (CellsParsed.Take())
+	{
+		CellsArg = 0;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingFoamMemoryCells="), CellsArg);
+		if (CellsArg > 0) CellsArg = FMath::Clamp(CellsArg / 8 * 8, 64, 1024);
+	}
+	if (Cells > 0 && CellsArg > 0) Cells = CellsArg;
+	if (Cells <= 0)
+	{
+		if (WaterMaterial) WaterMaterial->SetVectorParameterValue(TEXT("FoamMemoryRect"), FLinearColor(0.f, 0.f, 256.f, 0.f));
+		FoamMemoryState.Reset();
+		bFoamMemoryEmpty = true;
+		return;
+	}
+	if (bFoamMemoryPending || !Done || Done->JCap.empty() || Done->N <= 0) return;
+	// At the layer's rate (10 Hz; -SailingFoamMemoryHz=<2..20> for the worker-time comparison) on the render clock (the world
+	// held: no step, so the lines don't wander under a still).
+	static SailingArgs::FOnce HzParsed;
+	static double StepSeconds = FFoamMemory::kStepSeconds;
+	if (HzParsed.Take())
+	{
+		float Hz = float(1.0 / FFoamMemory::kStepSeconds);
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingFoamMemoryHz="), Hz); // measuring
+		StepSeconds = 1.0 / FMath::Clamp(double(Hz), 2.0, 20.0);
+	}
+	// Idle: no cap breaks anywhere (every band's threshold is the calm sentinel) and nothing is left to fade: no step, no
+	// upload (a boat's wash in calm water is the wake grid's and W4's foam grid's, not this layer's).
+	if (bFoamMemoryEmpty && CapThrSmooth[0] < -0.5f && CapThrSmooth[1] < -0.5f && CapThrSmooth[2] < -0.5f && CapThrSmooth[3] < -0.5f)
+	{
+		FoamMemoryStepAt = -1.0;
+		return;
+	}
+	const double Now = GetRenderTime();
+	const double Dt = FoamMemoryStepAt < 0.0 ? StepSeconds : Now - FoamMemoryStepAt;
+	if (FoamMemoryStepAt >= 0.0 && Now >= FoamMemoryStepAt && Dt < 0.999 * StepSeconds) return;
+	FoamMemoryStepAt = Now;
+	if (!FoamMemoryState || FoamMemoryState->Size() != Cells)
+	{
+		FoamMemoryState = MakeShared<FFoamMemory, ESPMode::ThreadSafe>();
+		FoamMemoryState->Init(Cells);
+	}
+	const FVector CamCm = UGameplayStatics::GetPlayerCameraManager(this, 0) ? UGameplayStatics::GetPlayerCameraManager(this, 0)->GetCameraLocation() : GetActorLocation();
+	const FVector2D Cam = SailingFrame::ToMap(GetWorld(), CamCm);
+	FFoamMemoryParams P;
+	P.CapTarget = Done->CapTarget;
+	// The air's mean wind (what blows the foam: M_WaterV4's WindParams.z), not the sea's (a blow sea's is stronger).
+	const FWaveField* Field = GetWaves();
+	P.WindMs = Field ? Field->GetParams().AirWindKnots() * kKnot : 0.0;
+	if (const FWindField* Wind = GetWind())
+	{
+		// The sea's mean wind sets the streaks' direction (as M_WaterV4's patterns: WindParams); the drift is W4's, at the camera.
+		const float From = FMath::DegreesToRadians(Wind->GetParams().FromDegrees);
+		P.DownwindX = -FMath::Cos(From);
+		P.DownwindY = -FMath::Sin(From);
+		const Vec3 V = Wind->VelocityAt(Vec3(Cam.X, Cam.Y, 10.0), Now);
+		P.DriftX = V.X * 0.035;
+		P.DriftY = V.Y * 0.035;
+	}
+	// A paused or hitched frame: at most half a second of foam (FFoamMemory::Step's own cap).
+	const double StepDt = FMath::Clamp(Dt, 0.0, 0.5);
+	if (StepDt <= 0.0) return;
+	TSharedPtr<FFoamMemory, ESPMode::ThreadSafe> M = FoamMemoryState;
+	const FDetailUploadPtr D = Done;
+	// The caps' thresholds by vertex spacing, as M_WaterV4's capSolved (CapCal, CapCalFar: eased on the game thread).
+	const float CapThrNow[4] = { CapThrSmooth[0], CapThrSmooth[1], CapThrSmooth[2], CapThrSmooth[3] };
+	TSharedPtr<const TArray<float>, ESPMode::ThreadSafe> WakeF = WakeFoamPixels;
+	const FVector2D WakeO = WakeFoamOrigin;
+	const float WakeC = WakeFoamCell;
+	const int32 WakeN = WakeFoamN;
+	bFoamMemoryPending = true;
+	PendingFoamMemory = Async(EAsyncExecution::ThreadPool, [M, D, Cam, P, StepDt, Thr0 = CapThrNow[0], Thr1 = CapThrNow[1], Thr2 = CapThrNow[2], Thr3 = CapThrNow[3], WakeF, WakeO, WakeC, WakeN]() -> FFoamFrame
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WaterFoamMemory);
+		FFoamMemory& F = *M;
+		const int32 N = F.Size();
+		const double Cell = F.CellSize();
+		// The long trains' fold and the cap threshold on a lattice every 8 m over the layer (they change over tens of metres),
+		// each at the vertex spacing the mesh has there (M_WaterV4: max(0.5, dist / 64)), as the solve and the shader take them.
+		constexpr int32 kLat = 8;
+		const int32 LN = N / kLat + 2;
+		int32 GX0 = 0, GY0 = 0;
+		F.NextOrigin(Cam.X, Cam.Y, GX0, GY0);   // over the grid the step will source (it recentres only now and then)
+		const double LX0 = GX0 * Cell, LY0 = GY0 * Cell;
+		TArray<float> LatJ, LatThr;
+		LatJ.SetNumUninitialized(LN * LN);
+		LatThr.SetNumUninitialized(LN * LN);
+		{
+			double Spacings[4], Fades[4];
+			for (int32 K = 0; K < 4; ++K)
+			{
+				Spacings[K] = 0.5 * double(1 << K);
+				Fades[K] = FMath::Clamp(1.0 - 64.0 * Spacings[K] / 900.0, 0.0, 1.0);
+			}
+			const bool bTrains = D->LongTrains.Num() > 0;
+			const FWaveDetail::FLongJacobians LongJ(D->LongTrains.GetData(), D->LongTrains.Num(), D->TrainOmegaMax, D->TrainChop, Spacings, Fades, 4);
+			const float Thrs[4] = { Thr0, Thr1, Thr2, Thr3 };
+			for (int32 A = 0; A < LN; ++A)
+				for (int32 B = 0; B < LN; ++B)
+				{
+					const double X = LX0 + A * kLat * Cell, Y = LY0 + B * kLat * Cell;
+					const double Dist = FMath::Sqrt(FMath::Square(X - Cam.X) + FMath::Square(Y - Cam.Y));
+					const double SpK = FMath::Clamp(FMath::Log2(FMath::Max(Dist / 64.0, 0.5) / 0.5), 0.0, 2.999);
+					const int32 K0 = FMath::FloorToInt(SpK);
+					const double W = SpK - K0;
+					double Jl[4] = { 1.0, 1.0, 1.0, 1.0 };
+					if (bTrains) LongJ.Evaluate(X, Y, D->CapTime, Jl);
+					LatJ[A * LN + B] = float(FMath::Lerp(Jl[K0], Jl[K0 + 1], W));
+					// A band still calm (FWaveDetail's sentinel, under -0.5) keeps the point calm: never blend it into a threshold.
+					LatThr[A * LN + B] = (Thrs[K0] < -0.5f || Thrs[K0 + 1] < -0.5f) ? -1.f : FMath::Lerp(Thrs[K0], Thrs[K0 + 1], float(W));
+				}
+		}
+		const int32 DN = D->N;
+		const float Tile = D->Tile;
+		const float Ks = FMath::Min(D->CapShort, 2.f);
+		const float FoldScale = D->FoldScale;
+		auto Lattice = [&](const TArray<float>& V, double X, double Y)
+		{
+			const double U = FMath::Clamp((X - LX0) / (kLat * Cell), 0.0, LN - 1.001), Vv = FMath::Clamp((Y - LY0) / (kLat * Cell), 0.0, LN - 1.001);
+			const int32 A = FMath::FloorToInt(U), B = FMath::FloorToInt(Vv);
+			const float FA = float(U - A), FB = float(Vv - B);
+			const float Top = FMath::Lerp(V[A * LN + B], V[A * LN + B + 1], FB), Bot = FMath::Lerp(V[(A + 1) * LN + B], V[(A + 1) * LN + B + 1], FB);
+			return FMath::Lerp(Top, Bot, FA);
+		};
+		// The caps' cover at a point: the chop's whitecap Jacobian (nearest texel, as W4's foam grid) times the long chop's and
+		// the long trains', folded at the drawn scale, against the threshold there (the shader's 0.05 ramp).
+		auto Source = [&](double X, double Y) -> float
+		{
+			const int32 DR = ((FMath::FloorToInt(float(X / Tile * DN)) % DN) + DN) % DN;
+			const int32 DC = ((FMath::FloorToInt(float(Y / Tile * DN)) % DN) + DN) % DN;
+			float Jd = 1.f - Ks * (1.f - D->JCap[DR * DN + DC]);
+			if (D->LongN > 0)
+			{
+				double GX, GY;
+				FWaveDetail::ToGrid(D->LongSpec, X, Y, GX, GY);
+				Jd *= 1.f - Ks * (1.f - float(FWaveDetail::SampleCapJ(D->LongCap, GX, GY)));
+			}
+			const float Jt = 1.f - FoldScale * (1.f - Lattice(LatJ, X, Y) * Jd);
+			const float Thr = Lattice(LatThr, X, Y);
+			if (Thr < -0.25f) return 0.f;   // FWaveDetail::CapThreshold: calm water, nothing breaks (a calm corner blends past -0.25)
+			return FMath::Clamp((Thr - Jt) / 0.05f + 0.5f, 0.f, 1.f);
+		};
+		// The boats' wash (the wake grid's foam, as W4's foam grid takes it).
+		auto Wash = [&](double X, double Y) -> float
+		{
+			if (!WakeF || WakeN <= 0) return 0.f;
+			const int32 WR = FMath::FloorToInt(float((X - WakeO.X) / WakeC)), WC = FMath::FloorToInt(float((Y - WakeO.Y) / WakeC));
+			if (WR < 0 || WR >= WakeN || WC < 0 || WC >= WakeN) return 0.f;
+			return FMath::Clamp((*WakeF)[4 * (WR * WakeN + WC) + 1] * 2.f - 0.4f, 0.f, 1.f) * 0.85f;
+		};
+		auto Rows = [](int32 Count, auto&& Fn) { ParallelFor(Count, [&Fn](int32 R) { Fn(R); }, EParallelForFlags::BackgroundPriority); };
+		F.Step(StepDt, Cam.X, Cam.Y, P, Source, Wash, 1, Rows);
+		FFoamFrame Out;
+		Out.N = N;
+		Out.Pixels.SetNumZeroed(N * N * 4);
+		const std::vector<float>& Foam = F.Foam();
+		const std::vector<float>& Fresh = F.Fresh();
+		// RGBA: R foam, G freshness, B and A spare.
+		float Peak = 0.f;
+		for (int32 I = 0; I < N * N; ++I)
+		{
+			Out.Pixels[4 * I + 0] = Foam[I];
+			Out.Pixels[4 * I + 1] = Fresh[I];
+			Peak = FMath::Max(Peak, FMath::Max(Foam[I], Fresh[I]));
+		}
+		Out.Peak = Peak;
+		Out.X0 = float(F.OriginX());
+		Out.Y0 = float(F.OriginY());
+		Out.Size = float(N * Cell);
+		return Out;
+	});
 }
 
 void AWaterSurface::UpdateFoamGrid(const FDetailUploadPtr& Done)

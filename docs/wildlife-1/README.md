@@ -157,6 +157,40 @@ at Ray Hubbard (a stand-in round lake, a boat at 2 m/s, every bird drawn), befor
   - Test: `SailingSim.Wildlife.BoatAvoidance` (the room's shape; the mixed lake for 2 x 8 minutes: no bird ever in a room
     under its top, 83 turns, no bird set back, 173 birds still within 25 m of a boat).
 
+## Busy spells and quiet stretches (Dec 5 2026)
+
+Bean, Dec 5: "the amount of birds flying around on the lake and ocean seems excessive. i see flocks flying by the ship in
+galveston every few minutes. randomize it more, make it more natural." Source only; every number is a constant at the top
+of `Wildlife.cpp` (or `MakeStyle`'s `FlocksPerKm2`), a knob to turn after a look in the game.
+
+- **Fewer flocks.** The start densities are cut to about half (gulls 1.2 to 0.5 a km^2, pelicans 0.25 to 0.12, terns 0.5
+  to 0.25, cormorants 0.4 to 0.2, shearwaters 0.3 to 0.18, soaring birds 0.1 to 0.06, swallows 0.8 to 0.4; the birds that
+  sit or stand, waders 0.8 to 0.6 and rafts 0.4 to 0.3, less).
+- **Fewer come by the boat, at irregular gaps.** A travelling flock is sent past her side 30% of the time (was 35%), 50 to
+  180 m off (was 40 to 120), and only once the gap since the last one has run out: 120 s plus an exponential spell, 360 s
+  on average (`kPassGapMinS`, `kPassGapMeanS`). Some come a few minutes apart, some half an hour.
+- **Busy spells and lulls.** `FBirdFlocks::Tide` multiplies each bird's expected flocks by a slow tide on the local clock:
+  three waves (25 to 50, 10 to 20 and 4 to 8 minutes, periods and phases drawn from the run's seed), 65% shared by every
+  bird and 35% its own, so the whole sky goes quiet or busy together and the mix of kinds changes. It averages 1, is under
+  0.3 about an eighth of the day (stretches of several minutes with next to nothing about) and over 1.5 about a fifth.
+  In a lull, a bird 1.35 times over its count sends its farthest flying flock off about every 40 s (`kDrainOver`,
+  `kDrainSeconds`, `FStats::Drained`), so the sky empties instead of waiting out every stay. The tide keys off the local hour
+  and the month, so sessions started at other times meet other spells; `ExpectedNow` includes it, `ExpectedFlocks` (the
+  climate) does not; `SetBusySpells(false)` turns it off for tests of other behaviour.
+- **Thinner away from the shore.** A bird whose table doesn't name offshore water counts its habitat 2 km and more off the
+  shore at half, 5 km and more at a quarter (`kOffshoreAreaWeight`, `kFarOffshoreAreaWeight`); gannets and shearwaters count
+  in full. The middle of Galveston Bay is quieter than its shores.
+- Time of day, season and weather work as before (`ActivityAt`, the tables' months, `WeatherFactor`); group sizes are still
+  drawn log-normal from each table's usual and 9-in-10 counts.
+
+`scripts/wildlife-check.sh GalvestonBay --months 12,4 --minutes 20 --sail` (the hour held at 10, so one tide a run), before
+and after: flocks in the 2 km band 14 to 34 (Dec) and 9 to 18 (Apr) before, 0 to 16 and 0.4 to 13 after; birds 218 to 463
+(Dec) before, 0 to 208 after; a flying bird within 250 m 16 to 71% of the time before, 0 to 24% after; passes inside
+150 m 1 to 8 a run before (about one every 5 min), 0 to 3 after (about one every 15 min). Every world's counts still match
+what's expected. Tests: `SailingSim.Wildlife.Passes` (rewritten: some come by, not every few minutes, gaps irregular and
+never under 120 s), `SailingSim.Wildlife.Spells` (new); Counts, RaftWaits, CircleBreakOff and BoatAvoidance raise their
+density to what they had (and the last three turn the spells off).
+
 ## Running it
 
 - `scripts/wildlife-check.sh [World|all] [--months 1,4,7,10] [--hour 10] [--sail] [--tier 2] [--spot N] [--species]`
@@ -166,6 +200,11 @@ at Ray Hubbard (a stand-in round lake, a boat at 2 m/s, every bird drawn), befor
   none inside 250 m). All five worlds pass. Ray Hubbard in November at 9 am, moored: first close bird at 0 to 12 s
   (was 0 to 372 s before the passing flocks were placed partway in), one within 250 m 48 to 72% of the time.
   `WILDLIFE_DEBUG=1` prints each bird found under the ground.
+  A run's count passes within 40% of what the table expects, 1.5 flocks, or 1.5 sd of chance (sqrt of the expected
+  count), whichever is widest: since the Dec 5 thinning a spot expects 2 to 5 flocks, and one 10-minute run wanders by
+  about its square root (Texas City Dike in October read 2.6 against 4.5 on main while the world as a whole read 1.01x).
+  Each world's runs are then summed and must land within 15% of the sum expected (`COUNT DRIFT`): that is where a real
+  undercount shows. Dec 8 2026, all five worlds: 1.01x to 1.08x.
 - `scripts/make-birds.sh` (Mac, after `build.sh` and `make-content.sh`): Blender builds the bodies, the editor builds
   `M_BirdFar` and `M_BirdMid` and imports the bodies to `/Game/Wildlife/Birds` (`scripts/import_birds.py`).
   `BLENDER=<a python with the bpy module>` works in place of Blender. On the PC the same two steps run by hand:

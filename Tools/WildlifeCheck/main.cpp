@@ -198,6 +198,7 @@ int main(int Argc, char** Argv)
 			++Failures;
 			continue;
 		}
+		double WorldFlocks = 0.0, WorldExpected = 0.0;
 		const double Lat = 0.5 * (Table.Box[1] + Table.Box[3]);
 		const std::vector<FSpot> Spots = LaunchSpots(World);
 		std::vector<FSpot> Harbours;
@@ -331,8 +332,12 @@ int main(int Argc, char** Argv)
 				for (size_t B = 0; B < R.PerBirdMean.size(); ++B) { R.PerBirdMean[B] *= Inv; R.PerBirdExpected[B] *= Inv; }
 				const FBirdFlocks::FStats& St = Flocks.Stats();
 				R.Flushes = St.Flushes; R.Spawned = St.Spawned; R.Retired = St.Retired;
-				// a count may wander, but not far: within 40% of what's expected (or 1.5 flocks for the scarce)
-				const bool bCountOk = std::fabs(R.MeanFlocks - R.Expected) <= std::max(1.5, 0.4 * R.Expected);
+				// a count may wander, but not far: within 40% of what's expected, 1.5 flocks for the scarce, or 1.5 sd of
+				// chance (about sqrt(E) over one run: scarce birds are born slowly, and busy spells and lulls move E). Real
+				// drift is the world's sum below, which chance can't explain away.
+				const bool bCountOk = std::fabs(R.MeanFlocks - R.Expected) <= std::max({ 1.5, 0.4 * R.Expected, 1.5 * std::sqrt(R.Expected) });
+				WorldFlocks += R.MeanFlocks;
+				WorldExpected += R.Expected;
 				const bool bOk = bCountOk && R.bBudgetOk && R.Underground == 0 && R.NotFinite == 0;
 				if (!bOk) ++Failures;
 				std::printf("  %-38.38s m%02d sun %4.0f  flocks %5.1f (expect %5.1f)  birds %5.0f  drawn quads %5.1f/%-3d bodies mid %4.1f/%-3d near %3.1f/%-2d"
@@ -357,6 +362,15 @@ int main(int Argc, char** Argv)
 					}
 				}
 			}
+		}
+		// the world's runs together: chance mostly cancels over many spots and months, so a count that keeps falling short
+		// (or running over) of what the table expects shows here; within 15% (or 2 sd of chance for a short check)
+		if (WorldExpected > 0.0)
+		{
+			const bool bWorldOk = std::fabs(WorldFlocks - WorldExpected) <= std::max(0.15 * WorldExpected, 2.0 * std::sqrt(WorldExpected));
+			if (!bWorldOk) ++Failures;
+			std::printf("  %s all runs: flocks %.1f (expect %.1f, %.2fx)%s\n", World.c_str(), WorldFlocks, WorldExpected,
+				WorldFlocks / WorldExpected, bWorldOk ? "" : "  COUNT DRIFT");
 		}
 	}
 	std::printf("\n%s (%d failing runs)\n", Failures ? "FAIL" : "PASS", Failures);

@@ -199,4 +199,31 @@ bool FShipWakeRocksTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShipWakeReachTest, "SailingSim.Physics.ShipWake.Reach", ShipWakeFlags)
+bool FShipWakeReachTest::RunTest(const FString&)
+{
+	// Which wakes are worth carrying (FKelvinWake::ReachHeight, MinReachHeight): the ship heading north from the origin.
+	const FWakeSource S = Ship();
+	const double Ahead = FKelvinWake::ReachHeight(S, 600.0, 100.0);        // she will pass 100 m off
+	const double Abeam = FKelvinWake::ReachHeight(S, 0.0, -300.0);
+	const double InV = FKelvinWake::ReachHeight(S, -500.0, 100.0);         // 11 deg off her track astern
+	const double PastV = FKelvinWake::ReachHeight(S, -300.0, 300.0);       // 45 deg: she is drawing away
+	const double TooFar = FKelvinWake::ReachHeight(S, 0.0, 1600.0);
+	FWakeSource Small = S;                                                  // a 6 m powerboat at 0.05 m, 900 m off
+	Small.Length = 6.0; Small.Amplitude = 0.05;
+	const double SmallFar = FKelvinWake::ReachHeight(Small, 0.0, 900.0);
+	AddInfo(FString::Printf(TEXT("Reach heights: ahead %.3f abeam %.3f in V %.3f past V %.3f too far %.3f small far %.3f m"),
+		Ahead, Abeam, InV, PastV, TooFar, SmallFar));
+	TestTrue(TEXT("Ahead at 100 m: her full near height"), FMath::IsNearlyEqual(Ahead, 0.25, 1e-6));
+	TestTrue(TEXT("Abeam at 300 m and in her V astern: kept"), Abeam > FKelvinWake::MinReachHeight && InV > FKelvinWake::MinReachHeight);
+	TestTrue(TEXT("Astern outside her V: none reaches"), PastV == 0.0);
+	TestTrue(TEXT("Past 1.5 km: none"), TooFar == 0.0);
+	TestTrue(TEXT("A small boat's wake 900 m off: left out"), SmallFar < FKelvinWake::MinReachHeight);
+	FWakeSource Runabout = S;                                               // a 7 m powerboat at cruise (0.3 m), 940 m abeam
+	Runabout.Length = 7.0; Runabout.Amplitude = 0.3; Runabout.Speed = 17.7 * kKnot;
+	TestTrue(TEXT("A powerboat 940 m off: left out (the slip, Mac Dec 6)"), FKelvinWake::ReachHeight(Runabout, 0.0, 940.0) < FKelvinWake::MinReachHeight);
+	TestTrue(TEXT("The same powerboat 300 m off: kept"), FKelvinWake::ReachHeight(Runabout, 0.0, 300.0) >= FKelvinWake::MinReachHeight);
+	return true;
+}
+
 #endif

@@ -198,9 +198,28 @@ private:
 	TWeakObjectPtr<class AWaterSurface> WaterActor;
 	double WeatherMapAge = 1e9;
 	FVector4f FlashParams = FVector4f(0.f, 0.f, 0.f, 0.f);
-	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> RainNear;
-	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> RainFar;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainMaterial;
+	/** Rain v2 (RainV2.h, docs/rain-v2/): up to four rain cylinders round the camera, near to far, each with its own M_Rain
+	 *  instance; the quality tier draws the first SailingRain::LayerCount of them (-SailingClassicRain: the old two). */
+	UPROPERTY(VisibleAnywhere, Category = "Weather") TArray<TObjectPtr<UStaticMeshComponent>> RainLayers;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> RainMids;
+	bool bClassicRain = false;
+	/** -SailingRainLayers=<n> read once in BeginPlay (0: none given; parsing the command line each frame is wasted work). */
+	int32 RainLayersOverride = 0;
+	/** -SailingRainGain=<f> (diagnostic stills only): multiplies every rain layer's and the drop box's strength. */
+	float RainDebugGain = 1.f;
+	/** Rain v2 light (RainV2.h StreakLift/StreakVeil; -SailingRainLift=, -SailingRainVeil=, -SailingRainOldBlend), read once. */
+	float RainAddLight = 1.f;
+	float RainLift = 2.f;
+	float RainVeil = 0.3f;
+	/** -SailingRainBoldNear: the near layer's first, bolder look (RainV2.h LayerAt). */
+	bool bRainBoldNear = false;
+	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
+	int64 RainDebugSecond = -1;
+	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
+	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainDrops;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainDropsMid;
+	/** How many layers the tier draws (classic: 2). */
+	int32 RainLayersDrawn() const;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainCurtains;
 	/** docs/storm-gloom/: the grey air under the storm's deck seen from ahead, one card on the front (UpdateRainWall). */
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainWall;

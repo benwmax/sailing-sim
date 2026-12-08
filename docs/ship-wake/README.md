@@ -35,7 +35,8 @@ they were handed over with each vessel's velocity.
 
 `M_WaterV4` draws the same formula in its vertex shader (`ship_wake_terms()` in `scripts/make_materials.py`, parameters
 `ShipWakeA0..3` = position now and heading cos/sin, `ShipWakeB0..3` = speed, length, amplitude), added to the height and
-the long slopes after the long waves' distance fade. Only the drawn copy fades waves shorter than four vertex spacings
+the long slopes after the long waves' distance fade. One loop over the sources (not four copies, so the vertex shader stays
+small), skipped whole when there are none (`ShipWakeB0.z` 0: sources are packed first to last; docs/far-wake/ PR, Dec 5). That branch did not win back the idle cost (Mac, Dec 5: +0.47 ms High, +0.28 ms Medium on the lake storm view with no ships, the vertex shader's registers), so the wakes' code is compiled only into M_WaterV4's `ShipWakes` static-switch permutation, `MI_WaterV4_Ships` (two vertex nodes; the switch picks one). `AWaterSurface::UpdateWaterVariant` swaps the water to it when a wake source appears and back 30 s after the last one has gone, copying every parameter to the new instance (`CopyParameterOverrides`; log line `Water material ...`). The far wake lanes have their own switch, `FarWake` (docs/far-wake/), so there are three instances: `MI_WaterV4_Ships`, `MI_WaterV4_FarWake`, `MI_WaterV4_ShipsFarWake` (`WATER_V4_VARIANTS`). `-SailingShipVariant=on|off|auto` forces it for A/B benches. Until make_materials.py has built the instance the plain material draws (no ship wakes; physics unchanged). Only the drawn copy fades waves shorter than four vertex spacings
 (the mesh can't carry them). `AWaterSurface::UpdateMaterial` pushes them each frame. Keep the HLSL in step with
 `FKelvinWake::Add`: an offline check compiled the generated HLSL as C++ against `FKelvinWake::Add` at 60,000 points
 (three vessels): largest height difference 1.3e-5 m, slope 7e-6.
@@ -73,3 +74,11 @@ wake mostly pitches her: Mac, Dec 5: pitch 2-3x, roll unchanged). The wake reach
 The power vessels' own bow wave and wash near the hull (after Dec 11), a far wake map with lanes and slicks (V2), wakes
 reflecting off the shore, wakes in shallow water (the closed form is deep water: in the channel's shallows the real V
 widens), foam on the wake's crests.
+
+## Which wakes are carried (Dec 6)
+
+`ATrafficManager::UpdateWakeSources` keeps a moving power vessel only if `FKelvinWake::ReachHeight` at the player is at
+least `MinReachHeight` (7 cm; 1.5 cm kept a powerboat 940 m off, reach 6 cm, and the slip view on the ship-wake permutation): the highest of her diverging waves that will pass the player while she holds her course
+(abeam or ahead: at the offset from her track; astern inside her V plus 5 deg: at the distance; astern outside it: none,
+she is drawing away). A far small boat or one drawing away would only switch the water to its ship-wake permutation (Mac,
+Dec 6: two such sources at the slip cost 0.6 ms on High). `SailingSim.Physics.ShipWake.Reach`.

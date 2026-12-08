@@ -298,6 +298,8 @@ namespace Sailing
 		void SetBudget(const FBirdBudget& B) { Budget = B; }
 		/** Density multiplier over every bird (1 = the start values; tuning knob, -SailingWildlifeScale). */
 		void SetDensityScale(double S) { DensityScale = S; }
+		/** Busy spells and quiet stretches (Tide) on or off (off: the tide is 1; for tests of other behaviour). */
+		void SetBusySpells(bool bOn) { bBusySpells = bOn; }
 
 		/** A film and test aid (-SailingBirdRaft): one resting flock of the table's bird BirdId at a map spot (north, east m),
 		 *  Count birds (0: a usual flock for the bird), laid right after each first fill (so the others are laid as without it)
@@ -328,6 +330,9 @@ namespace Sailing
 		double ExpectedFlocksFor(int BirdIndex, const FWildlifeConditions& C, double AreaKm2) const;
 		/** The expected counts the flocks are steered to now (refreshed every few seconds). */
 		double ExpectedNow(int BirdIndex) const { return BirdIndex >= 0 && BirdIndex < int(Expected.size()) ? Expected[size_t(BirdIndex)] : 0.0; }
+		/** Busy spells and quiet stretches: what a bird's expected flocks are multiplied by now (kTideMin..kTideMax, about 1 on
+		 *  average), a slow tide on the local clock that every bird partly shares (ExpectedNow includes it; ExpectedFlocks not). */
+		double Tide(int BirdIndex, const FWildlifeConditions& C) const;
 
 		struct FStats
 		{
@@ -337,6 +342,8 @@ namespace Sailing
 			int BoatNudges = 0;               // bird steps set back out of a boat's room (the last resort: should stay rare)
 			int Far = 0, Mid = 0, Near = 0;   // drawn: quads, and bodies by the budget they used
 			int InView = 0;                   // drawn birds inside the view (all of them without one)
+			int PassesSent = 0;               // travelling flocks sent to pass beside the player's boat
+			int Drained = 0;                  // flocks sent on early because their bird was over its count (a lull)
 		};
 		const FStats& Stats() const { return St; }
 		int FlockCountOf(int BirdIndex) const;
@@ -411,6 +418,7 @@ namespace Sailing
 		FWildlifeTable Table;
 		FBirdBudget Budget;
 		double DensityScale = 1.0;
+		bool bBusySpells = true;
 		uint64_t BaseSeed = 1;
 		uint64_t NextFlockId = 1;
 		FPortableRandom Rng;
@@ -428,6 +436,8 @@ namespace Sailing
 		bool bFilled = false;
 		double LastCamN = 0.0, LastCamE = 0.0;
 		uint64_t Frame = 0;
+		double Clock = 0.0;               // sim seconds since Reset
+		double NextPassAt = 0.0;          // no flock is sent past the player's boat before this (Clock)
 		double WindKn = 0.0;              // the wind now (shearwaters ride it)
 		FStats St;
 
