@@ -252,9 +252,10 @@ bool FSailingPhotoInputTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("%s is photo mode's while it is open"), *K.ToString()), ActionsOn(Photo, K).Num() > 0 && ActionsOn(Boat, K).Num() > 0);
 	}
 
-	// The pad: the toggle is a hold of View, beside the controls card's tap; in photo mode beside the orbit's tap.
+	// The pad: the toggle is a hold of View, beside the game menu's tap; in photo mode beside the panel's tap.
 	TestTrue(TEXT("Sailing: hold View for photo mode"), HasTrigger<UInputTriggerHold>(Boat, EKeys::Gamepad_Special_Left, TEXT("Photo")));
-	TestTrue(TEXT("Sailing: tap View for the controls card"), HasTrigger<UInputTriggerTap>(Boat, EKeys::Gamepad_Special_Left, TEXT("ControlsCard")));
+	// (The game menu took View's tap from the controls card: docs/game-menu/.)
+	TestTrue(TEXT("Sailing: tap View for the game menu"), HasTrigger<UInputTriggerTap>(Boat, EKeys::Gamepad_Special_Left, TEXT("GameMenu")));
 	TestTrue(TEXT("Photo mode: hold View leaves"), HasTrigger<UInputTriggerHold>(Photo, EKeys::Gamepad_Special_Left, TEXT("Photo")));
 	// Camera views slices 2 and 3 (Bean's picks): a tap of View opens or closes the panel, Y orbits, B is back (the panel,
 	// then out), the bumpers change the panel's tab, the wheel zooms the lens, X held is the camera modifier (Alt the

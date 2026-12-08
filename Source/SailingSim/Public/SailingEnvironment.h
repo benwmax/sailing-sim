@@ -91,6 +91,8 @@ private:
 	/** W5b: the storm's rain curtains and rain foot from afar, where the rain field (FStormRain or the radar) says it rains. */
 	void UpdateRainCurtains(const FVector& CameraPos, float DeltaSeconds);
 	void UpdateRainWall(const FVector& CameraPos);
+	/** docs/sky-churn/: the storm cloud's churn (M_CloudLayers' Churn) and the scud cards under its deck (StormSky.h). */
+	void UpdateStormSky(const FVector& CameraPos, float DeltaSeconds);
 	void UpdateLightning(float DeltaSeconds, const FVector& CameraPos);
 	/** M_Rain's RainColor from the scene's ambient and the limited flash (LightningComfort.h RainGlow). */
 	void UpdateRainLight();
@@ -134,6 +136,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CloudMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudLayersMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheMaterial;   // C2: M_CloudCache (a hard reference: cooked)
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheVariant;    // docs/sky-churn/: the cache's compiled variant in use
+	bool bSkyUnderside = false;   // docs/sky-churn/: the cloud material in use has the textured underside's code (Ultra)
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> SkyDome;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SkyMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CacheMaterial;
@@ -190,14 +194,41 @@ private:
 	TWeakObjectPtr<class AWaterSurface> WaterActor;
 	double WeatherMapAge = 1e9;
 	FVector4f FlashParams = FVector4f(0.f, 0.f, 0.f, 0.f);
-	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> RainNear;
-	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> RainFar;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainMaterial;
+	/** Rain v2 (RainV2.h, docs/rain-v2/): up to four rain cylinders round the camera, near to far, each with its own M_Rain
+	 *  instance; the quality tier draws the first SailingRain::LayerCount of them (-SailingClassicRain: the old two). */
+	UPROPERTY(VisibleAnywhere, Category = "Weather") TArray<TObjectPtr<UStaticMeshComponent>> RainLayers;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> RainMids;
+	bool bClassicRain = false;
+	/** -SailingRainLayers=<n> read once in BeginPlay (0: none given; parsing the command line each frame is wasted work). */
+	int32 RainLayersOverride = 0;
+	/** -SailingRainGain=<f> (diagnostic stills only): multiplies every rain layer's and the drop box's strength. */
+	float RainDebugGain = 1.f;
+	/** Rain v2 light (RainV2.h StreakLift/StreakVeil; -SailingRainLift=, -SailingRainVeil=, -SailingRainOldBlend), read once. */
+	float RainAddLight = 1.f;
+	float RainLift = 2.f;
+	float RainVeil = 0.3f;
+	/** -SailingRainBoldNear: the near layer's first, bolder look (RainV2.h LayerAt). */
+	bool bRainBoldNear = false;
+	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
+	int64 RainDebugSecond = -1;
+	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
+	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainDrops;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainDropsMid;
+	/** How many layers the tier draws (classic: 2). */
+	int32 RainLayersDrawn() const;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainCurtains;
 	/** docs/storm-gloom/: the grey air under the storm's deck seen from ahead, one card on the front (UpdateRainWall). */
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainWall;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainCurtainMaterial;
 	struct FRainCurtain { double X = 0.0, Y = 0.0, Rate = 0.0, Seed = 0.0, Shade = 1.0; };
+	/** docs/sky-churn/: the scud cards (M_Scud, loaded at BeginPlay; hidden until the Mac's material rebuild exists). */
+	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> ScudCards;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ScudMaterial;
+	double ChurnRise = 0.0, ChurnUnderX = 0.0, ChurnUnderY = 0.0;   // SailingStormSky::FChurnClock's state
+	double ScudOffsetX = 0.0, ScudOffsetY = 0.0;                    // how far the scud's grid has drifted (m, map frame)
+	double ScudPhase = 0.0;                                         // the cards' own slow boil (s, capped)
+	float ScudShadeClock = 0.f;
+	TMap<uint64, double> ScudShade;                                 // each card's sun through the deck, by its cell (every 0.5 s)
 	TArray<FRainCurtain> Curtains;
 	float CurtainClock = 0.f;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UProceduralMeshComponent> Bolt;

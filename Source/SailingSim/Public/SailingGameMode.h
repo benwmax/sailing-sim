@@ -40,6 +40,14 @@ public:
 
 	const Sailing::FWindField& GetWind() const { return Wind; }
 	const Sailing::FWaveField& GetWaves() const { return Waves; }
+	/**
+	 * Ship wakes (docs/ship-wake/): the traffic hands over the passing vessels whose wakes reach the player (at most
+	 * FKelvinWake::MaxSources, nearest first); they go into the waves at the next weather update, so the boats float on
+	 * them and M_WaterV4 draws them. Off (ShipWakesOn false): none.
+	 */
+	void SetWakeSources(const TArray<Sailing::FWakeSource>& Sources) { PendingWake = Sources; }
+	/** sailing.ShipWakes (1 on) and -SailingNoShipWakes for one run. */
+	static bool ShipWakesOn();
 	const Sailing::FWeatherState& GetWeatherState() const { return WeatherState; }
 	const Sailing::FWeatherSystem& GetWeather() const { return Weather; }
 	/** The weather's name for the player (HUD, logbook): the preset's, or "Gale" for the Ocean gale card (docs/ocean-gale/:
@@ -178,6 +186,8 @@ public:
 	bool IsWindowMarching() const { return bWindowMarching; }
 
 private:
+	TArray<Sailing::FWakeSource> PendingWake;
+
 	// World streaming.
 	FWorldStreamer Streamer;
 	UPROPERTY(Transient) TObjectPtr<class UMaterialParameterCollection> WorldCollection;

@@ -18,9 +18,31 @@ namespace Sailing
 		constexpr double kFadeSeconds = 3.0;
 		constexpr double kRefreshSeconds = 5.0;  // how often the expected counts are worked out again
 		constexpr double kCatchUpSeconds = 25.0; // a shortfall in a bird's flocks is made up over about this long
-		constexpr double kPassShare = 0.35;      // share of travelling flocks whose first goal is beside the player's boat
-		constexpr double kPassMinM = 40.0;       // how far off her side they pass
-		constexpr double kPassMaxM = 120.0;
+		// Fewer and more natural (Bean Dec 5: "flocks flying by the ship in galveston every few minutes ... randomize it
+		// more, make it more natural"; docs/wildlife-1/README.md, "Busy spells and quiet stretches"). Every number here is a
+		// tuning knob.
+		constexpr double kPassShare = 0.3;       // share of travelling flocks whose first goal is beside the player's boat ...
+		constexpr double kPassMinM = 50.0;       // ... how far off her side they pass ...
+		constexpr double kPassMaxM = 180.0;
+		constexpr double kPassGapMeanS = 360.0;  // ... and after one is sent her way the next waits this long on average
+		constexpr double kPassGapMinS = 120.0;   //     (an exponential gap past this floor: some close together, some long)
+		// Busy spells and lulls: each bird's expected flocks rise and fall with a slow tide, part shared by every bird (the
+		// whole sky goes quiet, or a feeding frenzy brings several kinds), part its own (the mix changes). Three waves with
+		// periods drawn from these ranges (s) and weights, on the sim's local clock; the tide is 1 + kTideDepth x the sum
+		// (about -1..1), held within kTideMin..kTideMax, so a deep trough is minutes with next to nothing about.
+		constexpr double kTidePeriodLo[3] = { 1500.0, 600.0, 240.0 };
+		constexpr double kTidePeriodHi[3] = { 3000.0, 1200.0, 480.0 };
+		constexpr double kTideWeight[3] = { 1.0, 0.7, 0.5 };
+		constexpr double kTideShared = 0.65;
+		constexpr double kTideDepth = 1.15;
+		constexpr double kTideMin = 0.06, kTideMax = 1.9;
+		// Away from the shore a bird that isn't a seabird is scarcer: its habitat 2 km and more off counts this much, 5 km
+		// and more this much (gannets, shearwaters and the like, whose tables name offshore water, count in full).
+		constexpr double kOffshoreAreaWeight = 0.5, kFarOffshoreAreaWeight = 0.25;
+		// When the tide falls the flocks over the count drift off sooner: a bird kDrainOver times over its expected count
+		// (and a flock over) sends one flying flock on its way about every kDrainSeconds.
+		constexpr double kDrainOver = 1.35;
+		constexpr double kDrainSeconds = 40.0;
 		constexpr double kRefPixel = 1.0 / 960.0;   // BirdSeenScale's reference pixel: 2 tan(45 deg) / 1920 (rad)
 		constexpr double kRestLife = 600.0, kCircleLife = 240.0, kTravelLife = 180.0;   // mean stays (s), by what they start doing
 		// A raft a boat is sailing at waits for her: one whose stay runs out while a boat inside kWaitAheadM is headed to pass
@@ -174,53 +196,53 @@ namespace Sailing
 				P.CruiseMs = 12.5; P.BeatHz = 1.5; P.RefSpanM = 2.4; P.BeatsMin = 3; P.BeatsMax = 8; P.GlideMinS = 1.5; P.GlideMaxS = 5.0;
 				P.GlideRatio = 12.0; P.StrokeAmp = 0.7; P.CircleMinS = 60.0; P.CircleMaxS = 240.0; P.AltMinM = 1.0; P.AltMaxM = 4.0;
 				P.SpacingSpans = 1.2; P.Formation = EBirdFormation::Line; P.CircleShare = 0.25; P.CircleRadiusM = 60.0; P.CircleAltM = 120.0;
-				P.TurnRateDeg = 20.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.25; P.FlushM = 80.0; P.VeeShare = 0.3;
+				P.TurnRateDeg = 20.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.12; P.FlushM = 80.0; P.VeeShare = 0.3;
 				break;
 			case EBirdStyle::FlapHang:      // gulls: about 35 km/h, about 3 beats a second, hang in the wind
 				P.CruiseMs = 9.7; P.BeatHz = 3.0; P.RefSpanM = 1.1; P.BeatsMin = 6; P.BeatsMax = 16; P.GlideMinS = 0.5; P.GlideMaxS = 2.5;
 				P.GlideRatio = 10.0; P.StrokeAmp = 0.75; P.CircleMinS = 30.0; P.CircleMaxS = 150.0; P.AltMinM = 3.0; P.AltMaxM = 15.0;
 				P.SpacingSpans = 3.0; P.Formation = EBirdFormation::Loose; P.CircleShare = 0.2; P.CircleRadiusM = 30.0; P.CircleAltM = 20.0;
-				P.TurnRateDeg = 45.0; P.Wander = 0.25; P.FlocksPerKm2 = 1.2; P.RestShare = 0.35; P.FlushM = 30.0;
+				P.TurnRateDeg = 45.0; P.Wander = 0.25; P.FlocksPerKm2 = 0.5; P.RestShare = 0.35; P.FlushM = 30.0;
 				P.FlightAfterFlushM = 200.0;
 				break;
 			case EBirdStyle::HoverPlunge:   // terns, osprey, gannets: circle a feeding spot, dive from 5 to 20 m
 				P.CruiseMs = 9.0; P.BeatHz = 3.5; P.RefSpanM = 1.0; P.BeatsMin = 8; P.BeatsMax = 20; P.GlideMinS = 0.4; P.GlideMaxS = 1.5;
 				P.GlideRatio = 9.0; P.StrokeAmp = 0.85; P.CircleMinS = 30.0; P.CircleMaxS = 120.0; P.AltMinM = 5.0; P.AltMaxM = 20.0;
 				P.SpacingSpans = 4.0; P.Formation = EBirdFormation::Loose; P.CircleShare = 0.6; P.CircleRadiusM = 25.0; P.CircleAltM = 12.0;
-				P.TurnRateDeg = 60.0; P.Wander = 0.2; P.FlocksPerKm2 = 0.5; P.FlushM = 30.0;
+				P.TurnRateDeg = 60.0; P.Wander = 0.2; P.FlocksPerKm2 = 0.25; P.FlushM = 30.0;
 				break;
 			case EBirdStyle::FastLow:       // cormorants, shags: about 55 km/h, rapid beats, a metre off the water
 				P.CruiseMs = 15.0; P.BeatHz = 5.0; P.RefSpanM = 1.15; P.StrokeAmp = 0.8; P.AltMinM = 0.7; P.AltMaxM = 2.5;
 				P.SpacingSpans = 1.5; P.Formation = EBirdFormation::Line; P.TurnRateDeg = 25.0; P.Wander = 0.03;
-				P.FlocksPerKm2 = 0.4; P.RestShare = 0.3; P.FlushM = 50.0; P.VeeShare = 0.5;
+				P.FlocksPerKm2 = 0.2; P.RestShare = 0.3; P.FlushM = 50.0; P.VeeShare = 0.5;
 				break;
 			case EBirdStyle::Shearing:      // shearwaters: banked arcs over the wave tops, stiff wings
 				P.CruiseMs = 11.0; P.BeatHz = 4.0; P.RefSpanM = 1.0; P.BeatsMin = 2; P.BeatsMax = 5; P.GlideMinS = 1.0; P.GlideMaxS = 4.0;
 				P.GlideRatio = 14.0; P.StrokeAmp = 0.6; P.AltMinM = 0.5; P.AltMaxM = 6.0;
 				P.SpacingSpans = 6.0; P.Formation = EBirdFormation::Loose; P.TurnRateDeg = 50.0; P.Wander = 0.15;
-				P.FlocksPerKm2 = 0.3; P.RestShare = 0.2; P.FlushM = 40.0;
+				P.FlocksPerKm2 = 0.18; P.RestShare = 0.2; P.FlushM = 40.0;
 				break;
 			case EBirdStyle::Soaring:       // vultures, frigatebirds, raptors: circling high, almost no wingbeats
 				P.CruiseMs = 11.0; P.BeatHz = 1.5; P.RefSpanM = 1.7; P.BeatsMin = 2; P.BeatsMax = 4; P.GlideMinS = 10.0; P.GlideMaxS = 40.0;
 				P.GlideRatio = 0.0; P.StrokeAmp = 0.6; P.CircleMinS = 120.0; P.CircleMaxS = 480.0; P.AltMinM = 80.0; P.AltMaxM = 400.0;
 				P.SpacingSpans = 20.0; P.Formation = EBirdFormation::Circle; P.CircleShare = 0.85; P.CircleRadiusM = 60.0; P.CircleAltM = 200.0;
-				P.TurnRateDeg = 25.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.1;
+				P.TurnRateDeg = 25.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.06;
 				break;
 			case EBirdStyle::Wading:        // herons, egrets: stand in the shallows; slow deep beats when flushed, about 35 km/h
 				P.CruiseMs = 9.7; P.BeatHz = 2.2; P.RefSpanM = 1.5; P.StrokeAmp = 0.9; P.AltMinM = 3.0; P.AltMaxM = 12.0;
 				P.SpacingSpans = 3.0; P.Formation = EBirdFormation::Loose; P.TurnRateDeg = 30.0; P.Wander = 0.05;
-				P.FlocksPerKm2 = 0.8; P.RestShare = 0.9; P.FlushM = 80.0; P.FlightAfterFlushM = 200.0;
+				P.FlocksPerKm2 = 0.6; P.RestShare = 0.9; P.FlushM = 80.0; P.FlightAfterFlushM = 200.0;
 				break;
 			case EBirdStyle::Insect:        // swallows, martins, swifts: fast and jerky, low over the water
 				P.CruiseMs = 9.0; P.BeatHz = 7.0; P.RefSpanM = 0.4; P.BeatsMin = 3; P.BeatsMax = 8; P.GlideMinS = 0.2; P.GlideMaxS = 0.8;
 				P.GlideRatio = 6.0; P.StrokeAmp = 0.9; P.CircleMinS = 20.0; P.CircleMaxS = 90.0; P.AltMinM = 1.0; P.AltMaxM = 6.0;
 				P.SpacingSpans = 4.0; P.Formation = EBirdFormation::Loose; P.CircleShare = 0.7; P.CircleRadiusM = 30.0; P.CircleAltM = 5.0;
-				P.TurnRateDeg = 180.0; P.Wander = 0.8; P.FlocksPerKm2 = 0.8;
+				P.TurnRateDeg = 180.0; P.Wander = 0.8; P.FlocksPerKm2 = 0.4;
 				break;
 			case EBirdStyle::Raft:          // ducks, coots: sit in rafts, flush ahead of the bow, fly low and fast
 				P.CruiseMs = 16.0; P.BeatHz = 6.0; P.RefSpanM = 0.7; P.StrokeAmp = 0.85; P.AltMinM = 1.0; P.AltMaxM = 6.0;
 				P.SpacingSpans = 1.5; P.Formation = EBirdFormation::Vee; P.TurnRateDeg = 30.0; P.Wander = 0.05;
-				P.FlocksPerKm2 = 0.4; P.RestShare = 0.85; P.FlushM = 60.0; P.FlightAfterFlushM = 350.0;
+				P.FlocksPerKm2 = 0.3; P.RestShare = 0.85; P.FlushM = 60.0; P.FlightAfterFlushM = 350.0;
 				break;
 			default: break;
 			}
@@ -915,6 +937,8 @@ namespace Sailing
 		St = FStats();
 		Rafts.clear();
 		Feeds.clear();
+		Clock = 0.0;
+		NextPassAt = 0.0;
 	}
 
 	bool FBirdFlocks::PlaceRaft(const std::string& BirdId, double North, double East, int Count)
@@ -959,13 +983,50 @@ namespace Sailing
 		return ExpectedFlocksFor(I, C, Map.AreaKm2(Table.Birds[size_t(I)].Habitats, North, East, FarM));
 	}
 
+	double FBirdFlocks::Tide(int I, const FWildlifeConditions& C) const
+	{
+		// the local clock (it runs with the sim) plus a month's offset, so two sessions started at different times meet
+		// different spells, and a run with the same seed and start meets the same ones
+		if (!bBusySpells) return 1.0;
+		const double T = C.LocalHour * 3600.0 + 7919.0 * std::max(1, std::min(12, C.Month));
+		auto Waves = [&](uint64_t Seed)
+		{
+			double X = 0.0, Norm = 0.0;
+			for (int K = 0; K < 3; ++K)
+			{
+				const double U = double(HashCombine(Seed, uint64_t(2 * K + 1)) >> 11) * (1.0 / 9007199254740992.0);
+				const double V = double(HashCombine(Seed, uint64_t(2 * K + 2)) >> 11) * (1.0 / 9007199254740992.0);
+				const double Period = kTidePeriodLo[K] + (kTidePeriodHi[K] - kTidePeriodLo[K]) * U;
+				X += kTideWeight[K] * std::sin(kTwoPi * (T / Period + V));
+				Norm += kTideWeight[K];
+			}
+			return X / (0.6 * Norm);   // about -1..1 most of the time (the sum's spread is about 0.6 of its peak)
+		};
+		const uint64_t Base = HashCombine(BaseSeed, 0x71DE5ull);
+		const double X = kTideShared * Waves(Base) + (1.0 - kTideShared) * Waves(HashCombine(Base, uint64_t(I) + 1));
+		return std::max(kTideMin, std::min(kTideMax, 1.0 + kTideDepth * X));
+	}
+
 	void FBirdFlocks::RefreshExpected(const FWildlifeConditions& C, const FWildlifeHabitatMap& Map, const FBirdObservers& Obs)
 	{
 		std::vector<std::pair<uint32_t, double>> H;
 		Map.Histogram(Obs.CamNorth, Obs.CamEast, FarM, H);
 		Expected.resize(Table.Birds.size());
 		for (size_t I = 0; I < Table.Birds.size(); ++I)
-			Expected[I] = ExpectedFlocksFor(int(I), C, FWildlifeHabitatMap::AreaOf(Table.Birds[I].Habitats, H));
+		{
+			// a bird that isn't a seabird thins out away from the shore
+			const uint32_t Bits = Table.Birds[I].Habitats;
+			double Area = 0.0;
+			for (const auto& P : H)
+			{
+				if (!(P.first & Bits)) continue;
+				double W = 1.0;
+				if (!(Bits & (HabOffshore | HabFarOffshore)))
+					W = (P.first & HabFarOffshore) ? kFarOffshoreAreaWeight : ((P.first & HabOffshore) ? kOffshoreAreaWeight : 1.0);
+				Area += W * P.second;
+			}
+			Expected[I] = ExpectedFlocksFor(int(I), C, Area) * Tide(int(I), C);
+		}
 		ExpectedT = 0.0;
 		LastCamN = Obs.CamNorth;
 		LastCamE = Obs.CamEast;
@@ -1154,12 +1215,20 @@ namespace Sailing
 		NewGoal(F, Map, F.Rng.Uniform(800.0, 2500.0));
 		// some travellers come by the boat: their first goal is beside her, 40 to 120 m off (met, not only seen far off)
 		const FBirdObservers::FBoat* Player = PlayerBoat(Obs);
-		if (Trip == ETrip::None && !bRest && !F.bCircling && Player && F.Rng.Uniform01() < kPassShare)
+		if (Trip == ETrip::None && !bRest && !F.bCircling && Player && F.Rng.Uniform01() < kPassShare && Clock >= NextPassAt)
 		{
 			const double ToBoat = std::atan2(Player->East - F.E, Player->North - F.N);
 			const double Side = (F.Rng.Uniform01() < 0.5 ? -1.0 : 1.0) * F.Rng.Uniform(kPassMinM, kPassMaxM);
 			const double PN = Player->North + Side * -std::sin(ToBoat), PE = Player->East + Side * std::cos(ToBoat);
-			if (Map.BitsAt(PN, PE) & B.Habitats) { F.GoalN = PN; F.GoalE = PE; F.bPassing = true; }
+			if (Map.BitsAt(PN, PE) & B.Habitats)
+			{
+				F.GoalN = PN; F.GoalE = PE; F.bPassing = true;
+				// and the next one comes by after a gap of its own (its own draw: the flock's stream is as before)
+				uint32_t Draws = 0;
+				const double U = WingRand(F.Seed, 0xBA55ull, Draws);
+				NextPassAt = Clock + kPassGapMinS - (kPassGapMeanS - kPassGapMinS) * std::log(std::max(1e-12, 1.0 - U));
+				++St.PassesSent;
+			}
 			// Placed as the camera arrived: already partway in, 80 m to 1 km short of her (a flock from the band's edge
 			// takes 2 to 3 minutes to come by, and the first minutes on the water would have no bird near).
 			const double Len = std::hypot(F.GoalN - F.N, F.GoalE - F.E);
@@ -1268,6 +1337,7 @@ namespace Sailing
 		if (Table.Birds.empty() || !Map.IsBuilt()) { Drawn.clear(); return; }
 		Dt = std::max(0.0, std::min(Dt, 0.5));
 		WindKn = C.WindKn;
+		Clock += Dt;
 		const double Moved = std::hypot(Obs.CamNorth - LastCamN, Obs.CamEast - LastCamE);
 		ExpectedT += Dt;
 		if (ExpectedT >= kRefreshSeconds || Moved > 200.0 || Expected.size() != Table.Birds.size()) RefreshExpected(C, Map, Obs);
@@ -1329,6 +1399,22 @@ namespace Sailing
 				const double Rate = E / std::max(30.0, Stay[size_t(I)]) * Hold + std::max(0.0, E - Have - 1.0) / kCatchUpSeconds;
 				if (Rng.Uniform01() < Rate * Dt) Spawn(I, C, Obs, Map, SpawnMinM, FarM);
 				if (FrameRand(I) < MigrantRate(I) * Dt) Spawn(I, C, Obs, Map, SpawnMinM, FarM, nullptr, true);
+				// a lull: past the count, a flying flock (not one coming by her, following her, placed, or on a trip) moves on sooner
+				// (its own draw from the frame, so the births above draw as before)
+				if (Have > kDrainOver * E + 1.0 &&
+					double(HashCombine(HashCombine(BaseSeed ^ 0xD3A1ull, Frame), uint64_t(I)) >> 11) * (1.0 / 9007199254740992.0) < Dt / kDrainSeconds)
+				{
+					// the farthest out goes (it drifts off out there; one close by would turn away in plain view)
+					FFlock* Pick = nullptr;
+					double PickD = -1.0;
+					for (FFlock& F : Flocks)
+					{
+						if (F.Bird != I || F.bLeaving || F.bResting || F.bPassing || F.bFollowBoat || F.bPlaced || F.Trip != ETrip::None || F.bExtra || F.Life <= 20.0) continue;
+						const double D = std::hypot(F.N - Obs.CamNorth, F.E - Obs.CamEast);
+						if (D > PickD) { Pick = &F; PickD = D; }
+					}
+					if (Pick) { Pick->Life = Pick->Rng.Uniform(5.0, 20.0); ++St.Drained; }
+				}
 			}
 		}
 

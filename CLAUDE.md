@@ -662,6 +662,15 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   `MPC_Boat.SprayWet` (raises the splash band; the topsides' film, beads, drips and spatter in `BOAT_CODE` and the hero's
   `DETAIL_CODE`); `UpdateBowWave` draws the bow wave's curl (`M_BowWave`, world-space sheet on the waves, not on Low;
   `-SailingNoBowWave`).
+- Rain v2 (`docs/rain-v2/`): `RainV2.h` holds the rain layers per tier (Low and Medium 2, High 3, Ultra 4 cylinders, each its own
+  M_Rain instance, falling at a drop's speed), the gust sheets (wind sampled in eight sectors round the camera,
+  `SectorFactors`; the material's `RAIN_CODE` reads `SheetA`/`SheetB` by compass bearing) and the sun glint; M_Rain's
+  parameter defaults are the old formula (`-SailingClassicRain`), held by `Tools/rain/check_rain.py`, which mirrors
+  `RAIN_CODE` line for line (keep them in step). Drop box (Ultra 6,000; `-SailingRainDrops=<n>` elsewhere): `M_RainDrops` places each instance by WPO
+  from its seeds and `DropShift` (sim clock, wrapped on the CPU: `DropRelative` mirrors it). `-SailingNoRainGust`,
+  `-SailingNoRainDrops`, `-SailingRainLayers=<n>`; `SailingSim.Visual.RainV2`. Streaks add light (`AddLight`, `Lift`, `Veil`:
+  the translucent blend multiplies the emissive by the opacity again, so the old wiring drew darker lines); `-SailingRainLift=`,
+  `-SailingRainVeil=`, `-SailingRainOldBlend`, `-SailingRainLate` (`M_RainLate`, after motion blur).
 - Rain on deck (`docs/rain-deck/`): `MPC_Boat.Rain` and `Puddle` (`PuddleLevel`, filled by rain, spilled by heel) drive
   puddles, rain rings and beads in `BOAT_CODE` and `DETAIL_CODE` (before the below-horizon roughness, which stays last);
   `UpdateDrips` drops `M_Spray` quads off the boom and sheer (High/Ultra; `-SailingNoDrips`; `-SailingPuddle=<0..1>` for
@@ -779,6 +788,15 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   two layers, melt into plain cover from above, gather in wave groups (`FarCaps`, `AWaterSurface::FarCapsParams`), and the
   fold table is read with hex tiling far out; `-SailingClassicFarCaps`, `SailingSim.Visual.FarGrain.*` (`FarCapFleckV2`
   mirrors FLK2: keep them in step).
+- Storm sky (`docs/sky-churn/`): `CLOUD_CODE`'s storm branch takes `churn_code()`'s blocks at `//@STORM_CHURN@` and
+  `//@STORM_UNDERSIDE@` (M_CloudLayers' `Churn`: rise m, amount, underside drift m). Only rigid shifts of the noise, capped
+  (`StormSky.h`: 8 and 12 m/s) and faded out by 4.5 km (the sky cache has no time term: its body declares `Churn = 0`);
+  `Tools/clouds/check_sky_churn.py` holds the shader to the C++. Scud cards: `ASailingEnvironment::UpdateStormSky`,
+  `M_Scud`, `SailingStormSky::PlanScud` (Medium 8, High 24, Ultra 40). `-SailingNoChurn`, `-SailingChurnSpeed=`,
+  `-SailingNoScud`, `-SailingScudCards=`, `-SailingUnderside=0|1` (the underside is Ultra only: compiled variants `M_CloudLayers` full, `_Churn` on Medium and High, `_Plain`, and `M_CloudCache`/`_Plain`, picked at BeginPlay; `-SailingSkyVariant=full|churn|plain`), `-SailingClassicDeckSun` (a deck darker than 0.55 takes the sun's 12% floor away).
+  Storm reference set (`docs/storm-reference/`): `scripts/storm-reference.sh` / `storm-reference-win.ps1`, views in
+  `scripts/storm-reference-views.txt`, `-SailingOceanGale` runs the Ocean gale card from the command line; frame budget in
+  `docs/storm-budget/`.
 - Calibration knobs, if the polar drifts: residuary table and `AddedResistanceCoef` (hull), sail `InducedAspectRatio`,
   keel/rudder area and `Center`. Don't tune to make a single test pass; check `--scenarios` too.
 - Avoid identifiers that collide with Unreal macros in physics code (`PI`, `check`, `verify`).

@@ -290,15 +290,72 @@ namespace ShipOutsideGame
 	}
 }
 
+namespace ShipOutsideGame
+{
+	/** Whether a ship (by config name) is drawn from her exported model: her table, and her hull in the project (the table
+	 *  alone, committed with the import, is no model; the skin must be there). -SailingClassicFrigate draws her from her config. */
+	bool HasModel(const char* ConfigName)
+	{
+		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicFrigate")) || !TableFor(ConfigName)) return false;
+		const FString Folder = ModelFolder(ConfigName);
+		return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Boats/%s/Outside/SM_%s_Skin"), *Folder, *Folder));
+	}
+}
+
 bool ASailboatPawn::HasShipOutsideModel() const
 {
-	using namespace Sailing;
-	if (!IsSquareRigged(Boat.GetConfig().Type) || FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicFrigate"))) return false;
-	const TArray<ShipOutside::FPart>* Table = ShipOutsideGame::TableFor(Boat.GetConfig().Name);
-	if (!Table) return false;
-	// Her hull: the table alone (committed with the import) is no model; the skin must be in the project.
-	const FString Folder = ShipOutsideGame::ModelFolder(Boat.GetConfig().Name);
-	return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Boats/%s/Outside/SM_%s_Skin"), *Folder, *Folder));
+	return Sailing::IsSquareRigged(Boat.GetConfig().Type) && ShipOutsideGame::HasModel(Boat.GetConfig().Name);
+}
+
+TArray<FSoftObjectPath> ASailboatPawn::ShipModelAssetPaths(const char* ConfigName)
+{
+	// Her model loads in stages once she is built: the outside parts (BindShipOutside), then the rig's yards and sails and
+	// the frames that are not among them (BindShipRig, BindShipFrames, bound again when the outside parts are on). The same
+	// paths, so the showroom can load them all before she is built and every stage binds from resident parts at once
+	// (the Boat screen showed her hull, then her yards and sails seconds later, with no "Loading" on her card).
+	TArray<FSoftObjectPath> Paths;
+	if (!ShipOutsideGame::HasModel(ConfigName)) return Paths;
+	const FString Folder = ShipOutsideGame::ModelFolder(ConfigName);
+	const bool bLight = ShipOutsideGame::UseLight();
+	TSet<FString> Owned;   // the outside model's parts (ShipOutsideOwns): the rig and the frames leave them to it
+	for (const ShipOutside::FPart& P : *ShipOutsideGame::TableFor(ConfigName))
+	{
+		Owned.Add(P.Name);
+		Paths.AddUnique(FSoftObjectPath(bLight && !P.LightAsset.IsEmpty() ? P.LightAsset : P.Asset));
+	}
+	// A part of the export by its object name, looked for in the folders in order (as the rig and the frames look).
+	auto AddPart = [&](const char* Object, std::initializer_list<const TCHAR*> Subs)
+	{
+		const FString Name = UTF8_TO_TCHAR(Object ? Object : "");
+		if (Name.IsEmpty() || Owned.Contains(Name)) return;
+		const FString Asset = FString::Printf(TEXT("SM_%s_%s"), *Folder, *Name);
+		for (const TCHAR* Sub : Subs)
+		{
+			const FString Package = FString::Printf(TEXT("/Game/Boats/%s/%s/%s"), *Folder, Sub, *Asset);
+			if (FPackageName::DoesPackageExist(Package)) { Paths.AddUnique(FSoftObjectPath(Package + TEXT(".") + Asset)); return; }
+		}
+	};
+	if (const Sailing::FShipRigData* Rig = Sailing::ShipRigFor(ConfigName))
+	{
+		// (BindShipRig: each spar, and each sail's head and states, from Outside/.)
+		for (int32 K = 0; K < Rig->NumSpars; ++K) AddPart(Rig->Spars[K].Name, { TEXT("Outside") });
+		for (int32 K = 0; K < Rig->NumSails; ++K)
+		{
+			const Sailing::FRigSail& S = Rig->Sails[K];
+			for (const char* Object : { S.Head, S.Set, S.Clewed, S.Furled }) AddPart(Object, { TEXT("Outside") });
+		}
+	}
+	if (const Sailing::FShipFramesData* Frames = Sailing::ShipFramesFor(ConfigName))
+	{
+		// (BindShipFrames: ShipRigGame::PartPackage's order, the decks below first for a part exported with them.)
+		for (int32 K = 0; K < Frames->NumFrames; ++K)
+		{
+			const Sailing::FShipFrame& F = Frames->Frames[K];
+			if (F.bBelow) AddPart(F.Name, { TEXT("Decks"), TEXT("Outside") });
+			else AddPart(F.Name, { TEXT("Outside"), TEXT("Decks") });
+		}
+	}
+	return Paths;
 }
 
 bool ASailboatPawn::ShipOutsideOwns(const FString& PartName) const
