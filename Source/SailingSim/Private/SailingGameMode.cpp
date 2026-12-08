@@ -192,6 +192,7 @@ void ASailingGameMode::InitGame(const FString& MapName, const FString& Options, 
 		SessionDate = FDateTime(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12), FMath::Clamp(C.Day, 1, FDateTime::DaysInMonth(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12))));
 		bSessionDate = true;
 		bOceanGale = C.Sky == ESailSky::Gale;
+		SkyRainRate = USailSessionSubsystem::RainRateFor(C.Sky);   // docs/rain-hits/
 		bWaterspouts = C.Sky == ESailSky::Waterspouts && Lake.bOcean;
 		WaterspoutSpawner.Reset();
 		if (!Lake.IsCoast() && FMath::Abs(C.LakeLevelFt) > 0.01f)
@@ -645,6 +646,7 @@ void ASailingGameMode::PreviewConditions(const FSailConditions& C)
 		R.bSessionDate = bSessionDate;
 		R.bWindArgsRead = bWindArgsRead;
 		R.bOceanGale = bOceanGale;
+		R.SkyRainRate = SkyRainRate;
 		R.bWaterspouts = bWaterspouts;
 		R.WeatherStartTime = WeatherStartTime;
 		const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this);
@@ -690,6 +692,7 @@ void ASailingGameMode::EndPreview(bool bKeep)
 	bWindArgsRead = R.bWindArgsRead;
 	bOceanGale = R.bOceanGale;
 	bWaterspouts = R.bWaterspouts;
+	SkyRainRate = R.SkyRainRate;
 	// #623 follow-up: put back, the weather keeps its clock (the front where it was), not a timeline started over.
 	ApplyWeatherSettings(R.WeatherStartTime);
 }
@@ -698,6 +701,9 @@ FString ASailingGameMode::GetWeatherDisplayName() const
 {
 	if (bOceanGale && !bScene && Weather.GetPreset() == EWeatherPreset::Mistral) return USailSessionSubsystem::SkyName(ESailSky::Gale);
 	if (bWaterspouts && !bScene) return USailSessionSubsystem::SkyName(ESailSky::Waterspouts);   // docs/waterspouts/
+	// docs/rain-hits/: the Rain preset held at a gentler rate is named for its sky.
+	if (SkyRainRate >= 0.0 && !bScene && Weather.GetPreset() == EWeatherPreset::Rain)
+		return USailSessionSubsystem::SkyName(SkyRainRate < 3.0 ? ESailSky::LightRain : ESailSky::SteadyRain);
 	return FString(UTF8_TO_TCHAR(WeatherPresetName(Weather.GetPreset())));
 }
 
@@ -714,6 +720,7 @@ void ASailingGameMode::ApplyConditionsLocal(const FSailConditions& C, TOptional<
 	GustOverride = C.RealDay.IsEmpty() ? FMath::Clamp(C.GustKn / FMath::Max(C.WindKn, 1.f) - 1.f, 0.f, 1.f) : NAN;
 	bGustLabel = C.RealDay.IsEmpty();
 	bOceanGale = C.Sky == ESailSky::Gale;
+	SkyRainRate = USailSessionSubsystem::RainRateFor(C.Sky);   // docs/rain-hits/
 	const bool bWereSpouts = bWaterspouts;
 	bWaterspouts = C.Sky == ESailSky::Waterspouts && Lake.bOcean;
 	if (bWaterspouts && !bWereSpouts) WaterspoutSpawner.Reset();   // the first spout within a minute again
@@ -771,6 +778,13 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 		RealDay = LoadRealDay(RealDayDate);
 		RealDayLoaded = RealDay ? RealDayDate : FString();
 		if (!RealDay) SAIL_LOG(Warning, TEXT("SailingDay: no baked day %s in Content/TerrainData/Weather"), *RealDayDate);
+	}
+	// docs/rain-hits/: the Rain preset's rate: the sky's (Light rain 1.5 mm/h, Steady rain 5), or -SailingRainRate=<mm/h> for
+	// the look grid (with -SailingWeather=Rain); neither: the preset's own 18.
+	{
+		double RainRate = SkyRainRate;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingRainRate="), RainRate);
+		Weather.SetRainRate(RainRate);
 	}
 	if (RealDay)
 	{

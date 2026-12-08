@@ -1,0 +1,91 @@
+# Rain hits on the water: rings, stipple and two gentler rains
+
+Bean, Dec 8 2026: "visible raindrop hits on the water surface, especially when the weather is rainy but not stormy."
+Plan: the Claude Doc "Raindrop hits on water: research and plan" (approved Dec 8, both steps). This is step 1.
+Code: `RainHits.h` (the numbers), `RAIN_HITS_CODE` in `scripts/make_materials.py` (spliced into `V4_SHADE`, the water's
+pixel code), `AWaterSurface` (the `RainHits` and `RainHitsP` parameters), `FWeatherSystem::SetRainRate`, `ESailSky::LightRain`
+and `SteadyRain`. Tests: `SailingSim.Visual.RainHits`, `SailingSim.UI.RainSkies`,
+`python3 -I Tools/rain/check_rain_hits.py` (no engine).
+
+**Not compiled and not seen yet.** This was written in the cloud. The Mac has to rebuild `M_WaterV4`
+(`MATERIALS_ONLY=build_water_v4`), read the cook log, and look at it before any number here counts.
+
+## What was there
+
+`M_WaterV4` drew one size of ring in 40 cm cells out to 80 m, lit by the rain's 0-1 amount: about 3 rings per square metre
+per second in a sprinkle and 14 in the Rain preset, where real rain lands hundreds to thousands of drops. The rings were
+added before the glassy calm's smoothing, which then took 85% of them away, so a mirror (where rings show best) showed
+them least. They were the same in a calm and a gale. Far off the water took a flat grey tint by the rain's amount. The
+only steady rain in the game was the Rain preset: 18 mm/h in 14 kn, which is heavy rain on chop.
+
+## What it does now
+
+Everything is counted from the rain's rate with Marshall and Palmer's drop sizes (`SailingRainHits::HitsPerM2S`):
+
+| Rain | Drops over 1 mm, per m2 per s | Drops over 2 mm |
+|---|---|---|
+| 1 mm/h (sprinkle) | 153 | 4 |
+| 5 mm/h (steady) | 728 | 56 |
+| 18 mm/h (the Rain preset) | 1,989 | 295 |
+| 50 mm/h (a storm's core) | 3,953 | 882 |
+
+**Rings (near).** Each drop over about 2 mm leaves a ring of capillary waves (ripples a few centimetres apart) that
+spreads for about a second. Two or three sizes of cell (0.35, 0.6 and 1 m; lives 0.8, 1.1 and 1.4 s), a ring in a new
+place in its cell each life, as many cells lit as the rate asks for until every cell has one. Slopes only (no colour).
+They fade with the local wind, read from the gust map so a lull shows more than a puff: full on a calm, half at 7 kn, a
+fifth at 14 kn. They are added after the calm's smoothing, and hidden where a boat's wake has broken the surface.
+
+**Stipple (middle distance).** Each drop over about 1 mm throws up a white speck (its crown and jet) for 70 ms and leaves
+a pock, in 6 cm cells. This is the fizz of steady rain. It keeps most of its strength in a breeze.
+
+**Far.** Once a pixel is wider than a ring's crests (about 1 to 3 cm) the rings stop being drawn and their mean square
+slope goes to the roughness instead: rained-on water goes matte and loses its mirror. Once a pixel is wider than a speck
+(2 to 5 cm) the specks become a pale veil by their count (12% at most) in place of the old flat tint. Both handovers go
+by the pixel's footprint, so nothing smaller than a pixel is drawn (no shimmer by design; the Mac's panning clip checks).
+
+| Tier | Ring sizes | Rings to | Stipple layers | Stipple to |
+|---|---|---|---|---|
+| Low | (keeps `M_Water`) | | | |
+| Medium | 2 | 12 m | 1 | 30 m |
+| High | 3 | 15 m | 2 | 40 m |
+| Ultra | 3 | 20 m | 2 | 60 m |
+
+Nothing runs in dry weather: the block branches on the rain amount.
+
+## Two gentler rains
+
+The Sky row now reads Clear, Fair, Overcast, **Light rain**, **Steady rain**, Rain, Storms, Fog, and there are two new day
+cards. Both run the Rain preset held at their own rate (`FWeatherSystem::SetRainRate`), under a paler, higher deck with a
+longer view:
+
+| Sky | Rate | Card | Visibility | Deck darkness |
+|---|---|---|---|---|
+| Light rain | 1.5 mm/h | 3 kn SW, 09:00 | about 9.7 km | 0.36 |
+| Steady rain | 5 mm/h | 7 kn E, 11:00 | about 7.8 km | 0.41 |
+| Rain (unchanged) | 18 mm/h | (the Sky row) | 4 km | 0.5 |
+
+Old saves keep their meaning (the new skies are last in `ESailSky`; saves name skies).
+
+## Switches
+
+- `-SailingClassicRainHits`: the old rings and flat tint (the material's defaults).
+- `-SailingRainHits=<gain>`: the new hits' strength (1: true to life, the default).
+- `-SailingDebugRainHits`: draws them without the wind and footprint fades (is it drawing at all), and logs the counts
+  every 120 frames ("Rain hits: ...").
+- `-SailingRainRate=<mm/h>`: holds the Rain preset at a rate (with `-SailingWeather=Rain`), for the look grid:
+  `-SailingWeather=Rain -SailingRainRate=5 -SailingWind=6`.
+
+## Checks still owed (Mac and PC)
+
+1. Rebuild `M_WaterV4`, cook, and grep the package log for "Failed to compile Material" (the editor does not show it).
+2. By eye, from the helm, the chase camera and a low camera: rain 1.5 / 5 / 18 / 50 mm/h by wind 0 / 6 / 14 / 25 kn.
+   Rings clear on the calm at 1.5 and 5; fizz at 5 and 18; no rings worth the name at 25 kn; no lattice, no shimmer when
+   panning; caps and wakes stay clean. `-SailingDebugRainHits` first if nothing shows.
+3. Cost, main against head and `-SailingClassicRainHits`, alternating, three runs, one session: the gate's lake storm view
+   and the fair-weather slip view, Medium and High. Budget: 0.10 ms Medium, 0.15 ms High in rain; nothing in dry weather.
+4. PC: MSVC build, the tests, Ultra stills at 4K, the two cards and the Sky row from the menu.
+
+## Step 2 (Jan 15)
+
+A rain line crossing the water with the shower's edge, mist over the surface in a downpour, splash sprites from the near
+drop box, bubbles, and tuning for the open sea.

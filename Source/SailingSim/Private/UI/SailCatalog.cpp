@@ -298,6 +298,8 @@ namespace SailCatalog
 		case ESailSky::Fog:        // runs as overcast (WeatherPresetFor): a grey still until fog has a look of its own
 		case ESailSky::Overcast:
 		case ESailSky::Rain:
+		case ESailSky::LightRain:
+		case ESailSky::SteadyRain:
 		case ESailSky::Gale: return ELoadingLook::Grey;   // docs/ocean-gale/: a grey sea under the gale's deck (no shelf cloud)
 		default: break;
 		}
@@ -423,7 +425,10 @@ namespace SailCatalog
 		// (FWeatherSystem::kFrontArrives, kClear); a real day's storm comes when it reached the lake that day.
 		if (Sky == 3) S += bRealDay ? TEXT("A thunderstorm comes through when it did that day, with a gust front of 35 kn or more. ")
 			: TEXT("A thunderstorm arrives within minutes: its gust front brings 40 kn or more, then it clears in about ten minutes. ");
-		if (Sky == 5) S += TEXT("Steady rain all day: the deck is wet and slippery, and visibility is down to about 2 miles. ");
+		if (Sky == 5) S += TEXT("Heavy rain all day: the deck is wet and slippery, and visibility is down to about 2 miles. ");
+		// docs/rain-hits/: the two gentler rains.
+		if (Sky == int32(ESailSky::LightRain)) S += TEXT("Light rain: each drop leaves a ring on the water, and you can still see the far shore. The deck is wet. ");
+		if (Sky == int32(ESailSky::SteadyRain)) S += TEXT("Steady rain: the water turns grey and speckled, the deck is wet and slippery, and the far shore is hazy. ");
 		if (Sky == 4) S += WorldIndex == 1 ? TEXT("Visibility under half a mile; sound signals and radar matter. ") : TEXT("Low cloud and poor visibility. ");
 		// docs/ocean-gale/: the Ocean gale card (ESailSky::Gale, the mistral's gale with its squall line, held). Plain words:
 		// what it will do to a small boat, and what to do about it before leaving.

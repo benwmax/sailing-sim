@@ -1,4 +1,5 @@
 #include "WaterSurface.h"
+#include "RainHits.h"
 #include "GreenWater.h"
 #include "SailingFrame.h"
 #include "SeaState.h"
@@ -3082,6 +3083,31 @@ void AWaterSurface::UpdateMaterial()
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
 		WaterMaterial->SetScalarParameterValue(TEXT("Rain"), float(GM->GetWeatherState().Rain));
+		// Rain hits (docs/rain-hits/, RainHits.h): the rings and stipple by the rain's rate, the tier's sizes and reach.
+		// -SailingClassicRainHits keeps the old rings, -SailingRainHits=<gain> scales the new ones, -SailingDebugRainHits
+		// draws them without the wind and footprint fades and logs the counts.
+		static SailingArgs::FCachedFlag ClassicRainHitsArg(TEXT("SailingClassicRainHits"));
+		static SailingArgs::FCachedFlag DebugRainHitsArg(TEXT("SailingDebugRainHits"));
+		static SailingArgs::FOnce RainHitsParsed;
+		static float RainHitsGain = 1.f;
+		if (RainHitsParsed.Take())
+		{
+			RainHitsGain = 1.f;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingRainHits="), RainHitsGain);
+		}
+		const int32 HitsTier = int32(USailingSettings::Get()->Quality);
+		const FLinearColor Hits = SailingRainHits::Params(GM->GetWeatherState().Rain, ClassicRainHitsArg.Get() || !bV4, RainHitsGain, DebugRainHitsArg.Get());
+		WaterMaterial->SetVectorParameterValue(TEXT("RainHits"), Hits);
+		WaterMaterial->SetVectorParameterValue(TEXT("RainHitsP"), SailingRainHits::TierParams(HitsTier));
+		static int32 RainHitsLogged = 0;
+		if (DebugRainHitsArg.Get() && (++RainHitsLogged % 120) == 0)
+		{
+			const SailingRainHits::FTier HT = SailingRainHits::TierFor(HitsTier);
+			SAIL_LOG(Display, TEXT("Rain hits: rain %.2f = %.1f mm/h, gain %.2f, ring drops %.0f /m2/s (%.1f drawn, %d sizes to %.0f m), specks %.0f /m2/s (%.0f drawn, %d layers to %.0f m), far veil %.3f"),
+				float(GM->GetWeatherState().Rain), float(SailingRainHits::MmPerHour(GM->GetWeatherState().Rain)), Hits.R, Hits.G,
+				float(SailingRainHits::RingsDrawnPerM2S(Hits.G, HT.RingSizes)), HT.RingSizes, HT.RingReachM, Hits.B,
+				float(SailingRainHits::SpecksDrawnPerM2S(Hits.B, HT.StippleLayers)), HT.StippleLayers, HT.StippleReachM, float(SailingRainHits::FarVeil(Hits.B)));
+		}
 	}
 }
 
