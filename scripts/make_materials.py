@@ -604,8 +604,9 @@ def build_rain_late():
 
 # Rain v2 drop box (docs/rain-v2/, RainV2.h DropRelative; High and Ultra): one instanced quad per drop, placed here from
 # its three seeds (per-instance custom data 0-2, set once) and DropShift (xyz: the fall and drift so far on the sim clock,
-# wrapped by the CPU; w: the box, cm), the copy nearest the camera, stretched along DropDir (its motion), never under
-# RainV2.h DropMinAngle wide. Tools/rain/check_rain.py mirrors both texts.
+# wrapped by the CPU; w: the box, cm), the copy nearest the camera, stretched along DropDir (its motion), drawn 2.5 px
+# wide inside 2 m and 1.5 px by 4 m (RainV2.h DropPixelsAt), a full-ink bright line that fades out by 6 m (drop look pass,
+# Dec 8: a drop by the lens is a thin bright line that bends sky light to the eye; the old 0.3 cm ink rule left it unseen). Tools/rain/check_rain.py mirrors both texts.
 RAIN_DROPS_WPO = """
 float box = DropShift.w;
 float3 rel = (frac((Seed * box + DropShift.xyz - Cam) / box + 0.5) - 0.5) * box;
@@ -613,7 +614,8 @@ float d = max(length(rel), 1.0);
 float3 along = DropDir.xyz;
 float3 across = cross(along, rel / d);
 across = across / max(length(across), 1e-4);
-float width = max(0.3, d * 0.0021);
+float px = lerp(2.5, 1.5, smoothstep(200.0, 400.0, d));   // pixels across: 2.5 inside 2 m, the 1.5 floor by 4 m
+float width = max(0.3, d * 0.0014 * px);
 float2 q = UV - 0.5;
 return Cam + rel + across * (q.x * width) + along * (q.y * 18.0) - WP;
 """
@@ -622,13 +624,13 @@ RAIN_DROPS_CODE = """
 float box = DropShift.w;
 float3 rel = WP - Cam;
 float d = max(length(rel), 1.0);
-float ink = 0.3 / max(0.3, d * 0.0021);
 float tent = saturate(1.0 - abs(UV.x - 0.5) * 2.0);
 float head = lerp(0.3, 1.0, UV.y);
 float3 a = abs(rel) / (0.5 * box);
-float inside = 1.0 - smoothstep(0.7, 1.0, max(a.x, max(a.y, a.z)));
+float inside = 1.0 - smoothstep(0.85, 1.0, max(a.x, max(a.y, a.z)));
 float nearFade = smoothstep(30.0, 80.0, d);
-return tent * head * ink * inside * nearFade;
+float farFade = 1.0 - smoothstep(400.0, 600.0, d);   // the few closest drops carry it: gone by 6 m
+return tent * head * inside * nearFade * farFade;
 """
 
 

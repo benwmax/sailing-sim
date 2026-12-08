@@ -654,6 +654,10 @@ void ASailingEnvironment::BeginPlay()
 		Mid->SetScalarParameterValue(TEXT("AddLight"), RainAddLight);
 		Mid->SetScalarParameterValue(TEXT("Lift"), RainLift);
 		Mid->SetScalarParameterValue(TEXT("Veil"), RainVeil);
+		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingDebugRainSheets")))
+		{
+			Mid->SetScalarParameterValue(TEXT("Fill"), 0.5f);
+		}
 		// -SailingDebugRainFat: few, wide, full-height bands on every layer, impossible to miss if the layers draw at all.
 		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingDebugRainFat")))
 		{
@@ -1441,9 +1445,12 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 	// Rain v2 gust sheets (RainV2.h): the wind's gust in eight sectors round the camera, and the bands' travel downwind.
 	FLinearColor SheetA(1.f, 1.f, 1.f, 1.f), SheetB(1.f, 1.f, 1.f, 1.f);
 	static SailingArgs::FCachedFlag NoSheetsArg(TEXT("SailingNoRainGust"));
+	// -SailingDebugRainSheets: the travelling bands alone and deep (every sector held at the mean, half the columns filled
+	// on every layer), to see that they are there and which way they march before judging their strength.
+	static SailingArgs::FCachedFlag DebugSheetsArg(TEXT("SailingDebugRainSheets"));
 	const bool bSheets = !bClassicRain && !NoSheetsArg.Get();
 	const double Now = GM->GetSimTime();
-	if (bSheets)
+	if (bSheets && !DebugSheetsArg.Get())
 	{
 		float F[SailingRain::SectorCount];
 		const Sailing::FWindField& Wind = GM->GetWind();
@@ -1454,7 +1461,7 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 	}
 	// The bands travel downwind with the mean wind, on the sim clock (RainV2.h SheetPhase, wrapped so it stays small).
 	const FLinearColor SheetWind(float(-FMath::Cos(From)), float(-FMath::Sin(From)), float(SailingRain::SheetPhase(Now, Speed)),
-		bSheets ? SailingRain::SheetBandDepth : 0.f);
+		bSheets ? (DebugSheetsArg.Get() ? SailingRain::SheetDebugDepth : SailingRain::SheetBandDepth) : 0.f);
 	for (int32 I = 0; I < Drawn && I < RainMids.Num(); ++I)
 	{
 		const SailingRain::FLayer L = bClassicRain ? SailingRain::ClassicLayer(I) : SailingRain::LayerAt(I, bRainBoldNear);

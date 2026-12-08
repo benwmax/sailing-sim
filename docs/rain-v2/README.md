@@ -78,6 +78,8 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
   since each was last on screen.
 - `-SailingRainBoldNear`: the near layer's first look (150 columns, half filled, ink 0.32); the default since Dec 6 is
   two thirds as wide and as bright (225 columns, a third filled, ink 0.21), as many streaks, the same length.
+- `-SailingDebugRainSheets`: the travelling gust bands alone, deep (0.95; sectors held at the mean, every layer half
+  filled), to see them march downwind before judging their strength.
 - `-SailingRainLate`: the layers use `M_RainLate`, drawn after motion blur, to test whether the temporal AA averages thin
   moving streaks into a faint veil. Compare with `-SailingAA=0` (no AA) on the same view.
 
@@ -145,3 +147,17 @@ extra to come back once plants and foam are measured. The CPU side is eight wind
 
 - Cover (Ultra): rain stopped under the boom tent or below decks.
 - Painted streak textures: the streaks are still drawn from a formula (no new assets in this PR).
+
+## Follow-up (Dec 8): gust sheets you can see, near drops you can see
+
+After the merge (#897), from the storm research thread's read of real footage:
+
+- Gust sheets: +-45% by sector was under what the eye picks out in falling rain. `SheetGain` 3 (was 1.6, held to
+  0.35-2.2) and `SheetBandDepth` 0.5 (was 0.35): about 3 to 1 between thick and thin, in gusts and in the bands that march
+  downwind. Judge in a clip looking across the wind at a dark shore, after `-SailingDebugRainSheets` shows the bands.
+- Near drops: the drop box was measured nearly free on High (1,000-2,000 drops about 0.04 ms) but nobody could see a drop.
+  Each was its real 3 mm with the ink lowered to match. A drop by the lens is a thin, bright, long line that shows
+  against dark things. Now the box is 8 m (the count within 1-4 m), each drop is 2.5 px wide inside 2 m and 1.5 px by
+  4 m at full ink (same add-light blend and Lift as the layers), gone by 6 m (`RainV2.h DropPixelsAt`, `DropInkAt`).
+  Judge in a clip while the camera pans (parallax is the reason for the box), then measure again: wider quads cost fill.
+  High keeps none until the look passes.

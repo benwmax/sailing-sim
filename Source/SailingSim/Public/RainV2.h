@@ -169,13 +169,17 @@ namespace SailingRain
 	/** Gust sheets: the wind is sampled this far out in each of SectorCount compass sectors. */
 	inline constexpr int32 SectorCount = 8;
 	inline constexpr float SheetSampleM = 40.f;
-	/** How hard a gust thickens the rain: density x (1 + SheetGain (speed / mean - 1)), held to [SheetMin, SheetMax]. */
-	inline constexpr float SheetGain = 1.6f;
-	inline constexpr float SheetMin = 0.45f;
-	inline constexpr float SheetMax = 1.8f;
-	/** The travelling band pattern's wavelength along the wind (m) and its depth (0: none). */
+	/** How hard a gust thickens the rain: density x (1 + SheetGain (speed / mean - 1)), held to [SheetMin, SheetMax].
+		Dec 8 (storm research thread): +-45% by sector was under what the eye picks out in falling rain; real gust sheets
+		change the density several times over. Gain 3 makes a 20% gust against a 15% lull about 3 to 1 (was 1.6). */
+	inline constexpr float SheetGain = 3.f;
+	inline constexpr float SheetMin = 0.35f;
+	inline constexpr float SheetMax = 2.2f;
+	/** The travelling band pattern's wavelength along the wind (m) and its depth (0: none): 0.5 is 3 to 1 between the
+		thickest and thinnest bands (was 0.35, about 2 to 1). -SailingDebugRainSheets draws the bands alone, deep. */
 	inline constexpr float SheetLengthM = 55.f;
-	inline constexpr float SheetBandDepth = 0.35f;
+	inline constexpr float SheetBandDepth = 0.5f;
+	inline constexpr float SheetDebugDepth = 0.95f;
 
 	/** The bands' two wavelengths (55 m and 2.7 x it, 148.5 m) repeat together every 1485 m (27 x 55): the phase the material
 	 *  reads is wrapped to that, so it stays a small number however long the session. */
@@ -236,10 +240,14 @@ namespace SailingRain
 		return SunGlintGain * FMath::Clamp(SunVisibility, 0.f, 1.f) * FMath::Clamp(SunElevationDeg / SunGlintFadeDeg, 0.f, 1.f);
 	}
 
-	/** The drop box (Ultra 6,000 drops; none below): a cube DropBoxM across centred on the camera. On High 2,000 drops cost
-		0.67 ms on the storm view (44.7 fps, under the floor) and 1,000 cost 0.21 ms (Mac, Dec 6), so High has none until the
-		budget has room; HighDrops is what it would draw. */
-	inline constexpr float DropBoxM = 12.f;
+	/** The drop box (Ultra 6,000 drops; none below): a cube DropBoxM across centred on the camera. Look pass (Dec 8, the
+		storm research thread from real footage): a drop by the lens is a thin, bright, long line (it bends the sky's light
+		to the eye), seen against dark things and hardly against bright sky; the few closest carry the effect. So the box is
+		8 m (was 12: the count sits within 1-4 m), each drop is drawn DropNearPx wide inside 2 m down to the DropFarPx floor
+		by 4 m at full ink (was: its real 3 mm with the ink lowered to match, which left it unseen), gone by 6 m. On High
+		1,000 and 2,000 of the old drops cost about 0.04 ms (Mac, Dec 6, fixed build), but they were unseen; High has none
+		until this look passes. HighDrops is what it would draw. */
+	inline constexpr float DropBoxM = 8.f;
 	inline constexpr int32 MaxDrops = 6000;
 	inline constexpr int32 HighDrops = 2000;
 	inline int32 DropCount(int32 QualityTier) { return QualityTier >= 3 ? MaxDrops : 0; }
@@ -250,15 +258,27 @@ namespace SailingRain
 	}
 	/** A drop's drawn length (cm): its motion over a 60 Hz frame (7.5 m/s: 12.5 cm) plus the drop. */
 	inline constexpr float DropLengthCm = 18.f;
-	/** A drop's real width (cm) and the screen angle of MinStreakPx at 1440 lines over a 90 deg field (rad): the drawn width
-	 *  is the larger of the drop and that angle times its distance, its ink lowered to match (M_RainDrops). */
+	/** A drop's real width (cm); one pixel's angle at 1440 lines over a 90 deg field (rad); pixels across near and far. */
 	inline constexpr float DropWidthCm = 0.3f;
-	inline constexpr float DropMinAngle = 0.0021f;
+	inline constexpr float DropPixelAngle = 0.0014f;
+	inline constexpr float DropNearPx = 2.5f;
+	inline constexpr float DropFarPx = 1.5f;
 	/** The drop box's ink at full rain (M_RainDrops' Rain = rain x DropOpacity). */
 	inline constexpr float DropOpacity = 0.5f;
 
+	/** Pixels across a drop at DistanceCm (RAIN_DROPS_WPO): DropNearPx inside 2 m, DropFarPx from 4 m. */
+	inline float DropPixelsAt(float DistanceCm)
+	{
+		const float T = FMath::SmoothStep(200.f, 400.f, DistanceCm);
+		return FMath::Lerp(DropNearPx, DropFarPx, T);
+	}
 	/** A drop's drawn width (cm) at DistanceCm from the camera. */
-	inline float DropDrawnWidthCm(float DistanceCm) { return FMath::Max(DropWidthCm, DistanceCm * DropMinAngle); }
+	inline float DropDrawnWidthCm(float DistanceCm) { return FMath::Max(DropWidthCm, DistanceCm * DropPixelAngle * DropPixelsAt(DistanceCm)); }
+	/** A drop's ink at DistanceCm (RAIN_DROPS_CODE): none at the lens, full from 0.8 m, gone by 6 m. */
+	inline float DropInkAt(float DistanceCm)
+	{
+		return FMath::SmoothStep(30.f, 80.f, DistanceCm) * (1.f - FMath::SmoothStep(400.f, 600.f, DistanceCm));
+	}
 
 	/** The drops' shift (cm) at SimSeconds for their velocity (m/s, map frame), each axis wrapped into [0, box): the
 	 *  material adds it to each drop's seed position, and its own wrap round the camera hides the jump. */

@@ -111,6 +111,12 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("No -SailingRainDrops: the tier's count"), DropCountFor(3, -1), 6000);
 	TestEqual(TEXT("Drops: a real drop near"), DropDrawnWidthCm(50.f), DropWidthCm, 1e-6f);
 	TestTrue(TEXT("Drops: widened far out (1.5 px)"), DropDrawnWidthCm(600.f) > 1.f);
+	TestEqual(TEXT("Drops: 2.5 px across inside 2 m"), DropDrawnWidthCm(150.f) / (150.f * DropPixelAngle), DropNearPx, 1e-4f);
+	TestEqual(TEXT("Drops: the 1.5 px floor past 4 m"), DropDrawnWidthCm(450.f) / (450.f * DropPixelAngle), DropFarPx, 1e-4f);
+	TestEqual(TEXT("Drops: full ink at 1-4 m"), DropInkAt(150.f) * DropInkAt(350.f), 1.f, 1e-6f);
+	TestEqual(TEXT("Drops: gone by 6 m"), DropInkAt(600.f), 0.f, 1e-6f);
+	TestEqual(TEXT("Drops: none at the lens"), DropInkAt(20.f), 0.f, 1e-6f);
+	TestTrue(TEXT("Drops: the box keeps them close (half a side 4 m)"), DropBoxM * 0.5f <= 4.f);
 	{
 		const float Seed[3] = { 0.31f, 0.77f, 0.12f };
 		const double V[3] = { -6.0, 3.0, -7.5 };
