@@ -1506,15 +1506,51 @@ void ASailingHUD::DrawControlsCard(const ASailboatPawn& Boat)
 		One(TEXT("Change view (chase, overview, helm)"), TEXT("ChangeView")),
 		One(TEXT("Helm view"), TEXT("CockpitView")),
 		One(TEXT("Close this card"), TEXT("ControlsCard")) });
-	const float W = 780.f, H = 70.f + Lines.Num() * 28.f;
+	// Each cell wraps at its commas to its column (Mac stills of #920: the photo rows ran into the controller column), and
+	// the card shrinks to fit the window with a margin (it filled a 1080p screen and would be cut in a smaller one).
+	constexpr float LabelX = 24.f, KeyX = 380.f, PadX = 640.f, W = 900.f, RowH = 26.f, Head = 60.f, Foot = 14.f;
+	UFont* Font = GEngine->GetMediumFont();
+	auto Wrap = [&](const FString& Cell, float MaxW)
+	{
+		TArray<FString> Out;
+		TArray<FString> Parts;
+		Cell.ParseIntoArray(Parts, TEXT(", "), true);
+		FString Cur;
+		for (const FString& Part : Parts)
+		{
+			const FString Try = Cur.IsEmpty() ? Part : Cur + TEXT(", ") + Part;
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(Try, TW, TH, Font, UIScale);
+			if (!Cur.IsEmpty() && TW / UIScale > MaxW) { Out.Add(Cur + TEXT(",")); Cur = Part; }
+			else Cur = Try;
+		}
+		if (!Cur.IsEmpty() || Out.Num() == 0) Out.Add(Cur);
+		return Out;
+	};
+	struct FCells { TArray<FString> Label, Key, Button; int32 Rows = 1; };
+	TArray<FCells> Cells;
+	int32 TotalRows = 0;
+	for (const FLine& L : Lines)
+	{
+		FCells C{ Wrap(L.Label, KeyX - LabelX - 16.f), Wrap(L.Key, PadX - KeyX - 16.f), Wrap(L.Button, W - PadX - 16.f) };
+		C.Rows = FMath::Max3(C.Label.Num(), C.Key.Num(), C.Button.Num());
+		TotalRows += C.Rows;
+		Cells.Add(C);
+	}
+	const float H = Head + TotalRows * RowH + Foot;
+	const float Base = UIScale;
+	ON_SCOPE_EXIT { UIScale = Base; };
+	UIScale = Base * FMath::Min(1.f, FMath::Min((Canvas->ClipY - 40.f) / (H * Base), (Canvas->ClipX - 40.f) / (W * Base)));
 	const float X = Canvas->ClipX / UIScale * 0.5f - W * 0.5f, Y = Canvas->ClipY / UIScale * 0.5f - H * 0.5f;
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), X * UIScale, Y * UIScale, W * UIScale, H * UIScale);
 	Text(bSimple ? TEXT("Controls (Simple layout)") : TEXT("Controls (Full layout)"), X + 20.f, Y + 14.f, FLinearColor::White, 1.1f, true);
-	for (int32 I = 0; I < Lines.Num(); ++I)
+	float RY = Y + Head;
+	for (const FCells& C : Cells)
 	{
-		Text(Lines[I].Label, X + 24.f, Y + 60.f + I * 28.f, Dim);
-		Text(Lines[I].Key, X + 360.f, Y + 60.f + I * 28.f, FLinearColor::White);
-		Text(Lines[I].Button, X + 560.f, Y + 60.f + I * 28.f, FLinearColor::White);
+		for (int32 R = 0; R < C.Label.Num(); ++R) Text(C.Label[R], X + LabelX, RY + R * RowH, Dim);
+		for (int32 R = 0; R < C.Key.Num(); ++R) Text(C.Key[R], X + KeyX, RY + R * RowH, FLinearColor::White);
+		for (int32 R = 0; R < C.Button.Num(); ++R) Text(C.Button[R], X + PadX, RY + R * RowH, FLinearColor::White);
+		RY += C.Rows * RowH;
 	}
 }
 
