@@ -1858,8 +1858,13 @@ namespace Sailing
 			if (CircleAwayFromBoats(F, Obs, Map)) return;
 			// after a spell they break off together and fly on (not circling forever, Bean Dec 2), maybe to circle again;
 			// over feeding fish they stay while the fish do (StepFeeding sends them on when the boil goes down)
-			if (F.FeedId == 0) F.CircleLeft -= Dt;
-			if (F.CircleLeft <= 0.0 && !F.bLeaving) BreakOff(F, Map, false);
+			// (a flock wheeling over fish never set CircleLeft: it broke off the frame it began, and flew in and out at the
+			// circle's edge, SailingSim.Wildlife.WaterFeeds on the Mac Dec 8)
+			if (F.FeedId == 0)
+			{
+				F.CircleLeft -= Dt;
+				if (F.CircleLeft <= 0.0 && !F.bLeaving) BreakOff(F, Map, false);
+			}
 			return;
 		}
 		const FBirdObservers::FBoat* Player = PlayerBoat(Obs);
