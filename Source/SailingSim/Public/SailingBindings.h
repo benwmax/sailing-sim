@@ -94,6 +94,38 @@ namespace SailingBindings
 	 */
 	SAILINGSIM_API FAssignResult Assign(TArray<FSailingKeyBinding>& Bindings, FName Action, bool bNegative, const FKey& Key);
 
+	/**
+	 * The keyboard keymap of Dec 8 2026 (docs/keymap-dec8/): keys moved to where players reach for them (hike on Space and
+	 * Ctrl, dock lines on F, chart on M, reef on R, reset on a held Backspace, photo mode on P, log on J, board on K, the tips
+	 * on F1 to F3) and a few added beside the old ones (mainsheet on the Up and Down arrows, the view on V, the helm view on
+	 * End). One table drives both the saved-list move and the Classic keys preset.
+	 */
+	struct FKeyMove
+	{
+		const TCHAR* Action;
+		bool bNegative;
+		FKey Old;
+		FKey New;
+		/** The old key stays beside the new one (an added key, not a move). */
+		bool bKeepOld;
+		/** The new key goes in front of the old one, so the Controls screen and the hints name it. */
+		bool bNewFirst;
+	};
+	SAILINGSIM_API const TArray<FKeyMove>& KeymapMoves();
+	/**
+	 * A saved list from before the keymap: each row still holding its old default moves to the new key where nothing else
+	 * in its layer holds it (else it keeps the old one); added keys go in where free; the difficulty's old K comes off (it
+	 * lives in Settings now). A key the player chose is left alone. True when anything changed.
+	 */
+	SAILINGSIM_API bool MoveToKeymap(TArray<FSailingKeyBinding>& Bindings);
+	/** The Classic keys preset: the defaults with every move undone (the layout before Dec 8 2026). */
+	SAILINGSIM_API TArray<FSailingKeyBinding> ClassicKeys(const TArray<FSailingKeyBinding>& Defaults);
+	/**
+	 * The controller's righting button: Righting's own button if the player gave it one, else the backstay's ease (A),
+	 * which does nothing while she is on her side. Pressed while capsized, it rights her (ASailboatPawn::PollPadRighting).
+	 */
+	SAILINGSIM_API FKey RightingPadKey(const TArray<FSailingKeyBinding>& Bindings);
+
 	/** The live name of a command's key for prompts and tips: the gamepad's when bGamepad (its button, else its stick or
 	 *  trigger), falling back to the keyboard's; "?" when unbound. Reads USailingInputSettings. */
 	SAILINGSIM_API FString Label(FName Action, bool bNegative, bool bGamepad);

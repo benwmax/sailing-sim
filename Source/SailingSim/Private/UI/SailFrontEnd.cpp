@@ -653,7 +653,9 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 		SetSettingsTab(SettingsTab + ((K == EKeys::Q || K == EKeys::Gamepad_LeftShoulder) ? 4 : 1));
 		return FReply::Handled();
 	}
-	if (Current() == ESailScreen::Mode && (K == EKeys::Gamepad_Special_Right))
+	// Keymap Dec 8 (docs/keymap-dec8/): the dock lines' key (F) casts off from the last screen too, as the Menu button does.
+	if (Current() == ESailScreen::Mode && (K == EKeys::Gamepad_Special_Right
+		|| K == SailingBindings::Find(GetDefault<USailingInputSettings>()->GetBindings(), TEXT("DockLines"), false, SailingBindings::EColumn::Keyboard)))
 	{
 		CastOff();
 		return FReply::Handled();
@@ -1816,7 +1818,9 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildMode()
 		+ SVerticalBox::Slot().AutoHeight()[ Toggles ]
 		+ SVerticalBox::Slot().FillHeight(1.f)[ SNew(SSpacer) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 90.f)[ PanelBox(Summary, FMargin(20.f, 14.f)) ];
-	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Choose")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, TEXT("Cast off loads the world with these choices"));
+	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Choose")),
+		Prompt(SailingBindings::Label(TEXT("DockLines"), false, false), TEXT("Menu"), TEXT("Cast off")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) },
+		TEXT("Cast off loads the world with these choices"));
 	return E;
 }
 
@@ -1884,7 +1888,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildPause()
 	Item(TEXT("Resume"), FString(), FSimpleDelegate::CreateLambda([this]() { Close(); }));
 	if (bScene)
 	{
-		Item(RestartLabel, TEXT("R"), FSimpleDelegate::CreateLambda([this]()
+		Item(RestartLabel, TEXT("Hold ") + SailingBindings::Label(TEXT("ResetBoat"), false, UsingGamepad()), FSimpleDelegate::CreateLambda([this]()
 		{
 			Confirm(TEXT("Go back to the last checkpoint?"), TEXT("Restart"), [this]() { if (ASailboatPawn* B = Pawn()) B->ResetBoat(); Close(); });
 		}));
@@ -1908,7 +1912,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildPause()
 	}));
 	Item(TEXT("Logbook"), FString(), FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Logbook); }));
 	Item(TEXT("Handbook"), TEXT("Tips and words"), FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Handbook); }));
-	Item(TEXT("Photo mode"), TEXT("9"), FSimpleDelegate::CreateLambda([this]() { Close(); if (ASailboatPawn* B = Pawn()) B->SetPhotoFromUI(true); }));
+	Item(TEXT("Photo mode"), SailingBindings::Label(TEXT("Photo"), false, UsingGamepad()), FSimpleDelegate::CreateLambda([this]() { Close(); if (ASailboatPawn* B = Pawn()) B->SetPhotoFromUI(true); }));
 	Item(TEXT("Settings"), FString(), FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Settings); }));
 	Item(TEXT("Controls"), FString(), FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Controls); }));
 	Item(TEXT("Send feedback"), TEXT("Bug or idea"), FSimpleDelegate::CreateLambda([this]() { OpenFeedback(); }));
@@ -2119,9 +2123,10 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildSettings()
 				ASailboatPawn* P = bMenusInGame ? Pawn() : nullptr;
 				if (P && IsValid(P) && P->GetShowroomStage() == EShowroomStage::None) P->SetCameraView(ChaseCamera::EView(S->CameraView), false);
 			})
-			.Note(TEXT("Chase sits low behind the boat, about where you'd stand in the cockpit. Overview is the high view, for your angle "
+			.Note(FString(TEXT("Chase sits low behind the boat, about where you'd stand in the cockpit. Overview is the high view, for your angle "
 				"to the wind and the marks. Drone and Chase boat film you from off the boat; Masthead, Transom cam and Bow are cameras "
-				"on her. Helm is the helmsman's eyes. F5, the middle mouse button or a tap of the right stick changes it while you sail.")));
+				"on her. Helm is the helmsman's eyes. ")) + SailingBindings::Label(TEXT("ChangeView"), false, false)
+				+ TEXT(", the middle mouse button or a tap of the right stick changes it while you sail.")));
 		Add(SNew(SSailSlider).Label(TEXT("Look speed")).Min(25.f).Max(300.f).Step(25.f)
 			.Value_Lambda([S]() { return FMath::Clamp(S->LookSpeed, 0.25f, 3.f) * 100.f; })
 			.ValueText_Lambda([S]() { return FString::Printf(TEXT("%d%%"), FMath::RoundToInt32(FMath::Clamp(S->LookSpeed, 0.25f, 3.f) * 100.f)); })
@@ -2305,6 +2310,21 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 			.OnFocused_Lambda([this, N = Keys.Num()]() { FocusedControlRow = N; })
 			[ SailUI::Text(TEXT("Restore the defaults (keyboard and controller)"), EType::Ui, Fg) ]
 		];
+		// Keymap Dec 8 (docs/keymap-dec8/): the layout before it, for hands that learned it.
+		TSharedPtr<SSailButton> Classic;
+		Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[
+			SAssignNew(Classic, SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(14.f, 6.f))
+			.OnClicked_Lambda([this]()
+			{
+				if (ASailboatPawn* RP = Pawn()) { RP->ResetKeysClassic(); ControlsMessage = RP->GetKeysMessage(); }
+				ListeningRow = -1;
+				Stack.Last() = Build(ESailScreen::Controls);
+				Show(Stack.Last(), true);
+			})
+			.OnFocused_Lambda([this, N = Keys.Num() + 1]() { FocusedControlRow = N; })
+			[ SailUI::Text(TEXT("Classic keys (the layout before December 2026)"), EType::Ui, Fg) ]
+		];
 		Rows->AddSlot().AutoHeight().Padding(14.f, 0.f, 14.f, 8.f)
 		[
 			SNew(SHorizontalBox)
@@ -2332,6 +2352,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 			if (!E.Focus.IsValid() || I == ListeningRow || (ListeningRow < 0 && I == FocusedControlRow)) E.Focus = B;
 		}
 		if (ListeningRow < 0 && FocusedControlRow == Keys.Num() && Restore.IsValid()) E.Focus = Restore;   // after a restore, stay on it
+		if (ListeningRow < 0 && FocusedControlRow == Keys.Num() + 1 && Classic.IsValid()) E.Focus = Classic;
 	}
 	const TSharedRef<SWidget> KeySheet = PanelBox(SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f) + SScrollBox::Slot()[ Rows ], FMargin(18.f));
 	const TSharedRef<SWidget> HelpSheet = PanelBox(SNew(SVerticalBox)

@@ -428,10 +428,10 @@ bool FKeyRebindTest::RunTest(const FString& Parameters)
 	};
 	if (TestNotNull(TEXT("Boat spawns"), Boat))
 	{
-		// Board up/down to K: K was difficulty, so difficulty takes J.
-		TestTrue(TEXT("Rebind the board"), Boat->Rebind(TEXT("Board"), false, EKeys::K));
-		TestEqual(TEXT("Board is on K"), KeyOf(TEXT("Board"), false), EKeys::K);
-		TestEqual(TEXT("Difficulty took the board's old key (J)"), KeyOf(TEXT("ToggleDifficulty"), false), EKeys::J);
+		// Board up/down to L: L was learning mode, so learning mode takes K.
+		TestTrue(TEXT("Rebind the board"), Boat->Rebind(TEXT("Board"), false, EKeys::L));
+		TestEqual(TEXT("Board is on L"), KeyOf(TEXT("Board"), false), EKeys::L);
+		TestEqual(TEXT("Learning mode took the board's old key (K)"), KeyOf(TEXT("ToggleLearning"), false), EKeys::K);
 		// Steering to port moves to the left arrow's partner: Q (the jib sheet's ease, which swaps to A).
 		TestTrue(TEXT("Rebind steering to port"), Boat->Rebind(TEXT("Tiller"), true, EKeys::Q));
 		TestEqual(TEXT("Steer to port on Q"), KeyOf(TEXT("Tiller"), true), EKeys::Q);
@@ -440,10 +440,10 @@ bool FKeyRebindTest::RunTest(const FString& Parameters)
 		// The gamepad column: the reef to RB (the jib sheet's trim gives it up: the reef had no button to swap back).
 		TestTrue(TEXT("Rebind the reef to RB"), Boat->Rebind(TEXT("Reef"), false, EKeys::Gamepad_RightShoulder));
 		const ASailboatPawn::FKeyRow* Reef = Boat->GetKeyRows().FindByPredicate([](const ASailboatPawn::FKeyRow& R) { return R.Action == TEXT("Reef"); });
-		TestTrue(TEXT("The reef's row shows RB and keeps M"), Reef && Reef->PadKey == EKeys::Gamepad_RightShoulder && Reef->Key == EKeys::M);
+		TestTrue(TEXT("The reef's row shows RB and keeps R"), Reef && Reef->PadKey == EKeys::Gamepad_RightShoulder && Reef->Key == EKeys::R);
 		TestFalse(TEXT("A trigger isn't a button"), Boat->Rebind(TEXT("Reef"), false, EKeys::Gamepad_RightTriggerAxis));
 		Boat->ResetKeys();
-		TestEqual(TEXT("Reset: the board back on J"), KeyOf(TEXT("Board"), false), EKeys::J);
+		TestEqual(TEXT("Reset: the board back on K"), KeyOf(TEXT("Board"), false), EKeys::K);
 		const ASailboatPawn::FKeyRow* Jib = Boat->GetKeyRows().FindByPredicate([](const ASailboatPawn::FKeyRow& R) { return R.Action == TEXT("JibSheet") && R.bNegative; });
 		TestTrue(TEXT("Reset: jib trim back on RB"), Jib && Jib->PadKey == EKeys::Gamepad_RightShoulder);
 		Boat->Destroy();
