@@ -151,6 +151,14 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Rain: a trace at night"), Night.G, SailingLightning::RainBaseColor.G * SailingLightning::RainAmbientFloor, 1e-5f);
 	TestTrue(TEXT("Rain: a flash adds a cool glint"), SailingLightning::RainGlow(0.f, 1.f).B > SailingLightning::RainGlow(0.f, 1.f).R);
 	TestEqual(TEXT("Reduced: the bolt has no light of its own (it can't fade)"), SailingLightning::ReducedBoltLight, 0.f);
+
+	// Night flash: the flash light is unchanged by day, scaled down with the night (the first frame's clip on sails and
+	// hull), and never brightened.
+	TestEqual(TEXT("Night flash: day unchanged"), SailingLightning::FlashLightScale(0.f), 1.f, 1e-5f);
+	TestEqual(TEXT("Night flash: full night takes the night scale"), SailingLightning::FlashLightScale(1.f), SailingLightning::NightFlashLightScale, 1e-5f);
+	TestTrue(TEXT("Night flash: twilight in between"), SailingLightning::FlashLightScale(0.5f) > SailingLightning::NightFlashLightScale && SailingLightning::FlashLightScale(0.5f) < 1.f);
+	TestTrue(TEXT("Night flash: the scale only dims"), SailingLightning::NightFlashLightScale > 0.f && SailingLightning::NightFlashLightScale <= 1.f);
+	TestEqual(TEXT("Night flash: an override is held to 0..1"), SailingLightning::FlashLightScale(1.f, 2.f), 1.f, 1e-5f);
 	return true;
 }
 

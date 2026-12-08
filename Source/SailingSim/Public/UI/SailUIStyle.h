@@ -16,6 +16,8 @@ class SWidget;
  * glass with chart-paper text and sea aqua for focus and the main action; yellow is only Caution now. The paper
  * tokens (Paper .. AccentDeep) are for surfaces drawn as chart paper: ink text on Paper, AccentDeep for the accent on it.
  */
+class FSlateFontMeasure;
+
 namespace SailUI
 {
 	// Colour (3.1).
@@ -61,6 +63,26 @@ namespace SailUI
 	 *  since the UI overhaul: sentence case reads faster from a couch. */
 	SAILINGSIM_API bool IsUpper(EType Type);
 	SAILINGSIM_API FText Txt(const FString& S, EType Type);
+
+	/**
+	 * Text set big in a fixed width (the Boat screen's name over the scene): the largest size, from MaxSize down to MinSize
+	 * in whole points, at which every word of S fits Width and S wraps, at its spaces, to at most MaxLines lines. Slate
+	 * never breaks a word, so a word wider than its box ran out of it and was cut off ("Commonwealth" at 80). MeasureWidth
+	 * is a string's width at a size (Slate units). MinSize when nothing fits.
+	 */
+	SAILINGSIM_API float FitFontSize(const FString& S, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth);
+	/** A string's width for the fitting: the widest it draws over the screen scales Slate renders at, plus a small margin. */
+	SAILINGSIM_API float FitMeasureWidth(FSlateFontMeasure& Measure, const FSlateFontInfo& InFont, const FString& Str, float Size);
+	/** Font at FitFontSize (measured with Slate's font measure; Font as it is when Slate isn't up). */
+	SAILINGSIM_API FSlateFontInfo FitFont(const FSlateFontInfo& InFont, const FString& S, float Width, int32 MaxLines, float MinSize);
+	/** One size for a set of names (the Boat screen's fleet, Bean Dec 5 2026: every name the same size, all fitting): the
+	 *  smallest of their FitFontSize sizes. */
+	SAILINGSIM_API float FitFontSizeAll(const TArray<FString>& Names, float MaxSize, float MinSize, float Width, int32 MaxLines, TFunctionRef<float(const FString&, float)> MeasureWidth);
+	/** S broken at its spaces into lines no wider than Width in Font (greedy, as Slate wraps; FitMeasureWidth), joined by
+	 *  newlines. Slate not up: S unchanged. */
+	SAILINGSIM_API FString WrapAtSpaces(const FString& S, const FSlateFontInfo& InFont, float Width);
+	/** Font at FitFontSizeAll (Slate's font measure; Font as it is when Slate isn't up). */
+	SAILINGSIM_API FSlateFontInfo FitFontAll(const FSlateFontInfo& InFont, const TArray<FString>& Names, float Width, int32 MaxLines, float MinSize);
 
 	// Brushes: rounded panels, borders, focus rings.
 	const FSlateBrush* Rounded(const FLinearColor& Fill, float Radius, const FLinearColor& Outline = FLinearColor::Transparent, float OutlineWidth = 0.f);
