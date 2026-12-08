@@ -108,10 +108,13 @@ namespace SailingGaleSpray
 		return Q;
 	}
 	/** Where to try a crest: R from the camera, uniform over the band's area (U uniform 0..1). */
-	inline float SmokeRadius(float U)
+	inline float SmokeRadius(float U, float NearM = SmokeNearM)
 	{
-		return FMath::Sqrt(FMath::Lerp(SmokeNearM * SmokeNearM, SmokeFarM * SmokeFarM, FMath::Clamp(U, 0.f, 1.f)));
+		return FMath::Sqrt(FMath::Lerp(NearM * NearM, SmokeFarM * SmokeFarM, FMath::Clamp(U, 0.f, 1.f)));
 	}
+	/** High's band starts farther out (Dec 8 ledger: +0.53 ms on the gale's High view, all fill; a streamer at 10 m covers
+	 *  about four times the pixels of one at 20 m). Medium and Ultra keep SmokeNearM. */
+	inline constexpr float SmokeNearMHigh = 20.f;
 	/** The near crests' spindrift share with the smoking sea on: it starts with the smoke (30 kn), not at 33. */
 	inline float NearSpindrift(float Spindrift, float Smoke) { return FMath::Max(Spindrift, 0.6f * Smoke); }
 

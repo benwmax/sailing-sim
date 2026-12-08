@@ -47,6 +47,8 @@ bool FGaleExtrasSmokeTest::RunTest(const FString&)
 
 	// The band: area-uniform between its edges, far streamers bigger, never smaller.
 	TestTrue(TEXT("Band starts at its near edge"), FMath::IsNearlyEqual(SmokeRadius(0.f), SmokeNearM, 1e-3f));
+	TestTrue(TEXT("High's band starts at its own near edge"), FMath::IsNearlyEqual(SmokeRadius(0.f, SmokeNearMHigh), SmokeNearMHigh, 1e-3f)
+		&& FMath::IsNearlyEqual(SmokeRadius(1.f, SmokeNearMHigh), SmokeFarM, 1e-2f));
 	TestTrue(TEXT("Band ends at its far edge"), FMath::IsNearlyEqual(SmokeRadius(1.f), SmokeFarM, 1e-2f));
 	const float Median = SmokeRadius(0.5f);
 	TestTrue(FString::Printf(TEXT("Half the tries past %.0f m (area-uniform)"), Median), FMath::IsNearlyEqual(Median, FMath::Sqrt(0.5f * (SmokeNearM * SmokeNearM + SmokeFarM * SmokeFarM)), 0.5f));

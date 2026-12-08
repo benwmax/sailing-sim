@@ -159,3 +159,10 @@ runs), Medium 14.17 vs 13.88. The streamers' share of the pool is now 0.15 (180 
 150, about 1.5 times the density seen on 3ec33b38b. The flash and low-sun checks do not arise in play: the streamers start at
 29 kn mean, reached only on the Ocean gale card, whose squall has no lightning and whose deck hides the sun.
 
+Dec 8 (Mac on 977918626): gale High 20.39 vs 19.86 ms (+0.53, 46.8 fps), Medium 14.06 vs 13.88 (+0.18); from the helm on
+the card it reads as spume in the gusts, from chase at 45 kn it is thin. High's budget on that view is about 0.3 ms, and the
+cost is fill (about 0.003 ms a streamer on High, 0.0012 on Medium), so High's band now starts at 20 m (`SmokeNearMHigh`; a
+streamer at 10 m covers about four times the pixels of one at 20 m); Medium and Ultra keep 10 m. If that is not enough:
+share 0.1 on High, then streamers on Ultra only. The Gulf Mistral (32 kn mean under its deck) smokes until the squall line
+clears; behind it the gale eases to 28 kn, under the threshold, so the streamers do not meet the low sun there.
+
