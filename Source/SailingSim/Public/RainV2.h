@@ -248,11 +248,18 @@ namespace SailingRain
 		1,000 and 2,000 of the old drops cost about 0.04 ms (Mac, Dec 6, fixed build), but they were unseen. With this look
 		(Mac, Dec 8, #917) they read as rain close to the boat in a panning clip, 1,000 more natural than 2,000, and cost
 		nothing measurable on the storm view (High 20.57 vs 20.47 ms main): High draws HighDrops by default (the storm
-		research thread's bar: seen in motion, cost measured visible). Medium has none. */
+		research thread's bar: seen in motion, cost measured visible). Medium draws the same 1,000 (storm view, main vs
+		head x3: 16.19 vs 16.24 ms, noise; Mac Dec 8). Ultra draws 2,000: in the panning clip 1,000 and 2,000 read as heavy
+		wind-driven rain, 6,000 as a wall of parallel white streaks that hides the boat (MaxDrops stays the switch's cap). */
 	inline constexpr float DropBoxM = 8.f;
 	inline constexpr int32 MaxDrops = 6000;
+	inline constexpr int32 UltraDrops = 2000;
 	inline constexpr int32 HighDrops = 1000;
-	inline int32 DropCount(int32 QualityTier) { return QualityTier >= 3 ? MaxDrops : QualityTier == 2 ? HighDrops : 0; }
+	inline constexpr int32 MediumDrops = 1000;
+	inline int32 DropCount(int32 QualityTier)
+	{
+		return QualityTier >= 3 ? UltraDrops : QualityTier == 2 ? HighDrops : QualityTier == 1 ? MediumDrops : 0;
+	}
 	/** -SailingRainDrops=<n> (negative: none given) over the tier's count, held to 0..MaxDrops. */
 	inline int32 DropCountFor(int32 QualityTier, int32 Override)
 	{
