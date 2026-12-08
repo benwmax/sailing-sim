@@ -133,3 +133,12 @@ from and the streak runs downwind of it (it was centred on the crest, half of it
 5 s, a line for five live streamers: map position, distance to the camera, length x width, opacity, height above the wave,
 and where they land on screen (on/off, pixels, half length in pixels), to tell off-screen, sub-pixel, under-water and
 drawn-but-unseen apart.
+
+Dec 8 (Mac on 724974665): drawn at four times the opacity they show (white tapered streaks 10-20 m long, pale, not tan,
+softer than the caps), but the log showed why they were hard to find: left at their birth height, the next crest passed
+over them (many 1-1.5 m under the water), and ones passing the lens drew as bright shards. Now each streamer rides the sea:
+its root 0.15 m over the long waves and chop under it, rising at its lift to 0.6 m more at most (`SmokeRootAbove`), its tail
+over the sea where it ends (the streak follows the slope), carried at its own share of the wind; it fades out within 5-15 m
+of the lens (`SmokeNearFade`, nearest point of the streak). `kSmokeAlpha` is 0.8 (was 0.5). The log gives root and tail on
+screen separately (a point behind the camera reads "off").
+

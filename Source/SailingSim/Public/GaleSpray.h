@@ -48,6 +48,14 @@ namespace SailingGaleSpray
 	 *  some tens of metres, crossing the dark back of the next wave. */
 	inline constexpr float SmokeNearM = 10.f;
 	inline constexpr float SmokeFarM = 80.f;
+	/** A streamer rides the sea: its root kSmokeHoverM over the wave under it, rising at its Lift to kSmokeRiseMaxM at most
+	 *  (the Mac, Dec 8: left at their birth height, the next crest passed over most of them, up to 1.5 m under the water). */
+	inline constexpr float kSmokeHoverM = 0.15f;
+	inline constexpr float kSmokeRiseMaxM = 0.6f;
+	inline float SmokeRootAbove(float Lift, float Age) { return kSmokeHoverM + FMath::Clamp(Lift * Age, 0.f, kSmokeRiseMaxM); }
+	/** Streamers passing close to the lens fade out (one edge-on a few metres off read as a bright shard): none within 5 m
+	 *  of the camera, full from 15 m (nearest point of the streak). */
+	inline float SmokeNearFade(float NearestM) { return FMath::SmoothStep(5.f, 15.f, NearestM); }
 	/** Crests tried for streamers each frame at full smoke (the near spray tries up to 96 within 60 m). */
 	inline constexpr int32 SmokeSamples = 48;
 	/** The share of the spray pool the streamers may hold at once (the bow crash keeps 45%, the near crests the rest). */
@@ -76,7 +84,7 @@ namespace SailingGaleSpray
 	 * (-SailingSmokeAlpha scales it). M_Spray's mist covers only 0.131 of its quad per unit opacity (SprayInkPerAlpha), so
 	 * 0.16 was about 2% cover: the streamers spawned but could not be picked out (the Mac, Dec 8). 0.5 is about 6.5%.
 	 */
-	inline constexpr float kSmokeAlpha = 0.5f;
+	inline constexpr float kSmokeAlpha = 0.8f;
 	struct FSmokeQuad { float Length = 0.f, Width = 0.f, Alpha = 0.f; };
 	inline FSmokeQuad SmokeQuadFor(float Size, float LifeFrac, float Smoke = 1.f)
 	{

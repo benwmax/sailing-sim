@@ -2786,10 +2786,32 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	// boat (after their first 0.15 s: the bow wave's sheets start at her skin). Mist hangs: it barely falls and follows
 	// the wind closely.
 	const FVector G(0, 0, -9.81);
+	// docs/gale-spray/: the sea under a streamer, long waves and the chop on them (spawned on both).
+	auto SeaUnder = [&](double X, double Y) -> double
+	{
+		double H = Waves->Height(X, Y, T);
+		if (FramePrev)
+		{
+			double Hd, Dx, Dy, Jd;
+			FWaveDetail::Sample(FramePrev->Chop, X, Y, Hd, Dx, Dy, Jd);
+			H += Hd;
+		}
+		return H;
+	};
 	for (int32 I = Droplets.Num() - 1; I >= 0; --I)
 	{
 		FDroplet& D = Droplets[I];
 		const bool bMist = D.Kind == uint8(ESprayKind::Mist) || D.Kind == uint8(ESprayKind::Spume);
+		if (D.bSmoke)
+		{
+			// docs/gale-spray/: a streamer keeps its carry (V.xy) and rides the sea under it (V.z is its lift), never under it.
+			D.Age += Dt;
+			D.P.X += D.V.X * Dt;
+			D.P.Y += D.V.Y * Dt;
+			D.P.Z = SeaUnder(D.P.X, D.P.Y) + SailingGaleSpray::SmokeRootAbove(D.V.Z, D.Age);
+			if (D.Age > D.Life) Droplets.RemoveAtSwap(I);
+			continue;
+		}
 		D.V += ((bMist ? G * 0.05f : G) + (WindAt2m - D.V) * (bMist ? 2.5f : 1.2f)) * Dt;
 		D.P += D.V * Dt;
 		D.Age += Dt;
@@ -2883,29 +2905,39 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			}
 			if (D.bSmoke)
 			{
-				// docs/gale-spray/: a streamer lies along its level motion (the wind) and turns about that line to face the camera.
-				const FVector Along = FVector(D.V.X, D.V.Y, 0.0).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+				// docs/gale-spray/: a streamer runs downwind of its root over the sea (its tail as high over the wave there as the
+				// root is over its own), and turns about that line to face the camera.
+				const FVector Level = FVector(D.V.X, D.V.Y, 0.0).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+				const SailingGaleSpray::FSmokeQuad SQ = SailingGaleSpray::SmokeQuadFor(D.Size, D.Age / D.Life, Smoke);
+				const double TailX = D.P.X + Level.X * SQ.Length, TailY = D.P.Y + Level.Y * SQ.Length;
+				const double Rise = SeaUnder(TailX, TailY) + SailingGaleSpray::SmokeRootAbove(D.V.Z, D.Age) - D.P.Z;
+				const FVector Span = SailingFrame::ToWorld(GetWorld(), TailX, TailY, D.P.Z + Rise) + FVector(0.0, 0.0, Z0) - W;
+				const FVector Along = Span.GetSafeNormal(UE_SMALL_NUMBER, Level);
+				const float SpanM = float(Span.Size() / CmPerMeter);
+				const float NearestM = float(FMath::PointDistToSegment(Cam, W, W + Span) / CmPerMeter);
 				FVector Facing = ToCam - FVector::DotProduct(ToCam, Along) * Along;
 				if (Facing.SizeSquared() < 1.0) Facing = FVector::UpVector;   // (looking straight along it: lie flat)
 				const FVector SN = Facing.GetSafeNormal();
 				const FVector SY = FVector::CrossProduct(SN, Along);
-				const SailingGaleSpray::FSmokeQuad SQ = SailingGaleSpray::SmokeQuadFor(D.Size, D.Age / D.Life, Smoke);
 				// Its root at the droplet (the crest it was torn from), the streak running downwind of it.
-				const FVector Centre = W + Along * (0.5 * SQ.Length * CmPerMeter);
-				Xf[I] = FTransform(FMatrix(Along, SY, SN, FVector::ZeroVector).ToQuat(), Centre, FVector(SQ.Length, SQ.Width, 1.f));
+				const FVector Centre = W + 0.5 * Span;
+				const float Alpha = SQ.Alpha * SmokeAlphaScale * SailingGaleSpray::SmokeNearFade(NearestM);
+				Xf[I] = FTransform(FMatrix(Along, SY, SN, FVector::ZeroVector).ToQuat(), Centre, FVector(SpanM, SQ.Width, 1.f));
 				// -SailingDebugSprayLog: five live streamers a log, to tell off-screen, sub-pixel and under-water apart.
 				if (bLogSmoke && SmokeLogged < 5)
 				{
 					++SmokeLogged;
-					FVector2D Px(-1.0, -1.0), PxEnd(-1.0, -1.0);
-					const bool bOnScreen = LogPC && LogPC->ProjectWorldLocationToScreen(Centre, Px);
-					if (LogPC) LogPC->ProjectWorldLocationToScreen(Centre + Along * (0.5 * SQ.Length * CmPerMeter), PxEnd);
-					const double AboveWave = D.P.Z - Waves->Height(D.P.X, D.P.Y, T);
-					UE_LOG(LogTemp, Display, TEXT("Spray: streamer %d at map %.0f,%.0f,%.1f m, %.1f m from the camera, %.1f x %.1f m, alpha %.2f, %.2f m above the wave, screen %s %.0f,%.0f (half length %.0f px)"),
-						SmokeLogged, D.P.X, D.P.Y, D.P.Z, Dist, SQ.Length, SQ.Width, SQ.Alpha * SmokeAlphaScale, AboveWave,
-						bOnScreen ? TEXT("on") : TEXT("off"), Px.X, Px.Y, FVector2D::Distance(Px, PxEnd));
+					// Root and tail on screen (a point behind the camera reads "off": its projection means nothing).
+					FVector2D PxRoot(-1.0, -1.0), PxTail(-1.0, -1.0);
+					const bool bRoot = LogPC && LogPC->ProjectWorldLocationToScreen(W, PxRoot);
+					const bool bTail = LogPC && LogPC->ProjectWorldLocationToScreen(W + Span, PxTail);
+					const double AboveWave = D.P.Z - SeaUnder(D.P.X, D.P.Y);
+					UE_LOG(LogTemp, Display, TEXT("Spray: streamer %d at map %.0f,%.0f,%.1f m, %.1f m from the camera (nearest %.1f), %.1f x %.1f m, alpha %.2f, %.2f m above the wave, root %s %.0f,%.0f, tail %s %.0f,%.0f, %.0f px long"),
+						SmokeLogged, D.P.X, D.P.Y, D.P.Z, Dist, NearestM, SpanM, SQ.Width, Alpha, AboveWave,
+						bRoot ? TEXT("on") : TEXT("off"), PxRoot.X, PxRoot.Y, bTail ? TEXT("on") : TEXT("off"), PxTail.X, PxTail.Y,
+						bRoot && bTail ? FVector2D::Distance(PxRoot, PxTail) : -1.0);
 				}
-				Data[0] = SQ.Alpha * SmokeAlphaScale;
+				Data[0] = Alpha;
 				Data[1] = 0.f;
 				Data[2] = D.Seed;
 				Spray->SetCustomData(I, MakeArrayView(Data, 3), false);
