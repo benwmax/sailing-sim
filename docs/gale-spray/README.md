@@ -153,3 +153,9 @@ slower in all six pairs). With the viewport check in the log, only 1 of 20 logge
 frame, so they are now tried only in the camera's view plus 25 degrees either side (`SmokeConeHalfDeg`): the same pool,
 about three times as many in view.
 
+Dec 8 (Mac on b8d577341): opacity 0.8 picked (0.6 almost gone, 1.2 busy); nothing pops at the view cone's edge in the
+card's helm clips. But drawn in view the cost rose: gale High 20.67 vs 19.92 ms (46.0 vs 47.6 fps, three alternating
+runs), Medium 14.17 vs 13.88. The streamers' share of the pool is now 0.15 (180 on High, 450 on Ultra) and Medium's pool
+150, about 1.5 times the density seen on 3ec33b38b. The flash and low-sun checks do not arise in play: the streamers start at
+29 kn mean, reached only on the Ocean gale card, whose squall has no lightning and whose deck hides the sun.
+

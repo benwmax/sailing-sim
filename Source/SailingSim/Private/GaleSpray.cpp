@@ -17,9 +17,9 @@ namespace GaleSprayLocal
 
 namespace GaleSprayLocal
 {
-	int32 GMediumSpray = 300;
+	int32 GMediumSpray = 150;
 	FAutoConsoleVariableRef CVarMediumSpray(TEXT("sailing.MediumSpray"), GMediumSpray,
-		TEXT("Smoking sea on Medium: spray quads (0 none; 300 by default, measured under 0.1 ms on the Mac Dec 6; at most 1200). docs/gale-spray/"));
+		TEXT("Smoking sea on Medium: spray quads (0 none; 150 by default: half of Dec 6's 300 since they are drawn in view only; at most 1200). docs/gale-spray/"));
 }
 
 int32 SailingGaleSpray::MediumSprayCap()

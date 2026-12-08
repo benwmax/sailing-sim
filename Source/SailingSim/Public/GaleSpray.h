@@ -28,8 +28,8 @@ namespace SailingGaleSpray
 {
 	/** Whether the extras run (sailing.GaleSpray, default 1, and no -SailingClassicGaleSpray). GaleSpray.cpp. */
 	SAILINGSIM_API bool On();
-	/** The smoking sea on Medium (which draws no other spray): the spray pool's size there, 300 by default (the Mac,
-	 * Dec 6: under 0.1 ms on the Medium gale view; 0 turns it off). sailing.MediumSpray or -SailingMediumSpray=<n> (quads, at most 1200). On Medium the spray update runs the smoke
+	/** The smoking sea on Medium (which draws no other spray): the spray pool's size there, 150 by default (300 until
+	 * Dec 8: drawn in view only, 300 cost 0.29 ms on the Medium gale view; 0 turns it off). sailing.MediumSpray or -SailingMediumSpray=<n> (quads, at most 1200). On Medium the spray update runs the smoke
 	 * streamers only, with the whole of that pool, and only while the sea smokes or streamers are alive. */
 	SAILINGSIM_API int32 MediumSprayCap();
 	/** The streamers' share of the pool on High and Ultra: SmokePoolShare, or -SailingSmokeShare=<0..1> for the judge clips. */
@@ -65,8 +65,10 @@ namespace SailingGaleSpray
 	}
 	/** Crests tried for streamers each frame at full smoke (the near spray tries up to 96 within 60 m). */
 	inline constexpr int32 SmokeSamples = 48;
-	/** The share of the spray pool the streamers may hold at once (the bow crash keeps 45%, the near crests the rest). */
-	inline constexpr float SmokePoolShare = 0.3f;
+	/** The share of the spray pool the streamers may hold at once (the bow crash keeps 45%, the near crests the rest). 0.15
+	 *  since they are tried only in view (SmokeConeHalfDeg): at 0.3 the Mac measured +0.75 ms on the gale's High view
+	 *  (Dec 8, b8d577341), all of it streamers drawn in view; half as many keeps about 1.5 times the density seen before. */
+	inline constexpr float SmokePoolShare = 0.15f;
 
 	/** One streamer torn off a crest R metres from the camera: its size (m, the spume quad's spread: half of it is its width,
 	 *  and its length runs on along its motion), life (s), the share of the wind it is carried at, and its lift (m/s). */
