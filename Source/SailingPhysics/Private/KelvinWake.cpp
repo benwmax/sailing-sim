@@ -96,6 +96,28 @@ namespace Sailing
 		return H;
 	}
 
+	double FKelvinWake::ReachHeight(const FWakeSource& S, double X, double Y)
+	{
+		if (S.Amplitude <= 0.0 || S.Speed < 0.3 || S.Length <= 0.0) return 0.0;
+		const double Dx = X - S.X, Dy = Y - S.Y;
+		const double Ch = std::cos(S.Heading), Sh = std::sin(S.Heading);
+		const double Along = Dx * Ch + Dy * Sh;          // ahead of her (negative astern)
+		const double Across = std::fabs(-Dx * Sh + Dy * Ch);
+		double R = 0.0;
+		if (Along >= 0.0)
+		{
+			R = Across;                                   // her V sweeps over the point as she passes, at its offset
+		}
+		else
+		{
+			const double Th = std::atan2(Across, -Along);
+			if (Th > KelvinAngle + 5.0 * kDegToRad) return 0.0;
+			R = std::sqrt(Along * Along + Across * Across);
+		}
+		const double Fade = 1.0 - SmoothStep(FadeStartM, FadeEndM, R);
+		return S.Amplitude * std::cbrt(S.Length / std::max(R, S.Length)) * Fade;
+	}
+
 	double FKelvinWake::AmplitudeFor(const FTrafficVessel& V)
 	{
 		if (V.IsSail() || V.bAnchored) return 0.0;

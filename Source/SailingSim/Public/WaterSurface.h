@@ -8,6 +8,7 @@
 #include "HullClip.h"
 #include "CapsizeWater.h"
 #include "BowCrash.h"
+#include "FarWake.h"
 #include "ShoreWash.h"
 #include "FoamMemory.h"
 #include "WaterSurface.generated.h"
@@ -272,6 +273,8 @@ public:
 	 *  slaps throw spray as wings along the flare, mark the wake grid (a ring and foam), jump the bow's curl, and every hull
 	 *  in the water gets the curl and the peel. Off, the one-point slam on the first hull as before. */
 	static bool BowCrashOn();
+	/** docs/far-wake/: every vessel's lane at any distance (High and Ultra; sailing.FarWake, -SailingNoFarWake). */
+	static bool FarWakeOn();
 	/** This boat's contact strip (BowCrashVisuals.cpp), or null when the kit is off or she is out of reach. */
 	const Sailing::FBowCrash* BowCrashFor(const AActor* Boat) const;
 	/** Capsize water's switch (docs/capsize-water/): the console's sailing.CapsizeWater (default on, GCapsizeWater in
@@ -352,6 +355,17 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> OceanMaskMap;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ClassicMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> DetailedMaterial;
+	/** M_WaterV4's permutations (docs/ship-wake/, docs/far-wake/; WATER_V4_VARIANTS in make_materials.py): index ships + 2 x
+	 *  far wake; 0 is M_WaterV4 itself (neither). Loaded on first use; a missing one falls back to M_WaterV4 (it draws
+	 *  neither until make_materials.py has built them). */
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WaterV4Variants[4];
+	bool bWaterV4VariantTried[4] = { true, false, false, false };
+	bool bShipVariant = false;          // the ship wakes' code wanted (wake sources present, or lately)
+	double LastShipWakeTime = -1.0e9;   // render time a wake source was last present
+	/** Picks the permutation for the wake sources present (ship wakes on as one appears, off after a quiet spell) and the
+	 *  far wake lanes (FarWakeOn), carrying every parameter over to the new instance. -SailingShipVariant=on|off|auto. */
+	void UpdateWaterVariant(int32 SourceCount);
+	UMaterialInterface* WaterV4Parent();
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> DetailAMap;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> DetailBMap;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> DetailCMap;
@@ -548,6 +562,11 @@ private:
 	struct FBowCrashStats { int32 Entries = 0; int32 Slaps = 0; int32 Emitted = 0; int32 Refused = 0; float MaxClosing = 0.f; float Seconds = 0.f; };
 	FBowCrashStats BowCrashStats;
 	void UpdateBowCrash(float DeltaSeconds);
+	// Far wake lanes (docs/far-wake/, FarWakeVisuals.cpp): FFarWakeMap round the camera, its changed cells uploaded.
+	TUniquePtr<Sailing::FFarWakeMap> FarWake;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> FarWakeTexture;
+	bool bFarWakeWasOn = false;
+	void UpdateFarWake();
 	void AddKick(const FWakeGrid::FKick& Kick);
 	FRandomStream SprayRng = FRandomStream(5);
 	float LensSpray = 0.f;
