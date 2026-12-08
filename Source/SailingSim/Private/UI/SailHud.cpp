@@ -1305,7 +1305,7 @@ void SSailHud::Refresh()
 	FString Toast = P->GetStatusMessage();
 	FLinearColor Col = Starboard;
 	if (T.bAground) { Toast = TEXT("Aground: ease the sheets, heel her and back off the way you came"); Col = Port; }
-	else if (T.bCapsized) { Toast = Cfg.RightingLever > 0.0 ? TEXT("Capsized: let the sheets go, bow to the wind, X to right her") : TEXT("Capsized: R to start again"); Col = Port; }
+	else if (T.bCapsized) { Toast = Cfg.RightingLever > 0.0 ? TEXT("Capsized: let the sheets go, bow to the wind, ") + KeyName(TEXT("Righting"), false) + TEXT(" to right her") : TEXT("Capsized: hold ") + KeyName(TEXT("ResetBoat"), false) + TEXT(" to start again"); Col = Port; }
 	else if (T.bCollision && T.BoatSpeed > 0.25 * kKnot) { Toast = TEXT("Contact!"); Col = Port; }
 	else if (bShallow && T.DepthUnderKeel < 1.0) { Toast = TEXT("Shallow water ahead"); Col = Warn; }
 	if (Toast != LastToast) { LastToast = Toast; ToastSince = Now; }

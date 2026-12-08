@@ -329,6 +329,8 @@ public:
 	void UIAssignKey(int32 Row, const FKey& Key) { AssignKey(Row, Key); }
 	/** Both columns back to the defaults (saved to Input.ini). */
 	void ResetKeys();
+	/** The Classic keys preset (the layout before the keymap of Dec 8 2026), saved like any rebind. */
+	void ResetKeysClassic();
 	void AddLogEvent(const FString& Remarks);
 	/** The passage plan's next waypoint on the coast (index into the area's plan), or -1. */
 	int32 GetPassageIndex() const { return PassageIndex; }
@@ -397,6 +399,8 @@ public:
 	static constexpr int32 OrdersContextPriority = 3;
 	/** The pad throttle's dead zone on the left stick's Y axis (the tiller is its X). */
 	static constexpr float ThrottleStickDeadZone = 0.5f;
+	/** Resetting the boat is a hold (keymap Dec 8, docs/keymap-dec8/). */
+	static constexpr float ResetHoldSeconds = 1.f;
 	/** The pad look's response curve (stick deflection to the power of this: fine aim near the centre). */
 	static constexpr float PadLookCurve = 1.7f;
 	ECapturePreset GetCapturePreset() const { return CapturePreset; }
@@ -491,6 +495,8 @@ private:
 	void OnLook(const FInputActionValue& Value);
 	void OnZoom(const FInputActionValue& Value);
 	void OnButton(const FInputActionValue& Value, FName Action);
+	/** Capsized, the controller's righting button rights her (SailingBindings::RightingPadKey). */
+	void PollPadRighting();
 	void ChangeMenuValue(int32 Direction);
 	void UpdateSound(float DeltaSeconds);
 
