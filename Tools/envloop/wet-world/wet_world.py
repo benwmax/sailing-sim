@@ -101,6 +101,7 @@ off += float3(sin(T * 9.0 + VCg * 40.0), cos(T * 7.3 + VCg * 31.0), sin(T * 8.1 
 # interpolator); FLIP_TONE turns the leaf colour c toward the pale, grey-green underside by it.
 FLIP_FROM = 7.0      # m/s (14 kn): leaves start to turn over in the gusts
 FLIP_FULL = 13.0     # m/s (25 kn): every passing gust turns the crowns
+FLIP_LEN = 70.0      # m: the gusts' size the crowns read (divides GUST_WRAP_M)
 FLIP_MAX = 0.75      # share of the way to the underside colour at the height of a gust (a sunlit crown about a third brighter)
 # Dec 6 eye check (p901j): the flip reached every crown but read under half a grey level at 150 m in a 9-14 m/s storm, so the
 # whole wind turns some leaves (0.35 between gusts) and a gust's core all of them, toward a paler underside (x2.2 luminance).
@@ -115,8 +116,12 @@ TREE_FLIP = """
 // p901k: the shore trees' own wind (the far map, in the land's lee) left the flip near zero in a storm; leaves turn in the
 // wind over the crowns, so the flip takes at least 0.8 of the open wind (openSpeed: MPC_World.Wind's, before the far map).
 float fU = max(speed, 0.8 * openSpeed);
-Flip = PlantOn > 1.5 ? 2.0 : PlantOn * lerp(0.15, 1.0, smoothstep(0.3, 0.8, pwG)) * saturate((fU - {F0}) / ({F1} - {F0}));
-""".replace("{F0}", "%.1f" % FLIP_FROM).replace("{F1}", "%.1f" % FLIP_FULL)
+// Dec 8: a crown turns as one, so it reads the gusts at their real size, a 70 m wave (half the 140 m wrap: seamless), not
+// the reeds' 14 m one (that flickered tree by tree at 1.5 s): a pale wash spans several crowns and takes 7-9 s to pass.
+float flG0 = saturate(0.5 + 0.5 * sin(6.2831853 * (pwAlong - pwTravel) / {FL} + 1.3 * sin(pwAcross / 60.0)));
+float flG = flG0 * flG0 * (3.0 - 2.0 * flG0);
+Flip = PlantOn > 1.5 ? 2.0 : PlantOn * lerp(0.15, 1.0, smoothstep(0.3, 0.8, flG)) * saturate((fU - {F0}) / ({F1} - {F0}));
+""".replace("{F0}", "%.1f" % FLIP_FROM).replace("{F1}", "%.1f" % FLIP_FULL).replace("{FL}", "%.1f" % FLIP_LEN)
 FLIP_TONE = """
 float flipLum = dot(c, float3(0.3, 0.59, 0.11));
 c = lerp(c, lerp(flipLum * float3(1.0, 1.1, 0.95), c, 0.4) * 1.45, {MAX} * saturate(Flip));   // keeps some of the leaf's own green

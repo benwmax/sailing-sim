@@ -166,6 +166,7 @@ def test_flip():
     lee = np.stack([flip(3.0, t, open_wind=12.0) for t in np.linspace(0, 10, 11)])
     check("a shore tree in the land's lee still flips in a storm's open wind", float(np.mean(lee)) > 0.2, f"mean flip {float(np.mean(lee)):.2f}")
     check("a crown turns as one (the inner and outer cards alike: no leopard spots)", np.allclose(flip(18.0, 1.0, s=0.0), flip(18.0, 1.0, s=1.0)))
+    check("the trees' gust length divides the wrap (seamless)", abs(W.GUST_WRAP_M / W.FLIP_LEN - round(W.GUST_WRAP_M / W.FLIP_LEN)) < 1e-9)
     a, b = flip(18.0, 0.0), flip(18.0, 2.0)
     check("the pale band moves with the gust waves", float(np.mean(np.abs(a - b))) > 0.05)
     env = grid(4)

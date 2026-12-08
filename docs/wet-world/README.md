@@ -122,7 +122,8 @@ PC: MSVC build and the three tests.
   (`BindTreeWind`'s pattern).
 - Trees in a gale: from about 21 kn a faster, smaller whip at its own fixed frequencies fades in over the slower sway
   (`TREE_SWAY`'s `whip`, amplitude from the wind). The gusts' pale leaf undersides are `TREE_FLIP`
-  (from 14 kn, full by 25 kn; 0.15 between gusts, all of it in a gust's core; the whole crown together; at most 0.75 of
+  (from 14 kn, full by 25 kn; 0.15 between gusts, all of it in a gust's core; the whole crown together, read off a
+  70 m gust wave so a pale wash spans several crowns and takes 7-9 s to pass (the reeds' 14 m wave flickered tree by tree); at most 0.75 of
   the way to an underside 1.45x as bright that keeps some green, about a third brighter in sun; driven by at least 0.8 of
   the open wind). History: raised twice on Dec 6 to be seen under the storm (the magenta debug, p901j, showed it reached
   every crown; under the closed deck the crowns' own light is a small share of what the eye gets, so it can't show there
