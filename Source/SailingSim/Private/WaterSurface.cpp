@@ -1642,6 +1642,22 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 	bWakePending = true;
 }
 
+FLinearColor AWaterSurface::FarReflParams(bool bClassic, const FString& Arg)
+{
+	float Share = kDefaultFarReflShare, Start = kDefaultFarReflStartM, End = kDefaultFarReflEndM;
+	TArray<FString> Parts;
+	Arg.ParseIntoArray(Parts, TEXT(","), true);
+	if (Parts.Num() > 0 && Parts[0].IsNumeric()) Share = FCString::Atof(*Parts[0]);
+	if (Parts.Num() > 2 && Parts[1].IsNumeric() && Parts[2].IsNumeric())
+	{
+		Start = FCString::Atof(*Parts[1]);
+		End = FCString::Atof(*Parts[2]);
+	}
+	Start = FMath::Max(Start, 0.f);
+	End = FMath::Max(End, Start + 1.f);
+	return FLinearColor(Start, End, bClassic ? 0.f : FMath::Clamp(Share, 0.f, 1.f), 0.f);
+}
+
 FLinearColor AWaterSurface::FarCapsParams(bool bClassic, double MeanPeriodS, double WindMs, float StormStrength, float WhitecapScale)
 {
 	// The peak period from the mean (Tm01 is about 0.83 Tp for a JONSWAP sea); deep-water wavelength and group speed.
@@ -2964,6 +2980,17 @@ void AWaterSurface::UpdateMaterial()
 		const double WindSeaTp = FWaveField::TargetPeakPeriod(SeaWindMs, Waves->ReferenceFetch());
 		WaterMaterial->SetVectorParameterValue(TEXT("FarCaps"), FarCapsParams(ClassicFarCapsArg.Get(), WindSeaTp / 1.2,
 			Waves->GetParams().AirWindKnots() * kKnot, Strength, WhitecapScaleHere()));
+		// docs/far-reflection-fade/: the far water's traced reflection eased toward the sky light's (FarRefl; off by default).
+		static uint32 FarReflGen = MAX_uint32;
+		static FLinearColor FarRefl;
+		if (FarReflGen != SailingArgs::Generation())
+		{
+			FarReflGen = SailingArgs::Generation();
+			FString Arg;
+			SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingFarReflFade="), Arg);
+			FarRefl = FarReflParams(FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicFarReflection")), Arg);
+		}
+		WaterMaterial->SetVectorParameterValue(TEXT("FarRefl"), FarRefl);
 	}
 	{
 		// Sun glow (docs/sun-glow/): M_WaterV4's SunGlow (strength, Hs m): low sun through the crests, looking toward it. The
