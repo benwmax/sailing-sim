@@ -142,3 +142,7 @@ over the sea where it ends (the streak follows the slope), carried at its own sh
 of the lens (`SmokeNearFade`, nearest point of the streak). `kSmokeAlpha` is 0.8 (was 0.5). The log gives root and tail on
 screen separately (a point behind the camera reads "off").
 
+Dec 8 (Mac on 424c4d32b): every logged streamer now 0.25-0.75 m over the wave; at 0.8 they were still hard to pick out
+and at 1.5 read as a pale veil and smudges, not streaks. They now take M_Spray's torn-sheet look (`kSmokeGrain` 0.6: strands
+along the quad's length, broken where torn) instead of its smooth mist. The log's "on" now means inside the viewport.
+

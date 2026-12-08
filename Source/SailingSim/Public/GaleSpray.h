@@ -85,6 +85,9 @@ namespace SailingGaleSpray
 	 * 0.16 was about 2% cover: the streamers spawned but could not be picked out (the Mac, Dec 8). 0.5 is about 6.5%.
 	 */
 	inline constexpr float kSmokeAlpha = 0.8f;
+	/** M_Spray's grain for a streamer: 0.6 is the torn sheet's look, strands along the quad's length broken where torn (the
+	 *  Mac, Dec 8: with grain 0, M_Spray's smooth mist, they read as a faint veil, not streaks along the wind). */
+	inline constexpr float kSmokeGrain = 0.6f;
 	struct FSmokeQuad { float Length = 0.f, Width = 0.f, Alpha = 0.f; };
 	inline FSmokeQuad SmokeQuadFor(float Size, float LifeFrac, float Smoke = 1.f)
 	{

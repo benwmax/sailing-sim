@@ -2927,10 +2927,17 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				if (bLogSmoke && SmokeLogged < 5)
 				{
 					++SmokeLogged;
-					// Root and tail on screen (a point behind the camera reads "off": its projection means nothing).
+					// Root and tail on screen: "on" only inside the viewport (a point outside it, or behind the camera, projects to
+					// numbers that mean nothing for the streak's drawn length).
+					int32 VX = 0, VY = 0;
+					if (LogPC) LogPC->GetViewportSize(VX, VY);
+					auto InView = [&](const FVector& P, FVector2D& Px)
+					{
+						return LogPC && LogPC->ProjectWorldLocationToScreen(P, Px) && Px.X >= 0.0 && Px.Y >= 0.0 && Px.X <= VX && Px.Y <= VY;
+					};
 					FVector2D PxRoot(-1.0, -1.0), PxTail(-1.0, -1.0);
-					const bool bRoot = LogPC && LogPC->ProjectWorldLocationToScreen(W, PxRoot);
-					const bool bTail = LogPC && LogPC->ProjectWorldLocationToScreen(W + Span, PxTail);
+					const bool bRoot = InView(W, PxRoot);
+					const bool bTail = InView(W + Span, PxTail);
 					const double AboveWave = D.P.Z - SeaUnder(D.P.X, D.P.Y);
 					UE_LOG(LogTemp, Display, TEXT("Spray: streamer %d at map %.0f,%.0f,%.1f m, %.1f m from the camera (nearest %.1f), %.1f x %.1f m, alpha %.2f, %.2f m above the wave, root %s %.0f,%.0f, tail %s %.0f,%.0f, %.0f px long"),
 						SmokeLogged, D.P.X, D.P.Y, D.P.Z, Dist, NearestM, SpanM, SQ.Width, Alpha, AboveWave,
@@ -2938,7 +2945,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 						bRoot && bTail ? FVector2D::Distance(PxRoot, PxTail) : -1.0);
 				}
 				Data[0] = Alpha;
-				Data[1] = 0.f;
+				Data[1] = SailingGaleSpray::kSmokeGrain;
 				Data[2] = D.Seed;
 				Spray->SetCustomData(I, MakeArrayView(Data, 3), false);
 				continue;
