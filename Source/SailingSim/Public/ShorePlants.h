@@ -12,7 +12,7 @@ class UStaticMeshComponent;
  */
 namespace SailingPlants
 {
-	/** How far the plants move, m, by tier (Low 0: still; Medium and High 150, Ultra 300: wet_world.PLANT_RANGE_M), or
+	/** How far the plants move, m, by tier (Low 0: still; Medium 150, High and Ultra 300: wet_world.PLANT_RANGE_M), or
 	 *  -SailingPlantWindRange=<m> for measuring. The material fades the motion out over 69-94% of it (MPC_World.PlantWindRange)
 	 *  and the components stop running the vertex offset at the range itself. */
 	SAILINGSIM_API float WindRangeM();

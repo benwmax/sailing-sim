@@ -27,7 +27,7 @@ float SailingPlants::WindRangeM()
 	{
 	case ESailingQuality::Low: return 0.0f;
 	case ESailingQuality::Medium: return 150.0f;
-	case ESailingQuality::High: return 150.0f;	// 300 m cost 0.2-0.3 ms on the slip view at its floor (Dec 8): docs/wet-world/
+	case ESailingQuality::High: return 300.0f;	// 80/150/300 m within noise on the slip view after #907 (Dec 8): docs/wet-world/
 	case ESailingQuality::Ultra: return 300.0f;
 	}
 	return 160.0f;
