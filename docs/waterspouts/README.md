@@ -63,3 +63,14 @@ Material change: `MATERIALS_ONLY=build_waterspout scripts/make-content.sh` (or t
 - the card through `-SailingUIScript` (Conditions screen with the card selected, Medium and High);
 - J/22 through a spout's foot: `-SailingWaterspout=0,150,300 -SailingDemo` recorded, heel in the telemetry;
 - cost: storm/sea view with and without `-SailingNoWaterspoutLook`, Medium first (it has 0.79 ms spare), then High.
+
+## Mac, Dec 8
+
+- 190edd9ff: the spout draws. 500 m: a pale grey column beside the boat with a wide spray skirt; 2 km: a thin column and a
+  spray puff on the horizon (reads well); 6 km: a faint hairline. Age 75 s (dark spot) shows nothing, 120 s a small spray
+  puff, 300 and 560 s the full funnel. Its foot drifts toward a camera downwind of it (6 m/s with the cloud).
+- Since then: the funnel meets the sky's own lowest cloud base (`FCloudSky::Span`; 700 m only without a volumetric layer),
+  so it no longer stops short of the clouds; a `Waterspout: held` line gives where it was left once the boat was at her start.
+- Known: the dark spot (the first 8% of a life) is in the wind map only, and at its 12.5 m texels and 0.2 strength it does
+  not show on the water. Real ones are faint too; left as it is.
+

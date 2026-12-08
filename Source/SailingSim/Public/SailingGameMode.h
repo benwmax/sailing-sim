@@ -250,7 +250,7 @@ private:
 	// -SailingWaterspout=<bearing deg>,<distance m>[,<age s>] (one placed spout, for stills and the knockdown run).
 	Sailing::FWaterspoutField Waterspouts;
 	Sailing::FWaterspoutSpawner WaterspoutSpawner;
-	bool bWaterspoutArgDone = false, bWaterspoutArg = false;
+	bool bWaterspoutArgDone = false, bWaterspoutArg = false, bWaterspoutArgHeld = false;
 	/** -SailingWaterspout's placed spout: its index, where it sits from the boat (m, map frame), and until when (sim s) it is
 	 *  kept there while the boat is still being put at her start (the first frames can run before the launch spot). */
 	int32 WaterspoutArgIndex = -1;
