@@ -35,7 +35,7 @@ clock (its phase wraps at 1485 m, where both bands repeat), so the thickening vi
 `-SailingNoRainGust` turns the sheets off. (The brief suggested `FWindField::GustFactorAt` at the camera; sampling the
 wind's speed in eight sectors 40 m out gives the same gust plus which side it is on, so the far layers show it first.)
 
-**Drop box (Ultra 6,000 drops; High 2,000 only with `-SailingRainDrops=2000`).** Real drops passing your face: one instanced quad per drop in a 12 m box
+**Drop box (Medium and High 1,000 drops, Ultra 2,000; see Follow-up for the look as built).** Real drops passing your face: one instanced quad per drop in a 12 m box
 round the camera. `M_RainDrops` places each one from three seeds (set once, a fixed stream) and the sim clock (the fall
 at 7.5 m/s plus the wind's drift, wrapped on the CPU), the copy nearest the camera, stretched 18 cm along its motion,
 3 mm wide near and widened to 1.5 px further out (ink lowered to match), faded inside 80 cm and at the box's edge. No
@@ -78,6 +78,8 @@ and lowers its ink to match, so far streaks don't flicker or smear under TAA. Th
   since each was last on screen.
 - `-SailingRainBoldNear`: the near layer's first look (150 columns, half filled, ink 0.32); the default since Dec 6 is
   two thirds as wide and as bright (225 columns, a third filled, ink 0.21), as many streaks, the same length.
+- `-SailingDebugRainSheets`: the travelling gust bands alone, deep (0.95; sectors held at the mean, every layer half
+  filled), to see them march downwind before judging their strength.
 - `-SailingRainLate`: the layers use `M_RainLate`, drawn after motion blur, to test whether the temporal AA averages thin
   moving streaks into a faint veil. Compare with `-SailingAA=0` (no AA) on the same view.
 
@@ -145,3 +147,33 @@ extra to come back once plants and foam are measured. The CPU side is eight wind
 
 - Cover (Ultra): rain stopped under the boom tent or below decks.
 - Painted streak textures: the streaks are still drawn from a formula (no new assets in this PR).
+
+## Follow-up (Dec 8): gust sheets you can see, near drops you can see
+
+After the merge (#897), from the storm research thread's read of real footage:
+
+- Gust sheets: +-45% by sector was under what the eye picks out in falling rain. `SheetGain` 3 (was 1.6, held to
+  0.35-2.2) and `SheetBandDepth` 0.5 (was 0.35): about 3 to 1 between thick and thin, in gusts and in the bands that march
+  downwind. Judge in a clip looking across the wind at a dark shore, after `-SailingDebugRainSheets` shows the bands.
+- Near drops: the drop box was measured nearly free on High (1,000-2,000 drops about 0.04 ms) but nobody could see a drop.
+  Each was its real 3 mm with the ink lowered to match. A drop by the lens is a thin, bright, long line that shows
+  against dark things. Now the box is 8 m (the count within 1-4 m), each drop is 2.5 px wide inside 2 m and 1.5 px by
+  4 m at full ink (same add-light blend and Lift as the layers), gone by 6 m (`RainV2.h DropPixelsAt`, `DropInkAt`).
+  Judge in a clip while the camera pans (parallax is the reason for the box), then measure again: wider quads cost fill.
+  High keeps none until the look passes.
+
+Mac result (Dec 8, 6d4fdfa): the drops read as rain close to the boat in a panning clip (1,000 more natural than 2,000)
+and cost nothing measurable on the storm view (High, main vs head x3: 20.52/20.58 default, 20.57/20.47 with 1,000,
+20.59/20.60 with 2,000 ms). So High now draws 1,000 by default (`RainV2.h HighDrops`).
+The gust sheets at 3 to 1 still don't read as bands, even with `-SailingDebugRainSheets`: the layers sit within 4-60 m of
+the camera, inside one 55 m band, so a band passing shows as the whole shower thickening and thinning, not as a sheet
+crossing the water. Left there for Dec 18 (the storm research thread's call); a visible marching sheet needs the far
+curtains (M_RainCurtain) to carry the bands.
+
+Mac result (Dec 8, bfb0a72, cook clean): Medium with 1,000 drops reads as near rain over hull and sails and costs nothing
+measurable (storm view, main vs head x3: 16.19 vs 16.24 ms), so Medium draws 1,000 too (`MediumDrops`; both tiers sit
+about 1 fps over the 60 floor on that view). Ultra on the Mac runs about 62 ms a frame at any count, so the count was
+chosen by eye: 1,000 and 2,000 read as heavy wind-driven rain, 6,000 as a wall of parallel white streaks that hides the
+boat. Ultra draws 2,000 (`UltraDrops`); `-SailingRainDrops=6000` still draws the old count. A 15 s High clip's frame
+brightness held steady (85-90 of 255, apart from a lightning flash; two slow ~5% swells 10 s apart): the stronger
+sheets read as a steady shower, no pulse or breathing haze, so they stay.

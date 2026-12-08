@@ -102,15 +102,23 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Sheet phase: never negative"), SheetPhase(5.0, -3.0) >= 0.0);
 
 	// The drop box: Ultra by default, inside the box, moving with the drops' velocity, fixed in the world.
-	TestEqual(TEXT("Drops: none on Medium"), DropCount(1), 0);
-	TestEqual(TEXT("Drops: none on High by default"), DropCount(2), 0);
-	TestEqual(TEXT("Drops: 6,000 on Ultra"), DropCount(3), 6000);
-	TestEqual(TEXT("-SailingRainDrops=2000 on High draws 2,000"), DropCountFor(2, HighDrops), 2000);
+	TestEqual(TEXT("Drops: none on Low"), DropCount(0), 0);
+	TestEqual(TEXT("Drops: 1,000 on Medium"), DropCount(1), 1000);
+	TestEqual(TEXT("Drops: 1,000 on High"), DropCount(2), 1000);
+	TestEqual(TEXT("Drops: 2,000 on Ultra"), DropCount(3), 2000);
+	TestEqual(TEXT("-SailingRainDrops=2000 on High draws 2,000"), DropCountFor(2, 2000), 2000);
 	TestEqual(TEXT("-SailingRainDrops is held to the box's most"), DropCountFor(3, 99999), MaxDrops);
 	TestEqual(TEXT("-SailingRainDrops=0 draws none"), DropCountFor(3, 0), 0);
-	TestEqual(TEXT("No -SailingRainDrops: the tier's count"), DropCountFor(3, -1), 6000);
+	TestEqual(TEXT("No -SailingRainDrops: the tier's count"), DropCountFor(3, -1), 2000);
+	TestEqual(TEXT("-SailingRainDrops=6000 on Ultra draws 6,000"), DropCountFor(3, 6000), 6000);
 	TestEqual(TEXT("Drops: a real drop near"), DropDrawnWidthCm(50.f), DropWidthCm, 1e-6f);
 	TestTrue(TEXT("Drops: widened far out (1.5 px)"), DropDrawnWidthCm(600.f) > 1.f);
+	TestEqual(TEXT("Drops: 2.5 px across inside 2 m"), DropDrawnWidthCm(150.f) / (150.f * DropPixelAngle), DropNearPx, 1e-4f);
+	TestEqual(TEXT("Drops: the 1.5 px floor past 4 m"), DropDrawnWidthCm(450.f) / (450.f * DropPixelAngle), DropFarPx, 1e-4f);
+	TestEqual(TEXT("Drops: full ink at 1-4 m"), DropInkAt(150.f) * DropInkAt(350.f), 1.f, 1e-6f);
+	TestEqual(TEXT("Drops: gone by 6 m"), DropInkAt(600.f), 0.f, 1e-6f);
+	TestEqual(TEXT("Drops: none at the lens"), DropInkAt(20.f), 0.f, 1e-6f);
+	TestTrue(TEXT("Drops: the box keeps them close (half a side 4 m)"), DropBoxM * 0.5f <= 4.f);
 	{
 		const float Seed[3] = { 0.31f, 0.77f, 0.12f };
 		const double V[3] = { -6.0, 3.0, -7.5 };

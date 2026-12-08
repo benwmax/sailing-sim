@@ -9,7 +9,7 @@
   sectors   the shader's sector lookup equals RainV2.h SectorAt (bearings from +X north toward +Y east), wrapping past north
   sheets    a gust sector thickens the streaks (more columns carry one), a lull thins them, the bands move downwind
   fall      the streaks still run toward larger V with time (the cylinder flip in UpdateRain makes that downward)
-  drops     RAIN_DROPS_WPO keeps every drop in the 12 m box round the camera, moves it by its velocity each frame (or
+  drops     RAIN_DROPS_WPO keeps every drop in the 8 m box round the camera, moves it by its velocity each frame (or
             wraps it across), leaves it fixed in the world as the camera moves; widths as RainV2.h says
   phase     the sheets' phase wraps where both bands repeat (1485 m), so the wrap never shows
 
@@ -88,7 +88,8 @@ DROPS_WPO_MIRRORED = [
     "float3 along = DropDir.xyz;",
     "float3 across = cross(along, rel / d);",
     "across = across / max(length(across), 1e-4);",
-    "float width = max(0.3, d * 0.0021);",
+    "float px = lerp(2.5, 1.5, smoothstep(200.0, 400.0, d));",
+    "float width = max(0.3, d * 0.0014 * px);",
     "float2 q = UV - 0.5;",
     "return Cam + rel + across * (q.x * width) + along * (q.y * 18.0) - WP;",
 ]
@@ -96,13 +97,13 @@ DROPS_CODE_MIRRORED = [
     "float box = DropShift.w;",
     "float3 rel = WP - Cam;",
     "float d = max(length(rel), 1.0);",
-    "float ink = 0.3 / max(0.3, d * 0.0021);",
     "float tent = saturate(1.0 - abs(UV.x - 0.5) * 2.0);",
     "float head = lerp(0.3, 1.0, UV.y);",
     "float3 a = abs(rel) / (0.5 * box);",
-    "float inside = 1.0 - smoothstep(0.7, 1.0, max(a.x, max(a.y, a.z)));",
+    "float inside = 1.0 - smoothstep(0.85, 1.0, max(a.x, max(a.y, a.z)));",
     "float nearFade = smoothstep(30.0, 80.0, d);",
-    "return tent * head * ink * inside * nearFade;",
+    "float farFade = 1.0 - smoothstep(400.0, 600.0, d);",
+    "return tent * head * inside * nearFade * farFade;",
 ]
 
 DEFAULTS = dict(Columns=180.0, Stretch=3.0, Speed=2.2, Tail=0.09, Fill=0.65, Jitter=0.0, MinPx=0.0, EdgeFade=0.0, SheetOn=0.0,
@@ -225,7 +226,9 @@ def check_text():
         got = [norm(re.sub(r"//.*$", "", l)) for l in code.get(key, "").splitlines()]
         check([l for l in got if l] == [norm(l) for l in want], "text: %s is the mirrored drop text" % key)
     check(abs(header_float("DropLengthCm") - 18.0) < 1e-9 and abs(header_float("DropWidthCm") - 0.3) < 1e-9
-          and abs(header_float("DropMinAngle") - 0.0021) < 1e-12, "text: drop length 18 cm, width 0.3 cm, angle 0.0021 = RainV2.h")
+          and abs(header_float("DropPixelAngle") - 0.0014) < 1e-12 and abs(header_float("DropNearPx") - 2.5) < 1e-9
+          and abs(header_float("DropFarPx") - 1.5) < 1e-9 and abs(header_float("DropBoxM") - 8.0) < 1e-9,
+          "text: drop length 18 cm, width 0.3 cm, 0.0014 rad a pixel, 2.5 to 1.5 px, 8 m box = RainV2.h")
     check(abs(header_float("SheetLengthM") - 55.0) < 1e-9, "text: band wavelength 55 m = RainV2.h SheetLengthM")
     check(abs(55.0 * 2.7 - 148.5) < 1e-9, "text: second band 148.5 m = 2.7 x SheetLengthM")
     check(abs(header_float("SunGlintPower") - 8.0) < 1e-9, "text: glint power 8 = RainV2.h SunGlintPower")
@@ -341,7 +344,7 @@ def check_fall():
     check(ok, "fall: streaks scroll toward larger V with time, as before (UpdateRain's flip turns that downward)")
 
 
-def drop_shift(t, v, box=1200.0):
+def drop_shift(t, v, box=800.0):
     """RainV2.h DropShift (cm, each axis wrapped into [0, box))."""
     out = []
     for vk in v:
@@ -350,7 +353,7 @@ def drop_shift(t, v, box=1200.0):
     return out
 
 
-def drop_rel(seed, shift, cam, box=1200.0):
+def drop_rel(seed, shift, cam, box=800.0):
     """RAIN_DROPS_WPO's placement (= RainV2.h DropRelative)."""
     return [(frac((seed[k] * box + shift[k] - cam[k]) / box + 0.5) - 0.5) * box for k in range(3)]
 
@@ -365,12 +368,12 @@ def check_drops():
         t = rng.uniform(0.0, 7200.0)
         a = drop_rel(seed, drop_shift(t, v), cam)
         b = drop_rel(seed, drop_shift(t + 1.0 / 60.0, v), cam)
-        inside &= all(-600.0 - 1e-6 <= x < 600.0 + 1e-6 for x in a)
+        inside &= all(-400.0 - 1e-6 <= x < 400.0 + 1e-6 for x in a)
         step = [b[k] - a[k] for k in range(3)]
         # Over a frame a drop moves by its velocity (cm), unless it wrapped to the far side of the box.
-        moved = all(abs(step[k] - v[k] * 100.0 / 60.0) < 0.05 or abs(abs(step[k]) - 1200.0) < 20.0 for k in range(3))
+        moved = all(abs(step[k] - v[k] * 100.0 / 60.0) < 0.05 or abs(abs(step[k]) - 800.0) < 20.0 for k in range(3))
         smooth &= moved
-    check(inside, "drops: every drop inside the 12 m box round the camera, 2,000 km of map and two hours of clock")
+    check(inside, "drops: every drop inside the 8 m box round the camera, 2,000 km of map and two hours of clock")
     check(smooth, "drops: a frame later each drop has moved by its velocity (or wrapped across the box)")
     # A camera moving with the boat leaves the drops where they are in the world (they don't ride with it).
     seed, t = (0.3, 0.6, 0.2), 100.0
@@ -378,10 +381,18 @@ def check_drops():
     c0, c1 = (1000.0, 2000.0, 150.0), (1050.0, 2000.0, 150.0)
     r0, r1 = drop_rel(seed, sh, c0), drop_rel(seed, sh, c1)
     world0, world1 = [c0[k] + r0[k] for k in range(3)], [c1[k] + r1[k] for k in range(3)]
-    check(all(abs(world0[k] - world1[k]) < 1e-6 or abs(abs(world0[k] - world1[k]) - 1200.0) < 1e-6 for k in range(3)),
+    check(all(abs(world0[k] - world1[k]) < 1e-6 or abs(abs(world0[k] - world1[k]) - 800.0) < 1e-6 for k in range(3)),
           "drops: fixed in the world as the camera moves (not glued to the lens)")
-    w_near, w_far = max(0.3, 50.0 * 0.0021), max(0.3, 600.0 * 0.0021)
-    check(abs(w_near - 0.3) < 1e-9 and abs(w_far - 1.26) < 1e-9, "drops: a real 3 mm drop near, widened to ~1.5 px at 6 m")
+    def width(d):
+        px = lerp(2.5, 1.5, smoothstep(200.0, 400.0, d))
+        return max(0.3, d * 0.0014 * px)
+    check(abs(width(50.0) - 0.3) < 1e-9, "drops: a real 3 mm drop at half a metre")
+    check(abs(width(150.0) / (150.0 * 0.0014) - 2.5) < 1e-9 and abs(width(450.0) / (450.0 * 0.0014) - 1.5) < 1e-9,
+          "drops: 2.5 px across inside 2 m, the 1.5 px floor past 4 m")
+    def ink(d):
+        return smoothstep(30.0, 80.0, d) * (1.0 - smoothstep(400.0, 600.0, d))
+    check(ink(150.0) == 1.0 and ink(300.0) == 1.0 and ink(600.0) == 0.0 and ink(20.0) == 0.0,
+          "drops: full ink from 0.8 to 4 m, none at the lens or past 6 m")
 
 
 def check_phase():
