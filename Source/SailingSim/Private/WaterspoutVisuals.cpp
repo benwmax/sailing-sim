@@ -13,6 +13,8 @@
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
 
 
@@ -165,6 +167,15 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 		const int32 Rings = bFar ? kRingsFar : kRingsNear, Sides = bFar || bMedium ? kSidesFar : kSidesNear;
 		const double Unravel = S.Unravel(Now);
 		const double Age = Now - S.StartTime;
+		// Metres per pixel at a metre's distance (the view's width): far off, the rope is held at 1.5 px wide and fades by as
+		// much instead of thinning to a broken hairline (the Mac, Dec 8: at 6 km its lower half drew as a dashed line).
+		double MPerPxPerM = 0.0;
+		if (const APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0))
+		{
+			FVector2D VS(0.0, 0.0);
+			if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(VS);
+			if (VS.X > 1.0) MPerPxPerM = 2.0 * FMath::Tan(FMath::DegreesToRadians(0.5 * PCM->GetFOVAngle())) / VS.X;
+		}
 		// Section 0: the funnel, from its tip (lowering from the cloud as it forms) to the cloud base, round its bent axis;
 		// unravelling, the rope wriggles (two slow waves along it, growing with the decay).
 		B.Reset();
@@ -179,6 +190,8 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 				C = FVector(Ax.X - Foot.X + Wx, Ax.Y - Foot.Y + Wy, Sh * H) * CmPerMeter;
 				R = S.FunnelRadiusAt(Sh, Now) * CmPerMeter;
 				A = S.FunnelOpacityAt(Sh, Now);
+				const double MinR = 0.75 * MPerPxPerM * FVector::Dist(Origin + C, CameraPos);   // cm: 0.75 px at its distance
+				if (R > 0.0 && R < MinR) { A *= R / MinR; R = MinR; }
 			});
 			Send(M, 0, B);
 			if (DebugArg.Get())

@@ -73,4 +73,9 @@ Material change: `MATERIALS_ONLY=build_waterspout scripts/make-content.sh` (or t
   so it no longer stops short of the clouds; a `Waterspout: held` line gives where it was left once the boat was at her start.
 - Known: the dark spot (the first 8% of a life) is in the wind map only, and at its 12.5 m texels and 0.2 strength it does
   not show on the water. Real ones are faint too; left as it is.
+- p906d/e (269c720c7): cost noise with a spout in frame (High 15.71 vs 15.67 ms, Medium 12.45 vs 12.54). At 6 km the rope's
+  lower half drew as a dashed line, so the funnel is now held at 1.5 px wide and fades by as much instead (as rain does).
+  The decay stills were mature: the arg stretched the life to keep any age mature. It now keeps the spout's own life
+  (660 s for the arg's spout), stretched only when the age is past it, so ages 30/75/120/300/560 are dark spot, spiral,
+  spray ring, mature and decay as listed.
 

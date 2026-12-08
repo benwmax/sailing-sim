@@ -1276,7 +1276,7 @@ void ASailingGameMode::UpdateWaterspouts(double Now, double BoatX, double BoatY,
 				const double U[6] = { 0.5, 0.5, 0.5, 0.5, 0.5, 0.0 };   // middling life, drift, size and strength; counterclockwise
 				Sailing::FWaterspout S = Sailing::FWaterspoutSpawner::Make(0.0, 0.0, Now - Age, DownX, DownY, CloudBaseM, U);
 				S.WanderM = 0.0;
-				S.LifeSeconds = FMath::Max(S.LifeSeconds, Age / 0.6);   // still mature at that age
+				S.LifeSeconds = FMath::Max(S.LifeSeconds, Age / 0.95);   // alive at that age (its own life's stage: 560 s of 660 is decay)
 				S.X0 = BoatX + FMath::Cos(Bearing) * Dist - S.DriftX * Age;
 				S.Y0 = BoatY + FMath::Sin(Bearing) * Dist - S.DriftY * Age;
 				if (Waterspouts.Add(S))
