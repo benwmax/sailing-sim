@@ -412,12 +412,13 @@ bool FSailingCoachKeysTest::RunTest(const FString&)
 		for (const FSailingKeyBinding& B : Defaults) if (B.Key == Key) ++N;
 		return N;
 	};
-	TestEqual(TEXT("Why on ;"), KeyOf(TEXT("CoachWhy")), EKeys::Semicolon);
-	TestEqual(TEXT("Last tip on '"), KeyOf(TEXT("LastTip")), EKeys::Apostrophe);
-	TestEqual(TEXT("Lesson steps on Home"), KeyOf(TEXT("LessonSteps")), EKeys::Home);
-	TestEqual(TEXT("; is the Why key's alone"), Users(EKeys::Semicolon), 1);
-	TestEqual(TEXT("' is the last-tip key's alone"), Users(EKeys::Apostrophe), 1);
-	TestEqual(TEXT("Home is the steps key's alone"), Users(EKeys::Home), 1);
+	// Keymap Dec 8 2026 (docs/keymap-dec8/): the help keys moved to F1, F2, F3.
+	TestEqual(TEXT("Why on F1"), KeyOf(TEXT("CoachWhy")), EKeys::F1);
+	TestEqual(TEXT("Last tip on F2"), KeyOf(TEXT("LastTip")), EKeys::F2);
+	TestEqual(TEXT("Lesson steps on F3"), KeyOf(TEXT("LessonSteps")), EKeys::F3);
+	TestEqual(TEXT("F1 is the Why key's alone"), Users(EKeys::F1), 1);
+	TestEqual(TEXT("F2 is the last-tip key's alone"), Users(EKeys::F2), 1);
+	TestEqual(TEXT("F3 is the steps key's alone"), Users(EKeys::F3), 1);
 	return true;
 }
 

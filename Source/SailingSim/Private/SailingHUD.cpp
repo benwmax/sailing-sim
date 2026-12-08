@@ -647,7 +647,7 @@ void ASailingHUD::DrawHUD()
 		// Clean stills (-SailingNoHud) get no hint line either.
 		static SailingArgs::FCachedFlag NoHudArg(TEXT("SailingNoHud"));
 		const bool bNoHud = NoHudArg.Get();
-		if (!bNoHud && !SlateHud.IsValid()) Text(TEXT("H: show instruments   ?: controls   Tab: settings"), 20.f, 20.f, Dim, 0.8f);
+		if (!bNoHud && !SlateHud.IsValid()) Text(FString::Printf(TEXT("%s: show instruments   %s: controls   Esc: settings"), *SailingBindings::Label(TEXT("ToggleHud"), false, false), *SailingBindings::Label(TEXT("ControlsCard"), false, false)), 20.f, 20.f, Dim, 0.8f);
 		return;
 	}
 	if (SlateHud.IsValid())
@@ -823,7 +823,7 @@ void ASailingHUD::DrawTraffic(const ASailboatPawn& Boat)
 			Text(FString::Printf(TEXT("%s: %.0f m, bearing %03.0f"), UTF8_TO_TCHAR(M.Name.c_str()), FVector2D::Distance(P, FVector2D(M.X, M.Y)), Brg), X + 12.f, Top + 58.f, Dim, 0.75f);
 		}
 	}
-	Text(TEXT("Tab > Race: Left ends the race"), X + 12.f, Top + 80.f, Dim, 0.65f);
+	Text(TEXT("Esc > Race: Left ends the race"), X + 12.f, Top + 80.f, Dim, 0.65f);
 	if (R->IsOver())
 	{
 		TArray<const FRaceEntry*> Sorted;
@@ -1312,7 +1312,7 @@ void ASailingHUD::DrawControls(const ASailboatPawn& Boat)
 	{
 		Text(TEXT("Crew handles traveler and sail shape"), X + 12.f, Y, Dim, 0.8f); Y += 22.f;
 	}
-	Text(FString::Printf(TEXT("Wing-on-wing %s (G)   ? controls   Tab settings"), C.bWingOnWing ? TEXT("on") : TEXT("off")), X + 12.f, Y, Dim, 0.8f);
+	Text(FString::Printf(TEXT("Wing-on-wing %s (%s)   %s controls   Esc settings"), C.bWingOnWing ? TEXT("on") : TEXT("off"), *SailingBindings::Label(TEXT("WingOnWing"), false, false), *SailingBindings::Label(TEXT("ControlsCard"), false, false)), X + 12.f, Y, Dim, 0.8f);
 }
 
 void ASailingHUD::DrawWeather(const ASailboatPawn& Boat)
@@ -1355,8 +1355,9 @@ void ASailingHUD::DrawDrillAndStatus(const ASailboatPawn& Boat)
 	if (T.bCapsized)
 	{
 		Text(TEXT("CAPSIZED"), CX - 80.f, Y, Bad, 1.6f, true);
-		Text(Cfg.RightingLever > 0.0 ? TEXT("Let the sheets go, point the bow toward the wind and press X to right her.")
-			: TEXT("She will not come back up on her own. Press R to start again."), CX - 330.f, Y + 40.f, Bad, 0.85f);
+		const bool bPad = SailUI::UsingGamepad();
+		Text(Cfg.RightingLever > 0.0 ? FString::Printf(TEXT("Let the sheets go, point the bow toward the wind and press %s to right her."), *SailingBindings::Label(TEXT("Righting"), false, bPad))
+			: FString::Printf(TEXT("She will not come back up on her own. Hold %s to start again."), *SailingBindings::Label(TEXT("ResetBoat"), false, bPad)), CX - 330.f, Y + 40.f, Bad, 0.85f);
 		Y += 80.f;
 	}
 	else if (T.bFlyingHull)
@@ -1424,7 +1425,7 @@ void ASailingHUD::DrawMenu(const ASailboatPawn& Boat)
 		Text(FString::Printf(TEXT("<  %s  >"), *Rows[I].Value), X + 290.f, RY, bSel ? Good : FLinearColor::White, 0.9f);
 	}
 	const float Bottom = Y + H - Margin;
-	Text(TEXT("Up/Down choose, Left/Right change, Tab (Menu) closes"), X + Margin, Bottom - 2.f * CreditH - 26.f, Dim, 0.8f);
+	Text(TEXT("Up/Down choose, Left/Right change, Esc (Menu) closes"), X + Margin, Bottom - 2.f * CreditH - 26.f, Dim, 0.8f);
 	// Required attribution for the map data (OpenStreetMap is ODbL; Overture's buildings carry Esri Community Maps, CC BY 4.0,
 	// and Microsoft's Global ML Building Footprints, ODbL); the full wording is in CREDITS.md and on the Credits screen.
 	Text(TEXT("Map data (c) OpenStreetMap contributors (ODbL); buildings via Overture Maps: Esri Community Maps contributors (CC BY 4.0), Microsoft (ODbL). Terrain: USGS 3DEP."), X + Margin, Bottom - 2.f * CreditH, Dim, 0.7f);
@@ -1481,7 +1482,7 @@ void ASailingHUD::DrawControlsCard(const ASailboatPawn& Boat)
 	Lines.Append({
 		FLine{ TEXT("Chart, bearing, GPS, clear the plot (coast)"), FString::Printf(TEXT("%s, %s, %s, %s"), *Kb(TEXT("Chart"), false), *Kb(TEXT("Bearing"), false), *Kb(TEXT("Gps"), false), *Kb(TEXT("ClearPlot"), false)), FString() },
 		One(TEXT("Ship's log"), TEXT("Logbook")),
-		One(TEXT("Watch your last run (ghost: Tab > Ghost)"), TEXT("Replay")),
+		One(TEXT("Watch your last run (ghost: Esc > Ghost)"), TEXT("Replay")),
 		FLine{ TEXT("Photo mode (hold on the pad; B backs out), take a photo"), Kb(TEXT("Photo"), false) + TEXT(", ") + Kb(TEXT("PhotoShot"), false), Join(Pad(TEXT("Photo"), false), Pad(TEXT("PhotoShot"), false)) },
 		FLine{ TEXT("Photo: fly, up / down, roll"), Kb(TEXT("PhotoForward"), false) + Kb(TEXT("PhotoRight"), true) + Kb(TEXT("PhotoForward"), true) + Kb(TEXT("PhotoRight"), false)
 			+ TEXT(", ") + Join(Kb(TEXT("PhotoUpDown"), true), Kb(TEXT("PhotoUpDown"), false)) + TEXT(", ") + Join(Kb(TEXT("PhotoRoll"), true), Kb(TEXT("PhotoRoll"), false)),
@@ -1493,7 +1494,6 @@ void ASailingHUD::DrawControlsCard(const ASailboatPawn& Boat)
 			FString::Printf(TEXT("%s %s, %s %s, %s %s, %s (hold), %s"), *Pad(TEXT("PhotoPagePrev"), false), *Pad(TEXT("PhotoPageNext"), false), *Pad(TEXT("PhotoRowUp"), false), *Pad(TEXT("PhotoRowDown"), false),
 				*Pad(TEXT("PhotoValueDown"), false), *Pad(TEXT("PhotoValueUp"), false), *Pad(TEXT("PhotoResetTab"), false), *Pad(TEXT("PhotoHideUI"), false)) },
 		One(TEXT("Learning mode"), TEXT("ToggleLearning")),
-		One(TEXT("Difficulty"), TEXT("ToggleDifficulty")),
 		One(TEXT("Game menu (lesson, chart, logbook, controls)"), TEXT("GameMenu")),
 		FLine{ TEXT("Pause menu (settings, restart, quit)"), TEXT("Esc"), Pad(TEXT("Menu"), false) },
 		One(TEXT("Instruments"), TEXT("ToggleHud")),
@@ -1501,19 +1501,56 @@ void ASailingHUD::DrawControlsCard(const ASailboatPawn& Boat)
 		One(TEXT("Tip: why (pauses outside a race)"), TEXT("CoachWhy")),
 		One(TEXT("Last tip again"), TEXT("LastTip")),
 		One(TEXT("Lesson: all the steps"), TEXT("LessonSteps")),
-		One(TEXT("Reset boat"), TEXT("ResetBoat")),
+		One(TEXT("Reset boat (hold)"), TEXT("ResetBoat")),
 		FLine{ TEXT("Camera"), TEXT("Mouse, wheel"), Pad(TEXT("Look"), false) },
 		One(TEXT("Change view (chase, overview, helm)"), TEXT("ChangeView")),
+		One(TEXT("Helm view"), TEXT("CockpitView")),
 		One(TEXT("Close this card"), TEXT("ControlsCard")) });
-	const float W = 780.f, H = 70.f + Lines.Num() * 28.f;
+	// Each cell wraps at its commas to its column (Mac stills of #920: the photo rows ran into the controller column), and
+	// the card shrinks to fit the window with a margin (it filled a 1080p screen and would be cut in a smaller one).
+	constexpr float LabelX = 24.f, KeyX = 380.f, PadX = 640.f, W = 900.f, RowH = 26.f, Head = 60.f, Foot = 14.f;
+	UFont* Font = GEngine->GetMediumFont();
+	auto Wrap = [&](const FString& Cell, float MaxW)
+	{
+		TArray<FString> Out;
+		TArray<FString> Parts;
+		Cell.ParseIntoArray(Parts, TEXT(", "), true);
+		FString Cur;
+		for (const FString& Part : Parts)
+		{
+			const FString Try = Cur.IsEmpty() ? Part : Cur + TEXT(", ") + Part;
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(Try, TW, TH, Font, UIScale);
+			if (!Cur.IsEmpty() && TW / UIScale > MaxW) { Out.Add(Cur + TEXT(",")); Cur = Part; }
+			else Cur = Try;
+		}
+		if (!Cur.IsEmpty() || Out.Num() == 0) Out.Add(Cur);
+		return Out;
+	};
+	struct FCells { TArray<FString> Label, Key, Button; int32 Rows = 1; };
+	TArray<FCells> Cells;
+	int32 TotalRows = 0;
+	for (const FLine& L : Lines)
+	{
+		FCells C{ Wrap(L.Label, KeyX - LabelX - 16.f), Wrap(L.Key, PadX - KeyX - 16.f), Wrap(L.Button, W - PadX - 16.f) };
+		C.Rows = FMath::Max3(C.Label.Num(), C.Key.Num(), C.Button.Num());
+		TotalRows += C.Rows;
+		Cells.Add(C);
+	}
+	const float H = Head + TotalRows * RowH + Foot;
+	const float Base = UIScale;
+	ON_SCOPE_EXIT { UIScale = Base; };
+	UIScale = Base * FMath::Min(1.f, FMath::Min((Canvas->ClipY - 40.f) / (H * Base), (Canvas->ClipX - 40.f) / (W * Base)));
 	const float X = Canvas->ClipX / UIScale * 0.5f - W * 0.5f, Y = Canvas->ClipY / UIScale * 0.5f - H * 0.5f;
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), X * UIScale, Y * UIScale, W * UIScale, H * UIScale);
 	Text(bSimple ? TEXT("Controls (Simple layout)") : TEXT("Controls (Full layout)"), X + 20.f, Y + 14.f, FLinearColor::White, 1.1f, true);
-	for (int32 I = 0; I < Lines.Num(); ++I)
+	float RY = Y + Head;
+	for (const FCells& C : Cells)
 	{
-		Text(Lines[I].Label, X + 24.f, Y + 60.f + I * 28.f, Dim);
-		Text(Lines[I].Key, X + 360.f, Y + 60.f + I * 28.f, FLinearColor::White);
-		Text(Lines[I].Button, X + 560.f, Y + 60.f + I * 28.f, FLinearColor::White);
+		for (int32 R = 0; R < C.Label.Num(); ++R) Text(C.Label[R], X + LabelX, RY + R * RowH, Dim);
+		for (int32 R = 0; R < C.Key.Num(); ++R) Text(C.Key[R], X + KeyX, RY + R * RowH, FLinearColor::White);
+		for (int32 R = 0; R < C.Button.Num(); ++R) Text(C.Button[R], X + PadX, RY + R * RowH, FLinearColor::White);
+		RY += C.Rows * RowH;
 	}
 }
 

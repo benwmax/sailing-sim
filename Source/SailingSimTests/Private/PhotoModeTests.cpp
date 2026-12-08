@@ -272,7 +272,7 @@ bool FSailingPhotoInputTest::RunTest(const FString&)
 	TestTrue(TEXT("Photo mode: tap the right stick's click: back to the boat"), HasTrigger<UInputTriggerTap>(Photo, EKeys::Gamepad_RightThumbstick, TEXT("PhotoToBoat")));
 	TestTrue(TEXT("Photo mode: hold it: reset the tab"), HasTrigger<UInputTriggerHold>(Photo, EKeys::Gamepad_RightThumbstick, TEXT("PhotoResetTab")));
 	TestTrue(TEXT("Photo mode: R resets the tab on the press"), HasTrigger<UInputTriggerPressed>(Photo, EKeys::R, TEXT("PhotoResetTab")));
-	TestTrue(TEXT("9 toggles on the press"), HasTrigger<UInputTriggerPressed>(Boat, EKeys::Nine, TEXT("Photo")));
+	TestTrue(TEXT("P toggles on the press"), HasTrigger<UInputTriggerPressed>(Boat, EKeys::P, TEXT("Photo")));
 	TestTrue(TEXT("Esc opens the menu on the press"), HasTrigger<UInputTriggerPressed>(Boat, EKeys::Escape, TEXT("Menu")));
 	TestFalse(TEXT("Sailing, A is not the shutter"), ActionsOn(Boat, EKeys::Gamepad_FaceButton_Bottom).Contains(TEXT("PhotoShot")));
 	TestTrue(TEXT("In photo mode A is"), Only(ActionsOn(Photo, EKeys::Gamepad_FaceButton_Bottom), TEXT("PhotoShot")));
