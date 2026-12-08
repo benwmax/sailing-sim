@@ -110,7 +110,7 @@ namespace CannonFx
 
 	FTransform FrameOf(const Sailing::Vec3& O, const Sailing::Vec3& X, const Sailing::Vec3& Y, const Sailing::Vec3& Z)
 	{
-		const FMatrix M(FVector(X.X, X.Y, X.Z), FVector(Y.X, Y.Y, Y.Z), FVector(Z.X, Z.Y, Z.Z), FVector(O.X, O.Y, O.Z) * CmPerMeter);
+		const FMatrix M(FVector(X.X, X.Y, X.Z), FVector(Y.X, Y.Y, Y.Z), FVector(Z.X, Z.Y, Z.Z), FVector(O.X, O.Y, O.Z) * Sailing::CmPerMeter);
 		FTransform T(M);
 		T.NormalizeRotation();
 		return T;
@@ -164,7 +164,7 @@ ACannonBattery* ACannonBattery::SpawnStageIfAsked(UWorld* World)
 	if (APawn* Player = UGameplayStatics::GetPlayerPawn(World, 0))
 	{
 		Rot = FRotator(0.0, Player->GetActorRotation().Yaw, 0.0);
-		At = Player->GetActorLocation() + Rot.RotateVector(FVector(Fwd, Right, 0.0) * CmPerMeter);
+		At = Player->GetActorLocation() + Rot.RotateVector(FVector(Fwd, Right, 0.0) * Sailing::CmPerMeter);
 	}
 	for (TActorIterator<AWaterSurface> It(World); It; ++It) At.Z = It->GetActorLocation().Z;   // the model's origin is at her waterline
 	Rot.Yaw += Heading;
@@ -175,7 +175,7 @@ ACannonBattery* ACannonBattery::SpawnStageIfAsked(UWorld* World)
 	{
 		// It keeps station off the player's boat (her pawn may not exist yet at StartPlay: FollowStage places it each frame).
 		B->bStage = true;
-		B->StageOffsetCm = FVector(Fwd, Right, 0.0) * CmPerMeter;
+		B->StageOffsetCm = FVector(Fwd, Right, 0.0) * Sailing::CmPerMeter;
 		B->StageHeadingDeg = Heading;
 	}
 	SAIL_LOG(Display, TEXT("Cannon stage %.0f m ahead, %.0f m to starboard, heading %+.0f"), Fwd, Right, Heading);
@@ -226,7 +226,7 @@ void ACannonBattery::PushLook()
 		SmokeMID->SetScalarParameterValue(TEXT("ForwardScatter"), float(Params.SmokeForwardScatter));
 		SmokeMID->SetScalarParameterValue(TEXT("EdgeSoftness"), float(Params.SmokeEdgeSoftness));
 		SmokeMID->SetScalarParameterValue(TEXT("CoreGain"), float(Params.SmokeCoreGain));
-		SmokeMID->SetScalarParameterValue(TEXT("DepthFadeCm"), float(Params.SmokeDepthFadeM * CmPerMeter));
+		SmokeMID->SetScalarParameterValue(TEXT("DepthFadeCm"), float(Params.SmokeDepthFadeM * Sailing::CmPerMeter));
 	}
 	if (FlashMID)
 	{
@@ -285,11 +285,11 @@ ACannonBattery::FPartMesh ACannonBattery::LoadPart(const TCHAR* Name, EPart Part
 	static const TCHAR* Cube = TEXT("/Engine/BasicShapes/Cube.Cube");
 	Out.bStandIn = true;
 	const FRotator ZToX(-90.0, 0.0, 0.0), ZToY(0.0, 0.0, -90.0);
-	auto Box = [](const FVector& CentreM, const FVector& SizeM) { return FTransform(FQuat::Identity, CentreM * CmPerMeter, SizeM); };
+	auto Box = [](const FVector& CentreM, const FVector& SizeM) { return FTransform(FQuat::Identity, CentreM * Sailing::CmPerMeter, SizeM); };
 	switch (Part)
 	{
-	case LongBarrel: Out.Fix = FTransform(ZToX, FVector(0.2, 0.0, 0.0) * CmPerMeter, FVector(0.42, 0.42, 2.9)); break;
-	case CarrBarrel: Out.Fix = FTransform(ZToX, FVector(0.53, 0.0, 0.24) * CmPerMeter, FVector(0.42, 0.42, 1.3)); break;
+	case LongBarrel: Out.Fix = FTransform(ZToX, FVector(0.2, 0.0, 0.0) * Sailing::CmPerMeter, FVector(0.42, 0.42, 2.9)); break;
+	case CarrBarrel: Out.Fix = FTransform(ZToX, FVector(0.53, 0.0, 0.24) * Sailing::CmPerMeter, FVector(0.42, 0.42, 1.3)); break;
 	case TruckFore: Out.Fix = FTransform(ZToY, FVector::ZeroVector, FVector(0.483, 0.483, 0.12)); break;
 	case TruckHind: Out.Fix = FTransform(ZToY, FVector::ZeroVector, FVector(0.432, 0.432, 0.12)); break;
 	case LongCarriage: Out.Fix = Box(FVector(-0.45, 0.0, 0.45), FVector(1.6, 1.0, 0.55)); break;
@@ -467,7 +467,7 @@ void ACannonBattery::BuildGunVisuals()
 		L->SetIntensityUnits(ELightUnits::Candelas);
 		L->SetLightColor(FLinearColor(1.0f, 0.62f, 0.32f));   // black powder's flame, about 2,000 K
 		L->SetCastShadows(false);
-		L->SetSourceRadius(float(0.5 * CmPerMeter));
+		L->SetSourceRadius(float(0.5 * Sailing::CmPerMeter));
 		L->SetVisibility(false);
 		L->RegisterComponent();
 		Lights.Add(L);
@@ -497,7 +497,7 @@ void ACannonBattery::UpdateGunVisuals(bool bAll)
 			{
 				if (D.Covers[C] < 0) continue;
 				const FMatrix CM(FVector(M.CoverX[C].X, M.CoverX[C].Y, M.CoverX[C].Z), FVector(M.CoverY[C].X, M.CoverY[C].Y, M.CoverY[C].Z),
-					FVector(M.CoverZ[C].X, M.CoverZ[C].Y, M.CoverZ[C].Z), FVector(M.CoverOrigin[C].X, M.CoverOrigin[C].Y, M.CoverOrigin[C].Z) * CmPerMeter);
+					FVector(M.CoverZ[C].X, M.CoverZ[C].Y, M.CoverZ[C].Z), FVector(M.CoverOrigin[C].X, M.CoverOrigin[C].Y, M.CoverOrigin[C].Z) * Sailing::CmPerMeter);
 				FTransform CT(CM);
 				if (!Shown) CT.SetScale3D(FVector::ZeroVector);
 				CoverISMs[C]->UpdateInstanceTransform(D.Covers[C], CT, false, true, true);
@@ -518,16 +518,16 @@ void ACannonBattery::UpdateGunVisuals(bool bAll)
 		{
 			const FTransform Carriage = PortFrame(G, G.X, LongK.CarriageZ);
 			Put(LongCarriage, D.Carriage, Carriage);
-			Put(LongBarrel, D.Barrel, FTransform(FRotator(G.ElevationDeg, 0.0, 0.0), FVector(LongK.BarrelPivot.X, LongK.BarrelPivot.Y, LongK.BarrelPivot.Z) * CmPerMeter) * Carriage);
+			Put(LongBarrel, D.Barrel, FTransform(FRotator(G.ElevationDeg, 0.0, 0.0), FVector(LongK.BarrelPivot.X, LongK.BarrelPivot.Y, LongK.BarrelPivot.Z) * Sailing::CmPerMeter) * Carriage);
 			// The quoin: under the breech at level, drawn back as the breech comes down on the bed (housed: out).
 			const double QuoinBack = FMath::Clamp(G.ElevationDeg / G.Mount.HousedElevationDeg, 0.0, 1.0) * 0.35;
-			Put(LongQuoin, D.Quoin, FTransform(FVector(CannonFx::QuoinX - QuoinBack, 0.0, CannonFx::QuoinZ) * CmPerMeter) * Carriage);
+			Put(LongQuoin, D.Quoin, FTransform(FVector(CannonFx::QuoinX - QuoinBack, 0.0, CannonFx::QuoinZ) * Sailing::CmPerMeter) * Carriage);
 			for (int32 T = 0; T < 4; ++T)
 			{
 				// The trucks roll as she moves (the hind ones turn faster: smaller).
 				const double R = T < 2 ? LongK.TruckRadiusFore : LongK.TruckRadiusHind;
 				const double Turn = -FMath::RadiansToDegrees(G.TruckTurn * LongK.TruckRadiusFore / R);
-				Put(T < 2 ? TruckFore : TruckHind, D.Trucks[T], FTransform(FRotator(Turn, 0.0, 0.0), CannonFx::TruckOrigins[T] * CmPerMeter) * Carriage);
+				Put(T < 2 ? TruckFore : TruckHind, D.Trucks[T], FTransform(FRotator(Turn, 0.0, 0.0), CannonFx::TruckOrigins[T] * Sailing::CmPerMeter) * Carriage);
 			}
 			if (G.Mount.bHinge)
 			{
@@ -543,7 +543,7 @@ void ACannonBattery::UpdateGunVisuals(bool bAll)
 			Put(CarrSlide, D.Slide, PortFrame(G, G.Mount.SlideX, 0.0));
 			const FTransform Bed = PortFrame(G, G.X, CarrK.CarriageZ);
 			Put(CarrBed, D.Bed, Bed);
-			Put(CarrBarrel, D.Barrel, FTransform(FRotator(G.ElevationDeg, 0.0, 0.0), FVector(CarrK.BarrelPivot.X, CarrK.BarrelPivot.Y, CarrK.BarrelPivot.Z) * CmPerMeter) * Bed);
+			Put(CarrBarrel, D.Barrel, FTransform(FRotator(G.ElevationDeg, 0.0, 0.0), FVector(CarrK.BarrelPivot.X, CarrK.BarrelPivot.Y, CarrK.BarrelPivot.Z) * Sailing::CmPerMeter) * Bed);
 		}
 		// The gear for the pose nearest: housed against the sill, run out, or run in (recoiled) for loading.
 		if (Gear.IsValidIndex(I) && Gear[I])
@@ -563,7 +563,7 @@ void ACannonBattery::UpdateGunVisuals(bool bAll)
 
 FVector ACannonBattery::ShipToWorld(const Sailing::Vec3& P) const
 {
-	return Root->GetComponentTransform().TransformPosition(FVector(P.X, P.Y, P.Z) * CmPerMeter);
+	return Root->GetComponentTransform().TransformPosition(FVector(P.X, P.Y, P.Z) * Sailing::CmPerMeter);
 }
 
 FVector ACannonBattery::ShipDirToWorld(const Sailing::Vec3& D) const
@@ -575,7 +575,7 @@ Sailing::Vec3 ACannonBattery::WorldToSmoke(const FVector& W) const
 {
 	// (As AWaterSurface's spray: world = SailingFrame::ToWorld(map) + the water actor's height.)
 	const FVector M = SailingFrame::ToMapCm(GetWorld(), W);
-	return Sailing::Vec3(M.X / CmPerMeter, M.Y / CmPerMeter, (M.Z - WaterZ0) / CmPerMeter);
+	return Sailing::Vec3(M.X / Sailing::CmPerMeter, M.Y / Sailing::CmPerMeter, (M.Z - WaterZ0) / Sailing::CmPerMeter);
 }
 
 FVector ACannonBattery::SmokeToWorld(const Sailing::Vec3& P) const
@@ -648,7 +648,7 @@ void ACannonBattery::Tick(float DeltaSeconds)
 	// Her velocity (the smoke starts with the muzzle's), from how far she moved.
 	const FVector ShipWorld = ShipXf.GetLocation();
 	FVector ShipVel = FVector::ZeroVector;
-	if (bHaveLastShip && Dt > 0.0) ShipVel = (ShipWorld - LastShipWorld) / CmPerMeter / Dt;
+	if (bHaveLastShip && Dt > 0.0) ShipVel = (ShipWorld - LastShipWorld) / Sailing::CmPerMeter / Dt;
 	if (ShipVel.Size() > 30.0) ShipVel = FVector::ZeroVector;   // a re-centre or a teleport, not her speed
 	LastShipWorld = ShipWorld;
 	bHaveLastShip = true;
@@ -770,7 +770,7 @@ void ACannonBattery::UpdateSmokeVisuals(const FVector& Cam)
 		const Sailing::FSmokePuff& S = Puffs[size_t(I)];
 		const FVector W = At[I];
 		const FVector ToCam = Cam - W;
-		const double DistM = ToCam.Size() / CmPerMeter;
+		const double DistM = ToCam.Size() / Sailing::CmPerMeter;
 		const FVector Nrm = ToCam.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 		// Tilted a little by its seed (and slowly with age) so the puffs' texture doesn't line up; only a little, because the
 		// atlas's G is lit from above (T_CannonSmoke's top is the sunward side).
@@ -811,7 +811,7 @@ void ACannonBattery::UpdateFlashVisuals(const FVector& Cam, double Now)
 		FVector Nrm = ToCam - FVector::DotProduct(ToCam, Dir) * Dir;
 		Nrm = Nrm.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 		const FVector Y = FVector::CrossProduct(Nrm, Dir);
-		Xf[K] = FTransform(FMatrix(Dir, Y, Nrm, FVector::ZeroVector).ToQuat(), Centre, FVector(LengthCm / CmPerMeter, WidthCm / CmPerMeter, 1.0));
+		Xf[K] = FTransform(FMatrix(Dir, Y, Nrm, FVector::ZeroVector).ToQuat(), Centre, FVector(LengthCm / Sailing::CmPerMeter, WidthCm / Sailing::CmPerMeter, 1.0));
 		Data[K * 4 + 0] = Intensity; Data[K * 4 + 1] = Kind; Data[K * 4 + 2] = Seed; Data[K * 4 + 3] = Age;
 		++K;
 	};
@@ -821,7 +821,7 @@ void ACannonBattery::UpdateFlashVisuals(const FVector& Cam, double Now)
 		const FVector Nrm = (Cam - At).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 		const FVector X = FVector::CrossProduct(FVector::UpVector, Nrm).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 		const FVector Y = FVector::CrossProduct(Nrm, X);
-		Xf[K] = FTransform(FMatrix(X, Y, Nrm, FVector::ZeroVector).ToQuat(), At, FVector(SizeCm / CmPerMeter, SizeCm / CmPerMeter, 1.0));
+		Xf[K] = FTransform(FMatrix(X, Y, Nrm, FVector::ZeroVector).ToQuat(), At, FVector(SizeCm / Sailing::CmPerMeter, SizeCm / Sailing::CmPerMeter, 1.0));
 		Data[K * 4 + 0] = Intensity; Data[K * 4 + 1] = Kind; Data[K * 4 + 2] = Seed; Data[K * 4 + 3] = Age;
 		++K;
 	};
@@ -834,7 +834,7 @@ void ACannonBattery::UpdateFlashVisuals(const FVector& Cam, double Now)
 		if (I <= 0.f) continue;
 		const FVector P = SmokeToWorld(F.P);
 		const FVector D = FVector(F.Dir.X, F.Dir.Y, F.Dir.Z).GetSafeNormal();
-		const double L = F.LengthM * CmPerMeter;
+		const double L = F.LengthM * Sailing::CmPerMeter;
 		if (F.bPan)
 		{
 			// Kind 2: the pan's spurt of flame, up off the lock.
@@ -850,7 +850,7 @@ void ACannonBattery::UpdateFlashVisuals(const FVector& Cam, double Now)
 		// Kind 1: a burning grain, streaked along its motion over a 30th of a second.
 		const FVector P = SmokeToWorld(S.P);
 		const FVector V(S.V.X, S.V.Y, S.V.Z);
-		const double Streak = FMath::Max(V.Size() * CmPerMeter / 30.0, 8.0);
+		const double Streak = FMath::Max(V.Size() * Sailing::CmPerMeter / 30.0, 8.0);
 		const float Life = float(FMath::Clamp(S.Age / FMath::Max(S.Life, 1e-6), 0.0, 1.0));
 		Axial(P, V.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector), Streak, 3.0, 1.f - Life, 1.f, 0.f, Life);
 	}
@@ -880,7 +880,7 @@ void ACannonBattery::UpdateLights(double Now)
 		Light->SetWorldLocation(P);
 		// (Real candela into the scene's units: exposure runs SceneEVOffset stops under the real EV, as the night lights.)
 		Light->SetIntensity(float(Params.FlashLightCd * FMath::Pow(2.0, -SceneEVOffset()) * Lit[L].Key * FMath::Min(Share, 4.0)));
-		Light->SetAttenuationRadius(float(Params.FlashLightRadiusM * CmPerMeter));
+		Light->SetAttenuationRadius(float(Params.FlashLightRadiusM * Sailing::CmPerMeter));
 		if (!Light->IsVisible()) Light->SetVisibility(true);
 	}
 }
