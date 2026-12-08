@@ -1273,6 +1273,8 @@ float pwOn = PlantOn;
 float3 col = Col * lerp(0.6, 1.0, saturate((WPr.z - Piv.z) * 0.01 / 0.8));
 """ + W.GUST + W.SHEEN_CODE + """
 col *= 1.0 - 0.12 * saturate(Wetness.y);
+// -SailingDebugFlip (PlantWind 2): the wind twins draw magenta, so a still shows which plants carry the bend.
+col = pwOn > 1.5 ? float3(1.0, 0.0, 1.0) : col;
 Rough = lerp(R, min(R, 0.4), saturate(Wetness.x));
 return col;
 """

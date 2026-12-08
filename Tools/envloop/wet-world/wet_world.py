@@ -43,9 +43,9 @@ BEND_WIND = 18.0     # m/s (35 kn) at which the steady lean reaches its full sha
 # The plants' motion range is per tier (SailingPlants::WindRangeM, MPC_World.PlantWindRange; -SailingPlantWindRange=<m>):
 # the motion fades out over FADE_SHARE of it and the components stop running the vertex offset at the range itself. The
 # storm budget's fallback is a shorter range on High before anything is cut (Medium's 80 m).
-# Storm budget (Dec 5, storm research thread, provisional until Bean's Sunday review): High takes Medium's range; the
-# longer range is Ultra's. Bring High back by changing its number here and in ShorePlants.cpp.
-PLANT_RANGE_M = {"Low": 0.0, "Medium": 80.0, "High": 80.0, "Ultra": 200.0}
+# Storm budget: 80 m vs 200 m measured as noise on the Mac (Dec 8, reed stand at 60 m, three alternating pairs: 22.08 vs
+# 22.03 ms), so Medium 150 m, High and Ultra 300 m (storm research thread's call). Change here and in ShorePlants.cpp.
+PLANT_RANGE_M = {"Low": 0.0, "Medium": 150.0, "High": 300.0, "Ultra": 300.0}
 FADE_SHARE = (0.69, 0.94)
 MAX_HEIGHT = 2.4     # m: the tallest cattail stalk at its tallest scale
 # Needs: GUST, float pwH (m above the clump's foot, world size), float pwRand (0..1, per clump), float pwDist (m to the
@@ -98,11 +98,14 @@ off += float3(sin(T * 9.0 + VCg * 40.0), cos(T * 7.3 + VCg * 31.0), sin(T * 8.1 
 # and as a colour change it reads at any distance. TREE_FLIP runs in the trees' vertex code after GUST and TREE_SWAY (needs
 # pwG, pwGate, speed, s, PlantOn) and writes the Custom node's Flip output (0..1, carried to the pixels by a vertex
 # interpolator); FLIP_TONE turns the leaf colour c toward the pale, grey-green underside by it.
-FLIP_FROM = 4.0      # m/s (8 kn): leaves start to show their undersides in the strong gusts
-FLIP_FULL = 9.0      # m/s (18 kn): every passing gust turns the crowns (cottonwoods and willows go pale from about 18 kn)
-FLIP_MAX = 0.85      # share of the way to the underside colour at the height of a gust
+FLIP_FROM = 7.0      # m/s (14 kn): leaves start to turn over in the gusts
+FLIP_FULL = 13.0     # m/s (25 kn): every passing gust turns the crowns
+FLIP_MAX = 0.75      # share of the way to the underside colour at the height of a gust (a sunlit crown about a third brighter)
 # Dec 6 eye check (p901j): the flip reached every crown but read under half a grey level at 150 m in a 9-14 m/s storm, so the
 # whole wind turns some leaves (0.35 between gusts) and a gust's core all of them, toward a paler underside (x2.2 luminance).
+# Dec 8 fair-weather check (p901i2, 20 kn sun): that read as grey leopard spots on every tree, never moving. Now a crown
+# turns as one with the gust wave (no per-card factor; trees still differ by place), only from 14 kn, 0.15 between gusts,
+# toward an underside 1.45x as bright that keeps some green (about +1/3 at full in sun).
 # PlantWind (PlantOn) above 1.5 is -SailingDebugFlip: Flip 2, every crown that draws these materials turns magenta (a check
 # that the value reaches the pixels: the Dec 6 forced-flip still showed no change). FLIP_TONE also reads PlantWind in the
 # pixel shader (PlantPx): a crown that goes CYAN gets the flag but not the vertex value (the interpolator is lost on the
@@ -111,11 +114,11 @@ TREE_FLIP = """
 // p901k: the shore trees' own wind (the far map, in the land's lee) left the flip near zero in a storm; leaves turn in the
 // wind over the crowns, so the flip takes at least 0.8 of the open wind (openSpeed: MPC_World.Wind's, before the far map).
 float fU = max(speed, 0.8 * openSpeed);
-Flip = PlantOn > 1.5 ? 2.0 : PlantOn * lerp(0.35, 1.0, smoothstep(0.3, 0.8, pwG)) * saturate((fU - {F0}) / ({F1} - {F0})) * lerp(0.4, 1.0, saturate(s));
+Flip = PlantOn > 1.5 ? 2.0 : PlantOn * lerp(0.15, 1.0, smoothstep(0.3, 0.8, pwG)) * saturate((fU - {F0}) / ({F1} - {F0}));
 """.replace("{F0}", "%.1f" % FLIP_FROM).replace("{F1}", "%.1f" % FLIP_FULL)
 FLIP_TONE = """
 float flipLum = dot(c, float3(0.3, 0.59, 0.11));
-c = lerp(c, flipLum * float3(1.0, 1.1, 0.95) * 2.2, {MAX} * saturate(Flip));
+c = lerp(c, lerp(flipLum * float3(1.0, 1.1, 0.95), c, 0.4) * 1.45, {MAX} * saturate(Flip));   // keeps some of the leaf's own green
 c = PlantPx > 1.5 ? float3(0.0, 1.0, 1.0) : c;
 c = Flip > 1.5 ? float3(1.0, 0.0, 1.0) : c;
 """.replace("{MAX}", "%.2f" % FLIP_MAX)

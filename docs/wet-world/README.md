@@ -12,8 +12,8 @@ and improvement plan".
   length and the tip drops as it leans.
 - **Trees thrash.** Below a fresh breeze the trees sway exactly as before. Above that the gust waves rock each tree as
   they pass, and from about 21 knots the crowns whip about (more at the limb tips, across the wind too) and the leaves
-  flutter harder. A gale on the shore now looks violent. From about 8 knots the wind turns some leaves and each gust wave's core
-  flips the rest: the crowns it crosses go paler and greyer for a moment (`TREE_FLIP`, worked out per vertex and carried to
+  flutter harder. A gale on the shore now looks violent. From about 14 knots each gust wave turns the leaves over: the crowns it
+  crosses go about a third paler for a moment, each crown as a whole (`TREE_FLIP`, worked out per vertex and carried to
   the leaf cards and the far opaque crowns, `FLIP_TONE`), so a gust is seen running along a tree line even where the
   motion is under a pixel. The crowns already sit bent downwind in a gale (`TREE_SWAY`'s lean, up to 1.1 m) and thrash
   about that bent pose.
@@ -68,11 +68,10 @@ material rebuild looks exactly as before.
 ## Cost (estimates: to be measured on the Mac's world gate)
 
 - Plants: a short vertex function on the reeds, bank grass and the club's grass within the tier's range (Low 0, i.e. still;
-  Medium and High 80 m, Ultra 200 m: `SailingPlants::WindRangeM`, `MPC_World.PlantWindRange`; the components stop the
+  Medium 150 m, High and Ultra 300 m: `SailingPlants::WindRangeM`, `MPC_World.PlantWindRange`; the components stop the
   vertex offset at the range, the shader fades it out over 69-94% of it so nothing pops), and a few pixel instructions.
-  `-SailingPlantWindRange=<m>` overrides it for measuring; the storm budget's fallback is a shorter High range (Medium's
-  80 m) before anything is cut, and that is the default now (storm research thread, Dec 5, provisional until Bean's
-  review: the lake storm view had 0.10-0.15 ms left on High after the sky batch). The long range is Ultra's. The reed
+  `-SailingPlantWindRange=<m>` overrides it for measuring. Measured Dec 8 on the Mac at a reed stand 60 m off in the storm
+  (High, three alternating pairs): 80 m 22.08 ms against 200 m 22.03 ms, noise, so the ranges went up from 80/80/200. The reed
   meshes are Nanite: a material with a vertex offset takes Nanite's slower programmable path inside that distance. This
   is the cost to watch: estimate 0.2-0.5 ms on High at a reedy shore view (slip, g5-shore), less on Medium.
 - Their shadows stay put (the components are `ShadowCacheInvalidationBehavior::Static`): moving shadows would redraw the
@@ -122,11 +121,14 @@ PC: MSVC build and the three tests.
   (`BindTreeWind`'s pattern).
 - Trees in a gale: from about 21 kn a faster, smaller whip at its own fixed frequencies fades in over the slower sway
   (`TREE_SWAY`'s `whip`, amplitude from the wind). The gusts' pale leaf undersides are `TREE_FLIP`
-  (from 8 kn, full by 18 kn; 0.35 between gusts, all of it in a gust's core; at most 0.85 of the way to the underside
-  colour, about 2.1 times the crown's brightness; driven by at least 0.8 of the open wind, since the trees' own wind in the land's lee left it near zero in p901k; raised twice after the Dec 6 eye checks: the magenta debug (p901j) showed
-  the value reaching every crown, so the earlier look was simply too faint at 150 m). `-SailingDebugFlip` paints every crown drawn by
+  (from 14 kn, full by 25 kn; 0.15 between gusts, all of it in a gust's core; the whole crown together; at most 0.75 of
+  the way to an underside 1.45x as bright that keeps some green, about a third brighter in sun; driven by at least 0.8 of
+  the open wind). History: raised twice on Dec 6 to be seen under the storm (the magenta debug, p901j, showed it reached
+  every crown; under the closed deck the crowns' own light is a small share of what the eye gets, so it can't show there
+  except in a lightning flash), then on Dec 8 the fair-weather check (20 kn sun) read it as grey leopard spots on every
+  tree, so it went crown-wide and to about a third. `-SailingDebugFlip` paints every crown drawn by
   `M_TreeLeaves`/`M_TreeCrown` magenta (it sets `PlantWind` to 2, which the trees read as a flag; the reeds and grass bend
-  twice as far in it): a check that the flip reaches the pixels.
+  twice as far in it, and their wind materials draw magenta too): a check that the flip and the plants' bend reach the pixels.
 
 ## Eye check, Dec 6 (Mac, 6216513)
 

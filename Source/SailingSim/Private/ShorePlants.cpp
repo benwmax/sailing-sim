@@ -26,9 +26,9 @@ float SailingPlants::WindRangeM()
 	switch (USailingSettings::Get()->Quality)
 	{
 	case ESailingQuality::Low: return 0.0f;
-	case ESailingQuality::Medium: return 80.0f;
-	case ESailingQuality::High: return 80.0f;	// Medium's range: the storm budget (Dec 5); Ultra keeps the long one
-	case ESailingQuality::Ultra: return 200.0f;
+	case ESailingQuality::Medium: return 150.0f;
+	case ESailingQuality::High: return 300.0f;	// 80 vs 200 m cost noise on the Mac (Dec 8): docs/wet-world/
+	case ESailingQuality::Ultra: return 300.0f;
 	}
 	return 160.0f;
 }
