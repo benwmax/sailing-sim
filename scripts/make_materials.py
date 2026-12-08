@@ -615,8 +615,9 @@ def build_rain_late():
 
 # Rain v2 drop box (docs/rain-v2/, RainV2.h DropRelative; High and Ultra): one instanced quad per drop, placed here from
 # its three seeds (per-instance custom data 0-2, set once) and DropShift (xyz: the fall and drift so far on the sim clock,
-# wrapped by the CPU; w: the box, cm), the copy nearest the camera, stretched along DropDir (its motion), never under
-# RainV2.h DropMinAngle wide. Tools/rain/check_rain.py mirrors both texts.
+# wrapped by the CPU; w: the box, cm), the copy nearest the camera, stretched along DropDir (its motion), drawn 2.5 px
+# wide inside 2 m and 1.5 px by 4 m (RainV2.h DropPixelsAt), a full-ink bright line that fades out by 6 m (drop look pass,
+# Dec 8: a drop by the lens is a thin bright line that bends sky light to the eye; the old 0.3 cm ink rule left it unseen). Tools/rain/check_rain.py mirrors both texts.
 RAIN_DROPS_WPO = """
 float box = DropShift.w;
 float3 rel = (frac((Seed * box + DropShift.xyz - Cam) / box + 0.5) - 0.5) * box;
@@ -624,7 +625,8 @@ float d = max(length(rel), 1.0);
 float3 along = DropDir.xyz;
 float3 across = cross(along, rel / d);
 across = across / max(length(across), 1e-4);
-float width = max(0.3, d * 0.0021);
+float px = lerp(2.5, 1.5, smoothstep(200.0, 400.0, d));   // pixels across: 2.5 inside 2 m, the 1.5 floor by 4 m
+float width = max(0.3, d * 0.0014 * px);
 float2 q = UV - 0.5;
 return Cam + rel + across * (q.x * width) + along * (q.y * 18.0) - WP;
 """
@@ -633,13 +635,13 @@ RAIN_DROPS_CODE = """
 float box = DropShift.w;
 float3 rel = WP - Cam;
 float d = max(length(rel), 1.0);
-float ink = 0.3 / max(0.3, d * 0.0021);
 float tent = saturate(1.0 - abs(UV.x - 0.5) * 2.0);
 float head = lerp(0.3, 1.0, UV.y);
 float3 a = abs(rel) / (0.5 * box);
-float inside = 1.0 - smoothstep(0.7, 1.0, max(a.x, max(a.y, a.z)));
+float inside = 1.0 - smoothstep(0.85, 1.0, max(a.x, max(a.y, a.z)));
 float nearFade = smoothstep(30.0, 80.0, d);
-return tent * head * ink * inside * nearFade;
+float farFade = 1.0 - smoothstep(400.0, 600.0, d);   // the few closest drops carry it: gone by 6 m
+return tent * head * inside * nearFade * farFade;
 """
 
 
@@ -800,6 +802,68 @@ return E * lit * haze * float3(0.92, 0.96, 1.04);""", list(lum_in.keys()), unrea
     MEL.connect_material_property(lum, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
     MEL.connect_material_property(curvature(mat, -500, 900), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+WATERSPOUT_CODE = """
+// docs/waterspouts/ (storm plan O9): a waterspout's condensation funnel and the spray skirt at its foot, procedural tubes
+// round its bent axis (ASailingEnvironment::UpdateWaterspouts). UV0 = (turns round it, signed by its spin; height share),
+// UV1 = (opacity from FWaterspout::FunnelOpacityAt or the skirt's, seed). A funnel is a see-through tube of cloud: thin
+// face-on, dense where its wall is seen edge-on (the edges read darker and solid, the middle shows the sky through), with
+// spiral streaks wound round it turning with the spin. The skirt is a churning ring of spray, densest at the water.
+float u = UV0.x, s = UV0.y;
+float a = UV1.x, seed = UV1.y;
+float ndv = abs(dot(normalize(N), normalize(V)));
+float edge = saturate(0.3 + 0.7 * pow(1.0 - ndv, 1.5));
+float body;
+if (Skirt > 0.5)
+{
+    float churn = 0.55 + 0.45 * sin(6.2832 * (u * 7.0 - T * 0.9) + s * 5.0 + seed * 9.0) * sin(6.2832 * (u * 3.0 + T * 0.4) + seed * 4.0);
+    float rag = 0.75 + 0.25 * sin(6.2832 * (u * 13.0 + T * 1.7) + s * 11.0);
+    body = a * churn * rag * (0.55 + 0.45 * edge);
+}
+else
+{
+    // Streaks wound three times round over the height, drifting up the tube (the air spirals up); finer ones over them.
+    float spiral = 0.6 + 0.4 * sin(6.2832 * (u * 3.0 + s * 9.0 - T * 0.5) + seed * 6.2832);
+    float fine = 0.8 + 0.2 * sin(6.2832 * (u * 11.0 + s * 37.0 - T * 1.2) + seed * 17.0);
+    body = a * edge * spiral * fine;
+}
+return saturate(body * Density);
+"""
+
+
+def build_waterspout():
+    """M_Waterspout (docs/waterspouts/): the funnel and its spray skirt, lit translucent (grey cloud and white spray take the
+    scene's light, the limited lightning flash with it), two-sided, on the curved water. Skirt (scalar, 0 or 1) switches the
+    spray look; the C++ makes a dynamic instance with Skirt 1 for the skirt section."""
+    mat = new_material("M_Waterspout")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    mat.set_editor_property("two_sided", True)
+    inputs = {"UV0": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
+              "UV1": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 100, coordinate_index=1),
+              "N": node(mat, unreal.MaterialExpressionVertexNormalWS, -900, 200),
+              "V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 300),
+              "T": node(mat, unreal.MaterialExpressionTime, -900, 400),
+              "Skirt": scalar(mat, "Skirt", 0.0, -900, 500),
+              "Density": scalar(mat, "Density", 0.7, -900, 600)}
+    op = custom(mat, WATERSPOUT_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    for name, n in inputs.items():
+        connect(n, "", op, name)
+    # Cloud grey for the funnel, spray white for the skirt.
+    funnel = vector(mat, "FunnelColor", (0.62, 0.64, 0.68, 1), -700, -100)
+    spray = vector(mat, "SprayColor", (0.86, 0.88, 0.9, 1), -700, 0)
+    col = node(mat, unreal.MaterialExpressionLinearInterpolate, -450, -50)
+    connect(funnel, "", col, "A")
+    connect(spray, "", col, "B")
+    connect(inputs["Skirt"], "", col, "Alpha")
+    rough = node(mat, unreal.MaterialExpressionConstant, -500, 450, r=1.0)
+    MEL.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.connect_material_property(curvature(mat, -500, 750), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
@@ -8462,6 +8526,7 @@ build(build_rain_late)
 build(build_rain_drops)
 build(build_rain_curtain)
 build(build_rain_wall)
+build(build_waterspout)
 build(build_scud)   # docs/sky-churn/
 build(build_smoke)
 build(build_emissive)

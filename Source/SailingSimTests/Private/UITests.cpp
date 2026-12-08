@@ -69,7 +69,7 @@ bool FSailingUISessionFlowTest::RunTest(const FString&)
 	TestEqual(TEXT("Eleven boats (the fleet, the prologue's maxi, Bluebonnet and the frigate)"), SailCatalog::Boats().Num(), 11);
 	TestEqual(TEXT("J/22 length 22'6\""), SailCatalog::Boat(0).Length, FString(TEXT("22′6″")));
 	for (const SailCatalog::FBoat& B : SailCatalog::Boats()) TestFalse(FString::Printf(TEXT("%s has a close-hauled speed"), *B.Name), B.CloseHauled == TEXT("–"));
-	TestEqual(TEXT("Seven condition presets (docs/ocean-gale/: the Ocean gale card)"), USailSessionSubsystem::Presets().Num(), 7);
+	TestEqual(TEXT("Eight condition presets (docs/ocean-gale/, docs/waterspouts/: the Ocean gale and Waterspout day cards)"), USailSessionSubsystem::Presets().Num(), 8);
 
 	// Galveston, Hobie 16, bay sea breeze, a race in busy traffic, realistic.
 	FSailSessionConfig A = USailSessionSubsystem::MakeDefault();

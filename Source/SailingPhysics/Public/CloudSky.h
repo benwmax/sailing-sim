@@ -119,6 +119,11 @@ namespace Sailing
 		static constexpr int N = 1024;   // Graphics G1: 62.5 m texels (was 256: 250 m cells read as blocks)
 		static constexpr double SizeMeters = 64000.0;
 
+		/** docs/waterspouts/: cumulus cells painted where something needs a cloud over it (a waterspout's parent cloud), in
+		 *  map metres at the paint's time: centre, radius (m) and size share for CumulusTop (0..1). Painted over the field. */
+		struct FParentCell { double X = 0.0, Y = 0.0, Radius = 600.0, Peak = 0.9; };
+		std::vector<FParentCell> ParentCells;
+
 		/** Land fraction (0 water .. 1 land) at a map point, optional: cumulus build over the land on a summer day. */
 		std::function<double(double X, double Y)> LandFraction;
 

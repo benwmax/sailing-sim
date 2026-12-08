@@ -1550,6 +1550,8 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildConditions(bool bInGame)
 	{
 		SkyOrder.Add(ESailSky::Gale);
 		SkyOptions.Add(TEXT("Gale"));
+		SkyOrder.Add(ESailSky::Waterspouts);   // docs/waterspouts/
+		SkyOptions.Add(TEXT("Waterspouts"));
 	}
 	auto Panels = [this]() { return bViewMode ? EVisibility::Hidden : EVisibility::Visible; };
 	TSharedRef<SUniformGridPanel> Presets = SNew(SUniformGridPanel).SlotPadding(FMargin(4.f));

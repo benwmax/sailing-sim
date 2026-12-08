@@ -13,7 +13,7 @@ UENUM(BlueprintType)
 // Rain is last so the int uses of the others (SailCatalog::Expect) and old saves (string ids) keep their meaning; the
 // Conditions screen shows it after Overcast (SkyRowOrder). docs/ocean-gale/: Gale (the Ocean gale card, open sea only) is
 // after it for the same reason.
-enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain, Gale };
+enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain, Gale, Waterspouts };   // new skies go last (saves name them; ints keep meaning)
 
 UENUM(BlueprintType)
 enum class ESailMode : uint8 { Free, Drill, Race, Passage };

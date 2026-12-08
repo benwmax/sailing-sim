@@ -15,6 +15,7 @@
 #include "TrafficScenarios.h"
 #include "TrafficRigRate.h"
 #include "Wind.h"
+#include <algorithm>
 #include <random>
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -564,6 +565,43 @@ bool FTrafficRigRebuildRateTest::RunTest(const FString& Parameters)
 	int32 Shared = 0;
 	for (int32 F : A) Shared += B.Contains(F) ? 1 : 0;
 	TestTrue(FString::Printf(TEXT("Staggered: %d of %d rebuild frames shared"), Shared, A.Num()), Shared < A.Num() / 4);
+	return true;
+}
+
+// The ship channel spawn (ATrafficManager::SpawnInitial) put the ship and the tug on the same random leg now and then:
+// two hulls on one spot, two wakes on one line. StartLeg never hands out a leg twice, in the window or the fallback.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrafficStartLegsDistinctTest, "SailingSim.Traffic.StartLegsDistinct", Flags)
+bool FTrafficStartLegsDistinctTest::RunTest(const FString&)
+{
+	// A straight route north from the player, a point every 1 km: legs 0..11.
+	std::vector<std::pair<double, double>> Route;
+	for (int I = 0; I <= 12; ++I)
+		Route.push_back({ 1000.0 * I, 0.0 });
+	int Repeats = 0;
+	for (uint64_t Seed = 1; Seed <= 200; ++Seed)
+	{
+		FPortableRandom Rng(Seed);
+		std::vector<int> Used;
+		// Window 2-10 km holds legs 3..9 (7 of them): ask for 9, so the last two come from the fallback.
+		for (int N = 0; N < 9; ++N)
+			TrafficRoutes::StartLeg(Route, 0.0, 0.0, 2000.0, Rng, Used);
+		std::vector<int> Sorted = Used;
+		std::sort(Sorted.begin(), Sorted.end());
+		if (std::adjacent_find(Sorted.begin(), Sorted.end()) != Sorted.end())
+			++Repeats;
+		for (int Leg : Used)
+			if (Leg < 0 || Leg + 1 >= int(Route.size()))
+			{
+				AddError(FString::Printf(TEXT("Seed %llu: leg %d is off the route"), (unsigned long long)Seed, Leg));
+				return false;
+			}
+	}
+	TestEqual(TEXT("Seeds with a leg handed out twice"), Repeats, 0);
+	// The fallback takes the free leg whose start is nearest MinDist: with 3..9 taken, leg 2 (starts at 2 km, 0 m off).
+	FPortableRandom Rng(7);
+	std::vector<int> Used = { 3, 4, 5, 6, 7, 8, 9 };
+	const int Leg = TrafficRoutes::StartLeg(Route, 0.0, 0.0, 2000.0, Rng, Used);
+	TestEqual(TEXT("Fallback leg is the free one nearest MinDist"), Leg, 2);
 	return true;
 }
 
