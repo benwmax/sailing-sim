@@ -52,6 +52,11 @@ const TArray<FSailPreset>& USailSessionSubsystem::Presets()
 		// off the land shuts the ocean mask and the big sea never comes: docs/gulf-swell/).
 		Add(TEXT("OceanGale"), TEXT("Ocean gale"), TEXT("35 kn SSE · gusts 45 · big seas"), 160.f, 35.f, 45.f, ESailSky::Gale, 13.f, 11, 15, 64.f, false);
 		Out.Last().bOceanOnly = true;
+		// docs/waterspouts/ (Bean, Dec 4 2026: "also water spouts"): a warm, light day at sea under building cumulus, where
+		// fair-weather waterspouts form under the cloud line offshore, drift with it and die within a quarter of an hour.
+		// Open sea only (a spout needs warm water and a long fetch under the cloud); the sky is ESailSky::Waterspouts.
+		Add(TEXT("Waterspout"), TEXT("Waterspout day"), TEXT("10 kn ESE · warm · spouts offshore"), 110.f, 10.f, 14.f, ESailSky::Waterspouts, 11.5f, 8, 20, 90.f, false);
+		Out.Last().bOceanOnly = true;
 		// "Live from today": no station history is bundled, so it is today's date at the hour with a Texas climatological
 		// breeze for the month (the summary says so).
 		const FDateTime Now = FDateTime::Now();
@@ -123,13 +128,14 @@ int32 USailSessionSubsystem::WeatherPresetFor(ESailSky Sky)
 	case ESailSky::Storms: return 4;
 	case ESailSky::Rain: return 3;     // steady rain from the start (the storm's rain only comes with its front)
 	case ESailSky::Gale: return int32(ESailingWeather::Mistral);   // docs/ocean-gale/: the prologue's gale, held
+	case ESailSky::Waterspouts: return 1;   // docs/waterspouts/: the fair cumulus afternoon, with spouts under its cloud line
 	default: return 2;
 	}
 }
 
 FString USailSessionSubsystem::SkyName(ESailSky Sky)
 {
-	static const TCHAR* Names[] = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Storms"), TEXT("Fog"), TEXT("Rain"), TEXT("Gale") };
+	static const TCHAR* Names[] = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Storms"), TEXT("Fog"), TEXT("Rain"), TEXT("Gale"), TEXT("Waterspouts") };
 	return Names[FMath::Clamp(int32(Sky), 0, int32(UE_ARRAY_COUNT(Names)) - 1)];
 }
 
@@ -153,7 +159,7 @@ float USailSessionSubsystem::GustMaxKn(int32 World)
 bool USailSessionSubsystem::FitConditionsToWorld(FSailConditions& Conditions, int32 World)
 {
 	bool bChanged = false;
-	if (Conditions.Sky == ESailSky::Gale && !SailCatalog::IsOceanWorld(World))
+	if ((Conditions.Sky == ESailSky::Gale || Conditions.Sky == ESailSky::Waterspouts) && !SailCatalog::IsOceanWorld(World))
 	{
 		ApplyPreset(Conditions, Presets()[0]);
 		bChanged = true;

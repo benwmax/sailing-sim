@@ -801,6 +801,68 @@ return E * lit * haze * float3(0.92, 0.96, 1.04);""", list(lum_in.keys()), unrea
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
 
+WATERSPOUT_CODE = """
+// docs/waterspouts/ (storm plan O9): a waterspout's condensation funnel and the spray skirt at its foot, procedural tubes
+// round its bent axis (ASailingEnvironment::UpdateWaterspouts). UV0 = (turns round it, signed by its spin; height share),
+// UV1 = (opacity from FWaterspout::FunnelOpacityAt or the skirt's, seed). A funnel is a see-through tube of cloud: thin
+// face-on, dense where its wall is seen edge-on (the edges read darker and solid, the middle shows the sky through), with
+// spiral streaks wound round it turning with the spin. The skirt is a churning ring of spray, densest at the water.
+float u = UV0.x, s = UV0.y;
+float a = UV1.x, seed = UV1.y;
+float ndv = abs(dot(normalize(N), normalize(V)));
+float edge = saturate(0.3 + 0.7 * pow(1.0 - ndv, 1.5));
+float body;
+if (Skirt > 0.5)
+{
+    float churn = 0.55 + 0.45 * sin(6.2832 * (u * 7.0 - T * 0.9) + s * 5.0 + seed * 9.0) * sin(6.2832 * (u * 3.0 + T * 0.4) + seed * 4.0);
+    float rag = 0.75 + 0.25 * sin(6.2832 * (u * 13.0 + T * 1.7) + s * 11.0);
+    body = a * churn * rag * (0.55 + 0.45 * edge);
+}
+else
+{
+    // Streaks wound three times round over the height, drifting up the tube (the air spirals up); finer ones over them.
+    float spiral = 0.6 + 0.4 * sin(6.2832 * (u * 3.0 + s * 9.0 - T * 0.5) + seed * 6.2832);
+    float fine = 0.8 + 0.2 * sin(6.2832 * (u * 11.0 + s * 37.0 - T * 1.2) + seed * 17.0);
+    body = a * edge * spiral * fine;
+}
+return saturate(body * Density);
+"""
+
+
+def build_waterspout():
+    """M_Waterspout (docs/waterspouts/): the funnel and its spray skirt, lit translucent (grey cloud and white spray take the
+    scene's light, the limited lightning flash with it), two-sided, on the curved water. Skirt (scalar, 0 or 1) switches the
+    spray look; the C++ makes a dynamic instance with Skirt 1 for the skirt section."""
+    mat = new_material("M_Waterspout")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    mat.set_editor_property("two_sided", True)
+    inputs = {"UV0": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
+              "UV1": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 100, coordinate_index=1),
+              "N": node(mat, unreal.MaterialExpressionVertexNormalWS, -900, 200),
+              "V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 300),
+              "T": node(mat, unreal.MaterialExpressionTime, -900, 400),
+              "Skirt": scalar(mat, "Skirt", 0.0, -900, 500),
+              "Density": scalar(mat, "Density", 0.7, -900, 600)}
+    op = custom(mat, WATERSPOUT_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    for name, n in inputs.items():
+        connect(n, "", op, name)
+    # Cloud grey for the funnel, spray white for the skirt.
+    funnel = vector(mat, "FunnelColor", (0.62, 0.64, 0.68, 1), -700, -100)
+    spray = vector(mat, "SprayColor", (0.86, 0.88, 0.9, 1), -700, 0)
+    col = node(mat, unreal.MaterialExpressionLinearInterpolate, -450, -50)
+    connect(funnel, "", col, "A")
+    connect(spray, "", col, "B")
+    connect(inputs["Skirt"], "", col, "Alpha")
+    rough = node(mat, unreal.MaterialExpressionConstant, -500, 450, r=1.0)
+    MEL.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.connect_material_property(curvature(mat, -500, 750), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
 def build_smoke():
     """M_Smoke (Graphics G8 Ultra showcase): an exhaust puff from APowerVesselActor::UpdateExhaust. Instanced spheres,
     lit translucent (volumetric, non-directional: cheap, and smoke has no surface to shade), shade and opacity per instance
@@ -8164,6 +8226,7 @@ build(build_rain_late)
 build(build_rain_drops)
 build(build_rain_curtain)
 build(build_rain_wall)
+build(build_waterspout)
 build(build_scud)   # docs/sky-churn/
 build(build_smoke)
 build(build_emissive)
