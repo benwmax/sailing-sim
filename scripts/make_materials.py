@@ -5,7 +5,8 @@
   reaches);
   pixel shader adds per-pixel wave normals, wind ripples from the cat's-paw map (the wind field's surface
   roughness), rain ripples, whitecaps and wake foam.
-- M_Rain: translucent falling streaks for cylinders around the camera.
+- M_Rain: translucent falling streaks for cylinders around the camera (Rain v2: one instance per layer).
+- M_RainDrops: Rain v2's box of drops round the camera (High and Ultra), placed by WPO.
 - M_RainCurtain (W5b): a storm's rain curtains and rain foot seen from afar, instanced cards facing the camera.
 - M_Emissive: unlit glow (lightning).
 - M_Sail: two-sided lit cloth.
@@ -459,42 +460,216 @@ def build_water():
 
 
 # ---------------------------------------------------------------- rain
+# Rain v2 (docs/rain-v2/, RainV2.h): every new parameter's default gives back the old formula exactly (Tail 0.09, Fill
+# 0.65, Jitter 0, MinPx 0, EdgeFade 0, SheetOn 0, SunGlint.w 0), so -SailingClassicRain, which sets none of them, is the old rain.
+# Tools/rain/check_rain.py mirrors RAIN_CODE and holds that.
 RAIN_CODE = """
 float2 uv = UV * float2(Columns, 1.0);
 float col = floor(uv.x);
 float rnd = frac(sin(col * 12.9898 + 4.1) * 43758.5453);
 float rnd2 = frac(sin(col * 78.233 + 1.7) * 12543.123);
+float rnd3 = frac(sin(col * 39.346 + 7.3) * 23421.631);
+// Gust sheets (Rain v2): the rain thickens on the side a gust is on (eight compass sectors round the camera, sampled
+// from the wind field by ASailingEnvironment::UpdateRain, RainV2.h SectorFactors) and in bands travelling downwind.
+float sheet = 1.0;
+if (SheetOn > 0.5)
+{
+    float2 d = WP.xy - Cam.xy;
+    float s = atan2(d.y, d.x) * (4.0 / 3.14159265);   // compass bearing (+X north, +Y east) in 45 deg sectors
+    s = s < 0.0 ? s + 8.0 : s;
+    float k0 = floor(s);
+    float a = s - k0;
+    float f[8] = { SheetA.x, SheetA.y, SheetA.z, SheetA.w, SheetB.x, SheetB.y, SheetB.z, SheetB.w };
+    int i0 = ((int)k0) % 8;
+    sheet = lerp(f[i0], f[(i0 + 1) % 8], a);
+    float along = dot(WP.xy / 100.0, SheetWind.xy) - SheetWind.z;   // m along the wind; .z the sim clock's travel (RainV2.h SheetPhase)
+    float band = sin(along * 6.2831853 / 55.0) * sin(along * 6.2831853 / 148.5 + 1.3);   // RainV2.h SheetLengthM, x2.7
+    sheet *= 1.0 + SheetWind.w * band;
+}
+float fill = saturate(Fill * sheet);
 float y = frac(uv.y * Stretch + T * Speed * (0.75 + 0.5 * rnd) + rnd2);
-float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.09, y));
+float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, Tail, y));
+streak *= lerp(1.0, smoothstep(0.0, 0.12, UV.y) * (1.0 - smoothstep(0.88, 1.0, UV.y)), EdgeFade);   // no rim against the sky when leaned
+// No smear (Rain v2): a streak at least MinPx pixels across (its ink kept), so far streaks don't flicker under TAA.
+float hw = 0.08;
+float ink = 1.0;
+if (MinPx > 0.0)
+{
+    float px = max(abs(ddx(uv.x)), abs(ddy(uv.x)));   // columns per pixel
+    px = px > 2.0 ? 0.0 : px;   // the cylinder's UV seam (a jump of every column at once): not a real footprint
+    hw = clamp(0.5 * MinPx * px, 0.08, 0.5);
+    ink = 0.08 / hw;
+}
+float cx = 0.5 + Jitter * (rnd3 - 0.5) * (1.0 - 2.0 * hw);
 float x = frac(uv.x);
-float thin = smoothstep(0.42, 0.5, x) * (1.0 - smoothstep(0.5, 0.58, x));
-return streak * thin * step(0.35, rnd);
+float thin = smoothstep(cx - hw, cx, x) * (1.0 - smoothstep(cx, cx + hw, x));
+return streak * thin * ink * step(1.0 - fill, rnd) * (0.5 + 0.5 * sheet);
+"""
+
+# Rain v2: rain between you and a low, clear sun goes silver (forward scatter, RainV2.h SunGlint: power 8, warm tint);
+# SunGlint.xyz is toward the sun (map frame), .w the strength (0: none, the old rain).
+RAIN_GLINT_CODE = """
+float3 v = normalize(WP - Cam);
+float g = SunGlint.w * pow(saturate(dot(v, SunGlint.xyz)), 8.0);
+return RainColor.rgb + float3(1.0, 0.95, 0.86) * g;
+"""
+
+# Rain v2 light (docs/rain-v2/, RainV2.h StreakLift/StreakVeil): a drop is a small wide-angle lens that shows the bright sky,
+# so a streak adds light. The translucent blend multiplies the emissive by the opacity again, so the old wiring (emissive =
+# colour x streak, opacity = streak) added colour x streak^2 and took streak x background away: with the streak at most 0.35
+# and the colour near the haze's grey every streak was a slightly darker line. With AddLight 1 the emissive is divided by
+# the opacity's own share, so the streak adds RainColor x Lift x streak and dims what is behind it only by Veil x streak.
+# AddLight 0 (the default, -SailingClassicRain) is the old wiring exactly.
+RAIN_EMIT_CODE = """
+return Lit * lerp(Op, Lift / max(Veil, 0.001), AddLight);
+"""
+
+RAIN_OPACITY_CODE = """
+return Op * lerp(1.0, Veil, AddLight);
 """
 
 
-def build_rain():
-    mat = new_material("M_Rain")
+def rain_light(mat, lit, op, x, y):
+    """Rain v2: the emissive and opacity of a rain streak from its colour (lit) and coverage (op): RAIN_EMIT_CODE."""
+    add = scalar(mat, "AddLight", 0.0, x - 250, y + 200)
+    lift = scalar(mat, "Lift", 1.0, x - 250, y + 270)
+    veil = scalar(mat, "Veil", 1.0, x - 250, y + 340)
+    em = custom(mat, RAIN_EMIT_CODE, ["Lit", "Op", "AddLight", "Lift", "Veil"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x, y)
+    for a, b in ((lit, "Lit"), (op, "Op"), (add, "AddLight"), (lift, "Lift"), (veil, "Veil")):
+        connect(a, "", em, b)
+    alpha = custom(mat, RAIN_OPACITY_CODE, ["Op", "AddLight", "Veil"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, x, y + 150)
+    for a, b in ((op, "Op"), (add, "AddLight"), (veil, "Veil")):
+        connect(a, "", alpha, b)
+    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
+
+
+def late_translucency(mat):
+    """M_RainLate: drawn after motion blur and the temporal AA's history, so a thin streak moving its own length a frame
+    is not averaged into a faint veil (-SailingRainLate, a test variant)."""
+    try:
+        mat.set_editor_property("translucency_pass", unreal.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR)
+    except Exception as e:   # the property's Python name differs: the variant is the plain material, say so
+        unreal.log_warning("M_RainLate: could not set the after-motion-blur pass (%s)" % e)
+
+
+def build_rain(name="M_Rain", late=False):
+    mat = new_material(name)
+    if late:
+        late_translucency(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
     uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -800, 0)
     t = node(mat, unreal.MaterialExpressionTime, -800, 100)
-    cols = scalar(mat, "Columns", 180.0, -800, 200)
-    stretch = scalar(mat, "Stretch", 3.0, -800, 300)
-    speed = scalar(mat, "Speed", 2.2, -800, 400)
-    c = custom(mat, RAIN_CODE, ["UV", "T", "Columns", "Stretch", "Speed"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
-    for a, b in ((uv, "UV"), (t, "T"), (cols, "Columns"), (stretch, "Stretch"), (speed, "Speed")):
-        connect(a, "", c, b)
+    wp = node(mat, unreal.MaterialExpressionWorldPosition, -800, 1000)
+    cam = node(mat, unreal.MaterialExpressionCameraPositionWS, -800, 1100)
+    inputs = {"UV": uv, "T": t,
+              "Columns": scalar(mat, "Columns", 180.0, -800, 200),
+              "Stretch": scalar(mat, "Stretch", 3.0, -800, 300),
+              "Speed": scalar(mat, "Speed", 2.2, -800, 400),
+              "Tail": scalar(mat, "Tail", 0.09, -800, 500),
+              "Fill": scalar(mat, "Fill", 0.65, -800, 600),
+              "Jitter": scalar(mat, "Jitter", 0.0, -800, 700),
+              "MinPx": scalar(mat, "MinPx", 0.0, -800, 800),
+              "EdgeFade": scalar(mat, "EdgeFade", 0.0, -800, 850),
+              "SheetOn": scalar(mat, "SheetOn", 0.0, -800, 900),
+              "WP": wp, "Cam": cam,
+              "SheetA": vector(mat, "SheetA", (1, 1, 1, 1), -800, 1200),
+              "SheetB": vector(mat, "SheetB", (1, 1, 1, 1), -800, 1300),
+              "SheetWind": vector(mat, "SheetWind", (1, 0, 0, 0), -800, 1400)}
+    c = custom(mat, RAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
+    # Vector parameters go into Custom nodes by their RGBA output: "" is RGB, and the code reads .w of SheetA, SheetB and
+    # SheetWind (wired by "", the shader didn't compile and M_Rain drew nothing at all, v2 or classic: Dec 6 eye check).
+    for name, n in inputs.items():
+        connect(n, "RGBA" if name in ("SheetA", "SheetB", "SheetWind") else "", c, name)
     amount = scalar(mat, "Rain", 0.0, -500, 300)
     op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
     connect(c, "", op, "A")
     connect(amount, "", op, "B")
     tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
-    em = node(mat, unreal.MaterialExpressionMultiply, -250, 350)
-    connect(tint, "", em, "A")
-    connect(op, "", em, "B")
-    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    glint = vector(mat, "SunGlint", (0, 0, 1, 0), -500, 500)
+    lit = custom(mat, RAIN_GLINT_CODE, ["RainColor", "SunGlint", "WP", "Cam"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -350, 450)
+    for a, b in ((tint, "RainColor"), (glint, "SunGlint"), (wp, "WP"), (cam, "Cam")):
+        connect(a, "RGBA" if b in ("RainColor", "SunGlint") else "", lit, b)
+    rain_light(mat, lit, op, -100, 350)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+def build_rain_late():
+    """M_RainLate: M_Rain drawn after motion blur (-SailingRainLate, Rain v2's TAA test)."""
+    build_rain("M_RainLate", late=True)
+
+
+# Rain v2 drop box (docs/rain-v2/, RainV2.h DropRelative; High and Ultra): one instanced quad per drop, placed here from
+# its three seeds (per-instance custom data 0-2, set once) and DropShift (xyz: the fall and drift so far on the sim clock,
+# wrapped by the CPU; w: the box, cm), the copy nearest the camera, stretched along DropDir (its motion), never under
+# RainV2.h DropMinAngle wide. Tools/rain/check_rain.py mirrors both texts.
+RAIN_DROPS_WPO = """
+float box = DropShift.w;
+float3 rel = (frac((Seed * box + DropShift.xyz - Cam) / box + 0.5) - 0.5) * box;
+float d = max(length(rel), 1.0);
+float3 along = DropDir.xyz;
+float3 across = cross(along, rel / d);
+across = across / max(length(across), 1e-4);
+float width = max(0.3, d * 0.0021);
+float2 q = UV - 0.5;
+return Cam + rel + across * (q.x * width) + along * (q.y * 18.0) - WP;
+"""
+
+RAIN_DROPS_CODE = """
+float box = DropShift.w;
+float3 rel = WP - Cam;
+float d = max(length(rel), 1.0);
+float ink = 0.3 / max(0.3, d * 0.0021);
+float tent = saturate(1.0 - abs(UV.x - 0.5) * 2.0);
+float head = lerp(0.3, 1.0, UV.y);
+float3 a = abs(rel) / (0.5 * box);
+float inside = 1.0 - smoothstep(0.7, 1.0, max(a.x, max(a.y, a.z)));
+float nearFade = smoothstep(30.0, 80.0, d);
+return tent * head * ink * inside * nearFade;
+"""
+
+
+def build_rain_drops():
+    """M_RainDrops (Rain v2 drop box, High and Ultra): unlit see-through drops placed by WPO from seeds and the sim clock."""
+    mat = new_material("M_RainDrops")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0)
+    shift = vector(mat, "DropShift", (0, 0, 0, 1200), -900, 300)
+    seed = node(mat, unreal.MaterialExpressionAppendVector, -700, 500)
+    sx = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 450, data_index=0)
+    sy = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 520, data_index=1)
+    sz = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 590, data_index=2)
+    sxy = node(mat, unreal.MaterialExpressionAppendVector, -900, 480)
+    connect(sx, "", sxy, "A")
+    connect(sy, "", sxy, "B")
+    connect(sxy, "", seed, "A")
+    connect(sz, "", seed, "B")
+    wpo_inputs = {"UV": uv, "Seed": seed, "DropShift": shift,
+                  "DropDir": vector(mat, "DropDir", (0, 0, -1, 0), -900, 650),
+                  "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 750),
+                  "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 850)}
+    wpo = custom(mat, RAIN_DROPS_WPO, list(wpo_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 600)
+    for name, n in wpo_inputs.items():
+        connect(n, "RGBA" if name in ("DropShift", "DropDir") else "", wpo, name)
+    px_inputs = {"UV": uv, "DropShift": shift,
+                 "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 950),
+                 "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 1050)}
+    c = custom(mat, RAIN_DROPS_CODE, list(px_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
+    for name, n in px_inputs.items():
+        connect(n, "RGBA" if name == "DropShift" else "", c, name)
+    amount = scalar(mat, "Rain", 0.0, -500, 300)
+    op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
+    connect(c, "", op, "A")
+    connect(amount, "", op, "B")
+    tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
+    rain_light(mat, tint, op, -100, 350)
+    MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
@@ -3762,8 +3937,76 @@ return float3(d.x * 100.0, d.y * 100.0, (h + ho + swRise - hin) * 100.0);
 # T_FoamLace's channel means (Tools/water/make_foam_texture.py prints them; each matches the sine pattern it replaced).
 FOAM_MEAN = "float3(0.2498, 0.1249, 0.2500)"
 
+# ---------------------------------------------------------------- foam memory (docs/foam-memory/; storm O2, O4)
+# The foam the breakers leave, remembered 20-40 s over 256-512 m round the camera (Sailing::FFoamMemory, AWaterSurface::
+# UpdateFoamMemory): FoamMemory R the share of each 1 m cell under old foam, G how freshly the water broke, B reserved for
+# the far wake map (vessel water V2), A spare; FoamMemoryRect x0, y0, size (m), w 1 when on (-SailingNoFoamMemory: 0).
+# FoamMemoryP x 1 = the bubble glow (-SailingNoBubbleGlow: 0), y 1 = O2's streak cover on the gale rows
+# (-SailingClassicGaleStreaks: 0). Read with FoamGrid's sampler (both clamp, bilinear): no new sampler slot.
+# O2's streak cover by the air's mean wind (knots): FFoamMemory::StreakCover (keep them in step;
+# SailingSim.Visual.StreakCover holds the C++).
+STREAK_COVER = "(smoothstep(26.0, 32.0, k_) / (1.0 + exp(-((k_) - 52.0) / 8.0)))"
+FOAM_MEMORY_READ = """// ---- Foam memory: read (docs/foam-memory/) ----
+float memF = 0.0, memFresh = 0.0, memIn = 0.0;
+float2 mgr = (p.xy - FoamMemoryRect.xy) / max(FoamMemoryRect.z, 1.0);
+[branch] if (FoamMemoryRect.w > 0.0 && all(mgr > 0.0) && all(mgr < 1.0))
+{
+    // Cross-faded to the gale rows (below) over the layer's outer 15%, so its square edge never shows.
+    memIn = saturate(min(min(mgr.x, 1.0 - mgr.x), min(mgr.y, 1.0 - mgr.y)) / 0.075);
+    float4 mm = FoamMemory.SampleLevel(FoamGridSampler, float2(mgr.y, mgr.x), 0);
+    memF = mm.r * memIn;
+    memFresh = mm.g * memIn;
+}
+// ---- end foam memory: read ----
+"""
+# O2 on the gale rows (inside the gale block): from 32 kn the rows fill in by the streak cover (the rows' 0.40 at 32 kn,
+# where the old curve and the new one meet), all of them drawn from about 41 kn; under 32 kn they are as before.
+GALE_O2_DENS = """float galeKn = WindP.z / 0.5144;   // O2: not held at 40 kn
+    float galeSC = """ + STREAK_COVER.replace("k_", "galeKn") + """;
+    galeDens = (FoamMemoryP.y > 0.5 && galeKn > 32.0) ? min(0.402 * galeSC / 0.0758, 1.0) : galeDens;
+"""
+# ... and past the rows' fill the sea whitens: a mottled floor rising with the streak cover (none under about 39 kn, half
+# the sea at 55, all of it at 80). Inside the memory layer the rows give way to it (it draws the streaks there).
+GALE_O2_WHITEN = """galeS = max(galeS, FoamMemoryP.y * saturate((galeSC - 0.2) / 0.75) * lerp(0.6, 1.0, smoothstep(0.1, 0.6, cells)) * lerp(0.7, 1.0, foamStreak));
+    galeS *= 1.0 - memIn;
+"""
+FOAM_MEMORY_DRAW = """// ---- Foam memory: draw (docs/foam-memory/; storm O2, O4) ----
+// The layer's foam is the share of its 1 m cell under old foam, gathered by the wind into lines along it: drawn as the foam
+// texture's strings (the streak channel) cut at the quantile that keeps that share, ragged by the lace, so a cell 30%
+// covered shows three tenths of its area as veins along the wind and a full one is white. Where the pattern has faded
+// (patFade) the share is drawn as plain cover; near the camera (20-80 m) the strings fade halfway to it (docs/water-facets:
+// large straight strings there read as bands). Aged foam's tone, fresher toward the caps' white. Not in the caps' mask:
+// the cover tests and -SailingDebugFoam see only the caps, as with the gale rows. Under 0.03 the pattern isn't taken
+// (docs/storm-water/foam-cost/): the faint trails of a breeze are drawn as plain cover.
+[branch] if (memF > FOAM_SEEN)
+{
+    float memNear = 0.5 * (1.0 - smoothstep(20.0, 80.0, dist));
+    float memQ = 1.0 - memF;
+    float memVein = smoothstep(memQ - 0.12, memQ + 0.12, foamStreak) * lerp(0.75, 1.0, smoothstep(0.1, 0.6, lace));
+    float memPat = memF > 0.03 ? lerp(memVein, memF, max(patFade, memNear)) : memF;
+    float memDrawn = 0.8 * memPat;
+    FoamTone = lerp(FoamTone, lerp(0.55, 0.85, saturate(memFresh * 1.5)), saturate((memDrawn - Foam) / max(memDrawn, 1e-3)));
+    Foam = max(Foam, memDrawn);
+}
+// O4: the bubble glow's mask (BUBBLE_GLOW): the layer's freshness, and the near foam grid's recent caps; part of the layer
+// (none with -SailingNoFoamMemory, so its stills isolate it).
+Bubble = FoamMemoryP.x * step(0.5, FoamMemoryRect.w) * smoothstep(0.1, 0.8, max(memFresh, 0.8 * persist));
+// ---- end foam memory: draw ----
+"""
+# O4 (docs/foam-memory/): the water's albedo where it has just broken: the bubbles scatter the light back after a short
+# path, so the body's own colour shows paler, filtered by about 0.9 m of its extinction (the sea's teal turns pale
+# turquoise, the lake's silt a paler khaki), never darker than 1.6 times the body. FFoamMemory::BubbleAlbedo and
+# BubbleMix mirror it (SailingSim.Visual.FoamMemory.BubbleColour). Its own node on the albedo, before the ruffle darkening
+# and the surface's transmission, so the sun glow (which reads the albedo) is untouched.
+BUBBLE_GLOW_CODE = """
+float3 bub = min(max(1.6 * Albedo.rgb, 0.85 * exp(-0.9 * Ext.rgb)), 0.9);
+return lerp(Albedo.rgb, bub, 0.75 * saturate(Bubble));
+"""
+
+
 V4_SHADE = HASH12_HLSL + """
 FoamTone = 1.0;
+Bubble = 0.0;   // docs/foam-memory/ (O4): how freshly the water broke here, for BUBBLE_GLOW
 float3 p = P * 0.01;
 float3 cam = Cam * 0.01;
 float dist = distance(p.xy, cam.xy);
@@ -4163,14 +4406,14 @@ float persist = 0.0;
 float2 fg = (p.xy - FoamGridRect.xy) / max(FoamGridRect.z, 1.0);
 [branch] if (FoamGridRect.w > 0.0 && all(fg > 0.0) && all(fg < 1.0))
     persist = FoamGrid.SampleLevel(FoamGridSampler, float2(fg.y, fg.x), 0).r * saturate(min(min(fg.x, 1.0 - fg.x), min(fg.y, 1.0 - fg.y)) * 12.0);
-// docs/storm-water/foam-cost/: the pattern where foam is drawn (a gale sea's streaks are everywhere: galeW, below). Drawn
+""" + FOAM_MEMORY_READ + """// docs/storm-water/foam-cost/: the pattern where foam is drawn (a gale sea's streaks are everywhere: galeW, below). Drawn
 // means visibly: 1/255 of opacity or more (the residue's ramp, the table's exponential cover and the trail's decay never
 // quite reach zero, so "above zero" took the pattern almost everywhere); under that the pattern changes no shown value.
 #define FOAM_SEEN 0.004
 // (The trail is drawn as 0.85 trail^1.2 at 0.45 of its pattern at least, so it reaches 1/255 from a trail of 0.022, and
 // trail <= persist: 0.004 there had kept the taps on wherever the foam grid had held foam at all.)
 [branch] if (patFade < 1.0 && (crest > FOAM_SEEN || 0.25 * residue > FOAM_SEEN || wakeBreak > FOAM_SEEN || persist > 0.022
-    || meanKn > 24.0)) FOAM_PAT();
+    || meanKn > 24.0 || memF > 0.03)) FOAM_PAT();
 float laceE = lerp(lace, 0.09, patFade);   // far: the near caps' mean whiteness (0.92), below
 float patternE = lerp(smoothstep(0.55, 0.95, foamStreak), 0.06, patFade);
 crest *= saturate(0.8 + 1.3 * laceE);
@@ -4511,6 +4754,7 @@ float galeFx = fwidth(across);
 [branch] if (galeW > 0.0)
 {
     float galeDens = lerp(0.35, 0.85, smoothstep(30.0, 40.0, meanKn));
+    """ + GALE_O2_DENS + """
     float galeAlong = along - 0.03 * slowMs * T;
     float galeS = 0.0;
     #define GALE_ROW(S_, L_, k_, out_) {         float x_ = across / (S_) + 1.6 * (SLK_VN(float2(galeAlong / ((L_) * 1.5), across / ((S_) * 5.0)) + 4.1 * (k_)) - 0.5)             + 0.5 * (SLK_VN(float2(galeAlong / ((L_) * 0.4), across / (S_) * 0.7) + 2.3 * (k_) + 8.0) - 0.5);         float id_ = floor(x_); float h_ = SLK_H(float2(id_, 7.1 * (k_) + 1.3));         float c_ = 0.5 + 0.3 * (frac(h_ * 31.7) - 0.5);         float w_ = lerp(0.08, 0.22, frac(h_ * 13.7)) * lerp(0.35, 1.25, SLK_VN(float2(galeAlong / 7.0 + id_ * 5.1, id_ + 3.0 * (k_))));         float aa_ = max(galeFx / (S_), 1e-4);         float prof_ = saturate(1.0 - abs(frac(x_) - c_) / (0.5 * w_ + aa_));         float ln_ = lerp(prof_ * prof_ * (3.0 - 2.0 * prof_), 0.5 * w_, saturate(aa_ / w_ - 0.5));         float seg_ = smoothstep(0.42, 0.72, SLK_VN(float2(galeAlong / (L_) + id_ * 3.7, id_ * 1.3 + 9.0 * (k_))));         out_ = ln_ * seg_ * step(h_, galeDens); }
@@ -4520,11 +4764,11 @@ float galeFx = fwidth(across);
     // Ragged and stringy, not ruled: broken up by the foam texture's streaks (drawn along the wind) and mottled by its
     // marbling.
     galeS = max(g1, 0.7 * g2) * galeW * lerp(0.25, 1.0, smoothstep(0.03, 0.35, foamStreak)) * lerp(0.55, 1.0, smoothstep(0.1, 0.6, cells));
-    float galeDrawn = 0.7 * galeS;
+    """ + GALE_O2_WHITEN + """    float galeDrawn = 0.7 * galeS;
     FoamTone = lerp(FoamTone, 0.6, saturate((galeDrawn - Foam) / max(galeDrawn, 1e-3)));
     Foam = max(Foam, galeDrawn);
 }
-// Storm look 1: fresh foam stands a centimetre or two proud of the water, a heap of bubbles (aged lace lies flat in its
+""" + FOAM_MEMORY_DRAW + """// Storm look 1: fresh foam stands a centimetre or two proud of the water, a heap of bubbles (aged lace lies flat in its
 // films), so the light catches it: a height from the drawn foam, its freshness (FoamTone) and its marbling, its slope
 // from the screen derivatives solved for the surface through the pixel's footprint (fdx, fdy: the 2x2 inverse), faded
 // with the pattern and capped at a slope of 0.4. The foam and the water share one normal (single layer water). Taken here,
@@ -4666,6 +4910,22 @@ return glow;
 """
 
 
+def foam_memory_inputs(mat, shade, tex):
+    """docs/foam-memory/: the foam memory layer's texture (FoamMemory), its rect and switches (FoamMemoryP) into the shade."""
+    connect(tex("FoamMemory", 3250), "", shade, "FoamMemory")
+    connect(vector(mat, "FoamMemoryRect", (0, 0, 256, 0), -2200, 1500), "RGBA", shade, "FoamMemoryRect")
+    connect(vector(mat, "FoamMemoryP", (1, 1, 0, 0), -2200, 1600), "RGBA", shade, "FoamMemoryP")
+
+
+def bubble_glow(mat, albedo, extinction, shade):
+    """docs/foam-memory/ (O4): the body's albedo, paler and turquoise where the water has just broken (BUBBLE_GLOW_CODE)."""
+    glow = custom(mat, BUBBLE_GLOW_CODE, ["Albedo", "Ext", "Bubble"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 800)
+    connect(albedo, "", glow, "Albedo")
+    connect(extinction, "", glow, "Ext")
+    connect(shade, "Bubble", glow, "Bubble")
+    return glow
+
+
 def build_water_v4():
     """M_WaterV4 (Visual V4, Medium and High): the physics' long waves drawn exactly with Gerstner choppiness, the short
     waves from the FFT of the same spectrum, whitecaps from folding crests, the boats' own waves (iWave), rain rings,
@@ -4753,9 +5013,10 @@ def build_water_v4():
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
                    .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
-                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps"],
+                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps",
+                                                  "FoamMemory", "FoamMemoryRect", "FoamMemoryP"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 400,
-                   extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1)])
+                   extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1), ("Bubble", F1)])
     for n in ("HullClipA", "HullClipB", "HullClipC", "HullClipD"):
         connect(hull_nodes[n], "RGBA", shade, n)
     connect(hull_map, "", shade, "HullClipMap")
@@ -4812,6 +5073,7 @@ def build_water_v4():
     connect(node(mat, unreal.MaterialExpressionTextureObjectParameter, -2000, 1600, parameter_name="FoamTex", texture=foam_texture(),
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR), "", shade, "FoamTex")
     connect(vector(mat, "FoamGridRect", (0, 0, 64, 0), -2000, 1500), "RGBA", shade, "FoamGridRect")
+    foam_memory_inputs(mat, shade, tex)   # docs/foam-memory/
     connect(vector(mat, "CapTable", (0.5, 0.05, 0, 0), -2000, 1200), "RGBA", shade, "CapT")
     connect(vector(mat, "CapCalib", (0, 0, 0, 0), -2000, 1300), "RGBA", shade, "CapCal")
     connect(vector(mat, "CapCalibFar", (0, 0, 0, 0), -2000, 1400), "RGBA", shade, "CapCalFar")
@@ -4874,7 +5136,7 @@ def build_water_v4():
     connect(one, "", dark_scale, "A")
     connect(dark_k, "", dark_scale, "B")
     albedo_dark0 = node(mat, unreal.MaterialExpressionMultiply, 0, 900)
-    connect(albedo, "", albedo_dark0, "A")
+    connect(bubble_glow(mat, albedo, extinction, shade), "", albedo_dark0, "A")   # docs/foam-memory/ (O4)
     connect(dark_scale, "", albedo_dark0, "B")
     # docs/lake-body/: the body's light leaves through the surface's transmission (BodyT).
     # BodyTransmission 0 (AWaterSurface: -SailingNoBodyTransmission) draws the body as before, for comparing.
@@ -7762,6 +8024,8 @@ build(build_house_kit_materials)
 build(build_terrain)
 build(build_far_weed)
 build(build_rain)
+build(build_rain_late)
+build(build_rain_drops)
 build(build_rain_curtain)
 build(build_rain_wall)
 build(build_scud)   # docs/sky-churn/

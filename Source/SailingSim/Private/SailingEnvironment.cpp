@@ -1,5 +1,6 @@
 #include "SailingEnvironment.h"
 #include "LightningComfort.h"
+#include "RainV2.h"
 #include "StormSky.h"
 #include "GroundDress.h"
 #include "SoundCaptions.h"
@@ -212,8 +213,18 @@ ASailingEnvironment::ASailingEnvironment()
 		C->SetVisibility(false);
 		return C;
 	};
-	RainNear = MakeRain(TEXT("RainNear"), 4.f, 16.f);
-	RainFar = MakeRain(TEXT("RainFar"), 14.f, 40.f);
+	// Rain v2 (RainV2.h): four layers made here, sized and switched on per tier in BeginPlay. The first two keep the old
+	// components' names.
+	{
+		const TCHAR* Names[SailingRain::MaxLayers] = { TEXT("RainNear"), TEXT("RainFar"), TEXT("RainMid"), TEXT("RainMist") };
+		for (int32 I = 0; I < SailingRain::MaxLayers; ++I)
+		{
+			const SailingRain::FLayer L = SailingRain::LayerAt(I);
+			RainLayers.Add(MakeRain(Names[I], L.RadiusM, L.HeightM));
+			// All four are centred on the camera, so their distance sort would flicker: the far ones draw first.
+			RainLayers.Last()->TranslucencySortPriority = SailingRain::MaxLayers - I;
+		}
+	}
 
 	// W5b: the storm's rain curtains and their foot, seen from afar (UpdateRainCurtains places and turns them).
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
@@ -231,6 +242,24 @@ ASailingEnvironment::ASailingEnvironment()
 	RainCurtains->SetUsingAbsoluteLocation(true);
 	RainCurtains->SetUsingAbsoluteRotation(true);
 	RainCurtains->SetUsingAbsoluteScale(true);
+	// Rain v2's drop box (RainV2.h): instances are made in BeginPlay for the tier; M_RainDrops places every drop itself.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> DropsMat(TEXT("/Game/Materials/M_RainDrops.M_RainDrops"));
+	RainDrops = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("RainDrops"));
+	RainDrops->SetupAttachment(RootComponent);
+	RainDrops->SetStaticMesh(Plane.Object);
+	if (DropsMat.Object) RainDrops->SetMaterial(0, DropsMat.Object);
+	RainDrops->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RainDrops->SetCastShadow(false);
+	RainDrops->NumCustomDataFloats = 3;
+	RainDrops->bVisibleInRayTracing = false;
+	RainDrops->SetAffectDistanceFieldLighting(false);
+	RainDrops->bAffectDynamicIndirectLighting = false;
+	RainDrops->SetCanEverAffectNavigation(false);
+	RainDrops->SetUsingAbsoluteRotation(true);
+	RainDrops->SetUsingAbsoluteScale(true);
+	RainDrops->BoundsScale = 20.f;   // every instance sits at the component; the material moves it up to 6 m away
+	RainDrops->TranslucencySortPriority = SailingRain::MaxLayers + 1;   // nearest of the rain: drawn after the layers
+	RainDrops->SetVisibility(false);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WallMat(TEXT("/Game/Materials/M_RainWall.M_RainWall"));
 	RainWall = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("RainWall"));
 	RainWall->SetupAttachment(RootComponent);
@@ -560,8 +589,117 @@ void ASailingEnvironment::BeginPlay()
 		LensMaterial = UMaterialInstanceDynamic::Create(LensWaterMaterial, this);
 		PostProcess->Settings.WeightedBlendables.Array.Add(FWeightedBlendable(1.f, LensMaterial));
 	}
-	RainMaterial = RainNear->CreateAndSetMaterialInstanceDynamic(0);
-	RainFar->SetMaterial(0, RainMaterial);
+	// Rain v2: each layer its own instance of M_Rain with its streaks (RainV2.h LayerAt). -SailingClassicRain keeps the old
+	// two cylinders at their old sizes and leaves every new parameter at its default, which is the old formula.
+	bClassicRain = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicRain"));
+	RainLayersOverride = 0;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLayers="), RainLayersOverride);
+	RainDebugGain = 1.f;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainGain="), RainDebugGain);
+	RainDebugGain = FMath::Clamp(RainDebugGain, 0.f, 20.f);
+	// Rain v2 light: streaks add light (RainV2.h StreakLift). For the eye check: -SailingRainLift=<f>, -SailingRainVeil=<f>,
+	// -SailingRainOldBlend (v2's layers with the old darkening wiring), -SailingRainLate (M_RainLate, drawn after motion blur
+	// so the temporal AA can't average thin moving streaks away).
+	RainAddLight = FParse::Param(SailingArgs::Dev(), TEXT("SailingRainOldBlend")) ? 0.f : 1.f;
+	bRainBoldNear = FParse::Param(SailingArgs::Dev(), TEXT("SailingRainBoldNear"));
+	RainLift = SailingRain::StreakLift;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLift="), RainLift);
+	RainLift = FMath::Clamp(RainLift, 0.f, 50.f);
+	RainVeil = SailingRain::StreakVeil;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainVeil="), RainVeil);
+	RainVeil = FMath::Clamp(RainVeil, 0.01f, 1.f);
+	if (!bClassicRain && FParse::Param(SailingArgs::Dev(), TEXT("SailingRainLate")))
+	{
+		if (UMaterialInterface* Late = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RainLate.M_RainLate"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			for (UStaticMeshComponent* C : RainLayers)
+				if (C) C->SetMaterial(0, Late);
+		}
+		else
+		{
+			SAIL_LOG(Warning, TEXT("Rain: -SailingRainLate but no M_RainLate (run make_materials.py build_rain_late)"));
+		}
+	}
+	RainMids.Reset();
+	for (int32 I = 0; I < RainLayers.Num(); ++I)
+	{
+		UStaticMeshComponent* C = RainLayers[I];
+		UMaterialInstanceDynamic* Mid = C ? C->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
+		RainMids.Add(Mid);
+		if (!C) continue;
+		// v2 draws each layer tall enough for a gale's lean (RainV2.h DrawnLayer), the same streaks in metres.
+		const SailingRain::FLayer L = bClassicRain ? SailingRain::ClassicLayer(I) : SailingRain::DrawnLayer(SailingRain::LayerAt(I, bRainBoldNear));
+		C->SetRelativeScale3D(FVector(L.RadiusM * 2.f, L.RadiusM * 2.f, L.HeightM));
+		// -SailingDebugRainOpaque: the engine's plain grey on the layers, culling reversed so the camera inside sees the
+		// walls: a grey wall round the camera means the mesh draws and M_Rain gives nothing; no wall, the layer isn't drawn.
+		if (!bClassicRain && FParse::Param(SailingArgs::Dev(), TEXT("SailingDebugRainOpaque")))
+		{
+			if (UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				C->SetMaterial(0, Plain);
+				C->bReverseCulling = true;
+				C->MarkRenderStateDirty();
+			}
+			continue;
+		}
+		if (!Mid || bClassicRain) continue;
+		Mid->SetScalarParameterValue(TEXT("Columns"), L.Columns);
+		Mid->SetScalarParameterValue(TEXT("Stretch"), L.Stretch);
+		Mid->SetScalarParameterValue(TEXT("Speed"), L.Speed());
+		Mid->SetScalarParameterValue(TEXT("Tail"), L.Tail());
+		Mid->SetScalarParameterValue(TEXT("Fill"), L.Fill);
+		Mid->SetScalarParameterValue(TEXT("Jitter"), L.Jitter);
+		Mid->SetScalarParameterValue(TEXT("MinPx"), SailingRain::MinStreakPx);
+		Mid->SetScalarParameterValue(TEXT("SheetOn"), 1.f);
+		Mid->SetScalarParameterValue(TEXT("AddLight"), RainAddLight);
+		Mid->SetScalarParameterValue(TEXT("Lift"), RainLift);
+		Mid->SetScalarParameterValue(TEXT("Veil"), RainVeil);
+		// -SailingDebugRainFat: few, wide, full-height bands on every layer, impossible to miss if the layers draw at all.
+		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingDebugRainFat")))
+		{
+			Mid->SetScalarParameterValue(TEXT("Columns"), 24.f);
+			Mid->SetScalarParameterValue(TEXT("Fill"), 1.f);
+			Mid->SetScalarParameterValue(TEXT("Tail"), 0.5f);
+			Mid->SetScalarParameterValue(TEXT("Jitter"), 0.f);
+			Mid->SetScalarParameterValue(TEXT("MinPx"), 0.f);
+		}
+	}
+	// The drop box: its seeds are set once (a fixed stream, so every run has the same drops); the material does the rest.
+	{
+		static SailingArgs::FCachedFlag NoDropsArg(TEXT("SailingNoRainDrops"));
+		// -SailingRainDrops=<n>: another count, for measuring (High's 2,000 come back with -SailingRainDrops=2000).
+		int32 DropsOverride = -1;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingRainDrops="), DropsOverride);
+		const int32 Drops = (bClassicRain || NoDropsArg.Get())
+			? 0 : SailingRain::DropCountFor(int32(USailingSettings::Get()->Quality), DropsOverride);
+		RainDropsMid = nullptr;
+		if (RainDrops)
+		{
+			RainDrops->ClearInstances();
+			if (Drops > 0)
+			{
+				RainDropsMid = RainDrops->CreateAndSetMaterialInstanceDynamic(0);
+				if (RainDropsMid)
+				{
+					RainDropsMid->SetScalarParameterValue(TEXT("AddLight"), RainAddLight);
+					RainDropsMid->SetScalarParameterValue(TEXT("Lift"), RainLift);
+					RainDropsMid->SetScalarParameterValue(TEXT("Veil"), RainVeil);
+				}
+				FRandomStream Seeds(0x7A1D);
+				TArray<FTransform> Xf;
+				Xf.Init(FTransform::Identity, Drops);
+				RainDrops->AddInstances(Xf, false);
+				for (int32 I = 0; I < Drops; ++I)
+				{
+					RainDrops->SetCustomDataValue(I, 0, Seeds.FRand(), false);
+					RainDrops->SetCustomDataValue(I, 1, Seeds.FRand(), false);
+					RainDrops->SetCustomDataValue(I, 2, Seeds.FRand(), I == Drops - 1);
+				}
+			}
+		}
+	}
+	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier"), bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
+		RainDrops ? RainDrops->GetInstanceCount() : 0);
 	RainCurtainMaterial = RainCurtains->CreateAndSetMaterialInstanceDynamic(0);
 	if (UMaterialInterface* Scud = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Scud.M_Scud"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
@@ -652,10 +790,26 @@ void ASailingEnvironment::UpdateRainLight()
 {
 	// Rain takes the light (LightningComfort.h RainGlow, docs/lightning-comfort/rain-light.md): after UpdateLightning, so
 	// it reads this frame's limited flash. -SailingClassicRainLight keeps M_Rain's fixed grey, for stills compared.
-	if (!RainMaterial) return;
 	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicRainLight"));
 	const FLinearColor Glow = ClassicArg.Get() ? SailingLightning::RainBaseColor : SailingLightning::RainGlow(SceneAmbient, Flash);
-	RainMaterial->SetVectorParameterValue(TEXT("RainColor"), Glow);
+	// Rain v2: rain between you and a low, clear sun goes silver (RainV2.h SunGlint); steady, so it adds no flash.
+	const float Glint = (bClassicRain || ClassicArg.Get()) ? 0.f : SailingRain::SunGlint(SunVisibility, SunElevationDeg);
+	const FLinearColor GlintParam(float(SunDirection.X), float(SunDirection.Y), float(SunDirection.Z), Glint);
+	for (UMaterialInstanceDynamic* Mid : RainMids)
+	{
+		if (!Mid) continue;
+		Mid->SetVectorParameterValue(TEXT("RainColor"), Glow);
+		if (!bClassicRain) Mid->SetVectorParameterValue(TEXT("SunGlint"), GlintParam);
+	}
+	if (RainDropsMid) RainDropsMid->SetVectorParameterValue(TEXT("RainColor"), Glow);   // the same light, the same limited flash
+}
+
+int32 ASailingEnvironment::RainLayersDrawn() const
+{
+	if (bClassicRain) return FMath::Min(2, RainLayers.Num());
+	// -SailingRainLayers=<n> (read in BeginPlay): another count, for measuring the cost per layer. The tier is read live, so
+	// a change of quality in Settings changes the layers at once (the drop box keeps BeginPlay's count until the next load).
+	return FMath::Min(SailingRain::LayerCountFor(int32(USailingSettings::Get()->Quality), RainLayersOverride), RainLayers.Num());
 }
 
 namespace
@@ -1247,28 +1401,110 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		LensMaterial->SetScalarParameterValue(TEXT("Spray"), Spray);
 		LensMaterial->SetVectorParameterValue(TEXT("WindScreen"), FLinearColor(LensAir.Screen.X, LensAir.Screen.Y, LensAir.Speed, 0.f));
 	}
-	RainNear->SetVisibility(bRaining);
-	RainFar->SetVisibility(bRaining);
-	if (!bRaining || !RainMaterial)
+	const int32 Drawn = RainLayersDrawn();
+	// -SailingDebugRain: once a sim second, what the rain round the camera is doing (is it raining here, how strong, which
+	// layers draw), for stills where the rain can't be seen.
+	static SailingArgs::FCachedFlag DebugRainArg(TEXT("SailingDebugRain"));
+	bool bLogLayers = false;
+	if (DebugRainArg.Get())
+	{
+		const int64 Second = int64(FMath::FloorToDouble(GM->GetSimTime()));
+		if (Second != RainDebugSecond)
+		{
+			RainDebugSecond = Second;
+			bLogLayers = true;
+			SAIL_LOG(Display, TEXT("Rain debug: t %lld s, rain here %.3f (%s), %s, %d layers drawn, strength near %.3f, gain %.2f, ambient %.3f, flash %.2f, add light %.0f lift %.2f veil %.2f"),
+				Second, RainHere, bRaining ? TEXT("raining") : TEXT("dry: hidden"), bClassicRain ? TEXT("classic") : TEXT("v2"), Drawn,
+				float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0, bRainBoldNear).Opacity) * RainDebugGain, RainDebugGain,
+				SceneAmbient, Flash, bClassicRain ? 0.f : RainAddLight, RainLift, RainVeil);
+		}
+	}
+	for (int32 I = 0; I < RainLayers.Num(); ++I)
+		if (RainLayers[I]) RainLayers[I]->SetVisibility(bRaining && I < Drawn);
+	if (RainDrops) RainDrops->SetVisibility(bRaining && RainDropsMid != nullptr);
+	if (!bRaining || RainMids.Num() == 0)
 	{
 		return;
 	}
-	RainNear->SetWorldLocation(CameraPos + FVector(0.f, 0.f, 200.f));
-	RainFar->SetWorldLocation(CameraPos + FVector(0.f, 0.f, 600.f));
 	// Visual V5: the rain slants with the wind it falls through (drops fall at about 7 m/s): the sheet leans downwind.
+	const double From = W.Wind.FromDegrees * kDegToRad;
+	const double Speed = W.Wind.SpeedKnots * kKnot;
+	FQuat Rot;
 	{
-		const double From = W.Wind.FromDegrees * kDegToRad;
-		const double Speed = W.Wind.SpeedKnots * kKnot;
 		const FVector Down = FVector(-FMath::Cos(From) * Speed, -FMath::Sin(From) * Speed, -7.0).GetSafeNormal();
 		const FQuat Lean = FQuat::FindBetweenNormals(FVector(0, 0, -1), Down);
 		// Rain fell upward (Bean, Dec 1 2026): M_Rain's streaks run toward the cylinder's V = 0 end, which on the engine's
 		// cylinder is its top. Turning the sheet over first (half a turn about X) puts that end at the bottom, so the drops
 		// fall, head first, with their tails above them. The cylinder is centred on its pivot, so it stays where it was.
-		const FQuat Rot = Lean * FQuat(FVector(1, 0, 0), UE_DOUBLE_PI);
-		RainNear->SetWorldRotation(Rot);
-		RainFar->SetWorldRotation(Rot);
+		Rot = Lean * FQuat(FVector(1, 0, 0), UE_DOUBLE_PI);
 	}
-	RainMaterial->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * 0.35f);
+	// Rain v2 gust sheets (RainV2.h): the wind's gust in eight sectors round the camera, and the bands' travel downwind.
+	FLinearColor SheetA(1.f, 1.f, 1.f, 1.f), SheetB(1.f, 1.f, 1.f, 1.f);
+	static SailingArgs::FCachedFlag NoSheetsArg(TEXT("SailingNoRainGust"));
+	const bool bSheets = !bClassicRain && !NoSheetsArg.Get();
+	const double Now = GM->GetSimTime();
+	if (bSheets)
+	{
+		float F[SailingRain::SectorCount];
+		const Sailing::FWindField& Wind = GM->GetWind();
+		SailingRain::SectorFactors(CamMap.X, CamMap.Y, float(Speed),
+			[&](double X, double Y) { return Wind.VelocityAt(Vec3(X, Y, 10.0), Now).LengthXY(); }, F);
+		SheetA = FLinearColor(F[0], F[1], F[2], F[3]);
+		SheetB = FLinearColor(F[4], F[5], F[6], F[7]);
+	}
+	// The bands travel downwind with the mean wind, on the sim clock (RainV2.h SheetPhase, wrapped so it stays small).
+	const FLinearColor SheetWind(float(-FMath::Cos(From)), float(-FMath::Sin(From)), float(SailingRain::SheetPhase(Now, Speed)),
+		bSheets ? SailingRain::SheetBandDepth : 0.f);
+	for (int32 I = 0; I < Drawn && I < RainMids.Num(); ++I)
+	{
+		const SailingRain::FLayer L = bClassicRain ? SailingRain::ClassicLayer(I) : SailingRain::LayerAt(I, bRainBoldNear);
+		if (UStaticMeshComponent* C = RainLayers[I])
+		{
+			C->SetWorldLocation(CameraPos + FVector(0.f, 0.f, L.LiftM * 100.f));
+			C->SetWorldRotation(Rot);
+		}
+		UMaterialInstanceDynamic* Mid = RainMids[I];
+		if (!Mid) continue;
+		Mid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * (bClassicRain ? 0.35f : L.Opacity) * RainDebugGain);
+		if (bLogLayers)
+		{
+			// Is the layer really there: registered, visible, round the camera, its size, its material and the values the
+			// material instance holds (read back), so a still with no streaks can tell "not drawn" from "drawn too faint".
+			UStaticMeshComponent* C = RainLayers[I];
+			float RainP = -1.f, LiftP = -1.f, AddP = -1.f;
+			Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Rain")), RainP);
+			Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Lift")), LiftP);
+			Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("AddLight")), AddP);
+			const UMaterialInterface* Used = C ? C->GetMaterial(0) : nullptr;
+			const UMaterial* Base = Used ? Used->GetMaterial() : nullptr;
+			SAIL_LOG(Display, TEXT("Rain debug layer %d: registered %d visible %d hidden-in-game %d, offset from camera %s m, scale %s, bounds radius %.1f m, material %s (base %s, translucent %d, two-sided %d), Rain %.3f AddLight %.0f Lift %.2f, on screen %.2f s ago"),
+				I, int32(C && C->IsRegistered()), int32(C && C->IsVisible()), int32(C && C->bHiddenInGame),
+				C ? *((C->GetComponentLocation() - CameraPos) / 100.0).ToCompactString() : TEXT("-"),
+				C ? *C->GetComponentScale().ToCompactString() : TEXT("-"), C ? C->Bounds.SphereRadius / 100.f : 0.f,
+				Used ? *Used->GetName() : TEXT("none"), Base ? *Base->GetName() : TEXT("none"),
+				Used ? int32(Used->GetBlendMode() == BLEND_Translucent) : -1, Used ? int32(Used->IsTwoSided()) : -1, RainP, AddP, LiftP,
+				C ? float(GetWorld()->GetTimeSeconds() - C->GetLastRenderTimeOnScreen()) : -1.f);
+		}
+		if (bClassicRain) continue;
+		Mid->SetScalarParameterValue(TEXT("SheetOn"), bSheets ? 1.f : 0.f);
+		// The outer layers lean far over at 35 kn (about 70 deg): their ends fade so no rim shows against the sky.
+		Mid->SetScalarParameterValue(TEXT("EdgeFade"), 1.f);
+		Mid->SetVectorParameterValue(TEXT("SheetA"), SheetA);
+		Mid->SetVectorParameterValue(TEXT("SheetB"), SheetB);
+		Mid->SetVectorParameterValue(TEXT("SheetWind"), SheetWind);
+	}
+	// The drop box: it follows the camera (only its bounds care), the drops fall and drift on the sim clock.
+	if (RainDrops && RainDropsMid)
+	{
+		const double VX = -FMath::Cos(From) * Speed, VY = -FMath::Sin(From) * Speed, VZ = -double(SailingRain::NearFallMs);
+		double Shift[3];
+		SailingRain::DropShift(Now, VX, VY, VZ, Shift);
+		const FVector Dir = FVector(VX, VY, VZ).GetSafeNormal();
+		RainDrops->SetWorldLocation(CameraPos);
+		RainDropsMid->SetVectorParameterValue(TEXT("DropShift"), FLinearColor(float(Shift[0]), float(Shift[1]), float(Shift[2]), SailingRain::DropBoxM * 100.f));
+		RainDropsMid->SetVectorParameterValue(TEXT("DropDir"), FLinearColor(float(Dir.X), float(Dir.Y), float(Dir.Z), 0.f));
+		RainDropsMid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * SailingRain::DropOpacity * RainDebugGain);
+	}
 }
 
 void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float DeltaSeconds)
@@ -1576,7 +1812,7 @@ namespace
 	 *  level (1 without a value; a third with reduced flashes); -SailingFlashParts=<mask> keeps only some of the flash
 	 *  (1 the flash light, 2 the cloud's glow, 4 the bolt and its light; 7 by default), to find what whites out a frame;
 	 *  -SailingDebugFlash logs each flash and each strike held back by the comfort gap. */
-	struct FFlashArgs { float HoldLevel = -1.f; int32 Parts = 7; bool bDebug = false; float CloudShare = SailingLightning::CloudGlowShare; };
+	struct FFlashArgs { float HoldLevel = -1.f; int32 Parts = 7; bool bDebug = false; float CloudShare = SailingLightning::CloudGlowShare; float NightScale = SailingLightning::NightFlashLightScale; };
 	const FFlashArgs& FlashArgs()
 	{
 		static uint32 Gen = MAX_uint32;
@@ -1592,6 +1828,7 @@ namespace
 			FParse::Value(Cmd, TEXT("SailingFlashParts="), Args.Parts);
 			Args.bDebug = FParse::Param(Cmd, TEXT("SailingDebugFlash"));
 			if (FParse::Value(Cmd, TEXT("SailingCloudFlash="), Args.CloudShare)) Args.CloudShare = FMath::Clamp(Args.CloudShare, 0.f, 1.f);
+			if (FParse::Value(Cmd, TEXT("SailingNightFlash="), Args.NightScale)) Args.NightScale = FMath::Clamp(Args.NightScale, 0.f, 1.f);
 		}
 		return Args;
 	}
@@ -1624,8 +1861,9 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 		const bool bMayFlash = bClassic || SailingLightning::MayFlash(LightningClock, FlashStart, bReduce);
 		if (FlashArgs().bDebug)
 		{
-			UE_LOG(LogSailing, Log, TEXT("Lightning: strike at %.3f s (%.1f km), %s"), LightningClock, Distance / 1000.f,
-				bMayFlash ? TEXT("flash") : TEXT("held back (comfort gap), thunder only"));
+			UE_LOG(LogSailing, Log, TEXT("Lightning: strike at %.3f s (%.1f km), %s, night %.2f, flash light scale %.2f"), LightningClock, Distance / 1000.f,
+				bMayFlash ? TEXT("flash") : TEXT("held back (comfort gap), thunder only"), NightAmount,
+				bClassic ? 1.f : SailingLightning::FlashLightScale(NightAmount, FlashArgs().NightScale));
 		}
 		if (bMayFlash)
 		{
@@ -1708,7 +1946,10 @@ void ASailingEnvironment::UpdateLightning(float DeltaSeconds, const FVector& Cam
 		// The classic flash flickered at about 15 Hz (a few dips a strike); now it is one steady pulse.
 		const float Flicker = (bClassic && !bFlashHold) ? SailingLightning::ClassicFlicker(GetWorld()->GetTimeSeconds()) : 1.f;
 		// Feedback #24: 22 (was 14): a near strike lights the water and the sails past the gloom's own light for a moment.
-		FlashLight->SetIntensity((FlashArgs().Parts & 1) ? (ClassicStormGradeFlash() ? 14.f : 22.f) * Flash * Flicker : 0.f);
+		// Night flash (LightningComfort.h): the light is scaled down toward night, where the open exposure let a near
+		// strike's first frame clip the sails and hull white.
+		const float NightScale = bClassic ? 1.f : SailingLightning::FlashLightScale(NightAmount, FlashArgs().NightScale);
+		FlashLight->SetIntensity((FlashArgs().Parts & 1) ? (ClassicStormGradeFlash() ? 14.f : 22.f) * Flash * Flicker * NightScale : 0.f);
 		if (bClassic) Flash = FMath::Max(0.f, Flash - DeltaSeconds * SailingLightning::FadePerSecond);
 	}
 	else
