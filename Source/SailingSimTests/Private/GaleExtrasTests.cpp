@@ -71,6 +71,7 @@ bool FGaleExtrasSmokeTest::RunTest(const FString&)
 	TestTrue(TEXT("Streamer peak opacity is kSmokeAlpha"), FMath::IsNearlyEqual(PeakAlpha, kSmokeAlpha, 1e-3f));
 	TestTrue(TEXT("Streamer held at full opacity through mid-life"), FMath::IsNearlyEqual(SmokeQuadFor(2.f, 0.3f).Alpha, kSmokeAlpha, 1e-4f)
 		&& FMath::IsNearlyEqual(SmokeQuadFor(2.f, 0.5f).Alpha, kSmokeAlpha, 1e-4f));
+	TestTrue(TEXT("Streamers lighter where the smoke starts"), FMath::IsNearlyEqual(SmokeQuadFor(2.f, 0.3f, 0.f).Alpha, 0.5f * kSmokeAlpha, 1e-4f));
 	TestTrue(TEXT("Streamer starts and ends unseen"), SmokeQuadFor(2.f, 0.f).Alpha < 1e-4f && SmokeQuadFor(2.f, 1.f).Alpha < 1e-4f);
 	// The near spindrift starts with the smoke.
 	TestEqual(TEXT("Spindrift untouched without smoke"), NearSpindrift(0.3f, 0.f), 0.3f);

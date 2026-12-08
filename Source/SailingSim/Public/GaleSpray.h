@@ -70,17 +70,19 @@ namespace SailingGaleSpray
 	 * to face the camera as far as it can (an axial billboard), so it keeps its length seen from behind or across; drawn as
 	 * the old camera-facing spume quad it was a round puff (the Mac's Medium eye check: faint smudges, no streaks). Length
 	 * 3 to 6 times its size as it is carried, width a third of it growing to two thirds; in fast (12% of its life), held,
-	 * then gone over its last 45%. Alpha is the peak opacity (kSmokeAlpha, -SailingSmokeAlpha scales it).
+	 * then gone over its last 45%. Alpha is the peak opacity: kSmokeAlpha at full smoke, half of it where the smoke starts
+	 * (-SailingSmokeAlpha scales it). M_Spray's mist covers only 0.131 of its quad per unit opacity (SprayInkPerAlpha), so
+	 * 0.16 was about 2% cover: the streamers spawned but could not be picked out (the Mac, Dec 8). 0.5 is about 6.5%.
 	 */
-	inline constexpr float kSmokeAlpha = 0.16f;
+	inline constexpr float kSmokeAlpha = 0.5f;
 	struct FSmokeQuad { float Length = 0.f, Width = 0.f, Alpha = 0.f; };
-	inline FSmokeQuad SmokeQuadFor(float Size, float LifeFrac)
+	inline FSmokeQuad SmokeQuadFor(float Size, float LifeFrac, float Smoke = 1.f)
 	{
 		const float L = FMath::Clamp(LifeFrac, 0.f, 1.f);
 		FSmokeQuad Q;
 		Q.Length = Size * (3.f + 3.f * L);
 		Q.Width = Size * (0.33f + 0.33f * L);
-		Q.Alpha = kSmokeAlpha * FMath::SmoothStep(0.f, 0.12f, L) * (1.f - FMath::SmoothStep(0.55f, 1.f, L));
+		Q.Alpha = kSmokeAlpha * (0.5f + 0.5f * FMath::Clamp(Smoke, 0.f, 1.f)) * FMath::SmoothStep(0.f, 0.12f, L) * (1.f - FMath::SmoothStep(0.55f, 1.f, L));
 		return Q;
 	}
 	/** Where to try a crest: R from the camera, uniform over the band's area (U uniform 0..1). */

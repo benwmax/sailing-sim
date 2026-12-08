@@ -115,8 +115,13 @@ The Mac's look check at e2b041dc5 found no smoking sea on either tier. Its spray
   their level motion across the view is small, so each was a faint round smudge (peak opacity 0.08 x a short envelope).
   Streamers are now drawn by `SailingGaleSpray::SmokeQuadFor`: a soft streak 3 to 6 times its size long along the wind,
   a third to two thirds of its size wide, turned about the wind line to face the camera (it keeps its length from any
-  side), held at `kSmokeAlpha` 0.16 through mid-life. `-SailingSmokeAlpha=<f>` scales it for the judge stills; the
+  side), held through mid-life. `-SailingSmokeAlpha=<f>` scales it for the judge stills; the
   low-sun tan that spume and mist showed at 0.18 (docs/spray-backlit/) is the thing to watch.
 
 The cost numbers before this fix measured a pool that drew no streamers on High and faint ones on Medium, so the main
 against head pairs are run again.
+
+Dec 8 (Mac on 2d6f2c75b): the streamers now spawn on both tiers (High 356-360, Medium 294-300) at no measured cost (gale
+High 19.95 vs 19.93 ms, Medium 13.91 vs 13.89, slip High 21.18 vs 21.34), but at 0.16 they could not be picked out:
+M_Spray's mist covers 0.131 of its quad per unit opacity, so that was about 2% cover. `kSmokeAlpha` is now 0.5 at full
+smoke and half of it where the smoke starts (29 kn), about 6.5% cover at full smoke.

@@ -2875,7 +2875,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				if (Facing.SizeSquared() < 1.0) Facing = FVector::UpVector;   // (looking straight along it: lie flat)
 				const FVector SN = Facing.GetSafeNormal();
 				const FVector SY = FVector::CrossProduct(SN, Along);
-				const SailingGaleSpray::FSmokeQuad SQ = SailingGaleSpray::SmokeQuadFor(D.Size, D.Age / D.Life);
+				const SailingGaleSpray::FSmokeQuad SQ = SailingGaleSpray::SmokeQuadFor(D.Size, D.Age / D.Life, Smoke);
 				Xf[I] = FTransform(FMatrix(Along, SY, SN, FVector::ZeroVector).ToQuat(), W, FVector(SQ.Length, SQ.Width, 1.f));
 				Data[0] = SQ.Alpha * SmokeAlphaScale;
 				Data[1] = 0.f;
