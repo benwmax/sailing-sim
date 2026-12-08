@@ -55,4 +55,35 @@ namespace Sailing
 		 */
 		double MaxDrop() const { return std::max(2.0, 1.5 * MainDepth + 0.3); }
 	};
+
+	/**
+	 * docs/capsize-water/, docs/cabin-water-knockdown/: the hull clip comes off once the player's boat is past 60 deg of
+	 * tilt (lying on her side the clip dug a trench in the sea beside her deck) and goes back on once she has been under
+	 * 57 deg for 1.5 s. It had waited for 50 deg: after a 74 deg knockdown in a 45 kn gale she sailed on at 55 deg
+	 * with the sea drawn through her hull, foam showing in the cabin through the companionway. Under 60 deg the clip is
+	 * what an upright boat always has; the hold, not a wide band, keeps the edge from flickering (a
+	 * gale rolling her 52-62 deg spends well under 1.5 s under 57 a roll, so the clip stays off rather than popping).
+	 */
+	struct SAILINGPHYSICS_API FHullClipOverSwitch
+	{
+		static constexpr double OffDeg = 60.0;
+		static constexpr double OnDeg = 57.0;
+		static constexpr double OnHoldSeconds = 1.5;
+		bool bOff = false;
+		double UnderSeconds = 0.0;
+		/** One frame: her tilt (deg) and the frame's length (s). Returns true while the clip is off. */
+		bool Update(double TiltDeg, double DeltaSeconds)
+		{
+			if (!bOff)
+			{
+				bOff = TiltDeg > OffDeg;
+				UnderSeconds = 0.0;
+				return bOff;
+			}
+			UnderSeconds = TiltDeg < OnDeg ? UnderSeconds + std::max(DeltaSeconds, 0.0) : 0.0;
+			if (UnderSeconds >= OnHoldSeconds) { bOff = false; UnderSeconds = 0.0; }
+			return bOff;
+		}
+		void Reset() { bOff = false; UnderSeconds = 0.0; }
+	};
 }

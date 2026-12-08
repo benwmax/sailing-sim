@@ -126,4 +126,39 @@ bool FVisualHullClipTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * docs/cabin-water-knockdown/: the clip comes off past 60 deg of tilt and back on after 1.5 s under 57. The Mac's
+ * 45 kn gale run: a 74 deg knockdown, then she sailed on at 55 deg (the old switch waited for 50, the sea in her cabin).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualHullClipOverTest, "SailingSim.Visual.HullClipOverSwitch", HullClipFlags)
+bool FVisualHullClipOverTest::RunTest(const FString& Parameters)
+{
+	using Sailing::FHullClipOverSwitch;
+	constexpr double Dt = 1.0 / 60.0;
+	FHullClipOverSwitch S;
+	bool bOff = false;
+	for (int32 I = 0; I < 60; ++I) bOff = S.Update(45.0 + 15.0 * I / 60.0, Dt);
+	TestFalse(TEXT("On up to 60 deg"), bOff);
+	TestTrue(TEXT("Off past 60 deg"), S.Update(60.5, Dt));
+	TestTrue(TEXT("Still off at 74 deg"), S.Update(73.7, Dt));
+	// Back to 58: inside the band, stays off however long.
+	for (int32 I = 0; I < 120; ++I) bOff = S.Update(58.0, Dt);
+	TestTrue(TEXT("Off at 58 deg (the band)"), bOff);
+	// At 54.6 (the gale still): off for 1.5 s, then on.
+	int32 Frames = 0;
+	while (S.Update(54.6, Dt) && Frames < 1000) ++Frames;
+	TestTrue(FString::Printf(TEXT("Back on at 54.6 deg after about 1.5 s (%d frames)"), Frames), Frames >= 88 && Frames <= 91);
+	// A roll back over 57 restarts the hold: no flicker at the edge.
+	S.Reset();
+	S.Update(65.0, Dt);
+	bOff = false;
+	for (int32 I = 0; I < 600; ++I) bOff = S.Update(I % 120 < 80 ? 54.0 : 62.0, Dt);   // a 2 s roll, 1.33 s of it under 57
+	TestTrue(TEXT("Rolling 54-62 deg keeps it off (no popping each roll)"), bOff);
+	// A long frame (a hitch) counts its whole length.
+	S.Reset();
+	S.Update(65.0, Dt);
+	TestFalse(TEXT("A 1.5 s frame under 57 brings it back"), S.Update(50.0, 1.5));
+	return true;
+}
+
 #endif

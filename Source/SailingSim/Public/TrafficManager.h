@@ -70,6 +70,7 @@ private:
 	void UpdateWakeSources(ASailingGameMode* GM, double PlayerX, double PlayerY);
 	TMap<int32, double> LastWakeHeading;
 	double LastWakeTime = -1.0;
+	FString LastWakeLog;   // the carried sources' ids, logged when they change (docs/ship-wake/)
 	Sailing::FRaceRunner Race;
 	Sailing::FRulesCoach Coach;
 	bool bRace = false;

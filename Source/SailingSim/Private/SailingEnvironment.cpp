@@ -166,6 +166,16 @@ namespace
 	constexpr float kBelowDecksStops = 6.f;
 	constexpr float kUltraCloudBillow2 = 1.5f;   // the second billow octave's weight (0, off, elsewhere)
 }
+namespace
+{
+	/** docs/ocean-grade/: the storm grade's sea look (VisualPipeline.h OceanGradeLook): 0 on the lake whatever the setting. */
+	int32 EnvOceanLook(const UWorld* World)
+	{
+		const ASailingGameMode* GM = World ? World->GetAuthGameMode<ASailingGameMode>() : nullptr;
+		return OceanGradeLook(GM && GM->GetLake().bOcean);
+	}
+}
+
 ASailingEnvironment::ASailingEnvironment()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -275,6 +285,9 @@ ASailingEnvironment::ASailingEnvironment()
 	RainWall->SetUsingAbsoluteRotation(true);
 	RainWall->SetUsingAbsoluteScale(true);
 	RainWall->SetVisibility(false);
+	// docs/waterspouts/: the funnel's material (the meshes are made when the first spout forms: UpdateWaterspouts).
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SpoutMat(TEXT("/Game/Materials/M_Waterspout.M_Waterspout"));
+	SpoutMaterial = SpoutMat.Object;
 	// docs/sky-churn/: the scud cards. Their material (M_Scud) is loaded at BeginPlay, so a build without the Mac's rebuilt
 	// materials just shows no scud.
 	ScudCards = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ScudCards"));
@@ -747,6 +760,7 @@ void ASailingEnvironment::Tick(float DeltaSeconds)
 	UpdateRain(CamPos);
 	UpdateRainCurtains(CamPos, SimDt);
 	UpdateRainWall(CamPos);
+	UpdateWaterspouts(CamPos);
 	UpdateStormSky(CamPos, SimDt);
 	if (WorldCollection)
 	{
@@ -909,7 +923,7 @@ void ASailingEnvironment::ApplyCameraLook(bool bPhysicalCamera, double CloudDark
 	{
 		// Feedback #24: and cooler again under a storm deck by day (StormGradeFor's WhiteTempOffset).
 		static SailingArgs::FCachedFlag ClassicStormGrade(TEXT("SailingClassicStormGrade"));
-		const FStormGrade Deck = StormGradeFor(StormGradeAmount(CloudDarkness, NightAmount), ClassicStormGrade.Get());
+		const FStormGrade Deck = StormGradeFor(StormGradeAmount(CloudDarkness, NightAmount), ClassicStormGrade.Get(), EnvOceanLook(GetWorld()));
 		PP.WhiteTemp = FMath::Lerp(6900.f, 6500.f, FMath::Clamp(float(CloudDarkness) * 1.5f, 0.f, 1.f)) + Deck.WhiteTempOffset;
 	}
 	PP.LocalExposureHighlightContrastScale = 0.7f;
@@ -952,8 +966,8 @@ void ASailingEnvironment::ApplyCinematicLook(FPostProcessSettings& PP, double Cl
 	// grey either; StormGradeFor, on the cloud darkness itself as before).
 	static SailingArgs::FCachedFlag ClassicStormGrade(TEXT("SailingClassicStormGrade"));
 	// The LUT fades on the cloud darkness itself, as before; the storm's darker edges only under a storm deck by day.
-	const FStormGrade Storm = StormGradeFor(Dark, ClassicStormGrade.Get());
-	const FStormGrade Deck = StormGradeFor(StormGradeAmount(CloudDarkness, NightAmount), ClassicStormGrade.Get());
+	const FStormGrade Storm = StormGradeFor(Dark, ClassicStormGrade.Get(), EnvOceanLook(GetWorld()));
+	const FStormGrade Deck = StormGradeFor(StormGradeAmount(CloudDarkness, NightAmount), ClassicStormGrade.Get(), EnvOceanLook(GetWorld()));
 	PP.ColorGradingLUT = CinematicLUT;
 	PP.bOverride_ColorGradingLUT = CinematicLUT != nullptr;
 	PP.ColorGradingIntensity = Storm.LutIntensity;
@@ -1349,7 +1363,7 @@ void ASailingEnvironment::UpdateClouds(float DeltaSeconds)
 		// Feedback #24: grey, but with the storm's contrast and a cold cast in the shadows (StormGradeFor;
 		// -SailingClassicStormGrade is the old saturation-only grade).
 		static SailingArgs::FCachedFlag ClassicStormGrade(TEXT("SailingClassicStormGrade"));
-		const FStormGrade Grade = StormGradeFor(StormGradeAmount(W.CloudDarkness, NightAmount), ClassicStormGrade.Get());
+		const FStormGrade Grade = StormGradeFor(StormGradeAmount(W.CloudDarkness, NightAmount), ClassicStormGrade.Get(), EnvOceanLook(GetWorld()));
 		FPostProcessSettings& PP = PostProcess->Settings;
 		PP.bOverride_ColorSaturation = PP.bOverride_ColorContrast = PP.bOverride_ColorGainShadows = PP.bOverride_ColorGainMidtones = true;
 		PP.ColorSaturation = FVector4(1.f, 1.f, 1.f, Grade.Saturation);
@@ -2122,6 +2136,21 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 		const FCloudSky Sky = W.Sky;
 		const FGustFront Front = W.Front;
 		const FLakeData* Lake = GM->GetLake().IsLoaded() ? &GM->GetLake() : nullptr;
+		// docs/waterspouts/: each spout's parent cloud, over the top of its funnel (where it meets the base).
+		std::vector<FWeatherMap::FParentCell> Parents;
+		{
+			const Sailing::FWaterspoutField& Spouts = GM->GetWaterspouts();
+			const double Now = GM->GetSimTime();
+			for (int32 I = 0; I < Spouts.Num; ++I)
+			{
+				const Sailing::FWaterspout& S = Spouts.Spouts[I];
+				if (!S.Alive(Now)) continue;
+				const Sailing::Vec3 Top = S.TopAt(Now);
+				FWeatherMap::FParentCell P;
+				P.X = Top.X; P.Y = Top.Y;
+				Parents.push_back(P);
+			}
+		}
 		const FVector2D CamMap = SailingFrame::ToMap(GetWorld(), CameraPos);   // the weather map is painted in the map frame
 		const double Cx = CamMap.X, Cy = CamMap.Y;
 		// World streaming: a copy of the terrain (it shares the heights): the tiles may be swapped while the worker reads.
@@ -2130,9 +2159,10 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 			TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WeatherMapTerrainCopy);
 			if (Lake) Terrain = MakeShared<const Sailing::FLakeTerrain>(Lake->Terrain);
 		}
-		PendingWeatherMap = Async(EAsyncExecution::ThreadPool, [Sky, Front, Terrain, Cx, Cy, Tw]()
+		PendingWeatherMap = Async(EAsyncExecution::ThreadPool, [Sky, Front, Terrain, Cx, Cy, Tw, Parents]()
 		{
 			FWeatherMap Map;
+			Map.ParentCells = Parents;
 			if (Terrain)
 			{
 				// Cumulus build over the heated land, not the lake.

@@ -126,6 +126,35 @@ bool FSkyCumulusSizeTest::RunTest(const FString&)
 	return true;
 }
 
+// docs/waterspouts/: a waterspout's parent cloud. A cell painted over the funnel's top is solid cloud there (presence and a
+// building cell's height), wherever the field's own cells fall, and the sky elsewhere is the field as it was.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkySpoutParentTest, "SailingSim.Visual.SpoutParentCloud", SkyFlags)
+bool FSkySpoutParentTest::RunTest(const FString&)
+{
+	FWeatherSystem W;
+	W.Configure(EWeatherPreset::AfternoonBreeze, 7, 12.0);
+	const FWeatherState S = W.Evaluate(60.0);
+	FWeatherMap Plain, With;
+	Plain.Paint(S.Sky, S.Front, 0.0, 0.0, 60.0);
+	FWeatherMap::FParentCell P;
+	P.X = 2500.0; P.Y = -1800.0;
+	With.ParentCells.push_back(P);
+	With.Paint(S.Sky, S.Front, 0.0, 0.0, 60.0);
+	const double Cell = FWeatherMap::SizeMeters / FWeatherMap::N;
+	auto Index = [&](const FWeatherMap& M, double X, double Y)
+	{
+		// (The map's own frame drifts: world = field + Drift * T.)
+		const int32 R = FMath::FloorToInt32((X - S.Sky.DriftX * 60.0 - M.OriginX()) / Cell), C = FMath::FloorToInt32((Y - S.Sky.DriftY * 60.0 - M.OriginY()) / Cell);
+		return size_t(R) * FWeatherMap::N + C;
+	};
+	const size_t I = Index(With, P.X, P.Y);
+	TestTrue(FString::Printf(TEXT("Cloud over the spout (presence %.2f)"), With.Pixels()[I * 4]), With.Pixels()[I * 4] > 0.9f);
+	TestTrue(FString::Printf(TEXT("A building cell's height there (%.2f)"), With.CumulusTop()[I]), With.CumulusTop()[I] > 0.8f);
+	const size_t Far = Index(With, P.X + 5000.0, P.Y);
+	TestEqual(TEXT("The rest of the sky unchanged"), With.Pixels()[Far * 4], Plain.Pixels()[Far * 4]);
+	return true;
+}
+
 // Ultra audit 1 (docs/cumulus-field/): a fair-weather cumulus field is clusters with clear sky between them, and many small
 // clouds to few large ones. Over 8 km boxes the cloud fraction varies by more than 40% of its mean, with some boxes nearly
 // clear (the old field: 21%, none clear); counted by area in bins 2.83 times apart from 0.01 km^2, each of the first five

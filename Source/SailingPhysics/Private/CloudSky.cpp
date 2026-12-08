@@ -276,6 +276,32 @@ namespace Sailing
 		// Cumulus presence ramps over a whole standard deviation: the renderer raises each cell's top with it (domes, not
 		// flat-topped prisms).
 		Threshold(Cu, Sky[ECloudLayer::Cumulus].Coverage, Rgba, 0, 1.1);
+		// docs/waterspouts/: a parent cell over each spout (the Mac, Dec 8: a funnel ending in blue sky), lumpy at its edge
+		// like the field's cells, as tall as a building cumulus.
+		if (Sky[ECloudLayer::Cumulus].Coverage > 0.0)
+		{
+			for (const FParentCell& P : ParentCells)
+			{
+				const double Fx = P.X - Ox, Fy = P.Y - Oy;   // to the drifting frame
+				const double Reach = 1.4 * P.Radius;
+				const int R0 = std::max(0, int(std::floor((Fx - Reach - X0) / Cell))), R1 = std::min(N - 1, int(std::ceil((Fx + Reach - X0) / Cell)));
+				const int C0 = std::max(0, int(std::floor((Fy - Reach - Y0) / Cell))), C1 = std::min(N - 1, int(std::ceil((Fy + Reach - Y0) / Cell)));
+				for (int R = R0; R <= R1; ++R)
+				{
+					for (int C = C0; C <= C1; ++C)
+					{
+						const double X = X0 + (R + 0.5) * Cell, Y = Y0 + (C + 0.5) * Cell;
+						double E2 = ((X - Fx) * (X - Fx) + (Y - Fy) * (Y - Fy)) / (P.Radius * P.Radius);
+						E2 *= 1.0 + 0.8 * (Fbm(X / (0.7 * P.Radius), Y / (0.7 * P.Radius), 97u, 3) - 0.5);
+						if (E2 >= 1.0) continue;
+						const size_t I = size_t(R) * N + C;
+						const float Bump = float((1.0 - E2) * (1.0 - E2));
+						Rgba[I * 4] = std::max(Rgba[I * 4], Bump);
+						CuTop[I] = std::max(CuTop[I], float(Clamp(P.Peak, 0.0, 1.0)) * std::min(1.f, 2.f * Bump));
+					}
+				}
+			}
+		}
 		Threshold(St, Sky[ECloudLayer::Stratus].Coverage, Rgba, 1);
 		Threshold(Ci, Sky[ECloudLayer::Cirrus].Coverage, Rgba, 2);
 
