@@ -265,35 +265,8 @@ void ATrafficManager::Populate(int32 Level)
 	// Out and back along it: a loop of the channel's legs.
 	std::vector<std::pair<double, double>> Loop2 = Channel;
 	for (int32 I = int32(Channel.size()) - 2; I > 0; --I) Loop2.push_back(Channel[I]);
-	TArray<int32> UsedLegs;
-	auto StartAlong = [&](double MinDist) -> int32
-	{
-		// A leg start at least MinDist from the player (ships appear in the distance, not on top of you), and never one
-		// another vessel took: two ships on the same leg sailed on top of each other all session (one hull drawn through
-		// the other, their wakes doubled: docs/ship-wake/, Mac Dec 8).
-		TArray<int32> Candidates;
-		for (int32 I = 0; I + 1 < int32(Loop2.size()); ++I)
-		{
-			const double D = FVector2D::Distance(FVector2D(Loop2[I].first, Loop2[I].second), C);
-			if (D > MinDist && D < MinDist + 8000.0 && !UsedLegs.Contains(I)) Candidates.Add(I);
-		}
-		if (Candidates.Num() == 0)
-		{
-			// None free in the window: the free leg whose start is nearest the window's near edge.
-			double Best = TNumericLimits<double>::Max();
-			int32 BestLeg = -1;
-			for (int32 I = 0; I + 1 < int32(Loop2.size()); ++I)
-			{
-				if (UsedLegs.Contains(I)) continue;
-				const double Off = FMath::Abs(FVector2D::Distance(FVector2D(Loop2[I].first, Loop2[I].second), C) - MinDist);
-				if (Off < Best) { Best = Off; BestLeg = I; }
-			}
-			if (BestLeg >= 0) Candidates.Add(BestLeg);
-		}
-		const int32 Leg = Candidates.Num() ? Candidates[Rng.UniformInt(0, Candidates.Num() - 1)] : 0;
-		UsedLegs.Add(Leg);
-		return Leg;
-	};
+	std::vector<int> UsedLegs;   // no two vessels on one leg (TrafficRoutes::StartLeg)
+	auto StartAlong = [&](double MinDist) -> int32 { return TrafficRoutes::StartLeg(Loop2, C.X, C.Y, MinDist, Rng, UsedLegs); };
 	const int32 Ships = Level == 1 ? 1 : 2;
 	for (int32 I = 0; I < Ships + 1; ++I)
 	{
