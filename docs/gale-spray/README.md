@@ -146,3 +146,10 @@ Dec 8 (Mac on 424c4d32b): every logged streamer now 0.25-0.75 m over the wave; a
 and at 1.5 read as a pale veil and smudges, not streaks. They now take M_Spray's torn-sheet look (`kSmokeGrain` 0.6: strands
 along the quad's length, broken where torn) instead of its smooth mist. The log's "on" now means inside the viewport.
 
+Dec 8 (Mac on 3ec33b38b): the streamers read as streamers: fine grainy white streaks on the water along the wind, subtle
+at 0.8, clear at 1.5 (the Mac's sweet spot 1.0-1.2), white-grey, never brighter than the caps, no flicker in the clip.
+Cost: main against head alternating three times, High 19.95 vs 20.10 ms, Medium 13.89 vs 14.04 (about +0.15 ms each tier,
+slower in all six pairs). With the viewport check in the log, only 1 of 20 logged streamers had both ends in a chase
+frame, so they are now tried only in the camera's view plus 25 degrees either side (`SmokeConeHalfDeg`): the same pool,
+about three times as many in view.
+

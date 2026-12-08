@@ -2715,10 +2715,18 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		const int32 SmokeShare = bSmokeOnlySpray ? Spray->GetInstanceCount() : FMath::RoundToInt(SailingGaleSpray::SmokeShare() * float(Spray->GetInstanceCount()));
 		const FWaveComponent* C = Waves->GetComponents();
 		const int32 Tries = FMath::RoundToInt(float(SailingGaleSpray::SmokeSamples) * Smoke);
+		// In the camera's view and a margin either side (SmokeConeHalfDeg), not all round.
+		float ConeYaw = 0.f, ConeHalf = 180.f;
+		if (const APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0))
+		{
+			ConeYaw = FMath::DegreesToRadians(PCM->GetCameraRotation().Yaw);
+			ConeHalf = SailingGaleSpray::SmokeConeHalfDeg(PCM->GetFOVAngle());
+		}
+		ConeHalf = FMath::DegreesToRadians(ConeHalf);
 		for (int32 K = 0; K < Tries && SmokeHeld < SmokeShare && Droplets.Num() < Spray->GetInstanceCount(); ++K)
 		{
 			const float R = SailingGaleSpray::SmokeRadius(SprayRng.FRand());
-			const float A = SprayRng.FRandRange(0.f, 2.f * UE_PI);
+			const float A = ConeYaw + SprayRng.FRandRange(-ConeHalf, ConeHalf);
 			const double X = CamM.X + R * FMath::Cos(A), Y = CamM.Y + R * FMath::Sin(A);
 			double Jxx = 1.0, Jyy = 1.0, Jxy = 0.0;
 			for (int32 I = 0; I < LongComponents; ++I)

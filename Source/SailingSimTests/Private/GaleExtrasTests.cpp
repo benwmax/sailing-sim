@@ -75,6 +75,8 @@ bool FGaleExtrasSmokeTest::RunTest(const FString&)
 	TestTrue(TEXT("Streamer rides just over the sea, rising a little, never under it"),
 		FMath::IsNearlyEqual(SmokeRootAbove(0.4f, 0.f), kSmokeHoverM, 1e-5f) && SmokeRootAbove(0.4f, 1.f) > kSmokeHoverM
 		&& FMath::IsNearlyEqual(SmokeRootAbove(0.6f, 10.f), kSmokeHoverM + kSmokeRiseMaxM, 1e-5f) && SmokeRootAbove(-1.f, 3.f) >= kSmokeHoverM);
+	TestTrue(TEXT("Streamers tried in the view and a margin"), FMath::IsNearlyEqual(SmokeConeHalfDeg(70.f), 60.f, 1e-4f)
+		&& SmokeConeHalfDeg(400.f) <= 180.f && SmokeConeHalfDeg(0.f) > 30.f);
 	TestTrue(TEXT("Streamers fade out near the lens"), SmokeNearFade(4.f) < 1e-4f && SmokeNearFade(10.f) > 0.f && SmokeNearFade(10.f) < 1.f
 		&& FMath::IsNearlyEqual(SmokeNearFade(20.f), 1.f, 1e-5f));
 	TestTrue(TEXT("Streamer starts and ends unseen"), SmokeQuadFor(2.f, 0.f).Alpha < 1e-4f && SmokeQuadFor(2.f, 1.f).Alpha < 1e-4f);

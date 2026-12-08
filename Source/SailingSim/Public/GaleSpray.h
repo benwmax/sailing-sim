@@ -56,6 +56,13 @@ namespace SailingGaleSpray
 	/** Streamers passing close to the lens fade out (one edge-on a few metres off read as a bright shard): none within 5 m
 	 *  of the camera, full from 15 m (nearest point of the streak). */
 	inline float SmokeNearFade(float NearestM) { return FMath::SmoothStep(5.f, 15.f, NearestM); }
+	/** Streamers are tried in the camera's view and a margin either side (half-angle, degrees, from its horizontal field of
+	 *  view): the Mac, Dec 8: tried all round, all but a handful of the ~360 alive were outside a chase frame. They live 2.5
+	 *  to 4.5 s, so a camera turning at a normal pace keeps finding them. */
+	inline float SmokeConeHalfDeg(float FovDeg)
+	{
+		return FMath::Clamp(0.5f * (FovDeg > 1.f ? FovDeg : 90.f) + 25.f, 30.f, 180.f);
+	}
 	/** Crests tried for streamers each frame at full smoke (the near spray tries up to 96 within 60 m). */
 	inline constexpr int32 SmokeSamples = 48;
 	/** The share of the spray pool the streamers may hold at once (the bow crash keeps 45%, the near crests the rest). */
