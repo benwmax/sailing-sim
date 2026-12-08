@@ -12,7 +12,7 @@ does): P (world position), N (VertexNormalWS: fine on the terrain's procedural m
 (VertexColor A: Near), WaterZ (MPC_World), Cam (CameraPositionWS), Mown (the terrain's UV0.x, written by
 LakeTerrainActor::BuildChunk from SailingGround::MownAt), Season (MPC_World, 0 summer .. 1 dormant), Detail (MPC_World.GroundDetail: 1 on
 Ultra keeps the rotated second scale inside BAND_A, 0 on the other tiers halves the near fetches), ShoreWash (MPC_World, float4:
-the shore's wave clock, docs/shore-wash/), and three Texture2DArray objects Alb, Nrm, Rha (8 slices in
+the shore's wave clock, docs/shore-wash/), Wetness (MPC_World, float4: film, soaked, puddles: docs/wet-world/), and three Texture2DArray objects Alb, Nrm, Rha (8 slices in
 the region pack's role order; sRGB colour, linear BC5 normal, linear RHA) with their samplers.
 Outputs: return value base colour; Rough; WN (world normal: the material sets tangent_space_normal off, because the
 terrain mesh carries no tangents); AO.
@@ -30,6 +30,11 @@ WASH = os.path.join(os.path.dirname(HERE), "shore-wash")
 if WASH not in sys.path:
     sys.path.insert(0, WASH)
 import shore_wash  # noqa: E402
+# The wet world (docs/wet-world/): rain on the ground, shared with M_Terrain.
+WETW = os.path.join(os.path.dirname(HERE), "wet-world")
+if WETW not in sys.path:
+    sys.path.insert(0, WETW)
+import wet_world  # noqa: E402
 
 
 def arr3(rows):
@@ -78,7 +83,8 @@ def build(pack=None):
     for k, v in idx.items():
         body = body.replace("{" + k.upper() + "}", str(v))
     wash = shore_wash.bank(height="h", nz="N.z", col="base", rough="rough", lace="swLace", rag="(0.5 + 0.5 * n2)")
-    return head + "\n" + body.replace("{MACRO_A}", f"{gm.MACRO_A:.4f}").replace("{MACRO_B}", f"{gm.MACRO_B:.4f}").replace("{SHORE_WASH}", wash)
+    return head + "\n" + body.replace("{MACRO_A}", f"{gm.MACRO_A:.4f}").replace("{MACRO_B}", f"{gm.MACRO_B:.4f}").replace("{SHORE_WASH}", wash) \
+        .replace("{WET_GROUND}", wet_world.GROUND)
 
 
 # Value noise and hash as in ground_material.vnoise / hash2 (sin hash: the GPU's sin differs in the last bits; the look
@@ -275,6 +281,17 @@ base = lerp(base, base * float3(0.55, 0.6, 0.45), under);
 {SHORE_WASH}
     // Foam lies over the scans' relief.
     nT = lerp(nT, float3(0, 0, 1), 0.6 * swFoam);
+}
+// The wet world (docs/wet-world/, Tools/envloop/wet-world/wet_world.py GROUND): rain darkens the ground by each surface's own
+// wet darkening and glosses the flats (MPC_World.Wetness), and in steady rain puddles stand in the low spots of bare flat
+// ground (not the lawn, the rough grass or the leaf litter), mirror-smooth.
+{
+    float wtNz = N.z;
+    float wtLow = saturate(0.5 + 0.4 * n1 + 0.2 * n2);
+    float wtBare = saturate(1.0 - w[{LAWN}] - w[{ROUGH}] - w[{LITTER}]);
+    float wtDry = 1.0 - under;
+{WET_GROUND}
+    nT = lerp(nT, float3(0, 0, 1), wtPud);
 }
 float3 T = normalize(float3(1, 0, 0) - N * N.x);
 float3 B = cross(N, T);
