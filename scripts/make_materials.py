@@ -5,7 +5,8 @@
   reaches);
   pixel shader adds per-pixel wave normals, wind ripples from the cat's-paw map (the wind field's surface
   roughness), rain ripples, whitecaps and wake foam.
-- M_Rain: translucent falling streaks for cylinders around the camera.
+- M_Rain: translucent falling streaks for cylinders around the camera (Rain v2: one instance per layer).
+- M_RainDrops: Rain v2's box of drops round the camera (High and Ultra), placed by WPO.
 - M_RainCurtain (W5b): a storm's rain curtains and rain foot seen from afar, instanced cards facing the camera.
 - M_Emissive: unlit glow (lightning).
 - M_Sail: two-sided lit cloth.
@@ -459,42 +460,216 @@ def build_water():
 
 
 # ---------------------------------------------------------------- rain
+# Rain v2 (docs/rain-v2/, RainV2.h): every new parameter's default gives back the old formula exactly (Tail 0.09, Fill
+# 0.65, Jitter 0, MinPx 0, EdgeFade 0, SheetOn 0, SunGlint.w 0), so -SailingClassicRain, which sets none of them, is the old rain.
+# Tools/rain/check_rain.py mirrors RAIN_CODE and holds that.
 RAIN_CODE = """
 float2 uv = UV * float2(Columns, 1.0);
 float col = floor(uv.x);
 float rnd = frac(sin(col * 12.9898 + 4.1) * 43758.5453);
 float rnd2 = frac(sin(col * 78.233 + 1.7) * 12543.123);
+float rnd3 = frac(sin(col * 39.346 + 7.3) * 23421.631);
+// Gust sheets (Rain v2): the rain thickens on the side a gust is on (eight compass sectors round the camera, sampled
+// from the wind field by ASailingEnvironment::UpdateRain, RainV2.h SectorFactors) and in bands travelling downwind.
+float sheet = 1.0;
+if (SheetOn > 0.5)
+{
+    float2 d = WP.xy - Cam.xy;
+    float s = atan2(d.y, d.x) * (4.0 / 3.14159265);   // compass bearing (+X north, +Y east) in 45 deg sectors
+    s = s < 0.0 ? s + 8.0 : s;
+    float k0 = floor(s);
+    float a = s - k0;
+    float f[8] = { SheetA.x, SheetA.y, SheetA.z, SheetA.w, SheetB.x, SheetB.y, SheetB.z, SheetB.w };
+    int i0 = ((int)k0) % 8;
+    sheet = lerp(f[i0], f[(i0 + 1) % 8], a);
+    float along = dot(WP.xy / 100.0, SheetWind.xy) - SheetWind.z;   // m along the wind; .z the sim clock's travel (RainV2.h SheetPhase)
+    float band = sin(along * 6.2831853 / 55.0) * sin(along * 6.2831853 / 148.5 + 1.3);   // RainV2.h SheetLengthM, x2.7
+    sheet *= 1.0 + SheetWind.w * band;
+}
+float fill = saturate(Fill * sheet);
 float y = frac(uv.y * Stretch + T * Speed * (0.75 + 0.5 * rnd) + rnd2);
-float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.09, y));
+float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, Tail, y));
+streak *= lerp(1.0, smoothstep(0.0, 0.12, UV.y) * (1.0 - smoothstep(0.88, 1.0, UV.y)), EdgeFade);   // no rim against the sky when leaned
+// No smear (Rain v2): a streak at least MinPx pixels across (its ink kept), so far streaks don't flicker under TAA.
+float hw = 0.08;
+float ink = 1.0;
+if (MinPx > 0.0)
+{
+    float px = max(abs(ddx(uv.x)), abs(ddy(uv.x)));   // columns per pixel
+    px = px > 2.0 ? 0.0 : px;   // the cylinder's UV seam (a jump of every column at once): not a real footprint
+    hw = clamp(0.5 * MinPx * px, 0.08, 0.5);
+    ink = 0.08 / hw;
+}
+float cx = 0.5 + Jitter * (rnd3 - 0.5) * (1.0 - 2.0 * hw);
 float x = frac(uv.x);
-float thin = smoothstep(0.42, 0.5, x) * (1.0 - smoothstep(0.5, 0.58, x));
-return streak * thin * step(0.35, rnd);
+float thin = smoothstep(cx - hw, cx, x) * (1.0 - smoothstep(cx, cx + hw, x));
+return streak * thin * ink * step(1.0 - fill, rnd) * (0.5 + 0.5 * sheet);
+"""
+
+# Rain v2: rain between you and a low, clear sun goes silver (forward scatter, RainV2.h SunGlint: power 8, warm tint);
+# SunGlint.xyz is toward the sun (map frame), .w the strength (0: none, the old rain).
+RAIN_GLINT_CODE = """
+float3 v = normalize(WP - Cam);
+float g = SunGlint.w * pow(saturate(dot(v, SunGlint.xyz)), 8.0);
+return RainColor.rgb + float3(1.0, 0.95, 0.86) * g;
+"""
+
+# Rain v2 light (docs/rain-v2/, RainV2.h StreakLift/StreakVeil): a drop is a small wide-angle lens that shows the bright sky,
+# so a streak adds light. The translucent blend multiplies the emissive by the opacity again, so the old wiring (emissive =
+# colour x streak, opacity = streak) added colour x streak^2 and took streak x background away: with the streak at most 0.35
+# and the colour near the haze's grey every streak was a slightly darker line. With AddLight 1 the emissive is divided by
+# the opacity's own share, so the streak adds RainColor x Lift x streak and dims what is behind it only by Veil x streak.
+# AddLight 0 (the default, -SailingClassicRain) is the old wiring exactly.
+RAIN_EMIT_CODE = """
+return Lit * lerp(Op, Lift / max(Veil, 0.001), AddLight);
+"""
+
+RAIN_OPACITY_CODE = """
+return Op * lerp(1.0, Veil, AddLight);
 """
 
 
-def build_rain():
-    mat = new_material("M_Rain")
+def rain_light(mat, lit, op, x, y):
+    """Rain v2: the emissive and opacity of a rain streak from its colour (lit) and coverage (op): RAIN_EMIT_CODE."""
+    add = scalar(mat, "AddLight", 0.0, x - 250, y + 200)
+    lift = scalar(mat, "Lift", 1.0, x - 250, y + 270)
+    veil = scalar(mat, "Veil", 1.0, x - 250, y + 340)
+    em = custom(mat, RAIN_EMIT_CODE, ["Lit", "Op", "AddLight", "Lift", "Veil"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x, y)
+    for a, b in ((lit, "Lit"), (op, "Op"), (add, "AddLight"), (lift, "Lift"), (veil, "Veil")):
+        connect(a, "", em, b)
+    alpha = custom(mat, RAIN_OPACITY_CODE, ["Op", "AddLight", "Veil"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, x, y + 150)
+    for a, b in ((op, "Op"), (add, "AddLight"), (veil, "Veil")):
+        connect(a, "", alpha, b)
+    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
+
+
+def late_translucency(mat):
+    """M_RainLate: drawn after motion blur and the temporal AA's history, so a thin streak moving its own length a frame
+    is not averaged into a faint veil (-SailingRainLate, a test variant)."""
+    try:
+        mat.set_editor_property("translucency_pass", unreal.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR)
+    except Exception as e:   # the property's Python name differs: the variant is the plain material, say so
+        unreal.log_warning("M_RainLate: could not set the after-motion-blur pass (%s)" % e)
+
+
+def build_rain(name="M_Rain", late=False):
+    mat = new_material(name)
+    if late:
+        late_translucency(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
     uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -800, 0)
     t = node(mat, unreal.MaterialExpressionTime, -800, 100)
-    cols = scalar(mat, "Columns", 180.0, -800, 200)
-    stretch = scalar(mat, "Stretch", 3.0, -800, 300)
-    speed = scalar(mat, "Speed", 2.2, -800, 400)
-    c = custom(mat, RAIN_CODE, ["UV", "T", "Columns", "Stretch", "Speed"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
-    for a, b in ((uv, "UV"), (t, "T"), (cols, "Columns"), (stretch, "Stretch"), (speed, "Speed")):
-        connect(a, "", c, b)
+    wp = node(mat, unreal.MaterialExpressionWorldPosition, -800, 1000)
+    cam = node(mat, unreal.MaterialExpressionCameraPositionWS, -800, 1100)
+    inputs = {"UV": uv, "T": t,
+              "Columns": scalar(mat, "Columns", 180.0, -800, 200),
+              "Stretch": scalar(mat, "Stretch", 3.0, -800, 300),
+              "Speed": scalar(mat, "Speed", 2.2, -800, 400),
+              "Tail": scalar(mat, "Tail", 0.09, -800, 500),
+              "Fill": scalar(mat, "Fill", 0.65, -800, 600),
+              "Jitter": scalar(mat, "Jitter", 0.0, -800, 700),
+              "MinPx": scalar(mat, "MinPx", 0.0, -800, 800),
+              "EdgeFade": scalar(mat, "EdgeFade", 0.0, -800, 850),
+              "SheetOn": scalar(mat, "SheetOn", 0.0, -800, 900),
+              "WP": wp, "Cam": cam,
+              "SheetA": vector(mat, "SheetA", (1, 1, 1, 1), -800, 1200),
+              "SheetB": vector(mat, "SheetB", (1, 1, 1, 1), -800, 1300),
+              "SheetWind": vector(mat, "SheetWind", (1, 0, 0, 0), -800, 1400)}
+    c = custom(mat, RAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
+    # Vector parameters go into Custom nodes by their RGBA output: "" is RGB, and the code reads .w of SheetA, SheetB and
+    # SheetWind (wired by "", the shader didn't compile and M_Rain drew nothing at all, v2 or classic: Dec 6 eye check).
+    for name, n in inputs.items():
+        connect(n, "RGBA" if name in ("SheetA", "SheetB", "SheetWind") else "", c, name)
     amount = scalar(mat, "Rain", 0.0, -500, 300)
     op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
     connect(c, "", op, "A")
     connect(amount, "", op, "B")
     tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
-    em = node(mat, unreal.MaterialExpressionMultiply, -250, 350)
-    connect(tint, "", em, "A")
-    connect(op, "", em, "B")
-    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    glint = vector(mat, "SunGlint", (0, 0, 1, 0), -500, 500)
+    lit = custom(mat, RAIN_GLINT_CODE, ["RainColor", "SunGlint", "WP", "Cam"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -350, 450)
+    for a, b in ((tint, "RainColor"), (glint, "SunGlint"), (wp, "WP"), (cam, "Cam")):
+        connect(a, "RGBA" if b in ("RainColor", "SunGlint") else "", lit, b)
+    rain_light(mat, lit, op, -100, 350)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+def build_rain_late():
+    """M_RainLate: M_Rain drawn after motion blur (-SailingRainLate, Rain v2's TAA test)."""
+    build_rain("M_RainLate", late=True)
+
+
+# Rain v2 drop box (docs/rain-v2/, RainV2.h DropRelative; High and Ultra): one instanced quad per drop, placed here from
+# its three seeds (per-instance custom data 0-2, set once) and DropShift (xyz: the fall and drift so far on the sim clock,
+# wrapped by the CPU; w: the box, cm), the copy nearest the camera, stretched along DropDir (its motion), never under
+# RainV2.h DropMinAngle wide. Tools/rain/check_rain.py mirrors both texts.
+RAIN_DROPS_WPO = """
+float box = DropShift.w;
+float3 rel = (frac((Seed * box + DropShift.xyz - Cam) / box + 0.5) - 0.5) * box;
+float d = max(length(rel), 1.0);
+float3 along = DropDir.xyz;
+float3 across = cross(along, rel / d);
+across = across / max(length(across), 1e-4);
+float width = max(0.3, d * 0.0021);
+float2 q = UV - 0.5;
+return Cam + rel + across * (q.x * width) + along * (q.y * 18.0) - WP;
+"""
+
+RAIN_DROPS_CODE = """
+float box = DropShift.w;
+float3 rel = WP - Cam;
+float d = max(length(rel), 1.0);
+float ink = 0.3 / max(0.3, d * 0.0021);
+float tent = saturate(1.0 - abs(UV.x - 0.5) * 2.0);
+float head = lerp(0.3, 1.0, UV.y);
+float3 a = abs(rel) / (0.5 * box);
+float inside = 1.0 - smoothstep(0.7, 1.0, max(a.x, max(a.y, a.z)));
+float nearFade = smoothstep(30.0, 80.0, d);
+return tent * head * ink * inside * nearFade;
+"""
+
+
+def build_rain_drops():
+    """M_RainDrops (Rain v2 drop box, High and Ultra): unlit see-through drops placed by WPO from seeds and the sim clock."""
+    mat = new_material("M_RainDrops")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0)
+    shift = vector(mat, "DropShift", (0, 0, 0, 1200), -900, 300)
+    seed = node(mat, unreal.MaterialExpressionAppendVector, -700, 500)
+    sx = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 450, data_index=0)
+    sy = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 520, data_index=1)
+    sz = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 590, data_index=2)
+    sxy = node(mat, unreal.MaterialExpressionAppendVector, -900, 480)
+    connect(sx, "", sxy, "A")
+    connect(sy, "", sxy, "B")
+    connect(sxy, "", seed, "A")
+    connect(sz, "", seed, "B")
+    wpo_inputs = {"UV": uv, "Seed": seed, "DropShift": shift,
+                  "DropDir": vector(mat, "DropDir", (0, 0, -1, 0), -900, 650),
+                  "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 750),
+                  "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 850)}
+    wpo = custom(mat, RAIN_DROPS_WPO, list(wpo_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 600)
+    for name, n in wpo_inputs.items():
+        connect(n, "RGBA" if name in ("DropShift", "DropDir") else "", wpo, name)
+    px_inputs = {"UV": uv, "DropShift": shift,
+                 "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 950),
+                 "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 1050)}
+    c = custom(mat, RAIN_DROPS_CODE, list(px_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
+    for name, n in px_inputs.items():
+        connect(n, "RGBA" if name == "DropShift" else "", c, name)
+    amount = scalar(mat, "Rain", 0.0, -500, 300)
+    op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
+    connect(c, "", op, "A")
+    connect(amount, "", op, "B")
+    tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
+    rain_light(mat, tint, op, -100, 350)
+    MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
@@ -7849,6 +8024,8 @@ build(build_house_kit_materials)
 build(build_terrain)
 build(build_far_weed)
 build(build_rain)
+build(build_rain_late)
+build(build_rain_drops)
 build(build_rain_curtain)
 build(build_rain_wall)
 build(build_scud)   # docs/sky-churn/
