@@ -23,6 +23,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -2840,8 +2841,10 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	}
 	static SailingArgs::FCachedFlag SprayLogArg(TEXT("SailingDebugSprayLog"));
 	static double NextSprayLog = 0.0;
+	bool bSprayLogFrame = false;
 	if (SprayLogArg.Get() && (T >= NextSprayLog || T < NextSprayLog - 10.0))
 	{
+		bSprayLogFrame = true;
 		NextSprayLog = T + 5.0;
 		int32 ByKind[4] = {0, 0, 0, 0};
 		int32 SmokeLive = 0;
@@ -2860,6 +2863,10 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		default: return Kinds.Contains(TEXT("spume"));
 		}
 	};
+	// (-SailingDebugSprayLog: which streamers get a line this frame, on the log's own 5 s beat.)
+	const bool bLogSmoke = SprayLogArg.Get() && bSprayLogFrame;
+	int32 SmokeLogged = 0;
+	const APlayerController* LogPC = bLogSmoke ? UGameplayStatics::GetPlayerController(this, 0) : nullptr;
 	for (int32 I = 0; I < Pool; ++I)
 	{
 		if (I < Droplets.Num())
@@ -2883,7 +2890,21 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const FVector SN = Facing.GetSafeNormal();
 				const FVector SY = FVector::CrossProduct(SN, Along);
 				const SailingGaleSpray::FSmokeQuad SQ = SailingGaleSpray::SmokeQuadFor(D.Size, D.Age / D.Life, Smoke);
-				Xf[I] = FTransform(FMatrix(Along, SY, SN, FVector::ZeroVector).ToQuat(), W, FVector(SQ.Length, SQ.Width, 1.f));
+				// Its root at the droplet (the crest it was torn from), the streak running downwind of it.
+				const FVector Centre = W + Along * (0.5 * SQ.Length * CmPerMeter);
+				Xf[I] = FTransform(FMatrix(Along, SY, SN, FVector::ZeroVector).ToQuat(), Centre, FVector(SQ.Length, SQ.Width, 1.f));
+				// -SailingDebugSprayLog: five live streamers a log, to tell off-screen, sub-pixel and under-water apart.
+				if (bLogSmoke && SmokeLogged < 5)
+				{
+					++SmokeLogged;
+					FVector2D Px(-1.0, -1.0), PxEnd(-1.0, -1.0);
+					const bool bOnScreen = LogPC && LogPC->ProjectWorldLocationToScreen(Centre, Px);
+					if (LogPC) LogPC->ProjectWorldLocationToScreen(Centre + Along * (0.5 * SQ.Length * CmPerMeter), PxEnd);
+					const double AboveWave = D.P.Z - Waves->Height(D.P.X, D.P.Y, T);
+					UE_LOG(LogTemp, Display, TEXT("Spray: streamer %d at map %.0f,%.0f,%.1f m, %.1f m from the camera, %.1f x %.1f m, alpha %.2f, %.2f m above the wave, screen %s %.0f,%.0f (half length %.0f px)"),
+						SmokeLogged, D.P.X, D.P.Y, D.P.Z, Dist, SQ.Length, SQ.Width, SQ.Alpha * SmokeAlphaScale, AboveWave,
+						bOnScreen ? TEXT("on") : TEXT("off"), Px.X, Px.Y, FVector2D::Distance(Px, PxEnd));
+				}
 				Data[0] = SQ.Alpha * SmokeAlphaScale;
 				Data[1] = 0.f;
 				Data[2] = D.Seed;

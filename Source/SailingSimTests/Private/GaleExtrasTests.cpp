@@ -49,7 +49,7 @@ bool FGaleExtrasSmokeTest::RunTest(const FString&)
 	TestTrue(TEXT("Band starts at its near edge"), FMath::IsNearlyEqual(SmokeRadius(0.f), SmokeNearM, 1e-3f));
 	TestTrue(TEXT("Band ends at its far edge"), FMath::IsNearlyEqual(SmokeRadius(1.f), SmokeFarM, 1e-2f));
 	const float Median = SmokeRadius(0.5f);
-	TestTrue(FString::Printf(TEXT("Half the tries past %.0f m (area-uniform)"), Median), Median > 170.f && Median < 185.f);
+	TestTrue(FString::Printf(TEXT("Half the tries past %.0f m (area-uniform)"), Median), FMath::IsNearlyEqual(Median, FMath::Sqrt(0.5f * (SmokeNearM * SmokeNearM + SmokeFarM * SmokeFarM)), 0.5f));
 	float LastSize = 0.f;
 	bool bGrows = true;
 	for (float R = SmokeNearM; R <= SmokeFarM; R += 10.f) { const float S = StreamerFor(R, 0.5f, 0.5f, 0.5f, 0.5f).Size; bGrows &= S >= LastSize; LastSize = S; }

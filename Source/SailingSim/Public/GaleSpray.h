@@ -43,9 +43,11 @@ namespace SailingGaleSpray
 		return FMath::SmoothStep(29.f, 38.f, float(AirKnots));
 	}
 
-	/** The smoking sea's band (m from the camera): the near crests' own spray reaches 60 m, the streamers overlap it. */
-	inline constexpr float SmokeNearM = 30.f;
-	inline constexpr float SmokeFarM = 250.f;
+	/** The smoking sea's band (m from the camera). It was 30-250 m: out there a gale sea is mostly foam and the streamers
+	 *  vanished into it (the Mac, Dec 8: ~360 alive, none seen); in storm footage what reads is the crest torn off within
+	 *  some tens of metres, crossing the dark back of the next wave. */
+	inline constexpr float SmokeNearM = 10.f;
+	inline constexpr float SmokeFarM = 80.f;
 	/** Crests tried for streamers each frame at full smoke (the near spray tries up to 96 within 60 m). */
 	inline constexpr int32 SmokeSamples = 48;
 	/** The share of the spray pool the streamers may hold at once (the bow crash keeps 45%, the near crests the rest). */

@@ -10,9 +10,9 @@ are `GaleSpray.h`'s: starting values, to be tuned against stills, not measured.
 
 ## What you would see
 
-- **Smoking sea (O1).** From about 30 kn the wind takes the tops off the breaking crests out to 250 m, so the sea seems to
+- **Smoking sea (O1).** From about 30 kn the wind takes the tops off the breaking crests near the boat, so the sea seems to
   smoke downwind. `SailingGaleSpray::SmokeFor`: 0 below 29 kn, 0.74 at the Ocean gale card's 35 kn, 1 from 38 kn.
-  `AWaterSurface::UpdateSpray` tries up to 48 crests a frame between 30 and 250 m from the camera (area-uniform), with the
+  `AWaterSurface::UpdateSpray` tries up to 48 crests a frame between 10 and 80 m from the camera (30-250 m until Dec 8) (area-uniform), with the
   near crests' fold test (the long trains' Jacobian times the chop's, under the solved cap threshold), and tears a streamer
   of spume off each one that breaks: a low streak carried at 0.65-0.9 of the wind, lifting at 0.15-0.6 m/s, living 2.5-4.5 s,
   1.5-3 m across and up to 3.5 times that far out (fewer pixels each, never fewer streamers). They are M_Spray's spume quads
@@ -125,3 +125,11 @@ Dec 8 (Mac on 2d6f2c75b): the streamers now spawn on both tiers (High 356-360, M
 High 19.95 vs 19.93 ms, Medium 13.91 vs 13.89, slip High 21.18 vs 21.34), but at 0.16 they could not be picked out:
 M_Spray's mist covers 0.131 of its quad per unit opacity, so that was about 2% cover. `kSmokeAlpha` is now 0.5 at full
 smoke and half of it where the smoke starts (29 kn), about 6.5% cover at full smoke.
+
+Dec 8 (Mac on 05308d3a9): about 359 streamers alive and still nothing seen, even smoke-only at four times the opacity.
+Changes: the band is 10-80 m (out at 30-250 m a gale sea is mostly foam, and the torn crests that read in storm footage are
+within some tens of metres, crossing the dark back of the next wave); each streak's root now sits at the crest it was torn
+from and the streak runs downwind of it (it was centred on the crest, half of it upwind). `-SailingDebugSprayLog` adds, every
+5 s, a line for five live streamers: map position, distance to the camera, length x width, opacity, height above the wave,
+and where they land on screen (on/off, pixels, half length in pixels), to tell off-screen, sub-pixel, under-water and
+drawn-but-unseen apart.
