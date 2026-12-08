@@ -91,6 +91,9 @@ private:
 	/** W5b: the storm's rain curtains and rain foot from afar, where the rain field (FStormRain or the radar) says it rains. */
 	void UpdateRainCurtains(const FVector& CameraPos, float DeltaSeconds);
 	void UpdateRainWall(const FVector& CameraPos);
+	/** docs/waterspouts/: each spout's funnel and spray skirt (WaterspoutVisuals.cpp), rebuilt each frame from the game
+	 * mode's spouts (Waterspout.h's shape: FunnelRadiusAt, FunnelOpacityAt, SprayRingRadius). */
+	void UpdateWaterspouts(const FVector& CameraPos);
 	/** docs/sky-churn/: the storm cloud's churn (M_CloudLayers' Churn) and the scud cards under its deck (StormSky.h). */
 	void UpdateStormSky(const FVector& CameraPos, float DeltaSeconds);
 	void UpdateLightning(float DeltaSeconds, const FVector& CameraPos);
@@ -232,6 +235,9 @@ private:
 	TArray<FRainCurtain> Curtains;
 	float CurtainClock = 0.f;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UProceduralMeshComponent> Bolt;
+	/** docs/waterspouts/: one procedural mesh per spout slot (section 0 the funnel, 1 the spray skirt), M_Waterspout. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> SpoutMeshes;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SpoutMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BoltMaterial;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UDirectionalLightComponent> FlashLight;
 	/** Night: a dim, cool light from high in the sky (moonlight and the glow of the coast's towns). */
