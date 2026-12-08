@@ -161,3 +161,11 @@ After the merge (#897), from the storm research thread's read of real footage:
   4 m at full ink (same add-light blend and Lift as the layers), gone by 6 m (`RainV2.h DropPixelsAt`, `DropInkAt`).
   Judge in a clip while the camera pans (parallax is the reason for the box), then measure again: wider quads cost fill.
   High keeps none until the look passes.
+
+Mac result (Dec 8, 6d4fdfa): the drops read as rain close to the boat in a panning clip (1,000 more natural than 2,000)
+and cost nothing measurable on the storm view (High, main vs head x3: 20.52/20.58 default, 20.57/20.47 with 1,000,
+20.59/20.60 with 2,000 ms). So High now draws 1,000 by default (`RainV2.h HighDrops`); Medium none, Ultra 6,000.
+The gust sheets at 3 to 1 still don't read as bands, even with `-SailingDebugRainSheets`: the layers sit within 4-60 m of
+the camera, inside one 55 m band, so a band passing shows as the whole shower thickening and thinning, not as a sheet
+crossing the water. Left there for Dec 18 (the storm research thread's call); a visible marching sheet needs the far
+curtains (M_RainCurtain) to carry the bands.

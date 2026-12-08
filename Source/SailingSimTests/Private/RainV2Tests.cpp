@@ -103,9 +103,9 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 
 	// The drop box: Ultra by default, inside the box, moving with the drops' velocity, fixed in the world.
 	TestEqual(TEXT("Drops: none on Medium"), DropCount(1), 0);
-	TestEqual(TEXT("Drops: none on High by default"), DropCount(2), 0);
+	TestEqual(TEXT("Drops: 1,000 on High"), DropCount(2), 1000);
 	TestEqual(TEXT("Drops: 6,000 on Ultra"), DropCount(3), 6000);
-	TestEqual(TEXT("-SailingRainDrops=2000 on High draws 2,000"), DropCountFor(2, HighDrops), 2000);
+	TestEqual(TEXT("-SailingRainDrops=2000 on High draws 2,000"), DropCountFor(2, 2000), 2000);
 	TestEqual(TEXT("-SailingRainDrops is held to the box's most"), DropCountFor(3, 99999), MaxDrops);
 	TestEqual(TEXT("-SailingRainDrops=0 draws none"), DropCountFor(3, 0), 0);
 	TestEqual(TEXT("No -SailingRainDrops: the tier's count"), DropCountFor(3, -1), 6000);
