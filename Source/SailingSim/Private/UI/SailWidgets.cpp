@@ -1,4 +1,5 @@
 #include "UI/SailWidgets.h"
+#include "SailingBindings.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElements.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -168,7 +169,14 @@ namespace SailUI
 				else Rest.AppendChar(Ch);
 			}
 			Rest.TrimStartAndEndInline();
-			const FString Up = Rest.ToUpper();
+			FString Up = Rest.ToUpper();
+			// A PlayStation pad's names (SailingBindings::PadLabel on a DualSense) parse to the same glyphs, kept under the Xbox
+			// letters: the glyph is drawn in the style of the pad last used (PaintOne), whichever names the text was built with.
+			static const TMap<FString, FString> PlayStationToXbox = {
+				{ TEXT("CROSS"), TEXT("A") }, { TEXT("CIRCLE"), TEXT("B") }, { TEXT("SQUARE"), TEXT("X") }, { TEXT("TRIANGLE"), TEXT("Y") },
+				{ TEXT("L1"), TEXT("LB") }, { TEXT("R1"), TEXT("RB") }, { TEXT("L2"), TEXT("LT") }, { TEXT("R2"), TEXT("RT") },
+				{ TEXT("CREATE"), TEXT("VIEW") }, { TEXT("OPTIONS"), TEXT("MENU") } };
+			if (const FString* Xbox = PlayStationToXbox.Find(Up)) Up = *Xbox;
 			if (Up == TEXT("A") || Up == TEXT("B") || Up == TEXT("X") || Up == TEXT("Y")) { G.Kind = EPadGlyph::Face; G.Label = Up; }
 			else if (Up == TEXT("LB") || Up == TEXT("RB")) { G.Kind = EPadGlyph::Bumper; G.Label = Up; }
 			else if (Up == TEXT("LT") || Up == TEXT("RT")) { G.Kind = EPadGlyph::Trigger; G.Label = Up; }
@@ -239,6 +247,7 @@ namespace SailUI
 
 		private:
 			static constexpr float GlyphH = 24.f;
+			static bool PlayStation() { return SailingBindings::PadStyle() == SailingBindings::EPadStyle::PlayStation; }
 			static constexpr float GlyphGap = 5.f;
 
 			static void Fill(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, FVector2f At, FVector2f Size, const FSlateBrush* Brush, const FLinearColor& Tint)
@@ -266,6 +275,34 @@ namespace SailUI
 				switch (G.Kind)
 				{
 				case EPadGlyph::Face:
+				if (PlayStation())
+				{
+					// A DualSense's shapes, drawn (no platform artwork, and no font has to carry them): the ring stays the pad's
+					// neutral edge and the shape takes the colour the PlayStation symbols are known by, softened.
+					const FLinearColor Mark = G.Label == TEXT("A") ? Hex(0x7FA8E8) : G.Label == TEXT("B") ? Hex(0xE2685E) : G.Label == TEXT("X") ? Hex(0xD98CC6) : Hex(0x4FC2A6);
+					Fill(Out, Layer, Geo, At, FVector2f(GlyphH, GlyphH), Rounded(Body, GlyphH * 0.5f, Edge, 1.5f), Tint);
+					const float R = 5.f;
+					if (G.Label == TEXT("A"))
+					{
+						Stroke(Out, Layer + 1, Geo, { Mid + FVector2f(-R, -R), Mid + FVector2f(R, R) }, Tint * Mark, 1.8f);
+						Stroke(Out, Layer + 1, Geo, { Mid + FVector2f(-R, R), Mid + FVector2f(R, -R) }, Tint * Mark, 1.8f);
+					}
+					else if (G.Label == TEXT("B"))
+					{
+						const float D = 2.f * R + 1.f;
+						Fill(Out, Layer + 1, Geo, Mid - FVector2f(D, D) * 0.5f, FVector2f(D, D), Rounded(FLinearColor::Transparent, D * 0.5f, Mark, 1.8f), Tint);
+					}
+					else if (G.Label == TEXT("X"))
+					{
+						Stroke(Out, Layer + 1, Geo, { Mid + FVector2f(-R, -R), Mid + FVector2f(R, -R), Mid + FVector2f(R, R), Mid + FVector2f(-R, R), Mid + FVector2f(-R, -R) }, Tint * Mark, 1.8f);
+					}
+					else
+					{
+						Stroke(Out, Layer + 1, Geo, { Mid + FVector2f(0.f, -R - 1.f), Mid + FVector2f(R + 0.5f, R - 0.5f), Mid + FVector2f(-R - 0.5f, R - 0.5f), Mid + FVector2f(0.f, -R - 1.f) }, Tint * Mark, 1.8f);
+					}
+					break;
+				}
+				else
 				{
 					// The pad's own colours, softened, as the ring: the disc stays ink so the letter reads.
 					const FLinearColor Ring = G.Label == TEXT("A") ? Hex(0x58B87A) : G.Label == TEXT("B") ? Hex(0xE2685E) : G.Label == TEXT("X") ? Hex(0x5B9BE0) : Hex(0xE2B94A);
@@ -275,11 +312,11 @@ namespace SailUI
 				}
 				case EPadGlyph::Bumper:
 					Fill(Out, Layer, Geo, At + FVector2f(0.f, 3.f), FVector2f(W, 18.f), RoundedCorners(Body, FVector4(9.f, 9.f, 3.f, 3.f), Edge, 1.5f), Tint);
-					Letters(Out, Layer + 1, Geo, G.Label, Mid, 9.f, Tint * Lit);
+					Letters(Out, Layer + 1, Geo, PlayStation() ? FString(G.Label == TEXT("LB") ? TEXT("L1") : TEXT("R1")) : G.Label, Mid, 9.f, Tint * Lit);
 					break;
 				case EPadGlyph::Trigger:
 					Fill(Out, Layer, Geo, At, FVector2f(W, GlyphH), RoundedCorners(Body, FVector4(4.f, 4.f, 11.f, 11.f), Edge, 1.5f), Tint);
-					Letters(Out, Layer + 1, Geo, G.Label, Mid + FVector2f(0.f, 0.5f), 9.f, Tint * Lit);
+					Letters(Out, Layer + 1, Geo, PlayStation() ? FString(G.Label == TEXT("LT") ? TEXT("L2") : TEXT("R2")) : G.Label, Mid + FVector2f(0.f, 0.5f), 9.f, Tint * Lit);
 					break;
 				case EPadGlyph::Dpad:
 				{
@@ -313,6 +350,12 @@ namespace SailUI
 				}
 				case EPadGlyph::View:
 					Fill(Out, Layer, Geo, At + FVector2f(0.f, 3.f), FVector2f(W, 18.f), Rounded(Body, 9.f, Edge, 1.5f), Tint);
+					if (PlayStation())
+					{
+						// Create: three short slanted strokes, as on the DualSense.
+						for (int32 I = -1; I <= 1; ++I) Stroke(Out, Layer + 1, Geo, { Mid + FVector2f(I * 3.5f - 1.5f, 4.f), Mid + FVector2f(I * 3.5f + 1.5f, -4.f) }, Tint * Lit, 1.3f);
+						break;
+					}
 					// Two overlapping windows.
 					Stroke(Out, Layer + 1, Geo, { Mid + FVector2f(-5.f, -1.f), Mid + FVector2f(-5.f, -4.f), Mid + FVector2f(2.f, -4.f), Mid + FVector2f(2.f, -1.f) }, Tint * Lit, 1.2f);
 					Stroke(Out, Layer + 1, Geo, { Mid + FVector2f(-2.f, -1.f), Mid + FVector2f(5.f, -1.f), Mid + FVector2f(5.f, 4.f), Mid + FVector2f(-2.f, 4.f), Mid + FVector2f(-2.f, -1.f) }, Tint * Lit, 1.2f);

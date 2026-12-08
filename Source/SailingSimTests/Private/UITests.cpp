@@ -1211,6 +1211,60 @@ bool FSailingUIPadGlyphsTest::RunTest(const FString&)
 	return true;
 }
 
+// PlayStation pads (docs/dualsense/): which names a pad gets from what the engine knows of it, the names themselves, and
+// that the PlayStation names parse to the same glyphs as the Xbox ones (drawn in the style of the pad last used).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIPadStyleTest, "SailingSim.UI.PadStyle", UIFlags)
+bool FSailingUIPadStyleTest::RunTest(const FString&)
+{
+	using SailingBindings::EPadStyle;
+	using SailingBindings::PadStyleFor;
+	auto Is = [this](const TCHAR* What, EPadStyle Got, EPadStyle Want) { TestTrue(What, Got == Want); };
+	// The Mac's GameController names (FAppleControllerInterface) and GameInput's ids from DefaultInput.ini.
+	Is(TEXT("Mac DualSense"), PadStyleFor(true, TEXT("PS5 Wireless Controller"), TEXT("Gamepad"), false), EPadStyle::PlayStation);
+	Is(TEXT("Mac DualShock 4"), PadStyleFor(true, TEXT("PS4 Wireless Controller"), TEXT("Gamepad"), false), EPadStyle::PlayStation);
+	Is(TEXT("Mac Xbox pad"), PadStyleFor(true, TEXT("Xbox Wireless Controller"), TEXT("Gamepad"), false), EPadStyle::Xbox);
+	Is(TEXT("GameInput DualSense id"), PadStyleFor(true, TEXT("GameInput"), TEXT("DualSense"), true), EPadStyle::PlayStation);
+	Is(TEXT("Anything GameInput reads on Windows"), PadStyleFor(true, TEXT("GameInput"), TEXT("Hid"), true), EPadStyle::PlayStation);
+	Is(TEXT("XInput (Xbox pads, Steam Input's virtual pad)"), PadStyleFor(true, TEXT("XInputInterface"), TEXT("XInputController"), true), EPadStyle::Xbox);
+	Is(TEXT("No descriptor on Windows: GameInput's Sony pad"), PadStyleFor(false, FString(), FString(), true), EPadStyle::PlayStation);
+	Is(TEXT("No descriptor elsewhere"), PadStyleFor(false, FString(), FString(), false), EPadStyle::Xbox);
+
+	const FString CrossName = SailingBindings::PadLabel(EKeys::Gamepad_FaceButton_Bottom, EPadStyle::PlayStation);
+	TestEqual(TEXT("Cross"), CrossName, FString(TEXT("Cross")));
+	TestEqual(TEXT("A on an Xbox pad"), SailingBindings::PadLabel(EKeys::Gamepad_FaceButton_Bottom, EPadStyle::Xbox), FString(TEXT("A")));
+	TestEqual(TEXT("L1"), SailingBindings::PadLabel(EKeys::Gamepad_LeftShoulder, EPadStyle::PlayStation), FString(TEXT("L1")));
+	TestEqual(TEXT("R2 (trigger axis)"), SailingBindings::PadLabel(EKeys::Gamepad_RightTriggerAxis, EPadStyle::PlayStation), FString(TEXT("R2")));
+	TestEqual(TEXT("Options"), SailingBindings::PadLabel(EKeys::Gamepad_Special_Right, EPadStyle::PlayStation), FString(TEXT("Options")));
+	TestEqual(TEXT("Create"), SailingBindings::PadLabel(EKeys::Gamepad_Special_Left, EPadStyle::PlayStation), FString(TEXT("Create")));
+	TestEqual(TEXT("The D-pad keeps its name"), SailingBindings::PadLabel(EKeys::Gamepad_DPad_Up, EPadStyle::PlayStation), FString(TEXT("D-pad up")));
+	TestEqual(TEXT("Sticks keep theirs"), SailingBindings::PadLabel(EKeys::Gamepad_LeftX, EPadStyle::PlayStation), FString(TEXT("Left stick")));
+
+	// Every PlayStation name parses to the glyph its Xbox twin does.
+	const TPair<const TCHAR*, const TCHAR*> Twins[] = {
+		{ TEXT("Cross"), TEXT("A") }, { TEXT("Circle"), TEXT("B") }, { TEXT("Square"), TEXT("X") }, { TEXT("Triangle"), TEXT("Y") },
+		{ TEXT("L1"), TEXT("LB") }, { TEXT("R1"), TEXT("RB") }, { TEXT("L2"), TEXT("LT") }, { TEXT("R2"), TEXT("RT") },
+		{ TEXT("Create"), TEXT("View") }, { TEXT("Options"), TEXT("Menu") } };
+	for (const TPair<const TCHAR*, const TCHAR*>& T : Twins)
+	{
+		const TArray<SailUI::FPadGlyph> Ps = SailUI::ParsePadGlyphs(T.Key);
+		const TArray<SailUI::FPadGlyph> Xb = SailUI::ParsePadGlyphs(T.Value);
+		TestTrue(FString::Printf(TEXT("'%s' draws as '%s'"), T.Key, T.Value), Ps.Num() == 1 && Xb.Num() == 1 && Ps[0] == Xb[0]);
+	}
+	const TArray<SailUI::FPadGlyph> Pair = SailUI::ParsePadGlyphs(TEXT("L1 / R1"));
+	TestTrue(TEXT("'L1 / R1' is two bumpers"), Pair.Num() == 2 && Pair[0].Kind == SailUI::EPadGlyph::Bumper && Pair[1].Kind == SailUI::EPadGlyph::Bumper);
+
+	// The style the prompts follow is the pad last used; put it back for the tests after this one.
+	const EPadStyle Was = SailingBindings::PadStyle();
+	SailingBindings::SetPadStyle(EPadStyle::PlayStation);
+	if (FString Forced; !FParse::Value(FCommandLine::Get(), TEXT("-SailingPadStyle="), Forced))
+	{
+		TestEqual(TEXT("PadLabel follows the pad last used"), SailingBindings::PadLabel(EKeys::Gamepad_FaceButton_Right), FString(TEXT("Circle")));
+		TestEqual(TEXT("PadColumnText too"), SailingBindings::PadColumnText(EKeys::Gamepad_FaceButton_Top, FKey()), FString(TEXT("Triangle")));
+	}
+	SailingBindings::SetPadStyle(Was);
+	return true;
+}
+
 // The opening splash (docs/splash/): its fade timeline, the skip, and what it shows.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUISplashTimelineTest, "SailingSim.UI.Splash.Timeline", UIFlags)
 bool FSailingUISplashTimelineTest::RunTest(const FString&)
