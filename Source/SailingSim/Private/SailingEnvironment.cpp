@@ -1895,6 +1895,21 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 		const FCloudSky Sky = W.Sky;
 		const FGustFront Front = W.Front;
 		const FLakeData* Lake = GM->GetLake().IsLoaded() ? &GM->GetLake() : nullptr;
+		// docs/waterspouts/: each spout's parent cloud, over the top of its funnel (where it meets the base).
+		std::vector<FWeatherMap::FParentCell> Parents;
+		{
+			const Sailing::FWaterspoutField& Spouts = GM->GetWaterspouts();
+			const double Now = GM->GetSimTime();
+			for (int32 I = 0; I < Spouts.Num; ++I)
+			{
+				const Sailing::FWaterspout& S = Spouts.Spouts[I];
+				if (!S.Alive(Now)) continue;
+				const Sailing::Vec3 Top = S.TopAt(Now);
+				FWeatherMap::FParentCell P;
+				P.X = Top.X; P.Y = Top.Y;
+				Parents.push_back(P);
+			}
+		}
 		const FVector2D CamMap = SailingFrame::ToMap(GetWorld(), CameraPos);   // the weather map is painted in the map frame
 		const double Cx = CamMap.X, Cy = CamMap.Y;
 		// World streaming: a copy of the terrain (it shares the heights): the tiles may be swapped while the worker reads.
@@ -1903,9 +1918,10 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 			TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WeatherMapTerrainCopy);
 			if (Lake) Terrain = MakeShared<const Sailing::FLakeTerrain>(Lake->Terrain);
 		}
-		PendingWeatherMap = Async(EAsyncExecution::ThreadPool, [Sky, Front, Terrain, Cx, Cy, Tw]()
+		PendingWeatherMap = Async(EAsyncExecution::ThreadPool, [Sky, Front, Terrain, Cx, Cy, Tw, Parents]()
 		{
 			FWeatherMap Map;
+			Map.ParentCells = Parents;
 			if (Terrain)
 			{
 				// Cumulus build over the heated land, not the lake.

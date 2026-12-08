@@ -78,4 +78,8 @@ Material change: `MATERIALS_ONLY=build_waterspout scripts/make-content.sh` (or t
   The decay stills were mature: the arg stretched the life to keep any age mature. It now keeps the spout's own life
   (660 s for the arg's spout), stretched only when the age is past it, so ages 30/75/120/300/560 are dark spot, spiral,
   spray ring, mature and decay as listed.
+- p906f: seen from the water looking up, the funnel reached the base and ended in blue sky (fair cumulus are scattered
+  cells, none over it). Each live spout now paints its parent cloud into the weather map over the funnel's top
+  (`FWeatherMap::ParentCells`: a building cell 600 m in radius, as tall as the field's largest); `SailingSim.Visual.SpoutParentCloud`.
+  The sky cache's panorama takes up a new cell within its own refresh.
 
