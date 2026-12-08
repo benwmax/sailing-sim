@@ -10,6 +10,7 @@
 #include "Misc/PackageName.h"
 #include "CourseMarks.h"
 #include "GreenWater.h"
+#include "GaleSpray.h"
 #include "SailingFrame.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "BenchRunner.h"
@@ -2614,6 +2615,8 @@ void ASailboatPawn::UpdateBoatWetness(float DeltaSeconds)
 		}
 		SprayWetness = FMath::Clamp(SprayWetness + Throw - DeltaSeconds / 40.f, 0.f, 1.f);
 	}
+	// docs/gale-spray/ (O8): in a gale at sea (0 elsewhere) the deck stays awash longer and the spray landing on her rings it.
+	const float GaleSmoke = SailingGaleSpray::On() ? SailingGaleSpray::SmokeFor(GM->GetWaves().GetParams().AirWindKnots(), GM->GetLake().bOcean) : 0.f;
 	// Storm look 2 (docs/storm-look/green-water/): solid water over her sheer (the bow buried, the lee rail under) comes
 	// aboard as a sheet streaming over the deck (M_BoatSurface's and the hero's Wash), soaks the deck and tops up its low
 	// spots; it runs off over the side and out of the cockpit in a couple of seconds. AWaterSurface throws the sheets.
@@ -2629,7 +2632,7 @@ void ASailboatPawn::UpdateBoatWetness(float DeltaSeconds)
 			SprayWetness = FMath::Max(SprayWetness, In);
 			PuddleLevel = FMath::Min(1.f, PuddleLevel + DeltaSeconds * 0.4f * In);
 		}
-		WashLevel = FMath::Max(0.f, WashLevel - DeltaSeconds / 1.8f);
+		WashLevel = FMath::Max(0.f, WashLevel - DeltaSeconds / (1.8f * SailingGaleSpray::GreenFor(GaleSmoke).Drain));
 		UKismetMaterialLibrary::SetScalarParameterValue(this, BoatParameters, TEXT("Wash"), WashLevel);
 		UKismetMaterialLibrary::SetScalarParameterValue(this, BoatParameters, TEXT("WashSide"), WashSide);
 	}
@@ -2647,7 +2650,10 @@ void ASailboatPawn::UpdateBoatWetness(float DeltaSeconds)
 	{
 		const float Heel = FMath::Clamp(float(FMath::Abs(T.Heel)) / 0.3f, 0.f, 1.f);
 		PuddleLevel = FMath::Clamp(PuddleLevel + DeltaSeconds * (Rain * 0.0017f - 0.0011f - 0.01f * Heel * PuddleLevel), 0.f, 1.f);
-		UKismetMaterialLibrary::SetScalarParameterValue(this, BoatParameters, TEXT("Rain"), Rain);
+		// docs/gale-spray/: the driving spray landing on her deck rings it as rain does (never more than steady rain's full value;
+		// the puddles still fill from the rain alone).
+		const float DeckSpray = GaleSmoke > 0.f && Water ? SailingGaleSpray::DeckRainFor(Water->GetDeckSprayHits()) : 0.f;
+		UKismetMaterialLibrary::SetScalarParameterValue(this, BoatParameters, TEXT("Rain"), FMath::Max(Rain, DeckSpray));
 		UKismetMaterialLibrary::SetScalarParameterValue(this, BoatParameters, TEXT("Puddle"), PuddleLevel);
 		UpdateDrips(DeltaSeconds);
 	}

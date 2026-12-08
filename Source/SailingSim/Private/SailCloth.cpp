@@ -2,6 +2,7 @@
 #include "ProceduralMeshComponent.h"
 #include "SailingSim.h"
 #include "BoatModel.h"
+#include "GaleSpray.h"
 
 using namespace Sailing;
 
@@ -478,6 +479,12 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 		Accumulator -= H;
 		ComputeNormals(Normals);
 		const float T = Drive.Time - Accumulator;
+		const SailingGaleSpray::FFlog Flog = SailingGaleSpray::FlogFor(Drive.ApparentWindKnots, Drive.bGaleFlog);
+		// (This substep's beat, then the phase moved on; off, it follows the old beat's clock, so turning it on doesn't jump the
+		// cloth. Wrapped to keep the float precise.)
+		if (!Drive.bGaleFlog) FlogPhase = FMath::Fmod(2.f * PI * 4.f * T, 2.f * PI);
+		const float FlogBeat = FlogPhase;
+		if (Drive.bGaleFlog) FlogPhase = FMath::Fmod(FlogPhase + 2.f * PI * Flog.Hz * H, 2.f * PI);
 		for (int32 R = 0; R < Rows; ++R)
 		{
 			const float Load = RowLoad[R];
@@ -504,10 +511,12 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 				const FVector Velocity = (Pos[I] - Prev[I]) * (bWet ? 0.6f : 0.94f);
 				Prev[I] = Pos[I];
 				FVector Next = Pos[I] + Velocity + (Target[I] - Pos[I]) * (bWet ? 0.1f * Stiff : Stiff);
-				// Flogging: a wave running aft along a slack panel at 3-5 Hz, stronger in more wind.
+				// Flogging: a wave running aft along a slack panel at 3-5 Hz, stronger in more wind. (docs/gale-spray/: at sea past
+				// 24 kn of apparent wind, harder at the same beat by SailingGaleSpray::FlogFor, on a phase carried between substeps.)
 				const float Slack = bWet ? 0.f : (1.f - Load) * Width * (1.f - HeadHold);
-				const float Wind = FMath::Clamp(Drive.ApparentWindKnots / 15.f, 0.2f, 1.6f);
-				Next += Normals[I] * (Slack * Wind * 1.4f * FMath::Sin(2.f * PI * 4.f * T - U * 9.f + R * 0.25f) * FMath::Sqrt(U + 0.05f));
+				const float Wind = Flog.Amp;
+				const float Beat = Drive.bGaleFlog ? FlogBeat : 2.f * PI * 4.f * T;
+				Next += Normals[I] * (Slack * Wind * 1.4f * FMath::Sin(Beat - U * 9.f + R * 0.25f) * FMath::Sqrt(U + 0.05f));
 				// A slack spinnaker sags as it collapses.
 				if (Kind == ESailKind::Spinnaker) Next += Drive.GravityBody * (Slack * 0.35f);
 				Pos[I] = Next;
