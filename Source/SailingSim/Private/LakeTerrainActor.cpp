@@ -1425,6 +1425,7 @@ void ALakeTerrainActor::PlaceReeds()
 			}
 		}
 	}
+	int32 WindSlots[3] = { -1, -1, -1 };	// slots swapped to their wind twins per kind (-1: not placed)
 	for (int32 Kind = 0; Kind < 5; ++Kind)
 	{
 		if (!Meshes[Kind] || Out[Kind].Num() == 0) continue;
@@ -1434,7 +1435,7 @@ void ALakeTerrainActor::PlaceReeds()
 		C->SetStaticMesh(Meshes[Kind]);
 		// Wet world (docs/wet-world/): cattails, rushes and the bank grass bend in the gust waves (MI_PlantWind_*); the floating
 		// weed lies on the water and the far strips only shimmer (M_FarWeed's sheen), so they keep their materials.
-		if (Kind <= 2) SailingPlants::ApplyWind(C);
+		if (Kind <= 2) WindSlots[Kind] = SailingPlants::ApplyWind(C);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->bAffectDynamicIndirectLighting = false;
 		C->bAffectDistanceFieldLighting = false;
@@ -1453,6 +1454,11 @@ void ALakeTerrainActor::PlaceReeds()
 	}
 	SAIL_LOG(Display, TEXT("Reeds: %d cattail, %d rush, %d bank grass, %d weed clumps and %d far strips (first at %s)"), Out[0].Num(), Out[1].Num(), Out[2].Num(), Out[3].Num(), Out[4].Num(),
 		Out[0].Num() ? *(Out[0][Out[0].Num() / 2].GetLocation() / CmPerMeter).ToString() : TEXT("-"));
+	// Wet world: which plants carry the bend (a kind left at 0 keeps its still material; docs/wet-world/).
+	SAIL_LOG(Display, TEXT("Reeds wind twins: cattail %d of %d slots, rush %d of %d, bank grass %d of %d (range %.0f m, Nanite %d/%d/%d)"),
+		WindSlots[0], Meshes[0] ? Meshes[0]->GetStaticMaterials().Num() : 0, WindSlots[1], Meshes[1] ? Meshes[1]->GetStaticMaterials().Num() : 0,
+		WindSlots[2], Meshes[2] ? Meshes[2]->GetStaticMaterials().Num() : 0, SailingPlants::WindRangeM(),
+		Meshes[0] ? int32(Meshes[0]->HasValidNaniteData()) : -1, Meshes[1] ? int32(Meshes[1]->HasValidNaniteData()) : -1, Meshes[2] ? int32(Meshes[2]->HasValidNaniteData()) : -1);
 }
 
 void ALakeTerrainActor::PlaceShoreEdges()
