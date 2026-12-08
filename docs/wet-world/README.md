@@ -68,10 +68,11 @@ material rebuild looks exactly as before.
 ## Cost (estimates: to be measured on the Mac's world gate)
 
 - Plants: a short vertex function on the reeds, bank grass and the club's grass within the tier's range (Low 0, i.e. still;
-  Medium 150 m, High and Ultra 300 m: `SailingPlants::WindRangeM`, `MPC_World.PlantWindRange`; the components stop the
+  Medium and High 150 m, Ultra 300 m: `SailingPlants::WindRangeM`, `MPC_World.PlantWindRange`; the components stop the
   vertex offset at the range, the shader fades it out over 69-94% of it so nothing pops), and a few pixel instructions.
   `-SailingPlantWindRange=<m>` overrides it for measuring. Measured Dec 8 on the Mac at a reed stand 60 m off in the storm
-  (High, three alternating pairs): 80 m 22.08 ms against 200 m 22.03 ms, noise, so the ranges went up from 80/80/200. The reed
+  (High, three alternating pairs): 80 m 22.08 ms against 200 m 22.03 ms, noise, so the ranges went up from 80/80/200. High at 300 m then cost +0.28 ms on the gate's
+  slip view in fair weather (main 21.23 ms, 45.2 fps, at the floor) and +0.19 ms at the reed stand, so High is 150 m. The reed
   meshes are Nanite: a material with a vertex offset takes Nanite's slower programmable path inside that distance. This
   is the cost to watch: estimate 0.2-0.5 ms on High at a reedy shore view (slip, g5-shore), less on Medium.
 - Their shadows stay put (the components are `ShadowCacheInvalidationBehavior::Static`): moving shadows would redraw the

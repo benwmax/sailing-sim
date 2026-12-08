@@ -44,8 +44,9 @@ BEND_WIND = 18.0     # m/s (35 kn) at which the steady lean reaches its full sha
 # the motion fades out over FADE_SHARE of it and the components stop running the vertex offset at the range itself. The
 # storm budget's fallback is a shorter range on High before anything is cut (Medium's 80 m).
 # Storm budget: 80 m vs 200 m measured as noise on the Mac (Dec 8, reed stand at 60 m, three alternating pairs: 22.08 vs
-# 22.03 ms), so Medium 150 m, High and Ultra 300 m (storm research thread's call). Change here and in ShorePlants.cpp.
-PLANT_RANGE_M = {"Low": 0.0, "Medium": 150.0, "High": 300.0, "Ultra": 300.0}
+# 22.03 ms), so Medium 150 m, High and Ultra 300 m; then High 300 m cost +0.28 ms on the gate's slip view (at its 45 fps floor)
+# and +0.19 ms at the reed stand, so High fell back to 150 m (Dec 8). Change here and in ShorePlants.cpp.
+PLANT_RANGE_M = {"Low": 0.0, "Medium": 150.0, "High": 150.0, "Ultra": 300.0}
 FADE_SHARE = (0.69, 0.94)
 MAX_HEIGHT = 2.4     # m: the tallest cattail stalk at its tallest scale
 # Needs: GUST, float pwH (m above the clump's foot, world size), float pwRand (0..1, per clump), float pwDist (m to the
