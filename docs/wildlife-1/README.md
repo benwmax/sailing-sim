@@ -202,6 +202,11 @@ density to what they had (and the last three turn the spells off).
   none inside 250 m). All five worlds pass. Ray Hubbard in November at 9 am, moored: first close bird at 0 to 12 s
   (was 0 to 372 s before the passing flocks were placed partway in), one within 250 m 48 to 72% of the time.
   `WILDLIFE_DEBUG=1` prints each bird found under the ground.
+  A run's count passes within 40% of what the table expects, 1.5 flocks, or 1.5 sd of chance (sqrt of the expected
+  count), whichever is widest: since the Dec 5 thinning a spot expects 2 to 5 flocks, and one 10-minute run wanders by
+  about its square root (Texas City Dike in October read 2.6 against 4.5 on main while the world as a whole read 1.01x).
+  Each world's runs are then summed and must land within 15% of the sum expected (`COUNT DRIFT`): that is where a real
+  undercount shows. Dec 8 2026, all five worlds: 1.01x to 1.08x.
 - `scripts/make-birds.sh` (Mac, after `build.sh` and `make-content.sh`): Blender builds the bodies, the editor builds
   `M_BirdFar` and `M_BirdMid` and imports the bodies to `/Game/Wildlife/Birds` (`scripts/import_birds.py`).
   `BLENDER=<a python with the bpy module>` works in place of Blender. On the PC the same two steps run by hand:
