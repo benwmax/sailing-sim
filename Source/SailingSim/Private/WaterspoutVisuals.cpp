@@ -12,6 +12,8 @@
 #include "SailingSim.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerController.h"
 
 
 namespace SailingSpoutVisuals
@@ -90,8 +92,35 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 	const FVector2D Cam = SailingFrame::ToMap(GetWorld(), CameraPos);
 	const bool bMedium = USailingSettings::Get()->Quality <= ESailingQuality::Medium;
 	static FBuild B;
+	// -SailingDebugWaterspout: a line a spout every 5 s (where it is, its stage, whether it is drawn and where it lands on
+	// screen), and the funnel drawn three times as dense, to tell "not drawn" from "drawn but not seen" in a still.
+	static SailingArgs::FCachedFlag DebugArg(TEXT("SailingDebugWaterspout"));
+	static double NextLog = 0.0;
+	const bool bLog = DebugArg.Get() && (Now >= NextLog || Now < NextLog - 10.0);
+	if (bLog) NextLog = Now + 5.0;
+	const APlayerController* LogPC = bLog ? UGameplayStatics::GetPlayerController(this, 0) : nullptr;
+	if (bLog)
+	{
+		SAIL_LOG(Display, TEXT("Waterspout look: %d spouts, camera at map %.0f,%.0f, material %s%s"), Field.Num, Cam.X, Cam.Y,
+			SpoutMaterial ? *SpoutMaterial->GetName() : TEXT("MISSING"), NoLookArg.Get() ? TEXT(", hidden by -SailingNoWaterspoutLook") : TEXT(""));
+	}
 	for (int32 I = 0; I < FWaterspoutField::kMax; ++I)
 	{
+		if (bLog && I < Field.Num)
+		{
+			const FWaterspout& S = Field.Spouts[I];
+			const Vec3 F = S.FootAt(Now);
+			const FVector FootW = SailingFrame::FromMapCm(GetWorld(), FVector(F.X, F.Y, 0.0) * CmPerMeter);
+			const FVector MidW = SailingFrame::FromMapCm(GetWorld(), FVector(F.X, F.Y, 0.3 * S.CloudBaseM) * CmPerMeter);
+			FVector2D PxFoot(-1.0, -1.0), PxMid(-1.0, -1.0);
+			const bool bFoot = LogPC && LogPC->ProjectWorldLocationToScreen(FootW, PxFoot);
+			const bool bMid = LogPC && LogPC->ProjectWorldLocationToScreen(MidW, PxMid);
+			SAIL_LOG(Display, TEXT("Waterspout look: spout %d foot at map %.0f,%.0f, %.0f m from the camera, alive %d, stage %d, age %.0f of %.0f s, tip %.2f, ring %.2f, opacity at 0.3 %.2f, radius at 0.3 %.1f m, mesh %s, foot %s %.0f,%.0f, 30%% up %s %.0f,%.0f"),
+				I, F.X, F.Y, FMath::Sqrt(FMath::Square(F.X - Cam.X) + FMath::Square(F.Y - Cam.Y)), S.Alive(Now) ? 1 : 0, int32(S.StageAt(Now)),
+				Now - S.StartTime, S.LifeSeconds, S.FunnelTipS(Now), S.SprayRing(Now), S.FunnelOpacityAt(0.3, Now), S.FunnelRadiusAt(0.3, Now),
+				SpoutMeshes.IsValidIndex(I) && SpoutMeshes[I] ? (SpoutMeshes[I]->IsVisible() ? TEXT("shown") : TEXT("hidden")) : TEXT("none yet"),
+				bFoot ? TEXT("on") : TEXT("off"), PxFoot.X, PxFoot.Y, bMid ? TEXT("on") : TEXT("off"), PxMid.X, PxMid.Y);
+		}
 		const bool bHas = !bOff && I < Field.Num && Field.Spouts[I].Alive(Now);
 		if (!bHas)
 		{
@@ -152,7 +181,16 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 				A = S.FunnelOpacityAt(Sh, Now);
 			});
 			Send(M, 0, B);
-			if (M->GetMaterial(0) != SpoutMaterial) M->SetMaterial(0, SpoutMaterial);
+			if (DebugArg.Get())
+			{
+				if (!Cast<UMaterialInstanceDynamic>(M->GetMaterial(0)))
+				{
+					UMaterialInstanceDynamic* Dense = UMaterialInstanceDynamic::Create(SpoutMaterial, M);
+					Dense->SetScalarParameterValue(TEXT("Density"), 2.1f);
+					M->SetMaterial(0, Dense);
+				}
+			}
+			else if (M->GetMaterial(0) != SpoutMaterial) M->SetMaterial(0, SpoutMaterial);
 		}
 		else if (M->GetNumSections() > 0)
 		{

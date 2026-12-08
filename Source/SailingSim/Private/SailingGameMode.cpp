@@ -1115,16 +1115,18 @@ void ASailingGameMode::UpdateWeather(float DeltaSeconds)
 	WeatherState.Front.BurstStartTime += WeatherStartTime;
 	WeatherState.DayStartHour -= WeatherStartTime / 3600.0; // the radar's clock too (its hour = start + sim time)
 	Vec3 BoatPos;
+	bool bHaveBoat = false;
 	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
 		if (const ASailboatPawn* Boat = Cast<ASailboatPawn>(PC->GetPawn()))
 		{
 			BoatPos = Boat->GetBoatModel().OriginPosition();
+			bHaveBoat = true;
 		}
 	}
 	// W1: the wind's patterns drift around the boat; a change of direction turns them about her, not the map origin.
 	FWeatherSystem::ApplyToWind(WeatherState, Wind, Now, BoatPos.X, BoatPos.Y);
-	UpdateWaterspouts(Now, BoatPos.X, BoatPos.Y);
+	UpdateWaterspouts(Now, BoatPos.X, BoatPos.Y, bHaveBoat);
 	// W5b: a storm rains where its core (or the radar's rain) is: the rain and the visibility are the boat's (the water,
 	// the deck, the sound and the haze follow them).
 	if (WeatherState.bStormRain)
@@ -1239,7 +1241,7 @@ namespace SailingGameModeSpouts
 	constexpr double kCloudBaseM = 700.0;
 }
 
-void ASailingGameMode::UpdateWaterspouts(double Now, double BoatX, double BoatY)
+void ASailingGameMode::UpdateWaterspouts(double Now, double BoatX, double BoatY, bool bHaveBoat)
 {
 	using namespace SailingGameModeSpouts;
 	static SailingArgs::FOnce AirArgOnce;
@@ -1251,7 +1253,8 @@ void ASailingGameMode::UpdateWaterspouts(double Now, double BoatX, double BoatY)
 	// The air travels toward FromDegrees + 180 (map frame: +X north, +Y east); the cloud line carries the spouts that way.
 	const double From = Wind.GetParams().FromDegrees * Sailing::kDegToRad;
 	const double DownX = -FMath::Cos(From), DownY = -FMath::Sin(From);
-	if (!bWaterspoutArgDone)
+	// (The arg waits for the player's boat: before she exists her position reads as the map's origin.)
+	if (!bWaterspoutArgDone && bHaveBoat)
 	{
 		bWaterspoutArgDone = true;
 		FString Arg;
@@ -1272,12 +1275,26 @@ void ASailingGameMode::UpdateWaterspouts(double Now, double BoatX, double BoatY)
 				S.LifeSeconds = FMath::Max(S.LifeSeconds, Age / 0.6);   // still mature at that age
 				S.X0 = BoatX + FMath::Cos(Bearing) * Dist - S.DriftX * Age;
 				S.Y0 = BoatY + FMath::Sin(Bearing) * Dist - S.DriftY * Age;
-				Waterspouts.Add(S);
-				bWaterspoutArg = true;
-				SAIL_LOG(Display, TEXT("Waterspout: placed at %.0f deg, %.0f m, age %.0f s (life %.0f s, core %.1f m, %.0f m/s)"),
-					Bearing * Sailing::kRadToDeg, Dist, Age, S.LifeSeconds, S.CoreRadius, S.PeakWindMs);
+				if (Waterspouts.Add(S))
+				{
+					bWaterspoutArg = true;
+					WaterspoutArgIndex = Waterspouts.Num - 1;
+					WaterspoutArgDX = FMath::Cos(Bearing) * Dist;
+					WaterspoutArgDY = FMath::Sin(Bearing) * Dist;
+					WaterspoutArgHoldUntil = Now + 5.0;
+				}
+				SAIL_LOG(Display, TEXT("Waterspout: placed at %.0f deg, %.0f m, age %.0f s (life %.0f s, core %.1f m, %.0f m/s), boat at map %.0f,%.0f, foot at %.0f,%.0f"),
+					Bearing * Sailing::kRadToDeg, Dist, Age, S.LifeSeconds, S.CoreRadius, S.PeakWindMs, BoatX, BoatY,
+					S.FootAt(Now).X, S.FootAt(Now).Y);
 			}
 		}
+	}
+	// Kept at its bearing and distance from the boat (and its age) while she is put at her start, then left to drift.
+	if (bWaterspoutArg && Now < WaterspoutArgHoldUntil && bHaveBoat && WaterspoutArgIndex >= 0 && WaterspoutArgIndex < Waterspouts.Num)
+	{
+		Sailing::FWaterspout& S = Waterspouts.Spouts[WaterspoutArgIndex];
+		S.X0 = BoatX + WaterspoutArgDX - S.DriftX * (Now - S.StartTime);
+		S.Y0 = BoatY + WaterspoutArgDY - S.DriftY * (Now - S.StartTime);
 	}
 	const double PerHour = bWaterspouts && Lake.bOcean ? kPerHour : 0.0;
 	const int32 Before = Waterspouts.Num;

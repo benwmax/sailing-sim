@@ -251,7 +251,11 @@ private:
 	Sailing::FWaterspoutField Waterspouts;
 	Sailing::FWaterspoutSpawner WaterspoutSpawner;
 	bool bWaterspoutArgDone = false, bWaterspoutArg = false;
-	void UpdateWaterspouts(double Now, double BoatX, double BoatY);
+	/** -SailingWaterspout's placed spout: its index, where it sits from the boat (m, map frame), and until when (sim s) it is
+	 *  kept there while the boat is still being put at her start (the first frames can run before the launch spot). */
+	int32 WaterspoutArgIndex = -1;
+	double WaterspoutArgDX = 0.0, WaterspoutArgDY = 0.0, WaterspoutArgHoldUntil = -1.0;
+	void UpdateWaterspouts(double Now, double BoatX, double BoatY, bool bHaveBoat);
 	Sailing::FWaveField Waves{ 2027 };
 	FLakeData Lake;
 	TSharedPtr<Sailing::FShelterMap> Shelter;

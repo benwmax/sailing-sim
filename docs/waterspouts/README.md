@@ -10,7 +10,14 @@ offshore, drift with it and die within a quarter of an hour. Brief: `/mnt/projec
   (`bOceanOnly`, `SailCatalog::IsOceanWorld`), like the Ocean gale card; the Sky row offers Waterspouts on the sea and
   `FitConditionsToWorld` takes it off the lake. The card's text says what to do: sail at right angles to a spout's track.
 - **`-SailingWaterspout=<bearing deg>,<distance m>[,<age s>]`**: one spout placed from the boat (true bearing), at that age
-  (default 240 s, mature), drifting with the wind, no wander. For stills and the knockdown run; works on any world.
+  (default 240 s, mature), drifting with the wind, no wander. For stills and the knockdown run; works on any world. It is
+  placed once the player's boat exists and held at that bearing and distance from her for 5 s while she is put at her
+  start (Dec 8: placed on the first frame, before the boat, it went to the map's origin and the Mac's stills showed none).
+  The log line gives the boat's and the foot's map positions. The bearing is a compass bearing; to frame one behind the
+  boat, stand the capture camera opposite: `-SailingCaptureAbsolute -SailingCaptureBearing=270` with `-SailingWaterspout=90,...`.
+- **`-SailingDebugWaterspout`**: a `Waterspout look:` line a spout every 5 s (foot, distance from the camera, stage, age,
+  funnel tip, spray ring, opacity and radius 30% up, mesh shown or hidden, foot and 30% up on screen) and the funnel three
+  times as dense.
 - Nowhere else: no card, no arg, no spouts.
 
 ## The physics (`Source/SailingPhysics/Public/Waterspout.h`)
