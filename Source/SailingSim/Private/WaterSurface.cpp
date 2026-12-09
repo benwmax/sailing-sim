@@ -26,6 +26,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "Rendering/MotionVectorSimulation.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -362,17 +363,30 @@ namespace
 
 int32 AWaterSurface::RingSnapMode()
 {
-	// -SailingRingSnapMode=<0|1|2>: 0 as before, 1 reset the ring's scene velocity (the default), 2 also remake its proxy.
+	// -SailingRingSnapMode=<0|1|2|3>: 0 as before, 1 reset the ring's scene velocity, 2 also remake its proxy, 3 give the
+	// ring its new place as its previous transform (the default).
 	static SailingArgs::FCachedFlag ClassicSnapArg(TEXT("SailingClassicRingSnap"));
 	static SailingArgs::FOnce ModeParsed;
-	static int32 ModeArg = 1;
+	static int32 ModeArg = 3;
 	if (ModeParsed.Take())
 	{
-		ModeArg = 1;
+		ModeArg = 3;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingRingSnapMode="), ModeArg);
-		ModeArg = FMath::Clamp(ModeArg, 0, 2);
+		ModeArg = FMath::Clamp(ModeArg, 0, 3);
 	}
 	return GRingSnapCalm != 0 && !ClassicSnapArg.Get() ? ModeArg : 0;
+}
+
+void AWaterSurface::HoldSnapSimulation(bool bOn)
+{
+	// r.MotionVectorSimulation for the frame of a ring's snap only (Tick). FScene reads a given previous transform at
+	// this frame's end-of-frame transform update, on the game thread, and only while the cvar is on.
+	if (bOn == bSnapSimulationHeld) return;
+	bSnapSimulationHeld = bOn;
+	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionVectorSimulation")))
+	{
+		Var->Set(bOn ? 1 : 0, ECVF_SetByCode);
+	}
 }
 
 bool AWaterSurface::BowWave3On()
@@ -1007,21 +1021,36 @@ void AWaterSurface::Tick(float DeltaSeconds)
 	{
 		CamPos = Cam->GetCameraLocation();
 	}
-	RingCamPos = CamPos;
 	// docs/frigate-teeth/ (the PC's clips of Dec 9): a ring's snap moves its component a whole step (1 m on the finest
 	// ring, about every 0.4 s at 5 kn) while the sea it draws stays where it was (the material works from world
 	// positions). The engine's velocity pass read the move as the water travelling a metre in one frame: that frame's
 	// sea smeared under motion blur and the anti-aliasing's history, then the next was sharp again, a stutter in the
-	// water texture and the wash with every frame on time. The snap now tells the scene the ring has no velocity
-	// (RingSnapMode 1; 2 also remakes the ring's scene proxy, in case the engine keeps the old transform through a
-	// move made in the same frame; 0, sailing.RingSnapCalm 0 or -SailingClassicRingSnap: as before).
+	// water texture and the wash with every frame on time. RingSnapMode 3 (the default) gives the ring its new place
+	// as its previous transform for that frame (the engine's FMotionVectorSimulation, read by FScene's transform
+	// update only while r.MotionVectorSimulation is on, which this turns on for the snap's frame alone: left on, it
+	// keeps motion blur through camera cuts). Not on a frame the camera itself jumped (a cut or an origin shift: the
+	// engine's own handling stands). 1 resets the ring's scene velocity (the same frame's move puts the old transform
+	// back, by the PC's read of the 5.8 source: kept for the comparison), 2 remakes its proxy as well (works, and pays
+	// a ray-tracing rebuild of the ring); 0, sailing.RingSnapCalm 0 or -SailingClassicRingSnap: as before.
 	const int32 SnapMode = RingSnapMode();
-	auto Place = [SnapMode](UProceduralMeshComponent* Part, const FVector& At)
+	const bool bSteadyCam = FVector::DistSquared(CamPos, RingCamPos) < FMath::Square(8.0 * CmPerMeter);
+	RingCamPos = CamPos;
+	bool bSnapGiven = false;
+	auto Place = [this, SnapMode, bSteadyCam, &bSnapGiven](UProceduralMeshComponent* Part, const FVector& At)
 	{
 		if (Part->GetComponentLocation().Equals(At, 0.01)) return;
+		if (SnapMode == 3 && bSteadyCam)
+		{
+			// On before the move: the scene reads the given transform when the move is sent, now or at the frame's end.
+			HoldSnapSimulation(true);
+			FTransform Landed = Part->GetComponentTransform();
+			Landed.SetLocation(At);
+			FMotionVectorSimulation::Get().SetPreviousTransform(Part, Landed);
+			bSnapGiven = true;
+		}
 		Part->SetWorldLocation(At);
-		if (SnapMode >= 1) Part->ResetSceneVelocity();
-		if (SnapMode >= 2) Part->MarkRenderStateDirty();
+		if (SnapMode == 1 || SnapMode == 2) Part->ResetSceneVelocity();
+		if (SnapMode == 2) Part->MarkRenderStateDirty();
 	};
 	for (int32 I = 0; I < Rings.Num(); ++I)
 	{
@@ -1033,6 +1062,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 	{
 		Place(FarPlane, Rings.Last()->GetComponentLocation() - FVector(0.f, 0.f, 10.f));
 	}
+	HoldSnapSimulation(bSnapGiven);
 	UpdateHullClip();
 
 	GustTimer -= DeltaSeconds;
@@ -3152,6 +3182,7 @@ void AWaterSurface::WaitForWorkers()
 
 void AWaterSurface::EndPlay(const EEndPlayReason::Type Reason)
 {
+	HoldSnapSimulation(false);
 	WaitForWorkers();
 	Super::EndPlay(Reason);
 }

@@ -127,16 +127,27 @@ works from world positions, but the engine's velocity pass sees the component mo
 motion for one frame; motion blur and the anti-aliasing's history smear it. With the water's velocity output off the
 steps are gone, so the picture, not the frame rate, was stepping.
 
-The fix here keeps the engine setting alone (that is `Config/`, which needs Bean's label): on a snap the ring calls
-`UPrimitiveComponent::ResetSceneVelocity()`. Switch `sailing.RingSnapCalm` (default 1), `-SailingClassicRingSnap`;
-`-SailingRingSnapMode=<0|1|2>`: 0 as before, 1 the reset (default), 2 the reset and the ring's scene proxy remade (a
-user report says a move made in the same frame can put the old transform back; remaking a ring's proxy uploads its
-17,000 vertices again, so 2 is for the comparison only until its cost is measured).
+The fix keeps the engine setting alone (`r.Water.SingleLayer.VelocityOutputPass` is read-only, so it would be a
+`Config/` line with Bean's label and a shader compile, and with it off the PC saw the whole sea go a little softer).
+Switch `sailing.RingSnapCalm` (default 1), `-SailingClassicRingSnap`; `-SailingRingSnapMode=<0|1|2|3>`:
 
-**Unverified.** Nothing in the cloud can see a velocity buffer. The check is the PC's same frame count on the same run
-with modes 0, 1 and 2, and with `-dpcvars=r.Water.SingleLayer.VelocityOutputPass=0`. If mode 1 does not bring the counts
-down to the setting's, the choice is mode 2 (if its cost is nothing), the engine setting (with the label), or the
-ring's snap moved into the material (Jan 15).
+| Mode | On a snap | By the PC's read of the 5.8 source |
+|---|---|---|
+| 0 | nothing, as before | the snap is drawn as a metre of motion |
+| 1 | `ResetSceneVelocity()` | does nothing: the same frame's move re-adds the entry with the old transform (`RendererScene.cpp` 6258) |
+| 2 | mode 1 and the ring's proxy remade | works (a new proxy's previous transform is its own), and pays a ray-tracing rebuild of the ring each snap |
+| 3 (default) | the ring is given its new place as its previous transform (`FMotionVectorSimulation::SetPreviousTransform`) | wins over the proxy's old transform (the override loop runs after the transform update), expires by itself next frame |
+
+Mode 3 needs `r.MotionVectorSimulation` on when the scene reads the transform. Left on, that cvar keeps motion blur
+through camera cuts in the whole game (`PostProcessing.cpp` 776), so `AWaterSurface::HoldSnapSimulation` turns it on for
+the frame of a snap only, and never on a frame the camera itself jumped more than 8 m (a cut or an origin shift, which
+the engine handles its own way).
+
+**Unverified in the picture.** Nothing in the cloud can see a velocity buffer; the engine facts above were read on the
+PC, not run. The check is the PC's same frame count on the same run with modes 0, 1, 2 and 3 and with
+`-dpcvars=r.Water.SingleLayer.VelocityOutputPass=0`, and the cost of modes 2 and 3 in a real-time traced run. If mode 3
+does not bring the counts down to the setting's, the choice is mode 2 (if its cost is nothing), the engine setting
+(with the label), or the ring's snap moved into the material (Jan 15).
 
 ## Numbers (cloud, the game's own code built standalone)
 

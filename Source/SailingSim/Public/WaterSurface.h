@@ -280,7 +280,8 @@ public:
 	 *  under way, steps 30 times a second (sailing.FoamWashFit, -SailingClassicFoamWash). */
 	static bool FoamWashFitOn();
 	/** docs/frigate-teeth/: what a ring's snap does about the scene's velocity (sailing.RingSnapCalm, -SailingClassicRingSnap,
-	 *  -SailingRingSnapMode=<0|1|2>): 0 nothing, as before; 1 the ring's scene velocity is reset; 2 its proxy is remade too. */
+	 *  -SailingRingSnapMode=<0|1|2|3>): 0 nothing, as before; 1 the ring's scene velocity is reset; 2 its proxy is remade
+	 *  too; 3 (the default) the ring is given its new place as its previous transform for that frame. */
 	static int32 RingSnapMode();
 	/** Bow wave 3's switch: sailing.BowWave3 (default on, GBowWave3), off with -SailingClassicBowWave3. Off, the wake grid
 	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
@@ -537,6 +538,9 @@ private:
 	std::vector<float> HullClipMargins;
 	bool bLongHull = false;   // the player's boat has a hull of 20 m or more (FHullClipMap::FitsMesh), set by UpdateHullClip
 	FVector RingCamPos = FVector::ZeroVector;
+	// docs/frigate-teeth/: r.MotionVectorSimulation held on for the frame of a ring's snap (RingSnapMode 3), off again after.
+	void HoldSnapSimulation(bool bOn);
+	bool bSnapSimulationHeld = false;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Spray;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> DropletMesh;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SprayMaterial;
