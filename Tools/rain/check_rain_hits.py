@@ -29,18 +29,18 @@ MIRRORED = [
     "float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhDy)) / 16.0);",
     "[branch] if (Rain > 0.01 && RainHits.x > 0.0)",
     "float rhKn = rough * 8.0 / 0.5144;",
-    "float rhQuiet = RainHits.w > 0.5 ? 1.0 : 1.0 / (1.0 + (rhKn / 7.0) * (rhKn / 7.0));",
+    "float rhQuiet = lerp(1.0 / (1.0 + (rhKn / 7.0) * (rhKn / 7.0)), 1.0, step(0.5, RainHits.w));",
     "float rhOpen = 1.0 - saturate(wakeFoam * 2.0);",
-    "float rhSee = RainHits.w > 0.5 ? 1.0 : 1.0 - smoothstep(0.012, 0.03, rhFoot);",
+    "float rhSee = lerp(1.0 - smoothstep(0.012, 0.03, rhFoot), 1.0, step(0.5, RainHits.w));",
     "float rhDrawn = rhSee * saturate((RainHitsP.y - dist) / (0.25 * RainHitsP.y));",
     "float rhAmp = 0.34 * RainHits.x * rhQuiet * rhOpen;",
     "[branch] if (rhDrawn > 0.01)",
     "for (int rl = 0; rl < 3; rl++)",
     "[branch] if (rl < RainHitsP.x - 0.5)",
     "float rk = rl / max(RainHitsP.x - 1.0, 1.0);",
-    "float rc = rk < 0.25 ? 0.35 : (rk < 0.75 ? 0.6 : 1.0);",
-    "float rlife = rk < 0.25 ? 0.8 : (rk < 0.75 ? 1.1 : 1.4);",
-    "float rshare = RainHitsP.x < 2.5 ? (rk < 0.5 ? 0.6 : 0.4) : (rk < 0.25 ? 0.5 : (rk < 0.75 ? 0.3 : 0.2));",
+    "float rc = 0.35 + 0.25 * step(0.25, rk) + 0.4 * step(0.75, rk);",
+    "float rlife = 0.8 + 0.3 * step(0.25, rk) + 0.3 * step(0.75, rk);",
+    "float rshare = lerp(0.6 - 0.2 * step(0.5, rk), 0.5 - 0.2 * step(0.25, rk) - 0.1 * step(0.75, rk), step(2.5, RainHitsP.x));",
     "float2 rq = p.xy / rc + rl * float2(0.37, 0.61);",
     "float2 rId = floor(rq);",
     "float2 rIdW = fmod(rId, 289.0);",
@@ -61,7 +61,7 @@ MIRRORED = [
     "rhS += rOff / max(rr, 1e-3) * rRing * rhAmp * rhDrawn;",
     "rainSplash = max(rainSplash, (1.0 - smoothstep(0.012, 0.03, rr)) * saturate(1.0 - rAge * rlife / 0.08) * rHit * rhDrawn);",
     "rhVar = 0.009 * RainHits.x * rhQuiet * rhQuiet * rhOpen * saturate(RainHits.y / 20.0) * (1.0 - rhDrawn);",
-    "float rsSee = RainHits.w > 0.5 ? 1.0 : 1.0 - smoothstep(0.02, 0.05, rhFoot);",
+    "float rsSee = lerp(1.0 - smoothstep(0.02, 0.05, rhFoot), 1.0, step(0.5, RainHits.w));",
     "float rsDrawn = rsSee * saturate((RainHitsP.w - dist) / (0.25 * RainHitsP.w));",
     "[branch] if (rsDrawn > 0.01)",
     "for (int rj = 0; rj < 2; rj++)",
@@ -248,6 +248,7 @@ def main():
     check("text: the classic rings run only at gain 0", "[branch] if (Rain > 0.01 && RainHits.x <= 0.0 && dist < 80.0)" in src)
     check("text: the hits go on after the smoothing", re.search(r"slopeVar \*= 1\.0 - 0\.92 \* smoothing;\n(//[^\n]*\n)*sx \+= rhS\.x; sy \+= rhS\.y;\nslopeVar \+= rhVar;", src) is not None)
     check("text: the far veil replaces the flat tint", "+ rainFar + splashSeen);" in src and "+ 0.10 * Rain + splashSeen" not in src)
+    check("text: no ternary in the shader (bare-literal branches are doubles to DXC: the Metal cook fails on FP64)", "?" not in m.group(1))
     check("text: both vectors wired by RGBA", 'connect(vector(mat, "RainHits", (0, 0, 0, 0), -1800, 1050), "RGBA", shade, "RainHits")' in src
           and 'connect(vector(mat, "RainHitsP", (2, 12, 1, 30), -1800, 1100), "RGBA", shade, "RainHitsP")' in src)
     h = open(HITS_H, encoding="utf-8").read()
