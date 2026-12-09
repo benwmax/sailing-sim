@@ -32,7 +32,7 @@ MIRRORED = [
     "float rhQuiet = lerp(1.0 / (1.0 + (rhKn / 7.0) * (rhKn / 7.0)), 1.0, step(0.5, RainHits.w));",
     "float rhOpen = 1.0 - saturate(wakeFoam * 2.0);",
     "float rhSee = lerp(1.0 - smoothstep(0.012, 0.03, rhFoot), 1.0, step(0.5, RainHits.w));",
-    "float rhDrawn = rhSee * saturate((RainHitsP.y - dist) / (0.25 * RainHitsP.y));",
+    "float rhDrawn = rhSee * saturate((RainHitsP.y - dist) / (0.5 * RainHitsP.y));",
     "float rhAmp = 0.34 * RainHits.x * rhQuiet * rhOpen;",
     "[branch] if (rhDrawn > 0.01)",
     "for (int rl = 0; rl < 3; rl++)",
@@ -59,14 +59,16 @@ MIRRORED = [
     "float rEnv = saturate(1.0 - abs(rr - rFront) / (1.5 * rLam)) * (1.0 - rAge) * (1.0 - rAge) * smoothstep(0.0, 0.08, rAge);",
     "float rRing = sin((rr - rFront) * 6.2831853 / rLam) * rEnv * rEdge * rHit;",
     "rhS += rOff / max(rr, 1e-3) * rRing * rhAmp * rhDrawn;",
-    "rainSplash = max(rainSplash, (1.0 - smoothstep(0.012, 0.03, rr)) * saturate(1.0 - rAge * rlife / 0.08) * rHit * rhDrawn);",
-    "rhVar = 0.009 * RainHits.x * rhQuiet * rhQuiet * rhOpen * saturate(RainHits.y / 20.0) * (1.0 - rhDrawn);",
-    "float rsSee = lerp(1.0 - smoothstep(0.02, 0.05, rhFoot), 1.0, step(0.5, RainHits.w));",
+    "rainSplash = max(rainSplash, 0.6 * (1.0 - smoothstep(0.008, 0.02, rr)) * saturate(1.0 - rAge * rlife / 0.08) * rHit * rhDrawn);",
+    "rhVar = 0.009 * RainHits.x * rhQuiet * rhQuiet * rhOpen * saturate(RainHits.y / 20.0) * (1.0 - 0.5 * rhDrawn);",
+    "float rsWide = max(length(rhDx), length(rhDy));",
+    "float rsSee = lerp(1.0 - smoothstep(0.04, 0.09, rsWide), 1.0, step(0.5, RainHits.w));",
     "float rsDrawn = rsSee * saturate((RainHitsP.w - dist) / (0.25 * RainHitsP.w));",
     "[branch] if (rsDrawn > 0.01)",
     "for (int rj = 0; rj < 2; rj++)",
     "[branch] if (rj < RainHitsP.z - 0.5)",
-    "float2 pq = p.xy / 0.06 + 5.3 + rj * float2(0.41, 0.73);",
+    "float2 pTurn = float2(0.8 - 0.52 * rj, 0.6 + 0.36 * rj);",
+    "float2 pq = float2(p.x * pTurn.x - p.y * pTurn.y, p.x * pTurn.y + p.y * pTurn.x) / 0.06 + 5.3 + rj * float2(0.41, 0.73);",
     "float2 pId = floor(pq);",
     "float2 pIdW = fmod(pId, 289.0);",
     "float pt = T / 0.07 + WHASH(pIdW + rj * float2(23.0, 71.0));",
@@ -78,10 +80,13 @@ MIRRORED = [
     "float sHit = step(sHa, RainHits.z * 0.0036 * 0.07 / max(RainHitsP.z, 1.0));",
     "float2 sOff = (pq - sCentre) * 0.06;",
     "float pr = length(sOff);",
-    "rainSplash = max(rainSplash, RainHits.x * (1.0 - smoothstep(0.006, 0.014, pr)) * (1.0 - sAge) * sHit * rsDrawn);",
-    "float sPock = smoothstep(0.0, 0.012, pr) * (1.0 - smoothstep(0.012, 0.03, pr)) * sHit;",
-    "rhS += sOff / max(pr, 1e-3) * sPock * 0.4 * RainHits.x * lerp(0.4, 1.0, rhQuiet) * rhOpen * rsDrawn;",
-    "rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - rsDrawn);",
+    "float sSz = frac(sHb * 31.7);",
+    "float sRad = 0.004 + 0.008 * sSz * sSz * sSz;",
+    "float sVis = lerp(saturate(2.0 * sRad / max(rsWide, 1e-4)), 1.0, step(0.5, RainHits.w));",
+    "rainSplash = max(rainSplash, RainHits.x * 0.55 * lerp(0.25, 1.0, sSz) * sVis * (1.0 - smoothstep(0.4 * sRad, sRad, pr)) * (1.0 - sAge) * sHit * rsDrawn);",
+    "float sPock = smoothstep(0.0, sRad, pr) * (1.0 - smoothstep(sRad, 2.2 * sRad, pr)) * sHit;",
+    "rhS += sOff / max(pr, 1e-3) * sPock * 0.6 * RainHits.x * lerp(0.4, 1.0, rhQuiet) * rhOpen * rsDrawn;",
+    "rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);",
 ]
 
 
@@ -113,19 +118,21 @@ def whash(cx, cy):
     return frac((x + y + 2.0 * d) * (z + d))
 
 
-def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None):
+def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None, wide=None):
     """RAIN_HITS_CODE at one pixel. hits = RainHits (x, y, z, w), plan = RainHitsP. Returns (rhS.x, rhS.y, rhVar, rainFar,
     rainSplash). events, if given, collects (kind, layer, cell x, cell y, epoch, hit, edge, age) per cell visited."""
     sx = sy = 0.0
     rh_var = 0.0
     rain_far = 0.10 * rain
     splash = 0.0
+    if wide is None:
+        wide = foot
     if rain > 0.01 and hits[0] > 0.0:
         kn = rough * 8.0 / 0.5144
         quiet = 1.0 if hits[3] > 0.5 else 1.0 / (1.0 + (kn / 7.0) * (kn / 7.0))
         open_ = 1.0 - saturate(wake_foam * 2.0)
         see = 1.0 if hits[3] > 0.5 else 1.0 - smoothstep(0.012, 0.03, foot)
-        drawn = see * saturate((plan[1] - dist) / (0.25 * plan[1]))
+        drawn = see * saturate((plan[1] - dist) / (0.5 * plan[1]))
         amp = 0.34 * hits[0] * quiet * open_
         if drawn > 0.01:
             for rl in range(3):
@@ -153,16 +160,17 @@ def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None)
                     ring = math.sin((rr - front) * 6.2831853 / lam) * env * edge * hit
                     sx += ox / max(rr, 1e-3) * ring * amp * drawn
                     sy += oy / max(rr, 1e-3) * ring * amp * drawn
-                    splash = max(splash, (1.0 - smoothstep(0.012, 0.03, rr)) * saturate(1.0 - age * rlife / 0.08) * hit * drawn)
+                    splash = max(splash, 0.6 * (1.0 - smoothstep(0.008, 0.02, rr)) * saturate(1.0 - age * rlife / 0.08) * hit * drawn)
                     if events is not None:
                         events.append(("ring", rl, ix, iy, math.floor(rt), hit, edge, age, abs(ring)))
-        rh_var = 0.009 * hits[0] * quiet * quiet * open_ * saturate(hits[1] / 20.0) * (1.0 - drawn)
-        s_see = 1.0 if hits[3] > 0.5 else 1.0 - smoothstep(0.02, 0.05, foot)
+        rh_var = 0.009 * hits[0] * quiet * quiet * open_ * saturate(hits[1] / 20.0) * (1.0 - 0.5 * drawn)
+        s_see = 1.0 if hits[3] > 0.5 else 1.0 - smoothstep(0.04, 0.09, wide)
         s_drawn = s_see * saturate((plan[3] - dist) / (0.25 * plan[3]))
         if s_drawn > 0.01:
             for rj in range(2):
                 if rj < plan[2] - 0.5:
-                    qx, qy = px / 0.06 + 5.3 + rj * 0.41, py / 0.06 + 5.3 + rj * 0.73
+                    tc, ts = 0.8 - 0.52 * rj, 0.6 + 0.36 * rj
+                    qx, qy = (px * tc - py * ts) / 0.06 + 5.3 + rj * 0.41, (px * ts + py * tc) / 0.06 + 5.3 + rj * 0.73
                     ix, iy = math.floor(qx), math.floor(qy)
                     wx, wy = fmod(ix, 289.0), fmod(iy, 289.0)
                     pt = T / 0.07 + whash(wx + rj * 23.0, wy + rj * 71.0)
@@ -174,14 +182,17 @@ def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None)
                     hit = 1.0 if hits[2] * 0.0036 * 0.07 / max(plan[2], 1.0) >= ha else 0.0
                     ox, oy = (qx - cx) * 0.06, (qy - cy) * 0.06
                     pr = math.hypot(ox, oy)
-                    splash = max(splash, hits[0] * (1.0 - smoothstep(0.006, 0.014, pr)) * (1.0 - age) * hit * s_drawn)
-                    pock = smoothstep(0.0, 0.012, pr) * (1.0 - smoothstep(0.012, 0.03, pr)) * hit
-                    k = pock * 0.4 * hits[0] * lerp(0.4, 1.0, quiet) * open_ * s_drawn
+                    sz = frac(hb * 31.7)
+                    rad = 0.004 + 0.008 * sz * sz * sz
+                    vis = 1.0 if hits[3] > 0.5 else saturate(2.0 * rad / max(wide, 1e-4))
+                    splash = max(splash, hits[0] * 0.55 * lerp(0.25, 1.0, sz) * vis * (1.0 - smoothstep(0.4 * rad, rad, pr)) * (1.0 - age) * hit * s_drawn)
+                    pock = smoothstep(0.0, rad, pr) * (1.0 - smoothstep(rad, 2.2 * rad, pr)) * hit
+                    k = pock * 0.6 * hits[0] * lerp(0.4, 1.0, quiet) * open_ * s_drawn
                     sx += ox / max(pr, 1e-3) * k
                     sy += oy / max(pr, 1e-3) * k
                     if events is not None:
                         events.append(("speck", rj, ix, iy, math.floor(pt), hit, 1.0, age, 0.0))
-        rain_far = min(hits[2] * 4.0e-5, 0.12) * hits[0] * (1.0 - s_drawn)
+        rain_far = min(hits[2] * 4.0e-5, 0.12) * hits[0] * (1.0 - 0.6 * s_drawn)
     return sx, sy, rh_var, rain_far, splash
 
 
@@ -338,13 +349,21 @@ def main():
     near = port(1.0, 2.0, 9.0, 0.0, 0.0, 3.0, 0.003, 0.6, hits, TIERS[2])
     far = port(1.0, 2.0, 9.0, 0.0, 0.0, 200.0, 0.3, 0.6, hits, TIERS[2])
     mid = port(1.0, 2.0, 9.0, 0.0, 0.0, 25.0, 0.02, 0.6, hits, TIERS[2])
-    check("handover: near, the rings are drawn and add no roughness; no veil over drawn specks", near[2] == 0.0 and near[3] == 0.0)
+    veil = min(1989.0 * 4.0e-5, 0.12)
+    check("handover: near, half the roughness under drawn rings and 40% of the veil under drawn specks", abs(near[2] - 0.0045) < 1e-9 and abs(near[3] - 0.4 * veil) < 1e-9)
     check("handover: far, roughness and the veil, no slopes or specks", far[0] == 0.0 and far[1] == 0.0 and far[4] == 0.0 and abs(far[2] - 0.009) < 1e-9 and abs(far[3] - min(1989.0 * 4.0e-5, 0.12)) < 1e-9)
-    check("handover: between the reaches, the rings are roughness and the specks still drawn", abs(mid[2] - 0.009) < 1e-9 and mid[3] == 0.0)
+    check("handover: between the reaches, the rings are roughness and the specks still drawn", abs(mid[2] - 0.009) < 1e-9 and abs(mid[3] - 0.4 * veil) < 1e-9)
     wide = port(1.0, 2.0, 9.0, 0.0, 0.0, 3.0, 0.2, 0.6, hits, TIERS[2])
     check("handover: a wide pixel takes the mean (no shimmer)", wide[0] == 0.0 and wide[4] == 0.0 and wide[2] > 0.0 and wide[3] > 0.0)
     dbg = port(1.0, 2.0, 9.0, 0.0, 0.0, 3.0, 0.2, 0.6, (1.0, 295.0, 1989.0, 1.0), TIERS[2])
-    check("handover: debug draws them whatever the pixel", dbg[2] == 0.0 and dbg[3] == 0.0)
+    check("handover: debug draws them whatever the pixel", abs(dbg[2] - 0.0045) < 1e-9 and abs(dbg[3] - 0.4 * veil) < 1e-9)
+    peak = 0.0
+    rr2 = random.Random(5)
+    for _ in range(60000):
+        peak = max(peak, port(rr2.uniform(-50, 50), rr2.uniform(-50, 50), rr2.uniform(0, 3000), 0.0, 0.0, 3.0, 0.003, 0.6, (1.0, 0.0, 3953.0, 0.0), TIERS[3])[4])
+    check("specks: never brighter than 0.55 foam (2dc9f6e drew full-white discs: hail)", 0.2 < peak <= 0.55 + 1e-9, "%.3f" % peak)
+    long_px = port(1.0, 2.0, 9.0, 0.0, 0.0, 8.0, 0.006, 0.6, hits, TIERS[2], wide=0.1)
+    check("specks: none where a pixel is longer than a cell (the rows on Medium)", long_px[4] == 0.0 and abs(long_px[3] - veil) < 1e-9)
 
     print("%d failed" % len(failures) if failures else "all passed")
     return 1 if failures else 0

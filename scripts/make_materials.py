@@ -4380,7 +4380,10 @@ return lerp(Albedo.rgb, bub, 0.75 * saturate(Bubble));
 #            after the glassy calm's smoothing, so a mirror shows them best. Past their reach, or once a pixel is wider
 #            than a crest, their slopes become roughness (the matte grey of rained-on water).
 #   stipple  every drop over about 1 mm throws up a speck (its crown and jet) for about 70 ms and leaves a pock: 6 cm
-#            cells, one or two layers. This is the fizz of steady rain, and it shows in a breeze too.
+#            cells, one or two layers, each on its own turned grid. This is the fizz of steady rain, and it shows in a
+#            breeze too. Specks are 4 to 12 mm, most of them small, pale (a tenth to a half foam) and dimmed by the share
+#            of the pixel they fill; they stop where a pixel is as long as a cell (the Mac's stills of 2dc9f6e, Dec 9
+#            2026: 14 mm full-white discs read as hail, and fell into rows where the pixels were long).
 #   far      past where a pixel resolves a speck, their mean cover: a pale veil by the count, not by the rain's amount.
 # RainHits: x gain (0: the old rings, -SailingClassicRainHits), y ring hits per m2 per s, z stipple hits per m2 per s,
 # w 1 = debug (no wind or footprint fade: is it drawing). RainHitsP: x ring sizes, y ring reach (m), z stipple layers,
@@ -4399,7 +4402,7 @@ float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhD
     float rhQuiet = lerp(1.0 / (1.0 + (rhKn / 7.0) * (rhKn / 7.0)), 1.0, step(0.5, RainHits.w));
     float rhOpen = 1.0 - saturate(wakeFoam * 2.0);
     float rhSee = lerp(1.0 - smoothstep(0.012, 0.03, rhFoot), 1.0, step(0.5, RainHits.w));
-    float rhDrawn = rhSee * saturate((RainHitsP.y - dist) / (0.25 * RainHitsP.y));
+    float rhDrawn = rhSee * saturate((RainHitsP.y - dist) / (0.5 * RainHitsP.y));
     float rhAmp = 0.34 * RainHits.x * rhQuiet * rhOpen;
     [branch] if (rhDrawn > 0.01)
     {
@@ -4429,13 +4432,14 @@ float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhD
                 float rEnv = saturate(1.0 - abs(rr - rFront) / (1.5 * rLam)) * (1.0 - rAge) * (1.0 - rAge) * smoothstep(0.0, 0.08, rAge);
                 float rRing = sin((rr - rFront) * 6.2831853 / rLam) * rEnv * rEdge * rHit;
                 rhS += rOff / max(rr, 1e-3) * rRing * rhAmp * rhDrawn;
-                rainSplash = max(rainSplash, (1.0 - smoothstep(0.012, 0.03, rr)) * saturate(1.0 - rAge * rlife / 0.08) * rHit * rhDrawn);
+                rainSplash = max(rainSplash, 0.6 * (1.0 - smoothstep(0.008, 0.02, rr)) * saturate(1.0 - rAge * rlife / 0.08) * rHit * rhDrawn);
             }
         }
     }
     // The rings no pixel resolves (far, or past the tier's reach): their mean square slope as roughness.
-    rhVar = 0.009 * RainHits.x * rhQuiet * rhQuiet * rhOpen * saturate(RainHits.y / 20.0) * (1.0 - rhDrawn);
-    float rsSee = lerp(1.0 - smoothstep(0.02, 0.05, rhFoot), 1.0, step(0.5, RainHits.w));
+    rhVar = 0.009 * RainHits.x * rhQuiet * rhQuiet * rhOpen * saturate(RainHits.y / 20.0) * (1.0 - 0.5 * rhDrawn);
+    float rsWide = max(length(rhDx), length(rhDy));
+    float rsSee = lerp(1.0 - smoothstep(0.04, 0.09, rsWide), 1.0, step(0.5, RainHits.w));
     float rsDrawn = rsSee * saturate((RainHitsP.w - dist) / (0.25 * RainHitsP.w));
     [branch] if (rsDrawn > 0.01)
     {
@@ -4443,7 +4447,8 @@ float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhD
         {
             [branch] if (rj < RainHitsP.z - 0.5)
             {
-                float2 pq = p.xy / 0.06 + 5.3 + rj * float2(0.41, 0.73);
+                float2 pTurn = float2(0.8 - 0.52 * rj, 0.6 + 0.36 * rj);
+                float2 pq = float2(p.x * pTurn.x - p.y * pTurn.y, p.x * pTurn.y + p.y * pTurn.x) / 0.06 + 5.3 + rj * float2(0.41, 0.73);
                 float2 pId = floor(pq);
                 float2 pIdW = fmod(pId, 289.0);
                 float pt = T / 0.07 + WHASH(pIdW + rj * float2(23.0, 71.0));
@@ -4455,14 +4460,17 @@ float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhD
                 float sHit = step(sHa, RainHits.z * 0.0036 * 0.07 / max(RainHitsP.z, 1.0));
                 float2 sOff = (pq - sCentre) * 0.06;
                 float pr = length(sOff);
-                rainSplash = max(rainSplash, RainHits.x * (1.0 - smoothstep(0.006, 0.014, pr)) * (1.0 - sAge) * sHit * rsDrawn);
-                float sPock = smoothstep(0.0, 0.012, pr) * (1.0 - smoothstep(0.012, 0.03, pr)) * sHit;
-                rhS += sOff / max(pr, 1e-3) * sPock * 0.4 * RainHits.x * lerp(0.4, 1.0, rhQuiet) * rhOpen * rsDrawn;
+                float sSz = frac(sHb * 31.7);
+                float sRad = 0.004 + 0.008 * sSz * sSz * sSz;
+                float sVis = lerp(saturate(2.0 * sRad / max(rsWide, 1e-4)), 1.0, step(0.5, RainHits.w));
+                rainSplash = max(rainSplash, RainHits.x * 0.55 * lerp(0.25, 1.0, sSz) * sVis * (1.0 - smoothstep(0.4 * sRad, sRad, pr)) * (1.0 - sAge) * sHit * rsDrawn);
+                float sPock = smoothstep(0.0, sRad, pr) * (1.0 - smoothstep(sRad, 2.2 * sRad, pr)) * sHit;
+                rhS += sOff / max(pr, 1e-3) * sPock * 0.6 * RainHits.x * lerp(0.4, 1.0, rhQuiet) * rhOpen * rsDrawn;
             }
         }
     }
     // Far off the specks are a pale veil by their count (40 in a million of the surface per hit a second, 12% at most).
-    rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - rsDrawn);
+    rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);
 }
 """
 

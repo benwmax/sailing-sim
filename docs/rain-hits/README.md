@@ -35,12 +35,17 @@ place in its cell each life, as many cells lit as the rate asks for until every 
 They fade with the local wind, read from the gust map so a lull shows more than a puff: full on a calm, half at 7 kn, a
 fifth at 14 kn. They are added after the calm's smoothing, and hidden where a boat's wake has broken the surface.
 
-**Stipple (middle distance).** Each drop over about 1 mm throws up a white speck (its crown and jet) for 70 ms and leaves
-a pock, in 6 cm cells. This is the fizz of steady rain. It keeps most of its strength in a breeze.
+**Stipple (near).** Each drop over about 1 mm throws up a pale speck (its crown and jet) for 70 ms and leaves a pock, in
+6 cm cells, each layer on its own turned grid. Specks are 4 to 12 mm across, most of them small, a tenth to a half as
+bright as foam, and dimmed by the share of the pixel they fill. This is the fizz of steady rain. It keeps most of its
+strength in a breeze. (The first build drew every speck as a 14 mm full-white disc: on the Mac's stills of 2dc9f6e it
+read as hail at 18 mm/h and up, and the discs fell into rows on Medium where the pixels were long.)
 
 **Far.** Once a pixel is wider than a ring's crests (about 1 to 3 cm) the rings stop being drawn and their mean square
-slope goes to the roughness instead: rained-on water goes matte and loses its mirror. Once a pixel is wider than a speck
-(2 to 5 cm) the specks become a pale veil by their count (12% at most) in place of the old flat tint. Both handovers go
+slope goes to the roughness instead: rained-on water goes matte and loses its mirror. Once a pixel is as long as a speck's
+cell (4 to 9 cm along its longer side) the specks stop, and a pale veil by their count (12% at most, 40% of it under
+drawn specks) takes the old flat tint's place. Half the rings' roughness stays under drawn rings, so the water does not
+change from mirror to matte in a band at the rings' reach. Both handovers go
 by the pixel's footprint, so nothing smaller than a pixel is drawn (no shimmer by design; the Mac's panning clip checks).
 
 | Tier | Ring sizes | Rings to | Stipple layers | Stipple to |
