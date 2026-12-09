@@ -18,6 +18,7 @@ empty in Shipping, so record from a Development package. Code: `FilmMode.h`, `Re
 | `-SailingFilm` | The offline quality boost: clouds traced with up to 512 samples and rebuilt over frames (`r.VolumetricRenderTarget.Mode 0`: the full-resolution mode 3 left dark stipple in the shaded cloud bases, PC on #818), the water's and Lumen's reflections at full resolution, a 200% TSR history, and on the capture camera Lumen reflection and final gather quality 2 with hit lighting. Costly, and meant only for frames written to disk. `-SailingCloudMode` and `-SailingCloudSamples` still override it. | Blocky cloud edges at 4K, and dithered stripes in the reflection under the boat. |
 | `-SailingViewMode=wireframe\|lightingonly\|unlit` | A layer pass of the shot. With debug view modes, the engine's own view mode: that needs a Development package cooked with them (`package-win.ps1` passes `-DPCVars=r.ForceDebugViewModes=1` to the Development cook, #829) **and** `-DPCVars=r.ForceDebugViewModes=1` on the launch line (the game reads it at start-up). In wireframe the sail cloth isn't drawn and the sky goes black (PC test cook, `Inputs/portfolio/debugviewmodes-test/`). Without them, lighting only falls back to `ShowFlag.LightingOnlyOverride`, with the sails' insignia, number and colour taken off; wireframe and unlit log why not and stay lit. The cvar is never forced at run time: in a package cooked without the shaders that crashed on the first frame (PC on #828). The log says `Film view mode: ...`. | A cooked game refused `viewmode wireframe` (logged as set, every frame lit). |
 | `-SailingCaptureHud` | Capture and film takes keep the HUD, in the chosen UI mode: `-SailingUiMode=helpful\|natural\|off` (or `-SailingHudMode=0\|1\|2`), else the saved setting (Helpful on a fresh profile). For shots that show the instruments, like the reel's helm-eye R06. Engine on-screen messages stay off. Without it nothing changes. Test `SailingSim.Smoke.FilmMode.CaptureHud`. | Capture mode always hid the HUD (`SailHud.cpp`, `SailingHUD.cpp`) and a measuring run forced the HUD to Helpful. |
+| `-SailingRecordVideo[=<file>]` | Under the frame clock, the recorded frames go straight to a video file through ffmpeg (NVENC HEVC, 4:4:4 10-bit, near lossless) instead of a PNG each. Read back from the GPU in a ring of copies with no render flush; nothing is dropped (the game waits for the encoder when it has to, and the frame clock keeps every take the same). Off by default; the PNGs stay the fallback. Windows only for now. See "Video" below. | A PNG frame cost about 1.2 s at 4K (a render flush and a synchronous compress), so a full reel took ~3.5 h to capture and ~5 h to encode. |
 
 `-SailingExecAt=<s>:<cmd>` now runs its commands through the player's console, so viewport commands (`viewmode`, `show`)
 reach the viewport.
@@ -73,3 +74,34 @@ SailingSim.exe -benchmark -fps=60 -SailingBench=20 -SailingBenchWarmup=10 -Saili
 
 The frames land in `Saved/Bench/rec/` (`frame_0000.png` to `frame_0479.png`), and the log says `SailingRecord: 480 of
 480 frames recorded`. Capture mode keeps the look neutral unless `-SailingCinematic=1` is given.
+
+## Video (`-SailingRecordVideo`)
+
+The same take, written as one video file instead of `frame_NNNN.png`:
+
+```
+SailingSim.exe -benchmark -fps=60 -SailingBench=20 -SailingBenchWarmup=10 -SailingRecord=8 -SailingRecordInterval=0.0166667 -SailingRecordVideo -SailingFilm -SailingCapture=Path -SailingShotFile=reel/orbit-hero.json -SailingShot=orbit-hero -SailingNoGpuSlices -SailingShowCrew=0 -SailingTraffic=0 -SailingSeed=7 -SailingCinematic=1 ...
+```
+
+The file lands in `Saved/Bench/rec/<shot>.mkv` (or `-SailingRecordVideo=<file>`, relative to `Saved/`), and the log ends
+with `SailingRecordVideo: 480 of 480 frames in <s> s (<ms> ms a frame), ffmpeg exit 0, <file>`. The PNG path's line now
+gives its wall time too (`SailingRecord: 480 of 480 frames recorded in <s> s (<ms> ms a frame)`), for comparing the two.
+
+- **How:** when Slate has drawn the window for a recorded frame (UI included, as the PNG path's screenshot), the render
+  thread copies the back buffer into one of four GPU readback textures (`FilmVideoRecorder.h`). Copies are mapped a frame
+  or two later, in order, and a worker thread pipes the raw pixels to ffmpeg's stdin. The bench waits until ffmpeg has
+  closed the file.
+- **ffmpeg:** `-SailingFfmpeg=<path to ffmpeg.exe>` (default `ffmpeg` on the PATH). Before the take the game runs a
+  two-frame test encode with the same settings; if that fails (no ffmpeg, no encoder, NVENC refused) the log says why and
+  the take writes PNGs as before.
+- **Encode:** by default `-vf scale=out_color_matrix=bt709:out_range=tv,format=yuv444p16le -c:v hevc_nvenc -preset p7
+  -tune hq -rc constqp -qp 12 -profile:v rext` with BT.709 tags. `-SailingRecordLossless` uses NVENC's lossless tune
+  instead. `-SailingFfmpegArgs="<args>"` replaces all of the encode settings (for example `"-c:v libx265 -crf 6 -pix_fmt
+  yuv444p10le"`).
+- **Back buffer:** 8-bit BGRA/RGBA and 10-bit RGB10A2 are taken; an HDR (float) back buffer stops the video with a log line.
+  The window must keep its size through the take.
+- **Not yet:** the Mac (no NVENC; the switch logs and writes PNGs), the audio (`-SailingRecordAudio` still writes its own
+  wav), and dropping the end-of-bench screenshot (one PNG, after the take).
+
+Checking a video take against the PNGs (same package, seed and shot): `ffmpeg -i take.mkv -i rec/frame_%04d.png
+-lavfi ssim -f null -` (every frame 0.995 or better).

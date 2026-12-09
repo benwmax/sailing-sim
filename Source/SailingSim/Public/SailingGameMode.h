@@ -37,6 +37,7 @@ public:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void StartPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	const Sailing::FWindField& GetWind() const { return Wind; }
 	/** docs/waterspouts/: the spouts alive now (Waterspout day, or -SailingWaterspout= for stills); the funnel and spray read them. */
@@ -377,6 +378,11 @@ private:
 	// Film mode: under a fixed step the recording is counted in frames (FFilmFrameClock), from the bench's first tick.
 	bool bFrameClock = false;
 	FFilmFrameClock FilmFrames;
+	// -SailingRecordVideo (FilmVideoRecorder.h): the frame clock's frames go to ffmpeg instead of PNGs. Null: PNGs.
+	TSharedPtr<class FFilmVideoRecorder> VideoRecorder;
+	bool bVideoFinishing = false;
+	double RecordWallStart = -1.0;   // FPlatformTime::Seconds at the first recorded frame (both paths, for the log)
+	double RecordWallEnd = -1.0;     // ... at the last one (PNG) or when ffmpeg closed the file (video)
 	int64 BenchFrameBase = -1;     // GFrameCounter at the bench's first tick
 	float ShotRequestedAt = 0.f;   // Elapsed when the end screenshot was asked for
 	float Elapsed = 0.f;

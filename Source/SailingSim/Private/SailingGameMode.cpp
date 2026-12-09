@@ -38,6 +38,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Scalability.h"
+#include "FilmVideoRecorder.h"
 #include "Async/Async.h"
 #include "LakeTerrainActor.h"
 #include "NavaidsActor.h"
@@ -1504,6 +1505,22 @@ void ASailingGameMode::StartPlay()
 		}
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingShot="), ShotName);
 		NextFrameTime = BenchWarmup;
+		// -SailingRecordVideo: the frames to ffmpeg (hardware HEVC on the PC) instead of a PNG each (FilmVideoRecorder.h).
+		// Only under the frame clock; anything that stops it here leaves the PNG path as it was.
+		FFilmVideoSettings VideoSettings;
+		if (FFilmVideoSettings::Parse(SailingArgs::Dev(), VideoSettings))
+		{
+			if (!bFrameClock || FilmFrames.Count <= 0)
+			{
+				SAIL_LOG(Warning, TEXT("SailingRecordVideo: needs -SailingRecord under a fixed step (-benchmark -fps=60, or -UseFixedTimeStep); ignored"));
+			}
+			else
+			{
+				TSharedPtr<FFilmVideoRecorder> Recorder = MakeShared<FFilmVideoRecorder>();
+				const FString VideoFile = VideoSettings.ResolvedPath(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), ShotName);
+				if (Recorder->Start(VideoSettings, VideoFile, RecordInterval > 0.f ? 1.0 / RecordInterval : 60.0, FilmFrames.Count)) VideoRecorder = Recorder;
+			}
+		}
 		// Soaks: -SailingExecAt=<s>:<cmd>[;<s>:<cmd>...] runs console commands at those seconds of the bench clock, '+' for
 		// spaces (e.g. 600:memreport+-full;600:DumpLLM; docs/budget/mac-soak-high-2-2026-10-17.md).
 		FString ExecArg;
@@ -1669,9 +1686,18 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 		const int32 Index = FilmFrames.CaptureIndexAt(BenchFrame);
 		if (Index >= 0)
 		{
-			const FString FramePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/rec/frame_%04d.png"), Index));
-			FScreenshotRequest::RequestScreenshot(FramePath, /*bShowUI*/ true, /*bAddFilenameSuffix*/ false);
+			if (RecordWallStart < 0.0) RecordWallStart = FPlatformTime::Seconds();
+			if (VideoRecorder.IsValid())
+			{
+				VideoRecorder->Mark(Index);
+			}
+			else
+			{
+				const FString FramePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/rec/frame_%04d.png"), Index));
+				FScreenshotRequest::RequestScreenshot(FramePath, /*bShowUI*/ true, /*bAddFilenameSuffix*/ false);
+			}
 			FrameIndex = Index + 1;
+			if (Index == FilmFrames.Count - 1 && !VideoRecorder.IsValid()) RecordWallEnd = FPlatformTime::Seconds();
 		}
 	}
 	else if (RecordSeconds > 0.f && Elapsed >= NextFrameTime && Elapsed < BenchWarmup + RecordSeconds)
@@ -1718,7 +1744,18 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 	// lift p99 on short runs (the PC's stream-run trace, Oct 20).
 	const float End = BenchWarmup + BenchSeconds;
 	// A frame-counted recording runs to its last frame even past the bench's end (its own screenshot waits for it).
-	const bool bRecordPending = bFrameClock && FilmFrames.Count > 0 && BenchFrame <= FilmFrames.LastFrame();
+	bool bRecordPending = bFrameClock && FilmFrames.Count > 0 && BenchFrame <= FilmFrames.LastFrame();
+	// The video's last frames are still being read back and encoded: the bench waits until ffmpeg has closed the file.
+	if (VideoRecorder.IsValid() && !bRecordPending)
+	{
+		if (!bVideoFinishing)
+		{
+			bVideoFinishing = true;
+			VideoRecorder->BeginFinish();
+		}
+		if (!VideoRecorder->IsFinished()) bRecordPending = true;
+		else if (RecordWallEnd < 0.0) RecordWallEnd = FPlatformTime::Seconds();
+	}
 	if (!bScreenshotRequested && Elapsed > End && !bRecordPending)
 	{
 		const FString ShotPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/%s.png"), *ShotName));
@@ -1728,10 +1765,37 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 	}
 	if (bScreenshotRequested && Elapsed > FMath::Max(End, ShotRequestedAt) + 1.f)
 	{
-		if (bFrameClock && FilmFrames.Count > 0) SAIL_LOG(Display, TEXT("SailingRecord: %d of %d frames recorded"), FrameIndex, FilmFrames.Count);
+		if (bFrameClock && FilmFrames.Count > 0)
+		{
+			// Wall time from the first recorded frame to the last (PNG: the last request; video: ffmpeg's file closed).
+			const double Wall = RecordWallStart >= 0.0 && RecordWallEnd >= RecordWallStart ? RecordWallEnd - RecordWallStart : 0.0;
+			const double PerFrameMs = FrameIndex > 0 ? Wall * 1000.0 / FrameIndex : 0.0;
+			if (VideoRecorder.IsValid())
+			{
+				SAIL_LOG(Display, TEXT("SailingRecordVideo: %d of %d frames in %.1f s (%.0f ms a frame), ffmpeg exit %d%s, %s"), VideoRecorder->FramesWritten(),
+					FilmFrames.Count, Wall, PerFrameMs, VideoRecorder->ExitCode(), VideoRecorder->Failed() ? TEXT(", FAILED (see the lines above)") : TEXT(""),
+					*VideoRecorder->File());
+				VideoRecorder->Shutdown();
+			}
+			else
+			{
+				SAIL_LOG(Display, TEXT("SailingRecord: %d of %d frames recorded in %.1f s (%.0f ms a frame)"), FrameIndex, FilmFrames.Count, Wall, PerFrameMs);
+			}
+		}
 		FinishGpuSlices();
 		FinishBenchmark();
 	}
+}
+
+void ASailingGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// A take cut short: unhook the recorder from the window and stop ffmpeg before the game mode goes.
+	if (VideoRecorder.IsValid())
+	{
+		VideoRecorder->Shutdown();
+		VideoRecorder.Reset();
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void ASailingGameMode::FinishGpuSlices()
