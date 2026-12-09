@@ -25,7 +25,7 @@ second, which read as stutter.
 | P3 | Hull cut sized to the mesh | `sailing.HullClipFit` | `-SailingClassicHullClipEdge` | the notches beside her waterline |
 | P4 | Bow curl sheet for long hulls | `sailing.BowSheetFit` | `-SailingClassicBowSheet` | the stretched, repeated crest at her bow |
 | P5 | Smoother wash | `sailing.FoamWashFit` | `-SailingClassicFoamWash` | the stair-stepped, jumping foam edge astern |
-| P6 | Ring snap leaves no velocity (added Dec 9, see below) | `sailing.RingSnapCalm` | `-SailingClassicRingSnap` | one smeared frame of sea and wash at every ring snap |
+| P6 | Ring snap leaves no velocity (added Dec 9, see below; counted on the PC) | `sailing.RingSnapCalm` | `-SailingClassicRingSnap` | one smeared frame of sea and wash at every ring snap |
 
 Boats under 20 m and with a shallow canoe (the J/22, both Catalinas, the Hobie 16, the Sunfish, the Moth) are untouched
 by all five: their wake's heights and foam are bit for bit the same with the switches on and off (tested).
@@ -153,11 +153,25 @@ through camera cuts in the whole game (`PostProcessing.cpp` 776), so `AWaterSurf
 the frame of a snap only, and never on a frame the camera itself jumped more than 8 m (a cut or an origin shift, which
 the engine handles its own way).
 
-**Unverified in the picture.** Nothing in the cloud can see a velocity buffer; the engine facts above were read on the
-PC, not run. The check is the PC's same frame count on the same run with modes 0, 1, 2 and 3 and with
-`-dpcvars=r.Water.SingleLayer.VelocityOutputPass=0`, and the cost of modes 2 and 3 in a real-time traced run. If mode 3
-does not bring the counts down to the setting's, the choice is mode 2 (if its cost is nothing), the engine setting
-(with the label), or the ring's snap moved into the material (Jan 15).
+**Checked on the PC (second head, 4K High, the same 20 s fixed-step run and the same crops and rule as the count of
+main above):**
+
+| Clip | Water | Wash | Whole frame |
+|---|---|---|---|
+| main | 56 | 84 | 0 |
+| main, `r.Water.SingleLayer.VelocityOutputPass=0` | 1 | 3 | 0 |
+| mode 0 | 56 | 89 | 0 |
+| mode 1 | 52 | 88 | 0 |
+| mode 2 | 1 | 8 | 0 |
+| mode 3 (default) | 1 | 7 | 0 |
+| mode 0 with `VelocityOutputPass=0` | 1 | 4 | 0 |
+| mode 3 with `r.MotionVectorSimulation=1` held on | 1 | 8 | 0 |
+
+Mode 0 reproduces main, mode 1 does nothing (as the source read said), and modes 2 and 3 bring the stepping down to the
+engine setting's level without the setting. In 120 s real-time runs the four modes are within noise of each other (74.6
+to 75.4 fps), and a photo-mode camera cut shows the same single step with mode 0 and mode 3: no smear is carried across
+a cut. Mode 3 stays the default (no proxy rebuild). The counts are numbers from clips; nobody has judged the clips by eye
+yet.
 
 ## Numbers (cloud, the game's own code built standalone)
 
@@ -200,13 +214,19 @@ before). `SailingSim.Visual.WakeGridShip` and `SailingSim.Visual.HullClip` are u
 - PC cost of the first head: 72.3 fps against 78.7 with the classic flags (game thread +1.4 ms, render thread +1.1 ms,
   GPU flat). Two causes, both fixed in the next head: the 30 Hz foam step (now off) and the hull clip's margins changing
   on most frames (now held). To be measured again.
+- PC stills of the first head, more views: her bow at `-SailingWakeFitHead=0.45`, `0.7`, `0.9` and `1.2` and with the
+  classic push: a broad white wash fans out from her bow at 0.45 and 0.7, thinner at 0.9, and at 1.2 and with the classic
+  push the water against her side is dark and glassy. The head stays 0.45. Heeled 18 degrees (wind 20, TWA 120) her lee
+  waterline is smooth by default and notched its whole length with `-SailingClassicHullClipEdge`. An olive patch on her
+  port quarter astern is in every variant including all classic and no foam memory: it is main's (it reads as her sails'
+  reflection), as are a few small square flecks by her bow and white streaks at her lee quarter.
+- PC on the second head: MSVC clean, Smoke 40 and the four FrigateTeeth tests without a failure; the stutter count above.
+  The cost comparison has to be run back to back (single runs of the same code differed by 11 fps between sessions).
 - Mac on the first head: tests and the water gate green, the frigate bench 53.0 fps against main's 53.1.
 
 ## To check on the machines before the switches stay on
 
-- PC: MSVC build, Visual and Smoke tests; frigate stills at 47 and 75 m at headings 0, 20 and 45 degrees with each
-  switch on and off; a gale and a hard heel still for P3; the J/22 and the Hobie 16 close up (no change expected); a 60 s
-  clip beside today's build; her wake astern at `-SailingWakeFitHead=0.45`, `0.7` and `0.9`; the foam memory's worker
-  time at 10 and 30 Hz.
-- Mac: the water gate on all views.
+- PC: the cost of the second head, default against the classic flags, run back to back three times (the bar is about
+  1 fps); a low still of her stem.
+- Mac: build, tests, the water gate on all views and the frigate bench on the final head.
 - Anything not green on both by the queue's close on Dec 14 has its switch set to 0 and waits for Jan 15.
