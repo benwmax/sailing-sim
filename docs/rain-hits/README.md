@@ -41,6 +41,14 @@ bright as foam, and dimmed by the share of the pixel they fill. This is the fizz
 strength in a breeze. (The first build drew every speck as a 14 mm full-white disc: on the Mac's stills of 2dc9f6e it
 read as hail at 18 mm/h and up, and the discs fell into rows on Medium where the pixels were long.)
 
+**Fizz (middle distance).** Past the near specks the big drops' splashes are drawn as dots in the eye's own frame
+(bearing and drop below the horizon, cells about six pixels wide), because a splash stands up off the water and stays
+about as tall as wide however flat the view. The camera position they hang from moves in 2 m blocks, so a moving boat
+does not drag them over the water. Cells light as often as big drops land in their patch of water, up to a share that
+grows with the rate (5% in light rain, 30% in a downpour), in any wind, out to the tier's stipple reach. The small
+drops' pocks also roughen the water whatever the wind. (Second build, 6633385, had only the near specks: on the Mac's
+stills windy water in 18 and 50 mm/h looked dry past 10 m and nothing read as a hit from the helm.)
+
 **Far.** Once a pixel is wider than a ring's crests (about 1 to 3 cm) the rings stop being drawn and their mean square
 slope goes to the roughness instead: rained-on water goes matte and loses its mirror. Once a pixel is as long as a speck's
 cell (4 to 9 cm along its longer side) the specks stop, and a pale veil by their count (12% at most, 40% of it under

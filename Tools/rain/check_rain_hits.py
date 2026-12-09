@@ -81,11 +81,28 @@ MIRRORED = [
     "float2 sOff = (pq - sCentre) * 0.06;",
     "float pr = length(sOff);",
     "float sSz = frac(sHb * 31.7);",
-    "float sRad = 0.004 + 0.008 * sSz * sSz * sSz;",
+    "float sRad = 0.005 + 0.007 * sSz * sSz * sSz;",
     "float sVis = lerp(saturate(2.0 * sRad / max(rsWide, 1e-4)), 1.0, step(0.5, RainHits.w));",
-    "rainSplash = max(rainSplash, RainHits.x * 0.55 * lerp(0.25, 1.0, sSz) * sVis * (1.0 - smoothstep(0.4 * sRad, sRad, pr)) * (1.0 - sAge) * sHit * rsDrawn);",
+    "rainSplash = max(rainSplash, RainHits.x * 0.55 * lerp(0.45, 1.0, sSz) * sVis * (1.0 - smoothstep(0.4 * sRad, sRad, pr)) * (1.0 - sAge) * sHit * rsDrawn);",
     "float sPock = smoothstep(0.0, sRad, pr) * (1.0 - smoothstep(sRad, 2.2 * sRad, pr)) * sHit;",
     "rhS += sOff / max(pr, 1e-3) * sPock * 0.6 * RainHits.x * lerp(0.4, 1.0, rhQuiet) * rhOpen * rsDrawn;",
+    "rhVar += 0.006 * RainHits.x * rhOpen * saturate(RainHits.z / 2000.0);",
+    "float rfDrawn = saturate((dist - 4.0) / 4.0) * saturate((RainHitsP.w - dist) / (0.25 * RainHitsP.w));",
+    "float2 rfRel = p.xy - (floor(cam.xy / 2.0) * 2.0 + 1.0);",
+    "float rfD = max(length(rfRel), 1.0);",
+    "float rfH = max(abs(cam.z - p.z), 0.3);",
+    "float2 fq = float2(atan2(rfRel.y, rfRel.x), rfH / rfD) / 0.006;",
+    "float2 fId = floor(fq);",
+    "float2 fIdW = fmod(fId + 2048.0, 289.0);",
+    "float ft = T / 0.09 + WHASH(fIdW);",
+    "float fEpoch = fmod(floor(ft), 61.0);",
+    "float fAge = frac(ft);",
+    "float fHa = WHASH(fIdW + float2(fEpoch * 5.0 + 3.0, fEpoch + 41.0));",
+    "float fHb = WHASH(fIdW + float2(fEpoch + 151.0, fEpoch * 7.0 + 19.0));",
+    "float2 fC = fId + 0.5 + 0.5 * float2(fHb - 0.5, frac(fHb * 17.3) - 0.5);",
+    "float fHit = step(fHa, min(RainHits.y * 0.09 * 3.6e-5 * rfD * rfD * rfD / rfH, 0.3 * sqrt(saturate(RainHits.y / 300.0))));",
+    "float fSz = frac(fHb * 31.7);",
+    "rainSplash = max(rainSplash, RainHits.x * lerp(0.2, 0.5, fSz) * (1.0 - smoothstep(0.12, 0.3 + 0.15 * fSz, length(fq - fC))) * (1.0 - fAge) * fHit * rfDrawn);",
     "rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);",
 ]
 
@@ -118,7 +135,7 @@ def whash(cx, cy):
     return frac((x + y + 2.0 * d) * (z + d))
 
 
-def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None, wide=None):
+def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None, wide=None, cam_h=1.5):
     """RAIN_HITS_CODE at one pixel. hits = RainHits (x, y, z, w), plan = RainHitsP. Returns (rhS.x, rhS.y, rhVar, rainFar,
     rainSplash). events, if given, collects (kind, layer, cell x, cell y, epoch, hit, edge, age) per cell visited."""
     sx = sy = 0.0
@@ -183,15 +200,37 @@ def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None,
                     ox, oy = (qx - cx) * 0.06, (qy - cy) * 0.06
                     pr = math.hypot(ox, oy)
                     sz = frac(hb * 31.7)
-                    rad = 0.004 + 0.008 * sz * sz * sz
+                    rad = 0.005 + 0.007 * sz * sz * sz
                     vis = 1.0 if hits[3] > 0.5 else saturate(2.0 * rad / max(wide, 1e-4))
-                    splash = max(splash, hits[0] * 0.55 * lerp(0.25, 1.0, sz) * vis * (1.0 - smoothstep(0.4 * rad, rad, pr)) * (1.0 - age) * hit * s_drawn)
+                    splash = max(splash, hits[0] * 0.55 * lerp(0.45, 1.0, sz) * vis * (1.0 - smoothstep(0.4 * rad, rad, pr)) * (1.0 - age) * hit * s_drawn)
                     pock = smoothstep(0.0, rad, pr) * (1.0 - smoothstep(rad, 2.2 * rad, pr)) * hit
                     k = pock * 0.6 * hits[0] * lerp(0.4, 1.0, quiet) * open_ * s_drawn
                     sx += ox / max(pr, 1e-3) * k
                     sy += oy / max(pr, 1e-3) * k
                     if events is not None:
                         events.append(("speck", rj, ix, iy, math.floor(pt), hit, 1.0, age, 0.0))
+        rh_var += 0.006 * hits[0] * open_ * saturate(hits[2] / 2000.0)
+        f_drawn = saturate((dist - 4.0) / 4.0) * saturate((plan[3] - dist) / (0.25 * plan[3]))
+        if f_drawn > 0.01:
+            camx, camy = px - dist, py
+            relx, rely = px - (math.floor(camx / 2.0) * 2.0 + 1.0), py - (math.floor(camy / 2.0) * 2.0 + 1.0)
+            fd = max(math.hypot(relx, rely), 1.0)
+            fh = max(abs(cam_h), 0.3)
+            qx, qy = math.atan2(rely, relx) / 0.006, fh / fd / 0.006
+            ix, iy = math.floor(qx), math.floor(qy)
+            wx, wy = fmod(ix + 2048.0, 289.0), fmod(iy + 2048.0, 289.0)
+            ft = T / 0.09 + whash(wx, wy)
+            epoch = fmod(math.floor(ft), 61.0)
+            age = frac(ft)
+            ha = whash(wx + epoch * 5.0 + 3.0, wy + epoch + 41.0)
+            hb = whash(wx + epoch + 151.0, wy + epoch * 7.0 + 19.0)
+            cx, cy = ix + 0.5 + 0.5 * (hb - 0.5), iy + 0.5 + 0.5 * (frac(hb * 17.3) - 0.5)
+            chance = min(hits[1] * 0.09 * 3.6e-5 * fd * fd * fd / fh, 0.3 * math.sqrt(saturate(hits[1] / 300.0)))
+            hit = 1.0 if chance >= ha else 0.0
+            sz = frac(hb * 31.7)
+            splash = max(splash, hits[0] * lerp(0.2, 0.5, sz) * (1.0 - smoothstep(0.12, 0.3 + 0.15 * sz, math.hypot(qx - cx, qy - cy))) * (1.0 - age) * hit * f_drawn)
+            if events is not None:
+                events.append(("fizz", 0, ix, iy, math.floor(ft), hit, 1.0, age, 0.0))
         rain_far = min(hits[2] * 4.0e-5, 0.12) * hits[0] * (1.0 - 0.6 * s_drawn)
     return sx, sy, rh_var, rain_far, splash
 
@@ -313,6 +352,7 @@ def main():
                 tol = 4.0 * math.sqrt(max(want * (1.0 - want), 1e-4) / len(cells)) + 0.004
                 ok = ok and abs(got - want) < tol
                 detail.append("%s%d %.3f/%.3f" % (kind[0], layer, got, want))
+            seen.pop(("fizz", 0), None)
             layers = {k for k in seen}
             ok = ok and len([k for k in layers if k[0] == "ring"]) == int(plan[0]) and len([k for k in layers if k[0] == "speck"]) == int(plan[2])
             check("rate: tier %d at %.0f mm/h" % (tier, mmh), ok, " ".join(detail))
@@ -350,20 +390,36 @@ def main():
     far = port(1.0, 2.0, 9.0, 0.0, 0.0, 200.0, 0.3, 0.6, hits, TIERS[2])
     mid = port(1.0, 2.0, 9.0, 0.0, 0.0, 25.0, 0.02, 0.6, hits, TIERS[2])
     veil = min(1989.0 * 4.0e-5, 0.12)
-    check("handover: near, half the roughness under drawn rings and 40% of the veil under drawn specks", abs(near[2] - 0.0045) < 1e-9 and abs(near[3] - 0.4 * veil) < 1e-9)
-    check("handover: far, roughness and the veil, no slopes or specks", far[0] == 0.0 and far[1] == 0.0 and far[4] == 0.0 and abs(far[2] - 0.009) < 1e-9 and abs(far[3] - min(1989.0 * 4.0e-5, 0.12)) < 1e-9)
-    check("handover: between the reaches, the rings are roughness and the specks still drawn", abs(mid[2] - 0.009) < 1e-9 and abs(mid[3] - 0.4 * veil) < 1e-9)
+    pocks = 0.006 * 1989.0 / 2000.0
+    check("handover: near, half the roughness under drawn rings and 40% of the veil under drawn specks", abs(near[2] - 0.0045 - pocks) < 1e-9 and abs(near[3] - 0.4 * veil) < 1e-9)
+    check("handover: far, roughness and the veil, no slopes or specks", far[0] == 0.0 and far[1] == 0.0 and far[4] == 0.0 and abs(far[2] - 0.009 - pocks) < 1e-9 and abs(far[3] - min(1989.0 * 4.0e-5, 0.12)) < 1e-9)
+    check("handover: between the reaches, the rings are roughness and the specks still drawn", abs(mid[2] - 0.009 - pocks) < 1e-9 and abs(mid[3] - 0.4 * veil) < 1e-9)
     wide = port(1.0, 2.0, 9.0, 0.0, 0.0, 3.0, 0.2, 0.6, hits, TIERS[2])
     check("handover: a wide pixel takes the mean (no shimmer)", wide[0] == 0.0 and wide[4] == 0.0 and wide[2] > 0.0 and wide[3] > 0.0)
     dbg = port(1.0, 2.0, 9.0, 0.0, 0.0, 3.0, 0.2, 0.6, (1.0, 295.0, 1989.0, 1.0), TIERS[2])
-    check("handover: debug draws them whatever the pixel", abs(dbg[2] - 0.0045) < 1e-9 and abs(dbg[3] - 0.4 * veil) < 1e-9)
+    check("handover: debug draws them whatever the pixel", abs(dbg[2] - 0.0045 - pocks) < 1e-9 and abs(dbg[3] - 0.4 * veil) < 1e-9)
     peak = 0.0
     rr2 = random.Random(5)
     for _ in range(60000):
         peak = max(peak, port(rr2.uniform(-50, 50), rr2.uniform(-50, 50), rr2.uniform(0, 3000), 0.0, 0.0, 3.0, 0.003, 0.6, (1.0, 0.0, 3953.0, 0.0), TIERS[3])[4])
     check("specks: never brighter than 0.55 foam (2dc9f6e drew full-white discs: hail)", 0.2 < peak <= 0.55 + 1e-9, "%.3f" % peak)
-    long_px = port(1.0, 2.0, 9.0, 0.0, 0.0, 8.0, 0.006, 0.6, hits, TIERS[2], wide=0.1)
+    long_px = port(1.0, 2.0, 9.0, 0.0, 0.0, 3.0, 0.006, 0.6, hits, TIERS[2], wide=0.1)
     check("specks: none where a pixel is longer than a cell (the rows on Medium)", long_px[4] == 0.0 and abs(long_px[3] - veil) < 1e-9)
+
+    # fizz: past the near specks, in wind too, as many cells as the rate asks for.
+    for mmh, d0 in ((1.5, 10.0), (5.0, 10.0), (18.0, 20.0), (50.0, 25.0)):
+        y = hits_per_m2s(mmh, 2.0)
+        cells, lit_px, n = {}, 0, 20000
+        for _ in range(n):
+            ev = []
+            r = port(rnd.uniform(-300, 300), rnd.uniform(-300, 300), rnd.uniform(0, 3000), 25.0 * 0.5144 / 8.0, 0.0, d0, 0.01, 0.5, (1.0, y, hits_per_m2s(mmh, 1.0), 0.0), TIERS[2], ev, wide=0.2)
+            lit_px += 1 if r[4] > 0.02 else 0
+            for kind, _, ix, iy, epoch, hit, _, _, _ in ev:
+                if kind == "fizz":
+                    cells[(ix, iy, epoch, len(cells))] = hit
+        got = sum(cells.values()) / len(cells)
+        cap = 0.3 * math.sqrt(saturate(y / 300.0))
+        check("fizz: %.1f mm/h at %.0f m in 25 kn" % (mmh, d0), 0.0 < got <= cap + 0.02 and r[4] <= 0.5, "%.3f of cells lit (cap %.3f), %.2f%% of pixels" % (got, cap, 100.0 * lit_px / n))
 
     print("%d failed" % len(failures) if failures else "all passed")
     return 1 if failures else 0

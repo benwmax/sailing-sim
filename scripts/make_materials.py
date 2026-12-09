@@ -4461,13 +4461,41 @@ float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhD
                 float2 sOff = (pq - sCentre) * 0.06;
                 float pr = length(sOff);
                 float sSz = frac(sHb * 31.7);
-                float sRad = 0.004 + 0.008 * sSz * sSz * sSz;
+                float sRad = 0.005 + 0.007 * sSz * sSz * sSz;
                 float sVis = lerp(saturate(2.0 * sRad / max(rsWide, 1e-4)), 1.0, step(0.5, RainHits.w));
-                rainSplash = max(rainSplash, RainHits.x * 0.55 * lerp(0.25, 1.0, sSz) * sVis * (1.0 - smoothstep(0.4 * sRad, sRad, pr)) * (1.0 - sAge) * sHit * rsDrawn);
+                rainSplash = max(rainSplash, RainHits.x * 0.55 * lerp(0.45, 1.0, sSz) * sVis * (1.0 - smoothstep(0.4 * sRad, sRad, pr)) * (1.0 - sAge) * sHit * rsDrawn);
                 float sPock = smoothstep(0.0, sRad, pr) * (1.0 - smoothstep(sRad, 2.2 * sRad, pr)) * sHit;
                 rhS += sOff / max(pr, 1e-3) * sPock * 0.6 * RainHits.x * lerp(0.4, 1.0, rhQuiet) * rhOpen * rsDrawn;
             }
         }
+    }
+    // The small drops' pocks roughen the water whatever the wind (a downpour on a chop is matte, not glossy).
+    rhVar += 0.006 * RainHits.x * rhOpen * saturate(RainHits.z / 2000.0);
+    // Fizz, past the near specks: the big drops' splashes stand up off the water, so from a low eye they stay about as
+    // tall as wide however flat the view. Drawn as dots in the eye's own frame (bearing and drop below the horizon,
+    // 0.006 rad cells: about six pixels), from a camera position held in 2 m blocks so a moving boat does not drag them
+    // over the water; each lasts 90 ms, so the regrid at a block's edge is one more flicker. As many cells lit as big
+    // drops land in the cell's patch of water, to a share that grows with the rate (5% in light rain, 30% in a
+    // downpour). The Mac's stills of 6633385 (Dec 9 2026): with only the near specks, windy water in 18 and 50 mm/h
+    // looked dry past 10 m and nothing read as a hit from the helm.
+    float rfDrawn = saturate((dist - 4.0) / 4.0) * saturate((RainHitsP.w - dist) / (0.25 * RainHitsP.w));
+    [branch] if (rfDrawn > 0.01)
+    {
+        float2 rfRel = p.xy - (floor(cam.xy / 2.0) * 2.0 + 1.0);
+        float rfD = max(length(rfRel), 1.0);
+        float rfH = max(abs(cam.z - p.z), 0.3);
+        float2 fq = float2(atan2(rfRel.y, rfRel.x), rfH / rfD) / 0.006;
+        float2 fId = floor(fq);
+        float2 fIdW = fmod(fId + 2048.0, 289.0);
+        float ft = T / 0.09 + WHASH(fIdW);
+        float fEpoch = fmod(floor(ft), 61.0);
+        float fAge = frac(ft);
+        float fHa = WHASH(fIdW + float2(fEpoch * 5.0 + 3.0, fEpoch + 41.0));
+        float fHb = WHASH(fIdW + float2(fEpoch + 151.0, fEpoch * 7.0 + 19.0));
+        float2 fC = fId + 0.5 + 0.5 * float2(fHb - 0.5, frac(fHb * 17.3) - 0.5);
+        float fHit = step(fHa, min(RainHits.y * 0.09 * 3.6e-5 * rfD * rfD * rfD / rfH, 0.3 * sqrt(saturate(RainHits.y / 300.0))));
+        float fSz = frac(fHb * 31.7);
+        rainSplash = max(rainSplash, RainHits.x * lerp(0.2, 0.5, fSz) * (1.0 - smoothstep(0.12, 0.3 + 0.15 * fSz, length(fq - fC))) * (1.0 - fAge) * fHit * rfDrawn);
     }
     // Far off the specks are a pale veil by their count (40 in a million of the surface per hit a second, 12% at most).
     rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);
