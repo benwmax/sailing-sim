@@ -1683,7 +1683,7 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 
 	if (bFrameClock && bVideoPending)
 	{
-		// The video recorder hooks the game window's back buffer: start it as soon as the window is up, and decide by the
+		// The video recorder takes the game window's screenshots (or, fast, its back buffer): start it as soon as the window is up, and decide by the
 		// first recorded frame at the latest (no window then: the take writes PNGs).
 		const bool bWindow = GEngine && GEngine->GameViewport && GEngine->GameViewport->GetWindow().IsValid();
 		if (bWindow || BenchFrame >= FilmFrames.WarmupFrames)

@@ -14,6 +14,7 @@
 #include "RHIGPUReadback.h"
 #include "Rendering/SlateRenderer.h"
 #include "Slate/SlateViewportProvider.h"
+#include "UnrealClient.h"
 #include "Widgets/SWindow.h"
 
 namespace FilmVideoLocal
@@ -80,25 +81,80 @@ bool FFilmVideoRecorder::Start(const FFilmVideoSettings& InSettings, const FStri
 			return false;
 		}
 	}
-	TargetWindow = Window.Get();
-	Slots.SetNum(FilmVideoLocal::RingSlots);
+	bExact = !Settings.bFast;
 	WorkEvent = FPlatformProcess::GetSynchEventFromPool(false);
 	SpaceEvent = FPlatformProcess::GetSynchEventFromPool(false);
-	BackBufferHandle = FSlateApplication::Get().GetRenderer()->OnBackBufferReadyToPresent().AddRaw(this, &FFilmVideoRecorder::OnBackBuffer);
+	if (bExact)
+	{
+		// The engine's screenshot, handed to us instead of written as a PNG (the same pixels the PNG path saves).
+		ShotHandle = UGameViewportClient::OnScreenshotCaptured().AddRaw(this, &FFilmVideoRecorder::OnScreenshot);
+	}
+	else
+	{
+		TargetWindow = Window.Get();
+		Slots.SetNum(FilmVideoLocal::RingSlots);
+		BackBufferHandle = FSlateApplication::Get().GetRenderer()->OnBackBufferReadyToPresent().AddRaw(this, &FFilmVideoRecorder::OnBackBuffer);
+	}
 	Worker = Async(EAsyncExecution::Thread, [this]() { WorkerLoop(); });
 	bStarted = true;
-	SAIL_LOG(Display, TEXT("SailingRecordVideo: %d frames at %s fps to %s"), Expected, *FilmVideoRate(Fps), *OutFile);
+	SAIL_LOG(Display, TEXT("SailingRecordVideo: %d frames at %s fps to %s (%s)"), Expected, *FilmVideoRate(Fps), *OutFile,
+		bExact ? TEXT("exact: the engine's screenshot") : TEXT("fast: back buffer readback, diagnosis only"));
 	return true;
 }
 
 void FFilmVideoRecorder::Mark(int32 Index)
 {
 	if (!bStarted || bFinishing) return;
+	if (bExact)
+	{
+		if (PendingShot >= 0) SAIL_LOG(Warning, TEXT("SailingRecordVideo: frame %d's screenshot never came (frame %d asked over it)"), PendingShot, Index);
+		PendingShot = Index;
+		FScreenshotRequest::RequestScreenshot(/*bShowUI*/ true);
+		return;
+	}
 	ENQUEUE_RENDER_COMMAND(SailingRecordVideoMark)([this, Index](FRHICommandListImmediate&)
 	{
 		if (PendingIndex >= 0) UE_LOG(LogSailing, Warning, TEXT("SailingRecordVideo: frame %d was never drawn (frame %d marked over it)"), PendingIndex, Index);
 		PendingIndex = Index;
 	});
+}
+
+void FFilmVideoRecorder::OnScreenshot(int32 InWidth, int32 InHeight, const TArray<FColor>& Colors)
+{
+	if (PendingShot < 0)
+	{
+		SAIL_LOG(Warning, TEXT("SailingRecordVideo: a screenshot nobody marked came while recording (not saved)"));
+		return;
+	}
+	const int32 Index = PendingShot;
+	PendingShot = -1;
+	if (bFailed.load()) return;
+	if (InWidth <= 0 || InHeight <= 0 || Colors.Num() != InWidth * InHeight)
+	{
+		SAIL_LOG(Error, TEXT("SailingRecordVideo: frame %d's screenshot is %dx%d with %d pixels; the video stops there"), Index, InWidth, InHeight, Colors.Num());
+		bFailed = true;
+		return;
+	}
+	if (Width == 0)
+	{
+		Width = InWidth;
+		Height = InHeight;
+		PixFmt = TEXT("bgra");   // FColor's bytes in memory (little-endian): B, G, R, A (alpha set to 255 by the engine)
+	}
+	else if (InWidth != Width || InHeight != Height)
+	{
+		SAIL_LOG(Error, TEXT("SailingRecordVideo: the window changed from %dx%d to %dx%d at frame %d; the video stops there"), Width, Height, InWidth, InHeight, Index);
+		bFailed = true;
+		return;
+	}
+	FFrame Frame;
+	Frame.Index = Index;
+	Frame.Width = Width;
+	Frame.Height = Height;
+	Frame.PixFmt = PixFmt;
+	Frame.Pixels.SetNumUninitialized(int64(Width) * Height * 4);
+	FMemory::Memcpy(Frame.Pixels.GetData(), Colors.GetData(), Frame.Pixels.Num());
+	Push(MoveTemp(Frame));
 }
 
 void FFilmVideoRecorder::OnBackBuffer(SWindow& Window, ISlateViewportProvider& Viewport)
@@ -354,6 +410,17 @@ void FFilmVideoRecorder::BeginFinish()
 {
 	if (!bStarted || bFinishing) return;
 	bFinishing = true;
+	if (bExact)
+	{
+		// Unbound before the bench's own end screenshot, which saves as a PNG as always.
+		if (PendingShot >= 0) SAIL_LOG(Warning, TEXT("SailingRecordVideo: frame %d's screenshot never came"), PendingShot);
+		PendingShot = -1;
+		UGameViewportClient::OnScreenshotCaptured().Remove(ShotHandle);
+		ShotHandle.Reset();
+		bStop = true;
+		WorkEvent->Trigger();
+		return;
+	}
 	// The last marked frame's window has been drawn and copied once the render thread catches up; then read back the
 	// copies still in flight.
 	FlushRenderingCommands();
@@ -381,6 +448,12 @@ bool FFilmVideoRecorder::IsFinished() const
 void FFilmVideoRecorder::Shutdown()
 {
 	if (!bStarted) return;
+	if (ShotHandle.IsValid())
+	{
+		UGameViewportClient::OnScreenshotCaptured().Remove(ShotHandle);
+		ShotHandle.Reset();
+		bAbort = true;
+	}
 	if (BackBufferHandle.IsValid())
 	{
 		FlushRenderingCommands();

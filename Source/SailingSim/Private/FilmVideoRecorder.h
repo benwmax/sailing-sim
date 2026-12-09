@@ -13,8 +13,14 @@ class FRHIGPUTextureReadback;
 class FRHICommandListImmediate;
 
 /**
- * Film mode's video recorder (-SailingRecordVideo, docs/film-mode/README.md "Video"). The game thread marks a frame for
- * recording (Mark); when Slate has drawn the game window's back buffer for that frame (UI included, as the PNG path's
+ * Film mode's video recorder (-SailingRecordVideo, docs/film-mode/README.md "Video").
+ *
+ * Exact (the default): Mark asks for the engine's own screenshot (FScreenshotRequest with bShowUI, exactly as the PNG path
+ * does) with UGameViewportClient::OnScreenshotCaptured bound, so the engine hands over the pixels instead of compressing
+ * and writing a PNG; the game thread queues them for the worker, which pipes them to ffmpeg. Same pixels as the PNGs, at
+ * the cost of the screenshot's render flush and readback, without the PNG compress and the disk.
+ *
+ * Fast (-SailingRecordVideoFast, diagnosis only): the game thread marks a frame for recording (Mark); when Slate has drawn the game window's back buffer for that frame (UI included, as the PNG path's
  * FScreenshotRequest with bShowUI), the render thread copies it into one of a ring of GPU readback textures, with no
  * render flush. Later frames find the copies done, map them in order and hand the pixels to a worker thread, which pipes
  * them to ffmpeg's stdin as raw video. Nothing is dropped: when the ring or the worker's queue is full the render thread
@@ -63,10 +69,11 @@ private:
 		TArray64<uint8> Pixels;   // tightly packed rows, 4 bytes a pixel
 	};
 
-	void OnBackBuffer(SWindow& Window, ISlateViewportProvider& Viewport);         // render thread
+	void OnScreenshot(int32 InWidth, int32 InHeight, const TArray<FColor>& Colors);  // game thread (exact)
+	void OnBackBuffer(SWindow& Window, ISlateViewportProvider& Viewport);         // render thread (fast)
 	void Drain(FRHICommandListImmediate& RHICmdList, bool bWaitForAll);             // render thread
 	bool ReadSlot(FSlot& Slot);                                                      // render thread
-	void Push(FFrame&& Frame);                                                       // render thread
+	void Push(FFrame&& Frame);                                                       // render thread (fast), game thread (exact)
 	void WorkerLoop();
 	bool LaunchFfmpeg(int32 Width, int32 Height, const TCHAR* PixFmt);              // worker
 	bool WriteAll(const uint8* Data, int64 Bytes);                                   // worker
@@ -78,7 +85,12 @@ private:
 	double Fps = 60.0;
 	int32 Expected = 0;
 
-	// Render thread.
+	// Game thread (exact).
+	bool bExact = true;
+	FDelegateHandle ShotHandle;
+	int32 PendingShot = -1;   // set by Mark, taken by the next screenshot
+
+	// Render thread (fast; Width, Height and PixFmt are the game thread's in exact mode).
 	const SWindow* TargetWindow = nullptr;
 	FDelegateHandle BackBufferHandle;
 	TArray<FSlot> Slots;
