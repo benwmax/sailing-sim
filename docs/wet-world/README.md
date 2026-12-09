@@ -63,8 +63,8 @@ material rebuild looks exactly as before.
   flag reaches the pixel shader but the vertex-interpolated flip does not; still green means neither (the flag or the material).
 - `-SailingPlantWindRange=<m>`: how far the shore plants move (0 keeps them still), instead of the tier's range.
 - `-SailingLeafBudget=<n>`: the most blown leaves at once, instead of the tier's count.
-- `-SailingPuddles=0|1`: puddles on the ground and docks (Ultra only by default for the storm budget; the film and the
-  dark soaked ground show on every tier from Medium).
+- `-SailingPuddles=0|1`: puddles on the ground and docks (High and Ultra by default: Ultra only for the storm budget on
+  Dec 5, High too from Bean's Dec 9 card at 0.06 ms; the film and the dark soaked ground show on every tier from Medium).
 
 ## Cost (estimates: to be measured on the Mac's world gate)
 

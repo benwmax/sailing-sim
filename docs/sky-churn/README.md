@@ -43,6 +43,19 @@ sky), and `M_CloudCache` (still underside) and `M_CloudCache_Plain`. `ASailingEn
 copied to the cache), and `-SailingSkyVariant=full|churn|plain` picks one for measuring. Rebuild with
 `MATERIALS_ONLY=build_cloud_layers,build_cloud_cache`.
 
+**Medium and High under a storm (Dec 9).** Bean's card on the storm budget: the textured underside comes to Medium and
+High, each tier keeping it only while the Mac shows it 2 fps over its floor (`kStormUndersideMedium`,
+`kStormUndersideHigh` in `SailingEnvironment.cpp`; a tier that misses goes back to `false`). Fair weather must cost
+nothing, and the full variant costs about 0.4 ms even with no storm in the sky, so those tiers keep `M_CloudLayers_Churn`
+and `ASailingEnvironment::UpdateSkyVariant` swaps to `M_CloudLayers` (and the cache to `M_CloudCache`) when a storm front
+with a storm layer comes into play: at the start of a thunderstorm session, when a real day's front starts, or when the
+menus change the conditions, while the deck is still kilometres off. It swaps back only when the front is gone (new
+conditions), never as a storm clears in play, so a session swaps at most once per change of conditions and never under
+the deck. The swap is the water's ship wake one (a new instance, `CopyParameterOverrides`), both variants loaded at
+BeginPlay; the log says "Sky variant: <material>, <cache> (storm in play|gone, <ms>)". Switches: `-SailingUnderside=0` keeps
+Medium and High on the churn variant all session (main's sky before Dec 9: the price of the change), `-SailingUnderside=1`
+the full one all session, `-SailingSkyVariant=` any one all session. Ultra and Low are unchanged.
+
 ## 3. Scud cards (M_Scud, `ASailingEnvironment::UpdateStormSky`)
 
 Ragged low cloud racing under the deck. Each is a see-through card facing the camera, lit like the rain curtains (the sun

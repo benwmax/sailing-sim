@@ -32,12 +32,13 @@ namespace
 		return 0;
 	}
 
-	/** Puddles on the ground and the docks: Ultra only for the storm budget (Dec 5), or -SailingPuddles=0|1. */
+	/** Puddles on the ground and the docks: High and Ultra (storm budget: Ultra only Dec 5, High too from Bean's Dec 9
+	 *  card, 0.06 ms), or -SailingPuddles=0|1. Medium has none. */
 	bool WetWorldPuddles()
 	{
 		int32 Forced = -1;
 		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingPuddles="), Forced) && Forced >= 0) return Forced != 0;
-		return USailingSettings::Get()->Quality == ESailingQuality::Ultra;
+		return USailingSettings::Get()->Quality >= ESailingQuality::High;
 	}
 
 	FVector2D WetWorldCameraMap(const UWorld* World, FVector& OutCamPos)

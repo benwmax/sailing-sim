@@ -48,6 +48,16 @@ Scud v4 on High: 21.20 vs 21.19 ms without. Batch 1 now costs about 0 on Medium 
 Removing the hard sun from under the deck (batch 1) may give a little back: the sun's shadow pass still runs (the light
 stays on for the sky), only its direct light on the scene goes.
 
+## Dec 9: the textured underside on Medium and High, dock puddles on High
+
+Bean's card (Dec 9, storm budget): the room is back on merged main beee62fde (Mac, clean session, x3: lake storm High
+48.0, Medium 66.2; fair-weather slip High 46.3), so the textured underside comes to Medium and High under a storm deck
+(docs/sky-churn/ section 2, "Medium and High under a storm") and dock puddles to High. A tier keeps the underside only if
+the head is still 2 fps over its floor on the lake storm and shelf-arriving views (High 47, Medium 62); fair weather must
+stay within noise of main (the sky keeps the churn-only variant there). Puddles stay on High unless High misses even with
+the underside off. Measured prices on this head (Mac, main against head, alternating, 3 rounds or 5 if a config swings by
+0.4 ms; each item off against on in the head with `-SailingUnderside=0` and `-SailingPuddles=0`): pending.
+
 ## Rules
 
 - Measure each batch on the reference set's eight views on Medium and High (and Ultra on the PC) against the set taken just

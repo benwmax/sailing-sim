@@ -97,6 +97,7 @@ private:
 	void UpdateWaterspouts(const FVector& CameraPos);
 	/** docs/sky-churn/: the storm cloud's churn (M_CloudLayers' Churn) and the scud cards under its deck (StormSky.h). */
 	void UpdateStormSky(const FVector& CameraPos, float DeltaSeconds);
+	void UpdateSkyVariant();
 	void UpdateLightning(float DeltaSeconds, const FVector& CameraPos);
 	/** M_Rain's RainColor from the scene's ambient and the limited flash (LightningComfort.h RainGlow). */
 	void UpdateRainLight();
@@ -141,7 +142,12 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudLayersMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheMaterial;   // C2: M_CloudCache (a hard reference: cooked)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheVariant;    // docs/sky-churn/: the cache's compiled variant in use
-	bool bSkyUnderside = false;   // docs/sky-churn/: the cloud material in use has the textured underside's code (Ultra)
+	bool bSkyUnderside = false;   // docs/sky-churn/: the cloud material in use has the textured underside's code (Ultra; Medium and High under a storm)
+	bool bSkyStormSwap = false;   // Medium and High: the sky swaps to the full variant while a storm deck is in play (UpdateSkyVariant)
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SkyLayersFull;    // the two variants it swaps between, loaded at BeginPlay
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SkyLayersChurn;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SkyCacheFull;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SkyCachePlain;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> SkyDome;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SkyMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CacheMaterial;
