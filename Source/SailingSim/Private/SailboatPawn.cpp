@@ -1432,6 +1432,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	if (!IsCameraPlaced() && !IsCaptureMode() && Camera && Camera->FieldOfView != USailingSettings::Get()->ChaseFov()) Camera->SetFieldOfView(USailingSettings::Get()->ChaseFov());
 	UpdateChaseFollow(DeltaSeconds);
 	ApplyHeldInputs(DeltaSeconds);
+	PollPadRighting();
 	if (Controls.bRighting && FMath::Abs(Boat.GetTelemetry().Heel) < 20.0 * kDegToRad && Boat.GetState().CrewOffsetZ > -0.05)
 	{
 		Controls.bRighting = false; // back aboard once she is up
@@ -1477,7 +1478,14 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		}
 		// Close-hauled from the start, tack after 9 s and every 12 s after that; the camera drifts around the boat.
 		const double T = Boat.GetState().Time;
-		if (bDemoTacks)
+		if (bDemoTacks && Boat.GetConfig().HasSquareRig())
+		{
+			// A square-rigger lies no closer than about six points (67.5 deg) and can't come about every 12 s: the frigate's
+			// demo soak (Dec 3 2026) held her at TWA 50 tacking, 1.4 kn and under 1 kn a third of the time. She stays on
+			// her first tack at 70 deg; the shoal guard still bears her away from the shore.
+			DemoBaseTwa = 70.0 * DemoFirstSign;
+		}
+		else if (bDemoTacks)
 		{
 			// docs/demo-irons/: a multihull beats on longer legs a little freer (FDemoBeat: the Mac's 25 min Hobie 16 demo on
 			// 12 s legs at 45 deg was in irons 28% of the time); keelboats keep the old schedule (the bench views).
@@ -1828,7 +1836,7 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 		}
 		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingNoGps"))) bShowGps = false;
 		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingLogOpen"))) bLogOpen = true;
-		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingKeys"))) { BuildKeyRows(); bKeysOpen = true; KeysMessage = TEXT("Up / Down choose, Enter then press the new key, Backspace restores the default, Tab closes"); }
+		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingKeys"))) { BuildKeyRows(); bKeysOpen = true; KeysMessage = TEXT("Up / Down choose, Enter then press the new key, Backspace restores the default, Esc closes"); }
 	}
 
 	// Scripted debrief checks: -SailingGhostAt=<s> resets then sails beside the ghost of the run so far;
@@ -2153,7 +2161,7 @@ namespace
 			{ TEXT("ToggleLearning"), { TEXT("Learning mode"), TEXT("") } }, { TEXT("ToggleDifficulty"), { TEXT("Difficulty"), TEXT("") } },
 			{ TEXT("ToggleHud"), { TEXT("Instruments"), TEXT("") } }, { TEXT("Wrist"), { TEXT("Glance at your wrist compass"), TEXT("") } },
 			{ TEXT("CoachWhy"), { TEXT("Tips: why (pauses outside a race)"), TEXT("") } }, { TEXT("LastTip"), { TEXT("Tips: show the last tip again"), TEXT("") } },
-			{ TEXT("LessonSteps"), { TEXT("Lesson: show all the steps"), TEXT("") } }, { TEXT("ResetBoat"), { TEXT("Reset the boat"), TEXT("") } },
+			{ TEXT("LessonSteps"), { TEXT("Lesson: show all the steps"), TEXT("") } }, { TEXT("ResetBoat"), { TEXT("Reset the boat (hold)"), TEXT("") } },
 			{ TEXT("Chart"), { TEXT("Chart"), TEXT("") } }, { TEXT("Bearing"), { TEXT("Take a bearing"), TEXT("") } },
 			{ TEXT("Gps"), { TEXT("GPS on the chart"), TEXT("") } }, { TEXT("ClearPlot"), { TEXT("Clear the plot"), TEXT("") } },
 			{ TEXT("Logbook"), { TEXT("Ship's log"), TEXT("") } }, { TEXT("Replay"), { TEXT("Watch your last run"), TEXT("") } },
@@ -2285,6 +2293,21 @@ bool ASailboatPawn::AssignKey(int32 Row, const FKey& Key)
 	return true;
 }
 
+void ASailboatPawn::PollPadRighting()
+{
+	// Keymap Dec 8 (docs/keymap-dec8/): on a controller, capsized, the righting button (A unless Righting has its own:
+	// SailingBindings::RightingPadKey) puts the crew on the board. Upright, A stays the backstay's ease.
+	if (bDemo || bTrafficBoat || bPhoto || bWalking || bMenuOpen || Controls.bRighting || !Boat.GetTelemetry().bCapsized) return;
+	if (Boat.GetConfig().RightingLever <= 0.0) return;
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || UGameplayStatics::IsGamePaused(this)) return;
+	const TArray<FSailingKeyBinding>& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
+	// A button the player gave Righting itself fires the command through the mapping already.
+	if (SailingBindings::Find(Bindings, TEXT("Righting"), false, SailingBindings::EColumn::Gamepad).IsValid()) return;
+	const FKey Key = SailingBindings::RightingPadKey(Bindings);
+	if (Key.IsValid() && Key.IsGamepadKey() && PC->WasInputKeyJustPressed(Key)) OnButton(FInputActionValue(true), TEXT("Righting"));
+}
+
 void ASailboatPawn::ResetKeys()
 {
 	USailingInputSettings* Settings = GetMutableDefault<USailingInputSettings>();
@@ -2293,6 +2316,18 @@ void ASailboatPawn::ResetKeys()
 	RebuildMappings();
 	BuildKeyRows();
 	KeysMessage = TEXT("Keys and buttons back to the defaults");
+}
+
+void ASailboatPawn::ResetKeysClassic()
+{
+	// The layout before the keymap of Dec 8 2026 (docs/keymap-dec8/), for anyone whose hands know it.
+	USailingInputSettings* Settings = GetMutableDefault<USailingInputSettings>();
+	Settings->Bindings = Settings->GetClassic();
+	Settings->KeymapVersion = USailingInputSettings::CurrentKeymapVersion;
+	SaveBindings(Settings);
+	RebuildMappings();
+	BuildKeyRows();
+	KeysMessage = TEXT("Classic keys: the layout before December 2026 (hike on F and V, chart on P, reset on R)");
 }
 
 bool ASailboatPawn::Rebind(FName Action, bool bNegative, const FKey& Key)
@@ -2377,7 +2412,16 @@ UInputMappingContext* ASailboatPawn::BuildContext(UObject* Outer, FName Name, co
 			Mapping.Modifiers.Add(PerSecond);
 		}
 		if (!IsButtonAction(Binding.Action)) continue;
-		if (HoldKeys.Contains(Binding.Key) && SailingBindings::IsHoldAction(Binding.Action))
+		if (Binding.Action == TEXT("ResetBoat"))
+		{
+			// Keymap Dec 8 (docs/keymap-dec8/): resetting the boat is a one-second hold on any key or button, so a slip of
+			// the hand can't end a run (the pause menu's Restart stays a click).
+			UInputTriggerHold* Hold = NewObject<UInputTriggerHold>(Context);
+			Hold->HoldTimeThreshold = ResetHoldSeconds;
+			Hold->bIsOneShot = true;
+			Mapping.Triggers.Add(Hold);
+		}
+		else if (HoldKeys.Contains(Binding.Key) && SailingBindings::IsHoldAction(Binding.Action))
 		{
 			UInputTriggerHold* Hold = NewObject<UInputTriggerHold>(Context);
 			Hold->HoldTimeThreshold = 0.5f;
@@ -5181,8 +5225,9 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	else if (Action == TEXT("Righting"))
 	{
 		Controls.bRighting = !Controls.bRighting;
-		StatusMessage = Boat.GetConfig().RightingLever <= 0.0 ? TEXT("This boat cannot be righted by her crew: reset with R")
-			: (Controls.bRighting ? TEXT("Crew on the board (or the righting line): let the sheets go") : TEXT("Crew back aboard"));
+		StatusMessage = Boat.GetConfig().RightingLever <= 0.0
+			? FString::Printf(TEXT("This boat cannot be righted by her crew: hold %s to reset"), *SailingBindings::Label(TEXT("ResetBoat"), false, SailUI::UsingGamepad()))
+			: FString(Controls.bRighting ? TEXT("Crew on the board (or the righting line): let the sheets go") : TEXT("Crew back aboard"));
 		StatusUntil = Boat.GetState().Time + 3.0;
 	}
 	else if (Action == TEXT("EngineNeutral"))
@@ -5197,7 +5242,7 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 		if (!GM || GM->GetChart().Triangles.Num() == 0)
 		{
-			StatusMessage = TEXT("No chart for this area (charts are for the coast: choose Galveston Bay in Tab settings)");
+			StatusMessage = TEXT("No chart for this area: charts are for the coast (choose Galveston Bay or the Gulf when you set sail)");
 			StatusUntil = Boat.GetState().Time + 3.0;
 			return;
 		}
@@ -5351,7 +5396,7 @@ void ASailboatPawn::ChangeMenuValue(int32 Direction)
 			bKeysOpen = true;
 			bMenuOpen = false;
 			KeysIndex = 0;
-			KeysMessage = TEXT("Up / Down choose, Enter then press the new key, Backspace restores the default, Tab closes");
+			KeysMessage = TEXT("Up / Down choose, Enter then press the new key, Backspace restores the default, Esc closes");
 		}
 		break;
 	case RowGhost:
@@ -5434,6 +5479,10 @@ void ASailboatPawn::CreateInput()
 	// without editing assets.
 	const TArray<FSailingKeyBinding>& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
 	MakeActions(this, Bindings, Actions);
+	// Every command the Controls screen can bring back (the defaults, the Classic keys) has its action from the start, so a
+	// rebind or a preset maps it without a restart (keymap Dec 8: the difficulty's K is only in Classic).
+	MakeActions(this, GetDefault<USailingInputSettings>()->GetDefaults(), Actions);
+	MakeActions(this, GetDefault<USailingInputSettings>()->GetClassic(), Actions);
 	MappingContext = BuildContext(this, TEXT("IMC_Sailboat"), Bindings, Actions, false);
 	PhotoContext = BuildContext(this, TEXT("IMC_Photo"), Bindings, Actions, true);
 	WalkContext = BuildWalkContext(this, TEXT("IMC_Walk"), Bindings, Actions);

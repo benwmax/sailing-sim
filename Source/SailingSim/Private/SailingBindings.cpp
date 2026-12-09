@@ -217,12 +217,151 @@ namespace SailingBindings
 		return R;
 	}
 
+	const TArray<FKeyMove>& KeymapMoves()
+	{
+		static const TArray<FKeyMove> Moves = {
+			{ TEXT("Hike"), false, EKeys::F, EKeys::SpaceBar, false, false },
+			{ TEXT("Hike"), true, EKeys::V, EKeys::LeftControl, false, false },
+			{ TEXT("DockLines"), false, EKeys::T, EKeys::F, false, false },
+			{ TEXT("Chart"), false, EKeys::P, EKeys::M, false, false },
+			{ TEXT("Reef"), false, EKeys::M, EKeys::R, false, false },
+			{ TEXT("ResetBoat"), false, EKeys::R, EKeys::BackSpace, false, false },
+			{ TEXT("Photo"), false, EKeys::Nine, EKeys::P, false, false },
+			{ TEXT("Logbook"), false, EKeys::Y, EKeys::J, false, false },
+			{ TEXT("Board"), false, EKeys::J, EKeys::K, false, false },
+			{ TEXT("CoachWhy"), false, EKeys::Semicolon, EKeys::F1, false, false },
+			{ TEXT("LastTip"), false, EKeys::Apostrophe, EKeys::F2, false, false },
+			{ TEXT("LessonSteps"), false, EKeys::Home, EKeys::F3, false, false },
+			{ TEXT("MainSheet"), false, EKeys::S, EKeys::Down, true, false },
+			{ TEXT("MainSheet"), true, EKeys::W, EKeys::Up, true, false },
+			{ TEXT("ChangeView"), false, EKeys::F5, EKeys::V, true, true },
+			{ TEXT("CockpitView"), false, EKeys::Backslash, EKeys::End, true, true } };
+		return Moves;
+	}
+
+	namespace
+	{
+		bool HasBinding(const TArray<FSailingKeyBinding>& Bindings, FName Action, bool bNegative, const FKey& Key)
+		{
+			return Bindings.ContainsByPredicate([&](const FSailingKeyBinding& B) { return SameRow(B, Action, bNegative) && B.Key == Key; });
+		}
+
+		/** Nothing else in the row's layer holds the key (menu navigation shares the arrows on purpose). */
+		bool KeyFree(const TArray<FSailingKeyBinding>& Bindings, FName Action, bool bNegative, const FKey& Key)
+		{
+			return !Bindings.ContainsByPredicate([&](const FSailingKeyBinding& B)
+			{
+				return B.Key == Key && !SameRow(B, Action, bNegative) && IsRowAction(B.Action) && SameLayer(B.Action, Action);
+			});
+		}
+
+		FSailingKeyBinding MakeBinding(FName Action, bool bNegative, const FKey& Key)
+		{
+			FSailingKeyBinding B;
+			B.Action = Action;
+			B.Key = Key;
+			B.Scale = bNegative ? -1.f : 1.f;
+			return B;
+		}
+
+		/** Puts a binding beside the row's others: in front of its first binding, or after its last. */
+		void InsertInRow(TArray<FSailingKeyBinding>& Bindings, const FSailingKeyBinding& New, bool bFirst)
+		{
+			int32 First = INDEX_NONE, Last = INDEX_NONE;
+			for (int32 I = 0; I < Bindings.Num(); ++I)
+			{
+				if (Bindings[I].Action != New.Action) continue;
+				if (First == INDEX_NONE) First = I;
+				Last = I;
+			}
+			if (First == INDEX_NONE) Bindings.Add(New);
+			else if (bFirst) Bindings.Insert(New, First);
+			else Bindings.Insert(New, Last + 1);
+		}
+	}
+
+	bool MoveToKeymap(TArray<FSailingKeyBinding>& Bindings)
+	{
+		bool bChanged = false;
+		// The difficulty lives in Settings now: its old K comes off (a key the player chose for it stays).
+		bChanged |= Bindings.RemoveAll([](const FSailingKeyBinding& B) { return B.Action == TEXT("ToggleDifficulty") && B.Key == EKeys::K; }) > 0;
+		// Every row still on its old key lets go of it first, so a chain of moves (the chart takes the reef's M, the reef
+		// the reset's R) finds its new key free.
+		TArray<const FKeyMove*> Moving;
+		for (const FKeyMove& M : KeymapMoves())
+		{
+			if (M.bKeepOld || !HasBinding(Bindings, M.Action, M.bNegative, M.Old)) continue;
+			Bindings.RemoveAll([&M](const FSailingKeyBinding& B) { return SameRow(B, M.Action, M.bNegative) && B.Key == M.Old; });
+			Moving.Add(&M);
+		}
+		TArray<const FKeyMove*> Placed, Blocked;
+		for (const FKeyMove* M : Moving)
+		{
+			if (KeyFree(Bindings, M->Action, M->bNegative, M->New)) { InsertInRow(Bindings, MakeBinding(M->Action, M->bNegative, M->New), false); Placed.Add(M); }
+			else Blocked.Add(M);
+		}
+		// Where the new key belongs to something the player chose, the row keeps its old key. If a move in the same chain
+		// took that old key (the reef blocked on R while the chart took its M), that move goes back too, and so on.
+		while (Blocked.Num() > 0)
+		{
+			const FKeyMove* M = Blocked.Pop();
+			if (!KeyFree(Bindings, M->Action, M->bNegative, M->Old))
+			{
+				const int32 Taker = Placed.IndexOfByPredicate([M](const FKeyMove* N) { return N->New == M->Old && SameLayer(N->Action, M->Action); });
+				if (Taker == INDEX_NONE) continue;   // a key the player chose holds it: the row is left for the Controls screen
+				const FKeyMove* N = Placed[Taker];
+				Placed.RemoveAt(Taker);
+				Bindings.RemoveAll([N](const FSailingKeyBinding& B) { return SameRow(B, N->Action, N->bNegative) && B.Key == N->New; });
+				Blocked.Add(N);
+			}
+			InsertInRow(Bindings, MakeBinding(M->Action, M->bNegative, M->Old), false);
+		}
+		bChanged |= Moving.Num() > 0;
+		// Added keys: only beside a row that still has its old default, and only where free.
+		for (const FKeyMove& M : KeymapMoves())
+		{
+			if (!M.bKeepOld || !HasBinding(Bindings, M.Action, M.bNegative, M.Old) || HasBinding(Bindings, M.Action, M.bNegative, M.New)) continue;
+			if (!KeyFree(Bindings, M.Action, M.bNegative, M.New)) continue;
+			FSailingKeyBinding New = MakeBinding(M.Action, M.bNegative, M.New);
+			if (M.bNewFirst)
+			{
+				const int32 At = Bindings.IndexOfByPredicate([&M](const FSailingKeyBinding& B) { return SameRow(B, M.Action, M.bNegative) && B.Key == M.Old; });
+				Bindings.Insert(New, At);
+			}
+			else InsertInRow(Bindings, New, false);
+			bChanged = true;
+		}
+		return bChanged;
+	}
+
+	TArray<FSailingKeyBinding> ClassicKeys(const TArray<FSailingKeyBinding>& Defaults)
+	{
+		TArray<FSailingKeyBinding> L = Defaults;
+		for (const FKeyMove& M : KeymapMoves())
+		{
+			if (M.bKeepOld)
+			{
+				L.RemoveAll([&M](const FSailingKeyBinding& B) { return SameRow(B, M.Action, M.bNegative) && B.Key == M.New; });
+				continue;
+			}
+			for (FSailingKeyBinding& B : L) if (SameRow(B, M.Action, M.bNegative) && B.Key == M.New) B.Key = M.Old;
+		}
+		if (!HasBinding(L, TEXT("ToggleDifficulty"), false, EKeys::K)) L.Add(MakeBinding(TEXT("ToggleDifficulty"), false, EKeys::K));
+		return L;
+	}
+
+	FKey RightingPadKey(const TArray<FSailingKeyBinding>& Bindings)
+	{
+		const FKey Own = Find(Bindings, TEXT("Righting"), false, EColumn::Gamepad);
+		return Own.IsValid() ? Own : Find(Bindings, TEXT("Backstay"), true, EColumn::Gamepad);
+	}
+
 	FString Label(FName Action, bool bNegative, bool bGamepad)
 	{
 		const TArray<FSailingKeyBinding>& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
 		if (bGamepad)
 		{
-			FKey Pad = Find(Bindings, Action, bNegative, EColumn::Gamepad);
+			FKey Pad = Action == TEXT("Righting") ? RightingPadKey(Bindings) : Find(Bindings, Action, bNegative, EColumn::Gamepad);
 			if (!Pad.IsValid()) Pad = FindPadAxis(Bindings, Action, bNegative);
 			if (Pad.IsValid()) return PadLabel(Pad);
 		}

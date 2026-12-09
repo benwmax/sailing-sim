@@ -343,7 +343,7 @@ bool FSailingUIGamepadBindingsTest::RunTest(const FString&)
 	TestTrue(TEXT("Board to Y"), R.bChanged && R.bSwapped && !R.Old.IsValid());
 	TestEqual(TEXT("Board is on Y"), PadOf(TEXT("Board"), false), EKeys::Gamepad_FaceButton_Top);
 	TestFalse(TEXT("Learning mode has no button now"), PadOf(TEXT("ToggleLearning"), false).IsValid());
-	TestEqual(TEXT("Board keeps J"), KeyOf(TEXT("Board"), false), EKeys::J);
+	TestEqual(TEXT("Board keeps K"), KeyOf(TEXT("Board"), false), EKeys::K);
 
 	// The D-pad: menu navigation shares it and is left alone.
 	R = Assign(L, TEXT("Vang"), false, EKeys::Gamepad_DPad_Up);
@@ -360,10 +360,10 @@ bool FSailingUIGamepadBindingsTest::RunTest(const FString&)
 	TestEqual(TEXT("Refusals change nothing"), L.Num(), N);
 	TestEqual(TEXT("Menu still on the Menu button"), PadOf(TEXT("Menu"), false), EKeys::Gamepad_Special_Right);
 
-	// The keyboard follows the same rule: the board to K, difficulty takes J.
-	R = Assign(L, TEXT("Board"), false, EKeys::K);
-	TestTrue(TEXT("Board to K swaps"), R.bChanged && R.bSwapped && R.OtherAction == TEXT("ToggleDifficulty"));
-	TestEqual(TEXT("Difficulty took J"), KeyOf(TEXT("ToggleDifficulty"), false), EKeys::J);
+	// The keyboard follows the same rule: the board to L, learning mode takes K.
+	R = Assign(L, TEXT("Board"), false, EKeys::L);
+	TestTrue(TEXT("Board to L swaps"), R.bChanged && R.bSwapped && R.OtherAction == TEXT("ToggleLearning"));
+	TestEqual(TEXT("Learning mode took K"), KeyOf(TEXT("ToggleLearning"), false), EKeys::K);
 	TestEqual(TEXT("The board's button is untouched"), PadOf(TEXT("Board"), false), EKeys::Gamepad_FaceButton_Top);
 
 	// Round trip through Input.ini: both columns saved, reloaded, then the defaults restored.
@@ -380,12 +380,12 @@ bool FSailingUIGamepadBindingsTest::RunTest(const FString&)
 	TestEqual(TEXT("Reloaded: as many bindings"), Settings->Bindings.Num(), L.Num());
 	const TArray<FSailingKeyBinding>& Live = Settings->GetBindings();
 	TestEqual(TEXT("Reloaded: board on Y"), Find(Live, TEXT("Board"), false, EColumn::Gamepad), EKeys::Gamepad_FaceButton_Top);
-	TestEqual(TEXT("Reloaded: board on K"), Find(Live, TEXT("Board"), false, EColumn::Keyboard), EKeys::K);
+	TestEqual(TEXT("Reloaded: board on L"), Find(Live, TEXT("Board"), false, EColumn::Keyboard), EKeys::L);
 	TestEqual(TEXT("Reloaded: wing-on-wing on A"), Find(Live, TEXT("WingOnWing"), false, EColumn::Gamepad), EKeys::Gamepad_FaceButton_Bottom);
 	TestEqual(TEXT("Labels read the live pad binding"), Label(TEXT("Board"), false, true), FString(TEXT("Y")));
-	TestEqual(TEXT("Labels read the live key"), Label(TEXT("Board"), false, false), FString(TEXT("K")));
+	TestEqual(TEXT("Labels read the live key"), Label(TEXT("Board"), false, false), FString(TEXT("L")));
 	TestEqual(TEXT("A command without a button names its stick"), Label(TEXT("Tiller"), false, true), FString(TEXT("Left stick")));
-	TestEqual(TEXT("And without either, its key"), Label(TEXT("Chart"), false, true), FString(TEXT("P")));
+	TestEqual(TEXT("And without either, its key"), Label(TEXT("Chart"), false, true), FString(TEXT("M")));
 	Settings->Bindings = Settings->GetDefaults();
 	TestEqual(TEXT("Defaults: board has no button"), Find(Settings->GetBindings(), TEXT("Board"), false, EColumn::Gamepad), FKey());
 	TestEqual(TEXT("Defaults: the wrist compass is on the period key"), Find(Settings->GetBindings(), TEXT("Wrist"), false, EColumn::Keyboard), EKeys::Period);
