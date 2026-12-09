@@ -137,8 +137,7 @@ void FFilmVideoRecorder::Drain(FRHICommandListImmediate& RHICmdList, bool bWaitF
 {
 	if (bWaitForAll && InFlight > 0)
 	{
-		RHICmdList.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
-		RHICmdList.BlockUntilGPUIdle();
+		RHICmdList.SubmitAndBlockUntilGPUIdle();   // (5.8: BlockUntilGPUIdle is deprecated)
 	}
 	while (InFlight > 0)
 	{
