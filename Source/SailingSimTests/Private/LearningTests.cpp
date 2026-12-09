@@ -436,8 +436,17 @@ bool FSailingTipsCapsizedTest::RunTest(const FString& Parameters)
 	Fired.Reset();
 	Run(4.0, [&](double T) { F.bCapsized = true; F.HeelLeewardDeg = 90.0; F.TwaDeg = 45.0 - T * 22.5; F.Tiller = F.TwaDeg > 0.0 ? 0.5 : -0.5; F.Knots = 2.0; });
 	TestEqual(TEXT("No event while knocked down"), Fired.Num(), 0);
-	// Righted on port and sailing off: no tack is counted for the roll.
-	Run(4.0, [&](double) { F.bCapsized = false; F.HeelLeewardDeg = 10.0; F.TwaDeg = -50.0; F.Tiller = 0.0; F.Knots = 3.0; });
+	// A danger still speaks while she is over: a squall's gust front.
+	Run(0.5, [&](double) { F.Storm = EStormPhase::GustFront; });
+	TestTrue(TEXT("A gust front is called while capsized"), Fired.Contains(TEXT("weather.gust_front")));
+	Fired.Reset();
+	F.Storm = EStormPhase::None;
+	// Righted on port and bearing away hard inside the 3 s settle: quiet still.
+	Run(2.0, [&](double T) { F.bCapsized = false; F.HeelLeewardDeg = 10.0; F.TwaDeg = -50.0 - T * 30.0; F.Tiller = 0.0; F.Knots = 3.0; });
+	TestFalse(TEXT("No bear_away in the settle"), Fired.Contains(TEXT("bear_away")));
+	// Back up to close-hauled on port and sailing off: no tack is counted for the roll.
+	Run(3.0, [&](double T) { F.TwaDeg = -110.0 + T * 21.67; });
+	Run(2.0, [&](double) { F.TwaDeg = -45.0; });
 	TestFalse(TEXT("No tack.complete for the capsize"), Fired.Contains(TEXT("tack.complete")));
 	TestFalse(TEXT("No tack.slow for the capsize"), Fired.Contains(TEXT("tack.slow")));
 	TestFalse(TEXT("No jibe.complete for the capsize"), Fired.Contains(TEXT("jibe.complete")));
@@ -458,7 +467,8 @@ bool FSailingTipsCapsizedTest::RunTest(const FString& Parameters)
 	C.TwaDeg = 60.0;
 	C.TwsKnots = 10.0;
 	for (int32 I = 0; I < 20; ++I) { C.Time += 0.05; Coach.Update(C, Content); }
-	TestNotNull(TEXT("A tip before the capsize"), Coach.Current(C.Time));
+	const FLearningTip* Up = Coach.Current(C.Time);
+	if (TestNotNull(TEXT("A tip before the capsize"), Up)) TestTrue(TEXT("... not a danger"), Up->Level < 3);
 	const uint32 Before = Coach.PickSerial();
 	C.bCapsized = true;
 	for (int32 I = 0; I < 20; ++I) { C.Time += 0.05; Coach.Update(C, Content); }

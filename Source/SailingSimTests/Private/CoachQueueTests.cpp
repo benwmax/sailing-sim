@@ -459,5 +459,9 @@ bool FSailingCoachQueueCapsizedTest::RunTest(const FString&)
 	Q.DropBelow(3);
 	Run(Q, T, 3.0);
 	TestEqual(TEXT("Danger shows"), OnCard(Q), FString(TEXT("storm")));
+	// A lesson step's line (it comes once) waits through it.
+	Q.Push(CoachMsg("lesson.step", 0, SailCoach::ESource::Lesson), T);
+	Q.DropBelow(3);
+	TestEqual(TEXT("The lesson line still waits"), Q.NumWaiting(), 1);
 	return true;
 }

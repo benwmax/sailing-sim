@@ -90,7 +90,9 @@ chip wraps. The card's Why hint reads "Why: press ;".
 
 The Mac's Sunfish knockdown stills showed "Well done: Good tack" on the card while she lay on her side: the wind swinging
 across the bow as she rolled read as a tack. Now, while the boat is capsized or heeled past 60 degrees
-(`FLearningEvents::IsKnockedDown`), and for 3 s after she comes up, the learning events fire nothing and the tack and
-jibe tracking starts over; the coach's current tip is taken down; and the tip card drops everything under danger, waiting
-or shown (`SailCoach::FQueue::DropBelow(3)`), with no live lines. The capsize toast says what to do; a danger (a storm)
-still shows. Tests: `SailingSim.Drills.TipsCapsized`, `SailingSim.UI.CoachQueue.Capsized`.
+(`FLearningEvents::IsKnockedDown`), and for 3 s after she comes up, the learning events fire only the dangers (storm,
+gust front, lightning, collision, five blasts, aground) and the tack, jibe and turn tracking starts over; the coach's
+current tip goes unless it is a danger; the tip card drops everything under danger, waiting or shown, except a lesson
+step's line (`SailCoach::FQueue::DropBelow(3)`), keeps only the level-3 live lines (squall, storm), and the last-tip and
+Why keys bring nothing back. The capsize toast says what to do; a keelboat laid over past 60 degrees without capsizing
+gets "Knocked down: let the sheets fly". Tests: `SailingSim.Drills.TipsCapsized`, `SailingSim.UI.CoachQueue.Capsized`.

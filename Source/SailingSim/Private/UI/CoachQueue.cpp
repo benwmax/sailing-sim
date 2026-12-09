@@ -275,9 +275,10 @@ namespace SailCoach
 
 	void FQueue::DropBelow(int MinLevel)
 	{
-		Waiting.erase(std::remove_if(Waiting.begin(), Waiting.end(), [MinLevel](const FWait& W) { return W.M.Level < MinLevel; }), Waiting.end());
+		// A lesson step's line waits (it comes once, on the step change, and isn't praise or advice).
+		Waiting.erase(std::remove_if(Waiting.begin(), Waiting.end(), [MinLevel](const FWait& W) { return W.M.Level < MinLevel && W.M.Source != ESource::Lesson; }), Waiting.end());
 		Live.erase(std::remove_if(Live.begin(), Live.end(), [MinLevel](const FLive& L) { return L.M.Level < MinLevel; }), Live.end());
-		if (bHas && Cur.Level < MinLevel)
+		if (bHas && Cur.Level < MinLevel && Cur.Source != ESource::Lesson)
 		{
 			End(LastTime);
 			bOutSorted = false;
