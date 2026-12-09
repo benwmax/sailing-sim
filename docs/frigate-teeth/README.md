@@ -25,6 +25,7 @@ second, which read as stutter.
 | P3 | Hull cut sized to the mesh | `sailing.HullClipFit` | `-SailingClassicHullClipEdge` | the notches beside her waterline |
 | P4 | Bow curl sheet for long hulls | `sailing.BowSheetFit` | `-SailingClassicBowSheet` | the stretched, repeated crest at her bow |
 | P5 | Smoother wash | `sailing.FoamWashFit` | `-SailingClassicFoamWash` | the stair-stepped, jumping foam edge astern |
+| P6 | Ring snap leaves no velocity (added Dec 9, see below) | `sailing.RingSnapCalm` | `-SailingClassicRingSnap` | one smeared frame of sea and wash at every ring snap |
 
 Boats under 20 m and with a shallow canoe (the J/22, both Catalinas, the Hobie 16, the Sunfish, the Moth) are untouched
 by all five: their wake's heights and foam are bit for bit the same with the switches on and off (tested).
@@ -106,6 +107,36 @@ The foam memory took the boats' wash from the wake grid's nearest cell (blocks o
 stepped at 10 Hz, so at 9 kn the wash's edge moved 0.46 m a step. It now reads between the cells, and while a hull of 20
 m or more makes over 1 m/s it steps at the wake grid's own 30 Hz. The step runs on a worker and still waits for the
 last to finish; its cost is to be measured on the PC with `-SailingFoamMemoryHz=<2..30>` (10 against 30).
+
+### P6 Ring snap leaves no velocity (`AWaterSurface::RingSnapMode`), added Dec 9 after the PC's clips
+
+Not one of the five approved fixes: it is the plan's Part 2 (the stutter from the rings' snap), done in code. The PC's
+fixed-step clips of main (page "Frigate Teeth Check") counted frames whose change from the frame before was over twice
+the median:
+
+| Clip | Water | Wash | Whole frame |
+|---|---|---|---|
+| as is, High, 20 s | 56 | 84 | 0 |
+| no foam memory | 56 | 84 | 0 |
+| TAA, no hull clip, classic wake blend (Ultra, 15 s) | 36 to 40 | 63 to 66 | 0 |
+| `r.Water.SingleLayer.VelocityOutputPass=0` | 1 | 3 | 0 |
+
+About every 22 frames one frame smears the sea's texture and flares the wash, and the next is sharp. A water ring follows
+the camera in whole steps (`RingSnapM`: 1 m on the finest ring). The sea it draws does not move, because the material
+works from world positions, but the engine's velocity pass sees the component move a step and writes that as the water's
+motion for one frame; motion blur and the anti-aliasing's history smear it. With the water's velocity output off the
+steps are gone, so the picture, not the frame rate, was stepping.
+
+The fix here keeps the engine setting alone (that is `Config/`, which needs Bean's label): on a snap the ring calls
+`UPrimitiveComponent::ResetSceneVelocity()`. Switch `sailing.RingSnapCalm` (default 1), `-SailingClassicRingSnap`;
+`-SailingRingSnapMode=<0|1|2>`: 0 as before, 1 the reset (default), 2 the reset and the ring's scene proxy remade (a
+user report says a move made in the same frame can put the old transform back; remaking a ring's proxy uploads its
+17,000 vertices again, so 2 is for the comparison only until its cost is measured).
+
+**Unverified.** Nothing in the cloud can see a velocity buffer. The check is the PC's same frame count on the same run
+with modes 0, 1 and 2, and with `-dpcvars=r.Water.SingleLayer.VelocityOutputPass=0`. If mode 1 does not bring the counts
+down to the setting's, the choice is mode 2 (if its cost is nothing), the engine setting (with the label), or the
+ring's snap moved into the material (Jan 15).
 
 ## Numbers (cloud, the game's own code built standalone)
 

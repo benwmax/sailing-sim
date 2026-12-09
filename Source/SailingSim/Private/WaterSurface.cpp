@@ -352,6 +352,29 @@ bool AWaterSurface::FoamWashFitOn()
 	return GFoamWashFit != 0 && !ClassicWashArg.Get();
 }
 
+namespace
+{
+	// docs/frigate-teeth/: the release switch for the rings' snap leaving no velocity. 0 here ships the snap as it was.
+	int32 GRingSnapCalm = 1;
+	FAutoConsoleVariableRef CVarRingSnapCalm(TEXT("sailing.RingSnapCalm"), GRingSnapCalm,
+		TEXT("Ring snap calm (1 on, 0 off): when a water ring snaps to follow the camera, the scene is told it has no velocity, so that frame's sea is not smeared by motion blur and the anti-aliasing's history."));
+}
+
+int32 AWaterSurface::RingSnapMode()
+{
+	// -SailingRingSnapMode=<0|1|2>: 0 as before, 1 reset the ring's scene velocity (the default), 2 also remake its proxy.
+	static SailingArgs::FCachedFlag ClassicSnapArg(TEXT("SailingClassicRingSnap"));
+	static SailingArgs::FOnce ModeParsed;
+	static int32 ModeArg = 1;
+	if (ModeParsed.Take())
+	{
+		ModeArg = 1;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingRingSnapMode="), ModeArg);
+		ModeArg = FMath::Clamp(ModeArg, 0, 2);
+	}
+	return GRingSnapCalm != 0 && !ClassicSnapArg.Get() ? ModeArg : 0;
+}
+
 bool AWaterSurface::BowWave3On()
 {
 	static SailingArgs::FCachedFlag ClassicBowWave3Arg(TEXT("SailingClassicBowWave3"));
@@ -985,15 +1008,30 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		CamPos = Cam->GetCameraLocation();
 	}
 	RingCamPos = CamPos;
+	// docs/frigate-teeth/ (the PC's clips of Dec 9): a ring's snap moves its component a whole step (1 m on the finest
+	// ring, about every 0.4 s at 5 kn) while the sea it draws stays where it was (the material works from world
+	// positions). The engine's velocity pass read the move as the water travelling a metre in one frame: that frame's
+	// sea smeared under motion blur and the anti-aliasing's history, then the next was sharp again, a stutter in the
+	// water texture and the wash with every frame on time. The snap now tells the scene the ring has no velocity
+	// (RingSnapMode 1; 2 also remakes the ring's scene proxy, in case the engine keeps the old transform through a
+	// move made in the same frame; 0, sailing.RingSnapCalm 0 or -SailingClassicRingSnap: as before).
+	const int32 SnapMode = RingSnapMode();
+	auto Place = [SnapMode](UProceduralMeshComponent* Part, const FVector& At)
+	{
+		if (Part->GetComponentLocation().Equals(At, 0.01)) return;
+		Part->SetWorldLocation(At);
+		if (SnapMode >= 1) Part->ResetSceneVelocity();
+		if (SnapMode >= 2) Part->MarkRenderStateDirty();
+	};
 	for (int32 I = 0; I < Rings.Num(); ++I)
 	{
 		const float Snap = RingSnapM(I) * CmPerMeter;
-		Rings[I]->SetWorldLocation(FVector(FMath::GridSnap(CamPos.X, Snap), FMath::GridSnap(CamPos.Y, Snap), GetActorLocation().Z));
+		Place(Rings[I], FVector(FMath::GridSnap(CamPos.X, Snap), FMath::GridSnap(CamPos.Y, Snap), GetActorLocation().Z));
 	}
 	// The far grid on the outer ring's snap, 10 cm down so the ring wins where they overlap.
 	if (Rings.Num() > 0)
 	{
-		FarPlane->SetWorldLocation(Rings.Last()->GetComponentLocation() - FVector(0.f, 0.f, 10.f));
+		Place(FarPlane, Rings.Last()->GetComponentLocation() - FVector(0.f, 0.f, 10.f));
 	}
 	UpdateHullClip();
 
