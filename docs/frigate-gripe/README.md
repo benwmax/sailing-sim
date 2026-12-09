@@ -25,6 +25,10 @@ Two things put her there:
 - `BraceYardsForCourse` (`ShipSailPlans.h`): `ASailboatPawn::ResetBoat` braces a square-rigger's yards for the course
   she starts on (as `SailShipPlan` does before a polar run), on the controls and the state. Every frigate start that is
   under way (not `-SailingMooring`, not at 0 kn), the player's too: a start with every sail aback is a bug, not a feel.
+- `DemoShipStartYawDeg` (`ShipSailPlans.h`), demo only: without `-SailingTWA` the demo starts her on the launch's heading,
+  and a Gulf launch pointing near the wind's eye had her in irons from the first second (Mac, c670ead, Gulf demo with
+  `-SailingHoldTWA=70` only: astern from 20 s at 22 and 30 kn, restarted twice; offline from TWA 20: 47 to 158 s astern
+  in 300 s). A launch closer to the wind than 70 deg is turned off it to 70 deg on the same tack (the stuck restarts too).
 - `DemoShipSailPlan` (`ShipSailPlans.h`): the demo carries the sail her officers would for the wind and her course. The
   table is what `SailShipSteady` picks as fastest under her heel cap at the polar's angles (run Dec 9 2026):
 
@@ -82,4 +86,4 @@ Tighter than her six points (67.5 deg) she is still marginal in a gusty gale: QA
   130 eases nothing. About 1,100 s of simulated sailing (40 s standalone at -O2).
 - `SailingSim.Physics.ShipGripeEaseSails`: held 30 deg inside the course with the helm hard up, not eased at 20 s, eased at
   24 s, the spanker and mizzen only; `Reset` sets them again; a J/22 is never eased.
-- `SailingSim.Physics.DemoShipSailPlan`: the table and its 2 kn hold.
+- `SailingSim.Physics.DemoShipSailPlan`: the table and its 2 kn hold, and the demo's start heading.

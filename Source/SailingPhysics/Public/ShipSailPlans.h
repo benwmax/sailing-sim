@@ -34,6 +34,13 @@ namespace Sailing
 	 */
 	SAILINGPHYSICS_API int DemoShipSailPlan(double WindKnots, double TwaDeg, int PlanNow);
 
+	/** docs/frigate-gripe/: the game's demo starts a square-rigger no closer to the wind than this (deg), on the launch's tack. */
+	constexpr double kDemoShipStartTwaDeg = 70.0;
+
+	/** The demo square-rigger's start heading (deg): the launch's, turned off the wind to kDemoShipStartTwaDeg on the same
+	 *  tack when the launch points closer to the wind than that (from a launch near the wind's eye she was in irons at once). */
+	SAILINGPHYSICS_API double DemoShipStartYawDeg(double WindFromDeg, double LaunchYawDeg);
+
 	/**
 	 * docs/frigate-gripe/: the yards braced round for the course she starts on (TwaDeg, signed: + wind from starboard), on
 	 * the controls and the state alike (as SailShipPlan braces them before a polar run). Started with them square on a

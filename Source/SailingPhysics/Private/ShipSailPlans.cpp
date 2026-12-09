@@ -53,6 +53,13 @@ namespace Sailing
 		return DemoPlanAt(WindKnots, TwaDeg);
 	}
 
+	double DemoShipStartYawDeg(double WindFromDeg, double LaunchYawDeg)
+	{
+		const double LaunchTwa = WrapAngle((WindFromDeg - LaunchYawDeg) * kDegToRad) * kRadToDeg;
+		if (std::fabs(LaunchTwa) >= kDemoShipStartTwaDeg) return LaunchYawDeg;
+		return WindFromDeg - (LaunchTwa >= 0.0 ? 1.0 : -1.0) * kDemoShipStartTwaDeg;
+	}
+
 	void BraceYardsForCourse(const FBoatConfig& C, double TwaDeg, FBoatControls& Controls, FBoatState& State)
 	{
 		if (!C.HasSquareRig()) return;

@@ -6,6 +6,7 @@
 #include "ShipSailPlans.h"
 #include "Waves.h"
 #include "Wind.h"
+#include <cmath>
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -171,6 +172,12 @@ bool FSailingDemoShipSailPlanTest::RunTest(const FString&)
 	TestEqual(TEXT("Topgallants in at 22 kn close-hauled: reefed"), DemoShipSailPlan(22.0, 70.0, 2), 4);
 	TestEqual(TEXT("Reefed at 18 kn close-hauled: kept"), DemoShipSailPlan(18.0, 70.0, 4), 4);
 	TestEqual(TEXT("Reefed at 16 kn close-hauled: shaken out"), DemoShipSailPlan(16.0, 70.0, 4), 2);
+	// The demo's start: a launch pointing within 70 deg of the wind is turned off it on the same tack; others are kept.
+	TestEqual(TEXT("Launch at TWA -10 (wind from north, heading 10): port close reach, heading 70"), DemoShipStartYawDeg(0.0, 10.0), 70.0);
+	TestEqual(TEXT("Launch at TWA 30 (heading -30): starboard close reach, heading -70"), DemoShipStartYawDeg(0.0, -30.0), -70.0);
+	TestEqual(TEXT("Launch at TWA 150: kept"), DemoShipStartYawDeg(0.0, -150.0), -150.0);
+	TestEqual(TEXT("Launch at TWA 80: kept"), DemoShipStartYawDeg(90.0, 10.0), 10.0);
+	TestEqual(TEXT("Across north (wind from 350, heading 0, TWA -10): heading 60 (420)"), std::fmod(DemoShipStartYawDeg(350.0, 0.0), 360.0), 60.0);
 	return true;
 }
 

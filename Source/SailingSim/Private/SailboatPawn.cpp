@@ -1246,6 +1246,15 @@ void ASailboatPawn::ResetBoat()
 	// so the camera stays put (docs/budget/mac-soak-parked-2026-10-17.md).
 	const bool bMooring = !bTrafficBoat && !bShowroomPose && FParse::Param(SailingArgs::Dev(), TEXT("SailingMooring"));
 	if (bMooring) StartYaw = GetWind().GetParams().FromDegrees;
+	// docs/frigate-gripe/: the demo's square-rigger starts no closer to the wind than a close reach, on the launch's tack. From
+	// a launch heading near the wind's eye she was in irons from the first second, and a ship can't claw out of that (the
+	// Mac's Gulf runs without -SailingTWA: astern from 20 s, restarted twice).
+	if (!bMooring && !bTwaArg && !bTrafficBoat && !bGhost && !bShowroomPose && ResetSpeedKnots > 0.0 && Boat.GetConfig().HasSquareRig()
+		&& (bDemo || FParse::Param(SailingArgs::Dev(), TEXT("SailingDemo"))))
+	{
+		const Vec3 W = GetWind().VelocityAt(Vec3(StartLocation.X / CmPerMeter, StartLocation.Y / CmPerMeter, 10.0), Boat.GetState().Time);
+		StartYaw = float(Sailing::DemoShipStartYawDeg(std::atan2(-W.Y, -W.X) * kRadToDeg, StartYaw));
+	}
 	if (bShowroomPose && !bTrafficBoat)
 	{
 		// The showroom (a boat swapped in, or moved off the slip): on its spot and heading.
