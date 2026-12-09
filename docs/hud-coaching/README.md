@@ -85,3 +85,12 @@ centred in the gap between them (`SSailHud::TopCentreMargin`; a fixed 530 each s
 with unequal left and right padding shifts the child by the whole difference, not half, which put the tape and chip under
 the minimap. The left column's width is read from its laid-out geometry, and the tape and chip are held to the gap so the
 chip wraps. The card's Why hint reads "Why: press ;".
+
+## Quiet while capsized (feedback #38, Dec 9 2026)
+
+The Mac's Sunfish knockdown stills showed "Well done: Good tack" on the card while she lay on her side: the wind swinging
+across the bow as she rolled read as a tack. Now, while the boat is capsized or heeled past 60 degrees
+(`FLearningEvents::IsKnockedDown`), and for 3 s after she comes up, the learning events fire nothing and the tack and
+jibe tracking starts over; the coach's current tip is taken down; and the tip card drops everything under danger, waiting
+or shown (`SailCoach::FQueue::DropBelow(3)`), with no live lines. The capsize toast says what to do; a danger (a storm)
+still shows. Tests: `SailingSim.Drills.TipsCapsized`, `SailingSim.UI.CoachQueue.Capsized`.
