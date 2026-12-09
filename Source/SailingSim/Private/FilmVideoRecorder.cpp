@@ -13,6 +13,7 @@
 #include "RHICommandList.h"
 #include "RHIGPUReadback.h"
 #include "Rendering/SlateRenderer.h"
+#include "Slate/SlateViewportProvider.h"
 #include "Widgets/SWindow.h"
 
 namespace FilmVideoLocal
@@ -27,6 +28,10 @@ namespace FilmVideoLocal
 	constexpr double CopyTimeoutSeconds = 20.0;
 	// How long ffmpeg may take to finish the file once its input has closed.
 	constexpr double CloseTimeoutSeconds = 30.0 * 60.0;
+
+	// Only the PC's ffmpeg-with-NVENC path is proven; elsewhere the take writes PNGs. (A function, not an #if, so every
+	// platform compiles the recorder: the Mac build missed the 5.8 delegate change when it was compiled out.)
+	bool Supported() { return PLATFORM_WINDOWS != 0; }
 }
 
 FFilmVideoRecorder::~FFilmVideoRecorder()
@@ -40,10 +45,11 @@ bool FFilmVideoRecorder::Start(const FFilmVideoSettings& InSettings, const FStri
 	OutFile = InOutFile;
 	Fps = InFps > 0.0 ? InFps : 60.0;
 	Expected = ExpectedFrames;
-#if !PLATFORM_WINDOWS
-	SAIL_LOG(Warning, TEXT("SailingRecordVideo: video recording is Windows only for now (ffmpeg with NVENC on the PC); this take writes PNGs"));
-	return false;
-#else
+	if (!FilmVideoLocal::Supported())
+	{
+		SAIL_LOG(Warning, TEXT("SailingRecordVideo: video recording is Windows only for now (ffmpeg with NVENC on the PC); this take writes PNGs"));
+		return false;
+	}
 	if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer() || !GEngine || !GEngine->GameViewport
 		|| !GEngine->GameViewport->GetWindow().IsValid())
 	{
@@ -75,7 +81,6 @@ bool FFilmVideoRecorder::Start(const FFilmVideoSettings& InSettings, const FStri
 	bStarted = true;
 	SAIL_LOG(Display, TEXT("SailingRecordVideo: %d frames at %s fps to %s"), Expected, *FilmVideoRate(Fps), *OutFile);
 	return true;
-#endif
 }
 
 void FFilmVideoRecorder::Mark(int32 Index)
@@ -88,7 +93,7 @@ void FFilmVideoRecorder::Mark(int32 Index)
 	});
 }
 
-void FFilmVideoRecorder::OnBackBuffer(SWindow& Window, const FTextureRHIRef& BackBuffer)
+void FFilmVideoRecorder::OnBackBuffer(SWindow& Window, ISlateViewportProvider& Viewport)
 {
 	if (&Window != TargetWindow) return;
 	FRHICommandListImmediate& RHICmdList = FRHICommandListExecutor::GetImmediateCommandList();
@@ -96,7 +101,7 @@ void FFilmVideoRecorder::OnBackBuffer(SWindow& Window, const FTextureRHIRef& Bac
 	if (PendingIndex < 0) return;
 	const int32 Index = PendingIndex;
 	PendingIndex = -1;
-	FRHITexture* Texture = BackBuffer.GetReference();
+	FRHITexture* Texture = Viewport.GetBackBufferResource();
 	if (bFailed.load() || !Texture) return;
 
 	const FIntPoint Size = Texture->GetSizeXY();
@@ -125,10 +130,12 @@ void FFilmVideoRecorder::OnBackBuffer(SWindow& Window, const FTextureRHIRef& Bac
 
 	FSlot& Slot = Slots[(Head + InFlight) % Slots.Num()];
 	if (!Slot.Readback.IsValid()) Slot.Readback = MakeUnique<FRHIGPUTextureReadback>(TEXT("SailingRecordVideo"));
-	// Slate has finished the window (UI included) and handed it over for presenting: copy it out and give it back.
+	// Slate has finished the window (UI included) and is about to present it; the back buffer is still in its render-target
+	// state (SlateRHIRenderer moves it to Present after this delegate, and only on RHIs that need it). Copy it out and put
+	// it back as it was.
 	RHICmdList.Transition(FRHITransitionInfo(Texture, ERHIAccess::Unknown, ERHIAccess::CopySrc));
-	Slot.Readback->EnqueueCopy(RHICmdList, Texture);
-	RHICmdList.Transition(FRHITransitionInfo(Texture, ERHIAccess::CopySrc, ERHIAccess::Present));
+	Slot.Readback->EnqueueCopy(RHICmdList, Texture, FIntVector::ZeroValue, 0, FIntVector::ZeroValue);
+	RHICmdList.Transition(FRHITransitionInfo(Texture, ERHIAccess::CopySrc, ERHIAccess::RTV));
 	Slot.Index = Index;
 	++InFlight;
 }
@@ -242,9 +249,6 @@ void FFilmVideoRecorder::WorkerLoop()
 
 bool FFilmVideoRecorder::LaunchFfmpeg(int32 W, int32 H, const TCHAR* InPixFmt)
 {
-#if !PLATFORM_WINDOWS
-	return false;   // (Start refuses first; the pipes below are only proven on Windows)
-#else
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(OutFile), true);
 	const FString Args = Settings.FfmpegArgs(W, H, Fps, InPixFmt, OutFile);
 	UE_LOG(LogSailing, Display, TEXT("SailingRecordVideo: %s %s"), *Settings.Ffmpeg, *Args);
@@ -271,7 +275,6 @@ bool FFilmVideoRecorder::LaunchFfmpeg(int32 W, int32 H, const TCHAR* InPixFmt)
 		}
 	});
 	return true;
-#endif
 }
 
 bool FFilmVideoRecorder::WriteAll(const uint8* Data, int64 Bytes)

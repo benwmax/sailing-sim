@@ -8,6 +8,7 @@
 #include <atomic>
 
 class SWindow;
+class ISlateViewportProvider;
 class FRHIGPUTextureReadback;
 class FRHICommandListImmediate;
 
@@ -19,7 +20,8 @@ class FRHICommandListImmediate;
  * them to ffmpeg's stdin as raw video. Nothing is dropped: when the ring or the worker's queue is full the render thread
  * waits, and since the game counts frames (the frame clock), waiting changes nothing but the wall time.
  *
- * Windows only for now (ffmpeg with NVENC on the PC); elsewhere Start fails and the take falls back to PNGs. Dev only.
+ * Windows only for now (ffmpeg with NVENC on the PC); elsewhere Start fails and the take falls back to PNGs (the code is
+ * compiled everywhere, so the Mac build checks it too). Dev only.
  */
 class FFilmVideoRecorder
 {
@@ -61,7 +63,7 @@ private:
 		TArray64<uint8> Pixels;   // tightly packed rows, 4 bytes a pixel
 	};
 
-	void OnBackBuffer(SWindow& Window, const FTextureRHIRef& BackBuffer);           // render thread
+	void OnBackBuffer(SWindow& Window, ISlateViewportProvider& Viewport);         // render thread
 	void Drain(FRHICommandListImmediate& RHICmdList, bool bWaitForAll);             // render thread
 	bool ReadSlot(FSlot& Slot);                                                      // render thread
 	void Push(FFrame&& Frame);                                                       // render thread
