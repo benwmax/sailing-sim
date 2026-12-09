@@ -3357,21 +3357,34 @@ void AWaterSurface::UpdateMaterial()
 	{
 		WaterMaterial->SetScalarParameterValue(TEXT("Rain"), float(GM->GetWeatherState().Rain));
 		// Rain hits (docs/rain-hits/, RainHits.h): the rings and stipple by the rain's rate, the tier's sizes and reach.
-		// -SailingClassicRainHits keeps the old rings, -SailingRainHits=<gain> scales the new ones, -SailingDebugRainHits
+		// -SailingClassicRainHits keeps the old rings, -SailingRainHits=<gain> scales the new ones, -SailingRainHitsPlan=a,b,c,d
+		// sets the tier's plan, -SailingDebugRainHits
 		// draws them without the wind and footprint fades and logs the counts.
 		static SailingArgs::FCachedFlag ClassicRainHitsArg(TEXT("SailingClassicRainHits"));
 		static SailingArgs::FCachedFlag DebugRainHitsArg(TEXT("SailingDebugRainHits"));
 		static SailingArgs::FOnce RainHitsParsed;
 		static float RainHitsGain = 1.f;
+		static bool bRainHitsPlan = false;
+		static FLinearColor RainHitsPlan(2.f, 12.f, 1.f, 30.f);
 		if (RainHitsParsed.Take())
 		{
 			RainHitsGain = 1.f;
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingRainHits="), RainHitsGain);
+			// -SailingRainHitsPlan=<ring sizes>,<ring reach m>,<stipple layers>,<stipple and fizz reach m>: a tier's plan
+			// from the command line, for pricing each part (0 sizes: no rings; 0 layers: no near specks; reach 0: no fizz).
+			bRainHitsPlan = false;
+			FString PlanText;
+			TArray<FString> PlanParts;
+			if (FParse::Value(SailingArgs::Dev(), TEXT("SailingRainHitsPlan="), PlanText, false) && PlanText.ParseIntoArray(PlanParts, TEXT(",")) == 4)
+			{
+				RainHitsPlan = FLinearColor(FCString::Atof(*PlanParts[0]), FCString::Atof(*PlanParts[1]), FCString::Atof(*PlanParts[2]), FCString::Atof(*PlanParts[3]));
+				bRainHitsPlan = true;
+			}
 		}
 		const int32 HitsTier = int32(USailingSettings::Get()->Quality);
 		const FLinearColor Hits = SailingRainHits::Params(GM->GetWeatherState().Rain, ClassicRainHitsArg.Get() || !bV4, RainHitsGain, DebugRainHitsArg.Get());
 		WaterMaterial->SetVectorParameterValue(TEXT("RainHits"), Hits);
-		WaterMaterial->SetVectorParameterValue(TEXT("RainHitsP"), SailingRainHits::TierParams(HitsTier));
+		WaterMaterial->SetVectorParameterValue(TEXT("RainHitsP"), bRainHitsPlan ? RainHitsPlan : SailingRainHits::TierParams(HitsTier));
 		static int32 RainHitsLogged = 0;
 		if (DebugRainHitsArg.Get() && (++RainHitsLogged % 120) == 0)
 		{

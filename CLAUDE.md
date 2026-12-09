@@ -667,7 +667,7 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   the calm's smoothing), stipple (drops over 1 mm, 6 cm cells) and a far veil, by tier (`TierFor`), handing over to roughness by
   the pixel's footprint. `Tools/rain/check_rain_hits.py` mirrors the shader line for line (keep them in step). Light rain and
   Steady rain (`ESailSky`) are the Rain preset held at 1.5 and 5 mm/h (`FWeatherSystem::SetRainRate`, `-SailingRainRate=<mm/h>`).
-  `-SailingClassicRainHits`, `-SailingRainHits=<gain>`, `-SailingDebugRainHits`; `SailingSim.Visual.RainHits`, `SailingSim.UI.RainSkies`.
+  `-SailingClassicRainHits`, `-SailingRainHits=<gain>`, `-SailingRainHitsPlan=<sizes>,<reach>,<layers>,<reach>`, `-SailingDebugRainHits`; `SailingSim.Visual.RainHits`, `SailingSim.UI.RainSkies`.
 - Rain on deck (`docs/rain-deck/`): `MPC_Boat.Rain` and `Puddle` (`PuddleLevel`, filled by rain, spilled by heel) drive
   puddles, rain rings and beads in `BOAT_CODE` and `DETAIL_CODE` (before the below-horizon roughness, which stays last);
   `UpdateDrips` drops `M_Spray` quads off the boom and sheer (High/Ultra; `-SailingNoDrips`; `-SailingPuddle=<0..1>` for

@@ -83,6 +83,8 @@ Old saves keep their meaning (the new skies are last in `ESailSky`; saves name s
 
 - `-SailingClassicRainHits`: the old rings and flat tint (the material's defaults).
 - `-SailingRainHits=<gain>`: the new hits' strength (1: true to life, the default).
+- `-SailingRainHitsPlan=<ring sizes>,<ring reach m>,<stipple layers>,<stipple and fizz reach m>`: a tier's plan from the
+  command line, for pricing each part (0 sizes: no rings; 0 layers: no near specks; reach 0.01: no specks or fizz).
 - `-SailingDebugRainHits`: draws them without the wind and footprint fades (is it drawing at all), and logs the counts
   every 120 frames ("Rain hits: ...").
 - `-SailingRainRate=<mm/h>`: holds the Rain preset at a rate (with `-SailingWeather=Rain`), for the look grid:
