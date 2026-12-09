@@ -349,6 +349,21 @@ void FLearningEvents::Update(const FLearningFrame& F, TArray<FString>& Out)
 		Last = F;
 		Side = NowSide;
 	}
+	// Feedback #38: capsized or knocked down (and a moment after), nothing to praise or correct; the toast has the
+	// recovery. Tacks, jibes and turns start over from where she comes up.
+	if (F.bCapsized) QuietUntil = F.Time + CapsizeSettleSeconds;
+	if (F.Time < QuietUntil)
+	{
+		bTacking = bJibing = bTackStarted = bJibeStarted = false;
+		TackEnter = -1.0;
+		TackMinKnots = 100.0;
+		Side = NowSide;
+		History.Reset();
+		NextSample = F.Time;
+		Held.Reset();
+		Last = F;
+		return;
+	}
 	auto Fire = [&Out](const TCHAR* Id) { Out.AddUnique(Id); };
 	// The tiller toward the boom (leeward) turns the bow toward the wind; positive tiller turns the bow to starboard.
 	const double TillerToLeeward = F.Tiller * NowSide;
@@ -533,6 +548,7 @@ void FLearningCoach::Update(const FLearningFrame& F, const FLearningContent& Con
 {
 	Fired.Reset();
 	Events.Update(F, Fired);
+	if (F.bCapsized) Tip = nullptr;   // feedback #38: no tip stays up through a capsize
 	const FLearningTip* Best = nullptr;
 	int32 BestScore = -1;
 	for (const FString& Event : Fired)

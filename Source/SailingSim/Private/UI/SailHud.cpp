@@ -1423,6 +1423,9 @@ void SSailHud::Refresh()
 				TipQueue.Push(CoachMessage(TEXT("lesson.") + LessonKey, LessonStep, LessonCoach, 0, ESource::Lesson), SimNow);
 			// feedback #488: no sailing tip at the dock (the lines hold her; the lesson says what to do).
 			if (P->IsTiedUp()) TipQueue.DropLive();
+			// feedback #38: capsized or knocked down, no praise or sailing talk (a "Good tack" queued as she went over
+			// used to show on her side); the toast has the recovery, a danger still shows.
+			else if (FLearningEvents::IsKnockedDown(T.bCapsized, FMath::RadiansToDegrees(T.Heel))) TipQueue.DropBelow(3);
 			else
 			{
 				TArray<TPair<FString, int32>> Tips;

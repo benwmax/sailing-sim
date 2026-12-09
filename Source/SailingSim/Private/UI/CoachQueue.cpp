@@ -273,6 +273,17 @@ namespace SailCoach
 		}
 	}
 
+	void FQueue::DropBelow(int MinLevel)
+	{
+		Waiting.erase(std::remove_if(Waiting.begin(), Waiting.end(), [MinLevel](const FWait& W) { return W.M.Level < MinLevel; }), Waiting.end());
+		Live.erase(std::remove_if(Live.begin(), Live.end(), [MinLevel](const FLive& L) { return L.M.Level < MinLevel; }), Live.end());
+		if (bHas && Cur.Level < MinLevel)
+		{
+			End(LastTime);
+			bOutSorted = false;
+		}
+	}
+
 	const FMessage* FQueue::Shown() const
 	{
 		if (bPausedNow) return nullptr;

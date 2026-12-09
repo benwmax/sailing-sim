@@ -79,6 +79,9 @@ namespace SailCoach
 		SAILINGSIM_API void Clear();
 		/** The live conditions go without a sorted tick (tied up: the lines hold her, feedback #488). */
 		SAILINGSIM_API void DropLive();
+		/** Everything under MinLevel goes, unseen: the waiting line and the card (capsized, feedback #38: no praise or
+		 *  trim talk while she lies on her side; a danger still shows). */
+		SAILINGSIM_API void DropBelow(int MinLevel);
 
 		/** The last-tip key: the last message shown comes back on an empty card (timed as an event message). False if the
 		 *  card is busy or nothing has been shown. */
