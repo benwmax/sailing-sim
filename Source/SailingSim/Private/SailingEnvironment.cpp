@@ -75,10 +75,11 @@ namespace
 	enum class ESkyVariant : uint8 { Full, Churn, Plain };
 
 	// Storm budget, Dec 9 2026 (Bean's card: "High and Medium get the cloud texture"): the textured underside on Medium and
-	// High while a storm deck is in play. A tier keeps it only while the Mac shows it 2 fps over its floor on the lake storm
-	// and shelf-arriving views (docs/storm-budget/); a tier that misses goes back to false here.
+	// High while a storm deck is in play, each tier only while the Mac shows its gate lake-storm view 2 fps over the floor
+	// (docs/storm-budget/). High missed (main itself reads about 46 on that view, Mac Dec 9, two sessions; the underside
+	// cost 1.3-1.4 ms on High's shelf-arriving view), so High keeps main's churn-only sky and never swaps.
 	constexpr bool kStormUndersideMedium = true;
-	constexpr bool kStormUndersideHigh = true;
+	constexpr bool kStormUndersideHigh = false;
 
 	/** -SailingUnderside=<0|1>, or -1 when not given. */
 	int32 UndersideArg()

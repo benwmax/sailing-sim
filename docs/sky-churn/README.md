@@ -43,9 +43,12 @@ sky), and `M_CloudCache` (still underside) and `M_CloudCache_Plain`. `ASailingEn
 copied to the cache), and `-SailingSkyVariant=full|churn|plain` picks one for measuring. Rebuild with
 `MATERIALS_ONLY=build_cloud_layers,build_cloud_cache`.
 
-**Medium and High under a storm (Dec 9).** Bean's card on the storm budget: the textured underside comes to Medium and
+**Medium under a storm (Dec 9).** Bean's card on the storm budget: the textured underside comes to Medium and
 High, each tier keeping it only while the Mac shows it 2 fps over its floor (`kStormUndersideMedium`,
-`kStormUndersideHigh` in `SailingEnvironment.cpp`; a tier that misses goes back to `false`). Fair weather must cost
+`kStormUndersideHigh` in `SailingEnvironment.cpp`; a tier that misses goes back to `false`). High missed: main itself
+reads about 46 fps on the gate's lake storm view (Mac, two sessions Dec 9), and the underside cost 1.3-1.4 ms on High's
+shelf-arriving view (the block runs in view and shadow samples wherever the storm base fills the frame), so High keeps
+the churn-only sky and never swaps. The rest of this paragraph is Medium's. Fair weather must cost
 nothing, and the full variant costs about 0.4 ms even with no storm in the sky, so those tiers keep `M_CloudLayers_Churn`
 and `ASailingEnvironment::UpdateSkyVariant` swaps to `M_CloudLayers` (and the cache to `M_CloudCache`) when a storm front
 with a storm layer comes into play: at the start of a thunderstorm session, when a real day's front starts, or when the

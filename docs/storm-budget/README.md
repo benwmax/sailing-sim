@@ -50,9 +50,12 @@ stays on for the sky), only its direct light on the scene goes.
 
 ## Dec 9: the textured underside on Medium and High, dock puddles on High
 
-Bean's card (Dec 9, storm budget): the room is back on merged main beee62fde (Mac, clean session, x3: lake storm High
-48.0, Medium 66.2; fair-weather slip High 46.3), so the textured underside comes to Medium and High under a storm deck
-(docs/sky-churn/ section 2, "Medium and High under a storm") and dock puddles to High. A tier keeps the underside only if
+Bean's card (Dec 9, storm budget): the textured underside to Medium and High under a storm deck and dock puddles to
+High, each tier only with 2 fps over its floor. The room quoted on the card (lake storm High 48.0, Medium 66.2; slip High
+46.3, main beee62fde) was `bench-mac.sh` on the default camera, not the gate's views: on the gate's lake storm view main
+reads about 46 on High (45.9 and 46.3 in two Mac sessions on Dec 9; 45.9 on Dec 5) and 63.1-63.5 on Medium. So High
+reverted (underside and puddles stay Ultra only; head on High's shelf-arriving view also cost 1.27-1.41 ms); Medium
+(gate storm head 62.9 and 62.7, +0.07 to +0.20 ms) waits on its look and the held-front shelf pairs, then Bean's choice. A tier keeps the underside only if
 the head is still 2 fps over its floor on the lake storm and shelf-arriving views (High 47, Medium 62); fair weather must
 stay within noise of main (the sky keeps the churn-only variant there). Puddles stay on High unless High misses even with
 the underside off. Measured prices on this head (Mac, main against head, alternating, 3 rounds or 5 if a config swings by
