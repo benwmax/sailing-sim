@@ -338,7 +338,12 @@ namespace
 		TEXT("Bow sheet fit (1 on, 0 off): the bow curl of a hull 20 m or longer reads the wake a whole cell off her side, has more points and keeps its crest pattern's size."));
 	int32 GFoamWashFit = 1;
 	FAutoConsoleVariableRef CVarFoamWashFit(TEXT("sailing.FoamWashFit"), GFoamWashFit,
-		TEXT("Foam wash fit (1 on, 0 off): the foam memory reads the boats' wash between the wake grid's cells, and steps 30 times a second while a hull 20 m or longer is under way."));
+		TEXT("Foam wash fit (1 on, 0 off): the foam memory reads the boats' wash between the wake grid's cells."));
+	// Off: on the PC (Dec 9, 4K High, frigate) the 30 Hz step cost 4 fps of 76 in texture uploads, and the stutter Bean saw
+	// was the rings' snap, not this layer's rate (the count of stepped frames was the same with the layer off).
+	int32 GFoamWashFast = 0;
+	FAutoConsoleVariableRef CVarFoamWashFast(TEXT("sailing.FoamWashFast"), GFoamWashFast,
+		TEXT("Foam wash fast (0 off, 1 on): with sailing.FoamWashFit, the foam memory steps 30 times a second while a hull 20 m or longer is under way."));
 }
 
 bool AWaterSurface::BowSheetFitOn()
@@ -351,6 +356,11 @@ bool AWaterSurface::FoamWashFitOn()
 {
 	static SailingArgs::FCachedFlag ClassicWashArg(TEXT("SailingClassicFoamWash"));
 	return GFoamWashFit != 0 && !ClassicWashArg.Get();
+}
+
+bool AWaterSurface::FoamWashFastOn()
+{
+	return FoamWashFitOn() && GFoamWashFast != 0;
 }
 
 namespace
@@ -1579,8 +1589,7 @@ void AWaterSurface::UpdateHullClip()
 		}
 		// docs/frigate-teeth/: over a long hull the map is fitted to the water mesh where it lies on her now (the rings
 		// follow the camera, she moves through them): the margins are decided per block of texels from the rings Tick
-		// has just placed, and the texture is sent again only when a block's margin changes (a few times a second under
-		// way, never for a boat under 20 m).
+		// has just placed, and the texture is sent again only when a held margin changes (never for a boat under 20 m).
 		std::vector<float> Margins;
 		bLongHull = FHullClipMap::FitsMesh(Hulls);
 		// -SailingHullClipFitCoarseOnly: the fit only under the coarser squares (the finest as built, whatever the camera).
@@ -1603,17 +1612,35 @@ void AWaterSurface::UpdateHullClip()
 				Ring.HoleHalf = RingHoleQuads(I) * RingSpacingM(I);
 				MeshRings.push_back(Ring);
 			}
+			// Held steady between what the rings need now and a roomier set (FHullClipMap::HoldMargins): a ring's edge
+			// jumps with every snap and she yaws through it, and each change of a margin is the map fitted and sent again.
+			// -SailingHullClipFitExact: the margins exactly as needed each frame, for the cost comparison.
+			static SailingArgs::FCachedFlag ExactArg(TEXT("SailingHullClipFitExact"));
 			HullClip.FitBlocks(MeshRings, Ax.X, Ax.Y, Ay.X, Ay.Y, bAboard, Margins);
-			if (std::all_of(Margins.begin(), Margins.end(), [](float Value) { return Value <= 0.f; })) Margins.clear();
+			if (ExactArg.Get())
+			{
+				if (Margins != HullClipMargins)
+				{
+					HullClipMargins = Margins;
+					bUpload = true;
+				}
+			}
+			else
+			{
+				std::vector<float> Roomy;
+				HullClip.FitBlocks(MeshRings, Ax.X, Ax.Y, Ay.X, Ay.Y, bAboard, Roomy, FHullClipMap::HoldGuardSquares);
+				if (FHullClipMap::HoldMargins(Margins, Roomy, HullClipMargins)) bUpload = true;
+			}
 		}
-		if (Margins != HullClipMargins)
+		else if (!HullClipMargins.empty())
 		{
-			HullClipMargins = Margins;
+			HullClipMargins.clear();
 			bUpload = true;
 		}
 		if (bUpload)
 		{
-			const std::vector<float> Pixels = HullClipMargins.empty() ? HullClip.Pixels() : HullClip.Fitted(HullClipMargins).Pixels();
+			const bool bAnyMargin = std::any_of(HullClipMargins.begin(), HullClipMargins.end(), [](float Value) { return Value > 0.f; });
+			const std::vector<float> Pixels = bAnyMargin ? HullClip.Fitted(HullClipMargins).Pixels() : HullClip.Pixels();
 			UploadFloats(HullClipTexture, TArray<float>(Pixels.data(), int32(Pixels.size())), FHullClipMap::Cols, FHullClipMap::Rows, 4);
 		}
 		WaterMaterial->SetTextureParameterValue(TEXT("HullClipMap"), HullClipTexture);
@@ -3932,12 +3959,12 @@ void AWaterSurface::UpdateFoamMemory(const FDetailUploadPtr& Done)
 		bHzGiven = FParse::Value(SailingArgs::Dev(), TEXT("SailingFoamMemoryHz="), Hz); // measuring
 		ArgStepSeconds = 1.0 / FMath::Clamp(double(Hz), 2.0, 30.0);
 	}
-	// docs/frigate-teeth/: a long hull's wash is laid into this layer as she goes; at 10 Hz and 9 kn its edge moved on
-	// 0.46 m a step, a white stair that jumped ten times a second astern of her. While she is under way the layer steps at
-	// the wake grid's own 30 Hz (FFoamMemory::WashStepSeconds: a third of the jump; the worker's time is the cost, and
-	// a step still waits for the last to finish). -SailingFoamMemoryHz=<2..30> sets the rate whatever the boat.
+	// docs/frigate-teeth/: a long hull's wash is laid into this layer as she goes; at 10 Hz and 9 kn its edge moves on
+	// 0.46 m a step. sailing.FoamWashFast 1 steps the layer at the wake grid's own 30 Hz while she is under way
+	// (FFoamMemory::WashStepSeconds: a third of the jump). Off by default: three times the uploads cost the PC 4 fps of
+	// 76. -SailingFoamMemoryHz=<2..30> sets the rate whatever the boat.
 	const bool bWashFit = FoamWashFitOn();
-	const double StepSeconds = bHzGiven ? ArgStepSeconds : FFoamMemory::WashStepSeconds(bWashFit && bLongHull, double(BoatSpeed));
+	const double StepSeconds = bHzGiven ? ArgStepSeconds : FFoamMemory::WashStepSeconds(FoamWashFastOn() && bLongHull, double(BoatSpeed));
 	// Idle: no cap breaks anywhere (every band's threshold is the calm sentinel) and nothing is left to fade: no step, no
 	// upload (a boat's wash in calm water is the wake grid's and W4's foam grid's, not this layer's).
 	if (bFoamMemoryEmpty && CapThrSmooth[0] < -0.5f && CapThrSmooth[1] < -0.5f && CapThrSmooth[2] < -0.5f && CapThrSmooth[3] < -0.5f)

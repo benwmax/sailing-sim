@@ -79,6 +79,13 @@ changes, a few times a second under way.
 - The side and end margins, the sheer and every texel whose bottom is above the waterline are untouched: the waterline
   foam, the transom's churn and the dark band along her side read those.
 
+The margins are held steady (`FHullClipMap::HoldMargins`). A ring's edge jumps two of its squares with every snap of
+the camera, and she yaws through it, so the margins as needed changed on most frames (1,036 times in a 20 s chase-camera
+run), each change a fitted copy of the map and the texture sent again: about half a millisecond of game thread and of
+render thread on the PC. A held margin stays while it is no less than what is needed and no more than a roomier set
+(each coarser ring taken to start 2.5 squares further in), and changes 65 times in the same run; it is never under what
+is needed, and on average 0.10 m wider. `-SailingHullClipFitExact` is the margins exactly as needed, to compare the cost.
+
 Two differences from the plan: the margin is 1.5 times the square (the plan said 1.5 times the square less 0.5 m), which
 is what it takes for no dropped vertex to have a neighbour outside her; and the finest squares are fitted too when the
 camera is off the ship, because a ship seen from 15 to 30 m still showed notches on a quarter of her waterline.
@@ -104,9 +111,12 @@ for the sheet's shape, so that needs a material change.
 ### P5 Smoother wash (`FFoamMemory::WashAt`, `WashStepSeconds`)
 
 The foam memory took the boats' wash from the wake grid's nearest cell (blocks of 0.75 to 1.5 m behind a long hull) and
-stepped at 10 Hz, so at 9 kn the wash's edge moved 0.46 m a step. It now reads between the cells, and while a hull of 20
-m or more makes over 1 m/s it steps at the wake grid's own 30 Hz. The step runs on a worker and still waits for the
-last to finish; its cost is to be measured on the PC with `-SailingFoamMemoryHz=<2..30>` (10 against 30).
+stepped at 10 Hz, so at 9 kn the wash's edge moved 0.46 m a step. It now reads between the cells.
+
+The 30 Hz step behind a long hull (`WashStepSeconds`) is built but off (`sailing.FoamWashFast`, default 0). The PC measured
+it (Dec 9, 4K High, frigate, 120 s): 72.3 fps with it, 76.2 at 10 Hz, 78.7 with all five classic flags; the foam step ran
+2,978 times against 1,161. Three times the texture uploads cost 4 fps, and the PC's stutter count was the same with the
+whole layer off, so the faster step did not buy what Bean saw.
 
 ### P6 Ring snap leaves no velocity (`AWaterSurface::RingSnapMode`), added Dec 9 after the PC's clips
 
@@ -180,6 +190,17 @@ Heeled 6 degrees: 0 to 1%. Heeled 15 degrees: 2 to 6% (the lee topsides, see P3)
 `SailingSim.Visual.FrigateTeeth.WakeFit`, `.HullClipFit`, `.BowSheet`, `.FoamWash`. `SailingSim.Visual.WakeGridAhead`
 now sails the frigate both ways (fitted, her wake astern is smaller: 2 cm of spread is asked, 5 cm with the push as
 before). `SailingSim.Visual.WakeGridShip` and `SailingSim.Visual.HullClip` are unchanged and pass.
+
+## What the machines found (Dec 9)
+
+- PC stills of the first head (page "Frigate Teeth Fix Stills", 4K High, 7.7 kn, heel 11 degrees): the default has a
+  clean waterline; `-SailingClassicHullClipEdge` brings the dark stair-step teeth back; `-SailingClassicWakePush` raises
+  a grey-white sheet that climbs her side; the other switches show no change in a still. In the gale the default is
+  clean too. The J/22 and the Hobie 16 look the same with and without the five classic flags.
+- PC cost of the first head: 72.3 fps against 78.7 with the classic flags (game thread +1.4 ms, render thread +1.1 ms,
+  GPU flat). Two causes, both fixed in the next head: the 30 Hz foam step (now off) and the hull clip's margins changing
+  on most frames (now held). To be measured again.
+- Mac on the first head: tests and the water gate green, the frigate bench 53.0 fps against main's 53.1.
 
 ## To check on the machines before the switches stay on
 

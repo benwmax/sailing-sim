@@ -88,8 +88,22 @@ namespace Sailing
 		 * The margin for each block (BlockRows x BlockCols, row major), from where the mesh's rings lie over her: Rings
 		 * from the finest out, Ax and Ay her body axes' horizontal parts in the world. A block takes the coarsest ring that
 		 * can put a vertex in it (outside that ring's hole, less one of its squares for the waves' sideways shift).
+		 * GuardSquares takes each coarser ring to start that many of its squares further in: the roomy margins HoldMargins
+		 * keeps a held set between.
 		 */
-		void FitBlocks(const std::vector<FMeshRing>& Rings, double AxX, double AxY, double AyX, double AyY, bool bAboard, std::vector<float>& OutMargin) const;
+		void FitBlocks(const std::vector<FMeshRing>& Rings, double AxX, double AxY, double AyX, double AyY, bool bAboard, std::vector<float>& OutMargin, double GuardSquares = 0.0) const;
+		/** The guard HoldMargins' roomy set is made with: a ring's snap (two squares) and half a square for her own motion. */
+		static constexpr double HoldGuardSquares = 2.5;
+		/**
+		 * Holds a set of block margins steady while the rings snap about her. A ring's edge jumps two of its squares
+		 * with every snap of the camera, and she yaws and heels through it, so the margins as needed (Need: FitBlocks)
+		 * change on most frames, and each change is a fitted copy of the map and a texture sent again (the PC, Dec 9:
+		 * half a millisecond of game thread and as much of render thread). Held keeps a block's margin while it is no
+		 * less than Need's and no more than Roomy's (FitBlocks with HoldGuardSquares), and takes Roomy's when it leaves
+		 * that band, so it changes when a ring's edge has really moved on over her, not with each snap. True when Held
+		 * changed. Never under Need: no notch is let back in.
+		 */
+		static bool HoldMargins(const std::vector<float>& Need, const std::vector<float>& Roomy, std::vector<float>& Held);
 		/** A copy of the map with those margins applied. An empty or all-zero list returns the map as built. */
 		FHullClipMap Fitted(const std::vector<float>& BlockMargin) const;
 		/** Per texel: how far inside her waterline's outline it is (m; 0 outside her, and where her bottom is above the waterline), for Fitted. */

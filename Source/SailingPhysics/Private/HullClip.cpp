@@ -128,7 +128,7 @@ namespace Sailing
 		return Z < double(Sample(X, Y).Sheer) + 6.0;
 	}
 
-	void FHullClipMap::FitBlocks(const std::vector<FMeshRing>& Rings, double AxX, double AxY, double AyX, double AyY, bool bAboard, std::vector<float>& OutMargin) const
+	void FHullClipMap::FitBlocks(const std::vector<FMeshRing>& Rings, double AxX, double AxY, double AyX, double AyY, bool bAboard, std::vector<float>& OutMargin, double GuardSquares) const
 	{
 		OutMargin.assign(size_t(BlockCols) * BlockRows, 0.f);
 		if (Texels.empty() || Rings.empty()) return;
@@ -147,7 +147,7 @@ namespace Sailing
 				{
 					const FMeshRing& Ring = Rings[I];
 					const double Out = std::max(std::fabs(Wx - Ring.CenterX), std::fabs(Wy - Ring.CenterY));
-					if (Out >= Ring.HoleHalf - Ring.Spacing) Margin = std::max(Margin, FitMargin(Ring.Spacing, Finest, bAboard));
+					if (Out >= Ring.HoleHalf - (1.0 + GuardSquares) * Ring.Spacing) Margin = std::max(Margin, FitMargin(Ring.Spacing, Finest, bAboard));
 				}
 				Corner[size_t(R) * (BlockCols + 1) + C] = float(Margin);
 			}
@@ -160,6 +160,26 @@ namespace Sailing
 				OutMargin[size_t(R) * BlockCols + C] = std::max(std::max(Corner[A], Corner[A + 1]), std::max(Corner[B], Corner[B + 1]));
 			}
 		}
+	}
+
+	bool FHullClipMap::HoldMargins(const std::vector<float>& Need, const std::vector<float>& Roomy, std::vector<float>& Held)
+	{
+		if (Need.size() != Roomy.size()) return false;
+		if (Held.size() != Need.size())
+		{
+			Held = Roomy;
+			return true;
+		}
+		bool bChanged = false;
+		for (size_t I = 0; I < Need.size(); ++I)
+		{
+			if (Held[I] < Need[I] || Held[I] > Roomy[I])
+			{
+				Held[I] = Roomy[I];
+				bChanged = true;
+			}
+		}
+		return bChanged;
 	}
 
 	FHullClipMap FHullClipMap::Fitted(const std::vector<float>& BlockMargin) const

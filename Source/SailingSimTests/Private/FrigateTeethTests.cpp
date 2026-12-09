@@ -320,6 +320,38 @@ bool FFrigateTeethHullClipFitTest::RunTest(const FString&)
 	TestTrue(TEXT("As built, the mesh cut notches beside her (what this fixes)"), ShowingBefore > 100 && DeepestBefore > 1.0);
 	TestEqual(TEXT("Fitted, no dropped vertex has a neighbour outside her waterline"), ShowingAfter, 0);
 	TestTrue(TEXT("Fitted, the sea still drops under her bottom along her middle"), DroppedAfter > 100);
+
+	// Held margins (HoldMargins): she sails 20 s at 4 m/s with the chase camera 55 m astern, yawing and heeling a little,
+	// the rings snapping about the camera. The margins as needed change on most frames; held, a few times a second, never
+	// under what is needed, and still under her bottom along her middle.
+	{
+		std::vector<float> Held, Last;
+		int32 NeedChanges = 0, HeldChanges = 0, Under = 0, Frames = 0;
+		double Extra = 0.0;
+		for (int32 F = 0; F < 20 * 72; ++F, ++Frames)
+		{
+			const double T = F / 72.0;
+			const double Psi = FMath::DegreesToRadians(30.0 + 2.0 * FMath::Sin(T * 0.8));
+			const double Cs = FMath::Cos(Psi), Sn = FMath::Sin(Psi);
+			const double ShipX = 4.0 * T * FMath::Cos(FMath::DegreesToRadians(30.0)), ShipY = 4.0 * T * FMath::Sin(FMath::DegreesToRadians(30.0));
+			const double CamX = ShipX - 55.0 * Cs + 0.3 * FMath::Sin(T * 2.0), CamY = ShipY - 55.0 * Sn;
+			std::vector<float> Need, Roomy;
+			Built.FitBlocks(RingsAbout(CamX, CamY, ShipX, ShipY), Cs, Sn, -Sn, Cs, false, Need);
+			Built.FitBlocks(RingsAbout(CamX, CamY, ShipX, ShipY), Cs, Sn, -Sn, Cs, false, Roomy, FHullClipMap::HoldGuardSquares);
+			if (Need != Last) { ++NeedChanges; Last = Need; }
+			if (FHullClipMap::HoldMargins(Need, Roomy, Held)) ++HeldChanges;
+			for (size_t I = 0; I < Need.size(); ++I)
+			{
+				if (Held[I] < Need[I] || Roomy[I] < Need[I]) ++Under;
+				Extra += Held[I] - Need[I];
+			}
+		}
+		AddInfo(FString::Printf(TEXT("Chase camera, 20 s: the margins as needed change %d times, held %d times; held margins are %.2f m wider on average"),
+			NeedChanges, HeldChanges, Extra / (double(Frames) * FHullClipMap::BlockCols * FHullClipMap::BlockRows)));
+		TestEqual(TEXT("A held margin is never under the one needed"), Under, 0);
+		TestTrue(TEXT("As needed, the margins change on most frames (what the hold is for)"), NeedChanges > Frames / 4);
+		TestTrue(TEXT("Held, they change a few times a second at most"), HeldChanges < 20 * 6);
+	}
 	return true;
 }
 

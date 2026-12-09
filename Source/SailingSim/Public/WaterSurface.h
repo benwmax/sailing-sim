@@ -276,9 +276,12 @@ public:
 	/** docs/frigate-teeth/: a long hull's bow curl sheet (ASailboatPawn::UpdateBowWave) reads the wake a whole cell off her
 	 *  side, has more points, and its crest pattern keeps its size (sailing.BowSheetFit, -SailingClassicBowSheet). */
 	static bool BowSheetFitOn();
-	/** docs/frigate-teeth/: the foam memory reads the boats' wash between the wake grid's cells and, while a long hull is
-	 *  under way, steps 30 times a second (sailing.FoamWashFit, -SailingClassicFoamWash). */
+	/** docs/frigate-teeth/: the foam memory reads the boats' wash between the wake grid's cells (sailing.FoamWashFit,
+	 *  -SailingClassicFoamWash). */
 	static bool FoamWashFitOn();
+	/** With FoamWashFitOn, the foam memory steps 30 times a second while a long hull is under way (sailing.FoamWashFast,
+	 *  off by default: its uploads cost the PC 4 fps). */
+	static bool FoamWashFastOn();
 	/** docs/frigate-teeth/: what a ring's snap does about the scene's velocity (sailing.RingSnapCalm, -SailingClassicRingSnap,
 	 *  -SailingRingSnapMode=<0|1|2|3>): 0 nothing, as before; 1 the ring's scene velocity is reset; 2 its proxy is remade
 	 *  too; 3 (the default) the ring is given its new place as its previous transform for that frame. */
