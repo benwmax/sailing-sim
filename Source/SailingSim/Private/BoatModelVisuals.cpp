@@ -2348,8 +2348,11 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	// docs/frigate-teeth/ (BowSheet.h): a hull of 20 m or more gets a crest pattern that keeps its size and
 	// the wake's crest read a whole cell off her skin; a shorter hull's sheet is untouched.
 	const std::vector<FHullShape>& SheetHulls = Boat.GetConfig().Hulls;
-	const SailingBowSheet::FLayout Sheet = SailingBowSheet::LayoutFor(bClassic, AWaterSurface::BowSheetFitOn(),
+	SailingBowSheet::FLayout Sheet = SailingBowSheet::LayoutFor(bClassic, AWaterSurface::BowSheetFitOn(),
 		SheetHulls.empty() ? 0.0 : SheetHulls[0].BowX - SheetHulls[0].SternX);
+	// -SailingBowSheetAtShoulder: a long hull's sheet from 80% of BowX as before (compare the sheet from her stem).
+	static SailingArgs::FCachedFlag AtShoulderArg(TEXT("SailingBowSheetAtShoulder"));
+	if (AtShoulderArg.Get()) Sheet.bFromStem = false;
 	const int32 NS = Sheet.Stations, NU = Sheet.Across;
 	static SailingArgs::FCachedFlag NoBowWaveArg(TEXT("SailingNoBowWave"));
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -2454,20 +2457,25 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		const float Head = bCrash ? FMath::Min(FastHead * (1.f + 1.5f * Pulse) + 0.25f * Pulse * Scale, 0.9f + 0.4f * Wall) : BaseHead;
 		const float Lip = FMath::Max(SpeedLip, Pulse);
 		// From where the bow meets the water (BowX is the stem's top: raked bows overhang it; the spray peels from 0.55-0.8 of it).
-		const double X0 = Hull.BowX * 0.8, X1 = Hull.BowX * 0.45;
+		// docs/frigate-teeth/ (BowSheet.h): a long hull's sheet starts where her stem meets the sea (a plumb stem's
+		// waterline starts well ahead of 80% of BowX: the frigate's curl began on her shoulder).
+		double X0 = 0.0, X1 = 0.0;
+		SailingBowSheet::Span(Sheet, Hull, Boat.HullDepth(), X0, X1);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const double S = Side == 0 ? 1.0 : -1.0;
 			// Heel (reference footage E2): the leeward curl stands 1.3x, the windward 0.6x, past about 10 deg.
 			const float SideGain = FMath::Lerp(1.f, (S > 0.0) == (HeelNow < 0.0) ? 1.3f : 0.6f, HeelK);
 			const int32 Base = V.Num();
+			// Every station's root first (docs/frigate-teeth/: a long hull's sheet stands out along her waterline's normal,
+			// which takes the roots on either side of a station).
+			TArray<double, TInlineAllocator<32>> RootY, RootZ;
+			RootY.SetNumUninitialized(NS);
+			RootZ.SetNumUninitialized(NS);
 			for (int32 I = 0; I < NS; ++I)
 			{
 				const float Tt = float(I) / (NS - 1);
 				const double X = FMath::Lerp(X0, X1, double(Tt));
-				const double Aft = X0 - X;                                         // m aft of the stem
-				const float Rise = FMath::Sin(0.5f * PI * FMath::Min(Tt / 0.15f, 1.f)) * FMath::Exp(-2.6f * FMath::Max(Tt - 0.12f, 0.f));
-				const float H = Head * Rise * SideGain;
 				// The root: where this station's side meets the sea as she heels and pitches now (heeled, the lee waterline lies
 				// well outboard of the upright half-beam: rooted there the sheet lay on her topsides). The side is first taken as
 				// a wall at the deck's half-beam; along it the world height is linear in body z, so one step solves for the sea.
@@ -2495,8 +2503,36 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 					YHull = Hull.CenterY + S * FMath::Max(Hi, 0.02);
 					Zb = SeaZ(YHull);
 				}
+				else if (Sheet.bFromStem && Hull.BottomZ(X, 0.0, Boat.HullDepth()) >= Zb)
+				{
+					// From her stem: a station whose keel is clear of the sea now (her cutwater in a trough) roots on her
+					// centreline. At her deck's edge it would stand metres out on open water beside a flared bow.
+					YHull = Hull.CenterY + S * 0.02;
+					Zb = SeaZ(YHull);
+				}
+				RootY[I] = YHull;
+				RootZ[I] = Zb;
+			}
+			for (int32 I = 0; I < NS; ++I)
+			{
+				const float Tt = float(I) / (NS - 1);
+				const double X = FMath::Lerp(X0, X1, double(Tt));
+				const double Aft = X0 - X;                                         // m aft of the stem
+				const float Rise = FMath::Sin(0.5f * PI * FMath::Min(Tt / 0.15f, 1.f)) * FMath::Exp(-2.6f * FMath::Max(Tt - 0.12f, 0.f));
+				const float H = Head * Rise * SideGain;
+				const double YHull = RootY[I], Zb = RootZ[I];
+				// Which way the sheet stands out, in her frame: abeam, or from her stem along her waterline's normal here (the
+				// slope of her half beam between the stations either side: a bluff bow turns it forward).
+				FVector2D OutBody(0.0, S);
+				if (Sheet.bFromStem)
+				{
+					const int32 Ia = FMath::Max(I - 1, 0), Ib = FMath::Min(I + 1, NS - 1);
+					const double Xa = FMath::Lerp(X0, X1, double(float(Ia) / (NS - 1))), Xb = FMath::Lerp(X0, X1, double(float(Ib) / (NS - 1)));
+					const double Slope = FMath::Abs(Xb - Xa) > 1e-6 ? S * (RootY[Ib] - RootY[Ia]) / (Xb - Xa) : 0.0;
+					OutBody = SailingBowSheet::OutwardBody(Slope, S);
+				}
 				const Vec3 Root = DrawnBodyToWorld(Vec3(X, YHull, Zb));
-				const Vec3 Off = DrawnBodyToWorld(Vec3(X, YHull + S, Zb));
+				const Vec3 Off = DrawnBodyToWorld(Vec3(X + OutBody.X, YHull + OutBody.Y, Zb));
 				FVector2D Out(Off.X - Root.X, Off.Y - Root.Y);
 				Out = Out.GetSafeNormal();
 				// Bow wave 2: the grid's crest beside her here, read 15 and 30 cm out (the cells under her are pressed down), and

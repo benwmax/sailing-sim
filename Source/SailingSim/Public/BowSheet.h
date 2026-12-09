@@ -11,6 +11,14 @@
  * it was 0 to 1 over the whole sheet: the crest's streaks and gaps came out seven times as long on the frigate, a row of
  * white blocks along her bow); and the wake's height beside her is read one and two whole cells off her skin (her grid's
  * cells are 0.75 to 1.5 m: 15 and 30 cm out is the cell under her).
+ *
+ * The sheet from her stem (bFromStem, Dec 9: the PC's stills from dead ahead). The sheet starts at 80% of BowX, which is
+ * where the J/22's raked stem meets the water (81%). The frigate's stem is plumb: her waterline starts at 96% of BowX, and at
+ * 80% she is already 4.8 m wide a side, so her curl began on her shoulder, 4.4 m aft of her cutwater, and stood out
+ * abeam. With the wake's shelf gone (P1) nothing was left at her stem: a hull sitting in flat water. On a long hull the
+ * sheet now starts where her keel line meets the sea at rest (StemX), keeps its length, roots a dry station on her
+ * centreline (not at her deck's edge, metres out), and stands out along her waterline's normal (OutwardBody), so it
+ * wraps her bluff bow from the cutwater. -SailingBowSheetAtShoulder keeps the old start.
  */
 namespace SailingBowSheet
 {
@@ -22,6 +30,7 @@ namespace SailingBowSheet
 		int32 Stations = 20;   // along the bow
 		int32 Across = 8;
 		bool bLong = false;
+		bool bFromStem = false;   // a long hull's sheet starts at her cutwater and follows her waterline's normal
 	};
 
 	/** bClassic: bow wave 2 off (10 by 6). bFit: AWaterSurface::BowSheetFitOn. HullLengthM: the first hull's, bow to stern. */
@@ -35,7 +44,48 @@ namespace SailingBowSheet
 		// her wake grid's cells.
 		Out.Stations = bClassic ? 10 : 20;
 		Out.Across = bClassic ? 6 : 8;
+		Out.bFromStem = Out.bLong;
 		return Out;
+	}
+
+	/** Where the hull's keel line meets the sea at rest (body X, m): the forward end of her waterline. Between 45% of
+	 *  BowX (taken as wet) and BowX; BowX itself if her stem's top is under water. */
+	inline double StemX(const Sailing::FHullShape& Hull, double MainDepth)
+	{
+		double Wet = 0.45 * Hull.BowX, Dry = Hull.BowX;
+		if (Hull.BottomZ(Dry, 0.0, MainDepth) < 0.0) return Dry;
+		if (Hull.BottomZ(Wet, 0.0, MainDepth) >= 0.0) return 0.8 * Hull.BowX;   // no keel in the water there: the old start
+		for (int32 K = 0; K < 24; ++K)
+		{
+			const double Mid = 0.5 * (Wet + Dry);
+			(Hull.BottomZ(Mid, 0.0, MainDepth) < 0.0 ? Wet : Dry) = Mid;
+		}
+		return Wet;
+	}
+
+	/** The sheet's span along the hull (body X, m): from OutX0 aft to OutX1. As before 80% to 45% of BowX; from her stem,
+	 *  the same length starting at StemX. */
+	inline void Span(const FLayout& Layout, const Sailing::FHullShape& Hull, double MainDepth, double& OutX0, double& OutX1)
+	{
+		OutX0 = Hull.BowX * 0.8;
+		OutX1 = Hull.BowX * 0.45;
+		if (!Layout.bFromStem) return;
+		const double Length = OutX0 - OutX1;
+		OutX0 = FMath::Max(StemX(Hull, MainDepth), OutX0);
+		OutX1 = OutX0 - Length;
+	}
+
+	/**
+	 * The way the sheet stands out from her side in her own frame (unit, X forward, Y to starboard), from her waterline's
+	 * slope there: HalfBeamSlope = d(half beam)/dX, negative on a bow (she narrows forward). Side +1 starboard, -1 port.
+	 * A wall-sided station (slope 0) gives straight abeam, as the sheet always stood; a bluff bow turns it forward, to
+	 * 72 degrees at the most (a slope of -3), so the two sides never point straight ahead into each other.
+	 */
+	inline FVector2D OutwardBody(double HalfBeamSlope, double Side)
+	{
+		const double Forward = FMath::Clamp(-HalfBeamSlope, 0.0, 3.0);
+		const double Len = FMath::Sqrt(Forward * Forward + 1.0);
+		return FVector2D(Forward / Len, Side / Len);
 	}
 
 	/** UV's t at a station AftM aft of the sheet's start, Tt its share of the sheet's length (0..1). */

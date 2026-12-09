@@ -102,11 +102,33 @@ frigate, with the same 20 by 8 points and the same pattern numbers in `M_BowWave
 - the crest pattern runs in metres along her (UV's t counts 1.4 m lengths, the J/22's sheet; it was 0 to 1 over the
   whole sheet, so the crest's streaks and gaps were seven times as long: a row of white blocks along her bow);
 - the wake's crest beside her is read one and two whole cells off her skin (her grid's cells are 0.75 to 1.5 m; 15 and
-  30 cm out is the cell under her).
+  30 cm out is the cell under her);
+- the sheet starts at her stem (below).
 
-The first two heads also gave a long hull 32 by 10 points. Each point reads the sea's height, so that was 368 more reads
+The first three heads also gave a long hull 32 by 10 points. Each point reads the sea's height, so that was 368 more reads
 a frame: about 0.4 ms of game thread on the Mac's frigate bench (3.80 ms on main, 4.18 with the fix), for no difference in
 the PC's stills. The count is 20 by 8 again; 20 stations over 9.4 m are already closer together than her wake grid's cells.
+
+**The sheet from her stem** (fifth head, after the PC's stills from low and dead ahead). In those stills the default
+frigate had no bow wave at all at her stem at 7.9 kn: the hull sat in flat water, and `-SailingClassicWakePush` looked
+better from there (streaked water pushed outward, soft white at her shoulders). The cause is the sheet's start. It runs
+from 80% to 45% of `BowX`, and 80% is where the J/22's raked stem meets the water (81%). The frigate's stem is plumb:
+her keel line meets the sea at 96% of `BowX` (25.9 of 26.8 m), and at 80% she is already 4.8 m wide a side. So her curl
+began on her shoulder, 4.4 m aft of her cutwater, standing straight abeam. On main the wake's shelf at its limit had
+covered that; with P1 the shelf is gone and nothing was left at her stem. (The wake grid's own bow foam needs a length
+Froude number over 0.3; she sails at 0.2.)
+
+On a long hull the sheet now
+
+- starts where her keel line meets the sea at rest (`SailingBowSheet::StemX`) and keeps its length (`Span`);
+- roots a station whose keel is clear of the sea on her centreline (it rooted at the deck's edge, metres out beside a
+  flared bow);
+- stands out along her waterline's normal (`OutwardBody`, from the roots of the stations either side): 53 degrees
+  forward of abeam a station aft of her stem, 9 degrees at the sheet's aft end, 72 at the most, so it wraps her bluff
+  bow from the cutwater. The bow's spray peels from the same sheet, so it starts at her stem too.
+
+A shorter hull's sheet is the same to the bit. `-SailingBowSheetAtShoulder` keeps the old start (the rest of P4 stays
+on); `-SailingClassicBowSheet` turns all of P4 off. Not seen on a machine yet: the PC shoots her stem with each.
 
 Not fixed here: across the sheet the pattern is still stretched with its width. The material uses the same coordinate
 for the sheet's shape, so that needs a material change.
@@ -231,11 +253,20 @@ before). `SailingSim.Visual.WakeGridShip` and `SailingSim.Visual.HullClip` are u
   frigate bench (12 s, three rounds): main 52.7 fps, game thread 3.80 ms, p99 20.4 to 20.9 ms; this PR 51.5 fps, 4.18 ms,
   p99 21.0, 32.6 and 36.6 ms. The game thread time is the bow sheet's extra points (taken out in the fourth head). The
   p99 is not explained yet: 60 s traced runs are asked for.
+- Mac on the fourth head (25b5bf0), 60 s traced frigate runs, two rounds: main 54.1 and 52.7 fps, game thread 3.79 and
+  3.98 ms, 1 and 5 frames over 30 ms (a render-thread burst to 200 ms in the second); this PR 53.8 and 54.0 fps, 3.85 and
+  3.83 ms, 0 and 1 frames over 30 ms. The slow frames are main's own, and the game thread is back to main's. The four
+  tests, Visual 178 and Smoke 40 green; the water gate did not run (a harness fault, an empty test log) and is run again.
+- PC on the fourth head: MSVC without an error, Smoke 40, the four tests, a clean package, and the waterline still
+  unchanged.
+- PC stills from low and dead ahead (first head's package): no bow wave at her stem by default. See P4, "The sheet from
+  her stem".
 - Mac on the first head: tests and the water gate green, the frigate bench 53.0 fps against main's 53.1.
 
 ## To check on the machines before the switches stay on
 
-- Mac: 60 s traced frigate runs of main, this PR and this PR with every classic flag, to explain or clear the p99; then
-  build, tests, the water gate and the frigate bench on the final head.
-- PC: MSVC and the tests on the final head (the bow sheet's point count is the only code change since its package).
+- PC: her stem from low and dead ahead on the fifth head with the default, `-SailingBowSheetAtShoulder`,
+  `-SailingClassicBowSheet`, `-SailingClassicWakePush` and `-SailingNoBowWave`; a waterline still to see her sides stay
+  clean; MSVC and the tests.
+- Mac: build, tests, the water gate and the frigate bench on the fifth head.
 - Anything not green on both by the queue's close on Dec 14 has its switch set to 0 and waits for Jan 15.

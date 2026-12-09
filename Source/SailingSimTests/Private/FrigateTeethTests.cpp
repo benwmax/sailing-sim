@@ -381,6 +381,58 @@ bool FFrigateTeethBowSheetTest::RunTest(const FString&)
 	TestTrue(TEXT("A long hull reads the wake one and two cells out"), Near == 0.75 && Far == 1.5);
 	SailingBowSheet::GridReads(Long, 0.0, Near, Far);
 	TestTrue(TEXT("Before the grid's first frame the reads fall back to 15 and 30 cm"), Near == 0.15 && Far == 0.3);
+
+	// The sheet from her stem (the PC's stills from dead ahead: the frigate's curl began on her shoulder).
+	const double J22Depth = FBoatModel(FBoatConfig::Make(EBoatType::J22)).HullDepth();
+	const double FrigateDepth = FBoatModel(FBoatConfig::Make(EBoatType::Commonwealth)).HullDepth();
+	TestTrue(TEXT("Only a long hull's sheet starts from her stem"), Long.bFromStem && !Short.bFromStem && !LongOff.bFromStem && !Classic.bFromStem);
+	double X0 = 0.0, X1 = 0.0;
+	SailingBowSheet::Span(Short, J22, J22Depth, X0, X1);
+	TestTrue(TEXT("The J/22's sheet runs from 80% to 45% of BowX, as before"), X0 == J22.BowX * 0.8 && X1 == J22.BowX * 0.45);
+	SailingBowSheet::Span(LongOff, Frigate, FrigateDepth, X0, X1);
+	TestTrue(TEXT("Switched off, the frigate's does too"), X0 == Frigate.BowX * 0.8 && X1 == Frigate.BowX * 0.45);
+	const double Stem = SailingBowSheet::StemX(Frigate, FrigateDepth);
+	AddInfo(FString::Printf(TEXT("Frigate: BowX %.2f m, her keel line meets the sea at %.2f m (%.0f%% of BowX); the J/22's at %.0f%%"),
+		Frigate.BowX, Stem, 100.0 * Stem / Frigate.BowX, 100.0 * SailingBowSheet::StemX(J22, J22Depth) / J22.BowX));
+	TestTrue(TEXT("The frigate's stem is plumb: her waterline starts within 5% of BowX"), Stem > 0.95 * Frigate.BowX && Stem <= Frigate.BowX);
+	TestTrue(TEXT("Her keel is in the water just aft of it and clear just ahead"), Frigate.BottomZ(Stem - 0.05, 0.0, FrigateDepth) < 0.0 && Frigate.BottomZ(Stem + 0.05, 0.0, FrigateDepth) >= 0.0);
+	SailingBowSheet::Span(Long, Frigate, FrigateDepth, X0, X1);
+	TestEqual(TEXT("The frigate's sheet starts at her stem"), X0, Stem, 1e-9);
+	TestEqual(TEXT("and keeps its length, 35% of BowX"), X0 - X1, SheetM, 1e-9);
+	// At 80% of BowX, where the sheet used to start, she is already metres wide: nothing was drawn at her cutwater.
+	const auto WaterlineHalfBeam = [&Frigate, FrigateDepth](double X)
+	{
+		if (Frigate.BottomZ(X, 0.0, FrigateDepth) >= 0.0) return 0.0;
+		double In = 0.0, Out = Frigate.DeckHalfBeam(X);
+		if (Frigate.BottomZ(X, Out, FrigateDepth) < 0.0) return Out;
+		for (int32 K = 0; K < 30; ++K)
+		{
+			const double Mid = 0.5 * (In + Out);
+			(Frigate.BottomZ(X, Mid, FrigateDepth) < 0.0 ? In : Out) = Mid;
+		}
+		return Out;
+	};
+	TestTrue(TEXT("At the old start the frigate is over 4 m wide a side at the waterline"), WaterlineHalfBeam(0.8 * Frigate.BowX) > 4.0);
+	// The way the sheet stands out: abeam on a wall side, turned forward round a bluff bow, never straight ahead.
+	const FVector2D Abeam = SailingBowSheet::OutwardBody(0.0, -1.0);
+	TestTrue(TEXT("A wall-sided station's sheet stands straight abeam"), Abeam.X == 0.0 && Abeam.Y == -1.0);
+	const FVector2D Flare = SailingBowSheet::OutwardBody(0.5, 1.0);
+	TestTrue(TEXT("A station narrowing aft does too (never turned aft)"), Flare.X == 0.0 && Flare.Y == 1.0);
+	const FVector2D Capped = SailingBowSheet::OutwardBody(-50.0, 1.0);
+	TestTrue(TEXT("The turn forward stops at 72 degrees, so the two sides never meet ahead of her"), Capped.X < 0.95 && Capped.Y > 0.3);
+	const double Dx = 0.35 * Frigate.BowX / 19.0;   // one station
+	const double SlopeFore = (WaterlineHalfBeam(X0 - 0.5 * Dx) - WaterlineHalfBeam(X0 - 1.5 * Dx)) / Dx;
+	const double SlopeAft = (WaterlineHalfBeam(X1 + Dx) - WaterlineHalfBeam(X1)) / Dx;
+	const FVector2D Fore = SailingBowSheet::OutwardBody(SlopeFore, 1.0), Aft = SailingBowSheet::OutwardBody(SlopeAft, 1.0);
+	AddInfo(FString::Printf(TEXT("Frigate sheet's normal: %.0f deg forward of abeam a station aft of her stem, %.0f deg at its aft end"),
+		57.29578 * std::atan2(Fore.X, Fore.Y), 57.29578 * std::atan2(Aft.X, Aft.Y)));
+	TestTrue(TEXT("Round her bluff bow the sheet is turned well forward"), Fore.X > 0.5);
+	TestTrue(TEXT("and stands nearly abeam at its aft end"), Aft.X < 0.35 && Aft.Y > 0.9);
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const FVector2D D = I == 0 ? Fore : Aft;
+		TestEqual(TEXT("The outward direction is a unit vector"), D.X * D.X + D.Y * D.Y, 1.0, 1e-12);
+	}
 	return true;
 }
 
