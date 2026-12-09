@@ -1284,6 +1284,14 @@ void ASailboatPawn::ResetBoat()
 		SquareReefFromArg(Boat.GetConfig(), ReefArg, Controls);
 	}
 	TrimAssist.Reset();
+	// docs/frigate-gripe/ (sailing-feedback #39): a square-rigger starts under way with her yards braced for the course she
+	// starts on (square, a close reach had every sail aback from the first second).
+	if (Boat.GetConfig().HasSquareRig() && !bMooring && ResetSpeedKnots > 0.0)
+	{
+		const Vec3 W = GetWind().VelocityAt(Vec3(StartLocation.X / CmPerMeter, StartLocation.Y / CmPerMeter, 10.0), Time);
+		const double StartTwa = WrapAngle(std::atan2(-W.Y, -W.X) - FMath::DegreesToRadians(StartYaw)) * kRadToDeg;
+		Sailing::BraceYardsForCourse(Boat.GetConfig(), StartTwa, Controls, Boat.GetMutableState());
+	}
 	// Prologue step 2: the crew start again from the reset boat (the scene's checkpoint moves the player as it re-enters).
 	if (Stations.IsActive()) Stations.Reset(Boat, Controls, Stations.GetStation());
 	KeyboardTiller = 0.f;
@@ -1463,6 +1471,10 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 				ResetBoat();
 				DemoGuard.Reset();
 				DemoIrons.Reset();
+				DemoGripe.Reset(Boat.GetConfig(), Controls);
+				// (ResetBoat gave her the default controls, all plain sail: the plan for the wind is chosen again)
+				ShipSailPlan = 0;
+				bDemoSailPlanSet = false;
 				Controls.bRighting = false;
 			}
 			// docs/demo-irons/: the crew's irons recovery (backed jib, tiller over, main let run) runs in the physics step
@@ -1495,6 +1507,21 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 			DemoBaseTwa = Beat.BeatDeg * DemoFirstSign * (Leg % 2 == 0 ? 1.0 : -1.0);
 		}
 		DemoPilot.TargetTWADeg = DemoBaseTwa;
+		// docs/frigate-gripe/: a square-rigger's demo carries the sail her officers would for the mean wind (double-reefed
+		// topsails in a whole gale; all plain sail below, the gripe ease below keeps her off the wind's eye).
+		if (Boat.GetConfig().HasSquareRig())
+		{
+			const int32 Plan = Sailing::DemoShipSailPlan(GetWind().GetParams().SpeedKnots, DemoBaseTwa, bDemoSailPlanSet ? ShipSailPlan : -1);
+			bDemoSailPlanSet = true;
+			if (Plan != ShipSailPlan)
+			{
+				DemoGripe.Reset(Boat.GetConfig(), Controls);
+				Sailing::ApplyShipSailPlan(Boat.GetConfig(), Plan, Controls, FMath::Abs(DemoBaseTwa) > 155.0);
+				ShipSailPlan = Plan;
+				UE_LOG(LogSailing, Log, TEXT("Demo: %.0f kn of wind, the ship carries %s"), GetWind().GetParams().SpeedKnots,
+					UTF8_TO_TCHAR(Sailing::ShipSailPlan(Plan).Name));
+			}
+		}
 		// docs/demo-shoal-guard/ (sailing-feedback #31): left alone the demo beats until it meets the shore upwind and sits
 		// there aground; its lookout reads the chart ahead and bears away while the water upwind is shallow.
 		const ASailingGameMode* GuardGM = bDemoGuard ? GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr;
@@ -1539,6 +1566,20 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		static SailingArgs::FCachedFlag NoRunGuardArg(TEXT("SailingNoRunGuard"));
 		DemoPilot.Wind = NoRunGuardArg.Get() ? nullptr : &GetWind();
 		{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnDemoHelm); Controls.Tiller = DemoPilot.Update(Boat); }
+		// docs/frigate-gripe/ (sailing-feedback #39): a square-rigger gripes in the gusts under a press of sail (the PC's frigate
+		// at -SailingHoldTWA=70 went astern, -0.2 kn in 22 kn and -1.1 in 30); with the helm hard up and still coming into the
+		// wind, the crew brail the spanker and clew up the mizzen until she steers again.
+		if (Boat.GetConfig().HasSquareRig())
+		{
+			DemoGripe.Update(Boat, DemoPilot.TargetTWADeg, DemoPilot.MaxTiller, DeltaSeconds, Controls);
+			if (DemoGripe.Eases() != DemoGripeLogged)
+			{
+				DemoGripeLogged = DemoGripe.Eases();
+				const Vec3 O = Boat.OriginPosition();
+				UE_LOG(LogSailing, Log, TEXT("Demo: griping at %.0f N %.0f E (t %.0f s, TWA %.0f, %.1f kn): spanker brailed, mizzen clewed up (%d)"), O.X, O.Y,
+					Boat.GetState().Time, Boat.GetTelemetry().TrueWindAngle * kRadToDeg, Boat.GetTelemetry().ForwardSpeed / kKnot, DemoGripeLogged);
+			}
+		}
 		if (CrudeTackAt >= 0.0 && T >= CrudeTackAt)
 		{
 			// A beginner's tack: the tiller hard over toward the boom (bow toward the wind), then let go.

@@ -27,6 +27,22 @@ namespace Sailing
 	 *  the wind (bRunning) the spanker is brailed up: it only blankets the main and makes her gripe. */
 	SAILINGPHYSICS_API void ApplyShipSailPlan(const FBoatConfig& C, int Plan, FBoatControls& Controls, bool bRunning);
 
+	/**
+	 * docs/frigate-gripe/: the plan the game's demo helmsman carries in a mean wind (kn) at a wind angle (deg). All plain
+	 * sail (her crew ease the after sails when she gripes: FShipGripeEase) up to a whole gale; from GaleKnots, double-reefed
+	 * topsails with the wind forward of 100 degrees and the light sails in abaft it (offline in the game's gusts at 34 to
+	 * 40 kn, all plain sail made sternway close-hauled and broad reaching, these held 10 to 15 kn). PlanNow is the plan she
+	 * has (-1 none yet): within HysteresisKnots of the gale line she keeps it.
+	 */
+	SAILINGPHYSICS_API int DemoShipSailPlan(double WindKnots, double TwaDeg, int PlanNow);
+
+	/**
+	 * docs/frigate-gripe/: the yards braced round for the course she starts on (TwaDeg, signed: + wind from starboard), on
+	 * the controls and the state alike (as SailShipPlan braces them before a polar run). Started with them square on a
+	 * close reach her sails were aback at once, and in a fresh breeze she lost her way before the trimmer had them round.
+	 */
+	SAILINGPHYSICS_API void BraceYardsForCourse(const FBoatConfig& C, double TwaDeg, FBoatControls& Controls, FBoatState& State);
+
 	/** The heel her officers sailed her to (deg): past it the light sails came in. */
 	inline double ShipHeelCapDeg(const FBoatConfig& C) { return C.TrimHeelLimitDeg + 2.0; }
 

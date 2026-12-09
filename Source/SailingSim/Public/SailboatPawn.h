@@ -33,6 +33,7 @@
 #include "Feedback.h"
 #include "ShipWalk.h"
 #include "ShipOrders.h"
+#include "ShipSailPlans.h"
 #include "ShipRig.h"
 #include "ShipFrames.h"
 #include "ShipHandling.h"
@@ -1169,6 +1170,11 @@ private:
 	Sailing::FDemoIrons DemoIrons;
 	int32 DemoIronsRecoveries = 0;
 	bool bDemoIronsLogged = false;
+	/** docs/frigate-gripe/ (sailing-feedback #39): a square-rigger's demo crew brail the spanker and clew up the mizzen while
+	 *  she gripes (under all plain sail in a gusty breeze she came up until aback and made sternway); counted in the log. */
+	Sailing::FShipGripeEase DemoGripe;
+	int32 DemoGripeLogged = 0;
+	bool bDemoSailPlanSet = false;   // the demo has chosen a square-rigger's sail plan for the wind (Sailing::DemoShipSailPlan)
 	// Easy mode's gate runs: -SailingCrudeTackAt=<s> in a demo puts the tiller hard over for 4 s at that sim time, then
 	// lets it go (a beginner's tack, as SailingSim.Physics.EasyMode sails it); the run's max heel goes to bench.json.
 	double CrudeTackAt = -1.0;

@@ -1,4 +1,5 @@
 #include "ShipSailPlans.h"
+#include "SquareRig.h"
 #include "AutoTrim.h"
 #include "FixedStepper.h"
 #include "Waves.h"
@@ -24,6 +25,28 @@ namespace Sailing
 	int NumShipSailPlans() { return kNumShipSailPlans; }
 
 	const FShipSailPlan& ShipSailPlan(int Plan) { return kShipSailPlans[std::clamp(Plan, 0, kNumShipSailPlans - 1)]; }
+
+	int DemoShipSailPlan(double WindKnots, double TwaDeg, int PlanNow)
+	{
+		constexpr double GaleKnots = 32.0;
+		constexpr double HysteresisKnots = 2.0;
+		const int Gale = std::fabs(TwaDeg) < 100.0 ? 4 : 2;
+		if (PlanNow > 0 && WindKnots > GaleKnots - HysteresisKnots) return Gale;
+		if (PlanNow == 0 && WindKnots < GaleKnots + HysteresisKnots) return 0;
+		return WindKnots >= GaleKnots ? Gale : 0;
+	}
+
+	void BraceYardsForCourse(const FBoatConfig& C, double TwaDeg, FBoatControls& Controls, FBoatState& State)
+	{
+		if (!C.HasSquareRig()) return;
+		// The apparent wind sits about 15 degrees forward of the true at her speed; square before the wind.
+		const double Awa = std::max(std::fabs(TwaDeg) - 15.0, 20.0) * (TwaDeg >= 0.0 ? 1.0 : -1.0);
+		for (int M = 0; M < kMaxMasts; ++M) Controls.Brace[M] = BraceForAlpha(C.Square, M, Awa * kDegToRad, 20.0);
+		for (int I = 0; I < int(C.Square.Sails.size()) && I < kMaxSquareSails; ++I)
+		{
+			State.YardAngle[I] = YardAngleFor(C.Square, I, Controls.Brace[C.Square.Sails[I].Mast]);
+		}
+	}
 
 	void ApplyShipSailPlan(const FBoatConfig& C, int Plan, FBoatControls& Controls, bool bRunning)
 	{
