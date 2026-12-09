@@ -1431,10 +1431,11 @@ void SSailHud::Refresh()
 			if (P->IsTiedUp()) TipQueue.DropLive();
 			else if (bKnockedDown)
 			{
+				// Only the weather's danger lines: the boat's own ("Heeling too much: hike out") make no sense on her side.
 				TArray<TPair<FString, int32>> Tips;
-				SailingCollectTips(*P, P->GetWorld(), Tips);
+				SailingCollectWeatherTips(GM->GetWeatherState(), Tips);
 				std::vector<SailCoach::FMessage> Live;
-				for (int32 I = 1; I < Tips.Num(); ++I)
+				for (int32 I = 0; I < Tips.Num(); ++I)
 				{
 					if (Tips[I].Value < 3) continue;
 					const FString& Tip = Tips[I].Key;

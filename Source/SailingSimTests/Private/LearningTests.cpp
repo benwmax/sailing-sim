@@ -455,6 +455,24 @@ bool FSailingTipsCapsizedTest::RunTest(const FString& Parameters)
 	Run(3.0, [&](double) { F.TwaDeg = 45.0; F.Tiller = 0.0; F.Knots = 3.5; });
 	TestTrue(TEXT("A real tack after: tack.complete"), Fired.Contains(TEXT("tack.complete")));
 
+	// The card's live lines while she is over are the weather's only: no "Heeling too much: hike out" on her side.
+	{
+		FWeatherState W;
+		W.Storm = EStormPhase::GustFront;
+		TArray<TPair<FString, int32>> Lines;
+		SailingCollectWeatherTips(W, Lines);
+		TestEqual(TEXT("One storm line"), Lines.Num(), 1);
+		for (const TPair<FString, int32>& L : Lines)
+		{
+			TestEqual(TEXT("... a danger"), L.Value, 3);
+			TestFalse(TEXT("... not the heel line"), L.Key.StartsWith(TEXT("Heeling")));
+		}
+		W.Storm = EStormPhase::None;
+		Lines.Reset();
+		SailingCollectWeatherTips(W, Lines);
+		TestEqual(TEXT("Calm: no line"), Lines.Num(), 0);
+	}
+
 	// The coach: a tip up as she goes over is taken down.
 	FLearningContent Content;
 	if (!TestTrue(TEXT("Content loads"), Content.Load(FLearningContent::Dir()))) return false;

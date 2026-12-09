@@ -93,6 +93,6 @@ across the bow as she rolled read as a tack. Now, while the boat is capsized or 
 (`FLearningEvents::IsKnockedDown`), and for 3 s after she comes up, the learning events fire only the dangers (storm,
 gust front, lightning, collision, five blasts, aground) and the tack, jibe and turn tracking starts over; the coach's
 current tip goes unless it is a danger; the tip card drops everything under danger, waiting or shown, except a lesson
-step's line (`SailCoach::FQueue::DropBelow(3)`), keeps only the level-3 live lines (squall, storm), and the last-tip and
+step's line (`SailCoach::FQueue::DropBelow(3)`), keeps only the weather's danger lines (squall, storm: `SailingCollectWeatherTips`, never the boat's own "Heeling too much"), and the last-tip and
 Why keys bring nothing back. The capsize toast says what to do; a keelboat laid over past 60 degrees without capsizing
 gets "Knocked down: let the sheets fly". Tests: `SailingSim.Drills.TipsCapsized`, `SailingSim.UI.CoachQueue.Capsized`.
