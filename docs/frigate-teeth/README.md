@@ -1,0 +1,149 @@
+# Frigate teeth: the water beside a long hull (Dec 9 2026)
+
+Bean, Dec 9: "the bow wave/waves along the side of the frigate are odd and too large in many cases, and too repetitive
+looking often too. they look like teeth running along it at many angles", and at her zoom "the water has lots of
+stutters, the ship wake stutters". Diagnosis and plan: the Claude Doc "Frigate wave teeth and water stutter: diagnosis
+and fix plan". Bean approved "Dec 18 fixes now, rest Jan 15": the five code-only fixes below, each behind its own
+switch. The structural work (a fine water patch that follows the boat, mesh snapping in the shader, chop and wake read
+at the mesh's detail level, blended foam, a per-pixel hull cut) is the Jan 15 update's.
+
+## Root
+
+The water round a boat is built for a camera about 15 m away. The water mesh follows the camera: 0.5 m squares within
+32 m of it, then 1, 2 and 4 m squares. The frigate is watched from 47 to 75 m, so her waterline lies on 1 and 2 m
+squares, and her 55 m hull overdrives systems tuned on 7 to 10 m boats. Three things stacked up along her side, all
+lined up with the mesh and not with the ship, which is why the pattern changed with her heading; and because the mesh's
+squares are fixed to the world and she sails through them at 4.6 m/s, the pattern crawled along her several times a
+second, which read as stutter.
+
+## The five fixes
+
+| | Fix | Switch (console, default 1) | Off for one run | What it is for |
+|---|---|---|---|---|
+| P1 | Wake push sized to the solver | `sailing.WakeFit` | `-SailingClassicWakePush` | the raised shelf of water beside her |
+| P2 | No pit under the hull in the drawn wake | (with P1) | `-SailingNoWakeFill` | the step in the wake at her skin |
+| P3 | Hull cut sized to the mesh | `sailing.HullClipFit` | `-SailingClassicHullClipEdge` | the notches beside her waterline |
+| P4 | Bow curl sheet for long hulls | `sailing.BowSheetFit` | `-SailingClassicBowSheet` | the stretched, repeated crest at her bow |
+| P5 | Smoother wash | `sailing.FoamWashFit` | `-SailingClassicFoamWash` | the stair-stepped, jumping foam edge astern |
+
+Boats under 20 m and with a shallow canoe (the J/22, both Catalinas, the Hobie 16, the Sunfish, the Moth) are untouched
+by all five: their wake's heights and foam are bit for bit the same with the switches on and off (tested).
+
+### P1 Wake push sized to the solver (`FWakeGrid::bFitPush`)
+
+`FWakeGrid` presses each hull into the surface as a pressure of 0.7 times its draft, counted up to 2.3 m, and holds its
+state within 0.6 m. That fits a hull up to the Catalina 30 (0.44 m of head). The frigate and Bluebonnet pressed 1.61 m:
+the state under them sat at -0.6 m and the water beside them at +0.6 m all round the ship (85% of the cells within 8 m
+of the frigate's side at 9 kn), a shelf with a 1.2 m step at her skin. The test log already said it: "9 kn: largest wave
+0.60 m".
+
+Fitted, a hull whose head would pass `FWakeGrid::kFitHead` (0.45 m) presses her own section, all of its depth, scaled
+so its deepest point presses 0.45 m (`FitScale`: 1 for the J/22, 0.11 for the frigate). Her waves keep their shape and
+lose the shelf. The stir, slick and foam logic still read the counted draft (`Depth`), so they are unchanged. The fitted
+surface no longer thrashes her lane white, so a fitted hull lays her lane astern as its own foam (`LaneFoam`: stamped
+under her, whiter, wider and up to four times as long-lived for the deepest hulls).
+
+The state's 0.6 m limit stays where it was. The plan said to move it onto the drawn copy; once the push fits nothing
+reaches it, and leaving it keeps the capsize water and every small boat exactly as they were.
+
+Four boats change: the frigate, Bluebonnet, the maxi and the Lagoon 42 (head 0.60 m). Ships and tugs in traffic do not
+use this grid.
+
+`-SailingWakeFitHead=<0.3..1.2>` sets the head for a run of stills (the state's limit rises with it, the drawn wake
+stays within 0.6 m): 0.45 gives the frigate a 9 cm bow crest at 9 kn, 0.7 gives 14 cm, 0.9 gives 19 cm.
+
+### P2 No pit under the hull in the drawn wake (`FWakeGrid::bFillFitted`, `DrawnHeight`)
+
+The wake texture carried the solver's state, so the water under a hull was drawn pressed down by her own pressure, and
+the mesh joined that pit to the water outside across her skin. For a fitted hull the drawn copy gives her own
+depression back (`Fill`), so the drawn wake is nearly level across her skin. The solver is untouched. The bow curl
+reads the same drawn copy (`AWaterSurface::DrawnWakeHeightAt`): it used to read -0.6 m beside the frigate's bow and
+stand 0.6 m too tall on it.
+
+### P3 Hull cut sized to the mesh (`FHullClipMap::Fitted`)
+
+`M_WaterV4` drops the sea under the player's hull at the mesh's vertices so it does not show inside her. On 1 and 2 m
+squares a vertex just inside her skin drops 1.7 m beside a neighbour that stays on the sea: a notch a square.
+
+Fitted, a texel of the clip map under her waterline that lies within one and a half squares of her waterline's outline
+reads its sheer as its bottom, so the sea keeps its level there: every vertex that still drops has all its neighbours
+inside her, and the slope between them is hidden in her hull. How coarse the mesh is over each part of her is worked
+out each frame from the rings (`FitBlocks`, per block of 8 by 8 texels); the texture is sent again only when a block
+changes, a few times a second under way.
+
+- Only for a hull of 20 m or more (`FitsMesh`: the frigate, Bluebonnet, the maxi). These are decked ships: the sea left
+  level inside her skin is under her decks.
+- Under the finest squares it applies only while the camera is off the ship (`IsAboard`). Aboard, the map is what it
+  was. `-SailingHullClipFitCoarseOnly` keeps the finest squares as built whatever the camera, to compare.
+- The side and end margins, the sheer and every texel whose bottom is above the waterline are untouched: the waterline
+  foam, the transom's churn and the dark band along her side read those.
+
+Two differences from the plan: the margin is 1.5 times the square (the plan said 1.5 times the square less 0.5 m), which
+is what it takes for no dropped vertex to have a neighbour outside her; and the finest squares are fitted too when the
+camera is off the ship, because a ship seen from 15 to 30 m still showed notches on a quarter of her waterline.
+
+What is left: heeled hard, the lee topsides that are above the waterline upright go under, and the cut there is as
+before (their texels carry the waterline foam). The maxi at 15 degrees is unchanged for that reason. The per-pixel hull
+cut (Jan 15) is the real fix.
+
+### P4 Bow curl sheet for long hulls (`BowSheet.h`)
+
+`ASailboatPawn::UpdateBowWave` lays the bow's curl over 35% of the bow's length: 1.2 m on the J/22, 9.4 m on the
+frigate, with the same 20 by 8 points and the same pattern numbers in `M_BowWave`. On a hull of 20 m or more:
+
+- the crest pattern runs in metres along her (UV's t counts 1.4 m lengths, the J/22's sheet; it was 0 to 1 over the
+  whole sheet, so the crest's streaks and gaps were seven times as long: a row of white blocks along her bow);
+- 32 by 10 points;
+- the wake's crest beside her is read one and two whole cells off her skin (her grid's cells are 0.75 to 1.5 m; 15 and
+  30 cm out is the cell under her).
+
+Not fixed here: across the sheet the pattern is still stretched with its width. The material uses the same coordinate
+for the sheet's shape, so that needs a material change.
+
+### P5 Smoother wash (`FFoamMemory::WashAt`, `WashStepSeconds`)
+
+The foam memory took the boats' wash from the wake grid's nearest cell (blocks of 0.75 to 1.5 m behind a long hull) and
+stepped at 10 Hz, so at 9 kn the wash's edge moved 0.46 m a step. It now reads between the cells, and while a hull of 20
+m or more makes over 1 m/s it steps at the wake grid's own 30 Hz. The step runs on a worker and still waits for the
+last to finish; its cost is to be measured on the PC with `-SailingFoamMemoryHz=<2..30>` (10 against 30).
+
+## Numbers (cloud, the game's own code built standalone)
+
+Frigate at 9 kn, heeled 6 degrees, 25 s, 256 cells:
+
+| | as before | fitted |
+|---|---|---|
+| Cells within 8 m of her side at the 0.6 m limit | 85% | 0% |
+| Bow crest beside her | 0.60 m (the limit) | 0.09 m |
+| Step in the drawn wake across her skin | 1.20 m | 0.17 m |
+| Foam in her lane astern | 0.56 | 0.42 |
+| Foam on the sea beside her | 0.00 | 0.00 |
+| Wave spread 3 to 20 m astern | 0.14 m | 0.05 m |
+
+Bluebonnet: step at her skin 0.91 to 0.08 m. Maxi: 0.62 to 0.18 m.
+
+Hull cut on the real ring layout, frigate upright, share of her waterline with a notch deeper than 25 cm:
+
+| Camera | as before | fitted |
+|---|---|---|
+| 47 m astern | 54 to 64% | 0% |
+| 75 m astern | 65 to 79% | 0% |
+| 50 m abeam | 55 to 72% | 0% |
+| 16 m abeam | 28 to 49% | 0% |
+
+Heeled 6 degrees: 0 to 1%. Heeled 15 degrees: 2 to 6% (the lee topsides, see P3).
+
+## Tests
+
+`SailingSim.Visual.FrigateTeeth.WakeFit`, `.HullClipFit`, `.BowSheet`, `.FoamWash`. `SailingSim.Visual.WakeGridAhead`
+now sails the frigate both ways (fitted, her wake astern is smaller: 2 cm of spread is asked, 5 cm with the push as
+before). `SailingSim.Visual.WakeGridShip` and `SailingSim.Visual.HullClip` are unchanged and pass.
+
+## To check on the machines before the switches stay on
+
+- PC: MSVC build, Visual and Smoke tests; frigate stills at 47 and 75 m at headings 0, 20 and 45 degrees with each
+  switch on and off; a gale and a hard heel still for P3; the J/22 and the Hobie 16 close up (no change expected); a 60 s
+  clip beside today's build; her wake astern at `-SailingWakeFitHead=0.45`, `0.7` and `0.9`; the foam memory's worker
+  time at 10 and 30 Hz.
+- Mac: the water gate on all views.
+- Anything not green on both by the queue's close on Dec 14 has its switch set to 0 and waits for Jan 15.

@@ -38,6 +38,7 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "ProceduralMeshComponent.h"
 #include "WaterSurface.h"
+#include "BowSheet.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/Engine.h"
@@ -2344,7 +2345,12 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	// the lip. Its lip (BowLip) is where UpdateSpray peels the bow's sheets. Off (AWaterSurface::BowWave2On: sailing.BowWave2
 	// 0 or -SailingClassicBowWave): the sheet as before, 10 by 6 on the bare waves.
 	const bool bClassic = !AWaterSurface::BowWave2On();
-	const int32 NS = bClassic ? 10 : 20, NU = bClassic ? 6 : 8;
+	// docs/frigate-teeth/ (BowSheet.h): a hull of 20 m or more gets more points, a crest pattern that keeps its size, and
+	// the wake's crest read a whole cell off her skin; a shorter hull's sheet is untouched.
+	const std::vector<FHullShape>& SheetHulls = Boat.GetConfig().Hulls;
+	const SailingBowSheet::FLayout Sheet = SailingBowSheet::LayoutFor(bClassic, AWaterSurface::BowSheetFitOn(),
+		SheetHulls.empty() ? 0.0 : SheetHulls[0].BowX - SheetHulls[0].SternX);
+	const int32 NS = Sheet.Stations, NU = Sheet.Across;
 	static SailingArgs::FCachedFlag NoBowWaveArg(TEXT("SailingNoBowWave"));
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 	const FBoatTelemetry& T = Boat.GetTelemetry();
@@ -2431,6 +2437,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	V.Reserve(2 * CurlHulls.Num() * NS * NU); UV.Reserve(2 * CurlHulls.Num() * NS * NU); Col.Reserve(2 * CurlHulls.Num() * NS * NU);
 	const AWaterSurface* Drawn = bClassic ? nullptr : Water.Get();
 	auto WakeAt = [Drawn](double X, double Y) { return Drawn ? double(Drawn->DrawnWakeHeightAt(X, Y)) : 0.0; };
+	// How far off her skin the grid's crest is read (m): 15 and 30 cm, or one and two cells of a long hull's coarser grid.
+	double GridNear = 0.15, GridFar = 0.3;
+	SailingBowSheet::GridReads(Sheet, Drawn ? double(Drawn->DrawnWakeCellM()) : 0.0, GridNear, GridFar);
 	BowLip.Reset();
 	BowLipSide.Reset();
 	for (const int32 HI : CurlHulls)
@@ -2492,7 +2501,7 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 				Out = Out.GetSafeNormal();
 				// Bow wave 2: the grid's crest beside her here, read 15 and 30 cm out (the cells under her are pressed down), and
 				// what the sheet adds over the drawn water to reach the higher crest. Classic: the formula over the bare waves.
-				const float Grid = Drawn ? float(FMath::Max(WakeAt(Root.X + Out.X * 0.15, Root.Y + Out.Y * 0.15), WakeAt(Root.X + Out.X * 0.3, Root.Y + Out.Y * 0.3))) : 0.f;
+				const float Grid = Drawn ? float(FMath::Max(WakeAt(Root.X + Out.X * GridNear, Root.Y + Out.Y * GridNear), WakeAt(Root.X + Out.X * GridFar, Root.Y + Out.Y * GridFar))) : 0.f;
 				const float Crest = bClassic ? H : FMath::Max(H, Grid * Fade);
 				const float Extra = bClassic ? H : FMath::Max(Crest - Grid, 0.f);
 				const double Width = 0.12 * Scale + 0.36 * Aft;                    // out to the Kelvin wedge
@@ -2509,7 +2518,7 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 					FVector P = SailingFrame::ToWorld(GetWorld(), WX, WY, 0.0);
 					P.Z = WaterSurfaceZ + Top * CmPerMeter;
 					V.Add(P);
-					UV.Add(FVector2D(U, Tt));
+					UV.Add(FVector2D(U, SailingBowSheet::PatternT(Sheet, Aft, Tt)));
 					// Fades: in from the stem, out aft, into the sea at the outer edge (the material) and softly at the root.
 					const float Ends = FMath::SmoothStep(0.f, 0.18f, Tt) * (1.f - Tt * Tt);
 					// Bow wave 2: the crest is where the sheet stands highest at her side, the formula's or the grid's (classic: the

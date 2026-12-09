@@ -1,0 +1,407 @@
+#include "Misc/AutomationTest.h"
+#include "BoatModel.h"
+#include "BowSheet.h"
+#include "FoamMemory.h"
+#include "HullClip.h"
+#include "WakeGrid.h"
+#include "WaterSurface.h"
+
+#include <cmath>
+#include <vector>
+
+using namespace Sailing;
+
+/**
+ * docs/frigate-teeth/ (Bean, Dec 9 2026: "the waves along the side of the frigate ... look like teeth running along it at
+ * many angles", and the water and her wake stutter at her zoom). Five fixes, each behind its own switch; these tests hold
+ * each one to what it is for, and hold the boats it must not touch to what they were.
+ */
+namespace
+{
+	constexpr EAutomationTestFlags TeethFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+
+	/** A boat sailed straight through the wake grid, and what the water beside her did. */
+	struct FWakeRun
+	{
+		float Largest = 0.f;      // the largest height in the solver's state (m)
+		float LargestDrawn = 0.f; // ... and in the wake as drawn
+		float AtLimit = 0.f;      // the share of cells 0.5 to 8 m off her deck edge, along her length, within 1 cm of the 0.6 m limit
+		float BowCrest = 0.f;     // the highest water 0.3 to 3 m off her side over her forward 8 m (m)
+		float SkinStep = 0.f;     // the largest step in the drawn height across her deck edge, two cells apart (m)
+		float Lane = 0.f;         // the mean foam within her beam, 5 to 40 m astern
+		float Beside = 0.f;       // the mean foam 4 to 14 m off her deck edge (the worse side)
+		TArray<float> Heights, Foam;
+	};
+
+	FWakeRun SailWake(EBoatType Type, bool bFit, int32 N, float BaseCell, float Speed, float HeelDeg, float Seconds)
+	{
+		const FBoatConfig Config = FBoatConfig::Make(Type);
+		const FBoatModel Model(Config);
+		const FHullShape& S = Config.Hulls[0];
+		FWakeGrid Grid;
+		Grid.Init(N, FWakeGrid::CellFor(N, BaseCell, float(S.BowX - S.SternX)));
+		Grid.bFitPush = bFit;
+		Grid.bFillFitted = bFit;
+		TArray<FWakeGrid::FHull> Hulls;
+		for (const FHullShape& Shape : Config.Hulls)
+		{
+			FWakeGrid::FHull Hull;
+			Hull.Shape = &Shape;
+			Hull.CanoeDepth = float(Model.HullDepth());
+			Hull.Speed = Speed;
+			Hull.Heel = FMath::DegreesToRadians(HeelDeg);
+			Hull.Position = FVector2D(0.0, 0.0);
+			Hulls.Add(Hull);
+		}
+		const float Dt = FWakeGrid::kStepSeconds;
+		const int32 StepCount = FMath::RoundToInt(Seconds / Dt);
+		for (int32 I = 0; I < StepCount; ++I)
+		{
+			for (FWakeGrid::FHull& Hull : Hulls) Hull.Position.X += Speed * Dt;
+			Grid.Follow(Hulls[0].Position);
+			Grid.Step(Dt, Hulls);
+		}
+		FWakeRun Out;
+		const TArray<float>& H = Grid.Heights();
+		const TArray<float>& Foam = Grid.Foam();
+		double BesideSum[2] = { 0.0, 0.0 }, BesideN[2] = { 0.0, 0.0 }, LaneSum = 0.0, LaneN = 0.0, Near = 0.0, NearAtLimit = 0.0;
+		for (int32 R = 0; R < N; ++R)
+		{
+			for (int32 C = 0; C < N; ++C)
+			{
+				const FVector2D P = Grid.Origin() + FVector2D((R + 0.5) * Grid.CellSize(), (C + 0.5) * Grid.CellSize()) - Hulls[0].Position;
+				const float Height = H[R * N + C], Drawn = Grid.DrawnHeight(R * N + C);
+				Out.Largest = FMath::Max(Out.Largest, FMath::Abs(Height));
+				Out.LargestDrawn = FMath::Max(Out.LargestDrawn, FMath::Abs(Drawn));
+				const float F = Foam[R * N + C];
+				if (P.X > S.SternX && P.X < S.BowX)
+				{
+					const double Off = FMath::Abs(P.Y - S.CenterY) - S.DeckHalfBeam(P.X);
+					if (Off > 4.0 && Off < 14.0) { const int32 Side = P.Y > 0.0 ? 1 : 0; BesideSum[Side] += F; BesideN[Side] += 1.0; }
+					if (Off > 0.5 && Off < 8.0) { Near += 1.0; if (FMath::Abs(Height) > 0.59f) NearAtLimit += 1.0; }
+					if (Off > 0.3 && Off < 3.0 && P.X > S.BowX - 8.0) Out.BowCrest = FMath::Max(Out.BowCrest, Height);
+					if (Off > -1.5 * Grid.CellSize() && Off < 0.0 && C + 2 < N && C >= 2 && P.X > S.SternX + 5.0 && P.X < S.BowX - 5.0)
+					{
+						const int32 Outboard = P.Y > 0.0 ? C + 2 : C - 2;
+						Out.SkinStep = FMath::Max(Out.SkinStep, FMath::Abs(Drawn - Grid.DrawnHeight(R * N + Outboard)));
+					}
+				}
+				else if (P.X < S.SternX - 5.0 && P.X > S.SternX - 40.0 && FMath::Abs(P.Y) < S.MaxHalfBeam) { LaneSum += F; LaneN += 1.0; }
+			}
+		}
+		Out.Beside = float(FMath::Max(BesideN[0] > 0.0 ? BesideSum[0] / BesideN[0] : 0.0, BesideN[1] > 0.0 ? BesideSum[1] / BesideN[1] : 0.0));
+		Out.Lane = float(LaneN > 0.0 ? LaneSum / LaneN : 0.0);
+		Out.AtLimit = float(Near > 0.0 ? NearAtLimit / Near : 0.0);
+		Out.Heights = H;
+		Out.Foam = Foam;
+		return Out;
+	}
+
+	bool SameFloats(const TArray<float>& A, const TArray<float>& B)
+	{
+		if (A.Num() != B.Num()) return false;
+		for (int32 I = 0; I < A.Num(); ++I)
+		{
+			if (A[I] != B[I]) return false;
+		}
+		return true;
+	}
+}
+
+/**
+ * P1 and P2 (FWakeGrid::bFitPush, bFillFitted). The frigate's 2.3 m of counted draft pressed a 1.6 m head on a solver whose
+ * state is held within 0.6 m: 85% of the cells beside her sat at the limit, a raised shelf with a 1.2 m step at her skin.
+ * Fitted, her push is scaled to the head the surface can hold: nothing beside her is at the limit, her bow wave is a wave,
+ * the drawn wake is level across her skin and her lane astern is still white. The boats the fit does not reach (the J/22,
+ * the Hobie 16's two hulls) come out bit for bit as they were.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrigateTeethWakeFitTest, "SailingSim.Visual.FrigateTeeth.WakeFit", TeethFlags)
+bool FFrigateTeethWakeFitTest::RunTest(const FString&)
+{
+	const float J22Depth = float(FBoatModel(FBoatConfig::Make(EBoatType::J22)).HullDepth());
+	const float FrigateDepth = float(FBoatModel(FBoatConfig::Make(EBoatType::Commonwealth)).HullDepth());
+	AddInfo(FString::Printf(TEXT("Fit scale: J/22 %.3f (canoe %.2f m), frigate %.3f (canoe %.2f m)"), FWakeGrid::FitScale(J22Depth), J22Depth,
+		FWakeGrid::FitScale(FrigateDepth), FrigateDepth));
+	TestTrue(TEXT("The J/22's push is not scaled"), FWakeGrid::FitScale(J22Depth) == 1.f);
+	TestTrue(TEXT("The frigate's push is scaled well down"), FWakeGrid::FitScale(FrigateDepth) < 0.25f);
+	TestTrue(TEXT("The J/22 counts as a shallow hull, the frigate as a deep one"), FWakeGrid::FitDepth(J22Depth) == 0.f && FWakeGrid::FitDepth(FrigateDepth) == 1.f);
+
+	// The frigate at 9 kn, heeled 6 degrees, 25 s: as SailingSim.Visual.WakeGridShip sails her.
+	const FWakeRun Classic = SailWake(EBoatType::Commonwealth, false, 256, 0.5f, 4.6f, -6.f, 25.f);
+	const FWakeRun Fit = SailWake(EBoatType::Commonwealth, true, 256, 0.5f, 4.6f, -6.f, 25.f);
+	AddInfo(FString::Printf(TEXT("Frigate, as before: largest %.2f m, at the limit beside her %.0f%%, bow crest %.2f m, step at her skin %.2f m, lane foam %.2f"),
+		Classic.Largest, 100.f * Classic.AtLimit, Classic.BowCrest, Classic.SkinStep, Classic.Lane));
+	AddInfo(FString::Printf(TEXT("Frigate, fitted: largest %.2f m (drawn %.2f), at the limit beside her %.1f%%, bow crest %.2f m, step at her skin %.2f m, lane foam %.2f, foam beside %.2f"),
+		Fit.Largest, Fit.LargestDrawn, 100.f * Fit.AtLimit, Fit.BowCrest, Fit.SkinStep, Fit.Lane, Fit.Beside));
+	TestTrue(TEXT("As before, most of the water beside her sat at the limit (the shelf this fixes)"), Classic.AtLimit > 0.5f);
+	TestTrue(TEXT("As before, the drawn wake stepped a metre at her skin"), Classic.SkinStep > 0.9f);
+	TestTrue(TEXT("Fitted, almost none of the water beside her is at the limit"), Fit.AtLimit < 0.02f);
+	TestTrue(TEXT("Fitted, her bow wave is a wave: a few centimetres to a third of a metre"), Fit.BowCrest > 0.03f && Fit.BowCrest < 0.35f);
+	TestTrue(TEXT("Fitted, the drawn wake is nearly level across her skin"), Fit.SkinStep < 0.3f);
+	TestTrue(TEXT("Fitted, the drawn wake stays under the limit"), Fit.LargestDrawn <= 0.6f + 1e-4f);
+	TestTrue(TEXT("Fitted, her lane astern is still white"), Fit.Lane > 0.25f);
+	TestTrue(TEXT("Fitted, the sea beside her is not a white sheet"), Fit.Beside < 0.15f);
+
+	// The boats the fit does not reach: the same heights and foam, bit for bit, with the switch on and off.
+	const EBoatType Small[] = { EBoatType::J22, EBoatType::Hobie16 };
+	for (const EBoatType Type : Small)
+	{
+		const FWakeRun Off = SailWake(Type, false, 128, 0.2f, 3.f, -20.f, 8.f), On = SailWake(Type, true, 128, 0.2f, 3.f, -20.f, 8.f);
+		TestTrue(FString::Printf(TEXT("%hs: the wake's heights are the same with the fit on and off"), BoatTypeName(Type)), SameFloats(Off.Heights, On.Heights));
+		TestTrue(FString::Printf(TEXT("%hs: the wake's foam is the same with the fit on and off"), BoatTypeName(Type)), SameFloats(Off.Foam, On.Foam));
+		TestTrue(FString::Printf(TEXT("%hs: nothing is filled under her"), BoatTypeName(Type)), Off.LargestDrawn == On.LargestDrawn && On.LargestDrawn == On.Largest);
+	}
+	return true;
+}
+
+namespace
+{
+	/** The water mesh's rings about a camera (m, from the boat's origin), as AWaterSurface::Tick places them. */
+	std::vector<FHullClipMap::FMeshRing> RingsAbout(double CamX, double CamY, double OriginX, double OriginY, std::vector<FVector2D>* OutCenters = nullptr)
+	{
+		std::vector<FHullClipMap::FMeshRing> Rings;
+		for (int32 Level = 0; Level < 6; ++Level)
+		{
+			const double Snap = double(AWaterSurface::RingSnapM(Level));
+			const FVector2D Center(FMath::GridSnap(CamX, Snap), FMath::GridSnap(CamY, Snap));
+			FHullClipMap::FMeshRing Ring;
+			Ring.CenterX = Center.X - OriginX;
+			Ring.CenterY = Center.Y - OriginY;
+			Ring.Spacing = double(AWaterSurface::RingSpacingM(Level));
+			Ring.HoleHalf = AWaterSurface::RingHoleQuads(Level) * Ring.Spacing;
+			Rings.push_back(Ring);
+			if (OutCenters) OutCenters->push_back(Center);
+		}
+		return Rings;
+	}
+
+	/** The share of mesh vertices that drop under her and have a neighbour (one square away, diagonals too) outside her
+	 *  waterline: each is a notch in the sea beside her. Counted over every ring's own vertices where that ring draws. */
+	struct FNotches
+	{
+		int32 Dropped = 0, Showing = 0;
+		double Deepest = 0.0;
+	};
+
+	FNotches CountNotches(const FHullClipMap& Built, const FHullClipMap& Used, const FHullShape& Hull, double Depth, double HeadingDeg, double CamX, double CamY)
+	{
+		const double Psi = FMath::DegreesToRadians(HeadingDeg);
+		const double Cs = FMath::Cos(Psi), Sn = FMath::Sin(Psi);
+		const double OriginX = 0.37, OriginY = 0.71;   // her origin off the lattice
+		std::vector<FVector2D> Centers;
+		RingsAbout(CamX, CamY, OriginX, OriginY, &Centers);
+		auto Body = [&](double Wx, double Wy) { const double Qx = Wx - OriginX, Qy = Wy - OriginY; return FVector2D(Qx * Cs + Qy * Sn, -Qx * Sn + Qy * Cs); };
+		auto DropAt = [&](double Wx, double Wy) { const FVector2D B = Body(Wx, Wy); return Used.Drop(B.X, B.Y, 0.0, 1.0); };
+		auto Outside = [&](double Wx, double Wy)
+		{
+			const FVector2D B = Body(Wx, Wy);
+			if (B.X <= Hull.SternX || B.X >= Hull.BowX || FMath::Abs(B.Y - Hull.CenterY) >= Hull.DeckHalfBeam(B.X)) return true;
+			return Hull.BottomZ(B.X, B.Y - Hull.CenterY, Depth) >= 0.0;
+		};
+		FNotches Out;
+		const double Reach = 0.5 * FMath::Sqrt(Built.SizeX * Built.SizeX + Built.SizeY * Built.SizeY) + 4.0;
+		for (int32 Level = 0; Level < int32(Centers.size()); ++Level)
+		{
+			const double Sp = double(AWaterSurface::RingSpacingM(Level));
+			const double Half = 0.5 * AWaterSurface::RingQuads() * Sp, Hole = AWaterSurface::RingHoleQuads(Level) * Sp;
+			const int32 Count = FMath::CeilToInt(Reach / Sp);
+			const FVector2D Mid(FMath::GridSnap(OriginX, Sp), FMath::GridSnap(OriginY, Sp));
+			for (int32 A = -Count; A <= Count; ++A)
+			{
+				for (int32 B = -Count; B <= Count; ++B)
+				{
+					// (The ring's lattice passes through its centre, which is a whole number of squares from Mid.)
+					const double Wx = Mid.X + A * Sp, Wy = Mid.Y + B * Sp;
+					const double Dn = FMath::Max(FMath::Abs(Wx - Centers[Level].X), FMath::Abs(Wy - Centers[Level].Y));
+					if (Dn > Half || Dn < Hole) continue;
+					const double Drop = DropAt(Wx, Wy);
+					if (Drop < 0.05) continue;
+					++Out.Dropped;
+					bool bShows = false;
+					for (int32 Da = -1; Da <= 1; ++Da)
+					{
+						for (int32 Db = -1; Db <= 1; ++Db) bShows = bShows || Outside(Wx + Da * Sp, Wy + Db * Sp);
+					}
+					if (bShows)
+					{
+						++Out.Showing;
+						Out.Deepest = FMath::Max(Out.Deepest, Drop);
+					}
+				}
+			}
+		}
+		return Out;
+	}
+}
+
+/**
+ * P3 (FHullClipMap::Fitted). The clip drops the sea under her bottom at the mesh's vertices; on the 1 and 2 m squares a
+ * ship is watched on, a vertex just inside her skin drops 1.7 m beside a neighbour that stays on the sea: a notch a
+ * square. Fitted, no vertex that drops has a neighbour outside her waterline, from any of the cameras she is watched
+ * from; a boat under 20 m is not fitted at all; aboard, the finest squares keep the map as built; and the margins the
+ * waterline foam reads are untouched.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrigateTeethHullClipFitTest, "SailingSim.Visual.FrigateTeeth.HullClipFit", TeethFlags)
+bool FFrigateTeethHullClipFitTest::RunTest(const FString&)
+{
+	TestTrue(TEXT("The frigate is fitted"), FHullClipMap::FitsMesh(FBoatConfig::Make(EBoatType::Commonwealth).Hulls));
+	TestTrue(TEXT("Bluebonnet is fitted"), FHullClipMap::FitsMesh(FBoatConfig::Make(EBoatType::Bluebonnet).Hulls));
+	TestFalse(TEXT("The J/22 is not fitted"), FHullClipMap::FitsMesh(FBoatConfig::Make(EBoatType::J22).Hulls));
+	TestFalse(TEXT("The Lagoon 42 is not fitted"), FHullClipMap::FitsMesh(FBoatConfig::Make(EBoatType::Lagoon42).Hulls));
+	TestFalse(TEXT("The Catalina 30 is not fitted"), FHullClipMap::FitsMesh(FBoatConfig::Make(EBoatType::Catalina30).Hulls));
+	TestTrue(TEXT("No margin under the finest squares aboard"), FHullClipMap::FitMargin(0.5, 0.5, true) == 0.0);
+	TestTrue(TEXT("One and a half squares under the coarser ones"), FHullClipMap::FitMargin(2.0, 0.5, true) == 3.0 && FHullClipMap::FitMargin(0.5, 0.5, false) == 0.75);
+
+	const FBoatConfig Config = FBoatConfig::Make(EBoatType::Commonwealth);
+	const FBoatModel Model(Config);
+	const FHullShape& Hull = Config.Hulls[0];
+	const double Depth = Model.HullDepth();
+	FHullClipMap Built;
+	Built.Build(Config.Hulls, Depth);
+
+	// No margins: the map as built, float for float.
+	const std::vector<float> None(size_t(FHullClipMap::BlockCols) * FHullClipMap::BlockRows, 0.f);
+	TestTrue(TEXT("With no margins the fitted map is the map as built"), Built.Fitted(None).Pixels() == Built.Pixels());
+
+	// Aboard (a camera at her wheel): the finest squares all along her keep the map as built.
+	{
+		const FVector2D Wheel(Hull.SternX + 6.0, 0.0);
+		TestTrue(TEXT("A camera over her quarterdeck is aboard"), Built.IsAboard(Wheel.X, Wheel.Y, 6.0));
+		TestFalse(TEXT("A camera 47 m astern is not"), Built.IsAboard(Hull.SternX - 47.0, 0.0, 12.0));
+		TestFalse(TEXT("A camera at her masthead is not"), Built.IsAboard(0.0, 0.0, 45.0));
+		std::vector<float> Margins;
+		Built.FitBlocks(RingsAbout(Wheel.X, Wheel.Y, 0.0, 0.0), 1.0, 0.0, 0.0, 1.0, true, Margins);
+		bool bAnyAft = false;
+		for (int32 R = 0; R < FHullClipMap::BlockRows; ++R)
+		{
+			for (int32 C = 0; C < FHullClipMap::BlockCols / 4; ++C) bAnyAft = bAnyAft || Margins[size_t(R) * FHullClipMap::BlockCols + C] > 0.f;
+		}
+		TestFalse(TEXT("Aboard, her after quarter (on the finest squares) keeps the map as built"), bAnyAft);
+	}
+
+	// Watched from off the ship: the chase camera at 47 and 75 m, abeam at 50 m, close aboard at 16 m; at three headings.
+	const double Cams[][2] = { { -47.0, 0.0 }, { -75.0, 0.0 }, { -40.0, 30.0 }, { 0.0, 50.0 }, { -10.0, -16.0 } };
+	int32 ShowingBefore = 0, ShowingAfter = 0, DroppedAfter = 0;
+	double DeepestBefore = 0.0;
+	for (const double HeadingDeg : { 0.0, 20.0, 45.0 })
+	{
+		const double Psi = FMath::DegreesToRadians(HeadingDeg);
+		const double Cs = FMath::Cos(Psi), Sn = FMath::Sin(Psi);
+		for (const double* Cam : Cams)
+		{
+			// The camera's place in the world (her frame turned to her heading, from her origin at 0.37, 0.71).
+			const double CamX = 0.37 + Cam[0] * Cs - Cam[1] * Sn, CamY = 0.71 + Cam[0] * Sn + Cam[1] * Cs;
+			std::vector<float> Margins;
+			Built.FitBlocks(RingsAbout(CamX, CamY, 0.37, 0.71), Cs, Sn, -Sn, Cs, Built.IsAboard(Cam[0], Cam[1], 8.0), Margins);
+			const FHullClipMap Fitted = Built.Fitted(Margins);
+			const FNotches Before = CountNotches(Built, Built, Hull, Depth, HeadingDeg, CamX, CamY);
+			const FNotches After = CountNotches(Built, Fitted, Hull, Depth, HeadingDeg, CamX, CamY);
+			ShowingBefore += Before.Showing;
+			ShowingAfter += After.Showing;
+			DroppedAfter += After.Dropped;
+			DeepestBefore = FMath::Max(DeepestBefore, Before.Deepest);
+			if (After.Showing > 0)
+			{
+				AddError(FString::Printf(TEXT("Heading %.0f, camera %.0f, %.0f: %d of %d dropped vertices still have a neighbour outside her waterline (deepest %.2f m)"),
+					HeadingDeg, Cam[0], Cam[1], After.Showing, After.Dropped, After.Deepest));
+			}
+			// The margins and the sheer are untouched.
+			bool bSame = true;
+			for (size_t I = 0; I < Built.Texels.size() && bSame; ++I)
+			{
+				bSame = Built.Texels[I].Side == Fitted.Texels[I].Side && Built.Texels[I].End == Fitted.Texels[I].End && Built.Texels[I].Sheer == Fitted.Texels[I].Sheer
+					&& (Built.Texels[I].Bottom < 0.f || Built.Texels[I].Bottom == Fitted.Texels[I].Bottom);
+			}
+			TestTrue(TEXT("The fit leaves the margins, the sheer and every bottom above the waterline alone"), bSame);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("Frigate, 15 views: vertices that drop beside a neighbour outside her waterline %d as built (deepest %.2f m), %d fitted; %d still drop inside her"),
+		ShowingBefore, DeepestBefore, ShowingAfter, DroppedAfter));
+	TestTrue(TEXT("As built, the mesh cut notches beside her (what this fixes)"), ShowingBefore > 100 && DeepestBefore > 1.0);
+	TestEqual(TEXT("Fitted, no dropped vertex has a neighbour outside her waterline"), ShowingAfter, 0);
+	TestTrue(TEXT("Fitted, the sea still drops under her bottom along her middle"), DroppedAfter > 100);
+	return true;
+}
+
+/** P4 (BowSheet.h): a long hull's bow sheet has more points, a pattern in metres and whole-cell wake reads; a short hull's is untouched. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrigateTeethBowSheetTest, "SailingSim.Visual.FrigateTeeth.BowSheet", TeethFlags)
+bool FFrigateTeethBowSheetTest::RunTest(const FString&)
+{
+	const FHullShape J22 = FBoatConfig::Make(EBoatType::J22).Hulls[0], Frigate = FBoatConfig::Make(EBoatType::Commonwealth).Hulls[0];
+	const SailingBowSheet::FLayout Short = SailingBowSheet::LayoutFor(false, true, J22.BowX - J22.SternX);
+	const SailingBowSheet::FLayout Long = SailingBowSheet::LayoutFor(false, true, Frigate.BowX - Frigate.SternX);
+	const SailingBowSheet::FLayout LongOff = SailingBowSheet::LayoutFor(false, false, Frigate.BowX - Frigate.SternX);
+	const SailingBowSheet::FLayout Classic = SailingBowSheet::LayoutFor(true, true, Frigate.BowX - Frigate.SternX);
+	TestTrue(TEXT("The J/22's sheet is 20 by 8, as before"), Short.Stations == 20 && Short.Across == 8 && !Short.bLong);
+	TestTrue(TEXT("The frigate's sheet is 32 by 10"), Long.Stations == 32 && Long.Across == 10 && Long.bLong);
+	TestTrue(TEXT("Switched off, the frigate's sheet is 20 by 8"), LongOff.Stations == 20 && LongOff.Across == 8 && !LongOff.bLong);
+	TestTrue(TEXT("Bow wave 2 off, the sheet is the classic 10 by 6 on any hull"), Classic.Stations == 10 && Classic.Across == 6 && !Classic.bLong);
+	// The pattern's coordinate along her: the frigate's sheet is 35% of her bow's length.
+	const double SheetM = 0.35 * Frigate.BowX;
+	TestEqual(TEXT("A short hull's pattern runs 0 to 1 over its sheet"), SailingBowSheet::PatternT(Short, 0.6, 0.5f), 0.5f);
+	TestEqual(TEXT("A long hull's pattern counts 1.4 m lengths"), SailingBowSheet::PatternT(Long, 2.8, 0.3f), 2.f, 1e-4f);
+	AddInfo(FString::Printf(TEXT("Frigate sheet %.1f m: the pattern repeats %.1f times along it (was once)"), SheetM, SheetM / SailingBowSheet::PatternM));
+	TestTrue(TEXT("The frigate's sheet is several pattern lengths long"), SheetM / SailingBowSheet::PatternM > 4.0);
+	double Near = 0.0, Far = 0.0;
+	SailingBowSheet::GridReads(Short, 0.25, Near, Far);
+	TestTrue(TEXT("A short hull reads the wake 15 and 30 cm out"), Near == 0.15 && Far == 0.3);
+	SailingBowSheet::GridReads(Long, 0.75, Near, Far);
+	TestTrue(TEXT("A long hull reads the wake one and two cells out"), Near == 0.75 && Far == 1.5);
+	SailingBowSheet::GridReads(Long, 0.0, Near, Far);
+	TestTrue(TEXT("Before the grid's first frame the reads fall back to 15 and 30 cm"), Near == 0.15 && Far == 0.3);
+	return true;
+}
+
+/** P5 (FFoamMemory::WashAt, WashStepSeconds): the wash read between the wake grid's cells is continuous, and the layer steps at 30 Hz behind a long hull under way. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrigateTeethFoamWashTest, "SailingSim.Visual.FrigateTeeth.FoamWash", TeethFlags)
+bool FFrigateTeethFoamWashTest::RunTest(const FString&)
+{
+	// A wake grid's foam with a hard edge: four floats a cell, the foam in the second (as AWaterSurface uploads it).
+	const int32 N = 16;
+	const double Cell = 1.5, OriginX = 10.0, OriginY = -4.0;
+	TArray<float> Pixels;
+	Pixels.SetNumZeroed(N * N * 4);
+	for (int32 R = 0; R < N; ++R)
+	{
+		for (int32 C = 0; C < N; ++C) Pixels[4 * (R * N + C) + 1] = C >= 8 ? 0.6f : 0.f;
+	}
+	const float* Foam = Pixels.GetData() + 1;
+	float JumpNearest = 0.f, JumpBetween = 0.f;
+	bool bCentres = true, bClassic = true;
+	const double X = OriginX + 5.3 * Cell;
+	float LastNearest = 0.f, LastBetween = 0.f;
+	for (int32 I = 0; I <= 200; ++I)
+	{
+		const double Y = OriginY + 6.0 * Cell + I * (4.0 * Cell / 200.0);
+		const float Nearest = FFoamMemory::WashAt(Foam, 4, N, OriginX, OriginY, Cell, X, Y, false);
+		const float Between = FFoamMemory::WashAt(Foam, 4, N, OriginX, OriginY, Cell, X, Y, true);
+		if (I > 0)
+		{
+			JumpNearest = FMath::Max(JumpNearest, FMath::Abs(Nearest - LastNearest));
+			JumpBetween = FMath::Max(JumpBetween, FMath::Abs(Between - LastBetween));
+		}
+		LastNearest = Nearest;
+		LastBetween = Between;
+		// As before: the cell the point is in, its foam past 0.2 doubled, at 85%.
+		const int32 Col = FMath::Clamp(FMath::FloorToInt((Y - OriginY) / Cell), 0, N - 1);
+		bClassic = bClassic && Nearest == FMath::Clamp(Pixels[4 * (5 * N + Col) + 1] * 2.f - 0.4f, 0.f, 1.f) * 0.85f;
+	}
+	for (int32 C = 0; C < N; ++C)
+	{
+		const double Y = OriginY + (C + 0.5) * Cell;
+		bCentres = bCentres && FMath::IsNearlyEqual(FFoamMemory::WashAt(Foam, 4, N, OriginX, OriginY, Cell, OriginX + 5.5 * Cell, Y, true),
+			FFoamMemory::WashAt(Foam, 4, N, OriginX, OriginY, Cell, OriginX + 5.5 * Cell, Y, false), 1e-5f);
+	}
+	AddInfo(FString::Printf(TEXT("Across a hard edge in 3 cm steps: the wash jumps %.2f read from the nearest cell, %.3f read between cells"), JumpNearest, JumpBetween));
+	TestTrue(TEXT("Read from the nearest cell (as before) the wash is the cell's own value"), bClassic);
+	TestTrue(TEXT("Read from the nearest cell the edge is a step"), JumpNearest > 0.5f);
+	TestTrue(TEXT("Read between cells the edge is a ramp"), JumpBetween < 0.05f);
+	TestTrue(TEXT("At a cell's centre both reads agree"), bCentres);
+	TestTrue(TEXT("Outside the grid there is no wash"), FFoamMemory::WashAt(Foam, 4, N, OriginX, OriginY, Cell, OriginX - 0.1, OriginY + 3.0, true) == 0.f
+		&& FFoamMemory::WashAt(Foam, 4, N, OriginX, OriginY, Cell, OriginX + N * Cell + 0.1, OriginY + 3.0, false) == 0.f);
+
+	TestEqual(TEXT("A small boat's layer steps at 10 Hz"), FFoamMemory::WashStepSeconds(false, 5.0), FFoamMemory::kStepSeconds);
+	TestEqual(TEXT("A long hull at rest: 10 Hz"), FFoamMemory::WashStepSeconds(true, 0.5), FFoamMemory::kStepSeconds);
+	TestEqual(TEXT("A long hull under way: the wake grid's 30 Hz"), FFoamMemory::WashStepSeconds(true, 4.6), double(FWakeGrid::kStepSeconds), 1e-6);
+	return true;
+}
