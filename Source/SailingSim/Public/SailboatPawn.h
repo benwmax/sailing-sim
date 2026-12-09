@@ -1174,6 +1174,7 @@ private:
 	 *  she gripes (under all plain sail in a gusty breeze she came up until aback and made sternway); counted in the log. */
 	Sailing::FShipGripeEase DemoGripe;
 	int32 DemoGripeLogged = 0;
+	double DemoGripeTime = -1.0;
 	bool bDemoSailPlanSet = false;   // the demo has chosen a square-rigger's sail plan for the wind (Sailing::DemoShipSailPlan)
 	// Easy mode's gate runs: -SailingCrudeTackAt=<s> in a demo puts the tiller hard over for 4 s at that sim time, then
 	// lets it go (a beginner's tack, as SailingSim.Physics.EasyMode sails it); the run's max heel goes to bench.json.

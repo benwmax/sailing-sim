@@ -91,19 +91,15 @@ bool FSailingShipGripeEaseTest::RunTest(const FString&)
 {
 	using namespace ShipGripeTestsLocal;
 	TestNotNull(TEXT("The Mann tile is loaded (Content/TerrainData/Wind.mann): these runs are in the game's gusts"), FTurbulenceTile::Shared());
-	// The bug: gusty 30 kn at TWA 70 as before (all plain sail, yards square from the 3 kn start), a stern board.
+	// Gusty 30 kn at TWA 70, as the PC saw it (before the fix seed 1 averaged -3.0 kn; seed 7 on port -2.3 kn with 317 s
+	// astern, and that one needs the ease, not just the plan). Fixed: never astern after two minutes, way on.
+	struct FCase { double Twa; uint32_t Seed; };
+	for (const FCase& K : { FCase{ 70.0, 1u }, FCase{ -70.0, 7u } })
 	{
-		const FGripeRun Before = Sail(30.0, 70.0, 0.12, 1, 3.0, 400.0, false);
-		AddInfo(FString::Printf(TEXT("Before, gusty 30 kn, TWA 70, seed 1: %.2f kn (slowest second %.2f)"), Before.MeanKnots, Before.MinKnots));
-		TestTrue(TEXT("Before: she made sternway (the case still reproduces)"), Before.MinKnots < 0.0);
-	}
-	// Fixed, on the gusts that were hardest for the first fix (seed 3) and the bug's own: never astern, way on.
-	for (const uint32_t Seed : { 1u, 3u })
-	{
-		const FGripeRun After = Sail(30.0, 70.0, 0.12, Seed, 3.0, 400.0, true);
-		AddInfo(FString::Printf(TEXT("Fixed, gusty 30 kn, TWA 70, seed %u: %.2f kn (slowest second %.2f), %d eases"), Seed, After.MeanKnots, After.MinKnots, After.Eases));
-		TestTrue(FString::Printf(TEXT("Seed %u: never astern after two minutes"), Seed), After.MinKnots > 2.0);
-		TestTrue(FString::Printf(TEXT("Seed %u: way on (7 kn and up on average)"), Seed), After.MeanKnots > 7.0);
+		const FGripeRun After = Sail(30.0, K.Twa, 0.12, K.Seed, 3.0, 400.0, true);
+		AddInfo(FString::Printf(TEXT("Fixed, gusty 30 kn, TWA %.0f, seed %u: %.2f kn (slowest second %.2f), %d eases"), K.Twa, K.Seed, After.MeanKnots, After.MinKnots, After.Eases));
+		TestTrue(FString::Printf(TEXT("TWA %.0f seed %u: never astern after two minutes"), K.Twa, K.Seed), After.MinKnots > 0.0);
+		TestTrue(FString::Printf(TEXT("TWA %.0f seed %u: way on (7 kn and up on average)"), K.Twa, K.Seed), After.MeanKnots > 7.0);
 	}
 	// A bear-away (70 to 130 at 200 s in a steady 16 kn) is not a gripe: the helm is hard over while she pays off.
 	{

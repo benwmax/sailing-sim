@@ -276,7 +276,8 @@ namespace Sailing
 	void FShipGripeEase::Restore(const FBoatConfig& C, FBoatControls& Controls)
 	{
 		if (!bEased) return;
-		Controls.bMainDown = bSavedMainDown;
+		// The spanker as it was, unless an order set it again while eased.
+		if (Controls.bMainDown) Controls.bMainDown = bSavedMainDown;
 		for (int I = 0; I < int(C.Square.Sails.size()) && I < kMaxSquareSails; ++I)
 		{
 			// Only the sails this ease clewed up, and only if nothing changed them since.

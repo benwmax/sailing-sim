@@ -1297,6 +1297,7 @@ void ASailboatPawn::ResetBoat()
 	ShipSailPlan = 0;
 	bDemoSailPlanSet = false;
 	DemoGripe.Forget();
+	DemoGripeTime = -1.0;
 	// Prologue step 2: the crew start again from the reset boat (the scene's checkpoint moves the player as it re-enters).
 	if (Stations.IsActive()) Stations.Reset(Boat, Controls, Stations.GetStation());
 	KeyboardTiller = 0.f;
@@ -1572,7 +1573,11 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		// wind, the crew brail the spanker and clew up the mizzen until she steers again.
 		if (Boat.GetConfig().HasSquareRig() && !bHeldByUI)
 		{
-			DemoGripe.Update(Boat, DemoPilot.TargetTWADeg, DemoPilot.MaxTiller, DeltaSeconds, Controls);
+			// On the boat's clock: a held world (photo mode) does not count toward a gripe.
+			const double GripeNow = Boat.GetState().Time;
+			const double GripeDt = DemoGripeTime >= 0.0 ? FMath::Clamp(GripeNow - DemoGripeTime, 0.0, 0.5) : 0.0;
+			DemoGripeTime = GripeNow;
+			if (GripeDt > 0.0) DemoGripe.Update(Boat, DemoPilot.TargetTWADeg, DemoPilot.MaxTiller, GripeDt, Controls);
 			if (DemoGripe.Eases() != DemoGripeLogged)
 			{
 				DemoGripeLogged = DemoGripe.Eases();

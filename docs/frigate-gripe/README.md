@@ -43,7 +43,8 @@ Two things put her there:
   up). They are set again after 2 minutes at least, with the helm's mean under half and no gripe, once the 2-minute
   mean wind is under 0.8 of what it was, or after 10 minutes whatever the wind (one more try). Set again in the same
   wind she gripes again as they draw, so they are not set again on an easy helm alone. Only sails this ease took in are
-  set again. The log says `Demo: griping at ... spanker brailed, mizzen clewed up (n)`.
+  set again, and the spanker only if no order set it since. The pawn feeds it the boat's clock, so a held world
+  (photo mode) counts nothing. The log says `Demo: griping at ... spanker brailed, mizzen clewed up (n)`.
 
 Only the demo (`-SailingDemo`, `-SailingHoldTWA`, soaks and bench views) eases her sails or chooses her plan; the
 player's sail orders stay theirs. Each `ResetBoat` (default controls: all plain sail) starts the demo's plan and ease
@@ -68,13 +69,17 @@ Without the tile (the slow shifts only): 22 kn 8.6 kn, 30 kn 10.6 kn. In a stead
 A bear-away from 70 to 130 in 16 and 22 kn eases nothing. In a 1500 s gusty 30 kn run the ease cleared once (the
 10-minute retry) and she kept way on.
 
+Tighter than her six points (67.5 deg) she is still marginal in a gusty gale: QA's 30 kn at TWA -65, seed 8, averaged
+5.9 kn but had 37 s astern (without the fix -1.9 kn and 367 s), and 26 kn at TWA 60 averages about 5 kn. QA's own seeds
+6 to 10 at 18, 22, 26 and 30 kn, TWA 70 and 75 on both tacks, never went astern.
+
 (The PC saw -0.2 kn at 22 kn in the game: where the gusts fall decides whether 22 kn tips her over; 30 kn always did.)
 
 ## Tests
 
-- `SailingSim.Physics.ShipGripeEase`: gusty 30 kn at TWA 70 as before makes sternway (the case still reproduces); fixed,
-  wind seeds 1 and 3 never go under 2 kn after two minutes and average over 7 kn; a bear-away 70 to 130 eases nothing.
-  About 1,100 s of simulated sailing (a minute standalone at -O2).
+- `SailingSim.Physics.ShipGripeEase`: gusty 30 kn, TWA 70 seed 1 and TWA -70 seed 7 (before the fix -3.0 and -2.3 kn;
+  seed 7 needs the ease, not only the plan), never astern after two minutes and over 7 kn on average; a bear-away 70 to
+  130 eases nothing. About 1,100 s of simulated sailing (40 s standalone at -O2).
 - `SailingSim.Physics.ShipGripeEaseSails`: held 30 deg inside the course with the helm hard up, not eased at 20 s, eased at
   24 s, the spanker and mizzen only; `Reset` sets them again; a J/22 is never eased.
 - `SailingSim.Physics.DemoShipSailPlan`: the table and its 2 kn hold.
