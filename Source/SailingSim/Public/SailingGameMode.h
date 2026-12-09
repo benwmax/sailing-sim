@@ -380,6 +380,10 @@ private:
 	FFilmFrameClock FilmFrames;
 	// -SailingRecordVideo (FilmVideoRecorder.h): the frame clock's frames go to ffmpeg instead of PNGs. Null: PNGs.
 	TSharedPtr<class FFilmVideoRecorder> VideoRecorder;
+	// The recorder starts once the game window exists (in a package it doesn't yet at BeginPlay), at the latest on the
+	// first recorded frame; till then the switch's settings wait here.
+	bool bVideoPending = false;
+	FFilmVideoSettings PendingVideo;
 	bool bVideoFinishing = false;
 	double RecordWallStart = -1.0;   // FPlatformTime::Seconds at the first recorded frame (both paths, for the log)
 	double RecordWallEnd = -1.0;     // ... at the last one (PNG) or when ffmpeg closed the file (video)

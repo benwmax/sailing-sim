@@ -50,12 +50,20 @@ bool FFilmVideoRecorder::Start(const FFilmVideoSettings& InSettings, const FStri
 		SAIL_LOG(Warning, TEXT("SailingRecordVideo: video recording is Windows only for now (ffmpeg with NVENC on the PC); this take writes PNGs"));
 		return false;
 	}
-	if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer() || !GEngine || !GEngine->GameViewport
-		|| !GEngine->GameViewport->GetWindow().IsValid())
+	if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer())
 	{
-		SAIL_LOG(Warning, TEXT("SailingRecordVideo: no game window to record; this take writes PNGs"));
+		SAIL_LOG(Warning, TEXT("SailingRecordVideo: no Slate renderer to hook; this take writes PNGs"));
 		return false;
 	}
+	// The game viewport's window, else the app's only top-level window, else whichever window Slate presents (a packaged
+	// game has one).
+	TSharedPtr<SWindow> Window = GEngine && GEngine->GameViewport ? GEngine->GameViewport->GetWindow() : nullptr;
+	if (!Window.IsValid())
+	{
+		const TArray<TSharedRef<SWindow>>& Top = FSlateApplication::Get().GetTopLevelWindows();
+		if (Top.Num() == 1) Window = Top[0];
+	}
+	if (!Window.IsValid()) SAIL_LOG(Display, TEXT("SailingRecordVideo: no game window found yet; recording the window Slate presents"));
 	// Preflight: two frames through the same encode settings into nothing, so a missing ffmpeg, an ffmpeg without the
 	// encoder or a driver NVENC refuses shows now, while the take can still fall back to PNGs, not at its first frame.
 	{
@@ -72,7 +80,7 @@ bool FFilmVideoRecorder::Start(const FFilmVideoSettings& InSettings, const FStri
 			return false;
 		}
 	}
-	TargetWindow = GEngine->GameViewport->GetWindow().Get();
+	TargetWindow = Window.Get();
 	Slots.SetNum(FilmVideoLocal::RingSlots);
 	WorkEvent = FPlatformProcess::GetSynchEventFromPool(false);
 	SpaceEvent = FPlatformProcess::GetSynchEventFromPool(false);
@@ -95,7 +103,7 @@ void FFilmVideoRecorder::Mark(int32 Index)
 
 void FFilmVideoRecorder::OnBackBuffer(SWindow& Window, ISlateViewportProvider& Viewport)
 {
-	if (&Window != TargetWindow) return;
+	if (TargetWindow && &Window != TargetWindow) return;
 	FRHICommandListImmediate& RHICmdList = FRHICommandListExecutor::GetImmediateCommandList();
 	Drain(RHICmdList, false);
 	if (PendingIndex < 0) return;

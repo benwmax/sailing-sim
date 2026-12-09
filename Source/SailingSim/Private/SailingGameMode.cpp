@@ -1516,9 +1516,9 @@ void ASailingGameMode::StartPlay()
 			}
 			else
 			{
-				TSharedPtr<FFilmVideoRecorder> Recorder = MakeShared<FFilmVideoRecorder>();
-				const FString VideoFile = VideoSettings.ResolvedPath(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), ShotName);
-				if (Recorder->Start(VideoSettings, VideoFile, RecordInterval > 0.f ? 1.0 / RecordInterval : 60.0, FilmFrames.Count)) VideoRecorder = Recorder;
+				// Started in Tick: a packaged game has no game window yet here (PC A-run on #925 at 1928ee1).
+				PendingVideo = VideoSettings;
+				bVideoPending = true;
 			}
 		}
 		// Soaks: -SailingExecAt=<s>:<cmd>[;<s>:<cmd>...] runs console commands at those seconds of the bench clock, '+' for
@@ -1681,6 +1681,19 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	if (bFrameClock && bVideoPending)
+	{
+		// The video recorder hooks the game window's back buffer: start it as soon as the window is up, and decide by the
+		// first recorded frame at the latest (no window then: the take writes PNGs).
+		const bool bWindow = GEngine && GEngine->GameViewport && GEngine->GameViewport->GetWindow().IsValid();
+		if (bWindow || BenchFrame >= FilmFrames.WarmupFrames)
+		{
+			bVideoPending = false;
+			TSharedPtr<FFilmVideoRecorder> Recorder = MakeShared<FFilmVideoRecorder>();
+			const FString VideoFile = PendingVideo.ResolvedPath(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), ShotName);
+			if (Recorder->Start(PendingVideo, VideoFile, RecordInterval > 0.f ? 1.0 / RecordInterval : 60.0, FilmFrames.Count)) VideoRecorder = Recorder;
+		}
+	}
 	if (bFrameClock)
 	{
 		const int32 Index = FilmFrames.CaptureIndexAt(BenchFrame);
