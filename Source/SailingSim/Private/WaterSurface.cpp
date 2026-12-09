@@ -4031,3 +4031,10 @@ void AWaterSurface::UpdateFoamGrid(const FDetailUploadPtr& Done)
 		return Out;
 	});
 }
+FString AWaterSurface::FilmDebugState() const
+{
+	const int32 WakeNewest = WakeClock.NewestSlot();
+	return FString::Printf(TEXT("detail %.6f..%.6f ahead-step %.6f frame-pending %d upload-pending %d, wake render %.6f newest %.6f"),
+		FramePrev ? FramePrev->Time : -1.0, FrameNext ? FrameNext->Time : -1.0, DetailClock.StepSmooth, bFramePending ? 1 : 0,
+		bUploadPending ? 1 : 0, WakeClock.RenderTime(), WakeNewest >= 0 ? WakeClock.SlotTime(WakeNewest) : -1.0);
+}

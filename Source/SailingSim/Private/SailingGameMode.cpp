@@ -1500,6 +1500,10 @@ void ASailingGameMode::StartPlay()
 			const double Dilation = GetWorldSettings() ? GetWorldSettings()->GetEffectiveTimeDilation() : 1.0;
 			FilmFrames = FFilmFrameClock::Make(FApp::GetFixedDeltaTime() * Dilation, BenchWarmup, RecordSeconds, RecordInterval);
 			bFrameClock = true;
+			// Diagnosis (#925): whether anything in the sim follows the wall clock, which the PNG path (1.2 s a frame) and
+			// the video (0.04-0.14 s) give it very differently.
+			bRecordLog = FParse::Param(SailingArgs::Dev(), TEXT("SailingRecordLog"));
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingRecordStallMs="), RecordStallMs);
 			SAIL_LOG(Display, TEXT("SailingRecord: fixed step %.5f s, %d frames from frame %d, one every %d"), FilmFrames.FrameSeconds,
 				FilmFrames.Count, FilmFrames.WarmupFrames, FilmFrames.Stride);
 		}
@@ -1709,6 +1713,21 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 				const FString FramePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/rec/frame_%04d.png"), Index));
 				FScreenshotRequest::RequestScreenshot(FramePath, /*bShowUI*/ true, /*bAddFilenameSuffix*/ false);
 			}
+			if (bRecordLog)
+			{
+				const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+				const APlayerCameraManager* Cam = PC ? PC->PlayerCameraManager : nullptr;
+				const FVector CamAt = Cam ? SailingFrame::ToMapCm(GetWorld(), Cam->GetCameraLocation()) / CmPerMeter : FVector::ZeroVector;
+				const FRotator CamRot = Cam ? Cam->GetCameraRotation() : FRotator::ZeroRotator;
+				const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+				const FVector BoatAt = Pawn ? SailingFrame::ToMapCm(GetWorld(), Pawn->GetActorLocation()) / CmPerMeter : FVector::ZeroVector;
+				FString WaterState;
+				for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) { WaterState = It->FilmDebugState(); break; }
+				SAIL_LOG(Display, TEXT("SailingRecordLog: frame %d bench %lld gframe %llu dt %.7f sim %.6f render %.6f cam %.4f %.4f %.4f rot %.4f %.4f %.4f boat %.4f %.4f %.4f %s"),
+					Index, (long long)BenchFrame, (unsigned long long)GFrameCounter, FApp::GetDeltaTime(), GetSimTime(), GetRenderTime(), CamAt.X, CamAt.Y, CamAt.Z,
+					CamRot.Pitch, CamRot.Yaw, CamRot.Roll, BoatAt.X, BoatAt.Y, BoatAt.Z, *WaterState);
+			}
+			if (RecordStallMs > 0) FPlatformProcess::Sleep(RecordStallMs / 1000.f);
 			FrameIndex = Index + 1;
 			if (Index == FilmFrames.Count - 1 && !VideoRecorder.IsValid()) RecordWallEnd = FPlatformTime::Seconds();
 		}

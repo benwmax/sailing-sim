@@ -108,5 +108,10 @@ gives its wall time too (`SailingRecord: 480 of 480 frames recorded in <s> s (<m
 - **Not yet:** the Mac (no NVENC; the switch logs and writes PNGs), the audio (`-SailingRecordAudio` still writes its own
   wav), and dropping the end-of-bench screenshot (one PNG, after the take).
 
+Diagnosis (#925's frame offset): `-SailingRecordLog` writes one `SailingRecordLog:` line per recorded frame (bench frame,
+sim and render time, camera and boat in the map frame, the water's short-wave pair, workers in flight and wake clock), and
+`-SailingRecordStallMs=<ms>` makes the game thread sleep after each recorded frame, so a video take can be given the PNG
+path's wall time. Diff two takes' lines to find what follows the wall clock.
+
 Checking a video take against the PNGs (same package, seed and shot): `ffmpeg -i take.mkv -i rec/frame_%04d.png
 -lavfi ssim -f null -` (every frame 0.995 or better).

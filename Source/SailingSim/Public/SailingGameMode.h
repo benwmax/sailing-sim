@@ -378,6 +378,8 @@ private:
 	// Film mode: under a fixed step the recording is counted in frames (FFilmFrameClock), from the bench's first tick.
 	bool bFrameClock = false;
 	FFilmFrameClock FilmFrames;
+	bool bRecordLog = false;      // -SailingRecordLog: one state line per recorded frame (#925's frame offset)
+	int32 RecordStallMs = 0;      // -SailingRecordStallMs=<ms>: the game thread sleeps this long after each recorded frame
 	// -SailingRecordVideo (FilmVideoRecorder.h): the frame clock's frames go to ffmpeg instead of PNGs. Null: PNGs.
 	TSharedPtr<class FFilmVideoRecorder> VideoRecorder;
 	// The recorder starts once the game window exists (in a package it doesn't yet at BeginPlay), at the latest on the
