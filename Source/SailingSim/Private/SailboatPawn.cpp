@@ -1289,9 +1289,14 @@ void ASailboatPawn::ResetBoat()
 	if (Boat.GetConfig().HasSquareRig() && !bMooring && ResetSpeedKnots > 0.0)
 	{
 		const Vec3 W = GetWind().VelocityAt(Vec3(StartLocation.X / CmPerMeter, StartLocation.Y / CmPerMeter, 10.0), Time);
-		const double StartTwa = WrapAngle(std::atan2(-W.Y, -W.X) - FMath::DegreesToRadians(StartYaw)) * kRadToDeg;
-		Sailing::BraceYardsForCourse(Boat.GetConfig(), StartTwa, Controls, Boat.GetMutableState());
+		const double BraceTwa = WrapAngle(std::atan2(-W.Y, -W.X) - FMath::DegreesToRadians(StartYaw)) * kRadToDeg;
+		Sailing::BraceYardsForCourse(Boat.GetConfig(), BraceTwa, Controls, Boat.GetMutableState());
 	}
+	// The default controls are all plain sail: her place on the officers' ladder starts there again, the demo chooses its
+	// plan for the wind again, and its crew's gripe ease starts afresh (docs/frigate-gripe/).
+	ShipSailPlan = 0;
+	bDemoSailPlanSet = false;
+	DemoGripe.Forget();
 	// Prologue step 2: the crew start again from the reset boat (the scene's checkpoint moves the player as it re-enters).
 	if (Stations.IsActive()) Stations.Reset(Boat, Controls, Stations.GetStation());
 	KeyboardTiller = 0.f;
@@ -1471,10 +1476,6 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 				ResetBoat();
 				DemoGuard.Reset();
 				DemoIrons.Reset();
-				DemoGripe.Reset(Boat.GetConfig(), Controls);
-				// (ResetBoat gave her the default controls, all plain sail: the plan for the wind is chosen again)
-				ShipSailPlan = 0;
-				bDemoSailPlanSet = false;
 				Controls.bRighting = false;
 			}
 			// docs/demo-irons/: the crew's irons recovery (backed jib, tiller over, main let run) runs in the physics step
@@ -1507,8 +1508,8 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 			DemoBaseTwa = Beat.BeatDeg * DemoFirstSign * (Leg % 2 == 0 ? 1.0 : -1.0);
 		}
 		DemoPilot.TargetTWADeg = DemoBaseTwa;
-		// docs/frigate-gripe/: a square-rigger's demo carries the sail her officers would for the mean wind (double-reefed
-		// topsails in a whole gale; all plain sail below, the gripe ease below keeps her off the wind's eye).
+		// docs/frigate-gripe/: a square-rigger's demo carries the sail her officers would for the mean wind and her course (all
+		// plain sail had her griping up into the wind and aback in a fresh, gusty breeze).
 		if (Boat.GetConfig().HasSquareRig())
 		{
 			const int32 Plan = Sailing::DemoShipSailPlan(GetWind().GetParams().SpeedKnots, DemoBaseTwa, bDemoSailPlanSet ? ShipSailPlan : -1);
@@ -1569,7 +1570,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		// docs/frigate-gripe/ (sailing-feedback #39): a square-rigger gripes in the gusts under a press of sail (the PC's frigate
 		// at -SailingHoldTWA=70 went astern, -0.2 kn in 22 kn and -1.1 in 30); with the helm hard up and still coming into the
 		// wind, the crew brail the spanker and clew up the mizzen until she steers again.
-		if (Boat.GetConfig().HasSquareRig())
+		if (Boat.GetConfig().HasSquareRig() && !bHeldByUI)
 		{
 			DemoGripe.Update(Boat, DemoPilot.TargetTWADeg, DemoPilot.MaxTiller, DeltaSeconds, Controls);
 			if (DemoGripe.Eases() != DemoGripeLogged)

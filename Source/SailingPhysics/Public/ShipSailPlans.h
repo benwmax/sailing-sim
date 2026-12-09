@@ -28,11 +28,9 @@ namespace Sailing
 	SAILINGPHYSICS_API void ApplyShipSailPlan(const FBoatConfig& C, int Plan, FBoatControls& Controls, bool bRunning);
 
 	/**
-	 * docs/frigate-gripe/: the plan the game's demo helmsman carries in a mean wind (kn) at a wind angle (deg). All plain
-	 * sail (her crew ease the after sails when she gripes: FShipGripeEase) up to a whole gale; from GaleKnots, double-reefed
-	 * topsails with the wind forward of 100 degrees and the light sails in abaft it (offline in the game's gusts at 34 to
-	 * 40 kn, all plain sail made sternway close-hauled and broad reaching, these held 10 to 15 kn). PlanNow is the plan she
-	 * has (-1 none yet): within HysteresisKnots of the gale line she keeps it.
+	 * docs/frigate-gripe/: the plan the game's demo helmsman carries in a mean wind (kn) at a wind angle (deg): the one her
+	 * officers would (SailShipSteady's pick at the polar's angles, tabled; close-reefed left out). PlanNow is the plan she
+	 * has (-1 none yet): within 2 kn of a change she keeps it.
 	 */
 	SAILINGPHYSICS_API int DemoShipSailPlan(double WindKnots, double TwaDeg, int PlanNow);
 

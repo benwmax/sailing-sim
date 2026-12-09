@@ -24,38 +24,57 @@ Two things put her there:
 
 - `BraceYardsForCourse` (`ShipSailPlans.h`): `ASailboatPawn::ResetBoat` braces a square-rigger's yards for the course
   she starts on (as `SailShipPlan` does before a polar run), on the controls and the state. Every frigate start that is
-  under way (not `-SailingMooring`, not at 0 kn).
-- `FShipGripeEase` (`ShipHandling.h`): the demo's crew ease the after sails when she gripes, as the officer of the watch
-  did: 8 degrees or more inside the course with the helm at 0.9 of the helmsman's limit for 3 s, the spanker is brailed
-  and the mizzen's sails clewed up (the sails abaft her pivot are what turn her up). They are set again once the breeze
-  has eased (in 2 minutes at least, the 2-minute mean wind under 0.8 of what it was, the helm's mean under half, not
-  griping). Set again in the same wind she gripes again as they draw, and offline at 30 kn that caught her aback before
-  they were in again, so they stay in while the wind holds. The log says `Demo: griping at ... spanker brailed, mizzen
-  clewed up (n)`.
-- `DemoShipSailPlan` (`ShipSailPlans.h`): in a whole gale (32 kn and up, 2 kn either side kept) the demo carries
-  double-reefed topsails with the wind forward of 100 degrees and the light sails in abaft it. Log:
-  `Demo: <n> kn of wind, the ship carries <plan>`.
+  under way (not `-SailingMooring`, not at 0 kn), the player's too: a start with every sail aback is a bug, not a feel.
+- `DemoShipSailPlan` (`ShipSailPlans.h`): the demo carries the sail her officers would for the wind and her course. The
+  table is what `SailShipSteady` picks as fastest under her heel cap at the polar's angles (run Dec 9 2026):
+
+  | course | plan |
+  |---|---|
+  | TWA under 80 | topgallants in below 19 kn, double-reefed topsails from 19 |
+  | TWA 80 to 110 | all plain sail below 10 kn, royals in below 22, single-reefed below 26, double-reefed above |
+  | TWA 110 and larger | all plain sail below 34 kn, topgallants in above |
+
+  Within 2 kn of a change she keeps what she carries. The close-reefed plan (5) is left out: in the gusts it lost
+  steerage on a beam reach. Log: `Demo: <n> kn of wind, the ship carries <plan>`.
+- `FShipGripeEase` (`ShipHandling.h`): the backstop. If she still gripes, the demo's crew ease the after sails as the
+  officer of the watch did: 8 degrees or more inside the course with the helm at 0.9 of the helmsman's limit for 3 s,
+  on a course held 20 s and not turning toward it (her TWA's 5 s mean rate under 0.25 deg/s: a bear-away has the helm
+  hard over too), the spanker is brailed and the mizzen's sails clewed up (the sails abaft her pivot are what turn her
+  up). They are set again after 2 minutes at least, with the helm's mean under half and no gripe, once the 2-minute
+  mean wind is under 0.8 of what it was, or after 10 minutes whatever the wind (one more try). Set again in the same
+  wind she gripes again as they draw, so they are not set again on an easy helm alone. Only sails this ease took in are
+  set again. The log says `Demo: griping at ... spanker brailed, mizzen clewed up (n)`.
 
 Only the demo (`-SailingDemo`, `-SailingHoldTWA`, soaks and bench views) eases her sails or chooses her plan; the
-player's sail orders stay theirs. The braced start is every start.
+player's sail orders stay theirs. Each `ResetBoat` (default controls: all plain sail) starts the demo's plan and ease
+again.
 
 ## Numbers (offline, the game's physics standalone with `Content/TerrainData/Wind.mann`, gusts 0.12, shifts 8 deg)
 
-Mean forward speed after the first two minutes, from the game's 3 kn start unless noted:
+From the game's 3 kn start, 600 s, mean forward speed and slowest one-second mean after the first two minutes:
 
-| TWA 70, 600 s | before (yards square) | braced start | braced start + ease |
-|---|---|---|---|
-| steady 22 kn, from 4 kn | 8.6 kn | 8.6 kn | 8.6 kn (no ease) |
-| gusty 22 kn | 6.9 kn (-0.6 from rest) | 7.3 kn | 7.4 kn |
-| gusty 30 kn | -2.5 kn | -2.3 kn | 9.6 kn, slowest second 7.3 |
+| gusty, 5 wind seeds each | before | fixed: mean | fixed: slowest second | seconds astern |
+|---|---|---|---|---|
+| 16 kn, TWA 70 | | 6.2 to 6.6 kn | 4.7 | 0 |
+| 22 kn, TWA 70 | -0.6 kn (seed 1, from rest) | 7.7 to 8.6 kn | 5.6 | 0 |
+| 22 kn, TWA -70 | | 7.7 to 8.2 kn | 5.5 | 0 |
+| 22 kn, TWA 90 | | 10.9 to 11.6 kn | 9.6 | 0 |
+| 30 kn, TWA 70 | -3.0 kn (seed 1) | 9.4 to 10.7 kn | 5.8 | 0 |
+| 30 kn, TWA 90 | | 12.7 to 13.3 kn | 9.5 | 0 |
+| 30 kn, TWA 120 | | 14.1 to 14.7 kn | 11.3 | 0 |
+| 34 kn, TWA 70 | | 10.1 to 11.1 kn | 5.1 | 0 |
+
+Without the tile (the slow shifts only): 22 kn 8.6 kn, 30 kn 10.6 kn. In a steady 22 kn she sails 8.6 kn with no ease.
+A bear-away from 70 to 130 in 16 and 22 kn eases nothing. In a 1500 s gusty 30 kn run the ease cleared once (the
+10-minute retry) and she kept way on.
 
 (The PC saw -0.2 kn at 22 kn in the game: where the gusts fall decides whether 22 kn tips her over; 30 kn always did.)
 
-From a standing start with the ease (no braced start): 16 to 30 kn at TWA 70, 90 and 120 made no sternway (5 to 14 kn).
-At 34 and 40 kn all plain sail still made sternway with the ease; double-reefed topsails held 10.6 kn (34 kn) and
-10.2 kn (40 kn) close-hauled, the light sails in 15.5 kn at TWA 120 in 40 kn.
-
 ## Tests
 
-`SailingSim.Physics.ShipGripeEase` (steady 22 kn untouched; gusty 22 and 30 kn never astern after two minutes and 5 kn
-or more; a reset sets the sails again), `SailingSim.Physics.DemoShipSailPlan`.
+- `SailingSim.Physics.ShipGripeEase`: gusty 30 kn at TWA 70 as before makes sternway (the case still reproduces); fixed,
+  wind seeds 1 and 3 never go under 2 kn after two minutes and average over 7 kn; a bear-away 70 to 130 eases nothing.
+  About 1,100 s of simulated sailing (a minute standalone at -O2).
+- `SailingSim.Physics.ShipGripeEaseSails`: held 30 deg inside the course with the helm hard up, not eased at 20 s, eased at
+  24 s, the spanker and mizzen only; `Reset` sets them again; a J/22 is never eased.
+- `SailingSim.Physics.DemoShipSailPlan`: the table and its 2 kn hold.

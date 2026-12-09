@@ -137,12 +137,18 @@ namespace Sailing
 	{
 		double GripeDeg = 8.0;        // she is griping: this far or more inside the course (toward the wind)...
 		double HelmShare = 0.9;       // ...with the helm at least this share of what the helmsman may give
-		double GripeSeconds = 3.0;    // for this long
-		// The after sails are set again once the breeze has eased: in for MinEasedSeconds at least, the wind's mean (over
-		// about WindMeanSeconds) under SetAgainWindShare of what it was when she griped, the helm's mean (over about
-		// HelmMeanSeconds) under ClearHelmShare of the helmsman's limit, and she is not griping now. (Set again in the same
-		// wind, she gripes again as they draw, and offline at 30 kn that caught her aback before they were in again.)
+		double GripeSeconds = 3.0;    // for this long...
+		double CourseSteadySeconds = 20.0; // ...on a course held this long...
+		double TurningDegPerSecond = 0.25; // ...and not paying off toward it this fast (a bear-away is not a gripe: a ship
+		                                   // takes half a minute and more to come round 60 degrees)
+		double TurnMeanSeconds = 5.0;      // (her turn rate, a mean over about this long)
+		// The after sails are set again once she steers easily: in for MinEasedSeconds at least, the helm's mean (over about
+		// HelmMeanSeconds) under ClearHelmShare of the helmsman's limit, not griping now, and either the breeze has eased (the
+		// wind's mean over about WindMeanSeconds under SetAgainWindShare of what it was when she griped) or they have been in
+		// RetrySeconds. (Set again soon in the same wind, she gripes again as they draw, and offline at 30 kn under all plain
+		// sail that caught her aback before they were in again.)
 		double MinEasedSeconds = 120.0;
+		double RetrySeconds = 600.0;
 		double WindMeanSeconds = 120.0;
 		double SetAgainWindShare = 0.8;
 		double HelmMeanSeconds = 30.0;
@@ -152,8 +158,10 @@ namespace Sailing
 		 *  While eased, the spanker is down and the aftmost square-rigged mast's sails clewed up; on clearing they go back to
 		 *  what they were (an order given meanwhile is kept: only the sails it eased are put back). */
 		void Update(const FBoatModel& Boat, double TargetTwaDeg, double MaxTiller, double Dt, FBoatControls& Controls);
-		/** Ends an ease at once (a restart), setting the sails it took in again. */
+		/** Ends an ease at once, setting the sails it took in again (a new sail plan). */
 		void Reset(const FBoatConfig& C, FBoatControls& Controls);
+		/** Forgets everything without touching the controls (the boat restarted with new ones). */
+		void Forget();
 
 		bool IsEased() const { return bEased; }
 		int Eases() const { return Count; }
@@ -161,7 +169,7 @@ namespace Sailing
 	private:
 		void Restore(const FBoatConfig& C, FBoatControls& Controls);
 		bool bEased = false;
-		double GripeFor = 0.0, EasedFor = 0.0, HelmMean = 0.0, WindMean = -1.0, EaseWind = 0.0;
+		double GripeFor = 0.0, EasedFor = 0.0, HelmMean = 0.0, WindMean = -1.0, EaseWind = 0.0, CourseFor = 0.0, LastCourse = 1e9, LastTwa = -1.0, TurnRate = 0.0;
 		int Count = 0;
 		bool bSavedMainDown = false;
 		ESailSet Saved[kMaxSquareSails] = {};

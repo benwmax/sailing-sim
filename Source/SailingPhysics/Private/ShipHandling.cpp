@@ -239,7 +239,11 @@ namespace Sailing
 		const double Twa = std::fabs(Boat.GetTelemetry().TrueWindAngle) * kRadToDeg;
 		const double Course = std::fabs(TargetTwaDeg);
 		const double Helm = MaxTiller > 0.0 ? std::fabs(Controls.Tiller) / MaxTiller : 0.0;
-		const bool bGriping = Twa < Course - GripeDeg && Helm >= HelmShare;
+		CourseFor = std::fabs(Course - LastCourse) < 0.5 ? CourseFor + Dt : 0.0;
+		LastCourse = Course;
+		if (Dt > 0.0 && LastTwa >= 0.0) TurnRate += ((Twa - LastTwa) / Dt - TurnRate) * std::min(Dt / TurnMeanSeconds, 1.0);
+		LastTwa = Twa;
+		const bool bGriping = Twa < Course - GripeDeg && Helm >= HelmShare && CourseFor >= CourseSteadySeconds && TurnRate < TurningDegPerSecond;
 		GripeFor = bGriping ? GripeFor + Dt : 0.0;
 		HelmMean += (Helm - HelmMean) * std::min(Dt / HelmMeanSeconds, 1.0);
 		const double Wind = Boat.GetTelemetry().TrueWindSpeed;
@@ -262,7 +266,8 @@ namespace Sailing
 			EaseWind = WindMean;
 			++Count;
 		}
-		else if (bEased && EasedFor >= MinEasedSeconds && WindMean < SetAgainWindShare * EaseWind && HelmMean < ClearHelmShare && !bGriping)
+		else if (bEased && EasedFor >= MinEasedSeconds && HelmMean < ClearHelmShare && !bGriping
+			&& (WindMean < SetAgainWindShare * EaseWind || EasedFor >= RetrySeconds))
 		{
 			Restore(C, Controls);
 		}
@@ -285,7 +290,15 @@ namespace Sailing
 	void FShipGripeEase::Reset(const FBoatConfig& C, FBoatControls& Controls)
 	{
 		Restore(C, Controls);
-		GripeFor = EasedFor = HelmMean = 0.0;
-		WindMean = -1.0;
+		Forget();
+	}
+
+	void FShipGripeEase::Forget()
+	{
+		bEased = false;
+		GripeFor = EasedFor = HelmMean = CourseFor = TurnRate = 0.0;
+		WindMean = LastTwa = -1.0;
+		LastCourse = 1e9;
+		for (bool& B : bTook) B = false;
 	}
 }

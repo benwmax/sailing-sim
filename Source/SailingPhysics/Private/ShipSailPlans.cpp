@@ -26,14 +26,31 @@ namespace Sailing
 
 	const FShipSailPlan& ShipSailPlan(int Plan) { return kShipSailPlans[std::clamp(Plan, 0, kNumShipSailPlans - 1)]; }
 
+	namespace
+	{
+		// The plan SailShipSteady picks (the fastest under her heel cap) at the polar's angles, run Dec 9 2026 on her config
+		// (docs/frigate-gripe/): close-hauled the light sails are never worth their weather helm (topgallants in from 8 kn,
+		// double-reefed topsails from 20); on the beam royals in from 12 kn, single reefs at 24, double from 26 (her
+		// close-reefed plan, 5, is left out: in the game's gusts it lost steerage on a beam reach); large, all plain sail to
+		// 34 kn.
+		int DemoPlanAt(double Knots, double TwaDeg)
+		{
+			const double A = std::fabs(TwaDeg);
+			if (A < 80.0) return Knots < 19.0 ? 2 : 4;
+			if (A < 110.0) return Knots < 10.0 ? 0 : Knots < 22.0 ? 1 : Knots < 26.0 ? 3 : 4;
+			return Knots < 34.0 ? 0 : 2;
+		}
+	}
+
 	int DemoShipSailPlan(double WindKnots, double TwaDeg, int PlanNow)
 	{
-		constexpr double GaleKnots = 32.0;
+		// Within 2 kn of a change she keeps what she carries.
 		constexpr double HysteresisKnots = 2.0;
-		const int Gale = std::fabs(TwaDeg) < 100.0 ? 4 : 2;
-		if (PlanNow > 0 && WindKnots > GaleKnots - HysteresisKnots) return Gale;
-		if (PlanNow == 0 && WindKnots < GaleKnots + HysteresisKnots) return 0;
-		return WindKnots >= GaleKnots ? Gale : 0;
+		if (PlanNow >= 0 && (DemoPlanAt(WindKnots - HysteresisKnots, TwaDeg) == PlanNow || DemoPlanAt(WindKnots + HysteresisKnots, TwaDeg) == PlanNow))
+		{
+			return PlanNow;
+		}
+		return DemoPlanAt(WindKnots, TwaDeg);
 	}
 
 	void BraceYardsForCourse(const FBoatConfig& C, double TwaDeg, FBoatControls& Controls, FBoatState& State)
