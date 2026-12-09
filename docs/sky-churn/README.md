@@ -50,8 +50,8 @@ nothing, and the full variant costs about 0.4 ms even with no storm in the sky, 
 and `ASailingEnvironment::UpdateSkyVariant` swaps to `M_CloudLayers` (and the cache to `M_CloudCache`) when a storm front
 with a storm layer comes into play: at the start of a thunderstorm session, when a real day's front starts, or when the
 menus change the conditions, while the deck is still kilometres off. It swaps back only when the front is gone (new
-conditions), never as a storm clears in play, so a session swaps at most once per change of conditions and never under
-the deck. The swap is the water's ship wake one (a new instance, `CopyParameterOverrides`), both variants loaded at
+conditions, or a real day's storm window closed after the storm layer has emptied), never under the deck; a cache
+panorama in progress starts over with the new cache. The swap is the water's ship wake one (a new instance, `CopyParameterOverrides`), both variants loaded at
 BeginPlay; the log says "Sky variant: <material>, <cache> (storm in play|gone, <ms>)". Switches: `-SailingUnderside=0` keeps
 Medium and High on the churn variant all session (main's sky before Dec 9: the price of the change), `-SailingUnderside=1`
 the full one all session, `-SailingSkyVariant=` any one all session. Ultra and Low are unchanged.

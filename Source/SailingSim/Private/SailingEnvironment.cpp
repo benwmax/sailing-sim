@@ -1684,8 +1684,8 @@ void ASailingEnvironment::UpdateSkyVariant()
 	// costs the march even switched off (about 0.4 ms on High), so fair weather keeps the churn-only variant and the
 	// sky takes the full one when a storm comes into play: at the start of a thunderstorm session, with a real day's
 	// front or with new conditions from the menus, while the deck is still kilometres off (a storm sky's first front is
-	// placed kFrontArrives ahead). It goes back only when the front has gone (new conditions), never as a storm clears in
-	// play, so a session swaps at most once a change of conditions and never under the deck. The same swap as the
+	// placed kFrontArrives ahead). It goes back only when the front is gone: new conditions, or a real day's storm window
+	// closed (after kClear, when the storm layer is already empty), never while a deck is overhead. The same swap as the
 	// water's ship wake variant (AWaterSurface::UpdateWaterVariant): a new instance with every value copied over.
 	if (!bSkyStormSwap || !CloudMaterial) return;
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -1696,11 +1696,11 @@ void ASailingEnvironment::UpdateSkyVariant()
 	if (bStormFront && W.Sky[ECloudLayer::Storm].Coverage > 0.0) bWant = true;
 	else if (!bStormFront) bWant = false;
 	if (bWant == bSkyUnderside) return;
-	UMaterialInterface* Layers = bWant ? SkyLayersFull.Get() : SkyLayersChurn.Get();
+	UMaterialInterface* NextParent = bWant ? SkyLayersFull.Get() : SkyLayersChurn.Get();
 	UVolumetricCloudComponent* CloudComp = Clouds ? Clouds->FindComponentByClass<UVolumetricCloudComponent>() : nullptr;
-	if (!Layers || !CloudComp) return;
+	if (!NextParent || !CloudComp) return;
 	const double Start = FPlatformTime::Seconds();
-	UMaterialInstanceDynamic* Next = UMaterialInstanceDynamic::Create(Layers, this);
+	UMaterialInstanceDynamic* Next = UMaterialInstanceDynamic::Create(NextParent, this);
 	Next->CopyParameterOverrides(CloudMaterial);   // the weather map, cumulus tops and every value set so far
 	CloudMaterial = Next;
 	CloudComp->SetMaterial(CloudMaterial);
@@ -1714,10 +1714,12 @@ void ASailingEnvironment::UpdateSkyVariant()
 		{
 			UMaterialInstanceDynamic* NextCache = UMaterialInstanceDynamic::Create(Cache, this);
 			NextCache->CopyParameterOverrides(CacheMaterial);
+			NextCache->SetScalarParameterValue(TEXT("CloudUnderside"), bWant ? 1.f : 0.f);
 			CacheMaterial = NextCache;
+			CacheColumn = 0;   // a panorama begun with the other variant starts over (it takes its values at column 0)
 		}
 	}
-	SAIL_LOG(Display, TEXT("Sky variant: %s, %s (storm %s, %.2f ms)"), *Layers->GetName(), Cache ? *Cache->GetName() : TEXT("no cache"),
+	SAIL_LOG(Display, TEXT("Sky variant: %s, %s (storm %s, %.2f ms)"), *NextParent->GetName(), Cache ? *Cache->GetName() : TEXT("no cache"),
 		bWant ? TEXT("in play") : TEXT("gone"), (FPlatformTime::Seconds() - Start) * 1000.0);
 }
 
