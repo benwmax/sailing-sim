@@ -7,12 +7,14 @@ the wake's foam feeds the W4 foam grid, which drifts it downwind and draws it as
 
 ## What it does
 
-- **The frigate's own wake limits** (`FWakeGrid::LimitsFor`, `FWakeGrid::FHull::MaxDepth/MaxHeight/BowFoamFroude`). Every hull
+- **The frigate's own wake limits** (`FWakeGrid::LimitsFor`, `FWakeGrid::FHull::MaxDepth/MaxHeight/BowFoamFroude`), **off by
+  default** behind `sailing.BowWave4Limits` (1 turns them on): Bean saw the frigate's waves look like teeth on Dec 9, because her
+  push already sits on the old 0.6 m ceiling; they stay off until her push is sized to the solver. When on: every hull
   used to share one draft limit (2.3 m) and one height limit (0.6 m). Now a hull's limits follow her waterline: up to 30 m the
   old ones exactly (every boat but the frigate; the maxi's 29.6 m keeps them); from 30 to 50 m they grow to a ship's. The
   frigate (52 m) counts 3.1 m of her draft and the water near her may stand 0.95 m. Power vessels keep the old limits (their
   wakes are the Kelvin wake's, #894).
-- **A bone in her teeth.** A fine bow's crest spills white from a length Froude number of 0.30 (bow wave 2). The frigate's bluff
+- **A bone in her teeth** (with `sailing.BowWave4Limits` only). A fine bow's crest spills white from a length Froude number of 0.30 (bow wave 2). The frigate's bluff
   bow piles water at her stem from 0.14 (about 6 kn), full by 0.2 (8 kn).
 - **White water between a catamaran's hulls** (`FWakeGrid::TunnelFor`, `TunnelAt`). The two inner bow waves meet on her
   centreline and heap into a broken crest that runs aft between the hulls. The grid now knows the water between her hulls

@@ -313,7 +313,13 @@ namespace
 	// solver's old limits, no white water between a multihull's hulls, no foil-strut spray, no peeling sheet.
 	int32 GBowWave4 = 1;
 	FAutoConsoleVariableRef CVarBowWave4(TEXT("sailing.BowWave4"), GBowWave4,
-		TEXT("Bow wave 4 (1 on, 0 off): each hull's own wake limits (the frigate's bone in her teeth), white water between a multihull's hulls, foil-strut spray, the bow wave's peeling sheet."));
+		TEXT("Bow wave 4 (1 on, 0 off): white water between a multihull's hulls, foil-strut spray, the bow wave's peeling sheet (the long hulls' own limits: sailing.BowWave4Limits)."));
+	// The long hulls' own wake-grid limits (FWakeGrid::LimitsFor: the frigate's 3.1 m / 0.95 m / Fr 0.14), off by default:
+	// the frigate's push already sits on the old 0.6 m ceiling beside her and reads as teeth at a distance (Bean Dec 9);
+	// raising the ceiling makes that shelf taller. Held until the frigate's push is sized to the solver (frigate-teeth plan).
+	int32 GBowWave4Limits = 0;
+	FAutoConsoleVariableRef CVarBowWave4Limits(TEXT("sailing.BowWave4Limits"), GBowWave4Limits,
+		TEXT("Long hulls' own wake-grid limits (1 on, 0 off, default): the frigate's deeper push and taller ceiling (bow wave 4)."));
 }
 
 bool AWaterSurface::BowWave4On()
@@ -1621,7 +1627,7 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		// Bow wave 4 (docs/bow-wave-4/): her own limits by her waterline (the frigate's bone in her teeth) and the water
 		// between a multihull's hulls (on her first hull only). Off: the old limits, no tunnel.
 		const bool bFour = BowWave4On();
-		const FWakeGrid::FLimits Limits = bFour ? FWakeGrid::LimitsFor(float(M.GetConfig().WaterlineLength)) : FWakeGrid::FLimits();
+		const FWakeGrid::FLimits Limits = bFour && GBowWave4Limits != 0 ? FWakeGrid::LimitsFor(float(M.GetConfig().WaterlineLength)) : FWakeGrid::FLimits();
 		float TX0 = 0.f, TX1 = 0.f, TY0 = 0.f, TY1 = 0.f;
 		const bool bTunnel = bFour && FWakeGrid::TunnelFor(M.GetConfig().Hulls, TX0, TX1, TY0, TY1);
 		bool bFirstHull = true;
