@@ -2345,7 +2345,7 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	// the lip. Its lip (BowLip) is where UpdateSpray peels the bow's sheets. Off (AWaterSurface::BowWave2On: sailing.BowWave2
 	// 0 or -SailingClassicBowWave): the sheet as before, 10 by 6 on the bare waves.
 	const bool bClassic = !AWaterSurface::BowWave2On();
-	// docs/frigate-teeth/ (BowSheet.h): a hull of 20 m or more gets more points, a crest pattern that keeps its size, and
+	// docs/frigate-teeth/ (BowSheet.h): a hull of 20 m or more gets a crest pattern that keeps its size and
 	// the wake's crest read a whole cell off her skin; a shorter hull's sheet is untouched.
 	const std::vector<FHullShape>& SheetHulls = Boat.GetConfig().Hulls;
 	const SailingBowSheet::FLayout Sheet = SailingBowSheet::LayoutFor(bClassic, AWaterSurface::BowSheetFitOn(),

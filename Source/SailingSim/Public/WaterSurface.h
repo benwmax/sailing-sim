@@ -274,7 +274,7 @@ public:
 	/** docs/frigate-teeth/: the hull clip fitted to the water mesh over a long hull (sailing.HullClipFit, -SailingClassicHullClipEdge). */
 	static bool HullClipFitOn();
 	/** docs/frigate-teeth/: a long hull's bow curl sheet (ASailboatPawn::UpdateBowWave) reads the wake a whole cell off her
-	 *  side, has more points, and its crest pattern keeps its size (sailing.BowSheetFit, -SailingClassicBowSheet). */
+	 *  side, and its crest pattern keeps its size (sailing.BowSheetFit, -SailingClassicBowSheet). */
 	static bool BowSheetFitOn();
 	/** docs/frigate-teeth/: the foam memory reads the boats' wash between the wake grid's cells (sailing.FoamWashFit,
 	 *  -SailingClassicFoamWash). */

@@ -355,7 +355,7 @@ bool FFrigateTeethHullClipFitTest::RunTest(const FString&)
 	return true;
 }
 
-/** P4 (BowSheet.h): a long hull's bow sheet has more points, a pattern in metres and whole-cell wake reads; a short hull's is untouched. */
+/** P4 (BowSheet.h): a long hull's bow sheet has a pattern in metres and whole-cell wake reads, with the same points; a short hull's is untouched. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrigateTeethBowSheetTest, "SailingSim.Visual.FrigateTeeth.BowSheet", TeethFlags)
 bool FFrigateTeethBowSheetTest::RunTest(const FString&)
 {
@@ -365,7 +365,7 @@ bool FFrigateTeethBowSheetTest::RunTest(const FString&)
 	const SailingBowSheet::FLayout LongOff = SailingBowSheet::LayoutFor(false, false, Frigate.BowX - Frigate.SternX);
 	const SailingBowSheet::FLayout Classic = SailingBowSheet::LayoutFor(true, true, Frigate.BowX - Frigate.SternX);
 	TestTrue(TEXT("The J/22's sheet is 20 by 8, as before"), Short.Stations == 20 && Short.Across == 8 && !Short.bLong);
-	TestTrue(TEXT("The frigate's sheet is 32 by 10"), Long.Stations == 32 && Long.Across == 10 && Long.bLong);
+	TestTrue(TEXT("The frigate's sheet keeps 20 by 8 points (each point reads the sea: more cost game thread for nothing seen)"), Long.Stations == 20 && Long.Across == 8 && Long.bLong);
 	TestTrue(TEXT("Switched off, the frigate's sheet is 20 by 8"), LongOff.Stations == 20 && LongOff.Across == 8 && !LongOff.bLong);
 	TestTrue(TEXT("Bow wave 2 off, the sheet is the classic 10 by 6 on any hull"), Classic.Stations == 10 && Classic.Across == 6 && !Classic.bLong);
 	// The pattern's coordinate along her: the frigate's sheet is 35% of her bow's length.

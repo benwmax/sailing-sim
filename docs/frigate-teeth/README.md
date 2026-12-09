@@ -101,9 +101,12 @@ frigate, with the same 20 by 8 points and the same pattern numbers in `M_BowWave
 
 - the crest pattern runs in metres along her (UV's t counts 1.4 m lengths, the J/22's sheet; it was 0 to 1 over the
   whole sheet, so the crest's streaks and gaps were seven times as long: a row of white blocks along her bow);
-- 32 by 10 points;
 - the wake's crest beside her is read one and two whole cells off her skin (her grid's cells are 0.75 to 1.5 m; 15 and
   30 cm out is the cell under her).
+
+The first two heads also gave a long hull 32 by 10 points. Each point reads the sea's height, so that was 368 more reads
+a frame: about 0.4 ms of game thread on the Mac's frigate bench (3.80 ms on main, 4.18 with the fix), for no difference in
+the PC's stills. The count is 20 by 8 again; 20 stations over 9.4 m are already closer together than her wake grid's cells.
 
 Not fixed here: across the sheet the pattern is still stretched with its width. The material uses the same coordinate
 for the sheet's shape, so that needs a material change.
@@ -221,12 +224,18 @@ before). `SailingSim.Visual.WakeGridShip` and `SailingSim.Visual.HullClip` are u
   port quarter astern is in every variant including all classic and no foam memory: it is main's (it reads as her sails'
   reflection), as are a few small square flecks by her bow and white streaks at her lee quarter.
 - PC on the second head: MSVC clean, Smoke 40 and the four FrigateTeeth tests without a failure; the stutter count above.
-  The cost comparison has to be run back to back (single runs of the same code differed by 11 fps between sessions).
+  The cost, default against the classic flags run back to back three times (4K High, 120 s): 69.2, 66.4, 72.5 fps
+  against 66.8, 71.8, 67.7; means 69.4 against 68.8, game thread 10.81 against 10.80 ms, water CPU 3.68 against 3.70 ms,
+  GPU flat. The PC swings 5 to 6 fps run to run on its render thread, so this says no measurable cost, not a tight number.
+- Mac on the third head (c15560c): build, the four tests, Visual 178, Smoke 40 and the water gate on all views green. The
+  frigate bench (12 s, three rounds): main 52.7 fps, game thread 3.80 ms, p99 20.4 to 20.9 ms; this PR 51.5 fps, 4.18 ms,
+  p99 21.0, 32.6 and 36.6 ms. The game thread time is the bow sheet's extra points (taken out in the fourth head). The
+  p99 is not explained yet: 60 s traced runs are asked for.
 - Mac on the first head: tests and the water gate green, the frigate bench 53.0 fps against main's 53.1.
 
 ## To check on the machines before the switches stay on
 
-- PC: the cost of the second head, default against the classic flags, run back to back three times (the bar is about
-  1 fps); a low still of her stem.
-- Mac: build, tests, the water gate on all views and the frigate bench on the final head.
+- Mac: 60 s traced frigate runs of main, this PR and this PR with every classic flag, to explain or clear the p99; then
+  build, tests, the water gate and the frigate bench on the final head.
+- PC: MSVC and the tests on the final head (the bow sheet's point count is the only code change since its package).
 - Anything not green on both by the queue's close on Dec 14 has its switch set to 0 and waits for Jan 15.

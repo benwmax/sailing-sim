@@ -335,7 +335,7 @@ namespace
 	// docs/frigate-teeth/: the release switches for the long hulls' bow sheet and the foam memory's wash. 0 ships them as before.
 	int32 GBowSheetFit = 1;
 	FAutoConsoleVariableRef CVarBowSheetFit(TEXT("sailing.BowSheetFit"), GBowSheetFit,
-		TEXT("Bow sheet fit (1 on, 0 off): the bow curl of a hull 20 m or longer reads the wake a whole cell off her side, has more points and keeps its crest pattern's size."));
+		TEXT("Bow sheet fit (1 on, 0 off): the bow curl of a hull 20 m or longer reads the wake a whole cell off her side and keeps its crest pattern's size."));
 	int32 GFoamWashFit = 1;
 	FAutoConsoleVariableRef CVarFoamWashFit(TEXT("sailing.FoamWashFit"), GFoamWashFit,
 		TEXT("Foam wash fit (1 on, 0 off): the foam memory reads the boats' wash between the wake grid's cells."));
