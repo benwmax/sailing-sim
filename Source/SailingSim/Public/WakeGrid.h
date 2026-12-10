@@ -72,6 +72,19 @@ public:
 	void ApplyKicks(const TArray<FKick>& Kicks);
 	/** Her draft (m) at a map point, as the step presses it. For the tests. */
 	float DraftAt(const FHull& Hull, const FVector2D& Point) const { return DisplacedDepth(Hull, Point); }
+	/** docs/frigate-teeth/: the depth (m) the step presses for her at a map point: DraftAt, or for a hull whose head would
+	 *  pass kFitHead her own section scaled so its deepest presses kFitHead (FitScale). For the tests. */
+	float PushAt(const FHull& Hull, const FVector2D& Point) const { float Out = 0.f; DisplacedDepth(Hull, Point, &Out); return Out; }
+	/** docs/frigate-teeth/ (Dec 9 2026): the deepest pressure head (m) a hull may put on the surface. The surface is held
+	 *  to +/-0.6 m, so the head that balances a hull has to fit inside that with room for her own waves under her: the
+	 *  frigate and Bluebonnet pressed 1.61 m, and the water beside them stood at the +0.6 m limit all round the ship.
+	 *  0.45 leaves every hull up to the Catalina 30 (0.44 m) pressing exactly what it did. */
+	static constexpr float kFitHead = 0.45f;
+	/** The scale on a hull's pressed section for its canoe depth (m): 1 while 0.7 x the depth fits under the head. */
+	static float FitScale(float CanoeDepth, float Head = kFitHead);
+	/** How far a hull is fitted (0 not at all, 1 scaled to half its head or less): her lane astern is laid wider, whiter
+	 *  and longer-lived by it, since the fitted surface no longer thrashes it white. */
+	static float FitDepth(float CanoeDepth);
 	/** The foam (0..1) at a map point (0 outside). For the tests. */
 	float FoamAt(const FVector2D& Point) const;
 
@@ -80,6 +93,11 @@ public:
 	/** Map position (m) of cell (0, 0); rows run north (X), columns east (Y). */
 	FVector2D Origin() const { return Corner; }
 	const TArray<float>& Heights() const { return H; }
+	/** docs/frigate-teeth/: the height to draw at cell I: the surface with a fitted hull's own depression given back
+	 *  (h + her pressure), so the drawn sea runs level across her skin instead of into a pit under her that the water
+	 *  mesh, coarser than her side at her camera's distance, drew as a slope outside her. The same as Heights() away from
+	 *  fitted hulls, under every other hull, and with bFillFitted off. */
+	float DrawnHeight(int32 I) const { return FMath::Clamp(H[I] + Fill[I], -0.6f, 0.6f); }
 	const TArray<float>& Foam() const { return FoamField; }
 	/** The turbulent lane a hull leaves (0..1, set by her speed): her wake's smooth track, where the stirred water damps the
 	 * wind's ripples for a few lengths astern (sailing-feedback #9). */
@@ -99,10 +117,22 @@ public:
 	/** Bow wave 3 (docs/bow-wave/): make the fold (Fold); off, it stays 1 and the step skips its transform (AWaterSurface sets
 	 *  it from AWaterSurface::BowWave3On before each step). */
 	bool bFold = true;
+	/** docs/frigate-teeth/: a deep hull's push scaled to the head the surface can hold (kFitHead). Off: the counted draft
+	 *  for every hull, as before (AWaterSurface sets it from AWaterSurface::WakeFitOn before each step). */
+	bool bFitPush = true;
+	/** The head a fitted hull's push is scaled to (m): kFitHead. A tuning knob for stills (-SailingWakeFitHead=<m>): a
+	 *  larger head makes a deep hull's waves taller, and the state's limit rises with it (StateLimit) so the water under
+	 *  her still fits; the drawn wake stays within +/-0.6 m either way. */
+	float FitHead = kFitHead;
+	/** The limit the solver's state is held to (m): 0.6, or 1.35 x a raised FitHead. */
+	float StateLimit() const { return bFitPush && FitHead > kFitHead ? FMath::Max(0.6f, 1.35f * FitHead) : 0.6f; }
+	/** docs/frigate-teeth/: DrawnHeight gives a fitted hull's depression back (AWaterSurface: off with bFitPush, or alone
+	 *  with -SailingNoWakeFill). */
+	bool bFillFitted = true;
 
 private:
 	void StepOnce(float Dt, const TArray<FHull>& Hulls);
-	float DisplacedDepth(const FHull& Hull, const FVector2D& Point) const;
+	float DisplacedDepth(const FHull& Hull, const FVector2D& Point, float* OutPush = nullptr) const;
 	float DisplacedDepthAttitude(const FHull& Hull, const FVector2D& Point) const;
 	float SideRatio(const FHull& Hull, const FVector2D& Point) const;
 
@@ -110,8 +140,12 @@ private:
 	float Cell = 0.2f;
 	FVector2D Corner = FVector2D::ZeroVector;
 	TArray<float> H, Velocity, Pressure, Depth, PrevDepth, FoamField, SlickField, SlickScratch, FoldField;
+	TArray<float> Push;                       // per cell, this step: the depth pressed (Depth, or a fitted hull's scaled section)
+	TArray<float> Fill;                       // per cell: the head a fitted hull presses there (DrawnHeight gives it back)
 	TArray<float> Stir, PrevStir;             // per cell, this step and the last: how hard a hull over it stirs the water (0..1, her speed)
 	TArray<float> StirMid, PrevStirMid;       // as Stir, fading to 0 toward her sides: where her bubble trail starts
+	TArray<float> LaneStamp, PrevLaneStamp;   // per cell, this step and the last: the foam a fitted hull over it leaves as she passes (0 for the others)
+	TArray<float> LaneFoam;                   // per cell: a fitted hull's lane (0..1), lasting longer than FoamField's own decay
 	TArray<float> NearStir;                   // per cell, this step: the fastest hull within reach of it (0..1, as Stir)
 	TArray<float> NearFroude;                 // per cell, this step: the highest length Froude number of a hull within reach
 	TArray<float> Omega;                      // per mode, rad/s (deep water)

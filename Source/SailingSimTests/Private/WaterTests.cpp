@@ -1451,6 +1451,8 @@ bool FWaterRingOverlapTest::RunTest(const FString&)
  * 9 kn foams along her bow wave and in her lane astern, not over the sea beside her. Her draft pressed a 4 m head on the
  * grid: the surface beside her sat past the solver's height clamp and counted as moving every step, a flat white sheet
  * wider than her beam (the PC's first stills). Also checks a stopped ship settles.
+ * (docs/frigate-teeth/: since Dec 9 2026 her push is fitted to the solver by default, FWakeGrid::bFitPush, and her lane's
+ * white is laid by the lane foam; SailingSim.Visual.FrigateTeeth.WakeFit holds the fit against the push as before.)
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWaterWakeGridShipTest, "SailingSim.Visual.WakeGridShip", WaterFlags)
 bool FWaterWakeGridShipTest::RunTest(const FString&)
@@ -1532,11 +1534,17 @@ bool FWaterWakeGridAheadTest::RunTest(const FString&)
 	const FBoatModel Model(Config);
 	const Sailing::FHullShape& S = Config.Hulls[0];
 	const float Length = float(S.BowX - S.SternX);
-	struct FTier { const TCHAR* Name; int32 N; float Base; };
-	for (const FTier& Tier : { FTier{ TEXT("High"), 256, 0.25f }, FTier{ TEXT("Medium"), 128, 0.3f } })
+	// docs/frigate-teeth/: her push is now scaled to the head the surface can hold (FWakeGrid::bFitPush), so her waves are
+	// a few centimetres where the overdriven solver's were tens (its state at the 0.6 m limit all round her): fitted, her
+	// wake astern must still be there (2 cm of spread) and many times what lies ahead; as before (bFit false), the old numbers.
+	struct FTier { const TCHAR* Name; int32 N; float Base; bool bFit; };
+	for (const FTier& Tier : { FTier{ TEXT("High"), 256, 0.25f, true }, FTier{ TEXT("Medium"), 128, 0.3f, true },
+		FTier{ TEXT("High, push as before"), 256, 0.25f, false }, FTier{ TEXT("Medium, push as before"), 128, 0.3f, false } })
 	{
 		FWakeGrid Grid;
 		Grid.Init(Tier.N, FWakeGrid::CellFor(Tier.N, Tier.Base, Length));
+		Grid.bFitPush = Tier.bFit;
+		Grid.bFillFitted = Tier.bFit;
 		TestTrue(FString::Printf(TEXT("%s: the grid (%.0f m) spans 3.5 of her %.0f m"), Tier.Name, Tier.N * Grid.CellSize(), Length),
 			Tier.N * Grid.CellSize() >= 3.5f * Length - 0.01f);
 		const float Speed = 4.6f;   // 9 kn
@@ -1574,7 +1582,7 @@ bool FWaterWakeGridAheadTest::RunTest(const FString&)
 		AddInfo(FString::Printf(TEXT("%s, %.2f m cells, 9 kn: the surface's spread ahead of her %.3f m (%.0f cells), astern %.3f m (%.0f cells)"),
 			Tier.Name, Grid.CellSize(), Ahead, Num[0], Astern, Num[1]));
 		TestTrue(FString::Printf(TEXT("%s: the grid reaches 20 m ahead of her and astern"), Tier.Name), Num[0] > 10.0 && Num[1] > 10.0);
-		TestTrue(FString::Printf(TEXT("%s: her wake runs astern"), Tier.Name), Astern > 0.05);
+		TestTrue(FString::Printf(TEXT("%s: her wake runs astern"), Tier.Name), Astern > (Tier.bFit ? 0.02 : 0.05));
 		TestTrue(FString::Printf(TEXT("%s: no wake ahead of her bow (under a third of astern's)"), Tier.Name), Ahead >= 0.0 && Ahead < Astern / 3.0);
 	}
 	return true;
