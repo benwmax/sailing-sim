@@ -124,4 +124,55 @@ namespace Sailing
 		double SpeedBefore = 0.0; // her speed through the water when the manoeuvre started (m/s)
 		FAutopilot Pilot;        // the helmsman when the order is a course
 	};
+	/**
+	 * docs/frigate-gripe/ (sailing-feedback #39): her crew ease the after sails when she gripes. Close-hauled or reaching in
+	 * a fresh, gusty breeze a square-rigger under a press of sail gripes (her weather helm grows faster than the rudder's
+	 * grip, worst at low speed); with the helm hard up she still comes up into the wind until her yards are aback and she
+	 * makes sternway. The officer of the watch had the spanker brailed up and the mizzen's sails clewed up (the sails abaft
+	 * her pivot are what turn her up), so the headsails and the fore and main bear her away, and set them again once she
+	 * steered easily. Plain logic: the game's demo helmsman runs it after its autopilot (-SailingHoldTWA, soaks, benches);
+	 * the player's own sail orders are theirs.
+	 */
+	struct SAILINGPHYSICS_API FShipGripeEase
+	{
+		double GripeDeg = 8.0;        // she is griping: this far or more inside the course (toward the wind)...
+		double HelmShare = 0.9;       // ...with the helm at least this share of what the helmsman may give
+		double GripeSeconds = 3.0;    // for this long...
+		double CourseSteadySeconds = 20.0; // ...on a course held this long...
+		double TurningDegPerSecond = 0.25; // ...and not paying off toward it this fast (a bear-away is not a gripe: a ship
+		                                   // takes half a minute and more to come round 60 degrees)
+		double TurnMeanSeconds = 5.0;      // (her turn rate, a mean over about this long)
+		// The after sails are set again once she steers easily: in for MinEasedSeconds at least, the helm's mean (over about
+		// HelmMeanSeconds) under ClearHelmShare of the helmsman's limit, not griping now, and either the breeze has eased (the
+		// wind's mean over about WindMeanSeconds under SetAgainWindShare of what it was when she griped) or they have been in
+		// RetrySeconds. (Set again soon in the same wind, she gripes again as they draw, and offline at 30 kn under all plain
+		// sail that caught her aback before they were in again.)
+		double MinEasedSeconds = 120.0;
+		double RetrySeconds = 600.0;
+		double WindMeanSeconds = 120.0;
+		double SetAgainWindShare = 0.8;
+		double HelmMeanSeconds = 30.0;
+		double ClearHelmShare = 0.5;
+
+		/** After the helmsman's step: TargetTwaDeg is his course (deg, signed), MaxTiller his limit, Controls.Tiller his helm.
+		 *  While eased, the spanker is down and the aftmost square-rigged mast's sails clewed up; on clearing they go back to
+		 *  what they were (an order given meanwhile is kept: only the sails it eased are put back). */
+		void Update(const FBoatModel& Boat, double TargetTwaDeg, double MaxTiller, double Dt, FBoatControls& Controls);
+		/** Ends an ease at once, setting the sails it took in again (a new sail plan). */
+		void Reset(const FBoatConfig& C, FBoatControls& Controls);
+		/** Forgets everything without touching the controls (the boat restarted with new ones). */
+		void Forget();
+
+		bool IsEased() const { return bEased; }
+		int Eases() const { return Count; }
+
+	private:
+		void Restore(const FBoatConfig& C, FBoatControls& Controls);
+		bool bEased = false;
+		double GripeFor = 0.0, EasedFor = 0.0, HelmMean = 0.0, WindMean = -1.0, EaseWind = 0.0, CourseFor = 0.0, LastCourse = 1e9, LastTwa = -1.0, TurnRate = 0.0;
+		int Count = 0;
+		bool bSavedMainDown = false;
+		ESailSet Saved[kMaxSquareSails] = {};
+		bool bTook[kMaxSquareSails] = {};
+	};
 }

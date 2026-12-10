@@ -232,4 +232,74 @@ namespace Sailing
 		}
 		return false;
 	}
+	void FShipGripeEase::Update(const FBoatModel& Boat, double TargetTwaDeg, double MaxTiller, double Dt, FBoatControls& Controls)
+	{
+		const FBoatConfig& C = Boat.GetConfig();
+		if (!C.HasSquareRig()) return;
+		const double Twa = std::fabs(Boat.GetTelemetry().TrueWindAngle) * kRadToDeg;
+		const double Course = std::fabs(TargetTwaDeg);
+		const double Helm = MaxTiller > 0.0 ? std::fabs(Controls.Tiller) / MaxTiller : 0.0;
+		CourseFor = std::fabs(Course - LastCourse) < 0.5 ? CourseFor + Dt : 0.0;
+		LastCourse = Course;
+		if (Dt > 0.0 && LastTwa >= 0.0) TurnRate += ((Twa - LastTwa) / Dt - TurnRate) * std::min(Dt / TurnMeanSeconds, 1.0);
+		LastTwa = Twa;
+		const bool bGriping = Twa < Course - GripeDeg && Helm >= HelmShare && CourseFor >= CourseSteadySeconds && TurnRate < TurningDegPerSecond;
+		GripeFor = bGriping ? GripeFor + Dt : 0.0;
+		HelmMean += (Helm - HelmMean) * std::min(Dt / HelmMeanSeconds, 1.0);
+		const double Wind = Boat.GetTelemetry().TrueWindSpeed;
+		WindMean = WindMean < 0.0 ? Wind : WindMean + (Wind - WindMean) * std::min(Dt / WindMeanSeconds, 1.0);
+		EasedFor = bEased ? EasedFor + Dt : 0.0;
+		if (!bEased && GripeFor >= GripeSeconds)
+		{
+			// The after sails: the spanker and the aftmost mast that carries square sails (the mizzen).
+			int After = -1;
+			for (const FSquareSailDef& S : C.Square.Sails) After = std::max(After, S.Mast);
+			bSavedMainDown = Controls.bMainDown;
+			Controls.bMainDown = true;
+			for (int I = 0; I < int(C.Square.Sails.size()) && I < kMaxSquareSails; ++I)
+			{
+				bTook[I] = C.Square.Sails[I].Mast == After && Controls.SquareSet[I] == ESailSet::Set;
+				Saved[I] = Controls.SquareSet[I];
+				if (bTook[I]) Controls.SquareSet[I] = ESailSet::Clewed;
+			}
+			bEased = true;
+			EaseWind = WindMean;
+			++Count;
+		}
+		else if (bEased && EasedFor >= MinEasedSeconds && HelmMean < ClearHelmShare && !bGriping
+			&& (WindMean < SetAgainWindShare * EaseWind || EasedFor >= RetrySeconds))
+		{
+			Restore(C, Controls);
+		}
+	}
+
+	void FShipGripeEase::Restore(const FBoatConfig& C, FBoatControls& Controls)
+	{
+		if (!bEased) return;
+		// The spanker as it was, unless an order set it again while eased.
+		if (Controls.bMainDown) Controls.bMainDown = bSavedMainDown;
+		for (int I = 0; I < int(C.Square.Sails.size()) && I < kMaxSquareSails; ++I)
+		{
+			// Only the sails this ease clewed up, and only if nothing changed them since.
+			if (bTook[I] && Controls.SquareSet[I] == ESailSet::Clewed) Controls.SquareSet[I] = Saved[I];
+			bTook[I] = false;
+		}
+		bEased = false;
+		GripeFor = EasedFor = 0.0;
+	}
+
+	void FShipGripeEase::Reset(const FBoatConfig& C, FBoatControls& Controls)
+	{
+		Restore(C, Controls);
+		Forget();
+	}
+
+	void FShipGripeEase::Forget()
+	{
+		bEased = false;
+		GripeFor = EasedFor = HelmMean = CourseFor = TurnRate = 0.0;
+		WindMean = LastTwa = -1.0;
+		LastCourse = 1e9;
+		for (bool& B : bTook) B = false;
+	}
 }
