@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "VisualPipeline.h"
+#include "PixelFormat.h"
 
 /**
  * Film mode (docs/film-mode/): dev-only tools for recording the demo reel from the game itself. Nothing a player sees:
@@ -23,6 +24,9 @@
  *
  * With a fixed step (-benchmark -fps=60, or -UseFixedTimeStep), -SailingRecord=<s> -SailingRecordInterval=<s> are counted
  * in frames (FFilmFrameClock): exactly round(record / interval) frames, one every round(interval / step) frames.
+ *
+ *   -SailingRecordVideo[=<file>]     those frames go to a video file through ffmpeg (FFilmVideoSettings, FilmVideoRecorder.h)
+ *                                    instead of one PNG each: read back from the GPU without a render flush
  */
 
 /** Whether the engine steps a fixed time each frame: benchmarking (-benchmark, the step from -fps) or -UseFixedTimeStep.
@@ -189,3 +193,39 @@ SAILINGSIM_API EFilmViewMode FilmViewMode();
  * 89ec83ed), so it is never forced here. Returns whether a pass was applied.
  */
 SAILINGSIM_API bool ApplyFilmViewMode(class UGameViewportClient* Viewport, class UWorld* World);
+
+/**
+ * -SailingRecordVideo[=<file .mkv>] (docs/film-mode/README.md, "Video"): the frame clock's frames are copied from the
+ * window's back buffer (after the UI, as the PNGs are) with no render flush and piped to ffmpeg as raw video, instead of a
+ * PNG each (a render flush and a synchronous compress: about 1.2 s a 4K frame on the PC; 41 ms this way). Only with the frame clock; the PNGs stay the
+ * default and the fallback.
+ *
+ *   -SailingFfmpeg=<exe>             ffmpeg to run (default "ffmpeg", on the PATH)
+ *   -SailingFfmpegArgs="<args>"      the encode settings in place of DefaultEncodeArgs (e.g. "-c:v libx265 -crf 6")
+ *   -SailingRecordLossless           the default encoder's lossless tune instead of constant QP 12
+ *   -SailingRecordVideoExact         the engine's own screenshot handed over in memory (the PNG path's pixels and its
+ *                                    render flush, ~140 ms a 4K frame) instead of the back buffer copy
+ */
+struct SAILINGSIM_API FFilmVideoSettings
+{
+	FString OutPath;                    // as given; empty = Bench/rec/<shot>.mkv
+	FString Ffmpeg = TEXT("ffmpeg");
+	FString EncodeArgs;                 // -SailingFfmpegArgs; empty = DefaultEncodeArgs()
+	bool bLossless = false;
+	bool bExact = false;                // -SailingRecordVideoExact: the engine's screenshot instead of the back buffer copy
+
+	/** Whether the command line asks for a video (Out filled in then). */
+	static bool Parse(const TCHAR* CommandLine, FFilmVideoSettings& Out);
+	/** The file to write: OutPath (a relative one under SavedDir), or SavedDir/Bench/rec/<shot>.mkv. */
+	FString ResolvedPath(const FString& SavedDir, const FString& ShotName) const;
+	/** NVENC HEVC at 4:4:4 10-bit, BT.709: constant QP 12 (near lossless), or the lossless tune. */
+	FString DefaultEncodeArgs() const;
+	/** ffmpeg's whole argument line: raw frames of this size, pixel format (FilmVideoPixFmt) and rate on stdin. */
+	FString FfmpegArgs(int32 Width, int32 Height, double Fps, const TCHAR* InPixFmt, const FString& OutFile) const;
+};
+
+/** ffmpeg's name for a back buffer's pixel format, or nullptr when the recorder can't take it (HDR float buffers). */
+SAILINGSIM_API const TCHAR* FilmVideoPixFmt(EPixelFormat Format);
+
+/** A frame rate as ffmpeg's -framerate: whole numbers bare (60), else six decimals (1 / 0.0166667 is 60). */
+SAILINGSIM_API FString FilmVideoRate(double Fps);

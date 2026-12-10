@@ -96,6 +96,8 @@ public:
 	 *  (Ahead). The frame pair has to advance when Ahead passes the newer frame, not when the clock does, or the blend
 	 *  clamps at the newer frame and the chop holds, then jumps (under half speed on ~30% of the PC's frames). */
 	static constexpr double kDetailStepSeconds = 1.0 / 30.0;
+	/** Film mode's -SailingRecordLog: the short-wave pair, the workers in flight and the wake's render clock, one line. */
+	FString FilmDebugState() const;
 	/** The render clock's step, smoothed (the next frame's length is predicted from it): a frame that repeats the
 	 *  clock (photo mode holds the world) leaves it as it is, so the chop doesn't creep back while held. */
 	struct FDetailClock

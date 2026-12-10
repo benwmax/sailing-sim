@@ -279,4 +279,65 @@ bool FFilmShotMovesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Film video (-SailingRecordVideo): the switches, the file and ffmpeg's argument line. No ffmpeg is run here.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFilmVideoArgsTest, "SailingSim.Smoke.FilmMode.VideoArgs", FilmModeTestsLocal::FilmFlags)
+bool FFilmVideoArgsTest::RunTest(const FString& Parameters)
+{
+	FFilmVideoSettings S;
+	TestFalse(TEXT("no switch, no video"), FFilmVideoSettings::Parse(TEXT("-benchmark -fps=60 -SailingRecord=8 -SailingRecordInterval=0.0166667"), S));
+	TestFalse(TEXT("no command line, no video"), FFilmVideoSettings::Parse(nullptr, S));
+
+	TestTrue(TEXT("the bare switch"), FFilmVideoSettings::Parse(TEXT("-benchmark -SailingRecord=8 -SailingRecordVideo -SailingShot=orbit"), S));
+	TestTrue(TEXT("bare: no path"), S.OutPath.IsEmpty());
+	TestEqual(TEXT("bare: ffmpeg from the PATH"), S.Ffmpeg, FString(TEXT("ffmpeg")));
+	TestFalse(TEXT("bare: not lossless"), S.bLossless);
+	TestFalse(TEXT("bare: the back buffer copy"), S.bExact);
+	TestEqual(TEXT("bare: Bench/rec/<shot>.mkv"), S.ResolvedPath(TEXT("C:/Saved"), TEXT("orbit-hero")), FString(TEXT("C:/Saved/Bench/rec/orbit-hero.mkv")));
+
+	TestTrue(TEXT("with a file and options"), FFilmVideoSettings::Parse(
+		TEXT("-SailingRecord=8 -SailingRecordVideo=reel/take3.mkv -SailingFfmpeg=\"C:/Tools/ffmpeg 7/bin/ffmpeg.exe\" -SailingRecordLossless"), S));
+	TestEqual(TEXT("the file as given"), S.OutPath, FString(TEXT("reel/take3.mkv")));
+	TestEqual(TEXT("a relative file under Saved"), S.ResolvedPath(TEXT("C:/Saved"), TEXT("x")), FString(TEXT("C:/Saved/reel/take3.mkv")));
+	TestEqual(TEXT("an ffmpeg path with spaces"), S.Ffmpeg, FString(TEXT("C:/Tools/ffmpeg 7/bin/ffmpeg.exe")));
+	TestTrue(TEXT("lossless"), S.bLossless);
+	TestTrue(TEXT("lossless uses NVENC's lossless tune"), S.DefaultEncodeArgs().Contains(TEXT("-tune lossless")));
+	TestFalse(TEXT("lossless sets no QP"), S.DefaultEncodeArgs().Contains(TEXT("-qp")));
+
+	TestTrue(TEXT("with the exact switch"), FFilmVideoSettings::Parse(TEXT("-SailingRecordVideo -SailingRecordVideoExact"), S));
+	TestTrue(TEXT("exact: the engine's screenshot"), S.bExact);
+	TestFalse(TEXT("the exact switch alone asks for no video"), FFilmVideoSettings::Parse(TEXT("-SailingRecord=8 -SailingRecordVideoExact"), S));
+
+	TestTrue(TEXT("an absolute file"), FFilmVideoSettings::Parse(TEXT("-SailingRecordVideo=D:/takes/a.mkv"), S));
+	TestEqual(TEXT("an absolute file stays"), S.ResolvedPath(TEXT("C:/Saved"), TEXT("x")), FString(TEXT("D:/takes/a.mkv")));
+
+	// The default encode: NVENC HEVC, near lossless, 4:4:4 at 10 bits, BT.709 tags.
+	FFilmVideoSettings D;
+	const FString Enc = D.DefaultEncodeArgs();
+	TestTrue(TEXT("hevc_nvenc"), Enc.Contains(TEXT("-c:v hevc_nvenc")));
+	TestTrue(TEXT("constant QP 12"), Enc.Contains(TEXT("-rc constqp -qp 12")));
+	TestTrue(TEXT("4:4:4 in 16-bit words"), Enc.Contains(TEXT("format=yuv444p16le")));
+	TestTrue(TEXT("BT.709 matrix"), Enc.Contains(TEXT("out_color_matrix=bt709")));
+	const FString Line = D.FfmpegArgs(3840, 2160, 1.0 / 0.0166667, TEXT("bgra"), TEXT("C:/Saved/Bench/rec/a.mkv"));
+	TestTrue(TEXT("raw frames on stdin"), Line.Contains(TEXT("-f rawvideo -pix_fmt bgra -s 3840x2160 -framerate 60 -i -")));
+	TestTrue(TEXT("the encode follows the input"), Line.Contains(TEXT("-i - -vf ")));
+	TestTrue(TEXT("the file last, quoted"), Line.EndsWith(TEXT("\"C:/Saved/Bench/rec/a.mkv\"")));
+	TestTrue(TEXT("overwrites"), Line.Contains(TEXT(" -y ")));
+
+	// -SailingFfmpegArgs replaces the encode settings (a CPU x265, or VideoToolbox on a Mac).
+	TestTrue(TEXT("own encode args"), FFilmVideoSettings::Parse(TEXT("-SailingRecordVideo -SailingFfmpegArgs=\"-c:v libx265 -crf 6 -pix_fmt yuv444p10le\""), S));
+	const FString Own = S.FfmpegArgs(1920, 1080, 30.0, TEXT("rgba"), TEXT("o.mkv"));
+	TestTrue(TEXT("own args used"), Own.Contains(TEXT("-i - -c:v libx265 -crf 6 -pix_fmt yuv444p10le \"o.mkv\"")));
+	TestFalse(TEXT("no NVENC then"), Own.Contains(TEXT("nvenc")));
+	TestTrue(TEXT("30 fps"), Own.Contains(TEXT("-framerate 30 ")));
+
+	// Rates and back buffer formats.
+	TestEqual(TEXT("60 bare"), FilmVideoRate(59.99988), FString(TEXT("60")));
+	TestEqual(TEXT("23.976 kept"), FilmVideoRate(24000.0 / 1001.0), FString(TEXT("23.976024")));
+	TestEqual(TEXT("BGRA8"), FString(FilmVideoPixFmt(PF_B8G8R8A8)), FString(TEXT("bgra")));
+	TestEqual(TEXT("RGBA8"), FString(FilmVideoPixFmt(PF_R8G8B8A8)), FString(TEXT("rgba")));
+	TestEqual(TEXT("10-bit"), FString(FilmVideoPixFmt(PF_A2B10G10R10)), FString(TEXT("x2bgr10le")));
+	TestTrue(TEXT("HDR float refused"), FilmVideoPixFmt(PF_FloatRGBA) == nullptr);
+	return true;
+}
+
 #endif
