@@ -196,6 +196,11 @@ private:
 	struct FWeatherMapFrame { Sailing::FWeatherMap Map; TArray<FFloat16> Half; TArray<FFloat16> TopHalf; };
 	Sailing::FWeatherMap LastWeatherMap;
 	float SunVisibility = 1.f; // smoothed transmittance toward the sun through the clouds (layered clouds)
+	/** docs/storm-sun-shadows/: the smoothing starts from the cloud map's first sample (and again after a weather-time jump);
+	 *  Fresh tells the sun-shadow rule this frame's value was seeded, not smoothed. */
+	bool bSunVisibilitySeeded = false;
+	bool bSunVisibilityFresh = false;
+	double SunVisibilityWeatherTime = 0.0;
 	bool bHasWeatherMap = false;
 	TFuture<FWeatherMapFrame> PendingWeatherMap;
 	bool bWeatherMapPending = false;

@@ -1078,7 +1078,23 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		const FGustFront& F = W.Front;
 		const double Seen = LastWeatherMap.SunTransmittance(W.Sky, F, F.SpeedMs * (GM->GetSimTime() - F.StartTime), GM->GetWeatherTime(), Cam.X, Cam.Y,
 			FMath::Cos(E) * FMath::Cos(A), FMath::Cos(E) * FMath::Sin(A), FMath::Sin(E));
-		SunVisibility = FMath::FInterpTo(SunVisibility, float(Seen), GetWorld()->GetDeltaSeconds(), 1.5f);
+		// docs/storm-sun-shadows/: the smoothing started from full sun, so a session that began under a storm deck lit the
+		// boat and cast its hard shadow for the ~4 s the visibility took to fall. It now starts from the first real sample of
+		// the cloud map, and again after a jump in weather time (a restart, a bench list's next view, a card); the shadow rule
+		// is told, so it can start with the shadows already off. -SailingClassicSunShadows keeps the old fade-in.
+		const double WeatherT = GM->GetWeatherTime();
+		if (StormSunShadowMode() != SailingSunShadows::EMode::Classic
+			&& (!bSunVisibilitySeeded || FMath::Abs(WeatherT - SunVisibilityWeatherTime) > SailingSunShadows::ReseedAfterJumpSeconds))
+		{
+			SunVisibility = float(Seen);
+			bSunVisibilitySeeded = true;
+			bSunVisibilityFresh = true;
+		}
+		else
+		{
+			SunVisibility = FMath::FInterpTo(SunVisibility, float(Seen), GetWorld()->GetDeltaSeconds(), 1.5f);
+		}
+		SunVisibilityWeatherTime = WeatherT;
 		// docs/overcast-brightness/: the 12% floor stood for the light a deck scatters down. Under a closed deck that light
 		// now comes from the deck itself (its base glows, DeckGlow below, and the sky light carries it to the ground), so the
 		// direct beam has no floor there.
@@ -1235,7 +1251,7 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		SailingSunShadows::EChange ShadowChange = SailingSunShadows::EChange::None;
 		if (ShadowMode == SailingSunShadows::EMode::Full)
 		{
-			ShadowChange = SunShadowRule.Update(GM->GetSimTime(), SunComp->DiffuseScale, Direct);
+			ShadowChange = SunShadowRule.Update(GM->GetSimTime(), SunComp->DiffuseScale, Direct, bSunVisibilityFresh);
 		}
 		else
 		{
@@ -1249,6 +1265,7 @@ void ASailingEnvironment::UpdateSun(double Hour)
 			SunComp->SetDiffuseScale(NewDiffuse);
 			SunComp->SetSpecularScale(FMath::Square(NewDiffuse));
 		}
+		bSunVisibilityFresh = false;
 		if (ShadowChange != SailingSunShadows::EChange::None)
 		{
 			UE_LOG(LogSailing, Log, TEXT("Storm sun shadows %s at sim %.2f s: wanted direct %.3f, applied diffuse %.3f, cloud shade %.3f, sun elevation %.1f"),

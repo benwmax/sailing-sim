@@ -15,8 +15,10 @@
  * Two parts, both plain logic so SailingSim.Visual.StormSunShadows can hold them:
  *  1. NextDiffuse: the applied scale reaches exactly 0 when the wanted Direct is under SnapZeroBelow, the way it already
  *     snaps to exactly 1 in sunshine.
- *  2. FRule: the sun's shadows go off once the applied scale has been exactly 0 for OffAfterSeconds (and at least
- *     MinOnSeconds after they last came on, so a ragged shelf edge crossing the sun cannot flicker them), and come back
+ *  2. FRule: the sun's shadows go off once the applied scale has been exactly 0 for OffAfterSeconds, and at least
+ *     MinOnSeconds after they last came on (so a ragged shelf edge crossing the sun cannot flicker them); at once when a
+ *     session starts, or the weather time jumps, under the deck (bFresh: UpdateSun seeds the sun's smoothed visibility
+ *     from the cloud map's first sample instead of fading it down from full sun over ~4 s). They come back
  *     the moment the wanted Direct passes OnAbove, with the applied scale held at 0 for that frame: the shadows exist
  *     before any sunlight shows. Coming back is never delayed, so light never lands without its shadows.
  *
@@ -40,6 +42,9 @@ namespace SailingSunShadows
 	inline constexpr double OffAfterSeconds = 3.0;
 	/** Shadows stay on at least this long (s) after they came back, so a shelf's ragged edge cannot flicker them. */
 	inline constexpr double MinOnSeconds = 5.0;
+
+	/** A jump in weather time larger than this (s) between frames seeds the sun's smoothed visibility afresh. */
+	inline constexpr double ReseedAfterJumpSeconds = 2.0;
 
 	/** Mode from the command line: 0 classic (today), 1 snap only (shadows always on), 2 snap and rule (default). */
 	enum class EMode : uint8 { Classic = 0, SnapOnly = 1, Full = 2 };
@@ -76,14 +81,23 @@ namespace SailingSunShadows
 		void Reset() { *this = FRule(); }
 
 		/** Steps the rule at Now with the scale applied so far and this frame's wanted Direct. On TurnedOn the caller
-		 *  keeps the applied scale at 0 this frame. */
-		EChange Update(double Now, float Applied, float Want)
+		 *  keeps the applied scale at 0 this frame. bFresh: Want was just seeded from the cloud map (the session's first
+		 *  sample, or after a weather-time jump), not smoothed toward it; with nothing wanted the shadows go at once (the
+		 *  caller snaps the scale to 0 the same frame), so a session that starts under the deck never draws them. */
+		EChange Update(double Now, float Applied, float Want, bool bFresh = false)
 		{
 			// A clock that went back (a restart, a bench list's next view) starts the timers again, shadows as they are.
 			if (Now < LastChange || (ZeroSince >= 0.0 && Now < ZeroSince))
 			{
 				LastChange = -1e9;
 				ZeroSince = -1.0;
+			}
+			if (bFresh && bOn && Want < SnapZeroBelow)
+			{
+				bOn = false;
+				LastChange = Now;
+				ZeroSince = -1.0;
+				return EChange::TurnedOff;
 			}
 			if (!bOn)
 			{

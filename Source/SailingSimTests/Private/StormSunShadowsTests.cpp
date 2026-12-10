@@ -161,4 +161,33 @@ bool FSailingStormSunClockTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingStormSunFreshTest, "SailingSim.Visual.StormSunShadows.FreshStart", StormSunShadowsTestsLocal::StormSunShadowsFlags)
+bool FSailingStormSunFreshTest::RunTest(const FString&)
+{
+	using namespace SailingSunShadows;
+	// A session that starts under the deck: the first seeded value has nothing wanted, so the shadows go that frame (the
+	// caller snaps the scale from 1 to 0 the same frame), with no 3 s hold of a lit, shadowed boat.
+	{
+		FRule Rule;
+		TestTrue(TEXT("fresh under the deck: off at once"), Rule.Update(0.5, 1.f, 0.f, true) == EChange::TurnedOff && !Rule.bOn);
+		float Out = -1.f;
+		TestTrue(TEXT("fresh under the deck: the scale snaps to 0 the same frame"), NextDiffuse(1.f, 0.f, true, Out) && Out == 0.f);
+		TestTrue(TEXT("then back the moment light is wanted"), Rule.Update(1.0, 0.f, 0.3f) == EChange::TurnedOn);
+	}
+	// Fresh in sunshine, or a wanted value between the snap and OnAbove: no change (the normal rule decides).
+	{
+		FRule Rule;
+		TestTrue(TEXT("fresh in sunshine: on"), Rule.Update(0.5, 1.f, 1.f, true) == EChange::None && Rule.bOn);
+		FRule R2;
+		TestTrue(TEXT("fresh at a trace of light: no change"), R2.Update(0.5, 1.f, 0.015f, true) == EChange::None && R2.bOn);
+	}
+	// A weather-time jump into the storm while the shadows are on: off at once, even within MinOnSeconds of coming on.
+	{
+		FRule Rule;
+		Rule.Update(10.0, 1.f, 1.f);
+		TestTrue(TEXT("jump into the deck: off at once"), Rule.Update(10.1, 1.f, 0.f, true) == EChange::TurnedOff);
+	}
+	return true;
+}
+
 #endif

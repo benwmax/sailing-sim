@@ -29,6 +29,11 @@ shadows, so its own saving has to be measured.
    passes 0.02, and the applied scale is held at 0 on that frame, so the shadows exist before any sunlight shows. Coming
    back is never delayed: there is no frame with sunlight and no shadows (the tests count them).
 3. `UpdateSun`: `bShadows = Elevation > 2.0 && SunShadowRule.bOn` (the horizon rule is unchanged).
+4. **Fresh start.** The sun's smoothed visibility used to start at full sun and take about 4 s to fall, so a session
+   that began under the deck (the gate's storm view, a weather card) lit the boat and cast the hard shadow for about 7 s
+   (the Mac's first run logged OFF at sim 7.17 s in every storm round). It now starts from the cloud map's first real
+   sample, and again after a weather-time jump of more than 2 s; on that frame (`bFresh`) the rule turns the shadows off
+   at once when nothing is wanted, and the scale snaps to 0 the same frame.
 
 It follows the light, not the weather's name: Direct is the cloud map's transmittance toward the sun, so it rises when
 the deck breaks or a low sun shines in under the shelf. Lightning, moon and bolt lights never cast shadows and are
@@ -47,10 +52,31 @@ elevation`.
 
 ## Tests
 
-`SailingSim.Visual.StormSunShadows.Snap`, `.Rule`, `.NoFlicker`, `.ClockBack`: the old rule rests above 0 and the new
+`SailingSim.Visual.StormSunShadows.Snap`, `.Rule`, `.NoFlicker`, `.ClockBack`, `.FreshStart`: the old rule rests above 0 and the new
 one reaches 0; the shelf arriving turns the shadows off about 3 s after the light goes; the deck breaking brings them
 back on the frame Direct passes 0.02 with the scale still 0; a ragged shelf edge (light every 2 s) never turns them
-off; at 20, 60 and 144 fps no frame is lit without shadows.
+off; at 20, 60 and 144 fps no frame is lit without shadows; a session that starts (or jumps) under the deck turns them
+off on its first sample.
+
+## Measured (Mac job p930, head 495bb6f58, before the fresh start)
+
+Gate storm view (DEMO=1, J/22, 12 s), warm-up + 5 alternating rounds in one session; fps / GPU ms:
+
+| View | main 79074a1df | head | head classic |
+|---|---|---|---|
+| Storm High | 45.3 / 21.15 | 48.9 / 19.34 | 45.2 / 21.12 |
+| Storm Medium | 62.2 / 15.86 | 68.9 / 14.28 | 63.5 / 15.55 |
+| Slip High | 44.3 / 21.71 | 44.0 / 21.78 | |
+
+The OFF line came at sim 7.17 s, inside the 12 s window; after it the frame traces give about -2.8 ms on High and
+-2.3 ms on Medium, as with every shadow off (Dec 10: -3.08 / -2.48). The fresh start (item 4) moves OFF to the first
+cloud-map sample.
+
+Stills, same frame (TWA 100 held, 6 s warm-up, High, no HUD, no lightning), the Mac's read: main shows the hard,
+near-black shadow of sails and hull on the water; this change removes it (water evenly lit, sails flat); with
+`-SailingStormSunShadows=1` (scale exactly 0, shadows kept) the shadow is still there, as dark as main's. So the
+water's darkening follows the sun's shadow map, not the diffuse scale: switching the shadows off is what fixes the
+look. No visible change in the fog round the boat.
 
 ## Still to measure (Mac)
 
