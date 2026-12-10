@@ -25,8 +25,14 @@ CURTAIN_LINES = [
     "float sid = floor(Seed * 1000.0 + 0.5);",
     "sm += 35.0 * sin(sm * 0.0031 + Seed * 23.0);",
     "float sa = sm / 150.0;",
+    "float sai = floor(sa);",
+    "float saf = sa - sai;",
+    "saf = saf * saf * (3.0 - 2.0 * saf);",
     "float sna = lerp(BHASH(float2(sai, sid)), BHASH(float2(sai + 1.0, sid)), saf);",
     "float sb = sm / 45.0 + 0.37;",
+    "float sbi = floor(sb);",
+    "float sbf = sb - sbi;",
+    "sbf = sbf * sbf * (3.0 - 2.0 * sbf);",
     "float snb = lerp(BHASH(float2(sbi, sid + 1000.0)), BHASH(float2(sbi + 1.0, sid + 1000.0)), sbf);",
     "float striae = clamp(0.8 + 0.58 * ShaftGain * (0.6 * sna + 0.4 * snb - 0.5), 0.6, 1.0);",
 ]
@@ -34,8 +40,14 @@ WALL_LINES = [
     "float wm = UV.x * 40000.0;",
     "wm += 600.0 * sin(wm * 0.00019 + 1.3);",
     "float wa = wm / 2500.0;",
+    "float wai = floor(wa);",
+    "float waf = wa - wai;",
+    "waf = waf * waf * (3.0 - 2.0 * waf);",
     "float wna = lerp(BHASH(float2(wai, 57.0)), BHASH(float2(wai + 1.0, 57.0)), waf);",
     "float wb = wm / 900.0 + 0.41;",
+    "float wbi = floor(wb);",
+    "float wbf = wb - wbi;",
+    "wbf = wbf * wbf * (3.0 - 2.0 * wbf);",
     "float wnb = lerp(BHASH(float2(wbi, 1057.0)), BHASH(float2(wbi + 1.0, 1057.0)), wbf);",
     "float shafts = clamp(0.85 + 0.44 * ShaftGain * (0.6 * wna + 0.4 * wnb - 0.5), 0.7, 1.0);",
 ]
@@ -139,6 +151,10 @@ def main():
     check("text", not missing and cur and wall, "all mirrored lines present" if not missing else "missing: " + "; ".join(missing))
     uses = ("BOAT_HASH_HLSL + RAIN_CURTAIN_CODE" in src) and ("BOAT_HASH_HLSL + RAIN_WALL_CODE" in src)
     check("text (hash)", uses, "both custom nodes prepend BOAT_HASH_HLSL")
+    wired = len(re.findall(r'"ShaftGain": scalar\(mat, "ShaftGain", 1\.0,', src)) == 2 and \
+        ("a = Amount * 0.6 * veil * striae * fall * top * low * edge;" in cur) and \
+        ("return saturate(Amount * 0.75 * shafts * top * low * edge);" in wall)
+    check("text (wiring)", wired, "ShaftGain is an input of both nodes (default 1) and striae/shafts still reach the opacity")
 
     u = np.linspace(0.0, 1.0, 8192, endpoint=False)
     seeds = np.arange(1000) / 1000.0
