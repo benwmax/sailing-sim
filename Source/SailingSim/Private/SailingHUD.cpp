@@ -11,6 +11,7 @@
 #include "UI/SailSplash.h"
 #include "UI/SailHud.h"
 #include "UI/SailPhotoPanel.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Kismet/GameplayStatics.h"
