@@ -718,6 +718,17 @@ void ASailingEnvironment::BeginPlay()
 	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier"), bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
 		RainDrops ? RainDrops->GetInstanceCount() : 0);
 	RainCurtainMaterial = RainCurtains->CreateAndSetMaterialInstanceDynamic(0);
+	// docs/rain-curtain-shafts: the far curtains' and the rain wall's uneven shafts (M_RainCurtain/M_RainWall ShaftGain, 1 by
+	// default, 0 flat). -SailingRainShafts=<f> tunes them without a material rebuild; unset, the wall keeps its plain material.
+	float RainShafts = 1.f;
+	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingRainShafts="), RainShafts))
+	{
+		RainShafts = FMath::Clamp(RainShafts, 0.f, 4.f);
+		if (RainCurtainMaterial) RainCurtainMaterial->SetScalarParameterValue(TEXT("ShaftGain"), RainShafts);
+		if (UMaterialInstanceDynamic* WallMID = RainWall ? RainWall->CreateAndSetMaterialInstanceDynamic(0) : nullptr)
+			WallMID->SetScalarParameterValue(TEXT("ShaftGain"), RainShafts);
+		SAIL_LOG(Display, TEXT("Rain curtains: shaft gain %.2f"), RainShafts);
+	}
 	if (UMaterialInterface* Scud = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Scud.M_Scud"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		ScudCards->SetMaterial(0, Scud);

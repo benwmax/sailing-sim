@@ -704,7 +704,25 @@ if (Foot < 0.5)
     // Veils: soft streaks a few hundred metres apart, slowly changing, finer striations in them (what reads as falling
     // rain from a distance), the fall a faint ripple running down; a little denser toward the water.
     float veil = 0.55 + 0.45 * sin(x * 2.1 + sin(x * 0.7 + T * 0.05)) * sin(x * 0.37 + 1.3);
-    float striae = 0.8 + 0.2 * sin(u * 170.0 + Seed * 40.0) * sin(u * 61.0 + 2.0);
+    //@RAIN_SHAFTS@ docs/rain-curtain-shafts: the finer striations are uneven shafts, different on every curtain. They were
+    // a product of two sines (60 m and 127 m on every card, the seed only shifting the phase), which up to 32 curtains drew
+    // as one picket fence along the horizon. Now two octaves of 1D value noise along the card (150 m and 45 m cells, on the
+    // exact integer hash, the curtain's seed as the hash's second coordinate) on a slowly warped length, so the spacing
+    // drifts: same mean 0.8, same spread (std ~0.1) and range (0.6-1.0) as before. ShaftGain scales it (0 = flat).
+    float sm = u * 2200.0;   // m along the card (UpdateRainCurtains: 2,200 m wide)
+    float sid = floor(Seed * 1000.0 + 0.5);
+    sm += 35.0 * sin(sm * 0.0031 + Seed * 23.0);
+    float sa = sm / 150.0;
+    float sai = floor(sa);
+    float saf = sa - sai;
+    saf = saf * saf * (3.0 - 2.0 * saf);
+    float sna = lerp(BHASH(float2(sai, sid)), BHASH(float2(sai + 1.0, sid)), saf);
+    float sb = sm / 45.0 + 0.37;
+    float sbi = floor(sb);
+    float sbf = sb - sbi;
+    sbf = sbf * sbf * (3.0 - 2.0 * sbf);
+    float snb = lerp(BHASH(float2(sbi, sid + 1000.0)), BHASH(float2(sbi + 1.0, sid + 1000.0)), sbf);
+    float striae = clamp(0.8 + 0.58 * ShaftGain * (0.6 * sna + 0.4 * snb - 0.5), 0.6, 1.0);
     float fall = 0.85 + 0.15 * sin(alt * 0.02 + T * 3.0 + x);
     float top = 1.0 - smoothstep(Base * 0.7, Base, alt);
     float low = 1.0 + 0.3 * exp(-max(alt, 0.0) / 150.0);
@@ -731,10 +749,11 @@ def build_rain_curtain():
     inputs = {"UV": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
               "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100),
               "T": node(mat, unreal.MaterialExpressionTime, -900, 200),
-              "Base": scalar(mat, "RainBase", 750.0, -900, 300)}
+              "Base": scalar(mat, "RainBase", 750.0, -900, 300),
+              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 800)}   # -SailingRainShafts=<f>
     for k, (name, y) in enumerate((("Amount", 400), ("Foot", 500), ("Seed", 600))):
         inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
-    c = custom(mat, RAIN_CURTAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    c = custom(mat, BOAT_HASH_HLSL + RAIN_CURTAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
     for name, n in inputs.items():
         connect(n, "", c, name)
     color = vector(mat, "RainColor", (0.62, 0.64, 0.68, 1), -700, 0)
@@ -762,7 +781,22 @@ RAIN_WALL_CODE = """
 // m), with broad slow shafts in it; its ends fade over a fifth of its length each.
 float alt = WP.z / 100.0;   // m above the water
 float edge = smoothstep(0.0, 0.2, UV.x) * smoothstep(1.0, 0.8, UV.x);
-float shafts = 0.85 + 0.15 * sin(UV.x * 60.0 + 3.0) * sin(UV.x * 23.0 + 1.7);
+// docs/rain-curtain-shafts: the shafts are two octaves of 1D value noise along the wall (2.5 km and 900 m cells, exact
+// integer hash, one fixed seed: there is one wall, and 57 is one whose mean over the wall is main's 0.85), not a product of
+// two even sines; same mean, spread and range.
+float wm = UV.x * 40000.0;   // m along the wall (UpdateRainWall: 40 km wide)
+wm += 600.0 * sin(wm * 0.00019 + 1.3);
+float wa = wm / 2500.0;
+float wai = floor(wa);
+float waf = wa - wai;
+waf = waf * waf * (3.0 - 2.0 * waf);
+float wna = lerp(BHASH(float2(wai, 57.0)), BHASH(float2(wai + 1.0, 57.0)), waf);
+float wb = wm / 900.0 + 0.41;
+float wbi = floor(wb);
+float wbf = wb - wbi;
+wbf = wbf * wbf * (3.0 - 2.0 * wbf);
+float wnb = lerp(BHASH(float2(wbi, 1057.0)), BHASH(float2(wbi + 1.0, 1057.0)), wbf);
+float shafts = clamp(0.85 + 0.44 * ShaftGain * (0.6 * wna + 0.4 * wnb - 0.5), 0.7, 1.0);
 float top = 1.0 - smoothstep(Top * 0.75, Top, alt);
 float low = 1.0 + 0.25 * exp(-max(alt, 0.0) / 120.0);
 return saturate(Amount * 0.75 * shafts * top * low * edge);
@@ -782,10 +816,11 @@ def build_rain_wall():
     mat.set_editor_property("used_with_instanced_static_meshes", True)
     mat.set_editor_property("use_translucency_vertex_fog", False)   # "Apply Fogging" off
     inputs = {"UV": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
-              "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100)}
+              "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100),
+              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 900)}   # -SailingRainShafts=<f>
     for k, (name, y) in enumerate((("Amount", 200), ("Top", 300))):
         inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
-    op = custom(mat, RAIN_WALL_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    op = custom(mat, BOAT_HASH_HLSL + RAIN_WALL_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
     for name, n in inputs.items():
         connect(n, "", op, name)
     lum_in = {"E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -900, 500),
