@@ -223,6 +223,11 @@ bool FSailingStormSunFadeTest::RunTest(const FString&)
 	TestTrue(TEXT("the strength is 0 when the shadows go"), bAmountZeroAtOff);
 	TestTrue(TEXT("the strength is faint when they come back"), bFaintAtOn);
 	TestEqual(TEXT("full again in sunshine"), Amount, 1.f);
+	// The source angle: the light's own in sunshine, wide at none, never narrower than the light's own.
+	TestEqual(TEXT("angle: own in sunshine"), SourceAngleFor(1.f, 0.5357f), 0.5357f);
+	TestEqual(TEXT("angle: soft at none"), SourceAngleFor(0.f, 0.5357f), SoftSourceAngleDeg);
+	TestTrue(TEXT("angle: between"), SourceAngleFor(0.5f, 0.5357f) > 0.5357f && SourceAngleFor(0.5f, 0.5357f) < SoftSourceAngleDeg);
+	TestEqual(TEXT("angle: a wider own angle is kept"), SourceAngleFor(0.f, 30.f), 30.f);
 	return true;
 }
 

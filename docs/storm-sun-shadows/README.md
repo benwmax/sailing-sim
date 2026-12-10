@@ -39,9 +39,14 @@ shadows, so its own saving has to be measured.
    until OFF and vanished at once, and after ON it came back at full darkness about 2 s later under a storm-dark sky,
    because it ignores the diffuse scale. The sun's `ShadowAmount` now follows the wanted Direct (`ShadowAmountFor`:
    Direct / 0.3, full from 0.3; steps of 0.05, snapping to exactly 0 and 1), so the shadow thins to nothing before OFF
-   and grows in with the light after ON. `-SailingNoSunShadowFade` compares. Whether the water's shadow honours
-   `ShadowAmount` is to be checked on the Mac (a held `-SailingCloudShade=0.05`, strength about 0.5, against the same
-   with `-SailingNoSunShadowFade`).
+   and grows in with the light after ON. `-SailingNoSunShadowFade` compares.
+   The Mac's p930b (051f4f2c3, held `-SailingCloudShade=0.05`, weight about 0.5) found `ShadowAmount` alone does
+   **not** lighten the water's shadow (shadow box 40.6 with the fade, 40.4 without, 40.7 on main; lit water about 84).
+   So the same weight now also widens the sun's source angle (`SourceAngleFor`: the light's own angle at weight 1, up to
+   20 deg at 0, exact at both ends so sunshine never rebuilds the light): a softer, wider penumbra that should thin the
+   hard shadow before OFF. `-SailingSunShadowFade=<mask>` picks the levers (1 amount, 2 angle, 3 both: the default).
+   Each step logs `Storm sun shadow fade at sim <s>: weight, shadow amount, source angle, wanted direct, mask`.
+   Whether the water honours the source angle is the next Mac check.
 
 It follows the light, not the weather's name: Direct is the cloud map's transmittance toward the sun, so it rises when
 the deck breaks or a low sun shines in under the shelf. Lightning, moon and bolt lights never cast shadows and are
@@ -57,7 +62,8 @@ elevation`.
 | (none) / `-SailingStormSunShadows=2` | Snap to 0 and the shadow rule |
 | `-SailingStormSunShadows=1` | Snap to 0 only; the sun keeps its shadows (does the water's shadow follow the diffuse scale?) |
 | `-SailingClassicSunShadows` or `-SailingStormSunShadows=0` | As before this change |
-| `-SailingNoSunShadowFade` | No strength fade (the switch alone, as on 495bb6f58 and 51766e801) |
+| `-SailingNoSunShadowFade` | No fade at all (= `-SailingSunShadowFade=0`) (the switch alone, as on 495bb6f58 and 51766e801) |
+| `-SailingSunShadowFade=1` / `=2` / `=3` | Fade the shadow amount only / the source angle only / both (default) |
 
 ## Tests
 

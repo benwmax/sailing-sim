@@ -276,6 +276,9 @@ private:
 	int32 AppliedCloudShadowSamples = -1;
 	/** docs/storm-sun-shadows/: whether the sun casts shadows under a storm deck (UpdateSun). */
 	SailingSunShadows::FRule SunShadowRule;
+	/** docs/storm-sun-shadows/: the applied fade weight (1 sunshine .. 0 none) and the light's own source angle. */
+	float SunShadowFadeWeight = 1.f;
+	float SunBaseSourceAngle = -1.f;
 	/** Storm Lumen (docs/storm-lumen/): Lumen's diffuse GI is off under the storm deck on High; put back in EndPlay. */
 	bool bStormLumenOff = false;
 	void SetStormLumenOff(bool bOff, double CloudDarkness);
