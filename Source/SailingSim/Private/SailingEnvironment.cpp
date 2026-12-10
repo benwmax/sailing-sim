@@ -909,17 +909,38 @@ void ASailingEnvironment::DumpExposureSettings(float EV, float Band, float IntoS
 void ASailingEnvironment::SetStormLumenOff(bool bOff, double CloudDarkness)
 {
 	if (bOff == bStormLumenOff) return;
-	bStormLumenOff = bOff;
-	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow")))
+	namespace SL = SailingStormLumen;
+	// Off: the route of this run (-SailingClassicStormLumen = the old scalability variable). On: the route that turned it
+	// off, so a variable is never left at "off" behind a changed switch.
+	if (bOff)
 	{
-		Var->Set(bOff ? 0.f : 1.f, ECVF_SetByCode);
-		UE_LOG(LogSailing, Log, TEXT("Storm Lumen: diffuse GI %s (cloud darkness %.2f)"), bOff ? TEXT("off under the deck") : TEXT("back on"), CloudDarkness);
+		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicStormLumen"));
+		StormLumenRoute = ClassicArg.Get() ? SL::ERoute::Classic : SL::ERoute::PerView;
 	}
+	const SL::ERoute Route = StormLumenRoute;
+	const TCHAR* Via = Route == SL::ERoute::Classic ? SL::ClassicVariable : SL::ShowFlagVariable;
+	bool bDone = false;
+	if (Route == SL::ERoute::Classic || !bStormLumenOnViewport) bDone = SL::Apply(Route, bOff);
+	if (!bDone && Route == SL::ERoute::PerView)
+	{
+		// No ShowFlag.LumenGlobalIllumination in this build: the game viewport's own flag, the same per-view switch.
+		Via = TEXT("the game viewport's show flag");
+		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+		{
+			Viewport->EngineShowFlags.SetLumenGlobalIllumination(!bOff);
+			bDone = true;
+		}
+		bStormLumenOnViewport = bOff && bDone;
+	}
+	if (!bDone && bOff) return;   // nothing to switch here: stay on, and don't log a switch that didn't happen
+	bStormLumenOff = bOff;
+	// Traces and the hitch checks find the switch by these lines: keep their wording.
+	UE_LOG(LogSailing, Log, TEXT("Storm Lumen: diffuse GI %s (cloud darkness %.2f) via %s"), bOff ? TEXT("off under the deck") : TEXT("back on"), CloudDarkness, Via);
 }
 
 void ASailingEnvironment::EndPlay(const EEndPlayReason::Type Reason)
 {
-	SetStormLumenOff(false, 0.0);   // the console variable outlives the map (a reload, or the editor after a run)
+	SetStormLumenOff(false, 0.0);   // the console variables (and the game viewport) outlive the map: a reload, or the editor after a run
 	Super::EndPlay(Reason);
 }
 
@@ -1327,9 +1348,11 @@ void ASailingEnvironment::UpdateClouds(float DeltaSeconds)
 				// frame on High (44.7-45.6 to 46.9-47.7 fps, one session, Nov 2 2026). Off past 0.7 cloud darkness, back
 				// on under 0.6 so the edge doesn't flicker; High only (Ultra keeps it, Medium and Low have no Lumen GI to
 				// spare). -SailingFullStormLumen compares.
+				// Switched per view since Dec 2026 (StormLumen.h): the scalability variable rebuilt every component's render
+				// state at each switch (frames of 92-167 ms); -SailingClassicStormLumen brings that route back to compare.
 				static SailingArgs::FCachedFlag FullStormLumenArg(TEXT("SailingFullStormLumen"));
 				const bool bStormTier = USailingSettings::Get()->Quality == ESailingQuality::High && !FullStormLumenArg.Get();
-				SetStormLumenOff(bStormTier && W.CloudDarkness > (bStormLumenOff ? 0.6 : 0.7), W.CloudDarkness);
+				SetStormLumenOff(SailingStormLumen::WantOff(bStormTier, W.CloudDarkness, bStormLumenOff), W.CloudDarkness);
 				// The tracer spans only the layers present: its samples go where the cloud is.
 				double Base, Top;
 				W.Sky.Span(Base, Top);

@@ -6,6 +6,7 @@
 #include "CloudSky.h"
 #include "LensDrops.h"
 #include "WetWorld.h"
+#include "StormLumen.h"
 #include "SailingEnvironment.generated.h"
 
 class ADirectionalLight;
@@ -268,8 +269,12 @@ private:
 	float SkyIntensity = 1.f;
 	float FogBaseDensity = 0.02f;
 	int32 AppliedCloudShadowSamples = -1;
-	/** Storm Lumen (docs/storm-lumen/): Lumen's diffuse GI is off under the storm deck on High; put back in EndPlay. */
+	/** Storm Lumen (docs/storm-lumen/, StormLumen.h): Lumen's diffuse GI is off under the storm deck on High, switched per
+	 *  view (the LumenGlobalIllumination show flag); put back in EndPlay. StormLumenRoute is the route that switched it
+	 *  off, so the same one switches it back even if -SailingClassicStormLumen changes in between (a bench list). */
 	bool bStormLumenOff = false;
+	SailingStormLumen::ERoute StormLumenRoute = SailingStormLumen::ERoute::PerView;
+	bool bStormLumenOnViewport = false;   // the show flag's console variable was missing: set on the game viewport instead
 	void SetStormLumenOff(bool bOff, double CloudDarkness);
 	/** Wet world (docs/wet-world/, storm plan item 4): the land wets in the rain where the camera is and dries after it
 	 *  (Sailing::FGroundWetness -> MPC_World.Wetness); the plants' motion switch (MPC_World.PlantWind). */
@@ -285,4 +290,5 @@ private:
 	bool bLeavesTried = false;
 	void UpdateBlownLeaves(const FVector& CamPos, float SimDt, const FVector2D& AirMs);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	friend struct FStormLumenTestAccess;   // SailingSim.Visual.StormLumen.Actor drives the switch and EndPlay
 };
