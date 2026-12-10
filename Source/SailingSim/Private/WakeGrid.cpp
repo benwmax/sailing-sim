@@ -13,6 +13,11 @@ namespace
 	// Bow wave 4 (docs/bow-wave-4/): each hull carries its own (FHull::MaxDepth, FWakeGrid::LimitsFor); this is the default
 	// and what a cell with no hull near keeps for its height limit (kMaxHeight).
 	constexpr float kMaxDepth = 2.3f;
+	// docs/frigate-teeth/ (Dec 9 2026): that cap was not enough. 0.7 x 2.3 m is still a 1.61 m head, and the surface is
+	// held to +/-0.6 m: under the frigate (and Bluebonnet) it could not sink to the head that balances her, so every
+	// step she pushed the difference out again and the water beside her stood at the +0.6 m limit, a flat raised shelf
+	// round the ship with a 1.2 m cliff at her skin (71 to 92% of the cells within 8 m of her side at 9 kn; the test's
+	// "largest wave 0.60 m"). FWakeGrid::kFitHead: a deep hull's push is scaled so its head fits (FitScale).
 	constexpr float kMaxHeight = 0.6f;
 	constexpr int32 kSponge = 8;       // cells of absorbing border
 	// Bow wave 3 (docs/bow-wave/): how far the water moves toward a crest, as a share of the linear wave's own orbit (1: a
@@ -93,7 +98,7 @@ void FWakeGrid::Init(int32 InN, float InCell)
 	N = InN;
 	Cell = InCell;
 	const int32 NN = N * N;
-	for (TArray<float>* A : { &H, &Velocity, &Pressure, &Depth, &PrevDepth, &FoamField, &SlickField, &SlickScratch, &Stir, &PrevStir, &NearStir, &NearFroude, &NearBowFoam, &Tunnel, &StirMid, &PrevStirMid }) A->Init(0.f, NN);
+	for (TArray<float>* A : { &H, &Velocity, &Pressure, &Depth, &PrevDepth, &Push, &Fill, &LaneStamp, &PrevLaneStamp, &LaneFoam, &FoamField, &SlickField, &SlickScratch, &Stir, &PrevStir, &NearStir, &NearFroude, &NearBowFoam, &Tunnel, &StirMid, &PrevStirMid }) A->Init(0.f, NN);
 	NearClamp.Init(kMaxHeight, NN);
 	FoldField.Init(1.f, NN);
 	Spectrum.SetNumZeroed(NN);
@@ -198,13 +203,32 @@ void FWakeGrid::Follow(const FVector2D& Point)
 		}
 		A = MoveTemp(B);
 	};
-	for (TArray<float>* A : { &H, &Velocity, &Depth, &PrevDepth, &FoamField, &SlickField, &Stir, &StirMid }) Shift(*A);
+	for (TArray<float>* A : { &H, &Velocity, &Depth, &PrevDepth, &Fill, &FoamField, &SlickField, &Stir, &StirMid, &LaneStamp, &LaneFoam }) Shift(*A);
 	Corner += FVector2D(DR * Cell, DC * Cell);
 }
 
-float FWakeGrid::DisplacedDepth(const FHull& Hull, const FVector2D& P) const
+float FWakeGrid::FitScale(float CanoeDepth, float Head)
 {
-	if (Hull.bAttitude) return DisplacedDepthAttitude(Hull, P);
+	const float Pressed = kPressure * FMath::Max(CanoeDepth, 0.f);
+	return Pressed > Head ? Head / Pressed : 1.f;
+}
+
+float FWakeGrid::FitDepth(float CanoeDepth)
+{
+	// 0 for a hull that presses what it always did, 1 from a hull scaled to half its head or less.
+	return FMath::Clamp((1.f - FitScale(CanoeDepth)) / 0.5f, 0.f, 1.f);
+}
+
+float FWakeGrid::DisplacedDepth(const FHull& Hull, const FVector2D& P, float* OutPush) const
+{
+	if (OutPush) *OutPush = 0.f;
+	if (Hull.bAttitude)
+	{
+		// Far over or turned turtle (docs/capsize-water/): pressed as she always was.
+		const float Over = DisplacedDepthAttitude(Hull, P);
+		if (OutPush) *OutPush = Over;
+		return Over;
+	}
 	// The point in the hull's body frame, and how deep the hull bottom is there (heeled and heaved).
 	const FVector2D D = P - Hull.Position;
 	const float Cs = FMath::Cos(Hull.Heading), Sn = FMath::Sin(Hull.Heading);
@@ -215,7 +239,17 @@ float FWakeGrid::DisplacedDepth(const FHull& Hull, const FVector2D& P) const
 	const float Yc = Y - float(S.CenterY);
 	if (FMath::Abs(Yc) > HalfBeam) return 0.f;
 	const float Bottom = float(S.BottomZ(X, Yc, Hull.CanoeDepth));
-	return FMath::Clamp(-Bottom - Yc * FMath::Sin(Hull.Heel) + Hull.Sink, 0.f, Hull.MaxDepth);
+	const float Raw = -Bottom - Yc * FMath::Sin(Hull.Heel) + Hull.Sink;
+	const float Counted = FMath::Clamp(Raw, 0.f, Hull.MaxDepth);   // bow wave 4: the hull's own (kMaxDepth unless sailing.BowWave4Limits)
+	if (OutPush)
+	{
+		// docs/frigate-teeth/: a hull whose head would pass kFitHead presses her own section, all of its depth, scaled so
+		// the deepest of it presses kFitHead (her waves keep their shape and lose the shelf); any other hull, and every
+		// hull with bFitPush off, presses the counted draft as before, bit for bit.
+		const float Fit = bFitPush ? FitScale(Hull.CanoeDepth, FitHead) : 1.f;
+		*OutPush = Fit < 1.f ? FMath::Clamp(Raw, 0.f, FMath::Max(kMaxDepth, Hull.CanoeDepth)) * Fit : Counted;
+	}
+	return Counted;
 }
 
 float FWakeGrid::DisplacedDepthAttitude(const FHull& Hull, const FVector2D& P) const
@@ -398,17 +432,20 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 	Swap(Depth, PrevDepth);
 	Swap(Stir, PrevStir);
 	Swap(StirMid, PrevStirMid);
+	Swap(LaneStamp, PrevLaneStamp);
 	WakeParallel(N, [&](int32 R)
 	{
 		for (int32 C = 0; C < N; ++C)
 		{
 			const FVector2D P = Corner + FVector2D((R + 0.5f) * Cell, (C + 0.5f) * Cell);
-			float D = 0.f, St = 0.f, Nr = 0.f, Mid = 0.f, Fr = 0.f, Bf = 0.f, HMax = kMaxHeight, Tu = 0.f;
+			float D = 0.f, St = 0.f, Nr = 0.f, Mid = 0.f, Fr = 0.f, Bf = 0.f, HMax = kMaxHeight, Tu = 0.f, Pu = 0.f, Lane = 0.f;
 			for (const FHull& Hull : Hulls)
 			{
 				if (Hull.Shape && FVector2D::DistSquared(P, Hull.Position) < FMath::Square(float(Hull.Shape->BowX - Hull.Shape->SternX) + 2.f))
 				{
-					const float HullD = DisplacedDepth(Hull, P);
+					float HullPush = 0.f;
+					const float HullD = DisplacedDepth(Hull, P, &HullPush);
+					Pu = FMath::Max(Pu, HullPush);
 					Nr = FMath::Max(Nr, FMath::Min(FMath::Abs(Hull.Speed) / 2.5f, 1.f));
 					// Bow wave 2 (docs/bow-wave/): her speed for her length (the waterline's, or 85% of her overall length).
 					const float Lwl = Hull.Shape->WaterlineHalfLength > 0.0 ? 2.f * float(Hull.Shape->WaterlineHalfLength) : 0.85f * float(Hull.Shape->BowX - Hull.Shape->SternX);
@@ -431,6 +468,13 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 						St = FMath::Max(St, HullSt);
 						// Her middle (full to 20% of her half beam, none past 65%, inside her wetted width): where the bubble trail starts.
 						Mid = FMath::Max(Mid, HullSt * (1.f - FMath::SmoothStep(0.2f, 0.65f, SideRatio(Hull, P))));
+						// docs/frigate-teeth/: a fitted hull's own lane (LaneFoam, below): as wide as she is (full to 60% of her
+						// half beam, none past 95%) and whiter at its start the deeper she is (0.7 as the others, up to 1).
+						if (bFitPush && !Hull.bAttitude)
+						{
+							const float Deep = FitDepth(Hull.CanoeDepth);
+							if (Deep > 0.f) Lane = FMath::Max(Lane, HullSt * (0.7f + 0.3f * Deep) * (1.f - FMath::SmoothStep(0.6f, 0.95f, SideRatio(Hull, P))));
+						}
 					}
 				}
 			}
@@ -438,8 +482,14 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			// over the band inside the sponge instead of ending in a cliff at the edge, whose waves the periodic transform
 			// would start on the far side of the grid as well.
 			const int32 Edge = FMath::Min(FMath::Min(R, N - 1 - R), FMath::Min(C, N - 1 - C));
-			if (Edge < 2 * kSponge) D *= FMath::SmoothStep(float(kSponge), float(2 * kSponge), float(Edge));
+			if (Edge < 2 * kSponge)
+			{
+				const float Fade = FMath::SmoothStep(float(kSponge), float(2 * kSponge), float(Edge));
+				D *= Fade;
+				Pu *= Fade;
+			}
 			Depth[R * N + C] = D;
+			Push[R * N + C] = Pu;
 			Stir[R * N + C] = St;
 			NearStir[R * N + C] = Nr;
 			NearFroude[R * N + C] = Fr;
@@ -447,6 +497,7 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			NearClamp[R * N + C] = HMax;
 			Tunnel[R * N + C] = Tu;
 			StirMid[R * N + C] = Mid;
+			LaneStamp[R * N + C] = Lane;
 		}
 	});
 	if (!bHasDepth) { PrevDepth = Depth; bHasDepth = true; }
@@ -455,7 +506,7 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 	{
 		for (int32 C = 0; C < N; ++C)
 		{
-			float Sum = 0.f, Weight = 0.f;
+			float Sum = 0.f, Weight = 0.f, Fitted = 0.f;
 			for (int32 Y = -1; Y <= 1; ++Y)
 			{
 				for (int32 X = -1; X <= 1; ++X)
@@ -463,11 +514,15 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 					const int32 RR = R + Y, CC = C + X;
 					if (RR < 0 || RR >= N || CC < 0 || CC >= N) continue;
 					const float K = (X == 0 ? 2.f : 1.f) * (Y == 0 ? 2.f : 1.f);
-					Sum += K * Depth[RR * N + CC];
+					Sum += K * Push[RR * N + CC];
+					// A fitted hull's cells: her push differs from the counted draft there (and nowhere else).
+					if (Push[RR * N + CC] != Depth[RR * N + CC]) Fitted += K * Push[RR * N + CC];
 					Weight += K;
 				}
 			}
 			Pressure[R * N + C] = kPressure * Sum / Weight;
+			// docs/frigate-teeth/: what a fitted hull presses the surface down by, for DrawnHeight to give back.
+			Fill[R * N + C] = bFillFitted ? kPressure * Fitted / Weight : 0.f;
 		}
 	});
 
@@ -538,6 +593,12 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 		});
 	}
 
+	// docs/frigate-teeth/: how long a fitted hull's lane lasts (s): a small boat's foam life, up to four times it for the
+	// deepest hulls (the frigate's lane is white for about a length and a half astern at 9 kn).
+	float LaneLife = 4.f;
+	if (bFitPush) for (const FHull& Hull : Hulls) if (Hull.Shape && !Hull.bAttitude) LaneLife = FMath::Max(LaneLife, 4.f * (1.f + 3.f * FitDepth(Hull.CanoeDepth)));
+	const float LaneDecay = FMath::Exp(-Dt / LaneLife);
+	const float Limit = StateLimit();   // 0.6 m, unless a still's -SailingWakeFitHead raised the fitted head
 	WakeParallel(N, [&](int32 R)
 	{
 		for (int32 C = 0; C < N; ++C)
@@ -560,8 +621,10 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			// near her hull speed) the bow wave's crest broke white only in patches and the transom's lane was gone within
 			// a length; in light air (3 kn and under) the surface still moves too slowly to foam.
 			// The surface's motion as it is kept (a cell pinned at the height clamp isn't moving, so it doesn't foam).
-			// Bow wave 4 (docs/bow-wave-4/): the limit is the nearby hulls' own (0.6 m but for a ship-sized hull).
-			const float Kept = FMath::Clamp(Next, -NearClamp[I], NearClamp[I]);
+			// Bow wave 4 (docs/bow-wave-4/): the limit is the nearby hulls' own (0.6 m but for a ship-sized hull), never below
+			// the state's (frigate teeth: StateLimit).
+			const float CellLimit = FMath::Max(NearClamp[I], Limit);
+			const float Kept = FMath::Clamp(Next, -CellLimit, CellLimit);
 			const float Rate = FMath::Abs(Kept - Old) / Dt;
 			constexpr float kFoamRate = 0.25f, kFoamLife = 4.f;
 			float Churn = FMath::Max(0.f, Rate - kFoamRate) * 1.2f + (PrevDepth[I] > 0.04f && Depth[I] < 0.005f ? 4.f * PrevDepth[I] : 0.f);
@@ -601,7 +664,14 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			if (PrevStir[I] > 0.f && Stir[I] == 0.f)
 			{
 				Foam = FMath::Max(Foam, 0.7f * FMath::Min(PrevStirMid[I], NearStir[I]));
+				if (PrevLaneStamp[I] > 0.f) LaneFoam[I] = FMath::Max(LaneFoam[I], FMath::Min(PrevLaneStamp[I], NearStir[I]));
 			}
+			// docs/frigate-teeth/: a fitted hull's lane. Her wake was white for lengths astern because the surface thrashed at the
+			// height limit behind her and foamed by its rate; pressed to fit, the water behind her moves like any boat's and
+			// a ship's lane would be gone within a third of her length (kFoamLife is a small boat's). Her lane is laid where
+			// she passes and lasts by her depth (LaneLife: up to four times as long). 0 everywhere for the other hulls.
+			LaneFoam[I] *= LaneDecay;
+			Foam = FMath::Max(Foam, LaneFoam[I]);
 			FoamField[I] = Foam;
 			H[I] = Kept;
 			Velocity[I] = Vel;

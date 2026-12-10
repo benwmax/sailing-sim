@@ -4543,7 +4543,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	if (!bRigDue)
 	{
 		// (paced: the sails, telltales and fittings hold their last shape this frame)
-		if (ModelHull) UpdateBoatWetness(FrameDt);
+		if (ModelHull || bShipOutsideModel) UpdateBoatWetness(FrameDt);
 		return;
 	}
 	DeltaSeconds = RigDt;   // the sails' cloth and the spinnaker's gybe timing take the time since they were last built
@@ -4552,7 +4552,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 		SpinSail->SetVisibility(false);
 		SpinRig = FSpinnakerRig();
 		UpdateKitFittings(); // the hanks and the head shackle go with the jib
-		if (ModelHull) UpdateBoatWetness(FrameDt);
+		if (ModelHull || bShipOutsideModel) UpdateBoatWetness(FrameDt);
 		return;
 	}
 	SAILING_PERF_SCOPE_BEGIN(Sails);
@@ -4612,7 +4612,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	UpdateKitFittings();
 	SAILING_PERF_SCOPE_END(Sails);
 	{ SAILING_PERF_SCOPE(Telltales); UpdateTelltaleRibbons(); }
-	if (ModelHull)
+	if (ModelHull || bShipOutsideModel)   // (a ship's outside model: her bow curl only, docs/frigate-teeth/)
 	{
 		UpdateBoatWetness(FrameDt);
 	}

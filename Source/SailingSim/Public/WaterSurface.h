@@ -263,10 +263,30 @@ public:
 	 *  draws (the last upload, sampled bilinearly at texel centres as the material does); 0 outside the grid or before its
 	 *  first frame. Lets the bow's curl and spray sit on the water as drawn, the solver's own bow wave included. */
 	float DrawnWakeHeightAt(double MapX, double MapY) const;
+	/** The cell (m) of the wake step DrawnWakeHeightAt reads (0 before the first): a long hull's grid has cells of 0.75 to 1.5 m. */
+	float DrawnWakeCellM() const { return WakeDrawn.Newer >= 0 ? WakeSlotFrames[WakeDrawn.Newer].Cell : 0.f; }
 	/** Bow wave 2's switch (docs/bow-wave/): the console's sailing.BowWave2 (default on, GBowWave2 in WaterSurface.cpp, the
 	 *  one line to turn it off for a release), off with -SailingClassicBowWave. Off, the curl, the bow spray and the wake
 	 *  grid's side foam are as before. */
 	static bool BowWave2On();
+	/** docs/frigate-teeth/'s wake switch: sailing.WakeFit (default on, GWakeFit), off with -SailingClassicWakePush. Off, every
+	 *  hull presses the wake grid by its counted draft and the drawn wake keeps the depression under her, as before. */
+	static bool WakeFitOn();
+	/** docs/frigate-teeth/: the hull clip fitted to the water mesh over a long hull (sailing.HullClipFit, -SailingClassicHullClipEdge). */
+	static bool HullClipFitOn();
+	/** docs/frigate-teeth/: a long hull's bow curl sheet (ASailboatPawn::UpdateBowWave) starts at her stem, reads the wake a
+	 *  whole cell off her side, and its crest pattern keeps its size (sailing.BowSheetFit, -SailingClassicBowSheet). */
+	static bool BowSheetFitOn();
+	/** docs/frigate-teeth/: the foam memory reads the boats' wash between the wake grid's cells (sailing.FoamWashFit,
+	 *  -SailingClassicFoamWash). */
+	static bool FoamWashFitOn();
+	/** With FoamWashFitOn, the foam memory steps 30 times a second while a long hull is under way (sailing.FoamWashFast,
+	 *  off by default: its uploads cost the PC 4 fps). */
+	static bool FoamWashFastOn();
+	/** docs/frigate-teeth/: what a ring's snap does about the scene's velocity (sailing.RingSnapCalm, -SailingClassicRingSnap,
+	 *  -SailingRingSnapMode=<0|1|2|3>): 0 nothing, as before; 1 the ring's scene velocity is reset; 2 its proxy is remade
+	 *  too; 3 (the default) the ring is given its new place as its previous transform for that frame. */
+	static int32 RingSnapMode();
 	/** Bow wave 3's switch: sailing.BowWave3 (default on, GBowWave3), off with -SailingClassicBowWave3. Off, the wake grid
 	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
 	 *  (M_BowWave's Breaking 0) doesn't break. */
@@ -503,7 +523,7 @@ private:
 	/** Foam memory (docs/foam-memory/; storm deep dive O2, O4): the foam the breakers leave, remembered for 20-40 s over
 	 *  256 m (Medium), 384 m (High) or 512 m (Ultra) round the camera at 1 m (Sailing::FFoamMemory), stepped at 10 Hz on a worker after a detail frame. M_WaterV4
 	 *  reads it (FoamMemory: R foam, G freshness; FoamMemoryRect) to draw wind-drawn streaks and the turquoise under fresh
-	 *  foam. Medium and above, not with -SailingClassicWater; -SailingNoFoamMemory turns it off, -SailingFoamMemoryHz=<2..20>
+	 *  foam. Medium and above, not with -SailingClassicWater; -SailingNoFoamMemory turns it off, -SailingFoamMemoryHz=<2..30>
 	 *  sets the step rate (10). */
 	TSharedPtr<Sailing::FFoamMemory, ESPMode::ThreadSafe> FoamMemoryState;
 	TFuture<FFoamFrame> PendingFoamMemory;
@@ -527,6 +547,14 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> HullClipTexture;
 	Sailing::FHullClipMap HullClip;
 	int32 HullClipBoatType = -1;
+	// docs/frigate-teeth/: the clip fitted to the water mesh over a long hull (FHullClipMap::Fitted). The margins the
+	// texture holds now (empty: the map as built), and the camera the rings were last placed about (Tick).
+	std::vector<float> HullClipMargins;
+	bool bLongHull = false;   // the player's boat has a hull of 20 m or more (FHullClipMap::FitsMesh), set by UpdateHullClip
+	FVector RingCamPos = FVector::ZeroVector;
+	// docs/frigate-teeth/: r.MotionVectorSimulation held on for the frame of a ring's snap (RingSnapMode 3), off again after.
+	void HoldSnapSimulation(bool bOn);
+	bool bSnapSimulationHeld = false;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Spray;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> DropletMesh;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SprayMaterial;
