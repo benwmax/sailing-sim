@@ -2353,6 +2353,18 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	// -SailingBowSheetAtShoulder: a long hull's sheet from 80% of BowX as before (compare the sheet from her stem).
 	static SailingArgs::FCachedFlag AtShoulderArg(TEXT("SailingBowSheetAtShoulder"));
 	if (AtShoulderArg.Get()) Sheet.bFromStem = false;
+	// -SailingBowSheetHead=<0.2..2>: a long hull's crest as that share of the speed head (stills; unset: by her entry).
+	static SailingArgs::FOnce HeadShareParsed;
+	static float HeadShareArg = 0.f;
+	if (HeadShareParsed.Take())
+	{
+		HeadShareArg = 0.f;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingBowSheetHead="), HeadShareArg)) HeadShareArg = FMath::Clamp(HeadShareArg, 0.2f, 2.f);
+	}
+	// -SailingDebugBowSheet: a log line a second with the sheet's numbers (is it drawn, where, how tall).
+	static SailingArgs::FCachedFlag DebugSheetArg(TEXT("SailingDebugBowSheet"));
+	float DebugHead = 0.f, DebugExtra = 0.f, DebugGrid = 0.f;
+	double DebugX0 = 0.0, DebugX1 = 0.0, DebugWidth = 0.0;
 	const int32 NS = Sheet.Stations, NU = Sheet.Across;
 	static SailingArgs::FCachedFlag NoBowWaveArg(TEXT("SailingNoBowWave"));
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -2451,9 +2463,13 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		const float Scale = FMath::Clamp(float(Hull.MaxHalfBeam) / 1.2f, 0.5f, 1.5f);
 		// The slam pulse (0..1, decaying over a third of a second): the curl leaps when she buries her bow, and its lip thickens.
 		const float Pulse = Strip ? float(Strip->SlamPulse(HI)) : 0.f;
-		const float BaseHead = FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), 0.5f) * Scale;    // m, at the crest (bow-curl-crest: 0.25 read as a wet film at 17 kn)
+		// docs/frigate-teeth/ (BowSheet.h): the crest's share of the speed head, 40% on every boat, more against a bluff
+		// entry from her stem (the frigate). -SailingBowSheetHead=<share> for stills.
+		float HeadK = SailingBowSheet::HeadShare(Sheet, Sheet.bFromStem ? SailingBowSheet::EntranceSlope(Hull, Boat.HullDepth()) : 0.0);
+		if (Sheet.bFromStem && HeadShareArg > 0.f) HeadK = HeadShareArg;
+		const float BaseHead = FMath::Min(HeadK * Speed * Speed / (2.f * 9.81f), 0.5f) * Scale;    // m, at the crest (bow-curl-crest: 0.25 read as a wet film at 17 kn)
 		// Speed wall (reference footage E1): past hull Froude 0.25 the crest's cap rises from 0.5 m toward 1 m (x Scale).
-		const float FastHead = bCrash ? FMath::Min(0.4f * Speed * Speed / (2.f * 9.81f), (0.5f + 0.5f * Wall) * Scale) : BaseHead;
+		const float FastHead = bCrash ? FMath::Min(HeadK * Speed * Speed / (2.f * 9.81f), (0.5f + 0.5f * Wall) * Scale) : BaseHead;
 		const float Head = bCrash ? FMath::Min(FastHead * (1.f + 1.5f * Pulse) + 0.25f * Pulse * Scale, 0.9f + 0.4f * Wall) : BaseHead;
 		const float Lip = FMath::Max(SpeedLip, Pulse);
 		// From where the bow meets the water (BowX is the stem's top: raked bows overhang it; the spray peels from 0.55-0.8 of it).
@@ -2461,6 +2477,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		// waterline starts well ahead of 80% of BowX: the frigate's curl began on her shoulder).
 		double X0 = 0.0, X1 = 0.0;
 		SailingBowSheet::Span(Sheet, Hull, Boat.HullDepth(), X0, X1);
+		DebugHead = FMath::Max(DebugHead, Head);
+		DebugX0 = X0;
+		DebugX1 = X1;
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const double S = Side == 0 ? 1.0 : -1.0;
@@ -2541,6 +2560,11 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 				const float Crest = bClassic ? H : FMath::Max(H, Grid * Fade);
 				const float Extra = bClassic ? H : FMath::Max(Crest - Grid, 0.f);
 				const double Width = 0.12 * Scale + 0.36 * Aft;                    // out to the Kelvin wedge
+				DebugExtra = FMath::Max(DebugExtra, Extra);
+				DebugGrid = FMath::Max(DebugGrid, Grid);
+				DebugWidth = FMath::Max(DebugWidth, Width);
+				// The crest's white builds in aft of the stem (bowwave-stem, below; BowSheet.h: over a long hull's first metre).
+				const float WhiteIn = SailingBowSheet::CrestIn(Sheet, Aft, Tt);
 				for (int32 J = 0; J < NU; ++J)
 				{
 					const float U = float(J) / (NU - 1);
@@ -2562,13 +2586,13 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 					const float CrestW = bClassic ? Rise : FMath::Clamp(Crest / FMath::Max(Head, 0.02f), 0.f, 1.f);
 					if (J == 1)
 					{
-						BowLip.Add(FVector4(WX, WY, Top, double(CrestW * Fade * Ends * FMath::SmoothStep(0.1f, 0.35f, Tt))));
+						BowLip.Add(FVector4(WX, WY, Top, double(CrestW * Fade * Ends * WhiteIn)));
 						BowLipSide.Add(float(S));
 					}
 					// bowwave-stem: M_BowWave's crest is a band across the sheet's width (in u), so over the first stations, where
 					// the sheet is only 15-30 cm wide, it whitened the whole of it: a flat white blob at the stem in a chop. The crest
 					// (G) builds in over the first third, where the sheet has widened (the curl tops over a little aft of the stem).
-					Col.Add(FLinearColor(Lip, CrestW * FMath::SmoothStep(0.1f, 0.35f, Tt), Fine, Fade * Ends * FMath::SmoothStep(0.f, 0.2f, U + 0.05f)));
+					Col.Add(FLinearColor(Lip, CrestW * WhiteIn, Fine, Fade * Ends * FMath::SmoothStep(0.f, 0.2f, U + 0.05f)));
 				}
 			}
 			for (int32 I = 0; I + 1 < NS; ++I)
@@ -2579,6 +2603,18 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 					if (Side == 0) Tris.Append({ A, C, D, A, D, B }); else Tris.Append({ A, D, C, A, B, D });
 				}
 			}
+		}
+	}
+	if (DebugSheetArg.Get() && !bTrafficBoat)
+	{
+		static double NextLog = 0.0;
+		const double Now = FPlatformTime::Seconds();
+		if (Now >= NextLog)
+		{
+			NextLog = Now + 1.0;
+			UE_LOG(LogTemp, Display, TEXT("Bow sheet: %d hulls, %d by %d points, long %d, from stem %d, speed %.2f m/s, head %.2f m, most added over the water %.2f m, wake beside her %.2f m, span %.2f to %.2f m of BowX %.2f, widest %.2f m, lip points %d"),
+				CurlHulls.Num(), NS, NU, Sheet.bLong ? 1 : 0, Sheet.bFromStem ? 1 : 0, Speed, DebugHead, DebugExtra, DebugGrid,
+				DebugX0, DebugX1, Hulls[CurlHulls[0]].BowX, DebugWidth, BowLip.Num());
 		}
 	}
 	// Normals from the grid (facing up), tangents along the bow.
@@ -2617,6 +2653,23 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 
 void ASailboatPawn::UpdateBoatWetness(float DeltaSeconds)
 {
+	// docs/frigate-teeth/ (BowSheet.h): a ship's outside model has no hull part of her own (ModelHull), and this ran only
+	// with one, so the frigate never had a bow curl. With the bow sheet fit on she draws it; her topsides' wetness stays
+	// as it was (nothing: her materials were never looked at wet). Fit off: no curl, as before.
+	if (!ModelHull)
+	{
+		if (AWaterSurface::BowSheetFitOn())
+		{
+			UpdateBowWave(DeltaSeconds);
+		}
+		else
+		{
+			if (BowWave) BowWave->SetVisibility(false);
+			BowLip.Reset();
+			BowLipSide.Reset();
+		}
+		return;
+	}
 	UpdateBowWave(DeltaSeconds);
 	// The material parameters are shared by every boat in view; the player's boat sets them.
 	if (bTrafficBoat || !BoatParameters) return;

@@ -433,6 +433,33 @@ bool FFrigateTeethBowSheetTest::RunTest(const FString&)
 		const FVector2D D = I == 0 ? Fore : Aft;
 		TestEqual(TEXT("The outward direction is a unit vector"), D.X * D.X + D.Y * D.Y, 1.0, 1e-12);
 	}
+
+	// The crest's height by her entry (the frigate never drew a curl before: a ship's outside model skipped it).
+	TestEqual(TEXT("RestHalfBeam is her waterline's half beam"), SailingBowSheet::RestHalfBeam(Frigate, FrigateDepth, 0.8 * Frigate.BowX), WaterlineHalfBeam(0.8 * Frigate.BowX), 1e-3);
+	TestEqual(TEXT("and nothing ahead of her stem"), SailingBowSheet::RestHalfBeam(Frigate, FrigateDepth, Stem + 0.1), 0.0);
+	const double FrigateSlope = SailingBowSheet::EntranceSlope(Frigate, FrigateDepth);
+	const FHullShape Maxi = FBoatConfig::Make(EBoatType::Maxi).Hulls[0], Bluebonnet = FBoatConfig::Make(EBoatType::Bluebonnet).Hulls[0];
+	const double MaxiSlope = SailingBowSheet::EntranceSlope(Maxi, FBoatModel(FBoatConfig::Make(EBoatType::Maxi)).HullDepth());
+	const double BluebonnetSlope = SailingBowSheet::EntranceSlope(Bluebonnet, FBoatModel(FBoatConfig::Make(EBoatType::Bluebonnet)).HullDepth());
+	const SailingBowSheet::FLayout MaxiSheet = SailingBowSheet::LayoutFor(false, true, Maxi.BowX - Maxi.SternX);
+	const SailingBowSheet::FLayout BluebonnetSheet = SailingBowSheet::LayoutFor(false, true, Bluebonnet.BowX - Bluebonnet.SternX);
+	AddInfo(FString::Printf(TEXT("Entrance slope and the crest's share of the speed head: frigate %.2f, %.2f; maxi %.2f, %.2f; J-Class %.2f, %.2f; J/22 %.2f, %.2f"),
+		FrigateSlope, SailingBowSheet::HeadShare(Long, FrigateSlope), MaxiSlope, SailingBowSheet::HeadShare(MaxiSheet, MaxiSlope),
+		BluebonnetSlope, SailingBowSheet::HeadShare(BluebonnetSheet, BluebonnetSlope),
+		SailingBowSheet::EntranceSlope(J22, J22Depth), SailingBowSheet::HeadShare(Short, SailingBowSheet::EntranceSlope(J22, J22Depth))));
+	TestTrue(TEXT("The frigate's entry is bluff"), FrigateSlope > 1.0);
+	TestEqual(TEXT("so her crest stands 80% of the speed head"), SailingBowSheet::HeadShare(Long, FrigateSlope), SailingBowSheet::BluffHeadShare);
+	TestTrue(TEXT("The maxi's and the J-Class yacht's entries are fine: 40%, as before"), MaxiSheet.bLong && BluebonnetSheet.bLong
+		&& SailingBowSheet::HeadShare(MaxiSheet, MaxiSlope) == SailingBowSheet::FineHeadShare && SailingBowSheet::HeadShare(BluebonnetSheet, BluebonnetSlope) == SailingBowSheet::FineHeadShare);
+	TestTrue(TEXT("A short hull's is 40% whatever its entry, and so is a long hull's with the fit off"), SailingBowSheet::HeadShare(Short, 5.0) == 0.4f && SailingBowSheet::HeadShare(LongOff, 5.0) == 0.4f);
+	// At 7.9 kn the frigate's crest: 0.4 V^2/2g was 0.34 m on a hull 13 m wide; now 0.67 m.
+	const double V79 = 7.9 * 0.514444;
+	AddInfo(FString::Printf(TEXT("Frigate at 7.9 kn: speed head %.2f m, crest %.2f m (40%% was %.2f m)"), V79 * V79 / 19.62,
+		SailingBowSheet::HeadShare(Long, FrigateSlope) * V79 * V79 / 19.62, 0.4 * V79 * V79 / 19.62));
+	// The white: over the first third of a short sheet as before, over the first metre from a long hull's stem.
+	TestEqual(TEXT("A short hull's white builds in over the sheet's first third"), SailingBowSheet::CrestIn(Short, 0.3, 0.225f), FMath::SmoothStep(0.1f, 0.35f, 0.225f));
+	TestTrue(TEXT("From her stem a long hull's is none at 0.2 m, full a metre aft"), SailingBowSheet::CrestIn(Long, 0.2, 0.02f) == 0.f && SailingBowSheet::CrestIn(Long, 1.0, 0.1f) == 1.f);
+	TestTrue(TEXT("so her crest (1.4 m aft, 15% along) is white; by the sheet's share it had a tenth"), SailingBowSheet::CrestIn(Long, 0.15 * SheetM, 0.15f) == 1.f && FMath::SmoothStep(0.1f, 0.35f, 0.15f) < 0.15f);
 	return true;
 }
 

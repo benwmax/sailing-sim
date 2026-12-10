@@ -19,6 +19,13 @@
  * sheet now starts where her keel line meets the sea at rest (StemX), keeps its length, roots a dry station on her
  * centreline (not at her deck's edge, metres out), and stands out along her waterline's normal (OutwardBody), so it
  * wraps her bluff bow from the cutwater. -SailingBowSheetAtShoulder keeps the old start.
+ *
+ * The frigate had no sheet at all (Dec 10: the PC's second set of stem stills showed none with any switch). The pawn
+ * drew the curl only for a boat with a hull part of her own (ModelHull); a ship's outside model (docs/frigate-import/)
+ * has none, so UpdateBowWave never ran for her, on main either. With the fit on, a ship's outside model draws it too
+ * (ASailboatPawn::UpdateBoatWetness). Her entry is bluff (EntranceSlope 1.40: her waterline is 3.8 m wide a side 2.7 m aft of
+ * her stem), so the water stands against it near the whole speed head; the curl's 40% is a fine entry's (HeadShare).
+ * Its white builds in over the first metre from her stem, not the first third of a 9 m sheet (CrestIn).
  */
 namespace SailingBowSheet
 {
@@ -86,6 +93,48 @@ namespace SailingBowSheet
 		const double Forward = FMath::Clamp(-HalfBeamSlope, 0.0, 3.0);
 		const double Len = FMath::Sqrt(Forward * Forward + 1.0);
 		return FVector2D(Forward / Len, Side / Len);
+	}
+
+	/** Her waterline's half beam at body X, upright at rest (m): where her surface (FHullShape::BottomZ) reaches the sea.
+	 *  0 ahead of her stem. */
+	inline double RestHalfBeam(const Sailing::FHullShape& Hull, double MainDepth, double X)
+	{
+		if (Hull.BottomZ(X, 0.0, MainDepth) >= 0.0) return 0.0;
+		double Wet = 0.0, Dry = FMath::Max(Hull.DeckHalfBeam(X), 0.02);
+		if (Hull.BottomZ(X, Dry, MainDepth) < 0.0) return Dry;
+		for (int32 K = 0; K < 20; ++K)
+		{
+			const double Mid = 0.5 * (Wet + Dry);
+			(Hull.BottomZ(X, Mid, MainDepth) < 0.0 ? Wet : Dry) = Mid;
+		}
+		return Dry;
+	}
+
+	/** How fast her waterline widens from her stem: its half beam 5% of her length aft of StemX, over that distance.
+	 *  The maxi's knife of a bow is 0.11, a spoon bow rounding up to its stem about 0.6 (the J-Class yacht 0.56, the J/22
+	 *  0.66), the frigate's bluff bow 1.40. */
+	inline double EntranceSlope(const Sailing::FHullShape& Hull, double MainDepth)
+	{
+		const double Aft = FMath::Max(0.05 * (Hull.BowX - Hull.SternX), 0.1);
+		return RestHalfBeam(Hull, MainDepth, StemX(Hull, MainDepth) - Aft) / Aft;
+	}
+
+	/** The curl's crest as a share of the speed head V^2 / 2g. A fine entry parts the water: 40%, the curl's number on
+	 *  every boat so far. Against a bluff entry the water all but stops (the whole head is the most a steady flow can
+	 *  stand): 80% from a slope of 1.2, none of it under 0.7. Only for a sheet from her stem; any other keeps 40%. */
+	constexpr float FineHeadShare = 0.4f;
+	constexpr float BluffHeadShare = 0.8f;
+	inline float HeadShare(const FLayout& Layout, double Slope)
+	{
+		return Layout.bFromStem ? FMath::Lerp(FineHeadShare, BluffHeadShare, FMath::SmoothStep(0.7f, 1.2f, float(Slope))) : FineHeadShare;
+	}
+
+	/** How much of the crest's white a station carries (0..1): it builds in aft of the stem, where the sheet has widened
+	 *  (a sheet whitened where it is 15 cm wide was a flat blob at the J/22's stem). Over the sheet's first third; from
+	 *  her stem on a long hull over the first metre (a third of her 9 m sheet left her cutwater and her crest bare). */
+	inline float CrestIn(const FLayout& Layout, double AftM, float Tt)
+	{
+		return Layout.bFromStem ? FMath::SmoothStep(0.2f, 1.f, float(AftM)) : FMath::SmoothStep(0.1f, 0.35f, Tt);
 	}
 
 	/** UV's t at a station AftM aft of the sheet's start, Tt its share of the sheet's length (0..1). */

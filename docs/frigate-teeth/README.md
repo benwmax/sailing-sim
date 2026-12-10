@@ -105,9 +105,12 @@ frigate, with the same 20 by 8 points and the same pattern numbers in `M_BowWave
   30 cm out is the cell under her);
 - the sheet starts at her stem (below).
 
-The first three heads also gave a long hull 32 by 10 points. Each point reads the sea's height, so that was 368 more reads
-a frame: about 0.4 ms of game thread on the Mac's frigate bench (3.80 ms on main, 4.18 with the fix), for no difference in
-the PC's stills. The count is 20 by 8 again; 20 stations over 9.4 m are already closer together than her wake grid's cells.
+The first three heads also gave a long hull 32 by 10 points, and the Mac's frigate bench read 0.4 ms more game thread
+on the third (3.80 ms on main, 4.18). The count went back to 20 by 8 and the next bench read main's number. That was
+taken as the cost of 368 more reads of the sea a frame. It cannot have been: the frigate drew no sheet at all (below),
+so the point count changed nothing on that bench. The 0.4 ms between those two packages is unexplained; two later
+60 s runs of main alone differed by 0.19 ms. 20 by 8 stays: 20 stations over 9.4 m are already closer together than
+her wake grid's cells.
 
 **The sheet from her stem** (fifth head, after the PC's stills from low and dead ahead). In those stills the default
 frigate had no bow wave at all at her stem at 7.9 kn: the hull sat in flat water, and `-SailingClassicWakePush` looked
@@ -128,7 +131,33 @@ On a long hull the sheet now
   bow from the cutwater. The bow's spray peels from the same sheet, so it starts at her stem too.
 
 A shorter hull's sheet is the same to the bit. `-SailingBowSheetAtShoulder` keeps the old start (the rest of P4 stays
-on); `-SailingClassicBowSheet` turns all of P4 off. Not seen on a machine yet: the PC shoots her stem with each.
+on); `-SailingClassicBowSheet` turns all of P4 off.
+
+**The frigate drew no sheet at all** (sixth head). The PC shot her stem on the fifth head from four views with the
+default, `-SailingBowSheetAtShoulder`, `-SailingClassicBowSheet`, `-SailingClassicWakePush` and `-SailingNoBowWave`: no
+bow wave in any, and the default the same picture as `-SailingNoBowWave`. The reason is in `ASailboatPawn`'s tick, not
+in the sheet: `UpdateBoatWetness` (which calls `UpdateBowWave`) ran only `if (ModelHull)`, the hull part of a boat
+built from `ModelMeshesFor`. The frigate is a ship's outside model (`bShipOutsideModel`, docs/frigate-import/): her
+hull is among `ShipOutsideParts` and `ModelHull` is null. So she has never had a bow curl, on main either, and none of
+P4 had reached her; main's wake shelf at its limit was the only bow wave she had. (P4's pattern and wake reads did
+reach the other two hulls of 20 m and more, the maxi and the J-Class yacht, which no still has looked at yet.)
+
+Now, with the fit on, a ship's outside model draws the curl too (her topsides' wetness, the other half of
+`UpdateBoatWetness`, stays off: her materials have never been looked at wet). And the curl is sized for her bow:
+
+- its crest is a share of the speed head V²/2g: 40% on every boat, which is a fine entry parting the water. Against a
+  bluff entry the water all but stops, and the whole head is the most a steady flow can stand. `EntranceSlope` is how
+  fast her waterline widens from her stem (its half beam 5% of her length aft, over that distance): the maxi 0.11, the
+  J-Class yacht 0.56, the J/22 0.66, the frigate 1.40. `HeadShare` goes from 40% under 0.7 to 80% from 1.2, on a sheet
+  from her stem only. The frigate at 7.9 kn: 0.67 m, where 40% gave 0.34 m (on a hull 13 m wide and 5 m high at the
+  bow). The caps are the curl's own (0.75 m for her below a length Froude number of 0.25);
+- its white builds in over the first metre from her stem (`CrestIn`). It built in over the sheet's first third, which
+  on her 9.4 m sheet left the crest, 1.4 m aft of her stem, with a tenth of its white.
+
+`-SailingBowSheetHead=<share>` sets the share for stills (0.2 to 2). `-SailingDebugBowSheet` logs the sheet's numbers
+once a second (hulls, points, head, the most it adds over the drawn water, the wake beside her, its span and width).
+`-SailingClassicBowSheet` is main again: no curl on the frigate. Her curl costs what every boat's does: about 400
+reads of the sea a frame, which the Mac's frigate bench has to show. Not seen on a machine yet.
 
 Not fixed here: across the sheet the pattern is still stretched with its width. The material uses the same coordinate
 for the sheet's shape, so that needs a material change.
@@ -261,12 +290,19 @@ before). `SailingSim.Visual.WakeGridShip` and `SailingSim.Visual.HullClip` are u
   unchanged.
 - PC stills from low and dead ahead (first head's package): no bow wave at her stem by default. See P4, "The sheet from
   her stem".
+- Mac on the fifth head (9f0ec5b): build, all 607 tests, a full cook and the water gate on every view green (storm High
+  45.9, Medium 61.4). Frigate bench, three rounds each: main 52.9 fps, game thread 3.85 ms, p99 20.6 ms; this PR 53.1,
+  3.83, 20.7.
+- PC on the fifth head: 24 stills of her stem (7.7 to 7.9 kn, heel 11 degrees) and a 10 s clip. No bow wave with any
+  switch. See P4, "The frigate drew no sheet at all".
 - Mac on the first head: tests and the water gate green, the frigate bench 53.0 fps against main's 53.1.
 
 ## To check on the machines before the switches stay on
 
-- PC: her stem from low and dead ahead on the fifth head with the default, `-SailingBowSheetAtShoulder`,
-  `-SailingClassicBowSheet`, `-SailingClassicWakePush` and `-SailingNoBowWave`; a waterline still to see her sides stay
-  clean; MSVC and the tests.
-- Mac: build, tests, the water gate and the frigate bench on the fifth head.
-- Anything not green on both by the queue's close on Dec 14 has its switch set to 0 and waits for Jan 15.
+- PC, sixth head: her stem from low and dead ahead, off the bow and from above with the default,
+  `-SailingClassicBowSheet` (no curl, as main), `-SailingBowSheetAtShoulder`, `-SailingBowSheetHead=0.4` and `=1.2`, and
+  the log line of `-SailingDebugBowSheet`; a waterline still to see her sides stay clean; the maxi's and the J-Class
+  yacht's bows with the default and `-SailingClassicBowSheet`; MSVC and the tests.
+- Mac, sixth head: build, tests, the water gate, and the frigate bench against main (her curl's sea reads are new).
+- Anything not green on both by the queue's close on Dec 14 has its switch set to 0 and waits for Jan 15. For P4 that
+  leaves the frigate with no bow curl, as on main.
