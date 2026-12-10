@@ -42,12 +42,34 @@ the same pass.
 | wall mean, spread | 0.852, 0.075 | 0.85, 0.075 |
 | wall strongest spacing | 12 (one wall's scatter) | 113 |
 
-Open question from the QA review: `veil` is also an even sine product (about 730 m), which at 20 km+ would also give
-stripes near 85 px. The PC checks first that the fence is gone at `-SailingRainShafts=0` (striations flat); if it is not,
-the cause is `veil` and this PR changes. Seeds take 1,000 values (`UpdateRainCurtains`), so two of 32 curtains can share
-shafts; they stand at different places, so that is not a fence.
+## Results (head 9187cdfed: the Mac's rebuilt M_RainCurtain and M_RainWall, Dec 10)
 
-Owed (Mac and PC, to be filled in): Metal cook log for both materials; the PC's same frame (`storm-b115`, Ultra 3840x2160 and
-High 2560x1440) main against head by eye and by the horizon-band profile; motion with a still camera; the Mac at weather
-time 220 and one frame ahead of the storm for the wall; Visual and Smoke; cost main against head on the gate's lake storm
-view, High and Medium, alternating in one session.
+Cook: Mac Metal FULL cook 0 failed materials, 0 shader errors, 0 FP64; PC package 0 failed materials (D3D12 SM6). Tests:
+Visual 179/179 and Smoke 41/41 on both; MSVC 0 project warnings; `check_rain_shafts.py` ALL PASS on both.
+
+Look, PC (`storm-b115`, the report's frame): main's evenly spaced fence under the cloud base is gone; the curtains show
+soft, uneven shafts of varying width and still read as falling rain. With `-SailingRainShafts=0` the fence is gone too,
+so the cause was `striae` (not `veil`, which the QA review had questioned). Tripod (fixed camera, boat moving, 4.2 s):
+nothing in the curtains slides against the shore. Horizon band, strongest spacing over its neighbours (the PC's method;
+x3-6 is the floor with no curtains):
+
+| | main aa3c767 | this branch |
+|---|---|---|
+| Ultra 3840x2160 | 56 px x9.8 / 83 px x17.5 | 135 px x3.6 / 57 px x3.1; next frame 101 px x4.2 / 115 px x4.5 |
+| High 2560x1440 | 83 px x11.5 / 88 px x12.3 | 131 px x3.2 / 110 px x3.7 |
+| shafts 0 (Ultra) | | 44 px x3.5 / x6.7 |
+
+Look, Mac (gate storm view, High 100%): at weather time 120 (rain wall ahead of the storm) main draws thin regular
+stripes across the whole wall; this branch a soft grey veil with a few broad, uneven shafts, nothing flat or card-like.
+At weather time 220 the camera is inside the rain and the far curtains don't show in either build (Dec 9's columns not
+reproduced at this camera).
+
+Cost, Mac (bench: gate.sh's lake storm view, demo on, J/22, 12 s, main 5beb47a12 and head alternating x3 in one session):
+
+| tier | main | this branch | difference |
+|---|---|---|---|
+| High (100%) | 45.0 fps, GPU 21.27 ms | 45.2 fps, GPU 21.18 ms | -0.09 ms |
+| Medium | 63.0 fps, GPU 15.70 ms | 63.0 fps, GPU 15.67 ms | -0.03 ms |
+
+Both under 0.1 ms: no measurable cost. Seeds take 1,000 values (`UpdateRainCurtains`), so two of 32 curtains can share
+shafts; they stand at different places, so that is not a fence.
