@@ -93,6 +93,24 @@ the patch; volumetric fog, Lumen reflections, VSM, ray tracing and the SLW refle
 path changes the lit lake too (the light's intensity, which also lights the storm sky, or M_WaterV4's scattering):
 that is a change to the storm look, kept out of this PR.
 
+## Accepted for Dec 18, and what waits for Jan 15
+
+Bean chose on Dec 10 (card "Ship the storm shadow fix on Dec 18 with its two blinks?") to ship this as built. The two
+blinks are known and accepted: the boat's shadow on the water vanishes in one frame when the shadows go off as the deck
+closes, and comes back full-dark in one frame when they come on as it breaks (the PC's real-time clips, W930V).
+Turning the shadows back on costs one slow frame on the PC: 34.6 ms on High, up to 67.4 ms on Ultra (two frames over
+33 ms); turning them off is clean on both machines.
+
+Measured on the gate's storm view (Mac p930f, main 79074a1df vs 1d701cafb, warm-up + 5 alternating, shadows off at
+sim 0.45 s): High 45.6 to 52.6 fps (-3.03 ms GPU), Medium 63.2 to 73.2 fps (-2.12 ms). Three deck-breaking traces on
+each showed no hitch added by this change.
+
+Jan 15 notes:
+- A water-side fade (M_WaterV4's in-water sun scattering, or the light's intensity with the sky's share moved
+  elsewhere). It changes the lit lake under every storm, so it is a look change for Bean to judge with stills.
+- In thunderstorms, wait up to about 15 s for the next lightning flash and switch on the flash frame, which hides the
+  blink (nothing for storms without lightning or with flashes reduced).
+
 ## Still to measure (Mac)
 
 - Gate storm view, High and Medium, main against this head and the head with `-SailingClassicSunShadows`, warm-up + 5
