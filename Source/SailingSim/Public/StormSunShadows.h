@@ -26,6 +26,9 @@
  * the moment the deck breaks or a low sun shines in under the shelf. The clock is the sim clock (deterministic with
  * -SailingWeatherTime=, held in photo mode).
  *
+ * 3. ShadowAmountFor / NextShadowAmount: the shadows' strength fades with Direct (full from ShadowFullAt), so the
+ *    switch is never seen: the shadow has faded out before OFF and grows in with the light after ON.
+ *
  * -SailingClassicSunShadows (or -SailingStormSunShadows=0) keeps today's behaviour; -SailingStormSunShadows=1 snaps the
  * scale to 0 but leaves the shadows on (to see whether the water's shadow follows the diffuse scale); 2 is the default.
  */
@@ -45,6 +48,33 @@ namespace SailingSunShadows
 
 	/** A jump in weather time larger than this (s) between frames seeds the sun's smoothed visibility afresh. */
 	inline constexpr double ReseedAfterJumpSeconds = 2.0;
+
+	/** The shadows' strength (UDirectionalLightComponent::ShadowAmount) follows the wanted Direct up to this, then is
+	 *  full. The Mac's clips of 495bb6f58 showed the water's shadow does not follow the diffuse scale, so without a fade
+	 *  it vanished at once at OFF and came back at full darkness about 2 s after ON, under a storm-dark sky. With the fade
+	 *  it thins to nothing before OFF and grows with the light after ON. -SailingNoSunShadowFade compares. */
+	inline constexpr float ShadowFullAt = 0.3f;
+	/** ShadowAmount's step (each change rebuilds the light, like the diffuse scale's 0.04). */
+	inline constexpr float ShadowStep = 0.05f;
+
+	/** The wanted shadow strength for a wanted Direct. */
+	inline float ShadowAmountFor(float Want)
+	{
+		return FMath::Clamp(Want / ShadowFullAt, 0.f, 1.f);
+	}
+
+	/** The applied shadow strength from the current one: steps of ShadowStep, snapping to exactly 0 and 1. Returns true and
+	 *  sets Out when the light should change. */
+	inline bool NextShadowAmount(float Current, float Want, float& Out)
+	{
+		Want = FMath::Clamp(Want, 0.f, 1.f);
+		if ((Want <= 0.f && Current != 0.f) || (Want >= 1.f && Current != 1.f) || FMath::Abs(Current - Want) > ShadowStep)
+		{
+			Out = Want;
+			return true;
+		}
+		return false;
+	}
 
 	/** Mode from the command line: 0 classic (today), 1 snap only (shadows always on), 2 snap and rule (default). */
 	enum class EMode : uint8 { Classic = 0, SnapOnly = 1, Full = 2 };

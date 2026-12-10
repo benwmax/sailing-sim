@@ -190,4 +190,40 @@ bool FSailingStormSunFreshTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingStormSunFadeTest, "SailingSim.Visual.StormSunShadows.Fade", StormSunShadowsTestsLocal::StormSunShadowsFlags)
+bool FSailingStormSunFadeTest::RunTest(const FString&)
+{
+	using namespace SailingSunShadows;
+	// The shadows' strength follows the light: full in sunshine and down to ShadowFullAt, nothing at none.
+	TestEqual(TEXT("sunshine: full"), ShadowAmountFor(1.f), 1.f);
+	TestEqual(TEXT("at ShadowFullAt: full"), ShadowAmountFor(ShadowFullAt), 1.f);
+	TestEqual(TEXT("no light: none"), ShadowAmountFor(0.f), 0.f);
+	TestTrue(TEXT("faint at the switch-on value"), ShadowAmountFor(OnAbove) > 0.f && ShadowAmountFor(OnAbove) < 0.1f);
+	// Stepped like the diffuse scale, snapping to exactly 0 and 1.
+	float Out = -1.f;
+	TestTrue(TEXT("snaps to 0"), NextShadowAmount(0.03f, 0.f, Out) && Out == 0.f);
+	TestTrue(TEXT("snaps to 1"), NextShadowAmount(0.98f, 1.f, Out) && Out == 1.f);
+	TestFalse(TEXT("holds within a step"), NextShadowAmount(0.5f, 0.53f, Out));
+	// The shelf arriving: by the time the shadows go (scale at exactly 0 for OffAfterSeconds) the strength is 0, so the
+	// switch is not seen; after ON it is faint and grows with the light.
+	float Diffuse = 1.f, Amount = 1.f;
+	FRule Rule;
+	bool bAmountZeroAtOff = false, bFaintAtOn = false;
+	for (int32 Frame = 0; Frame < 60 * 80; ++Frame)
+	{
+		const double T = Frame / 60.0;
+		const float Want = T < 40.0 ? float(FMath::Clamp(1.0 - T / 20.0, 0.0, 1.0)) : float(FMath::Clamp((T - 50.0) / 10.0, 0.0, 1.0));
+		const EChange Change = Rule.Update(T, Diffuse, Want);
+		float New = 0.f;
+		if (Change != EChange::TurnedOn && NextDiffuse(Diffuse, Want, true, New)) Diffuse = New;
+		if (NextShadowAmount(Amount, ShadowAmountFor(Want), New)) Amount = New;
+		if (Change == EChange::TurnedOff) bAmountZeroAtOff = Amount == 0.f;
+		if (Change == EChange::TurnedOn) bFaintAtOn = Amount < 0.1f;
+	}
+	TestTrue(TEXT("the strength is 0 when the shadows go"), bAmountZeroAtOff);
+	TestTrue(TEXT("the strength is faint when they come back"), bFaintAtOn);
+	TestEqual(TEXT("full again in sunshine"), Amount, 1.f);
+	return true;
+}
+
 #endif

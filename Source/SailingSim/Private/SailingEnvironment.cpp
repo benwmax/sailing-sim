@@ -1287,6 +1287,16 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		// direct sun (docs/storm-sun-shadows/)
 		const bool bShadows = Elevation > 2.0 && SunShadowRule.bOn;
 		if (SunComp->CastShadows != bShadows) SunComp->SetCastShadows(bShadows);
+		// docs/storm-sun-shadows/: the shadows' strength fades with the direct light, so they thin out before the switch
+		// turns them off and grow in with the light after it turns them on (the water's shadow ignores the diffuse scale:
+		// without this it popped). Full in sunshine; classic, snap-only and -SailingNoSunShadowFade keep it at 1.
+		if (UDirectionalLightComponent* DirSun = Cast<UDirectionalLightComponent>(SunComp))
+		{
+			static SailingArgs::FCachedFlag NoFadeArg(TEXT("SailingNoSunShadowFade"));
+			const float WantAmount = (ShadowMode == SailingSunShadows::EMode::Full && !NoFadeArg.Get()) ? SailingSunShadows::ShadowAmountFor(Direct) : 1.f;
+			float NewAmount = 1.f;
+			if (SailingSunShadows::NextShadowAmount(DirSun->ShadowAmount, WantAmount, NewAmount)) DirSun->SetShadowAmount(NewAmount);
+		}
 		const int32 CloudShadowSamples = Elevation < 0.0 ? 4 : (Elevation < 10.0 ? 6 : 80); // 80: the engine default
 		if (CloudShadowSamples != AppliedCloudShadowSamples)
 		{

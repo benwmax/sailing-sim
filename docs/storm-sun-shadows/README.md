@@ -35,6 +35,14 @@ shadows, so its own saving has to be measured.
    sample, and again after a weather-time jump of more than 2 s; on that frame (`bFresh`) the rule turns the shadows off
    at once when nothing is wanted, and the scale snaps to 0 the same frame.
 
+5. **Fade.** The Mac's clips of 495bb6f58 (p930c) showed both switches as a pop: the water's shadow kept full darkness
+   until OFF and vanished at once, and after ON it came back at full darkness about 2 s later under a storm-dark sky,
+   because it ignores the diffuse scale. The sun's `ShadowAmount` now follows the wanted Direct (`ShadowAmountFor`:
+   Direct / 0.3, full from 0.3; steps of 0.05, snapping to exactly 0 and 1), so the shadow thins to nothing before OFF
+   and grows in with the light after ON. `-SailingNoSunShadowFade` compares. Whether the water's shadow honours
+   `ShadowAmount` is to be checked on the Mac (a held `-SailingCloudShade=0.05`, strength about 0.5, against the same
+   with `-SailingNoSunShadowFade`).
+
 It follows the light, not the weather's name: Direct is the cloud map's transmittance toward the sun, so it rises when
 the deck breaks or a low sun shines in under the shelf. Lightning, moon and bolt lights never cast shadows and are
 untouched. A gale under a clear sky gets nothing from this.
@@ -49,10 +57,11 @@ elevation`.
 | (none) / `-SailingStormSunShadows=2` | Snap to 0 and the shadow rule |
 | `-SailingStormSunShadows=1` | Snap to 0 only; the sun keeps its shadows (does the water's shadow follow the diffuse scale?) |
 | `-SailingClassicSunShadows` or `-SailingStormSunShadows=0` | As before this change |
+| `-SailingNoSunShadowFade` | No strength fade (the switch alone, as on 495bb6f58 and 51766e801) |
 
 ## Tests
 
-`SailingSim.Visual.StormSunShadows.Snap`, `.Rule`, `.NoFlicker`, `.ClockBack`, `.FreshStart`: the old rule rests above 0 and the new
+`SailingSim.Visual.StormSunShadows.Snap`, `.Rule`, `.NoFlicker`, `.ClockBack`, `.FreshStart`, `.Fade`: the old rule rests above 0 and the new
 one reaches 0; the shelf arriving turns the shadows off about 3 s after the light goes; the deck breaking brings them
 back on the frame Direct passes 0.02 with the scale still 0; a ragged shelf edge (light every 2 s) never turns them
 off; at 20, 60 and 144 fps no frame is lit without shadows; a session that starts (or jumps) under the deck turns them
