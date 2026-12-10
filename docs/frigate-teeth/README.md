@@ -156,8 +156,17 @@ Now, with the fit on, a ship's outside model draws the curl too (her topsides' w
 
 `-SailingBowSheetHead=<share>` sets the share for stills (0.2 to 2). `-SailingDebugBowSheet` logs the sheet's numbers
 once a second (hulls, points, head, the most it adds over the drawn water, the wake beside her, its span and width).
-`-SailingClassicBowSheet` is main again: no curl on the frigate. Her curl costs what every boat's does: about 400
-reads of the sea a frame, which the Mac's frigate bench has to show. Not seen on a machine yet.
+`-SailingClassicBowSheet` is main again: no curl on the frigate.
+
+Seen on both machines (seventh head, "What the machines found"): a thin white curl from her cutwater, running aft along
+the waterline on both bows, never standing off her skin or cutting through it; none with `-SailingClassicBowSheet`. With
+her bow's slam pulses the head reaches its 0.90 m cap from about 3 m/s, so `-SailingBowSheetHead=1.2` is only a little
+taller and brighter than the default, and 0.4 is close to it too.
+
+Her curl costs what every boat's does: 400 reads of the sea a frame (20 stations by 8 points and two root reads a
+station, each side), the same translucent sheet, and the bow's spray, which peels from it. On the Mac at 8.2 to 8.5 kn
+that is +0.27 ms of game thread and 0.9 fps (54.3 against 55.2 with `-SailingClassicBowSheet`, main 55.5), p99 +1.0 ms,
+GPU +0.06 ms; nothing measurable at 3 to 5 kn. Kept: it is the price the other boats have always paid for theirs.
 
 Not fixed here: across the sheet the pattern is still stretched with its width. The material uses the same coordinate
 for the sheet's shape, so that needs a material change.
@@ -259,7 +268,7 @@ Heeled 6 degrees: 0 to 1%. Heeled 15 degrees: 2 to 6% (the lee topsides, see P3)
 now sails the frigate both ways (fitted, her wake astern is smaller: 2 cm of spread is asked, 5 cm with the push as
 before). `SailingSim.Visual.WakeGridShip` and `SailingSim.Visual.HullClip` are unchanged and pass.
 
-## What the machines found (Dec 9)
+## What the machines found (Dec 9 and 10)
 
 - PC stills of the first head (page "Frigate Teeth Fix Stills", 4K High, 7.7 kn, heel 11 degrees): the default has a
   clean waterline; `-SailingClassicHullClipEdge` brings the dark stair-step teeth back; `-SailingClassicWakePush` raises
@@ -297,12 +306,30 @@ before). `SailingSim.Visual.WakeGridShip` and `SailingSim.Visual.HullClip` are u
   switch. See P4, "The frigate drew no sheet at all".
 - Mac on the first head: tests and the water gate green, the frigate bench 53.0 fps against main's 53.1.
 
+- The sixth head (32fa2fe) did not build on the PC: its unity build puts files in different batches from GitHub's MSVC
+  job, and two files this PR does not touch lost a name they had been borrowing from a neighbour (`CannonBattery.cpp`
+  bare `CmPerMeter`, `SailingHUD.cpp` no `Camera/CameraComponent.h`). The seventh head (5d59d02) takes the same two-file
+  fix as #899 (411b745), byte for byte, so the two merge without a clash there. No game change.
+- Mac on the sixth head's game code: build, the four tests, all 607 tests, a full cook and the forced water gate on every
+  view green (storm High 46.0, Medium 63.2). The debug line shows the sheet (25.87 to 16.48 m of a bow at 26.83 m, 40 lip
+  points). The frigate's demo holds TWA 70 and makes 2 to 5 kn, where the curl costs nothing measurable (52.9 fps, game
+  thread 3.83 ms; classic sheet 52.8, 3.90; main 52.9, 3.79). On a broad reach at 8.2 to 8.5 kn, three alternating
+  rounds: main 55.5 fps, game thread 3.66 ms, p99 19.4 ms; this PR 54.3, 3.92, 20.6; `-SailingClassicBowSheet` 55.2, 3.65,
+  19.6. By eye at 4.9 and 9.3 kn: the curl starts at the cutwater and runs aft along the bow, a thin band.
+- PC on the seventh head (5d59d02, page section E): MSVC without an error, the four tests, Smoke 40 (one old warning,
+  optional sound samples, the same on main) and a clean package. Her stem at 7.9 kn from low and dead ahead and off the
+  bow, five ways: by default a thin white curl hugs her stem and runs aft along the waterline on both bows; none with
+  `-SailingClassicBowSheet`; `-SailingBowSheetHead=1.2` a little taller and brighter; the shoulder start and 0.4 close to
+  the default from these views. The debug line: 20 by 8 points, 3.56 m wide, the head at its 0.90 m cap from about 3 m/s,
+  the wake beside her 0 to 0.13 m. From 75 m her sides are clean with and without the curl (no sheet climbing her, no
+  teeth, one smooth dark line from stem to quarter). Two 10 s clips (wind 16 and 20): the white stays at her stem
+  throughout.
+- Not checked yet: the maxi's and the J-Class yacht's bows. The PC's first stills of them had a sail in front of the
+  camera; they are shot again from two other bearings.
+
 ## To check on the machines before the switches stay on
 
-- PC, sixth head: her stem from low and dead ahead, off the bow and from above with the default,
-  `-SailingClassicBowSheet` (no curl, as main), `-SailingBowSheetAtShoulder`, `-SailingBowSheetHead=0.4` and `=1.2`, and
-  the log line of `-SailingDebugBowSheet`; a waterline still to see her sides stay clean; the maxi's and the J-Class
-  yacht's bows with the default and `-SailingClassicBowSheet`; MSVC and the tests.
-- Mac, sixth head: build, tests, the water gate, and the frigate bench against main (her curl's sea reads are new).
+- PC: the maxi's and the J-Class yacht's bows with the default and `-SailingClassicBowSheet` (P4's pattern, wake reads
+  and stem start reach them; nothing else in this PR changes them).
 - Anything not green on both by the queue's close on Dec 14 has its switch set to 0 and waits for Jan 15. For P4 that
   leaves the frigate with no bow curl, as on main.
