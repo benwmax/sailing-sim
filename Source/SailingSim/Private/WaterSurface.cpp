@@ -1,4 +1,5 @@
 #include "WaterSurface.h"
+#include "RainHits.h"
 #include "GreenWater.h"
 #include "GaleSpray.h"
 #include "SailingFrame.h"
@@ -3598,6 +3599,44 @@ void AWaterSurface::UpdateMaterial()
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
 		WaterMaterial->SetScalarParameterValue(TEXT("Rain"), float(GM->GetWeatherState().Rain));
+		// Rain hits (docs/rain-hits/, RainHits.h): the rings and stipple by the rain's rate, the tier's sizes and reach.
+		// -SailingClassicRainHits keeps the old rings, -SailingRainHits=<gain> scales the new ones, -SailingRainHitsPlan=a,b,c,d
+		// sets the tier's plan, -SailingDebugRainHits
+		// draws them without the wind and footprint fades and logs the counts.
+		static SailingArgs::FCachedFlag ClassicRainHitsArg(TEXT("SailingClassicRainHits"));
+		static SailingArgs::FCachedFlag DebugRainHitsArg(TEXT("SailingDebugRainHits"));
+		static SailingArgs::FOnce RainHitsParsed;
+		static float RainHitsGain = 1.f;
+		static bool bRainHitsPlan = false;
+		static FLinearColor RainHitsPlan(2.f, 12.f, 1.f, 30.f);
+		if (RainHitsParsed.Take())
+		{
+			RainHitsGain = 1.f;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingRainHits="), RainHitsGain);
+			// -SailingRainHitsPlan=<ring sizes>,<ring reach m>,<stipple layers>,<stipple and fizz reach m>: a tier's plan
+			// from the command line, for pricing each part (0 sizes: no rings; 0 layers: no near specks; reach 0: no fizz).
+			bRainHitsPlan = false;
+			FString PlanText;
+			TArray<FString> PlanParts;
+			if (FParse::Value(SailingArgs::Dev(), TEXT("SailingRainHitsPlan="), PlanText, false) && PlanText.ParseIntoArray(PlanParts, TEXT(",")) == 4)
+			{
+				RainHitsPlan = FLinearColor(FCString::Atof(*PlanParts[0]), FCString::Atof(*PlanParts[1]), FCString::Atof(*PlanParts[2]), FCString::Atof(*PlanParts[3]));
+				bRainHitsPlan = true;
+			}
+		}
+		const int32 HitsTier = int32(USailingSettings::Get()->Quality);
+		const FLinearColor Hits = SailingRainHits::Params(GM->GetWeatherState().Rain, ClassicRainHitsArg.Get() || !bV4, RainHitsGain, DebugRainHitsArg.Get());
+		WaterMaterial->SetVectorParameterValue(TEXT("RainHits"), Hits);
+		WaterMaterial->SetVectorParameterValue(TEXT("RainHitsP"), bRainHitsPlan ? RainHitsPlan : SailingRainHits::TierParams(HitsTier));
+		static int32 RainHitsLogged = 0;
+		if (DebugRainHitsArg.Get() && (++RainHitsLogged % 120) == 0)
+		{
+			const SailingRainHits::FTier HT = SailingRainHits::TierFor(HitsTier);
+			SAIL_LOG(Display, TEXT("Rain hits: rain %.2f = %.1f mm/h, gain %.2f, ring drops %.0f /m2/s (%.1f drawn, %d sizes to %.0f m), specks %.0f /m2/s (%.0f drawn, %d layers to %.0f m), far veil %.3f"),
+				float(GM->GetWeatherState().Rain), float(SailingRainHits::MmPerHour(GM->GetWeatherState().Rain)), Hits.R, Hits.G,
+				float(SailingRainHits::RingsDrawnPerM2S(Hits.G, HT.RingSizes)), HT.RingSizes, HT.RingReachM, Hits.B,
+				float(SailingRainHits::SpecksDrawnPerM2S(Hits.B, HT.StippleLayers)), HT.StippleLayers, HT.StippleReachM, float(SailingRainHits::FarVeil(Hits.B)));
+		}
 	}
 }
 
@@ -4280,4 +4319,11 @@ void AWaterSurface::UpdateFoamGrid(const FDetailUploadPtr& Done)
 		Out.Size = N * F.Cell;
 		return Out;
 	});
+}
+FString AWaterSurface::FilmDebugState() const
+{
+	const int32 WakeNewest = WakeClock.NewestSlot();
+	return FString::Printf(TEXT("detail %.6f..%.6f ahead-step %.6f frame-pending %d upload-pending %d, wake render %.6f newest %.6f"),
+		FramePrev ? FramePrev->Time : -1.0, FrameNext ? FrameNext->Time : -1.0, DetailClock.StepSmooth, bFramePending ? 1 : 0,
+		bUploadPending ? 1 : 0, WakeClock.RenderTime(), WakeNewest >= 0 ? WakeClock.SlotTime(WakeNewest) : -1.0);
 }

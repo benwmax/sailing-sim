@@ -27,6 +27,9 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
+#include "Debug/DebugDrawService.h"
+#include "Engine/Canvas.h"
+#include "Engine/Font.h"
 #include "GenericPlatform/GenericPlatformMisc.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -38,6 +41,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Scalability.h"
+#include "FilmVideoRecorder.h"
 #include "Async/Async.h"
 #include "LakeTerrainActor.h"
 #include "NavaidsActor.h"
@@ -192,6 +196,7 @@ void ASailingGameMode::InitGame(const FString& MapName, const FString& Options, 
 		SessionDate = FDateTime(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12), FMath::Clamp(C.Day, 1, FDateTime::DaysInMonth(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12))));
 		bSessionDate = true;
 		bOceanGale = C.Sky == ESailSky::Gale;
+		SkyRainRate = USailSessionSubsystem::RainRateFor(C.Sky);   // docs/rain-hits/
 		bWaterspouts = C.Sky == ESailSky::Waterspouts && Lake.bOcean;
 		WaterspoutSpawner.Reset();
 		if (!Lake.IsCoast() && FMath::Abs(C.LakeLevelFt) > 0.01f)
@@ -645,6 +650,7 @@ void ASailingGameMode::PreviewConditions(const FSailConditions& C)
 		R.bSessionDate = bSessionDate;
 		R.bWindArgsRead = bWindArgsRead;
 		R.bOceanGale = bOceanGale;
+		R.SkyRainRate = SkyRainRate;
 		R.bWaterspouts = bWaterspouts;
 		R.WeatherStartTime = WeatherStartTime;
 		const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this);
@@ -690,6 +696,7 @@ void ASailingGameMode::EndPreview(bool bKeep)
 	bWindArgsRead = R.bWindArgsRead;
 	bOceanGale = R.bOceanGale;
 	bWaterspouts = R.bWaterspouts;
+	SkyRainRate = R.SkyRainRate;
 	// #623 follow-up: put back, the weather keeps its clock (the front where it was), not a timeline started over.
 	ApplyWeatherSettings(R.WeatherStartTime);
 }
@@ -698,6 +705,9 @@ FString ASailingGameMode::GetWeatherDisplayName() const
 {
 	if (bOceanGale && !bScene && Weather.GetPreset() == EWeatherPreset::Mistral) return USailSessionSubsystem::SkyName(ESailSky::Gale);
 	if (bWaterspouts && !bScene) return USailSessionSubsystem::SkyName(ESailSky::Waterspouts);   // docs/waterspouts/
+	// docs/rain-hits/: the Rain preset held at a gentler rate is named for its sky.
+	if (SkyRainRate >= 0.0 && !bScene && Weather.GetPreset() == EWeatherPreset::Rain)
+		return USailSessionSubsystem::SkyName(SkyRainRate < 3.0 ? ESailSky::LightRain : ESailSky::SteadyRain);
 	return FString(UTF8_TO_TCHAR(WeatherPresetName(Weather.GetPreset())));
 }
 
@@ -714,6 +724,7 @@ void ASailingGameMode::ApplyConditionsLocal(const FSailConditions& C, TOptional<
 	GustOverride = C.RealDay.IsEmpty() ? FMath::Clamp(C.GustKn / FMath::Max(C.WindKn, 1.f) - 1.f, 0.f, 1.f) : NAN;
 	bGustLabel = C.RealDay.IsEmpty();
 	bOceanGale = C.Sky == ESailSky::Gale;
+	SkyRainRate = USailSessionSubsystem::RainRateFor(C.Sky);   // docs/rain-hits/
 	const bool bWereSpouts = bWaterspouts;
 	bWaterspouts = C.Sky == ESailSky::Waterspouts && Lake.bOcean;
 	if (bWaterspouts && !bWereSpouts) WaterspoutSpawner.Reset();   // the first spout within a minute again
@@ -771,6 +782,13 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 		RealDay = LoadRealDay(RealDayDate);
 		RealDayLoaded = RealDay ? RealDayDate : FString();
 		if (!RealDay) SAIL_LOG(Warning, TEXT("SailingDay: no baked day %s in Content/TerrainData/Weather"), *RealDayDate);
+	}
+	// docs/rain-hits/: the Rain preset's rate: the sky's (Light rain 1.5 mm/h, Steady rain 5), or -SailingRainRate=<mm/h> for
+	// the look grid (with -SailingWeather=Rain); neither: the preset's own 18.
+	{
+		double RainRate = SkyRainRate;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingRainRate="), RainRate);
+		Weather.SetRainRate(RainRate);
 	}
 	if (RealDay)
 	{
@@ -1499,11 +1517,34 @@ void ASailingGameMode::StartPlay()
 			const double Dilation = GetWorldSettings() ? GetWorldSettings()->GetEffectiveTimeDilation() : 1.0;
 			FilmFrames = FFilmFrameClock::Make(FApp::GetFixedDeltaTime() * Dilation, BenchWarmup, RecordSeconds, RecordInterval);
 			bFrameClock = true;
+			// Diagnosis (#925): whether anything in the sim follows the wall clock, which the PNG path (1.2 s a frame) and
+			// the video (0.04-0.14 s) give it very differently.
+			bRecordLog = FParse::Param(SailingArgs::Dev(), TEXT("SailingRecordLog"));
+			// The same numbers stamped into the picture (the Game show flag's canvas, HUD or not), so each path's frame can
+			// be read off its own pixels.
+			if (bRecordLog) RecordStampHandle = UDebugDrawService::Register(TEXT("Game"), FDebugDrawDelegate::CreateUObject(this, &ASailingGameMode::DrawRecordStamp));
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingRecordStallMs="), RecordStallMs);
 			SAIL_LOG(Display, TEXT("SailingRecord: fixed step %.5f s, %d frames from frame %d, one every %d"), FilmFrames.FrameSeconds,
 				FilmFrames.Count, FilmFrames.WarmupFrames, FilmFrames.Stride);
 		}
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingShot="), ShotName);
 		NextFrameTime = BenchWarmup;
+		// -SailingRecordVideo: the frames to ffmpeg (hardware HEVC on the PC) instead of a PNG each (FilmVideoRecorder.h).
+		// Only under the frame clock; anything that stops it here leaves the PNG path as it was.
+		FFilmVideoSettings VideoSettings;
+		if (FFilmVideoSettings::Parse(SailingArgs::Dev(), VideoSettings))
+		{
+			if (!bFrameClock || FilmFrames.Count <= 0)
+			{
+				SAIL_LOG(Warning, TEXT("SailingRecordVideo: needs -SailingRecord under a fixed step (-benchmark -fps=60, or -UseFixedTimeStep); ignored"));
+			}
+			else
+			{
+				// Started in Tick: a packaged game has no game window yet here (PC A-run on #925 at 1928ee1).
+				PendingVideo = VideoSettings;
+				bVideoPending = true;
+			}
+		}
 		// Soaks: -SailingExecAt=<s>:<cmd>[;<s>:<cmd>...] runs console commands at those seconds of the bench clock, '+' for
 		// spaces (e.g. 600:memreport+-full;600:DumpLLM; docs/budget/mac-soak-high-2-2026-10-17.md).
 		FString ExecArg;
@@ -1664,14 +1705,51 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	if (bFrameClock && bVideoPending)
+	{
+		// The video recorder takes the game window's screenshots (or, fast, its back buffer): start it as soon as the window is up, and decide by the
+		// first recorded frame at the latest (no window then: the take writes PNGs).
+		const bool bWindow = GEngine && GEngine->GameViewport && GEngine->GameViewport->GetWindow().IsValid();
+		if (bWindow || BenchFrame >= FilmFrames.WarmupFrames)
+		{
+			bVideoPending = false;
+			TSharedPtr<FFilmVideoRecorder> Recorder = MakeShared<FFilmVideoRecorder>();
+			const FString VideoFile = PendingVideo.ResolvedPath(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), ShotName);
+			if (Recorder->Start(PendingVideo, VideoFile, RecordInterval > 0.f ? 1.0 / RecordInterval : 60.0, FilmFrames.Count)) VideoRecorder = Recorder;
+		}
+	}
 	if (bFrameClock)
 	{
 		const int32 Index = FilmFrames.CaptureIndexAt(BenchFrame);
 		if (Index >= 0)
 		{
-			const FString FramePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/rec/frame_%04d.png"), Index));
-			FScreenshotRequest::RequestScreenshot(FramePath, /*bShowUI*/ true, /*bAddFilenameSuffix*/ false);
+			if (RecordWallStart < 0.0) RecordWallStart = FPlatformTime::Seconds();
+			if (VideoRecorder.IsValid())
+			{
+				VideoRecorder->Mark(Index);
+			}
+			else
+			{
+				const FString FramePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/rec/frame_%04d.png"), Index));
+				FScreenshotRequest::RequestScreenshot(FramePath, /*bShowUI*/ true, /*bAddFilenameSuffix*/ false);
+			}
+			if (bRecordLog)
+			{
+				const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+				const APlayerCameraManager* Cam = PC ? PC->PlayerCameraManager : nullptr;
+				const FVector CamAt = Cam ? SailingFrame::ToMapCm(GetWorld(), Cam->GetCameraLocation()) / CmPerMeter : FVector::ZeroVector;
+				const FRotator CamRot = Cam ? Cam->GetCameraRotation() : FRotator::ZeroRotator;
+				const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+				const FVector BoatAt = Pawn ? SailingFrame::ToMapCm(GetWorld(), Pawn->GetActorLocation()) / CmPerMeter : FVector::ZeroVector;
+				FString WaterState;
+				for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) { WaterState = It->FilmDebugState(); break; }
+				SAIL_LOG(Display, TEXT("SailingRecordLog: frame %d bench %lld gframe %llu dt %.7f sim %.6f render %.6f cam %.4f %.4f %.4f rot %.4f %.4f %.4f boat %.4f %.4f %.4f %s"),
+					Index, (long long)BenchFrame, (unsigned long long)GFrameCounter, FApp::GetDeltaTime(), GetSimTime(), GetRenderTime(), CamAt.X, CamAt.Y, CamAt.Z,
+					CamRot.Pitch, CamRot.Yaw, CamRot.Roll, BoatAt.X, BoatAt.Y, BoatAt.Z, *WaterState);
+			}
+			if (RecordStallMs > 0) FPlatformProcess::Sleep(RecordStallMs / 1000.f);
 			FrameIndex = Index + 1;
+			if (Index == FilmFrames.Count - 1 && !VideoRecorder.IsValid()) RecordWallEnd = FPlatformTime::Seconds();
 		}
 	}
 	else if (RecordSeconds > 0.f && Elapsed >= NextFrameTime && Elapsed < BenchWarmup + RecordSeconds)
@@ -1718,7 +1796,18 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 	// lift p99 on short runs (the PC's stream-run trace, Oct 20).
 	const float End = BenchWarmup + BenchSeconds;
 	// A frame-counted recording runs to its last frame even past the bench's end (its own screenshot waits for it).
-	const bool bRecordPending = bFrameClock && FilmFrames.Count > 0 && BenchFrame <= FilmFrames.LastFrame();
+	bool bRecordPending = bFrameClock && FilmFrames.Count > 0 && BenchFrame <= FilmFrames.LastFrame();
+	// The video's last frames are still being read back and encoded: the bench waits until ffmpeg has closed the file.
+	if (VideoRecorder.IsValid() && !bRecordPending)
+	{
+		if (!bVideoFinishing)
+		{
+			bVideoFinishing = true;
+			VideoRecorder->BeginFinish();
+		}
+		if (!VideoRecorder->IsFinished()) bRecordPending = true;
+		else if (RecordWallEnd < 0.0) RecordWallEnd = FPlatformTime::Seconds();
+	}
 	if (!bScreenshotRequested && Elapsed > End && !bRecordPending)
 	{
 		const FString ShotPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/%s.png"), *ShotName));
@@ -1728,10 +1817,54 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 	}
 	if (bScreenshotRequested && Elapsed > FMath::Max(End, ShotRequestedAt) + 1.f)
 	{
-		if (bFrameClock && FilmFrames.Count > 0) SAIL_LOG(Display, TEXT("SailingRecord: %d of %d frames recorded"), FrameIndex, FilmFrames.Count);
+		if (bFrameClock && FilmFrames.Count > 0)
+		{
+			// Wall time from the first recorded frame to the last (PNG: the last request; video: ffmpeg's file closed).
+			const double Wall = RecordWallStart >= 0.0 && RecordWallEnd >= RecordWallStart ? RecordWallEnd - RecordWallStart : 0.0;
+			const double PerFrameMs = FrameIndex > 0 ? Wall * 1000.0 / FrameIndex : 0.0;
+			if (VideoRecorder.IsValid())
+			{
+				SAIL_LOG(Display, TEXT("SailingRecordVideo: %d of %d frames in %.1f s (%.0f ms a frame), ffmpeg exit %d%s, %s"), VideoRecorder->FramesWritten(),
+					FilmFrames.Count, Wall, PerFrameMs, VideoRecorder->ExitCode(), VideoRecorder->Failed() ? TEXT(", FAILED (see the lines above)") : TEXT(""),
+					*VideoRecorder->File());
+				VideoRecorder->Shutdown();
+			}
+			else
+			{
+				SAIL_LOG(Display, TEXT("SailingRecord: %d of %d frames recorded in %.1f s (%.0f ms a frame)"), FrameIndex, FilmFrames.Count, Wall, PerFrameMs);
+			}
+		}
 		FinishGpuSlices();
 		FinishBenchmark();
 	}
+}
+
+void ASailingGameMode::DrawRecordStamp(UCanvas* Canvas, APlayerController* PC)
+{
+	if (!Canvas || BenchFrameBase < 0) return;
+	const int64 BenchFrame = int64(GFrameCounter) - BenchFrameBase;
+	const FString Stamp = FString::Printf(TEXT("bench %lld  gframe %llu  render %.4f"), (long long)BenchFrame, (unsigned long long)GFrameCounter, GetRenderTime());
+	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
+	Canvas->SetDrawColor(FColor::Black);
+	Canvas->DrawTile(Canvas->DefaultTexture, 20.f, 20.f, 1100.f, 70.f, 0.f, 0.f, 1.f, 1.f);
+	Canvas->SetDrawColor(FColor::White);
+	Canvas->DrawText(Font, Stamp, 30.f, 28.f, 3.f, 3.f);
+}
+
+void ASailingGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (RecordStampHandle.IsValid())
+	{
+		UDebugDrawService::Unregister(RecordStampHandle);
+		RecordStampHandle.Reset();
+	}
+	// A take cut short: unhook the recorder from the window and stop ffmpeg before the game mode goes.
+	if (VideoRecorder.IsValid())
+	{
+		VideoRecorder->Shutdown();
+		VideoRecorder.Reset();
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void ASailingGameMode::FinishGpuSlices()
