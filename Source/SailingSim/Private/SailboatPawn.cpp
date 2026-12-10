@@ -663,6 +663,7 @@ void ASailboatPawn::RebuildBoatVisuals()
 
 	// Sails as cloth (Visual V3); the telltales are ribbons drawn from it (the old cube telltales stay hidden).
 	MainCloth.Init(C.Main, ESailKind::Main);
+	MainCloth.SetFootOnBoom(Sailing::MainFootOnBoom(C.Type));   // docs/main-foot/ (kept across a reef's Init)
 	JibCloth.Init(C.Jib, ESailKind::Jib);
 	SpinCloth.Init(C.Spinnaker, ESailKind::Spinnaker);
 	SpinRig = FSpinnakerRig();   // feedback #25: a new boat's rig starts from her own side and wind
