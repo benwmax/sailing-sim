@@ -7,10 +7,13 @@
 
 class ASailboatPawn;
 enum class ESailScreen : uint8;
-namespace Sailing { struct FBoatTelemetry; struct FBoatControls; struct FEasyAssists; }
+namespace Sailing { struct FBoatTelemetry; struct FBoatControls; struct FEasyAssists; struct FWeatherState; }
 
 /** Graphics G4: the coach's trim and safety tips (severity 0 note, 1 good, 2 caution, 3 fault). */
 SAILINGSIM_API void SailingCollectTips(const ASailboatPawn& Boat, const UWorld* World, TArray<TPair<FString, int32>>& Tips);
+/** The weather's lines of SailingCollectTips (squall, thunderstorm), all level 3. Feedback #38: the only live lines the
+ *  tip card keeps while the boat is capsized or knocked down. */
+SAILINGSIM_API void SailingCollectWeatherTips(const Sailing::FWeatherState& W, TArray<TPair<FString, int32>>& Tips);
 /** The boat's own tips (no weather), for the tests. Tied up, there is only the first line: no trim, irons or heel
  *  tips while the lines hold her (feedback #488). */
 SAILINGSIM_API void SailingCollectBoatTips(const Sailing::FBoatTelemetry& T, double WindwardSide, const Sailing::FBoatControls& C,

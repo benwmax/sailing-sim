@@ -3784,6 +3784,7 @@ void ASailboatPawn::UpdateLearning()
 	F.MainSheet = Controls.MainSheet;
 	F.JibSheet = Controls.JibSheet;
 	F.bInIrons = T.bInIrons;
+	F.bCapsized = FLearningEvents::IsKnockedDown(T.bCapsized, FMath::RadiansToDegrees(T.Heel));
 	F.bAground = T.bAground;
 	F.bCollision = T.bCollision;
 	F.bVesselContact = T.bVesselContact;
