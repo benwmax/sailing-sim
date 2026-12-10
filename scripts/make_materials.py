@@ -4339,6 +4339,42 @@ return float3(d.x * 100.0, d.y * 100.0, (h + ho + swRise - hin) * 100.0);
 # T_FoamLace's channel means (Tools/water/make_foam_texture.py prints them; each matches the sine pattern it replaced).
 FOAM_MEAN = "float3(0.2498, 0.1249, 0.2500)"
 
+# Water touches (docs/water-touches/): the animals' rings (FWaterLife::Rings through Sailing::FTouchRingTable). TouchRings is
+# one RGBA float texture: 64 x 64 cells of 4 m round the camera, each listing up to four rings (index + 1), then the ring table
+# two texels a ring (north and east from the corner, radius, crest width; strength). TouchP: the grid's corner (map m) and z = 1
+# when on (0: -SailingClassicWaterTouches, or no rings). Each ring is a short train of ripples (TouchRingProfileSlope: keep
+# them in step; SailingSim.Visual.TouchRings), added to the slopes like the rain's; faded where its crest is under two pixels.
+TOUCH_RINGS = """
+float tFoot = max(length(ddx(p.xy)), length(ddy(p.xy)));
+[branch] if (TouchP.z > 0.5)
+{
+    float2 tl = (p.xy - TouchP.xy) / 4.0;
+    [branch] if (all(tl >= 0.0) && all(tl < 64.0))
+    {
+        float2 tc = floor(tl);
+        float4 ids = TouchRings.SampleLevel(TouchRingsSampler, (float2(tc.y, tc.x) + 0.5) / float2(64.0, 70.0), 0);
+        for (int k = 0; k < 4; k++)
+        {
+            float id = k == 0 ? ids.x : (k == 1 ? ids.y : (k == 2 ? ids.z : ids.w));
+            if (id < 0.5) break;
+            float ti = round(id) - 1.0;
+            float tx = 2.0 * fmod(ti, 32.0), ty = 64.0 + floor(ti / 32.0);
+            float4 ra = TouchRings.SampleLevel(TouchRingsSampler, (float2(tx, ty) + 0.5) / float2(64.0, 70.0), 0);
+            float rs = TouchRings.SampleLevel(TouchRingsSampler, (float2(tx + 1.0, ty) + 0.5) / float2(64.0, 70.0), 0).x;
+            float2 toff = p.xy - TouchP.xy - ra.xy;
+            float tr = length(toff);
+            float tw = max(ra.w, 0.005);
+            float tx2 = (tr - ra.z) / tw;
+            if (abs(tx2) > 3.5) continue;
+            float tu = (tx2 + 0.8) / 1.4;
+            float tslope = exp(-tu * tu) * (-3.14159265 * sin(3.14159265 * tx2) - (2.0 * tu / 1.4) * cos(3.14159265 * tx2));
+            float2 tg = toff / max(tr, 1e-3) * (rs * 0.08 * tslope * saturate(tw / (2.0 * tFoot + 1e-4) - 0.5));
+            sx += tg.x; sy += tg.y;
+        }
+    }
+}
+"""
+
 # ---------------------------------------------------------------- foam memory (docs/foam-memory/; storm O2, O4)
 # The foam the breakers leave, remembered 20-40 s over 256-512 m round the camera (Sailing::FFoamMemory, AWaterSurface::
 # UpdateFoamMemory): FoamMemory R the share of each 1 m cell under old foam, G how freshly the water broke, B reserved for
@@ -4768,7 +4804,7 @@ float rainSplash = 0.0;
     }
 }
 // docs/rain-hits/: the hits by the rain's rate (rings, stipple, the far veil); RainHits.x 0 keeps the block above.
-""" + RAIN_HITS_CODE + """// Whitecaps: where the crests fold (the Jacobian of the choppy waves drops under 0.6), as many as the Monahan
+""" + RAIN_HITS_CODE + """""" + TOUCH_RINGS + """// Whitecaps: where the crests fold (the Jacobian of the choppy waves drops under 0.6), as many as the Monahan
 // law gives for the wind (SailingSim.Visual.Whitecaps); the foam they leave lingers on the back of the wave in
 // streaks along the wind, and breaks up as it fades.
 // Shoaling waves steepen; in the last half metre they die on the beach.
@@ -5574,7 +5610,7 @@ def build_water_v4():
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
                    .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "RainHits", "RainHitsP", "FoamThreshold",
-                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect",
+                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect", "TouchRings", "TouchP",
                                                   "FoamMemory", "FoamMemoryRect", "FoamMemoryP"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, y,
                    extra_outputs=[(o, F1) for o in SHADE_EXTRA])
@@ -5616,6 +5652,9 @@ def build_water_v4():
     connect(scalar(mat, "FoamLife", 1.0, -2000, 1200), "", shade, "FoamLife")   # docs/storm-look/: 0 = -SailingClassicFoam
     connect(scalar(mat, "DebugFoam", 0.0, -2000, 1100), "", shade, "DebugFoam")
     connect(vector(mat, "StormWater", (0, 0.5, 0, 0), -2000, 1250), "RGBA", shade, "StormWater")   # docs/blow-sea/: (strength, Hs m)
+    # docs/water-touches/: the animals' rings (AWaterSurface::UpdateWaterTouches): the packed table and its corner, z = 1 on.
+    connect(tex("TouchRings", 4100), "", shade, "TouchRings")
+    connect(vector(mat, "TouchP", (0, 0, 0, 0), -2200, 1300), "RGBA", shade, "TouchP")
     for c in wpos:
         connect(chop, "", c, "Chop")
         for i, w in enumerate(waves[:NUM_LONG]):

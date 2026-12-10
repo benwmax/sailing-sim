@@ -146,6 +146,8 @@ at Ray Hubbard (a stand-in round lake, a boat at 2 m/s, every bird drawn), befor
     before she arrives). Inside the margin a flock heads out of it, along its rim from the rim, straight out from deep in.
   - A low circling flock she comes into (her room now and 8 s on) breaks off together and flies off away from her course
     (`CircleAwayFromBoats`), down to its travelling height.
+    Birds wheeling over feeding fish leave those fish to her (they skip that boil after); a roost flight, a flight to
+    shelter or a migrant pass keeps its way and height and only turns round her.
   - Gulls following the player stay astern of her at 35 m or clear of her room by their passing distance.
   - The last resort: a bird still inside a room under its top is set back out of it before its heading is worked out
     (`KeepOutOfBoats`, `FStats::BoatNudges`); in the test it never happens (six more seeds: 128 of 126 million bird steps).

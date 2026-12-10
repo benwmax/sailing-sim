@@ -406,6 +406,27 @@ bool AWaterSurface::BowWave3On()
 	return GBowWave3 != 0 && !ClassicBowWave3Arg.Get();
 }
 
+namespace
+{
+	// Bow wave 4 (docs/bow-wave-4/): the release switch. 0 here ships the bow and her wake as before it: every hull on the
+	// solver's old limits, no white water between a multihull's hulls, no foil-strut spray, no peeling sheet.
+	int32 GBowWave4 = 1;
+	FAutoConsoleVariableRef CVarBowWave4(TEXT("sailing.BowWave4"), GBowWave4,
+		TEXT("Bow wave 4 (1 on, 0 off): white water between a multihull's hulls, foil-strut spray, the bow wave's peeling sheet (the long hulls' own limits: sailing.BowWave4Limits)."));
+	// The long hulls' own wake-grid limits (FWakeGrid::LimitsFor: the frigate's 3.1 m / 0.95 m / Fr 0.14), off by default:
+	// the frigate's push already sits on the old 0.6 m ceiling beside her and reads as teeth at a distance (Bean Dec 9);
+	// raising the ceiling makes that shelf taller. Held until the frigate's push is sized to the solver (frigate-teeth plan).
+	int32 GBowWave4Limits = 0;
+	FAutoConsoleVariableRef CVarBowWave4Limits(TEXT("sailing.BowWave4Limits"), GBowWave4Limits,
+		TEXT("Long hulls' own wake-grid limits (1 on, 0 off, default): the frigate's deeper push and taller ceiling (bow wave 4)."));
+}
+
+bool AWaterSurface::BowWave4On()
+{
+	static SailingArgs::FCachedFlag ClassicBowWave4Arg(TEXT("SailingClassicBowWave4"));
+	return GBowWave4 != 0 && !ClassicBowWave4Arg.Get();
+}
+
 bool AWaterSurface::BowWave2On()
 {
 	static SailingArgs::FCachedFlag ClassicBowWaveArg(TEXT("SailingClassicBowWave"));
@@ -1109,6 +1130,9 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		UpdateCapsizeWater(SimDt);
 		// docs/bow-crash/: every boat's contact strip, so its slams' blows go into this step too (UpdateSpray throws the wings).
 		UpdateBowCrash(SimDt);
+		// docs/water-touches/: the animals' splashes (their blows go into this step too) and rings.
+		UpdateWaterTouches(SimDt);
+		UpdateStrutSpray(SimDt);
 		UpdateWakeGrid(SimDt);
 		UpdateFarWake();
 		UpdateShoreMap();
@@ -1788,6 +1812,13 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		const Quat& Q = M.GetState().Orientation;
 		const bool bAttitude = CapsizeWaterOn() && Q.Tilt() > 40.0 * kDegToRad;
 		const Vec3 Ax = Q.Rotate(Vec3(1.0, 0.0, 0.0)), Ay = Q.Rotate(Vec3(0.0, 1.0, 0.0)), Az = Q.Rotate(Vec3(0.0, 0.0, 1.0));
+		// Bow wave 4 (docs/bow-wave-4/): her own limits by her waterline (the frigate's bone in her teeth) and the water
+		// between a multihull's hulls (on her first hull only). Off: the old limits, no tunnel.
+		const bool bFour = BowWave4On();
+		const FWakeGrid::FLimits Limits = bFour && GBowWave4Limits != 0 ? FWakeGrid::LimitsFor(float(M.GetConfig().WaterlineLength)) : FWakeGrid::FLimits();
+		float TX0 = 0.f, TX1 = 0.f, TY0 = 0.f, TY1 = 0.f;
+		const bool bTunnel = bFour && FWakeGrid::TunnelFor(M.GetConfig().Hulls, TX0, TX1, TY0, TY1);
+		bool bFirstHull = true;
 		for (const FHullShape& S : M.GetConfig().Hulls)
 		{
 			FWakeGrid::FHull H;
@@ -1801,6 +1832,14 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 			H.AxisX = FVector3f(float(Ax.X), float(Ax.Y), float(Ax.Z));
 			H.AxisY = FVector3f(float(Ay.X), float(Ay.Y), float(Ay.Z));
 			H.AxisZ = FVector3f(float(Az.X), float(Az.Y), float(Az.Z));
+			H.MaxDepth = Limits.MaxDepth;
+			H.MaxHeight = Limits.MaxHeight;
+			H.BowFoamFroude = Limits.BowFoamFroude;
+			if (bTunnel && bFirstHull)
+			{
+				H.TunnelX0 = TX0; H.TunnelX1 = TX1; H.TunnelY0 = TY0; H.TunnelY1 = TY1;
+			}
+			bFirstHull = false;
 			Shapes->Add(S);
 			Hulls.Add(H);
 		}
@@ -1835,6 +1874,7 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 	FWakeGrid* Grid = &Wake;
 	Grid->bBowFoam = BowWave2On();
 	Grid->bFold = BowWave3On();
+	Grid->bTunnelFoam = BowWave4On();
 	// docs/frigate-teeth/: -SailingClassicWakePush is the wake as before; -SailingNoWakeFill keeps the fitted push and
 	// draws her depression under her as before (which of the two changed a still).
 	static SailingArgs::FCachedFlag NoWakeFillArg(TEXT("SailingNoWakeFill"));

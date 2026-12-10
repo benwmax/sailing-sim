@@ -10,6 +10,7 @@
 #include "BowCrash.h"
 #include "FarWake.h"
 #include "ShoreWash.h"
+#include "WaterTouch.h"
 #include "FoamMemory.h"
 #include "WaterSurface.generated.h"
 
@@ -292,6 +293,8 @@ public:
 	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
 	 *  (M_BowWave's Breaking 0) doesn't break. */
 	static bool BowWave3On();
+	/** Bow wave 4 (docs/bow-wave-4/): sailing.BowWave4 and not -SailingClassicBowWave4. */
+	static bool BowWave4On();
 	/** The bow crash kit's switch (docs/bow-crash/): sailing.BowCrash (default on, GBowCrash in BowCrashVisuals.cpp, the one
 	 *  line to turn it off for a release), off with -SailingClassicBowCrash. On, every hull has a contact strip: slams and
 	 *  slaps throw spray as wings along the flare, mark the wake grid (a ring and foam), jump the bow's curl, and every hull
@@ -306,6 +309,14 @@ public:
 	 *  capsized boat makes no splash, rings, foam or streams of her own and the wake grid presses her hull by the heel
 	 *  formula, as before. */
 	static bool CapsizeWaterOn();
+	/** Water touches' switch (docs/water-touches/): the console's sailing.WaterTouches (default on, GWaterTouches in
+	 *  WaterTouchVisuals.cpp, the one line to turn it off for a release), off with -SailingClassicWaterTouches. Off, the
+	 *  animals' splashes and rings leave the water as it was: no blows on the wake grid, no spray, no rings. */
+	static bool WaterTouchesOn();
+	/** docs/water-touches/ (AWildlifeActor, each frame): the animals' splashes since the last call (FWaterLife::Splashes, the
+	 *  birds' plunges and landings included; added to those waiting) and the rings spreading now (FWaterLife::Rings, ranked
+	 *  nearest in view first; they replace the last call's). UpdateWaterTouches draws them on the next tick. */
+	void SetWaterTouches(const std::vector<Sailing::FWaterSplash>& NewSplashes, const std::vector<Sailing::FWaterRing>& NewRings);
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	float FarPlaneSizeMeters = 40000.f;
@@ -572,6 +583,9 @@ private:
 	struct FDroplet
 	{
 		FVector P = FVector::ZeroVector, V = FVector::ZeroVector;
+		// (Kept apart from the other pool shares below so parallel branches adding their own flags merge cleanly.)
+		uint8 bTouch = 0; // water touches' (an animal's splash): counted against its share of the pool (docs/water-touches/)
+		uint8 bStrut = 0; // a foil strut's (docs/bow-wave-4/): counted against its share of the pool
 		float Age = 0.f, Life = 1.f, Size = 0.03f;
 		uint8 Kind = 0;
 		float Seed = 0.f;
@@ -595,6 +609,21 @@ private:
 	struct FBowCrashStats { int32 Entries = 0; int32 Slaps = 0; int32 Emitted = 0; int32 Refused = 0; float MaxClosing = 0.f; float Seconds = 0.f; };
 	FBowCrashStats BowCrashStats;
 	void UpdateBowCrash(float DeltaSeconds);
+	// Water touches (docs/water-touches/, WaterTouchVisuals.cpp): the animals' splashes waiting for the next tick, the rings now,
+	// and the rings packed for M_WaterV4 (TouchRings, TouchP).
+	std::vector<Sailing::FWaterSplash> PendingTouches;
+	std::vector<Sailing::FWaterRing> TouchRingsNow;
+	Sailing::FTouchRingTable TouchTable;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> TouchRingMap;
+	bool bTouchRingsOn = false;   // TouchP.z as last set
+	struct FWaterTouchStats { int32 Splashes = 0; int32 Kicks = 0; int32 Quads = 0; int32 Refused = 0; int32 Rings = 0; int32 Skipped = 0; int32 Crowded = 0; float Seconds = 0.f; };
+	FWaterTouchStats WaterTouchStats;
+	void UpdateWaterTouches(float DeltaSeconds);
+	// Bow wave 4 (docs/bow-wave-4/, BowWave4Visuals.cpp): a foiler's struts cutting the sea (the Moth flying): a white streak
+	// on the wake grid and their sheets and rooster tails from the spray pool (High and Ultra). -SailingDebugStrutSpray logs it.
+	struct FStrutStats { int32 Crossings = 0; int32 Kicks = 0; int32 Quads = 0; int32 Refused = 0; float Seconds = 0.f; };
+	FStrutStats StrutStats;
+	void UpdateStrutSpray(float DeltaSeconds);
 	// Far wake lanes (docs/far-wake/, FarWakeVisuals.cpp): FFarWakeMap round the camera, its changed cells uploaded.
 	TUniquePtr<Sailing::FFarWakeMap> FarWake;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FarWakeTexture;
