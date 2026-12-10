@@ -27,6 +27,9 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
+#include "Debug/DebugDrawService.h"
+#include "Engine/Canvas.h"
+#include "Engine/Font.h"
 #include "GenericPlatform/GenericPlatformMisc.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -1503,6 +1506,9 @@ void ASailingGameMode::StartPlay()
 			// Diagnosis (#925): whether anything in the sim follows the wall clock, which the PNG path (1.2 s a frame) and
 			// the video (0.04-0.14 s) give it very differently.
 			bRecordLog = FParse::Param(SailingArgs::Dev(), TEXT("SailingRecordLog"));
+			// The same numbers stamped into the picture (the Game show flag's canvas, HUD or not), so each path's frame can
+			// be read off its own pixels.
+			if (bRecordLog) RecordStampHandle = UDebugDrawService::Register(TEXT("Game"), FDebugDrawDelegate::CreateUObject(this, &ASailingGameMode::DrawRecordStamp));
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingRecordStallMs="), RecordStallMs);
 			SAIL_LOG(Display, TEXT("SailingRecord: fixed step %.5f s, %d frames from frame %d, one every %d"), FilmFrames.FrameSeconds,
 				FilmFrames.Count, FilmFrames.WarmupFrames, FilmFrames.Stride);
@@ -1819,8 +1825,25 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 	}
 }
 
+void ASailingGameMode::DrawRecordStamp(UCanvas* Canvas, APlayerController* PC)
+{
+	if (!Canvas || BenchFrameBase < 0) return;
+	const int64 BenchFrame = int64(GFrameCounter) - BenchFrameBase;
+	const FString Stamp = FString::Printf(TEXT("bench %lld  gframe %llu  render %.4f"), (long long)BenchFrame, (unsigned long long)GFrameCounter, GetRenderTime());
+	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
+	Canvas->SetDrawColor(FColor::Black);
+	Canvas->DrawTile(Canvas->DefaultTexture, 20.f, 20.f, 1100.f, 70.f, 0.f, 0.f, 1.f, 1.f);
+	Canvas->SetDrawColor(FColor::White);
+	Canvas->DrawText(Font, Stamp, 30.f, 28.f, 3.f, 3.f);
+}
+
 void ASailingGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (RecordStampHandle.IsValid())
+	{
+		UDebugDrawService::Unregister(RecordStampHandle);
+		RecordStampHandle.Reset();
+	}
 	// A take cut short: unhook the recorder from the window and stop ffmpeg before the game mode goes.
 	if (VideoRecorder.IsValid())
 	{

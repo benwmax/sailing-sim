@@ -1,5 +1,6 @@
 #include "FilmVideoRecorder.h"
 #include "SailingSim.h"
+#include "BenchRunner.h"
 #include "Async/Async.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -110,6 +111,8 @@ void FFilmVideoRecorder::Mark(int32 Index)
 		if (PendingShot >= 0) SAIL_LOG(Warning, TEXT("SailingRecordVideo: frame %d's screenshot never came (frame %d asked over it)"), PendingShot, Index);
 		PendingShot = Index;
 		FScreenshotRequest::RequestScreenshot(/*bShowUI*/ true);
+		static SailingArgs::FCachedFlag RecordLogArg(TEXT("SailingRecordLog"));
+		if (RecordLogArg.Get()) SAIL_LOG(Display, TEXT("SailingRecordLog: frame %d's screenshot asked at gframe %llu"), Index, (unsigned long long)GFrameCounter);
 		return;
 	}
 	ENQUEUE_RENDER_COMMAND(SailingRecordVideoMark)([this, Index](FRHICommandListImmediate&)
@@ -128,6 +131,8 @@ void FFilmVideoRecorder::OnScreenshot(int32 InWidth, int32 InHeight, const TArra
 	}
 	const int32 Index = PendingShot;
 	PendingShot = -1;
+	static SailingArgs::FCachedFlag RecordLogArg(TEXT("SailingRecordLog"));
+	if (RecordLogArg.Get()) SAIL_LOG(Display, TEXT("SailingRecordLog: frame %d's screenshot came at gframe %llu"), Index, (unsigned long long)GFrameCounter);
 	if (bFailed.load()) return;
 	if (InWidth <= 0 || InHeight <= 0 || Colors.Num() != InWidth * InHeight)
 	{

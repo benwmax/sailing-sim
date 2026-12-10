@@ -379,6 +379,8 @@ private:
 	bool bFrameClock = false;
 	FFilmFrameClock FilmFrames;
 	bool bRecordLog = false;      // -SailingRecordLog: one state line per recorded frame (#925's frame offset)
+	FDelegateHandle RecordStampHandle;   // -SailingRecordLog: the frame stamp drawn into the picture
+	void DrawRecordStamp(class UCanvas* Canvas, class APlayerController* PC);
 	int32 RecordStallMs = 0;      // -SailingRecordStallMs=<ms>: the game thread sleeps this long after each recorded frame
 	// -SailingRecordVideo (FilmVideoRecorder.h): the frame clock's frames go to ffmpeg instead of PNGs. Null: PNGs.
 	TSharedPtr<class FFilmVideoRecorder> VideoRecorder;

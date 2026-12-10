@@ -111,7 +111,9 @@ gives its wall time too (`SailingRecord: 480 of 480 frames recorded in <s> s (<m
 Diagnosis (#925's frame offset): `-SailingRecordLog` writes one `SailingRecordLog:` line per recorded frame (bench frame,
 sim and render time, camera and boat in the map frame, the water's short-wave pair, workers in flight and wake clock), and
 `-SailingRecordStallMs=<ms>` makes the game thread sleep after each recorded frame, so a video take can be given the PNG
-path's wall time. Diff two takes' lines to find what follows the wall clock.
+path's wall time. Diff two takes' lines to find what follows the wall clock. With `-SailingRecordLog` the picture also carries a stamp (top
+left: bench frame, engine frame, render time, drawn on the Game show flag's canvas), and the exact video path logs the engine
+frame each screenshot was asked for and came at, so each path's frame can be read off its own pixels.
 
 Checking a video take against the PNGs (same package, seed and shot): `ffmpeg -i take.mkv -i rec/frame_%04d.png
 -lavfi ssim -f null -` (every frame 0.995 or better).
