@@ -449,7 +449,7 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 		NormalsOf(Target, N);
 		for (int32 R = 1; R < Rows - 1; ++R)
 		{
-			const float Amp = 1.5f * FlutterWind * RowLoad[R];   // cm at the leech
+			const float Amp = 1.5f * FlutterWind * RowLoad[R] * (1.f - RowFootHold[R]);   // cm at the leech (not where the boom holds it)
 			for (int32 C = Cols - 3; C < Cols; ++C)
 			{
 				const float U = float(C) / (Cols - 1);
@@ -854,7 +854,8 @@ void FSailCloth::KeepClear(TArray<FVector>& P, bool bTarget)
 	if (!bMain) return;
 	constexpr double kDentFlatCm = 15.0;
 	constexpr double kDentFallCm = 45.0;
-	for (int32 R = 0; R < Rows - 1; ++R)
+	// (docs/main-foot/: a foot in the boom's groove stays straight on the boom: no dent in it.)
+	for (int32 R = bFootOnBoom ? 1 : 0; R < Rows - 1; ++R)
 	{
 		const FVector L = P[Index(R, 0)];
 		double Z = 0.0;

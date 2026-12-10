@@ -838,13 +838,14 @@ bool FVisualMainFootOnBoomTest::RunTest(const FString& Parameters)
 		TArray<FVector> L, H;
 		Loose.ComputeTarget(Strips, Side, L);
 		Held.ComputeTarget(Strips, Side, H);
-		auto FootBelly = [](const TArray<FVector>& P, double& OutAngleDeg)
+		// (The angle from aft toward the sail's own side: a foot drawn on the wrong side comes out negative.)
+		auto FootBelly = [Side](const TArray<FVector>& P, double& OutAngleDeg)
 		{
 			const FVector Tack = P[0], Clew = P[FSailCloth::Cols - 1];
 			const FVector Dir = (Clew - Tack).GetSafeNormal2D();
 			double Most = 0.0;
 			for (int32 Col = 1; Col + 1 < FSailCloth::Cols; ++Col) Most = FMath::Max(Most, FMath::Abs(double(FVector::CrossProduct(Dir, P[Col] - Tack).Z)));
-			OutAngleDeg = FMath::RadiansToDegrees(FMath::Atan2(FMath::Abs(Dir.Y), -Dir.X));
+			OutAngleDeg = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y * Side, -Dir.X));
 			return Most;
 		};
 		double LooseAngle = 0.0, HeldAngle = 0.0;
