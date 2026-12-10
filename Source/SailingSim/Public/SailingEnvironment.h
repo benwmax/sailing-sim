@@ -6,6 +6,7 @@
 #include "CloudSky.h"
 #include "LensDrops.h"
 #include "WetWorld.h"
+#include "StormSunShadows.h"
 #include "SailingEnvironment.generated.h"
 
 class ADirectionalLight;
@@ -268,6 +269,8 @@ private:
 	float SkyIntensity = 1.f;
 	float FogBaseDensity = 0.02f;
 	int32 AppliedCloudShadowSamples = -1;
+	/** docs/storm-sun-shadows/: whether the sun casts shadows under a storm deck (UpdateSun). */
+	SailingSunShadows::FRule SunShadowRule;
 	/** Storm Lumen (docs/storm-lumen/): Lumen's diffuse GI is off under the storm deck on High; put back in EndPlay. */
 	bool bStormLumenOff = false;
 	void SetStormLumenOff(bool bOff, double CloudDarkness);

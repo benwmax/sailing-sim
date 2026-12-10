@@ -1,0 +1,67 @@
+# No sun shadows under a closed storm deck
+
+Storm plan extra (brief: the storm thread's `dec18-briefs/extra-storm-sun-shadows.md`, Dec 5 and Dec 10 2026). Code only:
+no material, no asset.
+
+## The problem
+
+The sun light keeps an intensity floor of 0.35 so the storm sky stays grey, and `ASailingEnvironment::UpdateSun` takes
+the direct light off the scene with the light's diffuse scale (`Direct = CloudShade / Intensity`, specular = Direct
+squared). Since Perf 2 that scale moves in steps of 0.04, because each change rebuilds the light and its shadow cache.
+Coming down from sunshine it can rest one step above what is wanted: on the gate's lake storm view (weather time 200)
+the Mac read applied diffuse 0.04 with cloud shade 0.00 (Dec 10, main 79074a1df).
+
+So the light kept casting full shadows. The Mac's stills show a near-black, hard-edged shadow of the sails and hull on
+the water in a thunderstorm with heavy rain. A real storm deck casts no shadow at all. The shadow on the water is far
+darker than 4% of the sun could make it, so the water's shading probably darkens by the shadow term more than the
+diffuse scale lights it (to be confirmed on the Mac with `-SailingStormSunShadows=1`, below).
+
+Cost on the gate's storm view with every shadow off (`-SailingCVars=r.ShadowQuality=0`, Dec 10, warm-up + 5 alternating
+rounds): High 45.3 -> 52.4 fps (-3.08 ms), Medium about 63 -> 72.6 fps (about -2.2 ms). This PR turns off only the sun's
+shadows, so its own saving has to be measured.
+
+## The change (`StormSunShadows.h`)
+
+1. **Snap to 0.** `SailingSunShadows::NextDiffuse`: when the wanted Direct is under 0.01 the applied scale goes to
+   exactly 0, the way it already snaps to exactly 1 in sunshine. Otherwise the 0.04 steps are unchanged.
+2. **Shadows follow the light.** `SailingSunShadows::FRule`: the sun's shadows go off once the applied scale has been
+   exactly 0 for 3 s (sim clock), and at least 5 s after they last came on. They come back the frame the wanted Direct
+   passes 0.02, and the applied scale is held at 0 on that frame, so the shadows exist before any sunlight shows. Coming
+   back is never delayed: there is no frame with sunlight and no shadows (the tests count them).
+3. `UpdateSun`: `bShadows = Elevation > 2.0 && SunShadowRule.bOn` (the horizon rule is unchanged).
+
+It follows the light, not the weather's name: Direct is the cloud map's transmittance toward the sun, so it rises when
+the deck breaks or a low sun shines in under the shelf. Lightning, moon and bolt lights never cast shadows and are
+untouched. A gale under a clear sky gets nothing from this.
+
+Each change logs one line: `Storm sun shadows OFF|ON at sim <s>: wanted direct, applied diffuse, cloud shade, sun
+elevation`.
+
+## Switches
+
+| Argument | What it does |
+|---|---|
+| (none) / `-SailingStormSunShadows=2` | Snap to 0 and the shadow rule |
+| `-SailingStormSunShadows=1` | Snap to 0 only; the sun keeps its shadows (does the water's shadow follow the diffuse scale?) |
+| `-SailingClassicSunShadows` or `-SailingStormSunShadows=0` | As before this change |
+
+## Tests
+
+`SailingSim.Visual.StormSunShadows.Snap`, `.Rule`, `.NoFlicker`, `.ClockBack`: the old rule rests above 0 and the new
+one reaches 0; the shelf arriving turns the shadows off about 3 s after the light goes; the deck breaking brings them
+back on the frame Direct passes 0.02 with the scale still 0; a ragged shelf edge (light every 2 s) never turns them
+off; at 20, 60 and 144 fps no frame is lit without shadows.
+
+## Still to measure (Mac)
+
+- Gate storm view, High and Medium, main against this head and the head with `-SailingClassicSunShadows`, warm-up + 5
+  alternating rounds. One fair-weather view (High slip): no change expected.
+- The log line on the gate's storm view: shadows OFF within the warm-up.
+- Same-frame stills (TWA 100 held, 6 s warm-up, High, no HUD, no lightning): main, head, head with
+  `-SailingStormSunShadows=1`.
+- Clips: the shelf arriving (no visible change when the shadows go) and the deck breaking (shadows back before the
+  light, no pop). Frame time at each change: no hitch over 33 ms.
+- Fog round the boat (the sun keeps a 0.05 volumetric scattering floor under the deck), night, and the horizon rule.
+- `gate.sh --scope all`: no view but storm and rain views should change.
+
+Results go here once measured.
