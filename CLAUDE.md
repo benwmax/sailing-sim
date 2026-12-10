@@ -662,6 +662,7 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   `-SailingNoRainDrops`, `-SailingRainLayers=<n>`; `SailingSim.Visual.RainV2`. Streaks add light (`AddLight`, `Lift`, `Veil`:
   the translucent blend multiplies the emissive by the opacity again, so the old wiring drew darker lines); `-SailingRainLift=`,
   `-SailingRainVeil=`, `-SailingRainOldBlend`, `-SailingRainLate` (`M_RainLate`, after motion blur).
+- Far rain shafts (`docs/rain-curtain-shafts/`): M_RainCurtain's striae and M_RainWall's shafts are 1D value noise on `BOAT_HASH_HLSL` (seeded per curtain), never an even product of sines (it drew a picket fence along the horizon); `ShaftGain`, `-SailingRainShafts=<f>`; `Tools/rain/check_rain_shafts.py` mirrors the lines.
 - Rain hits (`docs/rain-hits/`): `RainHits.h` counts the drops landing per m2 per s from the rain's rate (Marshall and Palmer);
   M_WaterV4's `RAIN_HITS_CODE` draws rings (drops over 2 mm; two or three cell sizes, fading with the local wind, added after
   the calm's smoothing), stipple (drops over 1 mm, 6 cm cells) and a far veil, by tier (`TierFor`), handing over to roughness by
