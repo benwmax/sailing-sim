@@ -35,19 +35,6 @@ shadows, so its own saving has to be measured.
    sample, and again after a weather-time jump of more than 2 s; on that frame (`bFresh`) the rule turns the shadows off
    at once when nothing is wanted, and the scale snaps to 0 the same frame.
 
-5. **Fade.** The Mac's clips of 495bb6f58 (p930c) showed both switches as a pop: the water's shadow kept full darkness
-   until OFF and vanished at once, and after ON it came back at full darkness about 2 s later under a storm-dark sky,
-   because it ignores the diffuse scale. The sun's `ShadowAmount` now follows the wanted Direct (`ShadowAmountFor`:
-   Direct / 0.3, full from 0.3; steps of 0.05, snapping to exactly 0 and 1), so the shadow thins to nothing before OFF
-   and grows in with the light after ON. `-SailingNoSunShadowFade` compares.
-   The Mac's p930b (051f4f2c3, held `-SailingCloudShade=0.05`, weight about 0.5) found `ShadowAmount` alone does
-   **not** lighten the water's shadow (shadow box 40.6 with the fade, 40.4 without, 40.7 on main; lit water about 84).
-   So the same weight now also widens the sun's source angle (`SourceAngleFor`: the light's own angle at weight 1, up to
-   20 deg at 0, exact at both ends so sunshine never rebuilds the light): a softer, wider penumbra that should thin the
-   hard shadow before OFF. `-SailingSunShadowFade=<mask>` picks the levers (1 amount, 2 angle, 3 both: the default).
-   Each step logs `Storm sun shadow fade at sim <s>: weight, shadow amount, source angle, wanted direct, mask`.
-   Whether the water honours the source angle is the next Mac check.
-
 It follows the light, not the weather's name: Direct is the cloud map's transmittance toward the sun, so it rises when
 the deck breaks or a low sun shines in under the shelf. Lightning, moon and bolt lights never cast shadows and are
 untouched. A gale under a clear sky gets nothing from this.
@@ -62,12 +49,10 @@ elevation`.
 | (none) / `-SailingStormSunShadows=2` | Snap to 0 and the shadow rule |
 | `-SailingStormSunShadows=1` | Snap to 0 only; the sun keeps its shadows (does the water's shadow follow the diffuse scale?) |
 | `-SailingClassicSunShadows` or `-SailingStormSunShadows=0` | As before this change |
-| `-SailingNoSunShadowFade` | No fade at all (= `-SailingSunShadowFade=0`) (the switch alone, as on 495bb6f58 and 51766e801) |
-| `-SailingSunShadowFade=1` / `=2` / `=3` | Fade the shadow amount only / the source angle only / both (default) |
 
 ## Tests
 
-`SailingSim.Visual.StormSunShadows.Snap`, `.Rule`, `.NoFlicker`, `.ClockBack`, `.FreshStart`, `.Fade`: the old rule rests above 0 and the new
+`SailingSim.Visual.StormSunShadows.Snap`, `.Rule`, `.NoFlicker`, `.ClockBack`, `.FreshStart`: the old rule rests above 0 and the new
 one reaches 0; the shelf arriving turns the shadows off about 3 s after the light goes; the deck breaking brings them
 back on the frame Direct passes 0.02 with the scale still 0; a ragged shelf edge (light every 2 s) never turns them
 off; at 20, 60 and 144 fps no frame is lit without shadows; a session that starts (or jumps) under the deck turns them
@@ -92,6 +77,21 @@ near-black shadow of sails and hull on the water; this change removes it (water 
 `-SailingStormSunShadows=1` (scale exactly 0, shadows kept) the shadow is still there, as dark as main's. So the
 water's darkening follows the sun's shadow map, not the diffuse scale: switching the shadows off is what fixes the
 look. No visible change in the fog round the boat.
+
+## The switches pop, and why no fade fixes it (Mac p930b, p930d, p930e)
+
+The Mac's clips show both switches as a pop: the boat's shadow on the water vanishes in one frame at OFF and comes
+back at full darkness after ON. Two fades were built and measured on a held `-SailingCloudShade=0.05` frame and
+then taken out again, because neither changed the water's shadow at all (shadow box about 40, lit water about 82
+in every case): the light's `ShadowAmount` (051f4f2c3) and a widening source angle up to 20 deg (505851988).
+
+p930e found the reason. The dark patch is Single Layer Water's own sun scattering: the engine's water shader lights
+the in-water scatter with the view's main directional light colour (intensity times colour, the storm's 0.35 floor),
+multiplied by the raw shadow term. `DiffuseScale` only scales the deferred lighting of opaque surfaces, and
+`ShadowAmount` and the source angle don't reach that term. Only `r.ShadowQuality=0` (or `CastShadows` off) removes
+the patch; volumetric fog, Lumen reflections, VSM, ray tracing and the SLW reflection modes don't. Any fade on this
+path changes the lit lake too (the light's intensity, which also lights the storm sky, or M_WaterV4's scattering):
+that is a change to the storm look, kept out of this PR.
 
 ## Still to measure (Mac)
 

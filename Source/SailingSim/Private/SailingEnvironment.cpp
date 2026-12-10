@@ -1039,23 +1039,6 @@ namespace
 		}
 		return ClassicArg.Get() ? SailingSunShadows::EMode::Classic : SailingSunShadows::EMode(Value);
 	}
-
-	/** docs/storm-sun-shadows/: -SailingSunShadowFade=<mask> (1 shadow amount, 2 source angle; default 3), and
-	 *  -SailingNoSunShadowFade (0). */
-	int32 StormSunShadowFadeMask()
-	{
-		static SailingArgs::FCachedFlag NoFadeArg(TEXT("SailingNoSunShadowFade"));
-		static uint32 Gen = MAX_uint32;
-		static int32 Value = 3;
-		if (Gen != SailingArgs::Generation())
-		{
-			Gen = SailingArgs::Generation();
-			Value = 3;
-			FParse::Value(SailingArgs::Dev(), TEXT("SailingSunShadowFade="), Value);
-			Value = FMath::Clamp(Value, 0, 3);
-		}
-		return NoFadeArg.Get() ? 0 : Value;
-	}
 }
 
 void ASailingEnvironment::UpdateSun(double Hour)
@@ -1304,30 +1287,6 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		// direct sun (docs/storm-sun-shadows/)
 		const bool bShadows = Elevation > 2.0 && SunShadowRule.bOn;
 		if (SunComp->CastShadows != bShadows) SunComp->SetCastShadows(bShadows);
-		// docs/storm-sun-shadows/: the shadows fade with the direct light, so they thin out before the switch turns them off
-		// and grow in with the light after it turns them on (the water's shadow ignores the diffuse scale: without this it
-		// popped). Two levers, -SailingSunShadowFade=<mask> (default 3): 1 the light's ShadowAmount, 2 its source angle
-		// (the sun as a wide, overcast-soft source as the light goes: SoftSourceAngleDeg at none, the light's own angle from
-		// ShadowFullAt up). The Mac's p930b showed ShadowAmount alone leaves the water's shadow as dark as before. Full in
-		// sunshine; classic, snap-only and -SailingNoSunShadowFade keep both as they were. Each step logs one line.
-		if (UDirectionalLightComponent* DirSun = Cast<UDirectionalLightComponent>(SunComp))
-		{
-			const int32 FadeMask = StormSunShadowFadeMask();
-			if (SunBaseSourceAngle < 0.f) SunBaseSourceAngle = DirSun->LightSourceAngle;
-			const bool bFade = ShadowMode == SailingSunShadows::EMode::Full && FadeMask != 0;
-			const float WantWeight = bFade ? SailingSunShadows::ShadowAmountFor(Direct) : 1.f;
-			float NewWeight = 1.f;
-			if (SailingSunShadows::NextShadowAmount(SunShadowFadeWeight, WantWeight, NewWeight))
-			{
-				SunShadowFadeWeight = NewWeight;
-				const float Amount = (FadeMask & 1) ? NewWeight : 1.f;
-				const float Angle = (FadeMask & 2) ? SailingSunShadows::SourceAngleFor(NewWeight, SunBaseSourceAngle) : SunBaseSourceAngle;
-				if (DirSun->ShadowAmount != Amount) DirSun->SetShadowAmount(Amount);
-				if (DirSun->LightSourceAngle != Angle) DirSun->SetLightSourceAngle(Angle);
-				UE_LOG(LogSailing, Log, TEXT("Storm sun shadow fade at sim %.2f s: weight %.2f, shadow amount %.2f, source angle %.2f deg (wanted direct %.3f, mask %d)"),
-					GM->GetSimTime(), NewWeight, DirSun->ShadowAmount, DirSun->LightSourceAngle, Direct, FadeMask);
-			}
-		}
 		const int32 CloudShadowSamples = Elevation < 0.0 ? 4 : (Elevation < 10.0 ? 6 : 80); // 80: the engine default
 		if (CloudShadowSamples != AppliedCloudShadowSamples)
 		{

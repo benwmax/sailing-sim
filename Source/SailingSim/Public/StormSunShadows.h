@@ -26,11 +26,6 @@
  * the moment the deck breaks or a low sun shines in under the shelf. The clock is the sim clock (deterministic with
  * -SailingWeatherTime=, held in photo mode).
  *
- * 3. ShadowAmountFor / NextShadowAmount / SourceAngleFor: a fade weight follows Direct (full from ShadowFullAt) and
- *    drives the light's ShadowAmount and its source angle (wider, softer as the light goes), so the switch should not
- *    be seen. The Mac found ShadowAmount alone does not lighten the water's shadow (p930b); the source angle is the
- *    second lever, under test.
- *
  * -SailingClassicSunShadows (or -SailingStormSunShadows=0) keeps today's behaviour; -SailingStormSunShadows=1 snaps the
  * scale to 0 but leaves the shadows on (to see whether the water's shadow follows the diffuse scale); 2 is the default.
  */
@@ -50,47 +45,6 @@ namespace SailingSunShadows
 
 	/** A jump in weather time larger than this (s) between frames seeds the sun's smoothed visibility afresh. */
 	inline constexpr double ReseedAfterJumpSeconds = 2.0;
-
-	/** The shadows' strength (UDirectionalLightComponent::ShadowAmount) follows the wanted Direct up to this, then is
-	 *  full. The Mac's clips of 495bb6f58 showed the water's shadow does not follow the diffuse scale, so without a fade
-	 *  it vanished at once at OFF and came back at full darkness about 2 s after ON, under a storm-dark sky. With the fade
-	 *  it thins to nothing before OFF and grows with the light after ON. -SailingNoSunShadowFade compares. */
-	inline constexpr float ShadowFullAt = 0.3f;
-	/** ShadowAmount's step (each change rebuilds the light, like the diffuse scale's 0.04). */
-	inline constexpr float ShadowStep = 0.05f;
-
-	/** The sun's source angle (deg) at no direct light: a wide, overcast-soft source, so the shadow blurs out as the
-	 *  light goes instead of staying sharp to the switch. */
-	inline constexpr float SoftSourceAngleDeg = 20.f;
-
-	/** The source angle for a fade weight (0 none .. 1 full light): the light's own angle at 1, SoftSourceAngleDeg at 0. */
-	inline float SourceAngleFor(float Weight, float BaseAngleDeg)
-	{
-		// Exact endpoints, so full sun keeps the light's own angle bit for bit (no rebuild in sunshine).
-		const float Soft = FMath::Max(SoftSourceAngleDeg, BaseAngleDeg);
-		if (Weight >= 1.f) return BaseAngleDeg;
-		if (Weight <= 0.f) return Soft;
-		return FMath::Lerp(Soft, BaseAngleDeg, Weight);
-	}
-
-	/** The wanted shadow strength (the fade weight) for a wanted Direct. */
-	inline float ShadowAmountFor(float Want)
-	{
-		return FMath::Clamp(Want / ShadowFullAt, 0.f, 1.f);
-	}
-
-	/** The applied shadow strength from the current one: steps of ShadowStep, snapping to exactly 0 and 1. Returns true and
-	 *  sets Out when the light should change. */
-	inline bool NextShadowAmount(float Current, float Want, float& Out)
-	{
-		Want = FMath::Clamp(Want, 0.f, 1.f);
-		if ((Want <= 0.f && Current != 0.f) || (Want >= 1.f && Current != 1.f) || FMath::Abs(Current - Want) > ShadowStep)
-		{
-			Out = Want;
-			return true;
-		}
-		return false;
-	}
 
 	/** Mode from the command line: 0 classic (today), 1 snap only (shadows always on), 2 snap and rule (default). */
 	enum class EMode : uint8 { Classic = 0, SnapOnly = 1, Full = 2 };
