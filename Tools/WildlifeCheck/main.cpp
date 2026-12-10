@@ -4,9 +4,13 @@
 // expects, the birds drawn per band against the tier's budget, the flushes, how soon and how often a flying bird comes
 // within 150 m ("close": first, share of time within 250 m, passes), and the time an update takes. It fails when a
 // count drifts far from its expectation, a band overflows its budget, or a flying bird is below the ground.
+// Phase 2 (docs/wildlife-2/README.md): water life runs beside the birds (fish jumps, boils, fins, turtle heads, splashes and
+// rings, and the birds going to feeding fish): events against what the table expects, bodies and rings against the budget,
+// splashes on dry land (fails), update time. --no-water leaves it out.
 // Usage: scripts/wildlife-check.sh [World|all] [--months 1,4,7,10] [--hour 10] [--minutes 10] [--sail] [--tier 2] [--spot N]
-//        [--species] [--scale <density>]
+//        [--species] [--scale <density>] [--no-water]
 #include "LakeTerrain.h"
+#include "WaterLife.h"
 #include "Wildlife.h"
 #include "WorldStream.h"
 #include <zlib.h>
@@ -148,6 +152,10 @@ namespace
 		bool bAway = false;
 		std::vector<double> PerBirdMean, PerBirdExpected;
 		bool bBudgetOk = true;
+		// water life (Phase 2)
+		double WaterExpected = 0.0, WaterMeanMs = 0.0, WaterP99Ms = 0.0;
+		int WaterMaxBodies = 0, WaterMaxRings = 0, Splashes = 0, Ashore = 0, WaterNotFinite = 0, MaxFeeds = 0, MaxFeeding = 0;
+		bool bWaterBudgetOk = true;
 	};
 }
 
@@ -156,7 +164,7 @@ int main(int Argc, char** Argv)
 	std::string Which = "all";
 	std::vector<int> Months = { 1, 4, 7, 10 };
 	double Hour = 10.0, Minutes = 10.0, Scale = 1.0;
-	bool bSail = false, bSpecies = false;
+	bool bSail = false, bSpecies = false, bWater = true;
 	int Tier = 2, OnlySpot = -1;
 	for (int I = 1; I < Argc; ++I)
 	{
@@ -170,6 +178,7 @@ int main(int Argc, char** Argv)
 		else if (A == "--spot") OnlySpot = std::atoi(Next());
 		else if (A == "--species") bSpecies = true;
 		else if (A == "--scale") Scale = std::atof(Next());
+		else if (A == "--no-water") bWater = false;
 		else if (A[0] != '-') Which = A;
 		else { std::fprintf(stderr, "unknown option %s\n", A.c_str()); return 2; }
 	}
@@ -211,8 +220,8 @@ int main(int Argc, char** Argv)
 			for (const FSpot& H : Harbours) if (std::hypot(N - H.N, E - H.E) < 300.0) return true;
 			return false;
 		};
-		std::printf("\n%s: %zu birds (%d other animals), %zu launch spots, latitude %.2f\n", World.c_str(), Table.Birds.size(),
-			Table.OtherAnimals, Spots.size(), Lat);
+		std::printf("\n%s: %zu birds, %zu water animals (%d other animals), %zu launch spots, latitude %.2f\n", World.c_str(), Table.Birds.size(),
+			Table.WaterLife.size(), Table.OtherAnimals, Spots.size(), Lat);
 
 		for (size_t SI = 0; SI < Spots.size(); ++SI)
 		{
@@ -230,6 +239,13 @@ int main(int Argc, char** Argv)
 				Flocks.Reset(Table, 1000u + 17u * SI + uint64_t(Month));
 				Flocks.SetBudget(Budget);
 				Flocks.SetDensityScale(Scale);
+				FWaterLife Water;
+				const FWaterLifeBudget WaterBudget = WaterLifeBudgetForTier(Tier);
+				Water.Reset(Table, 2000u + 17u * SI + uint64_t(Month));
+				Water.SetBudget(WaterBudget);
+				Water.SetDensityScale(Scale);
+				Water.SetHeightAt(W.HeightAt);
+				std::vector<double> WaterTimes;
 				FWildlifeHabitatMap Map;
 				FRun R;
 				R.PerBirdMean.assign(Table.Birds.size(), 0.0);
@@ -267,9 +283,45 @@ int main(int Argc, char** Argv)
 					Obs.CamUp = 3.0;
 					Obs.Boats.assign(1, Boat);
 					const auto T0 = std::chrono::steady_clock::now();
+					if (bWater) Flocks.SetFeedingSpots(Water.Feeds());
 					Flocks.Update(Dt, C, Obs, Map);
 					const double Ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();
 					if (K >= Warm) { R.MeanMs += Ms; R.MaxMs = std::max(R.MaxMs, Ms); ++R.Timed; Times.push_back(Ms); }
+					if (bWater)
+					{
+						const auto W0 = std::chrono::steady_clock::now();
+						Water.AddBirdSplashes(Flocks.Splashes());
+						Water.Update(Dt, C, Obs, Map);
+						const double WMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - W0).count();
+						if (K >= Warm) { R.WaterMeanMs += WMs; WaterTimes.push_back(WMs); }
+						if (K % 150 == 0)
+							for (int A = 0; A < Water.Animals(); ++A) R.WaterExpected += Water.ExpectedPerHour(A, C, Map, Obs.CamNorth, Obs.CamEast) * 5.0 / 3600.0;
+						const int NBodies = int(Water.Draw().size()), NRings = int(Water.Rings().size());
+						R.WaterMaxBodies = std::max(R.WaterMaxBodies, NBodies);
+						R.WaterMaxRings = std::max(R.WaterMaxRings, NRings);
+						if (NBodies > WaterBudget.Bodies || NRings > WaterBudget.Rings) R.bWaterBudgetOk = false;
+						R.MaxFeeds = std::max(R.MaxFeeds, int(Water.Feeds().size()));
+						R.MaxFeeding = std::max(R.MaxFeeding, Flocks.Stats().Feeding);
+						for (const FWaterSplash& Sp : Water.Splashes())
+						{
+							++R.Splashes;
+							// a fish's splash on dry land (the 50 m habitat cells can't see a bank inside a cell: a few in a hundred allowed)
+							if (Sp.Kind != ESplashKind::Landing && Terrain.HeightAt(Sp.North, Sp.East) > 0.3)
+							{
+								if (std::getenv("WILDLIFE_DEBUG") && R.Ashore < 8)
+									std::printf("    splash ashore: kind %d size %.2f at %.0f,%.0f ground %.1f\n", int(Sp.Kind), Sp.SizeM, Sp.North, Sp.East,
+										Terrain.HeightAt(Sp.North, Sp.East));
+								++R.Ashore;
+							}
+						}
+						for (const FWaterLifeDraw& D : Water.Draw())
+						{
+							const float Fields[] = {float(D.North), float(D.East), float(D.Up), D.HeadingRad, D.PitchRad, D.RollRad, D.Flex, D.SizeM};
+							for (float V : Fields) if (!std::isfinite(V)) { ++R.WaterNotFinite; break; }
+						}
+						for (const FWaterRing& Rg : Water.Rings())
+							if (!std::isfinite(Rg.RadiusM) || !std::isfinite(Rg.Alpha) || !std::isfinite(float(Rg.North))) ++R.WaterNotFinite;
+					}
 					const FBirdFlocks::FStats& St = Flocks.Stats();
 					if (St.Far > Budget.Far || St.Mid > Budget.Mid || St.Near > Budget.Near) R.bBudgetOk = false;
 					for (const FBirdDraw& D : Flocks.Draw())
@@ -338,7 +390,15 @@ int main(int Argc, char** Argv)
 				const bool bCountOk = std::fabs(R.MeanFlocks - R.Expected) <= std::max({ 1.5, 0.4 * R.Expected, 1.5 * std::sqrt(R.Expected) });
 				WorldFlocks += R.MeanFlocks;
 				WorldExpected += R.Expected;
-				const bool bOk = bCountOk && R.bBudgetOk && R.Underground == 0 && R.NotFinite == 0;
+				// water life: the events started follow the table's rate (a Poisson count: within 4 sigma or 35%), within budget,
+				// no more than 1 splash in 100 (or 2) on dry land, nothing NaN
+				std::sort(WaterTimes.begin(), WaterTimes.end());
+				R.WaterMeanMs /= std::max<size_t>(1, WaterTimes.size());
+				R.WaterP99Ms = WaterTimes.empty() ? 0.0 : WaterTimes[std::min(WaterTimes.size() - 1, size_t(0.99 * double(WaterTimes.size())))];
+				const FWaterLife::FStats& WS = Water.Stats();
+				const bool bWaterCountOk = !bWater || std::fabs(double(WS.Started) - R.WaterExpected) <= std::max(4.0 * std::sqrt(R.WaterExpected) + 2.0, 0.35 * R.WaterExpected);
+				const bool bWaterOk = !bWater || (bWaterCountOk && R.bWaterBudgetOk && R.WaterNotFinite == 0 && R.Ashore <= std::max(2, R.Splashes / 100));
+				const bool bOk = bCountOk && R.bBudgetOk && R.Underground == 0 && R.NotFinite == 0 && bWaterOk;
 				if (!bOk) ++Failures;
 				std::printf("  %-38.38s m%02d sun %4.0f  flocks %5.1f (expect %5.1f)  birds %5.0f  drawn quads %5.1f/%-3d bodies mid %4.1f/%-3d near %3.1f/%-2d"
 					"  flushes %3d  close: first %3.0f s, %3.0f%% <250 m, %2d passes  update %.3f ms (p99 %.2f, max %.2f)  map %.0f ms x%d%s%s%s%s\n",
@@ -347,6 +407,21 @@ int main(int Argc, char** Argv)
 					R.MeanMs, R.P99Ms, R.MaxMs, R.MapMs, R.MapBuilds,
 					bCountOk ? "" : "  COUNT OFF", R.bBudgetOk ? "" : "  OVER BUDGET", R.Underground ? "  UNDERGROUND" : "", R.NotFinite ? "  NAN" : "");
 				if (R.Underground) std::printf("    %d bird-frames below the ground\n", R.Underground);
+				if (bWater)
+				{
+					std::printf("      water: events %4d (expect %6.1f)  jumps %4d rolls %3d flickers %5d bursts %3d fins %2d heads %3d  scattered %2d dived %2d  "
+						"bodies max %2d/%-2d rings max %3d/%-3d  splashes %5d (%d ashore)  feeding spots max %d, flocks feeding max %d (joins %d)  update %.3f ms (p99 %.2f)%s%s%s%s\n",
+						WS.Started, R.WaterExpected, WS.Jumps, WS.Rolls, WS.Flickers, WS.Bursts, WS.Fins, WS.Heads, WS.Scattered, WS.Dived,
+						R.WaterMaxBodies, WaterBudget.Bodies, R.WaterMaxRings, WaterBudget.Rings, R.Splashes, R.Ashore, R.MaxFeeds, R.MaxFeeding,
+						Flocks.Stats().FeedJoins, R.WaterMeanMs, R.WaterP99Ms,
+						bWaterCountOk ? "" : "  EVENTS OFF", R.bWaterBudgetOk ? "" : "  OVER BUDGET", R.Ashore <= std::max(2, R.Splashes / 100) ? "" : "  ASHORE",
+						R.WaterNotFinite ? "  NAN" : "");
+					if (bSpecies)
+						for (int A = 0; A < Water.Animals(); ++A)
+							if (Water.StartedOf(A) > 0 || Water.ExpectedPerHour(A, C, Map, Obs.CamNorth, Obs.CamEast) > 0.0)
+								std::printf("      %-28.28s %-7s %5d events (%.1f an hour here now)\n", Water.Animal(A).Name.c_str(), WaterStyleName(Water.Animal(A).Style),
+									Water.StartedOf(A), Water.ExpectedPerHour(A, C, Map, Obs.CamNorth, Obs.CamEast));
+				}
 				if (bSpecies)
 				{
 					std::vector<std::pair<double, int>> Order;

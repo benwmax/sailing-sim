@@ -46,6 +46,11 @@ const TArray<FSailPreset>& USailSessionSubsystem::Presets()
 		Add(TEXT("Glassy"), TEXT("Glassy morning"), TEXT("2 kn · clear, haze · 07:30"), 120.f, 2.f, 4.f, ESailSky::Clear, 7.5f, 8, 9, 79.f, false);
 		Add(TEXT("Norther"), TEXT("Blue norther"), TEXT("20 kn N · overcast · cold"), 0.f, 20.f, 28.f, ESailSky::Overcast, 11.f, 11, 22, 48.f, false);
 		Add(TEXT("SeaBreeze"), TEXT("Bay sea breeze"), TEXT("14 kn SE · fair · 15:00"), 140.f, 14.f, 18.f, ESailSky::Fair, 15.f, 6, 20, 88.f, true);
+		// docs/rain-hits/ (Bean, Dec 8 2026: rain hits on the water "especially when the weather is rainy but not stormy"):
+		// two quiet wet days. Light rain on near-calm water is where each drop's rings show; steady rain in a light breeze is
+		// the fizzing grey lake. Both run the Rain preset at their own rate (RainRateFor).
+		Add(TEXT("LightRain"), TEXT("Light rain"), TEXT("3 kn SW · light rain · rings on the water"), 225.f, 3.f, 5.f, ESailSky::LightRain, 9.f, 4, 6, 62.f, false);
+		Add(TEXT("SteadyRain"), TEXT("Steady rain"), TEXT("7 kn E · steady rain · grey and wet"), 90.f, 7.f, 10.f, ESailSky::SteadyRain, 11.f, 5, 12, 66.f, false);
 		// docs/ocean-gale/ (Bean, Dec 4 2026: "let users turn this storm on on the ocean like they can other weather
 		// settings"): the prologue's gale (EWeatherPreset::Mistral, a 3.5 m sea and its squall line), open sea only. A Force 8
 		// gale is 34 to 40 kn: 35 gusting 45. From the south-southeast, onshore on the Texas coast and on Marseille's (a wind
@@ -127,6 +132,8 @@ int32 USailSessionSubsystem::WeatherPresetFor(ESailSky Sky)
 	case ESailSky::Fair: return 1;
 	case ESailSky::Storms: return 4;
 	case ESailSky::Rain: return 3;     // steady rain from the start (the storm's rain only comes with its front)
+	case ESailSky::LightRain:          // docs/rain-hits/: the same preset at a gentler rate (RainRateFor)
+	case ESailSky::SteadyRain: return 3;
 	case ESailSky::Gale: return int32(ESailingWeather::Mistral);   // docs/ocean-gale/: the prologue's gale, held
 	case ESailSky::Waterspouts: return 1;   // docs/waterspouts/: the fair cumulus afternoon, with spouts under its cloud line
 	default: return 2;
@@ -135,8 +142,13 @@ int32 USailSessionSubsystem::WeatherPresetFor(ESailSky Sky)
 
 FString USailSessionSubsystem::SkyName(ESailSky Sky)
 {
-	static const TCHAR* Names[] = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Storms"), TEXT("Fog"), TEXT("Rain"), TEXT("Gale"), TEXT("Waterspouts") };
+	static const TCHAR* Names[] = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Storms"), TEXT("Fog"), TEXT("Rain"), TEXT("Gale"), TEXT("Waterspouts"), TEXT("Light rain"), TEXT("Steady rain") };
 	return Names[FMath::Clamp(int32(Sky), 0, int32(UE_ARRAY_COUNT(Names)) - 1)];
+}
+
+double USailSessionSubsystem::RainRateFor(ESailSky Sky)
+{
+	return Sky == ESailSky::LightRain ? 1.5 : Sky == ESailSky::SteadyRain ? 5.0 : -1.0;
 }
 
 bool USailSessionSubsystem::PresetAvailable(const FSailPreset& Preset, int32 World)

@@ -1,4 +1,5 @@
 #include "WaterSurface.h"
+#include "RainHits.h"
 #include "GreenWater.h"
 #include "GaleSpray.h"
 #include "SailingFrame.h"
@@ -403,6 +404,27 @@ bool AWaterSurface::BowWave3On()
 {
 	static SailingArgs::FCachedFlag ClassicBowWave3Arg(TEXT("SailingClassicBowWave3"));
 	return GBowWave3 != 0 && !ClassicBowWave3Arg.Get();
+}
+
+namespace
+{
+	// Bow wave 4 (docs/bow-wave-4/): the release switch. 0 here ships the bow and her wake as before it: every hull on the
+	// solver's old limits, no white water between a multihull's hulls, no foil-strut spray, no peeling sheet.
+	int32 GBowWave4 = 1;
+	FAutoConsoleVariableRef CVarBowWave4(TEXT("sailing.BowWave4"), GBowWave4,
+		TEXT("Bow wave 4 (1 on, 0 off): white water between a multihull's hulls, foil-strut spray, the bow wave's peeling sheet (the long hulls' own limits: sailing.BowWave4Limits)."));
+	// The long hulls' own wake-grid limits (FWakeGrid::LimitsFor: the frigate's 3.1 m / 0.95 m / Fr 0.14), off by default:
+	// the frigate's push already sits on the old 0.6 m ceiling beside her and reads as teeth at a distance (Bean Dec 9);
+	// raising the ceiling makes that shelf taller. Held until the frigate's push is sized to the solver (frigate-teeth plan).
+	int32 GBowWave4Limits = 0;
+	FAutoConsoleVariableRef CVarBowWave4Limits(TEXT("sailing.BowWave4Limits"), GBowWave4Limits,
+		TEXT("Long hulls' own wake-grid limits (1 on, 0 off, default): the frigate's deeper push and taller ceiling (bow wave 4)."));
+}
+
+bool AWaterSurface::BowWave4On()
+{
+	static SailingArgs::FCachedFlag ClassicBowWave4Arg(TEXT("SailingClassicBowWave4"));
+	return GBowWave4 != 0 && !ClassicBowWave4Arg.Get();
 }
 
 bool AWaterSurface::BowWave2On()
@@ -1108,6 +1130,9 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		UpdateCapsizeWater(SimDt);
 		// docs/bow-crash/: every boat's contact strip, so its slams' blows go into this step too (UpdateSpray throws the wings).
 		UpdateBowCrash(SimDt);
+		// docs/water-touches/: the animals' splashes (their blows go into this step too) and rings.
+		UpdateWaterTouches(SimDt);
+		UpdateStrutSpray(SimDt);
 		UpdateWakeGrid(SimDt);
 		UpdateFarWake();
 		UpdateShoreMap();
@@ -1787,6 +1812,13 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		const Quat& Q = M.GetState().Orientation;
 		const bool bAttitude = CapsizeWaterOn() && Q.Tilt() > 40.0 * kDegToRad;
 		const Vec3 Ax = Q.Rotate(Vec3(1.0, 0.0, 0.0)), Ay = Q.Rotate(Vec3(0.0, 1.0, 0.0)), Az = Q.Rotate(Vec3(0.0, 0.0, 1.0));
+		// Bow wave 4 (docs/bow-wave-4/): her own limits by her waterline (the frigate's bone in her teeth) and the water
+		// between a multihull's hulls (on her first hull only). Off: the old limits, no tunnel.
+		const bool bFour = BowWave4On();
+		const FWakeGrid::FLimits Limits = bFour && GBowWave4Limits != 0 ? FWakeGrid::LimitsFor(float(M.GetConfig().WaterlineLength)) : FWakeGrid::FLimits();
+		float TX0 = 0.f, TX1 = 0.f, TY0 = 0.f, TY1 = 0.f;
+		const bool bTunnel = bFour && FWakeGrid::TunnelFor(M.GetConfig().Hulls, TX0, TX1, TY0, TY1);
+		bool bFirstHull = true;
 		for (const FHullShape& S : M.GetConfig().Hulls)
 		{
 			FWakeGrid::FHull H;
@@ -1800,6 +1832,14 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 			H.AxisX = FVector3f(float(Ax.X), float(Ax.Y), float(Ax.Z));
 			H.AxisY = FVector3f(float(Ay.X), float(Ay.Y), float(Ay.Z));
 			H.AxisZ = FVector3f(float(Az.X), float(Az.Y), float(Az.Z));
+			H.MaxDepth = Limits.MaxDepth;
+			H.MaxHeight = Limits.MaxHeight;
+			H.BowFoamFroude = Limits.BowFoamFroude;
+			if (bTunnel && bFirstHull)
+			{
+				H.TunnelX0 = TX0; H.TunnelX1 = TX1; H.TunnelY0 = TY0; H.TunnelY1 = TY1;
+			}
+			bFirstHull = false;
 			Shapes->Add(S);
 			Hulls.Add(H);
 		}
@@ -1834,6 +1874,7 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 	FWakeGrid* Grid = &Wake;
 	Grid->bBowFoam = BowWave2On();
 	Grid->bFold = BowWave3On();
+	Grid->bTunnelFoam = BowWave4On();
 	// docs/frigate-teeth/: -SailingClassicWakePush is the wake as before; -SailingNoWakeFill keeps the fitted push and
 	// draws her depression under her as before (which of the two changed a still).
 	static SailingArgs::FCachedFlag NoWakeFillArg(TEXT("SailingNoWakeFill"));
@@ -3558,6 +3599,44 @@ void AWaterSurface::UpdateMaterial()
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
 		WaterMaterial->SetScalarParameterValue(TEXT("Rain"), float(GM->GetWeatherState().Rain));
+		// Rain hits (docs/rain-hits/, RainHits.h): the rings and stipple by the rain's rate, the tier's sizes and reach.
+		// -SailingClassicRainHits keeps the old rings, -SailingRainHits=<gain> scales the new ones, -SailingRainHitsPlan=a,b,c,d
+		// sets the tier's plan, -SailingDebugRainHits
+		// draws them without the wind and footprint fades and logs the counts.
+		static SailingArgs::FCachedFlag ClassicRainHitsArg(TEXT("SailingClassicRainHits"));
+		static SailingArgs::FCachedFlag DebugRainHitsArg(TEXT("SailingDebugRainHits"));
+		static SailingArgs::FOnce RainHitsParsed;
+		static float RainHitsGain = 1.f;
+		static bool bRainHitsPlan = false;
+		static FLinearColor RainHitsPlan(2.f, 12.f, 1.f, 30.f);
+		if (RainHitsParsed.Take())
+		{
+			RainHitsGain = 1.f;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingRainHits="), RainHitsGain);
+			// -SailingRainHitsPlan=<ring sizes>,<ring reach m>,<stipple layers>,<stipple and fizz reach m>: a tier's plan
+			// from the command line, for pricing each part (0 sizes: no rings; 0 layers: no near specks; reach 0: no fizz).
+			bRainHitsPlan = false;
+			FString PlanText;
+			TArray<FString> PlanParts;
+			if (FParse::Value(SailingArgs::Dev(), TEXT("SailingRainHitsPlan="), PlanText, false) && PlanText.ParseIntoArray(PlanParts, TEXT(",")) == 4)
+			{
+				RainHitsPlan = FLinearColor(FCString::Atof(*PlanParts[0]), FCString::Atof(*PlanParts[1]), FCString::Atof(*PlanParts[2]), FCString::Atof(*PlanParts[3]));
+				bRainHitsPlan = true;
+			}
+		}
+		const int32 HitsTier = int32(USailingSettings::Get()->Quality);
+		const FLinearColor Hits = SailingRainHits::Params(GM->GetWeatherState().Rain, ClassicRainHitsArg.Get() || !bV4, RainHitsGain, DebugRainHitsArg.Get());
+		WaterMaterial->SetVectorParameterValue(TEXT("RainHits"), Hits);
+		WaterMaterial->SetVectorParameterValue(TEXT("RainHitsP"), bRainHitsPlan ? RainHitsPlan : SailingRainHits::TierParams(HitsTier));
+		static int32 RainHitsLogged = 0;
+		if (DebugRainHitsArg.Get() && (++RainHitsLogged % 120) == 0)
+		{
+			const SailingRainHits::FTier HT = SailingRainHits::TierFor(HitsTier);
+			SAIL_LOG(Display, TEXT("Rain hits: rain %.2f = %.1f mm/h, gain %.2f, ring drops %.0f /m2/s (%.1f drawn, %d sizes to %.0f m), specks %.0f /m2/s (%.0f drawn, %d layers to %.0f m), far veil %.3f"),
+				float(GM->GetWeatherState().Rain), float(SailingRainHits::MmPerHour(GM->GetWeatherState().Rain)), Hits.R, Hits.G,
+				float(SailingRainHits::RingsDrawnPerM2S(Hits.G, HT.RingSizes)), HT.RingSizes, HT.RingReachM, Hits.B,
+				float(SailingRainHits::SpecksDrawnPerM2S(Hits.B, HT.StippleLayers)), HT.StippleLayers, HT.StippleReachM, float(SailingRainHits::FarVeil(Hits.B)));
+		}
 	}
 }
 

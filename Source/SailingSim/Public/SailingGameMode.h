@@ -302,6 +302,7 @@ private:
 		bool bSessionConditions = false; FSailConditions SessionConditions;   // the session's own conditions, if there is a session
 		bool bOceanGale = false;
 		bool bWaterspouts = false;
+		double SkyRainRate = -1.0;
 	};
 	FWeatherInputs PreviewRestore;
 	FSailConditions LastPreviewed;
@@ -315,6 +316,8 @@ private:
 	// docs/ocean-gale/: the conditions applied are the Ocean gale card's (ESailSky::Gale): the mistral, its sea from the
 	// chosen wind, held (ApplyWeatherSettings), and named "Gale" (GetWeatherDisplayName).
 	bool bOceanGale = false;
+	// docs/rain-hits/: the rain rate (mm/h) the conditions' sky holds the Rain preset at (Light rain, Steady rain); -1: its own.
+	double SkyRainRate = -1.0;
 	// docs/waterspouts/: the conditions applied are the Waterspout day card's (ESailSky::Waterspouts): spouts form offshore.
 	bool bWaterspouts = false;
 	// Nov 11 2026 review: GustOverride is a day's label ("10 gusting 13", the session's), read the way a sailor reads it

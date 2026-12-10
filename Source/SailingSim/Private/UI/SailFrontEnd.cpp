@@ -64,7 +64,7 @@ namespace SailFrontEndImpl
 		return bYear ? FString::Printf(TEXT("%s, %d"), *D, T.GetYear()) : D;
 	}
 	/** The Sky row's order (Rain sits after Overcast; ESailSky appends it last so saves and int uses keep their meaning). */
-	const TArray<ESailSky> SkyRowOrder = { ESailSky::Clear, ESailSky::Fair, ESailSky::Overcast, ESailSky::Rain, ESailSky::Storms, ESailSky::Fog };
+	const TArray<ESailSky> SkyRowOrder = { ESailSky::Clear, ESailSky::Fair, ESailSky::Overcast, ESailSky::LightRain, ESailSky::SteadyRain, ESailSky::Rain, ESailSky::Storms, ESailSky::Fog };
 	using namespace SailUI;
 	using Prompt = TTuple<FString, FString, FString>;
 
@@ -1547,7 +1547,8 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildConditions(bool bInGame)
 	const bool bOcean = SailCatalog::IsOceanWorld(Pending.World);
 	USailSessionSubsystem::FitConditionsToWorld(Pending.Conditions, Pending.World);
 	TArray<ESailSky> SkyOrder = SailFrontEndImpl::SkyRowOrder;
-	TArray<FString> SkyOptions = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Rain"), TEXT("Storms"), TEXT("Fog") };
+	// docs/rain-hits/: Light rain and Steady rain sit before Rain (the heavy one), lightest first.
+	TArray<FString> SkyOptions = { TEXT("Clear"), TEXT("Fair"), TEXT("Overcast"), TEXT("Light rain"), TEXT("Steady rain"), TEXT("Rain"), TEXT("Storms"), TEXT("Fog") };
 	if (bOcean)
 	{
 		SkyOrder.Add(ESailSky::Gale);
