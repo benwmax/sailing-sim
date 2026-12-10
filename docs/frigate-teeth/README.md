@@ -324,12 +324,18 @@ before). `SailingSim.Visual.WakeGridShip` and `SailingSim.Visual.HullClip` are u
   the wake beside her 0 to 0.13 m. From 75 m her sides are clean with and without the curl (no sheet climbing her, no
   teeth, one smooth dark line from stem to quarter). Two 10 s clips (wind 16 and 20): the white stays at her stem
   throughout.
-- Not checked yet: the maxi's and the J-Class yacht's bows. The PC's first stills of them had a sail in front of the
-  camera; they are shot again from two other bearings.
+- PC, the other two long hulls (5d59d02 package, camera aimed at the bow, default against `-SailingClassicBowSheet`).
+  The maxi at 10.1 kn, heel 8 degrees: her sheet now starts at her plumb stem (14.86 to 9.61 m of a bow at 15.00 m;
+  main's began at 12.00), head 0.52 m, 2.07 m at its widest. A white feather peels off each side where the water meets
+  her stem and lies back along her topsides; no fin ahead of the stem, no flat white blob, nothing standing off. Classic
+  shows only a small streak on one side and nothing at the stem. The J-Class yacht at 9.0 kn, heel 7 to 8 degrees: her
+  bow overhangs her waterline, so the sheet keeps main's span (14.96 to 8.41 m of a bow tip at 18.70 m: 80% of it is
+  aft of where her keel line meets the sea), head 0.55 m steady and 0.91 m in a slam, 2.54 m at its widest. By default
+  a clean white bow wave rolls back from her stem on both sides; classic is lower and flatter and from off the bow
+  shows a flat pale slab to port. The default is the better picture on both.
 
-## To check on the machines before the switches stay on
+## Before the switches stay on
 
-- PC: the maxi's and the J-Class yacht's bows with the default and `-SailingClassicBowSheet` (P4's pattern, wake reads
-  and stem start reach them; nothing else in this PR changes them).
-- Anything not green on both by the queue's close on Dec 14 has its switch set to 0 and waits for Jan 15. For P4 that
-  leaves the frigate with no bow curl, as on main.
+- Every check asked of the two machines is in and green on the game code of 5d59d02. All six switches stay on.
+- Had anything not been green on both by the queue's close on Dec 14, its switch would have been set to 0 to wait for
+  Jan 15 (for P4 that leaves the frigate with no bow curl, as on main). The switches remain for that.
