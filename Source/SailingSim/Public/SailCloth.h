@@ -246,6 +246,21 @@ public:
 	/** Within this sideways distance of the centreline (m) a cornered luff is held ahead of the jib's (SetHeadPoint). */
 	static constexpr double kJibNearM = 0.5;
 
+	/**
+	 * docs/main-foot/ (Bean Dec 10: "the foot of the sail should not billow out with wind"): a main whose foot is held in
+	 * the boom's groove by a bolt rope (Sailing::MainFootOnBoom: the J/22, the Catalina 22, the Hobie 16, the Sunfish's
+	 * laced lower spar, Bluebonnet) draws its foot row straight along the boom, at the boom's angle (the bottom strip's
+	 * angle less its twist), and its draft and twist grow back over a shelf above it (FootShelfM); those rows hold their
+	 * shape and don't flog. Off (a loose-footed main: the Laser's, the cats' and the maxi's), the foot bellies out between
+	 * its tack and clew as before. Only the main takes it; it stays across Init (a reef rebuilds the cloth).
+	 */
+	void SetFootOnBoom(bool bOn) { bFootOnBoom = bOn && Kind == ESailKind::Main; }
+	bool IsFootOnBoom() const { return bFootOnBoom; }
+	/** How much of a row at height Z (m) the boom holds: 1 at the foot, easing to 0 at FootShelfM above it. */
+	double FootHoldAt(double Z) const;
+	/** The shelf over a boom-held foot (m): a third of the foot (0.35 of it), at least 0.4 m and at most 3 m. */
+	double FootShelfM() const { return FMath::Clamp(0.35 * FootChord(), 0.4, 3.0); }
+
 	/** The target shape (boat frame, cm) for the strips' current state; Side = +1 sail to starboard, -1 to port. */
 	void ComputeTarget(const Sailing::FSailStripState* Strips, int32 Side, TArray<FVector>& Out) const;
 
@@ -341,6 +356,8 @@ private:
 	TArray<float> Surface;     // capsize water: the water's surface over each vertex this frame (cm along UpBody)
 	TArray<FVector2D> UVMeters, UVNormal, UVLeech;
 	TArray<float> RowLoad;     // each row's tension as the cloth feels it (eased toward its strip's: RowAt)
+	TArray<float> RowFootHold; // each row's FootHoldAt (0 unless the main's foot is on the boom)
+	bool bFootOnBoom = false;
 	float MeanLoad = 1.f;
 	bool bStarted = false;
 	// docs/gale-spray/: the flog's phase (radians), carried from substep to substep so its beat can change with the wind.

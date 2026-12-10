@@ -803,4 +803,65 @@ bool FVisualSailFloatsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * docs/main-foot/ (Bean Dec 10): a main whose foot runs in the boom's groove draws its foot straight along the boom, at the
+ * boom's angle, on either gybe; above the shelf it is the same sail as before; a loose-footed main still bellies at its foot.
+ * And the fleet: the J/22's foot is on the boom, the ILCA 7's is loose.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualMainFootOnBoomTest, "SailingSim.Visual.MainFootOnBoom", SailClothFlags)
+bool FVisualMainFootOnBoomTest::RunTest(const FString& Parameters)
+{
+	using namespace Sailing;
+	TestTrue(TEXT("J/22: foot on the boom"), MainFootOnBoom(EBoatType::J22));
+	TestTrue(TEXT("Catalina 22: foot on the boom"), MainFootOnBoom(EBoatType::Catalina22));
+	TestTrue(TEXT("Hobie 16: foot on the boom"), MainFootOnBoom(EBoatType::Hobie16));
+	TestFalse(TEXT("ILCA 7: loose-footed"), MainFootOnBoom(EBoatType::ILCA7));
+	TestFalse(TEXT("Lagoon 42: loose-footed"), MainFootOnBoom(EBoatType::Lagoon42));
+	const FBoatConfig C = FBoatConfig::J22();
+	const FSailGeometry& Geo = C.Main;
+	FSailStripState Strips[kMaxSailStrips];
+	constexpr double FootDeg = 25.0;
+	for (const int32 Side : { 1, -1 })
+	{
+		for (int32 I = 0; I < Geo.NumStrips; ++I)
+		{
+			Strips[I].Camber = 0.12;
+			Strips[I].TwistFromFoot = (2.0 + 3.0 * I) * kDegToRad;
+			Strips[I].AngleFromCenterline = Side * (FootDeg * kDegToRad + Strips[I].TwistFromFoot);
+			Strips[I].Flow = ESailFlow::Attached;
+		}
+		FSailCloth Loose, Held;
+		Loose.Init(Geo, ESailKind::Main);
+		Held.Init(Geo, ESailKind::Main);
+		Held.SetFootOnBoom(true);
+		TestTrue(TEXT("The setting holds"), Held.IsFootOnBoom() && !Loose.IsFootOnBoom());
+		TArray<FVector> L, H;
+		Loose.ComputeTarget(Strips, Side, L);
+		Held.ComputeTarget(Strips, Side, H);
+		auto FootBelly = [](const TArray<FVector>& P, double& OutAngleDeg)
+		{
+			const FVector Tack = P[0], Clew = P[FSailCloth::Cols - 1];
+			const FVector Dir = (Clew - Tack).GetSafeNormal2D();
+			double Most = 0.0;
+			for (int32 Col = 1; Col + 1 < FSailCloth::Cols; ++Col) Most = FMath::Max(Most, FMath::Abs(double(FVector::CrossProduct(Dir, P[Col] - Tack).Z)));
+			OutAngleDeg = FMath::RadiansToDegrees(FMath::Atan2(FMath::Abs(Dir.Y), -Dir.X));
+			return Most;
+		};
+		double LooseAngle = 0.0, HeldAngle = 0.0;
+		const double LooseBelly = FootBelly(L, LooseAngle), HeldBelly = FootBelly(H, HeldAngle);
+		AddInfo(FString::Printf(TEXT("Side %d: foot belly loose %.1f cm at %.1f deg, on the boom %.2f cm at %.1f deg (boom %.0f)"), Side, LooseBelly, LooseAngle, HeldBelly, HeldAngle, FootDeg));
+		TestTrue(TEXT("A loose foot bellies (over 10 cm)"), LooseBelly > 10.0);
+		TestTrue(FString::Printf(TEXT("Side %d: the foot on the boom is straight (%.2f cm)"), Side, HeldBelly), HeldBelly < 0.5);
+		TestTrue(FString::Printf(TEXT("Side %d: the foot lies at the boom's angle (%.2f deg)"), Side, HeldAngle), FMath::Abs(HeldAngle - FootDeg) < 0.2);
+		const double ShelfTopZ = Held.FootZ() + Held.FootShelfM();
+		double Above = 0.0;
+		for (int32 I = 0; I < H.Num(); ++I)
+		{
+			if (L[I].Z / CmPerMeter > ShelfTopZ + 0.01) Above = FMath::Max(Above, double(FVector::Dist(H[I], L[I])));
+		}
+		TestTrue(FString::Printf(TEXT("Side %d: above the shelf the sail is unchanged (%.3f cm)"), Side, Above), Above < 0.01);
+	}
+	return true;
+}
+
 #endif
