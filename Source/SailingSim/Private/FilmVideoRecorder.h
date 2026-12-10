@@ -15,16 +15,17 @@ class FRHICommandListImmediate;
 /**
  * Film mode's video recorder (-SailingRecordVideo, docs/film-mode/README.md "Video").
  *
- * Exact (the default): Mark asks for the engine's own screenshot (FScreenshotRequest with bShowUI, exactly as the PNG path
- * does) with UGameViewportClient::OnScreenshotCaptured bound, so the engine hands over the pixels instead of compressing
- * and writing a PNG; the game thread queues them for the worker, which pipes them to ffmpeg. Same pixels as the PNGs, at
- * the cost of the screenshot's render flush and readback, without the PNG compress and the disk.
- *
- * Fast (-SailingRecordVideoFast, diagnosis only): the game thread marks a frame for recording (Mark); when Slate has drawn the game window's back buffer for that frame (UI included, as the PNG path's
+ * Default: the game thread marks a frame for recording (Mark); when Slate has drawn the game window's back buffer for that frame (UI included, as the PNG path's
  * FScreenshotRequest with bShowUI), the render thread copies it into one of a ring of GPU readback textures, with no
  * render flush. Later frames find the copies done, map them in order and hand the pixels to a worker thread, which pipes
  * them to ffmpeg's stdin as raw video. Nothing is dropped: when the ring or the worker's queue is full the render thread
- * waits, and since the game counts frames (the frame clock), waiting changes nothing but the wall time.
+ * waits, and since the game counts frames (the frame clock), waiting changes nothing but the wall time. On the PC it matched
+ * the PNG take on every frame (#925: SSIM 0.9956 or better at QP 12, 0.9988 lossless).
+ *
+ * Exact (-SailingRecordVideoExact): Mark asks for the engine's own screenshot (FScreenshotRequest with bShowUI, exactly as
+ * the PNG path does) with UGameViewportClient::OnScreenshotCaptured bound, so the engine hands over the pixels instead of
+ * compressing and writing a PNG; the game thread queues them for the worker. The PNG path's pixels and its render flush
+ * (about 140 ms a 4K frame against 41), without the PNG compress and the disk.
  *
  * Windows only for now (ffmpeg with NVENC on the PC); elsewhere Start fails and the take falls back to PNGs (the code is
  * compiled everywhere, so the Mac build checks it too). Dev only.

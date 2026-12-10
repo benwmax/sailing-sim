@@ -82,7 +82,7 @@ bool FFilmVideoRecorder::Start(const FFilmVideoSettings& InSettings, const FStri
 			return false;
 		}
 	}
-	bExact = !Settings.bFast;
+	bExact = Settings.bExact;
 	WorkEvent = FPlatformProcess::GetSynchEventFromPool(false);
 	SpaceEvent = FPlatformProcess::GetSynchEventFromPool(false);
 	if (bExact)
@@ -99,7 +99,7 @@ bool FFilmVideoRecorder::Start(const FFilmVideoSettings& InSettings, const FStri
 	Worker = Async(EAsyncExecution::Thread, [this]() { WorkerLoop(); });
 	bStarted = true;
 	SAIL_LOG(Display, TEXT("SailingRecordVideo: %d frames at %s fps to %s (%s)"), Expected, *FilmVideoRate(Fps), *OutFile,
-		bExact ? TEXT("exact: the engine's screenshot") : TEXT("fast: back buffer readback, diagnosis only"));
+		bExact ? TEXT("exact: the engine's screenshot") : TEXT("back buffer copy"));
 	return true;
 }
 

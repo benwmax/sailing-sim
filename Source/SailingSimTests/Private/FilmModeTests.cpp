@@ -291,7 +291,7 @@ bool FFilmVideoArgsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("bare: no path"), S.OutPath.IsEmpty());
 	TestEqual(TEXT("bare: ffmpeg from the PATH"), S.Ffmpeg, FString(TEXT("ffmpeg")));
 	TestFalse(TEXT("bare: not lossless"), S.bLossless);
-	TestFalse(TEXT("bare: the exact (screenshot) path"), S.bFast);
+	TestFalse(TEXT("bare: the back buffer copy"), S.bExact);
 	TestEqual(TEXT("bare: Bench/rec/<shot>.mkv"), S.ResolvedPath(TEXT("C:/Saved"), TEXT("orbit-hero")), FString(TEXT("C:/Saved/Bench/rec/orbit-hero.mkv")));
 
 	TestTrue(TEXT("with a file and options"), FFilmVideoSettings::Parse(
@@ -303,9 +303,9 @@ bool FFilmVideoArgsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("lossless uses NVENC's lossless tune"), S.DefaultEncodeArgs().Contains(TEXT("-tune lossless")));
 	TestFalse(TEXT("lossless sets no QP"), S.DefaultEncodeArgs().Contains(TEXT("-qp")));
 
-	TestTrue(TEXT("with the fast switch"), FFilmVideoSettings::Parse(TEXT("-SailingRecordVideo -SailingRecordVideoFast"), S));
-	TestTrue(TEXT("fast: the back buffer path"), S.bFast);
-	TestFalse(TEXT("the fast switch alone asks for no video"), FFilmVideoSettings::Parse(TEXT("-SailingRecord=8 -SailingRecordVideoFast"), S));
+	TestTrue(TEXT("with the exact switch"), FFilmVideoSettings::Parse(TEXT("-SailingRecordVideo -SailingRecordVideoExact"), S));
+	TestTrue(TEXT("exact: the engine's screenshot"), S.bExact);
+	TestFalse(TEXT("the exact switch alone asks for no video"), FFilmVideoSettings::Parse(TEXT("-SailingRecord=8 -SailingRecordVideoExact"), S));
 
 	TestTrue(TEXT("an absolute file"), FFilmVideoSettings::Parse(TEXT("-SailingRecordVideo=D:/takes/a.mkv"), S));
 	TestEqual(TEXT("an absolute file stays"), S.ResolvedPath(TEXT("C:/Saved"), TEXT("x")), FString(TEXT("D:/takes/a.mkv")));

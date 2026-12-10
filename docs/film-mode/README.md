@@ -18,7 +18,7 @@ empty in Shipping, so record from a Development package. Code: `FilmMode.h`, `Re
 | `-SailingFilm` | The offline quality boost: clouds traced with up to 512 samples and rebuilt over frames (`r.VolumetricRenderTarget.Mode 0`: the full-resolution mode 3 left dark stipple in the shaded cloud bases, PC on #818), the water's and Lumen's reflections at full resolution, a 200% TSR history, and on the capture camera Lumen reflection and final gather quality 2 with hit lighting. Costly, and meant only for frames written to disk. `-SailingCloudMode` and `-SailingCloudSamples` still override it. | Blocky cloud edges at 4K, and dithered stripes in the reflection under the boat. |
 | `-SailingViewMode=wireframe\|lightingonly\|unlit` | A layer pass of the shot. With debug view modes, the engine's own view mode: that needs a Development package cooked with them (`package-win.ps1` passes `-DPCVars=r.ForceDebugViewModes=1` to the Development cook, #829) **and** `-DPCVars=r.ForceDebugViewModes=1` on the launch line (the game reads it at start-up). In wireframe the sail cloth isn't drawn and the sky goes black (PC test cook, `Inputs/portfolio/debugviewmodes-test/`). Without them, lighting only falls back to `ShowFlag.LightingOnlyOverride`, with the sails' insignia, number and colour taken off; wireframe and unlit log why not and stay lit. The cvar is never forced at run time: in a package cooked without the shaders that crashed on the first frame (PC on #828). The log says `Film view mode: ...`. | A cooked game refused `viewmode wireframe` (logged as set, every frame lit). |
 | `-SailingCaptureHud` | Capture and film takes keep the HUD, in the chosen UI mode: `-SailingUiMode=helpful\|natural\|off` (or `-SailingHudMode=0\|1\|2`), else the saved setting (Helpful on a fresh profile). For shots that show the instruments, like the reel's helm-eye R06. Engine on-screen messages stay off. Without it nothing changes. Test `SailingSim.Smoke.FilmMode.CaptureHud`. | Capture mode always hid the HUD (`SailHud.cpp`, `SailingHUD.cpp`) and a measuring run forced the HUD to Helpful. |
-| `-SailingRecordVideo[=<file>]` | Under the frame clock, the recorded frames go straight to a video file through ffmpeg (NVENC HEVC, 4:4:4 10-bit, near lossless) instead of a PNG each: the engine's own screenshot pixels, handed over in memory instead of compressed and written to disk; nothing is dropped (the game waits for the encoder when it has to, and the frame clock keeps every take the same). Off by default; the PNGs stay the fallback. Windows only for now. See "Video" below. | A PNG frame cost about 1.2 s at 4K (a render flush and a synchronous compress), so a full reel took ~3.5 h to capture and ~5 h to encode. |
+| `-SailingRecordVideo[=<file>]` | Under the frame clock, the recorded frames go straight to a video file through ffmpeg (NVENC HEVC, 4:4:4 10-bit, near lossless) instead of a PNG each. Read back from the GPU in a ring of copies with no render flush; nothing is dropped (the game waits for the encoder when it has to, and the frame clock keeps every take the same). Off by default; the PNGs stay the fallback. Windows only for now. See "Video" below. | A PNG frame cost about 1.2 s at 4K (a render flush and a synchronous compress), so a full reel took ~3.5 h to capture and ~5 h to encode. |
 
 `-SailingExecAt=<s>:<cmd>` now runs its commands through the player's console, so viewport commands (`viewmode`, `show`)
 reach the viewport.
@@ -87,15 +87,15 @@ The file lands in `Saved/Bench/rec/<shot>.mkv` (or `-SailingRecordVideo=<file>`,
 with `SailingRecordVideo: 480 of 480 frames in <s> s (<ms> ms a frame), ffmpeg exit 0, <file>`. The PNG path's line now
 gives its wall time too (`SailingRecord: 480 of 480 frames recorded in <s> s (<ms> ms a frame)`), for comparing the two.
 
-- **How (exact, the default):** each recorded frame asks for the same screenshot the PNG path does (`FScreenshotRequest`,
-  UI included) with `UGameViewportClient::OnScreenshotCaptured` bound, so the engine hands the pixels over instead of
-  writing a PNG (`FilmVideoRecorder.h`). A worker thread pipes them to ffmpeg's stdin as raw BGRA. The screenshot's render
-  flush and readback stay; the PNG compress and the disk go. The bench waits until ffmpeg has closed the file.
-- **Fast (`-SailingRecordVideoFast`, diagnosis only):** the first version. The render thread copies the window's back
-  buffer into a ring of four GPU readback textures with no flush (41 ms a 4K frame on the PC against 1,171 ms for PNGs),
-  but on the PC (D3D12, 32a5fe7) every third frame (3, 6, 9, ...) held the next step's image (SSIM 0.937 against the PNG
-  of the same frame, 0.998 against the next one; the other frames 0.997), the same with the lossless encode, so the copy
-  was taken from the wrong moment, not encoded badly. The cause is not known; don't use it for footage.
+- **How:** when Slate has drawn the window for a recorded frame (UI included, as the PNG path's screenshot), the render
+  thread copies the back buffer into one of four GPU readback textures (`FilmVideoRecorder.h`). Copies are mapped a frame
+  or two later, in order, and a worker thread pipes the raw pixels to ffmpeg's stdin. The bench waits until ffmpeg has
+  closed the file. PC, 600 frames at 4K Ultra: 41 ms a frame against 1,171 ms for PNGs, 98 MB against 4.6 GB, every frame
+  SSIM 0.9956 or better against the PNG take (0.9988 lossless).
+- **Exact (`-SailingRecordVideoExact`):** each recorded frame asks for the same screenshot the PNG path does
+  (`FScreenshotRequest`, UI included) with `UGameViewportClient::OnScreenshotCaptured` bound, so the engine hands the pixels
+  over instead of writing a PNG. The screenshot's render flush and readback stay (137 ms a frame on the PC); the PNG compress
+  and the disk go. Same result on the PC; a fallback if a back buffer can't be copied.
 - **ffmpeg:** `-SailingFfmpeg=<path to ffmpeg.exe>` (default `ffmpeg` on the PATH). Before the take the game runs a
   two-frame test encode with the same settings; if that fails (no ffmpeg, no encoder, NVENC refused) the log says why and
   the take writes PNGs as before.
@@ -103,7 +103,7 @@ gives its wall time too (`SailingRecord: 480 of 480 frames recorded in <s> s (<m
   -tune hq -rc constqp -qp 12 -profile:v rext` with BT.709 tags. `-SailingRecordLossless` uses NVENC's lossless tune
   instead. `-SailingFfmpegArgs="<args>"` replaces all of the encode settings (for example `"-c:v libx265 -crf 6 -pix_fmt
   yuv444p10le"`).
-- **Pixels:** the exact path gives 8-bit BGRA, as the PNGs. The fast path takes 8-bit BGRA/RGBA and 10-bit RGB10A2 back
+- **Pixels:** the exact path gives 8-bit BGRA, as the PNGs. The default path takes 8-bit BGRA/RGBA and 10-bit RGB10A2 back
   buffers; an HDR (float) one stops the video with a log line. The window must keep its size through the take.
 - **Not yet:** the Mac (no NVENC; the switch logs and writes PNGs), the audio (`-SailingRecordAudio` still writes its own
   wav), and dropping the end-of-bench screenshot (one PNG, after the take).
@@ -115,5 +115,8 @@ path's wall time. Diff two takes' lines to find what follows the wall clock. Wit
 left: bench frame, engine frame, render time, drawn on the Game show flag's canvas), and the exact video path logs the engine
 frame each screenshot was asked for and came at, so each path's frame can be read off its own pixels.
 
-Checking a video take against the PNGs (same package, seed and shot): `ffmpeg -i take.mkv -i rec/frame_%04d.png
--lavfi ssim -f null -` (every frame 0.995 or better).
+Checking a video take against the PNGs (same package, seed and shot), frame by frame: `ffmpeg -i take.mkv -framerate 60
+-i rec/frame_%04d.png -lavfi "[0:v]settb=1/60,setpts=N[a];[1:v]settb=1/60,setpts=N[b];[a][b]ssim=stats_file=ssim.log" -f
+null -` (ssim's All, every frame 0.995 or better). Renumber both inputs on one time base: the filter pairs frames by
+timestamp, and Matroska keeps them in whole milliseconds, so at 60 fps a third of the video's frames (2, 5, 8, ...: 33 ms
+against 33.3) were paired with the neighbouring PNG. That pairing, not the recorder, was #925's "every third frame".

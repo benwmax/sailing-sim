@@ -431,7 +431,7 @@ bool FFilmVideoSettings::Parse(const TCHAR* CommandLine, FFilmVideoSettings& Out
 	FParse::Value(CommandLine, TEXT("SailingFfmpegArgs="), S.EncodeArgs, false);
 	S.EncodeArgs.TrimStartAndEndInline();
 	S.bLossless = FParse::Param(CommandLine, TEXT("SailingRecordLossless"));
-	S.bFast = FParse::Param(CommandLine, TEXT("SailingRecordVideoFast"));
+	S.bExact = FParse::Param(CommandLine, TEXT("SailingRecordVideoExact"));
 	Out = S;
 	return true;
 }

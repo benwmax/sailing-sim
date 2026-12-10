@@ -195,17 +195,16 @@ SAILINGSIM_API EFilmViewMode FilmViewMode();
 SAILINGSIM_API bool ApplyFilmViewMode(class UGameViewportClient* Viewport, class UWorld* World);
 
 /**
- * -SailingRecordVideo[=<file .mkv>] (docs/film-mode/README.md, "Video"): the frame clock's frames are the engine's own
- * screenshot (UI included, the PNG path's pixels) handed over in memory and piped to ffmpeg as raw video, instead of a PNG
- * each (a render flush and a synchronous compress: about 1.2 s a 4K frame on the PC; the flush stays). Only with the frame clock; the PNGs stay the
+ * -SailingRecordVideo[=<file .mkv>] (docs/film-mode/README.md, "Video"): the frame clock's frames are copied from the
+ * window's back buffer (after the UI, as the PNGs are) with no render flush and piped to ffmpeg as raw video, instead of a
+ * PNG each (a render flush and a synchronous compress: about 1.2 s a 4K frame on the PC; 41 ms this way). Only with the frame clock; the PNGs stay the
  * default and the fallback.
  *
  *   -SailingFfmpeg=<exe>             ffmpeg to run (default "ffmpeg", on the PATH)
  *   -SailingFfmpegArgs="<args>"      the encode settings in place of DefaultEncodeArgs (e.g. "-c:v libx265 -crf 6")
  *   -SailingRecordLossless           the default encoder's lossless tune instead of constant QP 12
- *   -SailingRecordVideoFast          read the swap chain's back buffer asynchronously (no flush) instead of the engine's
- *                                    screenshot: ~40 ms a 4K frame instead of the exact path's flush, but on the PC every
- *                                    third frame held the next step's image (#925), so it is for diagnosis only
+ *   -SailingRecordVideoExact         the engine's own screenshot handed over in memory (the PNG path's pixels and its
+ *                                    render flush, ~140 ms a 4K frame) instead of the back buffer copy
  */
 struct SAILINGSIM_API FFilmVideoSettings
 {
@@ -213,7 +212,7 @@ struct SAILINGSIM_API FFilmVideoSettings
 	FString Ffmpeg = TEXT("ffmpeg");
 	FString EncodeArgs;                 // -SailingFfmpegArgs; empty = DefaultEncodeArgs()
 	bool bLossless = false;
-	bool bFast = false;                 // -SailingRecordVideoFast: the asynchronous back buffer readback
+	bool bExact = false;                // -SailingRecordVideoExact: the engine's screenshot instead of the back buffer copy
 
 	/** Whether the command line asks for a video (Out filled in then). */
 	static bool Parse(const TCHAR* CommandLine, FFilmVideoSettings& Out);
