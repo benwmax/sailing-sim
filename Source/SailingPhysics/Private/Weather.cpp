@@ -172,6 +172,13 @@ namespace Sailing
 				St.Coverage = 1.0;
 				St.BaseKm = 0.6; St.TopKm = 3.5; St.Density = 1.2;
 				S.Haze = 0.85;
+				// Rain hits (docs/rain-hits/): a lighter rain (SetRainRate) falls from a thinner, higher, paler deck. At the
+				// preset's own 0.6 nothing changes.
+				{
+					const double Gloom = FWeatherSystem::RainGloom(W.Rain);
+					St.BaseKm = Lerp(0.8, 0.6, Gloom); St.TopKm = Lerp(2.4, 3.5, Gloom); St.Density = Lerp(0.95, 1.2, Gloom);
+					S.Haze = Lerp(0.45, 0.85, Gloom);
+				}
 				break;
 			case EWeatherPreset::Thunderstorm:
 				StormSky(S, T, 1.0);
@@ -256,6 +263,11 @@ namespace Sailing
 			CueClearing(T);
 		}
 		else ClearCues();
+	}
+
+	double FWeatherSystem::RainGloom(double RainAmount)
+	{
+		return Clamp(RainAmount / FStormRain::Amount(kPresetRainMmH), 0.0, 1.0);
 	}
 
 	void FWeatherSystem::Configure(EWeatherPreset InPreset, uint32_t InSeed, double InStartHour, double BoatX, double BoatY)
@@ -507,6 +519,17 @@ namespace Sailing
 			W.Rain = 0.6;
 			W.VisibilityKm = 4.0;
 			W.FetchMeters = 4000.0;
+			// Rain hits (docs/rain-hits/): a chosen rate (SetRainRate: the Light rain and Steady rain skies). A light rain's
+			// deck is paler and the far shore stays in sight: 12 km in a sprinkle, the preset's 4 km from 18 mm/h up.
+			if (RainRateMmH >= 0.0)
+			{
+				W.Rain = FStormRain::Amount(RainRateMmH);
+				const double Gloom = RainGloom(W.Rain);
+				W.CloudDarkness = Lerp(0.3, 0.5, Gloom);
+				W.VisibilityKm = Lerp(12.0, 4.0, Gloom);
+				Gustiness = Lerp(0.7, 1.25, Gloom);
+				AirOffset = Lerp(-1.0, -3.0, Gloom);
+			}
 			break;
 		case EWeatherPreset::Thunderstorm:
 		{
