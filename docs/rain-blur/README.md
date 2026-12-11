@@ -66,7 +66,47 @@ checks of depth of field and bloom on the rain.
 half a second, gone in one, no overshoot on a hitch), the view and film amounts, the player's Off winning, an explicit
 `-SailingMotionBlur` winning on the capture camera, and the classic switch restoring the blur.
 
-## Checks owed (results go below)
+## Results (head f2dcfb2d7 on main 69b4042b4, Dec 11 2026)
+
+Passed by the storm research thread (look, bars and cost), Dec 11 11:35 UTC.
+
+Bars, gate storm view (lake thunderstorm, weather time 200), demo tacking, lightning off, no blur overrides, 60 stills
+1 s apart from 12 to 71 s, block detector plus eye:
+
+| Machine | Tier | main | head |
+|---|---|---|---|
+| Mac | Ultra, run 1 / run 2 | 4 / 5 of 60 | 0 / 0 of 60 |
+| Mac | Medium, run 1 / run 2 | 2 (+1 borderline) / 2 of 60 | 0 / 0 of 60 |
+| PC 1080p | Ultra, run 1 / run 2 | 1 / 2 of 60 | 0 / 0 of 60 |
+
+Totals: Mac main 13 of 240, head 0 of 240; PC main 3 of 120, head 0 of 120. Film take (PC, hero-b60 args, `-SailingFilm`,
+Chase, 4K, 600 frames, no `-SailingMotionBlur=`): 0 bar frames against 42 on main; its `.camera.json` reads
+`motion_blur` 0.50, `motion_blur_applied` 0.00.
+
+The term (`-SailingDebugRain`, Mac High): fair weather term 1.00, amount 0.250 (as main); lake thunderstorm, Light rain and
+Steady rain 0 every second; rain arriving: 1.00 to 5 s, 0.84 at 6 s, 0 from 7 s. The term drops when rain reaches the camera
+(weather time about 177 in the thunderstorm, not the timeline's 210): that is when the streaks appear. **The rain-stopping
+direction was not run on a machine**; it is covered by `SailingSim.Visual.RainBlur` (the term rises back toward 1 at 1 per
+second: half back after half a second), and the change can only lower the blur, never raise it past the look's amount or
+undo the player's Motion blur Off.
+
+Still pairs (Mac High, 12 s, main beside head): fair weather and storm differ only by run-to-run motion (clouds, birds,
+the boat: mean abs diff 4.88 and 4.86 of 255); the blur is the same on both in fair weather. In 4K film close-ups the bow
+spray specks read as small dashes, as they do on main.
+
+Cost (Mac, gate storm view, High at 100% screen percentage, same session, five alternating 20 s rounds; not the gate's
+own storm number): main 56.90 fps, p99 21.20 ms, GPU 16.67 ms; head 57.14 fps, p99 21.02 ms, GPU 16.57 ms: noise.
+
+Tests: RainBlur 1/1, Visual 194/194, Smoke 41/41 (Mac); MSVC 0 project warnings, same tests 0 failed (PC). Pages: Mac
+https://claude.ai/artifact/T3kPv8bympnTdhX6DziiB2, PC https://claude.ai/artifact/AHTGVL4VoxcXAE7QbVk8XT.
+
+## The look change, plainly
+
+The game's light motion blur is absent while rain is falling, in play and in film mode, unless `-SailingMotionBlur=<a>` is
+given for the capture camera.
+
+## Checks (as asked)
+
 
 1. Bars, main beside head (Mac): gate storm view, demo on, lightning off, stills every 1 s from 12 s to 72 s, Ultra and
    Medium, two runs each. Target: none on head.
