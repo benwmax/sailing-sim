@@ -125,3 +125,6 @@ see-through cards, about 0.1 to 0.2 ms. The ledger is `docs/storm-budget/`.
 - Medium cost of the underside: `ONLY=under-deck,shelf-arriving EXTRA=-SailingUnderside=1` on Medium beside the default.
 - Cost of each variant: the storm view on High and Medium with `-SailingSkyVariant=plain`, `churn` and `full` beside main, alternating.
 - PC: MSVC build, `SailingSim.Visual` tests, the reference set's Ultra stills and clips.
+
+Dec 11 2026: the underside block was reworked (no texture read, tone only, view samples only, run-time numbers) and is
+drawn on Medium, High and Ultra: docs/storm-underside/. The CHURN Under* constants above are gone.

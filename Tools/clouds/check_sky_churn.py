@@ -26,6 +26,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MM = os.path.join(ROOT, "scripts", "make_materials.py")
 SKY_H = os.path.join(ROOT, "Source", "SailingSim", "Public", "StormSky.h")
+UNDER_H = os.path.join(ROOT, "Source", "SailingSim", "Public", "StormUnderside.h")
 ENV_CPP = os.path.join(ROOT, "Source", "SailingSim", "Private", "SailingEnvironment.cpp")
 
 FAILS = []
@@ -42,7 +43,8 @@ def load_make_materials():
     src = open(MM, encoding="utf-8").read()
     tree = ast.parse(src)
     ns = {}
-    wanted = {"CLOUD_CODE", "CHURN", "STORM_CHURN_CODE", "STORM_UNDERSIDE_CODE", "SCUD_CODE", "SCUD", "CLOUD_VARIANTS", "CACHE_VARIANTS"}
+    wanted = {"CLOUD_CODE", "CHURN", "STORM_CHURN_CODE", "STORM_UNDERSIDE_DECL", "STORM_UNDERSIDE_CODE", "STORM_UNDERSIDE_APPLY",
+              "SCUD_CODE", "SCUD", "CLOUD_VARIANTS", "CACHE_VARIANTS", "UNDER"}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and node.targets[0].id in wanted:
             ns[node.targets[0].id] = eval(compile(ast.Expression(node.value), MM, "eval"), {"dict": dict})
@@ -71,16 +73,20 @@ def cpp_const(text, name):
 def main():
     src, ns = load_make_materials()
     cloud = ns["CLOUD_CODE"]
-    for marker in ("//@STORM_CHURN@", "//@STORM_UNDERSIDE@"):
+    markers = ("//@STORM_CHURN@", "//@STORM_UNDERSIDE_DECL@", "//@STORM_UNDERSIDE@", "//@STORM_UNDERSIDE_APPLY@")
+    for marker in markers:
         check(cloud.count(marker) == 1, f"CLOUD_CODE has {marker} once")
     built = ns["churn_code"](cloud)
     check("//@STORM_" not in built, "churn_code() fills every marker")
-    left = [k for k in ("CHURN_NEAR", "CHURN_FAR", "UNDER_EAT", "UNDER_TONE", "UNDER_DARK", "UNDER_LIGHT") if k in built]
+    left = [k for k in ("CHURN_NEAR", "CHURN_FAR") if k in built]
     check(not left, f"no placeholder left in the built shader {left}")
     os.environ["SAILING_CLASSIC_SKY_CHURN"] = "1"
     classic = ns["churn_code"](cloud)
     del os.environ["SAILING_CLASSIC_SKY_CHURN"]
-    check(classic == cloud.replace("//@STORM_CHURN@", "").replace("//@STORM_UNDERSIDE@", ""), "the classic build is CLOUD_CODE without the blocks")
+    stripped = cloud
+    for marker in markers:
+        stripped = stripped.replace(marker, "")
+    check(classic == stripped, "the classic build is CLOUD_CODE without the blocks")
     check(balanced(built), "braces balance in the built cloud shader")
     check(balanced(ns["SCUD_CODE"]), "braces balance in M_Scud's shader")
     check("Churn.y > 0.0" in built, "the churn block is skipped when the amount is 0")
@@ -118,9 +124,30 @@ def main():
     cnames = [v[0] for v in ns["CACHE_VARIANTS"]]
     check(cnames == ["M_CloudCache", "M_CloudCache_Plain"], f"cache variants {cnames}")
     check([v[1] for v in ns["CACHE_VARIANTS"]] == [True, False], "M_CloudCache keeps the still underside, M_CloudCache_Plain drops it")
-    check("cloud_code(False, under)" in cache_fn, "the cache never builds the churn block")
+    check("cloud_code(False, under" in cache_fn, "the cache never builds the churn block")
     for name in names + cnames:
         check(f"/Game/Materials/{name}.{name}" in env, f"the game loads {name}")
+
+    # 8. docs/storm-underside/: the rework's block. Run-time numbers only (no strength compiled in), view samples only, no
+    #    density change, its rolls never finer than the march, and every default the C++ sets equals the material's.
+    ub = ns["STORM_UNDERSIDE_CODE"]
+    check("ShadowD <= 0.0" in ub, "the underside skips shadow samples (ShadowSampleDistance)")
+    check("dSm" not in ub and "dSm" not in ns["STORM_UNDERSIDE_APPLY"], "the underside never changes the storm's density")
+    check("0.25 * wl, 0.5 * wl, hStep" in ub, "the rolls fade where one step crosses a quarter of their wavelength")
+    check("SampleLevel" not in ub, "the underside reads no texture (the field is built from the sample's own D, L and nS)")
+    check(all(k in ub + ns["STORM_UNDERSIDE_APPLY"] for k in ("UnderA.", "UnderB.", "UnderC.")), "the underside's look is all run-time numbers")
+    check("SunLum.w" in ns["STORM_UNDERSIDE_APPLY"], "the pale faces go with the sun (no glow at dusk or night)")
+    check('cloud_code(False, under, "max(stepM, h)")' in cache_fn, "the sky cache resolves the rolls against its own step")
+    check("float ShadowD = 1.0;" in cache_fn and "float ShadowD = 0.0;" in cache_fn, "the sky cache's shadow rays skip the underside")
+    check("connect_shadow_distance(mat, attr, c)" in layers_fn, "the live clouds wire ShadowSampleDistance")
+    under_h = open(UNDER_H, encoding="utf-8").read()
+    defaults = re.search(r"kUnderDefaults\[12\]\s*=\s*\{([^}]*)\}", under_h)
+    if defaults:
+        cpp = [float(x.strip().rstrip("f")) for x in defaults.group(1).split(",") if x.strip()]
+        mat = list(ns["UNDER"]["A"]) + list(ns["UNDER"]["B"]) + list(ns["UNDER"]["C"])
+        check(cpp == [float(x) for x in mat], f"the C++ defaults (kUnderDefaults) equal the material's UNDER {mat}")
+    else:
+        check(False, "StormUnderside.h has kUnderDefaults[12]")
 
     for rate in re.findall(r"Phase \* ([0-9.]+)", ns["SCUD_CODE"]):
         tiles = float(rate) * 1000.0

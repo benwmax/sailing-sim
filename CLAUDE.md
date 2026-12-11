@@ -807,7 +807,12 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   (`StormSky.h`: 8 and 12 m/s) and faded out by 4.5 km (the sky cache has no time term: its body declares `Churn = 0`);
   `Tools/clouds/check_sky_churn.py` holds the shader to the C++. Scud cards: `ASailingEnvironment::UpdateStormSky`,
   `M_Scud`, `SailingStormSky::PlanScud` (Medium 8, High 24, Ultra 40). `-SailingNoChurn`, `-SailingChurnSpeed=`,
-  `-SailingNoScud`, `-SailingScudCards=`, `-SailingUnderside=0|1` (the underside is Ultra only: compiled variants `M_CloudLayers` full, `_Churn` on Medium and High, `_Plain`, and `M_CloudCache`/`_Plain`, picked at BeginPlay; `-SailingSkyVariant=full|churn|plain`), `-SailingClassicDeckSun` (a deck darker than 0.55 takes the sun's 12% floor away).
+  `-SailingNoScud`, `-SailingScudCards=`, `-SailingUnderside=0|1` (compiled variants `M_CloudLayers` full, `_Churn`, `_Plain`, and `M_CloudCache`/`_Plain`, picked at BeginPlay; `-SailingSkyVariant=full|churn|plain`), `-SailingClassicDeckSun` (a deck darker than 0.55 takes the sun's 12% floor away).
+  Storm underside (`docs/storm-underside/`, Dec 11 rework): `//@STORM_UNDERSIDE_DECL@`/`@`/`_APPLY@` draw a relief field (rolls in D
+  behind the lip, lumps from nS; no texture, nothing under four march steps) as tone only: pale faces by emission x
+  extinction, pouches by sky light and albedo, never density; view samples only (CloudSampleAttribute's ShadowSampleDistance).
+  Medium, High and Ultra draw `M_CloudLayers` all session (`-SailingUnderSwap=1`: #923's fair-weather swap). Every look value
+  is run time (`CloudUnderA/B/C`, `StormUnderside.h`, `-SailingUnder="<12 numbers>"`, `-SailingUnderDebug=1..4`).
   Storm reference set (`docs/storm-reference/`): `scripts/storm-reference.sh` / `storm-reference-win.ps1`, views in
   `scripts/storm-reference-views.txt`, `-SailingOceanGale` runs the Ocean gale card from the command line; frame budget in
   `docs/storm-budget/`.

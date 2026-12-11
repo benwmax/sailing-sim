@@ -6054,6 +6054,7 @@ AO = 1.0;
     // W8: all of the storm's own shaping under one branch (fair-weather samples skip it: Mac gate, helm-eye High).
     float nearBase = 0.0, lip = 0.0, faceS = 0.0, dSm = 0.0, nS = 0.5;
     float chW = 0.0, underTone = 1.0;   // docs/sky-churn/
+    //@STORM_UNDERSIDE_DECL@
     [branch] if (storm > 0.0)
     {
         // The storm's base is turbulent: lumpy, sagging, torn (strong small-scale erosion in its lowest few hundred metres).
@@ -6146,6 +6147,7 @@ AO = 1.0;
     // (FStormShape::ShelfShade, SailingSim.Visual.ShelfCloud).
     AO *= lerp(1.0, lerp(0.25, 0.8, shelfH), shelf);
     AO = saturate(AO * underTone);   // docs/sky-churn/: the underside's mottling (1 without it; the pale gaps never past 1)
+    //@STORM_UNDERSIDE_APPLY@
     // Its sunlit face glows by emission, not by the march's scattering: the scattered light jumps between the lit skin
     // and the dark interior from one jittered sample to the next (the grain), while light emitted in proportion to the
     // extinction (here d * Density, per metre) integrates to the same radiance wherever the ray closes. SunLum: the sun's
@@ -6218,12 +6220,21 @@ return d * Density;
 # StormSky.h): x the rise (m), y the amount (0: off, the blocks are skipped), zw the underside's drift (m, map frame). Both
 # are rigid shifts of the noise (never a warp: nothing stretches however long it runs), capped in C++ (8 and 12 m/s), and
 # the rise fades out from CHURN NearM to FarM from the camera, before the sky cache's panorama (no time term there: its
-# strips are marched over four seconds). The underside's lumps are on everywhere, the cache too (they don't move there).
+# strips are marched over four seconds). The underside (docs/storm-underside/) is the storm front's own frame, not the churn.
 # Keep NearM and FarM in step with kChurnNearM and kChurnFarM (StormSky.h).
-CHURN = dict(NearM=2500.0, FarM=4500.0,
-             # The underside: how much of the storm's density the gaps between its lumps lose near the base, and how far
-             # its tone swings (AO) between the lumps' dark crowns and the paler gaps.
-             UnderEat=0.45, UnderTone=0.8, UnderDark=0.7, UnderLight=1.2)
+CHURN = dict(NearM=2500.0, FarM=4500.0)
+
+# docs/storm-underside/ (Dec 11 rework): the storm's textured underside, the "whale's mouth" behind the shelf's lip. Every
+# look value is a run-time number (CloudUnderA/B/C, set by ASailingEnvironment from UNDER defaults in SailingEnvironment.cpp,
+# -SailingUnder=<12 numbers> overrides), so one rebuild carries the whole look search. Kept here for the docs and the
+# checker only: the shader reads the parameters.
+#   A: x dark depth (sky light cut in the pouches, 0..1), y pale gain (emission x SunLum on the faces), z lump share (0: all
+#      rolls behind the lip, 1: all lumps), w slope gain (how strongly the pale follows the rolls' forward-facing slopes)
+#   B: x roll wavelength (m), y the clear slot's reach behind the lip (m, e-folding), z warp (m the coarse shape bends the
+#      rolls), w debug mode (0 off; 1 field paint; 2 flat pale emission; 3 sky light off; 4 albedo halved; on the base only)
+#   C: x the pouches' albedo share of the dark cut, y the sky cache's ambient lift on the pale faces (it stores no
+#      emission), z the field paint's strength, w how far over the storm's base the block reaches (m)
+UNDER = dict(A=(0.35, 0.012, 0.35, 1.0), B=(900.0, 2500.0, 350.0, 0.0), C=(0.5, 0.25, 2.0, 400.0))
 
 STORM_CHURN_CODE = """
         // docs/sky-churn/: the storm's texture rises up the shelf's face and back over it (the roll), one more shape sample,
@@ -6242,45 +6253,93 @@ STORM_CHURN_CODE = """
         }
 """
 
+STORM_UNDERSIDE_DECL = """
+    float uW = 0.0, uR = 0.5, uLit = 0.0, uDark = 0.0;   // docs/storm-underside/
+    int uDbg = 0;
+"""
+
 STORM_UNDERSIDE_CODE = """
-        // docs/sky-churn/: the textured underside. Under the shelf and the core (not the lip's clean edge), the base hangs in
-        // lumps 200-500 m across (the billow field at a 2 km tile, filtered at the footprint): thinner between them, darker on
-        // their crowns, paler in the gaps. Near the camera the lumps drift with the outflow (Churn.zw), cross-faded by value
-        // (never by position) into the still ones the far sky and the cache draw.
-        // UnderOn (CloudUnderside, copied to the cache): 0 drops it on a tier that can't afford it (docs/storm-budget/).
-        [branch] if (UnderOn > 0.0 && nearBase > 0.0 && lip < 0.99)
+        // docs/storm-underside/ (Dec 11 rework): the textured underside, the "whale's mouth" behind the shelf's lip. A relief
+        // field R (0..1, mean 0.5: how far the base hangs at this point) in the storm's own frame, so it travels with the
+        // front: rolls parallel to the front line just behind the lip (a wave in D, its phase bent by the front's wander and
+        // the coarse shape nS, so no two are alike or straight), giving way to lumps (nS, filtered at the march step) further
+        // back. Nothing in it varies faster than about four march steps: the rolls fade where one step crosses a quarter of
+        // their wavelength. It changes only the base's tone, never its density (shape, shadows and rain timing stay main's):
+        // pale faces by emission in proportion to the extinction (the shelf face's way, which reaches the screen where the
+        // sky light under the deck does not), dark pouches by cutting the sky light and albedo. View samples only
+        // (ShadowSampleDistance 0), and only in the storm's lowest UnderC.w metres, not the lip's clean edge.
+        [branch] if (UnderOn > 0.0 && ShadowD <= 0.0 && lip < 0.99)
         {
-            float uW = nearBase * (1.0 - lip);
-            float uMip = clamp(log2(foot / 15.6), 0.0, 6.0);   // billow texel here: 2 km / 128
-            float3 uq = qw * float3(0.5, 0.5, 1.0) + 0.61;
-            float ub = 0.79;
-            [branch] if (chW < 1.0) ub = Billow.SampleLevel(BillowSampler, uq, uMip).r;
-            [branch] if (chW > 0.0) ub = lerp(ub, Billow.SampleLevel(BillowSampler, uq - float3(Churn.zw * 0.0005, 0.0), uMip).r, chW);
-            float gap = saturate((0.79 - ub) * 3.0);
-            dSm = saturate(dSm * (1.0 - UNDER_EAT * uW * gap));
-            underTone = lerp(1.0, lerp(UNDER_DARK, UNDER_LIGHT, gap), uW * UNDER_TONE);
+            float baseAbove = shelf > 0.01 ? shelfB : alt - CORE_BASE;
+            uW = (1.0 - smoothstep(0.5 * UnderC.w, UnderC.w, baseAbove)) * (1.0 - lip) * smoothstep(0.0, 0.05, storm);
+            uDbg = int(UnderB.w + 0.5);
+            [branch] if (uW > 0.0)
+            {
+                float back = SHELF_LEAD - D;   // m behind the lip (the front's wander and bulges included)
+                float wl = max(UnderB.x, 200.0);
+                float ph = 6.2831853 * (back + UnderB.z * (nS - 0.5) * 2.0 + 0.15 * wl * sin(L / 1900.0)) / wl;
+                float sp = sin(ph), cp = cos(ph);
+                // The march resolves the rolls only where one step crosses less than a quarter of a wavelength.
+                float hStep = UNDER_STEP * length(vd.xy);
+                float rollW = (1.0 - smoothstep(0.25 * wl, 0.5 * wl, hStep)) * (1.0 - UnderA.z) * lerp(1.0, 0.4, smoothstep(300.0, 3000.0, back));
+                float lumpR = saturate(0.5 + (nS - 0.5) * 2.0);
+                uR = lerp(lumpR, 0.5 + 0.5 * sp, rollW);
+                // Lit: a roll's face where the base hangs lower further back faces the clear slot ahead of the storm (the
+                // wave's own derivative, no extra read); a lump by how far it hangs. The slot's light fades behind the lip.
+                float litRoll = saturate(0.5 + 0.5 * UnderA.w * cp);
+                float lit = lerp(lumpR, litRoll, rollW);
+                float slot = exp(-max(back, 0.0) / max(UnderB.y, 100.0));
+                uLit = lit * slot * uW;
+                uDark = UnderA.x * saturate(1.0 - 2.0 * uR) * uW;
+            }
         }
+"""
+
+STORM_UNDERSIDE_APPLY = """
+    // docs/storm-underside/: the underside's tone (or a debug probe), on view samples near the storm's base only.
+    [branch] if (uW > 0.0)
+    {
+        // The sun's light on a level surface, gone with the sun (no glow at dusk or night: #932's lesson).
+        float uSun = saturate(SunLum.w * 8.0);
+        [branch] if (uDbg == 0)
+        {
+            AO = saturate(AO * (1.0 - uDark));
+            Albedo *= 1.0 - UnderC.x * uDark;
+            Emit += SunLum.rgb * (UnderA.y * uLit * uSun) * d * Density;
+        }
+        else if (uDbg == 1)
+        {
+            // Field paint: R as false colour (red hangs low, blue the pouches), lit by nothing else.
+            Albedo = float3(0.0, 0.0, 0.0);
+            Emit = float3(uR, 0.15, 1.0 - uR) * (UnderC.z * uW) * d * Density;
+        }
+        else if (uDbg == 2) Emit += SunLum.rgb * (UnderA.y * uW * uSun) * d * Density;   // the pale lever, flat
+        else if (uDbg == 3) AO *= 1.0 - uW;                                             // the sky light, off
+        else if (uDbg == 4) Albedo *= 1.0 - 0.5 * uW;                                   // the albedo, halved
+    }
 """
 
 
 def churn_code(code, churn=True, under=True):
-    """CLOUD_CODE with the churn and underside blocks in (docs/sky-churn/), each only if asked: a block left in but switched
-    off at run time still cost the march about 0.3 ms on the Mac's High (its registers), so the variants that don't use a
-    block are built without it (CLOUD_VARIANTS). SAILING_CLASSIC_SKY_CHURN=1 builds every variant without them."""
+    """CLOUD_CODE with the churn and underside blocks in (docs/sky-churn/, docs/storm-underside/), each only if asked: a block
+    left in but switched off at run time still cost the march about 0.3 ms on the Mac's High (its registers), so the variants
+    that don't use a block are built without it (CLOUD_VARIANTS). SAILING_CLASSIC_SKY_CHURN=1 builds every variant without them."""
     import os
     if os.environ.get("SAILING_CLASSIC_SKY_CHURN"):
         churn = under = False
     c = code.replace("//@STORM_CHURN@", STORM_CHURN_CODE.strip("\n") if churn else "")
-    c = c.replace("//@STORM_UNDERSIDE@", STORM_UNDERSIDE_CODE.strip("\n") if under else "")
-    for k, v in (("CHURN_NEAR", CHURN["NearM"]), ("CHURN_FAR", CHURN["FarM"]), ("UNDER_EAT", CHURN["UnderEat"]), ("UNDER_TONE", CHURN["UnderTone"]),
-                 ("UNDER_DARK", CHURN["UnderDark"]), ("UNDER_LIGHT", CHURN["UnderLight"])):
+    for marker, block in (("//@STORM_UNDERSIDE_DECL@", STORM_UNDERSIDE_DECL), ("//@STORM_UNDERSIDE@", STORM_UNDERSIDE_CODE),
+                          ("//@STORM_UNDERSIDE_APPLY@", STORM_UNDERSIDE_APPLY)):
+        c = c.replace(marker, block.strip("\n") if under else "")
+    for k, v in (("CHURN_NEAR", CHURN["NearM"]), ("CHURN_FAR", CHURN["FarM"])):
         c = c.replace(k, repr(float(v)))
     return c
 
 
-def cloud_code(churn=True, under=True):
+def cloud_code(churn=True, under=True, under_step="stepM"):
     import os
-    c = churn_code(CLOUD_CODE, churn, under).replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("DEBUGSTORM", "float3(dSm * 50.0, 0.0, 0.0)" if os.environ.get("SAILING_DEBUG_STORM") else "0.0")
+    # under_step: the march step the underside's rolls are resolved against (the sky cache's own coarser step there).
+    c = churn_code(CLOUD_CODE, churn, under).replace("UNDER_STEP", under_step).replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("DEBUGSTORM", "float3(dSm * 50.0, 0.0, 0.0)" if os.environ.get("SAILING_DEBUG_STORM") else "0.0")
     if os.environ.get("SAILING_DEBUG_LAYERS"):
         # Which layer is which: cumulus red, stratus green, storm blue (albedo, so exposure is untouched).
         c = c.replace("    // Lightning inside the cloud", "    Albedo = normalize(float3(dCu, dSt, dSm) + 1e-4) * 0.9;\n    // Lightning inside the cloud")
@@ -6315,6 +6374,19 @@ CLOUD_VARIANTS = (("M_CloudLayers", True, True), ("M_CloudLayers_Churn", True, F
 CACHE_VARIANTS = (("M_CloudCache", True), ("M_CloudCache_Plain", False))
 
 
+def connect_shadow_distance(mat, attr, c):
+    """docs/storm-underside/: CloudSampleAttribute's ShadowSampleDistance (0 on a view ray's sample, over 0 on a sample
+    tracing the cloud's shadow; UE 5.8 MaterialExpressions.cpp) into the cloud code's ShadowD, so the underside skips the
+    shadow samples by a dynamic branch. If this engine names the pin otherwise, ShadowD is 0 (the block then runs on the
+    shadow samples too, as #900's did: only the cost shows it) and the log says so."""
+    for pin in ("ShadowSampleDistance", "Shadow Sample Distance", "ShadowDistance"):
+        if MEL.connect_material_expressions(attr, pin, c, "ShadowD"):
+            unreal.log(f"{mat.get_name()}: ShadowD <- CloudSampleAttribute.{pin}")
+            return
+    unreal.log_warning(f"{mat.get_name()}: no ShadowSampleDistance pin on CloudSampleAttribute; ShadowD = 0 (underside runs on shadow samples)")
+    connect(node(mat, unreal.MaterialExpressionConstant, -1800, 100, r=0.0), "", c, "ShadowD")
+
+
 def build_cloud_layers():
     """M_CloudLayers and its variants (CLOUD_VARIANTS)."""
     for name, churn, under in CLOUD_VARIANTS:
@@ -6342,12 +6414,13 @@ def build_cloud_layers_variant(name, churn, under):
         ("Drift", (0, 0, 0, 0)), ("LayerExtinction", CLOUD_EXT), ("Tracer", (0, 80, 15, 50)), ("TracerShadow", (4, 10, 0, 0)),
         ("SunLum", (0, 0, 0, 0)), ("SunDir", (0, 0, 1, 0)), ("CacheSplit", (4500, 5000, 0, 0)),
         ("GlowLum", (0, 0, 0, 0)), ("GlowDomesA", (0, 0, 0, 0)), ("GlowDomesB", (0, 0, 0, 0)), ("DeckGlow", (0, 0, 0, 0)),
-        ("Churn", (0, 0, 0, 0))))}   # docs/sky-churn/
+        ("Churn", (0, 0, 0, 0)),   # docs/sky-churn/
+        ("CloudUnderA", UNDER["A"]), ("CloudUnderB", UNDER["B"]), ("CloudUnderC", UNDER["C"])))}   # docs/storm-underside/
     dens = scalar(mat, "CloudDensity", 0.02, -1600, 1300)
     F1, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
     wxtop = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 260, parameter_name="CumulusTop", texture=linear,
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    c = custom(mat, cloud_code(churn, under), ["P", "Cam", "Alt", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift", "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "GlowLum", "GlowA", "GlowB", "DeckGlow", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "Churn", "UnderOn"], F1,
+    c = custom(mat, cloud_code(churn, under), ["P", "Cam", "Alt", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift", "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "GlowLum", "GlowA", "GlowB", "DeckGlow", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "Churn", "UnderOn", "ShadowD", "UnderA", "UnderB", "UnderC"], F1,
                -900, 300, extra_outputs=[("Albedo", F3), ("Emit", F3), ("Cons", F1), ("AO", F1)])
     connect(pos, "", c, "P")
     connect(node(mat, unreal.MaterialExpressionCameraPositionWS, -1600, -100), "", c, "Cam")
@@ -6359,8 +6432,10 @@ def build_cloud_layers_variant(name, churn, under):
     for n, pin in (("WeatherRect", "WRect"), ("LayerCumulus", "Cu"), ("LayerStratus", "St"), ("LayerCirrus", "Ci"), ("FrontA", "FrontA"),
                    ("FrontB", "FrontB"), ("Flash", "Flash"), ("Drift", "Drift"), ("LayerExtinction", "Ext"), ("Tracer", "Tracer"), ("TracerShadow", "Shadow"),
                    ("SunLum", "SunLum"), ("SunDir", "SunDir"), ("CacheSplit", "CacheSplit"), ("GlowLum", "GlowLum"),
-                   ("GlowDomesA", "GlowA"), ("GlowDomesB", "GlowB"), ("DeckGlow", "DeckGlow"), ("Churn", "Churn")):
+                   ("GlowDomesA", "GlowA"), ("GlowDomesB", "GlowB"), ("DeckGlow", "DeckGlow"), ("Churn", "Churn"),
+                   ("CloudUnderA", "UnderA"), ("CloudUnderB", "UnderB"), ("CloudUnderC", "UnderC")):
         connect(vecs[n], "RGBA", c, pin)
+    connect_shadow_distance(mat, attr, c)
     connect(dens, "", c, "Density")
     connect(scalar(mat, "MaxStepDepth", MAX_STEP_DEPTH, -1600, 1400), "", c, "MaxStepDepth")
     cloud_tops(mat, c, 1500)
@@ -6544,9 +6619,12 @@ def cache_code(under=True):
     # (The cache keeps no emission: the far clouds' city glow is added where M_SkyDome composites them.)
     # (Nor a deck's glow: under a closed deck the cache steps aside, bClosedDeck.)
     # (Nor the churn's motion, docs/sky-churn/: the panorama has no time term; its underside lumps are the still ones.)
-    body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0; float4 Churn = 0.0;\n" + cloud_code(False, under)
-    view = body.replace("return d * Density;", "dens = d * Density; ao = AO; alb = dot(Albedo, float3(0.3, 0.59, 0.11));")
-    shadow = body.replace("return d * Density;", "sd = d * Density;")
+    # docs/storm-underside/: nor emission, so the underside's pale faces lift the sky-light share instead (UnderC.y), and its
+    # rolls are resolved against the cache's own step (h: coarser than the live march's). Its shadow rays skip the block.
+    body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0; float4 Churn = 0.0;\n" + cloud_code(False, under, "max(stepM, h)")
+    ao_v = "ao = AO + UnderC.y * uLit;" if under else "ao = AO;"
+    view = "float ShadowD = 0.0;\n" + body.replace("return d * Density;", "dens = d * Density; " + ao_v + " alb = dot(Albedo, float3(0.3, 0.59, 0.11));")
+    shadow = "float ShadowD = 1.0;\n" + body.replace("return d * Density;", "sd = d * Density;")
     return HASH12_HLSL + CACHE_HEAD + view + CACHE_SHADOW + shadow + CACHE_TAIL
 
 
@@ -6596,12 +6674,13 @@ def build_cloud_cache_variant(name, under):
         ("LayerCirrus", (0, 8.5, 10, 0.25)), ("FrontA", (0, 0, 1, 0)), ("FrontB", (0, 0, 0, 0)), ("Flash", (0, 0, 0, 0)),
         ("Drift", (0, 0, 0, 0)), ("LayerExtinction", CLOUD_EXT), ("Tracer", (0, 80, 15, 50)), ("TracerShadow", (4, 10, 0, 0)),
         ("SunLum", (0, 0, 0, 0)), ("SunDir", (0, 0, 1, 0)), ("CacheSplit", (4500, 5000, 0, 0)), ("CacheCam", (0, 0, 0, 0)),
-        ("CacheEl", (-3, 33, 0, 0)), ("CacheMax", (40000, 1000, 3000, 48)), ("CacheShadow", (300, 0, 0, 0))))}
+        ("CacheEl", (-3, 33, 0, 0)), ("CacheMax", (40000, 1000, 3000, 48)), ("CacheShadow", (300, 0, 0, 0)),
+        ("CloudUnderA", UNDER["A"]), ("CloudUnderB", UNDER["B"]), ("CloudUnderC", UNDER["C"])))}   # docs/storm-underside/
     dens = scalar(mat, "CloudDensity", 0.02, -1600, 2400)
     wxtop = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 260, parameter_name="CumulusTop", texture=linear,
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     c = custom(mat, cache_code(under), ["UV", "Cam", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift",
-                                   "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "CacheEl", "CacheMax", "CacheShadow", "CachePrev", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "UnderOn"],
+                                   "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "CacheEl", "CacheMax", "CacheShadow", "CachePrev", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "UnderOn", "UnderA", "UnderB", "UnderC"],
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, 300)
     connect(uv, "", c, "UV")
     connect(vecs["CacheCam"], "RGBA", c, "Cam")
@@ -6614,7 +6693,7 @@ def build_cloud_cache_variant(name, under):
     for n, pin in (("WeatherRect", "WRect"), ("LayerCumulus", "Cu"), ("LayerStratus", "St"), ("LayerCirrus", "Ci"), ("FrontA", "FrontA"),
                    ("FrontB", "FrontB"), ("Flash", "Flash"), ("Drift", "Drift"), ("LayerExtinction", "Ext"), ("Tracer", "Tracer"), ("TracerShadow", "Shadow"),
                    ("SunLum", "SunLum"), ("SunDir", "SunDir"), ("CacheSplit", "CacheSplit"), ("CacheEl", "CacheEl"), ("CacheMax", "CacheMax"),
-                   ("CacheShadow", "CacheShadow")):
+                   ("CacheShadow", "CacheShadow"), ("CloudUnderA", "UnderA"), ("CloudUnderB", "UnderB"), ("CloudUnderC", "UnderC")):
         connect(vecs[n], "RGBA", c, pin)
     connect(dens, "", c, "Density")
     connect(scalar(mat, "MaxStepDepth", MAX_STEP_DEPTH, -1600, 2500), "", c, "MaxStepDepth")
