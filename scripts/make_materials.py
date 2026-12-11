@@ -704,7 +704,25 @@ if (Foot < 0.5)
     // Veils: soft streaks a few hundred metres apart, slowly changing, finer striations in them (what reads as falling
     // rain from a distance), the fall a faint ripple running down; a little denser toward the water.
     float veil = 0.55 + 0.45 * sin(x * 2.1 + sin(x * 0.7 + T * 0.05)) * sin(x * 0.37 + 1.3);
-    float striae = 0.8 + 0.2 * sin(u * 170.0 + Seed * 40.0) * sin(u * 61.0 + 2.0);
+    //@RAIN_SHAFTS@ docs/rain-curtain-shafts: the finer striations are uneven shafts, different on every curtain. They were
+    // a product of two sines (60 m and 127 m on every card, the seed only shifting the phase), which up to 32 curtains drew
+    // as one picket fence along the horizon. Now two octaves of 1D value noise along the card (150 m and 45 m cells, on the
+    // exact integer hash, the curtain's seed as the hash's second coordinate) on a slowly warped length, so the spacing
+    // drifts: same mean 0.8, same spread (std ~0.1) and range (0.6-1.0) as before. ShaftGain scales it (0 = flat).
+    float sm = u * 2200.0;   // m along the card (UpdateRainCurtains: 2,200 m wide)
+    float sid = floor(Seed * 1000.0 + 0.5);
+    sm += 35.0 * sin(sm * 0.0031 + Seed * 23.0);
+    float sa = sm / 150.0;
+    float sai = floor(sa);
+    float saf = sa - sai;
+    saf = saf * saf * (3.0 - 2.0 * saf);
+    float sna = lerp(BHASH(float2(sai, sid)), BHASH(float2(sai + 1.0, sid)), saf);
+    float sb = sm / 45.0 + 0.37;
+    float sbi = floor(sb);
+    float sbf = sb - sbi;
+    sbf = sbf * sbf * (3.0 - 2.0 * sbf);
+    float snb = lerp(BHASH(float2(sbi, sid + 1000.0)), BHASH(float2(sbi + 1.0, sid + 1000.0)), sbf);
+    float striae = clamp(0.8 + 0.58 * ShaftGain * (0.6 * sna + 0.4 * snb - 0.5), 0.6, 1.0);
     float fall = 0.85 + 0.15 * sin(alt * 0.02 + T * 3.0 + x);
     float top = 1.0 - smoothstep(Base * 0.7, Base, alt);
     float low = 1.0 + 0.3 * exp(-max(alt, 0.0) / 150.0);
@@ -731,10 +749,11 @@ def build_rain_curtain():
     inputs = {"UV": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
               "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100),
               "T": node(mat, unreal.MaterialExpressionTime, -900, 200),
-              "Base": scalar(mat, "RainBase", 750.0, -900, 300)}
+              "Base": scalar(mat, "RainBase", 750.0, -900, 300),
+              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 800)}   # -SailingRainShafts=<f>
     for k, (name, y) in enumerate((("Amount", 400), ("Foot", 500), ("Seed", 600))):
         inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
-    c = custom(mat, RAIN_CURTAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    c = custom(mat, BOAT_HASH_HLSL + RAIN_CURTAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
     for name, n in inputs.items():
         connect(n, "", c, name)
     color = vector(mat, "RainColor", (0.62, 0.64, 0.68, 1), -700, 0)
@@ -762,7 +781,22 @@ RAIN_WALL_CODE = """
 // m), with broad slow shafts in it; its ends fade over a fifth of its length each.
 float alt = WP.z / 100.0;   // m above the water
 float edge = smoothstep(0.0, 0.2, UV.x) * smoothstep(1.0, 0.8, UV.x);
-float shafts = 0.85 + 0.15 * sin(UV.x * 60.0 + 3.0) * sin(UV.x * 23.0 + 1.7);
+// docs/rain-curtain-shafts: the shafts are two octaves of 1D value noise along the wall (2.5 km and 900 m cells, exact
+// integer hash, one fixed seed: there is one wall, and 57 is one whose mean over the wall is main's 0.85), not a product of
+// two even sines; same mean, spread and range.
+float wm = UV.x * 40000.0;   // m along the wall (UpdateRainWall: 40 km wide)
+wm += 600.0 * sin(wm * 0.00019 + 1.3);
+float wa = wm / 2500.0;
+float wai = floor(wa);
+float waf = wa - wai;
+waf = waf * waf * (3.0 - 2.0 * waf);
+float wna = lerp(BHASH(float2(wai, 57.0)), BHASH(float2(wai + 1.0, 57.0)), waf);
+float wb = wm / 900.0 + 0.41;
+float wbi = floor(wb);
+float wbf = wb - wbi;
+wbf = wbf * wbf * (3.0 - 2.0 * wbf);
+float wnb = lerp(BHASH(float2(wbi, 1057.0)), BHASH(float2(wbi + 1.0, 1057.0)), wbf);
+float shafts = clamp(0.85 + 0.44 * ShaftGain * (0.6 * wna + 0.4 * wnb - 0.5), 0.7, 1.0);
 float top = 1.0 - smoothstep(Top * 0.75, Top, alt);
 float low = 1.0 + 0.25 * exp(-max(alt, 0.0) / 120.0);
 return saturate(Amount * 0.75 * shafts * top * low * edge);
@@ -782,10 +816,11 @@ def build_rain_wall():
     mat.set_editor_property("used_with_instanced_static_meshes", True)
     mat.set_editor_property("use_translucency_vertex_fog", False)   # "Apply Fogging" off
     inputs = {"UV": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
-              "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100)}
+              "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100),
+              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 900)}   # -SailingRainShafts=<f>
     for k, (name, y) in enumerate((("Amount", 200), ("Top", 300))):
         inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
-    op = custom(mat, RAIN_WALL_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    op = custom(mat, BOAT_HASH_HLSL + RAIN_WALL_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
     for name, n in inputs.items():
         connect(n, "", op, name)
     lum_in = {"E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -900, 500),
@@ -4304,6 +4339,42 @@ return float3(d.x * 100.0, d.y * 100.0, (h + ho + swRise - hin) * 100.0);
 # T_FoamLace's channel means (Tools/water/make_foam_texture.py prints them; each matches the sine pattern it replaced).
 FOAM_MEAN = "float3(0.2498, 0.1249, 0.2500)"
 
+# Water touches (docs/water-touches/): the animals' rings (FWaterLife::Rings through Sailing::FTouchRingTable). TouchRings is
+# one RGBA float texture: 64 x 64 cells of 4 m round the camera, each listing up to four rings (index + 1), then the ring table
+# two texels a ring (north and east from the corner, radius, crest width; strength). TouchP: the grid's corner (map m) and z = 1
+# when on (0: -SailingClassicWaterTouches, or no rings). Each ring is a short train of ripples (TouchRingProfileSlope: keep
+# them in step; SailingSim.Visual.TouchRings), added to the slopes like the rain's; faded where its crest is under two pixels.
+TOUCH_RINGS = """
+float tFoot = max(length(ddx(p.xy)), length(ddy(p.xy)));
+[branch] if (TouchP.z > 0.5)
+{
+    float2 tl = (p.xy - TouchP.xy) / 4.0;
+    [branch] if (all(tl >= 0.0) && all(tl < 64.0))
+    {
+        float2 tc = floor(tl);
+        float4 ids = TouchRings.SampleLevel(TouchRingsSampler, (float2(tc.y, tc.x) + 0.5) / float2(64.0, 70.0), 0);
+        for (int k = 0; k < 4; k++)
+        {
+            float id = k == 0 ? ids.x : (k == 1 ? ids.y : (k == 2 ? ids.z : ids.w));
+            if (id < 0.5) break;
+            float ti = round(id) - 1.0;
+            float tx = 2.0 * fmod(ti, 32.0), ty = 64.0 + floor(ti / 32.0);
+            float4 ra = TouchRings.SampleLevel(TouchRingsSampler, (float2(tx, ty) + 0.5) / float2(64.0, 70.0), 0);
+            float rs = TouchRings.SampleLevel(TouchRingsSampler, (float2(tx + 1.0, ty) + 0.5) / float2(64.0, 70.0), 0).x;
+            float2 toff = p.xy - TouchP.xy - ra.xy;
+            float tr = length(toff);
+            float tw = max(ra.w, 0.005);
+            float tx2 = (tr - ra.z) / tw;
+            if (abs(tx2) > 3.5) continue;
+            float tu = (tx2 + 0.8) / 1.4;
+            float tslope = exp(-tu * tu) * (-3.14159265 * sin(3.14159265 * tx2) - (2.0 * tu / 1.4) * cos(3.14159265 * tx2));
+            float2 tg = toff / max(tr, 1e-3) * (rs * 0.08 * tslope * saturate(tw / (2.0 * tFoot + 1e-4) - 0.5));
+            sx += tg.x; sy += tg.y;
+        }
+    }
+}
+"""
+
 # ---------------------------------------------------------------- foam memory (docs/foam-memory/; storm O2, O4)
 # The foam the breakers leave, remembered 20-40 s over 256-512 m round the camera (Sailing::FFoamMemory, AWaterSurface::
 # UpdateFoamMemory): FoamMemory R the share of each 1 m cell under old foam, G how freshly the water broke, B reserved for
@@ -4370,6 +4441,137 @@ float3 bub = min(max(1.6 * Albedo.rgb, 0.85 * exp(-0.9 * Ext.rgb)), 0.9);
 return lerp(Albedo.rgb, bub, 0.75 * saturate(Bubble));
 """
 
+
+# Rain hits (docs/rain-hits/, RainHits.h, Bean Dec 8 2026: "visible raindrop hits on the water surface, especially when the
+# weather is rainy but not stormy"). Three things by distance, counted from the rain rate (Marshall and Palmer's drop sizes:
+# SailingRainHits::HitsPerM2S), not from the rain's 0-1 amount:
+#   rings    each drop over about 2 mm leaves a ring of capillary waves that spreads for about a second: two or three sizes
+#            of cell (0.35, 0.6, 1 m), a ring in a new place each life, as many cells lit as the rate asks for. Slopes only.
+#            They fade with the local wind (full on a calm, half at 7 kn, a fifth at 14: chop hides them) and are added
+#            after the glassy calm's smoothing, so a mirror shows them best. Past their reach, or once a pixel is wider
+#            than a crest, their slopes become roughness (the matte grey of rained-on water).
+#   stipple  every drop over about 1 mm throws up a speck (its crown and jet) for about 70 ms and leaves a pock: 6 cm
+#            cells, one or two layers, each on its own turned grid. This is the fizz of steady rain, and it shows in a
+#            breeze too. Specks are 4 to 12 mm, most of them small, pale (a tenth to a half foam) and dimmed by the share
+#            of the pixel they fill; they stop where a pixel is as long as a cell (the Mac's stills of 2dc9f6e, Dec 9
+#            2026: 14 mm full-white discs read as hail, and fell into rows where the pixels were long).
+#   far      past where a pixel resolves a speck, their mean cover: a pale veil by the count, not by the rain's amount.
+# RainHits: x gain (0: the old rings, -SailingClassicRainHits), y ring hits per m2 per s, z stipple hits per m2 per s,
+# w 1 = debug (no wind or footprint fade: is it drawing). RainHitsP: x ring sizes, y ring reach (m), z stipple layers,
+# w stipple reach (m): the tier's (SailingRainHits::TierFor). Tools/rain/check_rain_hits.py mirrors this text line for line.
+# No ternary between bare literals here (step and lerp instead): DXC types `c ? 0.35 : 0.6` as double, and the Metal
+# converter then fails the ray-tracing hit shaders with "Unhandled FP64 usage" (the Mac's cook of c81326c, Dec 9 2026).
+RAIN_HITS_CODE = """
+float2 rhS = 0.0;
+float rhVar = 0.0;
+float rainFar = 0.10 * Rain;
+float2 rhDx = ddx(p.xy), rhDy = ddy(p.xy);
+float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhDy)) / 16.0);
+[branch] if (Rain > 0.01 && RainHits.x > 0.0)
+{
+    float rhKn = rough * 8.0 / 0.5144;
+    float rhQuiet = lerp(1.0 / (1.0 + (rhKn / 7.0) * (rhKn / 7.0)), 1.0, step(0.5, RainHits.w));
+    float rhOpen = 1.0 - saturate(wakeFoam * 2.0);
+    float rhSee = lerp(1.0 - smoothstep(0.012, 0.03, rhFoot), 1.0, step(0.5, RainHits.w));
+    float rhDrawn = rhSee * saturate((RainHitsP.y - dist) / (0.5 * RainHitsP.y));
+    float rhAmp = 0.34 * RainHits.x * rhQuiet * rhOpen;
+    [branch] if (rhDrawn > 0.01)
+    {
+        for (int rl = 0; rl < 3; rl++)
+        {
+            [branch] if (rl < RainHitsP.x - 0.5)
+            {
+                float rk = rl / max(RainHitsP.x - 1.0, 1.0);
+                float rc = 0.35 + 0.25 * step(0.25, rk) + 0.4 * step(0.75, rk);
+                float rlife = 0.8 + 0.3 * step(0.25, rk) + 0.3 * step(0.75, rk);
+                float rshare = lerp(0.6 - 0.2 * step(0.5, rk), 0.5 - 0.2 * step(0.25, rk) - 0.1 * step(0.75, rk), step(2.5, RainHitsP.x));
+                float2 rq = p.xy / rc + rl * float2(0.37, 0.61);
+                float2 rId = floor(rq);
+                float2 rIdW = fmod(rId, 289.0);
+                float rt = T / rlife + WHASH(rIdW + rl * float2(17.0, 59.0));
+                float rEpoch = fmod(floor(rt), 61.0);
+                float rAge = frac(rt);
+                float rHa = WHASH(rIdW + float2(rEpoch * 3.0 + 7.0, rEpoch + rl * 31.0));
+                float rHb = WHASH(rIdW + float2(rEpoch + 113.0, rEpoch * 5.0 + rl * 13.0));
+                float2 rCentre = rId + 0.5 + 0.4 * float2(rHb - 0.5, frac(rHb * 13.1) - 0.5);
+                float rHit = step(rHa, rshare * RainHits.y * rc * rc * rlife);
+                float2 rOff = (rq - rCentre) * rc;
+                float rr = length(rOff);
+                float rFront = rc * (0.05 + 0.37 * rAge);
+                float rLam = 0.035 + 0.035 * rAge;
+                float rEdge = saturate((0.5 - max(abs(rq.x - rId.x - 0.5), abs(rq.y - rId.y - 0.5))) * 10.0);
+                float rEnv = saturate(1.0 - abs(rr - rFront) / (1.5 * rLam)) * (1.0 - rAge) * (1.0 - rAge) * smoothstep(0.0, 0.08, rAge);
+                float rRing = sin((rr - rFront) * 6.2831853 / rLam) * rEnv * rEdge * rHit;
+                rhS += rOff / max(rr, 1e-3) * rRing * rhAmp * rhDrawn;
+                rainSplash = max(rainSplash, 0.6 * (1.0 - smoothstep(0.008, 0.02, rr)) * saturate(1.0 - rAge * rlife / 0.08) * rHit * rhDrawn);
+            }
+        }
+    }
+    // The rings no pixel resolves (far, or past the tier's reach): their mean square slope as roughness.
+    rhVar = 0.009 * RainHits.x * rhQuiet * rhQuiet * rhOpen * saturate(RainHits.y / 20.0) * (1.0 - 0.5 * rhDrawn);
+    float rsWide = max(length(rhDx), length(rhDy));
+    float rsSee = lerp(1.0 - smoothstep(0.04, 0.09, rsWide), 1.0, step(0.5, RainHits.w));
+    float rsDrawn = rsSee * saturate((RainHitsP.w - dist) / (0.25 * RainHitsP.w));
+    [branch] if (rsDrawn > 0.01)
+    {
+        for (int rj = 0; rj < 2; rj++)
+        {
+            [branch] if (rj < RainHitsP.z - 0.5)
+            {
+                float2 pTurn = float2(0.8 - 0.52 * rj, 0.6 + 0.36 * rj);
+                float2 pq = float2(p.x * pTurn.x - p.y * pTurn.y, p.x * pTurn.y + p.y * pTurn.x) / 0.06 + 5.3 + rj * float2(0.41, 0.73);
+                float2 pId = floor(pq);
+                float2 pIdW = fmod(pId, 289.0);
+                float pt = T / 0.07 + WHASH(pIdW + rj * float2(23.0, 71.0));
+                float sEpoch = fmod(floor(pt), 61.0);
+                float sAge = frac(pt);
+                float sHa = WHASH(pIdW + float2(sEpoch * 5.0 + 3.0, sEpoch + rj * 37.0));
+                float sHb = WHASH(pIdW + float2(sEpoch + 131.0, sEpoch * 7.0 + rj * 11.0));
+                float2 sCentre = pId + 0.5 + 0.6 * float2(sHb - 0.5, frac(sHb * 17.3) - 0.5);
+                float sHit = step(sHa, RainHits.z * 0.0036 * 0.07 / max(RainHitsP.z, 1.0));
+                float2 sOff = (pq - sCentre) * 0.06;
+                float pr = length(sOff);
+                float sSz = frac(sHb * 31.7);
+                float sRad = 0.005 + 0.007 * sSz * sSz * sSz;
+                float sVis = lerp(saturate(2.0 * sRad / max(rsWide, 1e-4)), 1.0, step(0.5, RainHits.w));
+                rainSplash = max(rainSplash, RainHits.x * 0.55 * lerp(0.45, 1.0, sSz) * sVis * (1.0 - smoothstep(0.4 * sRad, sRad, pr)) * (1.0 - sAge) * sHit * rsDrawn);
+                float sPock = smoothstep(0.0, sRad, pr) * (1.0 - smoothstep(sRad, 2.2 * sRad, pr)) * sHit;
+                rhS += sOff / max(pr, 1e-3) * sPock * 0.6 * RainHits.x * lerp(0.4, 1.0, rhQuiet) * rhOpen * rsDrawn;
+            }
+        }
+    }
+    // The small drops' pocks roughen the water whatever the wind (a downpour on a chop is matte, not glossy).
+    rhVar += 0.006 * RainHits.x * rhOpen * saturate(RainHits.z / 2000.0);
+    // Fizz, past the near specks: the big drops' splashes stand up off the water, so from a low eye they stay about as
+    // tall as wide however flat the view. Drawn as dots in the eye's own frame (bearing and drop below the horizon,
+    // 0.006 rad cells: about six pixels), from a camera position held in 2 m blocks so a moving boat does not drag them
+    // over the water; each lasts 90 ms, so the regrid at a block's edge is one more flicker. As many cells lit as big
+    // drops land in the cell's patch of water, to a share that grows with the rate (5% in light rain, 30% in a
+    // downpour). The Mac's stills of 6633385 (Dec 9 2026): with only the near specks, windy water in 18 and 50 mm/h
+    // looked dry past 10 m and nothing read as a hit from the helm.
+    float rfDrawn = saturate((dist - 4.0) / 4.0) * saturate((RainHitsP.w - dist) / (0.25 * RainHitsP.w));
+    [branch] if (rfDrawn > 0.01)
+    {
+        float2 rfRel = p.xy - (floor(cam.xy / 2.0) * 2.0 + 1.0);
+        float rfD = max(length(rfRel), 1.0);
+        float rfH = max(abs(cam.z - p.z), 0.3);
+        float2 fq = float2(atan2(rfRel.y, rfRel.x), rfH / rfD) / 0.006;
+        float2 fId = floor(fq);
+        float2 fIdW = fmod(fId + 2048.0, 289.0);
+        float ft = T / 0.09 + WHASH(fIdW);
+        float fEpoch = fmod(floor(ft), 61.0);
+        float fAge = frac(ft);
+        float fHa = WHASH(fIdW + float2(fEpoch * 5.0 + 3.0, fEpoch + 41.0));
+        float fHb = WHASH(fIdW + float2(fEpoch + 151.0, fEpoch * 7.0 + 19.0));
+        float2 fC = fId + 0.5 + 0.5 * float2(fHb - 0.5, frac(fHb * 17.3) - 0.5);
+        float fHit = step(fHa, min(RainHits.y * 0.09 * 3.6e-5 * rfD * rfD * rfD / rfH, 0.3 * sqrt(saturate(RainHits.y / 300.0))));
+        float fSz = frac(fHb * 31.7);
+        rainSplash = max(rainSplash, RainHits.x * lerp(0.2, 0.5, fSz) * (1.0 - smoothstep(0.12, 0.3 + 0.15 * fSz, length(fq - fC))) * (1.0 - fAge) * fHit * rfDrawn);
+    }
+    // Far off the specks are a pale veil by their count (40 in a million of the surface per hit a second, 12% at most).
+    rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);
+}
+"""
 
 V4_SHADE = HASH12_HLSL + """
 FoamTone = 1.0;
@@ -4574,7 +4776,7 @@ float om = 0.0;
 // downpour the near water fizzes white (V4 drew rings only: the sea in a 50 mm/h core read as wet glass). Drawn as foam
 // (rainSplash, faded by the pixel's footprint below).
 float rainSplash = 0.0;
-[branch] if (Rain > 0.01 && dist < 80.0)
+[branch] if (Rain > 0.01 && RainHits.x <= 0.0 && dist < 80.0)
 {
     for (int layer = 0; layer < 2; layer++)
     {
@@ -4601,7 +4803,8 @@ float rainSplash = 0.0;
         rainSplash = max(rainSplash, (1.0 - smoothstep(0.05, 0.12, length(qs - sc))) * saturate(1.0 - sl / 0.12) * step(sr, Rain * Rain));
     }
 }
-// Whitecaps: where the crests fold (the Jacobian of the choppy waves drops under 0.6), as many as the Monahan
+// docs/rain-hits/: the hits by the rain's rate (rings, stipple, the far veil); RainHits.x 0 keeps the block above.
+""" + RAIN_HITS_CODE + """""" + TOUCH_RINGS + """// Whitecaps: where the crests fold (the Jacobian of the choppy waves drops under 0.6), as many as the Monahan
 // law gives for the wind (SailingSim.Visual.Whitecaps); the foam they leave lingers on the back of the wave in
 // streaks along the wind, and breaks up as it fades.
 // Shoaling waves steepen; in the last half metre they die on the beach.
@@ -5033,12 +5236,12 @@ float hfReach = length(HullClipRect.zw) + 3.0 + 1.5 * HullClipV.z;   // the chur
 FoamTone = lerp(FoamTone, 1.0, saturate(hullFoam * 2.0) * (1.0 - saturate(caps * 4.0)));
 // Storm look 3: the rain's splashes (above), while a pixel still resolves them (a speck is about 2 cm: gone into the
 // rain's general greying, 0.10 Rain, by a 5 cm footprint).
-float splashSeen = 0.8 * rainSplash * (1.0 - smoothstep(0.02, 0.05, footMip));
+float splashSeen = RainHits.x > 0.0 ? 0.8 * rainSplash * (1.0 - saturate(caps * 4.0)) : 0.8 * rainSplash * (1.0 - smoothstep(0.02, 0.05, footMip));
 FoamTone = lerp(FoamTone, 1.0, saturate(splashSeen * 2.0) * (1.0 - saturate(caps * 4.0)));
 """ + shore_wash.WATER_TONE + """// docs/far-wake/: the lanes' white, bubbly near (the boats' wash noise) and its mean cover far off, where the noise would shimmer.
 float laneFoam = laneWhite * lerp(saturate(bubbles * 2.2), 0.55, smoothstep(40.0, 120.0, dist));
 FoamTone = lerp(FoamTone, 0.9, saturate(laneFoam * 2.0) * (1.0 - saturate(caps * 4.0)));
-Foam = saturate(max(capsDrawn + wakeBreak + hullFoam + laneFoam, 0.85 * lap) + 0.10 * Rain + splashSeen);
+Foam = saturate(max(capsDrawn + wakeBreak + hullFoam + laneFoam, 0.85 * lap) + rainFar + splashSeen);
 Dark = saturate((gustRatio - 0.95) * 2.5);
 Dark = max(Dark, HULL_NEAR_DARK * hullNear);
 // Glassy calm: W2: where the local wind falls under about 3 m/s the capillaries die, and under 1.5 m/s the water is a
@@ -5110,6 +5313,10 @@ float across = dot(p.xy, sn), along = dot(p.xy, sw);
 float smoothing = max(max(glass, 0.45 * saturate(wakeSlick) * sqrt(saturate(wakeSlick))), max(0.65 * slick, 0.3 * wrow)); // windrows 0.5 -> 0.3: a faint line, not a mirror (docs/lake-streaks/)
 sx *= 1.0 - 0.85 * smoothing; sy *= 1.0 - 0.85 * smoothing;
 slopeVar *= 1.0 - 0.92 * smoothing;
+// docs/rain-hits/: the rain's rings and pocks go on after the smoothing (a glassy calm shows them best), and the rings no
+// pixel resolves roughen it.
+sx += rhS.x; sy += rhS.y;
+slopeVar += rhVar;
 [branch] if (patFade < 1.0 && 0.05 * wrow > FOAM_SEEN && !patDone) FOAM_PAT(); // docs/storm-water/foam-cost/: a windrow is foam too
 Foam = saturate(Foam + 0.05 * wrow * lace); // a faint, lacy line of bubbles and scum; mostly they read as smoother water
 // Storm water step 6 (docs/storm-water/gale-streaks/): in a gale the wind blows the breakers' foam into streaks along it,
@@ -5402,8 +5609,8 @@ def build_water_v4():
                    .replace("STORM_CAP_VARY", os.environ.get("STORM_CAP_VARY", "0.8")).replace("STORM_CAP_RAG", os.environ.get("STORM_CAP_RAG", "0.06"))
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
-                   .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
-                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect",
+                   .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "RainHits", "RainHitsP", "FoamThreshold",
+                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect", "TouchRings", "TouchP",
                                                   "FoamMemory", "FoamMemoryRect", "FoamMemoryP"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, y,
                    extra_outputs=[(o, F1) for o in SHADE_EXTRA])
@@ -5445,6 +5652,9 @@ def build_water_v4():
     connect(scalar(mat, "FoamLife", 1.0, -2000, 1200), "", shade, "FoamLife")   # docs/storm-look/: 0 = -SailingClassicFoam
     connect(scalar(mat, "DebugFoam", 0.0, -2000, 1100), "", shade, "DebugFoam")
     connect(vector(mat, "StormWater", (0, 0.5, 0, 0), -2000, 1250), "RGBA", shade, "StormWater")   # docs/blow-sea/: (strength, Hs m)
+    # docs/water-touches/: the animals' rings (AWaterSurface::UpdateWaterTouches): the packed table and its corner, z = 1 on.
+    connect(tex("TouchRings", 4100), "", shade, "TouchRings")
+    connect(vector(mat, "TouchP", (0, 0, 0, 0), -2200, 1300), "RGBA", shade, "TouchP")
     for c in wpos:
         connect(chop, "", c, "Chop")
         for i, w in enumerate(waves[:NUM_LONG]):
@@ -5490,6 +5700,9 @@ def build_water_v4():
     connect(gust_rect, "RGBA", shade, "GustRect")
     connect(wind, "RGBA", shade, "WindP")
     connect(rain, "", shade, "Rain")
+    # docs/rain-hits/: the hits' counts and the tier's plan (AWaterSurface, SailingRainHits). The defaults are the old rings.
+    connect(vector(mat, "RainHits", (0, 0, 0, 0), -1800, 1050), "RGBA", shade, "RainHits")
+    connect(vector(mat, "RainHitsP", (2, 12, 1, 30), -1800, 1100), "RGBA", shade, "RainHitsP")
     connect(thr, "", shade, "FoamThreshold")
 
     # Surface: foam on top (opaque, white, rough); the water body itself is light the water absorbs and scatters.

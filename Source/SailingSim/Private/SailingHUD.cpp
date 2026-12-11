@@ -11,6 +11,7 @@
 #include "UI/SailSplash.h"
 #include "UI/SailHud.h"
 #include "UI/SailPhotoPanel.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Kismet/GameplayStatics.h"
@@ -1606,21 +1607,23 @@ void SailingCollectTips(const ASailboatPawn& Boat, const UWorld* World, TArray<T
 	SailingCollectBoatTips(Model.GetTelemetry(), Model.GetState().WindwardSide, Boat.GetControls(), Boat.GetEasyAssists(),
 		Boat.IsEasyRecovering(), Boat.IsTiedUp(), Tips, Boat.GetSecondsSinceStart() < SailingNoGoTipHoldSeconds);
 	if (const ASailingGameMode* GM = World ? World->GetAuthGameMode<ASailingGameMode>() : nullptr)
+		SailingCollectWeatherTips(GM->GetWeatherState(), Tips);
+}
+
+void SailingCollectWeatherTips(const FWeatherState& W, TArray<TPair<FString, int32>>& Tips)
+{
+	if (W.bSquall)
 	{
-		const FWeatherState& W = GM->GetWeatherState();
-		if (W.bSquall)
-		{
-			// A squall line in a gale (the mistral's): no thunderstorm, no lightning.
-			if (W.Storm == EStormPhase::Building)
-				Tips.Add({ TEXT("Squall coming: watch upwind and be ready to depower."), 3 });
-			else if (W.Storm == EStormPhase::GustFront)
-				Tips.Add({ TEXT("Squall: ease the sheets, traveller down, bow off the wind."), 3 });
-		}
-		else if (W.Storm == EStormPhase::Building)
-			Tips.Add({ TEXT("Thunderstorm building: reef or head in now."), 3 });
-		else if (W.Storm == EStormPhase::GustFront || W.Storm == EStormPhase::Rain)
-			Tips.Add({ TEXT("Storm: ease the sheets, hike, keep the bow off the wind."), 3 });
+		// A squall line in a gale (the mistral's): no thunderstorm, no lightning.
+		if (W.Storm == EStormPhase::Building)
+			Tips.Add({ TEXT("Squall coming: watch upwind and be ready to depower."), 3 });
+		else if (W.Storm == EStormPhase::GustFront)
+			Tips.Add({ TEXT("Squall: ease the sheets, traveller down, bow off the wind."), 3 });
 	}
+	else if (W.Storm == EStormPhase::Building)
+		Tips.Add({ TEXT("Thunderstorm building: reef or head in now."), 3 });
+	else if (W.Storm == EStormPhase::GustFront || W.Storm == EStormPhase::Rain)
+		Tips.Add({ TEXT("Storm: ease the sheets, hike, keep the bow off the wind."), 3 });
 }
 
 void SailingCollectBoatTips(const FBoatTelemetry& T, double WindwardSide, const FBoatControls& C, const FEasyAssists& Easy,

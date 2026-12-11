@@ -80,6 +80,7 @@ void FSailCloth::Init(const FSailGeometry& InGeo, ESailKind InKind)
 	UVNormal.SetNum(N);
 	UVLeech.SetNum(N);
 	RowLoad.Init(1.f, Rows);
+	RowFootHold.Init(0.f, Rows);
 	for (int32 R = 0; R < Rows; ++R)
 	{
 		const double V = double(R) / (Rows - 1);
@@ -363,6 +364,13 @@ void FSailCloth::ComputeCorneredTarget(const FSailStripState* Strips, int32 Side
 	}
 }
 
+double FSailCloth::FootHoldAt(double Z) const
+{
+	if (!bFootOnBoom || Kind != ESailKind::Main) return 0.0;
+	const double T = FMath::Clamp((Z - ZFoot) / FootShelfM(), 0.0, 1.0);
+	return 1.0 - T * T * (3.0 - 2.0 * T);
+}
+
 void FSailCloth::ComputeTarget(const FSailStripState* Strips, int32 Side, TArray<FVector>& Out) const
 {
 	Out.SetNum(Rows * Cols);
@@ -375,6 +383,15 @@ void FSailCloth::ComputeTarget(const FSailStripState* Strips, int32 Side, TArray
 	{
 		FRowShape Row;
 		RowAt(Strips, Side, R, Row);
+		// docs/main-foot/: a foot in the boom's groove lies straight along the boom (the strips' foot angle: the bottom
+		// strip's less its twist), and the draft and twist come back over the shelf above it.
+		const double Hold = FootHoldAt(Row.Z);
+		if (Hold > 0.0)
+		{
+			const double BoomAngle = Strips[0].AngleFromCenterline * Side - Strips[0].TwistFromFoot;
+			Row.Angle = FMath::Lerp(Row.Angle, BoomAngle, Hold);
+			Row.Camber *= 1.0 - Hold;
+		}
 		const Vec3 Chord = SailChordDir(Row.Angle, Side);
 		const Vec3 Leeward = Vec3(Chord.Y, -Chord.X, 0.0) * Side;
 		for (int32 C = 0; C < Cols; ++C)
@@ -409,6 +426,7 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 		FRowShape Row;
 		RowAt(Strips, Side, R, Row);
 		RowLoad[R] = FMath::Lerp(RowLoad[R], float(Row.Load), Ease);
+		RowFootHold[R] = float(FootHoldAt(Row.Z));
 		LoadSum += RowLoad[R];
 	}
 	MeanLoad = LoadSum / Rows;
@@ -431,7 +449,7 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 		NormalsOf(Target, N);
 		for (int32 R = 1; R < Rows - 1; ++R)
 		{
-			const float Amp = 1.5f * FlutterWind * RowLoad[R];   // cm at the leech
+			const float Amp = 1.5f * FlutterWind * RowLoad[R] * (1.f - RowFootHold[R]);   // cm at the leech (not where the boom holds it)
 			for (int32 C = Cols - 3; C < Cols; ++C)
 			{
 				const float U = float(C) / (Cols - 1);
@@ -492,7 +510,9 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 			// head (the headboard and the panels a few centimetres wide below it) hold theirs: docs/sails-1/, their panels
 			// were near degenerate and flipped their normals as they flogged.
 			const float HeadHold = FMath::Clamp(float(R - (Rows - 4)) / 3.f, 0.f, 1.f);
-			const float Stiff = FMath::Max(FMath::Lerp(0.04f, 0.45f, Load * Load), 0.45f * HeadHold);
+			// (docs/main-foot/: and the rows a boom-held foot holds, as the head's.)
+			const float FootHold = RowFootHold[R];
+			const float Stiff = FMath::Max(FMath::Lerp(0.04f, 0.45f, Load * Load), 0.45f * FMath::Max(HeadHold, FootHold));
 			// A narrow row flogs less than a wide one (its cloth is short and held at both ends).
 			const float Width = float(FMath::Clamp(RowChord[R] / FMath::Max(RowChord[0], 0.1), 0.15, 1.0));
 			for (int32 C = 0; C < Cols; ++C)
@@ -513,7 +533,7 @@ void FSailCloth::Step(const FSailStripState* Strips, int32 Side, const FSailClot
 				FVector Next = Pos[I] + Velocity + (Target[I] - Pos[I]) * (bWet ? 0.1f * Stiff : Stiff);
 				// Flogging: a wave running aft along a slack panel at 3-5 Hz, stronger in more wind. (docs/gale-spray/: at sea past
 				// 24 kn of apparent wind, harder at the same beat by SailingGaleSpray::FlogFor, on a phase carried between substeps.)
-				const float Slack = bWet ? 0.f : (1.f - Load) * Width * (1.f - HeadHold);
+				const float Slack = bWet ? 0.f : (1.f - Load) * Width * (1.f - HeadHold) * (1.f - FootHold);
 				const float Wind = Flog.Amp;
 				const float Beat = Drive.bGaleFlog ? FlogBeat : 2.f * PI * 4.f * T;
 				Next += Normals[I] * (Slack * Wind * 1.4f * FMath::Sin(Beat - U * 9.f + R * 0.25f) * FMath::Sqrt(U + 0.05f));
@@ -834,7 +854,8 @@ void FSailCloth::KeepClear(TArray<FVector>& P, bool bTarget)
 	if (!bMain) return;
 	constexpr double kDentFlatCm = 15.0;
 	constexpr double kDentFallCm = 45.0;
-	for (int32 R = 0; R < Rows - 1; ++R)
+	// (docs/main-foot/: a foot in the boom's groove stays straight on the boom: no dent in it.)
+	for (int32 R = bFootOnBoom ? 1 : 0; R < Rows - 1; ++R)
 	{
 		const FVector L = P[Index(R, 0)];
 		double Z = 0.0;

@@ -37,6 +37,7 @@ public:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void StartPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	const Sailing::FWindField& GetWind() const { return Wind; }
 	/** docs/waterspouts/: the spouts alive now (Waterspout day, or -SailingWaterspout= for stills); the funnel and spray read them. */
@@ -301,6 +302,7 @@ private:
 		bool bSessionConditions = false; FSailConditions SessionConditions;   // the session's own conditions, if there is a session
 		bool bOceanGale = false;
 		bool bWaterspouts = false;
+		double SkyRainRate = -1.0;
 	};
 	FWeatherInputs PreviewRestore;
 	FSailConditions LastPreviewed;
@@ -314,6 +316,8 @@ private:
 	// docs/ocean-gale/: the conditions applied are the Ocean gale card's (ESailSky::Gale): the mistral, its sea from the
 	// chosen wind, held (ApplyWeatherSettings), and named "Gale" (GetWeatherDisplayName).
 	bool bOceanGale = false;
+	// docs/rain-hits/: the rain rate (mm/h) the conditions' sky holds the Rain preset at (Light rain, Steady rain); -1: its own.
+	double SkyRainRate = -1.0;
 	// docs/waterspouts/: the conditions applied are the Waterspout day card's (ESailSky::Waterspouts): spouts form offshore.
 	bool bWaterspouts = false;
 	// Nov 11 2026 review: GustOverride is a day's label ("10 gusting 13", the session's), read the way a sailor reads it
@@ -377,6 +381,19 @@ private:
 	// Film mode: under a fixed step the recording is counted in frames (FFilmFrameClock), from the bench's first tick.
 	bool bFrameClock = false;
 	FFilmFrameClock FilmFrames;
+	bool bRecordLog = false;      // -SailingRecordLog: one state line per recorded frame (#925's frame offset)
+	FDelegateHandle RecordStampHandle;   // -SailingRecordLog: the frame stamp drawn into the picture
+	void DrawRecordStamp(class UCanvas* Canvas, class APlayerController* PC);
+	int32 RecordStallMs = 0;      // -SailingRecordStallMs=<ms>: the game thread sleeps this long after each recorded frame
+	// -SailingRecordVideo (FilmVideoRecorder.h): the frame clock's frames go to ffmpeg instead of PNGs. Null: PNGs.
+	TSharedPtr<class FFilmVideoRecorder> VideoRecorder;
+	// The recorder starts once the game window exists (in a package it doesn't yet at BeginPlay), at the latest on the
+	// first recorded frame; till then the switch's settings wait here.
+	bool bVideoPending = false;
+	FFilmVideoSettings PendingVideo;
+	bool bVideoFinishing = false;
+	double RecordWallStart = -1.0;   // FPlatformTime::Seconds at the first recorded frame (both paths, for the log)
+	double RecordWallEnd = -1.0;     // ... at the last one (PNG) or when ffmpeg closed the file (video)
 	int64 BenchFrameBase = -1;     // GFrameCounter at the bench's first tick
 	float ShotRequestedAt = 0.f;   // Elapsed when the end screenshot was asked for
 	float Elapsed = 0.f;

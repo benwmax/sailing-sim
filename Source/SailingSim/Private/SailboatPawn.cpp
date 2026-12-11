@@ -31,6 +31,7 @@
 #include "WaterSurface.h"
 #include "SailingAudio.h"
 #include "SailingEnvironment.h"
+#include "RainBlur.h"
 #include "TrafficManager.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
@@ -663,6 +664,7 @@ void ASailboatPawn::RebuildBoatVisuals()
 
 	// Sails as cloth (Visual V3); the telltales are ribbons drawn from it (the old cube telltales stay hidden).
 	MainCloth.Init(C.Main, ESailKind::Main);
+	MainCloth.SetFootOnBoom(Sailing::MainFootOnBoom(C.Type));   // docs/main-foot/ (kept across a reef's Init)
 	JibCloth.Init(C.Jib, ESailKind::Jib);
 	SpinCloth.Init(C.Spinnaker, ESailKind::Spinnaker);
 	SpinRig = FSpinnakerRig();   // feedback #25: a new boat's rig starts from her own side and wind
@@ -1246,6 +1248,15 @@ void ASailboatPawn::ResetBoat()
 	// so the camera stays put (docs/budget/mac-soak-parked-2026-10-17.md).
 	const bool bMooring = !bTrafficBoat && !bShowroomPose && FParse::Param(SailingArgs::Dev(), TEXT("SailingMooring"));
 	if (bMooring) StartYaw = GetWind().GetParams().FromDegrees;
+	// docs/frigate-gripe/: the demo's square-rigger starts no closer to the wind than a close reach, on the launch's tack. From
+	// a launch heading near the wind's eye she was in irons from the first second, and a ship can't claw out of that (the
+	// Mac's Gulf runs without -SailingTWA: astern from 20 s, restarted twice).
+	if (!bMooring && !bTwaArg && !bTrafficBoat && !bGhost && !bShowroomPose && ResetSpeedKnots > 0.0 && Boat.GetConfig().HasSquareRig()
+		&& (bDemo || FParse::Param(SailingArgs::Dev(), TEXT("SailingDemo"))))
+	{
+		const Vec3 W = GetWind().VelocityAt(Vec3(StartLocation.X / CmPerMeter, StartLocation.Y / CmPerMeter, 10.0), Boat.GetState().Time);
+		StartYaw = float(Sailing::DemoShipStartYawDeg(std::atan2(-W.Y, -W.X) * kRadToDeg, StartYaw));
+	}
 	if (bShowroomPose && !bTrafficBoat)
 	{
 		// The showroom (a boat swapped in, or moved off the slip): on its spot and heading.
@@ -1284,6 +1295,20 @@ void ASailboatPawn::ResetBoat()
 		SquareReefFromArg(Boat.GetConfig(), ReefArg, Controls);
 	}
 	TrimAssist.Reset();
+	// docs/frigate-gripe/ (sailing-feedback #39): a square-rigger starts under way with her yards braced for the course she
+	// starts on (square, a close reach had every sail aback from the first second).
+	if (Boat.GetConfig().HasSquareRig() && !bMooring && ResetSpeedKnots > 0.0)
+	{
+		const Vec3 W = GetWind().VelocityAt(Vec3(StartLocation.X / CmPerMeter, StartLocation.Y / CmPerMeter, 10.0), Time);
+		const double BraceTwa = WrapAngle(std::atan2(-W.Y, -W.X) - FMath::DegreesToRadians(StartYaw)) * kRadToDeg;
+		Sailing::BraceYardsForCourse(Boat.GetConfig(), BraceTwa, Controls, Boat.GetMutableState());
+	}
+	// The default controls are all plain sail: her place on the officers' ladder starts there again, the demo chooses its
+	// plan for the wind again, and its crew's gripe ease starts afresh (docs/frigate-gripe/).
+	ShipSailPlan = 0;
+	bDemoSailPlanSet = false;
+	DemoGripe.Forget();
+	DemoGripeTime = -1.0;
 	// Prologue step 2: the crew start again from the reset boat (the scene's checkpoint moves the player as it re-enters).
 	if (Stations.IsActive()) Stations.Reset(Boat, Controls, Stations.GetStation());
 	KeyboardTiller = 0.f;
@@ -1495,6 +1520,21 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 			DemoBaseTwa = Beat.BeatDeg * DemoFirstSign * (Leg % 2 == 0 ? 1.0 : -1.0);
 		}
 		DemoPilot.TargetTWADeg = DemoBaseTwa;
+		// docs/frigate-gripe/: a square-rigger's demo carries the sail her officers would for the mean wind and her course (all
+		// plain sail had her griping up into the wind and aback in a fresh, gusty breeze).
+		if (Boat.GetConfig().HasSquareRig())
+		{
+			const int32 Plan = Sailing::DemoShipSailPlan(GetWind().GetParams().SpeedKnots, DemoBaseTwa, bDemoSailPlanSet ? ShipSailPlan : -1);
+			bDemoSailPlanSet = true;
+			if (Plan != ShipSailPlan)
+			{
+				DemoGripe.Reset(Boat.GetConfig(), Controls);
+				Sailing::ApplyShipSailPlan(Boat.GetConfig(), Plan, Controls, FMath::Abs(DemoBaseTwa) > 155.0);
+				ShipSailPlan = Plan;
+				UE_LOG(LogSailing, Log, TEXT("Demo: %.0f kn of wind, the ship carries %s"), GetWind().GetParams().SpeedKnots,
+					UTF8_TO_TCHAR(Sailing::ShipSailPlan(Plan).Name));
+			}
+		}
 		// docs/demo-shoal-guard/ (sailing-feedback #31): left alone the demo beats until it meets the shore upwind and sits
 		// there aground; its lookout reads the chart ahead and bears away while the water upwind is shallow.
 		const ASailingGameMode* GuardGM = bDemoGuard ? GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr;
@@ -1539,6 +1579,24 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		static SailingArgs::FCachedFlag NoRunGuardArg(TEXT("SailingNoRunGuard"));
 		DemoPilot.Wind = NoRunGuardArg.Get() ? nullptr : &GetWind();
 		{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnDemoHelm); Controls.Tiller = DemoPilot.Update(Boat); }
+		// docs/frigate-gripe/ (sailing-feedback #39): a square-rigger gripes in the gusts under a press of sail (the PC's frigate
+		// at -SailingHoldTWA=70 went astern, -0.2 kn in 22 kn and -1.1 in 30); with the helm hard up and still coming into the
+		// wind, the crew brail the spanker and clew up the mizzen until she steers again.
+		if (Boat.GetConfig().HasSquareRig() && !bHeldByUI)
+		{
+			// On the boat's clock: a held world (photo mode) does not count toward a gripe.
+			const double GripeNow = Boat.GetState().Time;
+			const double GripeDt = DemoGripeTime >= 0.0 ? FMath::Clamp(GripeNow - DemoGripeTime, 0.0, 0.5) : 0.0;
+			DemoGripeTime = GripeNow;
+			if (GripeDt > 0.0) DemoGripe.Update(Boat, DemoPilot.TargetTWADeg, DemoPilot.MaxTiller, GripeDt, Controls);
+			if (DemoGripe.Eases() != DemoGripeLogged)
+			{
+				DemoGripeLogged = DemoGripe.Eases();
+				const Vec3 O = Boat.OriginPosition();
+				UE_LOG(LogSailing, Log, TEXT("Demo: griping at %.0f N %.0f E (t %.0f s, TWA %.0f, %.1f kn): spanker brailed, mizzen clewed up (%d)"), O.X, O.Y,
+					Boat.GetState().Time, Boat.GetTelemetry().TrueWindAngle * kRadToDeg, Boat.GetTelemetry().ForwardSpeed / kKnot, DemoGripeLogged);
+			}
+		}
 		if (CrudeTackAt >= 0.0 && T >= CrudeTackAt)
 		{
 			// A beginner's tack: the tiller hard over toward the boom (bow toward the wind), then let go.
@@ -3784,6 +3842,7 @@ void ASailboatPawn::UpdateLearning()
 	F.MainSheet = Controls.MainSheet;
 	F.JibSheet = Controls.JibSheet;
 	F.bInIrons = T.bInIrons;
+	F.bCapsized = FLearningEvents::IsKnockedDown(T.bCapsized, FMath::RadiansToDegrees(T.Heel));
 	F.bAground = T.bAground;
 	F.bCollision = T.bCollision;
 	F.bVesselContact = T.bVesselContact;
@@ -4543,7 +4602,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	if (!bRigDue)
 	{
 		// (paced: the sails, telltales and fittings hold their last shape this frame)
-		if (ModelHull) UpdateBoatWetness(FrameDt);
+		if (ModelHull || bShipOutsideModel) UpdateBoatWetness(FrameDt);
 		return;
 	}
 	DeltaSeconds = RigDt;   // the sails' cloth and the spinnaker's gybe timing take the time since they were last built
@@ -4552,7 +4611,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 		SpinSail->SetVisibility(false);
 		SpinRig = FSpinnakerRig();
 		UpdateKitFittings(); // the hanks and the head shackle go with the jib
-		if (ModelHull) UpdateBoatWetness(FrameDt);
+		if (ModelHull || bShipOutsideModel) UpdateBoatWetness(FrameDt);
 		return;
 	}
 	SAILING_PERF_SCOPE_BEGIN(Sails);
@@ -4612,7 +4671,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	UpdateKitFittings();
 	SAILING_PERF_SCOPE_END(Sails);
 	{ SAILING_PERF_SCOPE(Telltales); UpdateTelltaleRibbons(); }
-	if (ModelHull)
+	if (ModelHull || bShipOutsideModel)   // (a ship's outside model: her bow curl only, docs/frigate-teeth/)
 	{
 		UpdateBoatWetness(FrameDt);
 	}
@@ -5610,6 +5669,8 @@ void ASailboatPawn::SetupCapture()
 	FPostProcessSettings& PP = CaptureCamera->PostProcessSettings;
 	CaptureCamera->PostProcessBlendWeight = 1.f;
 	CaptureBlur = CaptureMotionBlurAmount(SailingArgs::Dev());
+	bCaptureBlurExplicit = CaptureMotionBlurExplicit(SailingArgs::Dev());
+	CaptureBlurApplied = CaptureBlur;   // UpdateCapture takes it down in rain each frame (RainBlur.h)
 	PP.bOverride_MotionBlurAmount = true;
 	PP.MotionBlurAmount = CaptureBlur;
 	if (CaptureBlur > 0.f)
@@ -5652,6 +5713,17 @@ void ASailboatPawn::SetupCapture()
 void ASailboatPawn::UpdateCapture(float DeltaSeconds)
 {
 	CaptureElapsed += DeltaSeconds;
+	if (CaptureCamera && CaptureBlur > 0.f)
+	{
+		// No motion blur while rain falls on this camera either (RainBlur.h, docs/rain-blur/): film mode's 180 degree shutter
+		// smeared the rain streaks over the water into bars in the film masters. The capture camera's settings win over the
+		// environment's, so the rain term is applied here too; an explicit -SailingMotionBlur=<a> still wins.
+		static SailingArgs::FCachedFlag ClassicRainBlur(TEXT("SailingClassicRainBlur"));
+		float Term = 1.f;
+		if (TActorIterator<ASailingEnvironment> It(GetWorld()); It) Term = It->GetRainBlurTerm();
+		CaptureBlurApplied = SailingRainBlur::CaptureAmount(CaptureBlur, bCaptureBlurExplicit, Term, ClassicRainBlur.Get());
+		CaptureCamera->PostProcessSettings.MotionBlurAmount = CaptureBlurApplied;
+	}
 	const FCapturePresetInfo& Info = CapturePresetInfo(CapturePreset);
 	const FBoatTelemetry& T = Boat.GetTelemetry();
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -5848,14 +5920,14 @@ void ASailboatPawn::WriteCaptureSettings() const
 		TEXT("  \"sun_elevation_deg\": %.1f,\n  \"sun_azimuth_deg\": %.1f,\n  \"sun_through_cloud\": %.2f,\n  \"meter_ev100\": %.2f,\n")
 		TEXT("  \"true_wind_kn\": %.1f,\n  \"true_wind_from_deg\": %.0f,\n  \"gust_intensity\": %.2f,\n")
 		TEXT("  \"boat\": \"%hs\",\n  \"reef\": %d,\n  \"spinnaker\": %s,\n  \"crew_kg\": %.0f,\n  \"seconds_into_capture\": %.1f,\n")
-		TEXT("  \"motion_blur\": %.2f,\n  \"film_quality\": %s\n}\n"),
+		TEXT("  \"motion_blur\": %.2f,\n  \"motion_blur_applied\": %.2f,\n  \"film_quality\": %s\n}\n"),
 		Info.Name, CaptureCamera->FieldOfView, Info.bBarrel ? TEXT("true") : TEXT("false"),
 		FMath::IsNaN(CaptureEV) ? TEXT("auto, frozen at 2.5 s") : *FString::Printf(TEXT("EV100 %.1f"), CaptureEV),
 		L.X / CmPerMeter, L.Y / CmPerMeter, L.Z / CmPerMeter, R.Pitch, R.Yaw, R.Roll, FMath::IsNaN(CaptureBearing) ? 0.f : CaptureBearing,
 		*Area, Latitude, Longitude, *Date, Hour, SunElevation, SunAzimuth, SunThroughCloud, MeterEV, // SunPosition works in degrees
 		T.TrueWindSpeed / kKnot, FMath::Fmod(FMath::RadiansToDegrees(T.Heading + T.TrueWindAngle) + 720.0, 360.0), Gust,
 		Boat.GetConfig().Name, Controls.Reef, Controls.bSpinnaker ? TEXT("true") : TEXT("false"), Boat.GetConfig().CrewMass, CaptureElapsed,
-		CaptureBlur, IsFilmMode() ? TEXT("true") : TEXT("false"));
+		CaptureBlur, CaptureBlurApplied, IsFilmMode() ? TEXT("true") : TEXT("false"));
 	FFileHelper::SaveStringToFile(Json, *(FPaths::ProjectSavedDir() / TEXT("Bench") / (CaptureName + TEXT(".camera.json"))));
 }
 

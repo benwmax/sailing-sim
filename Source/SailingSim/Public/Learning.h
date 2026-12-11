@@ -100,6 +100,8 @@ struct FLearningFrame
 	bool bDinghy = false;   // no jib (FDrillRunner::IsDinghy): the tips' dinghy wording
 	bool bSquareRig = false;   // a square-rigged ship: braced yards, no jib or main trim tips (#857)
 	bool bInIrons = false, bAground = false, bCollision = false, bVesselContact = false, bBackJib = false, bTiedUp = false, bMotoring = false;
+	// Capsized or knocked down (FLearningEvents::IsKnockedDown): the coach says nothing (feedback #38).
+	bool bCapsized = false;
 	int32 JibLuff = 0, JibStall = 0, MainLuff = 0, MainStall = 0;
 	// The drill.
 	ESailingDrill Drill = ESailingDrill::None;
@@ -128,6 +130,12 @@ class SAILINGSIM_API FLearningEvents
 public:
 	/** Every event this detector can fire. */
 	static const TArray<FString>& Known();
+	/** Feedback #38 ("Well done: Good tack" while capsized): past this heel, or capsized, the boat is knocked down. While
+	 *  she is, and for CapsizeSettleSeconds after she comes up, no event fires and the manoeuvre tracking starts over, so
+	 *  the roll (the wind swinging across the bow) never reads as a tack or a jibe. The HUD's toast says what to do. */
+	static constexpr double KnockdownHeelDeg = 60.0;
+	static constexpr double CapsizeSettleSeconds = 3.0;
+	static bool IsKnockedDown(bool bCapsized, double HeelDeg) { return bCapsized || FMath::Abs(HeelDeg) >= KnockdownHeelDeg; }
 	void Reset() { *this = FLearningEvents(); }
 	void Update(const FLearningFrame& F, TArray<FString>& Out);
 
@@ -145,6 +153,7 @@ private:
 	bool bTacking = false, bJibing = false, bTackStarted = false, bJibeStarted = false;
 	int32 Side = 0;
 	double LastHeadUp = -100.0, LastBearAway = -100.0, LastCast = -100.0;
+	double QuietUntil = -1.0;   // knocked down, then CapsizeSettleSeconds: no events (feedback #38)
 };
 
 /** Picks the tip to show: the running drill's own tip over an Any tip, the highest level first, cooldowns kept. */

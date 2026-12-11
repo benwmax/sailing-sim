@@ -34,7 +34,36 @@ public:
 		 *  for a hull near upright, and turned turtle the heel reads near 0. Off (false) below 40 deg of tilt. */
 		bool bAttitude = false;
 		FVector3f AxisX = FVector3f(1.f, 0.f, 0.f), AxisY = FVector3f(0.f, 1.f, 0.f), AxisZ = FVector3f(0.f, 0.f, 1.f);
+		/** Bow wave 4 (docs/bow-wave-4/): her own solver limits (LimitsFor): the deepest draft her pressure counts (m), the
+		 *  highest or lowest the surface near her may stand (m), and the length Froude number from which her bow wave's crest
+		 *  spills white. The defaults are every hull's before (2.3 m, 0.6 m, 0.30). */
+		float MaxDepth = 2.3f;
+		float MaxHeight = 0.6f;
+		float BowFoamFroude = 0.3f;
+		/** Bow wave 4: the water between a multihull's hulls (TunnelFor), in her body frame: X from TunnelX0 to TunnelX1, Y
+		 *  from TunnelY0 to TunnelY1. Empty (TunnelY1 <= TunnelY0): none. Set on one hull of the boat. */
+		float TunnelX0 = 0.f, TunnelX1 = 0.f, TunnelY0 = 0.f, TunnelY1 = 0.f;
 	};
+
+	/** Bow wave 4 (docs/bow-wave-4/): a hull's own solver limits by her waterline length (m). Up to 30 m (every boat but the
+	 *  frigate: Bluebonnet's 2.28 m canoe was the deepest the solver was tuned on) the limits as before; from 30 to 50 m they
+	 *  grow toward a ship's: the frigate's 5.9 m draft pressed a 4 m head on the grid and sat at the 0.6 m clamp (a flat
+	 *  white sheet: docs/frigate-import/), so on her 52 m waterline she counts 3.1 m and stands up to 0.95 m. Her bluff bow
+	 *  piles water at her stem ("a bone in her teeth") from a length Froude number of 0.14 (6 kn), where a fine bow needs 0.30. */
+	struct FLimits
+	{
+		float MaxDepth = 2.3f;
+		float MaxHeight = 0.6f;
+		float BowFoamFroude = 0.3f;
+	};
+	static FLimits LimitsFor(float WaterlineLength);
+	/** Bow wave 4: the water between a multihull's hulls, in her body frame, from her hulls: between the innermost sides of
+	 *  the outermost hulls (each hull's widest half beam in from its centreline), along the length they share. False (and
+	 *  nothing set) for a monohull or hulls that overlap. */
+	static bool TunnelFor(const std::vector<Sailing::FHullShape>& Hulls, float& OutX0, float& OutX1, float& OutY0, float& OutY1);
+	/** Bow wave 4: how white the crest beside her bow spills at this length Froude number, for a hull whose crest starts to
+	 *  spill at Start (0 below it, 1 from 1.4 x Start: 0.30 to 0.42 for a fine bow, as bow wave 2's). */
+	static float BowFoamShare(float Froude, float Start) { return Froude > Start ? FMath::SmoothStep(Start, 1.4f * Start, Froude) : 0.f; }
 
 	/** Capsize water (docs/capsize-water/): a blow on the surface (a sail or mast slapping down, a hull landing, a spray drop
 	 *  falling back) or a mark on it. Down pushes the water down (m/s, at its centre, a Gaussian of Radius m): the solver
@@ -72,6 +101,19 @@ public:
 	void ApplyKicks(const TArray<FKick>& Kicks);
 	/** Her draft (m) at a map point, as the step presses it. For the tests. */
 	float DraftAt(const FHull& Hull, const FVector2D& Point) const { return DisplacedDepth(Hull, Point); }
+	/** docs/frigate-teeth/: the depth (m) the step presses for her at a map point: DraftAt, or for a hull whose head would
+	 *  pass kFitHead her own section scaled so its deepest presses kFitHead (FitScale). For the tests. */
+	float PushAt(const FHull& Hull, const FVector2D& Point) const { float Out = 0.f; DisplacedDepth(Hull, Point, &Out); return Out; }
+	/** docs/frigate-teeth/ (Dec 9 2026): the deepest pressure head (m) a hull may put on the surface. The surface is held
+	 *  to +/-0.6 m, so the head that balances a hull has to fit inside that with room for her own waves under her: the
+	 *  frigate and Bluebonnet pressed 1.61 m, and the water beside them stood at the +0.6 m limit all round the ship.
+	 *  0.45 leaves every hull up to the Catalina 30 (0.44 m) pressing exactly what it did. */
+	static constexpr float kFitHead = 0.45f;
+	/** The scale on a hull's pressed section for its canoe depth (m): 1 while 0.7 x the depth fits under the head. */
+	static float FitScale(float CanoeDepth, float Head = kFitHead);
+	/** How far a hull is fitted (0 not at all, 1 scaled to half its head or less): her lane astern is laid wider, whiter
+	 *  and longer-lived by it, since the fitted surface no longer thrashes it white. */
+	static float FitDepth(float CanoeDepth);
 	/** The foam (0..1) at a map point (0 outside). For the tests. */
 	float FoamAt(const FVector2D& Point) const;
 
@@ -80,6 +122,11 @@ public:
 	/** Map position (m) of cell (0, 0); rows run north (X), columns east (Y). */
 	FVector2D Origin() const { return Corner; }
 	const TArray<float>& Heights() const { return H; }
+	/** docs/frigate-teeth/: the height to draw at cell I: the surface with a fitted hull's own depression given back
+	 *  (h + her pressure), so the drawn sea runs level across her skin instead of into a pit under her that the water
+	 *  mesh, coarser than her side at her camera's distance, drew as a slope outside her. The same as Heights() away from
+	 *  fitted hulls, under every other hull, and with bFillFitted off. */
+	float DrawnHeight(int32 I) const { return FMath::Clamp(H[I] + Fill[I], -0.6f, 0.6f); }
 	const TArray<float>& Foam() const { return FoamField; }
 	/** The turbulent lane a hull leaves (0..1, set by her speed): her wake's smooth track, where the stirred water damps the
 	 * wind's ripples for a few lengths astern (sailing-feedback #9). */
@@ -99,10 +146,27 @@ public:
 	/** Bow wave 3 (docs/bow-wave/): make the fold (Fold); off, it stays 1 and the step skips its transform (AWaterSurface sets
 	 *  it from AWaterSurface::BowWave3On before each step). */
 	bool bFold = true;
+	/** Bow wave 4 (docs/bow-wave-4/): the white water between a multihull's hulls (AWaterSurface sets it from
+	 *  AWaterSurface::BowWave4On before each step; off, a hull's tunnel is ignored). */
+	bool bTunnelFoam = true;
+	/** The tunnel share (0..1) of a map point for a hull: inside the water between her hulls, fading over her ends. For the tests. */
+	float TunnelAt(const FHull& Hull, const FVector2D& Point) const;
+	/** docs/frigate-teeth/: a deep hull's push scaled to the head the surface can hold (kFitHead). Off: the counted draft
+	 *  for every hull, as before (AWaterSurface sets it from AWaterSurface::WakeFitOn before each step). */
+	bool bFitPush = true;
+	/** The head a fitted hull's push is scaled to (m): kFitHead. A tuning knob for stills (-SailingWakeFitHead=<m>): a
+	 *  larger head makes a deep hull's waves taller, and the state's limit rises with it (StateLimit) so the water under
+	 *  her still fits; the drawn wake stays within +/-0.6 m either way. */
+	float FitHead = kFitHead;
+	/** The limit the solver's state is held to (m): 0.6, or 1.35 x a raised FitHead. */
+	float StateLimit() const { return bFitPush && FitHead > kFitHead ? FMath::Max(0.6f, 1.35f * FitHead) : 0.6f; }
+	/** docs/frigate-teeth/: DrawnHeight gives a fitted hull's depression back (AWaterSurface: off with bFitPush, or alone
+	 *  with -SailingNoWakeFill). */
+	bool bFillFitted = true;
 
 private:
 	void StepOnce(float Dt, const TArray<FHull>& Hulls);
-	float DisplacedDepth(const FHull& Hull, const FVector2D& Point) const;
+	float DisplacedDepth(const FHull& Hull, const FVector2D& Point, float* OutPush = nullptr) const;
 	float DisplacedDepthAttitude(const FHull& Hull, const FVector2D& Point) const;
 	float SideRatio(const FHull& Hull, const FVector2D& Point) const;
 
@@ -110,10 +174,17 @@ private:
 	float Cell = 0.2f;
 	FVector2D Corner = FVector2D::ZeroVector;
 	TArray<float> H, Velocity, Pressure, Depth, PrevDepth, FoamField, SlickField, SlickScratch, FoldField;
+	TArray<float> Push;                       // per cell, this step: the depth pressed (Depth, or a fitted hull's scaled section)
+	TArray<float> Fill;                       // per cell: the head a fitted hull presses there (DrawnHeight gives it back)
 	TArray<float> Stir, PrevStir;             // per cell, this step and the last: how hard a hull over it stirs the water (0..1, her speed)
 	TArray<float> StirMid, PrevStirMid;       // as Stir, fading to 0 toward her sides: where her bubble trail starts
+	TArray<float> LaneStamp, PrevLaneStamp;   // per cell, this step and the last: the foam a fitted hull over it leaves as she passes (0 for the others)
+	TArray<float> LaneFoam;                   // per cell: a fitted hull's lane (0..1), lasting longer than FoamField's own decay
 	TArray<float> NearStir;                   // per cell, this step: the fastest hull within reach of it (0..1, as Stir)
 	TArray<float> NearFroude;                 // per cell, this step: the highest length Froude number of a hull within reach
+	TArray<float> NearBowFoam;                // per cell, this step: the most a nearby hull's bow wave spills white (BowFoamShare)
+	TArray<float> NearClamp;                  // per cell, this step: the height limit (m), the largest of the hulls within reach
+	TArray<float> Tunnel;                     // per cell, this step: the water between a multihull's hulls (0..1, her speed)
 	TArray<float> Omega;                      // per mode, rad/s (deep water)
 	TArray<std::complex<float>> Spectrum;     // scratch
 	TArray<std::complex<float>> Displacement; // scratch: the horizontal displacement, X real and Y imaginary (bow wave 3)

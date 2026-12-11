@@ -50,6 +50,39 @@ namespace Sailing
 		static int CellsForTier(int Tier) { return Tier <= 0 ? 0 : (Tier == 1 ? 256 : (Tier == 2 ? 384 : 512)); }
 		/** The layer's step (s): 10 Hz. Lines form over seconds; a faster step only costs worker time. */
 		static constexpr double kStepSeconds = 0.1;
+		/**
+		 * docs/frigate-teeth/: the step while a long hull lays her wash into the layer (bLongHull, her speed in m/s): the
+		 * wake grid's own 30 Hz once she makes a metre a second, so her wash's edge moves on a third as far a step.
+		 */
+		static double WashStepSeconds(bool bLongHull, double SpeedMs) { return bLongHull && SpeedMs > 1.0 ? 1.0 / 30.0 : kStepSeconds; }
+		/**
+		 * The boats' wash at a map point, from the wake grid's foam (WakeFoam: its first cell's value, Stride floats a cell,
+		 * WakeN cells a side from (WakeX, WakeY), WakeCell m each; rows along X): the foam past 0.2, doubled, at 85%, as W4's
+		 * foam grid takes it. bBetween reads between the cells' centres (docs/frigate-teeth/: a long hull's cells are 0.75
+		 * to 1.5 m, and the nearest cell's value drew her wash in blocks); otherwise the cell the point is in, as before.
+		 */
+		static float WashAt(const float* WakeFoam, int Stride, int WakeN, double WakeX, double WakeY, double WakeCell, double X, double Y, bool bBetween)
+		{
+			if (!WakeFoam || WakeN <= 0 || WakeCell <= 0.0) return 0.f;
+			const double Row = (X - WakeX) / WakeCell, Col = (Y - WakeY) / WakeCell;
+			if (Row < 0.0 || Row >= double(WakeN) || Col < 0.0 || Col >= double(WakeN)) return 0.f;
+			auto Read = [WakeFoam, Stride, WakeN](int R, int C) { return WakeFoam[size_t(Stride) * (size_t(R) * WakeN + C)]; };
+			float Wake = 0.f;
+			if (bBetween)
+			{
+				const double Rc = std::min(std::max(Row - 0.5, 0.0), double(WakeN - 1)), Cc = std::min(std::max(Col - 0.5, 0.0), double(WakeN - 1));
+				const int R0 = std::min(int(Rc), WakeN - 1), C0 = std::min(int(Cc), WakeN - 1);
+				const int R1 = std::min(R0 + 1, WakeN - 1), C1 = std::min(C0 + 1, WakeN - 1);
+				const float Tr = float(Rc - R0), Tc = float(Cc - C0);
+				const float Lo = Read(R0, C0) + (Read(R0, C1) - Read(R0, C0)) * Tc, Hi = Read(R1, C0) + (Read(R1, C1) - Read(R1, C0)) * Tc;
+				Wake = Lo + (Hi - Lo) * Tr;
+			}
+			else
+			{
+				Wake = Read(std::min(int(Row), WakeN - 1), std::min(int(Col), WakeN - 1));
+			}
+			return std::min(std::max(Wake * 2.f - 0.4f, 0.f), 1.f) * 0.85f;
+		}
 		/** The freshness e-fold (s). */
 		static constexpr double kFreshLifeSeconds = 8.0;
 		/** Below a gale the layer keeps this many times the caps' own cover as a faint trail. */

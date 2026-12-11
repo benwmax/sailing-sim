@@ -438,3 +438,30 @@ bool FSailingTopCentreMarginTest::RunTest(const FString&)
 	TestTrue(TEXT("... the tape keeps its least width"), Narrow - Gap.Left - Gap.Right >= 260.f);
 	return true;
 }
+
+/** Feedback #38: capsized, the card drops everything under danger (praise, warnings, live lines), waiting or shown. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingCoachQueueCapsizedTest, "SailingSim.UI.CoachQueue.Capsized", CoachFlags)
+bool FSailingCoachQueueCapsizedTest::RunTest(const FString&)
+{
+	SailCoach::FQueue Q;
+	double T = 0.0;
+	Q.Push(EventMsg("tack-done", 1), T);
+	Q.Push(EventMsg("gust", 2), T);
+	Run(Q, T, 1.0);
+	TestFalse(TEXT("A tip on the card"), OnCard(Q).IsEmpty());
+	TestEqual(TEXT("One waiting"), Q.NumWaiting(), 1);
+	Q.DropBelow(3);
+	Run(Q, T, 2.0);
+	TestTrue(TEXT("Card empty once she is over"), OnCard(Q).IsEmpty());
+	TestEqual(TEXT("Nothing waiting"), Q.NumWaiting(), 0);
+	// A danger still gets through.
+	Q.Push(EventMsg("storm", 3), T);
+	Q.DropBelow(3);
+	Run(Q, T, 3.0);
+	TestEqual(TEXT("Danger shows"), OnCard(Q), FString(TEXT("storm")));
+	// A lesson step's line (it comes once) waits through it.
+	Q.Push(CoachMsg("lesson.step", 0, SailCoach::ESource::Lesson), T);
+	Q.DropBelow(3);
+	TestEqual(TEXT("The lesson line still waits"), Q.NumWaiting(), 1);
+	return true;
+}

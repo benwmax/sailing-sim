@@ -1,7 +1,9 @@
 #include "SailingEnvironment.h"
 #include "LightningComfort.h"
 #include "RainV2.h"
+#include "RainBlur.h"
 #include "StormSky.h"
+#include "StormSunShadows.h"
 #include "GroundDress.h"
 #include "SoundCaptions.h"
 #include "SailingAudio.h"
@@ -756,6 +758,17 @@ void ASailingEnvironment::BeginPlay()
 	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier"), bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
 		RainDrops ? RainDrops->GetInstanceCount() : 0);
 	RainCurtainMaterial = RainCurtains->CreateAndSetMaterialInstanceDynamic(0);
+	// docs/rain-curtain-shafts: the far curtains' and the rain wall's uneven shafts (M_RainCurtain/M_RainWall ShaftGain, 1 by
+	// default, 0 flat). -SailingRainShafts=<f> tunes them without a material rebuild; unset, the wall keeps its plain material.
+	float RainShafts = 1.f;
+	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingRainShafts="), RainShafts))
+	{
+		RainShafts = FMath::Clamp(RainShafts, 0.f, 4.f);
+		if (RainCurtainMaterial) RainCurtainMaterial->SetScalarParameterValue(TEXT("ShaftGain"), RainShafts);
+		if (UMaterialInstanceDynamic* WallMID = RainWall ? RainWall->CreateAndSetMaterialInstanceDynamic(0) : nullptr)
+			WallMID->SetScalarParameterValue(TEXT("ShaftGain"), RainShafts);
+		SAIL_LOG(Display, TEXT("Rain curtains: shaft gain %.2f"), RainShafts);
+	}
 	if (UMaterialInterface* Scud = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Scud.M_Scud"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		ScudCards->SetMaterial(0, Scud);
@@ -851,7 +864,34 @@ void ASailingEnvironment::UpdateRainLight()
 	// Rain takes the light (LightningComfort.h RainGlow, docs/lightning-comfort/rain-light.md): after UpdateLightning, so
 	// it reads this frame's limited flash. -SailingClassicRainLight keeps M_Rain's fixed grey, for stills compared.
 	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicRainLight"));
-	const FLinearColor Glow = ClassicArg.Get() ? SailingLightning::RainBaseColor : SailingLightning::RainGlow(SceneAmbient, Flash);
+	// Rain at dusk (docs/rain-dusk/, LightningComfort.h RainDuskLight): the glow also follows the sky's light through
+	// sunset, which SceneAmbient's night ramp (from 2 degrees below the horizon) does not. -SailingClassicRainDusk keeps
+	// the light as it was (SceneAmbient alone, floor 0.08); -SailingRainFloor=<f> moves the dimmest glow (RainAmbientFloor, 0.04);
+	// -SailingDebugRainDusk logs the values every 2 s of game time.
+	static SailingArgs::FCachedFlag ClassicDuskArg(TEXT("SailingClassicRainDusk"));
+	static SailingArgs::FCachedFlag DebugDuskArg(TEXT("SailingDebugRainDusk"));
+	static uint32 FloorGen = MAX_uint32;
+	static float Floor = SailingLightning::RainAmbientFloor;
+	if (FloorGen != SailingArgs::Generation())
+	{
+		FloorGen = SailingArgs::Generation();
+		Floor = ClassicDuskArg.Get() ? SailingLightning::RainAmbientFloorClassic : SailingLightning::RainAmbientFloor;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingRainFloor="), Floor);
+	}
+	const float Dusk = ClassicDuskArg.Get() ? 1.f : RainDuskLight;
+	const FLinearColor Glow = ClassicArg.Get() ? SailingLightning::RainBaseColor : SailingLightning::RainGlowAtDusk(SceneAmbient, Dusk, Flash, Floor);
+	if (DebugDuskArg.Get())
+	{
+		static double LastLog = -1e9;
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (Now - LastLog >= 2.0 || Now < LastLog)
+		{
+			LastLog = Now;
+			UE_LOG(LogSailing, Log, TEXT("Rain dusk: sun elevation %.2f, scene ambient %.4f, dusk light %.4f%s, floor %.3f, flash %.3f, rain colour G %.4f (classic light %.4f)"),
+				SunElevationDeg, SceneAmbient, Dusk, ClassicDuskArg.Get() ? TEXT(" (classic)") : TEXT(""), Floor, Flash, Glow.G,
+				SailingLightning::RainGlow(SceneAmbient, Flash, SailingLightning::RainAmbientFloorClassic).G);
+		}
+	}
 	// Rain v2: rain between you and a low, clear sun goes silver (RainV2.h SunGlint); steady, so it adds no flash.
 	const float Glint = (bClassicRain || ClassicArg.Get()) ? 0.f : SailingRain::SunGlint(SunVisibility, SunElevationDeg);
 	const FLinearColor GlintParam(float(SunDirection.X), float(SunDirection.Y), float(SunDirection.Z), Glint);
@@ -937,17 +977,38 @@ void ASailingEnvironment::DumpExposureSettings(float EV, float Band, float IntoS
 void ASailingEnvironment::SetStormLumenOff(bool bOff, double CloudDarkness)
 {
 	if (bOff == bStormLumenOff) return;
-	bStormLumenOff = bOff;
-	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow")))
+	namespace SL = SailingStormLumen;
+	// Off: the route of this run (-SailingClassicStormLumen = the old scalability variable). On: the route that turned it
+	// off, so a variable is never left at "off" behind a changed switch.
+	if (bOff)
 	{
-		Var->Set(bOff ? 0.f : 1.f, ECVF_SetByCode);
-		UE_LOG(LogSailing, Log, TEXT("Storm Lumen: diffuse GI %s (cloud darkness %.2f)"), bOff ? TEXT("off under the deck") : TEXT("back on"), CloudDarkness);
+		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicStormLumen"));
+		StormLumenRoute = ClassicArg.Get() ? SL::ERoute::Classic : SL::ERoute::PerView;
 	}
+	const SL::ERoute Route = StormLumenRoute;
+	const TCHAR* Via = Route == SL::ERoute::Classic ? SL::ClassicVariable : SL::ShowFlagVariable;
+	bool bDone = false;
+	if (Route == SL::ERoute::Classic || !bStormLumenOnViewport) bDone = SL::Apply(Route, bOff);
+	if (!bDone && Route == SL::ERoute::PerView)
+	{
+		// No ShowFlag.LumenGlobalIllumination in this build: the game viewport's own flag, the same per-view switch.
+		Via = TEXT("the game viewport's show flag");
+		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+		{
+			Viewport->EngineShowFlags.SetLumenGlobalIllumination(!bOff);
+			bDone = true;
+		}
+		bStormLumenOnViewport = bOff && bDone;
+	}
+	if (!bDone && bOff) return;   // nothing to switch here: stay on, and don't log a switch that didn't happen
+	bStormLumenOff = bOff;
+	// Traces and the hitch checks find the switch by these lines: keep their wording.
+	UE_LOG(LogSailing, Log, TEXT("Storm Lumen: diffuse GI %s (cloud darkness %.2f) via %s"), bOff ? TEXT("off under the deck") : TEXT("back on"), CloudDarkness, Via);
 }
 
 void ASailingEnvironment::EndPlay(const EEndPlayReason::Type Reason)
 {
-	SetStormLumenOff(false, 0.0);   // the console variable outlives the map (a reload, or the editor after a run)
+	SetStormLumenOff(false, 0.0);   // the console variables (and the game viewport) outlive the map: a reload, or the editor after a run
 	Super::EndPlay(Reason);
 }
 
@@ -961,8 +1022,16 @@ void ASailingEnvironment::ApplyCameraLook(bool bPhysicalCamera, double CloudDark
 	PP.bOverride_WhiteTemp = PP.bOverride_LocalExposureHighlightContrastScale = PP.bOverride_LocalExposureShadowContrastScale = bPhysicalCamera;
 	PP.bOverride_BloomIntensity = PP.bOverride_LensFlareIntensity = PP.bOverride_SceneFringeIntensity = PP.bOverride_VignetteIntensity = bPhysicalCamera;
 	PP.bOverride_MotionBlurAmount = PP.bOverride_MotionBlurMax = PP.bOverride_FilmGrainIntensity = bPhysicalCamera;
+	// No motion blur while rain falls (RainBlur.h, docs/rain-blur/): the blur smeared the rain streaks by the water's
+	// velocity behind them into bright dithered bars. -SailingClassicRainBlur keeps the blur in rain.
+	static SailingArgs::FCachedFlag ClassicRainBlur(TEXT("SailingClassicRainBlur"));
 	if (!bPhysicalCamera)
 	{
+		// Low sets no amount of its own (the engine's 0.5, drawn only if the player turned the Motion blur row on): in rain
+		// it is overridden down with the same term, and left alone in fair weather.
+		const float LowAmount = SailingRainBlur::ViewAmount(SailingRainBlur::EngineAmount, RainBlurTerm, ClassicRainBlur.Get());
+		PP.bOverride_MotionBlurAmount = LowAmount < SailingRainBlur::EngineAmount;
+		PP.MotionBlurAmount = LowAmount;
 		ApplyCinematicLook(PP, CloudDarkness); // bCinematic is false on Low: clears its overrides
 		return;
 	}
@@ -978,7 +1047,7 @@ void ASailingEnvironment::ApplyCameraLook(bool bPhysicalCamera, double CloudDark
 	PP.LensFlareIntensity = 0.15f;
 	PP.SceneFringeIntensity = 0.f;
 	PP.VignetteIntensity = 0.25f;
-	PP.MotionBlurAmount = 0.25f;
+	PP.MotionBlurAmount = SailingRainBlur::ViewAmount(SailingRainBlur::LookAmount, RainBlurTerm, ClassicRainBlur.Get());
 	PP.MotionBlurMax = 2.f;
 	PP.FilmGrainIntensity = 0.f;
 	ApplyCinematicLook(PP, CloudDarkness);
@@ -1048,6 +1117,26 @@ const FPostProcessSettings* ASailingEnvironment::GetSceneLook() const
 	return PostProcess ? &PostProcess->Settings : nullptr;
 }
 
+namespace
+{
+	/** docs/storm-sun-shadows/: -SailingClassicSunShadows (as before), -SailingStormSunShadows=0|1|2 (classic, snap only,
+	 *  snap and rule: the default). Read again after a bench list swaps the command line. */
+	SailingSunShadows::EMode StormSunShadowMode()
+	{
+		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicSunShadows"));
+		static uint32 Gen = MAX_uint32;
+		static int32 Value = 2;
+		if (Gen != SailingArgs::Generation())
+		{
+			Gen = SailingArgs::Generation();
+			Value = 2;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingStormSunShadows="), Value);
+			Value = FMath::Clamp(Value, 0, 2);
+		}
+		return ClassicArg.Get() ? SailingSunShadows::EMode::Classic : SailingSunShadows::EMode(Value);
+	}
+}
+
 void ASailingEnvironment::UpdateSun(double Hour)
 {
 	const FWeatherState& W = GetWorld()->GetAuthGameMode<ASailingGameMode>()->GetWeatherState();
@@ -1060,6 +1149,22 @@ void ASailingEnvironment::UpdateSun(double Hour)
 	const float Night = 1.f - FMath::SmoothStep(-12.f, -2.f, float(Elevation));
 	NightAmount = Night;
 	SunElevationDeg = float(Elevation);
+	{
+		// Rain at dusk (docs/rain-dusk/): the sky's light at this sun, under this sky, over the same sky's at 10 degrees: the
+		// game's illuminance model with no direct beam (the diffuse sky and twilight: the light under a storm deck).
+		// -SailingRainDuskPower=<k> shapes it for fitting to stills (1: in step with the light).
+		static uint32 DuskGen = MAX_uint32;
+		static float DuskPower = 1.f;
+		if (DuskGen != SailingArgs::Generation())
+		{
+			DuskGen = SailingArgs::Generation();
+			DuskPower = 1.f;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingRainDuskPower="), DuskPower);
+		}
+		const double Dark = FMath::Clamp(double(W.CloudDarkness), 0.0, 1.0);
+		RainDuskLight = SailingLightning::RainDuskLight(SceneIlluminanceLux(Elevation, 0.0, Dark),
+			SceneIlluminanceLux(SailingLightning::RainDuskRefElevationDeg, 0.0, Dark), DuskPower);
+	}
 	SunDirection = FVector(FMath::Cos(Elevation * kDegToRad) * FMath::Cos(Azimuth * kDegToRad), FMath::Cos(Elevation * kDegToRad) * FMath::Sin(Azimuth * kDegToRad), FMath::Sin(Elevation * kDegToRad));
 	const float NightFloorEV = FMath::Lerp(-5.f, -3.f, Night); // EV100 floor: no full adaptation to the dark
 	const bool bPhysicalCamera = UsesPhysicalCamera(USailingSettings::Get()->Quality);
@@ -1085,7 +1190,23 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		const FGustFront& F = W.Front;
 		const double Seen = LastWeatherMap.SunTransmittance(W.Sky, F, F.SpeedMs * (GM->GetSimTime() - F.StartTime), GM->GetWeatherTime(), Cam.X, Cam.Y,
 			FMath::Cos(E) * FMath::Cos(A), FMath::Cos(E) * FMath::Sin(A), FMath::Sin(E));
-		SunVisibility = FMath::FInterpTo(SunVisibility, float(Seen), GetWorld()->GetDeltaSeconds(), 1.5f);
+		// docs/storm-sun-shadows/: the smoothing started from full sun, so a session that began under a storm deck lit the
+		// boat and cast its hard shadow for the ~4 s the visibility took to fall. It now starts from the first real sample of
+		// the cloud map, and again after a jump in weather time (a restart, a bench list's next view, a card); the shadow rule
+		// is told, so it can start with the shadows already off. -SailingClassicSunShadows keeps the old fade-in.
+		const double WeatherT = GM->GetWeatherTime();
+		if (StormSunShadowMode() != SailingSunShadows::EMode::Classic
+			&& (!bSunVisibilitySeeded || FMath::Abs(WeatherT - SunVisibilityWeatherTime) > SailingSunShadows::ReseedAfterJumpSeconds))
+		{
+			SunVisibility = float(Seen);
+			bSunVisibilitySeeded = true;
+			bSunVisibilityFresh = true;
+		}
+		else
+		{
+			SunVisibility = FMath::FInterpTo(SunVisibility, float(Seen), GetWorld()->GetDeltaSeconds(), 1.5f);
+		}
+		SunVisibilityWeatherTime = WeatherT;
 		// docs/overcast-brightness/: the 12% floor stood for the light a deck scatters down. Under a closed deck that light
 		// now comes from the deck itself (its base glows, DeckGlow below, and the sky light carries it to the ground), so the
 		// direct beam has no floor there.
@@ -1234,10 +1355,33 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		// virtual shadow map cache afresh: under a storm deck, where they follow the cloud shade, that was every frame.
 		// They step by 0.04 instead (each step one ordinary uncached frame); in sunshine they sit at 1 as before.
 		const float Direct = FMath::Clamp(CloudShade / Intensity, 0.f, 1.f);
-		if (FMath::Abs(SunComp->DiffuseScale - Direct) > 0.04f || (Direct >= 1.f && SunComp->DiffuseScale < 1.f))
+		// docs/storm-sun-shadows/: under a closed storm deck the steps above left the scale resting at 0.04 where 0 is
+		// wanted, and the light kept full shadows: a hard black boat shadow on the water in a downpour, about 3 ms on High.
+		// The scale now snaps to exactly 0 (as it snaps to 1 in sunshine), and the sun's shadows go off once it has sat at
+		// 0 for a few seconds, back the moment Direct rises (StormSunShadows.h). -SailingClassicSunShadows compares.
+		const SailingSunShadows::EMode ShadowMode = StormSunShadowMode();
+		SailingSunShadows::EChange ShadowChange = SailingSunShadows::EChange::None;
+		if (ShadowMode == SailingSunShadows::EMode::Full)
 		{
-			SunComp->SetDiffuseScale(Direct);
-			SunComp->SetSpecularScale(FMath::Square(Direct));
+			ShadowChange = SunShadowRule.Update(GM->GetSimTime(), SunComp->DiffuseScale, Direct, bSunVisibilityFresh);
+		}
+		else
+		{
+			SunShadowRule.Reset();
+		}
+		float NewDiffuse = 0.f;
+		// The frame the shadows come back the scale stays at 0, so the shadows exist before any sunlight shows.
+		if (ShadowChange != SailingSunShadows::EChange::TurnedOn
+			&& SailingSunShadows::NextDiffuse(SunComp->DiffuseScale, Direct, ShadowMode != SailingSunShadows::EMode::Classic, NewDiffuse))
+		{
+			SunComp->SetDiffuseScale(NewDiffuse);
+			SunComp->SetSpecularScale(FMath::Square(NewDiffuse));
+		}
+		bSunVisibilityFresh = false;
+		if (ShadowChange != SailingSunShadows::EChange::None)
+		{
+			UE_LOG(LogSailing, Log, TEXT("Storm sun shadows %s at sim %.2f s: wanted direct %.3f, applied diffuse %.3f, cloud shade %.3f, sun elevation %.1f"),
+				ShadowChange == SailingSunShadows::EChange::TurnedOn ? TEXT("ON") : TEXT("OFF"), GM->GetSimTime(), Direct, SunComp->DiffuseScale, CloudShade, Elevation);
 		}
 		// Perf 3: two more setters rebuild the light the same way (the engine marks its render state dirty whenever the
 		// value changes), and both follow the cloud shade, which the weather map moves a little every frame while the
@@ -1251,7 +1395,9 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		if (Stepped(SunComp->VolumetricScatteringIntensity, Scatter)) SunComp->SetVolumetricScatteringIntensity(Scatter);
 		// Once the sun is down it casts no shadows, and the clouds' shadow rays toward it (which run the whole layer
 		// when the light skims the horizon: night ran at two-thirds of day's frame rate) get only a few samples.
-		const bool bShadows = Elevation > 2.0; // shadows from a sun within 2 degrees of the horizon are too long to see
+		// shadows from a sun within 2 degrees of the horizon are too long to see; none while a storm deck takes all the
+		// direct sun (docs/storm-sun-shadows/)
+		const bool bShadows = Elevation > 2.0 && SunShadowRule.bOn;
 		if (SunComp->CastShadows != bShadows) SunComp->SetCastShadows(bShadows);
 		const int32 CloudShadowSamples = Elevation < 0.0 ? 4 : (Elevation < 10.0 ? 6 : 80); // 80: the engine default
 		if (CloudShadowSamples != AppliedCloudShadowSamples)
@@ -1355,9 +1501,11 @@ void ASailingEnvironment::UpdateClouds(float DeltaSeconds)
 				// frame on High (44.7-45.6 to 46.9-47.7 fps, one session, Nov 2 2026). Off past 0.7 cloud darkness, back
 				// on under 0.6 so the edge doesn't flicker; High only (Ultra keeps it, Medium and Low have no Lumen GI to
 				// spare). -SailingFullStormLumen compares.
+				// Switched per view since Dec 2026 (StormLumen.h): the scalability variable rebuilt every component's render
+				// state at each switch (frames of 92-167 ms); -SailingClassicStormLumen brings that route back to compare.
 				static SailingArgs::FCachedFlag FullStormLumenArg(TEXT("SailingFullStormLumen"));
 				const bool bStormTier = USailingSettings::Get()->Quality == ESailingQuality::High && !FullStormLumenArg.Get();
-				SetStormLumenOff(bStormTier && W.CloudDarkness > (bStormLumenOff ? 0.6 : 0.7), W.CloudDarkness);
+				SetStormLumenOff(SailingStormLumen::WantOff(bStormTier, W.CloudDarkness, bStormLumenOff), W.CloudDarkness);
 				// The tracer spans only the layers present: its samples go where the cloud is.
 				double Base, Top;
 				W.Sky.Span(Base, Top);
@@ -1462,6 +1610,13 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		LensMaterial->SetVectorParameterValue(TEXT("WindScreen"), FLinearColor(LensAir.Screen.X, LensAir.Screen.Y, LensAir.Speed, 0.f));
 	}
 	const int32 Drawn = RainLayersDrawn();
+	{
+		// RainBlur.h: the motion blur goes as the streaks come (the same rain value and the same test that shows the layers
+		// and the drop box below), eased over a second; ApplyCameraLook reads it on the next frame.
+		const bool bStreaks = bRaining && (Drawn > 0 || RainDropsMid != nullptr);
+		RainBlurTerm = SailingRainBlur::Step(RainBlurTerm, SailingRainBlur::Target(float(RainHere), bStreaks), GetWorld()->GetDeltaSeconds(), !bRainBlurSeeded);
+		bRainBlurSeeded = true;
+	}
 	// -SailingDebugRain: once a sim second, what the rain round the camera is doing (is it raining here, how strong, which
 	// layers draw), for stills where the rain can't be seen.
 	static SailingArgs::FCachedFlag DebugRainArg(TEXT("SailingDebugRain"));
@@ -1477,6 +1632,13 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 				Second, RainHere, bRaining ? TEXT("raining") : TEXT("dry: hidden"), bClassicRain ? TEXT("classic") : TEXT("v2"), Drawn,
 				float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0, bRainBoldNear).Opacity) * RainDebugGain, RainDebugGain,
 				SceneAmbient, Flash, bClassicRain ? 0.f : RainAddLight, RainLift, RainVeil);
+			static SailingArgs::FCachedFlag ClassicRainBlurArg(TEXT("SailingClassicRainBlur"));
+			const bool bPhysical = UsesPhysicalCamera(USailingSettings::Get()->Quality);
+			const float Base = bPhysical ? SailingRainBlur::LookAmount : SailingRainBlur::EngineAmount;
+			SAIL_LOG(Display, TEXT("Rain blur: t %lld s, term %.2f, view amount %.3f (%s, %s), Motion blur row %d"),
+				Second, RainBlurTerm, SailingRainBlur::ViewAmount(Base, RainBlurTerm, ClassicRainBlurArg.Get()),
+				bPhysical ? TEXT("look 0.25") : TEXT("Low, engine 0.5"), ClassicRainBlurArg.Get() ? TEXT("classic: blur kept in rain") : TEXT("off in rain"),
+				USailingSettings::Get()->MotionBlur);
 		}
 	}
 	for (int32 I = 0; I < RainLayers.Num(); ++I)

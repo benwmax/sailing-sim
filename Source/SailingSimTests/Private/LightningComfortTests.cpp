@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "LightningComfort.h"
+#include "VisualPipeline.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -159,6 +160,67 @@ bool FSailingLightningComfortTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Night flash: twilight in between"), SailingLightning::FlashLightScale(0.5f) > SailingLightning::NightFlashLightScale && SailingLightning::FlashLightScale(0.5f) < 1.f);
 	TestTrue(TEXT("Night flash: the scale only dims"), SailingLightning::NightFlashLightScale > 0.f && SailingLightning::NightFlashLightScale <= 1.f);
 	TestEqual(TEXT("Night flash: an override is held to 0..1"), SailingLightning::FlashLightScale(1.f, 2.f), 1.f, 1e-5f);
+	return true;
+}
+
+// Rain at dusk (docs/rain-dusk/): the rain's glow follows the sky's light through sunset (RainDuskLight from the game's
+// illuminance model, as ASailingEnvironment::UpdateSun feeds it), unchanged from 10 degrees up, falling with the sun under
+// a closed storm deck, and the flash's share untouched.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingRainDuskTest, "SailingSim.Visual.RainDusk", LightningComfortFlags)
+
+bool FSailingRainDuskTest::RunTest(const FString& Parameters)
+{
+	using namespace SailingLightning;
+	auto Dusk = [](double Elevation, double Dark, float Power = 1.f)
+	{
+		return RainDuskLight(SceneIlluminanceLux(Elevation, 0.0, Dark), SceneIlluminanceLux(RainDuskRefElevationDeg, 0.0, Dark), Power);
+	};
+	const double StormDark = 0.85;   // the Thunderstorm's deck (SceneAmbient 0.12 by day)
+
+	// Day unchanged: the gate's storm view (hour 16, about +13 degrees) and every higher sun, storm or fair.
+	for (const double Elevation : {10.0, 13.0, 25.0, 60.0})
+	{
+		for (const double Dark : {0.0, 0.5, StormDark})
+		{
+			TestEqual(FString::Printf(TEXT("Day unchanged: dusk light 1 at %.0f deg, darkness %.2f"), Elevation, Dark), Dusk(Elevation, Dark), 1.f, 1e-6f);
+		}
+		const FLinearColor Now = RainGlowAtDusk(RainRefAmbient, Dusk(Elevation, StormDark), 0.f), Was = RainGlow(RainRefAmbient, 0.f);
+		TestEqual(FString::Printf(TEXT("Day unchanged: storm rain colour at %.0f deg"), Elevation), Now.G, Was.G, 1e-6f);
+	}
+
+	// Under a closed storm deck the glow falls with the sun, never rising, from +13 to full night.
+	float Prev = 2.f, PrevGlow = 2.f;
+	bool bMonotone = true;
+	for (double Elevation = 13.0; Elevation >= -20.0; Elevation -= 0.25)
+	{
+		const float D = Dusk(Elevation, StormDark);
+		const float G = RainGlowAtDusk(RainRefAmbient, D, 0.f).G;
+		bMonotone = bMonotone && D <= Prev + 1e-6f && G <= PrevGlow + 1e-6f;
+		Prev = D;
+		PrevGlow = G;
+	}
+	TestTrue(TEXT("Storm deck: the rain's light falls monotonically as the sun sets"), bMonotone);
+	TestTrue(TEXT("Storm deck: dimmer by +5 degrees"), Dusk(5.0, StormDark) < 0.9f);
+	// Hour 17.67 on the gate's storm view (Dec 10: sun 5.2 degrees down): main drew 0.78 of the day glow.
+	TestTrue(TEXT("Storm deck, sun 3 degrees down: under a quarter of the day light"), Dusk(-3.0, StormDark) < 0.25f);
+	TestEqual(TEXT("Storm deck, hour 17.67 (sun 5.2 degrees down): the rain at its floor"), RainGlowAtDusk(RainRefAmbient, Dusk(-5.2, StormDark), 0.f).G,
+		RainBaseColor.G * RainAmbientFloor, 1e-5f);
+	TestEqual(TEXT("Night: the floor as before"), RainGlowAtDusk(0.0096f, Dusk(-18.0, StormDark), 0.f).G, RainBaseColor.G * RainAmbientFloor, 1e-5f);
+	TestEqual(TEXT("A floor override is used"), RainGlowAtDusk(RainRefAmbient, 0.f, 0.f, 0.02f).G, RainBaseColor.G * 0.02f, 1e-5f);
+
+	// The flash: the same cool glint on top at dusk as by day (its share doesn't depend on the light).
+	for (const float Level : {0.25f, 1.f})
+	{
+		const FLinearColor DayFlash = RainGlow(RainRefAmbient, Level), DayDark = RainGlow(RainRefAmbient, 0.f);
+		const float D = Dusk(-3.0, StormDark);
+		const FLinearColor DuskFlash = RainGlowAtDusk(RainRefAmbient, D, Level), DuskDark = RainGlowAtDusk(RainRefAmbient, D, 0.f);
+		TestEqual(FString::Printf(TEXT("Flash %.2f: the same glint at dusk as by day"), Level), DuskFlash.B - DuskDark.B, DayFlash.B - DayDark.B, 1e-5f);
+	}
+
+	// Power: 0 is the old light (no dusk term), and the term stays in 0..1.
+	TestEqual(TEXT("Power 0: no dusk term"), Dusk(-3.0, StormDark, 0.f), 1.f, 1e-6f);
+	TestTrue(TEXT("Power 0.5: between"), Dusk(-1.0, StormDark, 0.5f) > Dusk(-1.0, StormDark) && Dusk(-1.0, StormDark, 0.5f) < 1.f);
+	TestEqual(TEXT("Held to 0..1"), RainDuskLight(5.0, 1.0), 1.f, 1e-6f);
 	return true;
 }
 

@@ -75,6 +75,29 @@ namespace Sailing
 	inline bool IsSquareRigged(EBoatType Type) { return Type == EBoatType::Commonwealth; }
 
 	/**
+	 * docs/main-foot/: whether the main's foot is held along the boom (a bolt rope in the boom's groove, or laced to it), so
+	 * it lies straight along the boom and can't belly away from it; otherwise the main is loose-footed (held only at the
+	 * tack and clew). From the boats' own rigs: the J/22 (class rules allow either; club boats like Bean's at the lake run
+	 * the bolt rope in the groove), the Catalina 22 and the Hobie 16 (bolt rope in the boom), the Sunfish (laced to its
+	 * lower spar) and Bluebonnet (a 1930s foot on the boom). Loose: the ILCA 7, the Catalina 30 (most of her sails today),
+	 * the Corsair 880, the Lagoon 42, the maxi and the moth. Drawing only (FSailCloth::SetFootOnBoom): the physics is unchanged.
+	 */
+	inline bool MainFootOnBoom(EBoatType Type)
+	{
+		switch (Type)
+		{
+		case EBoatType::J22:
+		case EBoatType::Catalina22:
+		case EBoatType::Hobie16:
+		case EBoatType::Sunfish:
+		case EBoatType::Bluebonnet:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	/**
 	 * One hull's shape in the boat frame (origin at the design waterline, midships of the waterline; X fwd, Y stbd,
 	 * Z up). Plan view: a half-ellipse forward of the widest station, a gentle taper aft to the transom. Sections: a
 	 * flat run with a turn of the bilge set by BilgePower (4 = firm bilge, 2 = round, closer to 1 = V).

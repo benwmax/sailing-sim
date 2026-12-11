@@ -10,6 +10,7 @@
 #include "BowCrash.h"
 #include "FarWake.h"
 #include "ShoreWash.h"
+#include "WaterTouch.h"
 #include "FoamMemory.h"
 #include "WaterSurface.generated.h"
 
@@ -96,6 +97,8 @@ public:
 	 *  (Ahead). The frame pair has to advance when Ahead passes the newer frame, not when the clock does, or the blend
 	 *  clamps at the newer frame and the chop holds, then jumps (under half speed on ~30% of the PC's frames). */
 	static constexpr double kDetailStepSeconds = 1.0 / 30.0;
+	/** Film mode's -SailingRecordLog: the short-wave pair, the workers in flight and the wake's render clock, one line. */
+	FString FilmDebugState() const;
 	/** The render clock's step, smoothed (the next frame's length is predicted from it): a frame that repeats the
 	 *  clock (photo mode holds the world) leaves it as it is, so the chop doesn't creep back while held. */
 	struct FDetailClock
@@ -262,14 +265,36 @@ public:
 	 *  draws (the last upload, sampled bilinearly at texel centres as the material does); 0 outside the grid or before its
 	 *  first frame. Lets the bow's curl and spray sit on the water as drawn, the solver's own bow wave included. */
 	float DrawnWakeHeightAt(double MapX, double MapY) const;
+	/** The cell (m) of the wake step DrawnWakeHeightAt reads (0 before the first): a long hull's grid has cells of 0.75 to 1.5 m. */
+	float DrawnWakeCellM() const { return WakeDrawn.Newer >= 0 ? WakeSlotFrames[WakeDrawn.Newer].Cell : 0.f; }
 	/** Bow wave 2's switch (docs/bow-wave/): the console's sailing.BowWave2 (default on, GBowWave2 in WaterSurface.cpp, the
 	 *  one line to turn it off for a release), off with -SailingClassicBowWave. Off, the curl, the bow spray and the wake
 	 *  grid's side foam are as before. */
 	static bool BowWave2On();
+	/** docs/frigate-teeth/'s wake switch: sailing.WakeFit (default on, GWakeFit), off with -SailingClassicWakePush. Off, every
+	 *  hull presses the wake grid by its counted draft and the drawn wake keeps the depression under her, as before. */
+	static bool WakeFitOn();
+	/** docs/frigate-teeth/: the hull clip fitted to the water mesh over a long hull (sailing.HullClipFit, -SailingClassicHullClipEdge). */
+	static bool HullClipFitOn();
+	/** docs/frigate-teeth/: a long hull's bow curl sheet (ASailboatPawn::UpdateBowWave) starts at her stem, reads the wake a
+	 *  whole cell off her side, and its crest pattern keeps its size (sailing.BowSheetFit, -SailingClassicBowSheet). */
+	static bool BowSheetFitOn();
+	/** docs/frigate-teeth/: the foam memory reads the boats' wash between the wake grid's cells (sailing.FoamWashFit,
+	 *  -SailingClassicFoamWash). */
+	static bool FoamWashFitOn();
+	/** With FoamWashFitOn, the foam memory steps 30 times a second while a long hull is under way (sailing.FoamWashFast,
+	 *  off by default: its uploads cost the PC 4 fps). */
+	static bool FoamWashFastOn();
+	/** docs/frigate-teeth/: what a ring's snap does about the scene's velocity (sailing.RingSnapCalm, -SailingClassicRingSnap,
+	 *  -SailingRingSnapMode=<0|1|2|3>): 0 nothing, as before; 1 the ring's scene velocity is reset; 2 its proxy is remade
+	 *  too; 3 (the default) the ring is given its new place as its previous transform for that frame. */
+	static int32 RingSnapMode();
 	/** Bow wave 3's switch: sailing.BowWave3 (default on, GBowWave3), off with -SailingClassicBowWave3. Off, the wake grid
 	 *  makes no fold (1 in the texture's A), so M_WaterV4 draws her waves' crests as before, and the bow's curl
 	 *  (M_BowWave's Breaking 0) doesn't break. */
 	static bool BowWave3On();
+	/** Bow wave 4 (docs/bow-wave-4/): sailing.BowWave4 and not -SailingClassicBowWave4. */
+	static bool BowWave4On();
 	/** The bow crash kit's switch (docs/bow-crash/): sailing.BowCrash (default on, GBowCrash in BowCrashVisuals.cpp, the one
 	 *  line to turn it off for a release), off with -SailingClassicBowCrash. On, every hull has a contact strip: slams and
 	 *  slaps throw spray as wings along the flare, mark the wake grid (a ring and foam), jump the bow's curl, and every hull
@@ -284,6 +309,14 @@ public:
 	 *  capsized boat makes no splash, rings, foam or streams of her own and the wake grid presses her hull by the heel
 	 *  formula, as before. */
 	static bool CapsizeWaterOn();
+	/** Water touches' switch (docs/water-touches/): the console's sailing.WaterTouches (default on, GWaterTouches in
+	 *  WaterTouchVisuals.cpp, the one line to turn it off for a release), off with -SailingClassicWaterTouches. Off, the
+	 *  animals' splashes and rings leave the water as it was: no blows on the wake grid, no spray, no rings. */
+	static bool WaterTouchesOn();
+	/** docs/water-touches/ (AWildlifeActor, each frame): the animals' splashes since the last call (FWaterLife::Splashes, the
+	 *  birds' plunges and landings included; added to those waiting) and the rings spreading now (FWaterLife::Rings, ranked
+	 *  nearest in view first; they replace the last call's). UpdateWaterTouches draws them on the next tick. */
+	void SetWaterTouches(const std::vector<Sailing::FWaterSplash>& NewSplashes, const std::vector<Sailing::FWaterRing>& NewRings);
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	float FarPlaneSizeMeters = 40000.f;
@@ -492,7 +525,7 @@ private:
 	/** Foam memory (docs/foam-memory/; storm deep dive O2, O4): the foam the breakers leave, remembered for 20-40 s over
 	 *  256 m (Medium), 384 m (High) or 512 m (Ultra) round the camera at 1 m (Sailing::FFoamMemory), stepped at 10 Hz on a worker after a detail frame. M_WaterV4
 	 *  reads it (FoamMemory: R foam, G freshness; FoamMemoryRect) to draw wind-drawn streaks and the turquoise under fresh
-	 *  foam. Medium and above, not with -SailingClassicWater; -SailingNoFoamMemory turns it off, -SailingFoamMemoryHz=<2..20>
+	 *  foam. Medium and above, not with -SailingClassicWater; -SailingNoFoamMemory turns it off, -SailingFoamMemoryHz=<2..30>
 	 *  sets the step rate (10). */
 	TSharedPtr<Sailing::FFoamMemory, ESPMode::ThreadSafe> FoamMemoryState;
 	TFuture<FFoamFrame> PendingFoamMemory;
@@ -516,6 +549,14 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> HullClipTexture;
 	Sailing::FHullClipMap HullClip;
 	int32 HullClipBoatType = -1;
+	// docs/frigate-teeth/: the clip fitted to the water mesh over a long hull (FHullClipMap::Fitted). The margins the
+	// texture holds now (empty: the map as built), and the camera the rings were last placed about (Tick).
+	std::vector<float> HullClipMargins;
+	bool bLongHull = false;   // the player's boat has a hull of 20 m or more (FHullClipMap::FitsMesh), set by UpdateHullClip
+	FVector RingCamPos = FVector::ZeroVector;
+	// docs/frigate-teeth/: r.MotionVectorSimulation held on for the frame of a ring's snap (RingSnapMode 3), off again after.
+	void HoldSnapSimulation(bool bOn);
+	bool bSnapSimulationHeld = false;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Spray;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> DropletMesh;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SprayMaterial;
@@ -542,6 +583,9 @@ private:
 	struct FDroplet
 	{
 		FVector P = FVector::ZeroVector, V = FVector::ZeroVector;
+		// (Kept apart from the other pool shares below so parallel branches adding their own flags merge cleanly.)
+		uint8 bTouch = 0; // water touches' (an animal's splash): counted against its share of the pool (docs/water-touches/)
+		uint8 bStrut = 0; // a foil strut's (docs/bow-wave-4/): counted against its share of the pool
 		float Age = 0.f, Life = 1.f, Size = 0.03f;
 		uint8 Kind = 0;
 		float Seed = 0.f;
@@ -565,6 +609,21 @@ private:
 	struct FBowCrashStats { int32 Entries = 0; int32 Slaps = 0; int32 Emitted = 0; int32 Refused = 0; float MaxClosing = 0.f; float Seconds = 0.f; };
 	FBowCrashStats BowCrashStats;
 	void UpdateBowCrash(float DeltaSeconds);
+	// Water touches (docs/water-touches/, WaterTouchVisuals.cpp): the animals' splashes waiting for the next tick, the rings now,
+	// and the rings packed for M_WaterV4 (TouchRings, TouchP).
+	std::vector<Sailing::FWaterSplash> PendingTouches;
+	std::vector<Sailing::FWaterRing> TouchRingsNow;
+	Sailing::FTouchRingTable TouchTable;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> TouchRingMap;
+	bool bTouchRingsOn = false;   // TouchP.z as last set
+	struct FWaterTouchStats { int32 Splashes = 0; int32 Kicks = 0; int32 Quads = 0; int32 Refused = 0; int32 Rings = 0; int32 Skipped = 0; int32 Crowded = 0; float Seconds = 0.f; };
+	FWaterTouchStats WaterTouchStats;
+	void UpdateWaterTouches(float DeltaSeconds);
+	// Bow wave 4 (docs/bow-wave-4/, BowWave4Visuals.cpp): a foiler's struts cutting the sea (the Moth flying): a white streak
+	// on the wake grid and their sheets and rooster tails from the spray pool (High and Ultra). -SailingDebugStrutSpray logs it.
+	struct FStrutStats { int32 Crossings = 0; int32 Kicks = 0; int32 Quads = 0; int32 Refused = 0; float Seconds = 0.f; };
+	FStrutStats StrutStats;
+	void UpdateStrutSpray(float DeltaSeconds);
 	// Far wake lanes (docs/far-wake/, FarWakeVisuals.cpp): FFarWakeMap round the camera, its changed cells uploaded.
 	TUniquePtr<Sailing::FFarWakeMap> FarWake;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FarWakeTexture;

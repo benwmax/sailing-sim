@@ -886,6 +886,257 @@ bool FSailingWildlifeCircleBreakOffTest::RunTest(const FString&)
 	return true;
 }
 
+// Phase 2c (Bean Dec 2: "do animal behaviors change seasonally and with storms? and time of day"): the birds' day, season
+// and weather beyond how many there are.
+namespace WildlifeTestsLocal
+{
+	/** A bird row with its own months, activity, habitats and span. */
+	FString BirdRow(const TCHAR* Id, const TCHAR* Style, const TCHAR* Habitats, const TCHAR* Months, const TCHAR* Activity, int32 Typical,
+		int32 P90, double SpanM = 1.2)
+	{
+		return FString::Printf(TEXT("{\"id\": \"%s\", \"name\": \"%s\", \"kind\": \"bird\", \"style\": \"%s\", \"size_m\": %g, ")
+			TEXT("\"months\": [%s], \"habitats\": [%s], \"activity\": \"%s\", \"group\": {\"typical\": %d, \"p90\": %d}, \"water\": \"any\"}"),
+			Id, Id, Style, SpanM, Months, Habitats, Activity, Typical, P90);
+	}
+	/** Within Within (rad) of a heading. */
+	bool Heads(double HeadingRad, double Want, double Within) { return FMath::Abs(FMath::FindDeltaAngleRadians(Want, HeadingRad)) <= Within; }
+	int32 IndexOf(const FWildlifeTable& T, const char* Id)
+	{
+		for (int32 I = 0; I < int32(T.Birds.size()); ++I) if (T.Birds[size_t(I)].Id == Id) return I;
+		return -1;
+	}
+}
+
+// Roost flights: at dusk most cormorant and gull flocks are on their way to the roost (one bearing a world, the same every
+// day), at dawn on their way out, at noon going nowhere in particular; ospreys keep to themselves; some evening gull flights
+// come down on the water on their way.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWildlifeRoostFlightsTest, "SailingSim.Wildlife.RoostFlights", WildlifeTestsLocal::Flags)
+bool FSailingWildlifeRoostFlightsTest::RunTest(const FString&)
+{
+	using namespace WildlifeTestsLocal;
+	const TCHAR* All = TEXT("1,1,1,1,1,1,1,1,1,1,1,1");
+	FWildlifeTable T;
+	if (!LoadTable(TableJson({ BirdRow(TEXT("cormorant"), TEXT("fast_low"), TEXT("\"open_water\""), All, TEXT("day_roost_dusk"), 4, 30),
+		BirdRow(TEXT("gull"), TEXT("flap_hang"), TEXT("\"open_water\""), All, TEXT("day"), 15, 120),
+		BirdRow(TEXT("osprey"), TEXT("hover_plunge"), TEXT("\"open_water\""), All, TEXT("day"), 1, 1) }), T, *this)) return false;
+	const int32 Corm = IndexOf(T, "cormorant"), Gull = IndexOf(T, "gull"), Osprey = IndexOf(T, "osprey");
+	TestTrue(TEXT("cormorants and gulls commute, ospreys don't"),
+		CommutesToRoost(T.Birds[size_t(Corm)]) && CommutesToRoost(T.Birds[size_t(Gull)]) && !CommutesToRoost(T.Birds[size_t(Osprey)]));
+	TestTrue(TEXT("the commute: in at dusk, out at dawn, none at noon"),
+		RoostCommuteAt(17.8, 2.0) > 0.9 && RoostCommuteAt(7.0, 2.0) < -0.9 && RoostCommuteAt(12.0, 60.0) == 0.0 && RoostCommuteAt(22.0, -20.0) == 0.0);
+	FWildlifeHabitatMap Map;
+	Map.Build(RoundLake(), 0.0, 0.0);
+	{
+		FBirdFlocks A, B;
+		A.Reset(T, 1);
+		B.Reset(T, 99);
+		TestTrue(TEXT("a roost is a place: the same bearing whatever the run"), A.RoostBearingOf(Corm) == B.RoostBearingOf(Corm));
+	}
+	FBirdBudget Budget;
+	Budget.Far = 4000; Budget.Mid = 4000; Budget.Near = 4000;
+	const FBirdObservers O = At(0.0, 0.0);
+	struct FRun { int32 Aligned = 0, Airborne = 0, Flights = 0, Landed = 0; };
+	auto Run = [&](double Hour, double Elev, double Toward)
+	{
+		FBirdFlocks Flocks;
+		Flocks.Reset(T, 7);
+		Flocks.SetBudget(Budget);
+		Flocks.SetDensityScale(6.0);
+		FWildlifeConditions C = Noon(1);
+		C.LocalHour = Hour;
+		C.SunElevationDeg = Elev;
+		const double Bearing = Flocks.RoostBearingOf(Corm) + Toward;
+		std::unordered_map<uint64, int32> GullAligned;   // gull flocks seen flying the roost's way (frames)
+		FRun R;
+		const double Dt = 0.1;
+		for (int32 K = 0; K < int32(8 * 60 / Dt); ++K)
+		{
+			Flocks.Update(Dt, C, O, Map);
+			if (K % 10) continue;
+			for (const FBirdDraw& D : Flocks.Draw())
+			{
+				if (int32(D.Bird) == Corm && Airborne(D) && D.State != EBirdState::Circling)
+				{
+					++R.Airborne;
+					R.Aligned += Heads(D.HeadingRad, Bearing, PI / 4.0);
+				}
+				if (int32(D.Bird) != Gull) continue;
+				int32& Seen = GullAligned[D.Key >> 8];
+				if (Airborne(D) && Heads(D.HeadingRad, Flocks.RoostBearingOf(Gull) + Toward, PI / 4.0)) ++Seen;
+				// came down on the water after flying the roost's way for 20 s or more
+				if ((D.State == EBirdState::Landing || D.State == EBirdState::OnWater) && Seen >= 20) { ++R.Landed; Seen = -1000000; }
+			}
+		}
+		R.Flights = Flocks.Stats().RoostFlights;
+		return R;
+	};
+	const FRun Dusk = Run(17.8, 2.0, 0.0), Dawn = Run(7.0, 2.0, PI), Noon12 = Run(12.0, 60.0, 0.0);
+	auto Share = [](const FRun& R) { return R.Airborne > 0 ? double(R.Aligned) / R.Airborne : 0.0; };
+	TestTrue(FString::Printf(TEXT("dusk: cormorants fly to the roost (%.0f%% of %d airborne within 45 deg, %d roost flights)"), 100.0 * Share(Dusk),
+		Dusk.Airborne, Dusk.Flights), Dusk.Airborne > 200 && Share(Dusk) > 0.6 && Dusk.Flights >= 5);
+	TestTrue(FString::Printf(TEXT("dawn: out from it (%.0f%% of %d)"), 100.0 * Share(Dawn), Dawn.Airborne), Dawn.Airborne > 200 && Share(Dawn) > 0.6);
+	TestTrue(FString::Printf(TEXT("noon: any way (%.0f%% of %d, %d roost flights)"), 100.0 * Share(Noon12), Noon12.Airborne, Noon12.Flights),
+		Share(Noon12) < 0.45 && Noon12.Flights == 0);
+	TestTrue(FString::Printf(TEXT("evening gulls come down on the water on their way (%d flocks)"), Dusk.Landed), Dusk.Landed >= 1);
+	return true;
+}
+
+// Ahead of a storm front: the thermals end and the soaring birds go first, most flying flocks head low for the shore, the
+// swallows come out low just ahead of it, the ducks on the water sit it out; the birds come back once its rain has gone by.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWildlifeStormShelterTest, "SailingSim.Wildlife.StormShelter", WildlifeTestsLocal::Flags)
+bool FSailingWildlifeStormShelterTest::RunTest(const FString&)
+{
+	using namespace WildlifeTestsLocal;
+	const TCHAR* All = TEXT("1,1,1,1,1,1,1,1,1,1,1,1");
+	FWildlifeTable T;
+	if (!LoadTable(TableJson({ BirdRow(TEXT("gull"), TEXT("flap_hang"), TEXT("\"open_water\""), All, TEXT("day"), 6, 20),
+		BirdRow(TEXT("vulture"), TEXT("soaring"), TEXT("\"open_water\""), All, TEXT("day"), 3, 10, 1.7),
+		BirdRow(TEXT("swallow"), TEXT("insect"), TEXT("\"open_water\""), All, TEXT("day"), 4, 20, 0.33),
+		BirdRow(TEXT("duck"), TEXT("raft"), TEXT("\"open_water\""), All, TEXT("day"), 10, 40, 0.7) }), T, *this)) return false;
+	const int32 Gull = IndexOf(T, "gull"), Vulture = IndexOf(T, "vulture"), Swallow = IndexOf(T, "swallow"), Duck = IndexOf(T, "duck");
+	FWildlifeConditions C = Noon(6);
+	C.FrontSpeedMs = 12.0;
+	C.FrontMoveDeg = 90.0;
+	C.FrontAheadM = 1e9;
+	TestTrue(TEXT("no front, no warning"), StormWarning(C) == 0.0);
+	C.FrontAheadM = 12.0 * 1500.0;
+	TestTrue(TEXT("25 minutes off: none yet"), StormWarning(C) == 0.0);
+	C.FrontAheadM = 12.0 * 200.0;
+	TestTrue(TEXT("3 minutes off: full"), StormWarning(C) == 1.0);
+	C.FrontAheadM = -8000.0;
+	TestTrue(TEXT("8 km behind: over"), StormWarning(C) == 0.0);
+	FWildlifeHabitatMap Map;
+	Map.Build(RoundLake(), 0.0, 0.0);
+	FBirdFlocks Flocks;
+	Flocks.Reset(T, 3);
+	FBirdBudget Budget;
+	Budget.Far = 4000; Budget.Mid = 4000; Budget.Near = 4000;
+	Flocks.SetBudget(Budget);
+	Flocks.SetDensityScale(6.0);
+	const FBirdObservers O = At(0.0, 0.0);
+	// the front 25 minutes off at the start, by the camera at 25 minutes, 16 km past it at the end
+	const double Dt = 0.1, StartAhead = 12.0 * 1500.0, End = 2850.0;
+	struct FWindow { double Sum[4] = {}; double Duck = 0.0, GullFlocks = 0.0, GullExpected = 0.0; int32 N = 0; };
+	FWindow Before, Close, After;
+	int32 TurnsBefore = -1;
+	for (int32 K = 0; K < int32(End / Dt); ++K)
+	{
+		const double Now = K * Dt;
+		C.FrontAheadM = StartAhead - 12.0 * Now;
+		Flocks.Update(Dt, C, O, Map);
+		if (K % 10) continue;
+		FWindow* W = Now > 120.0 && Now < 300.0 ? &Before : (Now > 1320.0 && Now < 1500.0 ? &Close : (Now > 2550.0 ? &After : nullptr));
+		if (Now >= 300.0 && TurnsBefore < 0) TurnsBefore = Flocks.Stats().ShelterTurns;
+		if (!W) continue;
+		++W->N;
+		W->GullFlocks += Flocks.FlockCountOf(Gull);
+		W->GullExpected += Flocks.ExpectedNow(Gull);
+		for (const FBirdDraw& D : Flocks.Draw())
+		{
+			if (Airborne(D) && D.Bird < 4) W->Sum[D.Bird] += 1.0;
+			if (int32(D.Bird) == Duck && D.State == EBirdState::OnWater) W->Duck += 1.0;
+		}
+	}
+	auto Mean = [](const FWindow& W, int32 I) { return W.N ? W.Sum[I] / W.N : 0.0; };
+	TestTrue(FString::Printf(TEXT("nobody turns while it is 20 minutes off (%d)"), TurnsBefore), TurnsBefore == 0);
+	TestTrue(FString::Printf(TEXT("flocks turn for shelter ahead of it (%d)"), Flocks.Stats().ShelterTurns), Flocks.Stats().ShelterTurns >= 5);
+	TestTrue(FString::Printf(TEXT("gulls in the air: %.0f before, %.0f in its last 3 minutes"), Mean(Before, Gull), Mean(Close, Gull)),
+		Mean(Before, Gull) > 20.0 && Mean(Close, Gull) < 0.4 * Mean(Before, Gull));
+	TestTrue(FString::Printf(TEXT("soaring birds gone well before it: %.1f before, %.2f in its last 3 minutes"), Mean(Before, Vulture),
+		Mean(Close, Vulture)), Mean(Before, Vulture) > 3.0 && Mean(Close, Vulture) < 0.05 * Mean(Before, Vulture));
+	TestTrue(FString::Printf(TEXT("swallows out low ahead of it: %.0f before, %.0f in its last 3 minutes"), Mean(Before, Swallow),
+		Mean(Close, Swallow)), Mean(Close, Swallow) > 1.1 * Mean(Before, Swallow));
+	// (fewer arrive, and rafts leave when their stay is up, but none is sent off by the storm)
+	TestTrue(FString::Printf(TEXT("ducks on the water sit it out: %.0f before, %.0f in its last 3 minutes"), Before.N ? Before.Duck / Before.N : 0.0,
+		Close.N ? Close.Duck / Close.N : 0.0), Close.N && Before.N && Close.Duck / Close.N > 0.3 * Before.Duck / Before.N);
+	// (the first fill's flocks keep more gulls in the air for the first minutes: compare flocks against those expected)
+	TestTrue(FString::Printf(TEXT("the gulls come back once its rain has gone by: %.0f flocks for %.0f expected (%.0f before)"),
+		After.N ? After.GullFlocks / After.N : 0.0, After.N ? After.GullExpected / After.N : 0.0, Before.N ? Before.GullExpected / Before.N : 0.0),
+		After.N && Before.N && After.GullFlocks > 0.85 * After.GullExpected && After.GullExpected > 0.99 * Before.GullExpected);
+	return true;
+}
+
+// Migrant passes: in a bird's first and last months it passes high in big flocks, north in spring and south in fall, the
+// pelicans kettling up in thermals first; Franklin's gulls (sky only) are all passing; none out of season.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWildlifeMigrantPassesTest, "SailingSim.Wildlife.MigrantPasses", WildlifeTestsLocal::Flags)
+bool FSailingWildlifeMigrantPassesTest::RunTest(const FString&)
+{
+	using namespace WildlifeTestsLocal;
+	FWildlifeTable T;
+	if (!LoadTable(TableJson({ BirdRow(TEXT("pelican"), TEXT("heavy_glider"), TEXT("\"open_water\""), TEXT("1,1,1,1,0.05,0.05,0.05,0.05,0.05,1,1,1"),
+			TEXT("day"), 24, 150, 2.7),
+		BirdRow(TEXT("franklins"), TEXT("flap_hang"), TEXT("\"sky\""), TEXT("0,0,0,0.3,0.3,0,0,0,0,0.3,0.3,0"), TEXT("day"), 8, 30, 0.9),
+		BirdRow(TEXT("heron"), TEXT("wading"), TEXT("\"shallows\",\"shore\""), TEXT("1,1,1,1,1,1,1,1,1,1,1,1"), TEXT("day"), 1, 2, 1.8) }),
+		T, *this)) return false;
+	const int32 Pelican = IndexOf(T, "pelican"), Franklins = IndexOf(T, "franklins"), Heron = IndexOf(T, "heron");
+	const FWildBird& P = T.Birds[size_t(Pelican)];
+	TestTrue(TEXT("pelicans pass north in April and south in October, not in January or June"),
+		MigrationPassage(P, 4) == 1 && MigrationPassage(P, 10) == -1 && MigrationPassage(P, 1) == 0 && MigrationPassage(P, 6) == 0);
+	TestTrue(TEXT("Franklin's gulls pass in every month they are here"),
+		MigrationPassage(T.Birds[size_t(Franklins)], 4) == 1 && MigrationPassage(T.Birds[size_t(Franklins)], 5) == 1 &&
+		MigrationPassage(T.Birds[size_t(Franklins)], 11) == -1 && MigrationPassage(T.Birds[size_t(Franklins)], 7) == 0);
+	TestTrue(TEXT("year-round herons never pass"), MigrationPassage(T.Birds[size_t(Heron)], 4) == 0 && MigrationPassage(T.Birds[size_t(Heron)], 10) == 0);
+	FWildlifeHabitatMap Map;
+	Map.Build(RoundLake(), 0.0, 0.0);
+	FBirdBudget Budget;
+	Budget.Far = 4000; Budget.Mid = 4000; Budget.Near = 4000;
+	const FBirdObservers O = At(0.0, 0.0);
+	struct FRun { int32 Passes = 0, PelicanPasses = 0, Seen = 0, OnWay = 0, High = 0, Kettling = 0, Franklins = 0, FranklinsOnWay = 0; double Bearing = 0.0; };
+	auto Run = [&](int32 Month, double Minutes)
+	{
+		FBirdFlocks Flocks;
+		Flocks.Reset(T, 11);
+		Flocks.SetBudget(Budget);
+		Flocks.SetDensityScale(8.0);
+		const FWildlifeConditions C = Noon(Month);
+		FRun R;
+		R.Bearing = Flocks.MigrationBearing(Month < 7 ? 1 : -1, Month);
+		std::unordered_map<uint64, int32> PelicanFlocks;
+		const double Dt = 0.1;
+		for (int32 K = 0; K < int32(Minutes * 60.0 / Dt); ++K)
+		{
+			Flocks.Update(Dt, C, O, Map);
+			if (K % 10) continue;
+			for (const FBirdDraw& D : Flocks.Draw())
+			{
+				if (int32(D.Bird) == Pelican && (D.Key >> 8) >= FBirdFlocks::MigrantFlockIds) ++PelicanFlocks[D.Key >> 8];
+				if (!Airborne(D)) continue;
+				if (int32(D.Bird) == Franklins)
+				{
+					++R.Franklins;
+					R.FranklinsOnWay += Heads(D.HeadingRad, R.Bearing, PI / 3.0) && D.Up > 30.0;
+				}
+				if (int32(D.Bird) != Pelican || (D.Key >> 8) < FBirdFlocks::MigrantFlockIds) continue;
+				++R.Seen;
+				R.High += D.Up > 60.0;
+				if (D.State == EBirdState::Circling) ++R.Kettling;
+				else R.OnWay += Heads(D.HeadingRad, R.Bearing, PI / 3.0);
+			}
+		}
+		R.Passes = Flocks.Stats().MigrantPasses;
+		R.PelicanPasses = int32(PelicanFlocks.size());
+		return R;
+	};
+	const FRun April = Run(4, 25.0), October = Run(10, 25.0), July = Run(7, 10.0);
+	TestTrue(FString::Printf(TEXT("April's passage heads north (%.0f deg), October's south (%.0f deg)"), FMath::RadiansToDegrees(April.Bearing),
+		FMath::RadiansToDegrees(October.Bearing)), Heads(April.Bearing, 0.0, PI / 5.0) && Heads(October.Bearing, PI, PI / 5.0));
+	for (const FRun* R : { &April, &October })
+	{
+		const TCHAR* Name = R == &April ? TEXT("April") : TEXT("October");
+		TestTrue(FString::Printf(TEXT("%s: migrant passes (%d), pelicans among them (%d flocks, %d bird frames)"), Name, R->Passes, R->PelicanPasses,
+			R->Seen), R->PelicanPasses >= 2 && R->Seen > 100);
+		TestTrue(FString::Printf(TEXT("%s: the pelicans pass high (%d of %d over 60 m)"), Name, R->High, R->Seen), R->High > R->Seen * 8 / 10);
+		TestTrue(FString::Printf(TEXT("%s: on the season's heading once out of the kettle (%d of %d)"), Name, R->OnWay, R->Seen - R->Kettling),
+			R->Seen - R->Kettling > 50 && R->OnWay > (R->Seen - R->Kettling) * 8 / 10);
+		TestTrue(FString::Printf(TEXT("%s: Franklin's gulls all passing (%d of %d high on the heading)"), Name, R->FranklinsOnWay, R->Franklins),
+			R->Franklins > 100 && R->FranklinsOnWay > R->Franklins * 8 / 10);
+	}
+	TestTrue(FString::Printf(TEXT("pelicans kettle up first (%d bird frames circling in April and October)"), April.Kettling + October.Kettling),
+		April.Kettling + October.Kettling > 0);
+	TestTrue(FString::Printf(TEXT("none out of season (%d in July)"), July.Passes), July.Passes == 0);
+	return true;
+}
+
 // Birds on the water ride the waves and paddle a little (Bean Dec 2: "birds on the water do not bob but they should a
 // bit. they look fixed in place"): up and down with the surface, tilted with its slope, each bird moving on its own time
 // and never far from its place; birds in the air are left alone, landing birds ride it over their last metre and a half.

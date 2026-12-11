@@ -6,6 +6,8 @@
 #include "CloudSky.h"
 #include "LensDrops.h"
 #include "WetWorld.h"
+#include "StormLumen.h"
+#include "StormSunShadows.h"
 #include "SailingEnvironment.generated.h"
 
 class ADirectionalLight;
@@ -79,6 +81,9 @@ public:
 
 	/** 0..1 brightness of the current lightning flash, for the HUD and audio. */
 	float GetFlash() const { return Flash; }
+	/** No motion blur while rain falls (RainBlur.h, docs/rain-blur/): 1 with no rain, 0 once streaks are drawn round the
+	 *  camera, eased over a second. ApplyCameraLook scales the view's blur by it; the capture camera reads it too. */
+	float GetRainBlurTerm() const { return RainBlurTerm; }
 
 private:
 	void FindSceneActors();
@@ -201,6 +206,11 @@ private:
 	struct FWeatherMapFrame { Sailing::FWeatherMap Map; TArray<FFloat16> Half; TArray<FFloat16> TopHalf; };
 	Sailing::FWeatherMap LastWeatherMap;
 	float SunVisibility = 1.f; // smoothed transmittance toward the sun through the clouds (layered clouds)
+	/** docs/storm-sun-shadows/: the smoothing starts from the cloud map's first sample (and again after a weather-time jump);
+	 *  Fresh tells the sun-shadow rule this frame's value was seeded, not smoothed. */
+	bool bSunVisibilitySeeded = false;
+	bool bSunVisibilityFresh = false;
+	double SunVisibilityWeatherTime = 0.0;
 	bool bHasWeatherMap = false;
 	TFuture<FWeatherMapFrame> PendingWeatherMap;
 	bool bWeatherMapPending = false;
@@ -222,6 +232,9 @@ private:
 	float RainVeil = 0.3f;
 	/** -SailingRainBoldNear: the near layer's first, bolder look (RainV2.h LayerAt). */
 	bool bRainBoldNear = false;
+	/** RainBlur.h: the rain term (1 dry, 0 in rain) and whether it has taken its first value (a new actor starts at it). */
+	float RainBlurTerm = 1.f;
+	bool bRainBlurSeeded = false;
 	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
 	int64 RainDebugSecond = -1;
 	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
@@ -263,6 +276,9 @@ private:
 	/** The sky light's share of a clear day's (deck, storm darkness, night), set with the sky light; the rain's glow
 	 *  follows it (UpdateRainLight). */
 	float SceneAmbient = 1.f;
+	/** docs/rain-dusk/: the rain's share of its day light at a low sun (LightningComfort.h RainDuskLight), set in UpdateSun;
+	 *  1 from 10 degrees up. Only the rain reads it. */
+	float RainDuskLight = 1.f;
 	float BoltTime = -1.f;
 	TArray<FThunder> Thunder;
 	struct FPendingThunder { float Delay; float Loudness; float X = 0.f; float Y = 0.f; float Distance = 0.f; };
@@ -274,8 +290,14 @@ private:
 	float SkyIntensity = 1.f;
 	float FogBaseDensity = 0.02f;
 	int32 AppliedCloudShadowSamples = -1;
-	/** Storm Lumen (docs/storm-lumen/): Lumen's diffuse GI is off under the storm deck on High; put back in EndPlay. */
+	/** docs/storm-sun-shadows/: whether the sun casts shadows under a storm deck (UpdateSun). */
+	SailingSunShadows::FRule SunShadowRule;
+	/** Storm Lumen (docs/storm-lumen/, StormLumen.h): Lumen's diffuse GI is off under the storm deck on High, switched per
+	 *  view (the LumenGlobalIllumination show flag); put back in EndPlay. StormLumenRoute is the route that switched it
+	 *  off, so the same one switches it back even if -SailingClassicStormLumen changes in between (a bench list). */
 	bool bStormLumenOff = false;
+	SailingStormLumen::ERoute StormLumenRoute = SailingStormLumen::ERoute::PerView;
+	bool bStormLumenOnViewport = false;   // the show flag's console variable was missing: set on the game viewport instead
 	void SetStormLumenOff(bool bOff, double CloudDarkness);
 	/** Wet world (docs/wet-world/, storm plan item 4): the land wets in the rain where the camera is and dries after it
 	 *  (Sailing::FGroundWetness -> MPC_World.Wetness); the plants' motion switch (MPC_World.PlantWind). */
@@ -291,4 +313,5 @@ private:
 	bool bLeavesTried = false;
 	void UpdateBlownLeaves(const FVector& CamPos, float SimDt, const FVector2D& AirMs);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	friend struct FStormLumenTestAccess;   // SailingSim.Visual.StormLumen.Actor drives the switch and EndPlay
 };
