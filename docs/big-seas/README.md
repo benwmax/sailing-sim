@@ -1,7 +1,8 @@
 # Big seas: FFT long waves on the ocean (storm plan O6)
 
 Storm plan item O6, for the Jan 15 update: irregular seas that come in groups and can stand 5 to 15 m, without visible
-repeats. This is the **physics part only**, as code. Nothing in the game turns it on yet.
+repeats. The physics part came first (#905); the drawing part and the game switch follow (see Drawing below), in for the
+Dec 18 release behind `sailing.BigSeas`, **off until Bean's feel check**.
 
 ## In plain words
 
@@ -18,8 +19,8 @@ could see it, waves arrive in groups the way they do in a real sea, and the bigg
 
 What it means for sailing: the same wave height and period, but less regular. In two sea trials the average speed
 hardly changed, but the J/22 met the odd bigger wave (her biggest tilt went from 33 to 41 degrees in a 3.5 m sea). Boats
-will handle a bit differently, which is why **Bean does a feel check before it ships turned on**. That needs the drawing
-part first (the waves you see must be the waves the boat feels), which is a January material slot.
+will handle a bit differently, which is why **Bean does a feel check before it ships turned on**. With the drawing part
+the waves you see are the waves the boat feels (to a tenth of a millimetre: the Drawn check).
 
 ## What is new and what is not
 
@@ -96,19 +97,53 @@ Sea trials (same seed, 60 s settle, 240 s measured):
 | J/22 close-hauled, 20 kn, 3.5 m sea | 4.84 kn (classic 4.91) | 1.73 (2.24) | 5.0° (5.0) | 10.8° (10.5) | 41° (33) |
 | Maxi reaching, 30 kn, 6 m sea | 20.79 kn (20.60) | 14.53 (15.36) | 2.6° (2.9) | 14.2° (14.4) | 35° (39) |
 
+## Drawing (the follow-up to #905)
+
+The switch: `sailing.BigSeas` (0 off, the default until Bean's feel check; 1 on) and `-SailingBigSeas=0|1` for one run,
+which wins. `ASailingGameMode::BigSeasOn()` is the query (the hurricane's sea cap reads it: 5 m off, 12 m on).
+`ASailingGameMode::UpdateOcean` sets `FOceanParams::Layout` from it each ocean update, so turning it in the console lays
+the sea again. On the lake nothing changes (no ocean).
+
+What the water reads, with no new texture or sampler slot in either water material:
+
+- `OceanB` stays the 60 m tile. FOceanSeas' cascade 0 is FOcean's short cascade exactly, so it is uploaded from
+  `FOceanSeas::PackShort` and read as before.
+- `OceanA` is bound to an atlas instead of the 480 m tile (`AWaterSurface::BigSeasAtlas`, 264 x 199 RGBA32F, uploaded each
+  frame, blended between the two 30 Hz keys as the physics blends them): cascades 1 to 12 in a 4 x 3 grid of 66^2 blocks
+  (the 64^2 grid with a one-texel wrap gutter all round, so the hardware's bilinear read stays inside its block) and one
+  last row of 12 texels, each cascade's (cos / cell, sin / cell, 1 = running, 0). `FOceanSeas::PackAtlas` writes it.
+- `OceanParams.z` = 2 tells the shaders. `BIG_SEAS_HLSL` (make_materials.py) loops over the 12 cascades (running ones only),
+  turns the map point onto each cascade's axes, wraps it into its block and adds height and slopes.
+  - `M_WaterV4` (Medium and up): in the vertex shader only, inside the ocean mask's branch. Its slopes ride the long waves'
+    interpolator (`LongN`), so the pixel shader reads only `OceanB`, as before. The shortest ladder waves are 30 m: eight
+    vertices or more each inside the 4 m rings.
+  - `M_Water` (Low): in both its vertex and pixel nodes, as its classic ocean term.
+- `FOceanSeas::AtlasRead` is `BIG_SEAS_HLSL` line for line (the HLSL compiled as C++ against it: 1e-5 m apart, float
+  rounding). `SailingSim.Physics.BigSeas.Drawn` holds AtlasRead plus the `OceanB` read to `FOceanSeas::Sample` at 1,200
+  points over 20 km and six keys (worst 4e-5 Hs in height, 1e-4 of the slope RMS) and checks the table and every gutter.
+
+Cost (unmeasured): 12 + 12 texture reads per water vertex on the open sea only (nothing on the lake: the mask's branch);
+the CPU packs 12 grids it already evaluates for the physics and uploads 840 KB a frame. The Mac's water gate on the
+Gulf and Ocean gale views with `-SailingBigSeas=1` says what it really costs; the ship-wake lesson (#907: code skipped by a
+branch still cost registers) is why the lake storm view must stay at main's numbers too.
+
 ## Asked of the Mac and PC
 
 Mac: build, `SailingSim.Physics.BigSeas` (about 3 minutes, most of it SeaTrials), the Physics suite, the boats gate, `scripts/polar.sh --quick`
 and `--sea gale` (all unchanged: nothing reads BigSeas but the new tests). PC: MSVC build, the same tests, and the Cost
 check's numbers (a key's grids).
 
+For the drawing PR (needs `bean-approved` after its last push: make_materials.py): Mac `MATERIALS_ONLY=build_water,build_water_v4`
+rebuild and commit of `M_Water`/`M_WaterV4`, build, `SailingSim.Physics.BigSeas` and `SailingSim.Visual`, the water gate as usual
+(lake storm view at main's numbers), the Gulf and Ocean gale views with and without `-SailingBigSeas=1` (fps, GPU water
+slice), and stills: Gulf gale from the chase camera and a low wide view, with and without, plus a 60 s recording with it on.
+PC: MSVC build and the same tests.
+
 ## Left for later
 
-- **Drawing (January, material slot, needs `bean-approved`)**: `AWaterSurface` uploads the running cascades (`FOceanSeas::Evaluate`,
-  six interleaved floats a node) and `M_WaterV4`'s ocean term reads them, turned by each cascade's rotation. Then a game switch
-  (`-SailingBigSeas` or a weather field) and Bean's feel check. Talk to the GPU water thread (item 7) first: if the long waves
-  move to the GPU too, the physics keeps this CPU copy.
+- **Bean's feel check**, then `sailing.BigSeas` 1 by default. If GPU water (#902) moves the long waves to the GPU too, the
+  physics keeps this CPU copy.
 - Horizontal (choppy) displacement for sharper crests: drawing only, like classic.
 - The 16 added-resistance bins stop at 500 m; a 17 s swell's longest waves fold into the last bin (harmless: a boat feels
   waves near her own length).
-- The hurricane cap (O7): raise from 5 m when BigSeas is on in the game.
+- The hurricane cap (O7): 5 m with big seas off, 12 m on (`ASailingGameMode::BigSeasOn()`).

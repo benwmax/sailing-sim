@@ -1246,6 +1246,30 @@ bool ASailingGameMode::ShipWakesOn()
 	return ShipWakeLocal::GShipWakes != 0 && !NoArg.Get();
 }
 
+namespace BigSeasLocal
+{
+	// The release switch: 0 keeps the classic two-cascade ocean (480 m and 60 m tiles) the game shipped with.
+	int32 GBigSeas = 0;
+	FAutoConsoleVariableRef CVarBigSeas(TEXT("sailing.BigSeas"), GBigSeas,
+		TEXT("Big seas (1 on, 0 off): the open sea on a ladder of 13 FFT cascades (docs/big-seas/), in the physics and the water."));
+}
+
+bool ASailingGameMode::BigSeasOn()
+{
+	// -SailingBigSeas=0|1 (or a bare -SailingBigSeas) beats the console variable; read again after a bench list's swap.
+	static uint32 Gen = MAX_uint32;
+	static int32 Arg = -1;
+	if (Gen != SailingArgs::Generation())
+	{
+		Gen = SailingArgs::Generation();
+		Arg = -1;
+		int32 Value = 0;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingBigSeas="), Value)) Arg = Value != 0 ? 1 : 0;
+		else if (FParse::Param(SailingArgs::Dev(), TEXT("SailingBigSeas"))) Arg = 1;
+	}
+	return Arg >= 0 ? Arg == 1 : BigSeasLocal::GBigSeas != 0;
+}
+
 namespace SailingGameModeSpouts
 {
 	// docs/waterspouts/: the vortex is separable. 0 keeps the spouts' air off the boats (sails, hull, spray: no knockdown)
@@ -1422,9 +1446,12 @@ void ASailingGameMode::UpdateOcean(double WindKnots, double WindFromDeg)
 	}
 	float SwellArg = 0.f;
 	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingSwell="), SwellArg)) P.SwellHs = SwellArg;
+	// docs/big-seas/: the ladder (physics and water) or the classic two tiles.
+	P.Layout = BigSeasOn() ? EOceanLayout::BigSeas : EOceanLayout::Classic;
 	const FOceanParams& Old = Ocean->GetParams();
 	const bool bChanged = !bOceanConfigured || FMath::Abs(P.WindMs - Old.WindMs) > 0.4 || FMath::Abs(FMath::UnwindRadians(P.WindFromRad - Old.WindFromRad)) > 0.1
-		|| P.SwellHs != Old.SwellHs || P.SwellTp != Old.SwellTp || P.SwellFromRad != Old.SwellFromRad || P.WindSeaHs != Old.WindSeaHs || P.WindSeaTp != Old.WindSeaTp;
+		|| P.SwellHs != Old.SwellHs || P.SwellTp != Old.SwellTp || P.SwellFromRad != Old.SwellFromRad || P.WindSeaHs != Old.WindSeaHs || P.WindSeaTp != Old.WindSeaTp
+		|| P.Layout != Old.Layout;
 	if (!bChanged) return;
 	const double OldHs = Ocean->SignificantHeight();
 	Ocean->Configure(P);

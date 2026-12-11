@@ -710,10 +710,82 @@ namespace Sailing
 			return R;
 		}
 
+		FLongWaveCheck Drawn()
+		{
+			// docs/big-seas/ (drawing): what the water draws is what the boats float on. The shader's reads (FOceanSeas::
+			// AtlasRead, BIG_SEAS_HLSL's mirror, plus OceanB's 60 m tile as M_WaterV4 reads it) against FOceanSeas::Sample,
+			// across tiles, gutters and keys; and the atlas' table and gutters themselves.
+			FLongWaveCheck R;
+			R.Name = "Drawn";
+			R.bPass = true;
+			for (const FSeaCase& S : { kSeas[0], kSeas[2], kSeas[4] })
+			{
+				auto O = OceanFor(S, EOceanLayout::BigSeas);
+				const FOceanSeas* B = O->GetSeas();
+				FPortableRandom Rng(77);
+				double WorstH = 0.0, WorstS = 0.0, SlopeVar = 0.0;
+				std::vector<FOceanModeInfo> M;
+				B->ModeList(M);
+				for (const FOceanModeInfo& I : M) SlopeVar += I.Variance * (I.Kx * I.Kx + I.Ky * I.Ky);
+				const double SlopeRms = std::sqrt(SlopeVar);
+				std::vector<float> Atlas, Short;
+				int Points = 0;
+				for (int Key = 0; Key < 6; ++Key)
+				{
+					const double T = 17.0 + Key * 431.7 + Rng.Uniform01() / 30.0;
+					B->PackAtlas(T, Atlas);
+					B->PackShort(T, Short);
+					for (int K = 0; K < 200; ++K)
+					{
+						const double X = (Rng.Uniform01() - 0.5) * 20000.0, Y = (Rng.Uniform01() - 0.5) * 20000.0;
+						double H, Sx, Sy;
+						FOceanSeas::AtlasRead(Atlas.data(), X, Y, H, Sx, Sy);
+						// OceanB as the shaders read it (texel i, j = node at x = i cell, y = j cell, wrapping bilinear).
+						const double Cell = FOceanSeas::Cascade(0).Tile / FOceanSeas::N;
+						const double U = X / Cell, W = Y / Cell;
+						const double FU = std::floor(U), FW = std::floor(W);
+						const int U0 = int(((int64_t(FU) % FOceanSeas::N) + FOceanSeas::N) % FOceanSeas::N), W0 = int(((int64_t(FW) % FOceanSeas::N) + FOceanSeas::N) % FOceanSeas::N);
+						const int U1 = (U0 + 1) % FOceanSeas::N, W1 = (W0 + 1) % FOceanSeas::N;
+						const double TU = U - FU, TW = W - FW;
+						for (int Ch = 0; Ch < 3; ++Ch)
+						{
+							auto V = [&](int A, int Bn) { return double(Short[(size_t(A) * FOceanSeas::N + Bn) * 4 + Ch]); };
+							const double Sb = (1.0 - TU) * ((1.0 - TW) * V(U0, W0) + TW * V(U0, W1)) + TU * ((1.0 - TW) * V(U1, W0) + TW * V(U1, W1));
+							(Ch == 0 ? H : Ch == 1 ? Sx : Sy) += Sb;
+						}
+						double Ph, Pv, Psx, Psy;
+						B->Sample(X, Y, T, Ph, Pv, Psx, Psy);
+						WorstH = std::max(WorstH, std::abs(H - Ph) / O->SignificantHeight());
+						WorstS = std::max(WorstS, std::max(std::abs(Sx - Psx), std::abs(Sy - Psy)) / SlopeRms);
+						++Points;
+					}
+				}
+				// The table and the gutters: each running cascade's turn and cell, each gutter its wrapped node.
+				bool bTable = true, bGutter = true;
+				for (int C = 1; C < FOceanSeas::NumCascades; ++C)
+				{
+					const float* Q = &Atlas[(size_t(FOceanSeas::AtlasHeight - 1) * FOceanSeas::AtlasWidth + C - 1) * 4];
+					const double Cell = FOceanSeas::Cascade(C).Tile / FOceanSeas::N, Rot = FOceanSeas::Cascade(C).RotationDeg * kDegToRad;
+					if (std::abs(Q[0] - std::cos(Rot) / Cell) > 1e-6 || std::abs(Q[1] - std::sin(Rot) / Cell) > 1e-6 || (Q[2] > 0.5f) != B->IsRunning(C)) bTable = false;
+					const int BX = ((C - 1) % FOceanSeas::AtlasCols) * FOceanSeas::AtlasBlock, BY = ((C - 1) / FOceanSeas::AtlasCols) * FOceanSeas::AtlasBlock;
+					auto At = [&](int Tx, int Ty, int Ch) { return Atlas[(size_t(BY + Ty) * FOceanSeas::AtlasWidth + BX + Tx) * 4 + Ch]; };
+					for (int K = 0; K < FOceanSeas::AtlasBlock; ++K)
+						for (int Ch = 0; Ch < 3; ++Ch)
+							if (At(0, K, Ch) != At(FOceanSeas::N, K, Ch) || At(FOceanSeas::N + 1, K, Ch) != At(1, K, Ch)
+								|| At(K, 0, Ch) != At(K, FOceanSeas::N, Ch) || At(K, FOceanSeas::N + 1, Ch) != At(K, 1, Ch)) bGutter = false;
+				}
+				const bool bOk = WorstH < 3e-4 && WorstS < 1e-3 && bTable && bGutter;
+				R.bPass = R.bPass && bOk;
+				R.Lines.push_back(Format("%s: drawn against the physics at %d points over 20 km and six keys: height %.1e Hs, slopes %.1e of their RMS (limits 3e-4, 1e-3); table %s, gutters %s",
+					S.Name, Points, WorstH, WorstS, bTable ? "ok" : "WRONG", bGutter ? "ok" : "WRONG"));
+			}
+			return R;
+		}
+
 		std::vector<FLongWaveCheck> RunAll()
 		{
 			return { ClassicUnchanged(), Spectrum(), MatchesDirectSum(), Interpolation(), NoRepeat(), NoTimeRepeat(), Groups(), Determinism(),
-				Depth(), SeaTrials(), Cost() };
+				Depth(), SeaTrials(), Cost(), Drawn() };
 		}
 	}
 }

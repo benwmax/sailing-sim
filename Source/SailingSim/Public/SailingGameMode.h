@@ -51,6 +51,12 @@ public:
 	void SetWakeSources(const TArray<Sailing::FWakeSource>& Sources) { PendingWake = Sources; }
 	/** sailing.ShipWakes (1 on) and -SailingNoShipWakes for one run. */
 	static bool ShipWakesOn();
+	/**
+	 * Big seas (docs/big-seas/): the open sea on FOceanSeas' ladder of FFT cascades (5 to 15 m seas in groups, no visible
+	 * repeat) for the physics and the water. sailing.BigSeas (0 off, 1 on; off until Bean's feel check) and
+	 * -SailingBigSeas=0|1 for one run, which wins. Read each ocean update: switching it lays the sea again.
+	 */
+	static bool BigSeasOn();
 	const Sailing::FWeatherState& GetWeatherState() const { return WeatherState; }
 	const Sailing::FWeatherSystem& GetWeather() const { return Weather; }
 	/** The weather's name for the player (HUD, logbook): the preset's, or "Gale" for the Ocean gale card (docs/ocean-gale/:

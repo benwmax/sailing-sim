@@ -811,6 +811,11 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   Storm reference set (`docs/storm-reference/`): `scripts/storm-reference.sh` / `storm-reference-win.ps1`, views in
   `scripts/storm-reference-views.txt`, `-SailingOceanGale` runs the Ocean gale card from the command line; frame budget in
   `docs/storm-budget/`.
+- Big seas (`docs/big-seas/`, storm plan O6): `FOceanParams::Layout = BigSeas` puts the ocean on `FOceanSeas` (`OceanSeas.h`: 13
+  64^2 cascades, root-two wavelength steps from 30 m, tiles 8 shortest waves turned by the golden angle; cascade 0 is FOcean's 60 m
+  tile) for every physics read. `sailing.BigSeas` / `-SailingBigSeas=0|1` (`ASailingGameMode::BigSeasOn`, off by default) sets it;
+  the water then binds `OceanA` to `FOceanSeas::PackAtlas`'s atlas (`OceanParams.z` 2) and `BIG_SEAS_HLSL` reads it (M_WaterV4's
+  vertices, M_Water's both nodes); `FOceanSeas::AtlasRead` mirrors it line for line (keep them in step). `SailingSim.Physics.BigSeas.*`.
 - Calibration knobs, if the polar drifts: residuary table and `AddedResistanceCoef` (hull), sail `InducedAspectRatio`,
   keel/rudder area and `Center`. Don't tune to make a single test pass; check `--scenarios` too.
 - Avoid identifiers that collide with Unreal macros in physics code (`PI`, `check`, `verify`).

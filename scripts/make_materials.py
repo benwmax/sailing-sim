@@ -216,6 +216,32 @@ def wave_terms(kind):
     return "\n".join(lines)
 
 
+
+# docs/big-seas/: the open sea's long waves on FOceanSeas' ladder (sailing.BigSeas). AWaterSurface then binds OceanA to an
+# atlas instead of the 480 m tile (OceanP.z = 2): cascades 1 to 12 of the ladder in a 4 x 3 grid of 66^2 blocks (the 64^2
+# grid with a one-texel wrap gutter all round, so the hardware's bilinear read stays inside its block) and one last row
+# of 12 texels, each cascade's (cos / cell, sin / cell, 1 = running, 0). Texel RGBA = height, slope x, slope y (map frame).
+# OceanB (cascade 0, the 60 m tile) is read as before. Keep it line for line with FOceanSeas::AtlasRead (OceanSeas.cpp).
+# Read through OceanA's own sampler: no new texture or sampler slot.
+BIG_SEAS_HLSL = """
+float bh = 0.0, bsx = 0.0, bsy = 0.0;
+[branch] if (OceanP.z > 1.5)
+{
+    [loop] for (int bc = 0; bc < 12; bc++)
+    {
+        float4 bq = OceanA.SampleLevel(OceanASampler, float2((bc + 0.5) / 264.0, 198.5 / 199.0), 0);
+        [branch] if (bq.z > 0.5)
+        {
+            float2 bu = float2(bq.x * p.x + bq.y * p.y, -bq.y * p.x + bq.x * p.y);   // cells along the cascade's axes
+            float2 bf = frac(bu / 64.0) * 64.0;
+            float2 bo = float2(fmod((float)bc, 4.0), floor(bc / 4.0)) * 66.0 + 1.5;
+            float4 bv = OceanA.SampleLevel(OceanASampler, (float2(bf.y, bf.x) + bo) / float2(264.0, 199.0), 0);
+            bh += bv.r; bsx += bv.g; bsy += bv.b;
+        }
+    }
+}
+"""
+
 WPO_CODE = """
 float3 p = P * 0.01;
 float3 cam = Cam * 0.01;
@@ -234,9 +260,10 @@ float om = 0.0;
 [branch] if (om > 0.001)
 {
     float of = om * saturate(1.0 - distance(p.xy, cam.xy) / OceanP.w);
-    float4 oa = OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
+    float4 oa = OceanP.z > 1.5 ? 0.0 : OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
     float4 ob = OceanB.SampleLevel(OceanBSampler, float2(p.y, p.x) / OceanP.y + 0.5 / 64.0, 0);
-    ho = (oa.r + ob.r) * of;
+""" + BIG_SEAS_HLSL + """
+    ho = (oa.r + ob.r + bh) * of;
 }
 return float3(0.0, 0.0, (h * fade + ho) * 100.0);
 """
@@ -264,11 +291,12 @@ float om = 0.0;
 [branch] if (om > 0.001)
 {
     float of = om * saturate(1.0 - distance(p.xy, cam.xy) / OceanP.w);
-    float4 oa = OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
+    float4 oa = OceanP.z > 1.5 ? 0.0 : OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
     float4 ob = OceanB.SampleLevel(OceanBSampler, float2(p.y, p.x) / OceanP.y + 0.5 / 64.0, 0);
-    ho = (oa.r + ob.r) * of;
-    sx += (oa.g + ob.g) * of;
-    sy += (oa.b + ob.b) * of;
+""" + BIG_SEAS_HLSL + """
+    ho = (oa.r + ob.r + bh) * of;
+    sx += (oa.g + ob.g + bsx) * of;
+    sy += (oa.b + ob.b + bsy) * of;
     h += ho;
 }
 // Cat's paws: local wind relative to 15 kn, from the same wind field the sails feel (CPU-filled map).
@@ -4270,7 +4298,7 @@ float wkN = 0.0, wkP = 0.0;
     [branch] if (all(wgp > 0.0) && all(wgp < 1.0)) wkP = WakeGridPrev.SampleLevel(WakeGridPrevSampler, float2(wgp.y, wgp.x), 0).r;
 }
 h += WakeBlend < 0.999 ? lerp(wkP, wkN, WakeBlend) : wkN;
-float ho = 0.0;
+float ho = 0.0, osx = 0.0, osy = 0.0;
 float om = 0.0;
 [branch] if (OceanP.z > 0.0)
 {
@@ -4281,12 +4309,16 @@ float om = 0.0;
 [branch] if (om > 0.001)
 {
     float of = om * saturate(1.0 - dist / OceanP.w);
-    float4 oa = OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
+    float4 oa = OceanP.z > 1.5 ? 0.0 : OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
     float4 ob = OceanB.SampleLevel(OceanBSampler, float2(p.y, p.x) / OceanP.y + 0.5 / 64.0, 0);
-    ho = (oa.r + ob.r) * of;
+""" + BIG_SEAS_HLSL + """
+    ho = (oa.r + ob.r + bh) * of;
+    // docs/big-seas/: the ladder's slopes go to the pixels with the long waves' (its shortest waves are 30 m, eight
+    // vertices or more each out to 4 m rings), so the pixel shader reads only cascade 0 (OceanB) as before.
+    osx = bsx * of; osy = bsy * of;
 }
 // The long waves' slopes and fold for the pixels (interpolated), from the same sincos.
-LongN = float4(lsx, lsy, ljxx * ljyy - ljxy * ljxy, 0.0);
+LongN = float4(lsx + osx, lsy + osy, ljxx * ljyy - ljxy * ljxy, 0.0);
 // The shore: waves grow a little as they feel the bottom (shoaling) and die on the beach.
 float2 su = (p.xy - ShoreRect.xy) / ShoreRect.z;
 float swRise = 0.0;
@@ -4765,7 +4797,8 @@ float om = 0.0;
 [branch] if (om > 0.001)
 {
     float of = om * saturate(1.0 - dist / OceanP.w);
-    float4 oa = OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
+    // docs/big-seas/: OceanA is the ladder's atlas then, already in LongN from the vertices.
+    float4 oa = OceanP.z > 1.5 ? 0.0 : OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
     float4 ob = OceanB.SampleLevel(OceanBSampler, float2(p.y, p.x) / OceanP.y + 0.5 / 64.0, 0);
     sx += (oa.g + ob.g) * of; sy += (oa.b + ob.b) * of;
 }
