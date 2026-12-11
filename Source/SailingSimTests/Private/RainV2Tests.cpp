@@ -187,6 +187,56 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Light: streaks add light on a dark backdrop"), New > Bg + 0.1f);
 		TestTrue(TEXT("Light: the veil dims less than it lights"), StreakVeil < 1.f && StreakLift >= 1.f);
 	}
+	// Gust sheets in the far curtains (docs/rain-sheets): the old veil's mean, 3 to 1 at the strongest, flat with no depth,
+	// whole over the repeat (the wrapped travel never jumps), the same frame for the same travel, depth by the gusts.
+	{
+		const int32 N = 25200;   // 0.5 m steps over the repeat
+		double Sum = 0.0;
+		TArray<float> Veils;
+		Veils.Reserve(N);
+		for (int32 K = 0; K < N; ++K)
+		{
+			const double S = CurtainSheetRepeatM * double(K) / double(N);
+			const float V = CurtainVeilMean * (1.f + CurtainDepthMax * CurtainBand(S));
+			Veils.Add(V);
+			Sum += V;
+		}
+		Veils.Sort();
+		const double Mean = Sum / N;
+		const float P05 = Veils[N / 20], P95 = Veils[N - 1 - N / 20];
+		TestTrue(FString::Printf(TEXT("Sheets: the veil keeps the old mean 0.55 (%.4f)"), Mean), FMath::Abs(Mean - 0.55) < 0.02);
+		TestTrue(FString::Printf(TEXT("Sheets: thick to thin about 3 to 1 at the strongest (p95/p5 %.2f)"), P95 / P05), P95 / P05 > 2.f && P95 / P05 <= 3.01f);
+		TestTrue(TEXT("Sheets: depth 0 is flat (the old mean)"), FMath::IsNearlyEqual(CurtainVeilAt(1234.5, 99.0, 1.0, 0.0, 0.0, 0.f), CurtainVeilMean));
+		bool bWhole = true;
+		for (double S = -20000.0; S < 30000.0; S += 137.3)
+			bWhole &= FMath::IsNearlyEqual(CurtainBand(S), CurtainBand(S + CurtainSheetRepeatM), 1e-4f);
+		TestTrue(TEXT("Sheets: whole over the repeat, so the wrapped travel never jumps"), bWhole);
+		float Step = 0.f;
+		for (double S = 0.0; S < CurtainSheetRepeatM; S += 1.0) Step = FMath::Max(Step, FMath::Abs(CurtainBand(S + 1.0) - CurtainBand(S)));
+		TestTrue(FString::Printf(TEXT("Sheets: soft, no edge steps (largest 1 m step %.3f)"), Step), Step < 0.06f);
+		const double DX = 0.6, DY = 0.8;
+		TestEqual(TEXT("Sheets: the same travel draws the same veil"), CurtainVeilAt(3000.0, -800.0, DX, DY, 4321.0, 0.5f), CurtainVeilAt(3000.0, -800.0, DX, DY, 4321.0, 0.5f));
+		TestEqual(TEXT("Sheets: travel moves the bands downwind"), CurtainVeilAt(1000.0 + 250.0 * DX, 500.0 + 250.0 * DY, DX, DY, 250.0, 0.5f),
+			CurtainVeilAt(1000.0, 500.0, DX, DY, 0.0, 0.5f), 1e-4f);
+		TestTrue(TEXT("Sheets: the bend stays within its reach"), FMath::Abs(CurtainBend(1234.0)) <= CurtainBendM + 1e-3f);
+		TestEqual(TEXT("Sheets: calm rain is nearly even"), CurtainSheetDepth(0.5f), CurtainDepthMin);
+		TestEqual(TEXT("Sheets: an outflow or a gale is 3 to 1"), CurtainSheetDepth(3.f), CurtainDepthMax);
+	}
+	// The sheets' clock: summed at the wind, so a change of wind changes the speed, not the place.
+	{
+		FSheetClock Clock;
+		Clock.Advance(100.0, 10.0);
+		for (int32 K = 1; K <= 120; ++K) Clock.Advance(100.0 + K / 120.0, 10.0);
+		TestEqual(TEXT("Sheet clock: 1 s at 10 m/s is 10 m"), Clock.TravelM, 10.0, 1e-6);
+		Clock.Advance(101.5, 20.0);
+		TestEqual(TEXT("Sheet clock: a stronger wind goes faster from here on, no jump"), Clock.TravelM, 20.0, 1e-6);
+		Clock.Advance(50.0, 20.0);
+		TestEqual(TEXT("Sheet clock: time going back starts again from there"), Clock.TravelM, 20.0, 1e-6);
+		Clock.Advance(50.5, 20.0);
+		TestEqual(TEXT("Sheet clock: ...and goes on"), Clock.TravelM, 30.0, 1e-6);
+		Clock.TravelM = 13000.0;
+		TestEqual(TEXT("Sheet clock: wrapped for the curtains"), Clock.Wrapped(CurtainSheetRepeatM), 400.0, 1e-6);
+	}
 	return true;
 }
 

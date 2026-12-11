@@ -671,6 +671,10 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   `-SailingNoRainDrops`, `-SailingRainLayers=<n>`; `SailingSim.Visual.RainV2`. Streaks add light (`AddLight`, `Lift`, `Veil`:
   the translucent blend multiplies the emissive by the opacity again, so the old wiring drew darker lines); `-SailingRainLift=`,
   `-SailingRainVeil=`, `-SailingRainOldBlend`, `-SailingRainLate` (`M_RainLate`, after motion blur).
+  Far gust sheets (`docs/rain-sheets/`): `M_RainCurtain`'s `veil` is a band field in the world travelling with the wind the
+  rain is in (`RainV2.h CurtainVeilAt`, `FSheetClock`: one clock with the near layers' bands), depth by the gusts
+  (`CurtainSheetDepth`); `Tools/rain/check_rain_sheets.py` mirrors the shader lines. `-SailingRainSheets=0` (old veil),
+  `-SailingDebugRainSheets` (magenta bands), `-SailingRainSheetDepth=`, `-SailingRainSheetCells="a,b[,bend]"`.
 - Far rain shafts (`docs/rain-curtain-shafts/`): M_RainCurtain's striae and M_RainWall's shafts are 1D value noise on `BOAT_HASH_HLSL` (seeded per curtain), never an even product of sines (it drew a picket fence along the horizon); `ShaftGain`, `-SailingRainShafts=<f>`; `Tools/rain/check_rain_shafts.py` mirrors the lines.
 - Rain hits (`docs/rain-hits/`): `RainHits.h` counts the drops landing per m2 per s from the rain's rate (Marshall and Palmer);
   M_WaterV4's `RAIN_HITS_CODE` draws rings (drops over 2 mm; two or three cell sizes, fading with the local wind, added after

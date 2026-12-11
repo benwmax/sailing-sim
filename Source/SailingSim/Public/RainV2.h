@@ -319,4 +319,108 @@ namespace SailingRain
 	{
 		return Strength * FMath::Pow(FMath::Clamp(CosToSun, 0.f, 1.f), SunGlintPower);
 	}
+
+	/**
+	 * Gust sheets in the far rain (docs/rain-sheets/, Dec 18, the storm research thread's brief "gust sheets you can see").
+	 * The near layers' bands sit inside one 55 m band (the whole shower thickens and thins, nothing crosses the view), so the
+	 * far curtains (M_RainCurtain) carry the sheets: heavier veils in broad, soft, uneven bands that travel with the wind, a
+	 * few hundred metres apart. Their `veil` term was "0.55 + 0.45 sin(...)" along each card, fixed to the card; now it is a
+	 * field in the world: s = (map position . the sheets' direction) - the distance they have travelled + a slow bend by the
+	 * cross-wind place (a band arrives as a ragged arc), and two sizes of 1D value noise on s on the exact integer hash
+	 * (BOAT_HASH_HLSL, as #929's shafts), periodic over CurtainSheetRepeatM so the travel can be wrapped without a jump.
+	 * veil = 0.55 (1 + Depth b), b in [-1, 1] with mean 0: the old veil's mean, so the rain on screen is the same amount,
+	 * only where it sits changes. Depth 0.5 is 3 to 1 between thickest and thinnest; it follows the gusts (CurtainSheetDepth).
+	 */
+	inline constexpr double CurtainSheetRepeatM = 12600.0;   // 63 x 200 m, 24 x 525 m
+	inline constexpr float CurtainCellAM = 200.f;            // a thick band every ~800 m, lesser ones between
+	inline constexpr float CurtainCellBM = 525.f;            // (the brief's 350/900 m: every ~1.3 km, two a card)
+	inline constexpr float CurtainBendM = 300.f;             // how far a band bends along the wind (each way)
+	inline constexpr float CurtainBendCellM = 3000.f;        // over this much of the cross-wind
+	inline constexpr float CurtainVeilMean = 0.55f;          // the old veil's mean
+	inline constexpr float CurtainBandGain = 3.f;            // noise (mean 0.5) to b: clamp(3 (n - 0.5), -1, 1)
+	/** Depth by the gusts' size in m/s (gust intensity x the wind the rain is in): nearly even in steady rain, 3 to 1 in an
+	 *  outflow or a gale (Thunderstorm outflow ~2.6 m/s, the Mistral ~2.6, the Ocean gale ~3.2, steady rain under 1). */
+	inline constexpr float CurtainDepthMin = 0.15f;
+	inline constexpr float CurtainDepthMax = 0.5f;
+	inline constexpr float CurtainGustLowMs = 1.f;
+	inline constexpr float CurtainGustHighMs = 2.5f;
+
+	inline float CurtainSheetDepth(float GustMs)
+	{
+		return FMath::Lerp(CurtainDepthMin, CurtainDepthMax, FMath::SmoothStep(CurtainGustLowMs, CurtainGustHighMs, GustMs));
+	}
+
+	/** BOAT_HASH_HLSL's BHASH on an integer cell (x, y): the shader's hash bit for bit. */
+	inline float BHash(int32 X, int32 Y)
+	{
+		const uint32 K = 1103515245u, UX = uint32(X), UY = uint32(Y);
+		const uint32 QX = K * ((UX >> 1u) ^ UY), QY = K * ((UY >> 1u) ^ UX);
+		const uint32 N = K * (QX ^ (QY >> 3u));
+		return float(N >> 8) * (1.f / 16777216.f);
+	}
+
+	/** 1D value noise with Cells cells over RepeatM (periodic), at T cells, seeded: the material's ga/gb lines. */
+	inline float PeriodicValueNoise(double T, double Cells, int32 Seed)
+	{
+		double I = FMath::FloorToDouble(T);
+		double F = T - I;
+		F = F * F * (3.0 - 2.0 * F);
+		I -= Cells * FMath::FloorToDouble(I / Cells);
+		const double I1 = I + 1.0 >= Cells ? 0.0 : I + 1.0;
+		return float(FMath::Lerp(double(BHash(int32(I), Seed)), double(BHash(int32(I1), Seed)), F));
+	}
+
+	/** The band, b in [-1, 1], at S metres along the wind (after the travel and the bend), as RAIN_CURTAIN_CODE draws it. */
+	inline float CurtainBand(double S, float CellA = CurtainCellAM, float CellB = CurtainCellBM, double RepeatM = CurtainSheetRepeatM)
+	{
+		const double NA = FMath::Max(FMath::FloorToDouble(RepeatM / FMath::Max(double(CellA), 1.0) + 0.5), 1.0);
+		const double NB = FMath::Max(FMath::FloorToDouble(RepeatM / FMath::Max(double(CellB), 1.0) + 0.5), 1.0);
+		const float VA = PeriodicValueNoise(S * NA / RepeatM, NA, 211);
+		const float VB = PeriodicValueNoise(S * NB / RepeatM + 0.37, NB, 1211);
+		return FMath::Clamp(CurtainBandGain * (0.6f * VA + 0.4f * VB - 0.5f), -1.f, 1.f);
+	}
+
+	/** The bend (m along the wind) at Cross metres across it: a slow noise, so a band is a ragged arc, not a ruler line. */
+	inline float CurtainBend(double Cross, float BendM = CurtainBendM, float BendCellM = CurtainBendCellM)
+	{
+		const double K = Cross / FMath::Max(double(BendCellM), 1.0);
+		const double I = FMath::FloorToDouble(K);
+		double F = K - I;
+		F = F * F * (3.0 - 2.0 * F);
+		const double V = FMath::Lerp(double(BHash(int32(I), 2311)), double(BHash(int32(I) + 1, 2311)), F);
+		return BendM * float(2.0 * V - 1.0);
+	}
+
+	/** The curtain's veil at a map point (m) for the sheets' direction (unit, downwind), travel (m, wrapped) and depth. */
+	inline float CurtainVeilAt(double X, double Y, double DirX, double DirY, double TravelM, float Depth)
+	{
+		const double Cross = X * -DirY + Y * DirX;
+		const double S = X * DirX + Y * DirY - TravelM + CurtainBend(Cross);
+		return CurtainVeilMean * (1.f + Depth * CurtainBand(S));
+	}
+
+	/**
+	 * The sheets' clock, shared by the near layers (wrapped to SheetRepeatM) and the far curtains (CurtainSheetRepeatM): the
+	 * distance the sheets have travelled, summed on the sim clock at the wind the rain is in. (The near bands' phase used to
+	 * be sim time x the current wind: when the wind rose 1 m/s a quarter of an hour in, the bands jumped 900 m; through a
+	 * front's arrival they raced at hundreds of m/s.) A step back in time or of over a second starts it again from there.
+	 */
+	struct FSheetClock
+	{
+		double TravelM = 0.0;
+		double LastSim = -1.0;
+
+		void Advance(double SimNow, double WindMs)
+		{
+			const double Dt = SimNow - LastSim;
+			if (LastSim >= 0.0 && Dt > 0.0 && Dt <= 1.0) TravelM += Dt * FMath::Max(WindMs, 0.0);
+			LastSim = SimNow;
+		}
+
+		double Wrapped(double RepeatM) const
+		{
+			const double P = FMath::Fmod(TravelM, RepeatM);
+			return P < 0.0 ? P + RepeatM : P;
+		}
+	};
 }

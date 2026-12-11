@@ -8,6 +8,7 @@
 #include "WetWorld.h"
 #include "StormLumen.h"
 #include "StormSunShadows.h"
+#include "RainV2.h"
 #include "SailingEnvironment.generated.h"
 
 class ADirectionalLight;
@@ -96,6 +97,8 @@ private:
 	void UpdateRain(const FVector& CameraPos);
 	/** W5b: the storm's rain curtains and rain foot from afar, where the rain field (FStormRain or the radar) says it rains. */
 	void UpdateRainCurtains(const FVector& CameraPos, float DeltaSeconds);
+	/** docs/rain-sheets: the gust sheets' wind, travel (one clock for the near layers and the far curtains) and depth. */
+	void AdvanceRainSheets();
 	void UpdateRainWall(const FVector& CameraPos);
 	/** docs/waterspouts/: each spout's funnel and spray skirt (WaterspoutVisuals.cpp), rebuilt each frame from the game
 	 * mode's spouts (Waterspout.h's shape: FunnelRadiusAt, FunnelOpacityAt, SprayRingRadius). */
@@ -231,6 +234,19 @@ private:
 	bool bRainBlurSeeded = false;
 	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
 	int64 RainDebugSecond = -1;
+	/** docs/rain-sheets (RainV2.h FSheetClock): the sheets' travel on the sim clock, the direction they go (map frame, unit,
+	 *  downwind), the wind the rain is in (m/s) and the curtains' band depth (CurtainSheetDepth, -1: the old veil). */
+	SailingRain::FSheetClock SheetClock;
+	double SheetDirX = 1.0;
+	double SheetDirY = 0.0;
+	double SheetFromRad = 0.0;
+	double SheetSpeedMs = 0.0;
+	float SheetGustMs = 0.f;
+	float CurtainDepth = -1.f;
+	float SheetCellA = SailingRain::CurtainCellAM;
+	float SheetCellB = SailingRain::CurtainCellBM;
+	float SheetBend = SailingRain::CurtainBendM;
+	int64 SheetDebugSecond = -1;
 	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainDrops;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainDropsMid;

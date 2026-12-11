@@ -704,6 +704,43 @@ if (Foot < 0.5)
     // Veils: soft streaks a few hundred metres apart, slowly changing, finer striations in them (what reads as falling
     // rain from a distance), the fall a faint ripple running down; a little denser toward the water.
     float veil = 0.55 + 0.45 * sin(x * 2.1 + sin(x * 0.7 + T * 0.05)) * sin(x * 0.37 + 1.3);
+    //@RAIN_SHEETS@ docs/rain-sheets: gust sheets. Sheets.w < 0 (the default, -SailingRainSheets=0) keeps the veil above,
+    // fixed to the card. Otherwise the veil is a field in the world that travels with the wind (RainV2.h CurtainVeilAt):
+    // s = map position along the sheets' direction (Sheets.xy) - their travel (Sheets.z, the near layers' clock, wrapped to
+    // SheetRepeat) + a slow bend by the cross-wind place (SheetShape.z m over SheetBendCell m: a band is a ragged arc), then
+    // two sizes of 1D value noise on s (SheetShape.x and .y m cells, made whole over SheetRepeat so the wrap never jumps), on
+    // the exact integer hash. veil = 0.55 (1 + depth b), b in [-1, 1] with mean 0: the old mean. SheetShape.w 1: debug paint.
+    float gdebug = -1.0;
+    if (Sheets.w >= 0.0)
+    {
+        float2 gm = WP.xy / 100.0;   // map metres
+        float gc = dot(gm, float2(-Sheets.y, Sheets.x));
+        float gk = gc / max(SheetBendCell, 1.0);
+        float gki = floor(gk);
+        float gkf = gk - gki;
+        gkf = gkf * gkf * (3.0 - 2.0 * gkf);
+        float gbend = lerp(BHASH(float2(gki, 2311.0)), BHASH(float2(gki + 1.0, 2311.0)), gkf);
+        float gs = dot(gm, Sheets.xy) - Sheets.z + SheetShape.z * (2.0 * gbend - 1.0);
+        float gna = max(floor(SheetRepeat / max(SheetShape.x, 1.0) + 0.5), 1.0);
+        float ga = gs * gna / SheetRepeat;
+        float gai = floor(ga);
+        float gaf = ga - gai;
+        gaf = gaf * gaf * (3.0 - 2.0 * gaf);
+        gai -= gna * floor(gai / gna);
+        float gai1 = gai + 1.0 >= gna ? 0.0 : gai + 1.0;
+        float gva = lerp(BHASH(float2(gai, 211.0)), BHASH(float2(gai1, 211.0)), gaf);
+        float gnb = max(floor(SheetRepeat / max(SheetShape.y, 1.0) + 0.5), 1.0);
+        float gb = gs * gnb / SheetRepeat + 0.37;
+        float gbi = floor(gb);
+        float gbf = gb - gbi;
+        gbf = gbf * gbf * (3.0 - 2.0 * gbf);
+        gbi -= gnb * floor(gbi / gnb);
+        float gbi1 = gbi + 1.0 >= gnb ? 0.0 : gbi + 1.0;
+        float gvb = lerp(BHASH(float2(gbi, 1211.0)), BHASH(float2(gbi1, 1211.0)), gbf);
+        float gband = clamp(3.0 * (0.6 * gva + 0.4 * gvb - 0.5), -1.0, 1.0);
+        veil = 0.55 * (1.0 + Sheets.w * gband);
+        gdebug = SheetShape.w > 0.5 ? 0.1 + 0.85 * (0.5 + 0.5 * gband) : -1.0;
+    }
     //@RAIN_SHAFTS@ docs/rain-curtain-shafts: the finer striations are uneven shafts, different on every curtain. They were
     // a product of two sines (60 m and 127 m on every card, the seed only shifting the phase), which up to 32 curtains drew
     // as one picket fence along the horizon. Now two octaves of 1D value noise along the card (150 m and 45 m cells, on the
@@ -727,6 +764,8 @@ if (Foot < 0.5)
     float top = 1.0 - smoothstep(Base * 0.7, Base, alt);
     float low = 1.0 + 0.3 * exp(-max(alt, 0.0) / 150.0);
     a = Amount * 0.6 * veil * striae * fall * top * low * edge;
+    // -SailingDebugRainSheets: the band field alone, strong, on every curtain that has rain (C++ paints it magenta).
+    if (gdebug >= 0.0) a = Amount > 0.001 ? gdebug * top * edge : 0.0;
 }
 else
 {
@@ -734,6 +773,7 @@ else
     float low = exp(-max(alt, 0.0) / 55.0);
     float billow = 0.7 + 0.3 * sin(u * 23.0 + T * 0.4 + Seed * 9.0) * sin(u * 7.0 - T * 0.3);
     a = Amount * 0.55 * low * billow * edge;
+    if (Sheets.w >= 0.0 && SheetShape.w > 0.5) a = 0.0;   // debug: the veils' bands alone
 }
 return saturate(a);
 """
@@ -750,12 +790,20 @@ def build_rain_curtain():
               "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100),
               "T": node(mat, unreal.MaterialExpressionTime, -900, 200),
               "Base": scalar(mat, "RainBase", 750.0, -900, 300),
-              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 800)}   # -SailingRainShafts=<f>
+              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 800),   # -SailingRainShafts=<f>
+              # docs/rain-sheets (RainV2.h): direction, travel, depth (-1: the old card-fixed veil) and the shape, set each
+              # frame by ASailingEnvironment::UpdateRainCurtains; the defaults draw main's curtains.
+              "Sheets": vector(mat, "Sheets", (1, 0, 0, -1), -900, 900),
+              "SheetShape": vector(mat, "SheetShape", (200, 525, 300, 0), -900, 1000),
+              "SheetRepeat": scalar(mat, "SheetRepeat", 12600.0, -900, 1100),
+              "SheetBendCell": scalar(mat, "SheetBendCell", 3000.0, -900, 1200)}
     for k, (name, y) in enumerate((("Amount", 400), ("Foot", 500), ("Seed", 600))):
         inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
     c = custom(mat, BOAT_HASH_HLSL + RAIN_CURTAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    # The code reads .w of Sheets and SheetShape: vector parameters go into Custom nodes by their RGBA output ("" is RGB,
+    # and the Metal cook then fails and draws the default material: rain v2, Dec 6).
     for name, n in inputs.items():
-        connect(n, "", c, name)
+        connect(n, "RGBA" if name in ("Sheets", "SheetShape") else "", c, name)
     color = vector(mat, "RainColor", (0.62, 0.64, 0.68, 1), -700, 0)
     # Storm sky fix: the curtain's share of the sun through the deck above it (per instance, 4th float); the sky light
     # under a storm deck is a fifth of the open sky's, so a curtain in full shade is about that dark.
