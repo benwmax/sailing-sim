@@ -6,12 +6,13 @@ material change, no label. Stacked on the rain light of `docs/lightning-comfort/
 ## What was wrong
 
 In a storm near sunset the rain glowed. The Mac's stills of main `69b4042b4` on the gate's storm view at hour 17.67
-(sun about 3 degrees below the horizon, lightning off): the scene nearly dark (mean luma 49.7 against 105.6 by day; the
+(sun 5.2 degrees below the horizon on Dec 10, lightning off): the scene nearly dark (mean luma 49.7 against 105.6 by day; the
 water 17.7 against 71.7) and every streak drawn full white.
 
 `M_Rain`'s `RainColor` is `RainGlow(SceneAmbient, Flash)`. `SceneAmbient` (closed deck x storm darkness x night) has one
 time-of-day term, the night ramp `1 - smoothstep(-12, -2, sun elevation)`, written for a clear sky that stays bright
-through civil twilight. At -3 degrees it is about 0.03, so the rain kept 0.99 of its day glow while the sky behind it lost
+through civil twilight. At -3 degrees it is about 0.03 (the rain kept 0.99 of its day glow), at hour 17.67's -5.2 about 0.22
+(0.78 kept), while the sky behind it lost
 its light, and the exposure, opening about 3 stops for the dark scene (to the night floor), made the undimmed streaks
 brighter still.
 
@@ -27,8 +28,15 @@ luma 71.7 -> 17.7 is about 4.4 stops in linear light (gamma 2.2), plus the 3.3 s
 - `RainDuskLight(SkyLux, RefSkyLux, Power)`: the sky's light now over the same sky's at `RainDuskRefElevationDeg`
   (10 degrees), held to 0..1.
 - `RainGlowAtDusk(SceneAmbient, DuskLight, Flash, Floor)`: `RainGlow` with the ambient scaled by the dusk term. The floor
-  (0.08) and the flash's share are applied exactly as before, so a strike still lights the rain by day, at dusk and at night.
-- `RainGlow` takes an optional floor (default `RainAmbientFloor`, unchanged).
+  and the flash's share are applied as before, so a strike still lights the rain by day, at dusk and at night.
+- `RainGlow` takes an optional floor (default `RainAmbientFloor`).
+- **`RainAmbientFloor` is 0.04 (was 0.08)**, at every hour: the storm research thread's pick from the Mac's ladder (below).
+
+## The look change
+
+Rain at dusk and at night under cloud is now dim: faint streaks that still read as rain in front of a lit shore, and
+white only in a lightning flash. By day (sun 10 degrees and up) it is exactly as before. Light rain and Steady rain at
+dusk improve the same way.
 
 `ASailingEnvironment::UpdateSun` sets `RainDuskLight` each frame from `SceneIlluminanceLux(elevation, 0, darkness)` over
 the same at 10 degrees (the diffuse sky and twilight: the light under a deck). `UpdateRainLight` feeds it to every rain
@@ -41,20 +49,20 @@ Model values under the Thunderstorm's deck (darkness 0.85):
 | +13 (hour 16) and up | 1 | 1 | 1 |
 | +5 | 0.67 | 0.67 | 1 |
 | +1 | 0.30 | 0.30 | 1 |
-| -1 | 0.03 | 0.08 (floor) | 0.99 |
-| -3 (hour 17.67) | 0.005 | 0.08 (floor) | 0.99 |
-| night | ~0 | 0.08 (floor) | 0.08 |
+| -1 | 0.03 | 0.04 (floor) | 0.99 |
+| -3 | 0.005 | 0.04 (floor) | 0.99 |
+| -5.2 (hour 17.67, Dec 10) | ~0.0005 | 0.04 (floor) | 0.78 |
+| night | ~0 | 0.04 (floor) | 0.08 |
 
 So from 10 degrees up nothing moves, and from about 1 degree below the horizon the rain sits at its floor, as at night.
+The model has no night level of its own (moonless about 5e-7 of the reference, a high full moon about 1e-4), so the
+floor is a chosen number.
 
 ## Switches
 
-- `-SailingClassicRainDusk`: the light as on main (SceneAmbient alone).
+- `-SailingClassicRainDusk`: the light as on main (SceneAmbient alone, floor 0.08).
 - `-SailingClassicRainLight`: M_Rain's fixed grey (as before).
-- `-SailingRainFloor=<f>`: the dimmest glow (0.08). The floor now binds from about -1 degree: at -3 the exposure is open
-  about 3.3 stops over the day's, so a streak at the floor reads about as bright on screen as by day while the water is
-  about 4 stops darker. If the dusk stills still show the rain too bright against the sky, this is the knob; judge any
-  change on the night still too (the rain must not vanish as if it stopped).
+- `-SailingRainFloor=<f>`: the dimmest glow (default 0.04). It binds from about -1 degree.
 - `-SailingRainDuskPower=<k>`: shapes the term (1: in step with the light; under 1 dims less) for fitting to stills.
 - `-SailingDebugRainDusk`: one log line every 2 s: sun elevation, scene ambient, dusk light, floor, flash, the rain's
   colour now and as main would have it.
@@ -62,7 +70,7 @@ So from 10 degrees up nothing moves, and from about 1 degree below the horizon t
 ## Tests
 
 `SailingSim.Visual.RainDusk`: dusk light 1 from 10 degrees up (storm and fair), the storm rain colour there equal to
-main's; monotone fall from +13 to -20 degrees under the deck; under a quarter at -3 degrees (at the floor); the floor at
+main's; monotone fall from +13 to -20 degrees under the deck; under a quarter at -3 degrees, at the floor at hour 17.67 (-5.2); the floor at
 night as before; the flash's glint the same at dusk as by day; power and clamps.
 
 ## Checks (Mac; the storm research thread sees the stills before the PR is marked ready)
@@ -77,6 +85,24 @@ night as before; the flash's glint the same at dusk as by day; power and clamps.
 4. Medium and Ultra: one dusk pair each.
 5. Cost: one same-session pair on the storm view, High (one scalar per frame; none expected).
 
-## Results
+## Results (Mac, Dec 11, job p932: main 69b4042b4 vs head 2e064ea38, gate storm view, High, lightning off, stills at 12 s)
 
-(To be filled from the Mac's run.)
+Stills page: https://claude.ai/artifact/UscU5d3XQK23RfRhLifBDK
+
+- Day and early dusk: sun +12.9, +4.4 and +0.3 degrees, sky band and whole frame within 0.2 luma of main.
+- Whole-frame p99, main vs head at floors 0.08 / 0.02 / 0: -1.6 deg 246 vs 165 / 160 / 160; -3.7 deg 245 vs 161 / 106 / 105;
+  -6.7 deg 235 vs 125 / 103 / 102; -10.6 deg 185 vs 107 / 104 / 104; night 162 vs 106 / 104 / 104; night, lit marina
+  175 vs 116 / 104 / 103.
+- Floor pick (storm research thread, from the 1:1 crops, p99 of a water box): at -3.7 deg the brightest streaks over the
+  water are 239 on main, 146 at 0.08, 97 at 0.04, 77 at 0.02, 55 at 0, against a sky band mean of about 95 (rain can't be
+  brighter than the sky that lights it). Night 73 / 39 / 32 / 5; lit marina 100 / 61 / 46 / 20. At 0.04 the rain is faint
+  but reads as rain; at 0.02 it nearly vanishes; at 0 it reads as stopped. Streak-to-sky ratio in the sky band 1.35 at
+  -3.7 (1.25 by day).
+- Held flash (`-SailingFlashHold`) at hour 17.67 and at night: head = main at every floor (the rain white in the flash).
+- Light rain and Steady rain at hour 17.67 (floor 0.08): whole frame p99 128 -> 119 and 125 -> 122 (dark views, thin streaks).
+- Ultra at hour 17.67 (floor 0.08): frame mean 65.9 -> 50.6, p99 244 -> 178. Medium pair to be retaken (bright bars on the
+  water in the head still: a capture artefact).
+- Cost, storm view hour 16, High, same session: 52.3 / 52.2 fps warm, 50.8 / 51.9, 52.0 / 52.1 (main / head): none.
+
+Owed before ready, on the 0.04 head: one dusk still each of Light rain, Steady rain, Medium and Ultra, the tests; PC MSVC
+and one dusk pair when the PC is back.

@@ -85,8 +85,13 @@ namespace SailingLightning
 	/** The scene's ambient under a storm deck in daylight (kDeckSkyLight 0.25 x the darkness' 1 - 0.6 x 0.85): the rain keeps
 	 *  its grey from here up and dims below it. */
 	inline constexpr float RainRefAmbient = 0.12f;
-	/** The dimmest the rain's own glow goes (a moonless night): a trace, so a gust of rain still reads in a flash. */
-	inline constexpr float RainAmbientFloor = 0.08f;
+	/** The dimmest the rain's own glow goes (dusk and night under cloud): a trace, so rain still reads in front of a lit
+	 *  shore or a flash. 0.04 since docs/rain-dusk/ (was 0.08): the storm research thread's pick from the Mac's dusk and
+	 *  night ladder (Dec 11): at 0.08 the streaks over the water stayed brighter than the sky at dusk, at 0.02 the rain
+	 *  nearly vanished, at 0 it read as stopped. */
+	inline constexpr float RainAmbientFloor = 0.04f;
+	/** The floor before docs/rain-dusk/ (-SailingClassicRainDusk keeps it with the old light). */
+	inline constexpr float RainAmbientFloorClassic = 0.08f;
 	/** The flash adds at most this share of the base grey's brightest channel (a near strike makes the rain glint, it
 	 *  doesn't turn the frame white). */
 	inline constexpr float RainFlashGain = 0.6f;
@@ -104,8 +109,8 @@ namespace SailingLightning
 	/**
 	 * Rain at dusk (docs/rain-dusk/, Dec 11 2026). SceneAmbient's only time-of-day term is the night ramp, which starts 2
 	 * degrees below the horizon: written for a clear sky, which stays bright through civil twilight. Under a storm deck
-	 * the scene loses its light well before that, but the rain kept 99% of its day glow at hour 17.67 (sun 3 degrees
-	 * down) while the exposure opened 3 stops for the dark scene, so every streak drew full white against black water.
+	 * the scene loses its light well before that, but the rain kept most of its day glow at hour 17.67 (sun 5 degrees
+	 * down on Dec 10: the night ramp left it 0.78) while the exposure opened 3 stops for the dark scene, so every streak drew full white against black water.
 	 * The rain's light is now also scaled by RainDuskLight: the sky's light at this sun (the game's own illuminance model,
 	 * SceneIlluminanceLux with no direct beam: the diffuse sky and twilight, the light under a deck) over the same sky's
 	 * at RainDuskRefElevationDeg, held to 1 above it. From that elevation up nothing changes (the gate's storm view is at

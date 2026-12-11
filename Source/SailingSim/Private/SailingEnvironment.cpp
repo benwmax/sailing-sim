@@ -826,7 +826,7 @@ void ASailingEnvironment::UpdateRainLight()
 	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicRainLight"));
 	// Rain at dusk (docs/rain-dusk/, LightningComfort.h RainDuskLight): the glow also follows the sky's light through
 	// sunset, which SceneAmbient's night ramp (from 2 degrees below the horizon) does not. -SailingClassicRainDusk keeps
-	// the light as it was (SceneAmbient alone); -SailingRainFloor=<f> moves the dimmest glow (0.08) for the night stills;
+	// the light as it was (SceneAmbient alone, floor 0.08); -SailingRainFloor=<f> moves the dimmest glow (RainAmbientFloor, 0.04);
 	// -SailingDebugRainDusk logs the values every 2 s of game time.
 	static SailingArgs::FCachedFlag ClassicDuskArg(TEXT("SailingClassicRainDusk"));
 	static SailingArgs::FCachedFlag DebugDuskArg(TEXT("SailingDebugRainDusk"));
@@ -835,7 +835,7 @@ void ASailingEnvironment::UpdateRainLight()
 	if (FloorGen != SailingArgs::Generation())
 	{
 		FloorGen = SailingArgs::Generation();
-		Floor = SailingLightning::RainAmbientFloor;
+		Floor = ClassicDuskArg.Get() ? SailingLightning::RainAmbientFloorClassic : SailingLightning::RainAmbientFloor;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingRainFloor="), Floor);
 	}
 	const float Dusk = ClassicDuskArg.Get() ? 1.f : RainDuskLight;
@@ -849,7 +849,7 @@ void ASailingEnvironment::UpdateRainLight()
 			LastLog = Now;
 			UE_LOG(LogSailing, Log, TEXT("Rain dusk: sun elevation %.2f, scene ambient %.4f, dusk light %.4f%s, floor %.3f, flash %.3f, rain colour G %.4f (classic light %.4f)"),
 				SunElevationDeg, SceneAmbient, Dusk, ClassicDuskArg.Get() ? TEXT(" (classic)") : TEXT(""), Floor, Flash, Glow.G,
-				SailingLightning::RainGlow(SceneAmbient, Flash).G);
+				SailingLightning::RainGlow(SceneAmbient, Flash, SailingLightning::RainAmbientFloorClassic).G);
 		}
 	}
 	// Rain v2: rain between you and a low, clear sun goes silver (RainV2.h SunGlint); steady, so it adds no flash.

@@ -201,9 +201,9 @@ bool FSailingRainDuskTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Storm deck: the rain's light falls monotonically as the sun sets"), bMonotone);
 	TestTrue(TEXT("Storm deck: dimmer by +5 degrees"), Dusk(5.0, StormDark) < 0.9f);
-	// Hour 17.67 on the gate's storm view (sun about 3 degrees down): main drew 0.99 of the day glow.
+	// Hour 17.67 on the gate's storm view (Dec 10: sun 5.2 degrees down): main drew 0.78 of the day glow.
 	TestTrue(TEXT("Storm deck, sun 3 degrees down: under a quarter of the day light"), Dusk(-3.0, StormDark) < 0.25f);
-	TestEqual(TEXT("Storm deck, sun 3 degrees down: the rain at its floor"), RainGlowAtDusk(RainRefAmbient, Dusk(-3.0, StormDark), 0.f).G,
+	TestEqual(TEXT("Storm deck, hour 17.67 (sun 5.2 degrees down): the rain at its floor"), RainGlowAtDusk(RainRefAmbient, Dusk(-5.2, StormDark), 0.f).G,
 		RainBaseColor.G * RainAmbientFloor, 1e-5f);
 	TestEqual(TEXT("Night: the floor as before"), RainGlowAtDusk(0.0096f, Dusk(-18.0, StormDark), 0.f).G, RainBaseColor.G * RainAmbientFloor, 1e-5f);
 	TestEqual(TEXT("A floor override is used"), RainGlowAtDusk(RainRefAmbient, 0.f, 0.f, 0.02f).G, RainBaseColor.G * 0.02f, 1e-5f);
