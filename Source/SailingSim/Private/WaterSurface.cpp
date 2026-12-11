@@ -8,6 +8,7 @@
 #include "BenchRunner.h"
 #include "PerfScopes.h"
 #include "Ocean.h"
+#include "OceanSeas.h"
 #include "SailingSim.h"
 #include "SailingGameMode.h"
 #include "Async/Async.h"
@@ -581,6 +582,7 @@ void AWaterSurface::CreateWaterMaterial()
 		WaterMaterial->SetTextureParameterValue(TEXT("OceanB"), OceanMaps[1]);
 		WaterMaterial->SetVectorParameterValue(TEXT("OceanColor"), FLinearColor(0.012f, 0.05f, 0.06f)); // W2: blended by the swell mask
 	}
+	bBigSeasBound = false;  // docs/big-seas/: the next ocean update binds the atlas again
 	UploadedMask = nullptr; // binds the mask again on the next ocean update
 	OceanMaskMap = nullptr;
 
@@ -3276,10 +3278,34 @@ void AWaterSurface::UpdateOcean()
 	}
 	// The grids at the frame's time, blended between the ocean's 30 Hz evaluations exactly as the physics does.
 	const double T = GetRenderTime();
+	// docs/big-seas/ (sailing.BigSeas): the physics reads FOceanSeas' ladder, so the water draws it: cascade 0 (the 60 m
+	// tile, as classic) in OceanB, cascades 1 to 12 in one atlas bound to OceanA (FOceanSeas::PackAtlas; BIG_SEAS_HLSL in
+	// make_materials.py reads it when OceanParams.z is 2). Back in classic, OceanA is the 480 m tile again.
+	if (const FOceanSeas* Seas = Ocean->GetSeas())
+	{
+		if (!BigSeasAtlas) BigSeasAtlas = MakeFloatMap(FOceanSeas::AtlasWidth, FOceanSeas::AtlasHeight, PF_A32B32G32R32F, false);
+		if (!bBigSeasBound)
+		{
+			WaterMaterial->SetTextureParameterValue(TEXT("OceanA"), BigSeasAtlas);
+			bBigSeasBound = true;
+		}
+		std::vector<float> Packed;
+		Seas->PackAtlas(T, Packed);
+		TArray<float> Atlas(Packed.data(), int32(Packed.size()));
+		UploadFloats(BigSeasAtlas, Atlas, FOceanSeas::AtlasWidth, FOceanSeas::AtlasHeight, 4);
+		Seas->PackShort(T, Packed);
+		TArray<float> Short(Packed.data(), int32(Packed.size()));
+		UploadFloats(OceanMaps[1], Short, FOcean::N, FOcean::N, 4);
+	}
+	else if (bBigSeasBound)
+	{
+		WaterMaterial->SetTextureParameterValue(TEXT("OceanA"), OceanMaps[0]);
+		bBigSeasBound = false;
+	}
 	const double T0 = FMath::FloorToDouble(T * 30.0) / 30.0, W = (T - T0) * 30.0;
 	TArray<float> Pixels;
 	Pixels.SetNumUninitialized(FOcean::N * FOcean::N * 4);
-	for (int32 C = 0; C < FOcean::NumCascades; ++C)
+	for (int32 C = 0; C < FOcean::NumCascades && !bBigSeasBound; ++C)
 	{
 		const FOcean::FGrid& A = Ocean->Evaluate(C, T0);
 		const FOcean::FGrid& B = Ocean->Evaluate(C, T0 + 1.0 / 30.0);
@@ -3309,7 +3335,7 @@ void AWaterSurface::UpdateOcean()
 		UploadedMaskHash = Hash;
 	}
 	// The sea runs out to the horizon: fade it only far away.
-	WaterMaterial->SetVectorParameterValue(TEXT("OceanParams"), FLinearColor(float(FOcean::Tile[0]), float(FOcean::Tile[1]), 1.f, 8000.f));
+	WaterMaterial->SetVectorParameterValue(TEXT("OceanParams"), FLinearColor(float(FOcean::Tile[0]), float(FOcean::Tile[1]), bBigSeasBound ? 2.f : 1.f, 8000.f));
 }
 
 void AWaterSurface::UpdateSeaMap()

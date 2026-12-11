@@ -388,6 +388,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> WakeMap;
 	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> OceanMaps;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> OceanMaskMap;
+	/** docs/big-seas/: FOceanSeas' cascades 1 to 12 (PackAtlas), bound to OceanA while the ocean runs BigSeas. */
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> BigSeasAtlas;
+	bool bBigSeasBound = false;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ClassicMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> DetailedMaterial;
 	/** M_WaterV4's permutations (docs/ship-wake/, docs/far-wake/; WATER_V4_VARIANTS in make_materials.py): index ships + 2 x

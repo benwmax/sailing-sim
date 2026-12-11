@@ -102,6 +102,27 @@ namespace Sailing
 		void OrbitalVelocity(double X, double Y, double T, double Depth, double& OutU, double& OutV) const;
 		void OrbitalAcceleration(double X, double Y, double T, double Depth, double& OutAx, double& OutAy) const;
 
+		/**
+		 * docs/big-seas/ (drawing): what M_WaterV4 and M_Water read. Cascade 0 (60 m, unturned) is uploaded as FOcean's own
+		 * short cascade (OceanB, unchanged); cascades 1 to 12 go into one atlas, OceanL: a 4 x 3 grid of 66^2 blocks (the
+		 * 64^2 grid with a one-texel wrap gutter all round, so the hardware's bilinear read never crosses into a neighbour),
+		 * then one row of 12 texels holding each cascade's turn and cell (cos / cell, sin / cell, 1 = running, 0). Texel
+		 * RGBA = height, slope x, slope y (map frame), 0; a block's texel (1 + J, 1 + I) is node (I, J), as OceanA's (x along
+		 * the cascade's second axis). Both are blended between the two 30 Hz keys around T exactly as Sample does.
+		 * BIG_SEAS_HLSL in make_materials.py reads it; AtlasRead is its line-for-line mirror.
+		 */
+		static constexpr int AtlasBlock = N + 2;
+		static constexpr int AtlasCols = 4;
+		static constexpr int AtlasRows = 3;
+		static constexpr int AtlasWidth = AtlasCols * AtlasBlock;        // 264
+		static constexpr int AtlasHeight = AtlasRows * AtlasBlock + 1;   // 199: the last row is the cascades' table
+		/** Fills Out (AtlasWidth x AtlasHeight x 4 floats, row-major) for time T. */
+		void PackAtlas(double T, std::vector<float>& Out) const;
+		/** Fills Out (N x N x 4: height, slope x, slope y, 0) with cascade 0 at time T, as FOcean's OceanB upload. */
+		void PackShort(double T, std::vector<float>& Out) const;
+		/** The shader's read of the atlas at a map point (float, the GPU's bilinear without its 8-bit weights). */
+		static void AtlasRead(const float* Atlas, double X, double Y, double& OutHeight, double& OutSlopeX, double& OutSlopeY);
+
 		/** For the checks: every mode (FOceanModeInfo). */
 		void ModeList(std::vector<FOceanModeInfo>& Out) const;
 		/** For the checks: a node's map position. */
