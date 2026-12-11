@@ -116,7 +116,35 @@ warm-up, 1080p, ScreenPct 100, High):
 
 Ultra: no Storm Lumen lines on either build (75.3 against 73.1 fps). MSVC clean; `SailingSim.Visual.StormLumen.*` 3/3.
 
-One long frame remains at "back on" on the PC. What fills it is for the Mac's trace (p931) to name.
+**The switch hitch, Mac** (p931, head `79dd1d9bd` against main `79074a1df`, the same deck-breaking run, demo, High 100%,
+3 alternating pairs): longest frame within 2 s of "back on": head 25.4, 25.1, 26.1 ms; main 135.3, 124.0, 126.2 ms (a
+91 ms game-thread frame then a 12x ms render frame each run). "Off under the deck" at t 0.2 s lands in the load frames on
+both (167 to 209 ms). A run that starts in fair weather (weather time 60, 450 s, Lumen warm before the deck): GI off at
+64.2 s, longest frame within 2 s head 27.6 ms against main 118.4 ms; GI back on at 434.5 s, head 31.7 against 221.9 ms.
+In a traced run the global distance field is updated every frame under the deck (about 0.17 ms: sky light distance field
+AO, which the renderer uses with Lumen GI off, ray-traced distance field shadows and the water's distance field shadow), so
+it stays warm and is not rebuilt when the GI returns.
 
-Still to come (Mac): the hitch run 3 against 3 with a trace, the first 2 s of a storm session, stills under the deck
-(day, dusk 17.67, held flash) and frames from 1 s before to 3 s after each switch, head beside main.
+The PC's one 87 ms frame at "back on" did not reproduce on the Mac. The PC's run starts under the deck, so Lumen's passes
+first run at the switch; a run that starts in fair weather is the check for it.
+
+**Steady cost** (p931, gate's storm view, High, warm-up plus 5 alternating rounds): head 44.7 fps / 21.42 ms GPU (p99
+26.0) against main 44.8 / 21.32 (p99 27.9): the same.
+
+**Other views**: film mode logs both switches through the show flag; `HighResShot 2` under the deck (2880x2160) shows the
+same GI-off picture as the normal frame.
+
+### A storm arriving mid-session looks a little darker than before (a visible change)
+
+On main, switching `r.Lumen.DiffuseIndirect.Allow` off in mid-session left a state that a session loaded under the deck
+never shows: the sky light lit the boat and water without the occlusion a GI-off load has, so a storm that arrived during
+play looked brighter under the deck than the same storm loaded directly (Mac p931w: water luma at weather time 153 to 163,
+live switch 37 to 45 on main against 35 to 38 loaded; head live 35 to 40 against the same 35 to 38 loaded). The per-view
+switch reaches the loaded state. So with this change a storm that arrives during play is about a tenth darker on the boat
+(boat box luma 70 against 79 at +10 s and +20 s after the switch) and a little darker on the water than on main, and the
+sails a light grey rather than white. Stills, gate pictures and sessions loaded under the deck are unchanged.
+
+Cost of that state: in two traced shelf runs (weather time 100, 90 s, demo, High) main's brighter mid-session state ran
+about 0.6 ms cheaper after the switch (frame 20.60 against 21.20 ms, GPU 19.68 against 20.27); in the 450 s fair-weather
+run main averaged 22.93 ms against 21.45 over the whole run. The gate's storm view loads under the deck, so it is not
+affected either way.
