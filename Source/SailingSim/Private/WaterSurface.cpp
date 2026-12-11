@@ -1202,6 +1202,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 			bSmokeOnlySpray = bSmoking || Droplets.Num() > 0;
 		}
 		if ((Tier >= 2 || bSmokeOnlySpray) && !NoSprayArg.Get()) UpdateSpray(SimDt);
+		else if (bGpuSpray) StopGpuSpray();
 		const double FarCapStart = FPlatformTime::Seconds();
 		UpdateFarCaps(DeltaSeconds);
 		FarCapCpuSeconds += FPlatformTime::Seconds() - FarCapStart;
@@ -3230,12 +3231,19 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const FVector2D CamM = SailingFrame::ToMap(GetWorld(), Cam);   // droplets fly in the map frame
 	const Vec3 WindV = Wind ? Wind->VelocityAt(Vec3(CamM.X, CamM.Y, 2.0), T) : Vec3();
 	const FVector WindAt2m(WindV.X, WindV.Y, 0.0);
+	// docs/gpu-spray/ (V6): with the GPU spray on, Emit and EmitBow hand their drops to the GPU's pool (GpuSprayVisuals.cpp).
+	const bool bGpuRoute = BeginGpuSpray(T, CamM);
 	// docs/gale-spray/: the smoking sea's streamers keep their share of the pool. Emitted last, they found it full of the near
 	// crests' and bows' spray every frame on High (the Mac's log, Dec 6: 0 streamers at 35 kn, drops ~800, spume ~300);
 	// the other emitters stop short of the share the streamers have yet to take (set below, once the smoke is known).
 	int32 SmokeReserve = 0;
 	auto Emit = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
 	{
+		if (bGpuRoute)
+		{
+			EmitGpuSpray(P, V, Size, uint8(Kind), Life, false, WindAt2m, T);
+			return;
+		}
 		if (Droplets.Num() >= Spray->GetInstanceCount() - SmokeReserve) return;
 		FDroplet D;
 		D.P = P;
@@ -3259,6 +3267,12 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
 	auto EmitBow = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
 	{
+		if (bGpuRoute)
+		{
+			if (EmitGpuSpray(P, V, Size, uint8(Kind), Life, true, WindAt2m, T)) ++BowCrashStats.Emitted;
+			else ++BowCrashStats.Refused;
+			return;
+		}
 		if (BowHeld >= BowShare || Droplets.Num() >= Spray->GetInstanceCount() - SmokeReserve) { ++BowCrashStats.Refused; return; }
 		++BowCrashStats.Emitted;
 		FDroplet D;
@@ -3844,6 +3858,14 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		if (bAboard && D.Kind == uint8(ESprayKind::Drops)) ++DeckSprayHitsFrame;
 		if (D.Age > D.Life || bLanded || bAboard) Droplets.RemoveAtSwap(I);
 	}
+	if (bGpuRoute)
+	{
+		// docs/gpu-spray/: the GPU's drops on the boats' decks and at the lens since the last readback.
+		int32 GpuDeck = 0, GpuLens = 0;
+		TakeGpuSprayCounts(GpuDeck, GpuLens);
+		DeckSprayHitsFrame += GpuDeck;
+		if (GpuLens > 0) LensSpray = 1.f;
+	}
 	if (Dt > 0.f)
 	{
 		DeckSprayRate = FMath::Lerp(DeckSprayRate, float(DeckSprayHitsFrame) / Dt, FMath::Min(1.f, 2.f * Dt));
@@ -3894,6 +3916,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		for (const FDroplet& D : Droplets) { ++ByKind[FMath::Min<int32>(D.Kind, 3)]; SmokeLive += D.bSmoke; }
 		UE_LOG(LogTemp, Display, TEXT("Spray: air %.1f kn, gale %.2f, torn %.2f, spume share %.2f scale %.2f; live drops %d sheet %d mist %d spume %d (smoke %.2f: %d streamers; deck hits %.0f/s)"),
 			Waves->GetParams().AirWindKnots(), Gale.Gale, Gale.Torn, Gale.Spume, Gale.SpumeScale, ByKind[0], ByKind[1], ByKind[2], ByKind[3], Smoke, SmokeLive, DeckSprayRate);
+		if (bGpuRoute) UE_LOG(LogTemp, Display, TEXT("Spray: GPU pool %d of %d slots held (bow crash %d)"), GpuSprayPool.LiveCount(), GpuSprayPool.Count(), GpuSprayPool.BowLiveCount());
 	}
 	auto Shown = [&Kinds](uint8 Kind, float DistM)
 	{
@@ -3992,6 +4015,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		}
 	}
 	Spray->BatchUpdateInstancesTransforms(0, Xf, true, true, true);
+	if (bGpuRoute) RenderGpuSpray(Dt, T, Cam, CamM, WindAt2m, SpumeAlphaScale, MistAlphaScale);
 }
 
 void AWaterSurface::WaitForWorkers()
@@ -4011,16 +4035,18 @@ void AWaterSurface::EndPlay(const EEndPlayReason::Type Reason)
 	HoldSnapSimulation(false);
 	WaitForWorkers();
 	// docs/gpu-water/: the GPU's buffers are let go on the render thread, after any pass still queued.
-	if (GpuDetailState || GpuCheck || GpuWakeState || GpuWakeRead || FineWakeState)
+	if (GpuDetailState || GpuCheck || GpuWakeState || GpuWakeRead || FineWakeState || GpuSprayState || GpuSprayRead)
 	{
 		ENQUEUE_RENDER_COMMAND(SailingWaveFFTRelease)([State = MoveTemp(GpuDetailState), Check = MoveTemp(GpuCheck), Wake = MoveTemp(GpuWakeState), Read = MoveTemp(GpuWakeRead),
-			Fine = MoveTemp(FineWakeState)](FRHICommandListImmediate&) mutable
+			Fine = MoveTemp(FineWakeState), Spray = MoveTemp(GpuSprayState), SprayRead = MoveTemp(GpuSprayRead)](FRHICommandListImmediate&) mutable
 		{
 			State.Reset();
 			Check.Reset();
 			Wake.Reset();
 			Read.Reset();
 			Fine.Reset();
+			Spray.Reset();
+			SprayRead.Reset();
 		});
 	}
 	Super::EndPlay(Reason);

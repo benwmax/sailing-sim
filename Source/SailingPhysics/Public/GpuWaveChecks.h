@@ -60,6 +60,13 @@ namespace Sailing
 		 *  none; the rings drop only under the patch, a ring cell in from its edge. */
 		SAILINGPHYSICS_API FGpuWaveCheck HullFlowLayout();
 		/** All of the above, in order. */
+		/** docs/gpu-spray/ (V6): a drop, a sheet and mist flown 1.5 s at 60 fps in float by the GPU's own arithmetic
+		 *  (SailingSprayCommon.ush) against UpdateSpray's fly loop in double: within 1 cm and 1 cm/s. */
+		SAILINGPHYSICS_API FGpuWaveCheck SprayFly();
+		/** V6: the GPU's aboard test (SP_InsideHull over GpuSpray::HullBoxFor) against the hull's own surfaces (deck half beam,
+		 *  sheer, bottom) on the J/22, the Hobie 16 and the frigate: a point 0.25 m (a fifth of a slim hull's half beam)
+		 *  inside every surface is aboard, one as far outside isn't, and over her whole box at least 90% of points agree. */
+		SAILINGPHYSICS_API FGpuWaveCheck SprayHull();
 		SAILINGPHYSICS_API std::vector<FGpuWaveCheck> RunAll();
 	}
 }

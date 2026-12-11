@@ -1,0 +1,146 @@
+// docs/gpu-spray/ (V6): the boats' and crests' spray flown and drawn on the GPU. The CPU still decides where spray starts
+// (AWaterSurface::UpdateSpray's emitters) and hands each frame's new drops over with the slot each takes; the GPU flies
+// every drop, ends it in the sea or in a boat, counts the deck hits and the lens drops, and writes each drop's quad into
+// the draw texture M_SprayGpu reads (three texels a drop, 256 drops a row):
+//   (centre, cm from the pool's anchor; alpha), (half the quad along X, cm; grain), (half the quad along Y, cm; seed).
+// A dead drop writes zero axes (its quad collapses).
+// Drops: three float4 each, (position m from the anchor, age), (velocity, life), (size, kind, seed, flags). Age >= life is
+// a free slot. The arithmetic is SailingSprayCommon.ush.
+#include "/Engine/Public/Platform.ush"
+#include "/SailingShaders/Private/SailingSprayCommon.ush"
+
+uint Count;                                 // the pool's slots
+
+// ---- Spawn: this frame's new drops into their slots -------------------------------------------------------------------------
+uint SpawnCount;
+StructuredBuffer<uint> SpawnSlots;
+StructuredBuffer<float4> SpawnDrops;        // three a drop, as the pool
+RWStructuredBuffer<float4> DropsRW;
+
+[numthreads(64, 1, 1)]
+void SpawnCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= SpawnCount) return;
+	const uint S = SpawnSlots[Id.x];
+	if (S >= Count) return;
+	DropsRW[3u * S] = SpawnDrops[3u * Id.x];
+	DropsRW[3u * S + 1u] = SpawnDrops[3u * Id.x + 1u];
+	DropsRW[3u * S + 2u] = SpawnDrops[3u * Id.x + 2u];
+}
+
+// ---- Step: fly, end, count, draw ----------------------------------------------------------------------------------------------
+float Dt;
+float3 Shift;                               // the anchor moved by this (m): every drop moves back by it first
+float3 Wind;                                // the air at 2 m by the camera (m/s), as UpdateSpray's
+float3 CamPos;                              // the camera (m from the anchor)
+float SpumeAlphaScale;                      // -SailingSpumeAlpha=, -SailingMistAlpha=
+float MistAlphaScale;
+// The sea under the drops: the long waves' height and vertical speed on a grid about the camera, made SeaAge s ago.
+uint SeaN;
+float SeaCell;
+float2 SeaOrigin;                           // the grid's corner (m from the anchor)
+float SeaAge;
+StructuredBuffer<float2> Sea;               // (height, vertical speed) a node, row-major from the corner (x rows)
+// The hulls of the boats near the camera (eight float4 each): origin (m from the anchor; w her reach squared), her x, y and
+// z axes, then SP_InsideHull's stations, beam, sheer and shape (GpuSpray::HullBoxFor).
+uint HullCount;
+StructuredBuffer<float4> Hulls;
+RWStructuredBuffer<uint> Counters;          // running totals: [0] drops landing aboard, [1] fresh drops at the lens
+RWTexture2D<float4> DrawOut;
+
+float SeaAt(float2 XY, out bool bInside)
+{
+	const float2 G = (XY - SeaOrigin) / SeaCell;
+	bInside = G.x >= 0.0 && G.y >= 0.0 && G.x <= float(SeaN - 1u) && G.y <= float(SeaN - 1u);
+	if (!bInside) return 0.0;
+	const uint2 I = min(uint2(G), uint2(SeaN - 2u, SeaN - 2u));
+	const float2 F = G - float2(I);
+	const float2 A = Sea[I.x * SeaN + I.y];
+	const float2 B = Sea[(I.x + 1u) * SeaN + I.y];
+	const float2 C = Sea[I.x * SeaN + I.y + 1u];
+	const float2 D = Sea[(I.x + 1u) * SeaN + I.y + 1u];
+	const float2 H = lerp(lerp(A, B, F.x), lerp(C, D, F.x), F.y);
+	return H.x + H.y * SeaAge;
+}
+
+bool Aboard(float3 P)
+{
+	for (uint K = 0u; K < HullCount; ++K)
+	{
+		const uint H = 8u * K;
+		const float4 O = Hulls[H];
+		const float3 R = P - O.xyz;
+		if (dot(R, R) > O.w) continue;
+		const float3 L = float3(dot(R, Hulls[H + 1u].xyz), dot(R, Hulls[H + 2u].xyz), dot(R, Hulls[H + 3u].xyz));
+		if (SP_InsideHull(L, Hulls[H + 4u], Hulls[H + 5u], Hulls[H + 6u], Hulls[H + 7u])) return true;
+	}
+	return false;
+}
+
+void WriteDraw(uint I, float4 T0, float4 T1, float4 T2)
+{
+	const uint2 B = uint2((I % SP_ROW) * SP_TEXELS, I / SP_ROW);
+	DrawOut[B] = T0;
+	DrawOut[B + uint2(1u, 0u)] = T1;
+	DrawOut[B + uint2(2u, 0u)] = T2;
+}
+
+[numthreads(64, 1, 1)]
+void StepCS(uint3 Id : SV_DispatchThreadID)
+{
+	const uint I = Id.x;
+	if (I >= Count) return;
+	float4 A = DropsRW[3u * I];
+	float4 B = DropsRW[3u * I + 1u];
+	const float4 C = DropsRW[3u * I + 2u];
+	const float4 Zero = float4(0.0, 0.0, 0.0, 0.0);
+	if (A.w >= B.w)
+	{
+		WriteDraw(I, Zero, Zero, Zero);
+		return;
+	}
+	const uint Kind = uint(C.y + 0.5);
+	const bool bMist = Kind >= SP_KIND_MIST;
+	// (UpdateSpray: the lens looks at the drops before they fly.)
+	float3 P = A.xyz - Shift;
+	if (Kind == SP_KIND_DROPS && A.w < SP_LENS_AGE)
+	{
+		const float3 D = P - CamPos;
+		if (dot(D, D) < SP_LENS_REACH2) InterlockedAdd(Counters[1], 1u);
+	}
+	float3 V = SP_FlyVelocity(B.xyz, Kind, Wind, Dt);
+	P = P + V * Dt;
+	const float Age = A.w + Dt;
+	bool bEnd = Age > B.w;
+	if (!bMist)
+	{
+		bool bInside = false;
+		const float SeaZ = SeaAt(P.xy, bInside);
+		if (bInside && P.z < SeaZ - SP_LANDED_BELOW) bEnd = true;
+	}
+	if (!bEnd && Age > SP_ABOARD_AFTER && Aboard(P))
+	{
+		bEnd = true;
+		if (Kind == SP_KIND_DROPS) InterlockedAdd(Counters[0], 1u);
+	}
+	if (bEnd)
+	{
+		DropsRW[3u * I] = float4(P, 1.0);
+		DropsRW[3u * I + 1u] = float4(V, 0.0);
+		WriteDraw(I, Zero, Zero, Zero);
+		return;
+	}
+	DropsRW[3u * I] = float4(P, Age);
+	DropsRW[3u * I + 1u] = float4(V, B.w);
+
+	const float3 ToCam = CamPos - P;
+	const float4 XS = SP_QuadAxisX(ToCam, V, Kind);
+	const float Dist = length(ToCam);
+	const float3 N = Dist > 1e-4 ? ToCam / Dist : float3(0.0, 0.0, 1.0);
+	const float3 X = XS.xyz;
+	const float3 Y = cross(N, X);
+	const float4 Q = SP_QuadFor(Kind, C.x, Age / max(B.w, 1e-4), Dist, XS.w, V.z);
+	const float Alpha = Q.z * (Kind == SP_KIND_SPUME ? SpumeAlphaScale : (Kind == SP_KIND_MIST ? MistAlphaScale : 1.0));
+	// The engine plane the CPU drew spans 1 m at scale 1: half a quad is 50 cm per metre of its size.
+	WriteDraw(I, float4(P * 100.0, Alpha), float4(X * (50.0 * Q.x), Q.w), float4(Y * (50.0 * Q.y), C.z));
+}

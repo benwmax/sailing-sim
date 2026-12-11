@@ -4,6 +4,8 @@
 #include "Misc/AutomationTest.h"
 #include "GpuWaveChecks.h"
 #include "GpuWakeReference.h"
+#include "GpuSprayReference.h"
+#include "GpuSprayPool.h"
 #include "BoatModel.h"
 #include "WakeGrid.h"
 #include "WaterSurface.h"
@@ -41,6 +43,8 @@ GPU_WATER_TEST(WakeBubbles)
 GPU_WATER_TEST(WakeLap)
 GPU_WATER_TEST(WakeFineGrid)
 GPU_WATER_TEST(HullFlowLayout)
+GPU_WATER_TEST(SprayFly)
+GPU_WATER_TEST(SprayHull)
 
 #undef GPU_WATER_TEST
 
@@ -211,6 +215,82 @@ bool FGpuWakeMatchesWakeGridTest::RunTest(const FString& Parameters)
 			if (Boat == 2) TestTrue(FString::Printf(TEXT("%s: water between her hulls"), *Name), MostTunnel > 0.3);
 		}
 	}
+	return true;
+}
+
+// docs/gpu-spray/ (V6): the GPU spray's quads (SailingSprayCommon.ush's SP_QuadFor, read as C++) against the CPU's own
+// (AWaterSurface::SprayQuadFor) for every kind over its life, near and far, still and streaking, rising and falling.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGpuSprayQuadMatchesCpuTest, "SailingSim.Visual.GpuSpray.QuadMatchesCpu", Flags)
+bool FGpuSprayQuadMatchesCpuTest::RunTest(const FString& Parameters)
+{
+	float Worst = 0.f;
+	int32 Cases = 0;
+	for (int32 Kind = 0; Kind < 4; ++Kind)
+	{
+		for (const float Size : { 0.05f, 0.3f, 1.2f })
+		{
+			for (int32 L = 0; L <= 10; ++L)
+			{
+				for (const float Dist : { 3.f, 24.f, 37.f, 80.f })
+				{
+					for (const float Across : { 0.f, 2.5f, 14.f })
+					{
+						for (const float Rise : { 3.f, -4.f })
+						{
+							const AWaterSurface::FSprayQuad C = AWaterSurface::SprayQuadFor(AWaterSurface::ESprayKind(Kind), Size, L / 10.f, Dist, Across, Rise);
+							const GpuSpray::FQuad G = GpuSpray::QuadFor(Kind, Size, L / 10.f, Dist, Across, Rise);
+							const float Off = FMath::Max(FMath::Max(FMath::Abs(G.Length - C.Length), FMath::Abs(G.Width - C.Width)) / FMath::Max(C.Length, 0.01f),
+								FMath::Max(FMath::Abs(G.Alpha - C.Alpha), FMath::Abs(G.Grain - C.Grain)));
+							Worst = FMath::Max(Worst, Off);
+							++Cases;
+						}
+					}
+				}
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d quads, worst difference %.2e (size relative, alpha and grain absolute)"), Cases, Worst));
+	TestTrue(TEXT("SP_QuadFor = SprayQuadFor within 1e-4"), Worst < 1e-4f);
+	for (const float G : { 0.f, 0.3f, 0.6f, 0.8f, 1.f })
+	{
+		TestTrue(*FString::Printf(TEXT("ink per alpha at grain %.1f"), G), FMath::IsNearlyEqual(GpuSpray::InkPerAlpha(G), AWaterSurface::SprayInkPerAlpha(G), 1e-6f));
+	}
+	return true;
+}
+
+// V6: the CPU's slots for the GPU's drops (FGpuSprayPool): a ring of free slots, held until each drop's estimated end, full
+// when every slot is held; a thrown drop's end comes where its flight falls back through the sea it left.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGpuSprayPoolTest, "SailingSim.Visual.GpuSpray.Pool", Flags)
+bool FGpuSprayPoolTest::RunTest(const FString& Parameters)
+{
+	FGpuSprayPool Pool;
+	Pool.Init(256);
+	Pool.BeginFrame(0.0);
+	TestEqual(TEXT("empty pool"), Pool.LiveCount(), 0);
+	TSet<int32> Seen;
+	for (int32 I = 0; I < 256; ++I)
+	{
+		const int32 S = Pool.Take(0.0, 1.0 + I * 0.001, I % 4 == 0);
+		TestTrue(TEXT("a slot while there is room"), S != INDEX_NONE);
+		Seen.Add(S);
+	}
+	TestEqual(TEXT("every slot handed out once"), Seen.Num(), 256);
+	TestEqual(TEXT("full: no slot"), Pool.Take(0.0, 1.0, false), int32(INDEX_NONE));
+	Pool.BeginFrame(1.1);   // the first hundred have ended
+	TestEqual(TEXT("held at 1.1 s"), Pool.LiveCount(), 155);
+	TestEqual(TEXT("bow crash's held"), Pool.BowLiveCount(), 38);
+	const int32 Next = Pool.Take(1.1, 2.0, false);
+	TestTrue(TEXT("a freed slot comes back"), Next >= 0 && Next <= 100);
+
+	// A drop thrown up at 4 m/s from the sea in still air falls back through it after about 0.75 s (ballistic 0.82 s, less
+	// with the drag); one 2 m up falling from rest about 0.65 s; mist lives its life.
+	const float Up = FGpuSprayPool::PredictEnd(FVector(0.0, 0.0, 4.0), 0, FVector::ZeroVector, 3.f, 0.f);
+	const float Down = FGpuSprayPool::PredictEnd(FVector::ZeroVector, 0, FVector::ZeroVector, 3.f, 2.f);
+	AddInfo(FString::Printf(TEXT("thrown up at 4 m/s: end %.2f s; dropped from 2 m: end %.2f s"), Up, Down));
+	TestTrue(TEXT("thrown up: back down in 0.6-0.95 s"), Up > 0.6f && Up < 0.95f);
+	TestTrue(TEXT("dropped from 2 m: 0.6-0.9 s"), Down > 0.6f && Down < 0.9f);
+	TestEqual(TEXT("short life first"), FGpuSprayPool::PredictEnd(FVector(0.0, 0.0, 4.0), 0, FVector::ZeroVector, 0.3f, 0.f), 0.3f);
+	TestEqual(TEXT("mist: its life"), FGpuSprayPool::PredictEnd(FVector(0.0, 0.0, 1.0), 2, FVector::ZeroVector, 2.f, 0.f), 2.f);
 	return true;
 }
 
