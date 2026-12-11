@@ -2307,6 +2307,11 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 		WeatherMapAge = 0.0;
 		const FCloudSky Sky = W.Sky;
 		const FGustFront Front = W.Front;
+		// docs/hurricane/: the storm's deck (bands, eyewall, eye) in the sky, at the storm's clock (the sim's) now; the map
+		// drifts with the clouds between paints. -SailingClassicHurricaneSky keeps the plain stratus.
+		static SailingArgs::FCachedFlag ClassicHurricaneSky(TEXT("SailingClassicHurricaneSky"));
+		const Sailing::FHurricane Hurricane = W.Hurricane.bActive && !ClassicHurricaneSky.Get() ? W.Hurricane : Sailing::FHurricane();
+		const double HurricaneT = GM->GetSimTime();
 		const FLakeData* Lake = GM->GetLake().IsLoaded() ? &GM->GetLake() : nullptr;
 		// docs/waterspouts/: each spout's parent cloud, over the top of its funnel (where it meets the base).
 		std::vector<FWeatherMap::FParentCell> Parents;
@@ -2331,10 +2336,11 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 			TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WeatherMapTerrainCopy);
 			if (Lake) Terrain = MakeShared<const Sailing::FLakeTerrain>(Lake->Terrain);
 		}
-		PendingWeatherMap = Async(EAsyncExecution::ThreadPool, [Sky, Front, Terrain, Cx, Cy, Tw, Parents]()
+		PendingWeatherMap = Async(EAsyncExecution::ThreadPool, [Sky, Front, Terrain, Cx, Cy, Tw, Parents, Hurricane, HurricaneT]()
 		{
 			FWeatherMap Map;
 			Map.ParentCells = Parents;
+			if (Hurricane.bActive) Map.DeckPresence = [Hurricane, HurricaneT](double X, double Y) { return Hurricane.DeckPresence(X, Y, HurricaneT); };
 			if (Terrain)
 			{
 				// Cumulus build over the heated land, not the lake.
