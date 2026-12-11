@@ -5635,7 +5635,10 @@ def build_water_v4():
     # docs/gpu-water/ part 3 (hull flow): the dense water patch at the hull (AWaterSurface::UpdateHullPatch: corner x, y, side
     # m, w 1 when shown), and each primitive's custom data 0 (a ring's spacing, -1 the patch): the rings drop under it.
     patch = vector(mat, "HullPatch", (0, 0, 0, 0), -2000, 4200)
-    patch_cpd = node(mat, unreal.MaterialExpressionCustomPrimitiveData, -2000, 4300, data_index=0)
+    # (UE 5.8's Python has no MaterialExpressionCustomPrimitiveData, the Mac's #902 run: the node's own HLSL in a Custom
+    # node, as the translator writes it: custom data float i is CustomPrimitiveData[i / 4][i % 4].)
+    patch_cpd = custom(mat, "return GetPrimitiveData(Parameters).CustomPrimitiveData[0].x;", [],
+                       unreal.CustomMaterialOutputType.CMOT_FLOAT1, -2000, 4300)
     for c in wpos:
         connect(patch, "RGBA", c, "HullPatch")
         connect(patch_cpd, "", c, "PatchCPD")
