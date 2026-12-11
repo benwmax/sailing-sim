@@ -19,6 +19,7 @@
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Camera/PlayerCameraManager.h"
+#include "GameFramework/Pawn.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -135,19 +136,29 @@ void ASailingEnvironment::UpdateBlownLeaves(const FVector& CamPos, float SimDt, 
 	const double Half = 0.5 * LeafLook.BoxM;
 	const double RealDt = FMath::Max(double(GetWorld()->GetDeltaSeconds()), 1e-3);
 
-	// The trees upwind: the nearest crowns (canopy over 3 m) on a march upwind along three lines across the box, every half
-	// second (a few dozen height reads).
+	// The trees upwind: the nearest crowns (canopy over 3 m on land) on a march upwind every half second, from the BOAT and
+	// from the camera, each along five lines across the box, the nearer answer kept. From the boat so every camera agrees
+	// (Dec 11, W939L: the chase capture camera logged no trees where the helm found them 10 m upwind); the box itself still
+	// rides with the camera.
 	LeafTreeAge += RealDt;
 	if (LeafTreeAge >= 0.5)
 	{
 		LeafTreeAge = 0.0;
 		LeafTreeDistM = 1e9;
-		for (double D = 0.0; D <= LeafLook.TreeFarM && LeafTreeDistM > 1e8; D += 10.0)
+		TArray<FVector2D, TInlineAllocator<2>> From;
+		if (const APawn* Boat = UGameplayStatics::GetPlayerPawn(this, 0)) From.Add(SailingFrame::ToMap(GetWorld(), Boat->GetActorLocation()));
+		From.Add(Cam);
+		for (const FVector2D& O : From)
 		{
-			for (double S = -Half; S <= Half + 1e-6; S += Half)
+			for (double D = 0.0; D <= LeafLook.TreeFarM && D < LeafTreeDistM; D += 10.0)
 			{
-				const FVector2D P = Cam - Down * D + Across * S;
-				if (T.HeightAt(P.X, P.Y) > Water + 0.3 && T.CanopyAt(P.X, P.Y) > 3.0) { LeafTreeDistM = D; break; }
+				bool bFound = false;
+				for (double S = -Half; S <= Half + 1e-6 && !bFound; S += 0.5 * Half)
+				{
+					const FVector2D P = O - Down * D + Across * S;
+					bFound = T.HeightAt(P.X, P.Y) > Water + 0.3 && T.CanopyAt(P.X, P.Y) > 3.0;
+				}
+				if (bFound) { LeafTreeDistM = D; break; }
 			}
 		}
 	}

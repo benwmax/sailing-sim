@@ -21,7 +21,7 @@ Second design for the gale's blown leaves, for the Dec 18 release if it passes t
 for line), `LeafBurst`, `FLeafPiece`, `LeafDrawSize`. `BlownLeaves.cpp` draws them; `make_materials.py`'s
 `build_blown_leaves` builds `M_BlownLeaf` and `M_BlownLeafEarly` (`MATERIALS_ONLY=build_blown_leaves`).
 
-- **Where and when.** The nearest crowns upwind (canopy over 3 m on land, three lines across the box, every 0.5 s): full
+- **Where and when.** The nearest crowns upwind (canopy over 3 m on land, five lines across the box, from the boat and from the camera, the nearer kept, every 0.5 s: since Dec 11 W939L, where the chase camera found none beside trees 10 m upwind of the boat): full
   within 150 m, none past 200 m. Wind gate 9 to 13 m/s (18 to 25 kn). The burst follows the crowns' gust wave at the box's
   upwind face, a trickle (0.1) between gusts. Nothing to fly and nothing flying: the instances are hidden and nothing runs.
 - **A box with the camera.** 30 m across (along and across the wind), 10 m high from the camera's height (never under the
