@@ -40,7 +40,7 @@ and improvement plan".
 |---|---|
 | Shader text shared by every material (gust waves, bend, sheen, tree thrash, wet ground, wet surfaces, bark) | `Tools/envloop/wet-world/wet_world.py` |
 | Offline checks (runs the shader text itself on numpy, and the wetness timeline from the header's numbers) | `Tools/envloop/wet-world/check_wet_world.py` |
-| Wetness and leaf flight (plain C++) | `Source/SailingPhysics/Public/WetWorld.h` (`FGroundWetness`, `FBlownLeaf`, `BlownLeafShare`) |
+| Wetness and leaf flight (plain C++) | `Source/SailingPhysics/Public/WetWorld.h` (`FGroundWetness`; blown leaves `FLeafLook`, `FLeafPiece`, `LeafBurst`: [blown-leaves.md](blown-leaves.md)) |
 | Game side: steps the wetness, sets `MPC_World.Wetness` and `PlantWind`, flies the leaves | `Source/SailingSim/Private/BlownLeaves.cpp` (called from `ASailingEnvironment::Tick`) |
 | Wind twins for the plants | `Source/SailingSim/Public/ShorePlants.h`, `ShorePlants.cpp`; used by `ALakeTerrainActor::PlaceReeds` (cattails, rushes, bank grass), `PlaceShoreEdges` (the reed coves' cattails and rushes, Dec 8: the Track C cove pieces' baked stand-in reeds never bent, so `Tools/envloop/shore-edges/export_edges.py` leaves them out and Track B's clumps stand on each cove; rerun `scripts/make-shore-edges.sh`) and `AMarinaActor` (the club's grass and ferns) |
 | Materials | `scripts/make_materials.py`: `build_shore_plants` (new: `M_ShorePlant` + `MI_PlantWind_Reed/ReedHead`, `M_ShoreFoliageWind` + one `MI_ShoreWind_<x>` twin per Poly Haven foliage instance, `M_BlownLeaf`), `TREE_WIND_CODE` (trees), `build_terrain`, `WORLD_SURFACE_CODE` (via `WET_SURFACE`), `build_far_weed` (sheen only), `build_trees_materials` (bark and leaves wet). `M_Ground`: `Tools/envloop/ground/ground_hlsl.py` -> `M_Ground.hlsl`, `scripts/import_ground.py` (new `Wetness` input) |
@@ -58,11 +58,11 @@ material rebuild looks exactly as before.
 - `-SailingClassicWet`: the land stays dry in any weather.
 - `-SailingWet=<0..1>`: holds the land at that wetness (film, soaked and puddles alike), for stills of the wet look in fair
   weather.
-- `-SailingNoBlownLeaves`; `-SailingDebugLeaves` draws the leaves four times their size and logs the count every 2 s.
+- `-SailingNoBlownLeaves`; `-SailingDebugLeaves` and the blown leaves' other switches: [blown-leaves.md](blown-leaves.md) (second design, Dec 11).
 - `-SailingDebugFlip`: every tree crown that takes the leaf flip turns magenta (the value reaches the pixels); cyan means the
   flag reaches the pixel shader but the vertex-interpolated flip does not; still green means neither (the flag or the material).
 - `-SailingPlantWindRange=<m>`: how far the shore plants move (0 keeps them still), instead of the tier's range.
-- `-SailingLeafBudget=<n>`: the most blown leaves at once, instead of the tier's count.
+- `-SailingLeafBudget=<n>`: the blown leaves' count (off by default; see blown-leaves.md).
 - `-SailingPuddles=0|1`: puddles on the ground and docks (Ultra only by default for the storm budget; the film and the
   dark soaked ground show on every tier from Medium).
 

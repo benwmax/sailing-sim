@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 
 namespace Sailing
 {
@@ -96,88 +97,139 @@ namespace Sailing
 	};
 
 	/**
-	 * Blown leaves (docs/wet-world/): a leaf torn off the trees on the bank in a gale, carried downwind over the water. One
-	 * leaf's flight, plain so the test can fly it: it relaxes to the air's velocity (a leaf weighs nothing: about a third of a
-	 * second), falls at its own slow speed through it, is lifted by the gusts' updraughts, tumbles, and once it touches the
-	 * water lies on it and drifts with the wind at a few percent of its speed until it sinks.
+	 * Blown leaves, second design (docs/wet-world/blown-leaves.md, Dec 11): a burst of leaves stripped off the trees by a
+	 * gust, seen streaming past within a small box that travels with the camera (like the rain's drop box), only downwind of
+	 * trees in a strong wind and on the same 70 m gust wave that flips the crowns (wet_world.TREE_FLIP). The first design
+	 * (5 to 8 cm leaves torn off the bank up to 120 m upwind, flying at the wind's speed) was never seen: a 5 cm leaf at 10 m
+	 * is 6 pixels and at 20 m/s it moves six times its size a frame. These are drawn larger than life, at half the wind's
+	 * speed, stretched along their motion by a frame's travel, and flash pale and dark as they turn.
+	 *
+	 * Every number is in FLeafLook, read at run time (-SailingLeafLook=...) so the eye-check ladder needs no rebuild.
 	 */
-	struct FBlownLeaf
+	struct FLeafLook
 	{
-		static constexpr double DragSeconds = 0.35;
-		static constexpr double FallSpeed = 1.1;      // m/s, a dry oak leaf's tumbling fall
-		static constexpr double WaterDrift = 0.03;    // share of the wind a floating leaf drifts at
-		static constexpr double FloatSeconds = 25.0;  // then it sinks (fades out)
+		int Count = 0;              // pieces in the box at full burst (0: off, the default until the eye checks pass)
+		double BoxM = 30.0;         // m across (along and across the wind), centred on the camera
+		double HeightM = 10.0;      // m from the water up (the box's floor follows the camera, never under the water)
+		double SizeCm = 16.0;       // drawn size, 12 to 20 cm with each piece's spread
+		double SpeedShare = 0.5;    // of the wind's speed: a tumbling leaf lags the air
+		double TurnsPerS = 4.5;     // tumble, 3 to 6 turns a second with each piece's spread
+		double MinPx = 3.0;         // a piece is never drawn smaller than this; past where it would be, it fades
+		double WindFromMs = 9.0;    // no burst below (m/s, about 18 kn)
+		double WindFullMs = 13.0;   // a full burst from (about 25 kn: the crowns' FLIP_FULL)
+		double TreeNearM = 150.0;   // trees upwind within this: full burst
+		double TreeFarM = 200.0;    // none past this
+		double Between = 0.1;       // share of a burst between gusts (a trickle)
 
-		double Pos[3] = { 0, 0, 0 };   // map metres
-		double Vel[3] = { 0, 0, 0 };
-		double Spin[3] = { 0, 0, 0 };  // radians: pitch, yaw, roll
-		double SpinRate[3] = { 0, 0, 0 };
-		double Age = 0.0;
-		double OnWater = -1.0;         // seconds since it landed, or -1 in the air
-		bool bAlive = false;
-
-		/** Lift from the gusts' turbulence: the air under a gust rises and falls about the leaf's fall speed. */
-		static double Updraught(double WindMs, double Phase)
+		/** "count,box,height,size cm,speed share,turns/s,min px,wind from,wind full" (any prefix; empty fields keep). */
+		static FLeafLook Parse(const char* Text, FLeafLook L)
 		{
-			const double Turb = std::clamp((WindMs - 8.0) / 12.0, 0.0, 1.0);
-			return Turb * (1.2 * std::sin(Phase) + 0.6 * std::sin(2.7 * Phase + 1.3));
-		}
-
-		/**
-		 * One step: Air (map m/s, horizontal), the ground or water height under the leaf (m) and whether that is water.
-		 * Returns false once the leaf is gone (sunk, or far below anything).
-		 */
-		bool Step(double Dt, const double Air[2], double WindMs, double FloorZ, bool bWater)
-		{
-			if (!bAlive || Dt <= 0.0) return bAlive;
-			Age += Dt;
-			if (OnWater >= 0.0)
+			double* Fields[8] = { &L.BoxM, &L.HeightM, &L.SizeCm, &L.SpeedShare, &L.TurnsPerS, &L.MinPx, &L.WindFromMs, &L.WindFullMs };
+			int Index = 0;
+			const char* P = Text;
+			while (P && *P)
 			{
-				OnWater += Dt;
-				Vel[0] = Air[0] * WaterDrift;
-				Vel[1] = Air[1] * WaterDrift;
-				Vel[2] = 0.0;
-				Pos[0] += Vel[0] * Dt;
-				Pos[1] += Vel[1] * Dt;
-				Pos[2] = FloorZ;
-				for (int K = 0; K < 3; ++K) SpinRate[K] *= std::exp(-Dt / 0.4);
-				if (OnWater > FloatSeconds) bAlive = false;
-				return bAlive;
-			}
-			const double K = 1.0 - std::exp(-Dt / DragSeconds);
-			const double Lift = Updraught(WindMs, Age * 2.1 + Spin[1]);
-			Vel[0] += (Air[0] - Vel[0]) * K;
-			Vel[1] += (Air[1] - Vel[1]) * K;
-			Vel[2] += ((Lift - FallSpeed) - Vel[2]) * K;
-			for (int A = 0; A < 3; ++A)
-			{
-				Pos[A] += Vel[A] * Dt;
-				Spin[A] += SpinRate[A] * Dt;
-			}
-			if (Pos[2] <= FloorZ)
-			{
-				Pos[2] = FloorZ;
-				if (bWater) { OnWater = 0.0; Spin[0] = 0.0; Spin[2] = 0.0; }
-				else
+				const char* End = P;
+				while (*End && *End != ',') ++End;
+				if (End > P)
 				{
-					// On land it skitters along and is picked up again by the next gust.
-					Vel[2] = std::max(Vel[2], 0.0);
-					Vel[0] *= 0.6;
-					Vel[1] *= 0.6;
+					char* Stop = nullptr;
+					const double V = std::strtod(P, &Stop);
+					if (Stop != P)
+					{
+						if (Index == 0) L.Count = int(std::clamp(V, 0.0, 1000.0));
+						else if (Index <= 8) *Fields[Index - 1] = V;
+					}
 				}
+				++Index;
+				P = *End ? End + 1 : End;
 			}
-			if (Age > 120.0) bAlive = false;
-			return bAlive;
-		}
-
-		/** How big the leaf draws: full size, shrinking as it sinks over its last few seconds afloat. */
-		double Scale() const
-		{
-			if (!bAlive) return 0.0;
-			if (OnWater < 0.0) return 1.0;
-			return std::clamp((FloatSeconds - OnWater) / 5.0, 0.0, 1.0);
+			L.BoxM = std::clamp(L.BoxM, 4.0, 200.0);
+			L.HeightM = std::clamp(L.HeightM, 1.0, 60.0);
+			L.SizeCm = std::clamp(L.SizeCm, 1.0, 200.0);
+			L.SpeedShare = std::clamp(L.SpeedShare, 0.05, 1.0);
+			L.TurnsPerS = std::clamp(L.TurnsPerS, 0.0, 20.0);
+			L.MinPx = std::clamp(L.MinPx, 0.0, 20.0);
+			L.WindFullMs = std::max(L.WindFullMs, L.WindFromMs + 0.5);
+			return L;
 		}
 	};
+
+	/** The crowns' gust wave at a map point (0..1, 1 in a gust's core): wet_world.TREE_FLIP's flG, line for line, so the
+	 *  burst arrives with the pale wash in the trees. Dir: unit, the way the wind blows; Travel: MPC_World.GustTravel. */
+	inline double LeafGustWave(double X, double Y, double DirX, double DirY, double Travel)
+	{
+		constexpr double FlipLenM = 70.0;   // wet_world.FLIP_LEN
+		const double Along = X * DirX + Y * DirY;
+		const double Across = -X * DirY + Y * DirX;
+		const double G0 = std::clamp(0.5 + 0.5 * std::sin(6.2831853 * (Along - Travel) / FlipLenM + 1.3 * std::sin(Across / 60.0)), 0.0, 1.0);
+		return G0 * G0 * (3.0 - 2.0 * G0);
+	}
+
+	/** How strong the burst is where a piece would be born (0..1): the wind's gate, the trees upwind (TreeDistM: the
+	 *  nearest crowns upwind of the camera, or a large number for none), and the gust wave there, a trickle between. */
+	inline double LeafBurst(double WindMs, double TreeDistM, double Wave, const FLeafLook& L)
+	{
+		auto Smooth = [](double E0, double E1, double X) { const double T = std::clamp((X - E0) / (E1 - E0), 0.0, 1.0); return T * T * (3.0 - 2.0 * T); };
+		const double Wind = Smooth(L.WindFromMs, L.WindFullMs, WindMs);
+		const double Trees = 1.0 - Smooth(L.TreeNearM, std::max(L.TreeFarM, L.TreeNearM + 1.0), TreeDistM);
+		const double Gust = L.Between + (1.0 - L.Between) * Smooth(0.3, 0.8, Wave);
+		return Wind * Trees * Gust;
+	}
+
+	/** One piece in the box: it relaxes to SpeedShare of the air (a third of a second), falls 1 to 2 m/s, flutters across
+	 *  and tumbles. Plain, so SailingSim.Visual.BlownLeaves flies it. Map metres. */
+	struct FLeafPiece
+	{
+		static constexpr double DragSeconds = 0.35;
+		double Pos[3] = { 0, 0, 0 };
+		double Vel[3] = { 0, 0, 0 };
+		double Turn = 0.0;          // tumble angle (rad)
+		double TurnRate = 28.0;     // rad/s (4.5 turns a second)
+		double Fall = 1.5;          // m/s
+		double Flutter = 0.0;       // phase of the sideways flutter
+		double Size = 1.0;          // share of FLeafLook::SizeCm (0.75..1.25)
+		double Age = 0.0;
+		bool bAlive = false;
+
+		void Step(double Dt, const double Air[2], double SpeedShare)
+		{
+			if (!bAlive || Dt <= 0.0) return;
+			Age += Dt;
+			const double K = 1.0 - std::exp(-Dt / DragSeconds);
+			const double U = std::sqrt(Air[0] * Air[0] + Air[1] * Air[1]);
+			const double Ax = U > 1e-6 ? -Air[1] / U : 0.0, Ay = U > 1e-6 ? Air[0] / U : 0.0;
+			// The flutter: a leaf side-slips back and forth about once a second, a tenth of its speed.
+			const double Side = 0.1 * SpeedShare * U * std::sin(Flutter + 6.0 * Age);
+			const double Bob = 0.6 * std::sin(Flutter * 1.7 + 4.1 * Age);
+			const double Target[3] = { SpeedShare * Air[0] + Side * Ax, SpeedShare * Air[1] + Side * Ay, Bob - Fall };
+			for (int A = 0; A < 3; ++A)
+			{
+				Vel[A] += (Target[A] - Vel[A]) * K;
+				Pos[A] += Vel[A] * Dt;
+			}
+			Turn = std::fmod(Turn + TurnRate * Dt, 6.283185307179586);
+		}
+		/** Which face shows: 1 the pale underside, 0 the dark top; sharpened so a turn reads as a flash, not a fade. */
+		double Pale() const
+		{
+			const double C = std::cos(Turn);
+			return std::clamp(0.5 + 1.5 * C, 0.0, 1.0);
+		}
+		/** How wide the piece shows across its length as it turns (edge-on is thin, never nothing). */
+		double Width() const { return std::max(0.3, std::fabs(std::cos(Turn))); }
+	};
+
+	/** The drawn size and its fade (m and 0..1) for a piece of SizeM at DistM from a camera whose pixel spans PixelRad: never
+	 *  under MinPx pixels; once that floor is over the real size, it fades out by twice the real size. */
+	inline void LeafDrawSize(double SizeM, double DistM, double PixelRad, double MinPx, double& OutSizeM, double& OutAlpha)
+	{
+		const double Floor = MinPx * PixelRad * std::max(DistM, 0.0);
+		OutSizeM = std::max(SizeM, Floor);
+		OutAlpha = std::clamp(2.0 - Floor / std::max(SizeM, 1e-6), 0.0, 1.0);
+		// Inside a metre and a half it fades too, so nothing flaps in the lens.
+		OutAlpha *= std::clamp((DistM - 0.8) / 0.7, 0.0, 1.0);
+	}
 
 	/** The gust waves' run downwind (m) for the plants' and trees' materials (MPC_World.GustTravel; wet_world.py's GUST).
 	 *  Summed here at the waves' speed so a change of wind changes how fast they run, not where they are: speed x time in
@@ -197,10 +249,4 @@ namespace Sailing
 		}
 	};
 
-	/** How many leaves a gale tears off: none below about 25 kn, all of the budget by about 40 kn (m/s in, 0..1 out). */
-	inline double BlownLeafShare(double WindMs)
-	{
-		const double T = std::clamp((WindMs - 12.5) / 8.0, 0.0, 1.0);
-		return T * T * (3.0 - 2.0 * T);
-	}
 }

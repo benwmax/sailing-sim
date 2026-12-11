@@ -72,47 +72,85 @@ bool FSailingWetWorldTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingBlownLeavesTest, "SailingSim.Visual.BlownLeaves", WetFlags)
 bool FSailingBlownLeavesTest::RunTest(const FString& Parameters)
 {
-	using Sailing::FBlownLeaf;
-	TestEqual(TEXT("No leaves below about 25 kn"), Sailing::BlownLeafShare(12.0), 0.0);
-	TestTrue(TEXT("All of the budget by about 40 kn"), Sailing::BlownLeafShare(20.5) > 0.99);
-	// A leaf torn off a tree 6 m up over the water in a 35 kn gale: it is carried downwind at nearly the wind's speed and
-	// lands on the water within about 80 m to 200 m, then floats at a few percent of the wind and sinks.
-	const double Wind = 18.0;
-	const double Air[2] = { Wind, 0.0 };
-	FBlownLeaf L;
-	L.bAlive = true;
-	L.Pos[2] = 6.0;
-	L.SpinRate[1] = 4.0;
-	const double Dt = 1.0 / 60.0;
-	double MaxSpeed = 0.0, MaxZ = 0.0;
-	int32 Steps = 0;
-	while (L.bAlive && L.OnWater < 0.0 && Steps++ < 60 * 60)
+	// Blown leaves, second design (docs/wet-world/blown-leaves.md): a gust's burst off the trees upwind, in a box round the camera.
+	using Sailing::FLeafLook;
+	using Sailing::FLeafPiece;
+	const FLeafLook Def;
+	TestEqual(TEXT("Off by default (count 0) until the eye checks pass"), Def.Count, 0);
+	// The ladder's one argument: any prefix, empty fields keep, values held to sane ranges.
+	const FLeafLook L = FLeafLook::Parse("80,,12,20", Def);
+	TestEqual(TEXT("count from the argument"), L.Count, 80);
+	TestEqual(TEXT("an empty field keeps the box"), L.BoxM, Def.BoxM);
+	TestEqual(TEXT("height from the argument"), L.HeightM, 12.0);
+	TestEqual(TEXT("size from the argument"), L.SizeCm, 20.0);
+	TestEqual(TEXT("unnamed fields keep their defaults"), L.SpeedShare, Def.SpeedShare);
+	TestEqual(TEXT("a wild count is held to 1000"), FLeafLook::Parse("99999", Def).Count, 1000);
+	TestTrue(TEXT("full wind stays above the gate"), FLeafLook::Parse("10,,,,,,,15,12", Def).WindFullMs > 15.0);
+
+	// The burst: nothing in light air, nothing without trees upwind, a trickle between gusts, all of it in a gust's core.
+	FLeafLook B = Def;
+	B.Count = 80;
+	TestEqual(TEXT("no burst below the wind's gate (18 kn)"), Sailing::LeafBurst(B.WindFromMs - 0.1, 50.0, 1.0, B), 0.0);
+	TestEqual(TEXT("no burst with no trees within 200 m upwind"), Sailing::LeafBurst(20.0, B.TreeFarM + 1.0, 1.0, B), 0.0);
+	TestTrue(TEXT("a full burst in a gust's core by trees in 25 kn"), Sailing::LeafBurst(B.WindFullMs, 80.0, 1.0, B) > 0.999);
+	TestTrue(TEXT("a trickle between gusts"), FMath::Abs(Sailing::LeafBurst(B.WindFullMs, 80.0, 0.0, B) - B.Between) < 1e-9);
+	TestTrue(TEXT("fades between 150 and 200 m from the trees"), Sailing::LeafBurst(B.WindFullMs, 175.0, 1.0, B) > 0.3 && Sailing::LeafBurst(B.WindFullMs, 175.0, 1.0, B) < 0.7);
+
+	// The gust wave is the crowns' (wet_world.TREE_FLIP's flG, 70 m): in 0..1 and carried downwind by the run.
+	double WMin = 1.0, WMax = 0.0;
+	for (int32 I = 0; I < 200; ++I)
 	{
-		L.Step(Dt, Air, Wind, 0.0, true);
-		MaxSpeed = FMath::Max(MaxSpeed, L.Vel[0]);
-		MaxZ = FMath::Max(MaxZ, L.Pos[2]);
-		if (L.Pos[2] < -1e-9) { AddError(TEXT("A leaf went under the water's surface in the air")); break; }
+		const double W = Sailing::LeafGustWave(I * 0.7, I * 0.3, 0.6, 0.8, 12.0);
+		WMin = FMath::Min(WMin, W);
+		WMax = FMath::Max(WMax, W);
 	}
-	TestTrue(TEXT("The leaf lands on the water"), L.OnWater >= 0.0);
-	TestTrue(TEXT("It flies at nearly the wind's speed"), MaxSpeed > 0.9 * Wind && MaxSpeed <= Wind + 1e-6);
-	TestTrue(TEXT("It lands 40 to 250 m downwind"), L.Pos[0] > 40.0 && L.Pos[0] < 250.0);
-	TestTrue(TEXT("Gusts lift it but not far"), MaxZ < 15.0);
-	const double Landed = L.Pos[0];
-	for (int32 I = 0; I < 60 * 10; ++I) L.Step(Dt, Air, Wind, 0.0, true);
-	TestTrue(TEXT("Afloat it drifts slowly downwind"), L.Pos[0] - Landed > 0.5 * FBlownLeaf::WaterDrift * Wind * 10.0 && L.Pos[0] - Landed < 2.0 * FBlownLeaf::WaterDrift * Wind * 10.0);
-	TestEqual(TEXT("Afloat it lies on the water"), L.Pos[2], 0.0);
-	TestEqual(TEXT("Afloat it is still drawn full size"), L.Scale(), 1.0);
-	for (int32 I = 0; I < 60 * 30 && L.bAlive; ++I) L.Step(Dt, Air, Wind, 0.0, true);
-	TestFalse(TEXT("It sinks after a while"), L.bAlive);
-	TestEqual(TEXT("A sunk leaf is not drawn"), L.Scale(), 0.0);
-	// Over land it skitters and is never pushed under the ground.
-	FBlownLeaf G;
-	G.bAlive = true;
-	G.Pos[2] = 3.0;
-	bool bUnder = false;
-	for (int32 I = 0; I < 60 * 20 && G.bAlive; ++I) { G.Step(Dt, Air, Wind, 2.0, false); bUnder |= G.Pos[2] < 2.0 - 1e-9; }
-	TestFalse(TEXT("Over land a leaf stays on or above the ground"), bUnder);
-	TestTrue(TEXT("Over land it never counts as afloat"), G.OnWater < 0.0);
+	TestTrue(TEXT("the wave spans 0..1"), WMin < 0.01 && WMax > 0.99 && WMin >= 0.0 && WMax <= 1.0);
+	TestTrue(TEXT("the wave travels with the gusts' run"), FMath::Abs(Sailing::LeafGustWave(10.0 + 0.6 * 5.0, 4.0 + 0.8 * 5.0, 0.6, 0.8, 17.0) - Sailing::LeafGustWave(10.0, 4.0, 0.6, 0.8, 12.0)) < 1e-9);
+
+	// A piece in 40 kn: it settles to about half the wind's speed, falls 1 to 2 m/s, flutters, and flashes as it turns.
+	const double Wind = 20.0;
+	const double Air[2] = { Wind, 0.0 };
+	FLeafPiece P;
+	P.bAlive = true;
+	P.Pos[2] = 10.0;
+	P.TurnRate = 6.2831853 * 4.5;
+	const double Dt = 1.0 / 60.0;
+	for (int32 I = 0; I < 120; ++I) P.Step(Dt, Air, 0.5);
+	double SumVx = 0.0, MaxVy = 0.0;
+	const double Z0 = P.Pos[2];
+	int32 Flashes = 0;
+	bool bPale = P.Pale() > 0.5;
+	for (int32 I = 0; I < 120; ++I)
+	{
+		P.Step(Dt, Air, 0.5);
+		SumVx += P.Vel[0];
+		MaxVy = FMath::Max(MaxVy, FMath::Abs(P.Vel[1]));
+		const bool bNow = P.Pale() > 0.5;
+		Flashes += bNow != bPale ? 1 : 0;
+		bPale = bNow;
+	}
+	const double MeanVx = SumVx / 120.0;
+	TestTrue(TEXT("it flies at about half the wind's speed"), MeanVx > 0.45 * Wind && MeanVx < 0.55 * Wind);
+	TestTrue(TEXT("it flutters across the wind"), MaxVy > 0.2 && MaxVy < 0.2 * Wind);
+	const double FallRate = (Z0 - P.Pos[2]) / 2.0;
+	TestTrue(TEXT("it falls about 1 to 2 m/s"), FallRate > 0.5 && FallRate < 2.5);
+	TestTrue(TEXT("it flashes pale and dark twice a turn (4.5 turns a second)"), Flashes >= 14 && Flashes <= 22);
+	TestTrue(TEXT("edge-on it is thin, never nothing"), P.Width() >= 0.3 && P.Width() <= 1.0);
+	FLeafPiece Dead;
+	Dead.Step(Dt, Air, 0.5);
+	TestEqual(TEXT("a waiting slot does not move"), Dead.Pos[0], 0.0);
+
+	// Drawn size: the real size near, the pixel floor far, then a fade; nothing in the lens.
+	double S = 0.0, F = 0.0;
+	const double Px = 0.001;   // 1 mrad: a 1920-wide view at about 90 deg
+	Sailing::LeafDrawSize(0.16, 10.0, Px, 3.0, S, F);
+	TestTrue(TEXT("16 cm at 10 m draws at its size, fully"), FMath::Abs(S - 0.16) < 1e-9 && F > 0.999);
+	Sailing::LeafDrawSize(0.16, 80.0, Px, 3.0, S, F);
+	TestTrue(TEXT("at 80 m the 3-pixel floor holds it and it fades"), FMath::Abs(S - 0.24) < 1e-9 && F > 0.4 && F < 0.6);
+	Sailing::LeafDrawSize(0.16, 120.0, Px, 3.0, S, F);
+	TestEqual(TEXT("gone by twice its size in the floor"), F, 0.0);
+	Sailing::LeafDrawSize(0.16, 0.5, Px, 3.0, S, F);
+	TestEqual(TEXT("nothing flaps in the lens"), F, 0.0);
 	return true;
 }
 
