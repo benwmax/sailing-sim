@@ -1,6 +1,7 @@
 #include "SailingEnvironment.h"
 #include "LightningComfort.h"
 #include "RainV2.h"
+#include "RainBlur.h"
 #include "StormSky.h"
 #include "StormSunShadows.h"
 #include "GroundDress.h"
@@ -934,8 +935,16 @@ void ASailingEnvironment::ApplyCameraLook(bool bPhysicalCamera, double CloudDark
 	PP.bOverride_WhiteTemp = PP.bOverride_LocalExposureHighlightContrastScale = PP.bOverride_LocalExposureShadowContrastScale = bPhysicalCamera;
 	PP.bOverride_BloomIntensity = PP.bOverride_LensFlareIntensity = PP.bOverride_SceneFringeIntensity = PP.bOverride_VignetteIntensity = bPhysicalCamera;
 	PP.bOverride_MotionBlurAmount = PP.bOverride_MotionBlurMax = PP.bOverride_FilmGrainIntensity = bPhysicalCamera;
+	// No motion blur while rain falls (RainBlur.h, docs/rain-blur/): the blur smeared the rain streaks by the water's
+	// velocity behind them into bright dithered bars. -SailingClassicRainBlur keeps the blur in rain.
+	static SailingArgs::FCachedFlag ClassicRainBlur(TEXT("SailingClassicRainBlur"));
 	if (!bPhysicalCamera)
 	{
+		// Low sets no amount of its own (the engine's 0.5, drawn only if the player turned the Motion blur row on): in rain
+		// it is overridden down with the same term, and left alone in fair weather.
+		const float LowAmount = SailingRainBlur::ViewAmount(SailingRainBlur::EngineAmount, RainBlurTerm, ClassicRainBlur.Get());
+		PP.bOverride_MotionBlurAmount = LowAmount < SailingRainBlur::EngineAmount;
+		PP.MotionBlurAmount = LowAmount;
 		ApplyCinematicLook(PP, CloudDarkness); // bCinematic is false on Low: clears its overrides
 		return;
 	}
@@ -951,7 +960,7 @@ void ASailingEnvironment::ApplyCameraLook(bool bPhysicalCamera, double CloudDark
 	PP.LensFlareIntensity = 0.15f;
 	PP.SceneFringeIntensity = 0.f;
 	PP.VignetteIntensity = 0.25f;
-	PP.MotionBlurAmount = 0.25f;
+	PP.MotionBlurAmount = SailingRainBlur::ViewAmount(SailingRainBlur::LookAmount, RainBlurTerm, ClassicRainBlur.Get());
 	PP.MotionBlurMax = 2.f;
 	PP.FilmGrainIntensity = 0.f;
 	ApplyCinematicLook(PP, CloudDarkness);
@@ -1496,6 +1505,13 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		LensMaterial->SetVectorParameterValue(TEXT("WindScreen"), FLinearColor(LensAir.Screen.X, LensAir.Screen.Y, LensAir.Speed, 0.f));
 	}
 	const int32 Drawn = RainLayersDrawn();
+	{
+		// RainBlur.h: the motion blur goes as the streaks come (the same rain value and the same test that shows the layers
+		// and the drop box below), eased over a second; ApplyCameraLook reads it on the next frame.
+		const bool bStreaks = bRaining && (Drawn > 0 || RainDropsMid != nullptr);
+		RainBlurTerm = SailingRainBlur::Step(RainBlurTerm, SailingRainBlur::Target(float(RainHere), bStreaks), GetWorld()->GetDeltaSeconds(), !bRainBlurSeeded);
+		bRainBlurSeeded = true;
+	}
 	// -SailingDebugRain: once a sim second, what the rain round the camera is doing (is it raining here, how strong, which
 	// layers draw), for stills where the rain can't be seen.
 	static SailingArgs::FCachedFlag DebugRainArg(TEXT("SailingDebugRain"));
@@ -1511,6 +1527,13 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 				Second, RainHere, bRaining ? TEXT("raining") : TEXT("dry: hidden"), bClassicRain ? TEXT("classic") : TEXT("v2"), Drawn,
 				float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0, bRainBoldNear).Opacity) * RainDebugGain, RainDebugGain,
 				SceneAmbient, Flash, bClassicRain ? 0.f : RainAddLight, RainLift, RainVeil);
+			static SailingArgs::FCachedFlag ClassicRainBlurArg(TEXT("SailingClassicRainBlur"));
+			const bool bPhysical = UsesPhysicalCamera(USailingSettings::Get()->Quality);
+			const float Base = bPhysical ? SailingRainBlur::LookAmount : SailingRainBlur::EngineAmount;
+			SAIL_LOG(Display, TEXT("Rain blur: t %lld s, term %.2f, view amount %.3f (%s, %s), Motion blur row %d"),
+				Second, RainBlurTerm, SailingRainBlur::ViewAmount(Base, RainBlurTerm, ClassicRainBlurArg.Get()),
+				bPhysical ? TEXT("look 0.25") : TEXT("Low, engine 0.5"), ClassicRainBlurArg.Get() ? TEXT("classic: blur kept in rain") : TEXT("off in rain"),
+				USailingSettings::Get()->MotionBlur);
 		}
 	}
 	for (int32 I = 0; I < RainLayers.Num(); ++I)

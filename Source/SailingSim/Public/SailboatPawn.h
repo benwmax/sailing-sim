@@ -592,6 +592,8 @@ private:
 	FFilmTripod FilmTripod;
 	FFilmShot FilmShot;
 	float CaptureBlur = 0.f;          // the capture's motion blur (CaptureMotionBlurAmount)
+	bool bCaptureBlurExplicit = false; // -SailingMotionBlur=<a> given: it wins over the rain term (RainBlur.h)
+	float CaptureBlurApplied = 0.f;   // this frame's amount after the rain term (UpdateCapture)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> LensDistortionMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInterface> LensDistortionAsset; // referenced for the cook
 	bool bGhostOn = false, bWatching = false, bPhoto = false;
