@@ -36,6 +36,8 @@ public:
 		}
 	}
 	int32 LiveCount() const { return Live; }
+	/** Every slot held: Take would refuse (check first, before the costly PredictEnd). */
+	bool IsFull() const { return Live >= Until.Num(); }
 	int32 BowLiveCount() const { return BowLive; }
 	/** The next free slot (held until End), or INDEX_NONE when every slot is held. */
 	int32 Take(double Now, double End, bool bBowCrash)

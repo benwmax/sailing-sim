@@ -635,6 +635,11 @@ private:
 	TArray<FVector2f> GpuSea;
 	FVector2D GpuSeaOrigin = FVector2D::ZeroVector;
 	double GpuSeaTime = -1.0;
+	/** The next grid, made a slice of rows a frame (GpuSeaNextRow rows done; -1 none under way), swapped in when whole. */
+	TArray<FVector2f> GpuSeaNext;
+	FVector2D GpuSeaNextOrigin = FVector2D::ZeroVector;
+	double GpuSeaNextTime = 0.0;
+	int32 GpuSeaNextRow = -1;
 	uint32 GpuDeckSeen = 0, GpuLensSeen = 0;
 	bool bGpuCountsSeen = false;
 	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> GpuSprayMap;

@@ -44,6 +44,7 @@ namespace GpuSprayLocal
 	constexpr int32 kSeaN = 48;                // the sea grid under the drops: 48 x 48 nodes...
 	constexpr double kSeaCellM = 2.5;          // ...2.5 m apart (118 m: the crests' spray starts within 60 m of the camera)
 	constexpr double kSeaRefreshS = 0.1;       // remade ten times a second (the GPU runs it on by its vertical speed)
+	constexpr int32 kSeaRowsPerFrame = 8;      // a new grid's rows sampled a frame (six frames a grid)
 	constexpr double kAnchorStepM = 50.0;      // the pool's anchor moves when the camera is this far from it
 	constexpr double kBoatReachM = 80.0;       // boats nearer the camera than this stop spray (UpdateSpray's InsideABoat)
 	constexpr int32 kMaxHulls = 16;
@@ -191,6 +192,9 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
 
 bool AWaterSurface::EmitGpuSpray(const FVector& P, const FVector& V, float Size, uint8 Kind, float Life, bool bBowCrash, const FVector& Wind, double SimTime)
 {
+	// A full pool refuses before the sea height and the predicted end (in a gale every slot is held and most drops are
+	// turned away: their Height cost 0.3 ms of water CPU on the Mac).
+	if (GpuSprayPool.IsFull()) return false;
 	if (bBowCrash && GpuSprayPool.BowLiveCount() >= FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(GpuSprayPool.Count()))) return false;
 	const Sailing::FWaveField* Waves = GetWaves();
 	const float AboveSea = Waves && Kind < 2 ? float(P.Z - Waves->Height(P.X, P.Y, SimTime)) : 0.f;
@@ -268,24 +272,59 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
 	GpuSprayMesh->SetWorldLocation(SailingFrame::ToWorld(GetWorld(), Anchor.X, Anchor.Y, 0.0) + FVector(0.0, 0.0, Z0));
 
 	// The sea under the drops: the long waves (the same Height the CPU's spray lands on) and their vertical speed on a grid
-	// about the camera, remade ten times a second (in parallel); the GPU runs each node on by its speed in between.
-	if (GpuSeaTime < 0.0 || SimTime - GpuSeaTime > kSeaRefreshS || SimTime < GpuSeaTime || bGpuSprayReset
-		|| FVector2D::Distance(GpuSeaOrigin + FVector2D(0.5 * kSeaN * kSeaCellM), CamM) > 10.0)
+	// about the camera, all at one time, the GPU running each node on by its speed in between. A new grid is made in slices
+	// of kSeaRowsPerFrame rows a frame into GpuSeaNext (in parallel), so no frame samples all 2,304 nodes (the likely cause
+	// of the Mac's High gale p99 +12 ms: the ocean makes Sample dear), and swapped in when whole, its time a little ahead (the
+	// GPU runs the nodes back or on by SeaAge): about every 0.1 s at 60 fps. A reset, the first grid or a camera off the grid's middle by 25 m makes the whole grid at once.
+	const auto SeaOriginFor = [](const FVector2D& C)
 	{
-		const FVector2D Origin(FMath::RoundToDouble(CamM.X / kSeaCellM) * kSeaCellM - 0.5 * (kSeaN - 1) * kSeaCellM,
-			FMath::RoundToDouble(CamM.Y / kSeaCellM) * kSeaCellM - 0.5 * (kSeaN - 1) * kSeaCellM);
-		GpuSea.SetNumUninitialized(kSeaN * kSeaN);
-		ParallelFor(kSeaN, [this, Waves, Origin, SimTime](int32 R)
+		return FVector2D(FMath::RoundToDouble(C.X / kSeaCellM) * kSeaCellM - 0.5 * (kSeaN - 1) * kSeaCellM,
+			FMath::RoundToDouble(C.Y / kSeaCellM) * kSeaCellM - 0.5 * (kSeaN - 1) * kSeaCellM);
+	};
+	const auto SampleRows = [Waves](TArray<FVector2f>& Grid, const FVector2D& Origin, double Time, int32 Row0, int32 Rows)
+	{
+		ParallelFor(Rows, [&Grid, Waves, Origin, Time, Row0](int32 I)
 		{
+			const int32 R = Row0 + I;
 			for (int32 C = 0; C < kSeaN; ++C)
 			{
 				double H, W, Sx, Sy;
-				Waves->Sample(Origin.X + R * kSeaCellM, Origin.Y + C * kSeaCellM, SimTime, H, W, Sx, Sy);
-				GpuSea[R * kSeaN + C] = FVector2f(float(H), float(W));
+				Waves->Sample(Origin.X + R * kSeaCellM, Origin.Y + C * kSeaCellM, Time, H, W, Sx, Sy);
+				Grid[R * kSeaN + C] = FVector2f(float(H), float(W));
 			}
 		});
-		GpuSeaOrigin = Origin;
+	};
+	const FVector2D SeaMiddle = GpuSeaOrigin + FVector2D(0.5 * (kSeaN - 1) * kSeaCellM);
+	if (GpuSeaTime < 0.0 || SimTime < GpuSeaTime - 1.0 || bGpuSprayReset || FVector2D::Distance(SeaMiddle, CamM) > 25.0)
+	{
+		GpuSeaOrigin = SeaOriginFor(CamM);
 		GpuSeaTime = SimTime;
+		GpuSea.SetNumUninitialized(kSeaN * kSeaN);
+		SampleRows(GpuSea, GpuSeaOrigin, GpuSeaTime, 0, kSeaN);
+		GpuSeaNextRow = -1;
+	}
+	else
+	{
+		if (GpuSeaNextRow < 0 && (SimTime - GpuSeaTime > kSeaRefreshS - 0.05 || FVector2D::Distance(SeaMiddle, CamM) > 10.0))
+		{
+			GpuSeaNextOrigin = SeaOriginFor(CamM);
+			GpuSeaNextTime = SimTime + 0.05;   // about when it is whole: a slice's frames later
+			GpuSeaNext.SetNumUninitialized(kSeaN * kSeaN);
+			GpuSeaNextRow = 0;
+		}
+		if (GpuSeaNextRow >= 0)
+		{
+			const int32 Rows = FMath::Min(kSeaRowsPerFrame, kSeaN - GpuSeaNextRow);
+			SampleRows(GpuSeaNext, GpuSeaNextOrigin, GpuSeaNextTime, GpuSeaNextRow, Rows);
+			GpuSeaNextRow += Rows;
+			if (GpuSeaNextRow >= kSeaN)
+			{
+				Swap(GpuSea, GpuSeaNext);
+				GpuSeaOrigin = GpuSeaNextOrigin;
+				GpuSeaTime = GpuSeaNextTime;
+				GpuSeaNextRow = -1;
+			}
+		}
 	}
 	In.SeaN = kSeaN;
 	In.SeaCell = float(kSeaCellM);

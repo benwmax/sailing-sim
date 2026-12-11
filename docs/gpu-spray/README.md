@@ -31,7 +31,7 @@ no spray). It is the first thing cut from Dec 18 if the week runs short.
 - **Step** (`StepCS`): the anchor follows the camera in 50 m steps (drops move back by the step); each drop flies as the
   CPU's did (`SP_FlyVelocity`: gravity and the drag toward the 2 m wind by the camera; mist and spume barely fall),
   ends past its life, 5 cm under the sea (a 48 x 48 grid at 2.5 m about the camera of the long waves' height and vertical
-  speed, `FWaveField::Sample`, remade at 10 Hz on the game thread in parallel and run on by its speed in between: the CPU's
+  speed, `FWaveField::Sample`, remade about every 0.1 s on the game thread, eight rows a frame in parallel, and run on by its speed in between; a full pool refuses a drop before its sea height and predicted end are worked out: the CPU's
   spray landed on `Waves->Height`, the same long waves), or after 0.15 s inside one of the hulls of the boats within 80 m
   of the camera (`SP_InsideHull`).
 - **Draw**: `StepCS` writes each drop's quad into `GpuSprayMap` (RGBA32F, 768 x slots/256): (centre cm from the anchor,
