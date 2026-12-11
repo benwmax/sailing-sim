@@ -270,6 +270,9 @@ private:
 	/** The sky light's share of a clear day's (deck, storm darkness, night), set with the sky light; the rain's glow
 	 *  follows it (UpdateRainLight). */
 	float SceneAmbient = 1.f;
+	/** docs/rain-dusk/: the rain's share of its day light at a low sun (LightningComfort.h RainDuskLight), set in UpdateSun;
+	 *  1 from 10 degrees up. Only the rain reads it. */
+	float RainDuskLight = 1.f;
 	float BoltTime = -1.f;
 	TArray<FThunder> Thunder;
 	struct FPendingThunder { float Delay; float Loudness; float X = 0.f; float Y = 0.f; float Distance = 0.f; };
