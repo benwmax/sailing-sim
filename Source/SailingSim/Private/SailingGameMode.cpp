@@ -1165,6 +1165,7 @@ void ASailingGameMode::UpdateWeather(float DeltaSeconds)
 	// gusts, the rain, the gloom, the visibility, the sea) the boat's: the wind field reads the storm at every other point.
 	// The session's wind and direction placed the storm (ApplyWeatherSettings); they are not laid over it here. Easy mode's
 	// gentler gusts still apply. -SailingHurricaneSeaCap=<m> moves the sea's cap (FHurricane::kSeaCapM; 0 = none).
+	const Sailing::EHurricaneZone LastZone = HurricaneZone;
 	HurricaneZone = Sailing::EHurricaneZone::Outside;
 	if (WeatherState.Hurricane.bActive)
 	{
@@ -1172,6 +1173,15 @@ void ASailingGameMode::UpdateWeather(float DeltaSeconds)
 		WeatherState.LocalizeHurricane(BoatPos.X, BoatPos.Y, Now, HurricaneSeaCapM);
 		if (bEasy) WeatherState.Wind.GustIntensity *= Sailing::FEasyAssists().WindVariabilityScale;
 		HurricaneZone = WeatherState.Hurricane.ZoneAt(BoatPos.X, BoatPos.Y, Now);
+		// One line per zone change, for soaks and stills (the Mac, Dec 11: the zone was only on the HUD).
+		if (HurricaneZone != LastZone)
+		{
+			double Cx = 0.0, Cy = 0.0;
+			WeatherState.Hurricane.CentreAt(Now, Cx, Cy);
+			SAIL_LOG(Display, TEXT("Hurricane zone: %hs at %.0f s, %.0f kn, rain %.0f mm/h, %.1f km from the centre"),
+				Sailing::FHurricane::ZoneName(HurricaneZone), Now, WeatherState.Wind.SpeedKnots,
+				WeatherState.Hurricane.RainRateAt(BoatPos.X, BoatPos.Y, Now), FMath::Sqrt(FMath::Square(BoatPos.X - Cx) + FMath::Square(BoatPos.Y - Cy)) / 1000.0);
+		}
 	}
 	// W1: the wind's patterns drift around the boat; a change of direction turns them about her, not the map origin.
 	FWeatherSystem::ApplyToWind(WeatherState, Wind, Now, BoatPos.X, BoatPos.Y);

@@ -36,7 +36,7 @@ separate item (O9). This first version runs on today's Gulf and coast maps, not 
 | Sky | `-SailingClassicHurricaneSky` keeps the plain stratus deck (no bands or eye in the sky) |
 
 The HUD and the logbook name where you are: "Hurricane, outer bands", "Hurricane, rain band", "Hurricane, eyewall",
-"Hurricane, eye".
+"Hurricane, eye". The game log has one `Hurricane zone:` line per change (time, wind, rain, distance from the centre).
 
 ## The model (`Source/SailingPhysics/Public/Hurricane.h`, `FHurricane`)
 
