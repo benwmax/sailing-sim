@@ -36,6 +36,8 @@ be smeared.
   streaks on matched crops, the big ones unchanged).
 - `-SailingRainLateMinPx=<px>`: each layer streak's least width in the late route (RainV2's 1.5 px was there to stop far
   streaks flickering under TAA, which this pass does not have). The "Rain late:" log line gives the values in use.
+- `-SailingRainLateDropGain=<g>`: the near drop box's strength in the late route (0 to 2; the layer gains do not reach
+  the drops).
 - `-SailingDebugRain`: the "Rain blur:" line names the route (`late`, `late asked, not live`, `normal`); the BeginPlay
   "Rain:" line says the same.
 - `-SailingClassicRainBlur`: the blur in rain with the streaks in the normal pass (the bars, for pairs).

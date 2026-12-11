@@ -754,9 +754,13 @@ void ASailingEnvironment::BeginPlay()
 		if (bRainLateLive && FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLateMinPx="), LateMinPx))
 			for (UMaterialInstanceDynamic* Mid : RainMids)
 				if (Mid) Mid->SetScalarParameterValue(TEXT("MinPx"), FMath::Clamp(LateMinPx, 0.f, 4.f));
+		// -SailingRainLateDropGain=<g> scales the near drop box's strength (late only; the layer gains do not reach it).
+		RainLateDropGain = 1.f;
+		if (bRainLateLive && FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLateDropGain="), RainLateDropGain))
+			RainLateDropGain = FMath::Clamp(RainLateDropGain, 0.f, 2.f);
 		if (bRainLateLive)
-			SAIL_LOG(Display, TEXT("Rain late: fade %.0f cm, layer gains %.2f %.2f %.2f %.2f, min px %s"), LateFade,
-				RainLateGain[0], RainLateGain[1], RainLateGain[2], RainLateGain[3],
+			SAIL_LOG(Display, TEXT("Rain late: fade %.0f cm, layer gains %.2f %.2f %.2f %.2f, drop gain %.2f, min px %s"), LateFade,
+				RainLateGain[0], RainLateGain[1], RainLateGain[2], RainLateGain[3], RainLateDropGain,
 				LateMinPx >= 0.f ? *FString::SanitizeFloat(LateMinPx) : TEXT("as RainV2"));
 	}
 	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier, %s"), bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
@@ -1735,7 +1739,7 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		RainDrops->SetWorldLocation(CameraPos);
 		RainDropsMid->SetVectorParameterValue(TEXT("DropShift"), FLinearColor(float(Shift[0]), float(Shift[1]), float(Shift[2]), SailingRain::DropBoxM * 100.f));
 		RainDropsMid->SetVectorParameterValue(TEXT("DropDir"), FLinearColor(float(Dir.X), float(Dir.Y), float(Dir.Z), 0.f));
-		RainDropsMid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * SailingRain::DropOpacity * RainDebugGain);
+		RainDropsMid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * SailingRain::DropOpacity * RainDebugGain * (bRainLateLive ? RainLateDropGain : 1.f));
 	}
 }
 
