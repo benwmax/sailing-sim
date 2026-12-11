@@ -35,7 +35,12 @@ for line), `LeafBurst`, `FLeafPiece`, `LeafDrawSize`. `BlownLeaves.cpp` draws th
   travel (its velocity less the camera's), dimmed by the stretch (never under half). Instances teleport (no velocities):
   the dash is the blur.
 - **After motion blur.** `M_BlownLeaf` is unlit translucent in the after-motion-blur pass, so neither the blur nor the
-  temporal AA's history touches it; `-SailingLeafEarly` uses `M_BlownLeafEarly` (the ordinary pass) to compare.
+  temporal AA's history touches it; `-SailingLeafEarly` uses `M_BlownLeafEarly` (the ordinary pass) to compare. That
+  pass draws without the depth test, no AA jitter, at the internal size scaled up (storm thread, UE 5.8 source, Dec 11),
+  so the material fades a piece where the scene depth is nearer than its own (soft over 40 cm): leaves behind the sail,
+  mast, hull or a trunk must not show through. Unknown until the PC stills: whether scene depth reads in that pass; if
+  not, the early pass is the fallback and its smear must be solved there. Step 0 adds helm (sail and mast in frame),
+  cabin and chase views, default vs `-SailingLeafEarly`, and a real-speed clip on Medium for shimmer.
 - **Light.** The rain's (`UpdateRainLight`: `LeafLight` = the rain's glow over its daylight grey): dims at dusk, takes the
   limited lightning flash, never black under a deck. Tones `LeafDark` (0.035, 0.05, 0.02) and `LeafPale` (0.30, 0.36, 0.24).
 

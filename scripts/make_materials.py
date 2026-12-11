@@ -1688,7 +1688,10 @@ float op = saturate(-edge / 0.18);
 float3 tone = lerp(Dark, PaleTone, saturate(Pale));
 float3 c = tone * Light;
 c = Debug > 0.5 ? float3(2.0, 0.0, 2.0) : c;
-Opacity = op * saturate(Fade);
+// The after-motion-blur pass draws without the depth test (UE 5.8 TranslucentRendering: bDepthTest is off for it), so a
+// piece behind the sail, the mast, the hull or a trunk fades out here where the scene is nearer than it (soft over 40 cm).
+float hidden = saturate((SceneZ - PixelZ) / 40.0 + 0.5);
+Opacity = op * saturate(Fade) * hidden;
 return c;
 """
 
@@ -1710,7 +1713,9 @@ def build_blown_leaf(name, late):
               "Dark": vector(leaf, "LeafDark", (0.035, 0.05, 0.02, 1), -900, 300),
               "PaleTone": vector(leaf, "LeafPale", (0.30, 0.36, 0.24, 1), -900, 400),
               "Light": vector(leaf, "LeafLight", (1.0, 1.0, 1.0, 1), -900, 500),
-              "Debug": scalar(leaf, "Debug", 0.0, -900, 600)}
+              "Debug": scalar(leaf, "Debug", 0.0, -900, 600),
+              "SceneZ": node(leaf, unreal.MaterialExpressionSceneDepth, -900, 700),
+              "PixelZ": node(leaf, unreal.MaterialExpressionPixelDepth, -900, 800)}
     c = custom(leaf, BLOWN_LEAF_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 200,
                extra_outputs=[("Opacity", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
     for k, n in inputs.items():
