@@ -2,6 +2,7 @@
 #include "LightningComfort.h"
 #include "RainV2.h"
 #include "StormSky.h"
+#include "StormSunShadows.h"
 #include "GroundDress.h"
 #include "SoundCaptions.h"
 #include "SailingAudio.h"
@@ -1041,6 +1042,26 @@ const FPostProcessSettings* ASailingEnvironment::GetSceneLook() const
 	return PostProcess ? &PostProcess->Settings : nullptr;
 }
 
+namespace
+{
+	/** docs/storm-sun-shadows/: -SailingClassicSunShadows (as before), -SailingStormSunShadows=0|1|2 (classic, snap only,
+	 *  snap and rule: the default). Read again after a bench list swaps the command line. */
+	SailingSunShadows::EMode StormSunShadowMode()
+	{
+		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicSunShadows"));
+		static uint32 Gen = MAX_uint32;
+		static int32 Value = 2;
+		if (Gen != SailingArgs::Generation())
+		{
+			Gen = SailingArgs::Generation();
+			Value = 2;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingStormSunShadows="), Value);
+			Value = FMath::Clamp(Value, 0, 2);
+		}
+		return ClassicArg.Get() ? SailingSunShadows::EMode::Classic : SailingSunShadows::EMode(Value);
+	}
+}
+
 void ASailingEnvironment::UpdateSun(double Hour)
 {
 	const FWeatherState& W = GetWorld()->GetAuthGameMode<ASailingGameMode>()->GetWeatherState();
@@ -1078,7 +1099,23 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		const FGustFront& F = W.Front;
 		const double Seen = LastWeatherMap.SunTransmittance(W.Sky, F, F.SpeedMs * (GM->GetSimTime() - F.StartTime), GM->GetWeatherTime(), Cam.X, Cam.Y,
 			FMath::Cos(E) * FMath::Cos(A), FMath::Cos(E) * FMath::Sin(A), FMath::Sin(E));
-		SunVisibility = FMath::FInterpTo(SunVisibility, float(Seen), GetWorld()->GetDeltaSeconds(), 1.5f);
+		// docs/storm-sun-shadows/: the smoothing started from full sun, so a session that began under a storm deck lit the
+		// boat and cast its hard shadow for the ~4 s the visibility took to fall. It now starts from the first real sample of
+		// the cloud map, and again after a jump in weather time (a restart, a bench list's next view, a card); the shadow rule
+		// is told, so it can start with the shadows already off. -SailingClassicSunShadows keeps the old fade-in.
+		const double WeatherT = GM->GetWeatherTime();
+		if (StormSunShadowMode() != SailingSunShadows::EMode::Classic
+			&& (!bSunVisibilitySeeded || FMath::Abs(WeatherT - SunVisibilityWeatherTime) > SailingSunShadows::ReseedAfterJumpSeconds))
+		{
+			SunVisibility = float(Seen);
+			bSunVisibilitySeeded = true;
+			bSunVisibilityFresh = true;
+		}
+		else
+		{
+			SunVisibility = FMath::FInterpTo(SunVisibility, float(Seen), GetWorld()->GetDeltaSeconds(), 1.5f);
+		}
+		SunVisibilityWeatherTime = WeatherT;
 		// docs/overcast-brightness/: the 12% floor stood for the light a deck scatters down. Under a closed deck that light
 		// now comes from the deck itself (its base glows, DeckGlow below, and the sky light carries it to the ground), so the
 		// direct beam has no floor there.
@@ -1227,10 +1264,33 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		// virtual shadow map cache afresh: under a storm deck, where they follow the cloud shade, that was every frame.
 		// They step by 0.04 instead (each step one ordinary uncached frame); in sunshine they sit at 1 as before.
 		const float Direct = FMath::Clamp(CloudShade / Intensity, 0.f, 1.f);
-		if (FMath::Abs(SunComp->DiffuseScale - Direct) > 0.04f || (Direct >= 1.f && SunComp->DiffuseScale < 1.f))
+		// docs/storm-sun-shadows/: under a closed storm deck the steps above left the scale resting at 0.04 where 0 is
+		// wanted, and the light kept full shadows: a hard black boat shadow on the water in a downpour, about 3 ms on High.
+		// The scale now snaps to exactly 0 (as it snaps to 1 in sunshine), and the sun's shadows go off once it has sat at
+		// 0 for a few seconds, back the moment Direct rises (StormSunShadows.h). -SailingClassicSunShadows compares.
+		const SailingSunShadows::EMode ShadowMode = StormSunShadowMode();
+		SailingSunShadows::EChange ShadowChange = SailingSunShadows::EChange::None;
+		if (ShadowMode == SailingSunShadows::EMode::Full)
 		{
-			SunComp->SetDiffuseScale(Direct);
-			SunComp->SetSpecularScale(FMath::Square(Direct));
+			ShadowChange = SunShadowRule.Update(GM->GetSimTime(), SunComp->DiffuseScale, Direct, bSunVisibilityFresh);
+		}
+		else
+		{
+			SunShadowRule.Reset();
+		}
+		float NewDiffuse = 0.f;
+		// The frame the shadows come back the scale stays at 0, so the shadows exist before any sunlight shows.
+		if (ShadowChange != SailingSunShadows::EChange::TurnedOn
+			&& SailingSunShadows::NextDiffuse(SunComp->DiffuseScale, Direct, ShadowMode != SailingSunShadows::EMode::Classic, NewDiffuse))
+		{
+			SunComp->SetDiffuseScale(NewDiffuse);
+			SunComp->SetSpecularScale(FMath::Square(NewDiffuse));
+		}
+		bSunVisibilityFresh = false;
+		if (ShadowChange != SailingSunShadows::EChange::None)
+		{
+			UE_LOG(LogSailing, Log, TEXT("Storm sun shadows %s at sim %.2f s: wanted direct %.3f, applied diffuse %.3f, cloud shade %.3f, sun elevation %.1f"),
+				ShadowChange == SailingSunShadows::EChange::TurnedOn ? TEXT("ON") : TEXT("OFF"), GM->GetSimTime(), Direct, SunComp->DiffuseScale, CloudShade, Elevation);
 		}
 		// Perf 3: two more setters rebuild the light the same way (the engine marks its render state dirty whenever the
 		// value changes), and both follow the cloud shade, which the weather map moves a little every frame while the
@@ -1244,7 +1304,9 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		if (Stepped(SunComp->VolumetricScatteringIntensity, Scatter)) SunComp->SetVolumetricScatteringIntensity(Scatter);
 		// Once the sun is down it casts no shadows, and the clouds' shadow rays toward it (which run the whole layer
 		// when the light skims the horizon: night ran at two-thirds of day's frame rate) get only a few samples.
-		const bool bShadows = Elevation > 2.0; // shadows from a sun within 2 degrees of the horizon are too long to see
+		// shadows from a sun within 2 degrees of the horizon are too long to see; none while a storm deck takes all the
+		// direct sun (docs/storm-sun-shadows/)
+		const bool bShadows = Elevation > 2.0 && SunShadowRule.bOn;
 		if (SunComp->CastShadows != bShadows) SunComp->SetCastShadows(bShadows);
 		const int32 CloudShadowSamples = Elevation < 0.0 ? 4 : (Elevation < 10.0 ? 6 : 80); // 80: the engine default
 		if (CloudShadowSamples != AppliedCloudShadowSamples)

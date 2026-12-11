@@ -87,7 +87,36 @@ variable never changes and the show flag follows the deck; the classic route sti
 
 ### Mac and PC numbers
 
-To be filled in from the Mac's and the PC's runs, each naming its bench: the hitch (deck-breaking run, 3 head against 3
-main, longest frame within 2 s of each "Storm Lumen" line), the session's first 2 s, the gate's lake storm view (High,
-warm-up plus 5 alternating rounds, one session; one Medium pair), stills under the deck (day, dusk 17.67, held flash) and
-frames from 1 s before to 3 s after each switch, head beside main.
+**Steady cost and look under the deck, per-view route against the old one** (Mac job pgi, no build: main `79074a1df`'s
+package, before #930; the gate's storm view, High, 12 s, demo on, warm-up plus 5 alternating rounds):
+
+| Config | fps | GPU ms | p99 ms |
+|---|---|---|---|
+| A: default (the old route, `r.Lumen.DiffuseIndirect.Allow`) | 45.1 | 21.25 | 25.9 |
+| B: `-SailingFullStormLumen` with `ShowFlag.LumenGlobalIllumination=0` from launch (the per-view route, held) | 45.2 | 21.18 | 25.8 |
+| C: `-SailingFullStormLumen` (GI on) | 41.0 | 23.13 | |
+
+B equals A in cost, and the stills (no demo, TWA 100, lightning off) are the same picture by eye.
+
+**What Storm Lumen is worth today** (Mac job pgi2, main `69b4042b4` with #930; same view and method): default 52.5 fps /
+18.08 ms GPU (p99 22.5), `-SailingFullStormLumen` 46.6 fps / 20.22 ms (p99 25.5). Keeping the GI on under the deck costs
+5.9 fps and 2.1 ms on High, lands under the storm budget's 47 fps rule, and changes the look (Lumen reflections return on
+the water). Medium 72.6 against 72.9, untouched. So the switch stays on High (storm research thread's call, Dec 11).
+
+**The switch hitch, PC** (W931, head `79dd1d9bd` against main `5bb863aef`, Windows package; lake thunderstorm, launch 1,
+hour 16, demo, TWA 100, CamYaw 200, CamPitch -8, seed 7, crew and traffic off, weather time 420, 130 s, BenchTrace, 3 s
+warm-up, 1080p, ScreenPct 100, High):
+
+| Window | Head | Main |
+|---|---|---|
+| "back on" (deck breaking, about 75 s): frames over 33 ms, longest | 1, 86.9 ms | 3, 267.3 ms |
+| "off under the deck" (t 0.1 s): inside the start-up hitches, no reading | max 303 ms | max 500 ms |
+| whole run after 1 s: frames over 33 ms | 7 | 12 |
+| average fps, p99 | 81.0, 17.18 ms | 82.3, 17.55 ms |
+
+Ultra: no Storm Lumen lines on either build (75.3 against 73.1 fps). MSVC clean; `SailingSim.Visual.StormLumen.*` 3/3.
+
+One long frame remains at "back on" on the PC. What fills it is for the Mac's trace (p931) to name.
+
+Still to come (Mac): the hitch run 3 against 3 with a trace, the first 2 s of a storm session, stills under the deck
+(day, dusk 17.67, held flash) and frames from 1 s before to 3 s after each switch, head beside main.
