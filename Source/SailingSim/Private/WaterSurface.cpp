@@ -35,6 +35,7 @@
 #include "Misc/Paths.h"
 #include "Waves.h"
 #include "Wind.h"
+#include "WaterspoutLookArgs.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
 #include "LakeTerrainActor.h"
@@ -3754,6 +3755,12 @@ void AWaterSurface::UpdateWindLevel(FWindLevel& Level, bool bNear, double T)
 	const int32 RowStart = bAll ? 0 : Level.NextStrip * Rows;
 	const int32 RowCount = bAll ? Res : Rows;
 	Level.NextStrip = (Level.NextStrip + 1) % Level.Strips;
+	// docs/waterspouts/ (first stages): a young spout's marks on the water, in the near map's roughness only (not the
+	// direction, not the slow speed, never the boats' wind): a dark ragged patch round a calmer centre, then spiral bands.
+	// Nothing is read with no spout alive or under -SailingClassicWaterspout.
+	const Sailing::FWaterspoutLook* SpoutLookV = bNear ? SailingSpoutLookArgs::Get() : nullptr;
+	const Sailing::FWaterspoutField* SpoutsV = SpoutLookV && Wind->GetSpouts().Num > 0 ? &Wind->GetSpouts() : nullptr;
+	const double SpoutMarkScale = SailingSpoutLookArgs::DebugLevel() >= 2 ? 3.0 : 1.0;
 	ParallelFor(RowCount, [&](int32 K)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WindMapRows); // docs/frame-pacing/: named for traces
@@ -3783,20 +3790,29 @@ void AWaterSurface::UpdateWindLevel(FWindLevel& Level, bool bNear, double T)
 				DX = -FMath::Cos(From);
 				DY = -FMath::Sin(From);
 			}
+			double RoughSpeed = Speed;
+			if (SpoutsV)
+			{
+				for (int32 Sp = 0; Sp < SpoutsV->Num; ++Sp)
+				{
+					const Sailing::FSpoutMark Mark = Sailing::SpoutLook::MarkAt(SpoutsV->Spouts[Sp], *SpoutLookV, WX, WY, T);
+					RoughSpeed = RoughSpeed * (1.0 - Mark.Calm) + SpoutMarkScale * Mark.Add;
+				}
+			}
 			FWindTexel& X = Level.Texels[SlotY * Res + SlotX];
 			if (X.IX != IX || X.IY != IY)
 			{
 				// Newly in view: it starts settled.
 				X.IX = IX;
 				X.IY = IY;
-				X.Rough = float(Speed);
+				X.Rough = float(RoughSpeed);
 				X.Slow = float(Speed);
 			}
 			else
 			{
 				const double Dt = FMath::Max(T - X.T, 0.0);
-				const double Tau = Speed > X.Rough ? kRiseSeconds : kFallSeconds;
-				X.Rough += float((Speed - X.Rough) * (1.0 - FMath::Exp(-Dt / Tau)));
+				const double Tau = RoughSpeed > X.Rough ? kRiseSeconds : kFallSeconds;
+				X.Rough += float((RoughSpeed - X.Rough) * (1.0 - FMath::Exp(-Dt / Tau)));
 				X.Slow += float((Speed - X.Slow) * (1.0 - FMath::Exp(-Dt / kSlowSeconds)));
 			}
 			X.T = T;
