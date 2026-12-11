@@ -192,7 +192,7 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
 bool AWaterSurface::EmitGpuSpray(const FVector& P, const FVector& V, float Size, uint8 Kind, float Life, bool bBowCrash, const FVector& Wind, double SimTime)
 {
 	if (bBowCrash && GpuSprayPool.BowLiveCount() >= FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(GpuSprayPool.Count()))) return false;
-	const FWaveField* Waves = GetWaves();
+	const Sailing::FWaveField* Waves = GetWaves();
 	const float AboveSea = Waves && Kind < 2 ? float(P.Z - Waves->Height(P.X, P.Y, SimTime)) : 0.f;
 	const float End = FGpuSprayPool::PredictEnd(V, Kind, Wind, Life, AboveSea);
 	const int32 Slot = GpuSprayPool.Take(SimTime, SimTime + End, bBowCrash);
@@ -239,7 +239,7 @@ void AWaterSurface::TakeGpuSprayCounts(int32& OutDeck, int32& OutLens)
 void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam, const FVector2D& CamM, const FVector& WindAt2m, float SpumeAlphaScale, float MistAlphaScale)
 {
 	using namespace GpuSprayLocal;
-	const FWaveField* Waves = GetWaves();
+	const Sailing::FWaveField* Waves = GetWaves();
 	if (!bGpuSpray || !GpuSprayState || !GpuSprayMap || !GpuSprayMesh || !Waves) return;
 	const double Z0 = GetActorLocation().Z;
 
