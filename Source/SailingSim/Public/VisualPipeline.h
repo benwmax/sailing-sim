@@ -39,7 +39,8 @@ SAILINGSIM_API TArray<FQualityCVar> QualityCVars(ESailingQuality Quality);
  *  tier's, for A/B stills of tier settings that have no switch of their own (the water's reflection resolution, the
  *  clouds' reflection samples). Pairs split on ';', name and value trimmed; a pair without '=' or with an empty side is
  *  dropped. The first -SailingCVars on the line wins. Some cvars are rewritten later and won't hold: the cloud view and
- *  shadow sample caps and DistanceToSampleMaxCount (ASailingEnvironment, per weather), r.Lumen.DiffuseIndirect.Allow,
+ *  shadow sample caps and DistanceToSampleMaxCount (ASailingEnvironment, per weather), ShowFlag.LumenGlobalIllumination
+ *  on High under a storm deck (r.Lumen.DiffuseIndirect.Allow with -SailingClassicStormLumen: StormLumen.h),
  *  r.ScreenPercentage (High's governor outside the capture mode: use -SailingScreenPct). Never for players. */
 SAILINGSIM_API TArray<TPair<FString, FString>> ParseMeasureCVars(const FString& Arg);
 
