@@ -5945,6 +5945,7 @@ float capStepM = max(stepM, Shadow.x * 1000.0 / max(Shadow.y, 1.0));
 Albedo = float3(0.95, 0.95, 0.95);
 Emit = float3(0.0, 0.0, 0.0);
 AO = 1.0;
+//@STORM_UNDERSIDE_DECL@
 [branch] if (Cons > 0.001)
 {
     // Graphics G1: the baked noise (Tools/clouds/make_cloud_noise.py), drifting with the wind aloft. A curl field 13 km
@@ -6054,7 +6055,6 @@ AO = 1.0;
     // W8: all of the storm's own shaping under one branch (fair-weather samples skip it: Mac gate, helm-eye High).
     float nearBase = 0.0, lip = 0.0, faceS = 0.0, dSm = 0.0, nS = 0.5;
     float chW = 0.0, underTone = 1.0;   // docs/sky-churn/
-    //@STORM_UNDERSIDE_DECL@
     [branch] if (storm > 0.0)
     {
         // The storm's base is turbulent: lumpy, sagging, torn (strong small-scale erosion in its lowest few hundred metres).
@@ -6254,8 +6254,8 @@ STORM_CHURN_CODE = """
 """
 
 STORM_UNDERSIDE_DECL = """
-    float uW = 0.0, uR = 0.5, uLit = 0.0, uDark = 0.0;   // docs/storm-underside/
-    int uDbg = 0;
+float uW = 0.0, uR = 0.5, uLit = 0.0, uDark = 0.0;   // docs/storm-underside/ (top level: the sky cache reads uLit after the march's block)
+int uDbg = 0;
 """
 
 STORM_UNDERSIDE_CODE = """
@@ -6271,7 +6271,7 @@ STORM_UNDERSIDE_CODE = """
         [branch] if (UnderOn > 0.0 && ShadowD <= 0.0 && lip < 0.99)
         {
             float baseAbove = shelf > 0.01 ? shelfB : alt - CORE_BASE;
-            uW = (1.0 - smoothstep(0.5 * UnderC.w, UnderC.w, baseAbove)) * (1.0 - lip) * smoothstep(0.0, 0.05, storm);
+            uW = (1.0 - smoothstep(0.5 * max(UnderC.w, 1.0), max(UnderC.w, 1.0), baseAbove)) * (1.0 - lip) * smoothstep(0.0, 0.05, storm);
             uDbg = int(UnderB.w + 0.5);
             [branch] if (uW > 0.0)
             {
@@ -6622,7 +6622,7 @@ def cache_code(under=True):
     # docs/storm-underside/: nor emission, so the underside's pale faces lift the sky-light share instead (UnderC.y), and its
     # rolls are resolved against the cache's own step (h: coarser than the live march's). Its shadow rays skip the block.
     body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0; float4 Churn = 0.0;\n" + cloud_code(False, under, "max(stepM, h)")
-    ao_v = "ao = AO + UnderC.y * uLit;" if under else "ao = AO;"
+    ao_v = "ao = AO + UnderC.y * uLit * saturate(SunLum.w * 8.0) * (uDbg == 0 ? 1.0 : 0.0);" if under else "ao = AO;"
     view = "float ShadowD = 0.0;\n" + body.replace("return d * Density;", "dens = d * Density; " + ao_v + " alb = dot(Albedo, float3(0.3, 0.59, 0.11));")
     shadow = "float ShadowD = 1.0;\n" + body.replace("return d * Density;", "sd = d * Density;")
     return HASH12_HLSL + CACHE_HEAD + view + CACHE_SHADOW + shadow + CACHE_TAIL

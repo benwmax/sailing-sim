@@ -139,6 +139,12 @@ def main():
     check("SunLum.w" in ns["STORM_UNDERSIDE_APPLY"], "the pale faces go with the sun (no glow at dusk or night)")
     check('cloud_code(False, under, "max(stepM, h)")' in cache_fn, "the sky cache resolves the rolls against its own step")
     check("float ShadowD = 1.0;" in cache_fn and "float ShadowD = 0.0;" in cache_fn, "the sky cache's shadow rays skip the underside")
+    depth = 0
+    for ch in cloud[:cloud.index("//@STORM_UNDERSIDE_DECL@")]:
+        depth += ch == "{"
+        depth -= ch == "}"
+    check(depth == 0, "the underside's variables are declared at the top level (the sky cache reads uLit after the block)")
+    check("uLit * saturate(SunLum.w" in cache_fn, "the sky cache's lift goes with the sun too")
     check("connect_shadow_distance(mat, attr, c)" in layers_fn, "the live clouds wire ShadowSampleDistance")
     under_h = open(UNDER_H, encoding="utf-8").read()
     defaults = re.search(r"kUnderDefaults\[12\]\s*=\s*\{([^}]*)\}", under_h)

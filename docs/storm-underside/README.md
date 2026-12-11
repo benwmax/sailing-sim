@@ -48,7 +48,7 @@ needs no rebuild.
 
 - `-SailingUnder="<n1,n2,...>"` overrides them in that order. A shorter list sets only the first numbers.
 - `-SailingUnderDebug=<n>` sets the debug mode alone. The modes act on the storm's base only:
-  - 1: field paint, R as false colour (red hangs low, blue the pouches).
+  - 1: field paint, R as false colour (red hangs low, blue the pouches). In the far sky cache it shows black (the cache keeps no emission).
   - 2: the pale lever, flat (no field).
   - 3: the sky light off.
   - 4: the albedo halved.
