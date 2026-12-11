@@ -62,3 +62,5 @@ cloud's own glow (`M_CloudLayers` `Flash.w`, emission linear in it) is the white
 (`-SailingFlashHold=<level>`, everything and cloud only alike): 0.03 125, 0.06 147, 0.1 167, 0.15 182, 0.2 193.
 The glow is now held to `CloudGlowShare` 0.06 of the flash (about +40%, contrast kept; reduced flashes a third of that);
 `-SailingCloudFlash=<share>` overrides for stills, `-SailingClassicLightning` keeps the full glow. Bean picks the level.
+
+Night flash (Dec 6): the flash light is scaled down toward night, so a near strike no longer clips the sails and hull white on its first frame: [night-flash.md](night-flash.md).

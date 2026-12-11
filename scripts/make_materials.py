@@ -5,7 +5,8 @@
   reaches);
   pixel shader adds per-pixel wave normals, wind ripples from the cat's-paw map (the wind field's surface
   roughness), rain ripples, whitecaps and wake foam.
-- M_Rain: translucent falling streaks for cylinders around the camera.
+- M_Rain: translucent falling streaks for cylinders around the camera (Rain v2: one instance per layer).
+- M_RainDrops: Rain v2's box of drops round the camera (High and Ultra), placed by WPO.
 - M_RainCurtain (W5b): a storm's rain curtains and rain foot seen from afar, instanced cards facing the camera.
 - M_Emissive: unlit glow (lightning).
 - M_Sail: two-sided lit cloth.
@@ -20,6 +21,9 @@ import unreal
 # Waves at the shore (docs/shore-wash/): the HLSL M_WaterV4 shares with the banks' materials (M_Ground, M_ShoreEdge).
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Tools", "envloop", "shore-wash"))
 import shore_wash  # noqa: E402
+# Shore plants in the wind and the wet world (docs/wet-world/): the HLSL the plants, trees and land materials share.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Tools", "envloop", "wet-world"))
+import wet_world as W  # noqa: E402
 
 NUM_WAVES = 48
 MEL = unreal.MaterialEditingLibrary
@@ -116,6 +120,14 @@ def linear_default():
 
 
 def connect(a, a_out, b, b_in):
+    # A tuple of targets: the same input on each (M_WaterV4's twin custom nodes); a dict of sources: the output's static
+    # switch (M_WaterV4's shade outputs, by pin name).
+    if isinstance(b, tuple):
+        for t in b:
+            connect(a, a_out, t, b_in)
+        return
+    if isinstance(a, dict):
+        a, a_out = a[a_out], ""
     if not MEL.connect_material_expressions(a, a_out, b, b_in):
         raise RuntimeError(f"connect failed: {a.get_name()}.{a_out} -> {b.get_name()}.{b_in}")
 
@@ -459,42 +471,218 @@ def build_water():
 
 
 # ---------------------------------------------------------------- rain
+# Rain v2 (docs/rain-v2/, RainV2.h): every new parameter's default gives back the old formula exactly (Tail 0.09, Fill
+# 0.65, Jitter 0, MinPx 0, EdgeFade 0, SheetOn 0, SunGlint.w 0), so -SailingClassicRain, which sets none of them, is the old rain.
+# Tools/rain/check_rain.py mirrors RAIN_CODE and holds that.
 RAIN_CODE = """
 float2 uv = UV * float2(Columns, 1.0);
 float col = floor(uv.x);
 float rnd = frac(sin(col * 12.9898 + 4.1) * 43758.5453);
 float rnd2 = frac(sin(col * 78.233 + 1.7) * 12543.123);
+float rnd3 = frac(sin(col * 39.346 + 7.3) * 23421.631);
+// Gust sheets (Rain v2): the rain thickens on the side a gust is on (eight compass sectors round the camera, sampled
+// from the wind field by ASailingEnvironment::UpdateRain, RainV2.h SectorFactors) and in bands travelling downwind.
+float sheet = 1.0;
+if (SheetOn > 0.5)
+{
+    float2 d = WP.xy - Cam.xy;
+    float s = atan2(d.y, d.x) * (4.0 / 3.14159265);   // compass bearing (+X north, +Y east) in 45 deg sectors
+    s = s < 0.0 ? s + 8.0 : s;
+    float k0 = floor(s);
+    float a = s - k0;
+    float f[8] = { SheetA.x, SheetA.y, SheetA.z, SheetA.w, SheetB.x, SheetB.y, SheetB.z, SheetB.w };
+    int i0 = ((int)k0) % 8;
+    sheet = lerp(f[i0], f[(i0 + 1) % 8], a);
+    float along = dot(WP.xy / 100.0, SheetWind.xy) - SheetWind.z;   // m along the wind; .z the sim clock's travel (RainV2.h SheetPhase)
+    float band = sin(along * 6.2831853 / 55.0) * sin(along * 6.2831853 / 148.5 + 1.3);   // RainV2.h SheetLengthM, x2.7
+    sheet *= 1.0 + SheetWind.w * band;
+}
+float fill = saturate(Fill * sheet);
 float y = frac(uv.y * Stretch + T * Speed * (0.75 + 0.5 * rnd) + rnd2);
-float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.09, y));
+float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, Tail, y));
+streak *= lerp(1.0, smoothstep(0.0, 0.12, UV.y) * (1.0 - smoothstep(0.88, 1.0, UV.y)), EdgeFade);   // no rim against the sky when leaned
+// No smear (Rain v2): a streak at least MinPx pixels across (its ink kept), so far streaks don't flicker under TAA.
+float hw = 0.08;
+float ink = 1.0;
+if (MinPx > 0.0)
+{
+    float px = max(abs(ddx(uv.x)), abs(ddy(uv.x)));   // columns per pixel
+    px = px > 2.0 ? 0.0 : px;   // the cylinder's UV seam (a jump of every column at once): not a real footprint
+    hw = clamp(0.5 * MinPx * px, 0.08, 0.5);
+    ink = 0.08 / hw;
+}
+float cx = 0.5 + Jitter * (rnd3 - 0.5) * (1.0 - 2.0 * hw);
 float x = frac(uv.x);
-float thin = smoothstep(0.42, 0.5, x) * (1.0 - smoothstep(0.5, 0.58, x));
-return streak * thin * step(0.35, rnd);
+float thin = smoothstep(cx - hw, cx, x) * (1.0 - smoothstep(cx, cx + hw, x));
+return streak * thin * ink * step(1.0 - fill, rnd) * (0.5 + 0.5 * sheet);
+"""
+
+# Rain v2: rain between you and a low, clear sun goes silver (forward scatter, RainV2.h SunGlint: power 8, warm tint);
+# SunGlint.xyz is toward the sun (map frame), .w the strength (0: none, the old rain).
+RAIN_GLINT_CODE = """
+float3 v = normalize(WP - Cam);
+float g = SunGlint.w * pow(saturate(dot(v, SunGlint.xyz)), 8.0);
+return RainColor.rgb + float3(1.0, 0.95, 0.86) * g;
+"""
+
+# Rain v2 light (docs/rain-v2/, RainV2.h StreakLift/StreakVeil): a drop is a small wide-angle lens that shows the bright sky,
+# so a streak adds light. The translucent blend multiplies the emissive by the opacity again, so the old wiring (emissive =
+# colour x streak, opacity = streak) added colour x streak^2 and took streak x background away: with the streak at most 0.35
+# and the colour near the haze's grey every streak was a slightly darker line. With AddLight 1 the emissive is divided by
+# the opacity's own share, so the streak adds RainColor x Lift x streak and dims what is behind it only by Veil x streak.
+# AddLight 0 (the default, -SailingClassicRain) is the old wiring exactly.
+RAIN_EMIT_CODE = """
+return Lit * lerp(Op, Lift / max(Veil, 0.001), AddLight);
+"""
+
+RAIN_OPACITY_CODE = """
+return Op * lerp(1.0, Veil, AddLight);
 """
 
 
-def build_rain():
-    mat = new_material("M_Rain")
+def rain_light(mat, lit, op, x, y):
+    """Rain v2: the emissive and opacity of a rain streak from its colour (lit) and coverage (op): RAIN_EMIT_CODE."""
+    add = scalar(mat, "AddLight", 0.0, x - 250, y + 200)
+    lift = scalar(mat, "Lift", 1.0, x - 250, y + 270)
+    veil = scalar(mat, "Veil", 1.0, x - 250, y + 340)
+    em = custom(mat, RAIN_EMIT_CODE, ["Lit", "Op", "AddLight", "Lift", "Veil"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x, y)
+    for a, b in ((lit, "Lit"), (op, "Op"), (add, "AddLight"), (lift, "Lift"), (veil, "Veil")):
+        connect(a, "", em, b)
+    alpha = custom(mat, RAIN_OPACITY_CODE, ["Op", "AddLight", "Veil"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, x, y + 150)
+    for a, b in ((op, "Op"), (add, "AddLight"), (veil, "Veil")):
+        connect(a, "", alpha, b)
+    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
+
+
+def late_translucency(mat):
+    """M_RainLate: drawn after motion blur and the temporal AA's history, so a thin streak moving its own length a frame
+    is not averaged into a faint veil (-SailingRainLate, a test variant)."""
+    try:
+        mat.set_editor_property("translucency_pass", unreal.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR)
+    except Exception as e:   # the property's Python name differs: the variant is the plain material, say so
+        unreal.log_warning("M_RainLate: could not set the after-motion-blur pass (%s)" % e)
+
+
+def build_rain(name="M_Rain", late=False):
+    mat = new_material(name)
+    if late:
+        late_translucency(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
     uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -800, 0)
     t = node(mat, unreal.MaterialExpressionTime, -800, 100)
-    cols = scalar(mat, "Columns", 180.0, -800, 200)
-    stretch = scalar(mat, "Stretch", 3.0, -800, 300)
-    speed = scalar(mat, "Speed", 2.2, -800, 400)
-    c = custom(mat, RAIN_CODE, ["UV", "T", "Columns", "Stretch", "Speed"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
-    for a, b in ((uv, "UV"), (t, "T"), (cols, "Columns"), (stretch, "Stretch"), (speed, "Speed")):
-        connect(a, "", c, b)
+    wp = node(mat, unreal.MaterialExpressionWorldPosition, -800, 1000)
+    cam = node(mat, unreal.MaterialExpressionCameraPositionWS, -800, 1100)
+    inputs = {"UV": uv, "T": t,
+              "Columns": scalar(mat, "Columns", 180.0, -800, 200),
+              "Stretch": scalar(mat, "Stretch", 3.0, -800, 300),
+              "Speed": scalar(mat, "Speed", 2.2, -800, 400),
+              "Tail": scalar(mat, "Tail", 0.09, -800, 500),
+              "Fill": scalar(mat, "Fill", 0.65, -800, 600),
+              "Jitter": scalar(mat, "Jitter", 0.0, -800, 700),
+              "MinPx": scalar(mat, "MinPx", 0.0, -800, 800),
+              "EdgeFade": scalar(mat, "EdgeFade", 0.0, -800, 850),
+              "SheetOn": scalar(mat, "SheetOn", 0.0, -800, 900),
+              "WP": wp, "Cam": cam,
+              "SheetA": vector(mat, "SheetA", (1, 1, 1, 1), -800, 1200),
+              "SheetB": vector(mat, "SheetB", (1, 1, 1, 1), -800, 1300),
+              "SheetWind": vector(mat, "SheetWind", (1, 0, 0, 0), -800, 1400)}
+    c = custom(mat, RAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
+    # Vector parameters go into Custom nodes by their RGBA output: "" is RGB, and the code reads .w of SheetA, SheetB and
+    # SheetWind (wired by "", the shader didn't compile and M_Rain drew nothing at all, v2 or classic: Dec 6 eye check).
+    for name, n in inputs.items():
+        connect(n, "RGBA" if name in ("SheetA", "SheetB", "SheetWind") else "", c, name)
     amount = scalar(mat, "Rain", 0.0, -500, 300)
     op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
     connect(c, "", op, "A")
     connect(amount, "", op, "B")
     tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
-    em = node(mat, unreal.MaterialExpressionMultiply, -250, 350)
-    connect(tint, "", em, "A")
-    connect(op, "", em, "B")
-    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    glint = vector(mat, "SunGlint", (0, 0, 1, 0), -500, 500)
+    lit = custom(mat, RAIN_GLINT_CODE, ["RainColor", "SunGlint", "WP", "Cam"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -350, 450)
+    for a, b in ((tint, "RainColor"), (glint, "SunGlint"), (wp, "WP"), (cam, "Cam")):
+        connect(a, "RGBA" if b in ("RainColor", "SunGlint") else "", lit, b)
+    rain_light(mat, lit, op, -100, 350)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+def build_rain_late():
+    """M_RainLate: M_Rain drawn after motion blur (-SailingRainLate, Rain v2's TAA test)."""
+    build_rain("M_RainLate", late=True)
+
+
+# Rain v2 drop box (docs/rain-v2/, RainV2.h DropRelative; High and Ultra): one instanced quad per drop, placed here from
+# its three seeds (per-instance custom data 0-2, set once) and DropShift (xyz: the fall and drift so far on the sim clock,
+# wrapped by the CPU; w: the box, cm), the copy nearest the camera, stretched along DropDir (its motion), drawn 2.5 px
+# wide inside 2 m and 1.5 px by 4 m (RainV2.h DropPixelsAt), a full-ink bright line that fades out by 6 m (drop look pass,
+# Dec 8: a drop by the lens is a thin bright line that bends sky light to the eye; the old 0.3 cm ink rule left it unseen). Tools/rain/check_rain.py mirrors both texts.
+RAIN_DROPS_WPO = """
+float box = DropShift.w;
+float3 rel = (frac((Seed * box + DropShift.xyz - Cam) / box + 0.5) - 0.5) * box;
+float d = max(length(rel), 1.0);
+float3 along = DropDir.xyz;
+float3 across = cross(along, rel / d);
+across = across / max(length(across), 1e-4);
+float px = lerp(2.5, 1.5, smoothstep(200.0, 400.0, d));   // pixels across: 2.5 inside 2 m, the 1.5 floor by 4 m
+float width = max(0.3, d * 0.0014 * px);
+float2 q = UV - 0.5;
+return Cam + rel + across * (q.x * width) + along * (q.y * 18.0) - WP;
+"""
+
+RAIN_DROPS_CODE = """
+float box = DropShift.w;
+float3 rel = WP - Cam;
+float d = max(length(rel), 1.0);
+float tent = saturate(1.0 - abs(UV.x - 0.5) * 2.0);
+float head = lerp(0.3, 1.0, UV.y);
+float3 a = abs(rel) / (0.5 * box);
+float inside = 1.0 - smoothstep(0.85, 1.0, max(a.x, max(a.y, a.z)));
+float nearFade = smoothstep(30.0, 80.0, d);
+float farFade = 1.0 - smoothstep(400.0, 600.0, d);   // the few closest drops carry it: gone by 6 m
+return tent * head * inside * nearFade * farFade;
+"""
+
+
+def build_rain_drops():
+    """M_RainDrops (Rain v2 drop box, High and Ultra): unlit see-through drops placed by WPO from seeds and the sim clock."""
+    mat = new_material("M_RainDrops")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0)
+    shift = vector(mat, "DropShift", (0, 0, 0, 1200), -900, 300)
+    seed = node(mat, unreal.MaterialExpressionAppendVector, -700, 500)
+    sx = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 450, data_index=0)
+    sy = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 520, data_index=1)
+    sz = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 590, data_index=2)
+    sxy = node(mat, unreal.MaterialExpressionAppendVector, -900, 480)
+    connect(sx, "", sxy, "A")
+    connect(sy, "", sxy, "B")
+    connect(sxy, "", seed, "A")
+    connect(sz, "", seed, "B")
+    wpo_inputs = {"UV": uv, "Seed": seed, "DropShift": shift,
+                  "DropDir": vector(mat, "DropDir", (0, 0, -1, 0), -900, 650),
+                  "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 750),
+                  "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 850)}
+    wpo = custom(mat, RAIN_DROPS_WPO, list(wpo_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 600)
+    for name, n in wpo_inputs.items():
+        connect(n, "RGBA" if name in ("DropShift", "DropDir") else "", wpo, name)
+    px_inputs = {"UV": uv, "DropShift": shift,
+                 "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 950),
+                 "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 1050)}
+    c = custom(mat, RAIN_DROPS_CODE, list(px_inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 100)
+    for name, n in px_inputs.items():
+        connect(n, "RGBA" if name == "DropShift" else "", c, name)
+    amount = scalar(mat, "Rain", 0.0, -500, 300)
+    op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
+    connect(c, "", op, "A")
+    connect(amount, "", op, "B")
+    tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
+    rain_light(mat, tint, op, -100, 350)
+    MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
@@ -516,7 +704,25 @@ if (Foot < 0.5)
     // Veils: soft streaks a few hundred metres apart, slowly changing, finer striations in them (what reads as falling
     // rain from a distance), the fall a faint ripple running down; a little denser toward the water.
     float veil = 0.55 + 0.45 * sin(x * 2.1 + sin(x * 0.7 + T * 0.05)) * sin(x * 0.37 + 1.3);
-    float striae = 0.8 + 0.2 * sin(u * 170.0 + Seed * 40.0) * sin(u * 61.0 + 2.0);
+    //@RAIN_SHAFTS@ docs/rain-curtain-shafts: the finer striations are uneven shafts, different on every curtain. They were
+    // a product of two sines (60 m and 127 m on every card, the seed only shifting the phase), which up to 32 curtains drew
+    // as one picket fence along the horizon. Now two octaves of 1D value noise along the card (150 m and 45 m cells, on the
+    // exact integer hash, the curtain's seed as the hash's second coordinate) on a slowly warped length, so the spacing
+    // drifts: same mean 0.8, same spread (std ~0.1) and range (0.6-1.0) as before. ShaftGain scales it (0 = flat).
+    float sm = u * 2200.0;   // m along the card (UpdateRainCurtains: 2,200 m wide)
+    float sid = floor(Seed * 1000.0 + 0.5);
+    sm += 35.0 * sin(sm * 0.0031 + Seed * 23.0);
+    float sa = sm / 150.0;
+    float sai = floor(sa);
+    float saf = sa - sai;
+    saf = saf * saf * (3.0 - 2.0 * saf);
+    float sna = lerp(BHASH(float2(sai, sid)), BHASH(float2(sai + 1.0, sid)), saf);
+    float sb = sm / 45.0 + 0.37;
+    float sbi = floor(sb);
+    float sbf = sb - sbi;
+    sbf = sbf * sbf * (3.0 - 2.0 * sbf);
+    float snb = lerp(BHASH(float2(sbi, sid + 1000.0)), BHASH(float2(sbi + 1.0, sid + 1000.0)), sbf);
+    float striae = clamp(0.8 + 0.58 * ShaftGain * (0.6 * sna + 0.4 * snb - 0.5), 0.6, 1.0);
     float fall = 0.85 + 0.15 * sin(alt * 0.02 + T * 3.0 + x);
     float top = 1.0 - smoothstep(Base * 0.7, Base, alt);
     float low = 1.0 + 0.3 * exp(-max(alt, 0.0) / 150.0);
@@ -543,10 +749,11 @@ def build_rain_curtain():
     inputs = {"UV": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
               "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100),
               "T": node(mat, unreal.MaterialExpressionTime, -900, 200),
-              "Base": scalar(mat, "RainBase", 750.0, -900, 300)}
+              "Base": scalar(mat, "RainBase", 750.0, -900, 300),
+              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 800)}   # -SailingRainShafts=<f>
     for k, (name, y) in enumerate((("Amount", 400), ("Foot", 500), ("Seed", 600))):
         inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
-    c = custom(mat, RAIN_CURTAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    c = custom(mat, BOAT_HASH_HLSL + RAIN_CURTAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
     for name, n in inputs.items():
         connect(n, "", c, name)
     color = vector(mat, "RainColor", (0.62, 0.64, 0.68, 1), -700, 0)
@@ -574,7 +781,22 @@ RAIN_WALL_CODE = """
 // m), with broad slow shafts in it; its ends fade over a fifth of its length each.
 float alt = WP.z / 100.0;   // m above the water
 float edge = smoothstep(0.0, 0.2, UV.x) * smoothstep(1.0, 0.8, UV.x);
-float shafts = 0.85 + 0.15 * sin(UV.x * 60.0 + 3.0) * sin(UV.x * 23.0 + 1.7);
+// docs/rain-curtain-shafts: the shafts are two octaves of 1D value noise along the wall (2.5 km and 900 m cells, exact
+// integer hash, one fixed seed: there is one wall, and 57 is one whose mean over the wall is main's 0.85), not a product of
+// two even sines; same mean, spread and range.
+float wm = UV.x * 40000.0;   // m along the wall (UpdateRainWall: 40 km wide)
+wm += 600.0 * sin(wm * 0.00019 + 1.3);
+float wa = wm / 2500.0;
+float wai = floor(wa);
+float waf = wa - wai;
+waf = waf * waf * (3.0 - 2.0 * waf);
+float wna = lerp(BHASH(float2(wai, 57.0)), BHASH(float2(wai + 1.0, 57.0)), waf);
+float wb = wm / 900.0 + 0.41;
+float wbi = floor(wb);
+float wbf = wb - wbi;
+wbf = wbf * wbf * (3.0 - 2.0 * wbf);
+float wnb = lerp(BHASH(float2(wbi, 1057.0)), BHASH(float2(wbi + 1.0, 1057.0)), wbf);
+float shafts = clamp(0.85 + 0.44 * ShaftGain * (0.6 * wna + 0.4 * wnb - 0.5), 0.7, 1.0);
 float top = 1.0 - smoothstep(Top * 0.75, Top, alt);
 float low = 1.0 + 0.25 * exp(-max(alt, 0.0) / 120.0);
 return saturate(Amount * 0.75 * shafts * top * low * edge);
@@ -594,10 +816,11 @@ def build_rain_wall():
     mat.set_editor_property("used_with_instanced_static_meshes", True)
     mat.set_editor_property("use_translucency_vertex_fog", False)   # "Apply Fogging" off
     inputs = {"UV": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
-              "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100)}
+              "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100),
+              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 900)}   # -SailingRainShafts=<f>
     for k, (name, y) in enumerate((("Amount", 200), ("Top", 300))):
         inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
-    op = custom(mat, RAIN_WALL_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    op = custom(mat, BOAT_HASH_HLSL + RAIN_WALL_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
     for name, n in inputs.items():
         connect(n, "", op, name)
     lum_in = {"E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -900, 500),
@@ -614,6 +837,68 @@ return E * lit * haze * float3(0.92, 0.96, 1.04);""", list(lum_in.keys()), unrea
     MEL.connect_material_property(lum, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
     MEL.connect_material_property(curvature(mat, -500, 900), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+WATERSPOUT_CODE = """
+// docs/waterspouts/ (storm plan O9): a waterspout's condensation funnel and the spray skirt at its foot, procedural tubes
+// round its bent axis (ASailingEnvironment::UpdateWaterspouts). UV0 = (turns round it, signed by its spin; height share),
+// UV1 = (opacity from FWaterspout::FunnelOpacityAt or the skirt's, seed). A funnel is a see-through tube of cloud: thin
+// face-on, dense where its wall is seen edge-on (the edges read darker and solid, the middle shows the sky through), with
+// spiral streaks wound round it turning with the spin. The skirt is a churning ring of spray, densest at the water.
+float u = UV0.x, s = UV0.y;
+float a = UV1.x, seed = UV1.y;
+float ndv = abs(dot(normalize(N), normalize(V)));
+float edge = saturate(0.3 + 0.7 * pow(1.0 - ndv, 1.5));
+float body;
+if (Skirt > 0.5)
+{
+    float churn = 0.55 + 0.45 * sin(6.2832 * (u * 7.0 - T * 0.9) + s * 5.0 + seed * 9.0) * sin(6.2832 * (u * 3.0 + T * 0.4) + seed * 4.0);
+    float rag = 0.75 + 0.25 * sin(6.2832 * (u * 13.0 + T * 1.7) + s * 11.0);
+    body = a * churn * rag * (0.55 + 0.45 * edge);
+}
+else
+{
+    // Streaks wound three times round over the height, drifting up the tube (the air spirals up); finer ones over them.
+    float spiral = 0.6 + 0.4 * sin(6.2832 * (u * 3.0 + s * 9.0 - T * 0.5) + seed * 6.2832);
+    float fine = 0.8 + 0.2 * sin(6.2832 * (u * 11.0 + s * 37.0 - T * 1.2) + seed * 17.0);
+    body = a * edge * spiral * fine;
+}
+return saturate(body * Density);
+"""
+
+
+def build_waterspout():
+    """M_Waterspout (docs/waterspouts/): the funnel and its spray skirt, lit translucent (grey cloud and white spray take the
+    scene's light, the limited lightning flash with it), two-sided, on the curved water. Skirt (scalar, 0 or 1) switches the
+    spray look; the C++ makes a dynamic instance with Skirt 1 for the skirt section."""
+    mat = new_material("M_Waterspout")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    mat.set_editor_property("two_sided", True)
+    inputs = {"UV0": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
+              "UV1": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 100, coordinate_index=1),
+              "N": node(mat, unreal.MaterialExpressionVertexNormalWS, -900, 200),
+              "V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 300),
+              "T": node(mat, unreal.MaterialExpressionTime, -900, 400),
+              "Skirt": scalar(mat, "Skirt", 0.0, -900, 500),
+              "Density": scalar(mat, "Density", 0.7, -900, 600)}
+    op = custom(mat, WATERSPOUT_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    for name, n in inputs.items():
+        connect(n, "", op, name)
+    # Cloud grey for the funnel, spray white for the skirt.
+    funnel = vector(mat, "FunnelColor", (0.62, 0.64, 0.68, 1), -700, -100)
+    spray = vector(mat, "SprayColor", (0.86, 0.88, 0.9, 1), -700, 0)
+    col = node(mat, unreal.MaterialExpressionLinearInterpolate, -450, -50)
+    connect(funnel, "", col, "A")
+    connect(spray, "", col, "B")
+    connect(inputs["Skirt"], "", col, "Alpha")
+    rough = node(mat, unreal.MaterialExpressionConstant, -500, 450, r=1.0)
+    MEL.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.connect_material_property(curvature(mat, -500, 750), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
@@ -1136,10 +1421,27 @@ float3 weed = lerp(float3(0.045, 0.062, 0.022), float3(0.12, 0.105, 0.05), satur
 float cover = rank * smoothstep(-0.55, -0.1, n + 0.4 * m) * (0.75 + 0.25 * saturate(n + 0.6));    // in long patches: some banks stay bare
 col = lerp(col, weed, cover);
 Rough = lerp(Rough, 0.95, cover);
+// Wet world (docs/wet-world/, Tools/envloop/wet-world/wet_world.py GROUND): rain darkens the land and glosses the flats, puddles
+// in steady rain (MPC_World.Wetness). Low tier and the garrigue keep M_Terrain, so it rains on them too.
+{
+    float wtGrass = saturate((C.g - C.r) * 30.0) * (1.0 - Land);
+    float3 base = col;
+    float rough = Rough;
+    float dark = lerp(0.42, 0.22, wtGrass);
+    float rwet = lerp(0.35, 0.55, wtGrass);
+    float wtNz = N.z;
+    float wtLow = saturate(0.5 + 0.35 * m + 0.3 * f);
+    float wtBare = 1.0 - wtGrass;
+    float wtDry = 1.0 - under;
+""" + W.GROUND + """
+    col = base;
+    Rough = rough;
+}
 return col;
 """
-    c = custom(mat, HASH12_HLSL + code, ["C", "CA", "P", "WaterZ", "Land", "Cam", "N"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 100,
+    c = custom(mat, HASH12_HLSL + code, ["C", "CA", "P", "WaterZ", "Land", "Cam", "N", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 100,
                extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    connect(wetness_param(mat, -800, 750), "", c, "Wetness")
     connect(node(mat, unreal.MaterialExpressionVertexNormalWS, -800, 650), "", c, "N")
     connect(vc, "", c, "C")
     connect(vc, "A", c, "CA")
@@ -1190,10 +1492,23 @@ float gn = lerp(frac(sin(gi * 41.3) * 43758.5), frac(sin((gi + 1.0) * 41.3) * 43
 gn = 0.7 * gn + 0.3 * frac(sin(floor(gs * 4.0) * 17.7) * 43758.5);
 float gap = step(0.22 + 0.45 * h * h, gn);
 Fade = smoothstep(120.0, 170.0, length(WP - Cam) * 0.01) * gap;
-return lerp(green, straw, smoothstep(0.55, 0.9, clump) * 0.7);
+float3 col = lerp(green, straw, smoothstep(0.55, 0.9, clump) * 0.7);
+// Wet world (docs/wet-world/): the gust waves run along the far banks as light on the bent grass (colour only: no motion here).
+float2 pwXY = p.xy;
+float2 pwDir = Wind.xy;
+float pwU = Wind.z;
+float pwT = T;
+float pwTravel = Travel;
+float pwOn = PlantOn;
+""" + W.GUST + W.SHEEN_CODE + """
+return col;
 """
-    c = custom(mat, code, ["WP", "Cam", "WaterZ"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
+    c = custom(mat, code, ["WP", "Cam", "WaterZ", "Wind", "T", "PlantOn", "Travel"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
                extra_outputs=[("Fade", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, -800, 600, collection=world_collection(), parameter_name="GustTravel"), "", c, "Travel")
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, -800, 300, collection=world_collection(), parameter_name="Wind"), "", c, "Wind")
+    connect(node(mat, unreal.MaterialExpressionTime, -800, 400), "", c, "T")
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, -800, 500, collection=world_collection(), parameter_name="PlantWind"), "", c, "PlantOn")
     connect(node(mat, unreal.MaterialExpressionWorldPosition, -800, 0), "", c, "WP")
     connect(node(mat, unreal.MaterialExpressionCameraPositionWS, -800, 100), "", c, "Cam")
     wz = node(mat, unreal.MaterialExpressionCollectionParameter, -800, 200)
@@ -1208,6 +1523,189 @@ return lerp(green, straw, smoothstep(0.55, 0.9, clump) * 0.7);
     MEL.connect_material_property(dither, "", unreal.MaterialProperty.MP_OPACITY_MASK)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+# Shore plants in the wind (docs/wet-world/, storm plan item 4). The vertex side: every point of a blade turns about its
+# clump's foot (the instance's pivot: TransformPosition of the local origin; ObjectPositionWS is the bounds centre on
+# instances) by wet_world.py's BEND, in the gust waves of its GUST. PLANT_WPO's inputs: WPm (map-frame position, m), WPr and
+# Piv (render-frame position and pivot, cm), Cam (render frame, cm), Wind, T, PlantOn.
+PLANT_WPO = HASH12_HLSL + """
+float2 pwXY = WPm.xy * 0.01;
+float2 pwDir = normalize(Wind.xy + float2(1e-4, 0.0));
+float pwU = Wind.z * (1.0 + 0.5 * Wind.w);
+float pwT = T;
+float pwTravel = Travel;
+float pwH = (WPr.z - Piv.z) * 0.01;
+float pwRand = WHASH(floor(Piv.xy * 0.01 * 4.0));
+float pwDist = length(WPr - Cam) * 0.01;
+float pwOn = PlantOn;
+float pwRange = Range;
+""" + W.GUST + W.BEND + """
+return pwOff * 100.0;
+"""
+
+# The pixel side: the blade's colour darker toward its foot, the gust waves' sheen, and a little gloss when wet.
+PLANT_PIXEL = """
+float2 pwXY = WPm.xy * 0.01;
+float2 pwDir = normalize(Wind.xy + float2(1e-4, 0.0));
+float pwU = Wind.z * (1.0 + 0.5 * Wind.w);
+float pwT = T;
+float pwTravel = Travel;
+float pwOn = PlantOn;
+float3 col = Col * lerp(0.6, 1.0, saturate((WPr.z - Piv.z) * 0.01 / 0.8));
+""" + W.GUST + W.SHEEN_CODE + """
+col *= 1.0 - 0.12 * saturate(Wetness.y);
+// -SailingDebugFlip (PlantWind 2): the wind twins draw magenta, so a still shows which plants carry the bend.
+col = pwOn > 1.5 ? float3(1.0, 0.0, 1.0) : col;
+Rough = lerp(R, min(R, 0.4), saturate(Wetness.x));
+return col;
+"""
+
+
+def plant_inputs(mat, x, y):
+    """The nodes PLANT_WPO and PLANT_PIXEL read: name -> (node, output)."""
+    piv = node(mat, unreal.MaterialExpressionTransformPosition, x, y,
+               transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL,
+               transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    connect(node(mat, unreal.MaterialExpressionConstant3Vector, x - 200, y, constant=unreal.LinearColor(0, 0, 0, 0)), "", piv, "")
+    mpc = world_collection()
+    return {
+        "WPm": (node(mat, unreal.MaterialExpressionWorldPosition, x, y + 100), ""),
+        # Render-frame position and camera (heights and distances only): MaterialExpressionWorldPosition straight, no RenderOrigin.
+        "WPr": (MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, x, y + 200), ""),
+        "Piv": (piv, ""),
+        "Cam": (MEL.create_material_expression(mat, unreal.MaterialExpressionCameraPositionWS, x, y + 300), ""),
+        "Wind": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 400, collection=mpc, parameter_name="Wind"), ""),
+        "T": (node(mat, unreal.MaterialExpressionTime, x, y + 500), ""),
+        "PlantOn": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 600, collection=mpc, parameter_name="PlantWind"), ""),
+        "Wetness": (wetness_param(mat, x, y + 700), ""),
+        "Travel": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 800, collection=mpc, parameter_name="GustTravel"), ""),
+        "Range": (node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 900, collection=mpc, parameter_name="PlantWindRange"), ""),
+    }
+
+
+def plant_wind(mat, col_node, col_out, rough_node, rough_out, x=-1400, y=0):
+    """Wires a plant material: WPO from PLANT_WPO, base colour and roughness through PLANT_PIXEL."""
+    ins = plant_inputs(mat, x, y)
+    wpo = custom(mat, PLANT_WPO, ["WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn", "Travel", "Range"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y)
+    for k in ("WPm", "WPr", "Piv", "Cam", "Wind", "T", "PlantOn", "Travel", "Range"):
+        connect(ins[k][0], ins[k][1], wpo, k)
+    pix = custom(mat, PLANT_PIXEL, ["WPm", "WPr", "Piv", "Wind", "T", "PlantOn", "Wetness", "Travel", "Col", "R"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 500, y + 400,
+                 extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    for k in ("WPm", "WPr", "Piv", "Wind", "T", "PlantOn", "Wetness", "Travel"):
+        connect(ins[k][0], ins[k][1], pix, k)
+    connect(col_node, col_out, pix, "Col")
+    connect(rough_node, rough_out, pix, "R")
+    MEL.connect_material_property(pix, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(pix, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    mat.set_editor_property("max_world_position_offset_displacement", W.PLANT_MAX_WPO_CM)
+
+
+SHORE_FOLDER = "/Game/World/Shore"
+
+
+def build_shore_plants():
+    """Shore plants in the wind (docs/wet-world/). M_ShorePlant and its MI_PlantWind_<slot> (the cattails, rushes and bank
+    grass of Tools/blender/build_reeds.py: the MI_World_Reed/ReedHead colours, ShorePlants.cpp swaps them in); M_ShoreFoliageWind
+    and an MI_ShoreWind_<x> twin of every Poly Haven foliage instance MI_Shore_<x> import_shore.py made (the club's grass and
+    ferns: same textures); M_BlownLeaf, the gale's flying leaves (BlownLeaves.cpp)."""
+    mat = world_material("M_ShorePlant")
+    col = vector(mat, "Color", (0.17, 0.21, 0.08, 1), -900, -300)
+    rough = scalar(mat, "Roughness", 0.75, -900, -200)
+    plant_wind(mat, col, "RGB", rough, "")
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    for slot in ("Reed", "ReedHead"):
+        c, r = WORLD_LIBRARY[slot][0], WORLD_LIBRARY[slot][1]
+        path = f"{WORLD_FOLDER}/MI_PlantWind_{slot}"
+        mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else \
+            ASSETS.create_asset(f"MI_PlantWind_{slot}", WORLD_FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, mat)
+        MEL.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(c[0], c[1], c[2], 1.0))
+        MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", r)
+        MEL.update_material_instance(mi)
+        unreal.EditorAssetLibrary.save_loaded_asset(mi)
+
+    # The club's Poly Haven grass and ferns: their parent's texture parameters (import_shore.py parent()), each default of
+    # its own sampler type (#542), plus the wind. Skipped where the shore pieces were never imported.
+    grey = unreal.load_asset(f"{SHORE_FOLDER}/Textures/T_Shore_LinearWhite")
+    if grey:
+        fol = world_material("M_ShoreFoliageWind")
+        fol.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+        fol.set_editor_property("two_sided", True)
+        def sample(pname, sampler, default, y):
+            e = node(fol, unreal.MaterialExpressionTextureSampleParameter2D, -900, y, parameter_name=pname, texture=default)
+            e.set_editor_property("sampler_type", sampler)
+            return e
+        base = sample("BaseColor", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, unreal.load_asset("/Engine/EngineResources/DefaultTexture"), -600)
+        nrm = sample("Normal", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, unreal.load_asset("/Engine/EngineMaterials/DefaultNormal"), -400)
+        rgh = sample("Roughness", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, grey, -200)
+        alpha = sample("Alpha", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, grey, 0)
+        MEL.connect_material_property(nrm, "RGB", unreal.MaterialProperty.MP_NORMAL)
+        MEL.connect_material_property(alpha, "R", unreal.MaterialProperty.MP_OPACITY_MASK)
+        plant_wind(fol, base, "RGB", rgh, "R", y=200)
+        MEL.recompile_material(fol)
+        unreal.EditorAssetLibrary.save_loaded_asset(fol)
+        twins = 0
+        for asset in unreal.EditorAssetLibrary.list_assets(SHORE_FOLDER, recursive=False):
+            name = asset.split(".")[-1]
+            if not name.startswith("MI_Shore_"):
+                continue
+            src = unreal.load_asset(asset)
+            parent = src.get_editor_property("parent") if src else None
+            if not parent or parent.get_name() != "M_ShoreFoliage":
+                continue
+            twin_name = "MI_ShoreWind_" + name[len("MI_Shore_"):]
+            twin_path = f"{SHORE_FOLDER}/{twin_name}"
+            twin = unreal.load_asset(twin_path) if unreal.EditorAssetLibrary.does_asset_exist(twin_path) else \
+                ASSETS.create_asset(twin_name, SHORE_FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            MEL.set_material_instance_parent(twin, fol)
+            for pname in ("BaseColor", "Normal", "Roughness", "Alpha"):
+                tex = MEL.get_material_instance_texture_parameter_value(src, pname)
+                if tex:
+                    MEL.set_material_instance_texture_parameter_value(twin, pname, tex)
+            MEL.update_material_instance(twin)
+            unreal.EditorAssetLibrary.save_loaded_asset(twin)
+            twins += 1
+        unreal.log(f"Shore plants: M_ShoreFoliageWind and {twins} MI_ShoreWind_* twins")
+    else:
+        unreal.log_warning("Shore plants: no /Game/World/Shore (import_shore.py not run): the club's grass keeps still")
+
+    # M_BlownLeaf: a leaf drawn on the engine's 1 m plane (UV 0..1), cut to a pointed oval with a midrib; per-instance
+    # custom data 0 its colour (0 green .. 1 brown), two-sided and lit through like the tree leaves.
+    leaf = world_material("M_BlownLeaf")
+    leaf.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    leaf.set_editor_property("two_sided", True)
+    leaf.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    code = """
+float2 q = UV * 2.0 - 1.0;
+float along = q.y;
+float hw = 0.55 * pow(saturate(1.0 - along * along), 0.8) * (along > 0.0 ? 1.0 - 0.35 * along : 1.0);
+float edge = abs(q.x) - hw;
+Mask = edge < 0.0 && along > -0.92 ? 1.0 : 0.0;
+Mask = max(Mask, (abs(q.x) < 0.04 && along < -0.85) ? 1.0 : 0.0);
+float3 green = float3(0.10, 0.16, 0.04);
+float3 brown = float3(0.26, 0.15, 0.06);
+float3 c = lerp(green, brown, saturate(Hue));
+c *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.05, abs(q.x)));
+c *= 1.0 - 0.25 * saturate(Wetness.y);
+Sss = c * float3(0.55, 0.65, 0.3);
+return c;
+"""
+    lc = custom(leaf, code, ["UV", "Hue", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
+                extra_outputs=[("Mask", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("Sss", unreal.CustomMaterialOutputType.CMOT_FLOAT3)])
+    connect(node(leaf, unreal.MaterialExpressionTextureCoordinate, -800, 0), "", lc, "UV")
+    connect(node(leaf, unreal.MaterialExpressionPerInstanceCustomData, -800, 100, data_index=0, const_default_value=0.5), "", lc, "Hue")
+    connect(wetness_param(leaf, -800, 200), "", lc, "Wetness")
+    MEL.connect_material_property(lc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(lc, "Mask", unreal.MaterialProperty.MP_OPACITY_MASK)
+    MEL.connect_material_property(lc, "Sss", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    lr = custom(leaf, "return lerp(0.6, 0.3, saturate(Wetness.x));", ["Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -300, 300)
+    connect(wetness_param(leaf, -500, 300), "", lr, "Wetness")
+    MEL.connect_material_property(lr, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(leaf)
+    unreal.EditorAssetLibrary.save_loaded_asset(leaf)
 
 
 def build_lens_distortion():
@@ -3598,6 +4096,135 @@ def long_wave_terms():
     return "\n".join(lines)
 
 
+FAR_WAKE_RES = 1024  # FFarWakeMap::Res
+
+
+def far_wake_hlsl():
+    """docs/far-wake/ (vessel water V2): every vessel's lane at any distance, from AWaterSurface's far wake map
+    (FFarWakeMap: wrap-around, FAR_WAKE_RES cells of FarWakeRect.z / FAR_WAKE_RES m round FarWakeRect.xy, w 1 = on; point
+    sampled). Each cell: when she passed (s, render clock), how far across her track (m, signed), her beam (m, 0 empty),
+    floor = white x 255 + fraction = smoothing. The cell under the pixel says whether any lane is here (one tap for most
+    of the sea); then its four nearest centres, weighted among the ones that hold a track. The look mirrors
+    FFarWakeMap::Look (keep in step): laneSlick (the wind's ripples smoothed: a paler lane) and laneWhite (the white core
+    for her first length, then thin lines along the edges). fwAa (the pixel's footprint) is taken outside the branch."""
+    n = FAR_WAKE_RES
+    tap = lambda i, j: (f"float4 fw{i}{j} = FarWakeMap.SampleLevel(FarWakeMapSampler, (float2(fwB.y + {j}.0, fwB.x + {i}.0) + 0.5) / {n}.0, 0); "
+                        f"float fwW{i}{j} = {'fwF.x' if i else '(1.0 - fwF.x)'} * {'fwF.y' if j else '(1.0 - fwF.y)'} * step(1e-6, fw{i}{j}.z);")
+    return f"""// docs/far-wake/: lanes astern at any distance (FFarWakeMap; FFarWakeMap::Look mirrors this).
+float laneSlick = 0.0, laneWhite = 0.0;
+float fwAa = 0.5 * length(fwidth(p.xy));
+[branch] if (FarWakeRect.w > 0.0 && all(abs(p.xy - FarWakeRect.xy) < 0.5 * FarWakeRect.z - 8.0))
+{{
+    float fwCell = FarWakeRect.z / {n}.0;
+    float2 fwN = floor(p.xy / fwCell);
+    float4 fwC = FarWakeMap.SampleLevel(FarWakeMapSampler, (float2(fwN.y, fwN.x) + 0.5) / {n}.0, 0);
+    [branch] if (fwC.z > 0.0)
+    {{
+        float2 fwQ = p.xy / fwCell - 0.5;
+        float2 fwB = floor(fwQ);
+        float2 fwF = fwQ - fwB;
+        {tap(0, 0)}
+        {tap(0, 1)}
+        {tap(1, 0)}
+        {tap(1, 1)}
+        float fwW = fwW00 + fwW01 + fwW10 + fwW11;
+        float4 fwS = (fwW00 * fw00 + fwW01 * fw01 + fwW10 * fw10 + fwW11 * fw11) / max(fwW, 1e-6);
+        float fwAge = max(T - fwS.x, 0.0);
+        float fwBk = saturate((fwS.z - 2.0) / 25.0);
+        float fwLife = lerp(45.0, 300.0, fwBk);
+        float fwTw = lerp(6.0, 45.0, fwBk);
+        float fwWhite = floor(fwS.w) / 255.0;
+        float fwSlk = fwS.w - floor(fwS.w);
+        float fwD = abs(fwS.y);
+        float fwHw = 0.5 * fwS.z * (1.0 + 0.5 * sqrt(saturate(fwAge / (0.3 * fwLife))));
+        float fwSoft = max(0.25 * fwHw, fwAa);
+        float fwIn = 1.0 - smoothstep(fwHw - fwSoft, fwHw + fwSoft, fwD);
+        float fwFade = 1.0 - smoothstep(0.3 * fwLife, fwLife, fwAge);
+        laneSlick = fwSlk * fwIn * fwFade * step(0.1, fwS.z);
+        float fwCore = fwWhite * fwIn * (1.0 - smoothstep(0.3 * fwTw, fwTw, fwAge));
+        float fwEw = max(0.08 * fwHw + 0.3, fwAa);
+        float fwE = (fwD - fwHw) / fwEw;
+        laneWhite = max(fwCore, 0.6 * fwWhite * exp(-fwE * fwE) * (1.0 - smoothstep(0.15 * fwLife, 0.5 * fwLife, fwAge))) * step(0.1, fwS.z);
+    }}
+}}
+"""
+
+
+NUM_SHIP_WAKES = 4  # FKelvinWake::MaxSources
+
+
+def ship_wake_terms():
+    """docs/ship-wake/ (vessel water Build 3): the passing power vessels' Kelvin wakes, the same closed form the boats
+    float on (FKelvinWake::Add in KelvinWake.cpp: keep them in step). ShipWakeA<i> is her position now (map m, AWaterSurface
+    carries it on to WaveTime) and heading (cos, sin); ShipWakeB<i> her speed (m/s), length (m) and amplitude (m; 0 = no
+    source). Only the drawn copy fades waves shorter than four vertex spacings (the mesh can't carry them). Adds to the
+    height h and the long slopes lsx, lsy (the pixels' normals)."""
+    def wave(t, w):
+        return (f"{{ float c = rsqrt(1.0 + {t} * {t}); float s = {t} * c; float k = 9.80665 / max(kV * kV * c * c, 1e-4); "
+                f"float lam = 6.2831853 / k; float mn = max(0.03 * kL, 0.4); float r = lam / (1.5 * kL); "
+                f"float a = {w} * smoothstep(mn, 2.0 * mn, lam) / (1.0 + r * r * r * r) * smoothstep(2.0 * spacing, 4.0 * spacing, lam); "
+                f"float sp, cp; sincos(k * (kxa * c + abs(kya) * s), sp, cp); "
+                f"kH += a * cp; kGx -= a * sp * k * c; kGy -= a * sp * k * s * kSy; }}")
+    a_list = ", ".join(f"ShipWakeA{i}" for i in range(NUM_SHIP_WAKES))
+    b_list = ", ".join(f"ShipWakeB{i}" for i in range(NUM_SHIP_WAKES))
+    # One loop body (not four copies): the vertex shader stays small (registers, occupancy) and the whole thing is skipped
+    # when there are no sources (AWaterSurface packs them first-to-last, so ShipWakeB0.z 0 means none).
+    return f"""// docs/ship-wake/: passing power vessels' Kelvin wakes (FKelvinWake), after the long waves' distance fade.
+[branch] if (ShipWakeB0.z > 0.0)
+{{
+    float4 swA[{NUM_SHIP_WAKES}] = {{ {a_list} }};
+    float4 swB[{NUM_SHIP_WAKES}] = {{ {b_list} }};
+    [loop] for (int swI = 0; swI < {NUM_SHIP_WAKES}; swI++)
+    {{
+        float4 swa = swA[swI], swb = swB[swI];
+        [branch] if (swb.z <= 0.0) break;
+        float kV = swb.x, kL = max(swb.y, 1.0);
+        float kdx = p.x - swa.x, kdy = p.y - swa.y;
+        float kxa = kdx * swa.z + kdy * swa.w;      // along her heading (negative astern)
+        float kya = -kdx * swa.w + kdy * swa.z;     // to starboard
+        float kR = sqrt(kxa * kxa + kya * kya);
+        [branch] if (kxa < 0.0 && kR < 1500.0 && kV >= 0.3)
+        {{
+            float kFade = smoothstep(0.25 * kL, kL, kR) * (1.0 - smoothstep(1000.0, 1500.0, kR));
+            float kTh = atan2(abs(kya), -kxa);
+            float kOv = max(kTh - 0.339836909, 0.0) / 0.0174532925;
+            float kBase = swb.z * kFade * exp(-kOv * kOv);
+            float kTan = min(tan(min(kTh, 0.339836909)), 0.9999 * 0.353553391);
+            float kRr = max(kR, kL);
+            float kDisc = sqrt(max(1.0 - 8.0 * kTan * kTan, 0.0));
+            float kTt = (1.0 - kDisc) / (4.0 * max(kTan, 1e-6));
+            float kTd = (1.0 + kDisc) / (4.0 * max(kTan, 1e-6));
+            float kWt = 0.35 * (1.0 - smoothstep(0.7, 1.0, min(kTh / 0.339836909, 1.0))) * sqrt(kL / kRr);
+            float kWd = kTan < 1e-6 ? 0.0 : pow(kL / kRr, 1.0 / 3.0);
+            float kSy = kya < 0.0 ? -1.0 : 1.0;
+            float kH = 0.0, kGx = 0.0, kGy = 0.0;
+            {wave("kTt", "kWt")}
+            {wave("kTd", "kWd")}
+            h += kBase * kH;
+            lsx += kBase * (kGx * swa.z - kGy * swa.w);
+            lsy += kBase * (kGx * swa.w + kGy * swa.z);
+        }}
+    }}
+}}
+"""
+
+
+
+def far_wake_block():
+    """The far wake lanes in V4_SHADE, then their hand-over to the wake grid (its own water is the lane: her near field)."""
+    return far_wake_hlsl() + """// Inside the wake grid its own water is the lane (her near field): the far lane hands over across its outer tenth.
+{
+    float fwGrid = wkInN ? saturate(min(min(wg.x, 1.0 - wg.x), min(wg.y, 1.0 - wg.y)) / 0.1) : 0.0;
+    laneSlick *= 1.0 - fwGrid; laneWhite *= 1.0 - fwGrid;
+    wakeSlick = max(wakeSlick, laneSlick);
+}"""
+
+
+# M_WaterV4's permutations (docs/ship-wake/, docs/far-wake/): code a runtime branch skips still costs the shader its
+# registers, so the ship wakes (vertex) and the far wake lanes (pixel) are compiled only where they are used. Instances
+# of M_WaterV4 by static switches; AWaterSurface::WaterV4Parent picks one (keep the names in step).
+WATER_V4_VARIANTS = {"MI_WaterV4_Ships": (True, False), "MI_WaterV4_FarWake": (False, True), "MI_WaterV4_ShipsFarWake": (True, True)}
+
 V4_WPO = """
 // The vertex: the long waves (their height and choppy displacement; and their slopes and fold, which the pixels get
 // interpolated: at 3.6 m and longer the mesh carries them, each train fading before the mesh spacing would alias it).
@@ -3614,6 +4241,7 @@ h *= fade; d *= fade;
 lsx *= fade; lsy *= fade;
 LongH = h;   // docs/blow-sea/: the long waves' own height (no chop, wake or ocean), for the storm water look's crests
 ljxx = lerp(1.0, ljxx, fade); ljyy = lerp(1.0, ljyy, fade); ljxy *= fade;
+SHIP_WAKE_TERMS
 // The short waves (FFT of the same spectrum, FWaveDetail), near the camera.
 float df = saturate(1.0 - dist / DetailP.z);
 [branch] if (df > 0.0)
@@ -3732,9 +4360,244 @@ return float3(d.x * 100.0, d.y * 100.0, (h + ho + swRise - hin - ringDrop) * 100
 # T_FoamLace's channel means (Tools/water/make_foam_texture.py prints them; each matches the sine pattern it replaced).
 FOAM_MEAN = "float3(0.2498, 0.1249, 0.2500)"
 
+# Water touches (docs/water-touches/): the animals' rings (FWaterLife::Rings through Sailing::FTouchRingTable). TouchRings is
+# one RGBA float texture: 64 x 64 cells of 4 m round the camera, each listing up to four rings (index + 1), then the ring table
+# two texels a ring (north and east from the corner, radius, crest width; strength). TouchP: the grid's corner (map m) and z = 1
+# when on (0: -SailingClassicWaterTouches, or no rings). Each ring is a short train of ripples (TouchRingProfileSlope: keep
+# them in step; SailingSim.Visual.TouchRings), added to the slopes like the rain's; faded where its crest is under two pixels.
+TOUCH_RINGS = """
+float tFoot = max(length(ddx(p.xy)), length(ddy(p.xy)));
+[branch] if (TouchP.z > 0.5)
+{
+    float2 tl = (p.xy - TouchP.xy) / 4.0;
+    [branch] if (all(tl >= 0.0) && all(tl < 64.0))
+    {
+        float2 tc = floor(tl);
+        float4 ids = TouchRings.SampleLevel(TouchRingsSampler, (float2(tc.y, tc.x) + 0.5) / float2(64.0, 70.0), 0);
+        for (int k = 0; k < 4; k++)
+        {
+            float id = k == 0 ? ids.x : (k == 1 ? ids.y : (k == 2 ? ids.z : ids.w));
+            if (id < 0.5) break;
+            float ti = round(id) - 1.0;
+            float tx = 2.0 * fmod(ti, 32.0), ty = 64.0 + floor(ti / 32.0);
+            float4 ra = TouchRings.SampleLevel(TouchRingsSampler, (float2(tx, ty) + 0.5) / float2(64.0, 70.0), 0);
+            float rs = TouchRings.SampleLevel(TouchRingsSampler, (float2(tx + 1.0, ty) + 0.5) / float2(64.0, 70.0), 0).x;
+            float2 toff = p.xy - TouchP.xy - ra.xy;
+            float tr = length(toff);
+            float tw = max(ra.w, 0.005);
+            float tx2 = (tr - ra.z) / tw;
+            if (abs(tx2) > 3.5) continue;
+            float tu = (tx2 + 0.8) / 1.4;
+            float tslope = exp(-tu * tu) * (-3.14159265 * sin(3.14159265 * tx2) - (2.0 * tu / 1.4) * cos(3.14159265 * tx2));
+            float2 tg = toff / max(tr, 1e-3) * (rs * 0.08 * tslope * saturate(tw / (2.0 * tFoot + 1e-4) - 0.5));
+            sx += tg.x; sy += tg.y;
+        }
+    }
+}
+"""
+
+# ---------------------------------------------------------------- foam memory (docs/foam-memory/; storm O2, O4)
+# The foam the breakers leave, remembered 20-40 s over 256-512 m round the camera (Sailing::FFoamMemory, AWaterSurface::
+# UpdateFoamMemory): FoamMemory R the share of each 1 m cell under old foam, G how freshly the water broke, B reserved for
+# the far wake map (vessel water V2), A spare; FoamMemoryRect x0, y0, size (m), w 1 when on (-SailingNoFoamMemory: 0).
+# FoamMemoryP x 1 = the bubble glow (-SailingNoBubbleGlow: 0), y 1 = O2's streak cover on the gale rows
+# (-SailingClassicGaleStreaks: 0). Read with FoamGrid's sampler (both clamp, bilinear): no new sampler slot.
+# O2's streak cover by the air's mean wind (knots): FFoamMemory::StreakCover (keep them in step;
+# SailingSim.Visual.StreakCover holds the C++).
+STREAK_COVER = "(smoothstep(26.0, 32.0, k_) / (1.0 + exp(-((k_) - 52.0) / 8.0)))"
+FOAM_MEMORY_READ = """// ---- Foam memory: read (docs/foam-memory/) ----
+float memF = 0.0, memFresh = 0.0, memIn = 0.0;
+float2 mgr = (p.xy - FoamMemoryRect.xy) / max(FoamMemoryRect.z, 1.0);
+[branch] if (FoamMemoryRect.w > 0.0 && all(mgr > 0.0) && all(mgr < 1.0))
+{
+    // Cross-faded to the gale rows (below) over the layer's outer 15%, so its square edge never shows.
+    memIn = saturate(min(min(mgr.x, 1.0 - mgr.x), min(mgr.y, 1.0 - mgr.y)) / 0.075);
+    float4 mm = FoamMemory.SampleLevel(FoamGridSampler, float2(mgr.y, mgr.x), 0);
+    memF = mm.r * memIn;
+    memFresh = mm.g * memIn;
+}
+// ---- end foam memory: read ----
+"""
+# O2 on the gale rows (inside the gale block): from 32 kn the rows fill in by the streak cover (the rows' 0.40 at 32 kn,
+# where the old curve and the new one meet), all of them drawn from about 41 kn; under 32 kn they are as before.
+GALE_O2_DENS = """float galeKn = WindP.z / 0.5144;   // O2: not held at 40 kn
+    float galeSC = """ + STREAK_COVER.replace("k_", "galeKn") + """;
+    galeDens = (FoamMemoryP.y > 0.5 && galeKn > 32.0) ? min(0.402 * galeSC / 0.0758, 1.0) : galeDens;
+"""
+# ... and past the rows' fill the sea whitens: a mottled floor rising with the streak cover (none under about 39 kn, half
+# the sea at 55, all of it at 80). Inside the memory layer the rows give way to it (it draws the streaks there).
+GALE_O2_WHITEN = """galeS = max(galeS, FoamMemoryP.y * saturate((galeSC - 0.2) / 0.75) * lerp(0.6, 1.0, smoothstep(0.1, 0.6, cells)) * lerp(0.7, 1.0, foamStreak));
+    galeS *= 1.0 - memIn;
+"""
+FOAM_MEMORY_DRAW = """// ---- Foam memory: draw (docs/foam-memory/; storm O2, O4) ----
+// The layer's foam is the share of its 1 m cell under old foam, gathered by the wind into lines along it: drawn as the foam
+// texture's strings (the streak channel) cut at the quantile that keeps that share, ragged by the lace, so a cell 30%
+// covered shows three tenths of its area as veins along the wind and a full one is white. Where the pattern has faded
+// (patFade) the share is drawn as plain cover; near the camera (20-80 m) the strings fade halfway to it (docs/water-facets:
+// large straight strings there read as bands). Aged foam's tone, fresher toward the caps' white. Not in the caps' mask:
+// the cover tests and -SailingDebugFoam see only the caps, as with the gale rows. Under 0.03 the pattern isn't taken
+// (docs/storm-water/foam-cost/): the faint trails of a breeze are drawn as plain cover.
+[branch] if (memF > FOAM_SEEN)
+{
+    float memNear = 0.5 * (1.0 - smoothstep(20.0, 80.0, dist));
+    float memQ = 1.0 - memF;
+    float memVein = smoothstep(memQ - 0.12, memQ + 0.12, foamStreak) * lerp(0.75, 1.0, smoothstep(0.1, 0.6, lace));
+    float memPat = memF > 0.03 ? lerp(memVein, memF, max(patFade, memNear)) : memF;
+    float memDrawn = 0.8 * memPat;
+    FoamTone = lerp(FoamTone, lerp(0.55, 0.85, saturate(memFresh * 1.5)), saturate((memDrawn - Foam) / max(memDrawn, 1e-3)));
+    Foam = max(Foam, memDrawn);
+}
+// O4: the bubble glow's mask (BUBBLE_GLOW): the layer's freshness, and the near foam grid's recent caps; part of the layer
+// (none with -SailingNoFoamMemory, so its stills isolate it).
+Bubble = FoamMemoryP.x * step(0.5, FoamMemoryRect.w) * smoothstep(0.1, 0.8, max(memFresh, 0.8 * persist));
+// ---- end foam memory: draw ----
+"""
+# O4 (docs/foam-memory/): the water's albedo where it has just broken: the bubbles scatter the light back after a short
+# path, so the body's own colour shows paler, filtered by about 0.9 m of its extinction (the sea's teal turns pale
+# turquoise, the lake's silt a paler khaki), never darker than 1.6 times the body. FFoamMemory::BubbleAlbedo and
+# BubbleMix mirror it (SailingSim.Visual.FoamMemory.BubbleColour). Its own node on the albedo, before the ruffle darkening
+# and the surface's transmission, so the sun glow (which reads the albedo) is untouched.
+BUBBLE_GLOW_CODE = """
+float3 bub = min(max(1.6 * Albedo.rgb, 0.85 * exp(-0.9 * Ext.rgb)), 0.9);
+return lerp(Albedo.rgb, bub, 0.75 * saturate(Bubble));
+"""
+
+
+# Rain hits (docs/rain-hits/, RainHits.h, Bean Dec 8 2026: "visible raindrop hits on the water surface, especially when the
+# weather is rainy but not stormy"). Three things by distance, counted from the rain rate (Marshall and Palmer's drop sizes:
+# SailingRainHits::HitsPerM2S), not from the rain's 0-1 amount:
+#   rings    each drop over about 2 mm leaves a ring of capillary waves that spreads for about a second: two or three sizes
+#            of cell (0.35, 0.6, 1 m), a ring in a new place each life, as many cells lit as the rate asks for. Slopes only.
+#            They fade with the local wind (full on a calm, half at 7 kn, a fifth at 14: chop hides them) and are added
+#            after the glassy calm's smoothing, so a mirror shows them best. Past their reach, or once a pixel is wider
+#            than a crest, their slopes become roughness (the matte grey of rained-on water).
+#   stipple  every drop over about 1 mm throws up a speck (its crown and jet) for about 70 ms and leaves a pock: 6 cm
+#            cells, one or two layers, each on its own turned grid. This is the fizz of steady rain, and it shows in a
+#            breeze too. Specks are 4 to 12 mm, most of them small, pale (a tenth to a half foam) and dimmed by the share
+#            of the pixel they fill; they stop where a pixel is as long as a cell (the Mac's stills of 2dc9f6e, Dec 9
+#            2026: 14 mm full-white discs read as hail, and fell into rows where the pixels were long).
+#   far      past where a pixel resolves a speck, their mean cover: a pale veil by the count, not by the rain's amount.
+# RainHits: x gain (0: the old rings, -SailingClassicRainHits), y ring hits per m2 per s, z stipple hits per m2 per s,
+# w 1 = debug (no wind or footprint fade: is it drawing). RainHitsP: x ring sizes, y ring reach (m), z stipple layers,
+# w stipple reach (m): the tier's (SailingRainHits::TierFor). Tools/rain/check_rain_hits.py mirrors this text line for line.
+# No ternary between bare literals here (step and lerp instead): DXC types `c ? 0.35 : 0.6` as double, and the Metal
+# converter then fails the ray-tracing hit shaders with "Unhandled FP64 usage" (the Mac's cook of c81326c, Dec 9 2026).
+RAIN_HITS_CODE = """
+float2 rhS = 0.0;
+float rhVar = 0.0;
+float rainFar = 0.10 * Rain;
+float2 rhDx = ddx(p.xy), rhDy = ddy(p.xy);
+float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhDy)) / 16.0);
+[branch] if (Rain > 0.01 && RainHits.x > 0.0)
+{
+    float rhKn = rough * 8.0 / 0.5144;
+    float rhQuiet = lerp(1.0 / (1.0 + (rhKn / 7.0) * (rhKn / 7.0)), 1.0, step(0.5, RainHits.w));
+    float rhOpen = 1.0 - saturate(wakeFoam * 2.0);
+    float rhSee = lerp(1.0 - smoothstep(0.012, 0.03, rhFoot), 1.0, step(0.5, RainHits.w));
+    float rhDrawn = rhSee * saturate((RainHitsP.y - dist) / (0.5 * RainHitsP.y));
+    float rhAmp = 0.34 * RainHits.x * rhQuiet * rhOpen;
+    [branch] if (rhDrawn > 0.01)
+    {
+        for (int rl = 0; rl < 3; rl++)
+        {
+            [branch] if (rl < RainHitsP.x - 0.5)
+            {
+                float rk = rl / max(RainHitsP.x - 1.0, 1.0);
+                float rc = 0.35 + 0.25 * step(0.25, rk) + 0.4 * step(0.75, rk);
+                float rlife = 0.8 + 0.3 * step(0.25, rk) + 0.3 * step(0.75, rk);
+                float rshare = lerp(0.6 - 0.2 * step(0.5, rk), 0.5 - 0.2 * step(0.25, rk) - 0.1 * step(0.75, rk), step(2.5, RainHitsP.x));
+                float2 rq = p.xy / rc + rl * float2(0.37, 0.61);
+                float2 rId = floor(rq);
+                float2 rIdW = fmod(rId, 289.0);
+                float rt = T / rlife + WHASH(rIdW + rl * float2(17.0, 59.0));
+                float rEpoch = fmod(floor(rt), 61.0);
+                float rAge = frac(rt);
+                float rHa = WHASH(rIdW + float2(rEpoch * 3.0 + 7.0, rEpoch + rl * 31.0));
+                float rHb = WHASH(rIdW + float2(rEpoch + 113.0, rEpoch * 5.0 + rl * 13.0));
+                float2 rCentre = rId + 0.5 + 0.4 * float2(rHb - 0.5, frac(rHb * 13.1) - 0.5);
+                float rHit = step(rHa, rshare * RainHits.y * rc * rc * rlife);
+                float2 rOff = (rq - rCentre) * rc;
+                float rr = length(rOff);
+                float rFront = rc * (0.05 + 0.37 * rAge);
+                float rLam = 0.035 + 0.035 * rAge;
+                float rEdge = saturate((0.5 - max(abs(rq.x - rId.x - 0.5), abs(rq.y - rId.y - 0.5))) * 10.0);
+                float rEnv = saturate(1.0 - abs(rr - rFront) / (1.5 * rLam)) * (1.0 - rAge) * (1.0 - rAge) * smoothstep(0.0, 0.08, rAge);
+                float rRing = sin((rr - rFront) * 6.2831853 / rLam) * rEnv * rEdge * rHit;
+                rhS += rOff / max(rr, 1e-3) * rRing * rhAmp * rhDrawn;
+                rainSplash = max(rainSplash, 0.6 * (1.0 - smoothstep(0.008, 0.02, rr)) * saturate(1.0 - rAge * rlife / 0.08) * rHit * rhDrawn);
+            }
+        }
+    }
+    // The rings no pixel resolves (far, or past the tier's reach): their mean square slope as roughness.
+    rhVar = 0.009 * RainHits.x * rhQuiet * rhQuiet * rhOpen * saturate(RainHits.y / 20.0) * (1.0 - 0.5 * rhDrawn);
+    float rsWide = max(length(rhDx), length(rhDy));
+    float rsSee = lerp(1.0 - smoothstep(0.04, 0.09, rsWide), 1.0, step(0.5, RainHits.w));
+    float rsDrawn = rsSee * saturate((RainHitsP.w - dist) / (0.25 * RainHitsP.w));
+    [branch] if (rsDrawn > 0.01)
+    {
+        for (int rj = 0; rj < 2; rj++)
+        {
+            [branch] if (rj < RainHitsP.z - 0.5)
+            {
+                float2 pTurn = float2(0.8 - 0.52 * rj, 0.6 + 0.36 * rj);
+                float2 pq = float2(p.x * pTurn.x - p.y * pTurn.y, p.x * pTurn.y + p.y * pTurn.x) / 0.06 + 5.3 + rj * float2(0.41, 0.73);
+                float2 pId = floor(pq);
+                float2 pIdW = fmod(pId, 289.0);
+                float pt = T / 0.07 + WHASH(pIdW + rj * float2(23.0, 71.0));
+                float sEpoch = fmod(floor(pt), 61.0);
+                float sAge = frac(pt);
+                float sHa = WHASH(pIdW + float2(sEpoch * 5.0 + 3.0, sEpoch + rj * 37.0));
+                float sHb = WHASH(pIdW + float2(sEpoch + 131.0, sEpoch * 7.0 + rj * 11.0));
+                float2 sCentre = pId + 0.5 + 0.6 * float2(sHb - 0.5, frac(sHb * 17.3) - 0.5);
+                float sHit = step(sHa, RainHits.z * 0.0036 * 0.07 / max(RainHitsP.z, 1.0));
+                float2 sOff = (pq - sCentre) * 0.06;
+                float pr = length(sOff);
+                float sSz = frac(sHb * 31.7);
+                float sRad = 0.005 + 0.007 * sSz * sSz * sSz;
+                float sVis = lerp(saturate(2.0 * sRad / max(rsWide, 1e-4)), 1.0, step(0.5, RainHits.w));
+                rainSplash = max(rainSplash, RainHits.x * 0.55 * lerp(0.45, 1.0, sSz) * sVis * (1.0 - smoothstep(0.4 * sRad, sRad, pr)) * (1.0 - sAge) * sHit * rsDrawn);
+                float sPock = smoothstep(0.0, sRad, pr) * (1.0 - smoothstep(sRad, 2.2 * sRad, pr)) * sHit;
+                rhS += sOff / max(pr, 1e-3) * sPock * 0.6 * RainHits.x * lerp(0.4, 1.0, rhQuiet) * rhOpen * rsDrawn;
+            }
+        }
+    }
+    // The small drops' pocks roughen the water whatever the wind (a downpour on a chop is matte, not glossy).
+    rhVar += 0.006 * RainHits.x * rhOpen * saturate(RainHits.z / 2000.0);
+    // Fizz, past the near specks: the big drops' splashes stand up off the water, so from a low eye they stay about as
+    // tall as wide however flat the view. Drawn as dots in the eye's own frame (bearing and drop below the horizon,
+    // 0.006 rad cells: about six pixels), from a camera position held in 2 m blocks so a moving boat does not drag them
+    // over the water; each lasts 90 ms, so the regrid at a block's edge is one more flicker. As many cells lit as big
+    // drops land in the cell's patch of water, to a share that grows with the rate (5% in light rain, 30% in a
+    // downpour). The Mac's stills of 6633385 (Dec 9 2026): with only the near specks, windy water in 18 and 50 mm/h
+    // looked dry past 10 m and nothing read as a hit from the helm.
+    float rfDrawn = saturate((dist - 4.0) / 4.0) * saturate((RainHitsP.w - dist) / (0.25 * RainHitsP.w));
+    [branch] if (rfDrawn > 0.01)
+    {
+        float2 rfRel = p.xy - (floor(cam.xy / 2.0) * 2.0 + 1.0);
+        float rfD = max(length(rfRel), 1.0);
+        float rfH = max(abs(cam.z - p.z), 0.3);
+        float2 fq = float2(atan2(rfRel.y, rfRel.x), rfH / rfD) / 0.006;
+        float2 fId = floor(fq);
+        float2 fIdW = fmod(fId + 2048.0, 289.0);
+        float ft = T / 0.09 + WHASH(fIdW);
+        float fEpoch = fmod(floor(ft), 61.0);
+        float fAge = frac(ft);
+        float fHa = WHASH(fIdW + float2(fEpoch * 5.0 + 3.0, fEpoch + 41.0));
+        float fHb = WHASH(fIdW + float2(fEpoch + 151.0, fEpoch * 7.0 + 19.0));
+        float2 fC = fId + 0.5 + 0.5 * float2(fHb - 0.5, frac(fHb * 17.3) - 0.5);
+        float fHit = step(fHa, min(RainHits.y * 0.09 * 3.6e-5 * rfD * rfD * rfD / rfH, 0.3 * sqrt(saturate(RainHits.y / 300.0))));
+        float fSz = frac(fHb * 31.7);
+        rainSplash = max(rainSplash, RainHits.x * lerp(0.2, 0.5, fSz) * (1.0 - smoothstep(0.12, 0.3 + 0.15 * fSz, length(fq - fC))) * (1.0 - fAge) * fHit * rfDrawn);
+    }
+    // Far off the specks are a pale veil by their count (40 in a million of the surface per hit a second, 12% at most).
+    rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);
+}
+"""
+
 V4_SHADE = HASH12_HLSL + """
 FoamTone = 1.0;
 WakeBubble = 0.0;
+Bubble = 0.0;   // docs/foam-memory/ (O4): how freshly the water broke here, for BUBBLE_GLOW
 float3 p = P * 0.01;
 float3 cam = Cam * 0.01;
 float dist = distance(p.xy, cam.xy);
@@ -3937,6 +4800,7 @@ float wakeSlick = 0.0;
     J *= wakeFold;
     wakeFoam = c.g;
 }
+FAR_WAKE_BLOCK
 float om = 0.0;
 [branch] if (OceanP.z > 0.0)
 {
@@ -3958,7 +4822,7 @@ float om = 0.0;
 // downpour the near water fizzes white (V4 drew rings only: the sea in a 50 mm/h core read as wet glass). Drawn as foam
 // (rainSplash, faded by the pixel's footprint below).
 float rainSplash = 0.0;
-[branch] if (Rain > 0.01 && dist < 80.0)
+[branch] if (Rain > 0.01 && RainHits.x <= 0.0 && dist < 80.0)
 {
     for (int layer = 0; layer < 2; layer++)
     {
@@ -3985,7 +4849,8 @@ float rainSplash = 0.0;
         rainSplash = max(rainSplash, (1.0 - smoothstep(0.05, 0.12, length(qs - sc))) * saturate(1.0 - sl / 0.12) * step(sr, Rain * Rain));
     }
 }
-// Whitecaps: where the crests fold (the Jacobian of the choppy waves drops under 0.6), as many as the Monahan
+// docs/rain-hits/: the hits by the rain's rate (rings, stipple, the far veil); RainHits.x 0 keeps the block above.
+""" + RAIN_HITS_CODE + """""" + TOUCH_RINGS + """// Whitecaps: where the crests fold (the Jacobian of the choppy waves drops under 0.6), as many as the Monahan
 // law gives for the wind (SailingSim.Visual.Whitecaps); the foam they leave lingers on the back of the wave in
 // streaks along the wind, and breaks up as it fades.
 // Shoaling waves steepen; in the last half metre they die on the beach.
@@ -4158,14 +5023,14 @@ float persist = 0.0;
 float2 fg = (p.xy - FoamGridRect.xy) / max(FoamGridRect.z, 1.0);
 [branch] if (FoamGridRect.w > 0.0 && all(fg > 0.0) && all(fg < 1.0))
     persist = FoamGrid.SampleLevel(FoamGridSampler, float2(fg.y, fg.x), 0).r * saturate(min(min(fg.x, 1.0 - fg.x), min(fg.y, 1.0 - fg.y)) * 12.0);
-// docs/storm-water/foam-cost/: the pattern where foam is drawn (a gale sea's streaks are everywhere: galeW, below). Drawn
+""" + FOAM_MEMORY_READ + """// docs/storm-water/foam-cost/: the pattern where foam is drawn (a gale sea's streaks are everywhere: galeW, below). Drawn
 // means visibly: 1/255 of opacity or more (the residue's ramp, the table's exponential cover and the trail's decay never
 // quite reach zero, so "above zero" took the pattern almost everywhere); under that the pattern changes no shown value.
 #define FOAM_SEEN 0.004
 // (The trail is drawn as 0.85 trail^1.2 at 0.45 of its pattern at least, so it reaches 1/255 from a trail of 0.022, and
 // trail <= persist: 0.004 there had kept the taps on wherever the foam grid had held foam at all.)
 [branch] if (patFade < 1.0 && (crest > FOAM_SEEN || 0.25 * residue > FOAM_SEEN || wakeBreak > FOAM_SEEN || persist > 0.022
-    || meanKn > 24.0)) FOAM_PAT();
+    || meanKn > 24.0 || memF > 0.03)) FOAM_PAT();
 float laceE = lerp(lace, 0.09, patFade);   // far: the near caps' mean whiteness (0.92), below
 float patternE = lerp(smoothstep(0.55, 0.95, foamStreak), 0.06, patFade);
 crest *= saturate(0.8 + 1.3 * laceE);
@@ -4417,9 +5282,12 @@ float hfReach = length(HullClipRect.zw) + 3.0 + 1.5 * HullClipV.z;   // the chur
 FoamTone = lerp(FoamTone, 1.0, saturate(hullFoam * 2.0) * (1.0 - saturate(caps * 4.0)));
 // Storm look 3: the rain's splashes (above), while a pixel still resolves them (a speck is about 2 cm: gone into the
 // rain's general greying, 0.10 Rain, by a 5 cm footprint).
-float splashSeen = 0.8 * rainSplash * (1.0 - smoothstep(0.02, 0.05, footMip));
+float splashSeen = RainHits.x > 0.0 ? 0.8 * rainSplash * (1.0 - saturate(caps * 4.0)) : 0.8 * rainSplash * (1.0 - smoothstep(0.02, 0.05, footMip));
 FoamTone = lerp(FoamTone, 1.0, saturate(splashSeen * 2.0) * (1.0 - saturate(caps * 4.0)));
-""" + shore_wash.WATER_TONE + """Foam = saturate(max(capsDrawn + wakeBreak + hullFoam, 0.85 * lap) + 0.10 * Rain + splashSeen);
+""" + shore_wash.WATER_TONE + """// docs/far-wake/: the lanes' white, bubbly near (the boats' wash noise) and its mean cover far off, where the noise would shimmer.
+float laneFoam = laneWhite * lerp(saturate(bubbles * 2.2), 0.55, smoothstep(40.0, 120.0, dist));
+FoamTone = lerp(FoamTone, 0.9, saturate(laneFoam * 2.0) * (1.0 - saturate(caps * 4.0)));
+Foam = saturate(max(capsDrawn + wakeBreak + hullFoam + laneFoam, 0.85 * lap) + rainFar + splashSeen);
 Dark = saturate((gustRatio - 0.95) * 2.5);
 Dark = max(Dark, HULL_NEAR_DARK * hullNear);
 // Glassy calm: W2: where the local wind falls under about 3 m/s the capillaries die, and under 1.5 m/s the water is a
@@ -4491,6 +5359,10 @@ float across = dot(p.xy, sn), along = dot(p.xy, sw);
 float smoothing = max(max(glass, 0.45 * saturate(wakeSlick) * sqrt(saturate(wakeSlick))), max(0.65 * slick, 0.3 * wrow)); // windrows 0.5 -> 0.3: a faint line, not a mirror (docs/lake-streaks/)
 sx *= 1.0 - 0.85 * smoothing; sy *= 1.0 - 0.85 * smoothing;
 slopeVar *= 1.0 - 0.92 * smoothing;
+// docs/rain-hits/: the rain's rings and pocks go on after the smoothing (a glassy calm shows them best), and the rings no
+// pixel resolves roughen it.
+sx += rhS.x; sy += rhS.y;
+slopeVar += rhVar;
 [branch] if (patFade < 1.0 && 0.05 * wrow > FOAM_SEEN && !patDone) FOAM_PAT(); // docs/storm-water/foam-cost/: a windrow is foam too
 Foam = saturate(Foam + 0.05 * wrow * lace); // a faint, lacy line of bubbles and scum; mostly they read as smoother water
 // Storm water step 6 (docs/storm-water/gale-streaks/): in a gale the wind blows the breakers' foam into streaks along it,
@@ -4506,6 +5378,7 @@ float galeFx = fwidth(across);
 [branch] if (galeW > 0.0)
 {
     float galeDens = lerp(0.35, 0.85, smoothstep(30.0, 40.0, meanKn));
+    """ + GALE_O2_DENS + """
     float galeAlong = along - 0.03 * slowMs * T;
     float galeS = 0.0;
     #define GALE_ROW(S_, L_, k_, out_) {         float x_ = across / (S_) + 1.6 * (SLK_VN(float2(galeAlong / ((L_) * 1.5), across / ((S_) * 5.0)) + 4.1 * (k_)) - 0.5)             + 0.5 * (SLK_VN(float2(galeAlong / ((L_) * 0.4), across / (S_) * 0.7) + 2.3 * (k_) + 8.0) - 0.5);         float id_ = floor(x_); float h_ = SLK_H(float2(id_, 7.1 * (k_) + 1.3));         float c_ = 0.5 + 0.3 * (frac(h_ * 31.7) - 0.5);         float w_ = lerp(0.08, 0.22, frac(h_ * 13.7)) * lerp(0.35, 1.25, SLK_VN(float2(galeAlong / 7.0 + id_ * 5.1, id_ + 3.0 * (k_))));         float aa_ = max(galeFx / (S_), 1e-4);         float prof_ = saturate(1.0 - abs(frac(x_) - c_) / (0.5 * w_ + aa_));         float ln_ = lerp(prof_ * prof_ * (3.0 - 2.0 * prof_), 0.5 * w_, saturate(aa_ / w_ - 0.5));         float seg_ = smoothstep(0.42, 0.72, SLK_VN(float2(galeAlong / (L_) + id_ * 3.7, id_ * 1.3 + 9.0 * (k_))));         out_ = ln_ * seg_ * step(h_, galeDens); }
@@ -4515,11 +5388,11 @@ float galeFx = fwidth(across);
     // Ragged and stringy, not ruled: broken up by the foam texture's streaks (drawn along the wind) and mottled by its
     // marbling.
     galeS = max(g1, 0.7 * g2) * galeW * lerp(0.25, 1.0, smoothstep(0.03, 0.35, foamStreak)) * lerp(0.55, 1.0, smoothstep(0.1, 0.6, cells));
-    float galeDrawn = 0.7 * galeS;
+    """ + GALE_O2_WHITEN + """    float galeDrawn = 0.7 * galeS;
     FoamTone = lerp(FoamTone, 0.6, saturate((galeDrawn - Foam) / max(galeDrawn, 1e-3)));
     Foam = max(Foam, galeDrawn);
 }
-// Storm look 1: fresh foam stands a centimetre or two proud of the water, a heap of bubbles (aged lace lies flat in its
+""" + FOAM_MEMORY_DRAW + """// Storm look 1: fresh foam stands a centimetre or two proud of the water, a heap of bubbles (aged lace lies flat in its
 // films), so the light catches it: a height from the drawn foam, its freshness (FoamTone) and its marbling, its slope
 // from the screen derivatives solved for the surface through the pixel's footprint (fdx, fdy: the 2x2 inverse), faded
 // with the pattern and capped at a slope of 0.4. The foam and the water share one normal (single layer water). Taken here,
@@ -4674,6 +5547,22 @@ return glow;
 """
 
 
+def foam_memory_inputs(mat, shade, tex):
+    """docs/foam-memory/: the foam memory layer's texture (FoamMemory), its rect and switches (FoamMemoryP) into the shade."""
+    connect(tex("FoamMemory", 3250), "", shade, "FoamMemory")
+    connect(vector(mat, "FoamMemoryRect", (0, 0, 256, 0), -2200, 1500), "RGBA", shade, "FoamMemoryRect")
+    connect(vector(mat, "FoamMemoryP", (1, 1, 0, 0), -2200, 1600), "RGBA", shade, "FoamMemoryP")
+
+
+def bubble_glow(mat, albedo, extinction, shade):
+    """docs/foam-memory/ (O4): the body's albedo, paler and turquoise where the water has just broken (BUBBLE_GLOW_CODE)."""
+    glow = custom(mat, BUBBLE_GLOW_CODE, ["Albedo", "Ext", "Bubble"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 800)
+    connect(albedo, "", glow, "Albedo")
+    connect(extinction, "", glow, "Ext")
+    connect(shade, "Bubble", glow, "Bubble")
+    return glow
+
+
 def build_water_v4():
     """M_WaterV4 (Visual V4, Medium and High): the physics' long waves drawn exactly with Gerstner choppiness, the short
     waves from the FFT of the same spectrum, whitecaps from folding crests, the boats' own waves (iWave), rain rings,
@@ -4717,8 +5606,25 @@ def build_water_v4():
         + ["OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect",
            "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
     hull_clip = [f"HullClip{c}" for c in "ABCDEFGH"]
-    wpo = custom(mat, V4_WPO, common + hull_clip + ["HullClipMap", "HullClipRect", "HullPatch", "PatchCPD"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400,
-                 extra_outputs=[("LongN", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("LongH", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    ship_wake = [f"ShipWake{c}{i}" for i in range(NUM_SHIP_WAKES) for c in "AB"]
+    # docs/ship-wake/ (#907): the ship wakes' code is compiled only into the ShipWakes permutation (MI_WaterV4_Ships, which
+    # AWaterSurface uses where traffic has power vessels). Even skipped by a branch it cost the vertex shader 0.3-0.5 ms on
+    # the lake storm view with no ships (Mac, Dec 5): registers. So two vertex nodes, the static switch picks one.
+    wpo_out = [("LongN", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("LongH", unreal.CustomMaterialOutputType.CMOT_FLOAT1)]
+    wpo_ships = custom(mat, V4_WPO.replace("SHIP_WAKE_TERMS", ship_wake_terms()), common + hull_clip + ["HullClipMap", "HullClipRect", "HullPatch", "PatchCPD"] + ship_wake,
+                       unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -700, extra_outputs=wpo_out)
+    wpo_plain = custom(mat, V4_WPO.replace("SHIP_WAKE_TERMS", ""), common + hull_clip + ["HullClipMap", "HullClipRect", "HullPatch", "PatchCPD"],
+                       unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400, extra_outputs=wpo_out)
+    wpos = (wpo_ships, wpo_plain)
+
+    def ship_switch(pin, y):
+        sw = node(mat, unreal.MaterialExpressionStaticSwitchParameter, -500, y, parameter_name="ShipWakes", default_value=False)
+        connect(wpo_ships, pin, sw, "True")
+        connect(wpo_plain, pin, sw, "False")
+        return sw
+    wpo = ship_switch("", -500)
+    wpo_long_n = ship_switch("LongN", -950)
+    wpo_long_h = ship_switch("LongH", -850)
     # The player's boat (AWaterSurface::UpdateHullClip): A origin (m) and on, B/C/D her x/y/z axes in the world. The
     # rest is the main hull's shape for the V7 clip (-SailingClassicHullClip): B/C/D.w sheer z, sheer rise, sheer rise
     # from x; E bow x, stern x, widest x, half beam; F aft length, transom beam loss, centre y, bilge power; G waterline
@@ -4728,21 +5634,30 @@ def build_water_v4():
     hull_nodes = {n: vector(mat, n, v, -1800, 3000 + 100 * i) for i, (n, v) in enumerate(zip(hull_clip, defaults))}
     # docs/gpu-water/ part 3 (hull flow): the dense water patch at the hull (AWaterSurface::UpdateHullPatch: corner x, y, side
     # m, w 1 when shown), and each primitive's custom data 0 (a ring's spacing, -1 the patch): the rings drop under it.
-    connect(vector(mat, "HullPatch", (0, 0, 0, 0), -2000, 4200), "RGBA", wpo, "HullPatch")
-    connect(node(mat, unreal.MaterialExpressionCustomPrimitiveData, -2000, 4300, data_index=0), "", wpo, "PatchCPD")
+    patch = vector(mat, "HullPatch", (0, 0, 0, 0), -2000, 4200)
+    patch_cpd = node(mat, unreal.MaterialExpressionCustomPrimitiveData, -2000, 4300, data_index=0)
+    for c in wpos:
+        connect(patch, "RGBA", c, "HullPatch")
+        connect(patch_cpd, "", c, "PatchCPD")
     for n, v in hull_nodes.items():
-        connect(v, "RGBA", wpo, n)
+        for c in wpos:
+            connect(v, "RGBA", c, n)
+    # docs/ship-wake/: up to four passing vessels' wakes (AWaterSurface::UpdateShipWakes): A her position now (map m) and
+    # heading (cos, sin), B her speed (m/s), length (m), amplitude (m; 0 = none).
+    for i, n in enumerate(ship_wake):
+        connect(vector(mat, n, (0, 0, 1, 0), -2200, 3000 + 100 * i), "RGBA", wpo_ships, n)
     # FHullClipMap (RGBA: bottom z, sheer z, side margin, end margin, in the boat frame) and its corner x, y and size.
     hull_map = tex("HullClipMap", 3900)
     hull_rect = vector(mat, "HullClipRect", (0, 0, 1, 1), -1800, 4000)
-    connect(hull_map, "", wpo, "HullClipMap")
-    connect(hull_rect, "RGBA", wpo, "HullClipRect")
+    for c in wpos:
+        connect(hull_map, "", c, "HullClipMap")
+        connect(hull_rect, "RGBA", c, "HullClipRect")
     # docs/spray/: her velocity over the ground (m/s, map frame) and speed, w = 1 when set.
     hull_v = vector(mat, "HullClipV", (0, 0, 0, 0), -1800, 4100)
     interp = node(mat, unreal.MaterialExpressionVertexInterpolator, -400, -900)
-    connect(wpo, "LongN", interp, "")
+    connect(wpo_long_n, "", interp, "")
     interp_h = node(mat, unreal.MaterialExpressionVertexInterpolator, -400, -800)
-    connect(wpo, "LongH", interp_h, "")
+    connect(wpo_long_h, "", interp_h, "")
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     gust_tex = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1800, 700, parameter_name="GustMap", texture=white)
     gust_rect = vector(mat, "GustRect", (0, 0, 3200, 1), -1800, 800)
@@ -4754,16 +5669,29 @@ def build_water_v4():
     rain = scalar(mat, "Rain", 0.0, -1800, 1000)
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
     shade_common = ["P", "Cam", "T", "Fade", "OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect", "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "DetailE", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
-    shade = custom(mat, V4_SHADE.replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
+    def shade_node(block, y):
+        return custom(mat, V4_SHADE.replace("FAR_WAKE_BLOCK", block).replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
                    .replace("STORM_FOAM_HOLES", os.environ.get("STORM_FOAM_HOLES", "0.3")).replace("STORM_FOAM_BUMP", os.environ.get("STORM_FOAM_BUMP", "1.0"))
                    .replace("STORM_CAP_VARY", os.environ.get("STORM_CAP_VARY", "0.8")).replace("STORM_CAP_RAG", os.environ.get("STORM_CAP_RAG", "0.06"))
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
-                   .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "FoamThreshold",
-                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps"],
-                   unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, 400,
-                   extra_outputs=[("Foam", F1), ("Rough", F1), ("Dark", F1), ("Spec", F1), ("OceanShare", F1), ("FoamTone", F1), ("BodyT", F1),
-                                  ("WakeBubble", F1)])
+                   .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "RainHits", "RainHitsP", "FoamThreshold",
+                                                  "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect", "TouchRings", "TouchP",
+                                                  "FoamMemory", "FoamMemoryRect", "FoamMemoryP"],
+                   unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, y,
+                   extra_outputs=[(o, F1) for o in SHADE_EXTRA])
+    # docs/far-wake/: the lanes' pixel code only in the FarWake permutation (High and Ultra; WATER_V4_VARIANTS), so the
+    # Medium water and -SailingNoFarWake don't carry it. Two shading nodes, a static switch per output.
+    SHADE_EXTRA = ("Foam", "Rough", "Dark", "Spec", "OceanShare", "FoamTone", "BodyT", "Bubble", "WakeBubble")
+    shade_far = shade_node(far_wake_block(), 400)
+    shade_plain = shade_node("float laneSlick = 0.0, laneWhite = 0.0;", 1000)
+    shade = (shade_far, shade_plain)   # connect() feeds every input to both
+    shade_out = {}
+    for k, pin in enumerate(("",) + SHADE_EXTRA):
+        sw = node(mat, unreal.MaterialExpressionStaticSwitchParameter, -450, 400 + 60 * k, parameter_name="FarWake", default_value=False)
+        connect(shade_far, pin, sw, "True")
+        connect(shade_plain, pin, sw, "False")
+        shade_out[pin] = sw
     for n in ("HullClipA", "HullClipB", "HullClipC", "HullClipD"):
         connect(hull_nodes[n], "RGBA", shade, n)
     connect(hull_map, "", shade, "HullClipMap")
@@ -4783,23 +5711,30 @@ def build_water_v4():
     # docs/far-grain/: x 1 = the far caps' fixes (0: -SailingClassicFarCaps), y the sea's peak wavelength (m), z its group
     # speed (m/s), w the caps' size against 20 kn on the lake (AWaterSurface::FarCapsParams).
     connect(vector(mat, "FarCaps", (1, 30, 3.4, 1), -2200, 1150), "RGBA", shade, "FarCaps")
+    # docs/far-wake/: the lanes' map (FFarWakeMap, point sampled, wrapping) and its centre x, y, size (m), w 1 = on
+    # (AWaterSurface::UpdateFarWake; 0 on Low and Medium, -SailingNoFarWake, sailing.FarWake 0).
+    connect(tex("FarWakeMap", 4300), "", shade, "FarWakeMap")
+    connect(vector(mat, "FarWakeRect", (0, 0, 4096, 0), -2200, 1250), "RGBA", shade, "FarWakeRect")
     connect(scalar(mat, "FoamLife", 1.0, -2000, 1200), "", shade, "FoamLife")   # docs/storm-look/: 0 = -SailingClassicFoam
     connect(scalar(mat, "DebugFoam", 0.0, -2000, 1100), "", shade, "DebugFoam")
     connect(vector(mat, "StormWater", (0, 0.5, 0, 0), -2000, 1250), "RGBA", shade, "StormWater")   # docs/blow-sea/: (strength, Hs m)
-    for c in (wpo,):
+    # docs/water-touches/: the animals' rings (AWaterSurface::UpdateWaterTouches): the packed table and its corner, z = 1 on.
+    connect(tex("TouchRings", 4100), "", shade, "TouchRings")
+    connect(vector(mat, "TouchP", (0, 0, 0, 0), -2200, 1300), "RGBA", shade, "TouchP")
+    for c in wpos:
         connect(chop, "", c, "Chop")
         for i, w in enumerate(waves[:NUM_LONG]):
             connect(w, "RGBA", c, f"W{i}")
         for i, a in enumerate(amps[:NUM_LONG // 4]):
             connect(a, "RGBA", c, f"A{i}")
-    for c in (wpo, shade):
+    for c in wpos + shade:
         connect(pos, "", c, "P")
         connect(cam, "", c, "Cam")
         connect(time, "", c, "T")
         connect(fade, "", c, "Fade")
     connect(interp, "", shade, "LongN")
     connect(interp_h, "", shade, "LongH")
-    for c in (wpo, shade):
+    for c in wpos + shade:
         for n in ("OceanA", "OceanB", "OceanMask", "DetailA", "WakeGrid", "ShoreMap", "DetailD", "WakeGridPrev"):
             connect(tx[n], "", c, n)
         connect(wake_rect_prev, "RGBA", c, "WakeGridRectPrev")
@@ -4820,6 +5755,7 @@ def build_water_v4():
     connect(node(mat, unreal.MaterialExpressionTextureObjectParameter, -2000, 1600, parameter_name="FoamTex", texture=foam_texture(),
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR), "", shade, "FoamTex")
     connect(vector(mat, "FoamGridRect", (0, 0, 64, 0), -2000, 1500), "RGBA", shade, "FoamGridRect")
+    foam_memory_inputs(mat, shade, tex)   # docs/foam-memory/
     connect(vector(mat, "CapTable", (0.5, 0.05, 0, 0), -2000, 1200), "RGBA", shade, "CapT")
     connect(vector(mat, "CapCalib", (0, 0, 0, 0), -2000, 1300), "RGBA", shade, "CapCal")
     connect(vector(mat, "CapCalibFar", (0, 0, 0, 0), -2000, 1400), "RGBA", shade, "CapCalFar")
@@ -4830,6 +5766,9 @@ def build_water_v4():
     connect(gust_rect, "RGBA", shade, "GustRect")
     connect(wind, "RGBA", shade, "WindP")
     connect(rain, "", shade, "Rain")
+    # docs/rain-hits/: the hits' counts and the tier's plan (AWaterSurface, SailingRainHits). The defaults are the old rings.
+    connect(vector(mat, "RainHits", (0, 0, 0, 0), -1800, 1050), "RGBA", shade, "RainHits")
+    connect(vector(mat, "RainHitsP", (2, 12, 1, 30), -1800, 1100), "RGBA", shade, "RainHitsP")
     connect(thr, "", shade, "FoamThreshold")
 
     # Surface: foam on top (opaque, white, rough); the water body itself is light the water absorbs and scatters.
@@ -4842,11 +5781,11 @@ def build_water_v4():
     albedo = node(mat, unreal.MaterialExpressionLinearInterpolate, -400, 900)
     connect(body_albedo, "", albedo, "A")
     connect(sea_albedo, "", albedo, "B")
-    connect(shade, "OceanShare", albedo, "Alpha")
+    connect(shade_out, "OceanShare", albedo, "Alpha")
     extinction = node(mat, unreal.MaterialExpressionLinearInterpolate, -400, 1000)
     connect(body_ext, "", extinction, "A")
     connect(sea_ext, "", extinction, "B")
-    connect(shade, "OceanShare", extinction, "Alpha")
+    connect(shade_out, "OceanShare", extinction, "Alpha")
     phase = scalar(mat, "WaterPhaseG", 0.3, -400, 1100)
     # docs/sun-glow/ (GTA 6 water research idea 1): low sun shining through the thin tops of the waves, seen looking toward
     # it. A Henyey-Greenstein forward lobe of the sun's illuminance, coloured by the body's own single scattering and a
@@ -4859,37 +5798,37 @@ def build_water_v4():
     glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT", "Bubble"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
     for name, n in glow_in.items():
         connect(n, "RGBA" if name == "SunGlow" else "", glow, name)
-    connect(shade, "", glow, "N")
-    connect(shade, "Foam", glow, "Foam")
-    connect(shade, "BodyT", glow, "BodyT")
-    connect(shade, "WakeBubble", glow, "Bubble")   # docs/gpu-water/ part 3: the bubbles under her wake
+    connect(shade_out, "", glow, "N")
+    connect(shade_out, "Foam", glow, "Foam")
+    connect(shade_out, "BodyT", glow, "BodyT")
+    connect(shade_out, "WakeBubble", glow, "Bubble")   # docs/gpu-water/ part 3: the bubbles under her wake
     foam_col = node(mat, unreal.MaterialExpressionConstant3Vector, -400, 1200, constant=unreal.LinearColor(0.85, 0.88, 0.9, 1))
     foam_rough = node(mat, unreal.MaterialExpressionConstant, -400, 1300, r=0.7)
     rough_mix = node(mat, unreal.MaterialExpressionLinearInterpolate, -200, 1300)
-    connect(shade, "Rough", rough_mix, "A")
+    connect(shade_out, "Rough", rough_mix, "A")
     connect(foam_rough, "", rough_mix, "B")
-    connect(shade, "Foam", rough_mix, "Alpha")
+    connect(shade_out, "Foam", rough_mix, "Alpha")
     to_tangent = node(mat, unreal.MaterialExpressionTransform, -300, 500)
     to_tangent.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD)
     to_tangent.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_TANGENT)
-    connect(shade, "", to_tangent, "")
+    connect(shade_out, "", to_tangent, "")
     # Ruffled water (a puff, the gust front) reflects less of the sky: scale the scattering a little darker there.
     dark_k = node(mat, unreal.MaterialExpressionMultiply, -200, 950)
     dk = node(mat, unreal.MaterialExpressionConstant, -400, 1450, r=-0.35)
-    connect(shade, "Dark", dark_k, "A")
+    connect(shade_out, "Dark", dark_k, "A")
     connect(dk, "", dark_k, "B")
     dark_scale = node(mat, unreal.MaterialExpressionAdd, -100, 950)
     one = node(mat, unreal.MaterialExpressionConstant, -400, 1500, r=1.0)
     connect(one, "", dark_scale, "A")
     connect(dark_k, "", dark_scale, "B")
     albedo_dark0 = node(mat, unreal.MaterialExpressionMultiply, 0, 900)
-    connect(albedo, "", albedo_dark0, "A")
+    connect(bubble_glow(mat, albedo, extinction, shade_out), "", albedo_dark0, "A")   # docs/foam-memory/ (O4)
     connect(dark_scale, "", albedo_dark0, "B")
     # docs/lake-body/: the body's light leaves through the surface's transmission (BodyT).
     # BodyTransmission 0 (AWaterSurface: -SailingNoBodyTransmission) draws the body as before, for comparing.
     body_t = node(mat, unreal.MaterialExpressionLinearInterpolate, 0, 1000)
     connect(node(mat, unreal.MaterialExpressionConstant, -100, 1000, r=1.0), "", body_t, "A")
-    connect(shade, "BodyT", body_t, "B")
+    connect(shade_out, "BodyT", body_t, "B")
     connect(scalar(mat, "BodyTransmission", 1.0, -100, 1050), "", body_t, "Alpha")
     albedo_dark = node(mat, unreal.MaterialExpressionMultiply, 100, 900)
     connect(albedo_dark0, "", albedo_dark, "A")
@@ -4897,12 +5836,12 @@ def build_water_v4():
     slw = node(mat, unreal.MaterialExpressionSubstrateSingleLayerWaterBSDF, 200, 600)
     foam_tinted = node(mat, unreal.MaterialExpressionMultiply, -100, 1200)  # W4: FoamTone (active crest 1, residue 0.5)
     connect(foam_col, "", foam_tinted, "A")
-    connect(shade, "FoamTone", foam_tinted, "B")
+    connect(shade_out, "FoamTone", foam_tinted, "B")
     connect(foam_tinted, "", slw, "BaseColor")
     connect(rough_mix, "", slw, "Roughness")
-    connect(shade, "Spec", slw, "Specular")
+    connect(shade_out, "Spec", slw, "Specular")
     connect(to_tangent, "", slw, "Normal")
-    connect(shade, "Foam", slw, "TopMaterialOpacity")
+    connect(shade_out, "Foam", slw, "TopMaterialOpacity")
     connect(albedo_dark, "", slw, "WaterAlbedo")
     connect(extinction, "", slw, "WaterExtinction")
     connect(phase, "", slw, "WaterPhaseG")
@@ -4915,6 +5854,16 @@ def build_water_v4():
     MEL.connect_material_property(with_curvature(mat, wpo, 200, 1300), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    # The permutations (WATER_V4_VARIANTS): the ship wakes' vertex code, the far wake lanes' pixel code, or both.
+    for name, (ships, far) in WATER_V4_VARIANTS.items():
+        path = f"{FOLDER}/{name}"
+        mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else \
+            ASSETS.create_asset(name, FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, mat)
+        MEL.set_material_instance_static_switch_parameter_value(mi, "ShipWakes", ships)
+        MEL.set_material_instance_static_switch_parameter_value(mi, "FarWake", far)
+        MEL.update_material_instance(mi)
+        unreal.EditorAssetLibrary.save_loaded_asset(mi)
 
 
 # ---------------------------------------------------------------- sky, Visual V5
@@ -5171,6 +6120,7 @@ AO = 1.0;
 
     // W8: all of the storm's own shaping under one branch (fair-weather samples skip it: Mac gate, helm-eye High).
     float nearBase = 0.0, lip = 0.0, faceS = 0.0, dSm = 0.0, nS = 0.5;
+    float chW = 0.0, underTone = 1.0;   // docs/sky-churn/
     [branch] if (storm > 0.0)
     {
         // The storm's base is turbulent: lumpy, sagging, torn (strong small-scale erosion in its lowest few hundred metres).
@@ -5178,6 +6128,7 @@ AO = 1.0;
         // Storm cloud uses the coarser shape octaves (a big dense mass at 100-200 m steps speckled with the fine ones); the
         // shelf's face is smooth, its base and the core's ragged.
         nS = saturate(lerp(sh.g * 1.25 - 0.1, base, 0.5));   // the billows too: a tower's cauliflower sides
+        //@STORM_CHURN@
         // The lip (the shelf's first few hundred metres) keeps a clean edge.
         lip = shelf * (1.0 - smoothstep(0.0, 500.0, SHELF_LEAD - D));
         // W5a: the storm's interior is smooth: the billow erosion bites only near its outline (where the built density ramps
@@ -5195,6 +6146,7 @@ AO = 1.0;
         float footRamp = max(30.0, 1.5 * stepM * abs(vd.z));
         [branch] if (shelf > 0.0) faceS = smoothstep(SHELF_FOOT, SHELF_FOOT + footRamp, shelfB) * smoothstep(0.03, 0.10, shelfH) * lerp(0.6, 1.0, 1.0 - smoothstep(0.33 * SHELF_FACE, SHELF_FACE, shelfX));
         dSm = saturate((storm - (1.0 - nS) * lerp(0.2, 0.35, saturate(alt / 6000.0)) * (1.0 - 0.7 * max(lip, 0.85 * shelf * (1.0 - nearBase))) * lerp(0.25, 1.0, edgeS) * (1.0 - 0.85 * faceS * shelf) - torn * 0.35 * nearBase * (1.0 - lip)) * 1.6);
+        //@STORM_UNDERSIDE@
     }
     // Graphics G6: each layer's extinction relative to the full CloudDensity (Ext: cumulus, stratus, storm; w, the rains, unused since W5a). The grain
     // in the storm skies was optical depth per march step: at 0.1 /m over a 190 m step every ray went opaque inside one
@@ -5260,6 +6212,7 @@ AO = 1.0;
     // W8: the rolled front face (SHELF_FACE deep, above the base) is pale and lit, the underside behind it dark slate
     // (FStormShape::ShelfShade, SailingSim.Visual.ShelfCloud).
     AO *= lerp(1.0, lerp(0.25, 0.8, shelfH), shelf);
+    AO = saturate(AO * underTone);   // docs/sky-churn/: the underside's mottling (1 without it; the pale gaps never past 1)
     // Its sunlit face glows by emission, not by the march's scattering: the scattered light jumps between the lit skin
     // and the dark interior from one jittered sample to the next (the grain), while light emitted in proportion to the
     // extinction (here d * Density, per metre) integrates to the same radiance wherever the ray closes. SunLum: the sun's
@@ -5327,9 +6280,74 @@ return d * Density;
 """
 
 
-def cloud_code():
+# docs/sky-churn/ (storm plan rank 2): the storm cloud churns. Its own blocks, injected into CLOUD_CODE at the markers by
+# churn_code(), so the rest of the cloud shader is unchanged. Churn (M_CloudLayers' vector, ASailingEnvironment::UpdateStormSky,
+# StormSky.h): x the rise (m), y the amount (0: off, the blocks are skipped), zw the underside's drift (m, map frame). Both
+# are rigid shifts of the noise (never a warp: nothing stretches however long it runs), capped in C++ (8 and 12 m/s), and
+# the rise fades out from CHURN NearM to FarM from the camera, before the sky cache's panorama (no time term there: its
+# strips are marched over four seconds). The underside's lumps are on everywhere, the cache too (they don't move there).
+# Keep NearM and FarM in step with kChurnNearM and kChurnFarM (StormSky.h).
+CHURN = dict(NearM=2500.0, FarM=4500.0,
+             # The underside: how much of the storm's density the gaps between its lumps lose near the base, and how far
+             # its tone swings (AO) between the lumps' dark crowns and the paler gaps.
+             UnderEat=0.45, UnderTone=0.8, UnderDark=0.7, UnderLight=1.2)
+
+STORM_CHURN_CODE = """
+        // docs/sky-churn/: the storm's texture rises up the shelf's face and back over it (the roll), one more shape sample,
+        // filtered like the rest (shapeMip): a rigid shift, never finer than the march. chW: the churn here (fades by distance).
+        [branch] if (Churn.y > 0.0)
+        {
+            chW = Churn.y * (1.0 - smoothstep(CHURN_NEAR, CHURN_FAR, distance(p, Cam * 0.01)));
+            [branch] if (chW > 0.0)
+            {
+                float3 rise = normalize(float3(-FrontA.zw * 0.35, 1.0));
+                float4 shc = Shape.SampleLevel(ShapeSampler, (qwS - rise * (Churn.x * 0.001)) * float3(0.25, 0.25, 0.5), shapeMip);
+                float lowc = shc.g * 0.5 + shc.b * 0.3 + shc.a * 0.2;
+                float basec = saturate((shc.r - (lowc - 1.0)) / (2.0 - lowc) * 1.75 - 0.62);
+                nS = lerp(nS, saturate(lerp(shc.g * 1.25 - 0.1, basec, 0.5)), chW);
+            }
+        }
+"""
+
+STORM_UNDERSIDE_CODE = """
+        // docs/sky-churn/: the textured underside. Under the shelf and the core (not the lip's clean edge), the base hangs in
+        // lumps 200-500 m across (the billow field at a 2 km tile, filtered at the footprint): thinner between them, darker on
+        // their crowns, paler in the gaps. Near the camera the lumps drift with the outflow (Churn.zw), cross-faded by value
+        // (never by position) into the still ones the far sky and the cache draw.
+        // UnderOn (CloudUnderside, copied to the cache): 0 drops it on a tier that can't afford it (docs/storm-budget/).
+        [branch] if (UnderOn > 0.0 && nearBase > 0.0 && lip < 0.99)
+        {
+            float uW = nearBase * (1.0 - lip);
+            float uMip = clamp(log2(foot / 15.6), 0.0, 6.0);   // billow texel here: 2 km / 128
+            float3 uq = qw * float3(0.5, 0.5, 1.0) + 0.61;
+            float ub = 0.79;
+            [branch] if (chW < 1.0) ub = Billow.SampleLevel(BillowSampler, uq, uMip).r;
+            [branch] if (chW > 0.0) ub = lerp(ub, Billow.SampleLevel(BillowSampler, uq - float3(Churn.zw * 0.0005, 0.0), uMip).r, chW);
+            float gap = saturate((0.79 - ub) * 3.0);
+            dSm = saturate(dSm * (1.0 - UNDER_EAT * uW * gap));
+            underTone = lerp(1.0, lerp(UNDER_DARK, UNDER_LIGHT, gap), uW * UNDER_TONE);
+        }
+"""
+
+
+def churn_code(code, churn=True, under=True):
+    """CLOUD_CODE with the churn and underside blocks in (docs/sky-churn/), each only if asked: a block left in but switched
+    off at run time still cost the march about 0.3 ms on the Mac's High (its registers), so the variants that don't use a
+    block are built without it (CLOUD_VARIANTS). SAILING_CLASSIC_SKY_CHURN=1 builds every variant without them."""
     import os
-    c = CLOUD_CODE.replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("DEBUGSTORM", "float3(dSm * 50.0, 0.0, 0.0)" if os.environ.get("SAILING_DEBUG_STORM") else "0.0")
+    if os.environ.get("SAILING_CLASSIC_SKY_CHURN"):
+        churn = under = False
+    c = code.replace("//@STORM_CHURN@", STORM_CHURN_CODE.strip("\n") if churn else "")
+    c = c.replace("//@STORM_UNDERSIDE@", STORM_UNDERSIDE_CODE.strip("\n") if under else "")
+    for k, v in (("CHURN_NEAR", CHURN["NearM"]), ("CHURN_FAR", CHURN["FarM"]), ("UNDER_EAT", CHURN["UnderEat"]), ("UNDER_TONE", CHURN["UnderTone"]),
+                 ("UNDER_DARK", CHURN["UnderDark"]), ("UNDER_LIGHT", CHURN["UnderLight"])):
+        c = c.replace(k, repr(float(v)))
+    return c
+
+
+def cloud_code(churn=True, under=True):
+    import os
+    c = churn_code(CLOUD_CODE, churn, under).replace("//@GLOW_TOWARD@", GLOW_TOWARD).replace("DEBUGSTORM", "float3(dSm * 50.0, 0.0, 0.0)" if os.environ.get("SAILING_DEBUG_STORM") else "0.0")
     if os.environ.get("SAILING_DEBUG_LAYERS"):
         # Which layer is which: cumulus red, stratus green, storm blue (albedo, so exposure is untouched).
         c = c.replace("    // Lightning inside the cloud", "    Albedo = normalize(float3(dCu, dSt, dSm) + 1e-4) * 0.9;\n    // Lightning inside the cloud")
@@ -5354,11 +6372,25 @@ def cloud_tops(mat, c, y):
     connect(scalar(mat, "CloudEdgeTop", 4.0, -1600, y + 100), "", c, "EdgeTop")
     connect(scalar(mat, "CloudBillow2", 0.0, -1600, y + 200), "", c, "Billow2")
     connect(scalar(mat, "CloudCapStepFloor", 0.0, -1600, y + 300), "", c, "CapFloor")   # pc/near-cloud-grain: Ultra's near-step cap floor (m)
+    connect(scalar(mat, "CloudUnderside", 1.0, -1600, y + 400), "", c, "UnderOn")   # docs/sky-churn/: the storm's textured underside (0 off)
+
+
+# docs/sky-churn/: the cloud materials per variant (name, churn block, underside block). ASailingEnvironment picks one at
+# BeginPlay (Ultra the full one, Medium and High the churn one; -SailingSkyVariant=full|churn|plain for measuring); plain
+# is the shader as it was before the storm sky. The sky cache never churns, so it has only two.
+CLOUD_VARIANTS = (("M_CloudLayers", True, True), ("M_CloudLayers_Churn", True, False), ("M_CloudLayers_Plain", False, False))
+CACHE_VARIANTS = (("M_CloudCache", True), ("M_CloudCache_Plain", False))
 
 
 def build_cloud_layers():
+    """M_CloudLayers and its variants (CLOUD_VARIANTS)."""
+    for name, churn, under in CLOUD_VARIANTS:
+        build_cloud_layers_variant(name, churn, under)
+
+
+def build_cloud_layers_variant(name, churn, under):
     """M_CloudLayers (Visual V5, Medium and High): the volumetric clouds from the weather map and the storm's structure."""
-    mat = new_material("M_CloudLayers")
+    mat = new_material(name)
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_VOLUME)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     mat.set_editor_property("used_with_volumetric_cloud", True)
@@ -5376,12 +6408,13 @@ def build_cloud_layers():
         ("LayerCirrus", (0, 8.5, 10, 0.25)), ("FrontA", (0, 0, 1, 0)), ("FrontB", (0, 0, 0, 0)), ("Flash", (0, 0, 0, 0)),
         ("Drift", (0, 0, 0, 0)), ("LayerExtinction", CLOUD_EXT), ("Tracer", (0, 80, 15, 50)), ("TracerShadow", (4, 10, 0, 0)),
         ("SunLum", (0, 0, 0, 0)), ("SunDir", (0, 0, 1, 0)), ("CacheSplit", (4500, 5000, 0, 0)),
-        ("GlowLum", (0, 0, 0, 0)), ("GlowDomesA", (0, 0, 0, 0)), ("GlowDomesB", (0, 0, 0, 0)), ("DeckGlow", (0, 0, 0, 0))))}
+        ("GlowLum", (0, 0, 0, 0)), ("GlowDomesA", (0, 0, 0, 0)), ("GlowDomesB", (0, 0, 0, 0)), ("DeckGlow", (0, 0, 0, 0)),
+        ("Churn", (0, 0, 0, 0))))}   # docs/sky-churn/
     dens = scalar(mat, "CloudDensity", 0.02, -1600, 1300)
     F1, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
     wxtop = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 260, parameter_name="CumulusTop", texture=linear,
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    c = custom(mat, cloud_code(), ["P", "Cam", "Alt", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift", "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "GlowLum", "GlowA", "GlowB", "DeckGlow", "FootFloor", "EdgeTop", "Billow2", "CapFloor"], F1,
+    c = custom(mat, cloud_code(churn, under), ["P", "Cam", "Alt", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift", "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "GlowLum", "GlowA", "GlowB", "DeckGlow", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "Churn", "UnderOn"], F1,
                -900, 300, extra_outputs=[("Albedo", F3), ("Emit", F3), ("Cons", F1), ("AO", F1)])
     connect(pos, "", c, "P")
     connect(node(mat, unreal.MaterialExpressionCameraPositionWS, -1600, -100), "", c, "Cam")
@@ -5393,7 +6426,7 @@ def build_cloud_layers():
     for n, pin in (("WeatherRect", "WRect"), ("LayerCumulus", "Cu"), ("LayerStratus", "St"), ("LayerCirrus", "Ci"), ("FrontA", "FrontA"),
                    ("FrontB", "FrontB"), ("Flash", "Flash"), ("Drift", "Drift"), ("LayerExtinction", "Ext"), ("Tracer", "Tracer"), ("TracerShadow", "Shadow"),
                    ("SunLum", "SunLum"), ("SunDir", "SunDir"), ("CacheSplit", "CacheSplit"), ("GlowLum", "GlowLum"),
-                   ("GlowDomesA", "GlowA"), ("GlowDomesB", "GlowB"), ("DeckGlow", "DeckGlow")):
+                   ("GlowDomesA", "GlowA"), ("GlowDomesB", "GlowB"), ("DeckGlow", "DeckGlow"), ("Churn", "Churn")):
         connect(vecs[n], "RGBA", c, pin)
     connect(dens, "", c, "Density")
     connect(scalar(mat, "MaxStepDepth", MAX_STEP_DEPTH, -1600, 1400), "", c, "MaxStepDepth")
@@ -5573,11 +6606,12 @@ return lerp(prev, float3(S, Amb, Tr), CacheShadow.z);
 """
 
 
-def cache_code():
+def cache_code(under=True):
     """CACHE_HEAD, CLOUD_CODE as the step's density, CACHE_SHADOW, CLOUD_CODE again as the shadow ray's, CACHE_TAIL."""
     # (The cache keeps no emission: the far clouds' city glow is added where M_SkyDome composites them.)
     # (Nor a deck's glow: under a closed deck the cache steps aside, bClosedDeck.)
-    body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0;\n" + cloud_code()
+    # (Nor the churn's motion, docs/sky-churn/: the panorama has no time term; its underside lumps are the still ones.)
+    body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0; float4 Churn = 0.0;\n" + cloud_code(False, under)
     view = body.replace("return d * Density;", "dens = d * Density; ao = AO; alb = dot(Albedo, float3(0.3, 0.59, 0.11));")
     shadow = body.replace("return d * Density;", "sd = d * Density;")
     return HASH12_HLSL + CACHE_HEAD + view + CACHE_SHADOW + shadow + CACHE_TAIL
@@ -5608,8 +6642,14 @@ def build_sky_env_probe():
 
 
 def build_cloud_cache():
+    """M_CloudCache and its variant without the underside (CACHE_VARIANTS)."""
+    for name, under in CACHE_VARIANTS:
+        build_cloud_cache_variant(name, under)
+
+
+def build_cloud_cache_variant(name, under):
     """M_CloudCache (C2): the far clouds' panorama, drawn to a render target a strip at a time (see CACHE_HEAD)."""
-    mat = new_material("M_CloudCache")
+    mat = new_material(name)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -1600, -200)
     linear = linear_default()
@@ -5627,8 +6667,8 @@ def build_cloud_cache():
     dens = scalar(mat, "CloudDensity", 0.02, -1600, 2400)
     wxtop = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1600, 260, parameter_name="CumulusTop", texture=linear,
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    c = custom(mat, cache_code(), ["UV", "Cam", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift",
-                                   "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "CacheEl", "CacheMax", "CacheShadow", "CachePrev", "FootFloor", "EdgeTop", "Billow2", "CapFloor"],
+    c = custom(mat, cache_code(under), ["UV", "Cam", "Wx", "WxTop", "Shape", "Detail", "Curl", "Billow", "WRect", "Cu", "St", "Ci", "FrontA", "FrontB", "Flash", "Drift",
+                                   "Density", "Ext", "Tracer", "Shadow", "MaxStepDepth", "SunLum", "SunDir", "CacheSplit", "CacheEl", "CacheMax", "CacheShadow", "CachePrev", "FootFloor", "EdgeTop", "Billow2", "CapFloor", "UnderOn"],
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, 300)
     connect(uv, "", c, "UV")
     connect(vecs["CacheCam"], "RGBA", c, "Cam")
@@ -5647,6 +6687,85 @@ def build_cloud_cache():
     connect(scalar(mat, "MaxStepDepth", MAX_STEP_DEPTH, -1600, 2500), "", c, "MaxStepDepth")
     cloud_tops(mat, c, 2600)
     MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+# docs/sky-churn/ (storm plan rank 2): scud, the ragged low cloud racing under a storm's deck or in a gale. One camera-facing
+# card each (ASailingEnvironment::UpdateStormSky places them from StormSky.h: Medium 8, High 24, Ultra 40), lit like the
+# rain curtains (the sun through the deck per card, the sky light, the lightning). Cards have no march, so no grain rule
+# binds them; the noise is still filtered by the pixel's footprint (SampleLevel by distance: a card turns every frame).
+SCUD_CODE = """
+float2 c = UV * 2.0 - 1.0;
+float2 m = float2(UV.x * SizeX, UV.y * SizeY);      // m across and down the card
+float dist = max(distance(WP, Cam) * 0.01, 1.0);    // m
+float pix = dist * 0.0011;                          // m a pixel covers there (1080 rows over about 70 deg)
+// Torn low cloud streaming with the wind (Mac stills Dec 5: cut 1 faint smudges, cut 2 smooth ovals, cut 3 round lobed
+// "leopard spots"). The billows are stretched about seven to one along the card (its x is level, across the wind's way
+// past the camera: the streaks lie along it), one octave at 2.3x adds the ragged variation, one detail layer frays the
+// edges into fibres; the edge is cut gently (SCUD_EDGE) so the shreds thin into the deck behind. Each layer boils slowly
+// through its third axis (Phase, s: 4 and 9 whole tiles every 1000 s, where the C++ wraps it) from the card's own seed.
+// Mips follow the pixel's footprint against each texture's finer axis (no shimmer across the streaks).
+// Cut 4 read as scud but a little combed up close (Mac, Dec 5: strands parallel and alike in length), so each band of
+// the card gets its own slant (up to about 3 deg, shearing about the card's middle) and its own stretch (0.6x to 1.4x the
+// streak length), from sines of the height 120 and 170 m long (a card is 120-300 m tall: two or three bands). The slant's
+// change with height stays under 1 across a 900 m card (450 x 0.035 x 0.052 = 0.82), so the shear never folds the noise.
+float tilt = sin(m.y * 0.052 + Seed * 6.28) * 0.035 + (Seed - 0.5) * 0.03;
+float stretch = 1.0 + 0.4 * sin(m.y * 0.037 + Seed * 9.1);
+m = float2((m.x - SizeX * 0.5) * stretch, m.y + (m.x - SizeX * 0.5) * tilt);
+float3 q = float3(m.x * 0.0005, m.y * 0.0035, Seed * 5.17 + Phase * 0.004);
+float bm = clamp(log2(pix / 2.2), 0.0, 6.0);
+float b = Billow.SampleLevel(BillowSampler, q, bm).r;
+float b2 = Billow.SampleLevel(BillowSampler, q * float3(2.3, 2.3, 1.0) + float3(0.37, 0.61, 0.0), min(bm + 1.2, 6.0)).r;
+float3 dq = float3(m.x * 0.0015, m.y * 0.012, Seed * 3.31 + Phase * 0.009);
+float h = Detail.SampleLevel(DetailSampler, dq, clamp(log2(pix / 1.3), 0.0, 5.0)).r;
+float oval = 1.0 - smoothstep(0.15, 1.0, length(c * float2(1.0, 1.6)));
+float shape = (b - 0.72) * 3.0 + (b2 - 0.75) * 1.2 + oval * 1.0 - 0.45;
+float dens = saturate((shape - (1.0 - h) * 0.8 * (1.0 - 0.3 * oval)) * SCUD_EDGE);
+dens *= lerp(0.5, 1.0, b2);
+// Not on top of the camera (a card that size seen from under 150 m is a grey wall), and soft at the card's own edge.
+float nearF = smoothstep(150.0, 400.0, dist);
+float edge = smoothstep(1.0, 0.85, max(abs(c.x), abs(c.y)));
+return saturate(Amount * dens * nearF * edge * SCUD_OPACITY);
+"""
+# The densest a card gets (its core) and its colour: storm scud is darker than the deck above it (wet, in the deck's shade).
+SCUD = dict(Opacity=0.85, Edge=1.3, Color=(0.26, 0.26, 0.26, 1))   # the shelf's grey, not bluer (pasted-on look)
+
+
+def build_scud():
+    """M_Scud (docs/sky-churn/): the scud cards, lit translucent, instanced (per instance: amount, seed, width and height in
+    metres, the sun through the deck)."""
+    mat = new_material("M_Scud")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    inputs = {"UV": node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0),
+              "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100),
+              "Cam": node(mat, unreal.MaterialExpressionCameraPositionWS, -900, 200),
+              "Phase": scalar(mat, "ScudPhase", 0.0, -900, 300)}
+    for k, name in enumerate(("Amount", "Seed", "SizeX", "SizeY")):
+        inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, 400 + 100 * k, data_index=k,
+                            const_default_value=(500.0 if k >= 2 else 0.0))
+    for k, n in enumerate(("Billow", "Detail")):
+        inputs[n] = node(mat, unreal.MaterialExpressionTextureObjectParameter, -900, 800 + 60 * k, parameter_name=n,
+                         texture=unreal.load_asset(f"/Game/Materials/Clouds/T_Cloud{n}"))
+    c = custom(mat, SCUD_CODE.replace("SCUD_OPACITY", repr(float(SCUD["Opacity"]))).replace("SCUD_EDGE", repr(float(SCUD["Edge"]))), list(inputs.keys()),
+               unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    for name, n in inputs.items():
+        connect(n, "", c, name)
+    color = vector(mat, "ScudColor", SCUD["Color"], -700, 0)
+    # As the rain curtains: lit by its share of the sun through the deck (the 5th float), a fifth of it in full shade.
+    shade = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, 1000, data_index=4, const_default_value=1.0)
+    lit = node(mat, unreal.MaterialExpressionLinearInterpolate, -500, 0, const_a=0.2, const_b=1.0)
+    connect(shade, "", lit, "Alpha")
+    tinted = node(mat, unreal.MaterialExpressionMultiply, -350, 0)
+    connect(color, "", tinted, "A")
+    connect(lit, "", tinted, "B")
+    rough = node(mat, unreal.MaterialExpressionConstant, -500, 450, r=1.0)
+    MEL.connect_material_property(tinted, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_OPACITY)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
@@ -6120,6 +7239,7 @@ TREE_WIND_CODE = """
 float3 inst = ObjPos * 0.01;
 float phase = dot(inst.xy, float2(0.0131, 0.0173));
 float speed = Wind.z * (1.0 + 0.5 * Wind.w);
+float openSpeed = speed;   // wet world: the leaf flip's floor (W.TREE_FLIP)
 float2 wdir = Wind.xy;
 // W2: each tree reads the wind where it stands, from the water's far wind map (AWaterSurface binds it when the trees are
 // in the world: WindFarRect.w = 1): the puffs crossing the shore, the lee, the shifts; the camera's wind beyond the map.
@@ -6131,14 +7251,17 @@ float2 wdir = Wind.xy;
     wdir = normalize(lerp(Wind.xy, w.gb * 2.0 - 1.0, a) + float2(1e-4, 0.0));
     speed = lerp(speed, w.r * 20.0, a);
 }
+// Wet world (docs/wet-world/, Tools/envloop/wet-world/wet_world.py): the gust waves running across the shore rock each tree
+// as they pass, and from about 21 kn the crowns thrash. Below a fresh breeze this is V6's sway unchanged.
 float s = VC.r;
-float lean = speed * speed * 0.0022;
-float osc = 0.6 * sin(T * (0.9 + 0.25 * sin(phase)) + phase) + 0.3 * sin(T * 2.3 + phase * 1.7);
-float sway = lean * (0.75 + 0.35 * osc) * s;
-float3 off = float3(wdir * sway, -0.25 * sway * s);
-float flutter = Leaf * saturate(speed * 0.12) * 0.035;
-off += float3(sin(T * 9.0 + VC.g * 40.0), cos(T * 7.3 + VC.g * 31.0), sin(T * 8.1 + VC.g * 17.0)) * flutter;
-return off * 100.0;
+float VCg = VC.g;
+float2 pwXY = inst.xy;
+float2 pwDir = wdir;
+float pwU = speed;
+float pwT = T;
+float pwTravel = Travel;
+""" + W.GUST + W.TREE_SWAY + W.TREE_FLIP + """
+return off * 100.0 * saturate(PlantOn);
 """
 
 
@@ -6173,8 +7296,35 @@ def world_collection():
         o.set_editor_property("default_value", unreal.LinearColor(0, 2, 0, 0))
         vectors.append(o)
         mpc.set_editor_property("vector_parameters", vectors)
+    # Wetness (docs/wet-world/, Sailing::FGroundWetness): x the film of water while it rains, y the ground soaked dark, z the
+    # puddles; set by ASailingEnvironment. Dry by default.
+    if not any(str(x.get_editor_property("parameter_name")) == "Wetness" for x in vectors):
+        o = unreal.CollectionVectorParameter()
+        o.set_editor_property("parameter_name", "Wetness")
+        o.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+        vectors.append(o)
+        mpc.set_editor_property("vector_parameters", vectors)
     # Night (0 day .. 1 full night): lamps, lit windows and vehicle lights (Visual V6), set by ASailingEnvironment.
     scalars = list(mpc.get_editor_property("scalar_parameters"))
+    # PlantWind (docs/wet-world/): scales the shore plants' and trees' motion; 1 by default, 0 with -SailingStillPlants.
+    if not any(str(x.get_editor_property("parameter_name")) == "PlantWind" for x in scalars):
+        n = unreal.CollectionScalarParameter()
+        n.set_editor_property("parameter_name", "PlantWind")
+        n.set_editor_property("default_value", 1.0)
+        scalars.append(n)
+    # GustTravel (docs/wet-world/): the gust waves' run downwind, m, summed by Sailing::FGustTravel and wrapped at
+    # wet_world.GUST_WRAP_M (never speed x time in a shader: a change of wind would jump every plant's phase).
+    if not any(str(x.get_editor_property("parameter_name")) == "GustTravel" for x in scalars):
+        n = unreal.CollectionScalarParameter()
+        n.set_editor_property("parameter_name", "GustTravel")
+        n.set_editor_property("default_value", 0.0)
+        scalars.append(n)
+    # PlantWindRange (docs/wet-world/): how far the shore plants move, m, per tier (SailingPlants::WindRangeM).
+    if not any(str(x.get_editor_property("parameter_name")) == "PlantWindRange" for x in scalars):
+        n = unreal.CollectionScalarParameter()
+        n.set_editor_property("parameter_name", "PlantWindRange")
+        n.set_editor_property("default_value", W.PLANT_RANGE_M["High"])
+        scalars.append(n)
     # WaterZ (Graphics G2): the water surface's world height (cm), for the wet band along every shore.
     # Site (E1): the world's wear site, 0 lake / 1 bay / 2 Gulf (WearSiteFor), for the baked tiles that carry no seed.
     # Autumn, Spring (T1): the season on the trees, from the session's date (ASailingEnvironment).
@@ -6231,6 +7381,11 @@ def scan_texture(name, src, folder, kind, flip_green=False):
     return tex
 
 
+def wetness_param(mat, x, y):
+    """MPC_World.Wetness (docs/wet-world/): x film, y soaked, z puddles (a collection vector: float4 into a Custom node)."""
+    return node(mat, unreal.MaterialExpressionCollectionParameter, x, y, collection=world_collection(), parameter_name="Wetness")
+
+
 def tree_wind(mat, leaf, x=-1200, y=600):
     mpc = world_collection()
     wind = node(mat, unreal.MaterialExpressionCollectionParameter, x, y, collection=mpc, parameter_name="Wind")
@@ -6241,7 +7396,11 @@ def tree_wind(mat, leaf, x=-1200, y=600):
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     far_tex = node(mat, unreal.MaterialExpressionTextureObjectParameter, x, y + 500, parameter_name="WindFar", texture=white)
     far_rect = vector(mat, "WindFarRect", (0, 0, 16000, 0), x, y + 600)
-    c = custom(mat, TREE_WIND_CODE, ["VC", "ObjPos", "Wind", "T", "Leaf", "WindFar", "WindFarRect"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 400, y)
+    on = node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 700, collection=mpc, parameter_name="PlantWind")
+    c = custom(mat, TREE_WIND_CODE, ["VC", "ObjPos", "Wind", "T", "Leaf", "WindFar", "WindFarRect", "PlantOn", "Travel"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, x + 400, y,
+               extra_outputs=[("Flip", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    connect(on, "", c, "PlantOn")
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, x, y + 800, collection=mpc, parameter_name="GustTravel"), "", c, "Travel")
     connect(far_tex, "", c, "WindFar")
     connect(far_rect, "RGBA", c, "WindFarRect")
     connect(vc, "", c, "VC")
@@ -6250,7 +7409,11 @@ def tree_wind(mat, leaf, x=-1200, y=600):
     connect(t, "", c, "T")
     connect(lf, "", c, "Leaf")
     MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
-    mat.set_editor_property("max_world_position_offset_displacement", 120.0)
+    mat.set_editor_property("max_world_position_offset_displacement", W.TREE_MAX_WPO_CM)
+    # Wet world: the gust's leaf flip (W.TREE_FLIP), worked out per vertex and carried to the pixels for W.FLIP_TONE.
+    vi = node(mat, unreal.MaterialExpressionVertexInterpolator, x + 700, y + 300)
+    connect(c, "Flip", vi, "")
+    return vi
 
 
 def world_material(name):
@@ -6309,8 +7472,8 @@ float3 c = Tex.rgb;
 float t = VC.b;
 c *= lerp(float3(0.82, 0.86, 0.78), float3(1.15, 1.1, 0.9), t);
 c = lerp(c, c * float3(1.15, 1.08, 0.85), VC.r * 0.35);
-""" + TREE_LOOK + "return c;\n"
-    tint = custom(leaves, code, ["Tex", "VC", "Tint", "Dec", "Hue", "Autumn", "Spring"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0)
+""" + TREE_LOOK + W.FLIP_TONE + "return c;\n"
+    tint = custom(leaves, code, ["Tex", "VC", "Tint", "Dec", "Hue", "Autumn", "Spring", "Flip", "PlantPx"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0)
     connect(tex, "RGB", tint, "Tex")
     connect(vc, "", tint, "VC")
     tree_look_inputs(leaves, tint, -800, 400)
@@ -6318,7 +7481,9 @@ c = lerp(c, c * float3(1.15, 1.08, 0.85), VC.r * 0.35);
     k = node(leaves, unreal.MaterialExpressionConstant3Vector, -500, 200, constant=unreal.LinearColor(0.55, 0.65, 0.3, 1))
     connect(tint, "", sss, "A")
     connect(k, "", sss, "B")
-    rough = node(leaves, unreal.MaterialExpressionConstant, -300, 300, r=0.62)
+    # Wet world: leaves take a sheen in the rain (MPC_World.Wetness.x).
+    rough = custom(leaves, "return lerp(0.62, %.2f, saturate(Wetness.x));" % W.LEAF_WET_ROUGH, ["Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -300, 300)
+    connect(wetness_param(leaves, -500, 300), "", rough, "Wetness")
     # T1: a crown's inside is in its own shade. The cards' vertex red is how far out they sit (the sunny outside 1); the
     # sky and Lumen's indirect light reach the inside a third as much (direct sun is the shadow maps').
     ao = custom(leaves, "return lerp(0.3, 1.0, saturate(VC.r * 1.4));", ["VC"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -300, 400)
@@ -6332,7 +7497,9 @@ c = lerp(c, c * float3(1.15, 1.08, 0.85), VC.r * 0.35);
         tn = node(leaves, unreal.MaterialExpressionTextureSample, -800, -300, texture=leaf_normals)
         tn.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
         MEL.connect_material_property(tn, "RGB", unreal.MaterialProperty.MP_NORMAL)
-    tree_wind(leaves, True)
+    connect(tree_wind(leaves, True), "", tint, "Flip")
+    # -SailingDebugFlip read in the pixel shader too (W.FLIP_TONE: cyan = the flag arrives, the interpolated value doesn't).
+    connect(node(leaves, unreal.MaterialExpressionCollectionParameter, -800, 700, collection=world_collection(), parameter_name="PlantWind"), "", tint, "PlantPx")
     MEL.recompile_material(leaves)
     unreal.EditorAssetLibrary.save_loaded_asset(leaves)
 
@@ -6356,8 +7523,8 @@ float3 j = sin(p * float3(5.3, 4.7, 6.1) + sin(p.yzx * 3.1) * 1.7) + 0.6 * sin(p
 float hollow = saturate(0.5 + 0.35 * (j.x + j.y + j.z) / 2.4);
 Nrm = normalize(lerp(gn, normalize(j + float3(0.0, 0.0, 0.9)), lerp(0.85, 0.6, VA)));
 c = c * lerp(0.85, 1.15, VC.b) * lerp(0.32, 1.0, VA) * lerp(0.6, 1.1, hollow);
-""" + TREE_LOOK + "return c;\n"
-    cc = custom(crown, code, ["WP", "VC", "VA", "V", "Tint", "Dec", "Hue", "Autumn", "Spring"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -600, 0,
+""" + TREE_LOOK + W.FLIP_TONE + "return c;\n"
+    cc = custom(crown, code, ["WP", "VC", "VA", "V", "Tint", "Dec", "Hue", "Autumn", "Spring", "Flip", "PlantPx"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -600, 0,
                 extra_outputs=[("Nrm", unreal.CustomMaterialOutputType.CMOT_FLOAT3)])
     tree_look_inputs(crown, cc, -900, 500)
     connect(wp, "", cc, "WP")
@@ -6369,7 +7536,8 @@ c = c * lerp(0.85, 1.15, VC.b) * lerp(0.32, 1.0, VA) * lerp(0.6, 1.1, hollow);
     rr = node(crown, unreal.MaterialExpressionConstant, -300, 200, r=0.75)
     MEL.connect_material_property(cc, "", unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(rr, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    tree_wind(crown, False)
+    connect(tree_wind(crown, False), "", cc, "Flip")
+    connect(node(crown, unreal.MaterialExpressionCollectionParameter, -900, 700, collection=world_collection(), parameter_name="PlantWind"), "", cc, "PlantPx")
     MEL.recompile_material(crown)
     unreal.EditorAssetLibrary.save_loaded_asset(crown)
 
@@ -6396,11 +7564,16 @@ c = c * lerp(0.85, 1.15, VC.b) * lerp(0.32, 1.0, VA) * lerp(0.6, 1.1, hollow);
         for t in (tc, tn, tr):
             connect(tiled, "", t, "UVs")
         # A shade darker and greyer than the scan's daylight photo (the old bark's range: 0.16 to 0.30).
-        dim = custom(bark, "return C * float3(0.62, 0.6, 0.58);", ["C"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, -100)
+        # Wet world: bark goes nearly black and a little glossy in the rain (W.BARK).
+        dim = custom(bark, "float3 col = C * float3(0.62, 0.6, 0.58);\nfloat rough = R;\n" + W.BARK + "Rough = rough;\nreturn col;\n",
+                     ["C", "R", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, -100,
+                     extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
         connect(tc, "RGB", dim, "C")
+        connect(tr, "R", dim, "R")
+        connect(wetness_param(bark, -400, 600), "", dim, "Wetness")
         MEL.connect_material_property(dim, "", unreal.MaterialProperty.MP_BASE_COLOR)
         MEL.connect_material_property(tn, "RGB", unreal.MaterialProperty.MP_NORMAL)
-        MEL.connect_material_property(tr, "R", unreal.MaterialProperty.MP_ROUGHNESS)
+        MEL.connect_material_property(dim, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
     else:
         code = """
 // Grey-brown bark with vertical furrows and lichen.
@@ -6408,13 +7581,18 @@ float f = 0.5 + 0.5 * sin(UV.x * 6.2832 * 7.0 + sin(UV.y * 9.0) * 1.5);
 float n = frac(sin(dot(floor(UV * float2(24.0, 6.0)), float2(12.9898, 78.233))) * 43758.5453);
 float3 c = lerp(float3(0.16, 0.13, 0.11), float3(0.30, 0.27, 0.23), f * 0.7 + n * 0.3);
 c = lerp(c, float3(0.35, 0.38, 0.30), step(0.92, n) * 0.6);
-return c;
+float3 col = c;
+float rough = 0.85;
+""" + W.BARK + """
+Rough = rough;
+return col;
 """
-        bc = custom(bark, code, ["UV"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0)
+        bc = custom(bark, code, ["UV", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
+                    extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
         connect(uv, "", bc, "UV")
-        r = node(bark, unreal.MaterialExpressionConstant, -300, 200, r=0.85)
+        connect(wetness_param(bark, -800, 200), "", bc, "Wetness")
         MEL.connect_material_property(bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
-        MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+        MEL.connect_material_property(bc, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
     tree_wind(bark, False)
     MEL.recompile_material(bark)
     unreal.EditorAssetLibrary.save_loaded_asset(bark)
@@ -6912,6 +8090,8 @@ else if (Pattern > 6.5)
     c = lerp(c * float3(0.55, 0.6, 0.45), c, saturate(uv.y / 2.5));
 }
 Out = r;
+// docs/wet-world/: build_world_surface pastes wet_world.py's SURFACE in place of the next line.
+//@WET_SURFACE
 Emit = float3(0, 0, 0);
 if (Pattern > 2.5 && Pattern < 3.5)
 {
@@ -6924,6 +8104,22 @@ if (Pattern > 2.5 && Pattern < 3.5)
 Emit += c * Glow * Night;
 Nrm = normalize(float3(-bump.x, -bump.y, 1.0));
 return c;
+"""
+
+
+# Wet world (docs/wet-world/): the generated world's surfaces in the rain. How much a face looks up comes from position
+# derivatives (VertexNormalWS isn't world space on Nanite instances in a Custom node); either side counts (two-sided parts).
+WET_SURFACE = """// Wet world (docs/wet-world/, wet_world.py SURFACE): decks, roads and roofs darken and gloss in rain, walls darken a little.
+{
+    float3 wtGn = normalize(cross(ddy(WP), ddx(WP)));
+    float wtUp = saturate(abs(wtGn.z) * 1.4 - 0.4);
+    float wtGlow = Glow > 0.0 ? 1.0 : 0.0;
+    float3 col = c;
+    float rough = Out;
+""" + W.SURFACE + """
+    c = col;
+    Out = rough;
+}
 """
 
 
@@ -6941,7 +8137,7 @@ def build_world_surface():
     night.set_editor_property("collection", world_collection())
     night.set_editor_property("parameter_name", "Night")
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
-    c = custom(mat, HASH12_HLSL + WORLD_SURFACE_CODE, ["UV", "Color", "Rough", "Pattern", "Windows", "Glow", "Night", "WP", "Site", "UV1", "Metal", "VC"] + [f"CD{k}" for k in range(10, 16)],
+    c = custom(mat, HASH12_HLSL + WORLD_SURFACE_CODE.replace("//@WET_SURFACE", WET_SURFACE), ["UV", "Color", "Rough", "Pattern", "Windows", "Glow", "Night", "WP", "Site", "UV1", "Metal", "VC", "Wetness"] + [f"CD{k}" for k in range(10, 16)],
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 100,
                extra_outputs=[("Out", F1), ("Emit", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Nrm", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Met", F1)])
     connect(node(mat, unreal.MaterialExpressionWorldPosition, -900, 800), "", c, "WP")
@@ -6956,6 +8152,7 @@ def build_world_surface():
     connect(uv, "", c, "UV")
     connect(node(mat, unreal.MaterialExpressionTextureCoordinate, -900, -100, coordinate_index=1), "", c, "UV1")   # bridge weathering
     connect(node(mat, unreal.MaterialExpressionVertexColor, -900, -200), "", c, "VC")   # the rocks' open/rind/edge (rock_kit.py)
+    connect(wetness_param(mat, -900, -300), "", c, "Wetness")
     connect(color, "RGBA", c, "Color")
     connect(rough, "", c, "Rough")
     connect(pattern, "", c, "Pattern")
@@ -7522,6 +8719,9 @@ def builder_hashes():
         if any("shore_wash" in uses[n] for n in seen):
             with open(shore_wash.__file__, encoding="utf-8") as f:
                 text += f.read()
+        if any("W" in uses[n] for n in seen):   # the wet world's HLSL (Tools/envloop/wet-world/wet_world.py)
+            with open(W.__file__, encoding="utf-8") as f:
+                text += f.read()
         out[b] = hashlib.sha1(text.encode()).hexdigest()
     return out
 
@@ -7600,9 +8800,14 @@ build(build_house_materials)
 build(build_house_kit_materials)
 build(build_terrain)
 build(build_far_weed)
+build(build_shore_plants)
 build(build_rain)
+build(build_rain_late)
+build(build_rain_drops)
 build(build_rain_curtain)
 build(build_rain_wall)
+build(build_waterspout)
+build(build_scud)   # docs/sky-churn/
 build(build_smoke)
 build(build_emissive)
 build(build_sail)

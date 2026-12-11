@@ -5,6 +5,9 @@
 #include "Async/Future.h"
 #include "CloudSky.h"
 #include "LensDrops.h"
+#include "WetWorld.h"
+#include "StormLumen.h"
+#include "StormSunShadows.h"
 #include "SailingEnvironment.generated.h"
 
 class ADirectionalLight;
@@ -78,6 +81,9 @@ public:
 
 	/** 0..1 brightness of the current lightning flash, for the HUD and audio. */
 	float GetFlash() const { return Flash; }
+	/** No motion blur while rain falls (RainBlur.h, docs/rain-blur/): 1 with no rain, 0 once streaks are drawn round the
+	 *  camera, eased over a second. ApplyCameraLook scales the view's blur by it; the capture camera reads it too. */
+	float GetRainBlurTerm() const { return RainBlurTerm; }
 
 private:
 	void FindSceneActors();
@@ -91,6 +97,11 @@ private:
 	/** W5b: the storm's rain curtains and rain foot from afar, where the rain field (FStormRain or the radar) says it rains. */
 	void UpdateRainCurtains(const FVector& CameraPos, float DeltaSeconds);
 	void UpdateRainWall(const FVector& CameraPos);
+	/** docs/waterspouts/: each spout's funnel and spray skirt (WaterspoutVisuals.cpp), rebuilt each frame from the game
+	 * mode's spouts (Waterspout.h's shape: FunnelRadiusAt, FunnelOpacityAt, SprayRingRadius). */
+	void UpdateWaterspouts(const FVector& CameraPos);
+	/** docs/sky-churn/: the storm cloud's churn (M_CloudLayers' Churn) and the scud cards under its deck (StormSky.h). */
+	void UpdateStormSky(const FVector& CameraPos, float DeltaSeconds);
 	void UpdateLightning(float DeltaSeconds, const FVector& CameraPos);
 	/** M_Rain's RainColor from the scene's ambient and the limited flash (LightningComfort.h RainGlow). */
 	void UpdateRainLight();
@@ -134,6 +145,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CloudMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudLayersMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheMaterial;   // C2: M_CloudCache (a hard reference: cooked)
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheVariant;    // docs/sky-churn/: the cache's compiled variant in use
+	bool bSkyUnderside = false;   // docs/sky-churn/: the cloud material in use has the textured underside's code (Ultra)
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> SkyDome;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SkyMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CacheMaterial;
@@ -180,27 +193,68 @@ private:
 	FVector SunDirection = FVector(0.0, 0.0, 1.0); // toward the sun (map frame), for the storm's own shade (rain curtains)
 public:
 	float GetNightAmount() const { return NightAmount; }
+	/** Wet world (docs/wet-world/): how wet the land is now (MPC_World.Wetness), and how many leaves are flying. */
+	const Sailing::FGroundWetness& GetGroundWetness() const { return GroundWet; }
+	int32 GetBlownLeafCount() const;
 private:
 	struct FWeatherMapFrame { Sailing::FWeatherMap Map; TArray<FFloat16> Half; TArray<FFloat16> TopHalf; };
 	Sailing::FWeatherMap LastWeatherMap;
 	float SunVisibility = 1.f; // smoothed transmittance toward the sun through the clouds (layered clouds)
+	/** docs/storm-sun-shadows/: the smoothing starts from the cloud map's first sample (and again after a weather-time jump);
+	 *  Fresh tells the sun-shadow rule this frame's value was seeded, not smoothed. */
+	bool bSunVisibilitySeeded = false;
+	bool bSunVisibilityFresh = false;
+	double SunVisibilityWeatherTime = 0.0;
 	bool bHasWeatherMap = false;
 	TFuture<FWeatherMapFrame> PendingWeatherMap;
 	bool bWeatherMapPending = false;
 	TWeakObjectPtr<class AWaterSurface> WaterActor;
 	double WeatherMapAge = 1e9;
 	FVector4f FlashParams = FVector4f(0.f, 0.f, 0.f, 0.f);
-	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> RainNear;
-	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> RainFar;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainMaterial;
+	/** Rain v2 (RainV2.h, docs/rain-v2/): up to four rain cylinders round the camera, near to far, each with its own M_Rain
+	 *  instance; the quality tier draws the first SailingRain::LayerCount of them (-SailingClassicRain: the old two). */
+	UPROPERTY(VisibleAnywhere, Category = "Weather") TArray<TObjectPtr<UStaticMeshComponent>> RainLayers;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> RainMids;
+	bool bClassicRain = false;
+	/** -SailingRainLayers=<n> read once in BeginPlay (0: none given; parsing the command line each frame is wasted work). */
+	int32 RainLayersOverride = 0;
+	/** -SailingRainGain=<f> (diagnostic stills only): multiplies every rain layer's and the drop box's strength. */
+	float RainDebugGain = 1.f;
+	/** Rain v2 light (RainV2.h StreakLift/StreakVeil; -SailingRainLift=, -SailingRainVeil=, -SailingRainOldBlend), read once. */
+	float RainAddLight = 1.f;
+	float RainLift = 2.f;
+	float RainVeil = 0.3f;
+	/** -SailingRainBoldNear: the near layer's first, bolder look (RainV2.h LayerAt). */
+	bool bRainBoldNear = false;
+	/** RainBlur.h: the rain term (1 dry, 0 in rain) and whether it has taken its first value (a new actor starts at it). */
+	float RainBlurTerm = 1.f;
+	bool bRainBlurSeeded = false;
+	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
+	int64 RainDebugSecond = -1;
+	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
+	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainDrops;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainDropsMid;
+	/** How many layers the tier draws (classic: 2). */
+	int32 RainLayersDrawn() const;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainCurtains;
 	/** docs/storm-gloom/: the grey air under the storm's deck seen from ahead, one card on the front (UpdateRainWall). */
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainWall;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainCurtainMaterial;
 	struct FRainCurtain { double X = 0.0, Y = 0.0, Rate = 0.0, Seed = 0.0, Shade = 1.0; };
+	/** docs/sky-churn/: the scud cards (M_Scud, loaded at BeginPlay; hidden until the Mac's material rebuild exists). */
+	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> ScudCards;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ScudMaterial;
+	double ChurnRise = 0.0, ChurnUnderX = 0.0, ChurnUnderY = 0.0;   // SailingStormSky::FChurnClock's state
+	double ScudOffsetX = 0.0, ScudOffsetY = 0.0;                    // how far the scud's grid has drifted (m, map frame)
+	double ScudPhase = 0.0;                                         // the cards' own slow boil (s, capped)
+	float ScudShadeClock = 0.f;
+	TMap<uint64, double> ScudShade;                                 // each card's sun through the deck, by its cell (every 0.5 s)
 	TArray<FRainCurtain> Curtains;
 	float CurtainClock = 0.f;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UProceduralMeshComponent> Bolt;
+	/** docs/waterspouts/: one procedural mesh per spout slot (section 0 the funnel, 1 the spray skirt), M_Waterspout. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> SpoutMeshes;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SpoutMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BoltMaterial;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UDirectionalLightComponent> FlashLight;
 	/** Night: a dim, cool light from high in the sky (moonlight and the glow of the coast's towns). */
@@ -216,6 +270,9 @@ private:
 	/** The sky light's share of a clear day's (deck, storm darkness, night), set with the sky light; the rain's glow
 	 *  follows it (UpdateRainLight). */
 	float SceneAmbient = 1.f;
+	/** docs/rain-dusk/: the rain's share of its day light at a low sun (LightningComfort.h RainDuskLight), set in UpdateSun;
+	 *  1 from 10 degrees up. Only the rain reads it. */
+	float RainDuskLight = 1.f;
 	float BoltTime = -1.f;
 	TArray<FThunder> Thunder;
 	struct FPendingThunder { float Delay; float Loudness; float X = 0.f; float Y = 0.f; float Distance = 0.f; };
@@ -227,8 +284,28 @@ private:
 	float SkyIntensity = 1.f;
 	float FogBaseDensity = 0.02f;
 	int32 AppliedCloudShadowSamples = -1;
-	/** Storm Lumen (docs/storm-lumen/): Lumen's diffuse GI is off under the storm deck on High; put back in EndPlay. */
+	/** docs/storm-sun-shadows/: whether the sun casts shadows under a storm deck (UpdateSun). */
+	SailingSunShadows::FRule SunShadowRule;
+	/** Storm Lumen (docs/storm-lumen/, StormLumen.h): Lumen's diffuse GI is off under the storm deck on High, switched per
+	 *  view (the LumenGlobalIllumination show flag); put back in EndPlay. StormLumenRoute is the route that switched it
+	 *  off, so the same one switches it back even if -SailingClassicStormLumen changes in between (a bench list). */
 	bool bStormLumenOff = false;
+	SailingStormLumen::ERoute StormLumenRoute = SailingStormLumen::ERoute::PerView;
+	bool bStormLumenOnViewport = false;   // the show flag's console variable was missing: set on the game viewport instead
 	void SetStormLumenOff(bool bOff, double CloudDarkness);
+	/** Wet world (docs/wet-world/, storm plan item 4): the land wets in the rain where the camera is and dries after it
+	 *  (Sailing::FGroundWetness -> MPC_World.Wetness); the plants' motion switch (MPC_World.PlantWind). */
+	Sailing::FGroundWetness GroundWet;
+	/** The gust waves' run downwind for the plant and tree materials (MPC_World.GustTravel). */
+	Sailing::FGustTravel GustRun;
+	void UpdateWetWorld(float SimDt, double WindMs);
+	/** The gale's blown leaves (BlownLeaves.cpp): leaves torn off the trees upwind on the shore, flying over the water. */
+	UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> BlownLeafMesh;
+	TArray<Sailing::FBlownLeaf> BlownLeaves;
+	FRandomStream LeafRng = FRandomStream(0x1EAF5);
+	double LeafSpawnDebt = 0.0;
+	bool bLeavesTried = false;
+	void UpdateBlownLeaves(const FVector& CamPos, float SimDt, const FVector2D& AirMs);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	friend struct FStormLumenTestAccess;   // SailingSim.Visual.StormLumen.Actor drives the switch and EndPlay
 };

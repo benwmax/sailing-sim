@@ -4,12 +4,14 @@
 #include "GameFramework/Actor.h"
 #include "Async/Future.h"
 #include "Wildlife.h"
+#include "WaterLife.h"
 #include <memory>
 #include "WildlifeActor.generated.h"
 
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMesh;
+class AWaterSurface;
 
 /**
  * Wildlife Phase 1 (docs/wildlife-1/README.md): the distant birds. Runs Sailing::FBirdFlocks on the sim clock from the
@@ -88,6 +90,13 @@ private:
 
 	Sailing::FWildlifeTable Table;
 	Sailing::FBirdFlocks Flocks;
+	// docs/water-touches/: the water life (wildlife Phase 2: fish, schools and boils, fins, heads) run beside the birds; its
+	// splashes and rings (the birds' plunges and landings among them) go to the water each frame. No bodies drawn yet (2b).
+	// Off with -SailingNoWaterLife.
+	Sailing::FWaterLife WaterLife;
+	bool bWaterLife = false;
+	const void* WaterHeightMap = nullptr;   // the habitat map the water life's terrain copy was made with
+	TWeakObjectPtr<AWaterSurface> WaterActor;
 	std::shared_ptr<const Sailing::FWildlifeHabitatMap> Map;
 	TFuture<std::shared_ptr<const Sailing::FWildlifeHabitatMap>> PendingMap;
 	bool bMapBuilding = false;

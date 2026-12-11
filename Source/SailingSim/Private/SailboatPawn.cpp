@@ -8,6 +8,8 @@
 #include "BenchRunner.h"
 #include "PerfScopes.h"
 #include "SailingHUD.h"
+#include "UI/SailFrontEnd.h"
+#include "Handbook.h"
 #include "UI/SailHud.h"
 #include "UI/SailUIStyle.h"
 #include "Framework/Application/SlateApplication.h"
@@ -29,6 +31,7 @@
 #include "WaterSurface.h"
 #include "SailingAudio.h"
 #include "SailingEnvironment.h"
+#include "RainBlur.h"
 #include "TrafficManager.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
@@ -101,7 +104,7 @@ namespace
 	bool IsButtonAction(FName Action)
 	{
 		return Action == TEXT("WingOnWing") || Action == TEXT("ToggleLearning") || Action == TEXT("ToggleDifficulty")
-			|| Action == TEXT("ToggleHud") || Action == TEXT("ResetBoat") || Action == TEXT("Menu") || Action == TEXT("ControlsCard") || Action == TEXT("DockLines") || Action == TEXT("BackJib")
+			|| Action == TEXT("ToggleHud") || Action == TEXT("ResetBoat") || Action == TEXT("Menu") || Action == TEXT("GameMenu") || Action == TEXT("ControlsCard") || Action == TEXT("DockLines") || Action == TEXT("BackJib")
 			|| Action == TEXT("MenuUp") || Action == TEXT("MenuDown") || Action == TEXT("MenuLeft") || Action == TEXT("MenuRight")
 			|| Action == TEXT("Spinnaker") || Action == TEXT("Reef") || Action == TEXT("Board") || Action == TEXT("Righting") || Action == TEXT("EngineNeutral")
 			|| Action == TEXT("Chart") || Action == TEXT("Bearing") || Action == TEXT("Gps") || Action == TEXT("ClearPlot") || Action == TEXT("Wrist")
@@ -413,6 +416,10 @@ void ASailboatPawn::RebuildBoatVisuals()
 {
 	for (USceneComponent* Part : BoatParts) if (Part) Part->DestroyComponent();
 	BoatParts.Reset();
+	// The berthed dress was one of those parts: a boat without one (drawn from her config, or a ship) must not keep the last
+	// one's pointer, and what the tick last showed for it starts again (the sails are shown again below).
+	StowedDress = nullptr;
+	bStowedShown = false;
 	RudderPivots.Reset();
 	RudderAxes.Reset();
 	Crew.Reset();
@@ -657,6 +664,7 @@ void ASailboatPawn::RebuildBoatVisuals()
 
 	// Sails as cloth (Visual V3); the telltales are ribbons drawn from it (the old cube telltales stay hidden).
 	MainCloth.Init(C.Main, ESailKind::Main);
+	MainCloth.SetFootOnBoom(Sailing::MainFootOnBoom(C.Type));   // docs/main-foot/ (kept across a reef's Init)
 	JibCloth.Init(C.Jib, ESailKind::Jib);
 	SpinCloth.Init(C.Spinnaker, ESailKind::Spinnaker);
 	SpinRig = FSpinnakerRig();   // feedback #25: a new boat's rig starts from her own side and wind
@@ -807,15 +815,17 @@ void ASailboatPawn::RebuildBoatVisuals()
 		Mid->SetScalarParameterValue(TEXT("LeechLean"), 0.f);
 		Mid->SetScalarParameterValue(TEXT("Window"), 0.f);
 	}
-	JibSail->SetVisibility(C.HasJib());
+	// The sails, telltales and running rigging live on from boat to boat, so each boat sets them for herself: shown, and the
+	// jib where she has one. Hidden for a ship whose sails are the outside model's (shown by the rig's pose: no stand-in
+	// cloth beside them). (The showroom's missing sails: only the jib was put back, so every boat shown after the frigate
+	// kept her main and telltales hidden; the berthed dress's hiding is the tick's to redo, bStowedShown above.)
+	const bool bStandInSails = !bShipOutsideModel;
+	MainSail->SetVisibility(bStandInSails);
+	JibSail->SetVisibility(bStandInSails && C.HasJib());
+	if (TelltaleRibbons) TelltaleRibbons->SetVisibility(bStandInSails);
+	if (RigLines) RigLines->SetVisibility(true);
 	if (C.HasJib()) JibSail->ClearAllMeshSections();
 	MainSail->ClearAllMeshSections();
-	if (bShipOutsideModel)   // her sails are the outside model's, shown by the rig's pose: no stand-in cloth beside them
-	{
-		MainSail->SetVisibility(false);
-		JibSail->SetVisibility(false);
-		if (TelltaleRibbons) TelltaleRibbons->SetVisibility(false);
-	}
 	SpinSail->ClearAllMeshSections();
 	SpinSail->SetVisibility(false);
 
@@ -937,6 +947,8 @@ void ASailboatPawn::FinishCaptureTelemetry()
 void ASailboatPawn::BeginPlay()
 {
 	Super::BeginPlay();
+	// The handbook's "Came up today" starts empty on each sail (the map loads for every cast-off).
+	if (!bTrafficBoat && !bGhost) SailHandbook::StartSail();
 
 	// Boat detail pass: braided rope and 1x19 wire for the live rig lines (scripts/import_boat_detail.py), when imported;
 	// otherwise the flat MI_Boat_Rope / MI_Boat_Stainless stay. -SailingFlatRope compares.
@@ -1236,6 +1248,15 @@ void ASailboatPawn::ResetBoat()
 	// so the camera stays put (docs/budget/mac-soak-parked-2026-10-17.md).
 	const bool bMooring = !bTrafficBoat && !bShowroomPose && FParse::Param(SailingArgs::Dev(), TEXT("SailingMooring"));
 	if (bMooring) StartYaw = GetWind().GetParams().FromDegrees;
+	// docs/frigate-gripe/: the demo's square-rigger starts no closer to the wind than a close reach, on the launch's tack. From
+	// a launch heading near the wind's eye she was in irons from the first second, and a ship can't claw out of that (the
+	// Mac's Gulf runs without -SailingTWA: astern from 20 s, restarted twice).
+	if (!bMooring && !bTwaArg && !bTrafficBoat && !bGhost && !bShowroomPose && ResetSpeedKnots > 0.0 && Boat.GetConfig().HasSquareRig()
+		&& (bDemo || FParse::Param(SailingArgs::Dev(), TEXT("SailingDemo"))))
+	{
+		const Vec3 W = GetWind().VelocityAt(Vec3(StartLocation.X / CmPerMeter, StartLocation.Y / CmPerMeter, 10.0), Boat.GetState().Time);
+		StartYaw = float(Sailing::DemoShipStartYawDeg(std::atan2(-W.Y, -W.X) * kRadToDeg, StartYaw));
+	}
 	if (bShowroomPose && !bTrafficBoat)
 	{
 		// The showroom (a boat swapped in, or moved off the slip): on its spot and heading.
@@ -1274,6 +1295,20 @@ void ASailboatPawn::ResetBoat()
 		SquareReefFromArg(Boat.GetConfig(), ReefArg, Controls);
 	}
 	TrimAssist.Reset();
+	// docs/frigate-gripe/ (sailing-feedback #39): a square-rigger starts under way with her yards braced for the course she
+	// starts on (square, a close reach had every sail aback from the first second).
+	if (Boat.GetConfig().HasSquareRig() && !bMooring && ResetSpeedKnots > 0.0)
+	{
+		const Vec3 W = GetWind().VelocityAt(Vec3(StartLocation.X / CmPerMeter, StartLocation.Y / CmPerMeter, 10.0), Time);
+		const double BraceTwa = WrapAngle(std::atan2(-W.Y, -W.X) - FMath::DegreesToRadians(StartYaw)) * kRadToDeg;
+		Sailing::BraceYardsForCourse(Boat.GetConfig(), BraceTwa, Controls, Boat.GetMutableState());
+	}
+	// The default controls are all plain sail: her place on the officers' ladder starts there again, the demo chooses its
+	// plan for the wind again, and its crew's gripe ease starts afresh (docs/frigate-gripe/).
+	ShipSailPlan = 0;
+	bDemoSailPlanSet = false;
+	DemoGripe.Forget();
+	DemoGripeTime = -1.0;
 	// Prologue step 2: the crew start again from the reset boat (the scene's checkpoint moves the player as it re-enters).
 	if (Stations.IsActive()) Stations.Reset(Boat, Controls, Stations.GetStation());
 	KeyboardTiller = 0.f;
@@ -1422,6 +1457,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	if (!IsCameraPlaced() && !IsCaptureMode() && Camera && Camera->FieldOfView != USailingSettings::Get()->ChaseFov()) Camera->SetFieldOfView(USailingSettings::Get()->ChaseFov());
 	UpdateChaseFollow(DeltaSeconds);
 	ApplyHeldInputs(DeltaSeconds);
+	PollPadRighting();
 	if (Controls.bRighting && FMath::Abs(Boat.GetTelemetry().Heel) < 20.0 * kDegToRad && Boat.GetState().CrewOffsetZ > -0.05)
 	{
 		Controls.bRighting = false; // back aboard once she is up
@@ -1467,7 +1503,14 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		}
 		// Close-hauled from the start, tack after 9 s and every 12 s after that; the camera drifts around the boat.
 		const double T = Boat.GetState().Time;
-		if (bDemoTacks)
+		if (bDemoTacks && Boat.GetConfig().HasSquareRig())
+		{
+			// A square-rigger lies no closer than about six points (67.5 deg) and can't come about every 12 s: the frigate's
+			// demo soak (Dec 3 2026) held her at TWA 50 tacking, 1.4 kn and under 1 kn a third of the time. She stays on
+			// her first tack at 70 deg; the shoal guard still bears her away from the shore.
+			DemoBaseTwa = 70.0 * DemoFirstSign;
+		}
+		else if (bDemoTacks)
 		{
 			// docs/demo-irons/: a multihull beats on longer legs a little freer (FDemoBeat: the Mac's 25 min Hobie 16 demo on
 			// 12 s legs at 45 deg was in irons 28% of the time); keelboats keep the old schedule (the bench views).
@@ -1477,6 +1520,21 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 			DemoBaseTwa = Beat.BeatDeg * DemoFirstSign * (Leg % 2 == 0 ? 1.0 : -1.0);
 		}
 		DemoPilot.TargetTWADeg = DemoBaseTwa;
+		// docs/frigate-gripe/: a square-rigger's demo carries the sail her officers would for the mean wind and her course (all
+		// plain sail had her griping up into the wind and aback in a fresh, gusty breeze).
+		if (Boat.GetConfig().HasSquareRig())
+		{
+			const int32 Plan = Sailing::DemoShipSailPlan(GetWind().GetParams().SpeedKnots, DemoBaseTwa, bDemoSailPlanSet ? ShipSailPlan : -1);
+			bDemoSailPlanSet = true;
+			if (Plan != ShipSailPlan)
+			{
+				DemoGripe.Reset(Boat.GetConfig(), Controls);
+				Sailing::ApplyShipSailPlan(Boat.GetConfig(), Plan, Controls, FMath::Abs(DemoBaseTwa) > 155.0);
+				ShipSailPlan = Plan;
+				UE_LOG(LogSailing, Log, TEXT("Demo: %.0f kn of wind, the ship carries %s"), GetWind().GetParams().SpeedKnots,
+					UTF8_TO_TCHAR(Sailing::ShipSailPlan(Plan).Name));
+			}
+		}
 		// docs/demo-shoal-guard/ (sailing-feedback #31): left alone the demo beats until it meets the shore upwind and sits
 		// there aground; its lookout reads the chart ahead and bears away while the water upwind is shallow.
 		const ASailingGameMode* GuardGM = bDemoGuard ? GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr;
@@ -1521,6 +1579,24 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		static SailingArgs::FCachedFlag NoRunGuardArg(TEXT("SailingNoRunGuard"));
 		DemoPilot.Wind = NoRunGuardArg.Get() ? nullptr : &GetWind();
 		{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnDemoHelm); Controls.Tiller = DemoPilot.Update(Boat); }
+		// docs/frigate-gripe/ (sailing-feedback #39): a square-rigger gripes in the gusts under a press of sail (the PC's frigate
+		// at -SailingHoldTWA=70 went astern, -0.2 kn in 22 kn and -1.1 in 30); with the helm hard up and still coming into the
+		// wind, the crew brail the spanker and clew up the mizzen until she steers again.
+		if (Boat.GetConfig().HasSquareRig() && !bHeldByUI)
+		{
+			// On the boat's clock: a held world (photo mode) does not count toward a gripe.
+			const double GripeNow = Boat.GetState().Time;
+			const double GripeDt = DemoGripeTime >= 0.0 ? FMath::Clamp(GripeNow - DemoGripeTime, 0.0, 0.5) : 0.0;
+			DemoGripeTime = GripeNow;
+			if (GripeDt > 0.0) DemoGripe.Update(Boat, DemoPilot.TargetTWADeg, DemoPilot.MaxTiller, GripeDt, Controls);
+			if (DemoGripe.Eases() != DemoGripeLogged)
+			{
+				DemoGripeLogged = DemoGripe.Eases();
+				const Vec3 O = Boat.OriginPosition();
+				UE_LOG(LogSailing, Log, TEXT("Demo: griping at %.0f N %.0f E (t %.0f s, TWA %.0f, %.1f kn): spanker brailed, mizzen clewed up (%d)"), O.X, O.Y,
+					Boat.GetState().Time, Boat.GetTelemetry().TrueWindAngle * kRadToDeg, Boat.GetTelemetry().ForwardSpeed / kKnot, DemoGripeLogged);
+			}
+		}
 		if (CrudeTackAt >= 0.0 && T >= CrudeTackAt)
 		{
 			// A beginner's tack: the tiller hard over toward the boom (bow toward the wind), then let go.
@@ -1818,7 +1894,7 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 		}
 		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingNoGps"))) bShowGps = false;
 		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingLogOpen"))) bLogOpen = true;
-		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingKeys"))) { BuildKeyRows(); bKeysOpen = true; KeysMessage = TEXT("Up / Down choose, Enter then press the new key, Backspace restores the default, Tab closes"); }
+		if (FParse::Param(SailingArgs::Dev(), TEXT("SailingKeys"))) { BuildKeyRows(); bKeysOpen = true; KeysMessage = TEXT("Up / Down choose, Enter then press the new key, Backspace restores the default, Esc closes"); }
 	}
 
 	// Scripted debrief checks: -SailingGhostAt=<s> resets then sails beside the ghost of the run so far;
@@ -1915,6 +1991,56 @@ void ASailboatPawn::SetChartOpen(bool bOpen)
 	bChartOpen = bOpen;
 	// The chart covers the screen: skip drawing the world under it (the boat keeps sailing).
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport()) Viewport->bDisableWorldRendering = bOpen;
+}
+
+bool ASailboatPawn::HasChart() const
+{
+	const ASailingGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr;
+	return GM && GM->GetChart().Triangles.Num() > 0;
+}
+
+void ASailboatPawn::SetChartShownByMenu(bool bShow)
+{
+	if (!bShow)
+	{
+		if (bChartOpen) SetChartOpen(false);
+		return;
+	}
+	if (!HasChart()) return;
+	SetChartOpen(true);
+	ChartCenter = bShowGps ? GetMapPosition() : Plot.Dr;
+}
+
+void ASailboatPawn::DragChart(const FVector2D& ScreenPixels)
+{
+	// The chart draws east to the right and north up (ASailingHUD::DrawChart's ToScreen): dragging the paper right shows
+	// what lies to the west, dragging it down what lies to the north.
+	ChartCenter += FVector2D(ScreenPixels.Y, -ScreenPixels.X) * ChartMetersPerPixel;
+}
+
+void ASailboatPawn::ZoomChart(float Notches)
+{
+	ChartMetersPerPixel = FMath::Clamp(ChartMetersPerPixel * FMath::Pow(0.8, double(Notches)), 0.5, 60.0);
+}
+
+void ASailboatPawn::ChartCommand(FName Action)
+{
+	if (Action == TEXT("Gps"))
+	{
+		bShowGps = !bShowGps;
+		StatusMessage = bShowGps ? TEXT("GPS on: the chart shows where you are") : TEXT("GPS off: navigate by bearings and dead reckoning");
+		StatusUntil = Boat.GetState().Time + 3.0;
+	}
+	else if (Action == TEXT("ClearPlot"))
+	{
+		Plot.Start(GetMapPosition(), Boat.GetState().Time);
+		StatusMessage = TEXT("Plot cleared: dead reckoning from here");
+		StatusUntil = Boat.GetState().Time + 3.0;
+	}
+	else if (Action == TEXT("ChartCentre"))
+	{
+		ChartCenter = bShowGps ? GetMapPosition() : Plot.Dr;
+	}
 }
 
 FVector2D ASailboatPawn::GetMapPosition() const
@@ -2093,7 +2219,7 @@ namespace
 			{ TEXT("ToggleLearning"), { TEXT("Learning mode"), TEXT("") } }, { TEXT("ToggleDifficulty"), { TEXT("Difficulty"), TEXT("") } },
 			{ TEXT("ToggleHud"), { TEXT("Instruments"), TEXT("") } }, { TEXT("Wrist"), { TEXT("Glance at your wrist compass"), TEXT("") } },
 			{ TEXT("CoachWhy"), { TEXT("Tips: why (pauses outside a race)"), TEXT("") } }, { TEXT("LastTip"), { TEXT("Tips: show the last tip again"), TEXT("") } },
-			{ TEXT("LessonSteps"), { TEXT("Lesson: show all the steps"), TEXT("") } }, { TEXT("ResetBoat"), { TEXT("Reset the boat"), TEXT("") } },
+			{ TEXT("LessonSteps"), { TEXT("Lesson: show all the steps"), TEXT("") } }, { TEXT("ResetBoat"), { TEXT("Reset the boat (hold)"), TEXT("") } },
 			{ TEXT("Chart"), { TEXT("Chart"), TEXT("") } }, { TEXT("Bearing"), { TEXT("Take a bearing"), TEXT("") } },
 			{ TEXT("Gps"), { TEXT("GPS on the chart"), TEXT("") } }, { TEXT("ClearPlot"), { TEXT("Clear the plot"), TEXT("") } },
 			{ TEXT("Logbook"), { TEXT("Ship's log"), TEXT("") } }, { TEXT("Replay"), { TEXT("Watch your last run"), TEXT("") } },
@@ -2121,7 +2247,8 @@ namespace
 			{ TEXT("OrdersSelect"), { TEXT("Orders panel: give the order"), TEXT("") } }, { TEXT("OrdersClose"), { TEXT("Orders panel: close"), TEXT("") } },
 			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes)"), TEXT("") } },
 			{ TEXT("ChangeView"), { TEXT("Change view (chase, overview, helm)"), TEXT("") } },
-			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Settings"), TEXT("") } },
+			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Pause menu (Esc too)"), TEXT("") } },
+			{ TEXT("GameMenu"), { TEXT("Game menu: lesson, chart, logbook, controls"), TEXT("") } },
 			{ TEXT("CrewAction"), { TEXT("Crew station: answer the captain"), TEXT("") } }, { TEXT("Grind"), { TEXT("Crew station: grind the jib winch"), TEXT("") } },
 			{ TEXT("TravellerDump"), { TEXT("Crew station: dump the traveller"), TEXT("") } }, { TEXT("Station"), { TEXT("Crew station: move to the next"), TEXT("") } },
 		};
@@ -2224,6 +2351,21 @@ bool ASailboatPawn::AssignKey(int32 Row, const FKey& Key)
 	return true;
 }
 
+void ASailboatPawn::PollPadRighting()
+{
+	// Keymap Dec 8 (docs/keymap-dec8/): on a controller, capsized, the righting button (A unless Righting has its own:
+	// SailingBindings::RightingPadKey) puts the crew on the board. Upright, A stays the backstay's ease.
+	if (bDemo || bTrafficBoat || bPhoto || bWalking || bMenuOpen || Controls.bRighting || !Boat.GetTelemetry().bCapsized) return;
+	if (Boat.GetConfig().RightingLever <= 0.0) return;
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || UGameplayStatics::IsGamePaused(this)) return;
+	const TArray<FSailingKeyBinding>& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
+	// A button the player gave Righting itself fires the command through the mapping already.
+	if (SailingBindings::Find(Bindings, TEXT("Righting"), false, SailingBindings::EColumn::Gamepad).IsValid()) return;
+	const FKey Key = SailingBindings::RightingPadKey(Bindings);
+	if (Key.IsValid() && Key.IsGamepadKey() && PC->WasInputKeyJustPressed(Key)) OnButton(FInputActionValue(true), TEXT("Righting"));
+}
+
 void ASailboatPawn::ResetKeys()
 {
 	USailingInputSettings* Settings = GetMutableDefault<USailingInputSettings>();
@@ -2232,6 +2374,18 @@ void ASailboatPawn::ResetKeys()
 	RebuildMappings();
 	BuildKeyRows();
 	KeysMessage = TEXT("Keys and buttons back to the defaults");
+}
+
+void ASailboatPawn::ResetKeysClassic()
+{
+	// The layout before the keymap of Dec 8 2026 (docs/keymap-dec8/), for anyone whose hands know it.
+	USailingInputSettings* Settings = GetMutableDefault<USailingInputSettings>();
+	Settings->Bindings = Settings->GetClassic();
+	Settings->KeymapVersion = USailingInputSettings::CurrentKeymapVersion;
+	SaveBindings(Settings);
+	RebuildMappings();
+	BuildKeyRows();
+	KeysMessage = TEXT("Classic keys: the layout before December 2026 (hike on F and V, chart on P, reset on R)");
 }
 
 bool ASailboatPawn::Rebind(FName Action, bool bNegative, const FKey& Key)
@@ -2316,7 +2470,16 @@ UInputMappingContext* ASailboatPawn::BuildContext(UObject* Outer, FName Name, co
 			Mapping.Modifiers.Add(PerSecond);
 		}
 		if (!IsButtonAction(Binding.Action)) continue;
-		if (HoldKeys.Contains(Binding.Key) && SailingBindings::IsHoldAction(Binding.Action))
+		if (Binding.Action == TEXT("ResetBoat"))
+		{
+			// Keymap Dec 8 (docs/keymap-dec8/): resetting the boat is a one-second hold on any key or button, so a slip of
+			// the hand can't end a run (the pause menu's Restart stays a click).
+			UInputTriggerHold* Hold = NewObject<UInputTriggerHold>(Context);
+			Hold->HoldTimeThreshold = ResetHoldSeconds;
+			Hold->bIsOneShot = true;
+			Mapping.Triggers.Add(Hold);
+		}
+		else if (HoldKeys.Contains(Binding.Key) && SailingBindings::IsHoldAction(Binding.Action))
 		{
 			UInputTriggerHold* Hold = NewObject<UInputTriggerHold>(Context);
 			Hold->HoldTimeThreshold = 0.5f;
@@ -3679,6 +3842,7 @@ void ASailboatPawn::UpdateLearning()
 	F.MainSheet = Controls.MainSheet;
 	F.JibSheet = Controls.JibSheet;
 	F.bInIrons = T.bInIrons;
+	F.bCapsized = FLearningEvents::IsKnockedDown(T.bCapsized, FMath::RadiansToDegrees(T.Heel));
 	F.bAground = T.bAground;
 	F.bCollision = T.bCollision;
 	F.bVesselContact = T.bVesselContact;
@@ -3750,8 +3914,16 @@ void ASailboatPawn::UpdateLearning()
 		F.WindFromDeg = W.Wind.FromDegrees;
 		F.bTidal = GM->GetLake().IsTidal();
 	}
-	if (const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this); Session && Session->bHasActive) F.AirTempF = Session->Active.Conditions.AirTempF;
+	const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this);
+	if (Session && Session->bHasActive) F.AirTempF = Session->Active.Conditions.AirTempF;
 	Learning.Update(F, FLearningContent::Get());
+	// The handbook (docs/game-menu/): a tip that comes up with tips on is filed under its topic, and in today's list.
+	if (Learning.ShownAt() != HandbookTipAt)
+	{
+		HandbookTipAt = Learning.ShownAt();
+		const bool bTipsOn = !Session || !Session->bHasActive || Session->Active.bLearningTips;
+		if (const FLearningTip* Tip = Learning.Current(F.Time); Tip && bTipsOn && IsPlayerControlled()) SailHandbook::NoteShown(Tip->Id);
+	}
 }
 
 void ASailboatPawn::UpdateDrillVisuals()
@@ -4430,7 +4602,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	if (!bRigDue)
 	{
 		// (paced: the sails, telltales and fittings hold their last shape this frame)
-		if (ModelHull) UpdateBoatWetness(FrameDt);
+		if (ModelHull || bShipOutsideModel) UpdateBoatWetness(FrameDt);
 		return;
 	}
 	DeltaSeconds = RigDt;   // the sails' cloth and the spinnaker's gybe timing take the time since they were last built
@@ -4439,7 +4611,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 		SpinSail->SetVisibility(false);
 		SpinRig = FSpinnakerRig();
 		UpdateKitFittings(); // the hanks and the head shackle go with the jib
-		if (ModelHull) UpdateBoatWetness(FrameDt);
+		if (ModelHull || bShipOutsideModel) UpdateBoatWetness(FrameDt);
 		return;
 	}
 	SAILING_PERF_SCOPE_BEGIN(Sails);
@@ -4499,7 +4671,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	UpdateKitFittings();
 	SAILING_PERF_SCOPE_END(Sails);
 	{ SAILING_PERF_SCOPE(Telltales); UpdateTelltaleRibbons(); }
-	if (ModelHull)
+	if (ModelHull || bShipOutsideModel)   // (a ship's outside model: her bow curl only, docs/frigate-teeth/)
 	{
 		UpdateBoatWetness(FrameDt);
 	}
@@ -4964,9 +5136,30 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	if (Action == TEXT("Menu") && bCoachWhy) { SetCoachWhy(false); return; }   // Esc closes the why first
 	if (Action == TEXT("LastTip")) { ++LastTipPresses; return; }
 	if (Action == TEXT("LessonSteps")) { bLessonStepsOpen = !bLessonStepsOpen; return; }
+	// The game menu (HUD coaching plan slice 3, docs/game-menu/): Tab, the controller's View, and the chart and logbook keys
+	// open it (on their tab) wherever the front end runs; runs without it keep the old overlays.
+	ASailingHUD* const MenuHud = [this]() -> ASailingHUD*
+	{
+		APlayerController* PC = Cast<APlayerController>(GetController());
+		ASailingHUD* Hud = PC ? PC->GetHUD<ASailingHUD>() : nullptr;
+		return Hud && Hud->UsesFrontEnd() && !bTrafficBoat ? Hud : nullptr;
+	}();
+	if (Action == TEXT("GameMenu"))
+	{
+		if (MenuHud) { bMenuOpen = false; bControlsCard = false; MenuHud->OpenGameMenu(-1); }
+		else { bControlsCard = !bControlsCard; bMenuOpen = false; }
+		return;
+	}
+	if (MenuHud && (Action == TEXT("Chart") || Action == TEXT("Logbook")))
+	{
+		bLogOpen = false;
+		MenuHud->OpenGameMenu(int32(Action == TEXT("Chart") ? ESailScreen::Chart : ESailScreen::Logbook));
+		return;
+	}
 	if (Action == TEXT("Menu"))
 	{
-		// Graphics G4: Tab opens Pause (the old settings list stays for the runs that start without the front end).
+		// Graphics G4: the Menu command (Esc, the controller's Menu) opens Pause (the old settings list stays for the runs
+		// that start without the front end).
 		if (APlayerController* PC = Cast<APlayerController>(GetController()))
 		{
 			if (ASailingHUD* Hud = PC->GetHUD<ASailingHUD>(); Hud && Hud->UsesFrontEnd() && !bTrafficBoat)
@@ -5091,8 +5284,9 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	else if (Action == TEXT("Righting"))
 	{
 		Controls.bRighting = !Controls.bRighting;
-		StatusMessage = Boat.GetConfig().RightingLever <= 0.0 ? TEXT("This boat cannot be righted by her crew: reset with R")
-			: (Controls.bRighting ? TEXT("Crew on the board (or the righting line): let the sheets go") : TEXT("Crew back aboard"));
+		StatusMessage = Boat.GetConfig().RightingLever <= 0.0
+			? FString::Printf(TEXT("This boat cannot be righted by her crew: hold %s to reset"), *SailingBindings::Label(TEXT("ResetBoat"), false, SailUI::UsingGamepad()))
+			: FString(Controls.bRighting ? TEXT("Crew on the board (or the righting line): let the sheets go") : TEXT("Crew back aboard"));
 		StatusUntil = Boat.GetState().Time + 3.0;
 	}
 	else if (Action == TEXT("EngineNeutral"))
@@ -5107,7 +5301,7 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 		if (!GM || GM->GetChart().Triangles.Num() == 0)
 		{
-			StatusMessage = TEXT("No chart for this area (charts are for the coast: choose Galveston Bay in Tab settings)");
+			StatusMessage = TEXT("No chart for this area: charts are for the coast (choose Galveston Bay or the Gulf when you set sail)");
 			StatusUntil = Boat.GetState().Time + 3.0;
 			return;
 		}
@@ -5261,7 +5455,7 @@ void ASailboatPawn::ChangeMenuValue(int32 Direction)
 			bKeysOpen = true;
 			bMenuOpen = false;
 			KeysIndex = 0;
-			KeysMessage = TEXT("Up / Down choose, Enter then press the new key, Backspace restores the default, Tab closes");
+			KeysMessage = TEXT("Up / Down choose, Enter then press the new key, Backspace restores the default, Esc closes");
 		}
 		break;
 	case RowGhost:
@@ -5344,6 +5538,10 @@ void ASailboatPawn::CreateInput()
 	// without editing assets.
 	const TArray<FSailingKeyBinding>& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
 	MakeActions(this, Bindings, Actions);
+	// Every command the Controls screen can bring back (the defaults, the Classic keys) has its action from the start, so a
+	// rebind or a preset maps it without a restart (keymap Dec 8: the difficulty's K is only in Classic).
+	MakeActions(this, GetDefault<USailingInputSettings>()->GetDefaults(), Actions);
+	MakeActions(this, GetDefault<USailingInputSettings>()->GetClassic(), Actions);
 	MappingContext = BuildContext(this, TEXT("IMC_Sailboat"), Bindings, Actions, false);
 	PhotoContext = BuildContext(this, TEXT("IMC_Photo"), Bindings, Actions, true);
 	WalkContext = BuildWalkContext(this, TEXT("IMC_Walk"), Bindings, Actions);
@@ -5471,6 +5669,8 @@ void ASailboatPawn::SetupCapture()
 	FPostProcessSettings& PP = CaptureCamera->PostProcessSettings;
 	CaptureCamera->PostProcessBlendWeight = 1.f;
 	CaptureBlur = CaptureMotionBlurAmount(SailingArgs::Dev());
+	bCaptureBlurExplicit = CaptureMotionBlurExplicit(SailingArgs::Dev());
+	CaptureBlurApplied = CaptureBlur;   // UpdateCapture takes it down in rain each frame (RainBlur.h)
 	PP.bOverride_MotionBlurAmount = true;
 	PP.MotionBlurAmount = CaptureBlur;
 	if (CaptureBlur > 0.f)
@@ -5513,6 +5713,17 @@ void ASailboatPawn::SetupCapture()
 void ASailboatPawn::UpdateCapture(float DeltaSeconds)
 {
 	CaptureElapsed += DeltaSeconds;
+	if (CaptureCamera && CaptureBlur > 0.f)
+	{
+		// No motion blur while rain falls on this camera either (RainBlur.h, docs/rain-blur/): film mode's 180 degree shutter
+		// smeared the rain streaks over the water into bars in the film masters. The capture camera's settings win over the
+		// environment's, so the rain term is applied here too; an explicit -SailingMotionBlur=<a> still wins.
+		static SailingArgs::FCachedFlag ClassicRainBlur(TEXT("SailingClassicRainBlur"));
+		float Term = 1.f;
+		if (TActorIterator<ASailingEnvironment> It(GetWorld()); It) Term = It->GetRainBlurTerm();
+		CaptureBlurApplied = SailingRainBlur::CaptureAmount(CaptureBlur, bCaptureBlurExplicit, Term, ClassicRainBlur.Get());
+		CaptureCamera->PostProcessSettings.MotionBlurAmount = CaptureBlurApplied;
+	}
 	const FCapturePresetInfo& Info = CapturePresetInfo(CapturePreset);
 	const FBoatTelemetry& T = Boat.GetTelemetry();
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -5709,14 +5920,14 @@ void ASailboatPawn::WriteCaptureSettings() const
 		TEXT("  \"sun_elevation_deg\": %.1f,\n  \"sun_azimuth_deg\": %.1f,\n  \"sun_through_cloud\": %.2f,\n  \"meter_ev100\": %.2f,\n")
 		TEXT("  \"true_wind_kn\": %.1f,\n  \"true_wind_from_deg\": %.0f,\n  \"gust_intensity\": %.2f,\n")
 		TEXT("  \"boat\": \"%hs\",\n  \"reef\": %d,\n  \"spinnaker\": %s,\n  \"crew_kg\": %.0f,\n  \"seconds_into_capture\": %.1f,\n")
-		TEXT("  \"motion_blur\": %.2f,\n  \"film_quality\": %s\n}\n"),
+		TEXT("  \"motion_blur\": %.2f,\n  \"motion_blur_applied\": %.2f,\n  \"film_quality\": %s\n}\n"),
 		Info.Name, CaptureCamera->FieldOfView, Info.bBarrel ? TEXT("true") : TEXT("false"),
 		FMath::IsNaN(CaptureEV) ? TEXT("auto, frozen at 2.5 s") : *FString::Printf(TEXT("EV100 %.1f"), CaptureEV),
 		L.X / CmPerMeter, L.Y / CmPerMeter, L.Z / CmPerMeter, R.Pitch, R.Yaw, R.Roll, FMath::IsNaN(CaptureBearing) ? 0.f : CaptureBearing,
 		*Area, Latitude, Longitude, *Date, Hour, SunElevation, SunAzimuth, SunThroughCloud, MeterEV, // SunPosition works in degrees
 		T.TrueWindSpeed / kKnot, FMath::Fmod(FMath::RadiansToDegrees(T.Heading + T.TrueWindAngle) + 720.0, 360.0), Gust,
 		Boat.GetConfig().Name, Controls.Reef, Controls.bSpinnaker ? TEXT("true") : TEXT("false"), Boat.GetConfig().CrewMass, CaptureElapsed,
-		CaptureBlur, IsFilmMode() ? TEXT("true") : TEXT("false"));
+		CaptureBlur, CaptureBlurApplied, IsFilmMode() ? TEXT("true") : TEXT("false"));
 	FFileHelper::SaveStringToFile(Json, *(FPaths::ProjectSavedDir() / TEXT("Bench") / (CaptureName + TEXT(".camera.json"))));
 }
 

@@ -101,11 +101,16 @@ struct FSWWakeCellIn
 	float Depth;
 	float PrevDepth;
 	float Beside;        // the deepest draft of the four neighbours
-	float NearFroude;
+	float NearBowFoam;   // bow wave 4: the most a nearby hull's bow wave spills white (SW_WakeBowFoamShare)
+	float Limit;         // the cell's height limit (m): the nearby hulls' own, never below the state's (StateLimit)
+	float Tunnel;        // bow wave 4: the water between a multihull's hulls (0..1, her speed)
 	float Stir;
 	float PrevStir;
 	float PrevStirMid;
 	float NearStir;
+	float PrevLane;      // frigate teeth: the last step's lane stamp (0 but under a fitted hull)
+	float LaneFoam;      // frigate teeth: a fitted hull's lane (0..1)
+	float LaneDecay;     // exp(-Dt / FWakeGrid::LaneLifeFor)
 	float Lap;           // part 3: the waterline foam of the hulls within reach (0..1; 0 for the player's, FWakeGrid has none)
 	int Edge;
 	float Dt;
@@ -117,7 +122,14 @@ struct FSWWakeCellOut
 	float H;
 	float Velocity;
 	float Foam;
+	float LaneFoam;
 };
+
+/** Bow wave 4: how white a hull's bow wave spills at her length Froude number, from her own spill point (FWakeGrid::BowFoamShare). */
+SW_FUNC float SW_WakeBowFoamShare(float Froude, float Start)
+{
+	return Froude > Start ? smoothstep(Start, 1.4 * Start, Froude) : 0.0;
+}
 
 /** The cell's new height, velocity and foam after the transform (StepOnce's last per-cell loop). */
 SW_FUNC FSWWakeCellOut SW_WakeCell(FSWWakeCellIn In)
@@ -131,23 +143,33 @@ SW_FUNC FSWWakeCellOut SW_WakeCell(FSWWakeCellIn In)
 		Next *= K;
 		Vel *= K;
 	}
-	const float Kept = clamp(Next, -SW_WAKE_HEIGHT_CLAMP, SW_WAKE_HEIGHT_CLAMP);
+	const float Kept = clamp(Next, -In.Limit, In.Limit);
 	const float Rate = abs(Kept - In.OldH) / In.Dt;
 	float Churn = max(0.0, Rate - SW_WAKE_FOAM_RATE) * 1.2 + (In.PrevDepth > 0.04 && In.Depth < 0.005 ? 4.0 * In.PrevDepth : 0.0);
-	if (In.bBowFoam && In.Depth < 0.005 && In.NearFroude > 0.3 && Kept > 0.015)
+	if (In.bBowFoam && In.Depth < 0.005 && In.NearBowFoam > 0.0 && Kept > 0.015)
 	{
-		if (In.Beside > 0.02) Churn += 75.0 * (Kept - 0.015) * smoothstep(0.3, 0.42, In.NearFroude);
+		if (In.Beside > 0.02) Churn += 75.0 * (Kept - 0.015) * In.NearBowFoam;
+	}
+	if (In.Depth < 0.005 && In.Tunnel > 0.0)
+	{
+		if (Kept > 0.008) Churn += 120.0 * (Kept - 0.008) * In.Tunnel;
+		Churn += 0.15 * In.Tunnel * max(0.0, Rate - 0.1);
 	}
 	float Foam = clamp(In.Foam * exp(-In.Dt / SW_WAKE_FOAM_LIFE) + Churn * In.Dt * 2.0, 0.0, 1.0);
+	float Lane = In.LaneFoam;
 	if (In.PrevStir > 0.0 && In.Stir == 0.0)
 	{
 		Foam = max(Foam, 0.7 * min(In.PrevStirMid, In.NearStir));
+		if (In.PrevLane > 0.0) Lane = max(Lane, min(In.PrevLane, In.NearStir));
 	}
+	Lane *= In.LaneDecay;
+	Foam = max(Foam, Lane);
 	// Part 3: the water lapping white along another boat's waterline (the cells just outside her draft).
 	if (In.Lap > 0.0 && In.Depth < SW_WAKE_LAP_DEPTH && In.Beside > SW_WAKE_LAP_BESIDE) Foam = max(Foam, In.Lap);
 	O.H = Kept;
 	O.Velocity = Vel;
 	O.Foam = Foam;
+	O.LaneFoam = Lane;
 	return O;
 }
 
@@ -198,10 +220,25 @@ SW_FUNC float SW_WakeLap(float2 P, float4 Hull, float Lap, float Acc)
 }
 
 /** The fastest hull within reach of a cell (as Stir, 0..1) and the highest length Froude number: one hull's terms.
- *  Hull: (x, y from the grid's corner, reach squared, unused); Terms: (near stir, Froude). */
+ *  Hull: (x, y from the grid's corner, reach squared, her height limit); Terms: (near stir, Froude, lap, spill point). */
 SW_FUNC float2 SW_WakeNear(float2 P, float4 Hull, float2 Terms, float2 Acc)
 {
 	const float2 D = P - float2(Hull.x, Hull.y);
 	if (D.x * D.x + D.y * D.y < Hull.z) return float2(max(Acc.x, Terms.x), max(Acc.y, Terms.y));
 	return Acc;
+}
+
+/** Bow wave 4: the most a hull within reach spills white at her bow (x) and the highest height limit (y, from
+ *  SW_WAKE_HEIGHT_CLAMP): one hull's terms, as SW_WakeNear's. */
+SW_FUNC float2 SW_WakeNearLimits(float2 P, float4 Hull, float4 Terms, float2 Acc)
+{
+	const float2 D = P - float2(Hull.x, Hull.y);
+	if (D.x * D.x + D.y * D.y < Hull.z) return float2(max(Acc.x, SW_WakeBowFoamShare(Terms.y, Terms.w)), max(Acc.y, Hull.w));
+	return Acc;
+}
+
+/** The height the water draws (FWakeGrid::DrawnHeight): the state with a fitted hull's depression given back. */
+SW_FUNC float SW_WakeDrawnHeight(float H, float Fill)
+{
+	return clamp(H + Fill, -SW_WAKE_HEIGHT_CLAMP, SW_WAKE_HEIGHT_CLAMP);
 }

@@ -166,6 +166,27 @@ it shows, lift the patch's outer band a centimetre. `FWakeGrid::Init` gives the 
 never uses (14 MB on Ultra). When `#904` (foam memory, O4 bubble glow) merges first, fold `WakeBubble` into its
 `Bubble` (max) as well, so the albedo turns turquoise under the wake too.
 
+## Main merged Dec 11: frigate teeth and bow wave 4 on the GPU wake
+
+Main (0b60239, with #922 frigate teeth and #899 bow wave 4) was merged in for a Dec 18 try, still off by default. The GPU
+wake now does what `FWakeGrid::StepOnce` does on main:
+
+- `FWakeGrid::StampCell` returns every per-cell term (`FCellStamp`), and `StepOnce` and `GpuStamp` both use it. The GPU
+  stamp is two float4 a cell: (draft, stir, mid-stir, push), then (tunnel, lane stamp, 0, 0). The stamp and state
+  buffers on the GPU are two layers of N^2 (`SailingWake.usf`'s header); the state's second layer is (lane foam, fill).
+- Frigate teeth: `PressureCS` presses the push (a fitted hull's scaled section) and writes the fill; the output's height
+  is `SW_WakeDrawnHeight` (= `FWakeGrid::DrawnHeight`); the lane is stamped, laid and decays over `LaneLifeFor`; the
+  surface is held to `max(nearby hulls' MaxHeight, StateLimit)`. Switches come from `AWaterSurface::ApplyWakeSwitches`
+  (the CPU step's own), so `sailing.WakeFit`, `-SailingClassicWakePush`, `-SailingNoWakeFill` and
+  `-SailingWakeFitHead=` act the same with `-SailingGpuWater`.
+- Bow wave 4: each hull's spill point (`BowFoamFroude`, `HullTerms.w`) and height limit (`MaxHeight`, `HullPlace.w`),
+  and the tunnel between a multihull's hulls.
+
+`SailingSim.Visual.GpuWake.MatchesWakeGrid` now runs the J/22, the frigate (fitted, fill 0.44 m, lane 1.0) and the
+Hobie 16 (tunnel 1.0) against the CPU grid at 30 Hz and at frame times. In the cloud (shim build of WakeGrid.cpp against
+FGpuWakeReference), heights agree to 1.2e-3 of the largest or better, drawn heights the same, fold 7e-5, slick 1e-6, foam
+in every cell.
+
 ## Risks (part 1)
 
 - Mip generation on a UAV render target can differ per RHI; `MipCS` writes each level itself, so `bAutoGenerateMips`

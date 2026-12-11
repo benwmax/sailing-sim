@@ -1,0 +1,69 @@
+#include "Misc/AutomationTest.h"
+#include "RainBlur.h"
+#include "FilmMode.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+// No motion blur while rain falls (docs/rain-blur/, RainBlur.h): the rain term is 1 dry and 0 once streaks are drawn,
+// eases over a second both ways, scales the view's and the film camera's blur, the player's Off still wins, an explicit
+// -SailingMotionBlur still wins on the capture camera, and -SailingClassicRainBlur restores the blur in rain.
+
+namespace
+{
+	constexpr EAutomationTestFlags RainBlurFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRainBlurTest, "SailingSim.Visual.RainBlur", RainBlurFlags)
+
+bool FRainBlurTest::RunTest(const FString& Parameters)
+{
+	using namespace SailingRainBlur;
+
+	// The target: 1 with no rain, 0 with rain (the Light rain card's 1.5 mm/h is rain amount ~0.17; Rain 0.6).
+	TestEqual(TEXT("dry: the blur stays"), Target(0.f, false), 1.f);
+	TestEqual(TEXT("rain under the streaks' threshold: the blur stays"), Target(0.005f, true), 1.f);
+	TestEqual(TEXT("rain but no streaks drawn (no layers): the blur stays"), Target(0.6f, false), 1.f);
+	TestEqual(TEXT("Light rain card: no blur"), Target(0.17f, true), 0.f);
+	TestEqual(TEXT("Steady rain card (5 mm/h, ~0.32): no blur"), Target(0.32f, true), 0.f);
+	TestEqual(TEXT("heavy rain: no blur"), Target(0.6f, true), 0.f);
+	TestEqual(TEXT("full rain from FullRain"), Target(FullRain, true), 0.f);
+	const float Mid = Target(0.5f * (VisibleRain + FullRain), true);
+	TestTrue(TEXT("between: part of the blur"), Mid > 0.f && Mid < 1.f);
+
+	// The ease: at most 1 per second, both ways; a new environment starts at its target.
+	TestEqual(TEXT("a new environment in rain starts with no blur"), Step(1.f, 0.f, 0.016f, true), 0.f);
+	TestEqual(TEXT("half a second into rain: half the blur"), Step(1.f, 0.f, 0.5f, false), 0.5f, 1e-5f);
+	float T = 1.f;
+	for (int32 I = 0; I < 60; ++I) T = Step(T, 0.f, 1.f / 60.f, false);
+	TestEqual(TEXT("one second at 60 fps: gone"), T, 0.f, 1e-4f);
+	for (int32 I = 0; I < 30; ++I) T = Step(T, 1.f, 1.f / 60.f, false);
+	TestEqual(TEXT("rain stops: half back after half a second"), T, 0.5f, 1e-4f);
+	TestEqual(TEXT("a hitch does not overshoot"), Step(0.5f, 1.f, 3.f, false), 1.f);
+	TestEqual(TEXT("a zero step holds"), Step(0.3f, 1.f, 0.f, false), 0.3f);
+
+	// The player's and chase view: the look's 0.25 scaled.
+	TestEqual(TEXT("view, dry: 0.25"), ViewAmount(LookAmount, 1.f, false), 0.25f);
+	TestEqual(TEXT("view, rain: 0"), ViewAmount(LookAmount, 0.f, false), 0.f);
+	TestEqual(TEXT("view, rain, -SailingClassicRainBlur: 0.25"), ViewAmount(LookAmount, 0.f, true), 0.25f);
+	TestEqual(TEXT("Low, dry: the engine's 0.5 unchanged"), ViewAmount(EngineAmount, 1.f, false), 0.5f);
+
+	// The player's Motion blur row: Off wins in any weather; Auto and On keep the amount (so On = on, except in rain).
+	TestEqual(TEXT("row Off, dry: none"), ShownAmount(0, ViewAmount(LookAmount, 1.f, false)), 0.f);
+	TestEqual(TEXT("row Off, classic in rain: none"), ShownAmount(0, ViewAmount(LookAmount, 0.f, true)), 0.f);
+	TestEqual(TEXT("row On, dry: 0.25"), ShownAmount(1, ViewAmount(LookAmount, 1.f, false)), 0.25f);
+	TestEqual(TEXT("row On, rain: none"), ShownAmount(1, ViewAmount(LookAmount, 0.f, false)), 0.f);
+	TestEqual(TEXT("row Auto, dry: 0.25"), ShownAmount(-1, ViewAmount(LookAmount, 1.f, false)), 0.25f);
+
+	// The capture and film camera.
+	const float Film = CaptureMotionBlurAmount(TEXT("-SailingCapture=Tripod -SailingFilm"));
+	TestFalse(TEXT("film mode's 0.5 is not explicit"), CaptureMotionBlurExplicit(TEXT("-SailingCapture=Tripod -SailingFilm")));
+	TestTrue(TEXT("-SailingMotionBlur=0.3 is explicit"), CaptureMotionBlurExplicit(TEXT("-SailingFilm -SailingMotionBlur=0.3")));
+	TestEqual(TEXT("film, dry: 0.5"), CaptureAmount(Film, false, 1.f, false), 0.5f);
+	TestEqual(TEXT("film, rain: 0"), CaptureAmount(Film, false, 0.f, false), 0.f);
+	TestEqual(TEXT("film, rain, -SailingClassicRainBlur: 0.5"), CaptureAmount(Film, false, 0.f, true), 0.5f);
+	TestEqual(TEXT("film, rain, -SailingMotionBlur=0.3: 0.3 (explicit wins)"), CaptureAmount(0.3f, true, 0.f, false), 0.3f);
+	TestEqual(TEXT("reference stills stay at 0"), CaptureAmount(0.f, false, 1.f, false), 0.f);
+	return true;
+}
+
+#endif

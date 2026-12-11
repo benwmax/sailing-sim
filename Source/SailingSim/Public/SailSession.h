@@ -13,7 +13,8 @@ UENUM(BlueprintType)
 // Rain is last so the int uses of the others (SailCatalog::Expect) and old saves (string ids) keep their meaning; the
 // Conditions screen shows it after Overcast (SkyRowOrder). docs/ocean-gale/: Gale (the Ocean gale card, open sea only) is
 // after it for the same reason.
-enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain, Gale };
+// docs/rain-hits/: LightRain and SteadyRain are the Rain preset at a gentler rate (RainRateFor); Rain stays the heavy one.
+enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain, Gale, Waterspouts, LightRain, SteadyRain };   // new skies go last (saves name them; ints keep meaning)
 
 UENUM(BlueprintType)
 enum class ESailMode : uint8 { Free, Drill, Race, Passage };
@@ -141,6 +142,9 @@ public:
 	/** The weather preset (Sailing::EWeatherPreset) a sky choice runs on. */
 	static int32 WeatherPresetFor(ESailSky Sky);
 	static FString SkyName(ESailSky Sky);
+	/** docs/rain-hits/: the rain rate (mm/h) a sky holds the Rain preset at: Light rain 1.5, Steady rain 5; -1 for the rest
+	 *  (Rain keeps the preset's own 18). */
+	static double RainRateFor(ESailSky Sky);
 	/** docs/ocean-gale/: whether a preset card can be chosen in a world (Galveston-only and ocean-only cards). */
 	static bool PresetAvailable(const FSailPreset& Preset, int32 World);
 	/** docs/ocean-gale/: the Conditions screen's wind and gust sliders' tops in a world: 30 and 40 kn on the lake, 40 and 50 kn

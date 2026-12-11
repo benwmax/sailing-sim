@@ -898,6 +898,33 @@ namespace Sailing
 
 	namespace TrafficRoutes
 	{
+		int StartLeg(const std::vector<std::pair<double, double>>& Route, double CX, double CY, double MinDist, FPortableRandom& Rng, std::vector<int>& Used)
+		{
+			auto Taken = [&](int I) { return std::find(Used.begin(), Used.end(), I) != Used.end(); };
+			auto DistTo = [&](int I) { return std::hypot(Route[size_t(I)].first - CX, Route[size_t(I)].second - CY); };
+			std::vector<int> Candidates;
+			for (int I = 0; I + 1 < int(Route.size()); ++I)
+			{
+				const double D = DistTo(I);
+				if (D > MinDist && D < MinDist + 8000.0 && !Taken(I)) Candidates.push_back(I);
+			}
+			if (Candidates.empty())
+			{
+				double Best = 1e300;
+				int BestLeg = -1;
+				for (int I = 0; I + 1 < int(Route.size()); ++I)
+				{
+					if (Taken(I)) continue;
+					const double Off = std::fabs(DistTo(I) - MinDist);
+					if (Off < Best) { Best = Off; BestLeg = I; }
+				}
+				if (BestLeg >= 0) Candidates.push_back(BestLeg);
+			}
+			const int Leg = Candidates.empty() ? 0 : Candidates[size_t(Rng.UniformInt(0, int(Candidates.size()) - 1))];
+			Used.push_back(Leg);
+			return Leg;
+		}
+
 		bool ClearPath(const FLakeTerrain& Terrain, double AX, double AY, double BX, double BY, double MinDepth)
 		{
 			const double Len = std::hypot(BX - AX, BY - AY);

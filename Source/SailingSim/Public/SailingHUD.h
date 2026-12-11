@@ -7,10 +7,13 @@
 
 class ASailboatPawn;
 enum class ESailScreen : uint8;
-namespace Sailing { struct FBoatTelemetry; struct FBoatControls; struct FEasyAssists; }
+namespace Sailing { struct FBoatTelemetry; struct FBoatControls; struct FEasyAssists; struct FWeatherState; }
 
 /** Graphics G4: the coach's trim and safety tips (severity 0 note, 1 good, 2 caution, 3 fault). */
 SAILINGSIM_API void SailingCollectTips(const ASailboatPawn& Boat, const UWorld* World, TArray<TPair<FString, int32>>& Tips);
+/** The weather's lines of SailingCollectTips (squall, thunderstorm), all level 3. Feedback #38: the only live lines the
+ *  tip card keeps while the boat is capsized or knocked down. */
+SAILINGSIM_API void SailingCollectWeatherTips(const Sailing::FWeatherState& W, TArray<TPair<FString, int32>>& Tips);
 /** The boat's own tips (no weather), for the tests. Tied up, there is only the first line: no trim, irons or heel
  *  tips while the lines hold her (feedback #488). */
 SAILINGSIM_API void SailingCollectBoatTips(const Sailing::FBoatTelemetry& T, double WindwardSide, const Sailing::FBoatControls& C,
@@ -50,6 +53,14 @@ public:
 	void OpenFrontEnd(ESailScreen Screen);
 	void CloseFrontEnd();
 	void OpenPause();
+	/**
+	 * The game menu (HUD coaching plan slice 3, docs/game-menu/): Tab's menu of tabs, apart from the pause menu. Tab is the
+	 * ESailScreen of one of SSailFrontEnd::GameMenuTabs (a hotkey's), or -1 for the tab it was last closed on. It pauses
+	 * the sail except in a race. Nothing happens while another menu is up.
+	 */
+	void OpenGameMenu(int32 Tab, const FString& HandbookTip = FString());
+	/** The game menu on the Handbook, open at a learning tip's page (the "Why" of the tip on the water; docs/game-menu/). */
+	void OpenHandbook(const FString& TipId);
 	/** Graphics G7: the drill briefing or the quiz after it (paused, like the pause menu). */
 	void OpenLearning(ESailScreen Screen);
 	bool IsFrontEndOpen() const { return FrontEnd.IsValid() || Loading.IsValid(); }
@@ -66,7 +77,7 @@ private:
 	/** Coast instruments: compass (magnetic), depth sounder, log, GPS speed and course, tide and current. */
 	void DrawNavigation(const ASailboatPawn& Boat, float Top);
 	/** The chart view: the NOAA chart of the area with the aids, soundings, compass rose and the navigator's plot. */
-	void DrawChart(const ASailboatPawn& Boat);
+	void DrawChart(const ASailboatPawn& Boat, bool bInMenu = false);
 	/** Traffic: the rules callout (learning) or the rules score (game), signals heard, and the race panel. */
 	void DrawTraffic(const ASailboatPawn& Boat);
 	/** The ship's log page (Y). */
@@ -86,6 +97,8 @@ private:
 	TSharedPtr<class SSailHud> SlateHud;   // the in-game HUD (Graphics G4): replaces the canvas instruments
 	TSharedPtr<class SSailPhotoPanel> PhotoPanel;   // photo mode's panel and frame guides (docs/photo-mode/pc/)
 	bool bPausedByMenu = false;
+	/** The game menu's tab when it last closed (an ESailScreen; -1: none yet, the first tab). */
+	int32 LastGameMenuTab = -1;
 	/** -SailingUIScript=Enter,Down,Wait,... : keys sent to the menus every 0.6 s (the front end's end-to-end check). */
 	virtual void Tick(float DeltaSeconds) override;
 	double NextScriptKey = 0.0;

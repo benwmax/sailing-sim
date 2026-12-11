@@ -184,6 +184,10 @@ struct SAILINGSIM_API FSailSave
 		bool IsSceneDone(const FString& Id) const { const FSceneRecord* S = FindScene(Id); return S && S->bDone; }
 		/** A finished scene (the sim's FSceneResult, rule 8); an unfinished one changes nothing. */
 		SAILINGSIM_API void RecordScene(const Sailing::FSceneResult& Result, const FDateTime& NowUtc);   // MSVC: a nested struct does not inherit FSailSave's export
+		/** The handbook (docs/game-menu/): the learning tips the player has met, and those read in the handbook since,
+		 *  by tip id in the order met. Added in version 1 without a version change. */
+		TArray<FString> TipsSeen;
+		TArray<FString> TipsRead;
 		int32 RacesSailed = 0;
 		int32 RacesWon = 0;
 		int32 LogbookSessions = 0;

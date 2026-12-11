@@ -29,7 +29,7 @@ namespace Sailing
 		N = InN;
 		Cell = InCell;
 		const size_t NN = size_t(N) * size_t(N);
-		for (std::vector<float>* A : { &H, &Velocity, &Foam, &Slick, &Depth, &Stir, &StirMid, &PrevDepth, &PrevStir, &PrevStirMid }) A->assign(NN, 0.f);
+		for (std::vector<float>* A : { &H, &Velocity, &Foam, &Slick, &Depth, &Stir, &StirMid, &PrevDepth, &PrevStir, &PrevStirMid, &Push, &Tunnel, &Lane, &PrevLane, &LaneFoam, &Fill }) A->assign(NN, 0.f);
 		Fold.assign(NN, 1.f);
 		bHasDepth = false;
 	}
@@ -53,7 +53,8 @@ namespace Sailing
 			A.swap(B);
 		};
 		// FWakeGrid::Follow moves these (the previous stirs are taken from the current ones at the next step).
-		for (std::vector<float>* A : { &H, &Velocity, &Foam, &Slick, &Depth, &Stir, &StirMid, &PrevDepth }) Move(*A);
+		// The second layers (SailingWake.usf): the stamp's push, tunnel and lane; the state's lane foam and fill.
+		for (std::vector<float>* A : { &H, &Velocity, &Foam, &Slick, &Depth, &Stir, &StirMid, &PrevDepth, &Push, &Tunnel, &Lane, &LaneFoam, &Fill }) Move(*A);
 	}
 
 	void FGpuWakeReference::ApplyKicks(const std::vector<FKick>& Kicks)
@@ -86,9 +87,13 @@ namespace Sailing
 		PrevDepth = Depth;
 		PrevStir = Stir;
 		PrevStirMid = StirMid;
+		PrevLane = Lane;
 		Depth = Stamp.Depth;
 		Stir = Stamp.Stir;
 		StirMid = Stamp.StirMid;
+		Push = Stamp.Push.size() == NN ? Stamp.Push : Stamp.Depth;
+		Tunnel = Stamp.Tunnel.size() == NN ? Stamp.Tunnel : std::vector<float>(NN, 0.f);
+		Lane = Stamp.Lane.size() == NN ? Stamp.Lane : std::vector<float>(NN, 0.f);
 		if (!bHasDepth)
 		{
 			PrevDepth = Depth;
@@ -102,7 +107,7 @@ namespace Sailing
 		{
 			for (int C = 0; C < N; ++C)
 			{
-				float Sum = 0.f, Weight = 0.f;
+				float Sum = 0.f, Weight = 0.f, Fitted = 0.f;
 				for (int Y = -1; Y <= 1; ++Y)
 				{
 					for (int X = -1; X <= 1; ++X)
@@ -110,12 +115,15 @@ namespace Sailing
 						const int RR = R + Y, CC = C + X;
 						if (RR < 0 || RR >= N || CC < 0 || CC >= N) continue;
 						const float K = SW_WakeBlurWeight(X, Y);
-						Sum += K * Depth[size_t(RR) * N + CC];
+						const size_t J = size_t(RR) * N + CC;
+						Sum += K * Push[J];
+						if (Push[J] != Depth[J]) Fitted += K * Push[J];
 						Weight += K;
 					}
 				}
 				const size_t I = size_t(R) * N + C;
 				Pressure[I] = float(SW_WAKE_PRESSURE) * Sum / Weight;
+				Fill[I] = bFillFitted ? float(SW_WAKE_PRESSURE) * Fitted / Weight : 0.f;
 				Spec[2 * I] = H[I] + Pressure[I];
 				Spec[2 * I + 1] = Velocity[I];
 			}
@@ -150,7 +158,8 @@ namespace Sailing
 		FGpuWaveReference::Fft2(Out, N, 1.f);
 
 		// UpdateCS: the fold, then each cell's height, velocity and foam.
-		std::vector<float> NewH(NN), NewV(NN), NewFoam(NN);
+		std::vector<float> NewH(NN), NewV(NN), NewFoam(NN), NewLane(NN);
+		const float LaneDecay = std::exp(-Dt / std::max(LaneLife, 0.1f));
 		for (int R = 0; R < N; ++R)
 		{
 			const int Ru = std::max(R - 1, 0), Rd = std::min(R + 1, N - 1);
@@ -169,12 +178,15 @@ namespace Sailing
 					Fold[I] = 1.f;
 				}
 				float2 Near(0.f, 0.f);
+				float2 Limits(0.f, float(SW_WAKE_HEIGHT_CLAMP));
 				float Lap = 0.f;
 				const float2 P((float(R) + 0.5f) * Cell, (float(C) + 0.5f) * Cell);
 				for (const FHullNear& Hl : Hulls)
 				{
-					const float4 Place(Hl.X, Hl.Y, Hl.ReachSq, 0.f);
+					const float4 Place(Hl.X, Hl.Y, Hl.ReachSq, Hl.MaxHeight);
+					const float4 Terms(Hl.NearStir, Hl.Froude, Hl.Lap, Hl.BowFoamFroude);
 					Near = SW_WakeNear(P, Place, float2(Hl.NearStir, Hl.Froude), Near);
+					Limits = SW_WakeNearLimits(P, Place, Terms, Limits);
 					Lap = SW_WakeLap(P, Place, Hl.Lap, Lap);
 				}
 				FSWWakeCellIn In;
@@ -185,11 +197,16 @@ namespace Sailing
 				In.Depth = Depth[I];
 				In.PrevDepth = PrevDepth[I];
 				In.Beside = std::max(std::max(Depth[size_t(Ru) * N + C], Depth[size_t(Rd) * N + C]), std::max(Depth[size_t(R) * N + Cl], Depth[size_t(R) * N + Cr]));
-				In.NearFroude = Near.y;
+				In.NearBowFoam = Limits.x;
+				In.Limit = std::max(Limits.y, StateLimit);
+				In.Tunnel = Tunnel[I];
 				In.Stir = Stir[I];
 				In.PrevStir = PrevStir[I];
 				In.PrevStirMid = PrevStirMid[I];
 				In.NearStir = Near.x;
+				In.PrevLane = PrevLane[I];
+				In.LaneFoam = LaneFoam[I];
+				In.LaneDecay = LaneDecay;
 				In.Lap = Lap;
 				In.Edge = SW_WakeEdge(R, C, N);
 				In.Dt = Dt;
@@ -198,11 +215,13 @@ namespace Sailing
 				NewH[I] = O.H;
 				NewV[I] = O.Velocity;
 				NewFoam[I] = O.Foam;
+				NewLane[I] = O.LaneFoam;
 			}
 		}
 		H.swap(NewH);
 		Velocity.swap(NewV);
 		Foam.swap(NewFoam);
+		LaneFoam.swap(NewLane);
 
 		// SlickCS: the lane, from the old lane's neighbours (part 3: the bubbles on the fine hull grid, from this step's foam).
 		std::vector<float> NewSlick(NN);
@@ -219,5 +238,11 @@ namespace Sailing
 			}
 		}
 		Slick.swap(NewSlick);
+	}
+
+	float FGpuWakeReference::DrawnAt(int R, int C) const
+	{
+		const size_t I = size_t(R) * size_t(N) + size_t(C);
+		return SW_WakeDrawnHeight(H[I], Fill[I]);
 	}
 }

@@ -71,7 +71,8 @@ namespace SailingWake
 			SHADER_PARAMETER(uint32, N)
 			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, StateIn)
 			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, StampCur)
-			SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, PressureOut)
+			SHADER_PARAMETER(uint32, bFillFitted)
+			SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float2>, PressureOut)
 			SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float2>, Spec)
 		END_SHADER_PARAMETER_STRUCT()
 	};
@@ -102,8 +103,10 @@ namespace SailingWake
 			SHADER_PARAMETER(uint32, bBowFoam)
 			SHADER_PARAMETER(uint32, bFirst)
 			SHADER_PARAMETER(uint32, HullCount)
+			SHADER_PARAMETER(float, StateLimit)
+			SHADER_PARAMETER(float, LaneLife)
 			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float2>, Back)
-			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, PressureIn)
+			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float2>, PressureIn)
 			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, StateIn)
 			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, StampCur)
 			SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, StampPrev)
@@ -135,7 +138,9 @@ namespace SailingWake
 
 	constexpr int32 kMaxN = 512;   // FftCS's SW_FFT_MAX
 
-	FIntVector Groups8(int32 N) { return FIntVector(FMath::DivideAndRoundUp(N, 8), FMath::DivideAndRoundUp(N, 8), 1); }
+	FIntVector Groups8(int32 N, int32 Layers = 1) { return FIntVector(FMath::DivideAndRoundUp(N, 8), FMath::DivideAndRoundUp(N, 8), Layers); }
+	/** Stamp and state buffers hold two float4 layers of N^2 (SailingWake.usf's header). */
+	constexpr int32 kLayers = 2;
 
 	FRDGBufferRef Float4Buffer(FRDGBuilder& GraphBuilder, uint32 Count, const TCHAR* Name)
 	{
@@ -168,14 +173,15 @@ void SailingWakeRender(FRHICommandListImmediate& RHICmdList, FSailingWakeState& 
 	// The surface and the last stamp: flat on a new grid.
 	FRDGBufferRef StateBuf = nullptr;
 	FRDGBufferRef Cur = nullptr;
-	if (In.bReset || State.N != N || !State.State.IsValid() || !State.Stamp.IsValid())
+	if (In.bReset || State.N != N || State.Layers != kLayers || !State.State.IsValid() || !State.Stamp.IsValid())
 	{
-		StateBuf = Float4Buffer(GraphBuilder, NN, TEXT("SailingWakeState"));
-		Cur = Float4Buffer(GraphBuilder, NN, TEXT("SailingWakeStamp"));
+		StateBuf = Float4Buffer(GraphBuilder, kLayers * NN, TEXT("SailingWakeState"));
+		Cur = Float4Buffer(GraphBuilder, kLayers * NN, TEXT("SailingWakeStamp"));
 		AddClearUAVPass(GraphBuilder, GraphBuilder.CreateUAV(StateBuf), 0u);
 		AddClearUAVPass(GraphBuilder, GraphBuilder.CreateUAV(Cur), 0u);
 		AddClearUAVPass(GraphBuilder, GraphBuilder.CreateUAV(FRDGTextureUAVDesc(Out, 0)), FVector4f(0.f, 0.f, 0.f, 1.f));
 		State.N = N;
+		State.Layers = kLayers;
 		State.bHasDepth = false;
 	}
 	else
@@ -189,13 +195,13 @@ void SailingWakeRender(FRHICommandListImmediate& RHICmdList, FSailingWakeState& 
 	{
 		for (FRDGBufferRef* Field : { &StateBuf, &Cur })
 		{
-			FRDGBufferRef Moved = Float4Buffer(GraphBuilder, NN, TEXT("SailingWakeShifted"));
+			FRDGBufferRef Moved = Float4Buffer(GraphBuilder, kLayers * NN, TEXT("SailingWakeShifted"));
 			FShiftCS::FParameters* P = GraphBuilder.AllocParameters<FShiftCS::FParameters>();
 			P->N = uint32(N);
 			P->Move = In.Move;
 			P->ShiftSrc = GraphBuilder.CreateSRV(*Field);
 			P->ShiftDst = GraphBuilder.CreateUAV(Moved);
-			FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingWakeShift"), TShaderMapRef<FShiftCS>(ShaderMap), P, Groups8(N));
+			FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingWakeShift"), TShaderMapRef<FShiftCS>(ShaderMap), P, Groups8(N, kLayers));
 			*Field = Moved;
 		}
 	}
@@ -212,7 +218,7 @@ void SailingWakeRender(FRHICommandListImmediate& RHICmdList, FSailingWakeState& 
 		FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingWakeKicks"), TShaderMapRef<FKickCS>(ShaderMap), P, Groups8(N));
 	}
 
-	const int32 StampCount = FMath::Min(In.StampCells.Num(), In.StampValues.Num());
+	const int32 StampCount = FMath::Min(In.StampCells.Num(), In.StampValues.Num() / 2);
 	FRDGBufferRef StampCells = Upload(GraphBuilder, In.StampCells, TEXT("SailingWakeStampCells"));
 	FRDGBufferRef StampValues = Upload(GraphBuilder, In.StampValues, TEXT("SailingWakeStampValues"));
 	const int32 HullCount = FMath::Min(In.HullPlace.Num(), In.HullTerms.Num());
@@ -226,12 +232,12 @@ void SailingWakeRender(FRHICommandListImmediate& RHICmdList, FSailingWakeState& 
 		const bool bLast = S == In.Steps.Num() - 1;
 		// The last step's stamp becomes the previous one; this step's is scattered into a fresh buffer.
 		FRDGBufferRef Prev = Cur;
-		Cur = Float4Buffer(GraphBuilder, NN, TEXT("SailingWakeStamp"));
+		Cur = Float4Buffer(GraphBuilder, kLayers * NN, TEXT("SailingWakeStamp"));
 		{
 			FClearStampCS::FParameters* P = GraphBuilder.AllocParameters<FClearStampCS::FParameters>();
 			P->N = uint32(N);
 			P->StampDst = GraphBuilder.CreateUAV(Cur);
-			FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingWakeClearStamp"), TShaderMapRef<FClearStampCS>(ShaderMap), P, Groups8(N));
+			FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingWakeClearStamp"), TShaderMapRef<FClearStampCS>(ShaderMap), P, Groups8(N, kLayers));
 		}
 		if (StampCount > 0)
 		{
@@ -245,13 +251,14 @@ void SailingWakeRender(FRHICommandListImmediate& RHICmdList, FSailingWakeState& 
 				FIntVector(FMath::DivideAndRoundUp(StampCount, 64), 1, 1));
 		}
 
-		FRDGBufferRef Pressure = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(float), NN), TEXT("SailingWakePressure"));
+		FRDGBufferRef Pressure = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector2f), NN), TEXT("SailingWakePressure"));
 		FRDGBufferRef Spec = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector2f), NN), TEXT("SailingWakeSpec"));
 		{
 			FPressureCS::FParameters* P = GraphBuilder.AllocParameters<FPressureCS::FParameters>();
 			P->N = uint32(N);
 			P->StateIn = GraphBuilder.CreateSRV(StateBuf);
 			P->StampCur = GraphBuilder.CreateSRV(Cur);
+			P->bFillFitted = In.bFillFitted ? 1u : 0u;
 			P->PressureOut = GraphBuilder.CreateUAV(Pressure);
 			P->Spec = GraphBuilder.CreateUAV(Spec);
 			FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingWakePressure"), TShaderMapRef<FPressureCS>(ShaderMap), P, Groups8(N));
@@ -271,7 +278,7 @@ void SailingWakeRender(FRHICommandListImmediate& RHICmdList, FSailingWakeState& 
 		}
 		SailingWaveFFT::AddFft2(GraphBuilder, ShaderMap, Modes, N, In.bFold ? 2 : 1, 1.f);
 
-		FRDGBufferRef Updated = Float4Buffer(GraphBuilder, NN, TEXT("SailingWakeUpdated"));
+		FRDGBufferRef Updated = Float4Buffer(GraphBuilder, kLayers * NN, TEXT("SailingWakeUpdated"));
 		FRDGBufferRef Fold = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(float), NN), TEXT("SailingWakeFold"));
 		{
 			FUpdateCS::FParameters* P = GraphBuilder.AllocParameters<FUpdateCS::FParameters>();
@@ -282,6 +289,8 @@ void SailingWakeRender(FRHICommandListImmediate& RHICmdList, FSailingWakeState& 
 			P->bBowFoam = In.bBowFoam ? 1u : 0u;
 			P->bFirst = State.bHasDepth ? 0u : 1u;
 			P->HullCount = uint32(HullCount);
+			P->StateLimit = In.StateLimit;
+			P->LaneLife = FMath::Max(In.LaneLife, 0.1f);
 			P->Back = GraphBuilder.CreateSRV(Modes);
 			P->PressureIn = GraphBuilder.CreateSRV(Pressure);
 			P->StateIn = GraphBuilder.CreateSRV(StateBuf);
@@ -295,7 +304,7 @@ void SailingWakeRender(FRHICommandListImmediate& RHICmdList, FSailingWakeState& 
 		}
 		State.bHasDepth = true;
 
-		FRDGBufferRef Next = Float4Buffer(GraphBuilder, NN, TEXT("SailingWakeState"));
+		FRDGBufferRef Next = Float4Buffer(GraphBuilder, kLayers * NN, TEXT("SailingWakeState"));
 		{
 			FSlickCS::FParameters* P = GraphBuilder.AllocParameters<FSlickCS::FParameters>();
 			P->N = uint32(N);

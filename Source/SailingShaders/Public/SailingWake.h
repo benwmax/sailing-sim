@@ -21,9 +21,13 @@ struct FSailingWakeInputs
 	FIntPoint Move = FIntPoint(0, 0);    // FWakeGrid::FollowCorner's shift (rows, columns), before the steps
 	TArray<float> Steps;                 // this frame's steps (s): its time, cut to steps of at most FWakeGrid::kStepSeconds
 	TArray<uint32> StampCells;           // FWakeGrid::GpuStamp
-	TArray<FVector4f> StampValues;       // draft, stir, mid-stir, 0
-	TArray<FVector4f> HullPlace;         // FWakeGrid::GpuHullTerms: x, y from the corner, reach squared
-	TArray<FVector4f> HullTerms;         // near stir, Froude, waterline foam (part 3: 0 for the player's hulls)
+	TArray<FVector4f> StampValues;       // two a cell: (draft, stir, mid-stir, push), (tunnel, lane stamp, 0, 0)
+	TArray<FVector4f> HullPlace;         // FWakeGrid::GpuHullTerms: x, y from the corner, reach squared, height limit
+	TArray<FVector4f> HullTerms;         // near stir, Froude, waterline foam (part 3: 0 for the player's hulls), spill point
+	/** docs/frigate-teeth/ on the GPU: FWakeGrid::StateLimit, LaneLifeFor (s) and bFillFitted. */
+	float StateLimit = 0.6f;
+	float LaneLife = 4.f;
+	bool bFillFitted = true;
 	TArray<FVector4f> KickA;             // FWakeGrid::FKick: x, y from the corner, radius, down
 	TArray<FVector4f> KickB;             // foam, calm
 	bool bBowFoam = true;
@@ -40,9 +44,10 @@ struct FSailingWakeInputs
 class SAILINGSHADERS_API FSailingWakeState
 {
 public:
-	TRefCountPtr<FRDGPooledBuffer> State;    // height, velocity, foam, slick
-	TRefCountPtr<FRDGPooledBuffer> Stamp;    // the last step's stamp: draft, stir, mid-stir
+	TRefCountPtr<FRDGPooledBuffer> State;    // height, velocity, foam, slick; then lane foam, fill
+	TRefCountPtr<FRDGPooledBuffer> Stamp;    // the last step's stamp: draft, stir, mid-stir, push; then tunnel, lane stamp
 	int32 N = 0;
+	int32 Layers = 0;
 	bool bHasDepth = false;
 };
 

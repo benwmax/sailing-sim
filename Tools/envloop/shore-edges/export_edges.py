@@ -26,17 +26,21 @@ PIECE_M = 4.0        # ALakeTerrainActor::PlaceShoreEdges stretches each piece t
 VARIANTS = 3         # seeds a type (PlaceShoreEdges loads _0 .. _2)
 TYPES = ("bulkhead", "limestone", "timber", "claycut", "gravel", "mudflat", "reedcove")
 LIGHT_RATIO = 0.125
+# The reed cove's stand-in cattails and rushes (edge_kit.build_reedcove) stay out of the game pieces: baked into the bank they
+# could not bend in the wind, so ALakeTerrainActor::PlaceShoreEdges stands Track B's clumps (SM_Reeds_0/1, the wind twins) on
+# each reed cove instead (docs/wet-world/). The renders keep them.
+PLANT_PARTS = ("reeds", "heads")
 
 
 def piece_mesh(m):
-    """The kit mesh without its ground parts: vertices, faces, colours, smooth flags."""
+    """The kit mesh without its ground parts and stand-in plants: vertices, faces, colours, smooth flags."""
     V, F, C, S = m.arrays()
     keep = np.ones(len(F), bool)
     # Parts are recorded by triangle count in add() order: rebuild which triangles belong to a ground part.
     start = 0
     for Vp, Fp, part in zip(m.V, m.F, m.part_of):
         n = len(Fp)
-        if part in K.GROUND_PARTS:
+        if part in K.GROUND_PARTS or part in PLANT_PARTS:
             keep[start:start + n] = False
         start += n
     F, S = F[keep], S[keep]

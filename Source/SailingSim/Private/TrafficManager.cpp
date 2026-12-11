@@ -142,13 +142,21 @@ int32 ATrafficManager::AddPower(ETrafficKind Kind, double X, double Y, double He
 	{
 		Actor->Build(Kind, Name.StartsWith(TEXT("Tanker")));
 		PowerActors.Add(Id, Actor);
-		// -SailingNearShip=<m>: the player is moved this far abeam of the first ship, on her heading (measuring stills).
-		double NearM = 0.0;
+		// -SailingNearShip=<m>[,<deg>]: the player is moved this far abeam (to starboard) of the first ship, on her heading
+		// turned by <deg> (measuring stills; docs/ship-wake/: -55 or 125 lays her beam-on to the wake's cusp waves).
+		FString NearArg;
 		ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
-		if (Kind == ETrafficKind::Ship && GM && !GM->NearShipStart && FParse::Value(SailingArgs::Dev(), TEXT("SailingNearShip="), NearM) && NearM > 0.0)
+		if (Kind == ETrafficKind::Ship && GM && !GM->NearShipStart && FParse::Value(SailingArgs::Dev(), TEXT("SailingNearShip="), NearArg, false))
 		{
-			GM->NearShipStart = FLaunchSpot{ TEXT("Near ship"), X - NearM * FMath::Sin(Heading), Y + NearM * FMath::Cos(Heading), FMath::RadiansToDegrees(Heading) };
-			if (ASailboatPawn* Player = Cast<ASailboatPawn>(UGameplayStatics::GetPlayerPawn(this, 0))) Player->ResetBoat();
+			FString MStr, DegStr;
+			if (!NearArg.Split(TEXT(","), &MStr, &DegStr)) MStr = NearArg;
+			const double NearM = FCString::Atod(*MStr);
+			const double TurnDeg = DegStr.IsEmpty() ? 0.0 : FCString::Atod(*DegStr);
+			if (NearM > 0.0)
+			{
+				GM->NearShipStart = FLaunchSpot{ TEXT("Near ship"), X - NearM * FMath::Sin(Heading), Y + NearM * FMath::Cos(Heading), FMath::RadiansToDegrees(Heading) + TurnDeg };
+				if (ASailboatPawn* Player = Cast<ASailboatPawn>(UGameplayStatics::GetPlayerPawn(this, 0))) Player->ResetBoat();
+			}
 		}
 	}
 	return Id;
@@ -257,14 +265,8 @@ void ATrafficManager::Populate(int32 Level)
 	// Out and back along it: a loop of the channel's legs.
 	std::vector<std::pair<double, double>> Loop2 = Channel;
 	for (int32 I = int32(Channel.size()) - 2; I > 0; --I) Loop2.push_back(Channel[I]);
-	auto StartAlong = [&](double MinDist) -> int32
-	{
-		// A leg start at least MinDist from the player (ships appear in the distance, not on top of you).
-		TArray<int32> Candidates;
-		for (int32 I = 0; I + 1 < int32(Loop2.size()); ++I)
-			if (FVector2D::Distance(FVector2D(Loop2[I].first, Loop2[I].second), C) > MinDist && FVector2D::Distance(FVector2D(Loop2[I].first, Loop2[I].second), C) < MinDist + 8000.0) Candidates.Add(I);
-		return Candidates.Num() ? Candidates[Rng.UniformInt(0, Candidates.Num() - 1)] : 0;
-	};
+	std::vector<int> UsedLegs;   // no two vessels on one leg (TrafficRoutes::StartLeg)
+	auto StartAlong = [&](double MinDist) -> int32 { return TrafficRoutes::StartLeg(Loop2, C.X, C.Y, MinDist, Rng, UsedLegs); };
 	const int32 Ships = Level == 1 ? 1 : 2;
 	for (int32 I = 0; I < Ships + 1; ++I)
 	{
@@ -483,6 +485,52 @@ void ATrafficManager::RefreshStepTraceNames()
 #endif
 }
 
+void ATrafficManager::UpdateWakeSources(ASailingGameMode* GM, double PlayerX, double PlayerY)
+{
+	using namespace Sailing;
+	// The vessels whose wakes can reach her: moving power vessels within the wake's 1.5 km (plus their length), nearest first.
+	const double Now = Sim.GetTime();
+	const double Dt = LastWakeTime >= 0.0 ? Now - LastWakeTime : 0.0;
+	LastWakeTime = Now;
+	struct FCandidate { double Dist; FWakeSource Source; int32 Id; ETrafficKind Kind; double Reach; };
+	TArray<FCandidate, TInlineAllocator<16>> Near;
+	for (const FTrafficVessel& V : Sim.GetVessels())
+	{
+		if (V.IsSail()) continue;
+		FWakeSource S = FKelvinWake::SourceFor(V, Now);
+		// A turning boat's waves don't stand in a V behind her: fade it out from 2 to 8 deg a second of turn (the ship and
+		// the tug turn at 0.8 and 2; the powerboat's 15 takes hers away until she steadies).
+		double& Last = LastWakeHeading.FindOrAdd(V.Id, V.Power.Heading);
+		const double Rate = Dt > 1e-3 ? FMath::Abs(WrapAngle(V.Power.Heading - Last)) / Dt : 0.0;
+		Last = V.Power.Heading;
+		S.Amplitude *= 1.0 - SmoothStep(2.0 * kDegToRad, 8.0 * kDegToRad, Rate);
+		if (S.Amplitude <= 1e-3) continue;
+		const double D = FMath::Sqrt(FMath::Square(V.Power.X - PlayerX) + FMath::Square(V.Power.Y - PlayerY));
+		if (D > FKelvinWake::FadeEndM + V.Power.Type.Length) continue;
+		// Only wakes that will reach her with some height (drawing away outside her V, or small and far, they would only
+		// switch the water to its ship-wake permutation: docs/ship-wake/).
+		const double Reach = FKelvinWake::ReachHeight(S, PlayerX, PlayerY);
+		if (Reach < FKelvinWake::MinReachHeight) continue;
+		Near.Add({ D, S, V.Id, V.Kind, Reach });
+	}
+	Near.Sort([](const FCandidate& A, const FCandidate& B) { return A.Dist < B.Dist; });
+	TArray<FWakeSource> Sources;
+	FString Ids, Detail;
+	for (int32 I = 0; I < Near.Num() && I < FKelvinWake::MaxSources; ++I)
+	{
+		Sources.Add(Near[I].Source);
+		Ids += FString::Printf(TEXT("%d,"), Near[I].Id);
+		Detail += FString::Printf(TEXT(" [%s %.0f m off, %.1f kn, reach %.3f m]"), UTF8_TO_TCHAR(TrafficKindName(Near[I].Kind)), Near[I].Dist,
+			Near[I].Source.Speed / kKnot, Near[I].Reach);
+	}
+	if (Ids != LastWakeLog)
+	{
+		LastWakeLog = Ids;
+		UE_LOG(LogSailing, Log, TEXT("Ship wakes: %d sources%s"), Sources.Num(), *Detail);
+	}
+	GM->SetWakeSources(Sources);
+}
+
 void ATrafficManager::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -509,6 +557,7 @@ void ATrafficManager::Tick(float DeltaSeconds)
 	// Perf 1 fix 6: no traffic, no race and no horn sounding: keep the clock and skip the rest (0.9 ms on the PC).
 	if (Sim.GetVessels().empty() && !bRace && Blasts.IsEmpty())
 	{
+		GM->SetWakeSources({});
 		Sim.SetTime(GM->GetSimTime());
 		Player->GetMutableBoatModel().SetMovingObstacles({});
 		return;
@@ -523,6 +572,7 @@ void ATrafficManager::Tick(float DeltaSeconds)
 	{ SAILING_PERF_SCOPE(TrafficStep); Sim.Step(FMath::Clamp(GM->GetSimTime() - Sim.GetTime(), 0.0, 0.25)); }
 	// Other hulls near the player's boat, for her contact physics.
 	Player->GetMutableBoatModel().SetMovingObstacles(Sim.HullsNear(Me.X, Me.Y, 80.0, FTrafficSim::PlayerId));
+	UpdateWakeSources(GM, Me.X, Me.Y);
 
 	// Visuals.
 	FVector Camera = FVector::ZeroVector;

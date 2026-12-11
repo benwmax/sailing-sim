@@ -16,16 +16,20 @@ namespace Sailing
 	 */
 	struct SAILINGPHYSICS_API FGpuWakeReference
 	{
-		/** This step's hull stamp: per cell, the draft (m, faded into the sponge), stir and mid-stir (0..1). */
+		/** This step's hull stamp: per cell, the draft (m, faded into the sponge), stir and mid-stir (0..1); the push (m: the
+		 *  draft, or a fitted hull's scaled section; docs/frigate-teeth/), the tunnel (0..1, bow wave 4) and the lane stamp
+		 *  (0..1, a fitted hull's). Push, Tunnel and Lane may be left empty: push = draft, none of the others. */
 		struct FStamp
 		{
-			std::vector<float> Depth, Stir, StirMid;
+			std::vector<float> Depth, Stir, StirMid, Push, Tunnel, Lane;
 		};
 		/** A hull's reach terms (FWakeGrid::GpuHullTerms): its place from the grid's corner (m), the reach squared, the near
 		 *  stir and its length Froude number. */
 		struct FHullNear
 		{
 			float X = 0.f, Y = 0.f, ReachSq = 0.f, NearStir = 0.f, Froude = 0.f;
+			/** Bow wave 4: her height limit (m) and her bow wave's spill point (length Froude number). */
+			float MaxHeight = 0.6f, BowFoamFroude = 0.3f;
 			/** Part 3 (hull flow): the waterline foam this hull lays beside her (0..1; 0 for the player's). */
 			float Lap = 0.f;
 		};
@@ -41,8 +45,15 @@ namespace Sailing
 		bool bFold = true;
 		/** Part 3: the fine hull grid's channel: bubbles (SW_WakeBubbles) in the slick's place. */
 		bool bBubbles = false;
+		/** docs/frigate-teeth/: FWakeGrid::StateLimit, LaneLifeFor (s) and bFillFitted. */
+		float StateLimit = 0.6f;
+		float LaneLife = 4.f;
+		bool bFillFitted = true;
 		std::vector<float> H, Velocity, Foam, Slick, Fold;
 		std::vector<float> Depth, Stir, StirMid, PrevDepth, PrevStir, PrevStirMid;
+		std::vector<float> Push, Tunnel, Lane, PrevLane, LaneFoam, Fill;
+		/** The height the water draws (FWakeGrid::DrawnHeight). */
+		float DrawnAt(int R, int C) const;
 		bool bHasDepth = false;
 
 		void Init(int InN, float InCell);

@@ -1206,9 +1206,15 @@ namespace Sailing
 						// Hydrodynamics, 4.13). Along the chord it has no added mass, only its volume: a NACA section of t/c 0.12
 						// holds 0.68 t c per length. The other half of Morison's term, the added mass the fin drags when it moves
 						// itself, is already in the boat's sway and yaw (FBoatConfig::AddedMassRatio, AddedInertiaRatio).
+						// docs/frigate-big-seas/: the strip runs along the plate's longer side and its width is the shorter one. A
+						// fin deeper than its chord is the case above; a low, long plane (the frigate's keel, 48.7 m by 6.5 m, the
+						// J-Class's, a catamaran's skegs) carries pi/4 span^2 per metre of chord. Taking the chord as the width there
+						// gave the frigate's keel 12,500 t of carried water, about six times her own mass: the waves threw her
+						// sideways and over (89 deg) and she lost her way in a developed sea.
 						const double Span = P.Area / std::max(P.Chord, 1e-3);
 						const double Volume = 0.68 * 0.12 * P.Chord * P.Chord * Span;
-						const double Carried = 1.0 * kPi * 0.25 * P.Chord * P.Chord * Span;
+						const double Width = std::min(P.Chord, Span), Length = std::max(P.Chord, Span);
+						const double Carried = 1.0 * kPi * 0.25 * Width * Width * Length;
 						const Vec3 Accel = Q.Unrotate(OrbitalAccelerationAt(P.Center));
 						const double Scale = kWaterDensity * Wet * C.WaveFoilInertiaScale;
 						const Vec3 WaveForce(Scale * Volume * Accel.X, Scale * (Volume + Carried) * Accel.Y, 0.0);
