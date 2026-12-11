@@ -1,0 +1,51 @@
+# Rain drawn after motion blur (late route)
+
+Dec 18 release, brief `extra-rain-after-motion-blur.md` (storm research thread, Bean's "Put all four in", Dec 11 2026).
+Follows `docs/rain-blur/` (#933).
+
+## Why
+
+Since #933 the motion blur is switched off while rain falls, because the blur smeared the translucent rain streaks
+(which write no velocity) by the velocity of the water behind them into blocky, dithered bars. That works, but the whole
+picture loses its blur in rain. The late route keeps the blur on the world and draws the rain after it, so a streak can't
+be smeared.
+
+## What
+
+- The rain layers (`M_RainLate`) and the near drops (`M_RainDropsLate`) are drawn in the engine's after-motion-blur
+  translucency pass (`MTP_AfterMotionBlur`). `make_materials.py` builds both from the same code as `M_Rain` and
+  `M_RainDrops` (`build_rain(late=True)`, `build_rain_drops(late=True)`).
+- That pass draws **without a depth test** (UE 5.8 `TranslucentRendering.cpp`), so a late streak would draw over the
+  sail, the mast and the cabin's inside. Both late materials fade each streak out where the scene is nearer than it:
+  `saturate((SceneDepth - PixelDepth) / LateFade)`, `LateFade` 75 cm (`RainBlur.h LateFadeCm`), soft so the depth
+  picture's jitter shows no edge.
+- `RainBlur.h`: the route is live only when every streak the tier draws is late (`LateRouteLive`: the layers took
+  `M_RainLate` and the drop box took `M_RainDropsLate` or draws no drops). Live, the rain term stays 1: the view keeps
+  its 0.25 and the film camera its 0.5 in rain. A half-late rain keeps #933's rule (one normal-pass streak is enough to
+  draw a bar).
+- The far curtains and the rain wall are unchanged (they showed no bars).
+
+## Switches
+
+- Off by default until the checks pass (`SailingRainBlur::LateByDefault`; turning it on is that one line).
+- `-SailingRainLate`: the late route (layers and drops).
+- `-SailingRainEarly`: #933's rule whatever the default (streaks in the normal pass, blur off in rain).
+- `-SailingRainLateFade=<cm>`: the depth fade, for tuning without a rebuild.
+- `-SailingDebugRain`: the "Rain blur:" line names the route (`late`, `late asked, not live`, `normal`); the BeginPlay
+  "Rain:" line says the same.
+- `-SailingClassicRainBlur`: the blur in rain with the streaks in the normal pass (the bars, for pairs).
+
+## Step A (main 0b60239, no build, PC Ultra 1080p, storm thread's interim)
+
+- `-SailingClassicRainBlur` alone: bars, as on main before #933.
+- With `-SailingRainLate` (layers only were late then): the layers crisp with the blur on, but 4 of 120 stills showed
+  short wide slabs near the camera: most likely the near drops (still in the normal pass), being checked with
+  `-SailingNoRainDrops`. This build moves the drops too.
+
+## Checks (owed)
+
+Bars (#933's Mac bench and the PC's Ultra bench, film take at 0.5), hiding (helm with sail/mast/boom, cabin inside,
+chase; a tack at the helm), streak look against main (rain core, day, dusk, flash), real-speed motion (helm and chase,
+Medium and High), order (spray, curtains, lens drops, capsized, underwater), cost (gate storm view, same-session pairs,
+at most +0.1 ms; fair weather zero), Metal cook log for both late materials, `SailingSim.Visual.RainBlur`, `RainV2`.
+Any bar, rain over the sail or the cabin's inside that the fade can't remove, or shimmer ends the item; #933 stays.

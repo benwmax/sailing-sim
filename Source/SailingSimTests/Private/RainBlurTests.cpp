@@ -63,6 +63,22 @@ bool FRainBlurTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("film, rain, -SailingClassicRainBlur: 0.5"), CaptureAmount(Film, false, 0.f, true), 0.5f);
 	TestEqual(TEXT("film, rain, -SailingMotionBlur=0.3: 0.3 (explicit wins)"), CaptureAmount(0.3f, true, 0.f, false), 0.3f);
 	TestEqual(TEXT("reference stills stay at 0"), CaptureAmount(0.f, false, 1.f, false), 0.f);
+
+	// The late route (docs/rain-late/): asked for by -SailingRainLate (or the default), never with -SailingRainEarly or
+	// the classic rain; live only when every streak the tier draws is late; then the blur stays in rain.
+	TestEqual(TEXT("default: the late route follows LateByDefault"), LateRouteWanted(false, false, false), LateByDefault);
+	TestTrue(TEXT("-SailingRainLate asks for it"), LateRouteWanted(true, false, false));
+	TestFalse(TEXT("-SailingRainEarly wins over -SailingRainLate"), LateRouteWanted(true, true, false));
+	TestFalse(TEXT("classic rain: never late"), LateRouteWanted(true, false, true));
+	TestTrue(TEXT("layers and drops late: live"), LateRouteLive(true, true, 2000, true));
+	TestTrue(TEXT("layers late, no drops on the tier: live"), LateRouteLive(true, true, 0, false));
+	TestFalse(TEXT("drops left in the normal pass: not live (they would bar)"), LateRouteLive(true, true, 1000, false));
+	TestFalse(TEXT("no late layers: not live"), LateRouteLive(true, false, 0, false));
+	TestFalse(TEXT("not asked: not live"), LateRouteLive(false, true, 0, true));
+	TestEqual(TEXT("late route live, heavy rain: the blur stays"), Target(0.6f, true, true), 1.f);
+	TestEqual(TEXT("late route live: the view keeps 0.25 in rain"), ViewAmount(LookAmount, Target(0.6f, true, true), false), LookAmount);
+	TestEqual(TEXT("late route live: the film keeps 0.5 in rain"), CaptureAmount(Film, false, Target(0.6f, true, true), false), 0.5f);
+	TestTrue(TEXT("the depth fade is wider than a centimetre"), LateFadeCm >= 50.f && LateFadeCm <= 100.f);
 	return true;
 }
 

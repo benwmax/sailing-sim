@@ -623,16 +623,21 @@ void ASailingEnvironment::BeginPlay()
 	RainVeil = SailingRain::StreakVeil;
 	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainVeil="), RainVeil);
 	RainVeil = FMath::Clamp(RainVeil, 0.01f, 1.f);
-	if (!bClassicRain && FParse::Param(SailingArgs::Dev(), TEXT("SailingRainLate")))
+	// RainBlur.h's late route (docs/rain-late/): the layers and the drop box drawn after motion blur, so the blur stays on.
+	bRainLateWanted = SailingRainBlur::LateRouteWanted(FParse::Param(SailingArgs::Dev(), TEXT("SailingRainLate")),
+		FParse::Param(SailingArgs::Dev(), TEXT("SailingRainEarly")), bClassicRain);
+	bool bLayersLate = false;
+	if (bRainLateWanted)
 	{
 		if (UMaterialInterface* Late = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RainLate.M_RainLate"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 		{
 			for (UStaticMeshComponent* C : RainLayers)
 				if (C) C->SetMaterial(0, Late);
+			bLayersLate = true;
 		}
 		else
 		{
-			SAIL_LOG(Warning, TEXT("Rain: -SailingRainLate but no M_RainLate (run make_materials.py build_rain_late)"));
+			SAIL_LOG(Warning, TEXT("Rain: late route asked but no M_RainLate (run make_materials.py build_rain_late)"));
 		}
 	}
 	RainMids.Reset();
@@ -692,9 +697,22 @@ void ASailingEnvironment::BeginPlay()
 		const int32 Drops = (bClassicRain || NoDropsArg.Get())
 			? 0 : SailingRain::DropCountFor(int32(USailingSettings::Get()->Quality), DropsOverride);
 		RainDropsMid = nullptr;
+		bool bDropsLate = false;
 		if (RainDrops)
 		{
 			RainDrops->ClearInstances();
+			if (Drops > 0 && bRainLateWanted)
+			{
+				if (UMaterialInterface* LateDrops = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RainDropsLate.M_RainDropsLate"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+				{
+					RainDrops->SetMaterial(0, LateDrops);
+					bDropsLate = true;
+				}
+				else
+				{
+					SAIL_LOG(Warning, TEXT("Rain: late route asked but no M_RainDropsLate (run make_materials.py build_rain_drops_late)"));
+				}
+			}
 			if (Drops > 0)
 			{
 				RainDropsMid = RainDrops->CreateAndSetMaterialInstanceDynamic(0);
@@ -716,9 +734,20 @@ void ASailingEnvironment::BeginPlay()
 				}
 			}
 		}
+		bRainLateLive = SailingRainBlur::LateRouteLive(bRainLateWanted, bLayersLate, Drops, bDropsLate);
+		// -SailingRainLateFade=<cm>: the late materials' depth fade (RainBlur.h LateFadeCm), for tuning without a rebuild.
+		float LateFade = SailingRainBlur::LateFadeCm;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLateFade="), LateFade);
+		LateFade = FMath::Clamp(LateFade, 1.f, 1000.f);
+		if (bLayersLate)
+			for (UMaterialInstanceDynamic* Mid : RainMids)
+				if (Mid) Mid->SetScalarParameterValue(TEXT("LateFade"), LateFade);
+		if (bDropsLate && RainDropsMid) RainDropsMid->SetScalarParameterValue(TEXT("LateFade"), LateFade);
 	}
-	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier"), bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
-		RainDrops ? RainDrops->GetInstanceCount() : 0);
+	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier, %s"), bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
+		RainDrops ? RainDrops->GetInstanceCount() : 0,
+		bRainLateLive ? TEXT("late route live (drawn after motion blur, blur kept)")
+			: bRainLateWanted ? TEXT("late route asked but not live (blur off in rain)") : TEXT("normal pass (blur off in rain)"));
 	RainCurtainMaterial = RainCurtains->CreateAndSetMaterialInstanceDynamic(0);
 	// docs/rain-curtain-shafts: the far curtains' and the rain wall's uneven shafts (M_RainCurtain/M_RainWall ShaftGain, 1 by
 	// default, 0 flat). -SailingRainShafts=<f> tunes them without a material rebuild; unset, the wall keeps its plain material.
@@ -1575,7 +1604,7 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		// RainBlur.h: the motion blur goes as the streaks come (the same rain value and the same test that shows the layers
 		// and the drop box below), eased over a second; ApplyCameraLook reads it on the next frame.
 		const bool bStreaks = bRaining && (Drawn > 0 || RainDropsMid != nullptr);
-		RainBlurTerm = SailingRainBlur::Step(RainBlurTerm, SailingRainBlur::Target(float(RainHere), bStreaks), GetWorld()->GetDeltaSeconds(), !bRainBlurSeeded);
+		RainBlurTerm = SailingRainBlur::Step(RainBlurTerm, SailingRainBlur::Target(float(RainHere), bStreaks, bRainLateLive), GetWorld()->GetDeltaSeconds(), !bRainBlurSeeded);
 		bRainBlurSeeded = true;
 	}
 	// -SailingDebugRain: once a sim second, what the rain round the camera is doing (is it raining here, how strong, which
@@ -1596,9 +1625,10 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 			static SailingArgs::FCachedFlag ClassicRainBlurArg(TEXT("SailingClassicRainBlur"));
 			const bool bPhysical = UsesPhysicalCamera(USailingSettings::Get()->Quality);
 			const float Base = bPhysical ? SailingRainBlur::LookAmount : SailingRainBlur::EngineAmount;
-			SAIL_LOG(Display, TEXT("Rain blur: t %lld s, term %.2f, view amount %.3f (%s, %s), Motion blur row %d"),
+			SAIL_LOG(Display, TEXT("Rain blur: t %lld s, term %.2f, view amount %.3f (%s, %s), route %s, Motion blur row %d"),
 				Second, RainBlurTerm, SailingRainBlur::ViewAmount(Base, RainBlurTerm, ClassicRainBlurArg.Get()),
 				bPhysical ? TEXT("look 0.25") : TEXT("Low, engine 0.5"), ClassicRainBlurArg.Get() ? TEXT("classic: blur kept in rain") : TEXT("off in rain"),
+				bRainLateLive ? TEXT("late") : bRainLateWanted ? TEXT("late asked, not live") : TEXT("normal"),
 				USailingSettings::Get()->MotionBlur);
 		}
 	}

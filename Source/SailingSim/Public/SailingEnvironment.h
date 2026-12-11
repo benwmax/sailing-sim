@@ -84,6 +84,8 @@ public:
 	/** No motion blur while rain falls (RainBlur.h, docs/rain-blur/): 1 with no rain, 0 once streaks are drawn round the
 	 *  camera, eased over a second. ApplyCameraLook scales the view's blur by it; the capture camera reads it too. */
 	float GetRainBlurTerm() const { return RainBlurTerm; }
+	/** RainBlur.h: the rain streaks are drawn after motion blur (the blur is kept in rain). */
+	bool IsRainLateLive() const { return bRainLateLive; }
 
 private:
 	void FindSceneActors();
@@ -229,6 +231,9 @@ private:
 	/** RainBlur.h: the rain term (1 dry, 0 in rain) and whether it has taken its first value (a new actor starts at it). */
 	float RainBlurTerm = 1.f;
 	bool bRainBlurSeeded = false;
+	/** RainBlur.h's late route: asked for (-SailingRainLate, -SailingRainEarly) and live (every streak drawn late). */
+	bool bRainLateWanted = false;
+	bool bRainLateLive = false;
 	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
 	int64 RainDebugSecond = -1;
 	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
