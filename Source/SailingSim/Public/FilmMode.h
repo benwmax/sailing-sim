@@ -9,9 +9,9 @@
  * every piece is a launch switch, read through SailingArgs::Dev() (empty in Shipping).
  *
  *   -SailingFilm                     the offline quality boost (FilmQualityCVars, FilmPostProcess) and motion blur on in
- *                                    capture mode at a 180 degree shutter
+ *                                    capture mode at a 180 degree shutter, off while rain falls (RainBlur.h)
  *   -SailingMotionBlur=<amount>      capture mode keeps this much motion blur (0 = off, the reference stills' default;
- *                                    0.5 = a 180 degree shutter)
+ *                                    0.5 = a 180 degree shutter), in rain too: it wins over the rain term
  *   -SailingEV=<EV100>               locks the exposure in capture mode and, now, outside it too
  *   -SailingCapture=Tripod -SailingTripod=<distance m>,<height m>[,<hfov deg>]
  *                                    a tripod set up where the boat will pass (bearing as for the other world cameras:
@@ -150,6 +150,8 @@ struct SAILINGSIM_API FFilmTripod
 
 /** The capture's motion blur: 0 (the reference stills), or -SailingMotionBlur=<a>, or 0.5 with -SailingFilm. */
 SAILINGSIM_API float CaptureMotionBlurAmount(const TCHAR* CommandLine);
+/** -SailingMotionBlur=<a> given: that amount wins over the rain term (RainBlur.h), bars and all; film mode's own 0.5 does not. */
+SAILINGSIM_API bool CaptureMotionBlurExplicit(const TCHAR* CommandLine);
 
 /** The film quality boost's console variables (applied after the tier's, -SailingFilm only): the clouds rebuilt over
  *  frames with more samples (mode 0), the water's and Lumen's reflections at full resolution, a longer TSR history. */

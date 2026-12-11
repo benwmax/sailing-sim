@@ -80,6 +80,9 @@ public:
 
 	/** 0..1 brightness of the current lightning flash, for the HUD and audio. */
 	float GetFlash() const { return Flash; }
+	/** No motion blur while rain falls (RainBlur.h, docs/rain-blur/): 1 with no rain, 0 once streaks are drawn round the
+	 *  camera, eased over a second. ApplyCameraLook scales the view's blur by it; the capture camera reads it too. */
+	float GetRainBlurTerm() const { return RainBlurTerm; }
 
 private:
 	void FindSceneActors();
@@ -222,6 +225,9 @@ private:
 	float RainVeil = 0.3f;
 	/** -SailingRainBoldNear: the near layer's first, bolder look (RainV2.h LayerAt). */
 	bool bRainBoldNear = false;
+	/** RainBlur.h: the rain term (1 dry, 0 in rain) and whether it has taken its first value (a new actor starts at it). */
+	float RainBlurTerm = 1.f;
+	bool bRainBlurSeeded = false;
 	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
 	int64 RainDebugSecond = -1;
 	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */

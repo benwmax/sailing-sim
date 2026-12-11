@@ -303,6 +303,12 @@ float CaptureMotionBlurAmount(const TCHAR* CommandLine)
 	return FParse::Param(CommandLine, TEXT("SailingFilm")) ? 0.5f : 0.f;
 }
 
+bool CaptureMotionBlurExplicit(const TCHAR* CommandLine)
+{
+	float Amount = 0.f;
+	return FParse::Value(CommandLine, TEXT("SailingMotionBlur="), Amount);
+}
+
 TArray<FQualityCVar> FilmQualityCVars()
 {
 	TArray<FQualityCVar> V;

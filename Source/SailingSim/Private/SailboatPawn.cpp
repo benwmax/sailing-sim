@@ -31,6 +31,7 @@
 #include "WaterSurface.h"
 #include "SailingAudio.h"
 #include "SailingEnvironment.h"
+#include "RainBlur.h"
 #include "TrafficManager.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
@@ -5668,6 +5669,8 @@ void ASailboatPawn::SetupCapture()
 	FPostProcessSettings& PP = CaptureCamera->PostProcessSettings;
 	CaptureCamera->PostProcessBlendWeight = 1.f;
 	CaptureBlur = CaptureMotionBlurAmount(SailingArgs::Dev());
+	bCaptureBlurExplicit = CaptureMotionBlurExplicit(SailingArgs::Dev());
+	CaptureBlurApplied = CaptureBlur;   // UpdateCapture takes it down in rain each frame (RainBlur.h)
 	PP.bOverride_MotionBlurAmount = true;
 	PP.MotionBlurAmount = CaptureBlur;
 	if (CaptureBlur > 0.f)
@@ -5710,6 +5713,17 @@ void ASailboatPawn::SetupCapture()
 void ASailboatPawn::UpdateCapture(float DeltaSeconds)
 {
 	CaptureElapsed += DeltaSeconds;
+	if (CaptureCamera && CaptureBlur > 0.f)
+	{
+		// No motion blur while rain falls on this camera either (RainBlur.h, docs/rain-blur/): film mode's 180 degree shutter
+		// smeared the rain streaks over the water into bars in the film masters. The capture camera's settings win over the
+		// environment's, so the rain term is applied here too; an explicit -SailingMotionBlur=<a> still wins.
+		static SailingArgs::FCachedFlag ClassicRainBlur(TEXT("SailingClassicRainBlur"));
+		float Term = 1.f;
+		if (TActorIterator<ASailingEnvironment> It(GetWorld()); It) Term = It->GetRainBlurTerm();
+		CaptureBlurApplied = SailingRainBlur::CaptureAmount(CaptureBlur, bCaptureBlurExplicit, Term, ClassicRainBlur.Get());
+		CaptureCamera->PostProcessSettings.MotionBlurAmount = CaptureBlurApplied;
+	}
 	const FCapturePresetInfo& Info = CapturePresetInfo(CapturePreset);
 	const FBoatTelemetry& T = Boat.GetTelemetry();
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -5906,14 +5920,14 @@ void ASailboatPawn::WriteCaptureSettings() const
 		TEXT("  \"sun_elevation_deg\": %.1f,\n  \"sun_azimuth_deg\": %.1f,\n  \"sun_through_cloud\": %.2f,\n  \"meter_ev100\": %.2f,\n")
 		TEXT("  \"true_wind_kn\": %.1f,\n  \"true_wind_from_deg\": %.0f,\n  \"gust_intensity\": %.2f,\n")
 		TEXT("  \"boat\": \"%hs\",\n  \"reef\": %d,\n  \"spinnaker\": %s,\n  \"crew_kg\": %.0f,\n  \"seconds_into_capture\": %.1f,\n")
-		TEXT("  \"motion_blur\": %.2f,\n  \"film_quality\": %s\n}\n"),
+		TEXT("  \"motion_blur\": %.2f,\n  \"motion_blur_applied\": %.2f,\n  \"film_quality\": %s\n}\n"),
 		Info.Name, CaptureCamera->FieldOfView, Info.bBarrel ? TEXT("true") : TEXT("false"),
 		FMath::IsNaN(CaptureEV) ? TEXT("auto, frozen at 2.5 s") : *FString::Printf(TEXT("EV100 %.1f"), CaptureEV),
 		L.X / CmPerMeter, L.Y / CmPerMeter, L.Z / CmPerMeter, R.Pitch, R.Yaw, R.Roll, FMath::IsNaN(CaptureBearing) ? 0.f : CaptureBearing,
 		*Area, Latitude, Longitude, *Date, Hour, SunElevation, SunAzimuth, SunThroughCloud, MeterEV, // SunPosition works in degrees
 		T.TrueWindSpeed / kKnot, FMath::Fmod(FMath::RadiansToDegrees(T.Heading + T.TrueWindAngle) + 720.0, 360.0), Gust,
 		Boat.GetConfig().Name, Controls.Reef, Controls.bSpinnaker ? TEXT("true") : TEXT("false"), Boat.GetConfig().CrewMass, CaptureElapsed,
-		CaptureBlur, IsFilmMode() ? TEXT("true") : TEXT("false"));
+		CaptureBlur, CaptureBlurApplied, IsFilmMode() ? TEXT("true") : TEXT("false"));
 	FFileHelper::SaveStringToFile(Json, *(FPaths::ProjectSavedDir() / TEXT("Bench") / (CaptureName + TEXT(".camera.json"))));
 }
 
