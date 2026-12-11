@@ -824,7 +824,34 @@ void ASailingEnvironment::UpdateRainLight()
 	// Rain takes the light (LightningComfort.h RainGlow, docs/lightning-comfort/rain-light.md): after UpdateLightning, so
 	// it reads this frame's limited flash. -SailingClassicRainLight keeps M_Rain's fixed grey, for stills compared.
 	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicRainLight"));
-	const FLinearColor Glow = ClassicArg.Get() ? SailingLightning::RainBaseColor : SailingLightning::RainGlow(SceneAmbient, Flash);
+	// Rain at dusk (docs/rain-dusk/, LightningComfort.h RainDuskLight): the glow also follows the sky's light through
+	// sunset, which SceneAmbient's night ramp (from 2 degrees below the horizon) does not. -SailingClassicRainDusk keeps
+	// the light as it was (SceneAmbient alone); -SailingRainFloor=<f> moves the dimmest glow (0.08) for the night stills;
+	// -SailingDebugRainDusk logs the values every 2 s of game time.
+	static SailingArgs::FCachedFlag ClassicDuskArg(TEXT("SailingClassicRainDusk"));
+	static SailingArgs::FCachedFlag DebugDuskArg(TEXT("SailingDebugRainDusk"));
+	static uint32 FloorGen = MAX_uint32;
+	static float Floor = SailingLightning::RainAmbientFloor;
+	if (FloorGen != SailingArgs::Generation())
+	{
+		FloorGen = SailingArgs::Generation();
+		Floor = SailingLightning::RainAmbientFloor;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingRainFloor="), Floor);
+	}
+	const float Dusk = ClassicDuskArg.Get() ? 1.f : RainDuskLight;
+	const FLinearColor Glow = ClassicArg.Get() ? SailingLightning::RainBaseColor : SailingLightning::RainGlowAtDusk(SceneAmbient, Dusk, Flash, Floor);
+	if (DebugDuskArg.Get())
+	{
+		static double LastLog = -1e9;
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (Now - LastLog >= 2.0 || Now < LastLog)
+		{
+			LastLog = Now;
+			UE_LOG(LogSailing, Log, TEXT("Rain dusk: sun elevation %.2f, scene ambient %.4f, dusk light %.4f%s, floor %.3f, flash %.3f, rain colour G %.4f (classic light %.4f)"),
+				SunElevationDeg, SceneAmbient, Dusk, ClassicDuskArg.Get() ? TEXT(" (classic)") : TEXT(""), Floor, Flash, Glow.G,
+				SailingLightning::RainGlow(SceneAmbient, Flash).G);
+		}
+	}
 	// Rain v2: rain between you and a low, clear sun goes silver (RainV2.h SunGlint); steady, so it adds no flash.
 	const float Glint = (bClassicRain || ClassicArg.Get()) ? 0.f : SailingRain::SunGlint(SunVisibility, SunElevationDeg);
 	const FLinearColor GlintParam(float(SunDirection.X), float(SunDirection.Y), float(SunDirection.Z), Glint);
@@ -1053,6 +1080,22 @@ void ASailingEnvironment::UpdateSun(double Hour)
 	const float Night = 1.f - FMath::SmoothStep(-12.f, -2.f, float(Elevation));
 	NightAmount = Night;
 	SunElevationDeg = float(Elevation);
+	{
+		// Rain at dusk (docs/rain-dusk/): the sky's light at this sun, under this sky, over the same sky's at 10 degrees: the
+		// game's illuminance model with no direct beam (the diffuse sky and twilight: the light under a storm deck).
+		// -SailingRainDuskPower=<k> shapes it for fitting to stills (1: in step with the light).
+		static uint32 DuskGen = MAX_uint32;
+		static float DuskPower = 1.f;
+		if (DuskGen != SailingArgs::Generation())
+		{
+			DuskGen = SailingArgs::Generation();
+			DuskPower = 1.f;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingRainDuskPower="), DuskPower);
+		}
+		const double Dark = FMath::Clamp(double(W.CloudDarkness), 0.0, 1.0);
+		RainDuskLight = SailingLightning::RainDuskLight(SceneIlluminanceLux(Elevation, 0.0, Dark),
+			SceneIlluminanceLux(SailingLightning::RainDuskRefElevationDeg, 0.0, Dark), DuskPower);
+	}
 	SunDirection = FVector(FMath::Cos(Elevation * kDegToRad) * FMath::Cos(Azimuth * kDegToRad), FMath::Cos(Elevation * kDegToRad) * FMath::Sin(Azimuth * kDegToRad), FMath::Sin(Elevation * kDegToRad));
 	const float NightFloorEV = FMath::Lerp(-5.f, -3.f, Night); // EV100 floor: no full adaptation to the dark
 	const bool bPhysicalCamera = UsesPhysicalCamera(USailingSettings::Get()->Quality);

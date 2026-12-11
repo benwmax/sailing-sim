@@ -91,13 +91,40 @@ namespace SailingLightning
 	 *  doesn't turn the frame white). */
 	inline constexpr float RainFlashGain = 0.6f;
 
-	/** The rain's RainColor for the scene's ambient (0..1 of a clear day) and the flash's current level (0..1, limited). */
-	inline FLinearColor RainGlow(float SceneAmbient, float FlashLevel)
+	/** The rain's RainColor for the scene's ambient (0..1 of a clear day) and the flash's current level (0..1, limited).
+	 *  Floor: the dimmest glow (RainAmbientFloor; -SailingRainFloor= for the Mac's dusk and night stills). */
+	inline FLinearColor RainGlow(float SceneAmbient, float FlashLevel, float Floor = RainAmbientFloor)
 	{
-		const float Light = FMath::Clamp(SceneAmbient / RainRefAmbient, RainAmbientFloor, 1.f);
+		const float Light = FMath::Clamp(SceneAmbient / RainRefAmbient, FMath::Clamp(Floor, 0.f, 1.f), 1.f);
 		const float F = FMath::Clamp(FlashLevel, 0.f, 1.f) * RainFlashGain * RainBaseColor.B;
 		return FLinearColor(RainBaseColor.R * Light + RainFlashTint.R * F, RainBaseColor.G * Light + RainFlashTint.G * F,
 			RainBaseColor.B * Light + RainFlashTint.B * F, 1.f);
+	}
+
+	/**
+	 * Rain at dusk (docs/rain-dusk/, Dec 11 2026). SceneAmbient's only time-of-day term is the night ramp, which starts 2
+	 * degrees below the horizon: written for a clear sky, which stays bright through civil twilight. Under a storm deck
+	 * the scene loses its light well before that, but the rain kept 99% of its day glow at hour 17.67 (sun 3 degrees
+	 * down) while the exposure opened 3 stops for the dark scene, so every streak drew full white against black water.
+	 * The rain's light is now also scaled by RainDuskLight: the sky's light at this sun (the game's own illuminance model,
+	 * SceneIlluminanceLux with no direct beam: the diffuse sky and twilight, the light under a deck) over the same sky's
+	 * at RainDuskRefElevationDeg, held to 1 above it. From that elevation up nothing changes (the gate's storm view is at
+	 * about +13 degrees). The sky light itself is not changed. -SailingClassicRainDusk compares.
+	 */
+	inline constexpr float RainDuskRefElevationDeg = 10.f;
+
+	/** The rain's share of its day light at a low sun: the sky's light now over its light at RainDuskRefElevationDeg (lux,
+	 *  any units), raised to Power (1: in step with the light; for fitting to stills), 0..1. */
+	inline float RainDuskLight(double SkyLux, double RefSkyLux, float Power = 1.f)
+	{
+		const double Ratio = FMath::Clamp(SkyLux / FMath::Max(RefSkyLux, 1e-6), 0.0, 1.0);
+		return float(FMath::Pow(Ratio, double(FMath::Max(Power, 0.f))));
+	}
+
+	/** RainGlow with the dusk term: the ambient scaled by RainDuskLight, then the floor and the flash exactly as RainGlow. */
+	inline FLinearColor RainGlowAtDusk(float SceneAmbient, float DuskLight, float FlashLevel, float Floor = RainAmbientFloor)
+	{
+		return RainGlow(SceneAmbient * FMath::Clamp(DuskLight, 0.f, 1.f), FlashLevel, Floor);
 	}
 
 	/** The bolt is drawn at BoltAge (s since the strike): once, for BoltSeconds; the classic look blinks three times. */
