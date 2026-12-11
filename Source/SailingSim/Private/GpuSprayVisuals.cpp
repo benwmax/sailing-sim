@@ -96,12 +96,13 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
 	}
 	if (!GpuSprayMaterial)
 	{
-		GpuSprayMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SprayGpu.M_SprayGpu"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		// (Looked for once: a missing package is a disk search each time.)
+		static bool bMissing = false;
+		if (!bMissing) GpuSprayMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SprayGpu.M_SprayGpu"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!GpuSprayMaterial)
 		{
-			static bool bWarned = false;
-			if (!bWarned) UE_LOG(LogTemp, Warning, TEXT("GPU spray: M_SprayGpu is not built yet (scripts/make_materials.py build_spray_gpu); the CPU's spray stays."));
-			bWarned = true;
+			if (!bMissing) UE_LOG(LogTemp, Warning, TEXT("GPU spray: M_SprayGpu is not built yet (scripts/make_materials.py build_spray_gpu); the CPU's spray stays."));
+			bMissing = true;
 			return false;
 		}
 	}
