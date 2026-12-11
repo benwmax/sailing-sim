@@ -1360,6 +1360,24 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		// direct sun (docs/storm-sun-shadows/)
 		const bool bShadows = Elevation > 2.0 && SunShadowRule.bOn;
 		if (SunComp->CastShadows != bShadows) SunComp->SetCastShadows(bShadows);
+		// docs/storm-sun-shadows/ (water fade, step 0, measuring): -SailingSunSourceAngle=<deg> holds the sun's source angle, to
+		// see whether the water's shadow follows it with r.Water.SingleLayer.VSMFiltering=1. Logged once.
+		if (UDirectionalLightComponent* AngleSun = Cast<UDirectionalLightComponent>(SunComp))
+		{
+			static uint32 AngleGen = MAX_uint32;
+			static float ForcedAngle = -1.f;
+			if (AngleGen != SailingArgs::Generation())
+			{
+				AngleGen = SailingArgs::Generation();
+				ForcedAngle = -1.f;
+				FParse::Value(SailingArgs::Dev(), TEXT("SailingSunSourceAngle="), ForcedAngle);
+				if (ForcedAngle >= 0.f)
+				{
+					UE_LOG(LogSailing, Log, TEXT("Sun source angle held at %.2f deg (own %.2f)"), ForcedAngle, AngleSun->LightSourceAngle);
+				}
+			}
+			if (ForcedAngle >= 0.f && AngleSun->LightSourceAngle != ForcedAngle) AngleSun->SetLightSourceAngle(ForcedAngle);
+		}
 		const int32 CloudShadowSamples = Elevation < 0.0 ? 4 : (Elevation < 10.0 ? 6 : 80); // 80: the engine default
 		if (CloudShadowSamples != AppliedCloudShadowSamples)
 		{
