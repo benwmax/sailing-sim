@@ -371,8 +371,11 @@ namespace Sailing
 				}
 			}
 			R.Lines.push_back(Format("Classic layout against main's table (96 values): worst difference %.2g (limit 1e-7)", Worst));
-			R.Lines.push_back(Format("FOceanParams' new fields default to Classic and deep water: %s", FOceanParams().Layout == EOceanLayout::Classic && FOceanParams().DepthMeters == 0.0 ? "yes" : "NO"));
-			R.bPass = Worst <= 1e-7 && FOceanParams().Layout == EOceanLayout::Classic;
+			// A non-const default (a temporary's constant fields fold, and clang's -Wunreachable-code then calls the "NO" arm dead).
+			FOceanParams Defaults;
+			const bool bDefaults = Defaults.Layout == EOceanLayout::Classic && Defaults.DepthMeters == 0.0;
+			R.Lines.push_back(Format("FOceanParams' new fields default to Classic and deep water: %s", bDefaults ? "yes" : "NO"));
+			R.bPass = Worst <= 1e-7 && bDefaults;
 			return R;
 		}
 
