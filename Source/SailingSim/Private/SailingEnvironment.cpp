@@ -1640,9 +1640,9 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 			static SailingArgs::FCachedFlag ClassicRainBlurArg(TEXT("SailingClassicRainBlur"));
 			const bool bPhysical = UsesPhysicalCamera(USailingSettings::Get()->Quality);
 			const float Base = bPhysical ? SailingRainBlur::LookAmount : SailingRainBlur::EngineAmount;
-			SAIL_LOG(Display, TEXT("Rain blur: t %lld s, term %.2f, view amount %.3f (%s, %s), route %s, Motion blur row %d"),
+			SAIL_LOG(Display, TEXT("Rain blur: t %lld s, term %.2f, play view amount %.3f (%s, %s), route %s, Motion blur row %d (capture camera: see camera.json)"),
 				Second, RainBlurTerm, SailingRainBlur::ViewAmount(Base, RainBlurTerm, ClassicRainBlurArg.Get()),
-				bPhysical ? TEXT("look 0.25") : TEXT("Low, engine 0.5"), ClassicRainBlurArg.Get() ? TEXT("classic: blur kept in rain") : TEXT("off in rain"),
+				bPhysical ? TEXT("look 0.25") : TEXT("Low, engine 0.5"), ClassicRainBlurArg.Get() ? TEXT("classic: blur kept in rain") : bRainLateLive ? TEXT("kept in rain: late route") : TEXT("off in rain"),
 				bRainLateLive ? TEXT("late") : bRainLateWanted ? TEXT("late asked, not live") : TEXT("normal"),
 				USailingSettings::Get()->MotionBlur);
 		}
