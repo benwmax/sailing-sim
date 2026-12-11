@@ -3178,14 +3178,13 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const FVector Along = Span.GetSafeNormal(UE_SMALL_NUMBER, Level);
 				const float SpanM = float(Span.Size() / CmPerMeter);
 				const float NearestM = float(FMath::PointDistToSegment(Cam, W, W + Span) / CmPerMeter);
-				FVector Facing = ToCam - FVector::DotProduct(ToCam, Along) * Along;
-				if (Facing.SizeSquared() < 1.0) Facing = FVector::UpVector;   // (looking straight along it: lie flat)
-				const FVector SN = Facing.GetSafeNormal();
-				const FVector SY = FVector::CrossProduct(SN, Along);
+				// Faces the camera about its own line; looking straight along it, it lies as flat as its tilt lets it (straight up
+				// with the streak's own tilt taken out: Up as it was made a skewed basis, the ensure of Dec 11).
+				const FVector SN = SailingGaleSpray::SquareTo(Along, ToCam, FVector::UpVector, 1.0);
 				// Its root at the droplet (the crest it was torn from), the streak running downwind of it.
 				const FVector Centre = W + 0.5 * Span;
 				const float Alpha = SQ.Alpha * SmokeAlphaScale * SailingGaleSpray::SmokeNearFade(NearestM);
-				Xf[I] = FTransform(FMatrix(Along, SY, SN, FVector::ZeroVector).ToQuat(), Centre, FVector(SpanM, SQ.Width, 1.f));
+				Xf[I] = FTransform(SailingGaleSpray::BasisQuat(Along, SN), Centre, FVector(SpanM, SQ.Width, 1.f));
 				// -SailingDebugSprayLog: five live streamers a log, to tell off-screen, sub-pixel and under-water apart.
 				if (bLogSmoke && SmokeLogged < 5)
 				{
@@ -3216,12 +3215,12 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const FVector N = ToCam.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 			// Its motion across the view (m/s); spume's level motion only, so its streak lies along the water.
 			const FVector Vel = D.Kind == uint8(ESprayKind::Spume) ? FVector(D.V.X, D.V.Y, 0.0) : D.V;
-			FVector Across = Vel - FVector::DotProduct(Vel, N) * N;
+			const FVector Across = Vel - FVector::DotProduct(Vel, N) * N;
 			const float Smear = float(Across.Size());
-			if (Smear < 1e-3f) Across = FVector::CrossProduct(N, FVector::UpVector);
-			const FVector X = Across.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
-			const FVector Y = FVector::CrossProduct(N, X);
-			const FQuat Q = FMatrix(X, Y, N, FVector::ZeroVector).ToQuat();
+			// Still drops lie level across the view (Cross(N, Up), square to N): SquareTo keeps X unit and square to N even
+			// when the camera looks straight down at them.
+			const FVector X = SailingGaleSpray::SquareTo(N, Smear < 1e-3f ? FVector::CrossProduct(N, FVector::UpVector) : Across, FVector::ForwardVector);
+			const FQuat Q = SailingGaleSpray::BasisQuat(X, N);
 			const FSprayQuad Quad = SprayQuadFor(ESprayKind(D.Kind), D.Size, D.Age / D.Life, Dist, Smear, float(D.V.Z));
 			Xf[I] = FTransform(Q, W, FVector(Quad.Length, Quad.Width, 1.f));
 			Data[0] = Quad.Alpha * (D.Kind == uint8(ESprayKind::Spume) ? SpumeAlphaScale : D.Kind == uint8(ESprayKind::Mist) ? MistAlphaScale : 1.f);
