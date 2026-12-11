@@ -743,6 +743,21 @@ void ASailingEnvironment::BeginPlay()
 			for (UMaterialInstanceDynamic* Mid : RainMids)
 				if (Mid) Mid->SetScalarParameterValue(TEXT("LateFade"), LateFade);
 		if (bDropsLate && RainDropsMid) RainDropsMid->SetScalarParameterValue(TEXT("LateFade"), LateFade);
+		// The look ladder (docs/rain-late/): drawn late, the fine far streaks the temporal upscaler used to erase survive.
+		// -SailingRainLateGain="g0,g1,g2,g3" scales each layer's strength; -SailingRainLateMinPx=<px> each streak's least
+		// width (RainV2.h MinStreakPx, which kept far streaks from flickering under TAA, which this pass does not have).
+		FString GainText;
+		for (float& G : RainLateGain) G = 1.f;
+		if (bRainLateLive && FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLateGain="), GainText, false))
+			SailingRainBlur::ParseLateGains(GainText, RainLateGain);
+		float LateMinPx = -1.f;
+		if (bRainLateLive && FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLateMinPx="), LateMinPx))
+			for (UMaterialInstanceDynamic* Mid : RainMids)
+				if (Mid) Mid->SetScalarParameterValue(TEXT("MinPx"), FMath::Clamp(LateMinPx, 0.f, 4.f));
+		if (bRainLateLive)
+			SAIL_LOG(Display, TEXT("Rain late: fade %.0f cm, layer gains %.2f %.2f %.2f %.2f, min px %s"), LateFade,
+				RainLateGain[0], RainLateGain[1], RainLateGain[2], RainLateGain[3],
+				LateMinPx >= 0.f ? *FString::SanitizeFloat(LateMinPx) : TEXT("as RainV2"));
 	}
 	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier, %s"), bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
 		RainDrops ? RainDrops->GetInstanceCount() : 0,
@@ -1681,7 +1696,8 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		}
 		UMaterialInstanceDynamic* Mid = RainMids[I];
 		if (!Mid) continue;
-		Mid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * (bClassicRain ? 0.35f : L.Opacity) * RainDebugGain);
+		const float LateGain = (bRainLateLive && I < int32(UE_ARRAY_COUNT(RainLateGain))) ? RainLateGain[I] : 1.f;
+		Mid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * (bClassicRain ? 0.35f : L.Opacity) * RainDebugGain * LateGain);
 		if (bLogLayers)
 		{
 			// Is the layer really there: registered, visible, round the camera, its size, its material and the values the

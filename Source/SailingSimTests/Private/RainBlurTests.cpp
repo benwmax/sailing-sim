@@ -79,6 +79,13 @@ bool FRainBlurTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("late route live: the view keeps 0.25 in rain"), ViewAmount(LookAmount, Target(0.6f, true, true), false), LookAmount);
 	TestEqual(TEXT("late route live: the film keeps 0.5 in rain"), CaptureAmount(Film, false, Target(0.6f, true, true), false), 0.5f);
 	TestTrue(TEXT("the depth fade is wider than a centimetre"), LateFadeCm >= 50.f && LateFadeCm <= 100.f);
+	float Gains[LateGainLayers];
+	ParseLateGains(TEXT("1,1,0.25,0"), Gains);
+	TestTrue(TEXT("late gains: far 0.25, mist 0"), Gains[0] == 1.f && Gains[1] == 1.f && Gains[2] == 0.25f && Gains[3] == 0.f);
+	ParseLateGains(TEXT("0.5"), Gains);
+	TestTrue(TEXT("late gains: missing entries stay 1"), Gains[0] == 0.5f && Gains[1] == 1.f && Gains[3] == 1.f);
+	ParseLateGains(TEXT("9,x,-1"), Gains);
+	TestTrue(TEXT("late gains: held to 0..2, junk ignored"), Gains[0] == 2.f && Gains[1] == 1.f && Gains[2] == 0.f);
 	return true;
 }
 

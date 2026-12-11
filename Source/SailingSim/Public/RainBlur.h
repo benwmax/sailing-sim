@@ -53,6 +53,22 @@ namespace SailingRainBlur
 	/** The late materials' soft edge where the scene is nearer than a streak (cm): wider than the depth picture's jitter. */
 	inline constexpr float LateFadeCm = 75.f;
 
+	/** The late route draws the fine far streaks the normal pass's temporal upscaler erased (storm thread, step A: about five
+	 *  times the streaks on matched crops, all fine short far ones). Per-layer strength for the look ladder, near to far:
+	 *  -SailingRainLateGain="g0,g1,g2,g3" (missing entries stay 1, each held to 0..2). */
+	inline constexpr int32 LateGainLayers = 4;
+	inline void ParseLateGains(const FString& Text, float (&Out)[LateGainLayers])
+	{
+		for (float& G : Out) G = 1.f;
+		TArray<FString> Parts;
+		Text.ParseIntoArray(Parts, TEXT(","), false);
+		for (int32 I = 0; I < Parts.Num() && I < LateGainLayers; ++I)
+		{
+			const FString P = Parts[I].TrimStartAndEnd();
+			if (!P.IsEmpty() && P.IsNumeric()) Out[I] = FMath::Clamp(FCString::Atof(*P), 0.f, 2.f);
+		}
+	}
+
 	/** Is the late route asked for: -SailingRainEarly wins, then -SailingRainLate, then the default; never with the classic
 	 *  rain (its two old cylinders have no late material). */
 	inline bool LateRouteWanted(bool bArgLate, bool bArgEarly, bool bClassicRain)

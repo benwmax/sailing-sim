@@ -31,6 +31,11 @@ be smeared.
 - `-SailingRainLate`: the late route (layers and drops).
 - `-SailingRainEarly`: #933's rule whatever the default (streaks in the normal pass, blur off in rain).
 - `-SailingRainLateFade=<cm>`: the depth fade, for tuning without a rebuild.
+- `-SailingRainLateGain="g0,g1,g2,g3"`: each layer's strength in the late route, near to far (1 = today's). For the look
+  ladder: drawn late, the fine far streaks the temporal upscaler used to erase survive (step A: about five times the
+  streaks on matched crops, the big ones unchanged).
+- `-SailingRainLateMinPx=<px>`: each layer streak's least width in the late route (RainV2's 1.5 px was there to stop far
+  streaks flickering under TAA, which this pass does not have). The "Rain late:" log line gives the values in use.
 - `-SailingDebugRain`: the "Rain blur:" line names the route (`late`, `late asked, not live`, `normal`); the BeginPlay
   "Rain:" line says the same.
 - `-SailingClassicRainBlur`: the blur in rain with the streaks in the normal pass (the bars, for pairs).
@@ -41,6 +46,10 @@ be smeared.
 - With `-SailingRainLate` (layers only were late then): the layers crisp with the blur on, but 4 of 120 stills showed
   short wide slabs near the camera: most likely the near drops (still in the normal pass), being checked with
   `-SailingNoRainDrops`. This build moves the drops too.
+
+Step A page (PC, storm thread's verdict Dec 11 18:02 UTC): the slabs are the near drops under the kept blur; late layers
+with the blur off, or with the drops hidden, are clean. Drawn late, the rain carries about five times the streaks (all
+fine short far ones): hence the gain and min-width switches above.
 
 ## Checks (owed)
 

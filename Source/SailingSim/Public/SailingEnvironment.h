@@ -234,6 +234,8 @@ private:
 	/** RainBlur.h's late route: asked for (-SailingRainLate, -SailingRainEarly) and live (every streak drawn late). */
 	bool bRainLateWanted = false;
 	bool bRainLateLive = false;
+	/** Late route only: each layer's strength (-SailingRainLateGain="g0,g1,g2,g3", near to far; 1 = as today's Opacity). */
+	float RainLateGain[4] = { 1.f, 1.f, 1.f, 1.f };
 	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
 	int64 RainDebugSecond = -1;
 	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
