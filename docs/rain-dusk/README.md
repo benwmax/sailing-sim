@@ -1,6 +1,6 @@
 # Rain at dusk: the streaks dim with the light
 
-Dec 18 storm extra (brief: the storm research thread's `extra-rain-dusk-brightness.md`, Dec 11 2026). Code only: no
+Storm extra for the Dec 18 release, built Dec 11 2026 (brief: the storm research thread's `extra-rain-dusk-brightness.md`). Code only: no
 material change, no label. Stacked on the rain light of `docs/lightning-comfort/rain-light.md`.
 
 ## What was wrong
@@ -11,9 +11,8 @@ water 17.7 against 71.7) and every streak drawn full white.
 
 `M_Rain`'s `RainColor` is `RainGlow(SceneAmbient, Flash)`. `SceneAmbient` (closed deck x storm darkness x night) has one
 time-of-day term, the night ramp `1 - smoothstep(-12, -2, sun elevation)`, written for a clear sky that stays bright
-through civil twilight. At -3 degrees it is about 0.03 (the rain kept 0.99 of its day glow), at hour 17.67's -5.2 about 0.22
-(0.78 kept), while the sky behind it lost
-its light, and the exposure, opening about 3 stops for the dark scene (to the night floor), made the undimmed streaks
+through civil twilight. The rain keeps `lerp(1, 0.08, Night)` of its day glow: 0.97 at -3 degrees (Night 0.03) and 0.78
+at hour 17.67's -5.2 (Night 0.24), while the sky behind it lost its light, and the exposure, opening about 3 stops for the dark scene (to the night floor), made the undimmed streaks
 brighter still.
 
 A rough check that the game's own light model describes the scene: by the illuminance model (`SceneIlluminanceLux`,
@@ -35,7 +34,10 @@ luma 71.7 -> 17.7 is about 4.4 stops in linear light (gamma 2.2), plus the 3.3 s
 ## The look change
 
 Rain at dusk and at night under cloud is now dim: faint streaks that still read as rain in front of a lit shore, and
-white only in a lightning flash. By day (sun 10 degrees and up) it is exactly as before. Light rain and Steady rain at
+white only in a lightning flash. From sun 10 degrees up it is exactly as before. Below 10 degrees it already dims under
+the deck (0.67 of the day glow at +5, 0.30 at +1), as the light does. The term follows `CloudDarkness`, so the same dimming
+applies under a fair sky's rain at a low sun; on a moonlit night only the floor holds the rain (the model's moon term is
+tiny against the 10-degree reference). Light rain and Steady rain at
 dusk improve the same way.
 
 `ASailingEnvironment::UpdateSun` sets `RainDuskLight` each frame from `SceneIlluminanceLux(elevation, 0, darkness)` over
@@ -50,7 +52,7 @@ Model values under the Thunderstorm's deck (darkness 0.85):
 | +5 | 0.67 | 0.67 | 1 |
 | +1 | 0.30 | 0.30 | 1 |
 | -1 | 0.03 | 0.04 (floor) | 0.99 |
-| -3 | 0.005 | 0.04 (floor) | 0.99 |
+| -3 | 0.005 | 0.04 (floor) | 0.97 |
 | -5.2 (hour 17.67, Dec 10) | ~0.0005 | 0.04 (floor) | 0.78 |
 | night | ~0 | 0.04 (floor) | 0.08 |
 
@@ -85,11 +87,15 @@ night as before; the flash's glint the same at dusk as by day; power and clamps.
 4. Medium and Ultra: one dusk pair each.
 5. Cost: one same-session pair on the storm view, High (one scalar per frame; none expected).
 
-## Results (Mac, Dec 11, job p932: main 69b4042b4 vs head 2e064ea38, gate storm view, High, lightning off, stills at 12 s)
+## Results
+
+### Ladder and floor pick (Mac, Dec 11, job p932: main 69b4042b4 vs head 2e064ea38, floor 0.08 and overrides; gate storm view, High, lightning off, stills at 12 s)
 
 Stills page: https://claude.ai/artifact/UscU5d3XQK23RfRhLifBDK
 
-- Day and early dusk: sun +12.9, +4.4 and +0.3 degrees, sky band and whole frame within 0.2 luma of main.
+- Sun +12.9: the same as main (the rain colour identical, G 0.58). At +4.4 and +0.3 the rain is dimmed by design (0.67 and
+  0.30 of the day glow); the sky band and whole-frame means stay within 0.2 luma of main there only because thin streaks
+  hardly move a frame mean, so that is not evidence those steps are unchanged.
 - Whole-frame p99, main vs head at floors 0.08 / 0.02 / 0: -1.6 deg 246 vs 165 / 160 / 160; -3.7 deg 245 vs 161 / 106 / 105;
   -6.7 deg 235 vs 125 / 103 / 102; -10.6 deg 185 vs 107 / 104 / 104; night 162 vs 106 / 104 / 104; night, lit marina
   175 vs 116 / 104 / 103.
@@ -104,5 +110,13 @@ Stills page: https://claude.ai/artifact/UscU5d3XQK23RfRhLifBDK
   water in the head still: a capture artefact).
 - Cost, storm view hour 16, High, same session: 52.3 / 52.2 fps warm, 50.8 / 51.9, 52.0 / 52.1 (main / head): none.
 
-Owed before ready, on the 0.04 head: one dusk still each of Light rain, Steady rain, Medium and Ultra, the tests; PC MSVC
-and one dusk pair when the PC is back.
+### Final head (00d96151a, floor 0.04)
+
+- Mac (job p932g, page https://claude.ai/artifact/Rxe79vbZZ4M5NTgL8AqMqA): build clean, Visual 194/194 (LightningComfort and
+  RainDusk pass), Smoke 41/41, full package with no failed materials; the log shows floor 0.040. Hour 17.67 (Dec 10), main vs
+  head, whole-frame mean/p99: Light rain 34.8/129 vs 33.2/119; Steady rain 34.9/125 vs 33.9/121; Medium storm view 51.7/229
+  vs 47.8/104 (taken twice, the same to 0.2; no bars); Ultra 57.7/247 vs 48.9/138. Streaks still visible on every still, dim.
+  Storm research thread: look PASS.
+- PC (job W932, page https://claude.ai/artifact/P5hPkXTNPNbHXF8NcepRB3): MSVC 0 warnings, RainDusk and LightningComfort pass,
+  Visual 194, Smoke 41, package clean; dusk stills High and Ultra with no bars, water band luma main to head High 17.9 to
+  14.7, Ultra 25.1 to 18.5.
