@@ -100,7 +100,38 @@ Old saves keep their meaning (the new skies are last in `ESailSky`; saves name s
    and the fair-weather slip view, Medium and High. Budget: 0.10 ms Medium, 0.15 ms High in rain; nothing in dry weather.
 4. PC: MSVC build, the tests, Ultra stills at 4K, the two cards and the Sky row from the menu.
 
-## Step 2 (Jan 15)
+## Step 2: the rain line and the mist
 
-A rain line crossing the water with the shower's edge, mist over the surface in a downpour, splash sprites from the near
-drop box, bubbles, and tuning for the open sea.
+**The rain line.** The water had one rain amount, the boat's, so the whole lake was rained on or dry together and a
+shower never arrived across the water. Where a front carries the rain (a thunderstorm, a squall), `AWaterSurface` now
+samples the rain along the front's direction of travel through the camera, four times a second, and fits one soft step
+to it (`RainLine.h`, `SailingRainLine::FitRainLine`): where the edge is, how wide, and the rain on each side. The water
+material reads it back (`RAIN_LINE_CODE`, three vectors: `RainLine`, `RainLineA`, `RainLineB`) and makes the rain local
+before anything else uses it, so the rings, specks, fizz, the matte water and the far veil all stop at the rain's edge,
+and the edge crosses the lake with the storm. The camera's side of the edge keeps the boat's own rain, so near the boat
+nothing changes from step 1. Light rain, Steady rain and Rain are the same everywhere: no line.
+
+**The mist.** In a downpour the splashes' spray hangs over the water as a pale haze. It is drawn on the water (not in
+the air): none below 15 mm/h, full at 100, gathering over 80 m of distance, and only where the eye looks along the
+water. Looking down from a height the hits themselves show.
+
+Switches: `-SailingNoRainLine` (one rain for the whole water, as in step 1), `-SailingRainMist=<gain>` (0: none; 1 the
+default). `-SailingDebugRainHits` also logs "Rain line: on/off, travel, edge, half width, rain before / past, mist gain".
+Tests: `SailingSim.Visual.RainLine`; `Tools/rain/check_rain_hits.py` holds `RAIN_LINE_CODE` and the mist lines.
+
+Checks owed (Mac and PC):
+
+1. Rebuild the four water materials (`MATERIALS_ONLY=build_water_v4`), cook, grep the package log for "Failed to compile
+   Material".
+2. By eye: a lake thunderstorm arriving (`-SailingWeather=Thunderstorm`, weather times either side of the rain's
+   arrival; a camera looking toward the storm from a few metres up): dry water near, stippled matte water under the
+   rain, a soft edge that moves with the storm, in step with the rain curtains. The same stills with
+   `-SailingNoRainLine`. Then inside the downpour with and without `-SailingRainMist=0`. No hard line, no banding, no
+   pop four times a second.
+3. Cost on the gate's storm view, Medium and High, main against head, alternating rounds in one session. The line is a
+   dot product and a smoothstep, the mist an `exp`: the aim is no measurable cost.
+4. PC: MSVC build, the tests, Ultra stills.
+
+## Later
+
+Splash sprites from the near drop box, bubbles, and tuning for the open sea.

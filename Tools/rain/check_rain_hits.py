@@ -104,6 +104,16 @@ MIRRORED = [
     "float fSz = frac(fHb * 31.7);",
     "rainSplash = max(rainSplash, RainHits.x * lerp(0.2, 0.5, fSz) * (1.0 - smoothstep(0.12, 0.3 + 0.15 * fSz, length(fq - fC))) * (1.0 - fAge) * fHit * rfDrawn);",
     "rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);",
+    "float rmLow = saturate(1.0 - 3.0 * abs(cam.z - p.z) / max(dist, 1.0));",
+    "rainFar += 0.22 * RainLineA.w * RainHits.x * saturate((RainHits.z - 1500.0) / 2500.0) * (1.0 - exp(-dist / 80.0)) * rmLow;",
+]
+
+# RAIN_LINE_CODE (step 2), mirrored by rain_line() below and by SailingRainLine::Amount.
+LINE_MIRRORED = [
+    "float rlT = smoothstep(-max(RainLine.w, 1.0), max(RainLine.w, 1.0), dot(p.xy, RainLine.xy) - RainLine.z);",
+    "float rlOn = step(0.5, RainLine.w);",
+    "Rain = lerp(Rain, lerp(RainLineA.x, RainLineB.x, rlT), rlOn);",
+    "RainHits.yz = lerp(RainHits.yz, lerp(RainLineA.yz, RainLineB.yz, rlT), rlOn);",
 ]
 
 
@@ -135,7 +145,15 @@ def whash(cx, cy):
     return frac((x + y + 2.0 * d) * (z + d))
 
 
-def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None, wide=None, cam_h=1.5):
+def rain_line(px, py, rain, hits, line, a, b):
+    """RAIN_LINE_CODE at one pixel: the local rain and hits. line = RainLine, a and b = RainLineA and RainLineB."""
+    t = smoothstep(-max(line[3], 1.0), max(line[3], 1.0), px * line[0] + py * line[1] - line[2])
+    on = 1.0 if line[3] >= 0.5 else 0.0
+    rain = lerp(rain, lerp(a[0], b[0], t), on)
+    return rain, (hits[0], lerp(hits[1], lerp(a[1], b[1], t), on), lerp(hits[2], lerp(a[2], b[2], t), on), hits[3])
+
+
+def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None, wide=None, cam_h=1.5, mist=0.0):
     """RAIN_HITS_CODE at one pixel. hits = RainHits (x, y, z, w), plan = RainHitsP. Returns (rhS.x, rhS.y, rhVar, rainFar,
     rainSplash). events, if given, collects (kind, layer, cell x, cell y, epoch, hit, edge, age) per cell visited."""
     sx = sy = 0.0
@@ -232,6 +250,8 @@ def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None,
             if events is not None:
                 events.append(("fizz", 0, ix, iy, math.floor(ft), hit, 1.0, age, 0.0))
         rain_far = min(hits[2] * 4.0e-5, 0.12) * hits[0] * (1.0 - 0.6 * s_drawn)
+        rm_low = saturate(1.0 - 3.0 * abs(cam_h) / max(dist, 1.0))
+        rain_far += 0.22 * mist * hits[0] * saturate((hits[2] - 1500.0) / 2500.0) * (1.0 - math.exp(-dist / 80.0)) * rm_low
     return sx, sy, rh_var, rain_far, splash
 
 
@@ -420,6 +440,38 @@ def main():
         got = sum(cells.values()) / len(cells)
         cap = 0.3 * math.sqrt(saturate(y / 300.0))
         check("fizz: %.1f mm/h at %.0f m in 25 kn" % (mmh, d0), 0.0 < got <= cap + 0.02 and r[4] <= 0.5, "%.3f of cells lit (cap %.3f), %.2f%% of pixels" % (got, cap, 100.0 * lit_px / n))
+
+    # Step 2: the rain line and the mist.
+    ml = re.search(r'RAIN_LINE_CODE = """(.*?)"""', src, re.S)
+    check("line: RAIN_LINE_CODE found, spliced in after dist, no ternary", ml is not None and 'float dist = distance(p.xy, cam.xy);\n""" + RAIN_LINE_CODE + """' in src and "?" not in ml.group(1))
+    if ml:
+        lcode = norm(ml.group(1))
+        lmissing = [line for line in LINE_MIRRORED if norm(line) not in lcode]
+        check("line: every mirrored line is in the shader", not lmissing, "; ".join(lmissing[:2]))
+    check("line: the material's defaults are no line and no mist", 'vector(mat, "RainLine", (1, 0, 0, 0)' in src and 'vector(mat, "RainLineA", (0, 0, 0, 0)' in src)
+    h18 = (1.0, hits_per_m2s(18.0, 2.0), hits_per_m2s(18.0, 1.0), 0.0)
+    a_side, b_side = (0.0, 0.0, 0.0, 0.0), (0.6, h18[1], h18[2], 0.0)
+    off = rain_line(123.0, -45.0, 0.6, h18, (1.0, 0.0, 0.0, 0.0), a_side, b_side)
+    check("line: off (half width 0) leaves the rain and the hits as they were", off[0] == 0.6 and off[1] == h18)
+    line = (0.6, 0.8, 500.0, 120.0)
+    dry = rain_line(0.6 * 300.0, 0.8 * 300.0, 0.6, h18, line, a_side, b_side)
+    wet = rain_line(0.6 * 700.0, 0.8 * 700.0, 0.0, (1.0, 0.0, 0.0, 0.0), line, a_side, b_side)
+    mid = rain_line(0.6 * 500.0 - 0.8 * 900.0, 0.8 * 500.0 + 0.6 * 900.0, 0.3, h18, line, a_side, b_side)
+    check("line: dry before the edge, the far side's rain past it, half way on it (anywhere along the line)",
+          dry[0] == 0.0 and dry[1][1] == 0.0 and abs(wet[0] - 0.6) < 1e-9 and abs(wet[1][2] - h18[2]) < 1e-6 and abs(mid[0] - 0.3) < 1e-6 and abs(mid[1][1] - 0.5 * h18[1]) < 1e-6)
+    steps = [rain_line(0.6 * s_, 0.8 * s_, 0.0, h18, line, a_side, b_side)[0] for s_ in range(300, 701, 5)]
+    check("line: the rain only rises across the edge, by at most 1.5 / half width a metre", all(0.0 <= v - u <= 0.6 * 1.5 / 120.0 * 5.0 + 1e-9 for u, v in zip(steps, steps[1:])))
+    dry_px = port(0.6 * 300.0, 0.8 * 300.0, 12.0, 0.5, 0.0, 10.0, 0.01, dry[0], dry[1], TIERS[2], mist=1.0)
+    check("line: before the edge nothing is drawn (no hits, no veil, no mist)", dry_px == (0.0, 0.0, 0.0, 0.0, 0.0), str(dry_px))
+
+    def mist_at(mmh, dist, cam_h=1.5, mist=1.0):
+        hh = (1.0, hits_per_m2s(mmh, 2.0), hits_per_m2s(mmh, 1.0), 0.0)
+        return port(3.0, 7.0, 5.0, 0.5, 0.0, dist, 0.5, 0.5, hh, TIERS[2], wide=0.5, cam_h=cam_h, mist=mist)[3] - port(3.0, 7.0, 5.0, 0.5, 0.0, dist, 0.5, 0.5, hh, TIERS[2], wide=0.5, cam_h=cam_h)[3]
+    check("mist: none in light and steady rain (1.5, 5, 10 mm/h)", all(mist_at(mmh, 400.0) == 0.0 for mmh in (1.5, 5.0, 10.0)))
+    check("mist: little at 18 mm/h, most of it at 50", 0.0 < mist_at(18.0, 400.0) < 0.06 and 0.15 < mist_at(50.0, 400.0) <= 0.22, "%.3f, %.3f" % (mist_at(18.0, 400.0), mist_at(50.0, 400.0)))
+    check("mist: gathers with distance, thin by the boat", mist_at(50.0, 8.0) < 0.02 < mist_at(50.0, 80.0) < mist_at(50.0, 400.0), "%.3f, %.3f" % (mist_at(50.0, 8.0), mist_at(50.0, 80.0)))
+    check("mist: gone looking down on the water (20 m up at 60 m), off at gain 0", mist_at(50.0, 60.0, cam_h=20.0) == 0.0 and mist_at(50.0, 400.0, mist=0.0) == 0.0)
+    check("mist: veil and mist together stay under a third of the surface", port(3.0, 7.0, 5.0, 0.5, 0.0, 2000.0, 0.5, 1.0, (1.0, hits_per_m2s(100.0, 2.0), hits_per_m2s(100.0, 1.0), 0.0), TIERS[2], wide=0.5, mist=1.0)[3] <= 0.34)
 
     print("%d failed" % len(failures) if failures else "all passed")
     return 1 if failures else 0
