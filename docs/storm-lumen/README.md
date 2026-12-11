@@ -72,11 +72,10 @@ takes the same branch as before (no diffuse GI, the same AO and reflection fallb
 no such variable, the game viewport's own show flag is set instead (the log line says which). The game never writes
 `r.Lumen.DiffuseIndirect.Allow` now, except with `-SailingClassicStormLumen`.
 
-Expected from reading the engine, **not yet measured**: frame A gone; most of B and C gone; the surface cache kept through
-the storm, so GPU memory under the deck stays at its fair-weather level and the GI comes back from its last state. What
-may remain is one global distance field refresh when the GI returns (19 ms in the trace), if nothing else keeps the global
-distance field alive under the deck; the lever then is `r.AOGlobalDistanceField.DetailedNecessityCheck 0` while the GI is
-off, measured before it is kept. Steady cost and look under the deck: no change expected.
+Expected from reading the engine (measured below): frame A gone; most of B and C gone; the surface cache kept through
+the storm, so GPU memory under the deck stays at its fair-weather level and the GI comes back from its last state. The
+global distance field stays alive under the deck (it is updated every frame there), so no refresh is left when the GI
+returns. Do not reach for `r.AOGlobalDistanceField.DetailedNecessityCheck`: changing it rebuilds render state itself.
 
 Log lines (traces and the hitch checks find the switch by them): `Storm Lumen: diffuse GI off under the deck (cloud
 darkness 0.71) via ShowFlag.LumenGlobalIllumination` and `Storm Lumen: diffuse GI back on (cloud darkness 0.59) via ...`.
@@ -137,8 +136,10 @@ same GI-off picture as the normal frame.
 ### A storm arriving mid-session looks a little darker than before (a visible change)
 
 On main, switching `r.Lumen.DiffuseIndirect.Allow` off in mid-session left a state that a session loaded under the deck
-never shows: the sky light lit the boat and water without the occlusion a GI-off load has, so a storm that arrived during
-play looked brighter under the deck than the same storm loaded directly (Mac p931w: water luma at weather time 153 to 163,
+never shows. Main's live toggle settles on a stale, too-bright lighting state; the cause is not known. It is not a different
+set of render passes: the pass lists are identical in every state (Mac p931d). A run that holds the GI off from load to the
+same shelf matches this change's live switch within 0.5 luma, while main's live switch reads 7 to 9 brighter on the boat,
+brighter even than main's own GI-on picture. So a storm that arrived during play looked brighter under the deck than the same storm loaded directly (Mac p931w: water luma at weather time 153 to 163,
 live switch 37 to 45 on main against 35 to 38 loaded; head live 35 to 40 against the same 35 to 38 loaded). The per-view
 switch reaches the loaded state. So with this change a storm that arrives during play is about a tenth darker on the boat
 (boat box luma 70 against 79 at +10 s and +20 s after the switch) and a little darker on the water than on main, and the
