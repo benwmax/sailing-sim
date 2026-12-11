@@ -33,6 +33,7 @@
 #include "Feedback.h"
 #include "ShipWalk.h"
 #include "ShipOrders.h"
+#include "ShipSailPlans.h"
 #include "ShipRig.h"
 #include "ShipFrames.h"
 #include "ShipHandling.h"
@@ -283,6 +284,13 @@ public:
 	int32 GetBoatTypeIndex() const { return int32(Boat.GetConfig().Type); }
 	/** The type loading for ShowBoat, or -1. */
 	int32 GetShowroomLoadingType() const { return ShowroomLoad.IsValid() ? ShowroomLoadType : -1; }
+	/** A ship drawn from her export (the frigate): whether every stage of her model is on the boat (the outside parts, the
+	 *  rig's and the frames' own). True for a boat drawn otherwise. */
+	bool IsShipModelBuilt() const { return !bShipOutsideModel || (bShipOutsideLoaded && !ShipRigLoad.IsValid() && !ShipFramesLoad.IsValid()); }
+	bool HasShipModel() const { return bShipOutsideModel; }
+	/** Every part a ship's exported model loads (the outside parts, then the rig's and the frames' own), for the showroom's
+	 *  async load before she is built; empty when she is drawn from her config. */
+	static TArray<FSoftObjectPath> ShipModelAssetPaths(const char* ConfigName);
 	/** When the last ShowBoat swap was built (platform seconds; 0 none): the Boat screen's dip hides the change. */
 	double GetShowroomSwapTime() const { return ShowroomSwapTime; }
 	/**
@@ -306,12 +314,24 @@ public:
 	bool HasLastRun() const { return !LastRun.IsEmpty(); }
 	void WatchLastRun() { if (!LastRun.IsEmpty()) SetWatching(true); }
 	void SetChartOpenFromUI(bool bOpen) { bChartOpen = bOpen; }
+	/** The game menu's Chart tab (docs/game-menu/): this water has a chart (the coast's; the lake has none). */
+	bool HasChart() const;
+	/** The Chart tab opens the chart, centred as the chart key does (on her with the GPS on, else on the DR), or shuts it. */
+	void SetChartShownByMenu(bool bShow);
+	/** The Chart tab's drag: the paper follows the pointer (screen pixels: right and down). */
+	void DragChart(const FVector2D& ScreenPixels);
+	/** The Chart tab's zoom: notches in (positive) or out, as the wheel does on the chart. */
+	void ZoomChart(float Notches);
+	/** The Chart tab's commands that need no view of the water: the GPS on the chart, clearing the plot, back to her. */
+	void ChartCommand(FName Action);
 	void SetPhotoFromUI(bool bOn) { SetPhoto(bOn); }
 	// Graphics G4: the Controls screen rebinds through the same rows the old keys screen used (swaps on a conflict).
 	void UIBuildKeyRows() { BuildKeyRows(); }
 	void UIAssignKey(int32 Row, const FKey& Key) { AssignKey(Row, Key); }
 	/** Both columns back to the defaults (saved to Input.ini). */
 	void ResetKeys();
+	/** The Classic keys preset (the layout before the keymap of Dec 8 2026), saved like any rebind. */
+	void ResetKeysClassic();
 	void AddLogEvent(const FString& Remarks);
 	/** The passage plan's next waypoint on the coast (index into the area's plan), or -1. */
 	int32 GetPassageIndex() const { return PassageIndex; }
@@ -380,6 +400,8 @@ public:
 	static constexpr int32 OrdersContextPriority = 3;
 	/** The pad throttle's dead zone on the left stick's Y axis (the tiller is its X). */
 	static constexpr float ThrottleStickDeadZone = 0.5f;
+	/** Resetting the boat is a hold (keymap Dec 8, docs/keymap-dec8/). */
+	static constexpr float ResetHoldSeconds = 1.f;
 	/** The pad look's response curve (stick deflection to the power of this: fine aim near the centre). */
 	static constexpr float PadLookCurve = 1.7f;
 	ECapturePreset GetCapturePreset() const { return CapturePreset; }
@@ -474,6 +496,8 @@ private:
 	void OnLook(const FInputActionValue& Value);
 	void OnZoom(const FInputActionValue& Value);
 	void OnButton(const FInputActionValue& Value, FName Action);
+	/** Capsized, the controller's righting button rights her (SailingBindings::RightingPadKey). */
+	void PollPadRighting();
 	void ChangeMenuValue(int32 Direction);
 	void UpdateSound(float DeltaSeconds);
 
@@ -522,6 +546,7 @@ private:
 	FCareerProgress::FAward CareerAward;
 	FString DevFinishOutcome;   // DevFinishDrill's outcome, used on the next drill update
 	FLearningCoach Learning;
+	double HandbookTipAt = -100.0;   // the coach's last tip filed in the handbook (its ShownAt)
 	size_t LearningTrafficEvents = 0;
 	double NextDockScan = 0.0, NearestDock = -1.0;
 	void UpdateLearning();
@@ -567,6 +592,8 @@ private:
 	FFilmTripod FilmTripod;
 	FFilmShot FilmShot;
 	float CaptureBlur = 0.f;          // the capture's motion blur (CaptureMotionBlurAmount)
+	bool bCaptureBlurExplicit = false; // -SailingMotionBlur=<a> given: it wins over the rain term (RainBlur.h)
+	float CaptureBlurApplied = 0.f;   // this frame's amount after the rain term (UpdateCapture)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> LensDistortionMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInterface> LensDistortionAsset; // referenced for the cook
 	bool bGhostOn = false, bWatching = false, bPhoto = false;
@@ -1145,6 +1172,12 @@ private:
 	Sailing::FDemoIrons DemoIrons;
 	int32 DemoIronsRecoveries = 0;
 	bool bDemoIronsLogged = false;
+	/** docs/frigate-gripe/ (sailing-feedback #39): a square-rigger's demo crew brail the spanker and clew up the mizzen while
+	 *  she gripes (under all plain sail in a gusty breeze she came up until aback and made sternway); counted in the log. */
+	Sailing::FShipGripeEase DemoGripe;
+	int32 DemoGripeLogged = 0;
+	double DemoGripeTime = -1.0;
+	bool bDemoSailPlanSet = false;   // the demo has chosen a square-rigger's sail plan for the wind (Sailing::DemoShipSailPlan)
 	// Easy mode's gate runs: -SailingCrudeTackAt=<s> in a demo puts the tiller hard over for 4 s at that sim time, then
 	// lets it go (a beginner's tack, as SailingSim.Physics.EasyMode sails it); the run's max heel goes to bench.json.
 	double CrudeTackAt = -1.0;

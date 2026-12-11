@@ -350,6 +350,29 @@ void FLearningEvents::Update(const FLearningFrame& F, TArray<FString>& Out)
 		Side = NowSide;
 	}
 	auto Fire = [&Out](const TCHAR* Id) { Out.AddUnique(Id); };
+	// Feedback #38: capsized or knocked down (and a moment after), nothing to praise or correct; the toast has the
+	// recovery. Only the dangers still speak (a storm, a collision, aground, five blasts). Tacks, jibes and turns start
+	// over from where she comes up.
+	if (QuietUntil > 0.0 && F.Time < QuietUntil - CapsizeSettleSeconds - 1.0) QuietUntil = -1.0;   // the clock went back
+	if (F.bCapsized) QuietUntil = F.Time + CapsizeSettleSeconds;
+	if (F.Time < QuietUntil)
+	{
+		if (F.Storm == EStormPhase::Building) Fire(TEXT("weather.storm_building"));
+		if (F.Storm == EStormPhase::GustFront) Fire(TEXT("weather.gust_front"));
+		if (F.Storm == EStormPhase::Rain) Fire(TEXT("weather.lightning"));
+		if (F.bVesselContact && !Last.bVesselContact) Fire(TEXT("rules.collision"));
+		if (F.bFiveBlasts) Fire(TEXT("rules.five_blasts"));
+		if (F.bAground && !Last.bAground) Fire(TEXT("aground"));
+		bTacking = bJibing = bTackStarted = bJibeStarted = false;
+		TackEnter = -1.0;
+		TackMinKnots = 100.0;
+		Side = NowSide;
+		History.Reset();
+		NextSample = F.Time;
+		Held.Reset();
+		Last = F;
+		return;
+	}
 	// The tiller toward the boom (leeward) turns the bow toward the wind; positive tiller turns the bow to starboard.
 	const double TillerToLeeward = F.Tiller * NowSide;
 	const bool bSailing = !F.bTiedUp && !F.bMotoring;
@@ -533,6 +556,7 @@ void FLearningCoach::Update(const FLearningFrame& F, const FLearningContent& Con
 {
 	Fired.Reset();
 	Events.Update(F, Fired);
+	if (F.bCapsized && Tip && Tip->Level < 3) Tip = nullptr;   // feedback #38: no tip but a danger stays up through a capsize
 	const FLearningTip* Best = nullptr;
 	int32 BestScore = -1;
 	for (const FString& Event : Fired)

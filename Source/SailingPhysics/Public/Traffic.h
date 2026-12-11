@@ -213,5 +213,11 @@ namespace Sailing
 		 * Cell meters, then straightened): how a ship keeps to the dredged channel. Empty if there is none.
 		 */
 		SAILINGPHYSICS_API std::vector<std::pair<double, double>> DeepWaterPath(const FLakeTerrain& Terrain, double AX, double AY, double BX, double BY, double MinDepth, double Cell = 60.0);
+		/**
+		 * A start leg on a route (index of its first point) for a vessel: one whose start is MinDist to MinDist + 8 km from
+		 * (CX, CY), at random, never one in Used (two vessels on one leg sail on top of each other all session); with none
+		 * free in that window the free leg starting nearest MinDist; 0 only when every leg is taken. Adds it to Used.
+		 */
+		SAILINGPHYSICS_API int StartLeg(const std::vector<std::pair<double, double>>& Route, double CX, double CY, double MinDist, FPortableRandom& Rng, std::vector<int>& Used);
 	}
 }

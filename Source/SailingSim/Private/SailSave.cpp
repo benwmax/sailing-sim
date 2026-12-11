@@ -351,6 +351,16 @@ FString FSailSave::ToJson() const
 		Scenes->SetObjectField(Sc.Id, O);
 	}
 	Prog->SetObjectField(TEXT("scenes"), Scenes);
+	TSharedRef<FJsonObject> Handbook = Obj();
+	auto Ids = [](const TArray<FString>& In)
+	{
+		TArray<TSharedPtr<FJsonValue>> Out;
+		for (const FString& Id : In) Out.Add(MakeShared<FJsonValueString>(Id));
+		return Out;
+	};
+	Handbook->SetArrayField(TEXT("seen"), Ids(Progress.TipsSeen));
+	Handbook->SetArrayField(TEXT("read"), Ids(Progress.TipsRead));
+	Prog->SetObjectField(TEXT("handbook"), Handbook);
 	if (Progress.FirstLaunch.bSeen)
 	{
 		TSharedRef<FJsonObject> First = Obj();
@@ -646,6 +656,21 @@ FSailSave::EResult FSailSave::FromJson(const FString& Text, FSailSave& Out, FStr
 				Read(O, TEXT("completedAt"), S.CompletedAt);
 				Out.Progress.Scenes.Add(S);
 			}
+		}
+		if (const TSharedPtr<FJsonObject> Handbook = Child(*P, TEXT("handbook")))
+		{
+			auto ReadIds = [&Handbook](const TCHAR* Field, TArray<FString>& Into)
+			{
+				const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+				if (!Handbook->TryGetArrayField(Field, Arr)) return;
+				for (const TSharedPtr<FJsonValue>& V : *Arr)
+				{
+					FString Id;
+					if (V.IsValid() && V->TryGetString(Id) && !Id.IsEmpty() && Id.Len() <= 64) Into.AddUnique(Id);
+				}
+			};
+			ReadIds(TEXT("seen"), Out.Progress.TipsSeen);
+			ReadIds(TEXT("read"), Out.Progress.TipsRead);
 		}
 		if (const TSharedPtr<FJsonObject> First = Child(*P, TEXT("firstLaunch")))
 		{

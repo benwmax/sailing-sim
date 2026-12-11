@@ -27,6 +27,9 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
+#include "Debug/DebugDrawService.h"
+#include "Engine/Canvas.h"
+#include "Engine/Font.h"
 #include "GenericPlatform/GenericPlatformMisc.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -38,6 +41,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Scalability.h"
+#include "FilmVideoRecorder.h"
 #include "Async/Async.h"
 #include "LakeTerrainActor.h"
 #include "NavaidsActor.h"
@@ -192,10 +196,26 @@ void ASailingGameMode::InitGame(const FString& MapName, const FString& Options, 
 		SessionDate = FDateTime(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12), FMath::Clamp(C.Day, 1, FDateTime::DaysInMonth(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12))));
 		bSessionDate = true;
 		bOceanGale = C.Sky == ESailSky::Gale;
+		SkyRainRate = USailSessionSubsystem::RainRateFor(C.Sky);   // docs/rain-hits/
+		bWaterspouts = C.Sky == ESailSky::Waterspouts && Lake.bOcean;
+		WaterspoutSpawner.Reset();
 		if (!Lake.IsCoast() && FMath::Abs(C.LakeLevelFt) > 0.01f)
 		{
 			Lake.Terrain.SetLevelBelowPool(-C.LakeLevelFt * 0.3048);   // above the pool raises the water: the shore drops by as much
 		}
+	}
+	// docs/storm-reference/: -SailingOceanGale runs the Ocean gale card without the menus (benches, stills, the storm
+	// reference set): with -SailingWeather=Mistral on an open sea world, the gale holds and its sea comes with the card's
+	// wind, 160 deg unless -SailingWindFrom says otherwise (docs/ocean-gale/).
+	if (FParse::Param(SailingArgs::Dev(), TEXT("SailingOceanGale")))
+	{
+		bOceanGale = true;
+		FString WeatherArg;
+		if (!FParse::Value(SailingArgs::Dev(), TEXT("SailingWeather="), WeatherArg) || !WeatherArg.Equals(TEXT("Mistral"), ESearchCase::IgnoreCase))
+			UE_LOG(LogSailing, Warning, TEXT("-SailingOceanGale without -SailingWeather=Mistral: only the wind's direction changes"));
+		float From = 160.f;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingWindFrom="), From);
+		WindFromOverride = From;
 	}
 	// Prologue: the scene's wind, by its preset (step 4: the mistral's own 32 kn gusting 40) or, with the stand-in boat
 	// or no preset, scaled to the setting's wind and gusts (the command line still wins).
@@ -630,6 +650,8 @@ void ASailingGameMode::PreviewConditions(const FSailConditions& C)
 		R.bSessionDate = bSessionDate;
 		R.bWindArgsRead = bWindArgsRead;
 		R.bOceanGale = bOceanGale;
+		R.SkyRainRate = SkyRainRate;
+		R.bWaterspouts = bWaterspouts;
 		R.WeatherStartTime = WeatherStartTime;
 		const USailSessionSubsystem* Session = USailSessionSubsystem::Get(this);
 		R.bSessionConditions = Session && Session->bHasActive;
@@ -673,6 +695,8 @@ void ASailingGameMode::EndPreview(bool bKeep)
 	bSessionDate = R.bSessionDate;
 	bWindArgsRead = R.bWindArgsRead;
 	bOceanGale = R.bOceanGale;
+	bWaterspouts = R.bWaterspouts;
+	SkyRainRate = R.SkyRainRate;
 	// #623 follow-up: put back, the weather keeps its clock (the front where it was), not a timeline started over.
 	ApplyWeatherSettings(R.WeatherStartTime);
 }
@@ -680,6 +704,10 @@ void ASailingGameMode::EndPreview(bool bKeep)
 FString ASailingGameMode::GetWeatherDisplayName() const
 {
 	if (bOceanGale && !bScene && Weather.GetPreset() == EWeatherPreset::Mistral) return USailSessionSubsystem::SkyName(ESailSky::Gale);
+	if (bWaterspouts && !bScene) return USailSessionSubsystem::SkyName(ESailSky::Waterspouts);   // docs/waterspouts/
+	// docs/rain-hits/: the Rain preset held at a gentler rate is named for its sky.
+	if (SkyRainRate >= 0.0 && !bScene && Weather.GetPreset() == EWeatherPreset::Rain)
+		return USailSessionSubsystem::SkyName(SkyRainRate < 3.0 ? ESailSky::LightRain : ESailSky::SteadyRain);
 	return FString(UTF8_TO_TCHAR(WeatherPresetName(Weather.GetPreset())));
 }
 
@@ -696,6 +724,10 @@ void ASailingGameMode::ApplyConditionsLocal(const FSailConditions& C, TOptional<
 	GustOverride = C.RealDay.IsEmpty() ? FMath::Clamp(C.GustKn / FMath::Max(C.WindKn, 1.f) - 1.f, 0.f, 1.f) : NAN;
 	bGustLabel = C.RealDay.IsEmpty();
 	bOceanGale = C.Sky == ESailSky::Gale;
+	SkyRainRate = USailSessionSubsystem::RainRateFor(C.Sky);   // docs/rain-hits/
+	const bool bWereSpouts = bWaterspouts;
+	bWaterspouts = C.Sky == ESailSky::Waterspouts && Lake.bOcean;
+	if (bWaterspouts && !bWereSpouts) WaterspoutSpawner.Reset();   // the first spout within a minute again
 	SessionDate = FDateTime(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12), 1) + FTimespan::FromDays(FMath::Max(C.Day, 1) - 1);
 	bSessionDate = true;
 	bWindArgsRead = true;   // the session's values stand
@@ -750,6 +782,13 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 		RealDay = LoadRealDay(RealDayDate);
 		RealDayLoaded = RealDay ? RealDayDate : FString();
 		if (!RealDay) SAIL_LOG(Warning, TEXT("SailingDay: no baked day %s in Content/TerrainData/Weather"), *RealDayDate);
+	}
+	// docs/rain-hits/: the Rain preset's rate: the sky's (Light rain 1.5 mm/h, Steady rain 5), or -SailingRainRate=<mm/h> for
+	// the look grid (with -SailingWeather=Rain); neither: the preset's own 18.
+	{
+		double RainRate = SkyRainRate;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingRainRate="), RainRate);
+		Weather.SetRainRate(RainRate);
 	}
 	if (RealDay)
 	{
@@ -990,6 +1029,26 @@ void ASailingGameMode::ApplyQualitySettings()
 		IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Enable"))->Set(LumenHW, ECVF_SetByCode);
 		IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"))->Set(LumenHW, ECVF_SetByCode);
 	}
+	// Measuring (docs/far-grain-tests/): -SailingCVars="<name>=<value>;..." after everything above, each read back in the log
+	// (a refused or unknown name says so), for A/B stills of tier settings that have no switch of their own.
+	{
+		FString CVarArg;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingCVars="), CVarArg, false))
+		{
+			for (const TPair<FString, FString>& Pair : ParseMeasureCVars(CVarArg))
+			{
+				IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Pair.Key);
+				if (!Var)
+				{
+					SAIL_LOG(Warning, TEXT("Measure cvar %s: no such console variable"), *Pair.Key);
+					continue;
+				}
+				Var->Set(*Pair.Value, ECVF_SetByCode);
+				SAIL_LOG(Display, TEXT("Measure cvar %s: asked %s, live %s%s"), *Pair.Key, *Pair.Value, *Var->GetString(),
+					Var->TestFlags(ECVF_ReadOnly) ? TEXT(" (read-only: the renderer may only read it at startup)") : TEXT(""));
+			}
+		}
+	}
 	// The Water row: that tier's water (rings and the V4 material), whatever the Quality tier.
 	const ESailingQuality WaterTier = Row(S->WaterQuality) >= 0 ? ESailingQuality(Row(S->WaterQuality)) : Quality;
 	for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It)
@@ -1074,15 +1133,18 @@ void ASailingGameMode::UpdateWeather(float DeltaSeconds)
 	WeatherState.Front.BurstStartTime += WeatherStartTime;
 	WeatherState.DayStartHour -= WeatherStartTime / 3600.0; // the radar's clock too (its hour = start + sim time)
 	Vec3 BoatPos;
+	bool bHaveBoat = false;
 	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
 		if (const ASailboatPawn* Boat = Cast<ASailboatPawn>(PC->GetPawn()))
 		{
 			BoatPos = Boat->GetBoatModel().OriginPosition();
+			bHaveBoat = true;
 		}
 	}
 	// W1: the wind's patterns drift around the boat; a change of direction turns them about her, not the map origin.
 	FWeatherSystem::ApplyToWind(WeatherState, Wind, Now, BoatPos.X, BoatPos.Y);
+	UpdateWaterspouts(Now, BoatPos.X, BoatPos.Y, bHaveBoat);
 	// W5b: a storm rains where its core (or the radar's rain) is: the rain and the visibility are the boat's (the water,
 	// the deck, the sound and the haze follow them).
 	if (WeatherState.bStormRain)
@@ -1164,6 +1226,121 @@ void ASailingGameMode::UpdateWeather(float DeltaSeconds)
 	UpdateSeaMap(WaveParams.WindSpeedKnots, WaveParams.WindFromDegrees);
 	// Ripples and chop follow a puff within seconds, the longest lake waves over minutes (FWaveField::GrowthSeconds).
 	Waves.Update(DeltaSeconds);
+	// Ship wakes (docs/ship-wake/): the traffic's passing vessels, set here beside the waves' own update (the boats' physics
+	// reads both after the game mode's tick).
+	if (ShipWakesOn()) Waves.SetWakeSources(PendingWake.GetData(), PendingWake.Num());
+	else Waves.SetWakeSources(nullptr, 0);
+}
+
+namespace ShipWakeLocal
+{
+	// The release switch: 0 ships the sea without passing vessels' wakes (as before vessel water Build 3).
+	int32 GShipWakes = 1;
+	FAutoConsoleVariableRef CVarShipWakes(TEXT("sailing.ShipWakes"), GShipWakes,
+		TEXT("Ship wakes (1 on, 0 off): passing vessels' Kelvin wakes in the waves the boats float on and M_WaterV4 draws."));
+}
+
+bool ASailingGameMode::ShipWakesOn()
+{
+	static SailingArgs::FCachedFlag NoArg(TEXT("SailingNoShipWakes"));
+	return ShipWakeLocal::GShipWakes != 0 && !NoArg.Get();
+}
+
+namespace SailingGameModeSpouts
+{
+	// docs/waterspouts/: the vortex is separable. 0 keeps the spouts' air off the boats (sails, hull, spray: no knockdown)
+	// while the water's wind map still draws their swirl; -SailingWaterspoutAir=0 sets it at launch.
+	static int32 GWaterspoutAir = 1;
+	static FAutoConsoleVariableRef CVarWaterspoutAir(TEXT("sailing.WaterspoutAir"), GWaterspoutAir,
+		TEXT("Waterspouts' wind reaches the boats: 1 (default) or 0 (drawn on the water only). docs/waterspouts/"));
+	// Spouts an hour on the Waterspout day: one every ten minutes or so (the first within a minute), up to three at once.
+	constexpr double kPerHour = 6.0;
+	// Their cloud base (m) when the sky has no volumetric layer: a warm, humid day's cumulus. Otherwise the sky's own lowest
+	// base, so the funnel meets the clouds drawn over it (the Mac, Dec 8: at a fixed 700 m it stopped short of them).
+	constexpr double kCloudBaseM = 700.0;
+}
+
+void ASailingGameMode::UpdateWaterspouts(double Now, double BoatX, double BoatY, bool bHaveBoat)
+{
+	using namespace SailingGameModeSpouts;
+	static SailingArgs::FOnce AirArgOnce;
+	if (AirArgOnce.Take())
+	{
+		int32 V = 1;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingWaterspoutAir="), V)) GWaterspoutAir = V;
+	}
+	// The air travels toward FromDegrees + 180 (map frame: +X north, +Y east); the cloud line carries the spouts that way.
+	const double From = Wind.GetParams().FromDegrees * Sailing::kDegToRad;
+	const double DownX = -FMath::Cos(From), DownY = -FMath::Sin(From);
+	double SkyBaseKm = 0.0, SkyTopKm = 0.0;
+	WeatherState.Sky.Span(SkyBaseKm, SkyTopKm);
+	const double CloudBaseM = SkyBaseKm > 0.2 && SkyBaseKm < 3.0 ? SkyBaseKm * 1000.0 : kCloudBaseM;
+	// (The arg waits for the player's boat: before she exists her position reads as the map's origin.)
+	if (!bWaterspoutArgDone && bHaveBoat)
+	{
+		bWaterspoutArgDone = true;
+		FString Arg;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingWaterspout="), Arg, false))
+		{
+			// <bearing deg true from the boat>,<distance m>[,<age s>]: one spout there now, at that age (default 240 s:
+			// mature), drifting with the wind, no wander (so a still lands where it was asked for).
+			TArray<FString> Parts;
+			Arg.ParseIntoArray(Parts, TEXT(","));
+			if (Parts.Num() >= 2)
+			{
+				const double Bearing = FCString::Atod(*Parts[0]) * Sailing::kDegToRad;
+				const double Dist = FMath::Max(FCString::Atod(*Parts[1]), 0.0);
+				const double Age = Parts.Num() >= 3 ? FMath::Max(FCString::Atod(*Parts[2]), 0.0) : 240.0;
+				const double U[6] = { 0.5, 0.5, 0.5, 0.5, 0.5, 0.0 };   // middling life, drift, size and strength; counterclockwise
+				Sailing::FWaterspout S = Sailing::FWaterspoutSpawner::Make(0.0, 0.0, Now - Age, DownX, DownY, CloudBaseM, U);
+				S.WanderM = 0.0;
+				S.LifeSeconds = FMath::Max(S.LifeSeconds, Age / 0.95);   // alive at that age (its own life's stage: 560 s of 660 is decay)
+				S.X0 = BoatX + FMath::Cos(Bearing) * Dist - S.DriftX * Age;
+				S.Y0 = BoatY + FMath::Sin(Bearing) * Dist - S.DriftY * Age;
+				if (Waterspouts.Add(S))
+				{
+					bWaterspoutArg = true;
+					WaterspoutArgIndex = Waterspouts.Num - 1;
+					WaterspoutArgDX = FMath::Cos(Bearing) * Dist;
+					WaterspoutArgDY = FMath::Sin(Bearing) * Dist;
+					WaterspoutArgHoldUntil = Now + 5.0;
+				}
+				SAIL_LOG(Display, TEXT("Waterspout: placed at %.0f deg, %.0f m, age %.0f s (life %.0f s, core %.1f m, %.0f m/s), boat at map %.0f,%.0f, foot at %.0f,%.0f"),
+					Bearing * Sailing::kRadToDeg, Dist, Age, S.LifeSeconds, S.CoreRadius, S.PeakWindMs, BoatX, BoatY,
+					S.FootAt(Now).X, S.FootAt(Now).Y);
+			}
+		}
+	}
+	// Kept at its bearing and distance from the boat (and its age) while she is put at her start, then left to drift.
+	if (bWaterspoutArg && Now < WaterspoutArgHoldUntil && bHaveBoat && WaterspoutArgIndex >= 0 && WaterspoutArgIndex < Waterspouts.Num)
+	{
+		Sailing::FWaterspout& S = Waterspouts.Spouts[WaterspoutArgIndex];
+		S.X0 = BoatX + WaterspoutArgDX - S.DriftX * (Now - S.StartTime);
+		S.Y0 = BoatY + WaterspoutArgDY - S.DriftY * (Now - S.StartTime);
+		bWaterspoutArgHeld = true;
+	}
+	else if (bWaterspoutArgHeld && WaterspoutArgIndex >= 0 && WaterspoutArgIndex < Waterspouts.Num)
+	{
+		// The hold is over: where it was left (the "placed" line can print before the boat is at her start).
+		bWaterspoutArgHeld = false;
+		const Sailing::Vec3 F = Waterspouts.Spouts[WaterspoutArgIndex].FootAt(Now);
+		SAIL_LOG(Display, TEXT("Waterspout: held, boat at map %.0f,%.0f, foot at %.0f,%.0f (%.0f m), cloud base %.0f m; now drifting at %.1f m/s"),
+			BoatX, BoatY, F.X, F.Y, FMath::Sqrt(FMath::Square(F.X - BoatX) + FMath::Square(F.Y - BoatY)), Waterspouts.Spouts[WaterspoutArgIndex].CloudBaseM,
+			FMath::Sqrt(FMath::Square(Waterspouts.Spouts[WaterspoutArgIndex].DriftX) + FMath::Square(Waterspouts.Spouts[WaterspoutArgIndex].DriftY)));
+	}
+	const double PerHour = bWaterspouts && Lake.bOcean ? kPerHour : 0.0;
+	const int32 Before = Waterspouts.Num;
+	WaterspoutSpawner.Update(Now, PerHour, BoatX, BoatY, DownX, DownY, CloudBaseM, Waterspouts);
+	if (Waterspouts.Num > Before)
+	{
+		const Sailing::FWaterspout& S = Waterspouts.Spouts[Waterspouts.Num - 1];
+		SAIL_LOG(Display, TEXT("Waterspout: forms %.0f m from the boat (life %.0f s, core %.1f m, %.0f m/s, %s)"),
+			FMath::Sqrt(FMath::Square(S.X0 - BoatX) + FMath::Square(S.Y0 - BoatY)), S.LifeSeconds, S.CoreRadius, S.PeakWindMs,
+			S.Spin > 0.0 ? TEXT("counterclockwise") : TEXT("clockwise"));
+	}
+	// The card put back (a preview ended, the conditions changed): its spouts go with it; a placed one stays.
+	if (PerHour <= 0.0 && Waterspouts.Num > 0 && !bWaterspoutArg) Waterspouts.Clear();
+	Wind.SetSpouts(Waterspouts, GWaterspoutAir != 0);
 }
 
 void ASailingGameMode::UpdateSeaMap(double Knots, double FromDegrees)
@@ -1340,11 +1517,34 @@ void ASailingGameMode::StartPlay()
 			const double Dilation = GetWorldSettings() ? GetWorldSettings()->GetEffectiveTimeDilation() : 1.0;
 			FilmFrames = FFilmFrameClock::Make(FApp::GetFixedDeltaTime() * Dilation, BenchWarmup, RecordSeconds, RecordInterval);
 			bFrameClock = true;
+			// Diagnosis (#925): whether anything in the sim follows the wall clock, which the PNG path (1.2 s a frame) and
+			// the video (0.04-0.14 s) give it very differently.
+			bRecordLog = FParse::Param(SailingArgs::Dev(), TEXT("SailingRecordLog"));
+			// The same numbers stamped into the picture (the Game show flag's canvas, HUD or not), so each path's frame can
+			// be read off its own pixels.
+			if (bRecordLog) RecordStampHandle = UDebugDrawService::Register(TEXT("Game"), FDebugDrawDelegate::CreateUObject(this, &ASailingGameMode::DrawRecordStamp));
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingRecordStallMs="), RecordStallMs);
 			SAIL_LOG(Display, TEXT("SailingRecord: fixed step %.5f s, %d frames from frame %d, one every %d"), FilmFrames.FrameSeconds,
 				FilmFrames.Count, FilmFrames.WarmupFrames, FilmFrames.Stride);
 		}
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingShot="), ShotName);
 		NextFrameTime = BenchWarmup;
+		// -SailingRecordVideo: the frames to ffmpeg (hardware HEVC on the PC) instead of a PNG each (FilmVideoRecorder.h).
+		// Only under the frame clock; anything that stops it here leaves the PNG path as it was.
+		FFilmVideoSettings VideoSettings;
+		if (FFilmVideoSettings::Parse(SailingArgs::Dev(), VideoSettings))
+		{
+			if (!bFrameClock || FilmFrames.Count <= 0)
+			{
+				SAIL_LOG(Warning, TEXT("SailingRecordVideo: needs -SailingRecord under a fixed step (-benchmark -fps=60, or -UseFixedTimeStep); ignored"));
+			}
+			else
+			{
+				// Started in Tick: a packaged game has no game window yet here (PC A-run on #925 at 1928ee1).
+				PendingVideo = VideoSettings;
+				bVideoPending = true;
+			}
+		}
 		// Soaks: -SailingExecAt=<s>:<cmd>[;<s>:<cmd>...] runs console commands at those seconds of the bench clock, '+' for
 		// spaces (e.g. 600:memreport+-full;600:DumpLLM; docs/budget/mac-soak-high-2-2026-10-17.md).
 		FString ExecArg;
@@ -1505,14 +1705,51 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	if (bFrameClock && bVideoPending)
+	{
+		// The video recorder takes the game window's screenshots (or, fast, its back buffer): start it as soon as the window is up, and decide by the
+		// first recorded frame at the latest (no window then: the take writes PNGs).
+		const bool bWindow = GEngine && GEngine->GameViewport && GEngine->GameViewport->GetWindow().IsValid();
+		if (bWindow || BenchFrame >= FilmFrames.WarmupFrames)
+		{
+			bVideoPending = false;
+			TSharedPtr<FFilmVideoRecorder> Recorder = MakeShared<FFilmVideoRecorder>();
+			const FString VideoFile = PendingVideo.ResolvedPath(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), ShotName);
+			if (Recorder->Start(PendingVideo, VideoFile, RecordInterval > 0.f ? 1.0 / RecordInterval : 60.0, FilmFrames.Count)) VideoRecorder = Recorder;
+		}
+	}
 	if (bFrameClock)
 	{
 		const int32 Index = FilmFrames.CaptureIndexAt(BenchFrame);
 		if (Index >= 0)
 		{
-			const FString FramePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/rec/frame_%04d.png"), Index));
-			FScreenshotRequest::RequestScreenshot(FramePath, /*bShowUI*/ true, /*bAddFilenameSuffix*/ false);
+			if (RecordWallStart < 0.0) RecordWallStart = FPlatformTime::Seconds();
+			if (VideoRecorder.IsValid())
+			{
+				VideoRecorder->Mark(Index);
+			}
+			else
+			{
+				const FString FramePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/rec/frame_%04d.png"), Index));
+				FScreenshotRequest::RequestScreenshot(FramePath, /*bShowUI*/ true, /*bAddFilenameSuffix*/ false);
+			}
+			if (bRecordLog)
+			{
+				const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+				const APlayerCameraManager* Cam = PC ? PC->PlayerCameraManager : nullptr;
+				const FVector CamAt = Cam ? SailingFrame::ToMapCm(GetWorld(), Cam->GetCameraLocation()) / CmPerMeter : FVector::ZeroVector;
+				const FRotator CamRot = Cam ? Cam->GetCameraRotation() : FRotator::ZeroRotator;
+				const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+				const FVector BoatAt = Pawn ? SailingFrame::ToMapCm(GetWorld(), Pawn->GetActorLocation()) / CmPerMeter : FVector::ZeroVector;
+				FString WaterState;
+				for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) { WaterState = It->FilmDebugState(); break; }
+				SAIL_LOG(Display, TEXT("SailingRecordLog: frame %d bench %lld gframe %llu dt %.7f sim %.6f render %.6f cam %.4f %.4f %.4f rot %.4f %.4f %.4f boat %.4f %.4f %.4f %s"),
+					Index, (long long)BenchFrame, (unsigned long long)GFrameCounter, FApp::GetDeltaTime(), GetSimTime(), GetRenderTime(), CamAt.X, CamAt.Y, CamAt.Z,
+					CamRot.Pitch, CamRot.Yaw, CamRot.Roll, BoatAt.X, BoatAt.Y, BoatAt.Z, *WaterState);
+			}
+			if (RecordStallMs > 0) FPlatformProcess::Sleep(RecordStallMs / 1000.f);
 			FrameIndex = Index + 1;
+			if (Index == FilmFrames.Count - 1 && !VideoRecorder.IsValid()) RecordWallEnd = FPlatformTime::Seconds();
 		}
 	}
 	else if (RecordSeconds > 0.f && Elapsed >= NextFrameTime && Elapsed < BenchWarmup + RecordSeconds)
@@ -1559,7 +1796,18 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 	// lift p99 on short runs (the PC's stream-run trace, Oct 20).
 	const float End = BenchWarmup + BenchSeconds;
 	// A frame-counted recording runs to its last frame even past the bench's end (its own screenshot waits for it).
-	const bool bRecordPending = bFrameClock && FilmFrames.Count > 0 && BenchFrame <= FilmFrames.LastFrame();
+	bool bRecordPending = bFrameClock && FilmFrames.Count > 0 && BenchFrame <= FilmFrames.LastFrame();
+	// The video's last frames are still being read back and encoded: the bench waits until ffmpeg has closed the file.
+	if (VideoRecorder.IsValid() && !bRecordPending)
+	{
+		if (!bVideoFinishing)
+		{
+			bVideoFinishing = true;
+			VideoRecorder->BeginFinish();
+		}
+		if (!VideoRecorder->IsFinished()) bRecordPending = true;
+		else if (RecordWallEnd < 0.0) RecordWallEnd = FPlatformTime::Seconds();
+	}
 	if (!bScreenshotRequested && Elapsed > End && !bRecordPending)
 	{
 		const FString ShotPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Bench/%s.png"), *ShotName));
@@ -1569,10 +1817,54 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 	}
 	if (bScreenshotRequested && Elapsed > FMath::Max(End, ShotRequestedAt) + 1.f)
 	{
-		if (bFrameClock && FilmFrames.Count > 0) SAIL_LOG(Display, TEXT("SailingRecord: %d of %d frames recorded"), FrameIndex, FilmFrames.Count);
+		if (bFrameClock && FilmFrames.Count > 0)
+		{
+			// Wall time from the first recorded frame to the last (PNG: the last request; video: ffmpeg's file closed).
+			const double Wall = RecordWallStart >= 0.0 && RecordWallEnd >= RecordWallStart ? RecordWallEnd - RecordWallStart : 0.0;
+			const double PerFrameMs = FrameIndex > 0 ? Wall * 1000.0 / FrameIndex : 0.0;
+			if (VideoRecorder.IsValid())
+			{
+				SAIL_LOG(Display, TEXT("SailingRecordVideo: %d of %d frames in %.1f s (%.0f ms a frame), ffmpeg exit %d%s, %s"), VideoRecorder->FramesWritten(),
+					FilmFrames.Count, Wall, PerFrameMs, VideoRecorder->ExitCode(), VideoRecorder->Failed() ? TEXT(", FAILED (see the lines above)") : TEXT(""),
+					*VideoRecorder->File());
+				VideoRecorder->Shutdown();
+			}
+			else
+			{
+				SAIL_LOG(Display, TEXT("SailingRecord: %d of %d frames recorded in %.1f s (%.0f ms a frame)"), FrameIndex, FilmFrames.Count, Wall, PerFrameMs);
+			}
+		}
 		FinishGpuSlices();
 		FinishBenchmark();
 	}
+}
+
+void ASailingGameMode::DrawRecordStamp(UCanvas* Canvas, APlayerController* PC)
+{
+	if (!Canvas || BenchFrameBase < 0) return;
+	const int64 BenchFrame = int64(GFrameCounter) - BenchFrameBase;
+	const FString Stamp = FString::Printf(TEXT("bench %lld  gframe %llu  render %.4f"), (long long)BenchFrame, (unsigned long long)GFrameCounter, GetRenderTime());
+	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
+	Canvas->SetDrawColor(FColor::Black);
+	Canvas->DrawTile(Canvas->DefaultTexture, 20.f, 20.f, 1100.f, 70.f, 0.f, 0.f, 1.f, 1.f);
+	Canvas->SetDrawColor(FColor::White);
+	Canvas->DrawText(Font, Stamp, 30.f, 28.f, 3.f, 3.f);
+}
+
+void ASailingGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (RecordStampHandle.IsValid())
+	{
+		UDebugDrawService::Unregister(RecordStampHandle);
+		RecordStampHandle.Reset();
+	}
+	// A take cut short: unhook the recorder from the window and stop ffmpeg before the game mode goes.
+	if (VideoRecorder.IsValid())
+	{
+		VideoRecorder->Shutdown();
+		VideoRecorder.Reset();
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void ASailingGameMode::FinishGpuSlices()

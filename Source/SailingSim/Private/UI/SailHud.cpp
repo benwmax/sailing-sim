@@ -1302,16 +1302,19 @@ void SSailHud::Refresh()
 	bNoTrimPanel = Cfg.HasSquareRig();   // the frigate: braced yards, no telltale window (Nov 29 2026)
 	TrimShown = HoldTrimVerdict(TrimHold, TrimVerdict(T, Cfg, P->GetEasyAssists(), P->IsTiedUp(), P->GetSecondsSinceStart() < SailingNoGoTipHoldSeconds), Now);
 	// Toasts: the boat's status line, the states that matter (aground, capsized, contact).
+	const bool bKnockedDownNow = FLearningEvents::IsKnockedDown(false, FMath::RadiansToDegrees(T.Heel));
 	FString Toast = P->GetStatusMessage();
 	FLinearColor Col = Starboard;
 	if (T.bAground) { Toast = TEXT("Aground: ease the sheets, heel her and back off the way you came"); Col = Port; }
-	else if (T.bCapsized) { Toast = Cfg.RightingLever > 0.0 ? TEXT("Capsized: let the sheets go, bow to the wind, X to right her") : TEXT("Capsized: R to start again"); Col = Port; }
+	else if (T.bCapsized) { Toast = Cfg.RightingLever > 0.0 ? TEXT("Capsized: let the sheets go, bow to the wind, ") + KeyName(TEXT("Righting"), false) + TEXT(" to right her") : TEXT("Capsized: hold ") + KeyName(TEXT("ResetBoat"), false) + TEXT(" to start again"); Col = Port; }
+	// feedback #38: laid over past 60 degrees but not (yet) capsized, a keelboat in a squall: the coach is quiet, so say it here.
+	else if (bKnockedDownNow) { Toast = TEXT("Knocked down: let the sheets fly"); Col = Port; }
 	else if (T.bCollision && T.BoatSpeed > 0.25 * kKnot) { Toast = TEXT("Contact!"); Col = Port; }
 	else if (bShallow && T.DepthUnderKeel < 1.0) { Toast = TEXT("Shallow water ahead"); Col = Warn; }
 	if (Toast != LastToast) { LastToast = Toast; ToastSince = Now; }
 	// A danger's line stays while the danger lasts (aground, capsized, shallow: docs/hud-coaching/); a moment's line
 	// (contact, the boat's own messages) for ToastSeconds.
-	const bool bToastState = T.bAground || T.bCapsized || (bShallow && T.DepthUnderKeel < 1.0);
+	const bool bToastState = T.bAground || T.bCapsized || bKnockedDownNow || (bShallow && T.DepthUnderKeel < 1.0);
 	bToast = !Toast.IsEmpty() && (bToastState || Now - ToastSince < ToastSeconds);
 	ToastText = FText::FromString(Toast);
 	ToastColor = Col;
@@ -1402,6 +1405,9 @@ void SSailHud::Refresh()
 	{
 		using SailCoach::ESource;
 		const FLearningCoach& Learning = P->GetLearning();
+		// feedback #38: capsized or knocked down, no praise, sailing talk or recalled tip (a "Good tack" queued as she
+		// went over used to show on her side); the toast has the recovery, a danger still shows.
+		const bool bKnockedDown = FLearningEvents::IsKnockedDown(T.bCapsized, FMath::RadiansToDegrees(T.Heel));
 		if (Learning.PickSerial() < TipPickSerial) TipPickSerial = 0;   // a new boat's coach
 		// #596: muted while a scripted scene runs (and through its handover); tips off in Game mode. What the coach says
 		// meanwhile is consumed unseen, so none of it shows once the card is back.
@@ -1423,6 +1429,24 @@ void SSailHud::Refresh()
 				TipQueue.Push(CoachMessage(TEXT("lesson.") + LessonKey, LessonStep, LessonCoach, 0, ESource::Lesson), SimNow);
 			// feedback #488: no sailing tip at the dock (the lines hold her; the lesson says what to do).
 			if (P->IsTiedUp()) TipQueue.DropLive();
+			else if (bKnockedDown)
+			{
+				// Only the weather's danger lines: the boat's own ("Heeling too much: hike out") make no sense on her side.
+				TArray<TPair<FString, int32>> Tips;
+				SailingCollectWeatherTips(GM->GetWeatherState(), Tips);
+				std::vector<SailCoach::FMessage> Live;
+				for (int32 I = 0; I < Tips.Num(); ++I)
+				{
+					if (Tips[I].Value < 3) continue;
+					const FString& Tip = Tips[I].Key;
+					FString Head = Tip, Body;
+					if (!Tip.Split(TEXT(":"), &Head, &Body)) Tip.Split(TEXT(". "), &Head, &Body);
+					if (Body.IsEmpty()) Head = Tip;
+					Live.push_back(CoachMessage(Tip, Head.TrimEnd(), Body.TrimStart(), Tips[I].Value, ESource::Live, SailingTipWhy(Tip)));
+				}
+				TipQueue.DropBelow(3);
+				TipQueue.SetLive(Live, SimNow);
+			}
 			else
 			{
 				TArray<TPair<FString, int32>> Tips;
@@ -1446,7 +1470,7 @@ void SSailHud::Refresh()
 		const bool bWhyKey = P->IsCoachWhyOpen();
 		const bool bWhyOpened = bWhyKey && !bWhyWasOpen;
 		bWhyWasOpen = bWhyKey;
-		if (bCardOn && (P->GetLastTipPresses() != SeenLastTipPresses || bWhyOpened) && !TipQueue.Shown()) TipQueue.Recall(SimNow);
+		if (bCardOn && !bKnockedDown && (P->GetLastTipPresses() != SeenLastTipPresses || bWhyOpened) && !TipQueue.Shown()) TipQueue.Recall(SimNow);
 		SeenLastTipPresses = P->GetLastTipPresses();
 		// One teaching voice at a time: while the rules-of-the-road callout is up the card waits, its clock stopped.
 		TipQueue.Update(SimNow, bCoach && Mode == 0 && !bWhyKey);

@@ -396,9 +396,19 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Input")
 	TArray<FSailingKeyBinding> Bindings;
 
+	/**
+	 * The keymap a saved list was written for (docs/keymap-dec8/): 0 is a list from before Dec 8 2026, whose old default
+	 * keys AddMissingActions moves once (SailingBindings::MoveToKeymap); written with the list from then on.
+	 */
+	UPROPERTY(config)
+	int32 KeymapVersion = 0;
+	static constexpr int32 CurrentKeymapVersion = 1;
+
 	/** Bindings in effect: the configured ones, or the defaults. */
 	const TArray<FSailingKeyBinding>& GetBindings() const { return Bindings.Num() > 0 ? Bindings : Defaults; }
 	const TArray<FSailingKeyBinding>& GetDefaults() const { return Defaults; }
+	/** The Classic keys preset (the layout before Dec 8 2026), offered on the Controls screen. */
+	TArray<FSailingKeyBinding> GetClassic() const;
 
 	virtual void PostInitProperties() override;
 	virtual void PostReloadConfig(FProperty* PropertyThatWasLoaded) override;

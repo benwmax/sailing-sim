@@ -35,6 +35,15 @@ SAILINGSIM_API int32 QualityGIScalabilityLevel(ESailingQuality Quality);
 /** Every console variable a tier sets (ApplyQualitySettings applies them after the scalability level). */
 SAILINGSIM_API TArray<FQualityCVar> QualityCVars(ESailingQuality Quality);
 
+/** Measuring (docs/far-grain-tests/): -SailingCVars="<name>=<value>;<name>=<value>" sets any console variables after the
+ *  tier's, for A/B stills of tier settings that have no switch of their own (the water's reflection resolution, the
+ *  clouds' reflection samples). Pairs split on ';', name and value trimmed; a pair without '=' or with an empty side is
+ *  dropped. The first -SailingCVars on the line wins. Some cvars are rewritten later and won't hold: the cloud view and
+ *  shadow sample caps and DistanceToSampleMaxCount (ASailingEnvironment, per weather), ShowFlag.LumenGlobalIllumination
+ *  on High under a storm deck (r.Lumen.DiffuseIndirect.Allow with -SailingClassicStormLumen: StormLumen.h),
+ *  r.ScreenPercentage (High's governor outside the capture mode: use -SailingScreenPct). Never for players. */
+SAILINGSIM_API TArray<TPair<FString, FString>> ParseMeasureCVars(const FString& Arg);
+
 /** The volumetric clouds' view-ray sample scale per tier (UVolumetricCloudComponent::ViewSampleCountScale): Ultra 3,
  *  High 0.65 in fair weather (docs/slip-clouds/; 1 under a storm deck), Medium and Low 1. It only takes effect up to
  *  r.VolumetricCloud.ViewRaySampleMaxCount (QualityCVars), so on Ultra the two rise together (docs/cloud-shimmer). */
@@ -108,3 +117,13 @@ struct FStormGrade
 };
 SAILINGSIM_API float StormGradeAmount(double CloudDarkness, double Night);
 SAILINGSIM_API FStormGrade StormGradeFor(float Storm, bool bClassic);
+/**
+ * docs/ocean-grade/ (storm plan O5): at sea the storm grade takes the water's colour with it (the turquoise of broken
+ * water, the green in a wave's face; real gale footage keeps them). Three looks for Bean to pick from stills, sea worlds
+ * only (the lake's grade never changes): 0 (A) today's grade; 1 (B) the sea keeps more colour (saturation 1 - 0.45 Storm,
+ * not 0.6); 2 (C) as B, and whites stay white (the deck's cooler white balance cut to a third: the slate cast stays in the
+ * shadows, where ShadowGain puts it). Off (0) until Bean picks: sailing.OceanGrade or -SailingOceanGrade=0|1|2.
+ */
+SAILINGSIM_API FStormGrade StormGradeFor(float Storm, bool bClassic, int32 OceanLook);
+/** The ocean look in force: 0 off the open sea (bOcean false) whatever the setting, else sailing.OceanGrade (0..2). */
+SAILINGSIM_API int32 OceanGradeLook(bool bOcean);

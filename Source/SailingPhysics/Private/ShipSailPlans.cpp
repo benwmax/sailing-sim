@@ -1,4 +1,5 @@
 #include "ShipSailPlans.h"
+#include "SquareRig.h"
 #include "AutoTrim.h"
 #include "FixedStepper.h"
 #include "Waves.h"
@@ -24,6 +25,52 @@ namespace Sailing
 	int NumShipSailPlans() { return kNumShipSailPlans; }
 
 	const FShipSailPlan& ShipSailPlan(int Plan) { return kShipSailPlans[std::clamp(Plan, 0, kNumShipSailPlans - 1)]; }
+
+	namespace
+	{
+		// The plan SailShipSteady picks (the fastest under her heel cap) at the polar's angles, run Dec 9 2026 on her config
+		// (docs/frigate-gripe/): close-hauled the light sails are never worth their weather helm (topgallants in from 8 kn,
+		// double-reefed topsails from 20); on the beam royals in from 12 kn, single reefs at 24, double from 26 (her
+		// close-reefed plan, 5, is left out: in the game's gusts it lost steerage on a beam reach); large, all plain sail to
+		// 34 kn.
+		int DemoPlanAt(double Knots, double TwaDeg)
+		{
+			const double A = std::fabs(TwaDeg);
+			if (A < 80.0) return Knots < 19.0 ? 2 : 4;
+			if (A < 110.0) return Knots < 10.0 ? 0 : Knots < 22.0 ? 1 : Knots < 26.0 ? 3 : 4;
+			return Knots < 34.0 ? 0 : 2;
+		}
+	}
+
+	int DemoShipSailPlan(double WindKnots, double TwaDeg, int PlanNow)
+	{
+		// Within 2 kn of a change she keeps what she carries.
+		constexpr double HysteresisKnots = 2.0;
+		if (PlanNow >= 0 && (DemoPlanAt(WindKnots - HysteresisKnots, TwaDeg) == PlanNow || DemoPlanAt(WindKnots + HysteresisKnots, TwaDeg) == PlanNow))
+		{
+			return PlanNow;
+		}
+		return DemoPlanAt(WindKnots, TwaDeg);
+	}
+
+	double DemoShipStartYawDeg(double WindFromDeg, double LaunchYawDeg)
+	{
+		const double LaunchTwa = WrapAngle((WindFromDeg - LaunchYawDeg) * kDegToRad) * kRadToDeg;
+		if (std::fabs(LaunchTwa) >= kDemoShipStartTwaDeg) return LaunchYawDeg;
+		return WindFromDeg - (LaunchTwa >= 0.0 ? 1.0 : -1.0) * kDemoShipStartTwaDeg;
+	}
+
+	void BraceYardsForCourse(const FBoatConfig& C, double TwaDeg, FBoatControls& Controls, FBoatState& State)
+	{
+		if (!C.HasSquareRig()) return;
+		// The apparent wind sits about 15 degrees forward of the true at her speed; square before the wind.
+		const double Awa = std::max(std::fabs(TwaDeg) - 15.0, 20.0) * (TwaDeg >= 0.0 ? 1.0 : -1.0);
+		for (int M = 0; M < kMaxMasts; ++M) Controls.Brace[M] = BraceForAlpha(C.Square, M, Awa * kDegToRad, 20.0);
+		for (int I = 0; I < int(C.Square.Sails.size()) && I < kMaxSquareSails; ++I)
+		{
+			State.YardAngle[I] = YardAngleFor(C.Square, I, Controls.Brace[C.Square.Sails[I].Mast]);
+		}
+	}
 
 	void ApplyShipSailPlan(const FBoatConfig& C, int Plan, FBoatControls& Controls, bool bRunning)
 	{

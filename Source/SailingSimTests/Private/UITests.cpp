@@ -69,7 +69,7 @@ bool FSailingUISessionFlowTest::RunTest(const FString&)
 	TestEqual(TEXT("Eleven boats (the fleet, the prologue's maxi, Bluebonnet and the frigate)"), SailCatalog::Boats().Num(), 11);
 	TestEqual(TEXT("J/22 length 22'6\""), SailCatalog::Boat(0).Length, FString(TEXT("22′6″")));
 	for (const SailCatalog::FBoat& B : SailCatalog::Boats()) TestFalse(FString::Printf(TEXT("%s has a close-hauled speed"), *B.Name), B.CloseHauled == TEXT("–"));
-	TestEqual(TEXT("Seven condition presets (docs/ocean-gale/: the Ocean gale card)"), USailSessionSubsystem::Presets().Num(), 7);
+	TestEqual(TEXT("Ten condition presets (docs/ocean-gale/, docs/waterspouts/, docs/rain-hits/: the Ocean gale, Waterspout day, Light rain and Steady rain cards)"), USailSessionSubsystem::Presets().Num(), 10);
 
 	// Galveston, Hobie 16, bay sea breeze, a race in busy traffic, realistic.
 	FSailSessionConfig A = USailSessionSubsystem::MakeDefault();
@@ -343,7 +343,7 @@ bool FSailingUIGamepadBindingsTest::RunTest(const FString&)
 	TestTrue(TEXT("Board to Y"), R.bChanged && R.bSwapped && !R.Old.IsValid());
 	TestEqual(TEXT("Board is on Y"), PadOf(TEXT("Board"), false), EKeys::Gamepad_FaceButton_Top);
 	TestFalse(TEXT("Learning mode has no button now"), PadOf(TEXT("ToggleLearning"), false).IsValid());
-	TestEqual(TEXT("Board keeps J"), KeyOf(TEXT("Board"), false), EKeys::J);
+	TestEqual(TEXT("Board keeps K"), KeyOf(TEXT("Board"), false), EKeys::K);
 
 	// The D-pad: menu navigation shares it and is left alone.
 	R = Assign(L, TEXT("Vang"), false, EKeys::Gamepad_DPad_Up);
@@ -360,10 +360,10 @@ bool FSailingUIGamepadBindingsTest::RunTest(const FString&)
 	TestEqual(TEXT("Refusals change nothing"), L.Num(), N);
 	TestEqual(TEXT("Menu still on the Menu button"), PadOf(TEXT("Menu"), false), EKeys::Gamepad_Special_Right);
 
-	// The keyboard follows the same rule: the board to K, difficulty takes J.
-	R = Assign(L, TEXT("Board"), false, EKeys::K);
-	TestTrue(TEXT("Board to K swaps"), R.bChanged && R.bSwapped && R.OtherAction == TEXT("ToggleDifficulty"));
-	TestEqual(TEXT("Difficulty took J"), KeyOf(TEXT("ToggleDifficulty"), false), EKeys::J);
+	// The keyboard follows the same rule: the board to L, learning mode takes K.
+	R = Assign(L, TEXT("Board"), false, EKeys::L);
+	TestTrue(TEXT("Board to L swaps"), R.bChanged && R.bSwapped && R.OtherAction == TEXT("ToggleLearning"));
+	TestEqual(TEXT("Learning mode took K"), KeyOf(TEXT("ToggleLearning"), false), EKeys::K);
 	TestEqual(TEXT("The board's button is untouched"), PadOf(TEXT("Board"), false), EKeys::Gamepad_FaceButton_Top);
 
 	// Round trip through Input.ini: both columns saved, reloaded, then the defaults restored.
@@ -380,12 +380,12 @@ bool FSailingUIGamepadBindingsTest::RunTest(const FString&)
 	TestEqual(TEXT("Reloaded: as many bindings"), Settings->Bindings.Num(), L.Num());
 	const TArray<FSailingKeyBinding>& Live = Settings->GetBindings();
 	TestEqual(TEXT("Reloaded: board on Y"), Find(Live, TEXT("Board"), false, EColumn::Gamepad), EKeys::Gamepad_FaceButton_Top);
-	TestEqual(TEXT("Reloaded: board on K"), Find(Live, TEXT("Board"), false, EColumn::Keyboard), EKeys::K);
+	TestEqual(TEXT("Reloaded: board on L"), Find(Live, TEXT("Board"), false, EColumn::Keyboard), EKeys::L);
 	TestEqual(TEXT("Reloaded: wing-on-wing on A"), Find(Live, TEXT("WingOnWing"), false, EColumn::Gamepad), EKeys::Gamepad_FaceButton_Bottom);
 	TestEqual(TEXT("Labels read the live pad binding"), Label(TEXT("Board"), false, true), FString(TEXT("Y")));
-	TestEqual(TEXT("Labels read the live key"), Label(TEXT("Board"), false, false), FString(TEXT("K")));
+	TestEqual(TEXT("Labels read the live key"), Label(TEXT("Board"), false, false), FString(TEXT("L")));
 	TestEqual(TEXT("A command without a button names its stick"), Label(TEXT("Tiller"), false, true), FString(TEXT("Left stick")));
-	TestEqual(TEXT("And without either, its key"), Label(TEXT("Chart"), false, true), FString(TEXT("P")));
+	TestEqual(TEXT("And without either, its key"), Label(TEXT("Chart"), false, true), FString(TEXT("M")));
 	Settings->Bindings = Settings->GetDefaults();
 	TestEqual(TEXT("Defaults: board has no button"), Find(Settings->GetBindings(), TEXT("Board"), false, EColumn::Gamepad), FKey());
 	TestEqual(TEXT("Defaults: the wrist compass is on the period key"), Find(Settings->GetBindings(), TEXT("Wrist"), false, EColumn::Keyboard), EKeys::Period);
@@ -442,7 +442,8 @@ bool FSailingUIGraphicsRowsTest::RunTest(const FString&)
 
 /**
  * Bean's playtest (Oct 20): Esc opens the pause menu. It is mapped to the Menu action as a fixed key, next to whatever
- * the rebindable rows hold, so a saved Input.ini can't lose it; and Tab, the Menu row's default, is still there.
+ * the rebindable rows hold, so a saved Input.ini can't lose it. Tab, once the Menu row's default, opens the game menu
+ * since the HUD coaching plan's slice 3.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIEscMenuTest, "SailingSim.UI.EscOpensMenu", UIFlags)
 bool FSailingUIEscMenuTest::RunTest(const FString& Parameters)
@@ -454,8 +455,12 @@ bool FSailingUIEscMenuTest::RunTest(const FString& Parameters)
 	ASailboatPawn::MapFixedKeys(Context, Actions);
 	const bool bEsc = Context->GetMappings().ContainsByPredicate([&](const FEnhancedActionKeyMapping& M) { return M.Action == Menu && M.Key == EKeys::Escape; });
 	TestTrue(TEXT("Esc is the Menu action's"), bEsc);
-	const bool bTab = GetDefault<USailingInputSettings>()->GetDefaults().ContainsByPredicate([](const FSailingKeyBinding& B) { return B.Action == TEXT("Menu") && B.Key == EKeys::Tab; });
-	TestTrue(TEXT("Tab stays the Menu row's default"), bTab);
+	// The game menu (docs/game-menu/) took Tab: Esc and the controller's Menu button are the pause menu's.
+	const TArray<FSailingKeyBinding>& Defaults = GetDefault<USailingInputSettings>()->GetDefaults();
+	const bool bTab = Defaults.ContainsByPredicate([](const FSailingKeyBinding& B) { return B.Action == TEXT("Menu") && B.Key == EKeys::Tab; });
+	TestFalse(TEXT("Tab is no longer the Menu row's"), bTab);
+	TestTrue(TEXT("Tab is the game menu's"), Defaults.ContainsByPredicate([](const FSailingKeyBinding& B) { return B.Action == TEXT("GameMenu") && B.Key == EKeys::Tab; }));
+	TestTrue(TEXT("The controller's Menu button stays the pause menu's"), Defaults.ContainsByPredicate([](const FSailingKeyBinding& B) { return B.Action == TEXT("Menu") && B.Key == EKeys::Gamepad_Special_Right; }));
 	return true;
 }
 /**
@@ -718,7 +723,7 @@ bool FSailingUIPadCoversLessonKeysTest::RunTest(const FString&)
 }
 
 // No two default controller bindings share a button or axis in the same layer (SailingBindings::SameLayer), except photo
-// mode's pad toggle, a half-second hold of the controls card's button, and the dock lines, a hold of the right stick's
+// mode's pad toggle, a half-second hold of the game menu's button (View), and the dock lines, a hold of the right stick's
 // click whose tap changes the view, and photo mode's tab reset, a hold of the click that goes back to the boat
 // (ASailboatPawn::BuildContext). A saved key list from
 // before the stick throttle gets it, and the throttle mapping carries its dead zone.
@@ -739,7 +744,7 @@ bool FSailingUIPadNoCollisionsTest::RunTest(const FString&)
 			if (B.Key != A.Key || !IsRowAction(B.Action) || !SameLayer(A.Action, B.Action)) continue;
 			if (A.Action == B.Action && (A.Scale < 0.f) == (B.Scale < 0.f)) continue;
 			auto Pair = [&A, &B](const TCHAR* Hold, const TCHAR* Tap) { return (A.Action == Hold && B.Action == Tap) || (A.Action == Tap && B.Action == Hold); };
-			const bool bHoldTap = Pair(TEXT("Photo"), TEXT("ControlsCard")) || Pair(TEXT("DockLines"), TEXT("ChangeView"))
+			const bool bHoldTap = Pair(TEXT("Photo"), TEXT("GameMenu")) || Pair(TEXT("DockLines"), TEXT("ChangeView"))
 				|| Pair(TEXT("PhotoResetTab"), TEXT("PhotoToBoat"));
 			if (bHoldTap) continue;
 			AddError(FString::Printf(TEXT("%s is on both %s%s and %s%s"), *PadLabel(A.Key), *A.Action.ToString(), A.Scale < 0.f ? TEXT(" (-)") : TEXT(""),

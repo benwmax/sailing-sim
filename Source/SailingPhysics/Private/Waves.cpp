@@ -432,7 +432,14 @@ namespace Sailing
 			}
 		}
 		if (Ocean) H += Ocean->Height(X, Y, T);
+		for (int I = 0; I < NumWake; ++I) H += FKelvinWake::Height(Wake[I], X, Y, T);
 		return H;
+	}
+
+	void FWaveField::SetWakeSources(const FWakeSource* InSources, int N)
+	{
+		NumWake = std::max(0, std::min(N, FKelvinWake::MaxSources));
+		for (int I = 0; I < NumWake; ++I) Wake[I] = InSources[I];
 	}
 
 	void FWaveField::Sample(double X, double Y, double T, double& OutHeight, double& OutVerticalVelocity, double& OutSlopeX, double& OutSlopeY) const
@@ -473,6 +480,7 @@ namespace Sailing
 			OutSlopeX += Sx;
 			OutSlopeY += Sy;
 		}
+		for (int I = 0; I < NumWake; ++I) FKelvinWake::Add(Wake[I], X, Y, T, OutHeight, OutVerticalVelocity, OutSlopeX, OutSlopeY);
 	}
 
 	void FWaveField::OrbitalVelocity(double X, double Y, double T, double Below, double& OutU, double& OutV) const
