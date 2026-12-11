@@ -412,12 +412,13 @@ bool FSailingCoachKeysTest::RunTest(const FString&)
 		for (const FSailingKeyBinding& B : Defaults) if (B.Key == Key) ++N;
 		return N;
 	};
-	TestEqual(TEXT("Why on ;"), KeyOf(TEXT("CoachWhy")), EKeys::Semicolon);
-	TestEqual(TEXT("Last tip on '"), KeyOf(TEXT("LastTip")), EKeys::Apostrophe);
-	TestEqual(TEXT("Lesson steps on Home"), KeyOf(TEXT("LessonSteps")), EKeys::Home);
-	TestEqual(TEXT("; is the Why key's alone"), Users(EKeys::Semicolon), 1);
-	TestEqual(TEXT("' is the last-tip key's alone"), Users(EKeys::Apostrophe), 1);
-	TestEqual(TEXT("Home is the steps key's alone"), Users(EKeys::Home), 1);
+	// Keymap Dec 8 2026 (docs/keymap-dec8/): the help keys moved to F1, F2, F3.
+	TestEqual(TEXT("Why on F1"), KeyOf(TEXT("CoachWhy")), EKeys::F1);
+	TestEqual(TEXT("Last tip on F2"), KeyOf(TEXT("LastTip")), EKeys::F2);
+	TestEqual(TEXT("Lesson steps on F3"), KeyOf(TEXT("LessonSteps")), EKeys::F3);
+	TestEqual(TEXT("F1 is the Why key's alone"), Users(EKeys::F1), 1);
+	TestEqual(TEXT("F2 is the last-tip key's alone"), Users(EKeys::F2), 1);
+	TestEqual(TEXT("F3 is the steps key's alone"), Users(EKeys::F3), 1);
 	return true;
 }
 
@@ -435,5 +436,32 @@ bool FSailingTopCentreMarginTest::RunTest(const FString&)
 	TestTrue(TEXT("130%: clear of the left column"), Gap.Left >= SailUI::HudMargin + LeftW);
 	TestTrue(TEXT("... and of the minimap"), Gap.Right >= SailUI::HudMargin + SSailHud::MiniMapWidth);
 	TestTrue(TEXT("... the tape keeps its least width"), Narrow - Gap.Left - Gap.Right >= 260.f);
+	return true;
+}
+
+/** Feedback #38: capsized, the card drops everything under danger (praise, warnings, live lines), waiting or shown. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingCoachQueueCapsizedTest, "SailingSim.UI.CoachQueue.Capsized", CoachFlags)
+bool FSailingCoachQueueCapsizedTest::RunTest(const FString&)
+{
+	SailCoach::FQueue Q;
+	double T = 0.0;
+	Q.Push(EventMsg("tack-done", 1), T);
+	Q.Push(EventMsg("gust", 2), T);
+	Run(Q, T, 1.0);
+	TestFalse(TEXT("A tip on the card"), OnCard(Q).IsEmpty());
+	TestEqual(TEXT("One waiting"), Q.NumWaiting(), 1);
+	Q.DropBelow(3);
+	Run(Q, T, 2.0);
+	TestTrue(TEXT("Card empty once she is over"), OnCard(Q).IsEmpty());
+	TestEqual(TEXT("Nothing waiting"), Q.NumWaiting(), 0);
+	// A danger still gets through.
+	Q.Push(EventMsg("storm", 3), T);
+	Q.DropBelow(3);
+	Run(Q, T, 3.0);
+	TestEqual(TEXT("Danger shows"), OnCard(Q), FString(TEXT("storm")));
+	// A lesson step's line (it comes once) waits through it.
+	Q.Push(CoachMsg("lesson.step", 0, SailCoach::ESource::Lesson), T);
+	Q.DropBelow(3);
+	TestEqual(TEXT("The lesson line still waits"), Q.NumWaiting(), 1);
 	return true;
 }

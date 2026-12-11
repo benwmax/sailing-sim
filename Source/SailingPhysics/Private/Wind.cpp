@@ -607,6 +607,15 @@ namespace Sailing
 				Wind = Wind * (1.0 - Blend) + Outflow * (Gust2 * Blend);
 			}
 		}
+		// docs/waterspouts/: a spout's swirl and inflow on top of everything (horizontal: the field has no vertical air).
+		if (Spouts.Num > 0 && bSpoutsOnBoats) Wind += Spouts.AirAt(WorldPos.X, WorldPos.Y, WorldPos.Z, TimeSeconds);
+		return Wind;
+	}
+
+	Vec3 FWindField::SceneVelocityAt(const Vec3& WorldPos, double TimeSeconds) const
+	{
+		Vec3 Wind = VelocityAt(WorldPos, TimeSeconds);
+		if (Spouts.Num > 0 && !bSpoutsOnBoats) Wind += Spouts.AirAt(WorldPos.X, WorldPos.Y, WorldPos.Z, TimeSeconds);
 		return Wind;
 	}
 

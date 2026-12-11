@@ -18,9 +18,31 @@ namespace Sailing
 		constexpr double kFadeSeconds = 3.0;
 		constexpr double kRefreshSeconds = 5.0;  // how often the expected counts are worked out again
 		constexpr double kCatchUpSeconds = 25.0; // a shortfall in a bird's flocks is made up over about this long
-		constexpr double kPassShare = 0.35;      // share of travelling flocks whose first goal is beside the player's boat
-		constexpr double kPassMinM = 40.0;       // how far off her side they pass
-		constexpr double kPassMaxM = 120.0;
+		// Fewer and more natural (Bean Dec 5: "flocks flying by the ship in galveston every few minutes ... randomize it
+		// more, make it more natural"; docs/wildlife-1/README.md, "Busy spells and quiet stretches"). Every number here is a
+		// tuning knob.
+		constexpr double kPassShare = 0.3;       // share of travelling flocks whose first goal is beside the player's boat ...
+		constexpr double kPassMinM = 50.0;       // ... how far off her side they pass ...
+		constexpr double kPassMaxM = 180.0;
+		constexpr double kPassGapMeanS = 360.0;  // ... and after one is sent her way the next waits this long on average
+		constexpr double kPassGapMinS = 120.0;   //     (an exponential gap past this floor: some close together, some long)
+		// Busy spells and lulls: each bird's expected flocks rise and fall with a slow tide, part shared by every bird (the
+		// whole sky goes quiet, or a feeding frenzy brings several kinds), part its own (the mix changes). Three waves with
+		// periods drawn from these ranges (s) and weights, on the sim's local clock; the tide is 1 + kTideDepth x the sum
+		// (about -1..1), held within kTideMin..kTideMax, so a deep trough is minutes with next to nothing about.
+		constexpr double kTidePeriodLo[3] = { 1500.0, 600.0, 240.0 };
+		constexpr double kTidePeriodHi[3] = { 3000.0, 1200.0, 480.0 };
+		constexpr double kTideWeight[3] = { 1.0, 0.7, 0.5 };
+		constexpr double kTideShared = 0.65;
+		constexpr double kTideDepth = 1.15;
+		constexpr double kTideMin = 0.06, kTideMax = 1.9;
+		// Away from the shore a bird that isn't a seabird is scarcer: its habitat 2 km and more off counts this much, 5 km
+		// and more this much (gannets, shearwaters and the like, whose tables name offshore water, count in full).
+		constexpr double kOffshoreAreaWeight = 0.5, kFarOffshoreAreaWeight = 0.25;
+		// When the tide falls the flocks over the count drift off sooner: a bird kDrainOver times over its expected count
+		// (and a flock over) sends one flying flock on its way about every kDrainSeconds.
+		constexpr double kDrainOver = 1.35;
+		constexpr double kDrainSeconds = 40.0;
 		constexpr double kRefPixel = 1.0 / 960.0;   // BirdSeenScale's reference pixel: 2 tan(45 deg) / 1920 (rad)
 		constexpr double kRestLife = 600.0, kCircleLife = 240.0, kTravelLife = 180.0;   // mean stays (s), by what they start doing
 		// A raft a boat is sailing at waits for her: one whose stay runs out while a boat inside kWaitAheadM is headed to pass
@@ -64,6 +86,43 @@ namespace Sailing
 		constexpr double kLiftCircleUpM = 40.0;      // flocks circling at least this high ride rising air (thermals) ...
 		constexpr double kLiftFromM = 15.0;          // ... once a bird is this high
 		constexpr double kMaxDescentMs = 2.0;        // a flock leaves a height no faster than this (a glide down, not a drop)
+
+		// Phase 2c: roost flights, shelter from storms, migrant passes. Their random numbers are hashes of the flock's seed (or
+		// the run's and the frame's), apart from the flocks' streams, so a flock that makes no trip is laid as before.
+		constexpr double kRoostShare = 0.8;          // share of a roosting bird's new flocks on the commute at its height
+		constexpr double kRoostLandShare = 0.5;      // share of gulls' evening flights that come down on the water ahead
+		constexpr double kMigrantFillSeconds = 400.0; // a pass crosses the band in about this long (the first fill's share)
+		double TripRand(uint64_t Seed, uint64_t Salt)
+		{
+			return double(HashCombine(HashCombine(Seed, 0x7219ull), Salt) >> 11) * (1.0 / 9007199254740992.0);
+		}
+		/** The height a trip flies at over the water (m): roost flights well up, migrants high (pelicans highest). */
+		void TripHeight(EBirdStyle S, bool bMigrant, double& Lo, double& Hi)
+		{
+			switch (S)
+			{
+			case EBirdStyle::HeavyGlider: Lo = bMigrant ? 150.0 : 15.0; Hi = bMigrant ? 450.0 : 60.0; return;
+			case EBirdStyle::FlapHang:    Lo = bMigrant ? 60.0 : 25.0;  Hi = bMigrant ? 250.0 : 90.0; return;
+			case EBirdStyle::FastLow:     Lo = bMigrant ? 40.0 : 8.0;   Hi = bMigrant ? 150.0 : 35.0; return;
+			case EBirdStyle::Wading:      Lo = bMigrant ? 80.0 : 15.0;  Hi = bMigrant ? 250.0 : 50.0; return;
+			case EBirdStyle::HoverPlunge: Lo = bMigrant ? 40.0 : 10.0;  Hi = bMigrant ? 150.0 : 40.0; return;
+			case EBirdStyle::Raft:        Lo = bMigrant ? 80.0 : 10.0;  Hi = bMigrant ? 300.0 : 40.0; return;
+			default:                      Lo = bMigrant ? 60.0 : 10.0;  Hi = bMigrant ? 200.0 : 40.0; return;
+			}
+		}
+		/** A trip's formation: cormorants and pelicans in lines and vees, gulls in loose vees, ducks in vees, herons in lines. */
+		EBirdFormation TripFormation(EBirdStyle S, int Count, double U, EBirdFormation Usual)
+		{
+			switch (S)
+			{
+			case EBirdStyle::FastLow:
+			case EBirdStyle::HeavyGlider: return Count >= 6 && U < 0.5 ? EBirdFormation::Vee : EBirdFormation::Line;
+			case EBirdStyle::FlapHang:    return Count >= 6 && U < 0.6 ? EBirdFormation::Vee : EBirdFormation::Loose;
+			case EBirdStyle::Wading:      return Count >= 3 ? EBirdFormation::Line : EBirdFormation::Loose;
+			case EBirdStyle::Raft:        return EBirdFormation::Vee;
+			default:                      return Usual == EBirdFormation::Circle ? EBirdFormation::Loose : Usual;
+			}
+		}
 
 		// Boats (BoatKeepOutRadius; Bean Dec 2: birds flew right through the sails). A flock flying lower than kAvoidOverM over
 		// a boat's top turns away from her when it would come within its passing distance of her room in the next
@@ -137,53 +196,53 @@ namespace Sailing
 				P.CruiseMs = 12.5; P.BeatHz = 1.5; P.RefSpanM = 2.4; P.BeatsMin = 3; P.BeatsMax = 8; P.GlideMinS = 1.5; P.GlideMaxS = 5.0;
 				P.GlideRatio = 12.0; P.StrokeAmp = 0.7; P.CircleMinS = 60.0; P.CircleMaxS = 240.0; P.AltMinM = 1.0; P.AltMaxM = 4.0;
 				P.SpacingSpans = 1.2; P.Formation = EBirdFormation::Line; P.CircleShare = 0.25; P.CircleRadiusM = 60.0; P.CircleAltM = 120.0;
-				P.TurnRateDeg = 20.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.25; P.FlushM = 80.0; P.VeeShare = 0.3;
+				P.TurnRateDeg = 20.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.12; P.FlushM = 80.0; P.VeeShare = 0.3;
 				break;
 			case EBirdStyle::FlapHang:      // gulls: about 35 km/h, about 3 beats a second, hang in the wind
 				P.CruiseMs = 9.7; P.BeatHz = 3.0; P.RefSpanM = 1.1; P.BeatsMin = 6; P.BeatsMax = 16; P.GlideMinS = 0.5; P.GlideMaxS = 2.5;
 				P.GlideRatio = 10.0; P.StrokeAmp = 0.75; P.CircleMinS = 30.0; P.CircleMaxS = 150.0; P.AltMinM = 3.0; P.AltMaxM = 15.0;
 				P.SpacingSpans = 3.0; P.Formation = EBirdFormation::Loose; P.CircleShare = 0.2; P.CircleRadiusM = 30.0; P.CircleAltM = 20.0;
-				P.TurnRateDeg = 45.0; P.Wander = 0.25; P.FlocksPerKm2 = 1.2; P.RestShare = 0.35; P.FlushM = 30.0;
+				P.TurnRateDeg = 45.0; P.Wander = 0.25; P.FlocksPerKm2 = 0.5; P.RestShare = 0.35; P.FlushM = 30.0;
 				P.FlightAfterFlushM = 200.0;
 				break;
 			case EBirdStyle::HoverPlunge:   // terns, osprey, gannets: circle a feeding spot, dive from 5 to 20 m
 				P.CruiseMs = 9.0; P.BeatHz = 3.5; P.RefSpanM = 1.0; P.BeatsMin = 8; P.BeatsMax = 20; P.GlideMinS = 0.4; P.GlideMaxS = 1.5;
 				P.GlideRatio = 9.0; P.StrokeAmp = 0.85; P.CircleMinS = 30.0; P.CircleMaxS = 120.0; P.AltMinM = 5.0; P.AltMaxM = 20.0;
 				P.SpacingSpans = 4.0; P.Formation = EBirdFormation::Loose; P.CircleShare = 0.6; P.CircleRadiusM = 25.0; P.CircleAltM = 12.0;
-				P.TurnRateDeg = 60.0; P.Wander = 0.2; P.FlocksPerKm2 = 0.5; P.FlushM = 30.0;
+				P.TurnRateDeg = 60.0; P.Wander = 0.2; P.FlocksPerKm2 = 0.25; P.FlushM = 30.0;
 				break;
 			case EBirdStyle::FastLow:       // cormorants, shags: about 55 km/h, rapid beats, a metre off the water
 				P.CruiseMs = 15.0; P.BeatHz = 5.0; P.RefSpanM = 1.15; P.StrokeAmp = 0.8; P.AltMinM = 0.7; P.AltMaxM = 2.5;
 				P.SpacingSpans = 1.5; P.Formation = EBirdFormation::Line; P.TurnRateDeg = 25.0; P.Wander = 0.03;
-				P.FlocksPerKm2 = 0.4; P.RestShare = 0.3; P.FlushM = 50.0; P.VeeShare = 0.5;
+				P.FlocksPerKm2 = 0.2; P.RestShare = 0.3; P.FlushM = 50.0; P.VeeShare = 0.5;
 				break;
 			case EBirdStyle::Shearing:      // shearwaters: banked arcs over the wave tops, stiff wings
 				P.CruiseMs = 11.0; P.BeatHz = 4.0; P.RefSpanM = 1.0; P.BeatsMin = 2; P.BeatsMax = 5; P.GlideMinS = 1.0; P.GlideMaxS = 4.0;
 				P.GlideRatio = 14.0; P.StrokeAmp = 0.6; P.AltMinM = 0.5; P.AltMaxM = 6.0;
 				P.SpacingSpans = 6.0; P.Formation = EBirdFormation::Loose; P.TurnRateDeg = 50.0; P.Wander = 0.15;
-				P.FlocksPerKm2 = 0.3; P.RestShare = 0.2; P.FlushM = 40.0;
+				P.FlocksPerKm2 = 0.18; P.RestShare = 0.2; P.FlushM = 40.0;
 				break;
 			case EBirdStyle::Soaring:       // vultures, frigatebirds, raptors: circling high, almost no wingbeats
 				P.CruiseMs = 11.0; P.BeatHz = 1.5; P.RefSpanM = 1.7; P.BeatsMin = 2; P.BeatsMax = 4; P.GlideMinS = 10.0; P.GlideMaxS = 40.0;
 				P.GlideRatio = 0.0; P.StrokeAmp = 0.6; P.CircleMinS = 120.0; P.CircleMaxS = 480.0; P.AltMinM = 80.0; P.AltMaxM = 400.0;
 				P.SpacingSpans = 20.0; P.Formation = EBirdFormation::Circle; P.CircleShare = 0.85; P.CircleRadiusM = 60.0; P.CircleAltM = 200.0;
-				P.TurnRateDeg = 25.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.1;
+				P.TurnRateDeg = 25.0; P.Wander = 0.05; P.FlocksPerKm2 = 0.06;
 				break;
 			case EBirdStyle::Wading:        // herons, egrets: stand in the shallows; slow deep beats when flushed, about 35 km/h
 				P.CruiseMs = 9.7; P.BeatHz = 2.2; P.RefSpanM = 1.5; P.StrokeAmp = 0.9; P.AltMinM = 3.0; P.AltMaxM = 12.0;
 				P.SpacingSpans = 3.0; P.Formation = EBirdFormation::Loose; P.TurnRateDeg = 30.0; P.Wander = 0.05;
-				P.FlocksPerKm2 = 0.8; P.RestShare = 0.9; P.FlushM = 80.0; P.FlightAfterFlushM = 200.0;
+				P.FlocksPerKm2 = 0.6; P.RestShare = 0.9; P.FlushM = 80.0; P.FlightAfterFlushM = 200.0;
 				break;
 			case EBirdStyle::Insect:        // swallows, martins, swifts: fast and jerky, low over the water
 				P.CruiseMs = 9.0; P.BeatHz = 7.0; P.RefSpanM = 0.4; P.BeatsMin = 3; P.BeatsMax = 8; P.GlideMinS = 0.2; P.GlideMaxS = 0.8;
 				P.GlideRatio = 6.0; P.StrokeAmp = 0.9; P.CircleMinS = 20.0; P.CircleMaxS = 90.0; P.AltMinM = 1.0; P.AltMaxM = 6.0;
 				P.SpacingSpans = 4.0; P.Formation = EBirdFormation::Loose; P.CircleShare = 0.7; P.CircleRadiusM = 30.0; P.CircleAltM = 5.0;
-				P.TurnRateDeg = 180.0; P.Wander = 0.8; P.FlocksPerKm2 = 0.8;
+				P.TurnRateDeg = 180.0; P.Wander = 0.8; P.FlocksPerKm2 = 0.4;
 				break;
 			case EBirdStyle::Raft:          // ducks, coots: sit in rafts, flush ahead of the bow, fly low and fast
 				P.CruiseMs = 16.0; P.BeatHz = 6.0; P.RefSpanM = 0.7; P.StrokeAmp = 0.85; P.AltMinM = 1.0; P.AltMaxM = 6.0;
 				P.SpacingSpans = 1.5; P.Formation = EBirdFormation::Vee; P.TurnRateDeg = 30.0; P.Wander = 0.05;
-				P.FlocksPerKm2 = 0.4; P.RestShare = 0.85; P.FlushM = 60.0; P.FlightAfterFlushM = 350.0;
+				P.FlocksPerKm2 = 0.3; P.RestShare = 0.85; P.FlushM = 60.0; P.FlightAfterFlushM = 350.0;
 				break;
 			default: break;
 			}
@@ -294,7 +353,41 @@ namespace Sailing
 		for (const FValue& R : Rows->Items)
 		{
 			if (R.Type != FValue::EType::Object) continue;
-			if (MiniJson::String(R.Get("kind")) != "bird") { ++OtherAnimals; continue; }
+			if (MiniJson::String(R.Get("kind")) != "bird")
+			{
+				++OtherAnimals;
+				// water life (Phase 2): fish, turtles, sharks and rays; pods and whales wait for Phases 3 and 4
+				FWaterAnimal Row;
+				if (!WaterStyleFromKey(MiniJson::String(R.Get("style")), Row.Style)) continue;
+				Row.Id = MiniJson::String(R.Get("id"));
+				Row.Name = MiniJson::String(R.Get("name"));
+				Row.Kind = MiniJson::String(R.Get("kind"));
+				Row.SizeM = MiniJson::Number(R.Get("size_m"), 0.5);
+				const FValue* M = R.Get("months");
+				if (!M || M->Type != FValue::EType::Array || M->Items.size() != 12)
+				{
+					if (OutError) *OutError = Row.Id + ": months must hold 12 weights";
+					return false;
+				}
+				for (int I = 0; I < 12; ++I) Row.Months[I] = MiniJson::Number(&M->Items[size_t(I)], 0.0);
+				std::vector<std::string> Words;
+				if (const FValue* H = R.Get("habitats"))
+				{
+					for (const FValue& W : H->Items) Words.push_back(MiniJson::String(&W));
+				}
+				Row.Habitats = HabitatBits(Words);
+				const std::string Act = MiniJson::String(R.Get("activity"));
+				if (!Act.empty()) Row.Activity = Act;
+				if (const FValue* G = R.Get("group"))
+				{
+					Row.GroupTypical = std::max(1, int(MiniJson::Number(G->Get("typical"), 1.0)));
+					Row.GroupP90 = std::max(Row.GroupTypical, int(MiniJson::Number(G->Get("p90"), double(Row.GroupTypical))));
+				}
+				Row.bRare = MiniJson::Bool(R.Get("rare"), false);
+				Row.Water = MiniJson::String(R.Get("water"));
+				WaterLife.push_back(Row);
+				continue;
+			}
 			FWildBird Row;
 			Row.Id = MiniJson::String(R.Get("id"));
 			Row.Name = MiniJson::String(R.Get("name"));
@@ -338,6 +431,27 @@ namespace Sailing
 		return nullptr;
 	}
 
+	const FWaterAnimal* FWildlifeTable::FindWater(const std::string& Id) const
+	{
+		for (const FWaterAnimal& A : WaterLife) if (A.Id == Id) return &A;
+		return nullptr;
+	}
+
+	const char* WaterStyleName(EWaterStyle S)
+	{
+		static const char* Names[] = { "school", "jumper", "fin", "head" };
+		return int(S) < int(EWaterStyle::Count) ? Names[int(S)] : "?";
+	}
+
+	bool WaterStyleFromKey(const std::string& Key, EWaterStyle& Out)
+	{
+		for (int I = 0; I < int(EWaterStyle::Count); ++I)
+		{
+			if (Key == WaterStyleName(EWaterStyle(I))) { Out = EWaterStyle(I); return true; }
+		}
+		return false;
+	}
+
 	// ---- the day ---------------------------------------------------------------------------------------------------
 
 	double ActivityAt(const std::string& Activity, double LocalHour, double Elev)
@@ -379,7 +493,71 @@ namespace Sailing
 			break;
 		default: break;
 		}
+		// Phase 2c: a storm on its way. Its anvil shades out the thermals half an hour ahead (the soaring birds go first); the
+		// swallows come out low just ahead of it, after the insects the outflow brings down; most birds go to shelter, and
+		// those that sit it out on the water or the bank (ducks, herons) stay put but fewer arrive.
+		if (C.FrontAheadM < 1e8)
+		{
+			const double Warn = StormWarning(C);
+			const double Eta = C.FrontAheadM / std::max(1.0, C.FrontSpeedMs);
+			switch (Style)
+			{
+			case EBirdStyle::Soaring:
+				F *= C.FrontAheadM >= 0.0 ? Smooth(600.0, 2400.0, Eta) : Smooth(3000.0, 9000.0, -C.FrontAheadM);
+				break;
+			case EBirdStyle::Insect:
+				F *= C.FrontAheadM >= 0.0 ? 1.0 + 0.8 * Warn : 1.0 - 0.7 * Warn;
+				break;
+			case EBirdStyle::Raft:
+			case EBirdStyle::Wading:
+				F *= 1.0 - 0.4 * Warn;
+				break;
+			default:
+				F *= 1.0 - 0.8 * Warn;
+				break;
+			}
+		}
 		return F;
+	}
+
+	double RoostCommuteAt(double LocalHour, double Elev)
+	{
+		// Cormorants, gulls, pelicans and egrets stream to their roosts from about an hour before sunset (the sun 4 to 12 deg up
+		// at these latitudes) into civil dusk, and out again from first light to an hour or so after sunrise.
+		if (LocalHour >= 12.0) return (1.0 - Smooth(4.0, 12.0, Elev)) * Smooth(-8.0, -3.0, Elev);
+		return -(Smooth(-6.0, -2.0, Elev) * (1.0 - Smooth(6.0, 14.0, Elev)));
+	}
+
+	bool CommutesToRoost(const FWildBird& B)
+	{
+		if (B.Activity == "dawn_dusk") return false;   // skimmers feed at dusk
+		if (B.GroupP90 < 2) return false;              // lone hunters (ospreys) roost where they are
+		switch (B.Style)
+		{
+		case EBirdStyle::FastLow: case EBirdStyle::HeavyGlider: case EBirdStyle::FlapHang: case EBirdStyle::Wading:
+		case EBirdStyle::HoverPlunge:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	double StormWarning(const FWildlifeConditions& C)
+	{
+		if (!(C.FrontAheadM < 1e8)) return 0.0;
+		if (C.FrontAheadM >= 0.0) return 1.0 - Smooth(300.0, 1200.0, C.FrontAheadM / std::max(1.0, C.FrontSpeedMs));
+		return 1.0 - Smooth(1500.0, 6000.0, -C.FrontAheadM);
+	}
+
+	int MigrationPassage(const FWildBird& B, int Month)
+	{
+		const int M = std::max(1, std::min(12, Month)) - 1;
+		const double W = B.Months[M];
+		if (W <= 0.0) return 0;
+		const int Dir = M >= 1 && M <= 5 ? 1 : -1;   // February to June north, July to January south
+		if ((B.Habitats & ~uint32_t(HabSky)) == 0) return Dir;
+		if (W < 0.5) return 0;
+		return B.Months[(M + 11) % 12] <= 0.2 || B.Months[(M + 1) % 12] <= 0.2 ? Dir : 0;
 	}
 
 	FBirdLook BirdLookFor(const std::string& Id, EBirdStyle Style, bool* bListed)
@@ -747,6 +925,7 @@ namespace Sailing
 		BaseSeed = Seed;
 		Rng.Reseed(Seed);
 		NextFlockId = 1;
+		NextMigrantId = 1;
 		Flocks.clear();
 		Drawn.clear();
 		NewSplashes.clear();
@@ -757,6 +936,9 @@ namespace Sailing
 		bFilled = false;
 		St = FStats();
 		Rafts.clear();
+		Feeds.clear();
+		Clock = 0.0;
+		NextPassAt = 0.0;
 	}
 
 	bool FBirdFlocks::PlaceRaft(const std::string& BirdId, double North, double East, int Count)
@@ -801,13 +983,50 @@ namespace Sailing
 		return ExpectedFlocksFor(I, C, Map.AreaKm2(Table.Birds[size_t(I)].Habitats, North, East, FarM));
 	}
 
+	double FBirdFlocks::Tide(int I, const FWildlifeConditions& C) const
+	{
+		// the local clock (it runs with the sim) plus a month's offset, so two sessions started at different times meet
+		// different spells, and a run with the same seed and start meets the same ones
+		if (!bBusySpells) return 1.0;
+		const double T = C.LocalHour * 3600.0 + 7919.0 * std::max(1, std::min(12, C.Month));
+		auto Waves = [&](uint64_t Seed)
+		{
+			double X = 0.0, Norm = 0.0;
+			for (int K = 0; K < 3; ++K)
+			{
+				const double U = double(HashCombine(Seed, uint64_t(2 * K + 1)) >> 11) * (1.0 / 9007199254740992.0);
+				const double V = double(HashCombine(Seed, uint64_t(2 * K + 2)) >> 11) * (1.0 / 9007199254740992.0);
+				const double Period = kTidePeriodLo[K] + (kTidePeriodHi[K] - kTidePeriodLo[K]) * U;
+				X += kTideWeight[K] * std::sin(kTwoPi * (T / Period + V));
+				Norm += kTideWeight[K];
+			}
+			return X / (0.6 * Norm);   // about -1..1 most of the time (the sum's spread is about 0.6 of its peak)
+		};
+		const uint64_t Base = HashCombine(BaseSeed, 0x71DE5ull);
+		const double X = kTideShared * Waves(Base) + (1.0 - kTideShared) * Waves(HashCombine(Base, uint64_t(I) + 1));
+		return std::max(kTideMin, std::min(kTideMax, 1.0 + kTideDepth * X));
+	}
+
 	void FBirdFlocks::RefreshExpected(const FWildlifeConditions& C, const FWildlifeHabitatMap& Map, const FBirdObservers& Obs)
 	{
 		std::vector<std::pair<uint32_t, double>> H;
 		Map.Histogram(Obs.CamNorth, Obs.CamEast, FarM, H);
 		Expected.resize(Table.Birds.size());
 		for (size_t I = 0; I < Table.Birds.size(); ++I)
-			Expected[I] = ExpectedFlocksFor(int(I), C, FWildlifeHabitatMap::AreaOf(Table.Birds[I].Habitats, H));
+		{
+			// a bird that isn't a seabird thins out away from the shore
+			const uint32_t Bits = Table.Birds[I].Habitats;
+			double Area = 0.0;
+			for (const auto& P : H)
+			{
+				if (!(P.first & Bits)) continue;
+				double W = 1.0;
+				if (!(Bits & (HabOffshore | HabFarOffshore)))
+					W = (P.first & HabFarOffshore) ? kFarOffshoreAreaWeight : ((P.first & HabOffshore) ? kOffshoreAreaWeight : 1.0);
+				Area += W * P.second;
+			}
+			Expected[I] = ExpectedFlocksFor(int(I), C, Area) * Tide(int(I), C);
+		}
 		ExpectedT = 0.0;
 		LastCamN = Obs.CamNorth;
 		LastCamE = Obs.CamEast;
@@ -816,7 +1035,7 @@ namespace Sailing
 	int FBirdFlocks::FlockCountOf(int I) const
 	{
 		int N = 0;
-		for (const FFlock& F : Flocks) N += F.Bird == I && !F.bLeaving;
+		for (const FFlock& F : Flocks) N += F.Bird == I && !F.bLeaving && !F.bExtra;
 		return N;
 	}
 
@@ -825,6 +1044,18 @@ namespace Sailing
 		int N = 0;
 		for (const FFlock& F : Flocks) if (F.Bird == I) N += int(F.Members.size());
 		return N;
+	}
+
+	double FBirdFlocks::RoostBearingOf(int I) const
+	{
+		if (I < 0 || I >= int(Table.Birds.size())) return 0.0;
+		return kTwoPi * TripRand(HashString(Table.World.c_str()), HashString(Table.Birds[size_t(I)].Id.c_str()));
+	}
+
+	double FBirdFlocks::MigrationBearing(int Passage, int Month) const
+	{
+		// north or south, drifting up to 35 deg off it with the run (the day's weather sets the way they go)
+		return (Passage > 0 ? 0.0 : kPi) + 1.2 * (TripRand(BaseSeed, 0x316Bull + uint64_t(std::max(1, std::min(12, Month)))) - 0.5);
 	}
 
 	void FBirdFlocks::NewGoal(FFlock& F, const FWildlifeHabitatMap& Map, double DistM)
@@ -842,8 +1073,96 @@ namespace Sailing
 		F.GoalE = GE;
 	}
 
-	bool FBirdFlocks::Spawn(int I, const FWildlifeConditions& /*C*/, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map, double MinM, double MaxM,
-		const FRaftPlace* Place)
+	void FBirdFlocks::StartTrip(FFlock& F, ETrip Trip, double Bearing, const FWildlifeConditions& C, const FBirdObservers& Obs,
+		const FWildlifeHabitatMap& Map)
+	{
+		const FWildBird& B = Table.Birds[size_t(F.Bird)];
+		const double CH = std::cos(Bearing), SH = std::sin(Bearing);
+		// a chord across the band, off the camera's line by up to 70% of its radius: in at its edge (1.9 km out, past
+		// SpawnMinM), or anywhere along it at the first fill (already on its way when the camera arrived)
+		const double Lat = (2.0 * TripRand(F.Seed, 6) - 1.0) * 0.7 * FarM;
+		const double Half = 0.95 * std::sqrt(std::max(0.0, FarM * FarM - Lat * Lat));
+		const double Along = bFilled ? -Half : (2.0 * TripRand(F.Seed, 7) - 1.0) * Half;
+		auto At = [&](double A, double& OutN, double& OutE)
+		{
+			OutN = Obs.CamNorth + A * CH - Lat * SH;
+			OutE = Obs.CamEast + A * SH + Lat * CH;
+		};
+		At(Along, F.N, F.E);
+		At(FarM + 800.0, F.GoalN, F.GoalE);   // out past the far side (retired at FarM + 300)
+		F.Heading = Bearing;
+		F.Trip = Trip;
+		F.bCircling = F.bResting = F.bPassing = F.bLanding = false;
+		F.Life = 1e9;                          // a trip lasts until it is out of the band
+		double Lo = 0.0, Hi = 0.0;
+		TripHeight(B.Style, Trip == ETrip::Migrant, Lo, Hi);
+		F.TargetUp = Lo + (Hi - Lo) * TripRand(F.Seed, 8);
+		F.Up = F.TargetUp + Map.TopAt(F.N, F.E);
+		if (Trip == ETrip::Roost) ++St.RoostFlights;
+		if (Trip == ETrip::Migrant) ++St.MigrantPasses;
+		// white pelicans on passage kettle up in a thermal by day in light wind, then glide off in a line (StepLeader's
+		// circling: the spell ends in BreakOff, which keeps a trip's goal and height)
+		if (Trip == ETrip::Migrant && B.Style == EBirdStyle::HeavyGlider && C.SunElevationDeg > 25.0 && C.WindKn < 15.0 &&
+			TripRand(F.Seed, 9) < 0.5)
+		{
+			F.bCircling = true;
+			F.Up = 0.5 * F.TargetUp + Map.TopAt(F.N, F.E);
+		}
+		// half the gulls' evening flights come down on the water on their way, 300 m to 1.2 km on (gulls roost on lakes and
+		// bays; the rest fly on to the roost)
+		if (Trip == ETrip::Roost && B.Style == EBirdStyle::FlapHang && RoostCommuteAt(C.LocalHour, C.SunElevationDeg) > 0.0 &&
+			TripRand(F.Seed, 10) < kRoostLandShare)
+		{
+			for (uint64_t Try = 0; Try < 3 && !F.bTripLand; ++Try)
+			{
+				const double LandAlong = Along + 300.0 + 900.0 * TripRand(F.Seed, 11 + Try);
+				if (LandAlong > Half) continue;
+				double LN = 0.0, LE = 0.0;
+				At(LandAlong, LN, LE);
+				if (!CanRestAt(B, Map, LN, LE)) continue;
+				F.GoalN = LN;
+				F.GoalE = LE;
+				F.bTripLand = true;
+			}
+		}
+	}
+
+	void FBirdFlocks::SeekShelter(FFlock& F, const FWildlifeConditions& C, const FWildlifeHabitatMap& Map)
+	{
+		const FWildBird& B = Table.Birds[size_t(F.Bird)];
+		const FBirdStyleParams& P = BirdStyleParams(B.Style);
+		F.ShelterAt = 2.0;   // once
+		++St.ShelterTurns;
+		if (B.Style == EBirdStyle::Soaring)
+		{
+			// the thermals are gone under the anvil: they drift off within a minute or so (StepFlock sends them out of the band)
+			F.Life = std::min(F.Life, 20.0 + 60.0 * TripRand(F.Seed, 20));
+			return;
+		}
+		EndStay(F);
+		F.FeedId = 0;
+		F.bFollowBoat = false;
+		F.bPassing = false;
+		F.Trip = ETrip::Shelter;
+		F.bLeaving = true;
+		// low and fast, the way the front travels (away from it): the nearest shore or harbour that way, else out of the band
+		const double Way = C.FrontMoveDeg * kPi / 180.0;
+		double GN = 0.0, GE = 0.0;
+		if (!Map.PickToward(uint32_t(HabShore | HabHarbour), F.N, F.E, Way, 700.0, F.Rng, GN, GE))
+		{
+			GN = F.N + (FarM + 800.0) * std::cos(Way);
+			GE = F.E + (FarM + 800.0) * std::sin(Way);
+		}
+		F.GoalN = GN;
+		F.GoalE = GE;
+		F.TargetUp = P.AltMinM + std::min(4.0, P.AltMaxM - P.AltMinM) * TripRand(F.Seed, 21);
+		// circlers break off together, falling in behind the bird out in front
+		if (F.bCircling) BreakOff(F, Map, true);
+		for (FMember& M : F.Members) if (M.State == EBirdState::Circling) M.State = EBirdState::Flying;
+	}
+
+	bool FBirdFlocks::Spawn(int I, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map, double MinM, double MaxM,
+		const FRaftPlace* Place, bool bMigrantPass)
 	{
 		const FWildBird& B = Table.Birds[size_t(I)];
 		const FBirdStyleParams& P = BirdStyleParams(B.Style);
@@ -851,10 +1170,14 @@ namespace Sailing
 		if (Place && !CanRestAt(B, Map, Place->North, Place->East)) return false;
 		FFlock F;
 		F.Bird = I;
-		F.Id = NextFlockId++;
+		F.Id = bMigrantPass ? MigrantFlockIds + NextMigrantId++ : NextFlockId++;
 		F.Seed = HashCombine(BaseSeed, F.Id);
 		F.Rng.Reseed(F.Seed);
-		bool bRest = Place || (P.RestShare > 0.0 && F.Rng.Uniform01() < P.RestShare);
+		// Phase 2c: at dawn and dusk most of a roosting bird's new flocks are on their way to or from the roost
+		const double Commute = RoostCommuteAt(C.LocalHour, C.SunElevationDeg);
+		ETrip Trip = bMigrantPass ? ETrip::Migrant : ETrip::None;
+		if (!Place && Trip == ETrip::None && CommutesToRoost(B) && TripRand(F.Seed, 1) < kRoostShare * std::fabs(Commute)) Trip = ETrip::Roost;
+		bool bRest = Trip == ETrip::None && (Place || (P.RestShare > 0.0 && F.Rng.Uniform01() < P.RestShare));
 		double SN = 0.0, SE = 0.0;
 		if (Place)
 		{
@@ -872,7 +1195,11 @@ namespace Sailing
 				bFound = Map.Pick(Where, Obs.CamNorth, Obs.CamEast, MinM, MaxM, F.Rng, SN, SE) && CanRestAt(B, Map, SN, SE);
 			bRest = bFound;   // nowhere to sit here: this one is flying
 		}
-		if (!bRest && !Map.Pick(B.Habitats, Obs.CamNorth, Obs.CamEast, MinM, MaxM, F.Rng, SN, SE)) return false;
+		// a sky-only bird (Franklin's gulls) in the air in its passage months is a migrant pass
+		const int Passage = MigrationPassage(B, C.Month);
+		if (Trip == ETrip::None && !bRest && Passage != 0 && (B.Habitats & ~uint32_t(HabSky)) == 0) Trip = ETrip::Migrant;
+		if (Trip == ETrip::None && !bRest && !Map.Pick(B.Habitats, Obs.CamNorth, Obs.CamEast, MinM, MaxM, F.Rng, SN, SE)) return false;
+		if (Trip != ETrip::None) { SN = Obs.CamNorth; SE = Obs.CamEast; }   // StartTrip lays it
 		F.N = SN; F.E = SE;
 		F.Heading = F.Rng.Uniform(0.0, kTwoPi);
 		F.Side = F.Rng.Uniform01() < 0.5 ? -1 : 1;
@@ -888,12 +1215,20 @@ namespace Sailing
 		NewGoal(F, Map, F.Rng.Uniform(800.0, 2500.0));
 		// some travellers come by the boat: their first goal is beside her, 40 to 120 m off (met, not only seen far off)
 		const FBirdObservers::FBoat* Player = PlayerBoat(Obs);
-		if (!bRest && !F.bCircling && Player && F.Rng.Uniform01() < kPassShare)
+		if (Trip == ETrip::None && !bRest && !F.bCircling && Player && F.Rng.Uniform01() < kPassShare && Clock >= NextPassAt)
 		{
 			const double ToBoat = std::atan2(Player->East - F.E, Player->North - F.N);
 			const double Side = (F.Rng.Uniform01() < 0.5 ? -1.0 : 1.0) * F.Rng.Uniform(kPassMinM, kPassMaxM);
 			const double PN = Player->North + Side * -std::sin(ToBoat), PE = Player->East + Side * std::cos(ToBoat);
-			if (Map.BitsAt(PN, PE) & B.Habitats) { F.GoalN = PN; F.GoalE = PE; F.bPassing = true; }
+			if (Map.BitsAt(PN, PE) & B.Habitats)
+			{
+				F.GoalN = PN; F.GoalE = PE; F.bPassing = true;
+				// and the next one comes by after a gap of its own (its own draw: the flock's stream is as before)
+				uint32_t Draws = 0;
+				const double U = WingRand(F.Seed, 0xBA55ull, Draws);
+				NextPassAt = Clock + kPassGapMinS - (kPassGapMeanS - kPassGapMinS) * std::log(std::max(1e-12, 1.0 - U));
+				++St.PassesSent;
+			}
 			// Placed as the camera arrived: already partway in, 80 m to 1 km short of her (a flock from the band's edge
 			// takes 2 to 3 minutes to come by, and the first minutes on the water would have no bird near).
 			const double Len = std::hypot(F.GoalN - F.N, F.GoalE - F.E);
@@ -908,12 +1243,26 @@ namespace Sailing
 				}
 			}
 		}
+		if (Trip == ETrip::Roost)
+			StartTrip(F, Trip, RoostBearingOf(I) + (Commute < 0.0 ? kPi : 0.0) + 0.5 * (TripRand(F.Seed, 2) - 0.5), C, Obs, Map);
+		else if (Trip == ETrip::Migrant)
+		{
+			F.bExtra = bMigrantPass;
+			StartTrip(F, Trip, MigrationBearing(Passage, C.Month) + 0.24 * (TripRand(F.Seed, 2) - 0.5), C, Obs, Map);
+		}
+		// ahead of a storm front each flying flock turns for shelter at its own moment (soaring birds first, swallows never)
+		F.ShelterAt = B.Style == EBirdStyle::Insect || Trip == ETrip::Migrant ? 2.0
+			: (B.Style == EBirdStyle::Soaring ? 0.3 : 0.15 + 0.75 * TripRand(F.Seed, 3));
 		F.Heading = std::atan2(F.GoalE - F.E, F.GoalN - F.N);
-		const int Count = Place && Place->Count > 0 ? std::min(kMaxMembers, Place->Count) : GroupSize(B, F.Rng);
+		int Count = Place && Place->Count > 0 ? std::min(kMaxMembers, Place->Count) : GroupSize(B, F.Rng);
+		// roost flights are the day's big gatherings; migrants pass in their biggest flocks
+		if (Trip == ETrip::Roost) Count = std::min(kMaxMembers, int(std::lround(Count * (1.0 + std::fabs(Commute)))));
+		if (Trip == ETrip::Migrant) Count = std::min(kMaxMembers, std::max(Count, int(std::lround(B.GroupP90 * (0.5 + TripRand(F.Seed, 4))))));
 		const double Span = B.SizeM;
 		const double Spacing = (P.SpacingSpans + 1.0) * Span;
 		const double R = Spacing * std::sqrt(double(Count));
-		const EBirdFormation Form = (Count >= 6 && F.Rng.Uniform01() < P.VeeShare) ? EBirdFormation::Vee : P.Formation;
+		const EBirdFormation Form = Trip != ETrip::None ? TripFormation(B.Style, Count, TripRand(F.Seed, 5), P.Formation)
+			: (Count >= 6 && F.Rng.Uniform01() < P.VeeShare) ? EBirdFormation::Vee : P.Formation;
 		F.Form = Form;
 		if (F.bCircling) StartCircleSpell(F);
 		F.Members.resize(size_t(Count));
@@ -988,6 +1337,7 @@ namespace Sailing
 		if (Table.Birds.empty() || !Map.IsBuilt()) { Drawn.clear(); return; }
 		Dt = std::max(0.0, std::min(Dt, 0.5));
 		WindKn = C.WindKn;
+		Clock += Dt;
 		const double Moved = std::hypot(Obs.CamNorth - LastCamN, Obs.CamEast - LastCamE);
 		ExpectedT += Dt;
 		if (ExpectedT >= kRefreshSeconds || Moved > 200.0 || Expected.size() != Table.Birds.size()) RefreshExpected(C, Map, Obs);
@@ -997,6 +1347,24 @@ namespace Sailing
 			Flocks.clear();
 			bFilled = false;
 		}
+
+		// Phase 2c: migrants passing in their season, over and above the expected flocks (their own random numbers: the run's
+		// seed and the frame, so the rest come and go as before)
+		auto MigrantRate = [&](int I)
+		{
+			const FWildBird& B = Table.Birds[size_t(I)];
+			if (Expected[size_t(I)] <= 0.0) return 0.0;                     // not round here now
+			if ((B.Habitats & ~uint32_t(HabSky)) == 0) return 0.0;          // sky-only birds pass as their expected flocks (Spawn)
+			if (B.Style == EBirdStyle::Insect || B.Style == EBirdStyle::Soaring || B.Style == EBirdStyle::Shearing) return 0.0;
+			if (MigrationPassage(B, C.Month) == 0) return 0.0;
+			const double W = B.Months[std::max(1, std::min(12, C.Month)) - 1];
+			return MigrantPassesPerHour / 3600.0 * DensityScale * W * Smooth(-2.0, 10.0, C.SunElevationDeg) * WeatherFactor(B.Style, C) *
+				(B.bRare ? 0.15 : 1.0);
+		};
+		auto FrameRand = [&](int I)
+		{
+			return double(HashCombine(HashCombine(BaseSeed ^ 0x316A7ull, Frame), uint64_t(I)) >> 11) * (1.0 / 9007199254740992.0);
+		};
 
 		if (!bFilled)
 		{
@@ -1008,6 +1376,9 @@ namespace Sailing
 				if (Rng.Uniform01() < E - Want) ++Want;
 				for (int K = 0; K < Want; ++K) Spawn(I, C, Obs, Map, NearM, FarM);
 			}
+			// and a migrant pass already on its way across, as likely as one being in the band at a time
+			for (int I = 0; I < int(Table.Birds.size()); ++I)
+				if (FrameRand(I) < MigrantRate(I) * kMigrantFillSeconds) Spawn(I, C, Obs, Map, NearM, FarM, nullptr, true);
 			bFilled = true;
 			// then the placed rafts (after the fill, so the rest are laid as they would be without them)
 			for (FRaftPlace& R : Rafts) R.State = Spawn(R.Bird, C, Obs, Map, 0.0, 0.0, &R) ? 1 : -1;
@@ -1027,6 +1398,23 @@ namespace Sailing
 				const double Hold = std::max(0.0, std::min(4.0, 1.0 + 4.0 * (E - Have) / std::max(1.0, E)));
 				const double Rate = E / std::max(30.0, Stay[size_t(I)]) * Hold + std::max(0.0, E - Have - 1.0) / kCatchUpSeconds;
 				if (Rng.Uniform01() < Rate * Dt) Spawn(I, C, Obs, Map, SpawnMinM, FarM);
+				if (FrameRand(I) < MigrantRate(I) * Dt) Spawn(I, C, Obs, Map, SpawnMinM, FarM, nullptr, true);
+				// a lull: past the count, a flying flock (not one coming by her, following her, placed, or on a trip) moves on sooner
+				// (its own draw from the frame, so the births above draw as before)
+				if (Have > kDrainOver * E + 1.0 &&
+					double(HashCombine(HashCombine(BaseSeed ^ 0xD3A1ull, Frame), uint64_t(I)) >> 11) * (1.0 / 9007199254740992.0) < Dt / kDrainSeconds)
+				{
+					// the farthest out goes (it drifts off out there; one close by would turn away in plain view)
+					FFlock* Pick = nullptr;
+					double PickD = -1.0;
+					for (FFlock& F : Flocks)
+					{
+						if (F.Bird != I || F.bLeaving || F.bResting || F.bPassing || F.bFollowBoat || F.bPlaced || F.Trip != ETrip::None || F.bExtra || F.Life <= 20.0) continue;
+						const double D = std::hypot(F.N - Obs.CamNorth, F.E - Obs.CamEast);
+						if (D > PickD) { Pick = &F; PickD = D; }
+					}
+					if (Pick) { Pick->Life = Pick->Rng.Uniform(5.0, 20.0); ++St.Drained; }
+				}
 			}
 		}
 
@@ -1063,8 +1451,9 @@ namespace Sailing
 
 	void FBirdFlocks::EndStay(const FFlock& F)
 	{
-		// flocks from the first fill were met partway through their stay: their ages say less
-		if (F.bFirstFill || F.bPlaced || F.Bird < 0 || F.Bird >= int(Stay.size())) return;
+		// flocks from the first fill were met partway through their stay: their ages say less; trips cross the band and
+		// leave on their own (a roost flight that came down on the water counts from nowhere)
+		if (F.bFirstFill || F.bPlaced || F.Trip != ETrip::None || F.bTripLand || F.Bird < 0 || F.Bird >= int(Stay.size())) return;
 		Stay[size_t(F.Bird)] += 0.15 * (F.Age - Stay[size_t(F.Bird)]);
 	}
 
@@ -1172,9 +1561,13 @@ namespace Sailing
 		if (!bLeaving)
 		{
 			++St.BreakOffs;
-			NewGoal(F, Map, F.Rng.Uniform(800.0, 2500.0));
-			// down to their travelling height as a long glide (StepLeader: at most kMaxDescentMs)
-			F.TargetUp = F.Rng.Uniform(P.AltMinM, P.AltMaxM);
+			// (a trip keeps its way and height: pelicans kettled up glide off on their passage)
+			if (F.Trip == ETrip::None)
+			{
+				NewGoal(F, Map, F.Rng.Uniform(800.0, 2500.0));
+				// down to their travelling height as a long glide (StepLeader: at most kMaxDescentMs)
+				F.TargetUp = F.Rng.Uniform(P.AltMinM, P.AltMaxM);
+			}
 		}
 		F.Heading = std::atan2(F.GoalE - F.E, F.GoalN - F.N);
 		const double CH = std::cos(F.Heading), SH = std::sin(F.Heading);
@@ -1364,7 +1757,17 @@ namespace Sailing
 			const double XN = PN - Along * HN, XE = PE - Along * HE;
 			const double Dist = std::sqrt(XN * XN + XE * XE);
 			if (Dist > Room + Radius + PassDistance(F)) continue;
-			// she is coming into the circle: off together, away from her course
+			// she is coming into the circle: off together, away from her course (a trip keeps its way and height; feeding
+			// birds leave those fish to her)
+			if (F.FeedId != 0) { F.FeedSkipped = F.FeedId; F.FeedId = 0; }
+			if (F.Trip != ETrip::None)
+			{
+				BreakOff(F, Map, true);
+				++St.BoatTurns;
+				F.AvoidSide = 0;
+				F.AvoidAge = F.Age;
+				return true;
+			}
 			const FWildBird& B = Table.Birds[size_t(F.Bird)];
 			const FBirdStyleParams& P = BirdStyleParams(B.Style);
 			const double Out = Dist > 1e-6 ? std::atan2(XE, XN) : Boat.HeadingRad + 0.5 * kPi;
@@ -1432,19 +1835,36 @@ namespace Sailing
 		};
 		if (F.bCircling)
 		{
-			// the centre drifts with the wind (a thermal, a bait ball) and wanders toward its goal
 			const double ToGoal = std::atan2(F.GoalE - F.E, F.GoalN - F.N);
-			F.N += (0.4 * WN + 0.5 * std::cos(ToGoal)) * Dt;
-			F.E += (0.4 * WE + 0.5 * std::sin(ToGoal)) * Dt;
+			if (F.FeedId != 0)
+			{
+				// over feeding fish the circle keeps over them (StepFeeding keeps the goal on the spot), not drifting downwind
+				const double D = std::hypot(F.GoalN - F.N, F.GoalE - F.E);
+				const double Step = std::min(D, 2.0 * Dt);
+				F.N += Step * std::cos(ToGoal);
+				F.E += Step * std::sin(ToGoal);
+			}
+			else
+			{
+				// the centre drifts with the wind (a thermal) and wanders toward its goal
+				F.N += (0.4 * WN + 0.5 * std::cos(ToGoal)) * Dt;
+				F.E += (0.4 * WE + 0.5 * std::sin(ToGoal)) * Dt;
+			}
 			const double Ground = Map.TopAt(F.N, F.E);
 			// (spiralling up no faster than a thermal lifts them, 1 to 3 m/s; down as a glide)
 			const double Climb = (F.TargetUp + Ground - F.Up) * std::min(1.0, 0.2 * Dt);
 			F.Up += std::max(-kMaxDescentMs * Dt, std::min(kMaxDescentMs * Dt, Climb));
 			// a boat coming into a low circle breaks it up: they fly off together away from her
 			if (CircleAwayFromBoats(F, Obs, Map)) return;
-			// after a spell they break off together and fly on (not circling forever, Bean Dec 2), maybe to circle again
-			F.CircleLeft -= Dt;
-			if (F.CircleLeft <= 0.0 && !F.bLeaving) BreakOff(F, Map, false);
+			// after a spell they break off together and fly on (not circling forever, Bean Dec 2), maybe to circle again;
+			// over feeding fish they stay while the fish do (StepFeeding sends them on when the boil goes down)
+			// (a flock wheeling over fish never set CircleLeft: it broke off the frame it began, and flew in and out at the
+			// circle's edge, SailingSim.Wildlife.WaterFeeds on the Mac Dec 8)
+			if (F.FeedId == 0)
+			{
+				F.CircleLeft -= Dt;
+				if (F.CircleLeft <= 0.0 && !F.bLeaving) BreakOff(F, Map, false);
+			}
 			return;
 		}
 		const FBirdObservers::FBoat* Player = PlayerBoat(Obs);
@@ -1461,8 +1881,11 @@ namespace Sailing
 		double Speed = P.CruiseMs;
 		if (F.bFollowBoat && Player) Speed = std::max(2.0, std::min(P.CruiseMs * 1.3, Player->SpeedMs + 0.05 * ToGoalM));
 		if (F.bLanding) Speed *= 0.6;
-		// steer to the goal at the style's turn rate, with a little wander (insect hunters zigzag), or turn away from a boat
-		double Want = std::atan2(ToE, ToN) + P.Wander * 1.2 * std::sin(F.Age * (0.7 + 0.13 * double(F.Seed % 7)));
+		if (F.Trip == ETrip::Shelter) Speed *= 1.2;   // hurrying ahead of the storm
+		// steer to the goal at the style's turn rate, with a little wander (insect hunters zigzag; a trip flies straighter),
+		// or turn away from a boat
+		const double Wander = F.Trip != ETrip::None ? 0.25 * P.Wander : P.Wander;
+		double Want = std::atan2(ToE, ToN) + Wander * 1.2 * std::sin(F.Age * (0.7 + 0.13 * double(F.Seed % 7)));
 		const bool bAvoid = AvoidBoats(F, Speed, 0.6 * WN, 0.6 * WE, Obs, Want);
 		const double MaxTurn = P.TurnRateDeg * kPi / 180.0 * Dt * (bAvoid ? kAvoidTurnScale : 1.0);
 		F.Heading = WrapPi(F.Heading + std::max(-MaxTurn, std::min(MaxTurn, WrapPi(Want - F.Heading))));
@@ -1481,7 +1904,32 @@ namespace Sailing
 		F.Up += (Up - F.Up) * std::min(1.0, Rate * Dt);
 		if (!F.bLanding) F.Up = std::max(F.Up, WasUp - kMaxDescentMs * Dt);
 		if (!F.bLanding) F.Up = std::max(F.Up, Map.TopAt(F.N, F.E) + 0.5);
-		if (ToGoalM < 60.0 && !F.bLanding)
+		if (F.Trip != ETrip::None && ToGoalM < 60.0 && !F.bLanding)
+		{
+			if (F.bTripLand && CanRestAt(B, Map, F.N, F.E))
+			{
+				// evening gulls down on the water for the night: a raft from here on (bTripLand stays: EndStay)
+				F.Trip = ETrip::None;
+				F.Life = Exponential(F.Rng, 3.0 * kRestLife);
+				F.bLanding = true;
+				for (FMember& M : F.Members)
+				{
+					M.State = EBirdState::Landing;
+					M.StateT = -F.Rng.Uniform(0.0, 3.0);
+				}
+				F.GoalN = F.N + 60.0 * std::cos(F.Heading);
+				F.GoalE = F.E + 60.0 * std::sin(F.Heading);
+			}
+			else
+			{
+				// at its shore a shelter flight drops into cover (StepFlock fades it); the rest fly on out of the band
+				if (F.Trip == ETrip::Shelter) F.bSettled = true;
+				F.bTripLand = false;
+				F.GoalN = F.N + 3000.0 * std::cos(F.Heading);
+				F.GoalE = F.E + 3000.0 * std::sin(F.Heading);
+			}
+		}
+		else if (ToGoalM < 60.0 && !F.bLanding)
 		{
 			const bool bCanLand = P.RestShare > 0.0 && !F.bLeaving && !F.bFollowBoat && !F.bPassing && CanRestAt(B, Map, F.N, F.E);
 			if (F.bPassing)
@@ -1814,8 +2262,13 @@ namespace Sailing
 				continue;
 			}
 			// a plunging bird surfaces and climbs back to its circle
-			if (F.bCircling && B.Style == EBirdStyle::HoverPlunge && M.State == EBirdState::Circling && M.Up > 4.0 &&
-				F.Rng.Uniform01() < Dt / 25.0)
+			// over feeding fish (Phase 2) pelicans plunge, gulls and shearwaters dip, terns dive three times as often
+			const bool bOverFish = F.FeedId != 0;
+			// (only over water: before Phase 2 drew the splashes, terns circling a shore dove into the ground, wildlife-check;
+			// and only where the whole cell is water, its top 0 on the 12.5 m samples: by the dam a cell's centre can be
+			// water with a bank inside it)
+			if (F.bCircling && (B.Style == EBirdStyle::HoverPlunge || bOverFish) && M.State == EBirdState::Circling && M.Up > 4.0 &&
+				F.Rng.Uniform01() < Dt / (bOverFish ? 8.0 : 25.0) && Map.HeightAt(M.N, M.E) < -0.5 && Map.TopAt(M.N, M.E) <= 0.0)
 			{
 				M.State = EBirdState::Diving;
 				M.StateT = 0.0;
@@ -1889,6 +2342,96 @@ namespace Sailing
 		}
 	}
 
+	const FFeedingSpot* FBirdFlocks::FeedById(uint64_t Id) const
+	{
+		for (const FFeedingSpot& S : Feeds) if (S.Id == Id) return &S;
+		return nullptr;
+	}
+
+	bool FBirdFlocks::StepFeeding(FFlock& F, double Dt, const FWildlifeHabitatMap& Map)
+	{
+		if (F.Trip != ETrip::None) return false;   // on their way somewhere (SeekShelter let go of the fish)
+		const FWildBird& B = Table.Birds[size_t(F.Bird)];
+		// who comes to feeding fish, and how likely a passing flock is to turn to them (start values; tune against video)
+		double Join = 0.0, LowM = 8.0;
+		switch (B.Style)
+		{
+		case EBirdStyle::HoverPlunge: Join = 0.9; LowM = 12.0; break;   // terns hover and dive from 5 to 20 m
+		case EBirdStyle::FlapHang:    Join = 0.8; LowM = 7.0; break;    // gulls wheel low and dip
+		case EBirdStyle::HeavyGlider: Join = 0.6; LowM = 10.0; break;   // brown pelicans plunge from 6 to 15 m
+		case EBirdStyle::Shearing:    Join = 0.7; LowM = 5.0; break;    // shearwaters join tuna frenzies
+		default: return false;
+		}
+		auto StopCircling = [&]()
+		{
+			F.bCircling = false;
+			for (FMember& M : F.Members) if (M.State == EBirdState::Circling) M.State = EBirdState::Flying;
+		};
+		if (F.FeedId != 0)
+		{
+			const FFeedingSpot* S = FeedById(F.FeedId);
+			if (!S || F.bLeaving || F.bResting || F.bLanding || F.bFollowBoat)
+			{
+				// the fish went down (or the birds were flushed or left): on their way again
+				F.FeedId = 0;
+				if (!F.bLeaving && !F.bResting && !F.bLanding)
+				{
+					StopCircling();
+					const FBirdStyleParams& P = BirdStyleParams(B.Style);
+					F.TargetUp = F.Rng.Uniform(P.AltMinM, P.AltMaxM);
+					NewGoal(F, Map, F.Rng.Uniform(800.0, 2500.0));
+				}
+				return false;
+			}
+			F.GoalN = S->North;
+			F.GoalE = S->East;
+			F.bPassing = false;
+			if (!F.bCircling && std::hypot(F.N - S->North, F.E - S->East) < S->RadiusM + 60.0)
+			{
+				// over the fish: wheel low round them (the circle's centre follows the spot, StepLeader)
+				F.bCircling = true;
+				F.TargetUp = LowM * F.Rng.Uniform(0.8, 1.3);
+				for (FMember& M : F.Members)
+				{
+					M.OffA = std::max(5.0, S->RadiusM * F.Rng.Uniform(0.4, 1.3));
+					M.OffB = F.Rng.Uniform(0.0, kTwoPi);
+					M.OffC = F.Rng.Uniform(-0.25, 0.25) * F.TargetUp;
+					if (M.State == EBirdState::Flying || M.State == EBirdState::Gliding) M.State = EBirdState::Circling;
+				}
+			}
+			F.Life = std::max(F.Life, 30.0);   // they stay while the fish do
+			return true;
+		}
+		if (Feeds.empty() || F.bLeaving || F.bResting || F.bLanding || F.bFollowBoat || F.bPlaced) return false;
+		F.FeedLookT -= Dt;
+		if (F.FeedLookT > 0.0) return false;
+		F.FeedLookT = 3.0;
+		const FFeedingSpot* Best = nullptr;
+		double BestD = FeedReachM;
+		for (const FFeedingSpot& S : Feeds)
+		{
+			if (S.Intensity < 0.3 || S.Id == F.FeedSkipped) continue;
+			const double D = std::hypot(F.N - S.North, F.E - S.East);
+			if (D < BestD) { BestD = D; Best = &S; }
+		}
+		if (!Best) return false;
+		if (F.Rng.Uniform01() >= Join)
+		{
+			F.FeedSkipped = Best->Id;   // decided once a spot
+			return false;
+		}
+		F.FeedId = Best->Id;
+		StopCircling();
+		F.bPassing = false;
+		F.GoalN = Best->North;
+		F.GoalE = Best->East;
+		const FBirdStyleParams& P = BirdStyleParams(B.Style);
+		F.TargetUp = std::min(F.TargetUp, std::max(LowM, P.AltMaxM));
+		F.Life = std::max(F.Life, 120.0);
+		++St.FeedJoins;
+		return true;
+	}
+
 	void FBirdFlocks::StepFlock(FFlock& F, double Dt, const FWildlifeConditions& C, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map)
 	{
 		const FWildBird& B = Table.Birds[size_t(F.Bird)];
@@ -1897,7 +2440,7 @@ namespace Sailing
 		const double CamD = std::hypot(F.N - Obs.CamNorth, F.E - Obs.CamEast);
 		if (F.bLeaving)
 		{
-			F.Fade = std::max(0.0, F.Fade - Dt / kFadeSeconds * (CamD > 0.9 * FarM ? 1.0 : 0.0));
+			F.Fade = std::max(0.0, F.Fade - Dt / kFadeSeconds * (CamD > 0.9 * FarM ? 1.0 : (F.bSettled ? 0.4 : 0.0)));
 		}
 		else
 		{
@@ -1931,9 +2474,15 @@ namespace Sailing
 			if (F.bCircling) BreakOff(F, Map, true);
 			for (FMember& M : F.Members) if (M.State == EBirdState::Circling) M.State = EBirdState::Flying;
 		}
+		// Phase 2c: a storm front on its way: each flying flock turns for shelter at its own moment (ShelterAt), soaring
+		// birds first; rafts and birds on the bank sit it out, swallows and migrants carry on
+		if (!F.bLeaving && !F.bResting && !F.bLanding && F.Trip == ETrip::None && StormWarning(C) > F.ShelterAt) SeekShelter(F, C, Map);
+		// Phase 2: fish feeding at the surface pull passing gulls, terns, pelicans and shearwaters in
+		const bool bFeeding = StepFeeding(F, Dt, Map);
 		// Gulls and terns now and then follow the player's boat for a while.
 		const FBirdObservers::FBoat* Player = PlayerBoat(Obs);
-		if (!F.bLeaving && !F.bResting && !F.bCircling && !F.bFollowBoat && !F.bLanding && B.Style == EBirdStyle::FlapHang && Player &&
+		if (!bFeeding && !F.bLeaving && !F.bResting && !F.bCircling && !F.bFollowBoat && !F.bLanding && F.Trip == ETrip::None &&
+			B.Style == EBirdStyle::FlapHang && Player &&
 			std::hypot(F.N - Player->North, F.E - Player->East) < 300.0 && F.Rng.Uniform01() < Dt / 600.0)
 		{
 			F.bFollowBoat = true;
@@ -1955,7 +2504,8 @@ namespace Sailing
 	{
 		Drawn.clear();
 		St.Flocks = int(Flocks.size());
-		St.Birds = St.Airborne = St.Resting = 0;
+		St.Birds = St.Airborne = St.Resting = St.Feeding = 0;
+		for (const FFlock& F : Flocks) if (F.FeedId != 0 && F.bCircling) ++St.Feeding;
 		std::vector<FBirdDraw>& All = Candidates;
 		All.clear();
 		CandidateFlock.clear();

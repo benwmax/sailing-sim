@@ -2,6 +2,7 @@
 #include "BenchRunner.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
@@ -124,8 +125,11 @@ TArray<FQualityCVar> QualityCVars(ESailingQuality Quality)
 #if PLATFORM_MAC
 	V.Add({ TEXT("r.HairStrands.Voxelization"), 0.f });
 #endif
-	// Single Layer Water (Visual V4, Medium and High): its reflections traced at half resolution and denoised.
-	V.Add({ TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor"), bLow ? 1.f : 2.f });
+	// Single Layer Water (Visual V4, Medium and High): its reflections traced at full resolution (docs/far-grain-tests/, Dec
+	// 2026). At half resolution the denoiser's leftovers crawled on the far sea, which is almost all reflection: full
+	// resolution cut that frame-to-frame crawl by 30% in the Gulf 28 kn view from 80 m (and 12% at 35 kn on Medium) for
+	// 0.9 fps on Medium's storm view (64.3 -> 63.4) and none on High's (46.6).
+	V.Add({ TEXT("r.Water.SingleLayer.Reflection.DownsampleFactor"), 1.f });
 	// Anti-aliasing and resolution: Medium renders at 67% and upscales temporally; High renders at native.
 	// (0 = none, 2 = TAA, 4 = TSR, 5 = SMAA.) MetalFX is not in this engine build; see docs/visual-1/README.md.
 	if (!bLow)
@@ -136,6 +140,23 @@ TArray<FQualityCVar> QualityCVars(ESailingQuality Quality)
 		V.Add({ TEXT("r.ScreenPercentage"), bHigh ? 100.f : 67.f });
 	}
 	return V;
+}
+
+TArray<TPair<FString, FString>> ParseMeasureCVars(const FString& Arg)
+{
+	TArray<TPair<FString, FString>> Out;
+	TArray<FString> Pairs;
+	Arg.TrimQuotes().ParseIntoArray(Pairs, TEXT(";"), true);
+	for (const FString& Pair : Pairs)
+	{
+		FString Name, Value;
+		if (!Pair.Split(TEXT("="), &Name, &Value)) continue;
+		Name.TrimStartAndEndInline();
+		Value.TrimStartAndEndInline();
+		if (Name.IsEmpty() || Value.IsEmpty()) continue;
+		Out.Emplace(Name, Value);
+	}
+	return Out;
 }
 
 bool UsesPhysicalCamera(ESailingQuality Quality)
@@ -225,4 +246,32 @@ FStormGrade StormGradeFor(float Storm, bool bClassic)
 	G.Vignette = FMath::Lerp(0.45f, 0.6f, S);
 	G.WhiteTempOffset = -450.f * S;
 	return G;
+}
+
+FStormGrade StormGradeFor(float Storm, bool bClassic, int32 OceanLook)
+{
+	FStormGrade G = StormGradeFor(Storm, bClassic);
+	if (bClassic || OceanLook <= 0) return G;
+	const float S = FMath::Clamp(Storm, 0.f, 1.f);
+	G.Saturation = 1.f - 0.45f * S;                    // B and C: the sea keeps more of its colour
+	if (OceanLook >= 2) G.WhiteTempOffset = -150.f * S;  // C: whites stay white (the cold cast left to the shadows)
+	return G;
+}
+
+namespace
+{
+	int32 GOceanGrade = 0;
+	FAutoConsoleVariableRef CVarOceanGrade(TEXT("sailing.OceanGrade"), GOceanGrade,
+		TEXT("Storm grade at sea (docs/ocean-grade/): 0 today's (A), 1 keeps more colour (B), 2 also keeps whites white (C). Lake unchanged."));
+}
+
+int32 OceanGradeLook(bool bOcean)
+{
+	static SailingArgs::FOnce ArgOnce;
+	if (ArgOnce.Take())
+	{
+		int32 V = 0;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingOceanGrade="), V)) GOceanGrade = V;
+	}
+	return bOcean ? FMath::Clamp(GOceanGrade, 0, 2) : 0;
 }

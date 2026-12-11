@@ -11,6 +11,7 @@
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -302,6 +303,12 @@ float CaptureMotionBlurAmount(const TCHAR* CommandLine)
 	return FParse::Param(CommandLine, TEXT("SailingFilm")) ? 0.5f : 0.f;
 }
 
+bool CaptureMotionBlurExplicit(const TCHAR* CommandLine)
+{
+	float Amount = 0.f;
+	return FParse::Value(CommandLine, TEXT("SailingMotionBlur="), Amount);
+}
+
 TArray<FQualityCVar> FilmQualityCVars()
 {
 	TArray<FQualityCVar> V;
@@ -416,4 +423,61 @@ bool ApplyFilmViewMode(UGameViewportClient* Viewport, UWorld* World)
 		"(package-win.ps1's Development cook arg -DPCVars=r.ForceDebugViewModes=1, #829) and the same on the launch line "
 		"(-DPCVars=r.ForceDebugViewModes=1); this run has none, so the frames stay lit"), Name);
 	return false;
+}
+
+bool FFilmVideoSettings::Parse(const TCHAR* CommandLine, FFilmVideoSettings& Out)
+{
+	if (!CommandLine) return false;
+	FFilmVideoSettings S;
+	// (Value first: "-SailingRecordVideo=<file>"; then the bare switch. "SailingRecord=" never matches either.)
+	const bool bWithPath = FParse::Value(CommandLine, TEXT("SailingRecordVideo="), S.OutPath, false);
+	if (!bWithPath && !FParse::Param(CommandLine, TEXT("SailingRecordVideo"))) return false;
+	FString Exe;
+	if (FParse::Value(CommandLine, TEXT("SailingFfmpeg="), Exe, false) && !Exe.IsEmpty()) S.Ffmpeg = Exe;
+	FParse::Value(CommandLine, TEXT("SailingFfmpegArgs="), S.EncodeArgs, false);
+	S.EncodeArgs.TrimStartAndEndInline();
+	S.bLossless = FParse::Param(CommandLine, TEXT("SailingRecordLossless"));
+	S.bExact = FParse::Param(CommandLine, TEXT("SailingRecordVideoExact"));
+	Out = S;
+	return true;
+}
+
+FString FFilmVideoSettings::ResolvedPath(const FString& SavedDir, const FString& ShotName) const
+{
+	if (OutPath.IsEmpty()) return FPaths::Combine(SavedDir, TEXT("Bench/rec"), (ShotName.IsEmpty() ? FString(TEXT("take")) : ShotName) + TEXT(".mkv"));
+	return FPaths::IsRelative(OutPath) ? FPaths::Combine(SavedDir, OutPath) : OutPath;
+}
+
+FString FFilmVideoSettings::DefaultEncodeArgs() const
+{
+	// The back buffer is 8-bit sRGB: to BT.709 limited-range YUV at 4:4:4 (no chroma halving on the rigging's thin lines)
+	// in 16-bit words, which NVENC takes as 10-bit, so the conversion adds no rounding of its own.
+	const FString Rate = bLossless ? FString(TEXT("-tune lossless")) : FString(TEXT("-tune hq -rc constqp -qp 12"));
+	return FString::Printf(TEXT("-vf scale=out_color_matrix=bt709:out_range=tv,format=yuv444p16le -c:v hevc_nvenc -preset p7 %s -profile:v rext ")
+		TEXT("-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv"), *Rate);
+}
+
+FString FFilmVideoSettings::FfmpegArgs(int32 Width, int32 Height, double Fps, const TCHAR* InPixFmt, const FString& OutFile) const
+{
+	return FString::Printf(TEXT("-hide_banner -nostats -loglevel warning -y -f rawvideo -pix_fmt %s -s %dx%d -framerate %s -i - %s \"%s\""),
+		InPixFmt ? InPixFmt : TEXT("bgra"), Width, Height, *FilmVideoRate(Fps), EncodeArgs.IsEmpty() ? *DefaultEncodeArgs() : *EncodeArgs, *OutFile);
+}
+
+const TCHAR* FilmVideoPixFmt(EPixelFormat Format)
+{
+	switch (Format)
+	{
+	case PF_B8G8R8A8: return TEXT("bgra");
+	case PF_R8G8B8A8: return TEXT("rgba");
+	// R in the low ten bits, as DXGI's R10G10B10A2 (the Windows back buffer's 10-bit format).
+	case PF_A2B10G10R10: return TEXT("x2bgr10le");
+	default: return nullptr;
+	}
+}
+
+FString FilmVideoRate(double Fps)
+{
+	const double Whole = FMath::RoundToDouble(Fps);
+	if (Fps > 0.0 && FMath::Abs(Fps - Whole) < 0.01) return FString::Printf(TEXT("%d"), int32(Whole));
+	return FString::Printf(TEXT("%.6f"), Fps);
 }

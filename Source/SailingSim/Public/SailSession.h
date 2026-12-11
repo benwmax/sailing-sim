@@ -12,8 +12,10 @@
 UENUM(BlueprintType)
 // Rain is last so the int uses of the others (SailCatalog::Expect) and old saves (string ids) keep their meaning; the
 // Conditions screen shows it after Overcast (SkyRowOrder). docs/ocean-gale/: Gale (the Ocean gale card, open sea only) is
-// after it for the same reason, and docs/hurricane/: Hurricane (open sea only) after that.
-enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain, Gale, Hurricane };
+// after it for the same reason.
+// docs/rain-hits/: LightRain and SteadyRain are the Rain preset at a gentler rate (RainRateFor); Rain stays the heavy one.
+// docs/hurricane/: Hurricane (open sea only).
+enum class ESailSky : uint8 { Clear, Fair, Overcast, Storms, Fog, Rain, Gale, Waterspouts, LightRain, SteadyRain, Hurricane };   // new skies go last (saves name them; ints keep meaning)
 
 UENUM(BlueprintType)
 enum class ESailMode : uint8 { Free, Drill, Race, Passage };
@@ -141,13 +143,16 @@ public:
 	/** The weather preset (Sailing::EWeatherPreset) a sky choice runs on. */
 	static int32 WeatherPresetFor(ESailSky Sky);
 	static FString SkyName(ESailSky Sky);
+	/** docs/rain-hits/: the rain rate (mm/h) a sky holds the Rain preset at: Light rain 1.5, Steady rain 5; -1 for the rest
+	 *  (Rain keeps the preset's own 18). */
+	static double RainRateFor(ESailSky Sky);
 	/** docs/ocean-gale/: whether a preset card can be chosen in a world (Galveston-only and ocean-only cards). */
 	static bool PresetAvailable(const FSailPreset& Preset, int32 World);
 	/** docs/ocean-gale/: the Conditions screen's wind and gust sliders' tops in a world: 30 and 40 kn on the lake, and on the
 	 *  open sea 60 and 75 kn (docs/hurricane/: a hurricane's start wind reaches Force 11; was 40 and 50 for the Ocean gale). */
 	static float WindMaxKn(int32 World);
 	static float GustMaxKn(int32 World);
-	/** docs/hurricane/: an open-sea-only sky (Gale, Hurricane). */
+	/** docs/hurricane/: an open-sea-only sky (Gale, Waterspouts, Hurricane). */
 	static bool IsOceanOnlySky(ESailSky Sky);
 	/** docs/ocean-gale/: conditions a world can't sail (the gale chosen on the sea, then the lake picked) go back to the lesson
 	 *  day, keeping the lake level; the wind and gusts are held under the world's slider tops. True when it changed them. */

@@ -4,6 +4,7 @@
 #include "SailingMath.h"
 #include "Storm.h"
 #include "Hurricane.h"
+#include "Waterspout.h"
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -173,6 +174,12 @@ namespace Sailing
 		/** Lee of land and trees (optional): slows and roughens the wind near the shore. */
 		void SetShelter(const class FShelterMap* InShelter) { Shelter = InShelter; }
 		const FGustFront& GetFront() const { return Front; }
+		/** docs/waterspouts/: the spouts alive in the weather (copied: the physics may read the field from a worker). Their air
+		 *  is added in VelocityAt (sails, hull, spray, AI boats) unless bOnBoats is false; the scene (the water's wind map)
+		 *  reads it through SceneVelocityAt either way: the vortex is separable. */
+		void SetSpouts(const FWaterspoutField& InSpouts, bool bOnBoats = true) { Spouts = InSpouts; bSpoutsOnBoats = bOnBoats; }
+		const FWaterspoutField& GetSpouts() const { return Spouts; }
+		bool SpoutsOnBoats() const { return bSpoutsOnBoats; }
 
 		/**
 		 * How ruffled the water looks at a point: local 10 m wind speed relative to 8 m/s (about 15 kn). Cat's paws
@@ -187,6 +194,8 @@ namespace Sailing
 
 		/** Air velocity (where the air is going, m/s) at a world position and time. */
 		Vec3 VelocityAt(const Vec3& WorldPos, double TimeSeconds) const;
+		// VelocityAt plus the spouts whatever bOnBoats says: what the water's wind map draws.
+		Vec3 SceneVelocityAt(const Vec3& WorldPos, double TimeSeconds) const;
 
 		/** Mean speed at a height, before gusts (the stability-corrected profile through the 10 m speed). */
 		double MeanSpeedAtHeight(double HeightMeters) const;
@@ -247,6 +256,8 @@ namespace Sailing
 		FDriftFrame Puffs, Air;   // puffs drift at the wind aloft; fine turbulence and shifts at the mean wind
 		FGustFront Front;
 		FHurricane Hurricane;
+		FWaterspoutField Spouts;
+		bool bSpoutsOnBoats = true;
 		const class FShelterMap* Shelter = nullptr;
 		/** docs/hurricane/: the storm's mean 10 m wind here (m/s) and its downwind unit vector; false without a storm. */
 		bool HurricaneMean(double X, double Y, double T, double& OutSpeed, Vec3& OutDir) const;

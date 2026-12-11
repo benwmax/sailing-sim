@@ -85,19 +85,51 @@ namespace SailingLightning
 	/** The scene's ambient under a storm deck in daylight (kDeckSkyLight 0.25 x the darkness' 1 - 0.6 x 0.85): the rain keeps
 	 *  its grey from here up and dims below it. */
 	inline constexpr float RainRefAmbient = 0.12f;
-	/** The dimmest the rain's own glow goes (a moonless night): a trace, so a gust of rain still reads in a flash. */
-	inline constexpr float RainAmbientFloor = 0.08f;
+	/** The dimmest the rain's own glow goes (dusk and night under cloud): a trace, so rain still reads in front of a lit
+	 *  shore or a flash. 0.04 since docs/rain-dusk/ (was 0.08): the storm research thread's pick from the Mac's dusk and
+	 *  night ladder (Dec 11): at 0.08 the streaks over the water stayed brighter than the sky at dusk, at 0.02 the rain
+	 *  nearly vanished, at 0 it read as stopped. */
+	inline constexpr float RainAmbientFloor = 0.04f;
+	/** The floor before docs/rain-dusk/ (-SailingClassicRainDusk keeps it with the old light). */
+	inline constexpr float RainAmbientFloorClassic = 0.08f;
 	/** The flash adds at most this share of the base grey's brightest channel (a near strike makes the rain glint, it
 	 *  doesn't turn the frame white). */
 	inline constexpr float RainFlashGain = 0.6f;
 
-	/** The rain's RainColor for the scene's ambient (0..1 of a clear day) and the flash's current level (0..1, limited). */
-	inline FLinearColor RainGlow(float SceneAmbient, float FlashLevel)
+	/** The rain's RainColor for the scene's ambient (0..1 of a clear day) and the flash's current level (0..1, limited).
+	 *  Floor: the dimmest glow (RainAmbientFloor; -SailingRainFloor= for the Mac's dusk and night stills). */
+	inline FLinearColor RainGlow(float SceneAmbient, float FlashLevel, float Floor = RainAmbientFloor)
 	{
-		const float Light = FMath::Clamp(SceneAmbient / RainRefAmbient, RainAmbientFloor, 1.f);
+		const float Light = FMath::Clamp(SceneAmbient / RainRefAmbient, FMath::Clamp(Floor, 0.f, 1.f), 1.f);
 		const float F = FMath::Clamp(FlashLevel, 0.f, 1.f) * RainFlashGain * RainBaseColor.B;
 		return FLinearColor(RainBaseColor.R * Light + RainFlashTint.R * F, RainBaseColor.G * Light + RainFlashTint.G * F,
 			RainBaseColor.B * Light + RainFlashTint.B * F, 1.f);
+	}
+
+	/**
+	 * Rain at dusk (docs/rain-dusk/, Dec 11 2026). SceneAmbient's only time-of-day term is the night ramp, which starts 2
+	 * degrees below the horizon: written for a clear sky, which stays bright through civil twilight. Under a storm deck
+	 * the scene loses its light well before that, but the rain kept most of its day glow at hour 17.67 (sun 5 degrees
+	 * down on Dec 10: the night ramp left it 0.78) while the exposure opened 3 stops for the dark scene, so every streak drew full white against black water.
+	 * The rain's light is now also scaled by RainDuskLight: the sky's light at this sun (the game's own illuminance model,
+	 * SceneIlluminanceLux with no direct beam: the diffuse sky and twilight, the light under a deck) over the same sky's
+	 * at RainDuskRefElevationDeg, held to 1 above it. From that elevation up nothing changes (the gate's storm view is at
+	 * about +13 degrees). The sky light itself is not changed. -SailingClassicRainDusk compares.
+	 */
+	inline constexpr float RainDuskRefElevationDeg = 10.f;
+
+	/** The rain's share of its day light at a low sun: the sky's light now over its light at RainDuskRefElevationDeg (lux,
+	 *  any units), raised to Power (1: in step with the light; for fitting to stills), 0..1. */
+	inline float RainDuskLight(double SkyLux, double RefSkyLux, float Power = 1.f)
+	{
+		const double Ratio = FMath::Clamp(SkyLux / FMath::Max(RefSkyLux, 1e-6), 0.0, 1.0);
+		return float(FMath::Pow(Ratio, double(FMath::Max(Power, 0.f))));
+	}
+
+	/** RainGlow with the dusk term: the ambient scaled by RainDuskLight, then the floor and the flash exactly as RainGlow. */
+	inline FLinearColor RainGlowAtDusk(float SceneAmbient, float DuskLight, float FlashLevel, float Floor = RainAmbientFloor)
+	{
+		return RainGlow(SceneAmbient * FMath::Clamp(DuskLight, 0.f, 1.f), FlashLevel, Floor);
 	}
 
 	/** The bolt is drawn at BoltAge (s since the strike): once, for BoltSeconds; the classic look blinks three times. */
@@ -107,4 +139,20 @@ namespace SailingLightning
 		if (bClassic) return BoltAge < 0.35f && FMath::Fmod(BoltAge, 0.12f) < 0.08f;
 		return BoltAge < BoltSeconds;
 	}
+	/** Night flash (docs/lightning-comfort/night-flash.md, Dec 6): at night (Hour 22, storm, chase camera) a near strike's
+	 *  first frame clipped 8.7% of the pixels, the sails and hull white; the next frame (the flash about 6% down) clipped
+	 *  none, so the clip is a cliff just past the peak. The exposure can't close in time (eye adaptation moves about 1 EV
+	 *  a second), so the flash light itself is scaled down with the night (ASailingEnvironment::NightAmount, from the
+	 *  sun's elevation): unchanged by day, this scale at full night. The cloud glow and bolt are unchanged. The Mac's
+	 *  sweep (same strike, first frame clipped): 1 8.6%, 0.75 5.1%, 0.6 2.3%, 0.5 0.7%, 0.4 0.04%; the frame's mean luma
+	 *  hardly moves (140 -> 139), only the sails and hull keep their shading.
+	 *  -SailingNightFlash=<scale> overrides it, for the Mac's sweep. */
+	inline constexpr float NightFlashLightScale = 0.5f;
+
+	/** The flash light's scale for the night amount (0 day .. 1 night). */
+	inline float FlashLightScale(float NightAmount, float NightScale = NightFlashLightScale)
+	{
+		return FMath::Lerp(1.f, FMath::Clamp(NightScale, 0.f, 1.f), FMath::Clamp(NightAmount, 0.f, 1.f));
+	}
+
 }

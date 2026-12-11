@@ -255,9 +255,35 @@ void USailingInputSettings::PostReloadConfig(FProperty* PropertyThatWasLoaded)
 	AddMissingActions();
 }
 
+TArray<FSailingKeyBinding> USailingInputSettings::GetClassic() const
+{
+	return SailingBindings::ClassicKeys(Defaults);
+}
+
 void USailingInputSettings::AddMissingActions()
 {
-	if (Bindings.Num() == 0) return; // the defaults are in effect
+	if (Bindings.Num() == 0)
+	{
+		KeymapVersion = CurrentKeymapVersion;   // the defaults are in effect, and they are this keymap's
+		return;
+	}
+	// The game menu (docs/game-menu/) took Tab from the pause menu (Esc stays fixed on it, and the controller's Menu button)
+	// and the controller's View tap from the controls card (its key, /, stays). A saved list from before has those old
+	// defaults taken off first, so the new command gets them below; a key someone chose themselves is left alone.
+	if (!Bindings.ContainsByPredicate([](const FSailingKeyBinding& B) { return B.Action == TEXT("GameMenu"); }))
+	{
+		Bindings.RemoveAll([](const FSailingKeyBinding& B)
+		{
+			return (B.Action == TEXT("Menu") && B.Key == EKeys::Tab) || (B.Action == TEXT("ControlsCard") && B.Key == EKeys::Gamepad_Special_Left);
+		});
+	}
+	// The keymap of Dec 8 2026 (docs/keymap-dec8/): a list saved before it has its old default keys moved once; a key the
+	// player chose stays. The version is written with the list, so a key chosen after the move is never moved again.
+	if (KeymapVersion < CurrentKeymapVersion)
+	{
+		SailingBindings::MoveToKeymap(Bindings);
+		KeymapVersion = CurrentKeymapVersion;
+	}
 	TSet<FName> Known;
 	for (const FSailingKeyBinding& B : Bindings) Known.Add(B.Action);
 	// A new command gets its default keys, except one another command in its layer already holds in the saved list (the
@@ -337,6 +363,8 @@ USailingInputSettings::USailingInputSettings()
 	// Sheets: positive eases, negative trims in.
 	Add(TEXT("MainSheet"), EKeys::S);
 	Add(TEXT("MainSheet"), EKeys::W, -1.f);
+	Add(TEXT("MainSheet"), EKeys::Down);          // keymap Dec 8 (docs/keymap-dec8/): the arrows' hand trims too
+	Add(TEXT("MainSheet"), EKeys::Up, -1.f);
 	Add(TEXT("MainSheet"), EKeys::Gamepad_LeftTriggerAxis);
 	Add(TEXT("MainSheet"), EKeys::Gamepad_RightTriggerAxis, -1.f);
 	Add(TEXT("JibSheet"), EKeys::Q);
@@ -351,8 +379,9 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("Traveler"), EKeys::Gamepad_DPad_Left, -1.f);
 
 	// Crew: positive hikes out, negative moves in (and to leeward).
-	Add(TEXT("Hike"), EKeys::F);
-	Add(TEXT("Hike"), EKeys::V, -1.f);
+	// Keymap Dec 8: Space hikes out, Ctrl comes in (both held); F is the use key (the dock lines), V the view.
+	Add(TEXT("Hike"), EKeys::SpaceBar);
+	Add(TEXT("Hike"), EKeys::LeftControl, -1.f);
 	Add(TEXT("Hike"), EKeys::Gamepad_DPad_Up);
 	Add(TEXT("Hike"), EKeys::Gamepad_DPad_Down, -1.f);
 
@@ -372,8 +401,9 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("Look"), EKeys::Mouse2D);
 	Add(TEXT("Look"), EKeys::Gamepad_Right2D, 3.f);
 	Add(TEXT("Zoom"), EKeys::MouseWheelAxis);
-	// Camera views (docs/camera-views/): F5 (as in many games), the middle mouse button, or a tap of the right stick cycle
+	// Camera views (docs/camera-views/): V (keymap Dec 8), F5 (as in many games), the middle mouse button, or a tap of the right stick cycle
 	// the views (Chase to Helm); a half-second hold of the stick works the dock lines (ASailboatPawn::BuildContext).
+	Add(TEXT("ChangeView"), EKeys::V);
 	Add(TEXT("ChangeView"), EKeys::F5);
 	Add(TEXT("ChangeView"), EKeys::MiddleMouseButton);
 	Add(TEXT("ChangeView"), EKeys::Gamepad_RightThumbstick);
@@ -383,15 +413,15 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("WingOnWing"), EKeys::Gamepad_FaceButton_Left);
 	Add(TEXT("ToggleLearning"), EKeys::L);
 	Add(TEXT("ToggleLearning"), EKeys::Gamepad_FaceButton_Top);
-	Add(TEXT("ToggleDifficulty"), EKeys::K);
+	// (The difficulty has no key since the keymap of Dec 8: it changes the physics help, so it lives in Settings.)
 	Add(TEXT("ToggleHud"), EKeys::H);
 	Add(TEXT("Wrist"), EKeys::Period);          // UI overhaul: the wrist compass, for sailing with the interface off (keyboard only)
 	// HUD coaching slice 2 (docs/hud-coaching/): the tip's why, the last tip again, the lesson's steps. No free pad button.
-	Add(TEXT("CoachWhy"), EKeys::Semicolon);
-	Add(TEXT("LastTip"), EKeys::Apostrophe);
-	Add(TEXT("LessonSteps"), EKeys::Home);
-	Add(TEXT("ResetBoat"), EKeys::R);
-	Add(TEXT("DockLines"), EKeys::T);
+	Add(TEXT("CoachWhy"), EKeys::F1);             // keymap Dec 8: F1 is help in nearly every PC program
+	Add(TEXT("LastTip"), EKeys::F2);
+	Add(TEXT("LessonSteps"), EKeys::F3);
+	Add(TEXT("ResetBoat"), EKeys::BackSpace);     // held a second (ASailboatPawn::BuildContext): a slip can't end a run
+	Add(TEXT("DockLines"), EKeys::F);
 	Add(TEXT("BackJib"), EKeys::B);
 	Add(TEXT("BackJib"), EKeys::Gamepad_LeftThumbstick);
 	Add(TEXT("DockLines"), EKeys::Gamepad_RightThumbstick);
@@ -407,8 +437,8 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("Station"), EKeys::Gamepad_FaceButton_Top);
 	// Fleet: spinnaker, reefs, the board, the engine(s) and righting a capsized boat.
 	Add(TEXT("Spinnaker"), EKeys::N);
-	Add(TEXT("Reef"), EKeys::M);
-	Add(TEXT("Board"), EKeys::J);
+	Add(TEXT("Reef"), EKeys::R);
+	Add(TEXT("Board"), EKeys::K);                 // K for the keel (or the board)
 	Add(TEXT("Righting"), EKeys::X);
 	Add(TEXT("EngineNeutral"), EKeys::Zero);
 	Add(TEXT("Throttle"), EKeys::Equals);
@@ -422,15 +452,16 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("ThrottleSplit"), EKeys::RightBracket);
 	Add(TEXT("ThrottleSplit"), EKeys::LeftBracket, -1.f);
 	// Navigation: chart, hand-bearing compass, GPS on the chart, clear the plot.
-	Add(TEXT("Chart"), EKeys::P);
+	Add(TEXT("Chart"), EKeys::M);                 // keymap Dec 8: M is the map in nearly every game
 	Add(TEXT("Bearing"), EKeys::U);
 	Add(TEXT("Gps"), EKeys::O);
 	Add(TEXT("ClearPlot"), EKeys::I);
-	Add(TEXT("Logbook"), EKeys::Y);
+	Add(TEXT("Logbook"), EKeys::J);               // J for the journal
 	// Debrief and pictures: watch the last run, photo mode and its shutter.
 	Add(TEXT("Replay"), EKeys::Comma);
-	Add(TEXT("Photo"), EKeys::Nine);
+	Add(TEXT("Photo"), EKeys::P);                 // P is photo mode in racing games
 	Add(TEXT("Photo"), EKeys::Gamepad_Special_Left);   // held half a second (a tap is the controls card)
+	Add(TEXT("CockpitView"), EKeys::End);         // End: cockpit and outside in flight sims; \ still works
 	Add(TEXT("CockpitView"), EKeys::Backslash);
 	Add(TEXT("PhotoShot"), EKeys::Enter);
 	Add(TEXT("PhotoShot"), EKeys::Gamepad_FaceButton_Bottom);
@@ -517,8 +548,10 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("OrdersClose"), EKeys::BackSpace);
 	Add(TEXT("OrdersClose"), EKeys::Gamepad_FaceButton_Right);
 	Add(TEXT("ControlsCard"), EKeys::Slash);
-	Add(TEXT("ControlsCard"), EKeys::Gamepad_Special_Left);
-	Add(TEXT("Menu"), EKeys::Tab);
+	// The game menu (HUD coaching plan slice 3, docs/game-menu/): Tab and a tap of the controller's View (its half-second
+	// hold is photo mode). The pause menu is the controller's Menu button, and Esc (fixed: MapFixedKeys).
+	Add(TEXT("GameMenu"), EKeys::Tab);
+	Add(TEXT("GameMenu"), EKeys::Gamepad_Special_Left);
 	Add(TEXT("Menu"), EKeys::Gamepad_Special_Right);
 	Add(TEXT("MenuUp"), EKeys::Up);
 	Add(TEXT("MenuUp"), EKeys::Gamepad_DPad_Up);

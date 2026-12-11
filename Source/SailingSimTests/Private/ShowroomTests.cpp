@@ -11,6 +11,13 @@
 #include "SailSession.h"
 #include "SailingSettings.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
+#include "UI/SailCatalog.h"
+#include "UI/SailUIStyle.h"
+#include "ProceduralMeshComponent.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -337,6 +344,98 @@ bool FSailingShowroomWorldTest::RunTest(const FString&)
 	TestFalse(TEXT("And the pending choices"), Session->bHasPending);
 	S->World = WasWorld;
 	S->LaunchSpot = WasSpot;
+	return true;
+}
+
+// The Boat screen's name over the scene (feedback: long names cut off): a word wider than the 400 px column ran out of it,
+// since Slate wraps only at spaces. FitFontSize keeps 80 where the name fits in two lines and steps down where it doesn't.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingShowroomNameFitTest, "SailingSim.UI.Showroom.NameFits", ShowroomFlags)
+bool FSailingShowroomNameFitTest::RunTest(const FString&)
+{
+	// A made-up face: every character 0.6 of the size wide.
+	auto Mono = [](const FString& S, float Size) { return 0.6f * Size * S.Len(); };
+	TestEqual(TEXT("A short name keeps the full size"), SailUI::FitFontSize(TEXT("Moth"), 80.f, 40.f, 400.f, 2, Mono), 80.f);
+	const float Long = SailUI::FitFontSize(TEXT("Commonwealth"), 80.f, 40.f, 400.f, 2, Mono);
+	TestTrue(FString::Printf(TEXT("A long word steps down until it fits (%.0f)"), Long), Long < 80.f && Mono(TEXT("Commonwealth"), Long) <= 400.f);
+	TestTrue(TEXT("... and no further than it must"), Mono(TEXT("Commonwealth"), Long + 1.f) > 400.f);
+	const float Three = SailUI::FitFontSize(TEXT("Club Keelboat 22"), 80.f, 40.f, 400.f, 2, Mono);
+	TestTrue(FString::Printf(TEXT("Three words in two lines (%.0f)"), Three), Mono(TEXT("Club Keelboat"), Three) <= 400.f || Mono(TEXT("Keelboat 22"), Three) <= 400.f);
+	TestEqual(TEXT("Nothing fits: the floor"), SailUI::FitFontSize(TEXT("Supercalifragilisticexpialidocious"), 80.f, 40.f, 400.f, 2, Mono), 40.f);
+	// Bean Dec 5 2026: one size for the whole fleet, the smallest name's.
+	const float All = SailUI::FitFontSizeAll({ TEXT("Moth"), TEXT("Commonwealth"), TEXT("Club Keelboat 22") }, 80.f, 40.f, 400.f, 2, Mono);
+	TestEqual(TEXT("The fleet's size is the tightest name's"), All, FMath::Min(Long, Three));
+
+	// Every boat in the catalogue, in the game's own face: each word inside the column, in at most two lines.
+	if (FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
+	{
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		FSlateFontInfo NameFont = SailUI::Font(SailUI::EType::Logo);
+		NameFont.Size = 80;
+		TArray<FString> Names;
+		for (const SailCatalog::FBoat& B : SailCatalog::Boats()) Names.Add(B.Name);
+		const FSlateFontInfo F = SailUI::FitFontAll(NameFont, Names, 396.f, 2, 24.f);   // (the Boat screen's floor)
+		AddInfo(FString::Printf(TEXT("Fleet name size %.0f"), F.Size));
+		for (const SailCatalog::FBoat& B : SailCatalog::Boats())
+		{
+			TArray<FString> Words;
+			B.Name.ParseIntoArrayWS(Words);
+			float Widest = 0.f;
+			for (const FString& W : Words)
+				for (const float Scale : { 0.75f, 1.f, 1.3f }) Widest = FMath::Max(Widest, float(Measure->Measure(W, F, Scale).X) / Scale);
+			TestTrue(FString::Printf(TEXT("%s at %.0f: widest word %.0f of 396"), *B.Name, F.Size, Widest), Widest <= 396.f);   // (no exception at the floor: the 40 pt floor hid the clipped frigate)
+			TestTrue(FString::Printf(TEXT("%s: the fleet size is above the floor (%.0f)"), *B.Name, F.Size), F.Size > 24.f);
+			// The title is drawn from WrapAtSpaces' lines: at most two.
+			TArray<FString> TitleLines;
+			SailUI::WrapAtSpaces(B.Name, F, 396.f).ParseIntoArrayLines(TitleLines);
+			TestTrue(FString::Printf(TEXT("%s in %d lines"), *B.Name, TitleLines.Num()), TitleLines.Num() >= 1 && TitleLines.Num() <= 2);
+		}
+	}
+	return true;
+}
+
+// The Boat screen's half-built boats: (1) the frigate's model came in stages after the swap (hull, then yards and sails
+// seconds later) with no "Loading" on her card; (2) every boat shown after her kept her main and telltales hidden (only the
+// jib was put back). The swap now loads all her stages first, and each boat sets her own sails' visibility.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingShowroomSwapWholeTest, "SailingSim.Smoke.ShowroomSwapWhole", ShowroomFlags)
+bool FSailingShowroomSwapWholeTest::RunTest(const FString&)
+{
+	FBareWorld W;
+	W.World->SpawnActor<AWaterSurface>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ASailboatPawn* Boat = W.World->SpawnActor<ASailboatPawn>(FVector(1000.f, 0.f, 0.f), FRotator(0.f, 90.f, 0.f));
+	if (!TestNotNull(TEXT("A boat"), Boat)) return false;
+	Boat->SetShowroomStage(EShowroomStage::Boat, false);
+	W.Tick(30);
+	auto Show = [&](Sailing::EBoatType Type)
+	{
+		Boat->ShowBoat(int32(Type));
+		for (int32 I = 0; I < 1200 && Boat->GetShowroomLoadingType() >= 0; ++I)
+		{
+			FlushAsyncLoading();
+			W.Tick(1);
+		}
+		W.Tick(1);   // the frame she is first drawn
+	};
+	Show(Sailing::EBoatType::Commonwealth);
+	TestEqual(TEXT("The frigate is shown"), Boat->GetBoatTypeIndex(), int32(Sailing::EBoatType::Commonwealth));
+	if (Boat->HasShipModel())
+	{
+		TestTrue(TEXT("Her whole model on the first frame she is drawn (outside parts, yards and sails, frames)"), Boat->IsShipModelBuilt());
+		TestFalse(TEXT("No stand-in main beside her own sails"), Boat->GetSailMesh(0)->IsVisible());
+		TestTrue(TEXT("The showroom loads her parts first"), ASailboatPawn::ShipModelAssetPaths(Sailing::FBoatConfig::Make(Sailing::EBoatType::Commonwealth).Name).Num() > 0);
+	}
+	else AddInfo(TEXT("The frigate's export is not in this project: her staged load is not checked"));
+	for (const Sailing::EBoatType Next : { Sailing::EBoatType::Sunfish, Sailing::EBoatType::J22, Sailing::EBoatType::Catalina22 })
+	{
+		Show(Next);
+		const bool bJib = Boat->GetBoatModel().GetConfig().HasJib();
+		TestEqual(TEXT("The boat after the frigate is shown"), Boat->GetBoatTypeIndex(), int32(Next));
+		TestTrue(FString::Printf(TEXT("%hs: her main is drawn"), Boat->GetBoatModel().GetConfig().Name), Boat->GetSailMesh(0)->IsVisible());
+		TestEqual(FString::Printf(TEXT("%hs: her jib as she carries one"), Boat->GetBoatModel().GetConfig().Name), Boat->GetSailMesh(1)->IsVisible(), bJib);
+		TestTrue(FString::Printf(TEXT("%hs: the main has cloth to draw"), Boat->GetBoatModel().GetConfig().Name), Boat->GetSailMesh(0)->GetNumSections() > 0);
+		// (Back to the frigate between boats: each boat after her is checked, not only the first.)
+		if (Next != Sailing::EBoatType::Catalina22) Show(Sailing::EBoatType::Commonwealth);
+	}
+	Boat->SetShowroomStage(EShowroomStage::None, false);
 	return true;
 }
 

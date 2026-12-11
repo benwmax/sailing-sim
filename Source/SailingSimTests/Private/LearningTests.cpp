@@ -401,3 +401,96 @@ bool FSailingTipsSquareRigTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Events, fore-and-aft: weather_helm"), Fired(false).Contains(TEXT("weather_helm")));
 	return true;
 }
+
+/**
+ * Feedback #38: the coach said "Well done: Good tack" while the boat lay capsized (the Mac's Sunfish knockdown stills).
+ * Knocked down, the wind swings across her bow without a tack; no event fires then or for a moment after she comes up,
+ * no tip stays up, and a real tack afterwards is praised again.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingTipsCapsizedTest, "SailingSim.Drills.TipsCapsized", LearningFlags)
+bool FSailingTipsCapsizedTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Capsized is knocked down"), FLearningEvents::IsKnockedDown(true, 0.0));
+	TestTrue(TEXT("Past 60 degrees of heel is knocked down"), FLearningEvents::IsKnockedDown(false, -75.0));
+	TestFalse(TEXT("A hard-pressed 35 degrees is not"), FLearningEvents::IsKnockedDown(false, 35.0));
+
+	FLearningEvents Events;
+	TArray<FString> Fired;
+	FLearningFrame F;
+	F.TwsKnots = 12.0;
+	F.Knots = 4.0;
+	auto Run = [&](double Seconds, TFunctionRef<void(double)> Set)
+	{
+		for (double T = 0.0; T < Seconds; T += 0.05)
+		{
+			Set(T);
+			F.Time += 0.05;
+			TArray<FString> Out;
+			Events.Update(F, Out);
+			Fired.Append(Out);
+		}
+	};
+	// Close-hauled on starboard, then knocked down: the tiller flung to leeward and the wind swinging through the bow
+	// onto port while she lies on her side, still drifting at 2 kn.
+	Run(5.0, [&](double) { F.TwaDeg = 45.0; F.Tiller = 0.0; });
+	Fired.Reset();
+	Run(4.0, [&](double T) { F.bCapsized = true; F.HeelLeewardDeg = 90.0; F.TwaDeg = 45.0 - T * 22.5; F.Tiller = F.TwaDeg > 0.0 ? 0.5 : -0.5; F.Knots = 2.0; });
+	TestEqual(TEXT("No event while knocked down"), Fired.Num(), 0);
+	// A danger still speaks while she is over: a squall's gust front.
+	Run(0.5, [&](double) { F.Storm = EStormPhase::GustFront; });
+	TestTrue(TEXT("A gust front is called while capsized"), Fired.Contains(TEXT("weather.gust_front")));
+	Fired.Reset();
+	F.Storm = EStormPhase::None;
+	// Righted on port and bearing away hard inside the 3 s settle: quiet still.
+	Run(2.0, [&](double T) { F.bCapsized = false; F.HeelLeewardDeg = 10.0; F.TwaDeg = -50.0 - T * 30.0; F.Tiller = 0.0; F.Knots = 3.0; });
+	TestFalse(TEXT("No bear_away in the settle"), Fired.Contains(TEXT("bear_away")));
+	// Back up to close-hauled on port and sailing off: no tack is counted for the roll.
+	Run(3.0, [&](double T) { F.TwaDeg = -110.0 + T * 21.67; });
+	Run(2.0, [&](double) { F.TwaDeg = -45.0; });
+	TestFalse(TEXT("No tack.complete for the capsize"), Fired.Contains(TEXT("tack.complete")));
+	TestFalse(TEXT("No tack.slow for the capsize"), Fired.Contains(TEXT("tack.slow")));
+	TestFalse(TEXT("No jibe.complete for the capsize"), Fired.Contains(TEXT("jibe.complete")));
+	// A real tack back onto starboard afterwards is seen again.
+	Run(4.0, [&](double T) { F.TwaDeg = -45.0 + T * 22.5; F.Tiller = F.TwaDeg < 0.0 ? -0.5 : 0.5; F.Knots = 4.0 - T * 0.5; });
+	Run(3.0, [&](double) { F.TwaDeg = 45.0; F.Tiller = 0.0; F.Knots = 3.5; });
+	TestTrue(TEXT("A real tack after: tack.complete"), Fired.Contains(TEXT("tack.complete")));
+
+	// The card's live lines while she is over are the weather's only: no "Heeling too much: hike out" on her side.
+	{
+		FWeatherState W;
+		W.Storm = EStormPhase::GustFront;
+		TArray<TPair<FString, int32>> Lines;
+		SailingCollectWeatherTips(W, Lines);
+		TestEqual(TEXT("One storm line"), Lines.Num(), 1);
+		for (const TPair<FString, int32>& L : Lines)
+		{
+			TestEqual(TEXT("... a danger"), L.Value, 3);
+			TestFalse(TEXT("... not the heel line"), L.Key.StartsWith(TEXT("Heeling")));
+		}
+		W.Storm = EStormPhase::None;
+		Lines.Reset();
+		SailingCollectWeatherTips(W, Lines);
+		TestEqual(TEXT("Calm: no line"), Lines.Num(), 0);
+	}
+
+	// The coach: a tip up as she goes over is taken down.
+	FLearningContent Content;
+	if (!TestTrue(TEXT("Content loads"), Content.Load(FLearningContent::Dir()))) return false;
+	FLearningCoach Coach;
+	FLearningFrame C;
+	C.Drill = ESailingDrill::CrewOverboardQuickStop;
+	C.bDrillActive = true;
+	C.DummyDistance = 12.0;
+	C.Knots = 3.0;
+	C.TwaDeg = 60.0;
+	C.TwsKnots = 10.0;
+	for (int32 I = 0; I < 20; ++I) { C.Time += 0.05; Coach.Update(C, Content); }
+	const FLearningTip* Up = Coach.Current(C.Time);
+	if (TestNotNull(TEXT("A tip before the capsize"), Up)) TestTrue(TEXT("... not a danger"), Up->Level < 3);
+	const uint32 Before = Coach.PickSerial();
+	C.bCapsized = true;
+	for (int32 I = 0; I < 20; ++I) { C.Time += 0.05; Coach.Update(C, Content); }
+	TestNull(TEXT("No tip on show while capsized"), Coach.Current(C.Time));
+	TestEqual(TEXT("No tip picked while capsized"), Coach.PickSerial(), Before);
+	return true;
+}

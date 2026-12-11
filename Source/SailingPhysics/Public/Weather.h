@@ -171,6 +171,18 @@ namespace Sailing
 		static constexpr double kHurricaneStartKnots = 45.0;   // Force 9 (41-47 kn): Bean's "outer bands Force 9-10"
 		static constexpr double kHurricaneFromDeg = 115.0;     // ESE: onshore on the Texas coast, the Gulf to windward
 		bool GetHoldWind() const { return bHoldWind; }
+		/**
+		 * Rain hits (docs/rain-hits/): the Rain preset's rain at a chosen rate (mm/h) instead of its own 18 mm/h, for the
+		 * Light rain (1.5) and Steady rain (5) skies and -SailingRainRate=. Its gloom follows the rate: a light rain falls from
+		 * a paler deck with the far shore still in sight (RainGloom). Negative: the preset's own (the default). Only the Rain
+		 * preset reads it; a storm's rain comes with its core (FStormRain).
+		 */
+		void SetRainRate(double MmPerHour) { RainRateMmH = MmPerHour; }
+		double GetRainRate() const { return RainRateMmH; }
+		/** The Rain preset's own rate (mm/h): Amount 0.6. */
+		static constexpr double kPresetRainMmH = 18.0;
+		/** 0 at no rain, 1 at the preset's 18 mm/h and over: how far the Rain preset's gloom (deck, haze, visibility) has set in. */
+		static double RainGloom(double RainAmount);
 
 		/** Applies the state to a wind field without making gust patterns jump. */
 		static void ApplyToWind(const FWeatherState& State, FWindField& Wind, double T, double AnchorX = 0.0, double AnchorY = 0.0);
@@ -237,5 +249,6 @@ namespace Sailing
 		double HurricaneKnots = kHurricaneStartKnots, HurricaneFromDeg = kHurricaneFromDeg, HurricaneEyeMinutes = 0.0;
 		FHurricane HurricaneStorm;
 		void PlaceHurricane();
+		double RainRateMmH = -1.0;
 	};
 }

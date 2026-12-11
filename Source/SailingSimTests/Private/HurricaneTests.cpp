@@ -374,7 +374,8 @@ bool FSailingHurricaneCardTest::RunTest(const FString&)
 	USailSessionSubsystem::ApplyPreset(K, *Card);
 	TestTrue(TEXT("Fitted to the lake"), USailSessionSubsystem::FitConditionsToWorld(K, 0));
 	TestFalse(TEXT("... no hurricane"), K.Sky == ESailSky::Hurricane);
-	TestTrue(TEXT("Hurricane and Gale are the sea's skies"), USailSessionSubsystem::IsOceanOnlySky(ESailSky::Hurricane) && USailSessionSubsystem::IsOceanOnlySky(ESailSky::Gale)
+	TestTrue(TEXT("Hurricane, Gale and Waterspouts are the sea's skies"), USailSessionSubsystem::IsOceanOnlySky(ESailSky::Hurricane) && USailSessionSubsystem::IsOceanOnlySky(ESailSky::Gale)
+		&& USailSessionSubsystem::IsOceanOnlySky(ESailSky::Waterspouts)
 		&& !USailSessionSubsystem::IsOceanOnlySky(ESailSky::Storms));
 	// What to expect, in plain words.
 	const FString Expect = SailCatalog::Expect(Card->Values.WindKn, Card->Values.GustKn, int32(ESailSky::Hurricane), 13.f, 9, 10, 0, 4);
@@ -402,7 +403,9 @@ bool FSailingHurricaneCardTest::RunTest(const FString&)
 	TestTrue(TEXT("Last sky: the hurricane"), NewSession->Last.Conditions.Sky == ESailSky::Hurricane);
 	TestEqual(TEXT("Last card"), NewSession->Last.Conditions.PresetId, FName(TEXT("Hurricane")));
 	TestEqual(TEXT("The gale keeps its number"), int32(ESailSky::Gale), 6);
-	TestEqual(TEXT("The hurricane is after it"), int32(ESailSky::Hurricane), 7);
+	TestEqual(TEXT("Waterspouts keep their number"), int32(ESailSky::Waterspouts), 7);
+	TestEqual(TEXT("Steady rain keeps its number"), int32(ESailSky::SteadyRain), 9);
+	TestEqual(TEXT("The hurricane is last"), int32(ESailSky::Hurricane), 10);
 	return true;
 }
 

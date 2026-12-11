@@ -298,6 +298,8 @@ namespace SailCatalog
 		case ESailSky::Fog:        // runs as overcast (WeatherPresetFor): a grey still until fog has a look of its own
 		case ESailSky::Overcast:
 		case ESailSky::Rain:
+		case ESailSky::LightRain:
+		case ESailSky::SteadyRain:
 		case ESailSky::Gale:   // docs/ocean-gale/: a grey sea under the gale's deck (no shelf cloud)
 		case ESailSky::Hurricane: return ELoadingLook::Grey;   // docs/hurricane/: the same grey under the storm's deck
 		default: break;
@@ -424,13 +426,21 @@ namespace SailCatalog
 		// (FWeatherSystem::kFrontArrives, kClear); a real day's storm comes when it reached the lake that day.
 		if (Sky == 3) S += bRealDay ? TEXT("A thunderstorm comes through when it did that day, with a gust front of 35 kn or more. ")
 			: TEXT("A thunderstorm arrives within minutes: its gust front brings 40 kn or more, then it clears in about ten minutes. ");
-		if (Sky == 5) S += TEXT("Steady rain all day: the deck is wet and slippery, and visibility is down to about 2 miles. ");
+		if (Sky == 5) S += TEXT("Heavy rain all day: the deck is wet and slippery, and visibility is down to about 2 miles. ");
+		// docs/rain-hits/: the two gentler rains.
+		if (Sky == int32(ESailSky::LightRain)) S += TEXT("Light rain: each drop leaves a ring on the water, and you can still see the far shore. The deck is wet. ");
+		if (Sky == int32(ESailSky::SteadyRain)) S += TEXT("Steady rain: the water turns grey and speckled, the deck is wet and slippery, and the far shore is hazy. ");
 		if (Sky == 4) S += WorldIndex == 1 ? TEXT("Visibility under half a mile; sound signals and radar matter. ") : TEXT("Low cloud and poor visibility. ");
 		// docs/ocean-gale/: the Ocean gale card (ESailSky::Gale, the mistral's gale with its squall line, held). Plain words:
 		// what it will do to a small boat, and what to do about it before leaving.
 		if (Sky == int32(ESailSky::Gale))
 			S += TEXT("A gale at sea: waves of 3 to 4 m (10 to 13 ft), flying spray, rain, and a squall line about four minutes in. ")
 				TEXT("Small boats can capsize and keelboats can be knocked flat: reef (make the sail smaller) before you go out. ");
+		// docs/waterspouts/: the Waterspout day card. The lesson is the real one: watch the cloud line, and get out of a
+		// spout's way by sailing at right angles to its track, never toward it.
+		if (Sky == int32(ESailSky::Waterspouts))
+			S += TEXT("Warm and showery: waterspouts form under the cloud line offshore and drift with it. Close up a spout's wind ")
+				TEXT("can knock a boat flat. Watch where each one is heading and sail at right angles to its track to stay clear. ");
 		// docs/hurricane/: the Hurricane card (FHurricane's outer bands). Plain words: what it is, what it will do, what to do.
 		if (Sky == int32(ESailSky::Hurricane))
 			S += TEXT("A hurricane is about 120 km (75 miles) away and slowly coming closer. You are in its outer rain bands: ")
@@ -648,8 +658,25 @@ namespace SailCatalog
 		// (The deepest spot she fits: the start the game falls back to, ASailingGameMode::GetLaunchSpot.)
 		const FSpot* Deepest = nullptr;
 		for (const FSpot& S : W.Spots) if (LaunchSpotFits(S.DepthM, Draft, S.ClearM, Length) && (!Deepest || S.DepthM > Deepest->DepthM)) Deepest = &S;
-		const FString Need = LaunchSpotFits(Here.DepthM, Draft) ? FString::Printf(TEXT("She is %.0f m long: no room for her here."), Length)
-			: FString::Printf(TEXT("She draws %.1f m: too shallow here."), Draft);
-		return Deepest ? FString::Printf(TEXT("%s Start from %s."), *Need, *Deepest->Name) : Need;
+		// Bean Dec 5 2026: say why, with the numbers, never just "locked". (LaunchSpotFits: a fifth of her draft under the
+		// keel, and a ship two lengths of open water to the nearest dock.)
+		const FString Need = LaunchSpotFits(Here.DepthM, Draft)
+			? FString::Printf(TEXT("No room to start her at %s: she is %.0f m long and needs %.0f m of open water to the nearest dock; it has %.0f m."),
+				*Here.Name, Length, 2.0 * Length, Here.ClearM)
+			: FString::Printf(TEXT("The water at %s is too shallow for her: %.1f m deep, and her keel needs %.1f m (she draws %.1f m)."),
+				*Here.Name, Here.DepthM, 1.2 * Draft, Draft);
+		return Deepest ? FString::Printf(TEXT("%s To sail her, go back and start from %s."), *Need, *Deepest->Name)
+			: FString::Printf(TEXT("%s No launch spot in this world can take her."), *Need);
+	}
+
+	FString DepthLockLabel(int32 WorldIndex, int32 Spot, int32 BoatType)
+	{
+		const FWorld& W = World(WorldIndex);
+		const TArray<FBoat>& Fleet = Boats();
+		if (!W.Spots.IsValidIndex(Spot) || !Fleet.IsValidIndex(BoatType)) return FString();
+		const FSpot& Here = W.Spots[Spot];
+		const FBoat& B = Fleet[BoatType];
+		if (LaunchSpotFits(Here.DepthM, B.DraftM, Here.ClearM, B.LengthM)) return FString();
+		return LaunchSpotFits(Here.DepthM, B.DraftM) ? FString(TEXT("No room here")) : FString(TEXT("Too shallow here"));
 	}
 }
