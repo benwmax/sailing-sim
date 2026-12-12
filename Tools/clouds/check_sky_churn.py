@@ -134,6 +134,8 @@ def main():
     check("ShadowD <= 0.0" in ub, "the underside skips shadow samples (ShadowSampleDistance)")
     check("dSm" not in ub and "dSm" not in ns["STORM_UNDERSIDE_APPLY"], "the underside never changes the storm's density")
     check("0.25 * wl, 0.5 * wl, hStep" in ub, "the rolls fade where one step crosses a quarter of their wavelength")
+    check("smoothstep(CacheSplit.x - 1000.0, CacheSplit.x, distance(p, Cam * 0.01))" in ub,
+          "the underside is gone by the sky cache's split (the cache has no emission: its darkening alone drew a band)")
     check("SampleLevel" not in ub, "the underside reads no texture (the field is built from the sample's own D, L and nS)")
     check(all(k in ub + ns["STORM_UNDERSIDE_APPLY"] for k in ("UnderA.", "UnderB.", "UnderC.")), "the underside's look is all run-time numbers")
     check("SunLum.w" in ns["STORM_UNDERSIDE_APPLY"], "the pale faces go with the sun (no glow at dusk or night)")

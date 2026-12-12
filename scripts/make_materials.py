@@ -6342,6 +6342,9 @@ STORM_UNDERSIDE_CODE = """
         {
             float baseAbove = shelf > 0.01 ? shelfB : alt - CORE_BASE;
             uW = (1.0 - smoothstep(0.5 * max(UnderC.w, 1.0), max(UnderC.w, 1.0), baseAbove)) * (1.0 - lip) * smoothstep(0.0, 0.05, storm);
+            // Gone by the sky cache's split (CacheSplit.x, 4.5 km): the cache has no emission, so its darkening alone drew a
+            // hard dark band along the horizon where the panorama takes over (Mac check A, Dec 12). The cache's own copy is 0.
+            uW *= 1.0 - smoothstep(CacheSplit.x - 1000.0, CacheSplit.x, distance(p, Cam * 0.01));
             uDbg = int(UnderB.w + 0.5);
             [branch] if (uW > 0.0)
             {

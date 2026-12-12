@@ -28,9 +28,9 @@ brighter (docs/storm-budget/, "Dec 9"). The plan behind it is the storm research
   shadow sample (UE 5.8, MaterialExpressions.cpp). The block branches on it, so the shadow rays that cost #900's block
   1.3-1.4 ms on High's arriving shelf skip it. `make_materials.py` logs which pin it wired. If it can't find the pin, it
   says so and the block runs on the shadow samples as before; only the cost pair shows that.
-- **The sky cache** stores no emission. There the pale faces lift the sky-light share instead (`UnderC.y`), so the far deck
-  carries the same field with no seam at the split. Under a storm deck the cache steps aside anyway, so overhead everything
-  is the live march.
+- **The sky cache** stores no emission, so its copy of the field could only darken. In check A (Dec 12) that drew a hard
+  dark band along the horizon at the split. The field now fades out between 3.5 km and the split (`CacheSplit.x`, 4.5 km)
+  from the camera, so the cache's copy is zero. Its `UnderC.y` lift stays wired but has nothing to act on.
 - **Tiers.** Medium, High and Ultra all draw `M_CloudLayers`, with the block, for the whole session. Low keeps the plain
   sky. `-SailingUnderSwap=1` brings back #923's design (Medium and High on the churn-only sky in fair weather, swapping to
   the full one when a storm comes into play) for the fair-weather cost pair.
