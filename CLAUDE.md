@@ -670,7 +670,7 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   from its seeds and `DropShift` (sim clock, wrapped on the CPU: `DropRelative` mirrors it). `-SailingNoRainGust`,
   `-SailingNoRainDrops`, `-SailingRainLayers=<n>`; `SailingSim.Visual.RainV2`. Streaks add light (`AddLight`, `Lift`, `Veil`:
   the translucent blend multiplies the emissive by the opacity again, so the old wiring drew darker lines); `-SailingRainLift=`,
-  `-SailingRainVeil=`, `-SailingRainOldBlend`. Late route (`docs/rain-late/`, off by default): `-SailingRainLate` draws the layers
+  `-SailingRainVeil=`, `-SailingRainOldBlend`. Late route (`docs/rain-late/`, on by default: `RainBlur.h LateByDefault`, per-tier gains `LateLookFor`): `-SailingRainLate` draws the layers
   and drops after motion blur (`M_RainLate`, `M_RainDropsLate`, each fading where the scene is nearer: that pass has no depth
   test) and keeps the blur in rain (`RainBlur.h LateRouteLive`); `-SailingRainEarly`, `-SailingRainLateFade=<cm>`, `-SailingRainLateGain="g0,g1,g2,g3"`, `-SailingRainLateMinPx=<px>`, `-SailingRainLateDropGain=<g>`.
 - Far rain shafts (`docs/rain-curtain-shafts/`): M_RainCurtain's striae and M_RainWall's shafts are 1D value noise on `BOAT_HASH_HLSL` (seeded per curtain), never an even product of sines (it drew a picket fence along the horizon); `ShaftGain`, `-SailingRainShafts=<f>`; `Tools/rain/check_rain_shafts.py` mirrors the lines.

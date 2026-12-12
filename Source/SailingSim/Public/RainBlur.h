@@ -48,8 +48,8 @@ namespace SailingRainBlur
 	inline constexpr float LookAmount = 0.25f;
 	inline constexpr float EngineAmount = 0.5f;
 
-	/** The late route's default (flip to true once its checks pass: a late cut is this one line). */
-	inline constexpr bool LateByDefault = false;
+	/** The late route's default (on since the PC's W942 to W942I checks, Dec 12 2026: a late cut is this one line). */
+	inline constexpr bool LateByDefault = true;
 	/** The late materials' soft edge where the scene is nearer than a streak (cm): wider than the depth picture's jitter. */
 	inline constexpr float LateFadeCm = 75.f;
 
@@ -66,6 +66,27 @@ namespace SailingRainBlur
 		{
 			const FString P = Parts[I].TrimStartAndEnd();
 			if (!P.IsEmpty() && P.IsNumeric()) Out[I] = FMath::Clamp(FCString::Atof(*P), 0.f, 2.f);
+		}
+	}
+
+	/** Each tier's late look (storm thread's picks on the PC, Dec 12 2026, docs/rain-late/): drawn late, the thin streaks and
+	 *  near drops the normal pass's temporal AA used to fade read heavier, most on TAA tiers (Medium at 67%, High native),
+	 *  so their far layers and near drops are drawn lighter until the rain's ink matches the normal pass's (0.85 to 1.2 of
+	 *  it in the chase and at the helm). Ultra (TSR at native) matched at full strength. Low draws Medium's two layers and
+	 *  no drops. -SailingRainLateGain / -SailingRainLateDropGain replace these. */
+	struct FLateLook
+	{
+		float Layers[LateGainLayers];
+		float Drops;
+	};
+	inline FLateLook LateLookFor(int32 QualityTier)   // ESailingQuality: 0 Low, 1 Medium, 2 High, 3 Ultra
+	{
+		switch (QualityTier)
+		{
+		case 0:
+		case 1: return { { 1.f, 0.2f, 1.f, 1.f }, 0.2f };     // W942I rung MB
+		case 2: return { { 1.f, 0.3f, 0.3f, 1.f }, 0.15f };   // W942I rung HC
+		default: return { { 1.f, 1.f, 1.f, 1.f }, 1.f };      // W942: matched at full
 		}
 	}
 

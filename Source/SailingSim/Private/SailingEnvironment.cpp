@@ -747,7 +747,8 @@ void ASailingEnvironment::BeginPlay()
 		// -SailingRainLateGain="g0,g1,g2,g3" scales each layer's strength; -SailingRainLateMinPx=<px> each streak's least
 		// width (RainV2.h MinStreakPx, which kept far streaks from flickering under TAA, which this pass does not have).
 		FString GainText;
-		for (float& G : RainLateGain) G = 1.f;
+		const SailingRainBlur::FLateLook LateLook = SailingRainBlur::LateLookFor(int32(USailingSettings::Get()->Quality));
+		for (int32 I = 0; I < SailingRainBlur::LateGainLayers; ++I) RainLateGain[I] = LateLook.Layers[I];
 		if (bRainLateLive && FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLateGain="), GainText, false))
 			SailingRainBlur::ParseLateGains(GainText, RainLateGain);
 		float LateMinPx = -1.f;
@@ -755,7 +756,7 @@ void ASailingEnvironment::BeginPlay()
 			for (UMaterialInstanceDynamic* Mid : RainMids)
 				if (Mid) Mid->SetScalarParameterValue(TEXT("MinPx"), FMath::Clamp(LateMinPx, 0.f, 4.f));
 		// -SailingRainLateDropGain=<g> scales the near drop box's strength (late only; the layer gains do not reach it).
-		RainLateDropGain = 1.f;
+		RainLateDropGain = LateLook.Drops;
 		if (bRainLateLive && FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLateDropGain="), RainLateDropGain))
 			RainLateDropGain = FMath::Clamp(RainLateDropGain, 0.f, 2.f);
 		if (bRainLateLive)

@@ -86,6 +86,18 @@ bool FRainBlurTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("late gains: missing entries stay 1"), Gains[0] == 0.5f && Gains[1] == 1.f && Gains[3] == 1.f);
 	ParseLateGains(TEXT("9,x,-1"), Gains);
 	TestTrue(TEXT("late gains: held to 0..2, junk ignored"), Gains[0] == 2.f && Gains[1] == 1.f && Gains[2] == 0.f);
+	// Each tier's late look: Ultra at full, the TAA tiers lighter far out and in the near drops, the near layer kept whole.
+	const FLateLook Ultra = LateLookFor(3);
+	TestTrue(TEXT("late look: Ultra at full"), Ultra.Layers[0] == 1.f && Ultra.Layers[1] == 1.f && Ultra.Layers[2] == 1.f
+		&& Ultra.Layers[3] == 1.f && Ultra.Drops == 1.f);
+	for (int32 Tier = 0; Tier <= 2; ++Tier)
+	{
+		const FLateLook L = LateLookFor(Tier);
+		TestEqual(FString::Printf(TEXT("late look tier %d: near layer whole"), Tier), L.Layers[0], 1.f);
+		TestTrue(FString::Printf(TEXT("late look tier %d: body layer lighter"), Tier), L.Layers[1] > 0.f && L.Layers[1] < 1.f);
+		TestTrue(FString::Printf(TEXT("late look tier %d: near drops lighter but drawn"), Tier), L.Drops > 0.f && L.Drops < 1.f);
+	}
+	TestTrue(TEXT("late look: Low is Medium's"), LateLookFor(0).Layers[1] == LateLookFor(1).Layers[1] && LateLookFor(0).Drops == LateLookFor(1).Drops);
 	return true;
 }
 

@@ -27,7 +27,8 @@ be smeared.
 
 ## Switches
 
-- Off by default until the checks pass (`SailingRainBlur::LateByDefault`; turning it on is that one line).
+- On by default (`SailingRainBlur::LateByDefault`, Dec 12 2026, after the PC's W942 to W942I checks; a late cut is that one
+  line back to false).
 - `-SailingRainLate`: the late route (layers and drops).
 - `-SailingRainEarly`: #933's rule whatever the default (streaks in the normal pass, blur off in rain).
 - `-SailingRainLateFade=<cm>`: the depth fade, for tuning without a rebuild.
@@ -41,6 +42,23 @@ be smeared.
 - `-SailingDebugRain`: the "Rain blur:" line names the route (`late`, `late asked, not live`, `normal`); the BeginPlay
   "Rain:" line says the same.
 - `-SailingClassicRainBlur`: the blur in rain with the streaks in the normal pass (the bars, for pairs).
+
+## Per-tier look (`RainBlur.h LateLookFor`)
+
+Drawn late, the thin far streaks and the near drops that the normal pass's temporal AA used to fade read heavier: about
+1.5 to 2 times the rain's ink on Medium and High in the chase (PC W942G/H). Ultra (TSR at native) matched at full. So the
+TAA tiers draw their far layers and near drops lighter, picked by the storm thread on the PC (W942I, 0.85 to 1.2 of the
+normal pass's ink in the chase and at the helm, bars 0):
+
+| Tier | Layer gains, near to far | Near drop gain |
+|---|---|---|
+| Low, Medium | 1, 0.2 | 0.2 |
+| High | 1, 0.3, 0.3 | 0.15 |
+| Ultra | 1, 1, 1, 1 | 1 |
+
+The known leftover: in front of the sail at the helm only the near drops show, and they keep about 0.55 to 0.6 of the
+normal pass's streak strength there (the soft 75 cm fade against the normal pass's hard depth test, unchecked).
+`-SailingRainLateGain` and `-SailingRainLateDropGain` replace a tier's values.
 
 ## Step A (main 0b60239, no build, PC Ultra 1080p, storm thread's interim)
 
