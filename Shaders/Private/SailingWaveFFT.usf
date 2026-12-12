@@ -1,0 +1,194 @@
+// docs/gpu-water/: the short waves (FWaveDetail's cascades) on the GPU at each frame's own time: no 30 Hz steps, no blend,
+// no uploads. The arithmetic is SailingWaveFFTCommon.ush, which the CPU reference (GpuWaveReference.cpp) runs too.
+// Grids are row = x (north) index, column = y (east); a grid point (R, C) is texel (C, R), as the CPU maps upload it.
+#include "/Engine/Public/Platform.ush"
+#include "/SailingShaders/Private/SailingWaveFFTCommon.ush"
+
+#define SW_FFT_THREADS 256
+#define SW_FFT_MAX 512
+
+uint N;
+uint Log2N;
+
+// ---- Spectrum: each mode's four packed spectra at the frame's time -------------------------------------------------------
+float LocalTime;
+float Scale;
+StructuredBuffer<float4> Modes;      // two a mode: h0 terms, (kx, ky, |k|, omega)
+RWStructuredBuffer<float2> Work;     // four N x N complex grids, one after the other
+
+[numthreads(8, 8, 1)]
+void SpectrumCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const uint I = Id.y * N + Id.x;
+	const FSWModeTerms T = SW_ModeTerms(Modes[2 * I], Modes[2 * I + 1], LocalTime, Scale);
+	const uint NN = N * N;
+	Work[I] = T.A;
+	Work[NN + I] = T.B;
+	Work[2 * NN + I] = T.C;
+	Work[3 * NN + I] = T.D;
+}
+
+// ---- FFT: one thread group per line of one grid (dispatch N x 4); rows first, then columns -------------------------------
+float Sign;
+uint bColumns;
+RWStructuredBuffer<float2> Lines;
+
+groupshared float2 SW_Shared[SW_FFT_MAX];
+
+[numthreads(SW_FFT_THREADS, 1, 1)]
+void FftCS(uint3 Group : SV_GroupID, uint Thread : SV_GroupIndex)
+{
+	const uint Line = Group.x;
+	const uint Base = Group.y * N * N;
+	for (uint I = Thread; I < N; I += SW_FFT_THREADS)
+	{
+		const uint Src = SW_BitReverse(I, Log2N);
+		const uint E = bColumns != 0 ? Src * N + Line : Line * N + Src;
+		SW_Shared[I] = Lines[Base + E];
+	}
+	GroupMemoryBarrierWithGroupSync();
+	for (uint Stage = 0; Stage < Log2N; ++Stage)
+	{
+		for (uint B = Thread; B < N / 2; B += SW_FFT_THREADS)
+		{
+			const FSWButterfly Bf = SW_Butterfly(B, Stage, Sign);
+			const float2 U = SW_Shared[Bf.I0];
+			const float2 V = SW_CMul(SW_Shared[Bf.I1], Bf.W);
+			SW_Shared[Bf.I0] = U + V;
+			SW_Shared[Bf.I1] = U - V;
+		}
+		GroupMemoryBarrierWithGroupSync();
+	}
+	for (uint I = Thread; I < N; I += SW_FFT_THREADS)
+	{
+		const uint E = bColumns != 0 ? I * N + Line : Line * N + I;
+		Lines[Base + E] = SW_Shared[I];
+	}
+}
+
+// ---- Unpacking ------------------------------------------------------------------------------------------------------------
+float Choppiness;
+StructuredBuffer<float2> Spectra;    // the transformed Work
+RWTexture2D<float4> OutA;            // height, displacement x, y, whitecap Jacobian
+RWTexture2D<float4> OutB;            // slopes x, y and their squares (LEAN)
+RWStructuredBuffer<float4> Surf;     // the chop's height and displacement, for CapJCS
+RWStructuredBuffer<float2> Disp;     // the chop's displacement, for the whitecap blur
+RWStructuredBuffer<float> LongJ;     // the long chop's whitecap Jacobian (its exact one), for the fold table
+
+FSWSurface SW_SurfaceAt(uint I)
+{
+	const uint NN = N * N;
+	return SW_Assemble(Spectra[I], Spectra[NN + I], Spectra[2 * NN + I], Spectra[3 * NN + I], Choppiness);
+}
+
+float4 SW_SlopeTexel(FSWSurface S)
+{
+	return float4(S.Sx, S.Sy, S.Sx * S.Sx, S.Sy * S.Sy);
+}
+
+[numthreads(8, 8, 1)]
+void AssembleChopCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const uint I = Id.y * N + Id.x;
+	const FSWSurface S = SW_SurfaceAt(I);
+	Surf[I] = float4(S.H, S.Dx, S.Dy, S.J);
+	Disp[I] = float2(S.Dx, S.Dy);
+	OutB[Id.xy] = SW_SlopeTexel(S);
+}
+
+[numthreads(8, 8, 1)]
+void AssembleLongCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const uint I = Id.y * N + Id.x;
+	const FSWSurface S = SW_SurfaceAt(I);
+	// docs/chop-cascades/: the long chop's waves are wider than the caps' blur: its whitecap Jacobian is the exact one.
+	OutA[Id.xy] = float4(S.H, S.Dx, S.Dy, S.J);
+	OutB[Id.xy] = SW_SlopeTexel(S);
+	LongJ[I] = S.J;
+}
+
+[numthreads(8, 8, 1)]
+void AssembleSlopesCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	OutB[Id.xy] = SW_SlopeTexel(SW_SurfaceAt(Id.y * N + Id.x));
+}
+
+// ---- W8 whitecaps: the chop's displacement box-blurred (periodic, separable, fractional radius) --------------------------
+int BlurWhole;
+float BlurEdge;
+uint bVertical;
+StructuredBuffer<float2> BlurSrc;
+RWStructuredBuffer<float2> BlurDst;
+
+uint SW_Wrap(int R, int C)
+{
+	const int Ni = int(N);
+	return uint(((R % Ni) + Ni) % Ni) * N + uint(((C % Ni) + Ni) % Ni);
+}
+
+[numthreads(8, 8, 1)]
+void BlurCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const int R = int(Id.y), C = int(Id.x);
+	const int DR = bVertical != 0 ? 1 : 0, DC = bVertical != 0 ? 0 : 1;
+	float2 Sum = float2(0.0, 0.0);
+	for (int K = -BlurWhole; K <= BlurWhole; ++K) Sum = Sum + BlurSrc[SW_Wrap(R + K * DR, C + K * DC)];
+	Sum = Sum + (BlurSrc[SW_Wrap(R - (BlurWhole + 1) * DR, C - (BlurWhole + 1) * DC)] + BlurSrc[SW_Wrap(R + (BlurWhole + 1) * DR, C + (BlurWhole + 1) * DC)]) * BlurEdge;
+	BlurDst[Id.y * N + Id.x] = Sum * SW_BoxNorm(BlurWhole, BlurEdge);
+}
+
+// ---- The chop's DetailA (with its whitecap Jacobian) and the fold table DetailC ---------------------------------------------
+float H2;
+float ChopCell;
+uint LongN;
+float LongCell;
+float LongCos;
+float LongSin;
+uint bHasLong;
+float CapFirst;
+float CapStep;
+float CapRamp;
+StructuredBuffer<float2> Blurred;
+StructuredBuffer<float4> SurfIn;
+StructuredBuffer<float> LongJIn;
+RWTexture2D<float4> OutC;
+
+[numthreads(8, 8, 1)]
+void CapJCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= N || Id.y >= N) return;
+	const int R = int(Id.y), C = int(Id.x);
+	const uint I = Id.y * N + Id.x;
+	const float JCap = SW_CapJacobian(Blurred[SW_Wrap(R + 1, C)], Blurred[SW_Wrap(R - 1, C)], Blurred[SW_Wrap(R, C + 1)], Blurred[SW_Wrap(R, C - 1)], H2);
+	const float4 S = SurfIn[I];
+	OutA[Id.xy] = float4(S.x, S.y, S.z, JCap);
+	// docs/chop-cascades/: the fold table reads both chops, the long chop's fold at each texel's place on the map.
+	float J = JCap;
+	if (bHasLong != 0)
+	{
+		const float2 G = SW_ToGrid(float(R) * ChopCell, float(C) * ChopCell, LongCos, LongSin);
+		const FSWBilinear B = SW_PeriodicBilinear(G.x, G.y, LongCell, int(LongN));
+		J *= SW_Bilinear(B, LongJIn[uint(B.U0) * LongN + uint(B.W0)], LongJIn[uint(B.U0) * LongN + uint(B.W1)],
+			LongJIn[uint(B.U1) * LongN + uint(B.W0)], LongJIn[uint(B.U1) * LongN + uint(B.W1)]);
+	}
+	OutC[Id.xy] = float4(SW_CapTableEntry(J, 0, CapFirst, CapStep, CapRamp), SW_CapTableEntry(J, 1, CapFirst, CapStep, CapRamp),
+		SW_CapTableEntry(J, 2, CapFirst, CapStep, CapRamp), SW_CapTableEntry(J, 3, CapFirst, CapStep, CapRamp));
+}
+
+// ---- Mips: box averages, one level from the one above (LEAN: the squares average too) --------------------------------------
+uint DstSize;
+Texture2D<float4> MipSrc;
+RWTexture2D<float4> MipDst;
+
+[numthreads(8, 8, 1)]
+void MipCS(uint3 Id : SV_DispatchThreadID)
+{
+	if (Id.x >= DstSize || Id.y >= DstSize) return;
+	const int X = int(Id.x) * 2, Y = int(Id.y) * 2;
+	MipDst[Id.xy] = SW_MipAverage(MipSrc.Load(int3(X, Y, 0)), MipSrc.Load(int3(X + 1, Y, 0)), MipSrc.Load(int3(X, Y + 1, 0)), MipSrc.Load(int3(X + 1, Y + 1, 0)));
+}

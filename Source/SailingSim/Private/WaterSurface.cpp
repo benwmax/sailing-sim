@@ -1,4 +1,5 @@
 #include "WaterSurface.h"
+#include "HullFlow.h"
 #include "RainHits.h"
 #include "GreenWater.h"
 #include "GaleSpray.h"
@@ -38,6 +39,15 @@
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
 #include "LakeTerrainActor.h"
+#include "GpuWaveReference.h"
+#include "SailingWaveFFT.h"
+#include "SailingWake.h"
+#include "SailingProbeCopy.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "TextureResource.h"
+#include "RenderingThread.h"
+#include "RHIGPUReadback.h"
+#include "Misc/App.h"
 #include "Components/InstancedStaticMeshComponent.h"
 
 using namespace Sailing;
@@ -305,6 +315,15 @@ namespace
 
 namespace
 {
+	// docs/gpu-water/: the short waves on the GPU (Jan 15 update). Off until the Mac and PC water gates and Bean's look;
+	// -SailingGpuWater (or =1) turns it on for a run, -SailingGpuWater=0 off whatever the console says.
+	int32 GGpuWater = 0;
+	FAutoConsoleVariableRef CVarGpuWater(TEXT("sailing.GpuWater"), GGpuWater,
+		TEXT("GPU short waves (1 on, 0 off): the chop, long chop, ripples and capillaries computed on the GPU at each frame's time instead of 30 Hz CPU frames blended and uploaded."));
+}
+
+namespace
+{
 	// docs/frigate-teeth/ (Dec 9 2026): the release switch for the big hulls' wake. 0 here ships it as it was before.
 	int32 GWakeFit = 1;
 	FAutoConsoleVariableRef CVarWakeFit(TEXT("sailing.WakeFit"), GWakeFit,
@@ -315,6 +334,28 @@ bool AWaterSurface::WakeFitOn()
 {
 	static SailingArgs::FCachedFlag ClassicWakePushArg(TEXT("SailingClassicWakePush"));
 	return GWakeFit != 0 && !ClassicWakePushArg.Get();
+}
+
+namespace
+{
+	// docs/gpu-water/ part 3 (hull flow, V5): with the GPU wake only (so off by default with it, Jan 15 update).
+	int32 GHullFlow = 1;
+	FAutoConsoleVariableRef CVarHullFlow(TEXT("sailing.HullFlow"), GHullFlow,
+		TEXT("Hull flow (1 on, 0 off; needs sailing.GpuWater): bubbles under the wake, waterline foam on the nearest other boats, and on High and Ultra a fine wake grid and dense water at the hull."));
+}
+
+bool AWaterSurface::HullFlowOn()
+{
+	static SailingArgs::FCachedFlag NoHullFlowArg(TEXT("SailingNoHullFlow"));
+	return GHullFlow != 0 && !NoHullFlowArg.Get();
+}
+
+bool AWaterSurface::GpuDetailWanted()
+{
+	int32 Arg = -1;
+	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingGpuWater="), Arg)) return Arg != 0;
+	static SailingArgs::FCachedFlag OnArg(TEXT("SailingGpuWater"));
+	return OnArg.Get() || GGpuWater != 0;
 }
 
 namespace
@@ -634,6 +675,9 @@ void AWaterSurface::CreateWaterMaterial()
 		}
 		WaterMaterial->SetTextureParameterValue(TEXT("RippleB"), RippleBMap);
 		WaterMaterial->SetTextureParameterValue(TEXT("CapillaryB"), CapillaryBMap);
+		// docs/gpu-water/: the GPU's maps in their place when the switch is on.
+		bGpuDetail = false;
+		BindGpuDetailMaps();
 		// docs/near-water/: the capillaries' tile and the distances they are drawn to (High and Ultra).
 		WaterMaterial->SetVectorParameterValue(TEXT("CapillaryP"), FLinearColor(float(Capillary.Tile), kCapillaryNearM, kCapillaryFarM, Tier >= 2 ? 1.f : 0.f));
 		// (The pair is bound by ApplyWakeBlend each frame; both on the first slot until a step arrives.)
@@ -641,6 +685,8 @@ void AWaterSurface::CreateWaterMaterial()
 		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), WakeGridMaps[0]);
 		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), 1.f);
 		WakeBoundOlder = WakeBoundNewer = -1;
+		bGpuWakeReset = true;   // docs/gpu-water/ part 2: the GPU wake binds its map again (and starts flat) on its next frame
+		bFineWakeReset = true;  // part 3: the fine grid too
 		if (ShoreMap && bShoreValid)
 		{
 			WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
@@ -948,6 +994,8 @@ void AWaterSurface::BuildRings()
 		Ring->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, {}, {}, Tangents, false);
 		// Waves can lift the surface about a meter; keep the ring from being culled.
 		Ring->SetBoundsScale(1.5f);
+		// docs/gpu-water/ part 3: M_WaterV4 drops a ring under the hull patch by its own spacing (HullFlow::RingDrop).
+		Ring->SetCustomPrimitiveDataFloat(0, Spacing);
 		Ring->RegisterComponent();
 		Ring->SetMaterial(0, WaterMaterial);
 		Rings.Add(Ring);
@@ -1122,7 +1170,10 @@ void AWaterSurface::Tick(float DeltaSeconds)
 	UpdateOcean();
 	if (bV4)
 	{
+		// docs/gpu-water/: the switch can change in a run (the console): the maps follow it.
+		if (GpuDetailWanted() != bGpuDetail) BindGpuDetailMaps();
 		{ SAILING_PERF_SCOPE(WaterUploads); UpdateDetail(); }
+		if (bGpuDetail) UpdateGpuDetail();
 		// Photo mode holds the world (ASailingGameMode::SetWorldHeld): the wake and the spray stop where they are.
 		const ASailingGameMode* HeldGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 		const float SimDt = HeldGM && HeldGM->IsWorldHeld() ? 0.f : DeltaSeconds;
@@ -1130,6 +1181,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		UpdateCapsizeWater(SimDt);
 		// docs/bow-crash/: every boat's contact strip, so its slams' blows go into this step too (UpdateSpray throws the wings).
 		UpdateBowCrash(SimDt);
+		SwitchGpuWake();
 		// docs/water-touches/: the animals' splashes (their blows go into this step too) and rings.
 		UpdateWaterTouches(SimDt);
 		UpdateStrutSpray(SimDt);
@@ -1180,6 +1232,7 @@ void AWaterSurface::UpdateDetail()
 	P.SplitHz = SplitHz;
 	P.Development = FMath::Max(Development, 0.05);
 	P.Choppiness = Choppiness;
+	DetailDevelopmentNow = P.Development;
 	// Reconfigure when the sea changes (same seed: the same random field, rescaled and turned); the development in
 	// between is an amplitude scale on the evaluation.
 	const FWaveDetailParams& Q = DetailConfigured;
@@ -1198,14 +1251,17 @@ void AWaterSurface::UpdateDetail()
 		return Specs;
 	};
 	// One detail frame of D at time At (its amplitude scaled by Scale): on a worker, or here at a start.
-	auto EvaluateWith = [](const TSharedPtr<FWaveDetail, ESPMode::ThreadSafe>& D, double Scale, int32 LongIndex, double At) -> FDetailFramePtr
+	// docs/gpu-water/: with the GPU drawing the short waves the CPU evaluates only what it reads itself (the chop and the long
+	// chop, for the cap thresholds and the foam grid): no ripples or capillaries.
+	const bool bCpuSlopes = !bGpuDetail;
+	auto EvaluateWith = [bCpuSlopes](const TSharedPtr<FWaveDetail, ESPMode::ThreadSafe>& D, double Scale, int32 LongIndex, double At) -> FDetailFramePtr
 	{
 		FDetailFramePtr F = MakeShared<FDetailFrame, ESPMode::ThreadSafe>();
 		F->Source = D.Get();
 		F->Time = At;
 		D->Evaluate(0, At, F->Chop, Scale);
-		if (D->NumCascades() > 1 && LongIndex != 1) D->Evaluate(1, At, F->Ripple, Scale);
-		if (D->NumCascades() > 2 && LongIndex != 2) D->Evaluate(2, At, F->Capillary, Scale);
+		if (bCpuSlopes && D->NumCascades() > 1 && LongIndex != 1) D->Evaluate(1, At, F->Ripple, Scale);
+		if (bCpuSlopes && D->NumCascades() > 2 && LongIndex != 2) D->Evaluate(2, At, F->Capillary, Scale);
 		if (LongIndex > 0 && LongIndex < D->NumCascades()) D->Evaluate(LongIndex, At, F->LongChop, Scale);
 		return F;
 	};
@@ -1330,6 +1386,8 @@ void AWaterSurface::UpdateDetail()
 			UploadPackedMips(DetailBMap, Done->B, Done->N);
 			UploadPackedMips(DetailCMap, Done->C, Done->N);
 			WaterMaterial->SetVectorParameterValue(TEXT("CapTable"), FLinearColor(Done->CapFirst, Done->CapStep, 0.f, 0.f));
+			GpuCapFirst = Done->CapFirst;   // docs/gpu-water/: the GPU's fold table uses the same thresholds
+			GpuCapStep = Done->CapStep;
 			for (int32 K = 0; K < 4; ++K) CapsLast[K] = Done->CapThr[K];
 			CapsLastSlope = Done->CapSlope;
 			// W8: the threshold for this sea's share of caps, eased (each frame's quantile is of 16k samples).
@@ -1392,7 +1450,8 @@ void AWaterSurface::UpdateDetail()
 	if (bSolveCaps) CapsSolvedAt = Ahead;
 	const double LastThr[4] = { CapsLast[0], CapsLast[1], CapsLast[2], CapsLast[3] };
 	const double LastSlope = CapsLastSlope;
-	PendingUpload = Async(EAsyncExecution::ThreadPool, [Prev, Next, W, bRipple, bCapillary, bLongChop, LongSpec, CapTarget, CapTime, CapShort, FoldScale, Long = MoveTemp(Long), bSolveCaps, LastThr0 = LastThr[0], LastThr1 = LastThr[1], LastThr2 = LastThr[2], LastThr3 = LastThr[3], LastSlope]() -> FDetailUploadPtr
+	const bool bMaps = !bGpuDetail;   // docs/gpu-water/: the GPU makes the maps; the CPU only the caps' inputs
+	PendingUpload = Async(EAsyncExecution::ThreadPool, [bMaps, Prev, Next, W, bRipple, bCapillary, bLongChop, LongSpec, CapTarget, CapTime, CapShort, FoldScale, Long = MoveTemp(Long), bSolveCaps, LastThr0 = LastThr[0], LastThr1 = LastThr[1], LastThr2 = LastThr[2], LastThr3 = LastThr[3], LastSlope]() -> FDetailUploadPtr
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WaterDetailBlend);
 		auto Blend = [W](const std::vector<float>& A, const std::vector<float>& B, size_t I) { return A[I] + W * (B[I] - A[I]); };
@@ -1405,18 +1464,20 @@ void AWaterSurface::UpdateDetail()
 			const FWaveDetail::FGrid& B = Next->LongChop;
 			const int32 NN = A.N * A.N;
 			TArray<float> PixD, PixE;
-			PixD.SetNumUninitialized(NN * 4);
-			PixE.SetNumUninitialized(NN * 4);
+			PixD.SetNumUninitialized(bMaps ? NN * 4 : 0);
+			PixE.SetNumUninitialized(bMaps ? NN * 4 : 0);
 			FWaveDetail::FGrid& L = Out->LongCap;
 			L.N = A.N;
 			L.Tile = A.Tile;
 			L.JCap.resize(NN);
 			for (int32 I = 0; I < NN; ++I)
 			{
+				L.JCap[I] = Blend(A.JCap, B.JCap, I);
+				if (!bMaps) continue;
 				PixD[4 * I + 0] = Blend(A.H, B.H, I);
 				PixD[4 * I + 1] = Blend(A.Dx, B.Dx, I);
 				PixD[4 * I + 2] = Blend(A.Dy, B.Dy, I);
-				PixD[4 * I + 3] = L.JCap[I] = Blend(A.JCap, B.JCap, I);
+				PixD[4 * I + 3] = L.JCap[I];
 				const float Sx = Blend(A.Sx, B.Sx, I), Sy = Blend(A.Sy, B.Sy, I);
 				PixE[4 * I + 0] = Sx;
 				PixE[4 * I + 1] = Sy;
@@ -1425,17 +1486,20 @@ void AWaterSurface::UpdateDetail()
 			}
 			Out->LongN = A.N;
 			Out->LongSpec = LongSpec;
-			PackMips(MoveTemp(PixD), A.N, Out->D);
-			PackMips(MoveTemp(PixE), A.N, Out->E);
+			if (bMaps)
+			{
+				PackMips(MoveTemp(PixD), A.N, Out->D);
+				PackMips(MoveTemp(PixE), A.N, Out->E);
+			}
 		}
 		{
 			const FWaveDetail::FGrid& A = Prev->Chop;
 			const FWaveDetail::FGrid& B = Next->Chop;
 			const int32 NN = A.N * A.N;
 			TArray<float> PixA, PixB, PixC;
-			PixA.SetNumUninitialized(NN * 4);
-			PixB.SetNumUninitialized(NN * 4);
-			PixC.SetNumUninitialized(NN * 4);
+			PixA.SetNumUninitialized(bMaps ? NN * 4 : 0);
+			PixB.SetNumUninitialized(bMaps ? NN * 4 : 0);
+			PixC.SetNumUninitialized(bMaps ? NN * 4 : 0);
 			// W8: the whitecap Jacobian of the drawn sea (long trains, as the mesh draws them, times the chop's) at every
 			// other grid point, for the thresholds that cap CapTarget of it at four vertex spacings (0.5 m: within 32 m of
 			// the camera; 1, 2, 4 m: about 64, 128, 256 m, M_WaterV4's dist / 64, with its distance fade over 900 m). The
@@ -1504,7 +1568,7 @@ void AWaterSurface::UpdateDetail()
 			}
 			// The table holds the chop's own J: centred on the nearest threshold.
 			const float CapStep = FMath::Max(float(CapSlope), 0.03f), CapFirst = float(CapThr[0]) - 1.5f * CapStep;
-			for (int32 I = 0; I < NN; ++I)
+			for (int32 I = 0; bMaps && I < NN; ++I)
 			{
 				PixA[4 * I + 0] = Blend(A.H, B.H, I);
 				PixA[4 * I + 1] = Blend(A.Dx, B.Dx, I);
@@ -1522,9 +1586,12 @@ void AWaterSurface::UpdateDetail()
 				PixB[4 * I + 3] = Sy * Sy;
 			}
 			Out->N = A.N;
-			PackMips(MoveTemp(PixA), A.N, Out->A);
-			PackMips(MoveTemp(PixB), A.N, Out->B);
-			PackMips(MoveTemp(PixC), A.N, Out->C);
+			if (bMaps)
+			{
+				PackMips(MoveTemp(PixA), A.N, Out->A);
+				PackMips(MoveTemp(PixB), A.N, Out->B);
+				PackMips(MoveTemp(PixC), A.N, Out->C);
+			}
 			Out->CapFirst = CapFirst;
 			Out->CapStep = CapStep;
 			for (int32 K = 0; K < 4; ++K) Out->CapThr[K] = float(CapThr[K]);
@@ -1580,6 +1647,261 @@ void AWaterSurface::UpdateDetail()
 		return Out;
 	});
 	bUploadPending = true;
+}
+
+// ---- docs/gpu-water/: the short waves on the GPU --------------------------------------------------------------------------
+
+/** -SailingGpuWaterCheck: a row of the GPU's DetailA read back and held against FWaveDetail::Evaluate. */
+struct FGpuDetailCheck
+{
+	TUniquePtr<FRHIGPUBufferReadback> Readback = MakeUnique<FRHIGPUBufferReadback>(TEXT("SailingGpuWaterCheck"));
+	FCriticalSection Guard;
+	bool bInFlight = false;    // game thread
+	bool bHasValue = false;    // under Guard
+	TArray<FVector4f> Row;     // under Guard
+	// What the row was drawn from (game thread).
+	TSharedPtr<FWaveDetail, ESPMode::ThreadSafe> Detail;
+	double T = 0.0, Scale = 1.0;
+	int32 N = 0;
+};
+
+namespace
+{
+	/** A detail map for the GPU: half floats, wrapping, a full mip chain the passes write (UAVs), trilinear as the CPU maps. */
+	UTextureRenderTarget2D* MakeGpuDetailMap(int32 Size)
+	{
+		UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient);
+		RT->RenderTargetFormat = RTF_RGBA16f;
+		RT->bCanCreateUAV = true;
+		RT->bAutoGenerateMips = true;   // the full chain (the passes fill it; the engine's own mip pass runs only on a clear)
+		RT->MipsSamplerFilter = TF_Bilinear;
+		RT->MipsAddressU = TA_Wrap;
+		RT->MipsAddressV = TA_Wrap;
+		RT->Filter = TF_Trilinear;      // no anisotropy: what a mip averages away comes back as roughness (LEAN)
+		RT->AddressX = TA_Wrap;
+		RT->AddressY = TA_Wrap;
+		RT->SRGB = false;
+		RT->ClearColor = FLinearColor(0.f, 0.f, 0.f, 1.f);   // flat water (DetailA's alpha is the Jacobian, 1 when flat)
+		RT->InitAutoFormat(Size, Size);
+		RT->UpdateResourceImmediate(true);
+		return RT;
+	}
+}
+
+void AWaterSurface::BindGpuDetailMaps()
+{
+	const bool bWant = bV4 && WaterMaterial && DetailAMap && FApp::CanEverRender() && GpuDetailWanted();
+	if (!bWant)
+	{
+		if (bGpuDetail && WaterMaterial && DetailAMap)
+		{
+			// Back to the CPU's maps (they fill again within a frame or two).
+			WaterMaterial->SetTextureParameterValue(TEXT("DetailA"), DetailAMap);
+			WaterMaterial->SetTextureParameterValue(TEXT("DetailB"), DetailBMap);
+			WaterMaterial->SetTextureParameterValue(TEXT("DetailC"), DetailCMap);
+			WaterMaterial->SetTextureParameterValue(TEXT("DetailD"), DetailDMap);
+			WaterMaterial->SetTextureParameterValue(TEXT("DetailE"), DetailEMap);
+			WaterMaterial->SetTextureParameterValue(TEXT("RippleB"), RippleBMap);
+			WaterMaterial->SetTextureParameterValue(TEXT("CapillaryB"), CapillaryBMap);
+			// The CPU's next frames have to evaluate the ripples again.
+			FramePrev.Reset();
+			FrameNext.Reset();
+		}
+		bGpuDetail = false;
+		GpuDetailMaps.Reset();
+		GpuModes.Reset();
+		return;
+	}
+	const FWaveDetail::FCascadeSpec Chop = DrawnChop(), Long = DrawnLongChop(), Ripple = DrawnRipple(), Capillary = DrawnCapillary();
+	const int32 Sizes[GpuMapCount] = { Chop.N, Chop.N, Chop.N, Long.N, Long.N, Ripple.N, Capillary.N };
+	bool bRemake = GpuDetailMaps.Num() != GpuMapCount;
+	for (int32 I = 0; !bRemake && I < GpuMapCount; ++I) bRemake = !GpuDetailMaps[I] || GpuDetailMaps[I]->SizeX != Sizes[I];
+	if (bRemake)
+	{
+		GpuDetailMaps.Reset();
+		for (int32 I = 0; I < GpuMapCount; ++I) GpuDetailMaps.Add(MakeGpuDetailMap(Sizes[I]));
+	}
+	if (!GpuDetailState) GpuDetailState = MakeShared<FSailingWaveFFTState, ESPMode::ThreadSafe>();
+	static const TCHAR* Names[GpuMapCount] = { TEXT("DetailA"), TEXT("DetailB"), TEXT("DetailC"), TEXT("DetailD"), TEXT("DetailE"), TEXT("RippleB"), TEXT("CapillaryB") };
+	for (int32 I = 0; I < GpuMapCount; ++I) WaterMaterial->SetTextureParameterValue(Names[I], GpuDetailMaps[I]);
+	if (!bGpuDetail)
+	{
+		// The CPU's frames stop evaluating the ripples from the next pair on.
+		FramePrev.Reset();
+		FrameNext.Reset();
+		SAIL_LOG(Display, TEXT("Water: GPU short waves on (chop %d, long chop %d, ripples %d, capillaries %d)"), Chop.N, Long.N, Ripple.N, Capillary.N);
+	}
+	bGpuDetail = true;
+}
+
+AWaterSurface::FGpuDetailModesPtr AWaterSurface::PackGpuModes(const TSharedPtr<FWaveDetail, ESPMode::ThreadSafe>& D, int32 LongIndex, double TBase, double Development, uint64 Id)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WaterGpuModes);
+	FGpuDetailModesPtr M = MakeShared<FGpuDetailModes, ESPMode::ThreadSafe>();
+	M->Source = D.Get();
+	M->Keep = D;
+	M->TBase = TBase;
+	M->Development = Development;
+	M->Id = Id;
+	if (!D) return M;
+	std::vector<float> Packed;
+	for (int32 C = 0; C < D->NumCascades(); ++C)
+	{
+		// UpdateDetail's MakeSpecs: the chop, then the ripples and capillaries (High and up), then the long chop.
+		const int32 Slot = C == 0 ? int32(FSailingWaveFFTInputs::Chop) : C == LongIndex ? int32(FSailingWaveFFTInputs::LongChop)
+			: C == 1 ? int32(FSailingWaveFFTInputs::Ripple) : int32(FSailingWaveFFTInputs::Capillary);
+		D->PackModes(C, TBase, Packed);
+		TSharedPtr<TArray<FVector4f>, ESPMode::ThreadSafe> Arr = MakeShared<TArray<FVector4f>, ESPMode::ThreadSafe>();
+		Arr->SetNumUninitialized(int32(Packed.size() / 4));
+		FMemory::Memcpy(Arr->GetData(), Packed.data(), Packed.size() * sizeof(float));
+		M->Modes[Slot] = Arr;
+		M->N[Slot] = D->Spec(C).N;
+		M->Tile[Slot] = D->Spec(C).Tile;
+	}
+	return M;
+}
+
+void AWaterSurface::UpdateGpuDetail()
+{
+	if (!bGpuDetail || !Detail || GpuDetailMaps.Num() != GpuMapCount || !GpuDetailState) return;
+	const double T = GetRenderTime();
+	if (bGpuModesPending && PendingGpuModes.IsReady())
+	{
+		FGpuDetailModesPtr Ready = PendingGpuModes.Get();
+		bGpuModesPending = false;
+		if (Ready && Ready->Source == Detail.Get()) GpuModes = Ready;
+	}
+	// The modes follow the drawn detail (a new sea swaps in with the CPU's) and the minute (the phase stays small in float).
+	// A new sea or minute is packed on a worker, the old modes drawn meanwhile at their own development; the first, a new
+	// tier's grid or a jump in time, here at once.
+	const double Base = GpuModesBase(T);
+	const bool bStale = !GpuModes || GpuModes->Source != Detail.Get() || GpuModes->TBase != Base;
+	if (bStale && !bGpuModesPending)
+	{
+		const bool bNow = !GpuModes || GpuModes->N[FSailingWaveFFTInputs::Chop] != Detail->Spec(0).N || FMath::Abs(T - GpuModes->TBase) > 300.0;
+		if (bNow)
+		{
+			GpuModes = PackGpuModes(Detail, LongChopCascade, Base, DetailConfigured.Development, ++GpuModesCounter);
+		}
+		else
+		{
+			const TSharedPtr<FWaveDetail, ESPMode::ThreadSafe> D = Detail;
+			const int32 LongIndex = LongChopCascade;
+			const double Development = DetailConfigured.Development;
+			const uint64 Id = ++GpuModesCounter;
+			PendingGpuModes = Async(EAsyncExecution::ThreadPool, [D, LongIndex, Base, Development, Id]() { return PackGpuModes(D, LongIndex, Base, Development, Id); });
+			bGpuModesPending = true;
+		}
+	}
+	if (!GpuModes) return;
+	const FGpuDetailModes& M = *GpuModes;
+	const double Scale = FMath::Max(DetailDevelopmentNow, 0.0) / FMath::Max(M.Development, 1e-6);
+	FSailingWaveFFTInputs In;
+	const int32 OutA[FSailingWaveFFTInputs::Count] = { GpuMapA, GpuMapD, -1, -1 };
+	const int32 OutB[FSailingWaveFFTInputs::Count] = { GpuMapB, GpuMapE, GpuMapRipple, GpuMapCapillary };
+	for (int32 S = 0; S < FSailingWaveFFTInputs::Count; ++S)
+	{
+		FSailingWaveFFTCascade& C = In.Cascades[S];
+		// A cascade whose maps are another size (a tier change under way) waits a frame.
+		const UTextureRenderTarget2D* B = GpuDetailMaps[OutB[S]];
+		C.N = B && M.N[S] == int32(B->SizeX) ? M.N[S] : 0;
+		C.Modes = M.Modes[S];
+		C.ModesId = M.Id;
+		C.LocalTime = float(T - M.TBase);
+		C.Scale = float(Scale);
+		C.Tile = float(M.Tile[S]);
+	}
+	In.Choppiness = Choppiness;
+	if (M.Keep && M.N[FSailingWaveFFTInputs::Chop] > 0)
+	{
+		FGpuWaveReference::BlurRadius(FWaveDetail::CapBlurMeters(M.Keep->GetParams().WindMs), M.Tile[FSailingWaveFFTInputs::Chop],
+			M.N[FSailingWaveFFTInputs::Chop], In.BlurWhole, In.BlurEdge);
+	}
+	In.CapFirst = GpuCapFirst;
+	In.CapStep = GpuCapStep;
+	In.CapRamp = CapRamp;
+	const FWaveDetail::FCascadeSpec LongSpec = DrawnLongChop();
+	In.LongCos = float(FMath::Cos(LongSpec.Rotation));
+	In.LongSin = float(FMath::Sin(LongSpec.Rotation));
+
+	struct FMaps { FTextureRenderTargetResource* R[GpuMapCount]; } Maps;
+	for (int32 I = 0; I < GpuMapCount; ++I) Maps.R[I] = GpuDetailMaps[I] ? GpuDetailMaps[I]->GameThread_GetRenderTargetResource() : nullptr;
+	ENQUEUE_RENDER_COMMAND(SailingWaveFFT)([State = GpuDetailState, In, Maps, OutA0 = OutA[0], OutA1 = OutA[1], OutB](FRHICommandListImmediate& RHICmdList) mutable
+	{
+		auto Tex = [&Maps](int32 I) -> FRHITexture* { return I >= 0 && Maps.R[I] ? Maps.R[I]->GetRenderTargetTexture() : nullptr; };
+		In.Cascades[FSailingWaveFFTInputs::Chop].OutA = Tex(OutA0);
+		In.Cascades[FSailingWaveFFTInputs::LongChop].OutA = Tex(OutA1);
+		for (int32 S = 0; S < FSailingWaveFFTInputs::Count; ++S) In.Cascades[S].OutB = Tex(OutB[S]);
+		In.OutC = Tex(GpuMapC);
+		SailingWaveFFTRender(RHICmdList, *State, In);
+	});
+	UpdateGpuDetailCheck(T, Scale);
+}
+
+void AWaterSurface::UpdateGpuDetailCheck(double T, double Scale)
+{
+	static SailingArgs::FCachedFlag CheckArg(TEXT("SailingGpuWaterCheck"));
+	if (!CheckArg.Get() || !GpuModes || !GpuModes->Keep || GpuDetailMaps.Num() != GpuMapCount) return;
+	if (!GpuCheck) GpuCheck = MakeShared<FGpuDetailCheck, ESPMode::ThreadSafe>();
+	FGpuDetailCheck& C = *GpuCheck;
+	if (!C.bInFlight)
+	{
+		if (T < GpuCheckNext) return;
+		GpuCheckNext = T + 2.0;
+		C.bInFlight = true;
+		C.Detail = GpuModes->Keep;
+		C.T = T;
+		C.Scale = Scale;
+		C.N = GpuModes->N[FSailingWaveFFTInputs::Chop];
+		FTextureRenderTargetResource* Res = GpuDetailMaps[GpuMapA]->GameThread_GetRenderTargetResource();
+		const int32 Count = C.N;
+		ENQUEUE_RENDER_COMMAND(SailingGpuWaterCheckCopy)([Check = GpuCheck, Res, Count](FRHICommandListImmediate& RHICmdList)
+		{
+			if (Res && Res->GetRenderTargetTexture()) SailingCopyTexelsToReadback(RHICmdList, Res->GetRenderTargetTexture(), Count, *Check->Readback);
+		});
+		return;
+	}
+	bool bHas = false;
+	TArray<FVector4f> Row;
+	{
+		FScopeLock Lock(&C.Guard);
+		bHas = C.bHasValue;
+		if (bHas) { Row = MoveTemp(C.Row); C.bHasValue = false; }
+	}
+	if (!bHas)
+	{
+		ENQUEUE_RENDER_COMMAND(SailingGpuWaterCheckPoll)([Check = GpuCheck, Count = C.N](FRHICommandListImmediate&)
+		{
+			if (!Check->Readback->IsReady()) return;
+			{
+				FScopeLock Lock(&Check->Guard);
+				if (Check->bHasValue) return;
+				if (const FVector4f* Px = static_cast<const FVector4f*>(Check->Readback->Lock(Count * sizeof(FVector4f))))
+				{
+					Check->Row.SetNumUninitialized(Count);
+					FMemory::Memcpy(Check->Row.GetData(), Px, Count * sizeof(FVector4f));
+					Check->bHasValue = true;
+				}
+			}
+			Check->Readback->Unlock();
+		});
+		return;
+	}
+	C.bInFlight = false;
+	// The CPU water's chop at the same instant (FWaveDetail::Evaluate), row 0 (texel (c, 0) is grid point (0, c)).
+	FWaveDetail::FGrid G;
+	C.Detail->Evaluate(0, C.T, G, C.Scale);
+	double MaxH = 0.0, MaxD = 0.0, MaxJ = 0.0, RefH = 0.0;
+	for (int32 Col = 0; Col < FMath::Min(C.N, Row.Num()); ++Col)
+	{
+		const FVector4f& P = Row[Col];
+		MaxH = FMath::Max(MaxH, double(FMath::Abs(P.X - G.H[Col])));
+		MaxD = FMath::Max(MaxD, double(FMath::Max(FMath::Abs(P.Y - G.Dx[Col]), FMath::Abs(P.Z - G.Dy[Col]))));
+		MaxJ = FMath::Max(MaxJ, double(FMath::Abs(P.W - G.JCap[Col])));
+		RefH = FMath::Max(RefH, double(FMath::Abs(G.H[Col])));
+	}
+	SAIL_LOG(Display, TEXT("GPU water check at %.2f s: chop row 0, max |dH| %.2f mm (largest |H| %.1f mm), |dDisp| %.2f mm, |dJcap| %.4f (half floats: under 1%% of |H| is a match)"),
+		C.T, 1000.0 * MaxH, 1000.0 * RefH, 1000.0 * MaxD, MaxJ);
 }
 
 void AWaterSurface::UpdateHullClip()
@@ -1741,33 +2063,401 @@ float AWaterSurface::DrawnWakeHeightAt(double MapX, double MapY) const
 	return FMath::Lerp(HeightIn(WakeSlotFrames[WakeDrawn.Older]), New, WakeDrawn.Blend);
 }
 
-void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
-{
-	if (!Wake.IsValid() || WakeGridMaps.Num() != FWakeBlendClock::kSlots || !WaterMaterial) return;
-	WakeDtPending += DeltaSeconds;
-	// The grid steps on a worker (two FFTs of up to 256^2 a step); the game thread only gathers the hulls and uploads
-	// the last finished step, a frame behind. docs/wake-blend/: into the ring's slot for its step (a new step into the
-	// oldest; a frame with no new step over the newest again), then the water blends two steps on the render clock.
-	if (bWakePending && PendingWake.IsReady())
-	{
-		FWakeFrame Done = PendingWake.Consume();
-		bWakePending = false;
-		const int32 Slot = WakeClock.Arrive(double(Done.Steps) * double(FWakeGrid::kStepSeconds));
-		UploadHalfs(WakeGridMaps[Slot], Done.Pixels, Done.N, Done.N, 4);
-		WakeSlotRect[Slot] = FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), Done.N * Done.Cell, float(Done.N));
-		// W4: keep its foam channel for the foam grid (the newest step: unchanged).
-		WakeFoamN = Done.N;
-		WakeFoamOrigin = Done.Origin;
-		WakeFoamCell = Done.Cell;
-		WakeFoamPixels = MakeShared<const TArray<float>, ESPMode::ThreadSafe>(MoveTemp(Done.Pixels));
-		WakeSlotFrames[Slot].Pixels = WakeFoamPixels;
-		WakeSlotFrames[Slot].Origin = Done.Origin;
-		WakeSlotFrames[Slot].Cell = Done.Cell;
-		WakeSlotFrames[Slot].N = Done.N;
-	}
-	ApplyWakeBlend(DeltaSeconds);
-	if (bWakePending) return;
+// ---- docs/gpu-water/ part 2: the wake grid on the GPU -------------------------------------------------------------------
 
+struct FGpuWakeReadback
+{
+	TUniquePtr<FRHIGPUBufferReadback> Readback = MakeUnique<FRHIGPUBufferReadback>(TEXT("SailingGpuWake"));
+	FCriticalSection Guard;
+	bool bInFlight = false;      // game thread
+	// What the copy in flight shows (game thread).
+	FVector2D Origin = FVector2D::ZeroVector;
+	float Cell = 0.f;
+	int32 N = 0;
+	// The arrived frame, as the CPU grid's upload: height, foam, slick, fold (under Guard).
+	bool bHasValue = false;
+	TArray<float> Pixels;
+};
+
+bool AWaterSurface::GpuWakeWanted() const
+{
+	static SailingArgs::FCachedFlag CpuWakeArg(TEXT("SailingCpuWake"));
+	return bV4 && WaterMaterial && Wake.IsValid() && FApp::CanEverRender() && GpuDetailWanted() && !CpuWakeArg.Get();
+}
+
+void AWaterSurface::SwitchGpuWake()
+{
+	const bool bWant = GpuWakeWanted();
+	if (bWant == bGpuWake) return;
+	// The CPU's step in flight finishes first (it owns Wake until then).
+	if (bWakePending)
+	{
+		PendingWake.Wait();
+		bWakePending = false;
+	}
+	if (bWant)
+	{
+		if (!GpuWakeState) GpuWakeState = MakeShared<FSailingWakeState, ESPMode::ThreadSafe>();
+		if (!GpuWakeRead) GpuWakeRead = MakeShared<FGpuWakeReadback, ESPMode::ThreadSafe>();
+		bGpuWakeReset = true;
+		bGpuWake = true;
+		return;
+	}
+	// Back to the CPU: its grid starts flat and the ring is bound again on the next step.
+	StopFineWake();
+	bGpuWake = false;
+	Wake.Init(Wake.Size(), Wake.CellSize());
+	WakeClock.Reset();
+	for (FWakeSlotFrame& F : WakeSlotFrames) F = FWakeSlotFrame();
+	WakeDrawn = FWakeBlendClock::FPick();
+	WakeDrawn.Older = WakeDrawn.Newer = -1;
+	WakeBoundOlder = WakeBoundNewer = -1;
+	if (WaterMaterial && WakeGridMaps.Num() > 0)
+	{
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGrid"), WakeGridMaps[0]);
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), WakeGridMaps[0]);
+	}
+	GpuWakeMap = nullptr;
+}
+
+void AWaterSurface::UpdateGpuWake(float DeltaSeconds)
+{
+	PollGpuWakeReadback();
+	if (!GpuWakeState || !WaterMaterial) return;
+	TSharedPtr<TArray<FHullShape>, ESPMode::ThreadSafe> Shapes;
+	TArray<FWakeGrid::FHull> Hulls;
+	GatherWakeHulls(Shapes, Hulls);   // may start the CPU grid afresh at a new cell (a boat change)
+
+	const int32 N = Wake.Size();
+	const bool bReset = bGpuWakeReset || N != GpuWakeN || !FMath::IsNearlyEqual(Wake.CellSize(), GpuWakeCell, 1e-5f) || !GpuWakeMap;
+	if (bReset)
+	{
+		if (!GpuWakeMap || int32(GpuWakeMap->SizeX) != N)
+		{
+			// As the CPU's ring: half floats, clamped, bilinear, no mips; written by SlickCS.
+			UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient);
+			RT->RenderTargetFormat = RTF_RGBA16f;
+			RT->bCanCreateUAV = true;
+			RT->bAutoGenerateMips = false;
+			RT->Filter = TF_Bilinear;
+			RT->AddressX = TA_Clamp;
+			RT->AddressY = TA_Clamp;
+			RT->SRGB = false;
+			RT->ClearColor = FLinearColor(0.f, 0.f, 0.f, 1.f);   // flat: the fold (alpha) is 1
+			RT->InitAutoFormat(N, N);
+			RT->UpdateResourceImmediate(true);
+			GpuWakeMap = RT;
+		}
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGrid"), GpuWakeMap);
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), GpuWakeMap);
+		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), 1.f);
+		GpuWakeN = N;
+		GpuWakeCell = Wake.CellSize();
+		bGpuWakeReset = false;
+	}
+
+	// docs/gpu-water/ part 3: the nearest other boats' waterline foam (0 for the player's and without hull flow).
+	bHullFlow = HullFlowOn();
+	TArray<float> Laps;
+	if (bHullFlow) WakeLaps(Hulls, Laps);
+
+	FSailingWakeInputs In;
+	In.N = N;
+	In.Cell = Wake.CellSize();
+	In.bReset = bReset;
+	In.bBowFoam = BowWave2On();
+	In.bFold = BowWave3On();
+	// The frame's own time (none while the world is held), at most four of the CPU's steps, cut into steps of at most one.
+	const float Dt = FMath::Min(FMath::Max(DeltaSeconds, 0.f), 4.f * FWakeGrid::kStepSeconds);
+	if (Dt > 0.f || bReset)
+	{
+		const FIntPoint Move = Wake.FollowCorner(BoatPos);
+		In.Move = bReset ? FIntPoint(0, 0) : Move;
+	}
+	if (Dt > 0.f)
+	{
+		const int32 Count = FMath::Max(1, FMath::CeilToInt(Dt / FWakeGrid::kStepSeconds - 1e-3f));
+		for (int32 I = 0; I < Count; ++I) In.Steps.Add(Dt / float(Count));
+		FillGpuWakeStamp(Wake, Hulls, Laps, In);
+	}
+	// docs/capsize-water/: the blows and marks since the last frame, after the grid has moved (as FWakeGrid::Step).
+	const TArray<FWakeGrid::FKick> Kicks = MoveTemp(PendingKicks);
+	PendingKicks.Reset();
+	for (const FWakeGrid::FKick& K : Kicks)
+	{
+		const FVector2D At = K.At - Wake.Origin();
+		In.KickA.Add(FVector4f(float(At.X), float(At.Y), K.Radius, K.Down));
+		In.KickB.Add(FVector4f(K.Foam, K.Calm, 0.f, 0.f));
+	}
+
+	// The surface back to the CPU (the bow curl, the foam grid): one copy in flight at a time.
+	FRHIGPUBufferReadback* Readback = nullptr;
+	if (GpuWakeRead && !GpuWakeRead->bInFlight)
+	{
+		GpuWakeRead->bInFlight = true;
+		GpuWakeRead->Origin = Wake.Origin();
+		GpuWakeRead->Cell = Wake.CellSize();
+		GpuWakeRead->N = N;
+		Readback = GpuWakeRead->Readback.Get();
+	}
+	In.Readback = Readback;
+
+	const FVector2D O = Wake.Origin();
+	const FLinearColor Rect(float(O.X), float(O.Y), N * Wake.CellSize(), float(N));
+	WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRect"), Rect);
+	WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRectPrev"), Rect);
+
+	FTextureRenderTargetResource* Res = GpuWakeMap->GameThread_GetRenderTargetResource();
+	ENQUEUE_RENDER_COMMAND(SailingWake)([State = GpuWakeState, In = MoveTemp(In), Res](FRHICommandListImmediate& RHICmdList) mutable
+	{
+		In.Out = Res ? Res->GetRenderTargetTexture() : nullptr;
+		SailingWakeRender(RHICmdList, *State, In);
+	});
+
+	// docs/gpu-water/ part 3: the fine hull grid and its patch (High and Ultra), after the main grid has rebound its maps.
+	if (bHullFlow) UpdateFineWake(Dt, bReset, Hulls, Laps, Kicks);
+	else StopFineWake();
+}
+
+void AWaterSurface::WakeLaps(const TArray<FWakeGrid::FHull>& Hulls, TArray<float>& OutLaps) const
+{
+	// A boat is the hulls at one position (a catamaran's two share her origin); the player's is at BoatPos.
+	OutLaps.Init(0.f, Hulls.Num());
+	TArray<TPair<double, FVector2D>> Boats;
+	for (const FWakeGrid::FHull& H : Hulls)
+	{
+		const double D = FVector2D::Distance(H.Position, BoatPos);
+		if (D < 0.5) continue;
+		if (!Boats.ContainsByPredicate([&H](const TPair<double, FVector2D>& B) { return B.Value.Equals(H.Position, 0.01); })) Boats.Add({ D, H.Position });
+	}
+	Boats.Sort([](const TPair<double, FVector2D>& A, const TPair<double, FVector2D>& B) { return A.Key < B.Key; });
+	const int32 Count = FMath::Min(Boats.Num(), Sailing::HullFlow::kLapBoats);
+	for (int32 I = 0; I < Hulls.Num(); ++I)
+	{
+		for (int32 B = 0; B < Count; ++B)
+		{
+			if (Hulls[I].Position.Equals(Boats[B].Value, 0.01)) { OutLaps[I] = Sailing::HullFlow::LapFor(Hulls[I].Speed); break; }
+		}
+	}
+}
+
+void AWaterSurface::StopFineWake()
+{
+	if (bFineWakeOn && WaterMaterial)
+	{
+		// The main grid alone again (WakeBlend 1: WakeGridPrev unread).
+		if (GpuWakeMap) WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), GpuWakeMap);
+		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), 1.f);
+		WaterMaterial->SetVectorParameterValue(TEXT("HullPatch"), FLinearColor(0.f, 0.f, 0.f, 0.f));
+	}
+	if (HullPatch) HullPatch->SetVisibility(false);
+	bFineWakeOn = false;
+	bFineWakeReset = true;
+}
+
+void AWaterSurface::UpdateFineWake(float Dt, bool bMainReset, const TArray<FWakeGrid::FHull>& Hulls, const TArray<float>& Laps,
+	const TArray<FWakeGrid::FKick>& Kicks)
+{
+	using namespace Sailing::HullFlow;
+	// High and Ultra only (Bean, Nov 25: the finest bow detail there); never past half the main grid's cell (the frigate).
+	const int32 N = bUltraDetail ? kFineCellsUltra : kFineCellsHigh;
+	const float Cell = FineCellFor(N, bUltraDetail ? kFineBaseUltra : kFineBaseHigh, WakePlayerLength);
+	if (Tier < 2 || WakePlayerLength <= 0.f || !FineWorthIt(Cell, Wake.CellSize()) || !WaterMaterial)
+	{
+		StopFineWake();
+		return;
+	}
+	if (FineWake.Size() != N || !FMath::IsNearlyEqual(FineWake.CellSize(), Cell, 1e-5f))
+	{
+		FineWake.Init(N, Cell);
+		FineWake.FollowShare = kFineFollowShare;
+		bFineWakeReset = true;
+	}
+	const bool bReset = bFineWakeReset || !FineWakeMap || FineWakeN != N || !FMath::IsNearlyEqual(FineWakeCell, Cell, 1e-5f);
+	if (bReset)
+	{
+		if (!FineWakeMap || int32(FineWakeMap->SizeX) != N)
+		{
+			UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient);
+			RT->RenderTargetFormat = RTF_RGBA16f;
+			RT->bCanCreateUAV = true;
+			RT->bAutoGenerateMips = false;
+			RT->Filter = TF_Bilinear;
+			RT->AddressX = TA_Clamp;
+			RT->AddressY = TA_Clamp;
+			RT->SRGB = false;
+			RT->ClearColor = FLinearColor(0.f, 0.f, 0.f, 1.f);
+			RT->InitAutoFormat(N, N);
+			RT->UpdateResourceImmediate(true);
+			FineWakeMap = RT;
+		}
+		if (!FineWakeState) FineWakeState = MakeShared<FSailingWakeState, ESPMode::ThreadSafe>();
+	}
+	// M_WaterV4's fine mode: WakeGridPrev is the fine grid (the GPU wake never blends two steps, so the slot is free).
+	if (bReset || bMainReset || !bFineWakeOn)
+	{
+		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), FineWakeMap);
+		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), 2.f);
+	}
+
+	FSailingWakeInputs In;
+	In.N = N;
+	In.Cell = Cell;
+	In.bReset = bReset;
+	In.bBowFoam = BowWave2On();
+	In.bFold = BowWave3On();
+	In.bBubbles = true;
+	if (Dt > 0.f || bReset)
+	{
+		const FIntPoint Move = FineWake.FollowCorner(BoatPos);
+		In.Move = bReset ? FIntPoint(0, 0) : Move;
+	}
+	if (Dt > 0.f)
+	{
+		const int32 Count = FMath::Max(1, FMath::CeilToInt(Dt / FWakeGrid::kStepSeconds - 1e-3f));
+		for (int32 I = 0; I < Count; ++I) In.Steps.Add(Dt / float(Count));
+		FillGpuWakeStamp(FineWake, Hulls, Laps, In);
+	}
+	// The same blows and marks, white water only: the slick's channel holds bubbles here.
+	for (const FWakeGrid::FKick& K : Kicks)
+	{
+		const FVector2D At = K.At - FineWake.Origin();
+		In.KickA.Add(FVector4f(float(At.X), float(At.Y), K.Radius, K.Down));
+		In.KickB.Add(FVector4f(K.Foam, 0.f, 0.f, 0.f));
+	}
+
+	const FVector2D O = FineWake.Origin();
+	WaterMaterial->SetVectorParameterValue(TEXT("WakeGridRectPrev"), FLinearColor(float(O.X), float(O.Y), N * Cell, float(N)));
+	FTextureRenderTargetResource* Res = FineWakeMap->GameThread_GetRenderTargetResource();
+	ENQUEUE_RENDER_COMMAND(SailingFineWake)([State = FineWakeState, In = MoveTemp(In), Res](FRHICommandListImmediate& RHICmdList) mutable
+	{
+		In.Out = Res ? Res->GetRenderTargetTexture() : nullptr;
+		SailingWakeRender(RHICmdList, *State, In);
+	});
+	FineWakeN = N;
+	FineWakeCell = Cell;
+	bFineWakeReset = false;
+	bFineWakeOn = true;
+	UpdateHullPatch();
+}
+
+void AWaterSurface::UpdateHullPatch()
+{
+	using namespace Sailing::HullFlow;
+	const int32 MaxQuads = bUltraDetail ? kPatchQuadsUltra : kPatchQuadsHigh;
+	const float BaseSpacing = bUltraDetail ? kPatchSpacingUltra : kPatchSpacingHigh;
+	const float Spacing = PatchSpacingFor(FineWakeN, FineWakeCell, MaxQuads, BaseSpacing);
+	const int32 Quads = PatchQuadsFor(FineWakeN, FineWakeCell, MaxQuads, BaseSpacing);
+	if (!HullPatch || Quads != HullPatchQuads || !FMath::IsNearlyEqual(Spacing, HullPatchSpacing, 1e-4f))
+	{
+		if (HullPatch) HullPatch->DestroyComponent();
+		// As a ring without a hole (BuildRings), centred on its pivot.
+		TArray<FVector> Verts;
+		TArray<int32> Tris;
+		TArray<FVector> Normals;
+		Verts.Reserve((Quads + 1) * (Quads + 1));
+		for (int32 Y = 0; Y <= Quads; ++Y)
+		{
+			for (int32 X = 0; X <= Quads; ++X)
+			{
+				Verts.Add(FVector((X - Quads / 2) * Spacing, (Y - Quads / 2) * Spacing, 0.f) * CmPerMeter);
+				Normals.Add(FVector::UpVector);
+			}
+		}
+		Tris.Reserve(6 * Quads * Quads);
+		for (int32 Y = 0; Y < Quads; ++Y)
+		{
+			for (int32 X = 0; X < Quads; ++X)
+			{
+				const int32 V0 = Y * (Quads + 1) + X, V1 = V0 + 1, V2 = V0 + Quads + 1, V3 = V2 + 1;
+				Tris.Append({ V0, V2, V1, V1, V2, V3 });
+			}
+		}
+		TArray<FProcMeshTangent> Tangents;
+		Tangents.Init(FProcMeshTangent(FVector(1.0, 0.0, 0.0), false), Verts.Num());
+		UProceduralMeshComponent* Patch = NewObject<UProceduralMeshComponent>(this, TEXT("WaterHullPatch"));
+		Patch->SetupAttachment(RootComponent);
+		Patch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Patch->SetCastShadow(false);
+		Patch->bUseAsyncCooking = true;
+		Patch->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, {}, {}, Tangents, false);
+		Patch->SetBoundsScale(1.5f);
+		// M_WaterV4's HullPatch: -1 is the patch itself (never dropped); the rings carry their spacing.
+		Patch->SetCustomPrimitiveDataFloat(0, -1.f);
+		Patch->RegisterComponent();
+		Patch->SetMaterial(0, WaterMaterial);
+		HullPatch = Patch;
+		HullPatchQuads = Quads;
+		HullPatchSpacing = Spacing;
+	}
+	// On the fine grid's centre (it follows her within a few cells), snapped to two spacings so the vertices don't swim.
+	const double Side = double(Quads) * Spacing;
+	const FVector2D Centre = FineWake.Origin() + FVector2D(0.5 * FineWakeN * FineWakeCell, 0.5 * FineWakeN * FineWakeCell);
+	const double Snap = 2.0 * Spacing;
+	const double CX = FMath::GridSnap(Centre.X, Snap), CY = FMath::GridSnap(Centre.Y, Snap);
+	const FVector W = SailingFrame::ToWorld(GetWorld(), CX, CY, 0.0);
+	HullPatch->SetWorldLocation(FVector(W.X, W.Y, GetActorLocation().Z));
+	if (HullPatch->GetMaterial(0) != WaterMaterial) HullPatch->SetMaterial(0, WaterMaterial);
+	HullPatch->SetVisibility(true);
+	if (WaterMaterial) WaterMaterial->SetVectorParameterValue(TEXT("HullPatch"), FLinearColor(float(CX - 0.5 * Side), float(CY - 0.5 * Side), float(Side), 1.f));
+}
+
+void AWaterSurface::PollGpuWakeReadback()
+{
+	if (!GpuWakeRead || !GpuWakeRead->bInFlight) return;
+	FGpuWakeReadback& R = *GpuWakeRead;
+	TArray<float> Pixels;
+	bool bHas = false;
+	{
+		FScopeLock Lock(&R.Guard);
+		bHas = R.bHasValue;
+		if (bHas)
+		{
+			Pixels = MoveTemp(R.Pixels);
+			R.bHasValue = false;
+		}
+	}
+	if (!bHas)
+	{
+		ENQUEUE_RENDER_COMMAND(SailingGpuWakePoll)([Read = GpuWakeRead, Count = R.N * R.N](FRHICommandListImmediate&)
+		{
+			if (Count <= 0 || !Read->Readback->IsReady()) return;
+			FScopeLock Lock(&Read->Guard);
+			if (Read->bHasValue) return;
+			if (const FVector4f* Px = static_cast<const FVector4f*>(Read->Readback->Lock(Count * sizeof(FVector4f))))
+			{
+				// State (height, velocity, foam, slick) to the upload's layout (height, foam, slick, fold).
+				Read->Pixels.SetNumUninitialized(4 * Count);
+				for (int32 I = 0; I < Count; ++I)
+				{
+					Read->Pixels[4 * I] = Px[I].X;
+					Read->Pixels[4 * I + 1] = Px[I].Z;
+					Read->Pixels[4 * I + 2] = Px[I].W;
+					Read->Pixels[4 * I + 3] = 1.f;
+				}
+				Read->bHasValue = true;
+			}
+			Read->Readback->Unlock();
+		});
+		return;
+	}
+	R.bInFlight = false;
+	if (Pixels.Num() != 4 * R.N * R.N) return;
+	// As a CPU step that arrived: the foam grid's wake channel and the drawn wake for the bow curl.
+	WakeFoamN = R.N;
+	WakeFoamOrigin = R.Origin;
+	WakeFoamCell = R.Cell;
+	WakeFoamPixels = MakeShared<const TArray<float>, ESPMode::ThreadSafe>(MoveTemp(Pixels));
+	WakeSlotFrames[0].Pixels = WakeFoamPixels;
+	WakeSlotFrames[0].Origin = R.Origin;
+	WakeSlotFrames[0].Cell = R.Cell;
+	WakeSlotFrames[0].N = R.N;
+	WakeDrawn.Older = WakeDrawn.Newer = 0;
+	WakeDrawn.Blend = 1.f;
+}
+
+void AWaterSurface::GatherWakeHulls(TSharedPtr<TArray<FHullShape>, ESPMode::ThreadSafe>& Shapes, TArray<FWakeGrid::FHull>& Hulls)
+{
 	const FWaveField* Waves = GetWaves();
 	const double T = GetSimTime();
 
@@ -1777,7 +2467,6 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 	// pending here, so the grid is the game thread's.
 	// -SailingClassicWakeGrid: the tier's grid whatever the boat, as before (compares).
 	static SailingArgs::FCachedFlag ClassicWakeGridArg(TEXT("SailingClassicWakeGrid"));
-	if (!ClassicWakeGridArg.Get())
 	{
 		float PlayerLength = 0.f, Nearest = 5.f;
 		for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It)
@@ -1790,15 +2479,17 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 			PlayerLength = 0.f;
 			for (const FHullShape& S : It->GetBoatModel().GetConfig().Hulls) PlayerLength = FMath::Max(PlayerLength, float(S.BowX - S.SternX));
 		}
+		// docs/gpu-water/ part 3: her length sizes the fine hull grid too.
+		WakePlayerLength = PlayerLength;
 		const float Cell = FWakeGrid::CellFor(Wake.Size(), WakeBaseCell, PlayerLength);
-		if (!FMath::IsNearlyEqual(Cell, Wake.CellSize(), 1e-4f)) Wake.Init(Wake.Size(), Cell);
+		if (!ClassicWakeGridArg.Get() && !FMath::IsNearlyEqual(Cell, Wake.CellSize(), 1e-4f)) Wake.Init(Wake.Size(), Cell);
 	}
 	const float Reach = 0.75f * Wake.Size() * Wake.CellSize();
 
 	// Every hull in range: the player's and the AI sailboats (their physics hulls, heeled and heaved on the waves) and
 	// the power vessels (a hull of their length and beam). Shapes are copied: the step runs on another thread.
-	TSharedPtr<TArray<FHullShape>, ESPMode::ThreadSafe> Shapes = MakeShared<TArray<FHullShape>, ESPMode::ThreadSafe>();
-	TArray<FWakeGrid::FHull> Hulls;
+	Shapes = MakeShared<TArray<FHullShape>, ESPMode::ThreadSafe>();
+	Hulls.Reset();
 	for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It)
 	{
 		if (It->bGhost) continue;
@@ -1870,16 +2561,18 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		}
 	}
 	for (int32 I = 0; I < Hulls.Num(); ++I) Hulls[I].Shape = &(*Shapes)[I];
+}
 
-	FWakeGrid* Grid = &Wake;
-	Grid->bBowFoam = BowWave2On();
-	Grid->bFold = BowWave3On();
-	Grid->bTunnelFoam = BowWave4On();
+void AWaterSurface::ApplyWakeSwitches(FWakeGrid& Grid)
+{
+	Grid.bBowFoam = BowWave2On();
+	Grid.bFold = BowWave3On();
+	Grid.bTunnelFoam = BowWave4On();
 	// docs/frigate-teeth/: -SailingClassicWakePush is the wake as before; -SailingNoWakeFill keeps the fitted push and
 	// draws her depression under her as before (which of the two changed a still).
 	static SailingArgs::FCachedFlag NoWakeFillArg(TEXT("SailingNoWakeFill"));
-	Grid->bFitPush = WakeFitOn();
-	Grid->bFillFitted = Grid->bFitPush && !NoWakeFillArg.Get();
+	Grid.bFitPush = WakeFitOn();
+	Grid.bFillFitted = Grid.bFitPush && !NoWakeFillArg.Get();
 	// -SailingWakeFitHead=<0.3..1.2 m>: the head a deep hull's push is scaled to (FWakeGrid::kFitHead, 0.45), for stills
 	// that compare how tall a ship's own waves should stand.
 	static SailingArgs::FOnce FitHeadParsed;
@@ -1890,7 +2583,72 @@ void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingWakeFitHead="), FitHeadArg);
 		FitHeadArg = FMath::Clamp(FitHeadArg, 0.3f, 1.2f);
 	}
-	Grid->FitHead = FitHeadArg;
+	Grid.FitHead = FitHeadArg;
+}
+
+void AWaterSurface::FillGpuWakeStamp(FWakeGrid& Grid, const TArray<FWakeGrid::FHull>& Hulls, const TArray<float>& Laps, FSailingWakeInputs& In)
+{
+	// docs/gpu-water/: the same switches as the CPU step (frigate teeth's fitted push, fill and lane; bow waves 2-4).
+	ApplyWakeSwitches(Grid);
+	In.bBowFoam = Grid.bBowFoam;
+	In.bFold = Grid.bFold;
+	In.bFillFitted = Grid.bFillFitted;
+	In.StateLimit = Grid.StateLimit();
+	In.LaneLife = Grid.LaneLifeFor(Hulls);
+	FWakeGrid::FGpuStamp Stamp;
+	Grid.GpuStamp(Hulls, Stamp);
+	In.StampCells.Reserve(Stamp.Cells.Num());
+	for (int32 I = 0; I < Stamp.Cells.Num(); ++I) In.StampCells.Add(uint32(Stamp.Cells[I]));
+	In.StampValues = MoveTemp(Stamp.Values);
+	for (int32 I = 0; I < Hulls.Num(); ++I)
+	{
+		FVector4f Place, Terms;
+		if (!Grid.GpuHullTerms(Hulls[I], Place, Terms)) continue;
+		Terms.Z = Laps.IsValidIndex(I) ? Laps[I] : 0.f;
+		In.HullPlace.Add(Place);
+		In.HullTerms.Add(Terms);
+	}
+}
+
+void AWaterSurface::UpdateWakeGrid(float DeltaSeconds)
+{
+	if (!Wake.IsValid() || WakeGridMaps.Num() != FWakeBlendClock::kSlots || !WaterMaterial) return;
+	// docs/gpu-water/ part 2: the GPU steps the wake at the frame's own time.
+	if (bGpuWake)
+	{
+		UpdateGpuWake(DeltaSeconds);
+		return;
+	}
+	WakeDtPending += DeltaSeconds;
+	// The grid steps on a worker (two FFTs of up to 256^2 a step); the game thread only gathers the hulls and uploads
+	// the last finished step, a frame behind. docs/wake-blend/: into the ring's slot for its step (a new step into the
+	// oldest; a frame with no new step over the newest again), then the water blends two steps on the render clock.
+	if (bWakePending && PendingWake.IsReady())
+	{
+		FWakeFrame Done = PendingWake.Consume();
+		bWakePending = false;
+		const int32 Slot = WakeClock.Arrive(double(Done.Steps) * double(FWakeGrid::kStepSeconds));
+		UploadHalfs(WakeGridMaps[Slot], Done.Pixels, Done.N, Done.N, 4);
+		WakeSlotRect[Slot] = FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), Done.N * Done.Cell, float(Done.N));
+		// W4: keep its foam channel for the foam grid (the newest step: unchanged).
+		WakeFoamN = Done.N;
+		WakeFoamOrigin = Done.Origin;
+		WakeFoamCell = Done.Cell;
+		WakeFoamPixels = MakeShared<const TArray<float>, ESPMode::ThreadSafe>(MoveTemp(Done.Pixels));
+		WakeSlotFrames[Slot].Pixels = WakeFoamPixels;
+		WakeSlotFrames[Slot].Origin = Done.Origin;
+		WakeSlotFrames[Slot].Cell = Done.Cell;
+		WakeSlotFrames[Slot].N = Done.N;
+	}
+	ApplyWakeBlend(DeltaSeconds);
+	if (bWakePending) return;
+
+	TSharedPtr<TArray<FHullShape>, ESPMode::ThreadSafe> Shapes;
+	TArray<FWakeGrid::FHull> Hulls;
+	GatherWakeHulls(Shapes, Hulls);
+
+	FWakeGrid* Grid = &Wake;
+	ApplyWakeSwitches(*Grid);
 	const FVector2D Centre = BoatPos;
 	const float Dt = WakeDtPending;
 	WakeDtPending = 0.f;
@@ -3178,14 +3936,13 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const FVector Along = Span.GetSafeNormal(UE_SMALL_NUMBER, Level);
 				const float SpanM = float(Span.Size() / CmPerMeter);
 				const float NearestM = float(FMath::PointDistToSegment(Cam, W, W + Span) / CmPerMeter);
-				FVector Facing = ToCam - FVector::DotProduct(ToCam, Along) * Along;
-				if (Facing.SizeSquared() < 1.0) Facing = FVector::UpVector;   // (looking straight along it: lie flat)
-				const FVector SN = Facing.GetSafeNormal();
-				const FVector SY = FVector::CrossProduct(SN, Along);
+				// Faces the camera about its own line; looking straight along it, it lies as flat as its tilt lets it (straight up
+				// with the streak's own tilt taken out: Up as it was made a skewed basis, the ensure of Dec 11).
+				const FVector SN = SailingGaleSpray::SquareTo(Along, ToCam, FVector::UpVector, 1.0);
 				// Its root at the droplet (the crest it was torn from), the streak running downwind of it.
 				const FVector Centre = W + 0.5 * Span;
 				const float Alpha = SQ.Alpha * SmokeAlphaScale * SailingGaleSpray::SmokeNearFade(NearestM);
-				Xf[I] = FTransform(FMatrix(Along, SY, SN, FVector::ZeroVector).ToQuat(), Centre, FVector(SpanM, SQ.Width, 1.f));
+				Xf[I] = FTransform(SailingGaleSpray::BasisQuat(Along, SN), Centre, FVector(SpanM, SQ.Width, 1.f));
 				// -SailingDebugSprayLog: five live streamers a log, to tell off-screen, sub-pixel and under-water apart.
 				if (bLogSmoke && SmokeLogged < 5)
 				{
@@ -3216,12 +3973,12 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			const FVector N = ToCam.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 			// Its motion across the view (m/s); spume's level motion only, so its streak lies along the water.
 			const FVector Vel = D.Kind == uint8(ESprayKind::Spume) ? FVector(D.V.X, D.V.Y, 0.0) : D.V;
-			FVector Across = Vel - FVector::DotProduct(Vel, N) * N;
+			const FVector Across = Vel - FVector::DotProduct(Vel, N) * N;
 			const float Smear = float(Across.Size());
-			if (Smear < 1e-3f) Across = FVector::CrossProduct(N, FVector::UpVector);
-			const FVector X = Across.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
-			const FVector Y = FVector::CrossProduct(N, X);
-			const FQuat Q = FMatrix(X, Y, N, FVector::ZeroVector).ToQuat();
+			// Still drops lie level across the view (Cross(N, Up), square to N): SquareTo keeps X unit and square to N even
+			// when the camera looks straight down at them.
+			const FVector X = SailingGaleSpray::SquareTo(N, Smear < 1e-3f ? FVector::CrossProduct(N, FVector::UpVector) : Across, FVector::ForwardVector);
+			const FQuat Q = SailingGaleSpray::BasisQuat(X, N);
 			const FSprayQuad Quad = SprayQuadFor(ESprayKind(D.Kind), D.Size, D.Age / D.Life, Dist, Smear, float(D.V.Z));
 			Xf[I] = FTransform(Q, W, FVector(Quad.Length, Quad.Width, 1.f));
 			Data[0] = Quad.Alpha * (D.Kind == uint8(ESprayKind::Spume) ? SpumeAlphaScale : D.Kind == uint8(ESprayKind::Mist) ? MistAlphaScale : 1.f);
@@ -3245,6 +4002,7 @@ void AWaterSurface::WaitForWorkers()
 	if (bConfigPending) { PendingConfig.Wait(); bConfigPending = false; }
 	if (bUploadPending) { PendingUpload.Wait(); bUploadPending = false; }
 	if (bFoamPending) { PendingFoam.Wait(); bFoamPending = false; }
+	if (bGpuModesPending) { PendingGpuModes.Wait(); bGpuModesPending = false; }
 	if (bFoamMemoryPending) { PendingFoamMemory.Wait(); bFoamMemoryPending = false; }
 }
 
@@ -3252,6 +4010,19 @@ void AWaterSurface::EndPlay(const EEndPlayReason::Type Reason)
 {
 	HoldSnapSimulation(false);
 	WaitForWorkers();
+	// docs/gpu-water/: the GPU's buffers are let go on the render thread, after any pass still queued.
+	if (GpuDetailState || GpuCheck || GpuWakeState || GpuWakeRead || FineWakeState)
+	{
+		ENQUEUE_RENDER_COMMAND(SailingWaveFFTRelease)([State = MoveTemp(GpuDetailState), Check = MoveTemp(GpuCheck), Wake = MoveTemp(GpuWakeState), Read = MoveTemp(GpuWakeRead),
+			Fine = MoveTemp(FineWakeState)](FRHICommandListImmediate&) mutable
+		{
+			State.Reset();
+			Check.Reset();
+			Wake.Reset();
+			Read.Reset();
+			Fine.Reset();
+		});
+	}
 	Super::EndPlay(Reason);
 }
 
@@ -3445,6 +4216,8 @@ void AWaterSurface::UpdateWaterVariant(int32 SourceCount)
 	{
 		if (Ring) Ring->SetMaterial(0, WaterMaterial);
 	}
+	// docs/gpu-water/ part 3: the dense hull patch draws the same water.
+	if (HullPatch) HullPatch->SetMaterial(0, WaterMaterial);
 	UE_LOG(LogSailing, Log, TEXT("Water material %s (%d ship wake sources)"), *Parent->GetName(), SourceCount);
 }
 
@@ -3578,7 +4351,16 @@ void AWaterSurface::UpdateMaterial()
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingSunGlow="), SunGlowScale);
 		}
 		const float Hs = float(FMath::Max(Waves->SignificantHeightAt(GustCenter.X, GustCenter.Y), 0.1));
-		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, 0.f, 0.f));
+		// docs/gpu-water/ part 3: z, the bubbles' glow under the wake (with hull flow; -SailingWakeBubbles=<f> for stills).
+		static SailingArgs::FOnce BubblesParsed;
+		static float BubbleScale = 1.f;
+		if (BubblesParsed.Take())
+		{
+			BubbleScale = 1.f;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingWakeBubbles="), BubbleScale);
+		}
+		const float Bubbles = (bGpuWake && bHullFlow) ? FMath::Max(BubbleScale, 0.f) : 0.f;
+		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, Bubbles, 0.f));
 	}
 	{
 		// Waves at the shore (docs/shore-wash/): one wave clock for M_WaterV4's wave train and foam at the bank and for the
