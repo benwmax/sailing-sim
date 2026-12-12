@@ -8,6 +8,7 @@
 #include "WetWorld.h"
 #include "StormLumen.h"
 #include "StormSunShadows.h"
+#include "RainV2.h"
 #include "SailingEnvironment.generated.h"
 
 class ADirectionalLight;
@@ -96,6 +97,8 @@ private:
 	void UpdateRain(const FVector& CameraPos);
 	/** W5b: the storm's rain curtains and rain foot from afar, where the rain field (FStormRain or the radar) says it rains. */
 	void UpdateRainCurtains(const FVector& CameraPos, float DeltaSeconds);
+	/** docs/rain-sheets: the gust sheets' wind, travel (one clock for the near layers and the far curtains) and depth. */
+	void AdvanceRainSheets();
 	void UpdateRainWall(const FVector& CameraPos);
 	/** docs/waterspouts/: each spout's funnel and spray skirt (WaterspoutVisuals.cpp), rebuilt each frame from the game
 	 * mode's spouts (Waterspout.h's shape: FunnelRadiusAt, FunnelOpacityAt, SprayRingRadius). */
@@ -231,6 +234,19 @@ private:
 	bool bRainBlurSeeded = false;
 	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */
 	int64 RainDebugSecond = -1;
+	/** docs/rain-sheets (RainV2.h FSheetClock): the sheets' travel on the sim clock, the direction they go (map frame, unit,
+	 *  downwind), the wind the rain is in (m/s) and the curtains' band depth (CurtainSheetDepth, -1: the old veil). */
+	SailingRain::FSheetClock SheetClock;
+	double SheetDirX = 1.0;
+	double SheetDirY = 0.0;
+	double SheetFromRad = 0.0;
+	double SheetSpeedMs = 0.0;
+	float SheetGustMs = 0.f;
+	float CurtainDepth = -1.f;
+	float SheetCellA = SailingRain::CurtainCellAM;
+	float SheetCellB = SailingRain::CurtainCellBM;
+	float SheetBend = SailingRain::CurtainBendM;
+	int64 SheetDebugSecond = -1;
 	/** Rain v2's drop box (High and Ultra, RainV2.h DropCount): one quad per drop, placed by M_RainDrops. */
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainDrops;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainDropsMid;
@@ -240,7 +256,8 @@ private:
 	/** docs/storm-gloom/: the grey air under the storm's deck seen from ahead, one card on the front (UpdateRainWall). */
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> RainWall;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainCurtainMaterial;
-	struct FRainCurtain { double X = 0.0, Y = 0.0, Rate = 0.0, Seed = 0.0, Shade = 1.0; };
+	// Cell: its 2 km world cell (I, J packed); Show: 0..1, fading in after it is picked and out after it is dropped (docs/rain-sheets).
+	struct FRainCurtain { double X = 0.0, Y = 0.0, Rate = 0.0, Seed = 0.0, Shade = 1.0; uint64 Cell = 0; double Show = 1.0; bool bLeaving = false; };
 	/** docs/sky-churn/: the scud cards (M_Scud, loaded at BeginPlay; hidden until the Mac's material rebuild exists). */
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<class UInstancedStaticMeshComponent> ScudCards;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ScudMaterial;
@@ -251,6 +268,7 @@ private:
 	TMap<uint64, double> ScudShade;                                 // each card's sun through the deck, by its cell (every 0.5 s)
 	TArray<FRainCurtain> Curtains;
 	float CurtainClock = 0.f;
+	bool bCurtainsPicked = false;   // the first pick shows at once (no fade at the start)
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UProceduralMeshComponent> Bolt;
 	/** docs/waterspouts/: one procedural mesh per spout slot (section 0 the funnel, 1 the spray skirt), M_Waterspout. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> SpoutMeshes;
