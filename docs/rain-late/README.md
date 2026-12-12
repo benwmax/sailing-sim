@@ -56,8 +56,9 @@ normal pass's ink in the chase and at the helm, bars 0):
 | High | 1, 0.3, 0.3 | 0.15 |
 | Ultra | 1, 1, 1, 1 | 1 |
 
-The known leftover: in front of the sail at the helm only the near drops show, and they keep about 0.55 to 0.6 of the
-normal pass's streak strength there (the soft 75 cm fade against the normal pass's hard depth test, unchecked).
+Known differences on High as shipped (storm thread and PC, W942J, against the normal pass): up to about 1.2 of its rain
+in the chase view (over the boat about 1.4), and about 0.55 in front of the sail at the helm, where only the near drops
+show (the soft 75 cm fade against the normal pass's hard depth test, unchecked).
 `-SailingRainLateGain` and `-SailingRainLateDropGain` replace a tier's values.
 
 ## Step A (main 0b60239, no build, PC Ultra 1080p, storm thread's interim)
