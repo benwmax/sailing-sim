@@ -90,6 +90,8 @@ namespace Sailing
 		DecayLeanDeg = std::clamp(DecayLeanDeg, 0.0, 70.0);
 		StubDark = std::clamp(StubDark, 0.0, 0.9);
 		StubSpiral = std::clamp(StubSpiral, StubDark, 0.9);
+		SmokeFrom = std::clamp(SmokeFrom, 0.0, FWaterspout::kSpiralAt - 0.01);   // (its ramp ends at the spiral)
+		EndMode = std::clamp(EndMode, 0, 1);
 		Arms = std::clamp(Arms, 1, 8);
 		ArmTurnS = std::max(ArmTurnS, 5.0);
 		MarkRadiusM = std::max(MarkRadiusM, 10.0);
@@ -180,6 +182,8 @@ namespace Sailing
 				const double Half = 0.3 * E;
 				const double Open = Smooth(0.0, 0.15, E);
 				A *= 1.0 - Open * (1.0 - Smooth(Half, Half + 0.06, std::abs(Sh - 0.45)));
+				// (and what is left fades out over the last 3% rather than going at the end of the life)
+				A *= 1.0 - Smooth(0.97, 1.0, F);
 			}
 			return std::clamp(A, 0.0, 1.0);
 		}

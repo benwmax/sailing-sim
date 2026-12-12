@@ -189,6 +189,11 @@ bool FSailingWaterspoutLookArgsTest::RunTest(const FString&)
 	Rejected = 0;
 	Odd.Parse("DecayFrom=0.9,EndFrom=0.5,SprayEnd=0.2", Rejected);
 	TestTrue(TEXT("Shares kept in order"), Odd.EndFrom >= Odd.DecayFrom && Odd.SprayFrom < Odd.SprayEnd);
+	FWaterspoutLook Bad;
+	Rejected = 0;
+	Bad.Parse("SmokeFrom=0.08,EndMode=5", Rejected);
+	TestTrue(TEXT("The smoke starts before the spiral (no 0/0 ramp)"), Bad.SmokeFrom < FWaterspout::kSpiralAt);
+	TestEqual(TEXT("End mode held to 0 or 1"), Bad.EndMode, 1);
 	return true;
 }
 
