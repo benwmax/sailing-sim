@@ -55,6 +55,8 @@ for line), `LeafBurst`, `FLeafPiece`, `LeafDrawSize`. `BlownLeaves.cpp` draws th
   round the box (never spent), and once a second `Blown leaves: <n> of <N> in the air, <v> in view, burst ..., trees
   upwind ..., wind ..., px ... mrad`.
 - `-SailingLeafEarly`: the ordinary translucency pass.
+- `-SailingLogLeaves`: the debug view's line once a second (now with the light, `LeafLight.G`) in the real look. The
+  first line also logs `Blown leaves: tones dark ... pale ...` as the material instance holds them (proof the tones applied).
 
 ## Checks
 

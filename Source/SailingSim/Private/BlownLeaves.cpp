@@ -203,7 +203,16 @@ void ASailingEnvironment::UpdateBlownLeaves(const FVector& CamPos, float SimDt, 
 				BlownLeafMid->SetVectorParameterValue(TEXT("LeafDark"), FLinearColor(FCString::Atof(*V[0]), FCString::Atof(*V[1]), FCString::Atof(*V[2]), 1.f));
 				BlownLeafMid->SetVectorParameterValue(TEXT("LeafPale"), FLinearColor(FCString::Atof(*V[3]), FCString::Atof(*V[4]), FCString::Atof(*V[5]), 1.f));
 			}
+			else SAIL_LOG(Warning, TEXT("Blown leaves: -SailingLeafTones needs six numbers (dark r,g,b,pale r,g,b), got %d: tones left at the material's"), V.Num());
 		}
+		// The tones as the material instance holds them (proof an argument applied).
+		FLinearColor DarkNow(0.f, 0.f, 0.f, 0.f), PaleNow(0.f, 0.f, 0.f, 0.f);
+		if (BlownLeafMid)
+		{
+			BlownLeafMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("LeafDark")), DarkNow);
+			BlownLeafMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("LeafPale")), PaleNow);
+		}
+		SAIL_LOG(Display, TEXT("Blown leaves: tones dark %.3f,%.3f,%.3f pale %.3f,%.3f,%.3f"), DarkNow.R, DarkNow.G, DarkNow.B, PaleNow.R, PaleNow.G, PaleNow.B);
 		BlownLeafMesh->SetMobility(EComponentMobility::Movable);
 		BlownLeafMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		BlownLeafMesh->SetCastShadow(false);
@@ -335,11 +344,16 @@ void ASailingEnvironment::UpdateBlownLeaves(const FVector& CamPos, float SimDt, 
 	}
 	BlownLeafMesh->BatchUpdateInstancesTransforms(0, Xf, true, true, true);   // teleport: no velocities (the dash is the blur)
 	LeafLogAge += RealDt;
-	if (bDebug && LeafLogAge >= 1.0)
+	// -SailingLogLeaves: the same line a second without the debug look (counts and light in the real look's clips).
+	static SailingArgs::FCachedFlag LogArg(TEXT("SailingLogLeaves"));
+	if ((bDebug || LogArg.Get()) && LeafLogAge >= 1.0)
 	{
+		FLinearColor LeafLightNow(0.f, 0.f, 0.f, 0.f);
+		if (BlownLeafMid) BlownLeafMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("LeafLight")), LeafLightNow);
+		const float LeafLightG = LeafLightNow.G;
 		LeafLogAge = 0.0;
-		SAIL_LOG(Display, TEXT("Blown leaves: %d of %d in the air, %d in view, burst %.2f (wave %.2f), trees upwind %s, wind %.1f m/s, px %.2f mrad"),
+		SAIL_LOG(Display, TEXT("Blown leaves: %d of %d in the air, %d in view, burst %.2f (wave %.2f), trees upwind %s, wind %.1f m/s, px %.2f mrad, light %.3f"),
 			Alive, LeafPieces.Num(), InView, LeafBurstNow, Wave, LeafTreeDistM > 1e8 ? TEXT("none") : *FString::Printf(TEXT("%.0f m"), LeafTreeDistM),
-			WindMs, PixelRad * 1000.0);
+			WindMs, PixelRad * 1000.0, LeafLightG);
 	}
 }
