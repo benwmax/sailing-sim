@@ -1596,7 +1596,8 @@ void ASailingEnvironment::AdvanceRainSheets()
 				const double Brg = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(Dy, Dx)) + 360.0, 360.0);
 				const double D = FMath::Sqrt(Dx * Dx + Dy * Dy);
 				// The same Amount UpdateRainCurtains gives the card (the debug paint ignores it past 0.001).
-				const double Amt = FStormRain::Amount(C.Rate) * FMath::SmoothStep(700.0, 2500.0, D) * (1.0 - FMath::SmoothStep(22000.0, 26000.0, D));
+				const double Amt = FStormRain::Amount(C.Rate) * FMath::SmoothStep(700.0, 2500.0, D) * (1.0 - FMath::SmoothStep(22000.0, 26000.0, D))
+					* FMath::SmoothStep(0.0, 1.0, C.Show);
 				List += FString::Printf(TEXT(" [%.0f/%.1f N%.0f E%.0f a%.2f]"), Brg, D / 1000.0, C.X, C.Y, Amt);
 			}
 			SAIL_LOG(Display, TEXT("Rain sheets: camera N %.0f E %.0f m yaw %.1f%s, %d curtains [bearing deg/km, centre N E m, amount]:%s"), Cam.X, Cam.Y, CamYaw,
@@ -1794,6 +1795,10 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 		// Twice a second: the rain field over a world grid of 2 km cells round the camera; the rainiest, nearest cells get a
 		// curtain (cells stay put in the world, so curtains don't swim as the camera moves).
 		CurtainClock = 0.5f;
+		// docs/rain-sheets: a curtain entering or leaving the picked set used to pop on or off at full strength within a frame.
+		// Now it fades in over CurtainFadeSeconds and a dropped one fades out (kept, not re-picked, until it is gone);
+		// -SailingRainCurtainPop is the old pop.
+		TArray<FRainCurtain> Before = MoveTemp(Curtains);
 		Curtains.Reset();
 		if (W.bStormRain)
 		{
@@ -1811,6 +1816,7 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 					const int64 I = I0 + DI, J = J0 + DJ;
 					const uint32 H = HashCombine(GetTypeHash(I), GetTypeHash(J * 7919));
 					FRainCurtain C;
+					C.Cell = (uint64(uint32(int32(I))) << 32) | uint64(uint32(int32(J)));
 					C.Seed = (H % 1000u) / 1000.0;
 					C.X = (I + 0.5) * Cell + ((H >> 10) % 1000u / 1000.0 - 0.5) * 900.0;
 					C.Y = (J + 0.5) * Cell + ((H >> 20) % 1000u / 1000.0 - 0.5) * 900.0;
@@ -1832,6 +1838,23 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 					C.X, C.Y, SunDirection.X, SunDirection.Y, SunDirection.Z) : 1.0;
 			}
 		}
+		// The fade (also when the storm's rain ends: its curtains fade out rather than vanish). The first pick of the session
+		// shows at once, so stills and benches that start in the storm see their curtains.
+		if (bCurtainsPicked)
+		{
+			for (FRainCurtain& C : Curtains)
+			{
+				const FRainCurtain* Was = Before.FindByPredicate([&](const FRainCurtain& B) { return B.Cell == C.Cell; });
+				C.Show = Was ? Was->Show : 0.0;
+			}
+			for (FRainCurtain& B : Before)
+			{
+				if (B.Show <= 0.0 || Curtains.ContainsByPredicate([&](const FRainCurtain& C) { return C.Cell == B.Cell; })) continue;
+				B.bLeaving = true;
+				Curtains.Add(B);
+			}
+		}
+		bCurtainsPicked = true;
 		if (RainCurtainMaterial)
 		{
 			// The storm's rain falls from the core's base; other rain from the stratus deck's.
@@ -1865,9 +1888,12 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 	// The foot runs ahead of the core toward where the storm is going.
 	const double Move = W.Front.MoveDegrees * kDegToRad;
 	const FVector FootShift = W.Front.bActive && !W.bSquall ? FVector(FMath::Cos(Move), FMath::Sin(Move), 0.0) * FStormRain::FootReachM : FVector::ZeroVector;
+	static SailingArgs::FCachedFlag NoFadeArg(TEXT("SailingRainCurtainPop"));
+	const double FadeStep = NoFadeArg.Get() ? 1.0 : FMath::Clamp(double(DeltaSeconds), 0.0, 0.25) / SailingRain::CurtainFadeSeconds;
 	for (int32 K = 0; K < Curtains.Num(); ++K)
 	{
-		const FRainCurtain& C = Curtains[K];
+		FRainCurtain& C = Curtains[K];
+		C.Show = FMath::Clamp(C.Show + (C.bLeaving ? -FadeStep : FadeStep), 0.0, 1.0);
 		const FVector P(C.X, C.Y, 0.0);
 		FVector N = FVector(Cx, Cy, 0.0) - P;
 		const double D = N.Size();
@@ -1876,7 +1902,7 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 		const FQuat Q(FMatrix(Side, Up, N, FVector::ZeroVector));
 		// Near the camera the rain cylinders show the rain; far off the haze takes it.
 		const double Fade = FMath::SmoothStep(700.0, 2500.0, D) * (1.0 - FMath::SmoothStep(22000.0, Reach, D));
-		const double Amount = FStormRain::Amount(C.Rate) * Fade;
+		const double Amount = FStormRain::Amount(C.Rate) * Fade * FMath::SmoothStep(0.0, 1.0, C.Show);
 		const FTransform Veil(Q, SailingFrame::FromMapCm(GetWorld(), (P + FVector(0, 0, 0.5 * BaseM)) * CmPerMeter), FVector(2200.0, BaseM, 1.0));
 		const FTransform Foot(Q, SailingFrame::FromMapCm(GetWorld(), (P + FootShift + FVector(0, 0, 110.0)) * CmPerMeter), FVector(3300.0, 220.0, 1.0));
 		RainCurtains->UpdateInstanceTransform(2 * K, Veil, true, false, true);

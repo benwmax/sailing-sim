@@ -337,6 +337,7 @@ namespace SailingRain
 	inline constexpr float CurtainBendM = 300.f;             // how far a band bends along the wind (each way)
 	inline constexpr float CurtainBendCellM = 3000.f;        // over this much of the cross-wind
 	inline constexpr float CurtainVeilMean = 0.55f;          // the old veil's mean
+	inline constexpr double CurtainFadeSeconds = 2.0;        // a far curtain fades in (or out) over this when picked (or dropped)
 	inline constexpr float CurtainBandGain = 3.f;            // noise (mean 0.5) to b: clamp(3 (n - 0.5), -1, 1)
 	/** Depth by the gusts' size in m/s (gust intensity x the wind the rain is in): nearly even in steady rain, 3 to 1 in an
 	 *  outflow or a gale (Thunderstorm outflow ~2.6 m/s, the Mistral ~2.6, the Ocean gale ~3.2, steady rain under 1). */

@@ -42,6 +42,7 @@ A sheet you can follow with your eye has to be drawn where a band is smaller tha
 | `-SailingRainSheetDepth=<f>` | one depth whatever the gusts (0 even, 0.5 three to one, up to 0.95) |
 | `-SailingRainSheetCells="<a>,<b>[,<bend>]"` | the two noise cells and the bend in metres (quote it: commas) |
 | `-SailingRainSheetFreeze` | holds the bands' clock at 0 (they stay put in the world): the control run for the travel check; the debug log then lists the camera and every drawn curtain's bearing and distance |
+| `-SailingRainCurtainPop` | the old pick: a far curtain entering or leaving the 32 drawn pops on or off at once (default: fades over `CurtainFadeSeconds`, 2 s) |
 | `-SailingDebugRain` | also logs the `Rain sheets:` line |
 
 The log line: `Rain sheets: t <s>, outflow|session wind from <deg> at <m/s>, gusts <m/s>, travel <m> (near, far), curtain depth, cells, bend`.
