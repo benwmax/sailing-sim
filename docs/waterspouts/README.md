@@ -119,3 +119,13 @@ Tests: `SailingSim.Visual.WaterspoutLook` (Forming, Decay, Marks, Args); `Sailin
 Stage sheet (the default spout lives 660 s): ages 20, 50, 75, 100, 120, 200, 300, 450, 520, 560, 600 and `659,660`;
 cameras helm at 500 m and 2 km (`-SailingWaterspout=90,<d>,<age>`) and raised (`-SailingWaterspout=90,30,<age>
 -SailingWaterspoutAir=0 -SailingCamDist=250 -SailingCamPitch=-14`); main against head.
+
+### Seen from below (ladder, Dec 12)
+
+From a boat near it, looking up 40 deg (the Mac's drone 3 m up at 476 m), the stub and the funnel's top read as a hard
+glossy solid: a dark band and a smooth highlight (the lit translucent tube shades as a cylinder from its radial normals)
+and a dense rim (`M_Waterspout`'s edge term). Code-only levers, faded in by the view's elevation to each ring between
+`BelowFromDeg` and `BelowToDeg` (15 and 30) so level views do not change: `BelowNormal` turns the rings' normals toward the
+camera (flat shading, no rim), `BelowOpacity` scales the opacity (the rim no longer adds density), `BelowMelt` melts the top
+into the cloud from lower down and softens the tip. All off by default until a rung is picked; for example
+`-SailingSpoutLook="BelowNormal=1,BelowOpacity=1.5,BelowMelt=0.6"`. Test: `SailingSim.Visual.WaterspoutLook.Below`.

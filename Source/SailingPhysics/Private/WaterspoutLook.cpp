@@ -47,6 +47,8 @@ namespace Sailing
 			{ "MarkGain", &MarkGain, nullptr }, { "MarkRadiusM", &MarkRadiusM, nullptr }, { "SpotRadiusM", &SpotRadiusM, nullptr },
 			{ "SpotCalm", &SpotCalm, nullptr }, { "Arms", nullptr, &Arms }, { "ArmWind", &ArmWind, nullptr },
 			{ "ArmTurnS", &ArmTurnS, nullptr }, { "ArmContrast", &ArmContrast, nullptr },
+			{ "BelowFromDeg", &BelowFromDeg, nullptr }, { "BelowToDeg", &BelowToDeg, nullptr },
+			{ "BelowNormal", &BelowNormal, nullptr }, { "BelowOpacity", &BelowOpacity, nullptr }, { "BelowMelt", &BelowMelt, nullptr },
 		};
 		const char* P = Text ? Text : "";
 		while (*P)
@@ -96,13 +98,18 @@ namespace Sailing
 		ArmTurnS = std::max(ArmTurnS, 5.0);
 		MarkRadiusM = std::max(MarkRadiusM, 10.0);
 		SpotRadiusM = std::clamp(SpotRadiusM, 1.0, MarkRadiusM);
+		BelowFromDeg = std::clamp(BelowFromDeg, 0.0, 85.0);
+		BelowToDeg = std::clamp(BelowToDeg, BelowFromDeg + 1.0, 90.0);
+		BelowNormal = std::clamp(BelowNormal, 0.0, 1.0);
+		BelowOpacity = std::clamp(BelowOpacity, 0.0, 3.0);
+		BelowMelt = std::clamp(BelowMelt, 0.0, 1.0);
 	}
 
 	void FWaterspoutLook::Describe(char* Out, int OutSize) const
 	{
 		std::snprintf(Out, static_cast<size_t>(std::max(OutSize, 1)),
-			"stub %.2f/%.2f op %.2f, smoke %.0f m x %.1f m op %.2f from %.2f, decay from %.2f end %.2f (mode %d) width %.2f lean %.0f bend %.2f, spray %.2f-%.2f, mark gain %.1f r %.0f spot %.0f calm %.2f arms %d wind %.2f turn %.0f s contrast %.2f",
-			StubDark, StubSpiral, StubOpacity, SmokeAcrossM, SmokeHeightM, SmokeOpacity, SmokeFrom, DecayFrom, EndFrom, EndMode,
+			"below %.0f-%.0f deg normal %.2f op %.2f melt %.2f, stub %.2f/%.2f op %.2f, smoke %.0f m x %.1f m op %.2f from %.2f, decay from %.2f end %.2f (mode %d) width %.2f lean %.0f bend %.2f, spray %.2f-%.2f, mark gain %.1f r %.0f spot %.0f calm %.2f arms %d wind %.2f turn %.0f s contrast %.2f",
+			BelowFromDeg, BelowToDeg, BelowNormal, BelowOpacity, BelowMelt, StubDark, StubSpiral, StubOpacity, SmokeAcrossM, SmokeHeightM, SmokeOpacity, SmokeFrom, DecayFrom, EndFrom, EndMode,
 			DecayWidth, DecayLeanDeg, DecayBend, SprayFrom, SprayEnd, MarkGain, MarkRadiusM, SpotRadiusM, SpotCalm, Arms, ArmWind,
 			ArmTurnS, ArmContrast);
 	}
@@ -158,7 +165,12 @@ namespace Sailing
 			return R;
 		}
 
-		double OpacityAt(const FWaterspout& S, const FWaterspoutLook& L, double Sh, double T)
+		double BelowWeight(const FWaterspoutLook& L, double ElevationDeg)
+		{
+			return Smooth(L.BelowFromDeg, L.BelowToDeg, ElevationDeg);
+		}
+
+		double OpacityAt(const FWaterspout& S, const FWaterspoutLook& L, double Sh, double T, double Below)
 		{
 			if (!S.Alive(T)) return 0.0;
 			const double Tip = TipS(S, L, T);
@@ -166,15 +178,19 @@ namespace Sailing
 			const double F = S.LifeFrac(T);
 			// In over 3% of the base above the tip; into the cloud over its top (from 0.85, or later under a short stub so the
 			// stub stays solid).
-			const double In = Smooth(Tip, std::min(Tip + 0.03, 1.0), Sh);
-			const double TopFrom = std::max(0.85, Tip + 0.6 * (1.0 - Tip));
-			const double TopFade = 1.0 - 0.7 * Smooth(TopFrom, 1.0, Sh);
+			// From below (BelowMelt): the tip comes in over a longer stretch and the top melts into the cloud from lower down,
+			// all the way rather than to 30%.
+			const double Melt = std::clamp(L.BelowMelt * Below, 0.0, 1.0);
+			const double In = Smooth(Tip, std::min(Tip + 0.03 + 0.25 * Melt * (1.0 - Tip), 1.0), Sh);
+			const double TopFrom0 = std::max(0.85, Tip + 0.6 * (1.0 - Tip));
+			const double TopFrom = TopFrom0 - Melt * 0.6 * (TopFrom0 - Tip);
+			const double TopFade = 1.0 - (0.7 + 0.3 * Melt) * Smooth(TopFrom, 1.0, Sh);
 			const double Solid = Lerp(L.StubOpacity, 1.0, Smooth(FWaterspout::kSprayAt, FWaterspout::kMatureAt, F));
 			// Decay: breaking into pieces (slow seeded gaps along it) and fading.
 			const double D = Smooth(0.0, 1.0, DecayPhase(S, L, T));
 			const double Wave = 0.5 + 0.5 * std::sin(Sh * 23.0 + 6.2832 * S.Seed + 0.15 * (T - S.StartTime));
 			const double Gaps = 1.0 - 0.6 * D * Smooth(0.25, 0.6, Wave * D + 0.2 * D);
-			double A = In * TopFade * Solid * Gaps * (1.0 - 0.5 * D);
+			double A = In * TopFade * Solid * Gaps * (1.0 - 0.5 * D) * (1.0 + (L.BelowOpacity - 1.0) * std::clamp(Below, 0.0, 1.0));
 			// The gap mode's end: a break at mid height opening up and down.
 			if (L.EndMode == 1)
 			{
