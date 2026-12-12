@@ -11,8 +11,8 @@ namespace Sailing
 	 * (#906) only two pictures could be told apart from a boat: a spray ring and a funnel. This adds what a sailor sees first
 	 * and last:
 	 *
-	 * - forming (dark spot and spiral, the first 16% of the life): a short funnel stub hanging under the cloud base (8% of
-	 *   the base's height at the end of the dark spot, 25% by the end of the spiral, tapering to a point) and a low smoke of
+	 * - forming (dark spot and spiral, the first 16% of the life): a short funnel stub hanging under the cloud base (16% of
+	 *   the base's height at the end of the dark spot, 40% by the end of the spiral, tapering to a point) and a low smoke of
 	 *   spray on the water under it, with clear air between; the smoke grows into the spray ring;
 	 * - decay, spread over the last 40% of the life: the funnel thins to DecayWidth of its mature width and leans to
 	 *   DecayLeanDeg with an S-bend (the foot lagging behind its cloud), the spray at its foot dies first, and over the last
@@ -27,9 +27,9 @@ namespace Sailing
 	struct SAILINGPHYSICS_API FWaterspoutLook
 	{
 		// Forming.
-		double StubDark = 0.08;      // funnel stub length (share of the cloud base) at the end of the dark spot
-		double StubSpiral = 0.25;    // ... at the end of the spiral, before the main funnel lowers past it
-		double StubOpacity = 0.8;    // how solid the stub is
+		double StubDark = 0.16;      // funnel stub length (share of the cloud base) at the end of the dark spot
+		double StubSpiral = 0.4;     // ... at the end of the spiral, before the main funnel lowers past it
+		double StubOpacity = 1.0;    // how solid the stub is (storm thread, Dec 12: 0.16/0.4/1 read at 2 km by age 50 under a grey deck)
 		double SmokeAcrossM = 36.0;  // the foot smoke's width (m), shrinking into the spray ring
 		double SmokeHeightM = 4.0;   // its height (m) at the end of the spiral (half that as it starts)
 		double SmokeOpacity = 0.35;  // its opacity at the water

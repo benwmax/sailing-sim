@@ -32,9 +32,9 @@ bool FSailingWaterspoutLookFormingTest::RunTest(const FString&)
 	const FWaterspoutLook L;
 	const double Life = S.LifeSeconds;
 	const double DarkEnd = FWaterspout::kSpiralAt * Life - 1.0, SpiralEnd = FWaterspout::kSprayAt * Life - 1.0;
-	// The stub: hanging under the base from the dark spot, 8% of it by the spiral, about 25% by the spray ring.
-	TestTrue(TEXT("A stub hangs by the end of the dark spot (about 8% of the base)"), FMath::Abs(SpoutLook::StubLength(S, L, DarkEnd) - 0.08) < 0.01);
-	TestTrue(TEXT("... about 25% by the end of the spiral"), FMath::Abs(SpoutLook::StubLength(S, L, SpiralEnd) - 0.25) < 0.02);
+	// The stub: hanging under the base from the dark spot, 16% of it by the spiral, about 40% by the spray ring.
+	TestTrue(TEXT("A stub hangs by the end of the dark spot (about 16% of the base)"), FMath::Abs(SpoutLook::StubLength(S, L, DarkEnd) - 0.16) < 0.01);
+	TestTrue(TEXT("... about 40% by the end of the spiral"), FMath::Abs(SpoutLook::StubLength(S, L, SpiralEnd) - 0.4) < 0.02);
 	TestTrue(TEXT("The drawn tip is the stub's"), FMath::Abs(SpoutLook::TipS(S, L, DarkEnd) - (1.0 - SpoutLook::StubLength(S, L, DarkEnd))) < 0.01);
 	TestTrue(TEXT("The stub is seen (solid a little above its tip)"), SpoutLook::OpacityAt(S, L, SpoutLook::TipS(S, L, DarkEnd) + 0.04, DarkEnd) > 0.5);
 	TestTrue(TEXT("It tapers: narrower near its tip than at the base"),

@@ -92,8 +92,9 @@ marks seen edge-on (and below the wind map's 12.5 m cells), and the Mac's "decay
 early in a decay packed into the last tenth. The drawn look by stage is now `WaterspoutLook.h` (`SpoutLook::*`, plain C++);
 the air the boats feel (`FWaterspout::Strength`, `AirAt`, its axis) is untouched.
 
-- **Forming** (dark spot and spiral, the first 16%): a funnel stub hanging under the cloud base, 8% of the base's height by
-  the spiral and 25% by the spray ring, tapering to a point, with clear air under it; a low smoke of spray on the water,
+- **Forming** (dark spot and spiral, the first 16%): a funnel stub hanging under the cloud base, 16% of the base's height by
+  the spiral and 40% by the spray ring, solid, tapering to a point (the storm thread's pick, Dec 12: at 8%/25%/0.8 it did not
+  read at 2 km by age 50 under a grey deck; at these values a clear cone), with clear air under it; a low smoke of spray on the water,
   36 m across and 2 to 4 m high, that grows into main's spray ring. The smoke is the skirt section and is held at least 2 px
   tall far off (fading by as much), so it is drawn at any range, not only inside the wind map.
 - **Water marks** (close range: the near wind map, 1.6 km round the boat): a ragged dark patch of rougher water, 100 m in
