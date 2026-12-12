@@ -83,3 +83,39 @@ Material change: `MATERIALS_ONLY=build_waterspout scripts/make-content.sh` (or t
   (`FWeatherMap::ParentCells`: a building cell 600 m in radius, as tall as the field's largest); `SailingSim.Visual.SpoutParentCloud`.
   The sky cache's panorama takes up a new cell within its own refresh.
 
+
+## First stages and decay (Dec 18 storm extra, Dec 11)
+
+Bean chose "Put all four in" on Dec 11 (brief: `/mnt/project-files/storm/dec18-briefs/extra-waterspout-first-stages.md`).
+On #906 only two pictures could be told apart from a boat, a spray ring and a funnel: the dark spot and spiral were flat
+marks seen edge-on (and below the wind map's 12.5 m cells), and the Mac's "decay" still (560 s of 660, life share 0.85) was
+early in a decay packed into the last tenth. The drawn look by stage is now `WaterspoutLook.h` (`SpoutLook::*`, plain C++);
+the air the boats feel (`FWaterspout::Strength`, `AirAt`, its axis) is untouched.
+
+- **Forming** (dark spot and spiral, the first 16%): a funnel stub hanging under the cloud base, 16% of the base's height by
+  the spiral and 40% by the spray ring, solid, tapering to a point (the storm thread's pick, Dec 12: at 8%/25%/0.8 it did not
+  read at 2 km by age 50 under a grey deck; at these values a clear cone), with clear air under it; a low smoke of spray on the water,
+  36 m across and 2 to 4 m high, that grows into main's spray ring. The smoke is the skirt section and is held at least 2 px
+  tall far off (fading by as much), so it is drawn at any range, not only inside the wind map.
+- **Water marks** (close range: the near wind map, 1.6 km round the boat): a ragged dark patch of rougher water, 100 m in
+  radius, round a calmer pale centre 20 m in radius, then three light and dark spiral bands turning once in 90 s with the
+  spin, faded out by the spray ring. Roughness only (`AWaterSurface::UpdateWindLevel`): not the map's direction, not the
+  slow speed (slicks), never the boats' wind. A lopsided half-moon from the swirl itself is still under it (the spout is in
+  `SceneVelocityAt`).
+- **Decay**, spread over the last 40% of the life: from 0.6 the rope thins to 0.4 of its mature width and leans to 30 deg
+  (foot to top) with an S-bend, its spray dies from 0.7 to 0.86, and from 0.85 the foot draws up into the cloud
+  (`EndMode=0`) or a gap opens at mid height and widens (`EndMode=1`).
+
+Values at run time, one argument: `-SailingSpoutLook=key=value,...` with the field names of `FWaterspoutLook` (StubDark,
+StubSpiral, StubOpacity, SmokeAcrossM, SmokeHeightM, SmokeOpacity, SmokeFrom, DecayFrom, EndFrom, DecayWidth, DecayLeanDeg,
+DecayBend, SprayFrom, SprayEnd, EndMode, MarkGain, MarkRadiusM, SpotRadiusM, SpotCalm, Arms, ArmWind, ArmTurnS,
+ArmContrast); the log prints the values used (`Waterspout look values:`). `-SailingClassicWaterspout` draws #906's shape
+and no marks, for pairs. `-SailingDebugWaterspout=2` paints the stub and the forming smoke magenta, makes the marks three
+times as strong and logs the look's stage values every second. `-SailingWaterspout=<bearing>,<dist>,<age>,<life>` sets the
+life too, so a still can reach any share of it (age 659 with life 660 is its last second).
+No material change (the shape is built per ring on the CPU; the debug paint sets `FunnelColor`/`SprayColor` on instances).
+Tests: `SailingSim.Visual.WaterspoutLook` (Forming, Decay, Marks, Args); `SailingSim.Physics.Waterspout.*` unchanged.
+
+Stage sheet (the default spout lives 660 s): ages 20, 50, 75, 100, 120, 200, 300, 450, 520, 560, 600 and `659,660`;
+cameras helm at 500 m and 2 km (`-SailingWaterspout=90,<d>,<age>`) and raised (`-SailingWaterspout=90,30,<age>
+-SailingWaterspoutAir=0 -SailingCamDist=250 -SailingCamPitch=-14`); main against head.

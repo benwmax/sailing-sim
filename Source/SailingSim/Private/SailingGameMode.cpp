@@ -1323,7 +1323,7 @@ void ASailingGameMode::UpdateWaterspouts(double Now, double BoatX, double BoatY,
 		FString Arg;
 		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingWaterspout="), Arg, false))
 		{
-			// <bearing deg true from the boat>,<distance m>[,<age s>]: one spout there now, at that age (default 240 s:
+			// <bearing deg true from the boat>,<distance m>[,<age s>[,<life s>]]: one spout there now, at that age (default 240 s:
 			// mature), drifting with the wind, no wander (so a still lands where it was asked for).
 			TArray<FString> Parts;
 			Arg.ParseIntoArray(Parts, TEXT(","));
@@ -1336,6 +1336,9 @@ void ASailingGameMode::UpdateWaterspouts(double Now, double BoatX, double BoatY,
 				Sailing::FWaterspout S = Sailing::FWaterspoutSpawner::Make(0.0, 0.0, Now - Age, DownX, DownY, CloudBaseM, U);
 				S.WanderM = 0.0;
 				S.LifeSeconds = FMath::Max(S.LifeSeconds, Age / 0.95);   // alive at that age (its own life's stage: 560 s of 660 is decay)
+				// A fourth value sets the life itself (s), so a still can reach any share of it, the last second too
+				// (age 659 with life 660 is its last second; the life is kept at least half a second past the age).
+				if (Parts.Num() >= 4) S.LifeSeconds = FMath::Max(FCString::Atod(*Parts[3]), Age + 0.5);
 				S.X0 = BoatX + FMath::Cos(Bearing) * Dist - S.DriftX * Age;
 				S.Y0 = BoatY + FMath::Sin(Bearing) * Dist - S.DriftY * Age;
 				if (Waterspouts.Add(S))
