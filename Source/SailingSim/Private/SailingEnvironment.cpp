@@ -1594,9 +1594,12 @@ void ASailingEnvironment::AdvanceRainSheets()
 			{
 				const double Dx = C.X - Cam.X, Dy = C.Y - Cam.Y;
 				const double Brg = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(Dy, Dx)) + 360.0, 360.0);
-				List += FString::Printf(TEXT(" %.0f/%.1f"), Brg, FMath::Sqrt(Dx * Dx + Dy * Dy) / 1000.0);
+				const double D = FMath::Sqrt(Dx * Dx + Dy * Dy);
+				// The same Amount UpdateRainCurtains gives the card (the debug paint ignores it past 0.001).
+				const double Amt = FStormRain::Amount(C.Rate) * FMath::SmoothStep(700.0, 2500.0, D) * (1.0 - FMath::SmoothStep(22000.0, 26000.0, D));
+				List += FString::Printf(TEXT(" [%.0f/%.1f N%.0f E%.0f a%.2f]"), Brg, D / 1000.0, C.X, C.Y, Amt);
 			}
-			SAIL_LOG(Display, TEXT("Rain sheets: camera N %.0f E %.0f m yaw %.1f%s, %d curtains (bearing deg/km):%s"), Cam.X, Cam.Y, CamYaw,
+			SAIL_LOG(Display, TEXT("Rain sheets: camera N %.0f E %.0f m yaw %.1f%s, %d curtains [bearing deg/km, centre N E m, amount]:%s"), Cam.X, Cam.Y, CamYaw,
 				FreezeSheetsArg.Get() ? TEXT(" (clock frozen)") : TEXT(""), Curtains.Num(), *List);
 		}
 	}
