@@ -1,7 +1,11 @@
 # Blown leaves you can see (Dec 11 2026)
 
 Second design for the gale's blown leaves, for the Dec 18 release if it passes the storm thread's clip by Mon Dec 14 EOD CT
-(brief: the storm thread's `dec18-briefs/extra-blown-leaves.md`). **Off by default** (count 0): a late cut is nothing.
+(brief: the storm thread's `dec18-briefs/extra-blown-leaves.md`). **On by default since Dec 12** (the storm thread's
+pick G4 from W939L4: 80 pieces of 24 cm on Medium, High and Ultra, none on Low; tones dark 0.03,0.04,0.016, pale
+0.07,0.085,0.055); `-SailingNoBlownLeaves` is the one-line cut. The material's own defaults stay at the first tones
+(dark 0.035,0.05,0.02, pale 0.30,0.36,0.24, which glowed like confetti in the rain's light); `BlownLeaves.cpp` sets the
+shipped tones on the instance at startup, so no rebuild was needed.
 
 ## Why the first design was never seen (from the code, not yet a measurement)
 
@@ -28,7 +32,7 @@ for line), `LeafBurst`, `FLeafPiece`, `LeafDrawSize`. `BlownLeaves.cpp` draws th
   water). Pieces are born on the upwind face at the burst's rate (the box's count crosses once per transit at full burst)
   and die out of the box or on the water or the ground. A burst that starts on the camera fills the box.
 - **Slower, larger, turning.** Half the wind's speed, a fall of 1 to 2 m/s, a sideways flutter (a tenth of its speed, about
-  once a second) and a bob; 16 cm (+/-25%), never under 3 pixels and faded out by the time the floor is twice the real
+  once a second) and a bob; 24 cm (+/-25%), never under 3 pixels and faded out by the time the floor is twice the real
   size; nothing within 1.5 m of the lens. Tumble 4.5 turns a second (+/-33%, either way): the face flips between a dark
   top and a pale underside, the width narrows edge-on.
 - **A dash, not a dot.** Each piece faces the camera and is stretched along its motion across the view by one frame's

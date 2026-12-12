@@ -108,10 +108,10 @@ namespace Sailing
 	 */
 	struct FLeafLook
 	{
-		int Count = 0;              // pieces in the box at full burst (0: off, the default until the eye checks pass)
+		int Count = 80;             // pieces in the box at full burst (Medium, High, Ultra; Low none: BlownLeaves.cpp)
 		double BoxM = 30.0;         // m across (along and across the wind), centred on the camera
 		double HeightM = 10.0;      // m from the water up (the box's floor follows the camera, never under the water)
-		double SizeCm = 16.0;       // drawn size, 12 to 20 cm with each piece's spread
+		double SizeCm = 24.0;       // drawn size, 18 to 30 cm with each piece's spread (W939L4 pick G4, Dec 12)
 		double SpeedShare = 0.5;    // of the wind's speed: a tumbling leaf lags the air
 		double TurnsPerS = 4.5;     // tumble, 3 to 6 turns a second with each piece's spread
 		double MinPx = 3.0;         // a piece is never drawn smaller than this; past where it would be, it fades

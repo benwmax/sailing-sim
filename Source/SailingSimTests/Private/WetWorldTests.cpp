@@ -76,10 +76,11 @@ bool FSailingBlownLeavesTest::RunTest(const FString& Parameters)
 	using Sailing::FLeafLook;
 	using Sailing::FLeafPiece;
 	const FLeafLook Def;
-	TestEqual(TEXT("Off by default (count 0) until the eye checks pass"), Def.Count, 0);
+	TestEqual(TEXT("80 pieces at full burst by default (the storm thread's pick, W939L4 G4)"), Def.Count, 80);
+	TestEqual(TEXT("24 cm by default"), Def.SizeCm, 24.0);
 	// The ladder's one argument: any prefix, empty fields keep, values held to sane ranges.
-	const FLeafLook L = FLeafLook::Parse("80,,12,20", Def);
-	TestEqual(TEXT("count from the argument"), L.Count, 80);
+	const FLeafLook L = FLeafLook::Parse("40,,12,20", Def);
+	TestEqual(TEXT("count from the argument"), L.Count, 40);
 	TestEqual(TEXT("an empty field keeps the box"), L.BoxM, Def.BoxM);
 	TestEqual(TEXT("height from the argument"), L.HeightM, 12.0);
 	TestEqual(TEXT("size from the argument"), L.SizeCm, 20.0);

@@ -27,7 +27,8 @@
 namespace
 {
 	/**
-	 * The blown leaves' numbers (Sailing::FLeafLook): off by default (count 0) until the eye checks pass. One argument for the
+	 * The blown leaves' numbers (Sailing::FLeafLook): 80 pieces of 24 cm on Medium, High and Ultra, none on Low (the storm
+	 * thread's pick G4 from W939L4, Dec 12; -SailingNoBlownLeaves is the one-line cut). One argument for the
 	 * ladder, -SailingLeafLook=<count>,<box m>,<height m>,<size cm>,<speed share>,<turns/s>,<min px>,<wind from>,<wind full>
 	 * (any prefix, empty fields keep the default); -SailingLeafBudget=<n> is the count alone (the first design's switch).
 	 * -SailingDebugLeaves: 80 pieces of 30 cm in flat magenta, a full burst in any weather, wrapped round the box (never
@@ -191,7 +192,14 @@ void ASailingEnvironment::UpdateBlownLeaves(const FVector& CamPos, float SimDt, 
 		BlownLeafMesh->SetStaticMesh(Plane);
 		BlownLeafMid = UMaterialInstanceDynamic::Create(Mat, this);
 		BlownLeafMesh->SetMaterial(0, BlownLeafMid ? static_cast<UMaterialInterface*>(BlownLeafMid) : Mat);
-		if (BlownLeafMid) BlownLeafMid->SetScalarParameterValue(TEXT("Debug"), bDebug ? 1.f : 0.f);
+		if (BlownLeafMid)
+		{
+			BlownLeafMid->SetScalarParameterValue(TEXT("Debug"), bDebug ? 1.f : 0.f);
+			// The shipped tones (W939L4 pick G4, Dec 12): matt leaves never brighter than a grey storm sky (the material's own
+			// defaults, 0.035/0.30, glowed in the rain's light). Set here so no material rebuild was needed; the argument wins.
+			BlownLeafMid->SetVectorParameterValue(TEXT("LeafDark"), FLinearColor(0.03f, 0.04f, 0.016f, 1.f));
+			BlownLeafMid->SetVectorParameterValue(TEXT("LeafPale"), FLinearColor(0.07f, 0.085f, 0.055f, 1.f));
+		}
 		// -SailingLeafTones=<dark r,g,b,pale r,g,b>: the two faces' tones (in the rain's light: 1 is a white card in daylight).
 		FString Tones;
 		if (BlownLeafMid && FParse::Value(SailingArgs::Dev(), TEXT("SailingLeafTones="), Tones, false))
