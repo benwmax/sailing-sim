@@ -42,9 +42,9 @@ needs no rebuild.
 
 | | x | y | z | w |
 |---|---|---|---|---|
-| A | dark depth 0.35 (sky light cut in the pouches) | pale gain 0.012 (x SunLum) | lump share 0.35 | slope gain 1.0 |
+| A | deck-glow modulation 0 (DeckGlow x 1 +- x by the field, mean-free) | pale gain 0.012 (x SunLum) | lump share 0.35 | slope gain 1.0 |
 | B | roll wavelength 900 m | clear slot's reach 2,500 m | warp 350 m | debug mode 0 |
-| C | pouches' albedo share 0.5 | cache's sky-light lift 0.25 | field paint 2.0 | reach over the base 400 m |
+| C | spare 0.5 (unused) | pale threshold 0 (only the field over it glows) | field paint 2.0 | reach over the base 400 m |
 
 - `-SailingUnder="<n1,n2,...>"` overrides them in that order. A shorter list sets only the first numbers.
 - `-SailingUnderDebug=<n>` sets the debug mode alone. The modes act on the storm's base only:
@@ -52,6 +52,11 @@ needs no rebuild.
   - 2: the pale lever, flat (no field).
   - 3: the sky light off.
   - 4: the albedo halved.
+  - 5: the deck's own glow (DeckGlow) taken away where the field is: shows what lights the plain deck.
+- Dec 12, after check A: the sky-light cut and the albedo cut moved the deck by only 1-2 grey of 255. Only emission
+  reached the screen, and 85% of the as-built lift was an even veil (deck 94 against 46 off). So A.x now modulates the deck's
+  own glow about its mean (pouches darker, faces brighter, the level unchanged), and C.y is a threshold on the pale faces, so
+  that only the most lit faces glow. Both default to 0: the look as built, minus the dead cuts.
 - The log line `Storm underside: A ..., B ..., C ...` shows the numbers in use.
 
 ## Switches

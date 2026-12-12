@@ -29,7 +29,7 @@ bool FSailingStormUndersideArgsTest::RunTest(const FString&)
 	TestEqual(TEXT("Slope gain keeps its default"), N[3], kUnderDefaults[3]);
 	TestEqual(TEXT("Wavelength keeps its default"), N[4], kUnderDefaults[4]);
 
-	// The debug mode: from the list's eighth number or -SailingUnderDebug (which wins), rounded and clamped to 0..4.
+	// The debug mode: from the list's eighth number or -SailingUnderDebug (which wins), rounded and clamped to 0..kDebugModes.
 	Resolve(TEXT("0.35,0.012,0.35,1,700,2500,350,2"), -1, N);
 	TestEqual(TEXT("Wavelength from the list"), N[4], 700.f);
 	TestEqual(TEXT("Debug from the list"), N[kDebugIndex], 2.f);

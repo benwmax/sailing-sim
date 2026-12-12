@@ -86,6 +86,7 @@ def main():
     stripped = cloud
     for marker in markers:
         stripped = stripped.replace(marker, "")
+    stripped = stripped.replace("UNDER_MOD", "1.0")
     check(classic == stripped, "the classic build is CLOUD_CODE without the blocks")
     check(balanced(built), "braces balance in the built cloud shader")
     check(balanced(ns["SCUD_CODE"]), "braces balance in M_Scud's shader")
@@ -146,7 +147,12 @@ def main():
         depth += ch == "{"
         depth -= ch == "}"
     check(depth == 0, "the underside's variables are declared at the top level (the sky cache reads uLit after the block)")
-    check("uLit * saturate(SunLum.w" in cache_fn, "the sky cache's lift goes with the sun too")
+    check('ao_v = "ao = AO;"' in cache_fn, "the sky cache adds no lift (its copy of the field is 0 past the split)")
+    deck = cloud[cloud.index("if (DeckGlow.x > 0.0"):]
+    deck = deck[:deck.index("}")]
+    check("UNDER_MOD" in deck, "the deck's own glow takes the field (mean-free modulation by UnderA.x)")
+    check("2.0 * lit - 1.0" in ub and "UnderC.y" in ub, "the modulation is mean-free and the pale faces have a threshold")
+    check("UNDER_MOD" not in ns["churn_code"](cloud, True, False) and "1.0" in ns["churn_code"](cloud, True, False), "without the block the deck glow is main's")
     check("connect_shadow_distance(mat, attr, c)" in layers_fn, "the live clouds wire ShadowSampleDistance")
     under_h = open(UNDER_H, encoding="utf-8").read()
     defaults = re.search(r"kUnderDefaults\[12\]\s*=\s*\{([^}]*)\}", under_h)

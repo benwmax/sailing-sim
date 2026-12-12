@@ -6254,7 +6254,7 @@ AO = 1.0;
     [branch] if (DeckGlow.x > 0.0 && SunLum.w > 0.0)
     {
         float stShare = saturate(min(dSt * Ext.y, cT) / max(d, 1e-3));
-        Emit += SunLum.rgb * (DeckGlow.x * SunLum.w * stShare) * d * Density;
+        Emit += SunLum.rgb * (DeckGlow.x * SunLum.w * stShare * UNDER_MOD) * d * Density;
     }
     // docs/night-clouds/: at night the towns light the clouds from below: the light thrown up off their streets reaches
     // the bases and dies into each layer above them (600 m), strongest over the cities (GlowToward, the domes seen from
@@ -6298,13 +6298,15 @@ CHURN = dict(NearM=2500.0, FarM=4500.0)
 # look value is a run-time number (CloudUnderA/B/C, set by ASailingEnvironment from UNDER defaults in SailingEnvironment.cpp,
 # -SailingUnder=<12 numbers> overrides), so one rebuild carries the whole look search. Kept here for the docs and the
 # checker only: the shader reads the parameters.
-#   A: x dark depth (sky light cut in the pouches, 0..1), y pale gain (emission x SunLum on the faces), z lump share (0: all
+#   A: x the deck glow's modulation depth (DeckGlow x 1 +- x by the field, mean-free: Dec 12, check A found the sky-light
+#      and albedo cuts dead), y pale gain (emission x SunLum on the faces), z lump share (0: all
 #      rolls behind the lip, 1: all lumps), w slope gain (how strongly the pale follows the rolls' forward-facing slopes)
 #   B: x roll wavelength (m), y the clear slot's reach behind the lip (m, e-folding), z warp (m the coarse shape bends the
-#      rolls), w debug mode (0 off; 1 field paint; 2 flat pale emission; 3 sky light off; 4 albedo halved; on the base only)
-#   C: x the pouches' albedo share of the dark cut, y the sky cache's ambient lift on the pale faces (it stores no
-#      emission), z the field paint's strength, w how far over the storm's base the block reaches (m)
-UNDER = dict(A=(0.35, 0.012, 0.35, 1.0), B=(900.0, 2500.0, 350.0, 0.0), C=(0.5, 0.25, 2.0, 400.0))
+#      rolls), w debug mode (0 off; 1 field paint; 2 flat pale emission; 3 sky light off; 4 albedo halved; 5 deck glow off where
+#      the field is; on the base only)
+#   C: x spare (was the pouches' albedo share; unused since Dec 12), y the pale faces' threshold on the field (0: the
+#      whole field glows, an even veil; 0.6: only the most lit faces), z the field paint's strength, w how far over the storm's base the block reaches (m)
+UNDER = dict(A=(0.0, 0.012, 0.35, 1.0), B=(900.0, 2500.0, 350.0, 0.0), C=(0.5, 0.0, 2.0, 400.0))
 
 STORM_CHURN_CODE = """
         // docs/sky-churn/: the storm's texture rises up the shelf's face and back over it (the roll), one more shape sample,
@@ -6324,7 +6326,7 @@ STORM_CHURN_CODE = """
 """
 
 STORM_UNDERSIDE_DECL = """
-float uW = 0.0, uR = 0.5, uLit = 0.0, uDark = 0.0;   // docs/storm-underside/ (top level: the sky cache reads uLit after the march's block)
+float uW = 0.0, uR = 0.5, uLit = 0.0, uDark = 0.0, uMod = 1.0;   // docs/storm-underside/ (top level: read after the march's block)
 int uDbg = 0;
 """
 
@@ -6362,8 +6364,12 @@ STORM_UNDERSIDE_CODE = """
                 float litRoll = saturate(0.5 + 0.5 * UnderA.w * cp);
                 float lit = lerp(lumpR, litRoll, rollW);
                 float slot = exp(-max(back, 0.0) / max(UnderB.y, 100.0));
-                uLit = lit * slot * uW;
-                uDark = UnderA.x * saturate(1.0 - 2.0 * uR) * uW;
+                // Pale faces: only the part of the field over the threshold UnderC.y glows, so a high threshold leaves a few
+                // bright faces on the plain deck instead of an even veil (check A, Dec 12: 85% of the lift was even).
+                uLit = saturate((lit - UnderC.y) / max(1.0 - UnderC.y, 0.05)) * slot * uW;
+                // The deck's own glow (DeckGlow, below), modulated about its mean: brighter on the lit faces, darker in the
+                // pouches, by UnderA.x. Mean-free, so the deck's level stays main's while it takes the field's texture.
+                uMod = max(1.0 + UnderA.x * (2.0 * lit - 1.0) * uW, 0.0);
             }
         }
 """
@@ -6374,10 +6380,10 @@ STORM_UNDERSIDE_APPLY = """
     {
         // The sun's light on a level surface, gone with the sun (no glow at dusk or night: #932's lesson).
         float uSun = saturate(SunLum.w * 8.0);
+        // Debug 5: the deck's own glow taken away where the field is (what lights the plain deck?); other probes leave it.
+        if (uDbg != 0) uMod = uDbg == 5 ? 1.0 - uW : 1.0;
         [branch] if (uDbg == 0)
         {
-            AO = saturate(AO * (1.0 - uDark));
-            Albedo *= 1.0 - UnderC.x * uDark;
             Emit += SunLum.rgb * (UnderA.y * uLit * uSun) * d * Density;
         }
         else if (uDbg == 1)
@@ -6404,6 +6410,7 @@ def churn_code(code, churn=True, under=True):
     for marker, block in (("//@STORM_UNDERSIDE_DECL@", STORM_UNDERSIDE_DECL), ("//@STORM_UNDERSIDE@", STORM_UNDERSIDE_CODE),
                           ("//@STORM_UNDERSIDE_APPLY@", STORM_UNDERSIDE_APPLY)):
         c = c.replace(marker, block.strip("\n") if under else "")
+    c = c.replace("UNDER_MOD", "uMod" if under else "1.0")
     for k, v in (("CHURN_NEAR", CHURN["NearM"]), ("CHURN_FAR", CHURN["FarM"])):
         c = c.replace(k, repr(float(v)))
     return c
@@ -6692,10 +6699,10 @@ def cache_code(under=True):
     # (The cache keeps no emission: the far clouds' city glow is added where M_SkyDome composites them.)
     # (Nor a deck's glow: under a closed deck the cache steps aside, bClosedDeck.)
     # (Nor the churn's motion, docs/sky-churn/: the panorama has no time term; its underside lumps are the still ones.)
-    # docs/storm-underside/: nor emission, so the underside's pale faces lift the sky-light share instead (UnderC.y), and its
-    # rolls are resolved against the cache's own step (h: coarser than the live march's). Its shadow rays skip the block.
+    # docs/storm-underside/: nor the underside: the field fades out by the split (CacheSplit.x), so the cache's copy is 0
+    # (its darkening alone drew a band at the horizon, Dec 12). The block stays compiled in for the shared code's sake.
     body = "float4 GlowLum = 0.0; float4 GlowA = 0.0; float4 GlowB = 0.0; float4 DeckGlow = 0.0; float4 Churn = 0.0;\n" + cloud_code(False, under, "max(stepM, h)")
-    ao_v = "ao = AO + UnderC.y * uLit * saturate(SunLum.w * 8.0) * (uDbg == 0 ? 1.0 : 0.0);" if under else "ao = AO;"
+    ao_v = "ao = AO;"
     view = "float ShadowD = 0.0;\n" + body.replace("return d * Density;", "dens = d * Density; " + ao_v + " alb = dot(Albedo, float3(0.3, 0.59, 0.11));")
     shadow = "float ShadowD = 1.0;\n" + body.replace("return d * Density;", "sd = d * Density;")
     return HASH12_HLSL + CACHE_HEAD + view + CACHE_SHADOW + shadow + CACHE_TAIL

@@ -22,9 +22,9 @@ namespace SailingStormUnderside
 {
 	inline constexpr int32 kNumbers = 12;
 	/** The defaults (keep in step with UNDER in scripts/make_materials.py: Tools/clouds/check_sky_churn.py checks them). */
-	inline constexpr float kUnderDefaults[12] = { 0.35f, 0.012f, 0.35f, 1.0f, 900.0f, 2500.0f, 350.0f, 0.0f, 0.5f, 0.25f, 2.0f, 400.0f };
+	inline constexpr float kUnderDefaults[12] = { 0.0f, 0.012f, 0.35f, 1.0f, 900.0f, 2500.0f, 350.0f, 0.0f, 0.5f, 0.0f, 2.0f, 400.0f };
 	inline constexpr int32 kDebugIndex = 7;   // B.w
-	inline constexpr int32 kDebugModes = 4;
+	inline constexpr int32 kDebugModes = 5;
 
 	/** The defaults, then the first numbers of List (comma, space or semicolon separated) over them, then Debug (>= 0) as
 	 *  the debug mode (clamped to 0..kDebugModes). Returns how many numbers List set. */
