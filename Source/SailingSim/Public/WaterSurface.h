@@ -15,6 +15,7 @@
 #include "WaterSurface.generated.h"
 
 struct FLakeData;
+struct FSailingWakeInputs;
 namespace Sailing { class FLakeTerrain; }
 
 class UProceduralMeshComponent;
@@ -23,6 +24,11 @@ class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UTexture2D;
+class UTextureRenderTarget2D;
+class FSailingWaveFFTState;
+struct FGpuDetailCheck;
+class FSailingWakeState;
+struct FGpuWakeReadback;
 namespace Sailing { class FWaveField; class FWindField; }
 
 /**
@@ -97,6 +103,8 @@ public:
 	 *  (Ahead). The frame pair has to advance when Ahead passes the newer frame, not when the clock does, or the blend
 	 *  clamps at the newer frame and the chop holds, then jumps (under half speed on ~30% of the PC's frames). */
 	static constexpr double kDetailStepSeconds = 1.0 / 30.0;
+	/** GPU water: the minute the packed modes are rotated to (float phase stays small: docs/gpu-water). */
+	static double GpuModesBase(double T) { return FMath::FloorToDouble(T / 60.0) * 60.0; }
 	/** Film mode's -SailingRecordLog: the short-wave pair, the workers in flight and the wake's render clock, one line. */
 	FString FilmDebugState() const;
 	/** The render clock's step, smoothed (the next frame's length is predicted from it): a frame that repeats the
@@ -362,6 +370,12 @@ private:
 	void UpdateFarCaps(float DeltaSeconds);
 	/** Steps the wake grid with every hull in range and uploads it. */
 	void UpdateWakeGrid(float DeltaSeconds);
+	/** The wake switches (bow waves 2-4, frigate teeth's fit, fill and head) on a grid before it steps, CPU or GPU. */
+	static void ApplyWakeSwitches(FWakeGrid& Grid);
+	/** docs/gpu-water/: a grid's switches, stamp and hull terms for the GPU solver (the same stamp StepOnce makes). */
+	static void FillGpuWakeStamp(FWakeGrid& Grid, const TArray<FWakeGrid::FHull>& Hulls, const TArray<float>& Laps, FSailingWakeInputs& In);
+	/** Every hull in the wake grid's reach (shapes copied for a worker), after fitting the grid's cell to the player's boat. */
+	void GatherWakeHulls(TSharedPtr<TArray<Sailing::FHullShape>, ESPMode::ThreadSafe>& Shapes, TArray<FWakeGrid::FHull>& Hulls);
 	/** Medium and High: the player's hull plan for M_WaterV4, which drops the water inside it (no sea in the cockpit). */
 	void UpdateHullClip();
 	/** Makes the water material instance for the tier and binds every map to it. */
@@ -541,6 +555,97 @@ private:
 	int32 WakeFoamN = 0;
 	TFuture<FDetailUploadPtr> PendingUpload;
 	bool bUploadPending = false;
+
+	// docs/gpu-water/ (Jan 15 update, opt-in until the Mac and PC gates and Bean's look): the short waves on the GPU at the
+	// frame's own time (SailingWaveFFTRender) into render targets the material reads in the maps' place. The CPU keeps only
+	// what it reads itself (the chop's and the long chop's whitecap Jacobian for the cap thresholds and the foam grid): no
+	// ripples or capillaries, no blend into maps, no packing, no uploads. -SailingGpuWater[=0|1] or sailing.GpuWater.
+	bool bGpuDetail = false;
+	/** Whether this run asks for the GPU short waves (the switch; the water also needs V4 and a renderer). */
+	static bool GpuDetailWanted();
+	/** DetailA, B, C, D, E, RippleB, CapillaryB as render targets (GpuMap*). */
+	enum EGpuMap { GpuMapA = 0, GpuMapB, GpuMapC, GpuMapD, GpuMapE, GpuMapRipple, GpuMapCapillary, GpuMapCount };
+	UPROPERTY(Transient) TArray<TObjectPtr<UTextureRenderTarget2D>> GpuDetailMaps;
+	/** A detail's cascades packed for the GPU at one base time (FWaveDetail::PackModes), with the sea's development they
+	 *  were configured at (the frame's scale is the development now over it). Slots as FSailingWaveFFTInputs. */
+	struct FGpuDetailModes
+	{
+		const Sailing::FWaveDetail* Source = nullptr;
+		TSharedPtr<Sailing::FWaveDetail, ESPMode::ThreadSafe> Keep;   // the detail the modes came from (its specs)
+		double TBase = 0.0;
+		double Development = 1.0;
+		uint64 Id = 0;
+		int32 N[4] = { 0, 0, 0, 0 };
+		double Tile[4] = { 1.0, 1.0, 1.0, 1.0 };
+		TSharedPtr<const TArray<FVector4f>, ESPMode::ThreadSafe> Modes[4];
+	};
+	using FGpuDetailModesPtr = TSharedPtr<FGpuDetailModes, ESPMode::ThreadSafe>;
+	/** Packs every cascade of D (long chop at LongIndex) at base time TBase (a worker can run it). */
+	static FGpuDetailModesPtr PackGpuModes(const TSharedPtr<Sailing::FWaveDetail, ESPMode::ThreadSafe>& D, int32 LongIndex, double TBase, double Development, uint64 Id);
+	FGpuDetailModesPtr GpuModes;
+	TFuture<FGpuDetailModesPtr> PendingGpuModes;
+	bool bGpuModesPending = false;
+	uint64 GpuModesCounter = 0;
+	double DetailDevelopmentNow = 1.0;   // the sea's development this frame (UpdateDetail's P.Development)
+	float GpuCapFirst = 0.5f, GpuCapStep = 0.05f;   // the fold table's thresholds from the CPU's cap solve (CapTable)
+	TSharedPtr<FSailingWaveFFTState, ESPMode::ThreadSafe> GpuDetailState;
+	/** Makes or drops the render targets for the switch and the tier, and binds them (CreateWaterMaterial). */
+	void BindGpuDetailMaps();
+	/** Keeps the GPU's modes on the drawn detail and the current minute, and renders this frame's maps (Tick, after UpdateDetail). */
+	void UpdateGpuDetail();
+	/** -SailingGpuWaterCheck: every 2 s the chop's first row read back and held against FWaveDetail::Evaluate (logged). */
+	TSharedPtr<FGpuDetailCheck, ESPMode::ThreadSafe> GpuCheck;
+	double GpuCheckNext = 0.0;
+	void UpdateGpuDetailCheck(double T, double Scale);
+
+	/** docs/gpu-water/ part 2: the wake grid on the GPU (with the short waves, unless -SailingCpuWake): stepped at the
+	 *  frame's own time into GpuWakeMap, bound as both WakeGrid and WakeGridPrev (no blend). The CPU grid (Wake) keeps the
+	 *  place and makes the hull stamp; its surface is read back a few frames late for the bow curl and the foam grid. */
+	bool bGpuWake = false;
+	bool bGpuWakeReset = true;
+	int32 GpuWakeN = 0;
+	float GpuWakeCell = 0.f;
+	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> GpuWakeMap;
+	TSharedPtr<FSailingWakeState, ESPMode::ThreadSafe> GpuWakeState;
+	TSharedPtr<FGpuWakeReadback, ESPMode::ThreadSafe> GpuWakeRead;
+	bool GpuWakeWanted() const;
+	/** Turns the GPU wake on or off (to GpuWakeWanted), rebinding the water's wake maps. */
+	void SwitchGpuWake();
+	void UpdateGpuWake(float DeltaSeconds);
+	/** Takes a finished readback for DrawnWakeHeightAt and the foam grid; asks for the next. */
+	void PollGpuWakeReadback();
+
+	/** docs/gpu-water/ part 3 (hull flow, V5): on with the GPU wake (sailing.HullFlow, -SailingNoHullFlow compares): the
+	 *  bubbles under the water (the main grid's from its slick, the fine grid's own), waterline foam for the nearest other
+	 *  boats (HullFlow::kLapBoats), and on High and Ultra the fine hull grid with its dense water patch. */
+	static bool HullFlowOn();
+	bool bHullFlow = false;
+	/** The fine hull grid (High, Ultra): FineWake keeps its place and makes its stamp, the GPU holds its surface in
+	 *  FineWakeMap (height, foam, bubbles, fold), bound as WakeGridPrev with WakeBlend 2 (M_WaterV4's fine mode) and its
+	 *  rect as WakeGridRectPrev. */
+	FWakeGrid FineWake;
+	bool bFineWakeOn = false;
+	bool bFineWakeReset = true;
+	int32 FineWakeN = 0;
+	float FineWakeCell = 0.f;
+	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> FineWakeMap;
+	TSharedPtr<FSailingWakeState, ESPMode::ThreadSafe> FineWakeState;
+	/** The dense water patch over the fine grid (HullFlow::kPatchQuads*): M_WaterV4 with custom primitive data 0 = -1 (the
+	 *  rings carry their spacing there, which tells the shader how far to drop them under it: HullPatch). */
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> HullPatch;
+	float HullPatchSpacing = 0.f;
+	int32 HullPatchQuads = 0;
+	/** The player's boat's length (m), from GatherWakeHulls (the fine grid's cell). */
+	float WakePlayerLength = 0.f;
+	/** The fine grid and patch this frame (after the main grid's UpdateGpuWake has built In for its own hulls). */
+	void UpdateFineWake(float Dt, bool bMainReset, const TArray<FWakeGrid::FHull>& Hulls, const TArray<float>& Laps,
+		const TArray<FWakeGrid::FKick>& Kicks);
+	void UpdateHullPatch();
+	/** Each hull's waterline foam (HullFlow::LapFor) for the nearest HullFlow::kLapBoats other boats, 0 for the rest and
+	 *  the player's. */
+	void WakeLaps(const TArray<FWakeGrid::FHull>& Hulls, TArray<float>& OutLaps) const;
+	/** Turns the fine grid and patch off (unbinds the fine mode). */
+	void StopFineWake();
 	FWakeGrid Wake;  // stepped on a worker: touched by the game thread only while no step is pending
 	struct FWakeFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; int32 N = 0; float Cell = 0.f; int64 Steps = 0; };
 	TFuture<FWakeFrame> PendingWake;

@@ -33,7 +33,9 @@ void SailingCopyTexelsToReadback(FRHICommandListImmediate& RHICmdList, FRHITextu
 	Parameters->Dest = GraphBuilder.CreateUAV(Dest);
 	Parameters->Count = uint32(Count);
 	TShaderMapRef<FSailingProbeCopyCS> Shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-	FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingProbeCopyCS"), Shader, Parameters, FIntVector(1, 1, 1));
+	// (8 texels a group: one group copied only the first 8 of a longer row, and the rest of the buffer was whatever the pool
+	// held: the GPU water check's row, PC on #902 Dec 11.)
+	FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("SailingProbeCopyCS"), Shader, Parameters, FIntVector(FMath::DivideAndRoundUp(Count, 8), 1, 1));
 	AddEnqueueCopyPass(GraphBuilder, &Readback, Dest, uint32(Count) * sizeof(FVector4f));
 	GraphBuilder.Execute();
 }

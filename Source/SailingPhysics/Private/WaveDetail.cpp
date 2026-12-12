@@ -248,6 +248,29 @@ namespace Sailing
 			}
 	}
 
+	void FWaveDetail::PackModes(int CascadeIndex, double TBase, std::vector<float>& Out) const
+	{
+		const FCascade& C = Cascades[CascadeIndex];
+		const size_t NN = C.Modes.size();
+		Out.assign(NN * 8, 0.f);
+		for (size_t Idx = 0; Idx < NN; ++Idx)
+		{
+			const FMode& M = C.Modes[Idx];
+			float* P = &Out[Idx * 8];
+			P[4] = float(M.Kx);
+			P[5] = float(M.Ky);
+			P[6] = float(M.K);
+			P[7] = float(M.Omega);
+			if (M.K <= 0.0) continue;
+			const std::complex<double> E(std::cos(M.Omega * TBase), std::sin(M.Omega * TBase));
+			const std::complex<double> A = M.H0 * E, B = M.H0MinusConj * std::conj(E);
+			P[0] = float(A.real());
+			P[1] = float(A.imag());
+			P[2] = float(B.real());
+			P[3] = float(B.imag());
+		}
+	}
+
 	void FWaveDetail::ToGrid(const FCascadeSpec& S, double X, double Y, double& OutX, double& OutY)
 	{
 		const double C = std::cos(S.Rotation), Sn = std::sin(S.Rotation);

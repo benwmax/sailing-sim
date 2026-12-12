@@ -22,6 +22,7 @@ namespace Sailing
 		RandomDay,       // seeded mix of the above, chosen and varied by the seed
 		Mistral,         // prologue step 4: a cold northwesterly gale (32 kn gusting 40), light rain, a short steep sea, a squall
 		ClearMistral,    // Wide World Rendering PR 4: the classic mistral day, 24 kn gusting 32 from the NW, cloudless, 60 km
+		Hurricane,       // docs/hurricane/: a hurricane with a moving centre (FHurricane): outer bands Force 9-10 at the start
 		Count
 	};
 
@@ -80,6 +81,9 @@ namespace Sailing
 		// The sea the weather brings, where it is not the world's climatology (the mistral's fetch-limited sea); unset: 0 / < 0.
 		double WindSeaHsM = 0.0, WindSeaTpS = 0.0;
 		double SwellHsM = -1.0, SwellTpS = 0.0, SwellFromDeg = 0.0;
+		// docs/hurricane/: the hurricane (bActive) whose wind, rain, sky and sea these are: the state's single values are the
+		// boat's (LocalizeHurricane), and RainRateAt and the wind field read the storm at any point.
+		FHurricane Hurricane;
 		// W5b: on a real day, the day itself (its radar), the local hour at weather time 0 and where the replay is anchored.
 		std::shared_ptr<const FWeatherDay> Day;
 		double DayStartHour = 0.0, RadarOffsetX = 0.0, RadarOffsetY = 0.0;
@@ -88,6 +92,12 @@ namespace Sailing
 		SAILINGPHYSICS_API double RainAt(double X, double Y, double FrontTime) const;
 		/** Rain rate (mm/h) at a point and altitude. */
 		SAILINGPHYSICS_API double RainRateAt(double X, double Y, double Z, double FrontTime) const;
+		/**
+		 * docs/hurricane/: sets the single values (the wind, its gustiness, the rain, cloud, darkness, visibility and the sea)
+		 * to the hurricane's at a point and time (T on the storm's clock, the one the game shifts T0 onto). SeaCapM caps the
+		 * sea's total height (FHurricane::kSeaCapM: what the FFT ocean draws today). No-op without a hurricane.
+		 */
+		SAILINGPHYSICS_API void LocalizeHurricane(double X, double Y, double T, double SeaCapM = FHurricane::kSeaCapM);
 		/** Air temperature (C) at a point: the day's, less the storm's cold pool there. */
 		SAILINGPHYSICS_API double AirTempAt(double X, double Y, double FrontTime) const;
 		/** W8: sets CloudCover, CloudDarkness and VisibilityKm for a storm as seen from a point (from how far ahead of
@@ -150,6 +160,16 @@ namespace Sailing
 		 * the prologue's stand-in).
 		 */
 		void SetHoldWind(bool bHold) { bHoldWind = bHold; }
+		/**
+		 * docs/hurricane/: the hurricane's start (Configure keeps these): the wind at the start (kn, and where it blows from)
+		 * picks where the storm is put (FHurricane::PlaceForWind: outer bands, right-front quadrant, a band four minutes off);
+		 * EyeMinutes > 0 puts the start on the track with the eye reaching it then (the set piece, time-compressed).
+		 * Re-places the storm at once if the preset is the hurricane.
+		 */
+		void SetHurricaneStart(double Knots, double FromDeg, double EyeMinutes = 0.0);
+		const FHurricane& GetHurricane() const { return HurricaneStorm; }
+		static constexpr double kHurricaneStartKnots = 45.0;   // Force 9 (41-47 kn): Bean's "outer bands Force 9-10"
+		static constexpr double kHurricaneFromDeg = 115.0;     // ESE: onshore on the Texas coast, the Gulf to windward
 		bool GetHoldWind() const { return bHoldWind; }
 		/**
 		 * Rain hits (docs/rain-hits/): the Rain preset's rain at a chosen rate (mm/h) instead of its own 18 mm/h, for the
@@ -226,6 +246,9 @@ namespace Sailing
 		double SquallX = 0.0, SquallY = 0.0;
 		double PrevailingFromDeg = std::numeric_limits<double>::quiet_NaN();
 		bool bHoldWind = false;
+		double HurricaneKnots = kHurricaneStartKnots, HurricaneFromDeg = kHurricaneFromDeg, HurricaneEyeMinutes = 0.0;
+		FHurricane HurricaneStorm;
+		void PlaceHurricane();
 		double RainRateMmH = -1.0;
 	};
 }
