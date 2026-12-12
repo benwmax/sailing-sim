@@ -300,7 +300,8 @@ namespace SailCatalog
 		case ESailSky::Rain:
 		case ESailSky::LightRain:
 		case ESailSky::SteadyRain:
-		case ESailSky::Gale: return ELoadingLook::Grey;   // docs/ocean-gale/: a grey sea under the gale's deck (no shelf cloud)
+		case ESailSky::Gale:   // docs/ocean-gale/: a grey sea under the gale's deck (no shelf cloud)
+		case ESailSky::Hurricane: return ELoadingLook::Grey;   // docs/hurricane/: the same grey under the storm's deck
 		default: break;
 		}
 		return SunElevationDeg(K.LocalHour, K.Month, K.Day, WorldIndex) < 12.0 ? ELoadingLook::LowSun : ELoadingLook::Day;
@@ -440,6 +441,11 @@ namespace SailCatalog
 		if (Sky == int32(ESailSky::Waterspouts))
 			S += TEXT("Warm and showery: waterspouts form under the cloud line offshore and drift with it. Close up a spout's wind ")
 				TEXT("can knock a boat flat. Watch where each one is heading and sail at right angles to its track to stay clear. ");
+		// docs/hurricane/: the Hurricane card (FHurricane's outer bands). Plain words: what it is, what it will do, what to do.
+		if (Sky == int32(ESailSky::Hurricane))
+			S += TEXT("A hurricane is about 120 km (75 miles) away and slowly coming closer. You are in its outer rain bands: ")
+				TEXT("the first rain band reaches you within minutes, then one about every 45 minutes, ten minutes of blinding rain and stronger wind each, and the seas are 4 to 5 m (13 to 16 ft). ")
+				TEXT("No sailor goes out in this on purpose: reef right down (make the sail as small as it goes) and expect to be knocked flat. ");
 		S += FString::Printf(TEXT("Sunset %s."), *ClockText(SunsetHour(Month, Day, WorldIndex)));
 		return S;
 	}
