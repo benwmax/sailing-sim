@@ -564,6 +564,25 @@ def late_translucency(mat):
         unreal.log_warning("M_RainLate: could not set the after-motion-blur pass (%s)" % e)
 
 
+# docs/rain-late (RainBlur.h's late route): the after-motion-blur pass draws without a depth test, so a late streak would
+# draw over the sail, the mast and the cabin's inside. It fades itself out where the scene is nearer than it: the scene's
+# depth against its own, soft over LateFade cm (RainBlur.h LateFadeCm) so the depth picture's jitter shows no edge.
+RAIN_LATE_FADE_CODE = """
+return Op * saturate((Scene - Pix) / max(Fade, 1.0));
+"""
+
+
+def late_depth_fade(mat, op, x, y):
+    """The late rain's coverage, cut where the scene is nearer (RAIN_LATE_FADE_CODE)."""
+    scene = node(mat, unreal.MaterialExpressionSceneDepth, x - 250, y + 60)
+    pix = node(mat, unreal.MaterialExpressionPixelDepth, x - 250, y + 130)
+    fade = scalar(mat, "LateFade", 75.0, x - 250, y + 200)
+    c = custom(mat, RAIN_LATE_FADE_CODE, ["Op", "Scene", "Pix", "Fade"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, x, y)
+    for a, b in ((op, "Op"), (scene, "Scene"), (pix, "Pix"), (fade, "Fade")):
+        connect(a, "", c, b)
+    return c
+
+
 def build_rain(name="M_Rain", late=False):
     mat = new_material(name)
     if late:
@@ -598,6 +617,8 @@ def build_rain(name="M_Rain", late=False):
     op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
     connect(c, "", op, "A")
     connect(amount, "", op, "B")
+    if late:
+        op = late_depth_fade(mat, op, -150, 0)
     tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
     glint = vector(mat, "SunGlint", (0, 0, 1, 0), -500, 500)
     lit = custom(mat, RAIN_GLINT_CODE, ["RainColor", "SunGlint", "WP", "Cam"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -350, 450)
@@ -609,7 +630,7 @@ def build_rain(name="M_Rain", late=False):
 
 
 def build_rain_late():
-    """M_RainLate: M_Rain drawn after motion blur (-SailingRainLate, Rain v2's TAA test)."""
+    """M_RainLate: M_Rain drawn after motion blur with the depth fade (RainBlur.h's late route, docs/rain-late/)."""
     build_rain("M_RainLate", late=True)
 
 
@@ -645,9 +666,11 @@ return tent * head * inside * nearFade * farFade;
 """
 
 
-def build_rain_drops():
+def build_rain_drops(name="M_RainDrops", late=False):
     """M_RainDrops (Rain v2 drop box, High and Ultra): unlit see-through drops placed by WPO from seeds and the sim clock."""
-    mat = new_material("M_RainDrops")
+    mat = new_material(name)
+    if late:
+        late_translucency(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
@@ -680,11 +703,18 @@ def build_rain_drops():
     op = node(mat, unreal.MaterialExpressionMultiply, -250, 200)
     connect(c, "", op, "A")
     connect(amount, "", op, "B")
+    if late:
+        op = late_depth_fade(mat, op, -150, 0)
     tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -500, 400)
     rain_light(mat, tint, op, -100, 350)
     MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
+def build_rain_drops_late():
+    """M_RainDropsLate: the drop box drawn after motion blur with the depth fade (RainBlur.h's late route)."""
+    build_rain_drops("M_RainDropsLate", late=True)
 
 
 # ---------------------------------------------------------------- rain curtains (W5b)
@@ -8807,6 +8837,7 @@ build(build_shore_plants)
 build(build_rain)
 build(build_rain_late)
 build(build_rain_drops)
+build(build_rain_drops_late)
 build(build_rain_curtain)
 build(build_rain_wall)
 build(build_waterspout)

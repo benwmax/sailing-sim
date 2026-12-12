@@ -27,7 +27,14 @@
  * -SailingDebugRain logs the applied amounts once a sim second.
  *
  * Given up: the game's light motion blur (amount 0.25, at most 2 percent of the width) is absent while it rains; the
- * streaks already carry the sense of motion. The proper fix (Jan 15) draws the rain after motion blur, a material change.
+ * streaks already carry the sense of motion.
+ *
+ * The late route (docs/rain-late/, off by default until its checks pass): the rain layers and the near drops drawn in the
+ * after-motion-blur translucency pass (M_RainLate, M_RainDropsLate), so the blur has already happened when a streak is
+ * drawn and cannot smear it. That pass has no depth test, so both materials fade each streak out where the scene is nearer
+ * than it (scene depth against its own, over LateFadeCm). The route is live only when every streak the tier draws is late
+ * (LateRouteLive); then the term stays 1 and the world keeps its blur in rain. -SailingRainLate opts in, -SailingRainEarly
+ * forces this file's first rule (the streaks in the normal pass, the blur off in rain).
  */
 namespace SailingRainBlur
 {
@@ -41,10 +48,68 @@ namespace SailingRainBlur
 	inline constexpr float LookAmount = 0.25f;
 	inline constexpr float EngineAmount = 0.5f;
 
-	/** Where the term is heading: 1 with no streaks drawn, falling to 0 as the rain at the camera reaches FullRain. */
-	inline float Target(float RainHere, bool bStreaksDrawn)
+	/** The late route's default (on since the PC's W942 to W942I checks, Dec 12 2026: a late cut is this one line). */
+	inline constexpr bool LateByDefault = true;
+	/** The late materials' soft edge where the scene is nearer than a streak (cm): wider than the depth picture's jitter. */
+	inline constexpr float LateFadeCm = 75.f;
+
+	/** The late route draws the fine far streaks the normal pass's temporal upscaler erased (storm thread, step A: about five
+	 *  times the streaks on matched crops, all fine short far ones). Per-layer strength for the look ladder, near to far:
+	 *  -SailingRainLateGain="g0,g1,g2,g3" (missing entries stay 1, each held to 0..2). */
+	inline constexpr int32 LateGainLayers = 4;
+	inline void ParseLateGains(const FString& Text, float (&Out)[LateGainLayers])
 	{
-		if (!bStreaksDrawn || RainHere <= VisibleRain) return 1.f;
+		for (float& G : Out) G = 1.f;
+		TArray<FString> Parts;
+		Text.ParseIntoArray(Parts, TEXT(","), false);
+		for (int32 I = 0; I < Parts.Num() && I < LateGainLayers; ++I)
+		{
+			const FString P = Parts[I].TrimStartAndEnd();
+			if (!P.IsEmpty() && P.IsNumeric()) Out[I] = FMath::Clamp(FCString::Atof(*P), 0.f, 2.f);
+		}
+	}
+
+	/** Each tier's late look (storm thread's picks on the PC, Dec 12 2026, docs/rain-late/): drawn late, the thin streaks and
+	 *  near drops the normal pass's temporal AA used to fade read heavier, most on TAA tiers (Medium at 67%, High native),
+	 *  so their far layers and near drops are drawn lighter until the rain's ink matches the normal pass's (0.85 to 1.2 of
+	 *  it in the chase and at the helm). Ultra (TSR at native) matched at full strength. Low draws Medium's two layers and
+	 *  no drops. -SailingRainLateGain / -SailingRainLateDropGain replace these. */
+	struct FLateLook
+	{
+		float Layers[LateGainLayers];
+		float Drops;
+	};
+	inline FLateLook LateLookFor(int32 QualityTier)   // ESailingQuality: 0 Low, 1 Medium, 2 High, 3 Ultra
+	{
+		switch (QualityTier)
+		{
+		case 0:
+		case 1: return { { 1.f, 0.2f, 1.f, 1.f }, 0.2f };     // W942I rung MB
+		case 2: return { { 1.f, 0.3f, 0.3f, 1.f }, 0.15f };   // W942I rung HC
+		default: return { { 1.f, 1.f, 1.f, 1.f }, 1.f };      // W942: matched at full
+		}
+	}
+
+	/** Is the late route asked for: -SailingRainEarly wins, then -SailingRainLate, then the default; never with the classic
+	 *  rain (its two old cylinders have no late material). */
+	inline bool LateRouteWanted(bool bArgLate, bool bArgEarly, bool bClassicRain)
+	{
+		if (bClassicRain || bArgEarly) return false;
+		return bArgLate || LateByDefault;
+	}
+
+	/** Is it live: wanted, the layers took M_RainLate, and the drop box either took M_RainDropsLate or draws no drops. A
+	 *  half-late rain keeps the blur off: one streak left in the normal pass is enough to draw a bar. */
+	inline bool LateRouteLive(bool bWanted, bool bLayersLate, int32 Drops, bool bDropsLate)
+	{
+		return bWanted && bLayersLate && (Drops == 0 || bDropsLate);
+	}
+
+	/** Where the term is heading: 1 with no streaks drawn (or every streak drawn after the blur), falling to 0 as the rain
+	 *  at the camera reaches FullRain. */
+	inline float Target(float RainHere, bool bStreaksDrawn, bool bLateLive = false)
+	{
+		if (bLateLive || !bStreaksDrawn || RainHere <= VisibleRain) return 1.f;
 		return 1.f - FMath::SmoothStep(VisibleRain, FullRain, RainHere);
 	}
 
