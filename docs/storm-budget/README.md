@@ -48,6 +48,28 @@ Scud v4 on High: 21.20 vs 21.19 ms without. Batch 1 now costs about 0 on Medium 
 Removing the hard sun from under the deck (batch 1) may give a little back: the sun's shadow pass still runs (the light
 stays on for the sky), only its direct light on the scene goes.
 
+## Dec 9: the textured underside on Medium and High, dock puddles on High
+
+Bean's card (Dec 9, storm budget): the textured underside to Medium and High under a storm deck and dock puddles to
+High, each tier only with 2 fps over its floor. The room quoted on the card (lake storm High 48.0, Medium 66.2; slip High
+46.3, main beee62fde) was `bench-mac.sh` on the default camera, not the gate's views: on the gate's lake storm view main
+reads about 46 on High (45.9 and 46.3 in two Mac sessions on Dec 9; 45.9 on Dec 5) and 63.1-63.5 on Medium. So High
+reverted (underside and puddles stay Ultra only; head on High's shelf-arriving view also cost 1.27-1.41 ms). Medium passed
+on cost (gate storm head 62.9, 62.7 and 62.6; shelf with the front held at four weather times, worst +0.24 ms) but not on
+look, so the change did not merge for Dec 18 and the underside moves to Jan 15 as a rework on every tier (PR #923 parked).
+The look (Mac, Dec 9, photo mode held 2 m up, rain, drops and curtains off): under the deck (WT 200, inside the rain) and
+under the shelf ahead of the rain (WT 160 and 170, facing the deck, pitch 40 and 60), Medium and Ultra, underside on
+against off is an even darkening of the deck, about 1% as built, 5-6% with eat and tone forced to 4 times, and the same
+forced at 3 stops more exposure (`-SailingEV=-5`, deck luma 140): no bands or lumps in any frame (mean difference under 5.5
+of 255). Leads for the rework: the billow under the base is read at the march footprint's mip, which may average the
+2 km tile to its mean (then `gap` is nearly even); the pale half of the tone is clamped by `saturate(AO * underTone)`; the
+block also runs in the shadow rays. A tier keeps the underside only if
+the head is still 2 fps over its floor on the lake storm and shelf-arriving views (High 47, Medium 62); fair weather must
+stay within noise of main (the sky keeps the churn-only variant there). Puddles stay on High unless High misses even with
+the underside off. Measured prices on this head (Mac, main against head, alternating, 3 rounds or 5 if a config swings by
+0.4 ms; each item off against on in the head with `-SailingUnderside=0` and `-SailingPuddles=0`): the numbers
+above.
+
 ## Rules
 
 - Measure each batch on the reference set's eight views on Medium and High (and Ultra on the PC) against the set taken just

@@ -3,6 +3,7 @@
 #include "RainV2.h"
 #include "RainBlur.h"
 #include "StormSky.h"
+#include "StormUnderside.h"
 #include "StormSunShadows.h"
 #include "GroundDress.h"
 #include "SoundCaptions.h"
@@ -67,26 +68,80 @@ namespace
 {
 	constexpr float kCloudBaseKm = 1.4f;
 
-	// docs/sky-churn/: the compiled cloud materials (CLOUD_VARIANTS and CACHE_VARIANTS in make_materials.py). A block
-	// compiled in but switched off at run time still cost the march about 0.4 ms on the Mac's High (its registers), so a
-	// tier gets the material with only the code it uses: Ultra the full one (churn and textured underside), Medium and
-	// High the churn one. -SailingUnderside=1 asks for the full one on any tier; -SailingSkyVariant=full|churn|plain
-	// (plain = the sky as it was before the storm sky) is for measuring.
+	// docs/sky-churn/: the compiled cloud materials (CLOUD_VARIANTS and CACHE_VARIANTS in make_materials.py): M_CloudLayers
+	// (churn and the textured underside), _Churn (churn only: main's sky on Medium and High before Dec 11) and _Plain (the
+	// sky before the storm sky). A block compiled in but switched off at run time still costs the march its registers, so
+	// a tier gets a material with only the code it uses.
+	// docs/storm-underside/ (Dec 11 rework, Bean's "High and Medium get the cloud texture" and the Dec 18 plan): Medium, High
+	// and Ultra all take M_CloudLayers for the whole session (the reworked underside is view samples only, inside the storm
+	// branch, and reads no texture). -SailingUnderSwap=1 is #923's design instead (Medium and High on the churn one in fair
+	// weather, the full one while a storm is in play: UpdateSkyVariant), kept for the fair-weather cost pair.
+	// -SailingUnderside=0 keeps Medium and High on the churn one (main's sky) and turns the underside off in Ultra's;
+	// =1 the full one on any tier; -SailingSkyVariant=full|churn|plain holds one variant all session, for measuring.
 	enum class ESkyVariant : uint8 { Full, Churn, Plain };
+
+	/** -SailingUnderside=<0|1>, or -1 when not given. */
+	int32 UndersideArg()
+	{
+		int32 Under = -1;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderside="), Under);
+		return Under < 0 ? -1 : (Under != 0 ? 1 : 0);
+	}
+
+	/** -SailingUnderSwap=1: #923's churn-in-fair-weather swap on Medium and High (for the cost pair). */
+	bool UnderSwapArg()
+	{
+		int32 Swap = 0;
+		FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderSwap="), Swap);
+		return Swap != 0;
+	}
+
+	bool SkyVariantArg(ESkyVariant& Out)
+	{
+		FString Arg;
+		if (!FParse::Value(SailingArgs::Dev(), TEXT("SailingSkyVariant="), Arg)) return false;
+		if (Arg.Equals(TEXT("full"), ESearchCase::IgnoreCase)) { Out = ESkyVariant::Full; return true; }
+		if (Arg.Equals(TEXT("churn"), ESearchCase::IgnoreCase)) { Out = ESkyVariant::Churn; return true; }
+		if (Arg.Equals(TEXT("plain"), ESearchCase::IgnoreCase)) { Out = ESkyVariant::Plain; return true; }
+		return false;
+	}
+
+	/** Medium and High swap between the churn and full variants with the storm (UpdateSkyVariant) only with -SailingUnderSwap=1. */
+	bool SkySwapsWithStorm()
+	{
+		ESkyVariant Unused = ESkyVariant::Full;
+		if (SkyVariantArg(Unused) || UndersideArg() >= 0 || !UnderSwapArg()) return false;
+		const ESailingQuality Q = USailingSettings::Get()->Quality;
+		return Q == ESailingQuality::Medium || Q == ESailingQuality::High;
+	}
 
 	ESkyVariant PickSkyVariant()
 	{
-		ESkyVariant V = USailingSettings::Get()->Quality >= ESailingQuality::Ultra ? ESkyVariant::Full : ESkyVariant::Churn;
-		int32 Under = 0;
-		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderside="), Under) && Under != 0) V = ESkyVariant::Full;
-		FString Arg;
-		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingSkyVariant="), Arg))
-		{
-			if (Arg.Equals(TEXT("full"), ESearchCase::IgnoreCase)) V = ESkyVariant::Full;
-			else if (Arg.Equals(TEXT("churn"), ESearchCase::IgnoreCase)) V = ESkyVariant::Churn;
-			else if (Arg.Equals(TEXT("plain"), ESearchCase::IgnoreCase)) V = ESkyVariant::Plain;
-		}
+		const ESailingQuality Q = USailingSettings::Get()->Quality;
+		ESkyVariant V = ESkyVariant::Full;
+		if (Q < ESailingQuality::Ultra && (UndersideArg() == 0 || SkySwapsWithStorm())) V = ESkyVariant::Churn;
+		SkyVariantArg(V);
 		return V;
+	}
+
+	/** docs/storm-underside/: the underside's twelve look numbers (StormUnderside.h), with -SailingUnder= and
+	 *  -SailingUnderDebug= over the defaults; re-read when a bench list swaps the command line. */
+	const float* UnderNumbers()
+	{
+		static uint32 Gen = MAX_uint32;
+		static float N[SailingStormUnderside::kNumbers] = {};
+		if (Gen != SailingArgs::Generation())
+		{
+			Gen = SailingArgs::Generation();
+			FString List;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingUnder="), List, false);
+			int32 Debug = -1;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderDebug="), Debug);
+			const int32 Set = SailingStormUnderside::Resolve(List, Debug, N);
+			UE_LOG(LogSailing, Display, TEXT("Storm underside: A %.3f %.4f %.3f %.3f, B %.0f %.0f %.0f %.0f (debug), C %.3f %.3f %.3f %.0f (%d set by -SailingUnder)"),
+				N[0], N[1], N[2], N[3], N[4], N[5], N[6], N[7], N[8], N[9], N[10], N[11], Set);
+		}
+		return N;
 	}
 
 	// The variant's material (always cooked: /Game/Materials), or the full one while a variant is not built yet.
@@ -501,6 +556,15 @@ void ASailingEnvironment::BeginPlay()
 			UE_LOG(LogSailing, Log, TEXT("Sky variant: M_CloudLayers%s, %s"), Suffix, CloudCacheVariant ? *CloudCacheVariant->GetName() : TEXT("no cache"));
 			CloudMaterial = UMaterialInstanceDynamic::Create(SkyVariantMaterial(TEXT("M_CloudLayers"), Suffix, CloudLayersMaterial), this);
 			CloudComp->SetMaterial(CloudMaterial);
+			// -SailingUnderSwap=1 on Medium and High: both variants loaded now, so the swap when a storm comes into play loads nothing.
+			bSkyStormSwap = Variant == ESkyVariant::Churn && SkySwapsWithStorm();
+			if (bSkyStormSwap)
+			{
+				SkyLayersFull = CloudLayersMaterial;
+				SkyLayersChurn = CloudMaterial->Parent;
+				SkyCacheFull = CloudCacheMaterial;
+				SkyCachePlain = CloudCacheVariant;
+			}
 			// Graphics G1: more samples on the shadow rays inside the cloud (their jitter was most of the speckle) and, on
 			// High and Ultra, along the view ray. -SailingCloudScale=<view>,<shadow> overrides, for measuring.
 			const ESailingQuality Q = USailingSettings::Get()->Quality;
@@ -769,6 +833,7 @@ void ASailingEnvironment::Tick(float DeltaSeconds)
 	const float SimDt = GM->IsWorldHeld() ? 0.f : DeltaSeconds;
 	UpdateSun(GM->GetDrawnHour());   // photo mode's time of day draws another hour, the clock untouched
 	UpdateClouds(DeltaSeconds);
+	UpdateSkyVariant();
 	UpdateCloudLayers(CamPos);
 	UpdateSkyCache(CamPos, DeltaSeconds);
 	UpdateLowerHemisphere(GetWorld()->GetTimeSeconds());
@@ -1802,6 +1867,52 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 	RainCurtains->MarkRenderStateDirty();
 }
 
+void ASailingEnvironment::UpdateSkyVariant()
+{
+	// -SailingUnderSwap=1 only (#923's Dec 9 design; the default since Dec 11 draws the full sky all session, docs/storm-underside/):
+	// Medium and High draw the textured underside under a storm deck. Its code
+	// costs the march even switched off (about 0.4 ms on High), so fair weather keeps the churn-only variant and the
+	// sky takes the full one when a storm comes into play: at the start of a thunderstorm session, with a real day's
+	// front or with new conditions from the menus, while the deck is still kilometres off (a storm sky's first front is
+	// placed kFrontArrives ahead). It goes back only when the front is gone: new conditions, or a real day's storm window
+	// closed (after kClear, when the storm layer is already empty), never while a deck is overhead. The same swap as the
+	// water's ship wake variant (AWaterSurface::UpdateWaterVariant): a new instance with every value copied over.
+	if (!bSkyStormSwap || !CloudMaterial) return;
+	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	if (!GM) return;
+	const FWeatherState& W = GM->GetWeatherState();
+	const bool bStormFront = W.Front.bActive && !W.bSquall;
+	bool bWant = bSkyUnderside;
+	if (bStormFront && W.Sky[ECloudLayer::Storm].Coverage > 0.0) bWant = true;
+	else if (!bStormFront) bWant = false;
+	if (bWant == bSkyUnderside) return;
+	UMaterialInterface* NextParent = bWant ? SkyLayersFull.Get() : SkyLayersChurn.Get();
+	UVolumetricCloudComponent* CloudComp = Clouds ? Clouds->FindComponentByClass<UVolumetricCloudComponent>() : nullptr;
+	if (!NextParent || !CloudComp) return;
+	const double Start = FPlatformTime::Seconds();
+	UMaterialInstanceDynamic* Next = UMaterialInstanceDynamic::Create(NextParent, this);
+	Next->CopyParameterOverrides(CloudMaterial);   // the weather map, cumulus tops and every value set so far
+	CloudMaterial = Next;
+	CloudComp->SetMaterial(CloudMaterial);
+	bSkyUnderside = bWant;
+	// The far clouds' panorama follows (the full cache keeps the still underside); it redraws column by column as before.
+	UMaterialInterface* Cache = bWant ? SkyCacheFull.Get() : SkyCachePlain.Get();
+	if (Cache)
+	{
+		CloudCacheVariant = Cache;
+		if (CacheMaterial)
+		{
+			UMaterialInstanceDynamic* NextCache = UMaterialInstanceDynamic::Create(Cache, this);
+			NextCache->CopyParameterOverrides(CacheMaterial);
+			NextCache->SetScalarParameterValue(TEXT("CloudUnderside"), bWant ? 1.f : 0.f);
+			CacheMaterial = NextCache;
+			CacheColumn = 0;   // a panorama begun with the other variant starts over (it takes its values at column 0)
+		}
+	}
+	SAIL_LOG(Display, TEXT("Sky variant: %s, %s (storm %s, %.2f ms)"), *NextParent->GetName(), Cache ? *Cache->GetName() : TEXT("no cache"),
+		bWant ? TEXT("in play") : TEXT("gone"), (FPlatformTime::Seconds() - Start) * 1000.0);
+}
+
 void ASailingEnvironment::UpdateStormSky(const FVector& CameraPos, float DeltaSeconds)
 {
 	// docs/sky-churn/ (storm plan rank 2): the storm cloud churns and ragged scud races under its deck.
@@ -1812,14 +1923,18 @@ void ASailingEnvironment::UpdateStormSky(const FVector& CameraPos, float DeltaSe
 	const FVector2D Cam = SailingFrame::ToMap(GetWorld(), CameraPos);
 	const FGustFront& F = W.Front;
 
-	// The textured underside on or off (CloudUnderside, copied to the sky cache): only the full variant has its code
-	// (PickSkyVariant: Ultra, or -SailingUnderside=1). On Medium it cost 0.63 ms in the shelf-arriving view (Mac, Dec 5:
-	// 62.7 -> 60.3 fps), and High had no room for it (docs/storm-budget/). -SailingUnderside=0 turns it off in the full one.
+	// The textured underside on or off (CloudUnderside, copied to the sky cache) and its look numbers (CloudUnderA/B/C,
+	// docs/storm-underside/): only the full variant has its code (PickSkyVariant). -SailingUnderside=0 turns it off in the
+	// full one.
 	if (CloudMaterial)
 	{
 		int32 UnderArg = bSkyUnderside ? 1 : 0;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingUnderside="), UnderArg);
 		CloudMaterial->SetScalarParameterValue(TEXT("CloudUnderside"), UnderArg != 0 ? 1.f : 0.f);
+		const float* N = UnderNumbers();
+		CloudMaterial->SetVectorParameterValue(TEXT("CloudUnderA"), SailingStormUnderside::Vector(N, 0));
+		CloudMaterial->SetVectorParameterValue(TEXT("CloudUnderB"), SailingStormUnderside::Vector(N, 1));
+		CloudMaterial->SetVectorParameterValue(TEXT("CloudUnderC"), SailingStormUnderside::Vector(N, 2));
 	}
 
 	// Churn. -SailingNoChurn compares; -SailingChurnSpeed=<m/s> sets the rise for look rounds (never past the hard cap).
@@ -2634,7 +2749,8 @@ void ASailingEnvironment::UpdateSkyCache(const FVector& CameraPos, float DeltaSe
 		const FVector CacheCam = SailingFrame::ToMapCm(GetWorld(), CameraPos);   // the material's positions are in the map frame
 		CacheMaterial->SetVectorParameterValue(TEXT("CacheCam"), FLinearColor(float(CacheCam.X), float(CacheCam.Y), float(CacheCam.Z), 0.f));
 		static const TCHAR* Vectors[] = { TEXT("WeatherRect"), TEXT("LayerCumulus"), TEXT("LayerStratus"), TEXT("LayerCirrus"), TEXT("FrontA"), TEXT("FrontB"),
-			TEXT("Drift"), TEXT("LayerExtinction"), TEXT("SunLum"), TEXT("SunDir"), TEXT("TracerShadow") };
+			TEXT("Drift"), TEXT("LayerExtinction"), TEXT("SunLum"), TEXT("SunDir"), TEXT("TracerShadow"),
+			TEXT("CloudUnderA"), TEXT("CloudUnderB"), TEXT("CloudUnderC") };   // docs/storm-underside/
 		for (const TCHAR* Name : Vectors)
 		{
 			FLinearColor V;
