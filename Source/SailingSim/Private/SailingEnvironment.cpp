@@ -1545,8 +1545,10 @@ void ASailingEnvironment::AdvanceRainSheets()
 	SheetDirY = -FMath::Sin(SheetFromRad);
 	SheetSpeedMs = FMath::Max(Knots, 0.0) * kKnot;
 	SheetGustMs = float(FMath::Max(Intensity, 0.0) * SheetSpeedMs);
-	// Held for photo mode the clock stops with the world (no sim time passes).
-	SheetClock.Advance(GM->GetSimTime(), SheetSpeedMs);
+	// Held for photo mode the clock stops with the world (no sim time passes). -SailingRainSheetFreeze holds it at 0 (the
+	// bands stay put in the world: the control run that tells the field's travel from the camera's or a card's motion).
+	static SailingArgs::FCachedFlag FreezeSheetsArg(TEXT("SailingRainSheetFreeze"));
+	if (!FreezeSheetsArg.Get()) SheetClock.Advance(GM->GetSimTime(), SheetSpeedMs);
 	// -SailingRainSheets=0: the curtains' old card-fixed veil (main's picture). -SailingRainSheetDepth=<f>: one depth whatever
 	// the gusts (0 even, 0.5 three to one), for the look ladder.
 	static SailingArgs::FCachedFlag DebugSheetsArg(TEXT("SailingDebugRainSheets"));
@@ -1583,6 +1585,19 @@ void ASailingEnvironment::AdvanceRainSheets()
 				SheetClock.Wrapped(SailingRain::SheetRepeatM), SheetClock.Wrapped(SailingRain::CurtainSheetRepeatM), CurtainDepth,
 				SheetCellA, SheetCellB, SheetBend,
 				SheetsOn == 0 ? TEXT(" (off: old veil)") : DebugSheetsArg.Get() ? TEXT(" (debug paint)") : TEXT(""));
+			// Where the drawn curtains are (they never move: 2 km world cells, only turned to face the camera), and the camera.
+			const APlayerCameraManager* CamMgr = UGameplayStatics::GetPlayerCameraManager(this, 0);
+			const FVector2D Cam = SailingFrame::ToMap(GetWorld(), CamMgr ? CamMgr->GetCameraLocation() : FVector::ZeroVector);
+			const double CamYaw = CamMgr ? CamMgr->GetCameraRotation().Yaw : 0.0;
+			FString List;
+			for (const FRainCurtain& C : Curtains)
+			{
+				const double Dx = C.X - Cam.X, Dy = C.Y - Cam.Y;
+				const double Brg = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(Dy, Dx)) + 360.0, 360.0);
+				List += FString::Printf(TEXT(" %.0f/%.1f"), Brg, FMath::Sqrt(Dx * Dx + Dy * Dy) / 1000.0);
+			}
+			SAIL_LOG(Display, TEXT("Rain sheets: camera N %.0f E %.0f m yaw %.1f%s, %d curtains (bearing deg/km):%s"), Cam.X, Cam.Y, CamYaw,
+				FreezeSheetsArg.Get() ? TEXT(" (clock frozen)") : TEXT(""), Curtains.Num(), *List);
 		}
 	}
 }
