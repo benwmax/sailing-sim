@@ -63,9 +63,9 @@ material rebuild looks exactly as before.
   flag reaches the pixel shader but the vertex-interpolated flip does not; still green means neither (the flag or the material).
 - `-SailingPlantWindRange=<m>`: how far the shore plants move (0 keeps them still), instead of the tier's range.
 - `-SailingLeafBudget=<n>`: the most blown leaves at once, instead of the tier's count.
-- `-SailingPuddles=0|1`: puddles on the ground and docks (Ultra only by default for the storm budget; High was tried on
-  Dec 9 at 0.03-0.06 ms and stayed off because High has no 2 fps margin on the gate's storm view; the film and the dark
-  soaked ground show on every tier from Medium).
+- `-SailingPuddles=0|1`: puddles on bare flat ground (Ultra only by default: on High they cost 1.02 ms GPU, all
+  Lumen, on the club beach, Dec 12, #937 closed). Docks, decks, roads and roofs never get puddles on any tier
+  (`M_WorldSurface`'s SURFACE reads only the film and soak). The film and the dark soaked ground show on every tier from Medium.
 
 ## Cost (estimates: to be measured on the Mac's world gate)
 
