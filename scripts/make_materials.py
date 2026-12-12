@@ -1609,7 +1609,7 @@ def build_shore_plants():
     """Shore plants in the wind (docs/wet-world/). M_ShorePlant and its MI_PlantWind_<slot> (the cattails, rushes and bank
     grass of Tools/blender/build_reeds.py: the MI_World_Reed/ReedHead colours, ShorePlants.cpp swaps them in); M_ShoreFoliageWind
     and an MI_ShoreWind_<x> twin of every Poly Haven foliage instance MI_Shore_<x> import_shore.py made (the club's grass and
-    ferns: same textures); M_BlownLeaf, the gale's flying leaves (BlownLeaves.cpp)."""
+    ferns: same textures); M_BlownLeaf/M_BlownLeafEarly, a gust's burst of leaves (BlownLeaves.cpp)."""
     mat = world_material("M_ShorePlant")
     col = vector(mat, "Color", (0.17, 0.21, 0.08, 1), -900, -300)
     rough = scalar(mat, "Roughness", 0.75, -900, -200)
@@ -1672,40 +1672,64 @@ def build_shore_plants():
     else:
         unreal.log_warning("Shore plants: no /Game/World/Shore (import_shore.py not run): the club's grass keeps still")
 
-    # M_BlownLeaf: a leaf drawn on the engine's 1 m plane (UV 0..1), cut to a pointed oval with a midrib; per-instance
-    # custom data 0 its colour (0 green .. 1 brown), two-sided and lit through like the tree leaves.
-    leaf = world_material("M_BlownLeaf")
-    leaf.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
-    leaf.set_editor_property("two_sided", True)
-    leaf.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
-    code = """
+    # M_BlownLeaf moved to build_blown_leaves (its own step: MATERIALS_ONLY=build_blown_leaves).
+
+
+BLOWN_LEAF_CODE = """
+// Blown leaves, second design (docs/wet-world/blown-leaves.md): a piece on the engine's 1 m plane, which BlownLeaves.cpp
+// turns to face the camera and stretches along its motion on screen by one frame's travel (a dash the eye can follow).
+// A pointed oval with a soft rim; per instance Pale (0 the dark top, 1 the pale underside: the tumble's flash) and Fade.
+// Unlit and translucent: the light is the rain's (LeafLight, set beside RainColor in UpdateRainLight: dims at dusk, takes
+// the limited flash), so it never goes black under a storm deck the way a lit two-sided card did.
 float2 q = UV * 2.0 - 1.0;
-float along = q.y;
-float hw = 0.55 * pow(saturate(1.0 - along * along), 0.8) * (along > 0.0 ? 1.0 - 0.35 * along : 1.0);
-float edge = abs(q.x) - hw;
-Mask = edge < 0.0 && along > -0.92 ? 1.0 : 0.0;
-Mask = max(Mask, (abs(q.x) < 0.04 && along < -0.85) ? 1.0 : 0.0);
-float3 green = float3(0.10, 0.16, 0.04);
-float3 brown = float3(0.26, 0.15, 0.06);
-float3 c = lerp(green, brown, saturate(Hue));
-c *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.05, abs(q.x)));
-c *= 1.0 - 0.25 * saturate(Wetness.y);
-Sss = c * float3(0.55, 0.65, 0.3);
+float hw = pow(saturate(1.0 - q.x * q.x), 0.7);
+float edge = abs(q.y) - hw;
+float op = saturate(-edge / 0.18);
+float3 tone = lerp(Dark, PaleTone, saturate(Pale));
+float3 c = tone * Light;
+c = Debug > 0.5 ? float3(2.0, 0.0, 2.0) : c;
+// The after-motion-blur pass draws without the depth test (UE 5.8 TranslucentRendering: bDepthTest is off for it), so a
+// piece behind the sail, the mast, the hull or a trunk fades out here where the scene is nearer than it (soft over 40 cm).
+float hidden = saturate((SceneZ - PixelZ) / 40.0 + 0.5);
+Opacity = op * saturate(Fade) * hidden;
 return c;
 """
-    lc = custom(leaf, code, ["UV", "Hue", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 0,
-                extra_outputs=[("Mask", unreal.CustomMaterialOutputType.CMOT_FLOAT1), ("Sss", unreal.CustomMaterialOutputType.CMOT_FLOAT3)])
-    connect(node(leaf, unreal.MaterialExpressionTextureCoordinate, -800, 0), "", lc, "UV")
-    connect(node(leaf, unreal.MaterialExpressionPerInstanceCustomData, -800, 100, data_index=0, const_default_value=0.5), "", lc, "Hue")
-    connect(wetness_param(leaf, -800, 200), "", lc, "Wetness")
-    MEL.connect_material_property(lc, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    MEL.connect_material_property(lc, "Mask", unreal.MaterialProperty.MP_OPACITY_MASK)
-    MEL.connect_material_property(lc, "Sss", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
-    lr = custom(leaf, "return lerp(0.6, 0.3, saturate(Wetness.x));", ["Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT1, -300, 300)
-    connect(wetness_param(leaf, -500, 300), "", lr, "Wetness")
-    MEL.connect_material_property(lr, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+
+def build_blown_leaf(name, late):
+    """M_BlownLeaf (late: drawn after motion blur and the temporal AA, so a small fast piece is neither smeared by the blur nor
+    averaged away by the history) and M_BlownLeafEarly (the ordinary translucency pass, -SailingLeafEarly compares)."""
+    leaf = world_material(name)
+    if late:
+        late_translucency(leaf)
+    leaf.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    leaf.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    leaf.set_editor_property("two_sided", True)
+    leaf.set_editor_property("used_with_nanite", False)
+    # Vector parameters go into Custom nodes by their RGBA output (the rain's Dec 6 gotcha), and the code reads only .rgb.
+    inputs = {"UV": node(leaf, unreal.MaterialExpressionTextureCoordinate, -900, 0),
+              "Pale": node(leaf, unreal.MaterialExpressionPerInstanceCustomData, -900, 100, data_index=0, const_default_value=0.0),
+              "Fade": node(leaf, unreal.MaterialExpressionPerInstanceCustomData, -900, 200, data_index=1, const_default_value=1.0),
+              "Dark": vector(leaf, "LeafDark", (0.035, 0.05, 0.02, 1), -900, 300),
+              "PaleTone": vector(leaf, "LeafPale", (0.30, 0.36, 0.24, 1), -900, 400),
+              "Light": vector(leaf, "LeafLight", (1.0, 1.0, 1.0, 1), -900, 500),
+              "Debug": scalar(leaf, "Debug", 0.0, -900, 600),
+              "SceneZ": node(leaf, unreal.MaterialExpressionSceneDepth, -900, 700),
+              "PixelZ": node(leaf, unreal.MaterialExpressionPixelDepth, -900, 800)}
+    c = custom(leaf, BLOWN_LEAF_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 200,
+               extra_outputs=[("Opacity", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    for k, n in inputs.items():
+        connect(n, "RGBA" if k in ("Dark", "PaleTone", "Light") else "", c, k)
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(c, "Opacity", unreal.MaterialProperty.MP_OPACITY)
     MEL.recompile_material(leaf)
     unreal.EditorAssetLibrary.save_loaded_asset(leaf)
+
+
+def build_blown_leaves():
+    """Blown leaves (docs/wet-world/blown-leaves.md): M_BlownLeaf and M_BlownLeafEarly in /Game/World."""
+    build_blown_leaf("M_BlownLeaf", late=True)
+    build_blown_leaf("M_BlownLeafEarly", late=False)
 
 
 def build_lens_distortion():
@@ -8804,6 +8828,7 @@ build(build_house_kit_materials)
 build(build_terrain)
 build(build_far_weed)
 build(build_shore_plants)
+build(build_blown_leaves)
 build(build_rain)
 build(build_rain_late)
 build(build_rain_drops)

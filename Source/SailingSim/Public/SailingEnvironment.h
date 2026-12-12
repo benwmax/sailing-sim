@@ -193,7 +193,7 @@ private:
 	FVector SunDirection = FVector(0.0, 0.0, 1.0); // toward the sun (map frame), for the storm's own shade (rain curtains)
 public:
 	float GetNightAmount() const { return NightAmount; }
-	/** Wet world (docs/wet-world/): how wet the land is now (MPC_World.Wetness), and how many leaves are flying. */
+	/** Wet world (docs/wet-world/): how wet the land is now (MPC_World.Wetness), and how many leaves are in the air. */
 	const Sailing::FGroundWetness& GetGroundWetness() const { return GroundWet; }
 	int32 GetBlownLeafCount() const;
 private:
@@ -299,12 +299,21 @@ private:
 	/** The gust waves' run downwind for the plant and tree materials (MPC_World.GustTravel). */
 	Sailing::FGustTravel GustRun;
 	void UpdateWetWorld(float SimDt, double WindMs);
-	/** The gale's blown leaves (BlownLeaves.cpp): leaves torn off the trees upwind on the shore, flying over the water. */
+	/** Blown leaves (BlownLeaves.cpp, docs/wet-world/blown-leaves.md): a gust's burst of leaves off the trees upwind, in a
+	 *  box that travels with the camera. Off unless -SailingLeafLook gives a count (or -SailingDebugLeaves). */
 	UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> BlownLeafMesh;
-	TArray<Sailing::FBlownLeaf> BlownLeaves;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BlownLeafMid;
+	TArray<Sailing::FLeafPiece> LeafPieces;
+	Sailing::FLeafLook LeafLook;
 	FRandomStream LeafRng = FRandomStream(0x1EAF5);
 	double LeafSpawnDebt = 0.0;
+	double LeafTreeDistM = 1e9;     // nearest crowns upwind of the camera (m), refreshed every half second
+	double LeafTreeAge = 1e9;
+	double LeafBurstNow = 0.0;      // the burst at the box's upwind face (logged)
+	double LeafLogAge = 0.0;
+	FVector LeafLastCam = FVector::ZeroVector;
 	bool bLeavesTried = false;
+	bool bLeavesShown = false;
 	void UpdateBlownLeaves(const FVector& CamPos, float SimDt, const FVector2D& AirMs);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	friend struct FStormLumenTestAccess;   // SailingSim.Visual.StormLumen.Actor drives the switch and EndPlay

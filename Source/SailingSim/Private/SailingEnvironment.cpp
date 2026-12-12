@@ -863,6 +863,12 @@ void ASailingEnvironment::UpdateRainLight()
 		if (!bClassicRain) Mid->SetVectorParameterValue(TEXT("SunGlint"), GlintParam);
 	}
 	if (RainDropsMid) RainDropsMid->SetVectorParameterValue(TEXT("RainColor"), Glow);   // the same light, the same limited flash
+	// Blown leaves take the same light, as a share of the rain's daylight grey (1: a white card in daylight).
+	if (BlownLeafMid)
+	{
+		const FLinearColor& B = SailingLightning::RainBaseColor;
+		BlownLeafMid->SetVectorParameterValue(TEXT("LeafLight"), FLinearColor(Glow.R / B.R, Glow.G / B.G, Glow.B / B.B, 1.f));
+	}
 }
 
 int32 ASailingEnvironment::RainLayersDrawn() const
