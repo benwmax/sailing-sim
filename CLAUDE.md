@@ -678,6 +678,9 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   the pixel's footprint. `Tools/rain/check_rain_hits.py` mirrors the shader line for line (keep them in step). Light rain and
   Steady rain (`ESailSky`) are the Rain preset held at 1.5 and 5 mm/h (`FWeatherSystem::SetRainRate`, `-SailingRainRate=<mm/h>`).
   `-SailingClassicRainHits`, `-SailingRainHits=<gain>`, `-SailingRainHitsPlan=<sizes>,<reach>,<layers>,<reach>`, `-SailingDebugRainHits`; `SailingSim.Visual.RainHits`, `SailingSim.UI.RainSkies`.
+  Step 2: the rain line (`RainLine.h`: `FitRainLine` fits the rain's edge along a front's travel through the camera;
+  `RAIN_LINE_CODE` makes `Rain` and the hits local before anything reads them; `Amount` mirrors it) and the mist over the water
+  in a downpour (gain in `RainLineA.w`); `-SailingNoRainLine`, `-SailingRainMist=<gain>`; `SailingSim.Visual.RainLine`.
 - Rain on deck (`docs/rain-deck/`): `MPC_Boat.Rain` and `Puddle` (`PuddleLevel`, filled by rain, spilled by heel) drive
   puddles, rain rings and beads in `BOAT_CODE` and `DETAIL_CODE` (before the below-horizon roughness, which stays last);
   `UpdateDrips` drops `M_Spray` quads off the boom and sheer (High/Ultra; `-SailingNoDrips`; `-SailingPuddle=<0..1>` for

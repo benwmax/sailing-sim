@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "RainHits.h"
+#include "RainLine.h"
 #include "SailSession.h"
 #include "SailingSettings.h"
 #include "Storm.h"
@@ -188,6 +189,58 @@ bool FRainHitsSkiesTest::RunTest(const FString& Parameters)
 		W.SetRainRate(5.0);
 		W.Configure(EWeatherPreset::Overcast, 7, 11.0, 0.0, 0.0);
 		TestEqual(TEXT("Overcast stays dry"), W.Evaluate(60.0).Rain, 0.0, 1e-9);
+	}
+	return true;
+}
+
+// The rain line (docs/rain-hits/ step 2, RainLine.h): the fit finds a shower's edge along the storm's travel, its width and
+// the rain on each side; the camera's side keeps the camera's rain; uniform rain has no line; Amount (what the shader
+// computes) follows the profile it was fitted to.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRainLineTest, "SailingSim.Visual.RainLine", RainHitsTestsLocal::RainHitsFlags)
+
+bool FRainLineTest::RunTest(const FString& Parameters)
+{
+	using namespace SailingRainLine;
+
+	// A soft step: dry before 800 m, 0.6 past it, over +/-125 m (a storm's rain edge is 250 m wide).
+	auto Step = [](double S) { return 0.6 * SmoothStep01((S - 800.0 + 125.0) / 250.0); };
+	{
+		const FLine L = FitRainLine(Step, 0.0, 3000.0);
+		TestTrue(TEXT("A shower ahead: a line"), L.bOn);
+		TestEqual(TEXT("The edge is where the rain is half way"), L.EdgeS, 800.0, 10.0);
+		TestEqual(TEXT("Its half width is the step's"), L.HalfWidthM, 125.0, 30.0);
+		TestEqual(TEXT("Dry on the camera's side"), L.RainA, 0.0, 1e-6);
+		TestEqual(TEXT("The shower's rain past it"), L.RainB, 0.6, 1e-3);
+		for (double S = -500.0; S <= 2000.0; S += 50.0)
+			TestEqual(FString::Printf(TEXT("The shader's rain at %.0f m follows the weather's"), S), Amount(L, S, 0.3), Step(S), 0.04);
+		TestEqual(TEXT("No line: the fallback"), Amount(FLine(), 123.0, 0.3), 0.3, 1e-12);
+	}
+	// The same shower leaving: the camera inside it, the edge behind (rain falls from 0.6 to nothing going on).
+	{
+		const FLine L = FitRainLine([&](double S) { return 0.6 - Step(S); }, 1500.0, 3000.0);
+		TestTrue(TEXT("A shower leaving: a line"), L.bOn);
+		TestEqual(TEXT("Rain before the edge"), L.RainA, 0.6, 1e-3);
+		TestEqual(TEXT("Dry past it, the camera's side"), L.RainB, 0.0, 1e-6);
+	}
+	// A storm's rain peaks just inside its edge and eases behind: the camera, deep inside, keeps its own rain to the edge.
+	{
+		auto Storm = [&](double S) { return Step(S) * (1.0 - 0.5 * SmoothStep01((S - 1000.0) / 1500.0)); };
+		const FLine L = FitRainLine(Storm, 2600.0, 3000.0);
+		TestTrue(TEXT("Inside a storm: a line behind"), L.bOn);
+		TestEqual(TEXT("The camera's side has the camera's rain"), L.RainB, Storm(2600.0), 1e-9);
+		TestEqual(TEXT("At the camera the shader's rain is the boat's"), Amount(L, 2600.0, 0.0), Storm(2600.0), 1e-9);
+		TestEqual(TEXT("Dry outside"), L.RainA, 0.0, 1e-6);
+	}
+	// Uniform rain (Light rain, Steady rain, Rain) and dry weather: no line, the water keeps its one rain.
+	TestFalse(TEXT("Uniform rain: no line"), FitRainLine([](double) { return 0.6; }, 0.0, 3000.0).bOn);
+	TestFalse(TEXT("Dry: no line"), FitRainLine([](double) { return 0.0; }, 0.0, 3000.0).bOn);
+	TestFalse(TEXT("A change smaller than MinStep: no line"), FitRainLine([&](double S) { return 0.5 + 0.02 * Step(S) / 0.6; }, 0.0, 3000.0).bOn);
+	// A sharp edge still gets a width the water mesh can show.
+	{
+		const FLine L = FitRainLine([](double S) { return S > 400.0 ? 0.6 : 0.0; }, 0.0, 3000.0);
+		TestTrue(TEXT("A sharp edge: a line"), L.bOn);
+		TestTrue(TEXT("Never narrower than MinHalfWidthM"), L.HalfWidthM >= MinHalfWidthM);
+		TestEqual(TEXT("Placed within a sample of the edge"), L.EdgeS, 400.0, 50.0);
 	}
 	return true;
 }

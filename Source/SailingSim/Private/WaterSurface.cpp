@@ -1,6 +1,7 @@
 #include "WaterSurface.h"
 #include "HullFlow.h"
 #include "RainHits.h"
+#include "RainLine.h"
 #include "GreenWater.h"
 #include "GaleSpray.h"
 #include "SailingFrame.h"
@@ -4410,6 +4411,49 @@ void AWaterSurface::UpdateMaterial()
 		const FLinearColor Hits = SailingRainHits::Params(GM->GetWeatherState().Rain, ClassicRainHitsArg.Get() || !bV4, RainHitsGain, DebugRainHitsArg.Get());
 		WaterMaterial->SetVectorParameterValue(TEXT("RainHits"), Hits);
 		WaterMaterial->SetVectorParameterValue(TEXT("RainHitsP"), bRainHitsPlan ? RainHitsPlan : SailingRainHits::TierParams(HitsTier));
+		// The rain line (RainLine.h, step 2): the rain's edge on the water where a front carries the rain. Sampled along the
+		// front's travel through the camera four times a second; -SailingNoRainLine keeps one rain for the whole water.
+		{
+			static SailingArgs::FCachedFlag NoRainLineArg(TEXT("SailingNoRainLine"));
+			const Sailing::FWeatherState& WS = GM->GetWeatherState();
+			if (bV4 && WS.Front.bActive && !NoRainLineArg.Get() && !ClassicRainHitsArg.Get())
+			{
+				if ((RainLineFrame++ % 15) == 0)
+				{
+					const double DirX = FMath::Cos(FMath::DegreesToRadians(WS.Front.MoveDegrees)), DirY = FMath::Sin(FMath::DegreesToRadians(WS.Front.MoveDegrees));
+					const FVector2D CamMapM = SailingFrame::ToMap(GetWorld(), RingCamPos);
+					const double S0 = CamMapM.X * DirX + CamMapM.Y * DirY;
+					const double AcrossX = CamMapM.X - S0 * DirX, AcrossY = CamMapM.Y - S0 * DirY;
+					const SailingRainLine::FLine Line = SailingRainLine::FitRainLine([&](double S) { return GM->GetRainAt(AcrossX + S * DirX, AcrossY + S * DirY); }, S0, 3000.0);
+					RainLineV = FLinearColor(float(DirX), float(DirY), float(Line.EdgeS), Line.bOn ? float(Line.HalfWidthM) : 0.f);
+					const FLinearColor HA = SailingRainHits::Params(Line.RainA, false, RainHitsGain, false), HB = SailingRainHits::Params(Line.RainB, false, RainHitsGain, false);
+					RainLineA = FLinearColor(float(Line.RainA), HA.G, HA.B, RainLineA.A);
+					RainLineB = FLinearColor(float(Line.RainB), HB.G, HB.B, 0.f);
+				}
+			}
+			else
+			{
+				RainLineV = FLinearColor(1.f, 0.f, 0.f, 0.f);
+			}
+			// The mist over the water in a downpour (RAIN_HITS_CODE's rmLow lines): its gain rides in RainLineA.w
+			// (-SailingRainMist=<gain>, 0 for none; the material's default is none).
+			static SailingArgs::FOnce RainMistParsed;
+			static float RainMistGain = 1.f;
+			if (RainMistParsed.Take())
+			{
+				RainMistGain = 1.f;
+				FParse::Value(SailingArgs::Dev(), TEXT("SailingRainMist="), RainMistGain);
+			}
+			RainLineA.A = RainMistGain;
+			WaterMaterial->SetVectorParameterValue(TEXT("RainLine"), RainLineV);
+			WaterMaterial->SetVectorParameterValue(TEXT("RainLineA"), RainLineA);
+			WaterMaterial->SetVectorParameterValue(TEXT("RainLineB"), RainLineB);
+			if (DebugRainHitsArg.Get() && (RainHitsLoggedLine++ % 120) == 0)
+			{
+				SAIL_LOG(Display, TEXT("Rain line: %s, travel (%.2f, %.2f), edge at %.0f m, half width %.0f m, rain %.2f before / %.2f past, mist gain %.2f"),
+					RainLineV.A > 0.5f ? TEXT("on") : TEXT("off"), RainLineV.R, RainLineV.G, RainLineV.B, RainLineV.A, RainLineA.R, RainLineB.R, RainLineA.A);
+			}
+		}
 		static int32 RainHitsLogged = 0;
 		if (DebugRainHitsArg.Get() && (++RainHitsLogged % 120) == 0)
 		{
