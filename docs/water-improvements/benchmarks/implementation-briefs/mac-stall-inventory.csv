@@ -1,0 +1,4 @@
+take,samples,span_s,over_33ms,over_100ms,max_ms,stall_frames_over_100ms
+Instruments live/frozen,2296,44.019,12,9,227.8,1166:160.68 1427:198.86 1645:211.03 1884:224.48 2162:217.51 2430:220.0 2719:210.44 2750:104.61 2977:227.8
+Grounding default blur,1537,30.469,0,0,29.44,
+Grounding blur off,1540,30.297,0,0,31.11,

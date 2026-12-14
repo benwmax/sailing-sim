@@ -1,0 +1,15 @@
+# W01-02 · Mac default-water motion blur
+
+The [Mac A/B](https://github.com/benwmax/sailing-sim/blob/403e04b6d/docs/coordination/WORKBOARD.md) used CPU water, J/22, Ray Hubbard, 15 kn, seed 7, High and 1440×810 at 100% internal resolution. The post-grounding fixed-bearing window showed ≥35% near-water detail loss in 14/203 recorded images with blur enabled and 0/202 with blur disabled. The first two orbit seconds gave 21/110 versus 0/113. The first visible smear occurred while orbit input held stable and no ring moved nearby. Both takes had 173 ring-move samples during the orbit. This establishes a blur-dependent artifact in one scene. The source of its motion vectors is open.
+
+## First diagnostic and decision
+
+1. Capture the same grounding sequence with the flagged image and neighbors tied to frame IDs. Preserve the normal blur output. In a second aligned take inspect water velocity, reprojection, depth and primitive ownership. Compare a stable patch of the near water, the hull edge and the shore. Start with the stationary-bearing window and then the orbit. Include a mode 0 snap as a known positive control, while retaining mode 3 for the actual comparison.
+2. Log current and previous component transforms, ring origins, history resets, camera cuts and hull clip changes. If the anomalous vector follows a component shift, fix that first. If component history is stable, examine the material’s actual previous-frame displacement. If vectors are plausible but the smear extends across edges, inspect depth and blur filtering.
+3. Start at scripts/make_materials.py, V4_WPO and build_water_v4. Check both ship-wake permutations. The displacement combines world position, long-wave time, camera-relative fades, overwritten detail textures, wake rectangles and slots, shore wash and hull clip. A previous time scalar cannot recover a texture overwritten in place or a shifted wake origin. Verify which history the velocity shader consumes before retaining resources or adding a previous-frame branch. Keep real motion blur available.
+
+Accept a fix only against the reproduced default-blur smear. Repeat the same near-water frame test and review motion normally. Check ordinary sailing, world-held camera movement, a cut, long-hull waterline and moving shore against the unchanged baseline. Report CPU and GPU pacing from an unrecorded run.
+
+## Separate from W01-02b
+
+The profiled Mac run has eight periodic 161–228 ms intervals and a separate 104.61 ms sample. The two unprofiled grounding takes had maxima of 29.44 and 31.11 ms [in the saved logs](../../benchmarks/implementation-briefs/mac-stall-inventory.csv). They used different workloads and a window recording, so this is a reason to run a matched control. First repeat the live/frozen test with engine logging and no Instruments. If the recurrence remains, track render, streaming and process scheduling independently from water. If it disappears, use a lighter trace with app-attributed presentations. The earlier 215.26 ms gap was a gap in present requests during continuing v-sync. It did not identify displayed game frames.

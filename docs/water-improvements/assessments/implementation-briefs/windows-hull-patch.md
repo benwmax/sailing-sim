@@ -1,0 +1,15 @@
+# W01-03 · Reliable previous transform for the GPU hull patch
+
+The [controlled Windows editor pair](https://github.com/benwmax/sailing-sim/blob/bc07b3818/docs/water-improvements/benchmarks/pc-715676/renderer-lookup.md) produced 0 versus 100 near-water flags when the previous transform was passed through versus withheld at the actual scene lookup. The [packaged D3D12 follow-up](https://github.com/benwmax/sailing-sim/blob/b096bfbb4/docs/water-improvements/benchmarks/pc-packaged-lookup/README.md) observed 1,011 empty results in 2,092 eligible lookups across six ordinary 4K runs. High missed 540/1,061 and Ultra 471/1,031. The pinned-switch controls had 0/699 misses. All misses sampled the referenced switch off immediately before lookup. These are lookup outcomes for a particular workload. The figures do not measure the number of visible hitches. The Mac fixed-step GPU A/B gave 99 → 0 flags in one orbit, which passed that fixture without exercising the Windows package’s timing exposure.
+
+## Implementation direction
+
+The candidate releases the shared switch after placing the rings and can enable it again later in UpdateHullPatch. GiveWaterPreviousLocation submits a landed transform and then moves its component. HoldSnapSimulation caches an intended state. The installed Mac engine declares the cvar render-thread-safe, gates GetPreviousTransform on the referenced flag and current frame ID, and takes the optional value into the primitive update. A successful submission on the game thread does not prove the scene lookup received it.
+
+Trace the submitted and consumed transforms and frame IDs, actual effective flag, and previous cvar priority. First test deferring the switch release until both ring and patch work are known. Check that patch-only first moves after idle succeed, as a successful steady-state overlap alone would miss the failure. Prefer a verified per-primitive transform path or a stable patch origin with correct previous-frame sampling. If a candidate needs temporary global ownership, verify the entire consume interval, priority restoration and cut behavior. A pinned switch and the Windows lookup probe are diagnostic controls. Keep them out of shipped code.
+
+## Acceptance to give the implementer
+
+- Repeat the 4K Development package sequence at High and Ultra, cold and warm. Include steady chase, rotations, reversals, zoom, cuts and patch-only moves after idle. Count submissions, actual lookups and eligible misses separately. Require no observed misses on eligible lookups in the repeated candidate suite and explicitly account for any submissions with no call.
+- Treat guarded empty lookups separately. Exercise abrupt cuts including small translations, rebase, patch construction and destruction, quality and CPU/GPU toggles, pause and teardown. Verify unrelated camera cuts and existing user or scalability settings remain intact.
+- Preserve matched near-water clips and separate unrecorded p99 measurements. Repeat the key case on Metal. Keep the GPU patch opt-in pending this validation.
