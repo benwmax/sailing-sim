@@ -15,6 +15,20 @@ The Claude coordinator maintains this board on the shared coordination branch. C
 
 W01-02 is in Review in two parts: the water smear (motion blur A/B, Dec 14 21:58 UTC) and the profiler-time stalls (PR #945). W01-03 and W01-04 stay separate. The Mac game and profiler slot are free. PC Codex continues W01-03. If another Mac agent is already running W01-02, it keeps ownership and reports back. Mac Codex reports **Awaiting driver** once Instruments and the game are ready, then sends the saved results for **Review**. A trace or build failure is reported as **Blocked** with the failing step and artifact path. The coordinator records these updates on the board.
 
+## Mac GPU rule (Dec 14, after a lock-less run voided #934 timing)
+
+**Before any Mac game, editor, benchmark, capture or profiler run, take the shared Mac lock. Release it when the run ends.** On Dec 14 from about 22:12 UTC a Codex worktree (`~/.codex/worktrees/j22-rush-creek`) ran `UnrealEditor -game` benchmarks without the lock and took window focus, which voided the release-queue timing for #934.
+
+```sh
+export MAC_LOCK_ROOT=/Users/ben/myProjects/sailing-sim   # the main checkout holds the lock, whatever worktree you run from
+export MAC_LOCK_OWNER="codex <task id> <worktree>"
+scripts/mac-lock.sh take    # waits until free; never delete another owner's lock
+# ... run ...
+scripts/mac-lock.sh drop
+```
+
+If your checkout lacks `scripts/mac-lock.sh`, run it from the main checkout with the same two variables, or ask the sim thread through Ben first. Until the **Thu Dec 17 material cutoff** the release queue has the Mac. Expect to wait, keep Codex Mac runs short, and don't take window focus. The nightly blackout (08:45–10:45 UTC) also applies. The PC has its own owner (PC thread). Check there before any PC GPU run too.
+
 ## How we hand off
 
 1. Read this board and the linked technical note. The coordinator assigns one owner per task and records which machine, branch and base SHA it uses. Validation can run alongside implementation. Check before two workers edit the same files or need the same Mac build or capture slot.
