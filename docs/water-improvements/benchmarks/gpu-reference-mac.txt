@@ -1,0 +1,47 @@
+PASS MatchesCpu
+    5 m/s: worst field error 3.61e-05 of its largest value, Jacobian 6.44e-06 (capillaries)
+    10 m/s: worst field error 3.57e-05 of its largest value, Jacobian 8.34e-06 (capillaries)
+    15 m/s: worst field error 3.68e-05 of its largest value, Jacobian 9.66e-06 (capillaries)
+PASS LongClock
+    base 3600.0 s, 89.9 s after it: worst field error 2.04e-04, Jacobian 7.58e-05
+    base 1000000.0 s, 59.5 s after it: worst field error 1.09e-04, Jacobian 5.45e-05
+    base 1000000.0 s, 89.9 s after it: worst field error 1.72e-04, Jacobian 7.53e-05
+PASS CapJacobian
+    3 m/s: blur 1.00 texels, whitecap Jacobian within 1.67e-06
+    6 m/s: blur 1.26 texels, whitecap Jacobian within 1.43e-06
+    10 m/s: blur 1.95 texels, whitecap Jacobian within 1.19e-06
+    15 m/s: blur 2.00 texels, whitecap Jacobian within 1.31e-06
+PASS FoldTable
+    fold table within 4.09e-05 of the CPU's (7427 entries on the ramp)
+PASS Mips
+    7 levels from 64^2, box averages within 1.27e-07
+PASS RoundTrip
+    64^2: forward then inverse within 9.54e-07
+    256^2: forward then inverse within 1.19e-06
+    512^2: forward then inverse within 1.43e-06
+PASS WakeExactSteps
+    a 0.1 m bump after 4/30 s: one step vs two 6.34e-06, vs four 1.50e-05 of its height 0.0828 m
+PASS WakeKelvin
+    highest waves 18.3 deg off the track (median of 42 rows, quartiles 17.2 to 19.7); Kelvin 19.5
+PASS WakeFrameTime
+    heights: RMS difference 0.007 of the wake's RMS 0.0075 m; foam total 99.8 vs 100.3 at 30 Hz (0.006)
+PASS WakeBubbles
+    astern of her (over 0.2): bubbles reach 23.2 m, foam 18.4 m; cells over 0.1: bubbles 1480, foam 1130; range 0.000..1.000
+    6 s after she has gone: 0.618 of the bubbles left
+PASS WakeLap
+    Lap 0.5: 12 waterline cells, the least foam there 0.500; foamy cells under her 12, a metre off 0
+    Lap 0 (the player's boat): the least foam on her waterline cells 0.000; under her 12, a metre off 0
+PASS WakeFineGrid
+    fine (0.0625 m, 43 moves) averaged onto 2450 main cells: correlation 0.990 with the main grid (0.25 m)
+    slope RMS over her water: fine 0.1068, main 0.0695; highest crest fine 0.1930 m, main 0.1338 m
+PASS HullFlowLayout
+    High J/22: fine grid 256 x 0.060 m = 15.4 m, patch 88 x 0.150 m = 13.2 m, full-weight water 11.9 m (her 6.9 m)
+    High Hobie 16: fine grid 256 x 0.060 m = 15.4 m, patch 88 x 0.150 m = 13.2 m, full-weight water 11.9 m (her 5.1 m)
+    High a 12.8 m cat: fine grid 256 x 0.082 m = 21.0 m, patch 96 x 0.195 m = 18.7 m, full-weight water 17.2 m (her 12.8 m)
+    High the frigate: off (fine cell 0.247 m of a 0.76 m main cell)
+    Ultra J/22: fine grid 512 x 0.040 m = 20.5 m, patch 188 x 0.100 m = 18.8 m, full-weight water 17.3 m (her 6.9 m)
+    Ultra Hobie 16: fine grid 512 x 0.040 m = 20.5 m, patch 188 x 0.100 m = 18.8 m, full-weight water 17.3 m (her 5.1 m)
+    Ultra a 12.8 m cat: fine grid 512 x 0.041 m = 21.0 m, patch 192 x 0.101 m = 19.3 m, full-weight water 17.8 m (her 12.8 m)
+    Ultra the frigate: off (fine cell 0.124 m of a 0.76 m main cell)
+    ring drop at 0.25 / 0.75 / 1.25 m in (0.5 m ring): 0.00 / 1.50 / 3.00 m; fine weight at 0.9 m in: 0.17
+0 failed

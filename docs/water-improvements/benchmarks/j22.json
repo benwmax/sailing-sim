@@ -1,0 +1,57 @@
+{
+  "frame": "boat",
+  "path": "linear",
+  "fov": 65,
+  "keys": [
+    {
+      "t": 0,
+      "orbit": [
+        0,
+        15,
+        4
+      ],
+      "aim_up": 0.5,
+      "ease": "linear"
+    },
+    {
+      "t": 3,
+      "orbit": [
+        90,
+        15,
+        4
+      ],
+      "aim_up": 0.5,
+      "ease": "linear"
+    },
+    {
+      "t": 6,
+      "orbit": [
+        180,
+        15,
+        4
+      ],
+      "aim_up": 0.5,
+      "ease": "linear"
+    },
+    {
+      "t": 9,
+      "orbit": [
+        270,
+        15,
+        4
+      ],
+      "aim_up": 0.5,
+      "ease": "linear"
+    },
+    {
+      "t": 12,
+      "orbit": [
+        360,
+        15,
+        4
+      ],
+      "aim_up": 0.5,
+      "ease": "linear"
+    }
+  ]
+}

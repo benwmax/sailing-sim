@@ -1,0 +1,6 @@
+run,frames,max_boat_delta_m,max_camera_delta_m,ring_moves,finest_moves,patch_moves,overrides,p99_loss_pct,max_loss_pct,over25,finest_loss_median_pct,no_finest_loss_median_pct,patch_loss_median_pct,no_patch_loss_median_pct
+a,720,0.0,0.0,221,119,0,0,5.3,8.16,0,0.077,-0.052,,0.021
+b,720,0.0,30.00002,95,48,0,0,5.22,9.67,0,-0.433,-0.061,,-0.078
+c,720,0.0,0.0,221,119,0,0,56.37,62.76,103,37.999,-1.02,,-0.356
+d,720,0.0,0.0,221,119,114,0,27.66,43.52,12,-0.497,-0.582,12.095,-1.263
+e,720,0.0,0.0,221,119,114,114,6.13,13.35,0,-0.057,-0.064,0.187,-0.072

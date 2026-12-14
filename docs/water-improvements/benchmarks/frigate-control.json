@@ -1,0 +1,27 @@
+{
+  "frame": "boat",
+  "path": "linear",
+  "fov": 65,
+  "keys": [
+    {
+      "t": 0,
+      "orbit": [
+        0,
+        65,
+        12
+      ],
+      "aim_up": 3,
+      "ease": "linear"
+    },
+    {
+      "t": 12,
+      "orbit": [
+        0,
+        65,
+        12
+      ],
+      "aim_up": 3,
+      "ease": "linear"
+    }
+  ]
+}

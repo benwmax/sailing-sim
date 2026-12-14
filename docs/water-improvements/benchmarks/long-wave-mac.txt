@@ -1,0 +1,125 @@
+--- per band (the game's) layout
+pass  Spectrum
+      10 kn, depth 0 m: variance 0.00643 m^2 against the sines' 0.00643 (-0.00%); Tm01 2.473 s against 2.469 at band centres (+0.1%; 2.486 at the sines' own frequencies); mean direction -0.03 deg off the wind
+      10 kn, depth 5 m: variance 0.00643 m^2 against the sines' 0.00643 (+0.00%); Tm01 2.472 s against 2.469 at band centres (+0.1%; 2.486 at the sines' own frequencies); mean direction -0.04 deg off the wind
+      15 kn, depth 0 m: variance 0.01808 m^2 against the sines' 0.01808 (-0.00%); Tm01 2.842 s against 2.836 at band centres (+0.2%; 2.831 at the sines' own frequencies); mean direction -0.07 deg off the wind
+      15 kn, depth 5 m: variance 0.01808 m^2 against the sines' 0.01808 (-0.00%); Tm01 2.845 s against 2.836 at band centres (+0.3%; 2.831 at the sines' own frequencies); mean direction -0.09 deg off the wind
+      20 kn, depth 0 m: variance 0.04088 m^2 against the sines' 0.04088 (+0.00%); Tm01 3.245 s against 3.240 at band centres (+0.1%; 3.234 at the sines' own frequencies); mean direction -0.02 deg off the wind
+      20 kn, depth 5 m: variance 0.04088 m^2 against the sines' 0.04088 (-0.00%); Tm01 3.248 s against 3.240 at band centres (+0.2%; 3.234 at the sines' own frequencies); mean direction +0.04 deg off the wind
+      28 kn, depth 0 m: variance 0.12644 m^2 against the sines' 0.12644 (-0.00%); Tm01 3.899 s against 3.881 at band centres (+0.5%; 3.874 at the sines' own frequencies); mean direction -0.02 deg off the wind
+      28 kn, depth 5 m: variance 0.12644 m^2 against the sines' 0.12644 (-0.00%); Tm01 3.903 s against 3.881 at band centres (+0.6%; 3.874 at the sines' own frequencies); mean direction +0.00 deg off the wind
+      B0: 64^2 on 557.6 m turned 137.5 deg, 372 modes from 35.26 to 47.81 m (allowed 0.0 to 278.8 m; four cells 34.85 m)
+      B1: 64^2 on 403.3 m turned 275.0 deg, 372 modes from 25.51 to 34.59 m (allowed 0.0 to 201.7 m; four cells 25.21 m)
+      B2: 64^2 on 291.8 m turned 52.5 deg, 372 modes from 18.45 to 25.02 m (allowed 0.0 to 145.9 m; four cells 18.24 m)
+      B3: 64^2 on 211.1 m turned 190.0 deg, 372 modes from 13.35 to 18.10 m (allowed 0.0 to 105.5 m; four cells 13.19 m)
+      B4: 64^2 on 152.7 m turned 327.5 deg, 372 modes from 9.66 to 13.09 m (allowed 0.0 to 76.3 m; four cells 9.54 m)
+      B5: 64^2 on 110.5 m turned 105.0 deg, 372 modes from 6.99 to 9.47 m (allowed 0.0 to 55.2 m; four cells 6.90 m)
+      B6: 64^2 on 79.9 m turned 242.6 deg, 372 modes from 5.05 to 6.85 m (allowed 0.0 to 40.0 m; four cells 4.99 m)
+      B7: 64^2 on 57.8 m turned 20.1 deg, 372 modes from 3.66 to 4.96 m (allowed 0.0 to 28.9 m; four cells 3.61 m)
+pass  MatchesDirectSum
+      20 kn deep: cascades B0 B1 B2 B3 B4 B5 B6 B7, worst error 1.41e-07 (field Ax; tolerance 1e-4 x max(1, RMS))
+      28 kn, 6 m deep: cascades B0 B1 B2 B3 B4 B5 B6 B7, worst error 2.42e-07 (field Ax; tolerance 1e-4 x max(1, RMS))
+      25 kn with an open sea's range (L3): cascades B0 B1 B2 B3 B4 B5 B6 B7 L3, worst error 1.51e-07 (field Ax; tolerance 1e-4 x max(1, RMS))
+pass  TimeBlend
+      15 kn: the shortest waves' cascade half way between keys, RMS error 0.20% of its RMS height (3.6 m waves at 30 Hz keys)
+      28 kn: the shortest waves' cascade half way between keys, RMS error 0.20% of its RMS height (3.6 m waves at 30 Hz keys)
+pass  Spreading
+      12 kn: worst 20 deg bin off by 0.0077 of the energy (the peak bin holds 0.330; tolerance a tenth of it)
+        bin centre: modes / sech^2 -80:0.008/0.009 -60:0.027/0.026 -40:0.077/0.082 -20:0.215/0.218 +0:0.337/0.330 +20:0.220/0.218 +40:0.083/0.082 +60:0.024/0.026 +80:0.009/0.009
+      20 kn: worst 20 deg bin off by 0.0131 of the energy (the peak bin holds 0.331; tolerance a tenth of it)
+        bin centre: modes / sech^2 -80:0.009/0.009 -60:0.027/0.027 -40:0.074/0.081 -20:0.221/0.217 +0:0.323/0.331 +20:0.230/0.217 +40:0.081/0.081 +60:0.025/0.027 +80:0.010/0.009
+pass  Growth
+      1 - 1/e of the height reached / GrowthSeconds: band 0 210.0/210.0 s; band 1 151.9/151.9 s; band 2 109.9/109.9 s; band 3 79.5/79.5 s; band 4 57.5/57.5 s; band 5 41.6/41.6 s; band 6 30.1/30.1 s; band 7 21.8/21.8 s;
+pass  WindShift
+      30 deg: largest 1/120 s height step 4.9 mm, never past 1.5 x |dh/dt| dt + 1 mm (worst margin -0.93 mm), sync misses 0; old direction's energy 0.0003 m^2 (2% of the sea) -> 0.000000 after 3 tau (0.00%)
+      90 deg: largest 1/120 s height step 4.9 mm, never past 1.5 x |dh/dt| dt + 1 mm (worst margin -0.95 mm), sync misses 0; old direction's energy 0.0090 m^2 (50% of the sea) -> 0.000000 after 3 tau (0.00%)
+pass  FrameRateFree
+      30 fps: key 902, variance 0.00319 m^2
+      60 fps: key 902, variance 0.00319 m^2, grids equal to 30 fps's to the bit
+      144 fps: key 902, variance 0.00319 m^2, grids equal to 30 fps's to the bit
+pass  Determinism
+      2 workers: equal to one worker's to the bit
+      8 workers: equal to one worker's to the bit
+      restart at 300 s: equal to the bit
+pass  LongClock
+      t = 1e6 s: worst height 7.40e-08 m from the straight sum (tolerance 1 mm)
+pass  Golden
+      64 heights at t = 100 s: worst 4.95e-10 m from the table (tolerance 1e-5)
+pass  NoWeave
+      FFT at 20 kn (peak wavelength 21.4 m): highest correlation 42.8 to 150 m from zero lag, away from tile lags: 0.180 at 149.4 m
+        at the tile lags: B5 (+29, -107) m: 0.13; B6 (+71, -37) m: 0.09; B7 (+94, -89) m: 0.11
+      the 24 sines: highest correlation away from zero lag 0.667 at 80.9 m (the weave)
+--- ranges (the brief's L1, L2, L3) layout
+pass  Spectrum
+      10 kn, depth 0 m: variance 0.00643 m^2 against the sines' 0.00643 (+0.00%); Tm01 2.467 s against 2.469 at band centres (-0.1%; 2.486 at the sines' own frequencies); mean direction +0.07 deg off the wind
+      10 kn, depth 5 m: variance 0.00643 m^2 against the sines' 0.00643 (-0.00%); Tm01 2.463 s against 2.469 at band centres (-0.3%; 2.486 at the sines' own frequencies); mean direction +0.06 deg off the wind
+      15 kn, depth 0 m: variance 0.01808 m^2 against the sines' 0.01808 (-0.00%); Tm01 2.836 s against 2.836 at band centres (+0.0%; 2.831 at the sines' own frequencies); mean direction +0.01 deg off the wind
+      15 kn, depth 5 m: variance 0.01808 m^2 against the sines' 0.01808 (+0.00%); Tm01 2.837 s against 2.836 at band centres (+0.1%; 2.831 at the sines' own frequencies); mean direction +0.02 deg off the wind
+      20 kn, depth 0 m: variance 0.04088 m^2 against the sines' 0.04088 (+0.00%); Tm01 3.237 s against 3.240 at band centres (-0.1%; 3.234 at the sines' own frequencies); mean direction +0.03 deg off the wind
+      20 kn, depth 5 m: variance 0.04088 m^2 against the sines' 0.04088 (-0.00%); Tm01 3.241 s against 3.240 at band centres (+0.0%; 3.234 at the sines' own frequencies); mean direction +0.02 deg off the wind
+      28 kn, depth 0 m: variance 0.12644 m^2 against the sines' 0.12644 (-0.00%); Tm01 3.881 s against 3.881 at band centres (-0.0%; 3.874 at the sines' own frequencies); mean direction +0.04 deg off the wind
+      28 kn, depth 5 m: variance 0.12644 m^2 against the sines' 0.12644 (-0.00%); Tm01 3.891 s against 3.881 at band centres (+0.3%; 3.874 at the sines' own frequencies); mean direction +0.02 deg off the wind
+      L1: 128^2 on 97.3 m turned 0.0 deg, 2072 modes from 3.61 to 11.80 m (allowed 0.0 to 12.0 m; four cells 3.04 m)
+      L2: 128^2 on 331.0 m turned 27.4 deg, 2240 modes from 12.03 to 47.29 m (allowed 12.0 to 165.5 m; four cells 10.34 m)
+pass  MatchesDirectSum
+      20 kn deep: cascades L1 L2, worst error 3.19e-07 (field Ax; tolerance 1e-4 x max(1, RMS))
+      28 kn, 6 m deep: cascades L1 L2, worst error 3.56e-07 (field Ax; tolerance 1e-4 x max(1, RMS))
+      25 kn with an open sea's range (L3): cascades L1 L2 L3, worst error 3.32e-07 (field Ay; tolerance 1e-4 x max(1, RMS))
+pass  TimeBlend
+      15 kn: the shortest waves' cascade half way between keys, RMS error 0.12% of its RMS height (3.6 m waves at 30 Hz keys)
+      28 kn: the shortest waves' cascade half way between keys, RMS error 0.11% of its RMS height (3.6 m waves at 30 Hz keys)
+pass  Spreading
+      12 kn: worst 20 deg bin off by 0.0200 of the energy (the peak bin holds 0.330; tolerance a tenth of it)
+        bin centre: modes / sech^2 -80:0.008/0.009 -60:0.025/0.026 -40:0.082/0.082 -20:0.228/0.218 +0:0.310/0.330 +20:0.231/0.218 +40:0.082/0.082 +60:0.025/0.026 +80:0.008/0.009
+      20 kn: worst 20 deg bin off by 0.0098 of the energy (the peak bin holds 0.331; tolerance a tenth of it)
+        bin centre: modes / sech^2 -80:0.009/0.009 -60:0.027/0.027 -40:0.081/0.081 -20:0.221/0.217 +0:0.321/0.331 +20:0.222/0.217 +40:0.084/0.081 +60:0.027/0.027 +80:0.009/0.009
+pass  Growth
+      1 - 1/e of the height reached / GrowthSeconds: band 0 210.0/210.0 s; band 1 151.9/151.9 s; band 2 109.9/109.9 s; band 3 79.5/79.5 s; band 4 57.5/57.5 s; band 5 41.6/41.6 s; band 6 30.1/30.1 s; band 7 21.8/21.8 s;
+pass  WindShift
+      30 deg: largest 1/120 s height step 5.8 mm, never past 1.5 x |dh/dt| dt + 1 mm (worst margin -0.90 mm), sync misses 0; old direction's energy 0.0003 m^2 (2% of the sea) -> 0.000000 after 3 tau (0.00%)
+      90 deg: largest 1/120 s height step 5.7 mm, never past 1.5 x |dh/dt| dt + 1 mm (worst margin -0.91 mm), sync misses 0; old direction's energy 0.0092 m^2 (51% of the sea) -> 0.000000 after 3 tau (0.00%)
+pass  FrameRateFree
+      30 fps: key 902, variance 0.00319 m^2
+      60 fps: key 902, variance 0.00319 m^2, grids equal to 30 fps's to the bit
+      144 fps: key 902, variance 0.00319 m^2, grids equal to 30 fps's to the bit
+pass  Determinism
+      2 workers: equal to one worker's to the bit
+      8 workers: equal to one worker's to the bit
+      restart at 300 s: equal to the bit
+pass  LongClock
+      t = 1e6 s: worst height 1.18e-07 m from the straight sum (tolerance 1 mm)
+pass  Golden
+      the table is the per-band layout's (the game's): not compared
+pass  NoWeave
+      FFT at 20 kn (peak wavelength 21.4 m): highest correlation 42.8 to 150 m from zero lag, away from tile lags: 0.174 at 118.6 m
+        at the tile lags: L1 (+97, +97) m: 0.23
+      the 24 sines: highest correlation away from zero lag 0.667 at 80.9 m (the weave)
+checks took 4.2 s
+
+timings (this machine, clang -O2, no fused multiply-adds)
+kernel 128^2 complex 2D inverse: median 0.092 ms, p99 0.105 ms
+kernel 256^2 complex 2D inverse: median 0.552 ms, p99 0.590 ms
+ranges (L1, L2) layout:
+10 kn: 2 cascades, 4312 modes, a key's grids (13 fields, 7 transforms a cascade) on 1 thread: mean 1.396 ms, p99 1.460 ms
+10 kn: 2 cascades, 4312 modes, a key's grids (13 fields, 7 transforms a cascade) on 4 threads: mean 0.491 ms, p99 0.572 ms
+     one physics read: FFT Sample (13 fields) 0.108 us; FWaveField::Sample (48 sines, today) 0.387 us  [-0]
+ranges (L1, L2) layout:
+20 kn: 2 cascades, 4312 modes, a key's grids (13 fields, 7 transforms a cascade) on 1 thread: mean 1.388 ms, p99 1.450 ms
+20 kn: 2 cascades, 4312 modes, a key's grids (13 fields, 7 transforms a cascade) on 4 threads: mean 0.491 ms, p99 0.542 ms
+     one physics read: FFT Sample (13 fields) 0.107 us; FWaveField::Sample (48 sines, today) 0.380 us  [-0]
+ranges (L1, L2) layout:
+28 kn: 2 cascades, 4312 modes, a key's grids (13 fields, 7 transforms a cascade) on 1 thread: mean 1.392 ms, p99 1.452 ms
+28 kn: 2 cascades, 4312 modes, a key's grids (13 fields, 7 transforms a cascade) on 4 threads: mean 0.492 ms, p99 0.604 ms
+     one physics read: FFT Sample (13 fields) 0.107 us; FWaveField::Sample (48 sines, today) 0.382 us  [-0]
+per band layout:
+10 kn: 7 cascades, 2604 modes, a key's grids (13 fields, 7 transforms a cascade) on 1 thread: mean 1.124 ms, p99 1.177 ms
+10 kn: 7 cascades, 2604 modes, a key's grids (13 fields, 7 transforms a cascade) on 4 threads: mean 0.377 ms, p99 0.416 ms
+     one physics read: FFT Sample (13 fields) 0.377 us; FWaveField::Sample (48 sines, today) 0.386 us  [0]
+per band layout:
+20 kn: 8 cascades, 2976 modes, a key's grids (13 fields, 7 transforms a cascade) on 1 thread: mean 1.278 ms, p99 1.367 ms
+20 kn: 8 cascades, 2976 modes, a key's grids (13 fields, 7 transforms a cascade) on 4 threads: mean 0.422 ms, p99 0.518 ms
+     one physics read: FFT Sample (13 fields) 0.420 us; FWaveField::Sample (48 sines, today) 0.383 us  [0]
+per band layout:
+28 kn: 8 cascades, 2976 modes, a key's grids (13 fields, 7 transforms a cascade) on 1 thread: mean 1.271 ms, p99 1.323 ms
+28 kn: 8 cascades, 2976 modes, a key's grids (13 fields, 7 transforms a cascade) on 4 threads: mean 0.422 ms, p99 0.555 ms
+     one physics read: FFT Sample (13 fields) 0.421 us; FWaveField::Sample (48 sines, today) 0.381 us  [0]

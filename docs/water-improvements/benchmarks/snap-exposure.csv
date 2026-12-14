@@ -1,0 +1,11 @@
+path,timing,samples,max_camera_step_m,finest_snap_frames,overlapping_1m_2m_snap_frames,cut_guard_frames
+j22,60Hz,720,0.1309,112,5,0
+j22,VSyncOff,568,0.4265,113,6,0
+j22,VSyncOn,615,0.1916,114,7,0
+j22,Warm839,609,0.1939,114,8,0
+j22,Cap40,479,0.2007,112,4,0
+frigate,60Hz,720,0.5672,451,92,0
+frigate,VSyncOff,568,1.848,436,153,0
+frigate,VSyncOn,615,0.8301,443,122,0
+frigate,Warm839,609,0.8403,439,115,0
+frigate,Cap40,479,0.8696,425,201,0

@@ -1,0 +1,21 @@
+case,phase,boat,environment,view,method,inspect
+orbit,1,J22,lake 15 kn,15 m orbit,j22.json,near water motion
+control,1,J22,lake 15 kn,15 m hold,j22-control.json,boat movement
+long,1,frigate,deep water,65 m orbit,frigate.json,ring transitions
+long-control,1,frigate,deep water,65 m hold,frigate-control.json,long hull edge
+held,1,J22,lake,photo orbit,manual held world,false motion
+zoom,1,J22,lake,chase zoom,manual,LOD seams
+pass,1,J22,lake,shore fixed,manual,world-space control
+storm,2,J22,ocean gale,chase,existing gate plus manual,foam timing
+cat,3,Hobie 16,reach,bow,manual,tunnel waves
+foil,3,Moth,foiling,side,manual,struts
+following,3,J22,following sea,stern,manual,wake memory
+crest,4,J22,gale,low side,manual,crest decay
+beat,5,J22,20 kn,helm,manual,lee rail
+recovery,5,J22,knockdown,deck,manual,draining
+marina,6,J22,slip,low,docs/shore-wash/stills.csv,pilings
+bank,6,J22,lake,low,docs/shore-wash/stills.csv,run-up
+beach,7,J22,ocean swell,shore,manual,surf sets
+rock,7,J22,exposed headland,shore,manual,impact and lee
+wake,7,traffic,quiet cove,shore,manual,delayed wake
+dusk,8,J22,dusk,helm,manual,visibility and audio
