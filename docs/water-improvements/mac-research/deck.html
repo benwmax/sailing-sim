@@ -1,0 +1,158 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Water aboard · J/22 deck study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4f0;color:#12343c;font:15px system-ui,sans-serif}main{max-width:1330px;margin:auto;padding:28px 4%}header,.row,.bar,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}header{border-bottom:1px solid #c6d1cf;padding-bottom:18px}h1{font-size:clamp(26px,3vw,42px);font-weight:600;letter-spacing:-.045em;margin:6px 0 0}small,.tag{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.5px;color:#427078}button,select{background:#fff;border:1px solid #bdcbca;border-radius:7px;padding:10px 14px;color:inherit;font:600 13px system-ui;cursor:pointer}button:hover{border-color:#14888d}button.active,#pause{background:#10565e;color:white;border-color:#10565e}nav{justify-content:start;flex-wrap:wrap;margin:20px 0}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}.scene{background:#092f3e;color:white;border-radius:14px;overflow:hidden;align-self:start}.bar{padding:18px 22px;flex-wrap:wrap}.scene .tag{color:#96ced1}.bar button{background:#174453;color:#fff;border-color:#38606b}.bar #strike{color:#12343c;background:#ffc374}canvas{width:100%;display:block}#legend{font-size:12px;color:#cce3e2;display:flex;gap:10px;align-items:center;padding:8px 22px 20px}.scale{display:inline-block;width:105px;height:8px;background:linear-gradient(90deg,#b6f2eb,#1bbcd3,#0069bc);border-radius:5px}.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:18px 0;border-top:1px solid #32606c;text-align:center}.stats b{display:block;font-weight:500;font-size:24px;font-variant-numeric:tabular-nums}.stats span{color:#a9cdd1;font-size:12px}aside{background:white;border-radius:14px;border:1px solid #d3dedc;padding:20px}label{display:block;margin:13px 0;font-size:14px}output{font:600 14px ui-monospace,monospace;color:#107176}input{width:100%;accent-color:#16777b;margin:8px 0 0}select{padding:7px}details,p{line-height:1.55;color:#43636a;font-size:14px}summary{cursor:pointer;font-weight:600}footer{margin:20px 0}#status{color:#ffca83;font-size:14px} @media(max-width:870px){.layout{grid-template-columns:1fr}.stats b{font-size:18px}.bar{padding:12px}main{padding:16px 3%}button{padding:8px}header .tag{display:none}}
+</style><main>
+<header><div><small>Ready About &nbsp; / &nbsp; Water study 05</small><h1>Water over the rail</h1></div><span class="tag">J/22 · 6.86 m &nbsp; / &nbsp; visual prototype</span></header>
+<nav id="presets"></nav>
+<div class="layout"><div><section class="scene"><div class="bar"><span class="tag" id="clock">00.00 s</span><span id="status" aria-live="polite"></span><div><button id="strike">Send crest</button> <button id="pause">Pause</button> <button id="reset">Reset</button></div></div>
+<canvas width="1440" height="720" id="deck" aria-label="Plan view of deck flow, bow right. Amber marks submerged rail."></canvas>
+<div id="legend"><span>Film</span><i class="scale"></i> 60 mm+ &nbsp; <span style="color:#ffbf71">━ Submerged rail</span></div>
+<div class="stats" id="stats"></div></section>
+<p id="story"></p></div>
+<aside><small>Sea &amp; boat</small><div id="controls"></div>
+<label class="row">Entry<select id="entry"><option value="both">Both rails</option><option value="1">Starboard</option><option value="-1">Port</option><option value="bow">Bow only</option><option value="off">Closed</option></select></label>
+<label class="row">Deck layout<select id="layout"><option value="cabin">Cabin &amp; cockpit</option><option value="open">Open deck</option></select></label>
+<label class="row">Grid<select id="res"><option>48</option><option selected>96</option><option>144</option></select></label>
+<button id="drain" style="width:100%">Level boat &amp; stop inflow</button></aside></div>
+<footer><details><summary>How the experiment works</summary><p>The outline and freeboard use 65 J/22 stations from the simulator. The cabin, coamings, camber and drains are schematic. Positive heel lowers port. Positive pitch lowers the bow. A single head sea travels aft. Height is crest to trough. Speed changes encounter frequency. Send crest adds a short 0.65 m pulse. Changing the grid, layout or preset clears the deck.</p><p>Surface slopes accelerate flow between cells. Water enters submerged edges, encounters solid obstacles, spills off the low edge and drains through two cockpit outlets. Blue shows depth. The light strokes follow local flow. The exterior bands indicate wave phase. Drained volume includes edge losses. This is a bounded visual approximation with no coupling to boat motion.</p><p id="balance"></p></details></footer></main>
+<script>
+const rail=[[0.6135, 0.568], [0.6484, 0.5701], [0.6833, 0.5723], [0.718, 0.5744], [0.7524, 0.5764], [0.7866, 0.5785], [0.8203, 0.5806], [0.8535, 0.5826], [0.8864, 0.5847], [0.9182, 0.5867], [0.9494, 0.5887], [0.9797, 0.5906], [1.0086, 0.5925], [1.0367, 0.5945], [1.0629, 0.5964], [1.0876, 0.5983], [1.1112, 0.6001], [1.1319, 0.6019], [1.1513, 0.6037], [1.1687, 0.6055], [1.1833, 0.6072], [1.1964, 0.6089], [1.2063, 0.6106], [1.2139, 0.6121], [1.22, 0.6137], [1.2221, 0.6151], [1.2227, 0.6165], [1.2209, 0.6178], [1.2161, 0.619], [1.2097, 0.6199], [1.2004, 0.62], [1.189, 0.62], [1.1763, 0.62], [1.1603, 0.62], [1.1431, 0.62], [1.1241, 0.62], [1.1027, 0.6204], [1.0802, 0.6211], [1.0552, 0.6225], [1.0283, 0.6247], [1.0002, 0.6273], [0.969, 0.6312], [0.9367, 0.6356], [0.9027, 0.6408], [0.8667, 0.647], [0.8299, 0.6536], [0.7913, 0.661], [0.7518, 0.669], [0.7116, 0.6774], [0.6704, 0.6863], [0.6291, 0.6955], [0.5876, 0.7049], [0.5463, 0.7144], [0.505, 0.7239], [0.4638, 0.7332], [0.4223, 0.7421], [0.3807, 0.7509], [0.3384, 0.7588], [0.2954, 0.7663], [0.2513, 0.7731], [0.2051, 0.7785], [0.1577, 0.7834], [0.1075, 0.7867], [0.0561, 0.7888], [0.02, 0.79]];
+const $=id=>document.getElementById(id),canvas=$('deck'),ctx=canvas.getContext('2d'),L=6.86;
+const presets={'Lee rail':[29,1,0.54,3.4,5,100],'Bow plunge':[7,12,1.1,4.5,6,100],'Starboard rail':[-32,0,.4,3,4,100],'Flat water':[0,0,0,3,0,100]};
+let hasCabin=true,p={},t=0,phase=0,pulse=-100,paused=false,total=0,lost=0,wet=0,volume=0,peak=0,N,M,dx,grid,links,edges,inlets,water,film,im;
+const controls=[['heel','Heel',-45,45,1,'°'],['pitch','Bow down',-10,18,1,'°'],['height','Wave height',0,1.8,.02,' m'],['period','Wave period',1.5,9,.1,' s'],['speed','Speed',0,14,.5,' kn'],['drainage','Scuppers',0,200,5,'%']];
+function clearPreset(){document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'))}
+for(const [k,label,min,max,step,u] of controls){
+ const row=document.createElement('label');row.innerHTML='<span class="row">'+label+'<output></output></span><input aria-label="'+label+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'">';$('controls').append(row);
+ const s=row.querySelector('input');s.oninput=()=>{p[k]=+s.value;row.querySelector('output').value=s.value+u;clearPreset()};s.id=k;
+}
+function set(k,v){$(k).value=v;$(k).oninput()}
+for(const [name,val] of Object.entries(presets)){let b=document.createElement('button');b.textContent=name;$('presets').append(b);b.onclick=()=>{controls.forEach(([k],i)=>set(k,val[i]));$('entry').value='both';b.classList.add('active');start();play(true)}}
+function shape(x){const z=Math.max(0,Math.min(63.99999,(x+3.41)*64/L)),i=Math.floor(z),f=z-i;return [0,1].map(j=>rail[i][j]*(1-f)+rail[i+1][j]*f)}
+function start(){
+ acc=0;hasCabin=$('layout').value==='cabin';t=phase=total=lost=volume=peak=wet=0;pulse=-100;N=+$('res').value;dx=L/N;M=2*Math.ceil(1.25/dx);grid=[];links=[];edges=[];
+ film=document.createElement('canvas');film.width=N;film.height=M;water=film.getContext('2d');im=water.createImageData(N,M);
+ for(let i=0;i<N;i++){
+ const x=(i+.5)*dx-3.41,[w,h]=shape(x);
+ for(let j=0;j<M;j++){
+ const y=(j+.5-M/2)*dx,a=Math.abs(y),index=i+j*N;
+ if(a>w)continue;
+ const solid=$('layout').value==='cabin'&&((x>-.65&&x<1.32&&a<.57)||(x>-2.72&&x<-.63&&Math.abs(a-.55)<Math.max(.07,dx*.55))||Math.hypot(x-1.6,y)<.12);
+ grid[index]={x,y,i,j,index,h,w,solid,d:0,z:.024*(1-y*y/(w*w)),u:0,v:0};
+ }}
+ for(const a of grid){if(!a||a.solid)continue;
+ for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+ const b=a.i+di<0||a.i+di>=N?null:grid[a.index+di+dj*N];
+ if(!b){edges.push({a,di,dj});continue}
+ if(!b.solid&&di+dj>0)links.push({a,b,di,dj,s:0});
+ }}
+ // Fixed physical quadrature along the rail. Spread each inlet over a 22 cm strip.
+ inlets=[];
+ for(let i=0;i<128;i++){
+ const x=(i+.5)*L/128-3.41,[w,h]=shape(x);
+ const seg=Math.hypot(L/128,shape(x+L/256)[0]-shape(x-L/256)[0]);
+ for(const side of [-1,1]){
+ const col=Math.floor((i+.5)*N/128),targets=[];
+ for(let j=0;j<M;j++){
+ const a=grid[col+j*N];
+ if(a&&!a.solid&&side*a.y>0&&a.w-side*a.y<.22)targets.push(a)}
+ // A cell centre can miss a fine bow tip. Route its volume to the nearest wettable deck cell.
+ if(!targets.length){
+ let best=null,dist=Infinity;
+ for(const a of grid)if(a&&!a.solid&&side*a.y>0){const d=Math.hypot(a.x-x,a.y-side*w);if(d<dist){best=a;dist=d}}
+ if(best)targets.push(best)
+ }
+ if(targets.length)inlets.push({x,y:side*w,h,seg,targets,depth:0});
+ }}
+}
+function step(dt){
+ t+=dt;const r=p.heel*Math.PI/180,q=p.pitch*Math.PI/180,sy=-Math.sin(r),sx=Math.sin(q),cz=Math.cos(q)*Math.cos(r);
+ const k=4*Math.PI**2/(9.81*p.period**2);phase+=(2*Math.PI/p.period+k*p.speed*.51444)*dt;wet=0;
+ for(const a of grid)if(a&&!a.solid){a.out=a.delta=a.u=a.v=0}
+ const level=(x,y,h)=>.5*p.height*Math.cos(phase+k*x)+.65*Math.exp(-(((t-pulse)-(3.45-x)/7)**2)/.045)-(h*cz-x*sx-y*sy);
+ const enabled=(x,y)=>p.entry==='both'||(p.entry==='bow'?x>2:(p.entry!=='off'&&+p.entry*y>0));
+ for(const e of inlets){
+ const {x,y,h,seg,targets}=e;
+ const over=enabled(x,y)?level(x,y,h):-10;
+ e.depth=over;
+ if(over<=0)continue;
+ wet+=seg;
+ const amount=dt*.24*Math.sqrt(9.81)*Math.pow(Math.min(.22,over),1.5)*seg;
+ total+=amount;
+ for(const a of targets)a.d+=amount/(targets.length*dx*dx)
+ }
+ for(const {a,di,dj} of edges){
+ const Y=dj?dj*a.w:a.y,exterior=enabled(a.x,Y)?Math.max(0,level(a.x,Y,a.h)):0;
+ const surplus=Math.max(0,a.d-exterior);
+ const rate=Math.min(2.2,Math.sqrt(9.81*surplus)+Math.max(0,di*sx+dj*sy));
+ const d=Math.min(a.d,rate*dt*surplus/dx);a.d-=d;lost+=d*dx*dx;
+ }
+ for(const a of grid)if(a&&!a.solid){
+ if(hasCabin&&Math.abs(a.x+2.55)<dx/2&&Math.abs(Math.abs(a.y)-.34)<dx/2){const d=Math.min(a.d,.0015*p.drainage/100*dt/(dx*dx)*Math.sqrt(a.d/.02));a.d-=d;lost+=d*dx*dx}
+ a.surface=(a.z+a.d)*cz-a.y*sy-a.x*sx;
+ }
+ for(const l of links){
+ const {a,b}=l;
+ l.s=a.d+b.d<1e-6?0:Math.min(2.6,Math.max(-2.6,(l.s+9.81*(a.surface-b.surface)*dt/dx)/(1+2.9*dt)));
+ const donor=l.s>0?a:b;l.flux=l.s*donor.d*dt/dx;donor.out+=Math.abs(l.flux);
+ }
+ for(const l of links){
+ const {a,b,di,dj,s}=l,D=s>0?a:b,F=l.flux*(D.out>D.d?D.d/D.out:1);
+ a.delta-=F;b.delta+=F;
+ a.u+=di*s*.5;b.u+=di*s*.5;a.v+=dj*s*.5;b.v+=dj*s*.5;
+ }
+ volume=peak=0;
+ for(const a of grid)if(a&&!a.solid){a.d=Math.max(0,a.d+a.delta);volume+=a.d*dx*dx;peak=Math.max(peak,a.d)}
+}
+const X=x=>720+(x-.02)*170,Y=y=>360+y*170;
+function line(x,y,u,v,col,width=2){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.strokeStyle=col;ctx.lineWidth=width;ctx.stroke()}
+function box(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function word(s,x,y,c='#8ac6ce',size=18){ctx.font='600 '+size+'px ui-monospace, monospace';ctx.textAlign='center';ctx.fillStyle=c;ctx.fillText(s,x,y)}
+function outline(){ctx.beginPath();for(let i=0;i<65;i++)ctx.lineTo(137+i*1166.2/64,Y(-rail[i][0]));for(let i=64;i>=0;i--)ctx.lineTo(137+i*1166.2/64,Y(rail[i][0]));ctx.closePath()}
+function draw(){
+ ctx.fillStyle='#092f3e';ctx.fillRect(0,0,1440,720);
+ for(let i=0;i<90;i++){
+ let x=((i*187-t*(22+2*p.speed))%1650+1650)%1650-120,y=(i*253)%719;
+ line(x,y,x+35+i%8*14,y,'#185064',1.6)}
+ const k=4*Math.PI**2/(9.81*p.period**2);
+ for(let n=-2;n<=2;n++){
+ const x=X((n*2*Math.PI-(phase%(2*Math.PI)))/k)
+ const g=ctx.createLinearGradient(x-95,0,x+125,0);g.addColorStop(0,'#56a6b100');g.addColorStop(.4,'rgba(100,210,220,'+Math.min(.2,p.height*.27)+')');g.addColorStop(1,'#56a6b100');ctx.fillStyle=g;ctx.fillRect(x-95,0,220,720)}
+ word('P O R T',720,63);word('S T A R B O A R D',720,664);word('AFT',68,367);word('BOW →',1363,367);
+ ctx.save();outline();ctx.shadowColor='#001d2d';ctx.shadowBlur=26;ctx.shadowOffsetY=12;ctx.fillStyle='#ede7d8';ctx.fill();ctx.restore();
+ ctx.save();outline();ctx.clip();for(let y=150;y<580;y+=18)line(120,y,1310,y,'#d5cfbc',1);
+ if($('layout').value==='cabin'){
+ box(X(-2.72),Y(-.55),350,187,20,'#c9c4b6');box(X(-2.65),Y(-.47),320,160,16,'#dcd7c8');
+ for(const s of [-1,1]){ctx.fillStyle='#173e47';ctx.beginPath();ctx.arc(X(-2.55),Y(.34*s),9,0,7);ctx.fill()}
+ }
+ for(const a of grid)if(a&&!a.solid){
+ let z=Math.min(1,a.d/.06),j=a.index*4;im.data[j]=160*(1-z);im.data[j+1]=234-121*z;im.data[j+2]=232-44*z;im.data[j+3]=245*Math.min(1,Math.sqrt(a.d/.008))}
+ water.putImageData(im,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(film,X(-3.41),Y(-M*dx/2),L*170,M*dx*170);
+ for(const a of grid)if(a&&a.d>.001&&a.index%Math.max(3,Math.floor(N/9))===1){
+ const f=((a.index*.371+t*1.7)%1)-.5,x=X(a.x+a.u*f*.16),y=Y(a.y+a.v*f*.16);
+ line(x,y,x+a.u*17,y+a.v*17,'#edffffa6',2.7)}
+ ctx.restore();outline();ctx.lineWidth=6;ctx.strokeStyle='#fffdf4';ctx.stroke();
+ if($('layout').value==='cabin'){
+ for(const s of [-1,1])box(X(-2.72),Y(s*.55)-10,355,20,7,'#b6976f');
+ box(X(-.65),Y(-.57)+6,335,194,21,'#28475766');box(X(-.65),Y(-.57),335,194,21,'#fffdf6');box(X(-.6),Y(-.51),316,174,18,'#e6e0ce');
+ for(const s of [-1,1])box(X(-.43),Y(.39*s)-9,217,18,9,'#2a5460');
+ box(X(.68),Y(-.24),76,82,9,'#fffdf6');box(X(.72),Y(-.2),62,68,6,'#4c7881');word('CABIN',X(.02),365,'#676d64',15);
+ ctx.fillStyle='#314f57';ctx.beginPath();ctx.arc(X(1.6),360,21,0,7);ctx.fill();
+ }
+ for(const e of inlets)if(e.depth>0){
+ const x=X(e.x),y=Y(e.y),l=L/256;
+ line(x-l*170,Y(Math.sign(e.y)*shape(e.x-l)[0]),x+l*170,Y(Math.sign(e.y)*shape(e.x+l)[0]),'#ffb759',9)}
+ $('clock').textContent=t.toFixed(2)+' s';$('status').textContent=wet>.01?'Taking water':volume>.0001?'Draining':'Deck clear';
+ $('stats').innerHTML=[[volume*1000,'L aboard'],[peak*1000,'mm deepest'],[wet,'m wet edge'],[lost*1000,'L drained']].map(([v,l])=>'<div><b>'+v.toFixed(1)+'</b><span>'+l+'</span></div>').join('');
+ $('balance').textContent='Total entry '+(1000*total).toFixed(2)+' L · balance error '+(1e6*Math.abs(total-lost-volume)).toFixed(5)+' mL';
+ $('story').textContent=p.entry==='off'?'Inflow stopped. Watch the remaining water drain over the edges and through the cockpit outlets.':'Bow points right. Amber shows where the sea overtops the rail. Change heel to swap the low side, or send a crest to follow one impact.';
+}
+function play(v){paused=!v;$('pause').textContent=v?'Pause':'Resume'}
+$('pause').onclick=()=>play(paused);$('reset').onclick=()=>{start();draw()};$('strike').onclick=()=>{if($('entry').value==='off')$('entry').value='both';pulse=t+.3;play(true)};
+$('drain').onclick=()=>{set('heel',0);set('pitch',0);set('height',0);pulse=-100;$('entry').value='off';play(true)};
+$('res').onchange=$('layout').onchange=()=>{start();draw()};$('entry').onchange=clearPreset;
+let last=performance.now(),acc=0;
+function tick(now){if(!paused){acc+=Math.min(.05,(now-last)/1000);p.entry=$('entry').value;while(acc>=1/120){step(1/120);acc-=1/120}draw()}last=now;requestAnimationFrame(tick)}
+$('presets').firstChild.click();requestAnimationFrame(tick)
+</script></html>

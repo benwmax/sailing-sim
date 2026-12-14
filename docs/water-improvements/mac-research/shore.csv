@@ -1,0 +1,28 @@
+world,cell_m,dock_types,launch,north_m,east_m,north_fetch_m,east_fetch_m,south_fetch_m,west_fetch_m
+GalvestonBay,10.0,breakwater=1024 pier=3379,"Clear Lake, off the yacht clubs",430.0,-4410.0,150,120,350,170
+GalvestonBay,10.0,breakwater=1024 pier=3379,"Kemah channel, outbound",-310.0,1100.0,3500,>12000,1120,770
+GalvestonBay,10.0,breakwater=1024 pier=3379,"Galveston Bay, off Clear Lake",-2170.0,4780.0,edge@11080,>12000,1730,3010
+GalvestonBay,10.0,breakwater=1024 pier=3379,Red Fish Bar,-5490.0,13990.0,>12000,>12000,11990,3340
+GalvestonBay,10.0,breakwater=1024 pier=3379,Texas City Dike,-16020.0,15460.0,>12000,8380,1900,2620
+GalvestonBay,10.0,breakwater=1024 pier=3379,Bolivar Roads,-20990.0,24210.0,890,5230,2120,7720
+GalvestonBay,10.0,breakwater=1024 pier=3379,"Bolivar Roads, the ship channel",-21300.0,23150.0,1460,7120,1850,3500
+GulfPassage,50.0,breakwater=522 pier=1048,"Galveston entrance, outbound",-1650.0,2450.0,edge@4950,edge@10150,>12000,8400
+GulfPassage,50.0,breakwater=522 pier=1048,Galveston sea buoy,-5000.0,6800.0,edge@8300,edge@5800,>12000,>12000
+GulfPassage,50.0,breakwater=522 pier=1048,"Offshore, 15 nm south of Galveston",-31050.0,-5850.0,>12000,>12000,>12000,>12000
+GulfPassage,50.0,breakwater=522 pier=1048,Freeport sea buoy,-50850.0,-52700.0,>12000,>12000,>12000,>12000
+Marseille,10.0,pier=190,"Vieux-Port, Quai de Rive Neuve",-130.0,610.0,220,200,70,570
+Marseille,10.0,pier=190,"Vieux-Port entrance, outbound",20.0,-450.0,410,360,110,80
+Marseille,10.0,pier=190,"Frioul anchorage, off Port du Frioul",-1720.0,-3860.0,170,770,>12000,180
+Marseille,10.0,pier=190,"Pointe Rouge, off the marina",-5670.0,-200.0,3410,210,810,>12000
+Marseille,10.0,pier=190,"Rade Sud, off the Prado",-4110.0,-1010.0,2420,2080,2890,>12000
+Marseille,10.0,pier=190,"Calanques, off Sormiou",-10770.0,4670.0,930,6390,edge@5290,4470
+Marseille,10.0,pier=190,Cassis bay,-9870.0,13610.0,550,1560,edge@6190,720
+Marseille,10.0,pier=190,"Cassis, Port de Cassis",-9130.0,14210.0,10,20,edge@6930,530
+Marseille,10.0,pier=190,"La Ciotat bay, off Ile Verte",-14080.0,21350.0,2130,edge@2760,edge@1980,910
+Marseille,10.0,pier=190,"Offshore, past Planier (gale)",-13660.0,-7520.0,>12000,>12000,edge@2400,edge@8080
+RayHubbard,5.0,breakwater=5 pier=30,Lakeside Yacht Club,5.5,-37.5,185,65,2500,3805
+RayHubbard,5.0,breakwater=5 pier=30,"Off the club, open water",630.0,-560.0,830,255,2990,3235
+RayHubbard,5.0,breakwater=5 pier=30,"South lake, near the dam",-920.0,-1405.0,6140,2190,1220,1695
+RayHubbard,5.0,breakwater=5 pier=30,East shore marina,5565.0,1125.0,1870,685,1400,2295
+RayHubbard,5.0,breakwater=5 pier=30,"North lake, below the SH-66 causeway",9530.0,-530.0,10,3440,2940,30
+TexasCoast,10.0,breakwater=1213 pier=3795,streamed,,,,,,
