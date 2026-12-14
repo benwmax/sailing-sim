@@ -12,6 +12,7 @@
 #include "ShoreWash.h"
 #include "WaterTouch.h"
 #include "FoamMemory.h"
+#include "GpuSprayPool.h"
 #include "WaterSurface.generated.h"
 
 struct FLakeData;
@@ -29,6 +30,8 @@ class FSailingWaveFFTState;
 struct FGpuDetailCheck;
 class FSailingWakeState;
 struct FGpuWakeReadback;
+class FSailingSprayState;
+struct FGpuSprayReadback;
 namespace Sailing { class FWaveField; class FWindField; }
 
 /**
@@ -614,6 +617,49 @@ private:
 	void UpdateGpuWake(float DeltaSeconds);
 	/** Takes a finished readback for DrawnWakeHeightAt and the foam grid; asks for the next. */
 	void PollGpuWakeReadback();
+
+	/** docs/gpu-spray/ (V6): the boats' and crests' spray on the GPU (sailing.GpuSpray, -SailingGpuSpray[=0|1]; High and
+	 *  Ultra, off by default). UpdateSpray's emitters hand their drops to GpuSprayPool (EmitGpuSpray) instead of the CPU's
+	 *  pool; SailingSprayRender flies them and writes GpuSprayMap, which M_SprayGpu (GpuSprayMesh, one quad a slot) draws.
+	 *  The smoking sea's streamers, capsize, touch and strut drops stay on the CPU's pool (Spray). Deck hits and lens drops
+	 *  come back as running counts, a few frames late. */
+	static bool GpuSprayWanted();
+	bool bGpuSpray = false;
+	bool bGpuSprayReset = true;
+	FGpuSprayPool GpuSprayPool;
+	TArray<uint32> GpuSpawnSlots;
+	TArray<FVector4f> GpuSpawnDrops;
+	/** The pool's anchor (map m; the GPU's drops are metres from it) and the sea grid under the drops (GpuSea: height and
+	 *  vertical speed a node, x rows from GpuSeaOrigin, made at GpuSeaTime). */
+	FVector GpuSprayAnchor = FVector::ZeroVector;
+	TArray<FVector2f> GpuSea;
+	FVector2D GpuSeaOrigin = FVector2D::ZeroVector;
+	double GpuSeaTime = -1.0;
+	/** The next grid, made a slice of rows a frame (GpuSeaNextRow rows done; -1 none under way), swapped in when whole. */
+	TArray<FVector2f> GpuSeaNext;
+	FVector2D GpuSeaNextOrigin = FVector2D::ZeroVector;
+	double GpuSeaNextTime = 0.0;
+	int32 GpuSeaNextRow = -1;
+	uint32 GpuDeckSeen = 0, GpuLensSeen = 0;
+	bool bGpuCountsSeen = false;
+	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> GpuSprayMap;
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> GpuSprayMesh;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> GpuSprayMaterial;
+	TSharedPtr<FSailingSprayState, ESPMode::ThreadSafe> GpuSprayState;
+	TSharedPtr<FGpuSprayReadback, ESPMode::ThreadSafe> GpuSprayRead;
+	/** Hull boxes by boat config (GpuSpray::HullBoxFor fits each once): the canoe depth they were fitted at, then four
+	 *  float4 a hull (stations, beam, sheer, shape). */
+	struct FGpuSprayBoxes { float Depth = -1.f; TArray<FVector4f> Boxes; };
+	TMap<const void*, FGpuSprayBoxes> GpuSprayHullBoxes;
+	/** UpdateSpray's start: whether this frame's emitters go to the GPU (makes or drops the pool and its mesh). */
+	bool BeginGpuSpray(double SimTime, const FVector2D& CamM);
+	/** A drop for the GPU (false when its pool, or the bow crash's share of it, is full). */
+	bool EmitGpuSpray(const FVector& P, const FVector& V, float Size, uint8 Kind, float Life, bool bBowCrash, const FVector& Wind, double SimTime);
+	/** The deck hits and lens drops counted since the last call (from the latest readback). */
+	void TakeGpuSprayCounts(int32& OutDeck, int32& OutLens);
+	/** UpdateSpray's end: the frame's spawns, step and draw on the render thread. */
+	void RenderGpuSpray(float Dt, double SimTime, const FVector& Cam, const FVector2D& CamM, const FVector& WindAt2m, float SpumeAlphaScale, float MistAlphaScale);
+	void StopGpuSpray();
 
 	/** docs/gpu-water/ part 3 (hull flow, V5): on with the GPU wake (sailing.HullFlow, -SailingNoHullFlow compares): the
 	 *  bubbles under the water (the main grid's from its slick, the fine grid's own), waterline foam for the nearest other

@@ -1052,22 +1052,69 @@ return saturate(Alpha * lerp(soft, grainy, saturate(Grain / 0.6)));
 """
 
 
+# docs/gpu-spray/ (V6): M_SprayGpu's quads read their drop from the draw texture SailingSpray.usf's StepCS writes (SprayState:
+# three texels a drop, 256 drops a row: centre cm from the mesh's anchor and alpha; half the quad along X in cm and grain;
+# half along Y and seed). UV1.x is the quad's slot, UV0 its corner (-1..1). A dead drop's axes are zero: its quad collapses.
+SPRAY_GPU_TEXELS = """uint SlotI = (uint)(max(Index, 0.0) + 0.5);
+int2 SlotB = int2((SlotI % 256u) * 3u, SlotI / 256u);
+float4 T0 = SprayState.Load(int3(SlotB, 0));
+float4 T1 = SprayState.Load(int3(SlotB + int2(1, 0), 0));
+float4 T2 = SprayState.Load(int3(SlotB + int2(2, 0), 0));
+"""
+
+SPRAY_GPU_WPO = SPRAY_GPU_TEXELS + """// Every vertex sits at the mesh's anchor (AWaterSurface::RenderGpuSpray), so its offset is the corner's place from there.
+return T0.xyz + Corner.x * T1.xyz + Corner.y * T2.xyz;
+"""
+
+SPRAY_GPU_OPACITY = SPRAY_GPU_TEXELS + """float Alpha = T0.w;
+float Grain = T1.w;
+float Seed = T2.w;
+// M_Spray's quad: the engine plane's local position, -50..50 cm.
+float3 Local = float3(Corner * 50.0, 0.0);
+""" + SPRAY_CODE
+
+
 def build_spray():
     """M_Spray (docs/spray/, High): spray as lit translucent quads facing the camera (AWaterSurface::UpdateSpray), per
     instance opacity, grain (droplet clump or mist) and seed. Water droplets scatter the sun forward: looking toward the
     sun the spray glows (a Henyey-Greenstein lobe of the sun's illuminance on the emissive)."""
-    mat = new_material("M_Spray")
+    _build_spray("M_Spray", False)
+
+
+def build_spray_gpu():
+    """M_SprayGpu (docs/gpu-spray/, V6): M_Spray's look on the GPU spray's mesh (AWaterSurface::RenderGpuSpray), each quad
+    placed by its world position offset from the draw texture SprayState."""
+    _build_spray("M_SprayGpu", True)
+
+
+def _build_spray(name, gpu):
+    mat = new_material(name)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
     mat.set_editor_property("two_sided", True)
-    mat.set_editor_property("used_with_instanced_static_meshes", True)
-    inputs = {"Local": node(mat, unreal.MaterialExpressionLocalPosition, -900, 0)}
-    for k, (name, y) in enumerate((("Alpha", 100), ("Grain", 200), ("Seed", 300))):
-        inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
-    inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # pc/ultra-spray: 1 on Ultra (AWaterSurface::UpdateSpray's instance)
-    c = custom(mat, SPRAY_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
-    for name, n in inputs.items():
-        connect(n, "", c, name)
+    if gpu:
+        state = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1300, 0, parameter_name="SprayState", texture=linear_default(),
+                     sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        index = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 150, coordinate_index=1)
+        index_x = node(mat, unreal.MaterialExpressionComponentMask, -1150, 150, r=True, g=False, b=False, a=False)
+        connect(index, "", index_x, "")
+        corner = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 250, coordinate_index=0)
+        wpo = custom(mat, SPRAY_GPU_WPO, ["SprayState", "Index", "Corner"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, -300)
+        for n, pin in ((state, "SprayState"), (index_x, "Index"), (corner, "Corner")):
+            connect(n, "", wpo, pin)
+        MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+        inputs = {"SprayState": state, "Index": index_x, "Corner": corner}
+        inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # 1 on Ultra (AWaterSurface::BeginGpuSpray's instance)
+        c = custom(mat, SPRAY_GPU_OPACITY, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    else:
+        mat.set_editor_property("used_with_instanced_static_meshes", True)
+        inputs = {"Local": node(mat, unreal.MaterialExpressionLocalPosition, -900, 0)}
+        for k, (pname, y) in enumerate((("Alpha", 100), ("Grain", 200), ("Seed", 300))):
+            inputs[pname] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
+        inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # pc/ultra-spray: 1 on Ultra (AWaterSurface::UpdateSpray's instance)
+        c = custom(mat, SPRAY_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    for pname, n in inputs.items():
+        connect(n, "", c, pname)
     glow_in = {"V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 500),
                "L": node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -900, 600),
                "E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -900, 700)}
@@ -8787,6 +8834,7 @@ def write_stamp():
 build(build_water)
 build(build_water_v4)
 build(build_spray)
+build(build_spray_gpu)
 build(build_far_cap)
 build(build_bow_wave)
 build(build_cloud_layers)
