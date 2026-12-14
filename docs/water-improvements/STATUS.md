@@ -6,7 +6,7 @@ Read [the handoff](handoffs/2026-12-14.md) before editing. Base cb0971d3e. Local
 |---|---|---|---|
 | W00 | Codex | Planning complete | Keep this record current |
 | W01-01 | Codex, PC validation available | Mac pilot, PC pending | Match the real chase camera on PC and Mac |
-| W01-02 | Next implementer, unclaimed | Ready | Review velocity and reprojection around flagged frames |
+| W01-02 | Mac Codex capture, Claude review | Review | 6c0d09050 presentation capture: recurring 161–228 ms stalls in live and frozen phases; live hitch unclassified (no presented callbacks). See the work board |
 | W01-03 | Codex experiment | Mac pilot 99 → 0 near losses, pending review | Recheck GPU patch on PC, cuts and close views |
 | W01-04 | Unclaimed | Planned | Separate worker stalls, wake age and foam motion |
 | W01-05 | Independent reviewer | Planned | Verify against new and legacy paths |
