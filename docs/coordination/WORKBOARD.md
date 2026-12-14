@@ -4,11 +4,15 @@ The Claude coordinator maintains this board on the shared coordination branch. C
 
 | Work | Owner | State | Revision, evidence and next action |
 |---|---|---|---|
-| Dec 22 release | Claude coordinator | Scheduled | Use the approved release PR heads. Keep release build queues and their worktrees separate from water experiments. The coordinator tracks the current Mac pause. |
-| W01-02 Mac presentation | Mac Codex or Mac Claude, one owner assigned by coordinator | Prepared, awaiting Mac resume | Read [the launch handoff](../water-improvements/handoffs/2026-12-14-mac-chase-presentation.md). Run the automatic live/frozen comparison with the screenshot-free key and Instruments. Report the matching engine and presentation evidence. |
+| Dec 22 release | Claude coordinator | Scheduled | Use the approved release PR heads. The Mac diagnostic resume below does not resume or change the release queue. |
+| W01-02 Mac presentation | Mac Codex | Ready to start | Ben resumed this Mac diagnostic on Dec 14. Use `codex/water-mac-presentation` at `6c0d09050` in the isolated diagnostics checkout. Follow [the launch handoff](../water-improvements/handoffs/2026-12-14-mac-chase-presentation.md). Tell Ben when the game and Instruments confirm readiness. Save the live/frozen comparison and send the artifact path and tested SHA to the Claude coordinator. |
 | W01-03 Windows GPU hull patch | PC Codex | Windows result pending | Use the documented D/E pair on one Windows revision. Save the 4K DirectX 12 results, settings and clips. Send the branch or pull request to the coordinator. |
 | W01-04 Water after a long frame | Unassigned | Queued after release | Claude found delayed chop and wake recovery after a stall. First reproduce with a controlled stall, then measure the following frames. Keep this work separate from the unclassified live hitch. |
 | W02–08 Water improvements | Unassigned | Planned in order | Follow the [water plan](../water-improvements/README.md). The Mac deck and shore studies are on codex/water-mac-research. |
+
+## Current dispatch
+
+Mac Codex can start W01-02 from the recorded revision. While it captures, the Claude coordinator owns the shared board and PC Codex continues W01-03. If another Mac agent is already running W01-02, it keeps ownership and reports back. The Mac runner changes the row to **Awaiting driver** once Instruments and the game are ready, then sends the saved results to the coordinator for **Review**. A trace or build failure goes to **Blocked** with the failing step and artifact path.
 
 ## How we hand off
 
