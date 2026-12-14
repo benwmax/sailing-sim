@@ -45,6 +45,7 @@
 #include "SailingProbeCopy.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "TextureResource.h"
+#include "RenderCommandFence.h"
 #include "RenderingThread.h"
 #include "RHIGPUReadback.h"
 #include "Misc/App.h"
@@ -409,6 +410,7 @@ namespace
 {
 	// docs/frigate-teeth/: the release switch for the rings' snap leaving no velocity. 0 here ships the snap as it was.
 	int32 GRingSnapCalm = 1;
+	SailingArgs::FCachedFlag PatchSnapArg(TEXT("SailingCalmHullPatch"));
 	FAutoConsoleVariableRef CVarRingSnapCalm(TEXT("sailing.RingSnapCalm"), GRingSnapCalm,
 		TEXT("Ring snap calm (1 on, 0 off): when a water ring snaps to follow the camera, the scene is told it has no velocity, so that frame's sea is not smeared by motion blur and the anti-aliasing's history."));
 }
@@ -429,10 +431,23 @@ int32 AWaterSurface::RingSnapMode()
 	return GRingSnapCalm != 0 && !ClassicSnapArg.Get() ? ModeArg : 0;
 }
 
-void AWaterSurface::GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At)
+void AWaterSurface::GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At, bool bSynchronize)
 {
 	// On before the move: the scene reads the given transform when the move is sent, now or at the frame's end.
 	HoldSnapSimulation(true);
+	if (bSynchronize && !bSnapSimulationSynchronized)
+	{
+		// The lookup reads a cvar reference updated by a render command. Wait for the queued enable
+		// once per hold so that a patch-only move after idle works even when rendering is behind.
+		const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionVectorSimulation"));
+		if (Var && Var->GetInt() != 0)
+		{
+			FRenderCommandFence Fence;
+			Fence.BeginFence();
+			Fence.Wait();
+			bSnapSimulationSynchronized = true;
+		}
+	}
 	FTransform Landed = Part->GetComponentTransform();
 	Landed.SetLocation(At);
 	FMotionVectorSimulation::Get().SetPreviousTransform(Part, Landed);
@@ -444,6 +459,7 @@ void AWaterSurface::HoldSnapSimulation(bool bOn)
 	// this frame's end-of-frame transform update, on the game thread, and only while the cvar is on.
 	if (bOn == bSnapSimulationHeld) return;
 	bSnapSimulationHeld = bOn;
+	bSnapSimulationSynchronized = false;
 	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionVectorSimulation")))
 	{
 		Var->Set(bOn ? 1 : 0, ECVF_SetByCode);
@@ -1154,7 +1170,9 @@ void AWaterSurface::Tick(float DeltaSeconds)
 	{
 		Place(FarPlane, Rings.Last()->GetComponentLocation() - FVector(0.f, 0.f, 10.f));
 	}
-	HoldSnapSimulation(bSnapGiven);
+	// Keep an existing hold until the opt-in patch has placed its mesh. A camera jump still releases here.
+	const bool bDeferSnapRelease = bSteadyCam && SnapMode == 3 && PatchSnapArg.Get() && HullPatch && HullPatch->IsVisible();
+	if (!bDeferSnapRelease) HoldSnapSimulation(bSnapGiven);
 	UpdateHullClip();
 
 	GustTimer -= DeltaSeconds;
@@ -1218,6 +1236,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		UpdateFarCaps(DeltaSeconds);
 		FarCapCpuSeconds += FPlatformTime::Seconds() - FarCapStart;
 	}
+	if (bDeferSnapRelease) HoldSnapSimulation(bSnapGiven || bHullPatchCompensated);
 	WaterCpuSeconds += FPlatformTime::Seconds() - Start;
 }
 
@@ -2411,12 +2430,10 @@ void AWaterSurface::UpdateHullPatch()
 	const FVector W = SailingFrame::ToWorld(GetWorld(), CX, CY, 0.0);
 	const FVector At(W.X, W.Y, GetActorLocation().Z);
 	bHullPatchMoved = !bBuildPatch && HullPatch->IsVisible() && !HullPatch->GetComponentLocation().Equals(At, 0.01);
-	// W01-03 A/B only. A recenter moves the mesh under a world-space surface, just like a ring.
-	// This runs after the ring pass released any previous hold. Tick releases this hold on the next quiet frame.
-	static SailingArgs::FCachedFlag PatchSnapArg(TEXT("SailingCalmHullPatch"));
+	// A recenter moves the mesh under a world-space surface, just like a ring.
 	if (bHullPatchMoved && bWaterCameraSteady && PatchSnapArg.Get() && RingSnapMode() == 3)
 	{
-		GiveWaterPreviousLocation(HullPatch, At);
+		GiveWaterPreviousLocation(HullPatch, At, /*bSynchronize=*/true);
 		bHullPatchCompensated = true;
 	}
 	HullPatch->SetWorldLocation(At);
