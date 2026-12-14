@@ -15,3 +15,5 @@ Read [the handoff](handoffs/2026-12-14.md) before editing. Base cb0971d3e. Local
 Current source ownership is released when this handoff is delivered. No concurrent edits are required. PC may run comparisons without modifying game files. Do not enable the patch or GPU water globally from the pilot alone.
 
 [Mac live chase and frozen-world handoff](handoffs/2026-12-14-mac-chase.md) records the real-time and fixed-step comparisons. Windows validation remains a separate handoff.
+
+[Mac manual chase results and recovered frame data](handoffs/2026-12-14-mac-manual-chase-auto.md) cover both the running and frozen passes.
