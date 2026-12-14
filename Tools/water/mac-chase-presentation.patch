@@ -1,0 +1,293 @@
+diff --git a/Source/SailingSim/Private/SailboatPawn.cpp b/Source/SailingSim/Private/SailboatPawn.cpp
+--- a/Source/SailingSim/Private/SailboatPawn.cpp
++++ b/Source/SailingSim/Private/SailboatPawn.cpp
+@@ -1402,6 +1402,17 @@
+ 		}
+ 	}
+ 	SAILING_TRACE_END(PawnPreamble);
++	static SailingArgs::FCachedFlag ManualChase(TEXT("SailingManualChase"));
++	if (ManualChase.Get() && !bTrafficBoat && !bGhost && !bPhoto && IsPlayerControlled())
++	{
++		const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
++		if (GM && GM->IsWorldHeld())
++		{
++			UpdateChaseFollow(DeltaSeconds);
++			return;
++		}
++	}
++
+ 	if (!bTrafficBoat && (bWatching || bPhoto))
+ 	{
+ 		SAILING_TRACE_BEGIN(PawnWatchOrPhoto);
+@@ -2809,7 +2820,8 @@
+ void ASailboatPawn::UpdateChaseFollow(float DeltaSeconds)
+ {
+ 	if (!CameraBoom) return;
+-	if (IsCameraPlaced() || IsCaptureMode() || bDemo)
++	static SailingArgs::FCachedFlag ManualChase(TEXT("SailingManualChase"));
++	if (IsCameraPlaced() || IsCaptureMode() || (bDemo && !ManualChase.Get()))
+ 	{
+ 		CameraBoom->bEnableCameraRotationLag = false;
+ 		return;
+@@ -4410,6 +4422,7 @@
+ 	Vec3 Origin = Boat.OriginPosition();
+ 	Quat Q = Boat.GetState().Orientation;
+ 	DrawnTime = Boat.GetState().Time;
++	bDrawnPoseFallback = false;
+ 	// Feedback #26: the world clock moves in whole 1/120 s steps, so a frame of 16.7 ms moved her (and the water) by 8.3,
+ 	// 16.7 or 25 ms as the frame times scattered about the step boundaries: a stutter on fine water at 60 fps. Drawn at
+ 	// the clock's render time, between the pose before her last step and her pose now, she moves by each frame's length.
+@@ -4421,6 +4434,7 @@
+ 			|| !PoseBeforeLast.BlendTo(Origin, Q, Boat.GetState().Time, GM->GetRenderTime(), Stepper.GetStepDt(), kDrawBetweenStepsMaxM, kDrawBetweenStepsMaxTurnRad, DrawnTime))
+ 		{
+ 			DrawnTime = Boat.GetState().Time;   // (drawn where she is)
++			bDrawnPoseFallback = true;
+ 		}
+ 	}
+ 	else
+@@ -4955,11 +4969,16 @@
+ {
+ 	// Ignore the camera in scripted runs, and clamp single events: capturing the mouse at launch can deliver one huge jump.
+ 	float BenchSeconds = 0.f;
+-	if (bDemo || FParse::Value(SailingArgs::Dev(), TEXT("SailingBench="), BenchSeconds))
++	static SailingArgs::FCachedFlag ManualChase(TEXT("SailingManualChase"));
++	if (!ManualChase.Get() && (bDemo || FParse::Value(SailingArgs::Dev(), TEXT("SailingBench="), BenchSeconds)))
+ 	{
+ 		return;
+ 	}
+ 	const FVector2D Raw = Value.Get<FVector2D>().ClampAxes(-10.0, 10.0);
++	if (ManualChase.Get() && !Raw.IsNearlyZero(0.5))
++	{
++		if (ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>()) GM->MarkManualChaseLook();
++	}
+ 	// Settings > Look speed and Invert up and down (docs/camera-views/) for the cameras; the chart pans by the raw move.
+ 	const USailingSettings* LookSettings = USailingSettings::Get();
+ 	const float LookSpeed = FMath::Clamp(LookSettings->LookSpeed, 0.25f, 3.f);
+diff --git a/Source/SailingSim/Public/SailboatPawn.h b/Source/SailingSim/Public/SailboatPawn.h
+--- a/Source/SailingSim/Public/SailboatPawn.h
++++ b/Source/SailingSim/Public/SailboatPawn.h
+@@ -142,6 +142,8 @@
+ 	virtual void PawnClientRestart() override;
+ 
+ 	const Sailing::FBoatModel& GetBoatModel() const { return Boat; }
++	double GetManualChaseDrawnTime() const { return DrawnTime; }
++	bool DidManualChasePoseFallBack() const { return bDrawnPoseFallback; }
+ 	/** Bow wave 2 (docs/bow-wave/): the bow wave's lip along each side as UpdateBowWave last drew it, map metres (X, Y, top
+ 	 *  of the sheet) and W the crest's share there (0..1, faded at its ends); empty when no curl is drawn. UpdateSpray peels
+ 	 *  the bow's sheets from it. */
+@@ -509,6 +511,7 @@
+ 	Sailing::Vec3 DrawnOrigin;
+ 	Sailing::Quat DrawnOrientation;
+ 	double DrawnTime = 0.0;
++	bool bDrawnPoseFallback = false;
+ 	/** Drawn rotation less her physics rotation (pitch, yaw, roll in degrees): what a view placed from the telemetry adds. */
+ 	FRotator DrawnRotationOffset() const;
+ 	/** A point in her body frame where she is drawn (BodyToWorld at the drawn pose). */
+diff --git a/Source/SailingSim/Private/SailingGameMode.cpp b/Source/SailingSim/Private/SailingGameMode.cpp
+--- a/Source/SailingSim/Private/SailingGameMode.cpp
++++ b/Source/SailingSim/Private/SailingGameMode.cpp
+@@ -21,8 +21,13 @@
+ #include "DynamicRHI.h"
+ #include "RenderingThread.h"
+ #include "HAL/PlatformApplicationMisc.h"
++#include "HAL/PlatformProcess.h"
++#if PLATFORM_MAC
++#include <os/signpost.h>
++#endif
+ #include "Engine/GameViewportClient.h"
+ #include "GameFramework/PlayerController.h"
++#include "InputCoreTypes.h"
+ #include "Widgets/SWindow.h"
+ #include "Engine/Engine.h"
+ #include "Engine/GameViewportClient.h"
+@@ -1658,6 +1663,31 @@
+ 	return IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->GetFloat();
+ }
+ 
++namespace
++{
++enum class EChaseTraceEvent { Ready, Live, Frozen, Hitch, Finished };
++
++void ChaseSignpost(EChaseTraceEvent Event, uint64 Frame, double Seconds)
++{
++#if PLATFORM_MAC
++	static os_log_t Log = os_log_create("com.benwmax.sailingsim.chase", OS_LOG_CATEGORY_POINTS_OF_INTEREST);
++	const unsigned long long Tag = static_cast<unsigned long long>(Frame);
++	switch (Event)
++	{
++	case EChaseTraceEvent::Ready: os_signpost_event_emit(Log, OS_SIGNPOST_ID_EXCLUSIVE, "Chase Ready", "frame %llu clock %.6f", Tag, Seconds); break;
++	case EChaseTraceEvent::Live: os_signpost_event_emit(Log, OS_SIGNPOST_ID_EXCLUSIVE, "Chase Live", "frame %llu clock %.6f", Tag, Seconds); break;
++	case EChaseTraceEvent::Frozen: os_signpost_event_emit(Log, OS_SIGNPOST_ID_EXCLUSIVE, "Chase Frozen", "frame %llu clock %.6f", Tag, Seconds); break;
++	case EChaseTraceEvent::Hitch: os_signpost_event_emit(Log, OS_SIGNPOST_ID_EXCLUSIVE, "Chase Hitch", "frame %llu clock %.6f", Tag, Seconds); break;
++	case EChaseTraceEvent::Finished: os_signpost_event_emit(Log, OS_SIGNPOST_ID_EXCLUSIVE, "Chase Finished", "frame %llu clock %.6f", Tag, Seconds); break;
++	}
++#else
++	(void)Event;
++	(void)Frame;
++	(void)Seconds;
++#endif
++}
++}
++
+ void ASailingGameMode::Tick(float DeltaSeconds)
+ {
+ 	Super::Tick(DeltaSeconds);
+@@ -1684,6 +1714,79 @@
+ 	}
+ #endif
+ 	Elapsed += DeltaSeconds;
++	static SailingArgs::FCachedFlag ManualChase(TEXT("SailingManualChase"));
++	if (ManualChase.Get())
++	{
++		APlayerController* PC = GetWorld()->GetFirstPlayerController();
++		APlayerCameraManager* Cam = PC ? PC->PlayerCameraManager : nullptr;
++		if (Cam && PC->GetPawn() && Elapsed >= 8.f)
++		{
++			if (!bManualChaseWaiting)
++			{
++				bManualChaseWaiting = true;
++				FParse::Value(SailingArgs::Dev(), TEXT("SailingChaseOutput="), ManualChaseOutput);
++				SetWorldHeld(true);
++				SAIL_LOG(Display, TEXT("Chase target PID %u, waiting for Instruments"), FPlatformProcess::GetCurrentProcessId());
++				GEngine->AddOnScreenDebugMessage(47019, 120.f, FColor::Cyan, TEXT("Waiting for the display trace"));
++			}
++			const double ClockSeconds = FPlatformTime::Seconds();
++			if (!bManualChaseReady && Elapsed >= NextManualChaseReadyPoll)
++			{
++				NextManualChaseReadyPoll = Elapsed + 0.25f;
++				if (!ManualChaseOutput.IsEmpty() && FPaths::FileExists(ManualChaseOutput / TEXT("display.ready")))
++				{
++					bManualChaseReady = true;
++					bManualChaseLook = false;
++					SetWorldHeld(false);
++					ManualChaseTrace.Reserve(2 << 20);
++					ChaseSignpost(EChaseTraceEvent::Ready, GFrameCounter, ClockSeconds);
++					SAIL_LOG(Display, TEXT("Chase ready to drive. Move the camera to start."));
++					GEngine->AddOnScreenDebugMessage(47019, 240.f, FColor::Cyan,
++						TEXT("Ready | Move the camera to start | F6 marks a hitch"));
++				}
++			}
++			if (bManualChaseReady && !bManualChaseStarted && bManualChaseLook)
++			{
++				bManualChaseStarted = true;
++				ManualChaseStartAt = Elapsed;
++				ChaseSignpost(EChaseTraceEvent::Live, GFrameCounter, ClockSeconds);
++				GEngine->AddOnScreenDebugMessage(47019, 22.f, FColor::Green, TEXT("Sailing | Orbit, reverse and zoom | F6 marks a hitch"));
++			}
++			if (bManualChaseStarted)
++			{
++				const float PassTime = Elapsed - ManualChaseStartAt;
++				const bool bFreeze = PassTime >= 22.f;
++				if (bFreeze != IsWorldHeld())
++				{
++					SetWorldHeld(bFreeze);
++					ChaseSignpost(EChaseTraceEvent::Frozen, GFrameCounter, ClockSeconds);
++					GEngine->AddOnScreenDebugMessage(47019, 22.f, FColor::Cyan, TEXT("Frozen water | Repeat the same moves | F6 marks a hitch"));
++				}
++				const bool bMark = PC->WasInputKeyJustPressed(EKeys::F6);
++				if (bMark) ChaseSignpost(EChaseTraceEvent::Hitch, GFrameCounter, ClockSeconds);
++
++				const FVector Pos = SailingFrame::ToMapCm(GetWorld(), Cam->GetCameraLocation()) / CmPerMeter;
++				const FRotator Look = Cam->GetCameraRotation();
++				const ASailboatPawn* Sailboat = Cast<ASailboatPawn>(PC->GetPawn());
++				FString Water;
++				if (TActorIterator<AWaterSurface> It(GetWorld()); It) Water = It->FilmDebugState();
++				ManualChaseTrace.Appendf(TEXT("%.6f %llu %d %d %.6f %.6f %.6f %.6f %.5f %.5f %.5f %.5f %.5f %.6f %d %.3f %.3f %.3f %s\n"),
++					ClockSeconds, static_cast<unsigned long long>(GFrameCounter), IsWorldHeld() ? 1 : 0, bMark ? 1 : 0,
++					Elapsed, FApp::GetDeltaTime(), GetSimTime(), GetRenderTime(), Pos.X, Pos.Y, Pos.Z, Look.Pitch, Look.Yaw,
++					Sailboat ? Sailboat->GetManualChaseDrawnTime() : -1.0, Sailboat && Sailboat->DidManualChasePoseFallBack() ? 1 : 0,
++					FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
++					FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)), *Water);
++				if (PassTime >= 44.f)
++				{
++					ChaseSignpost(EChaseTraceEvent::Finished, GFrameCounter, ClockSeconds);
++					SAIL_LOG(Display, TEXT("Chase comparison finished"));
++					FinishBenchmark();
++				}
++			}
++		}
++		return;
++	}
++
+ 	if (BenchFrameBase < 0) BenchFrameBase = int64(GFrameCounter);
+ 	const int64 BenchFrame = int64(GFrameCounter) - BenchFrameBase;
+ 	if (bBenchTrace)
+@@ -1783,7 +1886,7 @@
+ 				const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+ 				const FVector BoatAt = Pawn ? SailingFrame::ToMapCm(GetWorld(), Pawn->GetActorLocation()) / CmPerMeter : FVector::ZeroVector;
+ 				FString WaterState;
+-				for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) { WaterState = It->FilmDebugState(); break; }
++				if (TActorIterator<AWaterSurface> It(GetWorld()); It) WaterState = It->FilmDebugState();
+ 				SAIL_LOG(Display, TEXT("SailingRecordLog: frame %d bench %lld gframe %llu dt %.7f sim %.6f render %.6f cam %.4f %.4f %.4f rot %.4f %.4f %.4f boat %.4f %.4f %.4f %s"),
+ 					Index, (long long)BenchFrame, (unsigned long long)GFrameCounter, FApp::GetDeltaTime(), GetSimTime(), GetRenderTime(), CamAt.X, CamAt.Y, CamAt.Z,
+ 					CamRot.Pitch, CamRot.Yaw, CamRot.Roll, BoatAt.X, BoatAt.Y, BoatAt.Z, *WaterState);
+@@ -1892,8 +1995,18 @@
+ 	Canvas->DrawText(Font, Stamp, 30.f, 28.f, 3.f, 3.f);
+ }
+ 
++void ASailingGameMode::SaveManualChaseTrace()
++{
++	if (ManualChaseTrace.IsEmpty()) return;
++	const FString Path = ManualChaseOutput / TEXT("engine-frames.txt");
++	// The launcher creates the output directory before starting the game.
++	FFileHelper::SaveStringToFile(ManualChaseTrace, *Path);
++	ManualChaseTrace.Reset();
++}
++
+ void ASailingGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+ {
++	SaveManualChaseTrace();
+ 	if (RecordStampHandle.IsValid())
+ 	{
+ 		UDebugDrawService::Unregister(RecordStampHandle);
+@@ -1932,6 +2045,7 @@
+ 
+ void ASailingGameMode::FinishBenchmark()
+ {
++	SaveManualChaseTrace();
+ 	bBenchDone = true;
+ 
+ 	TArray<float> Sorted = FrameTimes;
+diff --git a/Source/SailingSim/Public/SailingGameMode.h b/Source/SailingSim/Public/SailingGameMode.h
+--- a/Source/SailingSim/Public/SailingGameMode.h
++++ b/Source/SailingSim/Public/SailingGameMode.h
+@@ -121,6 +121,7 @@
+ 	/** Online readiness rule 9: the single-player hold at the top. Held, the world clock stops (so the boats, traffic,
+ 	 *  weather, tide and the water's own time stop with it) while the renderer and the cameras keep running: photo mode. */
+ 	void SetWorldHeld(bool bHeld) { bWorldHeld = bHeld; }
++	void MarkManualChaseLook() { bManualChaseLook = true; }
+ 	/** Held, unless the conditions preview has the world live (SetPreviewLive wins: the menus show the weather moving). */
+ 	bool IsWorldHeld() const { return bWorldHeld && !bPreviewLive; }
+ 	/** docs/showroom-wiring/: Change conditions in game keeps the world running while it is open, whatever holds it. */
+@@ -375,6 +376,15 @@
+ 	 *  engine last published: those lag the frame by one or two). */
+ 	struct FTraceFrame { float T, FrameMs, GameMs, RenderMs, RhiMs, GpuMs; };
+ 	TArray<FTraceFrame> TraceTimes;
++	FString ManualChaseTrace;
++	FString ManualChaseOutput;
++	float NextManualChaseReadyPoll = 0.f;
++	bool bManualChaseWaiting = false;
++	bool bManualChaseReady = false;
++	bool bManualChaseStarted = false;
++	bool bManualChaseLook = false;
++	float ManualChaseStartAt = 0.f;
++	void SaveManualChaseTrace();
+ 	float RecordSeconds = 0.f;
+ 	TArray<TPair<float, FString>> ExecAt;   // -SailingExecAt: (seconds, console command)
+ 	int32 NextExecAt = 0;
+diff --git a/Source/SailingSim/Private/WaterSurface.cpp b/Source/SailingSim/Private/WaterSurface.cpp
+--- a/Source/SailingSim/Private/WaterSurface.cpp
++++ b/Source/SailingSim/Private/WaterSurface.cpp
+@@ -5128,9 +5128,9 @@
+ FString AWaterSurface::FilmDebugState() const
+ {
+ 	const int32 WakeNewest = WakeClock.NewestSlot();
+-	return FString::Printf(TEXT("detail %.6f..%.6f ahead-step %.6f frame-pending %d upload-pending %d, wake render %.6f newest %.6f waterframe %llu ringmask %u steady %d fine %d patchmove %d patchoverride %d"),
++	return FString::Printf(TEXT("detail %.6f..%.6f ahead-step %.6f frame-pending %d upload-pending %d, wake render %.6f newest %.6f waterframe %llu ringmask %u steady %d fine %d patchmove %d patchoverride %d foamstep %.6f"),
+ 		FramePrev ? FramePrev->Time : -1.0, FrameNext ? FrameNext->Time : -1.0, DetailClock.StepSmooth, bFramePending ? 1 : 0,
+ 		bUploadPending ? 1 : 0, WakeClock.RenderTime(), WakeNewest >= 0 ? WakeClock.SlotTime(WakeNewest) : -1.0,
+ 		static_cast<unsigned long long>(WaterPlacementFrame), RingMovedMask, bWaterCameraSteady ? 1 : 0,
+-		bFineWakeOn ? 1 : 0, bHullPatchMoved ? 1 : 0, bHullPatchCompensated ? 1 : 0);
+-}
++		bFineWakeOn ? 1 : 0, bHullPatchMoved ? 1 : 0, bHullPatchCompensated ? 1 : 0, FoamMemoryStepAt);
++}

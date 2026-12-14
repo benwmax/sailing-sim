@@ -19,3 +19,5 @@ Current source ownership is released when this handoff is delivered. No concurre
 [Mac manual chase results and recovered frame data](handoffs/2026-12-14-mac-manual-chase-auto.md) cover both the running and frozen passes.
 
 [Mac and Windows water motion comparison](handoffs/2026-12-14-water-mac-windows.md) summarizes the available evidence and identifies the pending Windows checks.
+
+[Shared Mac and PC work board](../coordination/WORKBOARD.md) is maintained by the coordinator.
