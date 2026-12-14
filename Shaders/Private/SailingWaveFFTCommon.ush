@@ -1,0 +1,193 @@
+// docs/gpu-water/: the GPU short waves' arithmetic, one text for the compute shaders (SailingWaveFFT.usf) and the CPU
+// reference (Source/SailingPhysics/Private/GpuWaveReference.cpp includes this file through HlslShim.h, so the tests run
+// the shader's own lines against FWaveDetail::Evaluate). Keep it to what both languages read the same way: float, int,
+// uint, float2, float4 with .x .y .z .w (no swizzles of more than one letter), struct returns (no out or inout), and
+// sin, cos, floor, saturate, reversebits. SW_FUNC is "inline" in C++ and empty in HLSL.
+#ifndef SW_FUNC
+#define SW_FUNC
+#endif
+
+#define SW_TWO_PI 6.283185307179586
+
+/** One mode's four packed spectra at a time, as FWaveDetail::Evaluate builds them before its transforms: two real fields
+ *  per complex grid, A = (H, Dx), B = (Dy, Sx), C = (Sy, Jxx), D = (Jyy, Jxy) (the real field plus i times the other). */
+struct FSWModeTerms
+{
+	float2 A;
+	float2 B;
+	float2 C;
+	float2 D;
+};
+
+/** Complex product. */
+SW_FUNC float2 SW_CMul(float2 P, float2 Q)
+{
+	return float2(P.x * Q.x - P.y * Q.y, P.x * Q.y + P.y * Q.x);
+}
+
+/** i times a complex number. */
+SW_FUNC float2 SW_TimesI(float2 P)
+{
+	return float2(-P.y, P.x);
+}
+
+/**
+ * A mode's terms at local time T (seconds since the packing's base time, FWaveDetail::PackModes). H0 = (h0, conj(h0(-k)))
+ * as (re, im, re, im), already turned to the base time in double on the CPU, so the phase omega T stays small enough for
+ * float (docs/gpu-water/: under 90 s, 7e-4 rad at the capillaries' 73 rad/s). KOmega = (kx, ky, |k|, omega). Scale is the
+ * sea's development since the configure (FWaveDetail::Evaluate's Scale).
+ */
+SW_FUNC FSWModeTerms SW_ModeTerms(float4 H0, float4 KOmega, float T, float Scale)
+{
+	FSWModeTerms R;
+	R.A = float2(0.0, 0.0);
+	R.B = float2(0.0, 0.0);
+	R.C = float2(0.0, 0.0);
+	R.D = float2(0.0, 0.0);
+	if (KOmega.z <= 0.0) return R;
+	const float Phase = KOmega.w * T;
+	const float2 E = float2(cos(Phase), sin(Phase));
+	const float2 Ec = float2(E.x, -E.y);
+	const float2 H = (SW_CMul(float2(H0.x, H0.y), E) + SW_CMul(float2(H0.z, H0.w), Ec)) * Scale;
+	const float Ux = KOmega.x / KOmega.z;
+	const float Uy = KOmega.y / KOmega.z;
+	// -i (u . x) H for the displacements, i k H for the slopes, k u H for the Jacobian's terms (FWaveDetail::Evaluate).
+	const float2 MinusIH = float2(H.y, -H.x);
+	const float2 HDx = MinusIH * Ux;
+	const float2 HDy = MinusIH * Uy;
+	const float2 HSx = SW_TimesI(H) * KOmega.x;
+	const float2 HSy = SW_TimesI(H) * KOmega.y;
+	const float2 HJxx = H * (KOmega.x * Ux);
+	const float2 HJyy = H * (KOmega.y * Uy);
+	const float2 HJxy = H * (KOmega.x * Uy);
+	R.A = H + SW_TimesI(HDx);
+	R.B = HDy + SW_TimesI(HSx);
+	R.C = HSy + SW_TimesI(HJxx);
+	R.D = HJyy + SW_TimesI(HJxy);
+	return R;
+}
+
+/** One radix-2 butterfly of an in-place Cooley-Tukey transform over bit-reversed input (the CPU's Fft in WaveDetail.cpp and
+ *  WakeGrid.cpp): butterfly B (0 .. N/2 - 1) of stage S (span 2^(S+1)) pairs I0 and I1 = I0 + 2^S with twiddle W.
+ *  Sign +1 is the inverse sense (FWaveDetail), -1 the forward. */
+struct FSWButterfly
+{
+	uint I0;
+	uint I1;
+	float2 W;
+};
+
+SW_FUNC FSWButterfly SW_Butterfly(uint B, uint Stage, float Sign)
+{
+	FSWButterfly R;
+	const uint Half = 1u << Stage;
+	const uint Group = B >> Stage;
+	const uint K = B - Group * Half;
+	R.I0 = Group * (Half << 1) + K;
+	R.I1 = R.I0 + Half;
+	const float Angle = Sign * float(SW_TWO_PI) * float(K) / float(Half << 1);
+	R.W = float2(cos(Angle), sin(Angle));
+	return R;
+}
+
+/** The bit reversal of I among Log2N bits (the input's order for SW_Butterfly). */
+SW_FUNC uint SW_BitReverse(uint I, uint Log2N)
+{
+	return reversebits(I) >> (32u - Log2N);
+}
+
+/** A grid point's fields from its four transformed grids (FWaveDetail::Evaluate's unpacking; L = Choppiness). */
+struct FSWSurface
+{
+	float H;
+	float Dx;
+	float Dy;
+	float Sx;
+	float Sy;
+	float J;
+};
+
+SW_FUNC FSWSurface SW_Assemble(float2 A, float2 B, float2 C, float2 D, float L)
+{
+	FSWSurface S;
+	S.H = A.x;
+	// Vertices move toward the crests (minus Tessendorf's D), so the Jacobian drops below 1 where a crest folds.
+	S.Dx = -L * A.y;
+	S.Dy = -L * B.x;
+	S.Sx = B.y;
+	S.Sy = C.x;
+	const float Jxx = 1.0 - L * C.y;
+	const float Jyy = 1.0 - L * D.x;
+	const float Jxy = -L * D.y;
+	S.J = Jxx * Jyy - Jxy * Jxy;
+	return S;
+}
+
+/** The fractional box blur's normalization for radius Rb whole texels plus Edge (the end taps' weight). */
+SW_FUNC float SW_BoxNorm(int Rb, float Edge)
+{
+	return 1.0 / (float(2 * Rb + 1) + 2.0 * Edge);
+}
+
+/** W8 whitecaps: the Jacobian of the blurred displacement by central differences over H2 (two texels, m). N, S, E, W are
+ *  the blurred displacement (x, y) one row north (R + 1), south, one column east (C + 1) and west. */
+SW_FUNC float SW_CapJacobian(float2 Nb, float2 Sb, float2 Eb, float2 Wb, float H2)
+{
+	const float Xx = (Nb.x - Sb.x) / H2;
+	const float Xy = (Eb.x - Wb.x) / H2;
+	const float Yx = (Nb.y - Sb.y) / H2;
+	const float Yy = (Eb.y - Wb.y) / H2;
+	return (1.0 + Xx) * (1.0 + Yy) - Xy * Yx;
+}
+
+/** W8: the fold table's entry K for a whitecap Jacobian (AWaterSurface::CapTableEntry). */
+SW_FUNC float SW_CapTableEntry(float J, int K, float First, float Step, float Ramp)
+{
+	return saturate((First + float(K) * Step - J) / Ramp + 0.5);
+}
+
+/** docs/chop-cascades/: a map point in a turned cascade's own frame (FWaveDetail::ToGrid). */
+SW_FUNC float2 SW_ToGrid(float X, float Y, float CosR, float SinR)
+{
+	return float2(CosR * X + SinR * Y, -SinR * X + CosR * Y);
+}
+
+/** A periodic bilinear tap set on an N grid of Cell metres at a grid-frame point (FWaveDetail::SampleCapJ): rows (x) U0, U1,
+ *  columns (y) W0, W1 and the weights toward the second of each. */
+struct FSWBilinear
+{
+	int U0;
+	int U1;
+	int W0;
+	int W1;
+	float TU;
+	float TW;
+};
+
+SW_FUNC FSWBilinear SW_PeriodicBilinear(float X, float Y, float Cell, int N)
+{
+	FSWBilinear R;
+	const float U = X / Cell;
+	const float W = Y / Cell;
+	const float FU = floor(U);
+	const float FW = floor(W);
+	R.TU = U - FU;
+	R.TW = W - FW;
+	R.U0 = ((int(FU) % N) + N) % N;
+	R.W0 = ((int(FW) % N) + N) % N;
+	R.U1 = (R.U0 + 1) % N;
+	R.W1 = (R.W0 + 1) % N;
+	return R;
+}
+
+/** The bilinear blend of four taps (V00 = (U0, W0), V01 = (U0, W1), V10 = (U1, W0), V11 = (U1, W1)). */
+SW_FUNC float SW_Bilinear(FSWBilinear B, float V00, float V01, float V10, float V11)
+{
+	return (1.0 - B.TU) * ((1.0 - B.TW) * V00 + B.TW * V01) + B.TU * ((1.0 - B.TW) * V10 + B.TW * V11);
+}
+
+/** A mip texel: the box average of its four parents (AWaterSurface's PackMips). */
+SW_FUNC float4 SW_MipAverage(float4 P00, float4 P01, float4 P10, float4 P11)
+{
+	return (P00 + P01 + P10 + P11) * 0.25;
+}

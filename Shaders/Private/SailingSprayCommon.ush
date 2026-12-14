@@ -1,0 +1,122 @@
+// docs/gpu-spray/ (V6): the spray's arithmetic as the GPU runs it, one function per piece. SailingSpray.usf calls them, and
+// so does the CPU reference (SailingPhysics' GpuSprayReference.cpp, through HlslShim.h), which the tests hold to
+// AWaterSurface's own spray (UpdateSpray's fly loop, SprayQuadFor, SprayInkPerAlpha, InsideABoat). Keep every number in step
+// with WaterSurface.cpp/.h.
+// SP_FUNC is inline on the CPU (the includer defines it), nothing in the shader.
+#ifndef SP_FUNC
+#define SP_FUNC
+#endif
+
+#define SP_KIND_DROPS 0u             // AWaterSurface::ESprayKind
+#define SP_KIND_SHEET 1u
+#define SP_KIND_MIST 2u
+#define SP_KIND_SPUME 3u
+#define SP_MIST_ALPHA 0.08           // AWaterSurface::kMistAlpha
+#define SP_SPUME_ALPHA 0.08          // AWaterSurface::kSpumeAlpha
+#define SP_SPUME_STREAK_SECONDS 0.3  // AWaterSurface::SpumeStreakSeconds
+#define SP_GRAVITY 9.81
+#define SP_PI 3.14159265
+#define SP_ABOARD_AFTER 0.15         // a drop can stop in a boat after its first 0.15 s (the bow's sheets start at her skin)
+#define SP_LANDED_BELOW 0.05         // a drop is back in the sea 5 cm under its surface
+#define SP_LENS_AGE 0.6              // a fresh drop (younger than this) within SP_LENS_REACH of the camera wets the lens
+#define SP_LENS_REACH2 4.0
+#define SP_TEXELS 3u                 // the draw texture: three texels a drop, 256 drops a row
+#define SP_ROW 256u
+
+/** AWaterSurface::SprayInkPerAlpha: the ink of M_Spray's quad per unit opacity by grain. */
+SP_FUNC float SP_InkPerAlpha(float Grain)
+{
+	float G = saturate(Grain);
+	return G < 0.6 ? lerp(0.131, 0.057, G / 0.6) : lerp(0.057, 0.026, (G - 0.6) / 0.4);
+}
+
+/** AWaterSurface::SprayQuadFor: (length, width, alpha, grain) of one drop's quad. */
+SP_FUNC float4 SP_QuadFor(uint Kind, float Size, float LifeFrac, float DistM, float AcrossMs, float RiseMs)
+{
+	float Life = saturate(LifeFrac);
+	float Puff = sin(SP_PI * min(Life * 1.4, 1.0)) * (1.0 - Life);
+	float Across = max(AcrossMs, 0.0);
+	float Drawn = Size;
+	float Alpha = 0.0;
+	float Grain = 1.0;
+	if (Kind == SP_KIND_SPUME)
+	{
+		// A low streak along the wind, half as wide as mist of its size, SP_SPUME_STREAK_SECONDS of its motion long.
+		float Spread = Size * (1.0 + 1.5 * Life);
+		float W = 0.5 * Spread;
+		return float4(W + SP_SPUME_STREAK_SECONDS * Across, W, SP_SPUME_ALPHA * Puff, 0.0);
+	}
+	if (Kind == SP_KIND_MIST)
+	{
+		Drawn = Drawn * (1.0 + 1.5 * Life);
+		Alpha = SP_MIST_ALPHA * Puff;
+		Grain = 0.0;
+	}
+	else if (Kind == SP_KIND_SHEET)
+	{
+		Drawn = Drawn * (1.0 + 0.8 * Life);
+		Alpha = 0.45 * (1.0 - Life);
+		Grain = 0.6;
+	}
+	else
+	{
+		Alpha = 0.85 * (1.0 - Life * Life) * (RiseMs < 0.0 ? clamp(1.0 + RiseMs * 0.12, 0.5, 1.0) : 1.0);
+		// Past 25 m a clump is drawn as a smooth disc, wider, and as much fainter as keeps its ink.
+		float Far = saturate((DistM - 25.0) / 25.0);
+		float Grow = 1.0 + 1.5 * Far;
+		Drawn = Drawn * Grow;
+		Grain = 1.0 - Far;
+		Alpha = Alpha * (SP_InkPerAlpha(1.0) / (SP_InkPerAlpha(Grain) * Grow * Grow));
+	}
+	return float4(Drawn + Across / 60.0, Drawn, Alpha, Grain);
+}
+
+/** UpdateSpray's fly: gravity and the air dragging the drop toward the wind (mist and spume barely fall and follow it
+ *  closely). Returns the new velocity; the position moves by it times Dt. */
+SP_FUNC float3 SP_FlyVelocity(float3 V, uint Kind, float3 Wind, float Dt)
+{
+	bool bMist = Kind >= SP_KIND_MIST;
+	float3 G = float3(0.0, 0.0, bMist ? -SP_GRAVITY * 0.05 : -SP_GRAVITY);
+	return V + (G + (Wind - V) * (bMist ? 2.5 : 1.2)) * Dt;
+}
+
+/** One hull of a boat near the camera, in her own frame (x forward, y to starboard, z up, metres from her origin): inside
+ *  between her stern, widest station and bow, inside her deck's half beam there, under her sheer there and over her deepest
+ *  bottom. Stations: stern x, widest x, bow x, centre y. Beam: half beams there, bottom z. Sheer: heights there (straight
+ *  between). Shape: the powers of the distance from the widest station by which the deck's edge falls away aft (x) and
+ *  forward (y), fitted to her round (GpuSpray::HullBoxFor).
+ *  (A plain shape of CrewInsideBoat's hull test: a cockpit well counts as inside, a cabin trunk over the sheer doesn't.) */
+SP_FUNC bool SP_InsideHull(float3 L, float4 Stations, float4 Beam, float4 Sheer, float4 Shape)
+{
+	if (L.x < Stations.x || L.x > Stations.z) return false;
+	float HalfBeam = 0.0;
+	float SheerZ = 0.0;
+	if (L.x < Stations.y)
+	{
+		float T = saturate((Stations.y - L.x) / max(Stations.y - Stations.x, 1e-3));
+		HalfBeam = lerp(Beam.y, Beam.x, pow(max(T, 1e-6), Shape.x));
+		SheerZ = lerp(Sheer.y, Sheer.x, T);
+	}
+	else
+	{
+		float T = saturate((L.x - Stations.y) / max(Stations.z - Stations.y, 1e-3));
+		HalfBeam = lerp(Beam.y, Beam.z, pow(max(T, 1e-6), Shape.y));
+		SheerZ = lerp(Sheer.y, Sheer.z, T);
+	}
+	return abs(L.y - Stations.w) < HalfBeam && L.z < SheerZ && L.z > Beam.w;
+}
+
+/** The camera-facing quad's axes (UpdateSpray's draw): X along the drop's motion across the view (spume's level motion),
+ *  Y = N x X. Returns X in xyz and the motion across the view (m/s) in w. */
+SP_FUNC float4 SP_QuadAxisX(float3 ToCam, float3 V, uint Kind)
+{
+	float D = length(ToCam);
+	float3 N = D > 1e-4 ? ToCam * (1.0 / D) : float3(0.0, 0.0, 1.0);
+	float3 Vel = Kind == SP_KIND_SPUME ? float3(V.x, V.y, 0.0) : V;
+	float3 Across = Vel - N * dot(Vel, N);
+	float Smear = length(Across);
+	if (Smear < 1e-3) Across = cross(N, float3(0.0, 0.0, 1.0));
+	float L = length(Across);
+	float3 X = L > 1e-6 ? Across * (1.0 / L) : float3(1.0, 0.0, 0.0);
+	return float4(X.x, X.y, X.z, Smear);
+}

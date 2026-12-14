@@ -87,6 +87,11 @@ namespace Sailing
 		/** Evaluates a cascade at time T (thread safe: no shared mutable state). Scale multiplies every amplitude (the
 		 *  sea growing or dying between reconfigurations). */
 		void Evaluate(int Cascade, double T, FGrid& Out, double Scale = 1.0) const;
+		/** docs/gpu-water/: a cascade's modes for the GPU short waves (SailingWaveFFT.usf), eight floats a mode in
+		 *  Evaluate's order (row = x index, column = y): h0 and conj(h0(-k)) turned to time TBase, as (re, im, re, im), then
+		 *  (kx, ky, |k|, omega). The turn is done here in double, so the GPU's phase omega (T - TBase) stays small enough for
+		 *  float; the evaluation at T is then Evaluate(T) to float rounding. */
+		void PackModes(int Cascade, double TBase, std::vector<float>& Out) const;
 		/** The spectrum's variance in a cascade (m^2), as configured (the realized grid matches it on average). */
 		double Variance(int Cascade) const { return Cascades[Cascade].Variance; }
 		/** Bilinear sample of a grid at a map point (periodic). */
