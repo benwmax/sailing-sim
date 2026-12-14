@@ -429,6 +429,15 @@ int32 AWaterSurface::RingSnapMode()
 	return GRingSnapCalm != 0 && !ClassicSnapArg.Get() ? ModeArg : 0;
 }
 
+void AWaterSurface::GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At)
+{
+	// On before the move: the scene reads the given transform when the move is sent, now or at the frame's end.
+	HoldSnapSimulation(true);
+	FTransform Landed = Part->GetComponentTransform();
+	Landed.SetLocation(At);
+	FMotionVectorSimulation::Get().SetPreviousTransform(Part, Landed);
+}
+
 void AWaterSurface::HoldSnapSimulation(bool bOn)
 {
 	// r.MotionVectorSimulation for the frame of a ring's snap only (Tick). FScene reads a given previous transform at
@@ -1114,6 +1123,11 @@ void AWaterSurface::Tick(float DeltaSeconds)
 	// a ray-tracing rebuild of the ring); 0, sailing.RingSnapCalm 0 or -SailingClassicRingSnap: as before.
 	const int32 SnapMode = RingSnapMode();
 	const bool bSteadyCam = FVector::DistSquared(CamPos, RingCamPos) < FMath::Square(8.0 * CmPerMeter);
+	WaterPlacementFrame = GFrameCounter;
+	RingMovedMask = 0;
+	bWaterCameraSteady = bSteadyCam;
+	bHullPatchMoved = false;
+	bHullPatchCompensated = false;
 	RingCamPos = CamPos;
 	bool bSnapGiven = false;
 	auto Place = [this, SnapMode, bSteadyCam, &bSnapGiven](UProceduralMeshComponent* Part, const FVector& At)
@@ -1121,11 +1135,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		if (Part->GetComponentLocation().Equals(At, 0.01)) return;
 		if (SnapMode == 3 && bSteadyCam)
 		{
-			// On before the move: the scene reads the given transform when the move is sent, now or at the frame's end.
-			HoldSnapSimulation(true);
-			FTransform Landed = Part->GetComponentTransform();
-			Landed.SetLocation(At);
-			FMotionVectorSimulation::Get().SetPreviousTransform(Part, Landed);
+			GiveWaterPreviousLocation(Part, At);
 			bSnapGiven = true;
 		}
 		Part->SetWorldLocation(At);
@@ -1135,7 +1145,9 @@ void AWaterSurface::Tick(float DeltaSeconds)
 	for (int32 I = 0; I < Rings.Num(); ++I)
 	{
 		const float Snap = RingSnapM(I) * CmPerMeter;
-		Place(Rings[I], FVector(FMath::GridSnap(CamPos.X, Snap), FMath::GridSnap(CamPos.Y, Snap), GetActorLocation().Z));
+		const FVector At(FMath::GridSnap(CamPos.X, Snap), FMath::GridSnap(CamPos.Y, Snap), GetActorLocation().Z);
+		if (I < 32 && !Rings[I]->GetComponentLocation().Equals(At, 0.01)) RingMovedMask |= 1u << I;
+		Place(Rings[I], At);
 	}
 	// The far grid on the outer ring's snap, 10 cm down so the ring wins where they overlap.
 	if (Rings.Num() > 0)
@@ -2348,7 +2360,8 @@ void AWaterSurface::UpdateHullPatch()
 	const float BaseSpacing = bUltraDetail ? kPatchSpacingUltra : kPatchSpacingHigh;
 	const float Spacing = PatchSpacingFor(FineWakeN, FineWakeCell, MaxQuads, BaseSpacing);
 	const int32 Quads = PatchQuadsFor(FineWakeN, FineWakeCell, MaxQuads, BaseSpacing);
-	if (!HullPatch || Quads != HullPatchQuads || !FMath::IsNearlyEqual(Spacing, HullPatchSpacing, 1e-4f))
+	const bool bBuildPatch = !HullPatch || Quads != HullPatchQuads || !FMath::IsNearlyEqual(Spacing, HullPatchSpacing, 1e-4f);
+	if (bBuildPatch)
 	{
 		if (HullPatch) HullPatch->DestroyComponent();
 		// As a ring without a hole (BuildRings), centred on its pivot.
@@ -2396,7 +2409,17 @@ void AWaterSurface::UpdateHullPatch()
 	const double Snap = 2.0 * Spacing;
 	const double CX = FMath::GridSnap(Centre.X, Snap), CY = FMath::GridSnap(Centre.Y, Snap);
 	const FVector W = SailingFrame::ToWorld(GetWorld(), CX, CY, 0.0);
-	HullPatch->SetWorldLocation(FVector(W.X, W.Y, GetActorLocation().Z));
+	const FVector At(W.X, W.Y, GetActorLocation().Z);
+	bHullPatchMoved = !bBuildPatch && HullPatch->IsVisible() && !HullPatch->GetComponentLocation().Equals(At, 0.01);
+	// W01-03 A/B only. A recenter moves the mesh under a world-space surface, just like a ring.
+	// This runs after the ring pass released any previous hold. Tick releases this hold on the next quiet frame.
+	static SailingArgs::FCachedFlag PatchSnapArg(TEXT("SailingCalmHullPatch"));
+	if (bHullPatchMoved && bWaterCameraSteady && PatchSnapArg.Get() && RingSnapMode() == 3)
+	{
+		GiveWaterPreviousLocation(HullPatch, At);
+		bHullPatchCompensated = true;
+	}
+	HullPatch->SetWorldLocation(At);
 	if (HullPatch->GetMaterial(0) != WaterMaterial) HullPatch->SetMaterial(0, WaterMaterial);
 	HullPatch->SetVisibility(true);
 	if (WaterMaterial) WaterMaterial->SetVectorParameterValue(TEXT("HullPatch"), FLinearColor(float(CX - 0.5 * Side), float(CY - 0.5 * Side), float(Side), 1.f));
@@ -5105,7 +5128,9 @@ void AWaterSurface::UpdateFoamGrid(const FDetailUploadPtr& Done)
 FString AWaterSurface::FilmDebugState() const
 {
 	const int32 WakeNewest = WakeClock.NewestSlot();
-	return FString::Printf(TEXT("detail %.6f..%.6f ahead-step %.6f frame-pending %d upload-pending %d, wake render %.6f newest %.6f"),
+	return FString::Printf(TEXT("detail %.6f..%.6f ahead-step %.6f frame-pending %d upload-pending %d, wake render %.6f newest %.6f waterframe %llu ringmask %u steady %d fine %d patchmove %d patchoverride %d"),
 		FramePrev ? FramePrev->Time : -1.0, FrameNext ? FrameNext->Time : -1.0, DetailClock.StepSmooth, bFramePending ? 1 : 0,
-		bUploadPending ? 1 : 0, WakeClock.RenderTime(), WakeNewest >= 0 ? WakeClock.SlotTime(WakeNewest) : -1.0);
+		bUploadPending ? 1 : 0, WakeClock.RenderTime(), WakeNewest >= 0 ? WakeClock.SlotTime(WakeNewest) : -1.0,
+		static_cast<unsigned long long>(WaterPlacementFrame), RingMovedMask, bWaterCameraSteady ? 1 : 0,
+		bFineWakeOn ? 1 : 0, bHullPatchMoved ? 1 : 0, bHullPatchCompensated ? 1 : 0);
 }

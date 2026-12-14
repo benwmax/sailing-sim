@@ -662,6 +662,13 @@ private:
 	// docs/frigate-teeth/: r.MotionVectorSimulation held on for the frame of a ring's snap (RingSnapMode 3), off again after.
 	void HoldSnapSimulation(bool bOn);
 	bool bSnapSimulationHeld = false;
+	void GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At);
+	// Last water tick, for -SailingRecordLog. The game mode can log before this actor ticks.
+	uint64 WaterPlacementFrame = 0;
+	uint32 RingMovedMask = 0;
+	bool bWaterCameraSteady = false;
+	bool bHullPatchMoved = false;
+	bool bHullPatchCompensated = false;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Spray;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> DropletMesh;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SprayMaterial;
