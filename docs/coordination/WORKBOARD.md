@@ -12,7 +12,7 @@ The Claude coordinator maintains this board on the shared coordination branch. C
 
 ## Current dispatch
 
-Mac Codex can start W01-02 from the recorded revision. While it captures, the Claude coordinator owns the shared board and PC Codex continues W01-03. If another Mac agent is already running W01-02, it keeps ownership and reports back. The Mac runner changes the row to **Awaiting driver** once Instruments and the game are ready, then sends the saved results to the coordinator for **Review**. A trace or build failure goes to **Blocked** with the failing step and artifact path.
+Mac Codex can start W01-02 from the recorded revision. While it captures, the Claude coordinator owns the shared board and PC Codex continues W01-03. If another Mac agent is already running W01-02, it keeps ownership and reports back. Mac Codex reports **Awaiting driver** once Instruments and the game are ready, then sends the saved results for **Review**. A trace or build failure is reported as **Blocked** with the failing step and artifact path. The coordinator records these updates on the board.
 
 ## How we hand off
 
