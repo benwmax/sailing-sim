@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Async/Future.h"
+#include "RenderCommandFence.h"
 #include "WakeGrid.h"
 #include "WaveDetail.h"
 #include "HullClip.h"
@@ -662,8 +663,10 @@ private:
 	// docs/frigate-teeth/: r.MotionVectorSimulation held on for the frame of a ring's snap (RingSnapMode 3), off again after.
 	void HoldSnapSimulation(bool bOn);
 	bool bSnapSimulationHeld = false;
-	bool bSnapSimulationSynchronized = false;
-	void GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At, bool bSynchronize = false);
+	FRenderCommandFence HullPatchSnapFence;
+	bool bHullPatchFenceStarted = false;
+	bool bHullPatchMoveDeferred = false;
+	void GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At);
 	// Last water tick, for -SailingRecordLog. The game mode can log before this actor ticks.
 	uint64 WaterPlacementFrame = 0;
 	uint32 RingMovedMask = 0;

@@ -45,7 +45,6 @@
 #include "SailingProbeCopy.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "TextureResource.h"
-#include "RenderCommandFence.h"
 #include "RenderingThread.h"
 #include "RHIGPUReadback.h"
 #include "Misc/App.h"
@@ -431,23 +430,10 @@ int32 AWaterSurface::RingSnapMode()
 	return GRingSnapCalm != 0 && !ClassicSnapArg.Get() ? ModeArg : 0;
 }
 
-void AWaterSurface::GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At, bool bSynchronize)
+void AWaterSurface::GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At)
 {
 	// On before the move: the scene reads the given transform when the move is sent, now or at the frame's end.
 	HoldSnapSimulation(true);
-	if (bSynchronize && !bSnapSimulationSynchronized)
-	{
-		// The lookup reads a cvar reference updated by a render command. Wait for the queued enable
-		// once per hold so that a patch-only move after idle works even when rendering is behind.
-		const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionVectorSimulation"));
-		if (Var && Var->GetInt() != 0)
-		{
-			FRenderCommandFence Fence;
-			Fence.BeginFence();
-			Fence.Wait();
-			bSnapSimulationSynchronized = true;
-		}
-	}
 	FTransform Landed = Part->GetComponentTransform();
 	Landed.SetLocation(At);
 	FMotionVectorSimulation::Get().SetPreviousTransform(Part, Landed);
@@ -459,7 +445,7 @@ void AWaterSurface::HoldSnapSimulation(bool bOn)
 	// this frame's end-of-frame transform update, on the game thread, and only while the cvar is on.
 	if (bOn == bSnapSimulationHeld) return;
 	bSnapSimulationHeld = bOn;
-	bSnapSimulationSynchronized = false;
+	bHullPatchFenceStarted = false;
 	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionVectorSimulation")))
 	{
 		Var->Set(bOn ? 1 : 0, ECVF_SetByCode);
@@ -1144,6 +1130,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 	bWaterCameraSteady = bSteadyCam;
 	bHullPatchMoved = false;
 	bHullPatchCompensated = false;
+	bHullPatchMoveDeferred = false;
 	RingCamPos = CamPos;
 	bool bSnapGiven = false;
 	auto Place = [this, SnapMode, bSteadyCam, &bSnapGiven](UProceduralMeshComponent* Part, const FVector& At)
@@ -1236,7 +1223,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		UpdateFarCaps(DeltaSeconds);
 		FarCapCpuSeconds += FPlatformTime::Seconds() - FarCapStart;
 	}
-	if (bDeferSnapRelease) HoldSnapSimulation(bSnapGiven || bHullPatchCompensated);
+	if (bDeferSnapRelease) HoldSnapSimulation(bSnapGiven || bHullPatchCompensated || bHullPatchMoveDeferred);
 	WaterCpuSeconds += FPlatformTime::Seconds() - Start;
 }
 
@@ -2433,7 +2420,25 @@ void AWaterSurface::UpdateHullPatch()
 	// A recenter moves the mesh under a world-space surface, just like a ring.
 	if (bHullPatchMoved && bWaterCameraSteady && PatchSnapArg.Get() && RingSnapMode() == 3)
 	{
-		GiveWaterPreviousLocation(HullPatch, At, /*bSynchronize=*/true);
+		HoldSnapSimulation(true);
+		const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionVectorSimulation"));
+		if (Var && Var->GetInt() != 0)
+		{
+			if (!bHullPatchFenceStarted)
+			{
+				HullPatchSnapFence.BeginFence();
+				bHullPatchFenceStarted = true;
+			}
+			// Keep the mesh and its ring cutout together while the queued enable reaches the render thread.
+			// On the next tick, recompute the target and recheck the camera guard before submitting a move.
+			if (!HullPatchSnapFence.IsFenceComplete())
+			{
+				bHullPatchMoveDeferred = true;
+				bHullPatchMoved = false;
+				return;
+			}
+		}
+		GiveWaterPreviousLocation(HullPatch, At);
 		bHullPatchCompensated = true;
 	}
 	HullPatch->SetWorldLocation(At);
