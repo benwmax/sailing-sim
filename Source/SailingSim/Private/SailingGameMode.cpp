@@ -832,7 +832,8 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 	{
 		double EyeMinutes = 0.0;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingHurricaneEye="), EyeMinutes);
-		HurricaneSeaCapM = Sailing::FHurricane::kSeaCapM;
+		// docs/big-seas/: with big seas on, the ladder carries seas to about 14 m without visible repeats: the cap rises to 12 m.
+		HurricaneSeaCapM = BigSeasOn() ? kBigSeasHurricaneCapM : Sailing::FHurricane::kSeaCapM;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingHurricaneSeaCap="), HurricaneSeaCapM);
 		Weather.SetHurricaneStart(WindOverrideKnots > 0.f ? double(WindOverrideKnots) : FWeatherSystem::kHurricaneStartKnots,
 			FMath::IsNaN(WindFromOverride) ? FWeatherSystem::kHurricaneFromDeg : double(WindFromOverride), FMath::Max(EyeMinutes, 0.0));

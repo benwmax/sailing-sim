@@ -57,6 +57,8 @@ public:
 	 * -SailingBigSeas=0|1 for one run, which wins. Read each ocean update: switching it lays the sea again.
 	 */
 	static bool BigSeasOn();
+	/** docs/big-seas/: the hurricane's sea cap with big seas on (off: FHurricane::kSeaCapM, 5 m). */
+	static constexpr double kBigSeasHurricaneCapM = 12.0;
 	const Sailing::FWeatherState& GetWeatherState() const { return WeatherState; }
 	const Sailing::FWeatherSystem& GetWeather() const { return Weather; }
 	/** The weather's name for the player (HUD, logbook): the preset's, or "Gale" for the Ocean gale card (docs/ocean-gale/:

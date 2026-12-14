@@ -146,4 +146,4 @@ PC: MSVC build and the same tests.
 - Horizontal (choppy) displacement for sharper crests: drawing only, like classic.
 - The 16 added-resistance bins stop at 500 m; a 17 s swell's longest waves fold into the last bin (harmless: a boat feels
   waves near her own length).
-- The hurricane cap (O7): 5 m with big seas off, 12 m on (`ASailingGameMode::BigSeasOn()`).
+- The hurricane cap (O7): 5 m with big seas off, 12 m on (`ASailingGameMode::kBigSeasHurricaneCapM`, read where the hurricane starts; `-SailingHurricaneSeaCap=` still wins).
