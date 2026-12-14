@@ -13,3 +13,5 @@ Read [the handoff](handoffs/2026-12-14.md) before editing. Base cb0971d3e. Local
 | W02–08 | Unclaimed | Planned in order | Start W02 implementation after W01 review |
 
 Current source ownership is released when this handoff is delivered. No concurrent edits are required. PC may run comparisons without modifying game files. Do not enable the patch or GPU water globally from the pilot alone.
+
+[Mac live chase and frozen-world handoff](handoffs/2026-12-14-mac-chase.md) records the real-time and fixed-step comparisons. Windows validation remains a separate handoff.

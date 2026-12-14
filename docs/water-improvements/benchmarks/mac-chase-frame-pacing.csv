@@ -1,0 +1,8 @@
+take,frames,median_ms,p99_ms,max_ms,frames_over_33_3_ms,frames_over_50_ms,gpu_median_ms
+"Running, round 1",479,18.88,20.56,25.48,0,0,17.39
+"Frozen, round 1",524,17.17,20.0,27.49,0,0,16.44
+"Running, fixed chase bearing",491,18.33,19.94,21.85,0,0,17.41
+"Frozen, round 2",515,17.51,19.12,19.8,0,0,16.55
+"Running, round 2",482,18.8,20.56,23.71,0,0,17.95
+"Running, native scale",481,18.78,20.74,24.2,0,0,17.29
+"Frozen, native scale",510,17.7,19.69,20.19,0,0,17.04
