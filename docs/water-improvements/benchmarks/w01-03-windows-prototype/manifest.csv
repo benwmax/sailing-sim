@@ -1,0 +1,18 @@
+series,run,tier,rhi,resolution,render_pct,cut_commands,avg_fps,p99_ms,game_p99_ms,max_ms,first_patch_after_quiet,first_patch_next_dt_median_ms,later_patch_next_dt_median_ms,foreground,final_kn,recentres,startup_ensures,teardown_timeout,teardown
+baseline,H1,High,D3D12,3840x2160,100,24,48.5,28.2,20.88,98.28,250,20.09,20.12,1.0,6.26,0,1,False,
+baseline,H2,High,D3D12,3840x2160,100,24,72.4,16.85,14.0,164.51,274,13.8,14.08,1.0,6.25,0,1,False,
+baseline,H3,High,D3D12,3840x2160,100,24,70.0,18.36,15.8,47.41,273,14.06,14.42,1.0,6.23,0,1,False,
+baseline,U1,Ultra,D3D12,3840x2160,100,24,42.3,30.34,18.94,44.5,227,22.72,25.76,1.0,6.23,0,1,False,
+baseline,U2,Ultra,D3D12,3840x2160,100,24,42.6,29.97,17.77,43.94,224,22.42,24.95,1.0,6.25,0,1,False,
+baseline,U3,Ultra,D3D12,3840x2160,100,24,42.4,29.95,16.55,50.45,229,22.36,25.88,1.0,6.26,0,1,False,
+prototype,H1,High,D3D12,3840x2160,100,24,48.7,34.9,21.4,144.0,241,29.25,19.92,1.0,6.26,0,1,False,frame=3408 held=0 value=0 priority=0x0e000000
+prototype,H2,High,D3D12,3840x2160,100,24,72.1,21.11,13.98,33.9,275,19.03,14.35,1.0,6.26,0,1,False,frame=5101 held=0 value=0 priority=0x0e000000
+prototype,H3,High,D3D12,3840x2160,100,24,72.1,20.84,14.22,46.12,280,19.21,14.41,1.0,6.26,0,1,False,frame=5126 held=0 value=0 priority=0x0e000000
+baseline,HB,High,D3D12,3840x2160,100,24,49.2,27.23,20.83,96.21,244,19.71,20.21,1.0,6.27,0,1,False,
+lifecycle,HGL,High,D3D12,3840x2160,100,24,70.7,22.28,16.5,179.45,222,19.94,13.91,1.0,5.62,1,1,False,frame=4975 held=0 value=0 priority=0x0e000000
+lifecycle,HL,High,D3D12,3840x2160,100,24,71.5,21.16,13.32,175.85,225,19.24,14.28,1.0,5.82,1,1,False,frame=5082 held=0 value=0 priority=0x0e000000
+override_off,HP0,High,D3D12,3840x2160,100,24,72.2,17.05,13.69,47.92,278,13.64,14.46,1.0,6.21,0,1,False,frame=5120 held=0 value=0 priority=0x10000000
+prototype,U1,Ultra,D3D12,3840x2160,100,24,42.2,33.36,20.09,70.65,234,29.22,25.85,1.0,6.23,0,1,False,frame=2995 held=0 value=0 priority=0x0e000000
+prototype,U2,Ultra,D3D12,3840x2160,100,24,43.7,31.34,16.83,48.27,235,27.99,24.42,1.0,6.23,0,1,False,frame=3100 held=0 value=0 priority=0x0e000000
+prototype,U3,Ultra,D3D12,3840x2160,100,24,43.8,31.21,16.83,51.64,234,27.86,24.51,1.0,6.25,0,1,False,frame=3117 held=0 value=0 priority=0x0e000000
+baseline,UB,Ultra,D3D12,3840x2160,100,24,42.3,29.83,19.73,44.56,229,22.62,25.94,1.0,6.22,0,1,False,
