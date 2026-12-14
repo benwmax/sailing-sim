@@ -1,5 +1,7 @@
 # Ready About: Sailing (working name SailingSim): notes for Claude sessions
 
+For water work read [the shared plan](docs/water-improvements/README.md) and [current assignments](docs/water-improvements/STATUS.md). Check the base and owner, then leave a dated handoff with results for the next assistant.
+
 The game is "Ready About: Sailing" (short form "Ready About", Bean Nov 2 2026) in player-facing text, the window title,
 the docs and the Friday zip; the module, classes, .uproject, `SailingSim.*` tests, ini sections, bundle id, Sentry
 names, save folder and scripts keep SailingSim.
