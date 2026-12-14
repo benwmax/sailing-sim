@@ -104,8 +104,8 @@ MIRRORED = [
     "float fSz = frac(fHb * 31.7);",
     "rainSplash = max(rainSplash, RainHits.x * lerp(0.2, 0.5, fSz) * (1.0 - smoothstep(0.12, 0.3 + 0.15 * fSz, length(fq - fC))) * (1.0 - fAge) * fHit * rfDrawn);",
     "rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);",
-    "float rmLow = saturate(1.0 - 3.0 * abs(cam.z - p.z) / max(dist, 1.0));",
-    "rainFar += 0.22 * RainLineA.w * RainHits.x * saturate((RainHits.z - 1500.0) / 2500.0) * (1.0 - exp(-dist / 80.0)) * rmLow;",
+    "float rmLow = saturate(1.0 - 1.5 * abs(cam.z - p.z) / max(dist, 1.0));",
+    "rainFar += 0.22 * RainLineA.w * RainHits.x * saturate((RainHits.z - 1500.0) / 2500.0) * (1.0 - exp(-dist / 30.0)) * rmLow;",
 ]
 
 # RAIN_LINE_CODE (step 2), mirrored by rain_line() below and by SailingRainLine::Amount.
@@ -250,8 +250,8 @@ def port(px, py, T, rough, wake_foam, dist, foot, rain, hits, plan, events=None,
             if events is not None:
                 events.append(("fizz", 0, ix, iy, math.floor(ft), hit, 1.0, age, 0.0))
         rain_far = min(hits[2] * 4.0e-5, 0.12) * hits[0] * (1.0 - 0.6 * s_drawn)
-        rm_low = saturate(1.0 - 3.0 * abs(cam_h) / max(dist, 1.0))
-        rain_far += 0.22 * mist * hits[0] * saturate((hits[2] - 1500.0) / 2500.0) * (1.0 - math.exp(-dist / 80.0)) * rm_low
+        rm_low = saturate(1.0 - 1.5 * abs(cam_h) / max(dist, 1.0))
+        rain_far += 0.22 * mist * hits[0] * saturate((hits[2] - 1500.0) / 2500.0) * (1.0 - math.exp(-dist / 30.0)) * rm_low
     return sx, sy, rh_var, rain_far, splash
 
 
@@ -469,8 +469,8 @@ def main():
         return port(3.0, 7.0, 5.0, 0.5, 0.0, dist, 0.5, 0.5, hh, TIERS[2], wide=0.5, cam_h=cam_h, mist=mist)[3] - port(3.0, 7.0, 5.0, 0.5, 0.0, dist, 0.5, 0.5, hh, TIERS[2], wide=0.5, cam_h=cam_h)[3]
     check("mist: none in light and steady rain (1.5, 5, 10 mm/h)", all(mist_at(mmh, 400.0) == 0.0 for mmh in (1.5, 5.0, 10.0)))
     check("mist: little at 18 mm/h, most of it at 50", 0.0 < mist_at(18.0, 400.0) < 0.06 and 0.15 < mist_at(50.0, 400.0) <= 0.22, "%.3f, %.3f" % (mist_at(18.0, 400.0), mist_at(50.0, 400.0)))
-    check("mist: gathers with distance, thin by the boat", mist_at(50.0, 8.0) < 0.02 < mist_at(50.0, 80.0) < mist_at(50.0, 400.0), "%.3f, %.3f" % (mist_at(50.0, 8.0), mist_at(50.0, 80.0)))
-    check("mist: gone looking down on the water (20 m up at 60 m), off at gain 0", mist_at(50.0, 60.0, cam_h=20.0) == 0.0 and mist_at(50.0, 400.0, mist=0.0) == 0.0)
+    check("mist: gathers with distance, thin by the boat, there by 20 m from the helm", mist_at(50.0, 8.0) < 0.05 and 0.08 < mist_at(50.0, 20.0) < mist_at(50.0, 80.0) < mist_at(50.0, 400.0), "%.3f, %.3f, %.3f" % (mist_at(50.0, 8.0), mist_at(50.0, 20.0), mist_at(50.0, 80.0)))
+    check("mist: gone looking down on the water (20 m up at 30 m), off at gain 0", mist_at(50.0, 30.0, cam_h=20.0) == 0.0 and mist_at(50.0, 400.0, mist=0.0) == 0.0)
     check("mist: veil and mist together stay under a third of the surface", port(3.0, 7.0, 5.0, 0.5, 0.0, 2000.0, 0.5, 1.0, (1.0, hits_per_m2s(100.0, 2.0), hits_per_m2s(100.0, 1.0), 0.0), TIERS[2], wide=0.5, mist=1.0)[3] <= 0.34)
 
     print("%d failed" % len(failures) if failures else "all passed")

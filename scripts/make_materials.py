@@ -4639,10 +4639,11 @@ float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhD
     // Far off the specks are a pale veil by their count (40 in a million of the surface per hit a second, 12% at most).
     rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);
     // Mist (step 2): in a downpour the splashes' spray hangs over the water as a pale haze. From 15 mm/h (1,500 hits) to
-    // full at 100 (4,000), gathering with distance (80 m) and only where the eye looks along the water (a third of a
+    // full at 100 (4,000), gathering with distance (30 m: the first look, at 80 m, showed nothing from a boat, whose
+    // water past 80 m is a sliver under the horizon) and only where the eye looks along the water (two thirds of a
     // radian down and it is gone): up close and looking down the hits themselves show. RainLineA.w is its gain.
-    float rmLow = saturate(1.0 - 3.0 * abs(cam.z - p.z) / max(dist, 1.0));
-    rainFar += 0.22 * RainLineA.w * RainHits.x * saturate((RainHits.z - 1500.0) / 2500.0) * (1.0 - exp(-dist / 80.0)) * rmLow;
+    float rmLow = saturate(1.0 - 1.5 * abs(cam.z - p.z) / max(dist, 1.0));
+    rainFar += 0.22 * RainLineA.w * RainHits.x * saturate((RainHits.z - 1500.0) / 2500.0) * (1.0 - exp(-dist / 30.0)) * rmLow;
 }
 """
 

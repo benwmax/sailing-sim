@@ -112,7 +112,7 @@ and the edge crosses the lake with the storm. The camera's side of the edge keep
 nothing changes from step 1. Light rain, Steady rain and Rain are the same everywhere: no line.
 
 **The mist.** In a downpour the splashes' spray hangs over the water as a pale haze. It is drawn on the water (not in
-the air): none below 15 mm/h, full at 100, gathering over 80 m of distance, and only where the eye looks along the
+the air): none below 15 mm/h, full at 100, gathering over 30 m of distance (80 m in the first build showed nothing from a boat: water past 80 m is a sliver under the horizon), and only where the eye looks along the
 water. Looking down from a height the hits themselves show.
 
 Switches: `-SailingNoRainLine` (one rain for the whole water, as in step 1), `-SailingRainMist=<gain>` (0: none; 1 the
