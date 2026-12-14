@@ -1,0 +1,19 @@
+# Windows renderer lookup follow-up · December 14, 2026
+
+**A missing hull-patch previous transform causes the one-frame near-water smear.** In a matched Windows editor-game pair, deliberately clearing the optional at Unreal's actual lookup produced 100 near-water detail losses above 25% on 113 eligible patch moves. Passing the original transform through produced zero. Both runs kept the global motion-vector simulation switch pinned on. The intentional difference was the lookup result for the moving hull patch.
+
+[Frame 123 comparison](withheld-comparison.jpg) shows a bounded diagonal smear, with detail present on either adjacent frame. The pooled near-water loss was 66.2% with the transform withheld and 2.6% with it present. Across the take, 64 of 73 patch-only moves produced near-water losses when withheld, versus zero with the transform passed through. All 100 near-water flags occurred on withheld moves. The native PNG screen also flagged 100. There were 10 pooled foreground flags, all on withheld moves. Camera position, rotation, boat position and simulation clocks match at logged precision. The prior packaged GPU run without correction had 101 near-water losses at this resolution and showed the same smear at 123. [Packaged evidence](MOTION.md)
+
+## Naturally empty lookups
+
+The first three observation takes used the ordinary switch behavior, two at 540p and one at 4K High. Unreal returned an empty optional on 33 of 38 patch overrides before recording in each take. Across the three corresponding repair takes, the probe intercepted 33, 34 and 33 startup misses. During the full recordings the lookup returned a transform on all eligible moves in five takes. The remaining 540p repair take intercepted one empty lookup during capture and had zero flagged losses. This single repaired event had no same-frame miss in its matched observation take. The warmed editor game did not reproduce the packaged incidence rate. Shortening warm-up to one second gave four misses in five startup lookups in both runs, then zero misses across 111 patch moves per recording.
+
+The controlled result establishes causation for this localized smear. The evidence also establishes that the renderer can receive an empty optional from the unmodified correction logic. Other camera stutters and the exact timing of the render-thread-safe switch remain open. The editor's foreground metric reported 0, so these fixed-step captures describe image behavior only. The known DoubleFloat.cpp startup ensure was logged. All ten recorded takes completed 720 frames and exited normally.
+
+## Test setup
+
+UE 5.8.4 CL 58902052, RTX 4090 driver 621.47, D3D12 SM6. The isolated editor game used the same game source, 60 Hz fixed step, supplied J/22 lake orbit, High preset, seed 7, and blur 0.5. Full takes contain 720 exact RGB PNGs and use five seconds of warm-up unless marked as short. Probe changes live in the disposable project at `D:\dev\water-renderer-probe`. No engine files on disk or implementation branch were changed.
+
+[Run manifest](renderer-runs.csv) records arguments, resolution, lookup counts and telemetry hashes. [Frame evidence](renderer-lookups.csv) joins the original lookup result and any intervention to the image game frame. It follows the [native and pooled loss methods](MOTION.md), with the same 718 interior image samples per 720-frame take. The per-frame log reports the naturally returned value before intervention. [Reproduction and disassembly](renderer-lookup-method.md) · [Probe listing](renderer-lookup-probe.md)
+
+Keep the patch opt-in. Use the exact scene-update lookup as the acceptance check for a scoped correction. Test console priority and ownership, consecutive moves, cuts, pause, rebase, toggles and teardown before promoting a fix. The renderer hook and the pinned switch were diagnostic controls.
