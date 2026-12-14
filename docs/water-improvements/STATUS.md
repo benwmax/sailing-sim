@@ -17,3 +17,5 @@ Current source ownership is released when this handoff is delivered. No concurre
 [Mac live chase and frozen-world handoff](handoffs/2026-12-14-mac-chase.md) records the real-time and fixed-step comparisons. Windows validation remains a separate handoff.
 
 [Mac manual chase results and recovered frame data](handoffs/2026-12-14-mac-manual-chase-auto.md) cover both the running and frozen passes.
+
+[Mac and Windows water motion comparison](handoffs/2026-12-14-water-mac-windows.md) summarizes the available evidence and identifies the pending Windows checks.
