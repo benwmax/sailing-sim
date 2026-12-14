@@ -441,8 +441,8 @@ void AWaterSurface::GiveWaterPreviousLocation(UProceduralMeshComponent* Part, co
 
 void AWaterSurface::HoldSnapSimulation(bool bOn)
 {
-	// r.MotionVectorSimulation for the frame of a ring's snap only (Tick). FScene reads a given previous transform at
-	// this frame's end-of-frame transform update, on the game thread, and only while the cvar is on.
+	// FScene reads a submitted previous transform while the switch is on.
+	// A pending opt-in patch move can hold it across water ticks.
 	if (bOn == bSnapSimulationHeld) return;
 	bSnapSimulationHeld = bOn;
 	bHullPatchFenceStarted = false;
