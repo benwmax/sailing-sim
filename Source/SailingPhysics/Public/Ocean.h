@@ -4,6 +4,7 @@
 #include "Waves.h"
 #include <array>
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <complex>
 #include <cstdint>
@@ -12,6 +13,23 @@
 namespace Sailing
 {
 	class FLakeTerrain;
+	class FOceanSeas;
+
+	/**
+	 * docs/big-seas/: how the open sea's waves are laid. Classic: FOcean's two cascades (480 m and 60 m tiles), what the
+	 * game sails and draws today. BigSeas: the physics reads a ladder of 13 cascades (FOceanSeas) that carries 5 to 15 m
+	 * seas in groups without visible repeats; the renderer still draws the classic cascades of the same sea until the
+	 * drawing part lands (January), so nothing in the game turns it on yet.
+	 */
+	enum class EOceanLayout : uint8_t { Classic, BigSeas };
+
+	/** docs/big-seas/ (checks): one mode of the open sea. Its height is sqrt(2 Variance) cos(Phase - Omega t + Kx x + Ky y); Along
+	 *  is its surface orbital speed per unit height (omega coth(kh) / k); Cascade is FOcean's (0-1) or the ladder's (0-12). */
+	struct FOceanModeInfo
+	{
+		double Kx = 0.0, Ky = 0.0, Omega = 0.0, Variance = 0.0, Phase = 0.0, Along = 0.0;
+		int Cascade = 0;
+	};
 
 	/** The open sea: the local wind sea and a swell from far away. */
 	struct SAILINGPHYSICS_API FOceanParams
@@ -27,6 +45,10 @@ namespace Sailing
 		double SwellTp = 9.0;           // s, its peak period
 		double SwellFromRad = 2.4;      // where it comes from (the Gulf swell runs in from the southeast)
 		uint32_t Seed = 7;
+		/** docs/big-seas/: the cascades the physics reads (Classic = today's). */
+		EOceanLayout Layout = EOceanLayout::Classic;
+		/** docs/big-seas/: the water depth for BigSeas' dispersion (omega^2 = g k tanh(k h)); 0 = deep. Classic is always deep. */
+		double DepthMeters = 0.0;
 	};
 
 	/**
@@ -52,6 +74,7 @@ namespace Sailing
 		};
 
 		FOcean();
+		~FOcean();
 		void Configure(const FOceanParams& Params);
 		const FOceanParams& GetParams() const { return Params; }
 		/** Changes with every Configure (the spectrum and its bands are new). */
@@ -105,6 +128,11 @@ namespace Sailing
 		/** The spectrum in 16 wavelength bins (2 to 500 m, log spaced): variance and mean travel direction of each. */
 		const std::vector<struct FWaveBand>& Bands() const { return BandList; }
 
+		/** docs/big-seas/: the ladder the physics reads in BigSeas (null in Classic, until the first BigSeas Configure). */
+		const FOceanSeas* GetSeas() const { return bBigSeas ? Seas.get() : nullptr; }
+		/** docs/big-seas/ (checks): the modes the physics reads, either layout (Cascade: FOcean's 0-1 or the ladder's 0-12). */
+		void ModeList(std::vector<FOceanModeInfo>& Out) const;
+
 	private:
 		struct FMode
 		{
@@ -116,6 +144,10 @@ namespace Sailing
 		std::array<double, NumCascades> VelocityK{}; // each cascade's velocity-variance-weighted mean wavenumber (rad/m)
 		std::vector<struct FWaveBand> BandList;
 		FMask Mask;
+		// docs/big-seas/: in BigSeas every physics read (Height, Sample, SampleExact, the orbital flow), the statistics and
+		// Bands come from Seas; Modes and Evaluate stay the classic sea of the same params (what the renderer draws).
+		std::unique_ptr<FOceanSeas> Seas;
+		bool bBigSeas = false;
 
 		uint64_t Generation = 0;
 		uint64_t MaskGeneration = 0;

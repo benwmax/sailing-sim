@@ -107,6 +107,30 @@ namespace SailingGaleSpray
 		Q.Alpha = kSmokeAlpha * (0.5f + 0.5f * FMath::Clamp(Smoke, 0.f, 1.f)) * FMath::SmoothStep(0.f, 0.12f, L) * (1.f - FMath::SmoothStep(0.55f, 1.f, L));
 		return Q;
 	}
+	/** A unit vector square to the unit vector A, along Hint with its A part taken out. When less than MinSq of Hint is left
+	 *  (it runs along A, or is zero), Fallback's square part stands in, and when that fails too, any axis square to A. Used to
+	 *  build the spray quads' rotations: FQuat(FMatrix) wants three unit, mutually square axes. Outside Shipping it checks the
+	 *  axes are unit length (Quat.h's ensure) and falls back to no rotation; in Shipping it doesn't check and a skewed basis
+	 *  gives a skewed quad. (Dec 11: a streamer seen end-on, its normal set to straight up without taking out the streak's
+	 *  tilt, fired that ensure 42 min into the PC's Gulf hurricane soak.) */
+	inline FVector SquareTo(const FVector& A, const FVector& Hint, const FVector& Fallback, double MinSq = UE_SMALL_NUMBER)
+	{
+		FVector V = Hint - FVector::DotProduct(Hint, A) * A;
+		if (V.SizeSquared() > MinSq && !V.ContainsNaN()) return V.GetUnsafeNormal();
+		V = Fallback - FVector::DotProduct(Fallback, A) * A;
+		if (V.SizeSquared() > UE_SMALL_NUMBER && !V.ContainsNaN()) return V.GetUnsafeNormal();
+		FVector B, C;
+		A.FindBestAxisVectors(B, C);
+		return B;
+	}
+	/** The rotation of a quad whose X axis runs along X and whose Z faces along Z (both unit and square to each other, as
+	 *  SquareTo makes them); Y = Z x X. No rotation when either holds a NaN (the quad is then wrong, but no ensure). */
+	inline FQuat BasisQuat(const FVector& X, const FVector& Z)
+	{
+		if (X.ContainsNaN() || Z.ContainsNaN()) return FQuat::Identity;
+		const FVector Y = FVector::CrossProduct(Z, X).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+		return FMatrix(X, Y, Z, FVector::ZeroVector).ToQuat();
+	}
 	/** Where to try a crest: R from the camera, uniform over the band's area (U uniform 0..1). */
 	inline float SmokeRadius(float U, float NearM = SmokeNearM)
 	{

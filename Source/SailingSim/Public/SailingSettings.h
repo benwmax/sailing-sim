@@ -25,7 +25,8 @@ enum class ESailingWeather : uint8
 	Thunderstorm,
 	RandomDay,
 	Mistral,    // prologue step 4 (the scene's gale)
-	ClearMistral // Wide World Rendering PR 4: a dry, cloudless mistral day, 60 km of visibility
+	ClearMistral, // Wide World Rendering PR 4: a dry, cloudless mistral day, 60 km of visibility
+	Hurricane    // docs/hurricane/: a hurricane with a moving centre, its outer bands on the boat (Sailing::FHurricane)
 };
 
 /** Graphics quality tier, measured on the build Mac (see docs/phase-2). */

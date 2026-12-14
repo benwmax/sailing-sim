@@ -16,6 +16,7 @@ namespace Sailing
 		case EWeatherPreset::RandomDay: return "Random day";
 		case EWeatherPreset::Mistral: return "Mistral";
 		case EWeatherPreset::ClearMistral: return "Clear mistral";
+		case EWeatherPreset::Hurricane: return "Hurricane";
 		default: return "?";
 		}
 	}
@@ -77,6 +78,16 @@ namespace Sailing
 		constexpr double kSquallEdgeMeters = 40.0;   // a squall line's wind shift is sharp: a few seconds at a fixed point
 		constexpr double kSquallLeadSeconds = 900.0; // the front line is laid this long before it arrives (the water shows it coming)
 		constexpr double kNever = 1e18;
+		// docs/hurricane/: the tropical air of a hurricane over the Gulf in season (late summer: water 28-29 C, air a degree
+		// cooler, saturated). The boundary layer under the storm is shallow and its eddies are rolls, steady in the 2-minute
+		// mean (FHurricane::kGustFactor carries the 3 s gusts); the puffs are given outright, not the Texas month's.
+		constexpr double kHurricaneAirC = 27.0, kHurricaneDewC = 25.0, kHurricaneWaterC = 28.0;
+		constexpr double kHurricaneMixedLayerM = 600.0;
+		constexpr double kHurricanePuff = 0.06;
+		constexpr double kHurricanePuffMinutes = 3.0;
+		constexpr double kHurricaneClearKm = 12.0;   // visibility between the bands, before the rain and the spray take it
+		// The sea's values are rounded so the FFT ocean is not reconfigured every frame as the storm moves.
+		double RoundTo(double V, double Step) { return std::round(V / Step) * Step; }
 
 		/** Diurnal cycle of a southern lake: calm mornings, building afternoon breeze, easing at dusk. */
 		double Diurnal(double Hour)
@@ -190,6 +201,19 @@ namespace Sailing
 				Ci.Coverage = 0.0;
 				S.Haze = 0.03;
 				break;
+			case EWeatherPreset::Hurricane:
+			{
+				// docs/hurricane/: a low, heavy deck (its structure, the bands and the eye, comes from FHurricane::DeckPresence
+				// through the weather map's DeckPresence), ragged scud racing under it, the outflow's cirrus over it all.
+				St.Coverage = 0.85;
+				St.BaseKm = 0.45; St.TopKm = 4.0; St.Density = 1.3;
+				Cu.Coverage = 0.25;
+				Cu.BaseKm = 0.3; Cu.TopKm = 0.9;
+				S.CuCellScale = 0.5;
+				Ci.Coverage = 0.6;
+				S.Haze = 0.6;
+				break;
+			}
 			case EWeatherPreset::Mistral:
 			{
 				// A low deck of stratocumulus with ragged scud under it, breaking up behind the squall line (the break: the
@@ -209,8 +233,10 @@ namespace Sailing
 			}
 			// The clouds drift with the wind at their height: about twice the surface wind, from a little to the right. The
 			// mistral's deck is low and the gale is a shallow jet: its scud runs at about 1.4 times the surface wind.
-			const double From = (W.Wind.FromDegrees + (P == EWeatherPreset::Mistral ? 10.0 : 15.0)) * kDegToRad;
-			const double Aloft = std::max(4.0, (P == EWeatherPreset::Mistral ? 1.4 : 2.0) * W.Wind.SpeedKnots * kKnot);
+			// docs/hurricane/: the hurricane's deck is low too; its scud runs with the storm's wind at the boat.
+			const bool bLowDeck = P == EWeatherPreset::Mistral || P == EWeatherPreset::Hurricane;
+			const double From = (W.Wind.FromDegrees + (bLowDeck ? 10.0 : 15.0)) * kDegToRad;
+			const double Aloft = std::max(4.0, (bLowDeck ? 1.4 : 2.0) * W.Wind.SpeedKnots * kKnot);
 			S.DriftX = -std::cos(From) * Aloft;
 			S.DriftY = -std::sin(From) * Aloft;
 		}
@@ -295,6 +321,23 @@ namespace Sailing
 
 		Day.reset();
 		if (Preset == EWeatherPreset::Thunderstorm) MakeStrikes(S, 0.0, (kStormFromDeg + 180.0), StormFrontSpeed());
+		PlaceHurricane();
+	}
+
+	void FWeatherSystem::SetHurricaneStart(double Knots, double FromDeg, double EyeMinutes)
+	{
+		HurricaneKnots = Knots;
+		HurricaneFromDeg = FromDeg;
+		HurricaneEyeMinutes = EyeMinutes;
+		PlaceHurricane();
+	}
+
+	void FWeatherSystem::PlaceHurricane()
+	{
+		// docs/hurricane/: the storm is put so the start has the chosen wind (FHurricane::PlaceForWind); other presets have none.
+		HurricaneStorm = FHurricane();
+		if (Preset != EWeatherPreset::Hurricane) return;
+		HurricaneStorm.PlaceForWind(OriginX, OriginY, HurricaneKnots, HurricaneFromDeg, HurricaneEyeMinutes);
 	}
 
 	void FWeatherSystem::MakeStrikes(uint32_t& S, double Shift, double MoveDegrees, double Speed)
@@ -574,6 +617,14 @@ namespace Sailing
 			W.SwellFromDeg = W.Wind.FromDegrees;
 			break;
 		}
+		case EWeatherPreset::Hurricane:
+			// docs/hurricane/: everything from the storm at the start (LocalizeHurricane, below; the game redoes it at the boat).
+			W.Hurricane = HurricaneStorm;
+			W.FetchMeters = 60000.0;
+			W.Wind.ShiftDegrees = 5.0;
+			W.Wind.ShiftPeriodSeconds = 300.0;
+			W.Wind.PersistentShiftDegrees = 0.0;   // the storm's own turning is the persistent shift
+			break;
 		case EWeatherPreset::ClearMistral:
 			W.Wind.SpeedKnots = kClearMistralKnots;
 			W.Wind.FromDegrees = std::isnan(PrevailingFromDeg) ? kMistralFromDeg : PrevailingFromDeg;
@@ -631,6 +682,19 @@ namespace Sailing
 			W.Wind.ClimateAirMinusWaterC = W.Wind.AirMinusWaterC;
 			W.Wind.ClimateMixedLayerMeters = kMistralMixedLayerM;
 			W.Wind.PuffIntervalSeconds = 60.0 * kMistralPuffMinutes;
+		}
+		if (P == EWeatherPreset::Hurricane)
+		{
+			// docs/hurricane/: tropical air (the gusts are the storm's: LocalizeHurricane sets them from FHurricane's factor).
+			W.Wind.PuffIntensity = kHurricanePuff;
+			W.AirC = kHurricaneAirC;
+			W.DewC = kHurricaneDewC;
+			W.Wind.AirMinusWaterC = kHurricaneAirC - kHurricaneWaterC;
+			W.Wind.MixedLayerMeters = kHurricaneMixedLayerM;
+			W.Wind.ClimateAirMinusWaterC = W.Wind.AirMinusWaterC;
+			W.Wind.ClimateMixedLayerMeters = kHurricaneMixedLayerM;
+			W.Wind.PuffIntervalSeconds = 60.0 * kHurricanePuffMinutes;
+			W.LocalizeHurricane(OriginX, OriginY, T);
 		}
 		FillSky(P, T, W, SunsetHour);
 		if (P == EWeatherPreset::Mistral) ApplySquall(W, T, W.Wind.FromDegrees);
@@ -739,6 +803,8 @@ namespace Sailing
 
 	double FWeatherState::RainRateAt(double X, double Y, double Z, double FrontTime) const
 	{
+		// docs/hurricane/: the storm rains where its eyewall, bands and overcast are (the game keeps its T0 on the sim clock).
+		if (Hurricane.bActive) return Hurricane.RainRateAt(X, Y, FrontTime);
 		if (!bStormRain) return Rain >= 1.0 ? 50.0 : 50.0 * Rain * Rain; // the inverse of FStormRain::Amount
 		// A real day's storm rains where the radar saw rain, moved with the start like the front.
 		if (Day && Day->HasRadar())
@@ -791,6 +857,41 @@ namespace Sailing
 		CloudDarkness = std::max(CloudDarkness, 0.85 * Rain);
 	}
 
+	void FWeatherState::LocalizeHurricane(double X, double Y, double T, double SeaCapM)
+	{
+		if (!Hurricane.bActive) return;
+		const FHurricane& H = Hurricane;
+		H.WindKnotsFrom(X, Y, T, Wind.SpeedKnots, Wind.FromDegrees);
+		Wind.GustIntensity = GustIntensityForFactor(H.GustFactorAt(X, Y, T));
+		// Rain where the bands and the eyewall are: the storm's own map, so the rain curtains and the deck read it too.
+		bStormRain = true;
+		bSquall = false;
+		StormRainScale = 1.0;
+		Rain = FStormRain::Amount(H.RainRateAt(X, Y, T));
+		const double Deck = H.DeckPresence(X, Y, T);
+		const double Wet = std::max(H.BandPresence(X, Y, T), H.EyewallPresence(X, Y, T));
+		CloudCover = std::max(0.25, Deck);
+		CloudTopKm = 12.0;
+		CloudDarkness = Clamp(0.3 + 0.55 * Wet + 0.1 * Deck, 0.0, 0.9);
+		VisibilityKm = FStormRain::VisibilityKm(kHurricaneClearKm, Rain);
+		BaseCloudCover = CloudCover;
+		BaseCloudDarkness = CloudDarkness;
+		BaseVisibilityKm = VisibilityKm;
+		Storm = EStormPhase::None;   // not the thunderstorm's phases (the HUD names the storm's zone instead)
+		double R, Bearing;
+		H.Polar(X, Y, T, R, Bearing);
+		StormDirectionDeg = std::fmod(Bearing * kRadToDeg + 180.0 + 360.0, 360.0);
+		StormDistanceKm = R / 1000.0;
+		// The sea: the storm's wind sea and swell under the cap, rounded (the FFT ocean reconfigures on a change).
+		double WHs, WTp, SHs, STp, SFrom;
+		H.SeaAt(X, Y, T, SeaCapM, WHs, WTp, SHs, STp, SFrom);
+		WindSeaHsM = RoundTo(WHs, 0.25);
+		WindSeaTpS = RoundTo(WTp, 0.5);
+		SwellHsM = RoundTo(SHs, 0.25);
+		SwellTpS = RoundTo(STp, 0.5);
+		SwellFromDeg = std::fmod(RoundTo(SFrom, 5.0), 360.0);
+	}
+
 	double FWeatherState::AirTempAt(double X, double Y, double FrontTime) const
 	{
 		return AirC - Front.TemperatureDropAt(X, Y, FrontTime);
@@ -800,5 +901,6 @@ namespace Sailing
 	{
 		Wind.SetParamsAt(State.Wind, T, AnchorX, AnchorY);
 		Wind.SetFront(State.Front);
+		Wind.SetHurricane(State.Hurricane);
 	}
 }

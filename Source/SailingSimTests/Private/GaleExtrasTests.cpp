@@ -215,4 +215,77 @@ bool FGaleExtrasClothTest::RunTest(const FString&)
 	return true;
 }
 
+/** The spray quads' rotation bases (SquareTo, BasisQuat) are unit and square in every case UpdateSpray meets, so FQuat(FMatrix)'s
+ *  unit-axis ensure never fires (Development) and no quad comes out skewed (Shipping). Dec 11: a streamer seen end-on with
+ *  its normal set to straight up fired it in the PC's Gulf hurricane soak; that case is here, with the old basis shown short. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaleExtrasSprayBasisTest, "SailingSim.Visual.GaleExtras.SprayBasis", GaleExtrasFlags)
+bool FGaleExtrasSprayBasisTest::RunTest(const FString&)
+{
+	using namespace SailingGaleSpray;
+	// What Quat.h checks (|axis|^2 within UE_KINDA_SMALL_NUMBER of 1), plus squareness, which it doesn't.
+	auto Orthonormal = [](const FVector& X, const FVector& Y, const FVector& Z)
+	{
+		const double Tol = 1e-6;
+		return FMath::Abs(1.0 - X.SizeSquared()) < Tol && FMath::Abs(1.0 - Y.SizeSquared()) < Tol && FMath::Abs(1.0 - Z.SizeSquared()) < Tol
+			&& FMath::Abs(FVector::DotProduct(X, Y)) < Tol && FMath::Abs(FVector::DotProduct(Y, Z)) < Tol && FMath::Abs(FVector::DotProduct(Z, X)) < Tol
+			&& FVector::DotProduct(FVector::CrossProduct(X, Y), Z) > 0.0;   // right-handed, as the old bases were
+	};
+	auto Check = [&](const FString& What, const FVector& X, const FVector& Z)
+	{
+		const FVector Y = FVector::CrossProduct(Z, X);
+		TestTrue(What + TEXT(": basis unit and square"), Orthonormal(X, Y, Z));
+		const FQuat Q = BasisQuat(X, Z);
+		TestTrue(What + TEXT(": quat unit"), Q.IsNormalized());
+		TestTrue(What + TEXT(": quat turns X onto the streak"), Q.RotateVector(FVector::ForwardVector).Equals(X, 1e-4));
+		TestTrue(What + TEXT(": quat turns Z onto the facing"), Q.RotateVector(FVector::UpVector).Equals(Z, 1e-4));
+	};
+
+	// The Dec 11 case: a streak tilted 20 degrees up the wave, the camera straight along it (5000 cm back).
+	const FVector Along = FVector(FMath::Cos(FMath::DegreesToRadians(20.0)), 0.0, FMath::Sin(FMath::DegreesToRadians(20.0)));
+	const FVector ToCam = -5000.0 * Along;
+	{
+		// The old code: Facing under 1 cm^2, so SN = Up, SY = Up x Along, |SY|^2 = cos^2(20) = 0.88: Quat.h's ensure.
+		const FVector OldSY = FVector::CrossProduct(FVector::UpVector, Along);
+		TestTrue(TEXT("The old end-on basis was short (why the ensure fired)"), FMath::Abs(1.0 - OldSY.SizeSquared()) > UE_KINDA_SMALL_NUMBER);
+		const FVector SN = SquareTo(Along, ToCam, FVector::UpVector, 1.0);
+		Check(TEXT("End-on tilted streamer"), Along, SN);
+		TestTrue(TEXT("End-on streamer lies as flat as its tilt lets it"), SN.Z > 0.9);
+	}
+	// Straight up its line (a vertical streak seen end-on): Up has nothing square left, any axis stands in.
+	Check(TEXT("Vertical streamer end-on"), FVector::UpVector, SquareTo(FVector::UpVector, 3000.0 * FVector::UpVector, FVector::UpVector, 1.0));
+	// Camera exactly on the root: ToCam zero.
+	Check(TEXT("Camera on the root"), Along, SquareTo(Along, FVector::ZeroVector, FVector::UpVector, 1.0));
+	// Drops seen straight down, still: Cross(N, Up) is zero, Forward stands in.
+	{
+		const FVector N = FVector::UpVector;
+		Check(TEXT("Still drop seen from above"), SquareTo(N, FVector::CrossProduct(N, FVector::UpVector), FVector::ForwardVector), N);
+		const FVector N2 = FVector(1e-5, 0.0, 1.0).GetSafeNormal();
+		Check(TEXT("Still drop seen almost from above"), SquareTo(N2, FVector::CrossProduct(N2, FVector::UpVector), FVector::ForwardVector), N2);
+	}
+	// A NaN in: no rotation, no ensure.
+	TestTrue(TEXT("NaN streak: no rotation"), BasisQuat(FVector(std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0), FVector::UpVector).Equals(FQuat::Identity));
+
+	// Many streaks and cameras, near-end-on ones among them (camera within a few cm of the streak's line, at hurricane ranges).
+	FRandomStream R(1211);
+	int32 Bad = 0;
+	for (int32 I = 0; I < 20000; ++I)
+	{
+		const FVector A = R.GetUnitVector();
+		const double Range = R.FRandRange(10.f, 25000.f);
+		const FVector Off = R.GetUnitVector() * R.FRandRange(0.f, I % 2 ? 3.f : 2000.f);
+		const FVector Cam = (R.FRand() < 0.5f ? -Range : Range) * A + Off;
+		const FVector SN = SquareTo(A, Cam, FVector::UpVector, 1.0);
+		const FVector SY = FVector::CrossProduct(SN, A);
+		if (!Orthonormal(A, SY, SN) || !BasisQuat(A, SN).IsNormalized()) ++Bad;
+		// Drops: N to the camera, X across the view from a random (sometimes still) velocity.
+		const FVector N = Cam.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		const FVector V = I % 3 ? R.GetUnitVector() * R.FRandRange(0.f, 30.f) : FVector::ZeroVector;
+		const FVector Across = V - FVector::DotProduct(V, N) * N;
+		const FVector X = SquareTo(N, Across.Size() < 1e-3 ? FVector::CrossProduct(N, FVector::UpVector) : Across, FVector::ForwardVector);
+		if (!Orthonormal(X, FVector::CrossProduct(N, X), N)) ++Bad;
+	}
+	TestEqual(TEXT("Random streamers and drops: every basis unit and square"), Bad, 0);
+	return true;
+}
+
 #endif

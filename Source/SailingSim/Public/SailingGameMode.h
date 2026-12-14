@@ -316,6 +316,11 @@ private:
 	// docs/ocean-gale/: the conditions applied are the Ocean gale card's (ESailSky::Gale): the mistral, its sea from the
 	// chosen wind, held (ApplyWeatherSettings), and named "Gale" (GetWeatherDisplayName).
 	bool bOceanGale = false;
+	// docs/hurricane/: where the boat is in the hurricane (its outer bands, a rain band, the eyewall, the eye), for the HUD's
+	// and the logbook's weather name (GetWeatherDisplayName); Outside without one.
+	Sailing::EHurricaneZone HurricaneZone = Sailing::EHurricaneZone::Outside;
+	// docs/hurricane/: the sea's cap (FHurricane::kSeaCapM, or -SailingHurricaneSeaCap=<m>, read in ApplyWeatherSettings).
+	double HurricaneSeaCapM = 5.0;
 	// docs/rain-hits/: the rain rate (mm/h) the conditions' sky holds the Rain preset at (Light rain, Steady rain); -1: its own.
 	double SkyRainRate = -1.0;
 	// docs/waterspouts/: the conditions applied are the Waterspout day card's (ESailSky::Waterspouts): spouts form offshore.

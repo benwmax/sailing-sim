@@ -1052,22 +1052,69 @@ return saturate(Alpha * lerp(soft, grainy, saturate(Grain / 0.6)));
 """
 
 
+# docs/gpu-spray/ (V6): M_SprayGpu's quads read their drop from the draw texture SailingSpray.usf's StepCS writes (SprayState:
+# three texels a drop, 256 drops a row: centre cm from the mesh's anchor and alpha; half the quad along X in cm and grain;
+# half along Y and seed). UV1.x is the quad's slot, UV0 its corner (-1..1). A dead drop's axes are zero: its quad collapses.
+SPRAY_GPU_TEXELS = """uint SlotI = (uint)(max(Index, 0.0) + 0.5);
+int2 SlotB = int2((SlotI % 256u) * 3u, SlotI / 256u);
+float4 T0 = SprayState.Load(int3(SlotB, 0));
+float4 T1 = SprayState.Load(int3(SlotB + int2(1, 0), 0));
+float4 T2 = SprayState.Load(int3(SlotB + int2(2, 0), 0));
+"""
+
+SPRAY_GPU_WPO = SPRAY_GPU_TEXELS + """// Every vertex sits at the mesh's anchor (AWaterSurface::RenderGpuSpray), so its offset is the corner's place from there.
+return T0.xyz + Corner.x * T1.xyz + Corner.y * T2.xyz;
+"""
+
+SPRAY_GPU_OPACITY = SPRAY_GPU_TEXELS + """float Alpha = T0.w;
+float Grain = T1.w;
+float Seed = T2.w;
+// M_Spray's quad: the engine plane's local position, -50..50 cm.
+float3 Local = float3(Corner * 50.0, 0.0);
+""" + SPRAY_CODE
+
+
 def build_spray():
     """M_Spray (docs/spray/, High): spray as lit translucent quads facing the camera (AWaterSurface::UpdateSpray), per
     instance opacity, grain (droplet clump or mist) and seed. Water droplets scatter the sun forward: looking toward the
     sun the spray glows (a Henyey-Greenstein lobe of the sun's illuminance on the emissive)."""
-    mat = new_material("M_Spray")
+    _build_spray("M_Spray", False)
+
+
+def build_spray_gpu():
+    """M_SprayGpu (docs/gpu-spray/, V6): M_Spray's look on the GPU spray's mesh (AWaterSurface::RenderGpuSpray), each quad
+    placed by its world position offset from the draw texture SprayState."""
+    _build_spray("M_SprayGpu", True)
+
+
+def _build_spray(name, gpu):
+    mat = new_material(name)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
     mat.set_editor_property("two_sided", True)
-    mat.set_editor_property("used_with_instanced_static_meshes", True)
-    inputs = {"Local": node(mat, unreal.MaterialExpressionLocalPosition, -900, 0)}
-    for k, (name, y) in enumerate((("Alpha", 100), ("Grain", 200), ("Seed", 300))):
-        inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
-    inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # pc/ultra-spray: 1 on Ultra (AWaterSurface::UpdateSpray's instance)
-    c = custom(mat, SPRAY_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
-    for name, n in inputs.items():
-        connect(n, "", c, name)
+    if gpu:
+        state = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1300, 0, parameter_name="SprayState", texture=linear_default(),
+                     sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        index = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 150, coordinate_index=1)
+        index_x = node(mat, unreal.MaterialExpressionComponentMask, -1150, 150, r=True, g=False, b=False, a=False)
+        connect(index, "", index_x, "")
+        corner = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 250, coordinate_index=0)
+        wpo = custom(mat, SPRAY_GPU_WPO, ["SprayState", "Index", "Corner"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, -300)
+        for n, pin in ((state, "SprayState"), (index_x, "Index"), (corner, "Corner")):
+            connect(n, "", wpo, pin)
+        MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+        inputs = {"SprayState": state, "Index": index_x, "Corner": corner}
+        inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # 1 on Ultra (AWaterSurface::BeginGpuSpray's instance)
+        c = custom(mat, SPRAY_GPU_OPACITY, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    else:
+        mat.set_editor_property("used_with_instanced_static_meshes", True)
+        inputs = {"Local": node(mat, unreal.MaterialExpressionLocalPosition, -900, 0)}
+        for k, (pname, y) in enumerate((("Alpha", 100), ("Grain", 200), ("Seed", 300))):
+            inputs[pname] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
+        inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # pc/ultra-spray: 1 on Ultra (AWaterSurface::UpdateSpray's instance)
+        c = custom(mat, SPRAY_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    for pname, n in inputs.items():
+        connect(n, "", c, pname)
     glow_in = {"V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 500),
                "L": node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -900, 600),
                "E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -900, 700)}
@@ -4269,6 +4316,16 @@ float wkN = 0.0, wkP = 0.0;
     float2 wgp = (p.xy - WakeGridRectPrev.xy) / WakeGridRectPrev.z;
     [branch] if (all(wgp > 0.0) && all(wgp < 1.0)) wkP = WakeGridPrev.SampleLevel(WakeGridPrevSampler, float2(wgp.y, wgp.x), 0).r;
 }
+// docs/gpu-water/ part 3 (hull flow): WakeBlend 2 is the fine mode (the GPU wake never blends two steps, so WakeGridPrev is
+// free): WakeGridPrev holds the fine hull grid, a few centimetres a cell round the player's boat, drawn instead of the main
+// grid inside its rect from a metre inside its sponge (keep in step with HullFlow::FineWeight).
+[branch] if (WakeBlend > 1.5)
+{
+    float2 fg = (p.xy - WakeGridRectPrev.xy) / WakeGridRectPrev.z;
+    float fe = min(min(fg.x, 1.0 - fg.x), min(fg.y, 1.0 - fg.y)) * WakeGridRectPrev.z;
+    float fw = saturate((fe - 8.0 * WakeGridRectPrev.z / WakeGridRectPrev.w - 0.25) / 1.0);
+    [branch] if (fw > 0.0) wkN = lerp(wkN, WakeGridPrev.SampleLevel(WakeGridPrevSampler, float2(fg.y, fg.x), 0).r, fw);
+}
 h += WakeBlend < 0.999 ? lerp(wkP, wkN, WakeBlend) : wkN;
 float ho = 0.0;
 float om = 0.0;
@@ -4333,7 +4390,18 @@ float2 hr0 = p.xy - HullClipA.xy;
 }
 // The water's height for the pixels (the boats' white water: V4_SHADE's hullFoam).
 LongN.w = h + ho + swRise;
-return float3(d.x * 100.0, d.y * 100.0, (h + ho + swRise - hin) * 100.0);
+// docs/gpu-water/ part 3: under the hull patch (HullPatch: corner x, y, side m, w 1 when shown) the camera's rings drop out
+// of its way, by their own spacing (PatchCPD, the primitive's custom data 0: a ring's spacing, -1 the patch itself, 0
+// anything else): none within a ring cell of the patch's edge, 3 m a cell further in, none for a ring as coarse as a
+// quarter of the patch. Keep in step with HullFlow::RingDrop.
+float ringDrop = 0.0;
+[branch] if (HullPatch.w > 0.0 && PatchCPD > 0.0 && 4.0 * PatchCPD <= HullPatch.z)
+{
+    float2 pq = p.xy - HullPatch.xy;
+    float pe = min(min(pq.x, HullPatch.z - pq.x), min(pq.y, HullPatch.z - pq.y));
+    ringDrop = 3.0 * saturate((pe - PatchCPD) / PatchCPD);
+}
+return float3(d.x * 100.0, d.y * 100.0, (h + ho + swRise - hin - ringDrop) * 100.0);
 """
 
 # T_FoamLace's channel means (Tools/water/make_foam_texture.py prints them; each matches the sine pattern it replaced).
@@ -4592,6 +4660,7 @@ RainHits.yz = lerp(RainHits.yz, lerp(RainLineA.yz, RainLineB.yz, rlT), rlOn);
 
 V4_SHADE = HASH12_HLSL + """
 FoamTone = 1.0;
+WakeBubble = 0.0;
 Bubble = 0.0;   // docs/foam-memory/ (O4): how freshly the water broke here, for BUBBLE_GLOW
 float3 p = P * 0.01;
 float3 cam = Cam * 0.01;
@@ -4760,6 +4829,30 @@ float wakeSlick = 0.0;
         hs = lerp(hsp, hs, WakeBlend);
     }
     wakeSlick = c.b;
+    // docs/gpu-water/ part 3: the bubbles under the water: on the main grid, the freshest of her stirred lane (the slick's
+    // square: HullFlow::BubblesFromSlick).
+    float wakeBubble = 0.6 * saturate(c.b) * saturate(c.b);
+    // The fine hull grid (WakeBlend 2: WakeGridPrev, as V4_WPO): its height's slopes, foam and fold instead of the main
+    // grid's, and its own bubbles (its B channel); the slick stays the main grid's.
+    [branch] if (WakeBlend > 1.5)
+    {
+        float2 fg = (p.xy - WakeGridRectPrev.xy) / WakeGridRectPrev.z;
+        float fe = min(min(fg.x, 1.0 - fg.x), min(fg.y, 1.0 - fg.y)) * WakeGridRectPrev.z;
+        float fw = saturate((fe - 8.0 * WakeGridRectPrev.z / WakeGridRectPrev.w - 0.25) / 1.0);
+        [branch] if (fw > 0.0)
+        {
+            float ef = 1.0 / WakeGridRectPrev.w;
+            float2 uvf = float2(fg.y, fg.x);
+            float4 cf = WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvf, 0);
+            float2 hsf = float2(WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvf + float2(0.0, ef), 0).r - WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvf - float2(0.0, ef), 0).r,
+                                WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvf + float2(ef, 0.0), 0).r - WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvf - float2(ef, 0.0), 0).r)
+                         / (2.0 * WakeGridRectPrev.z / WakeGridRectPrev.w);
+            hs = lerp(hs, hsf, fw);
+            c.ga = lerp(c.ga, cf.ga, fw);
+            wakeBubble = lerp(wakeBubble, saturate(cf.b), fw);
+        }
+    }
+    WakeBubble = wakeBubble * fade;
     // Bow wave 3 (docs/bow-wave/): her waves' water moves toward their crests (FWakeGrid::Fold, A: the Jacobian of that
     // displacement, under 1 on a crest), so a crest is steeper than the height alone says, by 1 / fold along it, and a
     // trough flatter: sharp crests and rounded troughs, as a real wake has. The fold also joins the long waves' (J), so
@@ -5501,6 +5594,19 @@ float3 glow = float3(0.0, 0.0, 0.0);
     float3 col = Albedo.rgb * exp(-Ext.rgb);
     glow = E * col * (hg * crest * (0.35 + 0.65 * steep) * lowSun * (1.0 - Foam) * BodyT * SunGlow.x);
 }
+// docs/gpu-water/ part 3 (hull flow): the bubbles under her wake (Bubble: the wake grids', 0..1) light up the water just
+// below the surface: air pushed under at the bow wave's crest and churned astern scatters the light back up before the
+// body can absorb it, so the bubbly water shows as a pale patch of the body's own colour (turquoise offshore, a paler khaki
+// on the silty lake), brighter seen into the sun (bubbles scatter forward). Half a metre of the body's extinction (they
+// lie shallow), the sky's light (a quarter of the sun's, the same everywhere) plus the sun's forward lobe; never through
+// foam (the foam is drawn over it). SunGlow.z is the strength (0 without hull flow; -SailingWakeBubbles=<f>).
+[branch] if (SunGlow.z > 0.0 && Bubble > 0.001)
+{
+    float mub = dot(-V, L);
+    float hgb = 0.75 / (12.566 * pow(max(1.25 - mub, 1e-3), 1.5));
+    float3 colb = sqrt(max(Albedo.rgb, 0.0)) * exp(-0.5 * Ext.rgb);
+    glow += E * colb * (Bubble * (1.0 - Foam) * (0.25 * 0.318 + 0.5 * hgb * saturate(L.z * 4.0 + 0.1)) * BodyT * 0.35 * SunGlow.z);
+}
 return glow;
 """
 
@@ -5569,9 +5675,9 @@ def build_water_v4():
     # AWaterSurface uses where traffic has power vessels). Even skipped by a branch it cost the vertex shader 0.3-0.5 ms on
     # the lake storm view with no ships (Mac, Dec 5): registers. So two vertex nodes, the static switch picks one.
     wpo_out = [("LongN", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("LongH", unreal.CustomMaterialOutputType.CMOT_FLOAT1)]
-    wpo_ships = custom(mat, V4_WPO.replace("SHIP_WAKE_TERMS", ship_wake_terms()), common + hull_clip + ["HullClipMap", "HullClipRect"] + ship_wake,
+    wpo_ships = custom(mat, V4_WPO.replace("SHIP_WAKE_TERMS", ship_wake_terms()), common + hull_clip + ["HullClipMap", "HullClipRect", "HullPatch", "PatchCPD"] + ship_wake,
                        unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -700, extra_outputs=wpo_out)
-    wpo_plain = custom(mat, V4_WPO.replace("SHIP_WAKE_TERMS", ""), common + hull_clip + ["HullClipMap", "HullClipRect"],
+    wpo_plain = custom(mat, V4_WPO.replace("SHIP_WAKE_TERMS", ""), common + hull_clip + ["HullClipMap", "HullClipRect", "HullPatch", "PatchCPD"],
                        unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, -400, extra_outputs=wpo_out)
     wpos = (wpo_ships, wpo_plain)
 
@@ -5590,6 +5696,16 @@ def build_water_v4():
     defaults = ((0, 0, 0, 0), (1, 0, 0, 0.62), (0, 1, 0, 0.1), (0, 0, 1, 1), (3.45, -3.41, -0.4, 1.22), (3, 0.27, 0, 4),
                 (-0.15, 2.9, 0.4, 0), (1.1, 0.5, 0, 0))
     hull_nodes = {n: vector(mat, n, v, -1800, 3000 + 100 * i) for i, (n, v) in enumerate(zip(hull_clip, defaults))}
+    # docs/gpu-water/ part 3 (hull flow): the dense water patch at the hull (AWaterSurface::UpdateHullPatch: corner x, y, side
+    # m, w 1 when shown), and each primitive's custom data 0 (a ring's spacing, -1 the patch): the rings drop under it.
+    patch = vector(mat, "HullPatch", (0, 0, 0, 0), -2000, 4200)
+    # (UE 5.8's Python has no MaterialExpressionCustomPrimitiveData, the Mac's #902 run: the node's own HLSL in a Custom
+    # node, as the translator writes it: custom data float i is CustomPrimitiveData[i / 4][i % 4].)
+    patch_cpd = custom(mat, "return GetPrimitiveData(Parameters).CustomPrimitiveData[0].x;", [],
+                       unreal.CustomMaterialOutputType.CMOT_FLOAT1, -2000, 4300)
+    for c in wpos:
+        connect(patch, "RGBA", c, "HullPatch")
+        connect(patch_cpd, "", c, "PatchCPD")
     for n, v in hull_nodes.items():
         for c in wpos:
             connect(v, "RGBA", c, n)
@@ -5633,7 +5749,7 @@ def build_water_v4():
                    extra_outputs=[(o, F1) for o in SHADE_EXTRA])
     # docs/far-wake/: the lanes' pixel code only in the FarWake permutation (High and Ultra; WATER_V4_VARIANTS), so the
     # Medium water and -SailingNoFarWake don't carry it. Two shading nodes, a static switch per output.
-    SHADE_EXTRA = ("Foam", "Rough", "Dark", "Spec", "OceanShare", "FoamTone", "BodyT", "Bubble")
+    SHADE_EXTRA = ("Foam", "Rough", "Dark", "Spec", "OceanShare", "FoamTone", "BodyT", "Bubble", "WakeBubble")
     shade_far = shade_node(far_wake_block(), 400)
     shade_plain = shade_node("float laneSlick = 0.0, laneWhite = 0.0;", 1000)
     shade = (shade_far, shade_plain)   # connect() feeds every input to both
@@ -5750,12 +5866,13 @@ def build_water_v4():
     glow_in = {"P": pos, "Cam": cam, "LongN": interp, "L": node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -600, 1500),
                "E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -600, 1600),
                "SunGlow": vector(mat, "SunGlow", (1, 0.5, 0, 0), -600, 1700), "Albedo": albedo, "Ext": extinction}
-    glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
+    glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT", "Bubble"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
     for name, n in glow_in.items():
         connect(n, "RGBA" if name == "SunGlow" else "", glow, name)
     connect(shade_out, "", glow, "N")
     connect(shade_out, "Foam", glow, "Foam")
     connect(shade_out, "BodyT", glow, "BodyT")
+    connect(shade_out, "WakeBubble", glow, "Bubble")   # docs/gpu-water/ part 3: the bubbles under her wake
     foam_col = node(mat, unreal.MaterialExpressionConstant3Vector, -400, 1200, constant=unreal.LinearColor(0.85, 0.88, 0.9, 1))
     foam_rough = node(mat, unreal.MaterialExpressionConstant, -400, 1300, r=0.7)
     rough_mix = node(mat, unreal.MaterialExpressionLinearInterpolate, -200, 1300)
@@ -8738,6 +8855,7 @@ def write_stamp():
 build(build_water)
 build(build_water_v4)
 build(build_spray)
+build(build_spray_gpu)
 build(build_far_cap)
 build(build_bow_wave)
 build(build_cloud_layers)

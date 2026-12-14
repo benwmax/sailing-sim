@@ -1,5 +1,6 @@
 #include "CannonBattery.h"
 #include "BenchRunner.h"
+#include "GaleSpray.h"
 #include "SailboatPawn.h"
 #include "SailingFrame.h"
 #include "SailingGameMode.h"
@@ -775,11 +776,11 @@ void ACannonBattery::UpdateSmokeVisuals(const FVector& Cam)
 		// Tilted a little by its seed (and slowly with age) so the puffs' texture doesn't line up; only a little, because the
 		// atlas's G is lit from above (T_CannonSmoke's top is the sunward side).
 		const double Spin = (S.Seed - 0.5) * 0.7 + 0.1 * FMath::Sin(0.05 * S.Age + 6.0 * S.Seed);
-		FVector Side = FVector::CrossProduct(Nrm, FVector::UpVector).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+		// (SquareTo keeps Side unit and square to Nrm even seen from straight above: FQuat(FMatrix) wants an orthonormal basis.)
+		const FVector Side = SailingGaleSpray::SquareTo(Nrm, FVector::CrossProduct(Nrm, FVector::UpVector), FVector::RightVector);
 		const FVector Up = FVector::CrossProduct(Side, Nrm);
 		const FVector X = Side * FMath::Cos(Spin) + Up * FMath::Sin(Spin);
-		const FVector Y = FVector::CrossProduct(Nrm, X);
-		const FQuat Q = FMatrix(X, Y, Nrm, FVector::ZeroVector).ToQuat();
+		const FQuat Q = SailingGaleSpray::BasisQuat(X, Nrm);
 		// The quad spans +-2.5 sigma (the material's falloff is the Gaussian's); a puff the camera is in fades out rather
 		// than covering the screen.
 		const double Width = 5.0 * S.Sigma;
@@ -802,16 +803,17 @@ void ACannonBattery::UpdateFlashVisuals(const FVector& Cam, double Now)
 	TArray<float> Data;
 	Data.SetNumZeroed(FlashPool * 4);
 	int32 K = 0;
-	// An axial quad: along Dir, turned to face the camera as far as it can.
-	auto Axial = [&](const FVector& From, const FVector& Dir, double LengthCm, double WidthCm, float Intensity, float Kind, float Seed, float Age)
+	// An axial quad: along Dir, turned to face the camera as far as it can. Seen end-on, the old fallback normal (straight up)
+	// wasn't square to a tilted Dir, a skewed basis for FQuat(FMatrix) (the spray's ensure of Dec 11, #941): SquareTo takes
+	// Dir's part out. A zero Dir (a muzzle direction that normalised to nothing) lies along X rather than collapsing.
+	auto Axial = [&](const FVector& From, const FVector& DirIn, double LengthCm, double WidthCm, float Intensity, float Kind, float Seed, float Age)
 	{
 		if (K >= FlashPool) return;
+		const FVector Dir = DirIn.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 		const FVector Centre = From + Dir * (0.5 * LengthCm);
 		const FVector ToCam = (Cam - Centre).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-		FVector Nrm = ToCam - FVector::DotProduct(ToCam, Dir) * Dir;
-		Nrm = Nrm.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-		const FVector Y = FVector::CrossProduct(Nrm, Dir);
-		Xf[K] = FTransform(FMatrix(Dir, Y, Nrm, FVector::ZeroVector).ToQuat(), Centre, FVector(LengthCm / Sailing::CmPerMeter, WidthCm / Sailing::CmPerMeter, 1.0));
+		const FVector Nrm = SailingGaleSpray::SquareTo(Dir, ToCam, FVector::UpVector);
+		Xf[K] = FTransform(SailingGaleSpray::BasisQuat(Dir, Nrm), Centre, FVector(LengthCm / Sailing::CmPerMeter, WidthCm / Sailing::CmPerMeter, 1.0));
 		Data[K * 4 + 0] = Intensity; Data[K * 4 + 1] = Kind; Data[K * 4 + 2] = Seed; Data[K * 4 + 3] = Age;
 		++K;
 	};
@@ -819,9 +821,8 @@ void ACannonBattery::UpdateFlashVisuals(const FVector& Cam, double Now)
 	{
 		if (K >= FlashPool) return;
 		const FVector Nrm = (Cam - At).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-		const FVector X = FVector::CrossProduct(FVector::UpVector, Nrm).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
-		const FVector Y = FVector::CrossProduct(Nrm, X);
-		Xf[K] = FTransform(FMatrix(X, Y, Nrm, FVector::ZeroVector).ToQuat(), At, FVector(SizeCm / Sailing::CmPerMeter, SizeCm / Sailing::CmPerMeter, 1.0));
+		const FVector X = SailingGaleSpray::SquareTo(Nrm, FVector::CrossProduct(FVector::UpVector, Nrm), FVector::ForwardVector);
+		Xf[K] = FTransform(SailingGaleSpray::BasisQuat(X, Nrm), At, FVector(SizeCm / Sailing::CmPerMeter, SizeCm / Sailing::CmPerMeter, 1.0));
 		Data[K * 4 + 0] = Intensity; Data[K * 4 + 1] = Kind; Data[K * 4 + 2] = Seed; Data[K * 4 + 3] = Age;
 		++K;
 	};
