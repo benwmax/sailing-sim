@@ -5,7 +5,7 @@ python3 -I Tools/rain/check_rain_sheets.py
             the default (Sheets.w < 0), and Sheets/SheetShape are wired RGBA (the code reads .w: "" fails the Metal cook)
   cpp       RainV2.h's constants are the material's defaults (cells, bend, repeat, mean, band gain)
   mean      the band field keeps the old veil's mean 0.55 at every depth (the same rain on screen, only placed differently)
-  depth     thick to thin about 3 to 1 at depth 0.5 (p95 / p5 of the veil)
+  depth     calm rain (0.85) at least as uneven as the old card veil (relative sd 0.41), troughs not clear at 0.95
   whole     the band repeats exactly over SheetRepeat, so the wrapped travel never jumps
   soft      no steps: the largest change over 1 m is small
   travel    a point the travel downwind sees what the first point saw (the bands go with the wind)
@@ -141,12 +141,16 @@ def main():
     check("cpp", not bad, "RainV2.h matches the material's defaults" if not bad else "; ".join(bad))
 
     s = np.arange(0.0, 12600.0, 0.5)
-    for depth in (0.15, 0.3, 0.5):
+    for depth in (0.3, 0.85, 0.95):
         v = 0.55 * (1.0 + depth * port_band(s))
         check(f"mean (depth {depth})", abs(v.mean() - 0.55) < 0.02, f"{v.mean():.4f} (old veil 0.55)")
-    v = 0.55 * (1.0 + 0.5 * port_band(s))
-    p5, p95 = np.percentile(v, 5), np.percentile(v, 95)
-    check("depth", 2.0 < p95 / p5 <= 3.01, f"p95/p5 {p95 / p5:.2f} at depth 0.5 (range {v.min():.3f}-{v.max():.3f})")
+    u = np.linspace(0.0, 1.0, 4000)
+    old_sd = np.mean([np.std(0.55 + 0.45 * np.sin((u * 9 + k * 17) * 2.1 + np.sin((u * 9 + k * 17) * 0.7))
+                             * np.sin((u * 9 + k * 17) * 0.37 + 1.3)) / 0.55 for k in np.linspace(0.0, 1.0, 50)])
+    lo = 0.55 * (1.0 + 0.85 * port_band(s))
+    hi = 0.55 * (1.0 + 0.95 * port_band(s))
+    check("depth", lo.std() / 0.55 >= old_sd - 1e-3 and hi.min() > 0.02,
+          f"relative sd {lo.std() / 0.55:.3f} at 0.85 (old card veil {old_sd:.3f}), thinnest {hi.min():.3f} at 0.95")
     t = np.arange(-20000.0, 30000.0, 13.7)
     check("whole", np.allclose(port_band(t), port_band(t + 12600.0), atol=1e-6), "band(s) = band(s + 12,600 m)")
     step = np.max(np.abs(np.diff(port_band(np.arange(0.0, 12600.0, 1.0)))))

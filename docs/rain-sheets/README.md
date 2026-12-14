@@ -27,9 +27,10 @@ A sheet you can follow with your eye has to be drawn where a band is smaller tha
     (1 m/s more, a quarter of an hour in: 900 m), and through a front's arrival they raced at hundreds of m/s.
   - The wind the rain is in: with a front (thunderstorm, squall) the outflow behind it (its direction, speed and
     gustiness), otherwise the session's wind. The near layers' lean still follows the session's wind, as on main.
-- **Depth follows the gusts:** `CurtainSheetDepth(gust intensity x the wind's speed)`: 0.15 (nearly even) under 1 m/s of
-  gusts, 0.5 (3 to 1 between thickest and thinnest) from 2.5 m/s. Thunderstorm outflow, the Mistral and the Ocean gale
-  are all about 2.6-3.2 m/s; steady rain under 1.
+- **Depth follows the gusts:** `CurtainSheetDepth(gust intensity x the wind's speed)`: 0.85 under 1 m/s of gusts, 0.95
+  from 2.5 m/s. Thunderstorm outflow, the Mistral and the Ocean gale are all about 2.6-3.2 m/s; steady rain under 1. The
+  old card veil (0.55 + 0.45 sin sin) varies by 0.41 of its mean and ours by 0.557 x depth, so the first default (0.15 to
+  0.5) drew stills flatter than main's (check B); 0.85 is the floor that keeps them at least main's.
 - **The foot** (mist at the water) is unchanged. It could take a share of the band later if the veils read.
 - **The rain wall** (`M_RainWall`) is unchanged.
 
@@ -50,11 +51,11 @@ The log line: `Rain sheets: t <s>, outflow|session wind from <deg> at <m/s>, gus
 ## Checks
 
 - `python3 -I Tools/rain/check_rain_sheets.py`: the shader text the ports mirror, RGBA wiring, C++ constants = material
-  defaults, mean 0.55 at every depth, p95/p5 2.8 at depth 0.5, whole over the repeat, soft (no steps), travels downwind,
+  defaults, mean 0.55 at every depth, calm (0.85) at least the old veil's relative sd 0.41, troughs not clear at 0.95, whole over the repeat, soft (no steps), travels downwind,
   bent, flat at depth 0, spacing. `check_rain_shafts.py` and `check_rain.py` still pass.
 - `SailingSim.Visual.RainV2`: the same properties on the C++ mirror, and the sheets' clock.
 
-## Mac and PC (to do, Tue Dec 15 slot)
+## Mac and PC
 
 1. Rebuild `M_RainCurtain` (`MATERIALS_ONLY=build_rain_curtain`), cook log: no "Failed to compile Material".
 2. Proof (check A): `-SailingDebugRainSheets`, camera looking across the wind over open water at the lake thunderstorm,
@@ -63,4 +64,16 @@ The log line: `Rain sheets: t <s>, outflow|session wind from <deg> at <m/s>, gus
 3. Look (check B): same camera, debug off, `-SailingRainSheets=0` beside on; a ladder of depth and cells.
 4. Other views, cost (main vs head, storm view High and Medium, fair-weather slip pair), PC stripe measure of #929.
 
-Results go here when measured.
+## Results (Dec 12-14)
+
+- Mac uasset 636cc1a8f, cook clean (0 "Failed to compile Material"); PC W936/W936B: MSVC clean, RainV2, Visual, Smoke pass,
+  Windows cook 0 material or SM6 failures.
+- Check A2 (fixed camera, card at 355 deg / 4.4 km): the paint shifts 28-31 px per 10 s with the clock and 0 under
+  `-SailingRainSheetFreeze`; the distance predicts 2.7-3.5 px/s, measured 2.8-3.8. The bands travel (storm thread, Dec 12).
+- Check B (first default): travel visible against main's still veil, but stills flatter than main's (see Depth).
+- p936c (01b4324c4, Dec 14): at 0.95 the moving part's sd 2.21 grey against main's own drift 0.98; one still's streak
+  contrast 2.53 against main's 2.28; nearer camera (2.8-3 km) moving part 1.75-2.87 against main 0.79-1.95, stills 7-9%
+  flatter in the upper bands, 29% on the horizon band (accepted: the plain stills look alike). No comb of gaps. The 2 s
+  fade cut the re-pick's largest block step from 5.8 to 3.2-3.7 grey. Picked: 0.85 to 0.95, cells 200 + 525, no
+  SheetPeak.
+- #929 stripes at the first default (PC, storm-b115): mostly under main's peaks; rerun at the final range owed.

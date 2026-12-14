@@ -339,10 +339,12 @@ namespace SailingRain
 	inline constexpr float CurtainVeilMean = 0.55f;          // the old veil's mean
 	inline constexpr double CurtainFadeSeconds = 2.0;        // a far curtain fades in (or out) over this when picked (or dropped)
 	inline constexpr float CurtainBandGain = 3.f;            // noise (mean 0.5) to b: clamp(3 (n - 0.5), -1, 1)
-	/** Depth by the gusts' size in m/s (gust intensity x the wind the rain is in): nearly even in steady rain, 3 to 1 in an
-	 *  outflow or a gale (Thunderstorm outflow ~2.6 m/s, the Mistral ~2.6, the Ocean gale ~3.2, steady rain under 1). */
-	inline constexpr float CurtainDepthMin = 0.15f;
-	inline constexpr float CurtainDepthMax = 0.5f;
+	/** Depth by the gusts' size in m/s (gust intensity x the wind the rain is in): 0.85 in steady rain, 0.95 in an outflow or
+	 *  a gale (Thunderstorm outflow ~2.6 m/s, the Mistral ~2.6, the Ocean gale ~3.2, steady rain under 1). The old card veil
+	 *  (0.55 + 0.45 sin sin) varies by 0.41 of its mean; ours by 0.557 depth, so under ~0.73 the stills went flatter than
+	 *  main's (check B, Dec 12). The storm thread passed 0.95 by eye and by measure (p936c, Dec 14). */
+	inline constexpr float CurtainDepthMin = 0.85f;
+	inline constexpr float CurtainDepthMax = 0.95f;
 	inline constexpr float CurtainGustLowMs = 1.f;
 	inline constexpr float CurtainGustHighMs = 2.5f;
 

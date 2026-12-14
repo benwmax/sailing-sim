@@ -187,25 +187,32 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Light: streaks add light on a dark backdrop"), New > Bg + 0.1f);
 		TestTrue(TEXT("Light: the veil dims less than it lights"), StreakVeil < 1.f && StreakLift >= 1.f);
 	}
-	// Gust sheets in the far curtains (docs/rain-sheets): the old veil's mean, 3 to 1 at the strongest, flat with no depth,
-	// whole over the repeat (the wrapped travel never jumps), the same frame for the same travel, depth by the gusts.
+	// Gust sheets in the far curtains (docs/rain-sheets): the old veil's mean, at least the old veil's contrast in calm rain (so
+	// stills are no flatter than main's), troughs never quite clear at the strongest, flat with no depth, whole over the repeat
+	// (the wrapped travel never jumps), the same frame for the same travel, depth by the gusts.
 	{
 		const int32 N = 25200;   // 0.5 m steps over the repeat
-		double Sum = 0.0;
-		TArray<float> Veils;
-		Veils.Reserve(N);
-		for (int32 K = 0; K < N; ++K)
+		auto Stats = [&](float Depth, double& Mean, double& RelSd, float& Min)
 		{
-			const double S = CurtainSheetRepeatM * double(K) / double(N);
-			const float V = CurtainVeilMean * (1.f + CurtainDepthMax * CurtainBand(S));
-			Veils.Add(V);
-			Sum += V;
-		}
-		Veils.Sort();
-		const double Mean = Sum / N;
-		const float P05 = Veils[N / 20], P95 = Veils[N - 1 - N / 20];
-		TestTrue(FString::Printf(TEXT("Sheets: the veil keeps the old mean 0.55 (%.4f)"), Mean), FMath::Abs(Mean - 0.55) < 0.02);
-		TestTrue(FString::Printf(TEXT("Sheets: thick to thin about 3 to 1 at the strongest (p95/p5 %.2f)"), P95 / P05), P95 / P05 > 2.f && P95 / P05 <= 3.01f);
+			double Sum = 0.0, Sum2 = 0.0;
+			Min = 1e9f;
+			for (int32 K = 0; K < N; ++K)
+			{
+				const double S = CurtainSheetRepeatM * double(K) / double(N);
+				const float V = CurtainVeilMean * (1.f + Depth * CurtainBand(S));
+				Sum += V; Sum2 += double(V) * V; Min = FMath::Min(Min, V);
+			}
+			Mean = Sum / N;
+			RelSd = FMath::Sqrt(FMath::Max(Sum2 / N - Mean * Mean, 0.0)) / CurtainVeilMean;
+		};
+		double MeanLo = 0.0, SdLo = 0.0, MeanHi = 0.0, SdHi = 0.0;
+		float MinLo = 0.f, MinHi = 0.f;
+		Stats(CurtainDepthMin, MeanLo, SdLo, MinLo);
+		Stats(CurtainDepthMax, MeanHi, SdHi, MinHi);
+		TestTrue(FString::Printf(TEXT("Sheets: the veil keeps the old mean 0.55 (%.4f, %.4f)"), MeanLo, MeanHi),
+			FMath::Abs(MeanLo - 0.55) < 0.02 && FMath::Abs(MeanHi - 0.55) < 0.02);
+		TestTrue(FString::Printf(TEXT("Sheets: calm rain at least as uneven as the old veil (relative sd %.3f, old 0.41)"), SdLo), SdLo >= 0.41);
+		TestTrue(FString::Printf(TEXT("Sheets: the strongest keeps some rain in the troughs (thinnest %.3f)"), MinHi), MinHi > 0.02f);
 		TestTrue(TEXT("Sheets: depth 0 is flat (the old mean)"), FMath::IsNearlyEqual(CurtainVeilAt(1234.5, 99.0, 1.0, 0.0, 0.0, 0.f), CurtainVeilMean));
 		bool bWhole = true;
 		for (double S = -20000.0; S < 30000.0; S += 137.3)
@@ -219,8 +226,8 @@ bool FRainV2Test::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Sheets: travel moves the bands downwind"), CurtainVeilAt(1000.0 + 250.0 * DX, 500.0 + 250.0 * DY, DX, DY, 250.0, 0.5f),
 			CurtainVeilAt(1000.0, 500.0, DX, DY, 0.0, 0.5f), 1e-4f);
 		TestTrue(TEXT("Sheets: the bend stays within its reach"), FMath::Abs(CurtainBend(1234.0)) <= CurtainBendM + 1e-3f);
-		TestEqual(TEXT("Sheets: calm rain is nearly even"), CurtainSheetDepth(0.5f), CurtainDepthMin);
-		TestEqual(TEXT("Sheets: an outflow or a gale is 3 to 1"), CurtainSheetDepth(3.f), CurtainDepthMax);
+		TestEqual(TEXT("Sheets: calm rain takes the floor"), CurtainSheetDepth(0.5f), CurtainDepthMin);
+		TestEqual(TEXT("Sheets: an outflow or a gale takes the most"), CurtainSheetDepth(3.f), CurtainDepthMax);
 	}
 	// The sheets' clock: summed at the wind, so a change of wind changes the speed, not the place.
 	{
