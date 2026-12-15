@@ -34,6 +34,7 @@ BIG_SEAS_TEST(Determinism)
 BIG_SEAS_TEST(Depth)
 BIG_SEAS_TEST(SeaTrials)
 BIG_SEAS_TEST(Cost)
+BIG_SEAS_TEST(Drawn)
 
 #undef BIG_SEAS_TEST
 

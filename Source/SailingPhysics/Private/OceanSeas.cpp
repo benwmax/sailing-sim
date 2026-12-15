@@ -88,6 +88,11 @@ namespace Sailing
 	constexpr int FOceanSeas::N;
 	constexpr int FOceanSeas::NumCascades;
 	constexpr int FOceanSeas::NumFields;
+	constexpr int FOceanSeas::AtlasBlock;
+	constexpr int FOceanSeas::AtlasCols;
+	constexpr int FOceanSeas::AtlasRows;
+	constexpr int FOceanSeas::AtlasWidth;
+	constexpr int FOceanSeas::AtlasHeight;
 
 	const FOceanSeas::FCascade& FOceanSeas::Cascade(int C)
 	{
@@ -301,6 +306,83 @@ namespace Sailing
 		const double U = (Cos[C] * X + Sin[C] * Y) / CellSize[C];
 		const double W = (-Sin[C] * X + Cos[C] * Y) / CellSize[C];
 		for (int F = 0; F < NumFields; ++F) Out[F] = float(Bilinear6(Grid.F.data(), N, U, W, F));
+	}
+
+	void FOceanSeas::PackAtlas(double T, std::vector<float>& Out) const
+	{
+		Out.assign(size_t(AtlasWidth) * AtlasHeight * 4, 0.f);
+		const double T0 = std::floor(T * GridRate) / GridRate, W = (T - T0) * GridRate;
+		for (int C = 1; C < NumCascades; ++C)
+		{
+			const int K = C - 1, BX = (K % AtlasCols) * AtlasBlock, BY = (K / AtlasCols) * AtlasBlock;
+			float* Table = &Out[(size_t(AtlasHeight - 1) * AtlasWidth + K) * 4];
+			Table[0] = float(Cos[C] / CellSize[C]);
+			Table[1] = float(Sin[C] / CellSize[C]);
+			Table[2] = Modes[C].empty() ? 0.f : 1.f;
+			if (Modes[C].empty()) continue;
+			const FGrid& A = Evaluate(C, T0);
+			const FGrid& B = Evaluate(C, T0 + 1.0 / GridRate);
+			// Texel (BX + Tx, BY + Ty), Tx, Ty in 0..65: node ((Ty - 1) mod N, (Tx - 1) mod N); 0 and 65 are the gutter.
+			for (int Ty = 0; Ty < AtlasBlock; ++Ty)
+			{
+				const int I = (Ty - 1 + N) % N;
+				for (int Tx = 0; Tx < AtlasBlock; ++Tx)
+				{
+					const int J = (Tx - 1 + N) % N;
+					const size_t Node = (size_t(I) * N + J) * NumFields;
+					float* Px = &Out[(size_t(BY + Ty) * AtlasWidth + BX + Tx) * 4];
+					Px[0] = float((1.0 - W) * A.F[Node + 0] + W * B.F[Node + 0]);
+					Px[1] = float((1.0 - W) * A.F[Node + 2] + W * B.F[Node + 2]);
+					Px[2] = float((1.0 - W) * A.F[Node + 3] + W * B.F[Node + 3]);
+				}
+			}
+		}
+	}
+
+	void FOceanSeas::PackShort(double T, std::vector<float>& Out) const
+	{
+		Out.assign(size_t(N) * N * 4, 0.f);
+		if (Modes[0].empty()) return;
+		const double T0 = std::floor(T * GridRate) / GridRate, W = (T - T0) * GridRate;
+		const FGrid& A = Evaluate(0, T0);
+		const FGrid& B = Evaluate(0, T0 + 1.0 / GridRate);
+		for (int I = 0; I < N * N; ++I)
+		{
+			const size_t Node = size_t(I) * NumFields;
+			Out[4 * I + 0] = float((1.0 - W) * A.F[Node + 0] + W * B.F[Node + 0]);
+			Out[4 * I + 1] = float((1.0 - W) * A.F[Node + 2] + W * B.F[Node + 2]);
+			Out[4 * I + 2] = float((1.0 - W) * A.F[Node + 3] + W * B.F[Node + 3]);
+		}
+	}
+
+	void FOceanSeas::AtlasRead(const float* Atlas, double X, double Y, double& OutHeight, double& OutSlopeX, double& OutSlopeY)
+	{
+		// BIG_SEAS_HLSL line for line (float throughout, as the vertex shader).
+		const float Px = float(X), Py = float(Y);
+		float Bh = 0.f, Bsx = 0.f, Bsy = 0.f;
+		auto Tap = [Atlas](float Tx, float Ty, int Ch) -> float   // a bilinear read at texel coordinates (centres at +0.5)
+		{
+			const float Fx = Tx - 0.5f, Fy = Ty - 0.5f;
+			const int X0 = std::max(0, std::min(AtlasWidth - 1, int(std::floor(Fx)))), Y0 = std::max(0, std::min(AtlasHeight - 1, int(std::floor(Fy))));
+			const int X1 = std::min(AtlasWidth - 1, X0 + 1), Y1 = std::min(AtlasHeight - 1, Y0 + 1);
+			const float Ax = Fx - std::floor(Fx), Ay = Fy - std::floor(Fy);
+			auto V = [Atlas, Ch](int Cx, int Cy) { return Atlas[(size_t(Cy) * AtlasWidth + Cx) * 4 + Ch]; };
+			return (1.f - Ay) * ((1.f - Ax) * V(X0, Y0) + Ax * V(X1, Y0)) + Ay * ((1.f - Ax) * V(X0, Y1) + Ax * V(X1, Y1));
+		};
+		for (int Bc = 0; Bc < NumCascades - 1; ++Bc)
+		{
+			const float* Q = &Atlas[(size_t(AtlasHeight - 1) * AtlasWidth + Bc) * 4];
+			if (Q[2] <= 0.5f) continue;
+			const float Bu = Q[0] * Px + Q[1] * Py, Bw = -Q[1] * Px + Q[0] * Py;
+			const float Fu = (Bu / 64.f - std::floor(Bu / 64.f)) * 64.f, Fw = (Bw / 64.f - std::floor(Bw / 64.f)) * 64.f;
+			const float Ox = float(Bc % AtlasCols) * float(AtlasBlock) + 1.5f, Oy = float(Bc / AtlasCols) * float(AtlasBlock) + 1.5f;
+			Bh += Tap(Fw + Ox, Fu + Oy, 0);
+			Bsx += Tap(Fw + Ox, Fu + Oy, 1);
+			Bsy += Tap(Fw + Ox, Fu + Oy, 2);
+		}
+		OutHeight = Bh;
+		OutSlopeX = Bsx;
+		OutSlopeY = Bsy;
 	}
 
 	double FOceanSeas::Height(double X, double Y, double T) const
