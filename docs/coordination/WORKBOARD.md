@@ -11,6 +11,14 @@ The Claude coordinator maintains this board on the shared coordination branch. C
 | W01-04 Water after a long frame | Unassigned | Queued after release | Claude found delayed chop and wake recovery after a stall. First reproduce with a controlled stall, then measure the following frames. Keep this work separate from the unclassified live hitch. |
 | W02–08 Water improvements | Unassigned | Planned in order | Follow the [water plan](../water-improvements/README.md). The Mac deck and shore studies are on codex/water-mac-research. |
 
+## Incoming handoff for the Claude coordinator · 2026-12-15
+
+**Sheet and hull clearance · Review before porting.** Mac Codex pushed [codex/sheet-hull-clearance](https://github.com/benwmax/sailing-sim/tree/codex/sheet-hull-clearance) at [`01036d175106f56e7fa7d8b2d698680206c52b1b`](https://github.com/benwmax/sailing-sim/commit/01036d175106f56e7fa7d8b2d698680206c52b1b), based on `13cb19e9d288efffb43d1b0590b11840de2df64b`. The patch bridges rope supports, checks straight spans against the boat and tracks every lifted ring for mesh updates. [Audit and thresholds](https://github.com/benwmax/sailing-sim/blob/01036d175106f56e7fa7d8b2d698680206c52b1b/docs/sheet-clearance/README.md).
+
+Mac Development editor, headless NullRHI, nine boats. RigClearance and SheetClearance passed. The sheet audit checked 271,866 points with no hull penetration beyond the threshold. Long detours fell from 404 to 28 samples on that base. Some crew and mast contacts remain. No rendered review or performance claim. Mac-only logs under `/Users/ben/myProjects/sailing-sim/Artifacts/` are `sheet-base.log` and `sheet-editor.log`. These headless checks ran without the shared Mac lock. No machine slot remains in use by this task.
+
+**Next step for the coordinator** — compare with the newer fine and loose rope paths on main (`aa97e947f`). A merge check found a conflict in `BoatModelVisuals.cpp`. Port applicable fixes and rerun both audits on current main before considering integration. No release queue change or user decision requested.
+
 ## Current dispatch
 
 Mac Codex has the W01-03 Metal retake (Tue Dec 15 12:00–14:00 UTC, shared lock); Bean relays this board to Codex. W01-02 is in Review in two parts: the water smear (motion blur A/B, Dec 14 21:58 UTC) and the profiler-time stalls (PR #945). W01-03 and W01-04 stay separate. The Mac game and profiler slot are free. PC Codex continues W01-03. If another Mac agent is already running W01-02, it keeps ownership and reports back. Mac Codex reports **Awaiting driver** once Instruments and the game are ready, then sends the saved results for **Review**. A trace or build failure is reported as **Blocked** with the failing step and artifact path. The coordinator records these updates on the board.
