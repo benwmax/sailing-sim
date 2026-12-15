@@ -192,6 +192,18 @@ bool FSailingWaterspoutLookBelowTest::RunTest(const FString&)
 	TestTrue(TEXT("Nothing changes at weight 0 with the melt on"), FMath::Abs(SpoutLook::OpacityAt(S, L, Near, T, 0.0) - SpoutLook::OpacityAt(S, FWaterspoutLook(), Near, T, 0.0)) < 1e-9);
 	TestTrue(TEXT("Melting into the cloud from below"), SpoutLook::OpacityAt(S, L, Near, T, 1.0) < 0.8 * SpoutLook::OpacityAt(S, L, Near, T, 0.0));
 	TestTrue(TEXT("... gone at the base"), SpoutLook::OpacityAt(S, L, 0.999, T, 1.0) < 0.01);
+	// BelowKeepMature (R4): the forming stub still melts, the mature column from below is as without the melt.
+	FWaterspoutLook K = L;
+	K.BelowKeepMature = 1.0;
+	TestTrue(TEXT("Keep: the forming stub melts as before"), FMath::Abs(SpoutLook::OpacityAt(S, K, Near, T, 1.0) - SpoutLook::OpacityAt(S, L, Near, T, 1.0)) < 1e-9);
+	const double TM = 0.45 * S.LifeSeconds;
+	FWaterspoutLook NoMelt = L;
+	NoMelt.BelowMelt = 0.0;
+	for (double Sh : { 0.2, 0.5, 0.8 })
+	{
+		TestTrue(TEXT("Keep: the mature column keeps its body from below"), FMath::Abs(SpoutLook::OpacityAt(S, K, Sh, TM, 1.0) - SpoutLook::OpacityAt(S, NoMelt, Sh, TM, 1.0)) < 1e-9);
+	}
+	TestTrue(TEXT("Without keep the mature column melts from below"), SpoutLook::OpacityAt(S, L, 0.8, TM, 1.0) < 0.8 * SpoutLook::OpacityAt(S, K, 0.8, TM, 1.0));
 	return true;
 }
 

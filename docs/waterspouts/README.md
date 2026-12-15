@@ -129,3 +129,6 @@ and a dense rim (`M_Waterspout`'s edge term). Code-only levers, faded in by the 
 camera (flat shading, no rim), `BelowOpacity` scales the opacity (the rim no longer adds density), `BelowMelt` melts the top
 into the cloud from lower down and softens the tip. All off by default until a rung is picked; for example
 `-SailingSpoutLook="BelowNormal=1,BelowOpacity=1.5,BelowMelt=0.6"`. Test: `SailingSim.Visual.WaterspoutLook.Below`.
+The melt reaches both ends of the column (the tip's fade-in and the top's fade), so on a mature spout at melt 1 little of it
+stays solid; `BelowKeepMature` (0..1, off) takes the melt back between the spray and mature stages, so the forming stub
+melts and the mature column keeps its body. Rung R4 = `"BelowNormal=0.7,BelowOpacity=1.2,BelowMelt=1,BelowKeepMature=1"`.

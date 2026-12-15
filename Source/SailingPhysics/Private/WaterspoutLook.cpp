@@ -49,6 +49,7 @@ namespace Sailing
 			{ "ArmTurnS", &ArmTurnS, nullptr }, { "ArmContrast", &ArmContrast, nullptr },
 			{ "BelowFromDeg", &BelowFromDeg, nullptr }, { "BelowToDeg", &BelowToDeg, nullptr },
 			{ "BelowNormal", &BelowNormal, nullptr }, { "BelowOpacity", &BelowOpacity, nullptr }, { "BelowMelt", &BelowMelt, nullptr },
+			{ "BelowKeepMature", &BelowKeepMature, nullptr },
 		};
 		const char* P = Text ? Text : "";
 		while (*P)
@@ -103,13 +104,14 @@ namespace Sailing
 		BelowNormal = std::clamp(BelowNormal, 0.0, 1.0);
 		BelowOpacity = std::clamp(BelowOpacity, 0.0, 3.0);
 		BelowMelt = std::clamp(BelowMelt, 0.0, 1.0);
+		BelowKeepMature = std::clamp(BelowKeepMature, 0.0, 1.0);
 	}
 
 	void FWaterspoutLook::Describe(char* Out, int OutSize) const
 	{
 		std::snprintf(Out, static_cast<size_t>(std::max(OutSize, 1)),
-			"below %.0f-%.0f deg normal %.2f op %.2f melt %.2f, stub %.2f/%.2f op %.2f, smoke %.0f m x %.1f m op %.2f from %.2f, decay from %.2f end %.2f (mode %d) width %.2f lean %.0f bend %.2f, spray %.2f-%.2f, mark gain %.1f r %.0f spot %.0f calm %.2f arms %d wind %.2f turn %.0f s contrast %.2f",
-			BelowFromDeg, BelowToDeg, BelowNormal, BelowOpacity, BelowMelt, StubDark, StubSpiral, StubOpacity, SmokeAcrossM, SmokeHeightM, SmokeOpacity, SmokeFrom, DecayFrom, EndFrom, EndMode,
+			"below %.0f-%.0f deg normal %.2f op %.2f melt %.2f keep %.2f, stub %.2f/%.2f op %.2f, smoke %.0f m x %.1f m op %.2f from %.2f, decay from %.2f end %.2f (mode %d) width %.2f lean %.0f bend %.2f, spray %.2f-%.2f, mark gain %.1f r %.0f spot %.0f calm %.2f arms %d wind %.2f turn %.0f s contrast %.2f",
+			BelowFromDeg, BelowToDeg, BelowNormal, BelowOpacity, BelowMelt, BelowKeepMature, StubDark, StubSpiral, StubOpacity, SmokeAcrossM, SmokeHeightM, SmokeOpacity, SmokeFrom, DecayFrom, EndFrom, EndMode,
 			DecayWidth, DecayLeanDeg, DecayBend, SprayFrom, SprayEnd, MarkGain, MarkRadiusM, SpotRadiusM, SpotCalm, Arms, ArmWind,
 			ArmTurnS, ArmContrast);
 	}
@@ -180,7 +182,9 @@ namespace Sailing
 			// stub stays solid).
 			// From below (BelowMelt): the tip comes in over a longer stretch and the top melts into the cloud from lower down,
 			// all the way rather than to 30%.
-			const double Melt = std::clamp(L.BelowMelt * Below, 0.0, 1.0);
+			// (BelowKeepMature takes the melt back between the spray and mature stages: the mature column keeps its body.)
+			const double Melt = std::clamp(L.BelowMelt * Below
+				* (1.0 - L.BelowKeepMature * Smooth(FWaterspout::kSprayAt, FWaterspout::kMatureAt, F)), 0.0, 1.0);
 			const double In = Smooth(Tip, std::min(Tip + 0.03 + 0.25 * Melt * (1.0 - Tip), 1.0), Sh);
 			const double TopFrom0 = std::max(0.85, Tip + 0.6 * (1.0 - Tip));
 			const double TopFrom = TopFrom0 - Melt * 0.6 * (TopFrom0 - Tip);

@@ -51,6 +51,8 @@ namespace Sailing
 		double BelowNormal = 0.0;    // 0..1: the rings' normals turned toward the camera (no lit band, no highlight, no dense rim)
 		double BelowOpacity = 1.0;   // the opacity's scale at full weight (the rim no longer adds density)
 		double BelowMelt = 0.0;      // 0..1: the top melts into the cloud over more of its length, and the tip softens
+		double BelowKeepMature = 0.0;  // 0..1: how much of the melt is taken back as the spout matures (spray to mature
+		                               // stage), so the forming stub melts and the mature column keeps its body (rung R4)
 		// Water marks.
 		double MarkGain = 6.0;       // m/s of wind added to the roughness in the dark patch
 		double MarkRadiusM = 100.0;  // the dark patch's radius (m; ragged by 25%)
