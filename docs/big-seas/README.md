@@ -2,7 +2,8 @@
 
 Storm plan item O6, for the Jan 15 update: irregular seas that come in groups and can stand 5 to 15 m, without visible
 repeats. The physics part came first (#905); the drawing part and the game switch follow (see Drawing below), in for the
-Dec 18 release behind `sailing.BigSeas`, **off until Bean's feel check**.
+Dec 22 release behind `sailing.BigSeas`, **on by default** (Bean, Dec 15 2026, without a feel check; `sailing.BigSeas 0` or
+`-SailingBigSeas=0` goes back to the classic ocean).
 
 ## In plain words
 
@@ -99,7 +100,7 @@ Sea trials (same seed, 60 s settle, 240 s measured):
 
 ## Drawing (the follow-up to #905)
 
-The switch: `sailing.BigSeas` (0 off, the default until Bean's feel check; 1 on) and `-SailingBigSeas=0|1` for one run,
+The switch: `sailing.BigSeas` (1 on, the default since Dec 15 2026; 0 the classic ocean) and `-SailingBigSeas=0|1` for one run,
 which wins. `ASailingGameMode::BigSeasOn()` is the query (the hurricane's sea cap reads it: 5 m off, 12 m on).
 `ASailingGameMode::UpdateOcean` sets `FOceanParams::Layout` from it each ocean update, so turning it in the console lays
 the sea again. On the lake nothing changes (no ocean).
@@ -141,8 +142,14 @@ PC: MSVC build and the same tests.
 
 ## Left for later
 
-- **Bean's feel check**, then `sailing.BigSeas` 1 by default. If GPU water (#902) moves the long waves to the GPU too, the
-  physics keeps this CPU copy.
+- Reads (Dec 15 2026): the PC measured +4.4 ms of water CPU and +7 ms of game thread on Ultra 4K in the gale with big seas
+  on (#934). `Height` read all six fields of both keys of 13 cascades, the corners worked out per field: 18 times classic's
+  read. `FOceanSeas::ReadKeys` now finds the corners once per cascade for both keys and reads only the fields asked for
+  (height alone for `Height`), wrapping by mask: 3 times faster, the same values to the bit. A read is still 6 to 11 times
+  classic's (13 cascades against 2); the Cost check prints it and fails past 16.
+- On by default since Dec 15 2026 (`SailingSim.Physics.BigSeas.DefaultOn`). Cost measured on the Mac (#934, 7f38e91): +1.1 to
+  1.35 ms GPU on the Gulf and Ocean gale views (Ocean gale High 52.6 -> 49.7 fps). If GPU water (#902) moves the long waves to
+  the GPU too, the physics keeps this CPU copy. CLAUDE.md's "off by default" line needs Bean's label to correct.
 - Horizontal (choppy) displacement for sharper crests: drawing only, like classic.
 - The 16 added-resistance bins stop at 500 m; a 17 s swell's longest waves fold into the last bin (harmless: a boat feels
   waves near her own length).

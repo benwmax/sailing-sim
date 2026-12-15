@@ -73,15 +73,37 @@ namespace Sailing
 			Acc[2 * Mirror + 1] += 0.5 * (QRe - PIm);
 		}
 
-		double Bilinear6(const float* F, int N, double U, double W, int Field)
+		/** A map point's bilinear corners and weights on a cascade's grid (shared by every field and both keys). */
+		struct FTap
+		{
+			int I00 = 0, I01 = 0, I10 = 0, I11 = 0;
+			double TU = 0.0, TW = 0.0;
+		};
+
+		FTap TapAt(int N, double U, double W)
 		{
 			const double FU = std::floor(U), FW = std::floor(W);
-			const double TU = U - FU, TW = W - FW;
-			const int U0 = int(((int64_t(FU) % N) + N) % N), W0 = int(((int64_t(FW) % N) + N) % N);
-			const int U1 = (U0 + 1) % N, W1 = (W0 + 1) % N;
+			FTap T;
+			T.TU = U - FU;
+			T.TW = W - FW;
+			// N is a power of two: the mask is the wrapped index for negative cells too (two's complement), without a divide.
+			static_assert((FOceanSeas::N & (FOceanSeas::N - 1)) == 0, "the grid wraps by mask");
+			const int Mask = N - 1;
+			const int U0 = int(int64_t(FU) & Mask), W0 = int(int64_t(FW) & Mask);
+			const int U1 = (U0 + 1) & Mask, W1 = (W0 + 1) & Mask;
 			const int S = FOceanSeas::NumFields;
-			return (1.0 - TU) * ((1.0 - TW) * F[(U0 * N + W0) * S + Field] + TW * F[(U0 * N + W1) * S + Field])
-				+ TU * ((1.0 - TW) * F[(U1 * N + W0) * S + Field] + TW * F[(U1 * N + W1) * S + Field]);
+			T.I00 = (U0 * N + W0) * S;
+			T.I01 = (U0 * N + W1) * S;
+			T.I10 = (U1 * N + W0) * S;
+			T.I11 = (U1 * N + W1) * S;
+			return T;
+		}
+
+		/** One field's bilinear read (the arithmetic of the old per-field read, so the values are unchanged). */
+		double Bilinear(const float* F, const FTap& T, int Field)
+		{
+			return (1.0 - T.TU) * ((1.0 - T.TW) * F[T.I00 + Field] + T.TW * F[T.I01 + Field])
+				+ T.TU * ((1.0 - T.TW) * F[T.I10 + Field] + T.TW * F[T.I11 + Field]);
 		}
 	}
 
@@ -300,12 +322,23 @@ namespace Sailing
 		return Grid;
 	}
 
-	void FOceanSeas::ReadGrid(int C, const FGrid& Grid, double X, double Y, float* Out) const
+	void FOceanSeas::ReadKeys(int C, double T, double X, double Y, int First, int Count, double* Out, double* OutRate) const
 	{
+		// docs/big-seas/ (cost): one tap per cascade for both keys and only the fields asked for. Reading all six fields of
+		// both keys with the corners worked out per field made Height 18 times classic's (PC Ultra: +4.4 ms of water CPU).
+		const double T0 = std::floor(T * GridRate) / GridRate, W = (T - T0) * GridRate;
+		const FGrid& A = Evaluate(C, T0);
+		const FGrid& B = Evaluate(C, T0 + 1.0 / GridRate);
 		// The grid's node (I, J) sits at I, J cells along the cascade's own axes: the map point turned back onto them.
 		const double U = (Cos[C] * X + Sin[C] * Y) / CellSize[C];
-		const double W = (-Sin[C] * X + Cos[C] * Y) / CellSize[C];
-		for (int F = 0; F < NumFields; ++F) Out[F] = float(Bilinear6(Grid.F.data(), N, U, W, F));
+		const double V = (-Sin[C] * X + Cos[C] * Y) / CellSize[C];
+		const FTap Tap = TapAt(N, U, V);
+		for (int K = 0; K < Count; ++K)
+		{
+			const float Fa = float(Bilinear(A.F.data(), Tap, First + K)), Fb = float(Bilinear(B.F.data(), Tap, First + K));
+			Out[K] = (1.0 - W) * Fa + W * Fb;
+			if (OutRate) OutRate[K] = GridRate * (double(Fb) - double(Fa));
+		}
 	}
 
 	void FOceanSeas::PackAtlas(double T, std::vector<float>& Out) const
@@ -387,25 +420,30 @@ namespace Sailing
 
 	double FOceanSeas::Height(double X, double Y, double T) const
 	{
-		double H, Vz, Sx, Sy;
-		Sample(X, Y, T, H, Vz, Sx, Sy);
+		// Sample's height alone (the same sum in the same order).
+		double H = 0.0;
+		for (int C = 0; C < NumCascades; ++C)
+		{
+			if (Modes[C].empty()) continue;
+			double V;
+			ReadKeys(C, T, X, Y, 0, 1, &V);
+			H += V;
+		}
 		return H;
 	}
 
 	void FOceanSeas::Sample(double X, double Y, double T, double& OutHeight, double& OutVz, double& OutSlopeX, double& OutSlopeY) const
 	{
 		OutHeight = OutVz = OutSlopeX = OutSlopeY = 0.0;
-		const double T0 = std::floor(T * GridRate) / GridRate, W = (T - T0) * GridRate;
 		for (int C = 0; C < NumCascades; ++C)
 		{
 			if (Modes[C].empty()) continue;
-			float A[NumFields], B[NumFields];
-			ReadGrid(C, Evaluate(C, T0), X, Y, A);
-			ReadGrid(C, Evaluate(C, T0 + 1.0 / GridRate), X, Y, B);
-			OutHeight += (1.0 - W) * A[0] + W * B[0];
-			OutVz += (1.0 - W) * A[1] + W * B[1];
-			OutSlopeX += (1.0 - W) * A[2] + W * B[2];
-			OutSlopeY += (1.0 - W) * A[3] + W * B[3];
+			double V[4];
+			ReadKeys(C, T, X, Y, 0, 4, V);
+			OutHeight += V[0];
+			OutVz += V[1];
+			OutSlopeX += V[2];
+			OutSlopeY += V[3];
 		}
 	}
 
@@ -429,32 +467,28 @@ namespace Sailing
 	void FOceanSeas::OrbitalVelocity(double X, double Y, double T, double Depth, double& OutU, double& OutV) const
 	{
 		OutU = OutV = 0.0;
-		const double T0 = std::floor(T * GridRate) / GridRate, W = (T - T0) * GridRate;
 		for (int C = 0; C < NumCascades; ++C)
 		{
 			if (Modes[C].empty()) continue;
-			float A[NumFields], B[NumFields];
-			ReadGrid(C, Evaluate(C, T0), X, Y, A);
-			ReadGrid(C, Evaluate(C, T0 + 1.0 / GridRate), X, Y, B);
+			double V[2];
+			ReadKeys(C, T, X, Y, 4, 2, V);
 			const double Decay = std::exp(-VelocityK[C] * std::max(Depth, 0.0));
-			OutU += Decay * ((1.0 - W) * A[4] + W * B[4]);
-			OutV += Decay * ((1.0 - W) * A[5] + W * B[5]);
+			OutU += Decay * V[0];
+			OutV += Decay * V[1];
 		}
 	}
 
 	void FOceanSeas::OrbitalAcceleration(double X, double Y, double T, double Depth, double& OutAx, double& OutAy) const
 	{
 		OutAx = OutAy = 0.0;
-		const double T0 = std::floor(T * GridRate) / GridRate;
 		for (int C = 0; C < NumCascades; ++C)
 		{
 			if (Modes[C].empty()) continue;
-			float A[NumFields], B[NumFields];
-			ReadGrid(C, Evaluate(C, T0), X, Y, A);
-			ReadGrid(C, Evaluate(C, T0 + 1.0 / GridRate), X, Y, B);
-			const double Scale = GridRate * std::exp(-VelocityK[C] * std::max(Depth, 0.0));
-			OutAx += Scale * (double(B[4]) - double(A[4]));
-			OutAy += Scale * (double(B[5]) - double(A[5]));
+			double V[2], Rate[2];
+			ReadKeys(C, T, X, Y, 4, 2, V, Rate);
+			const double Decay = std::exp(-VelocityK[C] * std::max(Depth, 0.0));
+			OutAx += Decay * Rate[0];
+			OutAy += Decay * Rate[1];
 		}
 	}
 

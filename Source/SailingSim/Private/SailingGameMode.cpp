@@ -1292,8 +1292,9 @@ bool ASailingGameMode::ShipWakesOn()
 
 namespace BigSeasLocal
 {
-	// The release switch: 0 keeps the classic two-cascade ocean (480 m and 60 m tiles) the game shipped with.
-	int32 GBigSeas = 0;
+	// The release switch, on since the Dec 22 build (Bean, Dec 15 2026): 0 goes back to the classic two-cascade ocean
+	// (480 m and 60 m tiles).
+	int32 GBigSeas = 1;
 	FAutoConsoleVariableRef CVarBigSeas(TEXT("sailing.BigSeas"), GBigSeas,
 		TEXT("Big seas (1 on, 0 off): the open sea on a ladder of 13 FFT cascades (docs/big-seas/), in the physics and the water."));
 }

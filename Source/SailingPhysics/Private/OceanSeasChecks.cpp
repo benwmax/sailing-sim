@@ -708,7 +708,26 @@ namespace Sailing
 					}
 					Ms[L] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count() / Keys;
 				}
-				R.Lines.push_back(Format("%s: a key's grids %.2f ms on one thread (classic %.2f ms)", S.Name, Ms[1], Ms[0]));
+				// A height read: spray, far caps and everything placed on the water call it many times a frame (PC Ultra, Dec 15: reading
+				// all six fields per key cost +4.4 ms of water CPU). Both grids already made: only the reads are timed.
+				double Us[2] = {};
+				double Sum = 0.0;
+				for (int L = 0; L < 2; ++L)
+				{
+					auto O = OceanFor(S, L == 0 ? EOceanLayout::Classic : EOceanLayout::BigSeas);
+					const double T = 500.0 + 0.5 / 30.0;
+					Sum += O->Height(0.0, 0.0, T);
+					const int Reads = 100000;
+					const auto T0 = std::chrono::steady_clock::now();
+					for (int K = 0; K < Reads; ++K) Sum += O->Height(37.1 * K, -11.3 * K, T);
+					Us[L] = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - T0).count() / Reads;
+				}
+				const double Ratio = Us[1] / std::max(Us[0], 1e-6);
+				R.Lines.push_back(Format("%s: a key's grids %.2f ms on one thread (classic %.2f ms); a height read %.3f us (classic %.3f us, %.1f times; limit 16)",
+					S.Name, Ms[1], Ms[0], Us[1], Us[0], Ratio));
+				volatile double Sink = Sum;   // the reads are used, so none is optimized away
+				(void)Sink;
+				if (Ratio > 16.0) R.bPass = false;   // the six-field read was 18 times classic in the gale
 			}
 			return R;
 		}
