@@ -1357,6 +1357,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		bChaseSnapPending = false;
 		if (CameraBoom) CameraBoom->bEnableCameraLag = bChaseCameraLag;
 	}
+	ApplyCameraCut();   // docs/camera-cut/: the second frame of a cut, after the arm has caught up
 	if (bKeysOpen) PollKeyCapture();
 	if (!bTrafficBoat && !bGhost)
 	{
@@ -2780,6 +2781,7 @@ void ASailboatPawn::SetCockpitView(bool bOn, bool bAnnounce)
 	CockpitAccel = CockpitHead = FVector::ZeroVector;
 	CockpitPrevVel = FVector(Boat.GetState().Velocity.X, Boat.GetState().Velocity.Y, Boat.GetState().Velocity.Z);
 	CockpitRoll = 0.f;
+	MarkCameraCut();   // docs/camera-cut/: to or from the helm's eyes is a cut, not a move to blur across
 	// The head is placed in the world each frame, free of the chase camera's arm and its lag.
 	Camera->SetUsingAbsoluteLocation(bOn);
 	Camera->SetUsingAbsoluteRotation(bOn);
@@ -3010,6 +3012,7 @@ void ASailboatPawn::EnterMountedView(ChaseCamera::EView View)
 	CameraBoom->bEnableCameraRotationLag = false;
 	CameraYaw = 0.f;
 	CameraPitch = 0.f;
+	MarkCameraCut();   // docs/camera-cut/: a new mount is a cut (also mount to mount)
 	UpdateMountedCamera(0.f);
 }
 
@@ -3018,6 +3021,7 @@ void ASailboatPawn::LeaveMountedView()
 	if (!IsMountedView()) return;
 	MountedView = ChaseCamera::EView::Chase;
 	bMountStarted = false;
+	MarkCameraCut();   // docs/camera-cut/: off the mount (to the helm or the chase) is a cut
 	if (!Camera) return;
 	Camera->SetUsingAbsoluteLocation(false);
 	Camera->SetUsingAbsoluteRotation(false);
@@ -4468,6 +4472,25 @@ void ASailboatPawn::SnapChaseCamera()
 	CameraBoom->bEnableCameraRotationLag = false;   // (Tick turns the yaw's lag back on once the snap is over)
 	bChaseSnapPending = true;
 	ChaseSnapFrame = GFrameCounter;
+	MarkCameraCut();   // (a snap is a jump of the view: reset, back to chase, a teleport)
+}
+
+void ASailboatPawn::MarkCameraCut()
+{
+	if (bTrafficBoat || bGhost) return;
+	static SailingArgs::FCachedFlag ClassicCutArg(TEXT("SailingClassicCameraCut"));
+	if (ClassicCutArg.Get()) return;
+	CameraCutUntilFrame = GFrameCounter + 1;
+	++CameraCutsMarked;
+	ApplyCameraCut();
+}
+
+void ASailboatPawn::ApplyCameraCut()
+{
+	if (!IsCameraCutPending()) return;
+	// (the flag lasts until the viewport has drawn the frame: the engine clears it after Draw, so setting it twice is fine)
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 }
 
 void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
