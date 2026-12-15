@@ -1674,10 +1674,10 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 			static SailingArgs::FCachedFlag ClassicRainBlurArg(TEXT("SailingClassicRainBlur"));
 			const bool bPhysical = UsesPhysicalCamera(USailingSettings::Get()->Quality);
 			const float Base = bPhysical ? SailingRainBlur::LookAmount : SailingRainBlur::EngineAmount;
-			SAIL_LOG(Display, TEXT("Rain blur: t %lld s, term %.2f, view amount %.3f (%s, %s), Motion blur row %d"),
+			SAIL_LOG(Display, TEXT("Rain blur: t %lld s, term %.2f, view amount %.3f (%s, %s), Motion blur row in effect %d"),
 				Second, RainBlurTerm, SailingRainBlur::ViewAmount(Base, RainBlurTerm, ClassicRainBlurArg.Get()),
 				bPhysical ? TEXT("look 0.25") : TEXT("Low, engine 0.5"), ClassicRainBlurArg.Get() ? TEXT("classic: blur kept in rain") : TEXT("off in rain"),
-				USailingSettings::Get()->MotionBlur);
+				USailingSettings::Get()->BlurRow());
 		}
 	}
 	for (int32 I = 0; I < RainLayers.Num(); ++I)

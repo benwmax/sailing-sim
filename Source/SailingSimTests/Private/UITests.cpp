@@ -435,6 +435,30 @@ bool FSailingUIGraphicsRowsTest::RunTest(const FString&)
 	S->ResetGraphicsRows();
 	TestTrue(TEXT("A tier puts every row back on Auto"), S->AntiAliasing == -1 && S->ShadowQuality == -1 && S->LightingQuality == -1 && S->ReflectionQuality == -1
 		&& S->CloudQuality == -1 && S->WaterQuality == -1 && S->FoliageQuality == -1 && S->ViewDistanceQuality == -1 && S->MotionBlur == -1);
+
+	// Motion blur off by default (Bean, Dec 15, for the Dec 22 release): the class default and every older save's Auto
+	// (-1) read as Off for a player; only On (1) turns it on; benches keep the tier's look; film mode keeps its own blur.
+	TestEqual(TEXT("Motion blur: the default is Off"), USailingSettings::BlurRowFor(GetDefault<USailingSettings>()->MotionBlur, -2, false), 0);
+	{
+		const FString Old = TEXT("{\"version\":1,\"settings\":{\"graphics\":{\"motionBlur\":-1}}}");
+		FSailSave OldSave;
+		TestEqual(TEXT("Motion blur: an older save with Auto loads as is (no migration)"), int32(FSailSave::FromJson(Old, OldSave)), int32(FSailSave::EResult::Ok));
+		USailingSettings* FromOld = NewObject<USailingSettings>();
+		FromOld->MotionBlur = 1;
+		OldSave.Apply(*FromOld, *NewObject<USailSessionSave>());
+		TestEqual(TEXT("Motion blur: an older save keeps its -1"), FromOld->MotionBlur, -1);
+		TestEqual(TEXT("Motion blur: an older save's Auto reads as Off"), USailingSettings::BlurRowFor(FromOld->MotionBlur, -2, false), 0);
+	}
+	TestEqual(TEXT("Motion blur: Off is Off"), USailingSettings::BlurRowFor(0, -2, false), 0);
+	TestEqual(TEXT("Motion blur: On is On"), USailingSettings::BlurRowFor(1, -2, false), 1);
+	TestEqual(TEXT("Motion blur: a bench keeps the tier's look"), USailingSettings::BlurRowFor(0, -2, true), -1);
+	TestEqual(TEXT("Motion blur: -SailingBlurRow wins"), USailingSettings::BlurRowFor(0, 1, true), 1);
+	TestEqual(TEXT("Motion blur: -SailingBlurRow=-1 is the tier's look (the old Auto)"), USailingSettings::BlurRowFor(1, -1, false), -1);
+	TestEqual(TEXT("Motion blur quality: On sets 4"), USailingSettings::BlurQualityFor(1, false), 4);
+	TestEqual(TEXT("Motion blur quality: Off sets 0"), USailingSettings::BlurQualityFor(0, false), 0);
+	TestEqual(TEXT("Motion blur quality: Off leaves a film capture's blur alone"), USailingSettings::BlurQualityFor(0, true), -1);
+	TestEqual(TEXT("Motion blur quality: On in film mode sets 4"), USailingSettings::BlurQualityFor(1, true), 4);
+	TestEqual(TEXT("Motion blur quality: the tier's look (benches) leaves it alone"), USailingSettings::BlurQualityFor(-1, false), -1);
 	for (int32 K = 0; K < UE_ARRAY_COUNT(Rows); ++K) S->*Rows[K] = Kept[K];
 	S->bVSync = bVSync0;
 	return true;

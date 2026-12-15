@@ -22,8 +22,8 @@
  * VisibleRain), reaching 0 by FullRain, and moves at most 1 per second (FadePerSecond) so the blur never pops. A new
  * environment (a load, the cast-off reload) starts at its target.
  *
- * The player's Motion blur row keeps working: Off sets r.MotionBlurQuality 0 (no blur in any weather); On means "on,
- * except in rain". -SailingClassicRainBlur restores the old behaviour (the blur in rain too) for comparison;
+ * The player's Motion blur row keeps working: Off (the default from the Dec 22 release) sets r.MotionBlurQuality 0 (no
+ * blur in any weather); On means "on, except in rain". -SailingClassicRainBlur restores the old behaviour (the blur in rain too) for comparison;
  * -SailingDebugRain logs the applied amounts once a sim second.
  *
  * Given up: the game's light motion blur (amount 0.25, at most 2 percent of the width) is absent while it rains; the
@@ -67,7 +67,8 @@ namespace SailingRainBlur
 		return bExplicit ? CaptureBlur : ViewAmount(CaptureBlur, Term, bClassic);
 	}
 
-	/** What the player sees: the Motion blur row's Off (0) wins whatever the amount; Auto (-1) and On (1) keep it. */
+	/** What the player sees, by USailingSettings::BlurRow: Off (0) wins whatever the amount; the tier's look (-1, benches)
+	 *  and On (1) keep it. */
 	inline float ShownAmount(int32 MotionBlurRow, float Amount)
 	{
 		return MotionBlurRow == 0 ? 0.f : Amount;
