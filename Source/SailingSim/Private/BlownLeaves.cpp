@@ -32,7 +32,8 @@ namespace
 		return 0;
 	}
 
-	/** Puddles on the ground and the docks: Ultra only for the storm budget (Dec 5), or -SailingPuddles=0|1. */
+	/** Puddles on bare flat ground (docks and decks have none on any tier): Ultra only for the storm budget
+	 *  (High cost 1 ms of Lumen on the club beach, Dec 12), or -SailingPuddles=0|1. */
 	bool WetWorldPuddles()
 	{
 		int32 Forced = -1;
