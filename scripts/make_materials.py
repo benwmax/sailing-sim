@@ -216,6 +216,32 @@ def wave_terms(kind):
     return "\n".join(lines)
 
 
+
+# docs/big-seas/: the open sea's long waves on FOceanSeas' ladder (sailing.BigSeas). AWaterSurface then binds OceanA to an
+# atlas instead of the 480 m tile (OceanP.z = 2): cascades 1 to 12 of the ladder in a 4 x 3 grid of 66^2 blocks (the 64^2
+# grid with a one-texel wrap gutter all round, so the hardware's bilinear read stays inside its block) and one last row
+# of 12 texels, each cascade's (cos / cell, sin / cell, 1 = running, 0). Texel RGBA = height, slope x, slope y (map frame).
+# OceanB (cascade 0, the 60 m tile) is read as before. Keep it line for line with FOceanSeas::AtlasRead (OceanSeas.cpp).
+# Read through OceanA's own sampler: no new texture or sampler slot.
+BIG_SEAS_HLSL = """
+float bh = 0.0, bsx = 0.0, bsy = 0.0;
+[branch] if (OceanP.z > 1.5)
+{
+    [loop] for (int bc = 0; bc < 12; bc++)
+    {
+        float4 bq = OceanA.SampleLevel(OceanASampler, float2((bc + 0.5) / 264.0, 198.5 / 199.0), 0);
+        [branch] if (bq.z > 0.5)
+        {
+            float2 bu = float2(bq.x * p.x + bq.y * p.y, -bq.y * p.x + bq.x * p.y);   // cells along the cascade's axes
+            float2 bf = frac(bu / 64.0) * 64.0;
+            float2 bo = float2(fmod((float)bc, 4.0), floor(bc / 4.0)) * 66.0 + 1.5;
+            float4 bv = OceanA.SampleLevel(OceanASampler, (float2(bf.y, bf.x) + bo) / float2(264.0, 199.0), 0);
+            bh += bv.r; bsx += bv.g; bsy += bv.b;
+        }
+    }
+}
+"""
+
 WPO_CODE = """
 float3 p = P * 0.01;
 float3 cam = Cam * 0.01;
@@ -234,9 +260,10 @@ float om = 0.0;
 [branch] if (om > 0.001)
 {
     float of = om * saturate(1.0 - distance(p.xy, cam.xy) / OceanP.w);
-    float4 oa = OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
+    float4 oa = OceanP.z > 1.5 ? 0.0 : OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
     float4 ob = OceanB.SampleLevel(OceanBSampler, float2(p.y, p.x) / OceanP.y + 0.5 / 64.0, 0);
-    ho = (oa.r + ob.r) * of;
+""" + BIG_SEAS_HLSL + """
+    ho = (oa.r + ob.r + bh) * of;
 }
 return float3(0.0, 0.0, (h * fade + ho) * 100.0);
 """
@@ -264,11 +291,12 @@ float om = 0.0;
 [branch] if (om > 0.001)
 {
     float of = om * saturate(1.0 - distance(p.xy, cam.xy) / OceanP.w);
-    float4 oa = OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
+    float4 oa = OceanP.z > 1.5 ? 0.0 : OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
     float4 ob = OceanB.SampleLevel(OceanBSampler, float2(p.y, p.x) / OceanP.y + 0.5 / 64.0, 0);
-    ho = (oa.r + ob.r) * of;
-    sx += (oa.g + ob.g) * of;
-    sy += (oa.b + ob.b) * of;
+""" + BIG_SEAS_HLSL + """
+    ho = (oa.r + ob.r + bh) * of;
+    sx += (oa.g + ob.g + bsx) * of;
+    sy += (oa.b + ob.b + bsy) * of;
     h += ho;
 }
 // Cat's paws: local wind relative to 15 kn, from the same wind field the sails feel (CPU-filled map).
@@ -704,6 +732,43 @@ if (Foot < 0.5)
     // Veils: soft streaks a few hundred metres apart, slowly changing, finer striations in them (what reads as falling
     // rain from a distance), the fall a faint ripple running down; a little denser toward the water.
     float veil = 0.55 + 0.45 * sin(x * 2.1 + sin(x * 0.7 + T * 0.05)) * sin(x * 0.37 + 1.3);
+    //@RAIN_SHEETS@ docs/rain-sheets: gust sheets. Sheets.w < 0 (the default, -SailingRainSheets=0) keeps the veil above,
+    // fixed to the card. Otherwise the veil is a field in the world that travels with the wind (RainV2.h CurtainVeilAt):
+    // s = map position along the sheets' direction (Sheets.xy) - their travel (Sheets.z, the near layers' clock, wrapped to
+    // SheetRepeat) + a slow bend by the cross-wind place (SheetShape.z m over SheetBendCell m: a band is a ragged arc), then
+    // two sizes of 1D value noise on s (SheetShape.x and .y m cells, made whole over SheetRepeat so the wrap never jumps), on
+    // the exact integer hash. veil = 0.55 (1 + depth b), b in [-1, 1] with mean 0: the old mean. SheetShape.w 1: debug paint.
+    float gdebug = -1.0;
+    if (Sheets.w >= 0.0)
+    {
+        float2 gm = WP.xy / 100.0;   // map metres
+        float gc = dot(gm, float2(-Sheets.y, Sheets.x));
+        float gk = gc / max(SheetBendCell, 1.0);
+        float gki = floor(gk);
+        float gkf = gk - gki;
+        gkf = gkf * gkf * (3.0 - 2.0 * gkf);
+        float gbend = lerp(BHASH(float2(gki, 2311.0)), BHASH(float2(gki + 1.0, 2311.0)), gkf);
+        float gs = dot(gm, Sheets.xy) - Sheets.z + SheetShape.z * (2.0 * gbend - 1.0);
+        float gna = max(floor(SheetRepeat / max(SheetShape.x, 1.0) + 0.5), 1.0);
+        float ga = gs * gna / SheetRepeat;
+        float gai = floor(ga);
+        float gaf = ga - gai;
+        gaf = gaf * gaf * (3.0 - 2.0 * gaf);
+        gai -= gna * floor(gai / gna);
+        float gai1 = gai + 1.0 >= gna ? 0.0 : gai + 1.0;
+        float gva = lerp(BHASH(float2(gai, 211.0)), BHASH(float2(gai1, 211.0)), gaf);
+        float gnb = max(floor(SheetRepeat / max(SheetShape.y, 1.0) + 0.5), 1.0);
+        float gb = gs * gnb / SheetRepeat + 0.37;
+        float gbi = floor(gb);
+        float gbf = gb - gbi;
+        gbf = gbf * gbf * (3.0 - 2.0 * gbf);
+        gbi -= gnb * floor(gbi / gnb);
+        float gbi1 = gbi + 1.0 >= gnb ? 0.0 : gbi + 1.0;
+        float gvb = lerp(BHASH(float2(gbi, 1211.0)), BHASH(float2(gbi1, 1211.0)), gbf);
+        float gband = clamp(3.0 * (0.6 * gva + 0.4 * gvb - 0.5), -1.0, 1.0);
+        veil = 0.55 * (1.0 + Sheets.w * gband);
+        gdebug = SheetShape.w > 0.5 ? 0.1 + 0.85 * (0.5 + 0.5 * gband) : -1.0;
+    }
     //@RAIN_SHAFTS@ docs/rain-curtain-shafts: the finer striations are uneven shafts, different on every curtain. They were
     // a product of two sines (60 m and 127 m on every card, the seed only shifting the phase), which up to 32 curtains drew
     // as one picket fence along the horizon. Now two octaves of 1D value noise along the card (150 m and 45 m cells, on the
@@ -727,6 +792,8 @@ if (Foot < 0.5)
     float top = 1.0 - smoothstep(Base * 0.7, Base, alt);
     float low = 1.0 + 0.3 * exp(-max(alt, 0.0) / 150.0);
     a = Amount * 0.6 * veil * striae * fall * top * low * edge;
+    // -SailingDebugRainSheets: the band field alone, strong, on every curtain that has rain (C++ paints it magenta).
+    if (gdebug >= 0.0) a = Amount > 0.001 ? gdebug * top * edge : 0.0;
 }
 else
 {
@@ -734,6 +801,7 @@ else
     float low = exp(-max(alt, 0.0) / 55.0);
     float billow = 0.7 + 0.3 * sin(u * 23.0 + T * 0.4 + Seed * 9.0) * sin(u * 7.0 - T * 0.3);
     a = Amount * 0.55 * low * billow * edge;
+    if (Sheets.w >= 0.0 && SheetShape.w > 0.5) a = 0.0;   // debug: the veils' bands alone
 }
 return saturate(a);
 """
@@ -750,12 +818,20 @@ def build_rain_curtain():
               "WP": node(mat, unreal.MaterialExpressionWorldPosition, -900, 100),
               "T": node(mat, unreal.MaterialExpressionTime, -900, 200),
               "Base": scalar(mat, "RainBase", 750.0, -900, 300),
-              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 800)}   # -SailingRainShafts=<f>
+              "ShaftGain": scalar(mat, "ShaftGain", 1.0, -900, 800),   # -SailingRainShafts=<f>
+              # docs/rain-sheets (RainV2.h): direction, travel, depth (-1: the old card-fixed veil) and the shape, set each
+              # frame by ASailingEnvironment::UpdateRainCurtains; the defaults draw main's curtains.
+              "Sheets": vector(mat, "Sheets", (1, 0, 0, -1), -900, 900),
+              "SheetShape": vector(mat, "SheetShape", (200, 525, 300, 0), -900, 1000),
+              "SheetRepeat": scalar(mat, "SheetRepeat", 12600.0, -900, 1100),
+              "SheetBendCell": scalar(mat, "SheetBendCell", 3000.0, -900, 1200)}
     for k, (name, y) in enumerate((("Amount", 400), ("Foot", 500), ("Seed", 600))):
         inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
     c = custom(mat, BOAT_HASH_HLSL + RAIN_CURTAIN_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    # The code reads .w of Sheets and SheetShape: vector parameters go into Custom nodes by their RGBA output ("" is RGB,
+    # and the Metal cook then fails and draws the default material: rain v2, Dec 6).
     for name, n in inputs.items():
-        connect(n, "", c, name)
+        connect(n, "RGBA" if name in ("Sheets", "SheetShape") else "", c, name)
     color = vector(mat, "RainColor", (0.62, 0.64, 0.68, 1), -700, 0)
     # Storm sky fix: the curtain's share of the sun through the deck above it (per instance, 4th float); the sky light
     # under a storm deck is a fifth of the open sky's, so a curtain in full shade is about that dark.
@@ -1052,22 +1128,69 @@ return saturate(Alpha * lerp(soft, grainy, saturate(Grain / 0.6)));
 """
 
 
+# docs/gpu-spray/ (V6): M_SprayGpu's quads read their drop from the draw texture SailingSpray.usf's StepCS writes (SprayState:
+# three texels a drop, 256 drops a row: centre cm from the mesh's anchor and alpha; half the quad along X in cm and grain;
+# half along Y and seed). UV1.x is the quad's slot, UV0 its corner (-1..1). A dead drop's axes are zero: its quad collapses.
+SPRAY_GPU_TEXELS = """uint SlotI = (uint)(max(Index, 0.0) + 0.5);
+int2 SlotB = int2((SlotI % 256u) * 3u, SlotI / 256u);
+float4 T0 = SprayState.Load(int3(SlotB, 0));
+float4 T1 = SprayState.Load(int3(SlotB + int2(1, 0), 0));
+float4 T2 = SprayState.Load(int3(SlotB + int2(2, 0), 0));
+"""
+
+SPRAY_GPU_WPO = SPRAY_GPU_TEXELS + """// Every vertex sits at the mesh's anchor (AWaterSurface::RenderGpuSpray), so its offset is the corner's place from there.
+return T0.xyz + Corner.x * T1.xyz + Corner.y * T2.xyz;
+"""
+
+SPRAY_GPU_OPACITY = SPRAY_GPU_TEXELS + """float Alpha = T0.w;
+float Grain = T1.w;
+float Seed = T2.w;
+// M_Spray's quad: the engine plane's local position, -50..50 cm.
+float3 Local = float3(Corner * 50.0, 0.0);
+""" + SPRAY_CODE
+
+
 def build_spray():
     """M_Spray (docs/spray/, High): spray as lit translucent quads facing the camera (AWaterSurface::UpdateSpray), per
     instance opacity, grain (droplet clump or mist) and seed. Water droplets scatter the sun forward: looking toward the
     sun the spray glows (a Henyey-Greenstein lobe of the sun's illuminance on the emissive)."""
-    mat = new_material("M_Spray")
+    _build_spray("M_Spray", False)
+
+
+def build_spray_gpu():
+    """M_SprayGpu (docs/gpu-spray/, V6): M_Spray's look on the GPU spray's mesh (AWaterSurface::RenderGpuSpray), each quad
+    placed by its world position offset from the draw texture SprayState."""
+    _build_spray("M_SprayGpu", True)
+
+
+def _build_spray(name, gpu):
+    mat = new_material(name)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
     mat.set_editor_property("two_sided", True)
-    mat.set_editor_property("used_with_instanced_static_meshes", True)
-    inputs = {"Local": node(mat, unreal.MaterialExpressionLocalPosition, -900, 0)}
-    for k, (name, y) in enumerate((("Alpha", 100), ("Grain", 200), ("Seed", 300))):
-        inputs[name] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
-    inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # pc/ultra-spray: 1 on Ultra (AWaterSurface::UpdateSpray's instance)
-    c = custom(mat, SPRAY_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
-    for name, n in inputs.items():
-        connect(n, "", c, name)
+    if gpu:
+        state = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1300, 0, parameter_name="SprayState", texture=linear_default(),
+                     sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        index = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 150, coordinate_index=1)
+        index_x = node(mat, unreal.MaterialExpressionComponentMask, -1150, 150, r=True, g=False, b=False, a=False)
+        connect(index, "", index_x, "")
+        corner = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 250, coordinate_index=0)
+        wpo = custom(mat, SPRAY_GPU_WPO, ["SprayState", "Index", "Corner"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, -300)
+        for n, pin in ((state, "SprayState"), (index_x, "Index"), (corner, "Corner")):
+            connect(n, "", wpo, pin)
+        MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+        inputs = {"SprayState": state, "Index": index_x, "Corner": corner}
+        inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # 1 on Ultra (AWaterSurface::BeginGpuSpray's instance)
+        c = custom(mat, SPRAY_GPU_OPACITY, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    else:
+        mat.set_editor_property("used_with_instanced_static_meshes", True)
+        inputs = {"Local": node(mat, unreal.MaterialExpressionLocalPosition, -900, 0)}
+        for k, (pname, y) in enumerate((("Alpha", 100), ("Grain", 200), ("Seed", 300))):
+            inputs[pname] = node(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, y, data_index=k)
+        inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # pc/ultra-spray: 1 on Ultra (AWaterSurface::UpdateSpray's instance)
+        c = custom(mat, SPRAY_CODE, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+    for pname, n in inputs.items():
+        connect(n, "", c, pname)
     glow_in = {"V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 500),
                "L": node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -900, 600),
                "E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -900, 700)}
@@ -4304,7 +4427,7 @@ float wkN = 0.0, wkP = 0.0;
     [branch] if (fw > 0.0) wkN = lerp(wkN, WakeGridPrev.SampleLevel(WakeGridPrevSampler, float2(fg.y, fg.x), 0).r, fw);
 }
 h += WakeBlend < 0.999 ? lerp(wkP, wkN, WakeBlend) : wkN;
-float ho = 0.0;
+float ho = 0.0, osx = 0.0, osy = 0.0;
 float om = 0.0;
 [branch] if (OceanP.z > 0.0)
 {
@@ -4315,12 +4438,16 @@ float om = 0.0;
 [branch] if (om > 0.001)
 {
     float of = om * saturate(1.0 - dist / OceanP.w);
-    float4 oa = OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
+    float4 oa = OceanP.z > 1.5 ? 0.0 : OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
     float4 ob = OceanB.SampleLevel(OceanBSampler, float2(p.y, p.x) / OceanP.y + 0.5 / 64.0, 0);
-    ho = (oa.r + ob.r) * of;
+""" + BIG_SEAS_HLSL + """
+    ho = (oa.r + ob.r + bh) * of;
+    // docs/big-seas/: the ladder's slopes go to the pixels with the long waves' (its shortest waves are 30 m, eight
+    // vertices or more each out to 4 m rings), so the pixel shader reads only cascade 0 (OceanB) as before.
+    osx = bsx * of; osy = bsy * of;
 }
 // The long waves' slopes and fold for the pixels (interpolated), from the same sincos.
-LongN = float4(lsx, lsy, ljxx * ljyy - ljxy * ljxy, 0.0);
+LongN = float4(lsx + osx, lsy + osy, ljxx * ljyy - ljxy * ljxy, 0.0);
 // The shore: waves grow a little as they feel the bottom (shoaling) and die on the beach.
 float2 su = (p.xy - ShoreRect.xy) / ShoreRect.z;
 float swRise = 0.0;
@@ -4835,7 +4962,8 @@ float om = 0.0;
 [branch] if (om > 0.001)
 {
     float of = om * saturate(1.0 - dist / OceanP.w);
-    float4 oa = OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
+    // docs/big-seas/: OceanA is the ladder's atlas then, already in LongN from the vertices.
+    float4 oa = OceanP.z > 1.5 ? 0.0 : OceanA.SampleLevel(OceanASampler, float2(p.y, p.x) / OceanP.x + 0.5 / 64.0, 0);
     float4 ob = OceanB.SampleLevel(OceanBSampler, float2(p.y, p.x) / OceanP.y + 0.5 / 64.0, 0);
     sx += (oa.g + ob.g) * of; sy += (oa.b + ob.b) * of;
 }
@@ -8811,6 +8939,7 @@ def write_stamp():
 build(build_water)
 build(build_water_v4)
 build(build_spray)
+build(build_spray_gpu)
 build(build_far_cap)
 build(build_bow_wave)
 build(build_cloud_layers)

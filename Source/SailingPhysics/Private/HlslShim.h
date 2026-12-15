@@ -22,6 +22,20 @@ namespace SailingHlsl
 	inline float2 operator*(float2 A, float S) { return float2(A.x * S, A.y * S); }
 	inline float2 operator*(float S, float2 A) { return float2(A.x * S, A.y * S); }
 
+	struct float3
+	{
+		float x = 0.f, y = 0.f, z = 0.f;
+		float3() = default;
+		float3(float X, float Y, float Z) : x(X), y(Y), z(Z) {}
+	};
+	inline float3 operator+(float3 A, float3 B) { return float3(A.x + B.x, A.y + B.y, A.z + B.z); }
+	inline float3 operator-(float3 A, float3 B) { return float3(A.x - B.x, A.y - B.y, A.z - B.z); }
+	inline float3 operator*(float3 A, float S) { return float3(A.x * S, A.y * S, A.z * S); }
+	inline float3 operator*(float S, float3 A) { return float3(A.x * S, A.y * S, A.z * S); }
+	inline float dot(float3 A, float3 B) { return A.x * B.x + A.y * B.y + A.z * B.z; }
+	inline float3 cross(float3 A, float3 B) { return float3(A.y * B.z - A.z * B.y, A.z * B.x - A.x * B.z, A.x * B.y - A.y * B.x); }
+	inline float length(float3 A) { return std::sqrt(dot(A, A)); }
+
 	struct float4
 	{
 		float x = 0.f, y = 0.f, z = 0.f, w = 0.f;
@@ -37,6 +51,7 @@ namespace SailingHlsl
 	inline float cos(float V) { return std::cos(V); }
 	inline float sqrt(float V) { return std::sqrt(V); }
 	inline float exp(float V) { return std::exp(V); }
+	inline float pow(float A, float B) { return std::pow(A, B); }
 	inline float abs(float V) { return std::fabs(V); }
 	inline float lerp(float A, float B, float T) { return A + (B - A) * T; }
 	inline float smoothstep(float A, float B, float X)

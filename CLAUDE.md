@@ -671,6 +671,10 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   `-SailingNoRainDrops`, `-SailingRainLayers=<n>`; `SailingSim.Visual.RainV2`. Streaks add light (`AddLight`, `Lift`, `Veil`:
   the translucent blend multiplies the emissive by the opacity again, so the old wiring drew darker lines); `-SailingRainLift=`,
   `-SailingRainVeil=`, `-SailingRainOldBlend`, `-SailingRainLate` (`M_RainLate`, after motion blur).
+  Far gust sheets (`docs/rain-sheets/`): `M_RainCurtain`'s `veil` is a band field in the world travelling with the wind the
+  rain is in (`RainV2.h CurtainVeilAt`, `FSheetClock`: one clock with the near layers' bands), depth by the gusts
+  (`CurtainSheetDepth`); `Tools/rain/check_rain_sheets.py` mirrors the shader lines. `-SailingRainSheets=0` (old veil),
+  `-SailingDebugRainSheets` (magenta bands), `-SailingRainSheetDepth=`, `-SailingRainSheetCells="a,b[,bend]"`, `-SailingRainSheetFreeze` (bands held still: the travel check's control).
 - Far rain shafts (`docs/rain-curtain-shafts/`): M_RainCurtain's striae and M_RainWall's shafts are 1D value noise on `BOAT_HASH_HLSL` (seeded per curtain), never an even product of sines (it drew a picket fence along the horizon); `ShaftGain`, `-SailingRainShafts=<f>`; `Tools/rain/check_rain_shafts.py` mirrors the lines.
 - Rain hits (`docs/rain-hits/`): `RainHits.h` counts the drops landing per m2 per s from the rain's rate (Marshall and Palmer);
   M_WaterV4's `RAIN_HITS_CODE` draws rings (drops over 2 mm; two or three cell sizes, fading with the local wind, added after
@@ -800,7 +804,7 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   runs it on numpy. `FGroundWetness` (`WetWorld.h`) -> `MPC_World.Wetness` (film, soaked, puddles) and `PlantWind`
   (`BlownLeaves.cpp`); the gust waves' phase is `FGustTravel`'s summed run (`MPC_World.GustTravel`), never speed x time in a shader. Plants swap to wind twins (`ShorePlants.h`: `MI_PlantWind_*`, `MI_ShoreWind_*`) only when built.
   Tier defaults (storm budget): plant motion range `SailingPlants::WindRangeM` (`MPC_World.PlantWindRange`: Medium 150 m, High and Ultra 300 m), leaves and
-  puddles; High has Medium's leaves and puddles, Ultra puddles; blown leaves are a gust's burst in a 30 m box round the camera, downwind of trees (`docs/wet-world/blown-leaves.md`: 80 of 24 cm on Medium and up, `-SailingLeafLook=`, `-SailingDebugLeaves`) (`-SailingPlantWindRange=<m>`, `-SailingPuddles=0|1`).
+  puddles; ground puddles (bare flat land only: `wet_world.py` GROUND reads `Wetness.z`) are Ultra only, and docks, decks, roads and roofs (`M_WorldSurface`'s SURFACE) get the film and soak but no puddles on any tier (High's puddles cost 1 ms of Lumen on the club beach: #937); blown leaves are a gust's burst in a 30 m box round the camera, downwind of trees (`docs/wet-world/blown-leaves.md`: 80 of 24 cm on Medium and up, `-SailingLeafLook=`, `-SailingDebugLeaves`) (`-SailingPlantWindRange=<m>`, `-SailingLeafBudget=<n>`, `-SailingPuddles=0|1`).
   `-SailingStillPlants`, `-SailingClassicWet`, `-SailingWet=<0..1>`, `-SailingNoBlownLeaves`; after changing the text regenerate `M_Ground.hlsl`.
 - Storm sky (`docs/sky-churn/`): `CLOUD_CODE`'s storm branch takes `churn_code()`'s blocks at `//@STORM_CHURN@` and
   `//@STORM_UNDERSIDE@` (M_CloudLayers' `Churn`: rise m, amount, underside drift m). Only rigid shifts of the noise, capped
@@ -811,6 +815,11 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   Storm reference set (`docs/storm-reference/`): `scripts/storm-reference.sh` / `storm-reference-win.ps1`, views in
   `scripts/storm-reference-views.txt`, `-SailingOceanGale` runs the Ocean gale card from the command line; frame budget in
   `docs/storm-budget/`.
+- Big seas (`docs/big-seas/`, storm plan O6): `FOceanParams::Layout = BigSeas` puts the ocean on `FOceanSeas` (`OceanSeas.h`: 13
+  64^2 cascades, root-two wavelength steps from 30 m, tiles 8 shortest waves turned by the golden angle; cascade 0 is FOcean's 60 m
+  tile) for every physics read. `sailing.BigSeas` / `-SailingBigSeas=0|1` (`ASailingGameMode::BigSeasOn`, off by default) sets it;
+  the water then binds `OceanA` to `FOceanSeas::PackAtlas`'s atlas (`OceanParams.z` 2) and `BIG_SEAS_HLSL` reads it (M_WaterV4's
+  vertices, M_Water's both nodes); `FOceanSeas::AtlasRead` mirrors it line for line (keep them in step). `SailingSim.Physics.BigSeas.*`.
 - Calibration knobs, if the polar drifts: residuary table and `AddedResistanceCoef` (hull), sail `InducedAspectRatio`,
   keel/rudder area and `Center`. Don't tune to make a single test pass; check `--scenarios` too.
 - Avoid identifiers that collide with Unreal macros in physics code (`PI`, `check`, `verify`).

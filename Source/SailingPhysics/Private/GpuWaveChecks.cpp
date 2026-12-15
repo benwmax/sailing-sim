@@ -2,6 +2,8 @@
 #include "HullFlow.h"
 #include "GpuWaveReference.h"
 #include "GpuWakeReference.h"
+#include "GpuSprayReference.h"
+#include "BoatModel.h"
 #include "PortableRandom.h"
 #include "WaveDetail.h"
 #include <algorithm>
@@ -661,9 +663,98 @@ namespace Sailing
 		return Out;
 	}
 
+	FGpuWaveCheck GpuWaveChecks::SprayFly()
+	{
+		FGpuWaveCheck Out;
+		Out.Name = "SprayFly";
+		bool bOk = true;
+		// UpdateSpray: V += (g' + (wind - V) k) Dt; P += V Dt (g' = g, k = 1.2; mist and spume g/20, k = 2.5).
+		const double Wind[3] = { 9.0, -4.0, 0.0 };
+		const float WindF[3] = { 9.f, -4.f, 0.f };
+		const struct { int Kind; const char* Name; double V0[3]; } Cases[] = {
+			{ 0, "drops", { 1.5, 2.0, 5.5 } }, { 1, "sheet", { -3.0, 1.0, 3.0 } }, { 2, "mist", { 0.5, 0.5, 1.2 } }, { 3, "spume", { 4.0, -1.0, 0.2 } } };
+		const double Dt = 1.0 / 60.0;
+		for (const auto& C : Cases)
+		{
+			double P[3] = { 12.0, -30.0, 0.3 }, V[3] = { C.V0[0], C.V0[1], C.V0[2] };
+			float PF[3] = { 12.f, -30.f, 0.3f }, VF[3] = { float(C.V0[0]), float(C.V0[1]), float(C.V0[2]) };
+			const bool bMist = C.Kind >= 2;
+			const double G = bMist ? -9.81 * 0.05 : -9.81, K = bMist ? 2.5 : 1.2;
+			double DP = 0.0, DV = 0.0;
+			for (int S = 0; S < 90; ++S)
+			{
+				for (int A = 0; A < 3; ++A) V[A] += ((A == 2 ? G : 0.0) + (Wind[A] - V[A]) * K) * Dt;
+				for (int A = 0; A < 3; ++A) P[A] += V[A] * Dt;
+				GpuSpray::Fly(PF, VF, C.Kind, WindF, float(Dt));
+				for (int A = 0; A < 3; ++A)
+				{
+					DP = std::max(DP, std::fabs(double(PF[A]) - P[A]));
+					DV = std::max(DV, std::fabs(double(VF[A]) - V[A]));
+				}
+			}
+			bOk = bOk && DP < 0.01 && DV < 0.01;
+			char Buf[256];
+			std::snprintf(Buf, sizeof(Buf), "%s: after 1.5 s at %.1f, %.1f, %.1f m; worst %.2e m, %.2e m/s off", C.Name, P[0], P[1], P[2], DP, DV);
+			Out.Lines.push_back(Buf);
+		}
+		Out.bPass = bOk;
+		return Out;
+	}
+
+	FGpuWaveCheck GpuWaveChecks::SprayHull()
+	{
+		FGpuWaveCheck Out;
+		Out.Name = "SprayHull";
+		bool bOk = true;
+		const EBoatType Types[] = { EBoatType::J22, EBoatType::Hobie16, EBoatType::Commonwealth };
+		FPortableRandom Rng(20261211u);
+		for (EBoatType Type : Types)
+		{
+			const FBoatModel Model(FBoatConfig::Make(Type));
+			const double Depth = Model.HullDepth();
+			int Agree = 0, Tried = 0, InsideMissed = 0, OutsideTaken = 0, Deep = 0, Clear = 0;
+			for (const FHullShape& H : Model.GetConfig().Hulls)
+			{
+				// (Well inside: 0.25 m, or a fifth of a slim hull's half beam.)
+				const double Margin = std::min(0.25, 0.2 * H.MaxHalfBeam);
+				const GpuSpray::FHullBox Box = GpuSpray::HullBoxFor(H, Depth);
+				const double Len = H.BowX - H.SternX;
+				for (int I = 0; I < 4000; ++I)
+				{
+					const double X = H.SternX - 0.5 + (Len + 1.0) * Rng.Uniform01();
+					const double Half = H.DeckHalfBeam(std::min(std::max(X, H.SternX), H.BowX));
+					const double Y = H.CenterY + (Rng.Uniform01() * 2.0 - 1.0) * (H.MaxHalfBeam + 0.5);
+					const double Bottom = H.BottomZ(std::min(std::max(X, H.SternX), H.BowX), Y - H.CenterY, Depth);
+					const double Sheer = H.SheerHeight(std::min(std::max(X, H.SternX), H.BowX));
+					const double Z = Bottom - 0.5 + (Sheer - Bottom + 1.0) * Rng.Uniform01();
+					const double AbsY = std::fabs(Y - H.CenterY);
+					const bool bTrue = X > H.SternX && X < H.BowX && AbsY < Half && Z < Sheer && Z > Bottom;
+					const float L[3] = { float(X), float(Y), float(Z) };
+					const bool bGpu = GpuSpray::InsideHull(Box, L);
+					++Tried;
+					Agree += bTrue == bGpu;
+					// Well inside: every surface 0.25 m away (and 0.25 m from her ends); well outside: past one by 0.25 m.
+					const double In = std::min({ X - H.SternX, H.BowX - X, Half - AbsY, Sheer - Z, Z - Bottom });
+					if (In > Margin) { ++Deep; InsideMissed += !bGpu; }
+					const double Past = std::max({ H.SternX - X, X - H.BowX, AbsY - Half, Z - Sheer });
+					// (Under her bottom where it rises over the water at her ends, a head or a counter, counts as hers.)
+					if (Past > Margin && Z > Bottom) { ++Clear; OutsideTaken += bGpu; }
+				}
+			}
+			const double Share = Tried > 0 ? double(Agree) / Tried : 0.0;
+			bOk = bOk && Share >= 0.9 && InsideMissed == 0 && OutsideTaken == 0 && Deep > 50 && Clear > 50;
+			char Buf[256];
+			std::snprintf(Buf, sizeof(Buf), "%s: %.1f%% of %d points agree; well inside missed %d of %d, well outside taken %d of %d",
+				BoatTypeName(Type), 100.0 * Share, Tried, InsideMissed, Deep, OutsideTaken, Clear);
+			Out.Lines.push_back(Buf);
+		}
+		Out.bPass = bOk;
+		return Out;
+	}
+
 	std::vector<FGpuWaveCheck> GpuWaveChecks::RunAll()
 	{
 		return { MatchesCpu(), LongClock(), CapJacobian(), FoldTable(), Mips(), RoundTrip(), WakeExactSteps(), WakeKelvin(), WakeFrameTime(),
-			WakeBubbles(), WakeLap(), WakeFineGrid(), HullFlowLayout() };
+			WakeBubbles(), WakeLap(), WakeFineGrid(), HullFlowLayout(), SprayFly(), SprayHull() };
 	}
 }

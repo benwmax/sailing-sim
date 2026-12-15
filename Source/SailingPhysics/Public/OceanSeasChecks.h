@@ -44,6 +44,8 @@ namespace Sailing
 		SAILINGPHYSICS_API FLongWaveCheck SeaTrials();
 		/** Time per key of all running cascades, big seas against classic (reported). */
 		SAILINGPHYSICS_API FLongWaveCheck Cost();
+		/** docs/big-seas/ (drawing): the shaders' reads of the atlas and OceanB (AtlasRead) match Sample; table and gutters. */
+		SAILINGPHYSICS_API FLongWaveCheck Drawn();
 
 		/** All of the above, in order. */
 		SAILINGPHYSICS_API std::vector<FLongWaveCheck> RunAll();

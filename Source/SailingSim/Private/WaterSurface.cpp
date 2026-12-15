@@ -9,6 +9,7 @@
 #include "BenchRunner.h"
 #include "PerfScopes.h"
 #include "Ocean.h"
+#include "OceanSeas.h"
 #include "SailingSim.h"
 #include "SailingGameMode.h"
 #include "Async/Async.h"
@@ -622,6 +623,7 @@ void AWaterSurface::CreateWaterMaterial()
 		WaterMaterial->SetTextureParameterValue(TEXT("OceanB"), OceanMaps[1]);
 		WaterMaterial->SetVectorParameterValue(TEXT("OceanColor"), FLinearColor(0.012f, 0.05f, 0.06f)); // W2: blended by the swell mask
 	}
+	bBigSeasBound = false;  // docs/big-seas/: the next ocean update binds the atlas again
 	UploadedMask = nullptr; // binds the mask again on the next ocean update
 	OceanMaskMap = nullptr;
 
@@ -1202,6 +1204,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 			bSmokeOnlySpray = bSmoking || Droplets.Num() > 0;
 		}
 		if ((Tier >= 2 || bSmokeOnlySpray) && !NoSprayArg.Get()) UpdateSpray(SimDt);
+		else if (bGpuSpray) StopGpuSpray();
 		const double FarCapStart = FPlatformTime::Seconds();
 		UpdateFarCaps(DeltaSeconds);
 		FarCapCpuSeconds += FPlatformTime::Seconds() - FarCapStart;
@@ -3230,12 +3233,19 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const FVector2D CamM = SailingFrame::ToMap(GetWorld(), Cam);   // droplets fly in the map frame
 	const Vec3 WindV = Wind ? Wind->VelocityAt(Vec3(CamM.X, CamM.Y, 2.0), T) : Vec3();
 	const FVector WindAt2m(WindV.X, WindV.Y, 0.0);
+	// docs/gpu-spray/ (V6): with the GPU spray on, Emit and EmitBow hand their drops to the GPU's pool (GpuSprayVisuals.cpp).
+	const bool bGpuRoute = BeginGpuSpray(T, CamM);
 	// docs/gale-spray/: the smoking sea's streamers keep their share of the pool. Emitted last, they found it full of the near
 	// crests' and bows' spray every frame on High (the Mac's log, Dec 6: 0 streamers at 35 kn, drops ~800, spume ~300);
 	// the other emitters stop short of the share the streamers have yet to take (set below, once the smoke is known).
 	int32 SmokeReserve = 0;
 	auto Emit = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
 	{
+		if (bGpuRoute)
+		{
+			EmitGpuSpray(P, V, Size, uint8(Kind), Life, false, WindAt2m, T);
+			return;
+		}
 		if (Droplets.Num() >= Spray->GetInstanceCount() - SmokeReserve) return;
 		FDroplet D;
 		D.P = P;
@@ -3259,6 +3269,12 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
 	auto EmitBow = [&](const FVector& P, const FVector& V, float Size, ESprayKind Kind, float Life)
 	{
+		if (bGpuRoute)
+		{
+			if (EmitGpuSpray(P, V, Size, uint8(Kind), Life, true, WindAt2m, T)) ++BowCrashStats.Emitted;
+			else ++BowCrashStats.Refused;
+			return;
+		}
 		if (BowHeld >= BowShare || Droplets.Num() >= Spray->GetInstanceCount() - SmokeReserve) { ++BowCrashStats.Refused; return; }
 		++BowCrashStats.Emitted;
 		FDroplet D;
@@ -3844,6 +3860,14 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		if (bAboard && D.Kind == uint8(ESprayKind::Drops)) ++DeckSprayHitsFrame;
 		if (D.Age > D.Life || bLanded || bAboard) Droplets.RemoveAtSwap(I);
 	}
+	if (bGpuRoute)
+	{
+		// docs/gpu-spray/: the GPU's drops on the boats' decks and at the lens since the last readback.
+		int32 GpuDeck = 0, GpuLens = 0;
+		TakeGpuSprayCounts(GpuDeck, GpuLens);
+		DeckSprayHitsFrame += GpuDeck;
+		if (GpuLens > 0) LensSpray = 1.f;
+	}
 	if (Dt > 0.f)
 	{
 		DeckSprayRate = FMath::Lerp(DeckSprayRate, float(DeckSprayHitsFrame) / Dt, FMath::Min(1.f, 2.f * Dt));
@@ -3894,6 +3918,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		for (const FDroplet& D : Droplets) { ++ByKind[FMath::Min<int32>(D.Kind, 3)]; SmokeLive += D.bSmoke; }
 		UE_LOG(LogTemp, Display, TEXT("Spray: air %.1f kn, gale %.2f, torn %.2f, spume share %.2f scale %.2f; live drops %d sheet %d mist %d spume %d (smoke %.2f: %d streamers; deck hits %.0f/s)"),
 			Waves->GetParams().AirWindKnots(), Gale.Gale, Gale.Torn, Gale.Spume, Gale.SpumeScale, ByKind[0], ByKind[1], ByKind[2], ByKind[3], Smoke, SmokeLive, DeckSprayRate);
+		if (bGpuRoute) UE_LOG(LogTemp, Display, TEXT("Spray: GPU pool %d of %d slots held (bow crash %d)"), GpuSprayPool.LiveCount(), GpuSprayPool.Count(), GpuSprayPool.BowLiveCount());
 	}
 	auto Shown = [&Kinds](uint8 Kind, float DistM)
 	{
@@ -3992,6 +4017,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		}
 	}
 	Spray->BatchUpdateInstancesTransforms(0, Xf, true, true, true);
+	if (bGpuRoute) RenderGpuSpray(Dt, T, Cam, CamM, WindAt2m, SpumeAlphaScale, MistAlphaScale);
 }
 
 void AWaterSurface::WaitForWorkers()
@@ -4011,16 +4037,18 @@ void AWaterSurface::EndPlay(const EEndPlayReason::Type Reason)
 	HoldSnapSimulation(false);
 	WaitForWorkers();
 	// docs/gpu-water/: the GPU's buffers are let go on the render thread, after any pass still queued.
-	if (GpuDetailState || GpuCheck || GpuWakeState || GpuWakeRead || FineWakeState)
+	if (GpuDetailState || GpuCheck || GpuWakeState || GpuWakeRead || FineWakeState || GpuSprayState || GpuSprayRead)
 	{
 		ENQUEUE_RENDER_COMMAND(SailingWaveFFTRelease)([State = MoveTemp(GpuDetailState), Check = MoveTemp(GpuCheck), Wake = MoveTemp(GpuWakeState), Read = MoveTemp(GpuWakeRead),
-			Fine = MoveTemp(FineWakeState)](FRHICommandListImmediate&) mutable
+			Fine = MoveTemp(FineWakeState), Spray = MoveTemp(GpuSprayState), SprayRead = MoveTemp(GpuSprayRead)](FRHICommandListImmediate&) mutable
 		{
 			State.Reset();
 			Check.Reset();
 			Wake.Reset();
 			Read.Reset();
 			Fine.Reset();
+			Spray.Reset();
+			SprayRead.Reset();
 		});
 	}
 	Super::EndPlay(Reason);
@@ -4047,10 +4075,34 @@ void AWaterSurface::UpdateOcean()
 	}
 	// The grids at the frame's time, blended between the ocean's 30 Hz evaluations exactly as the physics does.
 	const double T = GetRenderTime();
+	// docs/big-seas/ (sailing.BigSeas): the physics reads FOceanSeas' ladder, so the water draws it: cascade 0 (the 60 m
+	// tile, as classic) in OceanB, cascades 1 to 12 in one atlas bound to OceanA (FOceanSeas::PackAtlas; BIG_SEAS_HLSL in
+	// make_materials.py reads it when OceanParams.z is 2). Back in classic, OceanA is the 480 m tile again.
+	if (const FOceanSeas* Seas = Ocean->GetSeas())
+	{
+		if (!BigSeasAtlas) BigSeasAtlas = MakeFloatMap(FOceanSeas::AtlasWidth, FOceanSeas::AtlasHeight, PF_A32B32G32R32F, false);
+		if (!bBigSeasBound)
+		{
+			WaterMaterial->SetTextureParameterValue(TEXT("OceanA"), BigSeasAtlas);
+			bBigSeasBound = true;
+		}
+		std::vector<float> Packed;
+		Seas->PackAtlas(T, Packed);
+		TArray<float> Atlas(Packed.data(), int32(Packed.size()));
+		UploadFloats(BigSeasAtlas, Atlas, FOceanSeas::AtlasWidth, FOceanSeas::AtlasHeight, 4);
+		Seas->PackShort(T, Packed);
+		TArray<float> Short(Packed.data(), int32(Packed.size()));
+		UploadFloats(OceanMaps[1], Short, FOcean::N, FOcean::N, 4);
+	}
+	else if (bBigSeasBound)
+	{
+		WaterMaterial->SetTextureParameterValue(TEXT("OceanA"), OceanMaps[0]);
+		bBigSeasBound = false;
+	}
 	const double T0 = FMath::FloorToDouble(T * 30.0) / 30.0, W = (T - T0) * 30.0;
 	TArray<float> Pixels;
 	Pixels.SetNumUninitialized(FOcean::N * FOcean::N * 4);
-	for (int32 C = 0; C < FOcean::NumCascades; ++C)
+	for (int32 C = 0; C < FOcean::NumCascades && !bBigSeasBound; ++C)
 	{
 		const FOcean::FGrid& A = Ocean->Evaluate(C, T0);
 		const FOcean::FGrid& B = Ocean->Evaluate(C, T0 + 1.0 / 30.0);
@@ -4080,7 +4132,7 @@ void AWaterSurface::UpdateOcean()
 		UploadedMaskHash = Hash;
 	}
 	// The sea runs out to the horizon: fade it only far away.
-	WaterMaterial->SetVectorParameterValue(TEXT("OceanParams"), FLinearColor(float(FOcean::Tile[0]), float(FOcean::Tile[1]), 1.f, 8000.f));
+	WaterMaterial->SetVectorParameterValue(TEXT("OceanParams"), FLinearColor(float(FOcean::Tile[0]), float(FOcean::Tile[1]), bBigSeasBound ? 2.f : 1.f, 8000.f));
 }
 
 void AWaterSurface::UpdateSeaMap()
