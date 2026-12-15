@@ -19,6 +19,8 @@ Mac Development editor, headless NullRHI, nine boats. RigClearance and SheetClea
 
 **Next step for the coordinator** — compare with the newer fine and loose rope paths on main (`aa97e947f`). A merge check found a conflict in `BoatModelVisuals.cpp`. Port applicable fixes and rerun both audits on current main before considering integration. No release queue change or user decision requested.
 
+**Sheet clearance port · picked up 2026-12-15 21:10 UTC.** Bean chose to port before the Thu Dec 17 cutoff. Claude ported 01036d175 onto main 08047f72d as draft [PR #951](https://github.com/benwmax/sailing-sim/pull/951) (head 28ae9231). Main's player boat uses the rope lay, so the lay change reaches the classic lay only (AI boats, ghosts, `-SailingClassicRopes`); the `bRaisedSolids` shortcut was left out because the rope lay shares `BlockedFor`. The stricter SheetClearance now judges the rope lay. Mac and PC runs requested via the sim thread, under the Mac lock.
+
 ## Current dispatch
 
 Mac Codex has the W01-03 Metal retake (Tue Dec 15 12:00–14:00 UTC, shared lock); Bean relays this board to Codex. W01-02 is in Review in two parts: the water smear (motion blur A/B, Dec 14 21:58 UTC) and the profiler-time stalls (PR #945). W01-03 and W01-04 stay separate. The Mac game and profiler slot are free. PC Codex continues W01-03. If another Mac agent is already running W01-02, it keeps ownership and reports back. Mac Codex reports **Awaiting driver** once Instruments and the game are ready, then sends the saved results for **Review**. A trace or build failure is reported as **Blocked** with the failing step and artifact path. The coordinator records these updates on the board.
