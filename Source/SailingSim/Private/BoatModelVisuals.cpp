@@ -89,7 +89,7 @@ namespace
 		uint8 Look = 0;
 		const TCHAR* Name = TEXT(""); // what the line is (the rig clearance test's reports): set by Label after each group
 		// Rig clearance: how far each ring of the tube is lifted to lie over the boat instead of through it (a lazy sheet
-		// over the cabin top, a sheet led up to a coachroof winch): DrapeOverBoat.
+		// over the cabin top, a sheet led up to a coachroof winch). AI boats' lines only (the classic lay); BridgeSupports.
 		float Lift[kLineSegments + 1] = {};
 		// Rope lay (the player's boat, docs/rope-lay): where this line runs on into the next line of the same rope (the
 		// one starting within 3 cm of its end, in the same look), the radius it bends on there (a lead block's sheave, the
@@ -137,6 +137,31 @@ namespace
 	{
 		const float T = float(I) / kLineSegments;
 		return L.A + (L.B - L.A) * T + Sag * (4.f * T * (1.f - T)) + FVector(0.f, 0.f, L.Lift[I]);
+	}
+
+	/** The classic lay's drape (AI boats, ghosts, -SailingClassicRopes): a rope under tension bridges the things it rests
+	 *  on. A single lifted ring made a spike in the rope; instead the lift follows its upper convex hull between contacts,
+	 *  which keeps the free parabola's curve between them. It only raises rings, and both fittings stay where they are.
+	 *  (Ported from codex/sheet-hull-clearance 01036d175; docs/sheet-clearance.) */
+	void BridgeSupports(FRigLine& L)
+	{
+		int32 Support[kLineSegments + 1];
+		int32 Count = 0;
+		for (int32 I = 0; I <= kLineSegments; ++I)
+		{
+			while (Count >= 2)
+			{
+				const int32 A = Support[Count - 2], B = Support[Count - 1];
+				if ((L.Lift[B] - L.Lift[A]) * (I - B) > (L.Lift[I] - L.Lift[B]) * (B - A)) break;
+				--Count;
+			}
+			Support[Count++] = I;
+		}
+		for (int32 K = 1; K < Count; ++K)
+		{
+			const int32 A = Support[K - 1], B = Support[K];
+			for (int32 I = A + 1; I < B; ++I) L.Lift[I] = FMath::Lerp(L.Lift[A], L.Lift[B], float(I - A) / (B - A));
+		}
 	}
 
 	/** Mid-span sag of a line of length L with a small extra length fraction e: a parabola with e = 8/3 (s/L)^2. */
@@ -1932,72 +1957,58 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			const bool bReachesLifelines = LineContext(L, Sag, NearFlesh);
 			auto Blocked = [&](const FVector& C) -> bool { return BlockedFor(L, NearFlesh, bReachesLifelines, C); };
 			const double CY = Cfg.Hulls[0].CenterY * CmPerMeter;
-			// How far up a point must go to be out of the boat (a coachroof is up to a metre and a half over the deck), off a
-			// sailor's leg or over a lifeline.
+			// How far up a point must go to be clear. Sheets start above the deck: from the top surface under it (deck, cabin top,
+			// cockpit, net) even when the sag has carried the point right through a thin net, with room for the braid's
+			// underside; then on up past what that surface doesn't hold (raised fittings, a sailor, a lifeline, a saloon).
 			auto Under = [&](const FVector& C) -> float
 			{
-				if (!Blocked(C)) return 0.f;
-				float Up = 2.f;
-				while (Up < 150.f && Blocked(C + FVector(0.f, 0.f, Up))) Up += 2.f;
-				return Up < 150.f ? Up + L.RadiusCm : 0.f;
+				const double Floor = CrewFloorZ(Cfg, C.X / CmPerMeter, C.Y / CmPerMeter, bModelTravelerBridge) * CmPerMeter;
+				float Up = FMath::Max(0.f, float(Floor - C.Z) + L.RadiusCm + 0.1f);
+				if (!Blocked(C + FVector(0.f, 0.f, Up))) return Up;
+				const float Limit = Up + 150.f;
+				do { Up += 2.f; } while (Up < Limit && Blocked(C + FVector(0.f, 0.f, Up)));
+				return Up + L.RadiusCm;
 			};
-			// Each ring takes the most any point within half a span of it needs, so the spans between the rings clear the edge
-			// they are lifted over too (a lazy sheet over the cabin top's corner, a sheet up over a coachroof's front).
-			for (int32 I = 1; I < kLineSegments; ++I)
-			{
-				for (const float Off : { -0.5f, -0.25f, 0.f, 0.25f, 0.5f })
-				{
-					const float U = FMath::Clamp((I + Off) / kLineSegments, 0.f, 1.f);
-					L.Lift[I] = FMath::Max(L.Lift[I], Under(L.A + (L.B - L.A) * U + Sag * (4.f * U * (1.f - U))));
-				}
-			}
-			// Sails and sheets: then the drawn spans themselves. A span between a ring lifted onto a cabin top and the next
-			// one down on the side deck cut the roof's corner (the lazy sheets of five boats 2-3 cm inside their trunks, the
-			// J/22's working sheet 9.5 cm, in SailingSim.Visual.RigClearance): each span is checked at its quarters, and a
-			// point still inside lifts the span's free rings (an end at its fitting stays) until it clears.
+			for (int32 I = 1; I < kLineSegments; ++I) L.Lift[I] = Under(LinePoint(L, Sag, I));
+			BridgeSupports(L);
+			const float SpanLength = FVector::Dist(L.A, L.B) / kLineSegments;
+			// Then the drawn spans themselves: two clear rings can straddle a coaming or a cabin top's corner. Each span is
+			// probed every 1.5 cm or so, plus where it crosses a lifeline's plane (a 3 cm wire can fall between probes), and
+			// its deepest contact is cleared in one step (stopping at the first hit spent every pass on the slope before a
+			// corner). Bridged again after each pass, in case the lift met something higher.
 			for (int32 Pass = 0; Pass < 6; ++Pass)
 			{
 				bool bLifted = false;
 				for (int32 I = 0; I < kLineSegments; ++I)
 				{
 					const FVector P0 = LinePoint(L, Sag, I), P1 = LinePoint(L, Sag, I + 1);
-					// Only a span that can cut something: one next to a lifted ring (a corner), or near a sailor, or across
-					// a lifeline's plane (below). The rest are where the first pass left them.
-					bool bNear = L.Lift[I] > 0.f || L.Lift[I + 1] > 0.f;
-					const FVector Mid = 0.5f * (P0 + P1);
-					const float Half = 0.5f * FVector::Dist(P0, P1);
-					for (int32 F = 0; F < NearFlesh.Num() && !bNear; ++F)
-					{
-						bNear = FVector::Dist(FMath::ClosestPointOnSegment(Mid, NearFlesh[F]->A, NearFlesh[F]->B), Mid) < Half + NearFlesh[F]->R + L.RadiusCm;
-					}
-					// Its eighths, and where it crosses a lifeline's plane (the wires are 3 cm thick: a span can step over
-					// one between two checks).
-					TArray<float, TInlineAllocator<10>> Checks;
+					const int32 Steps = FMath::Clamp(FMath::CeilToInt(FVector::Dist2D(P0, P1) / 1.5), 4, 80);
 					double Cross = -1.0;
 					if (bReachesLifelines)
 					{
 						// Each end against the fence where it is (the beam narrows aft).
 						const double Y0 = FMath::Abs(P0.Y - CY) - (Cfg.Hulls[0].DeckHalfBeam(P0.X / CmPerMeter) - 0.05) * CmPerMeter;
 						const double Y1 = FMath::Abs(P1.Y - CY) - (Cfg.Hulls[0].DeckHalfBeam(P1.X / CmPerMeter) - 0.05) * CmPerMeter;
-						if (Y0 * Y1 < 0.0) { Cross = FMath::Clamp(Y0 / (Y0 - Y1), 0.02, 0.98); bNear = true; }
+						if (Y0 * Y1 < 0.0) Cross = FMath::Clamp(Y0 / (Y0 - Y1), 0.02, 0.98);
 					}
-					if (bNear) Checks = { 0.125f, 0.25f, 0.375f, 0.5f, 0.625f, 0.75f, 0.875f };
-					if (Cross > 0.0) Checks.Add(float(Cross));
-					for (const float Q : Checks)
+					float Raise = 0.f;
+					for (int32 J = Cross > 0.0 ? 0 : 1; J < Steps; ++J)
 					{
+						const float Q = J == 0 ? float(Cross) : float(J) / Steps;
+						// A clew or a hand can sit inside the boat's stand-in shape: clearing it right at a fixed end would
+						// multiply a small correction by 1/Q. The last 6 cm at each fitting are left.
+						if (FMath::Min(I + Q, kLineSegments - I - Q) * SpanLength < 6.f) continue;
 						const float Need = Under(FMath::Lerp(P0, P1, Q));
-						if (Need <= 0.f) continue;
-						// Both free ends of the span go up by what the point needs; next to an end held at its fitting, the
-						// free one goes up enough to raise the point that much.
-						const bool bFree0 = I > 0, bFree1 = I + 1 < kLineSegments;
-						if (bFree0 && bFree1) { L.Lift[I] += Need; L.Lift[I + 1] += Need; }
-						else if (bFree1) L.Lift[I + 1] += Need / Q;
-						else if (bFree0) L.Lift[I] += Need / (1.f - Q);
-						bLifted = true;
-						break;
+						const float Weight = I == 0 ? Q : I + 1 == kLineSegments ? 1.f - Q : 1.f;
+						Raise = FMath::Max(Raise, Need / Weight);
 					}
+					if (Raise <= 0.001f) continue;
+					if (I > 0) L.Lift[I] += Raise;
+					if (I + 1 < kLineSegments) L.Lift[I + 1] += Raise;
+					bLifted = true;
 				}
 				if (!bLifted) break;
+				BridgeSupports(L);
 			}
 		}
 	}
@@ -2108,7 +2119,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		// (the fine ropes' lines in this set: a knot's rings are its baked path, bPathRings)
 		auto InSet = [&](int32 K) { return !bFineSection || Lines[K].bPathRings == (Set == 2); };
 		TArray<FVector> Keys;
-		Keys.Reserve(Lines.Num() * (bFineSection ? kRopeRings + 2 : 5));
+		// (the classic lay: a moving contact can lift any inner ring with both fittings still, so every ring's lift is a key)
+		constexpr int32 KeysPerLine = 4 + (kLineSegments - 1 + 2) / 3;
+		Keys.Reserve(Lines.Num() * (bFineSection ? kRopeRings + 2 : KeysPerLine));
 		for (int32 K = 0; bFineSection && K < Lines.Num(); ++K)
 		{
 			if (!InSet(K)) continue;
@@ -2124,8 +2137,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			const FVector Sag = SagOf(L, Down);
 			int32 Steps = 0;
 			for (int32 I = 0; I <= kLineSegments; ++I) RingRadius(L.RadiusCm, LinePoint(L, Sag, I), Widen, &Steps);
-			Keys.Append({ L.A, L.B, Sag, FVector(L.RadiusCm, L.Lift[kLineSegments / 2], L.Lift[kLineSegments / 4] + L.Lift[3 * kLineSegments / 4]),
-				FVector(float(Steps), 0.f, 0.f) });
+			Keys.Append({ L.A, L.B, Sag, FVector(L.RadiusCm, float(Steps), 0.f) });
+			for (int32 I = 1; I < kLineSegments; I += 3)
+			{
+				Keys.Emplace(L.Lift[I], L.Lift[FMath::Min(I + 1, kLineSegments)], L.Lift[FMath::Min(I + 2, kLineSegments)]);
+			}
 		}
 		// Its layout (each line's look and ring count): when it changes (a tack moves the working side's lines), the
 		// triangles and colours, sent only at a build, are built again.
@@ -2170,7 +2186,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			}
 			else
 			{
-				AppendTube(Lines[K], Last[5 * K + 2], Section == 0 ? 11.f : 5.f, Widen, Out, bBuild);
+				AppendTube(Lines[K], Last[KeysPerLine * K + 2], Section == 0 ? 11.f : 5.f, Widen, Out, bBuild);
 			}
 		}
 		// (never an update of a different size: rebuilt whole, which no rig should need)
@@ -2183,7 +2199,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			{
 				if (!InSet(K)) continue;
 				if (bFineSection) AppendRingTube(FineRings[K], Lines[K].RadiusCm, FineUStartCm[K], 5.f, Lines[K].Look, Widen, Out, true);
-				else AppendTube(Lines[K], Last[5 * K + 2], Section == 0 ? 11.f : 5.f, Widen, Out, true);
+				else AppendTube(Lines[K], Last[KeysPerLine * K + 2], Section == 0 ? 11.f : 5.f, Widen, Out, true);
 			}
 			RigLines->CreateMeshSection_LinearColor(Section, Out.Verts, Out.Tris, Out.Normals, Out.UV0, Out.Colors, Out.Tangents, false);
 			continue;

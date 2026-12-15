@@ -542,11 +542,12 @@ bool FVisualTrimmerTailsJibTest::RunTest(const FString& Parameters)
  * the solid boat (hull, deck, cabin trunk, cockpit: CrewInsideBoat), the lifelines, the crew's flesh, the standing rig
  * (shrouds, stays, spreaders, the trapeze wire) and the mast. Within a few centimetres of a line's ends (its block, the
  * clew, a hand holding it) it is not checked. Everything found is listed; what fails:
- *  - a sheet more than 10 cm into the solid boat away from its fittings,
+ *  - a sheet centre deeper than its radius plus 1.5 cm inside the boat (even once),
+ *  - a line longer than twice its chord plus 10 cm,
  *  - a sheet through a wire or the mast (closer than their radii, by more than 1 cm) away from both its ends,
  *  - a sheet more than 4 cm into a sailor away from a hand holding it and off the deck (a line on the deck or the cockpit
  *    floor under a sailor is sat or lain on: the maxi's crew on a lazy sheet),
- * each in more than 2 samples of a boat.
+ * in more than 2 samples of a boat unless noted.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualSheetClearanceTest, "SailingSim.Visual.SheetClearance", RigClearanceFlags)
 bool FVisualSheetClearanceTest::RunTest(const FString& Parameters)
@@ -637,6 +638,17 @@ bool FVisualSheetClearanceTest::RunTest(const FString& Parameters)
 				if (Len < 5.0) continue;
 				const bool bHeld = What.Contains(TEXT("tail"));
 				const FString At = FString::Printf(TEXT("%s; the line (%.0f, %.0f, %.0f) to (%.0f, %.0f, %.0f)"), *State, L.A.X, L.A.Y, L.A.Z, L.B.X, L.B.Y, L.B.Z);
+				// A line can clear every obstacle by shooting metres into the air next to a
+				// buried fitting. Report large detours and fail on repeated extreme ones.
+				double Arc = 0.0;
+				for (int32 I = 1; I < L.Points.Num(); ++I)
+					Arc += FVector::Dist(L.Points[I - 1], L.Points[I]);
+				if (Arc > Len * 1.4 + 10.0)
+				{
+					const FString Detail = FString::Printf(TEXT("%.1f cm drawn, %.1f cm between ends, %s"), Arc, Len, *At);
+					Note(Found, FString::Printf(TEXT("%s: %s excessive length"), *BoatName, *What), Detail);
+					if (Arc > Len * 2.0 + 10.0) Note(Fails, FString::Printf(TEXT("%s: %s extreme detour"), *BoatName, *What), Detail);
+				}
 				constexpr int32 NumU = 32;
 				for (int32 K = 1; K < NumU; ++K)
 				{
@@ -648,8 +660,10 @@ bool FVisualSheetClearanceTest::RunTest(const FString& Parameters)
 					const double Depth = DepthInBoat(Cfg, HullDepth, P, bBridge);
 					if (Depth > L.RadiusCm + 1.5)
 					{
-						Note(Found, FString::Printf(TEXT("%s: %s inside the boat"), *BoatName, *What), FString::Printf(TEXT("%.1f cm deep at (%.0f, %.0f, %.0f), %s"), Depth, P.X, P.Y, P.Z, *At));
-						if (Depth > 10.0 && FromEnd > 40.0) Note(Fails, FString::Printf(TEXT("%s: %s more than 10 cm into the boat"), *BoatName, *What), FString::Printf(TEXT("%.0f cm at (%.0f, %.0f, %.0f), %s"), Depth, P.X, P.Y, P.Z, *At));
+						const FString Key = FString::Printf(TEXT("%s: %s inside the boat"), *BoatName, *What);
+						Note(Found, Key, FString::Printf(TEXT("%.1f cm deep at (%.0f, %.0f, %.0f), %s"), Depth, P.X, P.Y, P.Z, *At));
+						if (What.Contains(TEXT("sheet")) && Found[Key] == 1) AddError(Key + TEXT(": ") + Where[Key]);
+						if (What == TEXT("vang") && Depth > 10.0 && FromEnd > 40.0) Note(Fails, Key, Where[Key]);
 					}
 					if (bLifelines)
 					{
