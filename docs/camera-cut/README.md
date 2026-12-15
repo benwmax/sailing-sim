@@ -25,8 +25,20 @@ It is called from:
 | `SetCockpitView` | to and from the helm's eyes |
 | `EnterMountedView` / `LeaveMountedView` | drone, chase boat, masthead, transom, bow, mount to mount |
 
-Two frames because the chase arm updates after the pawn and the reset's move can land a frame after the call. The cost
-is that one extra frame starts its TSR history from scratch (slightly softer for that frame only).
+Two frames because the chase arm updates after the pawn and the move can land a frame after the call; a reset flags three
+(`ResetBoat`: `MarkCameraCut(3)`). The cost is that one or two extra frames start their TSR history from scratch.
+
+## Mac results (563ac58, Dec 15; page https://claude.ai/artifact/5xnEVLxAhpuYqMi5izPbxM)
+
+Sharpness of the first three frames against the settled view (1.0 = as sharp), High, tier blur, real time:
+
+| Jump | Classic | #948 (563ac58) |
+| --- | --- | --- |
+| Helm to/from chase | 0.63-1.05, frame 1 a radial smear | 1.09-1.32 |
+| Respawn (`-SailingGhostAt=15`), mean of 3 takes | 0.64 / 0.78 / 0.77 | 1.44 / 1.45 / 0.81 |
+
+The respawn's third frame was still about 20% soft in both builds (horizontal streaks on the water): a second, smaller
+move of the view lands a frame later. The next head flags a third frame on a reset; re-shoot the respawn pair.
 
 Your boat only: an AI boat or the ghost never flags a cut. Photo mode and the replay keep their blends (a blend is a
 move, not a cut).

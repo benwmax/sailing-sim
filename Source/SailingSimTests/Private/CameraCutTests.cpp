@@ -14,7 +14,7 @@ namespace
 }
 
 // docs/camera-cut/: every jump of your view (Helm, back to Chase, a mounted camera, a reset) is flagged as a camera cut for
-// this frame and the next (no motion blur, no TSR history across it), and no longer; an AI boat never flags one;
+// this frame and the next (a reset three frames) (no motion blur, no TSR history across it), and no longer; an AI boat never flags one;
 // -SailingClassicCameraCut turns it off.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingCameraCutTest, "SailingSim.Smoke.CameraCut", CameraCutFlags)
 bool FSailingCameraCutTest::RunTest(const FString&)
@@ -51,6 +51,14 @@ bool FSailingCameraCutTest::RunTest(const FString&)
 	Cut(TEXT("Drone to Bow"), [&] { Boat->SetCameraView(ChaseCamera::EView::Bow, false); });
 	Cut(TEXT("Bow to Helm"), [&] { Boat->SetCameraView(ChaseCamera::EView::Helm, false); });
 	Cut(TEXT("Respawn"), [&] { Boat->ResetBoat(); });
+	{
+		// A reset flags three frames (docs/camera-cut/: the Mac's third frame after a reset was still blurred).
+		Boat->ResetBoat();
+		W.Tick(2);
+		TestTrue(TEXT("Respawn: the third frame is flagged too"), Boat->IsCameraCutPending());
+		W.Tick(3);
+		TestFalse(TEXT("Respawn: ... and then no longer"), Boat->IsCameraCutPending());
+	}
 	Boat->SetCameraView(ChaseCamera::EView::Chase, false);
 	W.Tick(5);
 	TestFalse(TEXT("Sailing on: no cut pending"), Boat->IsCameraCutPending());
