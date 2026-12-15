@@ -13,16 +13,12 @@
   - the standing rig (shrouds, stays, spreaders, the trapeze wire) and the mast.
 - **What isn't checked:** a few centimetres at each end of a line, where it meets its block, the clew or a hand.
 
-A single sheet centreline sample deeper than the rope radius plus 1.5 cm inside the boat fails the audit.
-The check excludes the first and last 6 cm along the chord at the fittings. The test also compares the
-length along each drawn line with the straight distance between its ends. It lists detours above 1.4 times
-that distance plus 10 cm. This flags spikes even when the entire rope clears the hull.
+Everything it finds is listed, including lines drawn more than 1.4 times the distance between their ends plus 10 cm
+(the rope lay's knots and coiled tails are long on purpose, so this is listed, not failed). It fails when one of these
+happens in more than two samples of a boat:
 
-The following fail when they occur in more than two samples of a boat for the same line type.
-
-- a drawn length greater than twice the straight distance plus 10 cm
-- a vang more than 10 cm into the boat and over 40 cm from its fittings
-- a sheet through a wire or the mast, away from both its ends
+- a sheet more than 10 cm into the solid boat, away from its fittings;
+- a sheet through a wire or the mast, away from both its ends;
 - a sheet more than 4 cm into a sailor, away from a hand holding it and off the deck. A line on the deck or the cockpit
   floor under a sailor is sat or lain on, which is realistic.
 
