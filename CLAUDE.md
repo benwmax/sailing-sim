@@ -800,7 +800,7 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
   runs it on numpy. `FGroundWetness`/`FBlownLeaf` (`WetWorld.h`) -> `MPC_World.Wetness` (film, soaked, puddles) and `PlantWind`
   (`BlownLeaves.cpp`); the gust waves' phase is `FGustTravel`'s summed run (`MPC_World.GustTravel`), never speed x time in a shader. Plants swap to wind twins (`ShorePlants.h`: `MI_PlantWind_*`, `MI_ShoreWind_*`) only when built.
   Tier defaults (storm budget): plant motion range `SailingPlants::WindRangeM` (`MPC_World.PlantWindRange`: Medium 150 m, High and Ultra 300 m), leaves and
-  puddles; High has Medium's leaves and puddles, Ultra puddles; no tier has blown leaves (never seen from the water) (`-SailingPlantWindRange=<m>`, `-SailingLeafBudget=<n>`, `-SailingPuddles=0|1`).
+  puddles; ground puddles (bare flat land only: `wet_world.py` GROUND reads `Wetness.z`) are Ultra only, and docks, decks, roads and roofs (`M_WorldSurface`'s SURFACE) get the film and soak but no puddles on any tier (High's puddles cost 1 ms of Lumen on the club beach: #937); no tier has blown leaves (never seen from the water) (`-SailingPlantWindRange=<m>`, `-SailingLeafBudget=<n>`, `-SailingPuddles=0|1`).
   `-SailingStillPlants`, `-SailingClassicWet`, `-SailingWet=<0..1>`, `-SailingNoBlownLeaves`; after changing the text regenerate `M_Ground.hlsl`.
 - Storm sky (`docs/sky-churn/`): `CLOUD_CODE`'s storm branch takes `churn_code()`'s blocks at `//@STORM_CHURN@` and
   `//@STORM_UNDERSIDE@` (M_CloudLayers' `Churn`: rise m, amount, underside drift m). Only rigid shifts of the noise, capped
