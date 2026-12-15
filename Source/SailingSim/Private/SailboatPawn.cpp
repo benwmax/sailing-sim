@@ -1216,6 +1216,7 @@ void ASailboatPawn::ResetBoat()
 	CameraShoreLiftCm = 0.f;   // #498: the view starts again from where the boat starts
 	bRopesStartAgain = true;   // rope physics: her loose ropes start again from the lay (UpdateModelRig)
 	SnapChaseCamera();         // ... and is there at once, not flown there over the lake
+	MarkCameraCut(3);          // docs/camera-cut/: a reset's view lands over three frames (p948b: the third was still blurred)
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
 		FLaunchSpot Spot;
@@ -1357,6 +1358,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		bChaseSnapPending = false;
 		if (CameraBoom) CameraBoom->bEnableCameraLag = bChaseCameraLag;
 	}
+	ApplyCameraCut();   // docs/camera-cut/: the second frame of a cut, after the arm has caught up
 	if (bKeysOpen) PollKeyCapture();
 	if (!bTrafficBoat && !bGhost)
 	{
@@ -2780,6 +2782,7 @@ void ASailboatPawn::SetCockpitView(bool bOn, bool bAnnounce)
 	CockpitAccel = CockpitHead = FVector::ZeroVector;
 	CockpitPrevVel = FVector(Boat.GetState().Velocity.X, Boat.GetState().Velocity.Y, Boat.GetState().Velocity.Z);
 	CockpitRoll = 0.f;
+	MarkCameraCut();   // docs/camera-cut/: to or from the helm's eyes is a cut, not a move to blur across
 	// The head is placed in the world each frame, free of the chase camera's arm and its lag.
 	Camera->SetUsingAbsoluteLocation(bOn);
 	Camera->SetUsingAbsoluteRotation(bOn);
@@ -3010,6 +3013,7 @@ void ASailboatPawn::EnterMountedView(ChaseCamera::EView View)
 	CameraBoom->bEnableCameraRotationLag = false;
 	CameraYaw = 0.f;
 	CameraPitch = 0.f;
+	MarkCameraCut();   // docs/camera-cut/: a new mount is a cut (also mount to mount)
 	UpdateMountedCamera(0.f);
 }
 
@@ -3018,6 +3022,7 @@ void ASailboatPawn::LeaveMountedView()
 	if (!IsMountedView()) return;
 	MountedView = ChaseCamera::EView::Chase;
 	bMountStarted = false;
+	MarkCameraCut();   // docs/camera-cut/: off the mount (to the helm or the chase) is a cut
 	if (!Camera) return;
 	Camera->SetUsingAbsoluteLocation(false);
 	Camera->SetUsingAbsoluteRotation(false);
@@ -4468,6 +4473,27 @@ void ASailboatPawn::SnapChaseCamera()
 	CameraBoom->bEnableCameraRotationLag = false;   // (Tick turns the yaw's lag back on once the snap is over)
 	bChaseSnapPending = true;
 	ChaseSnapFrame = GFrameCounter;
+	MarkCameraCut();   // (a snap is a jump of the view: reset, back to chase, a teleport)
+}
+
+void ASailboatPawn::MarkCameraCut(int32 Frames)
+{
+	if (bTrafficBoat || bGhost) return;
+	static SailingArgs::FCachedFlag ClassicCutArg(TEXT("SailingClassicCameraCut"));
+	if (ClassicCutArg.Get()) return;
+	// (never shortens a longer cut already flagged: a reset's third frame survives a view change in the same frame)
+	const uint64 Until = GFrameCounter + uint64(FMath::Max(Frames, 1) - 1);
+	CameraCutUntilFrame = CameraCutsMarked > 0 ? FMath::Max(CameraCutUntilFrame, Until) : Until;
+	++CameraCutsMarked;
+	ApplyCameraCut();
+}
+
+void ASailboatPawn::ApplyCameraCut()
+{
+	if (!IsCameraCutPending()) return;
+	// (the flag lasts until the viewport has drawn the frame: the engine clears it after Draw, so setting it twice is fine)
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 }
 
 void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)

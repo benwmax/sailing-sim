@@ -694,6 +694,10 @@ public:
 	/** Camera views (docs/camera-views/): any view (Chase, Overview, Helm or a mounted camera); bRemember saves it (Settings > Camera) and says so. */
 	ChaseCamera::EView GetCameraView() const;
 	void SetCameraView(ChaseCamera::EView View, bool bRemember);
+	/** docs/camera-cut/: camera cuts told to the renderer so far (a reset, a view change, a snap), and whether this frame or
+	 *  the next is still flagged as one (no motion blur, no TSR/TAA history carried across the jump). */
+	int32 GetCameraCutsMarked() const { return CameraCutsMarked; }
+	bool IsCameraCutPending() const { return CameraCutsMarked > 0 && GFrameCounter <= CameraCutUntilFrame; }
 	const ChaseCamera::FRig& GetChaseRig() const { return ChaseRig; }
 	float GetChaseArmCm() const { return CameraDistance; }
 
@@ -1236,6 +1240,19 @@ private:
 	bool bChaseCameraLag = true;   // off for -SailingCamTarget stills
 	bool bChaseSnapPending = false;
 	uint64 ChaseSnapFrame = 0;
+	/**
+	 * docs/camera-cut/: the view jumps (a reset, Helm/Chase/Overview, a mounted camera, a snap after a teleport) are camera
+	 * cuts. MarkCameraCut flags this frame and the next on the player camera manager (SetGameCameraCutThisFrame): the
+	 * renderer then draws that frame without motion blur and without TSR/TAA history, instead of smearing and ghosting
+	 * the old view into the new one. Two frames because the chase arm and the boat's move can land a frame after the call.
+	 * Your boat only (an AI boat's teleport is no cut of your view); -SailingClassicCameraCut turns it off to compare.
+	 * A reset flags three: on the Mac (p948b) the third frame after ResetBoat was still streaked with blur in both builds,
+	 * a second, smaller move of the view landing a frame later.
+	 */
+	void MarkCameraCut(int32 Frames = 2);
+	void ApplyCameraCut();
+	uint64 CameraCutUntilFrame = 0;
+	int32 CameraCutsMarked = 0;
 	float VisualTime = 0.f;
 
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ShapeMaterial;
