@@ -444,7 +444,7 @@ namespace SailCatalog
 		// docs/hurricane/: the Hurricane card (FHurricane's outer bands). Plain words: what it is, what it will do, what to do.
 		if (Sky == int32(ESailSky::Hurricane))
 			S += TEXT("A hurricane is about 120 km (75 miles) away and slowly coming closer. You are in its outer rain bands: ")
-				TEXT("the first rain band reaches you within minutes, then one about every 45 minutes, ten minutes of blinding rain and stronger wind each, and the seas are 4 to 5 m (13 to 16 ft). ")
+				TEXT("the first rain band reaches you within minutes, then one about every 45 minutes, ten minutes of blinding rain and stronger wind each, and the seas are 5 to 6 m (16 to 20 ft). ")
 				TEXT("No sailor goes out in this on purpose: reef right down (make the sail as small as it goes) and expect to be knocked flat. ");
 		S += FString::Printf(TEXT("Sunset %s."), *ClockText(SunsetHour(Month, Day, WorldIndex)));
 		return S;

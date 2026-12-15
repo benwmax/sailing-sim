@@ -14,8 +14,9 @@ separate item (O9). This first version runs on today's Gulf and coast maps, not 
   mile, the wind picks up a few knots and gusts harder. Ten minutes later it passes and the gap between bands is grey and
   windy but you can see again. Another band comes about every 45 minutes. Over an hour the storm comes some 10 km closer
   and the wind builds to about 49 kn; over two hours, 51 kn.
-- **The sea.** Real outer-band seas are 6-7 m. Today's ocean can only draw about 5 m well, so the sea is capped at 5 m
-  until the FFT seas work (another thread) lands; then the cap goes up.
+- **The sea.** Real outer-band seas are 6-7 m. With big seas on (the default since #949) the cap is 12 m
+  (`ASailingGameMode::kBigSeasHurricaneCapM`) and never binds: about 6 m at the start, about 8 m at the eyewall. With big
+  seas off (the classic 480 m ocean draws about 5 m well) it stays 5 m.
 - **The wind speed slider** picks how close the storm is: 35 kn puts you farther out, 60 kn much closer in. The **wind
   direction slider** turns the whole storm around you so that the start has that wind. The gusts slider is only a label:
   the storm makes its own gusts.
@@ -66,7 +67,7 @@ Plain functions of place and time in the map frame (+X north, +Y east, metres). 
   under `kSeaCapM` (5 m), and rounded (0.25 m, 0.5 s, 5 deg) so the FFT ocean is not reconfigured every frame. They go
   through the existing `FWeatherState::WindSeaHsM/WindSeaTpS/SwellHsM/SwellTpS/SwellFromDeg` into `FOceanParams`
   (`ASailingGameMode::UpdateOcean`): the same path the mistral uses. The FFT seas thread keeps that interface and will
-  say when the cap can rise (its design target: Hs to 15 m, Tp to 17 s).
+  say when the cap can rise (its design target: Hs to 15 m, Tp to 17 s). It did (#934/#949): 12 m with big seas on.
 - **Placement** (`PlaceForWind`). The storm is put so the start has the chosen wind (speed and direction, solved through
   the asymmetry and the band boost), with the boat 45 deg right of the track ahead of the centre (the right-front quadrant:
   the storm closes in over the hours and the wind builds), and the bands' phase picked so a band reaches her about four
