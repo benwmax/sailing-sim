@@ -774,6 +774,7 @@ void ASailingEnvironment::Tick(float DeltaSeconds)
 	UpdateLowerHemisphere(GetWorld()->GetTimeSeconds());
 	UpdateHaze();
 	UpdateSkyline(CamPos);
+	AdvanceRainSheets();
 	UpdateRain(CamPos);
 	UpdateRainCurtains(CamPos, SimDt);
 	UpdateRainWall(CamPos);
@@ -1528,6 +1529,83 @@ void ASailingEnvironment::UpdateClouds(float DeltaSeconds)
 	}
 }
 
+void ASailingEnvironment::AdvanceRainSheets()
+{
+	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	if (!GM) return;
+	const FWeatherState& W = GM->GetWeatherState();
+	// The rain a storm draws falls in its outflow (behind the front): the sheets go with the outflow there, at its gustiness.
+	// Without a front, the session's wind. (The near layers' lean still follows the session's wind.)
+	const bool bOutflow = W.Front.bActive;
+	const double FromDeg = bOutflow ? W.Front.OutflowFromDegrees : W.Wind.FromDegrees;
+	const double Knots = bOutflow ? W.Front.OutflowKnots : W.Wind.SpeedKnots;
+	const double Intensity = bOutflow ? W.Front.OutflowGustIntensity : W.Wind.GustIntensity;
+	SheetFromRad = FromDeg * kDegToRad;
+	SheetDirX = -FMath::Cos(SheetFromRad);
+	SheetDirY = -FMath::Sin(SheetFromRad);
+	SheetSpeedMs = FMath::Max(Knots, 0.0) * kKnot;
+	SheetGustMs = float(FMath::Max(Intensity, 0.0) * SheetSpeedMs);
+	// Held for photo mode the clock stops with the world (no sim time passes). -SailingRainSheetFreeze holds it at 0 (the
+	// bands stay put in the world: the control run that tells the field's travel from the camera's or a card's motion).
+	static SailingArgs::FCachedFlag FreezeSheetsArg(TEXT("SailingRainSheetFreeze"));
+	if (!FreezeSheetsArg.Get()) SheetClock.Advance(GM->GetSimTime(), SheetSpeedMs);
+	// -SailingRainSheets=0: the curtains' old card-fixed veil (main's picture). -SailingRainSheetDepth=<f>: one depth whatever
+	// the gusts (0 even, 0.5 three to one), for the look ladder.
+	static SailingArgs::FCachedFlag DebugSheetsArg(TEXT("SailingDebugRainSheets"));
+	int32 SheetsOn = 1;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainSheets="), SheetsOn);
+	float DepthArg = -1.f;
+	const bool bDepthArg = FParse::Value(SailingArgs::Dev(), TEXT("SailingRainSheetDepth="), DepthArg);
+	CurtainDepth = SheetsOn == 0 ? -1.f : bDepthArg ? FMath::Clamp(DepthArg, 0.f, 0.95f) : DebugSheetsArg.Get() ? 1.f
+		: SailingRain::CurtainSheetDepth(SheetGustMs);
+	// -SailingRainSheetCells="<a m>,<b m>[,<bend m>]": the two noise cells and the bend, for the look ladder (quote it).
+	SheetCellA = SailingRain::CurtainCellAM;
+	SheetCellB = SailingRain::CurtainCellBM;
+	SheetBend = SailingRain::CurtainBendM;
+	FString Cells;
+	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingRainSheetCells="), Cells, false))
+	{
+		TArray<FString> Parts;
+		Cells.Replace(TEXT("\""), TEXT("")).ParseIntoArray(Parts, TEXT(","));
+		if (Parts.Num() >= 2)
+		{
+			SheetCellA = FMath::Clamp(FCString::Atof(*Parts[0]), 50.f, 3000.f);
+			SheetCellB = FMath::Clamp(FCString::Atof(*Parts[1]), 50.f, 6000.f);
+		}
+		if (Parts.Num() >= 3) SheetBend = FMath::Clamp(FCString::Atof(*Parts[2]), 0.f, 2000.f);
+	}
+	if (DebugSheetsArg.Get() || FParse::Param(SailingArgs::Dev(), TEXT("SailingDebugRain")))
+	{
+		const int64 Second = int64(FMath::FloorToDouble(GM->GetSimTime()));
+		if (Second != SheetDebugSecond)
+		{
+			SheetDebugSecond = Second;
+			SAIL_LOG(Display, TEXT("Rain sheets: t %lld s, %s wind from %.0f deg at %.1f m/s, gusts %.2f m/s, travel %.0f m (near %.0f, far %.0f), curtain depth %.2f, cells %.0f/%.0f m, bend %.0f m%s"),
+				Second, bOutflow ? TEXT("outflow") : TEXT("session"), FromDeg, SheetSpeedMs, SheetGustMs, SheetClock.TravelM,
+				SheetClock.Wrapped(SailingRain::SheetRepeatM), SheetClock.Wrapped(SailingRain::CurtainSheetRepeatM), CurtainDepth,
+				SheetCellA, SheetCellB, SheetBend,
+				SheetsOn == 0 ? TEXT(" (off: old veil)") : DebugSheetsArg.Get() ? TEXT(" (debug paint)") : TEXT(""));
+			// Where the drawn curtains are (they never move: 2 km world cells, only turned to face the camera), and the camera.
+			const APlayerCameraManager* CamMgr = UGameplayStatics::GetPlayerCameraManager(this, 0);
+			const FVector2D Cam = SailingFrame::ToMap(GetWorld(), CamMgr ? CamMgr->GetCameraLocation() : FVector::ZeroVector);
+			const double CamYaw = CamMgr ? CamMgr->GetCameraRotation().Yaw : 0.0;
+			FString List;
+			for (const FRainCurtain& C : Curtains)
+			{
+				const double Dx = C.X - Cam.X, Dy = C.Y - Cam.Y;
+				const double Brg = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(Dy, Dx)) + 360.0, 360.0);
+				const double D = FMath::Sqrt(Dx * Dx + Dy * Dy);
+				// The same Amount UpdateRainCurtains gives the card (the debug paint ignores it past 0.001).
+				const double Amt = FStormRain::Amount(C.Rate) * FMath::SmoothStep(700.0, 2500.0, D) * (1.0 - FMath::SmoothStep(22000.0, 26000.0, D))
+					* FMath::SmoothStep(0.0, 1.0, C.Show);
+				List += FString::Printf(TEXT(" [%.0f/%.1f N%.0f E%.0f a%.2f]"), Brg, D / 1000.0, C.X, C.Y, Amt);
+			}
+			SAIL_LOG(Display, TEXT("Rain sheets: camera N %.0f E %.0f m yaw %.1f%s, %d curtains [bearing deg/km, centre N E m, amount]:%s"), Cam.X, Cam.Y, CamYaw,
+				FreezeSheetsArg.Get() ? TEXT(" (clock frozen)") : TEXT(""), Curtains.Num(), *List);
+		}
+	}
+}
+
 void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 {
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
@@ -1638,8 +1716,9 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		SheetA = FLinearColor(F[0], F[1], F[2], F[3]);
 		SheetB = FLinearColor(F[4], F[5], F[6], F[7]);
 	}
-	// The bands travel downwind with the mean wind, on the sim clock (RainV2.h SheetPhase, wrapped so it stays small).
-	const FLinearColor SheetWind(float(-FMath::Cos(From)), float(-FMath::Sin(From)), float(SailingRain::SheetPhase(Now, Speed)),
+	// The bands travel downwind with the wind the rain is in, on the sheets' clock (AdvanceRainSheets: one wave with the far
+	// curtains' bands, docs/rain-sheets), wrapped so the phase stays small.
+	const FLinearColor SheetWind(float(SheetDirX), float(SheetDirY), float(SheetClock.Wrapped(SailingRain::SheetRepeatM)),
 		bSheets ? (DebugSheetsArg.Get() ? SailingRain::SheetDebugDepth : SailingRain::SheetBandDepth) : 0.f);
 	for (int32 I = 0; I < Drawn && I < RainMids.Num(); ++I)
 	{
@@ -1716,6 +1795,10 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 		// Twice a second: the rain field over a world grid of 2 km cells round the camera; the rainiest, nearest cells get a
 		// curtain (cells stay put in the world, so curtains don't swim as the camera moves).
 		CurtainClock = 0.5f;
+		// docs/rain-sheets: a curtain entering or leaving the picked set used to pop on or off at full strength within a frame.
+		// Now it fades in over CurtainFadeSeconds and a dropped one fades out (kept, not re-picked, until it is gone);
+		// -SailingRainCurtainPop is the old pop.
+		TArray<FRainCurtain> Before = MoveTemp(Curtains);
 		Curtains.Reset();
 		if (W.bStormRain)
 		{
@@ -1733,6 +1816,7 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 					const int64 I = I0 + DI, J = J0 + DJ;
 					const uint32 H = HashCombine(GetTypeHash(I), GetTypeHash(J * 7919));
 					FRainCurtain C;
+					C.Cell = (uint64(uint32(int32(I))) << 32) | uint64(uint32(int32(J)));
 					C.Seed = (H % 1000u) / 1000.0;
 					C.X = (I + 0.5) * Cell + ((H >> 10) % 1000u / 1000.0 - 0.5) * 900.0;
 					C.Y = (J + 0.5) * Cell + ((H >> 20) % 1000u / 1000.0 - 0.5) * 900.0;
@@ -1754,12 +1838,42 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 					C.X, C.Y, SunDirection.X, SunDirection.Y, SunDirection.Z) : 1.0;
 			}
 		}
+		// The fade (also when the storm's rain ends: its curtains fade out rather than vanish). The first pick of the session
+		// shows at once, so stills and benches that start in the storm see their curtains.
+		if (bCurtainsPicked)
+		{
+			for (FRainCurtain& C : Curtains)
+			{
+				const FRainCurtain* Was = Before.FindByPredicate([&](const FRainCurtain& B) { return B.Cell == C.Cell; });
+				C.Show = Was ? Was->Show : 0.0;
+			}
+			for (FRainCurtain& B : Before)
+			{
+				if (B.Show <= 0.0 || Curtains.ContainsByPredicate([&](const FRainCurtain& C) { return C.Cell == B.Cell; })) continue;
+				B.bLeaving = true;
+				Curtains.Add(B);
+			}
+		}
+		bCurtainsPicked = true;
 		if (RainCurtainMaterial)
 		{
 			// The storm's rain falls from the core's base; other rain from the stratus deck's.
 			const double BaseM = W.Front.bActive && !W.bSquall ? FStormShape::CoreBaseM : FMath::Max(W.Sky[ECloudLayer::Stratus].BaseKm * 1000.0, 300.0);
 			RainCurtainMaterial->SetScalarParameterValue(TEXT("RainBase"), float(BaseM));
 		}
+	}
+	// docs/rain-sheets: the gust sheets' field (RainV2.h CurtainVeilAt), every frame (the travel moves).
+	if (RainCurtainMaterial)
+	{
+		static SailingArgs::FCachedFlag DebugSheetsArg(TEXT("SailingDebugRainSheets"));
+		const bool bDebug = DebugSheetsArg.Get() && CurtainDepth >= 0.f;
+		RainCurtainMaterial->SetVectorParameterValue(TEXT("Sheets"), FLinearColor(float(SheetDirX), float(SheetDirY),
+			float(SheetClock.Wrapped(SailingRain::CurtainSheetRepeatM)), CurtainDepth));
+		RainCurtainMaterial->SetVectorParameterValue(TEXT("SheetShape"), FLinearColor(SheetCellA, SheetCellB, SheetBend, bDebug ? 1.f : 0.f));
+		RainCurtainMaterial->SetScalarParameterValue(TEXT("SheetRepeat"), float(SailingRain::CurtainSheetRepeatM));
+		RainCurtainMaterial->SetScalarParameterValue(TEXT("SheetBendCell"), SailingRain::CurtainBendCellM);
+		// The debug paint: magenta, so the bands can't be taken for rain.
+		if (bDebug) RainCurtainMaterial->SetVectorParameterValue(TEXT("RainColor"), FLinearColor(1.f, 0.f, 1.f, 1.f));
 	}
 	// Two instances per curtain (the veil, its foot), turned to face the camera every frame.
 	const int32 Want = Curtains.Num() * 2;
@@ -1774,9 +1888,12 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 	// The foot runs ahead of the core toward where the storm is going.
 	const double Move = W.Front.MoveDegrees * kDegToRad;
 	const FVector FootShift = W.Front.bActive && !W.bSquall ? FVector(FMath::Cos(Move), FMath::Sin(Move), 0.0) * FStormRain::FootReachM : FVector::ZeroVector;
+	static SailingArgs::FCachedFlag NoFadeArg(TEXT("SailingRainCurtainPop"));
+	const double FadeStep = NoFadeArg.Get() ? 1.0 : FMath::Clamp(double(DeltaSeconds), 0.0, 0.25) / SailingRain::CurtainFadeSeconds;
 	for (int32 K = 0; K < Curtains.Num(); ++K)
 	{
-		const FRainCurtain& C = Curtains[K];
+		FRainCurtain& C = Curtains[K];
+		C.Show = FMath::Clamp(C.Show + (C.bLeaving ? -FadeStep : FadeStep), 0.0, 1.0);
 		const FVector P(C.X, C.Y, 0.0);
 		FVector N = FVector(Cx, Cy, 0.0) - P;
 		const double D = N.Size();
@@ -1785,7 +1902,7 @@ void ASailingEnvironment::UpdateRainCurtains(const FVector& CameraPos, float Del
 		const FQuat Q(FMatrix(Side, Up, N, FVector::ZeroVector));
 		// Near the camera the rain cylinders show the rain; far off the haze takes it.
 		const double Fade = FMath::SmoothStep(700.0, 2500.0, D) * (1.0 - FMath::SmoothStep(22000.0, Reach, D));
-		const double Amount = FStormRain::Amount(C.Rate) * Fade;
+		const double Amount = FStormRain::Amount(C.Rate) * Fade * FMath::SmoothStep(0.0, 1.0, C.Show);
 		const FTransform Veil(Q, SailingFrame::FromMapCm(GetWorld(), (P + FVector(0, 0, 0.5 * BaseM)) * CmPerMeter), FVector(2200.0, BaseM, 1.0));
 		const FTransform Foot(Q, SailingFrame::FromMapCm(GetWorld(), (P + FootShift + FVector(0, 0, 110.0)) * CmPerMeter), FVector(3300.0, 220.0, 1.0));
 		RainCurtains->UpdateInstanceTransform(2 * K, Veil, true, false, true);
