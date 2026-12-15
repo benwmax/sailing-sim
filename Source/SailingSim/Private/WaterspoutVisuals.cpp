@@ -4,7 +4,11 @@
 // flared skirt of spray at its foot, both in M_Waterspout (lit translucent, no shadow, not in ray tracing or distance
 // fields). The shape comes from FWaterspout::FunnelRadiusAt/FunnelOpacityAt/SprayRingRadius so tests hold it; the material
 // makes it see-through in the middle and denser at its edges, with spiral streaks turning with the spout's spin.
+// First stages and decay (Dec 18 storm extra): the shape by stage comes from WaterspoutLook.h (a funnel stub and a low spray
+// smoke while it forms, a thinning, leaning, S-bent rope that draws up into the cloud as it dies); -SailingSpoutLook=k=v,...
+// sets its values, -SailingClassicWaterspout draws main's (#906) shape for pairs.
 #include "SailingEnvironment.h"
+#include "WaterspoutLookArgs.h"
 #include "SailingGameMode.h"
 #include "SailingFrame.h"
 #include "SailingSettings.h"
@@ -17,6 +21,45 @@
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
 
+
+namespace SailingSpoutLookArgs
+{
+	const Sailing::FWaterspoutLook* Get()
+	{
+		static SailingArgs::FOnce Once;
+		static Sailing::FWaterspoutLook Look;
+		static bool bClassic = false;
+		if (Once.Take())
+		{
+			Look = Sailing::FWaterspoutLook();
+			bClassic = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicWaterspout"));
+			FString Arg;
+			int Rejected = 0;
+			if (SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingSpoutLook="), Arg)) Look.Parse(TCHAR_TO_ANSI(*Arg), Rejected);
+			char Line[512];
+			Look.Describe(Line, sizeof(Line));
+			SAIL_LOG(Display, TEXT("Waterspout look values%s: %s%s"), bClassic ? TEXT(" (unused: -SailingClassicWaterspout)") : TEXT(""),
+				ANSI_TO_TCHAR(Line), Rejected > 0 ? *FString::Printf(TEXT(" (%d entries of -SailingSpoutLook not understood)"), Rejected) : TEXT(""));
+		}
+		return bClassic ? nullptr : &Look;
+	}
+
+	int32 DebugLevel()
+	{
+		static SailingArgs::FOnce Once;
+		static int32 Level = 0;
+		if (Once.Take())
+		{
+			Level = 0;
+			if (FCString::Strifind(SailingArgs::Dev(), TEXT("SailingDebugWaterspout")))
+			{
+				Level = 1;
+				FParse::Value(SailingArgs::Dev(), TEXT("SailingDebugWaterspout="), Level);
+			}
+		}
+		return Level;
+	}
+}
 
 namespace SailingSpoutVisuals
 {
@@ -96,10 +139,14 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 	static FBuild B;
 	// -SailingDebugWaterspout: a line a spout every 5 s (where it is, its stage, whether it is drawn and where it lands on
 	// screen), and the funnel drawn three times as dense, to tell "not drawn" from "drawn but not seen" in a still.
+	// -SailingDebugWaterspout=2: the forming stub and smoke painted magenta, the water marks three times as strong, and the
+	// line every second with the look's stage values.
 	static SailingArgs::FCachedFlag DebugArg(TEXT("SailingDebugWaterspout"));
+	const int32 DebugLevel = SailingSpoutLookArgs::DebugLevel();
+	const FWaterspoutLook* Look = SailingSpoutLookArgs::Get();
 	static double NextLog = 0.0;
 	const bool bLog = DebugArg.Get() && (Now >= NextLog || Now < NextLog - 10.0);
-	if (bLog) NextLog = Now + 5.0;
+	if (bLog) NextLog = Now + (DebugLevel >= 2 ? 1.0 : 5.0);
 	const APlayerController* LogPC = bLog ? UGameplayStatics::GetPlayerController(this, 0) : nullptr;
 	if (bLog)
 	{
@@ -122,6 +169,16 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 				Now - S.StartTime, S.LifeSeconds, S.FunnelTipS(Now), S.SprayRing(Now), S.FunnelOpacityAt(0.3, Now), S.FunnelRadiusAt(0.3, Now),
 				SpoutMeshes.IsValidIndex(I) && SpoutMeshes[I] ? (SpoutMeshes[I]->IsVisible() ? TEXT("shown") : TEXT("hidden")) : TEXT("none yet"),
 				bFoot ? TEXT("on") : TEXT("off"), PxFoot.X, PxFoot.Y, bMid ? TEXT("on") : TEXT("off"), PxMid.X, PxMid.Y);
+			if (Look)
+			{
+				double SkS = 0.0, SkR = 0.0, SkH = 0.0;
+				SpoutLook::Skirt(S, *Look, Now, SkS, SkR, SkH);
+				const Vec3 TopOff = SpoutLook::AxisOffsetAt(S, *Look, 1.0, Now);
+				SAIL_LOG(Display, TEXT("Waterspout look: spout %d life %.3f, tip %.3f (stub %.2f), radius at 0.5 %.1f m, opacity at 0.5 %.2f, lean %.1f deg, decay %.2f, end %.2f, skirt %.2f %.1f m wide %.1f m high, marks %.2f"),
+					I, S.LifeFrac(Now), SpoutLook::TipS(S, *Look, Now), SpoutLook::StubLength(S, *Look, Now), SpoutLook::RadiusAt(S, *Look, 0.5, Now),
+					SpoutLook::OpacityAt(S, *Look, 0.5, Now), FMath::RadiansToDegrees(FMath::Atan2(FMath::Sqrt(TopOff.X * TopOff.X + TopOff.Y * TopOff.Y), S.CloudBaseM)),
+					SpoutLook::DecayPhase(S, *Look, Now), SpoutLook::EndPhase(S, *Look, Now), SkS, 2.0 * SkR, SkH, SpoutLook::MarkWeight(S, Now));
+			}
 		}
 		const bool bHas = !bOff && I < Field.Num && Field.Spouts[I].Alive(Now);
 		if (!bHas)
@@ -132,8 +189,15 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 		const FWaterspout& S = Field.Spouts[I];
 		const Vec3 Foot = S.FootAt(Now);
 		const double Dist = FMath::Sqrt(FMath::Square(Foot.X - Cam.X) + FMath::Square(Foot.Y - Cam.Y));
-		const double Tip = S.FunnelTipS(Now);
-		const double Ring = S.SprayRing(Now);
+		const double Tip = Look ? SpoutLook::TipS(S, *Look, Now) : S.FunnelTipS(Now);
+		double Ring = 0.0, RingR = 0.0, RingH = 0.0;
+		if (Look) SpoutLook::Skirt(S, *Look, Now, Ring, RingR, RingH);
+		else
+		{
+			Ring = S.SprayRing(Now);
+			RingR = S.SprayRingRadius(Now);
+			RingH = S.SprayRingHeight(Now);
+		}
 		if (Dist > kDrawKm * 1000.0 || (Tip >= 0.999 && Ring <= 0.0))
 		{
 			if (SpoutMeshes.IsValidIndex(I) && SpoutMeshes[I]) SpoutMeshes[I]->SetVisibility(false);
@@ -165,7 +229,8 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 		const double H = S.CloudBaseM;
 		const bool bFar = Dist > kFarM;
 		const int32 Rings = bFar ? kRingsFar : kRingsNear, Sides = bFar || bMedium ? kSidesFar : kSidesNear;
-		const double Unravel = S.Unravel(Now);
+		// Main's wriggle grows with its unravelling; the look's with its decay.
+		const double Unravel = Look ? FMath::SmoothStep(0.0, 1.0, SpoutLook::DecayPhase(S, *Look, Now)) : S.Unravel(Now);
 		const double Age = Now - S.StartTime;
 		// Metres per pixel at a metre's distance (the view's width): far off, the rope is held at 1.5 px wide and fades by as
 		// much instead of thinning to a broken hairline (the Mac, Dec 8: at 6 km its lower half drew as a dashed line).
@@ -184,12 +249,12 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 			B.Tube(Rings, Sides, S.Spin, S.Seed, [&](int32 K, FVector& C, double& R, double& A, double& Sh)
 			{
 				Sh = Tip + (1.0 - Tip) * (double(K) / (Rings - 1));
-				const Vec3 Ax = S.AxisAt(Sh * H, Now);
+				const Vec3 Off = Look ? SpoutLook::AxisOffsetAt(S, *Look, Sh, Now) : S.AxisAt(Sh * H, Now) - Foot;
 				const double Wig = Unravel * 0.5 * S.CoreRadius * (1.0 + 4.0 * Sh);
 				const double Wx = Wig * FMath::Sin(Sh * 11.0 + 0.2 * Age + 6.0 * S.Seed), Wy = Wig * FMath::Sin(Sh * 7.0 + 0.13 * Age + 2.0);
-				C = FVector(Ax.X - Foot.X + Wx, Ax.Y - Foot.Y + Wy, Sh * H) * CmPerMeter;
-				R = S.FunnelRadiusAt(Sh, Now) * CmPerMeter;
-				A = S.FunnelOpacityAt(Sh, Now);
+				C = FVector(Off.X + Wx, Off.Y + Wy, Sh * H) * CmPerMeter;
+				R = (Look ? SpoutLook::RadiusAt(S, *Look, Sh, Now) : S.FunnelRadiusAt(Sh, Now)) * CmPerMeter;
+				A = Look ? SpoutLook::OpacityAt(S, *Look, Sh, Now) : S.FunnelOpacityAt(Sh, Now);
 				const double MinR = 0.75 * MPerPxPerM * FVector::Dist(Origin + C, CameraPos);   // cm: 0.75 px at its distance
 				if (R > 0.0 && R < MinR) { A *= R / MinR; R = MinR; }
 			});
@@ -202,6 +267,12 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 					Dense->SetScalarParameterValue(TEXT("Density"), 2.1f);
 					M->SetMaterial(0, Dense);
 				}
+				// Level 2: the stub painted while it forms (before the funnel nears the water), the funnel's own grey after.
+				if (UMaterialInstanceDynamic* Dense = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0)); Dense && DebugLevel >= 2 && Look)
+				{
+					const bool bForming = S.LifeFrac(Now) < FWaterspout::kSprayAt;
+					Dense->SetVectorParameterValue(TEXT("FunnelColor"), bForming ? FLinearColor(1.f, 0.f, 1.f, 1.f) : FLinearColor(0.62f, 0.64f, 0.68f, 1.f));
+				}
 			}
 			else if (M->GetMaterial(0) != SpoutMaterial) M->SetMaterial(0, SpoutMaterial);
 		}
@@ -209,9 +280,15 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 		{
 			M->ClearMeshSection(0);
 		}
-		// Section 1: the spray skirt at the foot: a flared ring of spray, densest at the water (M_Waterspout's Skirt = 1).
-		const double RingR = S.SprayRingRadius(Now), RingH = S.SprayRingHeight(Now);
+		// Section 1: the spray skirt at the foot: a flared ring of spray, densest at the water (M_Waterspout's Skirt = 1); with
+		// the look, first the forming smoke, a few metres high. Far off it is held 2 px tall and fades by as much (at 2 km a
+		// 4 m smoke is about 2 px on a 1080p screen).
 		B.Reset();
+		if (Look && RingH > 0.0 && MPerPxPerM > 0.0)
+		{
+			const double MinH = 2.0 * MPerPxPerM * FVector::Dist(Origin, CameraPos) / CmPerMeter;
+			if (RingH < MinH) { Ring *= RingH / MinH; RingH = MinH; }
+		}
 		if (Ring > 0.0 && RingH > 0.5)
 		{
 			B.Tube(kSkirtRings, Sides, S.Spin, S.Seed, [&](int32 K, FVector& C, double& R, double& A, double& Sh)
@@ -228,6 +305,14 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 				UMaterialInstanceDynamic* Skirt = UMaterialInstanceDynamic::Create(SpoutMaterial, M);
 				Skirt->SetScalarParameterValue(TEXT("Skirt"), 1.f);
 				M->SetMaterial(1, Skirt);
+			}
+			if (DebugLevel >= 2 && Look)
+			{
+				if (UMaterialInstanceDynamic* Skirt = Cast<UMaterialInstanceDynamic>(M->GetMaterial(1)))
+				{
+					const bool bSmoke = S.LifeFrac(Now) < FWaterspout::kSprayAt - 0.02;
+					Skirt->SetVectorParameterValue(TEXT("SprayColor"), bSmoke ? FLinearColor(1.f, 0.f, 1.f, 1.f) : FLinearColor(0.86f, 0.88f, 0.9f, 1.f));
+				}
 			}
 		}
 		else if (M->GetNumSections() > 1)
