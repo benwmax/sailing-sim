@@ -13,12 +13,30 @@
   - the standing rig (shrouds, stays, spreaders, the trapeze wire) and the mast.
 - **What isn't checked:** a few centimetres at each end of a line, where it meets its block, the clew or a hand.
 
-Everything it finds is listed. It fails when one of these happens in more than two samples of a boat:
+A single sheet centreline sample deeper than the rope radius plus 1.5 cm inside the boat fails the audit.
+The check excludes the first and last 6 cm along the chord at the fittings. The test also compares the
+length along each drawn line with the straight distance between its ends. It lists detours above 1.4 times
+that distance plus 10 cm. This flags spikes even when the entire rope clears the hull.
 
-- a sheet more than 10 cm into the solid boat, away from its fittings;
-- a sheet through a wire or the mast, away from both its ends;
+The following fail when they occur in more than two samples of a boat for the same line type.
+
+- a drawn length greater than twice the straight distance plus 10 cm
+- a vang more than 10 cm into the boat and over 40 cm from its fittings
+- a sheet through a wire or the mast, away from both its ends
 - a sheet more than 4 cm into a sailor, away from a hand holding it and off the deck. A line on the deck or the cockpit
   floor under a sailor is sat or lain on, which is realistic.
+
+## How sheets drape
+
+The sailing model limits the sail angles from sheet trim. The visual rig separately draws a parabola
+between fittings, with sag from slack and gravity in the boat frame. In `UpdateModelRig`, each ring
+gets enough vertical lift to clear the deck, roof, cockpit or net by the rope radius plus 1 mm.
+The solver interpolates lift between supports so the rope keeps its free sag between them.
+It checks the straight spans between rings against the boat, crew and lifelines, resolving the
+deepest contact on each span before bridging again. The fittings stay fixed.
+
+The audit uses the boat's simplified collision surfaces and the centreline before camera widening.
+It can miss shallow intersections, individual pieces of deck hardware and contacts between samples.
 
 ## What it found on main (b236e158), and the fixes
 
