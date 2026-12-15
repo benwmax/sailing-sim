@@ -208,7 +208,13 @@ public:
 	int32 FoliageQuality = -1;
 	UPROPERTY(config, EditAnywhere, Category = "Graphics")
 	int32 ViewDistanceQuality = -1;
-	/** Motion blur: -1 Auto (the tier's camera look), 0 off, 1 on. */
+	/**
+	 * Motion blur: 1 on; anything else is off for a player (the default, -1, and 0). Bean's call for the Dec 22 release
+	 * ("Default Off", Dec 15): in real-time play the tier's light blur smeared the water and the wake on 50-86 frames a
+	 * take on the Mac, and none with it off. Until then -1 was Auto (the tier's camera look), and every older save holds
+	 * that -1 untouched, so it reads as off with no save migration. Benches (IsMeasuring) still take the tier's look, and
+	 * a capture camera that asks for blur (film mode) keeps it: BlurRow, BlurQualityFor.
+	 */
 	UPROPERTY(config, EditAnywhere, Category = "Graphics")
 	int32 MotionBlur = -1;
 	/** Wait for the display's refresh (r.VSync). */
@@ -316,6 +322,16 @@ public:
 	bool IsShowCrew() const;
 	/** -SailingShowCrew=0|1, or -1 when the command line doesn't say. */
 	static int32 ShowCrewArg();
+	/** The Motion blur row in effect: 1 on, 0 off, -1 the tier's own look (benches, or -SailingBlurRow=-1 to compare). */
+	int32 BlurRow() const;
+	/** -SailingBlurRow=-1|0|1 for this run (not saved): -1 the tier's look (the old Auto), 0 off, 1 on; -2 when the
+	 *  command line doesn't say. */
+	static int32 BlurRowArg();
+	/** BlurRow from the saved row, the -SailingBlurRow argument (-2 none) and whether this is a bench. */
+	static int32 BlurRowFor(int32 Saved, int32 Arg, bool bMeasuring) { return (Arg >= -1) ? Arg : (bMeasuring ? -1 : (Saved == 1 ? 1 : 0)); }
+	/** r.MotionBlurQuality for a BlurRow: 4 on, 0 off, -1 leave it (the tier's look; or off while a capture camera asks for
+	 *  blur, which sets 4 itself: ASailboatPawn::BeginCapture). */
+	static int32 BlurQualityFor(int32 Row, bool bCaptureBlur) { return Row > 0 ? 4 : ((Row < 0 || bCaptureBlur) ? -1 : 0); }
 	/** Lightning flashes are reduced: -SailingReduceFlashes=0|1 decides, otherwise bReduceFlashes. */
 	bool IsReduceFlashes() const;
 	/** -SailingReduceFlashes=0|1, or -1 when the command line doesn't say. */

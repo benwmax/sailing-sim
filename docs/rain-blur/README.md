@@ -44,7 +44,8 @@ A rain term, 1 with no rain and 0 once rain streaks are drawn round the camera, 
   0.17), and moves at most 1 per second both ways, so the blur never pops. A new environment (a load, the cast-off
   reload) starts at its target.
 - The player's Motion blur row keeps working: Off sets `r.MotionBlurQuality 0` (no blur in any weather); On means "on,
-  except in rain". `MotionBlurMax` is untouched.
+  except in rain". `MotionBlurMax` is untouched. From the Dec 22 release the row is Off by default and has no Auto
+  (`docs/motion-blur-default/`), so the rain term only matters for a player who turns it On, for benches and for film mode.
 - No material change.
 
 Switches:

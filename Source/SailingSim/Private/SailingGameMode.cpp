@@ -973,9 +973,11 @@ void ASailingGameMode::ApplyQualitySettings()
 	else if (Quality == ESailingQuality::Low) AAVar->Set(ProjectAA, ECVF_SetByCode);   // Auto, or DLSS where it can't run
 	if (IConsoleVariable* DLSSVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.NGX.DLSS.Enable"))) DLSSVar->Set(DLSS >= 0 ? 1 : 0, ECVF_SetByCode);
 	// The Motion blur row: on or off over the tier's camera look (ASailingEnvironment::ApplyCameraLook sets the amount).
-	if (USailingSettings::Override(S->MotionBlur) >= 0)
+	// Off by default from the Dec 22 release (USailingSettings::MotionBlur); benches keep the tier's look, and film mode's
+	// capture camera keeps its own blur.
+	if (const int32 BlurQuality = USailingSettings::BlurQualityFor(S->BlurRow(), CaptureMotionBlurAmount(SailingArgs::Dev()) > 0.f); BlurQuality >= 0)
 	{
-		IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionBlurQuality"))->Set(S->MotionBlur == 0 ? 0 : 4, ECVF_SetByCode);
+		IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionBlurQuality"))->Set(BlurQuality, ECVF_SetByCode);
 	}
 	// Film mode (FilmMode.h): the offline quality boost over the tier (the measuring switches below still win).
 	if (IsFilmMode())

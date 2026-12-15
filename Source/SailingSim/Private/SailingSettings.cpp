@@ -93,6 +93,25 @@ int32 USailingSettings::ShowCrewArg()
 	return Arg;
 }
 
+int32 USailingSettings::BlurRowArg()
+{
+	static uint32 Gen = MAX_uint32;
+	static int32 Arg = -2;
+	if (Gen != SailingArgs::Generation())
+	{
+		Gen = SailingArgs::Generation();
+		Arg = -2;
+		int32 V = 0;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingBlurRow="), V)) Arg = FMath::Clamp(V, -1, 1);
+	}
+	return Arg;
+}
+
+int32 USailingSettings::BlurRow() const
+{
+	return BlurRowFor(MotionBlur, BlurRowArg(), IsMeasuring());   // benches keep the tier's camera look, as before
+}
+
 bool USailingSettings::IsShowCrew() const
 {
 	const int32 Arg = ShowCrewArg();

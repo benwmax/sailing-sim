@@ -63,10 +63,10 @@ namespace SailGraphicsRows
 		using namespace SailGraphicsRowsImpl;
 		USailingSettings* S = USailingSettings::Get();
 		TWeakObjectPtr<ASailingGameMode> Mode = GM;
-		static const TArray<int32> BlurValues = { -1, 0, 1 };
-		return SNew(SSailChoice).Label(TEXT("Motion blur")).Options({ TEXT("Auto"), TEXT("Off"), TEXT("On") })
-			.Index_Lambda([S]() { return IndexOf(BlurValues, S->MotionBlur); })
-			.OnChanged_Lambda([S, Mode](int32 I) { S->MotionBlur = BlurValues[I]; S->Save(); if (Mode.IsValid()) Mode->ApplyQualitySettings(); });
+		// Off and On only (Dec 22 release, Bean's "Default Off"): the old Auto (-1, still in older saves) shows and acts as Off.
+		return SNew(SSailChoice).Label(TEXT("Motion blur")).Options({ TEXT("Off"), TEXT("On") })
+			.Index_Lambda([S]() { return S->MotionBlur == 1 ? 1 : 0; })
+			.OnChanged_Lambda([S, Mode](int32 I) { S->MotionBlur = I == 1 ? 1 : 0; S->Save(); if (Mode.IsValid()) Mode->ApplyQualitySettings(); });
 	}
 
 	TSharedRef<SWidget> RenderScale(ASailingGameMode* GM, bool bNote)
