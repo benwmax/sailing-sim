@@ -13,12 +13,30 @@
   - the standing rig (shrouds, stays, spreaders, the trapeze wire) and the mast.
 - **What isn't checked:** a few centimetres at each end of a line, where it meets its block, the clew or a hand.
 
-Everything it finds is listed. It fails when one of these happens in more than two samples of a boat:
+Everything it finds is listed, including lines drawn more than 1.4 times the distance between their ends plus 10 cm
+(the rope lay's knots and coiled tails are long on purpose, so this is listed, not failed). It fails when one of these
+happens in more than two samples of a boat:
 
 - a sheet more than 10 cm into the solid boat, away from its fittings;
 - a sheet through a wire or the mast, away from both its ends;
 - a sheet more than 4 cm into a sailor, away from a hand holding it and off the deck. A line on the deck or the cockpit
   floor under a sailor is sat or lain on, which is realistic.
+
+## How sheets drape
+
+The sailing model limits the sail angles from sheet trim. The player's boat lays its ropes with the rope lay and rope
+physics (docs/rope-lay, docs/rope-sim). AI boats, ghosts and `-SailingClassicRopes` use the classic lay, which draws a
+parabola between fittings, with sag from slack and gravity in the boat frame. In the classic lay (`UpdateModelRig`), each ring
+gets enough vertical lift to clear the deck, roof, cockpit or net by the rope radius plus 1 mm.
+The solver interpolates lift between supports so the rope keeps its free sag between them.
+It checks the straight spans between rings against the boat, crew and lifelines, resolving the
+deepest contact on each span before bridging again. The fittings stay fixed.
+
+This audit samples the player's boat, so it checks the rope lay; the classic lay's bridging (ported Dec 15 from
+`codex/sheet-hull-clearance` 01036d175, written against an older main) is not exercised by it.
+
+The audit uses the boat's simplified collision surfaces and the centreline before camera widening.
+It can miss shallow intersections, individual pieces of deck hardware and contacts between samples.
 
 ## What it found on main (b236e158), and the fixes
 

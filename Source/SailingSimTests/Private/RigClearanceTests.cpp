@@ -637,6 +637,14 @@ bool FVisualSheetClearanceTest::RunTest(const FString& Parameters)
 				if (Len < 5.0) continue;
 				const bool bHeld = What.Contains(TEXT("tail"));
 				const FString At = FString::Printf(TEXT("%s; the line (%.0f, %.0f, %.0f) to (%.0f, %.0f, %.0f)"), *State, L.A.X, L.A.Y, L.A.Z, L.B.X, L.B.Y, L.B.Z);
+				// A line drawn much longer than the distance between its ends (listed, not failed: the rope lay's knots and coiled
+				// tails are long on purpose; a spike over a buried fitting shows here too).
+				double Arc = 0.0;
+				for (int32 I = 1; I < L.Points.Num(); ++I) Arc += FVector::Dist(L.Points[I - 1], L.Points[I]);
+				if (Arc > Len * 1.4 + 10.0)
+				{
+					Note(Found, FString::Printf(TEXT("%s: %s drawn long"), *BoatName, *What), FString::Printf(TEXT("%.1f cm drawn, %.1f cm between ends, %s"), Arc, Len, *At));
+				}
 				constexpr int32 NumU = 32;
 				for (int32 K = 1; K < NumU; ++K)
 				{
