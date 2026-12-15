@@ -1416,19 +1416,17 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 
 	// Jib sheets: the working sheet (leeward) from the clew through its lead to the winch, nearly straight under load;
 	// the lazy sheet over the cabin top to the windward lead, drooping.
-	// A self-tacking jib (the Lagoon's) has one sheet, from the clew down to its car on the track and aft to the leeward
-	// winch: the second set of lines lies on it (the rig mesh keeps its vertex count).
+	// Each genoa has a working sheet and a lazy sheet, including the cruising cat.
 	if (Boat.GetConfig().HasJib() && Has(ModelHull, TEXT("JibLead_S")))
 	{
-		const bool bSelfTacker = Boat.GetConfig().Type == EBoatType::Lagoon42;
 		for (const TCHAR* Tag : { TEXT("S"), TEXT("P") })
 		{
-			const bool bWorking = bSelfTacker || (Tag[0] == TEXT('S')) == (S.JibSide > 0);
-			const TCHAR* Side = bSelfTacker ? (S.JibSide > 0 ? TEXT("S") : TEXT("P")) : Tag;
+			const bool bWorking = (Tag[0] == TEXT('S')) == (S.JibSide > 0);
+			const TCHAR* Side = Tag;
 			const uint8 Look = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
 			// (rope physics: the sheet from the clew to its lead is one piece of rope working and lazy, the part from the lead
-			// to the winch another; a self-tacker's two sets of lines lie on one another and stay the lay)
-			const uint32 SheetPiece = bSelfTacker ? kNeverLoose : 10u + Look, LeadPiece = bSelfTacker ? kNeverLoose : 20u + Look;
+			// to the winch another)
+			const uint32 SheetPiece = 10u + Look, LeadPiece = 20u + Look;
 			const FVector Lead = RigPoint(ModelHull, *FString::Printf(TEXT("JibLead_%s"), Side));
 			const FVector Winch = RigPoint(ModelHull, *FString::Printf(TEXT("JibWinch_%s"), Side));
 			// Rope realism 2: each sheet is tied to the clew with a bowline (ASA 101), the two side by side on the cringle;
@@ -1445,7 +1443,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// -SailingNoRopeSim, Low) and the square-rigger keep the model's way.
 			const FBoatConfig& JibCfg = Boat.GetConfig();
 			const double MastXCm = JibCfg.MastX * CmPerMeter;
-			if (bRopePhysics && !bSelfTacker && !JibCfg.HasSquareRig() && LazyVia.X < MastXCm)
+			if (bRopePhysics && !JibCfg.HasSquareRig() && LazyVia.X < MastXCm)
 			{
 				const double LazyFront = MastXCm + Sailing::RopeSim::LazySheetFront(RopeMastRadiusCm(JibCfg), JibSheetR, MastXCm - Lead.X, Lead.Y);
 				const double LazyFloor = CrewFloorZ(JibCfg, LazyFront / CmPerMeter, 0.0, bModelTravelerBridge);
@@ -1458,8 +1456,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				const FVector To = bWorking ? Lead : LazyVia;
 				Vec3 KX, KY, KZ;
 				RopeKnots::Frame(ToVec3(To - JibClewCm), Vec3(0.0, 0.0, 1.0), KX, KY, KZ);
-				const FVector Beside = bSelfTacker ? FVector::ZeroVector : ToFVector(KZ) * ((Tag[0] == TEXT('S') ? 1.0 : -1.0) * 0.8 * (bJClass ? 2.0 * JibSheetR : 0.9));
-				ClewEnd = AddKnot(RopeKnots::EKnot::Bowline, JibClewCm + Beside, To - JibClewCm, JibSheetR, Look, bSelfTacker && Tag[0] == TEXT('P'));
+				const FVector Beside = ToFVector(KZ) * ((Tag[0] == TEXT('S') ? 1.0 : -1.0) * 0.8 * (bJClass ? 2.0 * JibSheetR : 0.9));
+				ClewEnd = AddKnot(RopeKnots::EKnot::Bowline, JibClewCm + Beside, To - JibClewCm, JibSheetR, Look, false);
 			}
 			if (bWorking)
 			{

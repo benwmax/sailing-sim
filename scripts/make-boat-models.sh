@@ -27,6 +27,14 @@ grep -E "^Gear:" "$ARTIFACTS/blender-gear.log" || true
 for PAIR in sunfish:Sunfish ilca7:ILCA7 catalina22:Catalina22 catalina30:Catalina30 hobie16:Hobie16 corsair880:Corsair880 lagoon42:Lagoon42; do
 	KEY="${PAIR%%:*}"; TAG="${PAIR#*:}"
 	"$ARTIFACTS/boat-export" "$KEY" "$MODELS/$KEY.json"
+	if [[ "$TAG" == Lagoon42 ]]; then
+		L42="$REPO_ROOT/Tools/shipkit/lagoon42"
+		BUILD="$ARTIFACTS/lagoon42-build"
+		mkdir -p "$BUILD"
+		"$BLENDER" -b --factory-startup --python-exit-code 1 -P "$L42/build_lagoon42.py" -- "$BUILD" > "$ARTIFACTS/blender-Lagoon42.log" 2>&1
+		"$BLENDER" -b --factory-startup "$BUILD/lagoon42.blend" --python-exit-code 1 -P "$REPO_ROOT/Tools/shipkit/leopard45/build_leopard45.py" -- "$MODELS" "$REPO_ROOT/Content/TerrainData/Ships/Leopard45.walk" >> "$ARTIFACTS/blender-Lagoon42.log" 2>&1
+		continue
+	fi
 	"$BLENDER" -b --factory-startup -noaudio -P "$REPO_ROOT/Tools/blender/build_fleet.py" -- "$MODELS/$KEY.json" "$TAG" "$MODELS" > "$ARTIFACTS/blender-$TAG.log" 2>&1 \
 		|| { tail -30 "$ARTIFACTS/blender-$TAG.log"; exit 1; }
 	grep -E "^$TAG: LOA" "$ARTIFACTS/blender-$TAG.log" || true

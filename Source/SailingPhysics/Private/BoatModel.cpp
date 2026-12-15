@@ -30,7 +30,7 @@ namespace Sailing
 		case EBoatType::Catalina30: return "Catalina 30";
 		case EBoatType::Hobie16: return "Hobie 16";
 		case EBoatType::Corsair880: return "Corsair 880";
-		case EBoatType::Lagoon42: return "Lagoon 42";
+		case EBoatType::Lagoon42: return "Leopard 45";
 		case EBoatType::Maxi: return "Maxi 100";
 		case EBoatType::Bluebonnet: return "Bluebonnet";
 		case EBoatType::Commonwealth: return "Commonwealth";
@@ -51,7 +51,7 @@ namespace Sailing
 		case EBoatType::Catalina30: return "Cruiser 30";
 		case EBoatType::Hobie16: return "Beach Cat 16";
 		case EBoatType::Corsair880: return "Trimaran 29";
-		case EBoatType::Lagoon42: return "Cruising Cat 42";
+		case EBoatType::Lagoon42: return "Cruising Cat 45";
 		case EBoatType::Maxi: return "Maxi 100";
 		case EBoatType::Bluebonnet: return "Bluebonnet";
 		case EBoatType::Commonwealth: return "Commonwealth";

@@ -2928,6 +2928,8 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 	{
 		Eye = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(Helm->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 	}
+	// Stand at the raised helm so the sightline clears the coachroof even with crew hidden.
+	if (C.Type == EBoatType::Lagoon42) Eye = FVector(-2.62, 2.34, 3.68) * CmPerMeter;
 	// A ship's wheel (the frigate's double wheel, about 1.8 m across) fills the view from behind its hub: the eye stands at
 	// the weather side of it, clear of the rim, where her deck and sails show past it (Nov 30 2026). -SailingWheelEyeBehind
 	// keeps the helm's own head.
