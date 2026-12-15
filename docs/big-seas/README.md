@@ -142,6 +142,11 @@ PC: MSVC build and the same tests.
 
 ## Left for later
 
+- Reads (Dec 15 2026): the PC measured +4.4 ms of water CPU and +7 ms of game thread on Ultra 4K in the gale with big seas
+  on (#934). `Height` read all six fields of both keys of 13 cascades, the corners worked out per field: 18 times classic's
+  read. `FOceanSeas::ReadKeys` now finds the corners once per cascade for both keys and reads only the fields asked for
+  (height alone for `Height`), wrapping by mask: 3 times faster, the same values to the bit. A read is still 6 to 11 times
+  classic's (13 cascades against 2); the Cost check prints it and fails past 16.
 - On by default since Dec 15 2026 (`SailingSim.Physics.BigSeas.DefaultOn`). Cost measured on the Mac (#934, 7f38e91): +1.1 to
   1.35 ms GPU on the Gulf and Ocean gale views (Ocean gale High 52.6 -> 49.7 fps). If GPU water (#902) moves the long waves to
   the GPU too, the physics keeps this CPU copy. CLAUDE.md's "off by default" line needs Bean's label to correct.

@@ -141,8 +141,9 @@ namespace Sailing
 		double HsTotal = 0.0, HsWind = 0.0, Tm01 = 0.0, MeanDir = 0.0;
 		std::vector<FWaveBand> BandList;
 
-		/** Bilinear read of all six fields of one grid at a map point. */
-		void ReadGrid(int C, const FGrid& Grid, double X, double Y, float* Out) const;
+		/** Fields [First, First + Count) of cascade C at a map point, blended between the two keys about T; OutRate (optional)
+		 * gets each field's change per second between the keys. */
+		void ReadKeys(int C, double T, double X, double Y, int First, int Count, double* Out, double* OutRate = nullptr) const;
 
 		static constexpr int CacheSize = 8;
 		mutable std::array<std::array<FGrid, CacheSize>, NumCascades> Cache;
