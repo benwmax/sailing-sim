@@ -196,6 +196,7 @@ private:
 	bool bTreeLooks = true;
 	bool bTreeLean = true;   // measuring: -SailingNoTreeLean
 	TArray<struct FTreeInstance> ModelTrees;
+	FShoreGroves ShoreGroves;
 	FVector2D TreeCenter = FVector2D(1e12, 1e12);
 	/** Regroups move only the trees that cross a band's edge, and the mid and far crowns live in 2 km tiles (one component
 	 *  per tile, band and model, cloned from TreeMid / TreeFar), so a regroup touches only the components along the band

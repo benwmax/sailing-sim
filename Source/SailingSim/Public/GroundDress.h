@@ -35,6 +35,12 @@ namespace SailingGround
 		TMap<FIntPoint, TArray<FVector2D>> Houses;
 		/** The club's lawn: a box round each club building (map metres). */
 		TArray<FBox2D> Lawns;
+		struct FClubLawn { FVector2D Centre, Axis, Half; };
+		TArray<FClubLawn> ClubLawns;
+		/** UV0.x above one adds mowing contrast and foot wear to fully mown ground. */
+		float LawnDetail(double X, double Y) const;
+		TArray<FVector2D> Groves;
+		FBox2D GroveBounds = FBox2D(ForceInit);
 
 		static constexpr double CellM = 50.0;
 		/** Mown this far from a house's centre, with the edge ragged over the next FadeM (a mower's line is never straight). */

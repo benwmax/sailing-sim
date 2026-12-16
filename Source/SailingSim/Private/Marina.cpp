@@ -49,6 +49,42 @@ bool FMarina::Load(const FString& Path)
 	TSharedPtr<FJsonObject> Root;
 	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root) return false;
 	Name = Root->GetStringField(TEXT("name"));
+	Habitat = {};
+	bClubDetails = false;
+	Root->TryGetBoolField(TEXT("club_details"), bClubDetails);
+	bClubGrounds = false;
+	Root->TryGetBoolField(TEXT("club_grounds"), bClubGrounds);
+	bClubGrounds &= bClubDetails;
+	bDockLife = false;
+	Root->TryGetBoolField(TEXT("dock_life"), bDockLife);
+	bDockMotion = false;
+	Root->TryGetBoolField(TEXT("dock_motion"), bDockMotion);
+	bDockConstruction = false;
+	Root->TryGetBoolField(TEXT("dock_construction"), bDockConstruction);
+	bDockSurfaces = false;
+	Root->TryGetBoolField(TEXT("dock_surfaces"), bDockSurfaces);
+	bMooredDetail = false;
+	Root->TryGetBoolField(TEXT("moored_detail"), bMooredDetail);
+	const TSharedPtr<FJsonObject>* HabitatJson = nullptr;
+	if (Root->TryGetObjectField(TEXT("shore_habitat"), HabitatJson))
+	{
+		auto Read = [&](const TCHAR* Key, float& Value, float Min, float Max)
+		{
+			(*HabitatJson)->TryGetNumberField(Key, Value);
+			Value = FMath::Clamp(Value, Min, Max);
+		};
+		Read(TEXT("grass_cover"), Habitat.Grass, 0.f, 1.f);
+		Read(TEXT("stone_cover"), Habitat.Stone, 0.f, 1.f);
+		Read(TEXT("bank_top_m"), Habitat.BankTop, 0.4f, 4.f);
+		Read(TEXT("reach_m"), Habitat.Reach, 0.f, 180.f);
+		Read(TEXT("armour_m"), Habitat.ArmourM, 0.f, 1.6f);
+		Read(TEXT("shingle_cover"), Habitat.Shingle, 0.f, 1.f);
+		Read(TEXT("rooted_cuts"), Habitat.Cuts, 0.f, 1.f);
+		Read(TEXT("driftwood"), Habitat.Drift, 0.f, 1.f);
+		Read(TEXT("understory"), Habitat.Understory, 0.f, 1.f);
+		Read(TEXT("grove_cover"), Habitat.Grove, 0.f, 1.f);
+		Read(TEXT("shrub_cover"), Habitat.Brush, 0.f, 1.f);
+	}
 	ReadLines(Root, TEXT("walkways"), Walkways, 0.6f);
 	ReadLines(Root, TEXT("piers"), Piers, 0.9f);
 	ReadLines(Root, TEXT("breakwaters"), Breakwaters, 1.5f);
@@ -162,6 +198,8 @@ void FMarina::PlaceAlongside(TFunctionRef<double(double, double)> DepthAt)
 					B30.Center = Center;
 					B30.HeadingDeg = float(FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)));
 					B30.BoatType = uint8(Sailing::EBoatType::Catalina30);
+					B30.PierY = float(-Side * (0.5 * C30.Beam + 0.35 + 0.12));
+					B30.PierHeight = L.Height;
 					Alongside.Add(B30);
 					break;
 				}

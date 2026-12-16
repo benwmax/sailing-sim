@@ -7424,9 +7424,10 @@ def scan_texture(name, src, folder, kind, flip_green=False):
         tex.set_editor_property("srgb", False)
         tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
         tex.set_editor_property("flip_green_channel", flip_green)
-    elif kind == "rough":
+    elif kind in ("rough", "mask"):
         tex.set_editor_property("srgb", False)
-        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_GRAYSCALE)
+        compression = unreal.TextureCompressionSettings
+        tex.set_editor_property("compression_settings", compression.TC_MASKS if kind == "mask" else compression.TC_GRAYSCALE)
     unreal.EditorAssetLibrary.save_loaded_asset(tex)
     return tex
 
@@ -7482,6 +7483,10 @@ def world_material(name):
 # Autumn and Spring follow the session's date.
 TREE_LOOK = """
 float lumT = dot(c, float3(0.3, 0.59, 0.11));
+// One hue per tree in both LODs. Cooler inner leaf clumps, brighter
+// yellow-green outer growth. The existing seasonal controls take over in fall.
+float flush = smoothstep(0.12,0.88,VC.r) * Dec;
+c *= lerp(float3(0.78,1.04,1.12),float3(1.16,1.29,0.84),flush);
 c = lerp(c * float3(1.45, 1.35, 0.6), c * float3(0.72, 0.9, 1.15), Tint) * (0.75 + 0.55 * frac(Tint * 7.13));   // dark crowns need the range to read
 c = lerp(c, lumT * float3(1.05, 1.25, 0.45) * 1.4, Spring * Dec * 0.6);
 float3 au = lerp(float3(0.30, 0.15, 0.05), float3(0.55, 0.42, 0.06), Hue) * (lumT * 2.2 + 0.02);
@@ -7498,6 +7503,50 @@ def tree_look_inputs(mat, cnode, x, y):
         cp.set_editor_property("collection", world_collection())
         cp.set_editor_property("parameter_name", name)
         connect(cp, "", cnode, name)
+
+
+def build_grove_crown():
+    """Use leaf sprays inside near crowns. Keep the opaque lighting and distance meshes."""
+    atlas = unreal.load_asset(f"{WORLD_FOLDER}/T_LeafAtlas")
+    if not atlas:
+        raise RuntimeError("Build the tree materials before the grove crown")
+    mat = world_material("M_GroveCrown")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    mat.set_editor_property("opacity_mask_clip_value", 0.41)
+    # Two oblique projections avoid pole stretching. Coordinates exclude wind
+    # displacement so each leaf travels with the same part of the tree.
+    code = """
+float3 p = WP * 0.01;
+float2 a = float2(dot(p.xy,float2(0.76,0.65)), p.z+0.34*p.y);
+float2 b = float2(dot(p.xy,float2(-0.65,0.76)), p.z-0.41*p.x);
+float4 front = Texture2DSample(Spray,SpraySampler,a*float2(0.39,0.78)+Tint);
+float4 rear = Texture2DSample(Spray,SpraySampler,b*float2(0.27,0.54)-Hue);
+float coverage = max(front.a,0.87*rear.a);
+// Retain filled centres as individual sprays shrink below pixel size.
+Mask = lerp(coverage,1.0,smoothstep(35.,105.,length(WP-Cam)*0.01));
+float3 col = lerp(rear.rgb*0.68,front.rgb,front.a);
+float3 c = lerp(float3(0.036,0.073,0.021),col*0.84,saturate(coverage));
+""" + TREE_LOOK + W.FLIP_TONE + "return c;\n"
+    c = custom(mat, code, ["WP","Cam","Spray","VC","Tint","Dec","Hue","Autumn","Spring","Flip","PlantPx"],
+               unreal.CustomMaterialOutputType.CMOT_FLOAT3, -280, 0,
+               extra_outputs=[("Mask", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    wp = node(mat, unreal.MaterialExpressionWorldPosition, -1000, -420,
+              world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    connect(wp, "", c, "WP")
+    connect(node(mat, unreal.MaterialExpressionCameraPositionWS, -900, -280), "", c, "Cam")
+    connect(node(mat, unreal.MaterialExpressionTextureObject, -820, -100, texture=atlas), "", c, "Spray")
+    connect(node(mat, unreal.MaterialExpressionVertexColor, -820, 50), "", c, "VC")
+    tree_look_inputs(mat, c, -820, 200)
+    connect(tree_wind(mat, False), "", c, "Flip")
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, -900, 700, collection=world_collection(), parameter_name="PlantWind"), "", c, "PlantPx")
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    MEL.connect_material_property(c, "Mask", unreal.MaterialProperty.MP_OPACITY_MASK)
+    MEL.connect_material_property(node(mat, unreal.MaterialExpressionConstant, -240, 350, r=0.78), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
 
 def build_trees_materials():
@@ -7528,7 +7577,7 @@ c = lerp(c, c * float3(1.15, 1.08, 0.85), VC.r * 0.35);
     connect(vc, "", tint, "VC")
     tree_look_inputs(leaves, tint, -800, 400)
     sss = node(leaves, unreal.MaterialExpressionMultiply, -300, 150)
-    k = node(leaves, unreal.MaterialExpressionConstant3Vector, -500, 200, constant=unreal.LinearColor(0.55, 0.65, 0.3, 1))
+    k = node(leaves, unreal.MaterialExpressionConstant3Vector, -500, 200, constant=unreal.LinearColor(0.71, 0.86, 0.38, 1))
     connect(tint, "", sss, "A")
     connect(k, "", sss, "B")
     # Wet world: leaves take a sheen in the rain (MPC_World.Wetness.x).
@@ -7615,7 +7664,7 @@ c = c * lerp(0.85, 1.15, VC.b) * lerp(0.32, 1.0, VA) * lerp(0.6, 1.1, hollow);
             connect(tiled, "", t, "UVs")
         # A shade darker and greyer than the scan's daylight photo (the old bark's range: 0.16 to 0.30).
         # Wet world: bark goes nearly black and a little glossy in the rain (W.BARK).
-        dim = custom(bark, "float3 col = C * float3(0.62, 0.6, 0.58);\nfloat rough = R;\n" + W.BARK + "Rough = rough;\nreturn col;\n",
+        dim = custom(bark, "float3 col = C * float3(0.69, 0.65, 0.59) * (0.81 + 0.34*smoothstep(0.06,0.29,C.g));\nfloat rough = R;\n" + W.BARK + "Rough = rough;\nreturn col;\n",
                      ["C", "R", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, -100,
                      extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
         connect(tc, "RGB", dim, "C")
@@ -7669,6 +7718,7 @@ float3 bump = float3(0, 0, 0);  // tangent-space slope (x along U, y along V) fr
 // boathouses (custom data 10-15). The baked kit tiles are one mesh per tile with no instance data, so they hash it per
 // 4 m of world plan, with the README's ranges (Fixed water contact) and the world's site from MPC_World.
 float2 wcell = floor(WP.xy / 400.0);
+//@TIMBER_ID
 float wh1 = WHASH((wcell) + float2(12.9898, 78.233));
 float wh2 = WHASH((wcell) + float2(39.346, 11.135));
 float wh3 = WHASH((wcell) + float2(73.156, 52.235));
@@ -7706,6 +7756,7 @@ if (Pattern > 0.5 && Pattern < 1.5)
     float len = 2.4 + 1.2 * frac(b * 7.1);
     float ux = uv.x / len + b * 3.7;
     float piece = floor(ux), fu = frac(ux);
+//@BOARD_CUT
     float pb = WHASH(float2(board * 91.7 + piece * 37.3, 7.0));
     float gap = smoothstep(0.915, 0.935, fv);
     float buttMask = 1.0 - smoothstep(0.0, 0.004 / len, min(fu, 1.0 - fu));
@@ -7725,6 +7776,7 @@ if (Pattern > 0.5 && Pattern < 1.5)
     float knot = step(0.8, kh) * (1.0 - smoothstep(0.03, 0.09, length((float2(frac(kq.x) - 0.5, (fv - 0.25 - 0.5 * frac(kh * 9.0)) * 3.0)) * float2(0.55, 0.25))));
     // Screws over the joists: pairs across each board, 40 cm apart along it (metres from the screw: sx along, sy across).
     float jx = frac(uv.x / 0.4);
+//@DOCK_JOISTS
     float sx = (jx - 0.5) * 0.4, sy = (abs(fv - 0.45) - 0.27) * 0.15;
     float scr = 1.0 - smoothstep(0.004, 0.009, length(float2(sx, sy)));
     // Iron stain: tannin and the screw's iron go blue-black in the wet, a streak along the grain each side of the head.
@@ -7772,6 +7824,7 @@ if (Pattern > 0.5 && Pattern < 1.5)
     float cup = (fv - 0.45) * (0.15 + 0.2 * dkT);
     float ease = smoothstep(0.78, 0.86, fv) - (1.0 - smoothstep(0.0, 0.05, fv));
     bump = float3(0.02 * g2 * 0.3, -cup - 0.6 * ease + (0.02 + 0.08 * dkT) * g1 + 0.3 * ckLine, 0);
+//@DOCK_DECK
 }
 else if (Pattern > 8.5 && Pattern < 9.5)
 {
@@ -7782,6 +7835,7 @@ else if (Pattern > 8.5 && Pattern < 9.5)
     // just above the water, and thickens the growth below.
     float a = uv.x, z = WP.z * 0.01;
     float colH = WHASH(float2(floor(a / 0.9 + 0.5) * 7.3 + floor(WP.x * 0.005) * 1.7 + floor(WP.y * 0.005) * 3.1, 7.0));
+//@PILE_ID
     float wob = sin(z * 0.9 + colH * 20.0) * 0.04;
     float grain = 0.5 + 0.18 * sin((a + wob) * 140.0 + colH * 9.0 + 2.0 * sin(z * 3.1 + a * 20.0)) + 0.14 * sin((a + wob * 2.0) * 330.0 + 3.0 * sin(z * 1.7));
     float crack = exp(-pow((frac((a + wob) * 6.3 + colH) - 0.5) * (46.0 - 26.0 * dkT), 2.0)) * step(0.75 - 0.45 * dkT, frac(colH * 5.3 + floor((a + wob) * 6.3) * 0.37));
@@ -7818,6 +7872,7 @@ else if (Pattern > 8.5 && Pattern < 9.5)
     r = lerp(lerp(lerp(r, 0.78, 1.0 - saturate(dkT * 3.0)), 0.75, wet * 0.6), 0.9, saturate(barn));   // damp, not glossy: at 0.55 the vertical faces mirrored the sky
     r = lerp(r, 0.5, saturate(slime));
     bump = float3((0.15 + 0.25 * dkT) * crack + 0.04 * sin((a + wob) * 140.0) + 0.6 * barn * (frac(bc.x) - 0.5) * shell, 0.6 * barn * (frac(bc.y) - 0.5) * shell, 0);
+//@DOCK_PILE
 }
 else if (Pattern > 10.5 && Pattern < 11.5)
 {
@@ -7947,6 +8002,11 @@ else if (Pattern > 4.15 && Pattern < 4.5)
     // zone up to the stone's wet line (wetM, ragged) damp and darker with a tan clay stain, a green film in its lowest
     // hand's breadth, a pale dried scum line at its top. Above it, dry stone.
     float ringTop = wetM * (0.8 + 0.4 * va);
+    // Mineral staining on porous faces and run-off into recessed seams.
+    float deposit = smoothstep(0.39,0.83,0.55*va+0.30*vb+0.15*vc);
+    float stain = (1.0-smoothstep(0.03,0.92,zw)) * (0.35+0.65*deposit);
+    c *= lerp(float3(1,1,1),float3(0.43,0.49,0.42),stain);
+    c *= (0.78+0.41*deposit) * (1.0-0.26*(1.0-vOpen)*vRind);
     float under = 1.0 - smoothstep(-0.06, 0.04, zw);
     float ringK = (1.0 - smoothstep(ringTop - 0.06, ringTop + 0.02, zw)) * (1.0 - under);
     c = lerp(c, c * 0.45, streak * (1.0 - smoothstep(-0.05, 0.1, ringTop - zw)) * 0.8);
@@ -7957,7 +8017,7 @@ else if (Pattern > 4.15 && Pattern < 4.5)
     r = lerp(r, 0.62, ringK);
     r = lerp(r, 0.45, under);
     // Relief: the grain (3 cm) on fresh faces, softer and broader (11 cm) on the rind.
-    float amp = lerp(0.0016, 0.0011, vRind);
+    float amp = lerp(0.0023, 0.00165, vRind);
     bump = float3((gcx * amp + gbx * 0.0022 * vRind) * 0.85, (gcy * amp + gby * 0.0022 * vRind) * 0.85, 0.0) * (1.0 - under * 0.6);
 }
 else if (Pattern > 3.5 && Pattern < 4.15)
@@ -8139,6 +8199,7 @@ else if (Pattern > 6.5)
     c = lerp(c, c * 0.25, gap);
     c = lerp(c * float3(0.55, 0.6, 0.45), c, saturate(uv.y / 2.5));
 }
+//@DOCK_FITTINGS
 Out = r;
 // docs/wet-world/: build_world_surface pastes wet_world.py's SURFACE in place of the next line.
 //@WET_SURFACE
@@ -8173,8 +8234,172 @@ WET_SURFACE = """// Wet world (docs/wet-world/, wet_world.py SURFACE): decks, ro
 """
 
 
+# Detail is compiled into a separate master so legacy locations and lower tiers pay no texture cost.
+DOCK_FOLDER = WORLD_FOLDER + "/Docks"
+DOCK_MAPS = ("TimberColor", "SurfaceNormal", "SurfaceMask")
+DOCK_JOISTS = """
+    // UV1.y is negative on individual planks. The real edges replace both painted seams.
+    if (UV1.y < 0.0)
+    {
+        float inset = min(0.075, UV1.x * 0.2);
+        float spanWidth = max(0.01, UV1.x - 2.0 * inset);
+        float bays = max(1.0, ceil(spanWidth / 0.4 - 0.001));
+        float screwX = (uv.x - inset) / spanWidth;
+        float joist = clamp(round(screwX * bays), 0.0, bays);
+        jx = 0.5 + (screwX - joist / bays) * spanWidth / 0.4;
+        gap = 0.0;
+        buttMask = 0.0;
+    }
+"""
+DOCK_DECK = """
+    // Sample the interiors of the nine photographed planks. The mesh owns the joints, not the scan.
+    // Gradients follow each board even when a pixel quad straddles two different source strips.
+    float pick = frac(pb * 13.31 + UV1.y * 0.618034);
+    float row = floor(pick * 9.0);
+    // Typed literals keep the conditional expressions single precision on Metal.
+    float mid = row < 0.5f ? 0.067f : (row < 1.5f ? 0.193f : (row < 2.5f ? 0.312f :
+                (row < 3.5f ? 0.423f : (row < 4.5f ? 0.524f : (row < 5.5f ? 0.635f :
+                (row < 6.5f ? 0.748f : (row < 7.5f ? 0.850f : 0.950f)))))));
+    float2 scaleBoard = float2(0.667, 0.55);
+    float2 stBoard = float2(uv.x * scaleBoard.x + frac(17.3 * pick), mid + (fv - 0.46) * 0.0825);
+    float2 gx = ddx(uv) * scaleBoard, gy = ddy(uv) * scaleBoard;
+    float3 scan = Texture2DSampleGrad(TimberColor, TimberColorSampler, stBoard, gx, gy).rgb;
+    float2 relief = Texture2DSampleGrad(SurfaceNormal, SurfaceNormalSampler, stBoard, gx, gy).rg * 2.0 - 1.0;
+    float matte = Texture2DSampleGrad(SurfaceMask, SurfaceMaskSampler, stBoard, gx, gy).r;
+    // Fade the scan before lower mips start averaging neighbouring rows and their dark seams.
+    float resolved = 1.0 - smoothstep(0.02, 0.075, max(length(gx), length(gy)));
+    float face = (1.0 - max(gap, buttMask)) * (1.0 - max(scr, drop)) * resolved;
+    float endDist = min(uv.x, abs(UV1.x - uv.x));
+    float endWear = (1.0 - smoothstep(0.0, 0.085, endDist)) * step(0.01, UV1.x);
+    float3 fiber = scan * float3(5.1, 8.7, 17.5);
+    float lightness = dot(fiber, float3(0.27, 0.60, 0.13));
+    float3 tone = lerp(float3(1.08,0.91,0.73), float3(0.94,0.98,1.02), saturate(silvering + pick * 0.42));
+    c *= lerp(1.0, clamp(lerp(fiber, lightness.xxx, 0.8) * tone, 0.16, 2.0)
+              * (0.76 + 0.32 * pick) * (1.0 - endWear * 0.3), face);
+    bump.xy -= relief * face * (0.66 + 0.22 * dkT);
+    r = saturate(r + face * (0.8 * (matte - 0.86) - 0.09 + 0.08 * endWear));
+    // Recess and worn centre of each paired screw.
+    float ds = length(float2(sx,sy));
+    float recess = (1.0 - smoothstep(0.008,0.012,ds)) * smoothstep(0.004,0.007,ds) * resolved;
+    c *= 1.0 - 0.55 * recess;
+    r = lerp(r, 0.38, scr * (1.0 - recess));
+    Met = max(Met, scr * (1.0 - recess) * 0.64);
+"""
+DOCK_PILE = """
+    // Cylinder U is arc length. Two full repeats close at the seam. Beam U follows the span.
+    bool upright = UV1.x > 0.01;
+    float2 stWood = upright ? float2(uv.x / (3.141593 * max(0.01, UV1.x)), uv.y * 1.17)
+                            : uv.yx * float2(1.9, 1.17);
+    stWood += frac(UV1.y * float2(0.371,0.719));
+    float3 scan = Texture2DSample(TimberColor, TimberColorSampler, stWood).rgb;
+    float2 relief = Texture2DSample(SurfaceNormal, SurfaceNormalSampler, stWood).rg * 2.0 - 1.0;
+    float matte = Texture2DSample(SurfaceMask, SurfaceMaskSampler, stWood).r;
+    float lum = dot(scan, float3(1.9,4.8,1.2));
+    float3 fibers = clamp(scan * float3(6.7,8.1,10.2), 0.08, 2.2);
+    if (!upright)
+    {
+        // Replace the vertical checks on horizontal walers.
+        c = Color.rgb * float3(0.80,0.74,0.67) * (0.7 + 0.3 * blot);
+        bump.xy = 0;
+    }
+    c *= fibers * (0.83 + 0.17 * care);
+    bump.xy -= (upright ? relief : relief.yx) * 0.72;
+    r = clamp(r + (matte - 0.51) * 0.77 - 0.105, 0.35, 0.98);
+    if (UV1.x < -1.5)
+    {
+        // Light falls off rapidly inside the narrow drainage joint.
+        c *= lerp(0.12, 0.92, smoothstep(0.026, 0.040, uv.y));
+        bump.xy *= 0.35;
+    }
+    else if (UV1.x < -0.5)
+    {
+        // Exposed end cut. Offset the pith outside each face and filter the rings at a distance.
+        float2 cut = uv - float2(0.14 * frac(UV1.y * 0.372), -0.03 - 0.1 * frac(UV1.y * 0.179));
+        float phase = length(cut) * 1170.0 + 0.9 * lum;
+        float growth = sin(phase) * (1.0 - smoothstep(1.0, 3.1, fwidth(phase)));
+        c = float3(0.31,0.20,0.112) * (0.6 + 0.36 * saturate(lum) + 0.14 * growth);
+        bump.xy = relief * 0.29 + normalize(cut) * growth * 0.07;
+    }
+    if (upright)
+    {
+        float level = (WP.z - WaterZ) * 0.01;
+        float wick = level + 0.045 * (lum - 1.0) + 0.018 * sin(stWood.x * 12.56637);
+        float damp = 1.0 - smoothstep(0.025,0.155,wick);
+        float crust = (1.0 - smoothstep(0.003,0.027,abs(wick - 0.17))) * saturate(lum - 0.35);
+        c = lerp(c, float3(0.43,0.37,0.27), crust * (0.28 + 0.35 * salt));
+        c *= lerp(1.0, float3(0.39,0.55,0.32), damp * (0.58 + 0.42 * dkD));
+        r = lerp(r, 0.39 + 0.16 * matte, damp);
+        // Polished rope track above the splash zone with darker compressed edges.
+        float track = abs(level - 0.74 - 0.14 * colH - 0.023 * sin(stWood.x * 3.141593));
+        float polish = (1.0 - smoothstep(0.015,0.049,track)) * dkT;
+        c = lerp(c, fibers * float3(0.39,0.29,0.18), polish * 0.65);
+        r = lerp(r,0.44,polish);
+        bump.xy *= 1.0 - 0.48 * polish;
+    }
+"""
+DOCK_FITTINGS = """
+if (Pattern < 0.5 || abs(Pattern - 5.0) < 0.5 || Pattern > 10.5)
+{
+    bool steel = abs(Pattern - 5.0) < 0.5;
+    float2 finishUV = uv * (steel ? 4.0f : 2.2f);
+    float2 relief = Texture2DSample(SurfaceNormal, SurfaceNormalSampler, finishUV).rg * 2.0 - 1.0;
+    bump.xy -= relief * (steel ? 0.62f : 0.87f);
+    if (steel)
+    {
+        float pits = Texture2DSample(SurfaceMask, SurfaceMaskSampler, finishUV).r;
+        c *= 0.7 + 0.45 * pits + 0.16 * blot;
+        r = saturate(r + 0.34 * (pits - 0.55) - 0.08);
+    }
+    else
+    {
+        // Short pale hull transfers and burnished streaks across the black rub rail.
+        float2 streakUV = uv * float2(2.7,38.0);
+        float cut = WHASH(floor(streakUV) + float2(18.3,31.7));
+        float smear = smoothstep(0.76,0.98,cut) * saturate(1.0 - 2.0 * abs(frac(streakUV.x) - 0.5))
+                    * saturate(1.0 - 3.0 * abs(frac(streakUV.y) - 0.5) + relief.y);
+        smear *= 1.0 - smoothstep(0.25, 1.0, fwidth(streakUV.y));
+        c = lerp(c, float3(0.33,0.32,0.26), smear * dkT);
+        r = saturate(r - 0.18 * smear + 0.12 * relief.x);
+    }
+}
+"""
+
+
+def build_marina_surfaces():
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Inputs", "marina-surfaces")
+
+    def timber(base):
+        return [scan_texture("T_" + base + "_" + suffix, os.path.join(src, base + "_" + suffix + "_2k.jpg"),
+                             DOCK_FOLDER, kind)
+                for suffix, kind in (("diff", "color"), ("nor_dx", "normal"), ("rough", "mask"))]
+
+    boards, posts = timber("wood_planks"), timber("rough_wood")
+    def fitting(material):
+        return [boards[0], unreal.load_asset("/Game/Boats/Detail/T_Detail_" + material + "_N"),
+                unreal.load_asset("/Game/Boats/Detail/T_Detail_Metal_M")]
+    rubber = fitting("Rubber")
+    make_kit_surface({"Decking": boards, "Pilings": posts, "Steel": fitting("Metal"), "Tyre": rubber, "Floats": rubber})
+    unreal.log("Marina surfaces complete")
+
+
 def build_world_surface():
-    mat = world_material("M_WorldSurface")
+    make_kit_surface()
+
+
+def make_kit_surface(dock=None):
+    folder = DOCK_FOLDER if dock else WORLD_FOLDER
+    if dock:
+        name = "M_MarinaSurface"
+        path = f"{folder}/{name}"
+        if unreal.EditorAssetLibrary.does_asset_exist(path):
+            mat = unreal.load_asset(path)
+            MEL.delete_all_material_expressions(mat)
+        else:
+            mat = ASSETS.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+        mat.set_editor_property("used_with_instanced_static_meshes", True)
+        mat.set_editor_property("used_with_nanite", True)
+    else:
+        mat = world_material("M_WorldSurface")
     mat.set_editor_property("used_with_static_lighting", False)
     uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0)
     color = vector(mat, "Color", (0.6, 0.6, 0.58, 1), -900, 100)
@@ -8187,10 +8412,33 @@ def build_world_surface():
     night.set_editor_property("collection", world_collection())
     night.set_editor_property("parameter_name", "Night")
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
-    c = custom(mat, HASH12_HLSL + WORLD_SURFACE_CODE.replace("//@WET_SURFACE", WET_SURFACE), ["UV", "Color", "Rough", "Pattern", "Windows", "Glow", "Night", "WP", "Site", "UV1", "Metal", "VC", "Wetness"] + [f"CD{k}" for k in range(10, 16)],
+    code = WORLD_SURFACE_CODE.replace("//@WET_SURFACE", WET_SURFACE)
+    extra = {}
+    if dock:
+        blocks = {
+            "BOARD_CUT": "if (UV1.y < 0.0) piece = 0.0;",
+            "DOCK_JOISTS": DOCK_JOISTS, "DOCK_DECK": DOCK_DECK, "DOCK_PILE": DOCK_PILE, "DOCK_FITTINGS": DOCK_FITTINGS,
+            "TIMBER_ID": "if (UV1.x > 0.01 && (Pattern == 9.0 || Pattern == 1.0)) wcell = float2(UV1.y, 7.0);",
+            "PILE_ID": "if (UV1.x > 0.01) colH = wh2;",
+        }
+        for name, block in blocks.items():
+            marker = "//@" + name
+            if code.count(marker) != 1:
+                raise ValueError(f"Expected one {marker} hook in the world surface")
+            code = code.replace(marker, block)
+        extra["WaterZ"] = node(mat, unreal.MaterialExpressionCollectionParameter, -1300, 1950,
+                               collection=world_collection(), parameter_name="WaterZ")
+        sampler = unreal.MaterialSamplerType
+        types = (sampler.SAMPLERTYPE_COLOR, sampler.SAMPLERTYPE_NORMAL, sampler.SAMPLERTYPE_MASKS)
+        for i, pin in enumerate(DOCK_MAPS):
+            extra[pin] = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1300, 2100 + 230 * i,
+                              parameter_name=pin, texture=dock["Decking"][i], sampler_type=types[i])
+    c = custom(mat, HASH12_HLSL + code, ["UV", "Color", "Rough", "Pattern", "Windows", "Glow", "Night", "WP", "Site", "UV1", "Metal", "VC", "Wetness"] + [f"CD{k}" for k in range(10, 16)] + list(extra),
                unreal.CustomMaterialOutputType.CMOT_FLOAT3, -500, 100,
                extra_outputs=[("Out", F1), ("Emit", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Nrm", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Met", F1)])
     connect(node(mat, unreal.MaterialExpressionWorldPosition, -900, 800), "", c, "WP")
+    for pin, source in extra.items():
+        connect(source, "", c, pin)
     connect(glow, "", c, "Glow")
     connect(night, "", c, "Night")
     site = node(mat, unreal.MaterialExpressionCollectionParameter, -900, 900)
@@ -8217,10 +8465,12 @@ def build_world_surface():
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     # Instances for the world kit's static meshes (slot name -> MI_World_<slot>); updated in place like the boat library.
     for slot, (col, rough, pattern, windows, metallic, *rest) in WORLD_LIBRARY.items():
-        name = f"MI_World_{slot}"
-        path = f"{WORLD_FOLDER}/{name}"
+        if dock and slot not in dock:
+            continue
+        name = f"MI_Marina_{slot}" if dock else f"MI_World_{slot}"
+        path = f"{folder}/{name}"
         mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else \
-            ASSETS.create_asset(name, WORLD_FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            ASSETS.create_asset(name, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         MEL.set_material_instance_parent(mi, mat)
         MEL.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(col[0], col[1], col[2], 1.0))
         MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", rough)
@@ -8228,6 +8478,9 @@ def build_world_surface():
         MEL.set_material_instance_scalar_parameter_value(mi, "Windows", windows)
         MEL.set_material_instance_scalar_parameter_value(mi, "Metallic", metallic)
         MEL.set_material_instance_scalar_parameter_value(mi, "Glow", rest[0] if rest else 0.0)
+        if dock:
+            for pin, tex in zip(DOCK_MAPS, dock[slot]):
+                MEL.set_material_instance_texture_parameter_value(mi, pin, tex)
         MEL.update_material_instance(mi)
         unreal.EditorAssetLibrary.save_loaded_asset(mi)
 
@@ -8563,12 +8816,47 @@ else if (code < 4.5)
     c *= lerp(1.0, 0.82, inset);
     r = 0.45;
 }
-else
+else if (code<5.5)
 {
     // A sectional garage door: four horizontal panels with grooves.
     float f = frac(v / 0.53);
     c *= lerp(0.7, 1.0, smoothstep(0.0, 0.04, f) * smoothstep(1.0, 0.94, f)) * (0.96 + 0.04 * step(0.5, frac(u / 0.6)));
     r = 0.5;
+}
+else if (code<6.5)
+{
+    // Painted timber and canvas, reserved for the optional clubhouse kit.
+    r=0.56;
+}
+else if (code<7.5)
+{
+    // Pool floor with blue-green depth tint and crossing caustics.
+    float2 q=WP.xy*0.01;
+    float ripple=sin(q.x*9.4+sin(q.y*4.7))+sin(q.y*12.8+sin(q.x*8.3));
+    float caustic=pow(saturate(1.0-abs(ripple)*0.83),5.0);
+    c=float3(0.028,0.31,0.38)*(0.92+0.08*ripple+0.21*caustic);
+    r=0.075+0.028*ripple;
+}
+else if (code<8.5)
+{
+    // A darker lower pane, sky above, occasional partially lowered shades.
+    // The actual mullions, head trim and sill stand clear of this glass.
+    float sky=smoothstep(0.18,1.38,v);
+    float shade=step(0.54,seed)*smoothstep(0.36+0.64*seed,0.40+0.64*seed,v);
+    float slat=0.78+0.18*smoothstep(0.06,0.7,frac(v*24.));
+    c=lerp(float3(0.018,0.04,0.045),float3(0.12,0.21,0.26),sky)*(0.7+0.55*seed);
+    c=lerp(c,float3(0.41,0.35,0.26)*slat,0.68*shade);
+    c*=0.62+0.38*smoothstep(0.,0.065,min(u,1.19-u));
+    r=0.095+0.09*shade;
+    e=float3(1.,0.68,0.38)*smoothstep(0.42,0.91,Night)*(0.38+seed);
+}
+else
+{
+    float blade=frac(v/0.063);
+    float vis=1.-smoothstep(0.013,0.055,fwidth(v));
+    float border=1.-smoothstep(0.012,0.037,min(u,0.34-u));
+    c*=lerp(0.93,0.45+0.86*blade,vis*(1.-border));
+    r=0.58;
 }
 // Windows painted on the plain walls far from the water (and on commercial blocks): 2.9 m storeys, one every 3.2 m.
 if (painted > 0.5 && code < 2.5)
@@ -8843,7 +9131,9 @@ build(build_sky_env_probe)
 build(build_sky_dome)
 build(build_lens_water)
 build(build_trees_materials)
+build(build_grove_crown)
 build(build_world_surface)
+build(build_marina_surfaces)
 build(build_far_land)
 build(build_vehicle_paint)
 build(build_navaid_paint)

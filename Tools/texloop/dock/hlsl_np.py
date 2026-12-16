@@ -45,7 +45,14 @@ def fwidth(x):
     return np.abs(np.gradient(x, axis=0)) + np.abs(np.gradient(x, axis=1))
 
 
-NS = dict(F=F, saturate=saturate, frac=frac, lerp=lerp, step=step, smoothstep=smoothstep, dot=dot, length=length,
+def whash(coords):
+    """WHASH and WHASH12 from make_materials.py, with a trailing scalar channel."""
+    p = frac(np.asarray(coords)[..., [0, 1, 0]] * 0.1031)
+    d = dot(p, p[..., [1, 2, 0]] + 33.33)
+    return frac((p[..., 0:1] + p[..., 1:2] + 2.0 * d) * (p[..., 2:3] + d))
+
+
+NS = dict(F=F, WHASH=whash, saturate=saturate, frac=frac, lerp=lerp, step=step, smoothstep=smoothstep, dot=dot, length=length,
           normalize=normalize, fwidth=fwidth, sin=np.sin, cos=np.cos, exp=np.exp, floor=np.floor, abs=np.abs,
           sqrt=np.sqrt, sign=np.sign, atan2=np.arctan2, fmod=np.fmod, pow=lambda a, b: np.power(np.abs(a), b) * np.where((np.asarray(a) < 0) & (np.asarray(b) % 2 == 1), -1, 1),
           min=np.minimum, max=np.maximum, np=np)

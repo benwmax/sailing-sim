@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 namespace Sailing { class FLakeTerrain; }
+struct FLakeData;
 
 /** Visual V6: the shore's tree species (Tools/blender/build_trees.py builds two variants of each). T2 species added the
  *  lake's sugarberry, its waterline black willow and cottonwood, and Galveston's salt cedar (docs/trees-2). */
@@ -29,6 +30,24 @@ struct FTreeInstance
 	ETreeSpecies Species = ETreeSpecies::PostOak;
 	uint8 Variant = 0;
 	float Crown = 0.f;                          // Graphics G6: crown radius (m) from the lidar; 0 = the model's own proportions
+};
+
+struct FShorePlant
+{
+	FVector2D Position;
+	uint32 Seed;
+	float Height;
+	enum class EKind : uint8 { Holly, HollyWide, Dogwood, Coralberry, Elm, Cedar, Tuft };
+	EKind Kind;
+};
+
+// The same groups feed the canopy, understory and the ground's mowing mask.
+struct SAILINGSIM_API FShoreGroves
+{
+	TArray<FTreeInstance> Trees;
+	TArray<FShorePlant> Plants;
+	TArray<FVector2D> Centres;
+	void Build(const FLakeData& Lake, ETreeRegion Region);
 };
 
 /** Graphics G6: a tree crown found on the G2 lidar canopy model (Tools/terrain/build_crowns.py, <World>.crowns). */

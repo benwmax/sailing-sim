@@ -149,6 +149,12 @@ void ALakeTerrainActor::BeginPlay()
 	GChunkCells = ChunkCellsFor(Lake->Terrain.IsValid() ? Lake->Terrain.GetCell() : 10.0);
 	// Wide World Rendering PR 1: the far coast ring, if the world has one (Galveston Bay and the Gulf; -SailingNoFarRing).
 	if (FarLoader.Start(Lake->FileName)) SAIL_LOG(Display, TEXT("Far ring: loading %s's tiles"), *Lake->FileName);
+	if (USailingSettings::Get()->Quality >= ESailingQuality::High)
+	{
+		ShoreGroves.Build(*Lake, TreeRegionFor(Lake->FileName));
+		SAIL_LOG(Display, TEXT("Shore groves: %d groups, %d trees, %d shrubs, saplings and tufts"),
+			ShoreGroves.Centres.Num(), ShoreGroves.Trees.Num(), ShoreGroves.Plants.Num());
+	}
 	PlaceTrees();
 	PlaceReeds();
 	PlaceShoreEdges();
@@ -243,7 +249,10 @@ ALakeTerrainActor::FChunkMesh ALakeTerrainActor::BuildChunk(const FChunkSource& 
 			const int32 GR = (GridR0 + R) / Sub, GC = (GridC0 + C) / Sub; // the colour noise stays on the grid's cells at every level
 			const float Noise = 0.9f + 0.2f * Rand01(uint32(GR * 7919 + GC * 104729));
 			// Track A: where the ground is mown, for M_Ground's lawn (UV0.x; the mesh carries no other UV).
-			M.UV0.Add(FVector2D(Src.Mown ? Src.Mown->At(OX + R * Cell, OY + C * Cell) : 0.f, 0.f));
+			const double MX=OX + R * Cell, MY=OY + C * Cell;
+			float Cut = Src.Mown ? Src.Mown->At(MX,MY) : 0.f;
+			if (Cut >= 1.f && !Src.Mown->ClubLawns.IsEmpty()) Cut += Src.Mown->LawnDetail(MX,MY);
+			M.UV0.Add(FVector2D(Cut, 0.f));
 			// Graphics G6: how close open water is (1 at the edge, 0 past 14 m): the bare clay and sand band and the
 			// material's wet band (alpha) are the waterline's, not every low flat's. A cove's head a few decimetres above
 			// the pool read as a glossy mud plain hundreds of metres across from the drone.
@@ -725,6 +734,9 @@ void ALakeTerrainActor::Tick(float DeltaSeconds)
 			{
 				auto Mown = std::make_shared<SailingGround::FMownSource>();
 				Mown->Build(*Lake);
+				Mown->Groves = ShoreGroves.Centres;
+				for (FVector2D P : Mown->Groves) Mown->GroveBounds += P;
+				if (Mown->GroveBounds.bIsValid) Mown->GroveBounds = Mown->GroveBounds.ExpandBy(10.);
 				MownSource = Mown;
 			}
 			Src.Mown = MownSource;
@@ -1146,6 +1158,8 @@ void ALakeTerrainActor::PlaceTrees()
 	const ETreeRegion Region = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicSpecies")) ? ETreeRegion::Classic : TreeRegionFor(Lake->FileName);
 	if (Lake->Crowns.Num() > 0 && !FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicTrees"))) PlaceCrownTrees(T, Lake->Crowns, TreeFraction, Trees, Region);
 	else PlaceTreeInstances(T, TreeFraction, Trees, Region);
+	if (!ShoreGroves.Trees.IsEmpty())
+		Trees.Append(ShoreGroves.Trees.GetData(), FMath::RoundToInt(TreeFraction * ShoreGroves.Trees.Num()));
 	// Graphics G6: no tree inside a G2 house (the canopy grid only knew the OSM footprints).
 	if (Lake->Houses.Num() > 0)
 	{
@@ -1196,6 +1210,9 @@ void ALakeTerrainActor::PlaceTrees()
 		const bool bTreeData = bTreeLooks && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoTreeData"));
 		const bool bTreeProxies = !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoTreeProxy"));
 		const bool bCrownLight = bTreeLight && !FParse::Param(SailingArgs::Dev(), TEXT("SailingNoCrownLight"));
+		UMaterialInterface* GroveCrown = ShoreGroves.Trees.IsEmpty() ? nullptr :
+			Cast<UMaterialInterface>(StaticLoadObject(UMaterialInterface::StaticClass(), nullptr,
+				TEXT("/Game/World/M_GroveCrown.M_GroveCrown"), nullptr, LOAD_NoWarn | LOAD_Quiet));
 		for (int32 Pass = 0; Pass < (bTreeLight && bTreeProxies ? 4 : 3); ++Pass)
 		{
 			for (int32 S = 0; S < int32(ETreeSpecies::Count); ++S)
@@ -1235,6 +1252,12 @@ void ALakeTerrainActor::PlaceTrees()
 					UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
 					C->SetMobility(EComponentMobility::Static);   // as the proxies above
 					C->SetStaticMesh(Mesh);
+					if (Pass == 0 && GroveCrown && Mesh)
+					{
+						for (int32 Slot = 0; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
+							if (Mesh->GetMaterial(Slot) && Mesh->GetMaterial(Slot)->GetFName() == TEXT("M_TreeCrown"))
+								C->SetMaterial(Slot, GroveCrown);
+					}
 					C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 					// Out of Lumen's scene and ray tracing: capturing thousands of leaf cards into Lumen's surface cache
 					// cost 10 ms; the trees still take Lumen's lighting.
@@ -1662,17 +1685,17 @@ void ALakeTerrainActor::PlaceUnderstory()
 	// grass, with nothing between them. Under and around each lidar crown near the water: yaupon (evergreen, it takes the
 	// shade) under the canopy, dogwood and coralberry thickets at the drip line where the light gets in, a sapling now and
 	// then, a fallen trunk or a brush pile, and a snag at the water's edge. None in a yard (the houses' 50 m) or the marina.
-	if (!Lake || Lake->Crowns.Num() == 0 || USailingSettings::Get()->Quality < ESailingQuality::High || UnderstoryModels.Num() > 0
+	if (!Lake || (Lake->Crowns.IsEmpty() && ShoreGroves.Plants.IsEmpty()) || USailingSettings::Get()->Quality < ESailingQuality::High || UnderstoryModels.Num() > 0
 		|| FParse::Param(SailingArgs::Dev(), TEXT("SailingNoUnderstory"))) return;
-	enum EKind { Yaupon0, Yaupon1, Dogwood, Coralberry, Elm, Cedar, Log, Brush, Snag, NumKinds };
+	enum EKind { Yaupon0, Yaupon1, Dogwood, Coralberry, Elm, Cedar, Log, Brush, Snag, Tuft, NumKinds };
 	static const TCHAR* Names[NumKinds] = { TEXT("Trees/SM_Shrub_0"), TEXT("Trees/SM_Shrub_1"), TEXT("Trees/SM_Shrub_2"), TEXT("Trees/SM_Shrub_3"),
-		TEXT("Trees/SM_Sapling_0"), TEXT("Trees/SM_Sapling_1"), TEXT("Props/SM_Deadfall_0"), TEXT("Props/SM_Deadfall_1"), TEXT("Trees/SM_Snag_0") };
+		TEXT("Trees/SM_Sapling_0"), TEXT("Trees/SM_Sapling_1"), TEXT("Props/SM_Deadfall_0"), TEXT("Props/SM_Deadfall_1"), TEXT("Trees/SM_Snag_0"), TEXT("Props/SM_Reeds_2") };
 	UStaticMesh* Meshes[NumKinds];
 	for (int32 K = 0; K < NumKinds; ++K)
 	{
 		const FString Path = FString::Printf(TEXT("/Game/World/%s.%s"), Names[K], *FPaths::GetBaseFilename(Names[K]));
 		Meshes[K] = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet));
-		if (!Meshes[K]) return;   // an older import (Tools/blender/build_understory.py)
+		if (!Meshes[K] && K!=Tuft) return;   // an older import (Tools/blender/build_understory.py)
 	}
 	const FLakeTerrain& T = Lake->Terrain;
 	TSet<FIntPoint> Yards;
@@ -1686,16 +1709,25 @@ void ALakeTerrainActor::PlaceUnderstory()
 	auto Rand = [&](uint32 Seed, uint32 K) { return float(Hash(Seed + K * 2654435761u) & 0xFFFFFF) / float(0xFFFFFF); };
 	TArray<FTransform> Out[NumKinds];
 	TArray<float> Data[NumKinds];
-	auto Add = [&](int32 Kind, double X, double Y, float Scale, float Yaw, float Sink, uint32 Seed)
+	auto Add = [&](int32 Kind, double X, double Y, float Scale, float Yaw, float Sink, uint32 Seed, bool bClub = false)
 	{
 		const double Z = T.HeightAt(X, Y);
-		if (Z < 0.15 || InYard(X, Y)) return;
+		if (Z < 0.15 || (!bClub && InYard(X, Y))) return;
 		Out[Kind].Add(FTransform(FRotator(0.f, Yaw, 0.f), FVector(X, Y, Z - Sink) * CmPerMeter, FVector(Scale)));
 		// The trees' look (FTreeLook: tint, how deciduous, autumn hue): yaupon and cedar keep their green, dogwood and
 		// coralberry turn russet-red, the elm sapling yellow.
 		const bool bEvergreen = Kind == Yaupon0 || Kind == Yaupon1 || Kind == Cedar;
 		Data[Kind].Append({ Rand(Seed, 91), bEvergreen ? 0.f : 0.4f + 0.6f * Rand(Seed, 92), Kind == Elm ? 0.75f + 0.25f * Rand(Seed, 93) : 0.12f * Rand(Seed, 93) });
 	};
+	// These groups already passed the finer club access and building tests.
+	static constexpr int32 Kinds[] = { Yaupon0, Yaupon1, Dogwood, Coralberry, Elm, Cedar, Tuft };
+	for (const FShorePlant& Plant : ShoreGroves.Plants)
+	{
+		const int32 Kind = Kinds[int32(Plant.Kind)];
+		if (!Meshes[Kind]) continue;
+		const float Height = FMath::Max(0.25f,float(Meshes[Kind]->GetBoundingBox().GetSize().Z*0.01));
+		Add(Kind, Plant.Position.X, Plant.Position.Y, Plant.Height/Height, 360.f*Rand(Plant.Seed,8), 0.07f, Plant.Seed, true);
+	}
 	int32 Crowns = 0;
 	for (const FLakeCrown& C : Lake->Crowns)
 	{
@@ -1778,6 +1810,11 @@ void ALakeTerrainActor::PlaceUnderstory()
 		// (Shrubs and saplings to 600 m, where they still fill the gaps under the crowns; dead wood lies low, to 300 m; the
 		// snags' bare tops show to a kilometre.)
 		C->SetCullDistances(0, (Kind == Snag ? 1000.f : (Kind == Log || Kind == Brush ? 300.f : 600.f)) * 100.f);
+		if (Kind == Tuft)
+		{
+			C->SetCullDistances(0,15000);
+			SailingPlants::ApplyWind(C);
+		}
 		C->SetWorldPositionOffsetDisableDistance(25000);
 		C->SetUseConservativeBounds(true);
 		C->SetCanEverAffectNavigation(false);

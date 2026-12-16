@@ -235,7 +235,30 @@ import sys
 # Visual V7: the other seven boats (Tools/blender/build_fleet.py). `-- fleet` imports only them.
 FLEET = ("Sunfish", "ILCA7", "Catalina22", "Catalina30", "Hobie16", "Corsair880", "Lagoon42")
 only_fleet = "fleet" in sys.argv
-if "c22hero" in sys.argv:
+if "moored" in sys.argv:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from marina_canvas import build_canvas
+    build_canvas(MATERIALS)
+    # Separate from the player's standard berthed meshes and from non-participating lakes.
+    folder = os.path.join(REPO, "Artifacts", "moored")
+    for tag in ("J22", "Catalina22", "Catalina30"):
+        parts = ["Moored"] + [f"Moored_{i}" for i in range(1, 6)] + ["Fender", "FenderBlue"]
+        if tag != "Catalina30":
+            parts.append("Hitches")
+        for part in parts:
+            name = f"SM_{tag}_{part}"
+            path = os.path.join(folder, name + ".fbx")
+            if not os.path.isfile(path):
+                raise FileNotFoundError(path)
+            mesh = import_fbx(path, f"/Game/Boats/{tag}", name)
+            slots = {"PackCanvas": "MarinaCanvas"} if part.startswith("Moored") else {}
+            setup(mesh, True, slots, {})
+            unreal.log(f"Imported {name}")
+    unreal.WorldKitLibrary.finish_mesh_builds()
+    unreal.log("Moored fleet complete")
+    if sys.platform != "win32":
+        os._exit(0)
+elif "c22hero" in sys.argv:
     # The Catalina 22 rebuild (Tools/shipkit/catalina22: build_c22.py, then export_game_c22.py; scripts/make-c22-hero.sh):
     # the player's Catalina 22 (ASailboatPawn::ModelMeshesFor), beside the fleet model, which AI boats keep. Nanite with a
     # fallback under it (her hull is about 250k triangles), no berthed dress (the marina keeps the fleet's).
