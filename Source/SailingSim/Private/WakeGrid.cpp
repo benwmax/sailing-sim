@@ -779,6 +779,28 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 		}
 	});
 	Swap(SlickField, SlickScratch);
+
+	// Christmas water (docs/xmas-water/): the white water spreads into the turbulent wake. Each step mixes it with its four
+	// neighbours (conservative: what one cell loses its neighbours gain), so a stripe a cell wide astern becomes a band a
+	// metre or two wide over its few seconds; the fresh foam the step above stamps at her side and stern stays (max), so the
+	// bow's line keeps its edge and only the water behind her opens out. The slick's scratch is free here (swapped above).
+	if (bFoamSpread && FoamDiffusion > 0.f)
+	{
+		const float FoamMix = FMath::Min(FoamDiffusion * Dt / (Cell * Cell), 0.2f);
+		WakeParallel(N, [&](int32 R)
+		{
+			for (int32 C = 0; C < N; ++C)
+			{
+				const int32 I = R * N + C;
+				const float F = FoamField[I];
+				const float Up = R > 0 ? FoamField[I - N] : F, Down = R < N - 1 ? FoamField[I + N] : F;
+				const float Left = C > 0 ? FoamField[I - 1] : F, Right = C < N - 1 ? FoamField[I + 1] : F;
+				// Water under a hull keeps none (Depth: she is there), so the spread never paints her bottom.
+				SlickScratch[I] = Depth[I] > 0.005f ? 0.f : FMath::Clamp(F + FoamMix * (Up + Down + Left + Right - 4.f * F), 0.f, 1.f);
+			}
+		});
+		Swap(FoamField, SlickScratch);
+	}
 }
 
 float FWakeGrid::HeightAt(const FVector2D& Point) const

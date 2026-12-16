@@ -178,6 +178,13 @@ public:
 	/** Bow wave 4 (docs/bow-wave-4/): the white water between a multihull's hulls (AWaterSurface sets it from
 	 *  AWaterSurface::BowWave4On before each step; off, a hull's tunnel is ignored). */
 	bool bTunnelFoam = true;
+	/** Christmas water (docs/xmas-water/): the white water spreads as it ages, so the narrow white of the bow wave and the
+	 *  churn behind her opens into a wider, thinner turbulent wake that M_WaterV4 draws as lace (its wakeBreak over the
+	 *  bubbles: thin foam shows only in the bubble patches). Off for the tests' grids, which hold the foam as it was;
+	 *  AWaterSurface turns it on (-SailingClassicWakeFoam keeps it off). */
+	bool bFoamSpread = false;
+	/** The spread (m^2/s) and how much longer spread foam lasts than the fresh (the residue keeps its share). */
+	float FoamDiffusion = 0.35f;
 	/** The tunnel share (0..1) of a map point for a hull: inside the water between her hulls, fading over her ends. For the tests. */
 	float TunnelAt(const FHull& Hull, const FVector2D& Point) const;
 	/** docs/frigate-teeth/: a deep hull's push scaled to the head the surface can hold (kFitHead). Off: the counted draft
