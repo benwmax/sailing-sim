@@ -45,6 +45,11 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
   Class, Catalina, Hobie, Corsair Marine, Lagoon), ORC public certificate data (data.orc.org), keelindex.com,
   Day (2017) "Performance prediction for sailing dinghies" (Ocean Engineering), the Hobie Hotline 1978 polar, and
   boat reviews (SAIL, Yachting Monthly, 48North).
+- The Cruising Cat 45's particulars and calibration points (Tools/shipkit/leopard45/README.md; reference data only, no
+  footage, scans, plans or textures distributed): the Leopard Catamarans range brochure's Leopard 45 specifications, an
+  owner's specification sheet (waterline and mast height), and Cruising World's Leopard 45 trial (two speed points).
+  Layout reference: Sailing Sisu's Leopard 45 walkthrough and shakedown videos on Wikimedia Commons (CC BY 3.0), viewed
+  only.
 - Fetch-limited wave growth: U.S. Army Corps of Engineers Shore Protection Manual / JONSWAP relations (public).
 - Miami to Bimini uses NOAA Office of Coast Survey Electronic Navigational Charts, USGS 3DEP elevation
   for Miami and NOAA CO-OPS tide data from Virginia Key (8723214).
@@ -126,7 +131,7 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
   Authors), SIL Open Font License 1.1.
 - Crew: MetaHumans by Epic Games, used under the MetaHuman licence (Unreal Engine products only; not redistributed).
 - Made with Unreal Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc.
-- Boat class and brand names in these credits (J/22, J/Boats, J Class, Catalina, Hobie, Corsair, Lagoon, ILCA, Sunfish)
+- Boat class and brand names in these credits (J/22, J/Boats, J Class, Catalina, Hobie, Corsair, Lagoon, Leopard, ILCA, Sunfish)
   and ASA are trademarks of their owners, named here only as sources of data and photos. The game's boats and clubs carry
   invented names, and no affiliation or endorsement is implied.
 

@@ -1,6 +1,7 @@
 #include "UI/SailFrontEnd.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "BenchRunner.h"
+#include "Misc/ScopeExit.h"
 #include "SailingSim.h"
 #include "UI/SailWidgets.h"
 #include "UI/SailGraphicsRows.h"
@@ -3281,7 +3282,13 @@ void SSailFrontEnd::StartQuiz()
 	QuizCareerLine.Reset();
 	QuizMedal = 0;
 	bQuizCertificate = false;
-	FRandomStream Rng{ int32(FPlatformTime::Cycles()) };
+	// QA (developer builds or developer tools only): -SailingQuizSeed=<n> fixes the questions and their option order so a
+	// script can answer with real keys; LogQuizOrder (below) prints them. Players' quizzes stay random.
+	int32 QuizSeed = -1;
+	const bool bSeeded = SailingArgs::DevScriptStepsAllowed(UE_BUILD_SHIPPING != 0, USailingSettings::DeveloperTools())
+		&& FParse::Value(SailingArgs::Dev(), TEXT("SailingQuizSeed="), QuizSeed) && QuizSeed >= 0;
+	FRandomStream Rng{ bSeeded ? QuizSeed : int32(FPlatformTime::Cycles()) };
+	ON_SCOPE_EXIT { if (bSeeded) LogQuizOrder(QuizSeed); };
 	if (!CheckrideTierId.IsEmpty())
 	{
 		// Career 1: a checkride's written quiz, from the Career screen.
@@ -3373,6 +3380,15 @@ void SSailFrontEnd::StartQuiz()
 			QuizDebrief += FString::Printf(TEXT("%sFree Sail: no medal. Sail it in Career mode to grade the lesson."), QuizDebrief.IsEmpty() ? TEXT("") : TEXT("\n\n"));
 		}
 	}
+}
+
+void SSailFrontEnd::LogQuizOrder(int32 Seed) const
+{
+	// One line per question: its id, the options in the order shown (top to bottom) and the right one's place (0 = top).
+	SAIL_LOG(Display, TEXT("Quiz seed %d: %s, %d questions"), Seed, *QuizDrillName, Quiz.Num());
+	for (int32 I = 0; I < Quiz.Num(); ++I)
+		SAIL_LOG(Display, TEXT("Quiz seed %d: question %d %s: answer %d of %d (%s)"), Seed, I + 1, *Quiz[I].Id, Quiz[I].Answer, Quiz[I].Options.Num(),
+			*FString::Join(Quiz[I].Options, TEXT(" | ")));
 }
 
 int32 SSailFrontEnd::DevAnswerQuiz()
