@@ -1705,8 +1705,13 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	}
 	else
 	{
-		// (Always drawn, so the rig mesh keeps its vertex count: with no hand on it, a short tail onto the cockpit sole.)
-		Ropes.Add({ Car + FVector(0.f, 0.f, 3.f), MainGripCm ? *MainGripCm : Car + FVector(-28.f, 6.f, -6.f), MainTailR, MainGripCm ? 0.01f : 0.04f });
+		// (Always drawn, so the rig mesh keeps its vertex count: with no hand on it, a short tail onto the cockpit sole. Never
+		// under the boat's floor there: the Lacewing has no sole, and its tail ended 9 cm inside the hull, lifted 26 cm over
+		// it in a knockdown, SailingSim.Visual.SheetClearanceClassic.)
+		FVector Loose = Car + FVector(-28.f, 6.f, -6.f);
+		const double LooseFloor = CrewFloorZ(Boat.GetConfig(), Loose.X / CmPerMeter, Loose.Y / CmPerMeter, bModelTravelerBridge);
+		if (LooseFloor > -1e8) Loose.Z = FMath::Max(Loose.Z, LooseFloor * CmPerMeter + MainTailR + 0.5);
+		Ropes.Add({ Car + FVector(0.f, 0.f, 3.f), MainGripCm ? *MainGripCm : Loose, MainTailR, MainGripCm ? 0.01f : 0.04f });
 	}
 	Label(Ropes, TEXT("mainsheet tail"));
 	// Bean's J/22 feedback 1: where the lower block stands on the car (the hero's fiddle, MainsheetBlock), the tackle
