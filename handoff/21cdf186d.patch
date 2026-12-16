@@ -1,0 +1,987 @@
+diff --git a/Shaders/Private/SailingSpray.usf b/Shaders/Private/SailingSpray.usf
+index d7444f18759f80234a62f3bae5f4a03838d39759..54e9a69bb2837be2eae29ef77af40b2083380f8f 100644
+--- a/Shaders/Private/SailingSpray.usf
++++ b/Shaders/Private/SailingSpray.usf
+@@ -35,6 +35,8 @@ float3 Wind;                                // the air at 2 m by the camera (m/s
+ float3 CamPos;                              // the camera (m from the anchor)
+ float SpumeAlphaScale;                      // -SailingSpumeAlpha=, -SailingMistAlpha=
+ float MistAlphaScale;
++uint DrawMask;
++uint SampleKinds;
+ // The sea under the drops: the long waves' height and vertical speed on a grid about the camera, made SeaAge s ago.
+ uint SeaN;
+ float SeaCell;
+@@ -45,13 +47,13 @@ StructuredBuffer<float2> Sea;               // (height, vertical speed) a node,
+ // z axes, then SP_InsideHull's stations, beam, sheer and shape (GpuSpray::HullBoxFor).
+ uint HullCount;
+ StructuredBuffer<float4> Hulls;
+-RWStructuredBuffer<uint> Counters;          // running totals: [0] drops landing aboard, [1] fresh drops at the lens
++RWStructuredBuffer<uint> Counters;          // totals: deck hits, lens drops, then live particles by kind on sampled frames
+ RWTexture2D<float4> DrawOut;
+ 
+ float SeaAt(float2 XY, out bool bInside)
+ {
+ 	const float2 G = (XY - SeaOrigin) / SeaCell;
+-	bInside = G.x >= 0.0 && G.y >= 0.0 && G.x <= float(SeaN - 1u) && G.y <= float(SeaN - 1u);
++	bInside = SP_OnGrid(G, SeaN);
+ 	if (!bInside) return 0.0;
+ 	const uint2 I = min(uint2(G), uint2(SeaN - 2u, SeaN - 2u));
+ 	const float2 F = G - float2(I);
+@@ -59,8 +61,7 @@ float SeaAt(float2 XY, out bool bInside)
+ 	const float2 B = Sea[(I.x + 1u) * SeaN + I.y];
+ 	const float2 C = Sea[I.x * SeaN + I.y + 1u];
+ 	const float2 D = Sea[(I.x + 1u) * SeaN + I.y + 1u];
+-	const float2 H = lerp(lerp(A, B, F.x), lerp(C, D, F.x), F.y);
+-	return H.x + H.y * SeaAge;
++	return SP_SeaHeight(A, B, C, D, F, SeaAge);
+ }
+ 
+ bool Aboard(float3 P)
+@@ -103,11 +104,7 @@ void StepCS(uint3 Id : SV_DispatchThreadID)
+ 	const bool bMist = Kind >= SP_KIND_MIST;
+ 	// (UpdateSpray: the lens looks at the drops before they fly.)
+ 	float3 P = A.xyz - Shift;
+-	if (Kind == SP_KIND_DROPS && A.w < SP_LENS_AGE)
+-	{
+-		const float3 D = P - CamPos;
+-		if (dot(D, D) < SP_LENS_REACH2) InterlockedAdd(Counters[1], 1u);
+-	}
++	if (SP_AtLens(Kind, A.w, P - CamPos)) InterlockedAdd(Counters[1], 1u);
+ 	float3 V = SP_FlyVelocity(B.xyz, Kind, Wind, Dt);
+ 	P = P + V * Dt;
+ 	const float Age = A.w + Dt;
+@@ -118,7 +115,8 @@ void StepCS(uint3 Id : SV_DispatchThreadID)
+ 		const float SeaZ = SeaAt(P.xy, bInside);
+ 		if (bInside && P.z < SeaZ - SP_LANDED_BELOW) bEnd = true;
+ 	}
+-	if (!bEnd && Age > SP_ABOARD_AFTER && Aboard(P))
++	// The CPU counts a deck hit even when the same step ends the flight.
++	if (SP_CheckHull(Kind, Age, bEnd) && Aboard(P))
+ 	{
+ 		bEnd = true;
+ 		if (Kind == SP_KIND_DROPS) InterlockedAdd(Counters[0], 1u);
+@@ -134,8 +132,15 @@ void StepCS(uint3 Id : SV_DispatchThreadID)
+ 	DropsRW[3u * I + 1u] = float4(V, B.w);
+ 
+ 	const float3 ToCam = CamPos - P;
+-	const float4 XS = SP_QuadAxisX(ToCam, V, Kind);
+ 	const float Dist = length(ToCam);
++	// Filtering affects only the quad. Keep integrating and counting hidden drops.
++	if (SampleKinds != 0u) InterlockedAdd(Counters[2u + Kind], 1u);
++	if (!SP_Shown(Kind, Dist, DrawMask))
++	{
++		WriteDraw(I, Zero, Zero, Zero);
++		return;
++	}
++	const float4 XS = SP_QuadAxisX(ToCam, V, Kind);
+ 	const float3 N = Dist > 1e-4 ? ToCam / Dist : float3(0.0, 0.0, 1.0);
+ 	const float3 X = XS.xyz;
+ 	const float3 Y = cross(N, X);
+diff --git a/Shaders/Private/SailingSprayCommon.ush b/Shaders/Private/SailingSprayCommon.ush
+index 4f8f382844157c42bc6cd6948bc6bfdbde59736d..8d4b48c577e0f07b9b62a388406d5f0071b50e6b 100644
+--- a/Shaders/Private/SailingSprayCommon.ush
++++ b/Shaders/Private/SailingSprayCommon.ush
+@@ -23,6 +23,37 @@
+ #define SP_TEXELS 3u                 // the draw texture: three texels a drop, 256 drops a row
+ #define SP_ROW 256u
+ 
++// Bits 0..3 match ESprayKind. Distant drops have their own bit for CPU/GPU comparisons.
++SP_FUNC bool SP_Shown(uint Kind, float DistM, uint Mask)
++{
++	uint Bit = Kind == SP_KIND_DROPS && DistM > 25.0 ? 4u : Kind;
++	return (Mask & (1u << Bit)) != 0u;
++}
++
++SP_FUNC bool SP_AtLens(uint Kind, float Age, float3 Delta)
++{
++	return Kind == SP_KIND_DROPS && Age < SP_LENS_AGE && dot(Delta, Delta) < SP_LENS_REACH2;
++}
++
++SP_FUNC bool SP_CheckHull(uint Kind, float Age, bool Ended)
++{
++	// A drop can touch the deck and expire on the same step.
++	return Age > SP_ABOARD_AFTER && (!Ended || Kind == SP_KIND_DROPS);
++}
++
++SP_FUNC bool SP_OnGrid(float2 G, uint Count)
++{
++	if (Count < 2u) return false;
++	return G.x >= 0.0 && G.y >= 0.0 && G.x <= float(Count - 1u) && G.y <= float(Count - 1u);
++}
++
++SP_FUNC float SP_SeaHeight(float2 A, float2 B, float2 C, float2 D, float2 F, float Age)
++{
++	float H = lerp(lerp(A.x, B.x, F.x), lerp(C.x, D.x, F.x), F.y);
++	float W = lerp(lerp(A.y, B.y, F.x), lerp(C.y, D.y, F.x), F.y);
++	return H + W * Age;
++}
++
+ /** AWaterSurface::SprayInkPerAlpha: the ink of M_Spray's quad per unit opacity by grain. */
+ SP_FUNC float SP_InkPerAlpha(float Grain)
+ {
+diff --git a/Source/SailingShaders/Private/SailingSpray.cpp b/Source/SailingShaders/Private/SailingSpray.cpp
+index 49d79fa06ce84a9fd4c73fa134e0be7276e82136..5691edea657334369adf8c094a05f20398826a8d 100644
+--- a/Source/SailingShaders/Private/SailingSpray.cpp
++++ b/Source/SailingShaders/Private/SailingSpray.cpp
+@@ -39,6 +39,8 @@ namespace SailingSpray
+ 			SHADER_PARAMETER(FVector3f, CamPos)
+ 			SHADER_PARAMETER(float, SpumeAlphaScale)
+ 			SHADER_PARAMETER(float, MistAlphaScale)
++			SHADER_PARAMETER(uint32, DrawMask)
++			SHADER_PARAMETER(uint32, SampleKinds)
+ 			SHADER_PARAMETER(uint32, SeaN)
+ 			SHADER_PARAMETER(float, SeaCell)
+ 			SHADER_PARAMETER(FVector2f, SeaOrigin)
+@@ -75,7 +77,11 @@ bool SailingSprayRender(FRHICommandListImmediate& RHICmdList, FSailingSprayState
+ 	using namespace SailingSpray;
+ 	check(IsInRenderingThread());
+ 	const int32 Count = In.Count;
+-	if (Count < 256 || Count % 256 != 0 || !In.Out) return false;
++	if (Count < 256 || Count % 256 != 0 || !In.Out)
++	{
++		if (In.bReset) State.Count = 0;  // retry the reset when the target exists
++		return false;
++	}
+ 	FRDGBuilder GraphBuilder(RHICmdList, RDG_EVENT_NAME("SailingSpray"));
+ 	FGlobalShaderMap* ShaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+ 
+@@ -88,7 +94,7 @@ bool SailingSprayRender(FRHICommandListImmediate& RHICmdList, FSailingSprayState
+ 	{
+ 		// Zeros: age 0 and life 0 is a free slot.
+ 		Drops = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), 3u * uint32(Count)), TEXT("SailingSprayDrops"));
+-		Counters = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 2u), TEXT("SailingSprayCounters"));
++		Counters = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), FSailingSprayInputs::CounterCount), TEXT("SailingSprayCounters"));
+ 		AddClearUAVPass(GraphBuilder, GraphBuilder.CreateUAV(Drops), 0u);
+ 		AddClearUAVPass(GraphBuilder, GraphBuilder.CreateUAV(Counters), 0u);
+ 		State.Count = Count;
+@@ -121,12 +127,15 @@ bool SailingSprayRender(FRHICommandListImmediate& RHICmdList, FSailingSprayState
+ 		P->CamPos = In.CamPos;
+ 		P->SpumeAlphaScale = In.SpumeAlphaScale;
+ 		P->MistAlphaScale = In.MistAlphaScale;
++		P->DrawMask = In.DrawMask;
++		P->SampleKinds = In.bSampleKinds && In.Readback ? 1u : 0u;
+ 		const bool bSea = In.SeaN >= 2 && In.Sea.Num() == In.SeaN * In.SeaN;
+ 		P->SeaN = bSea ? uint32(In.SeaN) : 0u;   // (0: no grid, no drop is in it)
+ 		P->SeaCell = FMath::Max(In.SeaCell, 1e-3f);
+ 		P->SeaOrigin = In.SeaOrigin;
+ 		P->SeaAge = In.SeaAge;
+-		P->Sea = GraphBuilder.CreateSRV(Upload(GraphBuilder, bSea ? In.Sea : TArray<FVector2f>(), TEXT("SailingSpraySea")));
++		const TArray<FVector2f> EmptySea;
++		P->Sea = GraphBuilder.CreateSRV(Upload(GraphBuilder, bSea ? In.Sea : EmptySea, TEXT("SailingSpraySea")));
+ 		P->HullCount = uint32(In.Hulls.Num() / 8);
+ 		P->Hulls = GraphBuilder.CreateSRV(Upload(GraphBuilder, In.Hulls, TEXT("SailingSprayHulls")));
+ 		P->DropsRW = GraphBuilder.CreateUAV(Drops);
+@@ -136,7 +145,7 @@ bool SailingSprayRender(FRHICommandListImmediate& RHICmdList, FSailingSprayState
+ 			FIntVector(FMath::DivideAndRoundUp(Count, 64), 1, 1));
+ 	}
+ 
+-	if (In.Readback) AddEnqueueCopyPass(GraphBuilder, In.Readback, Counters, 2u * sizeof(uint32));
++	if (In.Readback) AddEnqueueCopyPass(GraphBuilder, In.Readback, Counters, FSailingSprayInputs::CounterCount * sizeof(uint32));
+ 	State.Drops = GraphBuilder.ConvertToExternalBuffer(Drops);
+ 	State.Counters = GraphBuilder.ConvertToExternalBuffer(Counters);
+ 	GraphBuilder.Execute();
+diff --git a/Source/SailingShaders/Public/SailingSpray.h b/Source/SailingShaders/Public/SailingSpray.h
+index 98d3a03d35a777e3e359e43a8ea6a78328e06b94..8fa958cc3a1a8630f94ed53302b1671058f75af3 100644
+--- a/Source/SailingShaders/Public/SailingSpray.h
++++ b/Source/SailingShaders/Public/SailingSpray.h
+@@ -22,6 +22,9 @@ struct FSailingSprayInputs
+ 	FVector3f CamPos = FVector3f::ZeroVector;  // the camera, m from the new anchor
+ 	float SpumeAlphaScale = 1.f;
+ 	float MistAlphaScale = 1.f;
++	uint32 DrawMask = 31u;
++	bool bSampleKinds = false;
++	static constexpr uint32 CounterCount = 6;
+ 	TArray<uint32> SpawnSlots;          // this frame's new drops: their slots...
+ 	TArray<FVector4f> SpawnDrops;       // ...and three float4 each, m from the old anchor (before Shift)
+ 	int32 SeaN = 0;                     // the sea's grid: SeaN^2 nodes (height, vertical speed), x rows
+@@ -31,7 +34,7 @@ struct FSailingSprayInputs
+ 	TArray<FVector2f> Sea;
+ 	TArray<FVector4f> Hulls;            // eight float4 a hull (SailingSpray.usf)
+ 	FRHITexture* Out = nullptr;         // M_SprayGpu's SprayState: RGBA32F, 768 x Count/256, with a UAV
+-	/** When set, the two running counts (deck hits, lens drops) are copied into it (two uint32). */
++	/** When set, copy deck hits, lens drops and four optional sampled totals. */
+ 	FRHIGPUBufferReadback* Readback = nullptr;
+ };
+ 
+@@ -40,7 +43,7 @@ class SAILINGSHADERS_API FSailingSprayState
+ {
+ public:
+ 	TRefCountPtr<FRDGPooledBuffer> Drops;      // three float4 a slot
+-	TRefCountPtr<FRDGPooledBuffer> Counters;   // two uint32, running totals
++	TRefCountPtr<FRDGPooledBuffer> Counters;   // CounterCount running totals
+ 	int32 Count = 0;
+ };
+ 
+diff --git a/Source/SailingSim/Private/GpuSprayVisuals.cpp b/Source/SailingSim/Private/GpuSprayVisuals.cpp
+index 4f03aba034a966ccd4bac6f244eb866fd2fe6dff..3d88803eb7bfcb8d04ee9e07647d437fd06537cc 100644
+--- a/Source/SailingSim/Private/GpuSprayVisuals.cpp
++++ b/Source/SailingSim/Private/GpuSprayVisuals.cpp
+@@ -19,6 +19,7 @@
+ #include "BowCrash.h"
+ #include "GpuSprayReference.h"
+ #include "SailingSpray.h"
++#include "SprayFeedback.h"
+ #include "Waves.h"
+ #include "EngineUtils.h"
+ #include "Async/ParallelFor.h"
+@@ -66,7 +67,9 @@ struct FGpuSprayReadback
+ 	bool bCopied = false;        // render thread: the copy in flight was enqueued
+ 	bool bHasValue = false;      // under Guard
+ 	bool bStale = false;         // under Guard: the copy never ran (a frame with no output): no counts, ask again
+-	uint32 Deck = 0, Lens = 0;   // under Guard: the running totals
++	SailingSprayFeedback::FCounts Totals{};   // under Guard
++	SailingSprayFeedback::FTracker Tracker;   // game thread
++	static_assert(FSailingSprayInputs::CounterCount == std::tuple_size<SailingSprayFeedback::FCounts>::value);
+ };
+ 
+ bool AWaterSurface::GpuSprayWanted()
+@@ -106,8 +109,20 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
+ 			bMissing = true;
+ 			return false;
+ 		}
++		float Stride = 0.f;
++		bGpuSprayRowUV = GpuSprayMaterial->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("SprayTexelsPerSlot")), Stride);
++		if (!bGpuSprayRowUV)
++			UE_LOG(LogTemp, Warning, TEXT("GPU spray: legacy slot UVs, capped at 2048. Rebuild build_spray_gpu for the full Ultra pool."));
++		else if (Stride != float(kTexels))
++		{
++			UE_LOG(LogTemp, Warning, TEXT("GPU spray: unexpected material stride %.1f, using CPU spray"), Stride);
++			GpuSprayMaterial = nullptr;
++			bMissing = true;
++			return false;
++		}
+ 	}
+-	const int32 Count = PoolSize();
++	// A half-float UV cannot address consecutive integer slots above 2048.
++	const int32 Count = bGpuSprayRowUV ? PoolSize() : FMath::Min(2048, PoolSize());
+ 	if (!GpuSprayState) GpuSprayState = MakeShared<FSailingSprayState, ESPMode::ThreadSafe>();
+ 	if (!GpuSprayRead) GpuSprayRead = MakeShared<FGpuSprayReadback, ESPMode::ThreadSafe>();
+ 	if (GpuSprayPool.Count() != Count || !GpuSprayMap || !GpuSprayMesh)
+@@ -128,7 +143,7 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
+ 		RT->UpdateResourceImmediate(true);
+ 		GpuSprayMap = RT;
+ 
+-		// A quad a slot, every vertex at the anchor (the material's WPO puts it in place), UV0 its corner, UV1.x its slot;
++		// A quad a slot, every vertex at the anchor (the material's WPO puts it in place), UV0 its corner, UV1 its slot;
+ 		// two loose vertices span the bounds (no triangle uses them).
+ 		if (!GpuSprayMesh)
+ 		{
+@@ -156,7 +171,7 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
+ 				Verts.Add(FVector::ZeroVector);
+ 				Normals.Add(FVector::UpVector);
+ 				UV0.Add(Corners[K]);
+-				UV1.Add(FVector2D(double(I), 0.0));
++				UV1.Add(bGpuSprayRowUV ? FVector2D(I % kRow, I / kRow) : FVector2D(double(I), 0.0));
+ 			}
+ 			Tris.Append({ B, B + 1, B + 2, B, B + 2, B + 3 });
+ 		}
+@@ -178,8 +193,14 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
+ 		}
+ 		UE_LOG(LogTemp, Display, TEXT("GPU spray: on, %d slots"), Count);
+ 	}
++	if (SimTime < GpuSprayTime || SimTime - GpuSprayTime > 1.0) bGpuSprayReset = true;
++	GpuSprayTime = SimTime;
+ 	if (bGpuSprayReset)
+ 	{
++		GpuSprayRead->Tracker.Reset(GpuSprayRead->bInFlight);
++		for (uint32& N : GpuLiveByKind) N = 0;
++		GpuSpawnSlots.Reset();
++		GpuSpawnDrops.Reset();
+ 		// A new pool: every slot free, its anchor at the camera before this frame's drops are placed from it.
+ 		GpuSprayPool.Init(Count);
+ 		GpuSprayAnchor = FVector(FMath::RoundToDouble(CamM.X / 10.0) * 10.0, FMath::RoundToDouble(CamM.Y / 10.0) * 10.0, 0.0);
+@@ -215,29 +236,23 @@ void AWaterSurface::TakeGpuSprayCounts(int32& OutDeck, int32& OutLens)
+ 	OutLens = 0;
+ 	if (!GpuSprayRead) return;
+ 	FGpuSprayReadback& R = *GpuSprayRead;
+-	uint32 Deck = 0, Lens = 0;
++	SailingSprayFeedback::FCounts Totals;
+ 	bool bHas = false, bStale = false;
+ 	{
+ 		FScopeLock Lock(&R.Guard);
+ 		bHas = R.bHasValue;
+ 		bStale = R.bStale;
+-		Deck = R.Deck;
+-		Lens = R.Lens;
++		Totals = R.Totals;
+ 		R.bHasValue = false;
+ 		R.bStale = false;
+ 	}
+ 	if (!bHas) return;
+ 	R.bInFlight = false;
+-	if (bStale) return;
+-	// Running totals since the pool began (a new pool starts them at 0 again).
+-	if (bGpuCountsSeen && Deck >= GpuDeckSeen && Lens >= GpuLensSeen)
+-	{
+-		OutDeck = int32(FMath::Min<uint32>(Deck - GpuDeckSeen, 10000u));
+-		OutLens = int32(FMath::Min<uint32>(Lens - GpuLensSeen, 10000u));
+-	}
+-	GpuDeckSeen = Deck;
+-	GpuLensSeen = Lens;
+-	bGpuCountsSeen = true;
++	SailingSprayFeedback::FCounts Delta;
++	if (!R.Tracker.Consume(Totals, bStale, Delta)) return;
++	OutDeck = int32(FMath::Min<uint32>(Delta[0], 10000u));
++	OutLens = int32(FMath::Min<uint32>(Delta[1], 10000u));
++	for (int32 K = 0; K < 4; ++K) GpuLiveByKind[K] = Delta[2 + K];
+ }
+ 
+ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam, const FVector2D& CamM, const FVector& WindAt2m, float SpumeAlphaScale, float MistAlphaScale)
+@@ -254,6 +269,9 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
+ 	In.Wind = FVector3f(WindAt2m);
+ 	In.SpumeAlphaScale = SpumeAlphaScale;
+ 	In.MistAlphaScale = MistAlphaScale;
++	In.DrawMask = GpuSprayDrawMask;
++	static SailingArgs::FCachedFlag LogKinds(TEXT("SailingDebugSprayLog"));
++	In.bSampleKinds = LogKinds.Get();
+ 	In.SpawnSlots = MoveTemp(GpuSpawnSlots);
+ 	In.SpawnDrops = MoveTemp(GpuSpawnDrops);
+ 	GpuSpawnSlots.Reset();
+@@ -295,7 +313,7 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
+ 		});
+ 	};
+ 	const FVector2D SeaMiddle = GpuSeaOrigin + FVector2D(0.5 * (kSeaN - 1) * kSeaCellM);
+-	if (GpuSeaTime < 0.0 || SimTime < GpuSeaTime - 1.0 || bGpuSprayReset || FVector2D::Distance(SeaMiddle, CamM) > 25.0)
++	if (GpuSeaTime < 0.0 || SimTime - GpuSeaTime > 0.5 || bGpuSprayReset || FVector2D::Distance(SeaMiddle, CamM) > 25.0)
+ 	{
+ 		GpuSeaOrigin = SeaOriginFor(CamM);
+ 		GpuSeaTime = SimTime;
+@@ -329,7 +347,8 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
+ 	In.SeaN = kSeaN;
+ 	In.SeaCell = float(kSeaCellM);
+ 	In.SeaOrigin = FVector2f(float(GpuSeaOrigin.X - Anchor.X), float(GpuSeaOrigin.Y - Anchor.Y));
+-	In.SeaAge = float(SimTime - GpuSeaTime);
++	// Bound linear extrapolation on a hitch or at low frame rates.
++	In.SeaAge = float(FMath::Clamp(SimTime - GpuSeaTime, -kSeaRefreshS, 2.0 * kSeaRefreshS));
+ 	In.Sea = GpuSea;
+ 
+ 	// The boats near the camera (UpdateSpray's SprayBoats): each hull's box in her frame.
+@@ -372,7 +391,6 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
+ 	{
+ 		GpuSprayRead->bInFlight = true;
+ 		In.Readback = GpuSprayRead->Readback.Get();
+-		if (bGpuSprayReset) bGpuCountsSeen = false;
+ 	}
+ 	bGpuSprayReset = false;
+ 
+@@ -402,13 +420,13 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
+ 			FScopeLock Lock(&Read->Guard);
+ 			if (Read->bHasValue) return;
+ 			Read->bCopied = false;
+-			if (const uint32* V = static_cast<const uint32*>(Read->Readback->Lock(2 * sizeof(uint32))))
++			if (const uint32* V = static_cast<const uint32*>(Read->Readback->Lock(FSailingSprayInputs::CounterCount * sizeof(uint32))))
+ 			{
+-				Read->Deck = V[0];
+-				Read->Lens = V[1];
+-				Read->bHasValue = true;
++				for (uint32 K = 0; K < FSailingSprayInputs::CounterCount; ++K) Read->Totals[K] = V[K];
++				Read->Readback->Unlock();
+ 			}
+-			Read->Readback->Unlock();
++			else Read->bStale = true;
++			Read->bHasValue = true;
+ 		});
+ 	}
+ }
+diff --git a/Source/SailingSim/Private/SailingEnvironment.cpp b/Source/SailingSim/Private/SailingEnvironment.cpp
+index a98af27f5cee24576188e2c9ce403820299220fe..5ec1a78c58cadfc25a8473ccf3276f42fc25c394 100644
+--- a/Source/SailingSim/Private/SailingEnvironment.cpp
++++ b/Source/SailingSim/Private/SailingEnvironment.cpp
+@@ -1419,6 +1419,16 @@ void ASailingEnvironment::UpdateSun(double Hour)
+ 		{
+ 			SunShadowRule.Reset();
+ 		}
++		// Keep the existing shadow timing and the storm sky's intensity floor.
++		static SailingArgs::FCachedFlag FadeArg(TEXT("SailingStormWaterFade"));
++		const bool bFade = FadeArg.Get() && ShadowMode == SailingSunShadows::EMode::Full;
++		if (bFade && !WaterActor.IsValid())
++		{
++			TActorIterator<AWaterSurface> It(GetWorld());
++			if (It) WaterActor = *It;
++		}
++		const float Fade = bFade ? SailingSunShadows::WaterFade(SunShadowRule, GM->GetSimTime(), Direct, Elevation) : 0.f;
++		if (WaterActor.IsValid()) WaterActor->SetStormWaterFade(Fade);
+ 		float NewDiffuse = 0.f;
+ 		// The frame the shadows come back the scale stays at 0, so the shadows exist before any sunlight shows.
+ 		if (ShadowChange != SailingSunShadows::EChange::TurnedOn
+@@ -1430,8 +1440,8 @@ void ASailingEnvironment::UpdateSun(double Hour)
+ 		bSunVisibilityFresh = false;
+ 		if (ShadowChange != SailingSunShadows::EChange::None)
+ 		{
+-			UE_LOG(LogSailing, Log, TEXT("Storm sun shadows %s at sim %.2f s: wanted direct %.3f, applied diffuse %.3f, cloud shade %.3f, sun elevation %.1f"),
+-				ShadowChange == SailingSunShadows::EChange::TurnedOn ? TEXT("ON") : TEXT("OFF"), GM->GetSimTime(), Direct, SunComp->DiffuseScale, CloudShade, Elevation);
++			UE_LOG(LogSailing, Log, TEXT("Storm sun shadows %s at sim %.2f s: wanted direct %.3f, applied diffuse %.3f, cloud shade %.3f, sun elevation %.1f, water fade %.3f"),
++				ShadowChange == SailingSunShadows::EChange::TurnedOn ? TEXT("ON") : TEXT("OFF"), GM->GetSimTime(), Direct, SunComp->DiffuseScale, CloudShade, Elevation, Fade);
+ 		}
+ 		// Perf 3: two more setters rebuild the light the same way (the engine marks its render state dirty whenever the
+ 		// value changes), and both follow the cloud shade, which the weather map moves a little every frame while the
+diff --git a/Source/SailingSim/Private/WaterSurface.cpp b/Source/SailingSim/Private/WaterSurface.cpp
+index 0118f6d59814621f3b9b41d208195b049a2a21bc..7865b117a3bc3198951bb6bf09a29adafb55529c 100644
+--- a/Source/SailingSim/Private/WaterSurface.cpp
++++ b/Source/SailingSim/Private/WaterSurface.cpp
+@@ -4112,7 +4112,8 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
+ 		for (const FDroplet& D : Droplets) { ++ByKind[FMath::Min<int32>(D.Kind, 3)]; SmokeLive += D.bSmoke; }
+ 		UE_LOG(LogTemp, Display, TEXT("Spray: air %.1f kn, gale %.2f, torn %.2f, spume share %.2f scale %.2f; live drops %d sheet %d mist %d spume %d (smoke %.2f: %d streamers; deck hits %.0f/s)"),
+ 			Waves->GetParams().AirWindKnots(), Gale.Gale, Gale.Torn, Gale.Spume, Gale.SpumeScale, ByKind[0], ByKind[1], ByKind[2], ByKind[3], Smoke, SmokeLive, DeckSprayRate);
+-		if (bGpuRoute) UE_LOG(LogTemp, Display, TEXT("Spray: GPU pool %d of %d slots held (bow crash %d)"), GpuSprayPool.LiveCount(), GpuSprayPool.Count(), GpuSprayPool.BowLiveCount());
++		if (bGpuRoute) UE_LOG(LogTemp, Display, TEXT("Spray: GPU pool %d of %d slots held (bow crash %d), last sample drops %u sheet %u mist %u spume %u"),
++			GpuSprayPool.LiveCount(), GpuSprayPool.Count(), GpuSprayPool.BowLiveCount(), GpuLiveByKind[0], GpuLiveByKind[1], GpuLiveByKind[2], GpuLiveByKind[3]);
+ 	}
+ 	auto Shown = [&Kinds](uint8 Kind, float DistM)
+ 	{
+@@ -4211,7 +4212,13 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
+ 		}
+ 	}
+ 	Spray->BatchUpdateInstancesTransforms(0, Xf, true, true, true);
+-	if (bGpuRoute) RenderGpuSpray(Dt, T, Cam, CamM, WindAt2m, SpumeAlphaScale, MistAlphaScale);
++	if (bGpuRoute)
++	{
++		GpuSprayDrawMask = Shown(uint8(ESprayKind::Drops), 26.f) ? 16u : 0u;
++		for (uint8 Kind = 0; Kind < 4; ++Kind)
++			if (Shown(Kind, 0.f)) GpuSprayDrawMask |= 1u << Kind;
++		RenderGpuSpray(Dt, T, Cam, CamM, WindAt2m, SpumeAlphaScale, MistAlphaScale);
++	}
+ }
+ 
+ void AWaterSurface::WaitForWorkers()
+@@ -4620,7 +4627,7 @@ void AWaterSurface::UpdateMaterial()
+ 			FParse::Value(SailingArgs::Dev(), TEXT("SailingWakeBubbles="), BubbleScale);
+ 		}
+ 		const float Bubbles = (bGpuWake && bHullFlow) ? FMath::Max(BubbleScale, 0.f) : 0.f;
+-		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, Bubbles, 0.f));
++		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, Bubbles, StormWaterFade));
+ 	}
+ 	{
+ 		// Waves at the shore (docs/shore-wash/): one wave clock for M_WaterV4's wave train and foam at the bank and for the
+diff --git a/Source/SailingSim/Public/SprayFeedback.h b/Source/SailingSim/Public/SprayFeedback.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..2055cd31f0851a8d0590d1e91be7fc609ec731ef
+--- /dev/null
++++ b/Source/SailingSim/Public/SprayFeedback.h
+@@ -0,0 +1,33 @@
++#pragma once
++
++#include <array>
++#include <cstdint>
++
++namespace SailingSprayFeedback
++{
++	// Game thread only. A reset clears the GPU totals, but cannot cancel a copy
++	// already enqueued. There is at most one such copy to drain.
++	using FCounts = std::array<std::uint32_t, 6>;
++	struct FTracker
++	{
++		FCounts Previous{};
++		bool DiscardPending = false;
++
++		void Reset(bool CopyInFlight)
++		{
++			Previous = {};
++			DiscardPending = CopyInFlight;
++		}
++
++		bool Consume(const FCounts& Totals, bool Stale, FCounts& Delta)
++		{
++			const bool Skip = DiscardPending || Stale;
++			DiscardPending = false;
++			if (Skip) return false;
++			// Unsigned subtraction also handles a wrap between samples.
++			for (unsigned I = 0; I < Delta.size(); ++I) Delta[I] = Totals[I] - Previous[I];
++			Previous = Totals;
++			return true;
++		}
++	};
++}
+diff --git a/Source/SailingSim/Public/StormSunShadows.h b/Source/SailingSim/Public/StormSunShadows.h
+index a8f59e22371dcab77b8831659da32c33f231a346..d43ae4c5b5e6d5ebdb33d2bc2c0bc45c313962a6 100644
+--- a/Source/SailingSim/Public/StormSunShadows.h
++++ b/Source/SailingSim/Public/StormSunShadows.h
+@@ -1,6 +1,8 @@
+ #pragma once
+ 
+-#include "CoreMinimal.h"
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
+ 
+ /**
+  * No sun shadows under a closed storm deck (docs/storm-sun-shadows/, storm plan extra, Dec 10 2026).
+@@ -47,7 +49,7 @@ namespace SailingSunShadows
+ 	inline constexpr double ReseedAfterJumpSeconds = 2.0;
+ 
+ 	/** Mode from the command line: 0 classic (today), 1 snap only (shadows always on), 2 snap and rule (default). */
+-	enum class EMode : uint8 { Classic = 0, SnapOnly = 1, Full = 2 };
++	enum class EMode : std::uint8_t { Classic = 0, SnapOnly = 1, Full = 2 };
+ 
+ 	/**
+ 	 * The applied diffuse scale for a wanted Direct, from the current one. Returns true and sets Out when the light should
+@@ -55,13 +57,13 @@ namespace SailingSunShadows
+ 	 */
+ 	inline bool NextDiffuse(float Current, float Want, bool bSnapZero, float& Out)
+ 	{
+-		Want = FMath::Clamp(Want, 0.f, 1.f);
++		Want = std::clamp(Want, 0.f, 1.f);
+ 		if (bSnapZero && Want < SnapZeroBelow)
+ 		{
+ 			if (Current != 0.f) { Out = 0.f; return true; }
+ 			return false;
+ 		}
+-		if (FMath::Abs(Current - Want) > Step || (Want >= 1.f && Current < 1.f))
++		if (std::abs(Current - Want) > Step || (Want >= 1.f && Current < 1.f))
+ 		{
+ 			Out = Want;
+ 			return true;
+@@ -69,7 +71,7 @@ namespace SailingSunShadows
+ 		return false;
+ 	}
+ 
+-	enum class EChange : uint8 { None, TurnedOff, TurnedOn };
++	enum class EChange : std::uint8_t { None, TurnedOff, TurnedOn };
+ 
+ 	/** Whether the sun may cast shadows, by the applied diffuse scale and the wanted Direct. */
+ 	struct FRule
+@@ -125,4 +127,19 @@ namespace SailingSunShadows
+ 			return EChange::None;
+ 		}
+ 	};
++
++	// V4 water receives raw shadows even at zero light diffuse scale. Transfer
++	// its scattering to diffuse sky light before the switch, and give the
++	// shadow map a second to settle as the sun returns. No light-state changes.
++	inline float WaterFade(const FRule& Rule, double Now, float Direct, double Elevation)
++	{
++		auto Ramp = [](double X)
++		{
++			const double T = std::clamp(X, 0.0, 1.0);
++			return T * T * (3.0 - 2.0 * T);
++		};
++		const double Sun = Ramp((Direct - OnAbove) / (0.25 - OnAbove));
++		const double Ready = Rule.bOn ? Ramp(Now - Rule.LastChange) : 0.0;
++		return float(Ramp((Elevation - 2.0) / 3.0) * (1.0 - Sun * Ready));
++	}
+ }
+diff --git a/Source/SailingSim/Public/WaterSurface.h b/Source/SailingSim/Public/WaterSurface.h
+index 91edce9f0f9a137fe05bfa804120cc403466556e..330d838d0ed91b551d2dcdf99c4ac2eedd406af6 100644
+--- a/Source/SailingSim/Public/WaterSurface.h
++++ b/Source/SailingSim/Public/WaterSurface.h
+@@ -67,6 +67,7 @@ public:
+ 	 *  a larger wake grid). */
+ 	void SetQualityTier(int32 InTier);
+ 	bool IsDetailedWater() const { return bV4; }
++	void SetStormWaterFade(float Fade) { StormWaterFade = Fade; }
+ 	/** Visual V5: spray that just hit the camera's glass (1 = a fresh burst, fading over a few seconds). */
+ 	float GetLensSpray() const { return LensSpray; }
+ 	/** docs/gale-spray/: spray drops landing on the boats near the camera, a second (smoothed over about half a second). */
+@@ -399,6 +400,7 @@ private:
+ 
+ 	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Rings;
+ 	UPROPERTY(VisibleAnywhere, Category = "Water") TObjectPtr<UProceduralMeshComponent> FarPlane;
++	float StormWaterFade = 0.f;
+ 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> WaterMaterial;
+ 	UPROPERTY(Transient) TObjectPtr<UTexture2D> GustMap;
+ 	/** W2: the far wind map (16 km). GustMap is the near one (3.2 km). */
+@@ -634,6 +636,7 @@ private:
+ 	static bool GpuSprayWanted();
+ 	bool bGpuSpray = false;
+ 	bool bGpuSprayReset = true;
++	bool bGpuSprayRowUV = false;
+ 	FGpuSprayPool GpuSprayPool;
+ 	TArray<uint32> GpuSpawnSlots;
+ 	TArray<FVector4f> GpuSpawnDrops;
+@@ -648,8 +651,9 @@ private:
+ 	FVector2D GpuSeaNextOrigin = FVector2D::ZeroVector;
+ 	double GpuSeaNextTime = 0.0;
+ 	int32 GpuSeaNextRow = -1;
+-	uint32 GpuDeckSeen = 0, GpuLensSeen = 0;
+-	bool bGpuCountsSeen = false;
++	double GpuSprayTime = -1.0;
++	uint32 GpuSprayDrawMask = 31u;
++	uint32 GpuLiveByKind[4] = {};
+ 	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> GpuSprayMap;
+ 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> GpuSprayMesh;
+ 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> GpuSprayMaterial;
+diff --git a/Source/SailingSimTests/Private/GpuWaterTests.cpp b/Source/SailingSimTests/Private/GpuWaterTests.cpp
+index ced165aa579c720fa5277337f7a19f90ea38162a..815690c0e586522a4ebf9d8ec579b8a83002b35f 100644
+--- a/Source/SailingSimTests/Private/GpuWaterTests.cpp
++++ b/Source/SailingSimTests/Private/GpuWaterTests.cpp
+@@ -6,6 +6,8 @@
+ #include "GpuWakeReference.h"
+ #include "GpuSprayReference.h"
+ #include "GpuSprayPool.h"
++#include "Materials/MaterialInterface.h"
++#include "UObject/SoftObjectPath.h"
+ #include "BoatModel.h"
+ #include "WakeGrid.h"
+ #include "WaterSurface.h"
+@@ -294,4 +296,17 @@ bool FGpuSprayPoolTest::RunTest(const FString& Parameters)
+ 	return true;
+ }
+ 
++IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGpuSpraySlotsTest, "SailingSim.Visual.GpuSpray.MaterialSlots", Flags)
++bool FGpuSpraySlotsTest::RunTest(const FString&)
++{
++	const FSoftObjectPath Path(TEXT("/Game/Materials/M_SprayGpu.M_SprayGpu"));
++	UMaterialInterface* Mat = Cast<UMaterialInterface>(Path.TryLoad());
++	if (!TestNotNull(TEXT("GPU spray material is cooked"), Mat)) return false;
++	float Stride = 0.f;
++	TestTrue(TEXT("GPU spray uses two-coordinate slot addresses"),
++		Mat->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("SprayTexelsPerSlot")), Stride));
++	TestEqual(TEXT("The render texture stores three texels per particle"), Stride, 3.f);
++	return true;
++}
++
+ #endif
+diff --git a/Source/SailingSimTests/Private/StormSunShadowsTests.cpp b/Source/SailingSimTests/Private/StormSunShadowsTests.cpp
+index 9e388254d35b667176ef8553fed0d4fb874b6607..eef8be773118f4fdd7b849f07cff2b619d2f94ad 100644
+--- a/Source/SailingSimTests/Private/StormSunShadowsTests.cpp
++++ b/Source/SailingSimTests/Private/StormSunShadowsTests.cpp
+@@ -190,4 +190,20 @@ bool FSailingStormSunFreshTest::RunTest(const FString&)
+ 	return true;
+ }
+ 
++IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStormWaterFadeTest, "SailingSim.Visual.StormSunShadows.WaterFade", StormSunShadowsTestsLocal::StormSunShadowsFlags)
++bool FStormWaterFadeTest::RunTest(const FString&)
++{
++	using namespace SailingSunShadows;
++	FRule Rule;
++	TestEqual(TEXT("Clear day"), WaterFade(Rule, 0.0, 1.f, 45.0), 0.f);
++	TestEqual(TEXT("Fully softened before shutdown"), WaterFade(Rule, 0.0, OnAbove, 45.0), 1.f);
++	Rule.Update(0.0, 1.f, 0.f, true);
++	TestEqual(TEXT("No artificial light at night"), WaterFade(Rule, 0.0, 0.f, -5.0), 0.f);
++	Rule.Update(10.0, 0.f, 1.f);
++	TestEqual(TEXT("No shadow on the first frame back"), WaterFade(Rule, 10.0, 1.f, 45.0), 1.f);
++	TestEqual(TEXT("Halfway through return"), WaterFade(Rule, 10.5, 1.f, 45.0), 0.5f);
++	TestEqual(TEXT("Daylight restored"), WaterFade(Rule, 11.0, 1.f, 45.0), 0.f);
++	return true;
++}
++
+ #endif
+diff --git a/Tools/GpuWaveCheck/check_spray_material.py b/Tools/GpuWaveCheck/check_spray_material.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f8ef595b6fbe15aebf66e3000ed3776bc3fd6929
+--- /dev/null
++++ b/Tools/GpuWaveCheck/check_spray_material.py
+@@ -0,0 +1,42 @@
++"""Check vertex precision and shader wiring without importing Unreal."""
++import ast
++from pathlib import Path
++from struct import pack, unpack
++
++root = Path(__file__).resolve().parents[2]
++source = (root / "scripts/make_materials.py").read_text()
++cpp = (root / "Source/SailingSim/Private/GpuSprayVisuals.cpp").read_text()
++shader = (root / "Shaders/Private/SailingSpray.usf").read_text()
++common = (root / "Shaders/Private/SailingSprayCommon.ush").read_text()
++tree = ast.parse(source)
++code = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
++            and getattr(n.targets[0], "id", None) == "SPRAY_GPU_TEXELS")
++assert "int2(max(Index.xy, 0.0) + 0.5)" in code and "SlotB.x *= int(TexelsPerSlot + 0.5)" in code
++assert "FVector2D(I % kRow, I / kRow)" in cpp and "FMath::Min(2048, PoolSize())" in cpp
++assert "kRow = 256;" in cpp and "#define SP_ROW 256u" in common
++assert "kTexels = 3;" in cpp and "#define SP_TEXELS 3u" in common
++assert 'scalar(mat, "SprayTexelsPerSlot", 3.0' in source and 'TEXT("SprayTexelsPerSlot")' in cpp
++assert '(stride, "TexelsPerSlot")' in source and '"TexelsPerSlot": stride' in source
++assert "SP_Shown(Kind, Dist, DrawMask)" in shader
++assert shader.index("DropsRW[3u * I] = float4(P, Age)") < shader.index("SP_Shown(")
++assert 'connect(water_body, "", glow, "BodyColor")' in source
++assert "return Body.rgb * (1.0 - SunGlow.w);" in source
++assert "glow += E * saturate(BodyColor.rgb) * (0.06 * SunGlow.w * (1.0 - Foam))" in source
++
++
++def half(x):
++    return unpack("e", pack("e", x))[0]
++
++
++for count in (1280, 3072):
++    addressed = set()
++    for slot in range(count):
++        x = int(half(slot % 256) + 0.5) * 3
++        y = int(half(slot // 256) + 0.5)
++        for offset in range(3):
++            assert (x + offset, y) not in addressed
++            addressed.add((x + offset, y))
++            assert y * 768 + x + offset == slot * 3 + offset
++    legacy = {int(half(slot) + 0.5) for slot in range(count)}
++    print(f"PASS {count} spray slots, {len(addressed)} unique texels, "
++          f"{len(set(range(count)) - legacy)} slots missed by legacy binary16 UVs")
+diff --git a/Tools/GpuWaveCheck/spray_shadow.cpp b/Tools/GpuWaveCheck/spray_shadow.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..3f64f1451a8bdd2b5848da0ee614839fdac4331b
+--- /dev/null
++++ b/Tools/GpuWaveCheck/spray_shadow.cpp
+@@ -0,0 +1,101 @@
++// Standalone regression checks. Uses the game's shader arithmetic via the same
++// shim as GpuSprayReference.cpp, without loading Unreal or issuing GPU commands.
++#include "SprayFeedback.h"
++#include "StormSunShadows.h"
++#include "HlslShim.h"
++#include <cassert>
++#include <cstdio>
++
++namespace SailingHlsl
++{
++#define SP_FUNC inline
++#include "SailingSprayCommon.ush"
++#undef SP_FUNC
++}
++
++static void CheckSpray()
++{
++	using namespace SailingHlsl;
++	for (unsigned Mask = 0; Mask < 32; ++Mask)
++	{
++		for (unsigned Kind = 0; Kind < 4; ++Kind)
++		{
++			assert(SP_Shown(Kind, 25.f, Mask) == bool(Mask & (1u << Kind)));
++			assert(SP_Shown(Kind, 25.01f, Mask) == bool(Mask & (Kind == 0 ? 16u : 1u << Kind)));
++		}
++	}
++	assert(SP_AtLens(0, 0.59f, float3(1.99f, 0, 0)));
++	assert(!SP_AtLens(0, 0.61f, float3()));
++	assert(!SP_AtLens(0, 0, float3(0, 2, 0)));
++	assert(!SP_AtLens(2, 0, float3()));
++	assert(!SP_CheckHull(0, 0.14f, false));
++	assert(SP_CheckHull(0, 0.16f, true));
++	assert(!SP_CheckHull(1, 0.16f, true));
++	assert(SP_CheckHull(1, 0.16f, false));
++	assert(!SP_OnGrid(float2(), 0) && !SP_OnGrid(float2(), 1));
++	assert(SP_OnGrid(float2(47, 47), 48) && SP_OnGrid(float2(0, 0), 48));
++	assert(!SP_OnGrid(float2(47.01f, 0), 48) && !SP_OnGrid(float2(0, -0.1f), 48));
++	// Sloping plane with speed varying along both grid axes.
++	for (int I = 0; I <= 20; ++I)
++	for (int J = 0; J <= 20; ++J)
++	for (float Age : {-0.05f, 0.f, 0.2f})
++	{
++		const float X = I / 20.f, Y = J / 20.f;
++		const float H = SP_SeaHeight({1, 1}, {3, -1}, {4, 2}, {6, 0}, {X, Y}, Age);
++		assert(std::abs(H - (1 + 2 * X + 3 * Y + Age * (1 - 2 * X + Y))) < 2e-6f);
++	}
++}
++
++static void CheckFeedback()
++{
++	using namespace SailingSprayFeedback;
++	FTracker T;
++	FCounts Delta{};
++	T.Reset(false);
++	assert(T.Consume({8, 2, 3, 4, 5, 6}, false, Delta));
++	assert(Delta[0] == 8 && Delta[1] == 2 && Delta[5] == 6);
++	assert(!T.Consume({}, true, Delta));
++	assert(T.Consume({11, 2, 12, 4, 5, 6}, false, Delta));
++	assert(Delta[0] == 3 && Delta[1] == 0 && Delta[2] == 9);
++	T.Reset(true);
++	assert(!T.Consume({98, 42}, false, Delta));
++	assert(T.Consume({2, 1}, false, Delta) && Delta[0] == 2 && Delta[1] == 1);
++	T.Reset(true);
++	assert(!T.Consume({}, true, Delta));
++	assert(T.Consume({UINT32_MAX, 7}, false, Delta));
++	assert(T.Consume({2, 8}, false, Delta) && Delta[0] == 3 && Delta[1] == 1);
++}
++
++static void CheckShadow(int Fps)
++{
++	using namespace SailingSunShadows;
++	FRule Rule;
++	float Applied = 1.f, LastFade = 0.f;
++	int Off = 0, On = 0;
++	for (int Frame = 0; Frame <= Fps * 15; ++Frame)
++	{
++		const double T = double(Frame) / Fps;
++		const float Direct = float(std::clamp(1.0 - T / 4.0, 0.0, 1.0));
++		const float Want = T >= 11.0 ? 1.f : Direct;
++		const auto Change = Rule.Update(T, Applied, Want);
++		if (Change != EChange::TurnedOn) NextDiffuse(Applied, Want, true, Applied);
++		const float Fade = WaterFade(Rule, T, Want, 30.0);
++		assert(Fade >= 0.f && Fade <= 1.f);
++		assert(std::abs(Fade - LastFade) < 2.f / Fps);
++		assert(WaterFade(Rule, T, Want, 2.0) == 0.f);
++		if (Change != EChange::None) assert(Fade == 1.f && Applied == 0.f);
++		if (Change == EChange::TurnedOff) ++Off;
++		if (Change == EChange::TurnedOn) ++On;
++		if (!Rule.bOn) assert(Fade == 1.f);
++		LastFade = Fade;
++	}
++	assert(Off == 1 && On == 1 && LastFade == 0.f);
++}
++
++int main()
++{
++	CheckSpray();
++	CheckFeedback();
++	for (int Fps : {24, 30, 60, 120}) CheckShadow(Fps);
++	std::puts("PASS spray shader arithmetic, readback lifecycle and storm water fade");
++}
+diff --git a/docs/gpu-spray/README.md b/docs/gpu-spray/README.md
+index ebc4cbd72c38cc1d5ae43500efabc0b2d06b642f..38f1135b6fc083b8db5939ce0242779d7fc57094 100644
+--- a/docs/gpu-spray/README.md
++++ b/docs/gpu-spray/README.md
+@@ -3,7 +3,7 @@
+ The boats' and crests' spray flown and drawn on the GPU. Part of the GPU water work (cloud work list items 7, 16 and V6 of
+ 8; `docs/gpu-water/`). **Off by default**: `sailing.GpuSpray 1` or `-SailingGpuSpray` turns it on for a run,
+ `-SailingGpuSpray=0` turns it off whatever the console says. High and Ultra only (Medium keeps its smoke-only pool, Low has
+-no spray). It is the first thing cut from Dec 18 if the week runs short.
++no spray). The post-launch changes below still need Mac and Windows captures.
+ 
+ ## What moves to the GPU, what stays
+ 
+@@ -39,7 +39,7 @@ no spray). It is the first thing cut from Dec 18 if the week runs short.
+   `SprayQuadFor`'s (`SP_QuadFor`: size by kind and life, the 1/60 s smear, far drops as mist with the same ink) turned to
+   the camera and stretched along its motion across the view (`SP_QuadAxisX`), with `-SailingSpumeAlpha=` and
+   `-SailingMistAlpha=` applied. `M_SprayGpu` is `M_Spray`'s look (`SPRAY_CODE`, the forward glow, the up-leaning normal,
+-  `Fine` on Ultra, `UpNormal` 0 with `-SailingClassicSprayLight`); its WPO reads the three texels by the quad's slot (UV1.x)
++  `Fine` on Ultra, `UpNormal` 0 with `-SailingClassicSprayLight`); its WPO reads the three texels by the quad's column and row (UV1.xy)
+   and corner (UV0). Every vertex of the mesh sits at its anchor; two loose vertices span 150 m for its bounds.
+ 
+ ## Differences from the CPU spray
+@@ -54,10 +54,34 @@ no spray). It is the first thing cut from Dec 18 if the week runs short.
+   only end by age. The crests' spray starts within 60 m of the camera.
+ - The camera, wind and anchor are the frame's; the GPU draws the drops one step on from where the CPU would have drawn
+   them (it steps, then draws, in the same pass: as the CPU did).
+-- `-SailingSprayOnly=` and `-SailingDebugSprayLog`'s per-kind counts see only the CPU's pool; the log adds a line for the
+-  GPU pool's held slots.
++- `-SailingSprayOnly=` works on both paths. Use `drops` through 25 m and `fardrops` beyond, or
++  `sheet`, `mist`, `spume` and CPU-only `smoke`. Filtering leaves the particles flying and landing.
++  `-SailingDebugSprayLog` reports CPU counts, GPU slots held and the last sampled GPU live counts.
++  Counts include hidden particles. A GPU sample arrives a few frames late.
+ - One draw for all the slots (no per-quad sort), as the ISM's.
+ 
++## Post-launch fixes
++
++The procedural mesh uses half-precision UVs. A single coordinate loses alternate integer IDs above 2048.
++In the 3072-slot Ultra pool, 512 IDs were unreachable in a binary16 round trip. The new material reads
++column and row separately. Its `SprayTexelsPerSlot` parameter must equal 3. Older materials keep flat
++addresses and a 2048-slot ceiling. A mismatched stride falls back to CPU spray.
++
++The first copy from a new pool counts hits from zero. A reset drains any outstanding copy from the old
++pool without applying its deck or lens hits. Rewinds and jumps over one second reset the simulation.
++A missing sea grid skips the sea test. Height extrapolation is bounded between −0.1 and +0.2 seconds.
++A drop can still count as a deck hit on the last step of its life, matching the CPU loop.
++
++Run the following checks from the repository root without starting Unreal.
++
++```sh
++python3 -I Tools/GpuWaveCheck/check_spray_material.py
++out=$(mktemp -d)/spray
++clang++ -std=c++17 -Wall -Wextra -Wshadow -Werror -ffp-contract=off \
++  -ISource/SailingSim/Public -ISource/SailingPhysics/Private -IShaders/Private \
++  Tools/GpuWaveCheck/spray_shadow.cpp -o "$out" && "$out"
++```
++
+ ## Checks
+ 
+ - `scripts/gpu-water-check.sh` (standalone, no Unreal): `SprayFly` (drops, sheet, mist, spume 1.5 s at 60 fps in float vs
+@@ -68,9 +92,9 @@ no spray). It is the first thing cut from Dec 18 if the week runs short.
+ - `SailingSpray.usf` and `M_SprayGpu`'s custom nodes compile with DXC 1.8 (cs/vs/ps 6.0) in the cloud; the Mac's Metal
+   compile is the real one.
+ 
+-## Asks for the Mac and PC
++## Mac and Windows validation
+ 
+-1. Build (both), `MATERIALS_ONLY=build_spray_gpu` on the Mac (new `M_SprayGpu.uasset`; Bean's push line and label).
++1. Regenerate with `MATERIALS_ONLY=build_spray_gpu,build_water_v4` in the post-launch checkout, then cook both targets. Check Ultra reports 3072 slots.
+ 2. Tests: `SailingSim.Visual.GpuSpray`, `SailingSim.Visual.GpuWater`, `SailingSim.Smoke`.
+ 3. Stills with `-SailingGpuSpray` against without, same seed and time: J/22 beating in 20 kn (bow sheets, slams), Gulf
+    gale 35 kn (crest spray, spume, driving spray onto the deck; the deck's wet rings still come), `-SailingDebugSpray`
+diff --git a/docs/storm-sun-shadows/README.md b/docs/storm-sun-shadows/README.md
+index 89d0a91ae6b54b1c9faf4d35dbde55d534798491..ea6feb09bde767152145ec69c9760e64056e4b29 100644
+--- a/docs/storm-sun-shadows/README.md
++++ b/docs/storm-sun-shadows/README.md
+@@ -111,6 +111,23 @@ Jan 15 notes:
+ - In thunderstorms, wait up to about 15 s for the next lightning flash and switch on the flash frame, which hides the
+   blink (nothing for storms without lightning or with flashes reduced).
+ 
++## Post-launch water fade
++
++`-SailingStormWaterFade` enables an experiment on V4 water using the default full shadow rule.
++Classic and snap-only modes keep the original water. Shadow scheduling and the sun's intensity stay unchanged.
++
++As direct sunlight drops from 25% to 2%, the material transfers the water body's scattering to a diffuse
++approximation driven by the cloud-dimmed sunlight and local water colour. At full fade the raw shadow has
++no body scattering to multiply. Foam, reflections and extinction keep their existing paths. The transfer
++reverses over at least one simulation second after shadows resume and fades out near the horizon.
++The diffuse coefficient of 0.06 is an initial estimate. Check overall brightness and shallow water as well
++as the boat's shadow. The cost of restoring the shadow map on Windows still needs measurement.
++
++Regenerate `build_water_v4` with the rest of the post-launch water changes. Run
++`SailingSim.Visual.StormSunShadows.WaterFade` and the [standalone checks](../gpu-spray/README.md#post-launch-fixes).
++Capture identical storm arrivals and clearings with the flag off and on. Compare the hull shadow, nearby
++open water, deck and sky on both machines. Use the shadow ON/OFF log's water fade value to locate the frames.
++
+ ## Still to measure (Mac)
+ 
+ - Gate storm view, High and Medium, main against this head and the head with `-SailingClassicSunShadows`, warm-up + 5
+diff --git a/scripts/make_materials.py b/scripts/make_materials.py
+index 185b922675befc8d1193487f625d319918fca0e5..0c4751dba6e481a40b510d16ac4625bd5c8c92f8 100644
+--- a/scripts/make_materials.py
++++ b/scripts/make_materials.py
+@@ -1139,9 +1139,10 @@ return saturate(Alpha * lerp(soft, grainy, saturate(Grain / 0.6)));
+ 
+ # docs/gpu-spray/ (V6): M_SprayGpu's quads read their drop from the draw texture SailingSpray.usf's StepCS writes (SprayState:
+ # three texels a drop, 256 drops a row: centre cm from the mesh's anchor and alpha; half the quad along X in cm and grain;
+-# half along Y and seed). UV1.x is the quad's slot, UV0 its corner (-1..1). A dead drop's axes are zero: its quad collapses.
+-SPRAY_GPU_TEXELS = """uint SlotI = (uint)(max(Index, 0.0) + 0.5);
+-int2 SlotB = int2((SlotI % 256u) * 3u, SlotI / 256u);
++# half along Y and seed). UV1.xy is the slot's column and row, UV0 its corner (-1..1). A dead drop's axes are zero: its quad collapses.
++SPRAY_GPU_TEXELS = """// Keep both coordinates exact even in a half-precision vertex buffer.
++int2 SlotB = int2(max(Index.xy, 0.0) + 0.5);
++SlotB.x *= int(TexelsPerSlot + 0.5);
+ float4 T0 = SprayState.Load(int3(SlotB, 0));
+ float4 T1 = SprayState.Load(int3(SlotB + int2(1, 0), 0));
+ float4 T2 = SprayState.Load(int3(SlotB + int2(2, 0), 0));
+@@ -1181,14 +1182,13 @@ def _build_spray(name, gpu):
+         state = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1300, 0, parameter_name="SprayState", texture=linear_default(),
+                      sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+         index = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 150, coordinate_index=1)
+-        index_x = node(mat, unreal.MaterialExpressionComponentMask, -1150, 150, r=True, g=False, b=False, a=False)
+-        connect(index, "", index_x, "")
++        stride = scalar(mat, "SprayTexelsPerSlot", 3.0, -1300, 350)
+         corner = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 250, coordinate_index=0)
+-        wpo = custom(mat, SPRAY_GPU_WPO, ["SprayState", "Index", "Corner"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, -300)
+-        for n, pin in ((state, "SprayState"), (index_x, "Index"), (corner, "Corner")):
++        wpo = custom(mat, SPRAY_GPU_WPO, ["SprayState", "Index", "Corner", "TexelsPerSlot"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, -300)
++        for n, pin in ((state, "SprayState"), (index, "Index"), (corner, "Corner"), (stride, "TexelsPerSlot")):
+             connect(n, "", wpo, pin)
+         MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+-        inputs = {"SprayState": state, "Index": index_x, "Corner": corner}
++        inputs = {"SprayState": state, "Index": index, "Corner": corner, "TexelsPerSlot": stride}
+         inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # 1 on Ultra (AWaterSurface::BeginGpuSpray's instance)
+         c = custom(mat, SPRAY_GPU_OPACITY, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
+     else:
+@@ -6383,6 +6383,13 @@ float3 glow = float3(0.0, 0.0, 0.0);
+     float3 colb = sqrt(max(Albedo.rgb, 0.0)) * exp(-0.5 * Ext.rgb);
+     glow += E * colb * (Bubble * (1.0 - Foam) * (0.25 * 0.318 + 0.5 * hgb * saturate(L.z * 4.0 + 0.1)) * BodyT * 0.35 * SunGlow.z);
+ }
++// SunGlow.w transfers the body's scattering away from the raw directional
++// shadow. Approximate one diffuse hemisphere with the cloud-dimmed sun's
++// illuminance and the local water colour. No light through opaque foam.
++[branch] if (SunGlow.w > 0.0)
++{
++    glow += E * saturate(BodyColor.rgb) * (0.06 * SunGlow.w * (1.0 - Foam));
++}
+ return glow;
+ """
+ 
+@@ -6689,7 +6696,7 @@ def build_water_v4():
+     glow_in = {"P": pos, "Cam": cam, "LongN": interp, "L": node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -600, 1500),
+                "E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -600, 1600),
+                "SunGlow": vector(mat, "SunGlow", (1, 0.5, 0, 0), -600, 1700), "Albedo": albedo, "Ext": extinction}
+-    glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT", "Bubble"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
++    glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT", "Bubble", "BodyColor"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
+     for name, n in glow_in.items():
+         connect(n, "RGBA" if name == "SunGlow" else "", glow, name)
+     connect(shade_out, "", glow, "N")
+@@ -6751,7 +6758,13 @@ def build_water_v4():
+     connect(albedo_dark, "", water_body, "Base")
+     connect(scalar(mat, "LakeTint", 0.0, -300, 1930), "", water_body, "Lake")
+     connect(shade_out, "WashAir", water_body, "Air")
+-    connect(water_body, "", slw, "WaterAlbedo")
++    # Only fade scattering. Retain the regional extinction, wake bubbles, depth and reflections.
++    connect(water_body, "", glow, "BodyColor")
++    shadow_body = custom(mat, "return Body.rgb * (1.0 - SunGlow.w);", ["Body", "SunGlow"],
++                         unreal.CustomMaterialOutputType.CMOT_FLOAT3, 130, 1210)
++    connect(water_body, "", shadow_body, "Body")
++    connect(glow_in["SunGlow"], "RGBA", shadow_body, "SunGlow")
++    connect(shadow_body, "", slw, "WaterAlbedo")
+     # Keep each region's absorption spectrum. The bottom is visible through
+     # a thinner column until bubbles from a breaking wave obscure the bed.
+     edge_ext = custom(mat, "return Ext.rgb * (1.0 - 0.63 * Clear * (1.0 - saturate(Air)));",

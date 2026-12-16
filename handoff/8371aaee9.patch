@@ -1,0 +1,403 @@
+diff --git a/Source/SailingSim/Private/SailboatPawn.cpp b/Source/SailingSim/Private/SailboatPawn.cpp
+index 5b5244e34b153eaefba52e957e09f4890ddc60ff..763ff5607638ce2fbd53461b1b42e128368d1756 100644
+--- a/Source/SailingSim/Private/SailboatPawn.cpp
++++ b/Source/SailingSim/Private/SailboatPawn.cpp
+@@ -31,6 +31,7 @@
+ #include "SailingSettings.h"
+ #include "WaterSurface.h"
+ #include "SailingAudio.h"
++#include "SoundCaptions.h"
+ #include "SailingEnvironment.h"
+ #include "RainBlur.h"
+ #include "TrafficManager.h"
+@@ -4268,10 +4269,35 @@ void ASailboatPawn::UpdateSound(float DeltaSeconds)
+ 	float Rain = 0.f, Thunder = 0.f, Crack = 0.f;
+ 	FVector2D StrikeDir(1.0, 0.0);
+ 	float Loudest = -1.f;
++	SailingSound::FHurricaneLevels RoarLevels;
++	static SailingArgs::FCachedFlag NoRoar(TEXT("SailingNoHurricaneRoar"));
+ 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
+ 	{
+-		Rain = float(GM->GetWeatherState().Rain);
++		const auto& Weather = GM->GetWeatherState();
++		Rain = float(Weather.Rain);
++		if (Weather.Hurricane.bActive && !bTrafficBoat && !bGhost && !NoRoar.Get())
++		{
++			const Vec3 Position = Boat.OriginPosition();
++			RoarLevels = SailingSound::FHurricaneLevels::At(Weather.Hurricane, Position.X, Position.Y, GM->GetSimTime());
++			if (!GM->IsPreviewing())
++			{
++				using SailingSound::ERoarCue;
++				const ERoarCue Cue = RoarCaptions.Update(RoarLevels);
++				if (Cue != ERoarCue::None)
++				{
++					if (USoundCaptions* Captions = USoundCaptions::Get(this))
++					{
++						if (Cue == ERoarCue::Wall) Captions->Add(TEXT("Eyewall roaring"));
++						else if (Cue == ERoarCue::Band) Captions->Add(TEXT("Rain band rushing past"));
++						else Captions->Add(TEXT("The roar fades in the eye"));
++					}
++				}
++			}
++		}
++		else if (!GM->IsPreviewing()) RoarCaptions = {};
+ 	}
++	P.HurricaneBand = RoarLevels.Band;
++	P.HurricaneWall = RoarLevels.Wall;
+ 	if (TActorIterator<ASailingEnvironment> It(GetWorld()); It)
+ 	{
+ 		for (const ASailingEnvironment::FThunder& Th : It->GetActiveThunder())
+diff --git a/Source/SailingSim/Private/SailingAudio.cpp b/Source/SailingSim/Private/SailingAudio.cpp
+index 97de58dd0199525e9bb28182cb73e3d6a2512f02..3c14145dae8fee30976f4da795f4185bc6922dda 100644
+--- a/Source/SailingSim/Private/SailingAudio.cpp
++++ b/Source/SailingSim/Private/SailingAudio.cpp
+@@ -356,6 +356,8 @@ int32 USailingSynthWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSa
+ 	const float MBow = On(ESailingCue::BowWave), MSlap = On(ESailingCue::HullSlap), MWinch = On(ESailingCue::Winch), MSheet = On(ESailingCue::SheetBlock);
+ 	const float MHalyard = On(ESailingCue::HalyardSlap), MDeck = On(ESailingCue::RainDeck), MWater = On(ESailingCue::RainWater), MSquall = On(ESailingCue::SquallHiss);
+ 	const float MThunder = On(ESailingCue::Thunder);
++	const float TBand = Params.HurricaneBand.load(), TWall = Params.HurricaneWall.load();
++	const bool bRoar = Roar.Active(TBand, TWall);
+ 
+ 	for (int32 I = 0; I < NumSamples; ++I)
+ 	{
+@@ -475,6 +477,10 @@ int32 USailingSynthWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSa
+ 		// A squall coming across the water: a broad hiss, the rain and the wind's roar, rising as it nears.
+ 		MixWeather += (SquallBand.Process(WhiteN, 2.f * PI * 3500.f / Sr, 0.9f) * 0.05f + SquallBand2.Process(PinkN, 2.f * PI * 600.f / Sr, 0.8f) * 0.08f) * Sq * Sq * MSquall;
+ 
++		// Follow the rigging's gusts more gently. The pack replaces ordinary
++		// wind and rain, but has no hurricane layer of its own.
++		if (bRoar) MixWeather += Roar.Sample(TBand, TWall) * (0.6f + 0.4f * Bf);
++
+ 		// Thunder: a rolling low rumble, and a crack for a close strike.
+ 		MixWeather += ThunderLow.Low(BrownN, 2.f * PI * 70.f / Sr) * 2.2f * Th * MThunder;
+ 		MixWeather += CrackBand.Process(WhiteN, 0.08f, 0.6f) * 0.8f * Cr * MThunder;
+diff --git a/Source/SailingSim/Public/HurricaneSound.h b/Source/SailingSim/Public/HurricaneSound.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab968e76db9940cee94b84f8c2c23caf5ca84de6
+--- /dev/null
++++ b/Source/SailingSim/Public/HurricaneSound.h
+@@ -0,0 +1,91 @@
++#pragma once
++
++#include "Hurricane.h"
++#include <cmath>
++
++namespace SailingSound
++{
++	// Game thread. Sample the actual spirals and ring in the same time frame
++	// as the wind, including when a crossing is started partway through a sail.
++	struct FHurricaneLevels
++	{
++		float Band = 0.f;
++		float Wall = 0.f;
++		bool bEye = false;
++
++		static FHurricaneLevels At(const Sailing::FHurricane& H, double X, double Y, double T)
++		{
++			if (!H.bActive || H.RmaxM <= 0.) return {};
++			double Cx, Cy;
++			H.CentreAt(T, Cx, Cy);
++			const double R = std::hypot(X - Cx, Y - Cy) / H.RmaxM;
++			// Fade the inner edge to silence at the HUD's eye boundary.
++			const double Edge = (R - (H.kEyeR + 0.1)) / 0.2;
++			if (Edge <= 0.) return {0.f, 0.f, true};
++			const double Fade = Edge >= 1. ? 1. : Edge * Edge * (3. - 2. * Edge);
++			const double Wall = Fade * H.EyewallPresence(X, Y, T);
++			return {float(H.BandPresence(X, Y, T)), Wall > 1.e-5 ? float(Wall) : 0.f};
++		}
++	};
++
++	enum class ERoarCue : uint8_t { None, Band, Wall, Lull };
++
++	// Announce an arrival once. Require a clear gap before another cell
++	// can trigger the same caption, even when riding along its edge.
++	struct FRoarCaptions
++	{
++		bool bBand = false;
++		bool bWall = false;
++		bool bCrossedWall = false;
++
++		ERoarCue Update(FHurricaneLevels L)
++		{
++			if (L.bEye)
++			{
++				const bool Heard = bCrossedWall;
++				bCrossedWall = bWall = bBand = false;
++				return Heard ? ERoarCue::Lull : ERoarCue::None;
++			}
++			if (L.Wall < 0.15f) bWall = false;
++			if (L.Band < 0.12f) bBand = false;
++			if (!bWall && L.Wall >= 0.5f) { bCrossedWall = bWall = true; return ERoarCue::Wall; }
++			if (!bBand && L.Band >= 0.3f)
++			{
++				bCrossedWall = false;
++				bBand = true;
++				return ERoarCue::Band;
++			}
++			return ERoarCue::None;
++		}
++	};
++
++	// Audio thread, 48 kHz like USailingSynthWave. Independent noise keeps
++	// the timing of hull slaps and rain drops unchanged. Two differences of
++	// low passes leave space below the roar for thunder and above it for rain.
++	struct FHurricaneRoar
++	{
++		uint32_t Seed = 0xc5379b1du;
++		float Bass = 0.f, Body = 0.f, Middle = 0.f, Spray = 0.f;
++		float Band = 0.f, Wall = 0.f;
++
++		bool Active(float BandTarget, float WallTarget) const
++		{
++			return BandTarget > 0.f || WallTarget > 0.f || Band > 1.e-5f || Wall > 1.e-5f;
++		}
++
++		float Sample(float BandTarget, float WallTarget)
++		{
++			// About 180 ms for rain bands and 300 ms for the deeper wall.
++			Band += (BandTarget - Band) / 8640.f;
++			Wall += (WallTarget - Wall) / 14400.f;
++			Seed = 1664525u * Seed + 1013904223u;
++			const float White = float(Seed >> 8) / 8388608.f - 1.f;
++			Bass += 0.012f * (White - Bass);
++			Body += 0.052f * (White - Body);
++			Middle += 0.095f * (White - Middle);
++			Spray += 0.27f * (White - Spray);
++			return (Body - Bass) * (0.17f * Band + 0.52f * Wall)
++				+ (Spray - Middle) * (0.13f * Band + 0.09f * Wall);
++		}
++	};
++}
+diff --git a/Source/SailingSim/Public/SailboatPawn.h b/Source/SailingSim/Public/SailboatPawn.h
+index 12e6edcaee9870df50b5b8b121e549b86cb9c73d..8e451eab0dbf03c0789b5781d7fa7d0e2fa5cafc 100644
+--- a/Source/SailingSim/Public/SailboatPawn.h
++++ b/Source/SailingSim/Public/SailboatPawn.h
+@@ -7,6 +7,7 @@
+ #include "EasyAssists.h"
+ #include "CrewStation.h"
+ #include "BoatModel.h"
++#include "HurricaneSound.h"
+ #include "FixedStepper.h"
+ #include "InputActionValue.h"
+ #include "Drills.h"
+@@ -1338,6 +1339,7 @@ private:
+ 
+ 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> SoundComponent;
+ 	UPROPERTY(Transient) TObjectPtr<USailingSynthWave> Synth;
++	SailingSound::FRoarCaptions RoarCaptions;
+ 	/** Visual V7: recorded samples that replace synth voices (one looping component per ESailingCue found). */
+ 	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> SampleCues;
+ 	void StartSampleLayer();
+diff --git a/Source/SailingSim/Public/SailingAudio.h b/Source/SailingSim/Public/SailingAudio.h
+index ef44fc9ab30568c977c9c9c4d2710cf33c9a575e..fa25c31a8b6449674d4e24b2f3701e1717a85764 100644
+--- a/Source/SailingSim/Public/SailingAudio.h
++++ b/Source/SailingSim/Public/SailingAudio.h
+@@ -5,6 +5,7 @@
+ #include "Components/ActorComponent.h"
+ #include "Sound/SoundAttenuation.h"
+ #include "BoatModel.h"
++#include "HurricaneSound.h"
+ #include <atomic>
+ #include "SailingAudio.generated.h"
+ 
+@@ -19,6 +20,8 @@ struct FSailingSoundParams
+ 	std::atomic<float> BowSlam{ 0.f };       // 0..1 bow meeting waves
+ 	std::atomic<float> TrimRate{ 0.f };      // + trimming in (winch clicks), - easing (sheet running out)
+ 	std::atomic<float> Rain{ 0.f };          // 0..1
++	std::atomic<float> HurricaneBand{ 0.f };
++	std::atomic<float> HurricaneWall{ 0.f };
+ 	std::atomic<float> Thunder{ 0.f };       // 0..1 rumble level
+ 	std::atomic<float> ThunderCrack{ 0.f };  // 0..1 sharp crack of a close strike
+ 	std::atomic<float> HornLevel{ 0.f };     // 0..1 another vessel's whistle (or the committee's horn), by distance
+@@ -85,6 +88,7 @@ private:
+ 	float Smooth(float& State, float Target, float Rate) { State += (Target - State) * Rate; return State; }
+ 
+ 	uint32 Rng = 0x2545F491u;
++	SailingSound::FHurricaneRoar Roar;
+ 	float SampleRateHz = 48000.f;
+ 	// Smoothed parameters.
+ 	float SHorn = 0.f, HornPhase = 0.f, HornVib = 0.f;
+diff --git a/Source/SailingSimTests/Private/AudioTests.cpp b/Source/SailingSimTests/Private/AudioTests.cpp
+index 27db45972243dcd9f43eb385a7a825e398fbd9ea..ddd351c2432bd778ec61e2e3438a0964804adbf1 100644
+--- a/Source/SailingSimTests/Private/AudioTests.cpp
++++ b/Source/SailingSimTests/Private/AudioTests.cpp
+@@ -417,5 +417,26 @@ bool FSailingNaturalLayersTest::RunTest(const FString& Parameters)
+ 	USailingSynthWave* Stowed = Boat(0.f, 0.f, 1.f);
+ 	Stowed->Params.SailRain = 0.f;
+ 	TestTrue(TEXT("Sails stowed: no drumming on them"), Rms(Stowed, 8) < 1e-4);
++
++	// The hurricane is independent of recorded rain and wind, but shares
++	// the weather bus with the other storm sounds.
++	USailingSynthWave* Storm = Boat(0.f, 0.f, 0.f);
++	Storm->Params.GainBoat = 0.f;
++	Storm->Params.HurricaneBand = 1.f;
++	Rms(Storm, 6);
++	const double BandLevel = Rms(Storm, 8);
++	Storm->Params.HurricaneBand = 0.f;
++	Storm->Params.HurricaneWall = 1.f;
++	Rms(Storm, 6);
++	const double WallLevel = Rms(Storm, 8);
++	TestTrue(TEXT("Band audible with the sample pack"), BandLevel > 0.005);
++	TestTrue(TEXT("Eyewall stronger than a band"), WallLevel > BandLevel * 1.3);
++	Storm->Params.GainWeather = 0.f;
++	Rms(Storm, 4);
++	TestTrue(TEXT("Weather slider mutes the roar"), Rms(Storm, 4) < 1e-4);
++	Storm->Params.GainWeather = 1.f;
++	Storm->Params.HurricaneWall = 0.f;
++	Rms(Storm, 16);
++	TestTrue(TEXT("Quiet again in the eye"), Rms(Storm, 4) < 1e-4);
+ 	return true;
+ }
+diff --git a/Tools/weather/check_roar.cpp b/Tools/weather/check_roar.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..79d4ca369c414ae391d97c8ecd3d07b0637fb49c
+--- /dev/null
++++ b/Tools/weather/check_roar.cpp
+@@ -0,0 +1,87 @@
++// Standalone check of the same storm field and 48 kHz voice as the game.
++// With a filename, also write a 24-second, 60x passage as mono signed PCM16.
++#include "HurricaneSound.h"
++#include "HurricanePassage.h"
++#include <cassert>
++#include <cstdio>
++
++using namespace SailingSound;
++using namespace Sailing;
++
++static double Rms(float Band, float Wall)
++{
++	FHurricaneRoar Voice;
++	double Energy = 0.;
++	for (int I = 0; I < 5 * 48000; ++I)
++	{
++		const float S = Voice.Sample(Band, Wall);
++		assert(std::isfinite(S) && std::abs(S) < 0.4f);
++		if (I >= 48000) Energy += S * S;
++	}
++	for (int I = 0; I < 4 * 48000; ++I) Voice.Sample(0.f, 0.f);
++	assert(!Voice.Active(0.f, 0.f));
++	return std::sqrt(Energy / (4 * 48000));
++}
++
++int main(int Argc, char** Argv)
++{
++	const double Band = Rms(1.f, 0.f), Wall = Rms(0.f, 1.f);
++	assert(Rms(0.f, 0.f) == 0. && Band > 0.01 && Wall > 1.3 * Band && Wall < 0.08);
++	std::printf("RMS band %.5f wall %.5f\n", Band, Wall);
++	FRoarCaptions Edge;
++	assert(Edge.Update({0.31f, 0.f}) == ERoarCue::Band);
++	assert(Edge.Update({0.22f, 0.f}) == ERoarCue::None);
++	assert(Edge.Update({0.35f, 0.f}) == ERoarCue::None);
++	assert(Edge.Update({}) == ERoarCue::None);
++	assert(Edge.Update({0.4f, 0.f}) == ERoarCue::Band);
++
++	FHurricane H;
++	constexpr double X = -68340., Y = 290360.;
++	assert(FHurricaneLevels::At(H, X, Y, 0.).Wall == 0.f);
++	H.PlaceForWind(X, Y, 45., 115.);
++	assert(FHurricaneLevels::At(H, X, Y, H.kBandArriveS).Band > 0.3f);
++	// At the same time the boat at the centre is sheltered, a ship a radius
++	// away should still hear the wall. Check the normal and accelerated clocks.
++	for (double Minutes : {0., HurricanePassage::EyeMinutes})
++	{
++		H.PlaceForWind(X, Y, 45., 115., Minutes);
++		double Cx, Cy;
++		const double Now = 720.;
++		H.CentreAt(Now, Cx, Cy);
++		assert(FHurricaneLevels::At(H, Cx, Cy, Now).bEye);
++		assert(FHurricaneLevels::At(H, Cx + H.RmaxM, Cy, Now).Wall > 0.95f);
++		const auto Far = FHurricaneLevels::At(H, Cx, Cy + 14. * H.RmaxM, Now);
++		assert(!Far.bEye && Far.Band == 0.f && Far.Wall == 0.f);
++	}
++	FHurricane Shifted = H;
++	Shifted.T0 = 36000.;
++	FHurricaneRoar Voice;
++	FRoarCaptions Calls;
++	int Walls = 0, Lulls = 0, Bands = 0;
++	std::FILE* Out = Argc > 1 ? std::fopen(Argv[1], "wb") : nullptr;
++	assert(Argc == 1 || Out);
++	for (int T = 0; T < 1440; ++T)
++	{
++		const auto L = FHurricaneLevels::At(H, X, Y, T);
++		const auto Alt = FHurricaneLevels::At(Shifted, X, Y, T + Shifted.T0);
++		assert(L.Band == Alt.Band && L.Wall == Alt.Wall);
++		assert(L.bEye == (H.ZoneAt(X, Y, T) == EHurricaneZone::Eye));
++		if (L.bEye) assert(L.Wall == 0.f && L.Band == 0.f);
++		const auto Cue = Calls.Update(L);
++		if (Cue == ERoarCue::Wall) { assert(Walls == Lulls); ++Walls; }
++		if (Cue == ERoarCue::Lull) { assert(Walls == 1); ++Lulls; }
++		if (Cue == ERoarCue::Band) ++Bands;
++		int16_t Pcm[800];
++		for (auto& V : Pcm)
++		{
++			const float Sample = Voice.Sample(L.Band, L.Wall);
++			assert(std::isfinite(Sample) && std::abs(Sample) < 0.4f);
++			if (T == 720) assert(std::abs(Sample) < 0.001f);
++			V = int16_t(Sample * 64000.f);
++		}
++		if (Out && std::fwrite(Pcm, sizeof(Pcm), 1, Out) != 1) return 1;
++	}
++	if (Out && std::fclose(Out)) return 1;
++	assert(Walls == 2 && Lulls == 1 && Bands > 0);
++	std::printf("PASS %d band calls, %d walls, %d eye lull, shifted clock and release to silence\n", Bands, Walls, Lulls);
++}
+diff --git a/docs/hurricane/README.md b/docs/hurricane/README.md
+index 436aa2af11934d1115fb0f7faf6369e625afd86d..92ae2ab74ebb5be2eaf763cd83562af52079625b 100644
+--- a/docs/hurricane/README.md
++++ b/docs/hurricane/README.md
+@@ -29,6 +29,8 @@ open-sea map, including Miami to Bimini. The player's boat and launch spot stay
+ - **Lightning.** Two seeded in-cloud strikes per wall use the existing flash limits, Reduce lightning
+   flashes setting and delayed thunder. No new strikes or distant rolls start inside the eye. Thunder
+   from a flash you already saw can still arrive. The regular Hurricane card has no scheduled strikes.
++- **Sound.** A rushing sound follows each rain band. The eyewall has a deeper roar that fades
++  in the eye. This works in both Hurricane and Through the eye. See [the audio checks](../natural-sound/README.md#hurricane-rain-bands-and-eyewall).
+ 
+ ## How to turn it on
+ 
+@@ -155,4 +157,4 @@ track and clock resume without replaying past strikes. Repeat with a new passage
+ 1. Tune band frequency and strength against the stills (`kBandPeriodS`, `kBandArms`, `kBandMmH`).
+ 2. Decide whether to shelter AI traffic in port during hurricanes.
+ 3. Review the frigate passage on Miami to Bimini before choosing a default route.
+-4. The band's roar, storm surge and a dedicated loading still remain separate work.
++4. Storm surge and a dedicated loading still remain separate work.
+diff --git a/docs/natural-sound/README.md b/docs/natural-sound/README.md
+index 30b943495d569b75a32b7f6fa00378c924a7f304..338bd785caf7ea2d3a59a2c660dd98f627f2e762 100644
+--- a/docs/natural-sound/README.md
++++ b/docs/natural-sound/README.md
+@@ -46,3 +46,36 @@ No new sound files: everything is synthesized or reuses the CC0 pack.
+ 
+ `scripts/loudness-check.sh 20 storm breeze` before and after (target -18 LUFS +-3, -1 dBTP), and by ear:
+ `-SailingWorld=ray-hubbard -SailingBoat=J22 -SailingWeather=Thunderstorm -SailingWind=13 -SailingTWA=-90`.
++
++## Hurricane rain bands and eyewall
++
++In either hurricane preset the player hears the band passing over the boat. The deeper sound of the
++eyewall falls away in the eye. The game samples the storm at the boat on the simulation clock.
++Sailing away from the track changes the sound. There is no fixed audio timeline.
++
++The added 48 kHz voice uses its own noise generator, with a low band for the wall and a brighter
++one for spray. The rigging's gusts modulate it gently. The Weather slider and master limiter apply.
++It plays alongside the recorded wind and rain. Traffic and ghost boats do not add copies.
++Sound captions mark the arrival of a rain band, the eyewall and the lull. Previewing a preset
++does not announce arrivals. Use `-SailingNoHurricaneRoar` for a comparison with both voice and captions off.
++
++### Standalone check
++
++From the repository root, run the following commands to check the real storm field, caption
++transitions, signal levels and fade to silence. The optional output is 24 seconds of mono
++48 kHz signed 16-bit PCM on a little-endian machine. Each second represents a minute of the
++passage. It isolates the new layer at twice the raw amplitude, before gusts and the game mix.
++
++~~~sh
++tmp=$(mktemp -d)
++clang++ -std=c++17 -Wall -Wextra -Werror -Wshadow -ISource/SailingPhysics/Public \
++  -ISource/SailingSim/Public Tools/weather/check_roar.cpp Source/SailingPhysics/Private/Hurricane.cpp \
++  -o "$tmp/roar" && "$tmp/roar" "$tmp/roar.raw"
++~~~
++
++### After the release builds
++
++Run `SailingSim.Audio.NaturalLayers` for mixer coverage. On Mac and Windows compare the two presets
++with and without the switch, with the sample pack enabled and with synth audio alone. Check a
++preview and cancel, a switch back to fair weather, and the Weather slider at zero. Listen for
++thunder, rigging and hull sounds remaining clear at the loudest part of the wall.
