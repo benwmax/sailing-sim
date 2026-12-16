@@ -59,12 +59,12 @@ The live copy runs from `Artifacts/nightly/` (git-ignored), so a branch checkout
 
 ```bash
 mkdir -p ~/myProjects/sailing-sim/Artifacts/nightly
-cp scripts/mac-job.sh scripts/nightly/nightly.sh scripts/nightly/com.benwmax.sailing-nightly.plist ~/myProjects/sailing-sim/Artifacts/nightly/
+cp scripts/mac-job.sh scripts/pinned-job.sh scripts/nightly/nightly.sh scripts/nightly/com.benwmax.sailing-nightly.plist ~/myProjects/sailing-sim/Artifacts/nightly/
 cp ~/myProjects/sailing-sim/Artifacts/nightly/com.benwmax.sailing-nightly.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.benwmax.sailing-nightly.plist
 ```
 
-After a change to `nightly.sh` is merged, copy it over the live one again (the first line above; the plist is unchanged).
+Refresh the three shell scripts together when the queue is idle. See [pinned jobs](../pinned-job.md) for dispatch and verification.
 It runs daily at 03:00 local time (launchd's `StartCalendarInterval`). Off again:
 `launchctl bootout gui/$(id -u)/com.benwmax.sailing-nightly`. Keep the Mac unlocked overnight (System Settings > Lock
 Screen: require a password after the display turns off: Never); a sleeping display is fine.
