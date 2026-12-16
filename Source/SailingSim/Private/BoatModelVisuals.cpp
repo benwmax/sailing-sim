@@ -1994,10 +1994,30 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			};
 			for (int32 I = 0; I <= kLineSegments; ++I) L.Side[I] = FVector2f::ZeroVector;
 			for (int32 I = 1; I < kLineSegments; ++I) L.Lift[I] = Under(LinePoint(L, Sag, I));
-			// A sailor in the line's way (Bean, Dec 16, option A): where a ring's free point, on the floor under it, is inside a
-			// crew member's limb, the ring may step sideways (level, across the line) by as little as clears it, if that is
-			// shorter than lifting it over. One side for the whole line, kept from frame to frame unless the other is clearly
-			// shorter (no flicking from side to side through a tack). The boat, lifelines and the lift's caps are as before.
+			// A sailor in the line's way (Bean, Dec 16, option A): where the line's free sag, on the floor under it, passes through a
+			// crew member's limb, its rings may step sideways (level, across the line) by as little as clears it, if that is
+			// shorter than lifting it over. One side for the whole line, kept from frame to frame unless it can't clear (no
+			// flicking from side to side through a tack). The boat, lifelines and the lift are as before; the fittings never move.
+			FVector StepDir = FVector::ZeroVector;   // the chosen side, level across the line (zero: no step this frame)
+			auto InFlesh = [&](const FVector& P) {
+				for (const FFlesh* F : NearFlesh)
+					if (FVector::DistSquared(FMath::ClosestPointOnSegment(P, F->A, F->B), P) < FMath::Square(F->R + L.RadiusCm)) return true;
+				return false; };
+			auto FloorUp = [&](const FVector& C) {
+				const double Floor = CrewFloorZ(Cfg, C.X / CmPerMeter, C.Y / CmPerMeter, bModelTravelerBridge) * CmPerMeter;
+				return FMath::Max(0.f, float(Floor - C.Z) + L.RadiusCm + 0.1f); };
+			constexpr float StepCapCm = 60.f;
+			// How far a point must step along Dir to be clear on the floor there (-1: not within the cap).
+			auto StepNeed = [&](const FVector& C, const FVector& Dir, float& OutLift) -> float {
+				for (float D = 1.f; D <= StepCapCm; D += 1.f)
+				{
+					const FVector P = C + Dir * D;
+					const float Up = FloorUp(P);
+					if (Blocked(P + FVector(0.f, 0.f, Up))) continue;
+					OutLift = Up + L.RadiusCm;
+					return D;
+				}
+				return -1.f; };
 			{
 				FVector2f Dir(float(L.B.X - L.A.X), float(L.B.Y - L.A.Y));
 				if (Dir.X < 0.f || (Dir.X == 0.f && Dir.Y < 0.f)) Dir = -Dir;
@@ -2005,53 +2025,46 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				if (DirLen > 1.f && NearFlesh.Num() > 0)
 				{
 					const FVector Perp(-Dir.Y / DirLen, Dir.X / DirLen, 0.f);
-					auto InFlesh = [&](const FVector& P) {
-						for (const FFlesh* F : NearFlesh)
-							if (FVector::DistSquared(FMath::ClosestPointOnSegment(P, F->A, F->B), P) < FMath::Square(F->R + L.RadiusCm)) return true;
-						return false; };
-					auto FloorUp = [&](const FVector& C) {
-						const double Floor = CrewFloorZ(Cfg, C.X / CmPerMeter, C.Y / CmPerMeter, bModelTravelerBridge) * CmPerMeter;
-						return FMath::Max(0.f, float(Floor - C.Z) + L.RadiusCm + 0.1f); };
-					constexpr float StepCapCm = 60.f;
-					float Step[2][kLineSegments + 1] = {}, StepLift[2][kLineSegments + 1] = {};
-					bool bTry[kLineSegments + 1] = {};
+					// The side: what each costs over the free line's points in flesh (rings and the spans between them).
 					float Total[2] = { 0.f, 0.f };
-					for (int32 I = 1; I < kLineSegments; ++I)
+					int32 Hits = 0;
+					for (int32 K = 1; K < 4 * kLineSegments; ++K)
 					{
-						const FVector C = LinePoint(L, Sag, I) - FVector(0.f, 0.f, L.Lift[I]);
+						const float Tk = float(K) / (4 * kLineSegments);
+						const FVector C = L.A + (L.B - L.A) * Tk + Sag * (4.f * Tk * (1.f - Tk));
 						if (!InFlesh(C + FVector(0.f, 0.f, FloorUp(C)))) continue;
-						bTry[I] = true;
+						++Hits;
 						for (int32 Sd = 0; Sd < 2; ++Sd)
 						{
-							Step[Sd][I] = -1.f;
-							for (float D = 1.f; D <= StepCapCm; D += 1.f)
-							{
-								const FVector P = C + Perp * (Sd == 0 ? D : -D);
-								const float Up = FloorUp(P);
-								if (Blocked(P + FVector(0.f, 0.f, Up))) continue;
-								Step[Sd][I] = D;
-								StepLift[Sd][I] = Up + L.RadiusCm;
-								break;
-							}
-							Total[Sd] += Step[Sd][I] < 0.f ? 1e4f : Step[Sd][I];
+							float Lift = 0.f;
+							const float D = StepNeed(C, Sd == 0 ? Perp : -Perp, Lift);
+							Total[Sd] += D < 0.f ? 1e4f : D;
 						}
 					}
-					if (Total[0] + Total[1] > 0.f)
+					if (Hits > 0 && FMath::Min(Total[0], Total[1]) < 1e4f)
 					{
 						const FString Key = FString::Printf(TEXT("%s|%d"), L.Name, FMath::Abs(L.A.Y) > FMath::Abs(L.B.Y) ? int32(FMath::Sign(L.A.Y)) : int32(FMath::Sign(L.B.Y)));
 						int8& Kept = ClassicSideKept.FindOrAdd(Key, int8(-1));
 						int32 Sd = Total[0] <= Total[1] ? 0 : 1;
-						if (Kept >= 0 && Total[Kept] < 1e4f && Total[Kept] <= 1.25f * Total[1 - Kept] + 5.f) Sd = Kept;
+						// Kept unless it can't clear, or costs more than twice the other and 20 cm besides.
+						if (Kept >= 0 && Total[Kept] < 1e4f && Total[Kept] <= 2.f * Total[1 - Kept] + 20.f) Sd = Kept;
 						Kept = int8(Sd);
-						for (int32 I = 1; I < kLineSegments; ++I)
-						{
-							if (!bTry[I] || Step[Sd][I] < 0.f) continue;
-							if (FMath::Sqrt(FMath::Square(Step[Sd][I]) + FMath::Square(StepLift[Sd][I])) >= L.Lift[I]) continue;
-							const FVector Off = Perp * (Sd == 0 ? Step[Sd][I] : -Step[Sd][I]);
-							L.Side[I] = FVector2f(float(Off.X), float(Off.Y));
-							L.Lift[I] = StepLift[Sd][I];
-						}
+						StepDir = Sd == 0 ? Perp : -Perp;
 					}
+				}
+			}
+			if (!StepDir.IsZero())
+			{
+				// The rings themselves first (a ring in a limb is otherwise lifted over it by Under).
+				for (int32 I = 1; I < kLineSegments; ++I)
+				{
+					const FVector C = LinePoint(L, Sag, I) - FVector(0.f, 0.f, L.Lift[I]);
+					if (!InFlesh(C + FVector(0.f, 0.f, FloorUp(C)))) continue;
+					float Lift = 0.f;
+					const float D = StepNeed(C, StepDir, Lift);
+					if (D < 0.f || FMath::Sqrt(FMath::Square(D) + FMath::Square(Lift)) >= L.Lift[I]) continue;
+					L.Side[I] = FVector2f(float(StepDir.X * D), float(StepDir.Y * D));
+					L.Lift[I] = Lift;
 				}
 			}
 			BridgeSupports(L);
@@ -2080,7 +2093,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 						const double Y1 = FMath::Abs(P1.Y - CY) - (Cfg.Hulls[0].DeckHalfBeam(P1.X / CmPerMeter) - 0.05) * CmPerMeter;
 						if (Y0 * Y1 < 0.0) Cross = FMath::Clamp(Y0 / (Y0 - Y1), 0.02, 0.98);
 					}
-					float Raise = 0.f;
+					float Raise = 0.f, SideRaise = 0.f;
 					for (int32 J = Cross > 0.0 ? 0 : 1; J < Steps; ++J)
 					{
 						const float Q = J == 0 ? float(Cross) : float(J) / Steps;
@@ -2104,7 +2117,32 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 							UE_LOG(LogSailing, Log, TEXT("Classic lay: %s span %d pass %d at %.2f needs %.0f cm (x%.1f), ends %.0f/%.0f cm, at (%.0f, %.0f, %.0f): %s"), L.Name, I, Pass,
 								Q, Need, 1.f / Weight, EndNeed[0], EndNeed[1], Pt.X, Pt.Y, Pt.Z, Blocker.IsEmpty() ? TEXT("a lifeline") : *Blocker);
 						}
+						// A limb in the span's way: a step aside, if shorter (option A above).
+						if (Need > 0.f && !StepDir.IsZero())
+						{
+							const FVector Pt = FMath::Lerp(P0, P1, Q);
+							if (InFlesh(Pt + FVector(0.f, 0.f, FloorUp(Pt))))
+							{
+								float Lift = 0.f;
+								const float D = StepNeed(Pt, StepDir, Lift);
+								if (D > 0.f && D < Need)
+								{
+									SideRaise = FMath::Max(SideRaise, D / Weight);
+									continue;
+								}
+							}
+						}
 						Raise = FMath::Max(Raise, Need / Weight);
+					}
+					if (SideRaise > 0.001f)
+					{
+						for (const int32 R : { I, I + 1 })
+						{
+							if (R <= 0 || R >= kLineSegments) continue;
+							const FVector2f Add(float(StepDir.X * SideRaise), float(StepDir.Y * SideRaise));
+							L.Side[R] = (L.Side[R] + Add).GetClampedToMaxSize(StepCapCm);
+						}
+						bLifted = true;
 					}
 					if (Raise <= 0.001f) continue;
 					if (I > 0) L.Lift[I] += Raise;
@@ -2113,6 +2151,22 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				}
 				if (!bLifted) break;
 				BridgeSupports(L);
+			}
+			// A step the lifts have since made needless (the ring went up over what it stepped round) is taken back, where
+			// its spans are clear without it.
+			for (int32 I = 1; I < kLineSegments; ++I)
+			{
+				if (L.Side[I].IsZero()) continue;
+				const FVector2f Was = L.Side[I];
+				L.Side[I] = FVector2f::ZeroVector;
+				bool bClear = true;
+				for (int32 Sp = I - 1; Sp <= I && bClear; ++Sp)
+				{
+					const FVector P0 = LinePoint(L, Sag, Sp), P1 = LinePoint(L, Sag, Sp + 1);
+					const int32 Steps = FMath::Clamp(FMath::CeilToInt(FVector::Dist(P0, P1) / 1.5), 4, 80);
+					for (int32 J = 1; J < Steps && bClear; ++J) bClear = !InFlesh(FMath::Lerp(P0, P1, float(J) / Steps));
+				}
+				if (!bClear) L.Side[I] = Was;
 			}
 		}
 	}

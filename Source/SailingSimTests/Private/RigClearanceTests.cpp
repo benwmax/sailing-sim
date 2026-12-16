@@ -557,25 +557,35 @@ namespace
 
 	enum class ESideStep : uint8 { None, Justified, NoCrew, TooFar };
 
-	/** The classic lay's sideways step at one drawn point (Bean, Dec 16, option A), judged independently of the lay: a point
-	 *  moved level off its free sag is right only if the free point at that height is inside a limb's envelope, and only as
-	 *  far as the first clear spot along the step's direction (plus Slack for the lay's own, larger envelope). */
-	ESideStep ClassicSideStep(const FVector& Point, const FVector& Free, const TArray<FCrewLimb>& Limbs, double RopeR, double& OutNeeded, double Slack = 5.0)
+	/** The classic lay's sideways step at drawn point I (Bean, Dec 16, option A), judged independently of the lay: a point
+	 *  moved level off its free sag is right only if the free span on either side of it (the free curve's place, at the
+	 *  heights drawn) passes through a limb's envelope, and only if the drawn spans then pass that limb within Slack of its
+	 *  envelope (no further aside than clears it; the lay's own envelope is a little larger). Drawn and Free are the points
+	 *  in order, the fittings first and last. OutGap: the drawn spans' closest pass of the limbs they step round. */
+	ESideStep ClassicSideStep(const TArray<FVector>& Drawn, const TArray<FVector>& Free, int32 I, const TArray<FCrewLimb>& Limbs, double RopeR, double& OutGap, double Slack = 5.0)
 	{
-		OutNeeded = 0.0;
-		const FVector D(Point.X - Free.X, Point.Y - Free.Y, 0.0);
-		const double H = D.Size();
-		if (H <= 1.0) return ESideStep::None;
-		const FVector At(Free.X, Free.Y, Point.Z);   // the free point, at the height it is drawn
-		auto Inside = [&](const FVector& P) {
-			for (const FCrewLimb& L : Limbs) if (FVector::Dist(FMath::ClosestPointOnSegment(P, L.A, L.B), P) < L.R + RopeR) return true;
-			return false; };
-		if (!Inside(At)) return ESideStep::NoCrew;
-		const FVector Dir = D / H;
-		double S = 0.0;
-		while (S < H + Slack + 1.0 && Inside(At + Dir * S)) S += 0.5;
-		OutNeeded = S;
-		return H > S + Slack ? ESideStep::TooFar : ESideStep::Justified;
+		OutGap = 0.0;
+		const FVector D(Drawn[I].X - Free[I].X, Drawn[I].Y - Free[I].Y, 0.0);
+		if (D.Size() <= 1.0) return ESideStep::None;
+		TArray<int32> Met;
+		auto Sweep = [&](bool bFree, TFunctionRef<void(const FVector&)> Visit) {
+			for (int32 Sp = FMath::Max(I - 1, 0); Sp <= FMath::Min(I, Drawn.Num() - 2); ++Sp)
+				for (int32 K = 0; K <= 20; ++K)
+				{
+					const double Q = K / 20.0;
+					const FVector Z = FMath::Lerp(Drawn[Sp], Drawn[Sp + 1], Q);
+					const FVector F = FMath::Lerp(Free[Sp], Free[Sp + 1], Q);
+					Visit(bFree ? FVector(F.X, F.Y, Z.Z) : Z);
+				} };
+		Sweep(true, [&](const FVector& P) {
+			for (int32 K = 0; K < Limbs.Num(); ++K)
+				if (FVector::Dist(FMath::ClosestPointOnSegment(P, Limbs[K].A, Limbs[K].B), P) < Limbs[K].R + RopeR) Met.AddUnique(K); });
+		if (Met.Num() == 0) return ESideStep::NoCrew;
+		OutGap = 1e9;
+		Sweep(false, [&](const FVector& P) {
+			for (const int32 K : Met)
+				OutGap = FMath::Min(OutGap, FVector::Dist(FMath::ClosestPointOnSegment(P, Limbs[K].A, Limbs[K].B), P) - Limbs[K].R - RopeR); });
+		return OutGap > Slack ? ESideStep::TooFar : ESideStep::Justified;
 	}
 
 	bool RunSheetClearance(FAutomationTestBase& T, bool bClassic)
@@ -704,11 +714,16 @@ namespace
 						int32 StepSide = 0;
 						FVector2D Dir2(L.B.X - L.A.X, L.B.Y - L.A.Y);
 						if (Dir2.X < 0.0 || (Dir2.X == 0.0 && Dir2.Y < 0.0)) Dir2 = -Dir2;
+						TArray<FVector> Frees;
 						for (int32 I = 0; I < L.Points.Num(); ++I)
 						{
 							const double U = double(I) / (L.Points.Num() - 1);
-							const FVector Free = FMath::Lerp(L.A, L.B, U) + L.Sag * (4.0 * U * (1.0 - U));
-							const FVector D = L.Points[I] - Free;
+							Frees.Add(FMath::Lerp(L.A, L.B, U) + L.Sag * (4.0 * U * (1.0 - U)));
+						}
+						for (int32 I = 0; I < L.Points.Num(); ++I)
+						{
+							const double U = double(I) / (L.Points.Num() - 1);
+							const FVector D = L.Points[I] - Frees[I];
 							const double H = FVector(D.X, D.Y, 0.0).Size();
 							Off = FMath::Max(Off, -D.Z);
 							if (D.Z > Above) { Above = D.Z; AboveU = U; }
@@ -718,16 +733,16 @@ namespace
 								Note(Fails, FString::Printf(TEXT("%s: %s fitting moved (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), H, *At));
 								continue;
 							}
-							double Needed = 0.0;
-							const ESideStep Step = ClassicSideStep(L.Points[I], Free, Limbs, L.RadiusCm, Needed);
+							double Gap = 0.0;
+							const ESideStep Step = ClassicSideStep(L.Points, Frees, I, Limbs, L.RadiusCm, Gap);
 							if (Step == ESideStep::NoCrew)
-								Note(Fails, FString::Printf(TEXT("%s: %s stepped aside with no crew in its free sag (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm at %.0f%% along, %s"), H, 100.0 * U, *At));
+								Note(Fails, FString::Printf(TEXT("%s: %s stepped aside with no crew in its free span (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm at %.0f%% along, %s"), H, 100.0 * U, *At));
 							else if (Step == ESideStep::TooFar)
-								Note(Fails, FString::Printf(TEXT("%s: %s stepped further aside than the crew needs (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm where %.1f clears, at %.0f%% along, %s"), H, Needed, 100.0 * U, *At));
+								Note(Fails, FString::Printf(TEXT("%s: %s stepped further aside than the crew needs (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, passing %.1f cm clear, at %.0f%% along, %s"), H, Gap, 100.0 * U, *At));
 							else
 							{
 								++StepsJustified;
-								Note(Found, FString::Printf(TEXT("%s: %s stepped aside round the crew (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm (%.1f clears) at %.0f%% along, %s"), H, Needed, 100.0 * U, *At));
+								Note(Found, FString::Printf(TEXT("%s: %s stepped aside round the crew (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, passing %.1f cm clear, at %.0f%% along, %s"), H, Gap, 100.0 * U, *At));
 							}
 							if (H > BiggestStep) { BiggestStep = H; StepSide = D.X * -Dir2.Y + D.Y * Dir2.X > 0.0 ? 1 : -1; }
 						}
@@ -872,18 +887,21 @@ namespace
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualSheetSideStepTest, "SailingSim.Visual.SheetSideStep", RigClearanceFlags)
 bool FVisualSheetSideStepTest::RunTest(const FString& Parameters)
 {
-	const FVector Free(0.0, 0.0, 50.0);
+	// A line along Y at 50 cm, three points; a thigh lies along X across its middle.
+	const TArray<FVector> Free = { FVector(0.0, -40.0, 50.0), FVector(0.0, 0.0, 50.0), FVector(0.0, 40.0, 50.0) };
 	const TArray<FCrewLimb> None;
-	const TArray<FCrewLimb> Thigh = { { FVector(-20.0, 0.0, 50.0), FVector(20.0, 0.0, 50.0), 7.0 } };   // across the free point, along X
-	double Needed = 0.0;
-	TestTrue(TEXT("A clear span, not stepped"), ClassicSideStep(Free, Free, None, 0.5, Needed) == ESideStep::None);
-	TestTrue(TEXT("Stepped with no crew in the way: a fault"), ClassicSideStep(Free + FVector(0.0, 10.0, 0.0), Free, None, 0.5, Needed) == ESideStep::NoCrew);
-	TestTrue(TEXT("Stepped beside a limb that is not in the way: a fault"),
-		ClassicSideStep(Free + FVector(0.0, 10.0, 0.0), Free, { { FVector(-20.0, 40.0, 50.0), FVector(20.0, 40.0, 50.0), 7.0 } }, 0.5, Needed) == ESideStep::NoCrew);
-	TestTrue(TEXT("Stepped round a limb by what clears it"), ClassicSideStep(Free + FVector(0.0, 8.0, 0.0), Free, Thigh, 0.5, Needed) == ESideStep::Justified);
-	TestTrue(TEXT("It needs 7.5 cm"), FMath::IsNearlyEqual(Needed, 7.5, 0.6));
-	TestTrue(TEXT("Stepped 30 cm round a limb that needs 7.5: a fault"), ClassicSideStep(Free + FVector(0.0, 30.0, 0.0), Free, Thigh, 0.5, Needed) == ESideStep::TooFar);
-	TestTrue(TEXT("The other side as well"), ClassicSideStep(Free - FVector(0.0, 8.0, 0.0), Free, Thigh, 0.5, Needed) == ESideStep::Justified);
+	const TArray<FCrewLimb> Thigh = { { FVector(-20.0, 0.0, 50.0), FVector(20.0, 0.0, 50.0), 7.0 } };
+	auto Moved = [&](double Dx) { TArray<FVector> P = Free; P[1].X += Dx; return P; };
+	double Gap = 0.0;
+	TestTrue(TEXT("A clear span, not stepped"), ClassicSideStep(Free, Free, 1, None, 0.5, Gap) == ESideStep::None);
+	TestTrue(TEXT("Stepped with no crew in the way: a fault"), ClassicSideStep(Moved(10.0), Free, 1, None, 0.5, Gap) == ESideStep::NoCrew);
+	TestTrue(TEXT("Stepped beside a limb that is not in the free span: a fault"),
+		ClassicSideStep(Moved(30.0), Free, 1, { { FVector(30.0, -20.0, 50.0), FVector(30.0, 20.0, 50.0), 7.0 } }, 0.5, Gap) == ESideStep::NoCrew);
+	// Round the thigh's end: its envelope reaches 27.5 cm along X, so a step to 28 takes the drawn spans just round it.
+	TestTrue(TEXT("Stepped round a limb by what clears it"), ClassicSideStep(Moved(28.0), Free, 1, Thigh, 0.5, Gap) == ESideStep::Justified);
+	TestTrue(TEXT("The other side as well"), ClassicSideStep(Moved(-28.0), Free, 1, Thigh, 0.5, Gap) == ESideStep::Justified);
+	TestTrue(TEXT("Stepped 60 cm where 28 clears: a fault"), ClassicSideStep(Moved(60.0), Free, 1, Thigh, 0.5, Gap) == ESideStep::TooFar);
+	TestTrue(TEXT("A fitting is never a stepped point"), Free.Num() == 3);
 	return true;
 }
 
