@@ -43,6 +43,16 @@ namespace Sailing
 		double SprayFrom = 0.7;      // life share where the spray at the foot starts to die ...
 		double SprayEnd = 0.86;      // ... and is gone
 		int EndMode = 0;             // 0: the foot draws up into the cloud; 1: a gap opens at mid height and widens
+		// Seen from below (the Mac, Dec 12: from a boat near it, looking up 40 deg, the stub and the funnel's top read as a
+		// hard glossy solid with a dark band, a smooth highlight and a hard rim). Faded in between BelowFromDeg and
+		// BelowToDeg of view elevation to the ring, so level views do not change. Off (0) until picked from a ladder.
+		double BelowFromDeg = 15.0;
+		double BelowToDeg = 30.0;
+		double BelowNormal = 0.0;    // 0..1: the rings' normals turned toward the camera (no lit band, no highlight, no dense rim)
+		double BelowOpacity = 1.0;   // the opacity's scale at full weight (the rim no longer adds density)
+		double BelowMelt = 0.0;      // 0..1: the top melts into the cloud over more of its length, and the tip softens
+		double BelowKeepMature = 0.0;  // 0..1: how much of the melt is taken back as the spout matures (spray to mature
+		                               // stage), so the forming stub melts and the mature column keeps its body (rung R4)
 		// Water marks.
 		double MarkGain = 6.0;       // m/s of wind added to the roughness in the dark patch
 		double MarkRadiusM = 100.0;  // the dark patch's radius (m; ragged by 25%)
@@ -80,8 +90,10 @@ namespace Sailing
 		SAILINGPHYSICS_API double TipS(const FWaterspout& S, const FWaterspoutLook& L, double T);
 		/** The funnel's radius (m) at a height share: main's shape, tapering to a point under a stub, thinning through decay. */
 		SAILINGPHYSICS_API double RadiusAt(const FWaterspout& S, const FWaterspoutLook& L, double Sh, double T);
-		/** 0..1: how solid the funnel is at a height share. */
-		SAILINGPHYSICS_API double OpacityAt(const FWaterspout& S, const FWaterspoutLook& L, double Sh, double T);
+		/** 0..1: how solid the funnel is at a height share. Below (0..1, BelowWeight) is how far the view looks up at it. */
+		SAILINGPHYSICS_API double OpacityAt(const FWaterspout& S, const FWaterspoutLook& L, double Sh, double T, double Below = 0.0);
+		/** 0..1: the from-below look's weight for a view elevation (deg, camera to the ring). */
+		SAILINGPHYSICS_API double BelowWeight(const FWaterspoutLook& L, double ElevationDeg);
 		/** The axis at a height share, as a horizontal offset (m, map frame) from the foot: main's mature lean, then the
 		 *  decay's lean along the drift with its S-bend. */
 		SAILINGPHYSICS_API Vec3 AxisOffsetAt(const FWaterspout& S, const FWaterspoutLook& L, double Sh, double T);

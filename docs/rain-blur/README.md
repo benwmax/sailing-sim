@@ -57,9 +57,14 @@ Switches:
 Given up: the game's light motion blur (0.25, at most 2 percent of the width) is absent while it rains; the streaks
 already carry the sense of motion.
 
-The proper fix (Jan 15): draw the rain after motion blur, so the world keeps its blur and the streaks stay sharp. That
-is a change to the rain materials (`-SailingRainLate`'s `M_RainLate` is a start), with Bean's label, a Mac rebuild and
-checks of depth of field and bloom on the rain.
+### Post-launch test
+
+`-SailingRainKeepBlur` draws streaks and any active near drops after motion blur.
+It respects the player's blur setting. If a required material is missing or uses an earlier pass,
+both layers keep the normal rendering path and rain still suppresses blur.
+`-SailingRainLate` remains the streak-only comparison.
+Regenerate `build_rain_late` and `build_rain_drops_late` before testing. Compare film and chase views
+with blur on and off, including near drops, depth of field, bloom and bright water behind the rain.
 
 ## Tests
 

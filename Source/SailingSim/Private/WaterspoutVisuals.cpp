@@ -33,6 +33,12 @@ namespace SailingSpoutLookArgs
 		{
 			Look = Sailing::FWaterspoutLook();
 			bClassic = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicWaterspout"));
+			if (FParse::Param(SailingArgs::Dev(), TEXT("SailingSoftWaterspout")))
+			{
+				Look.BelowNormal = 0.7;
+				Look.BelowOpacity = 1.2;
+				Look.BelowMelt = Look.BelowKeepMature = 1.0;
+			}
 			FString Arg;
 			int Rejected = 0;
 			if (SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingSpoutLook="), Arg)) Look.Parse(TCHAR_TO_ANSI(*Arg), Rejected);
@@ -75,6 +81,10 @@ namespace SailingSpoutVisuals
 		TArray<int32> Tris;
 		TArray<FVector> N;
 		TArray<FVector2D> UV0, UV1;
+		// Set by a ring's callback (zeroed before each): its normals turned this far toward this direction (the camera), so a
+		// funnel seen from below shades flat instead of as a lit cylinder (WaterspoutLook's BelowNormal).
+		FVector RingToward = FVector::ZeroVector;
+		double RingTowardW = 0.0;
 		void Reset() { V.Reset(); Tris.Reset(); N.Reset(); UV0.Reset(); UV1.Reset(); }
 		/** A tube of Rings x (Sides + 1) vertices (the seam doubled for its UVs); Ring(k) gives centre (cm, relative), radius
 		 * (cm), opacity and height share. U turns with the spin (UV0.x = Spin * angle / 2 pi), V is the height share. */
@@ -86,13 +96,16 @@ namespace SailingSpoutVisuals
 			{
 				FVector C;
 				double R, A, S;
+				RingToward = FVector::ZeroVector;
+				RingTowardW = 0.0;
 				Ring(K, C, R, A, S);
+				const double Tw = FMath::Clamp(RingTowardW, 0.0, 1.0);
 				for (int32 J = 0; J <= Sides; ++J)
 				{
 					const double Ang = 2.0 * PI * J / Sides;
 					const FVector Out(FMath::Cos(Ang), FMath::Sin(Ang), 0.0);
 					V.Add(C + Out * R);
-					N.Add(Out);
+					N.Add(Tw > 0.0 ? (Out * (1.0 - Tw) + RingToward * Tw).GetSafeNormal(UE_SMALL_NUMBER, Out) : Out);
 					UV0.Add(FVector2D(Spin * double(J) / Sides, S));
 					UV1.Add(FVector2D(A, Seed));
 				}
@@ -254,7 +267,18 @@ void ASailingEnvironment::UpdateWaterspouts(const FVector& CameraPos)
 				const double Wx = Wig * FMath::Sin(Sh * 11.0 + 0.2 * Age + 6.0 * S.Seed), Wy = Wig * FMath::Sin(Sh * 7.0 + 0.13 * Age + 2.0);
 				C = FVector(Off.X + Wx, Off.Y + Wy, Sh * H) * CmPerMeter;
 				R = (Look ? SpoutLook::RadiusAt(S, *Look, Sh, Now) : S.FunnelRadiusAt(Sh, Now)) * CmPerMeter;
-				A = Look ? SpoutLook::OpacityAt(S, *Look, Sh, Now) : S.FunnelOpacityAt(Sh, Now);
+				// Seen from below: how far the camera looks up at this ring (its weight fades in between BelowFromDeg and
+				// BelowToDeg, so a level view is unchanged).
+				double Below = 0.0;
+				if (Look && (Look->BelowNormal > 0.0 || Look->BelowMelt > 0.0 || Look->BelowOpacity != 1.0))
+				{
+					const FVector ToCam = CameraPos - (Origin + C);
+					const double Elev = FMath::RadiansToDegrees(FMath::Atan2(-ToCam.Z, FMath::Max(ToCam.Size2D(), 1.0)));
+					Below = SpoutLook::BelowWeight(*Look, Elev);
+					B.RingToward = ToCam.GetSafeNormal();
+					B.RingTowardW = Look->BelowNormal * Below;
+				}
+				A = Look ? SpoutLook::OpacityAt(S, *Look, Sh, Now, Below) : S.FunnelOpacityAt(Sh, Now);
 				const double MinR = 0.75 * MPerPxPerM * FVector::Dist(Origin + C, CameraPos);   // cm: 0.75 px at its distance
 				if (R > 0.0 && R < MinR) { A *= R / MinR; R = MinR; }
 			});

@@ -174,6 +174,40 @@ bool FSailingWaterspoutLookMarksTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWaterspoutLookBelowTest, "SailingSim.Visual.WaterspoutLook.Below", WaterspoutLookTestsLocal::Flags)
+bool FSailingWaterspoutLookBelowTest::RunTest(const FString&)
+{
+	using namespace WaterspoutLookTestsLocal;
+	// Seen from below: level views unchanged (the weight is 0 under BelowFromDeg), the defaults change nothing at all, and
+	// with the melt on the stub fades into the cloud over more of its length.
+	const FWaterspout S = Middling();
+	FWaterspoutLook L;
+	TestTrue(TEXT("No weight on a level view"), SpoutLook::BelowWeight(L, 10.0) == 0.0);
+	TestTrue(TEXT("Full weight looking well up"), SpoutLook::BelowWeight(L, 35.0) > 0.999);
+	const double T = 0.07 * S.LifeSeconds;
+	const double Tip = SpoutLook::TipS(S, L, T);
+	const double Near = Tip + 0.8 * (1.0 - Tip);
+	TestTrue(TEXT("The defaults change nothing from below"), FMath::Abs(SpoutLook::OpacityAt(S, L, Near, T, 1.0) - SpoutLook::OpacityAt(S, L, Near, T, 0.0)) < 1e-9);
+	L.BelowMelt = 1.0;
+	TestTrue(TEXT("Nothing changes at weight 0 with the melt on"), FMath::Abs(SpoutLook::OpacityAt(S, L, Near, T, 0.0) - SpoutLook::OpacityAt(S, FWaterspoutLook(), Near, T, 0.0)) < 1e-9);
+	TestTrue(TEXT("Melting into the cloud from below"), SpoutLook::OpacityAt(S, L, Near, T, 1.0) < 0.8 * SpoutLook::OpacityAt(S, L, Near, T, 0.0));
+	TestTrue(TEXT("... gone at the base"), SpoutLook::OpacityAt(S, L, 0.999, T, 1.0) < 0.01);
+	// BelowKeepMature (R4): the forming stub still melts, the mature column from below is as without the melt.
+	FWaterspoutLook K = L;
+	K.BelowKeepMature = 1.0;
+	TestTrue(TEXT("Keep: the forming stub melts as before"), FMath::Abs(SpoutLook::OpacityAt(S, K, Near, T, 1.0) - SpoutLook::OpacityAt(S, L, Near, T, 1.0)) < 1e-9);
+	const double TM = 0.45 * S.LifeSeconds;
+	TestTrue(TEXT("Keep: the mature cap melts into cloud"), SpoutLook::OpacityAt(S, K, 0.999, TM, 1.0) < 0.01);
+	FWaterspoutLook NoMelt = L;
+	NoMelt.BelowMelt = 0.0;
+	for (double Sh : { 0.2, 0.5, 0.8 })
+	{
+		TestTrue(TEXT("Keep: the mature column keeps its body from below"), FMath::Abs(SpoutLook::OpacityAt(S, K, Sh, TM, 1.0) - SpoutLook::OpacityAt(S, NoMelt, Sh, TM, 1.0)) < 1e-9);
+	}
+	TestTrue(TEXT("Without keep the mature column melts from below"), SpoutLook::OpacityAt(S, L, 0.8, TM, 1.0) < 0.8 * SpoutLook::OpacityAt(S, K, 0.8, TM, 1.0));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingWaterspoutLookArgsTest, "SailingSim.Visual.WaterspoutLook.Args", WaterspoutLookTestsLocal::Flags)
 bool FSailingWaterspoutLookArgsTest::RunTest(const FString&)
 {
