@@ -2,6 +2,7 @@
 # Builds Source/SailingPhysics standalone with clang (no Unreal) and runs the Navigation Rules scenarios in seconds.
 # Usage: scripts/traffic.sh [scenario index (prints its events)]
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/traffic-scenarios"

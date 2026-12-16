@@ -53,6 +53,16 @@ $Keys = @{ Sunfish = 'sunfish'; ILCA7 = 'ilca7'; Catalina22 = 'catalina22'; Cata
 if ($Parts -contains 'fleet') {
 	foreach ($Tag in $Fleet) {
 		Export-Boat $Keys[$Tag]
+		if ($Tag -eq 'Lagoon42') {
+			$Layout = Join-Path $RepoRoot 'Tools\shipkit\lagoon42'
+			$Stage = Join-Path $Artifacts 'lagoon42-build'
+			New-Item -ItemType Directory -Force -Path $Stage | Out-Null
+			$Code = Invoke-Tool $Blender "-b --factory-startup --python-exit-code 1 -P `"$Layout\build_lagoon42.py`" -- `"$Stage`"" (Join-Path $Artifacts 'blender-Lagoon42.log') | Select-Object -Last 1
+			if ($Code -ne 0) { throw "Lagoon 42 build failed" }
+			$Code = Invoke-Tool $Blender "-b --factory-startup `"$Stage\lagoon42.blend`" --python-exit-code 1 -P `"$RepoRoot\Tools\shipkit\leopard45\build_leopard45.py`" -- `"$Models`" `"$RepoRoot\Content\TerrainData\Ships\Leopard45.walk`"" (Join-Path $Artifacts 'blender-Lagoon42-export.log') | Select-Object -Last 1
+			if ($Code -ne 0) { throw "Lagoon 42 export failed" }
+			continue
+		}
 		Run-Blender 'build_fleet.py' "`"$Models\$($Keys[$Tag]).json`" $Tag `"$Models`"" "blender-$Tag.log"
 		Select-String -Path (Join-Path $Artifacts "blender-$Tag.log") -Pattern "^$($Tag): LOA" | ForEach-Object { $_.Line }
 	}

@@ -8,6 +8,7 @@
 #include "Wind.h"
 #include "Waves.h"
 #include "LakeTerrain.h"
+#include "GeoAnchor.h"
 #include <vector>
 #include <utility>
 #include <algorithm>
@@ -609,7 +610,12 @@ namespace Sailing
 		double DesignDisplacedVolume() const { return DesignVolume; }
 		Vec3 DesignBuoyancyCentre() const;
 
-		/** Lake bed for grounding (optional), docks and bridges for collisions (optional). */
+		/** Enable geographic horizontal integration for a streamed coast. The public state stays
+		 * in the baked map grid and velocities stay in physical m/s. */
+		void SetPassageAnchor(const FGeoAnchor& Anchor) { PassageAnchor = Anchor; Passage = {}; }
+		const FGeoAnchor& GetPassageAnchor() const { return PassageAnchor; }
+		int PassageHandoffs() const { return Passage.Handoffs(); }
+		/** Lake bed for grounding (optional). */
 		void SetTerrain(const FLakeTerrain* InTerrain) { Terrain = InTerrain; }
 		/** Obstacles are indexed on a grid when set, so a bay full of piers and jetties costs no more than a lake. */
 		void SetObstacles(const std::vector<FObstacleSegment>* InObstacles);
@@ -661,6 +667,8 @@ namespace Sailing
 		void BuildContactPoints();
 
 		FBoatConfig Config;
+		FGeoAnchor PassageAnchor;
+		FPassageFrame Passage;
 		FBoatState State;
 		FBoatTelemetry Telemetry;
 		std::vector<FColumn> Columns;

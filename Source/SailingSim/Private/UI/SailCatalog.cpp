@@ -192,6 +192,22 @@ namespace SailCatalog
 				W.Facts.Add({ TEXT("Open"), TEXT("No loading screens") });
 				Out.Add(W);
 			}
+			{
+				FWorld W;
+				W.Index = 5; W.File = TEXT("MiamiBimini"); W.Name = TEXT("Miami to Bimini");
+				W.Tagline = TEXT("Bimini · Nassau · The Exumas");
+				W.Description = TEXT("Start off Fowey Rocks and follow the marks to the anchoring area west of Alice Town. "
+					"Beyond Bimini, explore Nassau, Staniel Cay and George Town in free sail. Island depths are approximate.");
+				W.bTidal = true;
+				W.MapTexture = TEXT("/Game/UI/T_Map_MiamiBimini.T_Map_MiamiBimini");
+				W.CardTexture = TEXT("/Game/UI/T_Card_MiamiBimini.T_Card_MiamiBimini");
+				W.TitleTexture = W.CardTexture;
+				ReadWorld(W);
+				W.Facts.Add({ TEXT("43 nm"), TEXT("Marked crossing") });
+				W.Facts.Add({ FString::FromInt(W.Spots.Num()), TEXT("Launch spots") });
+				for (auto& S : W.Spots) S.Tag = TEXT("Coast");
+				Out.Add(W);
+			}
 			for (FWorld& W : Out)
 			{
 				W.Id = FSailSave::WorldId(W.Index);
@@ -317,7 +333,7 @@ namespace SailCatalog
 		{
 			TArray<FMiniMap> Out;
 			// The Texas coast (4) draws the bay's minimap: its map frame is the bay's (the Gulf beyond it is off the map).
-			const TCHAR* Files[] = { TEXT("RayHubbard"), TEXT("GalvestonBay"), TEXT("GulfPassage"), TEXT("Marseille"), TEXT("GalvestonBay") };
+			const TCHAR* Files[] = { TEXT("RayHubbard"), TEXT("GalvestonBay"), TEXT("GulfPassage"), TEXT("Marseille"), TEXT("GalvestonBay"), TEXT("MiamiBimini") };
 			for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Files)); ++I)
 			{
 				FWorld W;
@@ -326,7 +342,7 @@ namespace SailCatalog
 				FMiniMap M;
 				M.Texture = FString::Printf(TEXT("/Game/UI/T_MiniMap_%s.T_MiniMap_%s"), Files[I], Files[I]);
 				M.GridNorth = W.GridNorth; M.GridEast = W.GridEast; M.GridHeightM = W.GridHeightM; M.GridWidthM = W.GridWidthM;
-				M.SpanM = I == 2 ? 8000.0 : 3000.0;   // offshore, the coast is further away
+				M.SpanM = (I == 2 || I == 5) ? 8000.0 : 3000.0;   // offshore, the coast is further away
 				Out.Add(M);
 			}
 			return Out;
@@ -354,7 +370,7 @@ namespace SailCatalog
 			static TArray<FWorld> Out = []()
 			{
 				TArray<FWorld> List;
-				const TCHAR* Files[] = { TEXT("RayHubbard"), TEXT("GalvestonBay"), TEXT("GulfPassage"), TEXT("Marseille"), TEXT("TexasCoast") };
+				const TCHAR* Files[] = { TEXT("RayHubbard"), TEXT("GalvestonBay"), TEXT("GulfPassage"), TEXT("Marseille"), TEXT("TexasCoast"), TEXT("MiamiBimini") };
 				for (const TCHAR* F : Files)
 				{
 					FWorld& W = List.AddDefaulted_GetRef();
@@ -375,14 +391,14 @@ namespace SailCatalog
 		static TArray<TArray<FString>> Ids = []()
 		{
 			TArray<TArray<FString>> Out;
-			for (int32 W = 0; W < 3; ++W)
+			for (int32 W = 0; W < SettingsWorlds().Num(); ++W)
 			{
 				TArray<FString>& List = Out.AddDefaulted_GetRef();
 				for (const FSpot& S : Spots(W)) List.Add(S.Id);
 			}
 			return Out;
 		}();
-		return Ids[FMath::Clamp(SettingsWorld, 0, 2)];
+		return Ids[FMath::Clamp(SettingsWorld, 0, Ids.Num() - 1)];
 	}
 
 	const TArray<FBoat>& Boats() { static TArray<FBoat> B = MakeBoats(); return B; }
@@ -395,10 +411,12 @@ namespace SailCatalog
 	double SunElevationDeg(float Hour, int32 Month, int32 Day, int32 WorldIndex)
 	{
 		const bool bMarseille = WorldIndex == 3;
-		const double Lat = WorldIndex == 0 ? 32.82 : (bMarseille ? 43.29 : 29.5), Lon = WorldIndex == 0 ? -96.5 : (bMarseille ? 5.37 : -94.9);
+		const bool bMiami = WorldIndex == 5;
+		const double Lat = bMiami ? 25.73 : WorldIndex == 0 ? 32.82 : (bMarseille ? 43.29 : 29.5);
+		const double Lon = bMiami ? -80.23 : WorldIndex == 0 ? -96.5 : (bMarseille ? 5.37 : -94.9);
 		const int32 Doy = FDateTime(2026, FMath::Clamp(Month, 1, 12), FMath::Clamp(Day, 1, 28)).GetDayOfYear();
 		const bool bSummer = Month >= 3 && Month <= 10;
-		const double Utc = bMarseille ? (bSummer ? 2.0 : 1.0) : (bSummer ? -5.0 : -6.0);   // CEST / CET, CDT / CST
+		const double Utc = bMiami ? (bSummer ? -4.0 : -5.0) : bMarseille ? (bSummer ? 2.0 : 1.0) : (bSummer ? -5.0 : -6.0);   // CEST / CET, CDT / CST
 		double El = 0.0, Az = 0.0;
 		ASailingEnvironment::SunPosition(Hour, Doy, Lat, Lon, Utc, El, Az);
 		return El;
@@ -529,7 +547,10 @@ namespace SailCatalog
 						{
 							const FString Label = S.Mid(I + 1, Close - I - 1), Url = S.Mid(Close + 2, UrlEnd - Close - 2);
 							Out += Label;
-							if (!Url.Contains(TEXT("commons.wikimedia.org/wiki/File"))) Out += TEXT(" (") + Url + TEXT(")");
+							// Web addresses stay (attribution); a link to a file in the repo (the GSHHG notices' docs/ copies) keeps its
+							// label only: the files ship beside the game (SailingSim.Build.cs), not at that path.
+							const bool bWeb = Url.Contains(TEXT("://")) || Url.StartsWith(TEXT("doi:")) || Url.StartsWith(TEXT("www."));
+							if (bWeb && !Url.Contains(TEXT("commons.wikimedia.org/wiki/File"))) Out += TEXT(" (") + Url + TEXT(")");
 							I = UrlEnd + 1;
 							continue;
 						}
@@ -637,9 +658,9 @@ namespace SailCatalog
 			|| Type == int32(EBoatType::Bluebonnet) || Type == int32(EBoatType::Commonwealth);
 	}
 
-	bool IsWithdrawnBoat(int32 Type)
+	bool IsWithdrawnBoat(int32 /*Type*/)
 	{
-		return Type == int32(Sailing::EBoatType::Lagoon42);
+		return false;
 	}
 
 	bool InSliceTier(const FString& TierId)

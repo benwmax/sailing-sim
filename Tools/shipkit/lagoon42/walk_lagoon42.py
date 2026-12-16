@@ -105,7 +105,7 @@ def inside_saloon(X, Y):
     return inside
 
 
-def main(argv):
+def main(argv, *, stair_half_width=.4):
     if len(argv) < 2:
         print(__doc__)
         return 2
@@ -156,7 +156,7 @@ def main(argv):
         foot = W.nearest_stand(L["stand"], L["floor"], xs, ys, fx, fy, -d)
         if top is None or foot is None:
             raise SystemExit(f"way {name}: no room at its {'top' if top is None else 'foot'}")
-        links.append({"name": name, "kind": kind, "upper": order.index(up), "lower": order.index(low),
+        links.append({"name": name, "kind": kind, "half_width": stair_half_width if low == "Below" else .4, "upper": order.index(up), "lower": order.index(low),
                       "top": [float(v) for v in top], "foot": [float(v) for v in foot]})
         print(f"  {name}: {up} ({top[0]:.2f}, {top[1]:.2f}, {top[2]:.2f}) to {low} ({foot[0]:.2f}, {foot[1]:.2f}, {foot[2]:.2f})")
     Hd = baked[order.index(HELM["deck"])]

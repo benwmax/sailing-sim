@@ -60,7 +60,10 @@ bool FSailingUISessionFlowTest::RunTest(const FString&)
 	const bool bLearn0 = S->bLearningMode;
 	// The catalog, from the data.
 	const TArray<SailCatalog::FWorld>& Worlds = SailCatalog::Worlds();
-	TestEqual(TEXT("Four worlds (the lake, Galveston, Marseille, the streamed Texas coast)"), Worlds.Num(), 4);
+	TestEqual(TEXT("Five world cards"), Worlds.Num(), 5);
+	TestTrue(TEXT("Miami passage uses its own launch and world"), Worlds.Num() > 4 && Worlds[4].Index == 5
+		&& Worlds[4].Spots.Num() == JsonSpots(TEXT("MiamiBimini")) && USailSessionSubsystem::HasPassage(5)
+		&& USailSessionSubsystem::PassageWorld(5) == 5 && USailSessionSubsystem::PassageStartSpot(5, 3) == 0);
 	TestTrue(TEXT("The Texas coast's launch spots match TexasCoast.json"), Worlds.Num() > 3 && Worlds[3].Index == 4 && Worlds[3].Spots.Num() == JsonSpots(TEXT("TexasCoast")));
 	TestEqual(TEXT("Lake launch spots match RayHubbard.json"), Worlds[0].Spots.Num(), JsonSpots(TEXT("RayHubbard")));
 	TestEqual(TEXT("Galveston launch spots match GalvestonBay.json"), Worlds[1].Spots.Num(), JsonSpots(TEXT("GalvestonBay")));
@@ -99,14 +102,11 @@ bool FSailingUISessionFlowTest::RunTest(const FString&)
 	TestEqual(TEXT("Lake: boat"), S->BoatType, 0);
 	TestEqual(TEXT("Lake: overcast"), int32(S->WeatherPreset), int32(ESailingWeather::Overcast));
 	TestTrue(TEXT("Lake: easy"), S->Difficulty == ESailingDifficulty::Easy);
-	// docs/lagoon42-remodel-note.md: the Lagoon 42 is pulled from the game until she is rebuilt (Bean, Dec 4 2026). Only she
-	// is withdrawn, and a saved or carried-over session with her sails the J/22.
-	for (int32 T = 0; T < int32(Sailing::EBoatType::Count); ++T)
-		TestEqual(FString::Printf(TEXT("%hs: withdrawn only if the Lagoon"), Sailing::BoatTypeName(Sailing::EBoatType(T))), SailCatalog::IsWithdrawnBoat(T), T == int32(Sailing::EBoatType::Lagoon42));
+	TestFalse(TEXT("The cruising cat is selectable"), SailCatalog::IsWithdrawnBoat(int32(Sailing::EBoatType::Lagoon42)));
 	FSailSessionConfig L = B;
 	L.Boat = int32(Sailing::EBoatType::Lagoon42);
 	USailSessionSubsystem::ApplyToSettings(L);
-	TestEqual(TEXT("A session with the withdrawn Lagoon sails the J/22"), S->BoatType, int32(Sailing::EBoatType::J22));
+	TestEqual(TEXT("The cruising cat keeps its saved slot"), S->BoatType, L.Boat);
 	// The Sky row's Rain: steady rain from the start (the Rain preset), named for the loading screen.
 	B.Conditions.Sky = ESailSky::Rain;
 	USailSessionSubsystem::ApplyToSettings(B);
@@ -233,6 +233,16 @@ bool FSailingUICreditsTest::RunTest(const FString&)
 	const TArray<SailCatalog::FCreditLine> Skipped = SailCatalog::ParseCredits(TEXT("## A\nShown.\n<!--game:skip-->\n## B\nHidden.\n<!--  game:end -->\nAfter."));
 	TestEqual(TEXT("game:skip drops its block (any spacing)"), Skipped.Num(), 4);
 	if (Skipped.Num() == 4) TestEqual(TEXT("game:end resumes"), Skipped[3].Text, FString(TEXT("After.")));
+	// A link to a repo file keeps its label and drops the path; a web address stays (the Bahamas GSHHG notices).
+	const TArray<SailCatalog::FCreditLine> Local = SailCatalog::ParseCredits(TEXT("## A\nSee the [data notice](docs/x/LICENSE.TXT) and [GSHHG](https://www.soest.hawaii.edu/pwessel/gshhg/)."));
+	if (TestEqual(TEXT("Local link parsed"), Local.Num(), 3))
+		TestEqual(TEXT("Local path hidden, label and web address kept"), Local[2].Text, FString(TEXT("See the data notice and GSHHG (https://www.soest.hawaii.edu/pwessel/gshhg/).")));
+	bool bGshhg = false;
+	for (const SailCatalog::FCreditLine& L : Credits) bGshhg |= L.Text.Contains(TEXT("GSHHG")) && L.Text.Contains(TEXT("LGPL")) && L.Text.Contains(TEXT("soest.hawaii.edu"));
+	TestTrue(TEXT("Credits keep the GSHHG notice with its licence and address"), bGshhg);
+	// The notices the credits name ship with the game (RuntimeDependencies, staged loose).
+	for (const TCHAR* Notice : { TEXT("LICENSE.TXT"), TEXT("COPYING.LESSERv3"), TEXT("COPYINGv3") })
+		TestTrue(FString::Printf(TEXT("GSHHG %s is in the project"), Notice), FPaths::FileExists(FPaths::ProjectDir() / TEXT("docs/world-streaming/GSHHG") / Notice));
 	const TArray<SailCatalog::FCreditLine> Sample = SailCatalog::ParseCredits(TEXT("## A\n- [OSM](https://osm.org/c) and\n  `x` **y**\n\nPara [P](https://commons.wikimedia.org/wiki/File:P.jpg)."));
 	TestEqual(TEXT("Parsed lines"), Sample.Num(), 4);
 	if (Sample.Num() == 4)

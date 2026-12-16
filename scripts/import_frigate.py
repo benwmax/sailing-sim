@@ -79,6 +79,8 @@ def build_materials(table):
     parent = unreal.load_asset(PARENT)
     if not parent:
         raise RuntimeError(f"{PARENT} missing: run make_materials.py (build_boat_library) first")
+    canvas = "/Game/Materials/M_ShipCanvas"
+    sail_parent = unreal.load_asset(canvas) if unreal.EditorAssetLibrary.does_asset_exist(canvas) else None
     for name, m in table["materials"].items():
         slot = m["slot"]
         path = f"{MATERIALS}/{slot}"
@@ -86,7 +88,8 @@ def build_materials(table):
             mi = unreal.load_asset(path)
         else:
             mi = ASSETS.create_asset(slot, MATERIALS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        MEL.set_material_instance_parent(mi, parent)
+        is_canvas = sail_parent is not None and name in ("Sailcloth", "SailclothFA")
+        MEL.set_material_instance_parent(mi, sail_parent if is_canvas else parent)
         col = COLOUR.get(name) or m["base_colour_linear"]
         surface, metallic, grain = surface_for(name, m)
         MEL.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(col[0], col[1], col[2], 1.0))
@@ -98,6 +101,10 @@ def build_materials(table):
         painted = surface == 1 and name not in BY_NAME and m.get("surface") in ("paint", None)
         values.update(WEAR_WORKED if (painted or surface == 19) else WEAR_KEPT)
         values["PaintWear"] = 1.0 if painted else 0.0
+        if is_canvas:
+            values = {"ForeAft": float(name == "SailclothFA"), "Roughness": values["Roughness"]}
+        elif name in ("Hemp", "Tarred"):
+            values["Roughness"] = 0.79 if name == "Hemp" else 0.55
         for pname, value in values.items():
             MEL.set_material_instance_scalar_parameter_value(mi, pname, value)
         if surface == 19:

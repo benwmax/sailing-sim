@@ -20,7 +20,7 @@ namespace
 		}
 	}
 
-	void ReadLines(const FJsonObject& Root, const TCHAR* Field, bool bLeadingValue, bool bLeadingKind, TArray<FChartData::FLine>& Out)
+	void ReadLines(const FJsonObject& Root, const TCHAR* Field, bool bLeadingValue, bool bLeadingKind, TArray<FChartData::FLine>& Out, int32 MinPoints = 2)
 	{
 		const TArray<TSharedPtr<FJsonValue>>* Array = nullptr;
 		if (!Root.TryGetArrayField(Field, Array)) return;
@@ -33,7 +33,7 @@ namespace
 			if (bLeadingValue && A.Num() > 0) { Line.Value = A[0]->AsNumber(); Offset = 1; }
 			if (bLeadingKind && A.Num() > 0) { Line.Kind = A[0]->AsString(); Offset = 1; }
 			ReadPoints(A, Offset, Line);
-			if (Line.Points.Num() >= 2) Out.Add(MoveTemp(Line));
+			if (Line.Points.Num() >= MinPoints) Out.Add(MoveTemp(Line));
 		}
 	}
 }
@@ -77,6 +77,7 @@ bool FChartData::Load(const FString& Path)
 	ReadLines(*Root, TEXT("channels"), false, false, Channels);
 	ReadLines(*Root, TEXT("bridges"), false, true, Bridges);
 	ReadLines(*Root, TEXT("docks"), false, true, Docks);
+	ReadLines(*Root, TEXT("hazards"), false, true, Hazards, 1);
 	if (Root->TryGetArrayField(TEXT("soundings"), Array))
 	{
 		for (const TSharedPtr<FJsonValue>& V : *Array)

@@ -72,11 +72,12 @@ namespace Sailing
 
 		/** Loads the baked current field (".current": "SSCF" header, per cell int16 dir x, y in 1/10000, uint16 gain in 1/1000, uint16 delay s). */
 		bool LoadCurrentField(const uint8_t* Data, size_t Size);
+		bool LoadOceanCurrent(const uint8_t* Data, size_t Size);
 		bool IsValid() const { return !HeightStations.empty(); }
 
 		/** Water level above chart datum (MLLW), m. */
 		double HeightAt(double X, double Y, double UnixSeconds) const;
-		/** Tidal current (m/s, map frame XY) at a point. */
+		/** Combined ocean and tidal current (m/s, map frame XY) at a point. */
 		Vec3 CurrentAt(double X, double Y, double UnixSeconds) const;
 		/** Current at the reference station along its flood direction (m/s, + = flood). */
 		double StationCurrent(double UnixSeconds) const;
@@ -84,6 +85,11 @@ namespace Sailing
 		bool NextExtreme(double X, double Y, double UnixSeconds, FTideEvent& Out) const;
 
 	private:
+		Vec3 OceanAt(double X, double Y) const;
+		size_t OceanCols = 0, OceanRows = 0;
+		double OceanCell = 0, OceanX = 0, OceanY = 0;
+		std::vector<int16_t> OceanVelocity;
+
 		int Rows = 0, Cols = 0;
 		double Cell = 50.0, OriginX = 0.0, OriginY = 0.0;
 		std::vector<int16_t> DirX, DirY;

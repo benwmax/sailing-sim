@@ -14,6 +14,7 @@
 #include "Learning.h"
 #include "Career.h"
 #include "Navigation.h"
+#include "Voyage.h"
 #include "Logbook.h"
 #include "Replay.h"
 #include "SailCloth.h"
@@ -167,6 +168,27 @@ public:
 
 	/** Dock lines: tie up to the nearest dock (within reach of the cleats, nearly stopped), or cast off. */
 	bool ToggleDockLines();
+	struct FPassageTank
+	{
+		double Remaining = 1.;
+		void Run(double Throttle, double Split, double Seconds)
+		{
+			// Two engines share a tank. One reversing while the other
+			// runs ahead still burns fuel at the mean absolute setting.
+			const double Load = .5 * (FMath::Min(1., FMath::Abs(Throttle + Split)) + FMath::Min(1., FMath::Abs(Throttle - Split)));
+			Remaining = FMath::Max(0., Remaining - Load * Seconds / (12.*3600.));
+		}
+		double Fill()
+		{
+			const double Added = 1. - Remaining;
+			Remaining = 1.;
+			return Added;
+		}
+	};
+	double FuelPercent() const { return Tank.Remaining * 100.; }
+	bool StayPending() const { return IsAtGuestPier() && StayUntil > Boat.GetState().Time; }
+	bool IsAtGuestPier() const { return bGuestPier && IsTiedUp(); }
+	bool IsAtAnchor() const { return bBowAnchor && IsTiedUp(); }
 	bool IsTiedUp() const { return Boat.GetMooringLines().size() > 0; }
 
 	/** Starts a learning drill (positions the boat for docking drills). */
@@ -230,6 +252,8 @@ public:
 	/** Where the boat really is (map frame, m) and her heading (true, degrees). */
 	FVector2D GetMapPosition() const;
 	double GetHeadingTrueDeg() const;
+	double GetHeadingGridDeg() const;
+	double GetConvergenceDeg() const;
 	/** Takes a bearing with the hand-bearing compass on the charted object nearest the line of sight. */
 	bool TakeBearing();
 	/** Records a bearing on a charted object (what TakeBearing does once it has found one). */
@@ -306,6 +330,7 @@ public:
 	/** Where the stage's camera stands from her bow, in degrees: 0 ahead, 90 her starboard beam, -90 port, 180 astern. */
 	float GetShowroomViewBearing() const;
 	/** The meshes a boat's model loads (ModelMeshesFor's paths), for the showroom's async load. */
+	FSoftObjectPath DeckFittingsPath(Sailing::EBoatType Type) const;
 	TArray<FSoftObjectPath> ModelAssetPaths(Sailing::EBoatType Type) const;
 	/** The showroom spot (map m), where she is held. */
 	FVector2D GetShowroomSpot() const { return ShowroomSpot; }
@@ -334,11 +359,19 @@ public:
 	void ResetKeysClassic();
 	void AddLogEvent(const FString& Remarks);
 	/** The passage plan's next waypoint on the coast (index into the area's plan), or -1. */
-	int32 GetPassageIndex() const { return PassageIndex; }
+	int32 GetPassageIndex() const { return Voyage.Marks.IsEmpty() ? PassageIndex : Voyage.Next; }
+	const FVoyage& GetVoyage() const { return Voyage; }
+	bool CanPlanVoyage() const;
+	void VoyageCommand(FName Command);
+	bool IsVoyagePilotOn() const { return bVoyagePilot; }
+	FString VoyageSummary() const;
+	FString VoyageChoice() const;
+	FString VoyageEta() const;
 
 	/** Replays: each run (from a reset, a drill or a race start) is recorded; watch the last one (,) or sail against
 	 *  it as a ghost (Tab > Ghost). Photo mode (9) freezes the world for pictures. */
 	UPROPERTY() bool bGhost = false;
+	bool bClassicRopesForTests = false;
 	/** The gallery's whole boat (G3): a traffic-mode boat drawn as the player's (the hero J/22), set before spawning ends. */
 	UPROPERTY() bool bGalleryDisplay = false;  // a traffic-mode actor drawn translucent: the replay's boat
 	void BeginRun(const FString& Label);
@@ -867,6 +900,22 @@ private:
 	double LogNm = 0.0;
 	double NextWatchUnix = 0.0;
 	int32 PassageIndex = -1;
+	FVoyage Voyage;
+	FString VoyageFile, VoyageWorld, VoyageNotice;
+	int32 Destination = 0;
+	double NextVoyageSave = 0.;
+	bool bRouting = false;
+	friend class FVoyageTakeoverTest;
+	bool bVoyagePilot = false;
+	Sailing::FAutopilot PassagePilot;
+	void SteerVoyage();
+	void ReleaseVoyagePilot();
+	mutable double ForecastAt = -1.;
+	mutable double ForecastDuration = 0.;
+	mutable FString VoyageFlow;
+	bool bConfirmClear = false;
+	bool bRestoringVoyage = false;
+	void SaveVoyage();
 	bool bWasAground = false, bWasCapsized = false, bWasTouching = false, bWasDrillComplete = false;
 	void SetChartOpen(bool bOpen);
 	SailingNav::FPlot Plot;
@@ -946,6 +995,8 @@ public:
 	void HoldForTests(double TwaDeg, double WindKnots);
 	/** The autopilot's new true wind angle, sailing on (SailingSim.Visual.SheetClearance: through a tack or a gybe). */
 	void RetargetForTests(double TwaDeg) { DemoPilot.TargetTWADeg = TwaDeg; DemoBaseTwa = TwaDeg; }
+	/** Draws her ropes with the classic lay AI boats and ghosts use (BridgeSupports), for SailingSim.Visual.SheetClearanceClassic. */
+	void SetClassicRopesForTests(bool bOn) { bClassicRopesForTests = bOn; }
 	struct FRigLineSample { FVector A, B, Sag; float RadiusCm = 0.f; const TCHAR* Name = TEXT(""); TArray<FVector> Points; /* the drawn centreline */ };
 	const TArray<FRigLineSample>& GetRigLineSamples() const { return RigLineSamples; }
 	bool HasModelTravelerBridge() const { return bModelTravelerBridge; }
@@ -988,6 +1039,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> CarMaterial;
 	UPROPERTY() TObjectPtr<class UMaterialParameterCollection> BoatParameters;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelHull;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> J22HullMaterial;
 	bool bModelTravelerBridge = true; // FBoatModelMeshes::bTravelerBridge of the model drawn
 	// Rope physics (docs/rope-sim/): the player's boat's loose ropes from frame to frame (BoatModelVisuals.cpp).
 	TSharedPtr<struct FRopeLooseState> RopeLooseState;
@@ -1031,6 +1083,14 @@ private:
 	/** Graphics G6: what a keelboat wears tied up in her slip (build_berthed.py: furled jib, sail cover, dock lines, fenders),
 	 *  shown instead of the sails, mast and running rig while bSailsStowed. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> StowedDress;
+	bool bBowAnchor = false;
+	bool bGuestPier = false;
+	double StayUntil = -1.;
+	FPassageTank Tank;
+	bool bPassageFuel = false;
+	void MarinaStay();
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> GuestLines;
+	void DrawGuestLines();
 	bool bSailsStowed = false;
 	bool bStowedShown = false;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> TravelerCar;
@@ -1193,6 +1253,8 @@ private:
 	TArray<FSailObstacle> JibSailObstacles; // the jib's, where it sheets inside the shrouds: without them (UpdateModelRig)
 	bool bJibInsideShrouds = false;
 	TArray<FRigLineSample> RigLineSamples;
+	/** The classic lay's sideways step: the direction (her frame) each line last stepped round a sailor (one side kept through a tack). */
+	TMap<FString, FVector> ClassicSideKept;
 	double WaterSurfaceZ = 0.0; // cm
 	FVector StartLocation = FVector::ZeroVector;   // the map frame, cm (SailingFrame::ToMapCm)
 	/** World streaming, measuring: -SailingRun slides the world under the player's boat (UpdateRun). */

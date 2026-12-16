@@ -199,6 +199,13 @@ def build_material(arrays):
     water height, the camera, the Mown UV and the season; the earth's curvature as M_Terrain's WPO."""
     path = f"{MATERIALS}/M_Ground"
     if LIB.does_asset_exist(path):
+        if os.environ.get("GROUND_SHADER_ONLY") == "1":
+            mat = unreal.load_asset(path)
+            shader = MEL.get_material_property_input_node(mat, unreal.MaterialProperty.MP_BASE_COLOR)
+            shader.set_editor_property("code", open(HLSL).read())
+            MEL.recompile_material(mat)
+            LIB.save_loaded_asset(mat, False)
+            return mat
         LIB.delete_asset(path)
     mat = ASSETS.create_asset("M_Ground", MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     # The terrain's procedural mesh has no tangents: the node outputs a world-space normal.
@@ -242,6 +249,55 @@ def build_material(arrays):
     return mat
 
 
+def build_bank_stone():
+    """Shared wet finish for the six rocks using the Rock Moss Set 01 atlas."""
+    folder = "/Game/World/Shore"
+    textures = [unreal.load_asset(f"{folder}/Textures/T_Shore_rock_moss_set_01_{suffix}_2k")
+                for suffix in ("diff", "nor_gl", "rough")]
+    if not all(textures):
+        raise RuntimeError("Import the shore rock scans before building the bank material")
+    path = folder + "/M_BankStone"
+    if LIB.does_asset_exist(path):
+        mat = unreal.load_asset(path)
+        MEL.delete_all_material_expressions(mat)
+    else:
+        mat = ASSETS.create_asset("M_BankStone", folder, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("used_with_nanite", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    st = unreal.MaterialSamplerType
+    base, normal, rough = [node(mat, unreal.MaterialExpressionTextureSample, -880, 320*i,
+                                texture=t, sampler_type=s)
+                           for i, (t, s) in enumerate(zip(textures, (st.SAMPLERTYPE_COLOR,
+                                st.SAMPLERTYPE_NORMAL, st.SAMPLERTYPE_LINEAR_GRAYSCALE)))]
+    code = """
+    float h = (P.z - WaterZ)*0.01;
+    float luma = dot(Albedo,float3(0.299,0.587,0.114));
+    float stain = h + 0.13*(R-0.6) + 0.22*(luma-0.17);
+    float damp = 1.0-smoothstep(0.09,0.47+0.38*Wash.z,stain);
+    float film = 1.0-smoothstep(0.01,0.16+0.28*Wash.z,stain);
+    float rain = saturate(Weather.x);
+    float3 stone = lerp(Albedo,luma.xxx,0.47)*float3(1.33,1.36,1.39);
+    stone *= lerp(0.81,1.20,Variation);
+    stone *= lerp(float3(1,1,1),float3(0.55,0.61,0.51),max(damp,0.56*rain));
+    stone *= 1.0-0.21*film;
+    GlossRough = lerp(clamp(R,0.58,0.96),0.33+0.14*R,max(film,0.75*rain));
+    return stone;
+    """
+    c = custom(mat, code, ["P","WaterZ","Wash","Weather","Albedo","R","Variation"], -270, 0,
+               [("GlossRough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    connect(node(mat, unreal.MaterialExpressionWorldPosition, -1100, -500), "", c, "P")
+    for i, (param, key) in enumerate((("WaterZ","WaterZ"),("ShoreWash","Wash"),("Wetness","Weather"))):
+        connect(collection_param(mat, param, -820, -390+i*105), "", c, key)
+    connect(node(mat, unreal.MaterialExpressionPerInstanceRandom, -620, 840), "", c, "Variation")
+    connect(base, "RGB", c, "Albedo")
+    connect(rough, "R", c, "R")
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(c, "GlossRough", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(normal, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    MEL.recompile_material(mat)
+    LIB.save_loaded_asset(mat)
+
+
 def main():
     if not os.path.exists(HLSL):
         raise FileNotFoundError(f"{HLSL} missing: python3 -I Tools/envloop/ground/ground_hlsl.py > {HLSL}")
@@ -250,7 +306,7 @@ def main():
     kinds = (("Albedo", "A", True, unreal.TextureCompressionSettings.TC_DEFAULT),
              ("Normal", "N", False, unreal.TextureCompressionSettings.TC_NORMALMAP),
              ("RHA", "R", False, unreal.TextureCompressionSettings.TC_MASKS))
-    if os.environ.get("GROUND_MATERIAL_ONLY") == "1":
+    if os.environ.get("GROUND_MATERIAL_ONLY") == "1" or os.environ.get("GROUND_SHADER_ONLY") == "1":
         for key, _, _, _ in kinds:
             arrays[key] = unreal.load_asset(f"{GROUND}/TA_Ground_{key}")
             if arrays[key] is None:
@@ -261,6 +317,8 @@ def main():
             arrays[key] = make_array(f"TA_Ground_{key}", slices, srgb, compression)
             unreal.log(f"Ground: TA_Ground_{key} from {len(slices)} slices at {RES}")
     build_material(arrays)
+    if LIB.does_asset_exist("/Game/World/Shore/SM_Shore_RockMossSet01Rock01"):
+        build_bank_stone()
     unreal.log(f"Ground: M_Ground built from {HLSL} ({PACK})")
 
 

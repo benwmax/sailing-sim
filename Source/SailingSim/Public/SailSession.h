@@ -131,7 +131,7 @@ public:
 	static int32 PassageWorld(int32 World);
 	static int32 PassageStartSpot(int32 World, int32 ChosenSpot);
 	/** Whether a world has a passage to sail (Galveston's Gulf passage, Marseille's to Cassis). */
-	static bool HasPassage(int32 World) { return World == 1 || World == 3; }
+	static bool HasPassage(int32 World) { return World == 1 || World == 3 || World == 5; }
 	/** A fresh config: the last world, the J/22, the lesson-day preset, free sail, learning, easy, the title's play mode. */
 	static FSailSessionConfig MakeDefault();
 	/** #402: a Career lesson, sailed straight from its row (no menus in between): the tier's world and boat, the home

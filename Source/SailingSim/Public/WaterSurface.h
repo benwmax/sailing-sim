@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Async/Future.h"
+#include "RenderCommandFence.h"
 #include "WakeGrid.h"
 #include "WaveDetail.h"
 #include "HullClip.h"
@@ -82,6 +83,8 @@ public:
 	static float WhitecapScaleFor(int32 World);
 	/** The scale where the boat is (WhitecapScaleFor, but the streamed Texas coast's by the open sea's share there). */
 	float WhitecapScaleHere() const;
+	/** Scattering albedo at the player, including the transition from bay to Gulf. */
+	FLinearColor WaterAlbedoHere() const;
 	/** Light air: the share of Monahan's cover that breaks below 12 kn. Monahan's power law is fitted in a breeze and
 	 *  still gives 0.04% on the lake at 10 kn, enough for a few metre-long caps in view; Callaghan et al. (2008, GRL 35,
 	 *  L23609) put the onset of breaking at 3.7 m/s with cover growing as the cube of the wind above it. 1 from 12 kn,
@@ -251,7 +254,7 @@ public:
 	 *  is 2 m deep (ShoreReachM out), past where the material reads the map: docs/ramp-water-patch/ (a square of lapping
 	 *  foam by the club ramp, where the stamp stopped at a box inside the ramp's own half width). */
 	static void BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
-		TArray<float>& OutDepth);
+		TArray<float>& OutDepth, TArray<float>* Contacts = nullptr);
 	static constexpr float ShoreReachM = 3.25f;
 	/** docs/shore-wash/: the shore map as uploaded, four floats a cell: the depth (as BuildShoreDepth), the seconds a
 	 *  wave takes from there to the waterline, and the unit direction it travels (north, east), from
@@ -328,6 +331,8 @@ public:
 	 *  birds' plunges and landings included; added to those waiting) and the rings spreading now (FWaterLife::Rings, ranked
 	 *  nearest in view first; they replace the last call's). UpdateWaterTouches draws them on the next tick. */
 	void SetWaterTouches(const std::vector<Sailing::FWaterSplash>& NewSplashes, const std::vector<Sailing::FWaterRing>& NewRings);
+	/** Nearby moorings contribute only to unused water-touch slots. */
+	void SetMooringRings(const std::vector<Sailing::FWaterRing>& NewRings) { MooringRings = NewRings; }
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	float FarPlaneSizeMeters = 40000.f;
@@ -699,6 +704,7 @@ private:
 	struct FWakeFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; int32 N = 0; float Cell = 0.f; int64 Steps = 0; };
 	TFuture<FWakeFrame> PendingWake;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> ShoreMap;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> ShoreContacts;
 	// The player's hulls for M_WaterV4's clip (UpdateHullClip), rebuilt when her boat or canoe depth changes.
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> HullClipTexture;
 	Sailing::FHullClipMap HullClip;
@@ -708,9 +714,19 @@ private:
 	std::vector<float> HullClipMargins;
 	bool bLongHull = false;   // the player's boat has a hull of 20 m or more (FHullClipMap::FitsMesh), set by UpdateHullClip
 	FVector RingCamPos = FVector::ZeroVector;
-	// docs/frigate-teeth/: r.MotionVectorSimulation held on for the frame of a ring's snap (RingSnapMode 3), off again after.
+	// Hold motion-vector simulation for ring snaps and opt-in patch placement.
 	void HoldSnapSimulation(bool bOn);
 	bool bSnapSimulationHeld = false;
+	FRenderCommandFence HullPatchSnapFence;
+	bool bHullPatchFenceStarted = false;
+	bool bHullPatchMoveDeferred = false;
+	void GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At);
+	// Last water tick, for -SailingRecordLog. The game mode can log before this actor ticks.
+	uint64 WaterPlacementFrame = 0;
+	uint32 RingMovedMask = 0;
+	bool bWaterCameraSteady = false;
+	bool bHullPatchMoved = false;
+	bool bHullPatchCompensated = false;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Spray;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> DropletMesh;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SprayMaterial;
@@ -766,7 +782,7 @@ private:
 	// Water touches (docs/water-touches/, WaterTouchVisuals.cpp): the animals' splashes waiting for the next tick, the rings now,
 	// and the rings packed for M_WaterV4 (TouchRings, TouchP).
 	std::vector<Sailing::FWaterSplash> PendingTouches;
-	std::vector<Sailing::FWaterRing> TouchRingsNow;
+	std::vector<Sailing::FWaterRing> TouchRingsNow, MooringRings;
 	Sailing::FTouchRingTable TouchTable;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TouchRingMap;
 	bool bTouchRingsOn = false;   // TouchP.z as last set
@@ -794,7 +810,7 @@ private:
 	bool bSmokeOnlySpray = false;
 	TMap<TWeakObjectPtr<AActor>, double> LastPlume;
 	float DrivingCarry = 0.f;
-	struct FShoreFrame { TArray<float> Pixels; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; }; // four floats a cell (BuildShoreField)
+	struct FShoreFrame { TArray<float> Pixels, Contacts; FVector2D Origin = FVector2D::ZeroVector; double Level = 0.0; };
 	TFuture<FShoreFrame> PendingShore;
 	bool bShorePending = false;
 	bool bShoreValid = false;

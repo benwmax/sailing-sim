@@ -29,7 +29,7 @@ struct SAILINGSIM_API FChartData
 	TArray<FVector2D> Triangles;   // three per triangle
 	TArray<uint8> TriangleClass;   // one per triangle
 	TArray<FBox2D> TriangleBounds; // one per block of 1024 triangles, to skip blocks out of view
-	TArray<FLine> Contours, Coast, Channels, Bridges, Docks;
+	TArray<FLine> Contours, Coast, Channels, Bridges, Docks, Hazards;
 	TArray<FVector3d> Soundings;   // X, Y, depth (m below MLLW; negative = dries)
 	FBox2D Bounds = FBox2D(ForceInit);
 

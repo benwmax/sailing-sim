@@ -1,4 +1,5 @@
 #include "TreePlacement.h"
+#include "LakeData.h"
 #include "LakeTerrain.h"
 #include "PortableRandom.h"
 #include "SailingSim.h"
@@ -62,6 +63,134 @@ void TreeHeightRange(ETreeSpecies Species, float& MinH, float& MaxH)
 	static_assert(UE_ARRAY_COUNT(Min) == int32(ETreeSpecies::Count), "a height range per species");
 	MinH = Min[int32(Species)];
 	MaxH = Max[int32(Species)];
+}
+
+void FShoreGroves::Build(const FLakeData& Lake, ETreeRegion Region)
+{
+	Trees.Reset();
+	Plants.Reset();
+	Centres.Reset();
+	const FMarina& M = Lake.Marina;
+	const auto& Profile = M.Habitat;
+	const auto& T = Lake.Terrain;
+	if (!T.IsValid() || (Profile.Grove <= 0 && Profile.Brush <= 0)) return;
+	FBox2D Bounds(ForceInit);
+	for (const auto& B : M.Buildings) Bounds += B.Center;
+	for (const auto* Lines : {&M.Piers, &M.Walkways})
+		for (const auto& L : *Lines) for (FVector2D P : L.Points) Bounds += P;
+	if (!Bounds.bIsValid) return;
+	Bounds = Bounds.ExpandBy(Profile.Reach);
+	const FBox2D Nearby = Bounds.ExpandBy(35.);
+	TArray<FVector2D> Houses, Crowns;
+	for (const auto& H : Lake.Houses)
+		if (Nearby.IsInside({H.X,H.Y})) Houses.Emplace(H.X,H.Y);
+	for (const auto& C : Lake.Crowns)
+		if (Nearby.IsInside({C.X,C.Y})) Crowns.Emplace(C.X,C.Y);
+	auto Near = [](const TArray<FVector2D>& Points, FVector2D P, double Gap)
+	{
+		for (const auto& Q : Points) if ((P-Q).SizeSquared() < Gap*Gap) return true;
+		return false;
+	};
+	auto Clear = [&](FVector2D P, double Buffer)
+	{
+		if (!Bounds.IsInside(P) || Near(Houses,P,9.+Buffer)) return false;
+		for (const auto& B : M.Buildings)
+			if ((P-B.Center).Size() < B.Size.Size()*0.5+6.+Buffer) return false;
+		auto Hits = [&](FVector2D A,FVector2D B,double Width)
+		{
+			const FVector2D D = B-A;
+			const double U = FMath::Clamp(FVector2D::DotProduct(P-A,D)/FMath::Max(0.001,D.SizeSquared()),0.,1.);
+			return (P-A-U*D).SizeSquared() < FMath::Square(Width*0.5+Buffer);
+		};
+		for (const auto* Lines : {&M.Piers,&M.Walkways,&M.Breakwaters})
+			for (const auto& L : *Lines) for (int32 J=1; J<L.Points.Num(); ++J)
+				if (Hits(L.Points[J-1], L.Points[J], L.Width)) return false;
+		for (const auto& Ramp : M.Ramps)
+		{
+			const FVector2D Head = (Ramp.In+Ramp.Out)*0.5;
+			if (Hits(Head-Ramp.Dir*10.,Head+Ramp.Dir*Ramp.Length,FMarinaRamp::Width)) return false;
+		}
+		return true;
+	};
+	const double Drop = T.GetLevelBelowPool();
+	auto Pool = [&](FVector2D P){ return T.HeightAt(P.X,P.Y)-Drop; };
+	// Search for a continuous slope, ignoring the false islands created by
+	// pier decks in elevation scans. Order by stable key before spacing.
+	struct FSite { FVector2D P, Up; uint32 Key; };
+	TArray<FSite> Sites;
+	for (int32 X=FMath::FloorToInt(Bounds.Min.X/3.); X*3.<Bounds.Max.X; ++X)
+	for (int32 Y=FMath::FloorToInt(Bounds.Min.Y/3.); Y*3.<Bounds.Max.Y; ++Y)
+	{
+		const uint32 Key = TreeHash(uint32(X)*73856093u ^ uint32(Y)*19349663u);
+		const FVector2D P(3.*(X+TreeRand(Key)),3.*(Y+TreeRand(Key+1)));
+		const double Z = Pool(P);
+		if (Z<0.5 || Z>1.85 || !Clear(P,3.)) continue;
+		const FVector2D Grad(Pool(P+FVector2D(2,0))-Pool(P-FVector2D(2,0)),
+			Pool(P+FVector2D(0,2))-Pool(P-FVector2D(0,2)));
+		if (Grad.Size()<0.22 || Grad.Size()>2.7) continue;
+		const FVector2D Up = Grad.GetSafeNormal();
+		if (Pool(P-Up*10.) > 0.02 || Pool(P+Up*8.) < 1.1) continue;
+		Sites.Add({P,Up,Key});
+	}
+	Sites.Sort([](const FSite& A,const FSite& B){ return A.Key<B.Key; });
+	for (const auto& Site : Sites)
+	{
+		if (Centres.Num()>=80) break;
+		const FVector2D P = Site.P, Up = Site.Up, Side(Up.Y,-Up.X);
+		const uint32 S = Site.Key;
+		if (Near(Centres,P,9.+6.*TreeRand(S+3))) continue;
+		const int32 Before = Trees.Num()+Plants.Num();
+		// Group occasional taller trees behind the lower water-facing crowns.
+		for (int32 K=0; K<3; ++K)
+		{
+			const uint32 R = TreeHash(S+71+K);
+			if (TreeRand(R)>Profile.Grove*(K==0 ? 1.f : 0.62f)) continue;
+			const FVector2D Q = P+Up*(1.6+4.5*K+2.8*TreeRand(R+1))+Side*(9.*TreeRand(R+2)-4.5);
+			const double Z = Pool(Q);
+			if (Z<0.95 || Z>6. || Near(Crowns,Q,4.1) || !Clear(Q,4.5)) continue;
+			FTreeInstance I;
+			I.Position = Q;
+			I.Ground = float(Z+Drop-0.14);
+			I.Species = CanopySpecies(Region, TreeRand(R+3), float(Z), TreeRand(R+4));
+			I.Variant = uint8(R%2);
+			I.Yaw = LeansToWater(I.Species) ? YawToWater(T,Q.X,Q.Y,TreeRand(R+5),0.f) : 360.f*TreeRand(R+5);
+			float Low, High;
+			TreeHeightRange(I.Species,Low,High);
+			I.Height = FMath::Clamp(FMath::Lerp(Low,High,TreeRand(R+6))*(0.54f+0.13f*K),4.2f,13.5f);
+			Trees.Add(I);
+			Crowns.Add(Q);
+		}
+		// Low spreading bushes at the toe, evergreen thickets and young
+		// trees farther inland. Keep the gaps between stands open.
+		using EPlant = FShorePlant::EKind;
+		for (int32 K=0; K<35; ++K)
+		{
+			const uint32 R = TreeHash(S+201+K);
+			if (TreeRand(R)>=Profile.Brush) continue;
+			const bool bFringe = K>=25;
+			const double Inland = -1.8+(bFringe ? 5. : 11.)*FMath::Square(TreeRand(R+1));
+			const double Across = bFringe ? (K%2 ? 1. : -1.)*(2.4+4.*TreeRand(R+2)) :
+				(TreeRand(R+2)+TreeRand(R+3)-1.)*6.6;
+			const FVector2D Q = P+Up*Inland+Side*Across;
+			const double Z = Pool(Q);
+			if (Z<0.47 || Z>5. || !Clear(Q,2.) || Near(Crowns,Q,0.75)) continue;
+			if (bFringe)
+			{
+				Plants.Add({Q,R,0.29f+0.36f*TreeRand(R+5),EPlant::Tuft});
+				continue;
+			}
+			const float U = TreeRand(R+4);
+			const bool bYoung = Inland>3. && U<0.23f;
+			const bool bLow = Z<1.2 || Inland<0.7;
+			const EPlant Kind = bYoung ? (U<0.16f ? EPlant::Elm : EPlant::Cedar) :
+				(bLow || U>0.6f ? (TreeRand(R+5)<0.55f ? EPlant::Coralberry : EPlant::Dogwood) :
+				(U<0.3f ? EPlant::Holly : EPlant::HollyWide));
+			const float Height = bYoung ? 2.5f+2.4f*TreeRand(R+6) :
+				(bLow ? 0.38f+0.69f*TreeRand(R+6) : 0.9f+1.35f*TreeRand(R+6));
+			Plants.Add({Q,R,Height,Kind});
+		}
+		if (Trees.Num()+Plants.Num()>Before) Centres.Add(P);
+	}
 }
 
 void PlaceTreeInstances(const Sailing::FLakeTerrain& T, float Fraction, TArray<FTreeInstance>& Out, ETreeRegion Region)

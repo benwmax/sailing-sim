@@ -442,7 +442,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingSaveIdsTest, "SailingSim.Save.Ids", Sai
 bool FSailingSaveIdsTest::RunTest(const FString&)
 {
 	// Worlds.
-	for (int32 W = 0; W < 3; ++W) TestEqual(*FString::Printf(TEXT("World %d"), W), FSailSave::WorldIndex(FSailSave::WorldId(W)), W);
+	for (int32 W = 0; W < 6; ++W) TestEqual(*FString::Printf(TEXT("World %d"), W), FSailSave::WorldIndex(FSailSave::WorldId(W)), W);
 	TestEqual(TEXT("Lake id"), FSailSave::WorldId(0), FString(TEXT("ray-hubbard")));
 	for (const SailCatalog::FWorld& W : SailCatalog::Worlds()) TestEqual(*FString::Printf(TEXT("Catalogue world %s"), *W.Name), W.Id, FSailSave::WorldId(W.Index));
 	TestEqual(TEXT("Unknown world"), FSailSave::WorldIndex(TEXT("lake-tahoe")), -1);
@@ -455,7 +455,7 @@ bool FSailingSaveIdsTest::RunTest(const FString&)
 		TestTrue(*FString::Printf(TEXT("Boat %s is its name without punctuation (%s)"), *Id, *Bare), Bare.StartsWith(Id));
 	}
 	// Spots: unique, non-empty, the catalogue's own, and each one lands on its index through a save.
-	for (int32 W = 0; W < 3; ++W)
+	for (int32 W = 0; W < 6; ++W)
 	{
 		const TArray<FString>& Ids = SailCatalog::SpotIds(W);
 		TestTrue(*FString::Printf(TEXT("World %d has spots"), W), Ids.Num() > 0);
@@ -465,7 +465,7 @@ bool FSailingSaveIdsTest::RunTest(const FString&)
 			TestFalse(*FString::Printf(TEXT("Spot %d.%d has an id"), W, I), Ids[I].IsEmpty());
 			TestFalse(*FString::Printf(TEXT("Spot %s is unique"), *Ids[I]), Seen.Contains(Ids[I]));
 			Seen.Add(Ids[I]);
-			if (W < 2) TestEqual(*FString::Printf(TEXT("Catalogue spot %s"), *Ids[I]), SailCatalog::World(W).Spots[I].Id, Ids[I]);
+			if (W != 2) TestEqual(*FString::Printf(TEXT("Catalogue spot %s"), *Ids[I]), SailCatalog::World(W).Spots[I].Id, Ids[I]);
 			USailingSettings* S = NewObject<USailingSettings>();
 			USailSessionSave* Session = NewObject<USailSessionSave>();
 			S->World = W; S->LaunchSpot = I;

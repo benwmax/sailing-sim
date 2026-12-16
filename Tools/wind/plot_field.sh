@@ -3,6 +3,7 @@
 # Usage: Tools/wind/plot_field.sh [month] [hour] [knots] [half side m] [out.png]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+source scripts/mac-job.sh
 SRC=Source/SailingPhysics
 mkdir -p Artifacts
 clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Wshadow -I"$SRC/Public" $(ls "$SRC"/Private/*.cpp | grep -v SailingPhysicsModule.cpp) Tools/wind/DumpField.cpp -o Artifacts/dump-field

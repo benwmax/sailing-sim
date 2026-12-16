@@ -23,6 +23,7 @@ namespace
 	const FLightKind Kinds[] = {
 		{ 12000.f, FLinearColor(1.0f, 0.80f, 0.60f), 40.f }, { 1500.f, FLinearColor(1.0f, 0.84f, 0.68f), 14.f },
 		{ 4000.f, FLinearColor(1.0f, 0.90f, 0.80f), 25.f }, { 6000.f, FLinearColor(1.0f, 0.72f, 0.48f), 35.f },
+		{ 1500.f, FLinearColor(1.f, .72f, .43f), 10.f },
 	};
 }
 
@@ -43,6 +44,9 @@ void ANightLightsActor::BeginPlay()
 	FKitGeometry Kit;
 	BuildBridgeGeometry(Lake, Kit);
 	if (Lake.Marina.IsLoaded()) AMarinaActor::BuildGeometry(Lake.Marina, &Lake.Terrain, [](const FString&) { return true; }, Kit);
+	if (Lake.FileName == TEXT("MiamiBimini"))
+		for (const auto& D : Lake.Docks)
+			if (IsBiminiPier(Lake,D)) BuildBiminiPier(D, Kit);
 	Fixtures = MoveTemp(Kit.Lights);
 	// Waterfront businesses: the big blocks within 80 m of the water, a light on the side toward it.
 	for (const FLakeBuilding& B : Lake.Buildings)
@@ -106,7 +110,10 @@ void ANightLightsActor::Tick(float DeltaSeconds)
 		const FLightKind& K = Kinds[F.Kind];
 		UPointLightComponent* L = Pool[I];
 		L->SetWorldLocation(SailingFrame::FromMapCm(GetWorld(), F.Position * CmPerMeter) + FVector(0.0, 0.0, TideZ));
-		L->SetIntensity(K.Lumens * Scale);
+		// The night exposure floor limits dark adaptation. Compensate the
+		// short-range pool on the deck without boosting the emissive cap.
+		const float Spill = F.Kind == 4 ? FMath::Lerp(1.f, 48.f, Night) : 1.f;
+		L->SetIntensity(K.Lumens * Scale * Spill);
 		L->SetLightColor(K.Color);
 		L->SetAttenuationRadius(K.RadiusM * CmPerMeter);
 		L->SetVisibility(true);

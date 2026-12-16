@@ -27,7 +27,10 @@ bool FVisualBoatShaderLiteralsTest::RunTest(const FString& Parameters)
 	const int32 Start = Script.Find(TEXT("BOAT_CODE = r\"\"\""));
 	if (!TestTrue(TEXT("BOAT_CODE found"), Start != INDEX_NONE)) return false;
 	const int32 End = Script.Find(TEXT("\"\"\""), ESearchCase::CaseSensitive, ESearchDir::FromStart, Start + 16);
-	const FString Code = Script.Mid(Start, End - Start);
+	const int32 Finish = Script.Find(TEXT("FLEET_FINISH = r\"\"\""));
+	if (!TestTrue(TEXT("FLEET_FINISH found"), Finish != INDEX_NONE)) return false;
+	const int32 FinishEnd = Script.Find(TEXT("\"\"\""), ESearchCase::CaseSensitive, ESearchDir::FromStart, Finish + 19);
+	const FString Code = Script.Mid(Start, End - Start) + Script.Mid(Finish, FinishEnd - Finish);
 	FRegexMatcher Literal(FRegexPattern(TEXT("\\?\\s*-?[0-9]+(\\.[0-9]+)?\\s*:\\s*-?[0-9]+(\\.[0-9]+)?(?![0-9.f])")), Code);
 	int32 Found = 0;
 	while (Literal.FindNext())

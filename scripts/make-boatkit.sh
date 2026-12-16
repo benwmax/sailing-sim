@@ -9,6 +9,7 @@
 # Photo match: Tools/boatkit/photomatch/solve_camera.py <matches.json> <sockets> <landmarks>, then
 #   dress_boat.py ... --render --camera <photo>.camera.json --photo <photo.jpg> (photos stay out of the repo).
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$REPO_ROOT/Artifacts/boatkit"
 KIT="$REPO_ROOT/Tools/boatkit"

@@ -7,6 +7,8 @@
 #include "LakeData.h"
 #include "LakeTerrain.h"
 #include "Marina.h"
+#include "MarinaActor.h"
+#include "GroundDress.h"
 #include "WaterSurface.h"
 #include "WorldKit.h"
 #include "EasyAssists.h"
@@ -1256,6 +1258,73 @@ bool FSailingClubBerthTest::RunTest(const FString& Parameters)
 }
 
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDockLifeTest, "SailingSim.Lake.MarinaActivity", Flags)
+bool FDockLifeTest::RunTest(const FString& Parameters)
+{
+	FLakeData Lake;
+	if (!TestTrue(TEXT("Site loads"),Lake.Load(FLakeData::DefaultDirectory(),TEXT("RayHubbard")))) return false;
+	FMarina& M=Lake.Marina;
+	TestTrue(TEXT("Dock life is opt-in"),M.bDockLife && !FMarina().bDockLife);
+	auto Count=[&](bool Enabled,bool Generated)
+	{
+		M.bDockLife=Enabled;
+		FKitGeometry Kit;
+		AMarinaActor::BuildGeometry(M,&Lake.Terrain,[&](const FString&){return Generated;},Kit,true);
+		const auto& Wall=Kit[EKitLook::HouseWall];
+		TestEqual(TEXT("Props carry finish data"),Wall.Col.Num(),Wall.V.Num());
+		TestFalse(TEXT("Finite prop positions"),Wall.V.ContainsByPredicate([](const FVector& P){return P.ContainsNaN();}));
+		return Wall.V.Num();
+	};
+	TestTrue(TEXT("Equipment added to the dock tiles"),Count(true,true)>Count(false,true));
+	TestEqual(TEXT("No equipment on replaced structures"),Count(true,false),Count(false,false));
+	for (auto& L:M.Walkways) L.Width=1.f;
+	for (auto& L:M.Piers) L.Width=1.f;
+	for (auto& R:M.Rows) R.Width=1.f;
+	TestEqual(TEXT("Narrow decks kept clear"),Count(true,true),Count(false,true));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClubDetailsTest, "SailingSim.Lake.MarinaDetails", Flags)
+bool FClubDetailsTest::RunTest(const FString& Parameters)
+{
+	FLakeData Lake;
+	if (!TestTrue(TEXT("Club data loads"),Lake.Load(FLakeData::DefaultDirectory(),TEXT("RayHubbard")))) return false;
+	FMarina& M=Lake.Marina;
+	TestTrue(TEXT("Club detail is opt-in"),M.bClubDetails && !FMarina().bClubDetails);
+	auto Buildings = [](const FString&){return true;};
+	FKitGeometry NewKit, Classic;
+	AMarinaActor::BuildGeometry(M,&Lake.Terrain,Buildings,NewKit,true);
+	TestTrue(TEXT("Rush Creek opts in to the grounds"),M.bClubGrounds && !FMarina().bClubGrounds);
+	SailingGround::FMownSource Lawn;
+	Lawn.Build(Lake);
+	if (TestEqual(TEXT("Only the club gets foot wear"),Lawn.ClubLawns.Num(),1))
+	{
+		const auto& Site=Lawn.ClubLawns[0];
+		const auto P=Site.Centre+Site.Axis*(Site.Half.X+5.);
+		TestTrue(TEXT("Walking route follows the rotated clubhouse"),Lawn.LawnDetail(P.X,P.Y)>1.8f);
+		TestEqual(TEXT("Distant ground stays unchanged"),Lawn.LawnDetail(P.X+150.,P.Y),0.f);
+	}
+	M.bClubGrounds=false;
+	Lawn.Build(Lake);
+	TestTrue(TEXT("Disabling grounds clears lawn data"),Lawn.ClubLawns.IsEmpty());
+	FKitGeometry Unfurnished;
+	AMarinaActor::BuildGeometry(M,&Lake.Terrain,Buildings,Unfurnished,true);
+	TestTrue(TEXT("Grounds add baked scenery"),NewKit[EKitLook::HouseWall].V.Num()>Unfurnished[EKitLook::HouseWall].V.Num());
+	M.bClubDetails=false;
+	AMarinaActor::BuildGeometry(M,&Lake.Terrain,Buildings,Classic,true);
+	TestTrue(TEXT("New club includes the metal roof"),NewKit[EKitLook::HouseRoof].V.Num()>0);
+	TestTrue(TEXT("Classic pool remains available"),!Classic[EKitLook::PoolWater].V.IsEmpty());
+	TestTrue(TEXT("Pool surface, shutters and glass baked"),NewKit[EKitLook::PoolWater].V.IsEmpty() &&
+		NewKit[EKitLook::HouseWall].V.Num()>Classic[EKitLook::HouseWall].V.Num());
+	TestEqual(TEXT("Fixture positions retained in number"),NewKit.Lights.Num(),Classic.Lights.Num());
+	for (const FKitSection& Sec : NewKit.Sections)
+	{
+		TestEqual(TEXT("All vertices have finish data"),Sec.Col.Num(),Sec.V.Num());
+		TestFalse(TEXT("Finite positions"),Sec.V.ContainsByPredicate([](const FVector& V){return V.ContainsNaN();}));
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingMarinaTest, "SailingSim.Lake.Marina", Flags)
 bool FSailingMarinaTest::RunTest(const FString& Parameters)
 {
@@ -1264,6 +1333,33 @@ bool FSailingMarinaTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Lake data loads"), Lake.Load(FLakeData::DefaultDirectory(), TEXT("RayHubbard")))) return false;
 	const FMarina& M = Lake.Marina;
 	if (!TestTrue(TEXT("Marina loads"), M.IsLoaded())) return false;
+	TestEqual(TEXT("Existing Rush Creek tile paths"), M.TilePrefix, FString(TEXT("Marina")));
+	TestTrue(TEXT("Rush Creek uses graded armour"), M.Habitat.ArmourM >= 0.45f && M.Habitat.ArmourM <= 1.6f);
+	TestTrue(TEXT("Rush Creek uses gravel patches"), M.Habitat.Shingle > 0.f && M.Habitat.Shingle <= 1.f);
+	const FMarina DefaultMarina;
+	TestEqual(TEXT("Unconfigured marina keeps original breakwater"), DefaultMarina.Habitat.ArmourM, 0.f);
+	TestEqual(TEXT("Unconfigured bank keeps original cover"), DefaultMarina.Habitat.Shingle, 0.f);
+	TestEqual(TEXT("Natural bank additions are opt-in"),
+		DefaultMarina.Habitat.Cuts + DefaultMarina.Habitat.Drift + DefaultMarina.Habitat.Understory, 0.f);
+	for (float Cover : {M.Habitat.Cuts, M.Habitat.Drift, M.Habitat.Understory})
+		TestTrue(TEXT("Rush Creek loads natural bank settings"), Cover > 0.f && Cover <= 1.f);
+	FShoreGroves Stand, Repeat;
+	Stand.Build(Lake, ETreeRegion::CrossTimbers);
+	Repeat.Build(Lake, ETreeRegion::CrossTimbers);
+	TestTrue(TEXT("Stable groups across rebuilds"), Stand.Centres.Num()>0 && Stand.Centres==Repeat.Centres);
+	TestTrue(TEXT("Club has both canopy and understory"), !Stand.Trees.IsEmpty() && !Stand.Plants.IsEmpty());
+	TestTrue(TEXT("Local grove budget"), Stand.Centres.Num()<=80 && Stand.Trees.Num()<=240 && Stand.Plants.Num()<=2800);
+	for (const auto& Tree : Stand.Trees)
+	{
+		TestTrue(TEXT("Grove roots above pool"), Tree.Ground-Lake.Terrain.GetLevelBelowPool()>0.75);
+		TestTrue(TEXT("Regional species"), Tree.Species!=ETreeSpecies::SaltCedar);
+	}
+	for (const auto& Plant : Stand.Plants)
+		TestTrue(TEXT("Shrubs on dry ground"), Lake.Terrain.HeightAt(Plant.Position.X,Plant.Position.Y)-Lake.Terrain.GetLevelBelowPool()>0.45);
+	Lake.Marina.Habitat.Grove = Lake.Marina.Habitat.Brush = 0.f;
+	Repeat.Build(Lake, ETreeRegion::CrossTimbers);
+	TestTrue(TEXT("Other sites opt in"), Repeat.Centres.IsEmpty() && Repeat.Trees.IsEmpty() && Repeat.Plants.IsEmpty());
+	TestEqual(TEXT("Other lakes have their own marina tiles"), FMarina::TileKey(TEXT("TestLake")), FString(TEXT("Marina_TestLake")));
 	TestTrue(TEXT("Over a hundred slips"), M.Slips.Num() > 100);
 	if (!TestTrue(TEXT("Home slip"), M.HomeSlip != INDEX_NONE)) return false;
 	const FMarinaSlip& Home = M.Slips[M.HomeSlip];

@@ -378,6 +378,11 @@ namespace Sailing
 			const double Facing = (std::cos(Rad) * Dir.X + std::sin(Rad) * Dir.Y) / DirLen;
 			bWalkOn = (MoveX * Dir.X + MoveY * Dir.Y) / (MoveLen * DirLen) > 0.7 && Facing > 0.5;
 		}
+		// At the foot of a one-person stair the passage may cross the tread.
+		// Require the prompted Use action to go up if lateral clearance is
+		// less than a grid cell. Descending and wider stairs retain walk-on.
+		if (bAtFoot && L.Kind == EWalkLink::Steps && L.HalfWidth < FWalkMap::BodyRadius + Map.Decks[Deck].Cell)
+			bWalkOn = false;
 		if (!bUse && !bWalkOn) return false;
 		Link = K;
 		LinkT = bAtFoot ? 0.0 : 1.0;

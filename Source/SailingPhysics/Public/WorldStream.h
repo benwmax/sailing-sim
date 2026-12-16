@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -53,9 +54,13 @@ namespace Sailing
 
 		/** Reads the header and entries. False when the bytes are not an index (or are cut short). */
 		bool Parse(const uint8_t* Data, size_t Size);
+		/** Append a disjoint all-water pack on this lattice, retaining the base tile IDs and file-relative offsets. */
+		bool AppendOffshore(const FTileIndex& Pack, uint64_t FileBytes);
 		/** The index's tile count from the first bytes of a .tiles file (0 if not one): how many bytes Parse needs. */
 		static size_t HeaderSize(const uint8_t* Data, size_t Size);
 		/** An index over a whole grid: tiles of TileM from the grid's origin (the last row and column may be partial). */
+		/** Virtual output cells, resampled from regional terrain by the streaming worker. */
+		static FTileIndex ForRegions(double X, double Y, std::vector<FTileEntry> Entries);
 		static FTileIndex ForGrid(const FLakeTerrain& Terrain, double TileM);
 
 		bool IsValid() const { return !Tiles.empty(); }
@@ -84,8 +89,8 @@ namespace Sailing
 		double TileM = kTileM, OriginX = 0.0, OriginY = 0.0, Finest = 10.0;
 		bool bStreamed = false;
 		std::vector<FTileEntry> Tiles;
-		std::unordered_map<int64_t, int> ByCell;
-		static int64_t Key(int Row, int Col) { return (int64_t(Row) << 32) ^ int64_t(uint32_t(Col)); }
+		std::unordered_map<uint64_t, int> ByCell;
+		static uint64_t Key(int Row, int Col) { return (uint64_t(uint32_t(Row)) << 32) | uint32_t(Col); }
 		void Reindex();
 	};
 
@@ -100,10 +105,10 @@ namespace Sailing
 
 	/**
 	 * Which tiles to load and drop for a boat at (X, Y): load every tile within LoadM that is neither resident nor on its
-	 * way, nearest first; drop every resident tile past KeepM. The tile under the boat and its neighbours always come first.
+	 * way, nearest first; drop every resident tile past KeepM. InFlight is the pending tile ID, or -1. The tile under the boat and its neighbours always come first.
 	 */
 	SAILINGPHYSICS_API void PlanStreaming(const FTileIndex& Index, double X, double Y, const FStreamRadii& Radii,
-		const std::vector<uint8_t>& Resident, const std::vector<uint8_t>& InFlight, std::vector<int>& OutLoad, std::vector<int>& OutDrop);
+		const std::set<int>& Resident, int InFlight, std::vector<int>& OutLoad, std::vector<int>& OutDrop);
 
 	/**
 	 * The render frame (docs/world-streaming): Unreal draws in single-precision floats near the camera, so the game keeps its

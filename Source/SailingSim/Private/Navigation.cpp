@@ -11,10 +11,30 @@ namespace SailingNav
 	double MagneticToTrue(double MagneticDeg, double VariationEastDeg) { return NormalizeDeg(MagneticDeg + VariationEastDeg); }
 	double TrueToMagnetic(double TrueDeg, double VariationEastDeg) { return NormalizeDeg(TrueDeg - VariationEastDeg); }
 
+	bool CourseThroughWater(double TrackDeg, double SpeedMs, FVector2D CurrentMs, double& CourseDeg)
+	{
+		const double A = FMath::DegreesToRadians(TrackDeg);
+		const FVector2D Along(FMath::Cos(A), FMath::Sin(A));
+		const double Across = CurrentMs.Y * Along.X - CurrentMs.X * Along.Y;
+		if (SpeedMs <= 0 || FMath::Abs(Across) > SpeedMs) return false;
+		const double Forward = FMath::Sqrt(SpeedMs * SpeedMs - Across * Across);
+		if (Forward + FVector2D::DotProduct(CurrentMs, Along) <= 0) return false;
+		CourseDeg = NormalizeDeg(TrackDeg - FMath::RadiansToDegrees(FMath::Atan2(Across, Forward)));
+		return true;
+	}
+
 	double BearingDeg(const FVector2D& From, const FVector2D& To)
 	{
 		// Map frame: X north, Y east, so atan2(east, north) is the compass bearing.
 		return NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(To.Y - From.Y, To.X - From.X)));
+	}
+
+	FLeg PassageLeg(const Sailing::FGeoAnchor& Anchor, FVector2D From, FVector2D To)
+	{
+		FLeg Leg;
+		if (Anchor.bValid && Sailing::GeodesicLeg(LatLonAt(Anchor, From), LatLonAt(Anchor, To), Leg.Metres, Leg.TrueDeg))
+			return Leg;
+		return { FVector2D::Distance(From, To), BearingDeg(From, To) };
 	}
 
 	bool PlotFix(const TArray<FBearing>& Bearings, double VariationEastDeg, FVector2D& OutFix, double& OutSpread)
@@ -25,7 +45,7 @@ namespace SailingNav
 		TArray<TPair<FVector2D, FVector2D>> Lines;
 		for (const FBearing& B : Bearings)
 		{
-			const double T = FMath::DegreesToRadians(MagneticToTrue(B.MagneticDeg, VariationEastDeg));
+			const double T = FMath::DegreesToRadians(MagneticToTrue(B.MagneticDeg, VariationEastDeg) - B.ConvergenceDeg);
 			const FVector2D Dir(FMath::Cos(T), FMath::Sin(T));
 			const FVector2D N(-Dir.Y, Dir.X);
 			A11 += N.X * N.X; A12 += N.X * N.Y; A22 += N.Y * N.Y;

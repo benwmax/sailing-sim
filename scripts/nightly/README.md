@@ -2,7 +2,7 @@
 
 PRs merge on fast checks (both compilers build, unit tests and physics checks pass); the full Mac bench runs once a
 night on main instead. `nightly.sh` runs `scripts/gate.sh --scope all --force` on `origin/main` in its own worktree
-(`Artifacts/wt-nightly`), holding the Mac lock (`scripts/mac-lock.sh`, owner `nightly <date>`), and writes:
+(`Artifacts/wt-nightly`), holding the Mac lock (`scripts/mac-job.sh`, one owner from setup through playthrough), and writes:
 
 - `Artifacts/nightly/<date>.csv`: the sweep (every view, Low, Medium, High);
 - `Artifacts/nightly/<date>.gate.txt` and `<date>.log`: the gate's output and the script's log;
@@ -59,7 +59,7 @@ The live copy runs from `Artifacts/nightly/` (git-ignored), so a branch checkout
 
 ```bash
 mkdir -p ~/myProjects/sailing-sim/Artifacts/nightly
-cp scripts/nightly/nightly.sh scripts/nightly/com.benwmax.sailing-nightly.plist ~/myProjects/sailing-sim/Artifacts/nightly/
+cp scripts/mac-job.sh scripts/nightly/nightly.sh scripts/nightly/com.benwmax.sailing-nightly.plist ~/myProjects/sailing-sim/Artifacts/nightly/
 cp ~/myProjects/sailing-sim/Artifacts/nightly/com.benwmax.sailing-nightly.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.benwmax.sailing-nightly.plist
 ```

@@ -188,10 +188,17 @@ void AWaterSurface::UpdateWaterTouches(float DeltaSeconds)
 
 	// The rings: packed round the camera and uploaded for M_WaterV4 (none: the shader skips them).
 	if (!TouchRingMap) TouchRingMap = MakeRingMap();
-	const bool bRings = !TouchRingsNow.empty() && TouchRingMap;
+	const bool bRings = (!TouchRingsNow.empty() || !MooringRings.empty()) && TouchRingMap;
 	if (bRings)
 	{
+		const size_t Animals = TouchRingsNow.size();
+		for (const auto& R : MooringRings)
+		{
+			if (TouchRingsNow.size() >= Sailing::FTouchRingTable::MaxRings) break;
+			TouchRingsNow.push_back(R);
+		}
 		TouchTable.Build(TouchRingsNow, CamM.X, CamM.Y);
+		TouchRingsNow.resize(Animals);
 		UploadRingMap(TouchRingMap, TouchTable.Pixels());
 		if (!bTouchRingsOn) WaterMaterial->SetTextureParameterValue(TEXT("TouchRings"), TouchRingMap);
 		WaterMaterial->SetVectorParameterValue(TEXT("TouchP"), FLinearColor(float(TouchTable.CornerNorth()), float(TouchTable.CornerEast()), TouchTable.Packed() > 0 ? 1.f : 0.f, 0.f));

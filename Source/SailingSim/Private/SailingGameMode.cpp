@@ -433,6 +433,7 @@ int32 ASailingGameMode::WorldIndexFromName(const FString& Name)
 {
 	// 0 or "Lake", 1 or "Galveston", 2 or "Gulf", 3 or "Marseille", 4 or "TexasCoast" (world streaming: the bay and the
 	// Gulf passage as one streamed coast).
+	if (Name.Equals(TEXT("MiamiBimini"), ESearchCase::IgnoreCase) || Name == TEXT("5")) return 5;
 	if (Name.StartsWith(TEXT("Texas"), ESearchCase::IgnoreCase) || Name == TEXT("4")) return 4;
 	if (Name.StartsWith(TEXT("Mars"), ESearchCase::IgnoreCase) || Name == TEXT("3")) return 3;
 	return (Name.StartsWith(TEXT("Gulf"), ESearchCase::IgnoreCase) || Name == TEXT("2")) ? 2
@@ -441,15 +442,70 @@ int32 ASailingGameMode::WorldIndexFromName(const FString& Name)
 
 const TCHAR* ASailingGameMode::WorldFileName(int32 World)
 {
+	if (World == 5) return TEXT("MiamiBimini");
 	if (World == 4) return TEXT("TexasCoast");
 	return World == 3 ? TEXT("Marseille") : (World == 2 ? TEXT("GulfPassage") : (World == 1 ? TEXT("GalvestonBay") : TEXT("RayHubbard")));
 }
 
 const TCHAR* ASailingGameMode::WorldDisplayName(int32 World)
 {
+	if (World == 5) return TEXT("Miami to Bimini");
 	if (World == 4) return TEXT("Texas coast (Clear Lake to Freeport, streamed)");
 	return World == 3 ? TEXT("Marseille (Vieux-Port, Frioul, the Calanques)") : (World == 2 ? TEXT("Gulf passage (Galveston to Freeport)")
 		: (World == 1 ? TEXT("Galveston Bay (Clear Lake, Kemah)") : TEXT("Lake Ray Hubbard (Lakeside YC)")));
+}
+
+int ASailingGameMode::EasternOffset(const FDateTime& Date)
+{
+	const int M = Date.GetMonth();
+	const int Sunday = Date.GetDay() - (int(Date.GetDayOfWeek()) + 1) % 7;
+	return ((M > 3 && M < 11) || (M == 3 && Sunday >= 8) || (M == 11 && Sunday < 1)) ? -4 : -5;
+}
+
+FDateTime ASailingGameMode::NextMorning(double Unix, int CurrentOffset)
+{
+	const auto Local = FDateTime::FromUnixTimestamp(int64(Unix) + CurrentOffset*3600);
+	const auto Morning = Local.GetDate() + FTimespan::FromHours(7);
+	return Local < Morning ? Morning : Morning + FTimespan::FromDays(1);
+}
+
+bool ASailingGameMode::StayOvernight(FString& Message)
+{
+	const auto* PC = GetWorld()->GetFirstPlayerController();
+	const auto* Player = PC ? Cast<ASailboatPawn>(PC->GetPawn()) : nullptr;
+	if (!Player || !Player->IsAtGuestPier() || Lake.GuestQuay.IsEmpty() || bScene || bPreviewing)
+	{
+		Message = TEXT("Secure both guest lines before staying overnight");
+		return false;
+	}
+	const double Now = GetUnixTime();
+	const FDateTime Morning = NextMorning(Now, UtcOffsetHours);
+	const double End = double(Morning.ToUnixTimestamp()) - EasternOffset(Morning)*3600.;
+	const auto Here = Player->GetMapPosition();
+	const double DatumDepth = Lake.Terrain.GetLevelBelowPool() - Lake.Terrain.HeightAt(Here.X,Here.Y);
+	const double Draft = Player->GetBoatModel().GetConfig().Draft;
+	// Include the intervening lows, even when both endpoints are near high water.
+	double Lowest = FMath::Min(TideHeight, Lake.Tides.HeightAt(Here.X, Here.Y, End));
+	Sailing::FTideEvent Event;
+	for (double T = Now; T < End && Lake.Tides.NextExtreme(Here.X,Here.Y,T,Event) && Event.Time < End; )
+	{
+		Lowest = FMath::Min(Lowest, Event.Value);
+		T = FMath::Max(T + 60., Event.Time + 60.);
+	}
+	if (DatumDepth + Lowest < Draft + .25)
+	{
+		Message = TEXT("Overnight low tide leaves too little keel clearance");
+		return false;
+	}
+	// Reset the weather day without advancing physics, traffic or race timers.
+	SessionDate = Morning.GetDate();
+	bSessionDate = bMarinaMorning = true;
+	ApplyWeatherSettings(GetSimTime());
+	UpdateTide();
+	Message = FString::Printf(TEXT("%s 07:00 • Stayed %.1f h • %.1f m under keel"),
+		*Morning.ToString(TEXT("%Y-%m-%d")), (End-Now)/3600., DatumDepth + TideHeight - Draft);
+	SAIL_LOG(Display, TEXT("Marina stay: %s, local %.3f, day %d"), *Message, GetLocalHour(), DayOfYear);
+	return true;
 }
 
 double ASailingGameMode::GetLocalHour() const
@@ -623,6 +679,11 @@ void ASailingGameMode::ApplyConditions(const FSailConditions& C)
 	{
 		Keep = bPreviewing ? PreviewRestore.WeatherStartTime : WeatherStartTime;
 	}
+	if (bPreviewing && Keep && PreviewRestore.bWasMarinaMorning)
+	{
+		bMarinaMorning = true;
+		SessionDate = PreviewRestore.SessionDate;
+	}
 	bPreviewing = false; // the preview, if any, is now the session's
 	ApplyConditionsLocal(C, Keep);
 	if (USailSessionSubsystem* Active = USailSessionSubsystem::Get(this)) Active->Active.Conditions = C;
@@ -648,6 +709,7 @@ void ASailingGameMode::PreviewConditions(const FSailConditions& C)
 		R.bRealDayHour = bRealDayHour;
 		R.SessionDate = SessionDate;
 		R.bSessionDate = bSessionDate;
+		R.bWasMarinaMorning = bMarinaMorning;
 		R.bWindArgsRead = bWindArgsRead;
 		R.bOceanGale = bOceanGale;
 		R.SkyRainRate = SkyRainRate;
@@ -661,6 +723,11 @@ void ASailingGameMode::PreviewConditions(const FSailConditions& C)
 	// #623 follow-up: a preview that lands back on the session's own conditions puts the weather back as it was, its clock
 	// and the front with it (a real change still starts the weather's timeline over, as a new session would).
 	const bool bBack = PreviewRestore.bSessionConditions && SailShowroom::SameConditions(C, PreviewRestore.SessionConditions);
+	if (bBack && PreviewRestore.bWasMarinaMorning)
+	{
+		bMarinaMorning = true;
+		SessionDate = PreviewRestore.SessionDate;
+	}
 	ApplyConditionsLocal(C, bBack ? TOptional<double>(PreviewRestore.WeatherStartTime) : TOptional<double>());
 	UE_LOG(LogSailing, Verbose, TEXT("Preview conditions: %.2f ms"), (FPlatformTime::Seconds() - Start) * 1000.0);
 	PreviewMsMax = FMath::Max(PreviewMsMax, (FPlatformTime::Seconds() - Start) * 1000.0);
@@ -693,6 +760,7 @@ void ASailingGameMode::EndPreview(bool bKeep)
 	bRealDayHour = R.bRealDayHour;
 	SessionDate = R.SessionDate;
 	bSessionDate = R.bSessionDate;
+	bMarinaMorning = R.bWasMarinaMorning;
 	bWindArgsRead = R.bWindArgsRead;
 	bOceanGale = R.bOceanGale;
 	bWaterspouts = R.bWaterspouts;
@@ -731,7 +799,8 @@ void ASailingGameMode::ApplyConditionsLocal(const FSailConditions& C, TOptional<
 	const bool bWereSpouts = bWaterspouts;
 	bWaterspouts = C.Sky == ESailSky::Waterspouts && Lake.bOcean;
 	if (bWaterspouts && !bWereSpouts) WaterspoutSpawner.Reset();   // the first spout within a minute again
-	SessionDate = FDateTime(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12), 1) + FTimespan::FromDays(FMath::Max(C.Day, 1) - 1);
+	if (!(KeepWeatherStartTime && bMarinaMorning))
+		SessionDate = FDateTime(FDateTime::Now().GetYear(), FMath::Clamp(C.Month, 1, 12), 1) + FTimespan::FromDays(FMath::Max(C.Day, 1) - 1);
 	bSessionDate = true;
 	bWindArgsRead = true;   // the session's values stand
 	ApplyWeatherSettings(KeepWeatherStartTime);
@@ -777,7 +846,8 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 	const double TrackRad = FMath::DegreesToRadians(290.0);
 	const double Shift = FWeatherSystem::StormFrontSpeed() * StormDelay;
 	// W5b: a real day replaces the preset (its storm, if any, reaches the start when it reached the lake).
-	double StartHour = Settings->StartHour;
+	if (!KeepWeatherStartTime) bMarinaMorning = false;
+	double StartHour = bMarinaMorning ? 7. : Settings->StartHour;
 	// The baked day is read once per date (the Conditions screen re-previews at 5 Hz).
 	if (RealDayDate.IsEmpty() || Settings->World != 0) { RealDay.reset(); RealDayLoaded.Reset(); }
 	else if (!RealDay || RealDayLoaded != RealDayDate)
@@ -800,7 +870,7 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 	}
 	else
 	{
-		Weather.Configure(EWeatherPreset(Settings->WeatherPreset), uint32(FMath::Max(Settings->WeatherSeed, 1)), Settings->StartHour,
+		Weather.Configure(EWeatherPreset(Settings->WeatherPreset), uint32(FMath::Max(Settings->WeatherSeed, 1)), StartHour,
 			(bStart ? Start.X : 0.0) + FMath::Cos(TrackRad) * Shift, (bStart ? Start.Y : 0.0) + FMath::Sin(TrackRad) * Shift);
 	}
 	// Prologue step 4: in the scene's stand-in world its wind comes from where that world has the open water
@@ -846,7 +916,7 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 	// The clock: today's date (or -SailingDate=YYYY-MM-DD) at the start time, in this machine's time zone (Texas).
 	FDateTime Date = bSessionDate ? SessionDate : FDateTime::Now();
 	FString DateArg;
-	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingDate="), DateArg))
+	if (!bMarinaMorning && FParse::Value(SailingArgs::Dev(), TEXT("SailingDate="), DateArg))
 	{
 		TArray<FString> Parts;
 		DateArg.ParseIntoArray(Parts, TEXT("-"));
@@ -855,6 +925,10 @@ void ASailingGameMode::ApplyWeatherSettings(TOptional<double> KeepWeatherStartTi
 	if (RealDay) Date = FDateTime(RealDay->Year(), RealDay->Month(), RealDay->DayOfMonth());
 	UtcOffsetHours = Lake.TimeZone == TEXT("Europe/Paris") ? CentralEuropeanOffsetHours(Date)
 		: FMath::RoundToInt((FDateTime::Now() - FDateTime::UtcNow()).GetTotalHours());
+	if (Lake.TimeZone == TEXT("America/New_York"))
+	{
+		UtcOffsetHours = EasternOffset(Date);
+	}
 	DayOfYear = Date.GetDayOfYear();
 	// W1: the wind's calibration and stability follow the month and the water (the lake, or the bay and the Gulf).
 	Weather.SetClimate(Date.GetMonth(), Settings->World != 0);
@@ -1545,7 +1619,7 @@ void ASailingGameMode::StartPlay()
 		GetWorld()->SpawnActor<AMarinaActor>(SailingFrame::MapAnchor(GetWorld()), FRotator::ZeroRotator);
 	}
 	// Graphics G7: the coast's moored boats and floating walkways (Inputs/g2/piers, <Lake>.piers).
-	if (Lake.MooredBoats.Num() > 0 && USailingSettings::Get()->Quality != ESailingQuality::Low)
+	if ((Lake.MooredBoats.Num() > 0 || Lake.FileName == TEXT("MiamiBimini")) && USailingSettings::Get()->Quality != ESailingQuality::Low)
 	{
 		GetWorld()->SpawnActor<ACoastMarinasActor>(SailingFrame::MapAnchor(GetWorld()), FRotator::ZeroRotator);
 	}
@@ -1817,7 +1891,7 @@ void ASailingGameMode::Tick(float DeltaSeconds)
 				const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 				const FVector BoatAt = Pawn ? SailingFrame::ToMapCm(GetWorld(), Pawn->GetActorLocation()) / CmPerMeter : FVector::ZeroVector;
 				FString WaterState;
-				for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) { WaterState = It->FilmDebugState(); break; }
+				if (TActorIterator<AWaterSurface> It{GetWorld()}) WaterState = It->FilmDebugState();
 				SAIL_LOG(Display, TEXT("SailingRecordLog: frame %d bench %lld gframe %llu dt %.7f sim %.6f render %.6f cam %.4f %.4f %.4f rot %.4f %.4f %.4f boat %.4f %.4f %.4f %s"),
 					Index, (long long)BenchFrame, (unsigned long long)GFrameCounter, FApp::GetDeltaTime(), GetSimTime(), GetRenderTime(), CamAt.X, CamAt.Y, CamAt.Z,
 					CamRot.Pitch, CamRot.Yaw, CamRot.Roll, BoatAt.X, BoatAt.Y, BoatAt.Z, *WaterState);
@@ -1928,6 +2002,9 @@ void ASailingGameMode::DrawRecordStamp(UCanvas* Canvas, APlayerController* PC)
 
 void ASailingGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// Quitting a scripted run before FinishBenchmark must also unregister
+	// the GPU log sink before the game mode releases its last reference.
+	FinishGpuSlices();
 	if (RecordStampHandle.IsValid())
 	{
 		UDebugDrawService::Unregister(RecordStampHandle);

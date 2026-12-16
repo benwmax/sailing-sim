@@ -264,6 +264,32 @@ namespace Sailing
 		return R;
 	}
 
+	FRopeLayCheck RopeLayChecks::SimHeldStaysOut()
+	{
+		FRopeLayCheck R;
+		R.Name = "Rope sim: a rope held toward a lay through a leg stays out of the leg";
+		// A sheet half held to a lay that runs straight through a round thing (a sailor's leg, as the spar: the lay is the
+		// lay's own business; the rope must not follow it in). Bluebonnet's lazy jib sheet through a sailor's knee on a tack
+		// (SailingSim.Visual.SheetClearance) was the hold pulling the rope back in after the contacts every step.
+		FRope Rope;
+		Rope.Build({ Vec3(0.0, 0.0, 100.0), Vec3(300.0, 0.0, 100.0) }, { FSpanSpec{ 60, 310.0, EEnd::Held } });
+		Rope.Seed(0, { Vec3(0.0, 0.0, 100.0), Vec3(130.0, 0.0, 125.0), Vec3(170.0, 0.0, 125.0), Vec3(300.0, 0.0, 100.0) });
+		RopeSim::FSettings Set;
+		FFrame Frame;
+		const FSpar Spar;
+		const std::vector<Vec3> Through = { Vec3(0.0, 0.0, 100.0), Vec3(300.0, 0.0, 100.0) };
+		double Deepest = 0.0;
+		for (const double Hold : { 0.3, 0.7, 0.95 })
+		{
+			Rope.SetTarget(0, Through, Hold);
+			SimRun(Rope, Set, Frame, Spar, 4.0 * (Hold == 0.3 ? 0.0 : Hold == 0.7 ? 1.0 : 2.0), 4.0 * (Hold == 0.3 ? 1.0 : Hold == 0.7 ? 2.0 : 3.0), 60.0, FNoEach(),
+				[&](double Time) { if (Time > 4.0 * (Hold == 0.3 ? 0.0 : Hold == 0.7 ? 1.0 : 2.0) + 1.0) Deepest = std::max(Deepest, SimDeepest(Rope, Spar)); });
+			R.Lines.push_back(Fmt("held %.2f to a lay through the spar: deepest so far %.2f mm into it (pass under %.2f mm, half the rope's radius)", Hold, 10.0 * Deepest, 5.0 * Set.Radius));
+		}
+		R.bPass = Deepest < 0.5 * Set.Radius;
+		return R;
+	}
+
 	FRopeLayCheck RopeLayChecks::SimStaysOut()
 	{
 		FRopeLayCheck R;

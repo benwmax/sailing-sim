@@ -1062,24 +1062,16 @@ namespace CrewPoseDetail
 
 namespace
 {
-	/** The Lagoon 42's helm station (build_fleet.py lagoon_detail(), raised in pc/lagoon-helm): the helm's y, and the heights
-	 *  over the bridgedeck of the seat's cushion (0.86, 0.45 by 0.6 m at x -3.25), the helm deck under the helm's feet (0.40,
-	 *  x -3.60 to -2.42, y within 0.40 of the helm's) and the step up to it (0.20, x -3.90 to -3.60). The station stands
-	 *  outboard of the starboard hull's inner deck edge (the helm's y is 2.16 m, the edge 1.97), so its heights are taken
-	 *  from the bridgedeck's level (CrewBetweenHullsZ), not from the surface under it. */
-	double LagoonHelmY(const Sailing::FBoatConfig& C)
-	{
-		const Sailing::FHullShape& Stbd = C.Hulls[1];
-		return FMath::Abs(Stbd.CenterY) - Stbd.DeckHalfBeam(0.0) + 0.55 - 0.35;
-	}
+	// Leopard 45 starboard bench and two steps, metres in the boat frame.
+	double LagoonHelmY(const Sailing::FBoatConfig&) { return 2.34; }
 	bool IsLagoon(const Sailing::FBoatConfig& C) { return C.Type == Sailing::EBoatType::Lagoon42 && C.Hulls.size() >= 2; }
 	double LagoonBridgedeckZ(const Sailing::FBoatConfig& C) { return C.Hulls[0].SheerHeight(0.0) + 0.02; }
 	/** The helm deck's or the step's height over the bridgedeck at (X, Y), or -1 off them. */
 	double LagoonHelmDeckZ(const Sailing::FBoatConfig& C, double X, double Y)
 	{
 		if (!IsLagoon(C) || FMath::Abs(Y - LagoonHelmY(C)) >= 0.40) return -1.0;
-		if (X > -3.60 && X < -2.42) return 0.40;
-		if (X > -3.90 && X <= -3.60) return 0.20;
+		if (X > -3.08 && X < -1.87) return 0.40;
+		if (X > -3.45 && X <= -3.08) return 0.20;
 		return -1.0;
 	}
 }
@@ -1179,7 +1171,7 @@ double CrewSeatSurfaceZ(const Sailing::FBoatConfig& C, double X, double Y)
 	// docs/crew-hull-clip/: the Lagoon's helm seat (build_fleet.py lagoon_detail(): its cushion 0.45 by 0.6 m, aft of
 	// the saloon on the starboard side; raised in pc/lagoon-helm from 0.49 to 0.86 m over the bridgedeck so the helm
 	// sees over the saloon roof).
-	if (IsLagoon(C) && FMath::Abs(X + 3.25) < 0.225 && FMath::Abs(Y - LagoonHelmY(C)) < 0.3) return LagoonBridgedeckZ(C) + 0.86;
+	if (IsLagoon(C) && FMath::Abs(X + 2.70) < 0.29 && FMath::Abs(Y - LagoonHelmY(C)) < 0.55) return LagoonBridgedeckZ(C) + 0.86;
 	FCrewCockpitWell W;
 	const bool bWell = CrewCockpitWell(C, W);
 	const double Crown = CrewPoseDetail::DeckCrown(C.Type);
@@ -1300,7 +1292,7 @@ bool CrewInsideBoat(const Sailing::FBoatConfig& C, double HullDepth, const FVect
 	{
 		const Sailing::FHullShape& Inner = C.Hulls[1];
 		const double SaloonHalf = FMath::Abs(Inner.CenterY) - Inner.DeckHalfBeam(0.0) + 0.55;
-		if (P.X > -2.4 && P.X < 2.8 && FMath::Abs(P.Y) < SaloonHalf && P.Z < Surface + 1.42) return true;
+		if (P.X > -1.68 && P.X < 1.94 && FMath::Abs(P.Y) < SaloonHalf && P.Z < Surface + 1.42) return true;
 		if (FMath::Abs(P.X + 3.3) < 0.375 && FMath::Abs(P.Y) < 0.55 && P.Z > Surface + 0.67 && P.Z < Surface + 0.73) return true;
 	}
 	return false;

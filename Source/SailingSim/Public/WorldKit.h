@@ -59,7 +59,7 @@ struct SAILINGSIM_API FKitSection
 };
 
 /** A light the generators put on a fixture (for ANightLightsActor): position (m), kind (0 street lamp, 1 dock lamp,
- *  2 building floodlight, 3 waterfront business). */
+ *  2 building floodlight, 3 waterfront business, 4 guest pier bollard). */
 struct FKitLight
 {
 	FVector Position;
@@ -137,6 +137,8 @@ SAILINGSIM_API void BuildBridgeGeometry(const FLakeData& Lake, FKitGeometry& Out
 SAILINGSIM_API void BuildShoreGeometry(const FLakeData& Lake, FKitGeometry& Out);
 /** Whether BuildShoreGeometry draws a lake's piers (and ALakeTerrainActor leaves them out). */
 SAILINGSIM_API bool KitDrawsPiers(const FLakeData& Lake);
+SAILINGSIM_API void BuildBiminiPier(const FLakeDock& Dock, FKitGeometry& G);
+SAILINGSIM_API bool IsBiminiPier(const FLakeData& Lake, const FLakeDock& Dock);
 /** Carriageway width (m) of a bridge by its OSM kind; 0 for kinds drawn without traffic. */
 SAILINGSIM_API float BridgeWidth(const FLakeBridge& Bridge);
 /** The top of a bridge's road surface (m above the water/datum). */

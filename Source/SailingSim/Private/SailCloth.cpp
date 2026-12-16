@@ -717,9 +717,29 @@ void FSailCloth::KeepClearTarget(float Dt)
 	++ClearComputes;
 }
 
+void FSailCloth::SetFloor(TFunction<double(double XCm, double YCm)> InFloor, double InTopCm, uint64 InKey)
+{
+	Floor = MoveTemp(InFloor);
+	FloorTopCm = InTopCm;
+	FloorKey = InKey;
+	bClearCached = false;
+}
+
+void FSailCloth::KeepAboveFloor(TArray<FVector>& P) const
+{
+	if (Kind != ESailKind::Jib || !Floor) return;
+	for (FVector& Q : P)
+	{
+		if (Q.Z >= FloorTopCm + FloorGapCm) continue;
+		const double Under = Floor(Q.X, Q.Y);
+		if (Under > -1e8 && Q.Z < Under + FloorGapCm) Q.Z = Under + FloorGapCm;
+	}
+}
+
 void FSailCloth::KeepClear(TArray<FVector>& P, bool bTarget)
 {
 	if (bTarget) FootTurn = 0.f;
+	KeepAboveFloor(P);
 	// (The main's target only: the cloth follows it, and turning or denting the cloth itself kinked it across the spreaders.)
 	if (Kind == ESailKind::Main && !bTarget) return;
 	if (Obstacles.Num() == 0 || Kind == ESailKind::Spinnaker || P.Num() != Rows * Cols) return;

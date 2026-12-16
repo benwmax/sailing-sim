@@ -530,4 +530,35 @@ bool FShipWalkBluebonnetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShipWalkLeopardTest, "SailingSim.ShipWalk.Leopard45", ShipWalkFlags)
+bool FShipWalkLeopardTest::RunTest(const FString&)
+{
+	using namespace Sailing;
+	TArray<uint8> Bytes;
+	const FString Path = FPaths::ProjectContentDir() / TEXT("TerrainData/Ships/Leopard45.walk");
+	if (!TestTrue(TEXT("Catamaran walk map is installed"), FFileHelper::LoadFileToArray(Bytes, *Path))) return false;
+	FWalkMap M;
+	std::string Error;
+	if (!TestTrue(TEXT("Walk map parses"), M.Parse(Bytes.GetData(), size_t(Bytes.Num()), &Error))) return false;
+	const FWalkSpot* Helm = M.SpotNamed("Helm");
+	if (!TestNotNull(TEXT("Cockpit starting place"), Helm)) return false;
+	TestEqual(TEXT("Two cabin stairs, two side decks and the forward door"), int32(M.Links.size()), 5);
+	for (int I = 0; I < int(M.Links.size()); ++I)
+	{
+		FShipWalker W;
+		if (!TestTrue(TEXT("Start in cockpit"), W.Reset(M, Helm->Deck, Helm->X, Helm->Y, Helm->YawDeg))) return false;
+		if (!TakeLink(*this, M, W, I)) continue;
+		if (W.GetDeck() == M.DeckNamed("Below"))
+		{
+			const double Side = W.GetFeet().Y < 0 ? -1.0 : 1.0;
+			if (!WalkTo(*this, M, W, 1.95, Side * 2.8, TEXT("forward cabin"))) continue;
+			if (!WalkTo(*this, M, W, -2.45, Side * 2.8, TEXT("aft cabin"))) continue;
+		}
+		// The walker prevents immediate re-entry for 0.4 seconds after stepping off.
+		for (int Frame = 0; Frame < 30; ++Frame) W.Step(M, {}, kUpright, kFrame);
+		if (TakeLink(*this, M, W, I)) WalkTo(*this, M, W, Helm->X, Helm->Y, TEXT("back to the cockpit"));
+	}
+	return true;
+}
+
 #endif

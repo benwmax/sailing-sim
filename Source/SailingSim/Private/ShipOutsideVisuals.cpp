@@ -4,6 +4,7 @@
 // capstan are on their own pivots and stay the frames' to place). Without the table or the hull in the project she is
 // drawn from her config as before (-SailingClassicFrigate keeps that for compared stills).
 #include "ShipOutside.h"
+#include "FleetDeck.h"
 #include "SailboatPawn.h"
 #include "SailingSim.h"
 #include "BenchRunner.h"
@@ -316,6 +317,7 @@ TArray<FSoftObjectPath> ASailboatPawn::ShipModelAssetPaths(const char* ConfigNam
 	TArray<FSoftObjectPath> Paths;
 	if (!ShipOutsideGame::HasModel(ConfigName)) return Paths;
 	const FString Folder = ShipOutsideGame::ModelFolder(ConfigName);
+	Paths.Add(FleetDeck::VisibilityPath(Folder));
 	const bool bLight = ShipOutsideGame::UseLight();
 	TSet<FString> Owned;   // the outside model's parts (ShipOutsideOwns): the rig and the frames leave them to it
 	for (const ShipOutside::FPart& P : *ShipOutsideGame::TableFor(ConfigName))
@@ -418,6 +420,12 @@ void ASailboatPawn::UpdateShipOutside(float DeltaSeconds)
 			UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(this);
 			Mesh->SetupAttachment(BoatRoot.Get());
 			Mesh->SetStaticMesh(Asset);
+			Mesh->SetCustomPrimitiveDataFloat(0, 1.f);
+			if (ShipOutsideParts[K].Name == TEXT("SparDeck"))
+			{
+				const FleetDeck::FProjection Deck(*Asset);
+				for (int32 I = 0; I < Mesh->GetNumMaterials(); ++I) Deck.Apply(Mesh->CreateDynamicMaterialInstance(I));
+			}
 			Mesh->SetMobility(EComponentMobility::Movable);
 			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Mesh->SetCanEverAffectNavigation(false);

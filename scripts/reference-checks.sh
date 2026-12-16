@@ -3,6 +3,7 @@
 # (heel tables, tacking angles, roll period, lake waves, capsize behaviour, speed ceilings, Portsmouth ratios).
 # Usage: scripts/reference-checks.sh [--quick] [--csv]
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/reference-checks"
