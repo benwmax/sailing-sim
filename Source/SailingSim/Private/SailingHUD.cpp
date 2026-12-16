@@ -265,6 +265,8 @@ void ASailingHUD::BeginPlay()
 void ASailingHUD::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// A held key goes up when its time is up, whatever else the script or the game is doing.
+	if (ScriptHeldKey.IsValid() && FPlatformTime::Seconds() >= ScriptHoldUntil) ReleaseScriptHold(TEXT("done"));
 	WatchDrill();
 	USailSessionSubsystem* Session = USailSessionSubsystem::Get(this);
 	if (!Session) return;
@@ -294,6 +296,7 @@ void ASailingHUD::Tick(float DeltaSeconds)
 	if (Token == TEXT("Quit"))
 	{
 		// The save check's launches end themselves (no simulated input on the build Mac).
+		ReleaseScriptHold(TEXT("quit"));
 		SAIL_LOG(Display, TEXT("UI script: quit"));
 		FPlatformMisc::RequestExit(false, TEXT("SailingUIScript"));
 		return;
@@ -348,6 +351,31 @@ void ASailingHUD::Tick(float DeltaSeconds)
 		SAIL_LOG(Display, TEXT("UI script: stage %s"), *Token.Mid(6));
 		return;
 	}
+	// Hold:<Key>:<seconds> (QA, developer builds or developer tools only): the key goes down now and up after the time
+	// (0.05 to 30 s), across frames, so the game sees a held key as a player's; the script waits until it is up. A held key
+	// is released when its time is up (Tick), before the next hold, before Quit and in EndPlay. Open loop only: nothing
+	// here watches the boat, so a step that needs steering to a course is still a person's.
+	if (Token.StartsWith(TEXT("Hold:")))
+	{
+		TArray<FString> Parts;
+		Token.Mid(5).ParseIntoArray(Parts, TEXT(":"));
+		const FKey HoldKey(Parts.Num() == 2 ? FName(*Parts[0]) : NAME_None);
+		const bool bAllowed = SailingArgs::DevScriptStepsAllowed(UE_BUILD_SHIPPING != 0, USailingSettings::DeveloperTools());
+		if (!bAllowed || !HoldKey.IsValid() || !Parts[1].IsNumeric())
+		{
+			SAIL_LOG(Display, TEXT("UI script: hold %s: %s"), *Token.Mid(5), bAllowed ? TEXT("bad key or time") : TEXT("not in this build"));
+			return;
+		}
+		ReleaseScriptHold(TEXT("next hold"));
+		const double Seconds = FMath::Clamp(FCString::Atod(*Parts[1]), 0.05, 30.0);
+		FSlateApplication& App = FSlateApplication::Get();
+		const bool bHandled = App.ProcessKeyDownEvent(FKeyEvent(HoldKey, FModifierKeysState(), 0, false, 0, 0));
+		ScriptHeldKey = HoldKey;
+		ScriptHoldUntil = FPlatformTime::Seconds() + Seconds;
+		NextScriptKey = ScriptHoldUntil + 0.1;
+		SAIL_LOG(Display, TEXT("UI script: hold %s for %.2f s (%s)"), *HoldKey.ToString(), Seconds, bHandled ? TEXT("handled") : TEXT("unhandled"));
+		return;
+	}
 	if (Token.StartsWith(TEXT("Answer:")))
 	{
 		const bool bAllowed = SailingArgs::DevScriptStepsAllowed(UE_BUILD_SHIPPING != 0, USailingSettings::DeveloperTools());
@@ -387,9 +415,20 @@ void ASailingHUD::Tick(float DeltaSeconds)
 	App.ProcessKeyUpEvent(FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0));
 }
 
+void ASailingHUD::ReleaseScriptHold(const TCHAR* Why)
+{
+	if (!ScriptHeldKey.IsValid()) return;
+	const FKey Key = ScriptHeldKey;
+	ScriptHeldKey = FKey();
+	if (FSlateApplication::IsInitialized())
+		FSlateApplication::Get().ProcessKeyUpEvent(FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0));
+	SAIL_LOG(Display, TEXT("UI script: release %s (%s)"), *Key.ToString(), Why);
+}
+
 void ASailingHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
 	using namespace SailingHUDLocal;
+	ReleaseScriptHold(TEXT("end play"));
 	RemoveWidgets();
 	if (SlateHud.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(SlateHud.ToSharedRef());
 	SlateHud.Reset();

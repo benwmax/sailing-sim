@@ -15,7 +15,7 @@ don't break. If a licence lands later, the boat names are one function (`Sailing
 | Catalina 30 (`Catalina30`) | Cruiser 30 |
 | Hobie 16 (`Hobie16`) | Beach Cat 16 |
 | Corsair 880 (`Corsair880`) | Trimaran 29 |
-| Lagoon 42 (`Lagoon42`) | Cruising Cat 42 |
+| Leopard 45 (`Lagoon42`, the legacy save id) | Cruising Cat 45 |
 | Maxi 100, Bluebonnet, Commonwealth, Lacewing 11 | unchanged (already invented); Bluebonnet's card says "Racing yacht · 1937", never "J-Class" (a 2024 trademark filing) |
 
 Where the player name shows: the boat screen and showroom (`SailCatalog::Boats`), the pause menu's boat row, race
