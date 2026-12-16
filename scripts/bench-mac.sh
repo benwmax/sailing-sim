@@ -55,22 +55,13 @@ fi
 [[ "${DEMO:-0}" == "1" ]] && EXTRA+=(-SailingDemo)
 [[ -n "${RECORD:-}" ]] && EXTRA+=(-SailingRecord="$RECORD")
 
-open -n -W -a "$APP" --args -SailingBench="$SECONDS_TO_MEASURE" -windowed -ResX="$RES_X" -ResY="$RES_Y" "${EXTRA[@]}" &
-OPEN_PID=$!
 # Warm-up + measurement + generous startup allowance; kill the game if it hangs.
 DEADLINE=$((SECONDS_TO_MEASURE + ${RECORD:-0} + 120))
 [[ ${#NAMES[@]} -gt 0 ]] && DEADLINE=$(( ${#NAMES[@]} * (SECONDS_TO_MEASURE + 60) + 120 ))
-for ((i = 0; i < DEADLINE; i++)); do
-	kill -0 "$OPEN_PID" 2>/dev/null || break
-	sleep 1
-done
-if kill -0 "$OPEN_PID" 2>/dev/null; then
-	echo "Game did not finish in ${DEADLINE}s; killing it (is the screen locked?)" >&2
-	pkill -f "$APP/Contents/MacOS/" || true
-fi
-wait "$OPEN_PID" 2>/dev/null || true
-
+status=0
+bash "$(dirname "$0")/mac-bench-launch.sh" "$DEADLINE" "$APP" -SailingBench="$SECONDS_TO_MEASURE" -windowed -ResX="$RES_X" -ResY="$RES_Y" "${EXTRA[@]}" || status=$?
 [[ -f "$LOG" ]] && cp "$LOG" "$ARTIFACTS/bench.log"
+(( status == 0 )) || exit "$status"
 if [[ ${#NAMES[@]} -gt 0 ]]; then
 	DONE=0
 	for NAME in "${NAMES[@]}"; do
