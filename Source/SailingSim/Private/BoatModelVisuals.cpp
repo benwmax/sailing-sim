@@ -2025,8 +2025,19 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 						const float Need = FMath::Max(0.f, Under(FMath::Lerp(P0, P1, Q)) - Shared);
 						const float Weight = I == 0 ? Q : I + 1 == kLineSegments ? 1.f - Q : 1.f;
 						if (bRecordRigLines && Need / Weight > 30.f && Need / Weight > Raise)
-							UE_LOG(LogSailing, Log, TEXT("Classic lay: %s span %d pass %d at %.2f needs %.0f cm (x%.1f), ends %.0f/%.0f cm, at (%.0f, %.0f, %.0f)"), L.Name, I, Pass,
-								Q, Need, 1.f / Weight, EndNeed[0], EndNeed[1], FMath::Lerp(P0, P1, Q).X, FMath::Lerp(P0, P1, Q).Y, FMath::Lerp(P0, P1, Q).Z);
+						{
+							// What is in the way at the point (the boat, a limb: its ends and radius, and whether its hand is near the line).
+							const FVector Pt = FMath::Lerp(P0, P1, Q);
+							FString Blocker = CrewInsideBoat(Cfg, HullDepth, Pt / CmPerMeter, bModelTravelerBridge) ? TEXT("boat") : TEXT("");
+							for (const FFlesh* F : NearFlesh)
+							{
+								if (FVector::DistSquared(FMath::ClosestPointOnSegment(Pt, F->A, F->B), Pt) < FMath::Square(F->R + L.RadiusCm))
+									Blocker += FString::Printf(TEXT(" limb r%.1f (%.0f, %.0f, %.0f)-(%.0f, %.0f, %.0f)%s"), F->R, F->A.X, F->A.Y, F->A.Z, F->B.X, F->B.Y, F->B.Z,
+										F->Hand.X < 1e8 ? *FString::Printf(TEXT(" hand %.0f cm from the line's end"), FMath::Min(FVector::Dist(F->Hand, L.A), FVector::Dist(F->Hand, L.B))) : TEXT(""));
+							}
+							UE_LOG(LogSailing, Log, TEXT("Classic lay: %s span %d pass %d at %.2f needs %.0f cm (x%.1f), ends %.0f/%.0f cm, at (%.0f, %.0f, %.0f): %s"), L.Name, I, Pass,
+								Q, Need, 1.f / Weight, EndNeed[0], EndNeed[1], Pt.X, Pt.Y, Pt.Z, Blocker.IsEmpty() ? TEXT("a lifeline") : *Blocker);
+						}
 						Raise = FMath::Max(Raise, Need / Weight);
 					}
 					if (Raise <= 0.001f) continue;
