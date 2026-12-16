@@ -110,10 +110,8 @@ namespace
 	constexpr float kDeckSkyLight = 0.25f;
 	// docs/horizon-sky-colour/: the share of the visibility's aerosol the atmosphere carries (the fog keeps the rest);
 	// -SailingAtmoHaze=<share> for measuring.
-	constexpr float kAtmosphereHazeShare = 0.3f;
-	float AtmosphereHazeShare()
+	float AtmosphereHazeShare(float Share)
 	{
-		float Share = kAtmosphereHazeShare;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingAtmoHaze="), Share);
 		return FMath::Clamp(Share, 0.f, 1.f);
 	}
@@ -550,6 +548,18 @@ void ASailingEnvironment::BeginPlay()
 		{
 			const bool bUltraClouds = USailingSettings::Get()->Quality == ESailingQuality::Ultra;
 			float Foot = bUltraClouds ? kUltraCloudFootM : 0.f, Edge = bUltraClouds ? kUltraCloudEdgeTop : 0.f, Billow2 = bUltraClouds ? kUltraCloudBillow2 : -1.f;
+			// High has enough samples to resolve one finer octave. Keep it
+			// footprint filtered and let the material fade it outside cumulus.
+			if (USailingSettings::Get()->Quality == ESailingQuality::High)
+			{
+				if (const auto* Mode = GetWorld()->GetAuthGameMode<ASailingGameMode>())
+				{
+					const float Mix = Mode->GetLake().AtmosphereProfile.FairCloudMix;
+					Foot = FMath::Lerp(110.f, 78.f, Mix);
+					Edge = FMath::Lerp(4.f, 2.4f, Mix);
+					Billow2 = 1.25f * Mix;
+				}
+			}
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingCloudFoot="), Foot);
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingCloudEdge="), Edge);
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingCloudBillow2="), Billow2);
@@ -1412,7 +1422,8 @@ void ASailingEnvironment::UpdateSun(double Hour)
 
 void ASailingEnvironment::UpdateClouds(float DeltaSeconds)
 {
-	const FWeatherState& W = GetWorld()->GetAuthGameMode<ASailingGameMode>()->GetWeatherState();
+	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	const FWeatherState& W = GM->GetWeatherState();
 	if (CloudMaterial)
 	{
 		CloudMaterial->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), FMath::Lerp(-0.2f, 0.6f, float(W.CloudCover)));
@@ -1521,7 +1532,14 @@ void ASailingEnvironment::UpdateClouds(float DeltaSeconds)
 		const FStormGrade Grade = StormGradeFor(StormGradeAmount(W.CloudDarkness, NightAmount), ClassicStormGrade.Get(), EnvOceanLook(GetWorld()));
 		FPostProcessSettings& PP = PostProcess->Settings;
 		PP.bOverride_ColorSaturation = PP.bOverride_ColorContrast = PP.bOverride_ColorGainShadows = PP.bOverride_ColorGainMidtones = true;
-		PP.ColorSaturation = FVector4(1.f, 1.f, 1.f, Grade.Saturation);
+		// A low sun lights both the clouds and their reflection. Ease the
+		// red channel as the direct beam reddens, leaving storms and the
+		// night grade alone. Apply the same response on the sail and water.
+		const float LowBeam = GM->GetLake().AtmosphereProfile.FairCloudMix *
+			(1.f - FMath::SmoothStep(1.f, 13.f, SunElevationDeg)) *
+			FMath::SmoothStep(-3.f, 0.f, SunElevationDeg) * (1.f - ClosedDeck(W)) *
+			(1.f - FMath::SmoothStep(0.1f, 0.5f, float(W.CloudDarkness)));
+		PP.ColorSaturation = FVector4(1.f - 0.12f * LowBeam, 1.f, 1.f, Grade.Saturation * (1.f - 0.17f * LowBeam));
 		PP.ColorContrast = FVector4(1.f, 1.f, 1.f, Grade.Contrast);
 		PP.ColorGainShadows = Grade.ShadowGain;
 		PP.ColorGainMidtones = Grade.MidtoneGain;
@@ -2254,6 +2272,12 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 	if (!bLayeredClouds || !CloudMaterial || !GM) return;
 	const FWeatherState& W = GM->GetWeatherState();
+	const auto& Profile = GM->GetLake().AtmosphereProfile;
+	// Keep severe weather and the parent clouds of waterspouts on the
+	// original storm model. Live and cached skies share the Drift vector.
+	const float FairMix = W.Front.bActive || W.Hurricane.bActive ? 0.f : Profile.FairCloudMix;
+	const float DeckMix = Profile.DeckVariation * ClosedDeck(W) * (1.f - float(W.Rain)) *
+		(1.f - FMath::SmoothStep(0.45f, 0.85f, float(W.CloudDarkness)));
 	const double Tw = GM->GetWeatherTime();
 	if (bWeatherMapPending && PendingWeatherMap.IsReady())
 	{
@@ -2336,9 +2360,10 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 			TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_WeatherMapTerrainCopy);
 			if (Lake) Terrain = MakeShared<const Sailing::FLakeTerrain>(Lake->Terrain);
 		}
-		PendingWeatherMap = Async(EAsyncExecution::ThreadPool, [Sky, Front, Terrain, Cx, Cy, Tw, Parents, Hurricane, HurricaneT]()
+		PendingWeatherMap = Async(EAsyncExecution::ThreadPool, [Sky, Front, Terrain, Cx, Cy, Tw, Parents, Hurricane, HurricaneT, FairMix]()
 		{
 			FWeatherMap Map;
+			Map.FairCloudMix = FairMix;
 			Map.ParentCells = Parents;
 			if (Hurricane.bActive) Map.DeckPresence = [Hurricane, HurricaneT](double X, double Y) { return Hurricane.DeckPresence(X, Y, HurricaneT); };
 			if (Terrain)
@@ -2364,7 +2389,7 @@ void ASailingEnvironment::UpdateCloudLayers(const FVector& CameraPos)
 	// white surface for an overcast's stratus (optical depth about 20), less as the deck thickens toward rain and storm.
 	CloudMaterial->SetVectorParameterValue(TEXT("DeckGlow"), FLinearColor(kDeckDiffuse * ClosedDeck(W) * (1.f - float(W.CloudDarkness)), 0.f, 0.f, 0.f));
 	CloudMaterial->SetVectorParameterValue(TEXT("LayerCirrus"), Layer(W.Sky[ECloudLayer::Cirrus]));
-	CloudMaterial->SetVectorParameterValue(TEXT("Drift"), FLinearColor(float(W.Sky.DriftX * Tw), float(W.Sky.DriftY * Tw), 0.f, 0.f));
+	CloudMaterial->SetVectorParameterValue(TEXT("Drift"), FLinearColor(float(W.Sky.DriftX * Tw), float(W.Sky.DriftY * Tw), FairMix, DeckMix));
 	if (SkyMaterial)
 	{
 		// Cirrus: coverage, the drift (m), its opacity.
@@ -2835,7 +2860,8 @@ void ASailingEnvironment::UpdateHaze()
 	// through the aerosol is checked on its own.
 	{
 		const double AerosolKm = Sailing::FHaze::AerosolExtinctionPerKm(W.VisibilityKm / HazeMul);
-		const float Share = AtmosphereHazeShare() * (1.f - Deck) * (1.f - float(W.Rain)) * FMath::SmoothStep(2.f, 12.f, SunElevationDeg);
+		const float Share = AtmosphereHazeShare(GM->GetLake().AtmosphereProfile.AerosolShare) *
+			(1.f - Deck) * (1.f - float(W.Rain)) * FMath::SmoothStep(2.f, 12.f, SunElevationDeg);
 		const float MieKm = Share * float(AerosolKm);
 		if (Atmosphere)
 		{
@@ -2884,17 +2910,18 @@ void ASailingEnvironment::UpdateHaze()
 		if (Stepped(F->FogMaxOpacity, MaxOpacity, 0.9f, 1.f)) F->SetFogMaxOpacity(MaxOpacity);
 	}
 	// Graphics G8 cinematic look: the haze glows toward a low sun (the analytic fog's directional inscattering, a
-	// constant cost), the veil over the far shore in every sunset photo. Off in the natural look and under a deck.
-	// The natural look keeps the fog's own values (kept from the first call and restored).
+	// constant cost). Regional profiles can add a weaker forward-scattering
+	// lobe in the natural look. Restore the original settings when inactive.
 	if (!bFogDirectionalSaved)
 	{
 		bFogDirectionalSaved = true;
 		SavedFogDirectional = FVector4f(F->DirectionalInscatteringExponent, F->DirectionalInscatteringStartDistance, 0.f, 0.f);
 		SavedFogDirectionalColor = F->DirectionalInscatteringLuminance;
 	}
-	if (bCinematic)
+	const float RegionalGlow = GM->GetLake().AtmosphereProfile.HorizonGlow * (1.f - Deck) * (1.f - float(W.Rain));
+	if (bCinematic || (RegionalGlow > 0.f && SunElevationDeg < 25.f && NightAmount < 1.f))
 	{
-		const float Glow = (1.f - FMath::SmoothStep(4.f, 25.f, SunElevationDeg)) * (1.f - FMath::SmoothStep(0.2f, 0.6f, float(W.CloudDarkness))) * (1.f - NightAmount);
+		const float Glow = (1.f - FMath::SmoothStep(4.f, 25.f, SunElevationDeg)) * (1.f - FMath::SmoothStep(0.2f, 0.6f, float(W.CloudDarkness))) * (1.f - NightAmount) * (bCinematic ? 1.f : RegionalGlow);
 		F->SetDirectionalInscatteringExponent(6.f);
 		F->SetDirectionalInscatteringStartDistance(800.f * CmPerMeter);
 		const FLinearColor GlowColor = FLinearColor(1.f, 0.62f, 0.32f) * (0.9f * Glow * HazeLight);

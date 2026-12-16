@@ -168,6 +168,25 @@ bool FSailingShoreFieldTest::RunTest(const FString& Parameters)
 	TArray<float> Depth, Pixels;
 	AWaterSurface::BuildShoreDepth(Lake, Lake.Terrain, Origin, Res, Cell, Depth);
 	AWaterSurface::BuildShoreField(Depth, Res, Cell, Pixels);
+	TArray<float> WithContacts, Contacts;
+	AWaterSurface::BuildShoreDepth(Lake, Lake.Terrain, Origin, Res, Cell, WithContacts, &Contacts);
+	TestTrue(TEXT("Contact masks preserve the wave depth field"), Depth == WithContacts);
+	TestTrue(TEXT("Rush Creek opts into shoreline interaction"), Lake.ShoreResponse.R > 0.f);
+	if (!TestEqual(TEXT("Contact channels"), Contacts.Num(), Res*Res*4)) return false;
+	bool bDock = false, bRock = false, bHull = false, bDepth = true;
+	for (int32 I = 0; I < Depth.Num(); ++I)
+	{
+		const float Bed = Contacts[4*I];
+		bDock |= Contacts[4*I+1] > 0.7f && Bed > Depth[I]+0.2f;
+		bRock |= Contacts[4*I+2] > 0.7f;
+		bHull |= Contacts[4*I+3] > 0.7f;
+		bDepth &= FMath::IsNearlyEqual(Bed, FMath::Clamp(float(Lake.Terrain.DepthAt(
+			Origin.X + (I/Res+0.5)*Cell, Origin.Y + (I%Res+0.5)*Cell)), 0.f, 16.f));
+	}
+	TestTrue(TEXT("Bed visibility follows terrain"), bDepth);
+	TestTrue(TEXT("Docks shelter deeper water"), bDock);
+	TestTrue(TEXT("Breakwaters have their own mask"), bRock);
+	TestTrue(TEXT("Moored hulls have their own mask"), bHull);
 	if (!TestEqual(TEXT("Four floats a cell"), Pixels.Num(), Res * Res * 4)) return false;
 	int32 Land = 0, Shallow = 0, Aimed = 0, Bad = 0;
 	bool bDepthKept = true;

@@ -164,3 +164,27 @@ Check the in-game floating section count against the baked count. With
 `-SailingDebugWaterTouches`, monitor skipped and crowded rings on close
 approaches. Compare the moving hoop against the fixed timber in a locked
 camera and make sure shore structures stay planted.
+
+### Fender contact and loaded dock lines
+
+Marinas with `moored_detail` use the moving berth kit automatically. Use
+`dock_motion` as well to have the floating cleats and rub rail follow the
+dock sections. Fixed piers use the signed pier cleat offset and deck height.
+No rebake is needed for contact alone.
+
+The visual solver uses boat-local centimetres. Crosswind pushes the hull,
+taut lines pull toward their individual cleats, and the closest fender on
+each occupied side limits travel. A finger has a 60 cm deck and 6 cm rub
+strip on each side. A fixed pier cleat sits 12 cm inside the edge. Keep
+BerthContact::Face in sync if a different dock kit changes those dimensions.
+Fender radii and body lengths follow Tools/blender/build_berthed.py. The
+split dress supplies the suspension eyes. End slips omit the open side.
+
+The added movement fades from 20 to 35 m. Vinyl transfer marks use one
+nearby mesh batch and fade out by 12 m. The marks are persistent visual
+wear, independent of recent contact history. The hull response is evaluated
+at render time and does not change player collision or line handling.
+
+Run SailingSim.Visual.BerthContact, SailingSim.Visual.MooringMotion and
+SailingSim.Visual.DockMotion. Check the gap at the rub strip from both sides
+in light air and a crosswind, then check the stern line from behind the cleat.

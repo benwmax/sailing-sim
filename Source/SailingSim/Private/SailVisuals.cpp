@@ -24,6 +24,70 @@ double ASailboatPawn::WrinkleCpuSeconds = 0.0;
 
 namespace
 {
+	// The clips and their reinforcement tabs share the same luff stations.
+	void UpdateJibHanks(UProceduralMeshComponent& Mesh, const FSailCloth& Cloth, UMaterialInterface* Metal,
+		const FVector& Tack, const FVector& Hounds, int32 Count)
+	{
+		constexpr int32 Around = 12, Sides = 6;
+		const int32 VertCount = Count * 2 * Around * Sides;
+		const FProcMeshSection* Section = Mesh.GetProcMeshSection(1);
+		const bool bCreate = !Section || Section->ProcVertexBuffer.Num() != VertCount;
+		TArray<FVector> Verts, Normals;
+		TArray<int32> Indices;
+		TArray<FColor> Colors;
+		Verts.Reserve(VertCount);
+		Normals.Reserve(VertCount);
+		if (bCreate)
+		{
+			Indices.Reserve(6 * VertCount);
+			Colors.Init(FColor(0, 255, 0), VertCount); // green selects bronze in M_RigWire
+		}
+		const FVector Up = (Hounds - Tack).GetSafeNormal();
+		for (int32 I = 1; I <= Count; ++I)
+		{
+			const float V = float(I) / (Count + 1);
+			const FVector Luff = Cloth.PointAt(0.f, V);
+			// The planform's luff and the model's wire have different endpoints.
+			// Span the actual gap to the wire as the mast bends and the jib tacks.
+			const FVector Stay = Tack + FVector::DotProduct(Luff - Tack, Up) * Up;
+			const FVector Eye = Luff + 1.9 * Cloth.ChordTangentAt(0.f, V);
+			const FVector Side = FVector::CrossProduct(Up, Eye - Stay).GetSafeNormal();
+			const FVector Aft = FVector::CrossProduct(Side, Up);
+			const double HalfSpan = 0.5 * FVector::DotProduct(Eye - Stay, Aft);
+			// Elliptical jaws enclose the stay and fold back over the luff tape.
+			// A smaller collar wraps the upper end of the pin.
+			for (int32 Part = 0; Part < 2; ++Part)
+			{
+				const int32 Base = Verts.Num();
+				const FVector Center = Stay + (Part ? Up * 0.46 : Aft * HalfSpan);
+				const double Major = Part ? 0.61 : HalfSpan + 0.72, Minor = Part ? 0.61 : 0.96;
+				for (int32 J = 0; J < Around; ++J)
+				{
+					const double A = 2.0 * PI * J / Around;
+					const FVector P = Center + Major * FMath::Cos(A) * Aft + Minor * FMath::Sin(A) * Side;
+					const FVector Out = (Minor * FMath::Cos(A) * Aft + Major * FMath::Sin(A) * Side).GetSafeNormal();
+					for (int32 K = 0; K < Sides; ++K)
+					{
+						const double B = 2.0 * PI * K / Sides;
+						const FVector N = Out * FMath::Cos(B) + Up * FMath::Sin(B);
+						Verts.Add(P + N * (Part ? 0.24 : 0.35));
+						Normals.Add(N);
+						if (!bCreate) continue;
+						const int32 A0 = Base + J * Sides, B0 = Base + (J + 1) % Around * Sides;
+						const int32 Next = (K + 1) % Sides;
+						Indices.Append({ A0 + K, A0 + Next, B0 + Next, A0 + K, B0 + Next, B0 + K });
+					}
+				}
+			}
+		}
+		if (bCreate)
+		{
+			Mesh.CreateMeshSection(1, Verts, Indices, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+			Mesh.SetMaterial(1, Metal);
+		}
+		else Mesh.UpdateMeshSection(1, Verts, Normals, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>());
+	}
+
 	/**
 	 * docs/sail-shadow-steps/: the sails are drawn on a grid three times finer than the cloth's (FSailCloth::Rows x Cols,
 	 * about 30 cm a cell on a J/22's spinnaker). Each of the cloth's cells is a flat facet, so a shadow grazing the curved
@@ -368,6 +432,11 @@ void ASailboatPawn::UpdateSailCloths(TArrayView<const FSailUpdate> Sails, float 
 			// Perf 1 fix 3: the section is updated in place (same topology); the UVs never change after it was made, so only
 			// positions, normals and tangents go across.
 			Mesh->UpdateMeshSection(0, W.RPos, W.RNormals, TArray<FVector2D>(), TArray<FVector2D>(), TArray<FVector2D>(), TArray<FVector2D>(), TArray<FColor>(), W.RTangents);
+		}
+		const TArray<float>& Params = Mesh->GetCustomPrimitiveData().Data;
+		if (Mesh == JibSail.Get() && Params.Num() >= 2 && Params[1] > 0.f && ModelHull && ModelMast && WireMaterial)
+		{
+			UpdateJibHanks(*Mesh, Cloth, WireMaterial.Get(), RigPoint(ModelHull, TEXT("ForestayTack")), RigPoint(ModelMast, TEXT("Hounds")), int32(Params[1]));
 		}
 	}
 }

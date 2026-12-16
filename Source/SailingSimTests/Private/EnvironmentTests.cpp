@@ -3,6 +3,7 @@
 #include "Marina.h"
 #include "MarinaActor.h"
 #include "MooringMotion.h"
+#include "BerthContact.h"
 #include "DockMotion.h"
 #include "WaterTouch.h"
 #include "MarinaWind.h"
@@ -124,6 +125,43 @@ bool FMarinaWindTest::RunTest(const FString& Parameters)
 			break;
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBerthContactTest, "SailingSim.Visual.BerthContact", EnvFlags)
+bool FBerthContactTest::RunTest(const FString& Parameters)
+{
+	using namespace BerthContact;
+	FBerthedBoat Slip;
+	const FVector Eye(-105., 129.7, 54.);
+	const FVector Other(Eye.X, -Eye.Y, Eye.Z);
+	TestTrue(TEXT("Standard finger face includes rub rail"), FMath::IsNearlyEqual(Face(Slip, Eye), 144., 0.001));
+	Slip.SlipWidth = 4.2f;
+	TestTrue(TEXT("Wider slips preserve clearance"), FMath::IsNearlyEqual(Face(Slip, Eye), 174., 0.001));
+	Slip.OpenSide = 1;
+	TestTrue(TEXT("No contact on open side"), Face(Slip, Eye) == 0. && Face(Slip, Other) > 0.);
+	TestTrue(TEXT("No contact past finger tip"), Face(Slip, FVector(-400., -120., 54.)) == 0.);
+	Slip.PierY = 2.f;
+	TestTrue(TEXT("Pier contact only on tied side"), Face(Slip, Eye) == 188. && Face(Slip, Other) == 0.);
+	TestTrue(TEXT("Slack line cannot push"), Pull(FVector(102., 0., 0.), 100., 10.).IsZero());
+	const FVector Loaded = Pull(FVector(0., -109., 35.), 100., 10.);
+	TestTrue(TEXT("Loaded line pulls horizontally toward cleat"), Loaded.Y < 0. && Loaded.Z == 0.);
+	const FVector Rail(-295., -77., 77.);
+	TestTrue(TEXT("Quarter spring clears topsides"), SpringLead(Rail, FVector(365., -85., -30.), true).Y < -120.);
+	TestTrue(TEXT("Short stern tie stays straight"), SpringLead(Rail, FVector(10., -85., -30.), true).IsZero());
+	const double R = Radius(false, false);
+	for (int32 I = 0; I < 100; ++I)
+	{
+		const double Intrusion = I * 0.3;
+		const double Residual = Intrusion - Limit(Intrusion, R);
+		if (Residual < 0. || Residual > 0.3 * R) AddError(TEXT("Fender travel exceeded"));
+	}
+	const FTransform Free = Fender(Eye, 6., 12., R, 5., 0., 22., 1.);
+	const FTransform Pressed = Fender(Eye, 6., -2., R, 5., 0., 22., 1.);
+	const FTransform Far = Fender(Eye, 6., -2., R, 5., 0., 22., 0.);
+	TestTrue(TEXT("Compression is local and anchored"), Pressed.GetTranslation().Equals(Eye)
+		&& Pressed.GetScale3D().Y < 1. && Pressed.GetScale3D().X > 1.);
+	TestTrue(TEXT("Detail fades to free suspension"), Free.Equals(Far));
 	return true;
 }
 

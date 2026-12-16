@@ -87,11 +87,8 @@ namespace SailCatalog
 	SAILINGSIM_API bool InSliceBoat(int32 Type);
 	SAILINGSIM_API bool InSliceTier(const FString& TierId);
 	/**
-	 * docs/lagoon42-remodel-note.md: a boat pulled from the game until she is rebuilt (the Lagoon 42, Bean Dec 4 2026: "does
-	 * not look very good"). No menu offers her in any build (the Boat screen's strip, the in-game boat row) and a saved or
-	 * carried-over session falls back to the J/22; her physics, models and generators stay, and the dev args
-	 * (-SailingBoat=Lagoon, -SailingShowroom) still sail her for the remodel and the tests.
-	 */
+	 * Withdrawn entries keep their stable save IDs but are skipped in menus.
+ */
 	SAILINGSIM_API bool IsWithdrawnBoat(int32 Type);
 	/** docs/jclass-14/: why a boat can't start from a world's launch spot (too shallow for her keel, LaunchSpotFits), naming the
 	 *  spots she can start from; empty when she can. */

@@ -306,6 +306,7 @@ public:
 	/** Where the stage's camera stands from her bow, in degrees: 0 ahead, 90 her starboard beam, -90 port, 180 astern. */
 	float GetShowroomViewBearing() const;
 	/** The meshes a boat's model loads (ModelMeshesFor's paths), for the showroom's async load. */
+	FSoftObjectPath DeckFittingsPath(Sailing::EBoatType Type) const;
 	TArray<FSoftObjectPath> ModelAssetPaths(Sailing::EBoatType Type) const;
 	/** The showroom spot (map m), where she is held. */
 	FVector2D GetShowroomSpot() const { return ShowroomSpot; }
@@ -984,6 +985,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> CarMaterial;
 	UPROPERTY() TObjectPtr<class UMaterialParameterCollection> BoatParameters;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelHull;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> J22HullMaterial;
 	bool bModelTravelerBridge = true; // FBoatModelMeshes::bTravelerBridge of the model drawn
 	// Rope physics (docs/rope-sim/): the player's boat's loose ropes from frame to frame (BoatModelVisuals.cpp).
 	TSharedPtr<struct FRopeLooseState> RopeLooseState;

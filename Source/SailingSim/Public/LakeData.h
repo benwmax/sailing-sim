@@ -224,6 +224,16 @@ struct SAILINGSIM_API FLakeData
 	/** Wide World Rendering PR 4: the haze's scale height (m; <= 0: the fog's own 50 m) and the water's far plane (km
 	 *  across: 40 on the Texas coast, 60 at Marseille), from the bake's "haze". */
 	double FogScaleHeightM = -1.0;
+	/** Optional regional atmosphere. Default values preserve existing skies. */
+	struct FAtmosphereProfile
+	{
+		float FairCloudMix = 0.f;
+		float DeckVariation = 0.f;
+		float AerosolShare = 0.3f;
+		float HorizonGlow = 0.f;
+	} AtmosphereProfile;
+	/** Bank wash, bed clarity, dock shelter and rock turbulence (0..1). */
+	FLinearColor ShoreResponse = FLinearColor::Transparent;
 	double FarPlaneKm = 40.0;
 	/** The sources line for the chart's credit (the bake's "sources.chart"). */
 	FString ChartSource;

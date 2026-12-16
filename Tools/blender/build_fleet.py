@@ -45,7 +45,8 @@ DRAFT = CFG["draft"]
 SLOTS = ["Topsides", "Bootstripe", "CoveStripe", "Antifouling", "Keel", "Deck", "NonSkid", "CabinWindow",
          "Stainless", "Aluminium", "BlackPlastic", "Wood", "Graphics", "Rubrail", "SailCover", "Rope",   # Rope last: the earlier slots keep their indices
          "Rubber", "PaintedAluminium", "Teak", "Carbon", "CarbonMatte",   # the shared kit's other library slots (place_kit)
-         "Webbing"]   # texture loop, webbing and rubber: the dinghies' hiking strap (kind 14; its own slot, in no pack)
+         "Webbing",   # the dinghies' hiking strap (kind 14; its own slot, in no pack)
+         "SailCoverTan"]  # Catalina 30 cover ties (PackCanvas)
 CANOE = ("Topsides", "Bootstripe", "CoveStripe", "Antifouling", "PackCanoe")   # (packed: boat_packs.json's PackCanoe is exactly these)
 
 # Per class: the deck and fittings the physics doesn't describe (metres, body frame), from the class drawings.
@@ -64,7 +65,7 @@ SPECS = {
     "Catalina22": dict(paint=True, crown=0.05, cockpit=(-3.05, -0.78, 0.63, 0.42), cabin=(-0.78, 1.70, 0.62, 0.42), rig="masthead",
                        tiller=True, lifelines=True, outboard=True, spreader=0.62, winch_x=-1.05),
     "Catalina30": dict(paint=True, crown=0.06, cockpit=(-4.05, -1.32, 0.82, 0.5), cabin=(-1.32, 2.85, 0.92, 0.6), rig="masthead",
-                       wheel=-3.45, dodger=True, lifelines=True, spreader=0.95, winch_x=-1.65),
+                       wheel=-3.45, lifelines=True, spreader=0.95, winch_x=-1.65),
     # (the rebuilt Hobie 16, docs/hobie16-10: her drawn deck stands 11 mm over the physics sheer at the centreline, as
     # CrewPose.cpp DeckCrown has it)
     "Hobie16": dict(paint=False, crown=0.011, rig="beachcat", beams=(0.55, -1.75), tiller=True),
@@ -735,22 +736,33 @@ WELL_CORNER = 0.10      # the Sunfish well's moulded corner radius, metres (pc/s
 def cockpit(H, spec):
     """A self-draining well: walls down from the deck to the sole, seats along both sides."""
     x0, x1, w, depth = spec
-    if TAG == "Sunfish":
-        # pc/sunfish-hero-2: the moulded well's corners are rounded, 10 cm, as on the boat and the TurboSquid 1460907
-        # reference (they had been square). The deck's cut stays the rectangle; deck-level fillets close its corners.
-        R = WELL_CORNER
+    if TAG in ("Sunfish","ILCA7"):
+        R = WELL_CORNER if TAG == "Sunfish" else .076
         sole = lambda x: H.sole_z(x, w, depth)
         path = []
         for (cx, cy, a0) in ((x1 - R, w - R, 0.0), (x0 + R, w - R, 90.0), (x0 + R, -w + R, 180.0), (x1 - R, -w + R, 270.0)):
             for k in range(7):
                 a = math.radians(a0 + 90.0 * k / 6)
                 path.append((cx + R * math.cos(a), H.cy + cy + R * math.sin(a)))
+        # Roll the gelcoat into the sole with concentric offsets of the well outline.
         mid = (0.5 * (x0 + x1), H.cy)
-        for (xa, ya), (xb, yb) in zip(path, path[1:] + path[:1]):
-            inward = Vector((mid[0] - 0.5 * (xa + xb), mid[1] - 0.5 * (ya + yb), 0))
-            oface(hull, [(xa, ya, H.deck_z(xa, ya)), (xb, yb, H.deck_z(xb, yb)), (xb, yb, sole(xb)), (xa, ya, sole(xa))], "Deck", tuple(inward))
-        for (xa, ya), (xb, yb) in zip(path, path[1:] + path[:1]):
-            oface(hull, [(mid[0], mid[1], sole(mid[0])), (xa, ya, sole(xa)), (xb, yb, sole(xb))], "NonSkid", (0, 0, 1))
+        loops = [[(x,y,H.deck_z(x,y)) for x,y in path]]
+        for k in range(7):
+            a = math.pi*k/12
+            band = []
+            for i,(x,y) in enumerate(path):
+                t = math.pi/2*(i//7+(i%7)/6)
+                offset = .032*(1-math.cos(a))
+                band.append((x-offset*math.cos(t), y-offset*math.sin(t), sole(x)+.032*(1-math.sin(a))))
+            loops.append(band)
+        for top, bottom in zip(loops,loops[1:]):
+            for i in range(len(path)):
+                x,y,_ = top[i]
+                oface(hull,[top[i-1],top[i],bottom[i],bottom[i-1]],"Deck",(mid[0]-x,mid[1]-y,.04))
+        for i,p in enumerate(loops[-1]):
+            oface(hull, [(*mid,sole(mid[0])),loops[-1][i-1],p], "NonSkid",(0,0,1))
+        lip = [(x,y,z+.003) for x,y,z in loops[0]]
+        tube(hull, lip+lip[:1], .014, "Deck", 14, cap=False)
         for i, corner in enumerate(((x1, H.cy + w), (x0, H.cy + w), (x0, H.cy - w), (x1, H.cy - w))):
             arc = path[7 * i:7 * i + 7]
             for (xa, ya), (xb, yb) in zip(arc, arc[1:]):
@@ -766,7 +778,7 @@ def cockpit(H, spec):
         hull.face(pts if sgn < 0 else list(reversed(pts)), "Deck")
     sole = lambda x: H.deck_z(x, H.cy + w) - depth
     hull.face([(x0, H.cy + w, sole(x0)), (x1, H.cy + w, sole(x1)), (x1, H.cy - w, sole(x1)), (x0, H.cy - w, sole(x0))], "NonSkid")  # faces up
-    if depth > 0.3:
+    if depth > 0.3 and TAG not in ("Catalina30", "Corsair880"):
         for side in (1, -1):
             seat_w = 0.34 * min(1.0, w / 0.6)
             yc = H.cy + side * (w - seat_w / 2)
@@ -783,10 +795,9 @@ def cabin(H, spec):
     for side in (1, -1):
         wall = [[(x, H.cy + side * half(x), H.deck_z(x, H.cy + side * half(x)) - 0.02), (x, H.cy + side * half(x) * 0.93, top(x) - 0.04)] for x in xs]
         hull.grid(wall, "Topsides", flip=side > 0)
-        if TAG in ("Catalina22", "Catalina30"):
-            # Fleet hero: the Catalinas' smoked windows, rounded ends in aluminium frames (the 22's two long ones a side,
-            # the 30's three).
-            for (fa, fb) in (((0.16, 0.44), (0.5, 0.78)) if TAG == "Catalina22" else ((0.12, 0.28), (0.34, 0.52), (0.58, 0.76))):
+        if TAG == "Catalina22":
+            # Smoked windows with rounded aluminium frames.
+            for fa, fb in ((0.16, 0.44), (0.5, 0.78)):
                 wa, wb = x0 + fa * (x1 - x0), x0 + fb * (x1 - x0)
                 zc = lambda x: H.deck_z(x, H.cy) + 0.62 * h   # noqa: E731
                 r = 0.16 * h
@@ -817,7 +828,7 @@ def cabin(H, spec):
         pts = [(x, H.cy - hb, H.deck_z(x, H.cy - hb) - 0.02)] + [(x, H.cy + hb * 0.93 * v, top(x) - 0.04 + 0.035 * (1 - v * v)) for v in [-1 + 2 * k / 10 for k in range(11)]] + [(x, H.cy + hb, H.deck_z(x, H.cy + hb) - 0.02)]
         hull.face(list(reversed(pts)) if rev else pts, "Topsides")
     # Companionway hatch and washboard; forward hatch.
-    if TAG in ("Catalina22", "Catalina30"):
+    if TAG == "Catalina22":
         # Fleet hero: teak drop boards in the companionway (three, their edges proud), and a teak eyebrow along both
         # edges of the trunk top.
         for k in range(3):
@@ -829,8 +840,8 @@ def cabin(H, spec):
     else:
         box(hull, (x0 + 0.01, H.cy, H.deck_z(x0, H.cy) + 0.5 * h), (0.03, 0.5, h * 0.8), "BlackPlastic")
     box(hull, (x0 + 0.45, H.cy, top(x0 + 0.45) + 0.01), (0.8, 0.62, 0.04), "Deck")
-    if TAG in ("Catalina22", "Corsair880", "Catalina30"):
-        # pc/c22-fidelity (and pc/corsair-fidelity, pc/c30-fidelity): the kit's low acrylic hatch on the foredeck, and teak handrails with their loops along the cabin
+    if TAG in ("Catalina22", "Corsair880"):
+        # pc/c22-fidelity (and pc/corsair-fidelity): the kit's low acrylic hatch on the foredeck, and teak handrails with their loops along the cabin
         # top, where they had been a box and two round sticks (class photos: one rail a side, four hand holes).
         kit_part("HatchFwd", x1 + 0.45, H.cy, H.deck_z(x1 + 0.45, H.cy))
         for side in (1, -1):
@@ -839,7 +850,7 @@ def cabin(H, spec):
             mx, my = 0.5 * (pa[0] + pb[0]), 0.5 * (pa[1] + pb[1])
             kit_part("HandrailTeak", mx, my, top(mx) - 0.004, math.atan2(pb[1] - pa[1], pb[0] - pa[0]),
                      length=math.hypot(pb[0] - pa[0], pb[1] - pa[1]),
-                     loops=4 if TAG != "Catalina30" else max(4, int(math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / 0.3)))   # (a hand hole every 30 cm on the 30's long trunk)
+                     loops=4)
     else:
         box(hull, (x1 + 0.45, H.cy, H.deck_z(x1 + 0.45, H.cy) + 0.04), (0.5, 0.5, 0.06), "CabinWindow")
         # Grab rails on the top.
@@ -962,7 +973,7 @@ def keelboat_deck_detail(H, top, half, cb, mast_x, st, bw):
     for side in (1, -1):
         for k in range(3):
             dy = side * (0.07 + 0.055 * k)          # (5.5 cm apart: the kit's 29 mm blocks are 54 mm across)
-            yc = H.cy + side * (0.24 + 0.055 * k) * min(1.0, half(x0 + 0.35) / 0.55)
+            yc = H.cy + side * ((0.445 if TAG == "Catalina30" else 0.24) + 0.055 * k) * min(1.0, half(x0 + 0.35) / 0.55)
             xm = mast_x - 0.12
             kit_part("Block29", xm, H.cy + dy, top(xm), flip=True)                                  # turning block (the kit's, stood up)
             xs_l = stations(xm - 0.04, x0 + 0.38, 10)
@@ -971,35 +982,38 @@ def keelboat_deck_detail(H, top, half, cb, mast_x, st, bw):
             kit_part("Clutch", x0 + 0.3, yc, top(x0 + 0.3), math.pi)                                # clutch (the kit's; the line comes from forward)
         # The tails, flaked in a heap on the cabin top beside the hatch.
         for k in range(3):
-            c = (x0 + 0.12 - 0.04 * k, H.cy + side * (0.3 + 0.02 * k), top(x0 + 0.12) + 0.008 + 0.009 * k)
+            c = (x0 + 0.12 - 0.04 * k, H.cy + side * ((0.49 if TAG == "Catalina30" else 0.3) + 0.02 * k), top(x0 + 0.12) + 0.008 + 0.009 * k)
             ring = [(c[0] + 0.09 * math.cos(2 * math.pi * j / 14), c[1] + 0.07 * math.sin(2 * math.pi * j / 14), c[2]) for j in range(15)]
             tube(hull, ring, 0.005, "Rope", 4, cap=False)
 
 
 def keelboat_cockpit_detail(H, ck, cb, top, half, st, bw):
     """Boats 11: the cockpit, foredeck and stern fittings of a cruising keelboat, from Catalina 22 and 30 photos: seat
-    locker lids with hasps, cockpit drains, jib-sheet horn cleats behind the winches, slide-hatch rails, an anchor
-    locker hatch and a bow roller, running lights on the pulpit and pushpit, and on the Catalina 30 a binnacle compass
-    and a stern ladder."""
+    locker lids with hasps, cockpit drains, jib-sheet horn cleats behind the winches, an anchor
+    locker hatch and a bow roller, running lights on the pulpit and pushpit, and slide rails where the cabin builder
+    does not supply them."""
     x0, x1, w, depth = ck
     sole_z = lambda x: H.deck_z(x, H.cy + w) - depth
     seat_w = 0.34 * min(1.0, w / 0.6)
     seat_top = lambda x: sole_z(x) + depth - 0.14
-    for side in ((1, -1) if TAG == "Catalina30" else (-1,)):
+    if TAG not in ("Catalina30", "Corsair880"):
+        side = -1
         lx0, lx1 = x0 + 0.35, x0 + 0.35 + min(0.9, (x1 - x0) * 0.4)
         yc = H.cy + side * (w - seat_w / 2)
         zc = seat_top(0.5 * (lx0 + lx1)) + 0.003
         box(hull, (0.5 * (lx0 + lx1), yc, zc), (lx1 - lx0, seat_w - 0.06, 0.008), "Deck")              # lid
         box(hull, (lx0 + 0.02, yc, zc + 0.008), (0.03, seat_w - 0.1, 0.012), "Stainless")              # hinge line
         box(hull, (lx1 - 0.03, H.cy + side * (w - seat_w + 0.04), zc + 0.01), (0.05, 0.03, 0.015), "BlackPlastic")  # hasp
+    drain_y = 0.34 if TAG == "Catalina30" else w - 0.08
     for side in (1, -1):
-        tube(hull, [(x0 + 0.08, side * (w - 0.08), sole_z(x0) + 0.001), (x0 + 0.08, side * (w - 0.08), sole_z(x0) + 0.006)], 0.03, "BlackPlastic", 10)
+        tube(hull, [(x0 + 0.08, side * drain_y, sole_z(x0) + 0.001), (x0 + 0.08, side * drain_y, sole_z(x0) + 0.006)], 0.03, "BlackPlastic", 10)
         wx = SPEC["winch_x"]
         y = side * (w + 0.13)
         cleat(wx - 0.28, y, H.deck_z(wx - 0.28, y), 0.0, 0.15)
     # slide-hatch rails either side of the companionway hatch
-    for side in (1, -1):
-        tube(hull, [(cb[0] + 0.02, side * 0.34, top(cb[0] + 0.05) + 0.012), (cb[0] + 0.9, side * 0.34, top(cb[0] + 0.9) + 0.012)], 0.012, "Wood", 6)
+    if TAG != "Catalina30":
+        for side in (1, -1):
+            tube(hull, [(cb[0] + 0.02, side * 0.34, top(cb[0] + 0.05) + 0.012), (cb[0] + 0.9, side * 0.34, top(cb[0] + 0.9) + 0.012)], 0.012, "Wood", 6)
     # foredeck: anchor locker lid and a bow roller at the stem
     ax = bw - 0.75
     box(hull, (ax, 0, H.deck_z(ax, 0) + 0.006), (0.42, 0.5, 0.014), "Deck")
@@ -1012,15 +1026,6 @@ def keelboat_cockpit_detail(H, ck, cb, top, half, st, bw):
     hgt = 0.6 if H.h["sheer_z"] < 0.9 else 0.68
     box(hull, (bw - 0.35, 0, H.deck_z(bw - 0.35, 0) + hgt + 0.03), (0.07, 0.09, 0.05), "BlackPlastic")
     box(hull, (st + 0.06, 0, H.deck_z(st, 0) + hgt + 0.03), (0.05, 0.06, 0.05), "BlackPlastic")
-    if TAG == "Catalina30":
-        wxp = SPEC["wheel"]
-        sz = H.deck_z(wxp, w) - depth + 1.06
-        tube(hull, [(wxp, 0, sz), (wxp, 0, sz + 0.07)], 0.08, "BlackPlastic", 16)                      # compass
-        for k in range(4):                                                                           # stern ladder
-            z = H.sheer(st) - 0.15 - 0.22 * k
-            tube(hull, [(st - 0.03, -0.17, z), (st - 0.03, 0.17, z)], 0.012, "Stainless", 6)
-        for y in (-0.17, 0.17):
-            tube(hull, [(st - 0.03, y, H.sheer(st)), (st - 0.03, y, H.sheer(st) - 0.8)], 0.012, "Stainless", 6)
 
 
 C22_TURNBUCKLE_TOP = 0.035 + 0.216      # the wire's eye on a turnbuckle stood on a chainplate's pin (bk_parts: Pin, Wire)
@@ -1196,6 +1201,22 @@ def dinghy_hiking_strap(H, ck):
         path.append((x, 0.0, sole(x) + end_h - (end_h - mid_h) * 4.0 * t * (1.0 - t) - 0.0015))
         secs.append((0.05, 0.003))
     bar(hull, path, secs, "Webbing")   # texture loop (docs/texloop-rubber): woven webbing, not the rubber slot it had been
+    # Padded sleeve and two stitched borders stop short of the webbing folds.
+    for a,b in ((.105,.448),(.552,.895)) if TAG == "ILCA7" else ((.135,.865),):
+        sleeve, widths = [], []
+        for i in range(25):
+            t = a+(b-a)*i/24
+            x = xa+(xb-xa)*t
+            h = sole(x)+end_h-(end_h-mid_h)*4*t*(1-t)
+            sleeve.append((x,0,h+.002))
+            f = min(1,i/2,(24-i)/2)
+            widths.append((.052+.025*f,.007+.011*f))
+        bar(hull,sleeve,widths,"SailCover",n=16)
+        for side in (-1,1):
+            tube(hull,[(x,side*.031,z+.0075) for x,y,z in sleeve[2:-2]],.0016,"Rope",6)
+        for k in (2,-3):
+            x,_,z = sleeve[k]
+            tube(hull,[(x,-.034,z+.009),(x,.034,z+.009)],.002,"Rubber",8)
     for x, s in ((x0, 1), (x1, -1)):
         z = sole(x) + end_h
         box(hull, (x + s * 0.003, 0.0, z - 0.004), (0.004, 0.066, 0.03), "Stainless")
@@ -1224,6 +1245,14 @@ def sunfish_board(H, f, mast_x, mast_step_z, plastic=False):
     else:
         top = [(x, 0.0, z) for (x, z) in rounded(x0, dz - 0.02, x1, dz + 0.12, 0.05, 6, corners=(0, 0, 1, 1))[2:]]
         tube(hull, top, 0.5 * th + 0.004 if plastic else 0.0098, "BlackPlastic" if plastic else "Wood", 8, cap=False)
+    # Opposed finger rails with through fasteners on the board head.
+    for side in (-1,1):
+        yy = side*(th/2+.005)
+        bar(hull,[(x0+.035,yy,dz+.077),(x0+.052,yy,dz+.08),(x1-.058,yy,dz+.08),(x1-.039,yy,dz+.077)],
+            [(.01,.014),(.022,.026),(.022,.026),(.01,.014)],"BlackPlastic" if plastic else "Wood", n=16)
+        for xx in (x0+.056,x1-.06):
+            tube(hull,[(xx,yy,dz+.08),(xx,yy+side*.014,dz+.08)],.005,"Stainless",16)
+        tube(hull,[(xx,side*.034,H.deck_z(xx,side*.034)+.004) for xx in stations(x0,x1,12)],.004,"Aluminium",10)
     # the slot's gasket
     gl, gw = chord + 0.02, 0.022
     loop = []
@@ -1326,11 +1355,19 @@ def dinghy_detail(H, ck, f, mast_x, mast_step_z, traveler):
     with shape_part("Board"):
         sunfish_board(H, f, mast_x, mast_step_z, plastic=TAG == "ILCA7")
     sunfish_bailer(xb, sole(xb))
-    tube(hull, [(xb + 0.2, 0.12, sole(xb + 0.2)), (xb + 0.2, 0.12, sole(xb + 0.2) + 0.008)], 0.02, "BlackPlastic", 10)
+    dx, dy = xb+.2, .12
+    sz = H.sole_z(dx,w,depth)
+    lathe(hull,dx,dy,[(.04,sz-.008),(.04,sz+.004),(.035,sz+.009),(.026,sz+.009),(.024,sz+.004)],"Stainless",36)
+    lathe(hull,dx,dy,[(.026,sz),(.026,sz+.005),(0,sz+.005)],"Rubber",32)
+    for off in (-.012,0,.012):
+        tube(hull,[(dx-.023,dy+off,sz+.009),(dx+.023,dy+off,sz+.009)],.002,"Stainless",8)
     # mainsheet: blocks on the traveler bridle, a swivel ratchet block in the well (ILCA) or on the aft deck (Sunfish)
     tx, tz, tw = traveler
     if TAG == "ILCA7":
         rx, rz = 0.5 * (x0 + x1), sole(0.5 * (x0 + x1))
+        lathe(hull,rx,0,[(.05,rz-.02),(.05,rz+.005),(.026,rz+.018),(.018,rz+.041)],"BlackPlastic",32)
+        for j in range(5):
+            ring(hull,(rx,0,rz+.042+.013*j),(0,0,1),.018,.003,"Stainless",20,6)
         tube(hull, [(rx, 0, rz), (rx, 0, rz + 0.12)], 0.012, "Stainless", 8)
         # (the ratchet block on the post is the kit's Ratchet57: layouts/ilca7.json)
     # (the Sunfish's mainsheet block on the aft deck is the kit's Block29: layouts/sunfish.json)
@@ -1340,7 +1377,10 @@ def dinghy_detail(H, ck, f, mast_x, mast_step_z, traveler):
         for side in (1, -1):
             for k in range(3):
                 cx, cy = x1 + 0.06, side * (0.09 + 0.05 * k)
-                # (the cam cleat is the kit's: layouts/ilca7.json)
+                # Backing plates and stainless eyes behind the kit cams.
+                z = H.deck_z(cx,cy)
+                box(hull,(cx,cy,z+.001),(.076,.046,.006),"BlackPlastic")
+                ring(hull,(cx+.029,cy,z+.017),(1,0,0),.013,.0028,"Stainless",20,6)
                 line = [(mast_x - 0.08, side * 0.03, mast_step_z + 0.02), (bx + 0.25, side * (0.05 + 0.02 * k), H.deck_z(bx + 0.25, 0) + 0.012),
                         (cx + 0.03, cy, H.deck_z(cx, cy) + 0.02)]
                 tube(hull, line, 0.003, "Rope", 4, cap=False)
@@ -1359,13 +1399,6 @@ def dinghy_detail(H, ck, f, mast_x, mast_step_z, traveler):
         guard = sunfish_splash_guard(H, bx + 0.5 * chord, mast_x)
         # Fleet hero: the well's moulded lip, a rounded rim along its edge (the deck's own gelcoat), and the hiking strap's
         # worn webbing ends screwed to the sole.
-        rim, rr = [], WELL_CORNER if TAG == "Sunfish" else 0.05
-        for (cx, cy, a0) in ((x1 - rr, w - rr, 0.0), (x0 + rr, w - rr, 90.0), (x0 + rr, -w + rr, 180.0), (x1 - rr, -w + rr, 270.0)):
-            for k in range(5):
-                a = math.radians(a0 + 90.0 * k / 4)
-                px, py = cx + rr * math.cos(a), cy + rr * math.sin(a)
-                rim.append((px, py, H.deck_z(px, py) + 0.004))
-        tube(hull, rim + rim[:1], 0.011, "Deck", 6, cap=False)
         dinghy_hiking_strap(H, ck)
         # (the halyard's horn cleat is the kit's: layouts/sunfish.json) The halyard comes down the mast to a fairlead on
         # deck at its foot, then aft over the splash guard's port arm to the cleat.
@@ -1458,30 +1491,8 @@ def corsair_detail(ck, cb, top, half, st, bw):
     """Boats 11: the Corsair 880's own fittings from class photos, besides the keelboat set it shares: the folding akas'
     hinge castings at the main hull and the floats, net lacing along the hull and float edges, and float deck hatches
     with a bow eye on each float."""
-    for ax in SPEC["akas"]:
-        for Hh in HS[1:]:
-            side = 1 if Hh.cy > 0 else -1
-            y0 = side * (MAIN.sharp_half_beam(ax) - 0.1)
-            box(hull, (ax, y0, MAIN.deck_z(ax, y0) - 0.02), (0.26, 0.16, 0.1), "Aluminium")             # fold hinge
-            y1 = Hh.cy - side * (Hh.sharp_half_beam(ax) - 0.15)
-            box(hull, (ax, y1, Hh.deck_z(ax, Hh.cy) + 0.02), (0.24, 0.14, 0.08), "Aluminium")             # float socket
     a0, a1 = SPEC["akas"]
     for Hh in HS[1:]:
-        side = 1 if Hh.cy > 0 else -1
-        for edge in ("main", "float"):
-            pts = []
-            xs = stations(a1 + 0.1, a0 - 0.1, 24)
-            for k, x in enumerate(xs):
-                if edge == "main":
-                    y = side * (MAIN.sharp_half_beam(x) - 0.05)
-                    z = MAIN.deck_z(x, y) - 0.02
-                    d = side * (0.06 if k % 2 else 0.0)
-                else:
-                    y = Hh.cy - side * (Hh.sharp_half_beam(x) - 0.1)
-                    z = Hh.deck_z(x, Hh.cy) - 0.03
-                    d = -side * (0.06 if k % 2 else 0.0)
-                pts.append((x, y + d, z + (0.01 if k % 2 else 0.0)))
-            tube(hull, pts, 0.003, "Rope", 4, cap=False)
         for hx in (a0 + 0.6, a1 - 0.5):
             box(hull, (hx, Hh.cy, Hh.deck_z(hx, Hh.cy) + 0.008), (0.42, 0.32, 0.016), "CabinWindow")    # float hatch
         fbx = Hh.h["bow_x"] - 0.12
@@ -1636,12 +1647,17 @@ if TAG in ("Sunfish", "ILCA7"):
 
 elif TAG in ("Catalina22", "Catalina30"):
     ck, cb = SPEC["cockpit"], SPEC["cabin"]
+    if TAG == "Catalina30":
+        from catalina30 import Catalina30
+        cruiser = Catalina30(hull, tube, lathe)
     with shape_part("Deck"):      # (the shape loop's sections for the Catalina 22's rebuild, docs/c22-1)
         deck(MAIN, cuts=[(ck[0], ck[1], -ck[2], ck[2])])
     with shape_part("Well"):
         cockpit(MAIN, ck)
+        if TAG == "Catalina30":
+            cruiser.well(MAIN, ck, SPEC["wheel"])
     with shape_part("Cabin"):
-        top, half = cabin(MAIN, cb)
+        top, half = cruiser.cabin(MAIN, cb, kit_part) if TAG == "Catalina30" else cabin(MAIN, cb)
     mast_step_z = top(mast_x) - 0.04 + 0.035
     st, bw = MAIN.h["stern_x"], MAIN.h["bow_x"]
     lifelines(MAIN, st + 0.25, bw - 0.95)
@@ -1649,9 +1665,9 @@ elif TAG in ("Catalina22", "Catalina30"):
     keelboat_cockpit_detail(MAIN, ck, cb, top, half, st, bw)
     if TAG == "Catalina22":
         c22_hardware(MAIN, top, mast_x, st, bw)
-    if TAG == "Catalina22":
         traveler = (ck[0] + 0.35, MAIN.deck_z(ck[0], 0) + 0.04, ck[2] - 0.12)
     else:
+        cruiser.ladder(st, MAIN.sheer(st))
         # The 30's traveler on the cabin top just forward of the companionway hatch, sheeted mid-boom, as on most hulls
         # (it had been across the cockpit at the wheel, and an eased sheet swept the helm's back).
         tx = cb[0] + 1.0  # (forward of the slide-hatch rails)
@@ -1676,40 +1692,6 @@ elif TAG in ("Catalina22", "Catalina30"):
         socket(f"JibLead_{tag}", (lx, ly, MAIN.deck_z(lx, ly) + 0.05))
     socket("LazySheetVia", (mast_x + 0.4, 0, top(mast_x + 0.4) + 0.05))
     socket("BackstayPlate", (st + 0.04, 0, MAIN.deck_z(st, 0) + 0.02))
-    if SPEC.get("wheel"):
-        wxp = SPEC["wheel"]
-        sole = MAIN.deck_z(wxp, ck[2]) - ck[3]
-        tube(hull, [(wxp, 0, sole), (wxp, 0, sole + 0.85)], 0.06, "Stainless", 12)
-        box(hull, (wxp, 0, sole + 0.95), (0.18, 0.2, 0.22), "BlackPlastic")
-        r = 0.42
-        rim = [(wxp - 0.12, r * math.cos(2 * math.pi * k / 24), sole + 0.95 + r * math.sin(2 * math.pi * k / 24)) for k in range(25)]
-        tube(hull, rim, 0.014, "Stainless", 8, cap=False)
-        for k in range(6):
-            a = 2 * math.pi * k / 6
-            tube(hull, [(wxp - 0.12, 0, sole + 0.95), (wxp - 0.12, r * math.cos(a), sole + 0.95 + r * math.sin(a))], 0.008, "Stainless", 6)
-    if SPEC.get("dodger"):
-        x0 = cb[0]
-        # Fixed to the cabin top forward of the companionway, rising aft to its bow frame, open aft; windows in the front.
-        frame = [(x0 - 0.1 + 0.7 * math.cos(math.pi / 2 * k / 8), 0.0, top(x0) + 0.75 * math.sin(math.pi / 2 * k / 8)) for k in range(9)]
-        rows = [[(p[0], v * (half(x0) + 0.05), MAIN.deck_z(x0, 0) + (p[2] - MAIN.deck_z(x0, 0)) * (1 - 0.15 * v * v)) for v in [-1 + 2 * j / 8 for j in range(9)]] for p in frame]
-        pane = lambda i, j: "CabinWindow" if 1 <= i <= 4 and j in (1, 2, 5, 6) else "SailCover"
-        hull.grid(rows, "SailCover", slot_fn=pane)
-        hull.grid(rows, "SailCover", flip=True, slot_fn=pane)
-        # pc/c30-fidelity: what a dodger is besides its canvas (class photos): the stainless bows it hangs from, along its aft
-        # edge and across its middle, their feet in deck fittings; a dark binding round its edges; the windows' stitched
-        # frames (it had been a bare sheet with two dark squares).
-        cx, cz = x0 + 0.3, top(x0)
-        out = lambda q, d: (q[0] + (q[0] - cx) * d, q[1] * (1.0 + d), q[2] + (q[2] - cz) * d)
-        for row, r in ((rows[8], 0.013), (rows[4], 0.011)):
-            tube(hull, [out(q, 0.012) for q in row], r, "Stainless", 8)
-            for q in (row[0], row[-1]):
-                lathe(hull, q[0], q[1], [(0.0, q[2] - 0.003), (0.022, q[2] - 0.003), (0.02, q[2] + 0.012), (0.0, q[2] + 0.016)], "Stainless", 10)
-        for edge in ([r[0] for r in rows], [r[-1] for r in rows], rows[0]):
-            tube(hull, [out(q, 0.008) for q in edge], 0.009, "BlackPlastic", 6, cap=False)
-        for j0, j1 in ((1, 3), (5, 7)):
-            loop = [rows[1][j] for j in range(j0, j1 + 1)] + [rows[i][j1] for i in range(2, 6)] + \
-                   [rows[5][j] for j in range(j1 - 1, j0 - 1, -1)] + [rows[i][j0] for i in range(4, 0, -1)]
-            tube(hull, [out(q, 0.01) for q in loop], 0.007, "BlackPlastic", 5, cap=False)
     if SPEC.get("outboard"):
         # pc/c22-fidelity: the kit's two-position bracket on the transom's port quarter and its brand-free 3.5 hp four-stroke
         # clamped to it, the prop 16 cm down (they had been three boxes and a cylinder). The physics' engine stays where it was.
@@ -1760,24 +1742,55 @@ elif TAG == "Corsair880":
     mast_step_z = top(mast_x) - 0.04 + 0.035
     for Hh in HS[1:]:
         deck(Hh)
-    # Akas: curved beams from the main hull up and out to the floats (Farrier's folding beams).
-    for ax in SPEC["akas"]:
-        for Hh in HS[1:]:
-            side = 1 if Hh.cy > 0 else -1
-            y0, y1 = side * (MAIN.sharp_half_beam(ax) - 0.1), Hh.cy - side * (Hh.sharp_half_beam(ax) - 0.15)
-            z0, z1 = MAIN.deck_z(ax, y0) - 0.05, Hh.deck_z(ax, Hh.cy) - 0.02
-            path = [(ax, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t + 0.25 * math.sin(math.pi * t)) for t in [k / 10 for k in range(11)]]
-            tube(hull, path, 0.09, "Topsides", 12)
-    # Nets between the akas.
+    # Tapered composite beams with double shear pivot cheeks at each landing.
+    a0, a1 = SPEC["akas"]
     for Hh in HS[1:]:
         side = 1 if Hh.cy > 0 else -1
-        a0, a1 = SPEC["akas"]
-        rows = []
-        for x in stations(a1 + 0.1, a0 - 0.1, 8):
-            y0, y1 = side * (MAIN.sharp_half_beam(x) - 0.05), Hh.cy - side * (Hh.sharp_half_beam(x) - 0.1)
-            rows.append([(x, y0 + (y1 - y0) * t, MAIN.deck_z(x, y0) - 0.02 + 0.12 * math.sin(math.pi * t) + (Hh.deck_z(x, Hh.cy) - MAIN.deck_z(x, y0)) * t) for t in [k / 10 for k in range(11)]])
-        hull.grid(rows, "BlackPlastic")
-        hull.grid(rows, "BlackPlastic", flip=True)
+        for ax in (a0, a1):
+            yi = side * (MAIN.sharp_half_beam(ax) - .11)
+            yo = Hh.cy - side * (Hh.sharp_half_beam(ax) - .16)
+            zi, zo = MAIN.deck_z(ax, yi) + .074, Hh.deck_z(ax, yo) + .069
+            path, sizes = [], []
+            for i in range(33):
+                t = i / 32
+                path.append((ax, yi+(yo-yi)*t, zi+(zo-zi)*t+.208*math.sin(math.pi*t)))
+                sizes.append((.243-.062*t, .18-.052*t+.023*math.sin(math.pi*t)))
+            bar(hull, path, sizes, "Deck", n=24)
+            for k in (0, -1):
+                _, y, z = path[k]
+                w = sizes[k][0]/2
+                box(hull, (ax,y,z-.059), (2*w+.064,.205,.088), "Aluminium")
+                for sign in (-1,1):
+                    x = ax+sign*(w+.011)
+                    tube(hull, [(x-.013,y,z),(x+.013,y,z)],.071,"Aluminium",32)
+                    tube(hull, [(x,y,z),(x+sign*.021,y,z)],.047,"Rubber",24)
+                    tube(hull, [(x,y,z),(x+sign*.03,y,z)],.034,"Stainless",24)
+                    tube(hull, [(x,y,z),(x+sign*.037,y,z)],.021,"Aluminium",6)
+
+        # Open net with a small catenary, reinforced perimeter and continuous lashing.
+        def net(u, v):
+            x = a1+.135+(a0-a1-.27)*u
+            yi = side*(MAIN.sharp_half_beam(x)+.048)
+            yo = Hh.cy-side*(Hh.sharp_half_beam(x)+.048)
+            sag = .049*math.sin(math.pi*u)*math.sin(math.pi*v)
+            return x, yi+(yo-yi)*v, MAIN.sheer(x)*(1-v)+Hh.sheer(x)*v+.027-sag
+
+        for i in range(62):
+            edge = i in (0,61)
+            tube(hull, [net(i/61,j/12) for j in range(13)], .015 if edge else .0038, "Rubber", 6)
+        for j in range(31):
+            edge = j in (0,30)
+            tube(hull, [net(i/32,j/30) for i in range(33)], .015 if edge else .0038, "Rubber", 6)
+        for edge in (0,1):
+            lace = []
+            for i in range(63):
+                x,y,z = net(i/62,edge)
+                lace.append((x,y if i%2 else y+side*(2*edge-1)*.075,z if i%2 else z-.022))
+            tube(hull,lace,.005,"Rope",8)
+        for edge, ax in ((0,a1),(1,a0)):
+            for i in range(1,30,3):
+                x,y,z = net(edge,i/30)
+                tube(hull,[(x,y,z),(ax,y,z+.085+.16*math.sin(math.pi*i/30))],.006,"Rope",8)
     bw = MAIN.h["bow_x"]
     sp = SPEC["bowsprit"]
     tube(hull, [(bw - 0.3, 0, MAIN.deck_z(bw - 0.3, 0) + 0.05), (bw + sp, 0, MAIN.deck_z(bw, 0) + 0.02)], 0.035, "BlackPlastic", 10)

@@ -258,6 +258,27 @@ if "moored" in sys.argv:
     unreal.log("Moored fleet complete")
     if sys.platform != "win32":
         os._exit(0)
+elif "fittings" in sys.argv:
+    # Only explicitly requested assets. A hull refresh preserves the other moving parts.
+    folder = os.path.join(REPO, "Artifacts", "refit12")
+    for tag in sys.argv[sys.argv.index("fittings")+1:]:
+        if tag.startswith("hull="):
+            tag = tag.split("=")[1]
+            assert tag in FLEET
+            name = f"SM_{tag}_Hull"
+            meta = json.load(open(os.path.join(folder, f"{tag}_sockets.json")))
+            origin = meta["origins"][name]
+            sockets = {s: [p[i] - origin[i] for i in range(3)] for s, p in meta["sockets"].items() if meta["owner"][s] == name}
+            assert sockets
+            dest = f"/Game/Boats/{tag}"
+        else:
+            name, sockets, dest = f"SM_{tag}_Fittings", {}, "/Game/Boats/Detail/Fittings"
+        path = os.path.join(folder, name + ".fbx")
+        if not os.path.isfile(path):
+            raise FileNotFoundError(path)
+        mesh = import_fbx(path, dest, name)
+        setup(mesh, True, {}, sockets)
+        unreal.log(f"Refit imported {name} with {len(sockets)} sockets, bounds {mesh.get_bounding_box()}")
 elif "c22hero" in sys.argv:
     # The Catalina 22 rebuild (Tools/shipkit/catalina22: build_c22.py, then export_game_c22.py; scripts/make-c22-hero.sh):
     # the player's Catalina 22 (ASailboatPawn::ModelMeshesFor), beside the fleet model, which AI boats keep. Nanite with a

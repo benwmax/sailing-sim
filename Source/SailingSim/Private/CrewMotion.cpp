@@ -668,9 +668,7 @@ void CrewPlacement(const FCrewPlaceInput& In, FCrewPlacement& Out)
 	if (bLagoonCockpit && FMath::Abs(Out.Pelvis.X + 3.3) < 0.7 && FMath::Abs(Out.Pelvis.Y) < 0.9) Out.Pelvis.Y = Side * 0.9;
 	if (Cfg.Type == EBoatType::Lagoon42 && Out.bHelm && P.Stance == ECrewStance::Helm)
 	{
-		const Sailing::FHullShape& Stbd = Cfg.Hulls[1];
-		const double HelmY = FMath::Abs(Stbd.CenterY) - Stbd.DeckHalfBeam(0.0) + 0.55 - 0.35;
-		Out.Pelvis = FVector(-2.75 - 0.5, HelmY, 0.07);   // over the seat (CrewSeatSurfaceZ, below)
+		Out.Pelvis = FVector(-2.70, 2.34, 0.07); // over the starboard helm cushion
 		P.Side = 1.f;
 	}
 	// (On a hull's crowned deck, the seat is the crown under the thighs, a little inboard of the hips: the Hobie's.)

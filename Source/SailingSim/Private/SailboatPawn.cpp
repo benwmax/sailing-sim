@@ -416,6 +416,7 @@ void ASailboatPawn::RebuildBoatVisuals()
 {
 	for (USceneComponent* Part : BoatParts) if (Part) Part->DestroyComponent();
 	BoatParts.Reset();
+	J22HullMaterial = nullptr;
 	// The berthed dress was one of those parts: a boat without one (drawn from her config, or a ship) must not keep the last
 	// one's pointer, and what the tick last showed for it starts again (the sails are shown again below).
 	StowedDress = nullptr;
@@ -487,6 +488,15 @@ void ASailboatPawn::RebuildBoatVisuals()
 	else
 	{
 		BuildHullMesh();
+	}
+	if (Model.Hull || bShipOutsideModel)
+	{
+		const FSoftObjectPath Fittings = DeckFittingsPath(Boat.GetConfig().Type);
+		if (Fittings.IsValid())
+		{
+			if (UStaticMesh* Mesh = Cast<UStaticMesh>(Fittings.TryLoad()))
+				AddModelPart(Mesh, BoatRoot, FVector::ZeroVector);
+		}
 	}
 
 	const FBoatConfig& C = Boat.GetConfig();
@@ -673,7 +683,7 @@ void ASailboatPawn::RebuildBoatVisuals()
 	bTelltalesBuilt = false;
 	for (UStaticMeshComponent* T : JibTelltales) T->SetVisibility(false);
 	for (UStaticMeshComponent* T : LeechTelltales) T->SetVisibility(false);
-	// Per-class sail layouts (Visual V7): the Sunfish's striped sail, the Hobie's coloured panels and seven full battens,
+	// Per-class sail layouts (Visual V7): the Sunfish's striped sail, the Hobie's coloured panels and full battens,
 	// tri-radial cruising and racing multihull mains with full battens, the ILCA's three short battens; the maxi's black
 	// membrane main with six full battens (Layout 4: fibre paths from the corners, a few wide panels).
 	// Sails look (docs/sails-look): each class's cloth width (the crosscut panels, the Sunfish's and Hobie's colour bands)
@@ -685,9 +695,10 @@ void ASailboatPawn::RebuildBoatVisuals()
 		{
 		case EBoatType::Sunfish: return { 1.f, 0.f, 0.f, 0.42f };
 		case EBoatType::ILCA7: return { 0.f, 3.f, 0.f, 0.72f };
-		case EBoatType::Hobie16: return { 2.f, 7.f, 1.f, 0.85f };
+		case EBoatType::Hobie16: return { 2.f, 8.f, 1.f, 0.85f };
+		case EBoatType::Moth: return { 0.f, 7.f, 1.f, 0.63f };
 		case EBoatType::Corsair880: return { 3.f, 5.f, 1.f, 0.9f };
-		case EBoatType::Lagoon42: return { 3.f, 5.f, 1.f, 1.0f };
+		case EBoatType::Lagoon42: return { 3.f, 6.f, 1.f, 1.0f };
 		case EBoatType::Catalina22: return { 0.f, 4.f, 0.f, 0.9f, 1.f };
 		case EBoatType::Catalina30: return { 0.f, 4.f, 0.f, 1.0f, 1.f };
 		case EBoatType::Maxi: return { 4.f, 6.f, 1.f, 3.4f };
@@ -710,6 +721,26 @@ void ASailboatPawn::RebuildBoatVisuals()
 	// ends) on High and Ultra; Medium and Low keep the plain path. -SailingNoSailDetail compares.
 	static SailingArgs::FCachedFlag NoSailDetailArg(TEXT("SailingNoSailDetail"));
 	const float SailDetail = USailingSettings::Get()->Quality >= ESailingQuality::High && !NoSailDetailArg.Get() ? 1.f : 0.f;
+	// Live sail material data: role (1 main, 2 jib, 3 spinnaker), hank
+	// count shared with the geometry, and the Moth's film construction.
+	// Reset these on every refit, including switches to a different class.
+	const bool bSuitDetail = !bTrafficBoat && !bGhost && SailDetail > 0.f
+		&& FilmViewMode() != EFilmViewMode::LightingOnly;
+	int32 HankCount = 0;
+	if (bSuitDetail && ModelHull && ModelMast && ModelHull->DoesSocketExist(TEXT("ForestayTack")) && ModelMast->DoesSocketExist(TEXT("Hounds")))
+	{
+		// The Catalina 22's high-cut genoa uses ~60 cm spacing. A larger
+		// pitch suits the Catalina 30's longer genoa. Furling foils stay clear.
+		if (C.Type == EBoatType::J22) HankCount = 8;
+		if (C.Type == EBoatType::Catalina22) HankCount = 11;
+		if (C.Type == EBoatType::Catalina30) HankCount = 15;
+	}
+	MainSail->SetCustomPrimitiveDataFloat(0, bSuitDetail ? 1.f : 0.f);
+	MainSail->SetCustomPrimitiveDataFloat(2, bSuitDetail && C.Type == EBoatType::Moth ? 1.f : 0.f);
+	JibSail->SetCustomPrimitiveDataFloat(0, bSuitDetail ? 2.f : 0.f);
+	JibSail->SetCustomPrimitiveDataFloat(1, float(HankCount));
+	SpinSail->SetCustomPrimitiveDataFloat(0, bSuitDetail ? 3.f : 0.f);
+	RigLines->SetCustomPrimitiveDataFloat(0, bSuitDetail ? 1.f : 0.f);
 	if (UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(MainSail->GetMaterial(0)))
 	{
 		Mid->SetScalarParameterValue(TEXT("Detail"), SailDetail);
@@ -738,10 +769,6 @@ void ASailboatPawn::RebuildBoatVisuals()
 		Mid->SetScalarParameterValue(TEXT("LeechLean"), LeechLean(C.Main));
 		Mid->SetScalarParameterValue(TEXT("PanelWidth"), Lay.PanelWidth);
 		Mid->SetScalarParameterValue(TEXT("Window"), 0.f);
-		// #405 gap 4: the Sunfish's dyed Dacron bands let less light through than the white keelboat cloth (the audit: it
-		// read as thin plastic, the far side's number showing through); MI_Sail_Main's 0.34 for the rest (set each time:
-		// the showroom swaps boats on the same material).
-		Mid->SetScalarParameterValue(TEXT("Translucency"), C.Type == EBoatType::Sunfish ? 0.2f : 0.34f);
 	}
 	// J-Class 15 (docs/jclass-15): Bluebonnet's sails are cream Egyptian cotton (sails_bluebonnet.json), matt, with their own
 	// weave close up (M_SailCloth's Cloth 1 and T_JClass_Cotton, set only here, so no other boat's sails load the maps). Set
@@ -750,11 +777,27 @@ void ASailboatPawn::RebuildBoatVisuals()
 	UTexture* CottonN = bCotton ? LoadObject<UTexture>(nullptr, TEXT("/Game/Boats/Detail/T_JClass_Cotton_N.T_JClass_Cotton_N"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
 	UTexture* CottonM = bCotton ? LoadObject<UTexture>(nullptr, TEXT("/Game/Boats/Detail/T_JClass_Cotton_M.T_JClass_Cotton_M"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
 	const bool bCottonMaps = CottonN && CottonM;
+	// The hero's clean, club and neglected sails follow the same wear selection as
+	// her moulding. Reapply defaults when the showroom reuses these two materials.
+	float SailAge = -1.f, SailCare = 0.5f;
+	if (J22HullMaterial && !bTrafficBoat)
+	{
+		SailAge = J22HullMaterial->K2_GetScalarParameterValue(TEXT("Age"));
+		SailCare = J22HullMaterial->K2_GetScalarParameterValue(TEXT("Care"));
+		if (SailAge < 0.f) SailAge = 6.f;
+	}
 	for (UProceduralMeshComponent* Sail : { MainSail.Get(), JibSail.Get() })
 	{
 		if (UMaterialInstanceDynamic* Mid = Sail ? Cast<UMaterialInstanceDynamic>(Sail->GetMaterial(0)) : nullptr)
 		{
 			Mid->SetScalarParameterValue(TEXT("Cloth"), bCottonMaps ? 1.f : 0.f);
+			Mid->SetScalarParameterValue(TEXT("Age"), SailAge);
+			Mid->SetScalarParameterValue(TEXT("Care"), SailCare);
+			// Denser mainsail cloth transmits less light than the jib. Keep the
+			// Sunfish's dyed panels and the other classes' original transmission.
+			float Transmission = C.Type == EBoatType::Sunfish && Sail == MainSail.Get() ? 0.20f : 0.34f;
+			if (SailAge >= 0.f) Transmission = Sail == MainSail.Get() ? 0.28f : 0.37f;
+			Mid->SetScalarParameterValue(TEXT("Translucency"), Transmission);
 			Mid->SetScalarParameterValue(TEXT("Roughness"), bCotton ? 0.72f : 0.5f);   // (MI_Sail_Main's and MI_Sail_Jib's 0.5 for the rest)
 			if (bCottonMaps)
 			{
@@ -794,7 +837,12 @@ void ASailboatPawn::RebuildBoatVisuals()
 	{
 		Mid->SetVectorParameterValue(TEXT("Color"), SailColor);
 		Mid->SetScalarParameterValue(TEXT("Detail"), SailDetail);
-		// The jibs match their mains' colours (no battens).
+		// Three short J/22 pockets or the four full Hobie jib battens.
+		const bool bHobie = C.Type == EBoatType::Hobie16;
+		const float Count = bHobie ? 4.f : (bSuitDetail && C.Type == EBoatType::J22 ? 3.f : 0.f);
+		Mid->SetScalarParameterValue(TEXT("Battens"), Count > 0.f ? 1.f : 0.f);
+		Mid->SetScalarParameterValue(TEXT("BattenCount"), Count);
+		Mid->SetScalarParameterValue(TEXT("FullBattens"), bHobie ? 1.f : 0.f);
 		Mid->SetScalarParameterValue(TEXT("Layout"), Lay.Layout >= 2.f ? Lay.Layout : 0.f);
 		Mid->SetScalarParameterValue(TEXT("Height"), C.Jib.NumStrips > 0 ? float(C.Jib.Strips[C.Jib.NumStrips - 1].ZTop - C.Jib.Strips[0].ZBottom) : 1.f);
 		Mid->SetScalarParameterValue(TEXT("Fade"), Livery.SailFade);
@@ -2928,6 +2976,8 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 	{
 		Eye = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(Helm->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 	}
+	// Stand at the raised helm so the sightline clears the coachroof even with crew hidden.
+	if (C.Type == EBoatType::Lagoon42) Eye = FVector(-2.62, 2.34, 3.68) * CmPerMeter;
 	// A ship's wheel (the frigate's double wheel, about 1.8 m across) fills the view from behind its hub: the eye stands at
 	// the weather side of it, clear of the rim, where her deck and sails show past it (Nov 30 2026). -SailingWheelEyeBehind
 	// keeps the helm's own head.

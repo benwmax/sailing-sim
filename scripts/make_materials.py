@@ -2990,12 +2990,25 @@ col *= 1.0 - 0.45 * contact;
 // Gelcoat (docs/gelcoat): the reflection is left to Lumen down to 15 deg under the horizon (the `guard` below), so the
 // water's olive goes in only past it.
 float3 rvw = reflect(-V, dot(n, V) < 0.0 ? -n : n);
+// The enclosed deck fittings reflect the liner and wood below them. The
+// hull's water guard would extinguish those highlights on vertical faces.
+#ifdef J22_FITTINGS
+float belowHorizon = 0.0;
+#elif defined(FLEET_SURFACE)
+bool fleetActive = GetPrimitiveData(Parameters).CustomPrimitiveData[0].x > 0.5;
+bool deckReflection = fleetActive && IsHull < 0.5 && aboveW > 12.0 &&
+                      (surf == 3 || surf == 4 || surf == 6 || surf == 13 || up > 0.1);
+float belowHorizon = deckReflection ? 0.0f : -rvw.z;
+#else
+float belowHorizon = -rvw.z;
+#endif
 // docs/gelcoat-rt: the lobe is rough enough for the radiance cache (and the haze weight is 0: Lumen traces any hazy pixel)
 // by 12 deg under the horizon, as before docs/gelcoat; the water's olive keeps its later start (seeW).
-float guard = saturate((-rvw.z - 0.08) * 6.0), seeW = saturate((-rvw.z - 0.25) * 4.0);
+float guard = saturate((belowHorizon - 0.08) * 6.0), seeW = saturate((belowHorizon - 0.25) * 4.0);
 float seeWater = seeW * side * (1.0 - smoothstep(0.0, 120.0, aboveW));
 float fresW = 0.04 + 0.96 * pow(1.0 - saturate(abs(dot(n, V))), 5.0);
 col = lerp(col, float3(0.045, 0.06, 0.05), seeWater * (0.18 + 0.6 * fresW) * max(gel, 0.3) * (1.0 - Metal));
+// @BOAT_FINISH@
 // Corner grime (docs/gelcoat): the global distance field 8 and 24 cm off the surface (0 in a corner, the offset in the
 // open) darkens where dirt settles and the sky can't reach, and dulls the coat there. docs/gelcoat-cost: sampled here, only
 // within 8 m (the grime fades out from 4 m), and never in Lumen's surface-cache capture or the ray-traced hits; GDF is
@@ -3009,6 +3022,9 @@ float AO = 1.0;
 }
 #endif
 float cornerK = (1.0 - AO) * (1.0 - smoothstep(400.0, 800.0, Depth)) * (1.0 - Metal) * (1.0 - Grain);
+#ifdef FLEET_SURFACE
+cornerK *= 1.0 - mappedDeck;
+#endif
 col *= 1.0 - 0.45 * cornerK;
 float3 base = col * lerp(1.0, 1.0 - 0.55 * Porosity, wetAll);
 AlbedoOut = base * (1.0 - metalOut * (1.0 - metChalk));   // metChalk: oxide powder on aluminium is a white dielectric
@@ -3038,7 +3054,7 @@ RoughOut = lerp(RoughOut, max(RoughOut, 0.45), guardS);
 CoatOut *= saturate(1.0 - 1.25 * guardS) * (1.0 - cornerK);
 RoughOut = lerp(RoughOut, max(RoughOut, 0.55), cornerK);
 float fw = 0.02 + 0.98 * pow(1.0 - saturate(-rvw.z), 5.0);
-F90Out = lerp(1.0, fw + 0.04, saturate(-rvw.z * 8.0));
+F90Out = lerp(1.0, fw + 0.04, saturate(belowHorizon * 8.0));
 F0Out *= F90Out;
 return normalize(n - grad);
 """
@@ -3143,7 +3159,227 @@ def masks_default():
     return tex
 
 
-def build_boat_surface(name, bend, packed=False):
+FLEET_FINISH = r"""
+// Part-space projections leave pack indices, caulk seams and livery UVs intact.
+// FleetDeck binds a visibility map only to the rigid shell it was baked from.
+FleetAO = 1.0;
+float mappedDeck = 0.0;
+[branch] if (fleetActive)
+{
+    SamplerState fsmp = View.MaterialTextureBilinearWrapedSampler;
+    float nearK = 1.0 - smoothstep(240.0, 780.0, Depth);
+    float soil = age < 0.0 ? 0.48f : dirtK;
+    if (surf == 6 || surf == 7)
+    {
+        // Turn the photograph with the builder's grain axis. The J-Class
+        // plank offsets keep adjacent boards from sharing the same knots.
+        float3 gn = gAxis == 0 ? hwAn.xyz : (gAxis == 1 ? hwAn.zxy : hwAn.yxz);
+        float2 board = gn.z >= gn.y ? g.xy : g.xz;
+        if (gn.x > max(gn.y, gn.z)) board = g.yz;
+        if (Surface > 17.5) board = 100.0 * (LUV2 + ldOfs);
+        float3 scan = Texture2DSample(FTeak, fsmp, board / float2(115,48)).rgb;
+        float fibre = clamp((scan.g - 0.225) * 6.4, -0.70, 0.60);
+        float timber = (1.0 - ldSeen) * (1.0 - smoothstep(0.38, 0.70, C.b));
+        col *= lerp(float3(1,1,1), (1.0 + fibre) * float3(1.035,0.86,0.72), timber);
+        float gloss = surf == 6 ? saturate(Coat) * (1.0 - woodFail) : 0.0f;
+        rough = lerp(rough, saturate(0.53 - 0.34 * gloss - 0.15 * fibre + 0.13 * soil), timber * 0.8);
+        coat = max(coat, gloss * (0.98 - 0.12 * soil));
+    }
+    else if (surf == 3 || surf == 4 || surf == 13)
+    {
+        float haze = clamp((Texture2DSample(FMetal, fsmp, hwP / float2(19,9)).r - 0.126) * 5.0, -0.42, 0.75) * nearK;
+        float rim = 0.0;
+#if !RAYHITGROUPSHADER && !defined(LUMEN_CARD_CAPTURE)
+        rim = smoothstep(0.9, 3.5, length(fwidth(n)) / max(length(fwidth(LP)), 0.01)) * nearK;
+#endif
+        if (surf == 13)
+        {
+            col = col * float3(1.1,1.28,1.55) + (0.009 + 0.04 * rim + 0.026 * haze) * soil;
+            rough = clamp(0.32 + haze * 0.32 - 0.16 * rim + 0.09 * soil, 0.18, 0.65);
+        }
+        else
+        {
+            rough = clamp((surf == 3 ? 0.105f : 0.215f) + 0.30 * haze + 0.06 * soil - 0.095 * rim + 0.14 * cav + 0.18 * metChalk, 0.075, 0.61);
+            col *= (1.0 - 0.34 * haze) * float3(0.98,1.02,1.07);
+        }
+    }
+    else if (surf == 14)
+    {
+        // Woven hiking wings and trampolines: sky glances off the crowns
+        // of the threads. Filter the open mesh out at subpixel spacing.
+        float meshFade = 0.0;
+        float2 weave = hwP / 0.78;
+#if !RAYHITGROUPSHADER && !defined(LUMEN_CARD_CAPTURE)
+        meshFade = 1.0 - smoothstep(0.25,0.65,max(fwidth(weave.x), fwidth(weave.y)));
+#endif
+        float2 strands = 0.5 + 0.5 * cos(6.283185 * weave);
+        float yarn = max(strands.x, strands.y);
+        float grazing = pow(1.0 - saturate(abs(dot(n,V))), 2.0);
+        col *= (1.0 + 0.85 * meshFade * (yarn - 0.70)) * float3(1.05,1.14,1.27);
+        col += float3(0.010,0.015,0.024) * (0.35 + grazing) * (0.55 + vn);
+        rough = saturate(rough - 0.21 * grazing - 0.13 * meshFade * yarn);
+    }
+    else if ((surf == 1 || surf == 2) && PaintWear < 0.5)
+    {
+        float spots = smoothstep(0.10, 0.53, Texture2DSample(FSpots, fsmp, hwP / 52.0).r) * nearK;
+        float deposit = spots * soil;
+        // Keep dried spray mostly in the highlights. In recessed tread
+        // it binds more dirt. Keep the original wear on neglected decks.
+        if (surf == 2) col = lerp(col, C.rgb, 0.38 * (1.0 - soil * soil) * (1.0 - cav));
+        col *= 1.0 - deposit * float3(0.33,0.36,0.39) * saturate(0.22 + 0.20 * up + 0.5 * cav);
+        float polish = gel * (1.0 - 0.65 * soil);
+        rough = saturate(lerp(rough, 0.14, polish) + 0.23 * deposit);
+        coat = max(coat, polish) * (1.0 - 0.5 * deposit);
+    }
+
+    float openSky = 1.0;
+    [branch] if (DetailOn > 0.5 && DeckSpan > 0.0 && Depth < 1400.0)
+    {
+        float2 deckUV = 0.5 + LP.xy * float2(1,2) / max(DeckSpan, 1.0);
+        float3 vis = Texture2DSample(DeckMap, fsmp, deckUV).rgb;
+        // Reject lower decks and the underside of overhangs. The height
+        // tolerance accommodates quantisation of the packed blue channel.
+        float dz = abs(vis.b - (0.08 + LP.z / max(200.0, DeckSpan / 7.0)));
+        mappedDeck = step(0.08, vis.b) * (1.0 - smoothstep(0.025, 0.065, dz))
+                   * smoothstep(0.2,0.85,hwAn.z) * step(0.0, dot(n, V) * dot(n, cross(LX,LY)))
+                   * (1.0 - smoothstep(750.0, 1400.0, Depth));
+        float2 blocked = (1.0 - vis.rg) * mappedDeck;
+        FleetAO = 1.0 - dot(blocked, float2(0.30,0.36));
+        col *= 1.0 - min(0.77, dot(blocked, float2(0.60,0.32)));
+        openSky -= blocked.y;
+    }
+#if !RAYHITGROUPSHADER && !defined(LUMEN_CARD_CAPTURE)
+    // Local fill follows the current sky and sun. Keep the water-facing
+    // topsides, cloth and oxidised finishes on their existing lighting.
+    if (DetailOn > 0.5 && IsHull < 0.5 && surf > 0 && surf <= 7 && Metal < 0.5)
+    {
+        float3 sky = MaterialExpressionSkyLightEnvMapSample(float3(0,0,1), 1.0);
+        float skyY = dot(sky, float3(0.2126,0.7152,0.0722));
+        float3 tint = clamp((sky + 0.005) / (skyY + 0.005), 0.62, 1.6);
+        float skySide = 1.0 - smoothstep(-0.1, 0.65, dot(dot(n,V) < 0.0 ? -n : n, FleetSun));
+        float fill = openSky * skyY / (skyY + 0.025);
+        col *= lerp(float3(1,1,1), tint, fill * (0.34 + 0.60 * skySide)) * (1.0 + 0.19 * fill * skySide);
+    }
+#endif
+}
+"""
+
+
+def build_fleet_visibility():
+    """Import the two visibility radii and projected height as linear masks."""
+    folder = os.path.join(REPO_DIR, "Inputs", "boat-detail", "fleet")
+    for filename in sorted(os.listdir(folder)):
+        if not filename.startswith("T_DeckVisibility_") or not filename.endswith(".png"):
+            continue
+        tex = scan_texture(filename[:-4], os.path.join(folder, filename), "/Game/Boats/Detail/Fleet", "colour")
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        tex.set_editor_property("srgb", False)
+        tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_VEHICLE)
+        unreal.EditorAssetLibrary.save_loaded_asset(tex)
+
+
+J22_FINISH = r"""
+// UV1 is reserved for the pack index. Project in part centimetres so the
+// grain runs fore and aft and the finish moves with the helm and the boat.
+float3 jn = abs(float3(dot(n, LX), dot(n, LY), dot(n, cross(LX, LY))));
+float jTime = age < 0.0 ? 0.46f : timeK;
+float jDirt = age < 0.0 ? 0.57f : dirtK;
+float jNear = 1.0 - smoothstep(160.0, 600.0, Depth);
+SamplerState jsmp = View.MaterialTextureBilinearWrapedSampler;
+if (surf == 6 || surf == 7)
+{
+    bool bare = surf == 7;
+    bool ply = !bare && JSlot.x < 0.5;
+    float2 face = jn.z >= jn.y ? LP.xy : LP.xz;
+    if (jn.x > max(jn.z, jn.y)) face = LP.yz;
+    float2 uvWood = face / (ply ? float2(96, 65) : float2(112, 36)) + float2(0.73, 0.48);
+    float3 teakSample = Texture2DSample(JTeak, jsmp, uvWood).rgb;
+    // Linear reflectance relative to the mean of the scan. Use the same
+    // pores in the varnish gloss and in the wood under it.
+    float fibre = clamp((teakSample.g - 0.225) * 6.4, -0.70, 0.60);
+    float3 timber = C.rgb * (1.0 + fibre) * (bare ? float3(0.78, 0.76, 0.74) : float3(0.70, 0.69, 0.72));
+    if (ply)
+    {
+        float gap = 30.0 - abs(LP.y);
+        float margin = min(gap, min(LP.x + 57.0, 7.0 - LP.x));
+        // Water sits beside the guides. The rounded perimeter wears pale.
+        timber *= 1.0 - 0.48 * jDirt * (1.0 - smoothstep(0.3, 4.2, gap)) * (0.5 + vn);
+        timber = lerp(timber, float3(0.42, 0.25, 0.13), jTime * (1.0 - smoothstep(0.0, 0.7, margin)));
+        // Alternating veneers under the rounded edge of the sliding cover.
+        float endGrain = (1.0 - smoothstep(0.1, 0.65, jn.z)) * (1.0 - smoothstep(55.0, 145.0, Depth));
+        timber *= 1.0 + endGrain * (0.16 * sin((LP.z + 0.086 * LP.x) * 14.0) - 0.18);
+    }
+    // Keep the worn film aligned with the photographed pores.
+    float worn = saturate(jDirt * jDirt * (0.5 + vn - 0.45 * fibre));
+    float silver = bare ? 0.58f * jDirt : 0.56f * worn;
+    timber = lerp(timber, dot(timber, float3(0.3,0.59,0.11)) * float3(1.08,1.02,0.94), silver);
+    // Leave the ageing pass in control as the varnish fails.
+    col = lerp(timber, col, 0.55 * smoothstep(0.62, 0.98, jDirt));
+    rough = saturate((bare ? 0.52f : 0.19f) - 0.13 * fibre + 0.13 * jDirt + 0.28 * worn);
+    // The clear lobe carries a sharper reflection than the satin grain.
+    coat = bare ? 0.0f : (0.95 - 0.13 * jDirt) * (1.0 - 0.82 * worn);
+}
+else if (surf == 3 || surf == 4 || surf == 13)
+{
+    float2 plane = jn.z > max(jn.x, jn.y) ? LP.xy : (jn.x > jn.y ? LP.yz : LP.xz);
+    float finish = Texture2DSample(JMetal, jsmp, plane / float2(19, 9)).r;
+    float haze = clamp((finish - 0.126) * 5.0, -0.42, 0.75) * jNear;
+    float edge = 0.0;
+#if !RAYHITGROUPSHADER && !defined(LUMEN_CARD_CAPTURE)
+    edge = smoothstep(0.9, 3.5, length(fwidth(n)) / max(length(fwidth(LP)), 0.01)) * jNear;
+#endif
+    // Plain-top winch at the cabin's aft corner. A raking grip on the
+    // 60 mm barrel, with smooth flared shoulders and a black top flange.
+    float2 hub = LP.xy - float2(-43.0, sign(LP.y) * 58.0);
+    float radius = length(hub);
+    float winch = step(80.0, LP.z) * (1.0 - smoothstep(4.5, 5.0, radius));
+    if (surf == 13)
+    {
+        // Black composite mouldings develop a satin grey on the high spots.
+        col = col * float3(1.1,1.28,1.55) + (0.009 + 0.04 * edge + 0.026 * haze) * jTime;
+        rough = clamp(0.32 + haze * 0.32 - 0.16 * edge + 0.09 * jDirt, 0.18, 0.65);
+    }
+    else
+    {
+        // Stainless socket and polished rails, satin aluminium drum.
+        rough = clamp((surf == 3 ? 0.105f : 0.215f) + 0.30 * haze + 0.06 * jDirt - 0.095 * edge + 0.14 * cav, 0.075, 0.61);
+        col *= (1.0 - 0.34 * haze) * float3(0.98,1.02,1.07);
+        col = lerp(col, float3(0.82,0.84,0.86), edge * (0.24 + 0.4 * jTime));
+        // A little diffuse scatter from the brushed oxide on the drum.
+        metalOut *= 1.0 - 0.17 * winch;
+    }
+    if (winch > 0.0 && radius > 1.8 && radius < 3.25)
+    {
+        float grip = 1.0 - smoothstep(0.12, 0.48, jn.z);
+        float gripDetail = 1.0 - smoothstep(50.0, 135.0, Depth);
+        float angle = atan2(hub.y, hub.x) * 48.0 - 2.2 * LP.z;
+        float rib = lerp(0.4, smoothstep(-0.4, 0.95, cos(angle)), gripDetail);
+        float3 tangent = (LY * hub.x - LX * hub.y) / radius;
+        grad += tangent * (0.24 * sin(angle) * grip * gripDetail);
+        col = lerp(col, float3(0.038, 0.047, 0.056) * (0.68 + 0.66 * rib + haze), grip);
+        rough = lerp(rough, 0.49 - 0.24 * rib + 0.15 * haze, grip);
+        metalOut = lerp(metalOut, 0.36, grip);
+    }
+}
+"""
+
+
+def build_j22_fittings():
+    """Import shared scans and build the hero's dedicated fittings shader."""
+    folder = "/Game/Boats/J22Hero/Textures"
+    maps = {}
+    for key in ("Teak", "Metal", "Spots"):
+        name = "T_J22H_" + key
+        src = os.path.join(REPO_DIR, "Inputs", "j22-hero", "finishes", name + ".jpg")
+        tex = scan_texture(name, src, folder, "colour" if key == "Teak" else "rough")
+        tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_VEHICLE)
+        unreal.EditorAssetLibrary.save_loaded_asset(tex)
+        if key != "Spots":   # spots are sampled on the moulded surfaces in import_j22_hero.py
+            maps["J" + key] = tex
+    build_boat_surface("M_J22Fittings", False, packed=True, finishes=maps)
+
+
+def build_boat_surface(name, bend, packed=False, finishes=None):
     """M_BoatSurface / M_BoatMast: one lit surface for every part of a boat model, set by material instances;
     the mast's variant bends fore and aft (BendCm at mid-height, a half-sine over BendHeightCm). M_BoatPacked
     (pc/boat-slots) is the same surface with each face's values picked from its pack's entries by UV1.x."""
@@ -3223,18 +3459,40 @@ def build_boat_surface(name, bend, packed=False):
     if packed:
         sel = custom(mat, PACK_SELECT_CODE, ["PackUV"] + [f"P{k}{s}" for k in range(PACK_SIZE) for s in "CAB"], unreal.CustomMaterialOutputType.CMOT_FLOAT4,
                      -1150, -400, extra_outputs=[(f"o{p}", F1) for p in PACK_OUTS])
-        connect(node(mat, unreal.MaterialExpressionTextureCoordinate, -1400, -500, coordinate_index=1), "", sel, "PackUV")
+        pack_uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -1400, -500, coordinate_index=1)
+        connect(pack_uv, "", sel, "PackUV")
         for k in range(PACK_SIZE):
             for j, s in enumerate("CAB"):
                 connect(vector(mat, f"P{k}{s}", (0, 0, 0, 1), -2200 - 200 * j, -900 + 70 * k), "RGBA", sel, f"P{k}{s}")
         ins["C"] = (sel, "")
         ins.update({p: (sel, f"o{p}") for p in PACK_OUTS})
-    c = custom(mat, BOAT_HASH_HLSL + BOAT_CODE, ["C", "R", "Metal", "Coat", "NonSkid", "Porosity", "Grain", "Age", "Care", "LP", "WP", "N", "LX", "LY", "WaterZ", "WetBand", "DeckWet",
+    finish_inputs = {}
+    if finishes:
+        finish_inputs["JSlot"] = pack_uv
+        for i, (pin, tex) in enumerate(finishes.items()):
+            kind = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR if pin == "JTeak" else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE
+            finish_inputs[pin] = node(mat, unreal.MaterialExpressionTextureObject, -2400, 500 + i * 140, texture=tex, sampler_type=kind)
+    else:
+        for i, key in enumerate(("Teak", "Metal", "Spots")):
+            tex = unreal.load_asset("/Game/Boats/J22Hero/Textures/T_J22H_" + key)
+            kind = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR if key == "Teak" else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE
+            finish_inputs["F" + key] = node(mat, unreal.MaterialExpressionTextureObject, -2400, 500 + i * 140, texture=tex, sampler_type=kind)
+        finish_inputs["DeckMap"] = node(mat, unreal.MaterialExpressionTextureObjectParameter, -2400, 950,
+                                        parameter_name="DeckVisibilityMap", texture=masks_default(), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        finish_inputs["DeckSpan"] = scalar(mat, "DeckSpanCm", 0.0, -2400, 1100)
+        finish_inputs["FleetSun"] = node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -2400, 1220)
+    code = BOAT_CODE.replace("// @BOAT_FINISH@", J22_FINISH if finishes else FLEET_FINISH)
+    if finishes:
+        code = "#define J22_FITTINGS 1\n" + code + "\n#undef J22_FITTINGS\n"
+    else:
+        code = "#define FLEET_SURFACE 1\n" + code + "\n#undef FLEET_SURFACE\n"
+    c = custom(mat, BOAT_HASH_HLSL + code, ["C", "R", "Metal", "Coat", "NonSkid", "Porosity", "Grain", "Age", "Care", "LP", "WP", "N", "LX", "LY", "WaterZ", "WetBand", "DeckWet",
                                 "Wear", "IsHull", "WearScale"] + [f"CD{k}" for k in list(range(7)) + list(range(10, 16))]
                + ["Surface", "GrainUp", "Depth", "DetailOn", "V", "SprayWet", "Rain", "Puddle", "Time", "GDF", "Wash", "WashSide"] + [pin for pin, _ in BOAT_DETAIL_MAPS]
                + [pin for pin, _ in BOAT_OWN_PINS] + ["PUV", "LUV2", "LUV3"] + [pin for pin, _ in BOAT_LAID_PARAMS]
-               + ["NameTex", "NameRect", "NameColour", "NameSpan", "VC", "GrainScale", "PaintWear"],
-               F3, -900, 200, extra_outputs=[("AlbedoOut", F3), ("F0Out", F3), ("RoughOut", F1), ("CoatOut", F1), ("F90Out", F1)])
+               + ["NameTex", "NameRect", "NameColour", "NameSpan", "VC", "GrainScale", "PaintWear"] + list(finish_inputs),
+               F3, -900, 200, extra_outputs=[("AlbedoOut", F3), ("F0Out", F3), ("RoughOut", F1), ("CoatOut", F1), ("F90Out", F1)]
+               + ([] if finishes else [("FleetAO", F1)]))
     view = node(mat, unreal.MaterialExpressionCameraVectorWS, -1600, 1050)
     # Frigate: the grain's axis from the mesh's Grain colour attribute (white, the default without one, keeps the part's X).
     connect(node(mat, unreal.MaterialExpressionVertexColor, -1600, 1250), "", c, "VC")
@@ -3245,7 +3503,7 @@ def build_boat_surface(name, bend, packed=False):
                      (params["Rain"], "Rain"), (params["Puddle"], "Puddle"), (node(mat, unreal.MaterialExpressionTime, -1600, 1150), "Time"),
                      (params["Wash"], "Wash"), (params["WashSide"], "WashSide")):
         connect(src, "", c, pin)
-    for pin, t in detail_tex.items():
+    for pin, t in {**detail_tex, **finish_inputs}.items():
         connect(t, "", c, pin)
     # J-Class 15: a laid deck (kind 18) reads UV1-3 (the deck's own maps, export_game.py) behind the LaidDeck static switch,
     # so every other instance compiles without the extra interpolators; LaidA..LaidE and LaidCaulk are its numbers.
@@ -3284,6 +3542,8 @@ def build_boat_surface(name, bend, packed=False):
     connect(c, "F0Out", slab, "F0")
     connect(c, "F90Out", slab, "F90")
     connect(c, "RoughOut", slab, "Roughness")
+    if not finishes:
+        MEL.connect_material_property(c, "FleetAO", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
     # Substrate's slab takes a tangent-space normal: the custom node works in world space, so transform it.
     to_tangent = node(mat, unreal.MaterialExpressionTransform, -600, 400)
     to_tangent.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD)
@@ -3534,6 +3794,152 @@ return 1.0 - (1.0 - cover) * win;"""
 SAIL_WEAR_SPLIT = """sTime = saturate(0.25 * (1.0 - exp(-Age / 0.75)) + 0.75 * (1.0 - exp(-Age / 18.0)));
     sDirt = saturate((1.0 - exp(-Age)) * (0.15 + 0.85 * (1.0 - saturate(Care))));"""
 
+LIVE_SAIL_FINISH = r"""
+// UV0 measures the unstrained cloth in metres. Scale the reinforcement
+// patterns with the sail but keep stitching and yarn at their real sizes.
+if (liveSuit && Detail > 0.5)
+{
+    bool dyedPanels = Layout > 0.5 && Layout < 2.5;
+    bool membrane = Layout > 3.5 && Layout < 4.5;
+    bool nylon = Layout > 4.5;
+    float sizeK = clamp(Height / 7.6, 0.75, 3.8);
+    float cutScale = clamp(sizeK,1.0,2.3);
+    float jPx = max(0.0003, Depth * 0.0000125);
+    float clothOnly = (1.0 - win) * (1.0 - mark);
+    float jNear = 1.0 - smoothstep(460.0, 1350.0, Depth);
+    float jBack = saturate(-dot(Nf, normalize(SunDir)));
+    float jSun = saturate(dot(Nf, normalize(SunDir)));
+    float jSky = 1.0 - jSun;
+    // Fill on the shadow face follows the sky. The transmitted part
+    // stays warm, with a stronger contrast where layers overlap.
+    float3 jTint = float3(1,1,1);
+#if !RAYHITGROUPSHADER && !defined(LUMEN_CARD_CAPTURE)
+    float3 js = MaterialExpressionSkyLightEnvMapSample(float3(0,0,1), 1.0);
+    float jy = dot(js, float3(0.2126,0.7152,0.0722));
+    jTint = lerp(jTint, clamp((js + 0.005) / (jy + 0.005),0.68,1.58), 0.58 * jSky * jy / (jy + 0.03));
+#endif
+    // Trim tapes at three heights. Stop short of the bolt rope and the
+    // leech hem. The main's tapes pass between the two sets of numbers.
+    float3 heights = isJib ? float3(0.23,0.49,0.73) : float3(0.245,0.447,0.764);
+    float3 gaps = abs(UV1.y - heights) * Height;
+    float lineDist = min(gaps.x,min(gaps.y,gaps.z));
+    float endGap = min(UV0.x - 0.095, UV2.x - 0.115);
+    float halfTape = 0.019 * cutScale;
+    float tape = (1.0 - smoothstep(halfTape-jPx,halfTape+jPx,lineDist)) * smoothstep(-jPx,jPx,endGap);
+    tape *= saturate(2.0*halfTape/jPx) * clothOnly;
+    if (dyedPanels || cotton || nylon) tape = 0.0;
+    float tick = (1.0 - smoothstep(0.005-jPx,0.005+jPx,abs(UV1.x - 0.48) * (UV0.x+UV2.x))) * tape;
+
+    // Overlapped seams with a double row of thread. Bridge the jump
+    // between the fine stitch normals and the silhouette of a distant seam.
+    // Keep the lap on the actual seam, including the radial sections of
+    // multihull sails and the head of a spinnaker.
+    float lap = (frac(panelCoord / pw + 0.5) - 0.5) * pw;
+    float edge = seamDist - (cotton ? 0.0159f : 0.013f);
+    float folded = 1.0 - smoothstep(-jPx, jPx, edge);
+    float strand = (1.0 - smoothstep(0.0006,0.0015+jPx,abs(edge + 0.003))) * saturate(0.0025/jPx);
+    float lapRise = exp(-abs(edge) / 0.005) * sign(lap) * jNear;
+    float2 acrossSeam = float2(-LeechLean,1.0) / leechK;
+    if (cotton) acrossSeam = float2(-1.0,-LeechLean) / leechK;
+    if (Layout > 3.5) acrossSeam = float2(0.0,1.0);
+    if (Layout > 2.5 && Layout < 3.5 && UV1.y < 0.55) acrossSeam = normalize(float2(UV1.y,1.001-UV1.x));
+    float2 jSlope = acrossSeam * (0.12 * lapRise + 0.055 * sin(UV0.x * 61.0 + panel * 4.0) * exp(-seamDist * 25.0) * jNear);
+    float hem = min(min(UV0.x - 0.038*cutScale,UV2.x - 0.046*cutScale),UV0.y - 0.047*cutScale);
+    float binding = 1.0 - smoothstep(-jPx,jPx,hem);
+    float rim = (1.0 - smoothstep(0.001,0.004+jPx,abs(hem))) * saturate(0.006/jPx);
+
+    // Five tapered reinforcing panels radiate from the clew. A rolled
+    // foot takes a few longer diagonal folds out of the lower corners.
+    float jRadius = sqrt(cr2);
+    float gores = cth * (5.0 / 1.5707963);
+    float fanDist = abs(frac(gores + 0.5) - 0.5) * jRadius * 0.31416;
+    float reach = ((isJib ? 0.48f : 0.64f) + 0.09 * sin(floor(gores) * 2.1)) * sizeK;
+    float fan = 1.0 - smoothstep(reach-jPx,reach+jPx,jRadius);
+    float fanSeam = max(fan * (1.0 - smoothstep(0.004,0.009+jPx,fanDist)),
+                     1.0 - smoothstep(0.002,0.007+jPx,abs(jRadius-reach)));
+    float2 fromTack = max(UV0.xy,float2(0.001,0.001));
+    float tRad = length(fromTack);
+    float tAngle = atan2(fromTack.y,fromTack.x);
+    float2 pull = float2(-fromTack.y,fromTack.x) / tRad;
+    float tension = exp(-tRad * 1.55) * smoothstep(0.06,0.28,tRad) * jNear;
+    float rake = sin(23.0*tAngle + 2.8*tRad + 1.7*sin(7.0*tAngle));
+    jSlope += 0.19 * tension * pull * rake;
+    jSlope += 0.16 * jNear * exp(-jRadius * 1.45) * float2(cb,ca) / jRadius * sin(25.0*cth + 4.1*jRadius);
+    // Broad, uneven gathers beside the bolt rope, fading into the belly.
+    float gather = exp(-UV0.x * 3.5) * (0.4 + 0.6 * sin(5.4*UV0.y + 0.8)) * jNear;
+    float folds = 31.0*UV0.y + 6.0*UV0.x + 1.35*sin(8.3*UV0.y - 5.0*UV0.x);
+    jSlope.y += 0.13 * gather * sin(folds);
+    // A short strip of webbing spreads each hank load onto the luff.
+    float stations = rigData.y + 1.0;
+    float tabY = abs(frac(UV1.y * stations + 0.5) - 0.5) * Height / stations;
+    float tabDist = max(tabY - 0.024, UV0.x + 0.45 * tabY - 0.098);
+    float tabK = rigData.y > 0.5 ? (1.0 - smoothstep(-jPx,jPx,tabDist)) * step(0.5/stations,min(UV1.y,1.0-UV1.y)) : 0.0f;
+    float tabRim = tabK * (1.0 - smoothstep(0.001,0.004+jPx,abs(tabDist+0.006)));
+    // Cotton already reads the dedicated duck weave. Film, unlike Dacron,
+    // has a fine reinforcement grid and no raised polyester weave.
+    float texK = 1.0 - smoothstep(100.0,400.0,Depth);
+    if (!cotton && !film && !membrane && texK > 0.0)
+    {
+        float2 threads = Texture2DSample(ClothN, View.MaterialTextureBilinearWrapedSampler, UV0/0.04).rg * 2.0 - 1.0;
+        jSlope -= (nylon ? 0.38f : 0.8f) * texK * threads;
+    }
+    NormalTS = normalize(NormalTS - clothOnly * float3(jSlope,0.0));
+
+    float shade = 1.0 - 0.065 * min(layers,3.0) - 0.11 * binding - 0.15 * rim
+        - 0.085 * folded - 0.22 * strand - 0.075 * fan - 0.22 * fanSeam;
+    shade *= 1.0 - 0.16 * abs(gather) * pow(saturate(cos(folds)),4.0) - 0.14 * tension * rake * rake;
+    // Flaking creases and seam gathers also interrupt transmitted light.
+    // This keeps thin folds legible when seen from the shadow side.
+    float puckerShade = saturate(abs(lapRise) * 0.13 + 0.11 * crinkle + 0.10 * fold
+                      + 0.18 * tabK + 0.27 * tabRim + 0.12 * jNear * abs(gather * sin(folds)));
+    shade *= 1.0 - puckerShade;
+    float panelGain = (panel - 0.5) * 0.105;
+    float3 whiteBalance = float3(1.015,1.055,1.115);
+    if (dyedPanels || nylon) whiteBalance = float3(0.98,0.98,1.00);
+    if (cotton) whiteBalance = float3(0.89,0.91,0.96);
+    col *= lerp(float3(1,1,1), jTint * whiteBalance * (1.08 + 0.19 * jSky + panelGain) * max(0.42,shade), clothOnly);
+    Transmit *= lerp(float3(1,1,1), float3(1.22,1.26,1.33) * (1.0 + 0.34 * jBack + panelGain)
+                     * (1.0 - 0.5 * fan) * (1.0 - 0.55 * fanSeam) * (1.0 - 0.42 * binding), clothOnly);
+    Transmit *= 1.0 - clothOnly * (0.65 * puckerShade + 0.36 * tabK);
+    // A heavy pocket casts a soft shadow beyond the stitched edge. Keep
+    // the whole batten visible on a square top, even from the helm.
+    float pocketShade = FullBattens * (1.0 - smoothstep(0.026,0.062+jPx,battenDist)) * saturate(0.065/jPx);
+    col *= 1.0 - 0.22 * pocketShade * clothOnly;
+    Transmit *= 1.0 - 0.50 * pocketShade;
+    if (film || membrane)
+    {
+        // Diagonal scrim on the clear laminate and a wider spread of
+        // fibres on the black racing membrane. Fade before aliasing.
+        float2 uvBias = float2(UV0.x+UV0.y,UV0.x-UV0.y);
+        float pitch = film ? 0.064f : 0.16f;
+        float2 gapsBias = abs(frac(uvBias / pitch + 0.5) - 0.5) * pitch;
+        float scrimK = (1.0-smoothstep(0.0008,0.002+jPx,min(gapsBias.x,gapsBias.y)))
+                     * saturate(0.004/jPx) * (1.0-smoothstep(0.12,0.4,jPx/pitch));
+        float sleeve = 1.0 - smoothstep(0.095-jPx,0.095+jPx,UV0.x);
+        float edging = saturate(max(sleeve,binding) + pocketShade + 0.55 * fan + 0.32 * folded);
+        if (film)
+        {
+            float3 filmCol = col * float3(0.69,0.78,0.86) * (1.0 - 0.55*scrimK);
+            col = lerp(col, lerp(filmCol,float3(0.022,0.039,0.054),0.90*edging),clothOnly);
+            Transmit *= 1.0 - 0.92*edging;
+        }
+        else
+        {
+            col += (0.028 + 0.065*scrimK + 0.09*fibre) * float3(0.78,0.87,1.0) * clothOnly;
+            col *= 1.0 - 0.65 * edging * clothOnly;
+        }
+        Rough = lerp(Rough,0.245 + 0.18*edging + 0.10*scrimK,clothOnly);
+    }
+    float3 tapeInk = membrane ? float3(0.72,0.77,0.78) : float3(0.018,0.070,0.155);
+    col = lerp(col, tapeInk * (0.85 + 0.4*jSun), tape);
+    col = lerp(col, float3(0.55,0.62,0.67), tick);
+    Transmit *= 1.0 - 0.90 * tape;
+    Rough = lerp(Rough,0.37,tape);
+    Rough = saturate(Rough + clothOnly * (0.055 * folded + 0.05 * binding - 0.07 * (1.0-sTime)));
+}
+"""
+
+
 SAIL_CODE = r"""
 // Visual V3 sail cloth. UV0: metres (x along the chord from the luff, y up from the foot); UV1: normalized planform;
 // UV2.x: metres from the leech. Crosscut seams every 0.9 m, batten pockets on the main's leech, the class insignia and
@@ -3548,8 +3954,17 @@ SAIL_CODE = r"""
 // the dinghies). The batten pockets and the coloured panels follow the same lines.
 float leechK = sqrt(1.0f + LeechLean * LeechLean);
 float alongLeech = UV0.y * leechK + LeechLean * UV2.x / leechK;
+float4 rigData = GetPrimitiveData(Parameters).CustomPrimitiveData[0];
+bool liveSuit = rigData.x > 0.5;
+bool isJib = rigData.x == 2.0;
+bool film = rigData.z > 0.5;
+bool cotton = liveSuit && Cloth > 0.5;
+// The J-Class builder specifies vertical 18-inch cotton panels with a
+// 1.25 inch lap. The cloth width is measured perpendicular to the leech.
+float panelCoord = cotton ? UV2.x / leechK : alongLeech;
 float pw = max(PanelWidth, 0.2f);
-float seamDist = abs(frac(alongLeech / pw + 0.5f) - 0.5f) * pw;
+if (cotton) pw = 0.42545;
+float seamDist = abs(frac(panelCoord / pw + 0.5f) - 0.5f) * pw;
 float leechLen = Height * leechK;
 if (Layout > 4.5)
 {
@@ -3575,12 +3990,15 @@ else if (Layout > 2.5)
 }
 float seam = 1.0 - smoothstep(0.006, 0.010, seamDist);
 float batten = 0.0;
+float battenDist = 100.0;
 int nb = (int)BattenCount;
 for (int i = 1; i <= 8; i++)
 {
     if (i > nb) break;
     float vb = float(i) / (BattenCount + 1.0f);
     float len = FullBattens > 0.5f ? 50.0f : 0.45f + 0.25f * float(i == 2 || i == 3);
+    if (isJib && FullBattens < 0.5) len = min(0.38,0.20*(UV0.x+UV2.x));
+    if (Battens > 0.5 && UV2.x < len) battenDist = min(battenDist,abs(alongLeech - vb * leechLen));
     batten = max(batten, (1.0 - smoothstep(0.018, 0.026, abs(alongLeech - vb * leechLen))) * (1.0 - smoothstep(len - 0.02, len, UV2.x)));
 }
 batten *= Battens;
@@ -3633,7 +4051,7 @@ if (Marks > 0.5)
 }
 // A faint weave and the panels' slight tone differences.
 float weave = 0.5 + 0.5 * sin(UV0.x * 1400.0) * sin(UV0.y * 1400.0);
-float panel = frac(sin(floor(alongLeech / pw) * 12.9898) * 43758.5453);
+float panel = frac(sin(floor(panelCoord / pw) * 12.9898) * 43758.5453);
 if (Layout > 4.5) panel = frac(sin((UV1.y > 0.74 ? 40.0 + floor(UV1.x * 7.0) : floor(UV0.y / pw)) * 12.9898) * 43758.5453);
 float3 base = C.rgb;
 if (Layout > 0.5 && Layout < 1.5)
@@ -3809,7 +4227,9 @@ if (Detail > 0.5)
         if (j > nb) break;
         float vb = float(j) / (BattenCount + 1.0f);
         float off = abs(abs(alongLeech - vb * leechLen) - 0.024);
-        stitch = max(stitch, (1.0 - smoothstep(0.0004, 0.0010, off)) * Battens * step(UV2.x, FullBattens > 0.5f ? 50.0f : 0.72f) * fineK);
+        float pocket = FullBattens > 0.5f ? 50.0f : 0.72f;
+        if (isJib && FullBattens < 0.5) pocket = min(0.38,0.20*(UV0.x+UV2.x));
+        stitch = max(stitch, (1.0 - smoothstep(0.0004, 0.0010, off)) * Battens * step(UV2.x, pocket) * fineK);
     }
     float elastic = batten * (1.0 - smoothstep(0.035, 0.045, UV2.x));
     layers += 2.0 * batten;
@@ -4006,14 +4426,77 @@ Rough = min(Rough + 0.08 * crinkle, 0.9);                          // the resin 
 Rough = Age >= 0.0 ? lerp(saturate(Rough + 0.17 * sTime + 0.06 * sDirt - 0.12 * (1.0 - sTime)), 0.3, sTape) : Rough;   // texture loop: new resin's sheen, then matt
 if (Layout > 3.5 && Layout < 4.5) Rough = lerp(0.3, 0.42, fibre) + 0.1 * fold;     // the film's gloss; the fibres stand proud of it
 Rough = lerp(Rough, Detail > 0.5 ? 0.04 : 0.08, win);              // the window's vinyl (its creases are the cloth's, in the normal)
+//@LIVE_SAIL_FINISH@
 return col;
-""".replace("//@JIB_WINDOW@", JIB_WINDOW).replace("//@SAIL_WEAR_SPLIT@", SAIL_WEAR_SPLIT)
+""".replace("//@JIB_WINDOW@", JIB_WINDOW).replace("//@SAIL_WEAR_SPLIT@", SAIL_WEAR_SPLIT).replace("//@LIVE_SAIL_FINISH@", LIVE_SAIL_FINISH)
+
+
+# Commonwealth's separate sail meshes carry the flat pattern in metres (shipkit/frigate/sails.py).
+# 24 inch flax duck with a 1.5 inch lap. Square cloths meet at the centre, staysails follow the leech.
+SHIP_CANVAS = r"""
+float x = lerp(UV0.x, UV2.x, ForeAft);
+float y = 1.0 - UV0.y;
+float q = x / 0.5715;
+float d = (frac(q + 0.5) - 0.5) * 0.5715;
+float px = max(0.0005, 0.5 * fwidth(x));
+float lap = 1.0 - smoothstep(0.01905-px,0.01905+px,abs(d));
+float nearK = saturate(0.01905 / px);
+lap *= nearK;
+float stitch = (1.0 - smoothstep(0.001-px,0.001+px,abs(abs(d)-0.014))) * saturate(0.001/px);
+stitch *= smoothstep(-0.4,0.1,sin(510.0*y)) * saturate(0.007/max(0.0005,fwidth(y)));
+float2 edge = min(UV1,1.0-UV1);
+float border = 1.0 - smoothstep(0.009,0.014,min(edge.x,edge.y));
+float guard = 1.0 - smoothstep(0.045,0.102,edge.x+edge.y);
+float heavy = saturate(lap + 0.95*border + 0.7*guard);
+float lot = frac(sin(floor(q)*83.72+2.3)*185.37) - 0.5;
+float fold = 6.2831853*q + 0.19*sin(3.0*y+q);
+float gather = 48.0*x+1.1*sin(y*4.5+q);
+float ripple = exp2(-edge.y*22.0)*saturate(0.025/px);
+float slope = 0.075*sin(fold)*saturate(0.10/px) + 0.14*sin(gather)*ripple;
+slope += 0.19 * sign(d) * (1.0-smoothstep(0.001,0.008,abs(abs(d)-0.01905))) * saturate(0.005/px);
+NormalTS = normalize(float3(slope,0.034*sin(3.0*y+q)*nearK,1.0));
+Transmit = C.rgb * (0.40 - 0.31*heavy);
+return C.rgb * (0.97 + 0.096*lot*saturate(0.10/px) - 0.24*heavy - 0.28*stitch - 0.043*ripple*cos(gather));
+"""
+
+
+def build_ship_canvas():
+    mat = new_material("M_ShipCanvas")
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    c = custom(mat, SHIP_CANVAS, ["C", "UV0", "UV1", "UV2", "ForeAft"], f3, -500, 100,
+               extra_outputs=[("Transmit", f3), ("NormalTS", f3)])
+    connect(vector(mat, "Color", (0.72, 0.66, 0.52, 1), -1050, -100), "", c, "C")
+    connect(scalar(mat, "ForeAft", 0.0, -1050, 70), "", c, "ForeAft")
+    for i in range(3):
+        connect(node(mat, unreal.MaterialExpressionTextureCoordinate, -1050, 210+130*i, coordinate_index=i), "", c, f"UV{i}")
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(c, "Transmit", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    MEL.connect_material_property(c, "NormalTS", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(scalar(mat, "Roughness", 0.90, -450, 460), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    # Update imported instances in place. On a clean build import_frigate creates them later.
+    for name, roughness in (("Sailcloth", 0.90), ("SailclothFA", 0.90), ("Hemp", 0.79), ("Tarred", 0.55)):
+        path = "/Game/Boats/Frigate/Materials/MI_Frigate_" + name
+        if not unreal.EditorAssetLibrary.does_asset_exist(path):
+            continue
+        mi = unreal.load_asset(path)
+        if name.startswith("Sailcloth"):
+            MEL.set_material_instance_parent(mi, mat)
+            MEL.set_material_instance_scalar_parameter_value(mi, "ForeAft", float(name == "SailclothFA"))
+        MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", roughness)
+        MEL.update_material_instance(mi)
+        unreal.EditorAssetLibrary.save_loaded_asset(mi)
 
 
 def sail_marks_texture():
     import os
     path = f"{FOLDER}/T_SailMarks"
     src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Artifacts", "textures", "T_SailMarks.png")
+    if not os.path.isfile(src) and unreal.EditorAssetLibrary.does_asset_exist(path):
+        return unreal.load_asset(path)
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", src)
     task.set_editor_property("destination_path", FOLDER)
@@ -4058,8 +4541,10 @@ def build_sail_cloth():
     # J-Class 15: the cloth (0 resinated Dacron, laminate, nylon; 1 cotton) and a cotton sail's own weave, texture parameters
     # the pawn sets on Bluebonnet's sails only (T_JClass_Cotton_N/_M), so no other boat's sails load them.
     cloth = scalar(mat, "Cloth", 0.0, -1600, 1500)
+    weave_path = "/Game/Boats/Detail/T_Detail_Sailcloth_N"
+    weave = weave_path if unreal.EditorAssetLibrary.does_asset_exist(weave_path) else "/Engine/EngineMaterials/DefaultNormal"
     cloth_n = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1800, 1500, parameter_name="ClothN",
-                   texture=unreal.load_asset("/Engine/EngineMaterials/DefaultNormal"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+                   texture=unreal.load_asset(weave), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
     cloth_m = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1800, 1650, parameter_name="ClothM",
                    texture=masks_default(), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     uv = [node(mat, unreal.MaterialExpressionTextureCoordinate, -1200, 500 + 100 * i, coordinate_index=i) for i in range(3)]
@@ -4641,13 +5126,58 @@ float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhD
 }
 """
 
+# The foam grid remembers the actual track. Work in world metres so the
+# broken foam left behind stays behind through a turn. Only the bow seam
+# and the first roll off each quarter are attached to the moving hull.
+HULL_WASH = """
+    [branch] if (detailK > 0.0 && WakeFlow.y > 0.45 && HullClipD.z > 0.65)
+    {
+        float drive = smoothstep(0.45,3.25,WakeFlow.y);
+        float fast = smoothstep(0.16,0.42,WakeFlow.y * rsqrt(max(9.81*WakeFlow.w,1.0)));
+        float active = detailK * smoothstep(0.65,0.90,HullClipD.z);
+        float alongHull = saturate((hbx - HullClipRect.x) / HullClipRect.z);
+        float ahead = smoothstep(0.54,0.91,alongHull);
+        float wetted = saturate(1.0 - abs(gap) / (0.075 + 0.105*drive));
+        wetted *= smoothstep(-0.09,0.04,min(side,hc.a-hout.x)) * smoothstep(-0.055,0.0,gap);
+        float bowRoll = wetted * (0.32 + 0.68*ahead);
+        // A pair of curling shoulders shed from the transom, narrowing and
+        // widening with heel and leeway. Hand off to the solver within seconds.
+        // Select the nearest canoe, including a lifted one (its wet
+        // fraction suppresses the wake instead of borrowing its neighbour's).
+        float4 hull = WakeHull0;
+        if (WakeHull1.z > 0.0 && abs(hby-WakeHull1.y) < abs(hby-hull.y)) hull = WakeHull1;
+        if (WakeHull2.z > 0.0 && abs(hby-WakeHull2.y) < abs(hby-hull.y)) hull = WakeHull2;
+        float aftM = hull.x - hbx;
+        float dx = max(0.0,aftM);
+        float breadth = clamp(hull.z/0.58,0.34,3.5);
+        float lateral = hby - hull.y + dx*clamp(WakeFlow.z,-0.28,0.28);
+        float qWidth = hull.z + lerp(0.095,0.21,saturate(breadth))*dx + 0.10*breadth*(hn-0.5);
+        float edgeD = abs(lateral) - qWidth;
+        float qFade = smoothstep(-0.26,0.20,aftM) * (1.0-smoothstep(0.0,1.1+1.5*WakeFlow.y,dx))
+                    * (1.0-smoothstep(0.12,0.38,alongHull));
+        float edgeK = exp2(-abs(edgeD)/(0.085*breadth+0.032*dx)) * qFade;
+        float boil = qFade * saturate(1.0 - abs(lateral)/(qWidth+0.1));
+        float roll = max(bowRoll, hull.w*max(edgeK, 0.47*boil));
+        float2 sideDir = sign(lateral)*HullClipC.xy;
+        float2 rollSlope = -sideDir * (0.12*edgeK*clamp(edgeD*11.0,-1.0,1.0) + 0.09*bowRoll);
+        sx += active * drive * hull.w * rollSlope.x;
+        sy += active * drive * hull.w * rollSlope.y;
+        float broken = saturate((0.62*hn + bubbles - 0.24)*1.75);
+        float spray = (0.30+0.70*broken) * (0.65+0.55*fast);
+        hullFoam = lerp(hullFoam,max(0.56*hull.w*hullFoam,roll*drive*spray),active);
+        WashAir = max(WashAir,active*drive*max(0.84*roll,0.74*hull.w*boil));
+    }
+"""
+
 V4_SHADE = HASH12_HLSL + """
 FoamTone = 1.0;
 WakeBubble = 0.0;
+WashAir = 0.0;
 Bubble = 0.0;   // docs/foam-memory/ (O4): how freshly the water broke here, for BUBBLE_GLOW
 float3 p = P * 0.01;
 float3 cam = Cam * 0.01;
 float dist = distance(p.xy, cam.xy);
+float detailK = WakeFlow.x * (1.0 - smoothstep(35.0,110.0,dist / clamp(WakeFlow.w/10.0,1.0,2.5))) * (1.0 - StormWater.x);
 float fade = saturate(1.0 - dist / Fade);
 // The long waves, from the vertices (V4_WPO).
 float sx = LongN.x, sy = LongN.y;
@@ -4696,6 +5226,26 @@ float2 su = (p.xy - ShoreRect.xy) / ShoreRect.z;
 float4 sm = float4(100.0, 0.0, 0.0, 0.0);
 [branch] if (ShoreRect.w > 0.0 && all(su > 0.0) && all(su < 1.0)) sm = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0);
 float sd = sm.r;
+// Shore depth in metres. Only lift the sediment colour in the last
+// metre of water, fading out before the shore map loses detail.
+ShoalLight = (1.0 - smoothstep(0.10,1.10,sd)) * (1.0 - smoothstep(65.0,155.0,dist));
+// The wave field includes shoaling against man-made objects. Only the
+// terrain depth belongs in the optical path through the water column.
+float shoreRange = (1.0 - smoothstep(60.0,145.0,dist)) *
+    smoothstep(0.0,0.025,min(min(su.x,su.y),min(1.0-su.x,1.0-su.y)));
+float bankK = 0.0, rockK = 0.0, dockK = 0.0;
+BedClear = 0.0;
+[branch] if (sd < 2.2 && shoreRange > 0.0 && any(ShoreResponse > 0.0))
+{
+    float4 site = ShoreContacts.SampleLevel(ShoreMapSampler,su.yx,0);
+    float nearK = shoreRange * (1.0 - smoothstep(1.55,2.2,sd));
+    dockK = nearK * max(site.g,0.81*site.a) * ShoreResponse.b;
+    rockK = nearK * site.b * ShoreResponse.a;
+    float bed = (1.0 - smoothstep(0.16,1.52,site.r)) * (1.0 - max(site.g,site.a));
+    bankK = nearK * bed * ShoreResponse.r;
+    BedClear = nearK * bed * ShoreResponse.g;
+    ShoalLight = lerp(ShoalLight,bed,nearK);
+}
 float shoal = saturate(1.0 - sd / 2.0) * saturate(sd / 0.1);
 // W4: shoaling waves break where they are high for the depth (McCowan: H over about 0.78 d), not wherever the bed is near:
 // the marina's shallow slips folded into "caps" at 6 kn (white water round the docks in the slip view). The fold the shoal adds
@@ -4842,7 +5392,7 @@ float wakeSlick = 0.0;
     // where her crests cross the chop's they tip it into whitecaps sooner (Jt, the cap table's threshold, the foam's
     // gathering); in flat water her own never fold (0.68 at the lowest at 6 kn).
     float wakeFold = clamp(c.a, 0.05, 2.0);
-    float wakeSharp = 1.0 / max(wakeFold, 0.5);
+    float wakeSharp = (1.0 + 0.34*detailK) / max(wakeFold, 0.5);
     sx += hs.x * wakeSharp; sy += hs.y * wakeSharp;
     J *= wakeFold;
     wakeFoam = c.g;
@@ -5089,7 +5639,7 @@ float caps = max(crest, residue);
 // the foam texture's lace. The lace's thin bubble films, multiplied in and also shifting the lapping's phase (which
 // multiplied their frequency), aliased a metre from the camera into a herringbone along a wall and a checker under a dock.
 float lap = swash * saturate(0.35 + 0.65 * sin(T * 1.7 + dot(p.xy, wd) * 1.3 + bubbles * 2.5)) * (0.45 + 0.55 * bubbles);
-""" + shore_wash.WATER_LAP + """// Heavy rain: splashes and mist grey the surface.
+""" + shore_wash.WATER_LAP + shore_wash.CONTACT_WASH + """// Heavy rain: splashes and mist grey the surface.
 // W4 (docs/water-4): how the foam is drawn, not how much there is (caps is the mask the tests and -SailingDebugFoam
 // measure; it is not touched here). Drawn straight as opacity over albedo 0.85, a cap at 0.3-0.5 cover read nearly as
 // white as a solid one, flat to its edge: the decal look. Real foam isn't one white: an active crest is dense bubbly white
@@ -5156,6 +5706,20 @@ float trPat = lerp(lerp(smoothstep(trHole - 0.06, trHole + 0.06, lace), 1.0 - tr
     smoothstep(trStrT, trStrT + 0.12, foamStreak), trString);
 float trailOld = lerp(0.45, 1.0, smoothstep(0.3, 0.85, lerp(foamStreak, 0.5, patFade)));
 float trailDrawn = pow(trail, 1.2) * 0.85 * lerp(trailOld, lerp(trPat, lerp(0.6, 0.25, trString), patFade), FoamLife);
+// Two scales of the foam atlas separate small floating bubbles from the
+// diffuse band of entrained air. Use explicit gradients inside the branch.
+float washK = detailK * (1.0-patFade) * saturate(3.0*max(wakeFoam,wakeSlick));
+[branch] if (washK > 0.001)
+{
+    float2 waterXY = p.xy - wd * (0.025 * WindP.z * T);
+    float2 st = waterXY / 1.32 + 0.034 * float2(bubbles, cells);
+    float3 froth = Texture2DSampleGrad(FoamTex,FoamTexSampler,st,fdx/1.32,fdy/1.32).rgb;
+    float flecks = smoothstep(0.18,0.74,0.57*froth.r + 0.30*froth.b + 0.42*lace + 0.45*bubbles);
+    float aerated = saturate(0.82*wakeFoam + 0.38*wakeSlick + 0.19*trail);
+    WashAir = washK * aerated * (0.68 + 0.32*cells);
+    wakeBreak = lerp(wakeBreak, saturate(wakeFoam*1.32) * (0.10+0.86*flecks), washK);
+    trailDrawn *= 1.0 - washK * (0.84 - 0.65*flecks);
+}
 // Far (the fold table's cover): a pixel's cover there is the share of the sea under foam, not how much of one cap it holds,
 // so it is drawn as it is, not to the power 1.5 (a cap's thinning edge): at the lake's 0.2-0.4% that power drew a twentieth
 // of it and the caps vanished past about 200 m (docs/far-caps/). The opacity factor fades to its mean, not to the factor
@@ -5319,6 +5883,7 @@ float hfReach = length(HullClipRect.zw) + 3.0 + 1.5 * HullClipV.z;   // the chur
     float churn = saturate(spread / (0.15 + 0.3 * aft)) * step(0.0, aft) * step(hbx, HullClipRect.x + 0.5 * HullClipRect.z)
         * exp(-aft / (0.4 + 0.45 * HullClipV.z)) * saturate(1.0 - aft / (2.5 + 1.2 * HullClipV.z));
     hullFoam = spd * max(wl * (0.45 + 0.55 * hn), churn * saturate(hn * 1.7 - 0.25));
+""" + HULL_WASH + """
     // Realism audit 9: the water against her side sees her topsides where it would see the sky (its reflection and its
     // skylight half blocked) and lies in her shade: a dark band along the waterline, full under the flare (inside the
     // deck plan) and fading over HULL_NEAR_M outside it, along her length only (not ahead of the bow or in the churn
@@ -5334,7 +5899,8 @@ FoamTone = lerp(FoamTone, 1.0, saturate(splashSeen * 2.0) * (1.0 - saturate(caps
 """ + shore_wash.WATER_TONE + """// docs/far-wake/: the lanes' white, bubbly near (the boats' wash noise) and its mean cover far off, where the noise would shimmer.
 float laneFoam = laneWhite * lerp(saturate(bubbles * 2.2), 0.55, smoothstep(40.0, 120.0, dist));
 FoamTone = lerp(FoamTone, 0.9, saturate(laneFoam * 2.0) * (1.0 - saturate(caps * 4.0)));
-Foam = saturate(max(capsDrawn + wakeBreak + hullFoam + laneFoam, 0.85 * lap) + rainFar + splashSeen);
+WashAir = max(WashAir,shoreAir);
+Foam = saturate(max(capsDrawn * (1.0 - shoreDamping) + wakeBreak + hullFoam + laneFoam, 0.85 * lap) + rainFar + splashSeen);
 Dark = saturate((gustRatio - 0.95) * 2.5);
 Dark = max(Dark, HULL_NEAR_DARK * hullNear);
 // Glassy calm: W2: where the local wind falls under about 3 m/s the capillaries die, and under 1.5 m/s the water is a
@@ -5506,7 +6072,27 @@ Rough = sqrt(alpha) + 0.08 * saturate((gustRatio - 1.0) * 3.0) + Rain * 0.12;
 // docs/water-facets: within 30 m of the camera Lumen traced the near-mirror water's reflection into its surface cache, and the detail
 // normals broke it into khaki and dark pixel-stepped patches (Hobie stern, Nov 30 2026). A roughness floor there (fading out by 80 m)
 // stops the mirror-like trace; not on glassy water (glass: a calm's clean mirror has no detail normals to break it), nor far out.
-Rough = max(Rough, 0.6 * (1.0 - glass) * (1.0 - smoothstep(30.0, 80.0, length(p.xy - cam.xy))));
+// Keep the reflection guard where a pixel covers many ripples. Resolved
+// facets can reflect the sky more clearly, particularly in the wake slick.
+float rGuard = 0.6;
+[branch] if (detailK > 0.0)
+{
+    float spreadK = smoothstep(0.18,1.06,rough);
+    float guard = lerp(0.29,0.46,spreadK) + 0.11*smoothstep(0.007,0.032,slopeVar);
+    rGuard = lerp(rGuard,guard,detailK);
+    float relief = detailK * (1.0-glass) * (1.0-saturate(Foam+WashAir));
+    sx += 0.19*relief*LongN.x;
+    sy += 0.19*relief*LongN.y;
+    Dark += relief * clamp(-1.9*LongN.w / max(StormWater.y,0.19),-0.58,0.70);
+}
+Rough = max(Rough, rGuard * (1.0 - glass) * (1.0 - smoothstep(30.0, 80.0, length(p.xy - cam.xy))));
+// Shelter the capillary slopes beside solid structures, preserving wakes.
+float shelter = dockK * (1.0 - saturate(2.0 * (wakeFoam + hullFoam))) * (1.0 - Rain);
+sx *= 1.0 - 0.54 * shelter;
+sy *= 1.0 - 0.54 * shelter;
+Rough = lerp(Rough, max(0.035, 0.55 * Rough), shelter);
+Dark += min(max(2.85 - Dark,0.0), 0.98 * shelter + 0.29 * rockK);
+Spec *= (1.0 - 0.23 * shelter) * (1.0 - 0.25 * BedClear);
 // W8: -SailingDebugFoam: the whitecaps alone, for counting on a screenshot (docs/water-8/whitecaps). A pixel is foam with
 // the probability of its whitecap cover (a fixed hash of the pixel, so the temporal AA keeps it binary); the water is
 // black (no reflection, albedo cut through Dark), flat.
@@ -5719,6 +6305,9 @@ def build_water_v4():
     rain = scalar(mat, "Rain", 0.0, -1800, 1000)
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
     shade_common = ["P", "Cam", "T", "Fade", "OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect", "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "DetailE", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
+    shore_contacts = tex("ShoreContacts", 3520)
+    shore_response = vector(mat, "ShoreResponse", (0, 0, 0, 0), -1800, 3620)
+    shade_common += ["ShoreContacts", "ShoreResponse"]
     def shade_node(block, y):
         return custom(mat, V4_SHADE.replace("FAR_WAKE_BLOCK", block).replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
                    .replace("STORM_FOAM_HOLES", os.environ.get("STORM_FOAM_HOLES", "0.3")).replace("STORM_FOAM_BUMP", os.environ.get("STORM_FOAM_BUMP", "1.0"))
@@ -5727,15 +6316,17 @@ def build_water_v4():
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
                    .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "RainHits", "RainHitsP", "FoamThreshold",
                                                   "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect", "TouchRings", "TouchP",
-                                                  "FoamMemory", "FoamMemoryRect", "FoamMemoryP"],
+                                                  "FoamMemory", "FoamMemoryRect", "FoamMemoryP", "WakeFlow", "WakeHull0", "WakeHull1", "WakeHull2"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, y,
                    extra_outputs=[(o, F1) for o in SHADE_EXTRA])
     # docs/far-wake/: the lanes' pixel code only in the FarWake permutation (High and Ultra; WATER_V4_VARIANTS), so the
     # Medium water and -SailingNoFarWake don't carry it. Two shading nodes, a static switch per output.
-    SHADE_EXTRA = ("Foam", "Rough", "Dark", "Spec", "OceanShare", "FoamTone", "BodyT", "Bubble", "WakeBubble")
+    SHADE_EXTRA = ("Foam", "Rough", "Dark", "Spec", "OceanShare", "FoamTone", "BodyT", "Bubble", "WakeBubble", "WashAir", "ShoalLight", "BedClear")
     shade_far = shade_node(far_wake_block(), 400)
     shade_plain = shade_node("float laneSlick = 0.0, laneWhite = 0.0;", 1000)
     shade = (shade_far, shade_plain)   # connect() feeds every input to both
+    connect(shore_contacts, "", shade, "ShoreContacts")
+    connect(shore_response, "RGBA", shade, "ShoreResponse")
     shade_out = {}
     for k, pin in enumerate(("",) + SHADE_EXTRA):
         sw = node(mat, unreal.MaterialExpressionStaticSwitchParameter, -450, 400 + 60 * k, parameter_name="FarWake", default_value=False)
@@ -5747,6 +6338,11 @@ def build_water_v4():
     connect(hull_map, "", shade, "HullClipMap")
     connect(hull_rect, "RGBA", shade, "HullClipRect")
     connect(hull_v, "RGBA", shade, "HullClipV")
+    wake_flow = vector(mat, "WakeFlow", (0, 0, 0, 0), -1850, 4480)
+    connect(wake_flow, "RGBA", shade, "WakeFlow")
+    for i in range(3):
+        name = f"WakeHull{i}"
+        connect(vector(mat, name, (0, 0, 0, 0), -2100, 4500+140*i), "RGBA", shade, name)
     connect(far_tex, "", shade, "WindFar")
     connect(far_rect, "RGBA", shade, "WindFarRect")
     connect(wind_slow, "RGBA", shade, "WindSlow")
@@ -5892,8 +6488,30 @@ def build_water_v4():
     connect(shade_out, "Spec", slw, "Specular")
     connect(to_tangent, "", slw, "Normal")
     connect(shade_out, "Foam", slw, "TopMaterialOpacity")
-    connect(albedo_dark, "", slw, "WaterAlbedo")
-    connect(extinction, "", slw, "WaterExtinction")
+    # Preserve each world’s extinction and depth. Light up the air below
+    # the turbulent surface through the water BSDF, under the white foam.
+    water_body = custom(mat, """
+        float3 body = Base.rgb * lerp(float3(1,1,1),float3(0.65,0.89,1.32),Lake);
+        body *= 1.0 + Lake * Shallow * float3(0.57,0.24,-0.13);
+        // A shallow, sunlit bed returns diffuse light through the local
+        // water colour. Retain the region's absorption and avoid white foam.
+        body = lerp(body, sqrt(max(body,0.0))*float3(0.98,1.06,0.89),0.72*ClearBed);
+        return lerp(body, sqrt(max(body,0.0))*float3(0.92,1.18,1.20),saturate(Air));
+        """, ["Base", "Lake", "Air", "Shallow", "ClearBed"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, 100, 1160)
+    connect(shade_out, "BedClear", water_body, "ClearBed")
+    connect(shade_out, "ShoalLight", water_body, "Shallow")
+    connect(albedo_dark, "", water_body, "Base")
+    connect(scalar(mat, "LakeTint", 0.0, -300, 1930), "", water_body, "Lake")
+    connect(shade_out, "WashAir", water_body, "Air")
+    connect(water_body, "", slw, "WaterAlbedo")
+    # Keep each region's absorption spectrum. The bottom is visible through
+    # a thinner column until bubbles from a breaking wave obscure the bed.
+    edge_ext = custom(mat, "return Ext.rgb * (1.0 - 0.63 * Clear * (1.0 - saturate(Air)));",
+                      ["Ext", "Clear", "Air"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, 110, 1290)
+    connect(extinction, "", edge_ext, "Ext")
+    connect(shade_out, "BedClear", edge_ext, "Clear")
+    connect(shade_out, "WashAir", edge_ext, "Air")
+    connect(edge_ext, "", slw, "WaterExtinction")
     connect(phase, "", slw, "WaterPhaseG")
     for pin in ("EmissiveColor", "Emissive Color", "Emissive"):   # docs/sun-glow/
         if MEL.connect_material_expressions(glow, "", slw, pin):
@@ -6091,6 +6709,12 @@ AO = 1.0;
     // set the lowest 120-360 m to the cell's core footprint: a vertical-sided slab wider than the body above, which from
     // 3-10 km stacked into flat layers with blade-like lips.)
     float3 qwS = float3(qw.xy, max(qw.z, Cu.y + CU_BASE_SLICE * 0.001 + 0.2 * cw.x));
+    // Drift.z is the regional fair-cloud blend. Use the existing wind-advected
+    // curl field to shear the upper lobes without sliding the condensation base.
+    float airMix = Drift.z;
+    float localHeight = saturate(hCu / max(cuTop, 0.12));
+    float2 lean = airMix * localHeight * (0.48 * cw + float2(0.09, -0.045));
+    qwS.xy += lean;
     // Vertically the shape varies 2.4 times faster than across (a cloud is a few hundred metres to 2 km deep): at one rate a
     // lone peak of the noise stood as a thin column under thin cloud.
     // C1 (round 12: "stacked pancakes, contour lines"): 2 times, not 2.4: squeezed that hard the noise's own layers
@@ -6142,8 +6766,8 @@ AO = 1.0;
     [branch] if (covCu > 0.001)
     {
         float billowMip = clamp(log2(foot / 23.4), 0.0, 6.0);   // billow texel: 3 km / 128
-        bl = Billow.SampleLevel(BillowSampler, qw * float3(0.3333, 0.3333, 0.6667), billowMip).r;
-        shapeCu = saturate(shapeCu + 6.0 * (bl - 0.79) * smoothstep(0.03, 0.25, hCu) * smoothstep(0.0, 0.4, covCu));
+        bl = Billow.SampleLevel(BillowSampler, (qw + float3(lean, 0.0)) * float3(0.3333, 0.3333, 0.6667), billowMip).r;
+        shapeCu = saturate(shapeCu + lerp(6.0, 3.8, airMix) * (bl - 0.79) * smoothstep(0.03, 0.25, hCu) * smoothstep(0.0, 0.4, covCu));
         // pc/ultra-cloud-tops (Ultra only, Billow2 > 0): lobes on the lobes, the cauliflower of a sunlit top. The same billow
         // field at three times the frequency (100-270 m lobes, a 1 km tile), on the cell's upper part, filtered by the same
         // footprint (never finer than the march step: CLAUDE.md's no-alias rule).
@@ -6164,6 +6788,24 @@ AO = 1.0;
     // samples frosted every small cloud with a grainy white rim.
     // pc/ultra-cloud-tops: the top's ramp is EdgeTop (4; Ultra, whose near steps are a few tens of metres, sets its own).
     float dCu = saturate((shapeCu - ero * saturate(1.0 - shapeCu * 1.5)) * lerp(2.5, EdgeTop, saturate(hCu * 1.5))) * 1.6;
+    // Fair cumulus: integrate a dilute mantle as well as the condensing
+    // core. The old steep ramp reached the optical-depth cap almost at
+    // the outline, turning every sun-facing edge into a bright shell.
+    // Both fields drift in map space and use the march-filtered octaves.
+    float fair = (1.0 - saturate(FrontB.y)) * (1.0 - deckOn);
+    float mist = saturate(0.48 + 0.52 * airMix) * fair;
+    float shear = 0.19 * cw.y + 0.12 * cw.x;
+    float mass = 0.56 * baseCu + 0.16 * lowFbm + 0.28 * sh.r;
+    // The small Worley channels curl around the larger lobes. Filtered by
+    // shapeMip, they disappear naturally on long rays through the horizon.
+    float tufts = 0.68 * (sh.a - sh.g) + 0.38 * (sh.b - sh.g);
+    float ridges = 2.05 * (bl - 0.79) + 0.45 * (hfCu - 0.5) + tufts;
+    float fill = covCu * (0.72 + 0.28 * mass) + mass - 0.99 + ridges + shear;
+    float cuCore = smoothstep(0.09, 0.73, fill);
+    float fringe = smoothstep(-0.24, 0.48, fill) * smoothstep(0.0, 0.57, cu);
+    float lift = smoothstep(0.0, 0.2, localHeight) * (1.0 - smoothstep(0.72, 1.0, localHeight));
+    float vapour = lift * (0.013 * fringe + 0.78 * cuCore * cuCore * (0.3 + 0.7 * shapeCu));
+    dCu = lerp(dCu, vapour * smoothstep(0.0, 0.22, cu), mist);
     float dSt = saturate((st - (1.0 - n1) * 0.3) * 1.6 - (1.0 - n2) * 0.15 * smoothstep(0.25, 0.0, hSt));
     float dCi = saturate((ci - (1.0 - n1) * 0.6) * 1.5);
     // The storm: the shelf cloud's underside smooth and banded, the core dense, the anvil fibrous.
@@ -6255,6 +6897,7 @@ AO = 1.0;
     float depthIn = saturate(shapeCu * 1.4);
     float under = 1.0 - smoothstep(0.0, 0.5, saturate(hCu));
     float aoCu = 1.0 - 0.12 * depthIn - under * lerp(0.15, 0.5, saturate(cuTop)) * (0.4 + 0.6 * depthIn);
+    aoCu = lerp(aoCu, 1.0 - cuCore * (0.16 + 0.48 * (1.0 - localHeight)), mist);
     AO = lerp(1.0, 0.2, wet * saturate(1.0 - alt / 4000.0)) * lerp(1.0, aoCu, saturate(min(dCu * Ext.x, cV) / max(d, 1e-3)));
     // The shelf (Graphics G1): its base in its own shadow, its face brighter as it rises.
     // Its front faces the clear sky behind the observer and reads lighter than the underside (the lip's pale roll over a
@@ -6299,7 +6942,11 @@ AO = 1.0;
     [branch] if (DeckGlow.x > 0.0 && SunLum.w > 0.0)
     {
         float stShare = saturate(min(dSt * Ext.y, cT) / max(d, 1e-3));
-        Emit += SunLum.rgb * (DeckGlow.x * SunLum.w * stShare) * d * Density;
+        // A closed deck still varies in optical thickness. Modulate diffuse
+        // transmission in the drifting frame without punching blue holes.
+        float folds = saturate(0.39 + 0.58 * cw.y - 0.32 * cw.x + 1.05 * (sh.r - 0.5) + 0.36 * (lowFbm - 0.5));
+        float3 diffuseDeck = lerp(float3(0.40,0.46,0.55), float3(1.06,1.08,1.10), folds);
+        Emit += SunLum.rgb * (DeckGlow.x * SunLum.w * stShare) * d * Density * lerp(float3(1,1,1), diffuseDeck, Drift.w);
     }
     // docs/night-clouds/: at night the towns light the clouds from below: the light thrown up off their streets reaches
     // the bases and dies into each layer above them (600 m), strongest over the cities (GlowToward, the domes seen from
@@ -9410,9 +10057,12 @@ def build_crew_fabric():
         MEL.update_material_instance(mi)
         unreal.EditorAssetLibrary.save_loaded_asset(mi)
 
+build(build_j22_fittings)
+build(build_fleet_visibility)
 build(build_boat_library)
 build(build_crew_fabric)
 build(build_gallery_materials)
+build(build_ship_canvas)
 build(build_sail_cloth)
 build(build_telltale)
 write_stamp()

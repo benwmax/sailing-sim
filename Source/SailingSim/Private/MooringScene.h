@@ -19,6 +19,8 @@ struct FMooringScene
 		int32 Index;
 		FTransform Local;
 		bool bFender;
+		double Face = 0.;
+		int32 Finger = INDEX_NONE;
 	};
 	struct FLine
 	{
@@ -67,5 +69,9 @@ private:
 	UProceduralMeshComponent* Ropes = nullptr;
 	TArray<FVector> Positions, Normals;
 	TArray<int32> Triangles;
-	void DrawLine(const FLine& Line, const FTransform& Pose, double Radius);
+	UProceduralMeshComponent* Transfer = nullptr;
+	TArray<FVector> Marks, MarkNormals;
+	TArray<int32> MarkIndices;
+	void AddWear(const FTransform& At, double Side, double Radius, double Seed, double Fade);
+	void DrawLine(const FLine& Line, const FTransform& Pose, double Radius, bool bJ22);
 };

@@ -1,5 +1,6 @@
 #include "MooringScene.h"
 #include "MooringMotion.h"
+#include "BerthContact.h"
 #include "DockMotion.h"
 #include "MarinaWind.h"
 #include "BoatModel.h"
@@ -111,22 +112,36 @@ void FMooringScene::Build(AMarinaActor& Actor, TArray<TObjectPtr<UInstancedStati
 			for (const FVector& Eye : B.Eyes)
 			{
 				const FTransform Pivot(Eye);
-				B.Parts.Add({C, C->AddInstance(Pivot * B.Rest), Pivot, true});
+				const double Face = BerthContact::Face(B.Plan, Eye);
+				int32 Finger = INDEX_NONE;
+				if (Face > 0. && Docks && B.Plan.PierY == 0.f)
+				{
+					const FVector Axis(Eye.X, FMath::Sign(Eye.Y) * 50. * B.Plan.SlipWidth, 0.);
+					Finger = Docks->Nearest(FVector2D(B.Rest.TransformPosition(Axis)) * 0.01);
+				}
+				B.Parts.Add({C, C->AddInstance(Pivot * B.Rest), Pivot, true, Face, Finger});
 			}
 		}
 	}
 	Ropes = NewObject<UProceduralMeshComponent>(&Actor);
 	Ropes->SetupAttachment(Actor.GetRootComponent());
 	Ropes->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Ropes->SetCastShadow(false);
+	Ropes->SetCastShadow(true);
 	Ropes->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Boats/Materials/MI_Boat_Rope.MI_Boat_Rope")));
 	Ropes->RegisterComponent();
+
+	Transfer = NewObject<UProceduralMeshComponent>(&Actor);
+	Transfer->SetupAttachment(Actor.GetRootComponent());
+	Transfer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Transfer->SetCastShadow(false);
+	Transfer->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/World/MI_World_Floats.MI_World_Floats")));
+	Transfer->RegisterComponent();
 }
 
 namespace { constexpr int32 StepsPerSpan = 10, RopeSides = 5; }
 
 // One mesh for the visible spans. Endpoints stay on the moving rail and dock fitting respectively.
-void FMooringScene::DrawLine(const FLine& Line, const FTransform& Pose, double Radius)
+void FMooringScene::DrawLine(const FLine& Line, const FTransform& Pose, double Radius, bool bJ22)
 {
 	const FVector A = Pose.TransformPosition(Line.Rail);
 	const FVector End = Line.Section == INDEX_NONE ? Line.Fixed :
@@ -152,20 +167,35 @@ void FMooringScene::DrawLine(const FLine& Line, const FTransform& Pose, double R
 		Y = FVector::CrossProduct(Z, X);
 		if (FVector::DotProduct(A - End, Y) < 0.) { X = -X; Y = -Y; }
 	}
+	// The lead settles a few millimetres down the cleat as it loads.
+	const double Seat = bTurn ? 0.5 * (1. - FMath::SmoothStep(0., Line.Slack,
+		MooringMotion::Sag(Line.Slack, Line.Length, (End - A).Size()))) : 0.;
 	auto Point = [&](int32 I)
 	{
 		const FVector& P = Turns[I];
-		return End + X * P.X + Y * P.Y + Z * P.Z;
+		return End + X * P.X + Y * P.Y + Z * (P.Z - Seat * FMath::Max(0., 1. - I / 4.));
 	};
 	const FVector D = (bTurn ? Point(0) : End) - A;
 	const double Sag = MooringMotion::Sag(Line.Slack, Line.Length, D.Size());
-	const FVector U = FVector::CrossProduct(D, FVector::UpVector).GetSafeNormal();
+	// The spring runs along the quarter rail before dropping to the
+	// dock. Resolve sag separately so the slack clears the aft fender.
+	const FVector Guide = BerthContact::SpringLead(Line.Rail, Pose.InverseTransformVectorNoScale(D), bJ22);
+	const bool bSpring = !Guide.IsZero();
+	const FVector Fair = bSpring ? Pose.TransformPosition(Guide) : A;
 
 	for (int32 I = 0; I <= StepsPerSpan; ++I)
 	{
 		const double T = double(I) / StepsPerSpan;
-		const FVector Center = A + D * T - FVector::UpVector * (4. * Sag * T * (1. - T));
-		const FVector V = FVector::CrossProduct(D + FVector::UpVector * (4. * Sag * (2. * T - 1.)), U).GetSafeNormal();
+		const bool bFirst = T < 0.5;
+		const double S = bSpring ? (bFirst ? 2. * T : 2. * T - 1.) : T;
+		const FVector Start = bSpring && !bFirst ? Fair : A;
+		const FVector Span = (bSpring && bFirst ? Fair : A + D) - Start;
+		const double Drop = bSpring ? (bFirst ? 0.06 : 0.28) * Sag : Sag;
+		const FVector Curve = -FVector::UpVector * Drop;
+		const FVector Center = Start + Span * S + Curve * (4. * S * (1. - S));
+		const FVector Tangent = Span + Curve * (4. * (1. - 2. * S));
+		const FVector U = FVector::CrossProduct(Tangent, FVector::UpVector).GetSafeNormal();
+		const FVector V = FVector::CrossProduct(Tangent, U).GetSafeNormal();
 		for (int32 J = 0; J < RopeSides; ++J)
 		{
 			const double Angle = (2. * UE_PI / RopeSides) * J;
@@ -196,6 +226,33 @@ void FMooringScene::DrawLine(const FLine& Line, const FTransform& Pose, double R
 	}
 }
 
+// Small worn streaks on the exposed vinyl, fixed in the barrel frame.
+// One batch for the close berths. Taper each streak over the moulded ribs.
+void FMooringScene::AddWear(const FTransform& At, double Side, double Radius, double Seed, double Fade)
+{
+	const double Z = -Radius * (2.35 + 0.45 * FMath::Cos(Seed));
+	for (int32 J = 0; J < 3; ++J)
+	{
+		const double Start = 0.38 * FMath::Sin(Seed + J * 0.6);
+		const double Width = (0.16 + 0.08 * FMath::Cos(Seed + J)) * Fade;
+		for (int32 I = -3; I <= 3; ++I)
+		{
+			const double T = I / 3.;
+			const double Angle = Start + Width * T;
+			const FVector N(FMath::Sin(Angle), Side * FMath::Cos(Angle), 0.);
+			const int32 K = Marks.Num();
+			const FVector Center = N * (Radius + 0.035) + FVector::UpVector * (Z - 0.61 * J + T * Width * 1.7);
+			const double Thickness = (0.05 + 0.11 * (1. - T * T)) * Fade;
+			for (double Edge : {-1., 1.})
+			{
+				Marks.Add(At.TransformPosition(Center + FVector::UpVector * (Side * Edge * Thickness)));
+				MarkNormals.Add(At.TransformVectorNoScale(N));
+			}
+			if (I > -3) MarkIndices.Append({K-2, K, K+1, K-2, K+1, K-1});
+		}
+	}
+}
+
 void FMooringScene::Tick(const ASailingGameMode& Mode)
 {
 	UWorld* World = Mode.GetWorld();
@@ -218,6 +275,10 @@ void FMooringScene::Tick(const ASailingGameMode& Mode)
 		return;
 	}
 	const int32 LastCount = Positions.Num();
+	const int32 LastMarks = Marks.Num();
+	Marks.Reset();
+	MarkNormals.Reset();
+	MarkIndices.Reset();
 	Positions.Reset();
 	Normals.Reset();
 	for (FBerth& B : Berths)
@@ -235,7 +296,53 @@ void FMooringScene::Tick(const ASailingGameMode& Mode)
 		const double Wind = Air.LengthXY();
 		const FVector Slope = B.Rest.InverseTransformVectorNoScale(FVector(Sx, Sy, 0.));
 		const auto Response = MooringMotion::Sample(Time, B.Seed, Wind, H, Vz, Slope.X, Slope.Y, bCruiser, Fade);
-		const FTransform Pose = Response.Offset * B.Rest;
+		// Allow the hull to drift downwind until a line takes up or a
+		// fender bears on the waler. Solve in the original berth frame.
+		const double Detail = 1. - FMath::SmoothStep(20., 35., Distance);
+		const double Radius = BerthContact::Radius(bCruiser, B.bBlue);
+		FTransform Offset = Response.Offset;
+		const double RestRail = B.Plan.PierY != 0.f ? 100. * B.Plan.PierHeight - 9. :
+			100. * AMarinaActor::FloatingDeckHeight - 13.;
+		auto RailHeight = [&](const FPart& Part)
+		{
+			if (Part.Finger == INDEX_NONE) return RestRail;
+			const FVector Eye = Part.Local.GetTranslation();
+			const FVector Edge(Eye.X, FMath::Sign(Eye.Y) * Part.Face, RestRail);
+			return B.Rest.InverseTransformPosition(Docks->Units[Part.Finger].Pose.TransformPosition(
+				B.Rest.TransformPosition(Edge))).Z;
+		};
+		if (Detail > 0. && !B.Eyes.IsEmpty())
+		{
+			const FVector Breeze = B.Rest.InverseTransformVectorNoScale(FVector(Air.X, Air.Y, 0.));
+			const double Set = FMath::Clamp(Breeze.Y / 6., -1., 1.) * (bCruiser ? 12. : 15.);
+			Offset.AddToTranslation(FVector(0., Detail * Set, 0.));
+			FVector Pull = FVector::ZeroVector;
+			for (const FLine& Line : B.Lines)
+			{
+				const FVector Cleat = Line.Section == INDEX_NONE ? Line.Fixed :
+					Docks->Units[Line.Section].Pose.TransformPosition(Line.Fixed);
+				Pull += BerthContact::Pull(B.Rest.InverseTransformPosition(Cleat) -
+					Offset.TransformPosition(Line.Rail), Line.Length, Line.Slack);
+			}
+			Offset.AddToTranslation(Pull.GetClampedToMaxSize(24.) * (0.32 * Detail));
+
+			// Constrain by the closest fender per side, independent of part order.
+			double Port = 0., Starboard = 0.;
+			for (const FPart& Part : B.Parts)
+			{
+				if (Part.Face <= 0.) continue;
+				const FVector Eye = Part.Local.GetTranslation();
+				const FVector At = Offset.TransformPosition(Eye);
+				const double Drop = At.Z - RailHeight(Part);
+				if (Drop < 0. || Drop > (bCruiser ? 65. : 52.)) continue;
+				const double Overlap = FMath::Sign(Eye.Y) * At.Y + Radius - Part.Face;
+				double& Max = Eye.Y > 0. ? Starboard : Port;
+				Max = FMath::Max(Max, Overlap);
+			}
+			const double Stop = BerthContact::Limit(Port, Radius) - BerthContact::Limit(Starboard, Radius);
+			Offset.AddToTranslation(FVector(0., Detail * Stop, 0.));
+		}
+		const FTransform Pose = Offset * B.Rest;
 		const auto Deck = Mode.GetWind().VelocityAt(Sailing::Vec3(P.X, P.Y, 2.5), Time);
 		const FVector Load = MarinaWind::Load(FVector(Deck.X, Deck.Y, 0.)) * Fade;
 		const double Phase = Time * (7.5 + FMath::Sin(B.Seed)) + B.Seed * 4.;
@@ -252,7 +359,17 @@ void FMooringScene::Tick(const ASailingGameMode& Mode)
 				// Lag the hull around the upper eye. Limit inboard travel against the topsides.
 				const FVector Eye = Local.GetTranslation();
 				const double Swing = Response.Swing + 3. * Response.Strength * FMath::Sin(Response.Phase * 1.48 + Eye.X * 0.013);
-				Local.SetRotation(FRotator(Swing, 0., -FMath::Sign(Eye.Y) * FMath::Abs(Swing) * 0.48).Quaternion());
+				const FVector At = Offset.TransformPosition(Eye);
+				const double Depth = At.Z - RailHeight(Part);
+				const double Reach = bCruiser ? 65. : 52.;
+				const double Band = FMath::SmoothStep(0., 8., Depth) * FMath::SmoothStep(0., 8., Reach - Depth);
+				const double Gap = Part.Face > 0. ? Part.Face - FMath::Sign(Eye.Y) * At.Y - Radius : 100.;
+				Local = BerthContact::Fender(Eye, Swing, Gap, Radius, At.X - Eye.X,
+					Depth - Eye.Z + RestRail,
+					FMath::Max(8., Depth), Detail * Band);
+				if (!B.bBlue && Distance < 12. && Part.Face > 0. && Part.Face - FMath::Abs(Eye.Y) < Radius + 18.)
+					AddWear(Local * Pose, FMath::Sign(Eye.Y), Radius, B.Seed + Eye.X,
+						1. - FMath::SmoothStep(7., 12., Distance));
 			}
 			if (Part.Mesh->NumCustomDataFloats == FWearSeed::TotalFloats + 3)
 			{
@@ -265,7 +382,8 @@ void FMooringScene::Tick(const ASailingGameMode& Mode)
 			Part.Mesh->UpdateInstanceTransform(Part.Index, Local * Pose, false, false, false);
 		}
 		if (Distance < 35.)
-			for (const auto& Line : B.Lines) DrawLine(Line, Pose, bCruiser ? 0.635 : 0.475);
+			for (const auto& Line : B.Lines)
+				DrawLine(Line, Pose, bCruiser ? 0.635 : 0.475, B.Plan.Type == uint8(Sailing::EBoatType::J22));
 
 		// Each side dips once per roll. The crest expands away from a fixed point in the
 		// water, then dies before the next dip. These are normals, never a propulsive wake.
@@ -276,7 +394,7 @@ void FMooringScene::Tick(const ASailingGameMode& Mode)
 				const double Cycle = (Response.Phase + (Side > 0 ? 0. : UE_PI)) / (2. * UE_PI);
 				const double Age = Cycle - FMath::FloorToDouble(Cycle);
 				if (Age >= 0.68) continue;
-				const FVector Center = B.Rest.TransformPosition(FVector(55. * FMath::Cos(B.Seed), Side * (bCruiser ? 145. : 96.), 0.));
+				const FVector Center = Pose.TransformPosition(FVector(55. * FMath::Cos(B.Seed), Side * (bCruiser ? 145. : 96.), 0.));
 				Sailing::FWaterRing Ring;
 				Ring.North = Center.X * 0.01;
 				Ring.East = Center.Y * 0.01;
@@ -292,6 +410,12 @@ void FMooringScene::Tick(const ASailingGameMode& Mode)
 	SubmitFlags();
 	if (Docks) Docks->AppendContacts(Rings);
 	if (Water.IsValid()) Water->SetMooringRings(Rings);
+	if (Marks.Num() != LastMarks)
+	{
+		if (Marks.IsEmpty()) Transfer->ClearAllMeshSections();
+		else Transfer->CreateMeshSection(0, Marks, MarkIndices, MarkNormals, {}, {}, {}, false);
+	}
+	else if (!Marks.IsEmpty()) Transfer->UpdateMeshSection(0, Marks, MarkNormals, {}, {}, {});
 	if (Positions.Num() != LastCount)
 	{
 		// Rebuild indices only when the number of nearby lines changes.
