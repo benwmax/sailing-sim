@@ -2043,13 +2043,18 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 					}
 					if (Hits > 0 && FMath::Min(Total[0], Total[1]) < 1e4f)
 					{
-						const FString Key = FString::Printf(TEXT("%s|%d"), L.Name, FMath::Abs(L.A.Y) > FMath::Abs(L.B.Y) ? int32(FMath::Sign(L.A.Y)) : int32(FMath::Sign(L.B.Y)));
-						int8& Kept = ClassicSideKept.FindOrAdd(Key, int8(-1));
+						// The side kept is a direction in her frame (the last step's), not a sign: a line whose ends swing past
+						// athwartships turns its own across-direction over.
+						FVector& KeptDir = ClassicSideKept.FindOrAdd(FString(L.Name), FVector::ZeroVector);
 						int32 Sd = Total[0] <= Total[1] ? 0 : 1;
 						// Kept unless it can't clear, or costs more than twice the other and 20 cm besides.
-						if (Kept >= 0 && Total[Kept] < 1e4f && Total[Kept] <= 2.f * Total[1 - Kept] + 20.f) Sd = Kept;
-						Kept = int8(Sd);
+						if (!KeptDir.IsZero())
+						{
+							const int32 Kept = FVector::DotProduct(Perp, KeptDir) >= 0.0 ? 0 : 1;
+							if (Total[Kept] < 1e4f && Total[Kept] <= 2.f * Total[1 - Kept] + 20.f) Sd = Kept;
+						}
 						StepDir = Sd == 0 ? Perp : -Perp;
+						KeptDir = StepDir;
 					}
 				}
 			}

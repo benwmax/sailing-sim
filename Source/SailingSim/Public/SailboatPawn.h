@@ -1253,8 +1253,8 @@ private:
 	TArray<FSailObstacle> JibSailObstacles; // the jib's, where it sheets inside the shrouds: without them (UpdateModelRig)
 	bool bJibInsideShrouds = false;
 	TArray<FRigLineSample> RigLineSamples;
-	/** The classic lay's sideways step: the side (0 or 1) each line last stepped round a sailor (one side kept through a tack). */
-	TMap<FString, int8> ClassicSideKept;
+	/** The classic lay's sideways step: the direction (her frame) each line last stepped round a sailor (one side kept through a tack). */
+	TMap<FString, FVector> ClassicSideKept;
 	double WaterSurfaceZ = 0.0; // cm
 	FVector StartLocation = FVector::ZeroVector;   // the map frame, cm (SailingFrame::ToMapCm)
 	/** World streaming, measuring: -SailingRun slides the world under the player's boat (UpdateRun). */

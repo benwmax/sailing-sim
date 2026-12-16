@@ -626,7 +626,8 @@ namespace
 		// The classic lay's side per line through a tack or gybe (no flicking from side to side): the side of its biggest
 		// step at each sample, and how often it changed.
 		bool bTrackSides = false;
-		TMap<FString, int32> SideNow, SideFlips;
+		TMap<FString, FVector> SideNow;
+		TMap<FString, int32> SideFlips;
 		TMap<FString, FString> FlipWhere;
 		int32 StepsJustified = 0;
 		TMap<FString, int32> RawFound, RawFails;   // probe points, for comparing with a run that counted them
@@ -657,6 +658,9 @@ namespace
 				struct FBoneSeg { FVector A, B; double R; FString Name; int32 Crew; };
 				TArray<FBoneSeg> Bones;
 				TArray<FVector> Hands;
+				// The classic lay's side-step check also reads each bone to its child at the bone's own radius (a shin, a
+				// forearm, a hip to the knee: the audit's segments carry the child's radius and leave the shins out).
+				TArray<FCrewLimb> SideLimbs;
 				const TArray<TObjectPtr<USkeletalMeshComponent>>& Crew = Pawn->GetCrewMeshes();
 				for (int32 I = 0; I < Crew.Num(); ++I)
 				{
@@ -667,8 +671,17 @@ namespace
 					{
 						const FString Bone = Ref.GetBoneName(B).ToString();
 						if (Bone == TEXT("hand_l") || Bone == TEXT("hand_r")) Hands.Add(Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(B), EBoneSpaces::WorldSpace)));
-						const double R = FleshCm(Bone);
 						const int32 Parent = Ref.GetParentIndex(B);
+						if (bClassic && Parent >= 0)
+						{
+							const FString Lower = Bone.ToLower();
+							const bool bEnd = Lower.StartsWith(TEXT("foot")) || Lower.StartsWith(TEXT("hand_")) || Lower == TEXT("head");
+							const double ParentR = FleshCm(Ref.GetBoneName(Parent).ToString());
+							if (ParentR > 0.0 && (FleshCm(Bone) >= 0.0 || bEnd))
+								SideLimbs.Add({ Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(Parent), EBoneSpaces::WorldSpace)),
+									Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(B), EBoneSpaces::WorldSpace)), ParentR });
+						}
+						const double R = FleshCm(Bone);
 						if (R < 0.0 || Parent < 0 || FleshCm(Ref.GetBoneName(Parent).ToString()) < 0.0) continue;
 						Bones.Add({ Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(Parent), EBoneSpaces::WorldSpace)),
 							Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(B), EBoneSpaces::WorldSpace)), R, Bone, I });
@@ -708,10 +721,10 @@ namespace
 						// the line can point against a positive lift.)
 						// A ring may also step level off it round a sailor (option A, Codex's choice on Dec 16): only where its free point is inside a
 						// limb (this test's own envelope) and only as far as clears it (ClassicSideStep); the fittings never move.
-						TArray<FCrewLimb> Limbs;
+						TArray<FCrewLimb> Limbs = SideLimbs;
 						for (const FBoneSeg& B : Bones) Limbs.Add({ B.A, B.B, B.R });
 						double Off = 0.0, Above = 0.0, AboveU = 0.0, BiggestStep = 0.0;
-						int32 StepSide = 0;
+						FVector StepSide = FVector::ZeroVector;
 						FVector2D Dir2(L.B.X - L.A.X, L.B.Y - L.A.Y);
 						if (Dir2.X < 0.0 || (Dir2.X == 0.0 && Dir2.Y < 0.0)) Dir2 = -Dir2;
 						TArray<FVector> Frees;
@@ -744,12 +757,13 @@ namespace
 								++StepsJustified;
 								Note(Found, FString::Printf(TEXT("%s: %s stepped aside round the crew (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, passing %.1f cm clear, at %.0f%% along, %s"), H, Gap, 100.0 * U, *At));
 							}
-							if (H > BiggestStep) { BiggestStep = H; StepSide = D.X * -Dir2.Y + D.Y * Dir2.X > 0.0 ? 1 : -1; }
+							if (H > BiggestStep) { BiggestStep = H; StepSide = FVector(D.X, D.Y, 0.0) / H; }
 						}
-						if (bTrackSides && StepSide != 0)
+						if (bTrackSides && !StepSide.IsZero())
 						{
-							const FString Key = FString::Printf(TEXT("%s: %s|%d"), *BoatName, *What, FMath::Abs(L.A.Y) > FMath::Abs(L.B.Y) ? int32(FMath::Sign(L.A.Y)) : int32(FMath::Sign(L.B.Y)));
-							if (const int32* Was = SideNow.Find(Key); Was && *Was != StepSide)
+							// (by direction in her frame: the step's side turned over from the last sample that stepped)
+							const FString Key = FString::Printf(TEXT("%s: %s"), *BoatName, *What);
+							if (const FVector* Was = SideNow.Find(Key); Was && FVector::DotProduct(*Was, StepSide) < 0.0)
 							{
 								if (SideFlips.FindOrAdd(Key)++ == 0) FlipWhere.Add(Key, At);
 							}
