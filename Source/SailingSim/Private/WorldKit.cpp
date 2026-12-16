@@ -464,17 +464,17 @@ static void BuildIslandCounter(const FString& Port,FVector2D P,FVector2D Along,F
 	};
 	// Insulated water dispenser, tap and stacks of paper cups.
 	constexpr double Surface = 2.325;
-	Paint.Cylinder(At(-1.89,0,Surface),.23,.44,16);
-	White.Cylinder(At(-1.89,0,Surface+.44),.245,.055,16);
+	Paint.Cylinder(At(-1.89,0,Surface),.23f,.44f,16);
+	White.Cylinder(At(-1.89,0,Surface+.44),.245f,.055f,16);
 	Lid(White,At(-1.89,0,Surface+.495),.245,16);
 	White.Box(At(-1.89,.25,Surface+.12),{.035,.055,.025},0,true);
 	White.Box(At(-1.89,.29,Surface+.09),{.024,.016,.03},0,true);
 	for (int I=0; I<2; ++I)
 	{
 		const double X = -1.47+.14*I;
-		White.Cylinder(At(X,.12,Surface),.046,.115);
+		White.Cylinder(At(X,.12,Surface),.046f,.115f);
 		for (int J=0; J<=I+2; ++J)
-			White.Cylinder(At(X,.12,Surface+.115+.014*J),.051,.014);
+			White.Cylinder(At(X,.12,Surface+.115+.014*J),.051f,.014f);
 	}
 	// Slatted supply crate with inset handles at the other end.
 	Timber.Box(At(1.78,-.12,Surface+.02),{.37,.24,.02},0);
@@ -503,9 +503,9 @@ static void BuildIslandCounter(const FString& Port,FVector2D P,FVector2D Along,F
 		// Open snack bar with turquoise stools and a timber slat screen.
 		for (int I=-2; I<=2; ++I)
 		{
-			Timber.Cylinder(At(I,1.,1.15),.065,.69);
-			White.Cylinder(At(I,1.,1.80),.215,.04,12);
-			Paint.Cylinder(At(I,1.,1.84),.21,.085,12);
+			Timber.Cylinder(At(I,1.,1.15),.065f,.69f);
+			White.Cylinder(At(I,1.,1.80),.215f,.04f,12);
+			Paint.Cylinder(At(I,1.,1.84),.21f,.085f,12);
 			Lid(Paint,At(I,1.,1.925),.21,12);
 		}
 		for (int I=0; I<8; ++I)
@@ -519,8 +519,8 @@ static void BuildIslandCounter(const FString& Port,FVector2D P,FVector2D Along,F
 			for (int I=0; I<7; ++I)
 				Paint.Box(At(3.*Side,0,2.42+.18*I),{.055,1.2,.068},0,true);
 		for (int I=0; I<5; ++I)
-			(I%2 ? White : Paint).Cylinder(At(2.75,0,4.21+.4*I),.115,.4);
-		White.Cylinder(At(2.75,0,6.21),.19,.16);
+			(I%2 ? White : Paint).Cylinder(At(2.75,0,4.21+.4*I),.115f,.4f);
+		White.Cylinder(At(2.75,0,6.21),.19f,.16f);
 		Lid(White,At(2.75,0,6.37),.19,8);
 	}
 }
@@ -540,7 +540,7 @@ void BuildBiminiPier(const FLakeDock& Dock, FKitGeometry& G)
 		// Butt the platform against the walkway without overlapping its top faces.
 		Deck.Box(FVector(P + FVector2D(Along.Y,-Along.X)*.25, Top-.1), FVector(3.4,1.25,.1), 0);
 		for (double X : {-3.,3.}) for (double Y : {-1.2,1.2})
-			Timber.Cylinder(FVector(P + FVector2D(X,Y), -5.), .12, 9.);
+			Timber.Cylinder(FVector(P + FVector2D(X,Y), -5.), .12f, 9.f);
 		G[EKitLook::White].Box(FVector(P,3.94), FVector(3.6,1.7,.12), 0);
 		G[EKitLook::Roof].Box(FVector(P,4.12), FVector(3.8,1.9,.09), 0);
 		G[EKitLook::Siding].Box(FVector(P,1.7), FVector(2.4,.5,.55), 0);

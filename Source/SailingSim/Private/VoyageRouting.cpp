@@ -73,7 +73,7 @@ namespace VoyageRouting
 
 		static FIntPoint Cell(FVector2D P)
 		{
-			return {FMath::FloorToInt(P.X/256.), FMath::FloorToInt(P.Y/256.)};
+			return {FMath::FloorToInt32(P.X/256.), FMath::FloorToInt32(P.Y/256.)};
 		}
 
 		void Index(const TArray<FChartData::FLine>& Lines, double Radius, bool bHazard)
