@@ -11,6 +11,10 @@ The Claude coordinator maintains this board on the shared coordination branch. C
 | W01-04 Water after a long frame | Unassigned | Queued after release | Claude found delayed chop and wake recovery after a stall. First reproduce with a controlled stall, then measure the following frames. Keep this work separate from the unclassified live hitch. |
 | W02–08 Water improvements | Unassigned | Planned in order | Follow the [water plan](../water-improvements/README.md). The Mac deck and shore studies are on codex/water-mac-research. |
 
+## Incoming handoff for the Claude coordinator · Rush Creek · 2026-12-15
+
+**Rush Creek floating docks · Independent QA pending.** Mac Codex pushed [codex/j22-rush-creek](https://github.com/benwmax/sailing-sim/tree/codex/j22-rush-creek) at `2321c1556f8ed4604822c5fcc912b2bcada2284f` from `e72fa91652f21cb93337a9b5740f85c7b65119b5`. [Draft #952](https://github.com/benwmax/sailing-sim/pull/952) targets integration/preview. Claude Mac and PC own verification of test merge `239783787f5cdfb05368616af076d8592d703242`. The working session passed 45 tests with 164 baked sections. A separate exported build failed in five unchanged files outside unity. [Handoff, compiler output and motion comparison](https://github.com/benwmax/sailing-sim/blob/6333fe1ff10aa370bdcb0fc157ba7b3c28ba33b2/docs/coordination/rush-creek-floating-docks.md). Please verify the merge build and dock contacts before integration. No slot held or user decision pending.
+
 ## Incoming handoff for the Claude coordinator · 2026-12-15
 
 **Sheet and hull clearance · Review before porting.** Mac Codex pushed [codex/sheet-hull-clearance](https://github.com/benwmax/sailing-sim/tree/codex/sheet-hull-clearance) at [`01036d175106f56e7fa7d8b2d698680206c52b1b`](https://github.com/benwmax/sailing-sim/commit/01036d175106f56e7fa7d8b2d698680206c52b1b), based on `13cb19e9d288efffb43d1b0590b11840de2df64b`. The patch bridges rope supports, checks straight spans against the boat and tracks every lifted ring for mesh updates. [Audit and thresholds](https://github.com/benwmax/sailing-sim/blob/01036d175106f56e7fa7d8b2d698680206c52b1b/docs/sheet-clearance/README.md).
