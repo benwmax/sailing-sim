@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace Sailing
 {
@@ -50,6 +51,38 @@ namespace Sailing
 		bStreamed = true;
 		Reindex();
 		return true;
+	}
+
+	bool FTileIndex::AppendOffshore(const FTileIndex& Pack, uint64_t FileBytes)
+	{
+		if (!IsStreamed() || !Pack.IsStreamed() || !Pack.IsValid() || Pack.ByCell.size() != Pack.Tiles.size()
+			|| Pack.TileM != TileM || Pack.OriginX != OriginX || Pack.OriginY != OriginY || Pack.Finest != Finest) return false;
+		// Reject the whole extension before changing the live index. A coastal cell must never be shadowed.
+		const uint64_t Header = kHeaderBytes + Pack.Tiles.size() * kEntryBytes;
+		for (const FTileEntry& E : Pack.Tiles)
+		{
+			if (Find(E.Row, E.Col) >= 0 || E.Flags != (kTileHasWater | kTileZlib)
+				|| E.MaxHeight >= 0 || E.MinHeight > E.MaxHeight || !std::isfinite(E.Unit) || E.Unit <= 0.0
+				|| E.Cells > 128 || E.Offset < Header || E.Offset > FileBytes || !E.StoredSize
+				|| E.StoredSize > 65536 || E.StoredSize > FileBytes - E.Offset) return false;
+		}
+		Tiles.insert(Tiles.end(), Pack.Tiles.begin(), Pack.Tiles.end());
+		Reindex();
+		return true;
+	}
+
+	FTileIndex FTileIndex::ForRegions(double X, double Y, std::vector<FTileEntry> Entries)
+	{
+		FTileIndex I;
+		I.OriginX = X;
+		I.OriginY = Y;
+		I.bStreamed = true;
+		I.Finest = kTileM;
+		I.Tiles = std::move(Entries);
+		for (const auto& E : I.Tiles) I.Finest = std::min(I.Finest, E.Cell);
+		I.Reindex();
+		if (I.ByCell.size() != I.Tiles.size()) return {};
+		return I;
 	}
 
 	FTileIndex FTileIndex::ForGrid(const FLakeTerrain& Terrain, double InTileM)
@@ -156,19 +189,42 @@ namespace Sailing
 	}
 
 	void PlanStreaming(const FTileIndex& Index, double X, double Y, const FStreamRadii& Radii,
-		const std::vector<uint8_t>& Resident, const std::vector<uint8_t>& InFlight, std::vector<int>& OutLoad, std::vector<int>& OutDrop)
+		const std::set<int>& Resident, int InFlight, std::vector<int>& OutLoad, std::vector<int>& OutDrop)
 	{
 		OutLoad.clear();
 		OutDrop.clear();
 		const std::vector<FTileEntry>& Tiles = Index.GetTiles();
 		std::vector<std::pair<double, int>> Wanted;
-		for (int K = 0; K < int(Tiles.size()); ++K)
+		for (const int K : Resident)
+			if (Index.DistanceTo(Tiles[K], X, Y) > Radii.KeepM) OutDrop.push_back(K);
+
+		auto Consider = [&](int K)
 		{
+			if (K < 0 || K == InFlight || Resident.count(K)) return;
 			const double D = Index.DistanceTo(Tiles[K], X, Y);
-			const bool bResident = K < int(Resident.size()) && Resident[K];
-			const bool bFlying = K < int(InFlight.size()) && InFlight[K];
-			if (bResident && D > Radii.KeepM) OutDrop.push_back(K);
-			else if (!bResident && !bFlying && D <= Radii.LoadM) Wanted.push_back({ D, K });
+			if (D <= Radii.LoadM) Wanted.emplace_back(D, K);
+		};
+
+		// Include both cells at a shared edge. Scan directly for tiny maps or whole-world requests.
+		const double RadiusCells = std::ceil(Radii.LoadM / Index.GetTileM());
+		const double Reach = RadiusCells + 1.0;
+		const double Span = 2.0 * Reach + 1.0;
+		// Extreme or non-finite positions can occur after a diverged physics step.
+		// Avoid converting those coordinates to int or overflowing a search bound.
+		const double Limit = (std::numeric_limits<int>::max() - Reach - 2.0) * Index.GetTileM();
+		if (!(Span * Span < Tiles.size() && Reach >= 1.0
+			&& std::fabs(X - Index.GetOriginX()) < Limit && std::fabs(Y - Index.GetOriginY()) < Limit))
+		{
+			for (int K = 0; K < int(Tiles.size()); ++K) Consider(K);
+		}
+		else
+		{
+			int Row, Col;
+			Index.TileOf(X, Y, Row, Col);
+			const int N = int(Reach);
+			for (int R = Row - N; R <= Row + N; ++R)
+				for (int C = Col - N; C <= Col + N; ++C)
+					Consider(Index.Find(R, C));
 		}
 		std::sort(Wanted.begin(), Wanted.end());
 		for (const std::pair<double, int>& W : Wanted) OutLoad.push_back(W.second);

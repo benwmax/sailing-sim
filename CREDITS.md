@@ -46,6 +46,12 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
   Day (2017) "Performance prediction for sailing dinghies" (Ocean Engineering), the Hobie Hotline 1978 polar, and
   boat reviews (SAIL, Yachting Monthly, 48North).
 - Fetch-limited wave growth: U.S. Army Corps of Engineers Shore Protection Manual / JONSWAP relations (public).
+- Miami to Bimini uses NOAA Office of Coast Survey Electronic Navigational Charts, USGS 3DEP elevation
+  for Miami and NOAA CO-OPS tide data from Virginia Key (8723214).
+- Bahamas terrain and charts incorporate modified [GSHHG 2.3.7](https://www.soest.hawaii.edu/pwessel/gshhg/)
+  shorelines by Paul Wessel and Walter H. F. Smith (LGPL v3 or later) and [NOAA NCEI ETOPO 2022](https://doi.org/10.25921/fd45-gt74).
+  See the [data notice](docs/world-streaming/GSHHG/LICENSE.TXT), [LGPL](docs/world-streaming/GSHHG/COPYING.LESSERv3),
+  [GPL](docs/world-streaming/GSHHG/COPYINGv3) and [rebuild instructions](docs/world-streaming/bahamas.md).
 - Galveston Bay chart: NOAA Office of Coast Survey Electronic Navigational Charts (ENC, S-57), cells
   US4TX1MJ, US4TX1MK, US4TX1NJ, US4TX1NK, US5HOUAG-AI, US5HOUBF-BI, US5HOUCF, US5HOUCI, US5HOUDG, US5HOUDH, US5TX3GI and
   US5TXTDA-EC (charts.noaa.gov; public domain). Depths, shoreline, aids to navigation and their light characteristics,
@@ -61,6 +67,9 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
 - Navigation Rules: U.S. Coast Guard, Navigation Rules and Regulations Handbook (International and Inland
   Rules; public domain). Racing: rule numbers from World Sailing's Racing Rules of Sailing are cited; no rule text is
   reproduced.
+- Texas coast offshore bathymetry uses NOAA National Centers for Environmental Information, ETOPO 2022
+  15 Arc-Second Global Relief Model, [surface elevation tile N30W105](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N30W105_surface.tif).
+  Resampled and joined to the Texas coastal bake for simulation only.
 - Gulf passage: NOAA ENC cells US3TX1DC, US4TX1KI-KJ, US4TX1LI-LK, US4TX1MI-MK, US5FPOBB-BC, US5FPOCA-CC,
   US5FPODA-DB, US5TXTDB-DF and US5TXTEC-EE (charts.noaa.gov; public domain), including offshore platforms as
   landmarks; tides from CO-OPS stations 8771510, 8771341, 8771972 and 8772447 (public domain). No land DEM is used

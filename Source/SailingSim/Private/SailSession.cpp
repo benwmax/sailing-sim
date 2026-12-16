@@ -212,11 +212,12 @@ FString USailSessionSubsystem::CompassPoint(float Degrees)
 
 int32 USailSessionSubsystem::PassageWorld(int32 World)
 {
-	return World == 3 ? 3 : 2;
+	return World == 3 || World == 5 ? World : 2;
 }
 
 int32 USailSessionSubsystem::PassageStartSpot(int32 World, int32 ChosenSpot)
 {
+	if (World == 5) return 0; // off Fowey Rocks
 	if (World != 3) return ChosenSpot;
 	// Marseille: the passage's first waypoint is the Vieux-Port entrance; start on its launch spot, outbound.
 	const TArray<SailCatalog::FSpot>& Spots = SailCatalog::Spots(3);

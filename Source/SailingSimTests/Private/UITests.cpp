@@ -60,7 +60,10 @@ bool FSailingUISessionFlowTest::RunTest(const FString&)
 	const bool bLearn0 = S->bLearningMode;
 	// The catalog, from the data.
 	const TArray<SailCatalog::FWorld>& Worlds = SailCatalog::Worlds();
-	TestEqual(TEXT("Four worlds (the lake, Galveston, Marseille, the streamed Texas coast)"), Worlds.Num(), 4);
+	TestEqual(TEXT("Five world cards"), Worlds.Num(), 5);
+	TestTrue(TEXT("Miami passage uses its own launch and world"), Worlds.Num() > 4 && Worlds[4].Index == 5
+		&& Worlds[4].Spots.Num() == JsonSpots(TEXT("MiamiBimini")) && USailSessionSubsystem::HasPassage(5)
+		&& USailSessionSubsystem::PassageWorld(5) == 5 && USailSessionSubsystem::PassageStartSpot(5, 3) == 0);
 	TestTrue(TEXT("The Texas coast's launch spots match TexasCoast.json"), Worlds.Num() > 3 && Worlds[3].Index == 4 && Worlds[3].Spots.Num() == JsonSpots(TEXT("TexasCoast")));
 	TestEqual(TEXT("Lake launch spots match RayHubbard.json"), Worlds[0].Spots.Num(), JsonSpots(TEXT("RayHubbard")));
 	TestEqual(TEXT("Galveston launch spots match GalvestonBay.json"), Worlds[1].Spots.Num(), JsonSpots(TEXT("GalvestonBay")));

@@ -100,7 +100,7 @@ FLinearColor FBerthedBoat::PowerHullColour(uint32 Seed)
 }
 
 void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBerthedBoat> Placed, float CullScale, EComponentMobility::Type Mobility,
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site, FMooringScene* Moorings)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site, FMooringScene* Moorings, TArray<TArray<int32>>* InstanceOwners)
 {
 	const bool bMooredDetail = Moorings != nullptr;
 	// Components are grouped by class, dress and paint. Preserve each instance's source berth.
@@ -113,6 +113,8 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 		TEXT("Berthed_1"), TEXT("Berthed_2"), TEXT("Berthed_3"), TEXT("Berthed_4"), TEXT("Berthed_5") };
 	constexpr int32 NumDress = 6;
 	TMap<uint8, TArray<TArray<FTransform>>> PerClass;
+	// Optional source indices follow the same class, dress and paint splits.
+	TMap<uint8, TArray<TArray<int32>>> Owners;
 	TMap<uint8, TArray<uint32>> Seeds; // Graphics G3: each neighbour's livery (hull colour and wear, per instance)
 	TMap<uint8, TArray<int32>> Finishes;
 	TMap<uint8, TArray<UStaticMesh*>> MeshesByClass;
@@ -156,6 +158,7 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 			}
 			MeshesByClass.Add(P.Type, M);
 			if (Moorings) Berths.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
+			if (InstanceOwners) Owners.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
 			PerClass.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
 			Wear.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
 			SparPaint.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
@@ -176,6 +179,7 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 		if (bMooredDetail && !FBerthedBoat::IsPower(P.Type)) W.Care=0.42f+0.58f*W.Care;
 		if (FBerthedBoat::IsPower(P.Type))
 		{
+			if (InstanceOwners) Owners[P.Type][0].Add(int32(&P - Placed.GetData()));
 			PerClass[P.Type][0].Add(Boat);
 			Wear[P.Type][0].Add(W);
 			SparPaint[P.Type][0].Add(false);
@@ -199,10 +203,12 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 		if (Look.bSparPainted) PaintedLook.Add(P.Type, Look);
 		for (int32 K = 0; K < 4; ++K)
 		{
+			if (InstanceOwners) Owners[P.Type][K].Add(int32(&P - Placed.GetData()));
 			PerClass[P.Type][K].Add(FTransform(FRotator::ZeroRotator, Offsets[K]) * Boat);
 			Wear[P.Type][K].Add(W);
 			SparPaint[P.Type][K].Add((K == 1 || K == 2) && Look.bSparPainted);   // mast and boom (the hull's livery is per instance)
 		}
+		if (InstanceOwners) Owners[P.Type][Dress].Add(int32(&P - Placed.GetData()));
 		PerClass[P.Type][Dress].Add(Boat);
 		Wear[P.Type][Dress].Add(W);
 		SparPaint[P.Type][Dress].Add(Look.bSparPainted);
@@ -246,7 +252,7 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 					(Quality == ESailingQuality::High || Quality == ESailingQuality::Ultra) &&
 					Mesh->HasValidNaniteData();
 				C->SetCastShadow(K == 0 || bDressShadow);
-				if (!Moorings) C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
+				if (Mobility == EComponentMobility::Static) C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
 				C->SetCullDistances(0, int32((K >= 4 ? 900 : 1500) * 100 * CullScale));
 				const bool bLivery = K == 0 && !FBerthedBoat::IsPower(KV.Key);
 				const bool bPaint = K == 0 && FBerthedBoat::IsPainted(KV.Key);
@@ -300,6 +306,11 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 					C->SetCustomData(I, TArrayView<const float>(D, C->NumCustomDataFloats), false);
 				}
 				if (bWear) C->MarkRenderStateDirty();
+				if (InstanceOwners)
+				{
+					auto& Batch = InstanceOwners->AddDefaulted_GetRef();
+					for (int32 I : Index) Batch.Add(Owners[KV.Key][K][I]);
+				}
 				Out.Add(C);
 			}
 		}

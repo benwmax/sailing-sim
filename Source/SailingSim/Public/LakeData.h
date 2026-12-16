@@ -66,6 +66,8 @@ struct FLakeDock
 	FString Kind;              // "pier", "breakwater"; Graphics G7 adds "dike", "seawall" and "floating" (inferred walkways)
 	float Width = 0.f;         // Graphics G7: metres across at the waterline (0: the kit's default for the kind)
 	float Crest = 0.f;         // Graphics G7: crest or deck height above the datum (0: the kit's default)
+	FString GuestPort;
+	bool bAccess = false;
 };
 
 /** Graphics G7: an over-water structure on piles from the G2 lidar (Inputs/g2/piers): its deck outline and height. */
@@ -150,6 +152,15 @@ struct SAILINGSIM_API FFarLightsData
  */
 struct SAILINGSIM_API FLakeData
 {
+	// Guest faces run with the navigable side to starboard.
+	struct FGuestFace { FVector2D A, B; FString Name; };
+	TArray<FGuestFace> GuestQuay;
+	const FGuestFace* NearestGuestFace(FVector2D Here, double Range) const;
+	enum class EBerth { Away, Bank, Approach, Align, Slow, Unsafe, Ready };
+	EBerth GuestBerth(const Sailing::FBoatModel& Boat, std::vector<Sailing::FMooringLine>* Out = nullptr) const;
+	static FString BerthHint(EBerth State);
+	static int PierBays(double Length) { return FMath::Max(1, FMath::RoundToInt(Length / 4.5)); }
+	FVector2D NorthBiminiBend() const;
 	bool Load(const FString& Directory, const FString& Name);
 	bool IsLoaded() const { return Terrain.IsValid(); }
 
@@ -251,6 +262,10 @@ struct SAILINGSIM_API FLakeData
 	/** The world whose file of this kind to read (the member's, or this world's own). Baked kit tiles go by it too. */
 	FString SourceFor(const TCHAR* Kind) const { const FString* M = Members.Find(Kind); return M ? *M : FileName; }
 	bool bOcean = false;         // open sea: the FFT ocean with swell (the Gulf passage)
+	// A nonzero radius opts a world into a close approach and anchoring at the final mark.
+	double ArrivalRadiusM = 0;
+	bool InArrivalArea(FVector2D Position) const;
+	bool TrySetBowAnchor(Sailing::FBoatModel& Boat) const;
 	TArray<TPair<FString, FVector2D>> Passage; // the passage plan's waypoints, in order
 
 	/** The coast's extras: navaids, landmarks, tides and currents, variation. */

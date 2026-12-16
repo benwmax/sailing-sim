@@ -443,6 +443,7 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("LessonSteps"), EKeys::F3);
 	Add(TEXT("ResetBoat"), EKeys::BackSpace);     // held a second (ASailboatPawn::BuildContext): a slip can't end a run
 	Add(TEXT("DockLines"), EKeys::F);
+	Add(TEXT("MarinaStay"), EKeys::Y);
 	Add(TEXT("BackJib"), EKeys::B);
 	Add(TEXT("BackJib"), EKeys::Gamepad_LeftThumbstick);
 	Add(TEXT("DockLines"), EKeys::Gamepad_RightThumbstick);

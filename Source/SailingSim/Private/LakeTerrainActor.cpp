@@ -1,4 +1,5 @@
 #include "LakeTerrainActor.h"
+#include "BiminiScenery.h"
 #include "ShorePlants.h"
 #include "SailingFrame.h"
 #include "WorldStreaming.h"
@@ -109,7 +110,7 @@ ALakeTerrainActor::ALakeTerrainActor()
 UMaterialInterface* ALakeTerrainActor::ChunkMaterial(const FLakeData& Lake) const
 {
 	static const bool bClassic = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicGround"));
-	if (!GroundMaterial || bClassic || Lake.IsGarrigue() || USailingSettings::Get()->Quality == ESailingQuality::Low) return TerrainMaterial;
+	if (!GroundMaterial || bClassic || Lake.FileName == TEXT("MiamiBimini") || Lake.IsGarrigue() || USailingSettings::Get()->Quality == ESailingQuality::Low) return TerrainMaterial;
 	return GroundMaterial;
 }
 
@@ -144,6 +145,8 @@ void ALakeTerrainActor::BeginPlay()
 	{
 		return;
 	}
+	// The bank's clear water still transmits bottom light well beyond the silty bay cutoff.
+	if (Lake->FileName == TEXT("MiamiBimini")) HideBelow = StraitsBedLimit;
 	// World streaming (docs/world-streaming): the chunks are made as the camera comes near them (UpdateChunkSet), by the
 	// world's tile index, and dropped behind it.
 	GChunkCells = ChunkCellsFor(Lake->Terrain.IsValid() ? Lake->Terrain.GetCell() : 10.0);
@@ -198,7 +201,15 @@ ALakeTerrainActor::FChunkMesh ALakeTerrainActor::BuildChunk(const FChunkSource& 
 {
 	// Runs on a worker thread: reads only its copy of the terrain and the tile (immutable).
 	FChunkMesh M;
-	const FLakeTerrain& T = Src.Terrain;
+	// The Straits actor follows the stepped tide. Bake its local mesh at chart
+	// datum so a reload at high water cannot apply the tide a second time.
+	FLakeTerrain Datum;
+	if (Src.bStraits)
+	{
+		Datum = Src.Terrain;
+		Datum.SetLevelBelowPool(0.0);
+	}
+	const FLakeTerrain& T = Src.bStraits ? Datum : Src.Terrain;
 	if (!T.IsValid() && !Src.Tile) return M;
 	// Graphics G2: Step 0 is the near level on the shore: the chunk meshed at the 1 m lidar detail's spacing (HeightAt
 	// takes the detail where a tile covers the point and the grid elsewhere in the chunk).
@@ -228,13 +239,17 @@ ALakeTerrainActor::FChunkMesh ALakeTerrainActor::BuildChunk(const FChunkSource& 
 	const int32 GridR0 = (Tile ? Tile->Row * Tile->Cells + Src.TileRow0 : Src.GridRow0) * Sub;
 	const int32 GridC0 = (Tile ? Tile->Col * Tile->Cells + Src.TileCol0 : Src.GridCol0) * Sub;
 
+	// Smooth only the visible beach. The chart, streamed height queries and grounding
+	// keep the original nodes. Read across chunk boundaries from the same tile halo.
+	const bool bBeach = Src.bStraits && Step == 1 && Cell <= 10 && OY + N * Cell > Src.AliceTown.Y - 6000;
 	M.Vertices.Reserve((N + 1) * (N + 1) + 4 * (N + 1));
 	for (int32 I = 0; I <= N; ++I)
 	{
 		for (int32 J = 0; J <= N; ++J)
 		{
 			const int32 R = FMath::Min(I * Step, MaxR), C = FMath::Min(J * Step, MaxC);
-			const double Z = H(R, C);
+			const double Z = bBeach && OY + C * Cell > Src.AliceTown.Y - 6000
+				? BiminiScenery::BeachHeight(H, R, C, Level) : H(R, C);
 			M.Vertices.Add(FVector(OX + R * Cell, OY + C * Cell, Z) * CmPerMeter);
 			const double DZX = (H(R + Step, C) - H(R - Step, C)) / (2.0 * Step * Cell);
 			const double DZY = (H(R, C + Step) - H(R, C - Step)) / (2.0 * Step * Cell);
@@ -252,7 +267,7 @@ ALakeTerrainActor::FChunkMesh ALakeTerrainActor::BuildChunk(const FChunkSource& 
 			const double MX=OX + R * Cell, MY=OY + C * Cell;
 			float Cut = Src.Mown ? Src.Mown->At(MX,MY) : 0.f;
 			if (Cut >= 1.f && !Src.Mown->ClubLawns.IsEmpty()) Cut += Src.Mown->LawnDetail(MX,MY);
-			M.UV0.Add(FVector2D(Cut, 0.f));
+			M.UV0.Add(FVector2D(Cut, bBeach && MY > Src.AliceTown.Y - 6000 && Z < 3.0 ? 2.f : 0.f));
 			// Graphics G6: how close open water is (1 at the edge, 0 past 14 m): the bare clay and sand band and the
 			// material's wet band (alpha) are the waterline's, not every low flat's. A cove's head a few decimetres above
 			// the pool read as a glossy mud plain hundreds of metres across from the drone.
@@ -272,7 +287,19 @@ ALakeTerrainActor::FChunkMesh ALakeTerrainActor::BuildChunk(const FChunkSource& 
 				}
 			}
 			FLinearColor Col;
-			if (Src.bGarrigue)
+			if (Src.bStraits && (Z - Level <= 0 || OY + C * Cell > Src.AliceTown.Y - 6000))
+			{
+				const double X = OX + R * Cell, Y = OY + C * Cell;
+				// Sand extends inland from the western surf, with a ragged boundary at the scrub.
+				float Beach = 0;
+				if (Z - Level > 0 && Z - Level < 3)
+				{
+					const double Width = 24.0 + 14.0 * BiminiScenery::Patch(X, Y);
+					Beach = 1.f - FMath::SmoothStep(0.f, 2.4f, float(T.HeightAt(X, Y - Width) - Level));
+				}
+				Col = BiminiScenery::Ground(X, Y, Z - Level, Z, Beach);
+			}
+			else if (Src.bGarrigue)
 			{
 				// marseille-look: the Mediterranean's dress. A pale sand and rock bed under the clear water, limestone
 				// shingle and rock at the waterline (no mud), garrigue scrub (kermes oak, rosemary, thyme) over bare
@@ -300,7 +327,7 @@ ALakeTerrainActor::FChunkMesh ALakeTerrainActor::BuildChunk(const FChunkSource& 
 				Col = FMath::Lerp(FLinearColor(0.24f, 0.28f, 0.12f), Bank, Near);
 			}
 			else Col = FMath::Lerp(FLinearColor(0.36f, 0.36f, 0.16f), FLinearColor(0.16f, 0.22f, 0.08f), float(Canopy));
-			if (!Src.bGarrigue && Slope > 0.08) Col = FMath::Lerp(Col, FLinearColor(0.40f, 0.33f, 0.27f), float(FMath::Clamp((Slope - 0.08) * 6.0, 0.0, 1.0)));
+			if (!Src.bStraits && !Src.bGarrigue && Slope > 0.08) Col = FMath::Lerp(Col, FLinearColor(0.40f, 0.33f, 0.27f), float(FMath::Clamp((Slope - 0.08) * 6.0, 0.0, 1.0)));
 			Col = Col * Noise;
 			Col.A = Near;
 			M.Colors.Add(Col);
@@ -315,6 +342,40 @@ ALakeTerrainActor::FChunkMesh ALakeTerrainActor::BuildChunk(const FChunkSource& 
 			// costs shading and shadow pages behind the Single Layer Water.
 			const double Hide = HideBelow * CmPerMeter;
 			if (M.Vertices[V0].Z < Hide && M.Vertices[V1].Z < Hide && M.Vertices[V2].Z < Hide && M.Vertices[V3].Z < Hide) continue;
+			// A bilinear patch removes the visible diagonal where a beach cuts a cell.
+			// Edges stay on the straight line between shared corner samples.
+			if (bBeach && OY + J * Cell > Src.AliceTown.Y - 6000)
+			{
+				const double Lo = FMath::Min(FMath::Min(M.Vertices[V0].Z, M.Vertices[V1].Z), FMath::Min(M.Vertices[V2].Z, M.Vertices[V3].Z));
+				const double Hi = FMath::Max(FMath::Max(M.Vertices[V0].Z, M.Vertices[V1].Z), FMath::Max(M.Vertices[V2].Z, M.Vertices[V3].Z));
+				if (Lo < (Level + 1.1) * CmPerMeter && Hi > Level * CmPerMeter && Hi - Lo > 15)
+				{
+					constexpr int Div = 3;
+					int Id[Div + 1][Div + 1];
+					for (int A = 0; A <= Div; ++A)
+					for (int B = 0; B <= Div; ++B)
+					{
+						if ((A == 0 || A == Div) && (B == 0 || B == Div))
+						{
+							Id[A][B] = (A ? V2 : V0) + (B ? 1 : 0);
+							continue;
+						}
+						auto Blend = [&](const auto& Values)
+						{
+							const float U = float(A) / Div, V = float(B) / Div;
+							return FMath::Lerp(FMath::Lerp(Values[V0], Values[V1], V), FMath::Lerp(Values[V2], Values[V3], V), U);
+						};
+						Id[A][B] = M.Vertices.Add(Blend(M.Vertices));
+						M.Normals.Add(Blend(M.Normals).GetSafeNormal());
+						M.Colors.Add(Blend(M.Colors));
+						M.UV0.Add(Blend(M.UV0));
+					}
+					for (int A = 0; A < Div; ++A)
+					for (int B = 0; B < Div; ++B)
+						M.Triangles.Append({Id[A][B], Id[A][B+1], Id[A+1][B], Id[A][B+1], Id[A+1][B+1], Id[A+1][B]});
+					continue;
+				}
+			}
 			M.Triangles.Append({ V0, V1, V2, V1, V3, V2 });
 		}
 	}
@@ -339,6 +400,12 @@ ALakeTerrainActor::FChunkMesh ALakeTerrainActor::BuildChunk(const FChunkSource& 
 		AddSkirt(N * (N + 1) + K, N * (N + 1) + K + 1, true);
 		AddSkirt(K * (N + 1), (K + 1) * (N + 1), true);
 		AddSkirt(K * (N + 1) + N, (K + 1) * (N + 1) + N, false);
+	}
+	if (Src.bStraits && Src.Cell <= 10.0)
+	{
+		BiminiScenery::FIslandMesh Island{M.Vertices, M.Normals, M.Triangles, M.Colors, M.UV0,
+			Src.bTexturedLeaves ? &M.Leaves : nullptr, {T, M.Vertices, OX, OY, Cell, N}, Src.bLandscape, M.CarSites};
+		Island.Scatter(T, Src.AliceTown, OX, OY, Src.Cells * Src.Cell, Step);
 	}
 	return M;
 }
@@ -730,6 +797,27 @@ void ALakeTerrainActor::Tick(float DeltaSeconds)
 			FChunkSource Src;
 			Src.Terrain = Lake->Terrain;   // a copy: shares the heights, keeps the tiles it saw
 			Src.bGarrigue = Lake->IsGarrigue();
+			Src.bStraits = Lake->FileName == TEXT("MiamiBimini");
+			if (Src.bStraits)
+			{
+				if (USailingSettings::Get()->Quality != ESailingQuality::Low && Ch.Cell <= 10 && Ch.Wanted <= 1)
+				{
+					Src.bLandscape = true;
+					if (!IslandLeaves) IslandLeaves = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/World/M_TreeLeaves.M_TreeLeaves"));
+					Src.bTexturedLeaves = IslandLeaves != nullptr;
+				}
+				const FMapPoint Town = Lake->Anchor.ToMap({25.727, -79.298});
+				Src.AliceTown = FVector2D(Town.North, Town.East);
+				// Beyond Bimini, centre the waterfront neighbourhood on the landward end of each access pier.
+				if (Ch.OriginY > Town.East + 20000.)
+					for (const auto& Dock : Lake->Docks)
+						if (Dock.bAccess && Dock.Points.Num() >= 2 &&
+							FVector2D::DistSquared(Dock.Points.Last(), FVector2D(Ch.OriginX, Ch.OriginY)) < 6000.*6000.)
+						{
+							Src.AliceTown = Dock.Points.Last();
+							break;
+						}
+			}
 			if (!MownSource)
 			{
 				auto Mown = std::make_shared<SailingGround::FMownSource>();
@@ -784,6 +872,44 @@ void ALakeTerrainActor::Tick(float DeltaSeconds)
 		FChunkMesh M = Ch.Future.Consume();
 		Ch.Mesh->ClearAllMeshSections();
 		Ch.Mesh->CreateMeshSection_LinearColor(0, M.Vertices, M.Triangles, M.Normals, M.UV0, M.Colors, {}, false);
+		const FBiminiLeafMesh& L = M.Leaves;
+		if (!L.Triangles.IsEmpty())
+		{
+			Ch.Mesh->SetMaterial(1, IslandLeaves);
+			Ch.Mesh->CreateMeshSection_LinearColor(1, L.Vertices, L.Triangles, L.Normals, L.UV, L.Colors, L.Tangents, false);
+		}
+		// Static, non-colliding scenery. Local transforms follow the terrain actor
+		// through tide changes and render-origin shifts, exactly like the chunk mesh.
+		for (UInstancedStaticMeshComponent* C : Ch.Parked) C->DestroyComponent();
+		Ch.Parked.Reset();
+		if (!M.CarSites.IsEmpty())
+		{
+			static const TCHAR* Models[] = {TEXT("/Game/World/Vehicles/SM_Car_0.SM_Car_0"), TEXT("/Game/World/Vehicles/SM_Pickup_0.SM_Pickup_0")};
+			static const FLinearColor Paint[] = {{0.8f,0.8f,0.73f}, {0.035f,0.12f,0.24f}, {0.56f,0.09f,0.045f}, {0.3f,0.34f,0.35f}};
+			for (int Kind = 0; Kind < 2; ++Kind)
+			{
+				UStaticMesh* Model = LoadObject<UStaticMesh>(nullptr, Models[Kind]);
+				if (!Model) continue;
+				UInstancedStaticMeshComponent* Cars = NewObject<UInstancedStaticMeshComponent>(this);
+				Cars->SetupAttachment(Ch.Mesh);
+				Cars->SetStaticMesh(Model);
+				Cars->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Cars->SetCanEverAffectNavigation(false);
+				Cars->SetCullDistances(0, 95000);
+				Cars->NumCustomDataFloats = 3;
+				for (const FTransform& Site : M.CarSites)
+				{
+					const uint32 Seed = GetTypeHash(Site.GetLocation());
+					if (int(Seed % 3 == 0) != Kind) continue;
+					const FLinearColor Color = Paint[(Seed / 3) % UE_ARRAY_COUNT(Paint)];
+					const int32 Id = Cars->AddInstance(Site);
+					const float RGB[] = {Color.R, Color.G, Color.B};
+					Cars->SetCustomData(Id, MakeArrayView(RGB), false);
+				}
+				Cars->RegisterComponent();
+				Ch.Parked.Add(Cars);
+			}
+		}
 		Ch.Lod = -2 - Ch.Lod;
 		// Only chunks within about 2 km cast shadows: farther, the shadows are under a pixel but every chunk is a
 		// draw in each cascade (facing the shore with Galveston Bay's 4,000 chunks cost 15 fps on the render thread).
@@ -817,10 +943,10 @@ int32 ALakeTerrainActor::UpdateChunkSet(const FLakeData& Lake, double CamX, doub
 	// Components registered a look (a few hundred at the start, over a few frames); from altitude, where the whole grid is
 	// in the frame at once, more (docs/terrain-altitude).
 	const int32 MaxMadePerLook = bAloft ? 96 : 24;
-	for (int32 K = 0; K < int32(Index.GetTiles().size()); ++K)
+	for (int32 K : St->GetResidentIds())
 	{
 		const Sailing::FTileEntry& E = Index.GetTiles()[K];
-		if (!St->IsResident(K) || Index.DistanceTo(E, CamX, CamY) > MakeM) continue;
+		if (Index.DistanceTo(E, CamX, CamY) > MakeM) continue;
 		const int32 Cells = FMath::Min(E.Cells, ChunkCellsFor(E.Cell));
 		const int32 Per = FMath::Max(1, E.Cells / Cells);
 		double TX0, TY0;
@@ -828,7 +954,8 @@ int32 ALakeTerrainActor::UpdateChunkSet(const FLakeData& Lake, double CamX, doub
 		for (int32 SR = 0; SR < Per; ++SR)
 			for (int32 SC = 0; SC < Per; ++SC)
 			{
-				const FIntPoint Key(E.Row * Per + SR, E.Col * Per + SC);
+				// Tile ID plus subcell avoids collisions between 10 m and 200 m neighbours.
+				const FIntPoint Key(K, SR * Per + SC);
 				if (Chunks.Contains(Key)) continue;
 				const double OX = TX0 + SR * Cells * E.Cell, OY = TY0 + SC * Cells * E.Cell;
 				// A whole grid's partial last tile: no chunk past the grid's last node.
@@ -838,8 +965,8 @@ int32 ALakeTerrainActor::UpdateChunkSet(const FLakeData& Lake, double CamX, doub
 				if (D > MakeM || Made >= MaxMadePerLook) { if (D <= MakeM) ++Unmade; continue; }
 				TUniquePtr<FChunk> Ch = MakeUnique<FChunk>();
 				Ch->Tile = K;
-				Ch->Row = Key.X;
-				Ch->Col = Key.Y;
+				Ch->Row = E.Row * Per + SR;
+				Ch->Col = E.Col * Per + SC;
 				Ch->Cells = Cells;
 				Ch->Cell = E.Cell;
 				Ch->OriginX = OX;
@@ -872,6 +999,7 @@ int32 ALakeTerrainActor::UpdateChunkSet(const FLakeData& Lake, double CamX, doub
 	{
 		TUniquePtr<FChunk>& Ch = Chunks[Key];
 		if (Ch->bBuilding) { Ch->Future.Wait(); --Building; }
+		for (UInstancedStaticMeshComponent* C : Ch->Parked) C->DestroyComponent();
 		if (Ch->Mesh) Ch->Mesh->DestroyComponent();
 		Chunks.Remove(Key);
 		++ChunksDropped;
@@ -1121,9 +1249,9 @@ void ALakeTerrainActor::UpdateTreeTiles(const FVector2D& Camera)
 	const Sailing::FTileIndex& Index = St->GetIndex();
 	int32 Next = INDEX_NONE;
 	double Best = 1e300;
-	for (int32 K = 0; K < int32(Index.GetTiles().size()); ++K)
+	for (int32 K : St->GetResidentIds())
 	{
-		if (!St->IsResident(K) || TreeTilesPlaced.Contains(K)) continue;
+		if (TreeTilesPlaced.Contains(K)) continue;
 		const double D = Index.DistanceTo(Index.GetTiles()[K], Camera.X, Camera.Y);
 		if (D < Best) { Best = D; Next = K; }
 	}
@@ -1172,7 +1300,7 @@ void ALakeTerrainActor::PlaceTrees()
 	// tiles arrive (UpdateTreeTiles).
 	if (const FWorldStreamer* St = GetStreamer(); St && St->IsStreamed())
 	{
-		for (int32 K = 0; K < int32(St->GetIndex().GetTiles().size()); ++K) if (St->IsResident(K)) TreeTilesPlaced.Add(K);
+		for (int32 K : St->GetResidentIds()) TreeTilesPlaced.Add(K);
 		if (Lake->Crowns.Num() > 0 && !FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicTrees")))
 		{
 			TSharedPtr<TSet<FIntPoint>> Band = MakeShared<TSet<FIntPoint>>();
@@ -1351,6 +1479,8 @@ void ALakeTerrainActor::PlaceTrees()
 void ALakeTerrainActor::PlaceReeds()
 {
 	const FLakeData* Lake = GetLake();
+	// The generic wetland pass seeds cattails across the shallow bank and tidal flats.
+	if (Lake && Lake->FileName == TEXT("MiamiBimini")) return;
 	if (!Lake || USailingSettings::Get()->Quality == ESailingQuality::Low || ReedModels.Num() > 0 || FParse::Param(SailingArgs::Dev(), TEXT("SailingNoReeds"))) return;
 	// Realism audit 10 (docs/realism-audit-1022): the shore's edge was clean, trees standing straight out of mown grass to
 	// the water. Besides the cattails and rushes: rank bank grass and weeds where the mowing stops (SM_Reeds_2) and green weed
@@ -2140,7 +2270,7 @@ void ALakeTerrainActor::PlaceBridgesAndDocks()
 	for (const FLakeDock& Dock : Lake->Docks)
 	{
 		if (MarinaBox.bIsValid && MarinaBox.IsInside(Dock.Points[0])) continue;
-		if (bShoreKit && (Dock.Kind == TEXT("breakwater") || Dock.Kind == TEXT("groin") || bKitPiers)) continue;
+		if (bShoreKit && (Dock.Kind == TEXT("breakwater") || Dock.Kind == TEXT("groin") || bKitPiers || IsBiminiPier(*Lake, Dock))) continue;
 		// Graphics G7: the dike and the Seawall are drawn by the shore kit (or the terrain on Low), floating walkways by
 		// ACoastMarinasActor at the water's level.
 		if (Dock.Kind == TEXT("dike") || Dock.Kind == TEXT("seawall") || Dock.Kind == TEXT("floating")) continue;

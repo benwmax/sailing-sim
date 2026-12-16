@@ -66,7 +66,8 @@ SAILINGSIM_API void AssignSlipLooks(const FMarina& Marina, TArray<FSlipLook>& Ou
 /** Draws berthed boats as instanced meshes on Root: each class's hull (livery per instance), boom, rudder and one of six
  *  berthed dresses (build_berthed.py). CullScale stretches the cull distances (1: the club's 900 m dress, 1.5 km hull). */
 SAILINGSIM_API void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBerthedBoat> Boats, float CullScale, EComponentMobility::Type Mobility,
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site, FMooringScene* Moorings = nullptr);
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site, FMooringScene* Moorings = nullptr,
+	TArray<TArray<int32>>* InstanceOwners = nullptr);
 
 /**
  * Visual V6: draws the club's marina from its layout (FMarina, FLakeData::Marina): floating dock rows on their floats,
