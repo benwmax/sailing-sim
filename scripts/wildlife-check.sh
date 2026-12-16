@@ -4,6 +4,7 @@
 # [--hour 10] [--minutes 10] [--sail] [--tier 2] [--spot N] [--species] [--scale <density>]
 # Needs the worlds' .height (and TexasCoast.tiles) from Git LFS.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/wildlife-check"

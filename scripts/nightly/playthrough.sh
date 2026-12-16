@@ -121,6 +121,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
 	ok "the pad pauses with its Menu button (B is the backstay in game)" "$(flow pad | grep -o 'Gamepad_Special_Right' | head -1)" "Gamepad_Special_Right"
 	rm -rf "$T"; echo "self-test: $F failure(s)"; exit $(( F > 0 ))
 fi
+source "$(dirname "${BASH_SOURCE[0]}")/../mac-job.sh" || exit 1
 APP=$1; OUT=$2; mkdir -p "$OUT"
 C="$HOME/Library/Containers/com.benwmax.SailingSim/Data/Library"
 SV="$C/Application Support/Epic/SailingSim/Saved"; LOGF="$C/Logs/SailingSim/SailingSim.log"
@@ -128,7 +129,7 @@ SV="$C/Application Support/Epic/SailingSim/Saved"; LOGF="$C/Logs/SailingSim/Sail
 # player's own settings and saves put back after it.
 B=$(mktemp -d); mkdir -p "$SV/Config" "$SV/SaveGames"; cp -Rp "$SV/Config" "$B/Config"; cp -Rp "$SV/SaveGames" "$B/SaveGames"
 restore() { rm -rf "$SV/Config" "$SV/SaveGames"; cp -Rp "$B/Config" "$SV/Config"; cp -Rp "$B/SaveGames" "$SV/SaveGames"; }
-trap 'restore; rm -rf "$B"' EXIT
+trap 'restore; rm -rf "$B"; if [[ -n "${_sailing_record:-}" ]]; then _sailing_unlock; fi' EXIT
 RC=0
 # Two minutes a stage (a lesson's loading, sailing and quiz take about one), plus a minute to start.
 STAGES=$(echo "${FLOW_STEPS[*]}" | grep -o "Stage:" | wc -l | tr -d ' ')
