@@ -2047,11 +2047,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 						// athwartships turns its own across-direction over.
 						FVector& KeptDir = ClassicSideKept.FindOrAdd(FString(L.Name), FVector::ZeroVector);
 						int32 Sd = Total[0] <= Total[1] ? 0 : 1;
-						// Kept unless it can't clear, or costs more than twice the other and 20 cm besides.
+						// Kept while stepped unless it can't clear there (a cheaper side is no reason to jump across a body).
 						if (!KeptDir.IsZero())
 						{
 							const int32 Kept = FVector::DotProduct(Perp, KeptDir) >= 0.0 ? 0 : 1;
-							if (Total[Kept] < 1e4f && Total[Kept] <= 2.f * Total[1 - Kept] + 20.f) Sd = Kept;
+							if (Total[Kept] < 1e4f) Sd = Kept;
 						}
 						StepDir = Sd == 0 ? Perp : -Perp;
 						KeptDir = StepDir;
