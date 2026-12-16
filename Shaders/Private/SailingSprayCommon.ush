@@ -23,6 +23,37 @@
 #define SP_TEXELS 3u                 // the draw texture: three texels a drop, 256 drops a row
 #define SP_ROW 256u
 
+// Bits 0..3 match ESprayKind. Distant drops have their own bit for CPU/GPU comparisons.
+SP_FUNC bool SP_Shown(uint Kind, float DistM, uint Mask)
+{
+	uint Bit = Kind == SP_KIND_DROPS && DistM > 25.0 ? 4u : Kind;
+	return (Mask & (1u << Bit)) != 0u;
+}
+
+SP_FUNC bool SP_AtLens(uint Kind, float Age, float3 Delta)
+{
+	return Kind == SP_KIND_DROPS && Age < SP_LENS_AGE && dot(Delta, Delta) < SP_LENS_REACH2;
+}
+
+SP_FUNC bool SP_CheckHull(uint Kind, float Age, bool Ended)
+{
+	// A drop can touch the deck and expire on the same step.
+	return Age > SP_ABOARD_AFTER && (!Ended || Kind == SP_KIND_DROPS);
+}
+
+SP_FUNC bool SP_OnGrid(float2 G, uint Count)
+{
+	if (Count < 2u) return false;
+	return G.x >= 0.0 && G.y >= 0.0 && G.x <= float(Count - 1u) && G.y <= float(Count - 1u);
+}
+
+SP_FUNC float SP_SeaHeight(float2 A, float2 B, float2 C, float2 D, float2 F, float Age)
+{
+	float H = lerp(lerp(A.x, B.x, F.x), lerp(C.x, D.x, F.x), F.y);
+	float W = lerp(lerp(A.y, B.y, F.x), lerp(C.y, D.y, F.x), F.y);
+	return H + W * Age;
+}
+
 /** AWaterSurface::SprayInkPerAlpha: the ink of M_Spray's quad per unit opacity by grain. */
 SP_FUNC float SP_InkPerAlpha(float Grain)
 {

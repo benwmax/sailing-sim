@@ -1131,9 +1131,10 @@ return saturate(Alpha * lerp(soft, grainy, saturate(Grain / 0.6)));
 
 # docs/gpu-spray/ (V6): M_SprayGpu's quads read their drop from the draw texture SailingSpray.usf's StepCS writes (SprayState:
 # three texels a drop, 256 drops a row: centre cm from the mesh's anchor and alpha; half the quad along X in cm and grain;
-# half along Y and seed). UV1.x is the quad's slot, UV0 its corner (-1..1). A dead drop's axes are zero: its quad collapses.
-SPRAY_GPU_TEXELS = """uint SlotI = (uint)(max(Index, 0.0) + 0.5);
-int2 SlotB = int2((SlotI % 256u) * 3u, SlotI / 256u);
+# half along Y and seed). UV1.xy is the slot's column and row, UV0 its corner (-1..1). A dead drop's axes are zero: its quad collapses.
+SPRAY_GPU_TEXELS = """// Keep both coordinates exact even in a half-precision vertex buffer.
+int2 SlotB = int2(max(Index.xy, 0.0) + 0.5);
+SlotB.x *= int(TexelsPerSlot + 0.5);
 float4 T0 = SprayState.Load(int3(SlotB, 0));
 float4 T1 = SprayState.Load(int3(SlotB + int2(1, 0), 0));
 float4 T2 = SprayState.Load(int3(SlotB + int2(2, 0), 0));
@@ -1173,14 +1174,13 @@ def _build_spray(name, gpu):
         state = node(mat, unreal.MaterialExpressionTextureObjectParameter, -1300, 0, parameter_name="SprayState", texture=linear_default(),
                      sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
         index = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 150, coordinate_index=1)
-        index_x = node(mat, unreal.MaterialExpressionComponentMask, -1150, 150, r=True, g=False, b=False, a=False)
-        connect(index, "", index_x, "")
+        stride = scalar(mat, "SprayTexelsPerSlot", 3.0, -1300, 350)
         corner = node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 250, coordinate_index=0)
-        wpo = custom(mat, SPRAY_GPU_WPO, ["SprayState", "Index", "Corner"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, -300)
-        for n, pin in ((state, "SprayState"), (index_x, "Index"), (corner, "Corner")):
+        wpo = custom(mat, SPRAY_GPU_WPO, ["SprayState", "Index", "Corner", "TexelsPerSlot"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -900, -300)
+        for n, pin in ((state, "SprayState"), (index, "Index"), (corner, "Corner"), (stride, "TexelsPerSlot")):
             connect(n, "", wpo, pin)
         MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
-        inputs = {"SprayState": state, "Index": index_x, "Corner": corner}
+        inputs = {"SprayState": state, "Index": index, "Corner": corner, "TexelsPerSlot": stride}
         inputs["Fine"] = scalar(mat, "Fine", 0.0, -900, 400)   # 1 on Ultra (AWaterSurface::BeginGpuSpray's instance)
         c = custom(mat, SPRAY_GPU_OPACITY, list(inputs.keys()), unreal.CustomMaterialOutputType.CMOT_FLOAT1, -500, 200)
     else:
@@ -6356,6 +6356,13 @@ float3 glow = float3(0.0, 0.0, 0.0);
     float3 colb = sqrt(max(Albedo.rgb, 0.0)) * exp(-0.5 * Ext.rgb);
     glow += E * colb * (Bubble * (1.0 - Foam) * (0.25 * 0.318 + 0.5 * hgb * saturate(L.z * 4.0 + 0.1)) * BodyT * 0.35 * SunGlow.z);
 }
+// SunGlow.w transfers the body's scattering away from the raw directional
+// shadow. Approximate one diffuse hemisphere with the cloud-dimmed sun's
+// illuminance and the local water colour. No light through opaque foam.
+[branch] if (SunGlow.w > 0.0)
+{
+    glow += E * saturate(BodyColor.rgb) * (0.06 * SunGlow.w * (1.0 - Foam));
+}
 return glow;
 """
 
@@ -6627,7 +6634,7 @@ def build_water_v4():
     glow_in = {"P": pos, "Cam": cam, "LongN": interp, "L": node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -600, 1500),
                "E": node(mat, unreal.MaterialExpressionSkyAtmosphereLightIlluminance, -600, 1600),
                "SunGlow": vector(mat, "SunGlow", (1, 0.5, 0, 0), -600, 1700), "Albedo": albedo, "Ext": extinction}
-    glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT", "Bubble"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
+    glow = custom(mat, SUN_GLOW_CODE, list(glow_in.keys()) + ["N", "Foam", "BodyT", "Bubble", "BodyColor"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -200, 1600)
     for name, n in glow_in.items():
         connect(n, "RGBA" if name == "SunGlow" else "", glow, name)
     connect(shade_out, "", glow, "N")
@@ -6689,7 +6696,13 @@ def build_water_v4():
     connect(albedo_dark, "", water_body, "Base")
     connect(scalar(mat, "LakeTint", 0.0, -300, 1930), "", water_body, "Lake")
     connect(shade_out, "WashAir", water_body, "Air")
-    connect(water_body, "", slw, "WaterAlbedo")
+    # Only fade scattering. Retain the regional extinction, wake bubbles, depth and reflections.
+    connect(water_body, "", glow, "BodyColor")
+    shadow_body = custom(mat, "return Body.rgb * (1.0 - SunGlow.w);", ["Body", "SunGlow"],
+                         unreal.CustomMaterialOutputType.CMOT_FLOAT3, 130, 1210)
+    connect(water_body, "", shadow_body, "Body")
+    connect(glow_in["SunGlow"], "RGBA", shadow_body, "SunGlow")
+    connect(shadow_body, "", slw, "WaterAlbedo")
     # Keep each region's absorption spectrum. The bottom is visible through
     # a thinner column until bubbles from a breaking wave obscure the bed.
     edge_ext = custom(mat, "return Ext.rgb * (1.0 - 0.63 * Clear * (1.0 - saturate(Air)));",

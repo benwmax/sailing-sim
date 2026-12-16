@@ -6,6 +6,8 @@
 #include "GpuWakeReference.h"
 #include "GpuSprayReference.h"
 #include "GpuSprayPool.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/SoftObjectPath.h"
 #include "BoatModel.h"
 #include "WakeGrid.h"
 #include "WaterSurface.h"
@@ -291,6 +293,19 @@ bool FGpuSprayPoolTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("dropped from 2 m: 0.6-0.9 s"), Down > 0.6f && Down < 0.9f);
 	TestEqual(TEXT("short life first"), FGpuSprayPool::PredictEnd(FVector(0.0, 0.0, 4.0), 0, FVector::ZeroVector, 0.3f, 0.f), 0.3f);
 	TestEqual(TEXT("mist: its life"), FGpuSprayPool::PredictEnd(FVector(0.0, 0.0, 1.0), 2, FVector::ZeroVector, 2.f, 0.f), 2.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGpuSpraySlotsTest, "SailingSim.Visual.GpuSpray.MaterialSlots", Flags)
+bool FGpuSpraySlotsTest::RunTest(const FString&)
+{
+	const FSoftObjectPath Path(TEXT("/Game/Materials/M_SprayGpu.M_SprayGpu"));
+	UMaterialInterface* Mat = Cast<UMaterialInterface>(Path.TryLoad());
+	if (!TestNotNull(TEXT("GPU spray material is cooked"), Mat)) return false;
+	float Stride = 0.f;
+	TestTrue(TEXT("GPU spray uses two-coordinate slot addresses"),
+		Mat->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("SprayTexelsPerSlot")), Stride));
+	TestEqual(TEXT("The render texture stores three texels per particle"), Stride, 3.f);
 	return true;
 }
 

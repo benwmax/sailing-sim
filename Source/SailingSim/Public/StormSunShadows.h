@@ -1,6 +1,8 @@
 #pragma once
 
-#include "CoreMinimal.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
 
 /**
  * No sun shadows under a closed storm deck (docs/storm-sun-shadows/, storm plan extra, Dec 10 2026).
@@ -47,7 +49,7 @@ namespace SailingSunShadows
 	inline constexpr double ReseedAfterJumpSeconds = 2.0;
 
 	/** Mode from the command line: 0 classic (today), 1 snap only (shadows always on), 2 snap and rule (default). */
-	enum class EMode : uint8 { Classic = 0, SnapOnly = 1, Full = 2 };
+	enum class EMode : std::uint8_t { Classic = 0, SnapOnly = 1, Full = 2 };
 
 	/**
 	 * The applied diffuse scale for a wanted Direct, from the current one. Returns true and sets Out when the light should
@@ -55,13 +57,13 @@ namespace SailingSunShadows
 	 */
 	inline bool NextDiffuse(float Current, float Want, bool bSnapZero, float& Out)
 	{
-		Want = FMath::Clamp(Want, 0.f, 1.f);
+		Want = std::clamp(Want, 0.f, 1.f);
 		if (bSnapZero && Want < SnapZeroBelow)
 		{
 			if (Current != 0.f) { Out = 0.f; return true; }
 			return false;
 		}
-		if (FMath::Abs(Current - Want) > Step || (Want >= 1.f && Current < 1.f))
+		if (std::abs(Current - Want) > Step || (Want >= 1.f && Current < 1.f))
 		{
 			Out = Want;
 			return true;
@@ -69,7 +71,7 @@ namespace SailingSunShadows
 		return false;
 	}
 
-	enum class EChange : uint8 { None, TurnedOff, TurnedOn };
+	enum class EChange : std::uint8_t { None, TurnedOff, TurnedOn };
 
 	/** Whether the sun may cast shadows, by the applied diffuse scale and the wanted Direct. */
 	struct FRule
@@ -125,4 +127,19 @@ namespace SailingSunShadows
 			return EChange::None;
 		}
 	};
+
+	// V4 water receives raw shadows even at zero light diffuse scale. Transfer
+	// its scattering to diffuse sky light before the switch, and give the
+	// shadow map a second to settle as the sun returns. No light-state changes.
+	inline float WaterFade(const FRule& Rule, double Now, float Direct, double Elevation)
+	{
+		auto Ramp = [](double X)
+		{
+			const double T = std::clamp(X, 0.0, 1.0);
+			return T * T * (3.0 - 2.0 * T);
+		};
+		const double Sun = Ramp((Direct - OnAbove) / (0.25 - OnAbove));
+		const double Ready = Rule.bOn ? Ramp(Now - Rule.LastChange) : 0.0;
+		return float(Ramp((Elevation - 2.0) / 3.0) * (1.0 - Sun * Ready));
+	}
 }

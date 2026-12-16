@@ -3,7 +3,7 @@
 The boats' and crests' spray flown and drawn on the GPU. Part of the GPU water work (cloud work list items 7, 16 and V6 of
 8; `docs/gpu-water/`). **Off by default**: `sailing.GpuSpray 1` or `-SailingGpuSpray` turns it on for a run,
 `-SailingGpuSpray=0` turns it off whatever the console says. High and Ultra only (Medium keeps its smoke-only pool, Low has
-no spray). It is the first thing cut from Dec 18 if the week runs short.
+no spray). The post-launch changes below still need Mac and Windows captures.
 
 ## What moves to the GPU, what stays
 
@@ -39,7 +39,7 @@ no spray). It is the first thing cut from Dec 18 if the week runs short.
   `SprayQuadFor`'s (`SP_QuadFor`: size by kind and life, the 1/60 s smear, far drops as mist with the same ink) turned to
   the camera and stretched along its motion across the view (`SP_QuadAxisX`), with `-SailingSpumeAlpha=` and
   `-SailingMistAlpha=` applied. `M_SprayGpu` is `M_Spray`'s look (`SPRAY_CODE`, the forward glow, the up-leaning normal,
-  `Fine` on Ultra, `UpNormal` 0 with `-SailingClassicSprayLight`); its WPO reads the three texels by the quad's slot (UV1.x)
+  `Fine` on Ultra, `UpNormal` 0 with `-SailingClassicSprayLight`); its WPO reads the three texels by the quad's column and row (UV1.xy)
   and corner (UV0). Every vertex of the mesh sits at its anchor; two loose vertices span 150 m for its bounds.
 
 ## Differences from the CPU spray
@@ -54,9 +54,33 @@ no spray). It is the first thing cut from Dec 18 if the week runs short.
   only end by age. The crests' spray starts within 60 m of the camera.
 - The camera, wind and anchor are the frame's; the GPU draws the drops one step on from where the CPU would have drawn
   them (it steps, then draws, in the same pass: as the CPU did).
-- `-SailingSprayOnly=` and `-SailingDebugSprayLog`'s per-kind counts see only the CPU's pool; the log adds a line for the
-  GPU pool's held slots.
+- `-SailingSprayOnly=` works on both paths. Use `drops` through 25 m and `fardrops` beyond, or
+  `sheet`, `mist`, `spume` and CPU-only `smoke`. Filtering leaves the particles flying and landing.
+  `-SailingDebugSprayLog` reports CPU counts, GPU slots held and the last sampled GPU live counts.
+  Counts include hidden particles. A GPU sample arrives a few frames late.
 - One draw for all the slots (no per-quad sort), as the ISM's.
+
+## Post-launch fixes
+
+The procedural mesh uses half-precision UVs. A single coordinate loses alternate integer IDs above 2048.
+In the 3072-slot Ultra pool, 512 IDs were unreachable in a binary16 round trip. The new material reads
+column and row separately. Its `SprayTexelsPerSlot` parameter must equal 3. Older materials keep flat
+addresses and a 2048-slot ceiling. A mismatched stride falls back to CPU spray.
+
+The first copy from a new pool counts hits from zero. A reset drains any outstanding copy from the old
+pool without applying its deck or lens hits. Rewinds and jumps over one second reset the simulation.
+A missing sea grid skips the sea test. Height extrapolation is bounded between −0.1 and +0.2 seconds.
+A drop can still count as a deck hit on the last step of its life, matching the CPU loop.
+
+Run the following checks from the repository root without starting Unreal.
+
+```sh
+python3 -I Tools/GpuWaveCheck/check_spray_material.py
+out=$(mktemp -d)/spray
+clang++ -std=c++17 -Wall -Wextra -Wshadow -Werror -ffp-contract=off \
+  -ISource/SailingSim/Public -ISource/SailingPhysics/Private -IShaders/Private \
+  Tools/GpuWaveCheck/spray_shadow.cpp -o "$out" && "$out"
+```
 
 ## Checks
 
@@ -68,9 +92,9 @@ no spray). It is the first thing cut from Dec 18 if the week runs short.
 - `SailingSpray.usf` and `M_SprayGpu`'s custom nodes compile with DXC 1.8 (cs/vs/ps 6.0) in the cloud; the Mac's Metal
   compile is the real one.
 
-## Asks for the Mac and PC
+## Mac and Windows validation
 
-1. Build (both), `MATERIALS_ONLY=build_spray_gpu` on the Mac (new `M_SprayGpu.uasset`; Bean's push line and label).
+1. Regenerate with `MATERIALS_ONLY=build_spray_gpu,build_water_v4` in the post-launch checkout, then cook both targets. Check Ultra reports 3072 slots.
 2. Tests: `SailingSim.Visual.GpuSpray`, `SailingSim.Visual.GpuWater`, `SailingSim.Smoke`.
 3. Stills with `-SailingGpuSpray` against without, same seed and time: J/22 beating in 20 kn (bow sheets, slams), Gulf
    gale 35 kn (crest spray, spume, driving spray onto the deck; the deck's wet rings still come), `-SailingDebugSpray`

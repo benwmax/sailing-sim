@@ -35,6 +35,8 @@ float3 Wind;                                // the air at 2 m by the camera (m/s
 float3 CamPos;                              // the camera (m from the anchor)
 float SpumeAlphaScale;                      // -SailingSpumeAlpha=, -SailingMistAlpha=
 float MistAlphaScale;
+uint DrawMask;
+uint SampleKinds;
 // The sea under the drops: the long waves' height and vertical speed on a grid about the camera, made SeaAge s ago.
 uint SeaN;
 float SeaCell;
@@ -45,13 +47,13 @@ StructuredBuffer<float2> Sea;               // (height, vertical speed) a node, 
 // z axes, then SP_InsideHull's stations, beam, sheer and shape (GpuSpray::HullBoxFor).
 uint HullCount;
 StructuredBuffer<float4> Hulls;
-RWStructuredBuffer<uint> Counters;          // running totals: [0] drops landing aboard, [1] fresh drops at the lens
+RWStructuredBuffer<uint> Counters;          // totals: deck hits, lens drops, then live particles by kind on sampled frames
 RWTexture2D<float4> DrawOut;
 
 float SeaAt(float2 XY, out bool bInside)
 {
 	const float2 G = (XY - SeaOrigin) / SeaCell;
-	bInside = G.x >= 0.0 && G.y >= 0.0 && G.x <= float(SeaN - 1u) && G.y <= float(SeaN - 1u);
+	bInside = SP_OnGrid(G, SeaN);
 	if (!bInside) return 0.0;
 	const uint2 I = min(uint2(G), uint2(SeaN - 2u, SeaN - 2u));
 	const float2 F = G - float2(I);
@@ -59,8 +61,7 @@ float SeaAt(float2 XY, out bool bInside)
 	const float2 B = Sea[(I.x + 1u) * SeaN + I.y];
 	const float2 C = Sea[I.x * SeaN + I.y + 1u];
 	const float2 D = Sea[(I.x + 1u) * SeaN + I.y + 1u];
-	const float2 H = lerp(lerp(A, B, F.x), lerp(C, D, F.x), F.y);
-	return H.x + H.y * SeaAge;
+	return SP_SeaHeight(A, B, C, D, F, SeaAge);
 }
 
 bool Aboard(float3 P)
@@ -103,11 +104,7 @@ void StepCS(uint3 Id : SV_DispatchThreadID)
 	const bool bMist = Kind >= SP_KIND_MIST;
 	// (UpdateSpray: the lens looks at the drops before they fly.)
 	float3 P = A.xyz - Shift;
-	if (Kind == SP_KIND_DROPS && A.w < SP_LENS_AGE)
-	{
-		const float3 D = P - CamPos;
-		if (dot(D, D) < SP_LENS_REACH2) InterlockedAdd(Counters[1], 1u);
-	}
+	if (SP_AtLens(Kind, A.w, P - CamPos)) InterlockedAdd(Counters[1], 1u);
 	float3 V = SP_FlyVelocity(B.xyz, Kind, Wind, Dt);
 	P = P + V * Dt;
 	const float Age = A.w + Dt;
@@ -118,7 +115,8 @@ void StepCS(uint3 Id : SV_DispatchThreadID)
 		const float SeaZ = SeaAt(P.xy, bInside);
 		if (bInside && P.z < SeaZ - SP_LANDED_BELOW) bEnd = true;
 	}
-	if (!bEnd && Age > SP_ABOARD_AFTER && Aboard(P))
+	// The CPU counts a deck hit even when the same step ends the flight.
+	if (SP_CheckHull(Kind, Age, bEnd) && Aboard(P))
 	{
 		bEnd = true;
 		if (Kind == SP_KIND_DROPS) InterlockedAdd(Counters[0], 1u);
@@ -134,8 +132,15 @@ void StepCS(uint3 Id : SV_DispatchThreadID)
 	DropsRW[3u * I + 1u] = float4(V, B.w);
 
 	const float3 ToCam = CamPos - P;
-	const float4 XS = SP_QuadAxisX(ToCam, V, Kind);
 	const float Dist = length(ToCam);
+	// Filtering affects only the quad. Keep integrating and counting hidden drops.
+	if (SampleKinds != 0u) InterlockedAdd(Counters[2u + Kind], 1u);
+	if (!SP_Shown(Kind, Dist, DrawMask))
+	{
+		WriteDraw(I, Zero, Zero, Zero);
+		return;
+	}
+	const float4 XS = SP_QuadAxisX(ToCam, V, Kind);
 	const float3 N = Dist > 1e-4 ? ToCam / Dist : float3(0.0, 0.0, 1.0);
 	const float3 X = XS.xyz;
 	const float3 Y = cross(N, X);

@@ -1347,6 +1347,16 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		{
 			SunShadowRule.Reset();
 		}
+		// Keep the existing shadow timing and the storm sky's intensity floor.
+		static SailingArgs::FCachedFlag FadeArg(TEXT("SailingStormWaterFade"));
+		const bool bFade = FadeArg.Get() && ShadowMode == SailingSunShadows::EMode::Full;
+		if (bFade && !WaterActor.IsValid())
+		{
+			TActorIterator<AWaterSurface> It(GetWorld());
+			if (It) WaterActor = *It;
+		}
+		const float Fade = bFade ? SailingSunShadows::WaterFade(SunShadowRule, GM->GetSimTime(), Direct, Elevation) : 0.f;
+		if (WaterActor.IsValid()) WaterActor->SetStormWaterFade(Fade);
 		float NewDiffuse = 0.f;
 		// The frame the shadows come back the scale stays at 0, so the shadows exist before any sunlight shows.
 		if (ShadowChange != SailingSunShadows::EChange::TurnedOn
@@ -1358,8 +1368,8 @@ void ASailingEnvironment::UpdateSun(double Hour)
 		bSunVisibilityFresh = false;
 		if (ShadowChange != SailingSunShadows::EChange::None)
 		{
-			UE_LOG(LogSailing, Log, TEXT("Storm sun shadows %s at sim %.2f s: wanted direct %.3f, applied diffuse %.3f, cloud shade %.3f, sun elevation %.1f"),
-				ShadowChange == SailingSunShadows::EChange::TurnedOn ? TEXT("ON") : TEXT("OFF"), GM->GetSimTime(), Direct, SunComp->DiffuseScale, CloudShade, Elevation);
+			UE_LOG(LogSailing, Log, TEXT("Storm sun shadows %s at sim %.2f s: wanted direct %.3f, applied diffuse %.3f, cloud shade %.3f, sun elevation %.1f, water fade %.3f"),
+				ShadowChange == SailingSunShadows::EChange::TurnedOn ? TEXT("ON") : TEXT("OFF"), GM->GetSimTime(), Direct, SunComp->DiffuseScale, CloudShade, Elevation, Fade);
 		}
 		// Perf 3: two more setters rebuild the light the same way (the engine marks its render state dirty whenever the
 		// value changes), and both follow the cloud shade, which the weather map moves a little every frame while the

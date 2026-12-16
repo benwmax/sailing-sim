@@ -190,4 +190,20 @@ bool FSailingStormSunFreshTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStormWaterFadeTest, "SailingSim.Visual.StormSunShadows.WaterFade", StormSunShadowsTestsLocal::StormSunShadowsFlags)
+bool FStormWaterFadeTest::RunTest(const FString&)
+{
+	using namespace SailingSunShadows;
+	FRule Rule;
+	TestEqual(TEXT("Clear day"), WaterFade(Rule, 0.0, 1.f, 45.0), 0.f);
+	TestEqual(TEXT("Fully softened before shutdown"), WaterFade(Rule, 0.0, OnAbove, 45.0), 1.f);
+	Rule.Update(0.0, 1.f, 0.f, true);
+	TestEqual(TEXT("No artificial light at night"), WaterFade(Rule, 0.0, 0.f, -5.0), 0.f);
+	Rule.Update(10.0, 0.f, 1.f);
+	TestEqual(TEXT("No shadow on the first frame back"), WaterFade(Rule, 10.0, 1.f, 45.0), 1.f);
+	TestEqual(TEXT("Halfway through return"), WaterFade(Rule, 10.5, 1.f, 45.0), 0.5f);
+	TestEqual(TEXT("Daylight restored"), WaterFade(Rule, 11.0, 1.f, 45.0), 0.f);
+	return true;
+}
+
 #endif

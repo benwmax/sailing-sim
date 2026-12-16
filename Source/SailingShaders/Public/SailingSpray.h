@@ -22,6 +22,9 @@ struct FSailingSprayInputs
 	FVector3f CamPos = FVector3f::ZeroVector;  // the camera, m from the new anchor
 	float SpumeAlphaScale = 1.f;
 	float MistAlphaScale = 1.f;
+	uint32 DrawMask = 31u;
+	bool bSampleKinds = false;
+	static constexpr uint32 CounterCount = 6;
 	TArray<uint32> SpawnSlots;          // this frame's new drops: their slots...
 	TArray<FVector4f> SpawnDrops;       // ...and three float4 each, m from the old anchor (before Shift)
 	int32 SeaN = 0;                     // the sea's grid: SeaN^2 nodes (height, vertical speed), x rows
@@ -31,7 +34,7 @@ struct FSailingSprayInputs
 	TArray<FVector2f> Sea;
 	TArray<FVector4f> Hulls;            // eight float4 a hull (SailingSpray.usf)
 	FRHITexture* Out = nullptr;         // M_SprayGpu's SprayState: RGBA32F, 768 x Count/256, with a UAV
-	/** When set, the two running counts (deck hits, lens drops) are copied into it (two uint32). */
+	/** When set, copy deck hits, lens drops and four optional sampled totals. */
 	FRHIGPUBufferReadback* Readback = nullptr;
 };
 
@@ -40,7 +43,7 @@ class SAILINGSHADERS_API FSailingSprayState
 {
 public:
 	TRefCountPtr<FRDGPooledBuffer> Drops;      // three float4 a slot
-	TRefCountPtr<FRDGPooledBuffer> Counters;   // two uint32, running totals
+	TRefCountPtr<FRDGPooledBuffer> Counters;   // CounterCount running totals
 	int32 Count = 0;
 };
 

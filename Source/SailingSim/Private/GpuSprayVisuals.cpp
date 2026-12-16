@@ -19,6 +19,7 @@
 #include "BowCrash.h"
 #include "GpuSprayReference.h"
 #include "SailingSpray.h"
+#include "SprayFeedback.h"
 #include "Waves.h"
 #include "EngineUtils.h"
 #include "Async/ParallelFor.h"
@@ -66,7 +67,9 @@ struct FGpuSprayReadback
 	bool bCopied = false;        // render thread: the copy in flight was enqueued
 	bool bHasValue = false;      // under Guard
 	bool bStale = false;         // under Guard: the copy never ran (a frame with no output): no counts, ask again
-	uint32 Deck = 0, Lens = 0;   // under Guard: the running totals
+	SailingSprayFeedback::FCounts Totals{};   // under Guard
+	SailingSprayFeedback::FTracker Tracker;   // game thread
+	static_assert(FSailingSprayInputs::CounterCount == std::tuple_size<SailingSprayFeedback::FCounts>::value);
 };
 
 bool AWaterSurface::GpuSprayWanted()
@@ -106,8 +109,20 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
 			bMissing = true;
 			return false;
 		}
+		float Stride = 0.f;
+		bGpuSprayRowUV = GpuSprayMaterial->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("SprayTexelsPerSlot")), Stride);
+		if (!bGpuSprayRowUV)
+			UE_LOG(LogTemp, Warning, TEXT("GPU spray: legacy slot UVs, capped at 2048. Rebuild build_spray_gpu for the full Ultra pool."));
+		else if (Stride != float(kTexels))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("GPU spray: unexpected material stride %.1f, using CPU spray"), Stride);
+			GpuSprayMaterial = nullptr;
+			bMissing = true;
+			return false;
+		}
 	}
-	const int32 Count = PoolSize();
+	// A half-float UV cannot address consecutive integer slots above 2048.
+	const int32 Count = bGpuSprayRowUV ? PoolSize() : FMath::Min(2048, PoolSize());
 	if (!GpuSprayState) GpuSprayState = MakeShared<FSailingSprayState, ESPMode::ThreadSafe>();
 	if (!GpuSprayRead) GpuSprayRead = MakeShared<FGpuSprayReadback, ESPMode::ThreadSafe>();
 	if (GpuSprayPool.Count() != Count || !GpuSprayMap || !GpuSprayMesh)
@@ -128,7 +143,7 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
 		RT->UpdateResourceImmediate(true);
 		GpuSprayMap = RT;
 
-		// A quad a slot, every vertex at the anchor (the material's WPO puts it in place), UV0 its corner, UV1.x its slot;
+		// A quad a slot, every vertex at the anchor (the material's WPO puts it in place), UV0 its corner, UV1 its slot;
 		// two loose vertices span the bounds (no triangle uses them).
 		if (!GpuSprayMesh)
 		{
@@ -156,7 +171,7 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
 				Verts.Add(FVector::ZeroVector);
 				Normals.Add(FVector::UpVector);
 				UV0.Add(Corners[K]);
-				UV1.Add(FVector2D(double(I), 0.0));
+				UV1.Add(bGpuSprayRowUV ? FVector2D(I % kRow, I / kRow) : FVector2D(double(I), 0.0));
 			}
 			Tris.Append({ B, B + 1, B + 2, B, B + 2, B + 3 });
 		}
@@ -178,8 +193,14 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
 		}
 		UE_LOG(LogTemp, Display, TEXT("GPU spray: on, %d slots"), Count);
 	}
+	if (SimTime < GpuSprayTime || SimTime - GpuSprayTime > 1.0) bGpuSprayReset = true;
+	GpuSprayTime = SimTime;
 	if (bGpuSprayReset)
 	{
+		GpuSprayRead->Tracker.Reset(GpuSprayRead->bInFlight);
+		for (uint32& N : GpuLiveByKind) N = 0;
+		GpuSpawnSlots.Reset();
+		GpuSpawnDrops.Reset();
 		// A new pool: every slot free, its anchor at the camera before this frame's drops are placed from it.
 		GpuSprayPool.Init(Count);
 		GpuSprayAnchor = FVector(FMath::RoundToDouble(CamM.X / 10.0) * 10.0, FMath::RoundToDouble(CamM.Y / 10.0) * 10.0, 0.0);
@@ -215,29 +236,23 @@ void AWaterSurface::TakeGpuSprayCounts(int32& OutDeck, int32& OutLens)
 	OutLens = 0;
 	if (!GpuSprayRead) return;
 	FGpuSprayReadback& R = *GpuSprayRead;
-	uint32 Deck = 0, Lens = 0;
+	SailingSprayFeedback::FCounts Totals;
 	bool bHas = false, bStale = false;
 	{
 		FScopeLock Lock(&R.Guard);
 		bHas = R.bHasValue;
 		bStale = R.bStale;
-		Deck = R.Deck;
-		Lens = R.Lens;
+		Totals = R.Totals;
 		R.bHasValue = false;
 		R.bStale = false;
 	}
 	if (!bHas) return;
 	R.bInFlight = false;
-	if (bStale) return;
-	// Running totals since the pool began (a new pool starts them at 0 again).
-	if (bGpuCountsSeen && Deck >= GpuDeckSeen && Lens >= GpuLensSeen)
-	{
-		OutDeck = int32(FMath::Min<uint32>(Deck - GpuDeckSeen, 10000u));
-		OutLens = int32(FMath::Min<uint32>(Lens - GpuLensSeen, 10000u));
-	}
-	GpuDeckSeen = Deck;
-	GpuLensSeen = Lens;
-	bGpuCountsSeen = true;
+	SailingSprayFeedback::FCounts Delta;
+	if (!R.Tracker.Consume(Totals, bStale, Delta)) return;
+	OutDeck = int32(FMath::Min<uint32>(Delta[0], 10000u));
+	OutLens = int32(FMath::Min<uint32>(Delta[1], 10000u));
+	for (int32 K = 0; K < 4; ++K) GpuLiveByKind[K] = Delta[2 + K];
 }
 
 void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam, const FVector2D& CamM, const FVector& WindAt2m, float SpumeAlphaScale, float MistAlphaScale)
@@ -254,6 +269,9 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
 	In.Wind = FVector3f(WindAt2m);
 	In.SpumeAlphaScale = SpumeAlphaScale;
 	In.MistAlphaScale = MistAlphaScale;
+	In.DrawMask = GpuSprayDrawMask;
+	static SailingArgs::FCachedFlag LogKinds(TEXT("SailingDebugSprayLog"));
+	In.bSampleKinds = LogKinds.Get();
 	In.SpawnSlots = MoveTemp(GpuSpawnSlots);
 	In.SpawnDrops = MoveTemp(GpuSpawnDrops);
 	GpuSpawnSlots.Reset();
@@ -295,7 +313,7 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
 		});
 	};
 	const FVector2D SeaMiddle = GpuSeaOrigin + FVector2D(0.5 * (kSeaN - 1) * kSeaCellM);
-	if (GpuSeaTime < 0.0 || SimTime < GpuSeaTime - 1.0 || bGpuSprayReset || FVector2D::Distance(SeaMiddle, CamM) > 25.0)
+	if (GpuSeaTime < 0.0 || SimTime - GpuSeaTime > 0.5 || bGpuSprayReset || FVector2D::Distance(SeaMiddle, CamM) > 25.0)
 	{
 		GpuSeaOrigin = SeaOriginFor(CamM);
 		GpuSeaTime = SimTime;
@@ -329,7 +347,8 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
 	In.SeaN = kSeaN;
 	In.SeaCell = float(kSeaCellM);
 	In.SeaOrigin = FVector2f(float(GpuSeaOrigin.X - Anchor.X), float(GpuSeaOrigin.Y - Anchor.Y));
-	In.SeaAge = float(SimTime - GpuSeaTime);
+	// Bound linear extrapolation on a hitch or at low frame rates.
+	In.SeaAge = float(FMath::Clamp(SimTime - GpuSeaTime, -kSeaRefreshS, 2.0 * kSeaRefreshS));
 	In.Sea = GpuSea;
 
 	// The boats near the camera (UpdateSpray's SprayBoats): each hull's box in her frame.
@@ -372,7 +391,6 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
 	{
 		GpuSprayRead->bInFlight = true;
 		In.Readback = GpuSprayRead->Readback.Get();
-		if (bGpuSprayReset) bGpuCountsSeen = false;
 	}
 	bGpuSprayReset = false;
 
@@ -402,13 +420,13 @@ void AWaterSurface::RenderGpuSpray(float Dt, double SimTime, const FVector& Cam,
 			FScopeLock Lock(&Read->Guard);
 			if (Read->bHasValue) return;
 			Read->bCopied = false;
-			if (const uint32* V = static_cast<const uint32*>(Read->Readback->Lock(2 * sizeof(uint32))))
+			if (const uint32* V = static_cast<const uint32*>(Read->Readback->Lock(FSailingSprayInputs::CounterCount * sizeof(uint32))))
 			{
-				Read->Deck = V[0];
-				Read->Lens = V[1];
-				Read->bHasValue = true;
+				for (uint32 K = 0; K < FSailingSprayInputs::CounterCount; ++K) Read->Totals[K] = V[K];
+				Read->Readback->Unlock();
 			}
-			Read->Readback->Unlock();
+			else Read->bStale = true;
+			Read->bHasValue = true;
 		});
 	}
 }

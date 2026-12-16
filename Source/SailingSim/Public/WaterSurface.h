@@ -67,6 +67,7 @@ public:
 	 *  a larger wake grid). */
 	void SetQualityTier(int32 InTier);
 	bool IsDetailedWater() const { return bV4; }
+	void SetStormWaterFade(float Fade) { StormWaterFade = Fade; }
 	/** Visual V5: spray that just hit the camera's glass (1 = a fresh burst, fading over a few seconds). */
 	float GetLensSpray() const { return LensSpray; }
 	/** docs/gale-spray/: spray drops landing on the boats near the camera, a second (smoothed over about half a second). */
@@ -399,6 +400,7 @@ private:
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Rings;
 	UPROPERTY(VisibleAnywhere, Category = "Water") TObjectPtr<UProceduralMeshComponent> FarPlane;
+	float StormWaterFade = 0.f;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> WaterMaterial;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> GustMap;
 	/** W2: the far wind map (16 km). GustMap is the near one (3.2 km). */
@@ -634,6 +636,7 @@ private:
 	static bool GpuSprayWanted();
 	bool bGpuSpray = false;
 	bool bGpuSprayReset = true;
+	bool bGpuSprayRowUV = false;
 	FGpuSprayPool GpuSprayPool;
 	TArray<uint32> GpuSpawnSlots;
 	TArray<FVector4f> GpuSpawnDrops;
@@ -648,8 +651,9 @@ private:
 	FVector2D GpuSeaNextOrigin = FVector2D::ZeroVector;
 	double GpuSeaNextTime = 0.0;
 	int32 GpuSeaNextRow = -1;
-	uint32 GpuDeckSeen = 0, GpuLensSeen = 0;
-	bool bGpuCountsSeen = false;
+	double GpuSprayTime = -1.0;
+	uint32 GpuSprayDrawMask = 31u;
+	uint32 GpuLiveByKind[4] = {};
 	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> GpuSprayMap;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> GpuSprayMesh;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> GpuSprayMaterial;

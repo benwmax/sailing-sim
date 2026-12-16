@@ -4085,7 +4085,8 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		for (const FDroplet& D : Droplets) { ++ByKind[FMath::Min<int32>(D.Kind, 3)]; SmokeLive += D.bSmoke; }
 		UE_LOG(LogTemp, Display, TEXT("Spray: air %.1f kn, gale %.2f, torn %.2f, spume share %.2f scale %.2f; live drops %d sheet %d mist %d spume %d (smoke %.2f: %d streamers; deck hits %.0f/s)"),
 			Waves->GetParams().AirWindKnots(), Gale.Gale, Gale.Torn, Gale.Spume, Gale.SpumeScale, ByKind[0], ByKind[1], ByKind[2], ByKind[3], Smoke, SmokeLive, DeckSprayRate);
-		if (bGpuRoute) UE_LOG(LogTemp, Display, TEXT("Spray: GPU pool %d of %d slots held (bow crash %d)"), GpuSprayPool.LiveCount(), GpuSprayPool.Count(), GpuSprayPool.BowLiveCount());
+		if (bGpuRoute) UE_LOG(LogTemp, Display, TEXT("Spray: GPU pool %d of %d slots held (bow crash %d), last sample drops %u sheet %u mist %u spume %u"),
+			GpuSprayPool.LiveCount(), GpuSprayPool.Count(), GpuSprayPool.BowLiveCount(), GpuLiveByKind[0], GpuLiveByKind[1], GpuLiveByKind[2], GpuLiveByKind[3]);
 	}
 	auto Shown = [&Kinds](uint8 Kind, float DistM)
 	{
@@ -4184,7 +4185,13 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		}
 	}
 	Spray->BatchUpdateInstancesTransforms(0, Xf, true, true, true);
-	if (bGpuRoute) RenderGpuSpray(Dt, T, Cam, CamM, WindAt2m, SpumeAlphaScale, MistAlphaScale);
+	if (bGpuRoute)
+	{
+		GpuSprayDrawMask = Shown(uint8(ESprayKind::Drops), 26.f) ? 16u : 0u;
+		for (uint8 Kind = 0; Kind < 4; ++Kind)
+			if (Shown(Kind, 0.f)) GpuSprayDrawMask |= 1u << Kind;
+		RenderGpuSpray(Dt, T, Cam, CamM, WindAt2m, SpumeAlphaScale, MistAlphaScale);
+	}
 }
 
 void AWaterSurface::WaitForWorkers()
@@ -4593,7 +4600,7 @@ void AWaterSurface::UpdateMaterial()
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingWakeBubbles="), BubbleScale);
 		}
 		const float Bubbles = (bGpuWake && bHullFlow) ? FMath::Max(BubbleScale, 0.f) : 0.f;
-		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, Bubbles, 0.f));
+		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, Bubbles, StormWaterFade));
 	}
 	{
 		// Waves at the shore (docs/shore-wash/): one wave clock for M_WaterV4's wave train and foam at the bank and for the
