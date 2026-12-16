@@ -1994,6 +1994,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// probed every 1.5 cm or so, plus where it crosses a lifeline's plane (a 3 cm wire can fall between probes), and
 			// its deepest contact is cleared in one step (stopping at the first hit spent every pass on the slope before a
 			// corner). Bridged again after each pass, in case the lift met something higher.
+			// A fitting can sit inside the boat's stand-in shape (a traveller car on its bridge, a clew by the cabin side): the
+			// points of an end span near it are buried by the fitting's own depth, which no lift of the free ring can clear, only
+			// multiply by 1/Q (the J/22's mainsheet went 1.6 m up off its traveller). An end span clears what the fitting
+			// itself doesn't need: its share of the fitting's depth is taken off each point's need.
+			const float EndNeed[2] = { Under(L.A), Under(L.B) };
 			for (int32 Pass = 0; Pass < 6; ++Pass)
 			{
 				bool bLifted = false;
@@ -2016,8 +2021,12 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 						// A clew or a hand can sit inside the boat's stand-in shape: clearing it right at a fixed end would
 						// multiply a small correction by 1/Q. The last 6 cm at each fitting are left.
 						if (FMath::Min(I + Q, kLineSegments - I - Q) * SpanLength < 6.f) continue;
-						const float Need = Under(FMath::Lerp(P0, P1, Q));
+						const float Shared = I == 0 ? (1.f - Q) * EndNeed[0] : I + 1 == kLineSegments ? Q * EndNeed[1] : 0.f;
+						const float Need = FMath::Max(0.f, Under(FMath::Lerp(P0, P1, Q)) - Shared);
 						const float Weight = I == 0 ? Q : I + 1 == kLineSegments ? 1.f - Q : 1.f;
+						if (bRecordRigLines && Need / Weight > 30.f && Need / Weight > Raise)
+							UE_LOG(LogSailing, Log, TEXT("Classic lay: %s span %d pass %d at %.2f needs %.0f cm (x%.1f), ends %.0f/%.0f cm, at (%.0f, %.0f, %.0f)"), L.Name, I, Pass,
+								Q, Need, 1.f / Weight, EndNeed[0], EndNeed[1], FMath::Lerp(P0, P1, Q).X, FMath::Lerp(P0, P1, Q).Y, FMath::Lerp(P0, P1, Q).Z);
 						Raise = FMath::Max(Raise, Need / Weight);
 					}
 					if (Raise <= 0.001f) continue;
