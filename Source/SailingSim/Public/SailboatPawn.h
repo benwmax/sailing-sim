@@ -8,6 +8,7 @@
 #include "EasyAssists.h"
 #include "CrewStation.h"
 #include "BoatModel.h"
+#include "HurricaneSound.h"
 #include "FixedStepper.h"
 #include "InputActionValue.h"
 #include "Drills.h"
@@ -1348,6 +1349,7 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> SoundComponent;
 	UPROPERTY(Transient) TObjectPtr<USailingSynthWave> Synth;
+	SailingSound::FRoarCaptions RoarCaptions;
 	/** Visual V7: recorded samples that replace synth voices (one looping component per ESailingCue found). */
 	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> SampleCues;
 	void StartSampleLayer();

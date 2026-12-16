@@ -356,6 +356,8 @@ int32 USailingSynthWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSa
 	const float MBow = On(ESailingCue::BowWave), MSlap = On(ESailingCue::HullSlap), MWinch = On(ESailingCue::Winch), MSheet = On(ESailingCue::SheetBlock);
 	const float MHalyard = On(ESailingCue::HalyardSlap), MDeck = On(ESailingCue::RainDeck), MWater = On(ESailingCue::RainWater), MSquall = On(ESailingCue::SquallHiss);
 	const float MThunder = On(ESailingCue::Thunder);
+	const float TBand = Params.HurricaneBand.load(), TWall = Params.HurricaneWall.load();
+	const bool bRoar = Roar.Active(TBand, TWall);
 
 	for (int32 I = 0; I < NumSamples; ++I)
 	{
@@ -474,6 +476,10 @@ int32 USailingSynthWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSa
 		MixWeather += SailDropBand.Process(WhiteN * SailDropEnv, 2.f * PI * 750.f / Sr, 0.5f) * 0.12f * Rs;
 		// A squall coming across the water: a broad hiss, the rain and the wind's roar, rising as it nears.
 		MixWeather += (SquallBand.Process(WhiteN, 2.f * PI * 3500.f / Sr, 0.9f) * 0.05f + SquallBand2.Process(PinkN, 2.f * PI * 600.f / Sr, 0.8f) * 0.08f) * Sq * Sq * MSquall;
+
+		// Follow the rigging's gusts more gently. The pack replaces ordinary
+		// wind and rain, but has no hurricane layer of its own.
+		if (bRoar) MixWeather += Roar.Sample(TBand, TWall) * (0.6f + 0.4f * Bf);
 
 		// Thunder: a rolling low rumble, and a crack for a close strike.
 		MixWeather += ThunderLow.Low(BrownN, 2.f * PI * 70.f / Sr) * 2.2f * Th * MThunder;

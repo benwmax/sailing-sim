@@ -5,6 +5,7 @@
 #include "Components/ActorComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "BoatModel.h"
+#include "HurricaneSound.h"
 #include <atomic>
 #include "SailingAudio.generated.h"
 
@@ -19,6 +20,8 @@ struct FSailingSoundParams
 	std::atomic<float> BowSlam{ 0.f };       // 0..1 bow meeting waves
 	std::atomic<float> TrimRate{ 0.f };      // + trimming in (winch clicks), - easing (sheet running out)
 	std::atomic<float> Rain{ 0.f };          // 0..1
+	std::atomic<float> HurricaneBand{ 0.f };
+	std::atomic<float> HurricaneWall{ 0.f };
 	std::atomic<float> Thunder{ 0.f };       // 0..1 rumble level
 	std::atomic<float> ThunderCrack{ 0.f };  // 0..1 sharp crack of a close strike
 	std::atomic<float> HornLevel{ 0.f };     // 0..1 another vessel's whistle (or the committee's horn), by distance
@@ -85,6 +88,7 @@ private:
 	float Smooth(float& State, float Target, float Rate) { State += (Target - State) * Rate; return State; }
 
 	uint32 Rng = 0x2545F491u;
+	SailingSound::FHurricaneRoar Roar;
 	float SampleRateHz = 48000.f;
 	// Smoothed parameters.
 	float SHorn = 0.f, HornPhase = 0.f, HornVib = 0.f;

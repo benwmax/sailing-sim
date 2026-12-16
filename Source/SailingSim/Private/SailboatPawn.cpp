@@ -31,6 +31,7 @@
 #include "SailingSettings.h"
 #include "WaterSurface.h"
 #include "SailingAudio.h"
+#include "SoundCaptions.h"
 #include "SailingEnvironment.h"
 #include "RainBlur.h"
 #include "TrafficManager.h"
@@ -4288,10 +4289,35 @@ void ASailboatPawn::UpdateSound(float DeltaSeconds)
 	float Rain = 0.f, Thunder = 0.f, Crack = 0.f;
 	FVector2D StrikeDir(1.0, 0.0);
 	float Loudest = -1.f;
+	SailingSound::FHurricaneLevels RoarLevels;
+	static SailingArgs::FCachedFlag NoRoar(TEXT("SailingNoHurricaneRoar"));
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
-		Rain = float(GM->GetWeatherState().Rain);
+		const auto& Weather = GM->GetWeatherState();
+		Rain = float(Weather.Rain);
+		if (Weather.Hurricane.bActive && !bTrafficBoat && !bGhost && !NoRoar.Get())
+		{
+			const Vec3 Position = Boat.OriginPosition();
+			RoarLevels = SailingSound::FHurricaneLevels::At(Weather.Hurricane, Position.X, Position.Y, GM->GetSimTime());
+			if (!GM->IsPreviewing())
+			{
+				using SailingSound::ERoarCue;
+				const ERoarCue Cue = RoarCaptions.Update(RoarLevels);
+				if (Cue != ERoarCue::None)
+				{
+					if (USoundCaptions* Captions = USoundCaptions::Get(this))
+					{
+						if (Cue == ERoarCue::Wall) Captions->Add(TEXT("Eyewall roaring"));
+						else if (Cue == ERoarCue::Band) Captions->Add(TEXT("Rain band rushing past"));
+						else Captions->Add(TEXT("The roar fades in the eye"));
+					}
+				}
+			}
+		}
+		else if (!GM->IsPreviewing()) RoarCaptions = {};
 	}
+	P.HurricaneBand = RoarLevels.Band;
+	P.HurricaneWall = RoarLevels.Wall;
 	if (TActorIterator<ASailingEnvironment> It(GetWorld()); It)
 	{
 		for (const ASailingEnvironment::FThunder& Th : It->GetActiveThunder())

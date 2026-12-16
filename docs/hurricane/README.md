@@ -23,8 +23,10 @@ separate item (O9). This first version runs on today's Gulf and coast maps, not 
 - **The eye.** The storm has a real calm eye and an eyewall (75 kn, torrential rain). You only meet them in the test set
   piece for now (`-SailingHurricaneEye=<minutes>`): the storm is sped up so its eye passes over you in that many minutes,
   the wind dies to nothing in the eye, then comes back from the other side. That is the seed of the frigate set piece.
+- **Sound.** A rushing sound follows each rain band; the eyewall has a deeper roar that fades in the eye
+  (`HurricaneSound.h`, `-SailingNoHurricaneRoar`). See [the audio checks](../natural-sound/README.md#hurricane-rain-bands-and-eyewall).
 - **What's not in yet:** lightning (hurricanes have little), storm surge, waterspouts (their own item), a ship-sized set
-  piece, sky clouds beyond the 64 km weather map, sounds of its own.
+  piece, sky clouds beyond the 64 km weather map.
 
 ## How to turn it on
 
