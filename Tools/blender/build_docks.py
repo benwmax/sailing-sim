@@ -412,6 +412,10 @@ class _Pedestal(Part):
             e.smooth = e.is_manifold and e.calc_face_angle() < math.radians(80 if soft else 36)
         used = {f.material_index for f in bm.faces}
         assert used == set(range(len(self.slots))), f"pedestal: unused slots {set(range(len(self.slots))) - used}"
+        # Unreal orders a mesh's material sections by each material's first face, not by Blender's slot list: faces go in
+        # slot order so the asset keeps the old pedestal's Dark, Steel, White, Trim, Glass, LampGlow, then the new slots.
+        bm.faces.sort(key=lambda f: f.material_index)
+        bm.faces.index_update()
         tris = sum(len(f.verts) - 2 for f in bm.faces)
         mesh = bpy.data.meshes.new(self.name)
         bm.to_mesh(mesh)
