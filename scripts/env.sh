@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Shared paths for the build scripts. Override UE_ROOT if Unreal lives elsewhere.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 
 # SAILING_ROOT points the scripts at another checkout of the project (gate.sh builds and packages origin/main in
 # Artifacts/main-tree with this branch's scripts).

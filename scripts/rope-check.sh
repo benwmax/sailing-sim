@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # docs/rope-lay/: builds the rope lay's checks standalone with clang (no Unreal) and runs them in about a second.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/rope-check"

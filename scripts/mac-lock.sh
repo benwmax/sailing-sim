@@ -4,8 +4,8 @@
 #                              seconds (default 3 h) without it
 #   scripts/mac-lock.sh drop   removes the lock only if it is ours
 #   scripts/mac-lock.sh held   exits 0 if the lock is ours
-# MAC_LOCK_OWNER (required) names the holder, e.g. "storm-cost session 6e6e3d2b"; the lock is ours when its line starts
-# with it. A wrapper that already holds the lock and runs gate.sh keeps the same MAC_LOCK_OWNER: the gate sees the lock
+# MAC_LOCK_OWNER (required) names the holder, e.g. "storm-cost session 6e6e3d2b"; the lock is ours when the complete owner
+# matches before the UTC timestamp. A wrapper that already holds the lock and runs gate.sh keeps the same MAC_LOCK_OWNER: the gate sees the lock
 # is held by its owner and goes on without taking or dropping it. Never remove another owner's lock.
 set -u
 ROOT="$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
@@ -16,7 +16,12 @@ if [[ -z "$OWNER" ]]; then
 	echo "mac-lock: set MAC_LOCK_OWNER (who holds the lock, e.g. \"<job> session <id>\")" >&2
 	exit 2
 fi
-ours() { [[ -f "$LOCK" ]] && [[ "$(head -c ${#OWNER} "$LOCK")" == "$OWNER" ]]; }
+ours() {
+    local line
+    [[ -f "$LOCK" && ! -L "$LOCK" ]] || return 1
+    line=$(cat "$LOCK") || return 1
+    [[ "${line% *}" == "$OWNER" && "${line##* }" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]
+}
 case "${1:-}" in
 	take)
 		ours && exit 0

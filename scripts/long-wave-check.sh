@@ -4,6 +4,7 @@
 # Usage: scripts/long-wave-check.sh [--swan]  (--swan also runs SeaMapSwan: the sea map with a channel per cascade against
 # SWAN's ten points, from origin/w3-swan-bake's docs/water-3/points.csv)
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/long-wave-check"

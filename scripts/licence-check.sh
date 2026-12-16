@@ -6,6 +6,7 @@
 # malformed row (wrong column count: quote any field with a comma).
 # Usage: scripts/licence-check.sh   (exit 0 = every file covered)
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
 {

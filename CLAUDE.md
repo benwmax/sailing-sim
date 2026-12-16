@@ -8,6 +8,14 @@ names, save folder and scripts keep SailingSim.
 Unreal Engine 5.8.3 C++ project. Builds run on Bean's Mac (Apple M5 Pro, Xcode 27) at
 `/Users/ben/myProjects/sailing-sim`. Engine at `/Users/Shared/Epic Games/UE_5.8` (override with `UE_ROOT`).
 
+## Mac job coordination
+
+Hold the primary checkout's `Artifacts/mac-build.lock` through setup, build, tests, packaging, benchmarks, captures
+and retries. The Mac job scripts take it automatically. For sequences, direct Unreal calls or older worktrees, run
+the entire foreground job with `bash /Users/ben/myProjects/sailing-sim/Artifacts/nightly/mac-job.sh bash path/to/job.sh`.
+Pass the inherited `MAC_LOCK_OWNER` to child jobs. Wait for all children before releasing the lock. Never clear
+another job's lock. See `scripts/mac-artifact-cleanup/README.md` for retention and exclusions.
+
 ## The loop (run from the repo root)
 
 1. `scripts/build.sh` compiles the editor target (all three modules). About 20 s incremental. Log: `Artifacts/build.log`.
