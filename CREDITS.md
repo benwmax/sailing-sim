@@ -45,11 +45,10 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
   Class, Catalina, Hobie, Corsair Marine, Lagoon), ORC public certificate data (data.orc.org), keelindex.com,
   Day (2017) "Performance prediction for sailing dinghies" (Ocean Engineering), the Hobie Hotline 1978 polar, and
   boat reviews (SAIL, Yachting Monthly, 48North).
-- The Cruising Cat 45's particulars and calibration points (Tools/shipkit/leopard45/README.md; reference data only, no
-  footage, scans, plans or textures distributed): the Leopard Catamarans range brochure's Leopard 45 specifications, an
-  owner's specification sheet (waterline and mast height), and Cruising World's Leopard 45 trial (two speed points).
-  Layout reference: Sailing Sisu's Leopard 45 walkthrough and shakedown videos on Wikimedia Commons (CC BY 3.0), viewed
-  only.
+- The Cruising Cat 45's particulars and calibration points (reference data only; no footage, scans, plans or textures
+  are distributed): the Leopard Catamarans range brochure's Leopard 45 specifications, an owner's specification sheet
+  (waterline and mast height), and Cruising World's Leopard 45 trial (two speed points). Layout reference: Sailing Sisu's
+  Leopard 45 walkthrough and shakedown videos on Wikimedia Commons (CC BY 3.0), viewed only.
 - Fetch-limited wave growth: U.S. Army Corps of Engineers Shore Protection Manual / JONSWAP relations (public).
 - Miami to Bimini uses NOAA Office of Coast Survey Electronic Navigational Charts, USGS 3DEP elevation
   for Miami and NOAA CO-OPS tide data from Virginia Key (8723214).
