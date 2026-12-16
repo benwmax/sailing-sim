@@ -2031,6 +2031,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// shorter than lifting it over. One side for the whole line, kept from frame to frame unless it can't clear (no
 			// flicking from side to side through a tack). The boat, lifelines and the lift are as before; the fittings never move.
 			FVector StepDir = FVector::ZeroVector;   // the chosen side, level across the line (zero: no step this frame)
+			bool bClearOfCrew = true;                // the free line meets no sailor (only then is the kept side let go)
 			auto InFlesh = [&](const FVector& P) {
 				for (const FFlesh* F : NearFlesh)
 					if (FVector::DistSquared(FMath::ClosestPointOnSegment(P, F->A, F->B), P) < FMath::Square(F->R + L.RadiusCm)) return true;
@@ -2073,20 +2074,21 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 							Total[Sd] += D < 0.f ? 1e4f : D;
 						}
 					}
+					bClearOfCrew = Hits == 0;
 					if (Hits > 0 && FMath::Min(Total[0], Total[1]) < 1e4f)
 					{
 						// The side kept is a direction in her frame (the last step's), not a sign: a line whose ends swing past
 						// athwartships turns its own across-direction over.
 						FVector& KeptDir = ClassicSideKept.FindOrAdd(FString(L.Name), FVector::ZeroVector);
 						int32 Sd = Total[0] <= Total[1] ? 0 : 1;
-						// Kept while stepped unless it can't clear there (a cheaper side is no reason to jump across a body).
-						if (!KeptDir.IsZero())
+						// Kept until the line is clear of the crew: a cheaper side is no reason to jump across a body, and where
+						// the kept side can't clear the line is lifted instead (no step this frame; the side stays).
+						if (!KeptDir.IsZero()) Sd = FVector::DotProduct(Perp, KeptDir) >= 0.0 ? 0 : 1;
+						if (Total[Sd] < 1e4f)
 						{
-							const int32 Kept = FVector::DotProduct(Perp, KeptDir) >= 0.0 ? 0 : 1;
-							if (Total[Kept] < 1e4f) Sd = Kept;
+							StepDir = Sd == 0 ? Perp : -Perp;
+							KeptDir = StepDir;
 						}
-						StepDir = Sd == 0 ? Perp : -Perp;
-						KeptDir = StepDir;
 					}
 				}
 			}
@@ -2189,27 +2191,48 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				if (!bLifted) break;
 				BridgeSupports(L);
 			}
-			// A step the lifts have since made needless (the ring went up over what it stepped round) is taken back, where
-			// its spans are clear without it.
+			// Each step is then cut to what its spans need: the passes add a span's whole need to both its rings, pass after
+			// pass, and the lifts may since have carried a ring over what it stepped round. The smallest share of the step
+			// (to a twentieth) whose spans are clear of the crew and meet nothing of the boat the full step's didn't.
 			for (int32 I = 1; I < kLineSegments; ++I)
 			{
 				if (L.Side[I].IsZero()) continue;
 				const FVector2f Was = L.Side[I];
-				L.Side[I] = FVector2f::ZeroVector;
-				bool bClear = true;
-				for (int32 Sp = I - 1; Sp <= I && bClear; ++Sp)
+				auto SpanHits = [&](int32 Sp, int32 J, int32 Steps, bool& bBoat) {
+					const FVector Pt = FMath::Lerp(LinePoint(L, Sag, Sp), LinePoint(L, Sag, Sp + 1), float(J) / Steps);
+					bBoat = Blocked(Pt);
+					return InFlesh(Pt); };
+				// What the full step meets (the boat at a fitting, say), by probe.
+				TArray<bool, TInlineAllocator<160>> WasBlocked;
+				for (int32 Sp = I - 1; Sp <= I; ++Sp)
 				{
-					const FVector P0 = LinePoint(L, Sag, Sp), P1 = LinePoint(L, Sag, Sp + 1);
-					const int32 Steps = FMath::Clamp(FMath::CeilToInt(FVector::Dist(P0, P1) / 1.5), 4, 80);
-					for (int32 J = 1; J < Steps && bClear; ++J) bClear = !InFlesh(FMath::Lerp(P0, P1, float(J) / Steps));
+					const int32 Steps = FMath::Clamp(FMath::CeilToInt(FVector::Dist(LinePoint(L, Sag, Sp), LinePoint(L, Sag, Sp + 1)) / 1.5), 4, 80);
+					for (int32 J = 1; J < Steps; ++J) { bool bBoat = false; SpanHits(Sp, J, Steps, bBoat); WasBlocked.Add(bBoat); }
 				}
-				if (!bClear) L.Side[I] = Was;
+				auto ClearAt = [&](float Share) {
+					L.Side[I] = Was * Share;
+					int32 Probe = 0;
+					for (int32 Sp = I - 1; Sp <= I; ++Sp)
+					{
+						const int32 Steps = FMath::Clamp(FMath::CeilToInt(FVector::Dist(LinePoint(L, Sag, Sp), LinePoint(L, Sag, Sp + 1)) / 1.5), 4, 80);
+						for (int32 J = 1; J < Steps; ++J, ++Probe)
+						{
+							bool bBoat = false;
+							if (SpanHits(Sp, J, Steps, bBoat)) return false;
+							if (bBoat && !(WasBlocked.IsValidIndex(Probe) && WasBlocked[Probe])) return false;
+						}
+					}
+					return true; };
+				float Lo = 0.f, Hi = 1.f;
+				if (ClearAt(0.f)) Hi = 0.f;
+				else if (!ClearAt(1.f)) Hi = 1.f;   // (no share clears it: the full step, as the passes left it)
+				else
+					for (int32 It = 0; It < 5; ++It) { const float Mid = 0.5f * (Lo + Hi); (ClearAt(Mid) ? Hi : Lo) = Mid; }
+				L.Side[I] = Was * Hi;
 			}
-			// The side is kept only while the line is stepped: clear of the crew it lets go, so the next sailor in its way
-			// is met from whichever side is nearer, starting from no step (a change of side never jumps across a body).
-			float Most = 0.f;
-			for (int32 I = 1; I < kLineSegments; ++I) Most = FMath::Max(Most, L.Side[I].Size());
-			if (Most < 0.5f) if (FVector* Kept = ClassicSideKept.Find(FString(L.Name))) *Kept = FVector::ZeroVector;
+			// The side is let go only once the free line meets no sailor: the next one in its way is met from whichever side
+			// is nearer, starting from no step (a change of side never jumps across a body).
+			if (bClearOfCrew) if (FVector* Kept = ClassicSideKept.Find(FString(L.Name))) *Kept = FVector::ZeroVector;
 		}
 	}
 
