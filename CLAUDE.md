@@ -10,6 +10,11 @@ Unreal Engine 5.8.3 C++ project. Builds run on Bean's Mac (Apple M5 Pro, Xcode 2
 
 ## Mac job coordination
 
+For `wt-p952`, `wt-p953` and `wt-p953b`, launch the whole foreground job through
+`bash scripts/pinned-job.sh <checkout-name> <command> [args...]` from an updated checkout.
+For external queues use the [installed wrapper](scripts/pinned-job.md) after scheduling waits.
+Keep the pinned checkout and its local changes intact. Its old scripts cannot enforce this on direct calls.
+
 Hold the primary checkout's `Artifacts/mac-build.lock` through setup, build, tests, packaging, benchmarks, captures
 and retries. The Mac job scripts take it automatically. For sequences, direct Unreal calls or older worktrees, run
 the entire foreground job with `bash /Users/ben/myProjects/sailing-sim/Artifacts/nightly/mac-job.sh bash path/to/job.sh`.

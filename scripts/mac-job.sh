@@ -49,6 +49,17 @@ _sailing_enter() {
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     (( $# )) || { echo 'Usage: mac-job.sh command [args...]' >&2; exit 2; }
+    # Direct jobs launched in a pinned root, or with an explicit target, must
+    # snapshot the revision before waiting. The pinned helper sources this file
+    # for lock ownership, so only dispatch from the command-line entry point.
+    if [[ "$OSTYPE" == darwin* ]]; then
+        target=${SAILING_ROOT:-$PWD}
+        case "${target%/}" in
+            */Artifacts/wt-p952|*/Artifacts/wt-p953|*/Artifacts/wt-p953b)
+                exec /bin/bash "$(dirname "$0")/pinned-job.sh" "${target%/}" "$@"
+                ;;
+        esac
+    fi
     _sailing_enter || exit 1
     "$@"
 else
