@@ -590,7 +590,26 @@ namespace
 		Sweep(false, [&](const FVector& P) {
 			for (const int32 K : Met)
 				OutGap = FMath::Min(OutGap, FVector::Dist(FMath::ClosestPointOnSegment(P, Limbs[K].A, Limbs[K].B), P) - Limbs[K].R - RopeR); });
-		return OutGap > Slack ? ESideStep::TooFar : ESideStep::Justified;
+		// No further than clears it: the smallest share of the step (to a fortieth) at which the line, this point there and
+		// its neighbours as drawn, meets no limb at all. A gap to the limbs stepped round is not the measure: a shorter
+		// step can run into another limb on the way out (the Catalina 22's lazy sheet stepped 7.5 cm round a trunk it then
+		// passed 15 cm clear of, and anything shorter met the trimmer's forearm).
+		const double Step = D.Size();
+		double Least = Step;
+		for (int32 Share = 0; Share <= 40; ++Share)
+		{
+			const FVector Part(FMath::Lerp(Free[I].X, Drawn[I].X, Share / 40.0), FMath::Lerp(Free[I].Y, Drawn[I].Y, Share / 40.0), Drawn[I].Z);
+			bool bClear = true;
+			for (int32 Sp = FMath::Max(I - 1, 0); Sp <= FMath::Min(I, Drawn.Num() - 2) && bClear; ++Sp)
+				for (int32 K = 0; K <= 20 && bClear; ++K)
+				{
+					const FVector P = FMath::Lerp(Sp == I ? Part : Drawn[Sp], Sp + 1 == I ? Part : Drawn[Sp + 1], K / 20.0);
+					for (const FCrewLimb& Lm : Limbs)
+						if (FVector::Dist(FMath::ClosestPointOnSegment(P, Lm.A, Lm.B), P) < Lm.R + RopeR) { bClear = false; break; }
+				}
+			if (bClear) { Least = Step * Share / 40.0; break; }
+		}
+		return Step - Least > Slack ? ESideStep::TooFar : ESideStep::Justified;
 	}
 
 	bool RunSheetClearance(FAutomationTestBase& T, bool bClassic)
@@ -926,6 +945,13 @@ bool FVisualSheetSideStepTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Stepped round a limb by what clears it"), ClassicSideStep(Moved(28.0), Free, 1, Thigh, 0.5, Gap) == ESideStep::Justified);
 	TestTrue(TEXT("The other side as well"), ClassicSideStep(Moved(-28.0), Free, 1, Thigh, 0.5, Gap) == ESideStep::Justified);
 	TestTrue(TEXT("Stepped 60 cm where 28 clears: a fault"), ClassicSideStep(Moved(60.0), Free, 1, Thigh, 0.5, Gap) == ESideStep::TooFar);
+	// A post (a forearm on end) at 32 cm: anything from the thigh's 28 cm to 37.5 cm runs the spans into it, so the
+	// least that clears both is 38, passing the thigh 10 cm clear; further than that is still a fault.
+	TArray<FCrewLimb> ThighAndPost = Thigh;
+	ThighAndPost.Add({ FVector(32.0, 0.0, 40.0), FVector(32.0, 0.0, 60.0), 3.5 });
+	TestTrue(TEXT("Stepped past a second limb on the way out by what clears both"), ClassicSideStep(Moved(38.5), Free, 1, ThighAndPost, 0.5, Gap) == ESideStep::Justified);
+	TestTrue(TEXT("Stepped 60 cm where 38 clears both: a fault"), ClassicSideStep(Moved(60.0), Free, 1, ThighAndPost, 0.5, Gap) == ESideStep::TooFar);
+	TestTrue(TEXT("Stepped 38.5 cm with no second limb, where 28 clears: a fault"), ClassicSideStep(Moved(38.5), Free, 1, Thigh, 0.5, Gap) == ESideStep::TooFar);
 	TestTrue(TEXT("A fitting is never a stepped point"), Free.Num() == 3);
 	return true;
 }
