@@ -132,7 +132,7 @@ bool FVoyage::Load(const FString& Path, const FString& World)
 	TSharedPtr<FJsonObject> R;
 	const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
 	FVoyage V;
-	double Version, Index, Speed;
+	double Version = 0.0, Index = 0.0, Speed = 0.0;
 	auto Valid = [](FVector2D P) { return !P.ContainsNaN() && P.Size() <= 2000000.; };
 	if (!FFileHelper::LoadFileToString(Json, *Path) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), R) || !R
 		|| !R->TryGetNumberField(TEXT("version"),Version) || Version != 1 || !R->TryGetStringField(TEXT("world"),Id) || Id != World

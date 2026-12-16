@@ -748,16 +748,16 @@ namespace
 			}
 			// Through a tack and a gybe: on the first heading 8 s, then the autopilot takes her to the other, sampled for 12 s.
 			struct FTurn { double From, To; const TCHAR* Name; };
-			for (const FTurn& T : { FTurn{ 45.0, -45.0, TEXT("tacking") }, FTurn{ 150.0, -150.0, TEXT("gybing") } })
+			for (const FTurn& Turn : { FTurn{ 45.0, -45.0, TEXT("tacking") }, FTurn{ 150.0, -150.0, TEXT("gybing") } })
 			{
-				Pawn->HoldForTests(T.From, 12.0);
+				Pawn->HoldForTests(Turn.From, 12.0);
 				Tick(8 * 30);
-				Pawn->RetargetForTests(T.To);
+				Pawn->RetargetForTests(Turn.To);
 				for (int32 Sample = 0; Sample < 36; ++Sample)
 				{
 					Tick(10);
 					const FBoatTelemetry& Tel = Pawn->GetBoatModel().GetTelemetry();
-					Check(FString::Printf(TEXT("%s, %.1f s in (heel %.0f, TWA %.0f, boom %.0f)"), T.Name, (Sample + 1) / 3.0, FMath::RadiansToDegrees(Tel.Heel),
+					Check(FString::Printf(TEXT("%s, %.1f s in (heel %.0f, TWA %.0f, boom %.0f)"), Turn.Name, (Sample + 1) / 3.0, FMath::RadiansToDegrees(Tel.Heel),
 						FMath::RadiansToDegrees(Tel.TrueWindAngle), FMath::RadiansToDegrees(Pawn->GetBoatModel().GetState().BoomAngle)));
 				}
 			}
@@ -775,7 +775,6 @@ namespace
 		GEngine->DestroyWorldContext(World);
 		World->DestroyWorld(false);
 		return true;
-	}
 	}
 }
 
