@@ -1,0 +1,53 @@
+Working session
+[2026.12.15-22.52.55:984][604]LogAutomationController: Display: Test Completed. Result={Success} Name={MarseilleShoreAndSeams} Path={SailingSim.Coast.MarseilleShoreAndSeams}
+[2026.12.15-22.52.57:283][606]LogAutomationController: Display: Test Completed. Result={Success} Name={ClubBerth} Path={SailingSim.Lake.ClubBerth}
+[2026.12.15-22.52.57:341][609]LogAutomationController: Display: Test Completed. Result={Success} Name={DockLinesHold} Path={SailingSim.Lake.DockLinesHold}
+[2026.12.15-22.52.57:563][612]LogAutomationController: Display: Test Completed. Result={Success} Name={DocksAndBridgesStopTheBoat} Path={SailingSim.Lake.DocksAndBridgesStopTheBoat}
+[2026.12.15-22.52.57:757][615]LogAutomationController: Display: Test Completed. Result={Success} Name={Houses} Path={SailingSim.Lake.Houses}
+[2026.12.15-22.52.57:949][618]LogAutomationController: Display: Test Completed. Result={Success} Name={LeeShoreChop} Path={SailingSim.Lake.LeeShoreChop}
+[2026.12.15-22.52.58:171][621]LogAutomationController: Display: Test Completed. Result={Success} Name={Marina} Path={SailingSim.Lake.Marina}
+[2026.12.15-22.52.58:478][624]LogAutomationController: Display: Test Completed. Result={Success} Name={MarinaActivity} Path={SailingSim.Lake.MarinaActivity}
+[2026.12.15-22.52.58:764][627]LogAutomationController: Display: Test Completed. Result={Success} Name={MarinaDetails} Path={SailingSim.Lake.MarinaDetails}
+[2026.12.15-22.52.58:846][630]LogAutomationController: Display: Test Completed. Result={Success} Name={RunsAgroundInShallows} Path={SailingSim.Lake.RunsAgroundInShallows}
+[2026.12.15-22.52.58:871][633]LogAutomationController: Display: Test Completed. Result={Success} Name={ShelterBandBehindTrees} Path={SailingSim.Lake.ShelterBandBehindTrees}
+[2026.12.15-22.52.59:095][636]LogAutomationController: Display: Test Completed. Result={Success} Name={ShoreDetail} Path={SailingSim.Lake.ShoreDetail}
+[2026.12.15-22.52.59:289][639]LogAutomationController: Display: Test Completed. Result={Success} Name={ShoreField} Path={SailingSim.Lake.ShoreField}
+[2026.12.15-22.52.59:477][641]LogAutomationController: Display: Test Completed. Result={Success} Name={ShorelineMatchesMapData} Path={SailingSim.Lake.ShorelineMatchesMapData}
+[2026.12.15-22.52.59:670][644]LogAutomationController: Display: Test Completed. Result={Success} Name={ShoreMapAtRamp} Path={SailingSim.Lake.ShoreMapAtRamp}
+[2026.12.15-22.52.59:695][647]LogAutomationController: Display: Test Completed. Result={Success} Name={GroundPatch} Path={SailingSim.Physics.GroundPatch}
+[2026.12.15-22.52.59:893][650]LogAutomationController: Display: Test Completed. Result={Success} Name={CameraOffShore} Path={SailingSim.Smoke.CameraOffShore}
+[2026.12.15-22.53.00:113][653]LogAutomationController: Display: Test Completed. Result={Success} Name={Canopy} Path={SailingSim.Visual.Canopy}
+[2026.12.15-22.53.00:340][656]LogAutomationController: Display: Test Completed. Result={Success} Name={DockConstruction} Path={SailingSim.Visual.DockConstruction}
+[2026.12.15-22.53.00:551][659]LogAutomationController: Display: Test Completed. Result={Success} Name={DockMotion} Path={SailingSim.Visual.DockMotion}
+[2026.12.15-22.53.00:773][662]LogAutomationController: Display: Test Completed. Result={Success} Name={DockSurfaces} Path={SailingSim.Visual.DockSurfaces}
+[2026.12.15-22.53.00:799][665]LogAutomationController: Display: Test Completed. Result={Success} Name={GroundDress} Path={SailingSim.Visual.GroundDress}
+[2026.12.15-22.53.00:851][668]LogAutomationController: Display: Test Completed. Result={Success} Name={HullClip} Path={SailingSim.Visual.HullClip}
+[2026.12.15-22.53.00:876][671]LogAutomationController: Display: Test Completed. Result={Success} Name={HullClipOverSwitch} Path={SailingSim.Visual.HullClipOverSwitch}
+[2026.12.15-22.53.00:901][674]LogAutomationController: Display: Test Completed. Result={Success} Name={KitFittings} Path={SailingSim.Visual.KitFittings}
+[2026.12.15-22.53.00:926][677]LogAutomationController: Display: Test Completed. Result={Success} Name={MarinaWind} Path={SailingSim.Visual.MarinaWind}
+[2026.12.15-22.53.00:951][680]LogAutomationController: Display: Test Completed. Result={Success} Name={MooringMotion} Path={SailingSim.Visual.MooringMotion}
+[2026.12.15-22.53.00:976][683]LogAutomationController: Display: Test Completed. Result={Success} Name={ShorePlantTwins} Path={SailingSim.Visual.ShorePlantTwins}
+[2026.12.15-22.53.01:001][686]LogAutomationController: Display: Test Completed. Result={Success} Name={ShoreTravel} Path={SailingSim.Visual.ShoreTravel}
+[2026.12.15-22.53.01:026][689]LogAutomationController: Display: Test Completed. Result={Success} Name={ShoreWash} Path={SailingSim.Visual.ShoreWash}
+[2026.12.15-22.53.01:229][692]LogAutomationController: Display: Test Completed. Result={Success} Name={SlipWear} Path={SailingSim.Visual.SlipWear}
+[2026.12.15-22.53.01:253][695]LogAutomationController: Display: Test Completed. Result={Success} Name={TreeLooks} Path={SailingSim.Visual.TreeLooks}
+[2026.12.15-22.53.01:784][698]LogAutomationController: Display: Test Completed. Result={Success} Name={TreeSpecies} Path={SailingSim.Visual.TreeSpecies}
+[2026.12.15-22.53.01:809][701]LogAutomationController: Display: Test Completed. Result={Success} Name={WakeBlendClock} Path={SailingSim.Visual.WakeBlendClock}
+[2026.12.15-22.53.02:870][704]LogAutomationController: Display: Test Completed. Result={Success} Name={WakeFold} Path={SailingSim.Visual.WakeFold}
+[2026.12.15-22.53.05:482][706]LogAutomationController: Display: Test Completed. Result={Success} Name={WakeGrid} Path={SailingSim.Visual.WakeGrid}
+[2026.12.15-22.53.08:381][709]LogAutomationController: Display: Test Completed. Result={Success} Name={WakeGridAhead} Path={SailingSim.Visual.WakeGridAhead}
+[2026.12.15-22.53.10:267][712]LogAutomationController: Display: Test Completed. Result={Success} Name={WakeGridShip} Path={SailingSim.Visual.WakeGridShip}
+[2026.12.15-22.53.10:292][715]LogAutomationController: Display: Test Completed. Result={Success} Name={WaterBodyTransmission} Path={SailingSim.Visual.WaterBodyTransmission}
+[2026.12.15-22.53.10:317][718]LogAutomationController: Display: Test Completed. Result={Success} Name={WaterRingOverlap} Path={SailingSim.Visual.WaterRingOverlap}
+[2026.12.15-22.53.12:252][721]LogAutomationController: Display: Test Completed. Result={Success} Name={Whitecaps} Path={SailingSim.Visual.Whitecaps}
+[2026.12.15-22.53.12:545][724]LogAutomationController: Display: Test Completed. Result={Success} Name={WhitecapSize} Path={SailingSim.Visual.WhitecapSize}
+[2026.12.15-22.53.14:469][727]LogAutomationController: Display: Test Completed. Result={Success} Name={WhitecapSolveSpread} Path={SailingSim.Visual.WhitecapSolveSpread}
+[2026.12.15-22.53.15:031][730]LogAutomationController: Display: Test Completed. Result={Success} Name={WhitecapsSeen} Path={SailingSim.Visual.WhitecapsSeen}
+[2026.12.15-22.53.15:056][733]LogAutomationController: Display: Test Completed. Result={Success} Name={TerrainAltitude} Path={SailingSim.World.TerrainAltitude}
+
+Exported sources, Mac Development Editor
+Source/SailingSim/Private/BlownLeaves.cpp:166:57: error: loop will run at most once (loop increment never executed) [-Werror,-Wunreachable-code-loop-increment]
+Source/SailingSim/Private/FarWakeVisuals.cpp:72:9: error: use of undeclared identifier 'SailingArgs'
+Source/SailingSim/Private/SailingGameMode.cpp:1786:60: error: loop will run at most once (loop increment never executed) [-Werror,-Wunreachable-code-loop-increment]
+Source/SailingSim/Private/ShipWalkVisuals.cpp:377:64: error: loop will run at most once (loop increment never executed) [-Werror,-Wunreachable-code-loop-increment]
+Source/SailingSim/Private/WildlifeActor.cpp:786:59: error: loop will run at most once (loop increment never executed) [-Werror,-Wunreachable-code-loop-increment]
