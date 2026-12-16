@@ -593,6 +593,24 @@ namespace
 				if (Laid[K] && (Lifted[K] || Near[K].Num() > 0 || Reaches[K] || Loosened[K]))
 				{
 					const FRigLine& L = Ropes[K];
+					// A loose rope's line is the stretch of the rope the length split gave it, not its lay's chord: the crew
+					// near it are found along that (Bluebonnet's lazy jib sheet, on a tack, lay its stretch over a sailor's knee
+					// 9 m from its line's chord, and the rings, never told of the knee, cut through it:
+					// SailingSim.Visual.SheetClearance).
+					if (Loosened[K] && Dense[K].size() >= 2)
+					{
+						FRigLine Stretch = L;
+						Stretch.A = ToFVector(Dense[K].front().P);
+						Stretch.B = ToFVector(Dense[K].back().P);
+						FVector Off = FVector::ZeroVector;
+						for (const RopeLay::FPoint& DP : Dense[K])
+						{
+							const FVector Pt = ToFVector(DP.P);
+							const FVector Dv = Pt - FMath::ClosestPointOnSegment(Pt, Stretch.A, Stretch.B);
+							if (Dv.SizeSquared() > Off.SizeSquared()) Off = Dv;
+						}
+						Reaches[K] = Context(Stretch, Off, Near[K]) || Reaches[K];
+					}
 					auto InLine = [&](const Vec3& P) { return Blocked(L, Near[K], Reaches[K], ToFVector(P)); };
 					// (a line across the lifelines every 0.9 cm against the wires grown by half a centimetre: no piece that short
 					// steps over one, SailingSim.Visual.RopeLay.OverALifeline)
