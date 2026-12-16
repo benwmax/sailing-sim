@@ -557,7 +557,7 @@ namespace
 
 	enum class ESideStep : uint8 { None, Justified, NoCrew, TooFar };
 
-	/** The classic lay's sideways step at drawn point I (Bean, Dec 16, option A), judged independently of the lay: a point
+	/** The classic lay's sideways step at drawn point I (option A, Codex's choice on Dec 16), judged independently of the lay: a point
 	 *  moved level off its free sag is right only if the free span on either side of it (the free curve's place, at the
 	 *  heights drawn) passes through a limb's envelope, and only if the drawn spans then pass that limb within Slack of its
 	 *  envelope (no further aside than clears it; the lay's own envelope is a little larger). Drawn and Free are the points
@@ -706,7 +706,7 @@ namespace
 						// The classic lay lifts each ring along the boat's Z (Lift[I], never down): a ring off that line under or beside its
 						// free sag, or one lifted past what clears the boat, is a fault. (Measured along her Z: on her side, world up across
 						// the line can point against a positive lift.)
-						// A ring may also step level off it round a sailor (Bean, Dec 16, option A): only where its free point is inside a
+						// A ring may also step level off it round a sailor (option A, Codex's choice on Dec 16): only where its free point is inside a
 						// limb (this test's own envelope) and only as far as clears it (ClassicSideStep); the fittings never move.
 						TArray<FCrewLimb> Limbs;
 						for (const FBoneSeg& B : Bones) Limbs.Add({ B.A, B.B, B.R });

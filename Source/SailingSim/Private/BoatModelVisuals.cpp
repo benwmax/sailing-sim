@@ -93,7 +93,7 @@ namespace
 		// Rig clearance: how far each ring of the tube is lifted to lie over the boat instead of through it (a lazy sheet
 		// over the cabin top, a sheet led up to a coachroof winch). AI boats' lines only (the classic lay); BridgeSupports.
 		float Lift[kLineSegments + 1] = {};
-		// The classic lay's sideways step (Bean, Dec 16: option A): how far each ring is moved across the line, level in her
+		// The classic lay's sideways step (option A, Codex's choice on Dec 16): how far each ring is moved across the line, level in her
 		// frame, to pass a sailor's limb that stands in its free sag rather than climb over it. Only rings whose free point is
 		// inside a crew member's flesh, only as far as clears it. AI boats' lines only.
 		FVector2f Side[kLineSegments + 1] = {};
@@ -1994,7 +1994,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			};
 			for (int32 I = 0; I <= kLineSegments; ++I) L.Side[I] = FVector2f::ZeroVector;
 			for (int32 I = 1; I < kLineSegments; ++I) L.Lift[I] = Under(LinePoint(L, Sag, I));
-			// A sailor in the line's way (Bean, Dec 16, option A): where the line's free sag, on the floor under it, passes through a
+			// A sailor in the line's way (option A, Codex's choice on Dec 16): where the line's free sag, on the floor under it, passes through a
 			// crew member's limb, its rings may step sideways (level, across the line) by as little as clears it, if that is
 			// shorter than lifting it over. One side for the whole line, kept from frame to frame unless it can't clear (no
 			// flicking from side to side through a tack). The boat, lifelines and the lift are as before; the fittings never move.
