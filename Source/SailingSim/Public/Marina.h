@@ -41,6 +41,7 @@ struct FMarinaAlongside
 	FVector2D Center = FVector2D::ZeroVector;
 	float HeadingDeg = 0.f;
 	uint8 BoatType = 0;
+	float PierY = 0.f, PierHeight = 0.f; // signed lateral distance to tie-off and height (m)
 };
 
 /** Club docks pass 3: a launch ramp's concrete slab beside its pier (`*.ramp`), from dry ground down into the water. */
@@ -81,6 +82,33 @@ struct FMarinaBuilding
 struct SAILINGSIM_API FMarina
 {
 	FString Name;
+	// Match the runtime and editor bake keys. Keep the shipped Rush Creek paths.
+	static FString TileKey(const FString& LakeId)
+	{
+		return LakeId == TEXT("RayHubbard") ? FString(TEXT("Marina")) : TEXT("Marina_") + LakeId;
+	}
+	FString TilePrefix;
+	// Optional plant and stone clusters. Heights are metres above normal pool.
+	struct FShoreHabitat
+	{
+		float Grass = 0.f, Stone = 0.f, BankTop = 1.4f, Reach = 40.f;
+		float ArmourM = 0.f, Shingle = 0.f;
+		float Cuts = 0.f, Drift = 0.f, Understory = 0.f;
+		float Grove = 0.f, Brush = 0.f;
+	};
+	FShoreHabitat Habitat;
+	// Optional additions in building-local metres, shared with the editor bake.
+	bool bClubDetails = false;
+	/** Furnish the standard club plan with a boat yard, garden borders and parked vehicles. */
+	bool bClubGrounds = false;
+	bool bDockLife = false;
+	bool bMooredDetail = false;
+	/** Use scanned timber and worn dock fittings at High and Ultra. */
+	bool bDockSurfaces = false;
+	/** Build open-jointed planks, stringers and bolted dock connections. */
+	bool bDockConstruction = false;
+	/** Separate floating decks from the fixed marina tiles. Requires a marina rebake. */
+	bool bDockMotion = false;
 	TArray<FMarinaLine> Walkways, Piers, Breakwaters;
 	TArray<FMarinaRow> Rows;
 	TArray<FMarinaBuilding> Buildings;

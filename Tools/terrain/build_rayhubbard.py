@@ -347,6 +347,8 @@ print(f"gauge {level_date}: {level_ft:.2f} ft ({POOL_FT - level_ft:.2f} ft below
 
 meta = {
     "name": "Lake Ray Hubbard",
+    "shore_water": {"bank_wash": 0.88, "bed_clarity": 0.72, "dock_shelter": 0.9, "rock_turbulence": 0.95},
+    "haze": {"fair_cloud_mix": 0.95, "deck_variation": 0.95, "aerosol_share": 0.44, "horizon_glow": 0.42},
     "grid": {"rows_north": NY, "cols_east": NX, "cell_m": CELL, "origin_north_m": X0, "origin_east_m": Y0, "height_unit_m": 0.01},
     "trees": {"rows_north": TNY, "cols_east": TNX, "cell_m": TREE_CELL},
     "projection": LOCAL,

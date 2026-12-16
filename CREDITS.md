@@ -1,5 +1,12 @@
 # Credits and licenses
 
+## Fleet surface textures
+
+The fleet shares the 1K diffuse map from [Teak Veneer](https://polyhaven.com/a/teak_veneer)
+and roughness from [Galvanized Sheet Metal](https://polyhaven.com/a/galvanized_sheet_metal)
+by Poly Haven, plus the opacity map from [Surface Imperfections 001](https://ambientcg.com/view?id=SurfaceImperfections001)
+by ambientCG. All three maps are CC0.
+
 ## Sound
 
 Every sound in the game is synthesized at runtime in code from

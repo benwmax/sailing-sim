@@ -182,6 +182,17 @@ c = lerp(c, 0.5 * c + 0.5 * float3(0.30, 0.295, 0.28), 0.3 * sqrt(fuzz) * wearOn
 float2 tilt = lerp(float2(0.85, 0.53) * sin(6.2831853 * pZ), float2(-0.85, 0.53) * sin(6.2831853 * pS), onS);
 float nStr = 1.0 - 0.4 * fuzz * wearOn;                       // fuzz softens the weave's relief
 NormalOut = normalize(float3((NM.xy - 0.35 * layK * tilt) * nStr, NM.z));
+if (GetPrimitiveData(Parameters).CustomPrimitiveData[0].x > 0.5)
+{
+    // Restore the tracer lost into the cover's midtones as the braid mips
+    // down. Use the existing colourway, including any user-selected line.
+    float crest = saturate(1.0 - deep * 1.45);
+    float fleck = smoothstep(0.14,0.67,mask);
+    c += (tracer - base) * (fleck - mask) * 0.58 * crest * layK;
+    c = max(c,0.0) * (0.80 + 0.48 * crest) + (0.012 + 0.034 * rim) * crest * float3(0.72,0.84,1.0);
+    Rough = clamp(Rough - 0.16 * crest * (1.0 - 0.5 * fuzz) + 0.09 * deep,0.34,0.96);
+    NormalOut = normalize(float3(NormalOut.xy * (1.0 + 0.34 * layK), NormalOut.z));
+}
 return c;
 """
 
@@ -222,6 +233,17 @@ float cav = Texture2DSample(WireM, WireMSampler, UV).r;
 Metal = 1.0 - plain;
 Rough = lerp(0.22 + 0.15 * (1.0 - cav), 0.6, plain);
 NormalWeight = 1.0 - plain;
+if (GetPrimitiveData(Parameters).CustomPrimitiveData[0].x > 0.5 && plain < 0.5)
+{
+    if (VC.g > 0.5)
+    {
+        NormalWeight = 0.0;
+        Rough = 0.255;
+        return float3(0.70,0.39,0.14);
+    }
+    Rough = 0.135 + 0.19 * (1.0 - cav);
+    return float3(0.585,0.643,0.69) * (0.64 + 0.36 * cav);
+}
 return lerp(float3(0.56, 0.58, 0.60) * (0.75 + 0.25 * cav), float3(0.012, 0.012, 0.012), plain);
 """
 

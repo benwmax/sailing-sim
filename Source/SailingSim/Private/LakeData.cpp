@@ -87,8 +87,31 @@ bool FLakeData::Load(const FString& Directory, const FString& Name)
 		(*Climate)->TryGetNumberField(TEXT("mistral_from_deg"), MistralFromDeg);
 	}
 	const TSharedPtr<FJsonObject>* HazeObj = nullptr;
+	AtmosphereProfile = {};
+	ShoreResponse = FLinearColor::Transparent;
+	const TSharedPtr<FJsonObject>* Edge = nullptr;
+	if (Root->TryGetObjectField(TEXT("shore_water"), Edge) && Edge && Edge->IsValid())
+	{
+		auto Amount = [&](const TCHAR* Key)
+		{
+			float Value = 0.f;
+			(*Edge)->TryGetNumberField(Key, Value);
+			return FMath::Clamp(Value, 0.f, 1.f);
+		};
+		ShoreResponse = FLinearColor(Amount(TEXT("bank_wash")), Amount(TEXT("bed_clarity")),
+			Amount(TEXT("dock_shelter")), Amount(TEXT("rock_turbulence")));
+	}
 	if (Root->TryGetObjectField(TEXT("haze"), HazeObj) && HazeObj && HazeObj->IsValid())
 	{
+		auto ReadShare = [&](const TCHAR* Key, float& Value)
+		{
+			(*HazeObj)->TryGetNumberField(Key, Value);
+			Value = FMath::Clamp(Value, 0.f, 1.f);
+		};
+		ReadShare(TEXT("fair_cloud_mix"), AtmosphereProfile.FairCloudMix);
+		ReadShare(TEXT("deck_variation"), AtmosphereProfile.DeckVariation);
+		ReadShare(TEXT("aerosol_share"), AtmosphereProfile.AerosolShare);
+		ReadShare(TEXT("horizon_glow"), AtmosphereProfile.HorizonGlow);
 		(*HazeObj)->TryGetNumberField(TEXT("fog_scale_height_m"), FogScaleHeightM);
 		(*HazeObj)->TryGetNumberField(TEXT("far_plane_km"), FarPlaneKm);
 	}
@@ -188,6 +211,7 @@ bool FLakeData::Load(const FString& Directory, const FString& Name)
 	FarLights.Load(Directory / (Name + TEXT(".farlights.json")));
 	if (Marina.Load(FPaths::Combine(Directory, Name + TEXT(".marina.json"))))
 	{
+		Marina.TilePrefix = FMarina::TileKey(Name);
 		Marina.PlaceRamps([this](double X, double Y) { return Terrain.HeightAt(X, Y); });
 		// The ground under each slab is the slab (5 cm under it, so the terrain and the concrete don't fight), kerbs
 		// included, cut into the bank or built up to it, returning to the bank over 1.5 m past the kerbs (docs/ramp-cut).

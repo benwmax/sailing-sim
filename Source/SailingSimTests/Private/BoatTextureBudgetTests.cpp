@@ -15,6 +15,7 @@ bool FVisualBoatTextureBudgetTest::RunTest(const FString& Parameters)
 {
 	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 	int32 Count = 0;
+	int32 DeckMaps = 0;
 	for (const TCHAR* Folder : { TEXT("/Game/Boats/J22Hero/Textures"), TEXT("/Game/Boats/Detail") })
 	{
 		TArray<FAssetData> Assets;
@@ -26,10 +27,22 @@ bool FVisualBoatTextureBudgetTest::RunTest(const FString& Parameters)
 			++Count;
 			const bool bVehicle = Tex->LODGroup == TEXTUREGROUP_Vehicle || Tex->LODGroup == TEXTUREGROUP_VehicleNormalMap;
 			TestTrue(FString::Printf(TEXT("%s is in a Vehicle texture group"), *A.AssetName.ToString()), bVehicle);
+			if (A.AssetName.ToString().StartsWith(TEXT("T_DeckVisibility_")))
+			{
+				++DeckMaps;
+				// RGB stores two visibility radii and local height. Gamma correction
+				// or an aspect change would invalidate the deck projection.
+				TestTrue(A.AssetName.ToString() + TEXT(" uses linear masks"), !Tex->SRGB && Tex->CompressionSettings == TC_Masks);
+				TestEqual(A.AssetName.ToString() + TEXT(" has 2:1 aspect"), Tex->GetSizeX(), 2 * Tex->GetSizeY());
+			}
 			if (Tex->CompressionSettings == TC_Normalmap) TestEqual(FString::Printf(TEXT("%s: normal map group"), *A.AssetName.ToString()), int32(Tex->LODGroup), int32(TEXTUREGROUP_VehicleNormalMap));
 		}
 	}
 	if (Count == 0) AddWarning(TEXT("No boat textures found (hero not imported?)"));
-	else TestTrue(FString::Printf(TEXT("Boat textures checked: %d"), Count), Count >= 20);
+	else
+	{
+		TestTrue(FString::Printf(TEXT("Boat textures checked: %d"), Count), Count - DeckMaps >= 20);
+		TestTrue(TEXT("Deck visibility for the fleet and three alternate hulls"), DeckMaps >= 14);
+	}
 	return true;
 }

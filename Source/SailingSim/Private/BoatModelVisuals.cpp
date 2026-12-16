@@ -25,6 +25,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "BoatLivery.h"
 #include "BoatPacks.h"
+#include "FleetDeck.h"
 #include "HullName.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -117,7 +118,7 @@ namespace
 	 *  kit's Winch16 drum, 3.2 cm, scaled to the catalogue size), 0 for none (the J/22's cam cleat, the Hobie's cars). */
 	float JibWinchDrumCm(EBoatType Type)
 	{
-		// (the sockets: JibWinch_ is 8 cm over the winch's base on the monohulls and the Corsair, 6 cm on the Lagoon's roof)
+		// (the sockets: JibWinch_ is 8 cm over the winch's base on the monohulls and the Corsair, 6 cm on the cruising cat's roof)
 		switch (Type)
 		{
 		case EBoatType::Catalina22: case EBoatType::Corsair880: return 3.2f;   // size 16
@@ -127,7 +128,7 @@ namespace
 		}
 	}
 
-	/** Rope lay: how far the JibWinch_ socket is over the winch's base (build_fleet.py: deck + 8 cm, the Lagoon's roof + 6). */
+	/** Rope lay: how far the JibWinch_ socket is over the winch's base (build_fleet.py: deck + 8 cm, the cruising cat's roof + 6). */
 	double WinchBaseDropCm(EBoatType Type) { return Type == EBoatType::Lagoon42 ? 6.0 : 8.0; }
 
 	inline Vec3 ToVec3(const FVector& V) { return Vec3(V.X, V.Y, V.Z); }
@@ -711,14 +712,42 @@ bool ASailboatPawn::UseHobie16Hero(EBoatType Type) const
 	return FPackageName::DoesPackageExist(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_Hull"));
 }
 
+// Fixed fittings share the hull pivot. Only load them on the matching full-size model.
+FSoftObjectPath ASailboatPawn::DeckFittingsPath(EBoatType Type) const
+{
+	// The trimaran carries its seats and netting on this mesh.
+	if ((bTrafficBoat || bGhost) && !bGalleryDisplay && Type != EBoatType::Corsair880) return {};
+	if ((Type == EBoatType::Catalina22 && !UseC22Hero(Type)) ||
+		(Type == EBoatType::Hobie16 && !UseHobie16Hero(Type)) ||
+		(Type == EBoatType::J22 && FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicJ22")))) return {};
+
+	// Tools/blender/build_deck_fittings.py, indexed by EBoatType.
+	static const TCHAR* const Names[] = {
+		TEXT("J22"), nullptr, nullptr, TEXT("Catalina22"), nullptr, TEXT("Hobie16"),
+		TEXT("Corsair880"), nullptr, TEXT("Maxi"), TEXT("Bluebonnet"), TEXT("Commonwealth"), TEXT("Moth")
+	};
+	static_assert(UE_ARRAY_COUNT(Names) == int32(EBoatType::Count));
+	if (uint32(Type) >= uint32(EBoatType::Count) || !Names[int32(Type)]) return {};
+	const FString Name = FString::Printf(TEXT("SM_%s_Fittings"), Names[int32(Type)]);
+	const FString Package = TEXT("/Game/Boats/Detail/Fittings/") + Name;
+	return FPackageName::DoesPackageExist(Package) ? FSoftObjectPath(Package + TEXT(".") + Name) : FSoftObjectPath();
+}
+
 TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 {
 	// The same paths ModelMeshesFor loads (keep them in step): the showroom loads them asynchronously before SetBoat.
 	// A ship drawn from her export (the frigate) loads all of hers, every stage's parts (ShipModelAssetPaths).
-	if (Sailing::IsSquareRigged(Type)) return ShipModelAssetPaths(FBoatConfig::Make(Type).Name);
 	TArray<FSoftObjectPath> Paths;
+	const FSoftObjectPath Fittings = DeckFittingsPath(Type);
+	if (Fittings.IsValid()) Paths.Add(Fittings);
+	if (Sailing::IsSquareRigged(Type))
+	{
+		Paths.Append(ShipModelAssetPaths(FBoatConfig::Make(Type).Name));
+		return Paths;
+	}
 	if (UseC22Hero(Type))
 	{
+		Paths.Add(FleetDeck::VisibilityPath(TEXT("C22Hero")));
 		for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder") })
 		{
 			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/C22Hero/SM_C22Hero_%s.SM_C22Hero_%s"), Part, Part)));
@@ -731,6 +760,7 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	}
 	if (UseHobie16Hero(Type))
 	{
+		Paths.Add(FleetDeck::VisibilityPath(TEXT("Hobie16Hero")));
 		for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder") })
 		{
 			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_%s.SM_Hobie16Hero_%s"), Part, Part)));
@@ -757,6 +787,7 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	if (Type == EBoatType::Moth)
 	{
 		if (!FPackageName::DoesPackageExist(TEXT("/Game/Boats/Moth/SM_Moth_Hull")) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return Paths;
+		Paths.Add(FleetDeck::VisibilityPath(TEXT("Moth")));
 		for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder"), TEXT("Elevator"), TEXT("Flap"), TEXT("Wand"), TEXT("Rigging") })
 		{
 			const FString Path = FString::Printf(TEXT("/Game/Boats/Moth/SM_Moth_%s"), Part);
@@ -769,6 +800,7 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	const TCHAR* Tag = BoatTags[int32(Type)];
 	// Bluebonnet's parts come from her shipkit build (Tools/shipkit/jclass): until they are imported she is drawn from her config.
 	if (Type == EBoatType::Bluebonnet && !FPackageName::DoesPackageExist(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Hull"))) return Paths;
+	Paths.Add(FleetDeck::VisibilityPath(Tag));
 	for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder") })
 	{
 		Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"), Tag, Tag, Part, Tag, Part)));
@@ -932,6 +964,9 @@ UStaticMeshComponent* ASailboatPawn::AddModelPart(UStaticMesh* Mesh, USceneCompo
 	UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
 	Part->SetupAttachment(Parent ? Parent : BoatRoot.Get());
 	Part->SetStaticMesh(Mesh);
+	// Limit the fleet finish to model parts. Other scenery and clothing
+	// share these material parents. The hero J/22 has its own shaders.
+	if (Boat.GetConfig().Type != EBoatType::J22 || !Mesh->GetName().StartsWith(TEXT("SM_J22H_"))) Part->SetCustomPrimitiveDataFloat(0, 1.f);
 	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Part->SetRelativeLocation(LocationCm);
 	// Measuring: -SailingNoBoatDF keeps the boats' parts out of the distance-field lighting (moving meshes re-mark it).
@@ -1007,10 +1042,13 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 				NamePlace.XAftCm, NamePlace.ZLowCm, NamePlace.LengthCm, NamePlace.HeightCm, *GetNameSafe(ModelHull->GetStaticMesh()));
 		}
 		const TArray<FName> Slots = ModelHull->GetMaterialSlotNames();
+		const FleetDeck::FProjection Deck(*Model.Hull);
 		for (int32 I = 0; I < Slots.Num(); ++I)
 		{
 			UMaterialInstanceDynamic* Mid = ModelHull->CreateDynamicMaterialInstance(I);
 			if (!Mid) continue;
+			Deck.Apply(Mid);
+			if (Slots[I] == TEXT("J22H_Hull")) J22HullMaterial = Mid;
 			if (HullNameTexture)
 			{
 				Mid->SetTextureParameterValue(TEXT("NameTex"), HullNameTexture);
@@ -1441,19 +1479,17 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 
 	// Jib sheets: the working sheet (leeward) from the clew through its lead to the winch, nearly straight under load;
 	// the lazy sheet over the cabin top to the windward lead, drooping.
-	// A self-tacking jib (the Lagoon's) has one sheet, from the clew down to its car on the track and aft to the leeward
-	// winch: the second set of lines lies on it (the rig mesh keeps its vertex count).
+	// Each genoa has a working sheet and a lazy sheet, including the cruising cat.
 	if (Boat.GetConfig().HasJib() && Has(ModelHull, TEXT("JibLead_S")))
 	{
-		const bool bSelfTacker = Boat.GetConfig().Type == EBoatType::Lagoon42;
 		for (const TCHAR* Tag : { TEXT("S"), TEXT("P") })
 		{
-			const bool bWorking = bSelfTacker || (Tag[0] == TEXT('S')) == (S.JibSide > 0);
-			const TCHAR* Side = bSelfTacker ? (S.JibSide > 0 ? TEXT("S") : TEXT("P")) : Tag;
+			const bool bWorking = (Tag[0] == TEXT('S')) == (S.JibSide > 0);
+			const TCHAR* Side = Tag;
 			const uint8 Look = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
 			// (rope physics: the sheet from the clew to its lead is one piece of rope working and lazy, the part from the lead
-			// to the winch another; a self-tacker's two sets of lines lie on one another and stay the lay)
-			const uint32 SheetPiece = bSelfTacker ? kNeverLoose : 10u + Look, LeadPiece = bSelfTacker ? kNeverLoose : 20u + Look;
+			// to the winch another)
+			const uint32 SheetPiece = 10u + Look, LeadPiece = 20u + Look;
 			const FVector Lead = RigPoint(ModelHull, *FString::Printf(TEXT("JibLead_%s"), Side));
 			const FVector Winch = RigPoint(ModelHull, *FString::Printf(TEXT("JibWinch_%s"), Side));
 			// Rope realism 2: each sheet is tied to the clew with a bowline (ASA 101), the two side by side on the cringle;
@@ -1470,7 +1506,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// -SailingNoRopeSim, Low) and the square-rigger keep the model's way.
 			const FBoatConfig& JibCfg = Boat.GetConfig();
 			const double MastXCm = JibCfg.MastX * CmPerMeter;
-			if (bRopePhysics && !bSelfTacker && !JibCfg.HasSquareRig() && LazyVia.X < MastXCm)
+			if (bRopePhysics && !JibCfg.HasSquareRig() && LazyVia.X < MastXCm)
 			{
 				const double LazyFront = MastXCm + Sailing::RopeSim::LazySheetFront(RopeMastRadiusCm(JibCfg), JibSheetR, MastXCm - Lead.X, Lead.Y);
 				const double LazyFloor = CrewFloorZ(JibCfg, LazyFront / CmPerMeter, 0.0, bModelTravelerBridge);
@@ -1483,8 +1519,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				const FVector To = bWorking ? Lead : LazyVia;
 				Vec3 KX, KY, KZ;
 				RopeKnots::Frame(ToVec3(To - JibClewCm), Vec3(0.0, 0.0, 1.0), KX, KY, KZ);
-				const FVector Beside = bSelfTacker ? FVector::ZeroVector : ToFVector(KZ) * ((Tag[0] == TEXT('S') ? 1.0 : -1.0) * 0.8 * (bJClass ? 2.0 * JibSheetR : 0.9));
-				ClewEnd = AddKnot(RopeKnots::EKnot::Bowline, JibClewCm + Beside, To - JibClewCm, JibSheetR, Look, bSelfTacker && Tag[0] == TEXT('P'));
+				const FVector Beside = ToFVector(KZ) * ((Tag[0] == TEXT('S') ? 1.0 : -1.0) * 0.8 * (bJClass ? 2.0 * JibSheetR : 0.9));
+				ClewEnd = AddKnot(RopeKnots::EKnot::Bowline, JibClewCm + Beside, To - JibClewCm, JibSheetR, Look, false);
 			}
 			if (bWorking)
 			{
@@ -2718,6 +2754,13 @@ void ASailboatPawn::UpdateBoatWetness(float DeltaSeconds)
 	// The hull is wet up to the highest recent water around it and dries back down at about 3 cm a minute.
 	const double WaterHere = WaterSurfaceZ + GM->GetWaves().Height(O.X, O.Y, S.Time) * CmPerMeter;
 	WetLineZ = FMath::Max(WetLineZ - DeltaSeconds * 0.05, WaterHere);
+	// Contact follows the current surface. The wet film remembers earlier crests.
+	if (J22HullMaterial && Water)
+	{
+		FLinearColor Contact = Water->WaterAlbedoHere();
+		Contact.A = float(WaterHere - WetLineZ);
+		J22HullMaterial->SetVectorParameterValue(TEXT("WaterContact"), Contact);
+	}
 	const double Hs = GM->GetWaves().SignificantHeightAt(O.X, O.Y);
 	const float Knots = float(T.SpeedThroughWater / 0.514444);
 	// Spray hull (docs/spray-hull): the bow wave and slams throw water up the topsides, the same tests AWaterSurface::

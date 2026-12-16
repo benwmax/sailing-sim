@@ -693,6 +693,7 @@ void AWaterSurface::CreateWaterMaterial()
 		if (ShoreMap && bShoreValid)
 		{
 			WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
+			if (ShoreContacts) WaterMaterial->SetTextureParameterValue(TEXT("ShoreContacts"), ShoreContacts);
 			WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(ShoreOrigin.X), float(ShoreOrigin.Y), kShoreRes * kShoreCellM, 1.f));
 		}
 		WaterMaterial->SetVectorParameterValue(TEXT("DetailParams"), FLinearColor(float(Chop.Tile), float(Ripple.Tile), kDetailFadeM, Tier >= 2 ? 1.f : 0.f));
@@ -736,6 +737,17 @@ float AWaterSurface::WhitecapScaleFor(int32 World)
 	case 3: return 1.f;  // the Mediterranean: sea water
 	default: return 0.4f; // fresh water: bubbles coalesce and burst sooner, so caps are fewer and fade faster
 	}
+}
+
+FLinearColor AWaterSurface::WaterAlbedoHere() const
+{
+	const int32 World = USailingSettings::Get()->World;
+	const FLinearColor Local = WaterBodyFor(World).Albedo;
+	if (World != 4) return Local;
+	const FWaveField* Waves = GetWaves();
+	const FOcean* Ocean = Waves ? Waves->GetOcean() : nullptr;
+	const float Open = Ocean ? float(FMath::Clamp(Ocean->MaskAt(BoatPos.X, BoatPos.Y), 0.0, 1.0)) : 0.f;
+	return FMath::Lerp(Local, WaterBodyFor(2).Albedo, Open);
 }
 
 float AWaterSurface::WhitecapScaleHere() const
@@ -1995,6 +2007,39 @@ void AWaterSurface::UpdateHullClip()
 			UploadFloats(HullClipTexture, TArray<float>(Pixels.data(), int32(Pixels.size())), FHullClipMap::Cols, FHullClipMap::Rows, 4);
 		}
 		WaterMaterial->SetTextureParameterValue(TEXT("HullClipMap"), HullClipTexture);
+		// Flow follows the player. The lake's suspended sediment tint is local
+		// to Ray Hubbard, independent of which boat is being sailed.
+		if (bV4 && Tier >= 2)
+		{
+			static SailingArgs::FCachedFlag ClassicLake(TEXT("SailingClassicLakeWater"));
+			const bool bDetail = !ClassicLake.Get();
+			const FBoatTelemetry& Tm = M.GetTelemetry();
+			WaterMaterial->SetScalarParameterValue(TEXT("LakeTint"), bDetail && USailingSettings::Get()->World == 0 ? 1.f : 0.f);
+			WaterMaterial->SetVectorParameterValue(TEXT("WakeFlow"), bDetail
+				? FLinearColor(1.f, float(Tm.SpeedThroughWater), float(Tm.Leeway), float(M.GetConfig().WaterlineLength))
+				: FLinearColor::Transparent);
+
+			// Each hull sheds its own pair of shoulders. Test immersion aft of
+			// midships, where a lifted float can clear the water entirely.
+			static const FName WakeHulls[] = { TEXT("WakeHull0"), TEXT("WakeHull1"), TEXT("WakeHull2") };
+			const FWaveField* Field = GetWaves();
+			for (int32 I = 0; I < UE_ARRAY_COUNT(WakeHulls); ++I)
+			{
+				FLinearColor Source = FLinearColor::Transparent;
+				if (bDetail && size_t(I) < Hulls.size())
+				{
+					const FHullShape& H = Hulls[I];
+					const double X = H.WaterlineMidX - 0.48 * H.WaterlineHalfLength;
+					const Vec3 Bottom = O + Ax * X + Ay * H.CenterY + Az * H.BottomZ(X, 0.0, M.HullDepth());
+					const double Surface = Field ? Field->Height(Bottom.X, Bottom.Y, GetRenderTime()) : 0.0;
+					const float Wet = FMath::SmoothStep(-0.03f, 0.09f, float(Surface - Bottom.Z));
+					const bool bJ22 = M.GetConfig().Type == EBoatType::J22;
+					const float Width = bJ22 ? 0.58f : float(FMath::Max(0.075, 0.58 * H.DeckHalfBeam(X)));
+					Source = FLinearColor(float(H.SternX), float(H.CenterY), Width, bJ22 ? 1.f : Wet);
+				}
+				WaterMaterial->SetVectorParameterValue(WakeHulls[I], Source);
+			}
+		}
 		// docs/spray/: her velocity and speed for the white water she makes (M_WaterV4's hullFoam).
 		const Vec3 Vel = M.GetState().Velocity;
 		WaterMaterial->SetVectorParameterValue(TEXT("HullClipV"), FLinearColor(float(Vel.X), float(Vel.Y), float(FMath::Sqrt(Vel.X * Vel.X + Vel.Y * Vel.Y)), 1.f));
@@ -2734,7 +2779,7 @@ void AWaterSurface::ApplyWakeBlend(float Dt)
 }
 
 void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
-	TArray<float>& OutDepth)
+	TArray<float>& OutDepth, TArray<float>* Contacts)
 {
 	OutDepth.SetNumUninitialized(Res * Res);
 	// docs/frame-pacing/: built on a worker and only polled, so at background priority (frame work goes first).
@@ -2746,8 +2791,8 @@ void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeT
 			OutDepth[R * Res + C] = float(Terrain.DepthAt(Origin.X + (R + 0.5) * CellM, Origin.Y + (C + 0.5) * CellM));
 		}
 	}, EParallelForFlags::BackgroundPriority);
-	// The cells within Reach of a footprint's box (clamped to the map), each given Depth(P) where that is shallower.
-	auto Stamp = [&](FVector2D Lo, FVector2D Hi, double Reach, TFunctionRef<float(const FVector2D&)> Depth)
+	// Keep real depth separate from artificial shoaling under structures.
+	auto VisitCells = [&](FVector2D Lo, FVector2D Hi, double Reach, TFunctionRef<void(int32, const FVector2D&)> Visit)
 	{
 		Lo -= FVector2D(Reach, Reach);
 		Hi += FVector2D(Reach, Reach);
@@ -2757,10 +2802,42 @@ void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeT
 		{
 			for (int32 C = C0; C <= C1; ++C)
 			{
-				float& D = OutDepth[R * Res + C];
-				D = FMath::Min(D, Depth(FVector2D(Origin.X + (R + 0.5) * CellM, Origin.Y + (C + 0.5) * CellM)));
+				Visit(R * Res + C, FVector2D(Origin.X + (R + 0.5) * CellM, Origin.Y + (C + 0.5) * CellM));
 			}
 		}
+	};
+	if (Contacts)
+	{
+		Contacts->SetNumZeroed(Res * Res * 4);
+		for (int32 I = 0; I < OutDepth.Num(); ++I)
+			(*Contacts)[4*I] = FMath::Clamp(OutDepth[I], 0.f, 16.f);
+		Lake.Marina.ForEachObstacleLine([&](const TArray<FVector2D>& Points, const FString& Kind, float Radius)
+		{
+			if (Kind == TEXT("ramp")) return;
+			const int32 Channel = Kind == TEXT("breakwater") ? 2 : Kind == TEXT("boat") ? 3 : 1;
+			const float Reach = Channel == 2 ? 3.2f : Channel == 3 ? 1.6f : 2.6f;
+			for (int32 J = 1; J < Points.Num(); ++J)
+			{
+				const FVector2D A = Points[J-1], B = Points[J];
+				if (A.Equals(B)) continue;
+				FBox2D Box(ForceInit);
+				Box += A;
+				Box += B;
+				VisitCells(Box.Min, Box.Max, Radius + Reach, [&](int32 I, const FVector2D& P)
+				{
+					const float Gap = float(FVector2D::Distance(P, FMath::ClosestPointOnSegment2D(P,A,B))) - Radius;
+					float& Weight = (*Contacts)[4*I + Channel];
+					Weight = FMath::Max(Weight, 1.f - FMath::SmoothStep(0.f, Reach, Gap));
+				});
+			}
+		});
+	}
+	auto Stamp = [&](FVector2D Lo, FVector2D Hi, double Reach, TFunctionRef<float(const FVector2D&)> Depth)
+	{
+		VisitCells(Lo, Hi, Reach, [&](int32 I, const FVector2D& P)
+		{
+			OutDepth[I] = FMath::Min(OutDepth[I], Depth(P));
+		});
 	};
 	// A launch ramp's dry part is an obstacle (FMarina::ForEachObstacleLine) but its slab runs on under the water: the
 	// ramp is stamped as the slab below, not as a structure standing in the water (its capsule's round end lay 2.65 m
@@ -2834,12 +2911,18 @@ void AWaterSurface::UpdateShoreMap()
 	if (bShorePending)
 	{
 		if (!PendingShore.IsReady()) return;
-		const FShoreFrame Done = PendingShore.Get();
+		const FShoreFrame& Done = PendingShore.Get();
 		bShorePending = false;
 		// docs/shore-wash/: four floats a cell (depth, seconds to the waterline, the way the wave travels); 4 MB, uploaded
 		// only when the map is rebuilt.
 		if (!ShoreMap) ShoreMap = MakeFloatMap(kShoreRes, kShoreRes, PF_A32B32G32R32F, false);
 		UploadFloats(ShoreMap, Done.Pixels, kShoreRes, kShoreRes, 4);
+		if (!Done.Contacts.IsEmpty())
+		{
+			if (!ShoreContacts) ShoreContacts = MakeFloatMap(kShoreRes, kShoreRes, PF_FloatRGBA, false);
+			UploadHalfs(ShoreContacts, Done.Contacts, kShoreRes, kShoreRes, 4);
+			WaterMaterial->SetTextureParameterValue(TEXT("ShoreContacts"), ShoreContacts);
+		}
 		WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
 		WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), kShoreRes * kShoreCellM, 1.f));
 		bShoreValid = true;
@@ -2866,7 +2949,8 @@ void AWaterSurface::UpdateShoreMap()
 		Out.Origin = Origin;
 		Out.Level = Level;
 		TArray<float> Depth;
-		BuildShoreDepth(*Lake, Terrain, Origin, kShoreRes, kShoreCellM, Depth);
+		BuildShoreDepth(*Lake, Terrain, Origin, kShoreRes, kShoreCellM, Depth,
+			Lake->ShoreResponse == FLinearColor::Transparent ? nullptr : &Out.Contacts);
 		BuildShoreField(Depth, kShoreRes, kShoreCellM, Out.Pixels);
 		return Out;
 	});
@@ -4426,6 +4510,9 @@ void AWaterSurface::UpdateMaterial()
 		static SailingArgs::FCachedFlag ClassicShoreArg(TEXT("SailingClassicShore"));
 		ShoreWashNow = FLinearColor(float(ShoreDrive.Clock), float(ShoreDrive.Period), float(ShoreDrive.Height), (bV4 && !ClassicShoreArg.Get()) ? 1.f : 0.f);
 		WaterMaterial->SetVectorParameterValue(TEXT("ShoreWash"), ShoreWashNow);
+		const auto* ShoreGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+		WaterMaterial->SetVectorParameterValue(TEXT("ShoreResponse"), ShoreContacts && bShoreValid && Tier >= 2 &&
+			ShoreWashNow.A > 0.f && ShoreGM ? ShoreGM->GetLake().ShoreResponse : FLinearColor::Transparent);
 		static SailingArgs::FCachedFlag DebugShoreArg(TEXT("SailingDebugShore"));
 		static int32 ShoreLogged = 0;
 		if (DebugShoreArg.Get() && (++ShoreLogged % 120) == 0)

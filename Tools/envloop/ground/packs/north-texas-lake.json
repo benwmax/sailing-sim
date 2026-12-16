@@ -1,5 +1,6 @@
 {
   "pack": "north-texas-lake",
+  "bank_weathering": 0.85,
   "region": "North Texas reservoir shore (Lake Ray Hubbard): blackland prairie clays, bermuda lawns, post oak and cedar elm woods, limestone shingle, drought-exposed bed",
   "_about": "Track A ground card (shore plan, Nov 16 2026): the eight ground surfaces of Lake Ray Hubbard's shore, their CC0 sources, real sizes and target colours. One region pack (Tools/envloop/ground/pack.py) is the source of truth for the ground material (ground_material.py, ground_hlsl.py), the prep script and Track B's blade tips (albedo_linear is linear RGB, the mean the material draws, before wetness). Sizes are the source scan's real width; px_per_m is what each tier keeps (hero band rule: 1 cm per pixel or finer).",
   "tiers": {

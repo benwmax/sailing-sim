@@ -226,7 +226,14 @@ namespace Sailing
 						// presence stayed under the coverage edge, so only the big classes showed: the sky's clouds were mostly
 						// one size. The renderer takes a cell's height from its size (CumulusTop), not from its presence.
 						const double Pres = Bump * std::pow(Peak, 0.3);
-						if (Pres > V) { V = Pres; Size = Peak; }
+						if (Pres > V)
+						{
+							V = Pres;
+							// The low byte already selects occupied cells (0..217).
+							// Give each one a stable build stage, independent of radius.
+							const double Stage = double(H & 0xff) / 217.0;
+							Size = Peak * (1.0 - 0.56 * FairCloudMix * (1.0 - Stage));
+						}
 					}
 				}
 			}
@@ -254,7 +261,7 @@ namespace Sailing
 				// in the afternoon); with a wind aloft they line up in streets along it, 3 to 4 km apart (Graphics G1). A little
 				// of the old noise keeps the field from being only round cells.
 				const double Ac = X * Ux + Y * Uy, Bc = -X * Uy + Y * Ux;
-				const double Stretch = 1.0 + 0.4 * Streets;
+				const double Stretch = 1.0 + (0.4 + 0.68 * FairCloudMix) * Streets;
 				double Size = 0.0;
 				// Ultra audit 1: fair-weather cumulus come in clusters with clear sky between them, kilometres to tens of
 				// kilometres across (the convection's moisture and cold pools organise them: satellite fields' cloud fraction
@@ -262,10 +269,23 @@ namespace Sailing
 				// envelope 12 km across (0.2 in a gap, 1 in a cluster) and lowered in the gaps; the coverage solve
 				// (Threshold) keeps the sky's mean, so the clusters fill as the gaps clear.
 				const double Env = 0.2 + 0.8 * Smooth(0.4, 0.6, Fbm(Ac / 12000.0, Bc / 12000.0, 17u, 3));
-				Cu[I] = (CellField(Ac, Bc, Stretch, Size) + 0.25 * (Fbm(Ac / (2000.0 * Stretch), Bc / 2000.0, 11u, 4) - 0.5)
+				// Distort the field in its drifting frame, before the coverage
+				// solve. Stronger convection in the centre of a cluster gives
+				// deeper towers alongside lower, wind-stretched fragments.
+				const double Edge = Fbm(Ac / (2000.0 * Stretch), Bc / 2000.0, 11u, 4) - 0.5;
+				const double Bend = FairCloudMix * (Env - 0.6);
+				// Crosswind fingers entrain dry air along one side of a cloud
+				// and leave a ragged trailing skirt on the other. Warp before
+				// thresholding so shading and the forecast share the footprint.
+				const double Fingers = FairCloudMix > 0.0 ?
+					FairCloudMix * (Fbm(Ac / (920.0 * Stretch), Bc / 540.0, 103u, 3) - 0.5) : 0.0;
+				Cu[I] = (CellField(Ac + 900.0 * Bend + 820.0 * Fingers,
+					Bc + 1300.0 * FairCloudMix * Edge - 360.0 * Fingers, Stretch, Size)
+					+ (0.25 + 0.24 * FairCloudMix) * Edge + 0.52 * Fingers
 					+ 0.09 * Streets * std::cos(Bc / 3600.0 * 6.283185307 + 1.7 * Fbm(Ac / 9000.0, Bc / 9000.0, 13u, 2))) * Env
 					+ 0.4 * (Land[I] - LandMean) - 0.3 * (1.0 - Env);
-				CuTop[I] = float(std::min(Size, 1.0));   // (a radius jittered up to 1.25 times its class: the largest reach 1.14)
+				const double Growth = Clamp(0.32 + 0.60 * Env + 0.45 * Edge + 0.65 * Fingers, 0.25, 1.0);
+				CuTop[I] = float(std::min(Size, 1.0) * (1.0 - FairCloudMix * (1.0 - Growth)));
 				// Stratus: broad, gently varied.
 				St[I] = Fbm(X / 9000.0, Y / 9000.0, 23u, 3);
 				// Cirrus: streaks drawn out along the wind aloft.

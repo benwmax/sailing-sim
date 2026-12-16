@@ -4,6 +4,7 @@
 // lane with white for her first length and thin white edges after (High and Ultra).
 
 #include "WaterSurface.h"
+#include "BenchRunner.h"
 #include "SailboatPawn.h"
 #include "SailingFrame.h"
 #include "SailingSim.h"

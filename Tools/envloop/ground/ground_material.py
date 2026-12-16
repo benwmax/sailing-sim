@@ -287,6 +287,15 @@ def shade(P, N, C, Near, WaterZ, Mown, Season, bank, footprint, cam, detail=1.0)
     straw = ALB_DORMANT[S["rough"]] / ALB_SUMMER[S["rough"]]
     dry = smoothstep(0.2, 0.9, 0.5 * m1 + 0.5 * m2 + 0.3) * 0.35 * (1.0 - np.asarray(Season))
     base *= 1.0 + (grassy * dry)[:, None] * (straw - 1.0)
+    weather = float(CARD.get("bank_weathering", 0))
+    h = P[:, 2] - WaterZ
+    n_ = vnoise(p1x / 3.1, p1y / 3.1)
+    damp = smoothstep(-0.55, 0.42, 0.64*m2 - m1 + 0.25*n_)
+    lush = weather * grassy * (1.0 - np.asarray(Season)) * (0.34 + 0.66*damp)
+    base *= 1.0 + lush[:, None] * np.array([-0.54, -0.17, -0.41], np.float32)
+    band = (1.0-grassy) * Near * smoothstep(-0.12, 0.14, h) * (1.0-smoothstep(0.6, 1.55, h))
+    erosion = smoothstep(0.52, 0.95, strata) * smoothstep(-0.52, 0.32, n_-0.35*m1)
+    base *= (1.0-weather*band*(0.15+0.27*damp+0.32*erosion))[:, None]
     # Mowing stripes on the lawn (as today's M_Terrain: 2.5 m wide, each 40 m block mown its own way), only +-4%: the
     # light on bent blades, not paint.
     # The blocks sit on the turned p1 frame (a seam square to the map ran as a straight step across the club lawn) and
@@ -299,8 +308,6 @@ def shade(P, N, C, Near, WaterZ, Mown, Season, bank, footprint, cam, detail=1.0)
     # Only where the lawn owns the ground: a half-weight lawn over a bank showed the stripes as pale columns up the soil.
     base *= (1.0 + 0.04 * stripe * smoothstep(0.55, 0.9, w[:, S["lawn"]]) * smoothstep(0.0, 3.0, edge_m))[:, None]
     # The wet band (as today's M_Terrain: up the swash about half a metre, ragged) and the algae film just over the line.
-    h = P[:, 2] - WaterZ
-    n_ = vnoise((0.8253 * x - 0.5646 * y) / 3.1, (0.5646 * x + 0.8253 * y) / 3.1)   # = weights()' n1
     # (In game the waves wet the bank themselves, docs/shore-wash/: ground_hlsl.py lowers this band to 45% under
     # MPC_World.ShoreWash and adds the run-up from Tools/envloop/shore-wash/shore_wash.py. Here there are no waves.)
     wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n_, h)) * np.maximum(Near, h < 0.05)

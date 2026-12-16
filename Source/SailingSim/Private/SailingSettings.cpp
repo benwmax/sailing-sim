@@ -213,6 +213,8 @@ int32 USailingSettings::MatchBoatName(const FString& Prefix)
 	auto Bare = [](FString Name) { return Name.Replace(TEXT(" "), TEXT("")).Replace(TEXT("/"), TEXT("")); };
 	const FString Want = Bare(Prefix);
 	if (Want.IsEmpty()) return -1;
+	if (Want.Equals(TEXT("Lagoon42"), ESearchCase::IgnoreCase) || Want.Equals(TEXT("Lagoon"), ESearchCase::IgnoreCase))
+		return int32(Sailing::EBoatType::Lagoon42); // legacy capture commands
 	for (int32 I = 0; I < int32(Sailing::EBoatType::Count); ++I)
 	{
 		if (Bare(UTF8_TO_TCHAR(Sailing::BoatTypeName(Sailing::EBoatType(I)))).StartsWith(Want, ESearchCase::IgnoreCase)) return I;

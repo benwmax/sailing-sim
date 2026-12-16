@@ -245,6 +245,46 @@ float swLapDrawn = swLap;
 lap = lerp(lap, swLapDrawn, ShoreWash.w);
 """
 
+# Near-shore contact sheet. Uses the same run-up phase and wave travel
+# time as WATER_PIXEL. The return ripple runs in the opposite direction.
+CONTACT_WASH = """
+float shoreAir = 0.0;
+float shoreDamping = 0.0;
+[branch] if (max(max(rockK,bankK),dockK) > 0.001)
+{
+    float2 swXY = p.xy;
+""" + PHASE + """
+    float edgeClock = ShoreWash.x + swPsi - {LAG};
+    float energy = smoothstep(0.006,0.060,swH);
+    float drive = energy * (0.52 + 0.48 * smoothstep(0.06,0.36,swH));
+    float nearBed = 1.0 - smoothstep(0.09,0.46 + 0.78*swH,sd);
+    float collision = max(rockK,bankK*nearBed) * (1.0 - dockK);
+    float travel = min(sm.g/swTp,3.0);
+    float advance = frac(edgeClock + travel);
+    float ebb = frac(edgeClock - 0.68*travel - 0.18);
+    float bore = smoothstep(0.0,0.14,advance) * (1.0 - smoothstep(0.17,0.65,advance));
+    float back = smoothstep(0.0,0.12,ebb) * (1.0 - smoothstep(0.12,0.8,ebb));
+    float active = lerp(0.38, max(bore,0.62*back), 1.0-patFade);
+    // Draw small bubbles even when the offshore whitecap shader is idle.
+    // Oscillate the sheet with the run-up instead of scrolling it up the bank.
+    float2 washUV = p.xy + sm.ba*(0.21*sin(6.2831853*advance)) + float2(0.12,-0.08)*bubbles;
+    float3 films = Texture2DSampleGrad(FoamTex,FoamTexSampler,washUV/2.37,fdx/2.37,fdy/2.37).rgb;
+    float rag = lerp(saturate(0.68*films.r + 0.31*films.b + 0.51*bubbles),0.36,patFade);
+    float impact = collision * drive * (0.35 + 0.65*active);
+    float net = smoothstep(0.30,0.68,rag + 0.12*active);
+    // White water is the thin skin. Entrained air lasts longer below
+    // the collapsing crest. Avoid bright solid wedges over the rocks.
+    float churn = saturate(rockK + bankK*nearBed);
+    shoreDamping = saturate(0.88*dockK + churn*(0.94 - 0.50*net));
+    lap *= 1.0 - saturate(0.87*dockK + churn*(0.94 - 0.53*net));
+    lap = max(lap, impact*(0.045 + 0.94*net));
+    shoreAir = saturate(collision * drive * (0.18 + 0.38*active + 0.38*rag));
+    float returnWave = sin(6.2831853*ebb) * impact * (1.0-patFade);
+    sx += returnWave*(0.12*sm.b + 0.055*sm.a);
+    sy += returnWave*(0.12*sm.a - 0.055*sm.b);
+}
+""".replace("{LAG}", "%.2f" % LAG)
+
 # After V4_SHADE's FoamTone is set for the caps, the wash and the hull: the shore's foam has one tone of its own. (A cap's
 # tone is 1 where its mask is above zero and 0.5 beside it: the shore's wash showed that step as hard-edged ovals.)
 WATER_TONE = """

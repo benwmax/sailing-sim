@@ -4,7 +4,8 @@ The four parts are imported as import_boats.py imports a boat (Nanite on the rig
 hero's fittings, relative to each part's pivot). Materials:
   - textured groups (Hull, DeckMould, Rudder, Teak): MI_J22H_<group> on M_J22HeroSurface, the baked base colour, roughness and
     normal maps (OpenGL normals: green flipped on import);
-  - flat ones (hardware, ropes, gelcoat): MI_J22H_<name> on M_BoatSurface with the values from materials.json;
+  - packed hardware, wood and lines on M_J22Fittings (make_materials.py build_j22_fittings);
+  - remaining flat slots on M_BoatSurface with the values from materials.json;
   - the mast's aluminium: MI_Boat_MastAluminium, so the game's mast bend (M_BoatMast) still works.
 The game draws it as the player's J/22 (ASailboatPawn::ModelMeshesFor; -SailingClassicJ22 for the older model). Run in the editor: scripts\\windows\\run-python.ps1
 import_j22_hero.py (after a build; make_materials.py's boat library must exist)."""
@@ -25,11 +26,11 @@ DETAIL_CODE = r"""
 float fade = 1.0 - saturate((Depth - 150.0) / 450.0);       // cm: full detail to 1.5 m, gone by 6 m
 float ns = X.r * fade, tk = X.g * fade, gc = X.b * fade;
 float3 c = Base;
-c *= lerp(1.0, lerp(0.70, 1.06, NSM.r), ns);                 // grime in the non-skid's grooves, clean tops
+// Groove dirt is applied after the skin and age are known.
 c *= lerp(1.0, lerp(0.72, 1.15, TKM.r), tk);                 // weathered teak: pale latewood, dark checks
 Rough = saturate(R + ns * (0.12 * (1.0 - NSM.r) - 0.15 * NSM.g) + gc * (GCM.g - 0.5) * 0.15 + tk * 0.1 * TKM.g);
 float3 d = float3(0.0, 0.0, 1.0);
-d = lerp(d, NSN, ns);
+d = lerp(d, normalize(float3(NSN.xy * 1.35, NSN.z)), ns);
 d = lerp(d, GCN, gc);
 d = lerp(d, TKN, tk);
 NormalOut = normalize(float3(N.xy + d.xy, N.z * d.z));      // whiteout blend over the baked normal
@@ -71,6 +72,13 @@ c = lerp(c, PaintBottom.rgb * min(pLum / 0.278, 1.3), PaintBottom.a * pHull * pB
 float pBoot = smoothstep(6.85, 7.0, zcm) * (1.0 - smoothstep(9.5, 9.65, zcm));
 c = lerp(c, PaintBoot.rgb * min(pLum / 0.871, 1.2), PaintBoot.a * pHull * pBoot);
 float pDeckGroup = (1.0 - step(0.5, IsHull)) * (1.0 - step(0.5, Waterline)) * pExt;
+// The club boat's moulding is white with pale, warm grip panels. Keep the
+// shadows baked into both surfaces and let a selected skin replace the tint.
+c = lerp(c, pLum * float3(1.01, 1.11, 1.22), pDeckGroup * gcAll);
+c = lerp(c, pLum * float3(1.22, 1.26, 1.15), pDeckGroup * X.r);
+float2 railUV = float2(LP.x / 116.0, (LP.y + 0.7 * LP.z) / 32.0);
+float railGrain = Texture2DSample(TeakPhoto, TeakPhotoSampler, railUV).g;
+c *= lerp(float3(1,1,1), float3(0.49, 0.38, 0.32) * clamp(1.0 + (railGrain - 0.225) * 7.4, 0.24, 1.75), X.g * pExt);
 c = lerp(c, PaintDeck.rgb * min(pLum / 0.871, 1.2), PaintDeck.a * pDeckGroup * gcAll);
 c = lerp(c, PaintNonSkid.rgb * min(pLum / 0.559, 1.3), PaintNonSkid.a * pDeckGroup * X.r);
 c = lerp(c, PaintTrim.rgb * min(pLum / 0.22, 1.5), PaintTrim.a * pDeckGroup * X.g);
@@ -110,13 +118,49 @@ for (int o = 0; o < 3; ++o)
     sc /= 4.1;
 }
 vn /= 1.05;
-float deckish = up * (1.0 - X.g) * (1.0 - IsHull);
-float grime = saturate(vn * 1.8 - 0.6) * deckish * dirtK * (0.45 + 0.55 * X.r);
+float deckish = up * (1.0 - X.g) * pDeckGroup;
+// Deck mould dimensions in cm from build_j22_hero.py. The sole crowns down to
+// the seat fronts, with drainage aft. Shoes polish the middle and the step
+// over the coaming forward of the traveler. Keep the wear fixed to the boat.
+float beam = abs(LP.y);
+float well = smoothstep(-294.0, -288.0, LP.x) * (1.0 - smoothstep(-57.0, -52.0, LP.x)) * pDeckGroup;
+float sole = well * (1.0 - smoothstep(15.0, 22.0, zcm));
+float seat = well * (1.0 - smoothstep(1.0, 6.0, abs(zcm - 40.0)));
+float coaming = lerp(64.0, 73.0, saturate((LP.x + 292.0) / 237.0));
+float endGap = min(LP.x + 292.0, -54.0 - LP.x);
+float gutter = sole * (1.0 - smoothstep(2.0, 12.0, min(endGap, 31.0 - beam)));
+float backEdge = seat * (1.0 - smoothstep(1.5, 11.0, min(endGap, coaming - beam)));
+float track = seat * (1.0 - smoothstep(2.0, 9.0, abs(LP.x + 206.0)));
+float cabinTop = smoothstep(76.0, 84.0, zcm) * deckish;
+float baseDist = length(float2(LP.x + 43.0, beam - 58.0));
+float winch = cabinTop * (1.0 - smoothstep(5.0, 11.0, baseDist));
+// The distance field misses small gaps under the winches, the two pairs
+// of cam cleats and the hatch runners. Approximate the contact there.
+float camDist = length(float2(LP.x + 25.0, max(0.0, abs(abs(beam - 58.0) - 4.0) - 2.2)));
+float runner = max(abs(beam - 30.5) - 1.0, abs(LP.x + 27.5) - 28.0);
+float bedding = min(baseDist - 4.5, min(camDist - 1.25, runner));
+float joint = cabinTop * (1.0 - smoothstep(-0.2, 2.0, bedding));
+// The ray bake below resolves the actual contact footprint. Keep joint
+// only for the rain and dust that collect around the base.
+float settling = saturate(gutter + backEdge + track + winch + joint) * pDeckGroup;
+// Dried spray breaks up the highlights. Project on the moulding, away from
+// UV seams, with larger patches on the walking surfaces than on the hull.
+float2 spotUV = (LP.xy + LP.zz * float2(0.43, -0.91)) / lerp(34.0, 56.0, pDeckGroup);
+float residue = Texture2DSample(SpotPhoto, SpotPhotoSampler, spotUV).r;
+float scaleK = smoothstep(0.10, 0.53, residue) * fade * dirtK * pExt;
+float tide = scaleK * saturate(0.25 + settling + 0.38 * X.r);
+c *= 1.0 - tide * float3(0.33, 0.36, 0.39) * (1.0 - X.g);
+Rough = saturate(Rough + 0.26 * scaleK * gcAll);
+float boarding = 1.0 - smoothstep(18.0, 65.0, abs(LP.x + 140.0));
+float traffic = sole * (1.0 - smoothstep(9.0, 26.0, beam));
+traffic += boarding * (seat + smoothstep(70.0, 84.0, beam) * well);
+float polish = saturate(traffic * (0.65 + vn) * (1.0 - settling)) * sqrt(timeK) * deckish;
+float dirtLoad = saturate(0.27 + 0.73 * settling - 0.24 * polish);
+float grime = saturate(0.16 + vn * 1.3) * deckish * dirtK * dirtLoad;
 c = lerp(c, c * 0.76 + float3(0.014, 0.011, 0.007), grime);
 Rough = lerp(Rough, min(Rough + 0.18, 0.9), grime);
 c *= 1.0 + 0.05 * (vn - 0.5) * (1.0 - X.g);
-// Non-skid, as M_BoatSurface (docs/texloop-nonskid): the years yellow the moulding a little; dirt gathers in grey-tan
-// blotches with a 1.5 cm scuff mottle where feet go, and past the detail layer's reach as an even dust in the pattern.
+// The ribs hold dust in their recesses. Keep some of that tone as the fine map fades.
 float nsK = X.r * up;
 c *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.975, 0.90), 0.5 * timeK * nsK);
 float2 sq = LP.xy / 1.5 + float2(11.0, 0.0), sqi = floor(sq), sqf = frac(sq);
@@ -124,11 +168,23 @@ sqf = sqf * sqf * (3.0 - 2.0 * sqf);
 float sc00 = BHASH((sqi) + float2(12.99, 78.23)), sc10 = BHASH((sqi + float2(1, 0)) + float2(12.99, 78.23));
 float sc01 = BHASH((sqi + float2(0, 1)) + float2(12.99, 78.23)), sc11 = BHASH((sqi + float2(1, 1)) + float2(12.99, 78.23));
 float nsScuff = saturate((lerp(lerp(sc00, sc10, sqf.x), lerp(sc01, sc11, sqf.x), sqf.y) - 0.5) * 1.6 + 0.5);
-float nsBlot = saturate((vn - 0.60 + 0.22 * dirtK) * 3.0) * smoothstep(0.2, 0.6, dirtK) * (0.35 + 1.3 * nsScuff);
+float groove = (1.0 - NSM.r) * fade;
+float dust = smoothstep(0.27, 0.79, 0.68 * vn + 0.32 * nsScuff);
+float nsBlot = dirtK * dirtLoad * saturate(0.18 + 0.62 * dust + 0.65 * groove + 0.5 * residue);
 const float3 nsDirt = float3(0.205, 0.198, 0.178);       // grey-tan lake dust and clay (Bean's foredeck photo)
-c = lerp(c, nsDirt, saturate((0.3 + 0.45 * dirtK) * nsBlot) * nsK);
-c = lerp(c, nsDirt, 0.55 * sqrt(dirtK) * 0.35 * (1.0 - fade) * nsK);
-Rough = lerp(Rough, min(Rough + 0.1, 0.9), nsBlot * nsK);
+c *= 1.0 + nsK * (0.06 * fade - groove * (0.22 + 0.32 * dirtK) + 0.09 * polish);
+c = lerp(c, nsDirt, nsBlot * nsK);
+// Dark deposits at the joint with the raised sides. The smooth margins
+// around the non-skid collect runoff too, especially on an unwashed boat.
+float deposit = settling * dirtK * (0.38 + 0.62 * dust) * (1.0 - X.g);
+c *= 1.0 - float3(0.55, 0.61, 0.67) * deposit;
+// Short, broken sole scuffs follow the step over the coaming. Use the
+// existing scratch mask at close range and fade it with the tread.
+float shoe = polish * fade * saturate(0.9 * GCM.r + 0.4 * smoothstep(0.70, 0.95, nsScuff));
+c *= 1.0 - 0.32 * shoe;
+Rough = lerp(Rough, saturate(0.62 + 0.22 * nsBlot + 0.14 * groove - 0.24 * polish), nsK * 0.8);
+Rough = lerp(Rough, 0.82, deposit);
+NormalOut = normalize(lerp(NormalOut, N, 0.36 * nsK * polish));
 // Teak (the bake is fresh bare teak now): it silvers as it's left, and darkens in the grain; oiling brings it back, so
 // mostly dirt, but years of sun grey even a kept rail a little.
 float tkGrey = saturate(max(dirtK, 0.35 * timeK)) * X.g;
@@ -175,9 +231,11 @@ float2 fs = frac(cs) - 0.5;
 float smudge = 1.0 - smoothstep(0.12, 0.45, length(fs * float2(1.0, 1.8)));
 float scuff = 0.7 * saturate(4.0 * timeK) * IsHull * gcAll * step(abs(nw.z), 0.6) * smoothstep(25.0, 40.0, zcm) * (1.0 - smoothstep(70.0, 95.0, zcm)) * step(0.82, patchS) * smudge;
 c = lerp(c, c * 0.78 + float3(0.01, 0.01, 0.008), scuff);
-float streak = 0.5 + 0.5 * sin(WP.x * 0.21 + sin(WP.x * 0.047) * 3.0);
+// The film height follows the water, but its streaks and retained beads travel with the hull.
+float along = LP.x + 0.65 * LP.y;
+float streak = 0.5 + 0.5 * sin(along * 0.21 + sin(along * 0.047) * 3.0);
 // (Clipping audit 2, as M_BoatSurface: at most 6 cm of ragged edge, half of it slow noise, softer as the band grows.)
-float wlx = WP.x / 110.0, wli = floor(wlx), wlf = frac(wlx);
+float wlx = along / 110.0, wli = floor(wlx), wlf = frac(wlx);
 wlf = wlf * wlf * (3.0 - 2.0 * wlf);
 float wln = lerp(BHASH(float2(wli * 37.13, 7.0)), BHASH(float2((wli + 1.0) * 37.13, 7.0)), wlf);
 float wetLine = WaterZ + WetBand * 0.8 + min(WetBand * 0.4, 6.0) * (1.2 * streak + 0.8 * wln - 1.0);
@@ -187,13 +245,13 @@ float wetAll = saturate(max(wet, saturate(DeckWet) * up * 0.8));
 // Spray hull (docs/spray-hull), as M_BoatSurface: a water film below the wet line (a fifth darker), beads in its top
 // 8 cm and spattered above it after spray (SprayWet), drips running down from the line; glossy where wet.
 float below = wetLine - WP.z;
-float2 bq = float2(WP.x + WP.y, WP.z) / 0.9;
+float2 bq = float2(along, zcm) / 0.9;
 float2 bf = frac(bq) - 0.5;
 float bh = BHASH((floor(bq)) + float2(17.31, 91.7)), br = 0.18 + 0.2 * frac(bh * 7.13);
 float beadAt = (1.0 - smoothstep(br - 0.06, br, length(bf))) * step(0.4, bh);
 float spatter = saturate(SprayWet) * (1.0 - smoothstep(0.0, 30.0 + 40.0 * saturate(SprayWet), -below)) * step(below, 0.0);
 float bead = beadAt * (1.0 - up) * max(wet * (1.0 - smoothstep(0.0, 8.0, below)), spatter * step(0.8, bh));
-float dlane = (WP.x + WP.y * 0.7) / 1.6;
+float dlane = along / 1.6;
 float dh = BHASH(float2(floor(dlane) * 37.7, 7.0));
 float drip = wet * step(0.7, dh) * (1.0 - smoothstep(0.04, 0.14, abs(frac(dlane) - 0.5))) * (1.0 - smoothstep(3.0, 3.0 + 14.0 * frac(dh * 3.7), below));
 c *= 1.0 - 0.20 * wet - 0.10 * drip;
@@ -203,13 +261,15 @@ c *= lerp(1.0, 1.0 - 0.55 * porosity, wetAll) * (1.0 - 0.45 * ns * (1.0 - NSM.r)
 Rough = lerp(Rough, lerp(0.06, Rough, 0.25 + 0.4 * X.r), wetAll);
 // Rain deck (docs/rain-deck), as M_BoatSurface: puddles in the deck's and sole's low spots (value noise lows on level
 // surfaces, filling with Puddle) are dark mirrors; rain rings them and the wet deck, and beads level gelcoat.
-float2 pq = WP.xy / 37.0;
+float2 pq = LP.xy / 37.0;
 float2 pci = floor(pq), pf = frac(pq);
 pf = pf * pf * (3.0 - 2.0 * pf);
 float p00 = BHASH((pci) + float2(12.99, 78.23)), p10 = BHASH((pci + float2(1, 0)) + float2(12.99, 78.23));
 float p01 = BHASH((pci + float2(0, 1)) + float2(12.99, 78.23)), p11 = BHASH((pci + float2(1, 1)) + float2(12.99, 78.23));
 float pn = lerp(lerp(p00, p10, pf.x), lerp(p01, p11, pf.x), pf.y);
-float level = saturate((nw.z - 0.92) * 12.5);
+// Water pools along the seat fronts and clears the crowned walking surface first.
+pn = saturate(pn + 0.18 * polish - 0.22 * gutter - 0.12 * backEdge);
+float level = saturate((nw.z - 0.92) * 12.5) * Exterior;
 float pudK = level * (1.0 - smoothstep(Puddle * 0.62 - 0.04, Puddle * 0.62 + 0.02, pn)) * step(0.02, Puddle);
 float rainK = saturate(Rain);
 NormalOut = normalize(lerp(NormalOut, float3(0.0, 0.0, 1.0), pudK));   // a puddle is flat water
@@ -258,7 +318,7 @@ float washK = saturate(Wash) * up;
 // Gelcoat (docs/gelcoat), as M_BoatSurface: the smooth gelcoat's clear coat (0.05; folded into the one lobe at the end), so the hull
 // and deck mirror the sky and the shore; chalk and wet film as in M_BoatSurface. The rounded sheer and other convex
 // edges (curvature from the normal's screen derivatives: under ~3 cm radius) take a crisp highlight.
-float Coat = saturate(0.85 * gcAll * (1.0 - ox) * (1.0 - 0.7 * wlCover) * (1.0 - 0.6 * grime) + 0.5 * wetAll + 0.4 * pudK);   // hero ageing: scum and grime are matte
+float Coat = saturate(0.85 * gcAll * (1.0 - ox) * (1.0 - 0.7 * wlCover) * (1.0 - max(deposit, 0.6 * grime)) + 0.5 * wetAll + 0.4 * pudK);
 // docs/gelcoat-cost: the curvature and the corner grime below are close-up detail, so Lumen's surface-cache capture and the
 // ray-traced hits (LUMEN_CARD_CAPTURE, RAYHITGROUPSHADER) skip them, and the base pass works them out only within reach.
 float edgeK = 0.0;
@@ -276,27 +336,30 @@ Coat = max(Coat, sheer);
 float3 rv = reflect(-V, nw);
 // docs/gelcoat-rt: rough enough for the radiance cache by 12 deg under the horizon, as before docs/gelcoat (Lumen traces
 // every pixel under 0.4); the water's olive keeps its later start (seeW).
-float guard = saturate((-rv.z - 0.08) * 6.0) * (1.0 - sheer), seeW = saturate((-rv.z - 0.25) * 4.0) * (1.0 - sheer);
+// The well and cabin sides reflect nearby seats and deck even when the
+// reflected ray points down. Only the outside plating looks into the lake.
+float guard = saturate((-rv.z - 0.08) * 6.0) * (1.0 - sheer) * Waterline, seeW = saturate((-rv.z - 0.25) * 4.0) * (1.0 - sheer);
 Rough = lerp(Rough, max(Rough, 0.45), guard);
 Coat *= 1.0 - guard;
 float fw = 0.02 + 0.98 * pow(1.0 - saturate(-rv.z), 5.0);
-Spec = lerp(1.0, fw + 0.04, saturate(-rv.z * 8.0));
-// Realism audit 9 (the hull's half), as M_BoatSurface: a contact band darkening the topsides' last 25 cm over the water,
-// and the water's dark olive in the gelcoat where its reflection points steeply down at it (the traced reflection is
-// skipped there, above), most at a grazing look.
-float aboveW = WP.z - WaterZ;
-float contact = (1.0 - up) * (1.0 - smoothstep(0.0, 25.0, aboveW)) * step(-4.0, aboveW);
-c *= 1.0 - 0.45 * contact;
-float seeWater = seeW * (1.0 - up) * (1.0 - smoothstep(0.0, 120.0, aboveW));
+Spec = lerp(1.0, fw + 0.04, Waterline * saturate(-rv.z * 8.0));
+// WaterContact holds the regional scattering albedo and the signed difference
+// in cm from the recent crest. Fade below the surface too, without a hard cutoff.
+float aboveW = WP.z - (WaterZ + WaterContact.a);
+float sideWall = Waterline * (1.0 - up) * smoothstep(-12.0, -1.0, aboveW);
+float contact = sideWall * (1.0 - smoothstep(0.0, 15.0, aboveW));
+c *= 1.0 - 0.36 * contact;
+float seeWater = seeW * sideWall * (1.0 - smoothstep(0.0, 120.0, aboveW));
 float fresW = 0.04 + 0.96 * pow(1.0 - saturate(abs(dot(nw, V))), 5.0);
-c = lerp(c, float3(0.045, 0.06, 0.05), seeWater * (0.18 + 0.6 * fresW) * max(gcAll, 0.3));
+float3 bounce = 0.38 * WaterContact.rgb;
+c = lerp(c, bounce, seeWater * (0.14 + 0.55 * fresW) * max(gcAll, 0.3) * (1.0 - 0.55 * ox));
 // Corner grime (docs/gelcoat): the global distance field just off the surface (AO 0 in a corner, 1 in the open) darkens
 // the gelcoat and non-skid where dirt settles and the sky can't reach, and dulls the coat there. docs/gelcoat-cost: the
 // two samples are taken only within 8 m (the grime fades out from 4 m) and never in the surface cache or RT hits; GDF is
 // unused (a DistanceToNearestSurface node wired in so the material includes the global distance field).
 float AO = 1.0;
 #if !RAYHITGROUPSHADER && !defined(LUMEN_CARD_CAPTURE)
-[branch] if (Depth < 800.0)
+[branch] if (Depth < 800.0 && DeckVis.a < 0.5)
 {
     float3 tw = GetTranslatedWorldPosition(Parameters);
     AO = sqrt(saturate(GetDistanceToNearestSurfaceGlobal(tw + nw * 8.0) / 8.0) * saturate(GetDistanceToNearestSurfaceGlobal(tw + nw * 24.0) / 24.0));
@@ -306,9 +369,54 @@ float cornerK = (1.0 - AO) * (1.0 - smoothstep(400.0, 800.0, Depth)) * (1.0 - X.
 c *= 1.0 - 0.45 * cornerK;
 Rough = lerp(Rough, max(Rough, 0.55), cornerK);
 Coat *= 1.0 - cornerK;
+// The three Cycles visibility integrals cover the fittings (55 mm),
+// moulded corners (240 mm) and the sky opening above the well (900 mm).
+// Hide the UV gutters before the coarsest mips. Static switch off the
+// entire sample on meshes that don't share the deck's UV layout.
+float deckLight = DeckVis.a * (1.0 - smoothstep(550.0, 1100.0, Depth));
+float3 visible = lerp(float3(1,1,1), saturate(DeckVis.rgb), deckLight);
+float tight = 1.0 - visible.r;
+float recess = 1.0 - visible.g;
+float enclosure = 1.0 - visible.b;
+// Feed Unreal's indirect lighting separately. A short contact term covers
+// sub-pixel gaps missed by the runtime shadow map even on sunlit faces.
+// The three radii overlap. Average them and retain the return from the
+// light-coloured walls, especially where a corner is lit only indirectly.
+float blocked = 0.36 * tight + 0.39 * recess + 0.25 * enclosure;
+float skyFacing = smoothstep(0.25, 0.85, nw.z);
+IndirectAO = 1.0 - blocked * lerp(0.39, 0.68, skyFacing);
+float microShadow = (0.61 * tight + 0.25 * recess + 0.11 * enclosure);
+c *= 1.0 - min(microShadow, 0.78) * lerp(0.36, 0.94, skyFacing);
+// In the well, skylight comes through the open top and the pale liner
+// returns diffuse light to the opposite wall. Use the live sky probe so
+// the fill follows clouds and time of day. Leave direct sun to the renderer.
+#if !RAYHITGROUPSHADER && !defined(LUMEN_CARD_CAPTURE)
+if (deckLight > 0.0)
+{
+    float3 sky = MaterialExpressionSkyLightEnvMapSample(float3(0,0,1), 1.0);
+    float skyY = dot(sky, float3(0.2126,0.7152,0.0722));
+    float3 skyTint = clamp((sky + 0.005) / (skyY + 0.005), 0.62, 1.6);
+    float skySide = 1.0 - smoothstep(-0.1, 0.65, dot(nw, SunDir));
+    float openSky = visible.g * (0.45 + 0.55 * visible.b);
+    float fill = deckLight * openSky * skyY / (skyY + 0.025);
+    c *= lerp(float3(1,1,1), skyTint, fill * (0.34 + 0.60 * skySide));
+    c *= 1.0 + fill * (0.12 + 0.13 * skySide * (1.0 - up));
+}
+#endif
+// At a grazing angle the polished lip and seat fronts reflect the
+// surroundings. Dirt and occlusion break the lobe up at their bases.
+float buffed = deckLight * gcAll * (1.0 - deposit) * (1.0 - 0.68 * ox);
+Coat = lerp(Coat, 1.0, 0.86 * buffed);
+Coat *= 1.0 - 0.78 * recess;
+Spec *= 1.0 - 0.48 * tight;
 // docs/gelcoat-cost: the clear coat folded into the one lobe's roughness (a 0.05 coat over the bake's ~0.22, weighted),
 // not a hazy second lobe: the hero stays a simple slab, as it was before the gelcoat pass.
-Rough = lerp(Rough, 0.05, Coat);
+// Preserve the roughness variation of the buffed surface through the coat.
+// The dry scratches scatter highlights, a continuous film fills them in.
+float dryGloss = 0.078 + 0.19 * ox + gc * (0.24 * (GCM.g - 0.5) + 0.34 * GCM.r * timeK + 0.34 * scaleK);
+float gloss = lerp(clamp(dryGloss, 0.065, 0.48), 0.045, wetAll);
+Rough = lerp(Rough, gloss, Coat);
+Rough = lerp(Rough, min(Rough, max(0.065, gloss * 0.66)), buffed * visible.g * (1.0 - wetAll));
 Rough = lerp(Rough, max(Rough, 0.45), guard);   // docs/gelcoat-rt: the fold mustn't pull the guarded band back under 0.4
 return c;
 """
@@ -399,6 +507,20 @@ def hero_material(defaults):
     depth = node(mat, unreal.MaterialExpressionPixelDepth, -900, 1100)
     # Boat fidelity 1: the wear (the pawn's per-boat Wear on every hull slot, Age and Care) and MPC_Boat's wetness.
     extra = {}
+    # Alpha marks the moulding. Other parts get unit visibility, no texture lookup.
+    visibility = node(mat, unreal.MaterialExpressionTextureSample, -1750, 3000)
+    visibility.set_editor_property("texture", unreal.load_asset(f"{TEX}/T_J22H_DeckMould_Visibility"))
+    visibility.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    visibility.set_editor_property("sampler_source", unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
+    unit = node(mat, unreal.MaterialExpressionConstant4Vector, -1750, 3250)
+    unit.set_editor_property("constant", unreal.LinearColor(1, 1, 1, 0))
+    use_vis = node(mat, unreal.MaterialExpressionStaticSwitchParameter, -1440, 3000)
+    use_vis.set_editor_property("parameter_name", "DeckVisibility")
+    use_vis.set_editor_property("default_value", False)
+    MEL.connect_material_expressions(visibility, "RGBA", use_vis, "True")
+    MEL.connect_material_expressions(unit, "", use_vis, "False")
+    extra["DeckVis"] = (use_vis, "")
+    extra["SunDir"] = (node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -1150, 3120), "")
     for pname, default, y in (("Age", -1.0, 1900), ("Care", 0.5, 1980), ("Exterior", 1.0, 1700), ("Waterline", 0.0, 1780), ("IsHull", 0.0, 1620)):
         p = node(mat, unreal.MaterialExpressionScalarParameter, -900, y)
         p.set_editor_property("parameter_name", pname)
@@ -429,6 +551,16 @@ def hero_material(defaults):
     # Hero ageing (docs/hero-ageing): the waterline, blotches and grime are anchored to the part (cm; the hull's and the
     # rudder's pivots sit on the design waterline), as M_BoatSurface's LP.
     extra["LP"] = (node(mat, unreal.MaterialExpressionLocalPosition, -900, 2120), "")
+    for i, (pin, asset, kind) in enumerate((("TeakPhoto", "Teak", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR),
+                                           ("SpotPhoto", "Spots", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE))):
+        photo = node(mat, unreal.MaterialExpressionTextureObject, -1550, 1920 + 160 * i)
+        photo.set_editor_property("texture", unreal.load_asset(f"{TEX}/T_J22H_{asset}"))
+        photo.set_editor_property("sampler_type", kind)
+        extra[pin] = (photo, "")
+    contact = node(mat, unreal.MaterialExpressionVectorParameter, -1300, 2400)
+    contact.set_editor_property("parameter_name", "WaterContact")
+    contact.set_editor_property("default_value", unreal.LinearColor(0.16, 0.18, 0.11, 0.0))
+    extra["WaterContact"] = (contact, "RGBA")
     mpc = unreal.load_asset("/Game/Boats/MPC_Boat")
     for i, pname in enumerate(("WaterZ", "WetBand", "DeckWet", "SprayWet", "Rain", "Puddle", "Wash", "WashSide")):
         cp = node(mat, unreal.MaterialExpressionCollectionParameter, -900, 2160 + i * 80)
@@ -466,7 +598,7 @@ def hero_material(defaults):
     c.set_editor_property("inputs", ins)
     outs = []
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
-    for on, ot in (("Rough", F1), ("NormalOut", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Spec", F1)):
+    for on, ot in (("Rough", F1), ("NormalOut", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Spec", F1), ("IndirectAO", F1)):
         o = unreal.CustomOutput()
         o.set_editor_property("output_name", on)
         o.set_editor_property("output_type", ot)
@@ -488,6 +620,7 @@ def hero_material(defaults):
     for src, out, pin in ((c, "", "Diffuse Albedo"), (f0, "", "F0"), (c, "Spec", "F90"), (c, "Rough", "Roughness"), (c, "NormalOut", "Normal")):
         MEL.connect_material_expressions(src, out, slab, pin)
     MEL.connect_material_property(slab, "", unreal.MaterialProperty.MP_FRONT_MATERIAL)
+    MEL.connect_material_property(c, "IndirectAO", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     return mat
@@ -616,10 +749,14 @@ def materials():
         (lambda f, k: import_texture(os.path.join(SRC, "textures", f), k))
     textures = {group: {names[k]: get(f, k) for k, f in maps.items() if f and k in names}
                 for group, maps in META["groups"].items()}
+    if not MATERIALS_ONLY:
+        import_texture(os.path.join(SRC, "textures", "T_J22H_DeckMould_Visibility.png"), "X")
     hero = hero_material(textures["Hull"])
     out = {}
     for group in META["groups"]:
         mi = instance(f"MI_J22H_{group}", hero)
+        if group == "DeckMould":
+            MEL.set_material_instance_static_switch_parameter_value(mi, "DeckVisibility", True)
         for pname, tex in textures[group].items():
             MEL.set_material_instance_texture_parameter_value(mi, pname, tex)
         MEL.set_material_instance_scalar_parameter_value(mi, "UVMetres", META["groups"][group].get("uv_m", 1.0))
@@ -678,10 +815,10 @@ def materials():
         if name in out or "." in name:
             continue
         out[name] = flat_instance(name)
-    # pc/boat-slots: the flat slots folded into packs (J22H_packs.json, pack_j22_hero.py): MI_J22H_<Pack> on M_BoatPacked
+    # pc/boat-slots: the flat slots folded into packs (J22H_packs.json, pack_j22_hero.py): MI_J22H_<Pack> on M_J22Fittings
     # carries each entry's values as P<k>C, P<k>A (roughness, metallic, clear coat, non-skid), P<k>B (porosity, surface,
     # hull, grain), as make_materials.py builds MI_Boat_<Pack>.
-    packed = unreal.load_asset("/Game/Boats/Materials/M_BoatPacked")
+    packed = unreal.load_asset("/Game/Boats/Materials/M_J22Fittings")
     for pack, entries in PACKS.items():
         mi = instance(f"MI_{pack}", packed)
         for k, name in enumerate(entries):

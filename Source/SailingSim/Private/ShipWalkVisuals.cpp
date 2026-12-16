@@ -374,7 +374,7 @@ void ASailboatPawn::UpdateDeckStreaming()
 	if (!bWalking && bAboard && Boat.GetConfig().HasSquareRig())
 	{
 		float Night = 0.f;
-		for (TActorIterator<ASailingEnvironment> It(GetWorld()); It; ++It) { Night = It->GetNightAmount(); break; }
+		if (TActorIterator<ASailingEnvironment> It(GetWorld()); It) Night = It->GetNightAmount();
 		bDayAtWheel = Night < 0.3f;
 	}
 	const uint32 Lit = NoDeckLampsArg.Get() || NoShipDecksArg.Get() || bDayAtWheel ? 0u : (bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad);
@@ -382,7 +382,18 @@ void ASailboatPawn::UpdateDeckStreaming()
 	const double Now = FPlatformTime::Seconds();
 	for (int32 K = 0; K < N && K < 32; ++K)
 	{
-		if (DeckMeshPaths[K].IsNull()) continue;
+		if (DeckMeshPaths[K].IsNull())
+		{
+			// The cruising cat has its saloon and cabins in the main mesh.
+			// Its lights still follow the walker even without streamed decks.
+			const bool bLight = (Lit & (1u << K)) != 0;
+			if (bLight != DeckLampsLit[K])
+			{
+				SetDeckLamps(K, bLight);
+				DeckLampsLit[K] = bLight;
+			}
+			continue;
+		}
 		if (Want & (1u << K))
 		{
 			DeckUnwantedSince[K] = -1.0;
@@ -482,9 +493,10 @@ void ASailboatPawn::SetDeckLamps(int32 Deck, bool bOn)
 		Lamp->SetRelativeLocation(FVector(S.X, S.Y, S.Z) * Sailing::CmPerMeter);
 		Lamp->SetMobility(EComponentMobility::Movable);
 		Lamp->IntensityUnits = ELightUnits::Lumens;
-		Lamp->Intensity = ShipWalkGame::LampLumens;
+		const bool bCat = Boat.GetConfig().Type == Sailing::EBoatType::Lagoon42;
+		Lamp->Intensity = bCat ? 52.f : ShipWalkGame::LampLumens;
 		Lamp->bUseTemperature = true;
-		Lamp->Temperature = ShipWalkGame::LampKelvin;
+		Lamp->Temperature = bCat ? 3850.f : ShipWalkGame::LampKelvin;
 		Lamp->AttenuationRadius = ShipWalkGame::LampReachCm;
 		Lamp->SourceRadius = 2.f;
 		Lamp->SetCastShadows(true);
