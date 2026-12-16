@@ -40,6 +40,7 @@
 #include "ShipFrames.h"
 #include "ShipHandling.h"
 #include "Engine/StreamableManager.h"
+#include "BowSplit.h"
 #include "SailboatPawn.generated.h"
 
 class UCameraComponent;
@@ -1205,6 +1206,7 @@ private:
 	float WashSide = 0.f;
 	FVector LastBowM = FVector::ZeroVector;
 	bool bHasLastBow = false;
+	Sailing::FSlamTrail SlamTrails[4];   // bow split (BowSplit.h): each hull's slam pulse over the last 1.6 s, read aft along her side
 	bool bRigLinesBuilt = false;
 	/** Rig lines: each section's lines as last uploaded (A, B and the mid-span sag per line, boat frame cm). */
 	TArray<FVector> RigLineKeys[3];

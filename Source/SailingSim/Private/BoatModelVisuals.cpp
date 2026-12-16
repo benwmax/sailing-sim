@@ -42,6 +42,8 @@
 #include "BowWave4.h"
 #include "WaterSurface.h"
 #include "BowSheet.h"
+#include "BowSplit.h"
+#include "BowSplitSwitch.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/Engine.h"
@@ -2664,6 +2666,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	// its hull's slam pulse from the contact strip. Off: the first hull's, as before.
 	const bool bCrash = AWaterSurface::BowCrashOn();
 	const Sailing::FBowCrash* Strip = bCrash && Water ? Water->BowCrashFor(this) : nullptr;
+	// Bow split (docs/bow-split/, BowSplit.h; -SailingClassicBowSplit): the cleft at her stem, the lip peeling down both
+	// shoulders from a hull Froude number of 0.24, the slam's crest running aft along her side, a stronger heel bias.
+	const bool bSplit = bCrash && SailingBowSplit::On();
 	const std::vector<FHullShape>& Hulls = Boat.GetConfig().Hulls;
 	// Reference footage E1/E2 (docs/bow-crash/): the speed wall by hull Froude number and the leeward side's share by heel.
 	const double HeelNow = Boat.GetTelemetry().Heel;
@@ -2728,13 +2733,25 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		const float FastHead = bCrash ? FMath::Min(HeadK * Speed * Speed / (2.f * 9.81f), (0.5f + 0.5f * Wall) * Scale) : BaseHead;
 		const float Head = bCrash ? FMath::Min(FastHead * (1.f + 1.5f * Pulse) + 0.25f * Pulse * Scale, 0.9f + 0.4f * Wall) : BaseHead;
 		const float Lip = FMath::Max(SpeedLip, Pulse);
-		const double Peel = bPeel ? Sailing::BowPeelFor(HullFroude, double(Pulse)) : 0.0;
-		const int32 LipJ = Peel > 0.3 ? NU - 2 : 1;   // the row UpdateSpray peels from: the tongue's tip once it has curled over
+		double Peel = bPeel ? Sailing::BowPeelFor(HullFroude, double(Pulse)) : 0.0;
 		// From where the bow meets the water (BowX is the stem's top: raked bows overhang it; the spray peels from 0.55-0.8 of it).
 		// docs/frigate-teeth/ (BowSheet.h): a long hull's sheet starts where her stem meets the sea (a plumb stem's
 		// waterline starts well ahead of 80% of BowX: the frigate's curl began on her shoulder).
 		double X0 = 0.0, X1 = 0.0;
 		SailingBowSheet::Span(Sheet, Hull, Boat.HullDepth(), X0, X1);
+		// Bow split: how deep her stem is buried now (the sea over her design waterline at the sheet's first station, m), how
+		// hard she splits the water, the earlier peel, and the slam's trail (read aft by station below).
+		double Split = 0.0;
+		Sailing::FSlamTrail* Trail = bSplit && HI < 4 ? &SlamTrails[HI] : nullptr;
+		if (bSplit)
+		{
+			const Vec3 S0 = DrawnBodyToWorld(Vec3(X0, Hull.CenterY, 0.0)), S1 = DrawnBodyToWorld(Vec3(X0, Hull.CenterY, 1.0));
+			const double StemImm = FMath::Abs(S1.Z - S0.Z) > 1e-3 ? (Waves.Height(S0.X, S0.Y, Time) - S0.Z) / (S1.Z - S0.Z) : 0.0;
+			Split = Sailing::BowSplitStrength(HullFroude, StemImm, double(Pulse), double(Scale)) * double(Fade);
+			Peel = FMath::Max(Peel, Sailing::BowSplitPeel(HullFroude, Split, double(Pulse)));
+			if (Trail) Trail->Push(Time, double(Pulse));
+		}
+		const int32 LipJ = Peel > 0.3 ? NU - 2 : 1;   // the row UpdateSpray peels from: the tongue's tip once it has curled over
 		DebugHead = FMath::Max(DebugHead, Head);
 		DebugX0 = X0;
 		DebugX1 = X1;
@@ -2742,7 +2759,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		{
 			const double S = Side == 0 ? 1.0 : -1.0;
 			// Heel (reference footage E2): the leeward curl stands 1.3x, the windward 0.6x, past about 10 deg.
-			const float SideGain = FMath::Lerp(1.f, (S > 0.0) == (HeelNow < 0.0) ? 1.3f : 0.6f, HeelK);
+			const bool bLeeSide = (S > 0.0) == (HeelNow < 0.0);
+			const float SideGain = bSplit ? float(Sailing::BowSplitSideGain(bLeeSide, Sailing::BowSplitHeelK(HeelNow)))
+				: FMath::Lerp(1.f, bLeeSide ? 1.3f : 0.6f, HeelK);
 			const int32 Base = V.Num();
 			// Every station's root first (docs/frigate-teeth/: a long hull's sheet stands out along her waterline's normal,
 			// which takes the roots on either side of a station).
@@ -2796,7 +2815,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 				const double X = FMath::Lerp(X0, X1, double(Tt));
 				const double Aft = X0 - X;                                         // m aft of the stem
 				const float Rise = FMath::Sin(0.5f * PI * FMath::Min(Tt / 0.15f, 1.f)) * FMath::Exp(-2.6f * FMath::Max(Tt - 0.12f, 0.f));
-				const float H = Head * Rise * SideGain;
+				// Bow split: the slam's crest reaches this station Aft / speed seconds after it hit her stem.
+				const float Travel = Trail ? float(Trail->TravellingAt(Time, Aft, double(Speed))) : 0.f;
+				const float H = Head * Rise * SideGain + 0.35f * Scale * Travel * SideGain * Fade;
 				const double YHull = RootY[I], Zb = RootZ[I];
 				// Which way the sheet stands out, in her frame: abeam, or from her stem along her waterline's normal here (the
 				// slope of her half beam between the stations either side: a bluff bow turns it forward).
@@ -2834,6 +2855,11 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 					double Reach = ReachAt(U);
 					double Rise2 = double(Extra * Profile);
 					// Bow wave 4: past the shoulder, toward the overturned tongue by Peel.
+					// Bow split: the cleft at her stem (water climbing the stem, a trough outboard of it), by the split's strength.
+					if (Split > 0.0)
+					{
+						Rise2 = FMath::Max(Rise2 + double(Head * SideGain) * Split * Sailing::StemCleft(double(Tt), double(U)), 0.003);
+					}
 					if (Peel > 0.0 && U > kShoulderU)
 					{
 						double TongueReach = 0.0, TongueHeight = 0.0;

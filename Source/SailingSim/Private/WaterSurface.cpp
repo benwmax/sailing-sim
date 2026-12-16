@@ -1,4 +1,6 @@
 #include "WaterSurface.h"
+#include "BowSplit.h"
+#include "BowSplitSwitch.h"
 #include "BiminiScenery.h"
 #include "HullFlow.h"
 #include "RainHits.h"
@@ -86,7 +88,9 @@ namespace
 	{
 		const ESailingQuality Q = USailingSettings::Get()->Quality;
 		if (Q == ESailingQuality::Ultra) return 3000;
-		if (Q <= ESailingQuality::Medium) return FMath::Max(SailingGaleSpray::MediumSprayCap(), 1);
+		// docs/bow-split/: with Medium bow spray on, a 300-quad pool for the player's bow (off by default).
+		if (Q <= ESailingQuality::Medium)
+			return FMath::Max3(SailingGaleSpray::MediumSprayCap(), SailingBowSplit::MediumBowSpray() ? SailingBowSplit::kMediumBowPool : 0, 1);
 		return kMaxDroplets;
 	}
 	constexpr float kTornReachM = 25.f;   // storm look item 4: torn crests near the camera only (drops past it draw as mist)
@@ -1234,14 +1238,16 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		// while the sea smokes (29 kn and up on the open sea) or its last streamers are still alive: in fair weather Medium
 		// does no spray work at all, as before.
 		bSmokeOnlySpray = false;
-		if (Tier == 1 && SailingGaleSpray::MediumSprayCap() > 0)
+		// docs/bow-split/: Medium bow spray (off by default) runs the whole spray step for the player's boat on Medium.
+		const bool bMediumBow = Tier == 1 && SailingBowSplit::MediumBowSpray();
+		if (Tier == 1 && SailingGaleSpray::MediumSprayCap() > 0 && !bMediumBow)
 		{
 			const FWaveField* SmokeWaves = GetWaves();
 			const ASailingGameMode* SmokeGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 			const bool bSmoking = SmokeWaves && SmokeGM && SailingGaleSpray::SmokeFor(SmokeWaves->GetParams().AirWindKnots(), SmokeGM->GetLake().bOcean) > 0.f;
 			bSmokeOnlySpray = bSmoking || Droplets.Num() > 0;
 		}
-		if ((Tier >= 2 || bSmokeOnlySpray) && !NoSprayArg.Get()) UpdateSpray(SimDt);
+		if ((Tier >= 2 || bSmokeOnlySpray || bMediumBow) && !NoSprayArg.Get()) UpdateSpray(SimDt);
 		else if (bGpuSpray) StopGpuSpray();
 		const double FarCapStart = FPlatformTime::Seconds();
 		UpdateFarCaps(DeltaSeconds);
@@ -3433,6 +3439,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	// thrown as wings from both skin points of every station that hit, within its share of the pool; the peel comes off
 	// every hull in the water.
 	const bool bBowCrash = BowCrashOn();
+	// Bow split (docs/bow-split/, BowSplit.h; -SailingClassicBowSplit): the wings and peel favour her lee side more strongly,
+	// and at speed the apparent wind tears fine mist off her bow wave.
+	const bool bBowSplit = SailingBowSplit::On();
 	int32 BowHeld = 0;
 	if (bBowCrash) for (const FDroplet& D : Droplets) BowHeld += D.bBowCrash;
 	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
@@ -3468,9 +3477,11 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		for (const FDroplet& D : Droplets) SmokeNow += D.bSmoke;
 		SmokeReserve = FMath::Max(0, FMath::RoundToInt(SailingGaleSpray::SmokeShare() * float(Spray->GetInstanceCount())) - SmokeNow);
 	}
+	// docs/bow-split/: Medium bow spray sprays the player's boat only.
+	const bool bPlayerOnlySpray = USailingSettings::Get()->Quality <= ESailingQuality::Medium;
 	for (TActorIterator<ASailboatPawn> It(GetWorld()); It && !bSmokeOnlySpray; ++It)   // (Medium's smoke-only pool: no boat spray)
 	{
-		if (It->bGhost) continue;
+		if (It->bGhost || (bPlayerOnlySpray && It->bTrafficBoat)) continue;
 		const FBoatModel& M = It->GetBoatModel();
 		const FHullShape& Hull = M.GetConfig().Hulls[0];
 		const Vec3 B = M.BodyToWorld(Vec3(0.85 * Hull.BowX, 0.0, 0.0));
@@ -3553,7 +3564,8 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			for (int32 I = 0; I < Peel; ++I)
 			{
 				const float SideRoll = SprayRng.FRand();
-				float S = HeelK > 0.f ? (SideRoll < 0.5f + 0.25f * HeelK ? Lee : -Lee) : (SideRoll < 0.5f ? -1.f : 1.f);
+				const float LeeShare = bBowSplit ? 0.5f + 0.35f * float(Sailing::BowSplitHeelK(HeelNow)) : 0.5f + 0.25f * HeelK;
+				float S = (HeelK > 0.f || LeeShare > 0.5f) ? (SideRoll < LeeShare ? Lee : -Lee) : (SideRoll < 0.5f ? -1.f : 1.f);
 				const FHullShape& PH = PeelHulls.Num() > 0 ? M.GetConfig().Hulls[PeelHulls[SprayRng.RandHelper(PeelHulls.Num())]] : Hull;
 				const double BowAt = PH.BowX * SprayRng.FRandRange(0.55f, 0.8f);
 				// (Extra draws only with the wall or heel on, so the classic path keeps its sequence.)
@@ -3582,6 +3594,30 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale * (1.f + Wall), ESprayKind::Sheet, SheetLife);
 				if (SprayRng.FRand() < 0.5f) Emit(P, V * 1.1f, SprayRng.FRandRange(0.08f, 0.18f) * Scale, ESprayKind::Drops, SprayRng.FRandRange(0.4f, 0.8f));
 			}
+			// Bow split: the fine mist the apparent wind tears off her bow wave (BowMistPerSecond), from the lip, small and
+			// faint, drifting downwind with the air (the droplet step carries mist to the wind); none in light air or slow.
+			if (bBowSplit && LipSum > 0.05)
+			{
+				const FVector AppWind = WindAt2m - FVector(BowV.X, BowV.Y, 0.0);
+				const double FroudeHere = Speed / FMath::Sqrt(9.81 * FrL);
+				const double SplitHere = Sailing::BowSplitStrength(FroudeHere, 0.0, 0.0, double(Scale));
+				const double MistRate = Sailing::BowMistPerSecond(FroudeHere, AppWind.Size(), SplitHere) * Dense;
+				const int32 MistN = FMath::Min(int32(MistRate * Dt + SprayRng.FRand()), FMath::RoundToInt(3.f * Dense));
+				for (int32 I = 0; I < MistN; ++I)
+				{
+					double Pick = double(SprayRng.FRand()) * LipSum;
+					int32 K = 0;
+					for (; K + 1 < BowLip.Num() && Pick > BowLip[K].W; ++K) Pick -= BowLip[K].W;
+					const float MistS = BowLipSide.IsValidIndex(K) ? BowLipSide[K] : 1.f;
+					if (HeelK > 0.f && MistS != Lee && SprayRng.FRand() < 0.6f * HeelK) continue;
+					const float MistUp = SprayRng.FRandRange(0.4f, 1.1f);
+					const float MistOut = SprayRng.FRandRange(0.2f, 0.7f);
+					const float MistSize = SprayRng.FRandRange(0.25f, 0.5f) * Scale;
+					const float MistLife = SprayRng.FRandRange(0.8f, 1.6f);
+					const FVector MP(BowLip[K].X, BowLip[K].Y, BowLip[K].Z + 0.08);
+					EmitBow(MP, FVector(BowV.X, BowV.Y, 0.0) * 0.7f + Side * MistS * MistOut + FVector(0, 0, MistUp), MistSize, ESprayKind::Mist, MistLife);
+				}
+			}
 		}
 		if (bBowCrash)
 		{
@@ -3595,6 +3631,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			int32 Budget = FMath::RoundToInt(float(Sailing::kBowCrashDropsPerFrame) * Dense);
 			int32 Bursts = FMath::RoundToInt(6.f * Dense);
 			const FVector BoatV(BowV.X, BowV.Y, 0.0);
+			// Bow split: her leeward side's contacts throw more, the windward side's less (BowSplitSideGain by heel).
+			const double SplitHeelK = bBowSplit ? Sailing::BowSplitHeelK(M.GetTelemetry().Heel) : 0.0;
+			const Vec3 LeeWorld = M.GetState().Orientation.Rotate(Vec3(0.0, M.GetTelemetry().Heel > 0.0 ? -1.0 : 1.0, 0.0));
 			for (const Sailing::FBowCrashEvent& E : Strip->Events())
 			{
 				if (Budget <= 0) break;
@@ -3602,7 +3641,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const float HS = FMath::Clamp(float(EH.MaxHalfBeam) / 1.2f, 0.5f, 1.5f);
 				const float RootHS = FMath::Sqrt(HS);
 				const float C = float(FMath::Min(E.Closing, 3.0));
-				const int32 N = FMath::Min(Sailing::BowCrashDropCount(E, Dense * (bPlayer ? 1.f : 0.5f), Speed), Budget);
+				const bool bLeeHit = E.Outward.X * LeeWorld.X + E.Outward.Y * LeeWorld.Y > 0.0;
+				const float HeelGain = bBowSplit ? float(Sailing::BowSplitSideGain(bLeeHit, SplitHeelK)) : 1.f;
+				const int32 N = FMath::Min(FMath::RoundToInt(float(Sailing::BowCrashDropCount(E, Dense * (bPlayer ? 1.f : 0.5f), Speed)) * HeelGain), Budget);
 				Budget -= N;
 				if (N <= 0) continue;
 				const FVector Out(E.Outward.X, E.Outward.Y, 0.0), Ahead(E.Forward.X, E.Forward.Y, 0.0);

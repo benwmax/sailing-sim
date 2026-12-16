@@ -6,6 +6,7 @@
 // slap's sound.
 
 #include "WaterSurface.h"
+#include "BowSplitSwitch.h"
 #include "SailboatPawn.h"
 #include "SailingFrame.h"
 #include "SailingSim.h"
@@ -24,6 +25,34 @@ namespace BowCrashLocal
 		TEXT("Bow crash kit (1 on, 0 off): slams along every hull, spray wings along the flare, the curl jumping, the wake grid's ring and foam, side slaps."));
 
 	constexpr double kReachM = 120.0;   // boats farther from the camera have no strip (as UpdateSpray's)
+}
+
+namespace BowSplitLocal
+{
+	// The Christmas V1 bow pass (docs/bow-split/, BowSplit.h). 0 ships the bow crash kit's bow as it was.
+	int32 GBowSplit = 1;
+	int32 GMediumBowSpray = 0;
+	FAutoConsoleVariableRef CVarMediumBowSpray(TEXT("sailing.MediumBowSpray"), GMediumBowSpray,
+		TEXT("Medium bow spray (1 on, 0 off, the default): a 300-quad spray pool on Medium for the player's bow (docs/bow-split/)."));
+	FAutoConsoleVariableRef CVarBowSplit(TEXT("sailing.BowSplit"), GBowSplit,
+		TEXT("Bow split (1 on, 0 off): the cleft at the stem, the curl peeling down both shoulders earlier, the slam's crest running aft, heel-sided spray and windblown mist."));
+}
+
+bool SailingBowSplit::MediumBowSpray()
+{
+	static SailingArgs::FOnce ArgOnce;
+	if (ArgOnce.Take())
+	{
+		int32 V = 0;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingMediumBowSpray="), V)) BowSplitLocal::GMediumBowSpray = V;
+	}
+	return BowSplitLocal::GMediumBowSpray != 0;
+}
+
+bool SailingBowSplit::On()
+{
+	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicBowSplit"));
+	return BowSplitLocal::GBowSplit != 0 && !ClassicArg.Get() && AWaterSurface::BowCrashOn();
 }
 
 bool AWaterSurface::BowCrashOn()
