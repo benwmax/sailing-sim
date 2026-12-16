@@ -328,6 +328,8 @@ public:
 	 *  birds' plunges and landings included; added to those waiting) and the rings spreading now (FWaterLife::Rings, ranked
 	 *  nearest in view first; they replace the last call's). UpdateWaterTouches draws them on the next tick. */
 	void SetWaterTouches(const std::vector<Sailing::FWaterSplash>& NewSplashes, const std::vector<Sailing::FWaterRing>& NewRings);
+	/** Nearby moorings contribute only to unused water-touch slots. */
+	void SetMooringRings(const std::vector<Sailing::FWaterRing>& NewRings) { MooringRings = NewRings; }
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	float FarPlaneSizeMeters = 40000.f;
@@ -766,7 +768,7 @@ private:
 	// Water touches (docs/water-touches/, WaterTouchVisuals.cpp): the animals' splashes waiting for the next tick, the rings now,
 	// and the rings packed for M_WaterV4 (TouchRings, TouchP).
 	std::vector<Sailing::FWaterSplash> PendingTouches;
-	std::vector<Sailing::FWaterRing> TouchRingsNow;
+	std::vector<Sailing::FWaterRing> TouchRingsNow, MooringRings;
 	Sailing::FTouchRingTable TouchTable;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TouchRingMap;
 	bool bTouchRingsOn = false;   // TouchP.z as last set

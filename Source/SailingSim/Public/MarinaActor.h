@@ -9,6 +9,8 @@ class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
 struct FMarina;
+struct FMooringScene;
+struct FDockMotion;
 struct FMarinaSlip;
 struct FKitGeometry;
 enum class EWearSite : uint8;
@@ -36,6 +38,16 @@ struct FBerthedBoat
 	float Scale = 1.f;
 	/** Environment E1: the berthed dress (0-5) and cover (FSlipLook) picked for her slip; -1 hashes them from her place. */
 	int32 Dress = -1, Cover = -1;
+	int32 Finish = INDEX_NONE;
+	float SlipWidth = 3.6f, FingerLength = 7.3f;
+	float PierY = 0.f, PierHeight = 0.f;
+	// Each slip owns its higher-index finger. The first one has no preceding finger.
+	int32 OpenSide = 0;
+	bool HasFinger(double LocalY) const { return OpenSide * LocalY <= 0.; }
+	bool UsesHitches() const
+	{
+		return !OpenSide && FMath::IsNearlyEqual(FingerLength, 7.3f) && FMath::IsNearlyEqual(SlipWidth, 3.6f);
+	}
 };
 /** Environment E1: what a slip wears: the boat's berthed dress, the slip's dock clutter set (E2's props) and the cover
  *  (the wear seed's variant on the boat). No slip shares any of the three with a neighbour (AreNeighbourSlips). */
@@ -44,7 +56,8 @@ struct FSlipLook
 	static constexpr int32 NumDress = 6;
 	static constexpr int32 NumClutter = 4;
 	static constexpr int32 NumCover = 5;
-	int32 Dress = 0, Clutter = 0, Cover = 0;
+	static constexpr int32 NumFinish = 10;
+	int32 Dress = 0, Clutter = 0, Cover = 0, Finish = INDEX_NONE;
 };
 /** Side by side along a row (the finger between them), or bow to bow across the row's dock. */
 SAILINGSIM_API bool AreNeighbourSlips(const FMarinaSlip& A, const FMarinaSlip& B);
@@ -53,7 +66,7 @@ SAILINGSIM_API void AssignSlipLooks(const FMarina& Marina, TArray<FSlipLook>& Ou
 /** Draws berthed boats as instanced meshes on Root: each class's hull (livery per instance), boom, rudder and one of six
  *  berthed dresses (build_berthed.py). CullScale stretches the cull distances (1: the club's 900 m dress, 1.5 km hull). */
 SAILINGSIM_API void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBerthedBoat> Boats, float CullScale, EComponentMobility::Type Mobility,
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site);
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site, FMooringScene* Moorings = nullptr);
 
 /**
  * Visual V6: draws the club's marina from its layout (FMarina, FLakeData::Marina): floating dock rows on their floats,
@@ -75,7 +88,7 @@ public:
 	/** The generated structures (all but the rocks and boats), for drawing and for the editor's Nanite bake. With
 	 *  bDockKitMeshes the docks' hardware is left to the dock kit's meshes (DockKitPlacements) instead of kit boxes. */
 	static void BuildGeometry(const FMarina& Marina, const Sailing::FLakeTerrain* Terrain, TFunctionRef<bool(const FString&)> Generated, FKitGeometry& Out,
-		bool bDockKitMeshes = false);
+		bool bDockKitMeshes = false, FDockMotion* Floating = nullptr);
 
 	/** Club docks (#405 pass 2): the floating docks' hardware as meshes (Tools/blender/build_docks.py, /Game/World/Docks).
 	 *  Bumper (the finger-end bumper, dock hardware pass Nov 2026) is optional: drawn when imported, never required. */
@@ -91,6 +104,9 @@ public:
 
 private:
 	void Build(const FMarina& Marina);
+	TSharedPtr<FMooringScene> Moorings;
+	float DockClock = 0.25f;
+	UPROPERTY(Transient) TArray<TObjectPtr<class USkeletalMeshComponent>> DockSailors;
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UPrimitiveComponent>> Tiled;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rocks;

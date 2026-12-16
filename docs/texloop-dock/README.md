@@ -77,3 +77,90 @@ grading, and maybe a foot-traffic lane on the boards.
   and reimport the dock kit (`make-world-models`) for the float drum's slot; then stills at the club.
 
 Tools: `Tools/texloop/dock/` (see its README).
+
+## Scanned marina surfaces
+
+Rush Creek enables `"dock_surfaces": true` at the top level of
+`Content/TerrainData/RayHubbard.marina.json`. Use the same flag in another marina
+with the standard timber dock kit, then rebake that marina with the world model
+pipeline. The default is off. High and Ultra override the dock material slots
+on the marina components, preserving the shared meshes and base materials for
+other sites and quality levels. The procedural geometry path uses the same overrides.
+
+The deck uses the interiors of nine scanned boards. UV0 is measured in metres,
+with U across the pier. UV1 carries deck width and a stable timber ID. The pile
+shaft uses arc length and height in UV0, radius and timber ID in UV1. A zero
+radius selects longitudinal beam grain. Keep UV1 when exporting or baking.
+A location without these tags needs a fresh bake before enabling the materials.
+The piling stain follows site age, upkeep and salinity. The thin damp edge uses
+the current mean water elevation from MPC_World.WaterZ. Wave contact, spray,
+foam and collision remain separate systems.
+
+The six 2K JPEGs in `Inputs/marina-surfaces` are CC0 Poly Haven assets.
+[Wood Planks](https://polyhaven.com/a/wood_planks) by Amal Kumar supplies
+the deck. [Rough Wood](https://polyhaven.com/a/rough_wood) by Rob Tuytel
+supplies posts and beams. The source manifest records URLs, byte counts and
+MD5s. The normal maps use DirectX orientation. Steel and rubber reuse
+`/Game/Boats/Detail` maps.
+
+To regenerate only the materials, run the Unreal Python commandlet on
+`scripts/make_materials.py` with `MATERIALS_ONLY=build_marina_surfaces`.
+It writes the textures, master and five instances to `/Game/World/Docks`.
+Run `SailingSim.Visual.DockSurfaces` and `SailingSim.Visual.SlipWear` after
+a geometry change. Inspect the boards at eye level and at a grazing angle,
+then check both sides of a pile at water level.
+
+## Physical dock construction
+
+Enable `"dock_construction": true` alongside `"dock_surfaces": true` in the
+marina JSON. The geometry flag defaults to false. It applies at every quality
+level because a marina shares one set of baked tiles. The detailed end-grain
+and screw placement shader runs on High and Ultra. After building the editor,
+regenerate the marina material as above and rebake the location with
+`unreal.WorldKitLibrary.bake_marina`. Save the returned meshes and the tile
+hash. Existing slab decks remain available by disabling the flag and rebaking.
+
+The plank generator in `MarinaActor.cpp` divides each run into equal pitches
+near 150 mm so it never leaves a thin offcut at the far end. The 38 mm boards
+have 8 mm clear joints and 3.5 mm chamfers. Their upper faces stay at the
+specified deck elevation. Longitudinal stringers support the screw rows.
+Negative UV1.y on a top face suppresses the painted seams, while UV1.x
+selects end grain at -1 and shading inside a drainage joint at -2. Preserve these signed UVs.
+The new steel angles, cleat plates and washer assemblies follow the local
+axes of the slip or row. The deck collision and mooring simulation are unchanged.
+
+Run `SailingSim.Visual.DockConstruction` to check the opt-in, joint clearance,
+face orientation, exposed cuts and legacy path. Inspect narrow fingers and wide
+walkways at a grazing angle after changing the board pitch or bevel.
+
+## Floating dock motion
+
+Rush Creek opts in with `"dock_motion": true` in the marina JSON. This flag
+is independent of the texture and plank options. It requires the standard
+dock kit. With the kit absent the original stationary fallback remains.
+Rebuild the editor and rebake the marina whenever toggling the flag or
+changing the layout. Save both sets of Nanite assets and their tile hashes.
+The regular prefix contains fixed geometry. The same prefix followed by
+`Float` contains one rigid unit per row section and finger, keyed by row
+and module number or by -1 and slip index. The runtime and editor use the
+same geometry generator. Place custom scans separately from generated rows.
+
+The gangway end is pinned. Neighboring six-metre modules sample their
+common endpoints at render time. A finger starts at its parent's transformed
+height. Wave elevation and velocity are combined with a wind-driven harbour
+response, limited to 8 cm of heave and roughly 1.5 degrees of pitch. Motion
+fades from 36 to 70 m from the viewer. Deck gear, people on floating stations,
+cleats, floats, guide hoops, ladders and attached lines use the moving frames.
+Piling shafts, caps, fixed piers and buildings stay anchored.
+
+Local water-normal ripples expand from alternating float corners during the
+downstroke. The existing water-touch renderer draws them. Moored boat rings
+get first use of the shared cells. This is a visual response, with unchanged
+collision, navigation, boat physics, lake level and wave solver. It does not
+model piling foam or feeding displacement back into the waves.
+
+Run `SailingSim.Visual.DockMotion` and the existing marina and mooring tests.
+Check the in-game floating section count against the baked count. With
+`-SailingDebugWaterTouches`, monitor skipped and crowded rings on close
+approaches. Compare the moving hoop against the fixed timber in a locked
+camera and make sure shore structures stay planted.

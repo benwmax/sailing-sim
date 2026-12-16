@@ -188,6 +188,7 @@ bool FLakeData::Load(const FString& Directory, const FString& Name)
 	FarLights.Load(Directory / (Name + TEXT(".farlights.json")));
 	if (Marina.Load(FPaths::Combine(Directory, Name + TEXT(".marina.json"))))
 	{
+		Marina.TilePrefix = FMarina::TileKey(Name);
 		Marina.PlaceRamps([this](double X, double Y) { return Terrain.HeightAt(X, Y); });
 		// The ground under each slab is the slab (5 cm under it, so the terrain and the concrete don't fight), kerbs
 		// included, cut into the bank or built up to it, returning to the bank over 1.5 m past the kerbs (docs/ramp-cut).

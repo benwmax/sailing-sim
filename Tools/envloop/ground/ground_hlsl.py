@@ -74,6 +74,7 @@ def build(pack=None):
         f"const float ROT2[8] = {consts['ROT2']};",
         f"const float SCALE2 = {gm.SCALE2:.4f};",
         f"const float BLEND_DEPTH = {gm.BLEND_DEPTH:.4f};",
+        f"const float BANK_WEATHERING = {float(card.get('bank_weathering', 0)):.4f};",
         f"const float TEX_FAR = {gm.TEXTURE_FAR_M:.1f};",
         f"const float2 NFADE = float2({gm.NORMAL_FADE_M[0]:.1f}, {gm.NORMAL_FADE_M[1]:.1f});",
         f"const float2 BAND_A = float2({gm.BAND_A_M[0]:.1f}, {gm.BAND_A_M[1]:.1f});",
@@ -123,6 +124,16 @@ float dryBed = smoothstep(-0.02, -0.12, p.z + 0.06 * n3) * smoothstep(0.08, 0.22
 float top = 1.3 + 0.35 * n3 + 0.15 * n2 + 0.3 * n4;
 float bank = CA * (1.0 - smoothstep(top - 0.35, top, h)) * (1.0 - dryBed);
 float shingle = bank * smoothstep(0.05, 0.15, h) * (1.0 - smoothstep(0.5 + 0.15 * n1, 0.75, h)) * smoothstep(0.05, 0.6, 0.6 * n1 + 0.45 * n2 + 0.4 * n3);
+// Broken gravel shelves and streaks of clay on exposed slopes. Fade the
+// small pockets away before they become subpixel noise.
+float shelf = BANK_WEATHERING * bank * (1.0-smoothstep(23.0,68.0,length((Cam-P).xy)*0.01));
+float grit = 0.0;
+[branch] if (shelf > 0.001)
+{{
+    grit = G.VNoise(p3*5.2 + n2*0.32);
+    float seam = smoothstep(-0.42,0.32,0.48*n1 + 0.7*n2 + 0.53*grit);
+    shingle = lerp(shingle, max(shingle,0.88*seam), shelf*(1.0-smoothstep(0.42,1.1,h)));
+}}
 float bare = smoothstep(0.08, 0.24, slope + 0.04 * n2) * (1.0 - swash);
 w[{MUD}] = swash;
 float rest = 1.0 - swash;
@@ -245,6 +256,18 @@ float grassy = w[{LAWN}] + w[{ROUGH}];
 float3 straw = ALB_D[{ROUGH}] / ALB_S[{ROUGH}];
 float dry = smoothstep(0.2, 0.9, 0.5 * m1 + 0.5 * m2 + 0.3) * 0.35 * (1.0 - Season);
 base *= 1.0 + grassy * dry * (straw - 1.0);
+// Damp hollows stay green. Fine discontinuous ledges retain dark fines
+// where grass gives way to soil. Use existing noise, no extra texture reads.
+float dampBank = smoothstep(-0.55,0.42,0.64*m2 - m1 + 0.25*n1);
+float lushBank = BANK_WEATHERING * grassy * (1.0-Season) * (0.34+0.66*dampBank);
+base *= lerp(float3(1,1,1),float3(0.46,0.83,0.59),lushBank);
+float soilBand = (1.0-grassy) * CA * smoothstep(-0.12,0.14,h) * (1.0-smoothstep(0.6,1.55,h));
+float erosion = smoothstep(0.52,0.95,strata) * smoothstep(-0.52,0.32,n1-0.35*m1);
+base *= 1.0 - BANK_WEATHERING * soilBand * (0.15+0.27*dampBank+0.32*erosion);
+float silt = shelf * (1.0-smoothstep(0.08,0.49,h+0.09*n2+0.06*grit));
+base *= lerp(float3(1,1,1),float3(0.46,0.43,0.37),silt);
+base *= 1.0 + shelf*(0.26*grit+0.12*n2);
+base *= lerp(float3(1,1,1),float3(0.93,0.77,0.63),shelf*(1.0-shingle));
 // The 40 m blocks sit on the turned p1 frame (a seam square to the map ran as a straight step across the club lawn), and
 // the stripes fade out over the 3 m inside each seam: the headland pass a mower makes round the edge.
 float2 bq = p1 / 40.0;
@@ -254,6 +277,19 @@ float edgeM = 20.0 - max(bf.x, bf.y);
 float ang = 6.2831853 * G.Hash(blk + float2(0.13, 0.71));
 float stripe = frac(dot(p.xy, float2(cos(ang), sin(ang))) / 5.0) < 0.5 ? -1.0 : 1.0;
 base *= 1.0 + 0.04 * stripe * smoothstep(0.55, 0.9, w[{LAWN}]) * smoothstep(0.0, 3.0, edgeM);
+// UV values above full mowing carry the club footprint and foot traffic.
+// Preserve the scanned blades and roughness through the worn edges.
+if (Mown > 1.0)
+{
+    float yard = saturate(Mown-1.0) * smoothstep(0.9,1.7,h);
+    float cut = sin(1.35*p1.y+0.24*n1);
+    float thatch = smoothstep(-0.1,0.82,n1+0.43*n2);
+    float track = smoothstep(0.28,0.98,Mown-2.0+0.23*n2+0.17*grit);
+    float3 grass = base * (0.93+0.102*cut+0.14*n2);
+    grass *= lerp(float3(0.92,1.0,0.93),float3(1.53,1.16,0.88),thatch);
+    float3 soil = float3(0.22,0.134,0.065)*(0.28+0.16*n2+0.12*grit+4.6*base.g);
+    base = lerp(base,lerp(grass,soil,track*0.66),yard);
+}
 // (With the shore wash on, below, the waves wet the bank themselves: this fixed band is then the damp ground above them.)
 float wet = (1.0 - smoothstep(0.05, 0.6 + 0.2 * n1, h)) * wet0 * (1.0 - 0.55 * ShoreWash.w);
 base *= 1.0 - dark * wet;

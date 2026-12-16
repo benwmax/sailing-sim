@@ -417,6 +417,11 @@ void BuildHouseGeometry(const FLakeData& Lake, TConstArrayView<int32> Indices, F
 	{
 		const FLakeHouse& H = Lake.Houses[K];
 		const bool bFull = H.bFullDetail;
+		const bool bLocal = bFull && Lake.Marina.bClubDetails &&
+			Lake.Marina.Buildings.ContainsByPredicate([&](const FMarinaBuilding& B)
+			{
+				return (B.Center-FVector2D(H.X,H.Y)).SizeSquared()<FMath::Square(175.);
+			});
 		double G = FMath::Max(double(Terr.HeightAt(H.X, H.Y)), 0.15);   // the terrain the player sees, never under the water line
 		double EaveH = H.Eave;
 		int32 Storeys = H.Storeys;
@@ -676,6 +681,24 @@ void BuildHouseGeometry(const FLakeData& Lake, TConstArrayView<int32> Indices, F
 					if (Hash01(K * 64 + Ri, 100 + Wn + 8 * St) < 0.15f) continue;   // a blank stretch here and there
 					Wall.Paint = FColor(30, 32, 34, Glass);
 					WallQuad(Wall, Run.P0 + T * (U - 0.5 * Wd) + N * 0.015, Run.P0 + T * (U + 0.5 * Wd) + N * 0.015, Z0, Z1, N, U, G);
+					if (bLocal && !H.bCommercial)
+					{
+						// Drip cap, head moulding and paired louvres. Only fit
+						// shutters where both sides clear corners and door trim.
+						Relief(Trim, Run.P0,T,N,U-Wd*0.5-0.14,U+Wd*0.5+0.14,Z1+0.08,Z1+0.16,0.145);
+						const double Reach=Wd*0.5+0.49;
+						if (Hash01(K,381)<0.78f && U>Reach && U+Reach<L && Outside(U-Reach) && Outside(U+Reach) &&
+							(St>0 || !Taken.ContainsByPredicate([&](const FVector2D& Range)
+								{ return U+Reach>Range.X && U-Reach<Range.Y; })))
+						{
+							Wall.Paint = Hash01(K,382)<0.5f ? FColor(36,63,76,9) : FColor(51,76,64,9);
+							for (double S : {-1.,1.})
+							{
+								const double X=U+S*(Wd*0.5+0.285);
+								Relief(Wall,Run.P0,T,N,X-0.173,X+0.173,Z0,Z1,0.073);
+							}
+						}
+					}
 					// The frame standing 5 cm proud (its front and the three reveals round the glass; its outer edges are lost
 					// against the wall) and a sill: ten quads a window, a third of a full house's bake.
 					const double A = U - 0.5 * Wd, B = U + 0.5 * Wd, F = 0.05, W8 = 0.08;

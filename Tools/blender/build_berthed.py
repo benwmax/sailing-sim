@@ -29,6 +29,7 @@ from boat_packs import pack_slots  # noqa: E402  (pc/boat-slots)
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 TAG, CFG_PATH, MODELS = ARGS[:3]
 V = int(ARGS[3]) if len(ARGS) > 3 else 0
+MOORED = "moored" in ARGS[4:]  # Separate assets for opt-in sites, never the player's tied-up boat.
 CFG = json.load(open(CFG_PATH))
 META = json.load(open(os.path.join(MODELS, f"{TAG}_sockets.json")))
 S = {k: Vector(v) / 100.0 for k, v in META["sockets"].items()}       # boat frame, metres (Unreal axes)
@@ -50,6 +51,8 @@ if TAG == "J22" and V:
     VAR["jib"] = "bag" if V % 2 else "none"
 
 bm = bmesh.new()
+# UV0 encodes maximum travel in cm and phase along each moving panel.
+motion = {}
 
 
 def P(v):
@@ -115,14 +118,28 @@ if "MastStep" in S:
     top = S["MastStep"].z + (CFG["rig"]["masthead_z"] - S["MastStep"].z) * 0.98
     for dy in (0.03, -0.03):
         base = S["MastStep"] + Vector((0.08, dy, 0.6))
-        tube(sag(base, Vector((S["MastStep"].x - 0.05, dy, top)), -0.12 if dy > 0 else -0.06, 8), 0.004, "Rope", 4)
+        if MOORED:
+            # The standing rig stays rigid. Lead each loose return outside the mast.
+            side = 1 if dy > 0 else -1
+            lead = 0.5 * CFG["rig"]["mast_diameter"] + 0.018
+            path = [Vector((S["MastStep"].x + 0.04*(1-t), side*(lead + 0.052*math.sin(math.pi*t)),
+                            base.z + t*(top-base.z))) for t in (j/24 for j in range(25))]
+            first = len(bm.verts)
+            tube(path, 0.005, "Dacron", 5)
+            for i, v in enumerate(bm.verts[first:]):
+                t = (i//5)/24
+                motion[v] = (5.0*math.sin(math.pi*t), 3*t+side)
+        else:
+            tube(sag(base, Vector((S["MastStep"].x - 0.05, dy, top)), -0.12 if dy > 0 else -0.06, 8), 0.004, "Rope", 4)
 # Main flaked on the boom under a cover, from the gooseneck to near the clew.
 gx, gz = CFG["rig"]["main_luff_x"], CFG["rig"]["boom_z"]
 clew = S.get("Boom_Clew", Vector((gx - CFG["rig"]["main_foot_chord"], 0, gz)))
 L = gx - clew.x
 cover = [Vector((gx - 0.05 - L * 0.88 * k / 10, 0, gz + 0.1 - 0.05 * k / 10)) for k in range(11)]
 big = CFG["loa"] > 8
-if VAR["cover"]:
+if MOORED:
+    pass  # Fitted cloth uses the hull and cleat functions below.
+elif VAR["cover"]:
     tube(cover, 0.15 if big else 0.11, VAR["cover"], 10, 0.07 if big else 0.05)
 else:
     # No cover: the main flaked on the boom in folds, lashed with sail ties.
@@ -273,6 +290,9 @@ FX = {1: (H["max_beam_x"] + 0.3,), 2: (H["max_beam_x"] + 0.9, H["max_beam_x"] - 
       3: (H["max_beam_x"] + 1.3, H["max_beam_x"] + 0.2, H["max_beam_x"] - 0.9)}
 if TAG == "J22":   # forward one on the lower shroud's chainplate (its line is hitched to the shroud), the aft one by the jib track
     FX = {1: (0.52,), 2: (0.52, -1.05), 3: (1.4, 0.52, -1.05)}
+# Moving boats carry the knots and hanging lines, with separate pendulums pivoted at their eyes.
+eyes, spans = [], []
+hitches = bmesh.new() if MOORED else None
 low_tang = S.get("LowerTang")
 for side in (1, -1):
     for i, x in enumerate(FX[VAR["fenders"]]):
@@ -280,7 +300,10 @@ for side in (1, -1):
         dz = deck_z(x)
         hb = half_beam(x)
         top = Vector((x, side * (hb + FENDER[0] / 2 + 0.008), dz - drop))
-        fender(top, FENDER[0], FENDER[1], "FenderBlue" if VAR["fcover"] else "Deck", VAR["fcover"])
+        if MOORED:
+            eyes.append(top)
+        else:
+            fender(top, FENDER[0], FENDER[1], "FenderBlue" if VAR["fcover"] else "Deck", VAR["fcover"])
         rail = Vector((x, side * (hb + 0.004), dz + LINE_D / 2))
         chain = S.get("ChainplateLower_S" if side > 0 else "ChainplateLower_P")
         if TAG == "J22":
@@ -326,9 +349,19 @@ def dock_line(cleat, yaw, dock, dock_yaw, droop, eye_len=0.305):
         if len(pts) > 2:
             tube_b(pts, 1.0, "Rope", 4, radii=radii)
     # the span: from the splice's end over the rail and down to the hitch's lead (0.5 m out from the dock cleat)
-    rope_plain([stand_near[-1], rail] + RW.sag(rail, h[0], droop, 16)[1:], d)
+    global bm
+    if MOORED:
+        rope_plain([stand_near[-1], rail], d)
+        spans.append((rail, h[0], droop))
+        if V:
+            return
+        hull_mesh, bm = bm, hitches
+    else:
+        rope_plain([stand_near[-1], rail] + RW.sag(rail, h[0], droop, 16)[1:], d)
     near = RW.resample(h, 0.004)
     rope_strands(near, d, phase=2.0)
+    if MOORED:
+        bm = hull_mesh
 
 
 cleats = boat_cleats()
@@ -343,7 +376,10 @@ else:
         for a_, b_, dr in (((bow - 0.25, side * 0.2, deck_z(bow - 0.25) + 0.06), (bow + 0.7, side * 1.25, 0.5), 0.12),
                            ((stern + 0.3, side * (half_beam(stern + 0.3) - 0.08), deck_z(stern + 0.3) + 0.05), (stern - 0.35, side * 1.75, 0.5), 0.1),
                            ((bow - 0.6, side * (half_beam(bow - 0.6) - 0.05), deck_z(bow - 0.6) + 0.08), (stern + 1.2, side * 1.75, 0.5), 0.15)):
-            rope_plain(RW.sag(a_, b_, dr, 14), LINE_D)
+            if MOORED:
+                spans.append((Vector(a_), Vector(b_), dr))
+            else:
+                rope_plain(RW.sag(a_, b_, dr, 14), LINE_D)
 
 # ---------------------------------------------------------------- Graphics G6: the variants' dress and gear
 # The cockpit per class: aft and forward ends, half width, sole height (build_j22.py, build_fleet.py SPECS); the cabin top.
@@ -375,12 +411,12 @@ def sheet(pts, slot):
 
 x0, x1, hw, sole = COCKPIT
 gear = VAR["gear"]
-if VAR["jib"] == "bag" and "ForestayTack" in S:
+if not MOORED and VAR["jib"] == "bag" and "ForestayTack" in S:
     # The jib in its bag on the foredeck, lashed down behind the stay.
     a = S["ForestayTack"]
     bag = [Vector((a.x - 0.25 - 1.3 * k / 6, 0.04 * math.sin(k), sheer + 0.12 + 0.02 * math.sin(k * 1.3))) for k in range(7)]
     tube(bag, 0.14 if big else 0.11, JIB_SLOT, 10, 0.09 if big else 0.07)
-if VAR["tarp"]:
+if not MOORED and VAR["tarp"]:
     # A grey canvas cover tented over the boom from the mast to the stern, tied off to the toe rails.
     for k in range(9):
         xa = gx - 0.2 - (gx - 0.2 - x0) * k / 9
@@ -428,25 +464,210 @@ if "outboard" in gear:
     tube([(sx - 0.2, -0.42, sheer + 0.02), (sx - 0.62, -0.42, sheer - 0.12)], 0.045, "BlackPlastic", 8, 0.03)  # leg, tilted
     tube([(sx - 0.62, -0.42, sheer - 0.12), (sx - 0.7, -0.42, sheer - 0.14)], 0.05, "Aluminium", 8)            # lower unit
     tube([(sx - 0.05, -0.32, sheer + 0.16), (sx + 0.35, -0.32, sheer + 0.12)], 0.012, "Aluminium", 6)        # tiller arm
+burgee = None
 if "burgee" in gear and "BackstayPlate" in S and "MastheadAft" in S:
     a, b = S["BackstayPlate"], S["MastheadAft"]
     p = a + (b - a) * 0.25
-    sheet([(p.x, p.y, p.z + 0.25), (p.x, p.y, p.z), (p.x - 0.4, p.y + 0.04, p.z + 0.11)], "SailCoverRed")
+    if MOORED:
+        burgee = p, (b-a).normalized()
+    else:
+        sheet([(p.x, p.y, p.z + 0.25), (p.x, p.y, p.z), (p.x - 0.4, p.y + 0.04, p.z + 0.11)], "SailCoverRed")
 
-mesh = bpy.data.meshes.new(f"SM_{TAG}_Berthed" + (f"_{V}" if V else ""))
-bm.to_mesh(mesh)
-tris = sum(len(f.verts) - 2 for f in bm.faces)
-bm.free()
-for s in SLOTS:
-    mesh.materials.append(bpy.data.materials.get(s) or bpy.data.materials.new(s))
-# pc/boat-slots: one slot per pack, the entry in UV1 (UV0 stays all zeros, as the import made it without a UV set).
-mesh.uv_layers.new(name="UVMap")
-pack_slots(mesh)
-obj = bpy.data.objects.new(mesh.name, mesh)
-bpy.context.scene.collection.objects.link(obj)
-bpy.ops.object.select_all(action="DESELECT")
-obj.select_set(True)
-bpy.context.view_layer.objects.active = obj
-bpy.ops.export_scene.fbx(filepath=os.path.join(MODELS, mesh.name + ".fbx"), use_selection=True, axis_forward="X", axis_up="Z",
-                         apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS", mesh_smooth_type="FACE", add_leaf_bones=False, bake_space_transform=True)
-print(f"Berthed: {TAG} {V} {tris}")
+def cloth_line(points, r, slot="Rope", sides=6):
+    """Transport the tube frame around bends, including the vertical sides of sail ties."""
+    tube_b([Vector(P(v)) for v in points], r, slot, sides)
+
+
+def fitted_main():
+    # Drooping hem, raised collar against the mast and pinched sections at each webbing tie.
+    colour = VAR["cover"] or "Dacron"
+    edge = "SailCover" if colour in ("Dacron", "SailCoverTan") else "SailCoverTan"
+    scale = 1.18 if big else 1.0
+    ties = (0.13, 0.37, 0.61, 0.85)
+    def ring(t, a, lift=0.0):
+        x = gx - 0.046 - 0.962 * L * t
+        collar = math.exp(-18*t)
+        r = scale*(1.0-0.39*t)
+        pinch = min(abs(t-u) for u in ties)
+        r *= 1.0-0.11*math.exp(-1600*pinch**2)+0.035*math.sin(49*t+V+2*a)
+        ripple = 0.009*math.cos(11*a+4*t) if not VAR["cover"] else 0.
+        y = (0.151*r+lift+ripple)*math.cos(a)
+        z = gz + 0.092 + 0.16*collar-0.036*t+(0.213*r+lift+0.15*collar+ripple)*math.sin(a)
+        return Vector((x,y,z))
+
+    first = len(bm.verts)
+    stations = [i/100 for i in range(101)]
+    rings = [[bm.verts.new(P(ring(t, j*math.pi/12))) for j in range(24)] for t in stations]
+    for a,b in zip(rings,rings[1:]):
+        for j in range(24):
+            k = (j+1)%24
+            f = bm.faces.new((a[j],a[k],b[k],b[j]))
+            f.material_index = SLOTS.index(colour)
+            f.smooth = True
+    for ends in (list(reversed(rings[0])),rings[-1]):
+        bm.faces.new(ends).material_index = SLOTS.index(colour)
+    for side in (0, math.pi):
+        for seam in ((-0.38,0.66) if VAR["cover"] else (-0.55,-0.15,0.24,0.56)):
+            cloth_line([ring(t,side+seam*math.cos(side),0.002) for t in stations],
+                       0.006 if VAR["cover"] else 0.015, edge if VAR["cover"] else "Dacron")
+    # Move the piping with its cover. Pin the mast, end caps and each strap.
+    for v in bm.verts[first:]:
+        t = max(0., min(1., (gx-0.046-v.co.x)/(0.962*L)))
+        gap = min(abs(t-u) for u in (0., *ties, 1.))
+        free = math.sin(math.pi*0.5*min(1.,max(0.,(gap-0.012)/0.105)))**2
+        motion[v] = (free*(1.9 if VAR["cover"] else 1.1), 12*t+v.co.z*2)
+    for t in ties:
+        # A flat band follows the actual compressed section rather than cutting through the cover.
+        for j in range(24):
+            a,b = j*math.pi/12,(j+1)*math.pi/12
+            sheet([ring(u,v,0.005) for u,v in ((t-.007,a),(t-.007,b),(t+.007,b),(t+.007,a))],edge)
+        for side in (0,math.pi):
+            box(ring(t,side,0.012),(0.027,0.008,0.021),"Stainless")
+    # Topping lift and an adjustable mainsheet led through blocks at the traveller.
+    upper = Vector((gx-L*0.96,0,gz))
+    if "MastheadAft" in S:
+        cloth_line([upper,S["MastheadAft"]],0.0065)
+    if not VAR["tarp"] and V!=5:
+        # The three travellers sit at different heights. A cockpit midpoint leaves
+        # the lower block hanging in midair, particularly over the Catalina 30 cabin.
+        lower = S["Traveler_C"]
+        top = S["Boom_Mainsheet"]
+        cloth_line([lower-Vector((0,0,0.052)), lower],0.013,"Stainless")
+        cloth_line([top, Vector((top.x,0,gz))],0.012,"Stainless")
+        for p in (lower,top):
+            cloth_line([p-Vector((0,0.048,0)),p+Vector((0,0.048,0))],0.047,"BlackPlastic",10)
+        for i in range(4):
+            q = Vector((0,(i-1.5)*0.021,0))
+            cloth_line([lower+q,top+q],0.006)
+
+
+def berth_rig():
+    # Guards, threaded barrels and swages on each shroud, placed using the class's own sockets.
+    for side,tag in ((1,"S"),(-1,"P")):
+        for start,end in (("ChainplateUpper_"+tag,"SpreaderTip_"+tag),("ChainplateLower_"+tag,"LowerTang")):
+            if start not in S or end not in S:
+                continue
+            foot = S[start]
+            d = (S[end]-foot).normalized()
+            for lo,hi,r,slot in [(0.,.065,.017,"Stainless"),(.065,.27,.023,"Deck" if V%2 else "Aluminium"),
+                                 (.27,.30,.019,"BlackPlastic"),(.30,.40,.011,"Stainless")]:
+                cloth_line([foot+lo*d,foot+hi*d],r,slot,8)
+        base = S["MastStep"]+Vector((0.015,side*0.086,0.26))
+        crown = S["MastStep"]+Vector((0.,side*0.058,0.7))
+        # Loops of spare halyard hang off the mast cleat.
+        for j in range(4):
+            loop = [base+Vector((0.073*math.cos(a),side*(0.012*j+0.009*math.cos(a)),
+                                0.186+(0.184+0.008*j)*math.sin(a))) for a in [k*math.pi/12 for k in range(25)]]
+            cloth_line(loop,0.0065,"Rope" if side==1 else "SailCoverRed",5)
+        cloth_line([loop[6],crown],0.008)
+        cloth_line([crown-Vector((0.055,0,0)),crown+Vector((0.055,0,0))],0.012,"Stainless")
+    if VAR["jib"]=="bag":
+        # A folded headsail on the foredeck inside a wide zip bag.
+        def bag(t):
+            x = S["ForestayTack"].x-0.37-t*(1.72 if big else 1.38)
+            return Vector((x,0.035*math.sin(6*t),deck_z(x)+0.152))
+        pts = [bag(i/24) for i in range(25)]
+        tube_b([Vector(P(q)) for q in pts],1.,JIB_SLOT,14,radii=[0.113+0.055*math.sin(i*math.pi/24) for i in range(25)])
+        for t in (0.19,0.79):
+            q=bag(t)
+            y=half_beam(q.x)*0.89
+            cloth_line([(q.x,-y,deck_z(q.x)),q+Vector((0,-0.072,0.15)),q+Vector((0,0.072,0.15)),
+                        (q.x,y,deck_z(q.x))],0.012,"Rope")
+
+
+def boom_tent():
+    # Sloping panels with a stitched ridge, catenary hems and individual tie-downs.
+    colour = "SailCover" if V==4 else "SailCoverTan"
+    trim = "SailCoverTan" if V==4 else "SailCover"
+    def point(t,u,side):
+        xa=gx-0.14 if V==4 else x1-0.04
+        xb=max(x0+0.21,clew.x+0.015)
+        x=xa+(xb-xa)*t
+        wave=math.sin(4*math.pi*t)**2
+        y=half_beam(x)*(0.91-0.045*wave)*u
+        ridge=gz+(0.465 if big else 0.425)-0.178*t
+        z=ridge*(1-u)+(deck_z(x)+0.136+0.044*wave)*u
+        z+=(-0.075+0.016*math.sin(41*t+2*u))*math.sin(math.pi*u)
+        return Vector((x,side*y,z))
+    for side in (1,-1):
+        first = len(bm.verts)
+        for i in range(40):
+            for j in range(10):
+                sheet([point(t/40,u/10,side) for t,u in ((i,j),(i+1,j),(i+1,j+1),(i,j+1))],colour)
+        cloth_line([point(i/40,1.,side) for i in range(41)],0.015,trim)
+        # Hems move with the tent. Ridge, sewn ribs and webbing ties stay fixed.
+        a, b = point(0,0,side), point(1,0,side)
+        for v in bm.verts[first:]:
+            t = (v.co.x-a.x)/(b.x-a.x)
+            u = min(1.,abs(v.co.y)/abs(point(t,1,side).y))
+            free = math.sin(4*math.pi*t)**2 * (0.6*u+math.sin(math.pi*u))
+            motion[v] = (5.2*free, 11*t+2*u+side)
+        for t in (0.,.25,.5,.75,1.):
+            seam=[point(t,j/10,side) for j in range(11)]
+            cloth_line(seam,0.009,trim if t in (0.,1.) else colour)
+            q=seam[-1]
+            end=Vector((q.x,side*(half_beam(q.x)-0.02),deck_z(q.x)))
+            cloth_line([q,end],0.0075)
+            box(q,(0.027,0.014,0.018),"Stainless")
+    cloth_line([point(i/40,0,1) for i in range(41)],0.019,trim)
+
+
+if MOORED:
+    fitted_main()
+    berth_rig()
+    if VAR["tarp"] or V==5:
+        boom_tent()
+
+style = "Moored" if MOORED else "Berthed"
+def export_part(name, bm):
+    mesh = bpy.data.meshes.new(f"SM_{TAG}_{name}")
+    bm.verts.index_update()
+    weights = {v.index: uv for v,uv in motion.items()} if name.startswith("Moored") else {}
+    bm.to_mesh(mesh)
+    tris = sum(len(f.verts) - 2 for f in bm.faces)
+    bm.free()
+    for s in SLOTS:
+        mesh.materials.append(bpy.data.materials.get(s) or bpy.data.materials.new(s))
+    uv = mesh.uv_layers.new(name="UVMap")
+    if weights:
+        for loop in mesh.loops:
+            travel, wave = weights.get(loop.vertex_index, (0., 0.))
+            uv.data[loop.index].uv = (travel, 1.-wave)
+    pack_slots(mesh)
+    obj = bpy.data.objects.new(mesh.name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.export_scene.fbx(filepath=os.path.join(MODELS, mesh.name + ".fbx"), use_selection=True, axis_forward="X", axis_up="Z",
+                             apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS", mesh_smooth_type="FACE", add_leaf_bones=False, bake_space_transform=True)
+    print(f"Berthed: {TAG} {V} {tris}")
+
+
+export_part(style + (f"_{V}" if V else ""), bm)
+if MOORED:
+    if not V and SLIP:
+        export_part("Hitches", hitches)
+    else:
+        hitches.free()
+    if V in (0, 1):
+        bm = bmesh.new()
+        fender(Vector((0, 0, 0)), *FENDER, "FenderBlue" if V else "Deck", bool(V))
+        export_part("FenderBlue" if V else "Fender", bm)
+    # Export the very same coordinates used by the mesh builder, in centimetres.
+    def xyz(v):
+        return "FVector(" + ", ".join(f"{x*100:.3f}" for x in v) + ")"
+    with open(os.path.join(MODELS, "MooringPoints.inl"), "a") as out:
+        if not V:
+            out.write(f"case EBoatType::{TAG}:\n")
+            for rail, end, sag in spans:
+                out.write(f"\tAddLine({xyz(rail)}, {xyz(end)}, {sag*100:.1f});\n")
+            out.write("\tswitch (Dress)\n\t{\n")
+        if burgee is not None:
+            out.write(f"\tcase {V}: B.Burgee = {xyz(burgee[0])}; B.Stay = {xyz(burgee[1]*0.01)}; ")
+        else:
+            out.write(f"\tcase {V}: ")
+        points = ", ".join(map(xyz, eyes[:len(eyes)//2]))
+        out.write(f"AddPairs({str(VAR['fcover']).lower()}, {{{points}}}); break;\n")
+        if V == 5:
+            out.write("\t}\n\tbreak;\n")

@@ -3,6 +3,7 @@
 #include "LakeData.h"
 #include "Marina.h"
 #include "MarinaActor.h"
+#include "DockMotion.h"
 #include "FarRing.h"
 #include "LakeTerrainActor.h"
 #include "SailingGameMode.h"
@@ -970,13 +971,24 @@ TArray<UStaticMesh*> UWorldKitLibrary::BakeMarina(const FString& LakeName)
 	FLakeData Lake;
 	if (!Lake.Load(FLakeData::DefaultDirectory(), LakeName) || !Lake.Marina.IsLoaded()) return Out;
 	FKitGeometry All;
-	AMarinaActor::BuildGeometry(Lake.Marina, &Lake.Terrain, [](const FString&) { return true; }, All, AMarinaActor::HasDockKit());
+	FDockMotion Floating;
+	const bool bKit = AMarinaActor::HasDockKit();
+	AMarinaActor::BuildGeometry(Lake.Marina, &Lake.Terrain, [](const FString&) { return true; }, All, bKit,
+		Lake.Marina.bDockMotion && bKit ? &Floating : nullptr);
 	TMap<FIntPoint, FKitGeometry> Tiles;
 	All.SplitTiles(TileM, Tiles);
 	// docs/bake-hash-skip: a tile whose geometry the sidecar records, and whose asset exists, is returned as loaded (not
 	// dirty: the callers save only dirty packages), so an unchanged tile isn't re-saved with a new LFS object.
 	int32 Skipped = 0, Matched = 0;
-	BakeOrKeepTiles(Tiles, TEXT("Marina"), TEXT("Marina"), Out, Skipped, Matched);
+	BakeOrKeepTiles(Tiles, Lake.Marina.TilePrefix, Lake.Marina.TilePrefix, Out, Skipped, Matched);
+	if (!Floating.Geometry.IsEmpty())
+	{
+		const FString Prefix = Lake.Marina.TilePrefix + TEXT("Float");
+		int32 Kept, Near;
+		BakeOrKeepTiles(Floating.Geometry, Prefix, Prefix, Out, Kept, Near);
+		Skipped += Kept;
+		Matched += Near;
+	}
 	SAIL_LOG(Display, TEXT("Baked the %s marina: %d quads in %d tiles (%d unchanged, kept as saved; %d of them matched within tolerance)"), *LakeName, All.NumQuads(), Out.Num(), Skipped, Matched);
 #endif
 	return Out;
