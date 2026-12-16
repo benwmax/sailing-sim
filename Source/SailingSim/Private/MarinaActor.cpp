@@ -2060,7 +2060,7 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 			{
 				const FVector2D Corner = Slip.FingerB + Along * (S * 0.225);
 				DockPlate(*Surface, Corner - Out * 0.089, Out, Top, 0.178, 0.11);
-				(*Surface)[EKitLook::Steel].Span(Corner, Corner + Out*0.006, 0.11f, Top-0.15f, Top+0.006f);
+				(*Surface)[EKitLook::Steel].Span(Corner, Corner + Out*0.006, 0.11f, float(Top-0.15f), float(Top+0.006f));
 			}
 		}
 		// Cleats at the finger's end and middle (a cast base and two horns along the finger); a piling at its tip.

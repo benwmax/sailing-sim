@@ -226,9 +226,9 @@ namespace ClubGrounds
 				const auto U=FMath::Lerp(A,D,double(I)/Count), V=FMath::Lerp(A,D,double(I+1)/Count);
 				const double Z=Height((U+V)*0.5);
 				W.Paint=FColor(140,91,68,0);
-				W.Span(U,V,0.88,Z-0.24,Z+0.24);
+				W.Span(U,V,0.88f,float(Z-0.24),float(Z+0.24));
 				W.Paint=FColor(67,48,37,Paint);
-				W.Span(U,V,0.74,Z+0.24,Z+0.25);
+				W.Span(U,V,0.74f,float(Z+0.24),float(Z+0.25));
 			}
 		});
 	}
