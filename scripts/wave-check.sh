@@ -4,6 +4,7 @@
 # --map (W3): also sails the sea map (SeaState.h) and writes Artifacts/sea-map-points.csv: SWAN's ten points against
 # the map, the sea before W3 (effective fetch at the point) and the bake's single ray.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/wave-check"

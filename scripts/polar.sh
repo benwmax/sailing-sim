@@ -3,6 +3,7 @@
 # Seconds instead of minutes, for tuning the physics. Usage: scripts/polar.sh [--boat b] [--ar c] [--surf s] [--flow f]
 # [--quick | --scenarios | --easy | --point <tws> <twa> | --sea [gale | checks | surf | trim | orc <hs> <tws> | at <tws> <twa>]]
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/polar-sweep"

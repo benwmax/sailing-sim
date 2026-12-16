@@ -4,6 +4,7 @@
 # and analyses both sides with Tools/wind/puff_shape.py (puff duration, veer at the peak, strength).
 # Usage: scripts/w7-numbers.sh [hours per run]   Needs Data/Wind/raw/asos (Tools/wind/fetch_wind.sh) for the stations.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/w7"

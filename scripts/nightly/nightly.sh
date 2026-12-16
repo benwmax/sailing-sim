@@ -66,18 +66,23 @@ fi
 if ! xcrun metal -v > /dev/null 2>&1; then
 	summary "SKIPPED: the Metal toolchain is missing (run: xcodebuild -downloadComponent MetalToolchain)"; exit 0
 fi
+# One owner covers setup, gate, retries and playthrough. The gate inherits MAC_LOCK_OWNER.
+helper="$(dirname "${BASH_SOURCE[0]}")/../mac-job.sh"
+[[ "$(cd "$(dirname "$0")" && pwd)" != "$N" ]] || helper="$N/mac-job.sh"
+source "$helper" || exit 1
 cd "$ROOT" || exit 1
 git fetch -q origin main || { summary "SKIPPED: git fetch failed"; exit 0; }
 if [[ ! -d "$W" ]]; then git worktree add -q --detach "$W" origin/main || { summary "SKIPPED: no worktree"; exit 0; }; fi
 cd "$W" || exit 1
-git checkout -q --detach -f origin/main
+if ! changes=$(git status --porcelain -uall) || [[ -n "$changes" ]]; then
+    summary "SKIPPED: nightly worktree has local changes"; exit 0
+fi
+git checkout -q --detach origin/main || { summary "SKIPPED: checkout failed"; exit 1; }
 git lfs pull > /dev/null 2>&1
 for D in MetaHumans MetaHumanSources Capture; do
 	[[ -d "$ROOT/Content/Crew/$D" && ! -e "Content/Crew/$D" ]] && ln -s "$ROOT/Content/Crew/$D" "Content/Crew/$D"
 done
 SHA=$(git rev-parse --short HEAD)
-export MAC_LOCK_OWNER="nightly $DAY"
-export MAC_LOCK_WAIT=10800
 # Keep the display awake for the benches (a sleeping display hangs the game at window creation); the desktop must be
 # unlocked. caffeinate ends with the gate.
 caffeinate -dimsu -w $$ &
@@ -86,7 +91,6 @@ GATE=$!
 GAME_LOG="$HOME/Library/Containers/com.benwmax.SailingSim/Data/Library/Logs/SailingSim/SailingSim.log"
 if ! watch_job $GATE "$N/$DAY.gate.txt" Artifacts/build.log Artifacts/test.log Artifacts/package.log Artifacts/gate/test.out "$GAME_LOG"; then
 	pkill -f "$W/Packaged/" 2>/dev/null   # a bench's game is started by open, not by the gate
-	bash scripts/mac-lock.sh drop
 	summary "STALLED main $SHA: $STALL_MSG at $(date -u +%H:%MZ), ended [$STALL_TAIL] ($N/$DAY.gate.txt)"
 	echo "nightly stalled $(date -u +%T): $STALL_MSG"; exit 0
 fi
@@ -104,9 +108,7 @@ FLAPS=(); BREAKS=()
 if [[ -z "$FAILED" && $RC != 0 && -n "$RESULT" ]]; then
 	while read -r VIEW Q FPS REST; do
 		FLOOR=${REST##* }
-		if ! MAC_LOCK_WAIT=3600 bash scripts/mac-lock.sh take; then BREAKS+=("$VIEW $Q $FPS, no rerun (lock)"); continue; fi
 		PIN_HIGH=1 ONLY=$VIEW bash scripts/bench-visual.sh 12 nightly-rerun "$Q" > "$N/$DAY.rerun-$VIEW-$Q.txt" 2>&1
-		bash scripts/mac-lock.sh drop
 		AGAIN=$(awk -v v="$VIEW" -v q="$Q" '$1 == v && $2 == q { print $3 }' "$N/$DAY.rerun-$VIEW-$Q.txt" | tail -1)
 		if [[ -n "$AGAIN" ]] && awk -v a="$AGAIN" -v f="$FLOOR" 'BEGIN { exit !(a >= f) }'; then FLAPS+=("$VIEW $Q: first $FPS, rerun $AGAIN")
 		else BREAKS+=("$VIEW $Q: $FPS, rerun ${AGAIN:-none}, floor $FLOOR"); fi
@@ -116,10 +118,9 @@ fi
 # profile, the first launch to lesson 1's medal screen and back to the title); stills in <date>/playthrough/. It runs
 # whenever the gate packaged the game, under the lock, and a missing screen fails a night that would otherwise pass.
 PLAY=""; PLAYRC=0
-if [[ -d Packaged/Mac/SailingSim.app && -n "$RESULT" ]] && MAC_LOCK_WAIT=3600 bash scripts/mac-lock.sh take; then
+if [[ -d Packaged/Mac/SailingSim.app && -n "$RESULT" ]]; then
 	PLAY=$(bash scripts/nightly/playthrough.sh "$W/Packaged/Mac/SailingSim.app" "$N/$DAY/playthrough" 2>&1 | grep -E "^(keys|pad): " | paste -sd ';' -)
 	[[ "$PLAY" == *FAIL* || -z "$PLAY" ]] && PLAYRC=1
-	bash scripts/mac-lock.sh drop
 	echo "playthrough: ${PLAY:-did not run}"
 fi
 # Every view the gate counted (under or lost) must be one rerun and passed for the night to pass.
