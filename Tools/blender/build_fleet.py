@@ -1201,7 +1201,8 @@ def dinghy_hiking_strap(H, ck):
         path.append((x, 0.0, sole(x) + end_h - (end_h - mid_h) * 4.0 * t * (1.0 - t) - 0.0015))
         secs.append((0.05, 0.003))
     bar(hull, path, secs, "Webbing")   # texture loop (docs/texloop-rubber): woven webbing, not the rubber slot it had been
-    # Padded sleeve and two stitched borders stop short of the webbing folds.
+    # Padded sleeve and two stitched borders stop short of the webbing folds. The sleeve is the strap's own black webbing:
+    # in SailCover it brought the canvas pack onto the dinghy hulls, a fifth slot (SailingSim.Visual.BoatBudget holds 4).
     for a,b in ((.105,.448),(.552,.895)) if TAG == "ILCA7" else ((.135,.865),):
         sleeve, widths = [], []
         for i in range(25):
@@ -1211,7 +1212,7 @@ def dinghy_hiking_strap(H, ck):
             sleeve.append((x,0,h+.002))
             f = min(1,i/2,(24-i)/2)
             widths.append((.052+.025*f,.007+.011*f))
-        bar(hull,sleeve,widths,"SailCover",n=16)
+        bar(hull,sleeve,widths,"Webbing",n=16)
         for side in (-1,1):
             tube(hull,[(x,side*.031,z+.0075) for x,y,z in sleeve[2:-2]],.0016,"Rope",6)
         for k in (2,-3):
