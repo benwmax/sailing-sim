@@ -15,6 +15,7 @@ Usage: blender -b --factory-startup -P build_docks.py -- <out dir>
 """
 import math
 import os
+import random
 import sys
 
 import bpy  # noqa: I001 (first: the bpy module brings bmesh and mathutils)
@@ -321,58 +322,375 @@ def cleat():
     p.export(OUT)
 
 
-def pedestal():
-    """A shore power pedestal (1.12 m): a moulded white post with chamfered corners on a dark base plate, toward the slip
-    (+X) a kWh meter behind its window in a bezel, a breaker door with screws, and two grey receptacle housings with
-    hinged weather lids; a hose bib with its round handle on the side (-Y); the lamp head: a louvred lens under a
-    domed cap."""
-    p = Part("SM_Dock_Pedestal")
-    p.box("Dark", (0, 0, 0.012), (0.165, 0.165, 0.012), bevel=0.006)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            p.bolt("Steel", (sx * 0.14, sy * 0.14, 0.024), d=0.014, h=0.006)
-    p.box("White", (0, 0, 0.05), (0.13, 0.13, 0.03), bevel=0.012)                 # plinth
-    p.box("White", (0, 0, 0.5), (0.12, 0.12, 0.44), bevel=0.028, segments=3)     # the post
-    for z in (0.93, 0.07):                                                       # seams top and bottom
-        p.box("Trim", (0, 0, z), (0.123, 0.123, 0.006), bevel=0.026, segments=3)
-    # the meter: bezel, the dial behind glass
-    p.lathe("Trim", (0.12, 0, 0.78), [(0.07, 0.0), (0.072, 0.008), (0.066, 0.016), (0.06, 0.016)], sides=20, axis="X")
-    p.lathe("White", (0.12, 0, 0.78), [(0.06, 0.008), (0.0, 0.008)], sides=20, axis="X")
-    p.lathe("Glass", (0.12, 0, 0.78), [(0.06, 0.016), (0.045, 0.024), (0.0, 0.026)], sides=20, axis="X")
-    # the breaker door with four screws and a pull
-    p.box("Trim", (0.124, 0, 0.64), (0.006, 0.075, 0.05), bevel=0.004)
-    for sy in (-1, 1):
-        for sz in (-1, 1):
-            p.lathe("Steel", (0.13, sy * 0.064, 0.64 + sz * 0.04), [(0.004, 0.0), (0.0035, 0.002), (0.0, 0.0025)], sides=8, axis="X")
-    p.box("Dark", (0.132, 0, 0.605), (0.004, 0.02, 0.006), bevel=0.002)
-    # two receptacle housings, each with a hinged lid sloping out over the outlet
-    for z in (0.47, 0.32):
-        p.box("Trim", (0.135, 0, z), (0.018, 0.06, 0.055), bevel=0.006)
-        p.box("Trim", (0.16, 0, z + 0.01), (0.014, 0.062, 0.052), bevel=0.012, segments=3, pitch=-12.0)   # the domed lid
-        p.tube("Steel", (0.15, -0.055, z + 0.06), (0.15, 0.055, z + 0.06), 0.005, sides=8)      # its hinge
-        p.box("Dark", (0.155, 0, z - 0.05), (0.01, 0.03, 0.008), bevel=0.003)                  # the cord slot
-    # the hose bib on the side: a flange, the valve body, the spout down, a round handle
-    p.lathe("Steel", (0, -0.12, 0.6), [(0.022, 0.0), (0.022, 0.006), (0.012, 0.008), (0.011, 0.05), (0.0, 0.05)], sides=14, axis="-Y")
-    p.tube("Steel", (0, -0.165, 0.6), (0, -0.168, 0.565), 0.011, 0.012, sides=12)
-    p.lathe("Steel", (0, -0.168, 0.565), [(0.012, 0.0), (0.0135, -0.004), (0.0135, -0.016), (0.0, -0.016)], sides=12)
-    p.tube("Steel", (0, -0.155, 0.61), (0, -0.155, 0.645), 0.004, sides=6)
-    p.sweep("Dark", [(0.022 * math.cos(2 * math.pi * k / 16), -0.155 + 0.022 * math.sin(2 * math.pi * k / 16), 0.65) for k in range(16)],
-            [(0.004, 0.004)] * 16, sides=6, closed=True)
-    for yaw in (0, 90):
-        p.box("Dark", (0, -0.155, 0.65), (0.022, 0.003, 0.003), yaw=yaw)
-    # the rating label and the cable chase at the back
-    p.box("Steel", (0.122, 0, 0.88), (0.002, 0.05, 0.018))
-    p.box("Steel", (-0.122, 0, 0.88), (0.002, 0.05, 0.018))                          # slip number plate at the back
-    # the lamp head: collar, louvred lens, domed cap
-    p.lathe("White", (0, 0, 0.94), [(0.13, 0.0), (0.135, 0.012), (0.115, 0.022)], sides=24)
-    p.lathe("LampGlow", (0, 0, 0.955), [(0.105, 0.0), (0.11, 0.035), (0.105, 0.07)], sides=24)
-    for z in (0.968, 0.99, 1.012):
-        p.lathe("White", (0, 0, z), [(0.106, 0.0), (0.116, 0.002), (0.116, 0.006), (0.106, 0.008)], sides=24)
+# --- The shore power pedestal (detail pass 2, Dec 16 2026) ------------------------------------------------------------
+# Ported from the isolated pedestal study's pass 4 "Wash" body with its hose (docs/dock-hardware/pedestal.md). Built in
+# millimetres and scaled to metres at the end; X toward the slip, Z up, the origin on the deck, 1.12 m to the cap.
+# One Nanite mesh: the study's lighter LOD1 and its seven-section far copy are not used, since Nanite does the distance
+# reduction for the kit's instances. Slots stay the kit's opaque looks. The study drew its weathering (the tide line
+# around the foot, the chips and scuffs) in a dark grey Trim; the game's Trim is near-white, so those faces take Roof
+# (MI_World_Roof, a dark grey) while the housings stay on Trim.
+PD, PS, PW, PT, PG, PL, PF, PR, PWEAR = "Dark", "Steel", "White", "Trim", "Glass", "LampGlow", "Floats", "SafetyRed", "Roof"
+
+
+class _Pedestal(Part):
+    def __init__(self):
+        super().__init__("SM_Dock_Pedestal")
+        for s in (PD, PS, PW, PT, PG, PL, PF, PR, PWEAR):   # the old pedestal's six in its order, then the additions
+            self.slot(s)
+        self.reverse = False
+
+    def _faces(self, faces, slot):
+        super()._faces(faces, slot)
+        if self.reverse:
+            for f in faces:
+                f.normal_flip()
+
+    # Part's sweep frame is left handed: tubes and sweeps come out inside out here.
+    def tube(self, *args, **kwargs):
+        self.reverse = True
+        super().tube(*args, **kwargs)
+        self.reverse = False
+
+    def sweep(self, *args, **kwargs):
+        self.reverse = True
+        super().sweep(*args, **kwargs)
+        self.reverse = False
+
+    def block(self, slot, center, half, bevel=0, **angles):
+        self.box(slot, center, half, 0 if bevel <= 2 else bevel, segments=2 if bevel >= 8 else 1, **angles)
+
+    def shell(self, slot, levels, steps=3):
+        """Rounded square stations (height, half-width, corner radius)."""
+        rings = []
+        for z, h, r in levels:
+            ring = []
+            for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+                for j in range(steps + 1):
+                    a = (i + j / steps) * math.pi / 2
+                    ring.append(self.bm.verts.new((sx * (h - r) + r * math.cos(a), sy * (h - r) + r * math.sin(a), z)))
+            rings.append(ring)
+        faces = [self.bm.faces.new(rings[0][::-1]), self.bm.faces.new(rings[-1])]
+        for a, b in zip(rings, rings[1:]):
+            faces.extend(self.bm.faces.new((a[i - 1], a[i], b[i], b[i - 1])) for i in range(len(a)))
+        self._faces(faces, slot)
+
+    def mark(self, slot, x, y, z, w, h, angle=0, sign=1):
+        """Flush printed detail on a face looking along +X (sign 1) or -X."""
+        a = math.radians(angle)
+        ring = [self.bm.verts.new((x, y + u * math.cos(a) - v * math.sin(a), z + u * math.sin(a) + v * math.cos(a)))
+                for u, v in ((-w, -h), (w, -h), (w, h), (-w, h))]
+        self._faces([self.bm.faces.new(ring[::sign])], slot)
+
+    def screw(self, x, y, z, sign=1):
+        self.lathe(PS, (x, y, z), [(4, .15), (0, 1.8)], 6, "X" if sign > 0 else "-X")
+        self.mark(PD, x + 1.85 * sign, y, z, 2.4, .55, 32, sign)
+
+    def fleck(self, rand, origin, u, v, slot):
+        verts = []
+        for i in range(5):
+            a = i * 2 * math.pi / 5
+            r = rand.uniform(.45, 1)
+            verts.append(self.bm.verts.new(Vector(origin) + r * (math.cos(a) * Vector(u) + math.sin(a) * Vector(v))))
+        center = self.bm.verts.new(origin)
+        self._faces([self.bm.faces.new((center, verts[j - 1], verts[j])) for j in range(5)], slot)
+
+    def export_mm(self, out):
+        """Scale to metres and export like Part.export (box-projected UVs in metres), keeping the modelled normals: no
+        welding or normal recalculation, smooth only across gentle edges (rounder on the hose's rubber)."""
+        bm = self.bm
+        bmesh.ops.scale(bm, vec=(.001,) * 3, verts=bm.verts[:])
+        bm.normal_update()
+        rubber = self.slots.index(PF)
+        for f in bm.faces:
+            f.smooth = True
+            n = f.normal
+            for loop in f.loops:
+                co = loop.vert.co
+                loop[self.uv].uv = (co.y, co.z) if abs(n.x) >= max(abs(n.y), abs(n.z)) else ((co.x, co.z) if abs(n.y) >= abs(n.z) else (co.x, co.y))
+        for e in bm.edges:
+            soft = e.is_manifold and e.link_faces[0].material_index == rubber
+            e.smooth = e.is_manifold and e.calc_face_angle() < math.radians(80 if soft else 36)
+        used = {f.material_index for f in bm.faces}
+        assert used == set(range(len(self.slots))), f"pedestal: unused slots {set(range(len(self.slots))) - used}"
+        tris = sum(len(f.verts) - 2 for f in bm.faces)
+        mesh = bpy.data.meshes.new(self.name)
+        bm.to_mesh(mesh)
+        bm.free()
+        for s in self.slots:
+            mesh.materials.append(bpy.data.materials.get(s) or bpy.data.materials.new(s))
+        obj = bpy.data.objects.new(self.name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        dims = tuple(round(d, 4) for d in obj.dimensions)
+        bpy.ops.export_scene.fbx(filepath=os.path.join(out, self.name + ".fbx"), use_selection=True, apply_unit_scale=True,
+                                 apply_scale_options="FBX_SCALE_UNITS", axis_forward="X", axis_up="Z", bake_space_transform=True,
+                                 mesh_smooth_type="FACE", add_leaf_bones=False)
+        bpy.data.objects.remove(obj)
+        print(f"Docks: {self.name} {tris} (size {dims[0]} x {dims[1]} x {dims[2]} m, {len(self.slots)} slots)")
+
+
+def _ped_housing(p):
+    """The moulded post: a dark deck plate, the chamfered plinth with its grey reveal, the column with a split line down
+    each side, the cap seam; the rear access door with screws and a louvred vent."""
+    p.shell(PD, [(0, 161, 16), (5, 161, 16)])
+    p.shell(PT, [(5, 165, 18), (21, 165, 18), (24, 162, 15)])
+    p.shell(PD, [(24, 137, 31), (30, 137, 31)])
+    p.shell(PW, [(30, 134, 31), (38, 134, 31), (64, 125, 28), (69, 122, 27)])
+    p.shell(PT, [(69, 121, 26), (73, 121, 26)])
+    p.shell(PW, [(73, 122, 28), (78, 122, 28), (84, 120, 26), (238, 120, 26), (916, 120, 26), (921, 122, 28), (926, 122, 28)])
+    p.shell(PD, [(926, 121, 27), (930, 121, 27)])
+    p.shell(PW, [(930, 123, 29), (944, 123, 29), (951, 118, 24)])
+    for x in (-142, 142):
+        for y in (-142, 142):
+            p.lathe(PS, (x, y, 24), [(14, 0), (13, 3), (0, 3)], 10)
+            p.lathe(PS, (x, y, 27), [(10, 0), (10, 7), (8, 9), (0, 9)], 6)
+            p.lathe(PT, (x, y, 36), [(5, 0), (4, 4), (0, 4)], 6)
+    for side in (-1, 1):
+        p.box(PT, (0, side * 120, 500), (1.9, .45, 416))                 # the split line between the shell halves
+        for x in (-3.6, 3.6):
+            p.block(PW, (x, side * 120, 500), (1.8, 1.25, 415), 1)
+    p.block(PT, (-120, 0, 483), (2, 85, 365), 1.8)
+    p.block(PW, (-122, 0, 483), (3, 82, 362), 2.8)
+    for y in (-70, 70):
+        for z in (138, 482, 828):
+            p.screw(-125, y, z, -1)
+    for z in range(708, 794, 17):
+        p.box(PD, (-125, 0, z), (1, 55, 3))
+        p.block(PW, (-129, 0, z + 4), (5, 58, 3), 2, pitch=22)
+
+
+def _ped_foot_wear(p):
+    """The grey plate edge goes dark at the deck, the plinth's lower bevel wears to grey, and chips cluster along the
+    moulded seam."""
+    for f in p.bm.faces:
+        z = f.calc_center_median().z
+        if f.material_index == p.slots.index(PT) and z < 21:
+            f.material_index = p.slots.index(PD)
+        if f.material_index == p.slots.index(PW) and z < 38:
+            f.material_index = p.slots.index(PWEAR)
+    rng = random.Random(76)
+    for side in range(4):
+        c, s = math.cos(side * math.pi / 2), math.sin(side * math.pi / 2)
+        for anchor in (-79, -31, 43, 77):
+            for dx in (0, 10, -7, 4):
+                y = anchor + dx + rng.uniform(-2, 2)
+                z = 86 if dx == 0 else rng.uniform(88, 110)
+                w = rng.uniform(4, 7) if dx == 0 else rng.uniform(.9, 2.8)
+                h = rng.uniform(2, 5) if dx == 0 else rng.uniform(1, 3.3)
+                ring = [p.bm.verts.new((120.4 * c - (y + u * w) * s, 120.4 * s + (y + u * w) * c, max(84.1, z + h * v)))
+                        for u, v in ((-1, -.35), (.45, -1), (1, .4), (-.42, 1))]
+                p._faces([p.bm.faces.new(ring)], PWEAR)
+
+
+def _ped_beacon(p):
+    """The lamp head: a collar, the glowing lens behind three rings and four posts, a dark seam under the domed cap."""
+    p.lathe(PT, (0, 0, 946), [(117, 0), (135, 7), (135, 12), (111, 15)], 24)
+    p.lathe(PW, (0, 0, 953), [(133, 0), (137, 4), (137, 9), (131, 12), (102, 12)], 24)
+    p.lathe(PL, (0, 0, 962), [(104, 0), (110, 40), (104, 84)], 24)
+    for z in (977, 1001, 1025):
+        p.lathe(PW, (0, 0, z), [(105, 0), (119, 2), (119, 7), (105, 9)], 24)
     for k in range(4):
-        a = math.pi / 4 + k * math.pi / 2
-        p.box("White", (0.108 * math.cos(a), 0.108 * math.sin(a), 0.99), (0.008, 0.008, 0.036), yaw=math.degrees(a))
-    p.lathe("White", (0, 0, 1.025), [(0.14, 0.0), (0.145, 0.012), (0.138, 0.024), (0.11, 0.05), (0.06, 0.068), (0.0, 0.074)], sides=24)
-    p.export(OUT)
+        a = 45 + 90 * k
+        p.block(PW, (113 * math.cos(math.radians(a)), 113 * math.sin(math.radians(a)), 1003), (7, 6, 41), 2, yaw=a)
+    p.lathe(PD, (0, 0, 1041), [(103, 0), (137, 0), (137, 6)], 36)
+    p.lathe(PW, (0, 0, 1045), [(135, 0), (144, 2), (145, 8), (143, 15), (132, 28), (111, 46), (77, 63), (40, 73), (0, 75)], 36)
+
+
+def _ped_meter(p):
+    """The kWh meter toward the slip: a bezel, a dark face behind opaque glass with a printed scale (the last five ticks
+    red), a needle, a six-digit counter; above it the rating plate with two screws."""
+    def dial(slot, profile, sides=28):
+        p.lathe(slot, (119, 0, 783), profile, sides, "X")
+    dial(PD, [(76, 0), (76, 5), (68, 8)])
+    dial(PS, [(72, 5), (73, 11), (69, 18), (64, 19), (62, 16)])
+    dial(PD, [(62, 16), (60, 18), (58, 16)])
+    dial(PG, [(58, 16), (0, 16)])
+    for i in range(31):
+        a = math.radians(210 - 8 * i)
+        major = i % 5 == 0
+        radius = 48 if major else 51
+        p.mark(PR if i >= 26 else PW, 135.7, radius * math.cos(a), 783 + radius * math.sin(a),
+               7 if major else 4, 1.65 if major else .9, 210 - 8 * i)
+    p.box(PW, (137, -7, 802), (1, 2.1, 23), roll=20)
+    dial(PD, [(7, 16), (7, 20), (0, 20)], 16)
+    dial(PS, [(4, 20), (0, 21)], 12)
+    p.block(PD, (136, 0, 759), (1, 33, 11))
+    for j, n in enumerate((0, 1, 4, 8, 2, 6)):
+        y = (j - 2.5) * 9.7
+        for k, (dy, dz) in enumerate(((0, 6), (3, 3), (3, -3), (0, -6), (-3, -3), (-3, 3), (0, 0))):
+            if str(k) in ("012345", "12", "01346", "01236", "1256", "02356", "023456", "012", "0123456")[n]:
+                p.mark(PW if j < 5 else PR, 137.7, y + dy, 759 + dz, 2.55, .85, 0 if dy == 0 else 90)
+    p.block(PS, (122, 0, 888), (2.5, 61, 16), 2)
+    for y in (-51, 51):
+        p.screw(124.5, y, 888)
+    for y in range(-36, 37, 12):
+        p.mark(PD, 125, y, 888, 3, 7, -25)
+
+
+def _ped_distribution(p):
+    """The breaker panel with two red-tabbed breakers, and two receptacle housings with hinged, drip-lipped lids."""
+    p.block(PT, (126, 0, 633), (9, 81, 51), 5)
+    p.block(PD, (135, 0, 633), (3, 64, 39), 2)
+    for y in (-29, 29):
+        p.block(PW, (139, y, 633), (5, 23, 33), 3)
+        p.block(PD, (147, y, 636), (7, 16, 18), 2, pitch=-14)
+        p.block(PR, (154, y, 643), (4, 19, 6), 1)
+        p.box(PT, (144, y, 610), (.5, 12, 2))
+        for z in (593, 673):
+            p.screw(135, 2.4 * y, z)
+    for z in (464, 297):
+        p.block(PT, (133, 0, z), (16, 68, 64), 7)
+        p.block(PD, (150, 0, z), (4, 64, 59), 3)
+        p.block(PT, (159, 0, z + 4), (11, 61, 53), 9, pitch=-9)          # the lid, its drip lip proud at the lower edge
+        p.block(PD, (155, 0, z - 54), (10, 28, 7), 3)
+        p.block(PW, (176.01053, 0, z - 41), (6, 36, 6), 3)
+        p.tube(PS, (151, -67, z + 60), (151, 67, z + 60), 5, sides=6)
+        for y in (-49, 0, 49):
+            p.tube(PT, (151, y - 15, z + 60), (151, y + 15, z + 60), 9, sides=8)
+            p.block(PT, (153, y, z + 52), (7, 14, 9), 2)
+        for y in (-65, 65):
+            p.tube(PS, (151, y - 3, z + 60), (151, y + 3, z + 60), 7, sides=6)
+        for y in (-51, 51):
+            p.screw(149, y, z - 57)
+        for dz in (-22, -13, -4):
+            p.box(PT, (171.8 - dz * .158, 0, z + dz), (2.5, 33, 2.35), 1.6, segments=1, pitch=-9)
+        p.block(PW, (167.8, 0, z + 23), (1.8, 23, 10), 1, pitch=-9)
+        for y in (-6, 6):
+            p.box(PD, (169.8, y, z + 23), (.5, 2, 5), pitch=-9)
+
+
+def _ped_water(p):
+    """The hose bib on the side (-Y): a flange, the valve body and threaded spout, a red wheel handle."""
+    p.lathe(PS, (0, -119, 600), [(22, 0), (22, 7), (12, 10), (11, 54), (0, 54)], 12, "-Y")
+    p.tube(PS, (0, -168, 600), (0, -168, 549), 11, 13.5, sides=12)
+    p.tube(PS, (0, -155, 606), (0, -155, 649), 5, sides=8)
+    for z in (553, 558, 563):
+        p.lathe(PS, (0, -168, z), [(12, 0), (13.5, 2), (12, 4)], 10)
+    p.lathe(PD, (0, -168, 548.8), [(0, 0), (9, 0), (9, 1)], 16)
+    p.lathe(PS, (0, -155, 609), [(10, 0), (10, 10), (8, 12), (0, 12)], 6)
+    pts = [(22 * math.cos(i * math.pi / 10), -155 + 22 * math.sin(i * math.pi / 10), 650) for i in range(20)]
+    p.sweep(PR, pts, [(4.5, 4.5)] * 20, 5, closed=True)
+    for a in (0, 90):
+        p.block(PR, (0, -155, 650), (22, 3, 3), 1, yaw=a)
+    p.lathe(PS, (0, -155, 653), [(6, 0), (6, 3), (0, 3)], 6)
+    for x in (-15, 15):
+        p.lathe(PT, (x, -126, 600), [(3, 0), (3, 2), (0, 2)], 8, "-Y")
+
+
+def _ped_hose(p):
+    """A coiled water hose hung on a bracket under the bib, its coupling on the tap."""
+    pts = [(0, -168, 535), (1, -168, 513), (12, -168, 494), (27, -168, 480)]
+    for i in range(76):
+        a = math.pi / 3 - 5 * math.pi * i / 75
+        pts.append((88 * math.cos(a), -168 + 37 * i / 75, 342 + 144 * math.sin(a)))
+    p.sweep(PF, pts, [(7, 7)] * len(pts), 6, up=(0, 1, 0))
+    p.lathe(PS, (0, -168, 529), [(9, 0), (12, 4), (12, 21), (0, 21)], 8)
+    d = (Vector(pts[-1]) - Vector(pts[-2])).normalized()
+    end = Vector(pts[-1])
+    p.tube(PS, end - d * 5, end + d * 19, 10, sides=8)
+    p.block(PT, (0, -145, 473), (26, 26, 5), 3)
+    p.block(PT, (0, -174, 479), (26, 4, 14), 3)
+    p.block(PT, (0, -123, 454), (26, 4, 20), 3)
+    for x in (-16, 16):
+        p.lathe(PS, (x, -127, 451), [(4, 0), (4, 2), (0, 2)], 8, "-Y")
+    p.tube(PD, end + d * 19, end + d * 19.4, 6, sides=8)
+    for z in (536, 541, 546):
+        p.lathe(PT, (0, -168, z), [(11, 0), (13, 1), (11, 3)], 8)
+
+
+def _ped_scars(p):
+    """Small paint losses on the column and plinth, and scuffed lids."""
+    rand = random.Random(57)
+    for side in (-1, 1):
+        for _ in range(9):
+            x = rand.choice((-1, 1)) * rand.uniform(60, 91)
+            z = rand.choice((rand.uniform(95, 180), rand.uniform(858, 911)))
+            p.fleck(rand, (x, 120.18 * side, z), (-side * rand.uniform(1.5, 4.5), 0, 0), (0, 0, rand.uniform(3, 10)), PWEAR)
+        for _ in range(8):
+            x = rand.uniform(-91, 91)
+            p.fleck(rand, (x, 134.2 * side, 34), (-side * rand.uniform(1, 10), 0, 0), (0, 0, 3.9), PWEAR)
+            p.fleck(rand, (134.2 * side, x, 34), (0, side * rand.uniform(1, 9), 0), (0, 0, 3.9), PWEAR)
+    for side in (-1, 1):                     # along the rolled front shoulders, following the 26 mm radius
+        for z in (121, 132, 178, 301, 307, 510, 678, 683, 869):
+            a = side * rand.choice((1, 3, 5)) * math.pi / 12
+            normal = Vector((math.cos(a), math.sin(a), 0))
+            tangent = Vector((-math.sin(a), math.cos(a), 0))
+            center = Vector((94, side * 94, z + rand.uniform(-8, 8)))
+            center += (26 * math.cos(math.pi / 12) + .2) * normal + rand.uniform(-2, 2) * tangent
+            p.fleck(rand, center, rand.uniform(1.3, 4) * tangent, (0, 0, rand.uniform(3, 12)), PWEAR)
+    for z in (297, 464):
+        for _ in range(9):
+            y = rand.choice((-1, 1)) * rand.uniform(39, 49)
+            dz = rand.uniform(-40, 40)
+            p.fleck(rand, (170.4 - .15838 * dz, y, z + 4 + dz), (0, rand.uniform(2, 5), 0), (-.32, 0, 2), PS)
+
+
+def _ped_tide_line(p):
+    """An uneven grime line around the foot, cut into the column's own faces so it can't flicker or lift away."""
+    bm = p.bm
+    rng = random.Random(148)
+    ring = [v for v in bm.verts if v.co.z == 238 and max(abs(v.co.x), abs(v.co.y)) <= 120]
+    assert len(ring) == 16, len(ring)
+    spans = [e for e in bm.edges if all(v in ring for v in e.verts) and e.calc_length() > 180]
+    assert len(spans) == 4
+    for v in ring:
+        v.co.z = rng.uniform(89, 99)
+    for e in spans:                          # short dry stretches and a few taller tongues at the corners
+        a = e.verts[0]
+        last = 0
+        for t, z in [(.04, 95), (.08, 89), (.17, 91), (.27, 86), (.39, 87), (.415, 93), (.44, 92), (.49, 88), (.71, 85),
+                     (.74, 90), (.83, 87), (.94, 94)]:
+            _, a = bmesh.utils.edge_split(e, a, (t - last) / (1 - last))
+            a.co.z = max(85, z + rng.uniform(-3, 3))
+            last = t
+            ring.append(a)
+    affected = {f for v in ring for f in v.link_faces}
+    for f in affected:
+        if min(v.co.z for v in f.verts) < 85:
+            f.material_index = p.slots.index(PWEAR)
+    bmesh.ops.triangulate(bm, faces=[f for f in affected if len(f.verts) > 4])
+
+
+def _ped_splash(p):
+    """Worn patches tapering up the plinth's bevel, grouped near the corners, one clean stretch a side."""
+    rng = random.Random(41)
+    for side in range(4):
+        c, s = math.cos(side * math.pi / 2), math.sin(side * math.pi / 2)
+
+        def patch(points):
+            ring = []
+            for u, h in points:
+                radius = 134.45 - 9 * h / 26             # the bevel runs from radius 134 at 38 mm to 125 at 64 mm
+                ring.append(p.bm.verts.new((radius * c - u * s, radius * s + u * c, 38 + h)))
+            p._faces([p.bm.faces.new(ring)], PWEAR)
+
+        groups = [(-85, -59, 37, 81), (-72, 12, 54, 86), (-85, -48, -19, 74), (-79, -45, 54, 81)]
+        for i, u in enumerate(groups[side]):
+            w = (11, 5, 8, 10)[i]
+            h = rng.uniform(4, 8) if i in (0, 3) else rng.uniform(2, 4)
+            peak = rng.uniform(-.54, .55) * w
+            patch([(u - w, 0), (u + w, 0), (u + w * .8, h * .55), (u + peak, h), (u - w * .77, h * .47)])
+            patch([(u + peak - 2, h + 1), (u + peak + 2, h + 1.5), (u + peak, h + 3.5)])
+            if i in (0, 3):
+                patch([(u - 10, h + .5), (u - 7, h + 1), (u - 9, h + 4)])
+
+
+def pedestal():
+    """A shore power pedestal (1.12 m): a moulded white post on a dark deck plate with a weathered foot; toward the slip
+    (+X) a kWh meter, the breaker panel and two lidded receptacle housings; a hose bib and a coiled hose on the side
+    (-Y); a rear access door and vent; the lamp head under a domed cap."""
+    p = _Pedestal()
+    _ped_housing(p)
+    _ped_foot_wear(p)
+    for build in (_ped_beacon, _ped_meter, _ped_distribution, _ped_water):
+        build(p)
+    _ped_scars(p)
+    _ped_tide_line(p)
+    _ped_splash(p)
+    _ped_hose(p)
+    p.export_mm(OUT)
 
 
 def dock_box():
