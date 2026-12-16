@@ -586,7 +586,10 @@ namespace
 				}
 				else
 				{
-					RopeLay::PlaceRings(Dense[K], kRopeRings, 0.35, Rings[K]);
+					// (A loose rope's line can be metres long and wrap a sailor's hips on the way: its rings are packed harder
+					// where it bends, or the straight spans between them cut the wrap's chord through the body, which no lift
+					// clears against an upright trunk: Bluebonnet's lazy jib sheet, SailingSim.Visual.SheetClearance.)
+					RopeLay::PlaceRings(Dense[K], kRopeRings, Loosened[K] ? 1.5 : 0.35, Rings[K]);
 				}
 				// (a line that touched nothing, near no sailor and clear of the lifelines has no span to check; a loose rope's
 				// rings are always checked: its own boat is the lay's grown by a cell, and nothing of the crew is thin to it)
