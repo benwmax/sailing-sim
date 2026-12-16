@@ -11,6 +11,7 @@
 #include "CourseMarks.h"
 #include "GreenWater.h"
 #include "GaleSpray.h"
+#include "RopeDrape.h"
 #include "SailingFrame.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "BenchRunner.h"
@@ -143,27 +144,8 @@ namespace
 	/** The classic lay's drape (AI boats, ghosts, -SailingClassicRopes): a rope under tension bridges the things it rests
 	 *  on. A single lifted ring made a spike in the rope; instead the lift follows its upper convex hull between contacts,
 	 *  which keeps the free parabola's curve between them. It only raises rings, and both fittings stay where they are.
-	 *  (Ported from codex/sheet-hull-clearance 01036d175; docs/sheet-clearance.) */
-	void BridgeSupports(FRigLine& L)
-	{
-		int32 Support[kLineSegments + 1];
-		int32 Count = 0;
-		for (int32 I = 0; I <= kLineSegments; ++I)
-		{
-			while (Count >= 2)
-			{
-				const int32 A = Support[Count - 2], B = Support[Count - 1];
-				if ((L.Lift[B] - L.Lift[A]) * (I - B) > (L.Lift[I] - L.Lift[B]) * (B - A)) break;
-				--Count;
-			}
-			Support[Count++] = I;
-		}
-		for (int32 K = 1; K < Count; ++K)
-		{
-			const int32 A = Support[K - 1], B = Support[K];
-			for (int32 I = A + 1; I < B; ++I) L.Lift[I] = FMath::Lerp(L.Lift[A], L.Lift[B], float(I - A) / (B - A));
-		}
-	}
+	 *  (Ported from codex/sheet-hull-clearance 01036d175; docs/sheet-clearance. Sailing::BridgeLift, RopeDrape.h.) */
+	void BridgeSupports(FRigLine& L) { Sailing::BridgeLift(L.Lift, kLineSegments); }
 
 	/** Mid-span sag of a line of length L with a small extra length fraction e: a parabola with e = 8/3 (s/L)^2. */
 	float SagFor(float LengthCm, float Slack)
@@ -1355,7 +1337,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// Rope lay (docs/rope-lay): the player's boat's ropes lie over the boat, run on through their blocks and wrap the winch;
 	// AI boats and the ghost keep the free curve and the old drape. -SailingClassicRopes compares.
 	static SailingArgs::FCachedFlag ClassicRopesArg(TEXT("SailingClassicRopes"));
-	const bool bFineRopes = !bTrafficBoat && !bGhost && !ClassicRopesArg.Get();
+	const bool bFineRopes = !bTrafficBoat && !bGhost && !ClassicRopesArg.Get() && !bClassicRopesForTests;
 	// Rope physics (docs/rope-sim/, RopeLoose.h): the player's boat's slack ropes are loose ropes, on Medium and up;
 	// -SailingNoRopeSim keeps the lay alone.
 	static SailingArgs::FCachedFlag NoRopeSimArg(TEXT("SailingNoRopeSim"));

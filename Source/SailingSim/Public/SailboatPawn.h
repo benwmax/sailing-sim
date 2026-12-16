@@ -371,6 +371,7 @@ public:
 	/** Replays: each run (from a reset, a drill or a race start) is recorded; watch the last one (,) or sail against
 	 *  it as a ghost (Tab > Ghost). Photo mode (9) freezes the world for pictures. */
 	UPROPERTY() bool bGhost = false;
+	bool bClassicRopesForTests = false;
 	/** The gallery's whole boat (G3): a traffic-mode boat drawn as the player's (the hero J/22), set before spawning ends. */
 	UPROPERTY() bool bGalleryDisplay = false;  // a traffic-mode actor drawn translucent: the replay's boat
 	void BeginRun(const FString& Label);
@@ -994,6 +995,8 @@ public:
 	void HoldForTests(double TwaDeg, double WindKnots);
 	/** The autopilot's new true wind angle, sailing on (SailingSim.Visual.SheetClearance: through a tack or a gybe). */
 	void RetargetForTests(double TwaDeg) { DemoPilot.TargetTWADeg = TwaDeg; DemoBaseTwa = TwaDeg; }
+	/** Draws her ropes with the classic lay AI boats and ghosts use (BridgeSupports), for SailingSim.Visual.SheetClearanceClassic. */
+	void SetClassicRopesForTests(bool bOn) { bClassicRopesForTests = bOn; }
 	struct FRigLineSample { FVector A, B, Sag; float RadiusCm = 0.f; const TCHAR* Name = TEXT(""); TArray<FVector> Points; /* the drawn centreline */ };
 	const TArray<FRigLineSample>& GetRigLineSamples() const { return RigLineSamples; }
 	bool HasModelTravelerBridge() const { return bModelTravelerBridge; }

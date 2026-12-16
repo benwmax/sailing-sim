@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 #include "BareTestWorld.h"
 #include "BoatModel.h"
+#include "RopeDrape.h"
 #include "CrewPose.h"
 #include "SailboatPawn.h"
 #include "SailingSettings.h"
@@ -548,207 +549,272 @@ bool FVisualTrimmerTailsJibTest::RunTest(const FString& Parameters)
  *    floor under a sailor is sat or lain on: the maxi's crew on a lazy sheet),
  * each in more than 2 samples of a boat.
  */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualSheetClearanceTest, "SailingSim.Visual.SheetClearance", RigClearanceFlags)
-bool FVisualSheetClearanceTest::RunTest(const FString& Parameters)
+namespace
 {
-	const FScopedShowCrew ShowCrewOn;   // the figures drawn and posed (Settings > Show crew is off by default)
-	using namespace Sailing;
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("SailingSheetClearanceWorld"));
-	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
-	Context.SetCurrentWorld(World);
-	World->InitializeActorsForPlay(FURL());
-	World->GetWorldSettings()->NotifyBeginPlay();
-	World->SpawnActor<AWaterSurface>(FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator);
-	ASailboatPawn* Pawn = World->SpawnActor<ASailboatPawn>(FVector(1000.f, 0.f, 0.f), FRotator(0.f, 90.f, 0.f));
-	if (!TestNotNull(TEXT("Boat spawns"), Pawn))
+	/** The running lines' audit, with the player's fine rope lay or the classic lay the AI boats and ghosts draw. */
+	bool RunSheetClearance(FAutomationTestBase& T, bool bClassic)
 	{
-		World->EndPlay(EEndPlayReason::Quit);   // before the world goes (BareTestWorld.h)
-		GEngine->DestroyWorldContext(World);
-		World->DestroyWorld(false);
-		return false;
-	}
-	auto Tick = [&](int32 Frames)
-	{
-		for (int32 F = 0; F < Frames; ++F)
+		const FScopedShowCrew ShowCrewOn;   // the figures drawn and posed (Settings > Show crew is off by default)
+		using namespace Sailing;
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("SailingSheetClearanceWorld"));
+		FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+		Context.SetCurrentWorld(World);
+		World->InitializeActorsForPlay(FURL());
+		World->GetWorldSettings()->NotifyBeginPlay();
+		World->SpawnActor<AWaterSurface>(FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator);
+		ASailboatPawn* Pawn = World->SpawnActor<ASailboatPawn>(FVector(1000.f, 0.f, 0.f), FRotator(0.f, 90.f, 0.f));
+		if (!T.TestNotNull(TEXT("Boat spawns"), Pawn))
 		{
-			++GFrameCounter;
-			World->Tick(LEVELTICK_All, 1.f / 30.f);
+			World->EndPlay(EEndPlayReason::Quit);   // before the world goes (BareTestWorld.h)
+			GEngine->DestroyWorldContext(World);
+			World->DestroyWorld(false);
+			return false;
 		}
-	};
-	auto IsRunning = [](const FString& What) { return What.Contains(TEXT("sheet")) || What == TEXT("vang"); };
-
-	TMap<FString, int32> Found, Fails;
-	TMap<FString, FString> Where;
-	int32 Checked = 0;
-	auto Note = [&](TMap<FString, int32>& Map, const FString& Key, const FString& Detail)
-	{
-		int32& N = Map.FindOrAdd(Key);
-		if (N++ == 0 && !Where.Contains(Key)) Where.Add(Key, Detail);
-	};
-
-	for (int32 Type = 0; Type < int32(EBoatType::Count); ++Type)
-	{
-		if (IsSquareRigged(EBoatType(Type))) continue; // The frigate: her rig and crew are checked once her model is in the game (docs/ship-rig/).
-		Pawn->SetBoat(Type);
-		Tick(2);
-		const FBoatConfig& Cfg = Pawn->GetBoatModel().GetConfig();
-		const double HullDepth = Pawn->GetBoatModel().HullDepth();
-		const bool bBridge = Pawn->HasModelTravelerBridge();
-		const bool bLifelines = CrewHasLifelines(Cfg);
-		const FString BoatName = ANSI_TO_TCHAR(BoatTypeName(Cfg.Type));
-
-		auto Check = [&](const FString& State)
+		Pawn->SetClassicRopesForTests(bClassic);
+		auto Tick = [&](int32 Frames)
 		{
-			const FTransform Root = Pawn->BoatRoot->GetComponentTransform();
-			struct FBoneSeg { FVector A, B; double R; FString Name; int32 Crew; };
-			TArray<FBoneSeg> Bones;
-			TArray<FVector> Hands;
-			const TArray<TObjectPtr<USkeletalMeshComponent>>& Crew = Pawn->GetCrewMeshes();
-			for (int32 I = 0; I < Crew.Num(); ++I)
+			for (int32 F = 0; F < Frames; ++F)
 			{
-				const USkeletalMeshComponent* M = Crew[I];
-				if (!M || !M->IsVisible() || !M->GetSkeletalMeshAsset()) continue;
-				const FReferenceSkeleton& Ref = M->GetSkeletalMeshAsset()->GetRefSkeleton();
-				for (int32 B = 1; B < Ref.GetNum(); ++B)
-				{
-					const FString Bone = Ref.GetBoneName(B).ToString();
-					if (Bone == TEXT("hand_l") || Bone == TEXT("hand_r")) Hands.Add(Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(B), EBoneSpaces::WorldSpace)));
-					const double R = FleshCm(Bone);
-					const int32 Parent = Ref.GetParentIndex(B);
-					if (R < 0.0 || Parent < 0 || FleshCm(Ref.GetBoneName(Parent).ToString()) < 0.0) continue;
-					Bones.Add({ Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(Parent), EBoneSpaces::WorldSpace)),
-						Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(B), EBoneSpaces::WorldSpace)), R, Bone, I });
-				}
+				++GFrameCounter;
+				World->Tick(LEVELTICK_All, 1.f / 30.f);
 			}
-			// The standing rig the sheets mustn't pass through, and the mast (its foot at the deck to its head).
-			struct FWire { FVector A, B; double R; FString Name; };
-			TArray<FWire> Wires;
-			for (const ASailboatPawn::FRigLineSample& L : Pawn->GetRigLineSamples())
+		};
+		auto IsRunning = [](const FString& What) { return What.Contains(TEXT("sheet")) || What == TEXT("vang"); };
+
+		TMap<FString, int32> Found, Fails;
+		TMap<FString, FString> Where;
+		int32 Checked = 0;
+		auto Note = [&](TMap<FString, int32>& Map, const FString& Key, const FString& Detail)
+		{
+			int32& N = Map.FindOrAdd(Key);
+			if (N++ == 0 && !Where.Contains(Key)) Where.Add(Key, Detail);
+		};
+
+		for (int32 Type = 0; Type < int32(EBoatType::Count); ++Type)
+		{
+			if (IsSquareRigged(EBoatType(Type))) continue; // The frigate: her rig and crew are checked once her model is in the game (docs/ship-rig/).
+			Pawn->SetBoat(Type);
+			Tick(2);
+			const FBoatConfig& Cfg = Pawn->GetBoatModel().GetConfig();
+			const double HullDepth = Pawn->GetBoatModel().HullDepth();
+			const bool bBridge = Pawn->HasModelTravelerBridge();
+			const bool bLifelines = CrewHasLifelines(Cfg);
+			const FString BoatName = ANSI_TO_TCHAR(BoatTypeName(Cfg.Type));
+
+			auto Check = [&](const FString& State)
 			{
-				const FString What = L.Name;
-				if (!IsRunning(What) && What != TEXT("tiller extension")) Wires.Add({ L.A, L.B, L.RadiusCm, What });
-			}
-			Wires.Add({ FVector(Cfg.MastX, 0.0, Cfg.Hulls[0].SheerZ) * CmPerMeter, FVector(Cfg.MastX, 0.0, Cfg.MastheadZ) * CmPerMeter, 0.5 * Cfg.MastDiameter * CmPerMeter, TEXT("mast") });
-			for (const ASailboatPawn::FRigLineSample& L : Pawn->GetRigLineSamples())
-			{
-				const FString What = L.Name;
-				if (!IsRunning(What)) continue;
-				const double Len = FVector::Dist(L.A, L.B);
-				if (Len < 5.0) continue;
-				const bool bHeld = What.Contains(TEXT("tail"));
-				const FString At = FString::Printf(TEXT("%s; the line (%.0f, %.0f, %.0f) to (%.0f, %.0f, %.0f)"), *State, L.A.X, L.A.Y, L.A.Z, L.B.X, L.B.Y, L.B.Z);
-				// A line drawn much longer than the distance between its ends (listed, not failed: the rope lay's knots and coiled
-				// tails are long on purpose; a spike over a buried fitting shows here too).
-				double Arc = 0.0;
-				for (int32 I = 1; I < L.Points.Num(); ++I) Arc += FVector::Dist(L.Points[I - 1], L.Points[I]);
-				if (Arc > Len * 1.4 + 10.0)
+				const FTransform Root = Pawn->BoatRoot->GetComponentTransform();
+				struct FBoneSeg { FVector A, B; double R; FString Name; int32 Crew; };
+				TArray<FBoneSeg> Bones;
+				TArray<FVector> Hands;
+				const TArray<TObjectPtr<USkeletalMeshComponent>>& Crew = Pawn->GetCrewMeshes();
+				for (int32 I = 0; I < Crew.Num(); ++I)
 				{
-					Note(Found, FString::Printf(TEXT("%s: %s drawn long"), *BoatName, *What), FString::Printf(TEXT("%.1f cm drawn, %.1f cm between ends, %s"), Arc, Len, *At));
-				}
-				constexpr int32 NumU = 32;
-				for (int32 K = 1; K < NumU; ++K)
-				{
-					const double U = double(K) / NumU;
-					const FVector P = LinePoint(L, U);
-					const double FromEnd = FMath::Min(U, 1.0 - U) * Len;
-					if (FromEnd < FMath::Max(6.0, 4.0 * L.RadiusCm)) continue;
-					++Checked;
-					const double Depth = DepthInBoat(Cfg, HullDepth, P, bBridge);
-					if (Depth > L.RadiusCm + 1.5)
+					const USkeletalMeshComponent* M = Crew[I];
+					if (!M || !M->IsVisible() || !M->GetSkeletalMeshAsset()) continue;
+					const FReferenceSkeleton& Ref = M->GetSkeletalMeshAsset()->GetRefSkeleton();
+					for (int32 B = 1; B < Ref.GetNum(); ++B)
 					{
-						Note(Found, FString::Printf(TEXT("%s: %s inside the boat"), *BoatName, *What), FString::Printf(TEXT("%.1f cm deep at (%.0f, %.0f, %.0f), %s"), Depth, P.X, P.Y, P.Z, *At));
-						if (Depth > 10.0 && FromEnd > 40.0) Note(Fails, FString::Printf(TEXT("%s: %s more than 10 cm into the boat"), *BoatName, *What), FString::Printf(TEXT("%.0f cm at (%.0f, %.0f, %.0f), %s"), Depth, P.X, P.Y, P.Z, *At));
+						const FString Bone = Ref.GetBoneName(B).ToString();
+						if (Bone == TEXT("hand_l") || Bone == TEXT("hand_r")) Hands.Add(Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(B), EBoneSpaces::WorldSpace)));
+						const double R = FleshCm(Bone);
+						const int32 Parent = Ref.GetParentIndex(B);
+						if (R < 0.0 || Parent < 0 || FleshCm(Ref.GetBoneName(Parent).ToString()) < 0.0) continue;
+						Bones.Add({ Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(Parent), EBoneSpaces::WorldSpace)),
+							Root.InverseTransformPosition(M->GetBoneLocation(Ref.GetBoneName(B), EBoneSpaces::WorldSpace)), R, Bone, I });
 					}
-					if (bLifelines)
+				}
+				// The standing rig the sheets mustn't pass through, and the mast (its foot at the deck to its head).
+				struct FWire { FVector A, B; double R; FString Name; };
+				TArray<FWire> Wires;
+				for (const ASailboatPawn::FRigLineSample& L : Pawn->GetRigLineSamples())
+				{
+					const FString What = L.Name;
+					if (!IsRunning(What) && What != TEXT("tiller extension")) Wires.Add({ L.A, L.B, L.RadiusCm, What });
+				}
+				Wires.Add({ FVector(Cfg.MastX, 0.0, Cfg.Hulls[0].SheerZ) * CmPerMeter, FVector(Cfg.MastX, 0.0, Cfg.MastheadZ) * CmPerMeter, 0.5 * Cfg.MastDiameter * CmPerMeter, TEXT("mast") });
+				for (const ASailboatPawn::FRigLineSample& L : Pawn->GetRigLineSamples())
+				{
+					const FString What = L.Name;
+					if (!IsRunning(What)) continue;
+					const double Len = FVector::Dist(L.A, L.B);
+					if (Len < 5.0) continue;
+					const bool bHeld = What.Contains(TEXT("tail"));
+					const FString At = FString::Printf(TEXT("%s; the line (%.0f, %.0f, %.0f) to (%.0f, %.0f, %.0f)"), *State, L.A.X, L.A.Y, L.A.Z, L.B.X, L.B.Y, L.B.Z);
+					// A line drawn much longer than the distance between its ends (listed, not failed: the rope lay's knots and coiled
+					// tails are long on purpose; a spike over a buried fitting shows here too).
+					double Arc = 0.0;
+					for (int32 I = 1; I < L.Points.Num(); ++I) Arc += FVector::Dist(L.Points[I - 1], L.Points[I]);
+					if (Arc > Len * 1.4 + 10.0)
 					{
-						const double Y = FMath::Abs(P.Y - Cfg.Hulls[0].CenterY * CmPerMeter);
-						const double Fence = (Cfg.Hulls[0].DeckHalfBeam(P.X / CmPerMeter) - 0.05) * CmPerMeter;
-						const double Deck = CrewFloorZ(Cfg, P.X / CmPerMeter, FMath::Sign(P.Y) * (Fence - 5.0) / CmPerMeter, bBridge) * CmPerMeter;
-						const double Hgt = Cfg.Hulls[0].SheerZ < 0.9 ? 60.0 : 68.0;
-						for (const double Wire : { 0.5 * Hgt, Hgt })
+						Note(Found, FString::Printf(TEXT("%s: %s drawn long"), *BoatName, *What), FString::Printf(TEXT("%.1f cm drawn, %.1f cm between ends, %s"), Arc, Len, *At));
+						// The classic lay has no knots or coils: a line that long is a detour over something (a spike, a lift
+						// that climbed a sailor), so it fails there.
+						if (bClassic) Note(Fails, FString::Printf(TEXT("%s: %s detours (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm drawn, %.1f cm between ends, %s"), Arc, Len, *At));
+					}
+					// The classic lay only raises a line off its free sag (BridgeSupports and the span probes): no ring may hang
+					// below the free curve, and the drape stays within the room the boat leaves over its deck.
+					if (bClassic && L.Points.Num() >= 2)
+					{
+						const FVector Up = L.Sag.IsNearlyZero() ? FVector::UpVector : -L.Sag.GetSafeNormal();   // the sag is gravity across the line, boat frame
+						double Below = 0.0, Above = 0.0;
+						for (int32 I = 0; I < L.Points.Num(); ++I)
 						{
-							if (Deck > -1e6 && FMath::Abs(Y - Fence) < 1.0 + L.RadiusCm && FMath::Abs(P.Z - (Deck + Wire)) < 1.0 + L.RadiusCm)
+							const double U = double(I) / (L.Points.Num() - 1);
+							const FVector Free = FMath::Lerp(L.A, L.B, U) + L.Sag * (4.0 * U * (1.0 - U));
+							const double H = FVector::DotProduct(L.Points[I] - Free, Up);
+							Below = FMath::Max(Below, -H);
+							Above = FMath::Max(Above, H);
+						}
+						if (Below > 1.0) Note(Fails, FString::Printf(TEXT("%s: %s below its free sag (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), Below, *At));
+						if (Above > 150.0) Note(Fails, FString::Printf(TEXT("%s: %s lifted more than 1.5 m (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), Above, *At));
+					}
+					// Every drawn span is probed (two clear rings can straddle a coaming): eight points a span at least.
+					const int32 NumU = FMath::Max(32, 8 * (L.Points.Num() - 1));
+					for (int32 K = 1; K < NumU; ++K)
+					{
+						const double U = double(K) / NumU;
+						const FVector P = LinePoint(L, U);
+						const double FromEnd = FMath::Min(U, 1.0 - U) * Len;
+						if (FromEnd < FMath::Max(6.0, 4.0 * L.RadiusCm)) continue;
+						++Checked;
+						const double Depth = DepthInBoat(Cfg, HullDepth, P, bBridge);
+						if (Depth > L.RadiusCm + 1.5)
+						{
+							Note(Found, FString::Printf(TEXT("%s: %s inside the boat"), *BoatName, *What), FString::Printf(TEXT("%.1f cm deep at (%.0f, %.0f, %.0f), %s"), Depth, P.X, P.Y, P.Z, *At));
+							if (Depth > 10.0 && FromEnd > 40.0) Note(Fails, FString::Printf(TEXT("%s: %s more than 10 cm into the boat"), *BoatName, *What), FString::Printf(TEXT("%.0f cm at (%.0f, %.0f, %.0f), %s"), Depth, P.X, P.Y, P.Z, *At));
+						}
+						if (bLifelines)
+						{
+							const double Y = FMath::Abs(P.Y - Cfg.Hulls[0].CenterY * CmPerMeter);
+							const double Fence = (Cfg.Hulls[0].DeckHalfBeam(P.X / CmPerMeter) - 0.05) * CmPerMeter;
+							const double Deck = CrewFloorZ(Cfg, P.X / CmPerMeter, FMath::Sign(P.Y) * (Fence - 5.0) / CmPerMeter, bBridge) * CmPerMeter;
+							const double Hgt = Cfg.Hulls[0].SheerZ < 0.9 ? 60.0 : 68.0;
+							for (const double Wire : { 0.5 * Hgt, Hgt })
 							{
-								Note(Found, FString::Printf(TEXT("%s: %s through a lifeline"), *BoatName, *What), FString::Printf(TEXT("at (%.0f, %.0f, %.0f), %s"), P.X, P.Y, P.Z, *At));
+								if (Deck > -1e6 && FMath::Abs(Y - Fence) < 1.0 + L.RadiusCm && FMath::Abs(P.Z - (Deck + Wire)) < 1.0 + L.RadiusCm)
+								{
+									Note(Found, FString::Printf(TEXT("%s: %s through a lifeline"), *BoatName, *What), FString::Printf(TEXT("at (%.0f, %.0f, %.0f), %s"), P.X, P.Y, P.Z, *At));
+								}
+							}
+						}
+						for (const FWire& W : Wires)
+						{
+							if (What == TEXT("vang") && W.Name == TEXT("mast")) continue; // its foot is on the mast
+							const FVector C = FMath::ClosestPointOnSegment(P, W.A, W.B);
+							const double Gap = FVector::Dist(C, P) - W.R - L.RadiusCm;
+							const double WireEnd = FMath::Min(FVector::Dist(C, W.A), FVector::Dist(C, W.B));
+							if (Gap < -1.0 && WireEnd > 8.0)
+							{
+								Note(Found, FString::Printf(TEXT("%s: %s through the %s"), *BoatName, *What, *W.Name), FString::Printf(TEXT("%.1f cm at (%.0f, %.0f, %.0f), %s"), -Gap, P.X, P.Y, P.Z, *At));
+								if (FromEnd > 20.0) Note(Fails, FString::Printf(TEXT("%s: %s through the %s"), *BoatName, *What, *W.Name), FString::Printf(TEXT("%.1f cm at (%.0f, %.0f, %.0f), %s"), -Gap, P.X, P.Y, P.Z, *At));
+							}
+						}
+						bool bInHand = false;
+						for (const FVector& H : Hands) bInHand |= bHeld && FVector::Dist(H, P) < 25.0;
+						// (A line lying on the deck or the cockpit floor under a sailor is sat or lain on: listed, not failed.)
+						const bool bOnFloor = CrewInsideBoat(Cfg, HullDepth, (P - FVector(0.0, 0.0, L.RadiusCm + 4.0)) / CmPerMeter, bBridge);
+						for (const FBoneSeg& B : Bones)
+						{
+							if (bInHand && B.Name.StartsWith(TEXT("lowerarm"))) continue;
+							const FVector C = FMath::ClosestPointOnSegment(P, B.A, B.B);
+							const double Gap = FVector::Dist(C, P) - B.R - L.RadiusCm;
+							if (Gap < -2.0)
+							{
+								Note(Found, FString::Printf(TEXT("%s: %s through crew %d's %s"), *BoatName, *What, B.Crew, *B.Name), FString::Printf(TEXT("%.1f cm at (%.0f, %.0f, %.0f), %s"), -Gap, P.X, P.Y, P.Z, *At));
+								if (Gap < -4.0 && !bInHand && !bOnFloor) Note(Fails, FString::Printf(TEXT("%s: %s through the crew"), *BoatName, *What), FString::Printf(TEXT("crew %d's %s, %.1f cm, %s"), B.Crew, *B.Name, -Gap, *At));
 							}
 						}
 					}
-					for (const FWire& W : Wires)
-					{
-						if (What == TEXT("vang") && W.Name == TEXT("mast")) continue; // its foot is on the mast
-						const FVector C = FMath::ClosestPointOnSegment(P, W.A, W.B);
-						const double Gap = FVector::Dist(C, P) - W.R - L.RadiusCm;
-						const double WireEnd = FMath::Min(FVector::Dist(C, W.A), FVector::Dist(C, W.B));
-						if (Gap < -1.0 && WireEnd > 8.0)
-						{
-							Note(Found, FString::Printf(TEXT("%s: %s through the %s"), *BoatName, *What, *W.Name), FString::Printf(TEXT("%.1f cm at (%.0f, %.0f, %.0f), %s"), -Gap, P.X, P.Y, P.Z, *At));
-							if (FromEnd > 20.0) Note(Fails, FString::Printf(TEXT("%s: %s through the %s"), *BoatName, *What, *W.Name), FString::Printf(TEXT("%.1f cm at (%.0f, %.0f, %.0f), %s"), -Gap, P.X, P.Y, P.Z, *At));
-						}
-					}
-					bool bInHand = false;
-					for (const FVector& H : Hands) bInHand |= bHeld && FVector::Dist(H, P) < 25.0;
-					// (A line lying on the deck or the cockpit floor under a sailor is sat or lain on: listed, not failed.)
-					const bool bOnFloor = CrewInsideBoat(Cfg, HullDepth, (P - FVector(0.0, 0.0, L.RadiusCm + 4.0)) / CmPerMeter, bBridge);
-					for (const FBoneSeg& B : Bones)
-					{
-						if (bInHand && B.Name.StartsWith(TEXT("lowerarm"))) continue;
-						const FVector C = FMath::ClosestPointOnSegment(P, B.A, B.B);
-						const double Gap = FVector::Dist(C, P) - B.R - L.RadiusCm;
-						if (Gap < -2.0)
-						{
-							Note(Found, FString::Printf(TEXT("%s: %s through crew %d's %s"), *BoatName, *What, B.Crew, *B.Name), FString::Printf(TEXT("%.1f cm at (%.0f, %.0f, %.0f), %s"), -Gap, P.X, P.Y, P.Z, *At));
-							if (Gap < -4.0 && !bInHand && !bOnFloor) Note(Fails, FString::Printf(TEXT("%s: %s through the crew"), *BoatName, *What), FString::Printf(TEXT("crew %d's %s, %.1f cm, %s"), B.Crew, *B.Name, -Gap, *At));
-						}
-					}
+				}
+			};
+
+			struct FCase { double Twa, Knots; const TCHAR* Name; };
+			const FCase Cases[] = {
+				{ 45.0, 7.0, TEXT("close-hauled, starboard tack, light") }, { -45.0, 7.0, TEXT("close-hauled, port tack, light") },
+				{ 45.0, 16.0, TEXT("close-hauled, starboard tack, fresh") }, { -45.0, 16.0, TEXT("close-hauled, port tack, fresh") },
+				{ 95.0, 12.0, TEXT("reaching, starboard tack") }, { -95.0, 12.0, TEXT("reaching, port tack") },
+				{ 160.0, 12.0, TEXT("running, starboard gybe") }, { -160.0, 12.0, TEXT("running, port gybe") } };
+			for (const FCase& C : Cases)
+			{
+				Pawn->HoldForTests(C.Twa, C.Knots);
+				Tick(8 * 30);
+				for (int32 Sample = 0; Sample < 3; ++Sample)
+				{
+					Tick(15);
+					const FBoatTelemetry& Tel = Pawn->GetBoatModel().GetTelemetry();
+					Check(FString::Printf(TEXT("%s (heel %.0f, TWA %.0f)"), C.Name, FMath::RadiansToDegrees(Tel.Heel), FMath::RadiansToDegrees(Tel.TrueWindAngle)));
 				}
 			}
-		};
-
-		struct FCase { double Twa, Knots; const TCHAR* Name; };
-		const FCase Cases[] = {
-			{ 45.0, 7.0, TEXT("close-hauled, starboard tack, light") }, { -45.0, 7.0, TEXT("close-hauled, port tack, light") },
-			{ 45.0, 16.0, TEXT("close-hauled, starboard tack, fresh") }, { -45.0, 16.0, TEXT("close-hauled, port tack, fresh") },
-			{ 95.0, 12.0, TEXT("reaching, starboard tack") }, { -95.0, 12.0, TEXT("reaching, port tack") },
-			{ 160.0, 12.0, TEXT("running, starboard gybe") }, { -160.0, 12.0, TEXT("running, port gybe") } };
-		for (const FCase& C : Cases)
-		{
-			Pawn->HoldForTests(C.Twa, C.Knots);
-			Tick(8 * 30);
-			for (int32 Sample = 0; Sample < 3; ++Sample)
+			// Through a tack and a gybe: on the first heading 8 s, then the autopilot takes her to the other, sampled for 12 s.
+			struct FTurn { double From, To; const TCHAR* Name; };
+			for (const FTurn& T : { FTurn{ 45.0, -45.0, TEXT("tacking") }, FTurn{ 150.0, -150.0, TEXT("gybing") } })
 			{
-				Tick(15);
-				const FBoatTelemetry& Tel = Pawn->GetBoatModel().GetTelemetry();
-				Check(FString::Printf(TEXT("%s (heel %.0f, TWA %.0f)"), C.Name, FMath::RadiansToDegrees(Tel.Heel), FMath::RadiansToDegrees(Tel.TrueWindAngle)));
+				Pawn->HoldForTests(T.From, 12.0);
+				Tick(8 * 30);
+				Pawn->RetargetForTests(T.To);
+				for (int32 Sample = 0; Sample < 36; ++Sample)
+				{
+					Tick(10);
+					const FBoatTelemetry& Tel = Pawn->GetBoatModel().GetTelemetry();
+					Check(FString::Printf(TEXT("%s, %.1f s in (heel %.0f, TWA %.0f, boom %.0f)"), T.Name, (Sample + 1) / 3.0, FMath::RadiansToDegrees(Tel.Heel),
+						FMath::RadiansToDegrees(Tel.TrueWindAngle), FMath::RadiansToDegrees(Pawn->GetBoatModel().GetState().BoomAngle)));
+				}
 			}
 		}
-		// Through a tack and a gybe: on the first heading 8 s, then the autopilot takes her to the other, sampled for 12 s.
-		struct FTurn { double From, To; const TCHAR* Name; };
-		for (const FTurn& T : { FTurn{ 45.0, -45.0, TEXT("tacking") }, FTurn{ 150.0, -150.0, TEXT("gybing") } })
+		Found.KeySort([](const FString& A, const FString& B) { return A < B; });
+		for (const TPair<FString, int32>& F : Found) T.AddInfo(FString::Printf(TEXT("%s: %d samples; first %s"), *F.Key, F.Value, *Where[F.Key]));
+		T.AddInfo(FString::Printf(TEXT("%s lay: %d sheet points checked; %d kinds of contact"), bClassic ? TEXT("Classic") : TEXT("Fine"), Checked, Found.Num()));
+		for (const TPair<FString, int32>& F : Fails)
 		{
-			Pawn->HoldForTests(T.From, 12.0);
-			Tick(8 * 30);
-			Pawn->RetargetForTests(T.To);
-			for (int32 Sample = 0; Sample < 36; ++Sample)
-			{
-				Tick(10);
-				const FBoatTelemetry& Tel = Pawn->GetBoatModel().GetTelemetry();
-				Check(FString::Printf(TEXT("%s, %.1f s in (heel %.0f, TWA %.0f, boom %.0f)"), T.Name, (Sample + 1) / 3.0, FMath::RadiansToDegrees(Tel.Heel),
-					FMath::RadiansToDegrees(Tel.TrueWindAngle), FMath::RadiansToDegrees(Pawn->GetBoatModel().GetState().BoomAngle)));
-			}
+			if (F.Value <= 2) continue;
+			T.AddError(FString::Printf(TEXT("%s (%d samples); first %s"), *F.Key, F.Value, Where.Contains(F.Key) ? *Where[F.Key] : TEXT("")));
 		}
-	}
-	Found.KeySort([](const FString& A, const FString& B) { return A < B; });
-	for (const TPair<FString, int32>& F : Found) AddInfo(FString::Printf(TEXT("%s: %d samples; first %s"), *F.Key, F.Value, *Where[F.Key]));
-	AddInfo(FString::Printf(TEXT("%d sheet points checked; %d kinds of contact"), Checked, Found.Num()));
-	for (const TPair<FString, int32>& F : Fails)
-	{
-		if (F.Value <= 2) continue;
-		AddError(FString::Printf(TEXT("%s (%d samples); first %s"), *F.Key, F.Value, Where.Contains(F.Key) ? *Where[F.Key] : TEXT("")));
-	}
 
-	World->EndPlay(EEndPlayReason::Quit);
-	GEngine->DestroyWorldContext(World);
-	World->DestroyWorld(false);
+		World->EndPlay(EEndPlayReason::Quit);
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+		return true;
+	}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualSheetClearanceTest, "SailingSim.Visual.SheetClearance", RigClearanceFlags)
+bool FVisualSheetClearanceTest::RunTest(const FString& Parameters)
+{
+	return RunSheetClearance(*this, false);
+}
+
+/** SheetClearance on the classic lay (AI boats, ghosts, -SailingClassicRopes: #951's BridgeSupports), which the fine lay's
+ *  run never draws: the same audit, plus no ring below the free sag, no lift past 1.5 m and no long detour. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualSheetClearanceClassicTest, "SailingSim.Visual.SheetClearanceClassic", RigClearanceFlags)
+bool FVisualSheetClearanceClassicTest::RunTest(const FString& Parameters)
+{
+	return RunSheetClearance(*this, true);
+}
+
+
+/** The classic lay's drape on its own (Sailing::BridgeLift, #951): a lifted ring spans to its neighbours without a spike, the
+ *  lift only rises, both fittings stay, a second pass changes nothing and a clear line stays as it hangs. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualRopeDrapeTest, "SailingSim.Visual.RopeDrape", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FVisualRopeDrapeTest::RunTest(const FString& Parameters)
+{
+	float Spike[11] = { 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0 };
+	Sailing::BridgeLift(Spike, 10);
+	for (int32 I = 0; I <= 10; ++I) TestEqual(FString::Printf(TEXT("Ring %d bridged"), I), Spike[I], I <= 5 ? 2.f * I : 2.f * (10 - I), 1e-4f);
+	float Lift[11] = { 0, 3, 1, 7, 2, 2, 9, 1, 0, 4, 0 };
+	float Before[11];
+	FMemory::Memcpy(Before, Lift, sizeof(Lift));
+	Sailing::BridgeLift(Lift, 10);
+	for (int32 I = 0; I <= 10; ++I) TestTrue(FString::Printf(TEXT("Ring %d only rises"), I), Lift[I] >= Before[I] - 1e-5f);
+	TestEqual(TEXT("Fittings stay"), Lift[0] + Lift[10], 0.f);
+	float Again[11];
+	FMemory::Memcpy(Again, Lift, sizeof(Lift));
+	Sailing::BridgeLift(Again, 10);
+	for (int32 I = 0; I <= 10; ++I) TestEqual(FString::Printf(TEXT("Ring %d settled"), I), Again[I], Lift[I], 1e-5f);
+	float Clear[11] = {};
+	Sailing::BridgeLift(Clear, 10);
+	for (int32 I = 0; I <= 10; ++I) TestEqual(FString::Printf(TEXT("Clear ring %d"), I), Clear[I], 0.f);
 	return true;
 }
 

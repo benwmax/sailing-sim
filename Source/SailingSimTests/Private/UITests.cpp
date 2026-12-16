@@ -233,6 +233,16 @@ bool FSailingUICreditsTest::RunTest(const FString&)
 	const TArray<SailCatalog::FCreditLine> Skipped = SailCatalog::ParseCredits(TEXT("## A\nShown.\n<!--game:skip-->\n## B\nHidden.\n<!--  game:end -->\nAfter."));
 	TestEqual(TEXT("game:skip drops its block (any spacing)"), Skipped.Num(), 4);
 	if (Skipped.Num() == 4) TestEqual(TEXT("game:end resumes"), Skipped[3].Text, FString(TEXT("After.")));
+	// A link to a repo file keeps its label and drops the path; a web address stays (the Bahamas GSHHG notices).
+	const TArray<SailCatalog::FCreditLine> Local = SailCatalog::ParseCredits(TEXT("## A\nSee the [data notice](docs/x/LICENSE.TXT) and [GSHHG](https://www.soest.hawaii.edu/pwessel/gshhg/)."));
+	if (TestEqual(TEXT("Local link parsed"), Local.Num(), 3))
+		TestEqual(TEXT("Local path hidden, label and web address kept"), Local[2].Text, FString(TEXT("See the data notice and GSHHG (https://www.soest.hawaii.edu/pwessel/gshhg/).")));
+	bool bGshhg = false;
+	for (const SailCatalog::FCreditLine& L : Credits) bGshhg |= L.Text.Contains(TEXT("GSHHG")) && L.Text.Contains(TEXT("LGPL")) && L.Text.Contains(TEXT("soest.hawaii.edu"));
+	TestTrue(TEXT("Credits keep the GSHHG notice with its licence and address"), bGshhg);
+	// The notices the credits name ship with the game (RuntimeDependencies, staged loose).
+	for (const TCHAR* Notice : { TEXT("LICENSE.TXT"), TEXT("COPYING.LESSERv3"), TEXT("COPYINGv3") })
+		TestTrue(FString::Printf(TEXT("GSHHG %s is in the project"), Notice), FPaths::FileExists(FPaths::ProjectDir() / TEXT("docs/world-streaming/GSHHG") / Notice));
 	const TArray<SailCatalog::FCreditLine> Sample = SailCatalog::ParseCredits(TEXT("## A\n- [OSM](https://osm.org/c) and\n  `x` **y**\n\nPara [P](https://commons.wikimedia.org/wiki/File:P.jpg)."));
 	TestEqual(TEXT("Parsed lines"), Sample.Num(), 4);
 	if (Sample.Num() == 4)

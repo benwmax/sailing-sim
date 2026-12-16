@@ -547,7 +547,10 @@ namespace SailCatalog
 						{
 							const FString Label = S.Mid(I + 1, Close - I - 1), Url = S.Mid(Close + 2, UrlEnd - Close - 2);
 							Out += Label;
-							if (!Url.Contains(TEXT("commons.wikimedia.org/wiki/File"))) Out += TEXT(" (") + Url + TEXT(")");
+							// Web addresses stay (attribution); a link to a file in the repo (the GSHHG notices' docs/ copies) keeps its
+							// label only: the files ship beside the game (SailingSim.Build.cs), not at that path.
+							const bool bWeb = Url.Contains(TEXT("://")) || Url.StartsWith(TEXT("doi:")) || Url.StartsWith(TEXT("www."));
+							if (bWeb && !Url.Contains(TEXT("commons.wikimedia.org/wiki/File"))) Out += TEXT(" (") + Url + TEXT(")");
 							I = UrlEnd + 1;
 							continue;
 						}
