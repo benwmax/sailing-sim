@@ -584,8 +584,16 @@ namespace
 		TMap<FString, int32> Found, Fails;
 		TMap<FString, FString> Where;
 		int32 Checked = 0;
+		// Counted once per line per pose (a contact, not a probe point): how finely a span is probed doesn't change the
+		// count. The 2-sample rule below is "in more than two poses" (docs/sheet-clearance).
+		TSet<FString> SeenThisLine;
+		TMap<FString, int32> RawFound, RawFails;   // probe points, for comparing with a run that counted them
 		auto Note = [&](TMap<FString, int32>& Map, const FString& Key, const FString& Detail)
 		{
+			++(&Map == &Fails ? RawFails : RawFound).FindOrAdd(Key);
+			bool bSeen = false;
+			SeenThisLine.Add((&Map == &Fails ? TEXT("F|") : TEXT("L|")) + Key, &bSeen);
+			if (bSeen) return;
 			int32& N = Map.FindOrAdd(Key);
 			if (N++ == 0 && !Where.Contains(Key)) Where.Add(Key, Detail);
 		};
@@ -639,6 +647,7 @@ namespace
 					if (!IsRunning(What)) continue;
 					const double Len = FVector::Dist(L.A, L.B);
 					if (Len < 5.0) continue;
+					SeenThisLine.Reset();
 					const bool bHeld = What.Contains(TEXT("tail"));
 					const FString At = FString::Printf(TEXT("%s; the line (%.0f, %.0f, %.0f) to (%.0f, %.0f, %.0f)"), *State, L.A.X, L.A.Y, L.A.Z, L.B.X, L.B.Y, L.B.Z);
 					// A line drawn much longer than the distance between its ends (listed, not failed: the rope lay's knots and coiled
@@ -648,26 +657,28 @@ namespace
 					if (Arc > Len * 1.4 + 10.0)
 					{
 						Note(Found, FString::Printf(TEXT("%s: %s drawn long"), *BoatName, *What), FString::Printf(TEXT("%.1f cm drawn, %.1f cm between ends, %s"), Arc, Len, *At));
-						// The classic lay has no knots or coils: a line that long is a detour over something (a spike, a lift
-						// that climbed a sailor), so it fails there.
-						if (bClassic) Note(Fails, FString::Printf(TEXT("%s: %s detours (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm drawn, %.1f cm between ends, %s"), Arc, Len, *At));
 					}
-					// The classic lay only raises a line off its free sag (BridgeSupports and the span probes): no ring may hang
-					// below the free curve, and the drape stays within the room the boat leaves over its deck.
+					FString ClassicLift;
 					if (bClassic && L.Points.Num() >= 2)
 					{
-						const FVector Up = L.Sag.IsNearlyZero() ? FVector::UpVector : -L.Sag.GetSafeNormal();   // the sag is gravity across the line, boat frame
-						double Below = 0.0, Above = 0.0;
+						// The classic lay lifts each ring along the boat's Z (Lift[I], never down): a ring off that line under or beside its
+						// free sag, or one lifted past what clears the boat, is a fault. (Measured along her Z: on her side, world up across
+						// the line can point against a positive lift.)
+						double Off = 0.0, Above = 0.0, AboveU = 0.0;
 						for (int32 I = 0; I < L.Points.Num(); ++I)
 						{
 							const double U = double(I) / (L.Points.Num() - 1);
-							const FVector Free = FMath::Lerp(L.A, L.B, U) + L.Sag * (4.0 * U * (1.0 - U));
-							const double H = FVector::DotProduct(L.Points[I] - Free, Up);
-							Below = FMath::Max(Below, -H);
-							Above = FMath::Max(Above, H);
+							const FVector D = L.Points[I] - (FMath::Lerp(L.A, L.B, U) + L.Sag * (4.0 * U * (1.0 - U)));
+							Off = FMath::Max(Off, FMath::Max(-D.Z, FVector(D.X, D.Y, 0.0).Size()));
+							if (D.Z > Above) { Above = D.Z; AboveU = U; }
 						}
-						if (Below > 1.0) Note(Fails, FString::Printf(TEXT("%s: %s below its free sag (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), Below, *At));
+						if (Off > 1.0) Note(Fails, FString::Printf(TEXT("%s: %s off its free sag (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), Off, *At));
 						if (Above > 150.0) Note(Fails, FString::Printf(TEXT("%s: %s lifted more than 1.5 m (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), Above, *At));
+						ClassicLift = FString::Printf(TEXT("lifted %.0f cm at %.0f%% along"), Above, 100.0 * AboveU);
+						// The classic lay has no knots or coils: a line drawn that long is a detour over something (a bridge over a cabin
+						// top, a lift that climbed a sailor), so it fails; the detail says how high and where.
+						if (Arc > Len * 1.4 + 10.0)
+							Note(Fails, FString::Printf(TEXT("%s: %s detours (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm drawn, %.1f cm between ends, %s, %s"), Arc, Len, *ClassicLift, *At));
 					}
 					// Every drawn span is probed (two clear rings can straddle a coaming): eight points a span at least.
 					const int32 NumU = FMath::Max(32, 8 * (L.Points.Num() - 1));
@@ -763,12 +774,12 @@ namespace
 			}
 		}
 		Found.KeySort([](const FString& A, const FString& B) { return A < B; });
-		for (const TPair<FString, int32>& F : Found) T.AddInfo(FString::Printf(TEXT("%s: %d samples; first %s"), *F.Key, F.Value, *Where[F.Key]));
+		for (const TPair<FString, int32>& F : Found) T.AddInfo(FString::Printf(TEXT("%s: %d line-poses (%d probe points); first %s"), *F.Key, F.Value, RawFound.FindRef(F.Key), *Where[F.Key]));
 		T.AddInfo(FString::Printf(TEXT("%s lay: %d sheet points checked; %d kinds of contact"), bClassic ? TEXT("Classic") : TEXT("Fine"), Checked, Found.Num()));
 		for (const TPair<FString, int32>& F : Fails)
 		{
 			if (F.Value <= 2) continue;
-			T.AddError(FString::Printf(TEXT("%s (%d samples); first %s"), *F.Key, F.Value, Where.Contains(F.Key) ? *Where[F.Key] : TEXT("")));
+			T.AddError(FString::Printf(TEXT("%s (%d line-poses, %d probe points); first %s"), *F.Key, F.Value, RawFails.FindRef(F.Key), Where.Contains(F.Key) ? *Where[F.Key] : TEXT("")));
 		}
 
 		World->EndPlay(EEndPlayReason::Quit);
