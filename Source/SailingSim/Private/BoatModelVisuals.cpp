@@ -93,6 +93,10 @@ namespace
 		// Rig clearance: how far each ring of the tube is lifted to lie over the boat instead of through it (a lazy sheet
 		// over the cabin top, a sheet led up to a coachroof winch). AI boats' lines only (the classic lay); BridgeSupports.
 		float Lift[kLineSegments + 1] = {};
+		// The classic lay's sideways step (Bean, Dec 16: option A): how far each ring is moved across the line, level in her
+		// frame, to pass a sailor's limb that stands in its free sag rather than climb over it. Only rings whose free point is
+		// inside a crew member's flesh, only as far as clears it. AI boats' lines only.
+		FVector2f Side[kLineSegments + 1] = {};
 		// Rope lay (the player's boat, docs/rope-lay): where this line runs on into the next line of the same rope (the
 		// one starting within 3 cm of its end, in the same look), the radius it bends on there (a lead block's sheave, the
 		// pass over the cabin top, a cam's fairlead; 0: it doesn't run on), and an explicit path that replaces the lay
@@ -138,7 +142,7 @@ namespace
 	FVector LinePoint(const FRigLine& L, const FVector& Sag, int32 I)
 	{
 		const float T = float(I) / kLineSegments;
-		return L.A + (L.B - L.A) * T + Sag * (4.f * T * (1.f - T)) + FVector(0.f, 0.f, L.Lift[I]);
+		return L.A + (L.B - L.A) * T + Sag * (4.f * T * (1.f - T)) + FVector(L.Side[I].X, L.Side[I].Y, L.Lift[I]);
 	}
 
 	/** The classic lay's drape (AI boats, ghosts, -SailingClassicRopes): a rope under tension bridges the things it rests
@@ -231,7 +235,8 @@ namespace
 			Prev = C;
 			// Along the sagged curve: the parabola's derivative (and the drape's, between its neighbours).
 			const FVector Along = (D + Sag * (4.f - 8.f * T)).GetSafeNormal()
-				+ FVector(0.f, 0.f, (L.Lift[FMath::Min(I + 1, kLineSegments)] - L.Lift[FMath::Max(I - 1, 0)]) / FMath::Max(2.f * Len / kLineSegments, 1.f));
+				+ FVector(L.Side[FMath::Min(I + 1, kLineSegments)].X - L.Side[FMath::Max(I - 1, 0)].X, L.Side[FMath::Min(I + 1, kLineSegments)].Y - L.Side[FMath::Max(I - 1, 0)].Y,
+					L.Lift[FMath::Min(I + 1, kLineSegments)] - L.Lift[FMath::Max(I - 1, 0)]) / FMath::Max(2.f * Len / kLineSegments, 1.f);
 			const FProcMeshTangent Tangent(Along.GetSafeNormal(), false);
 			const float UArc = Arc / Lay;
 			const float R = RingRadius(L.RadiusCm, C, Widen);
@@ -1987,7 +1992,68 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				do { Up += 2.f; } while (Up < Limit && Blocked(C + FVector(0.f, 0.f, Up)));
 				return Up + L.RadiusCm;
 			};
+			for (int32 I = 0; I <= kLineSegments; ++I) L.Side[I] = FVector2f::ZeroVector;
 			for (int32 I = 1; I < kLineSegments; ++I) L.Lift[I] = Under(LinePoint(L, Sag, I));
+			// A sailor in the line's way (Bean, Dec 16, option A): where a ring's free point, on the floor under it, is inside a
+			// crew member's limb, the ring may step sideways (level, across the line) by as little as clears it, if that is
+			// shorter than lifting it over. One side for the whole line, kept from frame to frame unless the other is clearly
+			// shorter (no flicking from side to side through a tack). The boat, lifelines and the lift's caps are as before.
+			{
+				FVector2f Dir(float(L.B.X - L.A.X), float(L.B.Y - L.A.Y));
+				if (Dir.X < 0.f || (Dir.X == 0.f && Dir.Y < 0.f)) Dir = -Dir;
+				const float DirLen = Dir.Size();
+				if (DirLen > 1.f && NearFlesh.Num() > 0)
+				{
+					const FVector Perp(-Dir.Y / DirLen, Dir.X / DirLen, 0.f);
+					auto InFlesh = [&](const FVector& P) {
+						for (const FFlesh* F : NearFlesh)
+							if (FVector::DistSquared(FMath::ClosestPointOnSegment(P, F->A, F->B), P) < FMath::Square(F->R + L.RadiusCm)) return true;
+						return false; };
+					auto FloorUp = [&](const FVector& C) {
+						const double Floor = CrewFloorZ(Cfg, C.X / CmPerMeter, C.Y / CmPerMeter, bModelTravelerBridge) * CmPerMeter;
+						return FMath::Max(0.f, float(Floor - C.Z) + L.RadiusCm + 0.1f); };
+					constexpr float StepCapCm = 60.f;
+					float Step[2][kLineSegments + 1] = {}, StepLift[2][kLineSegments + 1] = {};
+					bool bTry[kLineSegments + 1] = {};
+					float Total[2] = { 0.f, 0.f };
+					for (int32 I = 1; I < kLineSegments; ++I)
+					{
+						const FVector C = LinePoint(L, Sag, I) - FVector(0.f, 0.f, L.Lift[I]);
+						if (!InFlesh(C + FVector(0.f, 0.f, FloorUp(C)))) continue;
+						bTry[I] = true;
+						for (int32 Sd = 0; Sd < 2; ++Sd)
+						{
+							Step[Sd][I] = -1.f;
+							for (float D = 1.f; D <= StepCapCm; D += 1.f)
+							{
+								const FVector P = C + Perp * (Sd == 0 ? D : -D);
+								const float Up = FloorUp(P);
+								if (Blocked(P + FVector(0.f, 0.f, Up))) continue;
+								Step[Sd][I] = D;
+								StepLift[Sd][I] = Up + L.RadiusCm;
+								break;
+							}
+							Total[Sd] += Step[Sd][I] < 0.f ? 1e4f : Step[Sd][I];
+						}
+					}
+					if (Total[0] + Total[1] > 0.f)
+					{
+						const FString Key = FString::Printf(TEXT("%s|%d"), L.Name, FMath::Abs(L.A.Y) > FMath::Abs(L.B.Y) ? int32(FMath::Sign(L.A.Y)) : int32(FMath::Sign(L.B.Y)));
+						int8& Kept = ClassicSideKept.FindOrAdd(Key, int8(-1));
+						int32 Sd = Total[0] <= Total[1] ? 0 : 1;
+						if (Kept >= 0 && Total[Kept] < 1e4f && Total[Kept] <= 1.25f * Total[1 - Kept] + 5.f) Sd = Kept;
+						Kept = int8(Sd);
+						for (int32 I = 1; I < kLineSegments; ++I)
+						{
+							if (!bTry[I] || Step[Sd][I] < 0.f) continue;
+							if (FMath::Sqrt(FMath::Square(Step[Sd][I]) + FMath::Square(StepLift[Sd][I])) >= L.Lift[I]) continue;
+							const FVector Off = Perp * (Sd == 0 ? Step[Sd][I] : -Step[Sd][I]);
+							L.Side[I] = FVector2f(float(Off.X), float(Off.Y));
+							L.Lift[I] = StepLift[Sd][I];
+						}
+					}
+				}
+			}
 			BridgeSupports(L);
 			const float SpanLength = FVector::Dist(L.A, L.B) / kLineSegments;
 			// Then the drawn spans themselves: two clear rings can straddle a coaming or a cabin top's corner. Each span is
@@ -2179,6 +2245,10 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			for (int32 I = 1; I < kLineSegments; I += 3)
 			{
 				Keys.Emplace(L.Lift[I], L.Lift[FMath::Min(I + 1, kLineSegments)], L.Lift[FMath::Min(I + 2, kLineSegments)]);
+			}
+			for (int32 I = 1; I < kLineSegments; ++I)
+			{
+				if (!L.Side[I].IsZero()) Keys.Emplace(float(I), L.Side[I].X, L.Side[I].Y);
 			}
 		}
 		// Its layout (each line's look and ring count): when it changes (a tack moves the working side's lines), the

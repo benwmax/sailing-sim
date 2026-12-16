@@ -552,6 +552,32 @@ bool FVisualTrimmerTailsJibTest::RunTest(const FString& Parameters)
 namespace
 {
 	/** The running lines' audit, with the player's fine rope lay or the classic lay the AI boats and ghosts draw. */
+	/** A sailor's limb as the sheet tests see it (their own envelope: FleshCm by bone, not the lay's). */
+	struct FCrewLimb { FVector A, B; double R; };
+
+	enum class ESideStep : uint8 { None, Justified, NoCrew, TooFar };
+
+	/** The classic lay's sideways step at one drawn point (Bean, Dec 16, option A), judged independently of the lay: a point
+	 *  moved level off its free sag is right only if the free point at that height is inside a limb's envelope, and only as
+	 *  far as the first clear spot along the step's direction (plus Slack for the lay's own, larger envelope). */
+	ESideStep ClassicSideStep(const FVector& Point, const FVector& Free, const TArray<FCrewLimb>& Limbs, double RopeR, double& OutNeeded, double Slack = 5.0)
+	{
+		OutNeeded = 0.0;
+		const FVector D(Point.X - Free.X, Point.Y - Free.Y, 0.0);
+		const double H = D.Size();
+		if (H <= 1.0) return ESideStep::None;
+		const FVector At(Free.X, Free.Y, Point.Z);   // the free point, at the height it is drawn
+		auto Inside = [&](const FVector& P) {
+			for (const FCrewLimb& L : Limbs) if (FVector::Dist(FMath::ClosestPointOnSegment(P, L.A, L.B), P) < L.R + RopeR) return true;
+			return false; };
+		if (!Inside(At)) return ESideStep::NoCrew;
+		const FVector Dir = D / H;
+		double S = 0.0;
+		while (S < H + Slack + 1.0 && Inside(At + Dir * S)) S += 0.5;
+		OutNeeded = S;
+		return H > S + Slack ? ESideStep::TooFar : ESideStep::Justified;
+	}
+
 	bool RunSheetClearance(FAutomationTestBase& T, bool bClassic)
 	{
 		const FScopedShowCrew ShowCrewOn;   // the figures drawn and posed (Settings > Show crew is off by default)
@@ -587,6 +613,12 @@ namespace
 		// Counted once per line per pose (a contact, not a probe point): how finely a span is probed doesn't change the
 		// count. The 2-sample rule below is "in more than two poses" (docs/sheet-clearance).
 		TSet<FString> SeenThisLine;
+		// The classic lay's side per line through a tack or gybe (no flicking from side to side): the side of its biggest
+		// step at each sample, and how often it changed.
+		bool bTrackSides = false;
+		TMap<FString, int32> SideNow, SideFlips;
+		TMap<FString, FString> FlipWhere;
+		int32 StepsJustified = 0;
 		TMap<FString, int32> RawFound, RawFails;   // probe points, for comparing with a run that counted them
 		auto Note = [&](TMap<FString, int32>& Map, const FString& Key, const FString& Detail)
 		{
@@ -664,15 +696,51 @@ namespace
 						// The classic lay lifts each ring along the boat's Z (Lift[I], never down): a ring off that line under or beside its
 						// free sag, or one lifted past what clears the boat, is a fault. (Measured along her Z: on her side, world up across
 						// the line can point against a positive lift.)
-						double Off = 0.0, Above = 0.0, AboveU = 0.0;
+						// A ring may also step level off it round a sailor (Bean, Dec 16, option A): only where its free point is inside a
+						// limb (this test's own envelope) and only as far as clears it (ClassicSideStep); the fittings never move.
+						TArray<FCrewLimb> Limbs;
+						for (const FBoneSeg& B : Bones) Limbs.Add({ B.A, B.B, B.R });
+						double Off = 0.0, Above = 0.0, AboveU = 0.0, BiggestStep = 0.0;
+						int32 StepSide = 0;
+						FVector2D Dir2(L.B.X - L.A.X, L.B.Y - L.A.Y);
+						if (Dir2.X < 0.0 || (Dir2.X == 0.0 && Dir2.Y < 0.0)) Dir2 = -Dir2;
 						for (int32 I = 0; I < L.Points.Num(); ++I)
 						{
 							const double U = double(I) / (L.Points.Num() - 1);
-							const FVector D = L.Points[I] - (FMath::Lerp(L.A, L.B, U) + L.Sag * (4.0 * U * (1.0 - U)));
-							Off = FMath::Max(Off, FMath::Max(-D.Z, FVector(D.X, D.Y, 0.0).Size()));
+							const FVector Free = FMath::Lerp(L.A, L.B, U) + L.Sag * (4.0 * U * (1.0 - U));
+							const FVector D = L.Points[I] - Free;
+							const double H = FVector(D.X, D.Y, 0.0).Size();
+							Off = FMath::Max(Off, -D.Z);
 							if (D.Z > Above) { Above = D.Z; AboveU = U; }
+							if (H <= 1.0) continue;
+							if (I == 0 || I + 1 == L.Points.Num())
+							{
+								Note(Fails, FString::Printf(TEXT("%s: %s fitting moved (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), H, *At));
+								continue;
+							}
+							double Needed = 0.0;
+							const ESideStep Step = ClassicSideStep(L.Points[I], Free, Limbs, L.RadiusCm, Needed);
+							if (Step == ESideStep::NoCrew)
+								Note(Fails, FString::Printf(TEXT("%s: %s stepped aside with no crew in its free sag (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm at %.0f%% along, %s"), H, 100.0 * U, *At));
+							else if (Step == ESideStep::TooFar)
+								Note(Fails, FString::Printf(TEXT("%s: %s stepped further aside than the crew needs (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm where %.1f clears, at %.0f%% along, %s"), H, Needed, 100.0 * U, *At));
+							else
+							{
+								++StepsJustified;
+								Note(Found, FString::Printf(TEXT("%s: %s stepped aside round the crew (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm (%.1f clears) at %.0f%% along, %s"), H, Needed, 100.0 * U, *At));
+							}
+							if (H > BiggestStep) { BiggestStep = H; StepSide = D.X * -Dir2.Y + D.Y * Dir2.X > 0.0 ? 1 : -1; }
 						}
-						if (Off > 1.0) Note(Fails, FString::Printf(TEXT("%s: %s off its free sag (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), Off, *At));
+						if (bTrackSides && StepSide != 0)
+						{
+							const FString Key = FString::Printf(TEXT("%s: %s|%d"), *BoatName, *What, FMath::Abs(L.A.Y) > FMath::Abs(L.B.Y) ? int32(FMath::Sign(L.A.Y)) : int32(FMath::Sign(L.B.Y)));
+							if (const int32* Was = SideNow.Find(Key); Was && *Was != StepSide)
+							{
+								if (SideFlips.FindOrAdd(Key)++ == 0) FlipWhere.Add(Key, At);
+							}
+							SideNow.Add(Key, StepSide);
+						}
+						if (Off > 1.0) Note(Fails, FString::Printf(TEXT("%s: %s off its free sag (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm under, %s"), Off, *At));
 						if (Above > 150.0) Note(Fails, FString::Printf(TEXT("%s: %s lifted more than 1.5 m (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), Above, *At));
 						ClassicLift = FString::Printf(TEXT("lifted %.0f cm at %.0f%% along"), Above, 100.0 * AboveU);
 						// The classic lay has no knots or coils: a line drawn that long is a detour over something (a bridge over a cabin
@@ -764,6 +832,8 @@ namespace
 				Pawn->HoldForTests(Turn.From, 12.0);
 				Tick(8 * 30);
 				Pawn->RetargetForTests(Turn.To);
+				bTrackSides = bClassic;
+				SideNow.Reset();
 				for (int32 Sample = 0; Sample < 36; ++Sample)
 				{
 					Tick(10);
@@ -771,11 +841,19 @@ namespace
 					Check(FString::Printf(TEXT("%s, %.1f s in (heel %.0f, TWA %.0f, boom %.0f)"), Turn.Name, (Sample + 1) / 3.0, FMath::RadiansToDegrees(Tel.Heel),
 						FMath::RadiansToDegrees(Tel.TrueWindAngle), FMath::RadiansToDegrees(Pawn->GetBoatModel().GetState().BoomAngle)));
 				}
+				bTrackSides = false;
 			}
 		}
 		Found.KeySort([](const FString& A, const FString& B) { return A < B; });
 		for (const TPair<FString, int32>& F : Found) T.AddInfo(FString::Printf(TEXT("%s: %d line-poses (%d probe points); first %s"), *F.Key, F.Value, RawFound.FindRef(F.Key), *Where[F.Key]));
 		T.AddInfo(FString::Printf(TEXT("%s lay: %d sheet points checked; %d kinds of contact"), bClassic ? TEXT("Classic") : TEXT("Fine"), Checked, Found.Num()));
+		if (bClassic) T.AddInfo(FString::Printf(TEXT("Classic lay: %d ring-poses stepped aside round the crew, each inside a limb's envelope and no further than clears it"), StepsJustified));
+		for (const TPair<FString, int32>& F : SideFlips)
+		{
+			// One change of side in a manoeuvre is the crew crossing the boat; more is flicking.
+			if (F.Value > 1) T.AddError(FString::Printf(TEXT("%s changed the side it steps round the crew %d times in one manoeuvre (classic lay); first %s"), *F.Key, F.Value, *FlipWhere[F.Key]));
+			else T.AddInfo(FString::Printf(TEXT("%s changed side once in a manoeuvre; %s"), *F.Key, *FlipWhere[F.Key]));
+		}
 		for (const TPair<FString, int32>& F : Fails)
 		{
 			if (F.Value <= 2) continue;
@@ -787,6 +865,26 @@ namespace
 		World->DestroyWorld(false);
 		return true;
 	}
+}
+
+/** The classic lay's sideways-step rule on made-up lines (the controls for SheetClearanceClassic's check): a clear span
+ *  is not stepped, a step with no limb in the free sag fails, a step round a limb by what clears it passes, one further fails. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualSheetSideStepTest, "SailingSim.Visual.SheetSideStep", RigClearanceFlags)
+bool FVisualSheetSideStepTest::RunTest(const FString& Parameters)
+{
+	const FVector Free(0.0, 0.0, 50.0);
+	const TArray<FCrewLimb> None;
+	const TArray<FCrewLimb> Thigh = { { FVector(-20.0, 0.0, 50.0), FVector(20.0, 0.0, 50.0), 7.0 } };   // across the free point, along X
+	double Needed = 0.0;
+	TestTrue(TEXT("A clear span, not stepped"), ClassicSideStep(Free, Free, None, 0.5, Needed) == ESideStep::None);
+	TestTrue(TEXT("Stepped with no crew in the way: a fault"), ClassicSideStep(Free + FVector(0.0, 10.0, 0.0), Free, None, 0.5, Needed) == ESideStep::NoCrew);
+	TestTrue(TEXT("Stepped beside a limb that is not in the way: a fault"),
+		ClassicSideStep(Free + FVector(0.0, 10.0, 0.0), Free, { { FVector(-20.0, 40.0, 50.0), FVector(20.0, 40.0, 50.0), 7.0 } }, 0.5, Needed) == ESideStep::NoCrew);
+	TestTrue(TEXT("Stepped round a limb by what clears it"), ClassicSideStep(Free + FVector(0.0, 8.0, 0.0), Free, Thigh, 0.5, Needed) == ESideStep::Justified);
+	TestTrue(TEXT("It needs 7.5 cm"), FMath::IsNearlyEqual(Needed, 7.5, 0.6));
+	TestTrue(TEXT("Stepped 30 cm round a limb that needs 7.5: a fault"), ClassicSideStep(Free + FVector(0.0, 30.0, 0.0), Free, Thigh, 0.5, Needed) == ESideStep::TooFar);
+	TestTrue(TEXT("The other side as well"), ClassicSideStep(Free - FVector(0.0, 8.0, 0.0), Free, Thigh, 0.5, Needed) == ESideStep::Justified);
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualSheetClearanceTest, "SailingSim.Visual.SheetClearance", RigClearanceFlags)
