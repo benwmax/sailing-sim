@@ -759,15 +759,21 @@ namespace
 							}
 							if (H > BiggestStep) { BiggestStep = H; StepSide = FVector(D.X, D.Y, 0.0) / H; }
 						}
-						if (bTrackSides && !StepSide.IsZero())
+						if (bTrackSides)
 						{
-							// (by direction in her frame: the step's side turned over from the last sample that stepped)
+							// Jitter is a step that jumps across: by direction in her frame, turned over from the sample before while
+							// stepped in both (a third of a second apart). A line that comes clear and later meets a sailor from the
+							// other side never jumps (it starts from no step).
 							const FString Key = FString::Printf(TEXT("%s: %s"), *BoatName, *What);
-							if (const FVector* Was = SideNow.Find(Key); Was && FVector::DotProduct(*Was, StepSide) < 0.0)
+							if (StepSide.IsZero()) SideNow.Remove(Key);
+							else
 							{
-								if (SideFlips.FindOrAdd(Key)++ == 0) FlipWhere.Add(Key, At);
+								if (const FVector* Was = SideNow.Find(Key); Was && FVector::DotProduct(*Was, StepSide) < 0.0)
+								{
+									if (SideFlips.FindOrAdd(Key)++ == 0) FlipWhere.Add(Key, At);
+								}
+								SideNow.Add(Key, StepSide);
 							}
-							SideNow.Add(Key, StepSide);
 						}
 						if (Off > 1.0) Note(Fails, FString::Printf(TEXT("%s: %s off its free sag (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm under, %s"), Off, *At));
 						if (Above > 150.0) Note(Fails, FString::Printf(TEXT("%s: %s lifted more than 1.5 m (classic lay)"), *BoatName, *What), FString::Printf(TEXT("%.1f cm, %s"), Above, *At));

@@ -2173,6 +2173,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				}
 				if (!bClear) L.Side[I] = Was;
 			}
+			// The side is kept only while the line is stepped: clear of the crew it lets go, so the next sailor in its way
+			// is met from whichever side is nearer, starting from no step (a change of side never jumps across a body).
+			float Most = 0.f;
+			for (int32 I = 1; I < kLineSegments; ++I) Most = FMath::Max(Most, L.Side[I].Size());
+			if (Most < 0.5f) if (FVector* Kept = ClassicSideKept.Find(FString(L.Name))) *Kept = FVector::ZeroVector;
 		}
 	}
 
