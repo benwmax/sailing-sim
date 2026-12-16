@@ -4892,7 +4892,19 @@ void ASailboatPawn::BuildSailMesh(UProceduralMeshComponent* Mesh, const FSailGeo
 			Verts[R * Cols + C] = ToCm(P);
 		}
 	}
-	if (!bMain) JibClewCm = Verts[Cols - 1]; // the foot's leech end: where the jib sheets lead from
+	if (!bMain)
+	{
+		// Over the deck and cabin top, as the cloth's jib is (FSailCloth::KeepAboveFloor: a genoa's level foot at the tack's
+		// height crossed the Catalina 30's trunk through a tack).
+		const FBoatConfig& FloorCfg = Boat.GetConfig();
+		for (int32 I = 0; I < Rows * Cols; ++I)   // (the front face: the back is copied from it below)
+		{
+			FVector& Q = Verts[I];
+			const double Under = CrewFloorZ(FloorCfg, Q.X / CmPerMeter, Q.Y / CmPerMeter, bModelTravelerBridge) * CmPerMeter;
+			if (Under > -1e8 && Q.Z < Under + FSailCloth::FloorGapCm) Q.Z = Under + FSailCloth::FloorGapCm;
+		}
+		JibClewCm = Verts[Cols - 1]; // the foot's leech end: where the jib sheets lead from
+	}
 	// Back face: same positions, separate vertices so it can carry the opposite normal.
 	for (int32 I = 0; I < Rows * Cols; ++I)
 	{

@@ -10,6 +10,7 @@
 #include "ProceduralMeshComponent.h"
 #include "BenchRunner.h"
 #include "Async/ParallelFor.h"
+#include "CrewPose.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Misc/App.h"
 #include "Camera/PlayerCameraManager.h"
@@ -339,6 +340,23 @@ void ASailboatPawn::UpdateSailCloths(TArrayView<const FSailUpdate> Sails, float 
 	for (const FSailUpdate& U : Sails)
 	{
 		if (U.Cloth->IsValid()) U.Cloth->SetObstacles(bJibInsideShrouds && U.Cloth->GetKind() == ESailKind::Jib ? JibSailObstacles : SailObstacles);
+		if (U.Cloth->IsValid() && U.Cloth->GetKind() == ESailKind::Jib)
+		{
+			// The deck and cabin top under the jib (a genoa's foot over the trunk through a tack), for this boat and model.
+			const Sailing::FBoatConfig& FloorCfg = Boat.GetConfig();
+			const uint64 Key = (uint64(FloorCfg.Type) + 1) * 2 + (bModelTravelerBridge ? 1 : 0);
+			if (U.Cloth->GetFloorKey() != Key)
+			{
+				double Top = -1e9;
+				for (const Sailing::FHullShape& H : FloorCfg.Hulls) Top = FMath::Max(Top, H.SheerZ + H.SheerRise);
+				FCrewCabinTrunk Trunk;
+				if (CrewCabinTrunk(FloorCfg, Trunk, bModelTravelerBridge)) Top += Trunk.Height;
+				Top += 0.5;   // (deck crowns, a coachroof's camber and crown: only a bound for the test)
+				U.Cloth->SetFloor([Cfg = FloorCfg, bBridge = bModelTravelerBridge](double X, double Y)
+					{ return CrewFloorZ(Cfg, X / Sailing::CmPerMeter, Y / Sailing::CmPerMeter, bBridge) * Sailing::CmPerMeter; },
+					Top * Sailing::CmPerMeter, Key);
+			}
+		}
 	}
 	// Capsize water (docs/capsize-water/): far over, the sails meet the sea and lie on it (FSailClothDrive::WaterDepthCm).
 	// The sea's height under each vertex in the map frame (the waves are there), at the boat's own clock.
