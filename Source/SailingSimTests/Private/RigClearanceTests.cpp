@@ -35,6 +35,11 @@ namespace
 		if (B.StartsWith(TEXT("clavicle"))) return 5.0;
 		if (B.StartsWith(TEXT("upperarm"))) return 4.5;
 		if (B.StartsWith(TEXT("lowerarm"))) return 3.5;
+		// SK_Sailor's own names (build_crew.py: pelvis, spine, chest, neck, head, shoulder_, upperarm_, forearm_, hand_,
+		// thigh_, calf_, foot_), at the MetaHuman's radii: its chest and arms were no flesh here before.
+		if (B == TEXT("chest")) return 10.0;
+		if (B.StartsWith(TEXT("shoulder"))) return 5.0;
+		if (B.StartsWith(TEXT("forearm"))) return 3.5;
 		return -1.0;
 	}
 
