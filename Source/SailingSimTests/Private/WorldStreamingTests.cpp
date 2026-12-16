@@ -1269,4 +1269,23 @@ bool FSailingWorldStreamingRecentreTest::RunTest(const FString&)
 	return true;
 }
 
+
+/** A component cloned from a template comes back to the identity (#851 3513b01a0): the copied placement is cleared even
+ *  though the clone's component-to-world was never computed, so keeping it with a tide-moved actor moves it once. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingClonedPlacementTest, "SailingSim.World.Streaming.ClonedPlacement", WorldStreamingTestsLocal::Flags)
+bool FSailingClonedPlacementTest::RunTest(const FString& Parameters)
+{
+	USceneComponent* Template = NewObject<USceneComponent>(GetTransientPackage());
+	Template->SetRelativeTransform(FTransform(FRotator(0.0, 20.0, 0.0), FVector(0.0, 0.0, -30.0), FVector(2.0)));
+	USceneComponent* Clone = NewObject<USceneComponent>(GetTransientPackage(), NAME_None, RF_NoFlags, Template);
+	TestTrue(TEXT("The clone copies the template's offset"), Clone->GetRelativeLocation().Equals(FVector(0.0, 0.0, -30.0)));
+	ALakeTerrainActor::ClearClonedPlacement(Clone);
+	TestTrue(TEXT("Relative location cleared"), Clone->GetRelativeLocation().IsNearlyZero());
+	TestTrue(TEXT("Relative rotation cleared"), Clone->GetRelativeRotation().IsNearlyZero());
+	TestTrue(TEXT("Relative scale cleared"), Clone->GetRelativeScale3D().Equals(FVector::OneVector));
+	TestTrue(TEXT("Component-to-world is the identity"), Clone->GetComponentTransform().Equals(FTransform::Identity));
+	ALakeTerrainActor::ClearClonedPlacement(nullptr);   // no owner, no crash
+	return true;
+}
+
 #endif

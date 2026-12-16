@@ -170,6 +170,11 @@ private:
 	float ChunkCullCm = float(FarRing::NearCullM * 100.0);
 	int32 ChunksMade = 0, ChunksDropped = 0;
 public:
+	/** A component cloned from a template, back at the identity before it is kept with its owner (not registered yet).
+	 *  The clone copies the template's relative transform and its "component-to-world is up to date" flag but not the
+	 *  component-to-world, so SetRelativeTransform(Identity) saw no move and kept the copy: KeepWithActor then gave the
+	 *  owner's transform twice (tide-moved crown tiles stood one tide height too low; #851 3513b01a0). */
+	static void ClearClonedPlacement(USceneComponent* C);
 	/** World streaming: the chunks there are now, made and dropped so far. */
 	int32 GetNumChunks() const { return Chunks.Num(); }
 	int32 GetChunksMade() const { return ChunksMade; }
