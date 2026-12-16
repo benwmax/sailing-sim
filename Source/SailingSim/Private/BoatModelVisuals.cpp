@@ -1801,7 +1801,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			{
 				if (!M || !M->IsVisible() || M->GetBoneIndex(Pelvis) == INDEX_NONE) continue;
 				auto At = [&](const FName& Bone) { return Root.InverseTransformPosition(M->GetBoneLocation(Bone, EBoneSpaces::WorldSpace)); };
-				const FName& Chest = M->GetBoneIndex(Spine5) != INDEX_NONE ? Spine5 : Spine3;
+				// (SK_Sailor, the crew on Low, on AI boats and in the headless tests, has pelvis, spine, chest: with neither
+				// MetaHuman name its trunk was no flesh at all, and a loose sheet lay 4 cm into a sitter's hips:
+				// SailingSim.Visual.SheetClearance, Bluebonnet.)
+				static const FName SailorChest(TEXT("chest"));
+				const FName& Chest = M->GetBoneIndex(Spine5) != INDEX_NONE ? Spine5 : M->GetBoneIndex(Spine3) != INDEX_NONE ? Spine3 : SailorChest;
 				if (M->GetBoneIndex(Chest) != INDEX_NONE) Flesh.Add({ At(Pelvis), At(Chest), 10.f });
 				// A MetaHuman's trunk bone by bone, its neck, head and collarbones (RigClearance's flesh: a leaning back
 				// bows off the pelvis-to-chest chord, and a lazy sheet laid over the chord went 2.8 cm into spine_02).
@@ -1811,8 +1815,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 						{ FName(TEXT("spine_02")), FName(TEXT("spine_03")) }, { FName(TEXT("spine_03")), FName(TEXT("spine_04")) },
 						{ FName(TEXT("spine_04")), FName(TEXT("spine_05")) }, { FName(TEXT("spine_05")), FName(TEXT("neck_01")) },
 						{ FName(TEXT("neck_01")), FName(TEXT("neck_02")) }, { FName(TEXT("neck_02")), FName(TEXT("head")) },
-						{ FName(TEXT("spine_05")), FName(TEXT("clavicle_l")) }, { FName(TEXT("spine_05")), FName(TEXT("clavicle_r")) } };
-					static const float ChainR[] = { 10.f, 10.f, 10.f, 10.f, 10.f, 5.f, 5.f, 9.f, 5.f, 5.f };
+						{ FName(TEXT("spine_05")), FName(TEXT("clavicle_l")) }, { FName(TEXT("spine_05")), FName(TEXT("clavicle_r")) },
+						// SK_Sailor's (its own names; a MetaHuman has none of them but pelvis and head)
+						{ FName(TEXT("pelvis")), FName(TEXT("spine")) }, { FName(TEXT("spine")), FName(TEXT("chest")) },
+						{ FName(TEXT("chest")), FName(TEXT("neck")) }, { FName(TEXT("neck")), FName(TEXT("head")) } };
+					static const float ChainR[] = { 10.f, 10.f, 10.f, 10.f, 10.f, 5.f, 5.f, 9.f, 5.f, 5.f, 10.f, 10.f, 5.f, 9.f };
 					for (int32 Link = 0; Link < int32(UE_ARRAY_COUNT(ChainR)); ++Link)
 					{
 						if (M->GetBoneIndex(Chain[Link][0]) == INDEX_NONE || M->GetBoneIndex(Chain[Link][1]) == INDEX_NONE) continue;
@@ -1829,11 +1836,15 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				// that hand.
 				for (int32 Sd = 0; Sd < 2; ++Sd)
 				{
-					if (M->GetBoneIndex(UpperArm[Sd]) == INDEX_NONE || M->GetBoneIndex(LowerArm[Sd]) == INDEX_NONE || M->GetBoneIndex(HandBone[Sd]) == INDEX_NONE) continue;
+					// (SK_Sailor's are forearm_ and shoulder_.)
+					static const FName Forearm[2] = { FName(TEXT("forearm_l")), FName(TEXT("forearm_r")) }, Shoulder[2] = { FName(TEXT("shoulder_l")), FName(TEXT("shoulder_r")) };
+					const FName& Lower = M->GetBoneIndex(LowerArm[Sd]) != INDEX_NONE ? LowerArm[Sd] : Forearm[Sd];
+					const FName& Collar = M->GetBoneIndex(Clavicle[Sd]) != INDEX_NONE ? Clavicle[Sd] : Shoulder[Sd];
+					if (M->GetBoneIndex(UpperArm[Sd]) == INDEX_NONE || M->GetBoneIndex(Lower) == INDEX_NONE || M->GetBoneIndex(HandBone[Sd]) == INDEX_NONE) continue;
 					const FVector Hand = At(HandBone[Sd]);
-					if (M->GetBoneIndex(Clavicle[Sd]) != INDEX_NONE) Flesh.Add({ At(Clavicle[Sd]), At(UpperArm[Sd]), 4.5f, Hand });
-					Flesh.Add({ At(UpperArm[Sd]), At(LowerArm[Sd]), 4.5f, Hand });
-					Flesh.Add({ At(LowerArm[Sd]), Hand, 3.5f, Hand });
+					if (M->GetBoneIndex(Collar) != INDEX_NONE) Flesh.Add({ At(Collar), At(UpperArm[Sd]), 4.5f, Hand });
+					Flesh.Add({ At(UpperArm[Sd]), At(Lower), 4.5f, Hand });
+					Flesh.Add({ At(Lower), Hand, 3.5f, Hand });
 				}
 			}
 		}
