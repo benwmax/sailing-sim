@@ -446,13 +446,65 @@ bool FSailingSaveIdsTest::RunTest(const FString&)
 	TestEqual(TEXT("Lake id"), FSailSave::WorldId(0), FString(TEXT("ray-hubbard")));
 	for (const SailCatalog::FWorld& W : SailCatalog::Worlds()) TestEqual(*FString::Printf(TEXT("Catalogue world %s"), *W.Name), W.Id, FSailSave::WorldId(W.Index));
 	TestEqual(TEXT("Unknown world"), FSailSave::WorldIndex(TEXT("lake-tahoe")), -1);
-	// Boats: every EBoatType, by its name.
+	// Boats: every EBoatType, by its name. A boat renamed after its id reached players' saves keeps the old id (a new one
+	// would need a save migration); each such legacy id is listed here with the name it now carries, and nothing else is.
+	struct FLegacyBoatId { Sailing::EBoatType Type; const TCHAR* Id; const TCHAR* Bare; };
+	const FLegacyBoatId LegacyBoatIds[] = { { Sailing::EBoatType::Lagoon42, TEXT("Lagoon42"), TEXT("Leopard45") } };
 	for (int32 B = 0; B < int32(Sailing::EBoatType::Count); ++B)
 	{
 		const FString Id = FSailSave::BoatId(B);
 		TestEqual(*FString::Printf(TEXT("Boat %s"), *Id), FSailSave::BoatIndex(Id), B);
 		const FString Bare = FString(UTF8_TO_TCHAR(Sailing::BoatTypeName(Sailing::EBoatType(B)))).Replace(TEXT("/"), TEXT("")).Replace(TEXT(" "), TEXT(""));
-		TestTrue(*FString::Printf(TEXT("Boat %s is its name without punctuation (%s)"), *Id, *Bare), Bare.StartsWith(Id));
+		const FLegacyBoatId* Legacy = nullptr;
+		for (const FLegacyBoatId& L : LegacyBoatIds) if (int32(L.Type) == B) Legacy = &L;
+		if (Legacy)
+		{
+			TestEqual(*FString::Printf(TEXT("Legacy boat id %s kept"), *Id), Id, FString(Legacy->Id));
+			TestEqual(*FString::Printf(TEXT("Legacy boat %s carries its listed name"), *Id), Bare, FString(Legacy->Bare));
+			TestFalse(*FString::Printf(TEXT("Legacy boat %s is listed only while its name differs"), *Id), Bare.StartsWith(Id));
+		}
+		else
+		{
+			TestTrue(*FString::Printf(TEXT("Boat %s is its name without punctuation (%s)"), *Id, *Bare), Bare.StartsWith(Id));
+		}
+	}
+	// The renamed multihull (Leopard 45) keeps the stable save id Lagoon42: there is no "Leopard45" id, and a save written
+	// with Lagoon42 loads her, round-trips through the file and is written back with the same id.
+	TestEqual(TEXT("Leopard 45 saves as Lagoon42"), FSailSave::BoatId(int32(Sailing::EBoatType::Lagoon42)), FString(TEXT("Lagoon42")));
+	TestEqual(TEXT("No new Leopard45 id"), FSailSave::BoatIndex(TEXT("Leopard45")), -1);
+	{
+		FSailSave Legacy;
+		Legacy.Settings.BoatId = TEXT("Lagoon42");
+		Legacy.bHasLast = true;
+		Legacy.Last.BoatId = TEXT("Lagoon42");
+		FSailSave Read;
+		FString Message;
+		TestEqual(TEXT("Legacy Lagoon42 save reads"), int32(FSailSave::FromJson(Legacy.ToJson(), Read, &Message)), int32(FSailSave::EResult::Ok));
+		TestEqual(TEXT("Legacy settings boat id read"), Read.Settings.BoatId, FString(TEXT("Lagoon42")));
+		TestEqual(TEXT("Legacy last-session boat id read"), Read.Last.BoatId, FString(TEXT("Lagoon42")));
+		USailingSettings* S = NewObject<USailingSettings>();
+		USailSessionSave* Session = NewObject<USailSessionSave>();
+		Read.Apply(*S, *Session);
+		TestEqual(TEXT("Legacy save loads the Leopard 45"), S->BoatType, int32(Sailing::EBoatType::Lagoon42));
+		TestTrue(TEXT("Legacy last session kept"), Session->bHasLast);
+		TestEqual(TEXT("Legacy last session loads the Leopard 45"), Session->Last.Boat, int32(Sailing::EBoatType::Lagoon42));
+		FSailSave Again;
+		Again.Capture(*S, *Session);
+		TestEqual(TEXT("Leopard 45 written back as Lagoon42"), Again.Settings.BoatId, FString(TEXT("Lagoon42")));
+		TestEqual(TEXT("Leopard 45 last session written back as Lagoon42"), Again.Last.BoatId, FString(TEXT("Lagoon42")));
+		FSailSave Twice;
+		TestEqual(TEXT("Round trip reads"), int32(FSailSave::FromJson(Again.ToJson(), Twice, &Message)), int32(FSailSave::EResult::Ok));
+		TestEqual(TEXT("Round trip keeps Lagoon42"), Twice.Settings.BoatId, FString(TEXT("Lagoon42")));
+	}
+	// Every boat id is unique.
+	{
+		TSet<FString> BoatIdsSeen;
+		for (int32 B = 0; B < int32(Sailing::EBoatType::Count); ++B)
+		{
+			const FString Id = FSailSave::BoatId(B);
+			TestFalse(*FString::Printf(TEXT("Boat id %s is unique"), *Id), BoatIdsSeen.Contains(Id));
+			BoatIdsSeen.Add(Id);
+		}
 	}
 	// Spots: unique, non-empty, the catalogue's own, and each one lands on its index through a save.
 	for (int32 W = 0; W < 6; ++W)
