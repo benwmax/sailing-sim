@@ -160,12 +160,134 @@ namespace Sailing
 			Tau += Step;
 			if (std::fabs(Step) < 1e-15) break;
 		}
-		return { std::atan(Tau) / kDegToRad, Lon0Deg + DLon / kDegToRad };
+		return { std::atan(Tau) / kDegToRad, std::remainder(Lon0Deg + DLon / kDegToRad, 360.0) };
 	}
 
 	double FGeoAnchor::Distance(const FMapPoint& A, const FMapPoint& B)
 	{
 		return std::hypot(A.North - B.North, A.East - B.East);
+	}
+
+	FMapPoint FGridMetric::GridToTrue(FMapPoint V) const
+	{
+		const double C = std::cos(ConvergenceRad), S = std::sin(ConvergenceRad);
+		return { C * V.North - S * V.East, S * V.North + C * V.East };
+	}
+
+	FMapPoint FGridMetric::TrueToGrid(FMapPoint V) const
+	{
+		return FGridMetric{ Scale, -ConvergenceRad }.GridToTrue(V);
+	}
+
+	FGridMetric FGeoAnchor::MetricAt(FLatLon Geo) const
+	{
+		// Project a short meridian segment centred on the boat. Its grid angle is minus
+		// convergence. Divide its length by the ellipsoid's meridional arc to get scale.
+		constexpr double D = 0.0001;
+		const FMapPoint A = ToMap({ Geo.LatDeg - D, Geo.LonDeg });
+		const FMapPoint B = ToMap({ Geo.LatDeg + D, Geo.LonDeg });
+		constexpr double F = 1.0 / InverseFlattening, E2 = F * (2.0 - F);
+		const double S = std::sin(Geo.LatDeg * kDegToRad);
+		const double W = 1.0 - E2 * S * S;
+		const double R = SemiMajor * (1.0 - E2) / (W * std::sqrt(W));
+		return { Distance(A, B) / (2.0 * D * kDegToRad * R), std::atan2(A.East - B.East, B.North - A.North) };
+	}
+
+	void FPassageFrame::Reset(FLatLon Start)
+	{
+		Geo = Start;
+		Local = FGeoAnchor(Geo.LatDeg, Geo.LonDeg);
+		Point = {};
+		Changes = 0;
+		bSynced = false;
+	}
+
+	void FPassageFrame::AdvanceTrue(FMapPoint Delta)
+	{
+		Integrate(Delta, nullptr);
+	}
+
+	void FPassageFrame::Integrate(FMapPoint Delta, const FGeoAnchor* Bake)
+	{
+		bSynced = false;
+		if (!Local.bValid || (Delta.North == 0.0 && Delta.East == 0.0)) return;
+		auto Project = [&](FLatLon At)
+		{
+			const FGridMetric Metric = Local.MetricAt(At);
+			const FMapPoint True = Bake ? Bake->MetricAt(At).GridToTrue(Delta) : Delta;
+			const FMapPoint V = Metric.TrueToGrid(True);
+			return FMapPoint{ V.North * Metric.Scale, V.East * Metric.Scale };
+		};
+		FMapPoint Step = Project(Geo);
+		// For accelerated steps sample the changing grid angle at the midpoint.
+		if (std::hypot(Delta.North, Delta.East) > 1.0)
+			Step = Project(Local.ToLatLon({ Point.North + Step.North * 0.5, Point.East + Step.East * 0.5 }));
+		Point.North += Step.North;
+		Point.East += Step.East;
+		Geo = Local.ToLatLon(Point);
+		if (std::hypot(Point.North, Point.East) >= RadiusM)
+		{
+			// Keep the ellipsoidal fix exactly. The next step resolves its displacement
+			// in the new axes. Nothing in the external grid rotates or teleports.
+			Local = FGeoAnchor(Geo.LatDeg, Geo.LonDeg);
+			Point = {};
+			++Changes;
+		}
+	}
+
+	FMapPoint FPassageFrame::AdvanceGrid(const FGeoAnchor& Bake, FMapPoint At, FMapPoint Delta)
+	{
+		if (!bSynced || At.North != LastMap.North || At.East != LastMap.East) Reset(Bake.ToLatLon(At));
+		Integrate(Delta, &Bake);
+		LastMap = Bake.ToMap(Geo);
+		bSynced = true;
+		return LastMap;
+	}
+
+	bool GeodesicLeg(FLatLon From, FLatLon To, double& Metres, double& BearingDeg)
+	{
+		// Vincenty's inverse on the same ellipsoid as the terrain. Iterate the longitude
+		// on the auxiliary sphere, taking the short branch across the date line.
+		constexpr double F = 1.0 / FGeoAnchor::InverseFlattening;
+		constexpr double B = FGeoAnchor::SemiMajor * (1.0 - F);
+		const double U1 = std::atan((1.0 - F) * std::tan(From.LatDeg * kDegToRad));
+		const double U2 = std::atan((1.0 - F) * std::tan(To.LatDeg * kDegToRad));
+		const double S1 = std::sin(U1), C1 = std::cos(U1), S2 = std::sin(U2), C2 = std::cos(U2);
+		const double L = std::remainder(To.LonDeg - From.LonDeg, 360.0) * kDegToRad;
+		double Lambda = L;
+		for (int I = 0; I < 64; ++I)
+		{
+			const double X = C2 * std::sin(Lambda);
+			const double Y = C1 * S2 - S1 * C2 * std::cos(Lambda);
+			const double SinSigma = std::hypot(X, Y);
+			const double CosSigma = S1 * S2 + C1 * C2 * std::cos(Lambda);
+			if (SinSigma < 1e-15)
+			{
+				if (CosSigma < 0.0) return false;
+				Metres = BearingDeg = 0.0;
+				return true;
+			}
+			const double Sigma = std::atan2(SinSigma, CosSigma);
+			const double SinAlpha = C1 * X / SinSigma;
+			const double Cos2Alpha = 1.0 - SinAlpha * SinAlpha;
+			const double M = Cos2Alpha > 1e-15 ? CosSigma - 2.0 * S1 * S2 / Cos2Alpha : 0.0;
+			const double C = F / 16.0 * Cos2Alpha * (4.0 + F * (4.0 - 3.0 * Cos2Alpha));
+			const double Next = L + (1.0 - C) * F * SinAlpha * (Sigma + C * SinSigma *
+				(M + C * CosSigma * (2.0 * M * M - 1.0)));
+			if (std::fabs(Next - Lambda) < 1e-13)
+			{
+				const double U = Cos2Alpha * F * (2.0 - F) / ((1.0 - F) * (1.0 - F));
+				const double A = 1.0 + U / 16384.0 * (4096.0 + U * (-768.0 + U * (320.0 - 175.0 * U)));
+				const double K = U / 1024.0 * (256.0 + U * (-128.0 + U * (74.0 - 47.0 * U)));
+				const double Correction = K * SinSigma * (M + K / 4.0 * (CosSigma * (2.0 * M * M - 1.0)
+					- K / 6.0 * M * (4.0 * SinSigma * SinSigma - 3.0) * (4.0 * M * M - 3.0)));
+				Metres = B * A * (Sigma - Correction);
+				BearingDeg = std::fmod(std::atan2(X, Y) / kDegToRad + 360.0, 360.0);
+				return true;
+			}
+			Lambda = Next;
+		}
+		return false;
 	}
 
 	int ResolvePlacement(const FGeoAnchor& Anchor, const std::vector<FPlacedThing>& Things, const FGeoPlacement& Placement,

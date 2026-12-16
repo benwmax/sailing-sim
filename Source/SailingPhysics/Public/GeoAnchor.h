@@ -21,6 +21,15 @@ namespace Sailing
 		double East = 0.0;
 	};
 
+	/** Local differential of a conformal map. True bearing = grid bearing + convergence. */
+	struct SAILINGPHYSICS_API FGridMetric
+	{
+		double Scale = 1.0;
+		double ConvergenceRad = 0.0;
+		FMapPoint GridToTrue(FMapPoint Physical) const;
+		FMapPoint TrueToGrid(FMapPoint Physical) const;
+	};
+
 	/**
 	 * Online readiness rule 6 (docs/geo-anchor/README.md): where a world sits on the earth. Every bake projects its
 	 * sources with "+proj=tmerc +lat_0=.. +lon_0=.. +k=1 +x_0=0 +y_0=0 +datum=NAD83 +units=m" (pyproj, no datum shift
@@ -57,9 +66,37 @@ namespace Sailing
 		/** The map frame to lat/lon (inverse). */
 		FLatLon ToLatLon(const FMapPoint& Map) const;
 
-		/** Metres between two map points (the map frame is conformal and k is within 1e-4 of 1 inside a world). */
+		FGridMetric MetricAt(FLatLon Geo) const;
+		/** Projected distance for local grid queries. Use GeodesicLeg for navigation. */
 		static double Distance(const FMapPoint& A, const FMapPoint& B);
 	};
+
+	/** Moving horizontal integrator. Local metres are private. Consumers keep using the bake's grid axes.
+	 * A reset or external pose edit reseeds the frame instead of integrating from a stale local position. */
+	class SAILINGPHYSICS_API FPassageFrame
+	{
+	public:
+		static constexpr double RadiusM = 50000.0;
+		void Reset(FLatLon Start);
+		/** Small physical displacement resolved along true north and east, in metres. */
+		void AdvanceTrue(FMapPoint Delta);
+		/** Adapter for a regional bake. Velocity and force axes remain grid-aligned throughout a handoff. */
+		FMapPoint AdvanceGrid(const FGeoAnchor& Bake, FMapPoint At, FMapPoint Delta);
+		FLatLon Position() const { return Geo; }
+		int Handoffs() const { return Changes; }
+
+	private:
+		void Integrate(FMapPoint Delta, const FGeoAnchor* Bake);
+		FGeoAnchor Local;
+		FMapPoint Point, LastMap;
+		FLatLon Geo;
+		int Changes = 0;
+		bool bSynced = false;
+	};
+
+	/** Initial true bearing and shortest surface distance on GRS80. Returns false if the inverse
+	 * does not converge (near antipodes). */
+	SAILINGPHYSICS_API bool GeodesicLeg(FLatLon From, FLatLon To, double& Metres, double& BearingDeg);
 
 	/** A persistent placement: a stable id first, lat/lon as the fallback when the id is gone (rule 6). */
 	struct FGeoPlacement

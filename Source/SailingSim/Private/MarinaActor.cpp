@@ -69,7 +69,8 @@ FLinearColor FBerthedBoat::PowerHullColour(uint32 Seed)
 }
 
 void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBerthedBoat> Placed, float CullScale, EComponentMobility::Type Mobility,
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site,
+	TArray<TArray<int32>>* InstanceOwners)
 {
 	// Graphics G6: six berthed dresses per class (build_berthed.py variants: cover colours, flaked mains, a tarp, dodgers,
 	// fenders, gear), one picked per slip, so no two neighbours in a row look alike. Graphics G7: a boat may be scaled to her
@@ -78,6 +79,8 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 		TEXT("Berthed_1"), TEXT("Berthed_2"), TEXT("Berthed_3"), TEXT("Berthed_4"), TEXT("Berthed_5") };
 	constexpr int32 NumDress = 6;
 	TMap<uint8, TArray<TArray<FTransform>>> PerClass;
+	// Optional source indices follow the same class, dress and paint splits.
+	TMap<uint8, TArray<TArray<int32>>> Owners;
 	TMap<uint8, TArray<uint32>> Seeds; // Graphics G3: each neighbour's livery (hull colour and wear, per instance)
 	TMap<uint8, TArray<UStaticMesh*>> MeshesByClass;
 	TMap<uint8, TArray<TArray<FWearSeed>>> Wear;  // Environment E1: per part, per instance, beside PerClass
@@ -105,6 +108,7 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 				for (const TCHAR* Part : Parts) M.Add(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"), Tag, Tag, Part, Tag, Part)));
 			}
 			MeshesByClass.Add(P.Type, M);
+			if (InstanceOwners) Owners.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
 			PerClass.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
 			Wear.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
 			SparPaint.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
@@ -120,6 +124,7 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 			P.Cover >= 0 ? P.Cover : int32(MHash(WearId) % uint32(FSlipLook::NumCover)));
 		if (FBerthedBoat::IsPower(P.Type))
 		{
+			if (InstanceOwners) Owners[P.Type][0].Add(int32(&P - Placed.GetData()));
 			PerClass[P.Type][0].Add(Boat);
 			Wear[P.Type][0].Add(W);
 			SparPaint[P.Type][0].Add(false);
@@ -135,12 +140,14 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 		if (Look.bSparPainted) PaintedLook.Add(P.Type, Look);
 		for (int32 K = 0; K < 4; ++K)
 		{
+			if (InstanceOwners) Owners[P.Type][K].Add(int32(&P - Placed.GetData()));
 			PerClass[P.Type][K].Add(FTransform(FRotator::ZeroRotator, Offsets[K]) * Boat);
 			Wear[P.Type][K].Add(W);
 			SparPaint[P.Type][K].Add((K == 1 || K == 2) && Look.bSparPainted);   // mast and boom (the hull's livery is per instance)
 		}
 		int32 Dress = 4 + (P.Dress >= 0 ? P.Dress % NumDress : int32(MHash(H * 31u + 7u) % NumDress));
 		if (!M[Dress]) Dress = 4;
+		if (InstanceOwners) Owners[P.Type][Dress].Add(int32(&P - Placed.GetData()));
 		PerClass[P.Type][Dress].Add(Boat);
 		Wear[P.Type][Dress].Add(W);
 		SparPaint[P.Type][Dress].Add(Look.bSparPainted);
@@ -178,7 +185,7 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 				// The masts are not Nanite (they bend on a sailing boat): ninety of them overflow the virtual shadow
 				// map's non-Nanite marking, and their thin shadows are lost in its resolution anyway.
 				C->SetCastShadow(K != 1);
-				C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
+				if (Mobility == EComponentMobility::Static) C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
 				C->SetCullDistances(0, int32((K >= 4 ? 900 : 1500) * 100 * CullScale));
 				// Booms, rudders and the berthed dress (masts, wires, covers, fenders, lines) cast no shadow: a hundred boats'
 				// worth of thin shadows are lost in the shadow map anyway, and they cost the High tier its frame rate.
@@ -214,6 +221,11 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 					C->SetCustomData(I, TArrayView<const float>(D, FWearSeed::TotalFloats), false);
 				}
 				if (bWear) C->MarkRenderStateDirty();
+				if (InstanceOwners)
+				{
+					auto& Batch = InstanceOwners->AddDefaulted_GetRef();
+					for (int32 I : Index) Batch.Add(Owners[KV.Key][K][I]);
+				}
 				Out.Add(C);
 			}
 		}

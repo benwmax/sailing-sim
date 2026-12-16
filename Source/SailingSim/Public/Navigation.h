@@ -19,12 +19,20 @@ namespace SailingNav
 		FVector2D Object = FVector2D::ZeroVector; // the object's charted position
 		double MagneticDeg = 0.0;
 		double Time = 0.0;                        // session seconds
+		double ConvergenceDeg = 0.0;             // true minus grid north at sight time
 	};
+
+	/** Geodesic range and initial true bearing for a passage, planar for a local world. */
+	struct FLeg { double Metres, TrueDeg; };
+	SAILINGSIM_API FLeg PassageLeg(const Sailing::FGeoAnchor& Anchor, FVector2D From, FVector2D To);
 
 	/** Compass (magnetic) bearing <-> true, with variation east positive ("east is least": magnetic = true - east). */
 	SAILINGSIM_API double MagneticToTrue(double MagneticDeg, double VariationEastDeg);
 	SAILINGSIM_API double TrueToMagnetic(double TrueDeg, double VariationEastDeg);
 	SAILINGSIM_API double NormalizeDeg(double Deg);
+
+	/** Course through water to hold a ground track, all angles in one frame. False if no forward solution. */
+	SAILINGSIM_API bool CourseThroughWater(double TrackDeg, double SpeedMs, FVector2D CurrentMs, double& CourseDeg);
 
 	/** True bearing (degrees, 0 = north, clockwise) and distance (m) from A to B. */
 	SAILINGSIM_API double BearingDeg(const FVector2D& From, const FVector2D& To);

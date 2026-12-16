@@ -849,7 +849,7 @@ void ASailingHUD::DrawNavigation(const ASailboatPawn& Boat, float Top)
 	const FBoatModel& Model = Boat.GetBoatModel();
 	const FBoatTelemetry& T = Model.GetTelemetry();
 	const float W = 270.f, X = Canvas->ClipX / UIScale - W - 10.f;
-	const TArray<TPair<FString, FVector2D>>& Plan = Lake.Passage;
+	const TArray<TPair<FString, FVector2D>>& Plan = Boat.GetVoyage().Marks.IsEmpty() ? Lake.Passage : Boat.GetVoyage().Marks;
 	const bool bPassage = Boat.GetPassageIndex() >= 0 && Boat.GetPassageIndex() < Plan.Num();
 	DrawRect(Panel, X * UIScale, Top * UIScale, W * UIScale, (bPassage ? 222.f : 196.f) * UIScale);
 	float Y = Top + 8.f;
@@ -866,7 +866,7 @@ void ASailingHUD::DrawNavigation(const ASailboatPawn& Boat, float Top)
 	const double Sog = FMath::Sqrt(V.X * V.X + V.Y * V.Y);
 	if (Boat.IsGpsShown())
 	{
-		const double Cog = SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)));
+		const double Cog = SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)) + Boat.GetConvergenceDeg());
 		Text(FString::Printf(TEXT("GPS      %.1f kn  %03.0f T"), Sog / kKnot, Sog > 0.1 ? Cog : HeadingT), X + 12.f, Y, Dim, 0.9f);
 	}
 	else
@@ -888,7 +888,7 @@ void ASailingHUD::DrawNavigation(const ASailboatPawn& Boat, float Top)
 		Text(TideLine, X + 12.f, Y, FLinearColor::White, 0.9f);
 		Y += 24.f;
 		const Vec3 Cur = GM->GetCurrentAt(Model.OriginPosition().X, Model.OriginPosition().Y);
-		const double Set = SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(Cur.Y, Cur.X)));
+		const double Set = SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(Cur.Y, Cur.X)) + Boat.GetConvergenceDeg());
 		const double Drift = FMath::Sqrt(Cur.X * Cur.X + Cur.Y * Cur.Y);
 		Text(Drift < 0.03 ? FString(TEXT("Current  slack")) : FString::Printf(TEXT("Current  %.1f kn setting %03.0f T"), Drift / kKnot, Set), X + 12.f, Y, Dim, 0.9f);
 		Y += 24.f;
@@ -898,8 +898,9 @@ void ASailingHUD::DrawNavigation(const ASailboatPawn& Boat, float Top)
 		// The passage plan: the next waypoint by GPS, bearing in degrees magnetic, and time at the speed made good.
 		const TPair<FString, FVector2D>& Waypoint = Plan[Boat.GetPassageIndex()];
 		const FVector2D Here = Boat.GetMapPosition();
-		const double Dist = FVector2D::Distance(Here, Waypoint.Value);
-		const double Brg = SailingNav::TrueToMagnetic(SailingNav::BearingDeg(Here, Waypoint.Value), Lake.VariationDeg);
+		const auto Leg = SailingNav::PassageLeg(Model.GetPassageAnchor(), Here, Waypoint.Value);
+		const double Dist = Leg.Metres;
+		const double Brg = SailingNav::TrueToMagnetic(Leg.TrueDeg, Lake.VariationDeg);
 		Text(FString::Printf(TEXT("Next   %s %s %03.0f M%s"), *Waypoint.Key, *SailingNav::FormatDistance(Dist), Brg,
 			Sog > 0.5 ? *FString::Printf(TEXT("  %.0f min"), Dist / Sog / 60.0) : TEXT("")), X + 12.f, Y, Warn, 0.72f);
 		Y += 24.f;
@@ -988,6 +989,18 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 			Used.Add(Key);
 			DrawText(SailingChart::SoundingText(S.Z), Ink, P.X - 5.f * UIScale, P.Y - 6.f * UIScale, Tiny, UIScale);
 		}
+	}
+
+	// ENC hazards may have no surveyed least depth. Show their positions without a sounding.
+	if (Zoom < 20.0) for (const FChartData::FLine& H : Chart.Hazards)
+	{
+		if (!Visible(H.Bounds)) continue;
+		if (H.Points.Num() > 1) DrawPolyline(H, Magenta, 1.5f);
+		const FVector2D P = ToScreen(H.Points[0]);
+		const float D = 4.f * UIScale;
+		DrawLine(P.X - D, P.Y - D, P.X + D, P.Y + D, Magenta, 2.f);
+		DrawLine(P.X + D, P.Y - D, P.X - D, P.Y + D, Magenta, 2.f);
+		if (Zoom < 5.0) DrawText(H.Kind, Ink, P.X + D, P.Y - D, Tiny, UIScale);
 	}
 
 	// Aids to navigation (U.S. Chart No. 1): buoys and beacons in their colors, a magenta flare on every light.
@@ -1092,7 +1105,7 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 	for (const SailingNav::FBearing& B : Plot.Bearings)
 	{
 		const bool bRecent = Now - B.Time <= SailingNav::FPlot::FixWindow;
-		const double Back = FMath::DegreesToRadians(SailingNav::MagneticToTrue(B.MagneticDeg, Var) + 180.0);
+		const double Back = FMath::DegreesToRadians(SailingNav::MagneticToTrue(B.MagneticDeg, Var) - B.ConvergenceDeg + 180.0);
 		// Drawn from the object to a little past the boat's side, as on paper.
 		const double Length = FVector2D::Distance(B.Object, Plot.bHasFix ? Plot.Fix : Plot.Dr) * 1.12 + 300.0;
 		const FVector2D A = ToScreen(B.Object), E = ToScreen(B.Object + FVector2D(FMath::Cos(Back), FMath::Sin(Back)) * Length);
@@ -1153,13 +1166,53 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 		}
 	}
 
+	// The arrival circle is a game objective, separate from charted features.
+	if (Lake.ArrivalRadiusM > 0 && !Lake.Passage.IsEmpty() && Zoom < 40.0)
+	{
+		const FVector2D Centre = ToScreen(Lake.Passage.Last().Value);
+		const double R = Lake.ArrivalRadiusM / Mpp;
+		const FLinearColor Goal = FLinearColor::FromSRGBColor(FColor(0, 95, 95));
+		FVector2D Prev = Centre + FVector2D(R, 0);
+		for (int32 I = 1; I <= 48; ++I)
+		{
+			const double A = 2.0 * PI * I / 48;
+			const FVector2D At = Centre + FVector2D(FMath::Cos(A), FMath::Sin(A)) * R;
+			DrawLine(Prev.X, Prev.Y, At.X, At.Y, Goal, 2.f);
+			Prev = At;
+		}
+		DrawText(TEXT("Passage finish"), Goal, Centre.X + R + 4.f, Centre.Y, Small, UIScale);
+	}
+
+	// Completed legs stay on the chart. The active leg follows the GPS or the DR.
+	const auto& Voyage = Boat.GetVoyage();
+	FVector2D Previous = Voyage.Origin;
+	FVector2D LastLabel(-1000.,-1000.);
+	for (int I = 0; I < Voyage.Marks.Num(); ++I)
+	{
+		const bool Active = I == Voyage.Next;
+		const auto Colour = I < Voyage.Next ? FLinearColor(.32f,.4f,.4f) :
+			Active ? FLinearColor(.86f,.15f,.025f) : FLinearColor(.015f,.18f,.45f);
+		const auto A = ToScreen(Active ? (Boat.IsGpsShown() ? Boat.GetMapPosition() : Plot.Dr) : Previous);
+		Previous = Voyage.Marks[I].Value;
+		const auto B = ToScreen(Previous);
+		DrawLine(A.X,A.Y,B.X,B.Y,Colour,(Active ? 3.f : 2.f)*UIScale);
+		if (!View.IsInsideOrOn(Previous)) continue;
+		const float R = (Active ? 7.f : 4.f)*UIScale;
+		DrawRect(Colour,B.X-R,B.Y-R,2*R,2*R);
+		if (Active || FVector2D::Distance(B,LastLabel) > 48.*UIScale)
+		{
+			const FString Label = Active || Zoom < 20. ? FString::Printf(TEXT("%d  %s"),I+1,*Voyage.Marks[I].Key) : FString::FromInt(I+1);
+			DrawText(Label,Colour,B.X+R+3,B.Y-22*UIScale,Small,UIScale);
+			LastLabel = B;
+		}
+	}
+
 	// The boat (GPS) and her heading.
 	const FVector2D Me = Boat.GetMapPosition();
-	const double HeadingT = Boat.GetHeadingTrueDeg();
 	if (Boat.IsGpsShown())
 	{
 		const FVector2D P = ToScreen(Me);
-		const double H = FMath::DegreesToRadians(HeadingT);
+		const double H = FMath::DegreesToRadians(Boat.GetHeadingGridDeg());
 		const FVector2D Fwd(FMath::Sin(H), -FMath::Cos(H)), Side(-Fwd.Y, Fwd.X);
 		const float L = 10.f * UIScale;
 		DrawLine(P.X + Fwd.X * L, P.Y + Fwd.Y * L, P.X - Fwd.X * L + Side.X * L * 0.5f, P.Y - Fwd.Y * L + Side.Y * L * 0.5f, Bad, 2.5f);
@@ -1173,11 +1226,12 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 	const FVector2D FS = ToScreen(From), CS(SW * 0.5f, SH * 0.5f);
 	DrawLine(CS.X - 12.f, CS.Y, CS.X + 12.f, CS.Y, Ink, 1.f);
 	DrawLine(CS.X, CS.Y - 12.f, CS.X, CS.Y + 12.f, Ink, 1.f);
-	const double Dist = FVector2D::Distance(From, Center);
-	if (Dist > 20.0)
+	const auto Leg = SailingNav::PassageLeg(Boat.GetBoatModel().GetPassageAnchor(), From, Center);
+	const double Dist = Leg.Metres;
+	if (Dist > 20.0 && Voyage.Marks.IsEmpty())
 	{
 		DrawLine(FS.X, FS.Y, CS.X, CS.Y, Magenta, 1.5f);
-		const double Course = SailingNav::BearingDeg(From, Center);
+		const double Course = Leg.TrueDeg;
 		const double Sog = FMath::Max(Boat.GetBoatModel().GetTelemetry().SpeedThroughWater, 0.3);
 		DrawText(FString::Printf(TEXT("%03.0f T  %03.0f M  %s  %.0f min"), Course, SailingNav::TrueToMagnetic(Course, Var), *SailingNav::FormatDistance(Dist), Dist / Sog / 60.0),
 			Magenta, CS.X + 14.f * UIScale, CS.Y + 6.f * UIScale, Small, UIScale);
@@ -1186,12 +1240,14 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 	// Compass rose: true outside (star at north), magnetic inside, turned by the variation.
 	// (In the game menu the rose, the scale and the title block keep clear of its tabs above and its prompts below.)
 	const FVector2D Rose(SW - 150.f * UIScale, SH - (bInMenu ? 230.f : 170.f) * UIScale);
+	const FGeoAnchor& Anchor = Boat.GetBoatModel().GetPassageAnchor();
+	const double Convergence = Anchor.bValid ? FMath::RadiansToDegrees(Anchor.MetricAt(SailingNav::LatLonAt(Anchor, Center)).ConvergenceRad) : 0.0;
 	const float RO = 110.f * UIScale, RI = 80.f * UIScale;
 	Circle(Rose, RO, Magenta, 1.f);
 	Circle(Rose, RI, Magenta, 1.f);
 	for (int32 D = 0; D < 360; D += 10)
 	{
-		const float AT = FMath::DegreesToRadians(float(D)), AM = FMath::DegreesToRadians(float(D + Var));
+		const float AT = FMath::DegreesToRadians(float(D - Convergence)), AM = FMath::DegreesToRadians(float(D + Var - Convergence));
 		const float LT = D % 30 == 0 ? 10.f : 5.f;
 		DrawLine(Rose.X + RO * FMath::Sin(AT), Rose.Y - RO * FMath::Cos(AT), Rose.X + (RO - LT * UIScale) * FMath::Sin(AT), Rose.Y - (RO - LT * UIScale) * FMath::Cos(AT), Magenta, 1.f);
 		DrawLine(Rose.X + RI * FMath::Sin(AM), Rose.Y - RI * FMath::Cos(AM), Rose.X + (RI - LT * UIScale) * FMath::Sin(AM), Rose.Y - (RI - LT * UIScale) * FMath::Cos(AM), Magenta, 1.f);
@@ -1201,7 +1257,10 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 		}
 	}
 	Symbols.Reset();
-	Tri(Rose + FVector2D(0.f, -RO - 4.f * UIScale), Rose + FVector2D(-5.f * UIScale, -RO + 10.f * UIScale), Rose + FVector2D(5.f * UIScale, -RO + 10.f * UIScale), Magenta);
+	const FVector2D North = FVector2D(0.0, -1.0).GetRotated(-Convergence);
+	const FVector2D Wing(-North.Y, North.X);
+	const FVector2D Base = Rose + North * (RO - 10.f * UIScale);
+	Tri(Rose + North * (RO + 4.f * UIScale), Base - Wing * (5.f * UIScale), Base + Wing * (5.f * UIScale), Magenta);
 	{
 		FCanvasTriangleItem Star(Symbols, GWhiteTexture);
 		Canvas->DrawItem(Star);
@@ -1209,16 +1268,18 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 	const double VarMin = FMath::Abs(Var) * 60.0;
 	DrawText(FString::Printf(TEXT("VAR %d%c%02d'%s (%d)"), int32(VarMin / 60.0), TCHAR(0xB0), int32(FMath::Fmod(VarMin, 60.0)), Var >= 0.0 ? TEXT("E") : TEXT("W"), 2026), Magenta, Rose.X - 50.f * UIScale, Rose.Y - 6.f * UIScale, Small, UIScale);
 
-	// Scale bar: one nautical mile (or a tenth).
-	const double BarM = Zoom > 3.0 ? SailingNav::MetersPerNauticalMile : 0.1 * SailingNav::MetersPerNauticalMile;
+	// Keep the bar legible at both harbour and regional scales.
+	const double ScaleNm = Zoom >= 250. ? 50. : Zoom >= 60. ? 10. : Zoom > 3. ? 1. : .1;
+	const double BarM = ScaleNm * SailingNav::MetersPerNauticalMile;
 	const float BarPx = float(BarM / Mpp), BX = 30.f * UIScale, BY = SH - (bInMenu ? 110.f : 40.f) * UIScale;
 	DrawRect(Ink, BX, BY, BarPx, 4.f * UIScale);
-	DrawText(Zoom > 3.0 ? TEXT("1 nautical mile") : TEXT("0.1 nautical mile"), Ink, BX, BY - 18.f * UIScale, Small, UIScale);
+	DrawText(FString::Printf(TEXT("%g nm"), ScaleNm), Ink, BX, BY - 18.f * UIScale, Small, UIScale);
 
 	// Title block and keys.
 	const float TB = bInMenu ? 140.f : 10.f;
 	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.85f), 10.f * UIScale, TB * UIScale, 520.f * UIScale, (bInMenu ? 66.f : 92.f) * UIScale);
-	Text(FString::Printf(TEXT("%s  (NOAA ENC)  soundings in feet at MLLW"), *Lake.LakeName), 20.f, TB + 6.f, Ink, 0.95f);
+	Text(Lake.FileName == TEXT("MiamiBimini") ? FString(TEXT("Miami to the Exumas   •   Modelled island depths"))
+		: FString::Printf(TEXT("%s  (NOAA ENC)  soundings in feet at MLLW"), *Lake.LakeName), 20.f, TB + 6.f, Ink, 0.95f);
 	FTideEvent Next;
 	const bool bNext = GM->GetNextTide(Next);
 	const int32 NextMin = bNext ? int32(FMath::Fmod((Next.Time + GM->GetUtcOffsetHours() * 3600.0) / 60.0, 1440.0)) : 0;

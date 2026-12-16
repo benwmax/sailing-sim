@@ -1,0 +1,164 @@
+{
+  "_doc": "Miami to the Exumas. Build with compose_world.py MiamiBimini. Coastal detail and tide coverage are provisional.",
+  "name": "MiamiBimini",
+  "display": "Miami to Bimini",
+  "docs": "world-streaming",
+  "alias": "bimini-crossing",
+  "compose": [
+    "MiamiBiscayne",
+    "BahamaBank",
+    "FloridaStraits",
+    "Bimini",
+    "Nassau",
+    "StanielCay",
+    "GeorgeTown"
+  ],
+  "frame": "MiamiBiscayne",
+  "ocean": true,
+  "chart": "enc",
+  "center": [
+    25.7275,
+    -80.2305
+  ],
+  "passage": [
+    [
+      "Off Fowey Rocks",
+      25.595,
+      -80.085
+    ],
+    [
+      "Florida Straits",
+      25.64,
+      -79.9
+    ],
+    [
+      "Mid-Straits",
+      25.68,
+      -79.65
+    ],
+    [
+      "Off North Bimini",
+      25.715,
+      -79.33
+    ],
+    [
+      "West of Alice Town",
+      25.7315,
+      -79.308
+    ]
+  ],
+  "arrival_radius_m": 120,
+  "launch": [
+    [
+      "West of Alice Town",
+      25.7315,
+      -79.308,
+      270
+    ],
+    [
+      "North Bimini guest pier",
+      25.75117723,
+      -79.28749697,
+      298
+    ]
+  ],
+  "regional_packs": true,
+  "gulf_stream": {
+    "vmax_ms": 1.58,
+    "core_frac": 0.25,
+    "west_frac": 0.12,
+    "east_frac": 0.45,
+    "edge_ms": 0.15,
+    "wall_depth_m": 100,
+    "shallow_m": 10,
+    "members": [
+      "MiamiBiscayne",
+      "FloridaStraits",
+      "Bimini"
+    ]
+  },
+  "spot_order": [
+    "Off Fowey Rocks, bound for Bimini",
+    "Mid-Straits, in the Gulf Stream",
+    "West of Bimini, on the bank edge",
+    "Government Cut, outbound",
+    "Dinner Key, off the moorings",
+    "West of Alice Town",
+    "North Bimini guest pier",
+    "Alice Town guest pier",
+    "South Bimini guest pier",
+    "Gun Cay guest pier",
+    "Nassau guest pier",
+    "Staniel Cay guest pier",
+    "George Town guest pier"
+  ],
+  "time_zone": "America/New_York",
+  "guest_landings": [
+    {
+      "name": "Alice Town",
+      "head": [
+        760,
+        93160
+      ],
+      "shore": [
+        760,
+        93780
+      ]
+    },
+    {
+      "name": "South Bimini",
+      "head": [
+        -1650,
+        92740
+      ],
+      "shore": [
+        -1650,
+        93240
+      ]
+    },
+    {
+      "name": "Gun Cay",
+      "head": [
+        -16600,
+        93420
+      ],
+      "shore": [
+        -16600,
+        93750
+      ]
+    },
+    {
+      "name": "Nassau",
+      "head": [
+        -68416.4,
+        290309
+      ],
+      "shore": [
+        -68416.4,
+        290110
+      ]
+    },
+    {
+      "name": "Staniel Cay",
+      "head": [
+        -167326.6,
+        384504.9
+      ],
+      "shore": [
+        -167326.6,
+        384728
+      ]
+    },
+    {
+      "name": "George Town",
+      "head": [
+        -238552.1,
+        455431.5
+      ],
+      "shore": [
+        -238552.1,
+        455132
+      ]
+    }
+  ]
+}

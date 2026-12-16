@@ -21,7 +21,7 @@ namespace SailSaveLocal
 	const TCHAR* const BoatIds[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"),
 		TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet"), TEXT("Commonwealth"), TEXT("Lacewing11") };
 	static_assert(UE_ARRAY_COUNT(BoatIds) == int32(Sailing::EBoatType::Count), "every boat needs a save id");
-	const TCHAR* const WorldIds[] = { TEXT("ray-hubbard"), TEXT("galveston-bay"), TEXT("gulf"), TEXT("marseille"), TEXT("texas-coast") };
+	const TCHAR* const WorldIds[] = { TEXT("ray-hubbard"), TEXT("galveston-bay"), TEXT("gulf"), TEXT("marseille"), TEXT("texas-coast"), TEXT("miami-bimini") };
 	const TCHAR* const SpeedIds[] = { TEXT("kn"), TEXT("mph"), TEXT("kmh") };
 	const TCHAR* const UiModeIds[] = { TEXT("helpful"), TEXT("natural"), TEXT("off") };
 	const TCHAR* const DepthIds[] = { TEXT("ft"), TEXT("m"), TEXT("fathoms") };
@@ -768,8 +768,8 @@ void FSailSave::Capture(const USailingSettings& In, const USailSessionSave& InSe
 	S.bPauseOnFocusLoss = In.bPauseOnFocusLoss;
 	S.bSendCrashReports = In.bSendCrashReports;
 	S.WorldId = WorldId(In.World);
-	S.SpotId = SpotIdOf(FMath::Clamp(In.World, 0, 2), In.LaunchSpot);
-	SpotAtOf(FMath::Clamp(In.World, 0, 2), In.LaunchSpot, S.bHasSpotAt, S.SpotLat, S.SpotLon);
+	S.SpotId = SpotIdOf(In.World, In.LaunchSpot);
+	SpotAtOf(In.World, In.LaunchSpot, S.bHasSpotAt, S.SpotLat, S.SpotLon);
 	S.BoatId = BoatId(In.BoatType);
 	S.WeatherId = EnumId(In.WeatherPreset);
 	S.StartHour = In.StartHour;
@@ -782,8 +782,8 @@ void FSailSave::Capture(const USailingSettings& In, const USailSessionSave& InSe
 	const FSailSessionConfig& C = InSession.Last;
 	FSession& L = Last;
 	L.WorldId = WorldId(C.World);
-	L.SpotId = SpotIdOf(FMath::Clamp(C.World, 0, 2), C.LaunchSpot);
-	SpotAtOf(FMath::Clamp(C.World, 0, 2), C.LaunchSpot, L.bHasSpotAt, L.SpotLat, L.SpotLon);
+	L.SpotId = SpotIdOf(C.World, C.LaunchSpot);
+	SpotAtOf(C.World, C.LaunchSpot, L.bHasSpotAt, L.SpotLat, L.SpotLon);
 	L.BoatId = BoatId(C.Boat);
 	L.ModeId = EnumId(C.Mode);
 	L.DrillId = DrillId(C.DrillIndex);

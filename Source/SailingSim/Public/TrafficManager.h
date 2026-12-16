@@ -55,6 +55,10 @@ public:
 	bool HandOffShip(double X, double Y, double HeadingRad, std::vector<std::pair<double, double>> Route, const FString& Name);
 
 private:
+	void UpdateHarbour(const struct FLakeData& Lake, FVector2D Player, int32 Level);
+	FString ActiveHarbour;
+	TArray<int32> HarbourIds;
+	double NextHarbourCheck = -1.;
 	int32 AddSailboat(Sailing::EBoatType Type, double X, double Y, double Heading, std::vector<std::pair<double, double>> Route, const FString& Name);
 	int32 AddPower(Sailing::ETrafficKind Kind, double X, double Y, double Heading, std::vector<std::pair<double, double>> Route, const FString& Name);
 	void RemoveVessel(int32 Id);

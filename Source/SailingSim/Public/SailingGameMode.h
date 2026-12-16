@@ -85,6 +85,9 @@ public:
 	int32 GetDayOfYear() const { return DayOfYear; }
 	/** Local clock hours (0-24) now, in the area's time zone. */
 	double GetLocalHour() const;
+	static int EasternOffset(const FDateTime& Date);
+	static FDateTime NextMorning(double Unix, int CurrentOffset);
+	bool StayOvernight(FString& Message);
 	/** Water level above chart datum at the boat (m); 0 on the lake. */
 	double GetTideHeight() const { return TideHeight; }
 	/** The offset (cm, up) the tide's followers stand at: -tide in 2 cm steps (the terrain, bridges, landmarks and fixed
@@ -135,6 +138,16 @@ public:
 	void SetPreviewLive(bool bLive) { bPreviewLive = bLive; }
 	bool IsPreviewLive() const { return bPreviewLive; }
 	/** Seconds since the current weather started (the storm timeline runs on this). */
+	auto VoyageWeather() const
+	{
+		return [Forecast = Weather, Start = GetWeatherTime(), Scale = WindScale, Direction = WindFromOverride](double Ahead)
+		{
+			auto State = Forecast.Evaluate(Start + Ahead);
+			State.Wind.SpeedKnots *= Scale;
+			if (!FMath::IsNaN(Direction)) State.Wind.FromDegrees = Direction;
+			return State;
+		};
+	}
 	double GetWeatherTime() const { return GetSimTime() - WeatherStartTime; }
 
 	/** W5b: rain (0..1) at a point (m), where the storm's core or the radar puts it; the weather's amount otherwise. */
@@ -181,6 +194,11 @@ public:
 	void ApplyDifficultyToWind() { ApplyWeatherSettings(WeatherStartTime); }
 
 	/** World streaming (docs/world-streaming): the world's height tiles around the boat. */
+	void LoadVoyageArea(FVector2D Point)
+	{
+		Streamer.WaitForWorker();
+		Streamer.LoadAround(Point.X, Point.Y, Streamer.Radii.LoadM);
+	}
 	const FWorldStreamer& GetStreamer() const { return Streamer; }
 	/** Moves the render frame's origin to this map point (m, on the re-centre lattice or not) now; false if the engine
 	 *  refused (a level becoming visible). The game does it itself when the boat is kRecentreM from the origin. */
@@ -290,6 +308,7 @@ public:
 	/** The render resolution in percent now (High's governor may lower it in heavy views). */
 	float GetRenderScale() const;
 private:
+	bool bMarinaMorning = false;
 	double WeatherStartTime = 0.0;
 	Sailing::FWorldClock Clock;
 	uint64 ClockFrame = MAX_uint64;
@@ -304,6 +323,7 @@ private:
 		uint8 Preset = 0;
 		float StartHour = 10.f, WindOverrideKnots = 0.f, WindFromOverride = 0.f, GustOverride = 0.f;
 		FString RealDayDate;
+		bool bWasMarinaMorning = false;
 		bool bRealDayHour = false, bSessionDate = false, bWindArgsRead = false, bGustLabel = false;
 		FDateTime SessionDate;
 		double WeatherStartTime = 0.0;   // the weather's clock before the preview, kept when it is put back

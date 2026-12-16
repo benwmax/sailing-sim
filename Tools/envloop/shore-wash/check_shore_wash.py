@@ -203,6 +203,35 @@ def test_water():
     check("a pixel too big for the wave draws flat water", float(np.abs(far["sx"]).max()) == 0.0)
 
 
+def test_bimini():
+    # Run the actual crest and foam expressions along a line of travel times.
+    # Each column is a different distance offshore along the same shore normal.
+    def sample(clock, height=0.32, east=0.9, offset=-8.0):
+        travel = np.linspace(0.0, 7.2, 721).reshape(1, -1, 1)
+        xy = np.zeros((1, travel.size, 2))
+        xy[..., 1] = offset
+        env = dict(uv=xy, p=xy, SurfAnchor=np.zeros_like(xy), ShoreWash=np.array([clock, 2.4, height]),
+                   travel=travel, east=east, sd=0.30, swLap=0.0, spacing=0.5, swRise=0.0)
+
+        def run(text):
+            body = H.branch(text, "[branch]").replace("float4 surfMap = sm;", "")
+            body = body.replace("surfMap.g", "travel").replace("surfMap.a", "east")
+            return H.run(re.sub(r"\s+", " ", re.sub(r"//[^\n]*", "", body)), env)
+        return run(W.BEACH_VERTEX)["swRise"], run(W.BEACH_PIXEL)["swLap"]
+
+    # 0.1 cycles at 2.4 seconds advances 24 samples of 0.01 seconds.
+    # Compare one entire period since the foam saturates over a flat peak.
+    rise, foam = sample(0.4)
+    later, white = sample(0.5)
+    check("Bimini crest and white water move shoreward together",
+          all(np.allclose(a[:, 240:480], b[:, 216:456], atol=1e-6) for a, b in ((rise, later), (foam, white))))
+    check("depth-limited breaker and bounded foam",
+          0.05 < rise.max() <= 0.39 * 0.30 and 0.7 < foam.max() <= 1 and foam.min() >= 0)
+    for name, kwargs in (("sheltered harbour", dict(offset=150)), ("calm", dict(height=0)), ("opposite coast", dict(east=-1))):
+        z, f = sample(0.4, **kwargs)
+        check("no extra Bimini surf in " + name, np.all(z == 0) and np.all(f == 0))
+
+
 def test_ground():
     import ground_hlsl
     code = ground_hlsl.build()
@@ -213,6 +242,7 @@ if __name__ == "__main__":
     test_rows()
     test_bank()
     test_water()
+    test_bimini()
     test_ground()
     print("FAILED: " + ", ".join(FAIL) if FAIL else "all passed")
     sys.exit(1 if FAIL else 0)

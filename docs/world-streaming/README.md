@@ -1,6 +1,90 @@
 # World streaming (Wide World Rendering, PR 2)
 
-## In plain English
+## Miami to Bimini
+
+[Try the crossing and rebuild the three regional packs](miami-bimini.md). This is the first route where
+coastal and offshore terrain keep independent geographic projections through to runtime.
+
+## Offshore extension for Texas
+
+Select **Texas coast** in Free Sail and start at the Galveston sea buoy. The tested track runs 500 km
+south along grid east 38,798.4 m. To try the crossing immediately in a development build, start 40 m
+north of the old boundary facing south with these arguments.
+
+```text
+-SailingWorld=TexasCoast -SailingStartAt=-90400,38798.4,180
+```
+
+The streamer automatically loads `Content/TerrainData/TexasCoast.offshore.tiles` alongside the original
+224 tiles. Its 5,414 additional tiles cover roughly 222,000 km² in the western Gulf. The new file is
+2.27 MB. The existing chart, terrain grid and launch spots remain regional. Outside coverage the
+old blocking boundary still applies. This simulation data is unsuitable for real navigation.
+
+### Building the offshore data
+
+Download the [NOAA ETOPO 2022 surface grid N30W105](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N30W105_surface.tif).
+After baking TexasCoast, run the following from the repository root with numpy, scipy, tifffile and pyproj installed.
+
+```sh
+Tools/venv/bin/python Tools/coast/build_texas_offshore.py /path/to/ETOPO_2022_v1_15s_N30W105_surface.tif
+```
+
+The generator checks the source hash, samples every 400 m, and excludes a tile if any node's 5×5 source
+neighbourhood contains missing data or elevations of −10 m or higher. It keeps the original coastal tiles
+and matches their depths at shared nodes before quantizing in 20 cm increments. Offshore elevations use
+EGM2008 as an approximation to sea level. This cannot resolve small hazards or local tidal datums.
+Rebuild the extension whenever the coastal bake changes.
+
+The optional SSTI index must be on the same lattice, disjoint, water-only and within the offshore file.
+Its offsets stay relative to its own file. Both indices live in memory. Local planning looks up nearby
+cells and checks resident IDs for eviction. Worker reads share the stable index until Stop joins them.
+The renderer and snapshot publisher visit resident IDs only.
+
+### Verification
+
+Run `scripts/test.sh SailingSim.World.Streaming` in a full checkout. The Offshore test visits 10,001
+positions at 100 m intervals, waits for the worker at each, checks real coverage, and takes one independent
+grounding step per position. The December 15 Mac headless run saw 1,456 loads, 1,381 drops, 83 tiles at
+peak and 3,675 m maximum sampled depth. It also sails a J/22 continuously for 15 seconds each way across
+the old seam. Lookup checks for overlapping and truncated packs. Windows uses the original coast alone
+so its exhaustive reference calculation remains tractable.
+
+## Geographic frame transitions
+
+On streamed coasts the boat integrates horizontal motion in a local transverse Mercator grid.
+[The passage frame](../../Source/SailingPhysics/Private/GeoAnchor.cpp) moves its origin to the current
+latitude and longitude once the local displacement reaches 50 km. This is independent of Unreal's 20 km
+render shift. Teleports and resets seed a new frame from the edited pose.
+
+The public boat position remains in the regional bake's grid. At each physics step we rotate its physical
+displacement through true north into local axes and apply local projection scale. We convert the new
+position back through latitude and longitude for the terrain, wave and collision queries. Velocity,
+orientation, wind, currents and helm targets stay in the same external axes through the handoff.
+No scenery moves during the transition. Existing single-grid worlds retain their original integrator.
+
+The compass, GPS, current and logbook convert grid directions to true bearings before applying magnetic
+variation where needed. Chart arrows and lines of position use grid bearings. The course ruler and waypoint
+panels use the GRS80 inverse geodesic for range and initial bearing. The inverse can fail near antipodes.
+The regional UI falls back to its planar calculation in that case. Magnetic variation still comes from
+the regional bake.
+
+### What the checks cover
+
+- `SailingSim.Geo.Passage` compares against pyproj GRS80 distances, initial bearings, scale and convergence.
+  It exercises date-line wrapping, high-latitude bearings, a pose edit, hand-bearing fixes and a coordinate-only
+  Miami–Road Town track. The track is a numerical reference and can cross land.
+- `SailingSim.World.Streaming.Offshore` drives the moving frame 500 km out and back while reading real
+  Gulf tiles. The allowed position error on return is 1 mm.
+- A separate standalone J/22 check used flat water, a 13 knot wind from grid west and the automatic helm
+  at 90° true wind angle. Starting at (−120000, 38798.4) m heading south at 5 knots, the boat crossed
+  its first frame boundary after 1,790,289 fixed steps at 120 Hz. It advanced 2.79 cm in that step,
+  with less than 0.000001 m/s velocity change and less than 0.000001° heading change.
+
+These transitions change the local integration grid within an existing regional bake. Independently
+projected terrain packages still need a geographic index and a way to switch between them. A rendered
+multi-day passage with weather and process memory measurements remains to be tested.
+
+## Original Texas coast implementation
 
 The game no longer has to load a whole world at once, and it no longer draws everything around a fixed point.
 

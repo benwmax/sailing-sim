@@ -233,3 +233,70 @@ bool FSailingGeoLakeDataTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("%d navaids round-trip within 1 cm (%.2e m)"), Lake.Navaids.Num(), Worst), Lake.Navaids.Num() > 0 && Worst < 0.01);
 	return true;
 }
+
+// Independent GRS80 references from pyproj.Geod.inv and Proj.get_factors.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingGeoPassageTest, "SailingSim.Geo.Passage", GeoTestsLocal::GeoFlags)
+bool FSailingGeoPassageTest::RunTest(const FString&)
+{
+	using namespace Sailing;
+	const FGeoAnchor Texas(29.5446, -95.0193);
+	const FGridMetric Metric = Texas.MetricAt(Texas.ToLatLon({ -528722.8, 210000.0 }));
+	TestEqual(TEXT("Off-axis map scale"), Metric.Scale, 1.00054444845, 1e-8);
+	TestEqual(TEXT("Grid north to true north"), FMath::RadiansToDegrees(Metric.ConvergenceRad), 0.86969896, 1e-6);
+	const FMapPoint Velocity = Metric.GridToTrue({ 4.0, 3.0 });
+	TestTrue(TEXT("Rotation preserves physical speed"), FMath::Abs(std::hypot(Velocity.North, Velocity.East) - 5.0) < 1e-10);
+	TestTrue(TEXT("Round trip velocity"), FGeoAnchor::Distance(Metric.TrueToGrid(Velocity), { 4, 3 }) < 1e-10);
+
+	// Hand bearings are magnetic. Reconstruct the sight lines on the original chart axes.
+	SailingNav::FBearing North, East;
+	North.Object = FVector2D(1000, 0);
+	East.Object = FVector2D(0, 1000);
+	North.ConvergenceDeg = East.ConvergenceDeg = 1.0;
+	North.MagneticDeg = 359.0;
+	East.MagneticDeg = 89.0;
+	FVector2D Fix;
+	double Spread = 0.0;
+	TestTrue(TEXT("Fix converts each compass bearing back to grid"), SailingNav::PlotFix({ North, East }, 2.0, Fix, Spread)
+		&& Fix.Size() < 0.001);
+	FPassageFrame Edited;
+	Edited.AdvanceGrid(Texas, { 0, 0 }, { 50, 0 });
+	const FMapPoint Jump{ -528722.8, 210000.0 };
+	const FMapPoint AfterJump = Edited.AdvanceGrid(Texas, Jump, { 0.0, 1.0 });
+	TestEqual(TEXT("Pose edits reseed the local frame and preserve speed"), AfterJump.East - Jump.East, Metric.Scale, 1e-6);
+	TestEqual(TEXT("No lateral jump when reseeding"), AfterJump.North, Jump.North, 1e-6);
+
+	const FLatLon Miami{ 25.77, -80.10 }, RoadTown{ 18.42, -64.62 };
+	const FGeoAnchor Caribbean(22.0, -72.36);
+	const auto Leg = SailingNav::PassageLeg(Caribbean, SailingNav::MapAt(Caribbean, Miami), SailingNav::MapAt(Caribbean, RoadTown));
+	TestEqual(TEXT("Miami to Road Town geodesic (m)"), Leg.Metres, 1790741.5032455, 0.001);
+	TestEqual(TEXT("Initial true course"), Leg.TrueDeg, 113.908258415, 1e-7);
+	double D = 0.0, Bearing = 0.0;
+	TestTrue(TEXT("Date line short way"), GeodesicLeg({ 65, 179.8 }, { 65.1, -179.6 }, D, Bearing)
+		&& FMath::Abs(D - 30372.6321544) < 0.001 && FMath::Abs(Bearing - 68.192337414) < 1e-7);
+	TestTrue(TEXT("High latitude"), GeodesicLeg({ 80, 5 }, { 79, -30 }, D, Bearing)
+		&& FMath::Abs(D - 709709.45416) < 0.001 && FMath::Abs(Bearing - 278.5911487) < 1e-7);
+	TestFalse(TEXT("Ambiguous antipodes"), GeodesicLeg({ 0, 0 }, { 0, 180 }, D, Bearing));
+
+	FPassageFrame Track;
+	Track.Reset({ 0, 179.8 });
+	for (int I = 0; I < 1200; ++I) Track.AdvanceTrue({ 0, 100 });
+	TestTrue(TEXT("Position wraps to western longitude"), Track.Position().LonDeg < -178.0 && Track.Position().LonDeg >= -180.0);
+	TestTrue(TEXT("Crosses local frame boundaries"), Track.Handoffs() >= 2);
+	TestTrue(TEXT("Equatorial distance across date line"), GeodesicLeg({ 0, 179.8 }, Track.Position(), D, Bearing)
+		&& FMath::Abs(D - 120000.0) < 0.001);
+	Track.Reset(Miami);
+	double Travelled = 0.0;
+	for (int I = 0; I < 18000; ++I)
+	{
+		if (!GeodesicLeg(Track.Position(), RoadTown, D, Bearing)) return false;
+		if (D < 0.001) break;
+		const double Step = FMath::Min(D, 100.0);
+		const double Angle = FMath::DegreesToRadians(Bearing);
+		Track.AdvanceTrue({ Step * std::cos(Angle), Step * std::sin(Angle) });
+		Travelled += Step;
+	}
+	AddInfo(FString::Printf(TEXT("Geographic track only, %.3f m, %d handoffs, %.6f m remaining"), Travelled, Track.Handoffs(), D));
+	TestTrue(TEXT("Caribbean track across successive projections"), Track.Handoffs() >= 35 && D < 0.001
+		&& FMath::Abs(Travelled - Leg.Metres) < 0.1);
+	return true;
+}

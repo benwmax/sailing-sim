@@ -275,7 +275,7 @@ namespace SailHudImpl
 				}
 			}
 			const FVector2f C = MapOrigin + MapSize * 0.5f;
-			const float H = FMath::DegreesToRadians(float(Boat->GetHeadingTrueDeg()));
+			const float H = FMath::DegreesToRadians(float(Boat->GetHeadingGridDeg()));
 			const FVector2f F(FMath::Sin(H), -FMath::Cos(H)), Sd(-F.Y, F.X);
 			// The boat: her heading line ahead, then her outline in ink over a halo, so she reads on water and on land.
 			FSlateDrawElement::MakeLines(Out, Layer + 3, G.ToPaintGeometry(), { C + F * 14.f, C + F * 38.f }, ESlateDrawEffect::None, InkCol.CopyWithNewOpacity(0.85f), true, 1.5f);
@@ -753,7 +753,7 @@ void SSailHud::Construct(const FArguments& A)
 	// Shown while the right-hand column's fit level is at most Level (RightFit: lines dropped whole when room runs out).
 	auto UpTo = [this](int32 Level) { return [this, Level]() { return RightFit <= Level ? EVisibility::HitTestInvisible : EVisibility::Collapsed; }; };
 	auto Heading = [this]() { const ASailboatPawn* P = Pawn(); return P ? float(P->GetHeadingTrueDeg()) : 0.f; };
-	auto WindFrom = [this]() { const ASailboatPawn* P = Pawn(); const ASailingGameMode* GM = P ? P->GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr; return GM ? float(GM->GetWeatherState().Wind.FromDegrees) : 0.f; };
+	auto WindFrom = [this]() { const ASailboatPawn* P = Pawn(); const ASailingGameMode* GM = P ? P->GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr; return GM ? float(SailingNav::NormalizeDeg(GM->GetWeatherState().Wind.FromDegrees + P->GetConvergenceDeg())) : 0.f; };
 	auto Awa = [this]() { const ASailboatPawn* P = Pawn(); return P ? float(FMath::RadiansToDegrees(P->GetBoatModel().GetTelemetry().ApparentWindAngle)) : 0.f; };
 	auto Twa = [this]() { const ASailboatPawn* P = Pawn(); return P ? float(FMath::RadiansToDegrees(P->GetBoatModel().GetTelemetry().TrueWindAngle)) : 0.f; };
 	// Easy mode's wider no-go cue, from the sim (FEasyAssists, NoGoCueFor), not a HUD guess.
@@ -1292,7 +1292,7 @@ void SSailHud::Refresh()
 	DepthUnitText = FText::FromString(Units->DepthUnit());
 	DepthSub = FText::FromString(FString::Printf(TEXT("Keel %.1f · alarm %.1f"), Units->DepthIn(Cfg.Draft), Units->DepthIn(AlarmM)));
 	bShallow = DepthM < AlarmM;
-	PointText = FText::FromString(P->IsTiedUp() ? FString(TEXT("Tied up"))   // feedback #488: not "In irons" at the dock
+	PointText = FText::FromString(P->IsAtAnchor() ? FString(TEXT("At anchor")) : P->IsTiedUp() ? FString(TEXT("Tied up"))   // feedback #488: not "In irons" at the dock
 		: FString::Printf(TEXT("%s · %s"), *SailingPointOfSail(Twa, T.bInIrons), Twa >= 0.0 ? TEXT("starboard") : TEXT("port")));
 	const USailingSettings* S = USailingSettings::Get();
 	const bool bTipsOn = S->bLearningMode && (!Session || !Session->bHasActive || Session->Active.bLearningTips);
@@ -1763,7 +1763,7 @@ void SSailHud::RefreshTraffic(const ASailboatPawn& P, const ASailingGameMode& GM
 		TArray<FString> Lines;
 		if (P.IsGpsShown())
 		{
-			const double Cog = SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)));
+			const double Cog = SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)) + P.GetConvergenceDeg());
 			Lines.Add(FString::Printf(TEXT("GPS  %.1f kn over ground, %03.0f°T"), Sog / kKnot, Sog > 0.1 ? Cog : P.GetHeadingTrueDeg()));
 		}
 		else
@@ -1783,20 +1783,62 @@ void SSailHud::RefreshTraffic(const ASailboatPawn& P, const ASailingGameMode& GM
 			const Vec3 Cur = GM.GetCurrentAt(Model.OriginPosition().X, Model.OriginPosition().Y);
 			const double Drift = FMath::Sqrt(Cur.X * Cur.X + Cur.Y * Cur.Y);
 			Lines.Add(Drift < 0.03 ? FString(TEXT("Current  slack")) : FString::Printf(TEXT("Current  %.1f kn setting %03.0f°T"), Drift / kKnot,
-				SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(Cur.Y, Cur.X)))));
+				SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(Cur.Y, Cur.X)) + P.GetConvergenceDeg())));
 		}
+		const auto* Face = Lake.NearestGuestFace(P.GetMapPosition(), 45.);
+		if (!Lake.GuestQuay.IsEmpty() && !Model.GetConfig().Engines.empty() && (P.IsAtGuestPier() || P.IsMotoring() || P.FuelPercent() < 15.))
+			Lines.Add(FString::Printf(TEXT("Fuel  %.1f%%"), P.FuelPercent()));
 		NavText = FText::FromString(FString::Join(Lines, TEXT("\n")));
-		const TArray<TPair<FString, FVector2D>>& Plan = Lake.Passage;
+		const TArray<TPair<FString, FVector2D>>& Plan = P.GetVoyage().Marks.IsEmpty() ? Lake.Passage : P.GetVoyage().Marks;
 		FString NextLine;
 		if (P.GetPassageIndex() >= 0 && P.GetPassageIndex() < Plan.Num())
 		{
 			const TPair<FString, FVector2D>& Waypoint = Plan[P.GetPassageIndex()];
 			const FVector2D Here = P.GetMapPosition();
-			const double Dist = FVector2D::Distance(Here, Waypoint.Value);
-			const double Brg = SailingNav::TrueToMagnetic(SailingNav::BearingDeg(Here, Waypoint.Value), Lake.VariationDeg);
+			const auto Leg = SailingNav::PassageLeg(Model.GetPassageAnchor(), Here, Waypoint.Value);
+			const double Dist = Leg.Metres;
+			const double Brg = SailingNav::TrueToMagnetic(Leg.TrueDeg, Lake.VariationDeg);
 			NextLine = FString::Printf(TEXT("Next: %s, %s at %03.0f°M"), *Waypoint.Key, *SailingNav::FormatDistance(Dist), Brg);
-			if (Sog > 0.5) NextLine += FString::Printf(TEXT(", %.0f min"), Dist / Sog / 60.0);
+			const double GridTrack = Leg.TrueDeg - P.GetConvergenceDeg();
+			const double A = FMath::DegreesToRadians(GridTrack);
+			const double Closing = V.X * FMath::Cos(A) + V.Y * FMath::Sin(A);
+			if (Closing > 0.5) NextLine += FString::Printf(TEXT(", %.0f min"), Dist / Closing / 60.0);
+			if (!P.GetVoyage().Marks.IsEmpty()) NextLine += TEXT("\n") + P.VoyageEta();
+			if (P.IsGpsShown() && Lake.IsTidal())
+			{
+				const Vec3 Flow = GM.GetCurrentAt(Here.X, Here.Y);
+				const double Speed = FVector2D(V.X - Flow.X, V.Y - Flow.Y).Size();
+				if (FVector2D(Flow.X, Flow.Y).Size() > 0.15 && Speed > 0.5)
+				{
+					double Course;
+					if (SailingNav::CourseThroughWater(GridTrack, Speed, FVector2D(Flow.X, Flow.Y), Course))
+						NextLine += FString::Printf(TEXT("\nCourse through water  %03.0f°M at %.1f kn"),
+							SailingNav::TrueToMagnetic(Course + P.GetConvergenceDeg(), Lake.VariationDeg), Speed / kKnot);
+					else NextLine += TEXT("\nToo much current to hold track at this speed");
+				}
+			}
 		}
+		if (!Plan.IsEmpty() && P.GetPassageIndex() == Plan.Num() && !P.GetVoyage().Marks.IsEmpty()) NextLine = TEXT("Voyage complete");
+		if (P.IsAtGuestPier())
+		{
+			NextLine = Face ? Face->Name : TEXT("Guest pier");
+			NextLine += TEXT("  •  ") + SailHudImpl::KeyName(TEXT("DockLines"), false) + TEXT("  Cast off");
+			if (!Model.GetConfig().Engines.empty())
+				NextLine += TEXT("\n") + SailHudImpl::KeyName(TEXT("EngineNeutral"), false) + TEXT("  Refuel");
+			NextLine += TEXT("\n") + SailHudImpl::KeyName(TEXT("MarinaStay"), false)
+				+ (P.StayPending() ? TEXT("  Confirm stay until 07:00") : TEXT("  Stay until 07:00"));
+		}
+		else if (const auto Berth = Lake.GuestBerth(Model); !P.IsTiedUp() && Berth != FLakeData::EBerth::Away)
+			NextLine = Berth == FLakeData::EBerth::Ready
+				? SailHudImpl::KeyName(TEXT("DockLines"), false) + TEXT("  Tie up • ") + (Face ? Face->Name : TEXT("Guest pier"))
+				: FLakeData::BerthHint(Berth);
+		else if (P.IsAtAnchor() || (!P.GetVoyage().Marks.IsValidIndex(P.GetPassageIndex()) && Lake.InArrivalArea(P.GetMapPosition())))
+		{
+			const FString Key = SailHudImpl::KeyName(TEXT("DockLines"), false);
+			NextLine = P.IsAtAnchor() ? Key + TEXT("  Weigh anchor")
+				: Sog > 1.5 * kKnot ? TEXT("Slow below 1.5 kn to anchor") : Key + TEXT("  Drop anchor");
+		}
+		if (P.IsVoyagePilotOn()) NextLine = TEXT("PILOT ON  ·  ") + NextLine;
 		NextText = FText::FromString(NextLine);
 	}
 

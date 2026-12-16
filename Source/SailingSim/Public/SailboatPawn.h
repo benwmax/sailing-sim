@@ -14,6 +14,7 @@
 #include "Learning.h"
 #include "Career.h"
 #include "Navigation.h"
+#include "Voyage.h"
 #include "Logbook.h"
 #include "Replay.h"
 #include "SailCloth.h"
@@ -167,6 +168,27 @@ public:
 
 	/** Dock lines: tie up to the nearest dock (within reach of the cleats, nearly stopped), or cast off. */
 	bool ToggleDockLines();
+	struct FPassageTank
+	{
+		double Remaining = 1.;
+		void Run(double Throttle, double Split, double Seconds)
+		{
+			// Two engines share a tank. One reversing while the other
+			// runs ahead still burns fuel at the mean absolute setting.
+			const double Load = .5 * (FMath::Min(1., FMath::Abs(Throttle + Split)) + FMath::Min(1., FMath::Abs(Throttle - Split)));
+			Remaining = FMath::Max(0., Remaining - Load * Seconds / (12.*3600.));
+		}
+		double Fill()
+		{
+			const double Added = 1. - Remaining;
+			Remaining = 1.;
+			return Added;
+		}
+	};
+	double FuelPercent() const { return Tank.Remaining * 100.; }
+	bool StayPending() const { return IsAtGuestPier() && StayUntil > Boat.GetState().Time; }
+	bool IsAtGuestPier() const { return bGuestPier && IsTiedUp(); }
+	bool IsAtAnchor() const { return bBowAnchor && IsTiedUp(); }
 	bool IsTiedUp() const { return Boat.GetMooringLines().size() > 0; }
 
 	/** Starts a learning drill (positions the boat for docking drills). */
@@ -230,6 +252,8 @@ public:
 	/** Where the boat really is (map frame, m) and her heading (true, degrees). */
 	FVector2D GetMapPosition() const;
 	double GetHeadingTrueDeg() const;
+	double GetHeadingGridDeg() const;
+	double GetConvergenceDeg() const;
 	/** Takes a bearing with the hand-bearing compass on the charted object nearest the line of sight. */
 	bool TakeBearing();
 	/** Records a bearing on a charted object (what TakeBearing does once it has found one). */
@@ -334,7 +358,14 @@ public:
 	void ResetKeysClassic();
 	void AddLogEvent(const FString& Remarks);
 	/** The passage plan's next waypoint on the coast (index into the area's plan), or -1. */
-	int32 GetPassageIndex() const { return PassageIndex; }
+	int32 GetPassageIndex() const { return Voyage.Marks.IsEmpty() ? PassageIndex : Voyage.Next; }
+	const FVoyage& GetVoyage() const { return Voyage; }
+	bool CanPlanVoyage() const;
+	void VoyageCommand(FName Command);
+	bool IsVoyagePilotOn() const { return bVoyagePilot; }
+	FString VoyageSummary() const;
+	FString VoyageChoice() const;
+	FString VoyageEta() const;
 
 	/** Replays: each run (from a reset, a drill or a race start) is recorded; watch the last one (,) or sail against
 	 *  it as a ghost (Tab > Ghost). Photo mode (9) freezes the world for pictures. */
@@ -867,6 +898,22 @@ private:
 	double LogNm = 0.0;
 	double NextWatchUnix = 0.0;
 	int32 PassageIndex = -1;
+	FVoyage Voyage;
+	FString VoyageFile, VoyageWorld, VoyageNotice;
+	int32 Destination = 0;
+	double NextVoyageSave = 0.;
+	bool bRouting = false;
+	friend class FVoyageTakeoverTest;
+	bool bVoyagePilot = false;
+	Sailing::FAutopilot PassagePilot;
+	void SteerVoyage();
+	void ReleaseVoyagePilot();
+	mutable double ForecastAt = -1.;
+	mutable double ForecastDuration = 0.;
+	mutable FString VoyageFlow;
+	bool bConfirmClear = false;
+	bool bRestoringVoyage = false;
+	void SaveVoyage();
 	bool bWasAground = false, bWasCapsized = false, bWasTouching = false, bWasDrillComplete = false;
 	void SetChartOpen(bool bOpen);
 	SailingNav::FPlot Plot;
@@ -1031,6 +1078,14 @@ private:
 	/** Graphics G6: what a keelboat wears tied up in her slip (build_berthed.py: furled jib, sail cover, dock lines, fenders),
 	 *  shown instead of the sails, mast and running rig while bSailsStowed. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> StowedDress;
+	bool bBowAnchor = false;
+	bool bGuestPier = false;
+	double StayUntil = -1.;
+	FPassageTank Tank;
+	bool bPassageFuel = false;
+	void MarinaStay();
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> GuestLines;
+	void DrawGuestLines();
 	bool bSailsStowed = false;
 	bool bStowedShown = false;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> TravelerCar;

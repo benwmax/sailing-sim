@@ -1,4 +1,5 @@
 #include "WaterSurface.h"
+#include "BiminiScenery.h"
 #include "HullFlow.h"
 #include "RainHits.h"
 #include "GreenWater.h"
@@ -104,6 +105,8 @@ namespace
 		// The Gulf off Galveston: green, a few metres of visibility (river silt and plankton); red goes first. Graphics G6:
 		// greener and less saturated than the V4 teal (0.04, 0.20, 0.21), which read as tropical under an overcast.
 		case 2: return { FLinearColor(0.08f, 0.16f, 0.13f), FLinearColor(0.62f, 0.32f, 0.42f) };
+		// Clear sandy banks in the Straits. The sea atlas blends to blue in deeper water.
+		case 5: return { FLinearColor(0.045f, 0.54f, 0.47f), FLinearColor(0.44f, 0.18f, 0.145f) };
 		// world-marseille: the Mediterranean off Marseille, clear blue (Secchi depths of 20 m and more offshore): nearly pure
 		// water's absorption (red gone in a few metres, blue last), little scattering, and that blue.
 		case 3: return { FLinearColor(0.02f, 0.09f, 0.16f), FLinearColor(0.40f, 0.075f, 0.045f) };
@@ -693,7 +696,7 @@ void AWaterSurface::CreateWaterMaterial()
 		if (ShoreMap && bShoreValid)
 		{
 			WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
-			WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(ShoreOrigin.X), float(ShoreOrigin.Y), kShoreRes * kShoreCellM, 1.f));
+			WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(ShoreOrigin.X), float(ShoreOrigin.Y), kShoreRes * kShoreCellM, USailingSettings::Get()->World == 5 ? 2.f : 1.f));
 		}
 		WaterMaterial->SetVectorParameterValue(TEXT("DetailParams"), FLinearColor(float(Chop.Tile), float(Ripple.Tile), kDetailFadeM, Tier >= 2 ? 1.f : 0.f));
 		WaterMaterial->SetScalarParameterValue(TEXT("Choppiness"), Choppiness);
@@ -716,7 +719,10 @@ void AWaterSurface::CreateWaterMaterial()
 		WaterMaterial->SetVectorParameterValue(TEXT("WaterExtinction"), Body.Extinction);
 		// W2 (the gulf-swell handoff): where the swell mask lets the open sea in, the Gulf's body (the material blends by
 		// the mask; in the Gulf world both are the Gulf's, on the lake there is no mask).
-		const FWaterBody Sea = WaterBodyFor(USailingSettings::Get()->World == 3 ? 3 : 2);
+		const int32 SeaWorld = USailingSettings::Get()->World;
+		const FWaterBody Sea = SeaWorld == 5
+			? FWaterBody{FLinearColor(0.012f, 0.105f, 0.205f), FLinearColor(0.39f, 0.082f, 0.059f)}
+			: WaterBodyFor(SeaWorld == 3 ? 3 : 2);
 		WaterMaterial->SetVectorParameterValue(TEXT("WaterAlbedoSea"), Sea.Albedo);
 		WaterMaterial->SetVectorParameterValue(TEXT("WaterExtinctionSea"), Sea.Extinction);
 		Detail.Reset(); // reconfigures (the ripples come and go with the tier)
@@ -733,6 +739,7 @@ float AWaterSurface::WhitecapScaleFor(int32 World)
 	case 1: return 0.7f; // Galveston Bay: brackish
 	case 4: return 0.7f; // the streamed Texas coast: the bay's, and the Gulf's beyond the jetties (WhitecapScaleHere)
 	case 2: return 1.f;  // the Gulf: sea water, Monahan's law as measured
+	case 5: // Florida Straits
 	case 3: return 1.f;  // the Mediterranean: sea water
 	default: return 0.4f; // fresh water: bubbles coalesce and burst sooner, so caps are fewer and fade faster
 	}
@@ -2736,6 +2743,23 @@ void AWaterSurface::ApplyWakeBlend(float Dt)
 void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
 	TArray<float>& OutDepth)
 {
+	// Reconstruct the Bimini beach from the same 10 m grid as the visible mesh.
+	// Filter once per terrain node, not at every 1 m wave texel.
+	TArray<double> Beach;
+	FVector2D Corner = FVector2D::ZeroVector;
+	constexpr double Pitch = 10;
+	const int BeachSide = FMath::CeilToInt(Res * CellM / Pitch) + 2;
+	if (Lake.FileName == TEXT("MiamiBimini") && Terrain.GetTiles()
+		&& Origin.Y > Lake.Anchor.ToMap({25.727, -79.298}).East - 6000)
+	{
+		const FVector2D Grid(Terrain.GetTiles()->GetOriginX(), Terrain.GetTiles()->GetOriginY());
+		Corner = Grid + FVector2D(FMath::FloorToDouble((Origin.X - Grid.X) / Pitch), FMath::FloorToDouble((Origin.Y - Grid.Y) / Pitch)) * Pitch;
+		auto H = [&](int R, int C) { return Terrain.HeightAt(Corner.X + R * Pitch, Corner.Y + C * Pitch); };
+		Beach.SetNumUninitialized(BeachSide * BeachSide);
+		for (int R = 0; R < BeachSide; ++R)
+			for (int C = 0; C < BeachSide; ++C)
+				Beach[R * BeachSide + C] = BiminiScenery::BeachHeight(H, R, C, Terrain.GetLevelBelowPool());
+	}
 	OutDepth.SetNumUninitialized(Res * Res);
 	// docs/frame-pacing/: built on a worker and only polled, so at background priority (frame work goes first).
 	ParallelFor(Res, [&](int32 R)
@@ -2743,7 +2767,17 @@ void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeT
 		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_ShoreDepthRows);
 		for (int32 C = 0; C < Res; ++C)
 		{
-			OutDepth[R * Res + C] = float(Terrain.DepthAt(Origin.X + (R + 0.5) * CellM, Origin.Y + (C + 0.5) * CellM));
+			const double X = Origin.X + (R + 0.5) * CellM, Y = Origin.Y + (C + 0.5) * CellM;
+			if (Beach.IsEmpty())
+			{
+				OutDepth[R * Res + C] = float(Terrain.DepthAt(X, Y));
+				continue;
+			}
+			const double U = (X - Corner.X) / Pitch, V = (Y - Corner.Y) / Pitch;
+			const int I = int(U) * BeachSide + int(V);
+			const double A = FMath::Lerp(Beach[I], Beach[I + 1], V - int(V));
+			const double B = FMath::Lerp(Beach[I + BeachSide], Beach[I + BeachSide + 1], V - int(V));
+			OutDepth[R * Res + C] = float(FMath::Max(0., -FMath::Lerp(A, B, U - int(U))));
 		}
 	}, EParallelForFlags::BackgroundPriority);
 	// The cells within Reach of a footprint's box (clamped to the map), each given Depth(P) where that is shallower.
@@ -2841,7 +2875,7 @@ void AWaterSurface::UpdateShoreMap()
 		if (!ShoreMap) ShoreMap = MakeFloatMap(kShoreRes, kShoreRes, PF_A32B32G32R32F, false);
 		UploadFloats(ShoreMap, Done.Pixels, kShoreRes, kShoreRes, 4);
 		WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
-		WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), kShoreRes * kShoreCellM, 1.f));
+		WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), kShoreRes * kShoreCellM, USailingSettings::Get()->World == 5 ? 2.f : 1.f));
 		bShoreValid = true;
 		ShoreOrigin = Done.Origin;
 		ShoreLevel = Done.Level;
@@ -4181,7 +4215,12 @@ void AWaterSurface::UpdateSeaMap()
 		return;
 	}
 	bSeaPending = true;
-	PendingSea = Async(EAsyncExecution::ThreadPool, [Map, Generation]()
+	// The worker keeps a snapshot of the same streamed tiles used for grounding.
+	const ASailingGameMode* Mode = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	const bool bBanks = Mode && Mode->GetLake().FileName == TEXT("MiamiBimini");
+	const FLakeTerrain BankTerrain = bBanks ? Mode->GetLake().Terrain : FLakeTerrain();
+	const double BankStart = bBanks ? Mode->GetLake().Anchor.ToMap({25.727, -79.298}).East - 6000 : 0;
+	PendingSea = Async(EAsyncExecution::ThreadPool, [Map, Generation, BankTerrain, BankStart]()
 	{
 		// Texel (tile t, column c, row r) holds channels 4t..4t+3 of cell (r, c); the short scale is tile 6's R.
 		constexpr int32 Tiles = 7;
@@ -4206,6 +4245,15 @@ void AWaterSurface::UpdateSeaMap()
 					{
 						const int32 Channel = 4 * T + K;
 						Out[K] = FFloat16(Channel < kSeaChannels ? Cell[Channel] : 0.f);
+					}
+					// Tile 6 G shares the short-wave sample. Zero retains the ordinary swell-based blend.
+					static_assert(kSeaChannels == 25);
+					if (T == 6 && BankTerrain.IsValid())
+					{
+						const double X = P->OriginX + R * P->Cell, Y = P->OriginY + C * P->Cell;
+						const double Depth = BankTerrain.HasGroundAt(X, Y) ? BankTerrain.DepthAt(X, Y) : 100.0;
+						Out[1] = FFloat16(2.f - FMath::SmoothStep(0.f, 13.f, float(Depth)));
+						if (Y > BankStart) Out[2] = FFloat16(BiminiScenery::ReefCover(X, Y, Depth));
 					}
 				}
 			}
@@ -4433,6 +4481,11 @@ void AWaterSurface::UpdateMaterial()
 	}
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
+		if (bV4 && GM->GetLake().FileName == TEXT("MiamiBimini"))
+		{
+			const auto Town = GM->GetLake().Anchor.ToMap({25.727, -79.298});
+			WaterMaterial->SetVectorParameterValue(TEXT("SurfAnchor"), FLinearColor(Town.North, Town.East, 0.f, 1.f));
+		}
 		WaterMaterial->SetScalarParameterValue(TEXT("Rain"), float(GM->GetWeatherState().Rain));
 		// Rain hits (docs/rain-hits/, RainHits.h): the rings and stipple by the rain's rate, the tier's sizes and reach.
 		// -SailingClassicRainHits keeps the old rings, -SailingRainHits=<gain> scales the new ones, -SailingRainHitsPlan=a,b,c,d

@@ -250,3 +250,52 @@ lap = lerp(lap, swLapDrawn, ShoreWash.w);
 WATER_TONE = """
 FoamTone = lerp(FoamTone, 0.9, ShoreWash.w * saturate(lap * 3.0) * (1.0 - saturate(caps * 4.0)));
 """
+
+# One phase for displacement, crest white water and the foam left behind.
+BEACH_PHASE = """
+// West-facing Bimini beaches. Travel time increases seaward, so constant
+// phase follows the approaching crest. Keep the protected basin quiet.
+float2 beachXY = p.xy - SurfAnchor.xy;
+float coastT = dot(beachXY, float2(0.898, 0.44));
+float coastD = dot(beachXY, float2(-0.44, 0.898));
+float coastMask = smoothstep(-1150.0, -850.0, coastT) * (1.0 - smoothstep(1860.0, 2300.0, coastT))
+    * (1.0 - smoothstep(24.0, 70.0, coastD - max(coastT - 800.0, 0.0) * 0.12));
+float beachTp = max(ShoreWash.y, 1.2);
+float beachH = ShoreWash.z;
+float arrival = surfMap.g / beachTp;
+float surf = coastMask * smoothstep(0.25, 0.78, surfMap.a) * smoothstep(0.012, 0.10, beachH)
+    * (1.0 - smoothstep(2.2, 3.4, arrival)) * (1.0 - smoothstep(0.85, 1.45, sd));
+float2 swXY = p.xy;
+""" + PHASE + """
+float beachCycle = ShoreWash.x + arrival + swPsi;
+float crestT = frac(beachCycle - 0.13);
+float crestH = min(0.39 * sd, 0.57 * beachH);
+float breaking = surf * (1.0 - smoothstep(1.10 * beachH, 2.55 * beachH + 0.02, sd));
+"""
+BEACH_VERTEX = """
+    [branch] if (SurfAnchor.w > 0.0 && ShoreWash.w > 0.0 && sd < 1.45)
+    {
+""" + BEACH_PHASE + """
+        float fadeCrest = 1.0 - smoothstep(0.23, 0.55, spacing / (beachTp * sqrt(9.81 * max(sd, 0.08))));
+        float phase = 6.2831853 * frac(beachCycle);
+        swRise += fadeCrest * surf * crestH * sin(phase + 0.68 * sin(phase));
+    }
+"""
+BEACH_PIXEL = """
+float beachCover = 0.0;
+[branch] if (SurfAnchor.w > 0.0 && ShoreWash.w > 0.0 && sd < 1.45)
+{
+    float4 surfMap = sm;
+""" + BEACH_PHASE + """
+    // White lip followed by a thinner, draining sheet. The existing foam
+    // texture breaks the fractional cover into individual bubbles.
+    float brokenFront = 0.5 + 0.5 * sin(coastT * 0.57 + sin(coastT * 1.11) + 6.2831853 * beachCycle);
+    float age = frac(crestT + 0.032 * brokenFront);
+    float front = smoothstep(0.0, 0.055, age) * (1.0 - smoothstep(0.11, 0.29, age));
+    float trail = smoothstep(0.06, 0.18, age) * (1.0 - smoothstep(0.19, 0.88, age));
+    float white = breaking * (front * 0.96 + trail * (0.21 + 0.22 * brokenFront));
+    float rim = surf * (1.0 - smoothstep(0.08, 0.72, surfMap.g)) * (0.42 + 0.38 * brokenFront);
+    beachCover = saturate(max(white, rim));
+    swLap = max(swLap, beachCover);
+}
+"""

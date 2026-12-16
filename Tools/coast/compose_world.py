@@ -117,7 +117,7 @@ class Frames:
         if t is None:
             return x, y
         e, n = t.transform(y, x)
-        return float(n), float(e)
+        return (n, e) if np.ndim(n) else (float(n), float(e))
 
     def heading_from_member(self, m, x, y, heading):
         """A grid heading in a member's frame as one in the composed frame (the two grids' norths differ by the meridians'
@@ -156,14 +156,7 @@ def composite_heights(frames, frame, others, X, Y):
     return z, data
 
 
-def compose(cfg):
-    t0 = time.time()
-    name = cfg["name"]
-    members = [load_member(n) for n in cfg["compose"]]
-    frame = next(m for m in members if m.name == cfg["frame"])
-    others = [m for m in members if m is not frame]
-    frames = Frames(frame.proj, members)
-
+def lattice(frame, others, frames):
     # The tile lattice: the frame grid's origin, extended by whole tiles until every member's box is covered.
     box = [frame.x0, frame.y0, frame.x1, frame.y1]
     for m in others:
@@ -175,9 +168,32 @@ def compose(cfg):
     oy = frame.y0 - math.ceil((frame.y0 - box[1]) / TILE_M) * TILE_M
     nr = math.ceil((box[2] - ox) / TILE_M)
     nc = math.ceil((box[3] - oy) / TILE_M)
+    return ox, oy, nr, nc
+
+
+def compose(cfg):
+    t0 = time.time()
+    name = cfg["name"]
+    members = [load_member(n) for n in cfg["compose"]]
+    frame = next(m for m in members if m.name == cfg["frame"])
+    others = [m for m in members if m is not frame]
+    frames = Frames(frame.proj, members)
+    ox, oy, nr, nc = lattice(frame, others, frames)
     fine = frame.cell
     coarse = max(m.cell for m in members)
     print(f"{name}: tile lattice {nr} x {nc} of {TILE_M / 1000:.1f} km from ({ox:.0f}, {oy:.0f}); frame {frame.name} at {fine:.0f} m, others to {coarse:.0f} m")
+
+    if cfg.get("regional_packs"):
+        import regional_packs
+        count = regional_packs.build(TERRAIN, name, members, frames, ox, oy)
+        if cfg.get("gulf_stream"):
+            import gulf_stream
+            domain = cfg["gulf_stream"].get("members", cfg["compose"])
+            flow = [m for m in members if m.name in domain]
+            fx, fy, rows, cols = lattice(frame, [m for m in flow if m is not frame], frames)
+            gulf_stream.build(os.path.join(TERRAIN, name + ".stream"), flow, frames, fx, fy,
+                              rows * TILE_M, cols * TILE_M, cfg["gulf_stream"])
+        return write_metadata(cfg, frame, members, frames, nr, nc, ox, oy, count, None, t0)
 
     # Where no member has data (inland past the grids, the Gulf past the passage's chart, the end of East Bay) the ground is
     # the nearest data's: a 200 m field of the composed heights, its holes filled from the nearest known cell. The sea runs
@@ -283,14 +299,31 @@ def compose(cfg):
         fh.write(b"SSTR" + struct.pack("<III", 1, tnx, tny) + struct.pack("<fff", tcell, TX0, TY0))
         fh.write(trees.tobytes())
 
+    write_metadata(cfg, frame, members, frames, nr, nc, ox, oy, len(entries), (tny, tnx, tcell), t0)
+
+
+def write_metadata(cfg, frame, members, frames, nr, nc, ox, oy, count, trees, t0):
+    name = cfg["name"]
+    others = [m for m in members if m is not frame]
+    fine, coarse = frame.cell, max(m.cell for m in members)
     # Metadata: the frame's, with the others' things reprojected where the frame's grid does not reach.
     meta = dict(frame.meta)
     meta["name"] = cfg["display"]
+    if "arrival_radius_m" in cfg:
+        meta["arrival_radius_m"] = cfg["arrival_radius_m"]
+    if "time_zone" in cfg:
+        meta["time_zone"] = cfg["time_zone"]
     meta["ocean"] = cfg.get("ocean", True)
+    if cfg.get("gulf_stream"):
+        meta["ocean_current"] = True
     meta["grid"] = {"rows_north": int(round(nr * TILE_M / fine)) + 1, "cols_east": int(round(nc * TILE_M / fine)) + 1, "cell_m": fine,
                     "origin_north_m": ox, "origin_east_m": oy, "height_unit_m": 0.01}
-    meta["trees"] = {"rows_north": tny, "cols_east": tnx, "cell_m": tcell}
-    meta["tiles"] = {"tile_m": TILE_M, "count": len(entries), "origin_north_m": ox, "origin_east_m": oy, "finest_cell_m": fine,
+    if trees:
+        meta["trees"] = dict(zip(("rows_north", "cols_east", "cell_m"), trees))
+    else:
+        meta.pop("trees", None)
+        meta["grid"]["height_unit_m"] = 0.05
+    meta["tiles"] = {"tile_m": TILE_M, "count": count, "origin_north_m": ox, "origin_east_m": oy, "finest_cell_m": fine,
                      "coarse_cell_m": coarse}
     meta["members"] = {kind: frame.name for kind in ("houses", "crowns", "piers", "current")
                        if os.path.exists(os.path.join(TERRAIN, f"{frame.name}.{kind}"))}
@@ -344,13 +377,30 @@ def compose(cfg):
         for nm, la, lo, hd in cfg["launch"]:
             X, Y = ll_to_frame(frames, la, lo)
             meta["launch_spots"].append({"name": nm, "xy": [round(X, 1), round(Y, 1)], "heading": hd})
+    # Illustrative guest landings in frame metres. Keep the open water to starboard.
+    for port in cfg.get("guest_landings", []):
+        n, e = port["head"]
+        side = 1 if port["shore"][1] < e else -1
+        meta["docks"].append(dict(kind="pier", closed=False, points=[[n-48*side, e], [n+48*side, e]], guest=port["name"]))
+        meta["docks"].append(dict(kind="pier", closed=False, points=[[n, e], port["shore"]], access=True))
+        meta["launch_spots"].append(dict(name=port["name"] + " guest pier", xy=[n-30*side, e+22*side], heading=350 if side > 0 else 170))
+    if cfg.get("spot_order"):
+        by_name = {s["name"]: s for s in meta["launch_spots"]}
+        meta["launch_spots"] = [by_name[key] for key in cfg["spot_order"]]
+        # A launch from the overview may also be covered by a finer coastal pack.
+        for s in meta["launch_spots"]:
+            for m in sorted(members, key=lambda m: m.cell):
+                x, y = frames.to_member(m, *s["xy"])
+                if m.inside(x, y):
+                    s["depth_m"] = round(-float(m.sample(np.array([x]), np.array([y]))[0]), 1)
+                    break
     with open(os.path.join(TERRAIN, f"{name}.json"), "w") as fh:
         json.dump(meta, fh, separators=(",", ":"), default=lambda o: o.item() if hasattr(o, "item") else str(o))
 
     # The chart: the frame's, then the others' features whose middle lies beyond the frame's grid.
     chart = {k: list(v) for k, v in frame.chart.items()}
     for m in others:
-        for key, lead in (("areas", 1), ("contours", 1), ("coast", 0), ("soundings", 0), ("channels", 0), ("bridges", 1), ("docks", 1)):
+        for key, lead in (("areas", 1), ("contours", 1), ("coast", 0), ("soundings", 0), ("channels", 0), ("bridges", 1), ("docks", 1), ("hazards", 1)):
             for row in m.chart.get(key, []):
                 head, coords = row[:lead], row[lead:]
                 if key == "soundings":
@@ -361,7 +411,10 @@ def compose(cfg):
                 pts = [frames.from_member(m, coords[k], coords[k + 1]) for k in range(0, len(coords) - 1, 2)]
                 cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
                 if outside_frame(cx, cy):
-                    chart[key].append(head + [round(c, 1) for p in pts for c in p])
+                    chart.setdefault(key, []).append(head + [round(c, 1) for p in pts for c in p])
+    for dock in meta["docks"]:
+        if dock.get("guest") or dock.get("access"):
+            chart.setdefault("docks", []).append([dock["kind"], *[v for p in dock["points"] for v in p]])
     with open(os.path.join(TERRAIN, f"{name}.chart.json"), "w") as fh:
         json.dump(chart, fh, separators=(",", ":"))
     print(f"{name}: {len(meta['launch_spots'])} launch spots, {len(meta['navaids'])} navaids, {len(meta['landmarks'])} landmarks, "

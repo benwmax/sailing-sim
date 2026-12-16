@@ -381,7 +381,7 @@ namespace Sailing
 		else if (!V.Route.empty())
 		{
 			const auto& W = V.Route[V.RouteIndex];
-			const double Arrive = std::max(40.0, 2.0 * V.Length());
+			const double Arrive = std::max(V.WaypointRadiusM, 2.0 * V.Length());
 			if (std::hypot(W.first - S.X, W.second - S.Y) < Arrive)
 			{
 				if (V.RouteIndex + 1 < V.Route.size()) ++V.RouteIndex;
@@ -507,6 +507,8 @@ namespace Sailing
 	double FTrafficSim::Lookahead(const FTrafficVessel& V) const
 	{
 		if (V.IsSail()) return std::max(40.0, 5.0 * V.Length());
+		// A harbour runabout turns within a few lengths, well before the far bank.
+		if (V.WaypointRadiusM < 40.0) return std::max(4.0 * V.Length(), V.Power.Speed * 12.0);
 		return Clamp(V.Power.Type.CruiseKnots * kKnot * 40.0, 3.0 * V.Length(), 700.0);
 	}
 

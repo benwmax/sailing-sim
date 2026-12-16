@@ -180,7 +180,8 @@ float SShort = lerp(1.0, Sea.SampleLevel(SeaSampler, seaUV + float2(6.0 * seaTil
 # The short scale alone (the pixels' FFT detail).
 SEA_SHORT = """
 float2 seaI = clamp(float2((p.x - SeaRect.x) / SeaRect.z, (p.y - SeaRect.y) / SeaRect.z), 0.0, float2(SeaRect.w - 1.0, SeaP.x - 1.0));
-float SShort = lerp(1.0, Sea.SampleLevel(SeaSampler, float2(seaI.y + 0.5 + 6.0 * SeaP.x, seaI.x + 0.5) / SeaP.yz, 0).r, SeaP.w);
+float3 seaShortBank = Sea.SampleLevel(SeaSampler, float2(seaI.y + 0.5 + 6.0 * SeaP.x, seaI.x + 0.5) / SeaP.yz, 0).rgb;
+float SShort = lerp(1.0, seaShortBank.r, SeaP.w);
 """
 
 
@@ -1560,10 +1561,25 @@ Rough = lerp(Rough, 0.95, cover);
     col = base;
     Rough = rough;
 }
+// A shallow sheet leaves the sand darker as it recedes. Only Bimini beach
+// vertices have the second coordinate set. Cottages and foliage leave it zero.
+[branch] if (BeachUV.y > 1.5 && ShoreWash.w > 0.0 && h > -0.02 && h < 0.85)
+{
+    float2 swXY = p.xy;
+    float swClock = ShoreWash.x, swTp = max(ShoreWash.y, 0.5), swH = ShoreWash.z;
+    float swOn = ShoreWash.w;
+    float swLace = smoothstep(0.18, 0.78, 0.46 + 0.37 * f + 0.27 * m);
+    float damp = (1.0 - smoothstep(0.06, 0.24 + 0.44 * swH + 0.05 * m, h)) * smoothstep(0.005, 0.08, swH);
+    col *= lerp(float3(1,1,1), float3(0.62,0.57,0.46), damp);
+    Rough = lerp(Rough, 0.52, damp);
+""" + shore_wash.bank("h", "N.z", "col", "Rough", "swLace", "(0.5 + 0.5 * m)") + """
+}
 return col;
 """
-    c = custom(mat, HASH12_HLSL + code, ["C", "CA", "P", "WaterZ", "Land", "Cam", "N", "Wetness"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 100,
+    c = custom(mat, HASH12_HLSL + code, ["C", "CA", "P", "WaterZ", "Land", "Cam", "N", "Wetness", "ShoreWash", "BeachUV"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -400, 100,
                extra_outputs=[("Rough", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    connect(node(mat, unreal.MaterialExpressionTextureCoordinate, -800, 1000), "", c, "BeachUV")
+    connect(node(mat, unreal.MaterialExpressionCollectionParameter, -800, 900, collection=world_collection(), parameter_name="ShoreWash"), "", c, "ShoreWash")
     connect(wetness_param(mat, -800, 750), "", c, "Wetness")
     connect(node(mat, unreal.MaterialExpressionVertexNormalWS, -800, 650), "", c, "N")
     connect(vc, "", c, "C")
@@ -4453,11 +4469,16 @@ float2 su = (p.xy - ShoreRect.xy) / ShoreRect.z;
 float swRise = 0.0;
 [branch] if (ShoreRect.w > 0.0 && all(su > 0.0) && all(su < 1.0))
 {
-    float sd = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0).r;
-    float k = saturate(sd / 0.6) * (1.0 + 0.25 * saturate(1.0 - sd / 2.0));
+    float4 surfMap = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0);
+    float sd = surfMap.r;
+    // Broad shallow banks span the shore window. Ease the local displacement out at the boundary.
+    float2 bankEdge = min(su, 1.0 - su);
+    float bankFade = ShoreRect.w > 1.5 ? smoothstep(0.0, 0.18, min(bankEdge.x, bankEdge.y)) : 1.0;
+    float k = lerp(1.0, saturate(sd / 0.6) * (1.0 + 0.25 * saturate(1.0 - sd / 2.0)), bankFade);
     h *= k; d *= k; ho *= k;
     LongH *= k;
-""" + shore_wash.WATER_VERTEX + """}
+""" + shore_wash.WATER_VERTEX + shore_wash.BEACH_VERTEX + """    swRise *= bankFade;
+}
 // Inside the player's hulls: the drawn sea must not show in her cockpit, cabin or hulls. Where the water surface is
 // inside a hull, above its bottom (FHullClipMap: every hull's FHullShape::BottomZ, sheer and deck edge on one grid in
 // the boat frame, A origin and B/C/D her axes in the world, HullClipRect its corner and size), it drops just below that
@@ -4800,12 +4821,15 @@ float2 su = (p.xy - ShoreRect.xy) / ShoreRect.z;
 float4 sm = float4(100.0, 0.0, 0.0, 0.0);
 [branch] if (ShoreRect.w > 0.0 && all(su > 0.0) && all(su < 1.0)) sm = ShoreMap.SampleLevel(ShoreMapSampler, float2(su.y, su.x), 0);
 float sd = sm.r;
+float2 shoreMargin = min(su, 1.0 - su);
+float shoreEdge = min(shoreMargin.x, shoreMargin.y);
+float bankFade = ShoreRect.w > 1.5 ? smoothstep(0.0, 0.18, shoreEdge) : 1.0;
 float shoal = saturate(1.0 - sd / 2.0) * saturate(sd / 0.1);
 // W4: shoaling waves break where they are high for the depth (McCowan: H over about 0.78 d), not wherever the bed is near:
 // the marina's shallow slips folded into "caps" at 6 kn (white water round the docks in the slip view). The fold the shoal adds
 // comes in with the wind, over the same 7.2-16 kn as the whitecaps' onset (#76), when the lake's sea is high enough to break
 // in a metre or two of water.
-float shoalBreak = shoal * smoothstep(3.7, 8.2, WindP.z);
+float shoalBreak = bankFade * shoal * smoothstep(3.7, 8.2, WindP.z);
 // Short waves and ripples: slopes for the normals, the Jacobian for the foam. Mip-mapped and filtered by the hardware
 // (anisotropic at grazing angles), so they never sparkle in the distance; the slope variance a mip averages away (the
 // textures carry the squared slopes too: LEAN mapping) becomes roughness, so the sun's glitter path keeps its width.
@@ -5006,8 +5030,13 @@ float rainSplash = 0.0;
 // law gives for the wind (SailingSim.Visual.Whitecaps); the foam they leave lingers on the back of the wave in
 // streaks along the wind, and breaks up as it fades.
 // Shoaling waves steepen; in the last half metre they die on the beach.
+float2 preShoreSlope = float2(sx, sy);
 sx *= (1.0 + 0.6 * shoal) * saturate(sd / 0.4 + 0.2); sy *= (1.0 + 0.6 * shoal) * saturate(sd / 0.4 + 0.2);
-""" + shore_wash.WATER_PIXEL + """float Jt = J * jd - 0.25 * shoalBreak;
+""" + shore_wash.WATER_PIXEL + shore_wash.BEACH_PIXEL + """
+sx = lerp(preShoreSlope.x, sx, bankFade);
+sy = lerp(preShoreSlope.y, sy, bankFade);
+swLap *= bankFade;
+float Jt = J * jd - 0.25 * shoalBreak;
 // W0: the threshold moves so coverage follows Monahan's law for the local wind against the mean (caps gather in puffs and
 // thin in lulls) times the water body's share (WindP.w: fresh water 0.4); AWaterSurface::WhitecapThreshold mirrors it.
 // W8: the threshold is solved on the sea being drawn (CapCal: the threshold that caps Monahan's cover for the mean wind
@@ -5194,7 +5223,10 @@ float caps = max(crest, residue);
 // the foam texture's lace. The lace's thin bubble films, multiplied in and also shifting the lapping's phase (which
 // multiplied their frequency), aliased a metre from the camera into a herringbone along a wall and a checker under a dock.
 float lap = swash * saturate(0.35 + 0.65 * sin(T * 1.7 + dot(p.xy, wd) * 1.3 + bubbles * 2.5)) * (0.45 + 0.55 * bubbles);
-""" + shore_wash.WATER_LAP + """// Heavy rain: splashes and mist grey the surface.
+""" + shore_wash.WATER_LAP + """
+// Keep a little white water under the lace when its individual bubbles are subpixel.
+lap = max(lap, beachCover * bankFade * (0.36 + 0.46 * bubbles));
+// Heavy rain: splashes and mist grey the surface.
 // W4 (docs/water-4): how the foam is drawn, not how much there is (caps is the mask the tests and -SailingDebugFoam
 // measure; it is not touched here). Drawn straight as opacity over albedo 0.85, a cap at 0.3-0.5 cover read nearly as
 // white as a solid one, flat to its edge: the decal look. Real foam isn't one white: an active crest is dense bubbly white
@@ -5589,6 +5621,27 @@ float swFd = max(dist, 1.0);
 float swF = StormWater.x * (1.0 - FarCapSprites * smoothstep(300.0, 400.0, swFd) * (1.0 - smoothstep(1100.0, 1250.0, swFd)) * (1.0 - smoothstep(0.05, 0.14, (cam.z - p.z) / swFd)));
 Foam *= 1.0 - 0.55 * (1.0 - 0.5 * swF) * pow(1.0 - saturate(vdir.z), 5.0);
 OceanShare = om;
+// The Straits use depth for water colour independently of the swell exposure.
+// Tile 6 green is zero in other worlds, 1 + the bank weight on clear-water maps.
+[branch] if (SeaP.w > 0.0 && seaShortBank.g >= 0.99)
+{
+    float bankWeight = saturate(seaShortBank.g - 1.0);
+    float nearWeight = saturate(ShoreRect.w) * smoothstep(0.0, 0.23, shoreEdge);
+    float localBank = 1.0 - smoothstep(0.0, 13.0, sd);
+    OceanShare = 1.0 - lerp(bankWeight, localBank, nearWeight);
+    // Tile 6 blue is potential reef cover. Break up the coarse cells in map space.
+    float reef = seaShortBank.b * smoothstep(0.06, 0.38, vdir.z) * (1.0 - smoothstep(650.0, 1600.0, dist));
+    reef *= lerp(1.0, smoothstep(1.6, 3.0, sd) * (1.0 - smoothstep(6.0, 10.0, sd)), nearWeight);
+    [branch] if (reef > 0.01)
+    {
+        float2 uvReef = float2(dot(p.xy, float2(0.89,0.46)), dot(p.xy, float2(-0.46,0.89)));
+        float2 coarse = uvReef / float2(42.0, 23.0);
+        float flecks = WB_NOISE(coarse) * 0.50 + WB_NOISE(uvReef / 10.0) * 0.30 + WB_NOISE(uvReef / 3.0) * 0.20;
+        float coral = smoothstep(0.47, 0.69, flecks) * saturate(reef * 1.35);
+        Dark += coral * 1.55;
+        OceanShare = lerp(OceanShare, 0.78, coral * 0.45);
+    }
+}
 // Storm water look (docs/blow-sea/): in a blow the whitecaps stand out from the dark sea (#27: "small and grey"): their
 // aged lace keeps more of its white (residue 0.5 -> 0.7 at full strength), thin lace is a little more opaque, less of it
 // is lost to the sky's glare at grazing (above). Only the caps' share of the foam (not the rain's veil, windrows, gale
@@ -5752,11 +5805,12 @@ def build_water_v4():
     shore_rect = vector(mat, "ShoreRect", (0, 0, 1, 0), -1800, 2800)
     # Waves at the shore (docs/shore-wash/): the wave clock (cycles), the period (s), the wave height (m), w = 1 when on
     # (AWaterSurface, FShoreWashDrive; 0 with -SailingClassicShore: the water is then drawn as before).
+    surf_anchor = vector(mat, "SurfAnchor", (0, 0, 0, 0), -2000, 2950)
     shore_wash_p = vector(mat, "ShoreWash", (0, 2, 0, 0), -2000, 2800)
     sea = sea_params(mat, -2000, 2400)
     common = ["P", "Cam", "T", "Fade", "Chop"] + [f"W{i}" for i in range(NUM_LONG)] + [f"A{i}" for i in range(NUM_LONG // 4)] \
         + ["OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect",
-           "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
+           "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "ShoreWash", "SurfAnchor", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
     hull_clip = [f"HullClip{c}" for c in "ABCDEFGH"]
     ship_wake = [f"ShipWake{c}{i}" for i in range(NUM_SHIP_WAKES) for c in "AB"]
     # docs/ship-wake/ (#907): the ship wakes' code is compiled only into the ShipWakes permutation (MI_WaterV4_Ships, which
@@ -5823,7 +5877,7 @@ def build_water_v4():
     wind = vector(mat, "WindParams", (1, 0, 5, 0), -1800, 900)
     rain = scalar(mat, "Rain", 0.0, -1800, 1000)
     F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
-    shade_common = ["P", "Cam", "T", "Fade", "OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect", "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "DetailE", "ShoreWash", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
+    shade_common = ["P", "Cam", "T", "Fade", "OceanA", "OceanB", "OceanMask", "OceanP", "OceanMaskRect", "DetailA", "DetailP", "WakeGrid", "WakeGridRect", "ShoreMap", "ShoreRect", "Sea", "SeaRect", "SeaP", "DetailD", "DetailQ", "DetailE", "ShoreWash", "SurfAnchor", "WakeGridPrev", "WakeGridRectPrev", "WakeBlend"]
     def shade_node(block, y):
         return custom(mat, V4_SHADE.replace("FAR_WAKE_BLOCK", block).replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
                    .replace("STORM_FOAM_HOLES", os.environ.get("STORM_FOAM_HOLES", "0.3")).replace("STORM_FOAM_BUMP", os.environ.get("STORM_FOAM_BUMP", "1.0"))
@@ -5897,6 +5951,7 @@ def build_water_v4():
         connect(detail_q, "RGBA", c, "DetailQ")
         connect(shore_rect, "RGBA", c, "ShoreRect")
         connect(shore_wash_p, "RGBA", c, "ShoreWash")
+        connect(surf_anchor, "RGBA", c, "SurfAnchor")
         connect(ocean_p, "RGBA", c, "OceanP")
         connect(ocean_rect, "RGBA", c, "OceanMaskRect")
         connect(detail_p, "RGBA", c, "DetailP")

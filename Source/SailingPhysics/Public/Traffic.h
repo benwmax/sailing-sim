@@ -81,6 +81,8 @@ namespace Sailing
 		std::vector<std::pair<double, double>> Route;
 		size_t RouteIndex = 0;
 		bool bLoopRoute = true;
+		// Small craft on short harbour legs need to reach the turn before advancing.
+		double WaypointRadiusM = 40.0;
 		bool bAnchored = false;
 		double CruiseFraction = 1.0;      // power: share of cruising speed
 

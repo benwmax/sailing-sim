@@ -374,7 +374,7 @@ void ASailboatPawn::UpdateDeckStreaming()
 	if (!bWalking && bAboard && Boat.GetConfig().HasSquareRig())
 	{
 		float Night = 0.f;
-		for (TActorIterator<ASailingEnvironment> It(GetWorld()); It; ++It) { Night = It->GetNightAmount(); break; }
+		if (TActorIterator<ASailingEnvironment> It{GetWorld()}) Night = It->GetNightAmount();
 		bDayAtWheel = Night < 0.3f;
 	}
 	const uint32 Lit = NoDeckLampsArg.Get() || NoShipDecksArg.Get() || bDayAtWheel ? 0u : (bAboard ? Walker.DecksWanted(WalkMap) : WalkMap.Decks[0].AlsoLoad);
