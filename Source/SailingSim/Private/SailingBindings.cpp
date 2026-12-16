@@ -1,5 +1,8 @@
 #include "SailingBindings.h"
 #include "SailingSettings.h"
+#include "BenchRunner.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace SailingBindings
 {
@@ -52,12 +55,78 @@ namespace SailingBindings
 	bool IsPadAxis(const FKey& Key) { return PadAxes().ContainsByPredicate([&](const FPadName& P) { return P.Key == Key; }); }
 	bool InColumn(const FKey& Key, EColumn Column) { return Column == EColumn::Gamepad ? IsPadButton(Key) : IsKeyboardKey(Key); }
 
-	FString PadLabel(const FKey& Key)
+	namespace
 	{
+		EPadStyle GPadStyle = EPadStyle::Xbox;
+
+		// -SailingPadStyle=PlayStation|Xbox fixes the names (stills, and checking the PlayStation prompts without a pad).
+		// Read again only when a bench list swaps the command line (PadLabel runs for every prompt, ten times a second).
+		bool ForcedPadStyle(EPadStyle& Out)
+		{
+			static uint32 Gen = MAX_uint32;
+			static bool bForced = false;
+			static EPadStyle Forced = EPadStyle::Xbox;
+			if (Gen != SailingArgs::Generation())
+			{
+				Gen = SailingArgs::Generation();
+				FString Arg;
+				bForced = FParse::Value(FCommandLine::Get(), TEXT("-SailingPadStyle="), Arg);
+				Forced = Arg.StartsWith(TEXT("P"), ESearchCase::IgnoreCase) ? EPadStyle::PlayStation : EPadStyle::Xbox;
+			}
+			Out = Forced;
+			return bForced;
+		}
+
+		// A PlayStation pad's names for the buttons whose Xbox names differ; everything else (D-pad, sticks, stick presses)
+		// is named the same way on both.
+		const TCHAR* PlayStationName(const FKey& Key)
+		{
+			if (Key == EKeys::Gamepad_FaceButton_Bottom) return TEXT("Cross");
+			if (Key == EKeys::Gamepad_FaceButton_Right) return TEXT("Circle");
+			if (Key == EKeys::Gamepad_FaceButton_Left) return TEXT("Square");
+			if (Key == EKeys::Gamepad_FaceButton_Top) return TEXT("Triangle");
+			if (Key == EKeys::Gamepad_LeftShoulder) return TEXT("L1");
+			if (Key == EKeys::Gamepad_RightShoulder) return TEXT("R1");
+			if (Key == EKeys::Gamepad_LeftTriggerAxis || Key == EKeys::Gamepad_LeftTrigger) return TEXT("L2");
+			if (Key == EKeys::Gamepad_RightTriggerAxis || Key == EKeys::Gamepad_RightTrigger) return TEXT("R2");
+			if (Key == EKeys::Gamepad_Special_Left) return TEXT("Create");
+			if (Key == EKeys::Gamepad_Special_Right) return TEXT("Options");
+			return nullptr;
+		}
+	}
+
+	EPadStyle PadStyle()
+	{
+		EPadStyle Forced;
+		return ForcedPadStyle(Forced) ? Forced : GPadStyle;
+	}
+
+	void SetPadStyle(EPadStyle Style) { GPadStyle = Style; }
+
+	EPadStyle PadStyleFor(bool bHasDescriptor, const FString& InputDeviceName, const FString& HardwareDeviceIdentifier, bool bWindows)
+	{
+		if (!bHasDescriptor) return bWindows ? EPadStyle::PlayStation : EPadStyle::Xbox;
+		for (const TCHAR* Mark : { TEXT("DualSense"), TEXT("DualShock"), TEXT("PS5"), TEXT("PS4"), TEXT("PlayStation") })
+		{
+			if (InputDeviceName.Contains(Mark) || HardwareDeviceIdentifier.Contains(Mark)) return EPadStyle::PlayStation;
+		}
+		// GameInput reads only the Sony pads DefaultInput.ini configures (its gamepad processing is off: XInput reads the rest).
+		if (bWindows && InputDeviceName == TEXT("GameInput")) return EPadStyle::PlayStation;
+		return EPadStyle::Xbox;
+	}
+
+	FString PadLabel(const FKey& Key, EPadStyle Style)
+	{
+		if (Style == EPadStyle::PlayStation)
+		{
+			if (const TCHAR* Name = PlayStationName(Key)) return Name;
+		}
 		for (const FPadName& P : PadButtons()) if (P.Key == Key) return P.Label;
 		for (const FPadName& P : PadAxes()) if (P.Key == Key) return P.Label;
 		return Key.GetDisplayName().ToString();
 	}
+
+	FString PadLabel(const FKey& Key) { return PadLabel(Key, PadStyle()); }
 
 	FString KeyLabel(const FKey& Key)
 	{

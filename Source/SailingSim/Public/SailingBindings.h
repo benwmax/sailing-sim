@@ -23,8 +23,26 @@ namespace SailingBindings
 	SAILINGSIM_API bool IsPadAxis(const FKey& Key);
 	SAILINGSIM_API bool InColumn(const FKey& Key, EColumn Column);
 
-	/** Short name for a gamepad key, as the prompt bars write them: "A", "LB", "D-pad up", "Left stick". */
+	/**
+	 * Which controller's names the prompts use (docs/dualsense/): Xbox ("A", "LB", "View") or PlayStation ("Cross", "L1",
+	 * "Create"). It follows the pad last used (SailUI's input tracker calls SetPadStyle); -SailingPadStyle=PlayStation|Xbox
+	 * fixes it for stills. The bindings themselves are the same keys either way: a DualSense's Cross is Gamepad_FaceButton_Bottom.
+	 */
+	enum class EPadStyle : uint8 { Xbox, PlayStation };
+	SAILINGSIM_API EPadStyle PadStyle();
+	SAILINGSIM_API void SetPadStyle(EPadStyle Style);
+	/**
+	 * The style for a pad, from what the engine knows of the device: a descriptor naming a PlayStation pad (the Mac's
+	 * "PS5 Wireless Controller", GameInput's "DualSense"/"DualShock4" ids from DefaultInput.ini) is PlayStation, any other
+	 * descriptor (XInput's, the Mac's Xbox pad) is Xbox. Without a descriptor: on Windows the pad came through GameInput,
+	 * which this game only lets read Sony pads (XInput registers every pad it reads), so PlayStation; elsewhere Xbox.
+	 */
+	SAILINGSIM_API EPadStyle PadStyleFor(bool bHasDescriptor, const FString& InputDeviceName, const FString& HardwareDeviceIdentifier, bool bWindows);
+
+	/** Short name for a gamepad key, as the prompt bars write them: "A", "LB", "D-pad up", "Left stick" (PadStyle's names:
+	 *  "Cross", "L1" on a PlayStation pad). */
 	SAILINGSIM_API FString PadLabel(const FKey& Key);
+	SAILINGSIM_API FString PadLabel(const FKey& Key, EPadStyle Style);
 	/** PadLabel for gamepad keys, the key's display name otherwise. */
 	SAILINGSIM_API FString KeyLabel(const FKey& Key);
 	/** The Controls screen's controller column for a command: its button, else the stick or trigger that drives it
