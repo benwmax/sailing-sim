@@ -256,6 +256,32 @@ bool FSailingWildlifePerchesTest::RunTest(const FString&)
 		AddInfo(FString::Printf(TEXT("%s: %d perches, %d over water"), World, int32(Got.size()), Wet));
 		TestTrue(FString::Printf(TEXT("%s has perches"), World), Got.size() >= 20);
 		TestTrue(FString::Printf(TEXT("%s: nearly all over the water"), World), Wet >= int32(0.9 * Got.size()));
+		// Regression (Bean 06:19): the tops are the models' standing surfaces. A beacon's platform is its top; a steel tower's
+		// deck 9.1/9.68 of it (the mole tower's gallery 8.5/9.68); a marina pile's one bird on its middle, on the cap.
+		int32 K = 0, Beacons = 0, Towers = 0, Piles = 0, Wrong = 0;
+		const bool bMole = Lake.Iala == TEXT('A');
+		for (const FNavaid& N : Lake.Navaids)
+		{
+			const bool bTower = N.Kind == TEXT("light");
+			if (!bTower && N.Kind != TEXT("beacon")) continue;
+			if (K >= int32(Got.size())) { ++Wrong; break; }
+			const FBirdFlocks::FBirdPerch& P = Got[size_t(K++)];
+			const double Top = bTower ? FMath::Max(N.Light.HeightM, 6.0) : FMath::Max(N.Light.HeightM, 4.5);
+			const double Want = !bTower ? Top : Top * (bMole ? 8.5 : 9.1) / 9.68;
+			const double WantRing = !bTower ? 0.3 : (bMole ? 1.0 : 0.45);
+			Wrong += P.North != N.X || P.East != N.Y || FMath::Abs(P.Top - Want) > 1e-6 || P.Ring != WantRing;
+			(bTower ? Towers : Beacons) += 1;
+		}
+		for (; K < int32(Got.size()); ++K)
+		{
+			const FBirdFlocks::FBirdPerch& P = Got[size_t(K)];
+			++Piles;
+			Wrong += P.Ring != 0.0 || P.Capacity != 1 || (FMath::Abs(P.Top - 2.0) > 1e-6 && FMath::Abs(P.Top - 1.6) > 1e-6);
+		}
+		AddInfo(FString::Printf(TEXT("%s: %d beacons, %d towers, %d piles checked"), World, Beacons, Towers, Piles));
+		TestEqual(FString::Printf(TEXT("%s: every perch at its model's standing top and ring"), World), Wrong, 0);
+		if (FCString::Strcmp(World, TEXT("RayHubbard")) == 0) TestTrue(TEXT("the lake's piles are checked"), Piles >= 100);
+		else TestTrue(TEXT("the bay's towers are checked"), Towers >= 1);
 	}
 	return true;
 }
