@@ -56,6 +56,7 @@
 #include "Async/Future.h"
 #include "Async/ParallelFor.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "DeckRunoff.h"
 
 #include <cmath>
 
@@ -2474,13 +2475,27 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	bRigLinesBuilt = true;
 }
 
+namespace DeckRunoffLocal
+{
+	// Deck wash and runoff (DeckRunoff.h). 0 keeps the green water's wash alone, draining level, with no runoff drops.
+	int32 GDeckRunoff = 1;
+	FAutoConsoleVariableRef CVarDeckRunoff(TEXT("sailing.DeckRunoff"), GDeckRunoff,
+		TEXT("Deck wash and runoff (1 on, 0 off): hard slams throw a sheet over the foredeck, water aboard drains to the low rail faster with heel and pours off it and out of the transom."));
+	bool On()
+	{
+		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicDeckRunoff"));
+		return GDeckRunoff != 0 && !ClassicArg.Get();
+	}
+}
+
 void ASailboatPawn::UpdateDrips(float DeltaSeconds)
 {
 	// Rain deck (docs/rain-deck): drips. While the boat is wet (the deck's wetness: rain and spray) and slow, water gathers on
 	// the boom's underside and the sheer and drops off: a few drips a second, falling under gravity, the boom's onto the
 	// cockpit, the sheer's into the sea. Drawn as M_Spray quads (smooth, Grain 0) on an instanced plane, stretched along
 	// their fall. Player's boat, High and Ultra. -SailingNoDrips.
-	constexpr int32 kPool = 48;
+	constexpr int32 kPool = 96;        // (the rain's drips keep to 48 of them; deck runoff takes the rest)
+	constexpr int32 kRainDrips = 48;
 	static SailingArgs::FCachedFlag NoDripsArg(TEXT("SailingNoDrips"));
 	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
 	const float Speed = float(Boat.GetTelemetry().SpeedThroughWater);
@@ -2514,7 +2529,7 @@ void ASailboatPawn::UpdateDrips(float DeltaSeconds)
 	const float Rate = bOn ? 10.f * FMath::Clamp((Wet - 0.1f) / 0.5f, 0.f, 1.f) * FMath::Clamp((3.5f - Speed) / 2.f, 0.f, 1.f) : 0.f;
 	DripClock += Rate * Dt;
 	const FHullShape& Hull = Boat.GetConfig().Hulls[0];
-	while (DripClock >= 1.f && DripList.Num() < kPool)
+	while (DripClock >= 1.f && DripList.Num() < kRainDrips)
 	{
 		DripClock -= 1.f;
 		FDrip D;
@@ -2541,6 +2556,51 @@ void ASailboatPawn::UpdateDrips(float DeltaSeconds)
 		DripList.Add(D);
 	}
 	if (DripClock >= 1.f) DripClock = 0.f;
+	// Deck runoff (DeckRunoff.h): while a sheet drains, it pours off the low rail (thrown out a little, carried with her) and
+	// out through the transom, at any speed: bigger drops than the rain's, many a second.
+	if (bOn && DeckRunoffLocal::On() && WashLevel > 0.f)
+	{
+		const float Heel = float(Boat.GetTelemetry().Heel);
+		const Vec3 BV = Boat.GetState().Velocity;
+		const FVector BoatV(BV.X * CmPerMeter, BV.Y * CmPerMeter, 0.0);
+		RunoffClock += SailingDeckRunoff::RunoffRate(WashLevel) * Dt;
+		while (RunoffClock >= 1.f && DripList.Num() < kPool)
+		{
+			RunoffClock -= 1.f;
+			FDrip D;
+			D.Seed = FMath::FRand();
+			D.Size = FMath::FRandRange(0.02f, 0.035f);
+			if (FMath::FRand() < SailingDeckRunoff::RailShare(Heel))
+			{
+				const double X = FMath::Lerp(Hull.SternX, Hull.BowX, double(FMath::FRandRange(0.15f, 0.75f)));
+				const double S = double(SailingDeckRunoff::LowSide(Heel));
+				const Vec3 W = DrawnBodyToWorld(Vec3(X, Hull.CenterY + S * (Hull.DeckHalfBeam(X) + 0.02), Hull.SheerHeight(X)));
+				const Vec3 In = DrawnBodyToWorld(Vec3(X, Hull.CenterY, Hull.SheerHeight(X)));
+				const FVector Out = FVector(W.X - In.X, W.Y - In.Y, 0.0).GetSafeNormal();
+				D.P = SailingFrame::ToWorld(GetWorld(), W.X, W.Y, 0.0);
+				D.P.Z = WaterSurfaceZ + W.Z * CmPerMeter;
+				D.V = BoatV + Out * FMath::FRandRange(30.f, 110.f) + FVector(0, 0, FMath::FRandRange(-20.f, 10.f));
+			}
+			else
+			{
+				// Out of the cockpit drains: low on the transom, across its middle, falling aft.
+				const double Y = Hull.CenterY + double(FMath::FRandRange(-0.6f, 0.6f)) * Hull.DeckHalfBeam(Hull.SternX);
+				const Vec3 W = DrawnBodyToWorld(Vec3(Hull.SternX - 0.02, Y, 0.45 * Hull.SheerHeight(Hull.SternX)));
+				const Vec3 Fwd = DrawnBodyToWorld(Vec3(Hull.SternX + 1.0, Y, 0.45 * Hull.SheerHeight(Hull.SternX)));
+				const FVector Aft = FVector(W.X - Fwd.X, W.Y - Fwd.Y, 0.0).GetSafeNormal();
+				D.P = SailingFrame::ToWorld(GetWorld(), W.X, W.Y, 0.0);
+				D.P.Z = WaterSurfaceZ + W.Z * CmPerMeter;
+				D.V = BoatV + Aft * FMath::FRandRange(40.f, 90.f);
+			}
+			D.KillZ = float(WaterSurfaceZ - 20.0);
+			DripList.Add(D);
+		}
+		if (RunoffClock >= 1.f) RunoffClock = 0.f;
+	}
+	else
+	{
+		RunoffClock = 0.f;
+	}
 	// Fall, and draw: each drip a 15 mm smooth quad facing the camera, stretched along its fall by the exposure.
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const FVector Cam = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : GetActorLocation();
@@ -2565,7 +2625,7 @@ void ASailboatPawn::UpdateDrips(float DeltaSeconds)
 			if (Smear < 1e-3f) Across = FVector::CrossProduct(N, FVector::UpVector);
 			const FVector X = Across.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 			const FQuat Q = FMatrix(X, FVector::CrossProduct(N, X), N, FVector::ZeroVector).ToQuat();
-			const float Size = 0.015f;   // (M_Spray's smooth profile: about an 8 mm drop; 6 mm quads were a pixel from the cockpit)
+			const float Size = D.Size;   // (rain drips 0.015, M_Spray's smooth profile: about an 8 mm drop; 6 mm quads were a pixel from the cockpit)
 			Xf[I] = FTransform(Q, D.P, FVector(Size + Smear / 40.f, Size, 1.f));
 			Data[0] = 1.f;
 			Data[1] = 0.f;
@@ -3032,7 +3092,32 @@ void ASailboatPawn::UpdateBoatWetness(float DeltaSeconds)
 			SprayWetness = FMath::Max(SprayWetness, In);
 			PuddleLevel = FMath::Min(1.f, PuddleLevel + DeltaSeconds * 0.4f * In);
 		}
-		WashLevel = FMath::Max(0.f, WashLevel - DeltaSeconds / (1.8f * SailingGaleSpray::GreenFor(GaleSmoke).Drain));
+		// Deck wash and runoff (DeckRunoff.h; -SailingClassicDeckRunoff): a hard slam with the stem under throws a sheet over
+		// the foredeck too; the water drains faster with heel and gathers to the low rail as it goes (UpdateDrips pours it off).
+		const bool bRunoff = DeckRunoffLocal::On();
+		const float RunoffHeel = float(T.Heel);
+		if (bRunoff && !T.bCapsized)
+		{
+			float Slam = 0.f;
+			if (const Sailing::FBowCrash* Strip = AWaterSurface::BowCrashOn() && Water ? Water->BowCrashFor(this) : nullptr)
+			{
+				for (const Sailing::FBowCrashEvent& E : Strip->Events())
+				{
+					if (E.Kind == Sailing::EBowCrashKind::Entry && E.bFore && E.Index <= 1)
+						Slam = FMath::Max(Slam, SailingDeckRunoff::SlamWash(float(E.Closing), 0.f, float(T.SpeedThroughWater)));
+				}
+			}
+			if (Slam > WashLevel)
+			{
+				WashSide = 0.f;   // over the bow
+				WashLevel = Slam;
+				DeckWetness = FMath::Max(DeckWetness, 0.7f);
+				SprayWetness = FMath::Max(SprayWetness, Slam);
+			}
+		}
+		const float DrainS = 1.8f * SailingGaleSpray::GreenFor(GaleSmoke).Drain;
+		WashLevel = FMath::Max(0.f, WashLevel - DeltaSeconds / (bRunoff ? SailingDeckRunoff::DrainSeconds(DrainS, RunoffHeel) : DrainS));
+		if (bRunoff && WashLevel > 0.f) WashSide = SailingDeckRunoff::DrainSide(WashSide, RunoffHeel, DeltaSeconds);
 		UKismetMaterialLibrary::SetScalarParameterValue(this, BoatParameters, TEXT("Wash"), WashLevel);
 		UKismetMaterialLibrary::SetScalarParameterValue(this, BoatParameters, TEXT("WashSide"), WashSide);
 	}

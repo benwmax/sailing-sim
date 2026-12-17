@@ -1197,9 +1197,10 @@ private:
 	double WetLineZ = -1e9;   // world cm: the highest recent water at the hull, drying back down
 	float DeckWetness = 0.f;
 	float PuddleLevel = 0.f;    // rain deck: 0..1, how full the deck's low spots are (fills with rain, drains and dries)
-	struct FDrip { FVector P, V; float KillZ, Seed; };
+	struct FDrip { FVector P, V; float KillZ, Seed; float Size = 0.015f; };   // (Size: deck runoff's drops are bigger)
 	TArray<FDrip> DripList;
 	float DripClock = 0.f;
+	float RunoffClock = 0.f;   // deck runoff (DeckRunoff.h): drops owed off the lee rail and the transom
 	float SprayWetness = 0.f;   // spray hull: 0..1, the topsides wetted by the bow wave and slams, drying in about 40 s
 	/** Storm look 2 (docs/storm-look/green-water/): the sheet of water streaming over the deck after a sea comes aboard
 	 *  (0..1, draining in a couple of seconds; MPC_Boat Wash) and which rail it came over (-1 port, +1 starboard, 0 the bow). */
