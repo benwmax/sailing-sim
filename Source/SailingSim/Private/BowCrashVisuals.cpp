@@ -7,6 +7,7 @@
 
 #include "WaterSurface.h"
 #include "BowSplitSwitch.h"
+#include "SprayPolish.h"
 #include "SailboatPawn.h"
 #include "SailingFrame.h"
 #include "SailingSim.h"
@@ -53,6 +54,20 @@ bool SailingBowSplit::On()
 {
 	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicBowSplit"));
 	return BowSplitLocal::GBowSplit != 0 && !ClassicArg.Get() && AWaterSurface::BowCrashOn();
+}
+
+namespace SprayPolishLocal
+{
+	// Spray polish (SprayPolish.h). 0 draws the spray quads as SprayQuadFor makes them.
+	int32 GSprayPolish = 1;
+	FAutoConsoleVariableRef CVarSprayPolish(TEXT("sailing.SprayPolish"), GSprayPolish,
+		TEXT("Spray polish (1 on, 0 off): near bow sheets and drops capped in size and aspect, sheets drawn softer, their ink kept."));
+}
+
+bool SailingSprayPolish::On()
+{
+	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicSprayPolish"));
+	return SprayPolishLocal::GSprayPolish != 0 && !ClassicArg.Get();
 }
 
 bool AWaterSurface::BowCrashOn()

@@ -8,6 +8,7 @@
 #include "GreenWater.h"
 #include "GaleSpray.h"
 #include "SailingFrame.h"
+#include "SprayPolish.h"
 #include "SeaState.h"
 #include "ShoreWash.h"
 #include "BenchRunner.h"
@@ -4215,7 +4216,13 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			// when the camera looks straight down at them.
 			const FVector X = SailingGaleSpray::SquareTo(N, Smear < 1e-3f ? FVector::CrossProduct(N, FVector::UpVector) : Across, FVector::ForwardVector);
 			const FQuat Q = SailingGaleSpray::BasisQuat(X, N);
-			const FSprayQuad Quad = SprayQuadFor(ESprayKind(D.Kind), D.Size, D.Age / D.Life, Dist, Smear, float(D.V.Z));
+			FSprayQuad Quad = SprayQuadFor(ESprayKind(D.Kind), D.Size, D.Age / D.Life, Dist, Smear, float(D.V.Z));
+			// Spray polish (SprayPolish.h): near sheets and drops capped and softened, keeping their ink.
+			if (SailingSprayPolish::On())
+			{
+				SailingSprayPolish::Polish(D.Kind == uint8(ESprayKind::Sheet), D.Kind == uint8(ESprayKind::Drops), Dist,
+					&AWaterSurface::SprayInkPerAlpha, Quad.Length, Quad.Width, Quad.Alpha, Quad.Grain);
+			}
 			Xf[I] = FTransform(Q, W, FVector(Quad.Length, Quad.Width, 1.f));
 			Data[0] = Quad.Alpha * (D.Kind == uint8(ESprayKind::Spume) ? SpumeAlphaScale : D.Kind == uint8(ESprayKind::Mist) ? MistAlphaScale : 1.f);
 			Data[1] = Quad.Grain;
