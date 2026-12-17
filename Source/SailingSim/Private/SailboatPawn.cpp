@@ -1303,6 +1303,7 @@ void ASailboatPawn::ResetBoat()
 		}
 	}
 	Boat.GetMooringLines().clear();
+	HoistAfterCastOff.Cancel();
 	if (bBowAnchor || bGuestPier) bSailsStowed = false;
 	bGuestPier = false;
 	StayUntil = -1.;
@@ -1770,7 +1771,16 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 		Tank.Run(Controls.Throttle, Controls.ThrottleSplit, Steps * Stepper.GetStepDt());
 		if (Tank.Remaining <= 0.) Controls.Throttle = Controls.ThrottleSplit = 0.;
 	}
-	Controls.bSailsDown = IsAtAnchor() || IsAtGuestPier() || (bSailsStowed && StowedDress && IsTiedUp());
+	if (HoistAfterCastOff.bPending)
+	{
+		const FVector2D At = GetMapPosition();
+		if (HoistAfterCastOff.Update(At.X, At.Y, Boat.GetTelemetry().TrueWindAngle, FHoistAfterCastOff::ClearMeters))
+		{
+			StatusMessage = TEXT("Clear of the dock: sails up");
+			StatusUntil = Boat.GetState().Time + 3.0;
+		}
+	}
+	Controls.bSailsDown = IsAtAnchor() || IsAtGuestPier() || (bSailsStowed && StowedDress && IsTiedUp()) || HoistAfterCastOff.bPending;
 	// Perf 1: the steps run on a task when they can (BoatPhysicsTask.h); the join tick (TG_PostPhysics) does the rest.
 	FBoatStepJob Job;
 	Job.Boat = &Boat;
@@ -3926,6 +3936,7 @@ void ASailboatPawn::StartDrill(ESailingDrill Drill)
 			Boat.GetMutableState().Time = Time;
 			Boat.GetMooringLines() = FindDockLines(Boat, GM->GetLake().Obstacles);
 			bSailsStowed = true;   // Graphics G6: covered and furled until she casts off
+			HoistAfterCastOff.Cancel();
 		}
 		else if (Drill == ESailingDrill::LeaveTheDock && FindBerth(GM->GetLake().Terrain, GM->GetLake().Obstacles, FVector2D::ZeroVector, 600.0, WindFromRad, Berth, BerthHeading, Boat.GetConfig()))
 		{
@@ -4687,7 +4698,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 
 	// Graphics G6: tied up in her slip, a keelboat's sails are stowed (the berthed dress), the boom on the centreline.
 	if (GuestLines || bGuestPier) DrawGuestLines();
-	const bool bStowed = IsAtAnchor() || IsAtGuestPier() || (bSailsStowed && StowedDress && IsTiedUp());
+	const bool bStowed = IsAtAnchor() || IsAtGuestPier() || (bSailsStowed && StowedDress && IsTiedUp()) || (HoistAfterCastOff.bPending && StowedDress);
 	if (bStowed != bStowedShown)
 	{
 		bStowedShown = bStowed;
@@ -5622,8 +5633,15 @@ bool ASailboatPawn::ToggleDockLines()
 			AddLogEvent(StatusMessage);
 			return true;
 		}
-		// Graphics G6: the crew hoists the sails and takes the cover off as the lines come in.
-		StatusMessage = bSailsStowed && StowedDress ? TEXT("Lines cast off, sails up") : TEXT("Lines cast off");
+		// Graphics G6: from her slip the sails stay furled as the lines come in and go up once she is clear of it or
+		// her bow is near the wind (DockHoist.h: hoisted here, a following wind pinned her on the pier ahead).
+		const bool bFromSlip = bSailsStowed && StowedDress;
+		if (bFromSlip)
+		{
+			const FVector2D At = GetMapPosition();
+			HoistAfterCastOff.CastOff(At.X, At.Y);
+		}
+		StatusMessage = bFromSlip ? TEXT("Lines cast off. Motor clear, the crew hoists once you're clear") : TEXT("Lines cast off");
 		bSailsStowed = false;
 		StatusUntil = Now + 3.0;
 		return true;
@@ -5643,6 +5661,7 @@ bool ASailboatPawn::ToggleDockLines()
 			return false;
 		}
 		bGuestPier = bSailsStowed = true;
+		HoistAfterCastOff.Cancel();
 		Controls.Throttle = Controls.ThrottleSplit = 0.;
 		const auto* Face = GM->GetLake().NearestGuestFace(GetMapPosition(), 45.);
 		StatusMessage = FString::Printf(TEXT("%s • Bow and stern secured. Sails down."), Face ? *Face->Name : TEXT("Guest pier"));
@@ -5660,6 +5679,7 @@ bool ASailboatPawn::ToggleDockLines()
 			return false;
 		}
 		bSailsStowed = true;
+		HoistAfterCastOff.Cancel();
 		StatusMessage = TEXT("Bow anchor down");
 		AddLogEvent(StatusMessage);
 		return true;

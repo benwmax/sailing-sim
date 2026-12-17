@@ -1,3 +1,4 @@
+#include "DockHoist.h"
 #include "Misc/AutomationTest.h"
 #include "SailSave.h"
 #include "SailingSettings.h"
@@ -622,7 +623,7 @@ namespace SliceFirstHour
 	 * LeaveTheDock (dead slow astern out of the slip, swing, motor out), but the crew hoists the sails when the game's
 	 * rule says so and the trim assist trims them. LeaveTheDock keeps them furled throughout, so it never met their drive.
 	 */
-	FLessonRun LeaveTheDockSailsUp(const FLakeData& Lake, const FWindField& Wind, double& HoistedAt)
+	FLessonRun LeaveTheDockSailsUp(const FLakeData& Lake, const FWindField& Wind, double& HoistedAt, double ClearM = FHoistAfterCastOff::ClearMeters)
 	{
 		FLessonRun Run;
 		HoistedAt = -1.0;
@@ -647,6 +648,7 @@ namespace SliceFirstHour
 		FContacts Contacts;
 		int32 Phase = 0, Along = 0;
 		double T = 0.0;
+		FHoistAfterCastOff Hoist;
 		for (int32 I = 0; I < int32(300 * PhysicsHz) && Run.Drill.IsActive(); ++I, T += PhysicsDt)
 		{
 			const Vec3 O = Boat.OriginPosition();
@@ -656,9 +658,9 @@ namespace SliceFirstHour
 			{
 				Boat.GetMooringLines().clear();   // cast off
 				Phase = 1;
-				C.bSailsDown = false;   // ToggleDockLines: "Lines cast off, sails up"
-				HoistedAt = T;
+				Hoist.CastOff(P.X, P.Y);   // ToggleDockLines: lines in, sails still furled
 			}
+			if (Hoist.Update(P.X, P.Y, Boat.GetTelemetry().TrueWindAngle, ClearM)) { C.bSailsDown = false; HoistedAt = T; }   // the game's rule
 			if (Phase == 1)
 			{
 				C.Throttle = Backed < 7.5 ? -0.15 : -0.4;
@@ -726,6 +728,13 @@ bool FSailingSliceLeaveTheDockSailsUpTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("%s: she leaves the slip"), K.Name), Run.Drill.IsComplete());
 		TestEqual(FString::Printf(TEXT("%s: a clean departure"), K.Name), Run.Drill.GetOutcome(), FString(TEXT("clean")));
 		TestTrue(FString::Printf(TEXT("%s: the crew hoists"), K.Name), HoistedAt >= 0.0);
+		for (const double M : { 7.0, 10.0, 15.0, 20.0, 30.0 })
+		{
+			double At = -1.0;
+			const FLessonRun R = LeaveTheDockSailsUp(Lake, WindFrom(K.Knots, FMath::Fmod(K.FromDeg + 720.0, 360.0)), At, M);
+			AddInfo(FString::Printf(TEXT("  sweep %s, clear %.0f m: %s, up at %.1f s, %d contacts (%.1f kn)"), K.Name, M,
+				R.Drill.GetOutcome().IsEmpty() ? TEXT("not finished") : *R.Drill.GetOutcome(), At, R.Collisions, R.MaxContactKn));
+		}
 	}
 	return true;
 }

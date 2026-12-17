@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "AutoTrim.h"
+#include "DockHoist.h"
 #include "DemoHelm.h"
 #include "EasyAssists.h"
 #include "CrewStation.h"
@@ -1092,6 +1093,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> GuestLines;
 	void DrawGuestLines();
 	bool bSailsStowed = false;
+	/** Cast off from her slip: furled until she is clear (DockHoist.h, Dec 17 2026: hoisted with the lines, a following wind pinned her). */
+	Sailing::FHoistAfterCastOff HoistAfterCastOff;
 	bool bStowedShown = false;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> TravelerCar;
 	// Sunfish deck gear: TravelerCar is the kit's snap hook on the bridle (its bite this far above its eye), not a car.
