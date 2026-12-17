@@ -246,7 +246,7 @@ void ASailingEnvironment::UpdateBlownLeaves(const FVector& CamPos, float SimDt, 
 
 	// Heights: map metres for the pieces, the water actor's Z for drawing (as the old leaves and the drips do).
 	const AWaterSurface* WaterSurface = nullptr;
-	for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) { WaterSurface = *It; break; }
+	if (TActorIterator<AWaterSurface> It(GetWorld()); It) WaterSurface = *It;   // the first water surface, or none
 	const double WaterWorldZ = WaterSurface ? WaterSurface->GetActorLocation().Z : 0.0;
 	const double CamZ = Water + (CamPos.Z - WaterWorldZ) / 100.0;
 	const double Floor = FMath::Max(Water + 0.3, CamZ - 0.5 * LeafLook.HeightM);
