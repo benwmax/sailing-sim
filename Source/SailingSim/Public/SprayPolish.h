@@ -2,7 +2,7 @@
 // sheet strands (grain 0.6) stop hard at the quad's ends, so a close sheet read as hard sticks and crosses (the J/22 chop
 // stills, bench xcap1). This step runs after AWaterSurface::SprayQuadFor on the CPU draw path only: SprayQuadFor itself is
 // unchanged (GpuWaterTests holds the GPU route's SP_QuadFor to it). Near quads are capped in size and aspect, sheets drawn a
-// third softer, and the opacity raised to keep each quad's ink (cover x area), so the spray does not thin out.
+// third softer, and the opacity set to keep each quad's ink (cover x area), so the spray does not thin out.
 // -SailingClassicSprayPolish or sailing.SprayPolish 0 compares.
 
 #pragma once
@@ -29,7 +29,7 @@ namespace SailingSprayPolish
 	}
 
 	/** The polished quad. bSheet / bDrops pick the kind (mist and spume pass unchanged). InkPerAlpha is
-	 *  AWaterSurface::SprayInkPerAlpha (passed in so this header stays free of the actor). Opacity is raised to keep
+	 *  AWaterSurface::SprayInkPerAlpha (passed in so this header stays free of the actor). Opacity is set to keep
 	 *  Alpha x InkPerAlpha(Grain) x Length x Width, up to 1. */
 	inline void Polish(bool bSheet, bool bDrops, float DistM, float (*InkPerAlpha)(float),
 		float& Length, float& Width, float& Alpha, float& Grain)
@@ -43,7 +43,7 @@ namespace SailingSprayPolish
 		if (L > kMaxAspect * Wd) L = FMath::Lerp(L, kMaxAspect * Wd, W);
 		const float G = bSheet ? FMath::Min(Grain, kSheetGrain) : Grain;
 		const float Per = InkPerAlpha(G) * L * Wd;
-		const float A = Per > 0.f ? FMath::Min(1.f, FMath::Max(Alpha, Ink0 / Per)) : Alpha;
+		const float A = Per > 0.f ? FMath::Min(1.f, Ink0 / Per) : Alpha;   // up or down: a softer grain inks more per alpha
 		Length = L; Width = Wd; Alpha = A; Grain = G;
 	}
 }
