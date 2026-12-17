@@ -1,5 +1,7 @@
 #include "Misc/AutomationTest.h"
+#include "LakeData.h"
 #include "Wildlife.h"
+#include "WildlifeActor.h"
 #include <cmath>
 #include <vector>
 
@@ -194,6 +196,19 @@ bool FSailingWildlifePerchesTest::RunTest(const FString&)
 		TestTrue(TEXT("occupied perches to sail at"), Runs >= 3);
 		TestEqual(TEXT("every one flushed as she came"), Flushed, Runs);
 		TestEqual(TEXT("none floating in the air while they go"), Bad, 0);
+	}
+	// The worlds' perches: Galveston Bay's beacons and lights; Ray Hubbard's marina pilings, each over the water.
+	for (const TCHAR* World : { TEXT("GalvestonBay"), TEXT("RayHubbard") })
+	{
+		FLakeData Lake;
+		if (!Lake.Load(FLakeData::DefaultDirectory(), World)) { AddError(FString::Printf(TEXT("%s did not load"), World)); continue; }
+		std::vector<FBirdFlocks::FBirdPerch> Got;
+		AWildlifeActor::PerchesFor(Lake, Got);
+		int32 Wet = 0;
+		for (const FBirdFlocks::FBirdPerch& P : Got) Wet += Lake.Terrain.HeightAt(P.North, P.East) < 0.5;
+		AddInfo(FString::Printf(TEXT("%s: %d perches, %d over water"), World, int32(Got.size()), Wet));
+		TestTrue(FString::Printf(TEXT("%s has perches"), World), Got.size() >= 20);
+		TestTrue(FString::Printf(TEXT("%s: nearly all over the water"), World), Wet >= int32(0.9 * Got.size()));
 	}
 	return true;
 }

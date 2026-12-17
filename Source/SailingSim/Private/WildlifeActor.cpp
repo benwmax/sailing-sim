@@ -180,23 +180,13 @@ void AWildlifeActor::BeginPlay()
 	const Sailing::FBirdBudget Budget = Sailing::BirdBudgetForTier(Tier);
 	Flocks.Reset(Table, 0x5eedb1dULL ^ uint64(GetTypeHash(Lake.FileName)));
 	Flocks.SetBudget(Budget);
-	// docs/wildlife-perch/: a beacon's piles and a light's tower (NavaidsActor's tops, over the chart's datum) carry the birds of
-	// a "perch" habitat now and then. Buoys roll too much for a bird drawn standing; -SailingNoPerches compares.
+	// docs/wildlife-perch/: markers and pilings (PerchesFor) carry the birds of a "perch" habitat now and then; -SailingNoPerches
+	// compares.
 	int32 PerchCount = 0;
 	if (!FParse::Param(SailingArgs::Dev(), TEXT("SailingNoPerches")))
 	{
 		std::vector<Sailing::FBirdFlocks::FBirdPerch> Perches;
-		for (const FNavaid& N : Lake.Navaids)
-		{
-			const bool bTower = N.Kind == TEXT("light");
-			if (!bTower && N.Kind != TEXT("beacon")) continue;
-			Sailing::FBirdFlocks::FBirdPerch P;
-			P.North = N.X;
-			P.East = N.Y;
-			P.Top = bTower ? FMath::Max(N.Light.HeightM, 6.0) : FMath::Max(N.Light.HeightM, 4.5);
-			P.Capacity = bTower ? 4 : 3;
-			Perches.push_back(P);
-		}
+		PerchesFor(Lake, Perches);
 		PerchCount = int32(Perches.size());
 		Flocks.SetPerches(Perches);
 	}
@@ -357,6 +347,50 @@ void AWildlifeActor::BeginPlay()
 	if (bPlainDebug) DebugNote += TEXT(", debug: the engine's default material");
 	SAIL_LOG(Display, TEXT("Wildlife: %s, %d birds in the table, tier %d budget far %d mid %d near %d, %d styles without a body mesh, %d harbour cells, %d perches%s"),
 		*Lake.FileName, int32(Table.Birds.size()), Tier, Budget.Far, Budget.Mid, Budget.Near, Missing, HarbourCells.Num(), PerchCount, *DebugNote);
+}
+
+void AWildlifeActor::PerchesFor(const FLakeData& Lake, std::vector<Sailing::FBirdFlocks::FBirdPerch>& Out)
+{
+	Out.clear();
+	auto Add = [&Out](double North, double East, double Top, int Capacity)
+	{
+		Sailing::FBirdFlocks::FBirdPerch P;
+		P.North = North;
+		P.East = East;
+		P.Top = Top;
+		P.Capacity = Capacity;
+		Out.push_back(P);
+	};
+	// A beacon's three-pile dolphin and a light's tower (ANavaidsActor's tops, over the chart's datum). Buoys roll too much for
+	// a bird drawn standing.
+	for (const FNavaid& N : Lake.Navaids)
+	{
+		const bool bTower = N.Kind == TEXT("light");
+		if (!bTower && N.Kind != TEXT("beacon")) continue;
+		Add(N.X, N.Y, bTower ? FMath::Max(N.Light.HeightM, 6.0) : FMath::Max(N.Light.HeightM, 4.5), bTower ? 4 : 3);
+	}
+	// The marina's timber pilings (AMarinaActor::BuildGeometry's TimberPile calls: a row's every 9 m, alternating sides 0.2 m
+	// off the deck's edge, 1.9 m tops; each finger's tip pile, 1.5 m). They stand fixed while the floating docks move.
+	const FMarina& M = Lake.Marina;
+	for (const FMarinaRow& R : M.Rows)
+	{
+		if (R.Points.Num() < 2) continue;
+		const FVector2D A = R.Points[0], B = R.Points.Last();
+		const FVector2D Dir = (B - A).GetSafeNormal(), Left(-Dir.Y, Dir.X);
+		const float Length = float(FVector2D::Distance(A, B));
+		for (float X = 1.0f; X < Length; X += 9.f)
+		{
+			const FVector2D P = A + Dir * X + Left * ((int32(X / 9.f) % 2 ? 1.0 : -1.0) * (0.5 * R.Width + 0.2));
+			Add(P.X, P.Y, 1.9, 1);
+		}
+	}
+	for (const FMarinaSlip& Slip : M.Slips)
+	{
+		const FVector2D OutDir = (Slip.FingerB - Slip.FingerA).GetSafeNormal();
+		const FVector2D Along(OutDir.Y, -OutDir.X);
+		const FVector2D Tip(Slip.FingerB.X + Along.X * 0.45, Slip.FingerB.Y + Along.Y * 0.45);
+		Add(Tip.X, Tip.Y, 1.5, 1);
+	}
 }
 
 void AWildlifeActor::EndPlay(const EEndPlayReason::Type Reason)

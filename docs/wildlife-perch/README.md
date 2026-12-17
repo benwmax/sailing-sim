@@ -20,11 +20,14 @@ cormorants, Forster's terns, ospreys; Marseille: shags).
   a bird waiting its turn to take off from a perch down onto the waves).
 
 Galveston Bay has 599 beacons and 4 lights, the Gulf passage 241 and 3, the composed coast 682 and 4, Marseille 18 and
-42. Ray Hubbard has no charted markers yet, so its perching birds stay on the water (dock pilings are the next step).
+42. The marina's timber pilings are perches too, one bird each (`AWildlifeActor::PerchesFor`, mirroring
+`AMarinaActor::BuildGeometry`'s row pilings every 9 m at 1.9 m and the finger tips' piles at 1.5 m), so Ray Hubbard,
+which has no charted markers, gets its cormorants and terns on the club's piles.
 
 ## Checks
 
 `SailingSim.Wildlife.Perches`: a bird without the habitat is laid identically with and without perches; perching birds
 stand on a ring of markers at their tops over a 0.4 m tide, never more than a perch holds, every bird standing that high
-is on a perch, none floats at a perch's height; a boat sailing at an occupied perch flushes it every time. The rest of
+is on a perch, none floats at a perch's height; a boat sailing at an occupied perch flushes it every time; Galveston Bay
+and Ray Hubbard each have perches, nearly all over the water. The rest of
 `SailingSim.Wildlife` is unchanged. `-SailingNoPerches` compares; the actor's start line counts the perches.

@@ -97,6 +97,10 @@ public:
 	 *  with SailingSim.Wildlife.WaterBodies. */
 	static FTransform WaterBodyTransform(const Sailing::FWaterLifeDraw& D, double SurfaceCm, double ScaleM);
 	int32 GetDrawnWaterBodies() const { return DrawnWaterBodies; }
+	/** docs/wildlife-perch/: what the birds of a "perch" habitat can stand on in this world: every charted beacon (its piles)
+	 *  and light structure, at the tops ANavaidsActor draws, and the marina's timber pilings (AMarinaActor's row pilings every
+	 *  9 m and the finger tips' piles, one bird each). Shared with SailingSim.Wildlife.Perches. */
+	static void PerchesFor(const struct FLakeData& Lake, std::vector<Sailing::FBirdFlocks::FBirdPerch>& Out);
 
 private:
 	UInstancedStaticMeshComponent* MakeIsm(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Floats, bool bPrevTransforms);
