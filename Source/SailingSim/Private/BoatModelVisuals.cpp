@@ -809,6 +809,7 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 		return Paths;
 	}
 	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet"), nullptr, nullptr, TEXT("HR69") };   // (the frigate and the moth load their own above)
+	static_assert(UE_ARRAY_COUNT(BoatTags) == int32(EBoatType::Count), "indexed by EBoatType");
 	if (int32(Type) <= 0 || int32(Type) >= int32(UE_ARRAY_COUNT(BoatTags)) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return Paths;
 	const TCHAR* Tag = BoatTags[int32(Type)];
 	if (!Tag) return Paths;
@@ -950,6 +951,7 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	// boat: her deck gear is in the hull, the traveller lies on the cockpit floor, the diesel is inboard and her canted twin
 	// rudders are one blade, mirrored on the starboard stock.
 	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet"), nullptr, nullptr, TEXT("HR69") };   // (the frigate and the moth load their own above)
+	static_assert(UE_ARRAY_COUNT(BoatTags) == int32(EBoatType::Count), "indexed by EBoatType");
 	if (int32(Type) <= 0 || int32(Type) >= int32(UE_ARRAY_COUNT(BoatTags)) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return M;
 	const TCHAR* Tag = BoatTags[int32(Type)];
 	if (!Tag) return M;
@@ -1614,7 +1616,15 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				const double LazyFloor = CrewFloorZ(JibCfg, LazyFront / CmPerMeter, 0.0, bModelTravelerBridge);
 				LazyVia = FVector(LazyFront, 0.0, LazyFloor > -1e8 ? LazyFloor * CmPerMeter + JibSheetR + 5.0 : LazyVia.Z);
 			}
-			else if (JibClewCm.X < LazyVia.X) LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
+			else if (JibClewCm.X < LazyVia.X)
+			{
+				LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
+				// (A clew level with the mast put that crossing inside it: the Ocean Cruiser 69's clew is within her 39 cm mast,
+				// SailingSim.Visual.SheetClearanceClassic. Then the sheet crosses clear of the mast on the clew's side of it.)
+				const double MastR = RopeMastRadiusCm(JibCfg);
+				if (!JibCfg.HasSquareRig() && FMath::Abs(LazyVia.X - MastXCm) < MastR + JibSheetR)
+					LazyVia.X = MastXCm + (JibClewCm.X >= MastXCm ? 1.0 : -1.0) * (MastR + JibSheetR + FMath::Max(5.0, 0.5 * MastR));
+			}
 			FVector ClewEnd = JibClewCm;
 			if (bFineRopes)
 			{

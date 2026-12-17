@@ -580,7 +580,7 @@ namespace Sailing
 		FBoatConfig HR69()
 		{
 			FBoatConfig C;
-			C.Type = EBoatType::HR69; C.Name = "Ocean Cruiser 69";
+			C.Type = EBoatType::HR69; C.Name = "HR 69";   // the code name: players read BoatDisplayName (Ocean Cruiser 69)
 			C.LengthOverall = 22.22; C.Bowsprit = 1.26; C.WaterlineLength = 19.70;
 			C.Beam = 5.89; C.WaterlineBeam = 5.38; C.Draft = 2.70;
 			C.BallastMass = 18100; C.BallastCG = Vec3(-0.65, 0, -2.12);

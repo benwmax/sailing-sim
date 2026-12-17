@@ -240,6 +240,7 @@ namespace SailCatalog
 				{ TEXT("Foiling dinghy"), TEXT(""), 5, {}, true, 14.f, 18.f },   // the moth: not listed yet (MakeBoats skips her)
 				{ TEXT("Bluewater cruiser"), TEXT("A protected centre cockpit, twin wheels and a lead bulb keel. Give her room to turn and watch the depth on the way into harbour."), 4, { TEXT("Inboard"), TEXT("Reef"), TEXT("A2") }, false, 16.f, 22.f },
 			};
+			static_assert(UE_ARRAY_COUNT(W) == int32(EBoatType::Count), "indexed by EBoatType");
 			return W[FMath::Clamp(Type, 0, int32(UE_ARRAY_COUNT(W)) - 1)];
 		}
 

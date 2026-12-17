@@ -255,6 +255,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingBluebonnetStartsTest, "SailingSim.UI.De
 bool FSailingBluebonnetStartsTest::RunTest(const FString&)
 {
 	const int32 Blue = int32(EBoatType::Bluebonnet);
+	const int32 Cruiser = int32(EBoatType::HR69);   // docs/hr69: held to the deep-keel rules below, not to every spot
 	for (const int32 WorldIndex : { 0, 1 })
 	{
 		const SailCatalog::FWorld& W = SailCatalog::World(WorldIndex);
@@ -264,7 +265,7 @@ bool FSailingBluebonnetStartsTest::RunTest(const FString&)
 			TestTrue(FString::Printf(TEXT("%s: %s has its depth"), *W.Name, *W.Spots[S].Name), W.Spots[S].DepthM > 0.0);
 			for (const SailCatalog::FBoat& B : SailCatalog::Boats())
 			{
-				if (B.Type == Blue || B.Type == int32(EBoatType::Maxi) || IsSquareRigged(EBoatType(B.Type))) continue;
+				if (B.Type == Blue || B.Type == Cruiser || B.Type == int32(EBoatType::Maxi) || IsSquareRigged(EBoatType(B.Type))) continue;
 				TestTrue(FString::Printf(TEXT("%s fits %s"), *B.Name, *W.Spots[S].Name), SailCatalog::DepthLockReason(WorldIndex, S, B.Type).IsEmpty());
 			}
 			const FString Reason = SailCatalog::DepthLockReason(WorldIndex, S, Blue);
@@ -281,6 +282,27 @@ bool FSailingBluebonnetStartsTest::RunTest(const FString&)
 		}
 		// (Galveston: Bolivar Roads, and the ship channel's spot for the frigate, docs/frigate-physics/.)
 		TestEqual(FString::Printf(TEXT("%s: Bluebonnet's spots"), *W.Name), Fits, WorldIndex == 1 ? 2 : 4);
+
+		// docs/hr69: the Ocean Cruiser 69 draws 2.7 m and wants 3.2 m. Where that is too shallow the Boat screen says so, with
+		// the depths, and names a spot she fits (the deepest: where the game starts her instead, ASailingGameMode::GetLaunchSpot);
+		// every world has one.
+		const FBoatConfig CruiserCfg = FBoatConfig::Make(EBoatType::HR69);
+		auto CruiserFitsAt = [&](const SailCatalog::FSpot& Spot) { return LaunchSpotFits(Spot.DepthM, CruiserCfg.Draft, Spot.ClearM, CruiserCfg.LengthOverall); };
+		int32 CruiserFits = 0;
+		for (int32 S = 0; S < W.Spots.Num(); ++S)
+		{
+			const FString Reason = SailCatalog::DepthLockReason(WorldIndex, S, Cruiser);
+			AddInfo(FString::Printf(TEXT("Ocean Cruiser 69 at %s (%.1f m): %s"), *W.Spots[S].Name, W.Spots[S].DepthM, Reason.IsEmpty() ? TEXT("fits") : *Reason));
+			TestEqual(FString::Printf(TEXT("Ocean Cruiser 69 at %s: the Boat screen and the game's start agree"), *W.Spots[S].Name), Reason.IsEmpty(), CruiserFitsAt(W.Spots[S]));
+			if (Reason.IsEmpty()) { ++CruiserFits; continue; }
+			TestTrue(FString::Printf(TEXT("... says the water is too shallow at %s"), *W.Spots[S].Name), Reason.Contains(TEXT("too shallow")) && Reason.Contains(TEXT("draws")));
+			TestFalse(TEXT("... without the word locked"), Reason.Contains(TEXT("lock")));
+			TestEqual(TEXT("... and her card says so"), SailCatalog::DepthLockLabel(WorldIndex, S, Cruiser), FString(TEXT("Too shallow here")));
+			bool bNamesHerSpot = false;
+			for (const SailCatalog::FSpot& Other : W.Spots) bNamesHerSpot |= CruiserFitsAt(Other) && Reason.Contains(FString::Printf(TEXT("start from %s."), *Other.Name));
+			TestTrue(FString::Printf(TEXT("... names a spot she fits, from %s"), *W.Spots[S].Name), bNamesHerSpot);
+		}
+		TestTrue(FString::Printf(TEXT("%s: somewhere the Ocean Cruiser 69 can start"), *W.Name), CruiserFits > 0);
 
 		// docs/frigate-physics/: the frigate (6.5 m draft, 65.5 m long) wants 7.9 m and two lengths of open water to the
 		// nearest dock: on the lake the open spots off Rush Creek, near the dam and off Chandlers Landing (not the club's own,

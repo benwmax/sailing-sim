@@ -686,10 +686,15 @@ bool FVisualFleetMeshTest::RunTest(const FString& Parameters)
 {
 	using namespace Sailing;
 	// The prologue's maxi too (the PC's hero, Tools/boats/maxi): her hull is the exported sections, LOA 30.48, beam 7.2.
-	static const TCHAR* Tags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("HR69") };
-	for (int32 Type = 1; Type < int32(UE_ARRAY_COUNT(Tags)); ++Type)
+	// And the Ocean Cruiser 69 (docs/hr69): her hull is her own sections, twin rudders. By type, never by position.
+	struct FFleetTag { EBoatType Type; const TCHAR* Tag; };
+	static const FFleetTag Tags[] = { { EBoatType::Sunfish, TEXT("Sunfish") }, { EBoatType::ILCA7, TEXT("ILCA7") }, { EBoatType::Catalina22, TEXT("Catalina22") },
+		{ EBoatType::Catalina30, TEXT("Catalina30") }, { EBoatType::Hobie16, TEXT("Hobie16") }, { EBoatType::Corsair880, TEXT("Corsair880") },
+		{ EBoatType::Lagoon42, TEXT("Lagoon42") }, { EBoatType::Maxi, TEXT("Maxi") }, { EBoatType::HR69, TEXT("HR69") } };
+	for (const FFleetTag& Tagged : Tags)
 	{
-		const TCHAR* Tag = Tags[Type];
+		const int32 Type = int32(Tagged.Type);
+		const TCHAR* Tag = Tagged.Tag;
 		auto Load = [Tag](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"), Tag, Tag, Part, Tag, Part)); };
 		UStaticMesh* Hull = Load(TEXT("Hull"));
 		UStaticMesh* Rudder = Load(TEXT("Rudder"));
