@@ -35,6 +35,7 @@ void FDrillRunner::Start(ESailingDrill InDrill, const FBoatModel& Boat, double W
 	bComplete = false;
 	Outcome.Reset();
 	Elapsed = Hold = MaxDistance = 0.0;
+	bClockStarted = false;
 	NextMark = 0;
 	bDummy = false;
 	TacksOrGybes = 0;

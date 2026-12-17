@@ -1909,7 +1909,16 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 		Ctx.MaxContactSpeed = MaxContactKnots;
 		bDrillEasy |= EasyAssists.bEnabled;
 		if (!DevFinishOutcome.IsEmpty()) { DrillRunner.Finish(DevFinishOutcome); DevFinishOutcome.Reset(); }
-		else DrillRunner.Update(Boat, Ctx, DeltaSeconds);
+		else
+		{
+			// The lesson's time starts at the first frame she can be sailed (the loading screen and briefing hold her and add nothing), then runs as before.
+			static SailingArgs::FCachedFlag ClassicDrillClockArg(TEXT("SailingClassicDrillClock"));
+			const bool bClockHeld = bHeldByUI && !bTrafficBoat && !ClassicDrillClockArg.Get();
+			const bool bClockWasStarted = DrillRunner.IsClockStarted();
+			DrillRunner.Update(Boat, Ctx, DrillRunner.ClockStep(bClockHeld, DeltaSeconds));
+			if (!bClockWasStarted && DrillRunner.IsClockStarted() && !bTrafficBoat && !bGhost)
+				SAIL_LOG(Display, TEXT("Drill: %s clock started at the first free frame, %.2f s on the clock, boat time %.1f s"), DrillName(DrillRunner.GetDrill()), DrillRunner.GetElapsed(), Boat.GetState().Time);
+		}
 		// Graphics G4: a passed drill is remembered for the front end ("6 drills, N passed").
 		if (DrillRunner.IsComplete() && !bTrafficBoat && !bGhost)
 		{
