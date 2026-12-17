@@ -8,6 +8,7 @@
 #include "WaterSurface.h"
 #include "BowSplitSwitch.h"
 #include "BowImpactSwitch.h"
+#include "SlenderSheetsSwitch.h"
 #include "SprayPolish.h"
 #include "SailboatPawn.h"
 #include "SailingFrame.h"
@@ -55,6 +56,20 @@ bool SailingBowSplit::On()
 {
 	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicBowSplit"));
 	return BowSplitLocal::GBowSplit != 0 && !ClassicArg.Get() && AWaterSurface::BowCrashOn();
+}
+
+namespace SlenderSheetsLocal
+{
+	// Slender-hull sheets (SlenderSheets.h). 0 gives a catamaran's hulls the keelboat's wall and wing sheets, as before.
+	int32 GSlenderSheets = 1;
+	FAutoConsoleVariableRef CVarSlenderSheets(TEXT("sailing.SlenderSheets"), GSlenderSheets,
+		TEXT("Slender-hull sheets (1 on, 0 off): a catamaran's slender hulls throw a low, short-lived sheet that tears into drops and mist, not the keelboat's standing wall."));
+}
+
+bool SailingSlenderSheets::On()
+{
+	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicSlenderSheets"));
+	return SlenderSheetsLocal::GSlenderSheets != 0 && !ClassicArg.Get();
 }
 
 namespace BowImpactLocal

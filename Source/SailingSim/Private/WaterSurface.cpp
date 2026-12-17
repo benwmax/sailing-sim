@@ -2,6 +2,8 @@
 #include "BowSplit.h"
 #include "BowSplitSwitch.h"
 #include "BowImpactSwitch.h"
+#include "SlenderSheetsSwitch.h"
+#include "SlenderSheets.h"
 #include "BiminiScenery.h"
 #include "HullFlow.h"
 #include "RainHits.h"
@@ -3447,6 +3449,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	// Bow impact timing (BowImpact.h; -SailingClassicBowImpact): a hard forward entry throws its jet at the contact and the
 	// rest of its water as the bow buries, a beat later, more for a bow falling back out of the air.
 	const bool bBowImpact = bBowSplit && SailingBowImpact::On();
+	// Slender-hull sheets (SlenderSheets.h; -SailingClassicSlenderSheets): a cat's slender hulls get a low, short-lived wall and
+	// wing sheets that tear into drops and mist (a keelboat's hull, under 4.5 beams long, is untouched).
+	const bool bSlender = bBowCrash && SailingSlenderSheets::On();
 	int32 BowHeld = 0;
 	if (bBowCrash) for (const FDroplet& D : Droplets) BowHeld += D.bBowCrash;
 	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
@@ -3573,8 +3578,11 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				float S = (HeelK > 0.f || LeeShare > 0.5f) ? (SideRoll < LeeShare ? Lee : -Lee) : (SideRoll < 0.5f ? -1.f : 1.f);
 				const FHullShape& PH = PeelHulls.Num() > 0 ? M.GetConfig().Hulls[PeelHulls[SprayRng.RandHelper(PeelHulls.Num())]] : Hull;
 				const double BowAt = PH.BowX * SprayRng.FRandRange(0.55f, 0.8f);
+				const float PK = bSlender ? SailingSlenderSheets::Slender(PH.BowX - PH.SternX, PH.MaxHalfBeam) : 0.f;
+				const SailingSlenderSheets::FSheetShape PShape = SailingSlenderSheets::ShapeFor(PK, float(Speed));
+				const float PWall = Wall * PShape.Wall;
 				// (Extra draws only with the wall or heel on, so the classic path keeps its sequence.)
-				const bool bWallDrop = Wall > 0.f && SprayRng.FRand() < Wall;      // this sheet stands beside her, aft of the bow
+				const bool bWallDrop = PWall > 0.f && SprayRng.FRand() < PWall;    // this sheet stands beside her, aft of the bow
 				const double X = bWallDrop ? PH.SternX + (PH.BowX - PH.SternX) * SprayRng.FRandRange(0.15f, 0.55f) : BowAt;
 				const Vec3 W = M.BodyToWorld(Vec3(X, PH.CenterY + S * 0.9 * PH.DeckHalfBeam(X), 0.0));
 				FVector P(W.X, W.Y, Waves->Height(W.X, W.Y, T) + 0.02);
@@ -3592,11 +3600,22 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				}
 				const float OutK = SprayRng.FRandRange(0.15f, 0.3f);
 				const float UpOld = SprayRng.FRandRange(0.3f, 0.9f) * FMath::Sqrt(float(Speed) / 3.f);
-				const float UpWall = Wall > 0.f ? float(Speed) * SprayRng.FRandRange(0.35f, 0.75f) * FMath::Sqrt(Scale) : 0.f;
+				const float UpWall = PWall > 0.f ? float(Speed) * SprayRng.FRandRange(0.35f, 0.75f) * FMath::Sqrt(Scale) : 0.f;
 				const FVector V = FVector(BowV.X, BowV.Y, 0.0) * 0.85f + Side * S * float(Speed) * OutK
-					+ FVector(0, 0, FMath::Lerp(UpOld, UpWall, Wall));
-				const float SheetLife = FMath::Min(SprayRng.FRandRange(0.25f, 0.45f) + 0.5f * Wall, 0.9f);
-				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale * (1.f + Wall), ESprayKind::Sheet, SheetLife);
+					+ FVector(0, 0, FMath::Lerp(UpOld, UpWall, PWall) * PShape.Up);
+				const float SheetLife = FMath::Min(SprayRng.FRandRange(0.25f, 0.45f) + 0.5f * PWall, 0.9f) * PShape.Life;
+				// Slender hulls: a share of the sheets tears at once, thrown as drops with a puff of mist.
+				if (PK > 0.f && SprayRng.FRand() < PShape.Break)
+				{
+					const float TornSize = SprayRng.FRandRange(0.08f, 0.16f) * Scale;
+					const float TornLife = SprayRng.FRandRange(0.35f, 0.7f);
+					Emit(P, V * 1.05f, TornSize, ESprayKind::Drops, TornLife);
+					const float PuffSize = SprayRng.FRandRange(0.2f, 0.45f) * Scale;
+					const float PuffLife = SprayRng.FRandRange(0.8f, 1.5f);
+					Emit(P + FVector(0, 0, 0.1f), V * 0.4f, PuffSize, ESprayKind::Mist, PuffLife);
+					continue;
+				}
+				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale * (1.f + PWall) * PShape.Size, ESprayKind::Sheet, SheetLife);
 				if (SprayRng.FRand() < 0.5f) Emit(P, V * 1.1f, SprayRng.FRandRange(0.08f, 0.18f) * Scale, ESprayKind::Drops, SprayRng.FRandRange(0.4f, 0.8f));
 			}
 			// Bow split: the fine mist the apparent wind tears off her bow wave (BowMistPerSecond), from the lip, small and
@@ -3686,6 +3705,8 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const float Wedge = bSideSlap ? 0.f : FMath::Clamp((C - 1.2f) / 0.8f, 0.f, 1.f);
 				const float UpLo = FMath::Lerp(0.8f, 1.2f, Wedge), UpHi = FMath::Lerp(2.2f, 3.5f, Wedge);
 				const float UpMax = 7.f * RootHS;
+				const float EK = bSlender ? SailingSlenderSheets::Slender(EH.BowX - EH.SternX, EH.MaxHalfBeam) : 0.f;
+				const SailingSlenderSheets::FSheetShape EShape = SailingSlenderSheets::ShapeFor(EK, C);
 				for (int32 I = 0; I < NowDrops + Sheets; ++I)
 				{
 					const bool bSheet = I < Sheets;
@@ -3702,7 +3723,21 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 						const float Size = SprayRng.FRandRange(0.25f, 0.5f) * HS * (bSideSlap ? 0.7f : 1.5f);
 						// A real sheet stays whole to about deck height before it tears (A2): it lives past its rise.
 						const float Life = bSideSlap ? SprayRng.FRandRange(0.25f, 0.4f) : FMath::Min(SprayRng.FRandRange(0.3f, 0.45f) + 0.2f * C, 0.9f);
-						EmitBow(P, V * 0.8f, Size, ESprayKind::Sheet, Life);
+						// Slender hulls (SlenderSheets.h): smaller, lower, shorter-lived, and a share torn at once into drops and mist.
+						if (EK > 0.f && SprayRng.FRand() < EShape.Break)
+						{
+							const float TornSize = SprayRng.FRandRange(0.1f, 0.2f) * HS;
+							const float TornLife = SprayRng.FRandRange(0.5f, 1.f);
+							EmitBow(P + FVector(0, 0, 0.05f), V * 0.9f, TornSize, ESprayKind::Drops, TornLife);
+							const float PuffSize = SprayRng.FRandRange(0.3f, 0.6f) * HS;
+							const float PuffLife = SprayRng.FRandRange(1.f, 2.f);
+							EmitBow(P + FVector(0, 0, 0.2f), V * 0.35f, PuffSize, ESprayKind::Mist, PuffLife);
+						}
+						else
+						{
+							const FVector SV(V.X * 0.8f, V.Y * 0.8f, V.Z * 0.8f * EShape.Up);
+							EmitBow(P, SV, Size * EShape.Size, ESprayKind::Sheet, Life * EShape.Life);
+						}
 					}
 					else
 					{

@@ -39,6 +39,14 @@ plunges wait in a per-boat `FBowPlungeQueue` (48 at most; a full queue throws at
 `BowCrashVisuals.cpp`. No new pool: the plunge's drops are the contact's, held. `sailing.BowImpact 0` or
 `-SailingClassicBowImpact` compares; `SailingSim.Visual.BowImpact.*`.
 
+Slender-hull sheets (pass 2, `SlenderSheets.h`, the Hobie's pale ribbons in bench xcap1/xiso1, traced there to the spray
+sheets): the speed wall grows with the Froude number on her waterline, so a Hobie at 12 kn carried the keelboat's full wall,
+tall sheets standing beside each hull in chop. Per hull, by its slenderness (length over beam: the J/22's 2.8 and the
+Catalinas' untouched, under 4.5; the Hobie's 11), the wall is a fifth, the bow wave's and the slam wings' sheets are smaller
+(0.65), lower (0.6) and shorter-lived (0.45), and 35-70% of them (faster or harder, more) tear at once into drops and a puff
+of mist. Keelboats draw exactly as before (the same random draws). `sailing.SlenderSheets 0` or
+`-SailingClassicSlenderSheets` compares; `SailingSim.Visual.SlenderSheets.*`. No M_Spray change.
+
 Not in this pass (next): deck wash and runoff (`UpdateBoatWetness`, `UpdateDrips`), and anything needing M_BowWave, M_Spray or the wake grid (requests go to the Mac). `BowWave4Visuals.cpp` is the
 foiler's struts and is unchanged.
 
