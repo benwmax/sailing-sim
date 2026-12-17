@@ -1563,13 +1563,16 @@ Rough = lerp(Rough, 0.95, cover);
 }
 // A shallow sheet leaves the sand darker as it recedes. Only Bimini beach
 // vertices have the second coordinate set. Cottages and foliage leave it zero.
-[branch] if (BeachUV.y > 1.5 && ShoreWash.w > 0.0 && h > -0.02 && h < 0.85)
+// The garrigue (Marseille) keeps M_Terrain, not M_Ground, so its banks take the same wash where open water is near (CA):
+// M_WaterV4 climbs every bank with each wave (shore_wash.WATER_VERTEX), and here the bank showed no wet band or foam where
+// the water had been (docs/shore-garrigue-wash). The sand's damp sheet stays Bimini's.
+[branch] if ((BeachUV.y > 1.5 || (Land > 0.5 && CA > 0.01)) && ShoreWash.w > 0.0 && h > -0.02 && h < 0.85)
 {
     float2 swXY = p.xy;
     float swClock = ShoreWash.x, swTp = max(ShoreWash.y, 0.5), swH = ShoreWash.z;
     float swOn = ShoreWash.w;
     float swLace = smoothstep(0.18, 0.78, 0.46 + 0.37 * f + 0.27 * m);
-    float damp = (1.0 - smoothstep(0.06, 0.24 + 0.44 * swH + 0.05 * m, h)) * smoothstep(0.005, 0.08, swH);
+    float damp = (1.0 - smoothstep(0.06, 0.24 + 0.44 * swH + 0.05 * m, h)) * smoothstep(0.005, 0.08, swH) * step(1.5, BeachUV.y);
     col *= lerp(float3(1,1,1), float3(0.62,0.57,0.46), damp);
     Rough = lerp(Rough, 0.52, damp);
 """ + shore_wash.bank("h", "N.z", "col", "Rough", "swLace", "(0.5 + 0.5 * m)") + """
