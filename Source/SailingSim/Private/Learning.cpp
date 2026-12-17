@@ -496,7 +496,12 @@ void FLearningEvents::Update(const FLearningFrame& F, TArray<FString>& Out)
 	if (bNearDock && F.DockDistance < 150.0 && F.Time - LastCast > 120.0 && F.Knots > 0.5 && (F.Drill == ESailingDrill::ReturnAndDock || F.Drill == ESailingDrill::None)) Fire(TEXT("dock.fenders"));
 	if (bNearDock && F.DockDistance < 30.0 && F.Knots > 2.0 && F.Time - LastCast > 60.0) Fire(TEXT("dock.approach_fast"));
 	if (bNearDock && F.DockDistance < 50.0 && AbsTwa > 120.0 && F.Knots > 1.0 && F.Time - LastCast > 60.0) Fire(TEXT("dock.approach_downwind"));
-	if (F.bCollision && !F.bVesselContact && !Last.bCollision && F.DockDistance >= 0.0 && F.DockDistance < 6.0) Fire(TEXT("dock.contact"));
+	// A fresh touch, as the drill counts one (FDrillContacts): after RejoinSeconds clear, coming in at TouchKnots or more. Lying
+	// against the dock in the chop flickers in and out of contact at a few tenths of a knot (SailingSim.Slice.DockTipAtRest).
+	const bool bFreshTouch = F.bCollision && !Last.bCollision && F.Time - LastContact >= FDrillContacts::RejoinSeconds
+		&& FMath::Max(F.Knots, Last.Knots) >= FDrillContacts::TouchKnots;
+	if (F.bCollision) LastContact = F.Time;
+	if (bFreshTouch && !F.bVesselContact && F.DockDistance >= 0.0 && F.DockDistance < 6.0) Fire(TEXT("dock.contact"));
 
 	// The rules of the road.
 	if (F.bAdvice)
