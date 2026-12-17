@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hallberg-Rassy 69 · Model comparison</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:#0b1926; color:#f3ede3; font:16px/1.45 system-ui,sans-serif }
+main { width:min(96%,1150px,121vh); margin:3vh auto }
+header,nav,footer { display:flex; gap:.45em; align-items:center; flex-wrap:wrap }
+header,footer { justify-content:space-between }
+h1 { font:400 clamp(1.6rem,4vw,2.5rem) Georgia,serif; margin:.1em 0 }
+small { letter-spacing:.16em; text-transform:uppercase; color:#deb987; font-weight:600 }
+nav { margin:.8em 0 }
+button { cursor:pointer; border:1px solid #425260; background:transparent; color:inherit; border-radius:4px; font:inherit; font-size:.87rem; padding:.4em .85em }
+button:hover { border-color:#deb987 }
+button[aria-pressed=true] { background:#deb987; color:#0b1926; border-color:#deb987 }
+figure { margin:0; aspect-ratio:8/5; position:relative; overflow:hidden; --split:42% }
+img,input { position:absolute; inset:0; width:100%; height:100%; margin:0 }
+#old { clip-path:inset(0 calc(100% - var(--split)) 0 0) }
+figure b { position:absolute; bottom:14px; padding:.3em .75em; background:#0b1926cd; border-radius:3px; font-size:.8rem }
+#divider { position:absolute; top:0; bottom:0; left:var(--split); width:2px; background:white; box-shadow:0 0 3px #192331 }
+#divider::after { content:'‹  ›'; position:absolute; top:50%; left:1px; transform:translate(-50%,-50%); border-radius:50%; background:white; color:#0b1926; font:bold 23px/42px Georgia; width:42px; text-align:center }
+input { opacity:0; cursor:ew-resize }
+figure:focus-within { outline:3px solid #deb987 }
+p { margin:.75em 0 .4em }
+footer, a { color:#a6bfce; font-size:.88rem }
+</style>
+<main>
+<header><h1>Hallberg-Rassy 69</h1><small>In game &nbsp; / &nbsp; Ultra</small></header>
+<nav aria-label="Camera"></nav>
+<figure>
+<img id="current" alt="Revised model"><img id="old" alt="First pass">
+<b style="left:14px">First pass</b><b style="right:14px">Revised</b>
+<div id="divider"></div><input type="range" min="0" max="100" value="42" aria-label="Show more of the first pass">
+</figure>
+<p aria-live="polite"></p>
+<footer>Drag across the image or focus it and use the arrow keys.
+<a href="https://www.hallberg-rassy.com/yachts/hallberg-rassy-69">Builder’s photos and plans ↗</a></footer>
+</main>
+<script>
+const views = [
+ ['roof','Hardtop','Follow the rolled edge of the coachroof past the inset vents. Two glazed openings, grab rails and a swept windscreen frame the cockpit.'],
+ ['winch','Winch','The teak plinth carries a self-tailing winch, foot switches and a sheet lead. The overlapping vent blades sit just aft of it.'],
+ ['bow','Bow','Follow the anchor chain from the windlass along the stainless channel to the rollers under the shank.'],
+ ['mast','Mast','Look for the coiled halyard tails, mast winches and telescoping sections of the rigid vang.'],
+ ['transom','Stern','A rounded transom carries the platform outline and hinges. The split pushpit flanks the stern gate.'],
+ ['interior','Saloon','Look along the oak grain, through the trimmed doorway and across the upholstered bench to the inlaid table.'],
+ ['galley','Galley','Two deep sinks share a mixer. The fiddles around the worktop and the rail at the stove keep things in place under sail.'],
+ ['aft','Owner’s cabin','Padded headboards, reading lights, layered bedding and indirect light below the berth soften the aft cabin.']
+];
+const nav=document.querySelector('nav'), range=document.querySelector('input');
+function position() {
+  document.querySelector('figure').style.setProperty('--split',range.value+'%');
+  document.querySelector('b:first-of-type').hidden=range.value<20;
+  document.querySelector('b:last-of-type').hidden=range.value>80;
+}
+range.oninput=position;
+for (const [key,title,caption] of views) {
+  const button=document.createElement('button');
+  button.textContent=title;
+  button.onclick=()=>{
+    for (const other of nav.children) other.setAttribute('aria-pressed',String(other===button));
+    document.querySelector('#current').src=key+'.jpg';
+    document.querySelector('#old').src='before/'+key+'.jpg';
+    document.querySelector('p').textContent=caption;
+  };
+  nav.append(button);
+}
+nav.firstElementChild.click();
+position();
+</script>
+</html>
