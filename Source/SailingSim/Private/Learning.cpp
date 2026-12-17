@@ -500,7 +500,7 @@ void FLearningEvents::Update(const FLearningFrame& F, TArray<FString>& Out)
 	// against the dock in the chop flickers in and out of contact at a few tenths of a knot (SailingSim.Slice.DockTipAtRest).
 	const bool bFreshTouch = F.bCollision && !Last.bCollision && F.Time - LastContact >= FDrillContacts::RejoinSeconds
 		&& FMath::Max(F.Knots, Last.Knots) >= FDrillContacts::TouchKnots;
-	if (F.bCollision) LastContact = F.Time;
+	if (F.bCollision || F.bTiedUp) LastContact = F.Time;   // tied up she lies against her dock: the first touch after casting off is not fresh
 	if (bFreshTouch && !F.bVesselContact && F.DockDistance >= 0.0 && F.DockDistance < 6.0) Fire(TEXT("dock.contact"));
 
 	// The rules of the road.
