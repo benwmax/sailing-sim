@@ -9,8 +9,12 @@ set -euo pipefail
 SRC="$REPO_ROOT/Source/SailingPhysics"
 MODELS="$ARTIFACTS/models"
 mkdir -p "$MODELS"
-SOURCES=$(ls "$SRC"/Private/*.cpp | grep -v SailingPhysicsModule.cpp)
-clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Wshadow -I"$SRC/Public" $SOURCES "$REPO_ROOT/Tools/BoatExport/main.cpp" -o "$ARTIFACTS/boat-export"
+# An array, not a word-split string: the checkout may live under a path with spaces ("/Volumes/Game Development").
+SOURCES=()
+for CPP in "$SRC"/Private/*.cpp; do
+	[[ "$CPP" == */SailingPhysicsModule.cpp ]] || SOURCES+=("$CPP")
+done
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Wshadow -I"$SRC/Public" "${SOURCES[@]}" "$REPO_ROOT/Tools/BoatExport/main.cpp" -o "$ARTIFACTS/boat-export"
 BLENDER="${BLENDER:-$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)}"
 if [[ " $* " == *" --hr69 "* ]]; then
 	"$ARTIFACTS/boat-export" hr69 "$MODELS/hr69.json"
