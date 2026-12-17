@@ -49,6 +49,7 @@ class UCameraComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
 class UPointLightComponent;
+class UTextRenderComponent;
 class UProceduralMeshComponent;
 class UInstancedStaticMeshComponent;
 class UInputAction;
@@ -639,11 +640,14 @@ private:
 	/** Visual V7: the cockpit view (the helm's eyes): a filtered copy of the boat's accelerations moves the head, it
 	 *  leans a little into the heel (bounded so the instruments stay readable and the horizon honest). */
 	bool bCockpit = false;
+	bool bCabinWalk = false;
+	FVector2D CabinPosition = FVector2D::ZeroVector;
 	FVector CockpitAccel = FVector::ZeroVector, CockpitPrevVel = FVector::ZeroVector, CockpitHead = FVector::ZeroVector;
 	float CockpitRoll = 0.f;
 	FCockpitEye CockpitEye;                  // docs/cockpit-tack/: the steadied eye through a crossing
 	float CockpitLastYaw = 0.f;
 	double CockpitLookedAt = -1e9;           // when the player last turned the view
+	void EnterCabin();
 	void UpdateCockpitCamera(float DeltaSeconds);
 	// Camera views slice 4 (ChaseCamera::MountFor): the mounted camera in use (Chase: none), placed in the world each frame
 	// by UpdateMountedCamera on the pawn's own Camera (photo mode opens from it, as from the others).
@@ -1084,6 +1088,10 @@ private:
 	static constexpr double KeelWindRate = 0.25; // rad/s: her winch winds the plate up or down in about 4 s (the look only)
 	FVector WheelAxis = FVector::ForwardVector;  // boat frame, along the shaft toward the wheel box
 	float WheelRimRadiusCm = 0.f;                // the rim's centre line (WheelRim socket), 0 without a wheel part
+	/** The Ocean Cruiser 69: her two wheels (one at each helm, no WheelHub) and the helm instruments' readouts. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> HelmWheels;
+	UPROPERTY(Transient) TArray<TObjectPtr<UTextRenderComponent>> HelmDisplays;
+	int32 DisplayHeading = -1, DisplayTenthsKn = -1;
 	/** Graphics G6: what a keelboat wears tied up in her slip (build_berthed.py: furled jib, sail cover, dock lines, fenders),
 	 *  shown instead of the sails, mast and running rig while bSailsStowed. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> StowedDress;

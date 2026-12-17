@@ -14,6 +14,8 @@
 #include "RopeDrape.h"
 #include "SailingFrame.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "BenchRunner.h"
 #include "CrewAnimInstance.h"
 #include "CrewMotion.h"
@@ -735,7 +737,7 @@ FSoftObjectPath ASailboatPawn::DeckFittingsPath(EBoatType Type) const
 	// Tools/blender/build_deck_fittings.py, indexed by EBoatType.
 	static const TCHAR* const Names[] = {
 		TEXT("J22"), nullptr, nullptr, TEXT("Catalina22"), nullptr, TEXT("Hobie16"),
-		TEXT("Corsair880"), nullptr, TEXT("Maxi"), TEXT("Bluebonnet"), TEXT("Commonwealth"), TEXT("Moth")
+		TEXT("Corsair880"), nullptr, TEXT("Maxi"), TEXT("Bluebonnet"), TEXT("Commonwealth"), TEXT("Moth"), nullptr
 	};
 	static_assert(UE_ARRAY_COUNT(Names) == int32(EBoatType::Count));
 	if (uint32(Type) >= uint32(EBoatType::Count) || !Names[int32(Type)]) return {};
@@ -806,12 +808,13 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 		}
 		return Paths;
 	}
-	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet") };
+	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet"), nullptr, nullptr, TEXT("HR69") };   // (the frigate and the moth load their own above)
 	if (int32(Type) <= 0 || int32(Type) >= int32(UE_ARRAY_COUNT(BoatTags)) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return Paths;
 	const TCHAR* Tag = BoatTags[int32(Type)];
+	if (!Tag) return Paths;
 	// Bluebonnet's parts come from her shipkit build (Tools/shipkit/jclass): until they are imported she is drawn from her config.
 	if (Type == EBoatType::Bluebonnet && !FPackageName::DoesPackageExist(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Hull"))) return Paths;
-	Paths.Add(FleetDeck::VisibilityPath(Tag));
+	if (Type != EBoatType::HR69) Paths.Add(FleetDeck::VisibilityPath(Tag));   // (no T_DeckVisibility_HR69 yet: docs/hr69)
 	for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder") })
 	{
 		Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"), Tag, Tag, Part, Tag, Part)));
@@ -822,6 +825,12 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	// J-Class 14: a wheel of its own (Bluebonnet's), where the class has one.
 	const FString Wheel = FString::Printf(TEXT("/Game/Boats/%s/SM_%s_Wheel"), Tag, Tag);
 	if (FPackageName::DoesPackageExist(Wheel)) Paths.Add(FSoftObjectPath(Wheel + FString::Printf(TEXT(".SM_%s_Wheel"), Tag)));
+	// The Ocean Cruiser 69's cabin and its glazing, on the player's boat only.
+	if (Type == EBoatType::HR69 && !bTrafficBoat && !bGhost)
+	{
+		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Glass") })
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/HR69/SM_HR69_%s.SM_HR69_%s"), Part, Part)));
+	}
 	return Paths;
 }
 
@@ -940,9 +949,10 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	// prologue's maxi is the PC's hero model (Tools/boats/maxi/build_maxi.py, imported by import_boats.py `maxi`) on every
 	// boat: her deck gear is in the hull, the traveller lies on the cockpit floor, the diesel is inboard and her canted twin
 	// rudders are one blade, mirrored on the starboard stock.
-	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet") };
+	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet"), nullptr, nullptr, TEXT("HR69") };   // (the frigate and the moth load their own above)
 	if (int32(Type) <= 0 || int32(Type) >= int32(UE_ARRAY_COUNT(BoatTags)) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return M;
 	const TCHAR* Tag = BoatTags[int32(Type)];
+	if (!Tag) return M;
 	if (Type == EBoatType::Bluebonnet && !FPackageName::DoesPackageExist(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Hull"))) return M;
 	auto Load = [Tag](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"), Tag, Tag, Part, Tag, Part)); };
 	M.Hull = Load(TEXT("Hull"));
@@ -959,7 +969,14 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	{
 		M.Wheel = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, *(WheelPath + FString::Printf(TEXT(".SM_%s_Wheel"), Tag)), nullptr, LOAD_NoWarn | LOAD_Quiet));
 	}
-	if (Type == EBoatType::Maxi)
+	// The Ocean Cruiser 69's twin wheels (no WheelHub: RebuildBoatVisuals places one at each helm), cabin and glazing.
+	if (Type == EBoatType::HR69 && !M.Wheel) M.Wheel = Load(TEXT("Wheel"));
+	if (Type == EBoatType::HR69 && !bTrafficBoat && !bGhost)
+	{
+		M.Interior = Load(TEXT("Interior"));
+		M.Glass = Load(TEXT("Glass"));
+	}
+	if (Type == EBoatType::Maxi || Type == EBoatType::HR69)
 	{
 		M.bOwnOutboard = true;
 		M.bTravelerBridge = false;
@@ -1111,11 +1128,53 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 			}
 		}
 	}
+	if (Model.Wheel && Boat.GetConfig().Type == EBoatType::HR69 && !Model.Hull->FindSocket(TEXT("WheelHub")))
+	{
+		for (float Centre : { -88.f, 88.f })
+			HelmWheels.Add(AddModelPart(Model.Wheel, BoatRoot, FVector(-564, Centre, 246)));
+	}
 	// Boat detail pass: the cabin interior, same pivot as the hull; only on the player's boat (it shows through the
 	// companionway and portlights, never from an AI boat's distance).
 	if (Model.Interior && !bTrafficBoat && !bGhost)
 	{
 		AddModelPart(Model.Interior, BoatRoot, FVector::ZeroVector);
+		if (Boat.GetConfig().Type == EBoatType::HR69)
+		{
+			// Pools of warm light under the headlining. Local falloff keeps the topsides dark.
+			for (const FVector& At : { FVector(-705, 0, 157), FVector(-456, -124, 141), FVector(-298, 151, 152),
+				FVector(-83, -93, 170), FVector(-58, 115, 174), FVector(195, 0, 158), FVector(487, 0, 157) })
+			{
+				UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
+				Lamp->SetupAttachment(BoatRoot);
+				Lamp->SetRelativeLocation(At);
+				Lamp->SetCastShadows(false);
+				Lamp->SetLightColor(FLinearColor(1.f, .81f, .62f));
+				Lamp->SetIntensityUnits(ELightUnits::Candelas);
+				Lamp->SetIntensity(2.75f);
+				Lamp->SetAttenuationRadius(260.f);
+				Lamp->RegisterComponent();
+				BoatParts.Add(Lamp);
+			}
+			// One column either side of the wheel spoke, repeated at the other helm.
+			for (float Centre : { -88.f, 88.f })
+			{
+				for (float Offset : { -9.5f, 9.5f })
+				{
+					UTextRenderComponent* Readout = NewObject<UTextRenderComponent>(this);
+					Readout->SetupAttachment(BoatRoot);
+					Readout->SetRelativeLocationAndRotation(FVector(-557.4, Centre + Offset, 273), FRotator(0, 180, 0));
+					Readout->SetHorizontalAlignment(EHTA_Center);
+					Readout->SetVerticalAlignment(EVRTA_TextCenter);
+					Readout->SetTextRenderColor(Offset < 0 ? FColor(145, 231, 255) : FColor(236, 255, 225));
+					Readout->SetWorldSize(6.5f);
+					Readout->SetCastShadow(false);
+					Readout->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					Readout->RegisterComponent();
+					HelmDisplays.Add(Readout);
+					BoatParts.Add(Readout);
+				}
+			}
+		}
 		// Without the glass the portlights are open holes that show the lit cabin. It casts no shadow: the panes are
 		// smoked, not opaque, and the interior's own shading already darkens the cabin.
 		if (Model.Glass)
@@ -1324,6 +1383,20 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	const FBoatState& S = Boat.GetState();
 	const FBoatTelemetry& T = Boat.GetTelemetry();
 	const float Aws = float(T.ApparentWindSpeed / 0.514444); // knots
+	if (!HelmDisplays.IsEmpty())
+	{
+		const int32 Degrees = FMath::RoundToInt(FRotator::ClampAxis(FMath::RadiansToDegrees(T.Heading))) % 360;
+		const int32 TenthsKn = FMath::RoundToInt(T.BoatSpeed * 10.0 / Sailing::kKnot);
+		for (int32 I = 0; I < HelmDisplays.Num(); I += 2)
+		{
+			if (Degrees != DisplayHeading)
+				HelmDisplays[I]->SetText(FText::FromString(FString::Printf(TEXT("HDG\n%03d"), Degrees)));
+			if (TenthsKn != DisplayTenthsKn)
+				HelmDisplays[I+1]->SetText(FText::FromString(FString::Printf(TEXT("SOG\n%.1f"), TenthsKn * 0.1)));
+		}
+		DisplayHeading = Degrees;
+		DisplayTenthsKn = TenthsKn;
+	}
 	const float Breeze = FMath::Clamp((Aws - 8.f) / 12.f, 0.f, 1.f);
 
 	// Mast bend: the backstay pulls the middle forward; the breeze adds to it (cm at mid-height).
@@ -1400,7 +1473,19 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			{
 				const FVector Tip = RigPoint(ModelMast, *TipName);
 				Wires.Add({ Upper, Tip, WireR, Slack });
-				Wires.Add({ Tip, Hounds, WireR, Slack });
+				FVector LastTip = Tip;
+				// The 69 has three swept spreader pairs, with diagonals to each next root.
+				if (Boat.GetConfig().Type == EBoatType::HR69)
+				{
+					for (int32 Level = 2; Level <= 3; ++Level)
+					{
+						const FVector Next = RigPoint(ModelMast, *FString::Printf(TEXT("Spreader%d_%s"), Level, Tag));
+						Wires.Add({ LastTip, Next, WireR, Slack });
+						Wires.Add({ LastTip, RigPoint(ModelMast, *FString::Printf(TEXT("Tang%d"), Level)), WireR, Slack });
+						LastTip = Next;
+					}
+				}
+				Wires.Add({ LastTip, Hounds, WireR, Slack });
 				Label(Wires, TEXT("upper shroud"));
 				Wires.Add({ RigPoint(ModelHull, *FString::Printf(TEXT("ChainplateLower_%s"), Tag)), RigPoint(ModelMast, TEXT("LowerTang")), WireR, Slack });
 				Label(Wires, TEXT("lower shroud"));
@@ -1410,6 +1495,12 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				Wires.Add({ Upper, Hounds, WireR, Slack });
 				Label(Wires, TEXT("shroud"));
 			}
+		}
+		if (Boat.GetConfig().Type == EBoatType::HR69)
+		{
+			for (const TCHAR* Plate : { TEXT("Backstay_P"), TEXT("Backstay_S") })
+				Wires.Add({ RigPoint(ModelHull, Plate), RigPoint(ModelMast, TEXT("MastheadAft")), WireR, 0.f });
+			Label(Wires, TEXT("backstay"));
 		}
 		if (Has(ModelHull, TEXT("BackstayPlate")))
 		{
@@ -1745,7 +1836,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	}
 	Label(Ropes, TEXT("mainsheet"));
 	// Vang: a 3:1 tackle from the boom to the mast base, slack when eased off.
-	if (Has(ModelBoom, TEXT("Boom_Vang")))
+	// The 69 carries a rigid vang with its lower pivot on the gooseneck axis.
+	if (Boat.GetConfig().Type != EBoatType::HR69 && Has(ModelBoom, TEXT("Boom_Vang")))
 	{
 		const FVector VangBoom = RigPoint(ModelBoom, TEXT("Boom_Vang")), VangMast = RigPoint(ModelMast, TEXT("MastBase"));
 		for (int32 K = 0; K < 3; ++K)
@@ -3418,6 +3510,15 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 					const int32 Fwd = 1 - ExtHand;
 					const FVector At = Shoulder[Fwd] + (MainsheetCarCm - Shoulder[Fwd]).GetSafeNormal() * 8.0 + Toward * 30.0 + FVector(0.f, 0.f, -36.f);
 					if (Hold(Fwd, At, MainGripCm, MainsheetCarCm)) Tension[Fwd] = 0.6f * SheetLoad;
+				}
+			}
+			else if (bHelm && Cfg.Type == EBoatType::HR69)
+			{
+				TOptional<FVector> Rim;
+				for (int32 Hand = 0; Hand < 2; ++Hand)
+				{
+					const FVector At(-564, FMath::Sign(Pl.Pelvis.Y) * 88 + (Hand ? 32 : -32), 278);
+					if (Hold(Hand, At, Rim, FVector::ZeroVector)) Tension[Hand] = HelmLoad;
 				}
 			}
 			else if (bHelm && Cfg.Type == EBoatType::Catalina30)

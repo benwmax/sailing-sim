@@ -1009,6 +1009,10 @@ bool CrewCockpitWell(const Sailing::FBoatConfig& C, FCrewCockpitWell& W, bool bT
 	case EBoatType::Catalina22: return Fleet(-3.05, -0.78, 0.63, 0.42);
 	case EBoatType::Catalina30: return Fleet(-4.05, -1.32, 0.82, 0.5);
 	case EBoatType::Corsair880: return Fleet(-3.75, -0.95, 0.62, 0.45);
+	case EBoatType::HR69:
+		W.X0 = -6.56; W.X1 = -3.08; W.HalfWidth = 1.38; W.SoleZ = 1.63;
+		W.SeatZ = 2.10; W.SeatW = 0.53;
+		return true;
 	case EBoatType::Maxi:
 		// docs/crew-hull-clip/: her cockpit (Tools/boats/maxi ref.json): x -14.6 to -4.6, 4.7 m wide, 0.55 m deep, no
 		// seats (the crew sit on the deck beside it or stand in it).
@@ -1219,7 +1223,7 @@ double CrewSeatSurfaceZ(const Sailing::FBoatConfig& C, double X, double Y)
 
 bool CrewHasLifelines(const Sailing::FBoatConfig& C)
 {
-	return C.Type == Sailing::EBoatType::Catalina22 || C.Type == Sailing::EBoatType::Catalina30 || C.Type == Sailing::EBoatType::Corsair880;
+	return C.Type == Sailing::EBoatType::HR69 || C.Type == Sailing::EBoatType::Catalina22 || C.Type == Sailing::EBoatType::Catalina30 || C.Type == Sailing::EBoatType::Corsair880;
 }
 
 bool CrewCabinTrunk(const Sailing::FBoatConfig& C, FCrewCabinTrunk& Out, bool bTravelerBridge)
@@ -1250,6 +1254,7 @@ bool CrewCabinTrunk(const Sailing::FBoatConfig& C, FCrewCabinTrunk& Out, bool bT
 	case EBoatType::Catalina22: Out.X0 = -0.78; Out.X1 = 1.70; Out.HalfWidth = 0.62; Out.Height = 0.42; return true;
 	case EBoatType::Catalina30: Out.X0 = -1.32; Out.X1 = 2.85; Out.HalfWidth = 0.92; Out.Height = 0.60; return true;
 	case EBoatType::Corsair880: Out.X0 = -0.95; Out.X1 = 2.20; Out.HalfWidth = 0.62; Out.Height = 0.48; return true;
+	case EBoatType::HR69: Out.X0 = -8.42; Out.X1 = 0.95; Out.HalfWidth = 1.92; Out.Height = 0.45; return true;
 	case EBoatType::Maxi: Out.X0 = -4.6; Out.X1 = 3.6; Out.HalfWidth = 2.05; Out.Height = 0.52; return true;   // ref.json "coachroof"
 	case EBoatType::Bluebonnet: Out.X0 = -7.4; Out.X1 = -4.4; Out.HalfWidth = 1.0; Out.Height = 0.62; return true; // deck_bluebonnet.json doghouse
 	default: return false;
@@ -1281,6 +1286,9 @@ bool CrewInsideBoat(const Sailing::FBoatConfig& C, double HullDepth, const FVect
 			if (P.Z < Sheer && Y > Half - 0.15) return true;
 			continue;
 		}
+		// The 69's cockpit is recessed into the middle of the raised coachroof.
+		double WellFloor = 0.0;
+		if (C.Type == Sailing::EBoatType::HR69 && bWell && InWell(C, W, P.X, Y, WellFloor) && P.Z >= WellFloor) continue;
 		if (K == 0 && bTrunk && P.X > Trunk.X0 && P.X < Trunk.X1 && Y < Trunk.HalfAt(P.X, Half)
 			&& P.Z < Sheer + Trunk.HeightAt(P.X) && P.Z > Sheer - 0.05)
 		{

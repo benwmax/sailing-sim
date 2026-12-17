@@ -215,6 +215,7 @@ int32 USailingSettings::MatchBoatName(const FString& Prefix)
 	if (Want.IsEmpty()) return -1;
 	if (Want.Equals(TEXT("Lagoon42"), ESearchCase::IgnoreCase) || Want.Equals(TEXT("Lagoon"), ESearchCase::IgnoreCase))
 		return int32(Sailing::EBoatType::Lagoon42); // legacy capture commands
+	if (Want.Equals(TEXT("HR69"), ESearchCase::IgnoreCase)) return int32(Sailing::EBoatType::HR69);
 	for (int32 I = 0; I < int32(Sailing::EBoatType::Count); ++I)
 	{
 		if (Bare(UTF8_TO_TCHAR(Sailing::BoatTypeName(Sailing::EBoatType(I)))).StartsWith(Want, ESearchCase::IgnoreCase)) return I;

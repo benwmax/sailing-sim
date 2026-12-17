@@ -162,6 +162,100 @@ def import_parts(tag, dest):
     json.dump(meta["light"], open(os.path.join(MODELS, f"{tag}_light.json"), "w"), indent=1)
 
 
+def cabin_surface(dest, palette):
+    """Joinery and textiles need their own grain scale and interior lighting."""
+    mel = unreal.MaterialEditingLibrary
+    name = "M_HR69Cabin"
+    path = f"{dest}/{name}"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        mat = unreal.load_asset(path)
+        mel.delete_all_material_expressions(mat)
+    else:
+        mat = ASSETS.create_asset(name, dest, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_nanite", True)
+
+    def node(kind, x, y, **props):
+        expr = mel.create_material_expression(mat, kind, x, y)
+        for prop, value in props.items():
+            expr.set_editor_property(prop, value)
+        return expr
+
+    def link(src, out, target, pin):
+        if not mel.connect_material_expressions(src, out, target, pin):
+            raise RuntimeError(f"Cabin material connection failed from {out} to {pin}")
+
+    with open(os.path.join(REPO, "Tools", "blender", "hr69_cabin.hlsl")) as source:
+        shader = node(unreal.MaterialExpressionCustom, -600, 0, code=source.read(),
+                      output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    sources = {"SurfaceUV": node(unreal.MaterialExpressionTextureCoordinate, -980, -400),
+               "PackUV": node(unreal.MaterialExpressionTextureCoordinate, -980, -270, coordinate_index=1),
+               "LP": node(unreal.MaterialExpressionLocalPosition, -980, -140)}
+    for i, (key, (colour, roughness)) in enumerate(palette.items()):
+        sources[key] = node(unreal.MaterialExpressionVectorParameter, -980, i*134,
+                            parameter_name=key, default_value=unreal.LinearColor(*colour, roughness))
+    inputs = []
+    for key in sources:
+        arg = unreal.CustomInput()
+        arg.set_editor_property("input_name", key)
+        inputs.append(arg)
+    shader.set_editor_property("inputs", inputs)
+    outputs = []
+    for key in ("NormalOut", "Glow", "Rough"):
+        out = unreal.CustomOutput()
+        out.set_editor_property("output_name", key)
+        out.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1 if key=="Rough"
+                                else unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        outputs.append(out)
+    shader.set_editor_property("additional_outputs", outputs)
+    for key, expr in sources.items():
+        link(expr, "RGBA" if key in palette else "", shader, key)
+    slab = node(unreal.MaterialExpressionSubstrateSlabBSDF, -250, 0)
+    for out, pin in (("", "Diffuse Albedo"), ("NormalOut", "Normal"), ("Rough", "Roughness"), ("Glow", "Emissive Color")):
+        link(shader, out, slab, pin)
+    mel.connect_material_property(slab, "", unreal.MaterialProperty.MP_FRONT_MATERIAL)
+    mel.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    return path
+
+
+def import_hr69():
+    """The yacht uses packed cabin finishes and the hero's two-sided acrylic shader."""
+    dest = "/Game/Boats/HR69"
+    import_boat("HR69", dest)
+    mel = unreal.MaterialEditingLibrary
+
+    def material(name, parent):
+        path = f"{dest}/{name}"
+        mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else ASSETS.create_asset(
+            name, dest, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        mel.set_material_instance_parent(mi, unreal.load_asset(parent))
+        return mi
+
+    with open(os.path.join(REPO, "Tools", "blender", "hr69_cabin.json")) as source:
+        cabin = material("MI_HR69Cabin", cabin_surface(dest, json.load(source)))
+    glass = material("MI_HR69Glass", "/Game/Boats/J22Hero/M_J22HeroGlass")
+    mel.set_material_instance_scalar_parameter_value(glass, "Opacity", 0.52)
+    mel.set_material_instance_vector_parameter_value(glass, "Color", unreal.LinearColor(.026, .060, .083, 1))
+    for mi in (cabin, glass):
+        mel.update_material_instance(mi)
+        unreal.EditorAssetLibrary.save_loaded_asset(mi)
+    for part in ("Interior", "Glass", "Wheel"):
+        name = "SM_HR69_" + part
+        mesh = import_fbx(os.path.join(MODELS, name + ".fbx"), dest, name)
+        ns = mesh.get_editor_property("nanite_settings")
+        ns.set_editor_property("enabled", part == "Interior")
+        mesh.set_editor_property("nanite_settings", ns)
+        for i, slot in enumerate(mesh.get_editor_property("static_materials")):
+            key = str(slot.get_editor_property("material_slot_name")).split(".")[0]
+            mi = {"Glazing": glass, "HR69Cabin": cabin}.get(key) or unreal.load_asset(f"{MATERIALS}/MI_Boat_{key}")
+            if not mi:
+                raise RuntimeError(f"No HR 69 material for {key}")
+            mesh.set_material(i, mi)
+        unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+        unreal.log(f"Imported {name}")
+
+
 def import_berthed(tag, dest):
     """Visual V7: the boat as she lies in her slip (Tools/blender/build_berthed.py), for the marina's neighbours; Graphics G6:
     and its variants SM_<tag>_Berthed_<v>."""
@@ -232,10 +326,16 @@ def import_gear():
 
 
 import sys
-# Visual V7: the other seven boats (Tools/blender/build_fleet.py). `-- fleet` imports only them.
+# Fleet models in Tools/blender/build_fleet.py. HR69 also needs its own glass and cabin.
 FLEET = ("Sunfish", "ILCA7", "Catalina22", "Catalina30", "Hobie16", "Corsair880", "Lagoon42")
 only_fleet = "fleet" in sys.argv
-if "moored" in sys.argv:
+if "hr69" in sys.argv:
+    # The Ocean Cruiser 69 (Tools/blender/hr69.py through build_fleet.py): her parts, cabin and glazing.
+    import_hr69()
+    unreal.log("Import done")
+    if sys.platform != "win32":
+        os._exit(0)
+elif "moored" in sys.argv:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from marina_canvas import build_canvas
     build_canvas(MATERIALS)
@@ -338,6 +438,8 @@ else:
             # A narrowed import leaves the berthed dresses alone unless asked (`berthed`): make-boat-models -Fleet rebuilds the
             # sailing model only, and the dresses' FBXs in Artifacts/models can be from an older build (pc/import-boats-only).
             import_boat(tag, f"/Game/Boats/{tag}", berthed=only is None or "berthed" in sys.argv)
+    if os.path.exists(os.path.join(MODELS, "HR69_sockets.json")) and (only is None or "HR69" in only):
+        import_hr69()
     if not only_fleet and os.path.exists(os.path.join(MODELS, "Maxi_sockets.json")):   # `fleet` is the seven; `maxi` imports her
         import_boat("Maxi", "/Game/Boats/Maxi", lods=True)
     if not only_fleet and os.path.exists(os.path.join(MODELS, "Bluebonnet_sockets.json")):   # `bluebonnet` imports only her

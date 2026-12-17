@@ -1,4 +1,4 @@
-"""Visual V7: the other seven boats of the fleet, built from code in Blender (headless), like the J/22 (build_j22.py).
+"""Visual V7: the other boats of the fleet, built from code in Blender (headless), like the J/22 (build_j22.py).
 
     blender -b --factory-startup -P Tools/blender/build_fleet.py -- <boat.json> <Tag> <out dir>
 
@@ -51,6 +51,7 @@ CANOE = ("Topsides", "Bootstripe", "CoveStripe", "Antifouling", "PackCanoe")   #
 
 # Per class: the deck and fittings the physics doesn't describe (metres, body frame), from the class drawings.
 SPECS = {
+    "HR69": dict(crown=0.06, rig="cruiser"),   # the Ocean Cruiser 69: hull, deck and cabin from Tools/blender/hr69.py
     # (shape wave 5, crown_table: the deck's crown over the sheer along the boat, as fractions of the length from the
     # transom, measured on the TurboSquid 1460907 (Inputs/shape-sunfish on the inputs branch): 12 mm at the transom,
     # 63-65 mm just forward of the well, nothing at the bow; it had been 35 mm everywhere ("crown", kept for the well's sole: sole_z))
@@ -319,6 +320,12 @@ class Mesh:
     def finish(self, smooth_angle=35.0, origin=(0, 0, 0), keep=()):
         me = bpy.data.meshes.new(self.name)
         bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
+        if TAG == "HR69":
+            # Project the tiny radii and folded upholstery triangle by triangle.
+            # A bent quad can place one half edge-on to the shared UV plane.
+            detail = [f for f in self.bm.faces if len(f.verts)>3 and SLOTS[f.material_index] not in CANOE]
+            bmesh.ops.triangulate(self.bm, faces=detail, quad_method="BEAUTY", ngon_method="BEAUTY")
+            self.bm.normal_update()
         uv = self.bm.loops.layers.uv.new("UVMap")
         for f in self.bm.faces:
             n = f.normal
@@ -1600,13 +1607,14 @@ def lagoon_detail(b0, b1, dz, inner, s0, s1, sw, roof):
 
 # ---------------------------------------------------------------- the boat
 
-with shape_part("Hull"):
-    for Hh in HS:
-        shell(Hh)
+if TAG != "HR69":   # (the 69's hull, keel and rudder come from Tools/blender/hr69.py)
+    with shape_part("Hull"):
+        for Hh in HS:
+            shell(Hh)
 
 boards = [f for f in CFG["foils"] if f["role"] in ("keel", "board")]
 with shape_part("Board"):
-    for f in boards:
+    for f in (boards if TAG != "HR69" else ()):
         board(HS[f["hull"]], f, -DRAFT)
 
 mast_x = RIG["mast_x"]
@@ -1619,7 +1627,12 @@ if SPEC["rig"] == "masthead":
 mast_step_z = MAIN.deck_z(mast_x, MAIN.cy)
 traveler = None
 
-if TAG in ("Sunfish", "ILCA7"):
+extras = []
+if TAG == "HR69":
+    import hr69
+    yacht = hr69.Yacht(sys.modules[__name__])
+    mast_step_z, traveler, extras = yacht.build()
+elif TAG in ("Sunfish", "ILCA7"):
     ck = SPEC["cockpit"]
     with shape_part("Deck"):
         deck(MAIN, cuts=[(ck[0], ck[1], -ck[2], ck[2])], smooth_margin=TAG in ("Sunfish", "ILCA7"))
@@ -1933,7 +1946,9 @@ def build_mast():
         socket("Hounds", (mast_x + 0.5 * d, 0, hounds_z), "Mast")
         socket("MastheadAft", (mast_x - 0.6 * d - 0.08, 0, top + 0.02), "Mast")
         box(m, (mast_x - 0.05, 0, top + 0.02), (0.25 * max(1.0, d / 0.1), 0.05, 0.04), "Aluminium")
-        if SPEC.get("spreader"):
+        if TAG == "HR69":
+            yacht.spreaders(m)
+        elif SPEC.get("spreader"):
             sz = mast_step_z + 0.5 * (hounds_z - mast_step_z)
             for side, tag in ((1, "S"), (-1, "P")):
                 tip = (mast_x - 0.12, side * SPEC["spreader"], sz + 0.04)
@@ -1989,6 +2004,8 @@ def build_mast():
 
 
 def build_boom():
+    if TAG == "HR69":
+        return yacht.boom()
     m = Mesh(f"SM_{TAG}_Boom")
     gx, gz = RIG["main_luff_x"], RIG["boom_z"]
     length = RIG["main_foot_chord"] + 0.08
@@ -2150,6 +2167,8 @@ ext_origin = [0.0, 0.0, 0.0]
 
 
 def build_rudder():
+    if TAG == "HR69":
+        return yacht.rudder()
     rudders = [f for f in CFG["foils"] if f["role"] == "rudder"]
     f = rudders[0]
     m = Mesh(f"SM_{TAG}_Rudder")
@@ -2304,16 +2323,24 @@ def measure(obj):
 
 
 vol, cb, size = measure(hull_obj)
+if TAG == "HR69" and os.environ.get("HR69_PREVIEW"):
+    # Save just the assembled yacht, without Blender's default cube in the saloon.
+    for obj in list(bpy.context.scene.collection.objects):
+        if obj not in (hull_obj, mast_obj, boom_obj, rudder_obj, *extras):
+            bpy.context.scene.collection.objects.unlink(obj)
+    for collection in list(bpy.context.scene.collection.children):
+        bpy.context.scene.collection.children.unlink(collection)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(OUT, "HR69.blend")))
 print(f"{TAG}: LOA {size.x:.3f} m (physics {CFG['loa']:.3f}), beam {size.y:.3f} m (physics {CFG['beam']:.3f}), canoe volume {vol:.3f} m^3 "
       f"(physics {CFG['design_volume']:.3f}), CB ({cb.x:.3f}, {cb.y:.3f}, {cb.z:.3f}) (physics {CFG['design_cb']})")
 print(f"{TAG}: triangles hull {sum(len(p.vertices) - 2 for p in hull_obj.data.polygons)}, mast {len(mast_obj.data.polygons)}, "
       f"boom {len(boom_obj.data.polygons)}, rudder {len(rudder_obj.data.polygons)}")
 ORIGINS = {o.name: [round(o.location.x * 100, 2), round(-o.location.y * 100, 2), round(o.location.z * 100, 2)]
-           for o in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj else ())}
+           for o in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj else ()) + tuple(extras)}
 json.dump({"sockets": SOCKETS, "owner": OWNER, "origins": ORIGINS, "measures": {"loa": size.x, "beam": size.y, "canoe_volume": vol, "cb": [cb.x, cb.y, cb.z]}},
           open(os.path.join(OUT, f"{TAG}_sockets.json"), "w"), indent=1)
 
-for obj in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj else ()):
+for obj in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj else ()) + tuple(extras):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
@@ -2323,7 +2350,7 @@ for obj in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj e
                              axis_up="Z", apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
                              mesh_smooth_type="FACE", use_mesh_modifiers=True, add_leaf_bones=False, bake_space_transform=True)
     obj.location = loc
-print(f"{TAG}: exported", ", ".join(o.name for o in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj else ())))
+print(f"{TAG}: exported", ", ".join(o.name for o in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj else ()) + tuple(extras)))
 
 
 def save_shape_blend():

@@ -41,6 +41,9 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
 - Lake bottom: Texas Water Development Board, 2015 Volumetric and Sedimentation Survey of Lake Ray Hubbard,
   interpolated bottom points (public information).
 - Pool elevation and gauge level: Texas Water Development Board, Water Data for Texas (public information).
+- The Ocean Cruiser 69 (internal id HR69) is our own model of a production 69 ft cruiser, drawn from the builder's
+  published drawings and brochure ([Hallberg-Rassy 69](https://www.hallberg-rassy.com/yachts/hallberg-rassy-69)) and
+  the designer's speed predictions (Germán Frers, D1396). See the [model notes](docs/hr69/README.md).
 - Fleet particulars and reference polars: class associations and builders (ILCA, International Sunfish
   Class, Catalina, Hobie, Corsair Marine, Lagoon), ORC public certificate data (data.orc.org), keelindex.com,
   Day (2017) "Performance prediction for sailing dinghies" (Ocean Engineering), the Hobie Hotline 1978 polar, and
@@ -130,7 +133,7 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
   Authors), SIL Open Font License 1.1.
 - Crew: MetaHumans by Epic Games, used under the MetaHuman licence (Unreal Engine products only; not redistributed).
 - Made with Unreal Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc.
-- Boat class and brand names in these credits (J/22, J/Boats, J Class, Catalina, Hobie, Corsair, Lagoon, Leopard, ILCA, Sunfish)
+- Boat class and brand names in these credits (J/22, J/Boats, J Class, Catalina, Hobie, Corsair, Lagoon, Leopard, Hallberg-Rassy, ILCA, Sunfish)
   and ASA are trademarks of their owners, named here only as sources of data and photos. The game's boats and clubs carry
   invented names, and no affiliation or endorsement is implied.
 

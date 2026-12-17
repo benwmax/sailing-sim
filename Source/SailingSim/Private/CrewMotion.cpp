@@ -665,6 +665,13 @@ void CrewPlacement(const FCrewPlaceInput& In, FCrewPlacement& Out)
 			Out.Pelvis.Z = Sheer + 0.07;
 		}
 	}
+	if (Cfg.Type == EBoatType::HR69 && !In.bRighting)
+	{
+		// Stay behind the wheel and on the two facing settees. No rail hiking on this cruiser.
+		P.Stance = Out.bHelm ? ECrewStance::Helm : ECrewStance::Cockpit;
+		P.Side = Out.bHelm ? Side : (I == 0 ? 1.f : -1.f);
+		Out.Pelvis = Out.bHelm ? FVector(-6.18, Side * 0.94, 2.17) : FVector(-4.23, P.Side * 1.13, 2.17);
+	}
 	if (bLagoonCockpit && FMath::Abs(Out.Pelvis.X + 3.3) < 0.7 && FMath::Abs(Out.Pelvis.Y) < 0.9) Out.Pelvis.Y = Side * 0.9;
 	if (Cfg.Type == EBoatType::Lagoon42 && Out.bHelm && P.Stance == ECrewStance::Helm)
 	{

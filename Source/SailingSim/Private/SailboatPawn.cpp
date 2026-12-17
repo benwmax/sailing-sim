@@ -3,6 +3,7 @@
 #include "CourseMarks.h"
 #include "SailingAngles.h"
 #include "Algo/AnyOf.h"
+#include "HR69Walk.h"
 #include "CrewOutfit.h"
 #include "SailingFrame.h"
 #include "WorldKit.h"
@@ -297,6 +298,7 @@ UStaticMeshComponent* ASailboatPawn::AddRod(const Vec3& A, const Vec3& B, double
 
 void ASailboatPawn::SetBoat(int32 Type)
 {
+	if (bCabinWalk) SetCockpitView(false);
 	CameraShoreLiftCm = 0.f;   // #498: a new boat (another arm, another socket) eases onto its own shore floor
 	const double StartSeconds = FPlatformTime::Seconds();
 	const EBoatType BoatType = EBoatType(FMath::Clamp(Type, 0, int32(EBoatType::Count) - 1));
@@ -424,6 +426,9 @@ void ASailboatPawn::RebuildBoatVisuals()
 	// one's pointer, and what the tick last showed for it starts again (the sails are shown again below).
 	StowedDress = nullptr;
 	bStowedShown = false;
+	HelmDisplays.Reset();
+	HelmWheels.Reset();
+	DisplayHeading = DisplayTenthsKn = -1;
 	RudderPivots.Reset();
 	RudderAxes.Reset();
 	Crew.Reset();
@@ -460,6 +465,12 @@ void ASailboatPawn::RebuildBoatVisuals()
 		uint32 Seed = bTrafficBoat && !bGhost ? GetUniqueID() * 7919u + 1u : 0u;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingLiverySeed="), Seed);
 		Livery = SampleBoatLivery(int32(Boat.GetConfig().Type), Seed);
+		if (Boat.GetConfig().Type == EBoatType::HR69)
+		{
+			Livery.bTeak = true;
+			Livery.Teak = FLinearColor(.44f, .29f, .165f);
+			Livery.Boot = Livery.Cove = FLinearColor(.009f, .037f, .128f);
+		}
 		CrewSeed = Seed;
 	}
 	// Boat skins (docs/skins): the skin this boat wears, over her class's livery: the Customize screen's preview, else
@@ -704,6 +715,7 @@ void ASailboatPawn::RebuildBoatVisuals()
 		case EBoatType::Lagoon42: return { 3.f, 6.f, 1.f, 1.0f };
 		case EBoatType::Catalina22: return { 0.f, 4.f, 0.f, 0.9f, 1.f };
 		case EBoatType::Catalina30: return { 0.f, 4.f, 0.f, 1.0f, 1.f };
+		case EBoatType::HR69: return { 3.f, 6.f, 1.f, 2.5f };
 		case EBoatType::Maxi: return { 4.f, 6.f, 1.f, 3.4f };
 		case EBoatType::Bluebonnet: return { 0.f, 4.f, 0.f, 0.6f };   // a 1937 J: cotton, short battens, narrow cloths, no window
 		default: return { 0.f, 4.f, 0.f, 0.9f, 1.f };    // the J/22
@@ -1171,6 +1183,12 @@ void ASailboatPawn::BeginPlay()
 		SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingPhotoCam="), PhotoCamArg);
 	}
 	// Benchmarks and screenshots: camera angle (degrees) and distance (meters), and a drill to start in.
+	// Reproducible inspection from the same landing and camera as the in-game walk.
+	if (!bTrafficBoat && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull && FParse::Param(SailingArgs::Dev(), TEXT("SailingCabin")))
+	{
+		SetCockpitView(true);
+		EnterCabin();
+	}
 	SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingCamYaw="), CameraYaw); // the last one given wins (a still's own override)
 	SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingCamPitch="), CameraPitch);
 	float CamMeters = 0.f;
@@ -2389,7 +2407,7 @@ namespace
 			{ TEXT("OrdersUp"), { TEXT("Orders panel: previous order"), TEXT("") } }, { TEXT("OrdersDown"), { TEXT("Orders panel: next order"), TEXT("") } },
 			{ TEXT("OrdersLeft"), { TEXT("Orders panel: previous tab"), TEXT("") } }, { TEXT("OrdersRight"), { TEXT("Orders panel: next tab"), TEXT("") } },
 			{ TEXT("OrdersSelect"), { TEXT("Orders panel: give the order"), TEXT("") } }, { TEXT("OrdersClose"), { TEXT("Orders panel: close"), TEXT("") } },
-			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes)"), TEXT("") } },
+			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes); on the Cruiser 69, again to go below"), TEXT("") } },
 			{ TEXT("ChangeView"), { TEXT("Change view (chase, overview, helm)"), TEXT("") } },
 			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Pause menu (Esc too)"), TEXT("") } },
 			{ TEXT("GameMenu"), { TEXT("Game menu: lesson, chart, logbook, controls"), TEXT("") } },
@@ -2916,6 +2934,13 @@ void ASailboatPawn::SetWatching(bool bOn)
 
 void ASailboatPawn::SetCockpitView(bool bOn, bool bAnnounce)
 {
+	if (bCabinWalk)
+	{
+		bCabinWalk = false;
+		HeldAxes.Reset();
+		CameraPitch = -14.f;
+		CameraYaw = 0.f;
+	}
 	if (bOn) LeaveMountedView();   // (a ship's On deck, or any other way to the helm, from a mounted camera)
 	if (!bOn && bWalking) SetWalking(false, false);
 	bCockpit = bOn;
@@ -3051,11 +3076,41 @@ void ASailboatPawn::SetCameraView(ChaseCamera::EView View, bool bRemember)
 	default: break;
 	}
 	StatusMessage = FString::Printf(TEXT("%s (%s changes the view)"), What, *Key);
+	if (View == ChaseCamera::EView::Helm && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull)
+		StatusMessage = FString::Printf(TEXT("At the helm of the Cruiser 69. %s again to go below"), *SailingBindings::Label(TEXT("CockpitView"), false, SailUI::UsingGamepad()));
 	StatusUntil = Boat.GetState().Time + 3.0;
+}
+
+void ASailboatPawn::EnterCabin()
+{
+	bCabinWalk = true;
+	HeldAxes.Reset();
+	CabinPosition = HR69Walk::Entrance();
+	CameraYaw = 25.f;
+	CameraPitch = -13.f;
+	if (Crew.Num() && Crew.Last()) Crew.Last()->SetVisibility(true, true);
+	StatusMessage = TEXT("Below deck   •   WASD to walk   •   Mouse to look   •   Toggle cockpit view to return");
+	StatusUntil = Boat.GetState().Time + 6.0;
 }
 
 void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 {
+	if (bCabinWalk)
+	{
+		// Reuse the player's forward/back and port/starboard key pairs. ApplyHeldInputs
+		// ignores those axes while walking, including the frame the camera switches.
+		if (!bMenuOpen && !bChartOpen && !bKeysOpen)
+		{
+			const FVector2D Input(-HeldAxes.FindRef(NAME_MainSheet), HeldAxes.FindRef(NAME_Tiller));
+			const FVector2D Step = Input.GetClampedToMaxSize(1.0).GetRotated(CameraYaw) * (1.25 * FMath::Min(DeltaSeconds, 0.25f));
+			CabinPosition = HR69Walk::Move(CabinPosition, Step);
+		}
+		const FTransform Root = BoatRoot->GetComponentTransform();
+		const FVector Eye = FVector(CabinPosition.X, CabinPosition.Y, 1.43) * CmPerMeter;
+		Camera->SetWorldLocationAndRotation(Root.TransformPosition(Eye), Root.GetRotation() * FRotator(CameraPitch, CameraYaw, 0).Quaternion());
+		Camera->SetFieldOfView(FMath::Clamp(USailingSettings::Get()->ChaseFov(), 98.f, 105.f));
+		return;
+	}
 	// The helm's head: on the windward side of the cockpit, about 0.8 m above the seat (or the rail when hiking).
 	const FBoatConfig& C = Boat.GetConfig();
 	const FBoatState& S = Boat.GetState();
@@ -3112,6 +3167,13 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 		Eye = CockpitEye.Step(EI, FMath::Max(DeltaSeconds, 1e-3f), LeadDeg);
 	}
 
+	if (C.Type == EBoatType::HR69)
+	{
+		// Sit high on the aft seat to look over the wheel and through the windscreen.
+		Eye.X = FMath::Min(Eye.X, -622.0);
+		Eye.Z = FMath::Max(Eye.Z, 313.0);
+	}
+
 	// Accelerations felt at the head (the boat's, low-passed over 0.3 s): surging forward pushes the head back, a wave
 	// lifting the boat sinks it a little; plus a head-bob the neck lets through. A few centimetres at most.
 	const float Dt = FMath::Max(DeltaSeconds, 1e-3f);
@@ -3141,7 +3203,8 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 	}
 	const float Pitch = FMath::Clamp(CameraPitch, -45.f, 30.f) + 0.3f * (float(FMath::RadiansToDegrees(Boat.GetTelemetry().Pitch)) - DrawnOff.Pitch);   // (telemetry pitch is bow-down)
 	Camera->SetWorldLocationAndRotation(World, FRotator(Pitch, Yaw, -CockpitRoll * Side));
-	Camera->SetFieldOfView(USailingSettings::Get()->ChaseFov() - 10.f);   // Settings > Field of view, 10 deg narrower aboard
+	const float Fov = USailingSettings::Get()->ChaseFov();
+	Camera->SetFieldOfView(C.Type == EBoatType::HR69 ? FMath::Max(Fov, 95.f) : Fov - 10.f);
 }
 
 void ASailboatPawn::EnterMountedView(ChaseCamera::EView View)
@@ -4781,6 +4844,9 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	// J-Class 14: her wheel turns with the rudder about its shaft (WheelTurnFor: 1.5 turns to hard over, the top to starboard
 	// as the bow goes to starboard).
 	if (WheelPivot) WheelPivot->SetRelativeRotation(FQuat(WheelAxis, WheelTurnFor(S.RudderAngle, Boat.GetConfig().MaxRudderAngleDeg)));
+	// The Cruiser 69's two wheels on one steering system (about three turns lock to lock).
+	for (UStaticMeshComponent* Wheel : HelmWheels)
+		Wheel->SetRelativeRotation(FRotator(0, 0, 540.0 * FMath::RadiansToDegrees(S.RudderAngle) / Boat.GetConfig().MaxRudderAngleDeg));
 	// The fly points into the apparent wind (where it comes from).
 	MastheadFly->SetRelativeRotation(FRotator(0.f, FMath::RadiansToDegrees(T.ApparentWindAngle), 0.f));
 
@@ -5103,7 +5169,7 @@ void ASailboatPawn::ApplyHeldInputs(float DeltaSeconds)
 	auto Held = [this, bSimple](FName Action)
 	{
 		// (walking her decks, the keys are your feet's: the helmsman has her, WalkPilot)
-		if (bMenuOpen || bWalking || (bSimple && IsCrewHandled(Action))) return 0.f;
+		if ((bCabinWalk && (Action == NAME_MainSheet || Action == NAME_Tiller)) || bMenuOpen || bWalking || (bSimple && IsCrewHandled(Action))) return 0.f;
 		const float* V = HeldAxes.Find(Action);
 		return V ? *V : 0.f;
 	};
@@ -5221,7 +5287,7 @@ void ASailboatPawn::OnLook(const FInputActionValue& Value)
 	CameraYaw = SailingAngles::WrapDegrees(CameraYaw + Delta.X);
 	// (the cockpit look keeps its own range: UpdateCockpitCamera clamps it; the arm's limit is the chase camera's)
 	// (a mounted camera's look is an offset from its own aim: UpdateMountedCamera)
-	CameraPitch = bCockpit ? FMath::Clamp(CameraPitch + Delta.Y, -75.f, 5.f) : IsMountedView() ? FMath::Clamp(CameraPitch + Delta.Y, -60.f, 45.f)
+	CameraPitch = bCockpit ? FMath::Clamp(CameraPitch + Delta.Y, -75.f, bCabinWalk ? 75.f : 5.f) : IsMountedView() ? FMath::Clamp(CameraPitch + Delta.Y, -60.f, 45.f)
 		: ClampChasePitch(CameraPitch + Delta.Y, -75.f, 5.f);
 	ApplyChaseRotation();
 }
@@ -5291,6 +5357,12 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	if (Action == TEXT("CockpitView") && !bPhoto && !bWatching)
 	{
 		// (\ goes straight to the helm and back to the last outside view)
+		// The Cruiser 69: from her helm the same key takes you below (her cabin walk); from below, back out.
+		if (bCockpit && !bCabinWalk && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull && !Stations.IsActive())
+		{
+			EnterCabin();
+			return;
+		}
 		SetCameraView(bCockpit ? (ChaseRigKind == ChaseCamera::ERig::Overview ? ChaseCamera::EView::Overview : ChaseCamera::EView::Chase) : ChaseCamera::EView::Helm, true);
 		return;
 	}

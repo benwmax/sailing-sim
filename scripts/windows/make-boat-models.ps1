@@ -10,7 +10,7 @@
 #   Blender: $env:BLENDER, else the newest under C:\Program Files\Blender Foundation.
 param(
 	[string[]]$Parts = @('fleet', 'j22', 'gear', 'berthed', 'maxi', 'bluebonnet'),
-	[string[]]$Fleet = @('Sunfish', 'ILCA7', 'Catalina22', 'Catalina30', 'Hobie16', 'Corsair880', 'Lagoon42'),
+	[string[]]$Fleet = @('Sunfish', 'ILCA7', 'Catalina22', 'Catalina30', 'Hobie16', 'Corsair880', 'Lagoon42', 'HR69'),
 	[switch]$NoImport,
 	[switch]$RebuildJClass
 )
@@ -49,7 +49,7 @@ if ($Parts -contains 'j22') {
 	Run-Blender 'build_crew.py' "`"$Models`"" 'blender-crew.log'
 }
 if ($Parts -contains 'gear') { Run-Blender 'build_crew_gear.py' "`"$Models`"" 'blender-gear.log' }
-$Keys = @{ Sunfish = 'sunfish'; ILCA7 = 'ilca7'; Catalina22 = 'catalina22'; Catalina30 = 'catalina30'; Hobie16 = 'hobie16'; Corsair880 = 'corsair880'; Lagoon42 = 'lagoon42' }
+$Keys = @{ Sunfish = 'sunfish'; ILCA7 = 'ilca7'; Catalina22 = 'catalina22'; Catalina30 = 'catalina30'; Hobie16 = 'hobie16'; Corsair880 = 'corsair880'; Lagoon42 = 'lagoon42'; HR69 = 'hr69' }
 if ($Parts -contains 'fleet') {
 	foreach ($Tag in $Fleet) {
 		Export-Boat $Keys[$Tag]
@@ -98,11 +98,15 @@ if ($Parts -contains 'bluebonnet') {
 	Select-String -Path (Join-Path $Artifacts 'blender-bluebonnet.log') -Pattern '^Bluebonnet:' | ForEach-Object { $_.Line }
 }
 if ($NoImport) { exit 0 }
-# import_boats.py, one run per part asked for: `fleet` (the seven fleet boats), `j22only`, `gearonly`, `dress` (the
+# import_boats.py, one run per part asked for: `fleet` (generated fleet models), `j22only`, `gearonly`, `dress` (the
 # keelboats' berthed dresses). The old single run passed `dress` whenever berthed was asked for, and that branch
 # imports only what its flags name, so `-Parts j22,berthed` (and the default, every part) never re-imported the J/22.
 $Runs = @()
-if ($Parts -contains 'fleet') { $Runs += $(if ($PSBoundParameters.ContainsKey('Fleet')) { "fleet only=$($Fleet -join ',')" } else { 'fleet' }) }   # (-Fleet: import just those classes)
+if ($Parts -contains 'fleet') {
+    # (-Fleet HR69 alone: the Ocean Cruiser 69's own import, her cabin and glazing with her)
+    if ($PSBoundParameters.ContainsKey('Fleet') -and $Fleet.Count -eq 1 -and $Fleet[0] -eq 'HR69') { $Runs += 'hr69' }
+    else { $Runs += $(if ($PSBoundParameters.ContainsKey('Fleet')) { "fleet only=$($Fleet -join ',')" } else { 'fleet' }) }   # (-Fleet: import just those classes)
+}
 if ($Parts -contains 'j22') { $Runs += 'j22only' }
 if ($Parts -contains 'gear') { $Runs += 'gearonly' }
 if ($Parts -contains 'berthed') { $Runs += 'dress' }

@@ -237,6 +237,8 @@ namespace SailCatalog
 				{ TEXT("Racing maxi · 12 crew"), TEXT("The prologue's 100-foot offshore racer: twin wheels, three grinders, a 6 m keel and black membrane sails. Fast and heavy, and every trim is a crew job."), 5, { TEXT("Wheel"), TEXT("Grinders"), TEXT("Inboard") }, false, 18.f, 25.f },
 				{ TEXT("Racing yacht · 1937"), TEXT("Bluebonnet, our own 1930s racing yacht: 131 feet of varnish and cotton, a 157-foot mast, a wheel and thirty crew. No engine, and she needs deep water under her 15-foot keel."), 5, { TEXT("Wheel"), TEXT("Spinnaker"), TEXT("No engine") }, false, 16.f, 22.f },
 				{ TEXT("Frigate · 1797"), TEXT("Commonwealth, our own heavy frigate: 215 feet overall, three masts of square sails, a deck of 24-pounders and 450 crew. You give the orders; she tacks in minutes, not seconds, and needs deep water under her 21-foot keel."), 5, { TEXT("Square rig"), TEXT("Wheel"), TEXT("No engine") }, false, 18.f, 26.f },
+				{ TEXT("Foiling dinghy"), TEXT(""), 5, {}, true, 14.f, 18.f },   // the moth: not listed yet (MakeBoats skips her)
+				{ TEXT("Bluewater cruiser"), TEXT("A protected centre cockpit, twin wheels and a lead bulb keel. Give her room to turn and watch the depth on the way into harbour."), 4, { TEXT("Inboard"), TEXT("Reef"), TEXT("A2") }, false, 16.f, 22.f },
 			};
 			return W[FMath::Clamp(Type, 0, int32(UE_ARRAY_COUNT(W)) - 1)];
 		}
@@ -672,8 +674,9 @@ namespace SailCatalog
 	{
 		const FWorld& W = World(WorldIndex);
 		const TArray<FBoat>& Fleet = Boats();
-		if (!W.Spots.IsValidIndex(Spot) || !Fleet.IsValidIndex(BoatType)) return FString();
-		const double Draft = Fleet[BoatType].DraftM, Length = Fleet[BoatType].LengthM;
+		const FBoat* B = Fleet.FindByPredicate([BoatType](const FBoat& It) { return It.Type == BoatType; });   // (by type: the moth is not listed)
+		if (!W.Spots.IsValidIndex(Spot) || !B) return FString();
+		const double Draft = B->DraftM, Length = B->LengthM;
 		const FSpot& Here = W.Spots[Spot];
 		if (LaunchSpotFits(Here.DepthM, Draft, Here.ClearM, Length)) return FString();
 		// (The deepest spot she fits: the start the game falls back to, ASailingGameMode::GetLaunchSpot.)
@@ -694,9 +697,10 @@ namespace SailCatalog
 	{
 		const FWorld& W = World(WorldIndex);
 		const TArray<FBoat>& Fleet = Boats();
-		if (!W.Spots.IsValidIndex(Spot) || !Fleet.IsValidIndex(BoatType)) return FString();
+		const FBoat* Found = Fleet.FindByPredicate([BoatType](const FBoat& It) { return It.Type == BoatType; });
+		if (!W.Spots.IsValidIndex(Spot) || !Found) return FString();
 		const FSpot& Here = W.Spots[Spot];
-		const FBoat& B = Fleet[BoatType];
+		const FBoat& B = *Found;
 		if (LaunchSpotFits(Here.DepthM, B.DraftM, Here.ClearM, B.LengthM)) return FString();
 		return LaunchSpotFits(Here.DepthM, B.DraftM) ? FString(TEXT("No room here")) : FString(TEXT("Too shallow here"));
 	}

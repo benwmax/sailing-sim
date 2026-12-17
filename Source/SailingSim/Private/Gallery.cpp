@@ -102,7 +102,7 @@ namespace SailGallery
 		// Baked terrain and marina tiles, the far ring's tiles, and the boats' part folders (boats come whole, from the fleet).
 		static const TCHAR* Out[] = { TEXT("/Game/World/Baked"), TEXT("/Game/World/Far"), TEXT("/Game/Boats/J22"), TEXT("/Game/Boats/J22Hero"),
 			TEXT("/Game/Boats/Sunfish"), TEXT("/Game/Boats/ILCA7"), TEXT("/Game/Boats/Catalina22"), TEXT("/Game/Boats/Catalina30"),
-			TEXT("/Game/Boats/Hobie16"), TEXT("/Game/Boats/Corsair880"), TEXT("/Game/Boats/Lagoon42"), TEXT("/Game/Boats/Maxi"),
+			TEXT("/Game/Boats/Hobie16"), TEXT("/Game/Boats/Corsair880"), TEXT("/Game/Boats/Lagoon42"), TEXT("/Game/Boats/Maxi"), TEXT("/Game/Boats/HR69"),
 			TEXT("/Game/Boats/Materials") };
 		for (const TCHAR* F : Out) if (StartsWithFolder(PackagePath, F)) return true;
 		return false;

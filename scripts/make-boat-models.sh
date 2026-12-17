@@ -3,7 +3,7 @@
 # model in Blender headless (Tools/blender/build_<boat>.py -> Artifacts/models/*.fbx), then imports it into
 # /Game/Boats/<Boat> with Nanite and the generated materials (scripts/import_boats.py). Run scripts/make-content.sh
 # first (the materials). Needs Blender (brew install --cask blender).
-# Usage: scripts/make-boat-models.sh [--no-import]
+# Usage: scripts/make-boat-models.sh [--no-import] [--hr69]
 source "$(dirname "$0")/env.sh"
 set -euo pipefail
 SRC="$REPO_ROOT/Source/SailingPhysics"
@@ -11,8 +11,17 @@ MODELS="$ARTIFACTS/models"
 mkdir -p "$MODELS"
 SOURCES=$(ls "$SRC"/Private/*.cpp | grep -v SailingPhysicsModule.cpp)
 clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Wshadow -I"$SRC/Public" $SOURCES "$REPO_ROOT/Tools/BoatExport/main.cpp" -o "$ARTIFACTS/boat-export"
-"$ARTIFACTS/boat-export" j22 "$MODELS/j22.json"
 BLENDER="${BLENDER:-$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)}"
+if [[ " $* " == *" --hr69 "* ]]; then
+	"$ARTIFACTS/boat-export" hr69 "$MODELS/hr69.json"
+	"$BLENDER" -b --factory-startup -noaudio --python-exit-code 1 -P "$REPO_ROOT/Tools/blender/build_fleet.py" -- "$MODELS/hr69.json" HR69 "$MODELS"
+	[[ " $* " == *" --no-import "* ]] && exit 0
+	"$EDITOR_CMD" "$PROJECT" -run=pythonscript -script="$REPO_ROOT/scripts/import_boats.py hr69" -nullrhi -unattended -nosplash -nosound -NoP4 -stdout -FullStdOutLogOutput > "$ARTIFACTS/import-hr69.log" 2>&1
+	grep -aE "LogPython: (Imported|Error|Warning)" "$ARTIFACTS/import-hr69.log" || true
+	grep -aq "LogPython: Import done" "$ARTIFACTS/import-hr69.log"
+	exit 0
+fi
+"$ARTIFACTS/boat-export" j22 "$MODELS/j22.json"
 "$BLENDER" -b --factory-startup -noaudio -P "$REPO_ROOT/Tools/blender/build_j22.py" -- "$MODELS/j22.json" "$MODELS" > "$ARTIFACTS/blender-j22.log" 2>&1 \
 	|| { tail -30 "$ARTIFACTS/blender-j22.log"; exit 1; }
 grep -E "^J22:" "$ARTIFACTS/blender-j22.log" || true
@@ -23,8 +32,8 @@ grep -E "^Crew:" "$ARTIFACTS/blender-crew.log" || true
 "$BLENDER" -b --factory-startup -noaudio -P "$REPO_ROOT/Tools/blender/build_crew_gear.py" -- "$MODELS" > "$ARTIFACTS/blender-gear.log" 2>&1 \
 	|| { tail -30 "$ARTIFACTS/blender-gear.log"; exit 1; }
 grep -E "^Gear:" "$ARTIFACTS/blender-gear.log" || true
-# Visual V7: the other seven boats from the same exported physics (Tools/blender/build_fleet.py).
-for PAIR in sunfish:Sunfish ilca7:ILCA7 catalina22:Catalina22 catalina30:Catalina30 hobie16:Hobie16 corsair880:Corsair880 lagoon42:Lagoon42; do
+# Visual V7: the other fleet boats from the same exported physics (Tools/blender/build_fleet.py).
+for PAIR in sunfish:Sunfish ilca7:ILCA7 catalina22:Catalina22 catalina30:Catalina30 hobie16:Hobie16 corsair880:Corsair880 lagoon42:Lagoon42 hr69:HR69; do
 	KEY="${PAIR%%:*}"; TAG="${PAIR#*:}"
 	"$ARTIFACTS/boat-export" "$KEY" "$MODELS/$KEY.json"
 	if [[ "$TAG" == Lagoon42 ]]; then
@@ -35,7 +44,7 @@ for PAIR in sunfish:Sunfish ilca7:ILCA7 catalina22:Catalina22 catalina30:Catalin
 		"$BLENDER" -b --factory-startup "$BUILD/lagoon42.blend" --python-exit-code 1 -P "$REPO_ROOT/Tools/shipkit/leopard45/build_leopard45.py" -- "$MODELS" "$REPO_ROOT/Content/TerrainData/Ships/Leopard45.walk" >> "$ARTIFACTS/blender-Lagoon42.log" 2>&1
 		continue
 	fi
-	"$BLENDER" -b --factory-startup -noaudio -P "$REPO_ROOT/Tools/blender/build_fleet.py" -- "$MODELS/$KEY.json" "$TAG" "$MODELS" > "$ARTIFACTS/blender-$TAG.log" 2>&1 \
+	"$BLENDER" -b --factory-startup -noaudio --python-exit-code 1 -P "$REPO_ROOT/Tools/blender/build_fleet.py" -- "$MODELS/$KEY.json" "$TAG" "$MODELS" > "$ARTIFACTS/blender-$TAG.log" 2>&1 \
 		|| { tail -30 "$ARTIFACTS/blender-$TAG.log"; exit 1; }
 	grep -E "^$TAG: LOA" "$ARTIFACTS/blender-$TAG.log" || true
 done

@@ -31,6 +31,7 @@ namespace Sailing
 		case EBoatType::Hobie16: return "Hobie 16";
 		case EBoatType::Corsair880: return "Corsair 880";
 		case EBoatType::Lagoon42: return "Leopard 45";
+		case EBoatType::HR69: return "HR 69";
 		case EBoatType::Maxi: return "Maxi 100";
 		case EBoatType::Bluebonnet: return "Bluebonnet";
 		case EBoatType::Commonwealth: return "Commonwealth";
@@ -56,6 +57,7 @@ namespace Sailing
 		case EBoatType::Bluebonnet: return "Bluebonnet";
 		case EBoatType::Commonwealth: return "Commonwealth";
 		case EBoatType::Moth: return "Lacewing 11";
+		case EBoatType::HR69: return "Ocean Cruiser 69";   // short: Cruiser 69
 		default: return "Boat";
 		}
 	}

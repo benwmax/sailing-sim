@@ -46,12 +46,13 @@ int main(int Argc, char** Argv)
 {
 	if (Argc < 3)
 	{
-		std::fprintf(stderr, "usage: boat-export <j22|sunfish|ilca7|catalina22|catalina30|hobie16|corsair880|lagoon42> <out.json>\n");
+		std::fprintf(stderr, "usage: boat-export <j22|sunfish|ilca7|catalina22|catalina30|hobie16|corsair880|lagoon42|hr69> <out.json>\n");
 		return 2;
 	}
-	static const char* Names[] = { "j22", "sunfish", "ilca7", "catalina22", "catalina30", "hobie16", "corsair880", "lagoon42" };
+	static const char* Names[] = { "j22", "sunfish", "ilca7", "catalina22", "catalina30", "hobie16", "corsair880", "lagoon42", nullptr, "hr69" };
+	static_assert(sizeof(Names) / sizeof(Names[0]) == int(EBoatType::Count));
 	int TypeIndex = -1;
-	for (int I = 0; I < int(sizeof(Names) / sizeof(Names[0])); ++I) if (std::strcmp(Argv[1], Names[I]) == 0) TypeIndex = I;
+	for (int I = 0; I < int(sizeof(Names) / sizeof(Names[0])); ++I) if (Names[I] && std::strcmp(Argv[1], Names[I]) == 0) TypeIndex = I;
 	if (TypeIndex < 0) { std::fprintf(stderr, "unknown boat %s\n", Argv[1]); return 2; }
 	const FBoatConfig C = FBoatConfig::Make(EBoatType(TypeIndex));
 	const FBoatModel Boat(C);
@@ -84,6 +85,19 @@ int main(int Argc, char** Argv)
 			std::fprintf(F, "]}");
 		}
 		std::fprintf(F, "]},\n");
+		// (and as "sections" at the canoe body's depth: the Ocean Cruiser 69's builder, Tools/blender/hr69.py, reads those)
+		std::fprintf(F, "  \"sections\": [");
+		for (const auto& S : H.Stations)
+		{
+			std::fprintf(F, "%s[%.6f, [", &S == &H.Stations.front() ? "" : ",", S.X);
+			for (size_t K = 0; K < S.Y.size(); ++K)
+			{
+				const double Z = S.Z[K] + H.StationDepth - Boat.HullDepth();
+				std::fprintf(F, "%s[%.6f,%.6f]", K ? "," : "", S.Y[K], Z);
+			}
+			std::fprintf(F, "]]");
+		}
+		std::fprintf(F, "],\n");
 	}
 	// Every hull (Visual V7: the cats and the trimaran), the same fields plus its lateral place and depth.
 	std::fprintf(F, "  \"multihull\": %s, \"hulls\": [", C.bMultihull ? "true" : "false");

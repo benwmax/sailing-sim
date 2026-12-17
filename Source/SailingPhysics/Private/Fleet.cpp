@@ -575,6 +575,78 @@ namespace Sailing
 			{ 0.25, 0.0007 }, { 0.30, 0.0014 }, { 0.35, 0.0028 }, { 0.40, 0.0062 }, { 0.45, 0.0134 }, { 0.50, 0.0200 }, { 0.55, 0.0250 },
 			{ 0.60, 0.0300 }, { 0.70, 0.0520 }, { 0.80, 0.0640 }, { 0.90, 0.0710 }, { 1.00, 0.0770 }, { 1.30, 0.0820 } };
 
+		// The Ocean Cruiser 69 (internal HR69), modelled on a production 69 ft cruiser: docs/hr69. The builder's VPP specifies the sailing load and sail wardrobe.
+		// See docs/hr69 for the drawing references and which values are estimates.
+		FBoatConfig HR69()
+		{
+			FBoatConfig C;
+			C.Type = EBoatType::HR69; C.Name = "Ocean Cruiser 69";
+			C.LengthOverall = 22.22; C.Bowsprit = 1.26; C.WaterlineLength = 19.70;
+			C.Beam = 5.89; C.WaterlineBeam = 5.38; C.Draft = 2.70;
+			C.BallastMass = 18100; C.BallastCG = Vec3(-0.65, 0, -2.12);
+			C.HullRigMass = 29660; C.HullRigCG = Vec3(-1.47, 0, 1.36);
+			C.CrewCount = 3; C.CrewMass = 240; C.CrewCG = Vec3(-4.10, 0, 2.20);
+			C.CrewSitOut = 1.0; C.CrewHikeOut = 0.06; C.CrewMoveSpeed = 1.2;
+			C.RadiiOfGyration = Vec3(3.85, 5.80, 4.45);
+			C.AppendageVolume = 1.91; C.AppendageCentre = Vec3(-1.26, 0, -1.92);
+
+			// Loft a beamy, nearly upright stern, round bilges and a fine, deep entry. The exporter
+			// passes these same sections, sunk to the computed waterline, to the artist's model.
+			FHullShape H;
+			H.BowX = 10.0; H.SternX = -10.96; H.MaxBeamX = -4.0; H.MaxHalfBeam = 2.945;
+			H.WaterlineMidX = 0; H.WaterlineHalfLength = 9.85; H.AftLength = 6.96; H.TransomBeamLoss = 0.36;
+			H.SheerZ = 1.86; H.SheerRise = 0.32; H.SheerRiseFromX = -4; H.BilgePower = 5.5;
+			H.BowOverhangSlope = 11; H.SternOverhangSlope = 0.24;
+			H.StationDepth = 1.08;
+			for (int I = 0; I <= 96; ++I)
+			{
+				FHullShape::FStation S;
+				S.X = Lerp(H.SternX, H.BowX, 0.5 - 0.5 * std::cos(kPi * I / 96));
+				const double U = (S.X + 4.0) / 14.0;
+				const double B = H.MaxHalfBeam - U * U * (U < 0 ? 1.38 : 2.77);
+				S.Sheer = H.SheerZ + U * U * H.SheerRise;
+				const double T = S.X / H.WaterlineHalfLength;
+				const double Depth = H.StationDepth * (1.0 - T * T) - std::max(0.0, S.X - 9.85) * 10.5;
+				const double Power = 2.20 + 4.55 * (1.0 - std::pow(0.5 + 0.5 * T, 2));
+				for (int J = 0; J <= 32; ++J)
+				{
+					const double V = J / 32.0;
+					const double R = V * (2 - V);
+					S.Y.push_back(B * R);
+					S.Z.push_back(Lerp(-Depth, S.Sheer, 0.09 * R * R + 0.91 * std::pow(R, Power)));
+				}
+				H.Stations.push_back(S);
+			}
+			C.Hulls = { H };
+			// A long, fine waterline with much less wave drag at low Froude numbers than the Catalinas.
+			C.Residuary = { {0, 0}, {0.15, 0.00012}, {0.20, 0.00038}, {0.25, 0.0010}, {0.30, 0.0023},
+				{0.35, 0.0070}, {0.40, 0.022}, {0.45, 0.046}, {0.50, 0.076}, {0.60, 0.11}, {0.80, 0.14} };
+			C.TrimHeelLimitDeg = 19; C.WettedAreaCoef = 2.84; C.FormFactor = 1.10;
+			C.AddedResistanceCoef = 0.78; C.HullLateralArea = 6.5;
+			C.HeaveDamping = 1300; C.MunkAddedMass = 9000; C.YawDampingLinear = 45000;
+			FFoilDef Keel = Foil(EFoilRole::Keel, Vec3(0.72, 0, -1.73), 5.0, 2.54, 2.9, 16);
+			Keel.ContactLeadingX = 0.8; Keel.ContactTrailingX = -2.36;
+			C.Foils = { Keel, Foil(EFoilRole::Rudder, Vec3(-8.92, -1.55, -1.08), 1.42, 0.71, 4, 15),
+				Foil(EFoilRole::Rudder, Vec3(-8.92, 1.55, -1.08), 1.42, 0.71, 4, 15) };
+			C.KeelDownwashFactor = 1.65; C.HeelYawCoef = 0.035;
+			C.MaxRudderAngleDeg = 34; C.RudderStockToCP = 0.06; C.TillerLength = 0.47;
+			C.HelmStiffness = 90000; C.RudderResponseTime = 0.44; C.WheelHardOverSeconds = 1.55;
+			C.MastX = 1.25; C.MastheadZ = 31.3; C.MastDiameter = 0.39;
+			SetMain(C, 4.13, 30.70, 9.0, 0.48, 0.065, 1.02, 1.02, 136, 3.8, 5.6, 0.11);
+			C.JibFootZ = 2.38; C.JibHeadZ = 30.12; C.JibFootChord = 8.65; C.JibHeadChord = 0.15;
+			C.JibLuffX = 9.61; C.JibLuffXHead = 1.45; C.JibArea = 122;
+			SetSail(C.Jib, C.JibFootZ, C.JibHeadZ, C.JibFootChord, C.JibHeadChord, C.JibLuffX, C.JibLuffXHead, C.JibArea, 4.1, 6.2, 0.12);
+			SetSail(C.Spinnaker, 2.34, 30.82, 15.8, 2.8, 11.22, 3.3, 409, 2.8, 2.5, 0.19);
+			C.bAsymmetricSpinnaker = true;
+			C.RigWindageCdA = 10.8; C.HullWindageCdA = 10.2;
+			C.MainMaxEaseDeg = 72; C.TravelerRangeDeg = 7; C.JibMinAngleDeg = 9; C.JibMaxAngleDeg = 72;
+			C.ReefLuffFraction = { 0.85, 0.70 }; C.ReefJibFraction = { 0.70, 0.40 };
+			FEngineDef E;
+			E.Position = Vec3(-6.66, 0, -1.0); E.MaxThrustN = 24100; E.PropSpeedKnots = 12.7; E.PropDiameter = 0.76;
+			C.Engines = { E };
+			return C;
+		}
+
 		FBoatConfig Maxi()
 		{
 			// The prologue's made-up 100 ft racing maxi (Tools/boats/maxi/ref.json, sections.json: the PC's model, no real
@@ -916,6 +988,7 @@ namespace Sailing
 		case EBoatType::Hobie16: C = Hobie16(); break;
 		case EBoatType::Corsair880: C = Corsair880(); break;
 		case EBoatType::Lagoon42: C = Leopard45(); break;
+		case EBoatType::HR69: C = HR69(); break;
 		case EBoatType::Maxi: C = Maxi(); break;
 		case EBoatType::Bluebonnet: C = Bluebonnet(); break;
 		case EBoatType::Commonwealth: C = Commonwealth(); break;
@@ -1037,6 +1110,15 @@ namespace Sailing
 			AddTable(P, Tws16, 3, { 55, 60, 90, 120, 150 }, { { 3.3, 3.5, 4.3, 4.0, 2.8 }, { 6.1, 6.3, 7.7, 6.7, 5.0 }, { 7.2, 7.8, 9.3, 8.7, 7.0 } },
 				"Leopard 45: Cruising World trial in 10 kn (6.1 close-hauled, 7.7 reaching), remainder estimated", 999.0, 0.20);
 			break;
+		case EBoatType::HR69:
+		{
+			const double Wind[] = { 6, 10, 12, 16 };
+			AddTable(P, Wind, 4, { 45, 60, 90, 120, 150 },
+				{ { 5.46, 6.66, 7.50, 7.30, 4.74 }, { 7.81, 9.03, 9.78, 9.72, 7.52 },
+				  { 8.44, 9.54, 10.13, 10.29, 8.62 }, { 9.15, 9.99, 10.71, 11.11, 10.00 } },
+				"Frers D1396 VPP, 48 t, 6 June 2022 (masthead wind)", 120.0, 0.15);
+			break;
+		}
 		case EBoatType::Maxi:
 			// No published polar (a made-up boat): the Catalina 30's ORC certificate and the J/22's ORC polar scaled to her by
 			// Froude number (speeds and wind by sqrt(LWL ratio)), sail area / displacement^(2/3) (49.5 against 18.9 and 20.0)

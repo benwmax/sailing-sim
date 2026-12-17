@@ -155,7 +155,9 @@ namespace SailFrontEndImpl
 			static const FShape Shapes[] = { { 0.62f, 0.62f, 0.32f, 0.22f, false, false, false }, { 0.42f, 0.42f, 0.36f, 0.f, false, true, false },
 				{ 0.44f, 0.56f, 0.30f, 0.f, false, false, false }, { 0.58f, 0.55f, 0.28f, 0.22f, false, false, true }, { 0.70f, 0.70f, 0.30f, 0.28f, false, false, true },
 				{ 0.52f, 0.62f, 0.30f, 0.16f, true, false, false }, { 0.70f, 0.70f, 0.30f, 0.24f, true, false, true }, { 0.80f, 0.68f, 0.30f, 0.26f, true, false, true },
-				{ 0.84f, 0.80f, 0.30f, 0.26f, false, false, true }, { 0.88f, 0.88f, 0.30f, 0.26f, false, false, false } };   // the maxi; Bluebonnet, flush-decked
+				{ 0.84f, 0.80f, 0.30f, 0.26f, false, false, true }, { 0.88f, 0.88f, 0.30f, 0.26f, false, false, false },   // the maxi; Bluebonnet, flush-decked
+				{ 0.88f, 0.88f, 0.30f, 0.26f, false, false, false }, { 0.88f, 0.88f, 0.30f, 0.26f, false, false, false },   // the frigate, the moth (as the clamp drew them)
+				{ 0.84f, 0.75f, 0.30f, 0.26f, false, false, true } };   // the Ocean Cruiser 69
 			const FShape& F = Shapes[FMath::Clamp(Type, 0, int32(UE_ARRAY_COUNT(Shapes)) - 1)];
 			auto DrawLine = [&](TArray<FVector2f> P, const FLinearColor& C, float W)
 			{

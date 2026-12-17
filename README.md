@@ -113,8 +113,7 @@ Z = 0 at the conservation pool (435.5 ft NGVD29).
 
 ## The fleet
 
-Pick a boat in the settings menu (**Boat**, the first row) or start with `-SailingBoat=Hobie`. All eight sail on the
-same physics; what changes is the boat: hulls (one, two or three), keel or boards, rig, crew, engines.
+Pick a boat in the settings menu (**Boat**, the first row) or start with `-SailingBoat=Hobie`. The nine boats share a physics model. Each has its own hulls, foils, rig, crew and propulsion.
 
 | Boat | What it teaches | Particulars in the model |
 | --- | --- | --- |
@@ -126,9 +125,13 @@ same physics; what changes is the boat: hulls (one, two or three), keel or board
 | Hobie 16 | Apparent wind, flying a hull, trapeze | beach cat, no boards (the hulls are the foils), double trapeze, righting line |
 | Corsair 880 | Speed, float pressure, reefing early | folding trimaran, daggerboard, gennaker on a sprit, two reefs, outboard |
 | Lagoon 42 | Chartering a big cat, twin engines | 14 t cruising cat, Code 0, three reefs, twin diesels that pivot her in place |
+| Ocean Cruiser 69 (HR69) | Offshore cruising, momentum and deep draught | 48 t under sail, twin rudders, hardtop, A2, walkable four-cabin interior |
 
-Every number comes from a source listed in `docs/phase-4/fleet-data.json` (class rules, builders, ORC certificates,
-reviews); where nothing was published the file says how it was estimated. Dinghies capsize when overpowered and come
+In Free Sail, choose **Ocean Cruiser 69** or launch with `-SailingBoat=HR69`. Press `\` to go to the helm, again to step below,
+and once more to return to chase view. Walk with **WASD** and look around with the mouse. The boat keeps sailing.
+
+The [Ocean Cruiser 69 model notes](docs/hr69/README.md) cover the drawings, speed targets and estimates for this yacht.
+The original fleet sources are in `docs/phase-4/fleet-data.json`. Dinghies capsize when overpowered and come
 back up with the crew on the board; the Hobie flies a hull and goes over past its tipping point; keelboats knock down
 and come back; the Lagoon and Corsair cannot be righted by their crew (R resets).
 
@@ -446,7 +449,7 @@ The rendering pipeline of the Visual Realism Plan, all behind the quality tiers 
 - The sun is now placed by the local clock (longitude, time zone, equation of time). Before Phase 5 the clock hour
   was treated as solar time, so the same start hour on the lake now has the sun about an hour earlier in its arc.
 
-- The fleet polars other than the J/22 and Catalina 30 are estimates (see the tolerance tiers above); the Hobie 16 has
+- The fleet polars other than the J/22, Catalina 30 and Ocean Cruiser 69 are estimates (see the tolerance tiers above); the Hobie 16 has
   no reference above 10 kn, so it is checked for behavior there instead.
 - Beach cats in strong wind are faster upwind than the (estimated) references suggest; pitching and slamming in chop
   are approximated by an added-resistance term.

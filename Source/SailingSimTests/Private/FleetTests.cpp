@@ -60,6 +60,7 @@ SAILING_FLEET_POLAR_TEST(FSailingPolarCatalina22, "Catalina22", EBoatType::Catal
 SAILING_FLEET_POLAR_TEST(FSailingPolarCatalina30, "Catalina30", EBoatType::Catalina30)
 SAILING_FLEET_POLAR_TEST(FSailingPolarHobie16, "Hobie16", EBoatType::Hobie16)
 SAILING_FLEET_POLAR_TEST(FSailingPolarCorsair880, "Corsair880", EBoatType::Corsair880)
+SAILING_FLEET_POLAR_TEST(FSailingPolarHR69, "HR69", EBoatType::HR69)
 SAILING_FLEET_POLAR_TEST(FSailingPolarLagoon42, "Lagoon42", EBoatType::Lagoon42)
 // Bluebonnet's polar is estimated (Tools/shipkit/jclass/polar_bluebonnet.py: docs/jclass-13/), 20% at every point.
 SAILING_FLEET_POLAR_TEST(FSailingPolarBluebonnet, "Bluebonnet", EBoatType::Bluebonnet)
@@ -233,6 +234,7 @@ bool FSailingFleetConfigsTest::RunTest(const FString& Parameters)
 		{ EBoatType::Maxi, "Maxi 100", 25.0, 18.0, 0.0, 9.0 }, { EBoatType::Bluebonnet, "Bluebonnet", 25.0, 22.0, 0.0, 4.0 },
 		{ EBoatType::Commonwealth, "Commonwealth", 25.0, 12.0, 0.0, 0.0 },
 		{ EBoatType::Moth, "Lacewing 11", 50.0, 8.0, 6.0, 3.0 }, // docs/moth-physics/: in the physics, no model yet
+		{ EBoatType::HR69, "HR 69", 25.0, 19.0, 0.0, 7.0 },
 	};
 	TSet<FString> Names;
 	for (const FWant& W : Want)
