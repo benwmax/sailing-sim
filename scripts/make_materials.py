@@ -3081,7 +3081,8 @@ float washK = saturate(Wash) * up * (1.0 - Metal);
 {
     float ws = WashSide;
     washK *= lerp(1.0, smoothstep(-20.0, 30.0, LP.y * sign(ws)), abs(ws));   // that rail's half of the deck
-    float wph = LP.x / 2.5 + Time * 40.0 + 1.3 * sin(LP.y / 9.0 + Time * 3.0);
+    // Deck runoff (docs/deck-runoff/): draining to a rail (the pawn eases WashSide to the low one), the ripples run toward it.
+    float wph = LP.x / 2.5 - LP.y * ws / 3.0 + Time * 40.0 + 1.3 * sin(LP.y / 9.0 + Time * 3.0);
     float wrip = sin(wph) * (0.6 + 0.4 * sin(LP.y / 4.0 - Time * 7.0 + LP.x / 11.0));
     grad += (LX * wrip * 0.35 - LY * ws * 0.1) * washK * (1.0 - saturate((Depth - 300.0) / 300.0));
     col *= 1.0 - 0.25 * washK;
