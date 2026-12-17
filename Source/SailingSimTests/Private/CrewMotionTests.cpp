@@ -5,6 +5,7 @@
 #include "Wind.h"
 #include "CrewPose.h"
 #include "CrewMotion.h"
+#include "J22Tack.h"
 #include "CockpitEye.h"
 #include "CrewClips.h"
 #include "CrewAnimInstance.h"
@@ -1190,6 +1191,114 @@ bool FVisualDinghyStrapTest::RunTest(const FString& Parameters)
 	}
 	}
 	TestTrue(Boat + TEXT(": hiking cases checked"), Cases >= 2);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJ22WorkTest, "SailingSim.Visual.CrewJ22Work", CrewMotionFlags)
+bool FJ22WorkTest::RunTest(const FString& Parameters)
+{
+	using namespace Sailing;
+	const FBoatConfig Boat = FBoatConfig::Make(EBoatType::J22);
+	const FBoatModel Model(Boat);
+	const FVector Cam[] = { FVector(-105.6,91.74,56.64), FVector(-105.6,-91.74,56.64) };
+	const FVector Rest[] = { FVector(-145,58,40.8), FVector(-145,-58,40.8) };
+	TArray<FCrewBody> Bodies;
+	CrewBodies(*this, Bodies);
+	for (const int Side : {-1,1})
+	{
+		for (const int Rate : {30,60,120})
+		{
+			FJ22Tack Loaded, Slack;
+			for (int K = 0; K < Rate; ++K)
+			{
+				Loaded.Step(Side*45.f, 0.f, 1.f/Rate, 240.f);
+				Slack.Step(Side*45.f, 0.f, 1.f/Rate, 0.f);
+			}
+			Loaded.Time = Slack.Time = 2.46f;
+			FCrewPlacement P;
+			Loaded.Place(Boat, 1, P);
+			const auto Hard = Loaded.Trim(P, Cam, Rest);
+			const auto Light = Slack.Trim(P, Cam, Rest);
+			TestTrue(TEXT("Loaded finish shifts the torso back"), Hard.Lean < Light.Lean-10.f);
+			const int Hauling = Side < 0 ? 0 : 1;
+			TestTrue(TEXT("Hauling hand takes the load"), Hard.Tension[Hauling] > .6f && Hard.Tension[1-Hauling] < .05f);
+			FJ22Tack Clock;
+			int Changes = 0;
+			for (int K = 0; K < 10*Rate; ++K)
+			{
+				const int Was = Clock.Side;
+				Clock.Step(Side*FMath::Clamp(40.f - 12.f*K/Rate,-45.f,45.f),12.f*Side,1.f/Rate);
+				if (Was && Clock.Side != Was) ++Changes;
+			}
+			TestEqual(TEXT("One change of tack"),Changes,1);
+			TestEqual(TEXT("Settled on new side"),Clock.Side,-Side);
+			// Start to luff, then bear away before crossing the wind.
+			for (int K = 0; K < Rate; ++K) Clock.Step(-Side*12.f,-Side*10.f,1.f/Rate);
+			for (int K = 0; K < 3*Rate; ++K) Clock.Step(-Side*42.f,0.f,1.f/Rate);
+			TestEqual(TEXT("Aborted preparation returns to rest"),Clock.Time,-2.f);
+			TestFalse(TEXT("No handoff on an aborted approach"),Clock.bCommitted);
+		}
+		for (const FCrewBody& Body : Bodies)
+		{
+			if (!Body.Rig.bValid) continue;
+			const FReferenceSkeleton& Ref = Body.Mesh->GetRefSkeleton();
+			for (const int Role : {1,2})
+			{
+				if (Body.Name != MetaHumanRoleName(CrewMetaHumanRole(3,Role))) continue;
+				FJ22Tack Action;
+				Action.Side = Side;
+				FCrewMotionState State;
+				double Worst = 0, Sum = 0;
+				float When = 0;
+				int Samples = 0;
+				const FVector Pivot(-221,-37*Side,88.4);
+				for (int K = 0; K <= 180; ++K)
+				{
+					Action.Time = K/30.f - 2;
+					Action.JibEffort = .7f*FMath::SmoothStep(1.f,2.6f,Action.Time);
+					FCrewPlacement P;
+					Action.Place(Boat,Role,P);
+					const auto W = Role == 1 ? Action.Trim(P,Cam,Rest) : Action.Steer(P,Pivot,FVector(-180,0,60));
+					if (Role == 2 && FMath::Abs((W.Stick-Pivot).Size()-90.) > .01) AddError(TEXT("Extension changed length"));
+					FCrewMotionInput In;
+					In.Params = P.Params;
+					In.ToBoat = FigureFrame(P,&Body.Rig);
+					In.bClips = false;
+					W.Apply(In);
+					In.Time = K/30.f;
+					In.Duck = P.Duck;
+					In.Transition = int(P.Params.Stance);
+					In.TransitionSeconds = .64f;
+					In.FootWeight = P.FootWeight;
+					for (int H = 0; H < 2; ++H) In.ShoePitch[H] = P.ShoePitch[H];
+					for (int H = 0; H < 2; ++H) In.FootAnchor[H] = P.FootAnchor[H]*100.;
+					CrewMotionUpdate(State, In, 1.f/30.f);
+					TArray<FTransform> CS;
+					CrewMotionPose(Ref,&Body.Rig,&Boat,Model.HullDepth(),State,In,CS);
+					for (int H = 0; H < 2; ++H)
+					{
+						if (In.FootWeight > .99f)
+						{
+							const FVector Knee = CS[Ref.FindBoneIndex(H ? TEXT("calf_r") : TEXT("calf_l"))].GetLocation();
+							const FVector Hip = CS[Ref.FindBoneIndex(H ? TEXT("thigh_r") : TEXT("thigh_l"))].GetLocation();
+							if (Body.Rig.Frame.UnrotateVector(Knee-Hip).X < -2.) AddError(FString::Printf(TEXT("Knee folded behind hip at %.2f by %.2f cm"), Action.Time, -Body.Rig.Frame.UnrotateVector(Knee-Hip).X));
+						}
+						if (W.Curl[H] < .8f) continue;
+						const FVector Wrist = CS[Ref.FindBoneIndex(H ? TEXT("hand_r") : TEXT("hand_l"))].GetLocation();
+						const FVector Knuckle = CS[Ref.FindBoneIndex(H ? TEXT("middle_01_r") : TEXT("middle_01_l"))].GetLocation();
+						const double Err = FVector::Dist(FMath::Lerp(Wrist,Knuckle,.75),In.Hands.Target[H]);
+						if (Err > Worst) { Worst = Err; When = Action.Time; }
+						if (!FMath::IsFinite(Err)) AddError(TEXT("Non-finite grip"));
+						Sum += Err;
+						++Samples;
+					}
+				}
+				TestTrue(TEXT("Closed palm tracks target on average (cm)"),Samples > 0 && Sum/Samples < 1.5);
+				TestTrue(TEXT("Peak closed palm error under 8 cm"),Worst < 8.);
+				AddInfo(FString::Printf(TEXT("J22 side %d role %d palm error mean %.2f cm, peak %.2f at %.2f"),Side,Role,Sum/Samples,Worst,When));
+			}
+		}
 	}
 	return true;
 }

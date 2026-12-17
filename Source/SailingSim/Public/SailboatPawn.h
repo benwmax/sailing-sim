@@ -24,6 +24,7 @@
 #include "FilmMode.h"
 #include "CrewPose.h"
 #include "CrewMotion.h"
+#include "J22Tack.h"
 #include "CockpitEye.h"
 #include "CameraBuffet.h"
 #include "ChaseCamera.h"
@@ -1118,6 +1119,9 @@ private:
 	// Graphics G8: where the crew's hands hold the tiller extension, the mainsheet and the jib sheet (boat frame, cm), set
 	// by UpdateCrewFigures for the rig lines; the mainsheet's block on the car from the last UpdateModelRig.
 	TOptional<FVector> HelmGripCm, MainGripCm, JibGripCm;
+	// docs/j22-tack-prototype/: the opt-in tack (-SailingTackPrototype) and the jib tails it puts in the trimmer's hands.
+	FJ22Tack CrewTack;
+	FVector TackTail[2] = { FVector::ZeroVector, FVector::ZeroVector };
 public:
 	/** #612 follow-up: the tiller extension's hinge and free end as last drawn (boat frame, cm), unset with none. */
 	TOptional<FVector> GetTillerExtensionTipCm() const { return TillerExtensionTipCm; }

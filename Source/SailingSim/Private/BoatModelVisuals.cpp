@@ -1609,7 +1609,17 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		return FVector::DistSquared(L, To) < FVector::DistSquared(R, To) ? L : R;
 	};
 	const int32 NumCrew = Crew.Num();
-	if (Boat.GetConfig().HasJib() && NumCrew >= 2 && Has(ModelHull, TEXT("JibTailer_S")))
+	if (CrewTack.Side)
+	{
+		for (int K = 0; K < 2; ++K)
+		{
+			const FVector Cam = RigPoint(ModelHull, K ? TEXT("JibTailer_P") : TEXT("JibTailer_S"));
+			const bool bLoaded = (S.JibSide > 0) == (K == 0);
+			Ropes.Add({ Cam, TackTail[K], .45f, bLoaded ? FMath::Lerp(.058f, .004f, CrewTack.JibEffort) : .08f, K ? RopeLook::JibPort : RopeLook::JibStbd });
+			Label(Ropes, TEXT("jib sheet tail"));
+		}
+	}
+	else if (Boat.GetConfig().HasJib() && NumCrew >= 2 && Has(ModelHull, TEXT("JibTailer_S")))
 	{
 		// (Always drawn, so the rig mesh keeps its vertex count: with no hand in reach, down onto where the model lays it,
 		// JibTailRest (the hero's cabin top, forward and inboard of its winch), else onto the seat behind the winch.)
@@ -3185,6 +3195,15 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 	const bool bTiller = TillerEndCm(TillerEnd);
 	const bool bJibTail = Cfg.HasJib() && ModelHull && ModelHull->DoesSocketExist(TEXT("JibTailer_S"));
 	const FVector Tailer = bJibTail ? RigPoint(ModelHull, S.JibSide > 0 ? TEXT("JibTailer_S") : TEXT("JibTailer_P")) : FVector::ZeroVector;
+	static SailingArgs::FCachedFlag Prototype(TEXT("SailingTackPrototype"));
+	if (Prototype.Get() && Cfg.Type == EBoatType::J22 && !bTrafficBoat && N == 3 && bTiller && bJibTail
+		&& ModelHull->DoesSocketExist(TEXT("JibTailRest_P")) && ModelHull->DoesSocketExist(TEXT("JibTailRest_S")))
+	{
+		// As in FStationControls::SheetLoad, sum vectors before taking the magnitude.
+		Vec3 JibForce;
+		for (int K = 0; K < T.NumJibStrips; ++K) JibForce = JibForce + T.JibStrips[K].Force;
+		CrewTack.Step(FMath::RadiansToDegrees(T.TrueWindAngle), FMath::RadiansToDegrees(S.AngularVelocity.Z), DeltaSeconds, JibForce.Length());
+	}
 	const FTransform& RootTM = BoatRoot->GetComponentTransform();
 	auto Has = [](const UStaticMeshComponent* Part, const TCHAR* Socket) { return Part && Part->DoesSocketExist(Socket); };
 
@@ -3264,7 +3283,8 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 		Place.Dt = DeltaSeconds;
 		Place.WalkMap = CanWalk() ? &WalkMap : nullptr;   // a ship's watch stand on her decks' floor (docs/ship-rig/)
 		FCrewPlacement Pl;
-		CrewPlacement(Place, Pl);
+		if (CrewTack.Side) CrewTack.Place(Cfg, I, Pl);
+		else CrewPlacement(Place, Pl);
 		const FCrewPoseParams& P = Pl.Params;
 		const bool bHelm = Pl.bHelm;
 		FCrewFigure& F = CrewFigures[I];
@@ -3287,7 +3307,7 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 			// the figure follows its place (the crew model's own motion is smooth).
 			if (P.Stance != F.Stance)
 			{
-				F.TransitionSeconds = CrewTransitionSeconds(F.Stance, P.Stance);
+				F.TransitionSeconds = CrewTack.Side ? .64f : CrewTransitionSeconds(F.Stance, P.Stance);
 				F.FromLocation = F.Location;
 				F.FromYaw = F.Yaw;
 				F.FromRoll = F.Roll;
@@ -3296,7 +3316,7 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 				++F.Transition;
 			}
 			F.TransitionS = FMath::Min(1.f, F.TransitionS + DeltaSeconds / FMath::Max(F.TransitionSeconds, 0.05f));
-			const float W = CrewMinJerk(F.TransitionS);
+			const float W = CrewTack.Side ? 1.f : CrewMinJerk(F.TransitionS);
 			F.Location = FMath::Lerp(F.FromLocation, Location, W);
 			F.Yaw = F.FromYaw + FMath::FindDeltaAngleDegrees(F.FromYaw, Pl.Yaw) * W;
 			F.Roll = FMath::Lerp(F.FromRoll, Pl.Roll, W);
@@ -3330,7 +3350,7 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 		const bool bSeated = P.Stance == ECrewStance::Helm || P.Stance == ECrewStance::DinghyHike || P.Stance == ECrewStance::Cockpit
 			|| P.Stance == ECrewStance::RailHike;
 		// (Crossing on a tack, the helm keeps the extension and the mainsheet: docs/crew-tack/.)
-		if ((bSeated || (Pl.bScripted && bHelm)) && !bTrafficBoat)
+		if (!CrewTack.Side && (bSeated || (Pl.bScripted && bHelm)) && !bTrafficBoat)
 		{
 			const int32 Aft = Shoulder[0].X < Shoulder[1].X ? 0 : 1;
 			const FVector Toward = FRotator(0.f, F.Yaw, 0.f).Vector();
@@ -3477,6 +3497,7 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 		In.FootAnchor[0] = Pl.FootAnchor[0] * CmPerMeter;
 		In.FootAnchor[1] = Pl.FootAnchor[1] * CmPerMeter;
 		In.FootWeight = Pl.FootWeight;
+		for (int K = 0; K < 2; ++K) In.ShoePitch[K] = Pl.ShoePitch[K];
 		// Glances of a couple of seconds: the helm and trimmer mostly at the telltales, the bow ahead and upwind.
 		const float Slot = FMath::FloorToFloat((float(S.Time) + 1.7f * I) / 2.4f);
 		const float R = Hash(In.Seed * 131u + uint32(int32(Slot)));
@@ -3484,7 +3505,37 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 		if (P.Stance == ECrewStance::Crossing) In.Gaze = Ahead;
 		else if (bHelm || I == N - 2) In.Gaze = R < 0.5f ? Telltale : R < 0.72f ? Upwind : R < 0.9f || !bOther ? Ahead : GazeBoatCm;
 		else In.Gaze = R < 0.4f ? Ahead : R < 0.75f || !bOther ? Upwind : GazeBoatCm;
+		if (CrewTack.Side)
+		{
+			In.bClips = false;
+			if (I > 0)
+			{
+				FJ22Tack::FWork Work;
+				if (bHelm)
+				{
+					Work = CrewTack.Steer(Pl, TillerEnd + FVector(0,0,4.5), MainsheetCarCm);
+					HelmGripCm = Work.Stick;
+					MainGripCm = Work.Main;
+				}
+				else
+				{
+					const FVector Cam[] = { RigPoint(ModelHull,TEXT("JibTailer_S")), RigPoint(ModelHull,TEXT("JibTailer_P")) };
+					const FVector Rest[] = { RigPoint(ModelHull,TEXT("JibTailRest_S")), RigPoint(ModelHull,TEXT("JibTailRest_P")) };
+					Work = CrewTack.Trim(Pl, Cam, Rest);
+					for (int K = 0; K < 2; ++K) TackTail[K] = Work.Tail[K];
+				}
+				Work.Apply(In);
+			}
+		}
 		Anim->SetMotionInput(In);
+		// Fixed-step demo review, one frame per simulation tick delivered to the viewport.
+		static SailingArgs::FCachedFlag TackMovie(TEXT("SailingTackMovie"));
+		if (TackMovie.Get() && bHelm && !bTrafficBoat && S.Time >= 8.0 && S.Time < 19.0)
+		{
+			UE_LOG(LogSailing, Verbose, TEXT("Tack load %.3f phase %.3f effort %.3f"), S.Time, CrewTack.Time, CrewTack.JibEffort);
+			const FString Name = FString::Printf(TEXT("Bench/Tack/%05d.png"), FMath::RoundToInt(S.Time * 1000.0));
+			FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / Name), false, false);
+		}
 		// Stills of a tack: -SailingShotCrew=<name> saves Saved/Bench/<name>.png once the helm is crouched under the boom.
 		static SailingArgs::FOnce CrewShotTaken;
 		FString CrewShot;

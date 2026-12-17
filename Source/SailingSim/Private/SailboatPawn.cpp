@@ -1687,7 +1687,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 			Controls.Tiller = T < CrudeTackAt + 4.0 ? double(CrudeTackSign) : 0.0;
 		}
 		if (T > 5.0) RunMaxHeelDeg = FMath::Max(RunMaxHeelDeg, FMath::Abs(Boat.GetTelemetry().Heel) * kRadToDeg);
-		if (bDemoTacks)
+		if (bDemoTacks && !FParse::Param(SailingArgs::Dev(), TEXT("SailingTackMovie")))
 		{
 			CameraYaw = SailingAngles::WrapDegrees(CameraYaw + 4.f * DeltaSeconds);
 		}

@@ -295,7 +295,7 @@ namespace CrewSolver
 		// Holding a line: the elbow swings about the reach (10 deg steps, inside the shoulder's range, the elbow kept low) to where
 		// the forearm runs most nearly square to the line, so the line lies across the palm with the wrist near straight
 		// (the PC, Ultra: with the stance's elbow, a sheet led along the forearm cocked the wrist 60-70 deg).
-		if (!HeldLine.IsNearlyZero())
+		if (Bend.IsNearlyZero() && !HeldLine.IsNearlyZero())
 		{
 			const FVector Line = HeldLine.GetSafeNormal();
 			auto SquareAt = [&](double Rad) { return FMath::Abs(FVector::DotProduct((T2 - ElbowAt(AtSwing(Rad))).GetSafeNormal(), Line)); };
@@ -453,7 +453,11 @@ namespace CrewSolver
 					const FName Bone(*FString::Printf(TEXT("%s_0%d_%s"), Finger, K, Side == 0 ? TEXT("l") : TEXT("r")));
 					const FVector* Axis = Rig.CurlAxis.Find(Bone);
 					if (!Axis) continue;
-					const FQuat JointTurn(*Axis, FMath::DegreesToRadians(G * Deg[K - 1]));
+					// The outside fingers wrap first. Keep the index looser while feeding rope.
+					const float Stagger = bThumb || Hands.ElbowPole[Side].IsNearlyZero() ? 0.f :
+						Finger[0] == TEXT('i') ? -.38f : Finger[0] == TEXT('p') ? .38f : .1f;
+					const float Bend = G + Stagger*G*(1-G);
+					const FQuat JointTurn(*Axis, FMath::DegreesToRadians(Bend * Deg[K - 1]));
 					Carried.Add(Bone, bThumb ? FQuat::Slerp(FQuat::Identity, Rig.ThumbTurn[Side][K - 1], G) * JointTurn : JointTurn);
 				}
 			}
@@ -537,7 +541,7 @@ namespace CrewSolver
 	 *  pronates): the winch hand had been bent 90 deg back by the palm's turn to the line. Axes from the rest pose: the
 	 *  forearm toward the hand, across the knuckles, and the palm's normal. */
 	void ClampWrist(const TArray<FTransform>& RestCS, const TArray<FQuat>& D, int32 Hand, int32 Forearm, int32 IndexK, int32 PinkyK, FName HandName,
-		TMap<FName, FQuat>& Carried, double MaxFlexDeg)
+		TMap<FName, FQuat>& Carried, double MaxFlexDeg, double MaxDevDeg)
 	{
 		const FVector Along = (RestCS[Hand].GetLocation() - RestCS[Forearm].GetLocation()).GetSafeNormal();
 		FVector Across = RestCS[IndexK].GetLocation() - RestCS[PinkyK].GetLocation();
@@ -550,7 +554,7 @@ namespace CrewSolver
 		Rel.ToSwingTwist(Along, Swing, Twist);
 		const FVector V = Swing.ToRotationVector();
 		const double Flex = FVector::DotProduct(V, Across), Dev = FVector::DotProduct(V, Normal);
-		const double MaxFlex = FMath::DegreesToRadians(MaxFlexDeg), MaxDev = FMath::DegreesToRadians(25.0);
+		const double MaxFlex = FMath::DegreesToRadians(MaxFlexDeg), MaxDev = FMath::DegreesToRadians(MaxDevDeg);
 		if (FMath::Abs(Flex) <= MaxFlex && FMath::Abs(Dev) <= MaxDev) return;
 		const FVector Clamped = Across * FMath::Clamp(Flex, -MaxFlex, MaxFlex) + Normal * FMath::Clamp(Dev, -MaxDev, MaxDev);
 		Carried.Add(HandName, FQuat::MakeFromRotationVector(Clamped) * Twist);
@@ -667,7 +671,9 @@ namespace CrewSolver
 			const int32 UpperArm = Forearm == INDEX_NONE ? INDEX_NONE : Ref.GetParentIndex(Forearm);
 			const bool bAlongReach = bAlong && UpperArm != INDEX_NONE
 				&& FMath::Abs(FVector::DotProduct((Target - CS[UpperArm].GetLocation()).GetSafeNormal(), Hands.Along[Side].GetSafeNormal())) > FMath::Cos(FMath::DegreesToRadians(20.0));
-			const double WristDeg = bAlongReach ? kHeldWristDeg : 60.0;
+			const bool bWorking = !Hands.ElbowPole[Side].IsNearlyZero();
+			const double WristDeg = bWorking ? 33.0 : bAlongReach ? kHeldWristDeg : 60.0;
+			const float Contact = bWorking ? FMath::SmoothStep(.22f,.8f,Hands.Grip[Side]) : 1.f;
 			for (int32 Pass = 0; Pass < (bAlong ? 4 : 2); ++Pass)
 			{
 				if (bAlong)
@@ -679,16 +685,30 @@ namespace CrewSolver
 					// Within the wrist's range.
 					const double TurnRad = PalmTurn.GetAngle(), MaxRad = FMath::DegreesToRadians(55.0);
 					if (TurnRad > MaxRad) PalmTurn = FQuat::Slerp(FQuat::Identity, PalmTurn, MaxRad / TurnRad);
+					PalmTurn = FQuat::Slerp(FQuat::Identity, PalmTurn, Contact);
 					Carried.Add(Ref.GetBoneName(Hand), D[Forearm].Inverse() * PalmTurn * D[Hand]);
 				}
 				if (IndexK != INDEX_NONE && PinkyK != INDEX_NONE && Forearm != INDEX_NONE)
 				{
-					ClampWrist(RestCS, D, Hand, Forearm, IndexK, PinkyK, Ref.GetBoneName(Hand), Carried, WristDeg);
+					ClampWrist(RestCS, D, Hand, Forearm, IndexK, PinkyK, Ref.GetBoneName(Hand), Carried, WristDeg, bWorking ? 19. : 25.);
 				}
 				Solve(Ref, RestCS, Carried, CS, &D);
 				const FVector Palm = Knuckle == INDEX_NONE ? FVector::ZeroVector : (CS[Knuckle].GetLocation() - CS[Hand].GetLocation()) * 0.75;
-				ReachArm(Ref, CS, D, Hand, Target - Palm, Carried, bAlong ? Hands.Along[Side] : FVector::ZeroVector);
+				ReachArm(Ref, CS, D, Hand, Target - Palm, Carried, bAlong ? Hands.Along[Side] : FVector::ZeroVector, Hands.ElbowPole[Side]);
 				Solve(Ref, RestCS, Carried, CS, &D);
+			}
+			// A tight grip can oscillate between two palm orientations near the hip.
+			// Keep the wrist angle and converge the knuckle offset with smaller arm corrections.
+			if (bWorking && Knuckle != INDEX_NONE)
+			{
+				for (int Pass = 0; Pass < 4; ++Pass)
+				{
+					const FVector Wrist = CS[Hand].GetLocation();
+					const FVector Error = Target - FMath::Lerp(Wrist, CS[Knuckle].GetLocation(), .75);
+					if (Error.SizeSquared() < .09) break;
+					ReachArm(Ref, CS, D, Hand, Wrist + .6*Error, Carried, FVector::ZeroVector, Hands.ElbowPole[Side]);
+					Solve(Ref, RestCS, Carried, CS, &D);
+				}
 			}
 		}
 		return bMoved;

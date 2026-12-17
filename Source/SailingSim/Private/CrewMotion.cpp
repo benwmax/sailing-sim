@@ -895,6 +895,11 @@ void CrewMotionPose(const FReferenceSkeleton& Ref, const FCrewRig* Rig, const Sa
 			PreMultiply(Joints, TEXT("spine"), Turn(FVector::RightVector, 14.f * In.Duck));
 			PreMultiply(Joints, TEXT("chest"), Turn(FVector::RightVector, 10.f * In.Duck));
 		}
+		if (In.bWork)
+		{
+			PreMultiply(Joints, TEXT("spine"), Turn(FVector::RightVector, .55f*In.WorkLean) * Turn(FVector::UpVector, .35f*In.WorkTwist));
+			PreMultiply(Joints, TEXT("chest"), Turn(FVector::RightVector, .45f*In.WorkLean) * Turn(FVector::UpVector, .65f*In.WorkTwist));
+		}
 		// Load on a line in the hand: leaning back against it.
 		const float Pull = FMath::Max(In.Tension[0], In.Tension[1]);
 		PreMultiply(Joints, TEXT("chest"), Turn(FVector::RightVector, -4.f * Pull));
@@ -906,7 +911,15 @@ void CrewMotionPose(const FReferenceSkeleton& Ref, const FCrewRig* Rig, const Sa
 	FCrewHands Hands = In.Hands;
 	for (int32 H = 0; H < 2; ++H)
 	{
-		if (Hands.Mode[H] == FCrewHands::EMode::Reach) Hands.Grip[H] = FMath::Clamp(0.75f + 0.25f * In.Tension[H], 0.f, 1.f);
+		// Keep the elbows outside the vest when the stick passes behind the back.
+		if (In.bWork)
+		{
+			const FVector Target = Frame.UnrotateVector(Hands.Target[H]);
+			const float Behind = FMath::SmoothStep(-20.f,10.f,float(-Target.X));
+			const float Spread = 23.f + 8.f*Behind + 3.f*In.Tension[H];
+			Hands.ElbowPole[H] = Frame.RotateVector(FVector(-20, H ? Spread : -Spread, -23+7*Behind));
+		}
+		if (!In.bWork && Hands.Mode[H] == FCrewHands::EMode::Reach) Hands.Grip[H] = FMath::Clamp(0.75f + 0.25f * In.Tension[H], 0.f, 1.f);
 	}
 	if (bRig) CrewSolver::CurlFingers(*Rig, Hands, Carried);
 	TArray<FQuat> D;
@@ -915,7 +928,7 @@ void CrewMotionPose(const FReferenceSkeleton& Ref, const FCrewRig* Rig, const Sa
 	// Bracing: the feet push the far seat, a free hand takes the nearest handhold in reach (the coaming or the cabin-top
 	// handrail: the J/22 the lessons sail has no lifelines).
 	const FTransform& ToBoat = In.ToBoat;
-	const bool bBrace = In.bReact && S.bBracing && In.Attach.bValid;
+	const bool bBrace = (!In.bWork || In.FootWeight <= 0.f) && In.bReact && S.bBracing && In.Attach.bValid;
 	// (Not the feet of a sailor on a flat deck: docs/crew-hull-clip/, the maxi's rail crew reached for the far seat of
 	// her cockpit and put a leg down through the deck between.)
 	if (bBrace && !In.Params.bFlatDeck)
@@ -946,7 +959,8 @@ void CrewMotionPose(const FReferenceSkeleton& Ref, const FCrewRig* Rig, const Sa
 			const int32 Foot = Ref.FindBoneIndex(K == 0 ? TEXT("foot_l") : TEXT("foot_r"));
 			if (Foot == INDEX_NONE) continue;
 			const FVector Anchor = ToBoat.InverseTransformPosition(In.FootAnchor[K]);
-			CrewSolver::ReachArm(Ref, CS, D, Foot, FMath::Lerp(CS[Foot].GetLocation(), Anchor, double(FMath::Clamp(In.FootWeight, 0.f, 1.f))), Carried);
+			CrewSolver::ReachArm(Ref, CS, D, Foot, FMath::Lerp(CS[Foot].GetLocation(), Anchor, double(FMath::Clamp(In.FootWeight, 0.f, 1.f))), Carried,
+				FVector::ZeroVector, In.bWork ? Frame.RotateVector(FVector(30,K ? 6 : -6,0)) : FVector::ZeroVector);
 		}
 		CrewSolver::Solve(Ref, RestCS, Carried, CS, &D);
 	}
@@ -957,6 +971,21 @@ void CrewMotionPose(const FReferenceSkeleton& Ref, const FCrewRig* Rig, const Sa
 	// Without it the feet stood beside the strap and a shin went through it.
 	FCrewCockpitWell StrapWell;
 	bool bUnderStrap = false;
+	// Keep shoe orientation independent of calf swing. Roll off the toe and
+	// lead with the heel at landing, returning to a flat sole at contact.
+	if (In.bWork && In.FootWeight > 0.f)
+	{
+		for (int K = 0; K < 2; ++K)
+		{
+			const int Foot = Ref.FindBoneIndex(K ? TEXT("foot_r") : TEXT("foot_l"));
+			if (Foot == INDEX_NONE) continue;
+			const int Calf = Ref.GetParentIndex(Foot);
+			const FQuat Flat = ToBoat.GetRotation().Inverse() * FQuat(FRotator(In.ShoePitch[K], K ? 9.f : -9.f, 0)) * Frame.Inverse();
+			const FQuat Shoe = FQuat::Slerp(D[Foot], Flat, In.FootWeight);
+			Carried.Add(Ref.GetBoneName(Foot), D[Calf].Inverse()*Shoe);
+		}
+		CrewSolver::Solve(Ref, RestCS, Carried, CS, &D);
+	}
 	if (Config && !bBrace && In.Params.Stance == ECrewStance::DinghyHike && !In.Params.bFlatDeck && CrewCockpitWell(*Config, StrapWell) && StrapWell.StrapHalfY > 0.0)
 	{
 		const double Side = ToBoat.GetLocation().Y >= 0.0 ? 1.0 : -1.0;

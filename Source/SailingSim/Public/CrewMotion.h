@@ -90,6 +90,7 @@ struct SAILINGSIM_API FCrewPlacement
 	bool bScripted = false;
 	float Tau = 0.f;
 	FVector FootAnchor[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	float ShoePitch[2] = {};
 	float FootWeight = 0.f;
 	int32 HoldSide = -1;
 	int32 HoldHand = 0;
@@ -168,11 +169,14 @@ struct SAILINGSIM_API FCrewMotionInput
 	FCrewBoatMotion Motion;
 	FVector SeatFromCG = FVector::ZeroVector; // m, boat frame
 	FCrewHands Hands;                       // reach targets in the figure's component frame; Ground filled by the node
+	bool bWork = false; // action supplies grip closure, torso pitch and yaw in degrees
+	float WorkLean = 0.f, WorkTwist = 0.f;
 	float Tension[2] = { 0.f, 0.f };        // 0..1, the load on what each hand holds (helm force, sheet load)
 	FVector Gaze = FVector::ZeroVector;     // where they look (boat frame, cm); zero: ahead
 	FCrewAttachPoints Attach;               // handholds and braces
 	// docs/crew-tack/: a scripted crossing's foot anchors (boat frame, cm) and their weight (0: the stance's feet).
 	FVector FootAnchor[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	float ShoePitch[2] = {};
 	float FootWeight = 0.f;
 	float Time = 0.f;                       // s, the game clock (breathing and sway)
 	uint32 Seed = 0;
