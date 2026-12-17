@@ -6474,6 +6474,10 @@ USkeletalMeshComponent* ASailboatPawn::AddMetaHumanFigure(int32 CrewRole, int32 
 			Hair->SetUseCards(!bStrands);
 			Hair->SetGroomAsset(G.Key, G.Value);
 			Hair->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			// A groom made at runtime has no PostLoad, the only place UGroomComponent asks for its PSOs, so registering it
+			// created the proxy with precaching never requested (the PSOPrecache.cpp:296 ensure at every launch since G3).
+			// Asked here, with its asset, binding and cards set, as PostLoad does for a loaded one.
+			Hair->PrecachePSOs();
 			Hair->RegisterComponent();
 			BoatParts.Add(Hair);
 			// Graphics G8: the coarsest LOD that has a card mesh and draws cards (the build made cards for LODs 1 and 3 only:
