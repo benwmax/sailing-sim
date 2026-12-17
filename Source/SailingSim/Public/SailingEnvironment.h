@@ -225,6 +225,13 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TArray<TObjectPtr<UStaticMeshComponent>> RainLayers;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> RainMids;
 	bool bClassicRain = false;
+	// Opt-in continuous rain. Map-space history survives world origin rebasing.
+	bool bContinuousRain = false;
+	double DropLastTime = -1.0;
+	FVector DropLastCamera = FVector::ZeroVector;
+	FVector2D DropTravel = FVector2D::ZeroVector;
+	FVector2D DropLastWind = FVector2D::ZeroVector;
+	double DropGustPhase = 0.0;
 	/** -SailingRainLayers=<n> read once in BeginPlay (0: none given; parsing the command line each frame is wasted work). */
 	int32 RainLayersOverride = 0;
 	/** -SailingRainGain=<f> (diagnostic stills only): multiplies every rain layer's and the drop box's strength. */

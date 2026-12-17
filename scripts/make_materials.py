@@ -725,6 +725,89 @@ def build_rain_drops(name="M_RainDrops", late=False):
 
 
 # ---------------------------------------------------------------- rain curtains (W5b)
+# Continuous rain. One periodic 3D volume with stable per-instance seeds, no scrolling surfaces.
+CONTINUOUS_RAIN_WPO = """
+float box = DropShift.w;
+float sizeKey = frac(dot(Seed, float3(23.17, 45.31, 79.73)));
+float weight = frac(dot(Seed, float3(67.51, 13.19, 31.47)));
+// Integer traversals in 96 seconds keep the time wrap continuous and precision bounded.
+float cycles = 30.0 + floor(sizeKey * 25.0);
+float3 pos = Seed * box + DropShift.xyz;
+pos.z -= box * frac(Flow.w * cycles);
+// Neighbours in the advected field share an eddy. Its derivative changes direction
+// gently without any per-frame random impulses. Flow.z advances 0.4 rad per wind metre.
+float2 phase = 6.2831853 * float2(Seed.y + Seed.x, Seed.x - Seed.y) + Flow.z;
+pos.xy += 0.12 * sin(phase);
+float3 rel = (frac(pos / box + 0.5) - 0.5) * box;
+float d = max(length(rel), 0.001);
+float3 ray = rel / d;
+float2 drift = Flow.xy + 0.048 * length(Flow.xy) * cos(phase);
+float3 velocity = float3(drift, -cycles * box / 96.0) - EyeVelocity.xyz;
+float3 tangent = velocity - ray * dot(ray, velocity);
+float speed = max(length(tangent), 0.001);
+float3 along = tangent / speed;
+float3 across = cross(along, ray);
+// Finite shutter, soft angular limit near the lens and a minimum footprint for AA.
+float travel = speed / 160.0;
+float limitM = d * 0.035;
+float trail = travel * limitM / sqrt(travel * travel + limitM * limitM);
+float diameter = lerp(0.001, 0.0035, sizeKey);
+float width = max(diameter, d * 0.0018);
+float fade = smoothstep(0.9, 2.2, d) * (1.0 - smoothstep(5.5, 7.9, d));
+Ink = fade * lerp(0.28, 1.0, weight) * sqrt(diameter / width) * min(1.0, 0.12 / max(travel, 0.001));
+float2 q = UV - 0.5;
+return 100.0 * (rel + across * (q.x * width) + along * (q.y * (trail + width))) - PlaneOffset;
+"""
+
+CONTINUOUS_RAIN_ALPHA = """
+float2 edge = abs(UV * 2.0 - 1.0);
+float taper = (1.0 - smoothstep(0.0, 1.0, edge.x)) * (1.0 - smoothstep(0.25, 1.0, edge.y));
+return min(0.24, 0.18 * Rain * Ink * taper);
+"""
+
+
+def build_rain_continuous():
+    """Opt-in depth-tested rain. Ordinary alpha blending toward the weather light, no additive lift."""
+    mat = new_material("M_RainContinuous")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -900, 0)
+    seed = node(mat, unreal.MaterialExpressionAppendVector, -700, 400)
+    xy = node(mat, unreal.MaterialExpressionAppendVector, -900, 400)
+    for i, (target, pin) in enumerate(((xy, "A"), (xy, "B"), (seed, "B"))):
+        connect(node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1100, 400 + 100 * i, data_index=i),
+                "", target, pin)
+    connect(xy, "", seed, "A")
+    # Subtract before the custom node demotes absolute map coordinates to floats.
+    offset = node(mat, unreal.MaterialExpressionSubtract, -700, 800)
+    connect(node(mat, unreal.MaterialExpressionWorldPosition, -1100, 800), "", offset, "A")
+    connect(node(mat, unreal.MaterialExpressionCameraPositionWS, -1100, 1000), "", offset, "B")
+    inputs = {"Seed": seed, "UV": uv, "PlaneOffset": offset,
+              "DropShift": vector(mat, "DropShift", (0, 0, 0, 16), -900, 100),
+              "Flow": vector(mat, "Flow", (0, 0, 0, 0), -900, 200),
+              "EyeVelocity": vector(mat, "EyeVelocity", (0, 0, 0, 0), -900, 300)}
+    f1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    wpo = custom(mat, CONTINUOUS_RAIN_WPO, list(inputs), unreal.CustomMaterialOutputType.CMOT_FLOAT3,
+                 -450, 200, extra_outputs=[("Ink", f1)])
+    for key, value in inputs.items():
+        connect(value, "RGBA" if key in ("DropShift", "Flow", "EyeVelocity") else "", wpo, key)
+    ink = node(mat, unreal.MaterialExpressionVertexInterpolator, -250, 400)
+    connect(wpo, "Ink", ink, "")
+    alpha = custom(mat, CONTINUOUS_RAIN_ALPHA, ["UV", "Ink", "Rain"], f1, 0, 450)
+    connect(uv, "", alpha, "UV")
+    connect(ink, "", alpha, "Ink")
+    connect(scalar(mat, "Rain", 0.0, -250, 550), "", alpha, "Rain")
+    tint = vector(mat, "RainColor", (0.55, 0.58, 0.62, 1), -250, 650)
+    for output, prop in ((wpo, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET),
+                         (alpha, unreal.MaterialProperty.MP_OPACITY), (tint, unreal.MaterialProperty.MP_EMISSIVE_COLOR)):
+        if not MEL.connect_material_property(output, "", prop):
+            raise RuntimeError(f"M_RainContinuous could not connect {prop}")
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
 RAIN_CURTAIN_CODE = """
 // W5b: a storm's rain seen from afar: vertical cards facing the camera (ASailingEnvironment::UpdateRainCurtains), placed
 // where the rain field (FStormRain, or a real day's radar) says it rains. Per instance: amount, foot, seed. Curtains are
@@ -10718,6 +10801,7 @@ build(build_rain)
 build(build_rain_late)
 build(build_rain_drops)
 build(build_rain_drops_late)
+build(build_rain_continuous)
 build(build_rain_curtain)
 build(build_rain_wall)
 build(build_waterspout)

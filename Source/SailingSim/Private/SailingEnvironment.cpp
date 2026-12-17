@@ -680,9 +680,6 @@ void ASailingEnvironment::BeginPlay()
 	bClassicRain = FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicRain"));
 	RainLayersOverride = 0;
 	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainLayers="), RainLayersOverride);
-	RainDebugGain = 1.f;
-	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainGain="), RainDebugGain);
-	RainDebugGain = FMath::Clamp(RainDebugGain, 0.f, 20.f);
 	// Rain v2 light: streaks add light (RainV2.h StreakLift). For the eye check: -SailingRainLift=<f>, -SailingRainVeil=<f>,
 	// -SailingRainOldBlend (v2's layers with the old darkening wiring), -SailingRainLate (M_RainLate, drawn after motion blur
 	// so the temporal AA can't average thin moving streaks away).
@@ -698,11 +695,32 @@ void ASailingEnvironment::BeginPlay()
 	// -SailingRainDrops=<n>: another count, for measuring (High's 2,000 come back with -SailingRainDrops=2000).
 	int32 DropsOverride = -1;
 	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainDrops="), DropsOverride);
-	const int32 Drops = (bClassicRain || NoDropsArg.Get())
+	int32 Drops = (bClassicRain || NoDropsArg.Get())
 		? 0 : SailingRain::DropCountFor(int32(USailingSettings::Get()->Quality), DropsOverride);
+	// Keep the regular depth-tested pass. Late translucency has no depth attachment in UE 5.8.
+	bContinuousRain = false;
+	DropLastTime = -1.0;
+	if (!bClassicRain && RainDrops && !NoDropsArg.Get() && DropsOverride != 0 &&
+		FParse::Param(SailingArgs::Dev(), TEXT("SailingContinuousRain")))
+	{
+		if (UMaterial* Material = LoadObject<UMaterial>(nullptr, TEXT("/Game/Materials/M_RainContinuous.M_RainContinuous")))
+		{
+			RainDrops->SetMaterial(0, Material);
+			bContinuousRain = true;
+			// The volume replaces all streak layers, including on Low.
+			if (DropsOverride < 0) Drops = FMath::Clamp(Drops * 3, 1500, SailingRain::MaxDrops);
+		}
+		else
+		{
+			SAIL_LOG(Warning, TEXT("Rain: missing M_RainContinuous, falling back to v2. Run build_rain_continuous."));
+		}
+	}
+	RainDebugGain = bContinuousRain ? 1.6f : 1.f;
+	FParse::Value(SailingArgs::Dev(), TEXT("SailingRainGain="), RainDebugGain);
+	RainDebugGain = FMath::Clamp(RainDebugGain, 0.f, 20.f);
 	// Only retain camera blur if every visible streak and drop uses the late pass.
 	const bool bKeepBlur = FParse::Param(SailingArgs::Dev(), TEXT("SailingRainKeepBlur"));
-	if (!bClassicRain && (bKeepBlur || FParse::Param(SailingArgs::Dev(), TEXT("SailingRainLate"))))
+	if (!bContinuousRain && !bClassicRain && (bKeepBlur || FParse::Param(SailingArgs::Dev(), TEXT("SailingRainLate"))))
 	{
 		UMaterial* Late = LoadObject<UMaterial>(nullptr, TEXT("/Game/Materials/M_RainLate.M_RainLate"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		const bool bNeedDrops = bKeepBlur && RainDrops && Drops > 0;
@@ -779,7 +797,7 @@ void ASailingEnvironment::BeginPlay()
 			if (Drops > 0)
 			{
 				RainDropsMid = RainDrops->CreateAndSetMaterialInstanceDynamic(0);
-				if (RainDropsMid)
+				if (RainDropsMid && !bContinuousRain)
 				{
 					RainDropsMid->SetScalarParameterValue(TEXT("AddLight"), RainAddLight);
 					RainDropsMid->SetScalarParameterValue(TEXT("Lift"), RainLift);
@@ -798,7 +816,7 @@ void ASailingEnvironment::BeginPlay()
 			}
 		}
 	}
-	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier"), bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
+	SAIL_LOG(Display, TEXT("Rain: %s, %d layers, %d drops on this tier"), bContinuousRain ? TEXT("continuous") : bClassicRain ? TEXT("classic") : TEXT("v2"), RainLayersDrawn(),
 		RainDrops ? RainDrops->GetInstanceCount() : 0);
 	RainCurtainMaterial = RainCurtains->CreateAndSetMaterialInstanceDynamic(0);
 	// docs/rain-curtain-shafts: the far curtains' and the rain wall's uneven shafts (M_RainCurtain/M_RainWall ShaftGain, 1 by
@@ -956,6 +974,7 @@ void ASailingEnvironment::UpdateRainLight()
 
 int32 ASailingEnvironment::RainLayersDrawn() const
 {
+	if (bContinuousRain) return 0;
 	if (bClassicRain) return FMath::Min(2, RainLayers.Num());
 	// -SailingRainLayers=<n> (read in BeginPlay): another count, for measuring the cost per layer. The tier is read live, so
 	// a change of quality in Settings changes the layers at once (the drop box keeps BeginPlay's count until the next load).
@@ -1773,10 +1792,18 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		{
 			RainDebugSecond = Second;
 			bLogLayers = true;
-			SAIL_LOG(Display, TEXT("Rain debug: t %lld s, rain here %.3f (%s), %s, %d layers drawn, strength near %.3f, gain %.2f, ambient %.3f, flash %.2f, add light %.0f lift %.2f veil %.2f"),
-				Second, RainHere, bRaining ? TEXT("raining") : TEXT("dry: hidden"), bClassicRain ? TEXT("classic") : TEXT("v2"), Drawn,
-				float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0, bRainBoldNear).Opacity) * RainDebugGain, RainDebugGain,
-				SceneAmbient, Flash, bClassicRain ? 0.f : RainAddLight, RainLift, RainVeil);
+			if (bContinuousRain)
+			{
+				SAIL_LOG(Display, TEXT("Rain debug: t %lld s, continuous, %d layers drawn, %d drops, rain %.3f gain %.2f, ambient %.3f, flash %.2f"),
+					Second, Drawn, RainDrops->GetInstanceCount(), RainHere, RainDebugGain, SceneAmbient, Flash);
+			}
+			else
+			{
+				SAIL_LOG(Display, TEXT("Rain debug: t %lld s, rain here %.3f (%s), %s, %d layers drawn, strength near %.3f, gain %.2f, ambient %.3f, flash %.2f, add light %.0f lift %.2f veil %.2f"),
+					Second, RainHere, bRaining ? TEXT("raining") : TEXT("dry: hidden"), bClassicRain ? TEXT("classic") : TEXT("v2"), Drawn,
+					float(RainHere) * (bClassicRain ? 0.35f : SailingRain::LayerAt(0, bRainBoldNear).Opacity) * RainDebugGain, RainDebugGain,
+					SceneAmbient, Flash, bClassicRain ? 0.f : RainAddLight, RainLift, RainVeil);
+			}
 			static SailingArgs::FCachedFlag ClassicRainBlurArg(TEXT("SailingClassicRainBlur"));
 			const bool bPhysical = UsesPhysicalCamera(USailingSettings::Get()->Quality);
 			const float Base = bPhysical ? SailingRainBlur::LookAmount : SailingRainBlur::EngineAmount;
@@ -1789,6 +1816,47 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 	for (int32 I = 0; I < RainLayers.Num(); ++I)
 		if (RainLayers[I]) RainLayers[I]->SetVisibility(bRaining && I < Drawn);
 	if (RainDrops) RainDrops->SetVisibility(bRaining && RainDropsMid != nullptr);
+	if (bContinuousRain && RainDropsMid)
+	{
+		// Integrate wind instead of multiplying the latest gust by the whole simulation age.
+		// Wrap in double precision before uploading to the GPU. Box size in metres.
+		constexpr double Box = 16.0;
+		const double Time = GM->GetSimTime();
+		const double Dt = Time - DropLastTime;
+		const FVector CameraM = SailingFrame::ToMapCm(GetWorld(), CameraPos) * 0.01;
+		const Vec3 Local = GM->GetWind().VelocityAt(Vec3(CamMap.X, CamMap.Y, 10.0), Time);
+		const FVector2D Wind(Local.X, Local.Y);
+		FVector CameraVelocity = FVector::ZeroVector;
+		if (DropLastTime < 0.0 || Dt < 0.0 || Dt > 1.0)
+		{
+			DropTravel = FVector2D::ZeroVector;
+			DropGustPhase = 0.0;
+		}
+		else if (Dt > 1.e-6)
+		{
+			const FVector2D Step = (Wind + DropLastWind) * (0.5 * Dt);
+			DropTravel.X = FMath::Fmod(DropTravel.X + Step.X, Box);
+			DropTravel.Y = FMath::Fmod(DropTravel.Y + Step.Y, Box);
+			DropGustPhase = FMath::Fmod(DropGustPhase + Step.Size() * 0.4, 2.0 * UE_DOUBLE_PI);
+			CameraVelocity = (CameraM - DropLastCamera) / Dt;
+			if (CameraVelocity.SizeSquared() > 10000.0) CameraVelocity = FVector::ZeroVector; // cut
+		}
+		DropLastTime = Time;
+		DropLastCamera = CameraM;
+		DropLastWind = Wind;
+		if (!bRaining) return;
+
+		RainDrops->SetWorldLocation(CameraPos);
+		RainDropsMid->SetVectorParameterValue(TEXT("DropShift"), FLinearColor(
+			float(FMath::Fmod(DropTravel.X - CameraM.X, Box)), float(FMath::Fmod(DropTravel.Y - CameraM.Y, Box)),
+			float(FMath::Fmod(-CameraM.Z, Box)), float(Box)));
+		RainDropsMid->SetVectorParameterValue(TEXT("Flow"), FLinearColor(
+			float(Wind.X), float(Wind.Y), float(DropGustPhase), float(FMath::Fmod(Time, 96.0) / 96.0)));
+		RainDropsMid->SetVectorParameterValue(TEXT("EyeVelocity"), FLinearColor(
+			float(CameraVelocity.X), float(CameraVelocity.Y), float(CameraVelocity.Z), 0.f));
+		RainDropsMid->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * RainDebugGain);
+		return;
+	}
 	if (!bRaining || RainMids.Num() == 0)
 	{
 		return;
