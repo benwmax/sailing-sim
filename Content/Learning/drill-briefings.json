@@ -35,8 +35,8 @@
           "coach": "Look at the masthead fly, flags on shore and ripples on the water. Decide which way the bow must point and where the open water is before anything comes off the cleats."
         },
         {
-          "sim_text": "Cast off the dock lines (T): the crew hoists the sails",
-          "text": "Cast off the dock lines ({key:DockLines}): the crew hoists the sails",
+          "sim_text": "Cast off the dock lines (T): motor clear; the crew hoists once you're clear of the slip",
+          "text": "Cast off the dock lines ({key:DockLines}): motor clear; the crew hoists once you're clear of the slip",
           "coach": "Hoist the main first while the bow points into the wind, so it luffs harmlessly. Then release the lines, leaving the one that holds the bow toward your exit until last."
         },
         {

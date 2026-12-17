@@ -6,7 +6,7 @@
 namespace Sailing
 {
 	/**
-	 * When the crew hoists after casting off from a slip where the sails were stowed (docs/leave-the-dock-hoist/).
+	 * When the crew hoists after casting off from a slip where the sails were stowed.
 	 * Hoisted with the lines (the old rule), a following wind pinned the J/22 on the pier ahead of her home slip: her sails
 	 * drive 290-340 N at 10 kn, her outboard backs with 248 N. Now she motors clear with the sails furled and the crew
 	 * hoists once she is clear of where she cast off, or at once with her bow near the wind (the lesson's advice: hoist
