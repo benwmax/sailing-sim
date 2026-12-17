@@ -4531,6 +4531,10 @@ void AWaterSurface::UpdateMaterial()
 	// Storm look 1 (docs/storm-look/whitecaps/): -SailingClassicFoam draws the caps as before (M_WaterV4's FoamLife 0).
 	static SailingArgs::FCachedFlag ClassicFoamArg(TEXT("SailingClassicFoam"));
 	WaterMaterial->SetScalarParameterValue(TEXT("FoamLife"), ClassicFoamArg.Get() ? 0.f : 1.f);
+	// docs/wake-foam-cover/: the spread wake foam drawn as cover (M_WaterV4's WakeFoamCover); off with the spread
+	// (-SailingClassicWakeFoam, ApplyWakeSwitches), so the classic foam is drawn as before.
+	static SailingArgs::FCachedFlag ClassicWakeFoamCoverArg(TEXT("SailingClassicWakeFoam"));
+	WaterMaterial->SetScalarParameterValue(TEXT("WakeFoamCover"), ClassicWakeFoamCoverArg.Get() ? 0.f : 1.f);
 	// Foam memory (docs/foam-memory/): x the bubble glow under fresh foam (O4; -SailingNoBubbleGlow), y the gale streaks'
 	// cover by StreakCover past 40 kn (O2; -SailingClassicGaleStreaks keeps the rows that stop growing at 40 kn).
 	static SailingArgs::FCachedFlag NoBubbleGlowArg(TEXT("SailingNoBubbleGlow"));

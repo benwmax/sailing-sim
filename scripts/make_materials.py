@@ -5751,7 +5751,11 @@ float2 wb2 = float2(0.28 * p.x + 0.96 * p.y, -0.96 * p.x + 0.28 * p.y) * 7.1 - f
 float2 wb3 = float2(0.6 * p.x + 0.8 * p.y, -0.8 * p.x + 0.6 * p.y) * 19.0 + float2(T * 0.13, -T * 0.07);
 // A third, finer octave (5 cm) laces the patches' edges so the wash isn't round blotches.
 float bubbles = saturate(WB_NOISE(wb1) * 1.15 - 0.075) * saturate(WB_NOISE(wb2) * 0.8 + WB_NOISE(wb3) * 0.5 - 0.15);
-float wakeBreak = saturate(wakeFoam * 2.0 - (1.0 - bubbles) * 1.1) * 0.85;
+// docs/wake-foam-cover/: with the spread on (WakeFoamCover 1) her foam is drawn by its square root, as cover: spread thin
+// over a wider band (a peak of 0.1 where the stripe was 0.5) it shows as broken patches instead of nothing under the
+// threshold below, which takes about 0.4 to show any. 0 (-SailingClassicWakeFoam) draws it as before.
+float wakeFoamDrawn = lerp(wakeFoam, sqrt(saturate(wakeFoam)), WakeFoamCover);
+float wakeBreak = saturate(wakeFoamDrawn * 2.0 - (1.0 - bubbles) * 1.1) * 0.85;
 // The shore's lapping line (lap, below).
 // sailing-feedback #30 (docs/near-water-lapping/): only along the waterline itself. Shallower than 35 cm was the whole
 // test, so a flat shallow shelf (the bulkhead lot, the bank by the I-30 bridge) drew a lapping band metres wide; its lace
@@ -5874,7 +5878,7 @@ float washK = detailK * (1.0-patFade) * saturate(3.0*max(wakeFoam,wakeSlick));
     float flecks = smoothstep(0.18,0.74,0.57*froth.r + 0.30*froth.b + 0.42*lace + 0.45*bubbles);
     float aerated = saturate(0.82*wakeFoam + 0.38*wakeSlick + 0.19*trail);
     WashAir = washK * aerated * (0.68 + 0.32*cells);
-    wakeBreak = lerp(wakeBreak, saturate(wakeFoam*1.32) * (0.10+0.86*flecks), washK);
+    wakeBreak = lerp(wakeBreak, saturate(wakeFoamDrawn*1.32) * (0.10+0.86*flecks), washK);
     trailDrawn *= 1.0 - washK * (0.84 - 0.65*flecks);
 }
 // Far (the fold table's cover): a pixel's cover there is the share of the sea under foam, not how much of one cap it holds,
@@ -6504,7 +6508,7 @@ def build_water_v4():
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
                    .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "RainHits", "RainHitsP", "RainLine", "RainLineA", "RainLineB", "FoamThreshold",
                                                   "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect", "TouchRings", "TouchP",
-                                                  "FoamMemory", "FoamMemoryRect", "FoamMemoryP", "WakeFlow", "WakeHull0", "WakeHull1", "WakeHull2"],
+                                                  "FoamMemory", "FoamMemoryRect", "FoamMemoryP", "WakeFlow", "WakeHull0", "WakeHull1", "WakeHull2", "WakeFoamCover"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, y,
                    extra_outputs=[(o, F1) for o in SHADE_EXTRA])
     # docs/far-wake/: the lanes' pixel code only in the FarWake permutation (High and Ultra; WATER_V4_VARIANTS), so the
@@ -6597,6 +6601,7 @@ def build_water_v4():
     connect(tx["RippleB"], "", shade, "RippleB")
     connect(tx["CapillaryB"], "", shade, "CapillaryB")
     connect(capillary_p, "RGBA", shade, "CapillaryP")
+    connect(scalar(mat, "WakeFoamCover", 0.0, -2000, 1700), "", shade, "WakeFoamCover")   # docs/wake-foam-cover/
     connect(gust_tex, "", shade, "Gust")
     connect(gust_rect, "RGBA", shade, "GustRect")
     connect(wind, "RGBA", shade, "WindP")
