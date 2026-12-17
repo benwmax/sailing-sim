@@ -1,4 +1,8 @@
-# GPU water: the short waves and the wake on the GPU (Jan 15 update)
+# GPU water
+
+[Post-launch large-hull experiment](large-hulls.md) covers the opt-in ship grid, foam and pixel cut.
+
+## Original implementation
 
 Bean's Dec 4 decision moved GPU water to the Jan 15 update. This is the first of its pull requests. It moves the
 short-wave FFT (`FWaveDetail`'s four cascades) from the CPU workers to compute shaders that run every frame, so the

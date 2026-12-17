@@ -679,7 +679,7 @@ private:
 	static bool HullFlowOn();
 	bool bHullFlow = false;
 	/** The fine hull grid (High, Ultra): FineWake keeps its place and makes its stamp, the GPU holds its surface in
-	 *  FineWakeMap (height, foam, bubbles, fold), bound as WakeGridPrev with WakeBlend 2 (M_WaterV4's fine mode) and its
+	 *  FineWakeMap (height, foam, bubbles, fold), bound as WakeGridPrev with WakeBlend 2 (small craft) or 3 (large hulls) and its
 	 *  rect as WakeGridRectPrev. */
 	FWakeGrid FineWake;
 	bool bFineWakeOn = false;
@@ -695,6 +695,8 @@ private:
 	int32 HullPatchQuads = 0;
 	/** The player's boat's length (m), from GatherWakeHulls (the fine grid's cell). */
 	float WakePlayerLength = 0.f;
+	float WakePlanRadius = 0.f;
+	bool bShipFineWake = false;
 	/** The fine grid and patch this frame (after the main grid's UpdateGpuWake has built In for its own hulls). */
 	void UpdateFineWake(float Dt, bool bMainReset, const TArray<FWakeGrid::FHull>& Hulls, const TArray<float>& Laps,
 		const TArray<FWakeGrid::FKick>& Kicks);

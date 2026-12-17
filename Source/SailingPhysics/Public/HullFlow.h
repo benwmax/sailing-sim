@@ -30,7 +30,7 @@ namespace Sailing
 		/** The fine grid follows her to within this share of its size (a few cells: she never nears its edge). */
 		constexpr float kFineFollowShare = 0.02f;
 		/** Past this share of the main grid's cell, or past kFineMaxCellM, the fine grid adds nothing worth its cost (the
-		 *  frigate: a quarter-metre cell, as coarse as the camera's own rings): it stays off. */
+		 *  default path excludes the frigate). ShipWorthIt checks the optional denser ship mesh separately. */
 		constexpr float kFineMaxShareOfMain = 0.5f;
 		constexpr float kFineMaxCellM = 0.12f;
 		/** The blend from the main grid to the fine one starts this far inside the fine grid's sponge and takes kFineBlendM. */
@@ -64,6 +64,32 @@ namespace Sailing
 		inline bool FineWorthIt(float FineCell, float MainCell)
 		{
 			return FineCell > 0.f && FineCell <= kFineMaxCellM && FineCell <= kFineMaxShareOfMain * MainCell;
+		}
+		// Long decked hulls use the existing FFT sizes. Reserve room for a 3 m
+		// transition, the sponge, follow lag and one metre of undisturbed detail
+		// outside the swept plan. Radius is measured from the simulation origin,
+		// so a turn or an asymmetric overhang never changes the lattice.
+		constexpr float kShipBlendM = 3.f;
+		constexpr int kShipQuadsHigh = 256;
+		constexpr int kShipQuadsUltra = 384;
+		inline float ShipRadius(double Bow, double Stern, double CentreY, double HalfBeam)
+		{
+			return float(std::hypot(std::max(std::abs(Bow), std::abs(Stern)), std::abs(CentreY) + HalfBeam));
+		}
+		inline float ShipCellFor(int N, float Radius)
+		{
+			const float Available = (0.5f - kFineFollowShare) * N - kSponge;
+			if (!(Radius > 0.f && Available > 0.f)) return 0.f;
+			return std::ceil(1000.f * (Radius + kFineInsetM + kShipBlendM + 1.f) / Available) / 1000.f;
+		}
+		inline bool ShipWorthIt(float Cell, float MainCell)
+		{
+			return Cell > 0.f && Cell <= 0.32f && Cell <= kFineMaxShareOfMain * MainCell;
+		}
+		inline float ShipWeight(float EdgeM, float Cell)
+		{
+			const float X = std::clamp((EdgeM - kSponge * Cell - kFineInsetM) / kShipBlendM, 0.f, 1.f);
+			return X * X * (3.f - 2.f * X);
 		}
 		/** The fine grid's share of the drawn wake (0..1) at a point EdgeM metres inside its rect (the nearest edge). */
 		inline float FineWeight(float EdgeM, float FineCell)

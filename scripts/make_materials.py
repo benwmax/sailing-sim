@@ -5448,6 +5448,13 @@ def far_wake_block():
 # of M_WaterV4 by static switches; AWaterSurface::WaterV4Parent picks one (keep the names in step).
 WATER_V4_VARIANTS = {"MI_WaterV4_Ships": (True, False), "MI_WaterV4_FarWake": (False, True), "MI_WaterV4_ShipsFarWake": (True, True)}
 
+# Keep displacement and shading on exactly the same feather. WakeBlend 3 is
+# the large hull grid. The existing small craft keep their linear metre.
+FINE_WAKE_WEIGHT = """
+    float insideM = fe - 8.0 * WakeGridRectPrev.z / WakeGridRectPrev.w - 0.25;
+    float fw = WakeBlend > 2.5 ? smoothstep(0.0, 3.0, insideM) : saturate(insideM);
+"""
+
 V4_WPO = """
 // The vertex: the long waves (their height and choppy displacement; and their slopes and fold, which the pixels get
 // interpolated: at 3.6 m and longer the mesh carries them, each train fading before the mesh spacing would alias it).
@@ -5499,7 +5506,7 @@ float wkN = 0.0, wkP = 0.0;
 {
     float2 fg = (p.xy - WakeGridRectPrev.xy) / WakeGridRectPrev.z;
     float fe = min(min(fg.x, 1.0 - fg.x), min(fg.y, 1.0 - fg.y)) * WakeGridRectPrev.z;
-    float fw = saturate((fe - 8.0 * WakeGridRectPrev.z / WakeGridRectPrev.w - 0.25) / 1.0);
+""" + FINE_WAKE_WEIGHT + """
     [branch] if (fw > 0.0) wkN = lerp(wkN, WakeGridPrev.SampleLevel(WakeGridPrevSampler, float2(fg.y, fg.x), 0).r, fw);
 }
 h += WakeBlend < 0.999 ? lerp(wkP, wkN, WakeBlend) : wkN;
@@ -5552,7 +5559,7 @@ float swRise = 0.0;
 // vertex: done everywhere it cost 0.3 ms on High).
 float hin = 0.0;
 float2 hr0 = p.xy - HullClipA.xy;
-[branch] if (HullClipA.w > 0.0 && dot(hr0, hr0) < HullClipRect.z * HullClipRect.z + HullClipRect.w * HullClipRect.w)
+[branch] if (HullClipH.z < 1.5 && HullClipA.w > 0.0 && dot(hr0, hr0) < HullClipRect.z * HullClipRect.z + HullClipRect.w * HullClipRect.w)
 {
     float3 hq = float3(p.xy + d, h + ho) - HullClipA.xyz;
     float hbx = dot(hq, HullClipB.xyz);
@@ -6094,7 +6101,7 @@ float wakeSlick = 0.0;
     {
         float2 fg = (p.xy - WakeGridRectPrev.xy) / WakeGridRectPrev.z;
         float fe = min(min(fg.x, 1.0 - fg.x), min(fg.y, 1.0 - fg.y)) * WakeGridRectPrev.z;
-        float fw = saturate((fe - 8.0 * WakeGridRectPrev.z / WakeGridRectPrev.w - 0.25) / 1.0);
+""" + FINE_WAKE_WEIGHT + """
         [branch] if (fw > 0.0)
         {
             float ef = 1.0 / WakeGridRectPrev.w;
@@ -6104,6 +6111,18 @@ float wakeSlick = 0.0;
                                 WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvf + float2(ef, 0.0), 0).r - WakeGridPrev.SampleLevel(WakeGridPrevSampler, uvf - float2(ef, 0.0), 0).r)
                          / (2.0 * WakeGridRectPrev.z / WakeGridRectPrev.w);
             hs = lerp(hs, hsf, fw);
+            [branch] if (WakeBlend > 2.5)
+            {
+                // Include the derivative of the feather in the surface normal.
+                float tShip = saturate(insideM / 3.0);
+                float2 qShip = fg - 0.5;
+                float2 inward = abs(qShip.x) >= abs(qShip.y) ? float2(-sign(qShip.x), 0.0) : float2(0.0, -sign(qShip.y));
+                hs += 2.0 * tShip * (1.0 - tShip) * (cf.r - c.r) * inward;
+                // The moving fine grid begins empty. Preserve existing white
+                // water from the long-lived main wake without adding it twice.
+                cf.g = max(c.g, cf.g);
+                cf.b = max(wakeBubble, cf.b);
+            }
             c.ga = lerp(c.ga, cf.ga, fw);
             wakeBubble = lerp(wakeBubble, saturate(cf.b), fw);
         }
@@ -7057,6 +7076,32 @@ def build_water_v4():
         connect(hull_rect, "RGBA", c, "HullClipRect")
     # docs/spray/: her velocity over the ground (m/s, map frame) and speed, w = 1 when set.
     hull_v = vector(mat, "HullClipV", (0, 0, 0, 0), -1800, 4100)
+    # Experimental build only. Keep normal cooks opaque. Use the actual
+    # displaced world position so the depth pass and colour pass agree.
+    pixel_cut = os.environ.get("SAILING_SHIP_PIXEL_CUT") == "1"
+    if pixel_cut:
+        mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+        mat.set_editor_property("opacity_mask_clip_value", 0.5)
+        cut = custom(mat, """
+            [branch] if (HullClipA.w <= 0.0 || HullClipH.z < 1.5) return 1.0;
+            float3 rel = Displaced * 0.01 - HullClipA.xyz;
+            float2 localXY = float2(dot(rel, HullClipB.xyz), dot(rel, HullClipC.xyz));
+            float2 uv = (localXY - HullClipRect.xy) / HullClipRect.zw;
+            [branch] if (any(uv < 0.0) || any(uv > 1.0)) return 1.0;
+            float4 skin = HullClipMap.SampleLevel(HullClipMapSampler, uv, 0);
+            float zBody = dot(rel, HullClipD.xyz);
+            // Retain water under the overhangs and above the deck.
+            return min(skin.b, skin.a) > 0.0 && zBody > skin.r && zBody < skin.g ? 0.0 : 1.0;
+        """, ["Displaced", "HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipH", "HullClipRect", "HullClipMap"],
+                     unreal.CustomMaterialOutputType.CMOT_FLOAT1, -450, 2300)
+        displaced = node(mat, unreal.MaterialExpressionWorldPosition, -850, 2300)
+        connect(displaced, "", cut, "Displaced")
+        for key in ("HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipH"):
+            connect(hull_nodes[key], "RGBA", cut, key)
+        connect(hull_rect, "RGBA", cut, "HullClipRect")
+        connect(hull_map, "", cut, "HullClipMap")
+        if not MEL.connect_material_property(cut, "", unreal.MaterialProperty.MP_OPACITY_MASK):
+            raise RuntimeError("Water ship pixel cut could not connect to Opacity Mask")
     interp = node(mat, unreal.MaterialExpressionVertexInterpolator, -400, -900)
     connect(wpo_long_n, "", interp, "")
     interp_h = node(mat, unreal.MaterialExpressionVertexInterpolator, -400, -800)
@@ -7075,8 +7120,14 @@ def build_water_v4():
     shore_contacts = tex("ShoreContacts", 3520)
     shore_response = vector(mat, "ShoreResponse", (0, 0, 0, 0), -1800, 3620)
     shade_common += ["ShoreContacts", "ShoreResponse"]
+    shade_code = V4_SHADE
+    if pixel_cut:
+        # Locate the wet edge in the same frame as the mask, including horizontal chop.
+        shade_common += ["Displaced", "HullClipH"]
+        shade_code = shade_code.replace("float3(p.xy, LongN.w) - HullClipA.xyz",
+                                        "(HullClipH.z > 1.5 ? Displaced * 0.01 : float3(p.xy, LongN.w)) - HullClipA.xyz")
     def shade_node(block, y):
-        return custom(mat, V4_SHADE.replace("FAR_WAKE_BLOCK", block).replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
+        return custom(mat, shade_code.replace("FAR_WAKE_BLOCK", block).replace("FOAM_MEAN", FOAM_MEAN).replace("HULL_NEAR_M", os.environ.get("HULL_NEAR_M", "0.35")).replace("HULL_NEAR_SPEC", os.environ.get("HULL_NEAR_SPEC", "0.5")).replace("HULL_NEAR_DARK", os.environ.get("HULL_NEAR_DARK", "1.2"))
                    .replace("STORM_FOAM_HOLES", os.environ.get("STORM_FOAM_HOLES", "0.3")).replace("STORM_FOAM_BUMP", os.environ.get("STORM_FOAM_BUMP", "1.0"))
                    .replace("STORM_CAP_VARY", os.environ.get("STORM_CAP_VARY", "0.8")).replace("STORM_CAP_RAG", os.environ.get("STORM_CAP_RAG", "0.06"))
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
@@ -7092,6 +7143,9 @@ def build_water_v4():
     shade_far = shade_node(far_wake_block(), 400)
     shade_plain = shade_node("float laneSlick = 0.0, laneWhite = 0.0;", 1000)
     shade = (shade_far, shade_plain)   # connect() feeds every input to both
+    if pixel_cut:
+        connect(displaced, "", shade, "Displaced")
+        connect(hull_nodes["HullClipH"], "RGBA", shade, "HullClipH")
     connect(shore_contacts, "", shade, "ShoreContacts")
     connect(shore_response, "RGBA", shade, "ShoreResponse")
     shade_out = {}

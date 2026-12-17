@@ -423,6 +423,7 @@ namespace
 {
 	// docs/frigate-teeth/: the release switch for the rings' snap leaving no velocity. 0 here ships the snap as it was.
 	int32 GRingSnapCalm = 1;
+	SailingArgs::FCachedFlag LargeHullArg(TEXT("SailingLargeHullWater"));
 	SailingArgs::FCachedFlag PatchSnapArg(TEXT("SailingCalmHullPatch"));
 	FAutoConsoleVariableRef CVarRingSnapCalm(TEXT("sailing.RingSnapCalm"), GRingSnapCalm,
 		TEXT("Ring snap calm (1 on, 0 off): when a water ring snaps to follow the camera, the scene is told it has no velocity, so that frame's sea is not smeared by motion blur and the anti-aliasing's history."));
@@ -1189,7 +1190,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		Place(FarPlane, Rings.Last()->GetComponentLocation() - FVector(0.f, 0.f, 10.f));
 	}
 	// Keep an existing hold until the opt-in patch has placed its mesh. A camera jump still releases here.
-	const bool bDeferSnapRelease = bSteadyCam && SnapMode == 3 && PatchSnapArg.Get() && HullPatch && HullPatch->IsVisible();
+	const bool bDeferSnapRelease = bSteadyCam && SnapMode == 3 && (PatchSnapArg.Get() || bShipFineWake) && HullPatch && HullPatch->IsVisible();
 	if (!bDeferSnapRelease) HoldSnapSimulation(bSnapGiven);
 	UpdateHullClip();
 
@@ -1993,7 +1994,15 @@ void AWaterSurface::UpdateHullClip()
 		bLongHull = FHullClipMap::FitsMesh(Hulls);
 		// -SailingHullClipFitCoarseOnly: the fit only under the coarser squares (the finest as built, whatever the camera).
 		static SailingArgs::FCachedFlag CoarseOnlyArg(TEXT("SailingHullClipFitCoarseOnly"));
-		if (HullClipFitOn() && bLongHull && Rings.Num() > 0)
+		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicHullClip"));
+		static SailingArgs::FCachedFlag PixelCutArg(TEXT("SailingShipPixelCut"));
+		// The optional masked build samples the original bottom in the pixel shader.
+		// Opaque assets always keep the fitted vertex cut, even with the flag set.
+		const bool bPixelCut = bLongHull && Tier >= 2 && LargeHullArg.Get() && PixelCutArg.Get()
+			&& !ClassicArg.Get() && GpuWakeWanted() && HullFlowOn() && WaterMaterial->GetBlendMode() == BLEND_Masked;
+		if (bUpload && bLongHull && LargeHullArg.Get() && PixelCutArg.Get())
+			UE_LOG(LogSailing, Display, TEXT("Large hull water cut: %s"), bPixelCut ? TEXT("pixel") : TEXT("vertex fallback"));
+		if (!bPixelCut && HullClipFitOn() && bLongHull && Rings.Num() > 0)
 		{
 			const FVector2D CamMap = SailingFrame::ToMap(GetWorld(), RingCamPos);
 			const double CamUp = SailingFrame::ToMapCm(GetWorld(), RingCamPos).Z / CmPerMeter;
@@ -2082,7 +2091,6 @@ void AWaterSurface::UpdateHullClip()
 		WaterMaterial->SetVectorParameterValue(TEXT("HullClipRect"),
 			FLinearColor(float(HullClip.X0), float(HullClip.Y0), float(HullClip.SizeX), float(HullClip.SizeY)));
 		// -SailingClassicHullClip: V7's flat 2 m drop over 80% of the deck plan (compare the pit it opened at the bow).
-		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicHullClip"));
 		auto Set = [this](const TCHAR* Name, double X, double Y, double Z, double W)
 		{
 			WaterMaterial->SetVectorParameterValue(Name, FLinearColor(float(X), float(Y), float(Z), float(W)));
@@ -2119,7 +2127,7 @@ void AWaterSurface::UpdateHullClip()
 		Set(TEXT("HullClipF"), S.AftLength, S.TransomBeamLoss, S.CenterY, S.BilgePower);
 		Set(TEXT("HullClipG"), S.WaterlineMidX, S.WaterlineHalfLength, M.HullDepth() * S.DepthScale, S.DepthOffset);
 		// w: the drop's cap (FHullClipMap::MaxDrop: deeper for a deep canoe like Bluebonnet's).
-		Set(TEXT("HullClipH"), S.BowOverhangSlope, S.SternOverhangSlope, ClassicArg.Get() ? 1.0 : 0.0, HullClip.MaxDrop());
+		Set(TEXT("HullClipH"), S.BowOverhangSlope, S.SternOverhangSlope, bPixelCut ? 2.0 : (ClassicArg.Get() ? 1.0 : 0.0), HullClip.MaxDrop());
 		return;
 	}
 }
@@ -2337,6 +2345,7 @@ void AWaterSurface::StopFineWake()
 	}
 	if (HullPatch) HullPatch->SetVisibility(false);
 	bFineWakeOn = false;
+	bShipFineWake = false;
 	bFineWakeReset = true;
 }
 
@@ -2346,8 +2355,11 @@ void AWaterSurface::UpdateFineWake(float Dt, bool bMainReset, const TArray<FWake
 	using namespace Sailing::HullFlow;
 	// High and Ultra only (Bean, Nov 25: the finest bow detail there); never past half the main grid's cell (the frigate).
 	const int32 N = bUltraDetail ? kFineCellsUltra : kFineCellsHigh;
-	const float Cell = FineCellFor(N, bUltraDetail ? kFineBaseUltra : kFineBaseHigh, WakePlayerLength);
-	if (Tier < 2 || WakePlayerLength <= 0.f || !FineWorthIt(Cell, Wake.CellSize()) || !WaterMaterial)
+	const bool bShip = LargeHullArg.Get() && WakePlayerLength >= FHullClipMap::FitMinLength;
+	const float Cell = bShip ? ShipCellFor(N, WakePlanRadius)
+		: FineCellFor(N, bUltraDetail ? kFineBaseUltra : kFineBaseHigh, WakePlayerLength);
+	const bool bUseful = bShip ? ShipWorthIt(Cell, Wake.CellSize()) : FineWorthIt(Cell, Wake.CellSize());
+	if (Tier < 2 || WakePlayerLength <= 0.f || !bUseful || !WaterMaterial)
 	{
 		StopFineWake();
 		return;
@@ -2358,6 +2370,8 @@ void AWaterSurface::UpdateFineWake(float Dt, bool bMainReset, const TArray<FWake
 		FineWake.FollowShare = kFineFollowShare;
 		bFineWakeReset = true;
 	}
+	if (bShip != bShipFineWake) bFineWakeReset = true;
+	bShipFineWake = bShip;
 	const bool bReset = bFineWakeReset || !FineWakeMap || FineWakeN != N || !FMath::IsNearlyEqual(FineWakeCell, Cell, 1e-5f);
 	if (bReset)
 	{
@@ -2382,7 +2396,12 @@ void AWaterSurface::UpdateFineWake(float Dt, bool bMainReset, const TArray<FWake
 	if (bReset || bMainReset || !bFineWakeOn)
 	{
 		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), FineWakeMap);
-		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), 2.f);
+		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), bShip ? 3.f : 2.f);
+		if (bShip)
+		{
+			UE_LOG(LogSailing, Display, TEXT("Large hull water: %.2f m hull, %d cells at %.3f m, main %.3f m"),
+				WakePlayerLength, N, Cell, Wake.CellSize());
+		}
 	}
 
 	FSailingWakeInputs In;
@@ -2429,7 +2448,8 @@ void AWaterSurface::UpdateFineWake(float Dt, bool bMainReset, const TArray<FWake
 void AWaterSurface::UpdateHullPatch()
 {
 	using namespace Sailing::HullFlow;
-	const int32 MaxQuads = bUltraDetail ? kPatchQuadsUltra : kPatchQuadsHigh;
+	const int32 MaxQuads = bShipFineWake ? (bUltraDetail ? kShipQuadsUltra : kShipQuadsHigh)
+		: (bUltraDetail ? kPatchQuadsUltra : kPatchQuadsHigh);
 	const float BaseSpacing = bUltraDetail ? kPatchSpacingUltra : kPatchSpacingHigh;
 	const float Spacing = PatchSpacingFor(FineWakeN, FineWakeCell, MaxQuads, BaseSpacing);
 	const int32 Quads = PatchQuadsFor(FineWakeN, FineWakeCell, MaxQuads, BaseSpacing);
@@ -2485,7 +2505,7 @@ void AWaterSurface::UpdateHullPatch()
 	const FVector At(W.X, W.Y, GetActorLocation().Z);
 	bHullPatchMoved = !bBuildPatch && HullPatch->IsVisible() && !HullPatch->GetComponentLocation().Equals(At, 0.01);
 	// A recenter moves the mesh under a world-space surface, just like a ring.
-	if (bHullPatchMoved && bWaterCameraSteady && PatchSnapArg.Get() && RingSnapMode() == 3)
+	if (bHullPatchMoved && bWaterCameraSteady && (PatchSnapArg.Get() || bShipFineWake) && RingSnapMode() == 3)
 	{
 		HoldSnapSimulation(true);
 		const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionVectorSimulation"));
@@ -2581,6 +2601,7 @@ void AWaterSurface::GatherWakeHulls(TSharedPtr<TArray<FHullShape>, ESPMode::Thre
 	static SailingArgs::FCachedFlag ClassicWakeGridArg(TEXT("SailingClassicWakeGrid"));
 	{
 		float PlayerLength = 0.f, Nearest = 5.f;
+		WakePlanRadius = 0.f;
 		for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It)
 		{
 			if (It->bGhost) continue;
@@ -2589,7 +2610,15 @@ void AWaterSurface::GatherWakeHulls(TSharedPtr<TArray<FHullShape>, ESPMode::Thre
 			if (Dist >= Nearest) continue;
 			Nearest = Dist;
 			PlayerLength = 0.f;
-			for (const FHullShape& S : It->GetBoatModel().GetConfig().Hulls) PlayerLength = FMath::Max(PlayerLength, float(S.BowX - S.SternX));
+			WakePlanRadius = 0.f;
+			for (const FHullShape& S : It->GetBoatModel().GetConfig().Hulls)
+			{
+				PlayerLength = FMath::Max(PlayerLength, float(S.BowX - S.SternX));
+				if (LargeHullArg.Get())
+				{
+					WakePlanRadius = FMath::Max(WakePlanRadius, HullFlow::ShipRadius(S.BowX, S.SternX, S.CenterY, S.MaxHalfBeam));
+				}
+			}
 		}
 		// docs/gpu-water/ part 3: her length sizes the fine hull grid too.
 		WakePlayerLength = PlayerLength;
