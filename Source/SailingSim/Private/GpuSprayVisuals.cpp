@@ -112,7 +112,9 @@ bool AWaterSurface::BeginGpuSpray(double SimTime, const FVector2D& CamM)
 		float Stride = 0.f;
 		bGpuSprayRowUV = GpuSprayMaterial->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("SprayTexelsPerSlot")), Stride);
 		if (!bGpuSprayRowUV)
+		{
 			UE_LOG(LogTemp, Warning, TEXT("GPU spray: legacy slot UVs, capped at 2048. Rebuild build_spray_gpu for the full Ultra pool."));
+		}
 		else if (Stride != float(kTexels))
 		{
 			UE_LOG(LogTemp, Warning, TEXT("GPU spray: unexpected material stride %.1f, using CPU spray"), Stride);
