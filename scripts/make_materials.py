@@ -5143,6 +5143,7 @@ RAIN_HITS_CODE = """
 float2 rhS = 0.0;
 float rhVar = 0.0;
 float rainFar = 0.10 * Rain;
+float rainMist = 0.0;
 float2 rhDx = ddx(p.xy), rhDy = ddy(p.xy);
 float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhDy)) / 16.0);
 [branch] if (Rain > 0.01 && RainHits.x > 0.0)
@@ -5248,6 +5249,13 @@ float rhFoot = max(min(length(rhDx), length(rhDy)), max(length(rhDx), length(rhD
     }
     // Far off the specks are a pale veil by their count (40 in a million of the surface per hit a second, 12% at most).
     rainFar = min(RainHits.z * 4.0e-5, 0.12) * RainHits.x * (1.0 - 0.6 * rsDrawn);
+    // Mist (step 2): in a downpour the splashes' spray hangs over the water as a pale haze. From 15 mm/h (1,500 hits) to
+    // full at 100 (4,000), gathering with distance (30 m: the first look, at 80 m, showed nothing from a boat, whose
+    // water past 80 m is a sliver under the horizon) and only where the eye looks along the water (two thirds of a
+    // radian down and it is gone): up close and looking down the hits themselves show. RainLineA.w is its gain.
+    float rmLow = saturate(1.0 - 1.5 * abs(cam.z - p.z) / max(dist, 1.0));
+    rainMist = 0.22 * RainLineA.w * RainHits.x * saturate((RainHits.z - 1500.0) / 2500.0) * (1.0 - exp(-dist / 30.0)) * rmLow;
+    rainFar += rainMist;
 }
 """
 
@@ -5294,6 +5302,18 @@ HULL_WASH = """
     }
 """
 
+# docs/rain-hits/ (step 2), the rain line: where a front carries the rain (a storm, a squall) the rain is local. RainLine is
+# the front's travel (x, y: map frame), the edge's place along it (z, m) and its half width (w, m; 0 = no line: one rain
+# for the whole water, as before); RainLineA and RainLineB are the rain before and past the edge (x the amount, y the ring
+# hits, z the stipple hits: SailingRainLine::FitRainLine, AWaterSurface). Everything after this reads the local rain: the
+# hits, the matte water, the calm's smoothing, the veil. Mirrored by SailingRainLine::Amount and check_rain_hits.py.
+RAIN_LINE_CODE = """
+float rlT = smoothstep(-max(RainLine.w, 1.0), max(RainLine.w, 1.0), dot(p.xy, RainLine.xy) - RainLine.z);
+float rlOn = step(0.5, RainLine.w);
+Rain = lerp(Rain, lerp(RainLineA.x, RainLineB.x, rlT), rlOn);
+RainHits.yz = lerp(RainHits.yz, lerp(RainLineA.yz, RainLineB.yz, rlT), rlOn);
+"""
+
 V4_SHADE = HASH12_HLSL + """
 FoamTone = 1.0;
 WakeBubble = 0.0;
@@ -5302,7 +5322,7 @@ Bubble = 0.0;   // docs/foam-memory/ (O4): how freshly the water broke here, for
 float3 p = P * 0.01;
 float3 cam = Cam * 0.01;
 float dist = distance(p.xy, cam.xy);
-float detailK = WakeFlow.x * (1.0 - smoothstep(35.0,110.0,dist / clamp(WakeFlow.w/10.0,1.0,2.5))) * (1.0 - StormWater.x);
+""" + RAIN_LINE_CODE + """float detailK = WakeFlow.x * (1.0 - smoothstep(35.0,110.0,dist / clamp(WakeFlow.w/10.0,1.0,2.5))) * (1.0 - StormWater.x);
 float fade = saturate(1.0 - dist / Fade);
 // The long waves, from the vertices (V4_WPO).
 float sx = LongN.x, sy = LongN.y;
@@ -6254,11 +6274,13 @@ Spec *= (1.0 - 0.23 * shelter) * (1.0 - 0.25 * BedClear);
 // W8: -SailingDebugFoam: the whitecaps alone, for counting on a screenshot (docs/water-8/whitecaps). A pixel is foam with
 // the probability of its whitecap cover (a fixed hash of the pixel, so the temporal AA keeps it binary); the water is
 // black (no reflection, albedo cut through Dark), flat.
-[branch] if (DebugFoam > 0.0)
+[branch] if (DebugFoam > 0.0 || RainLineB.w > 0.5)
 {
     float hsh = WHASH(floor(Parameters.SvPosition.xy));
     // 1: the whitecaps (crests and their residue); 2: the crests alone; 3: where the fold is under the threshold.
     Foam = DebugFoam > 3.5 ? persist : (DebugFoam > 2.5 ? step(Jt, capThr) : step(hsh + 1e-4, DebugFoam > 1.5 ? crest : caps));   // 4: the W4 foam grid
+    // Probe the actual local amount or the mist before whitecaps saturate the result.
+    if (RainLineB.w > 0.5) Foam = lerp(Rain, saturate(rainMist / 0.22), step(1.5, RainLineB.w));
     FoamTone = 1.0;
     Spec = 0.0;
     Dark = 1.0 / 0.35;
@@ -6473,7 +6495,7 @@ def build_water_v4():
                    .replace("STORM_CAP_VARY", os.environ.get("STORM_CAP_VARY", "0.8")).replace("STORM_CAP_RAG", os.environ.get("STORM_CAP_RAG", "0.06"))
                    .replace("STORM_CAP_RIM", os.environ.get("STORM_CAP_RIM", "1.2")).replace("STORM_CAP_CORE", os.environ.get("STORM_CAP_CORE", "0.3"))
                    .replace("STORM_FACE_TILT", os.environ.get("STORM_FACE_TILT", "0.35")).replace("STORM_FOAM_OPACITY", os.environ.get("STORM_FOAM_OPACITY", "0.35"))
-                   .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "RainHits", "RainHitsP", "FoamThreshold",
+                   .replace("STORM_CREST_LIFT", os.environ.get("STORM_CREST_LIFT", "2.0")).replace("STORM_TROUGH_DARK", os.environ.get("STORM_TROUGH_DARK", "0.6")), shade_common + ["HullClipA", "HullClipB", "HullClipC", "HullClipD", "HullClipMap", "HullClipRect", "HullClipV", "LongN", "DetailB", "RippleB", "CapillaryB", "CapillaryP", "Gust", "GustRect", "WindP", "Rain", "RainHits", "RainHitsP", "RainLine", "RainLineA", "RainLineB", "FoamThreshold",
                                                   "WindFar", "WindFarRect", "WindSlow", "WindRowFade", "GustPrev", "WindFarPrev", "WindBlend", "Polarized", "Glitter", "DebugFoam", "DetailC", "CapT", "CapCal", "CapCalFar", "FoamGrid", "FoamGridRect", "FarCapSprites", "FoamTex", "FoamLife", "StormWater", "LongH", "FarCaps", "FarWakeMap", "FarWakeRect", "TouchRings", "TouchP",
                                                   "FoamMemory", "FoamMemoryRect", "FoamMemoryP", "WakeFlow", "WakeHull0", "WakeHull1", "WakeHull2"],
                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -700, y,
@@ -6575,6 +6597,10 @@ def build_water_v4():
     # docs/rain-hits/: the hits' counts and the tier's plan (AWaterSurface, SailingRainHits). The defaults are the old rings.
     connect(vector(mat, "RainHits", (0, 0, 0, 0), -1800, 1050), "RGBA", shade, "RainHits")
     connect(vector(mat, "RainHitsP", (2, 12, 1, 30), -1800, 1100), "RGBA", shade, "RainHitsP")
+    # The rain line (step 2): off by default (w 0), so the water has one rain.
+    connect(vector(mat, "RainLine", (1, 0, 0, 0), -1800, 1150), "RGBA", shade, "RainLine")
+    connect(vector(mat, "RainLineA", (0, 0, 0, 0), -1800, 1200), "RGBA", shade, "RainLineA")
+    connect(vector(mat, "RainLineB", (0, 0, 0, 0), -1800, 1250), "RGBA", shade, "RainLineB")
     connect(thr, "", shade, "FoamThreshold")
 
     # Surface: foam on top (opaque, white, rough); the water body itself is light the water absorbs and scatters.

@@ -714,6 +714,14 @@ private:
 	std::vector<float> HullClipMargins;
 	bool bLongHull = false;   // the player's boat has a hull of 20 m or more (FHullClipMap::FitsMesh), set by UpdateHullClip
 	FVector RingCamPos = FVector::ZeroVector;
+	// The rain line (RainLine.h): M_WaterV4's RainLine (travel x, y, edge m, half width m; w 0 = off) and the rain on each
+	// side (amount, ring hits, stipple hits), refitted four times per simulation second.
+	double RainLineTime = -1.0;
+	FVector2D RainLineCamera = FVector2D::ZeroVector;
+	int32 RainLineSamples = 0;
+	FLinearColor RainLineV = FLinearColor(1.f, 0.f, 0.f, 0.f);
+	FLinearColor RainLineA = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	FLinearColor RainLineB = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	// Hold motion-vector simulation for ring snaps and opt-in patch placement.
 	void HoldSnapSimulation(bool bOn);
 	bool bSnapSimulationHeld = false;

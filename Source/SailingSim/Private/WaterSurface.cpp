@@ -2,6 +2,7 @@
 #include "BiminiScenery.h"
 #include "HullFlow.h"
 #include "RainHits.h"
+#include "RainLine.h"
 #include "GreenWater.h"
 #include "GaleSpray.h"
 #include "SailingFrame.h"
@@ -4650,6 +4651,67 @@ void AWaterSurface::UpdateMaterial()
 		const FLinearColor Hits = SailingRainHits::Params(GM->GetWeatherState().Rain, ClassicRainHitsArg.Get() || !bV4, RainHitsGain, DebugRainHitsArg.Get());
 		WaterMaterial->SetVectorParameterValue(TEXT("RainHits"), Hits);
 		WaterMaterial->SetVectorParameterValue(TEXT("RainHitsP"), bRainHitsPlan ? RainHitsPlan : SailingRainHits::TierParams(HitsTier));
+		// The rain line (RainLine.h, step 2): the rain's edge on the water where a front carries the rain. Sampled along the
+		// front's travel through the camera four times a second; -SailingNoRainLine keeps one rain for the whole water.
+		{
+			static SailingArgs::FCachedFlag FrontArg(TEXT("SailingRainFront"));
+			static SailingArgs::FCachedFlag NoRainLineArg(TEXT("SailingNoRainLine"));
+			static SailingArgs::FOnce RainMistParsed;
+			static float RainMistGain = 0.f;
+			static int32 Probe = 0;
+			if (RainMistParsed.Take())
+			{
+				RainMistGain = FrontArg.Get() ? 1.f : 0.f;
+				FParse::Value(SailingArgs::Dev(), TEXT("SailingRainMist="), RainMistGain);
+				Probe = 0;
+				FParse::Value(SailingArgs::Dev(), TEXT("SailingRainProbe="), Probe);
+			}
+			const Sailing::FWeatherState& WS = GM->GetWeatherState();
+			double EdgeAdvance = 0.0;
+			const bool bEnabled = bV4 && !ClassicRainHitsArg.Get();
+			if (bEnabled && FrontArg.Get() && WS.Front.bActive && WS.bStormRain && !NoRainLineArg.Get())
+			{
+				const double Now = GM->GetSimTime();
+				const FVector2D CamMapM = SailingFrame::ToMap(GetWorld(), RingCamPos);
+				if (!RainLineSamples || Now < RainLineTime || Now - RainLineTime >= 0.25 ||
+					(CamMapM - RainLineCamera).SizeSquared() > 25.0 * 25.0)
+				{
+					RainLineTime = Now;
+					RainLineCamera = CamMapM;
+					const double DirX = FMath::Cos(FMath::DegreesToRadians(WS.Front.MoveDegrees)), DirY = FMath::Sin(FMath::DegreesToRadians(WS.Front.MoveDegrees));
+					const double S0 = CamMapM.X * DirX + CamMapM.Y * DirY;
+					auto Sample = [&](double S) { return WS.RainAt(CamMapM.X + (S - S0) * DirX, CamMapM.Y + (S - S0) * DirY, Now); };
+					const SailingRainLine::FLine Line = SailingRainLine::FitRainLine(Sample, S0, 3000.0);
+					RainLineV = FLinearColor(float(DirX), float(DirY), float(Line.EdgeS), Line.bOn ? float(Line.HalfWidthM) : 0.f);
+					const FLinearColor HA = SailingRainHits::Params(Line.RainA, false, RainHitsGain, false), HB = SailingRainHits::Params(Line.RainB, false, RainHitsGain, false);
+					RainLineA = FLinearColor(float(Line.RainA), HA.G, HA.B, 0.f);
+					RainLineB = FLinearColor(float(Line.RainB), HB.G, HB.B, 0.f);
+					if (RainLineSamples % 4 == 0 && (DebugRainHitsArg.Get() || Probe > 0))
+					{
+						const double Dry = FRotator::ClampAxis(WS.Front.MoveDegrees + (Line.RainA < Line.RainB ? 180.0 : 0.0));
+						SAIL_LOG(Display, TEXT("Rain line %s: camera %.3f, fitted %.3f, edge offset %.0f m along travel, half width %.0f m, dry bearing %.1f, wet %.1f, mist %.2f"),
+							Line.bOn ? TEXT("on") : TEXT("off"), Sample(S0), SailingRainLine::Amount(Line, S0, WS.Rain),
+							Line.bOn ? Line.EdgeS - S0 : 0.0, Line.HalfWidthM, Dry, FRotator::ClampAxis(Dry + 180.0), RainMistGain);
+					}
+					++RainLineSamples;
+				}
+				// FGustFront::DistanceAhead translates continuously between fits.
+				// Recorded radar has its own clock and motion.
+				if (!WS.Day) EdgeAdvance = (Now - RainLineTime) * WS.Front.SpeedMs;
+			}
+			else
+			{
+				RainLineSamples = 0;
+				RainLineV = FLinearColor(1.f, 0.f, 0.f, 0.f);
+			}
+			RainLineA.A = bEnabled ? FMath::Max(RainMistGain, 0.f) : 0.f;
+			RainLineB.A = bEnabled ? float(FMath::Clamp(Probe, 0, 2)) : 0.f;
+			FLinearColor MovingLine = RainLineV;
+			MovingLine.B += float(EdgeAdvance);
+			WaterMaterial->SetVectorParameterValue(TEXT("RainLine"), MovingLine);
+			WaterMaterial->SetVectorParameterValue(TEXT("RainLineA"), RainLineA);
+			WaterMaterial->SetVectorParameterValue(TEXT("RainLineB"), RainLineB);
+		}
 		static int32 RainHitsLogged = 0;
 		if (DebugRainHitsArg.Get() && (++RainHitsLogged % 120) == 0)
 		{
