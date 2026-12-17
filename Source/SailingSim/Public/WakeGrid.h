@@ -187,6 +187,14 @@ public:
 	 *  without): diffusion thins the white below M_WaterV4's foam threshold, so it lasts longer and reads as aerated wash. */
 	float FoamDiffusion = 0.12f;
 	float FoamSpreadLife = 7.f;
+	/** Foam at the hull (docs/wake-foam-hull/): the spread neither drains white into the water under a hull (her bottom is
+	 *  a wall to it, not a sink) nor thins the white her stern stamps in the step it is laid, so the wake stays joined to her
+	 *  transom and opens out only behind it. Off: the first spread (61ee44f67), whose zeroed hull cells pulled the white
+	 *  away from her stern (weaker contact at the transom in the Dec 17 A/B). -SailingClassicFoamContact turns it off. */
+	bool bFoamHullContact = true;
+	/** How long (s) the white her stern stamps holds against the spread (fading as exp(-t / this)): the first metre or two
+	 *  astern stay as white as without the spread, then the band opens out. */
+	float FoamContactSeconds = 0.8f;
 	/** The tunnel share (0..1) of a map point for a hull: inside the water between her hulls, fading over her ends. For the tests. */
 	float TunnelAt(const FHull& Hull, const FVector2D& Point) const;
 	/** docs/frigate-teeth/: a deep hull's push scaled to the head the surface can hold (kFitHead). Off: the counted draft
@@ -224,6 +232,7 @@ private:
 	TArray<float> StirMid, PrevStirMid;       // as Stir, fading to 0 toward her sides: where her bubble trail starts
 	TArray<float> LaneStamp, PrevLaneStamp;   // per cell, this step and the last: the foam a fitted hull over it leaves as she passes (0 for the others)
 	TArray<float> LaneFoam;                   // per cell: a fitted hull's lane (0..1), lasting longer than FoamField's own decay
+	TArray<float> FoamFloor;                  // per cell: the white a hull's stern stamped, fading over FoamContactSeconds (kept through the spread)
 	TArray<float> NearStir;                   // per cell, this step: the fastest hull within reach of it (0..1, as Stir)
 	TArray<float> NearFroude;                 // per cell, this step: the highest length Froude number of a hull within reach
 	TArray<float> NearBowFoam;                // per cell, this step: the most a nearby hull's bow wave spills white (BowFoamShare)

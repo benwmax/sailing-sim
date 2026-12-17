@@ -2672,6 +2672,8 @@ void AWaterSurface::ApplyWakeSwitches(FWakeGrid& Grid)
 	Grid.bTunnelFoam = BowWave4On();
 	static SailingArgs::FCachedFlag ClassicWakeFoamArg(TEXT("SailingClassicWakeFoam"));
 	Grid.bFoamSpread = !ClassicWakeFoamArg.Get();
+	static SailingArgs::FCachedFlag ClassicFoamContactArg(TEXT("SailingClassicFoamContact"));
+	Grid.bFoamHullContact = !ClassicFoamContactArg.Get();
 	// docs/frigate-teeth/: -SailingClassicWakePush is the wake as before; -SailingNoWakeFill keeps the fitted push and
 	// draws her depression under her as before (which of the two changed a still).
 	static SailingArgs::FCachedFlag NoWakeFillArg(TEXT("SailingNoWakeFill"));

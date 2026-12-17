@@ -98,7 +98,7 @@ void FWakeGrid::Init(int32 InN, float InCell)
 	N = InN;
 	Cell = InCell;
 	const int32 NN = N * N;
-	for (TArray<float>* A : { &H, &Velocity, &Pressure, &Depth, &PrevDepth, &Push, &Fill, &LaneStamp, &PrevLaneStamp, &LaneFoam, &FoamField, &SlickField, &SlickScratch, &Stir, &PrevStir, &NearStir, &NearFroude, &NearBowFoam, &Tunnel, &StirMid, &PrevStirMid }) A->Init(0.f, NN);
+	for (TArray<float>* A : { &H, &Velocity, &Pressure, &Depth, &PrevDepth, &Push, &Fill, &LaneStamp, &PrevLaneStamp, &LaneFoam, &FoamFloor, &FoamField, &SlickField, &SlickScratch, &Stir, &PrevStir, &NearStir, &NearFroude, &NearBowFoam, &Tunnel, &StirMid, &PrevStirMid }) A->Init(0.f, NN);
 	NearClamp.Init(kMaxHeight, NN);
 	FoldField.Init(1.f, NN);
 	Spectrum.SetNumZeroed(NN);
@@ -213,7 +213,7 @@ void FWakeGrid::Follow(const FVector2D& Point)
 		}
 		A = MoveTemp(B);
 	};
-	for (TArray<float>* A : { &H, &Velocity, &Depth, &PrevDepth, &Fill, &FoamField, &SlickField, &Stir, &StirMid, &LaneStamp, &LaneFoam }) Shift(*A);
+	for (TArray<float>* A : { &H, &Velocity, &Depth, &PrevDepth, &Fill, &FoamField, &FoamFloor, &SlickField, &Stir, &StirMid, &LaneStamp, &LaneFoam }) Shift(*A);
 }
 
 float FWakeGrid::FitScale(float CanoeDepth, float Head)
@@ -705,6 +705,7 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			// Christmas water (docs/xmas-water/): spread foam is thinner, so it lasts longer (the stirred water's bubbles
 			// rise for seconds after the white has opened out): FoamSpreadLife with the spread on, 4 s as before off.
 			const float kFoamLife = bFoamSpread ? FoamSpreadLife : 4.f;
+			const float ContactDecay = FMath::Exp(-Dt / FMath::Max(FoamContactSeconds, 0.01f));
 			float Churn = FMath::Max(0.f, Rate - kFoamRate) * 1.2f + (PrevDepth[I] > 0.04f && Depth[I] < 0.005f ? 4.f * PrevDepth[I] : 0.f);
 			// Bow wave 2 (docs/bow-wave/): her bow wave's crest standing against her side spills white once she is fast for her
 			// length: open water beside a cell under her, raised past 1.5 cm, from a length Froude number of 0.30 (a J/22 at
@@ -739,9 +740,13 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			// over kFoamLife: the bubbles over two or three lengths, the residue a few more (0.7 down her middle, Bean
 			// Nov 5: the first 0.35 was too faint from the chase camera). Only while a hull is still there and moving
 			// (NearStir), so a boat that stops dead, is moved or leaves the list leaves no hull-shaped stamp.
+			// docs/wake-foam-hull/: the stamp fades over FoamContactSeconds, holding the spread off the water just astern.
+			FoamFloor[I] *= ContactDecay;
 			if (PrevStir[I] > 0.f && Stir[I] == 0.f)
 			{
-				Foam = FMath::Max(Foam, 0.7f * FMath::Min(PrevStirMid[I], NearStir[I]));
+				const float Stamp = 0.7f * FMath::Min(PrevStirMid[I], NearStir[I]);
+				FoamFloor[I] = FMath::Max(FoamFloor[I], Stamp);
+				Foam = FMath::Max(Foam, Stamp);
 				if (PrevLaneStamp[I] > 0.f) LaneFoam[I] = FMath::Max(LaneFoam[I], FMath::Min(PrevLaneStamp[I], NearStir[I]));
 			}
 			// docs/frigate-teeth/: a fitted hull's lane. Her wake was white for lengths astern because the surface thrashed at the
@@ -796,10 +801,16 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			{
 				const int32 I = R * N + C;
 				const float F = FoamField[I];
-				const float Up = R > 0 ? FoamField[I - N] : F, Down = R < N - 1 ? FoamField[I + N] : F;
-				const float Left = C > 0 ? FoamField[I - 1] : F, Right = C < N - 1 ? FoamField[I + 1] : F;
+				// docs/wake-foam-hull/: a neighbour under a hull is a wall (it reads as this cell: no flow either way), not
+				// the zero it holds, which drained the white at her stern into her bottom every step.
+				auto Side = [&](bool bIn, int32 J) { return !bIn ? F : (bFoamHullContact && Depth[J] > 0.005f ? F : FoamField[J]); };
+				const float Up = Side(R > 0, I - N), Down = Side(R < N - 1, I + N);
+				const float Left = Side(C > 0, I - 1), Right = Side(C < N - 1, I + 1);
 				// Water under a hull keeps none (Depth: she is there), so the spread never paints her bottom.
-				SlickScratch[I] = Depth[I] > 0.005f ? 0.f : FMath::Clamp(F + FoamMix * (Up + Down + Left + Right - 4.f * F), 0.f, 1.f);
+				float S = FMath::Clamp(F + FoamMix * (Up + Down + Left + Right - 4.f * F), 0.f, 1.f);
+				// The white her stern laid holds for its first moments (FoamFloor): it opens out behind her, not at her transom.
+				if (bFoamHullContact) S = FMath::Max(S, FoamFloor[I]);
+				SlickScratch[I] = Depth[I] > 0.005f ? 0.f : S;
 			}
 		});
 		Swap(FoamField, SlickScratch);
