@@ -701,7 +701,10 @@ void FWakeGrid::StepOnce(float Dt, const TArray<FHull>& Hulls)
 			const float CellLimit = FMath::Max(NearClamp[I], Limit);
 			const float Kept = FMath::Clamp(Next, -CellLimit, CellLimit);
 			const float Rate = FMath::Abs(Kept - Old) / Dt;
-			constexpr float kFoamRate = 0.25f, kFoamLife = 4.f;
+			constexpr float kFoamRate = 0.25f;
+			// Christmas water (docs/xmas-water/): spread foam is thinner, so it lasts longer (the stirred water's bubbles
+			// rise for seconds after the white has opened out): FoamSpreadLife with the spread on, 4 s as before off.
+			const float kFoamLife = bFoamSpread ? FoamSpreadLife : 4.f;
 			float Churn = FMath::Max(0.f, Rate - kFoamRate) * 1.2f + (PrevDepth[I] > 0.04f && Depth[I] < 0.005f ? 4.f * PrevDepth[I] : 0.f);
 			// Bow wave 2 (docs/bow-wave/): her bow wave's crest standing against her side spills white once she is fast for her
 			// length: open water beside a cell under her, raised past 1.5 cm, from a length Froude number of 0.30 (a J/22 at

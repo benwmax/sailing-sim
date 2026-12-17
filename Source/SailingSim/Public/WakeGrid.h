@@ -183,8 +183,10 @@ public:
 	 *  bubbles: thin foam shows only in the bubble patches). Off for the tests' grids, which hold the foam as it was;
 	 *  AWaterSurface turns it on (-SailingClassicWakeFoam keeps it off). */
 	bool bFoamSpread = false;
-	/** The spread (m^2/s) and how much longer spread foam lasts than the fresh (the residue keeps its share). */
-	float FoamDiffusion = 0.35f;
+	/** The spread (m^2/s: a stripe 0.6 m wide is about 2 m of thin white 2 s astern) and the foam's life with it on (s; 4
+	 *  without): diffusion thins the white below M_WaterV4's foam threshold, so it lasts longer and reads as aerated wash. */
+	float FoamDiffusion = 0.12f;
+	float FoamSpreadLife = 7.f;
 	/** The tunnel share (0..1) of a map point for a hull: inside the water between her hulls, fading over her ends. For the tests. */
 	float TunnelAt(const FHull& Hull, const FVector2D& Point) const;
 	/** docs/frigate-teeth/: a deep hull's push scaled to the head the surface can hold (kFitHead). Off: the counted draft

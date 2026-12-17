@@ -161,8 +161,8 @@ bool FWaterTouchGridTest::RunTest(const FString&)
 #if WITH_DEV_AUTOMATION_TESTS
 /**
  * Christmas water (docs/xmas-water/): with bFoamSpread the white water opens out as it ages: after two seconds the patch a
- * kick leaves reaches wider than without it, its peak is lower, and the total white is about what it was (the spread moves
- * foam, it doesn't make any; the fresh foam's own decay takes the same share either way).
+ * kick leaves reaches wider than without it, its peak is lower, and the spread loses no white (it moves foam, it makes
+ * none): the total is at least what it was, and no more than its longer life (FoamSpreadLife against 4 s) allows.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWakeFoamSpreadTest, "SailingSim.Visual.WakeFoamSpread", WaterTouchTestsLocal::Flags)
 bool FWakeFoamSpreadTest::RunTest(const FString&)
@@ -200,7 +200,10 @@ bool FWakeFoamSpreadTest::RunTest(const FString&)
 	TestTrue(TEXT("Something to spread"), SumOff > 0.5);
 	TestTrue(TEXT("Spread reaches wider"), ReachOn > ReachOff + 0.2f);
 	TestTrue(TEXT("Spread peak is lower"), PeakOn < PeakOff);
-	TestTrue(TEXT("About the same white overall (within 15%)"), FMath::Abs(SumOn - SumOff) < 0.15 * SumOff);
+	const double Steps = 61.0 * FWakeGrid::kStepSeconds;
+	const double LifeGain = FMath::Exp(Steps * (1.0 / 4.0 - 1.0 / double(FWakeGrid().FoamSpreadLife)));
+	TestTrue(TEXT("No white lost to the spread"), SumOn >= 0.97 * SumOff);
+	TestTrue(*FString::Printf(TEXT("No more white than the longer life gives (x%.2f)"), LifeGain), SumOn <= 1.03 * LifeGain * SumOff);
 	return true;
 }
 #endif
