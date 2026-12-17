@@ -1,6 +1,7 @@
 #include "WaterSurface.h"
 #include "BowSplit.h"
 #include "BowSplitSwitch.h"
+#include "BowImpactSwitch.h"
 #include "BiminiScenery.h"
 #include "HullFlow.h"
 #include "RainHits.h"
@@ -3443,6 +3444,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	// Bow split (docs/bow-split/, BowSplit.h; -SailingClassicBowSplit): the wings and peel favour her lee side more strongly,
 	// and at speed the apparent wind tears fine mist off her bow wave.
 	const bool bBowSplit = SailingBowSplit::On();
+	// Bow impact timing (BowImpact.h; -SailingClassicBowImpact): a hard forward entry throws its jet at the contact and the
+	// rest of its water as the bow buries, a beat later, more for a bow falling back out of the air.
+	const bool bBowImpact = bBowSplit && SailingBowImpact::On();
 	int32 BowHeld = 0;
 	if (bBowCrash) for (const FDroplet& D : Droplets) BowHeld += D.bBowCrash;
 	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
@@ -3654,6 +3658,27 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const float Stem = E.bFore ? (E.Index == 0 ? 1.f : E.Index == 1 ? 0.6f : 0.f) : 0.f;
 				const bool bSideSlap = E.Kind == Sailing::EBowCrashKind::Slap && !E.bFore;
 				const int32 Sheets = FMath::Max(1, N / 3);
+				// Bow impact timing: the prompt jet now (all the sheets, the jet's share of the drops), the plunge's drops and
+				// mist queued in her body frame for BowImpactDelaySeconds (falling back to all at once when the queue is full).
+				int32 NowDrops = N;
+				bool bPlungeQueued = false;
+				if (bBowImpact && E.Kind == Sailing::EBowCrashKind::Entry && E.bFore)
+				{
+					const int32 Prompt = FMath::RoundToInt(float(N) * float(Sailing::BowImpactPromptShare(E.Closing)));
+					if (Prompt < N)
+					{
+						Sailing::FBowPlunge Plunge;
+						Plunge.Release = T + Sailing::BowImpactDelaySeconds(E.Closing, E.HalfBeam);
+						Plunge.Hull = E.Hull;
+						Plunge.Body = E.Body;
+						Plunge.Side = E.Side;
+						Plunge.Closing = E.Closing;
+						Plunge.HalfBeam = E.HalfBeam;
+						Plunge.Count = FMath::RoundToInt(float(N - Prompt) * float(Sailing::BowImpactReentryGain(E.DrySeconds)));
+						Plunge.bStem = Stem > 0.f;
+						if (SailingBowImpact::QueueFor(*It).Push(Plunge)) { NowDrops = Prompt; bPlungeQueued = true; }
+					}
+				}
 				// Reference footage (water/visuals-dec4/reference-targets.md A1): a hard slam's wings clear the deck by half a
 				// beam to a beam; Wagner's wedge entry sends the water off faster than the bow falls (1.6x at 45 deg deadrise,
 				// 2.7x at 30). So past 1.2 m/s the bow's up-speed range grows from 0.8-2.2 to 1.2-3.5 times the closing speed,
@@ -3661,7 +3686,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const float Wedge = bSideSlap ? 0.f : FMath::Clamp((C - 1.2f) / 0.8f, 0.f, 1.f);
 				const float UpLo = FMath::Lerp(0.8f, 1.2f, Wedge), UpHi = FMath::Lerp(2.2f, 3.5f, Wedge);
 				const float UpMax = 7.f * RootHS;
-				for (int32 I = 0; I < N + Sheets; ++I)
+				for (int32 I = 0; I < NowDrops + Sheets; ++I)
 				{
 					const bool bSheet = I < Sheets;
 					// (Each seeded draw its own const: the order of draws inside one expression differs between compilers.)
@@ -3695,7 +3720,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					}
 				}
 				// A hard hit (past 1.2 m/s): a puff of mist that hangs over the bow and blows aft.
-				if (C > 1.2f && Bursts > 0 && !bSideSlap && SprayRng.FRand() < 0.5f)
+				if (C > 1.2f && Bursts > 0 && !bSideSlap && !bPlungeQueued && SprayRng.FRand() < 0.5f)
 				{
 					--Bursts;
 					const float MistOut = SprayRng.FRandRange(0.3f, 1.f);
@@ -3703,6 +3728,55 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					const float MistSize = SprayRng.FRandRange(0.6f, 1.2f) * HS * (1.f + 0.5f * C);   // as big as the bow section in a gale (A3)
 					const float MistLife = SprayRng.FRandRange(1.5f, 2.8f);
 					EmitBow(FVector(E.At.X, E.At.Y, SeaAt + 0.2), BoatV * 0.4f + Out * MistOut + FVector(0, 0, MistUp), MistSize, ESprayKind::Mist, MistLife);
+				}
+			}
+			// Bow impact timing: the plunges due now leave from where her skin met the sea, carried on with her: drops thrown higher
+			// than the contact's jet (the bow buried, the water forced up its flare), a puff of mist with one drop in three, and a
+			// hard one's hanging mist mass (the contact's burst, moved here).
+			if (bBowImpact)
+			{
+				const int32 NumHulls = int32(M.GetConfig().Hulls.size());
+				for (const Sailing::FBowPlunge& Pl : SailingBowImpact::QueueFor(*It).TakeDue(T))
+				{
+					if (Pl.Hull < 0 || Pl.Hull >= NumHulls || Pl.Count <= 0) continue;
+					const FHullShape& PlH = M.GetConfig().Hulls[Pl.Hull];
+					const float PlHS = FMath::Clamp(float(PlH.MaxHalfBeam) / 1.2f, 0.5f, 1.5f);
+					const float PlRoot = FMath::Sqrt(PlHS);
+					const float PlC = float(FMath::Min(Pl.Closing, 3.0));
+					const Vec3 PlW = M.BodyToWorld(Pl.Body);
+					const Vec3 PlO3 = M.GetState().Orientation.Rotate(Vec3(0.0, Pl.Side, 0.0));
+					const Vec3 PlF3 = M.GetState().Orientation.Rotate(Vec3(1.0, 0.0, 0.0));
+					const FVector PlOut = FVector(PlO3.X, PlO3.Y, 0.0).GetSafeNormal();
+					const FVector PlAhead = FVector(PlF3.X, PlF3.Y, 0.0).GetSafeNormal();
+					const FVector PlBase(PlW.X, PlW.Y, Waves->Height(PlW.X, PlW.Y, T) + 0.05);
+					const float PlUpMax = 7.7f * PlRoot;
+					for (int32 I = 0; I < Pl.Count; ++I)
+					{
+						// (Each seeded draw its own const: the order of draws inside one expression differs between compilers.)
+						const float OutK = SprayRng.FRandRange(0.5f, 1.8f);
+						const float UpK = SprayRng.FRandRange(1.4f, 3.2f);
+						const float AheadK = Pl.bStem ? SprayRng.FRandRange(0.3f, 0.9f) : 0.f;
+						const float Along = SprayRng.FRandRange(-0.25f, 0.25f);
+						const FVector PlV = BoatV * 0.6f + (PlOut * OutK + PlAhead * AheadK) * PlC * PlRoot + FVector(0, 0, FMath::Min(UpK * PlC * PlRoot, PlUpMax));
+						const float Size = SprayRng.FRandRange(0.12f, 0.28f) * PlHS;
+						const float Life = SprayRng.FRandRange(0.7f, 1.5f);
+						EmitBow(PlBase + PlAhead * Along + FVector(0, 0, 0.05f), PlV, Size, ESprayKind::Drops, Life);
+						if (SprayRng.FRand() < 0.33f)
+						{
+							const float PuffSize = SprayRng.FRandRange(0.4f, 0.9f) * PlHS;
+							const float PuffLife = SprayRng.FRandRange(1.2f, 2.4f);
+							EmitBow(PlBase + FVector(0, 0, 0.25f), PlV * 0.35f, PuffSize, ESprayKind::Mist, PuffLife);
+						}
+					}
+					if (PlC > 1.2f && Bursts > 0)
+					{
+						--Bursts;
+						const float MistOut = SprayRng.FRandRange(0.3f, 1.f);
+						const float MistUp = SprayRng.FRandRange(1.f, 2.f) * PlC / 2.5f;
+						const float MistSize = SprayRng.FRandRange(0.6f, 1.2f) * PlHS * (1.f + 0.5f * PlC);
+						const float MistLife = SprayRng.FRandRange(1.5f, 2.8f);
+						EmitBow(PlBase + FVector(0, 0, 0.15f), BoatV * 0.4f + PlOut * MistOut + FVector(0, 0, MistUp), MistSize, ESprayKind::Mist, MistLife);
+					}
 				}
 			}
 			// docs/gale-spray/ (O1 slam bursts): in a gale at sea the hardest hit at her bow this frame throws a plume taller than

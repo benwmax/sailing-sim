@@ -30,8 +30,16 @@ a slam or a buried stem included, and the curl itself is not drawn under 1.5 m/s
 
 Test: `SailingSim.Visual.BowSplit.*` (quiet, strength, heel, slam trail).
 
-Not in this pass (next): deck wash and runoff (`UpdateBoatWetness`, `UpdateDrips`), plunge and re-entry spray as their own
-emitters, and anything needing M_BowWave, M_Spray or the wake grid (requests go to the Mac). `BowWave4Visuals.cpp` is the
+Impact timing (pass 2, `BowImpact.h`, `BowImpactSwitch.h`): a forward entry closing faster than 1 m/s throws its jet at the
+contact (`BowImpactPromptShare`: all of it to 1 m/s, 45% from 2 m/s) and the rest of its drops, with the hard slam's
+hanging mist, as the bow buries, `BowImpactDelaySeconds` later (0.35 x the flare's half-beam over the closing speed, 0.05 to
+0.3 s), from the skin point in her body frame (`FBowCrashEvent::Body`), so it leaves where that part of her is by then. A bow
+falling back after `FBowCrashEvent::DrySeconds` out of the water throws up to 1.6 times (`BowImpactReentryGain`). The
+plunges wait in a per-boat `FBowPlungeQueue` (48 at most; a full queue throws at the contact as before) in
+`BowCrashVisuals.cpp`. No new pool: the plunge's drops are the contact's, held. `sailing.BowImpact 0` or
+`-SailingClassicBowImpact` compares; `SailingSim.Visual.BowImpact.*`.
+
+Not in this pass (next): deck wash and runoff (`UpdateBoatWetness`, `UpdateDrips`), and anything needing M_BowWave, M_Spray or the wake grid (requests go to the Mac). `BowWave4Visuals.cpp` is the
 foiler's struts and is unchanged.
 
 Compare: matched captures with and without `-SailingClassicBowSplit` at bow, helm and chase, in calm water, chop and

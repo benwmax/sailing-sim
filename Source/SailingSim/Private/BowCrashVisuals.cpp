@@ -7,6 +7,7 @@
 
 #include "WaterSurface.h"
 #include "BowSplitSwitch.h"
+#include "BowImpactSwitch.h"
 #include "SprayPolish.h"
 #include "SailboatPawn.h"
 #include "SailingFrame.h"
@@ -54,6 +55,34 @@ bool SailingBowSplit::On()
 {
 	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicBowSplit"));
 	return BowSplitLocal::GBowSplit != 0 && !ClassicArg.Get() && AWaterSurface::BowCrashOn();
+}
+
+namespace BowImpactLocal
+{
+	// Bow impact timing (BowImpact.h). 0 throws every slam's water at the contact, as the bow split did.
+	int32 GBowImpact = 1;
+	FAutoConsoleVariableRef CVarBowImpact(TEXT("sailing.BowImpact"), GBowImpact,
+		TEXT("Bow impact timing (1 on, 0 off): a hard slam's drops and mist leave as the bow buries, a beat after the contact's jet; a bow falling back from the air throws more."));
+	TMap<TWeakObjectPtr<const AActor>, Sailing::FBowPlungeQueue> Queues;
+}
+
+bool SailingBowImpact::On()
+{
+	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicBowImpact"));
+	return BowImpactLocal::GBowImpact != 0 && !ClassicArg.Get() && SailingBowSplit::On();
+}
+
+Sailing::FBowPlungeQueue& SailingBowImpact::QueueFor(const AActor* Boat)
+{
+	return BowImpactLocal::Queues.FindOrAdd(TWeakObjectPtr<const AActor>(Boat));
+}
+
+void SailingBowImpact::Prune(const TSet<const AActor*>& Keep)
+{
+	for (auto It = BowImpactLocal::Queues.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || !Keep.Contains(It.Key().Get())) It.RemoveCurrent();
+	}
 }
 
 namespace SprayPolishLocal
@@ -158,6 +187,12 @@ void AWaterSurface::UpdateBowCrash(float DeltaSeconds)
 				BowCrashStats.Seconds, BowCrashStats.Entries, BowCrashStats.Slaps, BowCrashStats.MaxClosing, BowCrashStats.Emitted, BowCrashStats.Refused);
 		}
 		BowCrashStats = FBowCrashStats();
+	}
+	// Bow impact timing: the waiting plunges of boats gone out of reach (or removed) are dropped with their strips.
+	{
+		TSet<const AActor*> Keep;
+		for (const TWeakObjectPtr<AActor>& W : Seen) if (W.IsValid()) Keep.Add(W.Get());
+		SailingBowImpact::Prune(Keep);
 	}
 	// Boats gone out of reach (or removed) start afresh when they come back.
 	for (auto Iter = BowCrashStrips.CreateIterator(); Iter; ++Iter)
