@@ -123,6 +123,7 @@ namespace Sailing
 		int GroupTypical = 1, GroupP90 = 1;
 		bool bRare = false;
 		std::string Water;           // fresh, salt, any
+		bool bPerches = false;       // "perch" among its habitats: it sits on markers and towers too (FBirdFlocks::SetPerches)
 	};
 
 	/** Water life's styles (species.json "styles"; Phase 2, docs/wildlife-2/): what shows above the water. Dolphins ("pod")
@@ -368,6 +369,16 @@ namespace Sailing
 		static constexpr double FeedReachM = 1000.0;
 		/** Busy spells and quiet stretches (Tide) on or off (off: the tide is 1; for tests of other behaviour). */
 		void SetBusySpells(bool bOn) { bBusySpells = bOn; }
+		/** Something a bird of a "perch" habitat stands on (docs/wildlife-perch/): a beacon's piles, a light's tower. Top is its
+		 *  height over the chart's datum (m; the water level is SetWaterLevel's), Capacity the birds it holds. */
+		struct FBirdPerch { double North = 0.0, East = 0.0, Top = 0.0; int Capacity = 3; };
+		/** The perches round the world: a share of the new flocks of a perching bird (kPerchShare) takes a free one inside the
+		 *  band they are laid in instead of the water, Capacity birds at most, and stands there until a boat flushes them or
+		 *  they leave. An empty list (the default) leaves every bird as before. */
+		void SetPerches(const std::vector<FBirdPerch>& In) { Perches = In; }
+		const std::vector<FBirdPerch>& GetPerches() const { return Perches; }
+		/** The water's level over the chart's datum now (the tide; 0 on a lake): a perch's top stands Top - it over the water. */
+		void SetWaterLevel(double Level) { WaterLevel = Level; }
 
 		/** A film and test aid (-SailingBirdRaft): one resting flock of the table's bird BirdId at a map spot (north, east m),
 		 *  Count birds (0: a usual flock for the bird), laid right after each first fill (so the others are laid as without it)
@@ -496,6 +507,7 @@ namespace Sailing
 			bool bPassing = false;               // on its way past the player's boat (its goal is beside her)
 			bool bPlaced = false;                // a placed raft (PlaceRaft): stays until flushed
 			uint64_t FeedId = 0;                 // the feeding spot it is going to or circling (0: none)
+			int Perch = -1;                      // the perch it stands on (Perches' index; -1: on the water or flying)
 			ETrip Trip = ETrip::None;
 			bool bExtra = false;                 // a migrant pass over the bird's expected count (not counted against it)
 			bool bTripLand = false;              // a roost flight that ends on the water (gulls roost on lakes and bays)
@@ -526,6 +538,8 @@ namespace Sailing
 		std::vector<FBirdSplash> NewSplashes;
 		std::vector<FRaftPlace> Rafts;    // PlaceRaft's, laid after each first fill
 		std::vector<FFeedingSpot> Feeds;  // SetFeedingSpots
+		std::vector<FBirdPerch> Perches;  // SetPerches
+		double WaterLevel = 0.0;          // SetWaterLevel
 		std::vector<double> Expected;     // per table bird, refreshed every few seconds
 		std::vector<double> Stay;         // per table bird, the mean seconds a flock of it has counted (births = expected / stay)
 		std::vector<double> PathCum;      // StepMembers' scratch: arc length back along a leader's track to each point
@@ -564,6 +578,8 @@ namespace Sailing
 		/** Flushes a resting flock when a boat is inside its flush distance (or always with bForce); true when it lifted. */
 		void EndStay(const FFlock& F);
 		bool CheckFlush(FFlock& F, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map, bool bForce = false);
+		/** A free perch (no flock standing on it) between MinM and MaxM of the camera, U (0..1) choosing among them; -1: none. */
+		int PickPerch(const FBirdObservers& Obs, double MinM, double MaxM, double U) const;
 		/** A boat inside kWaitAheadM headed to pass within the flock's flush distance (plus a lane): the raft waits for her. */
 		bool BoatClosingOn(const FFlock& F, const FBirdObservers& Obs) const;
 		const FBirdObservers::FBoat* PlayerBoat(const FBirdObservers& Obs) const;

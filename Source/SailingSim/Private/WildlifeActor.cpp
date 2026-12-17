@@ -180,6 +180,27 @@ void AWildlifeActor::BeginPlay()
 	const Sailing::FBirdBudget Budget = Sailing::BirdBudgetForTier(Tier);
 	Flocks.Reset(Table, 0x5eedb1dULL ^ uint64(GetTypeHash(Lake.FileName)));
 	Flocks.SetBudget(Budget);
+	// docs/wildlife-perch/: a beacon's piles and a light's tower (NavaidsActor's tops, over the chart's datum) carry the birds of
+	// a "perch" habitat now and then. Buoys roll too much for a bird drawn standing; -SailingNoPerches compares.
+	int32 PerchCount = 0;
+	if (!FParse::Param(SailingArgs::Dev(), TEXT("SailingNoPerches")))
+	{
+		std::vector<Sailing::FBirdFlocks::FBirdPerch> Perches;
+		for (const FNavaid& N : Lake.Navaids)
+		{
+			const bool bTower = N.Kind == TEXT("light");
+			if (!bTower && N.Kind != TEXT("beacon")) continue;
+			Sailing::FBirdFlocks::FBirdPerch P;
+			P.North = N.X;
+			P.East = N.Y;
+			P.Top = bTower ? FMath::Max(N.Light.HeightM, 6.0) : FMath::Max(N.Light.HeightM, 4.5);
+			P.Capacity = bTower ? 4 : 3;
+			Perches.push_back(P);
+		}
+		PerchCount = int32(Perches.size());
+		Flocks.SetPerches(Perches);
+	}
+	Flocks.SetWaterLevel(GM->GetTideHeight());
 	float Scale = 1.f;
 	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingWildlifeScale="), Scale)) Flocks.SetDensityScale(FMath::Max(0.0, double(Scale)));
 	// docs/water-touches/: the water life, on its own random stream (adding it moves no bird), with the same density knob.
@@ -334,8 +355,8 @@ void AWildlifeActor::BeginPlay()
 	StartMapBuild(Cam.X / 100.0, Cam.Y / 100.0, true);
 	FString DebugNote = DebugSize > 0.0 ? FString::Printf(TEXT(", debug: every bird %.0fx its size and %d pinned in view"), DebugSize, Markers) : FString();
 	if (bPlainDebug) DebugNote += TEXT(", debug: the engine's default material");
-	SAIL_LOG(Display, TEXT("Wildlife: %s, %d birds in the table, tier %d budget far %d mid %d near %d, %d styles without a body mesh, %d harbour cells%s"),
-		*Lake.FileName, int32(Table.Birds.size()), Tier, Budget.Far, Budget.Mid, Budget.Near, Missing, HarbourCells.Num(), *DebugNote);
+	SAIL_LOG(Display, TEXT("Wildlife: %s, %d birds in the table, tier %d budget far %d mid %d near %d, %d styles without a body mesh, %d harbour cells, %d perches%s"),
+		*Lake.FileName, int32(Table.Birds.size()), Tier, Budget.Far, Budget.Mid, Budget.Near, Missing, HarbourCells.Num(), PerchCount, *DebugNote);
 }
 
 void AWildlifeActor::EndPlay(const EEndPlayReason::Type Reason)
@@ -940,6 +961,7 @@ void AWildlifeActor::Tick(float DeltaSeconds)
 	// docs/water-touches/ (wildlife Phase 2b's wiring): boils draw the birds (before their update), the birds' plunges and
 	// landings become the water's splashes and rings (after it, before the water life's own update).
 	if (bWaterLife) Flocks.SetFeedingSpots(WaterLife.Feeds());
+	Flocks.SetWaterLevel(GM->GetTideHeight());
 	Flocks.Update(Dt, Cond, Obs, *Map);
 	if (bWaterLife)
 	{

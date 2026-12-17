@@ -52,6 +52,9 @@ namespace Sailing
 		constexpr double kWaitLaneM = 60.0;
 		constexpr double kWaitSeconds = 15.0;
 		constexpr double kPlacedLife = 1e9;      // a placed raft (-SailingBirdRaft) stays until a boat flushes it
+		// docs/wildlife-perch/: the share of a perching bird's new flocks that take a free perch in their band, when there is one
+		// (cormorants drying their wings on a channel marker, pelicans and terns on the piles, an osprey on a light)
+		constexpr double kPerchShare = 0.35;
 
 		double WrapPi(double A)
 		{
@@ -411,6 +414,7 @@ namespace Sailing
 				for (const FValue& W : H->Items) Words.push_back(MiniJson::String(&W));
 			}
 			Row.Habitats = HabitatBits(Words);
+			for (const std::string& W : Words) Row.bPerches |= W == "perch";
 			const std::string Act = MiniJson::String(R.Get("activity"));
 			if (!Act.empty()) Row.Activity = Act;
 			if (const FValue* G = R.Get("group"))
@@ -1178,11 +1182,22 @@ namespace Sailing
 		ETrip Trip = bMigrantPass ? ETrip::Migrant : ETrip::None;
 		if (!Place && Trip == ETrip::None && CommutesToRoost(B) && TripRand(F.Seed, 1) < kRoostShare * std::fabs(Commute)) Trip = ETrip::Roost;
 		bool bRest = Trip == ETrip::None && (Place || (P.RestShare > 0.0 && F.Rng.Uniform01() < P.RestShare));
+		// docs/wildlife-perch/: now and then a perching bird's new flock stands on a free marker or tower in its band instead
+		// (its own draws: the flock's stream is as before, and without perches nothing changes)
+		int PerchAt = -1;
+		if (!Place && Trip == ETrip::None && B.bPerches && !Perches.empty() && TripRand(F.Seed, 31) < kPerchShare)
+			PerchAt = PickPerch(Obs, MinM, MaxM, TripRand(F.Seed, 32));
+		if (PerchAt >= 0) bRest = true;
 		double SN = 0.0, SE = 0.0;
 		if (Place)
 		{
 			SN = Place->North;
 			SE = Place->East;
+		}
+		else if (PerchAt >= 0)
+		{
+			SN = Perches[size_t(PerchAt)].North;
+			SE = Perches[size_t(PerchAt)].East;
 		}
 		else if (bRest)
 		{
@@ -1208,7 +1223,8 @@ namespace Sailing
 		F.Life = Place ? kPlacedLife : Exponential(F.Rng, bRest ? kRestLife : (F.bCircling ? kCircleLife : kTravelLife));
 		F.Speed = P.CruiseMs;
 		F.TargetUp = F.bCircling ? P.CircleAltM * F.Rng.Uniform(0.7, 1.3) : F.Rng.Uniform(P.AltMinM, P.AltMaxM);
-		F.Up = bRest ? 0.0 : F.TargetUp + Map.TopAt(SN, SE);
+		F.Up = PerchAt >= 0 ? Perches[size_t(PerchAt)].Top - WaterLevel : (bRest ? 0.0 : F.TargetUp + Map.TopAt(SN, SE));
+		F.Perch = PerchAt;
 		F.Fade = bFilled && !Place ? 0.0 : 1.0;
 		F.bFirstFill = !bFilled;
 		F.bPlaced = Place != nullptr;
@@ -1258,6 +1274,7 @@ namespace Sailing
 		// roost flights are the day's big gatherings; migrants pass in their biggest flocks
 		if (Trip == ETrip::Roost) Count = std::min(kMaxMembers, int(std::lround(Count * (1.0 + std::fabs(Commute)))));
 		if (Trip == ETrip::Migrant) Count = std::min(kMaxMembers, std::max(Count, int(std::lround(B.GroupP90 * (0.5 + TripRand(F.Seed, 4))))));
+		if (PerchAt >= 0) Count = std::max(1, std::min(Count, Perches[size_t(PerchAt)].Capacity));
 		const double Span = B.SizeM;
 		const double Spacing = (P.SpacingSpans + 1.0) * Span;
 		const double R = Spacing * std::sqrt(double(Count));
@@ -1274,6 +1291,14 @@ namespace Sailing
 				M.OffA = P.CircleRadiusM * F.Rng.Uniform(0.5, 1.5);    // radius
 				M.OffB = F.Rng.Uniform(0.0, kTwoPi);                  // phase
 				M.OffC = F.Rng.Uniform(-0.2, 0.2) * F.TargetUp;       // height
+			}
+			else if (PerchAt >= 0)
+			{
+				// round the top, a body's width apart
+				const double AA = kTwoPi * K / Count + 0.4;
+				M.OffA = 0.35 * std::cos(AA);
+				M.OffB = 0.35 * std::sin(AA);
+				M.OffC = 0.0;
 			}
 			else if (bRest)
 			{
@@ -1313,7 +1338,7 @@ namespace Sailing
 			M.Amp = bRest || M.BeatsLeft == 0 ? 0.0 : P.StrokeAmp;
 			M.Phase = StrokePhase(M.Beat, kDownShareCruise);
 			M.Scale = F.Rng.Uniform(0.92, 1.08);
-			M.State = bRest ? (B.Style == EBirdStyle::Wading ? EBirdState::Standing : EBirdState::OnWater)
+			M.State = bRest ? ((B.Style == EBirdStyle::Wading || PerchAt >= 0) ? EBirdState::Standing : EBirdState::OnWater)
 				: (F.bCircling ? EBirdState::Circling : EBirdState::Flying);
 			M.Heading = F.Heading;
 		}
@@ -1473,6 +1498,21 @@ namespace Sailing
 		return false;
 	}
 
+	int FBirdFlocks::PickPerch(const FBirdObservers& Obs, double MinM, double MaxM, double U) const
+	{
+		std::vector<int> Free;
+		for (size_t K = 0; K < Perches.size(); ++K)
+		{
+			const double D = std::hypot(Perches[K].North - Obs.CamNorth, Perches[K].East - Obs.CamEast);
+			if (D < MinM || D > MaxM) continue;
+			bool bTaken = false;
+			for (const FFlock& F : Flocks) bTaken |= F.Perch == int(K) && F.bResting;
+			if (!bTaken) Free.push_back(int(K));
+		}
+		if (Free.empty()) return -1;
+		return Free[std::min(Free.size() - 1, size_t(U * double(Free.size())))];
+	}
+
 	bool FBirdFlocks::CheckFlush(FFlock& F, const FBirdObservers& Obs, const FWildlifeHabitatMap& Map, bool bForce)
 	{
 		if (!F.bResting || F.bFlushed) return false;
@@ -1505,6 +1545,7 @@ namespace Sailing
 		// They lift a few at a time, nearest first, and fly away from the bow.
 		F.bFlushed = true;
 		F.bResting = false;
+		F.Perch = -1;
 		F.bCircling = false;
 		++St.Flushes;
 		double AwayN = 0.0, AwayE = 0.0;
@@ -1818,8 +1859,8 @@ namespace Sailing
 
 		if (F.bResting)
 		{
-			// rafts drift slowly downwind and turn into the wind; waders stand
-			if (B.Style != EBirdStyle::Wading)
+			// rafts drift slowly downwind and turn into the wind; waders and birds on a perch stand
+			if (B.Style != EBirdStyle::Wading && F.Perch < 0)
 			{
 				F.N += 0.02 * WN * Dt;
 				F.E += 0.02 * WE * Dt;
@@ -2129,7 +2170,7 @@ namespace Sailing
 			double TN = F.N, TE = F.E, TU = F.Up, TH = F.Heading;   // the member's slot
 			if (F.bResting)
 			{
-				TN = F.N + M.OffA; TE = F.E + M.OffB; TU = 0.0; TH = F.Heading + 0.3 * std::sin(M.OffA);
+				TN = F.N + M.OffA; TE = F.E + M.OffB; TU = F.Perch >= 0 ? F.Up : 0.0; TH = F.Heading + 0.3 * std::sin(M.OffA);
 			}
 			else if (F.bCircling)
 			{
@@ -2169,7 +2210,7 @@ namespace Sailing
 			if (Dt <= 0.0)
 			{
 				// a new flock: every bird starts in its slot
-				M.N = TN; M.E = TE; M.Up = F.bResting ? 0.0 : TU; M.Heading = TH;
+				M.N = TN; M.E = TE; M.Up = F.bResting ? (F.Perch >= 0 ? F.Up : 0.0) : TU; M.Heading = TH;
 			}
 
 			if (M.State == EBirdState::TakingOff)
@@ -2233,7 +2274,7 @@ namespace Sailing
 					M.N += (TN - M.N) * std::min(1.0, 0.2 * Dt);
 					M.E += (TE - M.E) * std::min(1.0, 0.2 * Dt);
 					M.Heading = WrapPi(M.Heading + WrapPi(TH - M.Heading) * std::min(1.0, 0.3 * Dt));
-					M.Up = 0.0;
+					M.Up = F.Perch >= 0 ? F.Up : 0.0;
 				}
 				continue;
 			}
@@ -2536,7 +2577,8 @@ namespace Sailing
 				D.SizeM = float(B.SizeM * M.Scale);
 				D.Bird = uint16_t(F.Bird);
 				D.Style = B.Style;
-				D.State = bDown ? (B.Style == EBirdStyle::Wading ? EBirdState::Standing : EBirdState::OnWater) : M.State;
+				// (a bird down half a metre over the water is on a perch, or still waiting there to take off: it stands, never floats)
+				D.State = bDown ? ((B.Style == EBirdStyle::Wading || M.Up > 0.5) ? EBirdState::Standing : EBirdState::OnWater) : M.State;
 				D.DistanceM = float(Dist);
 				D.Key = (F.Id << 8) | uint64_t(MI);   // (kMaxMembers is under 256)
 				D.bInView = !Obs.bHasView || Dist < 1e-3 ||
