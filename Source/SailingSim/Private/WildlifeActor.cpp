@@ -274,6 +274,60 @@ void AWildlifeActor::BeginPlay()
 	FarPool = Budget.Far + Bodies + Markers;
 	FarIsm = MakeIsm(TEXT("BirdQuads"), QuadMesh, FarMaterial, FarPool, FarFloats, false);
 
+	// Wildlife Phase 2b (docs/wildlife-2b): a body component per water-life mesh the table's animals use, each holding the
+	// tier's whole budget (FWaterLifeBudget::Bodies: every body drawn could be a fish).
+	static_assert(WaterFloats <= (FarFloats > MidFloats ? FarFloats : MidFloats), "FBirdPool::FBird holds the water bodies' floats");
+	if (bWaterLife)
+	{
+		WaterIsms.SetNum(int32(EWaterMesh::Count));
+		TArray<bool> Need;
+		Need.Init(false, int32(EWaterMesh::Count));
+		for (const Sailing::FWaterAnimal& A : Table.WaterLife)
+		{
+			const Sailing::FWaterProfile P = Sailing::WaterProfileFor(A);
+			const bool bRay = A.Kind == "ray";
+			const bool bTall = P.FlopHz > 0.0;
+			WaterLooks.Add(WaterLookFor(A));
+			WaterIsRay.Add(bRay ? 1 : 0);
+			WaterTallFin.Add(bTall ? 1 : 0);
+			WaterFinM.Add(float(P.FinUpM + FinBelowM));
+			switch (A.Style)
+			{
+			case Sailing::EWaterStyle::Jumper:
+				Need[int32(bRay ? EWaterMesh::Ray : EWaterMesh::Fish)] = true;
+				if (P.RollShare > 0.0) Need[int32(EWaterMesh::Back)] = true;
+				break;
+			case Sailing::EWaterStyle::School: Need[int32(EWaterMesh::Fish)] = true; break;
+			case Sailing::EWaterStyle::Fin:
+				Need[int32(bTall ? EWaterMesh::FinTall : EWaterMesh::Fin)] = true;
+				if (P.LeapShare > 0.0) Need[int32(EWaterMesh::Fish)] = true;   // a spinner shark's leap
+				break;
+			case Sailing::EWaterStyle::Head:
+				Need[int32(EWaterMesh::Head)] = true;
+				if (P.bShell) Need[int32(EWaterMesh::Shell)] = true;
+				break;
+			default: break;
+			}
+		}
+		WaterMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Wildlife/Water/M_WaterLifeMid.M_WaterLifeMid"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (bPlainDebug && WaterMaterial) WaterMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
+		WaterPool = Sailing::WaterLifeBudgetForTier(Tier).Bodies + Markers;
+		int32 WaterMeshes = 0, WaterMissing = 0;
+		const bool bBodiesOff = FParse::Param(SailingArgs::Dev(), TEXT("SailingNoWaterBodies"));
+		for (int32 M = 0; M < int32(EWaterMesh::Count); ++M)
+		{
+			if (!Need[M] || !WaterMaterial || bBodiesOff) continue;
+			const FString Name = FString::Printf(TEXT("SM_WaterLife_%s"), WaterMeshName(EWaterMesh(M)));
+			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Wildlife/Water/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!Mesh) { ++WaterMissing; continue; }
+			WaterIsms[M] = MakeIsm(*Name, Mesh, WaterMaterial, WaterPool, WaterFloats, true);
+			++WaterMeshes;
+		}
+		SAIL_LOG(Display, TEXT("Wildlife: water life %d animals, %d body meshes of %d pooled %d each%s%s"), int32(Table.WaterLife.size()), WaterMeshes,
+			WaterMeshes + WaterMissing, WaterPool, WaterMaterial ? TEXT("") : TEXT(", M_WaterLifeMid not built (scripts/make-water-life.sh)"),
+			bBodiesOff ? TEXT(", bodies off (-SailingNoWaterBodies)") : TEXT(""));
+	}
+
 	FVector Cam = FVector::ZeroVector;
 	FLaunchSpot Spot;
 	if (GM->GetLaunchSpot(Spot)) Cam = FVector(Spot.X * 100.0, Spot.Y * 100.0, 200.0);
@@ -469,6 +523,73 @@ FTransform AWildlifeActor::BodyTransform(const FVector& BirdCm, double HeadingRa
 	return FTransform(R, BirdCm, FVector(SpanM));
 }
 
+AWildlifeActor::EWaterMesh AWildlifeActor::WaterMeshFor(Sailing::EWaterShape Shape, bool bRay, bool bTallFin)
+{
+	switch (Shape)
+	{
+	case Sailing::EWaterShape::Fish: return bRay ? EWaterMesh::Ray : EWaterMesh::Fish;
+	case Sailing::EWaterShape::Back: return EWaterMesh::Back;
+	case Sailing::EWaterShape::Fin: return bTallFin ? EWaterMesh::FinTall : EWaterMesh::Fin;
+	case Sailing::EWaterShape::Head: return EWaterMesh::Head;
+	case Sailing::EWaterShape::Shell: return EWaterMesh::Shell;
+	default: return EWaterMesh::Fish;
+	}
+}
+
+const TCHAR* AWildlifeActor::WaterMeshName(EWaterMesh Mesh)
+{
+	switch (Mesh)
+	{
+	case EWaterMesh::Fish: return TEXT("Fish");
+	case EWaterMesh::Ray: return TEXT("Ray");
+	case EWaterMesh::Back: return TEXT("Back");
+	case EWaterMesh::Fin: return TEXT("Fin");
+	case EWaterMesh::FinTall: return TEXT("FinTall");
+	case EWaterMesh::Head: return TEXT("Head");
+	case EWaterMesh::Shell: return TEXT("Shell");
+	default: return TEXT("Fish");
+	}
+}
+
+AWildlifeActor::FWaterLook AWildlifeActor::WaterLookFor(const Sailing::FWaterAnimal& Animal)
+{
+	// Field-guide colours as linear albedo: dark backs over pale bellies (the fish are countershaded), a devil ray black
+	// above and white below, a shark's grey, a turtle's olive or brown. Matched by the table's id and kind.
+	FWaterLook L;
+	auto Set = [&L](float B0, float B1, float B2, float U0, float U1, float U2)
+	{
+		L.Back[0] = B0; L.Back[1] = B1; L.Back[2] = B2;
+		L.Belly[0] = U0; L.Belly[1] = U1; L.Belly[2] = U2;
+	};
+	auto Has = [&Animal](const char* Word) { return Animal.Id.find(Word) != std::string::npos; };
+	if (Animal.Kind == "ray") Set(0.02f, 0.02f, 0.025f, 0.70f, 0.70f, 0.68f);
+	else if (Animal.Kind == "shark") Set(0.16f, 0.17f, 0.18f, 0.60f, 0.60f, 0.58f);
+	else if (Animal.Kind == "turtle")
+	{
+		if (Has("lake")) Set(0.06f, 0.06f, 0.035f, 0.16f, 0.15f, 0.07f);   // sliders, cooters and softshells
+		else Set(0.17f, 0.11f, 0.05f, 0.36f, 0.30f, 0.16f);                // loggerheads and Kemp's ridleys
+		L.Wet = 0.6f;
+	}
+	else if (Has("sunfish")) Set(0.26f, 0.27f, 0.28f, 0.42f, 0.42f, 0.42f);
+	else if (Has("gar") || Has("carp")) Set(0.10f, 0.10f, 0.05f, 0.34f, 0.32f, 0.20f);
+	else if (Has("tuna") || Has("bonito")) Set(0.02f, 0.03f, 0.08f, 0.55f, 0.57f, 0.60f);
+	else if (Has("jack") || Has("mackerel")) Set(0.08f, 0.14f, 0.13f, 0.55f, 0.53f, 0.40f);
+	else if (Has("shad") || Has("menhaden") || Has("anchovy")) Set(0.07f, 0.11f, 0.12f, 0.66f, 0.68f, 0.67f);
+	else if (Has("mullet")) Set(0.09f, 0.11f, 0.11f, 0.58f, 0.60f, 0.58f);
+	return L;
+}
+
+FTransform AWildlifeActor::WaterBodyTransform(const Sailing::FWaterLifeDraw& D, double SurfaceCm, double ScaleM)
+{
+	// As the birds' bodies: yaw the heading (north = 0, clockwise), pitch nose up, roll right side down.
+	const FQuat Q = FRotator(FMath::RadiansToDegrees(D.PitchRad), FMath::RadiansToDegrees(D.HeadingRad), FMath::RadiansToDegrees(D.RollRad)).Quaternion();
+	const double UpCm = D.Up * 100.0;
+	FVector At(D.North * 100.0, D.East * 100.0, SurfaceCm + UpCm);
+	// A fin's origin is its tip: it leans about the water's surface under it, not about its tip.
+	if (D.Shape == Sailing::EWaterShape::Fin) At = FVector(D.North * 100.0, D.East * 100.0, SurfaceCm) + Q.RotateVector(FVector(0.0, 0.0, UpCm));
+	return FTransform(Q, At, FVector(ScaleM));
+}
+
 void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 {
 	const std::vector<Sailing::FBirdDraw>& Draw = Flocks.Draw();
@@ -634,6 +755,47 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 		if (StyleIsms[S]) BodiesUsed[S] = Place(BodySlots[S], StyleIsms[S], StylePool[S], MidFloats, MidPrevWing, BodyXf[S], BodyPrev[S]);
 	}
 
+	// Wildlife Phase 2b (docs/wildlife-2b): the water life's bodies (WaterLife.Draw(): within the tier's budget, in view and
+	// nearest first), each in its mesh's pool and held to its body's Key as the birds are, on the waves as drawn within
+	// 600 m (as the birds on the water). A fin's mesh is scaled to the fin, the rest to the animal (a ray's to its width).
+	WaterSlots.SetNum(WaterIsms.Num());
+	for (FBirdPool& P : WaterSlots) P.Now.Reset();
+	DrawnWaterBodies = 0;
+	if (bWaterLife)
+	{
+		for (const Sailing::FWaterLifeDraw& D : WaterLife.Draw())
+		{
+			const int32 A = D.Animal;
+			const EWaterMesh Mesh = WaterMeshFor(D.Shape, WaterIsRay.IsValidIndex(A) && WaterIsRay[A] != 0, WaterTallFin.IsValidIndex(A) && WaterTallFin[A] != 0);
+			const int32 M = int32(Mesh);
+			if (!WaterIsms.IsValidIndex(M) || !WaterIsms[M] || WaterSlots[M].Now.Num() >= WaterPool - Markers) continue;
+			double H = 0.0, Vz = 0.0, SlopeN = 0.0, SlopeE = 0.0;
+			const double Reach = 1.0 - FMath::SmoothStep(300.0, 600.0, double(D.DistanceM));
+			if (GM && Reach > 0.0) GM->GetWaves().Sample(D.North, D.East, SeaTime, H, Vz, SlopeN, SlopeE);
+			const bool bFin = Mesh == EWaterMesh::Fin || Mesh == EWaterMesh::FinTall;
+			const double ScaleM = (bFin && WaterFinM.IsValidIndex(A) ? double(WaterFinM[A]) : double(D.SizeM)) * SizeScale;
+			const FWaterLook L = WaterLooks.IsValidIndex(A) ? WaterLooks[A] : FWaterLook();
+			FBirdPool::FBird& B = WaterSlots[M].Now.AddDefaulted_GetRef();
+			B.Key = D.Key;
+			B.Xf = WaterBodyTransform(D, Reach * H * 100.0, ScaleM);
+			B.Data[0] = D.Flex;
+			B.Data[1] = 1.f;
+			B.Data[2] = L.Wet;
+			for (int32 C = 0; C < 3; ++C) { B.Data[3 + C] = L.Back[C]; B.Data[6 + C] = L.Belly[C]; }
+		}
+	}
+	TArray<TArray<FTransform>> WaterXf, WaterPrevXf;
+	WaterXf.SetNum(WaterIsms.Num());
+	WaterPrevXf.SetNum(WaterIsms.Num());
+	TArray<int32> WaterUsed;
+	WaterUsed.Init(0, WaterIsms.Num());
+	for (int32 M = 0; M < WaterIsms.Num(); ++M)
+	{
+		if (!WaterIsms[M]) continue;
+		WaterUsed[M] = Place(WaterSlots[M], WaterIsms[M], WaterPool, WaterFloats, WaterPrev, WaterXf[M], WaterPrevXf[M]);
+		DrawnWaterBodies += WaterSlots[M].Now.Num();
+	}
+
 	// -SailingDebugBirds: a few birds pinned in the view whatever the flocks do, dark backs and pale undersides, each about
 	// 3.5 deg across: quads 30, 60 and 120 m ahead 3 deg over the horizon (12 deg apart), a body each 40, 80 and 160 m
 	// ahead just over it (above the camera's height, so over the water). They follow the camera: sent as jumps.
@@ -695,6 +857,10 @@ void AWildlifeActor::DrawBirds(const FVector& CameraMapCm)
 	for (int32 S = 0; S < StyleIsms.Num(); ++S)
 	{
 		if (StyleIsms[S]) Send(StyleIsms[S], BodySlots[S], BodyXf[S], &BodyPrev[S], BodiesUsed[S]);
+	}
+	for (int32 M = 0; M < WaterIsms.Num(); ++M)
+	{
+		if (WaterIsms[M]) Send(WaterIsms[M], WaterSlots[M], WaterXf[M], &WaterPrevXf[M], WaterUsed[M]);
 	}
 }
 
@@ -783,7 +949,8 @@ void AWildlifeActor::Tick(float DeltaSeconds)
 	{
 		if (!WaterActor.IsValid())
 		{
-			for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) { WaterActor = *It; break; }
+			TActorIterator<AWaterSurface> It(GetWorld());
+			if (It) WaterActor = *It;
 		}
 		if (AWaterSurface* Water = WaterActor.Get())
 		{
@@ -820,8 +987,8 @@ void AWildlifeActor::Tick(float DeltaSeconds)
 	{
 		NextLog = GetWorld()->GetTimeSeconds() + 10.0;
 		const Sailing::FBirdFlocks::FStats& St = Flocks.Stats();
-		UE_LOG(LogSailing, Log, TEXT("Wildlife: %d flocks, %d birds (%d resting), drawn %d quads %d bodies, %d in view (nearest %s), %d flushes, update %.3f ms"),
-			St.Flocks, St.Birds, St.Resting, DrawnQuads, DrawnBodies, DrawnInView, NearestInView.IsEmpty() ? TEXT("none") : *NearestInView,
+		UE_LOG(LogSailing, Log, TEXT("Wildlife: %d flocks, %d birds (%d resting), drawn %d quads %d bodies %d water bodies, %d in view (nearest %s), %d flushes, update %.3f ms"),
+			St.Flocks, St.Birds, St.Resting, DrawnQuads, DrawnBodies, DrawnWaterBodies, DrawnInView, NearestInView.IsEmpty() ? TEXT("none") : *NearestInView,
 			St.Flushes, UpdateMs);
 		if (DebugSize > 0.0 || bPlainDebug) UE_LOG(LogSailing, Log, TEXT("Wildlife debug: %s"), *DebugState(CameraMap));
 	}

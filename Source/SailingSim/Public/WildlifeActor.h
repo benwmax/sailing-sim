@@ -72,6 +72,32 @@ public:
 	/** The flight style's mesh name (SM_Bird_<Name>). */
 	static const TCHAR* StyleMeshName(Sailing::EBirdStyle Style);
 
+	/** Wildlife Phase 2b (docs/wildlife-2b): the water life's bodies, SM_WaterLife_<Name> (Tools/blender/build_water_life.py),
+	 *  each built at a 1 m animal. */
+	enum class EWaterMesh : uint8 { Fish, Ray, Back, Fin, FinTall, Head, Shell, Count };
+	/** Per-instance floats of M_WaterLifeMid (scripts/import_water_life.py): flex, fade, wet, the back's and the belly's
+	 *  colours, and from WaterPrev the flex, fade and wet the frame before (its previous-frame bend, as M_BirdMid's wings). */
+	static constexpr int32 WaterFloats = 12;
+	static constexpr int32 WaterPrev = 9;
+	/** A fin's mesh is 1 m from its tip to its base, drawn this much deeper than the fin stands over the water. */
+	static constexpr double FinBelowM = 0.08;
+	/** A water animal's colours (linear): its back and its belly, and how wet it looks (0 a dry shell .. 1 just out). */
+	struct FWaterLook
+	{
+		float Back[3] = { 0.10f, 0.12f, 0.12f };
+		float Belly[3] = { 0.55f, 0.57f, 0.56f };
+		float Wet = 1.f;
+	};
+	/** The mesh a drawn body uses: a ray's leap is the Ray, the ocean sunfish's flopping fin the FinTall. */
+	static EWaterMesh WaterMeshFor(Sailing::EWaterShape Shape, bool bRay, bool bTallFin);
+	static const TCHAR* WaterMeshName(EWaterMesh Mesh);
+	static FWaterLook WaterLookFor(const Sailing::FWaterAnimal& Animal);
+	/** A body's transform (map frame, cm), its mesh scaled by ScaleM, on water whose surface is SurfaceCm high under it. A
+	 *  fin turns (its roll: the sunfish's flop) about the water's surface under its tip, the rest about their origin. Shared
+	 *  with SailingSim.Wildlife.WaterBodies. */
+	static FTransform WaterBodyTransform(const Sailing::FWaterLifeDraw& D, double SurfaceCm, double ScaleM);
+	int32 GetDrawnWaterBodies() const { return DrawnWaterBodies; }
+
 private:
 	UInstancedStaticMeshComponent* MakeIsm(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Floats, bool bPrevTransforms);
 	void BuildWorld(Sailing::FWildlifeWorld& Out, double CenterN, double CenterE) const;
@@ -87,12 +113,14 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> MidMaterial;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> FarIsm;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> StyleIsms;   // by EBirdStyle; null: drawn as quads
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WaterMaterial;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> WaterIsms;   // by EWaterMesh; null: not drawn
 
 	Sailing::FWildlifeTable Table;
 	Sailing::FBirdFlocks Flocks;
 	// docs/water-touches/: the water life (wildlife Phase 2: fish, schools and boils, fins, heads) run beside the birds; its
-	// splashes and rings (the birds' plunges and landings among them) go to the water each frame. No bodies drawn yet (2b).
-	// Off with -SailingNoWaterLife.
+	// splashes and rings (the birds' plunges and landings among them) go to the water each frame, and its bodies are drawn
+	// (2b: WaterIsms). Off with -SailingNoWaterLife; -SailingNoWaterBodies keeps the splashes and rings without the bodies.
 	Sailing::FWaterLife WaterLife;
 	bool bWaterLife = false;
 	const void* WaterHeightMap = nullptr;   // the habitat map the water life's terrain copy was made with
@@ -131,6 +159,12 @@ private:
 	};
 	FBirdPool FarSlots;
 	TArray<FBirdPool> BodySlots;             // by EBirdStyle
+	TArray<FBirdPool> WaterSlots;            // by EWaterMesh (the water life's bodies, held to FWaterLifeDraw::Key)
+	TArray<FWaterLook> WaterLooks;           // per table water animal
+	TArray<uint8> WaterIsRay, WaterTallFin;  // per table water animal
+	TArray<float> WaterFinM;                 // per table water animal: its fin's mesh height (FWaterProfile::FinUpM + FinBelowM)
+	int32 WaterPool = 0;
+	int32 DrawnWaterBodies = 0;
 	// What DrawBirds last sent (it sends only the instances held this frame or the last and, after a move, the parked ones).
 	bool bParkedSent = false;
 	FVector ParkedAtCm = FVector::ZeroVector;
