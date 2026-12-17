@@ -43,6 +43,11 @@ def import_fbx(path, dest, name):
     return mesh
 
 
+# A boat's own slot materials, by slot name (the Ocean Cruiser 69's cabin and glazing: import_hr69), taken before the shared
+# MI_Boat_* library while that boat is imported.
+SLOT_MATERIALS = {}
+
+
 def setup(mesh, nanite, slot_map, sockets):
     ns = mesh.get_editor_property("nanite_settings")
     ns.set_editor_property("enabled", nanite)
@@ -50,12 +55,13 @@ def setup(mesh, nanite, slot_map, sockets):
     for index, m in enumerate(mesh.get_editor_property("static_materials")):
         slot = str(m.get_editor_property("material_slot_name")).split(".")[0]
         slot = slot_map.get(slot, slot)
-        mi = unreal.load_asset(f"{MATERIALS}/MI_Boat_{slot}")
+        mi = SLOT_MATERIALS.get(slot) or unreal.load_asset(f"{MATERIALS}/MI_Boat_{slot}")
         if not mi:
             raise RuntimeError(f"No boat material for slot {slot}")
         mesh.set_material(index, mi)
     for m in mesh.get_editor_property("static_materials"):
-        if "MI_Boat_" not in m.get_editor_property("material_interface").get_name():
+        own = {mi.get_name() for mi in SLOT_MATERIALS.values()}
+        if "MI_Boat_" not in m.get_editor_property("material_interface").get_name() and m.get_editor_property("material_interface").get_name() not in own:
             raise RuntimeError(f"{mesh.get_name()}: slot {m.get_editor_property('material_slot_name')} kept {m.get_editor_property('material_interface').get_name()}")
     for name, loc in sockets.items():
         sock = unreal.StaticMeshSocket(mesh)
@@ -222,7 +228,6 @@ def cabin_surface(dest, palette):
 def import_hr69():
     """The yacht uses packed cabin finishes and the hero's two-sided acrylic shader."""
     dest = "/Game/Boats/HR69"
-    import_boat("HR69", dest)
     mel = unreal.MaterialEditingLibrary
 
     def material(name, parent):
@@ -240,11 +245,23 @@ def import_hr69():
     for mi in (cabin, glass):
         mel.update_material_instance(mi)
         unreal.EditorAssetLibrary.save_loaded_asset(mi)
-    for part in ("Interior", "Glass", "Wheel"):
+    SLOT_MATERIALS.clear()
+    SLOT_MATERIALS.update({"Glazing": glass, "HR69Cabin": cabin})
+    try:
+        import_boat("HR69", dest, berthed=False)
+    finally:
+        SLOT_MATERIALS.clear()
+    for part, nanite in (("Interior", True), ("Wheel", False)):
+        mesh = unreal.load_asset(f"{dest}/SM_HR69_{part}")
+        ns = mesh.get_editor_property("nanite_settings")
+        ns.set_editor_property("enabled", nanite)
+        mesh.set_editor_property("nanite_settings", ns)
+        unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+    for part in ("Glass",):
         name = "SM_HR69_" + part
         mesh = import_fbx(os.path.join(MODELS, name + ".fbx"), dest, name)
         ns = mesh.get_editor_property("nanite_settings")
-        ns.set_editor_property("enabled", part == "Interior")
+        ns.set_editor_property("enabled", False)
         mesh.set_editor_property("nanite_settings", ns)
         for i, slot in enumerate(mesh.get_editor_property("static_materials")):
             key = str(slot.get_editor_property("material_slot_name")).split(".")[0]
