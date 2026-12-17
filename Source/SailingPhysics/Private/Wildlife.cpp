@@ -1187,9 +1187,13 @@ namespace Sailing
 		int PerchAt = -1;
 		if (!Place && Trip == ETrip::None && B.bPerches && !Perches.empty() && TripRand(F.Seed, 31) < kPerchShare)
 			PerchAt = PickPerch(Obs, MinM, MaxM, TripRand(F.Seed, 32));
+		// a placed flock of a perching bird within 3 m of a perch stands on it (stills of birds on a marker)
+		if (Place && B.bPerches)
+			for (size_t K = 0; K < Perches.size() && PerchAt < 0; ++K)
+				if (std::hypot(Perches[K].North - Place->North, Perches[K].East - Place->East) < 3.0) PerchAt = int(K);
 		if (PerchAt >= 0) bRest = true;
 		double SN = 0.0, SE = 0.0;
-		if (Place)
+		if (Place && PerchAt < 0)
 		{
 			SN = Place->North;
 			SE = Place->East;
@@ -1294,10 +1298,11 @@ namespace Sailing
 			}
 			else if (PerchAt >= 0)
 			{
-				// round the top, a body's width apart
+				// round the top (a pile's one bird on its middle)
 				const double AA = kTwoPi * K / Count + 0.4;
-				M.OffA = 0.35 * std::cos(AA);
-				M.OffB = 0.35 * std::sin(AA);
+				const double Ring = Count > 1 ? std::max(Perches[size_t(PerchAt)].Ring, 0.3) : Perches[size_t(PerchAt)].Ring;
+				M.OffA = Ring * std::cos(AA);
+				M.OffB = Ring * std::sin(AA);
 				M.OffC = 0.0;
 			}
 			else if (bRest)

@@ -197,6 +197,53 @@ bool FSailingWildlifePerchesTest::RunTest(const FString&)
 		TestEqual(TEXT("every one flushed as she came"), Flushed, Runs);
 		TestEqual(TEXT("none floating in the air while they go"), Bad, 0);
 	}
+	// A pile's one bird stands on its middle; a flock placed by a perch (-SailingBirdRaft) stands on it.
+	{
+		std::vector<FBirdFlocks::FBirdPerch> Piles;
+		for (int32 K = 0; K < 48; ++K)
+		{
+			FBirdFlocks::FBirdPerch P;
+			const double A = 2.0 * PI * K / 48.0, R = 250.0 + 650.0 * (K % 4) / 3.0;
+			P.North = R * FMath::Cos(A); P.East = R * FMath::Sin(A); P.Top = 2.0; P.Ring = 0.0; P.Capacity = 1;
+			Piles.push_back(P);
+		}
+		int32 OnPile = 0, OffMiddle = 0;
+		for (int32 Seed = 1; Seed <= 4; ++Seed)
+		{
+			FBirdFlocks F;
+			F.Reset(Perching, uint64_t(Seed));
+			F.SetDensityScale(4.0);
+			F.SetBusySpells(false);
+			F.SetPerches(Piles);
+			for (int32 K = 0; K < 3000; ++K)
+			{
+				F.Update(0.2, C, Cam(0.0, 0.0, false), Map);
+				if (K % 300 != 0) continue;
+				for (const FBirdDraw& D : F.Draw())
+				{
+					if (D.State != EBirdState::Standing || D.Up < 0.5) continue;
+					const int32 P = PerchOf(Piles, D.North, D.East);
+					if (P < 0) continue;
+					++OnPile;
+					OffMiddle += FMath::Sqrt(FMath::Square(Piles[P].North - D.North) + FMath::Square(Piles[P].East - D.East)) > 0.02;
+				}
+			}
+		}
+		AddInfo(FString::Printf(TEXT("%d bird sightings on piles"), OnPile));
+		TestTrue(TEXT("birds on the piles"), OnPile >= 10);
+		TestEqual(TEXT("a pile's bird on its middle"), OffMiddle, 0);
+		FBirdFlocks F;
+		F.Reset(Perching, 3);
+		F.SetPerches(Perches);
+		F.SetWaterLevel(Level);
+		TestTrue(TEXT("placed by a perch"), F.PlaceRaft("cormorants", Perches[0].North + 1.0, Perches[0].East, 5));
+		for (int32 K = 0; K < 10; ++K) F.Update(0.2, C, Cam(Perches[0].North - 300.0, Perches[0].East, false), Map);
+		int32 Placed = 0;
+		for (const FBirdDraw& D : F.Draw())
+			Placed += D.State == EBirdState::Standing && PerchOf(Perches, D.North, D.East) == 0 && FMath::Abs(D.Up - (4.5 - Level)) < 0.01;
+		TestEqual(TEXT("a placed flock stands on the perch, as many as it holds"), Placed, 3);
+	}
+
 	// The worlds' perches: Galveston Bay's beacons and lights; Ray Hubbard's marina pilings, each over the water.
 	for (const TCHAR* World : { TEXT("GalvestonBay"), TEXT("RayHubbard") })
 	{

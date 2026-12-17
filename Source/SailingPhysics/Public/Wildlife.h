@@ -371,7 +371,9 @@ namespace Sailing
 		void SetBusySpells(bool bOn) { bBusySpells = bOn; }
 		/** Something a bird of a "perch" habitat stands on (docs/wildlife-perch/): a beacon's piles, a light's tower. Top is its
 		 *  height over the chart's datum (m; the water level is SetWaterLevel's), Capacity the birds it holds. */
-		struct FBirdPerch { double North = 0.0, East = 0.0, Top = 0.0; int Capacity = 3; };
+		/** Ring: how far from the perch's middle its birds stand (0 for a pile's single bird; a tower's birds stand round its
+		 *  lantern). */
+		struct FBirdPerch { double North = 0.0, East = 0.0, Top = 0.0, Ring = 0.35; int Capacity = 3; };
 		/** The perches round the world: a share of the new flocks of a perching bird (kPerchShare) takes a free one inside the
 		 *  band they are laid in instead of the water, Capacity birds at most, and stands there until a boat flushes them or
 		 *  they leave. An empty list (the default) leaves every bird as before. */
@@ -384,6 +386,7 @@ namespace Sailing
 		 *  Count birds (0: a usual flock for the bird), laid right after each first fill (so the others are laid as without it)
 		 *  and kept until a boat flushes it; flushed, it settles on as usual and stays there. False when the table has no such
 		 *  bird. Call after Reset. */
+		/** A spot within 3 m of a perch, for a bird of the "perch" habitat, puts the flock on that perch (up to its capacity). */
 		bool PlaceRaft(const std::string& BirdId, double North, double East, int Count = 0);
 		struct FRaftPlace
 		{

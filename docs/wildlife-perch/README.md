@@ -31,3 +31,18 @@ stand on a ring of markers at their tops over a 0.4 m tide, never more than a pe
 is on a perch, none floats at a perch's height; a boat sailing at an occupied perch flushes it every time; Galveston Bay
 and Ray Hubbard each have perches, nearly all over the water. The rest of
 `SailingSim.Wildlife` is unchanged. `-SailingNoPerches` compares; the actor's start line counts the perches.
+
+## Tops and rings (check against the models)
+
+Each perch's top is the surface a bird stands on in the model (`Tools/blender/build_navaids.py`, `AMarinaActor`):
+
+| perch | top | birds | where they stand |
+|---|---|---|---|
+| beacon (three-pile dolphin) | its charted light height, at least 4.5 m over the datum: the platform | 3 | 0.3 m round the light |
+| light, steel tower | 9.1/9.68 of its top (the deck under the lantern) | 4 | 0.45 m round the lantern |
+| light, mole tower (IALA A) | 8.5/9.68 of its top (the gallery) | 4 | 1 m round the lantern |
+| marina row piling | 2.0 m (1.9 m and its cap) | 1 | on the middle |
+| finger tip pile | 1.6 m | 1 | on the middle |
+
+Heights are over the datum; the birds stand at the top less the tide, as the navaids follow the tide.
+`-SailingBirdRaft=<bird>,<north>,<east>,<n>` within 3 m of a perch puts a perching bird's flock on it, for stills.

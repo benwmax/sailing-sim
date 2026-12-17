@@ -352,25 +352,33 @@ void AWildlifeActor::BeginPlay()
 void AWildlifeActor::PerchesFor(const FLakeData& Lake, std::vector<Sailing::FBirdFlocks::FBirdPerch>& Out)
 {
 	Out.clear();
-	auto Add = [&Out](double North, double East, double Top, int Capacity)
+	auto Add = [&Out](double North, double East, double Top, double Ring, int Capacity)
 	{
 		Sailing::FBirdFlocks::FBirdPerch P;
 		P.North = North;
 		P.East = East;
 		P.Top = Top;
+		P.Ring = Ring;
 		P.Capacity = Capacity;
 		Out.push_back(P);
 	};
-	// A beacon's three-pile dolphin and a light's tower (ANavaidsActor's tops, over the chart's datum). Buoys roll too much for
-	// a bird drawn standing.
+	// A beacon's three-pile dolphin and a light's tower, at ANavaidsActor's sizes over the chart's datum (Tools/blender/
+	// build_navaids.py): the dolphin's platform is its Top (0.9 m square, the light in its middle); the steel tower is scaled
+	// Top / 9.68 and its deck is at 9.1 m (1.4 m square round a 0.24 m lantern); the IALA A mole tower's gallery at 8.5 m
+	// (out to 1.45 m round a 0.58 m lantern). Buoys roll too much for a bird drawn standing.
+	const bool bMole = Lake.Iala == TEXT('A');
 	for (const FNavaid& N : Lake.Navaids)
 	{
 		const bool bTower = N.Kind == TEXT("light");
 		if (!bTower && N.Kind != TEXT("beacon")) continue;
-		Add(N.X, N.Y, bTower ? FMath::Max(N.Light.HeightM, 6.0) : FMath::Max(N.Light.HeightM, 4.5), bTower ? 4 : 3);
+		const double Top = bTower ? FMath::Max(N.Light.HeightM, 6.0) : FMath::Max(N.Light.HeightM, 4.5);
+		if (!bTower) Add(N.X, N.Y, Top, 0.3, 3);
+		else if (bMole) Add(N.X, N.Y, Top * 8.5 / 9.68, 1.0, 4);
+		else Add(N.X, N.Y, Top * 9.1 / 9.68, 0.45, 4);
 	}
 	// The marina's timber pilings (AMarinaActor::BuildGeometry's TimberPile calls: a row's every 9 m, alternating sides 0.2 m
-	// off the deck's edge, 1.9 m tops; each finger's tip pile, 1.5 m). They stand fixed while the floating docks move.
+	// off the deck's edge, 1.9 m tops; each finger's tip pile, 1.5 m), on the cap 0.1 m over the top, one bird in the middle.
+	// They stand fixed while the floating docks move.
 	const FMarina& M = Lake.Marina;
 	for (const FMarinaRow& R : M.Rows)
 	{
@@ -381,7 +389,7 @@ void AWildlifeActor::PerchesFor(const FLakeData& Lake, std::vector<Sailing::FBir
 		for (float X = 1.0f; X < Length; X += 9.f)
 		{
 			const FVector2D P = A + Dir * X + Left * ((int32(X / 9.f) % 2 ? 1.0 : -1.0) * (0.5 * R.Width + 0.2));
-			Add(P.X, P.Y, 1.9, 1);
+			Add(P.X, P.Y, 1.9 + 0.1, 0.0, 1);
 		}
 	}
 	for (const FMarinaSlip& Slip : M.Slips)
@@ -389,7 +397,7 @@ void AWildlifeActor::PerchesFor(const FLakeData& Lake, std::vector<Sailing::FBir
 		const FVector2D OutDir = (Slip.FingerB - Slip.FingerA).GetSafeNormal();
 		const FVector2D Along(OutDir.Y, -OutDir.X);
 		const FVector2D Tip(Slip.FingerB.X + Along.X * 0.45, Slip.FingerB.Y + Along.Y * 0.45);
-		Add(Tip.X, Tip.Y, 1.5, 1);
+		Add(Tip.X, Tip.Y, 1.5 + 0.1, 0.0, 1);
 	}
 }
 
