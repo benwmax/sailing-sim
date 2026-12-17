@@ -615,6 +615,121 @@ namespace SliceFirstHour
  * checkride's bar), every quiz pass, the checkride open and the certificate earned, Galveston and the Catalina 22 with it.
  * Leave the dock is the game's start: the J/22 bow in at her home slip, backed out under the outboard.
  */
+namespace SliceFirstHour
+{
+	/**
+	 * Leave the dock with the sails as the game sets them (Dec 17 2026, the PC's ltd3 tries): the same departure as
+	 * LeaveTheDock (dead slow astern out of the slip, swing, motor out), but the crew hoists the sails when the game's
+	 * rule says so and the trim assist trims them. LeaveTheDock keeps them furled throughout, so it never met their drive.
+	 */
+	FLessonRun LeaveTheDockSailsUp(const FLakeData& Lake, const FWindField& Wind, double& HoistedAt)
+	{
+		FLessonRun Run;
+		HoistedAt = -1.0;
+		const FMarinaSlip& Home = Lake.Marina.Slips[Lake.Marina.HomeSlip];
+		FBoatModel Boat;
+		Boat.SetTerrain(&Lake.Terrain);
+		Boat.SetObstacles(&Lake.Obstacles);
+		const double SlipHeading = Home.HeadingDeg * kDegToRad;
+		Boat.Reset(Home.Center.X, Home.Center.Y, SlipHeading, 0.0);
+		Boat.GetMooringLines() = FindDockLines(Boat, Lake.Obstacles);
+		FBoatControls C;
+		C.MainSheet = C.JibSheet = 0.6;
+		C.bSailsDown = true;
+		FAutoTrim Trim = Trimmer();
+		Run.Drill.Start(ESailingDrill::LeaveTheDock, Boat, 0.0);
+		const FVector2D Bow(FMath::Cos(SlipHeading), FMath::Sin(SlipHeading));
+		const FVector2D Out = Home.Center - Bow * 9.0;
+		const TArray<FVector2D> Path = PlanWayOut(Lake, Out, Home.Center, 120.0);
+		if (Path.Num() < 10) return Run;
+		const FVector2D Ahead = Path[FMath::Min(14, Path.Num() - 1)];
+		const double WayOut = FMath::Atan2(Ahead.Y - Out.Y, Ahead.X - Out.X);
+		FContacts Contacts;
+		int32 Phase = 0, Along = 0;
+		double T = 0.0;
+		for (int32 I = 0; I < int32(300 * PhysicsHz) && Run.Drill.IsActive(); ++I, T += PhysicsDt)
+		{
+			const Vec3 O = Boat.OriginPosition();
+			const FVector2D P(O.X, O.Y);
+			const double Backed = FVector2D::DotProduct(Home.Center - P, Bow);
+			if (Phase == 0 && T > 3.0)
+			{
+				Boat.GetMooringLines().clear();   // cast off
+				Phase = 1;
+				C.bSailsDown = false;   // ToggleDockLines: "Lines cast off, sails up"
+				HoistedAt = T;
+			}
+			if (Phase == 1)
+			{
+				C.Throttle = Backed < 7.5 ? -0.15 : -0.4;
+				const FVector2D Starboard(-Bow.Y, Bow.X);
+				const double Off = FVector2D::DotProduct(P - Home.Center, Starboard);
+				C.Tiller = HelmToward(Boat, SlipHeading + FMath::Clamp(0.15 * Off, -0.17, 0.17), true, 0.6);
+				if (Backed > 8.5) Phase = 2;
+			}
+			else if (Phase == 2)
+			{
+				C.Throttle = -0.4;
+				C.Tiller = HelmToward(Boat, WayOut, true, 0.9);
+				if (FMath::Abs(WrapAngle(WayOut - Boat.GetTelemetry().Heading)) < 25.0 * kDegToRad || Backed > 16.0) Phase = 3;
+			}
+			else if (Phase == 3)
+			{
+				while (Along + 1 < Path.Num() && FVector2D::Distance(Path[Along + 1], P) < FVector2D::Distance(Path[Along], P)) ++Along;
+				const FVector2D Aim = Path[FMath::Min(Along + 7, Path.Num() - 1)];
+				const double Err = WrapAngle(FMath::Atan2(Aim.Y - P.Y, Aim.X - P.X) - Boat.GetTelemetry().Heading);
+				C.Throttle = FMath::Abs(Err) > 50.0 * kDegToRad ? 0.25 : 0.45;
+				C.Tiller = HelmToward(Boat, FMath::Atan2(Aim.Y - P.Y, Aim.X - P.X), false, 0.8);
+			}
+			if (!C.bSailsDown) C = Trim.Update(Boat, C, PhysicsDt);   // the game's trim assist once they are up
+			Boat.Step(PhysicsDt, C, Wind);
+			const int32 Before = Run.Collisions;
+			Contacts.Update(Boat, Run);
+			if (Run.Collisions > Before)
+				Run.Notes += FString::Printf(TEXT("; touched in phase %d at %.0f s, %.1f kn"), Phase, T, Boat.GetTelemetry().BoatSpeed / kKnot);
+			FDrillContext Ctx;
+			Ctx.bTiedUp = Phase == 0;
+			Ctx.MaxContactSpeed = Run.MaxContactKn;
+			Run.Drill.Update(Boat, Ctx, PhysicsDt);
+		}
+		if (!Run.Drill.IsComplete())
+		{
+			const Vec3 O = Boat.OriginPosition();
+			Run.Notes += FString::Printf(TEXT("; stopped in phase %d, %.1f m from the slip, %.2f kn"), Phase, FVector2D::Distance(FVector2D(O.X, O.Y), Home.Center), Boat.GetTelemetry().BoatSpeed / kKnot);
+		}
+		return Run;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingSliceLeaveTheDockSailsUpTest, "SailingSim.Slice.LeaveTheDockSailsUp", SliceTestsLocal::SliceFlags)
+bool FSailingSliceLeaveTheDockSailsUpTest::RunTest(const FString&)
+{
+	using namespace SliceFirstHour;
+	FLakeData Lake;
+	if (!TestTrue(TEXT("Lake data loads"), Lake.Load(FLakeData::DefaultDirectory(), TEXT("RayHubbard")))) return false;
+	if (!TestTrue(TEXT("The J/22's home slip"), Lake.Marina.HomeSlip != INDEX_NONE)) return false;
+	const double SlipFrom = Lake.Marina.Slips[Lake.Marina.HomeSlip].HeadingDeg;   // her bow points where this wind comes from
+	struct FCase { double Knots; double FromDeg; const TCHAR* Name; };
+	// The lake's summer southerly (the first hour's wind), the PC's ltd3 day, a fresh one and the quarters; the nose and calm.
+	const FCase Cases[] = {
+		{ 8.0, 180.0, TEXT("8 kn from 180") }, { 10.2, 172.0, TEXT("10 kn from 172 (ltd3)") }, { 13.0, 180.0, TEXT("13 kn from 180") },
+		{ 8.0, SlipFrom + 140.0, TEXT("8 kn, TWA +140 at the slip") }, { 8.0, SlipFrom - 140.0, TEXT("8 kn, TWA -140 at the slip") },
+		{ 13.0, SlipFrom + 140.0, TEXT("13 kn, TWA +140") }, { 13.0, SlipFrom - 140.0, TEXT("13 kn, TWA -140") },
+		{ 8.0, SlipFrom, TEXT("8 kn on the nose") }, { 0.01, 180.0, TEXT("calm") } };
+	for (const FCase& K : Cases)
+	{
+		double HoistedAt = -1.0;
+		const FLessonRun Run = LeaveTheDockSailsUp(Lake, WindFrom(K.Knots, FMath::Fmod(K.FromDeg + 720.0, 360.0)), HoistedAt);
+		AddInfo(FString::Printf(TEXT("%s: %s in %.0f s, sails up at %.1f s, %d contacts (hardest %.1f kn)%s"), K.Name,
+			Run.Drill.GetOutcome().IsEmpty() ? TEXT("not finished") : *Run.Drill.GetOutcome(), Run.Drill.GetElapsed(), HoistedAt,
+			Run.Collisions, Run.MaxContactKn, *Run.Notes));
+		TestTrue(FString::Printf(TEXT("%s: she leaves the slip"), K.Name), Run.Drill.IsComplete());
+		TestEqual(FString::Printf(TEXT("%s: a clean departure"), K.Name), Run.Drill.GetOutcome(), FString(TEXT("clean")));
+		TestTrue(FString::Printf(TEXT("%s: the crew hoists"), K.Name), HoistedAt >= 0.0);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingSliceFirstHourTest, "SailingSim.Slice.FirstHour", SliceTestsLocal::SliceFlags)
 bool FSailingSliceFirstHourTest::RunTest(const FString&)
 {
