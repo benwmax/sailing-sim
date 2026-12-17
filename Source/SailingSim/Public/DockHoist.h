@@ -15,7 +15,7 @@ namespace Sailing
 	struct FHoistAfterCastOff
 	{
 		static constexpr double BowToWindDeg = 60.0;   // within this of the wind the sails luff: no drive to pin her
-		static constexpr double ClearMeters = 15.0;    // past the slip's fingers and swung (SailingSim.Slice.LeaveTheDockSailsUp)
+		static constexpr double ClearMeters = 20.0;    // swept 7-30 m (Dec 17): 15 left 13 kn at TWA +140 on a pile, 20 and 30 clean in all nine winds
 
 		bool bPending = false;
 		double X = 0.0, Y = 0.0;   // where she cast off (map m)

@@ -728,13 +728,6 @@ bool FSailingSliceLeaveTheDockSailsUpTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("%s: she leaves the slip"), K.Name), Run.Drill.IsComplete());
 		TestEqual(FString::Printf(TEXT("%s: a clean departure"), K.Name), Run.Drill.GetOutcome(), FString(TEXT("clean")));
 		TestTrue(FString::Printf(TEXT("%s: the crew hoists"), K.Name), HoistedAt >= 0.0);
-		for (const double M : { 7.0, 10.0, 15.0, 20.0, 30.0 })
-		{
-			double At = -1.0;
-			const FLessonRun R = LeaveTheDockSailsUp(Lake, WindFrom(K.Knots, FMath::Fmod(K.FromDeg + 720.0, 360.0)), At, M);
-			AddInfo(FString::Printf(TEXT("  sweep %s, clear %.0f m: %s, up at %.1f s, %d contacts (%.1f kn)"), K.Name, M,
-				R.Drill.GetOutcome().IsEmpty() ? TEXT("not finished") : *R.Drill.GetOutcome(), At, R.Collisions, R.MaxContactKn));
-		}
 	}
 	return true;
 }
