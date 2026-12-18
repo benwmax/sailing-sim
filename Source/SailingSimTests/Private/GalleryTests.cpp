@@ -2,6 +2,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "StaticMeshResources.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/WorldSettings.h"
@@ -104,7 +105,7 @@ bool FSailingGalleryRegistryTest::RunTest(const FString&)
 	int32 Expected = 0, Missing = 0;
 	for (const FAssetData& D : Found)
 	{
-		if (SailGallery::IsExcluded(D.PackagePath.ToString())) continue;
+		if (SailGallery::IsExcluded(D.PackagePath.ToString(), D.AssetName.ToString())) continue;
 		++Expected;
 		if (!Listed.Contains(D.GetSoftObjectPath().ToString())) { ++Missing; if (Missing <= 5) AddInfo(FString::Printf(TEXT("Not listed: %s"), *D.GetObjectPathString())); }
 	}
@@ -115,6 +116,48 @@ bool FSailingGalleryRegistryTest::RunTest(const FString&)
 	const int32 WithFar = Items.FilterByPredicate([](const FGalleryItem& I) { return I.Far.IsValid(); }).Num();
 	TestTrue(FString::Printf(TEXT("Kit parts carry their light twins (%d)"), WithLight), WithLight > 10);
 	TestTrue(FString::Printf(TEXT("Trees carry their far twins (%d)"), WithFar), WithFar > 5);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVeyrholmInventoryTest, "SailingSim.UI.Gallery.Veyrholm", GalleryFlags)
+bool FVeyrholmInventoryTest::RunTest(const FString&)
+{
+	const TArray<FGalleryItem> Items = SailGallery::ScanRegistry();
+	int32 Count = 0;
+	for (const FGalleryItem& Item : Items)
+	{
+		if (!Item.Tags.Contains(TEXT("Veyrholm 69"))) continue;
+		++Count;
+		UStaticMesh* Mesh = Cast<UStaticMesh>(Item.Mesh.TryLoad());
+		if (!TestNotNull(Item.Name, Mesh)) continue;
+		TestTrue(Item.Name, Mesh->GetBounds().SphereRadius > 0 && Mesh->GetStaticMaterials().Num() > 0);
+		for (const FStaticMaterial& Slot : Mesh->GetStaticMaterials())
+			TestNotNull(Item.Name + TEXT(" material"), Slot.MaterialInterface.Get());
+		TestTrue(Item.Name, Item.Category == TEXT("Cabin fittings") || Item.Category == TEXT("Deck hardware"));
+	}
+	AddInfo(FString::Printf(TEXT("%d Veyrholm components in the registry"), Count));
+	TestTrue(TEXT("The yacht's hardware and furnishings are present"), Count >= 87);
+	for (const TCHAR* Query : { TEXT("gooseneck"), TEXT("vang"), TEXT("chainplates"), TEXT("traveller"),
+		TEXT("mainsheet block"), TEXT("wheel"), TEXT("recliner"), TEXT("vanity"), TEXT("bunks"), TEXT("locker"),
+		TEXT("mixer"), TEXT("reading light"), TEXT("push latch"), TEXT("berth"), TEXT("shower"),
+		TEXT("washer"), TEXT("wet locker"), TEXT("engine"), TEXT("drinks cabinet"), TEXT("VHF"), TEXT("barometer"),
+		TEXT("port helm pedestal"), TEXT("chart plotter"), TEXT("throttle"), TEXT("wind instrument"),
+		TEXT("sail controls"), TEXT("cockpit table"), TEXT("helm seat"), TEXT("cockpit bench"),
+		TEXT("instrument repeaters"), TEXT("cup holder"), TEXT("thruster"),
+		TEXT("starboard helm pedestal"), TEXT("helm guard rail"), TEXT("engine display"), TEXT("cockpit drain"),
+		TEXT("cockpit sole"), TEXT("locker ring pull"), TEXT("steering shaft"), TEXT("table compass"),
+		TEXT("drop leaf hinge"), TEXT("cockpit speaker"), TEXT("hardtop trim"), TEXT("washboards") })
+	{
+		const FString Search = FString(TEXT("Veyrholm 69 ")) + Query;
+		TestTrue(Search, Items.ContainsByPredicate([&](const FGalleryItem& I)
+		{
+			return I.Mesh.IsValid() && SailGallery::Matches(I, Search, TEXT(""), {});
+		}));
+	}
+	TestNull(TEXT("Composite cockpits stay off the turntable"),
+		SailGallery::Find(Items, TEXT("/Game/Boats/HR69/SM_HR69_Cockpit")));
+	TestNull(TEXT("Composite interiors stay off the turntable"),
+		SailGallery::Find(Items, TEXT("/Game/Boats/HR69/SM_HR69_Interior")));
 	return true;
 }
 

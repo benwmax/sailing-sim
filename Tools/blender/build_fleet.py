@@ -51,7 +51,7 @@ CANOE = ("Topsides", "Bootstripe", "CoveStripe", "Antifouling", "PackCanoe")   #
 
 # Per class: the deck and fittings the physics doesn't describe (metres, body frame), from the class drawings.
 SPECS = {
-    "HR69": dict(crown=0.06, rig="cruiser"),   # the Ocean Cruiser 69: hull, deck and cabin from Tools/blender/hr69.py
+    "HR69": dict(crown=0.06, rig="cruiser"),   # the Veyrholm 69: hull, deck and cabin from Tools/blender/hr69.py
     # (shape wave 5, crown_table: the deck's crown over the sheer along the boat, as fractions of the length from the
     # transom, measured on the TurboSquid 1460907 (Inputs/shape-sunfish on the inputs branch): 12 mm at the transom,
     # 63-65 mm just forward of the well, nothing at the bow; it had been 35 mm everywhere ("crown", kept for the well's sole: sole_z))
@@ -326,8 +326,14 @@ class Mesh:
             detail = [f for f in self.bm.faces if len(f.verts)>3 and SLOTS[f.material_index] not in CANOE]
             bmesh.ops.triangulate(self.bm, faces=detail, quad_method="BEAUTY", ngon_method="BEAUTY")
             self.bm.normal_update()
-        uv = self.bm.loops.layers.uv.new("UVMap")
+        # Preserve authored UVs on instrument faces. Other surfaces use metre-scale box projection.
+        uv = self.bm.loops.layers.uv.get("UVMap")
+        authored = uv is not None
+        if not authored:
+            uv = self.bm.loops.layers.uv.new("UVMap")
         for f in self.bm.faces:
+            if authored and any(loop[uv].uv.length_squared for loop in f.loops):
+                continue
             n = f.normal
             ax = max(range(3), key=lambda i: abs(n[i]))
             for loop in f.loops:
@@ -891,7 +897,7 @@ KIT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 KIT_LAYOUT = os.path.join(KIT_DIR, "layouts", f"{TAG.lower()}.json")
 
 
-def kit_part(name, x, y, z, yaw=0.0, flip=False, size=None, m=None, xf=None, **kw):
+def kit_part(name, x, y, z, yaw=0.0, flip=False, size=None, m=None, xf=None, mount_axis=None, mount_scale=1.0, **kw):
     """One shared-kit fitting (Tools/boatkit/bk_parts.py, the hero quality the J/22 carries) merged into the mesh `m` (the
     hull) before it is finished, so it shares the box UVs, smoothing and packs. Body frame metres, yaw radians about Z;
     flip turns it over (the kit's blocks are built hanging from their head: one standing on deck is flipped). `xf`, a
@@ -902,6 +908,13 @@ def kit_part(name, x, y, z, yaw=0.0, flip=False, size=None, m=None, xf=None, **k
     ob = KP.build(name, size=size, **kw)
     if xf is None:
         xf = Matrix.Translation((x, -y, z)) @ Matrix.Rotation(-yaw, 4, "Z")
+        if mount_axis is not None:
+            # Tilt the fitting around its base, retaining its yaw about the new axis.
+            ax, ay, az = mount_axis
+            tilt = Vector((0,0,1)).rotation_difference(Vector((ax,-ay,az)).normalized())
+            xf = Matrix.Translation((x, -y, z)) @ tilt.to_matrix().to_4x4() @ Matrix.Rotation(-yaw, 4, "Z")
+        if mount_scale != 1.0:
+            xf = xf @ Matrix.Scale(mount_scale, 4)
         if flip:
             xf = xf @ Matrix.Rotation(math.pi, 4, "X")
     socks = {}
@@ -1945,7 +1958,8 @@ def build_mast():
     if stayed:
         socket("Hounds", (mast_x + 0.5 * d, 0, hounds_z), "Mast")
         socket("MastheadAft", (mast_x - 0.6 * d - 0.08, 0, top + 0.02), "Mast")
-        box(m, (mast_x - 0.05, 0, top + 0.02), (0.25 * max(1.0, d / 0.1), 0.05, 0.04), "Aluminium")
+        if TAG != "HR69":  # The HR 69 crane is built into its masthead assembly.
+            box(m, (mast_x - 0.05, 0, top + 0.02), (0.25 * max(1.0, d / 0.1), 0.05, 0.04), "Aluminium")
         if TAG == "HR69":
             yacht.spreaders(m)
         elif SPEC.get("spreader"):
@@ -2000,7 +2014,10 @@ def build_mast():
         box(m, (mast_x - 0.5 * d - 0.02, 0, bz), (0.05, 0.035, 0.07), "BlackPlastic")
         tube(m, [(mast_x, 0, mast_step_z - 0.01), (mast_x, 0, mast_step_z + 0.025)], 0.5 * d + 0.008, "BlackPlastic", 16)
         box(m, (mast_x + 0.5 * d + 0.012, 0, bz + 0.22), (0.02, 0.012, 0.04), "Stainless")
-    return m.finish(smooth_angle=60.0, origin=(mast_x, 0, mast_step_z), keep=("Aluminium",))
+    # All three HR 69 finishes have bending material instances. A static
+    # packed slot would leave the terminals behind as the spar flexes.
+    keep = ("Aluminium", "Stainless", "BlackPlastic") if TAG == "HR69" else ("Aluminium",)
+    return m.finish(smooth_angle=45.0 if TAG == "HR69" else 60.0, origin=(mast_x, 0, mast_step_z), keep=keep)
 
 
 def build_boom():
@@ -2330,7 +2347,29 @@ if TAG == "HR69" and os.environ.get("HR69_PREVIEW"):
             bpy.context.scene.collection.objects.unlink(obj)
     for collection in list(bpy.context.scene.collection.children):
         bpy.context.scene.collection.children.unlink(collection)
+    # The three moving parts have local coordinates. Seat them on their
+    # sockets for inspection, then export them in the game's local frames.
+    moving = {ob.name: ob for ob in extras}
+    def seat(name):
+        x, y, z = SOCKETS[name]
+        return Vector((x, -y, z)) * .01
+    car = moving["SM_HR69_Traveler"]
+    upper = moving["SM_HR69_SheetBlock"]
+    lower = moving["SM_HR69_ReturnBlock"]
+    car.location = seat("Traveler_C")
+    upper.location = seat("SheetSwivel")
+    upper.rotation_euler.x = math.pi
+    lower.location = car.location + seat("CarSwivel")
+    wheel = moving["SM_HR69_Wheel"]
+    other = wheel.copy()
+    bpy.context.scene.collection.objects.link(other)
+    wheel.location, other.location = (-5.64, -.88, 2.46), (-5.64, .88, 2.46)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(OUT, "HR69.blend")))
+    bpy.data.objects.remove(other, do_unlink=True)
+    wheel.location = (0, 0, 0)
+    upper.rotation_euler.x = 0.0
+    for part in (upper, lower, car):
+        part.location = (0, 0, 0)
 print(f"{TAG}: LOA {size.x:.3f} m (physics {CFG['loa']:.3f}), beam {size.y:.3f} m (physics {CFG['beam']:.3f}), canoe volume {vol:.3f} m^3 "
       f"(physics {CFG['design_volume']:.3f}), CB ({cb.x:.3f}, {cb.y:.3f}, {cb.z:.3f}) (physics {CFG['design_cb']})")
 print(f"{TAG}: triangles hull {sum(len(p.vertices) - 2 for p in hull_obj.data.polygons)}, mast {len(mast_obj.data.polygons)}, "
@@ -2340,16 +2379,26 @@ ORIGINS = {o.name: [round(o.location.x * 100, 2), round(-o.location.y * 100, 2),
 json.dump({"sockets": SOCKETS, "owner": OWNER, "origins": ORIGINS, "measures": {"loa": size.x, "beam": size.y, "canoe_volume": vol, "cb": [cb.x, cb.y, cb.z]}},
           open(os.path.join(OUT, f"{TAG}_sockets.json"), "w"), indent=1)
 
-for obj in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj else ()) + tuple(extras):
+def export_fbx(obj):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     loc = obj.location.copy()
     obj.location = (0, 0, 0)
+    # Carry the tangent basis across the FBX boundary for the dense, triangulated
+    # fittings. Re-solving it after import can lose the narrow rolled edges.
+    tspace = TAG == "HR69" and obj.name not in ("SM_HR69_Hull", "SM_HR69_Glass")
     bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, obj.name + ".fbx"), use_selection=True, axis_forward="X",
+                             use_tspace=tspace,
                              axis_up="Z", apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
                              mesh_smooth_type="FACE", use_mesh_modifiers=True, add_leaf_bones=False, bake_space_transform=True)
     obj.location = loc
+
+
+for obj in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj else ()) + tuple(extras):
+    export_fbx(obj)
+if TAG == "HR69":
+    yacht.parts.export(OUT, export_fbx)
 print(f"{TAG}: exported", ", ".join(o.name for o in (hull_obj, mast_obj, boom_obj, rudder_obj) + ((ext_obj,) if ext_obj else ()) + tuple(extras)))
 
 

@@ -62,7 +62,7 @@ namespace Sailing
 		Bluebonnet, // the invented 1937 J-Class yacht (Tools/shipkit/jclass, docs/jclass-13): deep water only (4.5 m draft)
 		Commonwealth, // the invented 1797 frigate (Tools/shipkit/frigate, docs/frigate-physics): a square rig, deep water only (6.5 m draft)
 		Moth, // "Lacewing 11", the invented foiling moth (Tools/shipkit/moth, docs/moth-1, docs/moth-physics): flies on two lifting foils
-		HR69, // "Ocean Cruiser 69", a 69 ft bluewater cruiser with a walkable cabin (docs/hr69); appended: save ids are names
+		HR69, // "Veyrholm 69", a 69 ft bluewater cruiser with a walkable cabin (docs/hr69); appended: save ids are names
 		Count
 	};
 

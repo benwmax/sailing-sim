@@ -8,7 +8,10 @@ internal developers only. G2, the screen, is the PC's. G3, whole boats on the st
 - **The index** (`Gallery.h`, `SailGallery::ScanRegistry`) is read from the asset registry when the gallery opens; there
   is no hand-kept list.
   - It lists the static meshes under `/Game/Boats`, `/Game/World` and `/Game/Crew/Gear`. It leaves out the baked
-    terrain and marina tiles (`World/Baked`, `World/Far`) and the boats' part folders.
+    terrain and marina tiles (`World/Baked`, `World/Far`) and normally skips a boat's composite meshes.
+  - The [Veyrholm 69](../hr69/README.md#model-inventory) exposes its standalone moving parts from `Boats/HR69`.
+    The same generator exports distinct deck and cabin assemblies under `Boats/Veyrholm69`. Search for
+    **Veyrholm** or choose **Cabin fittings** or **Deck hardware**.
   - One table maps folders to categories and default tags. A mesh in a folder the table doesn't name lands in **Other**.
   - `_Light` (the kit's AI-boat twins) and `_Far` (the trees' stand-ins) are grouped under their base mesh, with tags
     "Has light version" and "Has far version".
@@ -54,7 +57,8 @@ internal developers only. G2, the screen, is the PC's. G3, whole boats on the st
   - It was `bDeveloperTools` (off in Shipping); renamed because the settings save had written `False` into existing inis.
   - The screen (G2) shows the Title > Gallery entry only with it. The launch args below need it too.
 - **Launch args for stills**:
-  - `-SailingGallery=<path, key or name>`;
+  - `-SailingGallery=<path, key or name>` opens an asset.
+  - Add `-SailingGalleryStill` to centre the model and stop the turntable for a reproducible screenshot.
   - `-SailingGalleryLight=Studio|Noon|GoldenHour|Overcast`;
   - `-SailingGalleryView=Lit|Wireframe|LitWire`;
   - `-SailingGalleryDetail=Auto|Lod1|Fallback|Light|Far`;

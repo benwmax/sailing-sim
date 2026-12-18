@@ -1122,8 +1122,10 @@ def clutch_bank(count=4, pitch=0.072):
 
 
 @part("TravellerHeavy", "track", "Big-boat mainsheet traveller: wide low track, ball-bearing car with a sheave pair, end controls; length option")
-def traveller_heavy(length=4.4):
+def traveller_heavy(length=4.4, rail_only=False):
     objs = _track(length, 0.070, 0.024, "CarbonMatte")
+    if rail_only:  # Separately animated car and yacht-specific end stops.
+        return done("TravellerHeavy", objs, [("Centre", (0, 0, .024))])
     car = G.prism("car", G.rrect(0.26, 0.11, 0.02), 0.020, 0.075, M("Aluminium"), taper=0.9)
     objs.append(G.finish(car, 0.004))
     for s in (-1, 1):
@@ -1139,8 +1141,10 @@ def traveller_heavy(length=4.4):
 
 
 @part("GenoaTrackHeavy", "track", "Big-boat genoa track with an adjustable lead car (large sheave); length option")
-def genoa_track_heavy(length=4.8):
+def genoa_track_heavy(length=4.8, rail_only=False):
     objs = _track(length, 0.045, 0.016, "CarbonMatte")
+    if rail_only:
+        return done("GenoaTrackHeavy", objs, [("Centre", (0, 0, .016))])
     car = G.prism("car", G.rrect(0.22, 0.07, 0.015), 0.014, 0.05, M("Aluminium"), taper=0.85)
     objs.append(G.finish(car, 0.004))
     sh = G.lathe("sheave", [(0.010, 0), (0.060, 0), (0.060, 0.006), (0.052, 0.012), (0.060, 0.018), (0.060, 0.024), (0.010, 0.024)], M("BlackPlastic"), 48)

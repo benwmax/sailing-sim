@@ -89,7 +89,7 @@ int main(int Argc, char** Argv)
 			std::fprintf(F, "]}");
 		}
 		std::fprintf(F, "]},\n");
-		// (and as "sections" at the canoe body's depth: the Ocean Cruiser 69's builder, Tools/blender/hr69.py, reads those)
+		// (and as "sections" at the canoe body's depth: the Veyrholm 69's builder, Tools/blender/hr69.py, reads those)
 		std::fprintf(F, "  \"sections\": [");
 		for (const auto& S : H.Stations)
 		{

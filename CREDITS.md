@@ -41,7 +41,7 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
 - Lake bottom: Texas Water Development Board, 2015 Volumetric and Sedimentation Survey of Lake Ray Hubbard,
   interpolated bottom points (public information).
 - Pool elevation and gauge level: Texas Water Development Board, Water Data for Texas (public information).
-- The Ocean Cruiser 69 (internal id HR69) is our own model of a production 69 ft cruiser, drawn from the builder's
+- The fictional Veyrholm 69 (internal id HR69) is our own model of a production 69 ft cruiser, drawn from the builder's
   published drawings and brochure ([Hallberg-Rassy 69](https://www.hallberg-rassy.com/yachts/hallberg-rassy-69)) and
   the designer's speed predictions (Germán Frers, D1396). See the [model notes](docs/hr69/README.md).
 - Fleet particulars and reference polars: class associations and builders (ILCA, International Sunfish

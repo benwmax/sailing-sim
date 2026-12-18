@@ -426,9 +426,8 @@ void ASailboatPawn::RebuildBoatVisuals()
 	// one's pointer, and what the tick last showed for it starts again (the sails are shown again below).
 	StowedDress = nullptr;
 	bStowedShown = false;
-	HelmDisplays.Reset();
+	HelmInstruments = nullptr;
 	HelmWheels.Reset();
-	DisplayHeading = DisplayTenthsKn = -1;
 	RudderPivots.Reset();
 	RudderAxes.Reset();
 	Crew.Reset();
@@ -447,7 +446,8 @@ void ASailboatPawn::RebuildBoatVisuals()
 	WheelAxis = FVector::ForwardVector;
 	WheelRimRadiusCm = 0.f;
 	bTravelerHook = false;
-	MastMaterial = nullptr;
+	UpperSheetBlock = LowerSheetBlock = nullptr;
+	MastMaterials.Reset();
 	RigLines->ClearAllMeshSections();
 	bRigLinesBuilt = false;
 	RigLineKeys[0].Reset();
@@ -468,6 +468,8 @@ void ASailboatPawn::RebuildBoatVisuals()
 		if (Boat.GetConfig().Type == EBoatType::HR69)
 		{
 			Livery.bTeak = true;
+			Livery.bSparPainted = true;
+			Livery.Spar = FLinearColor(.80f, .80f, .78f);
 			Livery.Teak = FLinearColor(.44f, .29f, .165f);
 			Livery.Boot = Livery.Cove = FLinearColor(.009f, .037f, .128f);
 		}
@@ -2407,7 +2409,7 @@ namespace
 			{ TEXT("OrdersUp"), { TEXT("Orders panel: previous order"), TEXT("") } }, { TEXT("OrdersDown"), { TEXT("Orders panel: next order"), TEXT("") } },
 			{ TEXT("OrdersLeft"), { TEXT("Orders panel: previous tab"), TEXT("") } }, { TEXT("OrdersRight"), { TEXT("Orders panel: next tab"), TEXT("") } },
 			{ TEXT("OrdersSelect"), { TEXT("Orders panel: give the order"), TEXT("") } }, { TEXT("OrdersClose"), { TEXT("Orders panel: close"), TEXT("") } },
-			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes); on the Cruiser 69, again to go below"), TEXT("") } },
+			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes); on the Veyrholm 69, again to go below (her cabin walk)"), TEXT("") } },
 			{ TEXT("ChangeView"), { TEXT("Change view (chase, overview, helm)"), TEXT("") } },
 			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Pause menu (Esc too)"), TEXT("") } },
 			{ TEXT("GameMenu"), { TEXT("Game menu: lesson, chart, logbook, controls"), TEXT("") } },
@@ -3077,7 +3079,7 @@ void ASailboatPawn::SetCameraView(ChaseCamera::EView View, bool bRemember)
 	}
 	StatusMessage = FString::Printf(TEXT("%s (%s changes the view)"), What, *Key);
 	if (View == ChaseCamera::EView::Helm && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull)
-		StatusMessage = FString::Printf(TEXT("At the helm of the Cruiser 69. %s again to go below"), *SailingBindings::Label(TEXT("CockpitView"), false, SailUI::UsingGamepad()));
+		StatusMessage = FString::Printf(TEXT("At the helm of the Veyrholm 69. %s again to go below"), *SailingBindings::Label(TEXT("CockpitView"), false, SailUI::UsingGamepad()));
 	StatusUntil = Boat.GetState().Time + 3.0;
 }
 
@@ -4844,7 +4846,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	// J-Class 14: her wheel turns with the rudder about its shaft (WheelTurnFor: 1.5 turns to hard over, the top to starboard
 	// as the bow goes to starboard).
 	if (WheelPivot) WheelPivot->SetRelativeRotation(FQuat(WheelAxis, WheelTurnFor(S.RudderAngle, Boat.GetConfig().MaxRudderAngleDeg)));
-	// The Cruiser 69's two wheels on one steering system (about three turns lock to lock).
+	// The Veyrholm 69's two wheels on one steering system (about three turns lock to lock).
 	for (UStaticMeshComponent* Wheel : HelmWheels)
 		Wheel->SetRelativeRotation(FRotator(0, 0, 540.0 * FMath::RadiansToDegrees(S.RudderAngle) / Boat.GetConfig().MaxRudderAngleDeg));
 	// The fly points into the apparent wind (where it comes from).
@@ -5357,7 +5359,7 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	if (Action == TEXT("CockpitView") && !bPhoto && !bWatching)
 	{
 		// (\ goes straight to the helm and back to the last outside view)
-		// The Cruiser 69: from her helm the same key takes you below (her cabin walk); from below, back out.
+		// The Veyrholm 69: from her helm the same key takes you below (her cabin walk); from below, back out.
 		if (bCockpit && !bCabinWalk && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull && !Stations.IsActive())
 		{
 			EnterCabin();

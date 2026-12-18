@@ -49,7 +49,6 @@ class UCameraComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
 class UPointLightComponent;
-class UTextRenderComponent;
 class UProceduralMeshComponent;
 class UInstancedStaticMeshComponent;
 class UInputAction;
@@ -484,7 +483,7 @@ private:
 	// and rudder meshes and the rig lines drawn from their sockets instead of the procedural hull and shapes.
 	// bOwnOutboard: the hull carries its own outboard (the pawn draws no stand-in box on the transom). bTravelerBridge: the
 	// cockpit has the light J/22's traveler bridge for the crew's feet (FCrewGround; the hero's track is on the sole).
-	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
+	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; UStaticMesh* Cockpit = nullptr; UStaticMesh* Traveler = nullptr; UStaticMesh* SheetBlock = nullptr; UStaticMesh* ReturnBlock = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
 	FBoatModelMeshes ModelMeshesFor(Sailing::EBoatType Type) const;
 	/** Whether this boat draws the rebuilt Catalina 22 (/Game/Boats/C22Hero, docs/c22-12) rather than the fleet model. */
 	bool UseC22Hero(Sailing::EBoatType Type) const;
@@ -1088,10 +1087,10 @@ private:
 	static constexpr double KeelWindRate = 0.25; // rad/s: her winch winds the plate up or down in about 4 s (the look only)
 	FVector WheelAxis = FVector::ForwardVector;  // boat frame, along the shaft toward the wheel box
 	float WheelRimRadiusCm = 0.f;                // the rim's centre line (WheelRim socket), 0 without a wheel part
-	/** The Ocean Cruiser 69: her two wheels (one at each helm, no WheelHub) and the helm instruments' readouts. */
+	/** The Veyrholm 69: her two wheels (one at each helm, no WheelHub) and the helm console's live instruments (one
+	 *  material drives both helms and the companionway repeaters: heading, speed, apparent wind speed and angle). */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> HelmWheels;
-	UPROPERTY(Transient) TArray<TObjectPtr<UTextRenderComponent>> HelmDisplays;
-	int32 DisplayHeading = -1, DisplayTenthsKn = -1;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> HelmInstruments;
 	/** Graphics G6: what a keelboat wears tied up in her slip (build_berthed.py: furled jib, sail cover, dock lines, fenders),
 	 *  shown instead of the sails, mast and running rig while bSailsStowed. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> StowedDress;
@@ -1111,7 +1110,11 @@ private:
 	// Sunfish deck gear: TravelerCar is the kit's snap hook on the bridle (its bite this far above its eye), not a car.
 	bool bTravelerHook = false;
 	static constexpr float TravelerHookBiteCm = 5.35f;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> MastMaterial;
+	/** The Veyrholm 69's modelled mainsheet blocks (boom swivel and car), set by HR69Rig::FTackle each frame. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> UpperSheetBlock;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LowerSheetBlock;
+	/** The mast's bending materials: the spar's slot (and on the Veyrholm 69 every slot: terminals and isolators bend too). */
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> MastMaterials;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> RigLines;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Drips;   // rain deck: falling drips (M_Spray quads)
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> BowWave;   // spray hull: the bow wave's curl (world space)

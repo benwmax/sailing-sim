@@ -686,7 +686,7 @@ bool FVisualFleetMeshTest::RunTest(const FString& Parameters)
 {
 	using namespace Sailing;
 	// The prologue's maxi too (the PC's hero, Tools/boats/maxi): her hull is the exported sections, LOA 30.48, beam 7.2.
-	// And the Ocean Cruiser 69 (docs/hr69): her hull is her own sections, twin rudders. By type, never by position.
+	// And the Veyrholm 69 (docs/hr69): her hull is her own sections, twin rudders. By type, never by position.
 	struct FFleetTag { EBoatType Type; const TCHAR* Tag; };
 	static const FFleetTag Tags[] = { { EBoatType::Sunfish, TEXT("Sunfish") }, { EBoatType::ILCA7, TEXT("ILCA7") }, { EBoatType::Catalina22, TEXT("Catalina22") },
 		{ EBoatType::Catalina30, TEXT("Catalina30") }, { EBoatType::Hobie16, TEXT("Hobie16") }, { EBoatType::Corsair880, TEXT("Corsair880") },

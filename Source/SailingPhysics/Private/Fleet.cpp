@@ -575,12 +575,12 @@ namespace Sailing
 			{ 0.25, 0.0007 }, { 0.30, 0.0014 }, { 0.35, 0.0028 }, { 0.40, 0.0062 }, { 0.45, 0.0134 }, { 0.50, 0.0200 }, { 0.55, 0.0250 },
 			{ 0.60, 0.0300 }, { 0.70, 0.0520 }, { 0.80, 0.0640 }, { 0.90, 0.0710 }, { 1.00, 0.0770 }, { 1.30, 0.0820 } };
 
-		// The Ocean Cruiser 69 (internal HR69), modelled on a production 69 ft cruiser: docs/hr69. The builder's VPP specifies the sailing load and sail wardrobe.
+		// The Veyrholm 69 (internal HR69), modelled on a production 69 ft cruiser: docs/hr69. The builder's VPP specifies the sailing load and sail wardrobe.
 		// See docs/hr69 for the drawing references and which values are estimates.
 		FBoatConfig HR69()
 		{
 			FBoatConfig C;
-			C.Type = EBoatType::HR69; C.Name = "HR 69";   // the code name: players read BoatDisplayName (Ocean Cruiser 69)
+			C.Type = EBoatType::HR69; C.Name = "HR 69";   // the code name: players read BoatDisplayName (Veyrholm 69)
 			C.LengthOverall = 22.22; C.Bowsprit = 1.26; C.WaterlineLength = 19.70;
 			C.Beam = 5.89; C.WaterlineBeam = 5.38; C.Draft = 2.70;
 			C.BallastMass = 18100; C.BallastCG = Vec3(-0.65, 0, -2.12);
@@ -1116,7 +1116,7 @@ namespace Sailing
 			AddTable(P, Wind, 4, { 45, 60, 90, 120, 150 },
 				{ { 5.46, 6.66, 7.50, 7.30, 4.74 }, { 7.81, 9.03, 9.78, 9.72, 7.52 },
 				  { 8.44, 9.54, 10.13, 10.29, 8.62 }, { 9.15, 9.99, 10.71, 11.11, 10.00 } },
-				"Frers D1396 VPP, 48 t, 6 June 2022 (masthead wind)", 120.0, 0.15);
+				"Designer's VPP (D1396), 48 t, 6 June 2022 (masthead wind)", 120.0, 0.15);
 			break;
 		}
 		case EBoatType::Maxi:

@@ -103,7 +103,7 @@ if ($NoImport) { exit 0 }
 # imports only what its flags name, so `-Parts j22,berthed` (and the default, every part) never re-imported the J/22.
 $Runs = @()
 if ($Parts -contains 'fleet') {
-    # (-Fleet HR69 alone: the Ocean Cruiser 69's own import, her cabin and glazing with her)
+    # (-Fleet HR69 alone: the Veyrholm 69's own import, her cabin and glazing with her)
     if ($PSBoundParameters.ContainsKey('Fleet') -and $Fleet.Count -eq 1 -and $Fleet[0] -eq 'HR69') { $Runs += 'hr69' }
     else { $Runs += $(if ($PSBoundParameters.ContainsKey('Fleet')) { "fleet only=$($Fleet -join ',')" } else { 'fleet' }) }   # (-Fleet: import just those classes)
 }

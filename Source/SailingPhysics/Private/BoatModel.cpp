@@ -57,7 +57,7 @@ namespace Sailing
 		case EBoatType::Bluebonnet: return "Bluebonnet";
 		case EBoatType::Commonwealth: return "Commonwealth";
 		case EBoatType::Moth: return "Lacewing 11";
-		case EBoatType::HR69: return "Ocean Cruiser 69";   // short: Cruiser 69
+		case EBoatType::HR69: return "Veyrholm 69";   // her player-facing name (the save id stays HR69)
 		default: return "Boat";
 		}
 	}

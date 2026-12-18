@@ -27,7 +27,9 @@ def import_fbx(path, dest, name):
     data.set_editor_property("auto_generate_collision", False)
     data.set_editor_property("generate_lightmap_u_vs", False)
     data.set_editor_property("remove_degenerates", True)
-    data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+    tspace = name.startswith(("SM_HR69_", "SM_Veyrholm_")) and name not in ("SM_HR69_Hull", "SM_HR69_Glass")
+    data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS
+                             if tspace else unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", path)
     task.set_editor_property("destination_path", dest)
@@ -43,15 +45,26 @@ def import_fbx(path, dest, name):
     return mesh
 
 
-# A boat's own slot materials, by slot name (the Ocean Cruiser 69's cabin and glazing: import_hr69), taken before the shared
+# A boat's own slot materials, by slot name (the Veyrholm 69's cabin, helm and glazing: import_hr69), taken before the shared
 # MI_Boat_* library while that boat is imported.
 SLOT_MATERIALS = {}
 
 
-def setup(mesh, nanite, slot_map, sockets):
+def set_detail(mesh, nanite):
     ns = mesh.get_editor_property("nanite_settings")
     ns.set_editor_property("enabled", nanite)
+    # Auto reduces the boom to 1.4k triangles and the complete cabin to 13k.
+    # Keep their seams and fittings legible in the fallback and ray-tracing meshes.
+    fraction = {"SM_HR69_Boom": 1.0, "SM_HR69_Interior": .07, "SM_HR69_Cockpit": .24,
+                "SM_Veyrholm_MastWinchesAndHalyardOrganisers": .60}.get(mesh.get_name())
+    if nanite and fraction:
+        ns.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
+        ns.set_editor_property("fallback_percent_triangles", fraction)
     mesh.set_editor_property("nanite_settings", ns)
+
+
+def setup(mesh, nanite, slot_map, sockets):
+    set_detail(mesh, nanite)
     for index, m in enumerate(mesh.get_editor_property("static_materials")):
         slot = str(m.get_editor_property("material_slot_name")).split(".")[0]
         slot = slot_map.get(slot, slot)
@@ -89,13 +102,22 @@ def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False, mast_slo
     triangles, past the 40k a non-Nanite part may have: docs/boat-fidelity-0). M_BoatMast is used_with_nanite.
     mast_slot: the bending material the mast's spar slot (Aluminium) takes (the rebuilt Hobie 16's black spar: CarbonMast)."""
     meta = json.load(open(os.path.join(MODELS, f"{tag}_sockets.json")))
-    for name, nanite in ((f"SM_{tag}_Hull", True), (f"SM_{tag}_Mast", nanite_mast), (f"SM_{tag}_Boom", True), (f"SM_{tag}_Rudder", True)):
+    parts = [("Hull", True), ("Mast", nanite_mast), ("Boom", True), ("Rudder", True)]
+    if tag == "HR69":
+        parts.extend((part, False) for part in ("Traveler", "SheetBlock", "ReturnBlock"))
+    for part, nanite in parts:
+        name = f"SM_{tag}_{part}"
         mesh = import_fbx(os.path.join(MODELS, name + ".fbx"), dest, name)
         origin = meta["origins"][name]
         sockets = {s: [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]] for s, p in meta["sockets"].items() if meta["owner"][s] == name}
         if lods:
             add_lods(mesh, nanite)
-        setup(mesh, nanite, {"Aluminium": mast_slot} if name.endswith("Mast") else {}, sockets)
+        slots = {"Aluminium": mast_slot} if part == "Mast" else {}
+        if tag == "HR69" and part == "Mast":
+            # Only paint the extrusion. Use the metallic and dark bending
+            # finishes on bare terminals and the spreader isolators.
+            slots.update(Stainless="MastAluminium", BlackPlastic="CarbonMast")
+        setup(mesh, nanite, slots, sockets)
         b = mesh.get_bounding_box()
         unreal.log(f"Imported {name}: {len(sockets)} sockets, Nanite {nanite}, bounds {b.min} .. {b.max}")
     # #618: a stowed tiller extension of its own (the Sunfish's: build_fleet.py), shown by the game only while stowed. Only
@@ -168,10 +190,10 @@ def import_parts(tag, dest):
     json.dump(meta["light"], open(os.path.join(MODELS, f"{tag}_light.json"), "w"), indent=1)
 
 
-def cabin_surface(dest, palette):
-    """Joinery and textiles need their own grain scale and interior lighting."""
+def yacht_surface(dest, finish, palette, faces=None):
+    """Build a packed finish for the cabin or the cockpit and its instrument faces."""
     mel = unreal.MaterialEditingLibrary
-    name = "M_HR69Cabin"
+    name = "M_HR69" + finish
     path = f"{dest}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         mat = unreal.load_asset(path)
@@ -189,9 +211,9 @@ def cabin_surface(dest, palette):
 
     def link(src, out, target, pin):
         if not mel.connect_material_expressions(src, out, target, pin):
-            raise RuntimeError(f"Cabin material connection failed from {out} to {pin}")
+            raise RuntimeError(f"{finish} material connection failed from {out} to {pin}")
 
-    with open(os.path.join(REPO, "Tools", "blender", "hr69_cabin.hlsl")) as source:
+    with open(os.path.join(REPO, "Tools", "blender", f"hr69_{finish.lower()}.hlsl")) as source:
         shader = node(unreal.MaterialExpressionCustom, -600, 0, code=source.read(),
                       output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     sources = {"SurfaceUV": node(unreal.MaterialExpressionTextureCoordinate, -980, -400),
@@ -200,6 +222,11 @@ def cabin_surface(dest, palette):
     for i, (key, (colour, roughness)) in enumerate(palette.items()):
         sources[key] = node(unreal.MaterialExpressionVectorParameter, -980, i*134,
                             parameter_name=key, default_value=unreal.LinearColor(*colour, roughness))
+    if faces:
+        sources["Faces"] = node(unreal.MaterialExpressionTextureObject, -980, 1100, texture=faces)
+        # Gallery preview values. The player overrides these from the boat telemetry.
+        sources["Telemetry"] = node(unreal.MaterialExpressionVectorParameter, -980, 1270,
+                                    parameter_name="Telemetry", default_value=unreal.LinearColor(287, 8.4, 14.7, -38))
     inputs = []
     for key in sources:
         arg = unreal.CustomInput()
@@ -207,7 +234,10 @@ def cabin_surface(dest, palette):
         inputs.append(arg)
     shader.set_editor_property("inputs", inputs)
     outputs = []
-    for key in ("NormalOut", "Glow", "Rough"):
+    pins = {"NormalOut": "Normal", "Glow": "Emissive Color", "Rough": "Roughness"}
+    if faces:
+        pins["F0Out"] = "F0"
+    for key in pins:
         out = unreal.CustomOutput()
         out.set_editor_property("output_name", key)
         out.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1 if key=="Rough"
@@ -215,9 +245,10 @@ def cabin_surface(dest, palette):
         outputs.append(out)
     shader.set_editor_property("additional_outputs", outputs)
     for key, expr in sources.items():
-        link(expr, "RGBA" if key in palette else "", shader, key)
+        link(expr, "RGBA" if key in palette or key == "Telemetry" else "", shader, key)
     slab = node(unreal.MaterialExpressionSubstrateSlabBSDF, -250, 0)
-    for out, pin in (("", "Diffuse Albedo"), ("NormalOut", "Normal"), ("Rough", "Roughness"), ("Glow", "Emissive Color")):
+    link(shader, "", slab, "Diffuse Albedo")
+    for out, pin in pins.items():
         link(shader, out, slab, pin)
     mel.connect_material_property(slab, "", unreal.MaterialProperty.MP_FRONT_MATERIAL)
     mel.recompile_material(mat)
@@ -238,39 +269,68 @@ def import_hr69():
         return mi
 
     with open(os.path.join(REPO, "Tools", "blender", "hr69_cabin.json")) as source:
-        cabin = material("MI_HR69Cabin", cabin_surface(dest, json.load(source)))
+        cabin = material("MI_HR69Cabin", yacht_surface(dest, "Cabin", json.load(source)))
+    art = os.path.join(REPO, "Tools", "blender")
+    task = unreal.AssetImportTask()
+    task.filename = os.path.join(art, "T_VeyrholmHelm.png")
+    task.destination_path = dest
+    task.automated = task.replace_existing = task.save = True
+    ASSETS.import_asset_tasks([task])
+    faces = unreal.load_asset(f"{dest}/T_VeyrholmHelm")
+    if not faces:
+        raise RuntimeError("Missing helm artwork")
+    with open(os.path.join(art, "hr69_helm.json")) as source:
+        helm = material("MI_HR69Helm", yacht_surface(dest, "Helm", json.load(source), faces))
+    # Tint the braided grip locally, preserving the fleet pack and the single wheel draw.
+    wheel = material("MI_HR69Wheel", f"{MATERIALS}/MI_Boat_PackFit")
+    with open(os.path.join(art, "boat_packs.json")) as source:
+        grip = json.load(source)["PackFit"].index("Rope")
+    mel.set_material_instance_vector_parameter_value(wheel, f"P{grip}C", unreal.LinearColor(.427, .297, .157, 1))
     glass = material("MI_HR69Glass", "/Game/Boats/J22Hero/M_J22HeroGlass")
     mel.set_material_instance_scalar_parameter_value(glass, "Opacity", 0.52)
     mel.set_material_instance_vector_parameter_value(glass, "Color", unreal.LinearColor(.026, .060, .083, 1))
-    for mi in (cabin, glass):
+    for mi in (cabin, glass, helm, wheel):
         mel.update_material_instance(mi)
         unreal.EditorAssetLibrary.save_loaded_asset(mi)
     SLOT_MATERIALS.clear()
-    SLOT_MATERIALS.update({"Glazing": glass, "HR69Cabin": cabin})
+    SLOT_MATERIALS.update({"Glazing": glass, "HR69Cabin": cabin, "HR69Helm": helm})
     try:
         import_boat("HR69", dest, berthed=False)
     finally:
         SLOT_MATERIALS.clear()
     for part, nanite in (("Interior", True), ("Wheel", False)):
         mesh = unreal.load_asset(f"{dest}/SM_HR69_{part}")
-        ns = mesh.get_editor_property("nanite_settings")
-        ns.set_editor_property("enabled", nanite)
-        mesh.set_editor_property("nanite_settings", ns)
+        set_detail(mesh, nanite)
+        if part == "Wheel":
+            # Tint the braided grip locally, preserving the fleet pack and the single wheel draw.
+            for i, slot in enumerate(mesh.get_editor_property("static_materials")):
+                if str(slot.get_editor_property("material_slot_name")).split(".")[0] == "PackFit":
+                    mesh.set_material(i, wheel)
         unreal.EditorAssetLibrary.save_loaded_asset(mesh)
-    for part in ("Glass",):
-        name = "SM_HR69_" + part
-        mesh = import_fbx(os.path.join(MODELS, name + ".fbx"), dest, name)
-        ns = mesh.get_editor_property("nanite_settings")
-        ns.set_editor_property("enabled", False)
-        mesh.set_editor_property("nanite_settings", ns)
+
+    def component(name, folder, nanite):
+        mesh = import_fbx(os.path.join(MODELS, name + ".fbx"), folder, name)
+        set_detail(mesh, nanite)
+        overrides = {"Glazing": glass, "HR69Cabin": cabin, "HR69Helm": helm}
         for i, slot in enumerate(mesh.get_editor_property("static_materials")):
             key = str(slot.get_editor_property("material_slot_name")).split(".")[0]
-            mi = {"Glazing": glass, "HR69Cabin": cabin}.get(key) or unreal.load_asset(f"{MATERIALS}/MI_Boat_{key}")
+            mi = overrides.get(key) or unreal.load_asset(f"{MATERIALS}/MI_Boat_{key}")
             if not mi:
                 raise RuntimeError(f"No HR 69 material for {key}")
             mesh.set_material(i, mi)
         unreal.EditorAssetLibrary.save_loaded_asset(mesh)
         unreal.log(f"Imported {name}")
+
+    for part in ("Glass", "Cockpit"):
+        component("SM_HR69_" + part, dest, part == "Cockpit")
+    # The gallery discovers these in the asset registry. Only import the current
+    # export's manifest, never unrelated or stale FBXs in the shared models dir.
+    with open(os.path.join(MODELS, "HR69_gallery.json")) as source:
+        for name, entry in json.load(source).items():
+            group = entry["folder"]
+            if not name.startswith("SM_Veyrholm_") or group not in ("Deck", "Cabin"):
+                raise ValueError("Unrecognised gallery component: " + name)
+            component(name, "/Game/Boats/Veyrholm69/" + group, entry["triangles"] > 40000)
 
 
 def import_berthed(tag, dest):
@@ -347,7 +407,7 @@ import sys
 FLEET = ("Sunfish", "ILCA7", "Catalina22", "Catalina30", "Hobie16", "Corsair880", "Lagoon42")
 only_fleet = "fleet" in sys.argv
 if "hr69" in sys.argv:
-    # The Ocean Cruiser 69 (Tools/blender/hr69.py through build_fleet.py): her parts, cabin and glazing.
+    # The Veyrholm 69 (Tools/blender/hr69.py through build_fleet.py): her parts, cabin and glazing.
     import_hr69()
     unreal.log("Import done")
     if sys.platform != "win32":

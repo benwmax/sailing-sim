@@ -13,9 +13,9 @@
 #include "GaleSpray.h"
 #include "RopeDrape.h"
 #include "SailingFrame.h"
+#include "HR69Rig.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
-#include "Components/TextRenderComponent.h"
 #include "BenchRunner.h"
 #include "CrewAnimInstance.h"
 #include "CrewMotion.h"
@@ -826,7 +826,13 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	// J-Class 14: a wheel of its own (Bluebonnet's), where the class has one.
 	const FString Wheel = FString::Printf(TEXT("/Game/Boats/%s/SM_%s_Wheel"), Tag, Tag);
 	if (FPackageName::DoesPackageExist(Wheel)) Paths.Add(FSoftObjectPath(Wheel + FString::Printf(TEXT(".SM_%s_Wheel"), Tag)));
-	// The Ocean Cruiser 69's cabin and its glazing, on the player's boat only.
+	// The Veyrholm 69's cockpit assemblies (helm console with the live instruments, traveler car, mainsheet blocks) on every
+	// 69; her cabin and its glazing on the player's boat only.
+	if (Type == EBoatType::HR69)
+	{
+		for (const TCHAR* Part : { TEXT("Cockpit"), TEXT("Traveler"), TEXT("SheetBlock"), TEXT("ReturnBlock") })
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/HR69/SM_HR69_%s.SM_HR69_%s"), Part, Part)));
+	}
 	if (Type == EBoatType::HR69 && !bTrafficBoat && !bGhost)
 	{
 		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Glass") })
@@ -971,8 +977,16 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	{
 		M.Wheel = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, *(WheelPath + FString::Printf(TEXT(".SM_%s_Wheel"), Tag)), nullptr, LOAD_NoWarn | LOAD_Quiet));
 	}
-	// The Ocean Cruiser 69's twin wheels (no WheelHub: RebuildBoatVisuals places one at each helm), cabin and glazing.
+	// The Veyrholm 69's twin wheels (no WheelHub: RebuildBoatVisuals places one at each helm), cockpit assemblies, cabin and
+	// glazing.
 	if (Type == EBoatType::HR69 && !M.Wheel) M.Wheel = Load(TEXT("Wheel"));
+	if (Type == EBoatType::HR69)
+	{
+		M.Cockpit = Load(TEXT("Cockpit"));
+		M.Traveler = Load(TEXT("Traveler"));
+		M.SheetBlock = Load(TEXT("SheetBlock"));
+		M.ReturnBlock = Load(TEXT("ReturnBlock"));
+	}
 	if (Type == EBoatType::HR69 && !bTrafficBoat && !bGhost)
 	{
 		M.Interior = Load(TEXT("Interior"));
@@ -1130,6 +1144,14 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 			}
 		}
 	}
+	if (Model.Cockpit)
+	{
+		UStaticMeshComponent* Console = AddModelPart(Model.Cockpit, BoatRoot, FVector::ZeroVector);
+		// A single instrument material drives both helms and the companionway repeaters.
+		const int32 Index = Console->GetMaterialIndex(TEXT("HR69Helm"));
+		if (Index != INDEX_NONE && !bTrafficBoat && !bGhost)
+			HelmInstruments = Console->CreateDynamicMaterialInstance(Index);
+	}
 	if (Model.Wheel && Boat.GetConfig().Type == EBoatType::HR69 && !Model.Hull->FindSocket(TEXT("WheelHub")))
 	{
 		for (float Centre : { -88.f, 88.f })
@@ -1143,39 +1165,25 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 		if (Boat.GetConfig().Type == EBoatType::HR69)
 		{
 			// Pools of warm light under the headlining. Local falloff keeps the topsides dark.
-			for (const FVector& At : { FVector(-705, 0, 157), FVector(-456, -124, 141), FVector(-298, 151, 152),
-				FVector(-83, -93, 170), FVector(-58, 115, 174), FVector(195, 0, 158), FVector(487, 0, 157) })
+			auto AddCabinLamp = [this](FVector At, bool bHead)
 			{
 				UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
 				Lamp->SetupAttachment(BoatRoot);
 				Lamp->SetRelativeLocation(At);
 				Lamp->SetCastShadows(false);
-				Lamp->SetLightColor(FLinearColor(1.f, .81f, .62f));
+				// Shorter throw and neutral white for the four small washrooms.
+				Lamp->SetLightColor(bHead ? FLinearColor(1.f, .935f, .86f) : FLinearColor(1.f, .845f, .704f));
 				Lamp->SetIntensityUnits(ELightUnits::Candelas);
-				Lamp->SetIntensity(2.75f);
-				Lamp->SetAttenuationRadius(260.f);
+				Lamp->SetIntensity(bHead ? 1.85f : 2.75f);
+				Lamp->SetAttenuationRadius(bHead ? 137.f : 260.f);
 				Lamp->RegisterComponent();
 				BoatParts.Add(Lamp);
-			}
-			// One column either side of the wheel spoke, repeated at the other helm.
-			for (float Centre : { -88.f, 88.f })
-			{
-				for (float Offset : { -9.5f, 9.5f })
-				{
-					UTextRenderComponent* Readout = NewObject<UTextRenderComponent>(this);
-					Readout->SetupAttachment(BoatRoot);
-					Readout->SetRelativeLocationAndRotation(FVector(-557.4, Centre + Offset, 273), FRotator(0, 180, 0));
-					Readout->SetHorizontalAlignment(EHTA_Center);
-					Readout->SetVerticalAlignment(EVRTA_TextCenter);
-					Readout->SetTextRenderColor(Offset < 0 ? FColor(145, 231, 255) : FColor(236, 255, 225));
-					Readout->SetWorldSize(6.5f);
-					Readout->SetCastShadow(false);
-					Readout->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-					Readout->RegisterComponent();
-					HelmDisplays.Add(Readout);
-					BoatParts.Add(Readout);
-				}
-			}
+			};
+			for (const FVector& At : { FVector(-705, 0, 157), FVector(-456, -124, 141), FVector(-298, 151, 152),
+				FVector(-83, -93, 170), FVector(-58, 115, 174), FVector(195, 0, 158), FVector(487, 0, 157) })
+				AddCabinLamp(At, false);
+			for (const FVector& At : { FVector(-548, 149, 145), FVector(-338, -173, 145), FVector(354, -107, 162), FVector(354, 101, 162) })
+				AddCabinLamp(At, true);
 		}
 		// Without the glass the portlights are open holes that show the lit cabin. It casts no shadow: the panes are
 		// smoked, not opaque, and the interior's own shading already darkens the cabin.
@@ -1192,7 +1200,18 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 	const FName StepSocket = Model.Hull->FindSocket(TEXT("MastStep")) || !Model.Hull->FindSocket(TEXT("MastBase")) ? FName(TEXT("MastStep")) : FName(TEXT("MastBase"));
 	ModelMast = AddModelPart(Model.Mast, BoatRoot, ModelHull->GetSocketTransform(StepSocket, RTS_Component).GetLocation());
 	MastBendHeightCm = FMath::Max(Model.Mast->GetBounds().GetBox().Max.Z, 100.f);
-	MastMaterial = ModelMast->CreateDynamicMaterialInstance(ModelMast->GetMaterialIndex(TEXT("Aluminium")) >= 0 ? ModelMast->GetMaterialIndex(TEXT("Aluminium")) : 0);
+	// The Veyrholm 69's mast uses separate bending finishes on its terminals and isolators: keep those in step with the
+	// painted extrusion and rig sockets (other boats bend only the spar's own slot).
+	const int32 SparSlot = FMath::Max(0, ModelMast->GetMaterialIndex(TEXT("Aluminium")));
+	for (int32 Slot = 0; Slot < ModelMast->GetNumMaterials(); ++Slot)
+	{
+		if (Slot != SparSlot && Boat.GetConfig().Type != EBoatType::HR69) continue;
+		if (UMaterialInstanceDynamic* Mid = ModelMast->CreateDynamicMaterialInstance(Slot))
+		{
+			Mid->SetScalarParameterValue(TEXT("BendHeightCm"), MastBendHeightCm);
+			MastMaterials.Add(Mid);
+		}
+	}
 	// The boom hangs on the gooseneck pivot (placed from the physics rig); the rudder turns on its stock.
 	ModelBoom = AddModelPart(Model.Boom, BoomPivot, FVector::ZeroVector);
 	// pc/j22-detail: painted spars where the livery has them (the player's J/22: white, as on Bean's club boats).
@@ -1336,8 +1355,14 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 			StowedDress->SetVisibility(false);
 		}
 	}
-	// The traveler car slides along the bar with the trim.
-	if (Model.Hull->FindSocket(TEXT("Traveler_C")))
+	// The traveler car slides along the bar with the trim. The Veyrholm 69's car and mainsheet blocks are modelled parts.
+	if (Model.Traveler && Model.SheetBlock && Model.ReturnBlock && Model.Hull->FindSocket(TEXT("Traveler_C")))
+	{
+		TravelerCar = AddModelPart(Model.Traveler, BoatRoot, ModelHull->GetSocketTransform(TEXT("Traveler_C"), RTS_Component).GetLocation());
+		UpperSheetBlock = AddModelPart(Model.SheetBlock, BoatRoot, FVector::ZeroVector);
+		LowerSheetBlock = AddModelPart(Model.ReturnBlock, BoatRoot, FVector::ZeroVector);
+	}
+	else if (Model.Hull->FindSocket(TEXT("Traveler_C")))
 	{
 		// Sunfish deck gear (docs/part-detail-loop/sunfish.md): the Sunfish has no car, the mainsheet's snap hook rides the
 		// bridle: the kit's SnapHook once imported (turned over: its eye up to the sheet, the wire in its bite).
@@ -1385,19 +1410,13 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	const FBoatState& S = Boat.GetState();
 	const FBoatTelemetry& T = Boat.GetTelemetry();
 	const float Aws = float(T.ApparentWindSpeed / 0.514444); // knots
-	if (!HelmDisplays.IsEmpty())
+	if (HelmInstruments)
 	{
-		const int32 Degrees = FMath::RoundToInt(FRotator::ClampAxis(FMath::RadiansToDegrees(T.Heading))) % 360;
-		const int32 TenthsKn = FMath::RoundToInt(T.BoatSpeed * 10.0 / Sailing::kKnot);
-		for (int32 I = 0; I < HelmDisplays.Num(); I += 2)
-		{
-			if (Degrees != DisplayHeading)
-				HelmDisplays[I]->SetText(FText::FromString(FString::Printf(TEXT("HDG\n%03d"), Degrees)));
-			if (TenthsKn != DisplayTenthsKn)
-				HelmDisplays[I+1]->SetText(FText::FromString(FString::Printf(TEXT("SOG\n%.1f"), TenthsKn * 0.1)));
-		}
-		DisplayHeading = Degrees;
-		DisplayTenthsKn = TenthsKn;
+		const int32 Heading = FMath::RoundToInt(FRotator::ClampAxis(FMath::RadiansToDegrees(T.Heading))) % 360;
+		const float Speed = FMath::RoundToFloat(T.BoatSpeed * 10.0 / Sailing::kKnot) * .1f;
+		const float Angle = FMath::RoundToFloat(FMath::RadiansToDegrees(T.ApparentWindAngle));
+		HelmInstruments->SetVectorParameterValue(TEXT("Telemetry"),
+			FLinearColor(Heading, Speed, FMath::RoundToFloat(Aws * 10.f) * .1f, Angle));
 	}
 	const float Breeze = FMath::Clamp((Aws - 8.f) / 12.f, 0.f, 1.f);
 
@@ -1406,11 +1425,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// J-Class 14: Bluebonnet's mast stands straight (her runners hold it): her standing rigging and fittings are in the mast's
 	// mesh as built (Tools/shipkit/jclass/export_game.py) and would not bend with M_BoatMast.
 	if (Boat.GetConfig().Type == EBoatType::Bluebonnet) MastBendCm = 0.f;
-	if (MastMaterial)
-	{
-		MastMaterial->SetScalarParameterValue(TEXT("BendCm"), MastBendCm);
-		MastMaterial->SetScalarParameterValue(TEXT("BendHeightCm"), MastBendHeightCm);
-	}
+	for (UMaterialInstanceDynamic* Mid : MastMaterials)
+		Mid->SetScalarParameterValue(TEXT("BendCm"), MastBendCm);
 
 	// Sockets a class may not have (an unstayed ILCA has no shrouds, the Sunfish no jib): their lines are left out.
 	auto Has = [](const UStaticMeshComponent* Part, const TCHAR* Socket) { return Part && Part->DoesSocketExist(Socket); };
@@ -1430,7 +1446,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		Car = TravC + Along.GetSafeNormal() * FMath::Clamp(Out, -Half, Half) * BoomSide;
 		// (the snap hook's bite, 5.35 cm from its eye, sits on the wire)
 		// (the model's own car sits on the track as built)
-		TravelerCar->SetRelativeLocation(Car + FVector(0.f, 0.f, bModelCar ? 0.f : (bTravelerHook ? TravelerHookBiteCm : 1.5f)));
+		TravelerCar->SetRelativeLocation(Car + FVector(0.f, 0.f, (bModelCar || LowerSheetBlock) ? 0.f : (bTravelerHook ? TravelerHookBiteCm : 1.5f)));
 	}
 
 	// Which side is to leeward: the side the boom (the sails) are on; the windward rig takes the load.
@@ -1469,7 +1485,15 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			if (!Has(ModelHull, *FString::Printf(TEXT("ChainplateUpper_%s"), Tag))) continue;
 			// The leeward shrouds go slack in a breeze (the windward ones carry the rig).
 			const float Slack = bLee ? 0.0002f + 0.0007f * Breeze * FMath::Clamp(float(FMath::Abs(T.Heel)) / 0.1f, 0.f, 1.f) : 0.f;
-			const FVector Upper = RigPoint(ModelHull, *FString::Printf(TEXT("ChainplateUpper_%s"), Tag));
+			// On the Veyrholm 69 the threaded studs and swages are solid geometry: run the standing rigging from their tips,
+			// clear of the open barrels.
+			const bool bSwages = Has(ModelHull, TEXT("SwageUpper_S"));
+			const auto Foot = [&](const TCHAR* Stay)
+			{
+				const FString Name = FString::Printf(TEXT("%s%s_%s"), bSwages ? TEXT("Swage") : TEXT("Chainplate"), Stay, Tag);
+				return RigPoint(ModelHull, *Name);
+			};
+			const FVector Upper = Foot(TEXT("Upper"));
 			const FString TipName = FString::Printf(TEXT("SpreaderTip_%s"), Tag);
 			if (Has(ModelMast, *TipName))
 			{
@@ -1489,7 +1513,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				}
 				Wires.Add({ LastTip, Hounds, WireR, Slack });
 				Label(Wires, TEXT("upper shroud"));
-				Wires.Add({ RigPoint(ModelHull, *FString::Printf(TEXT("ChainplateLower_%s"), Tag)), RigPoint(ModelMast, TEXT("LowerTang")), WireR, Slack });
+				Wires.Add({ Foot(TEXT("Lower")), RigPoint(ModelMast, TEXT("LowerTang")), WireR, Slack });
 				Label(Wires, TEXT("lower shroud"));
 			}
 			else
@@ -1619,7 +1643,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			else if (JibClewCm.X < LazyVia.X)
 			{
 				LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
-				// (A clew level with the mast put that crossing inside it: the Ocean Cruiser 69's clew is within her 39 cm mast,
+				// (A clew level with the mast put that crossing inside it: the Veyrholm 69's clew is within her 39 cm mast,
 				// SailingSim.Visual.SheetClearanceClassic. Then the sheet crosses clear of the mast on the clew's side of it.)
 				const double MastR = RopeMastRadiusCm(JibCfg);
 				if (!JibCfg.HasSquareRig() && FMath::Abs(LazyVia.X - MastXCm) < MastR + JibSheetR)
@@ -1774,75 +1798,89 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// Mainsheet: a 4:1 tackle between the boom bail and the traveler car; taut when the main is drawing. Graphics G8: its
 	// tail from the car to the helm's hand.
 	MainsheetCarCm = Car;
-	const FVector BoomBlock = RigPoint(ModelBoom, TEXT("Boom_Mainsheet"));
+	const FVector BoomBlock = RigPoint(ModelBoom, UpperSheetBlock ? TEXT("SheetSwivel") : TEXT("Boom_Mainsheet"));
 	const float MainSlack = FMath::Lerp(0.015f, 0.f, Loaded);
-	// Round 10: the ILCA's sheet leads on from the boom's end block forward under the boom to a block over the front of the
-	// cockpit and down to the ratchet block on its floor, and the tail comes up from there to the hand (it had run from the
-	// transom to a hand out of reach). Elsewhere the tail comes off the traveler car.
-	FCrewCockpitWell Well;
-	if (Boat.GetConfig().Type == EBoatType::ILCA7 && CrewCockpitWell(Boat.GetConfig(), Well))
+	if (UpperSheetBlock && LowerSheetBlock)
 	{
-		const FVector Ratchet = FVector(Well.X1 - 0.12, 0.0, Well.SoleZ + 0.07) * CmPerMeter;
-		const FVector SheetLocal = ModelBoom->GetSocketTransform(TEXT("Boom_Mainsheet"), RTS_Component).GetLocation();
-		const double Along = FMath::Clamp((Boat.GetConfig().MainLuffX - Ratchet.X / CmPerMeter) * CmPerMeter / FMath::Max(FMath::Abs(SheetLocal.X), 1.0), 0.1, 1.0);
-		const FVector MidBlock = BoatRoot->GetComponentTransform().InverseTransformPosition(ModelBoom->GetComponentTransform().TransformPosition(SheetLocal * Along));
-		Ropes.Add({ BoomBlock, MidBlock, 0.4f, 0.f });
-		Ropes.Last().EndBendCm = 2.f;
-		Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
-		Ropes.Last().EndBendCm = 2.f;
-		Ropes.Add({ Ratchet, MainGripCm ? *MainGripCm : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainGripCm ? 0.01f : 0.03f });
-	}
-	else if (Boat.GetConfig().Type == EBoatType::Sunfish && CrewCockpitWell(Boat.GetConfig(), Well))
-	{
-		// Rig clearance: the Sunfish's sheet runs from the bridle up to the boom's end block, forward along the boom to a block
-		// over the cockpit and down to the hand (its tail ran from the bridle along the deck under the sailor's hips).
-		// Sunfish deck gear: the model's own middle block (Boom_MidBlock) and, as the class rigs it, down through the ratchet
-		// block on the deck forward of the cockpit (MainsheetRatchet) to the hand; older models keep the computed block.
-		const FVector SheetLocal = ModelBoom->GetSocketTransform(TEXT("Boom_Mainsheet"), RTS_Component).GetLocation();
-		const double Over = Well.X1 * CmPerMeter;
-		const double Along = FMath::Clamp((Boat.GetConfig().MainLuffX * CmPerMeter - Over) / FMath::Max(FMath::Abs(SheetLocal.X), 1.0), 0.1, 1.0);
-		const FVector MidBlock = Has(ModelBoom, TEXT("Boom_MidBlock")) ? RigPoint(ModelBoom, TEXT("Boom_MidBlock"))
-			: BoatRoot->GetComponentTransform().InverseTransformPosition(ModelBoom->GetComponentTransform().TransformPosition(SheetLocal * Along));
-		Ropes.Add({ BoomBlock, MidBlock, 0.4f, 0.f });
-		Ropes.Last().EndBendCm = 2.f;
-		if (Has(ModelHull, TEXT("MainsheetRatchet")))
+		const HR69Rig::FTackle Tackle(BoomBlock, RigPoint(TravelerCar, TEXT("CarSwivel")));
+		LowerSheetBlock->SetRelativeTransform(Tackle.Lower);
+		UpperSheetBlock->SetRelativeTransform(Tackle.Upper);
+		// Connect all four live falls to the static wraps at their tangent points.
+		for (int32 K = 0; K < 4; ++K)
 		{
-			const FVector Ratchet = RigPoint(ModelHull, TEXT("MainsheetRatchet"));
-			Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
-			Ropes.Last().EndBendCm = 2.f;
-			Ropes.Add({ Ratchet, MainGripCm ? *MainGripCm : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainGripCm ? 0.01f : 0.03f });
-		}
-		else
-		{
-			Ropes.Add({ MidBlock, MainGripCm ? *MainGripCm : MidBlock + FVector(-10.f, 0.f, -45.f), 0.4f, MainGripCm ? 0.01f : 0.05f });
+			Ropes.Add({ RigPoint(UpperSheetBlock, HR69Rig::UpperFall(K)), RigPoint(LowerSheetBlock, HR69Rig::LowerFall(K)), .8f, MainSlack });
 		}
 	}
 	else
 	{
-		// (Always drawn, so the rig mesh keeps its vertex count: with no hand on it, a short tail onto the cockpit sole. Never
-		// under the boat's floor there: the Lacewing has no sole, and its tail ended 9 cm inside the hull, lifted 26 cm over
-		// it in a knockdown, SailingSim.Visual.SheetClearanceClassic.)
-		FVector Loose = Car + FVector(-28.f, 6.f, -6.f);
-		const double LooseFloor = CrewFloorZ(Boat.GetConfig(), Loose.X / CmPerMeter, Loose.Y / CmPerMeter, bModelTravelerBridge);
-		if (LooseFloor > -1e8) Loose.Z = FMath::Max(Loose.Z, LooseFloor * CmPerMeter + MainTailR + 0.5);
-		Ropes.Add({ Car + FVector(0.f, 0.f, 3.f), MainGripCm ? *MainGripCm : Loose, MainTailR, MainGripCm ? 0.01f : 0.04f });
-	}
-	Label(Ropes, TEXT("mainsheet tail"));
-	// Bean's J/22 feedback 1: where the lower block stands on the car (the hero's fiddle, MainsheetBlock), the tackle
-	// ends at its sheave, carried with the car.
-	FVector LowBlock = Car + FVector(0.f, 0.f, 3.f);
-	if (Has(ModelHull, TEXT("MainsheetBlock")) && Has(ModelHull, TEXT("Traveler_C")))
-	{
-		LowBlock = Car + RigPoint(ModelHull, TEXT("MainsheetBlock")) - RigPoint(ModelHull, TEXT("Traveler_C"));
-	}
-	// Sunfish deck gear: the Sunfish's sheet is one part from the snap hook on the bridle to the boom's end block, its end
-	// spliced round the hook's eye (the others a 4:1 tackle).
-	const bool bSingle = Boat.GetConfig().Type == EBoatType::Sunfish;
-	if (bTravelerHook) LowBlock = Car + FVector(0.f, 0.f, TravelerHookBiteCm + 0.6f);
-	for (int32 K = 0; K < (bSingle ? 1 : 4); ++K)
-	{
-		const FVector Off(0.f, bSingle ? 0.f : (K - 1.5f) * (bJClass ? 1.2f * MainPartR / 0.35f : 1.2f), 0.f);
-		Ropes.Add({ BoomBlock + Off, LowBlock + Off, MainPartR, MainSlack });
+		// Round 10: the ILCA's sheet leads on from the boom's end block forward under the boom to a block over the front of the
+		// cockpit and down to the ratchet block on its floor, and the tail comes up from there to the hand (it had run from the
+		// transom to a hand out of reach). Elsewhere the tail comes off the traveler car.
+		FCrewCockpitWell Well;
+		if (Boat.GetConfig().Type == EBoatType::ILCA7 && CrewCockpitWell(Boat.GetConfig(), Well))
+		{
+			const FVector Ratchet = FVector(Well.X1 - 0.12, 0.0, Well.SoleZ + 0.07) * CmPerMeter;
+			const FVector SheetLocal = ModelBoom->GetSocketTransform(TEXT("Boom_Mainsheet"), RTS_Component).GetLocation();
+			const double Along = FMath::Clamp((Boat.GetConfig().MainLuffX - Ratchet.X / CmPerMeter) * CmPerMeter / FMath::Max(FMath::Abs(SheetLocal.X), 1.0), 0.1, 1.0);
+			const FVector MidBlock = BoatRoot->GetComponentTransform().InverseTransformPosition(ModelBoom->GetComponentTransform().TransformPosition(SheetLocal * Along));
+			Ropes.Add({ BoomBlock, MidBlock, 0.4f, 0.f });
+			Ropes.Last().EndBendCm = 2.f;
+			Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
+			Ropes.Last().EndBendCm = 2.f;
+			Ropes.Add({ Ratchet, MainGripCm ? *MainGripCm : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainGripCm ? 0.01f : 0.03f });
+		}
+		else if (Boat.GetConfig().Type == EBoatType::Sunfish && CrewCockpitWell(Boat.GetConfig(), Well))
+		{
+			// Rig clearance: the Sunfish's sheet runs from the bridle up to the boom's end block, forward along the boom to a block
+			// over the cockpit and down to the hand (its tail ran from the bridle along the deck under the sailor's hips).
+			// Sunfish deck gear: the model's own middle block (Boom_MidBlock) and, as the class rigs it, down through the ratchet
+			// block on the deck forward of the cockpit (MainsheetRatchet) to the hand; older models keep the computed block.
+			const FVector SheetLocal = ModelBoom->GetSocketTransform(TEXT("Boom_Mainsheet"), RTS_Component).GetLocation();
+			const double Over = Well.X1 * CmPerMeter;
+			const double Along = FMath::Clamp((Boat.GetConfig().MainLuffX * CmPerMeter - Over) / FMath::Max(FMath::Abs(SheetLocal.X), 1.0), 0.1, 1.0);
+			const FVector MidBlock = Has(ModelBoom, TEXT("Boom_MidBlock")) ? RigPoint(ModelBoom, TEXT("Boom_MidBlock"))
+				: BoatRoot->GetComponentTransform().InverseTransformPosition(ModelBoom->GetComponentTransform().TransformPosition(SheetLocal * Along));
+			Ropes.Add({ BoomBlock, MidBlock, 0.4f, 0.f });
+			Ropes.Last().EndBendCm = 2.f;
+			if (Has(ModelHull, TEXT("MainsheetRatchet")))
+			{
+				const FVector Ratchet = RigPoint(ModelHull, TEXT("MainsheetRatchet"));
+				Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
+				Ropes.Last().EndBendCm = 2.f;
+				Ropes.Add({ Ratchet, MainGripCm ? *MainGripCm : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainGripCm ? 0.01f : 0.03f });
+			}
+			else
+			{
+				Ropes.Add({ MidBlock, MainGripCm ? *MainGripCm : MidBlock + FVector(-10.f, 0.f, -45.f), 0.4f, MainGripCm ? 0.01f : 0.05f });
+			}
+		}
+		else
+		{
+			// (Always drawn, so the rig mesh keeps its vertex count: with no hand on it, a short tail onto the cockpit sole. Never
+			// under the boat's floor there: the Lacewing has no sole, and its tail ended 9 cm inside the hull, lifted 26 cm over
+			// it in a knockdown, SailingSim.Visual.SheetClearanceClassic.)
+			FVector Loose = Car + FVector(-28.f, 6.f, -6.f);
+			const double LooseFloor = CrewFloorZ(Boat.GetConfig(), Loose.X / CmPerMeter, Loose.Y / CmPerMeter, bModelTravelerBridge);
+			if (LooseFloor > -1e8) Loose.Z = FMath::Max(Loose.Z, LooseFloor * CmPerMeter + MainTailR + 0.5);
+			Ropes.Add({ Car + FVector(0.f, 0.f, 3.f), MainGripCm ? *MainGripCm : Loose, MainTailR, MainGripCm ? 0.01f : 0.04f });
+		}
+		Label(Ropes, TEXT("mainsheet tail"));
+		// Bean's J/22 feedback 1: where the lower block stands on the car (the hero's fiddle, MainsheetBlock), the tackle
+		// ends at its sheave, carried with the car.
+		FVector LowBlock = Car + FVector(0.f, 0.f, 3.f);
+		if (Has(ModelHull, TEXT("MainsheetBlock")) && Has(ModelHull, TEXT("Traveler_C")))
+		{
+			LowBlock = Car + RigPoint(ModelHull, TEXT("MainsheetBlock")) - RigPoint(ModelHull, TEXT("Traveler_C"));
+		}
+		// Sunfish deck gear: the Sunfish's sheet is one part from the snap hook on the bridle to the boom's end block, its end
+		// spliced round the hook's eye (the others a 4:1 tackle).
+		const bool bSingle = Boat.GetConfig().Type == EBoatType::Sunfish;
+		if (bTravelerHook) LowBlock = Car + FVector(0.f, 0.f, TravelerHookBiteCm + 0.6f);
+		for (int32 K = 0; K < (bSingle ? 1 : 4); ++K)
+		{
+			const FVector Off(0.f, bSingle ? 0.f : (K - 1.5f) * (bJClass ? 1.2f * MainPartR / 0.35f : 1.2f), 0.f);
+			Ropes.Add({ BoomBlock + Off, LowBlock + Off, MainPartR, MainSlack });
+		}
 	}
 	Label(Ropes, TEXT("mainsheet"));
 	// Vang: a 3:1 tackle from the boom to the mast base, slack when eased off.

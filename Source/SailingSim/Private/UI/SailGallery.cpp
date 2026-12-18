@@ -9,7 +9,6 @@
 #include "SailingSettings.h"
 #include "SailingSim.h"
 #include "BenchRunner.h"
-#include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/RectLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
@@ -352,14 +351,6 @@ void SSailFrontEnd::OpenGallery()
 	if (!Stage) return;
 	GalleryStage = Stage;
 	Stage->Open(Player.Get());
-	// Uncooked (-game from the editor binary) the registry may not have scanned the content yet when the gallery opens
-	// with the menus: scan the gallery's folders first, or the list holds only the boats. A cooked game reads its
-	// registry whole at startup.
-#if WITH_EDITOR
-	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-	if (Registry.IsLoadingAssets()) Registry.WaitForCompletion();
-	Registry.ScanPathsSynchronous(SailGallery::RootFolders(), false);
-#endif
 	GalleryItems = SailGallery::ScanRegistry();
 	bGalleryFolded = SailGalleryScreen::LoadFolded();
 	bGalleryFull = bGalleryClean = bGalleryViewer = bGalleryMore = bGalleryCompareShown = bGalleryCompareAsked = false;

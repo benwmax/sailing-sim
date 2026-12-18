@@ -37,7 +37,9 @@ if (slot<2)
     float ribbon=noise2.sample2(grain*float2(2,27));
     float late=noise2.sample2(grain*float2(4.5,149))*saturate(1-footprint.y*95);
     float pores=noise2.sample2(grain*float2(26,640))*saturate(1-footprint.y*390);
-    float detail=.14*ribbon+.15*late+.25*pores+.07*micro;
+    // Paired medullary rays make the sawn grain readable across a locker door.
+    float rays=smoothstep(.215,.41,noise2.sample2(grain*float2(14,220)));
+    float detail=.19*ribbon+.22*late+.31*pores+.07*micro-.14*rays*saturate(1-footprint.y*160);
     colour*=1+detail;
     Rough+=.13*pores+.07*late;
     NormalOut=normalize(float3(.023*micro,.10*pores+.026*late,1));
@@ -46,9 +48,12 @@ else if (slot<=4)
 {
     float2 threads=sin(uv*2740);
     float slub=noise2.sample2(uv*64);
+    // Alternating twill direction at the fold of each herringbone stripe.
+    float bias=abs(frac(uv.x*64)-.5);
+    float twill=sin(uv.y*1420+22*bias)*saturate(1-max(footprint.x,footprint.y)*196);
     float weave=dot(threads,float2(.6,.4))*fine;
-    colour*=1+.15*weave+.36*micro+.11*slub;
-    NormalOut=normalize(float3(.16*threads*fine+.08*micro,1));
+    colour*=1+.17*weave+.37*micro+.14*slub+.071*twill;
+    NormalOut=normalize(float3(.16*threads*fine+.08*micro+.052*twill,1));
 }
 else if (slot==7) Glow=colour*3.5;
 // Soft spill on the oak and sole local to the recessed strip lighting.
@@ -85,6 +90,37 @@ if (slot==6 && q.y < -2)
     Glow=sea*.65;
     colour=sea*.48;
 }
+// Smoked portholes on the two laundry machines. A dark annular gasket
+// separates each curved window from the stainless drum behind it.
+if (slot==6 && q.x < -4.11 && q.x > -4.56 && q.y < -1.62 && q.y > -1.86)
+{
+    float2 v=(q.xz-float2(-4.331,q.z>.73?1.153:.261))/.155;
+    float r=length(v);
+    float3 drum=lerp(float3(.103,.165,.23),float3(.42,.49,.55),
+                     saturate(.42+.32*sin(8*v.y+3*v.x)+.16*sin(r*36)));
+    float2 dots=abs(frac(v*13)-.5);
+    drum*=1-.52*(1-smoothstep(.079,.18,length(dots)));
+    float arc=smoothstep(.59,.68,r)*(1-smoothstep(.68,.83,r));
+    colour=lerp(drum,float3(.024,.042,.071),smoothstep(.62,.94,r));
+    colour+=arc*.18+.11*smoothstep(.45,.48,v.y-v.x*.35);
+    Rough=.12;
+    Glow=.13*colour;
+}
+// Quiet seascape on the recessed screen opposite the owner's berth.
+if (slot==6 && q.x< -5.99)
+{
+    float2 t=q.yz-float2(.065,1.119);
+    float sky=smoothstep(-.06,.32,t.y);
+    float3 scene=lerp(float3(.89,.55,.33),float3(.12,.23,.40),sky);
+    float hills=noise2.sample2(t*float2(7,2))*.092+.029*cos(6*t.x);
+    scene=lerp(float3(.08,.15,.205),scene,smoothstep(hills,hills+.004,t.y));
+    float ripples=noise2.sample2(t*float2(11,191));
+    if(t.y<-.076)
+        scene=lerp(float3(.062,.16,.218),float3(.425,.565,.584),
+                   saturate(.96+t.y*2.2+ripples*.32));
+    Glow=scene*.34;
+    colour=scene*.48;
+}
 float u=abs(q.y);
 float under=abs(q.z+.09);
 float wash=0;
@@ -97,5 +133,16 @@ if (q.x> -4.26 && q.x< -2.65 && q.y>.7)
     wash+=.34*exp2(-12*(min(abs(u-1.17),abs(u-1.92))+under));
 if (q.x< -6.5) wash+=.23*exp2(-12*(abs(u-.85)+under));
 if (q.x<2.9) wash+=.25*exp2(-7*(abs(u-2.34)+abs(q.z-1.29)));
-Glow+=colour*float3(1,.81,.51)*wash;
+if (q.x> .91 && q.x<6.61)
+{
+    float edge=q.x>4.1?.68:(q.y>0?1.24:1.44);
+    wash+=.41*exp2(-12*(abs(u-edge)+under));
+    if (q.x>4.18)
+        wash+=.20*exp2(-8*(abs(q.x-6.45)+abs(q.z-1.39)));
+}
+if (q.x> -5.90 && q.x< -3.09 && u<.66)
+    wash+=.13*exp2(-1.9*(abs(q.z-1.48)+abs(q.y-.29)));
+if (q.x> -1.18 && q.x<.44 && q.y< -1.35)
+    wash+=.65*exp2(-11*(abs(q.x+.38)+abs(q.z-.86)+abs(q.y+1.69)));
+Glow+=colour*float3(1,.86,.64)*wash;
 return colour;

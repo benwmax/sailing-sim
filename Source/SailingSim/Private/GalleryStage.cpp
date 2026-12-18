@@ -724,6 +724,12 @@ AGalleryStage* AGalleryStage::OpenFromArgs(APlayerController* PC)
 		if (Arg.StartsWith(TEXT("Lod"))) { S->DetailMode = EGalleryDetail::Lod; S->DetailLod = FCString::Atoi(*Arg.Mid(3)); }
 		else S->DetailMode = Arg == TEXT("Fallback") ? EGalleryDetail::Fallback : Arg == TEXT("Light") ? EGalleryDetail::LightTwin : Arg == TEXT("Far") ? EGalleryDetail::FarTwin : EGalleryDetail::Auto;
 	}
+	// Reproducible full-frame captures of a component without the menu panel.
+	if (FParse::Param(SailingArgs::Dev(), TEXT("SailingGalleryStill")))
+	{
+		S->bAutoSpin = false;
+		S->PanelShare = 0.f;
+	}
 	if (Item) S->Show(*Item);
 	FString Cmp, A, B;
 	if (FParse::Value(SailingArgs::Dev(), TEXT("SailingGalleryCompare="), Cmp, false) && Cmp.Split(TEXT(","), &A, &B) && TierFromName(A) >= 0 && TierFromName(B) >= 0)

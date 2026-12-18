@@ -1,4 +1,4 @@
-// The Ocean Cruiser 69 (internal id HR69) appended to the fleet (Bean, Dec 17 2026): her save id round-trips, every boat a
+// The Veyrholm 69 (internal id HR69) appended to the fleet (Bean, Dec 17 2026): her save id round-trips, every boat a
 // save could name before her keeps its index and id, a save written before her loads unchanged, and no player-facing name
 // or line carries the builder's name.
 #include "Misc/AutomationTest.h"
@@ -95,8 +95,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIHR69NamesTest, "SailingSim.UI.HR69Nam
 bool FSailingUIHR69NamesTest::RunTest(const FString&)
 {
 	using Sailing::EBoatType;
-	TestEqual(TEXT("Her player-facing name"), FString(UTF8_TO_TCHAR(Sailing::BoatDisplayName(EBoatType::HR69))), FString(TEXT("Ocean Cruiser 69")));
-	TestEqual(TEXT("Her card"), SailCatalog::Boat(int32(EBoatType::HR69)).Name, FString(TEXT("Ocean Cruiser 69")));
+	TestEqual(TEXT("Her player-facing name"), FString(UTF8_TO_TCHAR(Sailing::BoatDisplayName(EBoatType::HR69))), FString(TEXT("Veyrholm 69")));
+	TestEqual(TEXT("Her card"), SailCatalog::Boat(int32(EBoatType::HR69)).Name, FString(TEXT("Veyrholm 69")));
 	TestEqual(TEXT("Her card is hers (by type)"), SailCatalog::Boat(int32(EBoatType::HR69)).Type, int32(EBoatType::HR69));
 	TestEqual(TEXT("-SailingBoat=HR69 still finds her"), USailingSettings::MatchBoatName(TEXT("HR69")), int32(EBoatType::HR69));
 	// No builder's name in what the player reads about any boat.

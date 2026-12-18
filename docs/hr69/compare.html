@@ -2,16 +2,21 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hallberg-Rassy 69 · Model comparison</title>
+<title>Veyrholm 69 · Model comparison</title>
 <style>
 * { box-sizing:border-box }
 body { margin:0; background:#0b1926; color:#f3ede3; font:16px/1.45 system-ui,sans-serif }
-main { width:min(96%,1150px,121vh); margin:3vh auto }
+main { width:min(96%,1150px,108vh); margin:2vh auto }
 header,nav,footer { display:flex; gap:.45em; align-items:center; flex-wrap:wrap }
 header,footer { justify-content:space-between }
 h1 { font:400 clamp(1.6rem,4vw,2.5rem) Georgia,serif; margin:.1em 0 }
 small { letter-spacing:.16em; text-transform:uppercase; color:#deb987; font-weight:600 }
-nav { margin:.8em 0 }
+nav { margin:.55em 0 }
+#sections { padding-bottom:.5em; border-bottom:1px solid #425260 }
+#sections button { font-weight:600 }
+#sections button[aria-pressed=true] { background:#f3ede3; border-color:#f3ede3 }
+figure.still :is(#old,b,#divider,input) { display:none }
+@media(max-width:700px) { button { padding:.25em .5em } }
 button { cursor:pointer; border:1px solid #425260; background:transparent; color:inherit; border-radius:4px; font:inherit; font-size:.87rem; padding:.4em .85em }
 button:hover { border-color:#deb987 }
 button[aria-pressed=true] { background:#deb987; color:#0b1926; border-color:#deb987 }
@@ -27,47 +32,140 @@ p { margin:.75em 0 .4em }
 footer, a { color:#a6bfce; font-size:.88rem }
 </style>
 <main>
-<header><h1>Hallberg-Rassy 69</h1><small>In game &nbsp; / &nbsp; Ultra</small></header>
-<nav aria-label="Camera"></nav>
+<header><h1>Veyrholm 69</h1><small>In game &nbsp; / &nbsp; Ultra</small></header>
+<nav aria-label="Area" id="sections"></nav>
+<nav aria-label="View" id="views"></nav>
 <figure>
-<img id="current" alt="Revised model"><img id="old" alt="First pass">
-<b style="left:14px">First pass</b><b style="right:14px">Revised</b>
-<div id="divider"></div><input type="range" min="0" max="100" value="42" aria-label="Show more of the first pass">
+<img id="current" alt="After model"><img id="old" alt="Before">
+<b style="left:14px">Before</b><b style="right:14px">After</b>
+<div id="divider"></div><input type="range" min="0" max="100" value="42" aria-label="Show more of the earlier model">
 </figure>
 <p aria-live="polite"></p>
-<footer>Drag across the image or focus it and use the arrow keys.
+<footer><span>Drag across the image or focus it and use the arrow keys.</span>
 <a href="https://www.hallberg-rassy.com/yachts/hallberg-rassy-69">Builder’s photos and plans ↗</a></footer>
 </main>
 <script>
-const views = [
+const cockpit = [
+ ['starboard','Starboard helm','Five pairs of polished rods meet the wrapped rim. The starboard console carries the throttle, thruster joysticks and engine display.'],
+ ['helm','Helm view','Looking forward from the port wheel, the plotter repeats the live heading and speed. The chart and route are fictional.'],
+ ['stations','Twin stations','The swept guard rails run around the inclined consoles. Each column has a tray for four cups and a recessed courtesy light.'],
+ ['port','Port controls','The two banks of red sail controls flank the chart plotter. The port wind dial and the forward repeaters show apparent wind.'],
+ ['throttle','Throttle','A rounded grip bridges the two pivots of the engine control. The rubber boot and stainless base sit above the engine display.'],
+ ['boss','Wheel hub','Follow the tapered spokes from their paired sockets on the hub to the stitched wheel cover. The knurled brake sits on the end of the shaft.'],
+ ['plotter','Plotter','The chart, route and buoyage are illustrative. Heading and speed over ground come from the simulation.'],
+ ['repeaters','Repeaters','Five instruments above the steps repeat speed, apparent wind speed, heading and apparent wind angle. A third plotter sits on a bracket to starboard.'],
+ ['aisle','Tables','The folded leaves leave a clear passage between the tables. A small compass faces aft on the starboard table.'],
+ ['cushions','Settees','Individual backrests lean against the coaming. The varnished tables have drop leaves, pinned hinges and stainless handrails.'],
+ ['perch','Helm seat','A low bolster sits below the traveller. The locker under the piped cushion has a folding ring pull, two hinges and a drain beside it.']
+];
+const rooms = [
+ ['chairs','Recliners','Piped armrests, compressed cushion tufts and an illuminated drinks cabinet with stemware between the port seats.'],
+ ['interior','Saloon','Look across the oak table at the new settee, the louvred locker fronts and the lined portlight.'],
+ ['galley','Galley','The cooker has individual control markings, oven racks and a raised pan rail. Recessed drawer pulls face the entrance to the galley.'],
+ ['nav','Navigation','A radio with a coiled cord and a bank of breakers sit above the plotter. The paper log and almanacs stay within reach.'],
+ ['day','Day head','A compact mixer sits below the framed mirror. The shelf holds two pump bottles and the door below has a flush push latch.'],
+ ['laundry','Laundry','Both machines have turned door seals. The wet locker beside them has a hanging rail, vent grille and oilskin.'],
+ ['engine','Engine bay','Behind the sealed opening are a finned gearbox, hose clamps, filters and a service panel.'],
+ ['wash','Aft shower','A sliding handset, mixer, return screen and slatted sole occupy the shower end of the owner’s head.']
+];
+const berths = [
+ ['aft','Owner’s berth','The wide split mattress has stitched edges and recessed ties. Follow the stripes over the foot of the bed to the fringed hem.'],
+ ['media','Aft bulkhead','A framed screen sits above the vented panels facing the berth. The open door next to it leads into the port passage.'],
+ ['bunk','Port bunks','Lee boards, split mattresses, individual reading lamps and a stainless ladder with timber steps.'],
+ ['guest','Guest cabin','The transverse mattress seam, sewn edges and loose pillows sit alongside horizontal strips of hull lining.'],
+ ['shower','Forward head','A shallow shelf holds two pump bottles above the basin. A separate sliding rail takes the shower handset beside the mirror.'],
+ ['forward','Forward cabin','A wraparound row of lockers follows the bow above the padded headboard, reading lights and nightstands.']
+];
+const rigging = [
+ ['goose','Gooseneck','The mast saddle carries the vertical pivot. Follow the fork aft past the cross pin and reinforcing webs to the boom extrusion. Two hoses loop down to the swivel.'],
+ ['lower','Vang','Look for the split pin, washers and hose beside the lower eye of the hydraulic vang. The ram swings with the boom.'],
+ ['plate','Chainplates','Both open turnbuckles follow the angles of their own shrouds. The wire starts at the swaged terminal above the threads.'],
+ ['fore','Furler','A hydraulic drive sits under the jib tack. Look for the inspection cover, hose unions and stainless retaining rings.'],
+ ['tip','Spreader','The swept foil ends in a dark boot. The upper shroud passes through the clamp and the diagonal runs inboard to the next spreader root.'],
+ ['track','Jib car','The running sheet leads under a grooved roller between two cheek plates. The track follows the rise of the deck.'],
+ ['tackle','Mainsheet','The traveller carries the return block. Four runs of sheet connect the swivelling blocks as the boom and car move.']
+];
+const boat = [
  ['roof','Hardtop','Follow the rolled edge of the coachroof past the inset vents. Two glazed openings, grab rails and a swept windscreen frame the cockpit.'],
  ['winch','Winch','The teak plinth carries a self-tailing winch, foot switches and a sheet lead. The overlapping vent blades sit just aft of it.'],
  ['bow','Bow','Follow the anchor chain from the windlass along the stainless channel to the rollers under the shank.'],
  ['mast','Mast','Look for the coiled halyard tails, mast winches and telescoping sections of the rigid vang.'],
  ['transom','Stern','A rounded transom carries the platform outline and hinges. The split pushpit flanks the stern gate.'],
- ['interior','Saloon','Look along the oak grain, through the trimmed doorway and across the upholstered bench to the inlaid table.'],
- ['galley','Galley','Two deep sinks share a mixer. The fiddles around the worktop and the rail at the stove keep things in place under sail.'],
- ['aft','Owner’s cabin','Padded headboards, reading lights, layered bedding and indirect light below the berth soften the aft cabin.']
 ];
-const nav=document.querySelector('nav'), range=document.querySelector('input');
+const inventory = [
+ ['console','Starboard pedestal','The helm assembly includes the steering shaft, guard rail, instruments, engine controls and cup tray.'],
+ ['portpart','Port pedestal','The port station carries the wind dial, chart plotter and the two sail control banks.'],
+ ['wheelpart','Wheel','Both wheels share this mesh. Its origin is the steering shaft so the rim runs true as the rudders turn.'],
+ ['plotterpart','Chart plotter','The turntable uses sample values. The same display on the boat reads the live instruments.'],
+ ['lever','Throttle','The lever has a rubber grip, a bent yoke and pivot caps on both sides.'],
+ ['benchpart','Settee','The three seat pads and backrests are separate pieces on a single locker base.'],
+ ['leaf','Cockpit table','A folded table with two flanged legs, handrail and compass.'],
+
+ ['recliner','Recliner','The same chair appears twice in the saloon and once as a standalone model in Cabin fittings.'],
+ ['gooseneck','Gooseneck','The mast saddle and moving boom fork share the turntable. On the boat they belong to different meshes.'],
+ ['taps','Mixer','A swivel spout, lever, base seal and aerator make up the tall galley tap.'],
+ ['bottles','Drinks cabinet','The retaining rails sit in front of three turned goblets under the cabinet light.']
+];
+const groups={'Cockpit':cockpit,'Living spaces':rooms,'Cabins':berths,'Rigging':rigging,'Deck':boat,'Gallery':inventory};
+const reference=document.querySelector('footer a');
+const yard=reference.href;
+const cockpitPhotos={
+ aisle:'HR69cockpit0628LFruchaud',cushions:'HR69cockpit5192LFruchaud',repeaters:'HR69cockpit659LFruchaud',
+ stations:'HR69hardtop5181LFruchaud',boss:'HR69hardtop5183LFruchaud',perch:'HR69hardtop5181LFruchaud'
+};
+const range=document.querySelector('input');
 function position() {
   document.querySelector('figure').style.setProperty('--split',range.value+'%');
   document.querySelector('b:first-of-type').hidden=range.value<20;
   document.querySelector('b:last-of-type').hidden=range.value>80;
 }
 range.oninput=position;
-for (const [key,title,caption] of views) {
-  const button=document.createElement('button');
-  button.textContent=title;
-  button.onclick=()=>{
-    for (const other of nav.children) other.setAttribute('aria-pressed',String(other===button));
-    document.querySelector('#current').src=key+'.jpg';
-    document.querySelector('#old').src='before/'+key+'.jpg';
-    document.querySelector('p').textContent=caption;
-  };
-  nav.append(button);
+function choose(nav,active) {
+  for (const other of nav.children) other.setAttribute('aria-pressed',String(other===active));
 }
-nav.firstElementChild.click();
+const sections=document.querySelector('#sections'), views=document.querySelector('#views');
+const fragment=location.hash.slice(1);
+for (const [area,items] of Object.entries(groups)) {
+ const section=document.createElement('button');
+ section.textContent=area;
+ section.onclick=()=>{
+   choose(sections,section);
+   views.replaceChildren();
+   const still=items===inventory;
+   for(const [key,title,caption] of items) {
+     const button=document.createElement('button');
+     button.textContent=title;
+     button.id='view-'+key;
+     button.onclick=()=>{
+       choose(views,button);
+       const current=document.querySelector('#current'), old=document.querySelector('#old');
+       document.querySelector('figure').classList.toggle('still',still);
+       const photo=cockpitPhotos[key];
+       reference.href=items!==cockpit ? yard : photo
+         ? 'https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/'+photo+'.jpg'
+         : 'https://www.yacht.de/en/yachts/cruising-yachts/hallberg-rassy-69-fascination-at-21-metres-the-new-flagship-at-boot-duesseldorf/';
+       reference.textContent=items!==cockpit ? 'Builder’s photos and plans ↗' : photo ? 'Builder’s cockpit photo ↗' : 'Helm reference in YACHT ↗';
+       current.src=key+'.jpg';
+       current.alt=title+(still?' in the Gallery':' after detailing');
+       if (!still) {
+         old.src='before/'+key+'.jpg';
+         old.alt=title+' before detailing';
+       }
+       document.querySelector('p').textContent=caption;
+       document.querySelector('footer span').textContent=still
+         ? 'In the game, enable Developer Tools and search Gallery for “Veyrholm”.'
+         : 'Drag across the image or focus it and use the arrow keys.';
+       history.replaceState(null,'','#'+key);
+     };
+     views.append(button);
+   }
+   views.firstElementChild.click();
+ };
+ sections.append(section);
+}
+const group=Object.values(groups).findIndex(items=>items.some(([key])=>key===fragment));
+sections.children[Math.max(group,0)].click();
+if(group!==-1) document.getElementById('view-'+fragment).click();
 position();
 </script>
 </html>

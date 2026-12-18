@@ -36,7 +36,7 @@ namespace SailGallery
 	SAILINGSIM_API const TArray<FString>& Categories();
 	/** The folders listed (recursively) and the ones left out (baked terrain and marina tiles, the boats' parts). */
 	SAILINGSIM_API const TArray<FString>& RootFolders();
-	SAILINGSIM_API bool IsExcluded(const FString& PackagePath);
+	SAILINGSIM_API bool IsExcluded(const FString& PackagePath, const FString& AssetName = FString());
 	/** The folder table: a package path's category and default tags; "Other" for a folder it doesn't name. */
 	SAILINGSIM_API FString CategoryFor(const FString& PackagePath, const FString& AssetName, TArray<FString>& OutTags);
 	/** A display name: the names table's, or the asset name without SM_ with its CamelCase split ("SM_HornCleat" -> "Horn
