@@ -1,5 +1,7 @@
 #include "Misc/AutomationTest.h"
 #include "Engine/Texture2D.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -64,6 +66,33 @@ bool FGelcoatTest::RunTest(const FString&)
 		if (!TestNotNull(Path, Map)) continue;
 		TestFalse(Path + TEXT(" linear"), Map->SRGB != 0);
 		TestTrue(Path + TEXT(" compression"), Map->CompressionSettings == (Kind[0] == 'N' ? TC_Normalmap : TC_Masks));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPortlightGlassTest, "SailingSim.Visual.PortlightGlass", BoatShaderFlags)
+bool FPortlightGlassTest::RunTest(const FString&)
+{
+	const UMaterial* Parent = LoadObject<UMaterial>(nullptr, TEXT("/Game/Boats/Materials/M_BoatGlazing"));
+	if (!TestNotNull(TEXT("Shared glazing"), Parent)) return false;
+	TestTrue(TEXT("Translucent from both sides"), Parent->IsTwoSided() && Parent->GetBlendMode() == BLEND_Translucent);
+	for (const FString& Tag : { FString(TEXT("C22Hero")), FString(TEXT("Bluebonnet")) })
+	{
+		const bool bSmall = Tag == TEXT("C22Hero");
+		const FString Base = TEXT("/Game/Boats/") + Tag + TEXT("/");
+		const FString Prefix = TEXT("SM_") + Tag + TEXT("_");
+		const UStaticMesh* Pane = LoadObject<UStaticMesh>(nullptr, *(Base + Prefix + TEXT("Glass")));
+		const FString Label = bSmall ? TEXT("CabinPortlight") : TEXT("BronzePortlight");
+		const UStaticMesh* Sample = LoadObject<UStaticMesh>(nullptr, *(Base + TEXT("Details/Deck/") + Prefix + Label));
+		if (!TestNotNull(Tag, Pane) || !TestNotNull(Label, Sample)) continue;
+		const UMaterialInterface* Glass = Pane->GetMaterial(0);
+		if (!TestNotNull(Tag + TEXT(" pane finish"), Glass)) continue;
+		TestTrue(Tag + TEXT(" shared glass"), Glass->GetMaterial() == Parent);
+		TestTrue(Tag + TEXT(" Gallery match"), Sample->GetMaterial(Sample->GetMaterialIndex(TEXT("CabinWindow"))) == Glass);
+		float Density = 0.f;
+		TestTrue(Tag + TEXT(" tint"), Glass->GetScalarParameterValue(TEXT("CabinDensity"), Density)
+			&& FMath::IsNearlyEqual(Density, bSmall ? .69f : .47f));
+		TestTrue(Tag + TEXT(" pane coordinates and type"), Pane->GetNumUVChannels(0) >= 2);
 	}
 	return true;
 }
