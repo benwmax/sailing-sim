@@ -157,10 +157,10 @@ bool FVeyrholmInventoryTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("Both sails and the three full-scale details"), SailSamples >= 5);
 	AddInfo(FString::Printf(TEXT("%d Veyrholm components in the registry"), Count));
-	TestTrue(TEXT("The yacht's hardware, sails and furnishings are present"), Count >= 157);
+	TestTrue(TEXT("The yacht's hardware, sails and furnishings are present"), Count >= 159);
 	for (const TCHAR* Query : { TEXT("gooseneck"), TEXT("vang"), TEXT("chainplates"), TEXT("traveller"),
 		TEXT("mainsheet block"), TEXT("primary winch"), TEXT("stopper knot"), TEXT("eye splice"), TEXT("halyard coil"),
-		TEXT("center windshield"), TEXT("forward cabin window"), TEXT("windshield corner pane"), TEXT("windshield wiper"), TEXT("opening port frame"), TEXT("sliding roof hatch"),
+		TEXT("center windshield"), TEXT("forward cabin window"), TEXT("windshield corner pane"), TEXT("windshield wiper"), TEXT("wiper arm"), TEXT("wiper blade"), TEXT("opening port frame"), TEXT("sliding roof hatch"),
 		TEXT("gelcoat rubbing strake"), TEXT("hull outlet"), TEXT("portlight reveal"), TEXT("cockpit coaming"), TEXT("hardtop drip edge"),
 		TEXT("furling mainsail"), TEXT("furling jib"), TEXT("sail clew"), TEXT("batten pocket"), TEXT("sailcloth panel seam"),
 		TEXT("wheel"), TEXT("recliner"), TEXT("vanity"), TEXT("bunks"), TEXT("locker"),

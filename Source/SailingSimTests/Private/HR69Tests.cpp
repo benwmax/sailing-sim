@@ -80,6 +80,44 @@ bool FHR69HelmTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHR69WiperTest, "SailingSim.Visual.HR69Wipers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FHR69WiperTest::RunTest(const FString&)
+{
+	using namespace HR69Wipers;
+	TestEqual(TEXT("No lens rain under hardtop"), LensExposure(FVector(-372,16,298)), 0.f);
+	TestEqual(TEXT("Helm in partial shelter"), LensExposure(FVector(-622,-88,313)), .25f);
+	TestEqual(TEXT("Lens rain above roof"), LensExposure(FVector(-372,16,390)), 1.f);
+	TestEqual(TEXT("Lens rain on foredeck"), LensExposure(FVector(100,0,285)), 1.f);
+	FDrive Drive;
+	TestFalse(TEXT("No idle uploads"), Drive.Step(.1, .6f));
+	Drive.Toggle();
+	Drive.Step(.5, .6f);
+	TestTrue(TEXT("Only swept strips clear"), Drive.Clear[Samples - 1] > .79f && Drive.Clear[0] == 0.f);
+	TestTrue(TEXT("Opposite arms, parallel blades"), FMath::IsNearlyEqual(Drive.Pose(2).GetLocation().Y, -PivotY, .01)
+		&& FMath::IsNearlyEqual(Drive.Pose(5).GetLocation().Y, PivotY, .01)
+		&& Drive.Pose(2).GetRotation().Equals(Drive.Pose(5).GetRotation()));
+	Drive.Cycle();
+	Drive.Step(.25, .6f);
+	TestTrue(TEXT("Fast reaches inner limit"), Drive.Clear[0] > .97f && FMath::IsNearlyEqual(Drive.Pose(5).GetLocation().Y, 4., .01));
+	Drive.Toggle();
+	Drive.Step(.6, .6f);
+	TestTrue(TEXT("Parks with residual clear patch"), Drive.Phase == 0. && Drive.Clear[Samples - 1] > .9f);
+	TestTrue(TEXT("Final wet upload"), Drive.Step(3., .6f) && !Drive.bRecovering);
+	Drive.Cycle();
+	Drive.Toggle();
+	Drive.Step(2.5, .6f);
+	TestTrue(TEXT("Intermittent pauses at park"), Drive.Phase == 0. && Drive.Dwell == 2.5);
+	FDrive Fine = Drive;
+	Drive.Step(4.1, .6f);
+	for (int32 I=0; I<410; ++I) Fine.Step(.01, .6f);
+	float Error = 0.f;
+	for (int32 I=0; I<Samples; ++I) Error = FMath::Max(Error, FMath::Abs(Drive.Clear[I] - Fine.Clear[I]));
+	TestTrue(TEXT("Long frames crossing dwell and reversal preserve the wipe"), Error < .0001f && Drive.Phase > .5);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoatGlazingTest, "SailingSim.Visual.Glazing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -96,11 +134,22 @@ bool FBoatGlazingTest::RunTest(const FString&)
 	const FStaticMeshVertexBuffer& Vertices = Lod.VertexBuffers.StaticMeshVertexBuffer;
 	if (!TestTrue(TEXT("Glass class UV channel"), Vertices.GetNumTexCoords() >= 2)) return false;
 	uint32 Classes = 0;
+	bool bSill = false, bTop = false, bAligned = true;
 	for (uint32 Index=0; Index<Vertices.GetNumVertices(); ++Index)
 	{
 		const int32 Kind = FMath::RoundToInt(FMath::Abs(Vertices.GetVertexUV(Index, 1).Y - .5f) - 1.5f);
+		const FVector2f UV = Vertices.GetVertexUV(Index, 0);
+		if (Kind == 0 && UV.X > 2.f)
+		{
+			const FVector3f Pos = Lod.VertexBuffers.PositionVertexBuffer.VertexPosition(Index);
+			bAligned &= FMath::Abs(FMath::Abs(Pos.Y) - 100.f * FMath::Abs(UV.X - 3.f)) < .2f
+				&& FMath::Abs(Pos.Z - (256.5f + UV.Y * 94.07f)) < .2f;
+			bSill |= UV.Y < .01f;
+			bTop |= UV.Y > .96f;
+		}
 		if (Kind >= 0 && Kind < 4) Classes |= 1u << Kind;
 	}
+	TestTrue(TEXT("Blade coordinates line up with the imported pane"), bSill && bTop && bAligned);
 	TestEqual(TEXT("Screen, cabin, hull and hatch panes"), Classes, 15u);
 	const UMaterialInterface* Glass = Mesh->GetMaterial(0);
 	if (!TestNotNull(TEXT("Mixed glazing"), Glass)) return false;
@@ -213,6 +262,19 @@ bool FHR69PlatformTest::RunTest(const FString&)
 			TestTrue(TEXT("Half stroke"), Pawn->PlatformParts[Leaf]->GetRelativeTransform().Equals(FPose(.5).Door, .001));
 			TestFalse(TEXT("Ladder stays off moving platform"), Pawn->PlatformParts[Boarding]->IsVisible());
 			View();
+			if (TestTrue(TEXT("Twin pantographs and blades at helm"), Pawn->HasWipers()))
+			{
+				const FTransform Rest = Pawn->WiperParts[2]->GetRelativeTransform();
+				Pawn->OnButton(FInputActionValue(true), TEXT("Wipers"));
+				Pawn->UpdateWipers(.5f);
+				TestFalse(TEXT("Helm starts blade"), Rest.Equals(Pawn->WiperParts[2]->GetRelativeTransform()));
+				Pawn->OnButton(FInputActionValue(true), TEXT("WiperSpeed"));
+				Pawn->UpdateWipers(.25f);
+				TestTrue(TEXT("Change speed in motion"), Pawn->Wipers.Phase == .5);
+				Pawn->OnButton(FInputActionValue(true), TEXT("Wipers"));
+				Pawn->UpdateWipers(.5f);
+				TestTrue(TEXT("Off returns to parked pose"), Rest.Equals(Pawn->WiperParts[2]->GetRelativeTransform(), .001));
+			}
 			View();
 			TestTrue(TEXT("Moored view cycle reaches the aft deck"), Pawn->WalkArea == ASailboatPawn::EWalkArea::Stern);
 			Walk(1,0,60);
