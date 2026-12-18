@@ -34,7 +34,7 @@ if ! curl -s -m 3 -o /dev/null http://127.0.0.1:8558/health/ && [[ -x "$ZEN_DIR/
 fi
 # Xcode 27: the app finalization's xcodebuild needs a stdin (scripts/xcode-stdin-shim.sh).
 source "$(dirname "$0")/xcode-stdin-shim.sh"
-xcode_stdin_shim
+xcode_stdin_shim || exit 1
 "$RUNUAT" BuildCookRun \
 	-project="$PROJECT" -noP4 -utf8output -unattended \
 	-platform=Mac -clientconfig="$CONFIG" \
