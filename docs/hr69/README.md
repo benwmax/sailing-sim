@@ -139,7 +139,7 @@ The hardware pass preserves the coordinates and parent meshes of all 32 original
 | Glazing | 1,762 | 1 |
 | Rudder, per instance | 432 | 2 |
 
-On hardware without Nanite the simplified cockpit contains 34,868 triangles and the cabin contains 37,456. Each rotating wheel retains all 27,558 triangles in one material slot. The boom keeps its full 39,300 and the Gallery’s mast winch assembly keeps 34,298. The automatic reduction had flattened some of the small bevels. The importer sets a separate triangle target for each of these meshes. `SailingSim.Visual.HR69Fallback` checks their actual Unreal vertex buffers for collapsed tangent frames and verifies the 40,000-triangle limit.
+On hardware without Nanite the simplified cockpit contains 34,868 triangles and the cabin contains 37,456. Each rotating wheel retains all 27,558 triangles in one material slot. The boom keeps 60% of its 63,392 and the Gallery’s mast winch assembly 60% of its 57,164. The automatic reduction had flattened some of the small bevels, and Nanite's own simplifier gave a different mesh each build, now and then with collapsed tangent frames. These four fallbacks are made in Blender instead (`Tools/blender/hr69_fallback_lods.py`, the same every build) and imported as LOD0 with the full mesh as the Nanite hi-res source (`scripts/import_hr69_hires.py`), so Nanite keeps every triangle. `SailingSim.Visual.HR69Fallback` checks their actual Unreal vertex buffers for collapsed tangent frames and verifies the 40,000-triangle limit.
 
 ## References and choices
 

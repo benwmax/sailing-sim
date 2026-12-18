@@ -19,10 +19,17 @@ BLENDER="${BLENDER:-$(command -v blender || echo /Applications/Blender.app/Conte
 if [[ " $* " == *" --hr69 "* ]]; then
 	"$ARTIFACTS/boat-export" hr69 "$MODELS/hr69.json"
 	"$BLENDER" -b --factory-startup -noaudio --python-exit-code 1 -P "$REPO_ROOT/Tools/blender/build_fleet.py" -- "$MODELS/hr69.json" HR69 "$MODELS"
+	# The dense parts' fixed fallbacks (<name>_LOD0.fbx); HR69_LOD0_ONLY="SM_a SM_b" limits them (a probe).
+	"$BLENDER" -b --factory-startup -noaudio --python-exit-code 1 -P "$REPO_ROOT/Tools/blender/hr69_fallback_lods.py" -- "$MODELS" ${HR69_LOD0_ONLY:-} | grep -a "^HR69 LOD0"
 	[[ " $* " == *" --no-import "* ]] && exit 0
 	"$EDITOR_CMD" "$PROJECT" -run=pythonscript -script="$REPO_ROOT/scripts/import_boats.py hr69" -nullrhi -unattended -nosplash -nosound -NoP4 -stdout -FullStdOutLogOutput > "$ARTIFACTS/import-hr69.log" 2>&1
 	grep -aE "LogPython: (Imported|Error|Warning)" "$ARTIFACTS/import-hr69.log" || true
 	grep -aq "LogPython: Import done" "$ARTIFACTS/import-hr69.log"
+	# Their full meshes as the Nanite hi-res source: the StaticMeshEditorSubsystem needs the editor, not a commandlet.
+	"$EDITOR_CMD" "$PROJECT" -ExecutePythonScript="$REPO_ROOT/scripts/import_hr69_hires.py" -ini:Engine:[ConsoleVariables]:HomeScreen.EnableHomeScreen=0 \
+		-nullrhi -unattended -nosplash -nosound -NoP4 -stdout -FullStdOutLogOutput > "$ARTIFACTS/import-hr69-hires.log" 2>&1 || true
+	grep -aE "LogPython: (Error: )?HiRes" "$ARTIFACTS/import-hr69-hires.log" || true
+	grep -aq "LogPython: HiRes done" "$ARTIFACTS/import-hr69-hires.log"
 	exit 0
 fi
 "$ARTIFACTS/boat-export" j22 "$MODELS/j22.json"

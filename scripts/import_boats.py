@@ -27,7 +27,13 @@ def import_fbx(path, dest, name):
     data.set_editor_property("auto_generate_collision", False)
     data.set_editor_property("generate_lightmap_u_vs", False)
     data.set_editor_property("remove_degenerates", True)
-    tspace = name.startswith(("SM_HR69_", "SM_Veyrholm_")) and name not in ("SM_HR69_Hull", "SM_HR69_Glass")
+    # The Veyrholm 69's dense parts: LOD0 is Blender's fixed fallback (Tools/blender/hr69_fallback_lods.py), its tangents
+    # solved here; scripts/import_hr69_hires.py then adds this FBX as the Nanite hi-res source.
+    lod0 = os.path.join(MODELS, name + "_LOD0.fbx")
+    if name.startswith(("SM_HR69_", "SM_Veyrholm_")) and os.path.exists(lod0):
+        path = lod0
+    tspace = (name.startswith(("SM_HR69_", "SM_Veyrholm_")) and name not in ("SM_HR69_Hull", "SM_HR69_Glass")
+              and path != lod0)
     data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS
                              if tspace else unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     task = unreal.AssetImportTask()
@@ -53,8 +59,9 @@ SLOT_MATERIALS = {}
 def set_detail(mesh, nanite):
     ns = mesh.get_editor_property("nanite_settings")
     ns.set_editor_property("enabled", nanite)
-    # Auto reduces the boom to 1.4k triangles and the complete cabin to 13k.
-    # Keep their seams and fittings legible in the fallback and ray-tracing meshes.
+    # Auto reduces the boom to 1.4k triangles and the complete cabin to 13k. Keep their seams and fittings legible in the
+    # fallback and ray-tracing meshes. With a LOD0 from Tools/blender/hr69_fallback_lods.py and the full mesh as the
+    # hi-res source (scripts/import_hr69_hires.py) the fallback is that LOD0 and these targets no longer apply.
     fraction = {"SM_HR69_Boom": 1.0, "SM_HR69_Interior": .07, "SM_HR69_Cockpit": .24,
                 "SM_Veyrholm_MastWinchesAndHalyardOrganisers": .60}.get(mesh.get_name())
     if nanite and fraction:
