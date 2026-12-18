@@ -8,6 +8,9 @@
 #   a source there is newer than Artifacts\jclass-build\jclass.blend; -RebuildJClass forces it) and its game parts
 #   (export_game.py).
 #   Blender: $env:BLENDER, else the newest under C:\Program Files\Blender Foundation.
+#   HR69: as make-boat-models.sh --hr69, Blender writes fixed fallbacks for her dense parts (Tools/blender/hr69_fallback_lods.py,
+#   <name>_LOD0.fbx; $env:HR69_LOD0_ONLY="SM_a SM_b" limits them), the import takes them as LOD0 and an editor run
+#   (scripts/import_hr69_hires.py) adds the full meshes as the Nanite hi-res source: docs/hr69/README.md.
 param(
 	[string[]]$Parts = @('fleet', 'j22', 'gear', 'berthed', 'maxi', 'bluebonnet'),
 	[string[]]$Fleet = @('Sunfish', 'ILCA7', 'Catalina22', 'Catalina30', 'Hobie16', 'Corsair880', 'Lagoon42', 'HR69'),
@@ -65,6 +68,13 @@ if ($Parts -contains 'fleet') {
 		}
 		Run-Blender 'build_fleet.py' "`"$Models\$($Keys[$Tag]).json`" $Tag `"$Models`"" "blender-$Tag.log"
 		Select-String -Path (Join-Path $Artifacts "blender-$Tag.log") -Pattern "^$($Tag): LOA" | ForEach-Object { $_.Line }
+		if ($Tag -eq 'HR69') {
+			# The dense parts' fixed fallbacks (a seedless collapse, the same every build). --python-exit-code: a failed
+			# script must fail the build here, or the importer would fall back to Nanite's own simplifier.
+			$C = Invoke-Tool $Blender "-b --factory-startup -noaudio --python-exit-code 1 -P `"$RepoRoot\Tools\blender\hr69_fallback_lods.py`" -- `"$Models`" $env:HR69_LOD0_ONLY" (Join-Path $Artifacts 'blender-hr69-lod0.log') | Select-Object -Last 1
+			if ($C -ne 0) { throw "Blender hr69_fallback_lods.py failed; see Artifacts\blender-hr69-lod0.log" }
+			Select-String -Path (Join-Path $Artifacts 'blender-hr69-lod0.log') -Pattern '^HR69 LOD0' | ForEach-Object { $_.Line }
+		}
 	}
 }
 if ($Parts -contains 'berthed') {
@@ -113,4 +123,15 @@ if ($Parts -contains 'berthed') { $Runs += 'dress' }
 if ($Parts -contains 'maxi') { $Runs += 'maxi' }
 if ($Parts -contains 'bluebonnet') { $Runs += 'bluebonnet' }
 foreach ($R in $Runs) { & (Join-Path $PSScriptRoot 'run-python.ps1') -Script import_boats.py -ScriptArgs $R }
-exit $LASTEXITCODE
+$ImportCode = $LASTEXITCODE
+# The 69's full meshes as Nanite's hi-res source, once her parts are imported: an editor with its subsystems (the
+# commandlet has no static mesh editor subsystem), -nullrhi, quitting itself when done.
+$HR69Imported = ($Parts -contains 'fleet') -and ($Fleet -contains 'HR69')
+if ($ImportCode -eq 0 -and $HR69Imported) {
+	$Line = Join-Path $RepoRoot 'scripts\import_hr69_hires.py'
+	$Log = Join-Path $Artifacts 'import-hr69-hires.log'
+	$null = Invoke-Tool $EditorCmd "`"$Project`" -ExecutePythonScript=`"$Line`" -ini:Engine:[ConsoleVariables]:HomeScreen.EnableHomeScreen=0 -nullrhi -unattended -NoCrashReporter -nosplash -nosound -NoP4 -stdout -FullStdOutLogOutput" $Log
+	Select-String -Path $Log -Pattern 'LogPython: (Error: )?HiRes' | ForEach-Object { $_.Line -replace '^.*LogPython: ', '' }
+	if (-not (Select-String -Path $Log -Pattern 'LogPython: HiRes done' -Quiet)) { throw "HR69 hi-res import failed; see Artifacts\import-hr69-hires.log" }
+}
+exit $ImportCode
