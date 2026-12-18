@@ -94,8 +94,27 @@ FINISHES = {
 FINISH_CACHE = {}
 
 
+def pane_finish(tag):
+    key = (tag, "BoatGlass")
+    if key not in FINISH_CACHE:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        try:
+            import boat_glazing
+        finally:
+            sys.path.pop(0)
+        parent = boat_glazing.surface()
+        density = .69 if tag == "C22Hero" else .47
+        FINISH_CACHE[key] = boat_glazing.glazing(
+            f"/Game/Boats/{tag}/Finishes", f"MI_Boat_{tag}_Glass", parent,
+            CabinDensity=density, RoofDensity=.56, GlassRoughness=.062)
+    return FINISH_CACHE[key]
+
+
 def boat_finish(mesh, slot):
     tag = mesh.get_path_name().split("/")[3]
+    if tag in ("C22Hero", "Bluebonnet") and (slot == "BoatGlass" or
+            (slot == "CabinWindow" and mesh.get_name().endswith(("_CabinPortlight", "_BronzePortlight", "_ForecastleSkylight", "_SaloonSkylight")))):
+        return pane_finish(tag)
     values = FINISHES.get(tag, {}).get(slot)
     parent = f"{MATERIALS}/MI_Boat_{slot}"
     if not values:
@@ -234,6 +253,11 @@ def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False, mast_slo
             add_lods(mesh, nanite)
         setup(mesh, nanite, {}, sockets)
         unreal.log(f"Imported {part}: {len(sockets)} sockets")
+    glass = f"SM_{tag}_Glass"
+    if tag in ("C22Hero", "Bluebonnet") and glass in meta["origins"]:
+        pane = import_fbx(os.path.join(MODELS, glass + ".fbx"), dest, glass)
+        setup(pane, False, {}, {})
+        unreal.log(f"Imported {glass}: {pane.get_num_triangles(0)} triangles")
     # Walking (docs/ship-walk/): a deck below in Decks/ (Bluebonnet's cabins, SM_Bluebonnet_Below), in the body frame like
     # the hull, streamed in by the game only when you go below. Only those this build lists under "decks".
     for part in meta.get("decks", []):

@@ -1,0 +1,17 @@
+# 1440 × 1000, 5 seconds, -SailingNoHud -SailingHoldTWA=65 -SailingQuality=Ultra -SailingWind=9 -SailingTraffic=0 -SailingHour=15 unless overridden below
+c22-finish-window|-SailingBoat=Catalina22 -SailingCamTarget=-.49,.6,.985 -SailingCamDist=.42 -SailingCamYaw=-73 -SailingCamPitch=-9
+c22-finish-hull|-SailingBoat=Catalina22 -SailingCamTarget=1.54,1,.38 -SailingCamDist=2.2 -SailingCamYaw=-128 -SailingCamPitch=-6
+c22-finish-rail|-SailingBoat=Catalina22 -SailingCamTarget=-1.14,1.17,.53 -SailingCamDist=.81 -SailingCamYaw=-42 -SailingCamPitch=-11
+c22-finish-sunset|-SailingBoat=Catalina22 -SailingCamTarget=-.42,1,.52 -SailingCamDist=3.68 -SailingCamYaw=-50 -SailingCamPitch=-7 -SailingHour=19 -SailingDate=2026-06-01
+c22-finish-deck|-SailingBoat=Catalina22 -SailingCamTarget=-.16,.64,1.05 -SailingCamDist=1.53 -SailingCamYaw=-43 -SailingCamPitch=-26
+c22-finish-metal|-SailingBoat=Catalina22 -SailingCamTarget=2.649,.45,1.49 -SailingCamDist=.326 -SailingCamYaw=-75 -SailingCamPitch=-16 -SailingWind=3 -SailingNoSpray
+c22-finish-portlight|-SailingGallery=/Game/Boats/C22Hero/Details/Deck/SM_C22Hero_CabinPortlight -SailingGalleryLight=Studio -SailingGalleryStill
+bluebonnet-finish-window|-SailingBoat=Bluebonnet -SailingCamTarget=-6.733,.96,1.81 -SailingCamDist=.6 -SailingCamYaw=-86 -SailingCamPitch=-6
+bluebonnet-finish-house|-SailingBoat=Bluebonnet -SailingCamTarget=-5.9,.91,1.8 -SailingCamDist=2.1 -SailingCamYaw=-115 -SailingCamPitch=-13
+bluebonnet-finish-hull|-SailingBoat=Bluebonnet -SailingCamTarget=6,2.55,.85 -SailingCamDist=6.4 -SailingCamYaw=-129 -SailingCamPitch=-6
+bluebonnet-finish-rail|-SailingBoat=Bluebonnet -SailingCamTarget=-4,3.1,1.35 -SailingCamDist=2.6 -SailingCamYaw=-54 -SailingCamPitch=-8
+bluebonnet-finish-portlight|-SailingGallery=/Game/Boats/Bluebonnet/Details/Deck/SM_Bluebonnet_BronzePortlight -SailingGalleryLight=Studio -SailingGalleryStill
+club-finish-hull|-SailingBoat=J22 -SailingCamTarget=.55,1,.45 -SailingCamDist=2.37 -SailingCamYaw=-132 -SailingCamPitch=-8
+fleet-finish-cruiser|-SailingBoat=Catalina30 -SailingCamTarget=1,1.55,.65 -SailingCamDist=3.6 -SailingCamYaw=-53 -SailingCamPitch=-8
+fleet-finish-dinghy|-SailingBoat=ILCA7 -SailingCamTarget=.1,.50,.19 -SailingCamDist=1.94 -SailingCamYaw=-47 -SailingCamPitch=-14
+fleet-finish-cat|-SailingBoat=Lagoon42 -SailingCamTarget=3,3.15,1.1 -SailingCamDist=5 -SailingCamYaw=-143 -SailingCamPitch=-7

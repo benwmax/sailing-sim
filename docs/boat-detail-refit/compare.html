@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet finishes and fittings</title>
+<style>
+:root { color-scheme: dark; background: #141c21; color: #f1f4f4; font-family: system-ui, sans-serif; }
+body { max-width: 1280px; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+header { margin-bottom: 1.65rem; }
+h1 { margin: 0 0 .5rem; font: 500 clamp(2rem, 5vw, 3.55rem) Georgia, serif; }
+p, label { line-height: 1.5; }
+a { color: #b4e2e7; }
+nav, .settings { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+nav { margin-bottom: 1.2rem; }
+button, select { background: #213442; border: 1px solid #526572; color: inherit; border-radius: .4rem; padding: .6rem .9rem; font: inherit; }
+button[aria-pressed="true"] { background: #bbdfde; color: #141c21; border-color: #bbdfde; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #f6ca80; outline-offset: 3px; }
+figure { margin: 1rem 0; }
+.stage { position: relative; aspect-ratio: 144 / 100; overflow: hidden; border-radius: .45rem; background: #213442; }
+.stage img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.before, .divider { position: absolute; inset: 0; pointer-events: none; }
+.before { clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0); }
+.divider { inset: 0 auto 0 var(--split, 50%); width: 2px; background: white; }
+.badge { position: absolute; top: .8rem; padding: .35rem .55rem; background: #141c21; border-radius: .2rem; }
+.first { left: .8rem; }
+.last { right: .8rem; }
+figcaption { padding-top: .8rem; }
+input[type="range"] { flex: 1; min-width: 180px; accent-color: #bbdfde; }
+header { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; justify-content: space-between; }
+header a { text-underline-offset: .28rem; }
+.stage { touch-action: pan-y; cursor: ew-resize; user-select: none; }
+.stage img { -webkit-user-drag: none; }
+.divider::after { content: "↔"; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: #ecf3ef; color: #112633; border-radius: 50%; font-size: 1.5rem; padding: .25rem .48rem; box-shadow: 0 2px 8px #07131b88; }
+#series { margin: .75rem 0; color: #afc8c9; font-size: .9rem; }
+.settings button { padding: .4rem .8rem; }
+.stage { max-height: 70vh; width: min(100%,100.8vh); margin: auto; }
+figcaption, #series, .settings { width: min(100%,100.8vh); margin-inline: auto; }
+@media (max-width: 640px) { button, select { font-size: .9rem; } header { margin-bottom: 1rem; } .badge { font-size: .75rem; } }
+.single .before, .single .divider, .single .badge, .single .compare-only { display: none; }
+.single .stage { cursor: default; touch-action: auto; }
+.single .settings { justify-content: space-between; }
+#series { margin-inline: auto; }
+</style>
+</head>
+<body>
+<header>
+<h1>Hull finishes, sails and fittings</h1>
+<a href="README.md">Model notes and references</a>
+</header>
+<nav aria-label="Boat">
+<button type="button" data-boat="c22" aria-pressed="true">Weekender 22</button>
+<button type="button" data-boat="bluebonnet" aria-pressed="false">Bluebonnet</button>
+<button type="button" data-boat="club" aria-pressed="false">Club Keelboat 22</button>
+<button type="button" data-boat="fleet" aria-pressed="false">Other boats</button>
+<label for="view">View</label>
+<select id="view"></select>
+</nav>
+<figure>
+<p id="series"></p>
+<div class="stage" id="stage">
+<img id="after" alt="">
+<img class="before" id="before" alt="">
+<div class="divider"></div>
+<span class="badge first">Before</span>
+<span class="badge last">After</span>
+</div>
+<figcaption id="caption"></figcaption>
+</figure>
+<div class="settings">
+<button id="previous" aria-label="Previous view">←</button><label class="compare-only" for="split">Compare</label>
+<input class="compare-only" id="split" type="range" min="0" max="100" value="40">
+<button id="next" aria-label="Next view">→</button>
+</div>
+<script>
+const comparisons = {
+    fleet: [
+        ["finish-cruiser", "Cruiser 30", "The long side of the cruiser shows how reflected light moves across a gently uneven moulding."],
+        ["finish-dinghy", "Racing Dinghy 14", "The rolled edge picks up a narrow highlight above the less reflective deck."],
+        ["finish-cat", "Cruising Cat 42", "The hull sides and edges use the shared gelcoat. Windows and nonslip surfaces keep their own finish."],
+        ["sail-sunfish-main", "Club Dinghy 14", "The striped lateen sail keeps its colours and narrow panels. There are no batten pockets."],
+        ["sail-ilca-main", "Racing Dinghy 14", "Three short pockets and a finer panel pitch suit this single sail."],
+        ["sail-lacewing-main", "Lacewing 11", "Seven full pockets cross the foiler’s translucent sail. The luff sleeve and corner patches stay opaque."],
+        ["sail-c30-main", "Cruiser 30", "Wider crosscut panels and four short pockets distinguish the cruiser’s main from the Weekender’s."],
+        ["sail-hobie-main", "Beach Cat 16", "Eight full pockets cross the coloured main. The jib carries four of its own."],
+        ["sail-corsair-main", "Trimaran 29", "Five full battens cross the radial panels."],
+        ["sail-lagoon-main", "Cruising Cat 42", "Six full pockets follow the square-top plan, with the highest one close to the head."],
+        ["sail-maxi-main", "Maxi 100", "The new carbon and aramid bundles curve up from the corners under the dark film. Their fine strands blend together at this distance."],
+        ["sail-square", "Commonwealth · under sail", "Panel seams run down from the yards, crossing the sewn reef bands."],
+        ["sail-course", "Commonwealth · lower sails", "The flax canvas has wider overlaps and heavier edge folds than the modern sailcloth."],
+        ["sail-canvas", "Commonwealth · main course", "The square sail has a seam on the centreline. The part widths at either edge match."],
+        ["sail-staysail", "Commonwealth · flying jib", "The flying jib’s cloths follow the leech. Compare the direction with the panels on the square sail."],
+    ],
+    club: [
+        ["glass-window", "Club Keelboat · Acrylic", "The smoked acrylic keeps its original tint. Direct highlights and the reflected surroundings now follow the surface of the pane."],
+        ["finish-hull", "Club Keelboat 22", "The baked hull uses the same polish and wave reflection as the fleet. Its detail mask keeps the teak and nonslip areas separate."],
+        ["sail-main", "Club Keelboat 22", "Four short pockets and overlapping crosscut panels sit under the existing race markings."],
+        ["sheet-jib", "Club Keelboat 22 · jib sheet", "Follow the blue sheet through the sliding lead on the side deck."],
+        ["sheet-main", "Club Keelboat 22 · mainsheet", "The mainsheet retains the white cover with red tracers. The jib tails coiled on either side now match the ocean-blue sheets."],
+    ],
+    c22: [
+        ["glass-window", "Smoked acrylic", "Look past the aluminium lip into the cabin. The tint grows darker at an angle and a narrow band of haze follows the seal."],
+        ["glass-deck", "View from the side deck", "The long smoked pane follows the curve of the cabin. Compare the reflected sky with the view through the window."],
+        ["part-c22-glass-rain", "Window in rain", "Rain beads catch light across the acrylic. The faint marks at the rubber seal remain when the water clears."],
+        ["glass-portlight", "Gallery · Aluminium frame", "The studio floor shows through the tinted sheet. The rubber seal and retaining lip stay opaque."],
+        ["finish-window", "Cabin window", "The inset rubber lip seats the glass inside a stepped aluminium extrusion. Follow the edge around the raked corner."],
+        ["finish-hull", "Topsides", "Look along the hull for the reflected horizon and the difference in gloss between the smooth side and the deck."],
+        ["finish-rail", "Rubbing strake", "The vinyl insert runs between aluminium shoulders along the hull and deck joint."],
+        ["finish-sunset", "Low sun", "The low light picks out the rolled edge, subtler streaks and changes in polish along the hull."],
+        ["finish-deck", "Cabin trunk", "The polished faces catch the sky. The nonslip deck keeps its softer reflection."],
+        ["finish-metal", "Bow fitting", "The metal keeps the reflection from the sky even on faces turned toward the water."],
+        ["part-c22-finish-portlight", "Gallery · Cabin portlight", "The Weekender’s starboard window, weather seal and aluminium frame together."],
+        ["sail-dusk", "Evening light", "Watch how the layers at the seams and reef band cut the light passing through the cloth."],
+        ["sail-main", "Mainsail", "Three short pockets support the leech. The single reef runs above the boom with five points across the sail."],
+        ["sail-plan", "Under sail", "The new seams and pockets follow the original sail shape. The same sail number and hull colours carry through."],
+        ["sail-pocket", "Lower batten", "The lowest pocket reaches 42 cm into the sail. The folded end and the stitched edge catch the light."],
+        ["sail-tack", "Tack patch", "Three layers of cloth and diverging strips of webbing spread the load away from the tack."],
+        ["sail-weave", "Woven cloth", "Inspect the crossing yarns, sewn edges and changes in sheen across the sail."],
+        ["sail-jib", "Headsail", "The jib shares the mainsail’s crosscut cloth and reinforcement. It keeps its clear window and has no batten pockets."],
+        ["part-c22-sail-mainsail-sample", "Mainsail", "Weekender 22 in the Gallery. The three pockets and single reef are visible without race markings."],
+        ["part-c22-sail-genoa-sample", "Headsail", "The Weekender’s headsail in studio light."],
+        ["part-c22-sail-tackpatch-sample", "Tack patch", "The folded edges meet under the layered patch at the tack."],
+        ["part-c22-sail-battenpocket-sample", "Batten pocket", "The first pocket and its closure, sampled at the same scale as the live mainsail."],
+        ["sheet-winch", "Working jib sheet", "Follow the silver tracer from the lead around the two turns on the plain drum and back to the stopper knot."],
+        ["sheet-drum", "Sheet lead", "The braid runs through the turn where the working sheet enters the drum and the tail leads aft."],
+        ["sheet-tail", "Cleat hitch", "The sheet now runs under both horns and crosses over the top. The stopper has moved aft of the cleat."],
+        ["deck-winch", "Sheet winch", "Follow the green sheet from the track to the drum. It now wraps the barrel above the five-bolt mounting flange."],
+        ["deck-fork", "Lifeline terminal", "A welded eye, two fork cheeks and a cross pin connect the rail to the swaged wire."],
+        ["deck-hatch", "Forehatch", "A flared gelcoat apron follows the camber below the rounded curb and smoked hatch."],
+        ["deck-stem", "Stem and mooring cleat", "The foredeck grip ends at a smooth gelcoat land. The mooring cleat sits on a narrow bedding pad."],
+        ["deck-rail", "Foredeck", "Smooth gelcoat borders follow the sheer. The lifeline wires meet the pulpit at pinned terminals."],
+        ["deck-halyards", "Halyard coils", "Six turns of contrasting twine bind the end of each coiled halyard."],
+        ["cockpit", "Cockpit", "Seat locker lids, hinges and flush pulls beside the working traveller."],
+        ["stern", "Stern", "Ladder feet and hinge pins beside the transom-hung rudder and outboard."],
+        ["rig", "Gooseneck and vang", "The vang's two fiddle blocks connect the mast tang to the boom bail."],
+        ["bow", "Bow and foredeck", "Forehatch, small mooring cleat, stem fitting and the bow eye below the sheer."],
+        ["cabin", "Cabin", "A dinette lamp and a small lift handle on the V-berth insert."],
+        ["gallery", "Gallery boat", "The assembled Weekender 22 on the Gallery stage."],
+        ["part-hardware-weekender-station", "Sheet winch and track", "The plain drum, mounting flange, sheet car and perforated track."],
+        ["part-hardware-weekender-pulpit", "Pulpit and terminals", "The rail assembly with fork ends, pins and mounting feet."],
+        ["part-hardware-weekender-coils", "Halyard coils", "Look for the short contrasting binding at each line end."],
+        ["part-weekender-traveller", "Cockpit traveller", "The traveller and its lower cam fiddle."],
+        ["part-weekender-dinette", "Dinette", "The dinette and lamp from the Weekender cabin."],
+    ],
+    bluebonnet: [
+        ["glass-window", "Through the doghouse", "Look through the bronze portlight to the smaller frame across the cabin. The wood and the opposite window now show through the glass."],
+        ["glass-house", "Doghouse windows", "Each pane reflects the deck from its own angle. The view through the forward port changes with the shape of the house."],
+        ["part-bluebonnet-glass-rain", "Portlight in rain", "A closer look at the wet bronze portlight and the view through both sides of the doghouse."],
+        ["glass-portlight", "Gallery · Bronze frame", "Compare the lighter tint inside the bronze keeper with the dark bedding strip."],
+        ["part-bluebonnet-glass-skylight", "Gallery · Saloon skylight", "The skylight panes use a deeper tint than the upright house windows."],
+        ["finish-window", "Bronze portlight", "A narrow keeper sits above the glass with a dark bedding strip and six slotted fasteners."],
+        ["finish-house", "Doghouse", "The bronze rims follow the inward slope of the timber walls on both sides and across the front."],
+        ["finish-hull", "Painted topsides", "Bluebonnet retains her painted steel finish. The shared reflection changes apply to the fittings along the rail."],
+        ["finish-rail", "Deck edge", "The bronze and polished trim reflect the water and sky above the dark hull."],
+        ["part-bluebonnet-finish-portlight", "Gallery · Bronze portlight", "A complete outer frame, keeper, glass and bedding strip from the aft starboard portlight."],
+        ["sail-dusk", "Evening light", "Follow the darker lines where the cotton doubles over at the seams."],
+        ["sail-main", "Mainsail", "Narrow cotton panels run parallel to the leech. Two horizontal reef bands cross them."],
+        ["sail-plan", "Under sail", "Compare how the panel spacing reads at the scale of the whole rig."],
+        ["sail-reef", "First reef", "The first row of reinforced reef points runs 3.6 m above the foot."],
+        ["sail-tack", "Tack patch", "The lapped cotton panels meet the heavier cloth and tapes around the tack."],
+        ["sail-hem", "Edge finish", "The folded edge and bolt rope give the cotton a rounded profile in the light."],
+        ["sail-jib", "Headsail", "The cream cotton and straight seams continue onto the headsail."],
+        ["part-bluebonnet-sail-mainsail-sample", "Mainsail", "Bluebonnet’s full cotton mainsail under studio light."],
+        ["part-bluebonnet-sail-genoa-sample", "Headsail", "Narrow vertical cloths on Bluebonnet’s headsail."],
+        ["part-bluebonnet-sail-clewpatch-sample", "Clew patch", "A closer look at how the load spreads from the clew."],
+        ["part-bluebonnet-sail-clothseam-sample", "Cotton seam", "A 16 cm sample across the folded cotton seam."],
+        ["sheet-primary", "Working genoa sheet", "Three turns of the 28 mm sheet lead up the bronze primary. The cover matches the Weekender’s smaller line."],
+        ["sheet-drum", "Braid against bronze", "The silver flecks follow the sheet as it climbs the barrel. The turning radius and pitch suit this drum."],
+        ["sheet-tail", "Figure eight and whipping", "The dark cut face and close-laid twine finish the rope where it rests on the teak deck."],
+        ["deck-primary", "Primary winch", "The loaded sheet takes three turns around the ribbed barrel. Look for the polished band below it and the bright rim of the handle socket."],
+        ["deck-chain", "Chain pipe", "A rolled lip, six flange screws and a pair of key sockets finish the chain pipe alongside the new cleat bases."],
+        ["deck-mooring", "Bow cleat and fairlead", "The bronze cleat now has a four-hole base that follows the curve of the deck. Each slotted fixing sits in a dark seat."],
+        ["deck-teak", "Cowl cap and teak", "The capped vent sits on a six-screw bronze flange. The finer grain follows the direction of each teak plank."],
+        ["deck-port", "Port primary", "The primary drum and sheet at deck level. Look for the bright band below the ribbed barrel."],
+        ["deck-fore", "Forecastle", "The timber trim, sand-cast bronze and turned metal have different levels of polish."],
+        ["helm", "Cockpit and helm", "Wheel, steering box and bronze binnacle in the aft cockpit."],
+        ["compass", "Compass", "The bronze binnacle carries a fixed dial with graduated ticks and a raised rose."],
+        ["counter", "Counter and mainsheet", "The two counter blocks and two boom blocks support the four mainsheet runs."],
+        ["bow", "Bow and foredeck", "Bronze hinges and ring pulls on the timber hatches, alongside the existing anchor and mooring equipment."],
+        ["cabin", "Saloon", "The walkable saloon. The contrasting cushion welt is easiest to see in the Gallery upholstery assembly."],
+        ["rig", "Gooseneck", "The centreline boom, mast band, pole car and their existing connection points."],
+        ["gallery", "Gallery boat", "The assembled Bluebonnet on the Gallery stage."],
+        ["part-hardware-bluebonnet-capstan", "Primary capstan", "A bright rim surrounds the socket on top of the ribbed drum."],
+        ["part-hardware-bluebonnet-cleat", "Mooring cleat", "Four slotted fasteners hold the bronze casting to its bedding pad."],
+        ["part-hardware-bluebonnet-pipe", "Chain pipe", "A keyed cap and a ring of flange screws."],
+        ["part-hardware-bluebonnet-plate", "Cowl deck plate", "A lower profile cap closes the vent opening."],
+        ["part-bluebonnet-binnacle", "Binnacle and wheel", "The helm and compass from the aft cockpit."],
+        ["part-bluebonnet-blocks", "Counter tackle", "The bronze blocks of the mainsheet tackle."],
+    ],
+};
+const buttons = [...document.querySelectorAll("[data-boat]")];
+const view = document.querySelector("#view");
+const stage = document.querySelector("#stage");
+const before = document.querySelector("#before");
+const after = document.querySelector("#after");
+const caption = document.querySelector("#caption");
+const split = document.querySelector("#split");
+let boat = "c22";
+const series = document.querySelector("#series");
+function chooseView() {
+    const [key, label, note] = comparisons[boat][view.selectedIndex];
+    const part = key.startsWith("part-");
+    document.body.classList.toggle("single", part);
+    const stem = (part ? key.slice(5) : boat + "-" + key) + ".jpg";
+    if (!part) before.src = "before/" + stem;
+    before.alt = label + " before";
+    after.src = "after/" + stem;
+    after.alt = part ? label : label + " after";
+    const second = key.startsWith("deck-");
+    series.textContent = key.includes("glass-") ? "Windows and glass" : key.includes("finish-") ? "Hull and fittings" : key.startsWith("sail-") ? "Sails   /   Before and after" :
+        key.endsWith("-sample") ? "Gallery   /   Sails" : key.startsWith("sheet-") ? "Running rigging   /   Deck refit → bluewater sheets" : part ? "Gallery   /   Individual assembly" : second ? "Deck detail   /   First refit → second refit" : "First refit   /   Original → first refit";
+    caption.textContent = note;
+    const hash = "#" + boat + "-" + key;
+    if (location.hash !== hash) {
+        try { history.replaceState(null, "", hash); }
+        catch { location.hash = hash; }
+    }
+}
+function chooseBoat(value, target) {
+    boat = value;
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.boat === boat));
+    view.replaceChildren();
+    let group;
+    for (const [key, label] of comparisons[boat]) {
+        const title = key.includes("glass-") ? "Windows and glass" : key.includes("finish-") ? "Hull and fittings" : key.startsWith("sail-") ? "Sails" : key.endsWith("-sample") ? "Gallery · Sails" :
+            key.startsWith("sheet-") ? "Running rigging" : key.startsWith("part-") ? "Gallery" : key.startsWith("deck-") ? "Deck detail" : "First refit";
+        if (!group || group.label !== title) {
+            group = document.createElement("optgroup");
+            group.label = title;
+            view.append(group);
+        }
+        group.append(new Option(label, key));
+    }
+    if (target && comparisons[boat].some(row => row[0] === target)) view.value = target;
+    chooseView();
+}
+function step(delta) {
+    view.selectedIndex = (view.selectedIndex + delta + view.length) % view.length;
+    chooseView();
+}
+function compare() { stage.style.setProperty("--split", split.value + "%"); }
+function drag(event) {
+    const rect = stage.getBoundingClientRect();
+    split.value = (event.clientX - rect.left) * 100 / rect.width;
+    compare();
+}
+stage.addEventListener("pointerdown", event => { if (document.body.classList.contains("single")) return; stage.setPointerCapture(event.pointerId); drag(event); });
+stage.addEventListener("pointermove", event => { if (stage.hasPointerCapture(event.pointerId)) drag(event); });
+document.querySelector("#previous").onclick = () => step(-1);
+document.querySelector("#next").onclick = () => step(1);
+for (const button of buttons) button.addEventListener("click", () => chooseBoat(button.dataset.boat));
+view.addEventListener("change", chooseView);
+split.addEventListener("input", compare);
+function fromLink() {
+    const [, id, key] = location.hash.match(/^#(c22|bluebonnet|club|fleet)-(.+)$/) || [];
+    chooseBoat(id || boat, key);
+}
+window.addEventListener("hashchange", fromLink);
+compare();
+fromLink();
+</script>
+</body>
+</html>

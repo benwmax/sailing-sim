@@ -833,7 +833,7 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 		{
 			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/C22Hero/SM_C22Hero_%s.SM_C22Hero_%s"), Part, Part)));
 		}
-		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Keel"), TEXT("RudderBlade"), TEXT("Car") })
+		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Glass"), TEXT("Keel"), TEXT("RudderBlade"), TEXT("Car") })
 		{
 			if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Boats/C22Hero/SM_C22Hero_%s"), Part))) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/C22Hero/SM_C22Hero_%s.SM_C22Hero_%s"), Part, Part)));
 		}
@@ -891,6 +891,8 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	// #618: a stowed tiller extension of its own (the Sunfish's), where the class has one.
 	const FString Ext = FString::Printf(TEXT("/Game/Boats/%s/SM_%s_TillerExt"), Tag, Tag);
 	if (FPackageName::DoesPackageExist(Ext)) Paths.Add(FSoftObjectPath(Ext + FString::Printf(TEXT(".SM_%s_TillerExt"), Tag)));
+	if (Type == EBoatType::Bluebonnet && FPackageName::DoesPackageExist(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Glass")))
+		Paths.Add(FSoftObjectPath(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Glass.SM_Bluebonnet_Glass")));
 	// J-Class 14: a wheel of its own (Bluebonnet's), where the class has one.
 	const FString Wheel = FString::Printf(TEXT("/Game/Boats/%s/SM_%s_Wheel"), Tag, Tag);
 	if (FPackageName::DoesPackageExist(Wheel)) Paths.Add(FSoftObjectPath(Wheel + FString::Printf(TEXT(".SM_%s_Wheel"), Tag)));
@@ -964,6 +966,7 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 		M.Boom = LoadC22(TEXT("Boom"));
 		M.Rudder = LoadC22(TEXT("Rudder"));
 		// The cabin below (slice 7; optional: a build before it has none). Her ports are opaque CabinWindow, so no glass part.
+		if (FPackageName::DoesPackageExist(TEXT("/Game/Boats/C22Hero/SM_C22Hero_Glass"))) M.Glass = LoadC22(TEXT("Glass"));
 		if (FPackageName::DoesPackageExist(TEXT("/Game/Boats/C22Hero/SM_C22Hero_Interior")))
 		{
 			M.Interior = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, TEXT("/Game/Boats/C22Hero/SM_C22Hero_Interior.SM_C22Hero_Interior"), nullptr, LOAD_NoWarn | LOAD_Quiet));
@@ -1046,6 +1049,8 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	if (!M.Hull || !M.Mast || !M.Boom || !M.Rudder) return FBoatModelMeshes();
 	// #618: the stowed tiller extension, a part of its own where the class has one (build_fleet.py: the Sunfish).
 	M.TillerExt = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, *FString::Printf(TEXT("/Game/Boats/%s/SM_%s_TillerExt.SM_%s_TillerExt"), Tag, Tag, Tag), nullptr, LOAD_NoWarn | LOAD_Quiet));
+	if (Type == EBoatType::Bluebonnet && FPackageName::DoesPackageExist(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Glass")))
+		M.Glass = Load(TEXT("Glass"));
 	// J-Class 14: a wheel of its own that turns with the rudder (Bluebonnet's: export_game.py), where the class has one. (Only
 	// when the package exists, as ModelAssetPaths checks; the hull must carry WheelHub to hang it on.)
 	const FString WheelPath = FString::Printf(TEXT("/Game/Boats/%s/SM_%s_Wheel"), Tag, Tag);
@@ -1352,32 +1357,31 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 			for (const FVector& At : { FVector(-548, 149, 145), FVector(-338, -173, 145), FVector(354, -107, 162), FVector(354, 101, 162) })
 				AddCabinLamp(At, true);
 		}
-		// Without the glass the portlights are open holes that show the lit cabin. It casts no shadow: the panes are
-		// smoked, not opaque, and the interior's own shading already darkens the cabin.
-		if (Model.Glass)
+	}
+	// Bluebonnet's below-deck mesh streams separately. Keep glazing on the hull even
+	// when the cabin is absent. The Club's glass also contains player-only bilge water.
+	if (Model.Glass && (Boat.GetConfig().Type != EBoatType::J22 || (!bTrafficBoat && !bGhost)))
+	{
+		UStaticMeshComponent* GlassPart = AddModelPart(Model.Glass, BoatRoot, FVector::ZeroVector);
+		GlassPart->SetCastShadow(false);
+		AgeDevPart(GlassPart);
+		// The Veyrholm 69's windscreen wipers (player's boat: the parts load only there).
+		if (Model.WiperLink && Model.WiperBlade)
 		{
-			UStaticMeshComponent* GlassPart = AddModelPart(Model.Glass, BoatRoot, FVector::ZeroVector);
-			GlassPart->SetCastShadow(false);
-			// Texture loop, acrylic (docs/texloop-acrylic): -SailingBoatAge ages the panes too (M_J22HeroGlass's Age and
-			// Care; its bilge water ignores them; hero ageing: the same AgeDevPart as every part). Unset in play: as before.
-			AgeDevPart(GlassPart);
-			if (Model.WiperLink && Model.WiperBlade)
+			using namespace HR69Wipers;
+			for (int32 I = 0; I < 6; ++I)
 			{
-				using namespace HR69Wipers;
-				for (int32 I = 0; I < 6; ++I)
-				{
-					auto* Part = AddModelPart(I % 3 == 2 ? Model.WiperBlade : Model.WiperLink, BoatRoot, FVector::ZeroVector);
-					Part->SetRelativeTransform(Wipers.Pose(I));
-					WiperParts.Add(Part);
-				}
-				Windscreen = GlassPart->CreateDynamicMaterialInstance(0);
-				if (Windscreen)
-				{
-					Windscreen->SetVectorParameterValue(TEXT("WipeArc"), FLinearColor(PivotY, PivotZ, Arm));
-					Windscreen->SetVectorParameterValue(TEXT("WipeSpan"), FLinearColor(Reach, BladeHalf, 0));
-				}
-				if (FParse::Param(SailingArgs::Dev(), TEXT("SailingWiperDemo"))) WiperDemoTime = 0.;
+				auto* Part = AddModelPart(I % 3 == 2 ? Model.WiperBlade : Model.WiperLink, BoatRoot, FVector::ZeroVector);
+				Part->SetRelativeTransform(Wipers.Pose(I));
+				WiperParts.Add(Part);
 			}
+			Windscreen = GlassPart->CreateDynamicMaterialInstance(0);
+			if (Windscreen)
+			{
+				Windscreen->SetVectorParameterValue(TEXT("WipeArc"), FLinearColor(PivotY, PivotZ, Arm));
+				Windscreen->SetVectorParameterValue(TEXT("WipeSpan"), FLinearColor(Reach, BladeHalf, 0));
+			}
+			if (FParse::Param(SailingArgs::Dev(), TEXT("SailingWiperDemo"))) WiperDemoTime = 0.;
 		}
 	}
 	// (The moth's step is MastBase: docs/moth-13.)

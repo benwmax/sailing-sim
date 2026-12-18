@@ -655,9 +655,11 @@ float3 lnA = abs(LN);
 float2 acP = lnA.z >= max(lnA.x, lnA.y) ? LP.xy : lnA.y >= lnA.x ? LP.xz : LP.yz;
 @ACRYLIC_WEAR@
 float opacityBase = Opacity;
+NormalOut = float3(0,0,1);
 if (Acrylic > .5)
 {
     // INSERT_PANE
+    NormalOut = normalize(float3(glassBend, 1.0));
     float cosine = saturate(abs(dot(n,normalize(V))));
     float pathScale = rsqrt(.55556 + .44444*cosine*cosine);
     opacityBase = 1.0 - pow(max(.01, 1.0-Opacity), pathScale) * (1.0-.90*pow(1.0-cosine,5.0));
@@ -665,7 +667,7 @@ if (Acrylic > .5)
 Rough = rough;
 Op = lerp(opacityBase, 0.97, acHaze);
 return col;
-""".replace("// INSERT_PANE", PANE_FINISH)
+"""
 
 
 def boat_hash_hlsl():
@@ -694,7 +696,9 @@ def glass_material():
         unreal.EditorAssetLibrary.delete_asset(path)
     mat = ASSETS.create_asset("M_J22HeroGlass", DEST, unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    mat.set_editor_property("screen_space_reflections", True)
+    mat.set_editor_property("allow_front_layer_translucency", True)
     mat.set_editor_property("two_sided", True)
     col = node(mat, unreal.MaterialExpressionVectorParameter, -900, 0)
     col.set_editor_property("parameter_name", "Color")
@@ -718,7 +722,7 @@ def glass_material():
     geo["Rain"] = rain
     geo.update(scalars)
     c = node(mat, unreal.MaterialExpressionCustom, -500, 0)
-    c.set_editor_property("code", GLASS_CODE.replace("@ACRYLIC_WEAR@", acrylic_wear()))
+    c.set_editor_property("code", GLASS_CODE.replace("@ACRYLIC_WEAR@", acrylic_wear()).replace("// INSERT_PANE", PANE_FINISH))
     c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     ins = []
     for pin in geo:
@@ -732,10 +736,15 @@ def glass_material():
         o.set_editor_property("output_name", oname)
         o.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
         outs.append(o)
+    normal = unreal.CustomOutput()
+    normal.set_editor_property("output_name", "NormalOut")
+    normal.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    outs.append(normal)
     c.set_editor_property("additional_outputs", outs)
     for pin, src in geo.items():
         MEL.connect_material_expressions(src, "", c, pin)
     MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(c, "NormalOut", unreal.MaterialProperty.MP_NORMAL)
     MEL.connect_material_property(c, "Op", unreal.MaterialProperty.MP_OPACITY)
     MEL.connect_material_property(c, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(mat)

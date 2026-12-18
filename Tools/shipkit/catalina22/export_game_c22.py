@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "Tools", "blender"))
 from boat_packs import pack_slots  # noqa: E402 (pc/boat-slots)
+from boat_glass import SAMPLES, write_glass, panes_from
 from gallery_parts import export_gallery_parts  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
@@ -307,7 +308,11 @@ def export_part(ob, keep):
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     box_uvs(ob.data)
+    if ob.name.endswith(SAMPLES):
+        keep = ("CabinWindow",)
     slots = pack_slots(ob.data, keep=tuple(keep))
+    if "CabinWindow" in slots and ob.name.endswith(SAMPLES):
+        panes_from(ob, sample=True)
     tri = ob.modifiers.new("Triangulate", "TRIANGULATE")   # (n-gons triangulated here, not by the importer's guess)
     tri.min_vertices = 5
     loc = ob.location.copy()
@@ -364,6 +369,8 @@ def main():
             split_by_material(name, rule)
     gallery = export_gallery_parts(TAG, G["gallery"], game_slots, join_part, export_part)
     origins, tris, slots, done = {}, {}, {}, []
+    glass, count = write_glass("C22Hero", OUT)
+    origins[glass], tris[glass], slots[glass] = Vector((0, 0, 0)), count, ["BoatGlass"]
     lowest = 0.0
     for name, part in G["parts"].items():
         if "objects_prefix" in part:
