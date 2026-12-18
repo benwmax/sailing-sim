@@ -42,6 +42,24 @@ class Deck:
         self.k.turn(p,n,[(-.002,r),(.0004,r),(.001,r*.86),(.001,r*.41)],STEEL,10)
         self.k.turn(p,n,[(.001,r*.43),(.0006,0)],BLACK,6)
 
+    def hull_outlet(self, x, side, z, r=.064):
+        """Recessed outlet with a rolled throat and a thin bedding gasket."""
+        beam = self.boat.section_width
+        dx = (beam(x+.04,z)-beam(x-.04,z))/.08
+        dz = (beam(x,z+.03)-beam(x,z-.03))/.06
+        normal = V((-dx,side,-dz)).normalized()
+        p = V((x,side*beam(x,z),z))
+        k = self.k
+        k.turn(p,normal,[(-.12*r,1.02*r),(.035*r,1.02*r),(.058*r,.96*r),(.058*r,.65*r)],RUBBER,28)
+        k.turn(p,normal,[(.03*r,r),(.088*r,r),(.12*r,.95*r),(.12*r,.73*r),
+                         (.138*r,.69*r),(.136*r,.64*r),(.105*r,.60*r),(.052*r,.60*r)],STEEL,32)
+        k.turn(p,normal,[(.075*r,.61*r),(.065*r,.46*r),(.06*r,0)],BLACK,28)
+        if r > .035:
+            u = normal.cross(Z).normalized()
+            v = u.cross(normal)
+            for a in arc(6)[:-1]:
+                self.screw(p+normal*(.12*r)+.84*r*(cos(a)*u+sin(a)*v), normal, .004)
+
     def anchor(self):
         # Sections of the rolled hollow shank. The lower tangent seats in both roller grooves.
         k,f,m = self.k,self.f,self.m
@@ -455,10 +473,9 @@ class Deck:
         k=self.k
         def point(dx,dy,h):
             return V((x+dx,y+dy,self.boat.z(x+dx)+h))
-        for inset,h,r,slot in [(.014,.004,.012,STEEL),(.002,.011,.014,BLACK),
-                               (-.012,.013,.006,RUBBER),(.021,.009,.004,ALLOY)]:
-            a,b=l/2+inset,w/2+inset
-            k.line([point(dx,dy,h) for dx,dy in self.f.rounded(-a,-b,a,b,.033+inset,6)],r,slot,10,True)
+        import glazing
+        path=[point(dx,dy,.012) for dx,dy in self.f.rounded(-l/2,-w/2,l/2,w/2,.041,8)]
+        glazing.frame(self.m,path,Z,glazing.HATCH)
         for s in SIDES:
             p=point(-l/2,w*.261*s,.024)
             self.hinge(p)

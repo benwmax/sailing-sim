@@ -43,6 +43,20 @@ From chase view, press `\` twice to stand on the aft deck facing aft. Hold **W**
 
 The [platform](compare.html#platform) and [boarding ladder](compare.html#steps) comparisons use the same boat-relative cameras as the original closed transom. The new views use mooring mode with the sails down. To inspect the deployed stern in a development build, use `-SailingBoat=Veyrholm69 -SailingMooring -SailingSailsDown -SailingWind=3 -SailingCamTarget=-10.74,0,1.31 -SailingCamDist=4.9 -SailingCamYaw=-11 -SailingCamPitch=-12`.
 
+## Glass, windows and hatches
+
+Compare the [windshield](compare.html#glass-front), [view through the center pane](compare.html#glass-centre), [smoked hatches](compare.html#glass-hatch) and [hull window](compare.html#glass-window). Check the low clear tint against the [foredeck photograph](https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/HR69foredeck0675LFruchaud.jpg), the pale inside frames and opening stays against the [hardtop at dusk](https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/HR69hardtop5188LFruchaud.jpg) and the dark exterior posts against the [side view at anchor](https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/HR69anchoring2025LFruchaud.jpg). Tint, extrusion dimensions and wiper layout are estimated.
+
+Gallery includes the [center windshield](compare.html#glass-midpart), [corner pane](compare.html#glass-frontpart), [wiper](compare.html#glass-bladepart), [forward window](compare.html#glass-fwdpart), [opening port frame](compare.html#glass-portpart2) and [sliding roof hatch](compare.html#glass-lidpart). The [shared glazing guide](../boat-fidelity-1/glazing.md) explains the pane types, shader controls and frame sections.
+
+## Fiberglass and gelcoat
+
+Drag the divider on the [window and navy band](compare.html#gel-window), [bow](compare.html#gel-bow), [hardtop lip](compare.html#gel-lip) and [wet roof](compare.html#gel-wet) to compare the two builds at the same camera positions. The [low sun](compare.html#gel-sunset) view makes the changes in the rain streaks easier to see.
+
+The [hull at anchor](https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/HR69anchoring2025LFruchaud.jpg) shows broken reflections in the navy band, a narrow stainless strip on a white land and low black window seals. The [bow view](https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/HR69summer534AntonBylund.jpg) shows where that strip ends. The [hardtop at dusk](https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/HR69hardtop5188LFruchaud.jpg) guided the rolled edge and the way the white lip above the blue band catches light. The exact profile radii and the through-hull positions are estimates.
+
+Search Gallery for the [portlight reveal](compare.html#gel-part), [rubbing strake](compare.html#gel-strake), [hull outlet](compare.html#gel-outlet), [cockpit coaming](compare.html#gel-molding) and [hardtop drip edge](compare.html#gel-drip). These are full-scale pieces from the hull build. The [shared finish guide](../gelcoat/molded-surfaces.md) covers the texture channels, reflections, reusable sections and regeneration steps.
+
 ## Sails
 
 Compare the [main and jib](compare.html#sail-main) in daylight, [against the sun](compare.html#sail-lee) and [in the evening](compare.html#sail-sunlit). The [tack](compare.html#sail-weave) shows how the webbing spreads the load from the fitting into the sail.
@@ -120,7 +134,7 @@ The cabin pass follows the [interior photographs on pages 14–29 of the referen
 
 ## Model inventory
 
-With **Developer Tools** enabled, open **Gallery** from the title screen. The yacht has **146 inspectable components** across **41 cabin fittings** and **105 deck and rig assemblies**. Search for **Veyrholm** to see the boat and its fittings. Filter by **Deck hardware** or **Cabin fittings**. Try `Veyrholm helm`, `Veyrholm chart plotter`, `Veyrholm throttle`, `Veyrholm gooseneck`, `Veyrholm push latch` or `Veyrholm shower`. The existing shared parts are also listed under their original kit names.
+With **Developer Tools** enabled, open **Gallery** from the title screen. The yacht has **157 inspectable components** across **41 cabin fittings** and **116 deck and rig assemblies**. Search for **Veyrholm** to see the boat and its fittings. Filter by **Deck hardware** or **Cabin fittings**. Try `Veyrholm helm`, `Veyrholm chart plotter`, `Veyrholm throttle`, `Veyrholm gooseneck`, `Veyrholm push latch` or `Veyrholm shower`. The existing shared parts are also listed under their original kit names.
 
 Search for **Veyrholm** with **ground tackle** to see the complete bow installation. Inspect the [anchor](compare.html#hook), [electric windlass](compare.html#capstan), [boarding gate](compare.html#gatepart), [vent](compare.html#ventpart) or [tender](compare.html#tenderpart) separately. The [open platform](compare.html#doorpart) and closed transom can both be viewed from the Gallery.
 
@@ -201,7 +215,7 @@ The ropework pass moves three of the 50 sockets. Each jib winch socket sits at t
 
 | Blender mesh | Triangles | Material slots |
 | --- | ---: | ---: |
-| Hull and deck | 617,062 | 3 |
+| Hull and deck | 705,501 | 3 |
 | Closed transom and stern lifelines | 24,149 | 2 |
 | Deployed Gallery preview | 78,143 | 3 |
 | Cockpit and instruments | 152,968 | 3 |
@@ -212,7 +226,7 @@ The ropework pass moves three of the 50 sockets. Each jib winch socket sits at t
 | Traveller car | 4,090 | 1 |
 | Upper mainsheet block | 8,996 | 1 |
 | Lower mainsheet block | 13,524 | 1 |
-| Glazing | 1,762 | 1 |
+| Glazing | 1,450 | 1 |
 | Rudder, per instance | 432 | 2 |
 
 On hardware without Nanite the simplified cockpit contains 37,936 triangles and the cabin contains 37,104. The deployed Gallery preview draws 36,727 triangles and the closed stern draws 24,149. The complete ground tackle in the Gallery uses 19,559. Each rotating wheel retains all 27,558 triangles in one material slot. The cockpit, cabin, boom, the Gallery's mast winch assembly, the ground tackle and the deployed swim platform have fallbacks made in Blender instead of by the automatic reduction, which had flattened some of the small bevels, and Nanite's own simplifier gave a different mesh each build, now and then with collapsed tangent frames (`Tools/blender/hr69_fallback_lods.py`, the same every build). They are imported as LOD0 with the full mesh as the Nanite hi-res source (`scripts/import_hr69_hires.py`), so Nanite keeps every triangle. A sliver whose UVs close up at half precision, as Unreal stores them, gets its UVs again by box projection (about its own corner where that is still too fine). `SailingSim.Visual.HR69Fallback` checks their actual Unreal vertex buffers for collapsed tangent frames and verifies the 40,000-triangle limit.

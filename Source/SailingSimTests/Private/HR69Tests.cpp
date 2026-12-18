@@ -79,6 +79,48 @@ bool FHR69HelmTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoatGlazingTest, "SailingSim.Visual.Glazing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoatGlazingTest::RunTest(const FString&)
+{
+	const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Boats/HR69/SM_HR69_Glass"));
+	if (!Mesh || !Mesh->GetRenderData() || Mesh->GetRenderData()->LODResources.IsEmpty())
+	{
+		AddError(TEXT("Missing yacht glazing"));
+		return false;
+	}
+	const FStaticMeshLODResources& Lod = Mesh->GetRenderData()->LODResources[0];
+	TestEqual(TEXT("One translucent section"), Lod.Sections.Num(), 1);
+	const FStaticMeshVertexBuffer& Vertices = Lod.VertexBuffers.StaticMeshVertexBuffer;
+	if (!TestTrue(TEXT("Glass class UV channel"), Vertices.GetNumTexCoords() >= 2)) return false;
+	uint32 Classes = 0;
+	for (uint32 Index=0; Index<Vertices.GetNumVertices(); ++Index)
+	{
+		const int32 Kind = FMath::RoundToInt(FMath::Abs(Vertices.GetVertexUV(Index, 1).Y - .5f) - 1.5f);
+		if (Kind >= 0 && Kind < 4) Classes |= 1u << Kind;
+	}
+	TestEqual(TEXT("Screen, cabin, hull and hatch panes"), Classes, 15u);
+	const UMaterialInterface* Glass = Mesh->GetMaterial(0);
+	if (!TestNotNull(TEXT("Mixed glazing"), Glass)) return false;
+	float Clear=0, Hull=0, Cabin=0, Roof=0;
+	TestTrue(TEXT("Keep the view from the helm clear and the roof darkest"),
+		Glass->GetScalarParameterValue(TEXT("ScreenDensity"), Clear) &&
+		Glass->GetScalarParameterValue(TEXT("HullDensity"), Hull) &&
+		Glass->GetScalarParameterValue(TEXT("CabinDensity"), Cabin) &&
+		Glass->GetScalarParameterValue(TEXT("RoofDensity"), Roof) &&
+		Clear > 0 && Clear < .25f && Clear < Hull && Hull < Cabin && Cabin < Roof && Roof < 1);
+	for (const TCHAR* Part : { TEXT("PortlightAcrylic"), TEXT("HatchAcrylic") })
+	{
+		const FString Path = FString(TEXT("/Game/Boats/J22Hero/MI_J22H_")) + Part;
+		const UMaterialInterface* Acrylic = LoadObject<UMaterialInterface>(nullptr, *Path);
+		float Kind = 0;
+		TestTrue(Path, Acrylic && Acrylic->GetMaterial() == Glass->GetMaterial() &&
+			Acrylic->GetScalarParameterValue(TEXT("PaneClass"), Kind) && Kind == (Part[0] == 'P' ? 1.f : 3.f));
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHR69FallbackTest, "SailingSim.Visual.HR69Fallback",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

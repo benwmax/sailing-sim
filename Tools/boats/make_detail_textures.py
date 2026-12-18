@@ -1,6 +1,6 @@
 """Close-up detail textures for boat surfaces, tileable, built from numpy (no photos).
 
-    python3 Tools/boats/make_detail_textures.py [out dir] [--res 1024] [--canvas-only | --sailcloth-only]
+    python3 Tools/boats/make_detail_textures.py [out dir] [--res 1024] [--canvas-only | --sailcloth-only | --gelcoat-only | --finishes-only]
 
 The baked hero maps carry the boat's own colour, wear and dirt at a few millimetres per texel, which is too coarse for
 a helm's-eye camera that sits half a metre over the cockpit. These tile at true scale on top of them, masked by the
@@ -8,7 +8,7 @@ baked detail map (T_<Boat>_<Group>_X: R non-skid, G teak, B smooth gelcoat), and
 
   T_Detail_NonSkid_N/_M     moulded non-skid, 100 mm tile: 45-degree ribs at 2.28 mm pitch with a faint cross texture
                             (measured, Tools/texloop/refs/nonskid.json); M: R cavity (where grime sits), G top polish (tops worn smooth), B height
-  T_Detail_Gelcoat_N/_M     250 mm tile: orange peel (1-3 mm) and fine buffing scratches; M: R scratches, G roughness
+  T_Detail_Gelcoat_N/_M     250 mm: orange peel, faint cloth print and buffing arcs. M: R scuffs, G polish variation, B pinholes
   T_Detail_TeakWeathered_N/_M  250 mm along the grain x 125 mm across: weathered teak, the soft early wood eroded
                             between ridges of latewood, open checks; M: R grain luminance, G checks, B height
   T_Detail_Canvas_N/_M     50 mm: woven cushion and cover cloth. M: yarn value, gaps, heathering
@@ -109,28 +109,53 @@ def nonskid():
 
 
 def gelcoat():
+    """Polished GRP. Heights are in mm, including the faint print of the laminate below the resin."""
     tile = 250.0
-    peel = periodic_noise(RES, 96, 3, 0.45, 3)
-    peel = blur(peel, 1)
-    scratches = np.zeros((RES, RES))
+    y, x = np.indices((RES, RES), dtype=float) / RES
+    # Stagger and distort both passes through the mould. Keep the tile periodic.
+    def warp(field, amplitude, seed):
+        return field + amplitude*(periodic_noise(RES, 7, 3, .46, seed)-.5)
+
+    u, v = warp(x, .021, 41), warp(y, .021, 42)
+    envelope = periodic_noise(RES, 5, 4, .47, 51)
+    cloth = (np.cos(2*np.pi*40*u) + np.cos(2*np.pi*40*v)) * (.2+.8*envelope)
+    peel = blur(periodic_noise(RES, 107, 3, .49, 3), 1)
+    peel += .42 * periodic_noise(RES, 67, 3, .44, 21)
+    flow = periodic_noise(RES, 14, 4, .39, 44)
+    scratches = np.zeros_like(peel)
+    # Keep the original generator's random stream for the weathered teak built next.
+    # Sweep a few parallel hairs around each curved pass, fading both tips.
     for _ in range(260):
-        # short straight scratches and buffing arcs, wrapped
         x0, y0 = RNG.random(2) * RES
         ang = RNG.random() * math.pi
         length = RNG.uniform(10, 120)
         curv = RNG.uniform(-0.01, 0.01)
         steps = int(length * 2)
-        for s in range(steps):
-            t = s / 2
-            a = ang + curv * t
-            xi = int(x0 + math.cos(a) * t) % RES
-            yi = int(y0 + math.sin(a) * t) % RES
-            scratches[yi, xi] = max(scratches[yi, xi], RNG.uniform(0.3, 1.0))
-    scratches = np.clip(blur(scratches, 0) * 1.0, 0, 1)
-    h = peel - 0.25 * scratches
-    rough = np.clip(0.5 + 0.5 * (periodic_noise(RES, 8, 3, 0.5, 4) - 0.5) + 0.4 * scratches, 0, 1)
-    save_rgb(normal_map(h, 0.04, tile), os.path.join(OUT, "T_Detail_Gelcoat_N.png"))
-    save_rgb(np.stack([scratches, rough, np.zeros_like(h)], -1), os.path.join(OUT, "T_Detail_Gelcoat_M.png"))
+        grain = RNG.uniform(.3, 1., steps)
+        t = np.linspace(0, 1, steps)
+        angle = ang + curv * t * length * .5
+        scale = RES / 1024
+        strength = np.sqrt(np.sin(np.pi*t)) * grain
+        for offset, power in ((0, 1), (2.7, .43), (-4.5, .22)):
+            xx = x0 + scale*(np.cos(angle)*length*t - np.sin(angle)*offset)
+            yy = y0 + scale*(np.sin(angle)*length*t + np.cos(angle)*offset)
+            ix, iy = np.floor(xx).astype(int), np.floor(yy).astype(int)
+            for dx, dy in ((0,0), (1,0), (0,1), (1,1)):
+                weight = (1-abs(xx-ix-dx))*(1-abs(yy-iy-dy))
+                np.maximum.at(scratches, ((iy+dy)%RES,(ix+dx)%RES), strength*weight*power)
+    # A few shallow pinholes with rolled rims. Keep the mask independent of the
+    # base colour so a clean mould does not read like speckled or dirty paint.
+    pits = np.zeros_like(peel)
+    micro = np.random.default_rng(376)
+    for cx, cy, radius in micro.uniform((0,0,.16), (1,1,.47), (38,3)):
+        dx, dy = (x-cx+.5)%1-.5, (y-cy+.5)%1-.5
+        pits = np.maximum(pits, np.exp(-(dx*dx+dy*dy)*(tile/radius)**2))
+    height = .028*peel + .048*flow + .0022*cloth - .008*scratches - .033*pits
+    polish = .5 + .64*(envelope-.5) + .26*(flow-.5) + .18*(peel-peel.mean())
+    # Encode four times the slope to retain the shallow relief through BC5.
+    # Both the common boat shader and the baked hero decode this scale.
+    save_rgb(normal_map(height, 4, tile), os.path.join(OUT, "T_Detail_Gelcoat_N.png"))
+    save_rgb(np.stack([scratches, polish, pits], -1), os.path.join(OUT, "T_Detail_Gelcoat_M.png"))
     return tile
 
 
@@ -334,6 +359,15 @@ def sailcloth():
     return tile
 
 
+if "--gelcoat-only" in ARGS:
+    gelcoat()
+    sys.exit(0)
+if "--finishes-only" in ARGS:
+    gelcoat()
+    metal()
+    sys.exit(0)
+
+
 if "--sailcloth-only" in ARGS:
     sailcloth()
     sys.exit(0)
@@ -346,7 +380,7 @@ if "--canvas-only" in ARGS:
 
 meta = {
     "NonSkid": {"tile_m": [nonskid() / 1000] * 2, "normal_strength": 1.0, "fade_m": [2.0, 6.0]},
-    "Gelcoat": {"tile_m": [gelcoat() / 1000] * 2, "normal_strength": 1.0, "fade_m": [1.5, 4.0]},
+    "Gelcoat": {"tile_m": [gelcoat() / 1000] * 2, "normal_strength": 0.25, "fade_m": [1.5, 4.0]},
 }
 tl, ta = teak()
 meta["TeakWeathered"] = {"tile_m": [tl / 1000, ta / 1000], "normal_strength": 1.0, "fade_m": [2.0, 6.0]}

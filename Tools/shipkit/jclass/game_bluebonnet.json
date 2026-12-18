@@ -8,7 +8,7 @@
                   "Doghouse", "Cockpit", "Steering", "Winches", "RunningFittings", "DeckHardware", "CowlCaps.Genoa",
                   "SpinnakerPole"],
       "tackle": ["GameCounterBlocks"],
-      "trim": ["GameDeckTrim", "GameCapstanTrim"]
+      "trim": ["GamePortTrim", "GameDeckTrim", "GameCapstanTrim"]
     },
     "SM_Bluebonnet_Mast": {
       "note": "The mast with its standing rigging as built (three spreader sets, cap shrouds, intermediates, lowers, jumpers, the forestay, the topmast stay and backstay) and the runners and checkstays, both let off: the game draws no live standing rigging for her (no ForestayTack, ChainplateUpper or BackstayPlate sockets), so nothing is drawn twice. The pivot is the mast's partners, at the physics' MastX on the deck (MastStep). The mast's slot is M_BoatMast's (MastAluminium), kept unpacked, and her bend is held at zero in the game (her wires and fittings would not bend with it), so the part is Nanite (import_boats.py nanite_mast): with her rigging it is 95k triangles, past the 40k a non-Nanite part may have.",
@@ -50,7 +50,8 @@
       "LazaretteHatch": {"Hatches": [-13.8, -12.8]},
       "ForecastleSkylight": {"Skylights": [6.6, 8.0]},
       "SaloonSkylight": {"Skylights": [-2.9, -0.5]},
-      "CockpitCoaming": ["Cockpit", "Doghouse"],
+      "CockpitCoaming": ["Cockpit", "Doghouse", "GamePortTrim"],
+      "BronzePortlight": ["GamePortSample"],
       "BowGroundTackle": {"DeckHardware": [13.5, 21.0], "GameDeckTrim": [13.5, 21.0]},
       "MooringCleat": {"DeckHardware": [16.03, 16.55, 0.62, 1.12], "GameDeckTrim": [16.03, 16.55, 0.62, 1.12]},
       "PrimaryCapstan": {"Winches": [-8.25, -7.75, 1.88, 2.42], "GameCapstanTrim": [-8.25, -7.75, 1.88, 2.42]},

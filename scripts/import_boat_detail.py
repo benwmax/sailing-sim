@@ -182,6 +182,12 @@ def wire_material(tex):
 
 
 def main():
+    if os.environ.get("FINISHES_ONLY") == "1":
+        for suffix in ("M", "N"):
+            for finish in ("Gelcoat", "Metal"):
+                import_texture(os.path.join(DETAIL_SRC, f"T_Detail_{finish}_{suffix}.png"), DETAIL, suffix)
+        unreal.log("Boat detail import done: gelcoat")
+        return
     # The 40 mm weave shares the existing normals used on stowed cloth.
     if os.environ.get("SAILCLOTH_ONLY") == "1":
         for suffix in ("M", "N"):

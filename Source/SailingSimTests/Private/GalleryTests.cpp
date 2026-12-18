@@ -157,9 +157,11 @@ bool FVeyrholmInventoryTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("Both sails and the three full-scale details"), SailSamples >= 5);
 	AddInfo(FString::Printf(TEXT("%d Veyrholm components in the registry"), Count));
-	TestTrue(TEXT("The yacht's hardware, sails and furnishings are present"), Count >= 146);
+	TestTrue(TEXT("The yacht's hardware, sails and furnishings are present"), Count >= 157);
 	for (const TCHAR* Query : { TEXT("gooseneck"), TEXT("vang"), TEXT("chainplates"), TEXT("traveller"),
 		TEXT("mainsheet block"), TEXT("primary winch"), TEXT("stopper knot"), TEXT("eye splice"), TEXT("halyard coil"),
+		TEXT("center windshield"), TEXT("forward cabin window"), TEXT("windshield corner pane"), TEXT("windshield wiper"), TEXT("opening port frame"), TEXT("sliding roof hatch"),
+		TEXT("gelcoat rubbing strake"), TEXT("hull outlet"), TEXT("portlight reveal"), TEXT("cockpit coaming"), TEXT("hardtop drip edge"),
 		TEXT("furling mainsail"), TEXT("furling jib"), TEXT("sail clew"), TEXT("batten pocket"), TEXT("sailcloth panel seam"),
 		TEXT("wheel"), TEXT("recliner"), TEXT("vanity"), TEXT("bunks"), TEXT("locker"),
 		TEXT("mixer"), TEXT("reading light"), TEXT("push latch"), TEXT("berth"), TEXT("shower"),
@@ -205,6 +207,8 @@ bool FSailingDeckHardwareTest::RunTest(const FString&)
 		const TCHAR* Finish;
 	};
 	const FDetail Details[] = {
+		{ TEXT("C22Hero"), TEXT("CabinPortlight"), TEXT("weekender 22 portlight"), TEXT("PackFit") },
+		{ TEXT("Bluebonnet"), TEXT("BronzePortlight"), TEXT("bluebonnet portlight"), TEXT("CastBronze") },
 		{ TEXT("C22Hero"), TEXT("PulpitAndTerminals"), TEXT("weekender 22 pulpit"), TEXT("PackFit") },
 		{ TEXT("C22Hero"), TEXT("HalyardCoils"), TEXT("weekender 22 halyard"), TEXT("PackFit") },
 		{ TEXT("C22Hero"), TEXT("SheetWinchAndTrack"), TEXT("weekender 22 winch"), TEXT("PackFit") },

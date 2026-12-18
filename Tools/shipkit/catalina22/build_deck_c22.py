@@ -206,7 +206,7 @@ def build_deck(mats):
     return m.finish(mats, weld=1e-5)
 
 
-def build_rubrail(mats, sides=12):
+def build_rubrail(mats, sides=20):
     """A rounded vinyl strip over the joint, its top 'cap' over the deck's edge, 'proud' out of the topsides; its inner
     half sits inside the hull, so the joint is covered from both sides. It runs up the port side, across the transom
     (turning its corners on corner_radius) and up the starboard side, tapering away toward the stem."""
@@ -254,7 +254,9 @@ def build_rubrail(mats, sides=12):
         for j in range(sides):
             q = [vs[i][j], vs[i][j + 1], vs[i + 1][j + 1], vs[i + 1][j]]
             p = ring[j]
-            mm.face(q, "Rubrail", (p[0] - c[0], p[1] - c[1], p[2] - c[2]))
+            # Vinyl insert between the two shoulders of its aluminium track.
+            lip = min(j, sides-1-j) in (2, 3)
+            mm.face(q, "Aluminium" if lip else "Rubrail", (p[0] - c[0], p[1] - c[1], p[2] - c[2]))
     for r, _ in (rings[0], rings[-1]):
         mm.face([mm.v(p) for p in r[:-1]], "Rubrail", (1, 0, 0), flat=True)
     return mm.finish(mats, weld=1e-6)
@@ -413,21 +415,31 @@ def build_ports(mats):
             nc = sum(nrm, Vector()).normalized()
             for a, b in zip(glass, glass[1:] + glass[:1]):
                 m.face([m.v(c), m.v(a), m.v(b)], "CabinWindow", tuple(nc), flat=True)
-            # the frame: a small tube round the outline
-            ring = []
-            npt = len(pts)
-            for i in range(npt + 1):
-                p, n = pts[i % npt], nrm[i % npt]
-                tang = (pts[(i + 1) % npt] - pts[(i - 1) % npt]).normalized()
-                b = n.cross(tang).normalized()
-                ring.append([tuple(p + n * (off + fr * math.sin(2 * math.pi * s / 8)) + b * fr *
-                                   math.cos(2 * math.pi * s / 8)) for s in range(9)])
-            vs = [[m.v(q) for q in r] for r in ring]
-            for i in range(npt):
-                for s in range(8):
-                    q = [vs[i][s], vs[i][s + 1], vs[i + 1][s + 1], vs[i + 1][s]]
-                    mid = Vector(ring[i][s])
-                    m.face(q, "Aluminium", tuple(mid - pts[i % npt] - nrm[i % npt] * off))
+            # Sweep the 12 mm aluminium seat round the real trunk, with
+            # a proud retaining lip and compressed rubber against the pane.
+            # Across the section +x faces away from the centre of the glass.
+            section = [(-1.48, .15, "Rubber"), (-1.30, .52, "Rubber"),
+                       (-.93, .55, "Aluminium"), (-.8, 1.1, "Aluminium"),
+                       (.66, 1.1, "Aluminium"), (.94, .86, "Aluminium"),
+                       (1, .55, "Rubber"), (1.2, .43, "Rubber"),
+                       (1.2, -.65, "Rubber"), (-1.48, -.65, "Rubber")]
+            rows, axes = [], []
+            for i, (p, n) in enumerate(zip(pts, nrm)):
+                prev = (p - pts[i-1]).normalized()
+                nxt = (pts[(i+1) % len(pts)] - p).normalized()
+                axis = (prev + nxt).cross(n) * .5
+                axis /= max(.15, axis.length_squared)
+                if axis.dot(p - c) < 0:
+                    axis.negate()
+                axes.append(axis.normalized())
+                rows.append([m.v(p + axis * (fr * x) + n * (off + fr * z)) for x, z, _ in section])
+            for i, row in enumerate(rows):
+                for k, (x, z, slot) in enumerate(section):
+                    a = (k + 1) % len(section)
+                    b = (i + 1) % len(rows)
+                    # Outward section normal, expressed in the local surface frame.
+                    direction = axes[i] * (z-section[a][1]) + nrm[i] * (section[a][0]-x)
+                    m.face([row[k], row[a], rows[b][a], rows[b][k]], slot, direction)
     return m.finish(mats, weld=1e-7)
 
 

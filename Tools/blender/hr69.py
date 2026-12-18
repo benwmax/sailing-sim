@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import json
 import boat_packs
+import moulded
+import glazing as gl
 from hr69_rig import Rig
 from hr69_deck import Deck
 from hr69_stern import Stern, rake
@@ -117,7 +119,7 @@ class Yacht:
         for s in (-1,1):
             for l,r in zip(rows, rows[1:]):
                 x = (l[0][0]+r[0][0])/2
-                port = any(abs(x-c) < w/2 for c,w in PORTS)
+                port = next(((c,w) for c,w in PORTS if abs(x-c) < w/2), None)
                 for j in range(len(l)-1):
                     points = [(u,v*s,z) for u,v,z in [l[j],r[j],r[j+1],l[j+1]]]
                     slot = {20:'Bootstripe',22:'Bootstripe',24:'Bootstripe',33:'CoveStripe'}.get(j, 'Antifouling' if j < 20 else 'Topsides')
@@ -127,15 +129,28 @@ class Yacht:
                             points = [points[0],points[1],points[3]]
                         slot='Topsides'
                     if port and j in (28,29):
-                        f.oface(self.g,points,GLASS,(0,s,0))
+                        cx,width=port
+                        gl.pane(f,self.g,points,(0,s,0),gl.HULL,
+                                lambda u,v,z: ((u-cx)/width+.5,(z-.83)/.40))
                     else:
                         f.oface(h,points,slot,(0,s,-.1))
                         if -8.65 < x < 6.75 and 16 <= j < 35:
                             f.oface(self.m,[(a,b-s*.035,c) for a,b,c in points],OAK if j < 28 else IVORY,(0,-s,0))
+            # The Gallery camera faces the starboard fittings at its initial angle.
+            # The bright edge below the blue band runs out short of the stem.
+            land = sorted(set([-9.77, -9.71, -9.65, 7.63, 7.715, 7.8] +
+                              [x for x in xs if -9.65 < x < 7.63]))
+            self.parts.deck('GelcoatRubbingStrake' if s > 0 else None, moulded.rubbing_strake, f, h, s, land,
+                            self.section_width, self.z, .337)
+            deck = Deck(self)
+            deck.show('HullOutlet' if s > 0 else None, deck.hull_outlet, -4.40, s, 1.287)
+            for x, z in [(-4.275,1.287), (-4.18,1.287), (-.89,.647), (7.10,1.416),
+                         (7.24,1.416), (2.846,.41), (2.94,.41), (3.034,.41)]:
+                deck.hull_outlet(x, s, z, .017)
             for cx,width in PORTS:
                 frame = f.rounded(cx-width/2,.83,cx+width/2,1.23,.034)
-                path = [(x,s*(self.section_width(x,z)+.003),z) for x,z in frame]
-                f.tube(h,path+[path[0]],.028,DARK,8,False)
+                self.parts.deck('PortlightReveal' if s > 0 else None, moulded.portlight, f, h, s, self.section_width,
+                                cx, 1.03, width, .40, .034)
                 # Splayed reveal across the thickness of the shell.
                 for a,b in zip(frame,frame[1:]+frame[:1]):
                     h.face([(x,s*(sample(self.section(x),z)+d),z) for (x,z),d in [(a,0),(b,0),(b,-.05),(a,-.05)]],DARK)
@@ -170,9 +185,10 @@ class Yacht:
                     for c,d in zip(ys,ys[1:]):
                         if c >= max(self.w(min(spring,start)),self.w(min(spring,end))): break
                         pane = any(lo <= (c+d)/2 <= hi for lo,hi in gaps)
-                        slot = GLASS if pane else (DARK if int((c+d)/2/.085) and (c+d)/2%.085<.005 else TEAK)
-                        f.oface(self.g if pane else h, [(u,s*plank(u,v),self.z(u)) for u,v in
-                                [(start,c),(end,c),(end,d),(start,d)]],slot,(0,0,1))
+                        if pane: continue
+                        slot = DARK if int((c+d)/2/.085) and (c+d)/2%.085<.005 else TEAK
+                        f.oface(h,[(u,s*plank(u,v),self.z(u)) for u,v in
+                                   [(start,c),(end,c),(end,d),(start,d)]],slot,(0,0,1))
                 if -8.6 < x < 6.7:
                     for c,d in zip(ys,ys[1:]):
                         if c >= max(self.w(a),self.w(b)): break
@@ -184,7 +200,11 @@ class Yacht:
             for x,y,l,w in hatches:
                 if not y and s<0: continue
                 self.parts.cabin('HatchTrimAndLatches',self.joinery.hatch,x,y*s,l,w)
-                gear.show('SkylightFrameAndDogs',gear.hatch,x,s*y,l,w)
+                with self.parts.record('Deck','SkylightFrameAndDogs',h,self.g):
+                    gear.hatch(x,s*y,l,w)
+                    gl.pane(f,self.g,[(x+dx*l,s*y+dy*w,self.z(x+dx*l)+.012)
+                                     for dx,dy in [(-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)]],(0,0,1),
+                            gl.ROOF,lambda u,v,z: ((u-x)/l+.5,(v-s*y)/w+.5))
         gear.nibbing(spring)
         gear.furniture()
         gear.rails()
@@ -238,21 +258,17 @@ class Yacht:
                 for j,p in enumerate(path):
                     q=path[(j+1)%len(path)]
                     f.oface(h,[corners[j//7],corners[((j+1)//7)%4],q,p],GRP,(0,s,0))
+                def address(x,y,z):
+                    t=(1.92-abs(y))/.148
+                    return ((x-mix(a,b,t))/(mix(c,d,t)-mix(a,b,t)),(t-low)/(high-low))
+                normal=Vector((0,s,.148/(2.262-self.z((a+c)/2)))).normalized()
                 for i in range(1,len(path)-1):
-                    f.oface(self.g,[path[0],path[i],path[i+1]],GLASS,(0,s,1))
-                f.tube(h,path+[path[0]],.022,DARK,10,False)
-                inside=[(x,y-s*.033,z-.009) for x,y,z in path]
-                f.tube(h,inside+[inside[0]],.027,GRP,8,False)
+                    gl.pane(f,self.g,[path[0],path[i],path[i+1]],normal,gl.CABIN,address)
+                gl.frame(h,path,normal,gl.PORT)
                 if n in (5,7):
-                    # Inset opening vent with two dogs and a top hinge.
                     cx=-3.30 if n==5 else -.27
                     frame=[point(x,t) for x,t in f.rounded(cx-.23,.27,cx+.23,.79,.084,6)]
-                    f.tube(h,frame+[frame[0]],.019,DARK,10,False)
-                    for x in (cx-.128,cx+.128):
-                        u,y,z=point(x,.75)
-                        f.tube(h,[(u-.043,y,z),(u+.043,y,z)],.017,STEEL)
-                        u,y,z=point(x,.32)
-                        f.tube(h,[(u,y,z),(u,y-s*.043,z),(u+.07,y-s*.043,z)],.011,DARK)
+                    self.parts.deck('OpeningPort' if s>0 else None,gl.opening_port,f,h,frame,normal)
             # Carry the shoulder radius round the end returns.
             for (a,b),(c,d) in zip(cuts,cuts[1:]):
                 def shoulder(x,delta):
@@ -278,8 +294,18 @@ class Yacht:
                 for t,u in [(0,.07),(.07,.94),(.94,1)]:
                     pane = i%2 and t==.07
                     q = [front(t,a),front(t,b),front(u,b),front(u,a)]
-                    f.oface(self.g if pane else h,q,GLASS if pane else GRP,(sign,0,1))
-                    if pane: f.tube(h,q+[q[0]],.023,DARK,8,False)
+                    normal=Vector((sign,0,abs(top-x)/(2.262-self.z(x)))).normalized()
+                    if pane:
+                        with self.parts.record('Deck','ForwardCabinLight' if sign>0 and i==5 else None,h,self.g):
+                            gl.pane(f,self.g,q,normal,gl.CABIN,
+                                    lambda px,y,z: ((y/(1.92-.148*(px-x)/(top-x))-a)/(b-a),((px-x)/(top-x)-t)/(u-t)))
+                            gl.frame(h,gl.soften(q,.035),normal,gl.PORT)
+                            if sign>0:
+                                gl.opening_hardware(f,h,q,normal)
+                    else:
+                        # The three forward lights sit in one dark bonded surround.
+                        joint=sign>0 and i in (2,4) and t==.07
+                        f.oface(h,q,DARK if joint else GRP,normal)
             h.grid([[(mix(top,edge,1-cos(t)),s*(1.71+.062*cos(t)),2.25+.06*sin(t))
                      for t in between(0,pi/2,7)] for s in (-1,1)],GRP,flip=sign>0)
 
@@ -295,29 +321,40 @@ class Yacht:
             for j,(x,y,z) in enumerate(stations):
                 def rim(out,dz):
                     return (x+out*(j>=5),s*(y+out*(j<=4)),z+dz)
-                profiles.append([rim(-.058,-.01),rim(-.058,.051),rim(-.049,.064),rim(.049,.064),
-                                 rim(.058,.049),rim(.058,.026),rim(.058,max(-.131,2.308-z)),
+                # A radiused white lip above the blue inlay. Both corners roll
+                # continuously into the vertical faces at the glazing sill.
+                crown = moulded.arc(-.042,.048,.016,180,90) + moulded.arc(.042,.048,.016,90,0)
+                profiles.append([rim(-.058,-.01)] + [rim(*p) for p in crown] +
+                                [rim(.058,.026),rim(.058,max(-.131,2.308-z)),
                                  rim(.058,2.293-z),rim(-.058,2.293-z),rim(-.058,-.01)])
-            h.grid(profiles,GRP,flip=s>0,slot_fn=lambda i,j:'CoveStripe' if j==5 else GRP)
-            panes=[]
-            for j,((x,y,z),(a,b)) in enumerate(zip(stations[2:],heads)):
-                foot=(x,s*y,z+.06)
-                head=(a,s*b,3.50-.04*b*b)
-                if b:
-                    f.bar(h,[foot,head],[(.083,.103),(.067,.092)],DARK)
-                    f.tube(h,[(x+s*.005,s*y,z+.06),(a,b*s,head[2])],.03,DARK,12)
-                panes.append((foot,head))
-            for i,((a,b),(c,d)) in enumerate(zip(panes,panes[1:])):
-                f.oface(self.g,[a,b,d,c],GLASS,(1,s,0))
-                for p,q in [(a,c),(b,d)]: f.tube(h,[p,q],.019,DARK,8)
-            # Hinges, handles and paired wipers against the forward glazing.
-            f.tube(h,[(-2.35,s*.53,3.46),(-2.39,s*.53,3.46)],.042,STEEL)
-            f.tube(h,[(-2.35,s*.53,3.46),(-2.15,s*.31,2.893)],.011,DARK)
-            f.bar(h,[(-2.034,s*.282,2.645),(-2.269,s*.34,3.276)],[(.018,.025)]*2,DARK)
-            f.tube(h,[(-1.995,s*.29,2.55),(-2.066,s*.29,2.61),(-2.066,s*.40,2.61)],.014,DARK)
+            h.grid(profiles,GRP,flip=s>0,slot_fn=lambda i,j:'CoveStripe' if j==len(crown)+1 else GRP)
+            # Side panes meet at the narrow swept mullion seen in the broadside photo.
+            panes=[(Vector((x,s*y,z+.06)),Vector((a,s*b,3.50-.04*b*b)))
+                   for (x,y,z),(a,b) in zip(stations[2:],heads)]
+            for j,(foot,head) in enumerate(panes[:4]):
+                axis=Vector((1,0,.34)) if j==3 else Vector((0,s,.12))
+                if j!=0:
+                    gl.bar(f,h,foot-.027*axis,head-.027*axis,axis,.078,.058,GRP)
+                gl.bar(f,h,foot,head,axis,.058,.035,DARK)
+            for i,j in [(0,1),(1,2),(2,3)]:
+                a,b=panes[i]
+                c,d=panes[j]
+                outward=Vector((0,s,.1) if i<2 else (1,.42*s,.34))
+                with self.parts.record('Deck','WindscreenPane' if i==2 and s>0 else None,h,self.g):
+                    gl.shield(f,h,self.g,(a,b,d,c),outward)
+            # The centre light spans both sides. Set the parked blades directly on it.
+            a,b=panes[3]
+            self.parts.deck('WindscreenWiper' if s>0 else None,gl.wiper,f,h,
+                            Vector((a.x,.49*s,a.z)),Vector((b.x,.446*s,b.z)),Vector((0,s,0)))
             f.tube(h,[(-4.58,s*1.27,3.55),(-4.52,s*1.27,3.635),(-2.81,s*1.27,3.635),(-2.75,s*1.27,3.55)],.016,STEEL)
             for x in (-4.51,-3.68,-2.82):
                 f.tube(h,[(x,s*1.27,3.549),(x,s*1.27,3.622)],.011,STEEL)
+        # Use the same opening for the seals, the stays and the hinge mounts.
+        a,b=panes[3]
+        q=[(v.x,sign*v.y,v.z) for sign,v in ((-1,a),(1,a),(1,b),(-1,b))]
+        with self.parts.record('Deck','CentreWindscreen',h,self.g):
+            gl.shield(f,h,self.g,[q[0],q[3],q[2],q[1]],Vector((1,0,.35)))
+            gl.opening_hardware(f,h,q,Vector((1,0,.35)),stay=True)
         # Rolled perimeter and two flush, transparent sliding panels.
         ys=sorted(set(between(-1.59,1.59,30)+[-.85,-.05,.05,.85]))
         for y,v in zip(ys,ys[1:]):
@@ -327,7 +364,7 @@ class Yacht:
                 lo,hi=section(y,z),section(v,z)
                 for j in range(3):
                     if j==1 and .05<abs((y+v)/2)<.85:
-                        if up==1: f.oface(self.g,[lo[j],lo[j+1],hi[j+1],hi[j]],GLASS,(0,0,1))
+                        # The sliding panel below follows the crown between these cuts.
                         continue
                     f.oface(h,[lo[j],lo[j+1],hi[j+1],hi[j]],GRP,(0,0,up))
             for j,sign in [(0,-1),(3,1)]:
@@ -337,18 +374,20 @@ class Yacht:
                     rows.append([(x+sign*.055*cos(t),w,z+.0535*sin(t)) for t in between(-pi/2,pi/2,9)])
                 h.grid(rows,GRP,flip=sign>0)
         for s in (-1,1):
-            f.bar(h,[(-4.73,1.59*s,3.446),(-2.505,1.59*s,3.446)],[(.095,.106)]*2,GRP)
+            self.parts.deck('HardtopDripEdge' if s > 0 else None, moulded.drip_edge, f, h, s, -4.73, -2.505,
+                            1.59, 3.5465-.04*1.59**2, .107)
             for x in (-4.73,-2.505):
                 self.soft(h,(x,1.584*s,3.446),(.108,.109,.107),GRP,.053,.05)
             edge=f.rounded(-4.23,-.40,-2.92,.40,.047,6)
             def rim(x,y,z):
                 v=y+.45*s
                 return (x,v,z-.04*v*v)
-            for z in (3.496,3.61):
-                path=[rim(x,y,z) for x,y in edge]
-                f.tube(h,path+[path[0]],.02,DARK if z>3.6 else GRP,10,False)
-            for a,b in zip(edge,edge[1:]+edge[:1]):
-                h.face([rim(*p,z) for p,z in [(a,3.49),(a,3.6),(b,3.6),(b,3.49)]],DARK)
+            with self.parts.record('Deck','SlidingRoofLight' if s>0 else None,h,self.g):
+                gl.slider(f,h,edge,rim)
+                for j in range(10):
+                    gl.pane(f,self.g,[rim(x,-.4+.08*v,3.60) for x,v in
+                            [(-4.23,j),(-2.92,j),(-2.92,j+1),(-4.23,j+1)]],Z,gl.ROOF,
+                            lambda x,y,z: ((x+4.23)/1.31,(y-.45*s)/.80+.5))
             for x in (-4.62,-3.58,-2.7):
                 y=1.10*s
                 f.lathe(h,x,y,[(.053,3.45),(.05,3.431),(.041,3.428),(0,3.428)],STEEL)
@@ -412,8 +451,8 @@ class Yacht:
         self.coachroof()
         for s,tag in [(-1,'P'),(1,'S')]:
             # Coaming tops and the aft and forward returns around the well.
-            f.box(h,(-4.82,s*1.545,2.27),(3.48,.33,.08),GRP)
-            f.box(h,(-4.82,s*1.395,1.96),(3.48,.044,.69),GRP)
+            self.parts.deck('CockpitCoaming', moulded.coaming, f, h, s, -6.56, -3.08,
+                            1.373, 1.615, .695, .337, .044, .080)
             self.winch(s,tag)
             f.tube(h,[(-1.69,s*1.49,2.31),(-1.63,s*1.49,2.392),(-.25,s*1.49,2.392),(-.19,s*1.49,2.31)],.016,STEEL)
         # Saloon skylights and aft escape hatch, with deep reveals through the headliner.
@@ -429,13 +468,18 @@ class Yacht:
                 edge=d
                 with self.parts.record('Deck','EscapeHatch' if x<-6 else 'SaloonSkylight',h,self.g,self.m):
                     q=[(left,c,2.315),(right,c,2.315),(right,d,2.315),(left,d,2.315)]
-                    f.oface(self.g,q,GLASS,(0,0,1))
-                    self.outline(h,(x,(d+c)/2,2.32),(right-left,d-c),DARK,.028,.037)
+                    gl.pane(f,self.g,q,Z,gl.ROOF,lambda u,v,z: ((u-left)/(right-left),(v-c)/(d-c)))
+                    gl.frame(h,[(u,v,2.315) for u,v in f.rounded(left,c,right,d,.045,7)],Z,gl.HATCH)
                     for p,r in zip(q,q[1:]+q[:1]):
                         h.face([p,r,(*r[:2],2.166),(*p[:2],2.166)],GRP)
                     self.outline(self.m,(x,(d+c)/2,2.168),(right-left,d-c),OAK,.02,.033)
                     for y in (c+.11,d-.11):
-                        f.box(h,(left,y,2.336),(.083,.064,.02),STEEL)
+                        hardware=Deck(self)
+                        hardware.hinge(Vector((left,y,2.331)))
+                        stud=Vector((right-.036,y,2.315))
+                        hardware.k.turn(stud,Z,[(-.032,.012),(.002,.012),(.003,.023),(.010,.023),(.014,.018),(.014,0)],DARK,20)
+                        hardware.screw(stud+.014*Z,Z,.007)
+                        gl.bar(f,h,stud-.028*Z,stud-Vector((.071,0,.047)),Z,.018,.012,DARK)
             f.box(h,(x,(edge+1.71)/2,2.27),(right-left,1.71-edge,.08),GRP)
         f.box(h,(-6.57,0,1.96),(.044,2.8,.69),GRP)
         for s in (-1,1):

@@ -22,6 +22,11 @@ import unreal
 DETAIL = "/Game/Boats/Detail"
 DETAIL_META = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Inputs", "boat-detail", "detail_textures.json")))
 
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Tools", "boats", "gelcoat.hlsl")) as file:
+    WATER_RETURN = file.read()
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Tools", "boats", "pane_finish.hlsl")) as file:
+    PANE_FINISH = file.read()
+
 DETAIL_CODE = r"""
 float fade = 1.0 - saturate((Depth - 150.0) / 450.0);       // cm: full detail to 1.5 m, gone by 6 m
 float ns = X.r * fade, tk = X.g * fade, gc = X.b * fade;
@@ -31,7 +36,7 @@ c *= lerp(1.0, lerp(0.72, 1.15, TKM.r), tk);                 // weathered teak: 
 Rough = saturate(R + ns * (0.12 * (1.0 - NSM.r) - 0.15 * NSM.g) + gc * (GCM.g - 0.5) * 0.15 + tk * 0.1 * TKM.g);
 float3 d = float3(0.0, 0.0, 1.0);
 d = lerp(d, normalize(float3(NSN.xy * 1.35, NSN.z)), ns);
-d = lerp(d, GCN, gc);
+d = lerp(d, normalize(float3(GCN.xy * .25, GCN.z)), gc);
 d = lerp(d, TKN, tk);
 NormalOut = normalize(float3(N.xy + d.xy, N.z * d.z));      // whiteout blend over the baked normal
 // Boat fidelity 1 (docs/boat-fidelity-1), as M_BoatSurface does it: the boat's age and care (below) weather the surfaces,
@@ -318,7 +323,10 @@ float washK = saturate(Wash) * up;
 // Gelcoat (docs/gelcoat), as M_BoatSurface: the smooth gelcoat's clear coat (0.05; folded into the one lobe at the end), so the hull
 // and deck mirror the sky and the shore; chalk and wet film as in M_BoatSurface. The rounded sheer and other convex
 // edges (curvature from the normal's screen derivatives: under ~3 cm radius) take a crisp highlight.
-float Coat = saturate(0.85 * gcAll * (1.0 - ox) * (1.0 - 0.7 * wlCover) * (1.0 - max(deposit, 0.6 * grime)) + 0.5 * wetAll + 0.4 * pudK);
+float scratches = gc * GCM.r * (.42 + .76 * dirtK), pits = gc * GCM.b;
+float haze = saturate(.54 * scratches + .66 * pits);
+c *= 1.0 - pits * (.075 + .24 * dirtK);
+float Coat = saturate(.76 * gcAll * (1.0 - haze) * (1.0 - ox) * (1.0 - 0.7 * wlCover) * (1.0 - max(deposit, 0.6 * grime)) + 0.5 * wetAll + 0.4 * pudK);   // hero ageing: scum, grime and deposits are matte
 // docs/gelcoat-cost: the curvature and the corner grime below are close-up detail, so Lumen's surface-cache capture and the
 // ray-traced hits (LUMEN_CARD_CAPTURE, RAYHITGROUPSHADER) skip them, and the base pass works them out only within reach.
 float edgeK = 0.0;
@@ -341,7 +349,9 @@ float3 rv = reflect(-V, nw);
 float guard = saturate((-rv.z - 0.08) * 6.0) * (1.0 - sheer) * Waterline, seeW = saturate((-rv.z - 0.25) * 4.0) * (1.0 - sheer);
 Rough = lerp(Rough, max(Rough, 0.45), guard);
 Coat *= 1.0 - guard;
-float fw = 0.02 + 0.98 * pow(1.0 - saturate(-rv.z), 5.0);
+float3 waterRay = rv;
+float waterSkin = gcAll * (1.0 - up) * (1.0 - ox);
+// INSERT_WATER_RETURN
 Spec = lerp(1.0, fw + 0.04, Waterline * saturate(-rv.z * 8.0));
 // WaterContact holds the regional scattering albedo and the signed difference
 // in cm from the recent crest. Fade below the surface too, without a hard cutoff.
@@ -419,7 +429,7 @@ Rough = lerp(Rough, gloss, Coat);
 Rough = lerp(Rough, min(Rough, max(0.065, gloss * 0.66)), buffed * visible.g * (1.0 - wetAll));
 Rough = lerp(Rough, max(Rough, 0.45), guard);   // docs/gelcoat-rt: the fold mustn't pull the guarded band back under 0.4
 return c;
-"""
+""".replace("// INSERT_WATER_RETURN", WATER_RETURN)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(REPO, "Inputs", "j22-hero")
@@ -521,6 +531,10 @@ def hero_material(defaults):
     MEL.connect_material_expressions(unit, "", use_vis, "False")
     extra["DeckVis"] = (use_vis, "")
     extra["SunDir"] = (node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -1150, 3120), "")
+    wind = node(mat, unreal.MaterialExpressionCollectionParameter, -1100, 2900)
+    wind.set_editor_property("collection", unreal.load_asset("/Game/World/MPC_World"))
+    wind.set_editor_property("parameter_name", "Wind")
+    extra["SeaWind"] = (wind, "")
     for pname, default, y in (("Age", -1.0, 1900), ("Care", 0.5, 1980), ("Exterior", 1.0, 1700), ("Waterline", 0.0, 1780), ("IsHull", 0.0, 1620)):
         p = node(mat, unreal.MaterialExpressionScalarParameter, -900, y)
         p.set_editor_property("parameter_name", pname)
@@ -640,10 +654,18 @@ float sunF = 1.0;
 float3 lnA = abs(LN);
 float2 acP = lnA.z >= max(lnA.x, lnA.y) ? LP.xy : lnA.y >= lnA.x ? LP.xz : LP.yz;
 @ACRYLIC_WEAR@
+float opacityBase = Opacity;
+if (Acrylic > .5)
+{
+    // INSERT_PANE
+    float cosine = saturate(abs(dot(n,normalize(V))));
+    float pathScale = rsqrt(.55556 + .44444*cosine*cosine);
+    opacityBase = 1.0 - pow(max(.01, 1.0-Opacity), pathScale) * (1.0-.90*pow(1.0-cosine,5.0));
+}
 Rough = rough;
-Op = lerp(Opacity, 0.97, acHaze);
+Op = lerp(opacityBase, 0.97, acHaze);
 return col;
-"""
+""".replace("// INSERT_PANE", PANE_FINISH)
 
 
 def boat_hash_hlsl():
@@ -690,6 +712,10 @@ def glass_material():
     MEL.connect_material_expressions(nrm, "", to_local, "")
     geo = {"C": col, "N": nrm, "LN": to_local, "LP": node(mat, unreal.MaterialExpressionLocalPosition, -900, 700),
            "V": node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 780), "Depth": node(mat, unreal.MaterialExpressionPixelDepth, -900, 860)}
+    rain = node(mat, unreal.MaterialExpressionCollectionParameter, -900, 940)
+    rain.set_editor_property("collection", unreal.load_asset("/Game/Boats/MPC_Boat"))
+    rain.set_editor_property("parameter_name", "Rain")
+    geo["Rain"] = rain
     geo.update(scalars)
     c = node(mat, unreal.MaterialExpressionCustom, -500, 0)
     c.set_editor_property("code", GLASS_CODE.replace("@ACRYLIC_WEAR@", acrylic_wear()))

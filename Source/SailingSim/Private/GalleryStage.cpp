@@ -395,6 +395,13 @@ void AGalleryStage::ApplyFraming(bool bKeepAngle)
 	O.MinPitchDeg = -80.f;
 	O.MaxPitchDeg = 10.f;
 	O.YawDeg = 135.f + 180.f;      // the three-quarter view
+	// Start outside the starboard glazing so the retaining lip is visible.
+	if (Item.Mesh.GetAssetName().EndsWith(TEXT("_CabinPortlight")) ||
+		Item.Mesh.GetAssetName().EndsWith(TEXT("_BronzePortlight")))
+	{
+		O.YawDeg = -106.f;
+		O.PitchDeg = -10.f;
+	}
 	O.SpinDegPerSec = bAutoSpin ? 6.f : 0.f;   // the screen's Auto spin
 	O.SpinIdleSeconds = 4.f;
 	O.EaseSeconds = 0.4f;

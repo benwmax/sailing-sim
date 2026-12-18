@@ -921,6 +921,20 @@ def companionway(c, part, footprints, holes=None, lining=None):
     house_doors(walls, xa, notch, dw, float(zs(xa)), zc + 0.011, t, "Companionway", part)
 
 
+def doghouse_openings(d, walls):
+    """The same frame stations for the wall cuts, glazing and exterior trim."""
+    x, L, W, r = d["x"], d["length"], d["width"], d["corner"]
+    for side in (1., -1.):
+        for j in range(d["ports_a_side"]):
+            xp = x + (L - 2*r) * ((j + .5) / d["ports_a_side"] - .5)
+            y = side * W / 2
+            yield walls.s_at((xp, y)), float(shell.deck_z(xp, y)) + .36, d["port"], "Doghouse portlight"
+    for j in range(d["windows_forward"]):
+        yp = (W - 2*r) * ((j + .5) / d["windows_forward"] - .5)
+        xf = x + L / 2
+        yield walls.s_at((xf, yp)), float(shell.deck_z(xf, yp)) + .38, d["window"], "Doghouse window"
+
+
 def doghouse(d, part, footprints, holes=None, lining=None):
     """The doghouse (slice 10: opened over the companion down to the owner's end): its sill on the deck lining the
     opening below, its walls one strip (HouseWalls) leaning in by the tumblehome, with real ports and windows cut
@@ -945,18 +959,8 @@ def doghouse(d, part, footprints, holes=None, lining=None):
     dw = d["door_width"]
     notch = dw + 0.005
     walls = HouseWalls(shape, x, L, W, r, notch, off)
-    cut = []
-    straight = L - 2 * r
-    for side in (1.0, -1.0):
-        for j in range(d["ports_a_side"]):
-            xp = x - straight / 2 + straight * (j + 0.5) / d["ports_a_side"]
-            cut.append(glazing(walls, walls.s_at((xp, side * W / 2)), float(shell.deck_z(xp, side * W / 2)) + 0.36,
-                               d["port"], "Doghouse portlight", t, part))
-    sw = W - 2 * r
-    for j in range(d["windows_forward"]):
-        yp = -sw / 2 + sw * (j + 0.5) / d["windows_forward"]
-        cut.append(glazing(walls, walls.s_at((x + L / 2, yp)), float(shell.deck_z(x + L / 2, yp)) + 0.38,
-                           d["window"], "Doghouse window", t, part))
+    cut = [glazing(walls, station, z, size, name, t, part)
+           for station, z, size, name in doghouse_openings(d, walls)]
     V, F = walls.solid(lambda xx, yy: zs(xx) - 0.0005, zt, t, cut)
     part.add(V, F, "Wood", ("solid", TB["teak"]), "Doghouse sides")
     # the roof: flat underneath, cambered athwartships, its eaves standing out past the walls' top, notched over

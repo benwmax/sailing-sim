@@ -1913,7 +1913,14 @@ return 0.5 + d * s * 0.5 * float2(1.0, aspect);
 # ---------------------------------------------------------------- boats (Visual V2)
 BOAT_FOLDER = "/Game/Boats/Materials"
 
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Tools", "boats", "gelcoat.hlsl")) as file:
+    WATER_RETURN = file.read()
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Tools", "boats", "pane_finish.hlsl")) as file:
+    PANE_FINISH = file.read()
+
+
 BOAT_CODE = r"""
+FinishOut = FilmR;
 // Visual V2 boat surfaces: gelcoat (clear coat), antifouling, non-skid, metals, plastic, varnished wood.
 // LP: local position (cm, boat frame), WP: world position (cm), N: world normal, LX/LY: world axes of the boat's X/Y.
 float3 n = normalize(N);
@@ -1966,6 +1973,10 @@ float nameCover = nameIn > 0.0 ? Texture2DSampleLevel(NameTex, NameTexSampler, s
 col = lerp(col, NameColour.rgb, saturate(nameCover) * nameIn);
 float gel = (1.0 - Metal) * saturate(Coat) * (1.0 - saturate(NonSkid)) * (1.0 - Grain);   // texture loop, wood: varnish isn't gelcoat (it chalked)
 float rough = R, coat = Coat;
+int surf = (int)(Surface + 0.5);
+// Carbon shares the orange peel map but has a different porosity, and the J's painted steel has no mould print. Leave its
+// finish, the painted spars, glass and all the nonskid independent of GRP.
+float grp = (surf == 1 && Porosity >= 0.045) ? gel * (1.0 - SteelHull) : 0.0;
 // E1 (docs/environment-1): the rest of the berthed boats' wear seed, per instance (custom data 12-15; -1 = none, as on
 // the player's and the AI boats, which keep the look above). Sun 0-1 (a south-west-facing hull bleaches), Wet = metres
 // of stain band above the waterline, Site 0 lake / 1 bay / 2 Gulf, Variant (the boat's cover set).
@@ -2232,6 +2243,10 @@ float sLen = 25.0 + 70.0 * sh;
 float sTop = 55.0 + 70.0 * sh2;
 float blk = IsHull * step(abs(n.z), 0.75) * step(age >= 0.0 ? 0.85 - 0.5 * dirtK : 0.45, sh) * sw *   // more runs on a dirtier hull
     saturate((zcm - (sTop - sLen)) / sLen) * smoothstep(sTop + 15.0, sTop - 5.0, zcm);
+// A clean waxed hull sheds runoff. Keep the darker runs on old finishes
+// and break up the regular spacing of the drains on the long topsides.
+float retention = age >= 0.0 ? 1.0f : lerp(.11, 1.0, saturate(1.4 * ageK + wear.y));
+blk *= lerp(1.0, retention * smoothstep(.22, .58, vn + .15 * sh2), grp);
 col = lerp(col, col * float3(0.62, 0.61, 0.58), saturate(blk * (age >= 0.0 ? 1.15 * dirtK : 0.25 + 0.9 * wear.y)));   // a kept hull is washed
 // Large, faint tone differences across a hull or deck (gelcoat batches, sun on one side, old repairs): plus or minus 3%.
 float2 tp = LP.xz / 160.0;
@@ -2243,7 +2258,12 @@ col *= 1.0 + gel * 0.06 * (tone - 0.5);
 // Fairness: a laid-up hull is never quite flat. Long, shallow undulations (print-through over the bulkheads and the
 // core) bend the clear coat's reflections of the sky and the shore the way they wobble along a real hull.
 float fair = sin(LP.x * 0.045 + sin(LP.z * 0.031 + LP.x * 0.007) * 2.2) + 0.5 * sin(LP.x * 0.113 + LP.z * 0.05);
-grad += LX * (0.018 * gel * (1.0 - up) * fair);
+// Keep fairing in the mould's frame. Long, shallow waviness bends the reflected
+// shoreline along a hull. Crosswise distortion is much smaller on the cap.
+float3 axial = LX * (0.018 * fair);
+float3 mould = LX * (0.0058 * fair) + cross(LX, LY) * (0.0038 * sin(LP.z*.127 + LP.x*.019 + tone*3.0));
+grad += lerp(axial, mould, grp) * gel * (1.0 - up);
+float finishDelta = 0.0, haze = 0.0;
 // Boat fidelity 1 (docs/boat-fidelity-1): the shared library. Surface is the part's kind (0 none: crew, plastics, glass;
 // 1 gelcoat, 2 non-skid, 3 stainless, 4 anodised aluminium, 5 painted aluminium, 6 varnished wood, 7 bare wood, 8 rubber,
 // 9 rope, 10 sailcloth, 11 canvas, 12 galvanised or plain steel, 13 black moulded plastic, 14 woven webbing, 15 smoked acrylic,
@@ -2252,7 +2272,6 @@ grad += LX * (0.018 * gel * (1.0 - up) * fair);
 // 20 the Veyrholm 69's suede wheel rim, 21 her laid teak (planked from her own layout, hr69.py and hr69_deck.py)): first its weathering with ageK (anchored to the boat by the grime's noise), then,
 // close up on High and Ultra (MPC_Boat Detail), a tiling detail map box-projected in the boat's frame (U along the
 // part, or up it with GrainUp: masts), fading out between 1.5 and 6 m.
-int surf = (int)(Surface + 0.5);
 // INSERT_PACKED_ROPE
 float woodFail = 0.0;   // texture loop, wood: the varnish's failed share here (the detail map darkens its pores)
 float bzVerd = 0.0, bzDark = 0.0, maFuzz = 0.0;   // (ciDirt: the frigate's cast iron, how far rust has got into its pits)
@@ -2480,7 +2499,7 @@ float teakCavity = 0.0;
     // Rain brings out the warmer heartwood under the surface film.
     col *= lerp(float3(1,1,1),float3(.98,.85,.72),wetAll);
 }
-else if (surf == 3)          // 316 stainless: polished new (R x 0.6), dulled by fine scratches with time and a grey-brown film with dirt;
+else if (surf == 3)          // 316 stainless: polished new (R x 0.47), dulled by fine scratches with time and a grey-brown film with dirt;
 {                       // tea-staining: golden-brown translucent freckles, then patches (lake L2 ~2% of the area, L4 ~13%; a kept L3 none)
     float teaK = dirtK * (0.45 + 0.55 * salt);
     float tz1 = 0.0, tz2 = 0.0;
@@ -2490,7 +2509,7 @@ else if (surf == 3)          // 316 stainless: polished new (R x 0.6), dulled by
     float freckThr = 0.786 - 0.45 * teaK, teaThr = 0.851 - 0.49 * teaK;
     float freck = smoothstep(freckThr, freckThr + 0.16, tz) * smoothstep(0.48, 0.62, vn) * smoothstep(0.12, 0.22, teaK);
     float tea = max(freck, smoothstep(teaThr, teaThr + 0.03, vn) * saturate(tz * 1.8 - 0.25)) * (0.5 + 0.5 * saturate(teaK * 2.5));
-    rough = rough * (0.6 + 0.7 * timeK) + 0.15 * dirtK;
+    rough = lerp(max(.105, rough * .47), rough * 1.3, timeK) + .15 * dirtK;
     col = lerp(col, col * float3(0.92, 0.89, 0.84), 0.8 * dirtK);
     col = lerp(col, col * float3(0.84, 0.64, 0.44), 0.85 * tea);   // a translucent film: the metal shows through
     rough = lerp(rough, 0.5, tea);
@@ -2918,6 +2937,13 @@ float acMil = acOn * saturate((dirtK - 0.6) / 0.4) * (1.0 - saturate(care)) * st
 col = lerp(col, float3(0.02, 0.024, 0.016), 0.7 * acMil);
 acHaze = saturate(acHaze + 0.5 * acCrA + 0.6 * acDust + 0.3 * acSpot);   // M_J22HeroGlass: how much less see-through
 // ACRYLIC_WEAR <<<
+if (DetailOn > .5)
+{
+    // INSERT_PANE
+    float3 gx = hwAn.x > max(hwAn.y, hwAn.z) ? LY : LX;
+    float3 gy = hwAn.z >= max(hwAn.x, hwAn.y) ? LY : cross(LX, LY);
+    grad -= gx * glassBend.x + gy * glassBend.y;
+}
 }
 if (surf == 8 && age >= 0.0)    // rubber and soft PVC with an age (texture loop, webbing and rubber): the block below, shared with M_BoatKit
 {
@@ -3069,6 +3095,13 @@ if (DetailOn > 0.5 && surf > 0 && surf != 13 && surf != 15 && surf != 21)
     float3 bw = pow(abs(float3(dot(n, LX), dot(n, LY), dot(n, LZ))), 4.0);
     bw /= bw.x + bw.y + bw.z + 1e-5;
     float3 lpm = LP / 100.0;
+    if (surf == 1 || surf == 5)
+    {
+        // Fourfold slope encoding in T_Detail_Gelcoat_N. A slow phase shift
+        // interrupts the repeats without introducing a seam across projections.
+        strength *= .25;
+        lpm += .013 * float3(tone, wln, vn);
+    }
     bool upG = gAxis == 1, acrossG = gAxis == 2;   // the grain up the part (masts), or athwartships (the frigate's beams)
     float2 uv0 = (upG ? lpm.zy : lpm.yz) / tile, uv1 = (upG ? lpm.zx : lpm.xz) / tile, uv2 = (acrossG ? lpm.yx : lpm.xy) / tile;
     if (Surface > 17.5) uv2 = (LUV2 + ldOfs) / tile;    // a laid deck: the teak's grain along each plank, from its own place
@@ -3113,7 +3146,9 @@ if (DetailOn > 0.5 && surf > 0 && surf != 13 && surf != 15 && surf != 21)
     {
         cav = m.b * fadeD;
         col *= lerp(1.0, lerp(0.94 - 0.04 * timeK, 1.04 + 0.02 * timeK, m.r), fadeD);   // scratches show more with time
-        rough = saturate(rough + fadeD * (m.g - 0.5) * (0.2 + 0.25 * timeK));
+        float buff = surf == 3 ? .17f : .29f;
+        rough = clamp(rough + fadeD * ((m.g - .5) * (buff + .25 * timeK) + m.b * .19)
+                      + (vn - .5) * .052, .085, 1.0);
         float pitK = cav * dirtK * (0.45 + 0.55 * salt);     // tea stain (stainless) or oxide powder (aluminium) in the pits first
         col = surf == 3 ? lerp(col, col * float3(0.84, 0.64, 0.44), 0.7 * pitK) : lerp(col, float3(0.80, 0.80, 0.78), 0.6 * pitK);
         metChalk = surf == 4 ? saturate(metChalk + 0.6 * pitK) : metChalk;
@@ -3137,7 +3172,18 @@ if (DetailOn > 0.5 && surf > 0 && surf != 13 && surf != 15 && surf != 21)
     }
     else if (surf == 1 || surf == 5)     // gelcoat and paint: orange peel, buffing scratches catching the light
     {
-        rough = saturate(rough + fadeD * ((m.g - 0.5) * 0.15 + m.r * 0.15 * (0.3 + ageK)));
+        float buff = m.g - 0.5;
+        float scuffs = m.r * (0.42 + 0.76 * ageK);
+        rough = saturate(rough + fadeD * (buff * 0.15 + scuffs * 0.18));
+        if (grp > 0.0)
+        {
+            // Separate specular blur and loss of polish. Fine defects affect the
+            // reflection first. Only deep pinholes retain visible dirt.
+            float pits = m.b * fadeD;
+            finishDelta = fadeD * (0.115 * buff + 0.23 * scuffs) + 0.26 * pits;
+            haze = fadeD * scuffs * 0.54 + pits * 0.66;
+            col *= 1.0 - pits * (0.075 + 0.24 * dirt);
+        }
     }
     else if (surf == 16)                 // cast bronze (T_JClass_CastBronze: R 0 in a pit, G roughness, B height): the sand's pits and
     {                                    // casting pores keep their patina whatever the polish, dark with the years, and verdigris first
@@ -3290,6 +3336,9 @@ float cornerK = (1.0 - AO) * (1.0 - smoothstep(400.0, 800.0, Depth)) * (1.0 - Me
 #ifdef FLEET_SURFACE
 cornerK *= 1.0 - mappedDeck;
 #endif
+// White returns bounce light back into the recess. A clean fillet should
+// keep its glint even when the distance field cannot resolve the radius.
+cornerK *= lerp(1.0, 0.46 + 0.48 * saturate(dirt), grp);
 col *= 1.0 - 0.45 * cornerK;
 float3 base = col * lerp(1.0, 1.0 - 0.55 * Porosity, wetAll);
 AlbedoOut = base * (1.0 - metalOut * (1.0 - metChalk));   // metChalk: oxide powder on aluminium is a white dielectric
@@ -3307,28 +3356,48 @@ float edgeK = 0.0;
 #if !RAYHITGROUPSHADER && !defined(LUMEN_CARD_CAPTURE)
 edgeK = length(fwidth(n)) / max(length(fwidth(WP)), 0.01);
 #endif
-float sheer = smoothstep(0.12, 0.35, edgeK) * (1.0 - smoothstep(150.0, 900.0, Depth)) * gel * (1.0 - ox);
+float sheer = lerp(smoothstep(0.12, 0.35, edgeK), smoothstep(.065, .25, edgeK), grp)
+            * (1.0 - smoothstep(150.0, 900.0, Depth)) * gel * (1.0 - ox);
 RoughOut = lerp(RoughOut, min(RoughOut, 0.1), sheer);
 CoatOut = max(CoatOut, sheer);
+if (grp > 0.0)
+{
+    // The polished skin, broader pigmented base and wet film respond separately.
+    // Let the sky and shoreline define the highlight, including on dark inlays.
+    float deck = smoothstep(.25, .28, R);
+    float dull = saturate(ox + .28 * scuff + .24 * grime);
+    float skin = FilmR + .026 + .033 * deck + .032 * (tone-.5) + .045 * (vn-.5);
+    skin += finishDelta + .23 * dull + .08 * cornerK;
+    skin = lerp(skin, min(skin, .055 + .15 * dull), .62 * sheer);
+    FinishOut = lerp(FilmR, lerp(clamp(skin,.042,.42), .034, wetAll), grp);
+    float loss = saturate(haze + .26 * dull);
+    CoatOut *= 1.0 - grp * (1.0 - wetAll) * (.105 + loss * .84);
+    RoughOut = lerp(RoughOut, min(1.0, RoughOut + .035 + .12 * loss), grp * (1.0 - wetAll) * (1.0 - sheer));
+}
 // docs/lee-topside-patch/: Lumen's screen traces run before the water is drawn, so a reflection pointing steeply down found
 // the hull under it (a dark patch on a heeled boat's lee topsides). Past 15 deg below the horizon the lobe is rough enough
 // that Lumen takes its radiance cache, and the gloss lobe fades. Above it the trace finds no water and returns the sky,
 // so the reflection is dimmed to what the water would show there, its own Fresnel at that grazing angle (F0 and F90).
 // The water approximation is for paint. Applying its Fresnel to metal
 // multiplied the conductor reflectance by as little as 0.06 on lower faces.
-float guardS = guard * (1.0 - sheer) * (1.0 - Metal);
+float guardS = guard * (1.0 - sheer) * (1.0 - metalOut);
 RoughOut = lerp(RoughOut, max(RoughOut, 0.45), guardS);
 CoatOut *= saturate(1.0 - 1.25 * guardS) * (1.0 - cornerK);
 RoughOut = lerp(RoughOut, max(RoughOut, 0.55), cornerK);
-float fw = 0.02 + 0.98 * pow(1.0 - saturate(-rvw.z), 5.0);
-F90Out = lerp(1.0, fw + 0.04, saturate(belowHorizon * 8.0) * (1.0 - Metal));
+float3 waterRay = rvw;
+float waterSkin = grp * side * (1.0 - ox) * saturate(DetailOn);
+// INSERT_WATER_RETURN
+F90Out = lerp(1.0, fw + 0.04, saturate(belowHorizon * 8.0) * (1.0 - metalOut));
 F0Out *= F90Out;
 #if !RAYHITGROUPSHADER && !defined(LUMEN_CARD_CAPTURE)
 // Broaden the lobe when a pixel covers a substantial arc of a thin tube.
 // The full polish survives on resolved rims and flat machined faces.
 float3 spread = fwidth(n);
 float variance = min(0.012, dot(spread, spread) * 0.045);
-RoughOut = lerp(RoughOut, sqrt(sqrt(pow(RoughOut, 4.0) + variance)), Metal);
+RoughOut = lerp(RoughOut, sqrt(sqrt(pow(RoughOut, 4.0) + variance)), metalOut);
+// Broaden only the unresolved part of the rolled edge. This avoids a
+// one-pixel mirror highlight popping on and off while the boat rolls.
+FinishOut = lerp(FinishOut, sqrt(sqrt(pow(FinishOut, 4.0) + min(.00085, .10 * variance))), grp);
 #endif
 
 return normalize(n - grad);
@@ -3812,7 +3881,7 @@ def build_boat_surface(name, bend, packed=False, finishes=None):
                                         parameter_name="DeckVisibilityMap", texture=masks_default(), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
         finish_inputs["DeckSpan"] = scalar(mat, "DeckSpanCm", 0.0, -2400, 1100)
         finish_inputs["FleetSun"] = node(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -2400, 1220)
-    code = BOAT_CODE.replace("// @BOAT_FINISH@", J22_FINISH if finishes else FLEET_FINISH)
+    code = BOAT_CODE.replace("// INSERT_WATER_RETURN", WATER_RETURN).replace("// INSERT_PANE", PANE_FINISH).replace("// @BOAT_FINISH@", J22_FINISH if finishes else FLEET_FINISH)
     rope = packed and not finishes   # packed static rigging (ropework.py) on the fleet's packs
     code = code.replace("// INSERT_PACKED_ROPE", packed_rope_code() if rope else "")
     if finishes:
@@ -3824,8 +3893,8 @@ def build_boat_surface(name, bend, packed=False, finishes=None):
                + ["Surface", "GrainUp", "Depth", "DetailOn", "V", "SprayWet", "Rain", "Puddle", "Time", "GDF", "Wash", "WashSide"] + [pin for pin, _ in BOAT_DETAIL_MAPS]
                + [pin for pin, _ in BOAT_OWN_PINS] + ["PUV", "LUV2", "LUV3"] + [pin for pin, _ in BOAT_LAID_PARAMS]
                + ["NameTex", "NameRect", "NameColour", "NameSpan", "VC", "GrainScale", "PaintWear"] + list(finish_inputs)
-               + (list(ROPE_INPUTS) if rope else []),
-               F3, -900, 200, extra_outputs=[("AlbedoOut", F3), ("F0Out", F3), ("RoughOut", F1), ("CoatOut", F1), ("F90Out", F1)]
+               + (list(ROPE_INPUTS) if rope else []) + ["FilmR", "SeaWind", "SteelHull"],
+               F3, -900, 200, extra_outputs=[("AlbedoOut", F3), ("F0Out", F3), ("RoughOut", F1), ("CoatOut", F1), ("F90Out", F1), ("FinishOut", F1)]
                + ([] if finishes else [("FleetAO", F1)]))
     view = node(mat, unreal.MaterialExpressionCameraVectorWS, -1600, 1050)
     # Frigate: the grain's axis from the mesh's Grain colour attribute (white, the default without one, keeps the part's X).
@@ -3886,7 +3955,13 @@ def build_boat_surface(name, bend, packed=False, finishes=None):
     to_tangent.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_TANGENT)
     connect(c, "", to_tangent, "")
     connect(to_tangent, "", slab, "Normal")
-    connect(coat_r, "", slab, "Second Roughness")
+    wind = node(mat, unreal.MaterialExpressionCollectionParameter, -1600, 1450)
+    wind.set_editor_property("collection", world_collection())
+    wind.set_editor_property("parameter_name", "Wind")
+    connect(wind, "", c, "SeaWind")
+    connect(scalar(mat, "SteelHull", 0., -1600, 1540), "", c, "SteelHull")
+    connect(coat_r, "", c, "FilmR")
+    connect(c, "FinishOut", slab, "Second Roughness")
     connect(c, "CoatOut", slab, "Second Roughness Weight")
     MEL.connect_material_property(slab, "", unreal.MaterialProperty.MP_FRONT_MATERIAL)
     if bend:
@@ -4058,6 +4133,12 @@ def boat_instance(name, parent):
 
 
 def build_boat_library():
+    # A finish change only replaces the shared graphs. Preserve the existing slot tables.
+    if os.environ.get("FINISHES_ONLY") == "1":
+        build_boat_surface("M_BoatSurface", False)
+        build_boat_surface("M_BoatMast", True)
+        build_boat_surface("M_BoatPacked", False, packed=True)
+        return
     parents = {"M_BoatSurface": build_boat_surface("M_BoatSurface", False), "M_BoatMast": build_boat_surface("M_BoatMast", True)}
     for slot, (parent, *_rest) in BOAT_LIBRARY.items():
         mi = boat_instance(f"MI_Boat_{slot}", parents[parent])
@@ -10494,6 +10575,8 @@ def builder_hashes():
         if any("W" in uses[n] for n in seen):   # the wet world's HLSL (Tools/envloop/wet-world/wet_world.py)
             with open(W.__file__, encoding="utf-8") as f:
                 text += f.read()
+        if "BOAT_CODE" in seen:
+            text += WATER_RETURN + PANE_FINISH
         out[b] = hashlib.sha1(text.encode()).hexdigest()
     return out
 

@@ -1,4 +1,6 @@
 #include "Misc/AutomationTest.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Internationalization/Regex.h"
@@ -39,6 +41,30 @@ bool FVisualBoatShaderLiteralsTest::RunTest(const FString& Parameters)
 		AddError(FString::Printf(TEXT("BOAT_CODE: a conditional between bare literals (type them, 0.5f): %s"), *Literal.GetCaptureGroup(0)));
 	}
 	TestEqual(TEXT("bare-literal conditionals in BOAT_CODE"), Found, 0);
+	return true;
+}
+
+// Check the two shared maps and the finish control on every boat parent.
+// A disconnected clear coat can leave the base normal visible but lose the polish.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGelcoatTest, "SailingSim.Visual.Gelcoat", BoatShaderFlags)
+bool FGelcoatTest::RunTest(const FString&)
+{
+	for (const TCHAR* Name : { TEXT("Surface"), TEXT("Mast"), TEXT("Packed") })
+	{
+		const FString Path = FString(TEXT("/Game/Boats/Materials/M_Boat")) + Name;
+		const UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, *Path);
+		if (!TestNotNull(Path, Mat)) continue;
+		float Value = 0.f;
+		TestTrue(Path + TEXT(" clear coat"), Mat->GetScalarParameterValue(TEXT("ClearCoatRoughness"), Value) && Value > 0.f);
+	}
+	for (const TCHAR* Kind : { TEXT("N"), TEXT("M") })
+	{
+		const FString Path = FString(TEXT("/Game/Boats/Detail/T_Detail_Gelcoat_")) + Kind;
+		const UTexture2D* Map = LoadObject<UTexture2D>(nullptr, *Path);
+		if (!TestNotNull(Path, Map)) continue;
+		TestFalse(Path + TEXT(" linear"), Map->SRGB != 0);
+		TestTrue(Path + TEXT(" compression"), Map->CompressionSettings == (Kind[0] == 'N' ? TC_Normalmap : TC_Masks));
+	}
 	return true;
 }
 

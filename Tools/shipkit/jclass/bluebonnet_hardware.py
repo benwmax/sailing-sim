@@ -89,7 +89,45 @@ def winch_trim(part, c, size):
                        (.024, .003)], n=32, ring=True)
 
 
+def port_trim():
+    """Bronze keeper, dark bedding and six flush slotted heads on the doghouse rim."""
+    d = deck.DK["doghouse"]
+    x, L, W, r = d["x"], d["length"], d["width"], d["corner"]
+    k = np.tan(np.radians(d["tumblehome_deg"]))
+    shape = deck.rshape_dense(x, 0., L, W, r, 8)
+    walls = deck.HouseWalls(shape, x, L, W, r, d["door_width"]+.005,
+                            lambda zz: -k * (np.asarray(zz) - deck.centre_z(x)))
+    trim = SparPart("GamePortTrim")
+    sample = SparPart("GamePortSample")
+    for i, (station, z, size, _) in enumerate(deck.doghouse_openings(d, walls)):
+        o, u, v, n = walls.frame(station, z)
+        w, h, radius = size
+        def rim(a):
+            return deck.rrect(0., 0., w+2*a, h+2*a, radius+a, 4)
+        def put(data, slot):
+            trim.add(*data, slot)
+            if not i:
+                sample.add(*data, slot)
+        if not i:
+            sample.add(*deck.slab(rim(.004), o, u, v, n, -.004, .002), "CabinWindow")
+            sample.add(*deck.ring_slab(rim(.018), rim(0.), o, u, v, n, -.004, .007), "Bronze")
+        put(deck.ring_slab(rim(.001), rim(-.004), o, u, v, n, .001, .005), "Black")
+        profile = [(.004,.006),(.004,.008),(.002,.009),(-.0005,.009),(-.0015,.007),(-.0015,.004)]
+        rows = [o + a[:, :1]*u + a[:, 1:]*v + b*n for a,b in [(rim(t), depth) for t,depth in profile]]
+        put(deck.loft_rings(rows, closed=True), "Gilt")
+        for side in (-1, 1):
+            for j in (-1, 0, 1):
+                c = o + u*j*(w*.5-radius) + side*v*(h*.5+.011)
+                put(deck.revolve([(.004,.006),(.004,.0075),(.003,.008)], c, n, u, 12), "Gilt")
+                a = .57*(j+side)
+                blade = np.cos(a)*u + np.sin(a)*v
+                slot = np.array([[-3.,-.45],[3.,-.45],[3.,.45],[-3.,.45]])*.001
+                put(deck.slab(slot, c, blade, np.cross(n,blade), n, .0078, .0082), "Black")
+    return trim, sample
+
+
 def trim_parts():
+    yield from port_trim()
     part = SparPart("GameDeckTrim")
     for sd, _ in SIDES:
         for spec in HW["cleats"]["places"].values():

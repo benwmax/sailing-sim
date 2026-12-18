@@ -3,6 +3,7 @@ Nanite on the rigid parts, the MI_Boat_* material library assigned by slot name,
 sockets (from <Boat>_sockets.json). Run by scripts/make-boat-models.sh after scripts/make-content.sh."""
 import json
 import os
+import runpy
 
 import unreal
 
@@ -475,7 +476,7 @@ def sail_sample(mesh, entry):
 
 
 def import_hr69():
-    """The yacht uses packed cabin finishes and the hero's two-sided acrylic shader."""
+    """The yacht uses packed cabin finishes and the shared glazing shader."""
     dest = "/Game/Boats/HR69"
     oak, teak = yacht_wood(dest)
     deck = yacht_deck(dest, teak)
@@ -511,9 +512,7 @@ def import_hr69():
                              ("Rope", "B", (.48, 20, 0, 0)),
                              ("Stainless", "A", (.24, 1, 0, 0))):
         mel.set_material_instance_vector_parameter_value(wheel, f"P{entries.index(slot)}{pin}", unreal.LinearColor(*value))
-    glass = material("MI_HR69Glass", "/Game/Boats/J22Hero/M_J22HeroGlass")
-    mel.set_material_instance_scalar_parameter_value(glass, "Opacity", 0.52)
-    mel.set_material_instance_vector_parameter_value(glass, "Color", unreal.LinearColor(.026, .060, .083, 1))
+    glass = runpy.run_path(os.path.join(REPO, "scripts", "boat_glazing.py"))["yacht"]()
     for mi in (cabin, glass, helm, wheel):
         mel.update_material_instance(mi)
         unreal.EditorAssetLibrary.save_loaded_asset(mi)
