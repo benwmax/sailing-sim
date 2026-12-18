@@ -67,7 +67,8 @@ bool FVisualSailRigTest::RunTest(const FString& Parameters)
 	const UMaterialInterface* Main = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MI_Sail_Main.MI_Sail_Main"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	if (TestNotNull(TEXT("MI_Sail_Main"), Main))
 	{
-		float Detail = -1.f, Age = 0.f, Care = -1.f;
+		float Detail = -1.f, Age = 0.f, Care = -1.f, Pennant = -1.f;
+		TestTrue(TEXT("Other classes keep their own insignia"), Main->GetScalarParameterValue(TEXT("Pennant"), Pennant) && Pennant == 0.f);
 		TestTrue(TEXT("M_SailCloth has Detail (off unless the pawn turns it on)"), Main->GetScalarParameterValue(TEXT("Detail"), Detail) && Detail == 0.f);
 		TestTrue(TEXT("M_SailCloth has Age (unset)"), Main->GetScalarParameterValue(TEXT("Age"), Age) && Age < 0.f);
 		TestTrue(TEXT("M_SailCloth has Care"), Main->GetScalarParameterValue(TEXT("Care"), Care) && Care >= 0.f);

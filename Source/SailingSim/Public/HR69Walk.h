@@ -41,4 +41,48 @@ namespace HR69Walk
 		}
 		return P;
 	}
+
+	// Aft of the coachroof, facing down the starboard boarding ladder.
+	constexpr double LadderY = 1.2135;
+	constexpr double TopX = -10.72;
+	constexpr double BottomX = -11.59;
+	inline FVector2D DeckEntrance() { return FVector2D(-8.79, LadderY); }
+
+	inline bool OnStern(FVector2D P, bool bLowered)
+	{
+		if (P.X >= TopX)
+		{
+			// Stay inboard of cleats, backstays and the two gate braces.
+			if (P.X > -8.64 || FMath::Abs(P.Y) > (P.X > -10.05 ? 2.17 : 1.66)) return false;
+			if (P.X < -10.55 && FMath::Abs(P.Y) < .83) return false;
+			return P.X > -10.38 || FMath::Abs(FMath::Abs(P.Y) - .826) > .17;
+		}
+		if (!bLowered || P.X < -11.775 || FMath::Abs(P.Y) > 1.48) return false;
+		// Pass between the two rails until the bottom step. The outer strip
+		// connects the foot of the ladder to the clear teak on the port side.
+		return FMath::Abs(P.Y - LadderY) <= .125 || P.X <= BottomX ||
+			(P.X <= -11.10 && P.Y <= .78);
+	}
+
+	inline double DeckHeight(FVector2D P)
+	{
+		if (P.X < TopX && P.Y <= .78) return .45;
+		const double T = FMath::Clamp((TopX - P.X) / (TopX - BottomX), 0., 1.);
+		// Round off the two landings while following the slope of the treads.
+		return 1.92 - 1.47 * (.55 * T + .45 * T * T * (3. - 2. * T));
+	}
+
+	inline FVector2D MoveOnStern(FVector2D P, FVector2D Delta, bool bLowered)
+	{
+		const int32 Steps = FMath::Max(1, FMath::CeilToInt(Delta.Size() / .025));
+		Delta /= Steps;
+		for (int32 I = 0; I < Steps; ++I)
+		{
+			const bool bClimbing = P.X < TopX && P.X > BottomX && P.Y > .78;
+			const double X = P.X + Delta.X * (bClimbing ? .36 : 1.);
+			if (OnStern({X, P.Y}, bLowered)) P.X = X;
+			if (OnStern({P.X, P.Y + Delta.Y}, bLowered)) P.Y += Delta.Y;
+		}
+		return P;
+	}
 }

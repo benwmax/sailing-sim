@@ -483,7 +483,7 @@ private:
 	// and rudder meshes and the rig lines drawn from their sockets instead of the procedural hull and shapes.
 	// bOwnOutboard: the hull carries its own outboard (the pawn draws no stand-in box on the transom). bTravelerBridge: the
 	// cockpit has the light J/22's traveler bridge for the crew's feet (FCrewGround; the hero's track is on the sole).
-	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; UStaticMesh* Cockpit = nullptr; UStaticMesh* Traveler = nullptr; UStaticMesh* SheetBlock = nullptr; UStaticMesh* ReturnBlock = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
+	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; UStaticMesh* Cockpit = nullptr; UStaticMesh* Transom = nullptr; TArray<UStaticMesh*> PlatformParts; UStaticMesh* Traveler = nullptr; UStaticMesh* SheetBlock = nullptr; UStaticMesh* ReturnBlock = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
 	FBoatModelMeshes ModelMeshesFor(Sailing::EBoatType Type) const;
 	/** Whether this boat draws the rebuilt Catalina 22 (/Game/Boats/C22Hero, docs/c22-12) rather than the fleet model. */
 	bool UseC22Hero(Sailing::EBoatType Type) const;
@@ -639,14 +639,16 @@ private:
 	/** Visual V7: the cockpit view (the helm's eyes): a filtered copy of the boat's accelerations moves the head, it
 	 *  leans a little into the heel (bounded so the instruments stay readable and the horizon honest). */
 	bool bCockpit = false;
-	bool bCabinWalk = false;
-	FVector2D CabinPosition = FVector2D::ZeroVector;
+	enum class EWalkArea : uint8 { None, Cabin, Stern };
+	EWalkArea WalkArea = EWalkArea::None;
+	FVector2D WalkPosition = FVector2D::ZeroVector;
 	FVector CockpitAccel = FVector::ZeroVector, CockpitPrevVel = FVector::ZeroVector, CockpitHead = FVector::ZeroVector;
 	float CockpitRoll = 0.f;
 	FCockpitEye CockpitEye;                  // docs/cockpit-tack/: the steadied eye through a crossing
 	float CockpitLastYaw = 0.f;
 	double CockpitLookedAt = -1e9;           // when the player last turned the view
-	void EnterCabin();
+	void EnterWalk(EWalkArea Area);
+	friend class FHR69PlatformTest;
 	void UpdateCockpitCamera(float DeltaSeconds);
 	// Camera views slice 4 (ChaseCamera::MountFor): the mounted camera in use (Chase: none), placed in the world each frame
 	// by UpdateMountedCamera on the pawn's own Camera (photo mode opens from it, as from the others).
@@ -1111,6 +1113,10 @@ private:
 	bool bTravelerHook = false;
 	static constexpr float TravelerHookBiteCm = 5.35f;
 	/** The Veyrholm 69's modelled mainsheet blocks (boom swivel and car), set by HR69Rig::FTackle each frame. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ClosedTransom;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PlatformParts;
+	double PlatformPhase = 0.;
+	void UpdatePlatform(float DeltaSeconds);
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> UpperSheetBlock;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LowerSheetBlock;
 	/** The mast's bending materials: the spar's slot (and on the Veyrholm 69 every slot: terminals and isolators bend too). */

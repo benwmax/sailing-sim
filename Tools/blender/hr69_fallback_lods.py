@@ -9,6 +9,7 @@ tracing mesh, built by Unreal's ordinary path) and scripts/import_hr69_hires.py 
 so Nanite keeps every triangle."""
 import math
 import os
+import struct
 import sys
 
 import bmesh
@@ -16,7 +17,10 @@ import bpy
 
 # Share of each part's triangles the fallback keeps (its seams and fittings legible), under the test's 40,000 budget.
 TARGETS = {"SM_HR69_Boom": .6, "SM_HR69_Interior": .07, "SM_HR69_Cockpit": .24,
-           "SM_Veyrholm_MastWinchesAndHalyardOrganisers": .60}
+           "SM_Veyrholm_MastWinchesAndHalyardOrganisers": .60,
+           # The ground tackle (bow roller, anchor and chain): the importer's .38 of Nanite's own simplifier had left one
+           # collapsed tangent frame in a build now and then (SailingSim.Visual.HR69Fallback, Dec 18); same share here.
+           "SM_Veyrholm_BowRollerAndAnchor": .38}
 BUDGET = 39000
 # The exporter's own settings (build_fleet.py export_fbx), so the round trip keeps her frame.
 AXES = dict(axis_forward="X", axis_up="Z", bake_space_transform=True)
@@ -81,15 +85,33 @@ for name in names:
     bm = bmesh.new()
     bm.from_mesh(me)
     uv = bm.loops.layers.uv.active
-    fixed = 0
+    # The area is judged on UVs as Unreal keeps them, at half precision (a sliver with float area can still close up
+    # there). A face the box projection doesn't open either gets the projection about its first corner, where half
+    # floats are fine-grained; a sliver's texture is never seen.
+    def half(x):
+        return struct.unpack("e", struct.pack("e", x))[0]
+
+    def closed(f):
+        a, b, c = ((half(l[uv].uv.x), half(l[uv].uv.y)) for l in f.loops[:3])
+        return abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) < 1e-10
+
+    def project(f, local):
+        ax = max(range(3), key=lambda i: abs(f.normal[i]))
+        pick = (lambda co: (co.y, co.z)) if ax == 0 else ((lambda co: (co.x, co.z)) if ax == 1 else (lambda co: (co.x, co.y)))
+        o = pick(f.loops[0].vert.co) if local else (0.0, 0.0)
+        for l in f.loops:
+            p = pick(l.vert.co)
+            l[uv].uv = (p[0] - o[0], p[1] - o[1])
+
+    fixed = local = 0
     for f in bm.faces:
-        a, b, c = (l[uv].uv for l in f.loops[:3])
-        if abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) < 1e-10:
-            ax = max(range(3), key=lambda i: abs(f.normal[i]))
-            for l in f.loops:
-                co = l.vert.co
-                l[uv].uv = (co.y, co.z) if ax == 0 else ((co.x, co.z) if ax == 1 else (co.x, co.y))
+        if closed(f):
+            project(f, False)
             fixed += 1
+            if closed(f):
+                project(f, True)
+                local += 1
+    still = sum(1 for f in bm.faces if f.calc_area() > 1e-12 and closed(f))   # (degenerate faces: dropped on import)
     bm.to_mesh(me)
     bm.free()
     try:
@@ -103,6 +125,6 @@ for name in names:
     lod_tris, lod_slots, llo, lhi = stats(load(out))
     shift = max(max(abs(llo[i] - lo[i]), abs(lhi[i] - hi[i])) for i in range(3))
     print(f"HR69 LOD0: {name} {tris} -> {lod_tris} triangles, slots {len(slots)} -> {len(lod_slots)}, "
-          f"UVs re-projected {fixed}, bounds moved {shift * 1000:.1f} mm")
-    if lod_tris > BUDGET or lod_slots != slots or shift > .05:
+          f"UVs re-projected {fixed} ({local} about a corner, {still} still closed at half precision), bounds moved {shift * 1000:.1f} mm")
+    if lod_tris > BUDGET or lod_slots != slots or shift > .05 or still:
         raise SystemExit(f"HR69 LOD0: {name} failed its checks")

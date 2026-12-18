@@ -21,7 +21,12 @@ def pack_slots(me, keep=(), packs=None):
     Returns the new slot names."""
     entry = {slot: (pack, k) for pack, entries in (packs or PACKS).items() for k, slot in enumerate(entries)}
     names = [m.name.split(".")[0] if m else "" for m in me.materials]
-    uv = me.uv_layers.new(name="Pack")
+    # Upholstery and ropework store their panel and colourway codes in V. A new layer defaults
+    # to the previous UV map on some Blender versions, so explicitly zero it.
+    uv = me.uv_layers.get("Pack")
+    authored = uv is not None
+    if not authored:
+        uv = me.uv_layers.new(name="Pack")
     order, new_index, faces = [], {}, []
     for p in me.polygons:
         slot = names[p.material_index]
@@ -31,7 +36,7 @@ def pack_slots(me, keep=(), packs=None):
             order.append(pack)
         faces.append(new_index[pack])
         for li in p.loop_indices:
-            uv.data[li].uv = (float(k), 0.0)
+            uv.data[li].uv = (float(k), uv.data[li].uv.y if authored else 0.0)
     me.materials.clear()   # (resets every face's index: set them after)
     for name in order:
         me.materials.append(bpy.data.materials.get(name) or bpy.data.materials.new(name))

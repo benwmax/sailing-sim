@@ -89,7 +89,7 @@ void FSailCloth::Init(const FSailGeometry& InGeo, ESailKind InKind)
 			const double U = double(C) / (Cols - 1);
 			UVMeters[Index(R, C)] = FVector2D(U * RowChord[R], V * (ZHead - ZFoot));
 			UVNormal[Index(R, C)] = FVector2D(U, V);
-			UVLeech[Index(R, C)] = FVector2D((1.0 - U) * RowChord[R], 0.0);
+			UVLeech[Index(R, C)] = FVector2D((1.0 - U) * RowChord[R], RowChord[0]);
 		}
 	}
 }

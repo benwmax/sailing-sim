@@ -2,14 +2,18 @@
 Called by build_fleet.py. See docs/hr69 for the plans, photo key and reconstruction notes.
 """
 from bisect import bisect_left
-from math import ceil, cos, sin, pi, atan2
+from math import cos, sin, pi
 from pathlib import Path
 import re
 import json
 import boat_packs
 from hr69_rig import Rig
+from hr69_deck import Deck
+from hr69_stern import Stern, rake
 import hr69_helm
+import ropework as rope
 from hr69_inventory import Inventory
+from upholstery import panel_grid, drape, PILLOW
 from hr69_joinery import Joinery, X, Y, Z
 
 from mathutils import Vector
@@ -118,7 +122,7 @@ class Yacht:
                     points = [(u,v*s,z) for u,v,z in [l[j],r[j],r[j+1],l[j+1]]]
                     slot = {20:'Bootstripe',22:'Bootstripe',24:'Bootstripe',33:'CoveStripe'}.get(j, 'Antifouling' if j < 20 else 'Topsides')
                     if j==33 and x < -9.78:
-                        if x > -9.96:
+                        if r[0][0] == -9.78:
                             f.oface(h,points[1:],slot,(0,s,0))
                             points = [points[0],points[1],points[3]]
                         slot='Topsides'
@@ -144,7 +148,14 @@ class Yacht:
         f,h = self.f,self.h
         # Planks laid around the coachroof with visible caulking and flush skylights.
         hatches = [(1.99,.91,.57,.54),(3.64,.84,.45,.31),(5.00,0,.52,.58),(5.61,0,.52,.58)]
+        gear=Deck(self)
+        spring=5.97
+        def plank(u,v):
+            if u>spring and v:
+                v=max(.054,v-(self.w(spring)-self.w(u)))
+            return min(v,self.w(u))
         xs = sorted(set(self.xs+[-8.42,.95]+[x+q*l/2 for x,y,l,w in hatches for q in (-1,1)]))
+        rail_stations=sorted(set(xs+[spring]))
         for s in (-1,1):
             for a,b in zip(xs,xs[1:]):
                 x = (a+b)/2
@@ -152,95 +163,33 @@ class Yacht:
                 gaps = [(y-w/2,y+w/2) for cx,y,l,w in hatches if abs(cx-x)<l/2]
                 ys = sorted(set([inner,3]+[y for i in range(1,36) for y in (i*.085,i*.085+.005) if y>inner]+
                                 [v for g in gaps for v in g if v>inner]))
-                for c,d in zip(ys,ys[1:]):
-                    if c >= max(self.w(a),self.w(b)): break
-                    pane = any(lo <= (c+d)/2 <= hi for lo,hi in gaps)
-                    slot = GLASS if pane else (DARK if int((c+d)/2/.085) and (c+d)/2%.085<.005 else TEAK)
-                    f.oface(self.g if pane else h, [(u,s*min(v,self.w(u)),self.z(u)) for u,v in [(a,c),(b,c),(b,d),(a,d)]],slot,(0,0,1))
-                    if not pane and -8.6 < x < 6.7:
-                        f.oface(self.m,[(u,s*min(v,self.w(u)),self.z(u)-.028) for u,v in [(a,c),(b,c),(b,d),(a,d)]],IVORY,(0,0,-1))
-            f.bar(h,[(x,s*(self.w(x)-.041),self.z(x)+.024) for x in xs],[(.085,.063)]*len(xs),TEAK)
+                # Split only the walking surface where the planks start to spring
+                # inwards. The headliner below follows the original hull stations.
+                spans=[(a,spring),(spring,b)] if a<spring<b else [(a,b)]
+                for start,end in spans:
+                    for c,d in zip(ys,ys[1:]):
+                        if c >= max(self.w(min(spring,start)),self.w(min(spring,end))): break
+                        pane = any(lo <= (c+d)/2 <= hi for lo,hi in gaps)
+                        slot = GLASS if pane else (DARK if int((c+d)/2/.085) and (c+d)/2%.085<.005 else TEAK)
+                        f.oface(self.g if pane else h, [(u,s*plank(u,v),self.z(u)) for u,v in
+                                [(start,c),(end,c),(end,d),(start,d)]],slot,(0,0,1))
+                if -8.6 < x < 6.7:
+                    for c,d in zip(ys,ys[1:]):
+                        if c >= max(self.w(a),self.w(b)): break
+                        if any(lo <= (c+d)/2 <= hi for lo,hi in gaps): continue
+                        f.oface(self.m,[(u,s*min(v,self.w(u)),self.z(u)-.028) for u,v in
+                                [(a,c),(b,c),(b,d),(a,d)]],IVORY,(0,0,-1))
+            f.bar(h,[(x,s*(self.w(x)-.041),self.z(x)+.024) for x in rail_stations],
+                  [(.085,.063)]*len(rail_stations),TEAK)
             for x,y,l,w in hatches:
                 if not y and s<0: continue
                 self.parts.cabin('HatchTrimAndLatches',self.joinery.hatch,x,y*s,l,w)
-                self.outline(h,(x,y*s,self.z(x)+.006),(l,w),DARK,.022)
-                for v in (-.12,.12):
-                    f.box(h,(x-l/2,s*y+v,self.z(x)+.021),(.063,.054,.018),STEEL)
-            for x,y,l,w in [(-9.55,.54,.79,.83),(-9.62,2.15,.98,.48),(7.55,.34,.82,.6)]:
-                self.outline(h,(x,y*s,self.z(x)+.009),(l,w),DARK,.007)
-                f.lathe(h,x-l*.38,y*s,[(.032,self.z(x)+.001),(.032,self.z(x)+.016),(0,self.z(x)+.016)],STEEL)
-            # Gates, sockets, double lifelines and rigid pushpit/pulpit.
-            rails = [-9.64,-8.18,-6.12,-4.12,-3.14,-1.05,.94,3,5.09,7.10,8.70,9.68]
-            points = [(x,s*(self.w(x)-.105),self.z(x)) for x in rails]
-            for x,y,z in points:
-                f.kit_part('Stanchion',x,y,z,height=.735)
-            for dz in (.375,.735):
-                pp = [(x,y,z+dz) for x,y,z in points]
-                f.tube(h,pp[:-1],.0055,STEEL,6)
-            for x in (-10.1,-9.39,-3.56,8.82):
-                f.cleat(x,s*(self.w(x)-.22),self.z(x),atan2(s*(self.w(x+.1)-self.w(x-.1)),.2),.25)
-            f.socket('Backstay_'+('S' if s>0 else 'P'),(-10.28,s*2.14,self.z(-10.28)+.08))
-            f.tube(h,[(-10.28,s*2.14,self.z(-10.28)),(-10.22,s*2.13,self.z(-10.28)+.18)],.039,STEEL)
-        self.outline(h,(-10.51,0,self.z(-10.51)+.008),(.56,3.11),DARK,.009)
-        self.stern()
-        self.foredeck()
-
-    def stern(self):
-        """The swim ladder is stowed inside the flush garage door when sailing."""
-        import bpy
-        f,h=self.f,self.h
-        x=-10.96
-        # Split the transom across the centreline to carry the camber of the door.
-        sec=self.section(x)
-        levels=sorted([sec[0][0]]+between(.265,self.z(x),33))
-        for a,b in zip(levels,levels[1:]):
-            for t,u in zip(between(-1,1,30),between(-1,1,30)[1:]):
-                f.oface(h,[(x,v*sample(sec,z),z) for z,v in [(a,t),(b,t),(b,u),(a,u)]],'Topsides',(-1,0,0))
-        outline=f.rounded(-1.50,.50,1.50,1.65,.063,7)
-        # Draw the reveal in narrow strips so it follows the curvature in plan.
-        path=[]
-        for a,b in zip(outline,outline[1:]+outline[:1]):
-            n=max(1,ceil((Vector(a)-Vector(b)).length/.07))
-            path.extend([(x-.005,mix(a[0],b[0],t),mix(a[1],b[1],t)) for t in between(0,1,n)[:-1]])
-        f.tube(h,path+[path[0]],.008,'Rubber',8,False)
-        for s in (-1,1):
-            for y in (.59,1.16):
-                f.box(h,(x-.011,s*y,.517),(.023,.165,.036),STEEL)
-            self.soft(h,(x-.013,s*.644,1.774),(.026,.092,.049),STEEL,.011)
-            f.tube(h,[(x-.02,s*.644,1.774),(x-.032,s*.644,1.774)],.016,GRP)
-            f.tube(h,[(-10.51,s*1.52,1.90),(-10.51,s*1.52,2.61),(-10.50,s*1.58,2.667),
-                      (-10.48,s*2.23,2.667),(-10.43,s*2.39,2.667),(-10.28,s*2.47,2.667),(-9.64,s*2.49,2.66)],.018,STEEL)
-            f.tube(h,[(-10.51,s*1.52,2.29),(-10.48,s*2.23,2.29),(-10.43,s*2.39,2.29),
-                      (-10.28,s*2.47,2.29),(-9.64,s*2.49,2.30)],.014,STEEL)
-            for y in (1.52,2.30):
-                f.lathe(h,-10.51,s*y,[(.048,1.90),(.048,1.93),(.025,1.943),(.021,1.992)],STEEL)
-            f.tube(h,[(-10.51,s*2.30,1.925),(-10.475,s*2.30,2.667)],.018,STEEL)
-            for dz in (.375,.735):
-                f.tube(h,[(-10.51,s*1.52,1.932+dz),(-10.51,0,1.90+dz)],.005,STEEL,8)
-                f.tube(h,[(-10.51,s*1.45,1.93+dz),(-10.51,s*1.28,1.927+dz)],.012,STEEL)
-            # Hydraulic tensioners aligned to the real backstay sockets.
-            origin=Vector((-10.28,2.14*s,self.z(-10.28)+.08))
-            line=(Vector((.936,0,31.32))-origin).normalized()
-            self.parts.deck('BackstayTensioner',self.rig.tensioner,origin,line)
-        f.bar(h,[(x+.047,v,self.z(x)+.01) for v in between(-2.58,2.58,46)],[(.094,.041)]*47,TEAK)
-        # Blender's built-in lettering is triangulated into the gelcoat band pack.
-        font=bpy.data.curves.new('Transom legend','FONT')
-        font.body='Veyrholm 69'   # the game's name for her, never the builder's
-        font.align_x='CENTER'
-        font.align_y='CENTER'
-        font.space_character=1.04
-        font.resolution_u=6
-        ob=bpy.data.objects.new('Yard lettering',font)
-        bpy.context.collection.objects.link(ob)
-        bpy.context.view_layer.update()
-        me=ob.to_mesh()
-        scale=min(1.93/ob.dimensions.x,.215/ob.dimensions.y)
-        for face in me.polygons:
-            f.oface(h,[(x-.008,me.vertices[k].co.x*scale,1.13+me.vertices[k].co.y*scale) for k in face.vertices],
-                    'CoveStripe',(-1,0,0))
-        ob.to_mesh_clear()
-        bpy.data.objects.remove(ob,do_unlink=True)
-        bpy.data.curves.remove(font)
+                gear.show('SkylightFrameAndDogs',gear.hatch,x,s*y,l,w)
+        gear.nibbing(spring)
+        gear.furniture()
+        gear.rails()
+        gear.bow()
+        self.transom,self.platform=Stern(self).build()
 
     def mouldings(self):
         # Round the transom quarters, with a slight rake below the garage door.
@@ -250,7 +199,7 @@ class Yacht:
                 x,y,z=vert.co
                 if x< -10.54:
                     t=min(1,(-10.54-x)/.42)
-                    vert.co.x+=t*t*(.20*(abs(y)/2.6)**3+.11*(abs(y)/2.6)**14+.16*max(0,(1.92-z)/1.70)**3)
+                    vert.co.x+=t*t*rake(y,z)
                 # Fillet the four corners of the coachroof, including the return
                 # and the trim. Keep a constant flat land for the hatch surrounds.
                 if z>2.02 and abs(y)>1.32 and abs(y)<1.93:
@@ -258,57 +207,6 @@ class Yacht:
                         dist=sign*(x-end)
                         if -.37<dist<.22:
                             vert.co.x-=sign*.19*((dist+.37)/.54)**2*((abs(y)-1.32)/.55)**3
-
-    def foredeck(self):
-        f,h=self.f,self.h
-        with self.parts.record('Deck','BowRollerAndAnchor',h):
-            # Recessed stainless channel, cheeks and twin nylon rollers, lock pin and bobstay.
-            f.bar(h,[(9.48,0,2.145),(9.88,0,2.177),(10.29,0,2.196),(11.20,0,2.22),(11.26,0,2.225)],
-                  [(.45,.097),(.47,.147),(.33,.14),(.23,.103),(.184,.08)],GRP,20)
-            for s in (-1,1):
-                f.slab(h,[(10.52,2.234),(10.65,2.171),(11.245,2.17),(11.272,2.262),(11.208,2.318),(10.7,2.30)],s*.105,.013,STEEL)
-                for x in (10.75,11.18):
-                    f.tube(h,[(x,s*.102,2.242),(x,s*.128,2.242)],.019,STEEL,6)
-                f.ttube(h,[(9.97,s*.037,.46),(10.12,s*.035,.67),(11.02,s*.033,1.958),(11.18,s*.033,2.17)],
-                        [.018,.012,.012,.021],STEEL)
-                f.tube(h,[(8.7,s*(self.w(8.7)-.105),self.z(8.7)+.735),(9.68,s*(self.w(9.68)-.105),2.89),
-                          (9.98,s*.214,2.90),(10.032,s*.208,2.85),(10.032,s*.208,2.595),
-                          (9.985,s*.214,2.531),(9.68,s*(self.w(9.68)-.105),2.531)],.017,STEEL)
-                f.tube(h,[(9.99,s*.212,2.54),(9.86,s*.168,2.18)],.016,STEEL)
-                f.tube(h,[(9.685,s*.20,2.85),(9.75,s*.20,2.85)],.034,DARK)
-                f.tube(h,[(9.745,s*.20,2.85),(9.761,s*.20,2.85)],.028,GRP)
-            for x in (10.75,11.18):
-                f.ttube(h,[(x,y,2.242) for y in (-.10,-.07,0,.07,.10)],[.055,.055,.024,.055,.055],DARK,18)
-            # Plough anchor: swept cheeks, hollow shank, toe, pin and chain swivel.
-            f.bar(h,[(10.41,0,2.305),(10.69,0,2.31),(11.19,0,2.31),(11.305,0,2.25),(11.349,0,2.067)],
-                  [(.036,.035),(.035,.067),(.036,.096),(.034,.116),(.043,.12)],STEEL,12)
-            for s in (-1,1):
-                pts=[(10.65,.007*s,1.952),(11.40,0,2.065),(11.54,.20*s,2.073),(11.535,.30*s,1.974),
-                     (11.35,.254*s,1.91),(10.78,.085*s,1.947)]
-                for i in range(1,5): f.oface(h,[pts[0],pts[i],pts[i+1]],STEEL,(0,0,-1))
-                f.tube(h,pts+[pts[0]],.009,STEEL,7,False)
-            f.tube(h,[(10.22,0,2.29),(10.49,0,2.304)],.024,STEEL)
-            # Lead the chain to starboard of the furler. Sample the links and
-            # their guide on one centreline so the vertical links sit in the slot.
-            guide=[(8.64,.117,2.191),(8.95,.174,2.197),(9.31,.214,2.213),
-                   (9.715,.214,2.239),(9.93,.157,2.255),(10.22,0,2.272)]
-            f.bar(h,guide,[(.108,.036)]*len(guide),STEEL)
-            for sign in (-1,1):
-                f.bar(h,[(x,y+sign*.048,z+.023) for x,y,z in guide],[(.011,.028)]*len(guide),STEEL)
-            for j in range(36):
-                x=8.64+.045*j
-                y=sample([(x0,y0) for x0,y0,z0 in guide],x)
-                z=sample([(x0,z0) for x0,y0,z0 in guide],x)
-                f.ring(h,(x,y,z+.031),(0,j%2,1-j%2),.029,.0065,STEEL,12,6)
-            for x,r in [(8.64,.125),(8.97,.082)]:
-                z=self.z(x)
-                for a,b,ra,rb,mat in [(0,.025,1.18,1.15,STEEL),(.025,.08,1,.72,DARK),(.08,.103,.72,1,STEEL),
-                                      (.103,.132,1,.7,STEEL),(.132,.165,.7,1,DARK),(.165,.25,1,.65,STEEL)]:
-                    f.lathe(h,x,0,[(ra*r,z+a),(rb*r,z+b),(0,z+b)],mat,32)
-                f.lathe(h,x,0,[(.034,z+.25),(.034,z+.27),(0,z+.27)],DARK,8)
-            for s in (-1,1):
-                f.kit_part('DeckPlate',8.31,s*.32,self.z(8.31))
-        self.parts.deck('HeadsailFurler',self.rig.furler)
 
     def coachroof(self):
         """Raked ports and rolled shoulder, from the broadside on brochure p.6."""
@@ -473,26 +371,34 @@ class Yacht:
                 for i in (-1,1):
                     f.lathe(h,x+dx,y+s*(-.057+i*.087),[(.039,2.285),(.041,2.292),(.033,2.30),(0,2.30)],STEEL,24)
                     f.lathe(h,x+dx,y+s*(-.057+i*.087),[(.029,2.299),(.027,2.306),(0,2.306)],DARK,20)
-            f.kit_part('Winch70',x,y,2.285,yaw=-s*.7,scale=1.12)
-            # Four wraps and the turn over the self tailer, down to the hanging coil.
-            wrap=[]
-            for a in between(0,8*pi,128):
-                r=.121-.006*a/(8*pi)
-                wrap.append((x+r*cos(a),y+s*r*sin(a),2.391+a*.003))
-            wrap.extend([(x+.109,y+.034*s,2.50),(x+.098,y+.088*s,2.552),(x+.03,y+.13*s,2.554),
-                         (x-.066,y+.116*s,2.554),(x-.119,y+.051*s,2.553),(x-.235,y-.053*s,2.49),
-                         (x-.36,y-.121*s,2.344),(x-.41,y-.137*s,2.21)])
-            f.tube(h,wrap,.010,'Rope',8)
-            for j in range(5):
-                path=[]
-                for a in between(0,2*pi,42):
-                    path.append((x-.454+(.059+j*.009)*sin(a)*(1-.43*cos(a)),s*(1.853+j*.014+.02*sin(2*a)-.061*cos(a)),
-                                 2.089+(.169-.008*j)*cos(a)))
-                f.tube(h,path,.008,'Rope',7,False)
-            f.tube(h,[(x-.454,1.805*s,2.26),(x-.454,1.815*s,2.322),(x-.454,1.693*s,2.329)],.012,STEEL)
-            for z in (2.174,2.19):
-                f.ring(h,(x-.454,1.864*s,z),(0,0,1),.069,.008,DARK,22)
-            f.socket('JibWinch_'+tag,(x,y,2.42))
+            base = Vector((x,y,2.285))
+            d, scale = .018, 1.12
+            # Both primaries turn clockwise. Tangent from the car, in plan.
+            start = rope.entry_angle(base,self.rig.genoa_lead(s),scale,d)
+            # The port tail comes off inboard. On starboard it turns aft
+            # before crossing to the keeper. Leave room under the stripper.
+            release = pi/2 + (-.60 if s<0 else .27)
+            arm = release + (.735 if s<0 else .76)
+            f.kit_part('Winch70',*base,yaw=arm,scale=scale)
+            wrap = rope.winch70(base,Z,X,scale,d,start,release,4)
+            f.socket('JibWinch_'+tag,wrap[0])
+            # Keeper fixed into the aft coaming. Lead from the stripper to
+            # the first bight, over the keeper, then through the hank.
+            top = Vector((x-.492,1.823*s,2.337))
+            f.tube(h,[top-.142*s*Y-.056*Z,top-.122*s*Y-.019*Z,
+                      top+.098*s*Y-.019*Z,top+.114*s*Y+.012*Z],.010,STEEL)
+            coil = rope.hank(top,-X,s*Y,-Z,d,.145,.401,5)
+            # A slack tail leaves on the jaw tangent, then runs down to
+            # the keeper. A cubic keeps the port and starboard leads fair.
+            depart = .231*(wrap[-1]-wrap[-2]).normalized()
+            blend = rope.tail_curve(wrap[-1],top,depart,-.170*X)
+            phase = rope.braid(h,wrap[:-1]+blend+coil[1:],d,rope.SHEET)
+            with self.parts.record('Deck','WhippedFigureEight',h):
+                a = coil[-1]
+                b = a-.115*X+.025*s*Y-.150*Z
+                lead = rope.fair([a,a-.039*X+.003*s*Y-.006*Z,a-.087*X+.013*s*Y-.037*Z,
+                                  b+.050*Z,b],6)
+                rope.stopper(h,lead,-X,s*Y,-Z,d,rope.SHEET,phase)
 
         self.parts.deck('GenoaTrackAndCar',self.rig.genoa_car,s)
         for i in range(3):
@@ -619,7 +525,9 @@ class Yacht:
             def pattern(i,j):
                 if i in (4,13) or j in (4,13): return IVORY
                 return INK if (i//5+j//5)%2==0 else FABRIC
-            m.grid(grid,slot,flip=(sign<0)!=stand,slot_fn=pattern if check else None)
+            # Keep the yarn aligned with the pillow, including tilted checks.
+            tex=[[(s*a*.5,t*b*.5) for s in uv] for t in uv]
+            panel_grid(m,grid,slot,tex,PILLOW,flip=(sign<0)!=stand,slot_fn=pattern if check else None)
             seam=grid[0]+[row[-1] for row in grid[1:]]+grid[-1][-2::-1]+[row[0] for row in grid[-2:0:-1]]
             if sign<0: back=seam
             else:
@@ -638,7 +546,7 @@ class Yacht:
             return (-.797+.225*u+.028*z,v-fold,z+.024+.007*sin(12*u+.5)+.008*u)
         us=between(-1,1,40)
         rows=[[warp(u,v,z) for u in us] for v,z in shape]
-        m.grid(rows,INK,slot_fn=lambda i,j: IVORY if j in (3,6,33,36) or i in (0,12) else INK)
+        drape(m,rows,INK,slot_fn=lambda i,j: IVORY if j in (3,6,33,36) or i in (0,12) else INK)
         for edge in (0,-1):
             f.tube(m,[row[edge] for row in rows],.004,INK,6)
         for i,(x,y,z) in enumerate(rows[0]):
@@ -1029,4 +937,4 @@ class Yacht:
         self.mouldings()
         self.interior()
         return self.z(1.25), (-7.04,2.375,1.12), [self.m.finish(),self.g.finish(),hr69_helm.wheel(self.f),self.console,
-            self.traveller,self.rig.sheet_block(),self.rig.sheet_block(lower=True)]
+            self.transom.finish(),self.platform.finish(),self.traveller,self.rig.sheet_block(),self.rig.sheet_block(lower=True)]

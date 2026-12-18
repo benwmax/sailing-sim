@@ -131,7 +131,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVeyrholmInventoryTest, "SailingSim.UI.Gallery.
 bool FVeyrholmInventoryTest::RunTest(const FString&)
 {
 	const TArray<FGalleryItem> Items = SailGallery::ScanRegistry();
-	int32 Count = 0;
+	int32 Count = 0, SailSamples = 0;
 	for (const FGalleryItem& Item : Items)
 	{
 		if (!Item.Tags.Contains(TEXT("Veyrholm 69"))) continue;
@@ -141,12 +141,27 @@ bool FVeyrholmInventoryTest::RunTest(const FString&)
 		TestTrue(Item.Name, Mesh->GetBounds().SphereRadius > 0 && Mesh->GetStaticMaterials().Num() > 0);
 		for (const FStaticMaterial& Slot : Mesh->GetStaticMaterials())
 			TestNotNull(Item.Name + TEXT(" material"), Slot.MaterialInterface.Get());
+		if (UMaterialInterface* Mat = Mesh->GetMaterial(0); Mat && Mat->GetName().StartsWith(TEXT("MI_VeyrholmSail")))
+		{
+			++SailSamples;
+			float Param = 0.f;
+			const bool bMain = Mat->GetName().EndsWith(TEXT("Main"));
+			TestTrue(Item.Name + TEXT(" furling layout"), Mat->GetScalarParameterValue(TEXT("Layout"), Param) && Param == 6.f);
+			TestTrue(Item.Name + TEXT(" batten count"), Mat->GetScalarParameterValue(TEXT("BattenCount"), Param) && Param == (bMain ? 6.f : 4.f));
+			TestTrue(Item.Name + TEXT(" sailcloth detail"), Mat->GetScalarParameterValue(TEXT("Detail"), Param) && Param == 1.f);
+			const FStaticMeshRenderData* Data = Mesh->GetRenderData();
+			TestTrue(Item.Name + TEXT(" sail coordinates"), Data && Data->LODResources.Num() > 0 &&
+				Data->LODResources[0].VertexBuffers.StaticMeshVertexBuffer.GetNumTexCoords() >= 3);
+		}
 		TestTrue(Item.Name, Item.Category == TEXT("Cabin fittings") || Item.Category == TEXT("Deck hardware"));
 	}
+	TestTrue(TEXT("Both sails and the three full-scale details"), SailSamples >= 5);
 	AddInfo(FString::Printf(TEXT("%d Veyrholm components in the registry"), Count));
-	TestTrue(TEXT("The yacht's hardware and furnishings are present"), Count >= 87);
+	TestTrue(TEXT("The yacht's hardware, sails and furnishings are present"), Count >= 146);
 	for (const TCHAR* Query : { TEXT("gooseneck"), TEXT("vang"), TEXT("chainplates"), TEXT("traveller"),
-		TEXT("mainsheet block"), TEXT("wheel"), TEXT("recliner"), TEXT("vanity"), TEXT("bunks"), TEXT("locker"),
+		TEXT("mainsheet block"), TEXT("primary winch"), TEXT("stopper knot"), TEXT("eye splice"), TEXT("halyard coil"),
+		TEXT("furling mainsail"), TEXT("furling jib"), TEXT("sail clew"), TEXT("batten pocket"), TEXT("sailcloth panel seam"),
+		TEXT("wheel"), TEXT("recliner"), TEXT("vanity"), TEXT("bunks"), TEXT("locker"),
 		TEXT("mixer"), TEXT("reading light"), TEXT("push latch"), TEXT("berth"), TEXT("shower"),
 		TEXT("washer"), TEXT("wet locker"), TEXT("engine"), TEXT("drinks cabinet"), TEXT("VHF"), TEXT("barometer"),
 		TEXT("port helm pedestal"), TEXT("chart plotter"), TEXT("throttle"), TEXT("wind instrument"),
@@ -154,7 +169,15 @@ bool FVeyrholmInventoryTest::RunTest(const FString&)
 		TEXT("instrument repeaters"), TEXT("cup holder"), TEXT("thruster"),
 		TEXT("starboard helm pedestal"), TEXT("helm guard rail"), TEXT("engine display"), TEXT("cockpit drain"),
 		TEXT("cockpit sole"), TEXT("locker ring pull"), TEXT("steering shaft"), TEXT("table compass"),
-		TEXT("drop leaf hinge"), TEXT("cockpit speaker"), TEXT("hardtop trim"), TEXT("washboards") })
+		TEXT("drop leaf hinge"), TEXT("cockpit speaker"), TEXT("hardtop trim"), TEXT("washboards"),
+		TEXT("plough anchor"), TEXT("electric windlass"), TEXT("anchor chain"), TEXT("chain stopper"),
+		TEXT("anchor swivel"), TEXT("bowsprit"), TEXT("boarding gate"), TEXT("lifeline turnbuckle"),
+		TEXT("pelican hook"), TEXT("stanchion"), TEXT("pulpit"), TEXT("pushpit"), TEXT("mooring cleat"),
+		TEXT("deck vent"), TEXT("deck latch"), TEXT("foredeck locker"), TEXT("closed transom"),
+		TEXT("swim platform"), TEXT("boarding ladder"), TEXT("platform ram"), TEXT("platform cylinder"), TEXT("platform piston"), TEXT("platform sleeve"), TEXT("tender garage"),
+		TEXT("boarding ladder slide"), TEXT("swim ladder handles"), TEXT("swim ladder stage"), TEXT("boarding ladder stage"),
+		TEXT("telescopic swim ladder"), TEXT("inflatable tender"), TEXT("stern lifelines"),
+		TEXT("deck hatch hinge"), TEXT("windlass foot switch"), TEXT("pulpit light"), TEXT("stern light"), TEXT("skylight frame"), TEXT("stern guard rail") })
 	{
 		const FString Search = FString(TEXT("Veyrholm 69 ")) + Query;
 		TestTrue(Search, Items.ContainsByPredicate([&](const FGalleryItem& I)

@@ -25,35 +25,46 @@ float3 colour=p.rgb;
 Rough=p.a;
 Glow=0;
 NormalOut=float3(0,0,1);
+Fuzz=0;
 float2 uv=SurfaceUV.xy;
 float2 footprint=fwidth(uv);
 float fine=saturate(1-max(footprint.x,footprint.y)*385);
 float micro=noise2.sample2(uv*720)*fine;
 if (slot<2)
 {
-    // Quarter-sawn panels, with broad changes of figure and open pores.
-    float warp=noise2.sample2(uv*float2(1.4,4.0));
-    float2 grain=uv+float2(0,.013*warp+.001*sin(23*uv.x+4*uv.y));
-    float ribbon=noise2.sample2(grain*float2(2,27));
-    float late=noise2.sample2(grain*float2(4.5,149))*saturate(1-footprint.y*95);
-    float pores=noise2.sample2(grain*float2(26,640))*saturate(1-footprint.y*390);
-    // Paired medullary rays make the sawn grain readable across a locker door.
-    float rays=smoothstep(.215,.41,noise2.sample2(grain*float2(14,220)));
-    float detail=.19*ribbon+.22*late+.31*pores+.07*micro-.14*rays*saturate(1-footprint.y*160);
-    colour*=1+detail;
-    Rough+=.13*pores+.07*late;
-    NormalOut=normalize(float3(.023*micro,.10*pores+.026*late,1));
+    // Matched horizontal quarter-cut veneer across a bank of lockers. The
+    // narrow door posts run upright, and the framing is cut from a second leaf.
+    float3 local = LP * .01;
+    float2 sheet = uv;
+    bool upright = local.z > -.08 && local.z < 1.66 &&
+        ((min(abs(local.x-1.42),abs(local.x-2.21)) < .038 &&
+          min(abs(local.y+.595),abs(local.y-.245)) < .056) ||
+         (abs(local.x-3.137)<.053 && min(abs(abs(local.y+1.11)-.321),abs(abs(local.y-.789)-.321))<.036));
+    if (upright) sheet = sheet.yx;
+    if (slot==1) sheet += float2(.631,.193);
+    // Subtle longitudinal wander. The mask carries both the long figure
+    // and much finer vessels, so the pores disappear naturally in the mips.
+    sheet.y += .004*noise2.sample2(sheet*float2(1.25,4.0));
+    float3 oak = Texture2DSample(Wood,WoodSampler,sheet/float2(1.6,.48)).rgb;
+    float broad = noise2.sample2(sheet * float2(.83,10.2));
+    float figure = oak.r-.5;
+    float pore = oak.g;
+    colour *= 1 + .155*broad + figure*float3(.79,.96,1.16) - .17*pore;
+    // Satin clear finish fills most of the pores. Leave the grazing
+    // reflection smooth across the veneer and brighter on rounded lippings.
+    Rough = clamp(Rough + .166*pore - .101*figure + .034*broad, .24, .57);
+    float2 slope = float2(.006*micro,.079*(oak.b-.5));
+    NormalOut = normalize(float3(upright ? slope.yx : slope,1));
 }
-else if (slot<=4)
+else if (slot==2 || (slot<=4 && abs(PackUV.y-.5)>.75))
 {
-    float2 threads=sin(uv*2740);
-    float slub=noise2.sample2(uv*64);
-    // Alternating twill direction at the fold of each herringbone stripe.
-    float bias=abs(frac(uv.x*64)-.5);
-    float twill=sin(uv.y*1420+22*bias)*saturate(1-max(footprint.x,footprint.y)*196);
-    float weave=dot(threads,float2(.6,.4))*fine;
-    colour*=1+.17*weave+.37*micro+.14*slub+.071*twill;
-    NormalOut=normalize(float3(.16*threads*fine+.08*micro+.052*twill,1));
+    // Blue wool blend, cream linen and the navy plaid. The smooth lining
+    // and book covers share palette entries, but have no cut-panel tag.
+    float damp=0.;
+    float softness=slot==2 ? .34f : .21f;
+    float tileSize=slot==2 ? .071f : .054f;
+    float clothWidth=slot==4 ? .466f : .472f;
+    #include "upholstery.hlsl"
 }
 else if (slot==7) Glow=colour*3.5;
 // Soft spill on the oak and sole local to the recessed strip lighting.

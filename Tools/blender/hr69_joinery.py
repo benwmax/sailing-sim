@@ -6,6 +6,7 @@ locker, the companionway, a forward-facing drawer or a transverse bulkhead.
 """
 from math import sin, cos, pi, exp, sqrt
 from mathutils import Vector
+from upholstery import cushion, drape
 from rig_hardware import Fittings, X, Y, Z, STEEL, BLACK, RUBBER, ALLOY
 
 OAK, EDGE, CLOTH, LINEN, NAVY = 'Oak', 'Edge', 'Slate', 'Linen', 'Marine'
@@ -104,58 +105,14 @@ class Joinery:
             self.soft(face-.5*h*Z,(a,.06,.044),OAK,.018)
             self.box(face+.011*n-Z*(h/2+.024),(a-.036,.016,.005),LIGHT)
 
-    def pad(self,p,u,v,a,b,thickness,*,lean=0,tufts=(),slot=CLOTH,roll=.031,welt=None):
-        """Domed foam with a rolled edge, sewn welt and local compression at each tie."""
-        p=Vector(p)
-        n=u.cross(v)
-        A,B,H=a/2,b/2,thickness/2
-        r=min(roll,H*.72,min(A,B)*.33)
-        # Include the tie centres in the grid so the dimples remain legible.
-        def axis(extent,idx):
-            samples={round(i/6,5) for i in range(-6,7)}
-            for t in tufts:
-                for offset in (-.088,-.041,-.016,0,.016,.041,.088):
-                    h=(t[idx]+offset)/(extent-r)
-                    if abs(h)<.99 and all(abs(h-s)*extent>.006 for s in samples):
-                        samples.add(h)
-            return sorted(samples)
-        us,vs=axis(A,0),axis(B,1)
-        # Ease the outside of the guest mattresses into the narrowing hull.
-        # Fit the whole seam before sweeping the welt so it stays round.
-        guest=u==X and v==Y and 1<p.x<3 and abs(p.y)>1
-        def point(s,t,inflate,d):
-            dx=s*(A-r+inflate)*(1-.064*t**8)
-            dy=t*(B-r+inflate)*(1-.067*s**8)
-            pos=p+dx*u+dy*v+(d-lean*dy)*n
-            if guest:
-                sign=1 if p.y>0 else -1
-                inset=max(0.,.214*(pos.x-2.21))
-                pos.y-=sign*inset*(.5+.5*sign*t)
+    def pad(self,p,u,v,a,b,thickness,*,slot=CLOTH,**kwargs):
+        # Ease the guest mattresses into the narrowing hull.
+        guest=u==X and v==Y and 1<p[0]<3 and abs(p[1])>1
+        def taper(pos,t):
+            sign=1 if p[1]>0 else -1
+            pos.y-=sign*max(0.,.214*(pos.x-2.21))*(.5+.5*sign*t)
             return pos
-        def top(s,t):
-            x,y=s*(A-r),t*(B-r)
-            fullness=(1-s*s)*(1-t*t)
-            d=H+.016*fullness+.0016*sin(13*s+5*t)*fullness
-            for i,j in tufts:
-                dist=(x-i)**2+(y-j)**2
-                d-=.024*exp(-dist/.0021)+.011*exp(-dist/.00023)
-            return point(s,t,0,d)
-        grid=[[top(s,t) for s in us] for t in vs]
-        self.m.grid(grid,slot)
-        rim=[(s,-1) for s in us[:-1]]+[(1,t) for t in vs[:-1]]
-        rim+=[(s,1) for s in reversed(us[1:])]+[(-1,t) for t in reversed(vs[1:])]
-        rows=[]
-        for angle in (-90,-45,0,20,50,75,90):
-            t=angle*pi/180
-            h=(H-r)*(-1 if t<=0 else 1)+r*sin(t)
-            if angle==20:
-                rows.append([point(s,vv,r,H-r) for s,vv in rim+[rim[0]]])
-            rows.append([point(s,vv,r*cos(t),h) for s,vv in rim+[rim[0]]])
-        self.m.grid(rows,slot)
-        self.f.oface(self.m,rows[0][:-1],slot,-n)
-        self.k.line(rows[3][:-1],.0034,welt or slot,6,closed=True)
-        if welt:
-            self.k.line(rows[5][:-1],.0026,welt,6,closed=True)
+        cushion(self.m,self.k,p,u,v,a,b,thickness,slot=slot,fit=taper if guest else None,**kwargs)
 
     def recliner(self,x,y,a,b):
         # Port recliners face the table. The shoulders taper into a tucked lumbar pad.
@@ -246,7 +203,7 @@ class Joinery:
             rows.append(row)
         mat=NAVY if navy else LINEN
         stripe=LINEN if navy else CLOTH
-        self.m.grid(rows,mat,flip=end>0,slot_fn=lambda i,j:
+        drape(self.m,rows,mat,flip=end>0,slot_fn=lambda i,j:
                     stripe if j in (2,4,43,45) or i in (5,7) else mat)
         for edge in (0,-1):
             self.k.line([row[edge] for row in rows],.0031,stripe,6)

@@ -5,29 +5,53 @@ float4 palette[8] = {Varnish, SoleTeak, Canvas, Welt, Lamp, Acrylic, Plotter, Le
 float3 colour = palette[slot].rgb;
 Rough = palette[slot].a;
 NormalOut = float3(0,0,1);
+Fuzz = 0;
 // Anti-reflection coating on the displays under the open sky and studio lights.
 F0Out = slot==6 ? float3(.007,.008,.009) : float3(.04,.04,.04);
 Glow = 0;
 float2 uv = SurfaceUV.xy;
 float2 footprint = fwidth(uv);
-float fine = saturate(1-max(footprint.x,footprint.y)*350);
 if (slot<=1)
 {
-    float along = uv.x;
-    float across = uv.y+.004*sin(12*uv.y+3*along)+.0016*sin(52*uv.y+7*along);
-    float figure = sin(126*across+2.1*sin(29*across+along));
-    float ribbon = sin(497*across+3*figure)*saturate(1-footprint.y*130);
-    float pore = sin(1647*across+5*ribbon)*fine;
-    colour *= 1+.098*figure+.046*ribbon+.057*pore;
-    NormalOut = normalize(float3(.004*ribbon,.018*pore+.006*figure,1));
-    Rough += .028*ribbon;
+    // The sole is laid on 79 mm centres. Offset the cut at each real
+    // caulking joint, keeping the varnished leaves continuous.
+    bool sole = slot==1 && LP.z<164.0;
+    float board = sole ? floor(LP.y/7.9) : 0.0f;
+    bool crosspiece = sole && ((LP.x>-562.7 && LP.x<-555.8) || LP.x < -648.2 || LP.x > -316.4);
+    if (crosspiece)
+    {
+        board = floor(LP.x/20.0);
+        uv = uv.yx;
+    }
+    // Two small service lids beside the coamings have their own 81 mm seams.
+    if (slot==1 && abs(LP.x+294.4)<12.7 && abs(abs(LP.y)-101.8)<42.1 && LP.z>230.)
+        board = floor((abs(LP.y)-101.8)/8.1) + 11.0;
+    float3 cut = frac((board+3.0)*float3(.618034,.414214,.754878));
+    cut = frac((cut+cut.yzx)*(cut.zxy+17.31));
+    float2 woodUV = uv/float2(1.6,.48);
+    woodUV.x *= .88+.27*cut.y;
+    woodUV.y += .006*sin(2.3*uv.x+cut.z*13.)+.002*sin(7.4*uv.x+board);
+    float3 timber = Texture2DSample(Wood,WoodSampler,woodUV+cut.yz).rgb;
+    float figure = timber.r-.50;
+    float tone = slot==1 ? cut.x-.5 : 0.0f;
+    colour *= 1 + tone*float3(.22,.27,.34) + figure*float3(.78,.89,1.05) - .16*timber.g;
+    float relief = slot==0 ? .053f : .26f;
+    NormalOut = normalize(float3(.004*figure,relief*(timber.b-.5),1));
+    if (crosspiece) NormalOut.xy = NormalOut.yx;
+    Rough = saturate(Rough + .061*tone + .14*timber.g - .11*figure);
+    // Rain soaks the exposed sole and lies on top of the clear varnish.
+    float damp = saturate(DeckWet);
+    colour *= lerp(float3(1,1,1),slot==0 ? float3(.98,.96,.95) : float3(.72,.63,.55),damp);
+    Rough = lerp(Rough,slot==0 ? .14f : .26f,damp);
 }
 else if (slot==2 || slot==3)
 {
-    float2 thread = sin(uv*3614)*fine;
-    float rib = sin(uv.x*1273+sin(uv.y*806))*saturate(1-footprint.x*280);
-    NormalOut = normalize(float3(.105*thread+.025*rib,1));
-    colour *= 1+.054*thread.x*thread.y+.027*rib;
+    // Compact outdoor acrylic with a bound edge and a rain-resistant face.
+    float damp=saturate(DeckWet);
+    float softness=slot==2 ? .11f : .065f;
+    float tileSize=.049;
+    float clothWidth=0.;
+    #include "upholstery.hlsl"
 }
 else if (slot==4) Glow = 2.8*colour;
 else if (slot>=6)

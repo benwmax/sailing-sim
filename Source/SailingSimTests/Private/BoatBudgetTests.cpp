@@ -15,6 +15,7 @@ namespace
 		{ TEXT("/Game/Boats/J22Hero/SM_J22H_Hull"), 6 }, { TEXT("/Game/Boats/J22Hero/SM_J22H_Rudder"), 4 },
 		{ TEXT("/Game/Boats/J22Hero/SM_J22H_Boom"), 2 }, { TEXT("/Game/Boats/J22Hero/SM_J22H_Mast"), 3 },
 		{ TEXT("/Game/Boats/J22Hero/SM_J22H_Interior"), 1 }, { TEXT("/Game/Boats/J22Hero/SM_J22H_Glass"), 3 }, { TEXT("/Game/Boats/J22Hero/SM_J22H_TillerExt"), 1 },
+		{ TEXT("/Game/Boats/HR69/SM_HR69_Transom"), 2 }, { TEXT("/Game/Boats/HR69/SM_HR69_SwimPlatform"), 3 },
 		{ TEXT("/Game/Boats/HR69/SM_HR69_Cockpit"), 3 },
 		{ TEXT("/Game/Boats/HR69/SM_HR69_Wheel"), 1 }, { TEXT("/Game/Boats/HR69/SM_HR69_Traveler"), 1 },
 		{ TEXT("/Game/Boats/HR69/SM_HR69_SheetBlock"), 1 }, { TEXT("/Game/Boats/HR69/SM_HR69_ReturnBlock"), 1 },

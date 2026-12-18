@@ -4,9 +4,8 @@ painted spars, metal fittings and dark isolators.
 """
 from math import cos, sin, pi
 from mathutils import Vector
+import ropework as rope
 from rig_hardware import Fittings, X, Y, Z, STEEL, ALLOY, CAST, BLACK, RUBBER, CARBON
-
-ROPE = 'Rope'
 
 
 class Rig:
@@ -117,7 +116,7 @@ class Rig:
                eye-.013*X+.006*Y+.058*Z,eye-.016*X+.011*Y+.070*Z,
                eye-.007*X+.017*Y+.083*Z,eye+.021*X+.022*Y+.092*Z,
                cringle-.014*X+.027*Y]
-        k.line(strop,.008,ROPE,12,closed=True)
+        rope.braid(m,strop+[strop[0]],.016,rope.STROP)
 
     def vang(self,m):
         f, k = self.f, Fittings(self.f,m)
@@ -193,7 +192,7 @@ class Rig:
         f.bar(m,[(end+u,0,self.z-.113) for u in (.325,.341)],[(.207,.349)]*2,BLACK,24)
         # Aft-facing return from the clew car around the outer half of the sheave.
         path=[p+Vector((-.085*sin(t),0,.085*cos(t))) for t in [pi*i/24 for i in range(25)]]
-        k.line([p+.27*X+.085*Z]+path+[p+.22*X-.085*Z],.01,ROPE,12)
+        rope.braid(m,[p+.27*X+.085*Z]+path+[p+.22*X-.085*Z],.020,'white_spiral_red')
         car=Vector((end+.442,0,self.z+.081))
         self.yacht.soft(m,car,(.224,.103,.052),CARBON,.024,.009)
         for s in (-1,1):
@@ -203,8 +202,8 @@ class Rig:
         k.clevis(car+Z*.059,Y,.010,.075)
         f.kit_part('ShackleD',end+.442,0,self.z+.14,m=m,mount_scale=2.85)
         for s in (-1,1):
-            k.line([(end+.44,.022*s,self.z+.193),(end+.29,.025*s,self.z+.219),
-                      (end+.11,s*.017,self.z+.133),(end+.06,0,self.z+.08)],.013,ROPE,10)
+            rope.braid(m,[(end+.44,.022*s,self.z+.193),(end+.29,.025*s,self.z+.219),
+                      (end+.11,s*.017,self.z+.133),(end+.06,0,self.z+.08)],.026,rope.STROP)
 
     def boom_section(self,m,a,b):
         # The short cutaway sections on the gallery turntable use the same
@@ -290,7 +289,7 @@ class Rig:
             c=hub+y*Y
             k.sheave(c,Y,.063,.032,.011,n=32)
             arc=[c+.060*(X*cos(t*pi/30)+Z*sin(t*pi/30)) for t in range(31)]
-            k.line(arc,.008,ROPE,12)
+            rope.braid(m,arc,.016,rope.MAIN)
         # Ordered by position in the purchase, from the becket to the tail.
         if lower:
             falls=[(-.060,-.043),(.060,0),(-.060,0),(.060,.043)]
@@ -299,19 +298,19 @@ class Rig:
                 k.sheave(c,Y,.063,.024,.011,n=26)
                 # One eye splice and a lead down to the concealed drive.
                 if s<0:
-                    eye=[c+.060*(cos(t*pi/20)*X+sin(t*pi/20)*Z) for t in range(21,60)]
-                    k.line([c-.06*X]+eye+[c-.043*X+.024*Z],.008,ROPE,10)
-                    k.bush(c-.051*X+.024*Z,Z,.016,.007,.028,BLACK)
+                    with self.yacht.parts.record('Deck','MainsheetEyeSplice',m):
+                        splice = rope.eye_splice(m,c,X,Z,.060,.016,rope.MAIN)
                 else:
-                    k.line([c+.060*X,c+.060*X-.07*Z,c+.042*X-.115*Z,
-                              c+.018*X-.146*Z,c-.168*Z],.008,ROPE,10)
+                    rope.braid(m,rope.fair([c+.060*X,c+.060*X-.07*Z,c+.042*X-.115*Z,
+                                           c+.018*X-.146*Z,c-.168*Z]),.016,rope.MAIN)
             for side in (-1,1):
                 k.lens(hub+Y*side*.021,-Z,Y,.087,.051,.022,.006,BLACK,.013)
         else:
             falls=[(-.060,.021),(.060,.021),(-.060,-.021),(.060,-.021)]
             k.lens(hub,-Z,Y,.087,.051,.026,.006,BLACK,.013)
         for j,(x,y) in enumerate(falls):
-            f.socket(('Return' if lower else 'Fall')+str(j),hub+x*X+y*Y,part)
+            point = splice if lower and j==0 else hub+x*X+y*Y
+            f.socket(('Return' if lower else 'Fall')+str(j),point,part)
         w=.066 if lower else .048
         for s in (-1,1):
             c=hub+s*w*Y
@@ -325,11 +324,13 @@ class Rig:
         k.clevis((0,0,.092),Y,.007,2*w+.019)
         return m.finish()
 
+    def genoa_lead(self,s):
+        return Vector((-.68,s*2.25,self.yacht.z(-.68)+.120))
+
     def genoa_car(self,s):
         f,h=self.f,self.yacht.h
         k=Fittings(f,h)
-        z=self.yacht.z(-.68)
-        p=Vector((-.68,s*2.25,z))
+        p=self.genoa_lead(s)-.120*Z
         # Seat both ends of the rail on the rising deck.
         slope = (self.yacht.z(.86)-self.yacht.z(-2.28))/3.14
         f.kit_part('GenoaTrackHeavy',-.71,p.y,self.yacht.z(-.71),length=3.14,
@@ -352,7 +353,7 @@ class Rig:
         k.clevis(axle,Y,.014,.12)
         for dx in (-.088,.088):
             k.clevis(p+dx*X+Z*.081,Y,.007,.105)
-        f.socket('JibLead_'+('S' if s>0 else 'P'),p+.120*Z)
+        f.socket('JibLead_'+('S' if s>0 else 'P'),self.genoa_lead(s))
 
     def chainplates(self,s,tag):
         """Pin centres stay fixed. Rotate each rigging screw onto its own shroud."""
@@ -560,7 +561,7 @@ class Rig:
                 lead.append(axle-.045*Z)
                 lead += [axle+.045*(X*cos(t*pi/20)-Z*sin(t*pi/20)) for t in range(9,-1,-1)]
                 lead.extend([axle+.045*X+.083*Z,exit_pt])
-                k.line(lead,.008,ROPE,9)
+                rope.braid(h,lead,.016,(rope.BLUE,rope.RED,'blue_white_mix')[i],10)
                 # Through-deck thimble directly beneath the tangent point.
                 k.bush(lead[0],Z,.02,.009,.013,STEEL,16)
                 self.yacht.soft(h,exit_pt,(.049,.027,.102),BLACK,.013)
@@ -569,20 +570,38 @@ class Rig:
             # against the elliptical spar. The drum axis points outboard.
             base=Vector((1.24,.161*s,3.145))
             k.turn(base,side,[(-.068,.106),(-.021,.128),(-.004,.127),(.002,.117),(.002,0)],ALLOY,32)
-            f.kit_part('Winch70',*base,mount_axis=side,scale=.675)
-            line=[]
-            for i in range(109):
-                t=i*pi/18
-                line.append(base+side*(.053+.000939*t)+.073*(X*cos(t)-Z*sin(t)))
-            line.extend([base+X*.071+side*.088-.044*Z,base+X*.050+side*.123-.068*Z,
-                         base+X*.018+side*.147-.076*Z,base-X*.047+side*.157-.062*Z,
-                         base-X*.087+side*.162,base-X*.072+side*.157+Z*.047,
-                         base+side*.157+Z*.077,base+.085*X+side*.157,
-                         base+.097*X+side*.137-.093*Z,base+.093*X+side*.093-.185*Z])
-            k.line(line,.008,ROPE,10)
-            for j in range(4):
-                coil=[Vector((1.242+(.101+.008*j)*cos(t),s*(.225+.017*j+.023*sin(t)),
-                              2.637+(.448-.029*j)*sin(t))) for t in [2*pi*i/48 for i in range(48)]]
-                k.line(coil,.008,ROPE,9,closed=True)
-            for dz in (-.015,0,.015):
-                f.ring(h,(1.24,.256*s,2.968+dz),(0,0,1),.086,.0075,ROPE,28,8)
+            # A vertical lead from a mast exit to the drum. Rotation from
+            # deck normal to the mast cheek puts local Y along -s*Z.
+            release = .27 if s>0 else pi+.27
+            start = 0 if s>0 else pi
+            f.kit_part('Winch70',*base,yaw=release+.54,mount_axis=side,scale=.675)
+            d = .014
+            wrap = rope.winch70(base,side,X,.675,d,start,release,3)
+            throat = base+.076*s*X-.025*side+.348*Z
+            self.yacht.soft(h,throat,(.046,.053,.10),BLACK,.013)
+            head = rope.fair([throat,throat+.060*side-.095*Z,wrap[0]+.065*Z,wrap[0]])
+            top = Vector((1.245,s*.304,2.979))
+            k.line([top-.18*side-.055*Z,top-.18*side-.015*Z,top+.083*side-.015*Z,
+                    top+.092*side+.008*Z],.008,STEEL)
+            coil = rope.hank(top,-s*X,side,-Z,d,.191,.700,4)
+            lead = rope.fair([wrap[-2],wrap[-1],wrap[-1]-.067*Z,top+.055*s*X+.027*Z,top,coil[1]])
+            colour = 'blue_white_mix' if s<0 else rope.RED
+            end = coil[-1]-.120*s*X+.022*side-.462*Z
+            tail = rope.fair([coil[-1],coil[-1]-.057*s*X-.020*Z,
+                              end+.309*Z,end+.13*Z-.012*s*X,end])
+            rope.braid(h,head[:-1]+wrap[:-2]+lead+coil[2:-1]+tail,d,colour,10,seal=True)
+            axis = (tail[-1]-tail[-2]).normalized()
+            rope.whipping(h,end-.010*axis,axis,.5*d,rope.BLUE,6)
+            # The second halyard is stowed behind the working one.
+            with self.yacht.parts.record('Deck','HalyardCoil',h):
+                spare = rope.hank(top-.061*side+.032*X,X,side,-Z,d,.206,.769,3)
+                # The halyard comes out of the spar above the keeper.
+                exit_pt = spare[0]-.104*side+.140*Z
+                self.yacht.soft(h,exit_pt,(.045,.041,.062),BLACK,.012)
+                approach = rope.fair([exit_pt,spare[0]-.047*X-.040*side+.069*Z,
+                                      spare[0]-.029*X-.010*side+.018*Z,spare[0]])
+
+                end = spare[-1]+.133*X-.432*Z
+                tail = rope.fair([spare[-1],spare[-1]+.082*X-.051*Z,end+.151*Z,end])
+                rope.braid(h,approach[:-1]+spare[:-1]+tail,d,rope.BLUE,10,seal=True)
+                rope.whipping(h,end+.012*Z,Z,d*.5,rope.RED,6)

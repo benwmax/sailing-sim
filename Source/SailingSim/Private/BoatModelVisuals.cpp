@@ -14,6 +14,7 @@
 #include "RopeDrape.h"
 #include "SailingFrame.h"
 #include "HR69Rig.h"
+#include "HR69Platform.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "BenchRunner.h"
@@ -80,6 +81,7 @@ namespace
 		constexpr uint8 Vang = 5;           // blue/white mix
 		constexpr uint8 Whipping = 4;      // white twine with blue flecks
 		constexpr uint8 CutEnd = 12;        // dark, sealed polyester
+		constexpr uint8 Ocean = 11;         // ocean blue with silver tracer, matching the 69's primary wraps
 		constexpr uint8 Plain = 255;
 	}
 
@@ -894,11 +896,13 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	// 69; her cabin and its glazing on the player's boat only.
 	if (Type == EBoatType::HR69)
 	{
-		for (const TCHAR* Part : { TEXT("Cockpit"), TEXT("Traveler"), TEXT("SheetBlock"), TEXT("ReturnBlock") })
+		for (const TCHAR* Part : { TEXT("Transom"), TEXT("Cockpit"), TEXT("Traveler"), TEXT("SheetBlock"), TEXT("ReturnBlock") })
 			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/HR69/SM_HR69_%s.SM_HR69_%s"), Part, Part)));
 	}
 	if (Type == EBoatType::HR69 && !bTrafficBoat && !bGhost)
 	{
+		for (const TCHAR* Part : HR69Platform::Parts)
+			Paths.Add(FSoftObjectPath(HR69Platform::Path(Part)));
 		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Glass") })
 			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/HR69/SM_HR69_%s.SM_HR69_%s"), Part, Part)));
 	}
@@ -1051,6 +1055,7 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	if (Type == EBoatType::HR69)
 	{
 		M.Cockpit = Load(TEXT("Cockpit"));
+		M.Transom = Load(TEXT("Transom"));
 		M.Traveler = Load(TEXT("Traveler"));
 		M.SheetBlock = Load(TEXT("SheetBlock"));
 		M.ReturnBlock = Load(TEXT("ReturnBlock"));
@@ -1059,6 +1064,16 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	{
 		M.Interior = Load(TEXT("Interior"));
 		M.Glass = Load(TEXT("Glass"));
+		for (const TCHAR* Part : HR69Platform::Parts)
+		{
+			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *HR69Platform::Path(Part));
+			if (!Mesh)
+			{
+				M.PlatformParts.Reset();
+				break;
+			}
+			M.PlatformParts.Add(Mesh);
+		}
 	}
 	if (Type == EBoatType::Maxi || Type == EBoatType::HR69)
 	{
@@ -1087,6 +1102,57 @@ UStaticMeshComponent* ASailboatPawn::AddModelPart(UStaticMesh* Mesh, USceneCompo
 	Part->RegisterComponent();
 	BoatParts.Add(Part);
 	return Part;
+}
+
+void ASailboatPawn::UpdatePlatform(float DeltaSeconds)
+{
+	using namespace HR69Platform;
+	if (PlatformParts.IsEmpty()) return;
+	const double Next = Advance(PlatformPhase, IsTiedUp(), DeltaSeconds);
+	if (Next == PlatformPhase) return;
+
+	// The static closed assembly includes both detachable lifelines. Keep the
+	// tender and garage out of the render passes until the seal breaks.
+	if (Next == 0. || PlatformPhase == 0.)
+	{
+		ClosedTransom->SetVisibility(Next == 0.);
+		for (UStaticMeshComponent* Part : PlatformParts) Part->SetVisibility(Next > 0.);
+	}
+	PlatformPhase = Next;
+	if (Next == 0.) return;
+
+	const double Time = Next * TravelSeconds;
+	const FPose Pose(FMath::Min(1., Time / DoorSeconds));
+	// Both packs are entirely enclosed during the door stroke. The swim
+	// cassette is in the leaf, the upper ladder lives above the garage.
+	const bool bOut = Time > DoorSeconds;
+	for (int32 I = BoardingSlide; I < Cylinder; ++I)
+		PlatformParts[I]->SetVisibility(bOut);
+	if (bOut)
+	{
+		const FLadderPose Upper(false, Time - DoorSeconds), Lower(true, Time - DoorSeconds);
+		PlatformParts[BoardingSlide]->SetRelativeTransform(Upper.Slide);
+		PlatformParts[SwimSlide]->SetRelativeTransform(Lower.Slide);
+		PlatformParts[Handles]->SetRelativeTransform(Lower.Grips);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			PlatformParts[Boarding + I]->SetRelativeTransform(Upper.Stages[I]);
+			PlatformParts[Swim + I]->SetRelativeTransform(Lower.Stages[I]);
+		}
+	}
+	PlatformParts[Leaf]->SetRelativeTransform(Pose.Door);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FVector Shift(0, Side * 2 * HalfSpacing, 0);
+		const int32 Base = Cylinder + Side * (PartCount - Cylinder);
+		const FTransform* Sections[] = { &Pose.Barrel, &Pose.Tube, &Pose.Rod };
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Sections); ++I)
+		{
+			FTransform Section = *Sections[I];
+			Section.AddToTranslation(Shift);
+			PlatformParts[Base + I]->SetRelativeTransform(Section);
+		}
+	}
 }
 
 void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
@@ -1210,6 +1276,32 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 				const bool bNoTrim = Paint.bTrim.IsSet() && !Paint.bTrim.GetValue();
 				SetPaint(TEXT("PaintTrim"), bNoTrim ? TOptional<FLinearColor>(L.Deck) : Paint.Trim, true);
 			}
+		}
+	}
+	if (Model.Transom)
+	{
+		ClosedTransom = AddModelPart(Model.Transom, BoatRoot, FVector::ZeroVector);
+		// Reuse the hull's actual gelcoat, stripe and teak colours, including wear.
+		auto MatchFinish = [this](UStaticMeshComponent* Part)
+		{
+			for (const FName Slot : Part->GetMaterialSlotNames())
+			{
+				const int32 Index = ModelHull->GetMaterialIndex(Slot);
+				if (Index != INDEX_NONE) Part->SetMaterialByName(Slot, ModelHull->GetMaterial(Index));
+			}
+		};
+		MatchFinish(ClosedTransom);
+		if (Model.PlatformParts.Num() == HR69Platform::PartCount)
+		{
+			auto Add = [&](int32 Index)
+			{
+				UStaticMeshComponent* Part = AddModelPart(Model.PlatformParts[Index], BoatRoot, FVector::ZeroVector);
+				MatchFinish(Part);
+				Part->SetVisibility(false);
+				PlatformParts.Add(Part);
+			};
+			for (int32 I = 0; I < HR69Platform::PartCount; ++I) Add(I);
+			for (int32 I = HR69Platform::Cylinder; I < HR69Platform::PartCount; ++I) Add(I);
 		}
 	}
 	if (Model.Cockpit)
@@ -1537,7 +1629,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// (Tools/shipkit/jclass/running_bluebonnet.json "ropes": manila genoa sheet 28 mm, mainsheet and guy 26, spinnaker sheet
 	// 24). Her mainsheet's four parts keep their spacing in diameters.
 	const bool bJClass = Boat.GetConfig().Type == EBoatType::Bluebonnet;
-	const float JibSheetR = bJClass ? 1.4f : 0.45f, MainPartR = bJClass ? 1.3f : 0.35f, MainTailR = bJClass ? 1.3f : 0.4f;
+	// (the Veyrholm 69's jib sheets: 18 mm double braid from clew to drum)
+	const float JibSheetR = bJClass ? 1.4f : Boat.GetConfig().Type == EBoatType::HR69 ? 0.9f : 0.45f, MainPartR = bJClass ? 1.3f : 0.35f, MainTailR = bJClass ? 1.3f : 0.4f;
 	const float SpinGuyR = bJClass ? 1.3f : 0.4f, SpinSheetR = bJClass ? 1.2f : 0.4f;
 	// (The moth's standing rigging is her SM_Moth_Rigging part, drawn as built: docs/moth-13.)
 	const bool bBuiltRigging = Boat.GetConfig().Type == EBoatType::Moth;
@@ -1681,14 +1774,17 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	if (Boat.GetConfig().HasJib() && Has(ModelHull, TEXT("JibLead_S")))
 	{
 		const bool bWeekender = Boat.GetConfig().Type == EBoatType::Catalina22 && Has(ModelHull, TEXT("SheetDrum_S"));
+		const bool bHR69 = Boat.GetConfig().Type == EBoatType::HR69;
 		for (const TCHAR* Tag : { TEXT("S"), TEXT("P") })
 		{
 			const bool bWorking = (Tag[0] == TEXT('S')) == (S.JibSide > 0);
 			const TCHAR* Side = Tag;
-			const uint8 Look = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
+			// (The Veyrholm 69's sheets are both the ocean blue of her primary wraps; the pieces stay by side.)
+			const uint8 Role = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
+			const uint8 Look = bHR69 ? RopeLook::Ocean : Role;
 			// (rope physics: the sheet from the clew to its lead is one piece of rope working and lazy, the part from the lead
 			// to the winch another)
-			const uint32 SheetPiece = 10u + Look, LeadPiece = 20u + Look;
+			const uint32 SheetPiece = 10u + Role, LeadPiece = 20u + Role;
 			// The Weekender's socket is on the sheave surface (hardware_c22.py).
 			const FVector Lead = RigPoint(ModelHull, *FString::Printf(TEXT("JibLead_%s"), Side))
 				+ FVector(0., 0., bWeekender ? JibSheetR : 0.);
@@ -1719,6 +1815,13 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				const double LazyFront = MastXCm + Sailing::RopeSim::LazySheetFront(RopeMastRadiusCm(JibCfg), JibSheetR, MastXCm - Lead.X, Lead.Y);
 				const double LazyFloor = CrewFloorZ(JibCfg, LazyFront / CmPerMeter, 0.0, bModelTravelerBridge);
 				LazyVia = FVector(LazyFront, 0.0, LazyFloor > -1e8 ? LazyFloor * CmPerMeter + JibSheetR + 5.0 : LazyVia.Z);
+			}
+			else if (bHR69 && JibClewCm.X >= MastXCm)
+			{
+				// Give the hanging halyards room on the way back to
+				// the car. The line crosses low over the foredeck.
+				LazyVia.X = FMath::Max(LazyVia.X, MastXCm + 69.);
+				LazyVia.Z = 204.;
 			}
 			else if (JibClewCm.X < LazyVia.X)
 			{
@@ -1804,7 +1907,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				const double Size = Drum / 3.2, Deck = Winch.Z - WinchBaseDropCm(Boat.GetConfig().Type);
 				RopeLay::WinchWraps(ToVec3(Lead), ToVec3(Winch), Drum + 0.45, Deck + 3.4 * Size, Deck + 6.6 * Size, 3.0, 16, 0.0, 0.0, Turns);
 			}
-			Ropes.Add({ Lead, Turns.empty() ? Entry : ToFVector(Turns[0]), JibSheetR, bWorking ? 0.f : 0.02f, Look });
+			// On the 69 the slack hangs forward of the car. Keep a little
+			// tension on the tail so it clears the raised plinth and switches.
+			Ropes.Add({ Lead, Turns.empty() ? Entry : ToFVector(Turns[0]), JibSheetR, bWorking ? 0.f : (bHR69 ? .00015f : .02f), Look });
 			Ropes.Last().EndBendCm = !bWorking ? 0.f : Turns.empty() ? 1.f : 0.01f;
 			Ropes.Last().Loose = LeadPiece;
 			Label(Ropes, bWorking ? TEXT("jib sheet") : TEXT("lazy jib sheet"));
@@ -1994,6 +2099,10 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		// Round 10: the ILCA's sheet leads on from the boom's end block forward under the boom to a block over the front of the
 		// cockpit and down to the ratchet block on its floor, and the tail comes up from there to the hand (it had run from the
 		// transom to a hand out of reach). Elsewhere the tail comes off the traveler car.
+		// The tail goes to the helm's hand only where the helm is drawn: in the cockpit view the helm is you and hidden (as the
+		// tiller extension above), and the hand of the hidden figure is no rope end (a remembered Helm view carried it into
+		// the Lacewing's hull: SailingSim.Visual.RigClearance after HR69Platform).
+		const TOptional<FVector> MainHand = bCockpit ? TOptional<FVector>() : MainGripCm;
 		FCrewCockpitWell Well;
 		if (Boat.GetConfig().Type == EBoatType::ILCA7 && CrewCockpitWell(Boat.GetConfig(), Well))
 		{
@@ -2005,7 +2114,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			Ropes.Last().EndBendCm = 2.f;
 			Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
 			Ropes.Last().EndBendCm = 2.f;
-			Ropes.Add({ Ratchet, MainGripCm ? *MainGripCm : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainGripCm ? 0.01f : 0.03f });
+			Ropes.Add({ Ratchet, MainHand ? *MainHand : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainHand ? 0.01f : 0.03f });
 		}
 		else if (Boat.GetConfig().Type == EBoatType::Sunfish && CrewCockpitWell(Boat.GetConfig(), Well))
 		{
@@ -2025,11 +2134,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				const FVector Ratchet = RigPoint(ModelHull, TEXT("MainsheetRatchet"));
 				Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
 				Ropes.Last().EndBendCm = 2.f;
-				Ropes.Add({ Ratchet, MainGripCm ? *MainGripCm : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainGripCm ? 0.01f : 0.03f });
+				Ropes.Add({ Ratchet, MainHand ? *MainHand : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainHand ? 0.01f : 0.03f });
 			}
 			else
 			{
-				Ropes.Add({ MidBlock, MainGripCm ? *MainGripCm : MidBlock + FVector(-10.f, 0.f, -45.f), 0.4f, MainGripCm ? 0.01f : 0.05f });
+				Ropes.Add({ MidBlock, MainHand ? *MainHand : MidBlock + FVector(-10.f, 0.f, -45.f), 0.4f, MainHand ? 0.01f : 0.05f });
 			}
 		}
 		else
@@ -2043,7 +2152,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			FVector Loose = TailStart + FVector(-28.f, 6.f, -9.f);
 			const double LooseFloor = CrewFloorZ(Boat.GetConfig(), Loose.X / CmPerMeter, Loose.Y / CmPerMeter, bModelTravelerBridge);
 			if (LooseFloor > -1e8) Loose.Z = FMath::Max(Loose.Z, LooseFloor * CmPerMeter + MainTailR + 0.5);
-			Ropes.Add({ TailStart, MainGripCm ? *MainGripCm : Loose, MainTailR, MainGripCm ? 0.01f : 0.04f });
+			Ropes.Add({ TailStart, MainHand ? *MainHand : Loose, MainTailR, MainHand ? 0.01f : 0.04f });
 		}
 		Label(Ropes, TEXT("mainsheet tail"));
 		// Bean's J/22 feedback 1: where the lower block stands on the car (the hero's fiddle, MainsheetBlock), the tackle

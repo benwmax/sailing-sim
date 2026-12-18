@@ -884,6 +884,14 @@ namespace
 						const FVector P = LinePoint(L, U);
 						const double FromEnd = FMath::Min(U, 1.0 - U) * Len;
 						if (FromEnd < FMath::Max(6.0, 4.0 * L.RadiusCm)) continue;
+						// The 69's primaries stand above the deck clearance mesh.
+						// Check the teak plinth and the two forward switch covers on both tacks.
+						if (Cfg.Type == EBoatType::HR69 && What.Contains(TEXT("jib sheet")) &&
+							P.X >= -494. && P.X <= -457. && FMath::Abs(FMath::Abs(P.Y) - 204.) < 21.)
+						{
+							const double Top = FMath::Abs(P.X + 472.3) < 4.1 ? 230.6 : 228.6;
+							if (P.Z - L.RadiusCm < Top) Note(Fails, FString::Printf(TEXT("%s: %s intersects the primary winch plinth"), *BoatName, *What), At);
+						}
 						++Checked;
 						const double Depth = DepthInBoat(Cfg, HullDepth, P, bBridge);
 						if (Depth > L.RadiusCm + 1.5)

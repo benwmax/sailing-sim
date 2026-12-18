@@ -2364,7 +2364,11 @@ if TAG == "HR69" and os.environ.get("HR69_PREVIEW"):
     other = wheel.copy()
     bpy.context.scene.collection.objects.link(other)
     wheel.location, other.location = (-5.64, -.88, 2.46), (-5.64, .88, 2.46)
+    # Mutually exclusive stern states. Preview the yacht under sail.
+    platform = moving["SM_HR69_SwimPlatform"]
+    platform.hide_viewport = platform.hide_render = True
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(OUT, "HR69.blend")))
+    platform.hide_viewport = platform.hide_render = False
     bpy.data.objects.remove(other, do_unlink=True)
     wheel.location = (0, 0, 0)
     upper.rotation_euler.x = 0.0

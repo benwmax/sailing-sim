@@ -18,7 +18,7 @@
  * main, are held to the spars; the jib clew to its sheet. Low draws the target shape directly, as before.
  *
  * Marks. UV0 is metres (along the chord from the luff, up from the foot), UV1 the normalized planform (0..1 both
- * ways), UV2.x metres from the leech: the cloth material (M_SailCloth) draws the seams, batten pockets, class insignia
+ * ways), UV2.x metres from the leech and UV2.y foot chord in metres: the cloth material (M_SailCloth) draws the seams, batten pockets, class insignia
  * and sail number from them.
  *
  * Telltales. Pure rules, shared by the ribbons and SailingSim.Visual.Telltales: a jib telltale lifts on the windward
