@@ -245,6 +245,16 @@ bool FSailingUICreditsTest::RunTest(const FString&)
 		if (Phase.FindNext() || L.Text.Contains(TEXT("Bean"), ESearchCase::CaseSensitive))
 			AddError(FString::Printf(TEXT("Credits show a phase note or a name: %s"), *L.Text.Left(120)));
 	}
+	// Dec 18 2026: the Veyrholm 69's real builder and designer stay out of the game; CREDITS.md keeps them in game:skip
+	// and shows players a name-free credit.
+	bool bVeyrholm = false;
+	for (const SailCatalog::FCreditLine& L : Credits)
+	{
+		for (const TCHAR* Real : { TEXT("Hallberg"), TEXT("Rassy"), TEXT("Frers"), TEXT("Ocean Cruiser") })
+			if (L.Text.Contains(Real)) AddError(FString::Printf(TEXT("Credits show a real yacht's name \"%s\": %s"), Real, *L.Text.Left(120)));
+		bVeyrholm |= L.Text.Contains(TEXT("Veyrholm 69"));
+	}
+	TestTrue(TEXT("Credits keep the Veyrholm 69's sources without names"), bVeyrholm);
 	// Every skip is closed (an open one hides the rest of the file), and the player's last section still shows.
 	int32 Open = 0;
 	{
