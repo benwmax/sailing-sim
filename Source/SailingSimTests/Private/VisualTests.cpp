@@ -22,6 +22,7 @@
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/Texture.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstance.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
@@ -1518,7 +1519,47 @@ bool FVisualJClassMaterialsTest::RunTest(const FString& Parameters)
 		AddWarning(TEXT("SM_Bluebonnet_Hull has no LaidTeak slot yet: re-export her (export_game.py) and reimport (import_boats.py bluebonnet)"));
 		return true;
 	}
-	TestEqual(TEXT("SM_Bluebonnet_Hull's deck wears MI_Boat_LaidTeak"), Hull->GetMaterial(LaidSlot) ? Hull->GetMaterial(LaidSlot)->GetName() : FString(), FString(TEXT("MI_Boat_LaidTeak")));
+	// Her deck wears her own finish of the laid teak (scripts/import_boats.py FINISHES["Bluebonnet"]["LaidTeak"], the gelcoat
+	// pass): MI_Boat_Bluebonnet_LaidTeak in her Finishes folder, parented to MI_Boat_LaidTeak, with exactly these five values
+	// its own; every other parameter (the planking LaidA..LaidE, kind 18, the LaidDeck switch, the deck maps) is the library's.
+	const UMaterialInterface* DeckMi = Hull->GetMaterial(LaidSlot);
+	TestEqual(TEXT("SM_Bluebonnet_Hull's deck wears her laid-teak finish"), DeckMi ? DeckMi->GetPathName() : FString(),
+		FString(TEXT("/Game/Boats/Bluebonnet/Finishes/MI_Boat_Bluebonnet_LaidTeak.MI_Boat_Bluebonnet_LaidTeak")));
+	const UMaterialInstance* DeckInst = Cast<UMaterialInstance>(DeckMi);
+	if (TestNotNull(TEXT("Her deck finish is a material instance"), DeckInst))
+	{
+		TestEqual(TEXT("Her deck finish's parent"), DeckInst->Parent ? DeckInst->Parent->GetPathName() : FString(),
+			FString(TEXT("/Game/Boats/Materials/MI_Boat_LaidTeak.MI_Boat_LaidTeak")));
+		const TMap<FName, float> OwnScalars = { { TEXT("Grain"), .38f }, { TEXT("GrainScale"), .72f }, { TEXT("Roughness"), .54f }, { TEXT("Porosity"), .43f } };
+		const TMap<FName, FLinearColor> OwnVectors = { { TEXT("LaidCaulk"), FLinearColor(.018f, .015f, .011f, 1.f) } };
+		for (const TPair<FName, float>& P : OwnScalars)
+		{
+			float V = -1.f;
+			TestTrue(*FString::Printf(TEXT("Her deck finish's %s is %g"), *P.Key.ToString(), P.Value),
+				DeckInst->GetScalarParameterValue(FHashedMaterialParameterInfo(P.Key), V) && V == P.Value);
+		}
+		for (const TPair<FName, FLinearColor>& P : OwnVectors)
+		{
+			FLinearColor V = FLinearColor::Black;
+			TestTrue(*FString::Printf(TEXT("Her deck finish's %s"), *P.Key.ToString()),
+				DeckInst->GetVectorParameterValue(FHashedMaterialParameterInfo(P.Key), V) && V == P.Value);
+		}
+		for (const EMaterialParameterType Type : { EMaterialParameterType::Scalar, EMaterialParameterType::Vector, EMaterialParameterType::Texture, EMaterialParameterType::StaticSwitch })
+		{
+			TMap<FMaterialParameterInfo, FMaterialParameterMetadata> Mine, Library;
+			DeckInst->GetAllParametersOfType(Type, Mine);
+			Laid->GetAllParametersOfType(Type, Library);
+			TestEqual(*FString::Printf(TEXT("Her deck finish has the library's parameters (type %d)"), int32(Type)), Mine.Num(), Library.Num());
+			for (const TPair<FMaterialParameterInfo, FMaterialParameterMetadata>& L : Library)
+			{
+				if (OwnScalars.Contains(L.Key.Name) || OwnVectors.Contains(L.Key.Name)) continue;
+				const FMaterialParameterMetadata* M = Mine.Find(L.Key);
+				TestTrue(*FString::Printf(TEXT("Her deck finish keeps the library's %s"), *L.Key.Name.ToString()), M && M->Value == L.Value.Value);
+			}
+		}
+		float DeckKind = -1.f;
+		TestTrue(TEXT("Her deck finish draws a laid deck (kind 18)"), DeckInst->GetScalarParameterValue(TEXT("Surface"), DeckKind) && FMath::RoundToInt(DeckKind) == 18);
+	}
 	TestTrue(TEXT("SM_Bluebonnet_Hull carries the deck's maps (4 UV sets)"), Hull->GetNumUVChannels(0) >= 4);
 #if WITH_EDITORONLY_DATA
 	// The maps' numbers as the material reads them: the FBX import flips V, so export_game.py writes 1 - v. YM (UV3.y, |y| of
