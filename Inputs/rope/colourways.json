@@ -83,6 +83,20 @@
    "tracer": "#1A1A1A",
    "pattern": "fleck",
    "use": "jib halyard, control lines"
+  },
+  {
+   "name": "ocean_silver_fleck",
+   "base": "#115374",
+   "tracer": "#CBDBD8",
+   "pattern": "fleck",
+   "use": "offshore genoa sheets"
+  },
+  {
+   "name": "slate_silver_mix",
+   "base": "#243446",
+   "tracer": "#94ACB2",
+   "pattern": "mix",
+   "use": "covered loops and soft shackles"
   }
  ]
 }

@@ -14,7 +14,8 @@ namespace SkinEditorLocal
 	const FRope Ropes[] = { { TEXT("White, red fleck"), 0xF0EEE8 }, { TEXT("Red, white fleck"), 0xB3201B }, { TEXT("Green, white fleck"), 0x1F7A3D },
 		{ TEXT("White, green fleck"), 0xF0EEE8 }, { TEXT("White, blue fleck"), 0xF0EEE8 }, { TEXT("Blue and white"), 0x2F5FA8 },
 		{ TEXT("Black, white fleck"), 0x1B1D20 }, { TEXT("Solid blue"), 0x1F4E9C }, { TEXT("White, red spiral"), 0xF0EEE8 },
-		{ TEXT("Grey, red fleck"), 0x8A9096 }, { TEXT("Yellow, black fleck"), 0xE3B321 } };
+		{ TEXT("Grey, red fleck"), 0x8A9096 }, { TEXT("Yellow, black fleck"), 0xE3B321 },
+		{ TEXT("Ocean blue, silver fleck"), 0x115374 }, { TEXT("Slate and silver"), 0x243446 } };
 
 	// What an edit changes, for folding a dragged value's steps into one (0 is never folded).
 	constexpr int32 EditPart = 100;    // + the part

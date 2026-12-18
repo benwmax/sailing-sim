@@ -545,9 +545,16 @@ def carpet(part, P, z0, g, t=0.008):
 def cushion(part, P, z0, z1, slot, rho, label, bevel=0.025, grid=0.12):
     """A cushion, mattress or pillow over the plan outline P, flat underneath at z0, its top at z1, its edges
     rounded."""
-    V, Fc = deck.crowned_slab(ccw(P), lambda xx, yy: np.full(len(xx), z0), lambda xx, yy: np.full(len(xx), z1),
+    P = ccw(P)
+    V, Fc = deck.crowned_slab(P, lambda xx, yy: np.full(len(xx), z0), lambda xx, yy: np.full(len(xx), z1),
                               bevel, grid)
-    part.add(V, Fc, slot, ("solid", rho), label)
+    slots = slot
+    if slot == "Upholstery":
+        n = len(P)
+        heel = next(i for i, f in enumerate(Fc) if max(f) >= n)
+        slots = [slot] * len(Fc)
+        slots[heel + n:heel + 2 * n] = ["Leather"] * n
+    part.add(V, Fc, slots, ("solid", rho), label)
 
 
 def strip_plan(f_in, f_out, xs, sd):

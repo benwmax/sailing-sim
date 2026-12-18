@@ -137,7 +137,7 @@ SLOT_RGB = {"Deck": (0.9, 0.89, 0.85), "NonSkid": (0.84, 0.81, 0.74), "Rubrail":
             "SailLine": (0.25, 0.33, 0.55), "SailBag": (0.18, 0.22, 0.32),
             "Liner": (0.9, 0.89, 0.86), "Headliner": (0.88, 0.86, 0.8), "Sole": (0.42, 0.27, 0.15),
             "Laminate": (0.5, 0.34, 0.2), "Cushion": (0.36, 0.4, 0.3), "Curtain": (0.7, 0.62, 0.45),
-            "WhitePlastic": (0.92, 0.92, 0.9)}
+            "WhitePlastic": (0.92, 0.92, 0.9), "Brass": (0.58, 0.38, 0.19)}
 
 
 def deck_materials():

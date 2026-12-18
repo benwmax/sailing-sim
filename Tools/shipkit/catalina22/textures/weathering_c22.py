@@ -247,13 +247,9 @@ class CW(JW.W):
         finally:
             JW.map_path = old
 
-    def ao(self, dist):
-        """Bluebonnet's crevice term with twice the samples: on the C22's broad mouldings 8 left a grain."""
-        n = self.N.new("ShaderNodeAmbientOcclusion")
-        n.samples = 16
-        n.only_local = True
-        n.inputs["Distance"].default_value = dist
-        return n.outputs["AO"]
+    def ao(self, dist, samples=16):
+        """Use at least 16 samples on the Catalina's broad mouldings."""
+        return super().ao(dist, max(16, samples))
 
     def voronoi_edge(self, vec, cell_m):
         """1 on the edges of a Voronoi cell network about cell_m across (crazing), falling off within a tenth."""

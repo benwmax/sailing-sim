@@ -655,7 +655,36 @@ def hatch(name, h, part, footprints, holes=None, lining=None):
     else:
         sh = rshape(x, 0.0, L + 2 * ov, W + 2 * ov, h["corner"] + ov)
         lid(sh, lambda xx: zc(xx) - 0.002, h["lid"], h["crown"], "Teak", ("solid", TB["teak"]), f"{name} lid", part)
+    hatch_ironwork(part, name, h, zc)
     footprints[name] = shape(0.0)
+
+
+def hatch_ironwork(part, name, hatch, coaming_top):
+    """Bronze strap hinges on each lid and a hinged ring pull on its free edge."""
+    x, length, width = hatch["x"], hatch["length"], hatch["width"]
+    leaves = ((x - length / 2, x), (x + length / 2, x)) if hatch.get("split") else ((x + length / 2, x - length / 2),)
+    for hinge_x, pull_x in leaves:
+        inboard = math.copysign(1, pull_x - hinge_x)
+        for y in (-0.31 * width, 0.31 * width):
+            z = float(coaming_top(hinge_x))
+            pin_x = hinge_x - inboard * (hatch["overhang"] + 0.007)
+            upper_z = z - 0.002 + hatch["lid"] + hatch["crown"] * (1 - (2 * y / width)**2)
+            part.add(*box((pin_x + 0.046 * inboard, y, upper_z + 0.001), (0.046, 0.022, 0.006)),
+                     "Bronze", None, f"{name} hinge strap")
+            part.add(*tube([(pin_x, y - 0.027, upper_z), (pin_x, y + 0.027, upper_z)], 0.010, 16),
+                     "Bronze", None, f"{name} hinge pin")
+            part.add(*box((hinge_x - inboard * 0.003, y, (z + upper_z) / 2 - 0.014),
+                          (0.008, 0.023, (upper_z - z) / 2 + 0.014)),
+                     "Bronze", None, f"{name} hinge leaf")
+        pull_x -= 0.083 * inboard
+        z = float(coaming_top(pull_x)) - 0.002 + hatch["lid"] + hatch["crown"]
+        part.add(*box((pull_x, 0.0, z + 0.001), (0.045, 0.039, 0.005)), "Bronze", None, f"{name} pull plate")
+        rings = []
+        for angle in np.linspace(0, math.tau, 32, endpoint=False):
+            ca, sa = math.cos(angle), math.sin(angle)
+            rings.append([(pull_x + ca * (0.030 + 0.005 * math.cos(t)), sa * (0.027 + 0.005 * math.cos(t)),
+                           z + 0.010 + 0.005 * math.sin(t)) for t in np.linspace(0, math.tau, 10, endpoint=False)])
+        part.add(*loft_rings(rings, closed=True), "Bronze", None, f"{name} ring pull")
 
 
 def skylight(name, s, part, footprints, holes=None, lining=None):
@@ -1090,6 +1119,7 @@ def steering(st, part, wheel_part, footprints):
     V, F = revolve([(rb - 0.03, h + 0.012), (rb + 0.008, h + 0.012), (rb + 0.008, h + 0.03), (rb - 0.012, h + 0.04),
                     (rb - 0.03, h + 0.034)], base, up, xax, 32, ring=True)
     part.add(V, F, "Bronze", ("solid", TB["bronze"]), "Binnacle bezel")
+    compass_rose(part, base + np.array([0.0, 0.0, h + 0.031]), rb - 0.035)
     part.weight("Compass (inside the bowl)", TB["compass_kg"], (xn, 0.0, zl + h - 0.05))
     rs, ys = bn["corrector_spheres"]
     for sd in (-1, 1):
@@ -1100,6 +1130,34 @@ def steering(st, part, wheel_part, footprints):
         V, F = revolve([(0.012, 0.0), (0.012, ys - rs * 0.6 - rb + 0.01)], np.array([xn, sd * (rb - 0.01), zl + h - 0.06]),
                        np.array([0.0, sd, 0.0]), up, 10)
         part.add(V, F, "Bronze", ("solid", TB["bronze"]), "Binnacle brackets")
+
+
+def compass_rose(part, face, radius):
+    """Fixed compass card with three lengths of tick and a raised compass rose."""
+    up, forward, side = np.array([0., 0., 1.]), np.array([1., 0., 0.]), np.array([0., 1., 0.])
+    part.add(*revolve([(0.0, -0.003), (radius, -0.003), (radius, 0.0), (0.0, 0.0)], face, up, forward, 64),
+             "Iron", None, "Compass card")
+    for k in range(72):
+        a = k * math.tau / 72
+        radial = math.cos(a) * forward + math.sin(a) * side
+        tangent = np.cross(up, radial)
+        length = radius * (0.24 if k % 9 == 0 else 0.14 if k % 3 == 0 else 0.065)
+        tip = face + (radius - 0.008) * radial
+        width = 0.0025 if k % 9 == 0 else 0.0013
+        corners = [tip - width * tangent, tip + width * tangent, tip - length * radial + width * tangent,
+                   tip - length * radial - width * tangent]
+        part.add(*loft_rings([corners, [p + 0.001 * up for p in corners]]),
+                 "LensClear", None, "Compass graduations")
+    for k in range(8):
+        a = k * math.tau / 8
+        radial = math.cos(a) * forward + math.sin(a) * side
+        tangent = np.cross(up, radial)
+        centre = face + 0.001 * up
+        foot = centre + 0.020 * radial
+        corners = [foot + 0.008 * tangent, centre + (0.65 if k % 2 == 0 else 0.39) * radius * radial,
+                   foot - 0.008 * tangent]
+        part.add(*loft_rings([corners, [p + 0.001 * up for p in corners]]),
+                 "LensClear" if k % 2 == 0 else "Bronze", None, "Compass rose")
 
 
 # ------------------------------------------------------------------------------------------------ the planking

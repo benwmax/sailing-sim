@@ -23,6 +23,10 @@ namespace SailGallery
 			{ TEXT("/Game/Boats/Veyrholm69/Deck"), TEXT("Deck hardware"), TEXT("Veyrholm 69") },
 			{ TEXT("/Game/Boats/Veyrholm69/Cabin"), TEXT("Cabin fittings"), TEXT("Veyrholm 69") },
 			{ TEXT("/Game/Boats/HR69"), TEXT("Deck hardware"), TEXT("Veyrholm 69") },
+			{ TEXT("/Game/Boats/C22Hero/Details/Deck"), TEXT("Deck hardware"), TEXT("Weekender 22") },
+			{ TEXT("/Game/Boats/C22Hero/Details/Cabin"), TEXT("Cabin fittings"), TEXT("Weekender 22") },
+			{ TEXT("/Game/Boats/Bluebonnet/Details/Deck"), TEXT("Deck hardware"), TEXT("Bluebonnet") },
+			{ TEXT("/Game/Boats/Bluebonnet/Details/Cabin"), TEXT("Cabin fittings"), TEXT("Bluebonnet") },
 			{ TEXT("/Game/Boats/Kit"), TEXT("Deck hardware"), TEXT("Hero detail") },
 			{ TEXT("/Game/World/Houses"), TEXT("Houses & docks"), nullptr },
 			{ TEXT("/Game/World/Trees"), TEXT("Trees"), nullptr },
@@ -104,8 +108,8 @@ namespace SailGallery
 
 	const TArray<FString>& Categories()
 	{
-		static const TArray<FString> C = { TEXT("Boats"), TEXT("Deck hardware"), TEXT("Houses & docks"), TEXT("Trees"), TEXT("Rocks & plants"),
-			TEXT("Buoys & marks"), TEXT("Other vessels"), TEXT("Landmarks"), TEXT("Cars & trucks"), TEXT("Crew gear"), TEXT("Cabin fittings"), TEXT("Other") };
+		static const TArray<FString> C = { TEXT("Boats"), TEXT("Deck hardware"), TEXT("Cabin fittings"), TEXT("Houses & docks"), TEXT("Trees"), TEXT("Rocks & plants"),
+			TEXT("Buoys & marks"), TEXT("Other vessels"), TEXT("Landmarks"), TEXT("Cars & trucks"), TEXT("Crew gear"), TEXT("Other") };
 		return C;
 	}
 
@@ -159,7 +163,7 @@ namespace SailGallery
 		}
 		FString S = AssetName;
 		S.RemoveFromStart(TEXT("SM_"));
-		for (const TCHAR* Prefix : { TEXT("Kit_"), TEXT("Veyrholm_"), TEXT("HouseNear_"), TEXT("House_"), TEXT("Landmark_"), TEXT("Vessel_") }) if (S.RemoveFromStart(Prefix)) break;
+		for (const TCHAR* Prefix : { TEXT("C22Hero_"), TEXT("Kit_"), TEXT("Veyrholm_"), TEXT("HouseNear_"), TEXT("House_"), TEXT("Landmark_"), TEXT("Vessel_") }) if (S.RemoveFromStart(Prefix)) break;
 		// A numbered shape (_0, _1) counts from 1.
 		int32 Under = INDEX_NONE;
 		if (S.FindLastChar(TEXT('_'), Under) && Under + 1 < S.Len() && S.Mid(Under + 1).IsNumeric())

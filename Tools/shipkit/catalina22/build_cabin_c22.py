@@ -447,6 +447,22 @@ def build_cushions(mats, S):
     return round_edges(m.finish(mats), CUSHION_R)
 
 
+def build_cabin_trim(mats):
+    """A lift handle on the V-berth insert and a brass reading lamp on the dinette bulkhead."""
+    mesh = Mesh("C22_Interior_Trim")
+    x = CC.VB["insert_x"][0] + 0.095
+    z = CC.VB["top"] + CC.VB["cushion"]
+    BS.tube(mesh, [(x, -0.035, z - 0.003), (x, -0.035, z + 0.008), (x, 0.035, z + 0.008),
+                   (x, 0.035, z - 0.003)], 0.004, "Stainless", 8)
+    x = CC.BH["x"] - CC.BH["thick"]
+    y, z = -0.49, 0.82
+    BR.rod(mesh, (x + 0.004, y, z), (x - 0.018, y, z), 0.037, "Brass", 24)
+    BR.rod(mesh, (x - 0.017, y, z), (x - 0.057, y, z - 0.028), 0.009, "Brass", 14)
+    BR.rod(mesh, (x - 0.057, y, z - 0.019), (x - 0.057, y, z - 0.045), 0.030, "Brass", 24)
+    BR.rod(mesh, (x - 0.057, y, z - 0.045), (x - 0.057, y, z - 0.048), 0.025, "WhitePlastic", 24)
+    return mesh.finish(mats)
+
+
 def build_table(mats, S, name, down=False):
     m = Mesh(name)
     t = next(p for p in S if p.name == "Table")
@@ -505,7 +521,7 @@ def join(obs, name):
 def build_all(mats):
     """Every part; the alternative states hidden. Returns the objects and the report's numbers."""
     S = CC.layout()
-    obs = build_liner(mats) + [build_interior(mats, S), build_porta_potti(mats, S), build_cushions(mats, S),
+    obs = build_liner(mats) + [build_interior(mats, S), build_porta_potti(mats, S), build_cushions(mats, S), build_cabin_trim(mats),
            build_table(mats, S, "C22_Interior_Table"), build_galley(mats, S, "C22_Interior_Galley")]
     Sd = CC.layout(table_down=True)
     down = build_table(mats, Sd, "C22_Interior_TableDown", down=True)

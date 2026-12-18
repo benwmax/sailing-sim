@@ -536,6 +536,14 @@ def gooseneck(part, rep):
     V, F = deck.revolve([(g["pin_radius"], -0.125), (g["pin_radius"], 0.125), (g["pin_radius"] + 0.012, 0.13),
                          (g["pin_radius"] + 0.012, 0.15), (0.0, 0.15)], G, A, FW, 20)
     part.add(V, F, "Bronze", ("solid", BRZ), "Gooseneck pin")
+    pin_r = g["pin_radius"]
+    part.add(*deck.revolve([(pin_r - 0.001, -0.12), (pin_r + 0.013, -0.12), (pin_r + 0.015, -0.112),
+                            (pin_r + 0.013, -0.101), (pin_r - 0.001, -0.101)], G, A, FW, 24, ring=True),
+             "Bronze", None, "Gooseneck pin")
+    keeper = G - 0.121 * A
+    part.add(*deck.tube([keeper - (pin_r + 0.012) * Y, keeper + (pin_r + 0.019) * Y,
+                         keeper + (pin_r + 0.028) * Y + 0.010 * FW], 0.0035, 12),
+             "Galvanised", None, "Gooseneck pin")
     rep["gooseneck_pin"] = G
     return G, s_pin
 

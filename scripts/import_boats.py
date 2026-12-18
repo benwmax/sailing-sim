@@ -32,8 +32,10 @@ def import_fbx(path, dest, name):
     lod0 = os.path.join(MODELS, name + "_LOD0.fbx")
     if name.startswith(("SM_HR69_", "SM_Veyrholm_")) and os.path.exists(lod0):
         path = lod0
-    tspace = (name.startswith(("SM_HR69_", "SM_Veyrholm_")) and name not in ("SM_HR69_Hull", "SM_HR69_Glass")
-              and path != lod0)
+    # The Weekender's coil assembly's narrow cleat bevels lose a tangent when regenerated on import: keep the loop
+    # tangents built at source precision in Blender.
+    tspace = ((name.startswith(("SM_HR69_", "SM_Veyrholm_")) and name not in ("SM_HR69_Hull", "SM_HR69_Glass")
+               and path != lod0) or name == "SM_C22Hero_HalyardCoils")
     data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS
                              if tspace else unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     task = unreal.AssetImportTask()
@@ -56,6 +58,68 @@ def import_fbx(path, dest, name):
 SLOT_MATERIALS = {}
 
 
+# Overrides live on the two boats, so their Gallery and sailing meshes share
+# the same finishes without changing any other member of the fleet. PnA =
+# roughness / metallic / coat / non-skid. PnB = porosity / surface / hull / grain.
+# Indices are the append-only entries in Tools/blender/boat_packs.json.
+FINISHES = {
+    "C22Hero": {
+        "PackFit": {
+            "P0A": (.22, 1, 0, 0), "P0C": (.70, .72, .74, 1),  # polished rail tubes
+            "P1A": (.37, 1, 0, 0), "P1C": (.62, .64, .66, 1),  # satin castings
+            "P2A": (.34, 0, 0, 0), "P2C": (.012, .016, .021, 1),
+            "P3A": (.25, 0, .78, 0), "P3C": (.265, .085, .029, 1),
+            "ClearCoatRoughness": .13, "GrainScale": .78,
+        },
+        "PackDeck": {
+            "P0A": (.26, 0, .86, 0), "P1A": (.72, 0, 0, 1),
+            "P2A": (.43, 0, .24, 0), "P5C": (.008, .021, .025, 1),
+            "P5A": (.09, 0, 1, 0), "GrainScale": .78,
+        },
+    },
+    "Bluebonnet": {
+        # The J has no carbon fittings. Use the spare PackFit entry for
+        # blackened iron, separate from rubber, painted fittings and fasteners.
+        "PackFit": {"P7A": (.48, .78, 0, 0), "P7B": (0, 4, 0, 0),
+                    "P7C": (.105, .116, .124, 1)},
+        "PackTrim": {"P2A": (.21, 1, 0, 0), "P2C": (.69, .398, .145, 1),
+                     "P3A": (.25, 0, .74, 0), "P3C": (.237, .088, .026, 1),
+                     "ClearCoatRoughness": .14, "GrainScale": .84},
+        "CastBronze": {"Color": (.446, .205, .069, 1), "Roughness": .30},
+        "LaidTeak": {"Grain": .38, "GrainScale": .72, "Roughness": .54, "Porosity": .43,
+                     "LaidCaulk": (.018, .015, .011, 1)},
+    },
+}
+FINISH_CACHE = {}
+
+
+def boat_finish(mesh, slot):
+    tag = mesh.get_path_name().split("/")[3]
+    values = FINISHES.get(tag, {}).get(slot)
+    parent = f"{MATERIALS}/MI_Boat_{slot}"
+    if not values:
+        return unreal.load_asset(parent)
+    key = (tag, slot)
+    if key not in FINISH_CACHE:
+        folder = f"/Game/Boats/{tag}/Finishes"
+        name = f"MI_Boat_{tag}_{slot}"
+        path = f"{folder}/{name}"
+        lib = unreal.EditorAssetLibrary
+        mi = unreal.load_asset(path) if lib.does_asset_exist(path) else ASSETS.create_asset(
+            name, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        mel = unreal.MaterialEditingLibrary
+        mel.set_material_instance_parent(mi, unreal.load_asset(parent))
+        for param, value in values.items():
+            if isinstance(value, tuple):
+                mel.set_material_instance_vector_parameter_value(mi, param, unreal.LinearColor(*value))
+            else:
+                mel.set_material_instance_scalar_parameter_value(mi, param, value)
+        mel.update_material_instance(mi)
+        lib.save_loaded_asset(mi)
+        FINISH_CACHE[key] = mi
+    return FINISH_CACHE[key]
+
+
 def set_detail(mesh, nanite):
     ns = mesh.get_editor_property("nanite_settings")
     ns.set_editor_property("enabled", nanite)
@@ -75,7 +139,7 @@ def setup(mesh, nanite, slot_map, sockets):
     for index, m in enumerate(mesh.get_editor_property("static_materials")):
         slot = str(m.get_editor_property("material_slot_name")).split(".")[0]
         slot = slot_map.get(slot, slot)
-        mi = SLOT_MATERIALS.get(slot) or unreal.load_asset(f"{MATERIALS}/MI_Boat_{slot}")
+        mi = SLOT_MATERIALS.get(slot) or boat_finish(mesh, slot)
         if not mi:
             raise RuntimeError(f"No boat material for slot {slot}")
         mesh.set_material(index, mi)
@@ -100,7 +164,12 @@ def add_lods(mesh, nanite):
         # (The target too: left on Auto, the engine falls back by relative error and ignores the percentage, 22k
         # triangles for the hull instead of 1.5k.)
         ns.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
-        ns.set_editor_property("fallback_percent_triangles", 0.06)
+        fraction = 0.06
+        if mesh.get_name().startswith(("SM_C22Hero_", "SM_Bluebonnet_")):
+            # The original 6% squashed pins and wheel spokes on small parts.
+            # Budget each source independently, leaving room for the reducer.
+            fraction = min(1.0, 36500.0 / max(1, mesh.get_num_triangles(0)))
+        ns.set_editor_property("fallback_percent_triangles", fraction)
         mesh.set_editor_property("nanite_settings", ns)
 
 
@@ -157,9 +226,10 @@ def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False, mast_slo
         mesh = import_fbx(os.path.join(MODELS, part + ".fbx"), dest, part)
         origin = meta["origins"][part]
         sockets = {s: [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]] for s, p in meta["sockets"].items() if meta["owner"][s] == part}
+        nanite = part != "SM_C22Hero_Car"
         if lods:
-            add_lods(mesh, True)
-        setup(mesh, True, {}, sockets)
+            add_lods(mesh, nanite)
+        setup(mesh, nanite, {}, sockets)
         unreal.log(f"Imported {part}: {len(sockets)} sockets")
     # Walking (docs/ship-walk/): a deck below in Decks/ (Bluebonnet's cabins, SM_Bluebonnet_Below), in the body frame like
     # the hull, streamed in by the game only when you go below. Only those this build lists under "decks".
@@ -169,6 +239,16 @@ def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False, mast_slo
             add_lods(mesh, True)
         setup(mesh, True, {}, {})
         unreal.log(f"Imported {dest}/Decks/{part}")
+    for category, parts in meta.get("gallery", {}).items():
+        for part in parts:
+            folder = f"{dest}/Details/{category}"
+            mesh = import_fbx(os.path.join(MODELS, part + ".fbx"), folder, part)
+            if mesh.get_num_triangles(0) > 40000:
+                add_lods(mesh, True)
+                setup(mesh, True, {}, {})
+            else:
+                setup(mesh, False, {}, {})
+            unreal.log(f"Imported {folder}/{part}")
     json.dump(meta["origins"], open(os.path.join(MODELS, f"{tag}_origins.json"), "w"))
     if berthed:
         import_berthed(tag, dest)

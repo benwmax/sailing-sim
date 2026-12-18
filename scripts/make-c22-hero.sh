@@ -14,7 +14,7 @@ SRC="$REPO_ROOT/Tools/shipkit/catalina22"
 mkdir -p "$MODELS" "$BUILD"
 BLENDER="${BLENDER:-$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)}"
 run_blender() {   # (a Blender binary takes -b -P <script> --; a python with bpy takes the script and its args)
-	if [[ "$BLENDER" == *python* ]]; then "$BLENDER" "$1" "${@:2}"; else "$BLENDER" -b --factory-startup -noaudio -P "$1" -- "${@:2}"; fi
+	if [[ "$BLENDER" == *python* ]]; then "$BLENDER" "$1" "${@:2}"; else "$BLENDER" -b --factory-startup -noaudio --python-exit-code 1 -P "$1" -- "${@:2}"; fi
 }
 # The build is made again only when a source in Tools/shipkit/catalina22 is newer than it (the export's own files aside).
 if [[ -n "${C22_REBUILD:-}" || ! -f "$BUILD/c22.blend" ]] \

@@ -172,9 +172,12 @@ def build_deck(mats):
         hb, yi = H.half_beam(x), deck_inner(x)
         if i == len(xs) - 1:
             hb = yi = 0.0                                       # the stem's head: the row closes to a point
-        ys = [-hb + (hb - yi) * k / no for k in range(no)]
-        ys += [yi * f for f in WELL_SHARES]
-        ys += [yi + (hb - yi) * k / no for k in range(1, no + 1)]
+        # Two smooth moulding lands. Keep the cockpit seam, centre grid and
+        # sheer vertices exact so the well and the liner still meet the deck.
+        outer = hb - min(.052, .28 * (hb - yi))
+        inner = yi + min(.035, .18 * (hb - yi))
+        side = [lerp(inner, outer, k / (no - 2)) for k in range(no - 1)] + [hb]
+        ys = [-y for y in reversed(side)] + [yi * f for f in WELL_SHARES] + side
         rows.append([(x, y, DK.deck_z(x, y) if hb > 0 else H.sheer_z(x)) for y in ys])
     i0, i1 = xs.index(CK["x"][0]), xs.index(CK["x"][1])
     nw = len(WELL_SHARES) - 1
@@ -186,7 +189,18 @@ def build_deck(mats):
         (it would show as a ledge behind the drop boards)."""
         return (i0 <= i < i1 and no <= j < no + nw) or (i == i1 and j in jc)
 
-    m.grid(rows, "NonSkid", lambda p: (0, 0, 1), skip=skip)
+    def panel(mid, _normal):
+        x, y = mid[0], abs(mid[1])
+        if x > 2.51 or x < CK["x"][0]:
+            return "Deck"   # smooth land under the stem hardware and across the transom
+        hb, yi = H.half_beam(x), deck_inner(x)
+        if y > hb - min(.052, .28 * (hb - yi)):
+            return "Deck"
+        if x < CK["x"][1] and y < yi + min(.035, .18 * (hb - yi)):
+            return "Deck"
+        return "NonSkid"
+
+    m.grid(rows, panel, lambda p: (0, 0, 1), skip=skip)
     # the transom's top: the deck's camber over the straight top of the transom, closed
     m.polygon(rows[0], "Deck", (-1, 0, 0))
     return m.finish(mats, weld=1e-5)
@@ -467,9 +481,55 @@ def build_fore_hatch(mats):
     F = DK.D["fore_hatch"]
     x, (lx, ly) = F["x"], F["size"]
     base = min(DK.deck_z(x + sx * lx / 2, ly / 2) for sx in (-1, 1)) - 0.01     # under the deck at every corner
-    box(m, (x - lx / 2, -ly / 2, base), (x + lx / 2, ly / 2, DK.deck_z(x, 0) + 0.06), "Deck")
-    ob = m.finish(mats)
-    return bevel(ob, 0.008)
+    # The curb flares into a rounded gelcoat apron on the cambered deck.
+    def ring(grow, radius, height):
+        points = []
+        for sx, sy, quadrant in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)):
+            for k in range(9):
+                a = (quadrant + k / 8) * math.pi / 2
+                px = x + sx * (lx / 2 + grow - radius) + radius * math.cos(a)
+                py = sy * (ly / 2 + grow - radius) + radius * math.sin(a)
+                points.append((px, py, height(px, py)))
+        return points
+    top = DK.deck_z(x, 0) + .06
+    rings = [ring(.042, .068, lambda u, v: base - .01),
+             ring(.042, .068, lambda u, v: DK.deck_z(u, v) + .001),
+             ring(.038, .064, lambda u, v: DK.deck_z(u, v) + .004),
+             ring(.018, .044, lambda u, v: DK.deck_z(u, v) + .005),
+             ring(.009, .035, lambda u, v: DK.deck_z(u, v) + .012),
+             ring(.002, .028, lambda u, v: top - .006),
+             ring(-.003, .023, lambda u, v: top)]
+    m.grid([row + row[:1] for row in rings], "Deck", lambda p: (p[0]-x, p[1], 1))
+    m.polygon(rings[0], "Deck", (0, 0, -1))
+    m.polygon(rings[-1], "Deck", (0, 0, 1))
+    return m.finish(mats)
+
+
+def build_locker_lids(mats):
+    """Seat lockers with a recessed-looking gasket line, exposed hinge knuckles and flush pulls."""
+    mesh = Mesh("C22_LockerLids")
+    for side in (-1, 1):
+        first, last, inner, outer = -2.79, -1.47, 0.338, 0.594
+        for inset, height, slot in ((0.0, 0.003, "BlackPlastic"), (0.004, 0.007, "NonSkid")):
+            a, b = first + inset, last - inset
+            ys = (side * (inner + inset), side * (outer - inset))
+            for x0, x1 in zip([a + (b - a) * i / 12 for i in range(12)],
+                              [a + (b - a) * i / 12 for i in range(1, 13)]):
+                rows = [[(x, y, DK.seat_z(x) + height) for y in ys] for x in (x0, x1)]
+                mesh.grid(rows, slot, lambda _: (0, 0, 1))
+        for x in (first + 0.16, last - 0.16):
+            z = DK.seat_z(x)
+            box(mesh, (x - 0.023, side * outer - 0.021, z + 0.004),
+                (x + 0.023, side * outer + 0.016, z + 0.011), "Stainless")
+            box(mesh, (x - 0.020, side * outer - 0.006, z + 0.010),
+                (x + 0.020, side * outer + 0.003, z + 0.020), "Stainless")
+        x = (first + last) / 2
+        z = DK.seat_z(x) + 0.006
+        y = side * (inner + 0.046)
+        box(mesh, (x - 0.031, y - 0.022, z), (x + 0.031, y + 0.022, z + 0.006), "Stainless")
+        box(mesh, (x - 0.023, y - 0.014, z + 0.006), (x + 0.023, y + 0.014, z + 0.007), "BlackPlastic")
+        box(mesh, (x - 0.023, y - 0.002, z + 0.007), (x + 0.023, y + 0.002, z + 0.011), "Stainless")
+    return mesh.finish(mats)
 
 
 def bevel(ob, w):
@@ -575,7 +635,7 @@ def build_all(mats, raised=False):
     """Every part. raised: the pop-top up instead (named C22_PopTop, so the shape loop draws it; no closed lid).
     Otherwise both are built and the raised one is hidden."""
     obs = [build_deck(mats), build_rubrail(mats), build_well(mats), build_cabin(mats), build_ports(mats),
-           build_drop_boards(mats), build_fore_hatch(mats)]
+           build_drop_boards(mats), build_fore_hatch(mats), build_locker_lids(mats)]
     if raised:
         ob = build_pop_top_raised(mats)
         ob.name = ob.data.name = "C22_PopTop"

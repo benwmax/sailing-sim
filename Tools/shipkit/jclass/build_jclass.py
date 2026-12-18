@@ -100,6 +100,8 @@ import interior  # noqa: E402
 import drawings_jclass  # noqa: E402
 import weathering  # noqa: E402
 import light  # noqa: E402
+from bluebonnet_hardware import build_deck_detail  # noqa: E402
+from bluebonnet_tackle import build_tackle  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 OUT = ARGS[0] if ARGS else os.path.join(HERE, "out")
@@ -2625,6 +2627,8 @@ def main():
                          f"{light_rep['largest_share']} over {light_rep['budget_share']}")
     with open(os.path.join(OUT, "light.json"), "w") as f:
         json.dump(light_rep, f, indent=1)
+    game_tackle = build_tackle(rig, rnrep)
+    build_deck_detail()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "jclass.blend"))
     write_obj(os.path.join(OUT, "jclass.obj"), (shell_ob, transom, deck_ob))
     rig_shown = [rig_obs[k] for k in rigging.OBJECTS + rigging.SAILING]
@@ -2671,7 +2675,7 @@ def main():
              "shell": checks, "hydrostatics": h, "rule": r, "weights": w, "finish": finish, "deck": deck_rep,
              "rig": rig, "rigging": spars.rnd(rr), "sails": spars.rnd({k: v for k, v in srep.items()
                                                                        if not k.startswith("_")}),
-             "running": spars.rnd(running.summary(rnrep)), "hardware": spars.rnd(hardware.summary(hwrep)),
+             "game_tackle": game_tackle, "running": spars.rnd(running.summary(rnrep)), "hardware": spars.rnd(hardware.summary(hwrep)),
              "interior": spars.rnd(inrep), "textures": spars.rnd(tex_rep),
              "light": {k: v for k, v in light_rep.items() if k != "parts"}}
     if (slice3 > build["budget_slice_3"] or slice4 > build["budget_slice_4"]

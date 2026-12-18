@@ -234,7 +234,7 @@ def build_rudder(mats, kick=0.0, name="C22_Rudder"):
     return m.finish(mats)
 
 
-def build_tiller(m, n=12):
+def build_tiller(m, n=32):
     """The tiller: a rounded section tapering from the head to its end, which rounds off at TillerEnd."""
     T = RD["tiller"]
     path = KC.tiller_path()
@@ -250,8 +250,13 @@ def build_tiller(m, n=12):
         a = math.pi / 2 * k / 5
         f, dx = math.cos(a), d1 / 2 * math.sin(a)
         rings.append([(x1 + dx, p[1] * f, z1 + (p[2] - z1) * f) for p in rings[len(path) - 1]])
-    grid = [r + r[:1] for r in rings]
-    m.grid(grid, "Wood", lambda mid: (0, mid[1], 0.0) if abs(mid[1]) > 1e-4 else (0, 0, 1))
+    for j in range(n):
+        k = (j + 1) % n
+        # Two alternating veneers are visible along each side of the varnished tiller.
+        grain = "Teak" if j % (n // 2) in (1, 2, n // 2 - 3, n // 2 - 2) else "Wood"
+        panel = [[ring[j], ring[k]] for ring in rings]
+        a = math.tau * (j + 0.5) / n
+        m.grid(panel, grain, lambda _, a=a: (0, math.cos(a), math.sin(a)))
     m.polygon(rings[0], "Wood", (-1, 0, 0))
     m.polygon(rings[-1], "Wood", (1, 0, 0))
 

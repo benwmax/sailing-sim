@@ -481,11 +481,10 @@ void ASailboatPawn::RebuildBoatVisuals()
 		const int32 SkinType = int32(Boat.GetConfig().Type);
 		if (bSkinPreview) { Skin = PreviewSkin; bHasSkin = true; }
 		else bHasSkin = !bTrafficBoat && !bGhost && BoatSkinStore::Active(SkinType, Skin);
-		if (bHasSkin)
-		{
-			Skin.ApplyTo(Livery, SkinType);
-			Skin.RopeColumns(SkinRopeColumns);
-		}
+		if (bHasSkin) Skin.ApplyTo(Livery, SkinType);
+		// A reused pawn may still hold the previous boat's skin.
+		static const FBoatSkin DefaultSkin;
+		(bHasSkin ? Skin : DefaultSkin).RopeColumns(SkinRopeColumns);
 	}
 	const FBoatModelMeshes Model = ModelMeshesFor(Boat.GetConfig().Type);
 	bModelTravelerBridge = Model.bTravelerBridge;

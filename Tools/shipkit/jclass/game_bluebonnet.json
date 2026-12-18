@@ -6,7 +6,9 @@
       "pivot": [0.0, 0.0, 0.0],
       "objects": ["Shell", "Transom", "Letters_name", "Letters_port", "Deck", "ToeRail", "Hatches", "Skylights", "Companionway",
                   "Doghouse", "Cockpit", "Steering", "Winches", "RunningFittings", "DeckHardware", "CowlCaps.Genoa",
-                  "SpinnakerPole"]
+                  "SpinnakerPole"],
+      "tackle": ["GameCounterBlocks"],
+      "trim": ["GameDeckTrim", "GameCapstanTrim"]
     },
     "SM_Bluebonnet_Mast": {
       "note": "The mast with its standing rigging as built (three spreader sets, cap shrouds, intermediates, lowers, jumpers, the forestay, the topmast stay and backstay) and the runners and checkstays, both let off: the game draws no live standing rigging for her (no ForestayTack, ChainplateUpper or BackstayPlate sockets), so nothing is drawn twice. The pivot is the mast's partners, at the physics' MastX on the deck (MastStep). The mast's slot is M_BoatMast's (MastAluminium), kept unpacked, and her bend is held at zero in the game (her wires and fittings would not bend with it), so the part is Nanite (import_boats.py nanite_mast): with her rigging it is 95k triangles, past the 40k a non-Nanite part may have.",
@@ -19,7 +21,8 @@
       "note": "The boom in its rest pose (its 'frame' from the build: along the centreline), about its own pin, the rest frame's origin (x 2.3508, z 3.7298), which is the physics' gooseneck (MainLuffX since J-Class upwind; BoomZ): the game turns the boom about that point with the physics' boom angle and draws the mainsail's cloth from the same point.",
       "pivot": "gooseneck",
       "pose": {"Boom": "frame"},
-      "objects": ["Boom"]
+      "objects": ["Boom"],
+      "tackle": ["GameBoomBlocks"]
     },
     "SM_Bluebonnet_Rudder": {
       "note": "The rudder (the keel's after part) and its stock, about the point where the stock's axis meets the load waterline. The axis is raked 39 degrees aft; the game turns the part about it (RudderAxis, a second point up the axis, BoatModelVisuals.cpp).",
@@ -37,6 +40,32 @@
       "folder": "Decks",
       "objects": ["Below.Structure", "Below.Ceiling", "Below.Joinery", "Below.Fittings", "Below.Canvas", "Aft.Structure",
                   "Aft.Panelling", "Aft.Joinery", "Aft.Fittings", "Aft.Upholstery"]
+    }
+  },
+  "gallery": {
+    "Deck": {
+      "HelmAndBinnacle": ["Steering", "Wheel"],
+      "ForecastleHatch": {"Hatches": [12.0, 13.1]},
+      "SailHatch": {"Hatches": [9.2, 10.8]},
+      "LazaretteHatch": {"Hatches": [-13.8, -12.8]},
+      "ForecastleSkylight": {"Skylights": [6.6, 8.0]},
+      "SaloonSkylight": {"Skylights": [-2.9, -0.5]},
+      "CockpitCoaming": ["Cockpit", "Doghouse"],
+      "BowGroundTackle": {"DeckHardware": [13.5, 21.0], "GameDeckTrim": [13.5, 21.0]},
+      "MooringCleat": {"DeckHardware": [16.03, 16.55, 0.62, 1.12], "GameDeckTrim": [16.03, 16.55, 0.62, 1.12]},
+      "PrimaryCapstan": {"Winches": [-8.25, -7.75, 1.88, 2.42], "GameCapstanTrim": [-8.25, -7.75, 1.88, 2.42]},
+      "CowlDeckPlate": {"DeckHardware": [12.43, 12.67, 0.49, 0.75], "GameDeckTrim": [12.43, 12.67, 0.49, 0.75],
+                        "CowlCaps.Genoa": [12.43, 12.67, 0.49, 0.75]},
+      "ChainPipe": {"DeckHardware": [15.8, 16.04, -0.76, -0.52], "GameDeckTrim": [15.8, 16.04, -0.76, -0.52]},
+      "SternFittings": {"DeckHardware": [-22.0, -18.0], "GameDeckTrim": [-22.0, -18.0]},
+      "RunningFittings": ["RunningFittings", "Winches", "GameCapstanTrim"],
+      "CounterTackle": ["GameCounterBlocks"],
+      "BoomBlocks": ["GameBoomBlocks"]
+    },
+    "Cabin": {
+      "SaloonUpholstery": ["Aft.Upholstery"],
+      "CabinJoinery": ["Aft.Joinery"],
+      "CrewFittings": ["Below.Fittings"]
     }
   },
   "entrances": {
@@ -70,7 +99,7 @@
     "Galvanised": "Stainless",
     "Wire": "Stainless",
     "WireRope": "Stainless",
-    "Iron": "BlackPlastic",
+    "Iron": "CarbonMatte",
     "Black": "BlackPlastic",
     "Rope": "Manila",
     "Spar": "Aluminium",
@@ -95,7 +124,7 @@
   },
   "left_out": {
     "Hull": "slice 1's moulded hull, hidden in the build: the fairness check's reference",
-    "*_Light": "the build's light copies (slice 12): the game makes its own Nanite fallback (6% of the triangles)",
+    "*_Light": "the build's light copies (slice 12): the importer budgets each Nanite fallback by its source triangle count",
     "Mainsail.*, Genoa.*, Quadrilateral.*, Staysail.*, Spinnaker.*": "the game draws her sails as cloth from the physics' strips (FSailCloth)",
     "Running.*": "the running rigging as set for one suit and tack; the game draws her sheets live from the sockets (jib sheets, mainsheet). Her halyards are not drawn yet",
     "Runner.*.Set, Checkstay.*.Set": "the set states: the part carries both pairs let off",
@@ -110,6 +139,8 @@
     "RudderAxis": {"part": "SM_Bluebonnet_Hull", "rudder_axis_z": 1.0, "near": "RudderStock", "within": 0.1, "why": "a second point up the raked stock: the game turns the rudder about the line between the two"},
     "JibLead_S": {"part": "SM_Bluebonnet_Hull", "at": [-6.8, 3.03, 1.42], "near": "RunningFittings", "within": 0.08, "why": "the genoa sheet's lead block on its car (running_bluebonnet.json)"},
     "JibLead_P": {"part": "SM_Bluebonnet_Hull", "at": [-6.8, -3.03, 1.42], "near": "RunningFittings", "within": 0.08},
+    "SheetDrum_S": {"part": "SM_Bluebonnet_Hull", "at": [-8.0, 2.15, 1.64], "near": "Winches", "within": 0.15, "why": "Centre of the working band just above the primary drum flare."},
+    "SheetDrum_P": {"part": "SM_Bluebonnet_Hull", "at": [-8.0, -2.15, 1.64], "near": "Winches", "within": 0.15},
     "JibWinch_S": {"part": "SM_Bluebonnet_Hull", "at": [-8.0, 2.15, 1.74], "near": "Winches", "within": 0.35, "why": "the primary winch's drum, where the sheet goes on"},
     "JibWinch_P": {"part": "SM_Bluebonnet_Hull", "at": [-8.0, -2.15, 1.74], "near": "Winches", "within": 0.35},
     "JibTailer_S": {"part": "SM_Bluebonnet_Hull", "at": [-8.0, 2.15, 1.94], "near": "Winches", "within": 0.12, "why": "the top of the primary, where the tail comes off to the trimmer"},

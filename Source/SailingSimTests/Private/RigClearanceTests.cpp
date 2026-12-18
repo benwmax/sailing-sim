@@ -9,6 +9,8 @@
 #include "WaterSurface.h"
 #include "SailingSim.h"
 #include "ProceduralMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
@@ -539,6 +541,73 @@ bool FVisualTrimmerTailsJibTest::RunTest(const FString& Parameters)
 	World->EndPlay(EEndPlayReason::Quit);
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
+	return true;
+}
+
+// Inspect the actual vertex stream, including knots and stowed coils. Changing the sheet's solver ID to
+// its colour would make the sides indistinguishable, and prevent the second half of this test from working.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisualFleetSheetsTest, "SailingSim.Visual.FleetSheets", RigClearanceFlags)
+bool FVisualFleetSheetsTest::RunTest(const FString&)
+{
+	using namespace Sailing;
+	const FScopedShowCrew HideCrew(false); // the working sheet ends on deck, outside the trimmer's hand
+	FBareTestWorld TestWorld(TEXT("FleetSheetsWorld"));
+	TestWorld.World->SpawnActor<AWaterSurface>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ASailboatPawn* Pawn = TestWorld.World->SpawnActor<ASailboatPawn>(FVector(1000., 0., 0.), FRotator(0., 90., 0.));
+	if (!TestNotNull(TEXT("Boat spawns"), Pawn)) return false;
+	UProceduralMeshComponent* Rig = FindObjectFast<UProceduralMeshComponent>(Pawn, TEXT("RigLines"));
+	if (!TestNotNull(TEXT("Rig mesh"), Rig)) return false;
+	Pawn->SetSkinPreview(FBoatSkin()); // independent of the player's saved skin
+	auto Check = [&](int32 Main, int32 Port, int32 Starboard)
+	{
+		const FBoatConfig& Config = Pawn->GetBoatModel().GetConfig();
+		const FString Name = ANSI_TO_TCHAR(BoatTypeName(Config.Type));
+		Pawn->HoldForTests(65., 9.);
+		TestWorld.Tick(4);
+		int32 Counts[256] = {};
+		int32 Twine = 0, Seals = 0;
+		for (int32 Section : { 1, 2, 3 })
+		{
+			const FProcMeshSection* Mesh = Rig->GetProcMeshSection(Section);
+			if (!Mesh || Mesh->ProcVertexBuffer.IsEmpty()) continue;
+			UMaterialInterface* Material = Rig->GetMaterial(Section);
+			TestTrue(FString::Printf(TEXT("%s section %d has the braided cover"), *Name, Section),
+				Material && Material->GetMaterial() && Material->GetMaterial()->GetFName() == TEXT("M_RigRope"));
+			bool bExpected = true;
+			for (const FProcMeshVertex& Vertex : Mesh->ProcVertexBuffer)
+			{
+				const int32 Column = Vertex.Color.R;
+				bExpected &= Column == Main || Column == Port || Column == Starboard || Column == 5 || (Section == 2 && Column == 4)
+					|| (Section == 3 && (Column == 4 || Column == 12));
+				if (Section == 1) ++Counts[Column];
+				if (Section == 3 && Column == 4) ++Twine;
+				if (Section == 3 && Column == 12) ++Seals;
+			}
+			TestTrue(FString::Printf(TEXT("%s section %d uses the selected cover throughout"), *Name, Section), bExpected);
+		}
+		if (Config.Type == EBoatType::Catalina22 || Config.Type == EBoatType::Bluebonnet)
+		{
+			TestTrue(Name + TEXT(" has a bound, sealed sheet end"), Twine > 0 && Seals > 0);
+		}
+		TestTrue(Name + TEXT(" has a braided mainsheet"), Counts[Main] > 0);
+		if (Config.HasJib()) TestTrue(Name + TEXT(" has the selected jib covers"), Counts[Port] > 0 && Counts[Starboard] > 0);
+		AddInfo(FString::Printf(TEXT("%s main %d vertices, jib %d vertices"), *Name, Counts[Main], Counts[Port] + (Port == Starboard ? 0 : Counts[Starboard])));
+	};
+	for (int32 Type = 0; Type < int32(EBoatType::Count); ++Type)
+	{
+		if (IsSquareRigged(EBoatType(Type))) continue; // braces and yards
+		Pawn->SetBoat(Type);
+		Check(0, 11, 11);
+	}
+	Pawn->SetBoat(int32(EBoatType::Catalina22));
+	FBoatSkin Custom;
+	Custom.Lines.Column[int32(FBoatSkin::ELine::Mainsheet)] = 12;
+	Custom.Lines.Column[int32(FBoatSkin::ELine::JibPort)] = 1;
+	Custom.Lines.Column[int32(FBoatSkin::ELine::JibStarboard)] = 2;
+	Pawn->SetSkinPreview(Custom);
+	Check(12, 1, 2);
+	Pawn->SetSkinPreview(FBoatSkin());
+	Check(0, 11, 11);
 	return true;
 }
 

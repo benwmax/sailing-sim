@@ -41,11 +41,19 @@ bool FSailingGalleryIndexTest::RunTest(const FString&)
 		{ TEXT("/Game/Boats/J22Hero"), TEXT("SM_J22H_Hull") }, { TEXT("/Game/Boats/Lagoon42"), TEXT("SM_Lagoon42_Hull") },
 		{ TEXT("/Game/World/Seabed"), TEXT("SM_Wreck") },
 		{ TEXT("/Game/World/Trees"), TEXT("SM_Orphan_Far") },
+		{ TEXT("/Game/Boats/C22Hero/Details/Deck"), TEXT("SM_C22Hero_CockpitTraveller") },
+		{ TEXT("/Game/Boats/Bluebonnet/Details/Cabin"), TEXT("SM_Bluebonnet_SaloonUpholstery") },
 	};
 	int32 Other = 0;
 	const TArray<FGalleryItem> Items = BuildIndex(Meshes, &Other);
 	const int32 Boats = SailCatalog::Boats().Num();
-	TestEqual(TEXT("Eight assets of these and the fleet: twins grouped, baked tiles and boat parts left out"), Items.Num(), 8 + Boats);
+	TestEqual(TEXT("Ten assets and the fleet: twins grouped, baked tiles and boat parts left out"), Items.Num(), 10 + Boats);
+	const FGalleryItem* Traveller = ByName(Items, TEXT("Cockpit traveller"));
+	TestTrue(TEXT("Weekender 22 traveller is searchable deck hardware"), Traveller
+		&& Matches(*Traveller, TEXT("weekender 22 traveller"), TEXT("Deck hardware"), {}));
+	const FGalleryItem* Upholstery = ByName(Items, TEXT("Bluebonnet saloon upholstery"));
+	TestTrue(TEXT("Bluebonnet saloon upholstery is searchable cabin hardware"), Upholstery
+		&& Matches(*Upholstery, TEXT("bluebonnet saloon"), TEXT("Cabin fittings"), {}));
 	TestEqual(TEXT("One in Other"), Other, 1);
 	const FGalleryItem* Cleat = ByName(Items, TEXT("Horn cleat"));
 	TestTrue(TEXT("Kit: deck hardware, named, its light twin grouped"), Cleat && Cleat->Category == TEXT("Deck hardware") && Cleat->Light.IsValid()
@@ -158,6 +166,70 @@ bool FVeyrholmInventoryTest::RunTest(const FString&)
 		SailGallery::Find(Items, TEXT("/Game/Boats/HR69/SM_HR69_Cockpit")));
 	TestNull(TEXT("Composite interiors stay off the turntable"),
 		SailGallery::Find(Items, TEXT("/Game/Boats/HR69/SM_HR69_Interior")));
+	return true;
+}
+
+// Exercise the registry, loaded boat materials and fallback vertex buffers together.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingDeckHardwareTest, "SailingSim.UI.Gallery.DeckHardware", GalleryFlags)
+bool FSailingDeckHardwareTest::RunTest(const FString&)
+{
+	const TArray<FGalleryItem> Items = SailGallery::ScanRegistry();
+	struct FDetail
+	{
+		const TCHAR* Boat;
+		const TCHAR* Part;
+		const TCHAR* Search;
+		const TCHAR* Finish;
+	};
+	const FDetail Details[] = {
+		{ TEXT("C22Hero"), TEXT("PulpitAndTerminals"), TEXT("weekender 22 pulpit"), TEXT("PackFit") },
+		{ TEXT("C22Hero"), TEXT("HalyardCoils"), TEXT("weekender 22 halyard"), TEXT("PackFit") },
+		{ TEXT("C22Hero"), TEXT("SheetWinchAndTrack"), TEXT("weekender 22 winch"), TEXT("PackFit") },
+		{ TEXT("Bluebonnet"), TEXT("PrimaryCapstan"), TEXT("bluebonnet capstan"), TEXT("PackTrim") },
+		{ TEXT("Bluebonnet"), TEXT("MooringCleat"), TEXT("bluebonnet mooring"), TEXT("CastBronze") },
+		{ TEXT("Bluebonnet"), TEXT("ChainPipe"), TEXT("bluebonnet chain pipe"), TEXT("PackTrim") },
+		{ TEXT("Bluebonnet"), TEXT("CowlDeckPlate"), TEXT("bluebonnet cowl"), TEXT("PackTrim") },
+	};
+	auto CheckFallback = [this](const UStaticMesh* Mesh)
+	{
+		if (!Mesh || !TestNotNull(*Mesh->GetName(), Mesh->GetRenderData())) return;
+		const int32 Count = Mesh->GetNumTriangles(0);
+		TestTrue(FString::Printf(TEXT("%s has %d triangles"), *Mesh->GetName(), Count), Count > 0 && Count <= 40000);
+		const FStaticMeshVertexBuffer& Buffer = Mesh->GetRenderData()->LODResources[0].VertexBuffers.StaticMeshVertexBuffer;
+		int32 Bad = 0;
+		for (uint32 I = 0; I < Buffer.GetNumVertices(); ++I)
+		{
+			if (Buffer.VertexTangentX(I).IsNearlyZero() || Buffer.VertexTangentY(I).IsNearlyZero() ||
+				Buffer.VertexTangentZ(I).IsNearlyZero()) ++Bad;
+		}
+		AddInfo(FString::Printf(TEXT("%s, %d triangles, %d collapsed frames"), *Mesh->GetName(), Count, Bad));
+		TestEqual(FString::Printf(TEXT("%s collapsed tangent frames"), *Mesh->GetName()), Bad, 0);
+	};
+	for (const FDetail& D : Details)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Boats/%s/Details/Deck/SM_%s_%s"), D.Boat, D.Boat, D.Part);
+		const FGalleryItem* Item = SailGallery::Find(Items, Path);
+		if (!TestNotNull(*Path, Item)) continue;
+		TestTrue(D.Search, SailGallery::Matches(*Item, D.Search, TEXT("Deck hardware"), {}));
+		const UStaticMesh* Mesh = Cast<UStaticMesh>(Item->Mesh.TryLoad());
+		if (!TestNotNull(D.Part, Mesh)) continue;
+		CheckFallback(Mesh);
+		if (FCString::Strcmp(D.Part, TEXT("HalyardCoils")) == 0)
+		{
+			// The pole lift padeye is high up the same spar. Including it makes the coils tiny on stage.
+			const double Height = Mesh->GetBoundingBox().GetSize().Z;
+			TestTrue(TEXT("Halyard coils and three cleats fit the lower metre of mast"), Height > 40. && Height < 100.);
+		}
+		const FString Finish = FString::Printf(TEXT("MI_Boat_%s_%s"), D.Boat, D.Finish);
+		TestTrue(*Finish, Mesh->GetStaticMaterials().ContainsByPredicate([&](const FStaticMaterial& M)
+			{ return M.MaterialInterface && M.MaterialInterface->GetName() == Finish; }));
+	}
+	for (const TCHAR* Path : { TEXT("/Game/Boats/C22Hero/SM_C22Hero_Rudder"), TEXT("/Game/Boats/C22Hero/SM_C22Hero_Boom"),
+		TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Wheel"), TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Boom") })
+	{
+		const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Path);
+		if (TestNotNull(Path, Mesh)) CheckFallback(Mesh);
+	}
 	return true;
 }
 
