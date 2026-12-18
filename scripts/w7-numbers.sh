@@ -10,8 +10,12 @@ SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/w7"
 HOURS="${1:-6}"
 mkdir -p "$OUT"
-SOURCES=$(ls "$SRC"/Private/*.cpp | grep -v SailingPhysicsModule.cpp)
-clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Wshadow -I"$SRC/Public" $SOURCES "$REPO_ROOT/Tools/wind/PuffShape.cpp" -o "$OUT/puff-shape"
+# An array, not a word-split string: the checkout may live under a path with spaces ("/Volumes/Game Development").
+SOURCES=()
+for CPP in "$SRC"/Private/*.cpp; do
+	[[ "$CPP" == */SailingPhysicsModule.cpp ]] || SOURCES+=("$CPP")
+done
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Wshadow -I"$SRC/Public" "${SOURCES[@]}" "$REPO_ROOT/Tools/wind/PuffShape.cpp" -o "$OUT/puff-shape"
 cd "$REPO_ROOT"
 SERIES=()
 for CASE in "1 9" "4 12" "7 15" "10 15"; do
