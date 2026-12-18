@@ -100,6 +100,9 @@ FSailSessionConfig USailSessionSubsystem::MakeDefault()
 	C.LaunchSpot = Save->bHasLast && Save->Last.World == C.World ? Save->Last.LaunchSpot : 0;
 	ApplyPreset(C.Conditions, Presets()[0]);
 	C.bFreeSail = USailingSettings::Get()->IsFreeSailChoice();
+	// The player's own difficulty, as MakeLesson takes it: the config's default (Easy) used to stand, so Title > Sail
+	// preselected Easy on the Mode screen and cast off saved it over a Realistic player's choice (PC, Dec 17 2026).
+	C.bEasy = USailingSettings::Get()->Difficulty == ESailingDifficulty::Easy;
 	return C;
 }
 

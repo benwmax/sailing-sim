@@ -45,6 +45,37 @@ namespace
 	}
 }
 
+// Title > Sail (MakeDefault) starts from the player's own difficulty: a Realistic player is not handed Easy on the Mode
+// screen and saved as Easy at cast off (PC, Dec 17 2026), and an Easy player stays Easy. Settings restored after.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIDefaultDifficultyTest, "SailingSim.UI.SessionDefaultDifficulty", UIFlags)
+bool FSailingUIDefaultDifficultyTest::RunTest(const FString&)
+{
+	USailingSettings* S = USailingSettings::Get();
+	const int32 W0 = S->World, L0 = S->LaunchSpot, B0 = S->BoatType, T0 = S->TrafficLevel, Run0 = S->RunFreeSail;
+	const ESailingWeather P0 = S->WeatherPreset;
+	const float H0 = S->StartHour;
+	const ESailingDifficulty D0 = S->Difficulty;
+	const bool bLearn0 = S->bLearningMode;
+	ON_SCOPE_EXIT
+	{
+		S->World = W0; S->LaunchSpot = L0; S->BoatType = B0; S->TrafficLevel = T0; S->WeatherPreset = P0; S->StartHour = H0;
+		S->Difficulty = D0; S->bLearningMode = bLearn0; S->RunFreeSail = Run0;
+		S->Save();
+	};
+	S->Difficulty = ESailingDifficulty::Realistic;
+	FSailSessionConfig R = USailSessionSubsystem::MakeDefault();
+	TestFalse(TEXT("A Realistic player's Sail session starts Realistic"), R.bEasy);
+	USailSessionSubsystem::ApplyToSettings(R);
+	TestTrue(TEXT("Casting off keeps the save Realistic"), S->Difficulty == ESailingDifficulty::Realistic);
+	TestFalse(TEXT("A lesson for a Realistic player is Realistic"), USailSessionSubsystem::MakeLesson(TEXT("ray-hubbard"), TEXT("J22"), 0, TEXT(""), 0).bEasy);
+	S->Difficulty = ESailingDifficulty::Easy;
+	FSailSessionConfig E = USailSessionSubsystem::MakeDefault();
+	TestTrue(TEXT("An Easy player's Sail session starts Easy"), E.bEasy);
+	USailSessionSubsystem::ApplyToSettings(E);
+	TestTrue(TEXT("Casting off keeps the save Easy"), S->Difficulty == ESailingDifficulty::Easy);
+	return true;
+}
+
 // Graphics G4 (ui-spec.md 10, check 2): the front end's choices reach the game. Lake to Galveston and back, each with a
 // different boat and preset, lands in the settings the game mode and pawn start from (world, launch spot, boat, weather
 // preset, start hour, traffic, difficulty); the catalog matches the world data; every screen builds.
@@ -91,7 +122,7 @@ bool FSailingUISessionFlowTest::RunTest(const FString&)
 
 	// Back to the lake: the J/22, the blue norther, a drill, the lake 2 ft low (the level is the player's, kept by presets).
 	FSailSessionConfig B = USailSessionSubsystem::MakeDefault();
-	B.World = 0; B.LaunchSpot = 0; B.Boat = 0; B.Mode = ESailMode::Drill; B.DrillIndex = 2;
+	B.World = 0; B.LaunchSpot = 0; B.Boat = 0; B.Mode = ESailMode::Drill; B.DrillIndex = 2; B.bEasy = true;   // MakeDefault now keeps the Realistic A left
 	B.Conditions.LakeLevelFt = -2.f;
 	const FSailPreset* Norther = USailSessionSubsystem::Presets().FindByPredicate([](const FSailPreset& P) { return P.Id == TEXT("Norther"); });
 	if (Norther) USailSessionSubsystem::ApplyPreset(B.Conditions, *Norther);
