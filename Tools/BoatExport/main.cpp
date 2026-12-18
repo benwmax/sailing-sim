@@ -46,15 +46,16 @@ int main(int Argc, char** Argv)
 {
 	if (Argc < 3)
 	{
-		std::fprintf(stderr, "usage: boat-export <j22|sunfish|ilca7|catalina22|catalina30|hobie16|corsair880|lagoon42|hr69> <out.json>\n");
+		std::fprintf(stderr, "usage: boat-export <j22|sunfish|ilca7|catalina22|catalina30|hobie16|corsair880|lagoon42|maxi|bluebonnet|hr69> <out.json>\n");
 		return 2;
 	}
-	// By type, not by position: the fleet the Blender builder draws from these exports (the maxi, Bluebonnet, the frigate and
-	// the moth have models of their own).
+	// By type, not by position: the fleet the Blender builder draws from these exports (the frigate and the moth have models of
+	// their own; the maxi's and Bluebonnet's exports feed the Gallery's sail samples, Tools/blender/build_sail_samples.py).
 	struct FExportName { const char* Name; EBoatType Type; };
 	static const FExportName Names[] = { { "j22", EBoatType::J22 }, { "sunfish", EBoatType::Sunfish }, { "ilca7", EBoatType::ILCA7 },
 		{ "catalina22", EBoatType::Catalina22 }, { "catalina30", EBoatType::Catalina30 }, { "hobie16", EBoatType::Hobie16 },
-		{ "corsair880", EBoatType::Corsair880 }, { "lagoon42", EBoatType::Lagoon42 }, { "hr69", EBoatType::HR69 } };
+		{ "corsair880", EBoatType::Corsair880 }, { "lagoon42", EBoatType::Lagoon42 }, { "maxi", EBoatType::Maxi },
+		{ "bluebonnet", EBoatType::Bluebonnet }, { "hr69", EBoatType::HR69 } };
 	int TypeIndex = -1;
 	for (const FExportName& N : Names) if (std::strcmp(Argv[1], N.Name) == 0) TypeIndex = int(N.Type);
 	if (TypeIndex < 0) { std::fprintf(stderr, "unknown boat %s\n", Argv[1]); return 2; }

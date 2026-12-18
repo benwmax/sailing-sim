@@ -23,6 +23,8 @@ namespace SailGallery
 			{ TEXT("/Game/Boats/Veyrholm69/Deck"), TEXT("Deck hardware"), TEXT("Veyrholm 69") },
 			{ TEXT("/Game/Boats/Veyrholm69/Cabin"), TEXT("Cabin fittings"), TEXT("Veyrholm 69") },
 			{ TEXT("/Game/Boats/HR69"), TEXT("Deck hardware"), TEXT("Veyrholm 69") },
+			{ TEXT("/Game/Boats/C22Hero/Details/Sails"), TEXT("Sails"), TEXT("Weekender 22") },
+			{ TEXT("/Game/Boats/Bluebonnet/Details/Sails"), TEXT("Sails"), TEXT("Bluebonnet") },
 			{ TEXT("/Game/Boats/C22Hero/Details/Deck"), TEXT("Deck hardware"), TEXT("Weekender 22") },
 			{ TEXT("/Game/Boats/C22Hero/Details/Cabin"), TEXT("Cabin fittings"), TEXT("Weekender 22") },
 			{ TEXT("/Game/Boats/Bluebonnet/Details/Deck"), TEXT("Deck hardware"), TEXT("Bluebonnet") },
@@ -46,6 +48,14 @@ namespace SailGallery
 			const TCHAR* Description;
 		};
 		const FNameRule Names[] = {
+			{ TEXT("SM_C22Hero_Mainsail"), TEXT("Weekender 22 mainsail"), TEXT("Crosscut Dacron with three short battens and a single reef.") },
+			{ TEXT("SM_C22Hero_Genoa"), TEXT("Weekender 22 genoa"), TEXT("Crosscut panels and the stitched surround of the clear window.") },
+			{ TEXT("SM_C22Hero_TackPatch"), TEXT("Weekender 22 tack patch"), TEXT("Layered Dacron with load tapes fanning out from the tack.") },
+			{ TEXT("SM_C22Hero_BattenPocket"), TEXT("Weekender 22 batten pocket"), TEXT("The lowest pocket, its stitched stop and cover flap.") },
+			{ TEXT("SM_Bluebonnet_Mainsail"), TEXT("Bluebonnet mainsail"), TEXT("Vertical cotton cloths, four short battens and two reef bands.") },
+			{ TEXT("SM_Bluebonnet_Genoa"), TEXT("Bluebonnet genoa"), TEXT("Overlapping headsail in cream cotton duck.") },
+			{ TEXT("SM_Bluebonnet_ClewPatch"), TEXT("Bluebonnet clew patch"), TEXT("Stepped reinforcement at the loaded corner of the main.") },
+			{ TEXT("SM_Bluebonnet_ClothSeam"), TEXT("Bluebonnet panel seam"), TEXT("A folded overlap between two 18-inch cotton cloths.") },
 			{ TEXT("SM_Landmark_NotreDameGarde"), TEXT("Notre-Dame de la Garde"), TEXT("Marseille's basilica on its hill above the Vieux-Port") },
 			{ TEXT("SM_Veyrholm_VHFAndBreakerPanel"), TEXT("VHF and breaker panel"), TEXT("Radio handset, coiled cord and switch bank") },
 			{ TEXT("SM_Veyrholm_HelmPedestal"), TEXT("Starboard helm pedestal"), TEXT("Plotter, throttle and twin thruster joysticks") },
@@ -120,7 +130,7 @@ namespace SailGallery
 
 	const TArray<FString>& Categories()
 	{
-		static const TArray<FString> C = { TEXT("Boats"), TEXT("Deck hardware"), TEXT("Cabin fittings"), TEXT("Houses & docks"), TEXT("Trees"), TEXT("Rocks & plants"),
+		static const TArray<FString> C = { TEXT("Boats"), TEXT("Deck hardware"), TEXT("Cabin fittings"), TEXT("Sails"), TEXT("Houses & docks"), TEXT("Trees"), TEXT("Rocks & plants"),
 			TEXT("Buoys & marks"), TEXT("Other vessels"), TEXT("Landmarks"), TEXT("Cars & trucks"), TEXT("Crew gear"), TEXT("Other") };
 		return C;
 	}

@@ -1295,6 +1295,21 @@ TArray<UStaticMesh*> UWorldKitLibrary::BakeFarRing(const FString& WorldName)
 	return Out;
 }
 
+bool UWorldKitLibrary::SetFullPrecisionTexcoords(UStaticMesh* Mesh)
+{
+#if WITH_EDITOR
+	// StaticMeshEditorSubsystem is absent from Python commandlets.
+	if (!Mesh || Mesh->GetNumSourceModels() < 1) return false;
+	Mesh->GetSourceModel(0).BuildSettings.bUseFullPrecisionUVs = true;
+	Mesh->Build(true);
+	Mesh->PostEditChange();
+	Mesh->MarkPackageDirty();
+	return true;
+#else
+	return false;
+#endif
+}
+
 void UWorldKitLibrary::FinishMeshBuilds()
 {
 #if WITH_EDITOR

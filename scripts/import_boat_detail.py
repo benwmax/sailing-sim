@@ -27,6 +27,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROPE_SRC = os.path.join(REPO, "Inputs", "rope")
 DETAIL_SRC = os.path.join(REPO, "Inputs", "boat-detail")
 JCLASS_SRC = os.path.join(REPO, "Inputs", "jclass-detail")
+MOTH_SRC = os.path.join(REPO, "Inputs", "moth-detail")
 ROPE = "/Game/Boats/Rope"
 DETAIL = "/Game/Boats/Detail"
 ASSETS = unreal.AssetToolsHelpers.get_asset_tools()
@@ -181,6 +182,13 @@ def wire_material(tex):
 
 
 def main():
+    # The 40 mm weave shares the existing normals used on stowed cloth.
+    if os.environ.get("SAILCLOTH_ONLY") == "1":
+        for suffix in ("M", "N"):
+            import_texture(os.path.join(DETAIL_SRC, f"T_Detail_Sailcloth_{suffix}.png"), DETAIL, suffix)
+            import_texture(os.path.join(MOTH_SRC, f"T_Moth_Scrim_{suffix}.png"), DETAIL, suffix)
+        unreal.log("Boat detail import done: sailcloth")
+        return
     # Refresh the running rigging after a palette or cover edit, leaving the wire and deck libraries alone.
     if os.environ.get("SHEET_MATERIAL_ONLY") == "1":
         tex = {n: unreal.load_asset(f"{ROPE}/{n}") for n in ("T_Rope_Braid24_M", "T_Rope_Braid24_N")}
@@ -205,7 +213,7 @@ def main():
         tex["T_RopeColourways"] = import_texture(os.path.join(ROPE_SRC, "T_RopeColourways.png"), ROPE, "LUT")
         rope_material(tex)
         wire_material(tex)
-    for src, prefix in ((DETAIL_SRC, "T_Detail_"), (JCLASS_SRC, "T_JClass_")):
+    for src, prefix in ((DETAIL_SRC, "T_Detail_"), (JCLASS_SRC, "T_JClass_"), (MOTH_SRC, "T_Moth_Scrim_")):
         for f in sorted(os.listdir(src)):
             if f.startswith(prefix) and f.endswith(("_N.png", "_M.png")):
                 if new_only and unreal.EditorAssetLibrary.does_asset_exist(f"{DETAIL}/{f[:-4]}"):

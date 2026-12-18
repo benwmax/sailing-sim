@@ -256,6 +256,49 @@ def import_boat(tag, dest, lods=False, berthed=True, nanite_mast=False, mast_slo
         import_berthed(tag, dest)
 
 
+def import_sail_samples():
+    """Showroom panels exported by build_sail_samples.py. Mirror LayoutFor without race markings."""
+    root = os.path.join(MODELS, "sails")
+    mel = unreal.MaterialEditingLibrary
+    with open(os.path.join(root, "sail_samples.json")) as f:
+        samples = json.load(f)
+    instances = {}
+    for name, data in samples.items():
+        boat = data["boat"]
+        dest = f"/Game/Boats/{boat}/Details/Sails"
+        mesh = import_fbx(os.path.join(root, name + ".fbx"), dest, name)
+        main = data["sail"] == "SailMain"
+        cotton = boat == "Bluebonnet"
+        kind = "Main" if main else "Jib"
+        key = f"MI_{boat}_Sample{kind}"
+        if key not in instances:
+            path = f"{dest}/{key}"
+            mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else ASSETS.create_asset(
+                key, dest, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            mel.set_material_instance_parent(mi, unreal.load_asset("/Game/Materials/MI_Sail_" + kind))
+            params = dict(Layout=0, PanelWidth=.42545 if cotton else .9, LeechLean=data["lean"],
+                          Cut=2 if cotton else 1, Cloth=int(cotton), Roughness=.72 if cotton else .5,
+                          Battens=int(main), BattenCount=(4 if cotton else 3) if main else 0,
+                          FullBattens=0, Detail=1, Marks=0, Height=data["height"], Window=int(not main and not cotton))
+            for pin, value in params.items():
+                mel.set_material_instance_scalar_parameter_value(mi, pin, float(value))
+            color = (.621, .562, .426) if cotton else (.70, .68, .63)
+            mel.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(*color, 1))
+            if cotton:
+                for suffix in ("N", "M"):
+                    tex = unreal.load_asset("/Game/Boats/Detail/T_JClass_Cotton_" + suffix)
+                    mel.set_material_instance_texture_parameter_value(mi, "Cloth" + suffix, tex)
+            mel.update_material_instance(mi)
+            unreal.EditorAssetLibrary.save_loaded_asset(mi)
+            instances[key] = mi
+        # The J's UVs reach 43 metres. Half precision loses the seam stitches.
+        if not unreal.WorldKitLibrary.set_full_precision_texcoords(mesh):
+            raise RuntimeError(f"Cannot set full precision on {name}")
+        mesh.set_material(0, instances[key])
+        unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+        unreal.log(f"Sail sample: {name}")
+
+
 def import_parts(tag, dest):
     """Moth slice 9 (docs/moth-13): a boat whose export lists its own parts (Tools/shipkit/moth/export_game_moth.py, as
     game_moth.json says): each part with its Nanite flag, its slot map and the sockets it owns (relative to its pivot), and
@@ -591,7 +634,10 @@ import sys
 # Fleet models in Tools/blender/build_fleet.py. HR69 also needs its own glass and cabin.
 FLEET = ("Sunfish", "ILCA7", "Catalina22", "Catalina30", "Hobie16", "Corsair880", "Lagoon42")
 only_fleet = "fleet" in sys.argv
-if "hr69" in sys.argv:
+if "sailsamples" in sys.argv:
+    import_sail_samples()
+    unreal.log("Import done")
+elif "hr69" in sys.argv:
     # The Veyrholm 69 (Tools/blender/hr69.py through build_fleet.py): her parts, cabin and glazing.
     import_hr69()
     unreal.log("Import done")

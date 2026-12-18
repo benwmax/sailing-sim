@@ -706,23 +706,23 @@ void ASailboatPawn::RebuildBoatVisuals()
 	// membrane main with six full battens (Layout 4: fibre paths from the corners, a few wide panels).
 	// Sails look (docs/sails-look): each class's cloth width (the crosscut panels, the Sunfish's and Hobie's colour bands)
 	// and whether its jib carries a clear window (the club keelboats').
-	struct FSailLayout { float Layout, Battens, Full, PanelWidth = 0.9f, JibWindow = 0.f, JibBattens = 0.f; };
+	struct FSailLayout { float Layout, Battens, Full, PanelWidth = 0.9f, JibWindow = 0.f, JibBattens = 0.f, Cut = 0.f; };
 	auto LayoutFor = [](EBoatType T) -> FSailLayout
 	{
 		switch (T)
 		{
 		case EBoatType::Sunfish: return { 1.f, 0.f, 0.f, 0.42f };
 		case EBoatType::ILCA7: return { 0.f, 3.f, 0.f, 0.72f };
-		case EBoatType::Hobie16: return { 2.f, 8.f, 1.f, 0.85f };
-		case EBoatType::Moth: return { 0.f, 7.f, 1.f, 0.63f };
+		case EBoatType::Hobie16: return { 2.f, 8.f, 1.f, 0.85f, 0.f, 4.f };
 		case EBoatType::Corsair880: return { 3.f, 5.f, 1.f, 0.9f };
-		case EBoatType::Lagoon42: return { 3.f, 6.f, 1.f, 1.0f };
-		case EBoatType::Catalina22: return { 0.f, 4.f, 0.f, 0.9f, 1.f };
+		case EBoatType::Lagoon42: return { 3.f, 6.f, 1.f, 1.0f, 0.f, 0.f, 3.f };
+		case EBoatType::Catalina22: return { 0.f, 3.f, 0.f, 0.9f, 1.f, 0.f, 1.f };
 		case EBoatType::Catalina30: return { 0.f, 4.f, 0.f, 1.0f, 1.f };
 		// Furling membrane. The main pockets run up the mast, the jib's along the stay.
 		case EBoatType::HR69: return { 6.f, 6.f, 1.f, 1.86f, 0.f, 4.f };
 		case EBoatType::Maxi: return { 4.f, 6.f, 1.f, 3.4f };
-		case EBoatType::Bluebonnet: return { 0.f, 4.f, 0.f, 0.6f };   // a 1937 J: cotton, short battens, narrow cloths, no window
+		case EBoatType::Bluebonnet: return { 0.f, 4.f, 0.f, 16.75f * .0254f, 0.f, 0.f, 2.f }; // 18 inch cotton, 1.25 inch lap
+		case EBoatType::Moth: return { 0.f, 7.f, 1.f, .72f };
 		default: return { 0.f, 4.f, 0.f, 0.9f, 1.f };    // the J/22
 		}
 	};
@@ -791,13 +791,20 @@ void ASailboatPawn::RebuildBoatVisuals()
 		Mid->SetScalarParameterValue(TEXT("Pennant"), C.Type == EBoatType::HR69 ? 1.f : 0.f);
 		Mid->SetScalarParameterValue(TEXT("Window"), 0.f);
 	}
-	// J-Class 15 (docs/jclass-15): Bluebonnet's sails are cream Egyptian cotton (sails_bluebonnet.json), matt, with their own
-	// weave close up (M_SailCloth's Cloth 1 and T_JClass_Cotton, set only here, so no other boat's sails load the maps). Set
-	// every time: the showroom swaps boats on the same materials. Until the maps are imported she keeps the Dacron look.
+	// The J carries cotton, the foiler film over scrim. Share the two texture
+	// slots and reset the selector every time the showroom changes rigs.
 	const bool bCotton = C.Type == EBoatType::Bluebonnet;
-	UTexture* CottonN = bCotton ? LoadObject<UTexture>(nullptr, TEXT("/Game/Boats/Detail/T_JClass_Cotton_N.T_JClass_Cotton_N"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
-	UTexture* CottonM = bCotton ? LoadObject<UTexture>(nullptr, TEXT("/Game/Boats/Detail/T_JClass_Cotton_M.T_JClass_Cotton_M"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
-	const bool bCottonMaps = CottonN && CottonM;
+	const bool bFilm = C.Type == EBoatType::Moth;
+	auto ClothMap = [bCotton, bFilm](const TCHAR* Suffix) -> UTexture*
+	{
+		if (!bCotton && !bFilm) return nullptr;
+		const FString Name = FString(bCotton ? TEXT("T_JClass_Cotton_") : TEXT("T_Moth_Scrim_")) + Suffix;
+		const FString Path = TEXT("/Game/Boats/Detail/") + Name + TEXT(".") + Name;
+		return LoadObject<UTexture>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	};
+	UTexture* ClothN = ClothMap(TEXT("N"));
+	UTexture* ClothM = ClothMap(TEXT("M"));
+	const bool bClothMaps = ClothN && ClothM;
 	// The hero's clean, club and neglected sails follow the same wear selection as
 	// her moulding. Reapply defaults when the showroom reuses these two materials.
 	float SailAge = -1.f, SailCare = 0.5f;
@@ -811,7 +818,8 @@ void ASailboatPawn::RebuildBoatVisuals()
 	{
 		if (UMaterialInstanceDynamic* Mid = Sail ? Cast<UMaterialInstanceDynamic>(Sail->GetMaterial(0)) : nullptr)
 		{
-			Mid->SetScalarParameterValue(TEXT("Cloth"), bCottonMaps ? 1.f : 0.f);
+			Mid->SetScalarParameterValue(TEXT("Cut"), Lay.Cut);
+			Mid->SetScalarParameterValue(TEXT("Cloth"), bClothMaps ? (bFilm ? 2.f : 1.f) : 0.f);
 			Mid->SetScalarParameterValue(TEXT("Age"), SailAge);
 			Mid->SetScalarParameterValue(TEXT("Care"), SailCare);
 			// Denser mainsail cloth transmits less light than the jib. Keep the
@@ -820,10 +828,10 @@ void ASailboatPawn::RebuildBoatVisuals()
 			if (SailAge >= 0.f) Transmission = Sail == MainSail.Get() ? 0.28f : 0.37f;
 			Mid->SetScalarParameterValue(TEXT("Translucency"), Transmission);
 			Mid->SetScalarParameterValue(TEXT("Roughness"), bCotton ? 0.72f : 0.5f);   // (MI_Sail_Main's and MI_Sail_Jib's 0.5 for the rest)
-			if (bCottonMaps)
+			if (bClothMaps)
 			{
-				Mid->SetTextureParameterValue(TEXT("ClothN"), CottonN);
-				Mid->SetTextureParameterValue(TEXT("ClothM"), CottonM);
+				Mid->SetTextureParameterValue(TEXT("ClothN"), ClothN);
+				Mid->SetTextureParameterValue(TEXT("ClothM"), ClothM);
 			}
 		}
 	}
@@ -858,9 +866,9 @@ void ASailboatPawn::RebuildBoatVisuals()
 	{
 		Mid->SetVectorParameterValue(TEXT("Color"), SailColor);
 		Mid->SetScalarParameterValue(TEXT("Detail"), SailDetail);
-		// Three short J/22 pockets, the four full Hobie jib battens, or the Veyrholm 69's furling pockets (LayoutFor).
+		// (Set on every boat: the showroom reuses these materials.) Three short J/22 pockets, the four full Hobie jib battens, or the Veyrholm 69's furling pockets (LayoutFor).
 		const bool bHobie = C.Type == EBoatType::Hobie16;
-		const float Count = bHobie ? 4.f : (bSuitDetail && C.Type == EBoatType::J22 ? 3.f : Lay.JibBattens);
+		const float Count = bSuitDetail && C.Type == EBoatType::J22 ? 3.f : Lay.JibBattens;
 		Mid->SetScalarParameterValue(TEXT("Battens"), Count > 0.f ? 1.f : 0.f);
 		Mid->SetScalarParameterValue(TEXT("BattenCount"), Count);
 		Mid->SetScalarParameterValue(TEXT("FullBattens"), bHobie ? 1.f : 0.f);

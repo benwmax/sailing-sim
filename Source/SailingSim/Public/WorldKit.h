@@ -220,6 +220,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Sailing|World")
 	static TArray<UStaticMesh*> BakeFarRing(const FString& WorldName);
 
+	/** Preserve metre-space texture coordinates on imported sail panels in headless editor builds. */
+	UFUNCTION(BlueprintCallable, Category = "Sailing|World")
+	static bool SetFullPrecisionTexcoords(UStaticMesh* Mesh);
+
 	/** Waits for the loaded meshes' derived data (Nanite, distance fields, Lumen cards) to finish building into the DDC. A
 	 *  bake that exits first leaves every later uncooked run rebuilding the distance fields of its tiles on the worker threads
 	 *  (several ms of game thread on the Lake) and abandoning them at shutdown. */
