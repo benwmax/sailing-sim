@@ -20,7 +20,10 @@ TARGETS = {"SM_HR69_Boom": .6, "SM_HR69_Interior": .07, "SM_HR69_Cockpit": .24,
            "SM_Veyrholm_MastWinchesAndHalyardOrganisers": .60,
            # The ground tackle (bow roller, anchor and chain): the importer's .38 of Nanite's own simplifier had left one
            # collapsed tangent frame in a build now and then (SailingSim.Visual.HR69Fallback, Dec 18); same share here.
-           "SM_Veyrholm_BowRollerAndAnchor": .38}
+           "SM_Veyrholm_BowRollerAndAnchor": .38,
+           # The deployed swim platform: the importer's .47 of Nanite's simplifier gave 36,726 triangles in one build and
+           # 36,727 in the next (Dec 18); same share here, the same mesh every build.
+           "SM_HR69_SwimPlatform": .47}
 BUDGET = 39000
 # The exporter's own settings (build_fleet.py export_fbx), so the round trip keeps her frame.
 AXES = dict(axis_forward="X", axis_up="Z", bake_space_transform=True)

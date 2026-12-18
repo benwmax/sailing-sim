@@ -126,7 +126,7 @@ def set_detail(mesh, nanite):
     # Auto reduces the boom to 1.4k triangles and the complete cabin to 13k. Keep their seams and fittings legible in the
     # fallback and ray-tracing meshes. With a LOD0 from Tools/blender/hr69_fallback_lods.py and the full mesh as the
     # hi-res source (scripts/import_hr69_hires.py) the fallback is that LOD0 and these targets no longer apply.
-    # (The swim platform has no Blender LOD0: its percentage is its fallback. The bow roller's .38 is now its Blender LOD0's share.)
+    # (The swim platform's .47 and the bow roller's .38 are now their Blender LOD0s' shares.)
     fraction = {"SM_HR69_Boom": 1.0, "SM_HR69_Interior": 0.067, "SM_HR69_Cockpit": 0.248,
                 "SM_HR69_SwimPlatform": .47, "SM_Veyrholm_BowRollerAndAnchor": .38,
                 "SM_Veyrholm_MastWinchesAndHalyardOrganisers": .525}.get(mesh.get_name())
