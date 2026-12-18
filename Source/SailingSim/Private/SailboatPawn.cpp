@@ -113,6 +113,7 @@ namespace
 			|| Action == TEXT("Chart") || Action == TEXT("Bearing") || Action == TEXT("Gps") || Action == TEXT("ClearPlot") || Action == TEXT("Wrist")
 			|| Action == TEXT("CoachWhy") || Action == TEXT("LastTip") || Action == TEXT("LessonSteps")
 			|| Action == TEXT("Logbook") || Action == TEXT("Replay") || Action == TEXT("Photo") || Action == TEXT("PhotoShot")
+			|| Action == TEXT("Wipers") || Action == TEXT("WiperSpeed")
 			|| Action == TEXT("CockpitView") || Action == TEXT("ChangeView") || Action == TEXT("CrewAction") || Action == TEXT("TravellerDump") || Action == TEXT("Station")
 			|| Action == TEXT("PhotoRollReset") || Action == TEXT("PhotoToBoat") || Action == TEXT("PhotoOrbit") || Action == TEXT("PhotoHideUI")
 			|| Action == TEXT("PhotoBack") || SailingBindings::IsPhotoPanelAction(Action)
@@ -428,6 +429,11 @@ void ASailboatPawn::RebuildBoatVisuals()
 	bStowedShown = false;
 	HelmInstruments = nullptr;
 	HelmWheels.Reset();
+	WiperParts.Reset();
+	Wipers = {};
+	Windscreen = nullptr;
+	WipeHistory = nullptr;
+	WiperDemoTime = -1.;
 	ClosedTransom = nullptr;
 	PlatformParts.Reset();
 	PlatformPhase = 0.;
@@ -2427,6 +2433,8 @@ namespace
 			{ TEXT("OrdersUp"), { TEXT("Orders panel: previous order"), TEXT("") } }, { TEXT("OrdersDown"), { TEXT("Orders panel: next order"), TEXT("") } },
 			{ TEXT("OrdersLeft"), { TEXT("Orders panel: previous tab"), TEXT("") } }, { TEXT("OrdersRight"), { TEXT("Orders panel: next tab"), TEXT("") } },
 			{ TEXT("OrdersSelect"), { TEXT("Orders panel: give the order"), TEXT("") } }, { TEXT("OrdersClose"), { TEXT("Orders panel: close"), TEXT("") } },
+			{ TEXT("Wipers"), { TEXT("Windshield wipers on / off"), TEXT("") } },
+			{ TEXT("WiperSpeed"), { TEXT("Windshield wiper speed"), TEXT("") } },
 			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes); on the Veyrholm 69, again to walk below (tied up: to her swim platform first)"), TEXT("") } },
 			{ TEXT("ChangeView"), { TEXT("Change view (chase, overview, helm)"), TEXT("") } },
 			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Pause menu (Esc too)"), TEXT("") } },
@@ -3102,6 +3110,9 @@ void ASailboatPawn::SetCameraView(ChaseCamera::EView View, bool bRemember)
 		StatusMessage = IsTiedUp() && !PlatformParts.IsEmpty() ? FString::Printf(TEXT("At the helm of the Veyrholm 69. %s again to walk to the swim platform"), *HelmKey)
 			: FString::Printf(TEXT("At the helm of the Veyrholm 69. %s again to go below"), *HelmKey);
 	}
+	if (View == ChaseCamera::EView::Helm && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull && HasWipers())
+		StatusMessage += FString::Printf(TEXT(". %s wipers, %s their speed"), *SailingBindings::Label(TEXT("Wipers"), false, SailUI::UsingGamepad()),
+			*SailingBindings::Label(TEXT("WiperSpeed"), false, SailUI::UsingGamepad()));
 	StatusUntil = Boat.GetState().Time + 3.0;
 }
 
@@ -4784,6 +4795,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	if (WalkArea == EWalkArea::Stern && (!IsTiedUp() || PlatformParts.IsEmpty()))
 		SetCockpitView(true);
 	UpdatePlatform(DeltaSeconds);
+	UpdateWipers(DeltaSeconds);
 
 	// docs/traffic-rig-rate/ (TrafficRigRate.h): an AI boat's or the ghost's rig lines, sails and telltales (procedural mesh
 	// sections; each rebuild is an upload the render thread waits on) are rebuilt every frame near the camera and less often
@@ -5537,6 +5549,16 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		if (Action == TEXT("WingOnWing") || Action == TEXT("ToggleLearning") || Action == TEXT("ToggleDifficulty") || Action == TEXT("DockLines")
 			|| Action == TEXT("Spinnaker") || Action == TEXT("Reef") || Action == TEXT("Board") || Action == TEXT("Righting")
 			|| Action == TEXT("EngineNeutral") || Action == TEXT("BackJib")) return;
+	}
+	if (Action == TEXT("Wipers") || Action == TEXT("WiperSpeed"))
+	{
+		if (!HasWipers() || Stations.IsActive() || WalkArea != EWalkArea::None) return;
+		if (Action == TEXT("Wipers")) Wipers.Toggle();
+		else Wipers.Cycle();
+		StatusMessage = FString::Printf(TEXT("Wipers  %s%s"), Wipers.bPowered ? TEXT("") :
+			Wipers.Phase > 0. ? TEXT("Parking  /  ") : TEXT("Off  /  "), Wipers.Label());
+		StatusUntil = Boat.GetState().Time + 2.;
+		return;
 	}
 	if (Action == TEXT("WingOnWing"))
 	{

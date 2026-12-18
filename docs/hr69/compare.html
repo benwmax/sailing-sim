@@ -42,6 +42,7 @@ footer, a { color:#a6bfce; font-size:.88rem }
 <div id="divider"></div><input type="range" min="0" max="100" value="42" aria-label="Show more of the earlier model">
 </figure>
 <p aria-live="polite"></p>
+<a id="wiperMovie" href="wipers.mp4" hidden>Watch the wipers clear the windshield ↗</a>
 <a id="motion" href="platform-motion.mp4" hidden>Watch the platform open, walk down and cast off ↗</a>
 <footer><span>Drag across the image or focus it and use the arrow keys.</span>
 <a href="https://www.hallberg-rassy.com/yachts/hallberg-rassy-69">Builder’s photos and plans ↗</a></footer>
@@ -125,6 +126,8 @@ const inventory = [
  ['glass-midpart','Center windshield','Top hinges, stays and a pair of compression catches support the clear pane.'],
  ['glass-frontpart','Corner pane','The dark cap and rubber seal sit outside the pale inner extrusion.'],
  ['glass-bladepart','Windshield wiper','Paired arms, pivot hardware, sprung carrier and rubber blade.'],
+ ['glass-linkpart','Wiper arm','Two of these links connect each pair of drive shafts to a blade. The links keep the blade upright through the sweep.'],
+ ['glass-rubberpart','Wiper blade','The saddle travels with both links and presses the rubber edge against the glass.'],
  ['glass-fwdpart','Forward cabin window','Two hinges sit at the top of the tinted cabin pane. The catches are at the bottom.'],
  ['glass-portpart2','Opening port frame','Twin levers seat the opening vent on a rubber seal.'],
  ['glass-lidpart','Sliding roof hatch','A recessed pull and sliding guides flank the smoked overhead glass.'],
@@ -302,6 +305,8 @@ const referencePhotos={
  'glass-midpart':'HR69hardtop5188LFruchaud',
  'glass-frontpart':'HR69foredeck0675LFruchaud',
  'glass-bladepart':'HR69foredeck0675LFruchaud',
+ 'glass-linkpart':'HR69foredeck0675LFruchaud',
+ 'glass-rubberpart':'HR69foredeck0675LFruchaud',
  'glass-fwdpart':'HR69foredeck0675LFruchaud',
  'glass-portpart2':'HR69anchoring2025LFruchaud',
  'glass-lidpart':'HR69anchoring2025LFruchaud',
@@ -409,6 +414,7 @@ for (const [area,items] of Object.entries(groups)) {
          old.alt=title+' before detailing';
        }
        document.querySelector('p').textContent=caption;
+       document.querySelector('#wiperMovie').hidden=!key.startsWith('glass-');
        document.querySelector('#motion').hidden=!['platform','steps','launch','doorpart','boarding'].includes(key);
        document.querySelector('footer span').textContent=items===moored
          ? 'In-game view with the boat tied up and sails lowered.'

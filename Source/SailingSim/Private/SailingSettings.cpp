@@ -485,6 +485,8 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("Photo"), EKeys::P);                 // P is photo mode in racing games
 	Add(TEXT("Photo"), EKeys::Gamepad_Special_Left);   // held half a second (a tap is the controls card)
 	Add(TEXT("CockpitView"), EKeys::End);         // End: cockpit and outside in flight sims; \ still works
+	Add(TEXT("Wipers"), EKeys::F6); // the Veyrholm 69's windscreen wipers (keys free in every layer; Codex had . and ;,
+	Add(TEXT("WiperSpeed"), EKeys::F7); // the wrist compass's and CoachWhy's old key)
 	Add(TEXT("CockpitView"), EKeys::Backslash);
 	Add(TEXT("PhotoShot"), EKeys::Enter);
 	Add(TEXT("PhotoShot"), EKeys::Gamepad_FaceButton_Bottom);

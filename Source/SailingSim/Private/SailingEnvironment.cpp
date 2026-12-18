@@ -1769,8 +1769,13 @@ void ASailingEnvironment::UpdateRain(const FVector& CameraPos)
 		LensAir.Update(Screen, float(FMath::Sqrt(Air.SizeSquared() + 9.0)), Dt);
 		float Spray = 0.f;
 		for (TActorIterator<AWaterSurface> It(GetWorld()); It; ++It) Spray = It->GetLensSpray();
-		LensMaterial->SetScalarParameterValue(TEXT("Rain"), float(RainHere));
-		LensMaterial->SetScalarParameterValue(TEXT("Spray"), Spray);
+		// Veyrholm 69 wipers: behind the swept windscreen the lens sees less of the rain and spray.
+		float Exposure = 1.f;
+		const ASailboatPawn* WiperPawn = Cast<ASailboatPawn>(UGameplayStatics::GetPlayerPawn(this, 0));
+		if (WiperPawn && WiperPawn->HasWipers())
+			Exposure = HR69Wipers::LensExposure(WiperPawn->GetActorTransform().InverseTransformPosition(CameraPos));
+		LensMaterial->SetScalarParameterValue(TEXT("Rain"), float(RainHere) * Exposure);
+		LensMaterial->SetScalarParameterValue(TEXT("Spray"), Spray * Exposure);
 		LensMaterial->SetVectorParameterValue(TEXT("WindScreen"), FLinearColor(LensAir.Screen.X, LensAir.Screen.Y, LensAir.Speed, 0.f));
 	}
 	const int32 Drawn = RainLayersDrawn();

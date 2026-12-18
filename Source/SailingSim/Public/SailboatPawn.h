@@ -43,7 +43,10 @@
 #include "ShipHandling.h"
 #include "Engine/StreamableManager.h"
 #include "BowSplit.h"
+#include "HR69Wipers.h"
 #include "SailboatPawn.generated.h"
+
+class UTexture2D;
 
 class UCameraComponent;
 class USpringArmComponent;
@@ -193,6 +196,7 @@ public:
 	bool StayPending() const { return IsAtGuestPier() && StayUntil > Boat.GetState().Time; }
 	bool IsAtGuestPier() const { return bGuestPier && IsTiedUp(); }
 	bool IsAtAnchor() const { return bBowAnchor && IsTiedUp(); }
+	bool HasWipers() const { return WiperParts.Num() == 6; }
 	bool IsTiedUp() const { return Boat.GetMooringLines().size() > 0; }
 
 	/** Starts a learning drill (positions the boat for docking drills). */
@@ -483,7 +487,7 @@ private:
 	// and rudder meshes and the rig lines drawn from their sockets instead of the procedural hull and shapes.
 	// bOwnOutboard: the hull carries its own outboard (the pawn draws no stand-in box on the transom). bTravelerBridge: the
 	// cockpit has the light J/22's traveler bridge for the crew's feet (FCrewGround; the hero's track is on the sole).
-	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; UStaticMesh* Cockpit = nullptr; UStaticMesh* Transom = nullptr; TArray<UStaticMesh*> PlatformParts; UStaticMesh* Traveler = nullptr; UStaticMesh* SheetBlock = nullptr; UStaticMesh* ReturnBlock = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
+	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* WiperLink = nullptr; UStaticMesh* WiperBlade = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; UStaticMesh* Cockpit = nullptr; UStaticMesh* Transom = nullptr; TArray<UStaticMesh*> PlatformParts; UStaticMesh* Traveler = nullptr; UStaticMesh* SheetBlock = nullptr; UStaticMesh* ReturnBlock = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
 	FBoatModelMeshes ModelMeshesFor(Sailing::EBoatType Type) const;
 	/** Whether this boat draws the rebuilt Catalina 22 (/Game/Boats/C22Hero, docs/c22-12) rather than the fleet model. */
 	bool UseC22Hero(Sailing::EBoatType Type) const;
@@ -1114,6 +1118,13 @@ private:
 	static constexpr float TravelerHookBiteCm = 5.35f;
 	/** The Veyrholm 69's modelled mainsheet blocks (boom swivel and car), set by HR69Rig::FTackle each frame. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ClosedTransom;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> WiperParts;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> WipeHistory;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Windscreen;
+	HR69Wipers::FDrive Wipers;
+	double WiperDemoTime = -1.;
+	void UpdateWipers(float DeltaSeconds);
+
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PlatformParts;
 	double PlatformPhase = 0.;
 	void UpdatePlatform(float DeltaSeconds);

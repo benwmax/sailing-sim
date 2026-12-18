@@ -1,5 +1,5 @@
 """Shared marine glazing. Body coordinates in metres, positive depth faces outside."""
-from math import ceil
+from math import ceil, sqrt
 from mathutils import Vector as V
 from rig_hardware import Fittings, STEEL, ALLOY, BLACK, RUBBER, Z
 
@@ -80,34 +80,47 @@ def bar(f,mesh,a,b,normal,width,height,slot):
         f.oface(mesh,row,slot,axis*sign)
 
 
-def wiper(f,mesh,base,top,across):
-    """Parked pantograph with a split arm, saddle and flexible stainless blade carrier."""
+# The player and the Gallery use identical parts. Dimensions match HR69Wipers.h.
+def wiper_link(f,mesh,foot=V((0,0,0)),end=V((0,0,-.48)),n=V((1,0,0))):
+    """One rigid link between the upper drive shaft and the blade saddle."""
     k=Fittings(f,mesh)
-    up=(top-base).normalized()
-    n=up.cross(across).normalized()
-    if n.x<0: n=-n
-    side=up.cross(n).normalized()
-    if side.dot(across)<0: side=-side
-    joint=base+(top-base)*.465
-    pivot=top-.057*up+.048*side
-    for sign in (-1,1):
-        foot=pivot+sign*.017*side
-        k.turn(foot,n,[(-.026,0),(-.026,.019),(.012,.019),(.016,.017),(.016,0)],RUBBER,20)
-        k.bush(foot+.021*n,n,.015,.007,.012,STEEL,20)
-        k.turn(foot,n,[(.021,.008),(.043,.008),(.043,0)],ALLOY,14)
-        a=foot+.039*n
-        b=joint+.038*n+sign*.017*side
-        bar(f,mesh,a,b,n,.011,.009,BLACK)
-        for p in (a,b):
-            k.turn(p,n,[(-.007,.009),(.006,.009),(.008,.008),(.008,0)],BLACK,14)
-            k.bolt(p+.008*n,n,.004,True)
+    a,b=foot+.039*n,end+.038*n
+    bar(f,mesh,a,b,n,.011,.009,BLACK)
+    for p in (a,b):
+        k.turn(p,n,[(-.007,.009),(.006,.009),(.008,.008),(.008,0)],BLACK,14)
+        k.bolt(p+.008*n,n,.004,True)
+
+
+def wiper_blade(f,mesh,joint=V((0,0,0)),up=Z,side=V((0,1,0)),n=V((1,0,0))):
+    """The carrier translates without rotating as the two parallel links swing."""
+    k=Fittings(f,mesh)
     bar(f,mesh,joint-.029*side+.033*n,joint+.029*side+.033*n,n,.029,.013,BLACK)
     k.turn(joint,n,[(.012,.011),(.023,.015),(.035,.015),(.035,0)],BLACK,16)
     for sign in (-1,1):
         bar(f,mesh,joint+.023*n,joint+sign*.152*up+.012*n,n,.014,.009,BLACK)
         k.bush(joint+sign*.152*up+.013*n,side,.006,.002,.021,STEEL,14)
     for offset,width,depth,slot in ((.003,.003,.006,RUBBER),(.007,.012,.004,ALLOY),(.011,.011,.006,BLACK)):
-        bar(f,mesh,joint-.302*up+offset*n,joint+.302*up+offset*n,n,width,depth,slot)
+        bar(f,mesh,joint-.344*up+offset*n,joint+.344*up+offset*n,n,width,depth,slot)
+
+
+def wiper(f,mesh,base,top,side,mounts=True,links=True):
+    """The hull carries only the shafts. Gallery assemblies show the parked linkage."""
+    k=Fittings(f,mesh)
+    up=(top-base).normalized()
+    n=side.cross(up)
+    if n.x<0: n=-n
+    pivot=base+.915*up+.35*side
+    joint=pivot+.310*side-sqrt(.48**2-.31**2)*up
+    for sign in (-1,1):
+        foot=pivot+sign*.017*side
+        if mounts:
+            k.turn(foot,n,[(-.026,0),(-.026,.017),(.012,.017),(.016,.015),(.016,0)],RUBBER,20)
+            k.bush(foot+.021*n,n,.015,.007,.012,STEEL,20)
+            k.turn(foot,n,[(.021,.008),(.043,.008),(.043,0)],ALLOY,14)
+        if links:
+            wiper_link(f,mesh,foot,joint+sign*.017*side,n)
+    if links:
+        wiper_blade(f,mesh,joint,up,side,n)
 
 
 def opening_port(f,mesh,path,normal):
@@ -131,7 +144,7 @@ def opening_port(f,mesh,path,normal):
         k.turn(p-.041*n,n,[(0,.009),(.004,.009),(.004,0)],STEEL,16)
 
 
-def shield(f,mesh,glass,quad,normal):
+def shield(f,mesh,glass,quad,normal,wiped=False):
     """Glazed windscreen bay with a pale inside extrusion and dark outside cap."""
     left,top_left,top_right,right=map(V,quad)
     width=(right-left).length
@@ -145,6 +158,10 @@ def shield(f,mesh,glass,quad,normal):
         q=[point(a,0),point(b,0),point(b,1),point(a,1)]
         coord=[(a,0),(b,0),(b,1),(a,1)]
         def address(x,y,z):
+            # The wiped pane needs physical coordinates across its taper. Encode
+            # metres from sill centre, using a reserved U range and FBX's V flip.
+            if wiped:
+                return (3+y,1-(V((x,y,z))-left).dot((point(.5,1)-point(.5,0)).normalized()))
             return coord[min(range(4), key=lambda j:(q[j]-V((x,y,z))).length_squared)]
         pane(f,glass,q,normal,SCREEN,address)
     # Set both jambs inside the opening. Adjacent frames meet on the post.

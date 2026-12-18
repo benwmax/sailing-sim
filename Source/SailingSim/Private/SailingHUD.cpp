@@ -1574,6 +1574,9 @@ void ASailingHUD::DrawControlsCard(const ASailboatPawn& Boat)
 		FLine{ TEXT("Engine ahead / astern, neutral"), Join(Kb(TEXT("Throttle"), false), Kb(TEXT("Throttle"), true)) + TEXT(", ") + Kb(TEXT("EngineNeutral"), false), Join(Pad(TEXT("Throttle"), false), Pad(TEXT("Throttle"), true)) },
 		Two(TEXT("Twin engines: pivot"), TEXT("ThrottleSplit")),
 	};
+	if (const ASailboatPawn* Pawn = PlayerOwner ? Cast<ASailboatPawn>(PlayerOwner->GetPawn()) : nullptr; Pawn && Pawn->HasWipers())
+		Lines.Add(FLine{ TEXT("Wipers on/off and speed"), Join(Kb(TEXT("Wipers"), false), Kb(TEXT("WiperSpeed"), false)),
+			Join(Pad(TEXT("Wipers"), false), Pad(TEXT("WiperSpeed"), false)) });
 	if (!bSimple)
 	{
 		Lines.Add(Two(TEXT("Traveler windward / leeward"), TEXT("Traveler")));

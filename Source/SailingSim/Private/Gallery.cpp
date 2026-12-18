@@ -69,6 +69,8 @@ namespace SailGallery
 			{ TEXT("SM_Veyrholm_CentreWindscreen"), TEXT("Center windshield"), TEXT("Opening windscreen with inside support stays and locking levers") },
 			{ TEXT("SM_Veyrholm_ForwardCabinLight"), TEXT("Forward cabin window"), TEXT("Hinged tinted pane and compression latches facing the foredeck") },
 			{ TEXT("SM_Veyrholm_WindscreenPane"), TEXT("Windshield corner pane"), TEXT("Clear windscreen, gasket and a pale inner frame") },
+			{ TEXT("SM_Veyrholm_WiperLink"), TEXT("Wiper arm"), TEXT("Pantograph link with pivot and drive pin") },
+			{ TEXT("SM_Veyrholm_WiperBlade"), TEXT("Wiper blade"), TEXT("Parallel carrier and rubber wiping edge") },
 			{ TEXT("SM_Veyrholm_WindscreenWiper"), TEXT("Windshield wiper"), TEXT("Paired arms, pivot bolts, stainless carrier and rubber blade") },
 			{ TEXT("SM_Veyrholm_OpeningPort"), TEXT("Opening port frame"), TEXT("Hinged vent insert with a compression seal and twin locking dogs") },
 			{ TEXT("SM_Veyrholm_SlidingRoofLight"), TEXT("Sliding roof hatch"), TEXT("Smoked overhead pane, guides and inside pull") },

@@ -38,6 +38,8 @@
 #include "SailingSettings.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "RHI.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -901,6 +903,8 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	}
 	if (Type == EBoatType::HR69 && !bTrafficBoat && !bGhost)
 	{
+		Paths.Add(FSoftObjectPath(HR69Wipers::Link));
+		Paths.Add(FSoftObjectPath(HR69Wipers::Blade));
 		for (const TCHAR* Part : HR69Platform::Parts)
 			Paths.Add(FSoftObjectPath(HR69Platform::Path(Part)));
 		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Glass") })
@@ -1064,6 +1068,8 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	{
 		M.Interior = Load(TEXT("Interior"));
 		M.Glass = Load(TEXT("Glass"));
+		M.WiperLink = LoadObject<UStaticMesh>(nullptr, HR69Wipers::Link);
+		M.WiperBlade = LoadObject<UStaticMesh>(nullptr, HR69Wipers::Blade);
 		for (const TCHAR* Part : HR69Platform::Parts)
 		{
 			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *HR69Platform::Path(Part));
@@ -1355,6 +1361,23 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 			// Texture loop, acrylic (docs/texloop-acrylic): -SailingBoatAge ages the panes too (M_J22HeroGlass's Age and
 			// Care; its bilge water ignores them; hero ageing: the same AgeDevPart as every part). Unset in play: as before.
 			AgeDevPart(GlassPart);
+			if (Model.WiperLink && Model.WiperBlade)
+			{
+				using namespace HR69Wipers;
+				for (int32 I = 0; I < 6; ++I)
+				{
+					auto* Part = AddModelPart(I % 3 == 2 ? Model.WiperBlade : Model.WiperLink, BoatRoot, FVector::ZeroVector);
+					Part->SetRelativeTransform(Wipers.Pose(I));
+					WiperParts.Add(Part);
+				}
+				Windscreen = GlassPart->CreateDynamicMaterialInstance(0);
+				if (Windscreen)
+				{
+					Windscreen->SetVectorParameterValue(TEXT("WipeArc"), FLinearColor(PivotY, PivotZ, Arm));
+					Windscreen->SetVectorParameterValue(TEXT("WipeSpan"), FLinearColor(Reach, BladeHalf, 0));
+				}
+				if (FParse::Param(SailingArgs::Dev(), TEXT("SailingWiperDemo"))) WiperDemoTime = 0.;
+			}
 		}
 	}
 	// (The moth's step is MastBase: docs/moth-13.)
@@ -4146,4 +4169,47 @@ bool ASailboatPawn::TillerEndCm(FVector& Out) const
 	const FVector Local(float(Cfg.TillerLength), 0.f, float(Hull.SheerHeight(Hull.SternX) + 0.16));
 	Out = BoatRoot->GetComponentTransform().InverseTransformPosition(ModelRudder->GetComponentTransform().TransformPosition(Local * CmPerMeter));
 	return true;
+}
+
+void ASailboatPawn::UpdateWipers(float DeltaSeconds)
+{
+	if (!HasWipers()) return;
+	if (WiperDemoTime >= 0.)
+	{
+		auto At = [&](double Time) { return WiperDemoTime <= Time && WiperDemoTime + DeltaSeconds > Time; };
+		if (At(.8) || At(4.4)) OnButton(FInputActionValue(true), TEXT("Wipers"));
+		if (At(2.8)) OnButton(FInputActionValue(true), TEXT("WiperSpeed"));
+		WiperDemoTime += DeltaSeconds;
+	}
+	if (!Wipers.bPowered && Wipers.Phase == 0. && !Wipers.bRecovering) return;
+	const auto* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	const double Before = Wipers.Phase;
+	const bool bDirty = Wipers.Step(DeltaSeconds, GM ? float(GM->GetWeatherState().Rain) : 0.f);
+	if (Wipers.Phase != Before)
+		for (int32 I = 0; I < WiperParts.Num(); ++I)
+			WiperParts[I]->SetRelativeTransform(Wipers.Pose(I));
+
+	if (!bDirty || !Windscreen || GUsingNullRHI) return;
+	// One shared strip for the mirrored sweeps. The render thread owns each
+	// upload until it completes, even if the player switches boats mid-pass.
+	constexpr int32 Width = HR69Wipers::Samples;
+	if (!WipeHistory)
+	{
+		WipeHistory = UTexture2D::CreateTransient(Width, 1, PF_B8G8R8A8);
+		WipeHistory->SRGB = false;
+		WipeHistory->NeverStream = true;
+		WipeHistory->Filter = TF_Bilinear;
+		WipeHistory->AddressX = WipeHistory->AddressY = TA_Clamp;
+		WipeHistory->UpdateResource();
+		Windscreen->SetTextureParameterValue(TEXT("WipeHistory"), WipeHistory);
+	}
+	FColor* Pixels = new FColor[Width];
+	for (int32 I = 0; I < Width; ++I)
+	{
+		const uint8 Value = uint8(FMath::RoundToInt(Wipers.Clear[I] * 255.f));
+		Pixels[I] = FColor(Value, Value, Value);
+	}
+	WipeHistory->UpdateTextureRegions(0, 1, new FUpdateTextureRegion2D(0, 0, 0, 0, Width, 1),
+		Width * sizeof(FColor), sizeof(FColor), reinterpret_cast<uint8*>(Pixels),
+		[](uint8* Data, const FUpdateTextureRegion2D* Region) { delete[] reinterpret_cast<FColor*>(Data); delete Region; });
 }

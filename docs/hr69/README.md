@@ -45,6 +45,8 @@ The [platform](compare.html#platform) and [boarding ladder](compare.html#steps) 
 
 ## Glass, windows and hatches
 
+[Watch the windshield wipers in rain](wipers.mp4). At either helm, press **period** (`.`) to switch the pair on or off. Press **semicolon** (`;`) to cycle through slow, fast and intermittent. You can also select a speed while parked or rebind both commands in Controls. Slow takes two seconds per full cycle, fast takes one, and intermittent adds a three-second pause between slow cycles. Switching off lets both blades finish their stroke and park at the outer edges. The unswept corners and side panes stay wet. Search Gallery for [Wiper arm](compare.html#glass-linkpart) and [Wiper blade](compare.html#glass-rubberpart) to inspect the moving parts individually.
+
 Compare the [windshield](compare.html#glass-front), [view through the center pane](compare.html#glass-centre), [smoked hatches](compare.html#glass-hatch) and [hull window](compare.html#glass-window). Check the low clear tint against the [foredeck photograph](https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/HR69foredeck0675LFruchaud.jpg), the pale inside frames and opening stays against the [hardtop at dusk](https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/HR69hardtop5188LFruchaud.jpg) and the dark exterior posts against the [side view at anchor](https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/HR69anchoring2025LFruchaud.jpg). Tint, extrusion dimensions and wiper layout are estimated.
 
 Gallery includes the [center windshield](compare.html#glass-midpart), [corner pane](compare.html#glass-frontpart), [wiper](compare.html#glass-bladepart), [forward window](compare.html#glass-fwdpart), [opening port frame](compare.html#glass-portpart2) and [sliding roof hatch](compare.html#glass-lidpart). The [shared glazing guide](../boat-fidelity-1/glazing.md) explains the pane types, shader controls and frame sections.
@@ -134,7 +136,7 @@ The cabin pass follows the [interior photographs on pages 14–29 of the referen
 
 ## Model inventory
 
-With **Developer Tools** enabled, open **Gallery** from the title screen. The yacht has **157 inspectable components** across **41 cabin fittings** and **116 deck and rig assemblies**. Search for **Veyrholm** to see the boat and its fittings. Filter by **Deck hardware** or **Cabin fittings**. Try `Veyrholm helm`, `Veyrholm chart plotter`, `Veyrholm throttle`, `Veyrholm gooseneck`, `Veyrholm push latch` or `Veyrholm shower`. The existing shared parts are also listed under their original kit names.
+With **Developer Tools** enabled, open **Gallery** from the title screen. The yacht has **159 inspectable components** across **41 cabin fittings** and **118 deck and rig assemblies**. Search for **Veyrholm** to see the boat and its fittings. Filter by **Deck hardware** or **Cabin fittings**. Try `Veyrholm helm`, `Veyrholm chart plotter`, `Veyrholm throttle`, `Veyrholm gooseneck`, `Veyrholm push latch` or `Veyrholm shower`. The existing shared parts are also listed under their original kit names.
 
 Search for **Veyrholm** with **ground tackle** to see the complete bow installation. Inspect the [anchor](compare.html#hook), [electric windlass](compare.html#capstan), [boarding gate](compare.html#gatepart), [vent](compare.html#ventpart) or [tender](compare.html#tenderpart) separately. The [open platform](compare.html#doorpart) and closed transom can both be viewed from the Gallery.
 
@@ -201,7 +203,7 @@ I used the same process as the Sunfish and J/22 passes. For each assembly I comp
 | Galley | [Before](before/galley.jpg) | [After](galley.jpg) | Recessed sinks, shared mixer, worktop fiddles, oven controls, induction rings, spice rail and fridge drawers |
 | Owner’s cabin | [Before](before/aft.jpg) | [After](aft.jpg) | Headboard pads, reading lamps, layered pillows, blanket and under-berth lighting |
 
-The [full rig](rig.jpg) has three spreader pairs and twin backstays. The wipers, winch wraps and the [navigation desk](nav.jpg) chart are decorative. The chart depicts an invented coast. The [view back to the stairs](dining.jpg) shows the handrails and step lights. The [navigation station](compare.html#nav) has a radio handset, looped cord, breaker panel and chart light.
+The [full rig](rig.jpg) has three spreader pairs and twin backstays. The winch wraps and the [navigation desk](nav.jpg) chart are decorative. The chart depicts an invented coast. The [view back to the stairs](dining.jpg) shows the handrails and step lights. The [navigation station](compare.html#nav) has a radio handset, looped cord, breaker panel and chart light.
 
 The stanchions, clutches, deck plates and scuppers also use the shared hardware kit. The long twin-pillar cleats, pedestals, wheel, hardtop, winch bases and accommodation are specific to this boat. A single wheel mesh is instanced twice. The cabin and glazing are loaded for the player.
 

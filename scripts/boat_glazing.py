@@ -38,6 +38,10 @@ def surface():
                              ('Hull',.49,(.013,.031,.039)), ('Roof',.695,(.014,.021,.026))):
         add(name+'Tint','VectorParameter',parameter_name=name+'Tint',default_value=unreal.LinearColor(*rgb,1))
         add(name+'Density','ScalarParameter',parameter_name=name+'Density',default_value=density)
+    add('WipeMap','TextureObjectParameter',parameter_name='WipeHistory',texture=unreal.load_asset('/Game/Materials/T_LinearBlack'),
+        sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    add('WipeArc','VectorParameter',parameter_name='WipeArc',default_value=unreal.LinearColor(35,91.5,48,1))
+    add('WipeSpan','VectorParameter',parameter_name='WipeSpan',default_value=unreal.LinearColor(31,34.4,0,1))
     add('ClassOverride','ScalarParameter',parameter_name='PaneClass',default_value=-1.0)
     add('Finish','ScalarParameter',parameter_name='GlassRoughness',default_value=.052)
     c = MEL.create_material_expression(mat,unreal.MaterialExpressionCustom,-425,510)

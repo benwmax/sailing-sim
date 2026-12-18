@@ -21,8 +21,16 @@ The Veyrholm uses all four in one material section. `pane(fleet, glass, points, 
 
 ## Hardware
 
-All points are in boat meters. Profiles in `PORT`, `SHIELD`, `VENT` and `HATCH` give the outward offset and height above the glass in millimeters, followed by the material for the next face. Pass an ordered perimeter and the outside normal to `frame`. The normal sets which side gets the exterior seal. The matching `shield`, `opening_port`, `opening_hardware`, `slider` and `wiper` helpers build the fittings. Record both mesh sources for a glazed Gallery assembly. See `CentreWindscreen` in `Tools/blender/hr69.py`. The modeled hinges, stays, wipers and catches are static.
+All points are in boat meters. Profiles in `PORT`, `SHIELD`, `VENT` and `HATCH` give the outward offset and height above the glass in millimeters, followed by the material for the next face. Pass an ordered perimeter and the outside normal to `frame`. The normal sets which side gets the exterior seal. The matching `shield`, `opening_port`, `opening_hardware`, `slider` and `wiper` helpers build the fittings. Record both mesh sources for a glazed Gallery assembly. See `CentreWindscreen` in `Tools/blender/hr69.py`. The hinges, stays and catches are static.
+
+## Parallel wipers
+
+On the Veyrholm center screen, call `shield(..., wiped=True)` to encode the tapered opening in UV0. After FBX import, U is 3 plus transverse meters and V is meters up the glass from the sill. Keep all unwiped panes in the usual 0–1 range. The hull owns the fixed pivot shafts. Each moving assembly uses two instances of `wiper_link` and one `wiper_blade`. The Gallery also has a complete parked assembly.
+
+`HR69Wipers.h` drives both pantographs from the same phase. The boat sends pivot position, arm length, travel and blade half-length in centimeters to the glass instance. One 256-sample linear texture tracks the last blade contact across the mirrored sweeps. The shader clips this strip to the blade tips. Each droplet returns at its own threshold as the strip fades at the local rain rate. The black default leaves other boats and static displays unwiped. The separate camera lens effect fades under the hardtop and runs at quarter strength at the exposed aft helm. This shelter estimate is independent of the wiper switch.
+
+Use `-SailingBoat=HR69 -SailingWeather=Rain -SailingWiperDemo` for the timed slow, fast, park and rewet sequence.
 
 ## Checks
 
-Rebuild the Veyrholm with `bash scripts/make-boat-models.sh --hr69`. The J/22 importer supports `HERO_MATERIALS_ONLY=1`. Run `SailingSim.Visual.Glazing`, `SailingSim.Visual.BoatBudget` and `SailingSim.UI.Gallery.Veyrholm`. Inspect the horizon from the helm, then look through a hull port into the cabin. At an oblique angle the environment should become more visible without obscuring the view straight ahead. Check the upper edge from underneath the roof and the hatch trim from below deck.
+Rebuild the Veyrholm with `bash scripts/make-boat-models.sh --hr69`. The J/22 importer supports `HERO_MATERIALS_ONLY=1`. Run `SailingSim.Visual.HR69Wipers`, `SailingSim.Visual.HR69Platform`, `SailingSim.Visual.Glazing`, `SailingSim.Visual.BoatBudget` and `SailingSim.UI.Gallery.Veyrholm`. Inspect the horizon from the helm, then look through a hull port into the cabin. At an oblique angle the environment should become more visible without obscuring the view straight ahead. Check the upper edge from underneath the roof and the hatch trim from below deck.

@@ -342,10 +342,10 @@ class Yacht:
                 outward=Vector((0,s,.1) if i<2 else (1,.42*s,.34))
                 with self.parts.record('Deck','WindscreenPane' if i==2 and s>0 else None,h,self.g):
                     gl.shield(f,h,self.g,(a,b,d,c),outward)
-            # The centre light spans both sides. Set the parked blades directly on it.
             a,b=panes[3]
-            self.parts.deck('WindscreenWiper' if s>0 else None,gl.wiper,f,h,
-                            Vector((a.x,.49*s,a.z)),Vector((b.x,.446*s,b.z)),Vector((0,s,0)))
+            mount=(Vector((a.x,0,a.z)),Vector((b.x,0,b.z)),Vector((0,s,0)))
+            gl.wiper(f,h,*mount,links=False)
+            self.wiper_mounts.append(mount)
             f.tube(h,[(-4.58,s*1.27,3.55),(-4.52,s*1.27,3.635),(-2.81,s*1.27,3.635),(-2.75,s*1.27,3.55)],.016,STEEL)
             for x in (-4.51,-3.68,-2.82):
                 f.tube(h,[(x,s*1.27,3.549),(x,s*1.27,3.622)],.011,STEEL)
@@ -353,7 +353,7 @@ class Yacht:
         a,b=panes[3]
         q=[(v.x,sign*v.y,v.z) for sign,v in ((-1,a),(1,a),(1,b),(-1,b))]
         with self.parts.record('Deck','CentreWindscreen',h,self.g):
-            gl.shield(f,h,self.g,[q[0],q[3],q[2],q[1]],Vector((1,0,.35)))
+            gl.shield(f,h,self.g,[q[0],q[3],q[2],q[1]],Vector((1,0,.35)),wiped=True)
             gl.opening_hardware(f,h,q,Vector((1,0,.35)),stay=True)
         # Rolled perimeter and two flush, transparent sliding panels.
         ys=sorted(set(between(-1.59,1.59,30)+[-.85,-.05,.05,.85]))
@@ -489,9 +489,18 @@ class Yacht:
             f.box(h,(-3.06,s*.96,1.96),(.04,.88,.69),GRP)
             f.tube(h,[(-3.11,s*.54,1.65),(-3.11,s*.54,2.39),(-1.73,s*.54,2.39)],.026,STEEL)
         cockpit=hr69_helm.Cockpit(self)
-        with self.parts.record('Deck','CockpitHardtop',h,self.g,cockpit.m):
+        self.wiper_mounts=[]
+        with self.parts.record('Deck','CockpitHardtop',h,self.g,cockpit.m) as hardtop:
             self.hardtop()
             cockpit.show('HardtopTrimAndLights',cockpit.hardtop_trim)
+        for mount in self.wiper_mounts:
+            gl.wiper(f,hardtop,*mount,mounts=False)
+        with self.parts.record('Deck','WindscreenWiper') as assembled:
+            gl.wiper(f,assembled,*self.wiper_mounts[-1])
+        with self.parts.record('Deck','WiperLink') as link:
+            gl.wiper_link(f,link)
+        with self.parts.record('Deck','WiperBlade') as blade:
+            gl.wiper_blade(f,blade)
         self.console=cockpit.build()
         self.traveller = self.parts.deck('TravellerRail',self.rig.traveller)
         f.socket('LazySheetVia',(1.64,0,2.51))
