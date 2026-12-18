@@ -11,6 +11,7 @@
 #include "Engine/StaticMeshSocket.h"
 #include "StaticMeshResources.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -110,13 +111,21 @@ bool FBoatGlazingTest::RunTest(const FString&)
 		Glass->GetScalarParameterValue(TEXT("CabinDensity"), Cabin) &&
 		Glass->GetScalarParameterValue(TEXT("RoofDensity"), Roof) &&
 		Clear > 0 && Clear < .25f && Clear < Hull && Hull < Cabin && Cabin < Roof && Roof < 1);
+	// The J/22 hero's cabin acrylic keeps its own smoked glass: M_J22HeroGlass, with the pane finish and the texture
+	// loop's Age and Care haze (docs/texloop-acrylic), at the importer's opacities.
+	const UMaterial* HeroGlass = LoadObject<UMaterial>(nullptr, TEXT("/Game/Boats/J22Hero/M_J22HeroGlass"));
 	for (const TCHAR* Part : { TEXT("PortlightAcrylic"), TEXT("HatchAcrylic") })
 	{
 		const FString Path = FString(TEXT("/Game/Boats/J22Hero/MI_J22H_")) + Part;
 		const UMaterialInterface* Acrylic = LoadObject<UMaterialInterface>(nullptr, *Path);
-		float Kind = 0;
-		TestTrue(Path, Acrylic && Acrylic->GetMaterial() == Glass->GetMaterial() &&
-			Acrylic->GetScalarParameterValue(TEXT("PaneClass"), Kind) && Kind == (Part[0] == 'P' ? 1.f : 3.f));
+		float Opacity = 0, IsAcrylic = 0, Age = 0, Care = 0;
+		TestTrue(Path, HeroGlass && Acrylic && Acrylic->GetMaterial() == HeroGlass &&
+			Acrylic->GetScalarParameterValue(TEXT("Opacity"), Opacity) && Opacity == (Part[0] == 'P' ? .8f : .6f) &&
+			Acrylic->GetScalarParameterValue(TEXT("Acrylic"), IsAcrylic) && IsAcrylic == 1.f);
+		// Weathering: Age unset (-1: the boat as baked, as in play) and Care 0.5 until the pawn's AgeDevPart sets them.
+		TestTrue(Path + TEXT(" weathers by Age and Care"), Acrylic &&
+			Acrylic->GetScalarParameterValue(TEXT("Age"), Age) && Age == -1.f &&
+			Acrylic->GetScalarParameterValue(TEXT("Care"), Care) && Care == .5f);
 	}
 	return true;
 }
