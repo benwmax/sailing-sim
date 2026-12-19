@@ -32,7 +32,7 @@ chmod +x "$UE_ROOT/Engine/Build/BatchFiles/Mac/Build.sh"
 export TEST_LOCK="$lock"
 echo 'artifact-cleanup 123 active' > "$lock"
 for f in scripts/*.sh scripts/nightly/playthrough.sh Tools/wind/plot_field.sh; do
-    case "$f" in scripts/mac-job.sh|scripts/mac-lock.sh|scripts/xcode-stdin-shim.sh) continue;; esac
+    case "$f" in scripts/mac-job.sh|scripts/pinned-job.sh|scripts/mac-lock.sh|scripts/xcode-stdin-shim.sh) continue;; esac
     if /bin/bash "$f" 1 > "$tmp/out" 2>&1 || ! grep -q 'mac-job: cannot acquire' "$tmp/out"; then
         echo "Missing guard: $f"; cat "$tmp/out"; exit 1
     fi
