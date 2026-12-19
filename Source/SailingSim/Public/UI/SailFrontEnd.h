@@ -12,6 +12,9 @@
 namespace Sailing { class FScriptedScene; }
 
 class SBox;
+class SVerticalBox;
+namespace SailGraphicsRows { struct FDraft; }
+struct FSailControlsUndo;
 class APlayerController;
 
 /**
@@ -226,6 +229,12 @@ private:
 	class ASailingGameMode* GameMode() const;
 	int32 FocusedBoat = 0;
 	int32 SettingsTab = 0;
+	TSharedPtr<SailGraphicsRows::FDraft> GraphicsDraft;
+	TWeakPtr<SWidget> GraphicsApply, GraphicsReset;
+	int32 GraphicsRow = 0;
+	bool bGraphicsPicker = false;
+	TSharedRef<SWidget> GraphicsRows(FEntry& E, TSharedRef<SVerticalBox> Rows);
+	void ApplyGraphics();
 	/** A choice that rebuilds its screen (the Mode screen's Mode, Settings' Text size) names itself here and rebuilds; its
 	 *  builder makes it the new screen's focus (KeepFocus), which Show sets once the screen is laid out. Without it the
 	 *  rebuilt screen focused its default and the next key went elsewhere, or nowhere. */
@@ -263,11 +272,14 @@ private:
 	double TransitionStart = 0.0;
 	bool bTransitionForward = true;
 	EActiveTimerReturnType AnimateTransition(double Time, float Delta);
-	// Controls: the row being rebound, listening for the next key (a keyboard key, or a gamepad button when bListeningPad),
-	// and the row that has focus (Tab or Y rebinds its gamepad button).
+	// Controls keeps a single undo snapshot for both devices, including layout changes.
+	TSharedPtr<FSailControlsUndo> ControlsUndo;
+	int32 ControlGroup = 0;
+	bool bFocusedPad = false;
 	int32 ListeningRow = -1;
 	bool bListeningPad = false;
 	int32 FocusedControlRow = 0;
+	void SetControlGroup(int32 Group);
 	void ListenControls(int32 Row, bool bPad);
 	FString ControlsMessage;
 	// Credits: its scroll box. World: each card's description (the focused card's scrolls). The stick's scroll speed

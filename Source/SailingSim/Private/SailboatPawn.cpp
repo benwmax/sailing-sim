@@ -2368,6 +2368,16 @@ void ASailboatPawn::PollPadRighting()
 	if (Key.IsValid() && Key.IsGamepadKey() && PC->WasInputKeyJustPressed(Key)) OnButton(FInputActionValue(true), TEXT("Righting"));
 }
 
+void ASailboatPawn::UIRestoreBindings(const TArray<FSailingKeyBinding>& Bindings, int32 Version)
+{
+	USailingInputSettings* Settings = GetMutableDefault<USailingInputSettings>();
+	Settings->Bindings = Bindings;
+	Settings->KeymapVersion = Version;
+	SaveBindings(Settings);
+	RebuildMappings();
+	BuildKeyRows();
+}
+
 void ASailboatPawn::ResetKeys()
 {
 	USailingInputSettings* Settings = GetMutableDefault<USailingInputSettings>();

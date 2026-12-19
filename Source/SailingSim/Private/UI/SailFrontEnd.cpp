@@ -472,6 +472,16 @@ void SSailFrontEnd::Pop()
 {
 	using namespace SailUI;
 	using namespace SailFrontEndImpl;
+	if (Current() == ESailScreen::Settings && GraphicsDraft)
+	{
+		if (bGraphicsPicker) { bGraphicsPicker = false; RebuildKeeping(NAME_None); return; }
+		if (GraphicsDraft->Changes())
+		{
+			Confirm(TEXT("Discard unsaved graphics changes and go back?"), TEXT("Discard"), [this]() { GraphicsDraft.Reset(); Pop(); });
+			return;
+		}
+		GraphicsDraft.Reset();
+	}
 	if (Stack.Num() <= 1)
 	{
 		// Pause's Back resumes (and the game menu's closes it); the title's asks to quit.
@@ -541,31 +551,82 @@ bool SSailFrontEnd::FocusCurrent()
 	return App.GetUserFocusedWidget(0) == Target;
 }
 
+struct FSailControlsUndo
+{
+	TArray<FSailingKeyBinding> Bindings;
+	int32 Version;
+
+	FSailControlsUndo()
+	{
+		const USailingInputSettings* S = GetDefault<USailingInputSettings>();
+		Bindings = S->Bindings;
+		Version = S->KeymapVersion;
+	}
+};
+
 FReply SSailFrontEnd::OnPreviewKeyDown(const FGeometry&, const FKeyEvent& E)
 {
-	using namespace SailUI;
-	using namespace SailFrontEndImpl;
 	if (ListeningRow < 0 || Current() != ESailScreen::Controls) return FReply::Unhandled();
-	// Rebinding: the next key goes to the row's column; Esc or B cancels. The keyboard column takes keyboard keys (a
-	// gamepad key cancels), the gamepad column buttons and the D-pad (sticks and triggers stay on their axes).
+	if (E.IsRepeat()) return FReply::Handled();
 	const FKey K = E.GetKey();
-	bool bDone = true;
-	if (K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right || K.IsMouseButton()) ControlsMessage = TEXT("Cancelled");
-	else if (bListeningPad && !SailingBindings::IsPadButton(K))
+	if (K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right)
 	{
-		bDone = false;
-		ControlsMessage = SailingBindings::IsPadAxis(K) ? FString(TEXT("Sticks and triggers stay on their axes: press a button or the D-pad (B cancels)"))
-			: FString(TEXT("Press a controller button or the D-pad (Esc or B cancels)"));
+		ListenControls(INDEX_NONE, false);
+		return FReply::Handled();
 	}
-	else if (!bListeningPad && !SailingBindings::IsKeyboardKey(K)) ControlsMessage = TEXT("Cancelled");
-	else if (ASailboatPawn* P = Pawn())
+	if (bListeningPad ? !SailingBindings::IsPadButton(K) : !SailingBindings::IsKeyboardKey(K))
 	{
-		P->UIAssignKey(ListeningRow, K);
-		ControlsMessage = P->GetKeysMessage();
+		ControlsMessage = bListeningPad ? TEXT("Use a controller button or the D-pad. Sticks and triggers are fixed.") : TEXT("Use a keyboard key.");
+		return FReply::Handled();
 	}
-	if (bDone) ListeningRow = -1;
-	Stack.Last() = Build(ESailScreen::Controls);
-	Show(Stack.Last(), true);
+
+	const int32 Row = ListeningRow;
+	ListeningRow = INDEX_NONE;
+	ControlsMessage.Reset();
+	ASailboatPawn* P = Pawn();
+	if (!P || !P->GetKeyRows().IsValidIndex(Row)) { RebuildKeeping(NAME_None); return FReply::Handled(); }
+	const auto& Target = P->GetKeyRows()[Row];
+	// Dry-run the real assignment rules, including direction, alternate keys and separate input layers.
+	const auto& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
+	TArray<FSailingKeyBinding> Preview = Bindings;
+	const auto Result = SailingBindings::Assign(Preview, Target.Action, Target.bNegative, K);
+	auto Commit = [this, Row, K]()
+	{
+		if (ASailboatPawn* Boat = Pawn())
+		{
+			auto Undo = MakeShared<FSailControlsUndo>();
+			if (Boat->UIAssignKey(Row, K)) ControlsUndo = Undo;
+			ControlsMessage = Boat->GetKeysMessage();
+		}
+		RebuildKeeping(NAME_None);
+	};
+	if (Result.bSwapped || Result.bRefused)
+	{
+		TArray<FString> Affected;
+		bool bProtected = Result.bRefused;
+		for (const auto& B : Bindings)
+		{
+			const bool bNeg = B.Scale < 0.f;
+			if (B.Key != K || !SailingBindings::IsRowAction(B.Action) || !SailingBindings::SameLayer(B.Action, Target.Action)
+				|| (B.Action == Target.Action && bNeg == Target.bNegative)) continue;
+			if (!Result.Old.IsValid() && B.Action == TEXT("Menu")) bProtected = true;
+			const auto* Other = P->GetKeyRows().FindByPredicate([&](const auto& R) { return R.Action == B.Action && R.bNegative == bNeg; });
+			Affected.AddUnique(Other ? Other->Label : B.Action.ToString());
+		}
+		if (bProtected)
+		{
+			ControlsMessage = TEXT("Keep a controller button for Pause. Assign Pause another button first.");
+			RebuildKeeping(NAME_None);
+			return FReply::Handled();
+		}
+		const FString Effect = Result.Old.IsValid()
+			? FString::Printf(TEXT("Switch %s to %s?"), *FString::Join(Affected, TEXT(", ")), *SailingBindings::KeyLabel(Result.Old))
+			: FString::Printf(TEXT("Remove this button from %s?"), *FString::Join(Affected, TEXT(", ")));
+		Confirm(FString::Printf(TEXT("Assign %s to %s?\n%s"), *SailingBindings::KeyLabel(K), *Target.Label, *Effect),
+			Result.Old.IsValid() ? TEXT("Swap") : TEXT("Reassign"), Commit);
+	}
+	else if (Result.bChanged) Commit();
+	else RebuildKeeping(NAME_None);
 	return FReply::Handled();
 }
 
@@ -573,9 +634,9 @@ void SSailFrontEnd::ListenControls(int32 Row, bool bPad)
 {
 	ListeningRow = Row;
 	bListeningPad = bPad;
-	ControlsMessage = bPad ? TEXT("Press a controller button or the D-pad… (B cancels)") : TEXT("Press a key… (Esc cancels)");
-	Stack.Last() = Build(ESailScreen::Controls);
-	Show(Stack.Last(), true);
+	ControlsMessage.Reset();
+	if (Row != INDEX_NONE) { FocusedControlRow = Row; bFocusedPad = bPad; }
+	RebuildKeeping(NAME_None);
 }
 
 FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
@@ -589,7 +650,7 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 		if (R.IsEventHandled()) return R;
 	}
 	// The game menu's own keys come first: its tabs, closing it, the tab hotkeys and the chart's keys.
-	if (bGameMenu)
+	if (bGameMenu && Current() != ESailScreen::Confirm)
 	{
 		const FReply R = GameMenuKeyDown(E);
 		if (R.IsEventHandled()) return R;
@@ -598,13 +659,6 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 	if (Current() == ESailScreen::Handbook && (K == EKeys::G || K == EKeys::Gamepad_FaceButton_Left))
 	{
 		SetHandbookGlossary(!bHandbookGlossary);
-		return FReply::Handled();
-	}
-	// Controls: Tab or Y rebinds the focused row's gamepad button (Enter or A, the row's click, its keyboard key).
-	if (Current() == ESailScreen::Controls && ListeningRow < 0 && (K == EKeys::Tab || K == EKeys::Gamepad_FaceButton_Top))
-	{
-		const ASailboatPawn* P = Pawn();
-		if (P && FocusedControlRow < P->GetKeyRows().Num()) ListenControls(FocusedControlRow, true);
 		return FReply::Handled();
 	}
 	// Boat skins: the Customize screen's keys (and a text box's typing) come before the stage's.
@@ -647,6 +701,26 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 		else return FReply::Unhandled();
 		Scroll->SetScrollOffset(FMath::Clamp(To, 0.f, Scroll->GetScrollOffsetOfEnd()));
 		return FReply::Handled();
+	}
+	if (Current() == ESailScreen::Controls && !bGameMenu &&
+		(K == EKeys::Q || K == EKeys::E || K == EKeys::Gamepad_LeftShoulder || K == EKeys::Gamepad_RightShoulder))
+	{
+		SetControlGroup(ControlGroup + ((K == EKeys::Q || K == EKeys::Gamepad_LeftShoulder) ? -1 : 1));
+		return FReply::Handled();
+	}
+	if (Current() == ESailScreen::Settings && GraphicsDraft && !bGraphicsPicker)
+	{
+		if (K == EKeys::F || K == EKeys::Gamepad_FaceButton_Left)
+		{
+			ApplyGraphics();
+			return FReply::Handled();
+		}
+		// Left and right adjust a row, so give the action column its own way in.
+		if (K == EKeys::Tab || K == EKeys::Gamepad_FaceButton_Top)
+		{
+			auto Button = GraphicsDraft->Changes() ? GraphicsApply.Pin() : GraphicsReset.Pin();
+			if (Button && Button->SupportsKeyboardFocus()) return FReply::Handled().SetUserFocus(Button.ToSharedRef());
+		}
 	}
 	if (Current() == ESailScreen::Settings && (K == EKeys::Q || K == EKeys::E || K == EKeys::Gamepad_LeftShoulder || K == EKeys::Gamepad_RightShoulder))
 	{
@@ -839,7 +913,16 @@ FReply SSailFrontEnd::OnMouseWheel(const FGeometry&, const FPointerEvent& E)
 
 void SSailFrontEnd::SetSettingsTab(int32 Tab)
 {
-	SettingsTab = (Tab % 5 + 5) % 5;
+	Tab = (Tab % 5 + 5) % 5;
+	if (GraphicsDraft && Tab != 0 && GraphicsDraft->Changes())
+	{
+		Confirm(TEXT("Discard unsaved graphics changes and switch tabs?"), TEXT("Discard"),
+			[this, Tab]() { GraphicsDraft.Reset(); SetSettingsTab(Tab); });
+		return;
+	}
+	bGraphicsPicker = false;
+	if (Tab != 0) GraphicsDraft.Reset();
+	SettingsTab = Tab;
 	Stack.Last() = Build(ESailScreen::Settings);
 	Show(Stack.Last(), true);
 }
@@ -1989,6 +2072,121 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildPause()
 
 // ---------------------------------------------------------------- 5.10 Settings
 
+void SSailFrontEnd::ApplyGraphics()
+{
+	if (!GraphicsDraft || !GraphicsDraft->Changes()) return;
+	USailingSettings* S = USailingSettings::Get();
+	const int32 PreviousCap = S->FrameCap;
+	GraphicsDraft->Apply(*S);
+	S->Save();
+	if (PreviousCap != S->FrameCap) S->ApplyDisplay();
+	if (ASailingGameMode* GM = GameMode()) GM->ApplyQualitySettings();
+	RebuildKeeping(NAME_None);
+}
+
+TSharedRef<SWidget> SSailFrontEnd::GraphicsRows(FEntry& E, TSharedRef<SVerticalBox> Rows)
+{
+	using namespace SailUI;
+	using namespace SailFrontEndImpl;
+	if (!GraphicsDraft) GraphicsDraft = MakeShared<SailGraphicsRows::FDraft>(*USailingSettings::Get(), USailingSettings::DLSSAvailable());
+	const auto Draft = GraphicsDraft;
+	if (bGraphicsPicker)
+	{
+		const auto& Row = Draft->Rows[GraphicsRow];
+		Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[ SailUI::Text(Row.Label, EType::CardTitleM, Fg) ];
+		for (int32 I = 0; I < Row.Choices.Num(); ++I)
+		{
+			const bool bCurrent = I == Row.Index;
+			TSharedRef<SSailButton> Option = SNew(SSailButton).Look(EButtonLook::Chip).IsSelected(bCurrent)
+				.Padding(FMargin(14.f, 6.f)).OnClicked_Lambda([this, I]()
+				{
+					GraphicsDraft->Rows[GraphicsRow].Index = I;
+					bGraphicsPicker = false;
+					RebuildKeeping(NAME_None);
+				})[ SailUI::Text(Row.Choices[I], EType::Ui, bCurrent ? Ink : Fg) ];
+			Rows->AddSlot().AutoHeight().Padding(0.f, 3.f)[ Option ];
+			if (bCurrent) E.Focus = Option;
+		}
+		Rows->AddSlot().AutoHeight().Padding(0.f, 12.f)[ ActionButton(TEXT("Cancel"), FSimpleDelegate::CreateLambda([this]() { Pop(); }), false) ];
+		return PanelBox(SailUI::Text(Row.Help, EType::Body, Muted, true));
+	}
+
+	for (int32 I = 0; I < Draft->Rows.Num(); ++I)
+	{
+		const auto& Row = Draft->Rows[I];
+		TSharedRef<SSailButton> Button = SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(14.f, 6.f))
+			.OnFocused_Lambda([this, I]() { GraphicsRow = I; })
+			.OnAdjust_Lambda([Draft, I](int32 Dir) { Draft->Rows[I].Step(Dir); })
+			.OnClicked_Lambda([this, I]() { GraphicsRow = I; bGraphicsPicker = true; RebuildKeeping(NAME_None); })
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ SailUI::Text(Row.Label, EType::Ui, Fg, true) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				TextAttr(TAttribute<FText>::CreateLambda([Draft, I]()
+				{
+					const auto& R = Draft->Rows[I];
+					return FText::FromString(FString::Printf(TEXT("%s‹  %s  ›"), R.Index != R.Saved ? TEXT("*   ") : TEXT(""), *R.Choices[R.Index]));
+				}), EType::Button, FSlateColor(Fg))
+			]
+		];
+		Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ Button ];
+		if (I == GraphicsRow) E.Focus = Button;
+	}
+	auto Action = [Draft](const TCHAR* Label, bool bPrimary, bool bReset, FSimpleDelegate Click)
+	{
+		return SNew(SSailButton).Look(bPrimary ? EButtonLook::Primary : EButtonLook::Secondary)
+			.Padding(FMargin(12.f, 8.f)).IsEnabled_Lambda([Draft, bReset]() { return (bReset ? Draft->Overrides() : Draft->Changes()) > 0; })
+			.OnClicked(Click)[ SailUI::Text(Label, EType::Button, bPrimary ? AccentInk : Fg, true) ];
+	};
+	auto Apply = Action(TEXT("Apply changes"), true, false, FSimpleDelegate::CreateLambda([this]() { ApplyGraphics(); }));
+	auto Reset = Action(TEXT("Return overrides to Auto"), false, true, FSimpleDelegate::CreateLambda([this, Draft]() { Draft->ResetAuto(); RebuildKeeping(NAME_None); }));
+	GraphicsApply = Apply;
+	GraphicsReset = Reset;
+	return PanelBox(SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
+		+ SScrollBox::Slot()
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				TextAttr(TAttribute<FText>::CreateLambda([Draft]()
+				{
+					const int32 N = Draft->Changes();
+					return FText::FromString(N == 0 ? FString(TEXT("All changes saved")) :
+						FString::Printf(TEXT("* %d unsaved change%s"), N, N == 1 ? TEXT("") : TEXT("s")));
+				}), EType::Ui, FSlateColor(Fg), true)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 6.f)
+			[ Apply ]
+			+ SVerticalBox::Slot().AutoHeight()
+			[ Action(TEXT("Discard changes"), false, false, FSimpleDelegate::CreateLambda([this, Draft]() { Draft->Discard(); RebuildKeeping(NAME_None); })) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 8.f)
+			[
+				TextAttr(TAttribute<FText>::CreateLambda([Draft]()
+				{
+					const int32 N = Draft->Overrides();
+					return FText::FromString(FString::Printf(TEXT("%s preset  ·  %d override%s"), *Draft->Rows[0].Choices[Draft->Rows[0].Index], N, N == 1 ? TEXT("") : TEXT("s")));
+				}), EType::Ui, FSlateColor(Fg), true)
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[ Reset ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+			[
+				TextAttr(TAttribute<FText>::CreateLambda([Draft]()
+				{
+					TArray<FString> Names;
+					for (const auto& R : Draft->Rows)
+						if (R.bHasAuto && R.Index != 0) Names.Add(R.Label + TEXT(" · ") + R.Choices[R.Index]);
+					return FText::FromString(FString::Join(Names, TEXT("   /   ")));
+				}), EType::Small, FSlateColor(Muted), true)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 24.f, 0.f, 6.f)
+			[ TextAttr(TAttribute<FText>::CreateLambda([this, Draft]() { return FText::FromString(Draft->Rows[GraphicsRow].Label); }), EType::Eyebrow, FSlateColor(Accent), true) ]
+			+ SVerticalBox::Slot().AutoHeight()
+			[ TextAttr(TAttribute<FText>::CreateLambda([this, Draft]() { return FText::FromString(Draft->Rows[GraphicsRow].Help); }), EType::Body, FSlateColor(Muted), true) ]
+		]);
+}
+
 SSailFrontEnd::FEntry SSailFrontEnd::BuildSettings()
 {
 	using namespace SailUI;
@@ -2024,46 +2222,14 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildSettings()
 	auto Section = [&](const TCHAR* Name) { Rows->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 8.f)[ SailUI::Text(Name, EType::Eyebrow, Accent) ]; };
 	// Picks an option from a list of values (the first that matches, else the first).
 	auto IndexOf = [](const TArray<int32>& Values, int32 V) { const int32 I = Values.IndexOfByKey(V); return I == INDEX_NONE ? 0 : I; };
-	ASailingGameMode* GM = Player.IsValid() ? Player->GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr;
+	TSharedPtr<SWidget> GraphicsSheet;
 	// Text size rebuilds the screen so the change shows at once.
 	auto Rebuild = [this]() { RebuildKeeping(TEXT("TextSize")); };
 	switch (SettingsTab)
 	{
 	case 0:
-	{
-		// The rows are shared with the gallery's Graphics & view card (SailGraphicsRows), so the two can't drift.
-		Add(SailGraphicsRows::Quality(GM));
-		Add(SailGraphicsRows::AntiAliasing(GM));
-		auto Detail = [&](const TCHAR* Label, int32 USailingSettings::* Field, const TCHAR* Note) { Add(SailGraphicsRows::Detail(GM, Label, Field, Note)); };
-		Section(TEXT("Detail"));
-		Detail(TEXT("Shadows"), &USailingSettings::ShadowQuality, TEXT("Shadow resolution and distance."));
-		Detail(TEXT("Lighting"), &USailingSettings::LightingQuality, TEXT("Bounced light: the shade inside tree crowns and under hulls."));
-		Detail(TEXT("Reflections"), &USailingSettings::ReflectionQuality, TEXT(""));
-		Detail(TEXT("Clouds"), &USailingSettings::CloudQuality, TEXT("Samples through the clouds: the costliest part of the sky."));
-		Detail(TEXT("Water"), &USailingSettings::WaterQuality, TEXT("Low keeps the simple water; Medium and up the full sea."));
-		Detail(TEXT("Foliage"), &USailingSettings::FoliageQuality, TEXT("How many of the shore's trees are drawn."));
-		Detail(TEXT("View distance"), &USailingSettings::ViewDistanceQuality, TEXT(""));
-		Add(SailGraphicsRows::MotionBlur(GM));
-		Section(TEXT("Rendering"));
-		Add(SailGraphicsRows::RenderScale(GM));
-		static const TArray<int32> Caps = { 30, 45, 60, 120, 0 };
-		Add(SNew(SSailChoice).Label(TEXT("Frame rate cap")).Options({ TEXT("30"), TEXT("45"), TEXT("60"), TEXT("120"), TEXT("Uncapped") })
-			.Index_Lambda([S, IndexOf]() { return IndexOf(Caps, S->FrameCap); })
-			.OnChanged_Lambda([S](int32 I) { S->FrameCap = Caps[I]; S->Save(); S->ApplyDisplay(); }));
-		Add(SNew(SSailChoice).Label(TEXT("Look")).Options({ TEXT("Natural"), TEXT("Cinematic") })
-			.Index_Lambda([S]() { return S->bCinematicLook ? 1 : 0; })
-			.OnChanged_Lambda([S](int32 I) { S->bCinematicLook = I == 1; S->Save(); })
-			.Note(TEXT("Cinematic: a photographic grade (warm highlights, cool shadows), wider bloom and sun glitter. Photo mode always uses it.")));
-		Add(SNew(SSailChoice).Label(TEXT("Water on the lens")).Options({ TEXT("Off"), TEXT("On") })
-			.Index_Lambda([S]() { return S->bLensWater ? 1 : 0; })
-			.OnChanged_Lambda([S](int32 I) { S->bLensWater = I == 1; S->Save(); })
-			.Note(TEXT("Rain and spray drops on the camera, High and up: the drops show the world upside down, and a slam throws a splash.")));
-		Help = TEXT("Quality is a preset: choosing a tier sets every row on Auto to that tier's own. Change a row to override it.\n\n"
-			"On a MacBook Pro with an M5 Pro, Medium keeps above 60 frames a second and High about 45 in the busiest views. "
-			"Ultra is for a desktop graphics card: fully ray-traced light, strand hair and full-resolution clouds.\n\nRender scale draws the "
-			"world at a share of the screen's resolution and upscales it; a fixed scale stops High lowering the resolution in busy views.");
+		GraphicsSheet = GraphicsRows(E, Rows);
 		break;
-	}
 	case 1:
 	{
 		UGameUserSettings* G = GEngine ? GEngine->GetGameUserSettings() : nullptr;
@@ -2248,22 +2414,25 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildSettings()
 		break;
 	}
 	}
-	// Every tab ends with the credits (fonts, sounds, data and the engine).
-	Rows->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)
-	[
-		SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(14.f, 6.f)).OnClicked_Lambda([this]() { Push(ESailScreen::Credits); })
-		[ SailUI::Text(TEXT("Credits and licences"), EType::Ui, Fg) ]
-	];
-	// UI overhaul: the developers' component page (every token, type style and shared widget on one screen).
-	if (USailingSettings::DeveloperTools())
+	if (!bGraphicsPicker)
 	{
-		Rows->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+		// Every tab ends with the credits (fonts, sounds, data and the engine).
+		Rows->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)
 		[
-			SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(14.f, 6.f)).OnClicked_Lambda([this]() { Push(ESailScreen::Components); })
-			[ SailUI::Text(TEXT("Component page (developer)"), EType::Ui, Fg) ]
+			SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(14.f, 6.f)).OnClicked_Lambda([this]() { Push(ESailScreen::Credits); })
+			[ SailUI::Text(TEXT("Credits and licences"), EType::Ui, Fg) ]
 		];
+		// UI overhaul: the developers' component page (every token, type style and shared widget on one screen).
+		if (USailingSettings::DeveloperTools())
+		{
+			Rows->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+			[
+				SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(14.f, 6.f)).OnClicked_Lambda([this]() { Push(ESailScreen::Components); })
+				[ SailUI::Text(TEXT("Component page (developer)"), EType::Ui, Fg) ]
+			];
+		}
 	}
-	const TSharedRef<SWidget> HelpSheet = PanelBox(SailUI::Text(Help, EType::Body, Muted, true));
+	const TSharedRef<SWidget> HelpSheet = GraphicsSheet ? GraphicsSheet.ToSharedRef() : PanelBox(SailUI::Text(Help, EType::Body, Muted, true));
 	const TSharedRef<SWidget> RowsSheet = PaperSheet(
 		SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f) + SScrollBox::Slot().Padding(0.f, 0.f, 12.f, 0.f)[ Rows ],
 		FMargin(18.f, 16.f, 8.f, 16.f), RadiusCard, Paper, PaperLine);
@@ -2277,14 +2446,50 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildSettings()
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(0.62f).Padding(0.f, 0.f, 20.f, 0.f)[ RowsSheet ]
-			+ SHorizontalBox::Slot().FillWidth(0.38f).VAlign(VAlign_Top)[ HelpSheet ]
+			+ SHorizontalBox::Slot().FillWidth(0.38f).VAlign(GraphicsSheet ? VAlign_Fill : VAlign_Top)[ HelpSheet ]
 		];
-	E.Footer = PromptBar({ Prompt(TEXT("← →"), TEXT("← →"), TEXT("Change")), Prompt(TEXT("Q / E"), TEXT("LB / RB"), TEXT("Tab")),
+	if (SettingsTab == 0)
+	{
+		E.Footer = bGraphicsPicker
+			? PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Choose")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Cancel")) }, FString())
+			: PromptBar({ Prompt(TEXT("← →"), TEXT("← →"), TEXT("Change")), Prompt(TEXT("Enter"), TEXT("A"), TEXT("Options")),
+				Prompt(TEXT("F"), TEXT("X"), TEXT("Apply")), Prompt(TEXT("Tab"), TEXT("Y"), TEXT("Actions")), Prompt(TEXT("Q / E"), TEXT("LB / RB"), TEXT("Tab")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, FString());
+	}
+	else E.Footer = PromptBar({ Prompt(TEXT("← →"), TEXT("← →"), TEXT("Change")), Prompt(TEXT("Q / E"), TEXT("LB / RB"), TEXT("Tab")),
 		Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, TEXT("Changes apply at once and are saved"));
 	return E;
 }
 
 // ---------------------------------------------------------------- 5.11 Controls
+
+namespace SailFrontEndImpl
+{
+	enum EControlTask { Helm, Deck, Navigation, Camera, Ships, Menus };
+	static const TCHAR* ControlTasks[] = { TEXT("Helm & sails"), TEXT("Deck & crew"), TEXT("Navigation"), TEXT("Camera & photo"), TEXT("Ships"), TEXT("Menus & help") };
+	static EControlTask TaskFor(FName A)
+	{
+		if (SailingBindings::IsStationAction(A) || A == TEXT("Hike") || A == TEXT("DockLines") || A == TEXT("Board")
+			|| A == TEXT("Righting") || A == TEXT("ResetBoat")) return Deck;
+		if (A == TEXT("Chart") || A == TEXT("Gps") || A == TEXT("Bearing") || A == TEXT("ClearPlot")
+			|| A == TEXT("Wrist") || A == TEXT("Logbook")) return Navigation;
+		if (A == TEXT("CockpitView") || A == TEXT("ChangeView") || A == TEXT("Photo") || A == TEXT("Replay")
+			|| SailingBindings::IsPhotoAction(A)) return Camera;
+		if (SailingBindings::IsWalkAction(A) || SailingBindings::IsOrdersAction(A)) return Ships;
+		if (A == TEXT("Menu") || A == TEXT("GameMenu") || A == TEXT("ControlsCard") || A == TEXT("ToggleHud")
+			|| A == TEXT("CoachWhy") || A == TEXT("LastTip") || A == TEXT("LessonSteps")
+			|| A == TEXT("ToggleLearning") || A == TEXT("ToggleDifficulty")) return Menus;
+		return Helm;
+	}
+}
+
+void SSailFrontEnd::SetControlGroup(int32 Group)
+{
+	constexpr int32 N = UE_ARRAY_COUNT(SailFrontEndImpl::ControlTasks);
+	ControlGroup = (Group + N) % N;
+	FocusedControlRow = INDEX_NONE;
+	ControlsMessage.Reset();
+	RebuildKeeping(NAME_None);
+}
 
 SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 {
@@ -2292,99 +2497,141 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 	using namespace SailFrontEndImpl;
 	FEntry E;
 	ASailboatPawn* P = Pawn();
-	TOptional<FScopedPaper> PaperScope;   // the key list and its notes are sheets of chart paper (UI overhaul phase 3)
-	PaperScope.Emplace();
-	TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
-	if (P)
+	if (P) P->UIBuildKeyRows();
+	static const TArray<ASailboatPawn::FKeyRow> Empty;
+	const auto& Keys = P ? P->GetKeyRows() : Empty;
+	if (Keys.IsValidIndex(ListeningRow))
 	{
-		P->UIBuildKeyRows();
-		const TArray<ASailboatPawn::FKeyRow>& Keys = P->GetKeyRows();
-		const bool bPadFirst = UsingGamepad();
-		// Bean, Nov 7: Restore the defaults sits at the top, above the rows (Up from the first row reaches it). The focus
-		// still starts on the first command, so a player opening the screen doesn't land on it.
-		TSharedPtr<SSailButton> Restore;
-		Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		FScopedPaper Scope;
+		auto Cancel = ActionButton(TEXT("Cancel"), FSimpleDelegate::CreateLambda([this]() { ListenControls(INDEX_NONE, false); }), false);
+		E.Focus = Cancel;
+		E.Content = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
-			SAssignNew(Restore, SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(14.f, 6.f))
-			.OnClicked_Lambda([this]()
-			{
-				if (ASailboatPawn* RP = Pawn()) { RP->ResetKeys(); ControlsMessage = RP->GetKeysMessage(); }
-				ListeningRow = -1;
-				Stack.Last() = Build(ESailScreen::Controls);
-				Show(Stack.Last(), true);
-			})
-			.OnFocused_Lambda([this, N = Keys.Num()]() { FocusedControlRow = N; })
-			[ SailUI::Text(TEXT("Restore the defaults (keyboard and controller)"), EType::Ui, Fg) ]
-		];
-		// Keymap Dec 8 (docs/keymap-dec8/): the layout before it, for hands that learned it.
-		TSharedPtr<SSailButton> Classic;
-		Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
-		[
-			SAssignNew(Classic, SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(14.f, 6.f))
-			.OnClicked_Lambda([this]()
-			{
-				if (ASailboatPawn* RP = Pawn()) { RP->ResetKeysClassic(); ControlsMessage = RP->GetKeysMessage(); }
-				ListeningRow = -1;
-				Stack.Last() = Build(ESailScreen::Controls);
-				Show(Stack.Last(), true);
-			})
-			.OnFocused_Lambda([this, N = Keys.Num() + 1]() { FocusedControlRow = N; })
-			[ SailUI::Text(TEXT("Classic keys (the layout before December 2026)"), EType::Ui, Fg) ]
-		];
-		Rows->AddSlot().AutoHeight().Padding(14.f, 0.f, 14.f, 8.f)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(TEXT("Command"), EType::Label, Muted) ]
-			+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(150.f)[ SailUI::Text(TEXT("Keyboard"), EType::Label, Muted) ] ]
-			+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(170.f)[ SailUI::Text(TEXT("Controller"), EType::Label, Muted) ] ]
-		];
-		for (int32 I = 0; I < Keys.Num(); ++I)
-		{
-			const bool bListenKey = ListeningRow == I && !bListeningPad, bListenPad = ListeningRow == I && bListeningPad;
-			// The gamepad column: its button, else the stick or trigger that drives it (fixed, dimmed), else "Keyboard only".
-			const ASailboatPawn::FKeyRow& Row = Keys[I];
-			const bool bAxis = !Row.PadKey.IsValid() && Row.PadAxis.IsValid();
-			const FString Pad = bListenPad ? FString(TEXT("Press a button…")) : SailingBindings::PadColumnText(Row.PadKey, Row.PadAxis);
-			TSharedRef<SSailButton> B = SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(14.f, 6.f))
-				.OnClicked_Lambda([this, I]() { ListenControls(I, false); })
-				.OnFocused_Lambda([this, I]() { FocusedControlRow = I; })
+			SNew(SBox).WidthOverride(600.f)
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(Row.Label, EType::Ui, Fg) ]
-				+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(150.f)[ SailUI::Text(bListenKey ? FString(TEXT("Press a key…")) : Row.Key.GetDisplayName().ToString(), EType::Button, bListenKey ? Accent : (bPadFirst ? Muted : Fg)) ] ]
-				+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(170.f)[ SailUI::Text(Pad, EType::Button, bListenPad ? Accent : bAxis || !Row.PadKey.IsValid() ? Dim : (bPadFirst ? Fg : Muted)) ] ]
-			];
-			Rows->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ B ];
-			if (!E.Focus.IsValid() || I == ListeningRow || (ListeningRow < 0 && I == FocusedControlRow)) E.Focus = B;
-		}
-		if (ListeningRow < 0 && FocusedControlRow == Keys.Num() && Restore.IsValid()) E.Focus = Restore;   // after a restore, stay on it
-		if (ListeningRow < 0 && FocusedControlRow == Keys.Num() + 1 && Classic.IsValid()) E.Focus = Classic;
+				PanelBox(SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(Keys[ListeningRow].Label, EType::Eyebrow, Accent, true) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f)
+				[ SailUI::Text(bListeningPad ? TEXT("Press a button or the D-pad") : TEXT("Press a keyboard key"), EType::CardTitleM, Fg, true) ]
+				+ SVerticalBox::Slot().AutoHeight()
+				[ TextAttr(TAttribute<FText>::CreateLambda([this]() { return FText::FromString(ControlsMessage); }), EType::Body, FSlateColor(Muted), true) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f)[ Cancel ], FMargin(28.f))
+			]
+		];
+		FScopedPaper Glass(false);
+		E.Footer = PromptBar({ Prompt(TEXT("Esc"), TEXT("B"), TEXT("Cancel")) }, FString());
+		return E;
 	}
-	const TSharedRef<SWidget> KeySheet = PanelBox(SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f) + SScrollBox::Slot()[ Rows ], FMargin(18.f));
-	const TSharedRef<SWidget> HelpSheet = PanelBox(SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(bGameMenu ? TEXT("Select a command, then press the new key (Enter or A) or controller button (Y). A key or button that another command used swaps over, so nothing is left without one.")
-						: TEXT("Select a command, then press the new key (Enter or A) or controller button (Tab or Y). A key or button that another command used swaps over, so nothing is left without one."), EType::Body, Muted, true) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)[ SailUI::Text(TEXT("Sticks and triggers stay on their axes (steering, the mainsheet, the camera) and can't be rebound. B cancels a listen, so B itself is reached by a swap or the defaults."), EType::Body, Muted, true) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)[ SailUI::Text(TEXT("Keyboard only: no controller button by default yet. You can give one a button here (Tab or Y)."), EType::Body, Muted, true) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)[ SailUI::Text(ControlsMessage, EType::Body, Accent, true) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)[ SailUI::Text(TEXT("Bindings are saved in Input.ini, so the Mac and the PC can differ."), EType::Small, Dim, true) ]);
+
+	auto Tasks = SNew(SHorizontalBox);
+	for (int32 I = 0; I < UE_ARRAY_COUNT(ControlTasks); ++I)
+	{
+		Tasks->AddSlot().AutoWidth().Padding(0.f, 0.f, 10.f, 0.f)
+		[
+			SNew(SSailButton).Look(EButtonLook::Chip).IsSelected(ControlGroup == I).Padding(FMargin(14.f, 5.f))
+			.OnClicked_Lambda([this, I]() { SetControlGroup(I); })[ SailUI::Text(ControlTasks[I], EType::Label, ControlGroup == I ? Ink : Fg) ]
+		];
+	}
+
+	TOptional<FScopedPaper> PaperScope;
+	PaperScope.Emplace();
+	auto Rows = SNew(SVerticalBox);
+	auto Columns = [](TSharedRef<SWidget> Name, TSharedRef<SWidget> Keyboard, TSharedRef<SWidget> Controller)
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(0.46f).VAlign(VAlign_Center).Padding(0.f, 0.f, 12.f, 0.f)[ Name ]
+			+ SHorizontalBox::Slot().FillWidth(0.24f).VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)[ Keyboard ]
+			+ SHorizontalBox::Slot().FillWidth(0.30f).VAlign(VAlign_Center)[ Controller ];
+	};
+	for (int32 I = 0; I < Keys.Num(); ++I)
+	{
+		const auto& Row = Keys[I];
+		if (TaskFor(Row.Action) != ControlGroup) continue;
+		const bool bFixed = !Row.PadKey.IsValid() && Row.PadAxis.IsValid();
+		auto Cell = [&](bool bPad) -> TSharedRef<SWidget>
+		{
+			if (bPad && bFixed) return SailUI::Text(SailingBindings::PadColumnText(Row.PadKey, Row.PadAxis), EType::Ui, Muted, true);
+			const FKey Key = bPad ? Row.PadKey : Row.Key;
+			auto Button = SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(12.f, 6.f))
+				.OnClicked_Lambda([this, I, bPad]() { ListenControls(I, bPad); })
+				.OnFocused_Lambda([this, I, bPad]() { FocusedControlRow = I; bFocusedPad = bPad; })
+				[ SailUI::Text(Key.IsValid() ? SailingBindings::KeyLabel(Key) : FString(TEXT("Assign")), EType::Button, Key.IsValid() ? Fg : Accent, true) ];
+			if (!E.Focus || (FocusedControlRow == I && bPad == (bFocusedPad && !bFixed))) E.Focus = Button;
+			return Button;
+		};
+		auto Keyboard = Cell(false);
+		Rows->AddSlot().AutoHeight().Padding(0.f, 3.f)
+		[ Columns(SailUI::Text(Row.Label, EType::Ui, Fg, true), Keyboard, Cell(true)) ];
+	}
+	auto KeySheet = PanelBox(SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 12.f, 10.f)
+		[ Columns(SailUI::Text(TEXT("Action"), EType::Eyebrow, Accent), SailUI::Text(TEXT("Keyboard"), EType::Eyebrow, Accent), SailUI::Text(TEXT("Controller"), EType::Eyebrow, Accent)) ]
+		+ SVerticalBox::Slot().FillHeight(1.f)
+		[
+			SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f)
+			+ SScrollBox::Slot().Padding(0.f, 0.f, 12.f, 0.f)[ Rows ]
+		], FMargin(18.f));
+	auto Preset = [this, P](bool bClassic)
+	{
+		return SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(12.f, 8.f)).IsEnabled(P != nullptr)
+			.OnClicked_Lambda([this, bClassic]()
+			{
+				Confirm(bClassic ? TEXT("Replace all keyboard and controller bindings with Classic? Hike moves to F and V, chart to P and reset to R.")
+					: TEXT("Replace all keyboard and controller bindings with the defaults?"),
+					bClassic ? TEXT("Use Classic") : TEXT("Restore"), [this, bClassic]()
+					{
+						if (ASailboatPawn* Boat = Pawn())
+						{
+							ControlsUndo = MakeShared<FSailControlsUndo>();
+							if (bClassic) Boat->ResetKeysClassic();
+							else Boat->ResetKeys();
+							ControlsMessage = bClassic ? TEXT("Classic layout saved.") : TEXT("Default layout saved.");
+							RebuildKeeping(NAME_None);
+						}
+					});
+			})[ SailUI::Text(bClassic ? TEXT("Classic layout") : TEXT("Restore defaults"), EType::Button, Fg, true) ];
+	};
+	auto HelpSheet = PanelBox(SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
+		+ SScrollBox::Slot()
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[ Preset(false) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 7.f)[ Preset(true) ]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SSailButton).Look(EButtonLook::Secondary).IsEnabled(ControlsUndo.IsValid()).Padding(FMargin(12.f, 8.f))
+				.OnClicked_Lambda([this]()
+				{
+					if (ASailboatPawn* Boat = Pawn(); Boat && ControlsUndo)
+					{
+						Boat->UIRestoreBindings(ControlsUndo->Bindings, ControlsUndo->Version);
+						ControlsUndo.Reset();
+						ControlsMessage = TEXT("Previous bindings restored.");
+						RebuildKeeping(NAME_None);
+					}
+				})[ SailUI::Text(TEXT("Undo last change"), EType::Button, Fg, true) ]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 20.f, 0.f, 8.f)
+			[ SailUI::Text(ControlsMessage, EType::Ui, Accent, true) ]
+			+ SVerticalBox::Slot().AutoHeight()
+			[ SailUI::Text(TEXT("Select a key or button to change it. Assign adds a controller button. Changes save immediately."), EType::Body, Muted, true) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f)
+			[ SailUI::Text(TEXT("Sticks and triggers are fixed. Esc and B cancel rebinding."), EType::Body, Muted, true) ]
+		]);
 	PaperScope.Reset();
 	E.Content = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[ ScreenHeader(TEXT("Controls"), TEXT("Keys and buttons")) ]
-		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 24.f, 0.f, 90.f)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 20.f)[ Tasks ]
+		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 0.f, 0.f, 90.f)
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(0.66f).Padding(0.f, 0.f, 20.f, 0.f)[ KeySheet ]
-			+ SHorizontalBox::Slot().FillWidth(0.34f)
-			[
-				HelpSheet
-			]
+			+ SHorizontalBox::Slot().FillWidth(0.68f).Padding(0.f, 0.f, 20.f, 0.f)[ KeySheet ]
+			+ SHorizontalBox::Slot().FillWidth(0.32f)[ HelpSheet ]
 		];
-	// (In the game menu Tab closes the menu: a controller's button is rebound with Y.)
-	TArray<Prompt> ControlPrompts = { Prompt(TEXT("Enter"), TEXT("A"), TEXT("Rebind key")), Prompt(bGameMenu ? TEXT("Y") : TEXT("Tab"), TEXT("Y"), TEXT("Rebind button")) };
-	if (bGameMenu) ControlPrompts.Add(Prompt(TEXT("Q / E"), TEXT("LB / RB"), TEXT("Tabs")));
-	ControlPrompts.Add(Prompt(TEXT("Esc"), TEXT("B"), bGameMenu ? TEXT("Close") : TEXT("Back")));
-	E.Footer = PromptBar(ControlPrompts, FString());
+	TArray<Prompt> Prompts = { Prompt(TEXT("Enter"), TEXT("A"), TEXT("Select")) };
+	Prompts.Add(Prompt(TEXT("Q / E"), TEXT("LB / RB"), bGameMenu ? TEXT("Tabs") : TEXT("Group")));
+	Prompts.Add(Prompt(TEXT("Esc"), TEXT("B"), bGameMenu ? TEXT("Close") : TEXT("Back")));
+	E.Footer = PromptBar(Prompts, FString());
 	return E;
 }
 

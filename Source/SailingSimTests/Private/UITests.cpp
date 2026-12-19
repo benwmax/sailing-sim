@@ -9,6 +9,7 @@
 #include "BenchRunner.h"
 #include "Misc/ScopeExit.h"
 #include "UI/SailFrontEnd.h"
+#include "UI/SailGraphicsRows.h"
 #include "UI/SailHud.h"
 #include "UI/SailUIStyle.h"
 #include "UI/SailWidgets.h"
@@ -19,6 +20,8 @@
 #include "UI/SailSplash.h"
 #include "LakeData.h"
 #include "SailboatPawn.h"
+#include "BareTestWorld.h"
+#include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
@@ -393,6 +396,170 @@ bool FSailingUIGamepadBindingsTest::RunTest(const FString&)
 	// Leave the player's bindings as they were.
 	Settings->Bindings = Saved;
 	Settings->SaveConfig();
+	return true;
+}
+
+namespace
+{
+	TSharedPtr<SWidget> FindMenuButton(const TSharedRef<SWidget>& W, const FString& Label)
+	{
+		if (W->GetType() == TEXT("SSailButton"))
+		{
+			TArray<FString> Texts;
+			CollectTexts(W, Texts);
+			if (Texts.Contains(Label.ToUpper())) return W;
+		}
+		FChildren* Children = W->GetChildren();
+		for (int32 I = 0; Children && I < Children->Num(); ++I)
+			if (auto Found = FindMenuButton(Children->GetChildAt(I), Label)) return Found;
+		return nullptr;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailControlsReviewTest, "SailingSim.UI.ControlsReview", UIFlags)
+bool FSailControlsReviewTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	if (!TestTrue(TEXT("Isolated from saved input"), USailingSettings::IgnoresSavedChoices())) return false;
+	USailingInputSettings* Inputs = GetMutableDefault<USailingInputSettings>();
+	const auto Saved = Inputs->Bindings;
+	const int32 Version = Inputs->KeymapVersion;
+	ON_SCOPE_EXIT { Inputs->Bindings = Saved; Inputs->KeymapVersion = Version; };
+	Inputs->Bindings = Inputs->GetDefaults();
+	FBareTestWorld W(TEXT("ControlsReviewWorld"));
+	auto* Player = W.World->SpawnActor<APlayerController>();
+	auto* Boat = W.World->SpawnActor<ASailboatPawn>();
+	if (!TestNotNull(TEXT("Controller"), Player) || !TestNotNull(TEXT("Boat"), Boat)) return false;
+	Player->SetPawn(Boat);
+	auto F = SNew(SSailFrontEnd).Start(ESailScreen::Controls).Player(Player);
+	auto Click = [&](const TCHAR* Label)
+	{
+		auto Button = FindMenuButton(F, Label);
+		if (TestTrue(FString::Printf(TEXT("Found %s"), Label), Button.IsValid()))
+			Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0));
+	};
+	auto Capture = [&](FKey Key)
+	{
+		TestTrue(TEXT("Capture intercepts key"), F->OnPreviewKeyDown(FGeometry(), FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+	};
+	auto Starboard = [&]() { return SailingBindings::Find(Inputs->Bindings, TEXT("Tiller"), false, SailingBindings::EColumn::Keyboard); };
+	Click(TEXT("D"));
+	Capture(EKeys::A);
+	TestTrue(TEXT("Conflict reviewed before mutation"), F->Current() == ESailScreen::Confirm && Starboard() == EKeys::D);
+	Click(TEXT("Cancel"));
+	TestTrue(TEXT("Cancellation preserves bindings"), Starboard() == EKeys::D);
+	Click(TEXT("D"));
+	Capture(EKeys::A);
+	Click(TEXT("Swap"));
+	TestTrue(TEXT("Confirmed swap"), Starboard() == EKeys::A);
+	Click(TEXT("Undo last change"));
+	TestTrue(TEXT("Undo restores the primary key"), Starboard() == EKeys::D);
+	Click(TEXT("Assign"));
+	Capture(EKeys::Gamepad_Special_Right);
+	TestTrue(TEXT("Cannot take pause from the controller"), F->Current() == ESailScreen::Controls
+		&& SailingBindings::Find(Inputs->Bindings, TEXT("Menu"), false, SailingBindings::EColumn::Gamepad) == EKeys::Gamepad_Special_Right);
+	Click(TEXT("Assign"));
+	Capture(EKeys::Gamepad_LeftShoulder);
+	TestTrue(TEXT("An empty cell warns before removing a button"), F->Current() == ESailScreen::Confirm);
+	Click(TEXT("Reassign"));
+	TestFalse(TEXT("Other command lost its button"), SailingBindings::Find(Inputs->Bindings, TEXT("JibSheet"), false, SailingBindings::EColumn::Gamepad).IsValid());
+	Click(TEXT("Undo last change"));
+	TestTrue(TEXT("Undo restores displaced button"), SailingBindings::Find(Inputs->Bindings, TEXT("JibSheet"), false, SailingBindings::EColumn::Gamepad) == EKeys::Gamepad_LeftShoulder);
+	Click(TEXT("Classic layout"));
+	TestTrue(TEXT("Preset requires confirmation"), F->Current() == ESailScreen::Confirm);
+	Click(TEXT("Use Classic"));
+	Click(TEXT("Undo last change"));
+	TestTrue(TEXT("Undo restores the full layout"), SailingBindings::Find(Inputs->Bindings, TEXT("Hike"), false, SailingBindings::EColumn::Keyboard) == EKeys::SpaceBar);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailGraphicsDraftTest, "SailingSim.UI.GraphicsDraft", UIFlags)
+bool FSailGraphicsDraftTest::RunTest(const FString&)
+{
+	USailingSettings* S = NewObject<USailingSettings>();
+	S->Quality = ESailingQuality::Medium;
+	S->ResetGraphicsRows();
+	S->WaterQuality = 2;
+	S->AntiAliasing = 4;
+	S->ResolutionScale = 82;
+	S->MotionBlur = 1;
+	S->FrameCap = 60;
+	S->bCinematicLook = false;
+	S->bLensWater = true;
+	SailGraphicsRows::FDraft Draft(*S, false);
+	TestEqual(TEXT("Every graphics setting"), Draft.Rows.Num(), 14);
+	TestEqual(TEXT("Only Auto-capable fields count as overrides"), Draft.Overrides(), 3);
+	TestEqual(TEXT("No edits on open"), Draft.Changes(), 0);
+	auto Pick = [this, &Draft](const TCHAR* Label, const TCHAR* Value)
+	{
+		for (auto& Row : Draft.Rows)
+		{
+			if (Row.Label != Label) continue;
+			const int32 I = Row.Choices.IndexOfByKey(FString(Value));
+			if (I != INDEX_NONE) { Row.Index = I; return; }
+		}
+		AddError(FString::Printf(TEXT("Missing %s option %s"), Label, Value));
+	};
+	Pick(TEXT("Quality preset"), TEXT("Low"));
+	TestEqual(TEXT("Changing the base leaves the overrides in place"), Draft.Changes(), 1);
+	TestTrue(TEXT("Live preset untouched"), S->Quality == ESailingQuality::Medium);
+	Draft.Apply(*S);
+	TestTrue(TEXT("Applied the new base"), S->Quality == ESailingQuality::Low);
+	TestEqual(TEXT("Explicit water survives"), S->WaterQuality, 2);
+	TestEqual(TEXT("Explicit AA survives"), S->AntiAliasing, 4);
+	TestEqual(TEXT("Explicit scale survives"), S->ResolutionScale, 82);
+	TestEqual(TEXT("Motion blur survives"), S->MotionBlur, 1);
+	Draft.ResetAuto();
+	Pick(TEXT("Frame rate cap"), TEXT("Uncapped"));
+	Pick(TEXT("Look"), TEXT("Cinematic"));
+	Pick(TEXT("Water on the lens"), TEXT("Off"));
+	TestEqual(TEXT("All six changes pending"), Draft.Changes(), 6);
+	TestTrue(TEXT("Display and camera unchanged until Apply"), S->FrameCap == 60 && !S->bCinematicLook && S->bLensWater);
+	Draft.Discard();
+	TestEqual(TEXT("Back to saved"), Draft.Changes(), 0);
+	TestEqual(TEXT("Restores all overrides"), Draft.Overrides(), 3);
+	Draft.ResetAuto();
+	Draft.Apply(*S);
+	TestTrue(TEXT("Only override fields return to Auto"), S->WaterQuality == -1 && S->AntiAliasing == -1 && S->ResolutionScale == 0 && S->MotionBlur == 1);
+	TestEqual(TEXT("No overrides left"), Draft.Overrides(), 0);
+	Pick(TEXT("Frame rate cap"), TEXT("45"));
+	Pick(TEXT("Look"), TEXT("Cinematic"));
+	Pick(TEXT("Water on the lens"), TEXT("Off"));
+	Draft.Apply(*S);
+	TestTrue(TEXT("All three applied together"), S->FrameCap == 45 && S->bCinematicLook && !S->bLensWater);
+	S->AntiAliasing = 12;
+	SailGraphicsRows::FDraft Nvidia(*S, true);
+	TestEqual(TEXT("DLSS only where supported"), Nvidia.Rows[1].Choices.Num(), Draft.Rows[1].Choices.Num() + 4);
+	TestEqual(TEXT("Non-contiguous saved AA values"), Nvidia.Rows[1].Choices[Nvidia.Rows[1].Index], FString(TEXT("DLSS Balanced")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailGraphicsNavigationTest, "SailingSim.UI.GraphicsNavigation", UIFlags)
+bool FSailGraphicsNavigationTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	auto F = SNew(SSailFrontEnd).Start(ESailScreen::Pause);
+	F->Push(ESailScreen::Settings);
+	const auto Quality = USailingSettings::Get()->Quality;
+	auto Press = [](TSharedPtr<SWidget> W, FKey Key)
+	{
+		return W && W->OnKeyDown(FGeometry(), FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled();
+	};
+	TestTrue(TEXT("Quick adjustment"), Press(F->FocusTarget(), EKeys::Right));
+	TestTrue(TEXT("No live changes"), USailingSettings::Get()->Quality == Quality);
+	TestTrue(TEXT("Open choices"), Press(F->FocusTarget(), EKeys::Gamepad_FaceButton_Bottom));
+	F->Pop();
+	TestTrue(TEXT("Back only closes the picker"), F->Current() == ESailScreen::Settings);
+	Press(F, EKeys::Gamepad_RightShoulder);
+	TestTrue(TEXT("Changing tabs asks first"), F->Current() == ESailScreen::Confirm);
+	Press(F->FocusTarget(), EKeys::Enter);
+	TestTrue(TEXT("Cancel is the safe default"), F->Current() == ESailScreen::Settings);
+	F->Pop();
+	TestTrue(TEXT("Back still sees pending changes"), F->Current() == ESailScreen::Confirm);
+	F->Pop();
+	Press(F->FocusTarget(), EKeys::Left);
+	F->Pop();
+	TestTrue(TEXT("Back after reversing edit needs no prompt"), F->Current() == ESailScreen::Pause);
 	return true;
 }
 

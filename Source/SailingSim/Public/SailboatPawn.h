@@ -327,7 +327,8 @@ public:
 	void SetPhotoFromUI(bool bOn) { SetPhoto(bOn); }
 	// Graphics G4: the Controls screen rebinds through the same rows the old keys screen used (swaps on a conflict).
 	void UIBuildKeyRows() { BuildKeyRows(); }
-	void UIAssignKey(int32 Row, const FKey& Key) { AssignKey(Row, Key); }
+	bool UIAssignKey(int32 Row, const FKey& Key) { return AssignKey(Row, Key); }
+	void UIRestoreBindings(const TArray<FSailingKeyBinding>& Bindings, int32 Version);
 	/** Both columns back to the defaults (saved to Input.ini). */
 	void ResetKeys();
 	/** The Classic keys preset (the layout before the keymap of Dec 8 2026), saved like any rebind. */
