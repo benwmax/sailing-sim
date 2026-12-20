@@ -1808,11 +1808,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			const bool bWorking = (Tag[0] == TEXT('S')) == (S.JibSide > 0);
 			const TCHAR* Side = Tag;
 			// (The Veyrholm 69's sheets are both the ocean blue of her primary wraps; the pieces stay by side.)
-			const uint8 Role = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
-			const uint8 Look = bHR69 ? RopeLook::Ocean : Role;
+			const uint8 JibRopeRole = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
+			const uint8 Look = bHR69 ? RopeLook::Ocean : JibRopeRole;
 			// (rope physics: the sheet from the clew to its lead is one piece of rope working and lazy, the part from the lead
 			// to the winch another)
-			const uint32 SheetPiece = 10u + Role, LeadPiece = 20u + Role;
+			const uint32 SheetPiece = 10u + JibRopeRole, LeadPiece = 20u + JibRopeRole;
 			// The Weekender's socket is on the sheave surface (hardware_c22.py).
 			const FVector Lead = RigPoint(ModelHull, *FString::Printf(TEXT("JibLead_%s"), Side))
 				+ FVector(0., 0., bWeekender ? JibSheetR : 0.);
