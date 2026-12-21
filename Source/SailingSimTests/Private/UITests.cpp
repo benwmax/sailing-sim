@@ -1053,6 +1053,60 @@ bool FSailingUIBoatTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIConditionsTest, "SailingSim.UI.Conditions", UIFlags)
+bool FSailingUIConditionsTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	auto* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast;
+	ON_SCOPE_EXIT { Save->Last = Last; Save->bHasLast = bHadLast; };
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	for (int32 World : {0, 1, 3})
+	{
+		Save->Last.World = World;
+		const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Conditions);
+		auto Press = [&](const FString& Label)
+		{
+			const auto B = FindMenuButton(F, Label);
+			return TestTrue(*Label, B && B->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+		};
+		auto HasText = [&](const FString& Line)
+		{
+			TArray<FString> Texts;
+			CollectTexts(F, Texts);
+			return Texts.Contains(Line.ToUpper());
+		};
+		TestEqual(TEXT("Bay weather"), FindMenuButton(F, TEXT("Bay sea breeze")).IsValid(), World == 1);
+		TestEqual(TEXT("Ocean weather"), FindMenuButton(F, TEXT("Ocean gale")).IsValid(), SailCatalog::IsOceanWorld(World));
+		TestEqual(TEXT("Recorded weather"), HasText(TEXT("Recorded days")), World == 0 && !SailCatalog::RealDays().IsEmpty());
+		if (World == 0 && !SailCatalog::RealDays().IsEmpty())
+		{
+			const auto& Day = SailCatalog::RealDays()[0];
+			if (!Press(Day.Summary) || !Press(Day.Summary)) return false;
+			TestTrue(TEXT("Recorded day stays in preview"), F->Current() == ESailScreen::Conditions && HasText(TEXT("Recorded day")));
+		}
+		if (!Press(TEXT("Lesson day")) || !Press(TEXT("Blue norther")) || !Press(TEXT("Blue norther"))) return false;
+		TestTrue(TEXT("Reselecting a preset stays in preview"), F->Current() == ESailScreen::Conditions);
+		if (!Press(TEXT("Adjust"))) return false;
+		TestTrue(TEXT("Switching tabs preserves the selected weather"), HasText(TEXT("Blue norther")) && HasText(TEXT("20 kn")));
+		TestEqual(TEXT("Lake level only at the lake"), HasText(TEXT("Lake level")), World == 0);
+		if (!TestTrue(TEXT("Wind speed takes focus"), F->FocusTarget() && F->FocusTarget()->GetType() == TEXT("SSailSlider"))) return false;
+		F->FocusTarget()->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Right, FModifierKeysState(), 0, false, 0, 0));
+		TestTrue(TEXT("Adjustment marks custom weather"), HasText(TEXT("Custom weather")) && HasText(TEXT("21 kn")));
+		if (!Press(TEXT("Choose activity  →"))) return false;
+		TestTrue(TEXT("Explicit confirmation advances"), F->Current() == ESailScreen::Mode);
+		F->Pop();
+		TestTrue(TEXT("Custom weather survives returning"), HasText(TEXT("Wind speed")) && HasText(TEXT("21 kn")));
+		if (!Press(TEXT("Presets"))) return false;
+		TestTrue(TEXT("Opening presets keeps custom weather"), HasText(TEXT("Custom weather")));
+	}
+	const auto Paused = SNew(SSailFrontEnd).Start(ESailScreen::ConditionsInGame);
+	TestTrue(TEXT("Paused conditions apply in place"), FindMenuButton(Paused, TEXT("Apply")).IsValid() && !FindMenuButton(Paused, TEXT("Choose activity  →")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITitleRoutesTest, "SailingSim.UI.TitleRoutes", UIFlags)
 bool FSailingUITitleRoutesTest::RunTest(const FString&)
 {
