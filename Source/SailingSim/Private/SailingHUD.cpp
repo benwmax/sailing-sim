@@ -312,6 +312,8 @@ void ASailingHUD::Tick(float DeltaSeconds)
 		static const TCHAR* const Names[] = { TEXT("Title"), TEXT("World"), TEXT("Launch"), TEXT("Boat"), TEXT("Conditions"), TEXT("Mode"),
 			TEXT("Pause"), TEXT("ConditionsInGame"), TEXT("Settings"), TEXT("Controls"), TEXT("Confirm"), TEXT("Briefing"), TEXT("Quiz"),
 			TEXT("Credits"), TEXT("Career"), TEXT("Gallery"), TEXT("Feedback"), TEXT("FirstLaunch"), TEXT("Customize"), TEXT("Components") };
+		if (FrontEnd.IsValid() && FrontEnd->Current() == ESailScreen::TitleCareer) return TEXT("TitleCareer");
+		if (FrontEnd.IsValid() && FrontEnd->Current() == ESailScreen::TitleRecords) return TEXT("TitleRecords");
 		if (FrontEnd.IsValid()) { const int32 I = int32(FrontEnd->Current()); return I < UE_ARRAY_COUNT(Names) ? Names[I] : TEXT("?"); }
 		return Loading.IsValid() ? TEXT("Loading") : TEXT("Hud");
 	};

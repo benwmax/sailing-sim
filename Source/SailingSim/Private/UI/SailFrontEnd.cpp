@@ -1,4 +1,5 @@
 #include "UI/SailFrontEnd.h"
+#include "Types/NavigationMetaData.h"
 #include "SailInputDiagram.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "BenchRunner.h"
@@ -446,6 +447,9 @@ void SSailFrontEnd::Push(ESailScreen Screen)
 		TravelToWorld(Screen);
 		return;
 	}
+	// The title is also rebuilt during world travel. Reapply the pending access rules before checking unlocks.
+	if (Current() == ESailScreen::Title && Screen == ESailScreen::World)
+		USailingSettings::Get()->RunFreeSail = Pending.bFreeSail ? 1 : 0;
 	Stack.Add(Build(Screen));
 	Show(Stack.Last(), true);
 }
@@ -494,9 +498,11 @@ void SSailFrontEnd::Pop()
 	if (Current() == ESailScreen::Quiz) { Quiz.Reset(); CheckrideTierId.Reset(); QuizRetakeLessonId.Reset(); }
 	if (IsGallery() && GalleryStage.IsValid()) { GalleryBack(); return; }
 	if (Current() == ESailScreen::Customize) EndCustomize();   // boat skins: an unsaved draft comes off the boat
+	const ESailScreen Leaving = Current();
 	Stack.Pop();
 	// Rebuild the uncovered screen: its summary rows may show choices made further on.
 	const ESailScreen S = Stack.Last().Screen;
+	if (S == ESailScreen::Title || S == ESailScreen::TitleCareer || S == ESailScreen::TitleRecords) TitleReturn = Leaving;
 	Stack.Last() = Build(S);
 	Show(Stack.Last(), false);
 }
@@ -1018,7 +1024,9 @@ SSailFrontEnd::FEntry SSailFrontEnd::Build(ESailScreen S)
 	FEntry E;
 	switch (S)
 	{
-	case ESailScreen::Title: E = BuildTitle(); break;
+	case ESailScreen::Title:
+	case ESailScreen::TitleCareer:
+	case ESailScreen::TitleRecords: E = BuildTitle(S); break;
 	case ESailScreen::World: E = BuildWorld(); break;
 	case ESailScreen::Launch: E = BuildLaunch(); break;
 	case ESailScreen::Boat: E = BuildBoat(); break;
@@ -1064,159 +1072,180 @@ void SSailFrontEnd::KeepFocus(FEntry& E, FName Choice, const TSharedRef<SWidget>
 
 // ---------------------------------------------------------------- 5.1 Title
 
-SSailFrontEnd::FEntry SSailFrontEnd::BuildTitle()
+SSailFrontEnd::FEntry SSailFrontEnd::BuildTitle(ESailScreen Page)
 {
 	using namespace SailUI;
 	using namespace SailFrontEndImpl;
 	FEntry E;
-	USailingSettings::Get()->RunFreeSail = -1;   // back on the title: the player's own Mode choice again
+	const bool bHome = Page == ESailScreen::Title;
+	const bool bCareer = Page == ESailScreen::TitleCareer;
+	USailingSettings::Get()->RunFreeSail = bCareer ? 0 : -1;
 	const USailSessionSave* Save = USailSessionSave::Get();
-	TSharedRef<SVerticalBox> Menu = SNew(SVerticalBox);
-	TSharedPtr<SWidget> First;
+	const TSharedRef<SVerticalBox> Menu = SNew(SVerticalBox);
+	const auto Utilities = SNew(SHorizontalBox);
+	const auto ExitGroup = SNew(SHorizontalBox);
+	TSharedPtr<SSailButton> LastDestination;
+	TSharedPtr<SWidget> Returning;
 	auto Item = [&](const FString& Label, const FString& Sub, FSimpleDelegate Do, bool bEnabled = true)
 	{
-		// Career 1 made it nine items: a little tighter, so Quit stays clear of the prompt bar at 1080 lines (tighter still
-		// with the developers' tenth, Gallery).
-		const bool bTen = USailingSettings::DeveloperTools();
-		// UI overhaul: the focused row lies on a paper label with the accent diamond (SailUI::MenuRow).
-		TSharedRef<SSailButton> B = MenuRow(Label, Sub, Do, bEnabled, bTen ? 1.f : 3.f);
-		Menu->AddSlot().AutoHeight().Padding(0.f, bTen ? 0.f : 1.f)[ SNew(SBox).WidthOverride(600.f)[ B ] ];
-		if (!First.IsValid() && bEnabled) First = B;
-		return B;
+		// Keep the title's paper focus treatment, with a dark backing for the two lines over bright water.
+		const auto Self = MakeShared<TWeakPtr<SSailButton>>();
+		auto Colour = [Self](FLinearColor Normal, FLinearColor Focus)
+		{
+			return TAttribute<FSlateColor>::CreateLambda([Self, Normal, Focus]()
+			{
+				const auto Row = Self->Pin();
+				return FSlateColor(Row && Row->IsFocusedNow() ? Focus : Normal);
+			});
+		};
+		const auto Button = SNew(SSailButton).Look(EButtonLook::MenuRow).OnClicked(Do).IsEnabled(bEnabled).Padding(FMargin(34.f, 12.f, 22.f, 12.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(Txt(Label, EType::MenuItem)).Font(Font(EType::MenuItem)).ColorAndOpacity(Colour(bEnabled ? Fg : Muted, PaperInk)) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)[ SNew(STextBlock).Text(FText::FromString(Sub)).Font(Font(EType::Ui)).ColorAndOpacity(Colour(Muted, PaperMuted)).AutoWrapText(true) ]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f)
+			[ SNew(STextBlock).Text(FText::FromString(bEnabled ? TEXT("→") : TEXT(""))).Font(Font(EType::Value)).ColorAndOpacity(Colour(Accent, AccentDeep)) ]
+		];
+		*Self = Button;
+		LastDestination = Button;
+		Menu->AddSlot().AutoHeight().Padding(0.f, 5.f)
+		[ SNew(SBorder).BorderImage(Rounded(PanelSolid.CopyWithNewOpacity(0.94f), RadiusCard, Line, 1.f)).Padding(0.f)[ Button ] ];
+		if (!E.Focus && bEnabled) E.Focus = Button;
+		return Button;
 	};
-	const SailCatalog::FWorld& LastWorld = SailCatalog::World(Save->Last.World);
-	if (Save->bHasLast)
+	auto Open = [this](ESailScreen Screen) { return FSimpleDelegate::CreateLambda([this, Screen]() { Push(Screen); }); };
+	auto Start = [this](bool bFree, ESailMode Mode)
 	{
-		const FString Spot = LastWorld.Spots.IsValidIndex(Save->Last.LaunchSpot) ? LastWorld.Spots[Save->Last.LaunchSpot].Name : FString();
-		// #599: left in the middle of the first job, Continue goes back to it (it had loaded a free sail).
-		const bool bFirstJob = ResumesFirstJob(Save->Last, SailSaveStore::Progress());
-		Item(TEXT("Continue"), bFirstJob ? FString(TEXT("Your first job · ")) + Spot : SailCatalog::Boat(Save->Last.Boat).Name + TEXT(" · ") + Spot,
-			FSimpleDelegate::CreateLambda([this, Save, bFirstJob]()
+		return FSimpleDelegate::CreateLambda([this, bFree, Mode]()
+		{
+			// Choosing a destination applies only to this sail. Continue retains the saved session's own rules.
+			USailingSettings::Get()->RunFreeSail = bFree ? 1 : 0;
+			Pending = USailSessionSubsystem::MakeDefault();
+			Pending.bFreeSail = SailCareer::IsFreeSail();
+			Pending.Mode = Mode;
+			Push(ESailScreen::World);
+		});
+	};
+	auto Utility = [&](const FString& Label, ESailScreen Destination)
+	{
+		const auto Button = SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(20.f, 13.f))
+			.OnClicked(Destination == ESailScreen::Confirm ? FSimpleDelegate::CreateLambda([this]() { Pop(); }) : Open(Destination))
+			[ SailUI::Text(Label, EType::Button, Fg) ];
+		// Moving down enters the footer at its first button. Up works even from the far edge of a wide display.
+		const auto Nav = MakeShared<FNavigationMetaData>();
+		Nav->SetNavigationExplicit(EUINavigation::Up, LastDestination);
+		Nav->SetNavigationStop(EUINavigation::Down);
+		Button->AddMetadata(Nav);
+		if (Destination == ESailScreen::TitleRecords)
+		{
+			const auto Down = MakeShared<FNavigationMetaData>();
+			Down->SetNavigationExplicit(EUINavigation::Down, Button);
+			LastDestination->AddMetadata(Down);
+		}
+		const bool bRight = Destination == ESailScreen::Credits || Destination == ESailScreen::Confirm;
+		(bRight ? ExitGroup : Utilities)->AddSlot().AutoWidth().Padding(bRight ? 10.f : 0.f, 0.f, bRight ? 0.f : 10.f, 0.f)[ Button ];
+		if (TitleReturn == Destination) Returning = Button;
+	};
+	if (bHome)
+	{
+		const auto& Progress = SailSaveStore::Progress();
+		if (Save->bHasLast)
+		{
+			const FSailSessionConfig& L = Save->Last;
+			const auto& W = SailCatalog::World(L.World);
+			const FString Spot = W.Spots.IsValidIndex(L.LaunchSpot) ? W.Spots[L.LaunchSpot].Name : W.Name;
+			const bool bFirstJob = ResumesFirstJob(L, Progress);
+			const FString Activity = bFirstJob ? FString(TEXT("Your first job")) : L.Mode == ESailMode::Drill
+				? FString(DrillName(ESailingDrill(L.DrillIndex + 1))) : L.Mode == ESailMode::Free ? SailCatalog::Boat(L.Boat).Name : USailSessionSubsystem::ModeName(L.Mode);
+			const FString Rules = FString::Printf(TEXT("%s · %s\n%s · %s · %s"), *Activity, *Spot, L.bFreeSail ? TEXT("Free Sail") : TEXT("Career"),
+				L.bLearningMode ? (L.bLearningTips ? TEXT("Learning with tips") : TEXT("Learning without tips")) : TEXT("Game"), L.bEasy ? TEXT("Easy") : TEXT("Realistic"));
+			Item(TEXT("Continue"), Rules, FSimpleDelegate::CreateLambda([this, Save, bFirstJob]()
 			{
 				if (bFirstJob) { StartFirstJob(Save->Last.bEasy); return; }
 				Pending = Save->Last;
 				Pending.SceneId.Reset();
 				CastOff();
 			}));
-	}
-	Item(TEXT("Sail"), TEXT("Pick world, boat and weather"), FSimpleDelegate::CreateLambda([this]() { Pending = USailSessionSubsystem::MakeDefault(); Push(ESailScreen::World); }));
-	{
-		// Career 1: the first open tier without its certificate, and how far along it is.
-		const FCareerProgress Career = SailCareer::Progress();
-		FString Sub = TEXT("Lessons, checkrides, certificates");
-		for (const FCareerTier& T : FCareerContent::Get().Tiers)
-		{
-			if (!Career.IsTierOpen(T.Id) || !T.IsReady()) continue;
-			Sub = Career.HasCertificate(T.CertificateId) ? T.CertificateName
-				: FString::Printf(TEXT("%s · %d of %d lessons"), *T.Name, Career.LessonsAtLeast(T, ECareerMedal::Bronze), T.Lessons.Num());
-			if (!Career.HasCertificate(T.CertificateId)) break;
 		}
-		if (SailCareer::IsFreeSail()) Sub = TEXT("Medals count in Career mode");
-		TSharedRef<SSailButton> CareerItem = Item(TEXT("Career"), Sub, FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Career); }));
-		// Slice audit finding 25: a returning Career player (any lesson, checkride or certificate in the save) lands on
-		// Career, not Sail (Bean, Nov 6), and Career wins over Continue too (Bean, Nov 7: Continue stays listed first, just
-		// not focused). Without Career progress a last session lands on Continue; Free Sail and a new save keep Sail.
-		const FSailSave::FProgress& Saved = SailSaveStore::Progress();
-		const bool bReturning = Saved.Lessons.Num() > 0 || Saved.Checkrides.Num() > 0 || Saved.Certificates.Num() > 0;
-		if (bReturning && !SailCareer::IsFreeSail()) First = CareerItem;
-	}
-	// #402: the separate "ASA 101 drills" item is gone: Career's lessons are the same six drills (the Mode screen's Drills
-	// card still sails any of them freely).
-	if (!USailingSettings::SliceOnly()) Item(TEXT("Race"), TEXT("vs five AI boats"), FSimpleDelegate::CreateLambda([this]() { Pending = USailSessionSubsystem::MakeDefault(); Pending.Mode = ESailMode::Race; Push(ESailScreen::World); }));
-	Item(TEXT("Logbook"), TEXT("Your miles, hours and sails"), FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Logbook); }));
-	// #430: runs aren't kept across launches; with none yet this session the item is greyed and says why (it used to close
-	// the menus and play nothing).
-	const ASailboatPawn* RunPawn = Pawn();
-	const bool bHasRun = RunPawn && RunPawn->HasLastRun();
-	Item(TEXT("Replays"), bHasRun ? TEXT("Watch your last run") : TEXT("Sail a run first"),
-		FSimpleDelegate::CreateLambda([this]() { if (ASailboatPawn* P = Pawn(); P && P->HasLastRun()) { P->WatchLastRun(); Close(); } }), bHasRun);
-	Item(TEXT("Settings"), FString(), FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Settings); }));
-	// Inputs/gallery/brief.md section 6: developer tools (USailingSettings::bShowDeveloperTools: on while Bean playtests, an ini line turns it off).
-	if (USailingSettings::DeveloperTools()) Item(TEXT("Gallery"), TEXT("Developer · every asset"), FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Gallery); }));
-	Item(TEXT("Credits"), FString(), FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Credits); }));
-	Item(TEXT("Quit"), FString(), FSimpleDelegate::CreateLambda([this]() { Pop(); }));
-
-	TSharedRef<SWidget> Card = SNullWidget::NullWidget;
-	if (Save->bHasLast)
-	{
-		const FSailSessionConfig& L = Save->Last;
-		const FSailConditions& C = L.Conditions;
-		const FString Spot = LastWorld.Spots.IsValidIndex(L.LaunchSpot) ? LastWorld.Spots[L.LaunchSpot].Name : FString();
-		FString Detail = FString::Printf(TEXT("%s · %.0f kn %s gusting %.0f · %s · %s mode, %s."), *Spot, C.WindKn, *USailSessionSubsystem::CompassPoint(C.WindFromDeg),
-			C.GustKn, *USailSessionSubsystem::SkyName(C.Sky), L.bLearningMode ? TEXT("Learning") : TEXT("Game"), L.bEasy ? TEXT("easy") : TEXT("realistic"));
-		if (L.Mode == ESailMode::Drill) Detail += FString::Printf(TEXT(" Drill %d, %s, was in progress."), L.DrillIndex + 1, DrillName(ESailingDrill(L.DrillIndex + 1)));
-		// UI overhaul phase 4: the last session is a slip of chart paper, like the pause menu's "This sail".
-		const FScopedPaper PaperScope;
-		Card = SNew(SBox).WidthOverride(460.f)
-		[
-			PanelBox(SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(FString::Printf(TEXT("Last session · %s · %s"), *ShortDate(L.SavedAt), L.bFreeSail ? TEXT("Free Sail") : TEXT("Career")), EType::Eyebrow, Accent) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f)[ SailUI::Text((ResumesFirstJob(L, SailSaveStore::Progress()) ? FString(TEXT("Your first job: ")) : FString())
-					+ SailCatalog::Boat(L.Boat).Name + TEXT(" on ") + LastWorld.Name, EType::CardTitleS, Fg) ]
-				+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(Detail, EType::Small, Muted, true) ])
-		];
-	}
-	// Free Sail: the play mode (docs/free-sail). Career opens places and boats with certificates and grades the lessons;
-	// Free Sail opens everything and earns no medals. The menus below follow it; Continue keeps its own session's mode.
-	// UI overhaul phase 4: the mode switch and its line are a paper slip too (built in a paper scope; the logo and the
-	// menu stay on the scene).
-	TOptional<FScopedPaper> ModePaper;
-	ModePaper.Emplace();
-	TSharedRef<SSailChoice> ModeChoice = SNew(SSailChoice).Label(TEXT("Mode")).Options({ TEXT("Career"), TEXT("Free Sail") })
-		.Index_Lambda([]() { return SailCareer::IsFreeSail() ? 1 : 0; })
-		.OnChanged_Lambda([this](int32 I)
+		const auto Lessons = Item(TEXT("Career"), TEXT("Lessons, medals and certificates"), Open(ESailScreen::TitleCareer));
+		const auto Free = Item(TEXT("Free Sail"), USailingSettings::SliceOnly() ? TEXT("Explore the available boats and waters · No medals") : TEXT("All waters and boats · No medals"), Start(true, ESailMode::Free));
+		const bool bReturning = Progress.Lessons.Num() || Progress.Checkrides.Num() || Progress.Certificates.Num();
+		if (SailCareer::IsFreeSail() && !Save->bHasLast) E.Focus = Free;
+		else if (bReturning && !SailCareer::IsFreeSail()) E.Focus = Lessons;
+		if (TitleReturn == ESailScreen::TitleCareer) Returning = Lessons;
+		if (TitleReturn == ESailScreen::World) Returning = Free;
+		if (!USailingSettings::SliceOnly())
 		{
-			USailingSettings* S = USailingSettings::Get();
-			if (S->bFreeSail == (I == 1)) return;
-			S->bFreeSail = I == 1;
-			S->Save();
-			bTitleFocusMode = true;   // rebuilt for the Career line; keep the switch focused
-			Stack.Last() = Build(ESailScreen::Title);
-			Show(Stack.Last(), true);
-		});
-	const FString ModeLine = SailCareer::IsFreeSail()
-		? TEXT("Every world, boat, condition and mode open. No medals; the logbook still counts.")
-		: TEXT("Earn certificates to open places and boats. Lessons are graded.");
-	const TSharedRef<SWidget> ModeSlip = PanelBox(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ ModeChoice ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(16.f, 0.f, 16.f, 10.f)[ SailUI::Text(ModeLine, EType::Small, Muted, true) ],
-		FMargin(0.f));
-	ModePaper.Reset();
+			const auto Race = Item(TEXT("Race"), TEXT("Compete against five boats"), Start(false, ESailMode::Race));
+			if (TitleReturn == ESailScreen::World && Pending.Mode == ESailMode::Race) Returning = Race;
+		}
+		Utility(TEXT("Logbook & replays"), ESailScreen::TitleRecords);
+		Utility(TEXT("Settings"), ESailScreen::Settings);
+		Utility(TEXT("Controls"), ESailScreen::Controls);
+		if (USailingSettings::DeveloperTools()) Utility(TEXT("Gallery"), ESailScreen::Gallery);
+		Utility(TEXT("Credits"), ESailScreen::Credits);
+		Utility(TEXT("Quit"), ESailScreen::Confirm);
+	}
+	else
+	{
+		if (bCareer)
+		{
+			const FCareerProgress Career = SailCareer::Progress();
+			FString Sub = TEXT("Lessons, checkrides and certificates");
+			for (const FCareerTier& T : FCareerContent::Get().Tiers)
+			{
+				if (!Career.IsTierOpen(T.Id) || !T.IsReady()) continue;
+				Sub = Career.HasCertificate(T.CertificateId) ? T.CertificateName
+					: FString::Printf(TEXT("%s · %d of %d lessons"), *T.Name, Career.LessonsAtLeast(T, ECareerMedal::Bronze), T.Lessons.Num());
+				if (!Career.HasCertificate(T.CertificateId)) break;
+			}
+			Item(TEXT("Career lessons"), Sub, Open(ESailScreen::Career));
+			const auto Practice = Item(TEXT("Practice sail"), TEXT("Use your unlocked boats and waters"), Start(false, ESailMode::Free));
+			if (TitleReturn == ESailScreen::World) Returning = Practice;
+		}
+		else
+		{
+			Item(TEXT("Logbook"), TEXT("Your miles, hours and sails"), Open(ESailScreen::Logbook));
+			const bool bHasRun = Pawn() && Pawn()->HasLastRun();
+			Item(TEXT("Replays"), bHasRun ? TEXT("Watch your last run") : TEXT("Sail a run first"),
+				FSimpleDelegate::CreateLambda([this]() { if (ASailboatPawn* P = Pawn(); P && P->HasLastRun()) { P->WatchLastRun(); Close(); } }), bHasRun);
+		}
+		Item(TEXT("Back"), TEXT("Return to the main menu"), FSimpleDelegate::CreateLambda([this]() { Pop(); }));
+	}
+	if (Returning) E.Focus = Returning;
+	TitleReturn.Reset();
 	const FLinearColor LogoShadow = Ink.CopyWithNewOpacity(0.7f);
-	E.Content = SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)
+	E.Content = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 0.f, 0.f, 30.f)
 		[
-			SNew(SVerticalBox)
-			// The game's name (Bean, Nov 2 2026): READY ABOUT, then SAILING on the subtitle row. The mode switch sits beside
-			// the logo's second line (ABOUT is wider than SIM was, so the box is too), so the menu keeps its height.
-			+ SVerticalBox::Slot().AutoHeight()
+			SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left).VAlign(VAlign_Center)
 			[
-				SNew(SBox).WidthOverride(780.f)
+				SNew(SBox).WidthOverride(650.f)
 				[
-					SNew(SOverlay)
-					+ SOverlay::Slot()[ SNew(STextBlock).Text(FText::FromString(TEXT("READY\nABOUT"))).Font(Font(EType::Logo)).ColorAndOpacity(Fg).LineHeightPercentage(0.78f)
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(TEXT("READY\nABOUT"))).Font(Font(EType::Logo)).ColorAndOpacity(Fg).LineHeightPercentage(0.78f)
 						.ShadowOffset(FVector2D(2.f, 3.f)).ShadowColorAndOpacity(LogoShadow) ]
-					+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, 6.f)
-					[
-						SNew(SBox).WidthOverride(330.f)
-						[
-							ModeSlip
-						]
-					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 6.f, 0.f, 34.f)[ SNew(STextBlock).Text(FText::FromString(TEXT("SAILING")))
+						.Font([] { FSlateFontInfo F = Font(EType::Eyebrow); F.LetterSpacing = 320; return F; }()).ColorAndOpacity(Fg)
+						.ShadowOffset(FVector2D(1.f, 1.5f)).ShadowColorAndOpacity(LogoShadow) ]
+					+ SVerticalBox::Slot().AutoHeight()[ Menu ]
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 6.f, 0.f, 36.f)[ SNew(STextBlock).Text(FText::FromString(TEXT("SAILING")))
-				.Font([] { FSlateFontInfo F = Font(EType::Eyebrow); F.LetterSpacing = 320; return F; }()).ColorAndOpacity(Fg)
-				.ShadowOffset(FVector2D(1.f, 1.5f)).ShadowColorAndOpacity(LogoShadow) ]
-			+ SVerticalBox::Slot().AutoHeight()[ Menu ]
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, 90.f)[ Card ];
-	E.Focus = bTitleFocusMode ? TSharedPtr<SWidget>(ModeChoice) : First;
-	bTitleFocusMode = false;
-	// Slice #406: a tester build names itself in the corner (its commit and date), so a report says which build it was.
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 86.f)
+		[
+			SNew(SHorizontalBox).Visibility(bHome ? EVisibility::Visible : EVisibility::Collapsed)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[ SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[ Utilities ] ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ ExitGroup ]
+		];
 	const FString Stamp = SailCatalog::BuildStamp();
-	const FString Hint = FString(TEXT("Left / Right on Mode: Career or Free Sail")) + (Stamp.IsEmpty() ? FString() : TEXT("     Build ") + Stamp);
-	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Select")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Quit")) }, Hint);
+	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Select")), Prompt(TEXT("Esc"), TEXT("B"), bHome ? TEXT("Quit") : TEXT("Back")) },
+		Stamp.IsEmpty() ? FString() : TEXT("Build ") + Stamp);
 	return E;
 }
 

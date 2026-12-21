@@ -31,7 +31,7 @@ score_checkride() {   # <stage label>
 to_career() {   # <stage label>
 	echo "Stage:$1,MENU,WaitFor:Pause,Expect:Pause"
 	echo "DOWN,DOWN,DOWN,DOWN,DOWN,DOWN,DOWN,DOWN,DOWN,DOWN,DOWN,DOWN,ENTER,WaitFor:Confirm,Expect:Confirm,LEFT,ENTER"
-	echo "WaitFor:Title,Expect:Title,Wait,ENTER,WaitFor:Career,Expect:Career,Shot:$1-career"
+	echo "WaitFor:Title,Expect:Title,Wait,ENTER,WaitFor:TitleCareer,ENTER,WaitFor:Career,Expect:Career,Shot:$1-career"
 }
 # Right into a tier's lessons puts the focus on its next lesson without a medal; TOP (Up, eight times) takes it to the
 # first lesson whatever that was, so the counts below are from lesson 1.
@@ -61,7 +61,7 @@ tier_checkride() {   # <ds|cr> <downs to the tier card> <lessons in the tier>
 FLOW_STEPS=(
 	"Stage:start,WaitFor:FirstLaunch,Expect:FirstLaunch,Wait,Shot:01-first-launch"
 	"DOWN,ENTER,WaitFor:Title,Expect:Title,Wait,Shot:02-title"
-	"DOWN,ENTER,WaitFor:Career,Expect:Career,Wait,Shot:03-career"
+	"ENTER,WaitFor:TitleCareer,Expect:TitleCareer,ENTER,WaitFor:Career,Expect:Career,Wait,Shot:03-career"
 	"DOWN,RIGHT,TOPWait,Shot:ds-lesson-1,ENTER"
 	$(lesson ds1 clean) "ENTER"
 	$(lesson ds2 done) "ENTER"

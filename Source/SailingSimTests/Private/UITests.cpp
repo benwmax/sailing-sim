@@ -829,7 +829,7 @@ bool FSailingUIKeyboardOnlyRowsTest::RunTest(const FString&)
 
 // Slice audit finding 25: a returning Career player (progress in the save) starts on Career, not Sail (Bean, Nov 6 2026),
 // even with a last session to continue (Bean, Nov 7: Career wins); a last session without Career progress starts on
-// Continue; a new save and Free Sail start on Sail.
+// Continue. A fresh save focuses the first destination for its selected access rules.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITitleFocusTest, "SailingSim.UI.TitleFocus", UIFlags)
 bool FSailingUITitleFocusTest::RunTest(const FString&)
 {
@@ -851,7 +851,7 @@ bool FSailingUITitleFocusTest::RunTest(const FString&)
 	S->bFreeSail = false;
 	Progress = FSailSave::FProgress();
 	FString Got = Focused();
-	TestTrue(FString::Printf(TEXT("A new save starts on Sail (%s)"), *Got), Got.StartsWith(TEXT("SAIL")));
+	TestTrue(FString::Printf(TEXT("A new save starts on Career (%s)"), *Got), Got.StartsWith(TEXT("CAREER")));
 	FSailSave::FLessonRecord Lesson;
 	Lesson.Id = TEXT("leave-the-dock");
 	Progress.Lessons.Add(Lesson);
@@ -859,7 +859,7 @@ bool FSailingUITitleFocusTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("A returning Career player starts on Career (%s)"), *Got), Got.StartsWith(TEXT("CAREER")));
 	S->bFreeSail = true;
 	Got = Focused();
-	TestTrue(FString::Printf(TEXT("Free Sail starts on Sail (%s)"), *Got), Got.StartsWith(TEXT("SAIL")));
+	TestTrue(FString::Printf(TEXT("Free Sail starts on Free Sail (%s)"), *Got), Got.StartsWith(TEXT("FREE SAIL")));
 	Save->bHasLast = true;
 	S->bFreeSail = false;
 	Got = Focused();
@@ -867,6 +867,63 @@ bool FSailingUITitleFocusTest::RunTest(const FString&)
 	Progress = FSailSave::FProgress();
 	Got = Focused();
 	TestTrue(FString::Printf(TEXT("A last session without Career progress starts on Continue (%s)"), *Got), Got.StartsWith(TEXT("CONTINUE")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITitleRoutesTest, "SailingSim.UI.TitleRoutes", UIFlags)
+bool FSailingUITitleRoutesTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	USailingSettings* S = USailingSettings::Get();
+	USailSessionSave* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast, bFree = S->bFreeSail;
+	const int32 Run = S->RunFreeSail;
+	ON_SCOPE_EXIT { Save->Last = Last; Save->bHasLast = bHadLast; S->RunFreeSail = Run; S->bFreeSail = bFree; };
+	S->bFreeSail = false;
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	Save->Last.bFreeSail = true;
+	Save->Last.bEasy = false;
+	Save->Last.bLearningMode = false;
+	const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Title);
+	auto Select = [&](const FString& Label, ESailScreen Screen)
+	{
+		const auto B = FindMenuButton(F, Label);
+		if (!TestTrue(*Label, B.IsValid())) return false;
+		B->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_FaceButton_Bottom, FModifierKeysState(), 0, false, 0, 0));
+		return TestTrue(*FString::Printf(TEXT("%s destination"), *Label), F->Current() == Screen);
+	};
+	TArray<FString> Texts;
+	if (const auto B = FindMenuButton(F, TEXT("Continue"))) CollectTexts(B.ToSharedRef(), Texts);
+	TestTrue(TEXT("Continue describes the saved rules"), FString::Join(Texts, TEXT(" ")).Contains(TEXT("FREE SAIL · GAME · REALISTIC")));
+	TestFalse(TEXT("No separate mode switch"), FindChoice(F, TEXT("Mode")).IsValid());
+	if (!Select(TEXT("Free Sail"), ESailScreen::World)) return false;
+	TestTrue(TEXT("Free Sail opens all waters"), S->IsFreeSail());
+	F->Pop();
+	TestTrue(TEXT("Back restores the Free Sail button"), F->FocusTarget() == FindMenuButton(F, TEXT("Free Sail")));
+	TestFalse(TEXT("Access override cleared"), S->IsFreeSail());
+	if (!Select(TEXT("Career"), ESailScreen::TitleCareer) || !Select(TEXT("Practice sail"), ESailScreen::World)) return false;
+	TestFalse(TEXT("Practice follows career unlocks"), S->IsFreeSail());
+	F->Pop();
+	if (!Select(TEXT("Career lessons"), ESailScreen::Career)) return false;
+	F->Pop();
+	F->Pop();
+	if (!Select(TEXT("Logbook & replays"), ESailScreen::TitleRecords)) return false;
+	const auto Replay = FindMenuButton(F, TEXT("Replays"));
+	TestTrue(TEXT("Replays unavailable before the first run"), Replay && !Replay->SupportsKeyboardFocus());
+	if (!Select(TEXT("Logbook"), ESailScreen::Logbook)) return false;
+	F->Pop();
+	if (!Select(TEXT("Back"), ESailScreen::Title)) return false;
+	TestTrue(TEXT("Back restores the records button"), F->FocusTarget() == FindMenuButton(F, TEXT("Logbook & replays")));
+	TestEqual(TEXT("Race availability"), FindMenuButton(F, TEXT("Race")).IsValid(), !USailingSettings::SliceOnly());
+	TestEqual(TEXT("Gallery availability"), FindMenuButton(F, TEXT("Gallery")).IsValid(), USailingSettings::DeveloperTools());
+	if (!USailingSettings::SliceOnly()) { if (!Select(TEXT("Race"), ESailScreen::World)) return false; F->Pop(); }
+	if (!Select(TEXT("Controls"), ESailScreen::Controls)) return false;
+	F->Pop();
+	if (!Select(TEXT("Quit"), ESailScreen::Confirm)) return false;
+	F->Pop();
+	TestFalse(TEXT("Title destinations leave the saved preference alone"), S->bFreeSail);
 	return true;
 }
 

@@ -26,7 +26,7 @@ class APlayerController;
 enum class ESailScreen : uint8 { Title, World, Launch, Boat, Conditions, Mode, Pause, ConditionsInGame, Settings, Controls, Confirm, Briefing, Quiz, Credits, Career, Gallery, Feedback, FirstLaunch, Customize, Components, Logbook,
 	/** The game menu's own pages (HUD coaching plan slices 3 and 4, docs/game-menu/): the lesson running, the chart and
 	 *  the sailor's handbook. */
-	Lesson, Chart, Handbook, BoatCommands };
+	Lesson, Chart, Handbook, BoatCommands, TitleCareer, TitleRecords };
 
 struct FCareerLesson;
 
@@ -137,7 +137,7 @@ private:
 		TSharedPtr<SWidget> Content, Focus, Footer;
 	};
 	FEntry Build(ESailScreen Screen);
-	FEntry BuildTitle();
+	FEntry BuildTitle(ESailScreen Page);
 	FEntry BuildWorld();
 	FEntry BuildLaunch();
 	FEntry BuildBoat();
@@ -267,8 +267,8 @@ private:
 	int32 QuizMedal = 0, QuizMedalSeconds = 0;
 	bool bQuizMedalNewBest = false, bQuizMedalEasy = false, bQuizCertificate = false;
 	FString QuizMedalLesson, QuizCertificateName;
-	// Free Sail: the title was rebuilt by its Mode switch, so the switch keeps the focus.
-	bool bTitleFocusMode = false;
+	// Restore the title button that opened a page when backing out of it.
+	TOptional<ESailScreen> TitleReturn;
 	TFunction<void()> ConfirmAction, ConfirmNoAction;
 	// Screen transitions (3.3): a 180 ms fade with a 24 px slide.
 	double TransitionStart = 0.0;
