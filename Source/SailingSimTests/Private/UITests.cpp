@@ -943,6 +943,56 @@ bool FSailingUIWatersTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUILaunchTest, "SailingSim.UI.Launch", UIFlags)
+bool FSailingUILaunchTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	USailSessionSave* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast;
+	auto* Settings = USailingSettings::Get();
+	const int32 Units = Settings->DepthUnits;
+	ON_SCOPE_EXIT { Save->Last = Last; Save->bHasLast = bHadLast; Settings->DepthUnits = Units; };
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	Settings->DepthUnits = 1;
+	for (const auto& W : SailCatalog::Worlds())
+	{
+		if (!SailCatalog::InSliceWorld(W.Index)) continue;
+		if (!TestTrue(*W.Name, W.Spots.Num() > 1)) continue;
+		Save->Last.World = W.Index;
+		Save->Last.LaunchSpot = W.Spots.Num() - 1;
+		const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Launch);
+		auto Press = [&](const FString& Label)
+		{
+			const auto Button = FindMenuButton(F, Label);
+			return TestTrue(*Label, Button && Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+		};
+		TestTrue(TEXT("Restore last spot"), F->FocusTarget() == FindMenuButton(F, W.Spots.Last().Name));
+		for (const auto& Spot : W.Spots)
+		{
+			if (!Press(Spot.Name)) return false;
+			TestTrue(TEXT("Browsing stays on the chart"), F->Current() == ESailScreen::Launch);
+			TArray<FString> Texts;
+			CollectTexts(F, Texts);
+			TestEqual(TEXT("Name in list and preview"), Texts.FilterByPredicate([&](const FString& T) { return T == Spot.Name.ToUpper(); }).Num(), 2);
+			if (Spot.DepthM >= 0.0)
+				TestTrue(TEXT("Chart depth in metres"), FString::Join(Texts, TEXT(" ")).Contains(FString::Printf(TEXT("Water depth %.1f m"), Spot.DepthM)));
+		}
+		if (!Press(W.Spots[0].Name) || !Press(W.Spots[0].Name) || !Press(TEXT("Choose boat  →"))) return false;
+		TestTrue(TEXT("Only confirmation advances"), F->Current() == ESailScreen::Boat);
+		F->Pop();
+		TestTrue(TEXT("Back restores confirmed spot"), F->FocusTarget() == FindMenuButton(F, W.Spots[0].Name));
+		TestEqual(TEXT("Browsing never writes the last session"), Save->Last.LaunchSpot, W.Spots.Num() - 1);
+	}
+	Save->Last.World = 0;
+	Save->Last.LaunchSpot = 999;
+	const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Launch);
+	const auto& Lake = SailCatalog::World(0);
+	TestTrue(TEXT("Missing spot falls back to first"), Lake.Spots.Num() && F->FocusTarget() == FindMenuButton(F, Lake.Spots[0].Name));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITitleRoutesTest, "SailingSim.UI.TitleRoutes", UIFlags)
 bool FSailingUITitleRoutesTest::RunTest(const FString&)
 {

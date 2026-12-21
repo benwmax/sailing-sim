@@ -39,7 +39,7 @@
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SConstraintCanvas.h"
+#include "Fonts/FontMeasure.h"
 #include "Widgets/Layout/SGridPanel.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -1467,87 +1467,251 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildWorld()
 
 // ---------------------------------------------------------------- 5.3 Launch spot
 
+namespace SailFrontEndImpl
+{
+	struct FLaunchPreview
+	{
+		int32 Index = 0;
+		TArray<TWeakPtr<SWidget>> Rows;
+	};
+
+	// Keep a single keyboard navigation path through the list. Chart pins are mouse shortcuts to those same rows.
+	class SLaunchChart : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SLaunchChart) {}
+			SLATE_ARGUMENT(const SailCatalog::FWorld*, World)
+			SLATE_ARGUMENT(TSharedPtr<FLaunchPreview>, Preview)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& Args)
+		{
+			Preview = Args._Preview;
+			const auto& World = *Args._World;
+			SetClipping(EWidgetClipping::ClipToBounds);
+			// The continuous Texas coast spans two chart sheets with different projection origins.
+			const bool bCoast = World.Index == 4;
+			Charts.Add(TextureBrush(World.MapTexture));
+			if (bCoast) Charts.Add(TextureBrush(SailCatalog::MiniMap(2).Texture));
+			for (const auto& Spot : World.Spots)
+			{
+				const bool bGulf = bCoast && SailCatalog::Spots(2).ContainsByPredicate([&](const auto& S) { return S.Id == Spot.Id; });
+				const int32 Frame = bCoast ? (bGulf ? 2 : 1) : World.Index;
+				const auto& Grid = SailCatalog::MiniMap(Frame);
+				const auto XY = bCoast ? SailCatalog::Anchor(Frame).ToMap({Spot.Lat, Spot.Lon}) : Sailing::FMapPoint{Spot.North, Spot.East};
+				Pins.Add({bGulf ? 1 : 0, FVector2f(XY.East - Grid.GridEast, Grid.GridNorth + Grid.GridHeightM - XY.North),
+					FVector2f(Grid.GridWidthM, Grid.GridHeightM)});
+			}
+		}
+
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(900.f, 460.f); }
+
+		virtual FReply OnMouseButtonDown(const FGeometry& G, const FPointerEvent& Event) override
+		{
+			if (Event.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Unhandled();
+			const FVector2f At(G.AbsoluteToLocal(Event.GetScreenSpacePosition()));
+			for (const auto& Pin : Layout(G))
+			{
+				if ((Pin.Center - At).Size() > Radius) continue;
+				Preview->Index = Pin.Index;
+				if (auto Row = Preview->Rows[Pin.Index].Pin()) return FReply::Handled().SetUserFocus(Row.ToSharedRef(), EFocusCause::Mouse);
+			}
+			return FReply::Unhandled();
+		}
+
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& Out,
+			int32 Layer, const FWidgetStyle& Style, bool) const override
+		{
+			const auto& Current = Pins[Preview->Index];
+			const auto Tint = Style.GetColorAndOpacityTint();
+			const auto View = FrameFor(G);
+			FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(Current.Grid * View.Scale, FSlateLayoutTransform(View.Offset)),
+				Charts[Current.Sheet].Get(), ESlateDrawEffect::None, Tint);
+			auto Number = Font(EType::Value);
+			Number.Size = 18;
+			const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+			for (const auto& Pin : Layout(G))
+			{
+				const bool bActive = Pin.Index == Preview->Index;
+				if (Pin.Point != Pin.Center)
+				{
+					FSlateDrawElement::MakeLines(Out, Layer + 1, G.ToPaintGeometry(), {Pin.Point, Pin.Center}, ESlateDrawEffect::None, Ink * Tint, true, 2.f);
+					FSlateDrawElement::MakeBox(Out, Layer + 1, G.ToPaintGeometry(FVector2f(8.f), FSlateLayoutTransform(Pin.Point - FVector2f(4.f))),
+						Rounded(Ink, 4.f), ESlateDrawEffect::None, Tint * Ink);
+				}
+				FSlateDrawElement::MakeBox(Out, Layer + 2, G.ToPaintGeometry(FVector2f(Radius * 2.f), FSlateLayoutTransform(Pin.Center - FVector2f(Radius))),
+					Rounded(bActive ? Accent : Ink, Radius, bActive ? Ink : Paper, bActive ? 3.f : 2.f), ESlateDrawEffect::None, Tint * (bActive ? Accent : Ink));
+				const FString Text = FString::FromInt(Pin.Index + 1);
+				const FVector2f Size(Measure->Measure(Text, Number));
+				FSlateDrawElement::MakeText(Out, Layer + 3, G.ToPaintGeometry(Size, FSlateLayoutTransform(Pin.Center - Size * 0.5f)),
+					Text, Number, ESlateDrawEffect::None, (bActive ? AccentInk : Fg) * Tint);
+			}
+			return Layer + 3;
+		}
+
+	private:
+		static constexpr float Radius = 22.f;
+		struct FPin { int32 Sheet; FVector2f Point, Grid; };
+		struct FMarker { int32 Index; FVector2f Point, Center; };
+		struct FFrame { float Scale; FVector2f Offset; };
+		TArray<FPin> Pins;
+		TArray<TSharedPtr<FSlateBrush>> Charts;
+		TSharedPtr<FLaunchPreview> Preview;
+
+		FFrame FrameFor(const FGeometry& G) const
+		{
+			const FVector2f Size(G.GetLocalSize());
+			const auto& Pin = Pins[Preview->Index];
+			const float Scale = FMath::Max(Size.X / Pin.Grid.X, Size.Y / Pin.Grid.Y);
+			const FVector2f Offset = Size * 0.5f - Pin.Point * Scale;
+			const FVector2f Min = Size - Pin.Grid * Scale;
+			return {Scale, {FMath::Clamp(Offset.X, Min.X, 0.f), FMath::Clamp(Offset.Y, Min.Y, 0.f)}};
+		}
+
+		// Paint and hit-test the same circles. Keep the selected pin in place, then separate its neighbours.
+		TArray<FMarker, TInlineAllocator<12>> Layout(const FGeometry& G) const
+		{
+			const FVector2f Size(G.GetLocalSize());
+			const FFrame View = FrameFor(G);
+			TArray<FMarker, TInlineAllocator<12>> Markers;
+			for (int32 N = 0; N < Pins.Num(); ++N)
+			{
+				const int32 I = (Preview->Index + N) % Pins.Num();
+				if (Pins[I].Sheet != Pins[Preview->Index].Sheet) continue;
+				const FVector2f Point = Pins[I].Point * View.Scale + View.Offset;
+				if (Point.X < 0 || Point.Y < 0 || Point.X > Size.X || Point.Y > Size.Y) continue;
+				const FVector2f Base(FMath::Clamp(Point.X, Radius, Size.X - Radius), FMath::Clamp(Point.Y, Radius, Size.Y - Radius));
+				for (int32 K = 0; K <= 24; ++K)
+				{
+					const float Angle = K * PI / 4.f;
+					const FVector2f Center = Base + FVector2f(FMath::Cos(Angle), FMath::Sin(Angle)) * (2.f * Radius + 5.f) * ((K + 7) / 8);
+					if (Center.X < Radius || Center.Y < Radius || Center.X > Size.X - Radius || Center.Y > Size.Y - Radius) continue;
+					if (Markers.ContainsByPredicate([&](const FMarker& M) { return (M.Center - Center).Size() < 2.f * Radius + 3.f; })) continue;
+					Markers.Add({I, Point, Center});
+					break;
+				}
+			}
+			return Markers;
+		}
+	};
+}
+
 SSailFrontEnd::FEntry SSailFrontEnd::BuildLaunch()
 {
 	using namespace SailUI;
 	using namespace SailFrontEndImpl;
 	FEntry E;
-	const SailCatalog::FWorld& W = SailCatalog::World(Pending.World);
-	TSharedPtr<FSlateBrush> Map = TextureBrush(W.MapTexture);
-	const FVector2D MapSize = Map->ImageSize.X > 0 ? FVector2D(Map->ImageSize) : FVector2D(1000, 1000);
-	TSharedRef<SConstraintCanvas> Pins = SNew(SConstraintCanvas);
-	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
-	TArray<TSharedPtr<SWidget>> Rows;
+	const auto& W = SailCatalog::World(Pending.World);
+	const auto Back = ActionButton(TEXT("Back"), FSimpleDelegate::CreateLambda([this]() { Pop(); }), false);
+	E.Footer = PromptBar({Prompt(TEXT("↑ ↓"), TEXT("D-pad"), TEXT("Browse")), Prompt(TEXT("Enter"), TEXT("A"), TEXT("Select")),
+		Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back"))}, TEXT("Step 2 of 5"));
+	if (W.Spots.IsEmpty())
+	{
+		E.Focus = Back;
+		E.Content = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+			[ PanelBox(SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("No starting points available"), EType::CardTitle, Fg) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f)[ Back ]) ];
+		return E;
+	}
+	const auto Preview = MakeShared<FLaunchPreview>();
+	Preview->Index = W.Spots.IsValidIndex(Pending.LaunchSpot) ? Pending.LaunchSpot : 0;
+	const auto Next = ActionButton(TEXT("Choose boat  →"), FSimpleDelegate::CreateLambda([this, Preview]()
+	{
+		Pending.LaunchSpot = Preview->Index;
+		Push(ESailScreen::Boat);
+	}));
+	const auto List = SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(12.f);
 	for (int32 I = 0; I < W.Spots.Num(); ++I)
 	{
-		const SailCatalog::FSpot& S = W.Spots[I];
-		// The spot on the map: the map covers the world's grid, north up.
-		const float U = float((S.East - W.GridEast) / W.GridWidthM), V = float(1.0 - (S.North - W.GridNorth) / W.GridHeightM);
-		const float Pin = MapSize.Y * 0.045f;
-		auto Select = [this, I]() { if (Pending.LaunchSpot == I) Push(ESailScreen::Boat); else Pending.LaunchSpot = I; };
-		Pins->AddSlot().Anchors(FAnchors(U, V)).Offset(FMargin(0.f, 0.f, Pin, Pin)).Alignment(FVector2D(0.5f, 0.5f)).AutoSize(false)
-		[
-			SNew(SSailButton).Look(EButtonLook::Pin).Padding(FMargin(0.f)).IsSelected_Lambda([this, I]() { return Pending.LaunchSpot == I; }).OnClicked_Lambda(Select)
+		const auto& Spot = W.Spots[I];
+		auto Colour = [Preview, I](FLinearColor Normal, FLinearColor Active)
+		{
+			return TAttribute<FSlateColor>::CreateLambda([Preview, I, Normal, Active]() { return FSlateColor(Preview->Index == I ? Active : Normal); });
+		};
+		const auto Row = SNew(SSailButton).Look(EButtonLook::Chip).Padding(FMargin(18.f, 14.f))
+			.IsSelected_Lambda([Preview, I]() { return Preview->Index == I; })
+			.OnFocused_Lambda([Preview, I]() { if (!MouseIsActive()) Preview->Index = I; })
+			.OnClicked_Lambda([Preview, I, Next]()
+			{
+				Preview->Index = I;
+				if (!MouseIsActive()) FSlateApplication::Get().SetUserFocus(0, Next, EFocusCause::Navigation);
+			})
 			[
-				SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 16.f, 0.f)
 				[
-					SNew(STextBlock).Text(FText::AsNumber(I + 1)).Font([&] { FSlateFontInfo F = Font(EType::CardTitleS); F.Size = Pin * 0.42f; return F; }())
-					.ColorAndOpacity_Lambda([this, I]() { return FSlateColor(Pending.LaunchSpot == I ? AccentInk : Fg); })
+					SNew(SBox).WidthOverride(40.f).HeightOverride(40.f)
+					[ SNew(SBorder).BorderImage_Lambda([Preview, I]() { return Rounded(Preview->Index == I ? Accent : Ink, 20.f); })
+						.HAlign(HAlign_Center).VAlign(VAlign_Center)[ TextAttr(FText::AsNumber(I + 1), EType::Value, Colour(Fg, AccentInk)) ] ]
 				]
-			]
-		];
-		TSharedRef<SSailButton> Row = SNew(SSailButton).Padding(FMargin(16.f, 12.f)).IsSelected_Lambda([this, I]() { return Pending.LaunchSpot == I; }).OnClicked_Lambda(Select)
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ TextAttr(FText::FromString(Spot.Name), EType::Button, Colour(Fg, PaperInk), true) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ TextAttr(FText::FromString(Spot.Detail), EType::Small, Colour(Muted, PaperMuted)) ]
+				]
+			];
+		const auto Nav = MakeShared<FNavigationMetaData>();
+		Nav->SetNavigationExplicit(EUINavigation::Right, Next);
+		Row->AddMetadata(Nav);
+		List->AddSlot().Padding(6.f, 6.f, 14.f, 6.f)[ Row ];
+		Preview->Rows.Add(Row);
+		if (I == Preview->Index) E.Focus = Row;
+	}
+	const auto ReturnToList = FNavigationDelegate::CreateLambda([Preview](EUINavigation) { return Preview->Rows[Preview->Index].Pin(); });
+	for (const auto& Button : {Next, Back})
+	{
+		const auto Nav = MakeShared<FNavigationMetaData>();
+		Nav->SetNavigationCustom(EUINavigation::Up, EUINavigationRule::Custom, ReturnToList);
+		if (Button == Back) Nav->SetNavigationCustom(EUINavigation::Left, EUINavigationRule::Custom, ReturnToList);
+		Button->AddMetadata(Nav);
+	}
+	const auto Info = SNew(SVerticalBox);
+	{
+		const FScopedPaper PaperScope;
+		Info->AddSlot().AutoHeight()[ TextAttr(TAttribute<FText>::CreateLambda([Preview, &W]()
+			{ return FText::FromString(W.Spots[Preview->Index].StartType.ToUpper()); }), EType::Eyebrow, FSlateColor(Accent)) ];
+		Info->AddSlot().AutoHeight().Padding(0.f, 6.f)[ TextAttr(TAttribute<FText>::CreateLambda([Preview, &W]()
+			{ return FText::FromString(W.Spots[Preview->Index].Name); }), EType::CardTitleM, FSlateColor(Fg), true) ];
+		Info->AddSlot().AutoHeight()[ TextAttr(TAttribute<FText>::CreateLambda([Preview, &W]()
+			{
+				const auto& Spot = W.Spots[Preview->Index];
+				const auto* Units = USailingSettings::Get();
+				FString Detail = FString::Printf(TEXT("Heading %03.0f°"), Spot.Heading);
+				if (Spot.DepthM >= 0.0) Detail += FString::Printf(TEXT("   ·   Water depth %.1f %s"), Units->DepthIn(Spot.DepthM), Units->DepthUnit());
+				return FText::FromString(Detail);
+			}), EType::Ui, FSlateColor(Muted), true) ];
+	}
+	Info->AddSlot().AutoHeight().Padding(0.f, 20.f, 0.f, 0.f)
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth()[ Back ]
+		+ SHorizontalBox::Slot().FillWidth(1.f)[ SNew(SSpacer) ]
+		+ SHorizontalBox::Slot().AutoWidth()[ Next ]
+	];
+	E.Content = SNew(SBox).Padding(0.f, 0.f, 0.f, 90.f)
+	[
+		SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 14.f, 0.f)
-			[
-				SNew(SBox).WidthOverride(36.f).HeightOverride(36.f)
-				[
-					SNew(SBorder).BorderImage_Lambda([this, I]() { return Rounded(Pending.LaunchSpot == I ? Accent : Ink, 18.f, Pending.LaunchSpot == I ? Ink : Line, 1.5f); }).HAlign(HAlign_Center).VAlign(VAlign_Center)
-					[ SNew(STextBlock).Text(FText::AsNumber(I + 1)).Font(Font(EType::Value)).ColorAndOpacity_Lambda([this, I]() { return FSlateColor(Pending.LaunchSpot == I ? AccentInk : Fg); }) ]
-				]
-			]
-			+ SHorizontalBox::Slot().FillWidth(1.f)
+			SNew(SBox).WidthOverride(1580.f).HeightOverride(830.f)
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 24.f)[ Header(W.Name, TEXT("Choose a starting point"), 0) ]
+				+ SVerticalBox::Slot().FillHeight(1.f)
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(S.Name, EType::Ui, Fg) ]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 26.f, 0.f)[ Pill(S.Tag, S.Tag == TEXT("Home")) ]	// clear of the chosen row's tick
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(S.Detail, EType::Small, Muted) ]
-			]
-		];
-		List->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)[ Row ];
-		Rows.Add(Row);
-	}
-	TSharedRef<SSailButton> Next = ActionButton(TEXT("Next: boat"), FSimpleDelegate::CreateLambda([this]() { Push(ESailScreen::Boat); }));
-	List->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)[ Next ];
-	E.Focus = Rows.IsValidIndex(Pending.LaunchSpot) ? Rows[Pending.LaunchSpot] : TSharedPtr<SWidget>(Next);
-	E.Content = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ Header(W.Name, TEXT("Where do you start?"), 2) ]
-		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 24.f, 0.f, 90.f)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(0.6f).Padding(0.f, 0.f, 24.f, 0.f)
-			[
-				SNew(SBorder).BorderImage(Rounded(Land, RadiusCard, Line, 1.f)).Padding(4.f)
-				[
-					SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+					+ SHorizontalBox::Slot().FillWidth(0.39f).Padding(0.f, 0.f, 24.f, 0.f)[ List ]
+					+ SHorizontalBox::Slot().FillWidth(0.61f)
 					[
-						SNew(SBox).WidthOverride(MapSize.X).HeightOverride(MapSize.Y)
-						[
-							SNew(SOverlay)
-							+ SOverlay::Slot()[ SNew(SImage).Image_Lambda([Map]() { return Map.Get(); }) ]
-							+ SOverlay::Slot()[ Pins ]
-						]
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().FillHeight(1.f)[ SNew(SLaunchChart).World(&W).Preview(Preview) ]
+						+ SVerticalBox::Slot().AutoHeight()[ PaperSheet(Info, FMargin(30.f, 22.f), RadiusCard, Paper, PaperLine) ]
 					]
 				]
 			]
-			+ SHorizontalBox::Slot().FillWidth(0.4f)[ SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f) + SScrollBox::Slot()[ List ] ]
-		];
-	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Choose")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, TEXT("Map from the game's own terrain and charts"));
+		]
+	];
 	return E;
 }
 
