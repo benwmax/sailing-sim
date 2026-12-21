@@ -290,7 +290,12 @@ private:
 	FString ControlsMessage;
 	// Reading pages scroll with either stick, the arrows or page keys.
 	TSharedPtr<class SScrollBox> CreditsScroll;
-	TSharedPtr<class SScrollBox> LogScroll;
+	TSharedPtr<class SScrollBox> LogScroll, LogList;
+	TSharedPtr<SBox> LogPage;
+	TArray<FString> LogFiles;
+	TArray<TWeakPtr<SWidget>> LogRows;
+	int32 LogIndex = INDEX_NONE;
+	void SelectLog(int32 Index);
 	TSharedPtr<class SScrollBox> ActiveScroll() const;
 	float ScrollStick = 0.f;
 	EActiveTimerReturnType ScrollActive(double Time, float Delta);

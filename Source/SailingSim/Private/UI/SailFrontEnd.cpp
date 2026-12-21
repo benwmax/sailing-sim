@@ -728,6 +728,15 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 		if (K == EKeys::Home || K == EKeys::Gamepad_RightThumbstick) { if (ASailboatPawn* P = Pawn()) P->ShowroomResetView(); return FReply::Handled(); }
 	}
 	if (IsBackKey(K)) { Pop(); return FReply::Handled(); }
+	if (Current() == ESailScreen::Logbook && !LogFiles.IsEmpty())
+	{
+		const bool bPrev = K == EKeys::Left || K == EKeys::Gamepad_DPad_Left;
+		if (bPrev || K == EKeys::Right || K == EKeys::Gamepad_DPad_Right)
+		{
+			SelectLog(FMath::Clamp(LogIndex + (bPrev ? -1 : 1), 0, LogFiles.Num() - 1));
+			return FReply::Handled();
+		}
+	}
 	if (const TSharedPtr<SScrollBox> Scroll = ActiveScroll())
 	{
 		const float Step = 60.f, Page = FMath::Max(200.f, float(Scroll->GetCachedGeometry().GetLocalSize().Y) - 80.f);
@@ -3462,17 +3471,17 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildLogbook()
 	};
 
 	// Left: the totals, and the sails already in the book (each session's file in Saved/Logbook, newest first).
-	TArray<FString> Files;
-	IFileManager::Get().FindFiles(Files, *(FPaths::ProjectSavedDir() / TEXT("Logbook") / TEXT("*.json")), true, false);
-	Files.Sort([](const FString& A, const FString& B) { return A > B; });   // "<date> <time> <area>": the newest first
+	LogFiles.Reset();
+	IFileManager::Get().FindFiles(LogFiles, *(FPaths::ProjectSavedDir() / TEXT("Logbook") / TEXT("*.json")), true, false);
+	LogFiles.Sort([](const FString& A, const FString& B) { return A > B; });   // "<date> <time> <area>": the newest first
 	// The save counts finished sails; a sail whose file is in the book counts too (so the number never reads under the list).
-	const int32 SailCount = FMath::Max(Saved.LogbookSessions, Files.Num());
+	const int32 SailCount = FMath::Max(Saved.LogbookSessions, LogFiles.Num());
 	TSharedRef<SVerticalBox> Totals = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("In all"), EType::Eyebrow, Accent) ]
+		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Sailing totals"), EType::Eyebrow, Accent) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f)[ Big(FString::Printf(TEXT("%.1f"), Saved.LogbookMiles), TEXT("Miles")) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ Big(FString::Printf(TEXT("%.1f"), Saved.LogbookMiles), TEXT("Distance (nm)")) ]
 			+ SHorizontalBox::Slot().FillWidth(1.f)[ Big(FString::Printf(TEXT("%.1f"), Saved.HoursSailed), TEXT("Hours")) ]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 14.f)[ Rule() ]
@@ -3481,93 +3490,161 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildLogbook()
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::FromInt(SailCount), TEXT("Sails")) ]
 			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::FromInt(Medals), TEXT("Medals")) ]
-			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::FromInt(Saved.Certificates.Num()), TEXT("Certificates")) ]
+			+ SHorizontalBox::Slot().FillWidth(1.65f)[ Fact(FString::FromInt(Saved.Certificates.Num()), TEXT("Certificates"), true) ]
 		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 8.f)[ SailUI::Text(TEXT("Sails in the book"), EType::Eyebrow, Accent) ];
-	const int32 Shown = FMath::Min(Files.Num(), 60);
-	TSharedRef<SVerticalBox> Sails = SNew(SVerticalBox);
-	for (int32 I = 0; I < Shown; ++I)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 8.f)[ SailUI::Text(TEXT("Recent sails"), EType::Eyebrow, Accent) ];
+	// A blank filename represents the current sail. Never show its on-disk copy as a second trip.
+	if ((bGameMenu || Current() == ESailScreen::Pause) && P && !P->GetLogbook().GetEntries().IsEmpty())
 	{
-		// "2026-11-14 1502 Ray Hubbard.json" reads "14 Nov 2026, 15:02" (the world's local clock) and the water.
+		LogFiles.Remove(FPaths::GetCleanFilename(P->GetLogbook().GetFilePath()));
+		LogFiles.Insert(FString(), 0);
+	}
+	LogIndex = INDEX_NONE;
+	LogRows.Reset();
+	LogList = SNew(SScrollBox);
+	for (int32 I = 0; I < LogFiles.Num(); ++I)
+	{
 		FString When, Where;
-		FLogbook::ListLabel(FPaths::GetBaseFilename(Files[I]), When, Where);
-		Sails->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
-		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(When, EType::Small, Fg) ]
-			+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(Where, EType::Small, Muted, true) ]
-		];
-	}
-	if (Shown == 0) Sails->AddSlot().AutoHeight()[ SailUI::Text(TEXT("None yet. Every sail is written here as it goes."), EType::Small, Muted, true) ];
-	else if (Files.Num() > Shown) Sails->AddSlot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)[ SailUI::Text(FString::Printf(TEXT("and %d earlier"), Files.Num() - Shown), EType::Small, Muted) ];
-	// The list scrolls inside the sheet (the mouse wheel; the keys scroll this sail's page).
-	Totals->AddSlot().FillHeight(1.f)[ SNew(SScrollBox) + SScrollBox::Slot().Padding(0.f, 0.f, 12.f, 0.f)[ Sails ] ];
-	const TSharedRef<SWidget> TotalsSheet = PanelBox(Totals, FMargin(26.f, 22.f));
-
-	// Right: this sail's page. Watch entries in ink, events (a fix, a drill, a grounding, a mark) in red, as in a paper log.
-	const float ColW[] = { 70.f, 250.f, 80.f, 70.f, 70.f, 110.f, 70.f };
-	const TCHAR* Heads[] = { TEXT("Time"), TEXT("Position"), TEXT("Course"), TEXT("Knots"), TEXT("Log nm"), TEXT("Wind"), TEXT("Sea") };
-	auto Line7 = [&ColW](const FString Cells[7], const FString& Remarks, EType Type, const FLinearColor& Color) -> TSharedRef<SWidget>
-	{
-		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
-		for (int32 I = 0; I < 7; ++I) Row->AddSlot().AutoWidth()[ SNew(SBox).WidthOverride(ColW[I])[ SailUI::Text(Cells[I], Type, Color) ] ];
-		Row->AddSlot().FillWidth(1.f)[ SailUI::Text(Remarks, Type, Color, true) ];
-		return Row;
-	};
-	TSharedRef<SVerticalBox> Page = SNew(SVerticalBox);
-	FString PageTitle = TEXT("This sail");
-	FString PageNote = TEXT("A watch entry is written every half hour of sailing, and one for anything that happens.");
-	if (P)
-	{
-		const FLogbook& Log = P->GetLogbook();
-		const TArray<FLogEntry>& Entries = Log.GetEntries();
-		if (!Log.GetBoat().IsEmpty()) PageTitle = FString::Printf(TEXT("%s, %s"), *Log.GetBoat(), *Log.GetArea());
-		if (Entries.Num() > 0)
+		if (LogFiles[I].IsEmpty())
 		{
-			const double Hours = (Entries.Last().UnixTime - Log.SessionStartUnix) / 3600.0;
-			PageNote = FString::Printf(TEXT("%.1f nm by the log in %.1f h. Best speed %.1f kn."), Entries.Last().LogNm, Hours, Log.MaxSpeedKnots);
+			When = TEXT("Current sail");
+			Where = P->GetLogbook().GetArea();
 		}
-		for (const FLogEntry& L : Entries)
+		else
 		{
-			const FString Cells[7] = { L.Clock, FLogbook::FormatPosition(L.Latitude, L.Longitude), FString::Printf(TEXT("%03.0f T"), L.CourseTrue),
-				FString::Printf(TEXT("%.1f"), L.SpeedKnots), FString::Printf(TEXT("%.1f"), L.LogNm), FString::Printf(TEXT("%03.0f  %.0f kn"), L.WindFromDeg, L.WindKnots),
-				FString::Printf(TEXT("%.1f m"), L.SeaMeters) };
-			const bool bWatch = L.Kind == TEXT("Watch");
-			Page->AddSlot().AutoHeight().Padding(0.f, 7.f, 0.f, 7.f)[ Line7(Cells, L.Remarks.IsEmpty() ? FString(TEXT("Watch")) : L.Remarks, EType::Small, bWatch ? Fg : Port) ];
-			Page->AddSlot().AutoHeight()[ Rule() ];
+			const FString Base = FPaths::GetBaseFilename(LogFiles[I]);
+			FLogbook::ListLabel(Base, When, Where);
+			// Filenames only store 40 characters of the area. Use the water name if the
+			// launch description was cut short. The open page has the full name from JSON.
+			if (Base.Mid(16).Len() == 40)
+			{
+				int32 Comma;
+				if (Where.FindChar(TCHAR(','), Comma)) Where.LeftInline(Comma);
+				else Where += TEXT("…");
+			}
+			if (Where.IsEmpty()) Where = Base;
 		}
+		TSharedRef<SWidget> Row = SNew(SSailButton).Look(EButtonLook::MenuItem).Padding(FMargin(0.f))
+			.OnClicked_Lambda([this, I]() { SelectLog(I); })
+			[
+				SNew(SBorder).Padding(FMargin(12.f, 8.f))
+				.BorderImage_Lambda([this, I]() { return Rounded(LogIndex == I ? AccentDeep.CopyWithNewOpacity(0.12f) : FLinearColor::Transparent, RadiusButton,
+					LogIndex == I ? AccentDeep : PaperLine, LogIndex == I ? 2.f : 1.f); })
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(Where, EType::Button, Fg, true) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)[ SailUI::Text(When, EType::Small, Muted, true) ]
+				]
+			];
+		LogRows.Add(Row);
+		LogList->AddSlot().Padding(0.f, 0.f, 10.f, 6.f)[ Row ];
 	}
-	if (Page->NumSlots() == 0)
-	{
-		Page->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ SailUI::Text(P ? TEXT("Nothing in the log yet. Cast off, and the first entry is written here.")
-			: TEXT("No sail yet. Cast off, and the first entry is written here."), EType::Body, Muted, true) ];
-	}
-	FString HeadCells[7];
-	for (int32 I = 0; I < 7; ++I) HeadCells[I] = Heads[I];
-	LogScroll = SNew(SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot().Padding(0.f, 0.f, 18.f, 0.f)[ Page ];
-	const TSharedRef<SWidget> PageSheet = PanelBox(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Ship's log"), EType::Eyebrow, Accent) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(PageTitle, EType::CardTitle, Fg, true) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 16.f)[ SailUI::Text(PageNote, EType::Body, Muted, true) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 18.f, 6.f)[ Line7(HeadCells, TEXT("Remarks"), EType::Label, Muted) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 18.f, 0.f)[ Rule() ]
-		+ SVerticalBox::Slot().FillHeight(1.f)[ LogScroll.ToSharedRef() ], FMargin(26.f, 22.f));
+	if (LogFiles.IsEmpty()) LogList->AddSlot()[ SailUI::Text(TEXT("No saved sails yet."), EType::Ui, Muted, true) ];
+	Totals->AddSlot().FillHeight(1.f)[ LogList.ToSharedRef() ];
+	const TSharedRef<SWidget> TotalsSheet = PanelBox(Totals, FMargin(22.f, 20.f));
 	PaperScope.Reset();
+	LogPage = SNew(SBox);
+	SelectLog(0);
 	E.Content = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[ ScreenHeader(TEXT("Logbook"), TEXT("Your sailing")) ]
-		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 24.f, 0.f, 90.f)
+		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, bGameMenu ? 0.f : 20.f, 0.f, 90.f)
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(0.3f).Padding(0.f, 0.f, 20.f, 0.f)[ TotalsSheet ]
-			+ SHorizontalBox::Slot().FillWidth(0.7f)[ PageSheet ]
+			+ SHorizontalBox::Slot().FillWidth(0.33f).Padding(0.f, 0.f, 20.f, 0.f)[ TotalsSheet ]
+			+ SHorizontalBox::Slot().FillWidth(0.67f)[ LogPage.ToSharedRef() ]
 		];
-	// No focus target: the front end itself takes the keys and scrolls the page.
-	// (In the game menu the bumpers move between its tabs, so the triggers turn the page.)
-	TArray<Prompt> LogPrompts = { Prompt(TEXT("↑ ↓"), TEXT("↑ ↓"), TEXT("Scroll")), Prompt(TEXT("PgUp / PgDn"), bGameMenu ? TEXT("LT / RT") : TEXT("LB / RB"), TEXT("Page")) };
-	if (bGameMenu) LogPrompts.Add(Prompt(TEXT("Q / E"), TEXT("LB / RB"), TEXT("Tabs")));
+	TArray<Prompt> LogPrompts;
+	if (LogFiles.Num() > 1) LogPrompts.Add(Prompt(TEXT("← →"), TEXT("← →"), TEXT("Switch sail")));
+	if (!LogFiles.IsEmpty())
+	{
+		LogPrompts.Add(Prompt(TEXT("↑ ↓"), TEXT("↑ ↓"), TEXT("Scroll")));
+		LogPrompts.Add(Prompt(TEXT("PgUp / PgDn"), bGameMenu ? TEXT("LT / RT") : TEXT("LB / RB"), TEXT("Page")));
+	}
 	LogPrompts.Add(Prompt(TEXT("Esc"), TEXT("B"), bGameMenu ? TEXT("Close") : TEXT("Back")));
-	E.Footer = PromptBar(LogPrompts, TEXT("Each sail is also saved as a file in Saved/Logbook"));
+	E.Footer = PromptBar(LogPrompts, FString());
 	return E;
+}
+
+void SSailFrontEnd::SelectLog(int32 Index)
+{
+	using namespace SailUI;
+	using namespace SailFrontEndImpl;
+	if (Index == LogIndex && LogIndex != INDEX_NONE) return;
+	LogIndex = LogFiles.IsValidIndex(Index) ? Index : INDEX_NONE;
+	if (LogRows.IsValidIndex(LogIndex))
+		LogList->ScrollDescendantIntoView(LogRows[LogIndex].Pin(), false, EDescendantScrollDestination::IntoView);
+
+	FLogbook Archive;
+	const FLogbook* Log = nullptr;
+	FString Date;
+	if (LogIndex != INDEX_NONE)
+	{
+		const FString& File = LogFiles[LogIndex];
+		if (File.IsEmpty())
+		{
+			Date = TEXT("Current sail");
+			if (const ASailboatPawn* Boat = Pawn()) Log = &Boat->GetLogbook();
+		}
+		else
+		{
+			FString Area;
+			FLogbook::ListLabel(FPaths::GetBaseFilename(File), Date, Area);
+			if (FLogbook::ReadArchive(FPaths::ProjectSavedDir() / TEXT("Logbook") / File, Archive)) Log = &Archive;
+		}
+	}
+	FScopedPaper PaperScope;
+	LogScroll = SNew(SScrollBox);
+	if (!Log || Log->GetEntries().IsEmpty())
+	{
+		const bool bEmpty = LogIndex == INDEX_NONE;
+		LogScroll->AddSlot()[ SailUI::Text(bEmpty ? TEXT("Your first sail starts the log") : TEXT("Could not open this sail"), EType::CardTitleM, Fg, true) ];
+		LogScroll->AddSlot().Padding(0.f, 12.f)[ SailUI::Text(bEmpty
+			? TEXT("Cast off to record your route, speed and conditions. Events appear as they happen, with a watch entry every half hour.")
+			: TEXT("This record is missing or incomplete. Select another sail to view its entries."), EType::Body, Muted, true) ];
+	}
+	else
+	{
+		const TArray<FLogEntry>& Entries = Log->GetEntries();
+		const FLogEntry& Last = Entries.Last();
+		LogScroll->AddSlot()[ SailUI::Text(Date, EType::Eyebrow, Accent, true) ];
+		LogScroll->AddSlot().Padding(0.f, 4.f)[ SailUI::Text(Log->GetArea(), EType::CardTitle, Fg, true) ];
+		LogScroll->AddSlot()[ SailUI::Text(Log->GetBoat(), EType::Body, Muted, true) ];
+		LogScroll->AddSlot().Padding(0.f, 16.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::Printf(TEXT("%.1f nm"), Last.LogNm), TEXT("Distance")) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::Printf(TEXT("%.1f h"), (Last.UnixTime - Log->SessionStartUnix) / 3600.0), TEXT("Duration")) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::Printf(TEXT("%.1f kn"), Log->MaxSpeedKnots), TEXT("Top speed")) ]
+		];
+		LogScroll->AddSlot().Padding(0.f, 8.f)[ SailUI::Text(TEXT("Ship's log  ·  Newest first"), EType::Eyebrow, Accent) ];
+		for (int32 I = Entries.Num() - 1; I >= 0; --I)
+		{
+			const FLogEntry& L = Entries[I];
+			const bool bWatch = L.Kind == TEXT("Watch");
+			const FString Course = FString::Printf(TEXT("%s   ·   Course %03.0f° T   ·   %.1f kn"),
+				*FLogbook::FormatPosition(L.Latitude, L.Longitude), L.CourseTrue, L.SpeedKnots);
+			const FString Conditions = FString::Printf(TEXT("Log %.1f nm   ·   Wind from %03.0f° at %.0f kn   ·   Sea %.1f m"), L.LogNm, L.WindFromDeg, L.WindKnots, L.SeaMeters);
+			LogScroll->AddSlot()[ SNew(SBox).HeightOverride(1.f)[ SNew(SBorder).BorderImage(Rounded(PaperLine, 0.f)) ] ];
+			LogScroll->AddSlot().Padding(0.f, 14.f, 14.f, 14.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 22.f, 0.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(L.Clock, EType::Button, Fg) ]
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(bWatch ? TEXT("Watch") : TEXT("Event"), EType::Label, bWatch ? Muted : Port) ]
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(L.Remarks.IsEmpty() ? FString::Printf(TEXT("Heading %03.0f° magnetic"), L.HeadingMagnetic) : L.Remarks, EType::Ui, Fg, true) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)[ SailUI::Text(Course, EType::Small, Muted, true) ]
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(Conditions, EType::Small, Muted, true) ]
+				]
+			];
+		}
+	}
+	LogPage->SetContent(PanelBox(LogScroll.ToSharedRef(), FMargin(26.f, 22.f)));
 }
 
 // ---------------------------------------------------------------- the game menu (HUD coaching plan slice 3)

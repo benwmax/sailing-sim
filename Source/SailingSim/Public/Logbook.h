@@ -27,6 +27,8 @@ public:
 	 *  UtcOffsetHours), the clock the player sails by and the logbook's entries are written in. */
 	void Begin(const FString& Area, const FString& Boat, double UnixTime, double UtcOffsetHours);
 	void Add(const FLogEntry& Entry);
+	/** Read a saved voyage for display. The returned log has no write destination. */
+	static bool ReadArchive(const FString& Path, FLogbook& Out);
 	const TArray<FLogEntry>& GetEntries() const { return Entries; }
 	const FString& GetArea() const { return Area; }
 	const FString& GetBoat() const { return Boat; }

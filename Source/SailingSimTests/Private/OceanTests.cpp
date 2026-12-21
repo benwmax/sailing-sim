@@ -374,6 +374,16 @@ bool FLogbookTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The log file is written"), FFileHelper::LoadFileToString(Json, *Log.GetFilePath()) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Root) && Root.IsValid());
 	if (Root.IsValid()) TestEqual(TEXT("All three entries saved"), Root->GetArrayField(TEXT("entries")).Num(), 3);
 	TestEqual(TEXT("Best speed"), Log.MaxSpeedKnots, 7.0);
+	FLogbook Archive;
+	TestTrue(TEXT("Logbook can reopen a saved sail"), FLogbook::ReadArchive(Log.GetFilePath(), Archive));
+	TestTrue(TEXT("Archive cannot write back to the session"), Archive.GetFilePath().IsEmpty());
+	TestEqual(TEXT("Archive boat"), Archive.GetBoat(), Log.GetBoat());
+	TestEqual(TEXT("Archive peak speed"), Archive.MaxSpeedKnots, Log.MaxSpeedKnots);
+	TestEqual(TEXT("Archive start"), Archive.SessionStartUnix, Log.SessionStartUnix);
+	if (TestEqual(TEXT("Archive entries"), Archive.GetEntries().Num(), 3))
+		TestEqual(TEXT("Archive event"), Archive.GetEntries()[1].Remarks, FString(TEXT("Fix by bearings")));
+	FFileHelper::SaveStringToFile(TEXT("{\"area\":\"Test water\",\"boat\":\"J/22\",\"entries\":[{}]}"), *Log.GetFilePath());
+	TestFalse(TEXT("Incomplete entries are rejected"), FLogbook::ReadArchive(Log.GetFilePath(), Archive));
 	const FString Pos = FLogbook::FormatPosition(29.5446, -95.0193);
 	AddInfo(Pos);
 	TestTrue(TEXT("Position written in degrees and minutes"), Pos.Contains(TEXT("29")) && Pos.Contains(TEXT("32.68'N")) && Pos.Contains(TEXT("01.16'W")));
