@@ -149,6 +149,8 @@ bool FSailingGameMenuWidgetTest::RunTest(const FString&)
 		TestEqual(FString::Printf(TEXT("%s: the chart only on its tab"), T.Label), F->ShowsChart(), T.Screen == ESailScreen::Chart);
 		TArray<FString> Texts;
 		GameMenuTexts(F, Texts);
+		TestTrue(TEXT("Each tab identifies Sailing tools"), Texts.Contains(FString(TEXT("SAILING TOOLS"))));
+		TestTrue(TEXT("Free sailing defaults to paused without a world"), Texts.Contains(FString(TEXT("PAUSED"))));
 		for (const SSailFrontEnd::FGameMenuTab& Other : Tabs)
 		{
 			TestTrue(FString::Printf(TEXT("%s's page shows the %s tab"), T.Label, Other.Label), Texts.Contains(FString(Other.Label).ToUpper()));
@@ -184,6 +186,9 @@ bool FSailingGameMenuWidgetTest::RunTest(const FString&)
 	// Outside the game menu the screens are as they were: Controls' Tab still listens for a controller button.
 	TSharedRef<SSailFrontEnd> Plain = SNew(SSailFrontEnd).Start(ESailScreen::Logbook);
 	TestFalse(TEXT("The pause menu's Logbook is not the game menu"), Plain->IsGameMenu());
+	TArray<FString> PlainTexts;
+	GameMenuTexts(Plain, PlainTexts);
+	TestFalse(TEXT("Standalone Logbook has no tools header"), PlainTexts.Contains(FString(TEXT("SAILING TOOLS"))));
 	TSharedRef<SSailFrontEnd> NotATab = SNew(SSailFrontEnd).Start(ESailScreen::Settings).GameMenu(true);
 	TestFalse(TEXT("A screen that is not a tab never opens as the game menu"), NotATab->IsGameMenu());
 	return true;

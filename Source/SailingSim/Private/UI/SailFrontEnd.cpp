@@ -1062,7 +1062,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::Build(ESailScreen S)
 	case ESailScreen::Handbook: E = BuildHandbook(); break;
 	}
 	E.Screen = S;
-	if (bGameMenu && GameMenuTabIndex(S) != INDEX_NONE) WrapGameMenu(E);
+	if (bGameMenu && (GameMenuTabIndex(S) != INDEX_NONE || S == ESailScreen::Confirm)) WrapGameMenu(E);
 	RefocusChoice = NAME_None;
 	return E;
 }
@@ -3639,12 +3639,34 @@ void SSailFrontEnd::WrapGameMenu(FEntry& E)
 {
 	using namespace SailUI;
 	using namespace SailFrontEndImpl;
-	// The tab strip, as Settings' tabs (Bean's UI feedback, Oct 27): the Q and E keycaps and every pill are buttons too.
-	// It lies on a glass panel so it reads over the chart's paper as well as over the water.
+	// The world can resume after the transition from Pause to Chart. Read its actual state
+	// while the tools are open, including during a confirmation on top of a tab.
+	auto Paused = [this]()
+	{
+		const UWorld* World = Player.IsValid() ? Player->GetWorld() : nullptr;
+		return World ? World->IsPaused() : GameMenuPauses(Pending.Mode);
+	};
+	TSharedRef<SWidget> Status = SNew(SBorder)
+		.BorderImage_Lambda([Paused]() { return Rounded(Paused() ? Accent : Caution, RadiusButton); })
+		.Padding(FMargin(16.f, 8.f))
+		[ TextAttr(TAttribute<FText>::CreateLambda([Paused]()
+		{
+			return FText::FromString(Paused() ? TEXT("Paused") : TEXT("Still sailing"));
+		}), EType::Button, FSlateColor(Ink)) ];
+	if (E.Screen == ESailScreen::Confirm)
+	{
+		E.Content = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)[ Status ]
+			+ SVerticalBox::Slot().FillHeight(1.f)[ E.Content.ToSharedRef() ];
+		return;
+	}
+
 	const TArray<FGameMenuTab>& Tabs = GameMenuTabs();
 	const int32 At = GameMenuTabIndex(E.Screen);
 	SSailFrontEnd* Self = this;
 	TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 22.f, 0.f)
+	[ SailUI::Text(TEXT("Sailing tools"), EType::CardTitleM, Fg) ];
 	Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)
 	[
 		SNew(SSailButton).Look(EButtonLook::MenuItem).Padding(FMargin(6.f, 2.f)).OnClicked_Lambda([Self, At]() { Self->SetGameMenuTab(StepGameMenuTab(At, -1)); })[ KeyCap(TEXT("Q"), TEXT("LB")) ]
@@ -3654,38 +3676,42 @@ void SSailFrontEnd::WrapGameMenu(FEntry& E)
 		Row->AddSlot().AutoWidth().Padding(5.f, 0.f)
 		[
 			SNew(SSailButton).Look(EButtonLook::Chip).IsSelected(I == At).Padding(FMargin(16.f, 6.f)).OnClicked_Lambda([Self, I]() { Self->SetGameMenuTab(I); })
-			[ SailUI::Text(Tabs[I].Label, EType::Label, I == At ? Ink : Fg) ]
+			[ SailUI::Text(Tabs[I].Label, EType::Button, I == At ? Ink : Fg) ]
 		];
 	}
 	Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
 	[
 		SNew(SSailButton).Look(EButtonLook::MenuItem).Padding(FMargin(6.f, 2.f)).OnClicked_Lambda([Self, At]() { Self->SetGameMenuTab(StepGameMenuTab(At, 1)); })[ KeyCap(TEXT("E"), TEXT("RB")) ]
 	];
-	const UWorld* World = Player.IsValid() ? Player->GetWorld() : nullptr;
-	const FString State = World && World->IsPaused() ? TEXT("Paused") : TEXT("Still sailing");
+
+	const auto& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
+	auto CloseLabel = [&Bindings](SailingBindings::EColumn Column, const TCHAR* Fallback)
+	{
+		const FKey Key = SailingBindings::Find(Bindings, TEXT("GameMenu"), false, Column);
+		return Key.IsValid() ? SailingBindings::KeyLabel(Key) : FString(Fallback);
+	};
 	E.Content = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()[ PanelBox(Row, FMargin(10.f, 8.f)) ]
-			+ SHorizontalBox::Slot().FillWidth(1.f)[ SNew(SSpacer) ]
+			PanelBox(SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(0.f, 0.f, 16.f, 0.f)
+			[
+				// Keep the state and exit readable even at large type sizes.
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[ Row ]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 16.f, 0.f)[ Status ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				// On glass, as the tab strip: over the chart's paper, text straight on the scene was lost (stills Dec 3).
-				PanelBox(SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4.f, 0.f, 18.f, 0.f)[ SailUI::Text(State, EType::Eyebrow, Fg) ]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				SNew(SSailButton).Look(EButtonLook::MenuItem).Padding(FMargin(8.f, 6.f)).OnClicked_Lambda([Self]() { Self->Close(); })
 				[
-					SNew(SSailButton).Look(EButtonLook::MenuItem).Padding(FMargin(6.f, 2.f)).OnClicked_Lambda([Self]() { Self->Close(); })
-					[
-						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)[ KeyCap(TEXT("Tab"), TEXT("View")) ]
-						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SailUI::Text(TEXT("Close"), EType::Label, Fg) ]
-					]
-				], FMargin(10.f, 8.f))
-			]
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+					[ KeyCap(CloseLabel(SailingBindings::EColumn::Keyboard, TEXT("Tab")), CloseLabel(SailingBindings::EColumn::Gamepad, TEXT("View"))) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SailUI::Text(TEXT("Close"), EType::Button, Fg) ]
+				]
+			], FMargin(12.f, 10.f))
 		]
-		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 18.f, 0.f, 0.f)[ E.Content.ToSharedRef() ];
+		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 14.f, 0.f, 0.f)[ E.Content.ToSharedRef() ];
 }
 
 FReply SSailFrontEnd::GameMenuKeyDown(const FKeyEvent& Event)
