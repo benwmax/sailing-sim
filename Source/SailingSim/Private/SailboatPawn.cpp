@@ -5298,6 +5298,11 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	{
 		// With the interface off the heading is on your wrist; in the other modes it is already on the screen.
 		if (SSailHud::Mode == 2) GlanceAtWrist();
+		else if (SSailHud::Mode == 0)
+		{
+			Settings->bHudDetails = !Settings->bHudDetails;
+			Settings->Save();
+		}
 		else
 		{
 			StatusMessage = TEXT("The wrist compass is for sailing with the interface off. Your heading is at the top of the screen.");

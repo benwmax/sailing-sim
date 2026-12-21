@@ -187,6 +187,10 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Display")
 	bool bNightHud = true;
 
+	/** Pin the second row of instruments in Helpful mode. */
+	UPROPERTY(config)
+	bool bHudDetails = false;
+
 	// Bean's playtest (Oct 20): the Display and Graphics page. Each row is -1 (Auto: the Quality tier's own, so the tiers are
 	// presets that fill them in) or an override; benches and captures ignore them all (IsMeasuring).
 	/** Anti-aliasing: -1 Auto, 0 off, 2 TAA, 4 TSR, 5 SMAA (r.AntiAliasingMethod); with NVIDIA's DLSS plugin on an NVIDIA

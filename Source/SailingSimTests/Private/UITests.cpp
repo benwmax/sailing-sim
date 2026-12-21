@@ -1220,6 +1220,21 @@ bool FSailingUILoadingStillTest::RunTest(const FString&)
 // first (the dock, irons, heel past the boat's limit, the no-go zone, then the sails), and whatever it calls shows on at
 // least one of the panel's yarns. #712's first Mac stills said "Sailing well" beside "Too close to the wind" and "Jib is
 // stalled": the sweep below holds the headline to SailingCollectBoatTips on every pattern of two strips.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIClearanceTest, "SailingSim.UI.Clearance", UIFlags)
+bool FSailingUIClearanceTest::RunTest(const FString& Parameters)
+{
+	USailingSettings* Units = NewObject<USailingSettings>();
+	Units->DepthUnits = 0;
+	TestTrue(TEXT("Clearance, in feet"), SSailHud::ClearanceWarning(0.36576, *Units).Contains(TEXT("1.2 ft under keel")));
+	TestTrue(TEXT("Alarm uses raw clearance before rounding"), !SSailHud::ClearanceWarning(0.60959, *Units).IsEmpty());
+	TestTrue(TEXT("Clear at two feet"), SSailHud::ClearanceWarning(0.6096, *Units).IsEmpty());
+	Units->DepthUnits = 1;
+	TestTrue(TEXT("Metric clearance"), SSailHud::ClearanceWarning(0.36576, *Units).Contains(TEXT("0.4 m under keel")));
+	Units->DepthUnits = 2;
+	TestTrue(TEXT("Fathoms"), SSailHud::ClearanceWarning(0.36576, *Units).Contains(TEXT("0.2 fm under keel")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITrimVerdictTest, "SailingSim.UI.TrimVerdict", UIFlags)
 bool FSailingUITrimVerdictTest::RunTest(const FString& Parameters)
 {
@@ -1265,20 +1280,24 @@ bool FSailingUITrimVerdictTest::RunTest(const FString& Parameters)
 	T = Trimmed(5);
 	T.JibStrips[0].Flow = T.JibStrips[1].Flow = ESailFlow::Stalled;
 	TestEqual(TEXT("Two low jib strips stalled: jib too tight"), Head(T), FString(TEXT("Jib too tight")));
+	TestTrue(TEXT("Trim action for two low jib strips stalled"), Verdict(T).Action == SSailHud::ETrimAction::JibOut);
 	T = Trimmed(0);
 	T.MainStrips[0].Flow = T.MainStrips[1].Flow = ESailFlow::Stalled;
 	TestEqual(TEXT("Sunfish with her main stalled: sail too tight"), Head(T), FString(TEXT("Sail too tight")));
+	TestTrue(TEXT("Trim action for sunfish with her main stalled"), Verdict(T).Action == SSailHud::ETrimAction::MainOut);
 
 	T = Trimmed(5, 50.0);
 	TestEqual(TEXT("Easy mode warns before the no-go zone"), FString(Verdict(T, false, &Easy).Head), FString(TEXT("Near the no-go zone")));
 	T = Trimmed(5, 95.0);
 	for (int32 I = 0; I < 5; ++I) T.JibStrips[I].Flow = ESailFlow::Luffing;
 	TestEqual(TEXT("Jib luffing on a reach"), Head(T), FString(TEXT("Jib luffing")));
+	TestTrue(TEXT("Trim action for jib luffing on a reach"), Verdict(T).Action == SSailHud::ETrimAction::JibIn);
 	TestTrue(TEXT("... sheet the jib in"), FString(Verdict(T).Say).Contains(TEXT("Sheet the jib in")));
 	T.Heel = FMath::DegreesToRadians(J22.TrimHeelLimitDeg + 4.0);
 	TestEqual(TEXT("Heel past the limit wins over the sails"), Head(T), FString(TEXT("Heeling too much")));
 	T.bInIrons = true;
 	TestEqual(TEXT("In irons wins over the heel"), Head(T), FString(TEXT("In irons")));
+	TestTrue(TEXT("Trim action for in irons wins over the heel"), Verdict(T).Action == SSailHud::ETrimAction::None);
 	T = Trimmed(5);
 	T.JibStrips[4].Flow = ESailFlow::Luffing;
 	TestEqual(TEXT("One luffing strip is not a call (the tips need two)"), Head(T), FString(TEXT("Sailing well")));
