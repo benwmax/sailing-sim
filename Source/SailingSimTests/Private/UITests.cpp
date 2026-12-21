@@ -870,6 +870,79 @@ bool FSailingUITitleFocusTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIWatersTest, "SailingSim.UI.Waters", UIFlags)
+bool FSailingUIWatersTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	const FString Args = FCommandLine::Get();
+	USailingSettings* S = USailingSettings::Get();
+	USailSessionSave* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast, bFree = S->bFreeSail;
+	const int32 Run = S->RunFreeSail;
+	const auto Progress = SailSaveStore::Progress();
+	ON_SCOPE_EXIT
+	{
+		SailingArgs::SetCommandLine(Args);
+		Save->Last = Last;
+		Save->bHasLast = bHadLast;
+		S->RunFreeSail = Run;
+		S->bFreeSail = bFree;
+		SailSaveStore::Progress() = Progress;
+	};
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=0"));
+	S->bFreeSail = false;
+	S->RunFreeSail = -1;
+	SailSaveStore::Progress() = FSailSave::FProgress();
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	auto Open = [Save](int32 Index)
+	{
+		Save->Last.World = Index;
+		return SNew(SSailFrontEnd).Start(ESailScreen::World);
+	};
+	auto Focused = [](const TSharedRef<SSailFrontEnd>& F, int32 Index)
+	{
+		const auto Row = FindMenuButton(F, SailCatalog::World(Index).Name);
+		return Row && Row->SupportsKeyboardFocus() && Row == F->FocusTarget();
+	};
+	for (int32 I : { 0, 1, 2, 3, 4 })
+		TestTrue(*FString::Printf(TEXT("Restores world %d even when locked"), I), Focused(Open(I), I == 2 ? 1 : I));
+	const auto F = Open(0);
+	auto Press = [&](const FString& Name)
+	{
+		const auto Button = FindMenuButton(F, Name);
+		return TestTrue(*Name, Button && Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_FaceButton_Bottom, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+	};
+	auto Shows = [&F](const FString& Text)
+	{
+		TArray<FString> Lines;
+		CollectTexts(F, Lines);
+		return FString::Join(Lines, TEXT(" ")).Contains(Text.ToUpper());
+	};
+	if (!Press(SailCatalog::World(3).Name)) return false;
+	TestTrue(TEXT("Locked place has a summary and medal disclosure"), Shows(TEXT("Frioul")) && Shows(TEXT("no medals")));
+	TestFalse(TEXT("Locked place cannot start"), FindMenuButton(F, TEXT("Choose start  →")).IsValid());
+	if (!Press(TEXT("Details"))) return false;
+	TestTrue(TEXT("Geography available before unlocking"), Shows(SailCatalog::World(3).Description));
+	if (!Press(TEXT("Try in Free Sail"))) return false;
+	TestTrue(TEXT("Access change leaves the same preview open"), F->Current() == ESailScreen::World && Shows(TEXT("Frioul")));
+	TestFalse(TEXT("Preview does not change active rules"), S->IsFreeSail());
+	if (!Press(TEXT("Choose start  →"))) return false;
+	TestTrue(TEXT("Confirmation applies Free Sail and continues"), S->IsFreeSail() && F->Current() == ESailScreen::Launch);
+	F->Pop();
+	TestTrue(TEXT("Launch back restores Marseille"), Focused(F, 3));
+	if (!Press(TEXT("Career"))) return false;
+	TestTrue(TEXT("Switching back restores the restriction"), FindMenuButton(F, TEXT("Try in Free Sail")).IsValid());
+	TestFalse(TEXT("Permanent preference remains Career"), S->bFreeSail);
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=1"));
+	const auto Slice = Open(4);
+	TestTrue(TEXT("Unavailable save falls back to the lake"), Focused(Slice, 0));
+	for (const auto& W : SailCatalog::Worlds())
+		TestEqual(*W.Name, FindMenuButton(Slice, W.Name).IsValid(), W.Index == 0 || W.Index == 1);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITitleRoutesTest, "SailingSim.UI.TitleRoutes", UIFlags)
 bool FSailingUITitleRoutesTest::RunTest(const FString&)
 {

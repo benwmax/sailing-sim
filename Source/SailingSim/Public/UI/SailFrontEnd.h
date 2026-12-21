@@ -284,15 +284,9 @@ private:
 	void SetControlGroup(int32 Group);
 	void ListenControls(int32 Row, bool bPad);
 	FString ControlsMessage;
-	// Credits: its scroll box. World: each card's description (the focused card's scrolls). The stick's scroll speed
-	// (-1..1, held while the stick is) is applied to the active one by an active timer.
+	// Reading pages scroll with either stick, the arrows or page keys.
 	TSharedPtr<class SScrollBox> CreditsScroll;
 	TSharedPtr<class SScrollBox> LogScroll;
-	/** Screens that are a page to read: the front end takes the keys and scrolls the page (no focus target). */
-	bool IsReadingScreen() const { return Current() == ESailScreen::Credits || Current() == ESailScreen::Logbook; }
-	TArray<TSharedPtr<class SScrollBox>> WorldScrolls;
-	TArray<TSharedPtr<class SSailButton>> WorldCards;
-	/** The scroll box the arrows, pages and sticks move on this screen: Credits' text, or the focused world card's. */
 	TSharedPtr<class SScrollBox> ActiveScroll() const;
 	float ScrollStick = 0.f;
 	EActiveTimerReturnType ScrollActive(double Time, float Delta);

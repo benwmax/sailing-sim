@@ -710,16 +710,12 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 	if (IsBackKey(K)) { Pop(); return FReply::Handled(); }
 	if (const TSharedPtr<SScrollBox> Scroll = ActiveScroll())
 	{
-		// Credits and the world cards' descriptions (Bean's UI feedback, Oct 27: the cards cut their text off): arrows, the
-		// D-pad and the stick's flicks step a few lines, Page Up/Down a screen (and on Credits the shoulders and Space too;
-		// the world cards take Left and Right to move between cards, so only Up and Down scroll there).
-		const bool bCredits = IsReadingScreen();
-		const float Step = bCredits ? 60.f : 24.f, Page = FMath::Max(bCredits ? 200.f : 40.f, float(Scroll->GetCachedGeometry().GetLocalSize().Y) - (bCredits ? 80.f : 16.f));
+		const float Step = 60.f, Page = FMath::Max(200.f, float(Scroll->GetCachedGeometry().GetLocalSize().Y) - 80.f);
 		float To = Scroll->GetScrollOffset();
 		if (K == EKeys::Down || K == EKeys::S || K == EKeys::Gamepad_DPad_Down || K == EKeys::Gamepad_LeftStick_Down) To += Step;
 		else if (K == EKeys::Up || K == EKeys::W || K == EKeys::Gamepad_DPad_Up || K == EKeys::Gamepad_LeftStick_Up) To -= Step;
-		else if (K == EKeys::PageDown || (bCredits && (K == EKeys::SpaceBar || K == EKeys::Gamepad_RightShoulder || K == EKeys::Gamepad_RightTrigger))) To += Page;
-		else if (K == EKeys::PageUp || (bCredits && (K == EKeys::Gamepad_LeftShoulder || K == EKeys::Gamepad_LeftTrigger))) To -= Page;
+		else if (K == EKeys::PageDown || K == EKeys::SpaceBar || K == EKeys::Gamepad_RightShoulder || K == EKeys::Gamepad_RightTrigger) To += Page;
+		else if (K == EKeys::PageUp || K == EKeys::Gamepad_LeftShoulder || K == EKeys::Gamepad_LeftTrigger) To -= Page;
 		else if (K == EKeys::Home) To = 0.f;
 		else if (K == EKeys::End) { Scroll->ScrollToEnd(); return FReply::Handled(); }
 		else return FReply::Unhandled();
@@ -818,10 +814,10 @@ FReply SSailFrontEnd::OnAnalogValueChanged(const FGeometry&, const FAnalogInputE
 		return FReply::Handled();
 	}
 	if (!ActiveScroll().IsValid()) return FReply::Unhandled();
-	// Credits: either stick scrolls (up is positive Y); the world cards: the right stick (the left one moves between cards).
+	// Either stick scrolls a reading page (up is positive Y).
 	// The timer runs while it is held.
 	const FKey K = E.GetKey();
-	if (K != EKeys::Gamepad_RightY && (K != EKeys::Gamepad_LeftY || !IsReadingScreen())) return FReply::Unhandled();
+	if (K != EKeys::Gamepad_RightY && K != EKeys::Gamepad_LeftY) return FReply::Unhandled();
 	const float V = FMath::Abs(E.GetAnalogValue()) > 0.2f ? -E.GetAnalogValue() : 0.f;
 	if (V != 0.f && ScrollStick == 0.f) RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SSailFrontEnd::ScrollActive));
 	ScrollStick = V;
@@ -832,11 +828,6 @@ TSharedPtr<SScrollBox> SSailFrontEnd::ActiveScroll() const
 {
 	if (Current() == ESailScreen::Credits) return CreditsScroll;
 	if (Current() == ESailScreen::Logbook) return LogScroll;
-	if (Current() != ESailScreen::World) return nullptr;
-	for (int32 I = 0; I < WorldCards.Num() && I < WorldScrolls.Num(); ++I)
-	{
-		if (WorldCards[I].IsValid() && WorldCards[I]->HasKeyboardFocus()) return WorldScrolls[I];
-	}
 	return nullptr;
 }
 
@@ -844,7 +835,7 @@ EActiveTimerReturnType SSailFrontEnd::ScrollActive(double, float Delta)
 {
 	const TSharedPtr<SScrollBox> Scroll = ActiveScroll();
 	if (!Scroll.IsValid() || ScrollStick == 0.f) { ScrollStick = 0.f; return EActiveTimerReturnType::Stop; }
-	const float Speed = IsReadingScreen() ? 900.f : 260.f;
+	constexpr float Speed = 900.f;
 	Scroll->SetScrollOffset(FMath::Clamp(Scroll->GetScrollOffset() + ScrollStick * Speed * Delta, 0.f, Scroll->GetScrollOffsetOfEnd()));
 	return EActiveTimerReturnType::Continue;
 }
@@ -1251,61 +1242,226 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildTitle(ESailScreen Page)
 
 // ---------------------------------------------------------------- 5.2 World
 
+namespace SailFrontEndImpl
+{
+	// This state belongs to one visit. Only the explicit start button commits a world or changes the run's access.
+	struct FWaterPreview
+	{
+		const SailCatalog::FWorld* World = nullptr;
+		FString Summary, Highlight, Requirement, Facts;
+		TSharedPtr<FSlateBrush> Art;
+		TWeakPtr<SWidget> Row;
+	};
+
+	struct FWaterBrowser
+	{
+		TArray<FWaterPreview> Places;
+		int32 Selected = 0;
+		bool bFree = false, bDetails = false;
+		const FWaterPreview& Place() const { return Places[Selected]; }
+		bool Locked() const { return !bFree && !Place().Requirement.IsEmpty(); }
+		void Select(int32 I)
+		{
+			if (Selected != I) bDetails = false;
+			Selected = I;
+		}
+	};
+
+	FWaterPreview WaterPreview(const SailCatalog::FWorld& W, const FCareerProgress& Career)
+	{
+		FWaterPreview P;
+		P.World = &W;
+		P.Requirement = Career.WorldLockReason(W.Id);
+		if (P.Requirement == TEXT("Not in the career yet")) P.Requirement = TEXT("Outside Career");
+		// The 16:9 loading stills have room for the horizon and hull below the sails.
+		// Galveston and the continuous coast share an art set, so use different views of the bay.
+		const int32 Still = W.Index == 0 ? 4 : W.Index == 4 ? 0 : W.Index == 3 ? 2 : 1;
+		P.Art = TextureBrush(W.LoadingTextures.IsValidIndex(Still) ? W.LoadingTextures[Still] : W.CardTexture);
+		if (W.Index == 0)
+		{
+			P.Summary = TEXT("Learn to leave the dock at Lakeside Yacht Club, then practice tacking on open water.");
+			P.Highlight = TEXT("6 Day Sailor lessons");
+		}
+		else if (W.Index == 1)
+		{
+			P.Summary = TEXT("Cross the Houston Ship Channel in traffic or head out through the Galveston jetties toward Freeport.");
+			P.Highlight = TEXT("45 nm Gulf passage");
+		}
+		else if (W.Index == 3)
+		{
+			P.Summary = TEXT("Leave the Vieux-Port, round the Frioul islands and sail past the limestone cliffs to Cassis.");
+			P.Highlight = TEXT("18 nm coastal passage");
+		}
+		else
+		{
+			P.Summary = TEXT("Sail from Clear Lake through Bolivar Roads to Freeport in one continuous voyage.");
+			P.Highlight = TEXT("105 km along the coast");
+		}
+		TArray<FString> Facts;
+		for (const auto& Fact : W.Facts) Facts.Add(Fact.Key + TEXT(" ") + Fact.Value);
+		P.Facts = FString::Join(Facts, TEXT("   ·   ")).Replace(TEXT("′"), TEXT("'"));
+		return P;
+	}
+}
+
 SSailFrontEnd::FEntry SSailFrontEnd::BuildWorld()
 {
 	using namespace SailUI;
 	using namespace SailFrontEndImpl;
 	FEntry E;
-	TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
-	WorldScrolls.Reset();
-	WorldCards.Reset();
-	// Career 1: worlds open as certificates are earned (all of them in Free Sail).
-	const FCareerProgress Career = SailCareer::Progress();
-	if (!Career.IsWorldOpen(FSailSave::WorldId(Pending.World == 2 ? 1 : Pending.World))) { Pending.World = 0; Pending.LaunchSpot = 0; }
-	for (const SailCatalog::FWorld& W : SailCatalog::Worlds())
+	const auto Browse = MakeShared<FWaterBrowser>();
+	const int32 Forced = USailingSettings::FreeSailArg();
+	Browse->bFree = Forced < 0 ? Pending.bFreeSail : Forced != 0;
+	const FCareerProgress Career(FCareerContent::Get(), SailSaveStore::Progress(), false);
+	// World() maps only the Gulf passage to Galveston. The list position is independent of the save ID.
+	const FString InitialId = SailCatalog::World(Pending.World).Id;
+	for (const auto& W : SailCatalog::Worlds())
 	{
-		if (!SailCatalog::InSliceWorld(W.Index)) continue;   // #399: a slice build shows the slice's places only
-		const FString Locked = Career.WorldLockReason(W.Id);
-		TSharedPtr<FSlateBrush> Art = TextureBrush(W.CardTexture);
-		TSharedRef<SHorizontalBox> Facts = SNew(SHorizontalBox);
-		// #437: labels wrap inside their column, with a gutter, so five facts don't run into each other at 1920 wide.
-		for (const TPair<FString, FString>& F : W.Facts) Facts->AddSlot().FillWidth(1.f).Padding(0.f, 0.f, 10.f, 0.f)[ Fact(F.Key, F.Value, true) ];
-		const int32 Index = W.Index;
-		// Bean's UI feedback (Oct 27): the description scrolls in its 80 px (the wheel over the card, Up and Down, the D-pad,
-		// Page Up and Down, the right stick), with a thin bar that shows only when there is more.
-		TSharedRef<SScrollBox> Scroll = SNew(SScrollBox).ScrollBarThickness(FVector2D(3.f, 3.f)).ScrollBarPadding(FMargin(4.f, 0.f, 0.f, 0.f))
-			+ SScrollBox::Slot().Padding(0.f, 0.f, 8.f, 0.f)[ SailUI::Text(Locked.IsEmpty() ? W.Description : Locked, EType::Body, Locked.IsEmpty() ? Muted : Fg, true) ];
-		TSharedRef<SSailButton> Card = SNew(SSailButton).Padding(FMargin(0.f)).IsEnabled(Locked.IsEmpty()).IsSelected_Lambda([this, Index]() { return Pending.World == Index; })
-			.OnClicked_Lambda([this, Index]() { if (Pending.World != Index) { Pending.World = Index; Pending.LaunchSpot = 0; Pending.LessonId.Reset(); if (Index == 0 && Pending.Mode == ESailMode::Passage) Pending.Mode = ESailMode::Free; } Push(ESailScreen::Launch); })
-		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()
-			[
-				SNew(SOverlay)
-				+ SOverlay::Slot()[ SNew(SBox).HeightOverride(300.f)[ SNew(SImage).Image_Lambda([Art]() { return Art.Get(); }) ] ]
-				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(16.f)[ Pill(Locked.IsEmpty() ? W.Tagline : FString(TEXT("Locked")), W.Index == 0) ]
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(24.f, 20.f, 24.f, 6.f)[ SailUI::Text(W.Name, EType::CardTitle, Fg) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(24.f, 0.f, 24.f, 0.f)[ SNew(SBox).HeightOverride(SailUI::HasOverhaulFonts() ? 99.f : 80.f)[ Scroll ] ]	// three whole lines of either face
-			// "Read more" while the text runs on below the box.
-			+ SVerticalBox::Slot().AutoHeight().Padding(24.f, 2.f, 24.f, 12.f)
-			[
-				SNew(SBox).HeightOverride(18.f).Visibility_Lambda([Scroll]()
-					{ return Scroll->GetScrollOffsetOfEnd() - Scroll->GetScrollOffset() > 1.f ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
-				[ SailUI::Text(TEXT("Read more  \u2193"), EType::Label, Accent) ]
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(24.f, 0.f, 24.f, 22.f)[ Facts ]
-		];
-		WorldScrolls.Add(Scroll);
-		WorldCards.Add(Card);
-		Cards->AddSlot().FillWidth(1.f).Padding(W.Index == 0 ? FMargin(0.f, 0.f, 16.f, 0.f) : FMargin(16.f, 0.f, 0.f, 0.f))[ Card ];
-		if (W.Index == FMath::Min(Pending.World, 1)) E.Focus = Card;
+		if (!SailCatalog::InSliceWorld(W.Index)) continue;
+		if (InitialId == W.Id) Browse->Selected = Browse->Places.Num();
+		Browse->Places.Add(WaterPreview(W, Career));
 	}
-	E.Content = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ Header(TEXT("New session"), TEXT("Choose a world"), 1) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 28.f, 0.f, 0.f)[ Cards ];
-	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Choose")), Prompt(TEXT("\u2191 \u2193"), TEXT("R \u2195"), TEXT("Read more")),
-		Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, TEXT("Worlds load from the same map: switching reloads it"));
+	auto Label = [Browse](auto Get)
+	{
+		return TAttribute<FText>::CreateLambda([Browse, Get]() { return FText::FromString(Get(*Browse)); });
+	};
+	const auto List = SNew(SVerticalBox);
+	const auto Access = SNew(SHorizontalBox);
+	const auto BackToList = FNavigationDelegate::CreateLambda([Browse](EUINavigation) { return Browse->Place().Row.Pin(); });
+	for (bool bFree : { false, true })
+	{
+		const auto Button = SNew(SSailButton).Look(EButtonLook::Chip).Padding(FMargin(26.f, 14.f))
+			.IsEnabled(Forced < 0 || bFree == Browse->bFree)
+			.IsSelected_Lambda([Browse, bFree]() { return bFree == Browse->bFree; })
+			.OnClicked_Lambda([Browse, bFree]() { Browse->bFree = bFree; })
+			[ TextAttr(FText::FromString(bFree ? TEXT("Free Sail") : TEXT("Career")), EType::Button,
+				TAttribute<FSlateColor>::CreateLambda([Browse, bFree]() { return FSlateColor(bFree == Browse->bFree ? PaperInk : Fg); })) ];
+		const auto Nav = MakeShared<FNavigationMetaData>();
+		Nav->SetNavigationCustom(EUINavigation::Down, EUINavigationRule::Custom, BackToList);
+		Button->AddMetadata(Nav);
+		Access->AddSlot().AutoWidth().Padding(8.f, 0.f)[ Button ];
+	}
+	const auto Details = SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(20.f, 14.f))
+		.OnClicked_Lambda([Browse]() { Browse->bDetails = !Browse->bDetails; })
+		[ TextAttr(Label([](const FWaterBrowser& B) { return B.bDetails ? TEXT("Overview") : TEXT("Details"); }), EType::Button, FSlateColor(Fg)) ];
+	const auto Start = SNew(SSailButton).Look(EButtonLook::Primary).Padding(FMargin(26.f, 14.f))
+		.IsEnabled_Lambda([Browse, Forced]() { return !Browse->Locked() || Forced != 0; })
+		.OnClicked_Lambda([this, Browse]()
+		{
+			if (Browse->Locked()) { Browse->bFree = true; return; }
+			const int32 Index = Browse->Place().World->Index;
+			if (SailCatalog::World(Pending.World).Index != Index || Pending.bFreeSail != Browse->bFree)
+			{
+				if (SailCatalog::World(Pending.World).Index != Index) Pending.LaunchSpot = 0;
+				Pending.LessonId.Reset();
+			}
+			Pending.World = Index;
+			Pending.bFreeSail = Browse->bFree;
+			USailingSettings::Get()->RunFreeSail = Browse->bFree ? 1 : 0;
+			if (Pending.Mode == ESailMode::Passage && (!USailSessionSubsystem::HasPassage(Index) ||
+				(Index == 1 && !SailCareer::Progress().IsWorldOpen(FSailSave::WorldId(2))))) Pending.Mode = ESailMode::Free;
+			Push(ESailScreen::Launch);
+		})
+		[ TextAttr(Label([Forced](const FWaterBrowser& B) { return !B.Locked() ? TEXT("Choose start  →") : Forced == 0 ? TEXT("Locked") : TEXT("Try in Free Sail"); }), EType::Button, FSlateColor(AccentInk)) ];
+	const auto DetailsNav = MakeShared<FNavigationMetaData>();
+	DetailsNav->SetNavigationCustom(EUINavigation::Left, EUINavigationRule::Custom, BackToList);
+	DetailsNav->SetNavigationExplicit(EUINavigation::Right, Start);
+	Details->AddMetadata(DetailsNav);
+	const auto StartNav = MakeShared<FNavigationMetaData>();
+	StartNav->SetNavigationExplicit(EUINavigation::Left, Details);
+	Start->AddMetadata(StartNav);
+
+	for (int32 I = 0; I < Browse->Places.Num(); ++I)
+	{
+		FWaterPreview& Place = Browse->Places[I];
+		auto Colour = [Browse, I](FLinearColor Light, FLinearColor Dark)
+		{
+			return TAttribute<FSlateColor>::CreateLambda([Browse, I, Light, Dark]() { return FSlateColor(Browse->Selected == I ? Dark : Light); });
+		};
+		const auto Row = SNew(SSailButton).Look(EButtonLook::Chip).Padding(FMargin(26.f, 16.f))
+			.IsSelected_Lambda([Browse, I]() { return Browse->Selected == I; })
+			.OnFocused_Lambda([Browse, I]() { if (!SailUI::MouseIsActive()) Browse->Select(I); })
+			.OnClicked_Lambda([Browse, I, Start, Details]()
+			{
+				Browse->Select(I);
+				if (!SailUI::MouseIsActive()) FSlateApplication::Get().SetUserFocus(0, Start->IsEnabledNow() ? Start : Details, EFocusCause::Navigation);
+			})
+			[
+				SNew(SBox).VAlign(VAlign_Center)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ TextAttr(FText::FromString(Place.World->Name), EType::CardTitleM, Colour(Fg, PaperInk), true) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 7.f, 0.f, 0.f)
+					[ TextAttr(Label([I](const FWaterBrowser& B)
+						{
+							const auto& P = B.Places[I];
+							return !B.bFree && !P.Requirement.IsEmpty() ? TEXT("Locked  ·  ") + P.World->Tagline : P.World->Tagline;
+						}), EType::Ui, Colour(Muted, PaperMuted), true) ]
+				]
+			];
+		Place.Row = Row;
+		const auto Nav = MakeShared<FNavigationMetaData>();
+		Nav->SetNavigationExplicit(EUINavigation::Right, Forced == 0 && !Place.Requirement.IsEmpty() ? Details : Start);
+		if (I == 0) Nav->SetNavigationExplicit(EUINavigation::Up, Access->GetChildren()->GetChildAt(Forced == 1 ? 1 : 0));
+		Row->AddMetadata(Nav);
+		List->AddSlot().FillHeight(1.f).Padding(0.f, I ? 16.f : 0.f, 0.f, 0.f)[ Row ];
+		if (I == Browse->Selected) E.Focus = Row;
+	}
+
+	const auto Photo = SNew(SBox).Clipping(EWidgetClipping::ClipToBounds)
+		[ SNew(SScaleBox).Stretch(EStretch::ScaleToFill).HAlign(HAlign_Center).VAlign(VAlign_Bottom)
+			[ SNew(SImage).DesiredSizeOverride(FVector2D(1600.f, 900.f)).Image_Lambda([Browse]() { return Browse->Place().Art.Get(); }) ] ];
+	TSharedRef<SVerticalBox> Info = SNew(SVerticalBox);
+	{
+		const FScopedPaper PaperScope;
+		Info->AddSlot().AutoHeight()[ TextAttr(Label([](const FWaterBrowser& B) { return B.Place().Highlight.ToUpper(); }), EType::Eyebrow, FSlateColor(Accent)) ];
+		Info->AddSlot().AutoHeight().Padding(0.f, 6.f)[ TextAttr(Label([](const FWaterBrowser& B) { return B.Place().World->Name; }), EType::CardTitle, FSlateColor(Fg)) ];
+		Info->AddSlot().AutoHeight()[ TextAttr(Label([](const FWaterBrowser& B) { return B.bDetails ? B.Place().World->Description : B.Place().Summary; }), EType::Ui, FSlateColor(Fg), true) ];
+		Info->AddSlot().AutoHeight()[ SNew(SBox).Padding(0.f, 12.f, 0.f, 0.f).Visibility_Lambda([Browse]() { return Browse->bDetails ? EVisibility::Visible : EVisibility::Collapsed; })
+			[ TextAttr(Label([](const FWaterBrowser& B) { return B.Place().Facts; }), EType::Small, FSlateColor(Muted), true) ] ];
+		Info->AddSlot().AutoHeight().Padding(0.f, 16.f)[ SNew(SBox).HeightOverride(1.f)[ SNew(SBorder).BorderImage(Rounded(PaperLine, 0.f)).Padding(0.f) ] ];
+		Info->AddSlot().AutoHeight()[ TextAttr(Label([Forced](const FWaterBrowser& B) -> FString
+			{
+				if (B.Locked()) return B.Place().Requirement + (Forced == 0 ? TEXT("") : TEXT("  ·  Free Sail earns no medals"));
+				return B.bFree ? TEXT("Free Sail  ·  All boats open  ·  No medals") : TEXT("Career  ·  Unlocked boats and waters");
+			}), EType::Ui, FSlateColor(Accent), true) ];
+	}
+	Info->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth()[ Details ]
+		+ SHorizontalBox::Slot().FillWidth(1.f)[ SNew(SSpacer) ]
+		+ SHorizontalBox::Slot().AutoWidth()[ Start ]
+	];
+	E.Content = SNew(SBox).Padding(0.f, 0.f, 0.f, 90.f)
+	[
+		SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+		[
+			SNew(SBox).WidthOverride(1580.f).HeightOverride(830.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 28.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f)[ Header(TEXT("New sail  ·  1 of 5"), TEXT("Choose your waters"), 0) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Access ]
+				]
+				+ SVerticalBox::Slot().FillHeight(1.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(0.39f).Padding(0.f, 0.f, 32.f, 0.f)[ List ]
+					+ SHorizontalBox::Slot().FillWidth(0.61f)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().FillHeight(1.f)[ Photo ]
+						+ SVerticalBox::Slot().AutoHeight()[ PaperSheet(Info, FMargin(30.f, 22.f), RadiusCard, Paper, PaperLine) ]
+					]
+				]
+			]
+		]
+	];
+	E.Footer = PromptBar({ Prompt(TEXT("↑ ↓"), TEXT("D-pad"), TEXT("Browse")), Prompt(TEXT("Enter"), TEXT("A"), TEXT("Select")),
+		Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, TEXT("Preview any location"));
 	return E;
 }
 
