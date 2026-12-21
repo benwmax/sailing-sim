@@ -35,7 +35,7 @@
           "coach": "Look at the masthead fly, flags on shore and ripples on the water. Decide which way the bow must point and where the open water is before anything comes off the cleats."
         },
         {
-          "sim_text": "Cast off the dock lines (T): motor clear; the crew hoists once you're clear of the slip",
+          "sim_text": "Cast off the dock lines: motor clear; the crew hoists once you're clear of the slip",
           "text": "Cast off the dock lines ({key:DockLines}): motor clear; the crew hoists once you're clear of the slip",
           "coach": "Hoist the main first while the bow points into the wind, so it luffs harmlessly. Then release the lines, leaving the one that holds the bow toward your exit until last."
         },
@@ -94,7 +94,7 @@
             "coach": "Look at the flags on shore and the ripples on the water. Decide which way the bow must point and where the open water is before you untie: the sail can only drive you across or away from the wind."
           },
           {
-            "sim_text": "Cast off the dock line (T) with the sail luffing",
+            "sim_text": "Cast off the dock line with the sail luffing",
             "text": "Cast off the dock line ({key:DockLines}) with the sail luffing",
             "coach": "Keep the sheet loose so the sail luffs while you untie and settle in. Push the bow off toward your exit, take the tiller and the sheet, and only then trim in."
           },
@@ -559,7 +559,7 @@
           "coach": "Start luffing several boat lengths out. The keelboat weighs over 800 kg and keeps gliding. If you are too fast, turn away and go around."
         },
         {
-          "sim_text": "Come alongside under 1 knot and get the lines on (T)",
+          "sim_text": "Come alongside under 1 knot and get the lines on",
           "text": "Come alongside under 1 knot and get the lines on ({key:DockLines})",
           "coach": "Step, don't jump, onto the dock with a line, and take a quick turn around a cleat. Make fast with a cleat hitch."
         }
@@ -614,7 +614,7 @@
             "coach": "Let the sheet run a few boat lengths out. A small dinghy is light and stops in a length or two once the sail luffs; if you are still fast, turn away and go around."
           },
           {
-            "sim_text": "Come alongside under 1 knot and get the line on (T)",
+            "sim_text": "Come alongside under 1 knot and get the line on",
             "text": "Come alongside under 1 knot and get the line on ({key:DockLines})",
             "coach": "Raise the daggerboard partway if the water by the dock is shallow. Reach for the dock with a hand, take a turn of the line round a cleat and make it fast with a cleat hitch."
           }

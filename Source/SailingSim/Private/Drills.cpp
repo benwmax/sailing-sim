@@ -50,7 +50,7 @@ void FDrillRunner::Start(ESailingDrill InDrill, const FBoatModel& Boat, double W
 	switch (Drill)
 	{
 	case ESailingDrill::LeaveTheDock:
-		Steps = { TEXT("Check the wind and plan which way you will leave"), TEXT("Cast off the dock lines (T): motor clear; the crew hoists once you're clear of the slip"),
+		Steps = { TEXT("Check the wind and plan which way you will leave"), TEXT("Cast off the dock lines: motor clear; the crew hoists once you're clear of the slip"),
 			TEXT("Sail out without touching the docks or other boats"), TEXT("Get 100 m clear of the marina") };
 		Status = TEXT("You are tied up. Look at the wind arrow before you cast off.");
 		break;
@@ -88,7 +88,7 @@ void FDrillRunner::Start(ESailingDrill InDrill, const FBoatModel& Boat, double W
 	}
 	case ESailingDrill::ReturnAndDock:
 		Steps = { TEXT("Approach the dock on a close reach or heading into the wind"), TEXT("Luff the sails to slow down well before the dock"),
-			TEXT("Come alongside under 1 knot and get the lines on (T)") };
+			TEXT("Come alongside under 1 knot and get the lines on") };
 		Status = TEXT("Plan your approach so you can stop by luffing.");
 		break;
 	default:
@@ -439,14 +439,14 @@ TArray<FString> FDrillRunner::DinghySteps(ESailingDrill InDrill)
 	switch (InDrill)
 	{
 	case ESailingDrill::LeaveTheDock:
-		return { TEXT("Check the wind and plan which way you will leave"), TEXT("Cast off the dock line (T) with the sail luffing"),
+		return { TEXT("Check the wind and plan which way you will leave"), TEXT("Cast off the dock line with the sail luffing"),
 			TEXT("Sail out without touching the docks or other boats"), TEXT("Get 100 m clear of the marina") };
 	case ESailingDrill::CrewOverboardQuickStop:
 		return { TEXT("Shout \"Crew overboard!\" and head up into the wind at once"), TEXT("Keep turning: tack, ease the sheet, and circle the person"),
 			TEXT("Approach slowly and stop alongside them") };
 	case ESailingDrill::ReturnAndDock:
 		return { TEXT("Approach the dock on a close reach or heading into the wind"), TEXT("Let the sheet go to slow down well before the dock"),
-			TEXT("Come alongside under 1 knot and get the line on (T)") };
+			TEXT("Come alongside under 1 knot and get the line on") };
 	default:
 		return {};
 	}
