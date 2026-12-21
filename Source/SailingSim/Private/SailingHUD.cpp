@@ -1222,17 +1222,17 @@ void ASailingHUD::DrawChart(const ASailboatPawn& Boat, bool bInMenu)
 	DrawRect(Ink, BX, BY, BarPx, 4.f * UIScale);
 	DrawText(Zoom > 3.0 ? TEXT("1 nautical mile") : TEXT("0.1 nautical mile"), Ink, BX, BY - 18.f * UIScale, Small, UIScale);
 
-	// Title block and keys.
-	const float TB = bInMenu ? 140.f : 10.f;
-	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.85f), 10.f * UIScale, TB * UIScale, 520.f * UIScale, (bInMenu ? 66.f : 92.f) * UIScale);
+	// The Chart tab supplies a scalable legend and controls in Slate.
+	if (bInMenu) return;
+	const float TB = 10.f;
+	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.85f), 10.f * UIScale, TB * UIScale, 520.f * UIScale, 92.f * UIScale);
 	Text(FString::Printf(TEXT("%s  (NOAA ENC)  soundings in feet at MLLW"), *Lake.LakeName), 20.f, TB + 6.f, Ink, 0.95f);
 	FTideEvent Next;
 	const bool bNext = GM->GetNextTide(Next);
 	const int32 NextMin = bNext ? int32(FMath::Fmod((Next.Time + GM->GetUtcOffsetHours() * 3600.0) / 60.0, 1440.0)) : 0;
 	Text(FString::Printf(TEXT("Tide %+.1f ft%s   Not for navigation"), GM->GetTideHeight() / 0.3048,
 		bNext ? *FString::Printf(TEXT(", %s %02d:%02d"), Next.Type == FTideEvent::High ? TEXT("high") : TEXT("low"), NextMin / 60, NextMin % 60) : TEXT("")), 20.f, TB + 30.f, Ink, 0.85f);
-	// (The game menu's prompt bar lists its keys.)
-	if (!bInMenu) Text(TEXT("Mouse pans, wheel zooms, P closes.  U bearing on what the camera faces,  O GPS,  I clear the plot"), 20.f, 64.f, Ink, 0.7f);
+	Text(TEXT("Mouse pans, wheel zooms, P closes.  U bearing on what the camera faces,  O GPS,  I clear the plot"), 20.f, 64.f, Ink, 0.7f);
 }
 
 void ASailingHUD::DrawInstruments(const ASailboatPawn& Boat)

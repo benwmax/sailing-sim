@@ -116,6 +116,8 @@ public:
 	static int32 StepGameMenuTab(int32 Index, int32 Dir);
 	/** The game menu pauses the sail, except in a race (the plan's rule: a race's clock never stops for a menu). */
 	static bool GameMenuPauses(ESailMode Mode);
+	/** GPS and Clear Plot have chart-only buttons when unassigned and available. */
+	static FKey ChartPadKey(const TArray<struct FSailingKeyBinding>& Bindings, FName Action);
 	bool IsGameMenu() const { return bGameMenu; }
 	/** The Handbook's page on show ("tip:<id>", "term:<term>" or empty) and whether its list is the glossary. */
 	const FString& GetHandbookPick() const { return HandbookPick; }
@@ -162,6 +164,7 @@ private:
 	FEntry BuildLesson();
 	/** The game menu's Chart tab: the chart itself is the HUD's canvas (ASailingHUD::DrawChart); this page is its keys. */
 	FEntry BuildChart();
+	void ConfirmClearPlot();
 	/** The game menu: the tab strip over a tab's page (and its prompts for the tabs and closing). */
 	void WrapGameMenu(FEntry& E);
 	/** A screen's header, or nothing in the game menu (its tab strip names the page). */

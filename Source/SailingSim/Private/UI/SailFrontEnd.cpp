@@ -575,6 +575,8 @@ struct FSailControlsUndo
 
 FReply SSailFrontEnd::OnPreviewKeyDown(const FGeometry&, const FKeyEvent& E)
 {
+	// A mouse click can leave focus on a chart button. Route A to the displayed chart action first.
+	if (ShowsChart() && E.GetKey() == EKeys::Gamepad_FaceButton_Bottom) return GameMenuKeyDown(E);
 	if (Current() == ESailScreen::BoatCommands)
 	{
 		const FKey K = E.GetKey();
@@ -3714,6 +3716,32 @@ void SSailFrontEnd::WrapGameMenu(FEntry& E)
 		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 14.f, 0.f, 0.f)[ E.Content.ToSharedRef() ];
 }
 
+// Chart-only defaults. An explicit binding (including a tab shortcut) takes priority.
+FKey SSailFrontEnd::ChartPadKey(const TArray<FSailingKeyBinding>& Bindings, FName Action)
+{
+	if (Action != TEXT("Gps") && Action != TEXT("ClearPlot")) return EKeys::Invalid;
+	auto Pad = [&Bindings](FName Name) { return SailingBindings::Find(Bindings, Name, false, SailingBindings::EColumn::Gamepad); };
+	const FKey Assigned = Pad(Action);
+	if (Assigned.IsValid()) return Assigned;
+	const FKey DefaultKey = Action == TEXT("Gps") ? EKeys::Gamepad_FaceButton_Left : EKeys::Gamepad_FaceButton_Bottom;
+	for (FName Other : { FName(TEXT("Gps")), FName(TEXT("ClearPlot")), FName(TEXT("GameMenu")), FName(TEXT("Chart")), FName(TEXT("Logbook")) })
+	{
+		if (Pad(Other) == DefaultKey) return EKeys::Invalid;
+	}
+	return DefaultKey;
+}
+
+void SSailFrontEnd::ConfirmClearPlot()
+{
+	ChartStick = FVector2D::ZeroVector;
+	ChartZoomStick = 0.f;
+	ChartZoomCarry = 0.f;
+	Confirm(TEXT("Clear the plot and restart dead reckoning from your current position?"), TEXT("Clear plot"), [this]()
+	{
+		if (auto* Boat = Pawn(); Boat && ShowsChart()) Boat->ChartCommand(TEXT("ClearPlot"));
+	});
+}
+
 FReply SSailFrontEnd::GameMenuKeyDown(const FKeyEvent& Event)
 {
 	if (!bGameMenu || ListeningRow >= 0) return FReply::Unhandled();
@@ -3748,15 +3776,14 @@ FReply SSailFrontEnd::GameMenuKeyDown(const FKeyEvent& Event)
 	ASailboatPawn* P = ShowsChart() ? Pawn() : nullptr;
 	if (!P || !P->IsChartOpen()) return FReply::Unhandled();
 	// The chart's own keys: the GPS and the plot as on the water; the arrows pan, + and - zoom, Home or C re-centres.
-	if (Bound(TEXT("Gps"))) { P->ChartCommand(TEXT("Gps")); return FReply::Handled(); }
-	if (Bound(TEXT("ClearPlot")))
+	if (Bound(TEXT("Gps")) || K == ChartPadKey(Bindings, TEXT("Gps")))
 	{
-		ChartStick = FVector2D::ZeroVector;
-		ChartZoomStick = 0.f;
-		Confirm(TEXT("Clear the plot and restart dead reckoning from your current position?"), TEXT("Clear plot"), [this]()
-		{
-			if (auto* Boat = Pawn(); Boat && ShowsChart()) Boat->ChartCommand(TEXT("ClearPlot"));
-		});
+		if (!Event.IsRepeat()) P->ChartCommand(TEXT("Gps"));
+		return FReply::Handled();
+	}
+	if (Bound(TEXT("ClearPlot")) || K == ChartPadKey(Bindings, TEXT("ClearPlot")))
+	{
+		if (!Event.IsRepeat()) ConfirmClearPlot();
 		return FReply::Handled();
 	}
 	if (K == EKeys::Home || K == EKeys::C || K == EKeys::Gamepad_FaceButton_Top) { P->ChartCommand(TEXT("ChartCentre")); return FReply::Handled(); }
@@ -3795,15 +3822,89 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildChart()
 	const ASailboatPawn* P = Pawn();
 	if (P && P->HasChart())
 	{
-		// The chart is the HUD's canvas under this page (ASailingHUD::DrawChart): the page itself is clear, and takes the
-		// drag and the wheel (OnMouseMove, OnMouseWheel) and the keys (GameMenuKeyDown).
-		E.Content = SNew(SBox);
-		const bool bPad = UsingGamepad();
-		auto L = [bPad](const TCHAR* Action) { return SailingBindings::Label(Action, false, bPad); };
-		E.Footer = PromptBar({ Prompt(TEXT("Drag"), TEXT("L stick"), TEXT("Move")), Prompt(TEXT("Wheel"), TEXT("LT / RT"), TEXT("Zoom")),
-			Prompt(TEXT("C"), TEXT("Y"), TEXT("Back to her")), Prompt(L(TEXT("Gps")), L(TEXT("Gps")), TEXT("GPS")),
-			Prompt(L(TEXT("ClearPlot")), L(TEXT("ClearPlot")), TEXT("Clear the plot")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Close")) },
-			FString::Printf(TEXT("Bearings are taken on the water: face the mark and press %s"), *L(TEXT("Bearing"))));
+		// Leave the chart surface free for dragging. Slate keeps the legend aligned with
+		// the tab strip and scales the text independently of the map zoom.
+		const ASailingGameMode* GM = GameMode();
+		const bool bTidal = GM && GM->GetLake().IsTidal();
+		TSharedRef<SVerticalBox> Legend = SNew(SVerticalBox);
+		Legend->AddSlot().AutoHeight()
+		[ SailUI::Text(GM ? GM->GetLake().LakeName : FString(TEXT("Chart")), EType::CardTitleS, Fg) ];
+		if (bTidal)
+		{
+			Legend->AddSlot().AutoHeight().Padding(0.f, 4.f)
+			[ TextAttr(TAttribute<FText>::CreateLambda([this]()
+			{
+				const ASailingGameMode* Mode = GameMode();
+				if (!Mode) return FText::GetEmpty();
+				FString Tide = FString::Printf(TEXT("Tide %+.1f ft"), Mode->GetTideHeight() / 0.3048);
+				Sailing::FTideEvent Next;
+				if (Mode->GetNextTide(Next))
+				{
+					const int32 Minutes = (FMath::FloorToInt(Next.Time / 60.0) + Mode->GetUtcOffsetHours() * 60) % 1440;
+					const int32 Local = (Minutes + 1440) % 1440;
+					Tide += FString::Printf(TEXT("  ·  Next %s %02d:%02d"), Next.Type == Sailing::FTideEvent::High ? TEXT("high") : TEXT("low"), Local / 60, Local % 60);
+				}
+				return FText::FromString(Tide);
+			}), EType::Ui, FSlateColor(Accent)) ];
+		}
+		Legend->AddSlot().AutoHeight()
+		[ SailUI::Text(bTidal ? TEXT("NOAA ENC  ·  Depths in feet at MLLW") : TEXT("Depths in feet"), EType::Small, Muted) ];
+		Legend->AddSlot().AutoHeight()[ SailUI::Text(TEXT("North up  ·  Not for navigation"), EType::Small, Muted) ];
+		const FString Bearing = SailingBindings::Label(TEXT("Bearing"), false, false);
+		auto BearingHint = [](const FString& Key)
+		{
+			return Key == TEXT("?") ? FString(TEXT("Assign a bearing key in Controls.")) :
+				FString::Printf(TEXT("On the water, face a mark and press %s to take a bearing."), *Key);
+		};
+		const FString KeyboardHint = BearingHint(Bearing);
+		const FString PadHint = BearingHint(SailingBindings::Label(TEXT("Bearing"), false, true));
+		E.Content = SNew(SHorizontalBox).Visibility(EVisibility::HitTestInvisible)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)[ PanelBox(Legend, FMargin(18.f, 12.f)) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ SNew(SSpacer) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)
+			[ SNew(SBox).WidthOverride(354.f)
+				[ PanelBox(TextAttr(TAttribute<FText>::CreateLambda([KeyboardHint, PadHint]()
+				{
+					return FText::FromString(UsingGamepad() ? PadHint : KeyboardHint);
+				}), EType::Small, FSlateColor(Fg), true), FMargin(16.f, 12.f)) ] ];
+
+		TSharedRef<SHorizontalBox> Tools = SNew(SHorizontalBox);
+		auto Control = [](const FString& Keyboard, const FString& Pad, TAttribute<FText> Label)
+		{
+			return SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)[ KeyCap(Keyboard, Pad) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ TextAttr(Label, EType::Ui, FSlateColor(Fg)) ];
+		};
+		Tools->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 24.f, 0.f)
+		[ Control(TEXT("Drag"), TEXT("L stick"), FText::FromString(TEXT("Pan"))) ];
+		Tools->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 24.f, 0.f)
+		[ Control(TEXT("Wheel"), TEXT("LT / RT"), FText::FromString(TEXT("Zoom"))) ];
+		auto Action = [this, Tools, Control](FName Name, TAttribute<FText> Label)
+		{
+			const bool bCenter = Name == TEXT("ChartCentre");
+			const FKey Pad = bCenter ? EKeys::Gamepad_FaceButton_Top : ChartPadKey(GetDefault<USailingInputSettings>()->GetBindings(), Name);
+			const FString Key = bCenter ? FString(TEXT("C")) : SailingBindings::Label(Name, false, false);
+			Tools->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f)
+			[
+				SNew(SSailButton).Look(EButtonLook::Chip).Padding(FMargin(14.f, 7.f)).OnClicked_Lambda([this, Name]()
+				{
+					if (Name == TEXT("ClearPlot")) ConfirmClearPlot();
+					else if (ASailboatPawn* Boat = Pawn()) Boat->ChartCommand(Name);
+				})
+				[ Control(Key, Pad.IsValid() ? SailingBindings::PadLabel(Pad) : Key, Label) ]
+			];
+		};
+		Action(TEXT("ChartCentre"), FText::FromString(TEXT("Recenter")));
+		Action(TEXT("Gps"), TAttribute<FText>::CreateLambda([this]()
+		{
+			const ASailboatPawn* Boat = Pawn();
+			return FText::FromString(Boat && Boat->IsGpsShown() ? TEXT("GPS on") : TEXT("GPS off"));
+		}));
+		Action(TEXT("ClearPlot"), FText::FromString(TEXT("Clear plot…")));
+		Tools->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(18.f, 0.f, 0.f, 0.f)
+		[ Control(TEXT("Esc"), TEXT("B"), FText::FromString(TEXT("Close"))) ];
+		E.Footer = SNew(SBorder).BorderImage(Rounded(PanelSolid, 0.f)).Padding(FMargin(SafeX, 10.f))
+		[ SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Center)[ Tools ] ];
 		return E;
 	}
 	// The lake has no chart (charts are the coast's NOAA ENC): the tab says so, rather than going missing.
@@ -3811,8 +3912,8 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildChart()
 	PaperScope.Emplace();
 	const TSharedRef<SWidget> Sheet = PanelBox(SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Chart"), EType::Eyebrow, Accent) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 12.f)[ SailUI::Text(TEXT("No chart for this water"), EType::CardTitle, Fg) ]
-		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Charts are for the coast: sail Galveston Bay or the Gulf to navigate by the chart, with bearings, a fix and dead reckoning. On the lake, the minimap shows where you are."), EType::Body, Muted, true) ],
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 12.f)[ SailUI::Text(TEXT("No chart for this lake"), EType::CardTitle, Fg) ]
+		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Use the minimap to find your position on the lake. For coastal charts and bearing practice, sail Galveston Bay or the Gulf."), EType::Body, Muted, true) ],
 		FMargin(26.f, 22.f));
 	PaperScope.Reset();
 	E.Content = SNew(SBox).HAlign(HAlign_Left).VAlign(VAlign_Top)[ SNew(SBox).WidthOverride(620.f)[ Sheet ] ];
