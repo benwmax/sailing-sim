@@ -269,6 +269,7 @@ private:
 	FString QuizMedalLesson, QuizCertificateName;
 	// Restore the title button that opened a page when backing out of it.
 	TOptional<ESailScreen> TitleReturn;
+	TOptional<ESailScreen> PauseReturn;
 	TFunction<void()> ConfirmAction, ConfirmNoAction;
 	// Screen transitions (3.3): a 180 ms fade with a 24 px slide.
 	double TransitionStart = 0.0;

@@ -1109,6 +1109,43 @@ bool FSailingUIConditionsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIPauseTest, "SailingSim.UI.Pause", UIFlags)
+bool FSailingUIPauseTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	bool bResumed = false;
+	const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Pause).OnClose_Lambda([&bResumed]() { bResumed = true; });
+	auto Press = [&](const TCHAR* Label)
+	{
+		const auto Button = FindMenuButton(F, Label);
+		return TestTrue(Label, Button && Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_FaceButton_Bottom,
+			FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+	};
+	TestTrue(TEXT("Resume is the default"), F->FocusTarget() == FindMenuButton(F, TEXT("Resume")));
+	TArray<FString> Texts;
+	CollectTexts(F, Texts);
+	TestTrue(TEXT("Chart pause state is visible before opening"), Texts.Contains(TEXT("STAYS PAUSED")) && FindMenuButton(F, TEXT("Chart")));
+	struct FPage { const TCHAR* Label; ESailScreen Screen; };
+	for (const auto& Page : { FPage{ TEXT("Change conditions"), ESailScreen::ConditionsInGame },
+		FPage{ TEXT("Logbook"), ESailScreen::Logbook }, FPage{ TEXT("Handbook"), ESailScreen::Handbook },
+		FPage{ TEXT("Settings"), ESailScreen::Settings }, FPage{ TEXT("Controls"), ESailScreen::Controls } })
+	{
+		if (!Press(Page.Label) || !TestTrue(TEXT("Opens requested page"), F->Current() == Page.Screen)) return false;
+		F->Pop();
+		TestTrue(TEXT("Back restores the originating pause row"), F->Current() == ESailScreen::Pause && F->FocusTarget() == FindMenuButton(F, Page.Label));
+	}
+	for (const TCHAR* Label : { TEXT("Restart from launch spot"), TEXT("Quit to title") })
+	{
+		if (!Press(Label) || !TestTrue(TEXT("Confirmation required"), F->Current() == ESailScreen::Confirm)) return false;
+		TestTrue(TEXT("Cancel stays the default"), F->FocusTarget() == FindMenuButton(F, TEXT("Cancel")));
+		if (!Press(TEXT("Cancel"))) return false;
+		TestTrue(TEXT("Cancel leaves the sail paused"), F->Current() == ESailScreen::Pause && !bResumed);
+	}
+	Press(TEXT("Resume"));
+	TestTrue(TEXT("Resume closes Pause"), bResumed);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIActivityTest, "SailingSim.UI.Activity", UIFlags)
 bool FSailingUIActivityTest::RunTest(const FString&)
 {
