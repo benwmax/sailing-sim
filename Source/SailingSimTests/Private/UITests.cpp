@@ -470,6 +470,73 @@ bool FSailControlsReviewTest::RunTest(const FString&)
 	Click(TEXT("Use Classic"));
 	Click(TEXT("Undo last change"));
 	TestTrue(TEXT("Undo restores the full layout"), SailingBindings::Find(Inputs->Bindings, TEXT("Hike"), false, SailingBindings::EColumn::Keyboard) == EKeys::SpaceBar);
+	// Controller presets replace only gamepad inputs and retain keyboard edits after config reload.
+	Click(TEXT("D"));
+	Capture(EKeys::A);
+	Click(TEXT("Swap"));
+	Click(TEXT("Helm"));
+	TestTrue(TEXT("Controller changes are reviewed"), F->Current() == ESailScreen::Confirm);
+	Click(TEXT("Use Helm"));
+	Inputs->AddMissingActions();
+	auto Pad = [&](FName Action, bool bNeg = false)
+	{
+		return SailingBindings::Find(Inputs->Bindings, Action, bNeg, SailingBindings::EColumn::Gamepad);
+	};
+	TestEqual(TEXT("Keyboard edits survive Helm"), Starboard(), EKeys::A);
+	TestEqual(TEXT("Helm hike out"), Pad(TEXT("Hike")), EKeys::Gamepad_FaceButton_Bottom);
+	TestEqual(TEXT("Helm move in"), Pad(TEXT("Hike"), true), EKeys::Gamepad_FaceButton_Right);
+	TestEqual(TEXT("Helm backstay on"), Pad(TEXT("Backstay")), EKeys::Gamepad_DPad_Up);
+	TestEqual(TEXT("Helm backstay ease"), Pad(TEXT("Backstay"), true), EKeys::Gamepad_DPad_Down);
+	TestEqual(TEXT("Helm recovery stays on A"), SailingBindings::RightingPadKey(Inputs->Bindings), EKeys::Gamepad_FaceButton_Bottom);
+	TestEqual(TEXT("Commands replace learning"), Pad(TEXT("BoatCommands")), EKeys::Gamepad_FaceButton_Top);
+	TestFalse(TEXT("Y does not also toggle learning"), Pad(TEXT("ToggleLearning")).IsValid());
+	TestEqual(TEXT("Station Y still advances"), Pad(TEXT("Station")), EKeys::Gamepad_FaceButton_Top);
+	TestEqual(TEXT("Photo Y still orbits"), Pad(TEXT("PhotoOrbit")), EKeys::Gamepad_FaceButton_Top);
+	TestTrue(TEXT("Command button shown"), FindMenuButton(F, TEXT("Y")).IsValid());
+	Click(TEXT("Original"));
+	Click(TEXT("Original"));
+	TestEqual(TEXT("Original hike"), Pad(TEXT("Hike")), EKeys::Gamepad_DPad_Up);
+	TestEqual(TEXT("Original learning"), Pad(TEXT("ToggleLearning")), EKeys::Gamepad_FaceButton_Top);
+	TestEqual(TEXT("Original preserves keyboard"), Starboard(), EKeys::A);
+	Click(TEXT("Undo last change"));
+	TestEqual(TEXT("Undo restores Helm"), Pad(TEXT("BoatCommands")), EKeys::Gamepad_FaceButton_Top);
+	Click(TEXT("Camera & photo"));
+	TestTrue(TEXT("Camera tap labeled"), FindMenuButton(F, TEXT("Tap · Right stick press")).IsValid());
+	Click(TEXT("Deck & crew"));
+	TestTrue(TEXT("Dock lines hold labeled"), FindMenuButton(F, TEXT("Hold 0.5 s · Right stick press")).IsValid());
+	TestTrue(TEXT("Contextual recovery labeled"), FindMenuButton(F, TEXT("A · capsized")).IsValid());
+	Click(TEXT("Menus & help"));
+	TestTrue(TEXT("View tap labeled"), FindMenuButton(F, TEXT("Tap · View")).IsValid());
+	bool bClosed = false;
+	auto Picker = SNew(SSailFrontEnd).Start(ESailScreen::BoatCommands).Player(Player).OnClose(FSimpleDelegate::CreateLambda([&]() { bClosed = true; }));
+	const auto& Config = Boat->GetBoatModel().GetConfig();
+	TestEqual(TEXT("Neutral only on motorized boats"), FindMenuButton(Picker, TEXT("Engine neutral")).IsValid(), !Config.Engines.empty());
+	TestEqual(TEXT("Reef only where equipped"), FindMenuButton(Picker, TEXT("Cycle reef")).IsValid(), !Config.ReefLuffFraction.empty());
+	TestEqual(TEXT("Spinnaker only where equipped"), FindMenuButton(Picker, TEXT("Spinnaker up / down")).IsValid(), Config.HasSpinnaker());
+	TestEqual(TEXT("Board only where equipped"), FindMenuButton(Picker, TEXT("Board up / down")).IsValid(), Config.HasBoard());
+	Picker->OnPreviewKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_FaceButton_Right, FModifierKeysState(), 0, false, 0, 0));
+	TestTrue(TEXT("B cancels commands"), bClosed);
+	auto Chart = SNew(SSailFrontEnd).Start(ESailScreen::Chart).GameMenu(true).Player(Player);
+	auto Clear = [&]() { Chart->OnKeyDown(FGeometry(), FKeyEvent(EKeys::I, FModifierKeysState(), 0, false, 0, 0)); };
+	Clear();
+	TestTrue(TEXT("No clear command without an open chart"), Chart->Current() == ESailScreen::Chart);
+	Boat->SetChartOpenFromUI(true);
+	Clear();
+	TestTrue(TEXT("Clear plot needs a decision"), Chart->Current() == ESailScreen::Confirm);
+	TestTrue(TEXT("Cancel focused by default"), Chart->FocusTarget() == FindMenuButton(Chart, TEXT("Cancel")));
+	Chart->Pop();
+	TestTrue(TEXT("Cancel returns to chart"), Chart->ShowsChart());
+	Clear();
+	if (auto Yes = FindMenuButton(Chart, TEXT("Clear plot")))
+		Yes->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0));
+	TestTrue(TEXT("Confirmed clear returns to chart"), Chart->ShowsChart());
+	Boat->SetChartOpenFromUI(false);
+	auto Before = Boat->GetControls();
+	Before.Throttle = 0.8;
+	Before.ThrottleSplit = -0.3;
+	Boat->SetTrafficControls(Before);
+	Boat->RunBoatCommand(TEXT("EngineNeutral"));
+	TestTrue(TEXT("Neutral clears both engines"), Boat->GetControls().Throttle == 0 && Boat->GetControls().ThrottleSplit == 0);
 	return true;
 }
 

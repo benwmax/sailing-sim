@@ -73,6 +73,8 @@ namespace SailingBindings
 
 	/** The row's key in a column (the first binding), or an invalid key. */
 	SAILINGSIM_API FKey Find(const TArray<FSailingKeyBinding>& Bindings, FName Action, bool bNegative, EColumn Column);
+	/** Replace only the pad bindings. Keyboard and mouse customizations survive a preset change. */
+	SAILINGSIM_API void ControllerPreset(TArray<FSailingKeyBinding>& Keys, const TArray<FSailingKeyBinding>& Defaults, bool bHelm);
 	/** The stick or trigger that drives this row on the pad, or an invalid key. Sticks drive both directions, triggers one. */
 	SAILINGSIM_API FKey FindPadAxis(const TArray<FSailingKeyBinding>& Bindings, FName Action, bool bNegative);
 
@@ -121,7 +123,7 @@ namespace SailingBindings
 	/** The Classic keys preset: the defaults with every move undone (the layout before Dec 8 2026). */
 	SAILINGSIM_API TArray<FSailingKeyBinding> ClassicKeys(const TArray<FSailingKeyBinding>& Defaults);
 	/**
-	 * The controller's righting button: Righting's own button if the player gave it one, else the backstay's ease (A),
+	 * The controller's righting button: Righting's own button if the player gave it one, else Helm's hike-out A or the original backstay ease,
 	 * which does nothing while she is on her side. Pressed while capsized, it rights her (ASailboatPawn::PollPadRighting).
 	 */
 	SAILINGSIM_API FKey RightingPadKey(const TArray<FSailingKeyBinding>& Bindings);

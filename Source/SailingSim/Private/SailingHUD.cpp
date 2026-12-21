@@ -199,6 +199,11 @@ void ASailingHUD::BeginPlay()
 			FrontEnd->OpenCustomize(BoatArg);
 			return;
 		}
+		if (Screen == TEXT("BoatCommands"))
+		{
+			OpenFrontEnd(ESailScreen::BoatCommands);
+			return;
+		}
 		if (Screen == TEXT("Feedback"))
 		{
 			// Like Pause: 4 s in, so the view behind it is the sailing.
@@ -438,7 +443,7 @@ void ASailingHUD::CloseSplash()
 void ASailingHUD::OpenFrontEnd(ESailScreen Screen)
 {
 	using namespace SailingHUDLocal;
-	if (ASailboatPawn* Pawn = Cast<ASailboatPawn>(PlayerOwner->GetPawn()); Pawn && Screen != ESailScreen::Pause) Pawn->SetHeldByUI(true);
+	if (ASailboatPawn* Pawn = Cast<ASailboatPawn>(PlayerOwner->GetPawn()); Pawn && Screen != ESailScreen::Pause && Screen != ESailScreen::BoatCommands) Pawn->SetHeldByUI(true);
 	Loading.Reset();
 	FrontEnd = SNew(SSailFrontEnd).Start(Screen).Player(PlayerOwner).OnClose(FSimpleDelegate::CreateUObject(this, &ASailingHUD::CloseFrontEnd));
 	// The input mode's focus lands later than the menus' own: aim it at the screen's default too, not the menus' root.

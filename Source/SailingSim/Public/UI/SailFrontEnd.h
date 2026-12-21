@@ -26,7 +26,7 @@ class APlayerController;
 enum class ESailScreen : uint8 { Title, World, Launch, Boat, Conditions, Mode, Pause, ConditionsInGame, Settings, Controls, Confirm, Briefing, Quiz, Credits, Career, Gallery, Feedback, FirstLaunch, Customize, Components, Logbook,
 	/** The game menu's own pages (HUD coaching plan slices 3 and 4, docs/game-menu/): the lesson running, the chart and
 	 *  the sailor's handbook. */
-	Lesson, Chart, Handbook };
+	Lesson, Chart, Handbook, BoatCommands };
 
 struct FCareerLesson;
 
@@ -146,6 +146,8 @@ private:
 	FEntry BuildPause();
 	FEntry BuildSettings();
 	FEntry BuildControls();
+	FEntry BuildBoatCommands();
+	bool bCommandStickReady = true;
 	FEntry BuildConfirm();
 	/** Graphics G7: the drill's briefing (Content/Learning) and the quiz after it. */
 	FEntry BuildBriefing();

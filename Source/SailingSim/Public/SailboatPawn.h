@@ -324,6 +324,8 @@ public:
 	void ZoomChart(float Notches);
 	/** The Chart tab's commands that need no view of the water: the GPS on the chart, clearing the plot, back to her. */
 	void ChartCommand(FName Action);
+	void RunBoatCommand(FName Action);
+	void CommandSteer(float Value) { HeldAxes.FindOrAdd(TEXT("Tiller")) = Value; }
 	void SetPhotoFromUI(bool bOn) { SetPhoto(bOn); }
 	// Graphics G4: the Controls screen rebinds through the same rows the old keys screen used (swaps on a conflict).
 	void UIBuildKeyRows() { BuildKeyRows(); }
@@ -1205,6 +1207,8 @@ private:
 
 	/** Held axis values from the input system, applied each frame as rates. */
 	TMap<FName, float> HeldAxes;
+	bool bWaitThrottleCenter = false;
+	bool bRecoveryHeld = false;
 	float KeyboardTiller = 0.f;
 	double LastManualTrimTime = -100.0;
 	double LastManualHikeTime = -100.0; // the player's own hike key: the crew's reflex leaves the hike alone this long after it

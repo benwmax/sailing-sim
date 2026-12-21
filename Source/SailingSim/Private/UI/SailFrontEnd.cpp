@@ -1,4 +1,5 @@
 #include "UI/SailFrontEnd.h"
+#include "SailInputDiagram.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "BenchRunner.h"
 #include "SailingSim.h"
@@ -14,6 +15,7 @@
 #include "Widgets/SViewport.h"
 #include "Widgets/SWindow.h"
 #include "SailboatPawn.h"
+#include "BoatModel.h"
 #include "SailingHUD.h"
 #include "SailingGameMode.h"
 #include "SailingSettings.h"
@@ -293,7 +295,7 @@ void SSailFrontEnd::Construct(const FArguments& A)
 	USailSessionSubsystem* Session = Player.IsValid() ? USailSessionSubsystem::Get(Player.Get()) : nullptr;
 	bGameMenu = A._GameMenu && GameMenuTabIndex(A._Start) != INDEX_NONE;
 	if (!A._HandbookTip.IsEmpty()) HandbookPick = TEXT("tip:") + A._HandbookTip;
-	const bool bInGame = A._Start == ESailScreen::Pause || A._Start == ESailScreen::Briefing || A._Start == ESailScreen::Quiz || bGameMenu;
+	const bool bInGame = A._Start == ESailScreen::BoatCommands || A._Start == ESailScreen::Pause || A._Start == ESailScreen::Briefing || A._Start == ESailScreen::Quiz || bGameMenu;
 	// The menus' choices carry over when they close and open again before a cast off (the title's Logbook and back).
 	Pending = Session && Session->bHasActive ? Session->Active : Session && Session->bHasPending && !bInGame ? Session->Pending : USailSessionSubsystem::MakeDefault();
 	bMenusInGame = bInGame;
@@ -566,6 +568,22 @@ struct FSailControlsUndo
 
 FReply SSailFrontEnd::OnPreviewKeyDown(const FGeometry&, const FKeyEvent& E)
 {
+	if (Current() == ESailScreen::BoatCommands)
+	{
+		const FKey K = E.GetKey();
+		if (K == EKeys::Gamepad_LeftStick_Up || K == EKeys::Gamepad_LeftStick_Down || K == EKeys::Gamepad_LeftStick_Left
+			|| K == EKeys::Gamepad_LeftStick_Right || (E.IsRepeat() && SailUI::IsConfirmKey(K))) return FReply::Handled();
+		const auto& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
+		const bool bPause = K == SailingBindings::Find(Bindings, TEXT("Menu"), false, SailingBindings::EColumn::Gamepad);
+		if (SailUI::IsBackKey(K) || bPause)
+		{
+			auto* Hud = Player.IsValid() ? Player->GetHUD<ASailingHUD>() : nullptr;
+			if (auto* Boat = Pawn()) Boat->CommandSteer(0.f);
+			Close();
+			if (bPause && Hud) Hud->OpenPause();
+			return FReply::Handled();
+		}
+	}
 	if (ListeningRow < 0 || Current() != ESailScreen::Controls) return FReply::Unhandled();
 	if (E.IsRepeat()) return FReply::Handled();
 	const FKey K = E.GetKey();
@@ -739,6 +757,24 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 
 FReply SSailFrontEnd::OnAnalogValueChanged(const FGeometry&, const FAnalogInputEvent& E)
 {
+	if (Current() == ESailScreen::BoatCommands)
+	{
+		const float V = E.GetAnalogValue();
+		if (E.GetKey() == EKeys::Gamepad_LeftX)
+		{
+			if (auto* Boat = Pawn()) Boat->CommandSteer(FMath::Abs(V) > 0.15f ? V : 0.f);
+		}
+		if (E.GetKey() == EKeys::Gamepad_RightY)
+		{
+			if (FMath::Abs(V) < 0.3f) bCommandStickReady = true;
+			if (bCommandStickReady && FMath::Abs(V) > 0.65f)
+			{
+				bCommandStickReady = false;
+				return FReply::Handled().SetNavigation(V > 0 ? EUINavigation::Up : EUINavigation::Down, ENavigationGenesis::Controller);
+			}
+		}
+		return FReply::Handled();
+	}
 	if (ShowsChart())
 	{
 		// The Chart tab: either stick pans the chart, the triggers zoom it (LT out, RT in); held, applied each frame.
@@ -991,6 +1027,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::Build(ESailScreen S)
 	case ESailScreen::Mode: E = BuildMode(); break;
 	case ESailScreen::Pause: E = BuildPause(); break;
 	case ESailScreen::Settings: E = BuildSettings(); break;
+	case ESailScreen::BoatCommands: E = BuildBoatCommands(); break;
 	case ESailScreen::Controls: E = BuildControls(); break;
 	case ESailScreen::Confirm: E = BuildConfirm(); break;
 	case ESailScreen::Briefing: E = BuildBriefing(); break;
@@ -2482,6 +2519,45 @@ namespace SailFrontEndImpl
 	}
 }
 
+SSailFrontEnd::FEntry SSailFrontEnd::BuildBoatCommands()
+{
+	using namespace SailUI;
+	using namespace SailFrontEndImpl;
+	FEntry E;
+	TOptional<FScopedPaper> PaperScope;
+	PaperScope.Emplace();
+	auto Items = SNew(SVerticalBox);
+	Items->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[ SailUI::Text(TEXT("Boat commands"), EType::CardTitleM, Fg) ];
+	auto Add = [&](const TCHAR* Label, FName Action)
+	{
+		auto Button = SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(12.f, 8.f))
+			.OnClicked_Lambda([this, Action]()
+			{
+				if (auto* Boat = Pawn()) Boat->RunBoatCommand(Action);
+				Close();
+			})[ SailUI::Text(Label, EType::Ui, Fg, true) ];
+		Items->AddSlot().AutoHeight().Padding(0.f, 3.f)[ Button ];
+		if (!E.Focus) E.Focus = Button;
+	};
+	if (auto* Boat = Pawn())
+	{
+		const auto& Config = Boat->GetBoatModel().GetConfig();
+		if (!Config.Engines.empty()) Add(TEXT("Engine neutral"), TEXT("EngineNeutral"));
+		if (!Config.ReefLuffFraction.empty()) Add(TEXT("Cycle reef"), TEXT("Reef"));
+		if (Config.HasSpinnaker()) Add(TEXT("Spinnaker up / down"), TEXT("Spinnaker"));
+		if (Config.HasBoard()) Add(TEXT("Board up / down"), TEXT("Board"));
+		Add(TEXT("Dock lines"), TEXT("DockLines"));
+		Add(USailingSettings::Get()->bLearningMode ? TEXT("Turn learning off") : TEXT("Turn learning on"), TEXT("ToggleLearning"));
+	}
+	Add(TEXT("Cancel"), NAME_None);
+	E.Content = SNew(SBox).HAlign(HAlign_Left).VAlign(VAlign_Center)
+	[ SNew(SBox).WidthOverride(410.f)[ PanelBox(Items) ] ];
+	PaperScope.Reset();
+	E.Footer = PromptBar({ Prompt(TEXT("↑ ↓"), TEXT("D-pad"), TEXT("Choose")), Prompt(TEXT("Enter"), TEXT("A"), TEXT("Select")),
+		Prompt(TEXT("Esc"), TEXT("B"), TEXT("Cancel")) }, TEXT("Left stick steers while sailing"));
+	return E;
+}
+
 void SSailFrontEnd::SetControlGroup(int32 Group)
 {
 	constexpr int32 N = UE_ARRAY_COUNT(SailFrontEndImpl::ControlTasks);
@@ -2536,6 +2612,15 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 	TOptional<FScopedPaper> PaperScope;
 	PaperScope.Emplace();
 	auto Rows = SNew(SVerticalBox);
+	auto SelectedRow = [this]() -> const ASailboatPawn::FKeyRow*
+	{
+		const auto* Boat = Pawn();
+		return Boat && Boat->GetKeyRows().IsValidIndex(FocusedControlRow) ? &Boat->GetKeyRows()[FocusedControlRow] : nullptr;
+	};
+	if (ControlGroup == Camera)
+	{
+		Rows->AddSlot().AutoHeight().Padding(0.f, 6.f)[ SailUI::Text(TEXT("Look · mouse / right stick     Zoom · mouse wheel"), EType::Ui, Muted, true) ];
+	}
 	auto Columns = [](TSharedRef<SWidget> Name, TSharedRef<SWidget> Keyboard, TSharedRef<SWidget> Controller)
 	{
 		return SNew(SHorizontalBox)
@@ -2550,13 +2635,18 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 		const bool bFixed = !Row.PadKey.IsValid() && Row.PadAxis.IsValid();
 		auto Cell = [&](bool bPad) -> TSharedRef<SWidget>
 		{
+			if (!bPad && Row.Action == TEXT("BoatCommands") && !Row.Key.IsValid()) return SailUI::Text(TEXT("Controller only"), EType::Ui, Muted, true);
+			if (!bPad && Row.Action == TEXT("Menu")) return SailUI::Text(TEXT("Esc (fixed)"), EType::Ui, Muted);
 			if (bPad && bFixed) return SailUI::Text(SailingBindings::PadColumnText(Row.PadKey, Row.PadAxis), EType::Ui, Muted, true);
 			const FKey Key = bPad ? Row.PadKey : Row.Key;
+			FString Caption = Key.IsValid() ? SailInputDiagram::Gesture(Row.Action, Key) + SailingBindings::KeyLabel(Key) : FString(TEXT("Assign"));
+			if (bPad && !Key.IsValid() && Row.Action == TEXT("Righting"))
+				Caption = SailingBindings::KeyLabel(SailingBindings::RightingPadKey(GetDefault<USailingInputSettings>()->GetBindings())) + TEXT(" · capsized");
 			auto Button = SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(12.f, 6.f))
 				.OnClicked_Lambda([this, I, bPad]() { ListenControls(I, bPad); })
 				.OnFocused_Lambda([this, I, bPad]() { FocusedControlRow = I; bFocusedPad = bPad; })
-				[ SailUI::Text(Key.IsValid() ? SailingBindings::KeyLabel(Key) : FString(TEXT("Assign")), EType::Button, Key.IsValid() ? Fg : Accent, true) ];
-			if (!E.Focus || (FocusedControlRow == I && bPad == (bFocusedPad && !bFixed))) E.Focus = Button;
+				[ SailUI::Text(Caption, EType::Button, Key.IsValid() ? Fg : Accent, true) ];
+			if (!E.Focus || (FocusedControlRow == I && bPad == (!Row.Key.IsValid() || Row.Action == TEXT("Menu") || (bFocusedPad && !bFixed)))) E.Focus = Button;
 			return Button;
 		};
 		auto Keyboard = Cell(false);
@@ -2571,6 +2661,47 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 			SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f)
 			+ SScrollBox::Slot().Padding(0.f, 0.f, 12.f, 0.f)[ Rows ]
 		], FMargin(18.f));
+	// Derive the layout from the bindings, including changes made after choosing a preset.
+	const auto* Inputs = GetDefault<USailingInputSettings>();
+	auto IsLayout = [Inputs](bool bHelm)
+	{
+		TArray<FSailingKeyBinding> Expected;
+		SailingBindings::ControllerPreset(Expected, Inputs->GetDefaults(), bHelm);
+		for (const auto& B : Inputs->GetBindings())
+		{
+			if (!B.Key.IsGamepadKey()) continue;
+			int32 Index = Expected.IndexOfByPredicate([&B](const auto& Other)
+			{
+				return B.Action == Other.Action && B.Key == Other.Key && B.Scale == Other.Scale;
+			});
+			if (Index == INDEX_NONE) return false;
+			Expected.RemoveAtSwap(Index);
+		}
+		return Expected.IsEmpty();
+	};
+	const FString Layout = IsLayout(false) ? TEXT("Original") : IsLayout(true) ? TEXT("Helm") : TEXT("Custom");
+	auto PadPreset = [this, P](bool bHelm)
+	{
+		return SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(10.f, 6.f)).IsEnabled(P != nullptr)
+			.OnClicked_Lambda([this, bHelm]()
+			{
+				Confirm(bHelm ? TEXT("Replace controller bindings with Helm? A/B move crew, D-pad up/down adjusts backstay and Y opens boat commands. Keyboard stays unchanged.")
+					: TEXT("Restore original controller bindings? D-pad moves crew, A/B adjust backstay and Y toggles learning. Keyboard stays unchanged."),
+					bHelm ? TEXT("Use Helm") : TEXT("Original"), [this, bHelm]()
+					{
+						if (auto* Boat = Pawn())
+						{
+							const auto* S = GetDefault<USailingInputSettings>();
+							auto Keys = S->GetBindings();
+							SailingBindings::ControllerPreset(Keys, S->GetDefaults(), bHelm);
+							ControlsUndo = MakeShared<FSailControlsUndo>();
+							Boat->UIRestoreBindings(Keys, S->KeymapVersion);
+							ControlsMessage = bHelm ? TEXT("Helm saved. Y opens boat commands.") : TEXT("Original controller saved.");
+							RebuildKeeping(NAME_None);
+						}
+					});
+			})[ SailUI::Text(bHelm ? TEXT("Helm") : TEXT("Original"), EType::Button, Fg) ];
+	};
 	auto Preset = [this, P](bool bClassic)
 	{
 		return SNew(SSailButton).Look(EButtonLook::Secondary).Padding(FMargin(12.f, 8.f)).IsEnabled(P != nullptr)
@@ -2595,8 +2726,23 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 		+ SScrollBox::Slot()
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ Preset(false) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 7.f)[ Preset(true) ]
+			+ SVerticalBox::Slot().AutoHeight()
+			[ SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+				[ SNew(SailInputDiagram::SInputDiagram).Row_Lambda(SelectedRow) ] ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 12.f)
+			[ TextAttr(TAttribute<FText>::CreateLambda([SelectedRow]()
+				{
+					const auto* R = SelectedRow();
+					return R ? FText::FromString(SailInputDiagram::Describe(*R)) : FText::GetEmpty();
+				}), EType::Ui, FSlateColor(Fg), true) ]
+			+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Controller presets   /   ") + Layout, EType::Eyebrow, Accent) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 10.f)
+			[ SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f,0.f,6.f,0.f)[ PadPreset(false) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f)[ PadPreset(true) ] ]
+			+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Both devices"), EType::Eyebrow, Accent) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 8.f)
+			[ SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.15f).Padding(0.f,0.f,6.f,0.f)[ Preset(false) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f)[ Preset(true) ] ]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				SNew(SSailButton).Look(EButtonLook::Secondary).IsEnabled(ControlsUndo.IsValid()).Padding(FMargin(12.f, 8.f))
@@ -2614,9 +2760,9 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildControls()
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 20.f, 0.f, 8.f)
 			[ SailUI::Text(ControlsMessage, EType::Ui, Accent, true) ]
 			+ SVerticalBox::Slot().AutoHeight()
-			[ SailUI::Text(TEXT("Select a key or button to change it. Assign adds a controller button. Changes save immediately."), EType::Body, Muted, true) ]
+			[ SailUI::Text(TEXT("Select a binding to edit. Changes save immediately."), EType::Body, Muted, true) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f)
-			[ SailUI::Text(TEXT("Sticks and triggers are fixed. Esc and B cancel rebinding."), EType::Body, Muted, true) ]
+			[ SailUI::Text(TEXT("Esc or B cancels. Sticks and triggers are fixed."), EType::Body, Muted, true) ]
 		]);
 	PaperScope.Reset();
 	E.Content = SNew(SVerticalBox)
@@ -2977,10 +3123,19 @@ FReply SSailFrontEnd::GameMenuKeyDown(const FKeyEvent& Event)
 		return FReply::Handled();
 	}
 	ASailboatPawn* P = ShowsChart() ? Pawn() : nullptr;
-	if (!P || !P->HasChart()) return FReply::Unhandled();
+	if (!P || !P->IsChartOpen()) return FReply::Unhandled();
 	// The chart's own keys: the GPS and the plot as on the water; the arrows pan, + and - zoom, Home or C re-centres.
 	if (Bound(TEXT("Gps"))) { P->ChartCommand(TEXT("Gps")); return FReply::Handled(); }
-	if (Bound(TEXT("ClearPlot"))) { P->ChartCommand(TEXT("ClearPlot")); return FReply::Handled(); }
+	if (Bound(TEXT("ClearPlot")))
+	{
+		ChartStick = FVector2D::ZeroVector;
+		ChartZoomStick = 0.f;
+		Confirm(TEXT("Clear the plot and restart dead reckoning from your current position?"), TEXT("Clear plot"), [this]()
+		{
+			if (auto* Boat = Pawn(); Boat && ShowsChart()) Boat->ChartCommand(TEXT("ClearPlot"));
+		});
+		return FReply::Handled();
+	}
 	if (K == EKeys::Home || K == EKeys::C || K == EKeys::Gamepad_FaceButton_Top) { P->ChartCommand(TEXT("ChartCentre")); return FReply::Handled(); }
 	const float Step = 80.f;
 	if (K == EKeys::Left || K == EKeys::A || K == EKeys::Gamepad_DPad_Left) { P->DragChart(FVector2D(Step, 0.f)); return FReply::Handled(); }
