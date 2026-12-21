@@ -2251,101 +2251,241 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildMode()
 	using namespace SailUI;
 	using namespace SailFrontEndImpl;
 	FEntry E;
-	struct FModeCard { ESailMode Mode; const TCHAR* Name; const TCHAR* Line; };
-	static const FModeCard Modes[] = { { ESailMode::Free, TEXT("Free sail"), TEXT("Go where you like") },
-		{ ESailMode::Drill, TEXT("Drills"), TEXT("Six graded drills") }, { ESailMode::Race, TEXT("Race"), TEXT("Five AI boats, a 5-minute start") },
-		{ ESailMode::Passage, TEXT("Passage"), TEXT("Galveston entrance to Freeport") } };
-	TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
-	for (const FModeCard& M : Modes)
+	const bool bSlice = USailingSettings::SliceOnly();
+	const FCareerProgress Career(FCareerContent::Get(), SailSaveStore::Progress(), Pending.bFreeSail);
+	const bool bFrance = Pending.World == 3;
+	const FString PassageLock = !USailSessionSubsystem::HasPassage(Pending.World) ? FString(TEXT("Choose Galveston or Marseille"))
+		: bFrance ? FString() : Career.WorldLockReason(FSailSave::WorldId(2));
+	// A carried selection must also be valid for the Cast off shortcut.
+	if ((Pending.Mode == ESailMode::Passage && (bSlice || !PassageLock.IsEmpty())) || (bSlice && Pending.Mode == ESailMode::Race))
 	{
-		// #399: a slice build sails free and the drills only (Race and Passage stay on the command line).
-		if (USailingSettings::SliceOnly() && (M.Mode == ESailMode::Race || M.Mode == ESailMode::Passage)) continue;
-		// Passage: Galveston's to Freeport (the Gulf world, its own career lock) or Marseille's to Cassis.
-		const FString GulfLocked = Pending.World == 1 ? SailCareer::Progress().WorldLockReason(FSailSave::WorldId(2)) : FString();
-		const bool bOk = M.Mode != ESailMode::Passage || (USailSessionSubsystem::HasPassage(Pending.World) && GulfLocked.IsEmpty());
-		const FString ModeLine = (M.Mode == ESailMode::Passage && Pending.World == 3) ? FString(TEXT("Vieux-Port to Cassis by the Calanques")) : FString(M.Line);
-		const ESailMode Mode = M.Mode;
-		TSharedRef<SSailButton> B = SNew(SSailButton).Padding(FMargin(18.f, 16.f)).IsEnabled(bOk).IsSelected_Lambda([this, Mode]() { return Pending.Mode == Mode; })
-			.OnClicked_Lambda([this, Mode]() { if (Pending.Mode != Mode) Pending.LessonId.Reset(); Pending.Mode = Mode; Stack.Last() = Build(ESailScreen::Mode); Show(Stack.Last(), true); })
+		Pending.Mode = ESailMode::Free;
+		Pending.LessonId.Reset();
+	}
+	const bool bPassage = Pending.Mode == ESailMode::Passage;
+	const bool bDrills = Pending.Mode == ESailMode::Drill;
+	const auto Cards = SNew(SHorizontalBox);
+	TArray<TSharedRef<SSailButton>> Activities;
+	auto Activity = [&](ESailMode Mode, const FString& Name, const FString& Description, bool bOpen = true)
+	{
+		const bool bCurrent = Pending.Mode == Mode;
+		TOptional<FScopedPaper> PaperScope;
+		if (bCurrent) PaperScope.Emplace();
+		const auto Button = SNew(SSailButton).Padding(FMargin(20.f, 16.f)).IsEnabled(bOpen).IsSelected(bCurrent)
+			.OnClicked_Lambda([this, Mode]()
+			{
+				if (Pending.Mode == Mode) return;
+				Pending.LessonId.Reset();
+				Pending.Mode = Mode;
+				RebuildKeeping(NAME_None);
+			})
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(Name, EType::CardTitleS, Fg) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)[ SailUI::Text(Description, EType::Small, bOpen ? Muted : Fg, true) ]
+			];
+		Cards->AddSlot().FillWidth(1.f).Padding(Activities.IsEmpty() ? 0.f : 14.f, 0.f, 0.f, 0.f)[ Button ];
+		Activities.Add(Button);
+		if (bCurrent) E.Focus = Button;
+	};
+	Activity(ESailMode::Free, TEXT("Open sailing"), TEXT("Explore at your own pace"));
+	Activity(ESailMode::Drill, TEXT("Drills"), TEXT("Practice a skill"));
+	if (!bSlice)
+	{
+		Activity(ESailMode::Race, TEXT("Race"), TEXT("Race five AI boats"));
+		Activity(ESailMode::Passage, TEXT("Passage"), PassageLock.IsEmpty() ? FString(TEXT("Sail a coastal route")) : PassageLock, PassageLock.IsEmpty());
+	}
+
+	// Only the activity changes layout. Coaching and handling update their explanations in place.
+	if (!Pending.bLearningMode) Pending.bLearningTips = false;
+	auto CoachingIndex = [this]() { return !Pending.bLearningMode ? 2 : Pending.bLearningTips ? 0 : 1; };
+	TSharedPtr<SSailChoice> Coaching, Handling, Traffic;
+	TSharedPtr<SWidget> Options;
+	{
+		const FScopedPaper PaperScope;
+		Options = PaperSheet(SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SAssignNew(Coaching, SSailChoice).Label(TEXT("Coaching")).Options({ TEXT("Tips"), TEXT("Quiet"), TEXT("Game") })
+					.Index_Lambda(CoachingIndex).OnChanged_Lambda([this](int32 I)
+					{
+						Pending.bLearningMode = I != 2;
+						Pending.bLearningTips = I == 0;
+					})
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f)
+			[
+				SAssignNew(Handling, SSailChoice).Label(TEXT("Handling")).Options({ TEXT("Easy"), TEXT("Realistic") })
+					.Index_Lambda([this]() { return Pending.bEasy ? 0 : 1; })
+					.OnChanged_Lambda([this](int32 I) { Pending.bEasy = I == 0; })
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SAssignNew(Traffic, SSailChoice).Label(TEXT("Traffic")).Options({ TEXT("Off"), TEXT("Light"), TEXT("Busy") })
+					.Index_Lambda([this]() { return Pending.Traffic; })
+					.OnChanged_Lambda([this](int32 I) { Pending.Traffic = I; })
+			], FMargin(22.f), RadiusCard, Paper, PaperLine);
+	}
+
+	const auto Drills = SNew(SUniformGridPanel).SlotPadding(FMargin(5.f));
+	TArray<TSharedRef<SSailButton>> DrillButtons;
+	TArray<TWeakPtr<SWidget>> DrillRows;
+	TSet<int32> Graded;
+	DrillRows.SetNum(int32(ESailingDrill::Count) - 1);
+	if (bDrills)
+	{
+		const auto Config = Sailing::FBoatConfig::Make(Sailing::EBoatType(Pending.Boat));
+		const auto* Save = USailSessionSave::Get();
+		if (Pending.DrillIndex < 0 || Pending.DrillIndex >= int32(ESailingDrill::Count) - 1 ||
+			!FDrillRunner::CanSail(ESailingDrill(Pending.DrillIndex + 1), Config))
+		{
+			Pending.DrillIndex = 0;
+			Pending.LessonId.Reset();
+		}
+		for (int32 I = 0; I < int32(ESailingDrill::Count) - 1; ++I)
+		{
+			const auto Drill = ESailingDrill(I + 1);
+			if (!FDrillRunner::CanSail(Drill, Config)) continue;
+			const bool bPassed = Save->DrillsPassed.Contains(I);
+			const auto Button = SNew(SSailButton).Padding(FMargin(14.f, 8.f))
+				.IsSelected_Lambda([this, I]() { return Pending.DrillIndex == I; })
+				.OnClicked_Lambda([this, I]()
+				{
+					if (Pending.DrillIndex != I) Pending.LessonId.Reset();
+					Pending.DrillIndex = I;
+				})
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 24.f, 0.f)[ SailUI::Text(DrillName(Drill), EType::Ui, Fg, true) ]
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(bPassed ? TEXT("Passed") : TEXT("Not yet passed"), EType::Label, bPassed ? Starboard : Muted) ]
+				];
+			const int32 Cell = DrillButtons.Add(Button);
+			Drills->AddSlot(Cell % 3, Cell / 3)[ Button ];
+			DrillRows[I] = Button;
+			FCareerRun Run;
+			Run.Drill = Drill;
+			Run.BoatId = FSailSave::BoatId(Pending.Boat);
+			Run.WorldId = FSailSave::WorldId(Pending.World);
+			if (!Pending.bFreeSail && Career.LessonForRun(Run)) Graded.Add(I);
+		}
+	}
+
+	const int32 SailWorld = bPassage ? USailSessionSubsystem::PassageWorld(Pending.World) : Pending.World;
+	const auto& W = SailCatalog::World(SailWorld);
+	const auto& Spots = SailCatalog::Spots(SailWorld);
+	const int32 Spot = bPassage ? USailSessionSubsystem::PassageStartSpot(Pending.World, Pending.LaunchSpot) : Pending.LaunchSpot;
+	const auto& C = Pending.Conditions;
+	const FString Forecast = C.RealDay.IsEmpty()
+		? FString::Printf(TEXT("%s  ·  %s %.0f kn  ·  Gusts %.0f kn"), *USailSessionSubsystem::SkyName(C.Sky),
+			*USailSessionSubsystem::CompassPoint(C.WindFromDeg), C.WindKn, C.GustKn)
+		: TEXT("Recorded weather  ·  ") + C.RealDay;
+	const FString Route = bFrance ? TEXT("Vieux-Port to Cassis  ·  18 nm along the Calanques") : TEXT("Galveston entrance to Freeport  ·  45 nm along the coast");
+	const auto Details = PanelBox(SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()[ TextAttr(TAttribute<FText>::CreateLambda([CoachingIndex]()
+		{
+			static const TCHAR* Labels[] = { TEXT("LEARNING WITH TIPS"), TEXT("LEARNING WITHOUT TIPS"), TEXT("GAME MODE") };
+			return FText::FromString(Labels[CoachingIndex()]);
+		}), EType::Eyebrow, FSlateColor(Accent)) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 10.f)[ TextAttr(TAttribute<FText>::CreateLambda([CoachingIndex]()
+		{
+			static const TCHAR* Titles[] = { TEXT("Sailing advice as you go"), TEXT("Learn without pop-ups"), TEXT("Keep score with tips off") };
+			return FText::FromString(Titles[CoachingIndex()]);
+		}), EType::CardTitleM, FSlateColor(Fg), true) ]
+		+ SVerticalBox::Slot().AutoHeight()[ TextAttr(TAttribute<FText>::CreateLambda([this]()
+		{
+			return FText::FromString(Pending.bEasy ? TEXT("Easy steadies the helm and limits heel.") : TEXT("Realistic uses the boat’s natural steering and heel."));
+		}), EType::Ui, FSlateColor(Fg), true) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)[ TextAttr(TAttribute<FText>::CreateLambda([this, Graded, Route]()
+		{
+			if (Pending.Mode == ESailMode::Race) return FText::FromString(TEXT("Two windward–leeward laps  ·  Five-minute start  ·  Racing Rules apply"));
+			if (Pending.Mode == ESailMode::Passage) return FText::FromString(Route);
+			if (Pending.Mode == ESailMode::Free) return FText::FromString(TEXT("No course or time limit. Choose where to sail."));
+			FString DrillSummary = DrillName(ESailingDrill(Pending.DrillIndex + 1));
+			if (!Pending.bFreeSail)
+			{
+				if (Graded.Contains(Pending.DrillIndex))
+				{
+					const auto Best = Pending.bEasy ? FCareerContent::Get().EasyMaxMedal : ECareerMedal::Gold;
+					DrillSummary += TEXT("  ·  Best possible medal is ") + FCareerContent::MedalName(Best).ToLower() + TEXT(".");
+				}
+				else DrillSummary += TEXT("  ·  Practice only. No matching career lesson.");
+			}
+			return FText::FromString(DrillSummary);
+		}), EType::Ui, FSlateColor(Muted), true) ], FMargin(26.f, 22.f));
+
+	const auto Back = ActionButton(TEXT("Back"), FSimpleDelegate::CreateLambda([this]() { Pop(); }), false);
+	const auto Start = ActionButton(TEXT("Cast off"), FSimpleDelegate::CreateLambda([this]() { CastOff(); }));
+	// The settings are a single vertical path even when the selected activity is on the far right.
+	auto Vertical = [](const TSharedRef<SWidget>& Widget, TSharedPtr<SWidget> Up, TSharedPtr<SWidget> Down)
+	{
+		const auto Nav = MakeShared<FNavigationMetaData>();
+		if (Up) Nav->SetNavigationExplicit(EUINavigation::Up, Up);
+		if (Down) Nav->SetNavigationExplicit(EUINavigation::Down, Down);
+		Widget->AddMetadata(Nav);
+	};
+	const auto SelectedDrill = FNavigationDelegate::CreateLambda([this, DrillRows](EUINavigation) { return DrillRows[Pending.DrillIndex].Pin(); });
+	for (const auto& Button : Activities)
+	{
+		const auto Nav = MakeShared<FNavigationMetaData>();
+		if (bDrills) Nav->SetNavigationCustom(EUINavigation::Down, EUINavigationRule::Custom, SelectedDrill);
+		else Nav->SetNavigationExplicit(EUINavigation::Down, Coaching);
+		Button->AddMetadata(Nav);
+	}
+	for (int32 I = 0; I < DrillButtons.Num(); ++I)
+	{
+		Vertical(DrillButtons[I], I >= 3 ? DrillButtons[I - 3].ToSharedPtr() : E.Focus,
+			I + 3 < DrillButtons.Num() ? DrillButtons[I + 3].ToSharedPtr() : TSharedPtr<SWidget>(Coaching));
+	}
+	const auto CoachNav = MakeShared<FNavigationMetaData>();
+	if (bDrills) CoachNav->SetNavigationCustom(EUINavigation::Up, EUINavigationRule::Custom, SelectedDrill);
+	else CoachNav->SetNavigationExplicit(EUINavigation::Up, E.Focus);
+	CoachNav->SetNavigationExplicit(EUINavigation::Down, Handling);
+	Coaching->AddMetadata(CoachNav);
+	Vertical(Handling.ToSharedRef(), Coaching, Traffic);
+	Vertical(Traffic.ToSharedRef(), Handling, Start);
+	Vertical(Start, Traffic, nullptr);
+	Vertical(Back, Traffic, nullptr);
+
+	const FString Place = Spots.IsEmpty() ? W.Name : Spots[FMath::Clamp(Spot, 0, Spots.Num() - 1)].Name;
+	const FString When = FString::Printf(TEXT("%s %d  ·  %s"), *SailCatalog::MonthName(C.Month), C.Day, *SailCatalog::ClockText(C.LocalHour));
+	const auto Summary = PanelBox(SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(M.Name, EType::CardTitleS, Fg) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(bOk ? ModeLine : (!USailSessionSubsystem::HasPassage(Pending.World) ? FString(TEXT("Galveston and Marseille only")) : GulfLocked), EType::Small, Muted) ]
-		];
-		Cards->AddSlot().FillWidth(1.f).Padding(0.f, 0.f, 12.f, 0.f)[ B ];
-		if (M.Mode == Pending.Mode) E.Focus = B;
-	}
-	TSharedRef<SWidget> Context = SNullWidget::NullWidget;
-	if (Pending.Mode == ESailMode::Drill)
-	{
-		TSharedRef<SUniformGridPanel> Drills = SNew(SUniformGridPanel).SlotPadding(FMargin(6.f));
-		const USailSessionSave* Save = USailSessionSave::Get();
-		// #435: only the drills the boat can sail (no heave to or figure-eight without a jib).
-		const Sailing::FBoatConfig DrillBoat = Sailing::FBoatConfig::Make(Sailing::EBoatType(Pending.Boat));
-		if (!FDrillRunner::CanSail(ESailingDrill(Pending.DrillIndex + 1), DrillBoat)) Pending.DrillIndex = 0;
-		int32 Shown = 0;
-		for (int32 I = 0; I < 6; ++I)
-		{
-			if (!FDrillRunner::CanSail(ESailingDrill(I + 1), DrillBoat)) continue;
-			const int32 Cell = Shown++;
-			Drills->AddSlot(Cell % 3, Cell / 3)
+			+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(SailCatalog::Boat(Pending.Boat).Name + TEXT("  ·  ") + W.Name, EType::CardTitleS, Fg, true) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)[ SailUI::Text(Place + TEXT("  ·  ") + When + TEXT("  ·  ") + Forecast, EType::Small, Muted, true) ]
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16.f, 0.f)[ Back ]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).MinDesiredWidth(220.f)[ Start ] ], FMargin(26.f, 20.f));
+
+	E.Content = SNew(SBox).Padding(0.f, 0.f, 0.f, 90.f)
+	[
+		SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+		[
+			SNew(SBox).WidthOverride(1580.f).HeightOverride(830.f)
 			[
-				SNew(SSailButton).Look(EButtonLook::Card).Padding(FMargin(14.f, 10.f)).IsSelected_Lambda([this, I]() { return Pending.DrillIndex == I; })
-				.OnClicked_Lambda([this, I]() { if (Pending.DrillIndex != I) Pending.LessonId.Reset(); Pending.DrillIndex = I; })
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(FString::Printf(TEXT("%d. %s"), I + 1, DrillName(ESailingDrill(I + 1))), EType::Ui, Fg) ]
-					+ SHorizontalBox::Slot().AutoWidth()[ SailUI::Text(Save->DrillsPassed.Contains(I) ? TEXT("Passed") : TEXT("Not yet"), EType::Label, Save->DrillsPassed.Contains(I) ? Starboard : Dim) ]
+					+ SHorizontalBox::Slot().FillWidth(1.f)[ Header(TEXT("New sail  ·  5 of 5"), TEXT("Review your sail"), 0) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ PanelBox(SailUI::Text(Pending.bFreeSail ? TEXT("Free Sail  ·  No medals") : TEXT("Career"), EType::Eyebrow, Accent), FMargin(20.f, 12.f)) ]
 				]
-			];
-		}
-		Context = Drills;
-	}
-	else if (Pending.Mode == ESailMode::Race)
-	{
-		Context = PanelBox(SailUI::Text(FString::Printf(TEXT("Windward-leeward, 2 laps · five AI boats · %s · the Racing Rules apply"), *SailCatalog::Boat(Pending.Boat).Name), EType::Body, Fg), FMargin(16.f, 12.f));
-	}
-	else if (Pending.Mode == ESailMode::Passage)
-	{
-		Context = PanelBox(SailUI::Text(Pending.World == 3
-			? TEXT("Vieux-Port → Cassis, 18 nm: past the Château d'If, outside Maïre and Riou, along the Calanques. Plot fixes on the chart (P) as you go.")
-			: TEXT("Galveston entrance → Freeport, 45 nm along the coast. Plot fixes on the chart (P) as you go."), EType::Body, Fg), FMargin(16.f, 12.f));
-	}
-	auto Seg = [](const FString& Label, TArray<FString> Opts, TFunction<int32()> Get, TFunction<void(int32)> Set, bool bEnabled = true, const FString& Note = FString())
-	{
-		return SNew(SSailChoice).Label(Label).Options(Opts).Index_Lambda([Get]() { return Get(); }).OnChanged_Lambda([Set](int32 I) { Set(I); }).IsEnabled(bEnabled).Note(Note);
-	};
-	const bool bTipsOk = Pending.bLearningMode;
-	TSharedRef<SGridPanel> Toggles = SNew(SGridPanel).FillColumn(0, 1.f).FillColumn(1, 1.f);
-	// The PC's UI script: Right on Mode rebuilt the screen (Learning tips greys out in Game) and focus went to the mode card.
-	const TSharedRef<SSailChoice> ModeChoice = Seg(TEXT("Mode"), { TEXT("Learning"), TEXT("Game") }, [this]() { return Pending.bLearningMode ? 0 : 1; },
-		[this](int32 I) { Pending.bLearningMode = I == 0; if (!Pending.bLearningMode) Pending.bLearningTips = false; RebuildKeeping(TEXT("Mode")); });
-	KeepFocus(E, TEXT("Mode"), ModeChoice);
-	Toggles->AddSlot(0, 0).Padding(0.f, 0.f, 10.f, 10.f)[ ModeChoice ];
-	Toggles->AddSlot(1, 0).Padding(0.f, 0.f, 0.f, 10.f)[ Seg(TEXT("Difficulty"), { TEXT("Easy sailing"), TEXT("Realistic") }, [this]() { return Pending.bEasy ? 0 : 1; }, [this](int32 I) { Pending.bEasy = I == 0; }) ];
-	Toggles->AddSlot(0, 1).Padding(0.f, 0.f, 10.f, 0.f)[ Seg(TEXT("Learning tips"), { TEXT("On"), TEXT("Off") }, [this]() { return Pending.bLearningTips ? 0 : 1; },
-		[this](int32 I) { Pending.bLearningTips = I == 0; }, bTipsOk, bTipsOk ? FString() : FString(TEXT("Tips off in Game mode"))) ];
-	Toggles->AddSlot(1, 1)[ Seg(TEXT("Traffic"), { TEXT("Off"), TEXT("Light"), TEXT("Busy") }, [this]() { return Pending.Traffic; }, [this](int32 I) { Pending.Traffic = I; }) ];
-	const SailCatalog::FWorld& W = SailCatalog::World(Pending.World);
-	const FSailConditions& C = Pending.Conditions;
-	TSharedRef<SHorizontalBox> Summary = SNew(SHorizontalBox);
-	auto Sum = [&](const FString& Label, const FString& Value) { Summary->AddSlot().FillWidth(1.f)[ Fact(Value, Label) ]; };
-	Sum(TEXT("World"), W.Name);
-	Sum(TEXT("Start"), W.Spots.IsValidIndex(Pending.LaunchSpot) ? W.Spots[Pending.LaunchSpot].Name : FString(TEXT("–")));
-	Sum(TEXT("Boat"), SailCatalog::Boat(Pending.Boat).Name);
-	Sum(TEXT("Wind"), FString::Printf(TEXT("%.0f kn %s, G%.0f"), C.WindKn, *USailSessionSubsystem::CompassPoint(C.WindFromDeg), C.GustKn));
-	Sum(TEXT("When"), FString::Printf(TEXT("%s %d, %s"), *SailCatalog::MonthName(C.Month), C.Day, *SailCatalog::ClockText(C.LocalHour)));
-	Summary->AddSlot().AutoWidth().VAlign(VAlign_Center)[ ActionButton(TEXT("Cast off"), FSimpleDelegate::CreateLambda([this]() { CastOff(); })) ];
-	E.Content = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ Header(TEXT("Last step"), TEXT("How do you want to sail?"), 5) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 24.f, 0.f, 14.f)[ Cards ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ Context ]
-		+ SVerticalBox::Slot().AutoHeight()[ Toggles ]
-		+ SVerticalBox::Slot().FillHeight(1.f)[ SNew(SSpacer) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 90.f)[ PanelBox(Summary, FMargin(20.f, 14.f)) ];
-	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Choose")),
-		Prompt(SailingBindings::Label(TEXT("DockLines"), false, false), TEXT("Menu"), TEXT("Cast off")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) },
-		TEXT("Cast off loads the world with these choices"));
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 24.f, 0.f, 0.f)[ Cards ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bDrills ? 12.f : 0.f, 0.f, 0.f)[ Drills ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 20.f, 0.f, 16.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 10.f, 0.f)[ Options.ToSharedRef() ]
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(10.f, 0.f, 0.f, 0.f)[ Details ]
+				]
+				+ SVerticalBox::Slot().FillHeight(1.f)[ SNew(SSpacer) ]
+				+ SVerticalBox::Slot().AutoHeight()[ Summary ]
+			]
+		]
+	];
+	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Select")), Prompt(TEXT("← →"), TEXT("← →"), TEXT("Adjust")),
+		Prompt(SailingBindings::Label(TEXT("DockLines"), false, false), TEXT("Menu"), TEXT("Cast off")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, FString());
 	return E;
 }
 

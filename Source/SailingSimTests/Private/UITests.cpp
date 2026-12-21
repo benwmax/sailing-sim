@@ -782,16 +782,13 @@ namespace
 	}
 }
 
-// The PC's UI script: Right on the Mode screen's Mode choice rebuilt the screen and the focus left the choice (to the
-// mode card), so a pad-only player's next key went elsewhere. A choice that rebuilds its screen keeps the focus
-// (SSailFrontEnd::RebuildKeeping): the rebuilt screen's focus target is the same choice, rebuilt. Slate's navigation
-// itself needs a window, so the Down that follows is checked with -SailingUIScript on the build Mac (docs in the PR).
+// Coaching updates in place. Feedback still rebuilds and must restore the same choice.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIChoiceKeepsFocusTest, "SailingSim.UI.ChoiceKeepsFocus", UIFlags)
 bool FSailingUIChoiceKeepsFocusTest::RunTest(const FString&)
 {
 	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
 	struct FCase { ESailScreen Screen; const TCHAR* Label; };
-	for (const FCase& C : { FCase{ ESailScreen::Mode, TEXT("Mode") }, FCase{ ESailScreen::Feedback, TEXT("This is") } })
+	for (const FCase& C : { FCase{ ESailScreen::Mode, TEXT("Coaching") }, FCase{ ESailScreen::Feedback, TEXT("This is") } })
 	{
 		TSharedRef<SSailFrontEnd> F = SNew(SSailFrontEnd).Start(C.Screen);
 		const TSharedPtr<SWidget> Before = FindChoice(F, C.Label);
@@ -800,6 +797,11 @@ bool FSailingUIChoiceKeepsFocusTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("%s: Right is handled"), C.Label), Reply.IsEventHandled());
 		const TSharedPtr<SWidget> Target = F->FocusTarget();
 		const TSharedPtr<SWidget> After = FindChoice(F, C.Label);
+		if (C.Screen == ESailScreen::Mode)
+		{
+			TestTrue(TEXT("Coaching retains the focused widget"), Before == After);
+			continue;
+		}
 		TestTrue(FString::Printf(TEXT("%s: the screen was rebuilt"), C.Label), After.IsValid() && After != Before);
 		TestTrue(FString::Printf(TEXT("%s: the focus stays on the choice (%s)"), C.Label, Target.IsValid() ? *Target->ToString() : TEXT("none")),
 			Target.IsValid() && Target == After);
@@ -1104,6 +1106,66 @@ bool FSailingUIConditionsTest::RunTest(const FString&)
 	}
 	const auto Paused = SNew(SSailFrontEnd).Start(ESailScreen::ConditionsInGame);
 	TestTrue(TEXT("Paused conditions apply in place"), FindMenuButton(Paused, TEXT("Apply")).IsValid() && !FindMenuButton(Paused, TEXT("Choose activity  →")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIActivityTest, "SailingSim.UI.Activity", UIFlags)
+bool FSailingUIActivityTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	auto* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	auto* Settings = USailingSettings::Get();
+	const bool bHadLast = Save->bHasLast, bFree = Settings->bFreeSail;
+	const auto Progress = SailSaveStore::Progress();
+	const FString Args = FCommandLine::Get();
+	ON_SCOPE_EXIT
+	{
+		Save->Last = Last;
+		Save->bHasLast = bHadLast;
+		Settings->bFreeSail = bFree;
+		SailSaveStore::Progress() = Progress;
+		SailingArgs::SetCommandLine(Args);
+	};
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=0"));
+	SailSaveStore::Progress() = FSailSave::FProgress();
+	Settings->bFreeSail = false;
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	Save->Last.World = 0;
+	auto F = SNew(SSailFrontEnd).Start(ESailScreen::Mode);
+	auto Has = [&](const FString& Part)
+	{
+		TArray<FString> Texts;
+		CollectTexts(F, Texts);
+		return FString::Join(Texts, TEXT(" ")).Contains(Part);
+	};
+	auto Press = [&](const TCHAR* Label, FKey Key = EKeys::Enter)
+	{
+		const auto W = Key == EKeys::Enter ? FindMenuButton(F, Label) : FindChoice(F, Label);
+		return W && W->OnKeyDown(FGeometry(), FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled();
+	};
+	TestTrue(TEXT("Career review"), Has(TEXT("Review your sail")) && Has(TEXT("Career")) && Has(TEXT("Learning with tips")));
+	TestFalse(TEXT("Location lock blocks passage"), Press(TEXT("Passage")));
+	TestTrue(TEXT("Explain location lock"), Has(TEXT("Choose Galveston or Marseille")));
+	TestTrue(TEXT("Quiet retains learning"), Press(TEXT("Coaching"), EKeys::Right) && Has(TEXT("Learning without tips")));
+	TestTrue(TEXT("Game has no tips"), Press(TEXT("Coaching"), EKeys::Right) && Has(TEXT("Game mode")));
+	TestTrue(TEXT("Drills preserve coaching"), Press(TEXT("Drills")) && Has(TEXT("Game mode")) && Has(TEXT("Best possible medal is silver")));
+	TestTrue(TEXT("Handling updates medal ceiling"), Press(TEXT("Handling"), EKeys::Right) && Has(TEXT("Best possible medal is gold")));
+	TestTrue(TEXT("Tips do not change handling"), Press(TEXT("Coaching"), EKeys::Right) && Has(TEXT("Learning with tips")) && Has(TEXT("Best possible medal is gold")));
+	TestTrue(TEXT("Pass a drill selection to review"), Press(TEXT("Sail a triangle")) && Has(TEXT("Sail a triangle  ·  Best possible medal")));
+	TestTrue(TEXT("Race setup"), Press(TEXT("Race")) && Has(TEXT("Five-minute start")) && !Has(TEXT("Best possible medal")));
+	Save->Last.World = 1;
+	F = SNew(SSailFrontEnd).Start(ESailScreen::Mode);
+	TestTrue(TEXT("Certificate lock"), !Press(TEXT("Passage")) && Has(TEXT("Earn the")));
+	Settings->bFreeSail = true;
+	Save->Last.Boat = int32(Sailing::EBoatType::Sunfish);
+	F = SNew(SSailFrontEnd).Start(ESailScreen::Mode);
+	TestTrue(TEXT("Free Sail passage"), Press(TEXT("Passage")) && Has(TEXT("Free Sail  ·  No medals")) && Has(TEXT("Freeport")));
+	TestTrue(TEXT("Dinghy drills"), Press(TEXT("Drills")) && !Has(TEXT("Heave to")) && !Has(TEXT("Best possible medal")));
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=1"));
+	F = SNew(SSailFrontEnd).Start(ESailScreen::Mode);
+	TestTrue(TEXT("Slice activities"), !Has(TEXT("Race")) && !Has(TEXT("Passage")) && Has(TEXT("Open sailing")));
 	return true;
 }
 
