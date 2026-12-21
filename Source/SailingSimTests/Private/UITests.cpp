@@ -993,6 +993,66 @@ bool FSailingUILaunchTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIBoatTest, "SailingSim.UI.Boat", UIFlags)
+bool FSailingUIBoatTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	auto* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast;
+	auto* Settings = USailingSettings::Get();
+	const int32 Run = Settings->RunFreeSail;
+	const FString Args = FCommandLine::Get();
+	ON_SCOPE_EXIT
+	{
+		Save->Last = Last;
+		Save->bHasLast = bHadLast;
+		Settings->RunFreeSail = Run;
+		SailingArgs::SetCommandLine(Args);
+	};
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=0"));
+	Settings->RunFreeSail = 1;
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	Save->Last.World = 0;
+	Save->Last.LaunchSpot = 0;
+	Save->Last.Boat = 0;
+	const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Boat);
+	auto Press = [&](const FString& Label)
+	{
+		const auto Button = FindMenuButton(F, Label);
+		return TestTrue(*Label, Button && Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+	};
+	TestTrue(TEXT("Initially focus the saved boat"), F->FocusTarget() == FindMenuButton(F, SailCatalog::Boat(0).Name));
+	for (const auto& B : SailCatalog::Boats())
+	{
+		if (B.Type == int32(Sailing::EBoatType::Maxi) || SailCatalog::IsWithdrawnBoat(B.Type))
+		{
+			TestFalse(TEXT("Unavailable hull is outside the strip"), FindMenuButton(F, B.Name).IsValid());
+			continue;
+		}
+		if (!Press(B.Name)) return false;
+		TestTrue(TEXT("A card previews without advancing"), F->Current() == ESailScreen::Boat);
+		TArray<FString> Texts;
+		CollectTexts(F, Texts);
+		TestTrue(TEXT("Profile and draft match preview"), Texts.Contains(B.Description.ToUpper()) && Texts.Contains(B.Draft.ToUpper()));
+		const FString Reason = SailCatalog::DepthLockReason(0, 0, B.Type);
+		if (!Reason.IsEmpty())
+		{
+			TestTrue(TEXT("Explain launch restrictions"), Texts.Contains(Reason.ToUpper()));
+			Press(TEXT("Set conditions  →"));
+			TestTrue(TEXT("Restricted boat cannot advance"), F->Current() == ESailScreen::Boat);
+		}
+	}
+	const auto& Dinghy = SailCatalog::Boat(int32(Sailing::EBoatType::Sunfish));
+	if (!Press(Dinghy.Name) || !Press(TEXT("Set conditions  →"))) return false;
+	TestTrue(TEXT("Confirmation advances"), F->Current() == ESailScreen::Conditions);
+	F->Pop();
+	TestTrue(TEXT("Back restores confirmed boat"), F->FocusTarget() == FindMenuButton(F, Dinghy.Name));
+	TestEqual(TEXT("Preview never changes last session"), Save->Last.Boat, 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITitleRoutesTest, "SailingSim.UI.TitleRoutes", UIFlags)
 bool FSailingUITitleRoutesTest::RunTest(const FString&)
 {
