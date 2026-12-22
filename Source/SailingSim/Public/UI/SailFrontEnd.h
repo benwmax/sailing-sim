@@ -184,7 +184,16 @@ private:
 	void SetHandbookGlossary(bool bGlossary);
 	bool bHandbookGlossary = false;
 	/** The page on show: "tip:<id>" or "term:<term>"; empty for the handbook's own cover. */
-	FString HandbookPick;
+	FString HandbookPick, HandbookOtherPick;
+	struct FHandbookSection
+	{
+		FString FirstKey;
+		TWeakPtr<SWidget> FirstRow;
+	};
+	TArray<FHandbookSection> HandbookSections;
+	int32 HandbookSection = INDEX_NONE;
+	TSharedPtr<SScrollBox> HandbookPage;
+	void ReadHandbookPage(const FString& Key, int32 Section);
 	/** The developer-only asset gallery (docs/gallery/pc/, Inputs/gallery/brief.md G2; UI/SailGallery.cpp). */
 	FEntry BuildGallery();
 	/** UI overhaul (docs/ui-overhaul/; UI/SailComponents.cpp): the developer-only component page, every token, type style

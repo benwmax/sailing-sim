@@ -682,11 +682,25 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 		const FReply R = GameMenuKeyDown(E);
 		if (R.IsEventHandled()) return R;
 	}
-	// The Handbook: G or the pad's X swaps the list between the tips met and the glossary.
-	if (Current() == ESailScreen::Handbook && (K == EKeys::G || K == EKeys::Gamepad_FaceButton_Left))
+	if (Current() == ESailScreen::Handbook)
 	{
-		SetHandbookGlossary(!bHandbookGlossary);
-		return FReply::Handled();
+		if (K == EKeys::G || K == EKeys::Gamepad_FaceButton_Left)
+		{
+			if (!E.IsRepeat()) SetHandbookGlossary(!bHandbookGlossary);
+			return FReply::Handled();
+		}
+		const bool bPrev = K == EKeys::Left || K == EKeys::Gamepad_DPad_Left;
+		if (HandbookSections.Num() && (bPrev || K == EKeys::Right || K == EKeys::Gamepad_DPad_Right))
+		{
+			const int32 Count = HandbookSections.Num();
+			const int32 Next = (HandbookSection + (bPrev ? Count - 1 : 1)) % Count;
+			const FHandbookSection& Section = HandbookSections[Next];
+			if (TSharedPtr<SWidget> Target = Section.FirstRow.Pin())
+			{
+				ReadHandbookPage(Section.FirstKey, Next);
+				return FReply::Handled().SetUserFocus(Target.ToSharedRef(), EFocusCause::Navigation);
+			}
+		}
 	}
 	// Boat skins: the Customize screen's keys (and a text box's typing) come before the stage's.
 	if (Current() == ESailScreen::Customize)
@@ -737,6 +751,10 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 			return FReply::Handled();
 		}
 	}
+	// On Handbook, vertical navigation belongs to the index. Page keys scroll the article.
+	if (Current() == ESailScreen::Handbook && (K == EKeys::Up || K == EKeys::Down || K == EKeys::Gamepad_DPad_Up
+		|| K == EKeys::Gamepad_DPad_Down || K == EKeys::Gamepad_LeftStick_Up || K == EKeys::Gamepad_LeftStick_Down))
+		return FReply::Unhandled();
 	if (const TSharedPtr<SScrollBox> Scroll = ActiveScroll())
 	{
 		const float Step = 60.f, Page = FMath::Max(200.f, float(Scroll->GetCachedGeometry().GetLocalSize().Y) - 80.f);
@@ -846,6 +864,7 @@ FReply SSailFrontEnd::OnAnalogValueChanged(const FGeometry&, const FAnalogInputE
 	// Either stick scrolls a reading page (up is positive Y).
 	// The timer runs while it is held.
 	const FKey K = E.GetKey();
+	if (Current() == ESailScreen::Handbook && K == EKeys::Gamepad_LeftY) return FReply::Unhandled();
 	if (K != EKeys::Gamepad_RightY && K != EKeys::Gamepad_LeftY) return FReply::Unhandled();
 	const float V = FMath::Abs(E.GetAnalogValue()) > 0.2f ? -E.GetAnalogValue() : 0.f;
 	if (V != 0.f && ScrollStick == 0.f) RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SSailFrontEnd::ScrollActive));
@@ -857,6 +876,7 @@ TSharedPtr<SScrollBox> SSailFrontEnd::ActiveScroll() const
 {
 	if (Current() == ESailScreen::Credits) return CreditsScroll;
 	if (Current() == ESailScreen::Logbook) return LogScroll;
+	if (Current() == ESailScreen::Handbook) return HandbookPage;
 	return nullptr;
 }
 
@@ -4132,9 +4152,55 @@ void SSailFrontEnd::SetHandbookGlossary(bool bGlossary)
 {
 	if (bHandbookGlossary == bGlossary) return;
 	bHandbookGlossary = bGlossary;
-	HandbookPick.Reset();   // the list's first page
+	Swap(HandbookPick, HandbookOtherPick);
 	Stack.Last() = Build(ESailScreen::Handbook);
 	Show(Stack.Last(), true);
+}
+
+void SSailFrontEnd::ReadHandbookPage(const FString& Key, int32 Section)
+{
+	using namespace SailUI;
+	using namespace SailFrontEndImpl;
+	HandbookPick = Key;
+	HandbookSection = Section;
+	HandbookPage->ClearChildren();
+	HandbookPage->ScrollToStart();
+	FScopedPaper PaperScope;
+	const FString Id = Key.Mid(bHandbookGlossary ? 5 : 4);
+	const FLearningTip* Tip = bHandbookGlossary ? nullptr : FLearningContent::Get().Tips.FindByPredicate(
+		[&Id](const FLearningTip& T) { return T.Id == Id; });
+	const SailHandbook::FTerm* Term = bHandbookGlossary ? SailHandbook::Glossary().FindByPredicate(
+		[&Id](const SailHandbook::FTerm& T) { return T.Term == Id; }) : nullptr;
+	FString Topic = TEXT("Handbook");
+	if (Tip)
+	{
+		SailHandbook::NoteRead(Id);
+		Topic = SailHandbook::TopicName(Tip->Topic);
+		if (SailHandbook::Today().Contains(Id)) Topic += TEXT("  ·  This sail");
+	}
+	else if (Term) Topic = TEXT("Glossary");
+	HandbookPage->AddSlot()[ SailUI::Text(Topic, EType::Eyebrow, Accent, true) ];
+	HandbookPage->AddSlot().Padding(0.f, 6.f, 14.f, 12.f)
+	[ SailUI::Text(Tip ? SailHandbook::TitleOf(*Tip) : Term ? Term->Term : FString(TEXT("The sailor's handbook")), EType::CardTitle, Fg, true) ];
+	if (!Tip)
+	{
+		HandbookPage->AddSlot().Padding(0.f, 0.f, 14.f, 0.f)
+		[ SailUI::Text(Term ? Term->Meaning : FString(TEXT("Browse the glossary for sailing terms. As you sail, tips from the coach appear here with explanations of the words they use.")), EType::Body, Fg, true) ];
+		return;
+	}
+	// Keep control names live when changing devices. Match glossary words only once per page.
+	HandbookPage->AddSlot().Padding(0.f, 0.f, 14.f, 0.f)
+	[ TextAttr(TAttribute<FText>::CreateLambda([Tip]() { return FText::FromString(FLearningContent::ResolveKeys(Tip->Text)); }), EType::Body, FSlateColor(Fg), true) ];
+	const TArray<int32> Words = SailHandbook::TermsIn(Tip->Text);
+	if (Words.IsEmpty()) return;
+	HandbookPage->AddSlot().Padding(0.f, 26.f, 0.f, 10.f)[ SailUI::Text(TEXT("Words in this tip"), EType::Eyebrow, Accent) ];
+	for (int32 I : Words)
+	{
+		const SailHandbook::FTerm& Word = SailHandbook::Glossary()[I];
+		HandbookPage->AddSlot()[ SNew(SBox).HeightOverride(1.f)[ SNew(SBorder).BorderImage(Rounded(PaperLine, 0.f)) ] ];
+		HandbookPage->AddSlot().Padding(0.f, 12.f, 14.f, 4.f)[ SailUI::Text(Word.Term, EType::Button, Fg, true) ];
+		HandbookPage->AddSlot().Padding(0.f, 0.f, 14.f, 14.f)[ SailUI::Text(Word.Meaning, EType::Body, Muted, true) ];
+	}
 }
 
 SSailFrontEnd::FEntry SSailFrontEnd::BuildHandbook()
@@ -4142,33 +4208,18 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildHandbook()
 	using namespace SailUI;
 	using namespace SailFrontEndImpl;
 	FEntry E;
-	// Every tip met on the water, filed by its ASA topic (Handbook.h), or the glossary: the list on glass on the left, the
-	// page picked on chart paper on the right. Focus picks a page (hover, the arrows, the stick), so reading is moving.
 	const FLearningContent& Content = FLearningContent::Get();
 	const FSailSave::FProgress& Prog = SailSaveStore::Progress();
-	const TArray<SailHandbook::FSection> Sections = SailHandbook::Build(Content, Prog.TipsSeen, Prog.TipsRead, SailHandbook::Today());
-	const TArray<SailHandbook::FTerm>& Glossary = SailHandbook::Glossary();
+	// File each tip once by topic. The page identifies tips from this sail.
+	const auto Sections = SailHandbook::Build(Content, Prog.TipsSeen, Prog.TipsRead, {});
+	const auto& Glossary = SailHandbook::Glossary();
 	const int32 Met = SailHandbook::CountMet(Content, Prog.TipsSeen);
 	SSailFrontEnd* Self = this;
-
-	// The page picked: a tip that is no longer listed (or a term on the tips' list) falls back to the list's first.
-	auto TipOf = [&Content](const FString& Pick) -> const FLearningTip*
-	{
-		if (!Pick.StartsWith(TEXT("tip:"))) return nullptr;
-		const FString Id = Pick.Mid(4);
-		return Content.Tips.FindByPredicate([&Id](const FLearningTip& T) { return T.Id == Id; });
-	};
-	if (!bHandbookGlossary)
-	{
-		const FLearningTip* Want = TipOf(HandbookPick);
-		const bool bListed = Want && Prog.TipsSeen.Contains(Want->Id);
-		if (!bListed) HandbookPick = Sections.Num() && Sections[0].Entries.Num() ? TEXT("tip:") + Sections[0].Entries[0].Tip->Id : FString();
-	}
-	else if (!HandbookPick.StartsWith(TEXT("term:")))
-	{
-		HandbookPick = Glossary.Num() ? TEXT("term:") + Glossary[0].Term : FString();
-	}
-	if (const FLearningTip* T = TipOf(HandbookPick)) SailHandbook::NoteRead(T->Id);
+	HandbookSections.Reset();
+	HandbookSection = INDEX_NONE;
+	HandbookPage = SNew(SScrollBox);
+	if (!bHandbookGlossary && HandbookPick.IsEmpty() && SailHandbook::Today().Num())
+		HandbookPick = TEXT("tip:") + SailHandbook::Today()[0];
 
 	// The list's two halves, as chips (the mouse; G or the pad's X swaps them).
 	TSharedRef<SHorizontalBox> Chips = SNew(SHorizontalBox);
@@ -4180,128 +4231,92 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildHandbook()
 		Chips->AddSlot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)[ B ];
 		return B;
 	};
-	const TSharedRef<SSailButton> TipsChip = Chip(FString::Printf(TEXT("Tips met · %d"), Met), !bHandbookGlossary, false);
-	Chip(FString::Printf(TEXT("Glossary · %d"), Glossary.Num()), bHandbookGlossary, true);
+	Chip(FString::Printf(TEXT("Tips met · %d"), Met), !bHandbookGlossary, false);
+	const auto GlossaryChip = Chip(FString::Printf(TEXT("Glossary · %d"), Glossary.Num()), bHandbookGlossary, true);
 
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
-	auto Row = [&List, Self](const FString& Key, const FString& Label, bool bNew, const FString& ReadId)
+	auto Heading = [this, List](const FString& Label)
 	{
-		TSharedRef<SSailButton> B = SNew(SSailButton).Look(EButtonLook::MenuItem).Padding(FMargin(12.f, 6.f))
-			.IsSelected_Lambda([Self, Key]() { return Self->HandbookPick == Key; })
-			.OnFocused_Lambda([Self, Key, ReadId]() { Self->HandbookPick = Key; SailHandbook::NoteRead(ReadId); })
-			.OnClicked_Lambda([Self, Key, ReadId]() { Self->HandbookPick = Key; SailHandbook::NoteRead(ReadId); })
+		HandbookSections.AddDefaulted();
+		List->AddSlot().AutoHeight().Padding(4.f, List->NumSlots() ? 16.f : 0.f, 0.f, 5.f)
+		[ SailUI::Text(Label, EType::Eyebrow, Accent, true) ];
+	};
+	TSharedPtr<SWidget> PickRow;
+	auto Row = [this, List, &PickRow](const FString& Key, const FString& Label, const FString& NewId)
+	{
+		const int32 Group = HandbookSections.Num() - 1;
+		auto Select = [this, Key, Group]() { if (HandbookPick != Key) ReadHandbookPage(Key, Group); };
+		TSharedRef<SSailButton> B = SNew(SSailButton).Look(EButtonLook::MenuItem).Padding(FMargin(0.f))
+			.OnFocused_Lambda(Select).OnClicked_Lambda(Select)
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ SailUI::Text(Label, EType::Ui, Fg, true) ]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
-			[ bNew ? Pill(TEXT("New"), true) : SNullWidget::NullWidget ]
+			SNew(SBorder).Padding(FMargin(14.f, 9.f))
+			.BorderImage_Lambda([this, Key]() { return Rounded(HandbookPick == Key ? Accent.CopyWithNewOpacity(0.16f) : FLinearColor::Transparent, RadiusButton); })
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ SailUI::Text(Label, EType::Ui, Fg, true) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBox).Padding(FMargin(8.f, 0.f, 0.f, 0.f))
+					.Visibility_Lambda([NewId]() { return NewId.IsEmpty() || SailSaveStore::Progress().TipsRead.Contains(NewId) ? EVisibility::Collapsed : EVisibility::Visible; })
+					[ NewId.IsEmpty() ? SNullWidget::NullWidget : Pill(TEXT("New"), true) ]
+				]
+			]
 		];
 		List->AddSlot().AutoHeight().Padding(0.f, 1.f)[ B ];
-		return B;
+		if (!HandbookSections.Last().FirstRow.IsValid()) HandbookSections.Last() = { Key, B };
+		if (Key == HandbookPick)
+		{
+			PickRow = B;
+			HandbookSection = Group;
+		}
 	};
-	TSharedPtr<SWidget> PickRow, FirstRow;
 	if (!bHandbookGlossary)
 	{
-		for (const SailHandbook::FSection& S : Sections)
+		for (const auto& S : Sections)
 		{
-			List->AddSlot().AutoHeight().Padding(4.f, List->NumSlots() ? 14.f : 0.f, 0.f, 4.f)[ SailUI::Text(S.Name, EType::Eyebrow, Accent) ];
-			for (const SailHandbook::FEntry& En : S.Entries)
-			{
-				const FString Key = TEXT("tip:") + En.Tip->Id;
-				TSharedRef<SSailButton> B = Row(Key, En.Title, En.bNew, En.Tip->Id);
-				if (!FirstRow.IsValid()) FirstRow = B;
-				if (!PickRow.IsValid() && Key == HandbookPick) PickRow = B;
-			}
+			Heading(S.Name);
+			for (const auto& En : S.Entries) Row(TEXT("tip:") + En.Tip->Id, En.Title, En.bNew ? En.Tip->Id : FString());
 		}
-		if (Sections.Num() == 0)
+		if (Sections.IsEmpty())
 		{
-			List->AddSlot().AutoHeight().Padding(4.f, 4.f)[ SailUI::Text(TEXT("No tips yet. Each tip you meet on the water is kept here under its topic, with the words it uses explained. Turn on Learning mode in Settings to get them."), EType::Body, Muted, true) ];
+			List->AddSlot().AutoHeight().Padding(6.f)[ SailUI::Text(TEXT("No tips yet"), EType::CardTitleS, Fg) ];
+			List->AddSlot().AutoHeight().Padding(6.f)[ SailUI::Text(TEXT("Turn on Learning mode in Settings to get tips on the water."), EType::Body, Muted, true) ];
 		}
 	}
 	else
 	{
 		TCHAR Letter = 0;
-		for (const SailHandbook::FTerm& T : Glossary)
+		for (const auto& T : Glossary)
 		{
-			const TCHAR First = T.Term.Len() ? FChar::ToUpper(T.Term[0]) : TEXT(' ');
+			const TCHAR First = FChar::ToUpper(T.Term[0]);
 			if (First != Letter)
 			{
 				Letter = First;
-				List->AddSlot().AutoHeight().Padding(4.f, List->NumSlots() ? 10.f : 0.f, 0.f, 2.f)[ SailUI::Text(FString::Chr(Letter), EType::Eyebrow, Accent) ];
+				Heading(FString::Chr(Letter));
 			}
-			const FString Key = TEXT("term:") + T.Term;
-			TSharedRef<SSailButton> B = Row(Key, T.Term, false, FString());
-			if (!FirstRow.IsValid()) FirstRow = B;
-			if (!PickRow.IsValid() && Key == HandbookPick) PickRow = B;
+			Row(TEXT("term:") + T.Term, T.Term, FString());
 		}
 	}
-	E.Focus = PickRow.IsValid() ? PickRow : (FirstRow.IsValid() ? FirstRow : TSharedPtr<SWidget>(TipsChip));
-	const TSharedRef<SWidget> ListSide = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[ Chips ]
+	if (!PickRow && HandbookSections.Num())
+	{
+		HandbookSection = 0;
+		HandbookPick = HandbookSections[0].FirstKey;
+		PickRow = HandbookSections[0].FirstRow.Pin();
+	}
+	if (!PickRow) HandbookPick.Reset();
+	ReadHandbookPage(HandbookPick, HandbookSection);
+	E.Focus = PickRow ? PickRow : TSharedPtr<SWidget>(GlossaryChip);
+	const TSharedRef<SWidget> ListSide = PanelBox(SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+		[ SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[ Chips ] ]
 		+ SVerticalBox::Slot().FillHeight(1.f)
 		[
-			PanelBox(SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(40.f)
-				+ SScrollBox::Slot().Padding(0.f, 0.f, 10.f, 6.f)[ List ], FMargin(14.f, 14.f, 6.f, 14.f))
-		];
-
-	// The page: read from the pick each frame, so moving through the list never rebuilds the screen.
-	auto Pick = [Self]() -> const FString& { return Self->HandbookPick; };
-	auto PageTip = [Pick]() -> const FLearningTip*
-	{
-		const FString& P = Pick();
-		if (!P.StartsWith(TEXT("tip:"))) return nullptr;
-		const FString Id = P.Mid(4);
-		return FLearningContent::Get().Tips.FindByPredicate([&Id](const FLearningTip& T) { return T.Id == Id; });
-	};
-	auto PageTerm = [Pick]() -> const SailHandbook::FTerm*
-	{
-		const FString& P = Pick();
-		if (!P.StartsWith(TEXT("term:"))) return nullptr;
-		const FString Term = P.Mid(5);
-		return SailHandbook::Glossary().FindByPredicate([&Term](const SailHandbook::FTerm& T) { return T.Term == Term; });
-	};
-	auto Attr = [](TFunction<FString()> Get) { return TAttribute<FText>::CreateLambda([Get]() { return FText::FromString(Get()); }); };
+			SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(40.f)
+			+ SScrollBox::Slot().Padding(0.f, 0.f, 10.f, 6.f)[ List ]
+		], FMargin(16.f, 18.f, 10.f, 16.f));
 	TOptional<FScopedPaper> PaperScope;
 	PaperScope.Emplace();
-	const TSharedRef<SWidget> Page = PanelBox(SNew(SScrollBox)
-		+ SScrollBox::Slot().Padding(0.f, 0.f, 14.f, 12.f)
-		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ TextAttr(Attr([PageTip, PageTerm]()
-				{
-					if (const FLearningTip* T = PageTip()) return SailHandbook::TopicName(T->Topic).ToUpper();
-					return FString(PageTerm() ? TEXT("GLOSSARY") : TEXT("HANDBOOK"));
-				}), EType::Eyebrow, FSlateColor(Accent)) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 12.f)[ TextAttr(Attr([PageTip, PageTerm]()
-				{
-					if (const FLearningTip* T = PageTip()) return SailHandbook::TitleOf(*T);
-					if (const SailHandbook::FTerm* T = PageTerm()) return T->Term;
-					return FString(TEXT("The sailor's handbook"));
-				}), EType::CardTitle, FSlateColor(Fg), true) ]
-			+ SVerticalBox::Slot().AutoHeight()[ TextAttr(Attr([PageTip, PageTerm]()
-				{
-					if (const FLearningTip* T = PageTip()) return FLearningContent::ResolveKeys(T->Text);
-					if (const SailHandbook::FTerm* T = PageTerm()) return T->Meaning;
-					return FString(TEXT("Every tip you meet on the water is kept here under its topic, with the words it uses explained. The glossary has the rest."));
-				}), EType::Body, FSlateColor(Fg), true) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 20.f, 0.f, 6.f)[ TextAttr(Attr([PageTip]()
-				{
-					const FLearningTip* T = PageTip();
-					return FString(T && SailHandbook::TermsIn(T->Text).Num() ? TEXT("WORDS IN THIS TIP") : TEXT(""));
-				}), EType::Eyebrow, FSlateColor(Accent)) ]
-			+ SVerticalBox::Slot().AutoHeight()[ TextAttr(Attr([PageTip]()
-				{
-					const FLearningTip* T = PageTip();
-					if (!T) return FString();
-					TArray<FString> TermLines;
-					for (const int32 TermIndex : SailHandbook::TermsIn(T->Text))
-					{
-						const SailHandbook::FTerm& Word = SailHandbook::Glossary()[TermIndex];
-						TermLines.Add(FString::Printf(TEXT("%s: %s"), *Word.Term, *Word.Meaning));
-					}
-					return FString::Join(TermLines, TEXT("\n\n"));
-				}), EType::Small, FSlateColor(Muted), true) ]
-		], FMargin(28.f, 24.f, 14.f, 24.f));
+	const auto Page = PanelBox(HandbookPage.ToSharedRef(), FMargin(28.f, 24.f, 14.f, 24.f));
 	PaperScope.Reset();
 
 	E.Content = SNew(SVerticalBox)
@@ -4312,12 +4327,13 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildHandbook()
 			+ SHorizontalBox::Slot().FillWidth(0.4f).Padding(0.f, 0.f, 24.f, 0.f)[ ListSide ]
 			+ SHorizontalBox::Slot().FillWidth(0.6f)[ Page ]
 		];
-	TArray<TTuple<FString, FString, FString>> Prompts = { Prompt(TEXT("↑ ↓"), TEXT("↑ ↓"), TEXT("Pages")),
-		Prompt(TEXT("G"), TEXT("X"), bHandbookGlossary ? TEXT("Tips met") : TEXT("Glossary")) };
-	if (bGameMenu) Prompts.Add(Prompt(TEXT("Q / E"), TEXT("LB / RB"), TEXT("Tabs")));
+	TArray<Prompt> Prompts;
+	if (HandbookSections.Num()) Prompts.Add(Prompt(TEXT("↑ ↓"), TEXT("↑ ↓"), TEXT("Browse")));
+	if (HandbookSections.Num() > 1) Prompts.Add(Prompt(TEXT("← →"), TEXT("← →"), bHandbookGlossary ? TEXT("Letter") : TEXT("Topic")));
+	Prompts.Add(Prompt(TEXT("G"), TEXT("X"), bHandbookGlossary ? TEXT("Tips met") : TEXT("Glossary")));
+	if (HandbookSections.Num()) Prompts.Add(Prompt(TEXT("PgUp / PgDn"), TEXT("LT / RT"), TEXT("Scroll")));
 	Prompts.Add(Prompt(TEXT("Esc"), TEXT("B"), bGameMenu ? TEXT("Close") : TEXT("Back")));
-	E.Footer = PromptBar(Prompts, bHandbookGlossary ? FString(TEXT("Plain words for the words the tips use"))
-		: FString::Printf(TEXT("%d of %d tips met so far"), Met, Content.Tips.Num()));
+	E.Footer = PromptBar(Prompts, FString());
 	return E;
 }
 

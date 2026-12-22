@@ -168,8 +168,17 @@ bool FSailingHandbookWidgetTest::RunTest(const FString&)
 		const FGeometry G;
 		TestTrue(TEXT("G: the glossary"), F->OnKeyDown(G, FKeyEvent(EKeys::G, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled() && F->ShowsGlossary());
 		TestTrue(TEXT("... on its first word"), F->GetHandbookPick() == TEXT("term:") + SailHandbook::Glossary()[0].Term);
+		F->OnKeyDown(G, FKeyEvent(EKeys::Right, FModifierKeysState(), 0, false, 0, 0));
+		const FString SecondLetter = F->GetHandbookPick();
+		TestTrue(TEXT("Right jumps to the next letter"), SecondLetter.StartsWith(TEXT("term:")) && SecondLetter[5] != SailHandbook::Glossary()[0].Term[0]);
+		TestTrue(TEXT("Page Down scrolls the article"), F->OnKeyDown(G, FKeyEvent(EKeys::PageDown, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
 		F->OnKeyDown(G, FKeyEvent(EKeys::Gamepad_FaceButton_Left, FModifierKeysState(), 0, false, 0, 0));
 		TestTrue(TEXT("The pad's X: back to the tips"), !F->ShowsGlossary() && F->GetHandbookPick().StartsWith(TEXT("tip:")));
+		TestEqual(TEXT("Switching back restores the tip"), F->GetHandbookPick(), FirstPage);
+		F->OnKeyDown(G, FKeyEvent(EKeys::G, FModifierKeysState(), 0, false, 0, 0));
+		TestEqual(TEXT("Glossary restores its own position"), F->GetHandbookPick(), SecondLetter);
+		F->OnKeyDown(G, FKeyEvent(EKeys::Gamepad_DPad_Left, FModifierKeysState(), 0, false, 0, 0));
+		TestEqual(TEXT("Controller returns to first letter"), F->GetHandbookPick(), TEXT("term:") + SailHandbook::Glossary()[0].Term);
 		TestTrue(TEXT("Still the Handbook tab"), F->Current() == ESailScreen::Handbook && F->IsGameMenu());
 	}
 	{
@@ -181,6 +190,15 @@ bool FSailingHandbookWidgetTest::RunTest(const FString&)
 		TestEqual(TEXT("An unknown tip opens the first page"), Unmet->GetHandbookPick(), FirstPage);
 	}
 	{
+		Prog.TipsSeen.Reset();
+		Prog.TipsRead.Reset();
+		SailHandbook::NoteShown(Content.Tips[0].Id);
+		TSharedRef<SSailFrontEnd> Today = SNew(SSailFrontEnd).Start(ESailScreen::Handbook);
+		TArray<FString> TodayTexts;
+		HandbookTexts(Today, TodayTexts);
+		const FString Title = SailHandbook::TitleOf(Content.Tips[0]).ToUpper();
+		TestEqual(TEXT("One row and one title for a tip from this sail"), TodayTexts.FilterByPredicate([&Title](const FString& S) { return S == Title; }).Num(), 2);
+		SailHandbook::StartSail();
 		Prog.TipsSeen.Reset();
 		TSharedRef<SSailFrontEnd> F = SNew(SSailFrontEnd).Start(ESailScreen::Handbook);
 		TestFalse(TEXT("From the pause menu it is its own screen"), F->IsGameMenu());
