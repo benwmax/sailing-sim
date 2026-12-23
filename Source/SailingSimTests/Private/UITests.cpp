@@ -1243,6 +1243,12 @@ bool FSailingUITitleRoutesTest::RunTest(const FString&)
 	TestFalse(TEXT("Practice follows career unlocks"), S->IsFreeSail());
 	F->Pop();
 	if (!Select(TEXT("Career lessons"), ESailScreen::Career)) return false;
+	Texts.Reset();
+	CollectTexts(F, Texts);
+	const FString CareerText = FString::Join(Texts, TEXT(" "));
+	TestTrue(TEXT("Career explains the medal ceiling"), CareerText.Contains(TEXT("HANDLING  ·  UP TO")));
+	TestFalse(TEXT("Unplayed rows omit repeated placeholders"), CareerText.Contains(TEXT("QUIZ TO TAKE")) || CareerText.Contains(TEXT("NO MEDAL")));
+	TestTrue(TEXT("Controller can page through the tier"), F->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_RightTrigger, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
 	F->Pop();
 	F->Pop();
 	if (!Select(TEXT("Logbook & replays"), ESailScreen::TitleRecords)) return false;

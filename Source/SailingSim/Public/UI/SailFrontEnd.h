@@ -157,6 +157,7 @@ private:
 	void StartQuiz();
 	/** Career 1 (docs/career): the tiers, the chosen tier's lessons with their medals, its checkride and certificate. */
 	FEntry BuildCareer();
+	TSharedPtr<class SScrollBox> CareerDetail;
 	/** Release readiness: every credit in CREDITS.md, after the Unreal Engine notice, as scrolling text. */
 	FEntry BuildCredits();
 	FEntry BuildLogbook();

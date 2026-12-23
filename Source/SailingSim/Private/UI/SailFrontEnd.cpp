@@ -760,6 +760,9 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 			return FReply::Handled();
 		}
 	}
+	// Keep directional navigation on the tier and lesson buttons, even on locked tiers.
+	if (Current() == ESailScreen::Career && K != EKeys::PageDown && K != EKeys::PageUp
+		&& K != EKeys::Gamepad_LeftTrigger && K != EKeys::Gamepad_RightTrigger) return FReply::Unhandled();
 	// On Handbook, vertical navigation belongs to the index. Page keys scroll the article.
 	if (Current() == ESailScreen::Handbook && (K == EKeys::Up || K == EKeys::Down || K == EKeys::Gamepad_DPad_Up
 		|| K == EKeys::Gamepad_DPad_Down || K == EKeys::Gamepad_LeftStick_Up || K == EKeys::Gamepad_LeftStick_Down))
@@ -873,7 +876,7 @@ FReply SSailFrontEnd::OnAnalogValueChanged(const FGeometry&, const FAnalogInputE
 	// Either stick scrolls a reading page (up is positive Y).
 	// The timer runs while it is held.
 	const FKey K = E.GetKey();
-	if (Current() == ESailScreen::Handbook && K == EKeys::Gamepad_LeftY) return FReply::Unhandled();
+	if ((Current() == ESailScreen::Handbook || Current() == ESailScreen::Career) && K == EKeys::Gamepad_LeftY) return FReply::Unhandled();
 	if (K != EKeys::Gamepad_RightY && K != EKeys::Gamepad_LeftY) return FReply::Unhandled();
 	const float V = FMath::Abs(E.GetAnalogValue()) > 0.2f ? -E.GetAnalogValue() : 0.f;
 	if (V != 0.f && ScrollStick == 0.f) RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SSailFrontEnd::ScrollActive));
@@ -886,6 +889,7 @@ TSharedPtr<SScrollBox> SSailFrontEnd::ActiveScroll() const
 	if (Current() == ESailScreen::Credits) return CreditsScroll;
 	if (Current() == ESailScreen::Lesson) return bReadingGuide ? LessonGuide : LessonSteps;
 	if (Current() == ESailScreen::Logbook) return LogScroll;
+	if (Current() == ESailScreen::Career) return CareerDetail;
 	if (Current() == ESailScreen::Handbook) return HandbookPage;
 	return nullptr;
 }
@@ -4866,8 +4870,11 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildCareer()
 	// while the first job waits, on its card (#439: the lesson's focus used to win, so Enter skipped the first job).
 	const ECareerFocus StartFocus = CareerFocus(Prog, !CareerTierId.IsEmpty());
 	const bool bFocusLesson = StartFocus == ECareerFocus::NextLesson;
-	TSharedPtr<SWidget> FirstJobFocus;
-	bool bLessonFocused = false;
+	TSharedPtr<SWidget> FirstJobFocus, SelectedTier, LessonTarget;
+	bool bNextMarked = false;
+	FString SelectedLock;
+	const bool bEasy = USailingSettings::Get()->Difficulty == ESailingDifficulty::Easy;
+	const FString MedalLimit = FCareerContent::MedalName(bEasy ? Content.EasyMaxMedal : ECareerMedal::Gold);
 	// The tier on show: the one chosen, else the first open tier without its certificate.
 	const FCareerTier* Shown = Content.Tier(CareerTierId);
 	for (const FCareerTier& T : Content.Tiers)
@@ -4908,7 +4915,8 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildCareer()
 			const FCareerTier* By = Content.Tiers.FindByPredicate([&T](const FCareerTier& X) { return X.Unlocks.Tiers.Contains(T.Id); });
 			State = T.OpensAfter.IsSet() ? T.OpensAfter.Reason : (By ? FString::Printf(TEXT("Earn the %s"), *By->CertificateName) : FString(TEXT("Locked")));
 		}
-		else State = FString::Printf(TEXT("%d of %d lessons · %d at silver"), Career.LessonsAtLeast(T, ECareerMedal::Bronze), T.Lessons.Num(), Career.LessonsAtLeast(T, ECareerMedal::Silver));
+		else State = FString::Printf(TEXT("%d of %d lessons with medals"), Career.LessonsAtLeast(T, ECareerMedal::Bronze), T.Lessons.Num());
+		if (Shown == &T && !bOpen) SelectedLock = State;
 		const FString Id = T.Id;
 		TSharedRef<SSailButton> Card = SNew(SSailButton).Padding(FMargin(16.f, 12.f)).IsSelected_Lambda([Shown, Id]() { return Shown && Shown->Id == Id; })
 			.OnClicked_Lambda([this, Id, Rebuild]() { CareerTierId = Id; Rebuild(); })
@@ -4917,21 +4925,21 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildCareer()
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(T.Name, EType::CardTitleS, bOpen && T.IsReady() ? Fg : Muted) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(T.Name, EType::CardTitleS, bOpen && T.IsReady() ? Fg : Muted, true) ]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 24.f, 0.f)[ Pill(bHeld ? TEXT("Certified") : (!T.IsReady() ? TEXT("Coming") : (bOpen ? TEXT("Open") : TEXT("Locked"))), bHeld) ]
 			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(State, EType::Small, Muted) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(State, EType::Small, Muted, true) ]
 		];
 		Tiers->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)[ Card ];
-		if (Shown && Shown->Id == T.Id) E.Focus = Card;
+		if (Shown && Shown->Id == T.Id) SelectedTier = E.Focus = Card;
 	}
 	// The logbook's totals under the tiers.
 	Tiers->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 	[
 		PanelBox(SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::Printf(TEXT("%.1f"), Prog.HoursSailed), TEXT("Hours")) ]
-			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::Printf(TEXT("%.1f"), Prog.LogbookMiles), TEXT("Miles")) ]
-			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::Printf(TEXT("%d/%d"), Prog.RacesWon, Prog.RacesSailed), TEXT("Races won")) ], FMargin(16.f, 12.f))
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::Printf(TEXT("%.1f"), Prog.LogbookMiles), TEXT("Miles (nm)"), true) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ Fact(FString::Printf(TEXT("%d/%d"), Prog.RacesWon, Prog.RacesSailed), TEXT("Races won"), true) ], FMargin(16.f, 12.f))
 	];
 
 	// Right: the tier's lessons and checkride, a page of chart paper (UI overhaul; the tiers stay on glass beside it).
@@ -4945,20 +4953,45 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildCareer()
 		const int32 WorldIndex = FMath::Max(FSailSave::WorldIndex(T.WorldId), 0);
 		TArray<FString> BoatNames;
 		for (const FString& B : T.Boats) if (FSailSave::BoatIndex(B) >= 0) BoatNames.Add(SailCatalog::Boat(FSailSave::BoatIndex(B)).Name);
-		Detail->AddSlot().AutoHeight()[ SailUI::Text(FString::Printf(TEXT("%s · %s"), *(WorldIndex < 2 ? SailCatalog::World(WorldIndex).Name : FString(TEXT("The Gulf"))),
-			BoatNames.Num() ? *FString::Join(BoatNames, TEXT(", ")) : TEXT("boats to come")), EType::Eyebrow, Accent) ];
+		const bool bHeld = Career.HasCertificate(T.CertificateId);
+		const bool bFree = Career.IsFreeSail();
+		FString Why;
+		const bool bReady = Career.IsCheckrideReady(T.Id, &Why);
+		Detail->AddSlot().AutoHeight()[ SailUI::Text(T.Name, EType::CardTitle, Fg, true) ];
+		Detail->AddSlot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)[ SailUI::Text(FString::Printf(TEXT("%s · %s"), *(WorldIndex < 2 ? SailCatalog::World(WorldIndex).Name : FString(TEXT("The Gulf"))),
+			BoatNames.Num() ? *FString::Join(BoatNames, TEXT(", ")) : TEXT("boats to come")), EType::Eyebrow, Accent, true) ];
 		Detail->AddSlot().AutoHeight().Padding(0.f, 6.f, 0.f, 4.f)[ SailUI::Text(T.Summary, EType::Body, Fg, true) ];
 		if (!T.Learning.IsEmpty()) Detail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[ SailUI::Text(T.Learning, EType::Small, Muted, true) ];
+		if (T.IsReady())
+		{
+			const FString Milestone = !bOpen ? SelectedLock : bHeld ? T.CertificateName + TEXT(" earned")
+				: bReady ? FString(bFree ? TEXT("Switch to Career in Settings to take the checkride") : TEXT("Ready for the written checkride")) : Why;
+			Detail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+			[
+				SNew(SBorder).BorderImage(Rounded(PaperRaise, RadiusButton)).Padding(FMargin(14.f, 10.f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(!bOpen ? TEXT("How to unlock") : bHeld ? TEXT("Certified") : TEXT("Checkride progress"), EType::Eyebrow, Accent) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(Milestone, EType::Button, Fg, true) ]
+				]
+			];
+		}
 		for (int32 I = 0; I < T.Lessons.Num(); ++I)
 		{
 			const FCareerLesson& L = T.Lessons[I];
 			const FSailSave::FLessonRecord* R = Prog.FindLesson(L.Id);
 			const ECareerMedal M = Career.LessonMedal(L.Id);
-			// Easy mode: a medal earned on Easy says so ("Easy: bronze").
-			const FString MedalText = M == ECareerMedal::None ? FString(TEXT("No medal"))
-				: (Career.IsLessonMedalEasy(L.Id) ? FString::Printf(TEXT("Easy: %s"), *FCareerContent::MedalName(M).ToLower()) : FCareerContent::MedalName(M));
-			const int32 Sec = R ? FMath::RoundToInt32(R->BestSeconds) : 0;
-			const FString QuizText = !R || R->QuizOf == 0 ? FString(TEXT("Quiz to take")) : (R->bQuizPassed ? FString(TEXT("Quiz passed")) : FString::Printf(TEXT("Quiz %d of %d"), R->QuizBest, R->QuizOf));
+			const bool bNext = bOpen && !bNextMarked && M == ECareerMedal::None;
+			if (bNext) bNextMarked = true;
+			const FString MedalText = (Career.IsLessonMedalEasy(L.Id) ? FString(TEXT("Easy · ")) : FString()) + FCareerContent::MedalName(M);
+			FString Result;
+			if (R && M != ECareerMedal::None)
+			{
+				const int32 Sec = FMath::RoundToInt32(R->BestSeconds);
+				if (Sec > 0) Result = FString::Printf(TEXT("Best %d:%02d  ·  "), Sec / 60, Sec % 60);
+				Result += R->bQuizPassed ? FString(TEXT("Quiz passed")) : R->QuizOf > 0
+					? FString::Printf(TEXT("Quiz %d of %d"), R->QuizBest, R->QuizOf) : FString(TEXT("Quiz pending"));
+			}
 			const ESailingDrill Drill = L.Drill;
 			const FString TierWorld = T.WorldId, TierBoat = T.Boats.Num() ? T.Boats[0] : FString(TEXT("J22"));
 			TSharedRef<SSailButton> Row = SNew(SSailButton).Padding(FMargin(14.f, 8.f)).IsEnabled(bOpen)
@@ -4972,18 +5005,27 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildCareer()
 				})
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 12.f, 0.f)[ SNew(SBox).WidthOverride(22.f)[ SailUI::Text(FString::FromInt(I + 1), EType::Button, Muted) ] ]
-				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ SailUI::Text(L.Title, EType::Ui, Fg) ]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f)[ SNew(SBox).WidthOverride(110.f)[ SailUI::Text(QuizText, EType::Small, R && R->bQuizPassed ? Starboard : Muted) ] ]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f)[ SNew(SBox).WidthOverride(56.f)[ SailUI::Text(M == ECareerMedal::None ? FString(TEXT("–")) : FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60), EType::Value, Fg) ] ]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(104.f)[ SailUI::Text(MedalText, EType::Label, MedalColour(M)) ] ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 14.f, 0.f)
+				[ SailUI::Text(FString::Printf(TEXT("%02d"), I + 1), EType::Button, bNext ? Accent : Muted) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(L.Title, bNext ? EType::Button : EType::Ui, Fg, true) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, Result.IsEmpty() ? 0.f : 4.f, 0.f, 0.f)
+					[ Result.IsEmpty() ? SNullWidget::NullWidget : SailUI::Text(Result, EType::Small, Muted, true) ]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
+				[ bNext ? Pill(TEXT("Next lesson"), true) : M == ECareerMedal::None ? SNullWidget::NullWidget : SailUI::Text(MedalText, EType::Label, MedalColour(M)) ]
 			];
 			Detail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ Row ];
-			if (bFocusLesson && bOpen && !bLessonFocused && M == ECareerMedal::None)
+			if (bOpen && SelectedTier)
 			{
-				E.Focus = Row;
-				bLessonFocused = true;
+				const auto Nav = MakeShared<FNavigationMetaData>();
+				Nav->SetNavigationExplicit(EUINavigation::Left, SelectedTier);
+				Row->AddMetadata(Nav);
+				if (!LessonTarget || bNext) LessonTarget = Row;
 			}
+			if (bFocusLesson && bNext) E.Focus = Row;
 			// #402: a lesson sailed to a medal whose quiz has not passed: take the quiz here, without sailing it again.
 			if (bOpen && M != ECareerMedal::None && !(R && R->bQuizPassed) && !SailCareer::IsFreeSail())
 			{
@@ -5003,62 +5045,73 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildCareer()
 				];
 			}
 		}
-		if (T.Lessons.Num() == 0)
+		if (SelectedTier && LessonTarget)
 		{
-			Detail->AddSlot().AutoHeight().Padding(0.f, 6.f)[ PanelBox(SailUI::Text(TEXT("Lessons for this tier are still being written."), EType::Body, Muted, true), FMargin(16.f, 12.f)) ];
+			const auto Nav = MakeShared<FNavigationMetaData>();
+			Nav->SetNavigationExplicit(EUINavigation::Right, LessonTarget);
+			SelectedTier->AddMetadata(Nav);
+		}
+		if (T.Lessons.Num() == 0 && T.Learning.IsEmpty())
+		{
+			Detail->AddSlot().AutoHeight().Padding(0.f, 6.f)[ PanelBox(SailUI::Text(TEXT("No lessons available yet."), EType::Body, Muted, true), FMargin(16.f, 12.f)) ];
 		}
 		// The checkride and the certificate.
-		FString Why;
-		const bool bReady = Career.IsCheckrideReady(T.Id, &Why);
-		const bool bHeld = Career.HasCertificate(T.CertificateId);
-		const FSailSave::FCertificateRecord* Cert = Prog.Certificates.FindByPredicate([&T](const FSailSave::FCertificateRecord& C) { return C.Id == T.CertificateId; });
-		const FSailSave::FCheckrideRecord* Ride = Prog.FindCheckride(T.Checkride.Id);
-		FString RideLine = bHeld ? FString::Printf(TEXT("%s earned %s."), *T.CertificateName, Cert ? *ShortDate(Cert->EarnedAt, true) : TEXT(""))
-			: (bReady ? FString::Printf(TEXT("Ready: every lesson at %s or better. The written part is %d questions; %.0f%% passes."), *FCareerContent::MedalName(T.Checkride.MinMedal).ToLower(),
-				T.Checkride.Quiz.Questions, T.Checkride.Quiz.Pass * 100.0) : Why);
-		if (!RideLine.IsEmpty() && !RideLine.EndsWith(TEXT("."))) RideLine += TEXT(".");
-		if (Ride && Ride->QuizOf > 0 && !bHeld) RideLine += FString::Printf(TEXT(" Best so far %d of %d."), Ride->QuizBest, Ride->QuizOf);
-		// Easy mode earns at most bronze: a checkride that asks for more needs the lessons sailed on Realistic.
-		const ECareerMedal EasyMax = FCareerContent::Get().EasyMaxMedal;
-		if (!bHeld && !bReady && T.Checkride.MinMedal > EasyMax)
-			RideLine += FString::Printf(TEXT(" The checkride needs %s: sail the lessons on Realistic (Easy earns at most %s)."),
-				*FCareerContent::MedalName(T.Checkride.MinMedal).ToLower(), *FCareerContent::MedalName(EasyMax).ToLower());
-		// Free Sail grades nothing: the checkride waits for Career mode.
-		const bool bFree = Career.IsFreeSail();
-		if (bFree && !bHeld) RideLine = TEXT("Free Sail: lessons sail without medals. Choose Career on the title screen to earn medals and take the checkride.");
-		const FString TierId = T.Id;
-		TSharedRef<SSailButton> Take = ActionButton(bHeld ? TEXT("Retake the written checkride") : TEXT("Take the written checkride"),
-			FSimpleDelegate::CreateLambda([this, TierId]() { CheckrideTierId = TierId; Quiz.Reset(); Push(ESailScreen::Quiz); }));
-		Detail->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
-		[
-			PanelBox(SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(T.Checkride.Title.IsEmpty() ? FString(TEXT("Checkride")) : T.Checkride.Title, EType::CardTitleS, Fg) ]
-					+ SHorizontalBox::Slot().AutoWidth()[ Pill(bHeld ? TEXT("Certified") : (bReady ? TEXT("Ready") : TEXT("Not yet")), bHeld || bReady) ]
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 10.f)[ SailUI::Text(RideLine, EType::Body, Muted, true) ]
-				+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).WidthOverride(360.f).HAlign(HAlign_Left).Visibility(bReady && !bFree ? EVisibility::Visible : EVisibility::Collapsed)[ Take ] ],
-				FMargin(18.f, 14.f))
-		];
+		if (T.IsReady())
+		{
+			const FSailSave::FCertificateRecord* Cert = Prog.Certificates.FindByPredicate([&T](const FSailSave::FCertificateRecord& C) { return C.Id == T.CertificateId; });
+			const FSailSave::FCheckrideRecord* Ride = Prog.FindCheckride(T.Checkride.Id);
+			FString RideLine = bHeld ? FString::Printf(TEXT("%s earned %s."), *T.CertificateName, Cert ? *ShortDate(Cert->EarnedAt, true) : TEXT(""))
+				: FString::Printf(TEXT("Written exam  ·  %d questions  ·  %.0f%% to pass"), T.Checkride.Quiz.Questions, T.Checkride.Quiz.Pass * 100.0);
+			if (Ride && Ride->QuizOf > 0 && !bHeld) RideLine += FString::Printf(TEXT("  ·  Best score %d of %d"), Ride->QuizBest, Ride->QuizOf);
+			if (!bHeld && !bReady && T.Checkride.MinMedal > Content.EasyMaxMedal)
+				RideLine += FString::Printf(TEXT("\nUse Realistic handling to earn %s or better."), *FCareerContent::MedalName(T.Checkride.MinMedal).ToLower());
+			if (bFree) RideLine += TEXT("\nSwitch to Career in Settings to take the written checkride.");
+			const FString TierId = T.Id;
+			TSharedRef<SSailButton> Take = ActionButton(bHeld ? TEXT("Retake the written checkride") : TEXT("Take the written checkride"),
+				FSimpleDelegate::CreateLambda([this, TierId]() { CheckrideTierId = TierId; Quiz.Reset(); Push(ESailScreen::Quiz); }));
+			Detail->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+			[
+				PanelBox(SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(T.Checkride.Title.IsEmpty() ? FString(TEXT("Checkride")) : T.Checkride.Title, EType::CardTitleS, Fg, true) ]
+						+ SHorizontalBox::Slot().AutoWidth()[ Pill(bHeld ? TEXT("Certified") : (bReady && !bFree ? TEXT("Ready") : TEXT("Not yet")), bHeld || (bReady && !bFree)) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 10.f)[ SailUI::Text(RideLine, EType::Body, Muted, true) ]
+					+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).WidthOverride(360.f).HAlign(HAlign_Left).Visibility(bReady && !bFree ? EVisibility::Visible : EVisibility::Collapsed)[ Take ] ],
+					FMargin(18.f, 14.f))
+			];
+		}
 	}
 
-	const TSharedRef<SWidget> DetailPage = PanelBox(Detail, FMargin(24.f));
+	CareerDetail = SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f)
+		+ SScrollBox::Slot().Padding(0.f, 0.f, 12.f, 0.f)[ Detail ];
+	const auto DetailPage = PanelBox(CareerDetail.ToSharedRef(), FMargin(22.f, 18.f, 10.f, 18.f));
 	PaperScope.Reset();
 
 	E.Content = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ Header(Content.School.IsEmpty() ? FString(TEXT("Career")) : Content.School, TEXT("Learn to sail"), 0) ]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f)[ Header(Content.School.IsEmpty() ? FString(TEXT("Career")) : Content.School, TEXT("Career"), 0) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)
+			[
+				PanelBox(SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Lesson rules"), EType::Eyebrow, Accent) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+					[ SailUI::Text(FString::Printf(TEXT("%s handling  ·  Up to %s"), bEasy ? TEXT("Easy") : TEXT("Realistic"), *MedalLimit), EType::Button, Fg) ], FMargin(18.f, 12.f))
+			]
+		]
 		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 24.f, 0.f, 90.f)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(0.36f).Padding(0.f, 0.f, 24.f, 0.f)[ SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f) + SScrollBox::Slot()[ Tiers ] ]
-			+ SHorizontalBox::Slot().FillWidth(0.64f)[ SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f) + SScrollBox::Slot()[ DetailPage ] ]
+			+ SHorizontalBox::Slot().FillWidth(0.64f)[ DetailPage ]
 		];
 	if (StartFocus == ECareerFocus::FirstJob && FirstJobFocus.IsValid()) E.Focus = FirstJobFocus;
-	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Choose")), Prompt(TEXT("← →"), TEXT("← →"), TEXT("Tiers, lessons")),
-		Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) },
-		SailCareer::IsFreeSail() ? TEXT("Free Sail: lessons sail without medals") : TEXT("A lesson sails its drill; Free Sail on the title opens everything"));
+	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Select")), Prompt(TEXT("← →"), TEXT("← →"), TEXT("Tiers / lessons")),
+		Prompt(TEXT("PgUp / PgDn"), TEXT("LT / RT"), TEXT("Page")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Back")) }, FString());
 	return E;
 }
 
