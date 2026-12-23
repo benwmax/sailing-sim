@@ -185,6 +185,8 @@ bool FSailingGameMenuWidgetTest::RunTest(const FString&)
 		TArray<FString> Texts;
 		GameMenuTexts(F, Texts);
 		TestTrue(TEXT("No lesson: the Lesson tab says so"), Texts.Contains(FString(TEXT("NO LESSON ON THIS SAIL"))));
+		TestTrue(TEXT("The empty lesson directs players to Career"), Texts.ContainsByPredicate([](const FString& S) { return S.Contains(TEXT("CAREER")); }));
+		TestFalse(TEXT("The empty lesson has no panel controls"), Texts.Contains(FString(TEXT("PANEL"))));
 	}
 	// The keys.
 	TSharedRef<SSailFrontEnd> F = SNew(SSailFrontEnd).Start(ESailScreen::Lesson).GameMenu(true);

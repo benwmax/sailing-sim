@@ -162,6 +162,8 @@ private:
 	FEntry BuildLogbook();
 	/** The game menu's Lesson tab: the lesson running, its steps with the current one marked, and its briefing. */
 	FEntry BuildLesson();
+	TSharedPtr<class SScrollBox> LessonSteps, LessonGuide;
+	bool bReadingGuide = false;
 	/** The game menu's Chart tab: the chart itself is the HUD's canvas (ASailingHUD::DrawChart); this page is its keys. */
 	FEntry BuildChart();
 	void ConfirmClearPlot();
