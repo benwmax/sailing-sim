@@ -742,6 +742,15 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 		if (K == EKeys::Home || K == EKeys::Gamepad_RightThumbstick) { if (ASailboatPawn* P = Pawn()) P->ShowroomResetView(); return FReply::Handled(); }
 	}
 	if (IsBackKey(K)) { Pop(); return FReply::Handled(); }
+	if (Current() == ESailScreen::Briefing && BriefingSteps)
+	{
+		const bool bLeft = K == EKeys::Left || K == EKeys::Gamepad_DPad_Left;
+		if (bLeft || K == EKeys::Right || K == EKeys::Gamepad_DPad_Right)
+		{
+			bReadingSteps = !bLeft;
+			return FReply::Handled();
+		}
+	}
 	if (Current() == ESailScreen::Lesson && LessonGuide)
 	{
 		const bool bLeft = K == EKeys::Left || K == EKeys::Gamepad_DPad_Left;
@@ -887,6 +896,7 @@ FReply SSailFrontEnd::OnAnalogValueChanged(const FGeometry&, const FAnalogInputE
 TSharedPtr<SScrollBox> SSailFrontEnd::ActiveScroll() const
 {
 	if (Current() == ESailScreen::Credits) return CreditsScroll;
+	if (Current() == ESailScreen::Briefing) return bReadingSteps ? BriefingSteps : BriefingOverview;
 	if (Current() == ESailScreen::Lesson) return bReadingGuide ? LessonGuide : LessonSteps;
 	if (Current() == ESailScreen::Logbook) return LogScroll;
 	if (Current() == ESailScreen::Career) return CareerDetail;
@@ -4379,6 +4389,26 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildHandbook()
 
 // ---------------------------------------------------------------- Graphics G7: drill briefing and quiz
 
+FString SSailFrontEnd::BriefingTarget(const FCareerMedalRule& Rule)
+{
+	TArray<FString> Parts, Outcomes;
+	for (const FString& Id : Rule.Outcomes)
+	{
+		Outcomes.Add(Id == TEXT("clean") ? FString(TEXT("Clean departure")) : Id == TEXT("proper") ? FString(TEXT("Correct recovery method"))
+			: Id == TEXT("gentle") ? FString(TEXT("Gentle landing")) : Id == TEXT("done") ? FString(TEXT("Finish the drill")) : Id);
+	}
+	if (Outcomes.Num()) Parts.Add(FString::Join(Outcomes, TEXT(" or ")));
+	if (Rule.MaxSeconds >= 0)
+	{
+		const int32 Seconds = FMath::FloorToInt(Rule.MaxSeconds);
+		Parts.Add(FString::Printf(TEXT("%d:%02d or faster"), Seconds / 60, Seconds % 60));
+	}
+	if (Rule.MaxContactKnots >= 0) Parts.Add(FString::Printf(TEXT("Contact at most %g kn"), Rule.MaxContactKnots));
+	if (Rule.MaxCollisions >= 0) Parts.Add(Rule.MaxCollisions == 0 ? FString(TEXT("No collisions")) : FString::Printf(TEXT("Collision limit %d"), Rule.MaxCollisions));
+	if (Rule.MaxInfractions >= 0) Parts.Add(Rule.MaxInfractions == 0 ? FString(TEXT("No infractions")) : FString::Printf(TEXT("Infraction limit %d"), Rule.MaxInfractions));
+	return Parts.IsEmpty() ? FString(TEXT("Finish the drill")) : FString::Join(Parts, TEXT("  ·  "));
+}
+
 SSailFrontEnd::FEntry SSailFrontEnd::BuildBriefing()
 {
 	using namespace SailUI;
@@ -4386,7 +4416,9 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBriefing()
 	FEntry E;
 	const ASailboatPawn* P = Pawn();
 	const FDrillBriefing* B = P ? FLearningContent::Get().Briefing(P->GetDrill().GetDrill(), P->GetDrill().IsDinghyRun()) : nullptr;
-	// UI overhaul: the briefing is two sheets of chart paper (the lesson, and its steps); the prompt bar stays on glass.
+	BriefingOverview.Reset();
+	BriefingSteps.Reset();
+	bReadingSteps = false;
 	TOptional<FScopedPaper> PaperScope;
 	if (B) PaperScope.Emplace();
 	TSharedRef<SSailButton> Go = ActionButton(TEXT("Start the drill"), FSimpleDelegate::CreateLambda([this]() { Close(); }));
@@ -4396,6 +4428,15 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBriefing()
 		E.Focus = Go;
 		return E;
 	}
+	// Match the boat, water and drill used by the run grader, including custom practice sails.
+	FCareerRun Run;
+	Run.Drill = P->GetDrill().GetDrill();
+	Run.WorldId = FSailSave::WorldId(USailingSettings::Get()->World);
+	Run.BoatId = FSailSave::BoatId(int32(P->GetBoatModel().GetConfig().Type));
+	const auto Career = SailCareer::Progress();
+	const auto* Lesson = Career.IsFreeSail() ? nullptr : Career.LessonForRun(Run);
+	const bool bEasy = P->GetEasyAssists().bEnabled;
+	const auto Limit = bEasy ? FCareerContent::Get().EasyMaxMedal : ECareerMedal::Gold;
 	auto Para = [](const FString& Label, const FString& Text, const FLinearColor& Color) -> TSharedRef<SWidget>
 	{
 		return SNew(SVerticalBox)
@@ -4414,11 +4455,45 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBriefing()
 		];
 	}
 	TSharedRef<SVerticalBox> Left = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(FString::Printf(TEXT("Drill briefing · %s"), *B->AsaSkill), EType::Eyebrow, Accent) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 14.f)[ SailUI::Text(B->Name, B->Name.Len() > 18 ? EType::CardTitle : EType::ScreenTitle, Fg, true) ]
-		+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(B->Goal, EType::Button, Fg, true) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ SailUI::Text(B->Why, EType::Body, Muted, true) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ Para(TEXT("Setup"), B->Setup, Fg) ];
+		+ SVerticalBox::Slot().AutoHeight()[ Para(TEXT("Objective"), B->Goal, Fg) ];
+	if (Lesson)
+	{
+		Left->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 4.f)[ SailUI::Text(TEXT("Medal targets"), EType::Eyebrow, Accent) ];
+		for (int32 I = 0; I < int32(Limit); ++I)
+		{
+			Left->AddSlot().AutoHeight().Padding(0.f, 4.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(0.23f)[ SailUI::Text(FCareerContent::MedalName(ECareerMedal(I + 1)), EType::Button, Fg) ]
+				+ SHorizontalBox::Slot().FillWidth(0.77f)[ SailUI::Text(BriefingTarget(Lesson->Medals[I]), EType::Ui, Muted, true) ]
+			];
+		}
+	}
+	Left->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 4.f)[ SailUI::Text(TEXT("Sailing controls"), EType::Eyebrow, Accent) ];
+	auto Binding = [](FName Action, bool bNegative)
+	{
+		const FString Key = SailingBindings::Label(Action, bNegative, UsingGamepad());
+		return Key == TEXT("?") ? FString(TEXT("Unbound")) : Key;
+	};
+	auto Pair = [&Left, Binding](const TCHAR* Label, FName Action, bool bSteer)
+	{
+		Left->AddSlot().AutoHeight().Padding(0.f, 4.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(0.55f)[ SailUI::Text(Label, EType::Ui, Fg, true) ]
+			+ SHorizontalBox::Slot().FillWidth(0.45f)
+			[ TextAttr(TAttribute<FText>::CreateLambda([Binding, Action, bSteer]()
+			{
+				const FString Second = Binding(Action, false);
+				return FText::FromString(bSteer && UsingGamepad() ? Second : Binding(Action, true) + TEXT("  /  ") + Second);
+			}), EType::Button, FSlateColor(Accent), true) ]
+		];
+	};
+	Pair(TEXT("Steer left / right"), TEXT("Tiller"), true);
+	Pair(TEXT("Main · trim / ease"), TEXT("MainSheet"), false);
+	if (!P->GetDrill().IsDinghyRun()) Pair(TEXT("Jib · trim / ease"), TEXT("JibSheet"), false);
+	if (!B->Setup.IsEmpty()) Left->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ Para(TEXT("Setup"), B->Setup, Fg) ];
+	if (!B->Why.IsEmpty()) Left->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ Para(TEXT("Why it matters"), B->Why, Muted) ];
 	if (B->Commands.Num()) Left->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)
 	[
 		SNew(SVerticalBox)
@@ -4426,11 +4501,11 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBriefing()
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)[ Calls ]
 	];
 	if (!B->LakeNotes.IsEmpty()) Left->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ Para(TEXT("On the lake"), B->LakeNotes, Muted) ];
-	Left->AddSlot().AutoHeight().Padding(0.f, 26.f, 0.f, 0.f)[ SNew(SBox).WidthOverride(320.f)[ Go ] ];
+
 
 	// Right: the steps with the coach's notes, what good looks like, the usual mistakes.
 	TSharedRef<SVerticalBox> Right = SNew(SVerticalBox);
-	Right->AddSlot().AutoHeight()[ SailUI::Text(TEXT("Steps"), EType::Eyebrow, Accent) ];
+
 	for (int32 I = 0; I < B->Steps.Num(); ++I)
 	{
 		Right->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
@@ -4440,14 +4515,14 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBriefing()
 			+ SHorizontalBox::Slot().FillWidth(1.f)
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(B->StepText(I), EType::Ui, Fg, true) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)[ SailUI::Text(FLearningContent::ResolveKeys(B->Steps[I].Coach), EType::Small, Muted, true) ]
+				+ SVerticalBox::Slot().AutoHeight()[ TextAttr(TAttribute<FText>::CreateLambda([B, I]() { return FText::FromString(B->StepText(I)); }), EType::Button, FSlateColor(Fg), true) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)[ TextAttr(TAttribute<FText>::CreateLambda([B, I]() { return FText::FromString(FLearningContent::ResolveKeys(B->Steps[I].Coach)); }), EType::Small, FSlateColor(Muted), true) ]
 			]
 		];
 	}
 	if (B->Good.Num())
 	{
-		Right->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ SailUI::Text(TEXT("What good looks like"), EType::Eyebrow, Starboard) ];
+		Right->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ SailUI::Text(TEXT("Success criteria"), EType::Eyebrow, Starboard) ];
 		for (const FString& G : B->Good) Right->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(TEXT("•  ") + G, EType::Small, Fg, true) ];
 	}
 	if (B->Mistakes.Num())
@@ -4463,12 +4538,47 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildBriefing()
 			];
 		}
 	}
-	E.Content = SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().FillWidth(0.46f).Padding(0.f, 0.f, 24.f, 90.f)[ PanelBox(SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f) + SScrollBox::Slot().Padding(0.f, 0.f, 14.f, 0.f)[ Left ], FMargin(28.f, 24.f, 14.f, 24.f)) ]
-		+ SHorizontalBox::Slot().FillWidth(0.54f).Padding(0.f, 0.f, 0.f, 90.f)[ PanelBox(SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(24.f) + SScrollBox::Slot().Padding(0.f, 0.f, 0.f, 12.f)[ Right ], FMargin(26.f, 22.f)) ];
+	auto Sheet = [this, Go](TSharedRef<SVerticalBox> SheetBody, bool bSteps, TSharedPtr<SScrollBox>& Scroll)
+	{
+		Scroll = SNew(SScrollBox) + SScrollBox::Slot().Padding(0.f, 0.f, 14.f, 10.f)[ SheetBody ];
+		return PanelBox(SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
+			[
+				SNew(SBorder).Padding(FMargin(14.f, 7.f))
+				.BorderImage_Lambda([this, bSteps]() { return Rounded(bReadingSteps == bSteps ? AccentDeep : PaperRaise, RadiusButton); })
+				[ TextAttr(FText::FromString(bSteps ? TEXT("Steps and coaching") : TEXT("Overview")), EType::Button,
+					TAttribute<FSlateColor>::CreateLambda([this, bSteps]() { return FSlateColor(bReadingSteps == bSteps ? Ink : Fg); })) ]
+			]
+			+ SVerticalBox::Slot().FillHeight(1.f)[ Scroll.ToSharedRef() ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bSteps ? 0.f : 14.f, 0.f, 0.f)
+			[ bSteps ? SNullWidget::NullWidget : StaticCastSharedRef<SWidget>(Go) ], FMargin(22.f, 18.f));
+	};
+	const auto Overview = Sheet(Left, false, BriefingOverview);
+	const auto Steps = Sheet(Right, true, BriefingSteps);
 	PaperScope.Reset();
+	const FString Rules = Lesson ? FString::Printf(TEXT("%s handling  ·  Up to %s"), bEasy ? TEXT("Easy") : TEXT("Realistic"), *FCareerContent::MedalName(Limit))
+		: FString(Career.IsFreeSail() ? TEXT("Free Sail  ·  No medals") : TEXT("Practice  ·  No medals"));
+	E.Content = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+		[
+			PanelBox(SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 16.f, 0.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Lesson briefing  ·  ") + B->AsaSkill, EType::Eyebrow, Accent, true) ]
+					+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(B->Name, EType::CardTitle, Fg, true) ]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SailUI::Text(Rules, EType::Button, Fg) ], FMargin(22.f, 14.f))
+		]
+		+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 0.f, 0.f, 90.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(0.46f).Padding(0.f, 0.f, 20.f, 0.f)[ Overview ]
+			+ SHorizontalBox::Slot().FillWidth(0.54f)[ Steps ]
+		];
 	E.Focus = Go;
-	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Start the drill")), Prompt(TEXT("Esc"), TEXT("B"), TEXT("Skip")) }, TEXT("The game is paused while you read"));
+	E.Footer = PromptBar({ Prompt(TEXT("← →"), TEXT("← →"), TEXT("Panel")), Prompt(TEXT("↑ ↓"), TEXT("↑ ↓"), TEXT("Scroll")),
+		Prompt(TEXT("PgUp / PgDn"), TEXT("LT / RT"), TEXT("Page")), Prompt(TEXT("Enter"), TEXT("A"), TEXT("Start")) }, TEXT("Paused"));
 	return E;
 }
 

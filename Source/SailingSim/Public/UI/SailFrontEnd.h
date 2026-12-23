@@ -73,6 +73,7 @@ public:
 	 *  first launch seen, the first-job scene not done), else the next lesson until a tier is picked, else the tier card. */
 	enum class ECareerFocus : uint8 { FirstJob, NextLesson, TierCard };
 	static bool ShowsFirstJob(const FSailSave::FProgress& Progress);
+	static FString BriefingTarget(const struct FCareerMedalRule& Rule);
 	static ECareerFocus CareerFocus(const FSailSave::FProgress& Progress, bool bTierPicked);
 	/** #599: the title's Continue goes back to the first job: the last session was the first job and it isn't done. */
 	static bool ResumesFirstJob(const struct FSailSessionConfig& Last, const FSailSave::FProgress& Progress);
@@ -153,6 +154,8 @@ private:
 	FEntry BuildConfirm();
 	/** Graphics G7: the drill's briefing (Content/Learning) and the quiz after it. */
 	FEntry BuildBriefing();
+	TSharedPtr<class SScrollBox> BriefingOverview, BriefingSteps;
+	bool bReadingSteps = false;
 	FEntry BuildQuiz();
 	void StartQuiz();
 	/** Career 1 (docs/career): the tiers, the chosen tier's lessons with their medals, its checkride and certificate. */

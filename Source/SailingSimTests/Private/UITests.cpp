@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "SailSession.h"
+#include "Career.h"
 #include "SailingSettings.h"
 #include "SailSave.h"
 #include "SailingBindings.h"
@@ -1203,6 +1204,23 @@ bool FSailingUIActivityTest::RunTest(const FString&)
 	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=1"));
 	F = SNew(SSailFrontEnd).Start(ESailScreen::Mode);
 	TestTrue(TEXT("Slice activities"), !Has(TEXT("Race")) && !Has(TEXT("Passage")) && Has(TEXT("Open sailing")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIBriefingTest, "SailingSim.UI.BriefingTargets", UIFlags)
+bool FSailingUIBriefingTest::RunTest(const FString&)
+{
+	FCareerMedalRule Rule;
+	TestEqual(TEXT("No extra limits"), SSailFrontEnd::BriefingTarget(Rule), FString(TEXT("Finish the drill")));
+	Rule.MaxSeconds = 90;
+	Rule.MaxInfractions = 0;
+	Rule.MaxCollisions = 0;
+	Rule.Outcomes.Add(TEXT("proper"));
+	const FString Target = SSailFrontEnd::BriefingTarget(Rule);
+	TestTrue(TEXT("Clock and outcome"), Target.Contains(TEXT("1:30")) && Target.Contains(TEXT("recovery")));
+	TestTrue(TEXT("Both penalties"), Target.Contains(TEXT("No collisions")) && Target.Contains(TEXT("No infractions")));
+	Rule.MaxContactKnots = 0.5;
+	TestTrue(TEXT("Landing limit"), SSailFrontEnd::BriefingTarget(Rule).Contains(TEXT("0.5 kn")));
 	return true;
 }
 
