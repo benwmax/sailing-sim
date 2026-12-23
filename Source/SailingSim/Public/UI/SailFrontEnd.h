@@ -132,6 +132,8 @@ public:
 	 *  Next buttons' handlers, question by question, until the score shows (so the lesson's or checkride's quiz is
 	 *  recorded as a player's is). Returns how many questions it answered. */
 	int32 DevAnswerQuiz();
+	/** Minimum correct answers for the configured pass fraction, or zero for practice. */
+	static int32 QuizPassCount(double Fraction, int32 Questions);
 
 private:
 	struct FEntry
@@ -271,9 +273,9 @@ private:
 	bool bFeedbackPhotos = false;      // add photo mode's latest two shots
 	FString FeedbackTitle, FeedbackText, FeedbackExpected, FeedbackShot, FeedbackResult;
 	// The quiz: its questions, the one on screen, the option chosen (-1: not yet), the score and the debrief line.
+	TSharedPtr<class SScrollBox> QuizScroll;
 	TArray<FQuizQuestion> Quiz;
 	int32 QuizIndex = 0, QuizChosen = -1, QuizRight = 0;
-	TArray<TSharedPtr<SWidget>> QuizOptions;   // the open question's answer buttons, in order
 	TArray<FSimpleDelegate> QuizOptionClicks;   // their click handlers, and Next's (DevAnswerQuiz)
 	FSimpleDelegate QuizNextClick;
 	FString QuizDebrief, QuizDrillName;

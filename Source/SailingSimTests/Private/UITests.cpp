@@ -1207,6 +1207,23 @@ bool FSailingUIActivityTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIQuizPassTest, "SailingSim.UI.QuizPassMark", UIFlags)
+bool FSailingUIQuizPassTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("Two of three passes the lesson"), SSailFrontEnd::QuizPassCount(0.66, 3), 2);
+	TestEqual(TEXT("Practice has no target"), SSailFrontEnd::QuizPassCount(0, 3), 0);
+	TestEqual(TEXT("An empty quiz cannot pass"), SSailFrontEnd::QuizPassCount(0.8, 0), 0);
+	for (const FCareerTier& Tier : FCareerContent::Get().Tiers)
+	{
+		const auto& Spec = Tier.Checkride.Quiz;
+		if (!Spec.IsSet()) continue;
+		const int32 Needed = SSailFrontEnd::QuizPassCount(Spec.Pass, Spec.Questions);
+		TestTrue(TEXT("Displayed checkride threshold passes"), Spec.Passes(Needed, Spec.Questions));
+		TestFalse(TEXT("One fewer correct answer fails"), Spec.Passes(Needed - 1, Spec.Questions));
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIBriefingTest, "SailingSim.UI.BriefingTargets", UIFlags)
 bool FSailingUIBriefingTest::RunTest(const FString&)
 {

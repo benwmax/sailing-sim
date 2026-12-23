@@ -575,6 +575,8 @@ struct FSailControlsUndo
 
 FReply SSailFrontEnd::OnPreviewKeyDown(const FGeometry&, const FKeyEvent& E)
 {
+	// A held answer must not advance past feedback or submit the next question.
+	if (Current() == ESailScreen::Quiz && E.IsRepeat() && SailUI::IsConfirmKey(E.GetKey())) return FReply::Handled();
 	// A mouse click can leave focus on a chart button. Route A to the displayed chart action first.
 	if (ShowsChart() && E.GetKey() == EKeys::Gamepad_FaceButton_Bottom) return GameMenuKeyDown(E);
 	if (Current() == ESailScreen::BoatCommands)
@@ -770,7 +772,7 @@ FReply SSailFrontEnd::OnKeyDown(const FGeometry&, const FKeyEvent& E)
 		}
 	}
 	// Keep directional navigation on the tier and lesson buttons, even on locked tiers.
-	if (Current() == ESailScreen::Career && K != EKeys::PageDown && K != EKeys::PageUp
+	if ((Current() == ESailScreen::Career || Current() == ESailScreen::Quiz) && K != EKeys::PageDown && K != EKeys::PageUp
 		&& K != EKeys::Gamepad_LeftTrigger && K != EKeys::Gamepad_RightTrigger) return FReply::Unhandled();
 	// On Handbook, vertical navigation belongs to the index. Page keys scroll the article.
 	if (Current() == ESailScreen::Handbook && (K == EKeys::Up || K == EKeys::Down || K == EKeys::Gamepad_DPad_Up
@@ -885,7 +887,7 @@ FReply SSailFrontEnd::OnAnalogValueChanged(const FGeometry&, const FAnalogInputE
 	// Either stick scrolls a reading page (up is positive Y).
 	// The timer runs while it is held.
 	const FKey K = E.GetKey();
-	if ((Current() == ESailScreen::Handbook || Current() == ESailScreen::Career) && K == EKeys::Gamepad_LeftY) return FReply::Unhandled();
+	if ((Current() == ESailScreen::Handbook || Current() == ESailScreen::Career || Current() == ESailScreen::Quiz) && K == EKeys::Gamepad_LeftY) return FReply::Unhandled();
 	if (K != EKeys::Gamepad_RightY && K != EKeys::Gamepad_LeftY) return FReply::Unhandled();
 	const float V = FMath::Abs(E.GetAnalogValue()) > 0.2f ? -E.GetAnalogValue() : 0.f;
 	if (V != 0.f && ScrollStick == 0.f) RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SSailFrontEnd::ScrollActive));
@@ -899,6 +901,7 @@ TSharedPtr<SScrollBox> SSailFrontEnd::ActiveScroll() const
 	if (Current() == ESailScreen::Briefing) return bReadingSteps ? BriefingSteps : BriefingOverview;
 	if (Current() == ESailScreen::Lesson) return bReadingGuide ? LessonGuide : LessonSteps;
 	if (Current() == ESailScreen::Logbook) return LogScroll;
+	if (Current() == ESailScreen::Quiz) return QuizScroll;
 	if (Current() == ESailScreen::Career) return CareerDetail;
 	if (Current() == ESailScreen::Handbook) return HandbookPage;
 	return nullptr;
@@ -4600,8 +4603,7 @@ void SSailFrontEnd::StartQuiz()
 		QuizIndex = QuizRight = 0;
 		QuizChosen = -1;
 		QuizDrillName = T ? T->Checkride.Title : FString();
-		QuizDebrief = T ? FString::Printf(TEXT("The written part of the checkride: %d questions across the tier's %d lessons. %d right passes."), Quiz.Num(),
-			T->Checkride.Lessons.Num(), FMath::CeilToInt32(T->Checkride.Quiz.Pass * Quiz.Num() - 1e-6)) : FString();
+		QuizDebrief.Reset();
 		return;
 	}
 	if (const FCareerLesson* Retake = QuizRetakeLessonId.IsEmpty() ? nullptr : FCareerContent::Get().Lesson(QuizRetakeLessonId))
@@ -4613,7 +4615,7 @@ void SSailFrontEnd::StartQuiz()
 		QuizChosen = -1;
 		QuizDrillName = Retake->Title;
 		QuizLessonId = Retake->Id;
-		QuizDebrief = FString::Printf(TEXT("%d right closes the lesson."), FMath::CeilToInt32(Retake->QuizPass * Quiz.Num() - 1e-6));
+		QuizDebrief.Reset();
 		return;
 	}
 	const ASailboatPawn* P = Pawn();
@@ -4708,6 +4710,12 @@ int32 SSailFrontEnd::DevAnswerQuiz()
 	return Answered;
 }
 
+int32 SSailFrontEnd::QuizPassCount(double Fraction, int32 Questions)
+{
+	// Use the same tolerance as RecordLessonQuiz and FCareerQuizSpec::Passes.
+	return Fraction > 0 && Questions > 0 ? FMath::CeilToInt32(Fraction * Questions - 1e-9) : 0;
+}
+
 SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 {
 	using namespace SailUI;
@@ -4717,17 +4725,60 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 	PaperScope.Emplace();
 	auto Rebuild = [this]() { Stack.Last() = Build(ESailScreen::Quiz); Show(Stack.Last(), true); };
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
-	QuizOptions.Reset();
 	QuizOptionClicks.Reset();
 	QuizNextClick.Unbind();
 	const bool bDone = QuizIndex >= Quiz.Num();
-	Box->AddSlot().AutoHeight()[ SailUI::Text(bDone ? FString::Printf(TEXT("Quiz · %s"), *QuizDrillName)
-		: FString::Printf(TEXT("Quiz · %s · question %d of %d"), *QuizDrillName, QuizIndex + 1, Quiz.Num()), EType::Eyebrow, Accent) ];
-	if (!QuizDebrief.IsEmpty() && (QuizIndex == 0 || bDone))
-		Box->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)[ SailUI::Text(QuizDebrief, EType::Body, Muted, true) ];
+	const bool bAnswered = !bDone && QuizChosen >= 0;
+	const bool bCheckride = !CheckrideTierId.IsEmpty();
+	const FCareerContent& Content = FCareerContent::Get();
+	const FCareerTier* Tier = bCheckride ? Content.Tier(CheckrideTierId) : nullptr;
+	const FCareerLesson* Lesson = bCheckride ? nullptr : Content.Lesson(QuizLessonId);
+	const int32 Needed = QuizPassCount(Tier ? Tier->Checkride.Quiz.Pass : Lesson ? Lesson->QuizPass : 0.0, Quiz.Num());
+	const bool bPassed = Needed > 0 && QuizRight >= Needed;
+	const FString Target = Needed ? FString::Printf(TEXT("%d of %d to pass"), Needed, Quiz.Num()) : FString(TEXT("Practice quiz"));
+	TSharedRef<SVerticalBox> Summary = SNew(SVerticalBox);
+	TSharedRef<SVerticalBox> Review = bDone ? Box : Summary;
+	TSharedPtr<SSailButton> Advance;
+	if (!bDone)
+	{
+		Summary->AddSlot().AutoHeight()[ SailUI::Text(FString::Printf(TEXT("Question %d of %d"), QuizIndex + 1, Quiz.Num()), EType::CardTitleM, Fg, true) ];
+		TSharedRef<SHorizontalBox> Progress = SNew(SHorizontalBox);
+		for (int32 I = 0; I < Quiz.Num(); ++I)
+		{
+			const auto Fill = I <= QuizIndex ? AccentDeep : PaperLine;
+			Progress->AddSlot().FillWidth(1.f).Padding(0.f, 0.f, 4.f, 0.f)
+			[ SNew(SBox).HeightOverride(7.f)[ SNew(SBorder).BorderImage(Rounded(Fill, 3.f)) ] ];
+		}
+		Summary->AddSlot().AutoHeight().Padding(0.f, 12.f)[ Progress ];
+		Summary->AddSlot().AutoHeight()[ SailUI::Text(FString::Printf(TEXT("%d correct  ·  %s"), QuizRight, *Target), EType::Button, Fg, true) ];
+		if (bAnswered)
+		{
+			const FQuizQuestion& Q = Quiz[QuizIndex];
+			const bool bCorrect = QuizChosen == Q.Answer;
+			Summary->AddSlot().AutoHeight().Padding(0.f, 22.f, 0.f, 8.f)
+			[ SailUI::Text(bCorrect ? FString(TEXT("Correct")) : FString(TEXT("Not quite")), EType::CardTitleS, bCorrect ? Starboard : Port, true) ];
+			Summary->AddSlot().AutoHeight()[ SailUI::Text(Q.Why, EType::Body, Fg, true) ];
+		}
+		else if (Tier)
+		{
+			Summary->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)
+			[ SailUI::Text(FString::Printf(TEXT("This written checkride covers %d lessons. Review the explanation after each answer."), Tier->Checkride.Lessons.Num()), EType::Body, Muted, true) ];
+		}
+	}
+	else
+	{
+		const FString Outcome = Quiz.IsEmpty() ? TEXT("No questions available") : !Needed ? TEXT("Practice complete")
+			: bPassed ? (bCheckride ? TEXT("Checkride passed") : TEXT("Quiz passed")) : TEXT("Pass mark missed");
+		Box->AddSlot().AutoHeight()[ SailUI::Text(Outcome, EType::CardTitle, !Needed ? Fg : bPassed ? Starboard : Port, true) ];
+		if (Quiz.Num()) Box->AddSlot().AutoHeight().Padding(0.f, 8.f)
+		[ SailUI::Text(FString::Printf(TEXT("%d of %d correct  ·  %s"), QuizRight, Quiz.Num(), *Target), EType::Button, Fg, true) ];
+	}
+	const bool bShowReview = bDone || (QuizIndex == 0 && !bAnswered);
+	if (!QuizDebrief.IsEmpty() && bShowReview)
+		Review->AddSlot().AutoHeight().Padding(0.f, 16.f, 0.f, 4.f)[ SailUI::Text(QuizDebrief, EType::Ui, Muted, true) ];
 	// The medal moment (UI overhaul phase 5): the medal as a struck disc in its metal, its name large, the lesson and
 	// the time under it. On the quiz's first page (the run just ended) and again with the score.
-	if (QuizMedal > 0 && (QuizIndex == 0 || bDone))
+	if (QuizMedal > 0 && bShowReview)
 	{
 		const ECareerMedal Won = ECareerMedal(FMath::Clamp(QuizMedal, 1, 3));
 		const FLinearColor Metal = Won == ECareerMedal::Gold ? Hex(0xE2B84E) : (Won == ECareerMedal::Silver ? Hex(0xC4CDD3) : Hex(0xC08552));
@@ -4735,7 +4786,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 		FString MedalNote = FString::Printf(TEXT("%s · %d:%02d"), *QuizMedalLesson, QuizMedalSeconds / 60, QuizMedalSeconds % 60);
 		if (bQuizMedalNewBest) MedalNote += TEXT(" · a new best");
 		if (bQuizMedalEasy) MedalNote += TEXT(" · sailed on Easy");
-		Box->AddSlot().AutoHeight().Padding(0.f, 12.f, 0.f, 8.f)
+		Review->AddSlot().AutoHeight().Padding(0.f, 12.f, 0.f, 8.f)
 		[
 			SNew(SBorder).BorderImage(Rounded(PaperRaise, RadiusCard, PaperLine, 1.f)).Padding(FMargin(20.f, 16.f))
 			[
@@ -4760,7 +4811,6 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 	}
 	if (bDone)
 	{
-		const bool bCheckride = !CheckrideTierId.IsEmpty();
 		// #518: a checkride taken from a lesson's score screen is alone on the stack, like the lesson's quiz: its way out is
 		// back to sailing, not a Pop to the Career screen it never came from.
 		const bool bFromCareer = (bCheckride || !QuizRetakeLessonId.IsEmpty()) && Stack.Num() > 1;
@@ -4768,9 +4818,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 		{
 			if (bFromCareer) { QuizRetakeLessonId.Reset(); Pop(); }
 			else { Quiz.Reset(); CheckrideTierId.Reset(); QuizRetakeLessonId.Reset(); Close(); }
-		}), !bFromCareer && QuizLessonId.IsEmpty());
-		Box->AddSlot().AutoHeight().Padding(0.f, 16.f, 0.f, 6.f)[ SailUI::Text(FString::Printf(TEXT("%d of %d right"), QuizRight, Quiz.Num()), EType::ScreenTitle, QuizRight == Quiz.Num() ? Starboard : Fg) ];
-		Box->AddSlot().AutoHeight()[ SailUI::Text(QuizRight == Quiz.Num() ? (bCheckride ? TEXT("All correct. The checkride is passed.") : TEXT("All correct. On to the next drill.")) : TEXT("The drill panel's coach notes and the briefing cover the ones you missed."), EType::Body, Muted, true) ];
+		}), !bCheckride && QuizLessonId.IsEmpty());
 		// The certificate moment (UI overhaul phase 5): a passed checkride's certificate, set as a document with a brass
 		// double rule, above the line that says what it opens.
 		if (bQuizCertificate)
@@ -4787,7 +4835,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 					[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SailUI::Text(TEXT("Certificate"), EType::Eyebrow, Accent) ]
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 6.f)[ SailUI::Text(QuizCertificateName, EType::ScreenTitle, Fg) ]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 6.f)[ SailUI::Text(QuizCertificateName, EType::CardTitle, Fg, true) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SailUI::Text(Dated, EType::Small, Muted) ]
 					]
 				]
@@ -4797,8 +4845,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 		// #402: the finish panel's way on after a lesson: the next lesson, the same again, or the quiz again (not passed).
 		TSharedRef<SVerticalBox> Ways = SNew(SVerticalBox);
 		TSharedPtr<SWidget> FirstWay;
-		const FCareerContent& Content = FCareerContent::Get();
-		if (const FCareerLesson* L = bCheckride ? nullptr : Content.Lesson(QuizLessonId))
+		if (const FCareerLesson* L = Lesson)
 		{
 			const FCareerTier* T = Content.Tier(L->TierId);
 			const int32 At = T ? T->Lessons.IndexOfByPredicate([L](const FCareerLesson& X) { return X.Id == L->Id; }) : INDEX_NONE;
@@ -4807,7 +4854,7 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 			auto Way = [&](const FString& Label, FSimpleDelegate Do, bool bPrimary)
 			{
 				TSharedRef<SSailButton> B = ActionButton(Label, MoveTemp(Do), bPrimary);
-				Ways->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[ SNew(SBox).WidthOverride(320.f)[ B ] ];
+				Ways->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[ SNew(SBox).HAlign(HAlign_Left)[ B ] ];
 				if (!FirstWay.IsValid()) FirstWay = B;
 			};
 			const FString LessonId = L->Id;
@@ -4873,13 +4920,32 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 	else
 	{
 		const FQuizQuestion& Q = Quiz[QuizIndex];
-		const bool bAnswered = QuizChosen >= 0;
-		Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 16.f)[ SailUI::Text(Q.Question, EType::Button, Fg, true) ];
+		Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 16.f)[ SailUI::Text(Q.Question, EType::CardTitleM, Fg, true) ];
 		TSharedPtr<SWidget> First;
 		for (int32 I = 0; I < Q.Options.Num(); ++I)
 		{
 			const bool bRight = I == Q.Answer, bChosen = I == QuizChosen;
 			const FLinearColor Edge = !bAnswered ? FLinearColor::Transparent : OnSurface(bRight ? Starboard : (bChosen ? Port : FLinearColor::Transparent));
+			const TSharedRef<SWidget> Answer =
+				SNew(SBorder).BorderImage(Rounded(Edge.CopyWithNewOpacity(Edge.A * 0.09f), RadiusButton, Edge, 2.f)).Padding(FMargin(12.f, 8.f))
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 14.f, 0.f)[ SailUI::Text(FString::Chr(TCHAR('A' + I)), EType::Button, bAnswered && bRight ? Starboard : Accent) ]
+					+ SHorizontalBox::Slot().FillWidth(1.f)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(Q.Options[I], EType::Body, bAnswered && !bRight && !bChosen ? Muted : Fg, true) ]
+						+ SVerticalBox::Slot().AutoHeight()[ bAnswered && (bChosen || bRight)
+							? SailUI::Text(bRight ? (bChosen ? TEXT("Your answer · Correct") : TEXT("Correct answer")) : TEXT("Your answer · Incorrect"), EType::Label, bRight ? Starboard : Port, true)
+							: SNullWidget::NullWidget ]
+					]
+				];
+			// Reviewed answers are text, so the disabled-button tint cannot dim the feedback.
+			if (bAnswered)
+			{
+				Box->AddSlot().AutoHeight().Padding(4.f, 8.f)[ Answer ];
+				continue;
+			}
 			const FSimpleDelegate Choose = FSimpleDelegate::CreateLambda([this, I, Rebuild]()
 			{
 				if (QuizChosen >= 0 || !Quiz.IsValidIndex(QuizIndex)) return;
@@ -4888,23 +4954,12 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 				Rebuild();
 			});
 			QuizOptionClicks.Add(Choose);
-			TSharedRef<SSailButton> Opt = SNew(SSailButton).Look(EButtonLook::Card).Padding(FMargin(16.f, 10.f)).IsEnabled(!bAnswered)
-				.OnClicked(Choose)
-			[
-				SNew(SBorder).BorderImage(Rounded(FLinearColor::Transparent, RadiusButton, Edge, 2.f)).Padding(FMargin(8.f, 4.f))
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 14.f, 0.f)[ SailUI::Text(FString::Chr(TCHAR('A' + I)), EType::Button, bAnswered && bRight ? Starboard : Accent) ]
-					+ SHorizontalBox::Slot().FillWidth(1.f)[ SailUI::Text(Q.Options[I], EType::Body, bAnswered && !bRight && !bChosen ? Muted : Fg, true) ]
-				]
-			];
+			const auto Opt = SNew(SSailButton).Look(EButtonLook::Card).Padding(FMargin(4.f)).OnClicked(Choose)[ Answer ];
 			Box->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Opt ];
-			QuizOptions.Add(Opt);
 			if (!First.IsValid()) First = Opt;
 		}
 		if (bAnswered)
 		{
-			const bool bWasRight = QuizChosen == Q.Answer;
 			const bool bLast = QuizIndex + 1 >= Quiz.Num();
 			const FSimpleDelegate NextClick = FSimpleDelegate::CreateLambda([this, Rebuild]()
 			{
@@ -4926,36 +4981,51 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildQuiz()
 							QuizCareerLine = T->CertificateName + TEXT(" earned.") + (Opens.Num() ? FString::Printf(TEXT(" Open now: %s."), *FString::Join(Opens, TEXT(", "))) : FString());
 						}
 						else if (T->Checkride.Quiz.Passes(QuizRight, Quiz.Num())) QuizCareerLine = FString::Printf(TEXT("Passed. The %s is already yours."), *T->CertificateName);
-						else QuizCareerLine = FString::Printf(TEXT("%d right passes: read the briefings again and retake it from the Career screen."),
-							FMath::CeilToInt32(T->Checkride.Quiz.Pass * Quiz.Num() - 1e-6));
+						else QuizCareerLine = TEXT("Review the lesson briefings and retake the checkride from Career.");
 					}
 					else if (const FCareerLesson* L = Content.Lesson(QuizLessonId))
 					{
 						const bool bPass = SailCareer::RecordLessonQuiz(L->Id, QuizRight, Quiz.Num());
 						QuizCareerLine = bPass ? FString::Printf(TEXT("%s: lesson closed."), *L->Title)
-							: FString::Printf(TEXT("%d right closes the lesson: retake the quiz when you're ready."), FMath::CeilToInt32(L->QuizPass * Quiz.Num() - 1e-6));
+							: FString(TEXT("Review the lesson notes and retake the quiz when you’re ready."));
 					}
 				}
 				Rebuild();
 			});
 			QuizNextClick = NextClick;
-			TSharedRef<SSailButton> Next = ActionButton(bLast ? TEXT("See the score") : TEXT("Next question"), NextClick);
-			Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)[ SailUI::Text(bWasRight ? TEXT("Correct") : TEXT("Not quite"), EType::CardTitleS, bWasRight ? Starboard : Port) ];
-			Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(Q.Why, EType::Body, Fg, true) ];
-			Box->AddSlot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)[ SNew(SBox).WidthOverride(320.f)[ Next ] ];
-			E.Focus = Next;
+			Advance = ActionButton(bLast ? TEXT("See results") : TEXT("Next question"), NextClick);
+			E.Focus = Advance;
 		}
 		else
 		{
 			E.Focus = First;
 		}
 	}
-	E.Content = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 0.f, 80.f))
-	[
-		SNew(SBox).WidthOverride(940.f)[ PanelBox(Box, FMargin(34.f, 28.f)) ]
-	];
+	TSharedRef<SWidget> Page = Box;
+	if (!bDone)
+	{
+		Page = SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(0.36f).VAlign(VAlign_Top).Padding(0.f, 0.f, 26.f, 0.f)
+			[ SNew(SBorder).BorderImage(Rounded(PaperRaise, RadiusCard)).Padding(FMargin(20.f))[ Summary ] ]
+			+ SHorizontalBox::Slot().FillWidth(0.64f)[ Box ];
+	}
+	QuizScroll = SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll).NavigationScrollPadding(20.f)
+		+ SScrollBox::Slot().Padding(0.f, 0.f, 12.f, 8.f)[ Page ];
+	const auto Sheet = PanelBox(SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SailUI::Text((bCheckride ? FString(TEXT("Written checkride")) : FString(TEXT("Quiz"))) + TEXT("  ·  ") + (Tier ? Tier->Name : QuizDrillName), EType::Eyebrow, Accent, true) ]
+		+ SVerticalBox::Slot().FillHeight(1.f)[ QuizScroll.ToSharedRef() ]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, Advance ? 12.f : 0.f, 0.f, 0.f)
+		[ Advance ? StaticCastSharedRef<SWidget>(Advance.ToSharedRef()) : SNullWidget::NullWidget ], FMargin(28.f, 22.f));
 	PaperScope.Reset();
-	E.Footer = PromptBar({ Prompt(TEXT("Enter"), TEXT("A"), TEXT("Choose")), Prompt(TEXT("Esc"), TEXT("B"), bDone ? TEXT("Back") : TEXT("Skip the quiz")) }, TEXT("Questions on what you just sailed"));
+	E.Content = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 0.f, 80.f))
+	[ SNew(SBox).WidthOverride(bDone ? 1080.f : 1420.f)[ Sheet ] ];
+	TArray<Prompt> Prompts;
+	if (!bAnswered) Prompts.Add(Prompt(TEXT("↑ ↓"), TEXT("↑ ↓"), bDone ? TEXT("Navigate") : TEXT("Answer")));
+	Prompts.Add(Prompt(TEXT("Enter"), TEXT("A"), bAnswered ? TEXT("Continue") : TEXT("Select")));
+	Prompts.Add(Prompt(TEXT("PgUp / PgDn"), TEXT("LT / RT"), TEXT("Scroll")));
+	Prompts.Add(Prompt(TEXT("Esc"), TEXT("B"), bDone ? TEXT("Back") : bCheckride ? TEXT("Exit checkride") : TEXT("Skip quiz")));
+	E.Footer = PromptBar(Prompts, FString());
 	return E;
 }
 
