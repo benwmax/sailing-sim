@@ -278,7 +278,7 @@ private:
 	int32 QuizIndex = 0, QuizChosen = -1, QuizRight = 0;
 	TArray<FSimpleDelegate> QuizOptionClicks;   // their click handlers, and Next's (DevAnswerQuiz)
 	FSimpleDelegate QuizNextClick;
-	FString QuizDebrief, QuizDrillName;
+	FString QuizDebrief, QuizDrillName, QuizDidWell, QuizImprove;
 	// Career 1: the tier shown on the Career screen; the checkride whose quiz is running (empty: a drill's quiz); the
 	// lesson a drill's quiz closes; the career's line on the quiz's last page.
 	FString CareerTierId, CheckrideTierId, QuizLessonId, QuizCareerLine;
