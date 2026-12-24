@@ -21,6 +21,14 @@ the entire foreground job with `bash /Users/ben/myProjects/sailing-sim/Artifacts
 Pass the inherited `MAC_LOCK_OWNER` to child jobs. Wait for all children before releasing the lock. Never clear
 another job's lock. See `scripts/mac-artifact-cleanup/README.md` for retention and exclusions.
 
+## Benchmark captures and temporary screenshots
+
+Keep temporary screenshots, comparison GIFs, recordings and benchmark output in
+`Artifacts/<task>/` or `Saved/Bench/`. Never commit these files or force-add ignored output.
+Follow the [capture instructions](AGENTS.md) for the scripts below. Use `NO_DOCS=1` for
+phase benchmarks, leave `DOCS` unset for visual benchmarks and set `OUT` under `Artifacts/`
+for scene captures. This prevents accidental updates to tracked documentation images.
+
 ## The loop (run from the repo root)
 
 1. `scripts/build.sh` compiles the editor target (all three modules). About 20 s incremental. Log: `Artifacts/build.log`.
@@ -855,6 +863,8 @@ with `xcrun metal -v`, since `xcrun -f metal` finds the path even when it is mis
 
 ## Git
 
+- Stage only intended paths. Review `git diff --cached --name-status` for incidental changes
+  to tracked screenshots before committing. Include curated documentation images only when requested.
 - `origin` is `github.com/benwmax/sailing-sim`. Push as the `benwmax` GitHub account (the Mac's gh CLI also has
   `Benrebelling` logged in, which only has read access).
 - One branch and pull request per phase (`phase-0`, `phase-1`, ...). Do not touch `benwmax/sailing-study` (the web sim).
