@@ -19,6 +19,55 @@ Plugins/*/Intermediate/
 Artifacts/
 Tools/venv/
 Data/*/raw/
+
+# Local benchmark runs and temporary screenshots
+/bench/
+/captures/
+/screenshots/
+/Inputs/bench/
+/Inputs/captures/
+/Inputs/screenshots/
+/Screenshot*.png
+/Screen Shot *.png
+/HighresScreenshot*.png
+
+# PR and Mac run media. Keep notes, patches and generator inputs visible.
+/Inputs/pr[0-9]*/**/*.png
+/Inputs/pr[0-9]*/**/*.jpg
+/Inputs/pr[0-9]*/**/*.jpeg
+/Inputs/pr[0-9]*/**/*.webp
+/Inputs/pr[0-9]*/**/*.gif
+/Inputs/pr[0-9]*/**/*.mp4
+/Inputs/pr[0-9]*/**/*.mov
+/Inputs/pr[0-9]*/**/*.webm
+/Inputs/**/mac-*/**/*.png
+/Inputs/**/mac-*/**/*.jpg
+/Inputs/**/mac-*/**/*.jpeg
+/Inputs/**/mac-*/**/*.webp
+/Inputs/**/mac-*/**/*.gif
+/Inputs/**/mac-*/**/*.mp4
+/Inputs/**/mac-*/**/*.mov
+/Inputs/**/mac-*/**/*.webm
+
+# Generated media from legacy documentation runs
+/docs/**/bench/**/*.png
+/docs/**/bench/**/*.jpg
+/docs/**/bench/**/*.jpeg
+/docs/**/bench/**/*.webp
+/docs/**/bench/**/*.gif
+/docs/**/bench/**/*.mp4
+/docs/**/bench/**/*.mov
+/docs/**/bench/**/*.webm
+/docs/**/captures/**/*.png
+/docs/**/captures/**/*.jpg
+/docs/**/captures/**/*.jpeg
+/docs/**/captures/**/*.webp
+/docs/**/captures/**/*.gif
+/docs/**/captures/**/*.mp4
+/docs/**/captures/**/*.mov
+/docs/**/captures/**/*.webm
+/docs/**/screenshots/
+
 # Visual V7: built locally by scripts/make-metahumans.sh (size, and the MetaHuman licence)
 Content/Crew/MetaHumans/
 Content/Crew/MetaHumanSources/
