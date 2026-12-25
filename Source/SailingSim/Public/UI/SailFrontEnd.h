@@ -12,6 +12,9 @@
 namespace Sailing { class FScriptedScene; }
 
 class SBox;
+class SVerticalBox;
+namespace SailGraphicsRows { struct FDraft; }
+struct FSailControlsUndo;
 class APlayerController;
 
 /**
@@ -23,7 +26,7 @@ class APlayerController;
 enum class ESailScreen : uint8 { Title, World, Launch, Boat, Conditions, Mode, Pause, ConditionsInGame, Settings, Controls, Confirm, Briefing, Quiz, Credits, Career, Gallery, Feedback, FirstLaunch, Customize, Components, Logbook,
 	/** The game menu's own pages (HUD coaching plan slices 3 and 4, docs/game-menu/): the lesson running, the chart and
 	 *  the sailor's handbook. */
-	Lesson, Chart, Handbook };
+	Lesson, Chart, Handbook, BoatCommands, TitleCareer, TitleRecords };
 
 struct FCareerLesson;
 
@@ -70,6 +73,7 @@ public:
 	 *  first launch seen, the first-job scene not done), else the next lesson until a tier is picked, else the tier card. */
 	enum class ECareerFocus : uint8 { FirstJob, NextLesson, TierCard };
 	static bool ShowsFirstJob(const FSailSave::FProgress& Progress);
+	static FString BriefingTarget(const struct FCareerMedalRule& Rule);
 	static ECareerFocus CareerFocus(const FSailSave::FProgress& Progress, bool bTierPicked);
 	/** #599: the title's Continue goes back to the first job: the last session was the first job and it isn't done. */
 	static bool ResumesFirstJob(const struct FSailSessionConfig& Last, const FSailSave::FProgress& Progress);
@@ -113,6 +117,8 @@ public:
 	static int32 StepGameMenuTab(int32 Index, int32 Dir);
 	/** The game menu pauses the sail, except in a race (the plan's rule: a race's clock never stops for a menu). */
 	static bool GameMenuPauses(ESailMode Mode);
+	/** GPS and Clear Plot have chart-only buttons when unassigned and available. */
+	static FKey ChartPadKey(const TArray<struct FSailingKeyBinding>& Bindings, FName Action);
 	bool IsGameMenu() const { return bGameMenu; }
 	/** The Handbook's page on show ("tip:<id>", "term:<term>" or empty) and whether its list is the glossary. */
 	const FString& GetHandbookPick() const { return HandbookPick; }
@@ -126,6 +132,8 @@ public:
 	 *  Next buttons' handlers, question by question, until the score shows (so the lesson's or checkride's quiz is
 	 *  recorded as a player's is). Returns how many questions it answered. */
 	int32 DevAnswerQuiz();
+	/** Minimum correct answers for the configured pass fraction, or zero for practice. */
+	static int32 QuizPassCount(double Fraction, int32 Questions);
 
 private:
 	struct FEntry
@@ -134,7 +142,7 @@ private:
 		TSharedPtr<SWidget> Content, Focus, Footer;
 	};
 	FEntry Build(ESailScreen Screen);
-	FEntry BuildTitle();
+	FEntry BuildTitle(ESailScreen Page);
 	FEntry BuildWorld();
 	FEntry BuildLaunch();
 	FEntry BuildBoat();
@@ -143,20 +151,28 @@ private:
 	FEntry BuildPause();
 	FEntry BuildSettings();
 	FEntry BuildControls();
+	FEntry BuildBoatCommands();
+	bool bCommandStickReady = true;
 	FEntry BuildConfirm();
 	/** Graphics G7: the drill's briefing (Content/Learning) and the quiz after it. */
 	FEntry BuildBriefing();
+	TSharedPtr<class SScrollBox> BriefingOverview, BriefingSteps;
+	bool bReadingSteps = false;
 	FEntry BuildQuiz();
 	void StartQuiz();
 	/** Career 1 (docs/career): the tiers, the chosen tier's lessons with their medals, its checkride and certificate. */
 	FEntry BuildCareer();
+	TSharedPtr<class SScrollBox> CareerDetail;
 	/** Release readiness: every credit in CREDITS.md, after the Unreal Engine notice, as scrolling text. */
 	FEntry BuildCredits();
 	FEntry BuildLogbook();
 	/** The game menu's Lesson tab: the lesson running, its steps with the current one marked, and its briefing. */
 	FEntry BuildLesson();
+	TSharedPtr<class SScrollBox> LessonSteps, LessonGuide;
+	bool bReadingGuide = false;
 	/** The game menu's Chart tab: the chart itself is the HUD's canvas (ASailingHUD::DrawChart); this page is its keys. */
 	FEntry BuildChart();
+	void ConfirmClearPlot();
 	/** The game menu: the tab strip over a tab's page (and its prompts for the tabs and closing). */
 	void WrapGameMenu(FEntry& E);
 	/** A screen's header, or nothing in the game menu (its tab strip names the page). */
@@ -176,7 +192,16 @@ private:
 	void SetHandbookGlossary(bool bGlossary);
 	bool bHandbookGlossary = false;
 	/** The page on show: "tip:<id>" or "term:<term>"; empty for the handbook's own cover. */
-	FString HandbookPick;
+	FString HandbookPick, HandbookOtherPick;
+	struct FHandbookSection
+	{
+		FString FirstKey;
+		TWeakPtr<SWidget> FirstRow;
+	};
+	TArray<FHandbookSection> HandbookSections;
+	int32 HandbookSection = INDEX_NONE;
+	TSharedPtr<SScrollBox> HandbookPage;
+	void ReadHandbookPage(const FString& Key, int32 Section);
 	/** The developer-only asset gallery (docs/gallery/pc/, Inputs/gallery/brief.md G2; UI/SailGallery.cpp). */
 	FEntry BuildGallery();
 	/** UI overhaul (docs/ui-overhaul/; UI/SailComponents.cpp): the developer-only component page, every token, type style
@@ -226,6 +251,12 @@ private:
 	class ASailingGameMode* GameMode() const;
 	int32 FocusedBoat = 0;
 	int32 SettingsTab = 0;
+	TSharedPtr<SailGraphicsRows::FDraft> GraphicsDraft;
+	TWeakPtr<SWidget> GraphicsApply, GraphicsReset;
+	int32 GraphicsRow = 0;
+	bool bGraphicsPicker = false;
+	TSharedRef<SWidget> GraphicsRows(FEntry& E, TSharedRef<SVerticalBox> Rows);
+	void ApplyGraphics();
 	/** A choice that rebuilds its screen (the Mode screen's Mode, Settings' Text size) names itself here and rebuilds; its
 	 *  builder makes it the new screen's focus (KeepFocus), which Show sets once the screen is laid out. Without it the
 	 *  rebuilt screen focused its default and the next key went elsewhere, or nowhere. */
@@ -242,12 +273,12 @@ private:
 	bool bFeedbackPhotos = false;      // add photo mode's latest two shots
 	FString FeedbackTitle, FeedbackText, FeedbackExpected, FeedbackShot, FeedbackResult;
 	// The quiz: its questions, the one on screen, the option chosen (-1: not yet), the score and the debrief line.
+	TSharedPtr<class SScrollBox> QuizScroll;
 	TArray<FQuizQuestion> Quiz;
 	int32 QuizIndex = 0, QuizChosen = -1, QuizRight = 0;
-	TArray<TSharedPtr<SWidget>> QuizOptions;   // the open question's answer buttons, in order
 	TArray<FSimpleDelegate> QuizOptionClicks;   // their click handlers, and Next's (DevAnswerQuiz)
 	FSimpleDelegate QuizNextClick;
-	FString QuizDebrief, QuizDrillName;
+	FString QuizDebrief, QuizDrillName, QuizDidWell, QuizImprove;
 	// Career 1: the tier shown on the Career screen; the checkride whose quiz is running (empty: a drill's quiz); the
 	// lesson a drill's quiz closes; the career's line on the quiz's last page.
 	FString CareerTierId, CheckrideTierId, QuizLessonId, QuizCareerLine;
@@ -256,29 +287,32 @@ private:
 	int32 QuizMedal = 0, QuizMedalSeconds = 0;
 	bool bQuizMedalNewBest = false, bQuizMedalEasy = false, bQuizCertificate = false;
 	FString QuizMedalLesson, QuizCertificateName;
-	// Free Sail: the title was rebuilt by its Mode switch, so the switch keeps the focus.
-	bool bTitleFocusMode = false;
+	// Restore the title button that opened a page when backing out of it.
+	TOptional<ESailScreen> TitleReturn;
+	TOptional<ESailScreen> PauseReturn;
 	TFunction<void()> ConfirmAction, ConfirmNoAction;
 	// Screen transitions (3.3): a 180 ms fade with a 24 px slide.
 	double TransitionStart = 0.0;
 	bool bTransitionForward = true;
 	EActiveTimerReturnType AnimateTransition(double Time, float Delta);
-	// Controls: the row being rebound, listening for the next key (a keyboard key, or a gamepad button when bListeningPad),
-	// and the row that has focus (Tab or Y rebinds its gamepad button).
+	// Controls keeps a single undo snapshot for both devices, including layout changes.
+	TSharedPtr<FSailControlsUndo> ControlsUndo;
+	int32 ControlGroup = 0;
+	bool bFocusedPad = false;
 	int32 ListeningRow = -1;
 	bool bListeningPad = false;
 	int32 FocusedControlRow = 0;
+	void SetControlGroup(int32 Group);
 	void ListenControls(int32 Row, bool bPad);
 	FString ControlsMessage;
-	// Credits: its scroll box. World: each card's description (the focused card's scrolls). The stick's scroll speed
-	// (-1..1, held while the stick is) is applied to the active one by an active timer.
+	// Reading pages scroll with either stick, the arrows or page keys.
 	TSharedPtr<class SScrollBox> CreditsScroll;
-	TSharedPtr<class SScrollBox> LogScroll;
-	/** Screens that are a page to read: the front end takes the keys and scrolls the page (no focus target). */
-	bool IsReadingScreen() const { return Current() == ESailScreen::Credits || Current() == ESailScreen::Logbook; }
-	TArray<TSharedPtr<class SScrollBox>> WorldScrolls;
-	TArray<TSharedPtr<class SSailButton>> WorldCards;
-	/** The scroll box the arrows, pages and sticks move on this screen: Credits' text, or the focused world card's. */
+	TSharedPtr<class SScrollBox> LogScroll, LogList;
+	TSharedPtr<SBox> LogPage;
+	TArray<FString> LogFiles;
+	TArray<TWeakPtr<SWidget>> LogRows;
+	int32 LogIndex = INDEX_NONE;
+	void SelectLog(int32 Index);
 	TSharedPtr<class SScrollBox> ActiveScroll() const;
 	float ScrollStick = 0.f;
 	EActiveTimerReturnType ScrollActive(double Time, float Delta);
@@ -294,6 +328,7 @@ private:
 	bool IsStageScreen() const;
 	// The Conditions screen's blends (Inputs/ui-showroom/brief.md section 6): what the world shows, easing toward the
 	// pending choice (the wind over about 2 s, the clock as the slider moves), re-previewed five times a second.
+	TWeakPtr<SWidget> ConditionsAction;
 	FSailConditions Blend;
 	bool bBlendLive = false;
 	double BlendAppliedAt = 0.0, BlendTickAt = 0.0;

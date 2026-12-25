@@ -7,6 +7,7 @@
 
 class APlayerController;
 class ASailboatPawn;
+class USailingSettings;
 namespace Sailing { class FScriptedScene; struct FBoatTelemetry; struct FBoatConfig; struct FSailStripState; struct FEasyAssists; }
 enum class ETelltaleState : uint8;
 
@@ -62,16 +63,22 @@ public:
 	 *  (WidthPx across SpanM); its label, and its length in px. */
 	static FString MiniMapScaleBar(double SpanM, float WidthPx, float& OutBarPx);
 
+	static constexpr double ClearanceAlarmM = 0.6096;
+	static FString ClearanceWarning(double UnderKeelM, const USailingSettings& Units);
+
 	/** The sail trim panel's plain line in UI Helpful (Bean, Nov 15 2026, docs/trim-panel/): the coach's tips
 	 *  (SailingCollectBoatTips) in one headline and a short what-to-do, the most urgent first, so the panel never says all
 	 *  is well beside a tip that says otherwise. bGood when all is well; bNeutral at the dock. bHoldNoGo: the tips'
 	 *  start hold on the no-go cue (SailingNoGoTipHoldSeconds). */
+	enum class ETrimAction : uint8 { None, MainIn, MainOut, JibIn, JibOut };
 	struct FTrimVerdict
 	{
 		const TCHAR* Head = TEXT("");
 		const TCHAR* Say = TEXT("");
 		bool bGood = false;
 		bool bNeutral = false;
+		ETrimAction Action = ETrimAction::None;
+		FString Prompt;
 	};
 	static FTrimVerdict TrimVerdict(const Sailing::FBoatTelemetry& T, const Sailing::FBoatConfig& Cfg, const Sailing::FEasyAssists& Easy,
 		bool bTiedUp, bool bHoldNoGo = false);
@@ -129,7 +136,7 @@ private:
 	/** The HUD's width in its own units (Settings > HUD size applied), from the last tick. */
 	float LayoutWidth = 1920.f;
 	// Text refreshed at 10 Hz.
-	FText TimeText, WindText, SkyText, TideText, HeadingText, SpeedText, SpeedSub, DepthText, DepthSub, AwaText, AwsText,
+	FText WindText, DetailsHint, DetailsText, HeadingText, SpeedText, SpeedSub, DepthText, AwaText, AwsText,
 		PointText, SpeedUnitText, DepthUnitText, TipTitle, TipBody, ToastText, DrillTitle, DrillFooter, HintsText;
 	FLinearColor ToastColor = FLinearColor::White;
 	bool bShallow = false, bTidal = false, bTip = false, bDrill = false, bToast = false;
@@ -162,9 +169,8 @@ private:
 	TSharedPtr<class SVerticalBox> DrillList;
 	// The right-hand column's panels (drill, race, navigation) and the room they have between the minimap and the sail trim
 	// panel. When they need more than that room they shed whole lines, one fit level at a time (RightFit, 0 = everything):
-	// 1 the drill footer's mode, 2 the coach's lines, 3 every step but the current one, 4 the race's detail lines and the
-	// navigation text, 5 the navigation panel, 6 the drill's step and the race score, 7 the race's task (its headline
-	// stays). A level is undone once the room holds the height measured before it (RightFitHeights). Never a cut line.
+	// Drop score, shrink the map, fold lesson steps and remove secondary panels. Keep the active step and race guidance.
+	float MapExtent() const { return Mode != 0 || Fit(6) ? 0.f : Fit(2) ? 140.f : MiniMapWidth; }
 	TSharedPtr<class SBox> RightPanels, RightPanelsRoom;
 	static constexpr int32 RightFitMax = 7;
 	int32 RightFit = 0;
@@ -176,6 +182,7 @@ private:
 	// explainer lines (the callout's reason, the tip card's footer) until the room holds FullLeftHeight again.
 	TSharedPtr<class SBox> LeftPanels, LeftPanelsRoom;
 	bool bCompactLeft = false;
+	bool bDetails = false;
 	float TopLeftWidth = 487.f;   // the left column's width last frame (TopCentreMargin)
 	float FullLeftHeight = 0.f;
 	TSharedPtr<struct FSlateBrush> MapBrush;

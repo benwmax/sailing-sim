@@ -6,14 +6,30 @@
 class ASailingGameMode;
 class USailingSettings;
 
-/**
- * Settings > Graphics' rows, shared with the gallery's Graphics & view card (Inputs/gallery/brief.md section 5) so the
- * two pages can't drift: each writes the same USailingSettings field, saves, and applies it live (ApplyQualitySettings).
- */
 namespace SailGraphicsRows
 {
-	/** The tier: choosing one puts every row below back on Auto (the tier's own). */
-	SAILINGSIM_API TSharedRef<SWidget> Quality(ASailingGameMode* GM);
+	/** A visit to Settings > Graphics. Nothing touches the live settings until Apply. */
+	struct SAILINGSIM_API FDraft
+	{
+		struct FRow
+		{
+			FString Label, Help;
+			TArray<FString> Choices;
+			int32 Index, Saved;
+			bool bHasAuto;
+			TFunction<void(USailingSettings&, int32)> Write;
+			void Step(int32 Delta) { Index = (Index + Delta + Choices.Num()) % Choices.Num(); }
+		};
+		TArray<FRow> Rows;
+		explicit FDraft(const USailingSettings& Settings, bool bDLSS);
+		int32 Changes() const;
+		int32 Overrides() const;
+		void ResetAuto();
+		void Discard();
+		void Apply(USailingSettings& Settings);
+	};
+
+	// Live controls for the developer Gallery.
 	/** Anti-aliasing: Auto, Off, TAA, TSR, SMAA, and NVIDIA's DLAA and DLSS modes where available. */
 	SAILINGSIM_API TSharedRef<SWidget> AntiAliasing(ASailingGameMode* GM, bool bNote = true);
 	/** One feature's detail: Auto (the tier's own) or a tier. */

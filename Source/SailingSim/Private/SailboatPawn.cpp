@@ -103,7 +103,7 @@ namespace
 
 	bool IsButtonAction(FName Action)
 	{
-		return Action == TEXT("WingOnWing") || Action == TEXT("ToggleLearning") || Action == TEXT("ToggleDifficulty")
+		return Action == TEXT("BoatCommands") || Action == TEXT("WingOnWing") || Action == TEXT("ToggleLearning") || Action == TEXT("ToggleDifficulty")
 			|| Action == TEXT("ToggleHud") || Action == TEXT("ResetBoat") || Action == TEXT("Menu") || Action == TEXT("GameMenu") || Action == TEXT("ControlsCard") || Action == TEXT("DockLines") || Action == TEXT("BackJib")
 			|| Action == TEXT("MenuUp") || Action == TEXT("MenuDown") || Action == TEXT("MenuLeft") || Action == TEXT("MenuRight")
 			|| Action == TEXT("Spinnaker") || Action == TEXT("Reef") || Action == TEXT("Board") || Action == TEXT("Righting") || Action == TEXT("EngineNeutral")
@@ -1458,8 +1458,8 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	// presets theirs, the cockpit sets its own each frame).
 	if (!IsCameraPlaced() && !IsCaptureMode() && Camera && Camera->FieldOfView != USailingSettings::Get()->ChaseFov()) Camera->SetFieldOfView(USailingSettings::Get()->ChaseFov());
 	UpdateChaseFollow(DeltaSeconds);
-	ApplyHeldInputs(DeltaSeconds);
 	PollPadRighting();
+	ApplyHeldInputs(DeltaSeconds);
 	if (Controls.bRighting && FMath::Abs(Boat.GetTelemetry().Heel) < 20.0 * kDegToRad && Boat.GetState().CrewOffsetZ > -0.05)
 	{
 		Controls.bRighting = false; // back aboard once she is up
@@ -2033,7 +2033,7 @@ void ASailboatPawn::ChartCommand(FName Action)
 		StatusMessage = bShowGps ? TEXT("GPS on: the chart shows where you are") : TEXT("GPS off: navigate by bearings and dead reckoning");
 		StatusUntil = Boat.GetState().Time + 3.0;
 	}
-	else if (Action == TEXT("ClearPlot"))
+	else if (Action == TEXT("ClearPlot") && bChartOpen)
 	{
 		Plot.Start(GetMapPosition(), Boat.GetState().Time);
 		StatusMessage = TEXT("Plot cleared: dead reckoning from here");
@@ -2223,7 +2223,7 @@ namespace
 			{ TEXT("CoachWhy"), { TEXT("Tips: why (pauses outside a race)"), TEXT("") } }, { TEXT("LastTip"), { TEXT("Tips: show the last tip again"), TEXT("") } },
 			{ TEXT("LessonSteps"), { TEXT("Lesson: show all the steps"), TEXT("") } }, { TEXT("ResetBoat"), { TEXT("Reset the boat (hold)"), TEXT("") } },
 			{ TEXT("Chart"), { TEXT("Chart"), TEXT("") } }, { TEXT("Bearing"), { TEXT("Take a bearing"), TEXT("") } },
-			{ TEXT("Gps"), { TEXT("GPS on the chart"), TEXT("") } }, { TEXT("ClearPlot"), { TEXT("Clear the plot"), TEXT("") } },
+			{ TEXT("Gps"), { TEXT("GPS on the chart"), TEXT("") } }, { TEXT("ClearPlot"), { TEXT("Clear plot (chart only)"), TEXT("") } },
 			{ TEXT("Logbook"), { TEXT("Ship's log"), TEXT("") } }, { TEXT("Replay"), { TEXT("Watch your last run"), TEXT("") } },
 			{ TEXT("Photo"), { TEXT("Photo mode"), TEXT("") } }, { TEXT("PhotoShot"), { TEXT("Take a photo / choose"), TEXT("") } },
 			{ TEXT("PhotoForward"), { TEXT("Photo: fly forward"), TEXT("Photo: fly back") } },
@@ -2249,7 +2249,8 @@ namespace
 			{ TEXT("OrdersSelect"), { TEXT("Orders panel: give the order"), TEXT("") } }, { TEXT("OrdersClose"), { TEXT("Orders panel: close"), TEXT("") } },
 			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes)"), TEXT("") } },
 			{ TEXT("ChangeView"), { TEXT("Change view (chase, overview, helm)"), TEXT("") } },
-			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Pause menu (Esc too)"), TEXT("") } },
+			{ TEXT("BoatCommands"), { TEXT("Boat commands"), TEXT("") } },
+			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Pause menu"), TEXT("") } },
 			{ TEXT("GameMenu"), { TEXT("Game menu: lesson, chart, logbook, controls"), TEXT("") } },
 			{ TEXT("CrewAction"), { TEXT("Crew station: answer the captain"), TEXT("") } }, { TEXT("Grind"), { TEXT("Crew station: grind the jib winch"), TEXT("") } },
 			{ TEXT("TravellerDump"), { TEXT("Crew station: dump the traveller"), TEXT("") } }, { TEXT("Station"), { TEXT("Crew station: move to the next"), TEXT("") } },
@@ -2267,7 +2268,7 @@ void ASailboatPawn::BuildKeyRows()
 	const TArray<FSailingKeyBinding>& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
 	for (const FSailingKeyBinding& B : Bindings)
 	{
-		if (!SailingBindings::IsKeyboardKey(B.Key)) continue;
+		if (!SailingBindings::IsKeyboardKey(B.Key) && B.Action != TEXT("BoatCommands") && B.Action != TEXT("Menu")) continue;
 		if (!SailingBindings::IsRowAction(B.Action)) continue; // arrow keys stay arrows
 		const bool bNeg = B.Scale < 0.f;
 		if (KeyRows.ContainsByPredicate([&](const FKeyRow& R) { return R.Action == B.Action && R.bNegative == bNeg; })) continue;
@@ -2275,10 +2276,17 @@ void ASailboatPawn::BuildKeyRows()
 		Row.Action = B.Action;
 		Row.bNegative = bNeg;
 		Row.Label = CommandLabel(B.Action, bNeg);
-		Row.Key = B.Key;
+		Row.Key = B.Action == TEXT("Menu") ? EKeys::Escape : B.Key.IsGamepadKey() ? FKey() : B.Key;
 		Row.PadKey = SailingBindings::Find(Bindings, B.Action, bNeg, SailingBindings::EColumn::Gamepad);
 		Row.PadAxis = SailingBindings::FindPadAxis(Bindings, B.Action, bNeg);
 		KeyRows.Add(Row);
+	}
+	// The original controller has no command picker. Keep its binding reachable after a swap, too.
+	if (!KeyRows.ContainsByPredicate([](const FKeyRow& R) { return R.Action == TEXT("BoatCommands"); }))
+	{
+		FKeyRow& Row = KeyRows.AddDefaulted_GetRef();
+		Row.Action = TEXT("BoatCommands");
+		Row.Label = TEXT("Boat commands");
 	}
 }
 
@@ -2355,8 +2363,12 @@ bool ASailboatPawn::AssignKey(int32 Row, const FKey& Key)
 
 void ASailboatPawn::PollPadRighting()
 {
-	// Keymap Dec 8 (docs/keymap-dec8/): on a controller, capsized, the righting button (A unless Righting has its own:
-	// SailingBindings::RightingPadKey) puts the crew on the board. Upright, A stays the backstay's ease.
+	// Do not start hiking halfway through a recovery press when the hull comes upright.
+	if (bRecoveryHeld)
+	{
+		const auto* ControllerPC = Cast<APlayerController>(GetController());
+		bRecoveryHeld = ControllerPC && ControllerPC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom);
+	}
 	if (bDemo || bTrafficBoat || bPhoto || bWalking || bMenuOpen || Controls.bRighting || !Boat.GetTelemetry().bCapsized) return;
 	if (Boat.GetConfig().RightingLever <= 0.0) return;
 	APlayerController* PC = Cast<APlayerController>(GetController());
@@ -2365,7 +2377,21 @@ void ASailboatPawn::PollPadRighting()
 	// A button the player gave Righting itself fires the command through the mapping already.
 	if (SailingBindings::Find(Bindings, TEXT("Righting"), false, SailingBindings::EColumn::Gamepad).IsValid()) return;
 	const FKey Key = SailingBindings::RightingPadKey(Bindings);
-	if (Key.IsValid() && Key.IsGamepadKey() && PC->WasInputKeyJustPressed(Key)) OnButton(FInputActionValue(true), TEXT("Righting"));
+	if (Key.IsValid() && Key.IsGamepadKey() && PC->WasInputKeyJustPressed(Key))
+	{
+		bRecoveryHeld = Key == EKeys::Gamepad_FaceButton_Bottom;
+		OnButton(FInputActionValue(true), TEXT("Righting"));
+	}
+}
+
+void ASailboatPawn::UIRestoreBindings(const TArray<FSailingKeyBinding>& Bindings, int32 Version)
+{
+	USailingInputSettings* Settings = GetMutableDefault<USailingInputSettings>();
+	Settings->Bindings = Bindings;
+	Settings->KeymapVersion = Version;
+	SaveBindings(Settings);
+	RebuildMappings();
+	BuildKeyRows();
 }
 
 void ASailboatPawn::ResetKeys()
@@ -4931,14 +4957,19 @@ void ASailboatPawn::ApplyHeldInputs(float DeltaSeconds)
 	// Engine: throttle and (twin engines) the split, held to change; 0 is neutral.
 	if (!Boat.GetConfig().Engines.empty())
 	{
-		const float Throttle = Held(TEXT("Throttle"));
+		const float Throttle = bWaitThrottleCenter ? 0.f : Held(TEXT("Throttle"));
+		if (bWaitThrottleCenter)
+		{
+			const auto* PC = Cast<APlayerController>(GetController());
+			bWaitThrottleCenter = PC && FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY)) > ThrottleStickDeadZone;
+		}
 		if (Throttle != 0.f) Controls.Throttle = FMath::Clamp(Controls.Throttle + Throttle * 0.5 * DeltaSeconds, -1.0, 1.0);
 		const float Split = Held(TEXT("ThrottleSplit"));
 		if (Boat.GetConfig().Engines.size() >= 2 && Split != 0.f) Controls.ThrottleSplit = FMath::Clamp(Controls.ThrottleSplit + Split * 0.8 * DeltaSeconds, -1.0, 1.0);
 	}
 	Adjust(Controls.Traveler, NAME_Traveler, 0.8, -1.0, 1.0);
 	// (Hike is yours in both layouts.)
-	Adjust(Controls.Hike, NAME_Hike, 0.8, -1.0, 1.0);
+	if (!bRecoveryHeld) Adjust(Controls.Hike, NAME_Hike, 0.8, -1.0, 1.0);
 	if (Held(NAME_Hike) != 0.f) LastManualHikeTime = Boat.GetState().Time;
 	Adjust(Controls.Vang, NAME_Vang, 0.5, 0.0, 1.0);
 	Adjust(Controls.Cunningham, NAME_Cunningham, 0.5, 0.0, 1.0);
@@ -5170,6 +5201,17 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		ASailingHUD* Hud = PC ? PC->GetHUD<ASailingHUD>() : nullptr;
 		return Hud && Hud->UsesFrontEnd() && !bTrafficBoat ? Hud : nullptr;
 	}();
+	if (Action == TEXT("BoatCommands"))
+	{
+		if (MenuHud && !MenuHud->IsFrontEndOpen() && !bWalking && !Stations.IsActive() && !bWatching && !bMenuOpen)
+		{
+			const float Steer = HeldAxes.FindRef(NAME_Tiller);
+			HeldAxes.Reset();
+			CommandSteer(Steer);
+			MenuHud->OpenFrontEnd(ESailScreen::BoatCommands);
+		}
+		return;
+	}
 	if (Action == TEXT("GameMenu"))
 	{
 		if (MenuHud) { bMenuOpen = false; bControlsCard = false; MenuHud->OpenGameMenu(-1); }
@@ -5256,6 +5298,11 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	{
 		// With the interface off the heading is on your wrist; in the other modes it is already on the screen.
 		if (SSailHud::Mode == 2) GlanceAtWrist();
+		else if (SSailHud::Mode == 0)
+		{
+			Settings->bHudDetails = !Settings->bHudDetails;
+			Settings->Save();
+		}
 		else
 		{
 			StatusMessage = TEXT("The wrist compass is for sailing with the interface off. Your heading is at the top of the screen.");
@@ -5282,7 +5329,10 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 			Controls.bSpinnaker = !Controls.bSpinnaker;
 			Controls.SpinSheet = 0.5;
 			const TCHAR* Kind = C.bAsymmetricSpinnaker ? TEXT("Gennaker") : TEXT("Spinnaker");
-			StatusMessage = FString::Printf(TEXT("%s %s"), Kind, Controls.bSpinnaker ? TEXT("up: Q/E trims its sheet") : TEXT("down"));
+			const bool bPad = SailUI::UsingGamepad();
+			StatusMessage = Controls.bSpinnaker
+				? FString::Printf(TEXT("%s up. Adjust with %s / %s"), Kind, *SailingBindings::Label(TEXT("JibSheet"), false, bPad), *SailingBindings::Label(TEXT("JibSheet"), true, bPad))
+				: FString::Printf(TEXT("%s down"), Kind);
 		}
 		StatusUntil = Boat.GetState().Time + 3.0;
 	}
@@ -5349,12 +5399,6 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		StatusMessage = bShowGps ? TEXT("GPS on: the chart shows where you are") : TEXT("GPS off: navigate by bearings (U) and dead reckoning");
 		StatusUntil = Boat.GetState().Time + 3.0;
 	}
-	else if (Action == TEXT("ClearPlot"))
-	{
-		Plot.Start(GetMapPosition(), Boat.GetState().Time);
-		StatusMessage = TEXT("Plot cleared: dead reckoning from here");
-		StatusUntil = Boat.GetState().Time + 3.0;
-	}
 	else if (Action == TEXT("CrewAction"))
 	{
 		bCrewActionPressed = true;   // the scene reads it after this frame's physics (TickAfterPhysics)
@@ -5365,6 +5409,14 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 		StatusMessage = Controls.bBackJib ? TEXT("Jib held aback (to windward)") : TEXT("Jib released");
 		StatusUntil = Boat.GetState().Time + 2.5;
 	}
+}
+
+void ASailboatPawn::RunBoatCommand(FName Action)
+{
+	CommandSteer(0.f);
+	if (Action.IsNone() || bWalking || Stations.IsActive() || bPhoto || bWatching) return;
+	if (Action == TEXT("EngineNeutral")) bWaitThrottleCenter = true;
+	OnButton(FInputActionValue(true), Action);
 }
 
 bool ASailboatPawn::ToggleDockLines()
@@ -5564,6 +5616,11 @@ void ASailboatPawn::CreateInput()
 	// without editing assets.
 	const TArray<FSailingKeyBinding>& Bindings = GetDefault<USailingInputSettings>()->GetBindings();
 	MakeActions(this, Bindings, Actions);
+	// Helm can be selected after input was initialized with the original layout.
+	FSailingKeyBinding Commands;
+	Commands.Action = TEXT("BoatCommands");
+	Commands.Key = EKeys::Gamepad_FaceButton_Top;
+	MakeActions(this, { Commands }, Actions);
 	// Every command the Controls screen can bring back (the defaults, the Classic keys) has its action from the start, so a
 	// rebind or a preset maps it without a restart (keymap Dec 8: the difficulty's K is only in Classic).
 	MakeActions(this, GetDefault<USailingInputSettings>()->GetDefaults(), Actions);

@@ -63,6 +63,36 @@ FString FLogbook::FormatPosition(double Latitude, double Longitude)
 	return Part(Latitude, TEXT('N'), TEXT('S')) + TEXT("  ") + Part(Longitude, TEXT('E'), TEXT('W'));
 }
 
+bool FLogbook::ReadArchive(const FString& Path, FLogbook& Out)
+{
+	FString Json;
+	TSharedPtr<FJsonObject> Root;
+	if (!FFileHelper::LoadFileToString(Json, *Path) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Root) || !Root) return false;
+	FLogbook Log;
+	const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+	if (!Root->TryGetStringField(TEXT("area"), Log.Area) || !Root->TryGetStringField(TEXT("boat"), Log.Boat)
+		|| !Root->TryGetArrayField(TEXT("entries"), Rows) || Rows->IsEmpty() || Rows->Num() > 2000) return false;
+	for (const auto& Row : *Rows)
+	{
+		const TSharedPtr<FJsonObject>* Object = nullptr;
+		if (!Row || !Row->TryGetObject(Object) || !Object->IsValid()) return false;
+		const FJsonObject& O = **Object;
+		FLogEntry E;
+		if (!O.TryGetNumberField(TEXT("unix"), E.UnixTime) || !O.TryGetStringField(TEXT("clock"), E.Clock)
+			|| !O.TryGetStringField(TEXT("kind"), E.Kind) || !O.TryGetStringField(TEXT("remarks"), E.Remarks)
+			|| !O.TryGetNumberField(TEXT("lat"), E.Latitude) || !O.TryGetNumberField(TEXT("lon"), E.Longitude)
+			|| !O.TryGetNumberField(TEXT("course_true"), E.CourseTrue) || !O.TryGetNumberField(TEXT("speed_kn"), E.SpeedKnots)
+			|| !O.TryGetNumberField(TEXT("heading_magnetic"), E.HeadingMagnetic) || !O.TryGetNumberField(TEXT("log_nm"), E.LogNm)
+			|| !O.TryGetNumberField(TEXT("wind_from"), E.WindFromDeg) || !O.TryGetNumberField(TEXT("wind_kn"), E.WindKnots)
+			|| !O.TryGetNumberField(TEXT("sea_m"), E.SeaMeters)) return false;
+		Log.MaxSpeedKnots = FMath::Max(Log.MaxSpeedKnots, E.SpeedKnots);
+		Log.Entries.Add(MoveTemp(E));
+	}
+	Log.SessionStartUnix = Log.Entries[0].UnixTime;
+	Out = MoveTemp(Log);
+	return true;
+}
+
 void FLogbook::Save() const
 {
 	if (FilePath.IsEmpty()) return;

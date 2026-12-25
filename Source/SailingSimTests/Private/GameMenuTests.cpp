@@ -33,6 +33,23 @@ namespace
 	}
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingChartButtonsTest, "SailingSim.UI.GameMenu.ChartButtons", GameMenuFlags)
+bool FSailingChartButtonsTest::RunTest(const FString&)
+{
+	TArray<FSailingKeyBinding> Bindings;
+	auto Key = [&Bindings](FName Name) { return SSailFrontEnd::ChartPadKey(Bindings, Name); };
+	TestTrue(TEXT("X toggles GPS on the chart"), Key(TEXT("Gps")) == EKeys::Gamepad_FaceButton_Left);
+	TestTrue(TEXT("A requests confirmation before clearing"), Key(TEXT("ClearPlot")) == EKeys::Gamepad_FaceButton_Bottom);
+	FSailingKeyBinding& Custom = Bindings.AddDefaulted_GetRef();
+	Custom.Action = TEXT("Gps");
+	Custom.Key = EKeys::Gamepad_FaceButton_Bottom;
+	TestTrue(TEXT("Custom GPS binding wins"), Key(TEXT("Gps")) == Custom.Key);
+	TestFalse(TEXT("Clear cannot also take A"), Key(TEXT("ClearPlot")).IsValid());
+	Custom.Action = TEXT("Logbook");
+	TestFalse(TEXT("Tab shortcut retains A"), Key(TEXT("ClearPlot")).IsValid());
+	return true;
+}
+
 // The tabs: Lesson, Chart, Logbook, Handbook, Controls in that order, round the ends both ways; the chart and logbook keys land on
 // their tabs; it pauses the sail except in a race.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingGameMenuTabsTest, "SailingSim.UI.GameMenu.Tabs", GameMenuFlags)
@@ -149,6 +166,13 @@ bool FSailingGameMenuWidgetTest::RunTest(const FString&)
 		TestEqual(FString::Printf(TEXT("%s: the chart only on its tab"), T.Label), F->ShowsChart(), T.Screen == ESailScreen::Chart);
 		TArray<FString> Texts;
 		GameMenuTexts(F, Texts);
+		if (T.Screen == ESailScreen::Chart)
+		{
+			TestTrue(TEXT("Uncharted water directs the player to the minimap"), Texts.ContainsByPredicate([](const FString& S) { return S.Contains(TEXT("MINIMAP")); }));
+			TestFalse(TEXT("No plot action without a chart"), Texts.ContainsByPredicate([](const FString& S) { return S.Contains(TEXT("CLEAR PLOT")); }));
+		}
+		TestTrue(TEXT("Each tab identifies Sailing tools"), Texts.Contains(FString(TEXT("SAILING TOOLS"))));
+		TestTrue(TEXT("Free sailing defaults to paused without a world"), Texts.Contains(FString(TEXT("PAUSED"))));
 		for (const SSailFrontEnd::FGameMenuTab& Other : Tabs)
 		{
 			TestTrue(FString::Printf(TEXT("%s's page shows the %s tab"), T.Label, Other.Label), Texts.Contains(FString(Other.Label).ToUpper()));
@@ -161,6 +185,8 @@ bool FSailingGameMenuWidgetTest::RunTest(const FString&)
 		TArray<FString> Texts;
 		GameMenuTexts(F, Texts);
 		TestTrue(TEXT("No lesson: the Lesson tab says so"), Texts.Contains(FString(TEXT("NO LESSON ON THIS SAIL"))));
+		TestTrue(TEXT("The empty lesson directs players to Career"), Texts.ContainsByPredicate([](const FString& S) { return S.Contains(TEXT("CAREER")); }));
+		TestFalse(TEXT("The empty lesson has no panel controls"), Texts.Contains(FString(TEXT("PANEL"))));
 	}
 	// The keys.
 	TSharedRef<SSailFrontEnd> F = SNew(SSailFrontEnd).Start(ESailScreen::Lesson).GameMenu(true);
@@ -184,6 +210,9 @@ bool FSailingGameMenuWidgetTest::RunTest(const FString&)
 	// Outside the game menu the screens are as they were: Controls' Tab still listens for a controller button.
 	TSharedRef<SSailFrontEnd> Plain = SNew(SSailFrontEnd).Start(ESailScreen::Logbook);
 	TestFalse(TEXT("The pause menu's Logbook is not the game menu"), Plain->IsGameMenu());
+	TArray<FString> PlainTexts;
+	GameMenuTexts(Plain, PlainTexts);
+	TestFalse(TEXT("Standalone Logbook has no tools header"), PlainTexts.Contains(FString(TEXT("SAILING TOOLS"))));
 	TSharedRef<SSailFrontEnd> NotATab = SNew(SSailFrontEnd).Start(ESailScreen::Settings).GameMenu(true);
 	TestFalse(TEXT("A screen that is not a tab never opens as the game menu"), NotATab->IsGameMenu());
 	return true;

@@ -350,10 +350,29 @@ namespace SailingBindings
 		return L;
 	}
 
+	void ControllerPreset(TArray<FSailingKeyBinding>& Keys, const TArray<FSailingKeyBinding>& Defaults, bool bHelm)
+	{
+		Keys.RemoveAll([](const FSailingKeyBinding& B) { return B.Key.IsGamepadKey(); });
+		for (auto B : Defaults)
+		{
+			if (!B.Key.IsGamepadKey()) continue;
+			if (bHelm)
+			{
+				if (B.Action == TEXT("Hike")) B.Key = B.Scale < 0 ? EKeys::Gamepad_FaceButton_Right : EKeys::Gamepad_FaceButton_Bottom;
+				if (B.Action == TEXT("Backstay")) B.Key = B.Scale < 0 ? EKeys::Gamepad_DPad_Down : EKeys::Gamepad_DPad_Up;
+				if (B.Action == TEXT("ToggleLearning")) B.Action = TEXT("BoatCommands");
+			}
+			Keys.Add(B);
+		}
+	}
+
 	FKey RightingPadKey(const TArray<FSailingKeyBinding>& Bindings)
 	{
 		const FKey Own = Find(Bindings, TEXT("Righting"), false, EColumn::Gamepad);
-		return Own.IsValid() ? Own : Find(Bindings, TEXT("Backstay"), true, EColumn::Gamepad);
+		if (Own.IsValid()) return Own;
+		if (Find(Bindings, TEXT("Hike"), false, EColumn::Gamepad) == EKeys::Gamepad_FaceButton_Bottom)
+			return EKeys::Gamepad_FaceButton_Bottom;
+		return Find(Bindings, TEXT("Backstay"), true, EColumn::Gamepad);
 	}
 
 	FString Label(FName Action, bool bNegative, bool bGamepad)

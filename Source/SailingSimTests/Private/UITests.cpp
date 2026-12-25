@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "SailSession.h"
+#include "Career.h"
 #include "SailingSettings.h"
 #include "SailSave.h"
 #include "SailingBindings.h"
@@ -9,6 +10,7 @@
 #include "BenchRunner.h"
 #include "Misc/ScopeExit.h"
 #include "UI/SailFrontEnd.h"
+#include "UI/SailGraphicsRows.h"
 #include "UI/SailHud.h"
 #include "UI/SailUIStyle.h"
 #include "UI/SailWidgets.h"
@@ -19,6 +21,8 @@
 #include "UI/SailSplash.h"
 #include "LakeData.h"
 #include "SailboatPawn.h"
+#include "BareTestWorld.h"
+#include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
@@ -396,6 +400,237 @@ bool FSailingUIGamepadBindingsTest::RunTest(const FString&)
 	return true;
 }
 
+namespace
+{
+	TSharedPtr<SWidget> FindMenuButton(const TSharedRef<SWidget>& W, const FString& Label)
+	{
+		if (W->GetType() == TEXT("SSailButton"))
+		{
+			TArray<FString> Texts;
+			CollectTexts(W, Texts);
+			if (Texts.Contains(Label.ToUpper())) return W;
+		}
+		FChildren* Children = W->GetChildren();
+		for (int32 I = 0; Children && I < Children->Num(); ++I)
+			if (auto Found = FindMenuButton(Children->GetChildAt(I), Label)) return Found;
+		return nullptr;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailControlsReviewTest, "SailingSim.UI.ControlsReview", UIFlags)
+bool FSailControlsReviewTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	if (!TestTrue(TEXT("Isolated from saved input"), USailingSettings::IgnoresSavedChoices())) return false;
+	USailingInputSettings* Inputs = GetMutableDefault<USailingInputSettings>();
+	const auto Saved = Inputs->Bindings;
+	const int32 Version = Inputs->KeymapVersion;
+	ON_SCOPE_EXIT { Inputs->Bindings = Saved; Inputs->KeymapVersion = Version; };
+	Inputs->Bindings = Inputs->GetDefaults();
+	FBareTestWorld W(TEXT("ControlsReviewWorld"));
+	auto* Player = W.World->SpawnActor<APlayerController>();
+	auto* Boat = W.World->SpawnActor<ASailboatPawn>();
+	if (!TestNotNull(TEXT("Controller"), Player) || !TestNotNull(TEXT("Boat"), Boat)) return false;
+	Player->SetPawn(Boat);
+	auto F = SNew(SSailFrontEnd).Start(ESailScreen::Controls).Player(Player);
+	auto Click = [&](const TCHAR* Label)
+	{
+		auto Button = FindMenuButton(F, Label);
+		if (TestTrue(FString::Printf(TEXT("Found %s"), Label), Button.IsValid()))
+			Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0));
+	};
+	auto Capture = [&](FKey Key)
+	{
+		TestTrue(TEXT("Capture intercepts key"), F->OnPreviewKeyDown(FGeometry(), FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+	};
+	auto Starboard = [&]() { return SailingBindings::Find(Inputs->Bindings, TEXT("Tiller"), false, SailingBindings::EColumn::Keyboard); };
+	Click(TEXT("D"));
+	Capture(EKeys::A);
+	TestTrue(TEXT("Conflict reviewed before mutation"), F->Current() == ESailScreen::Confirm && Starboard() == EKeys::D);
+	Click(TEXT("Cancel"));
+	TestTrue(TEXT("Cancellation preserves bindings"), Starboard() == EKeys::D);
+	Click(TEXT("D"));
+	Capture(EKeys::A);
+	Click(TEXT("Swap"));
+	TestTrue(TEXT("Confirmed swap"), Starboard() == EKeys::A);
+	Click(TEXT("Undo last change"));
+	TestTrue(TEXT("Undo restores the primary key"), Starboard() == EKeys::D);
+	Click(TEXT("Assign"));
+	Capture(EKeys::Gamepad_Special_Right);
+	TestTrue(TEXT("Cannot take pause from the controller"), F->Current() == ESailScreen::Controls
+		&& SailingBindings::Find(Inputs->Bindings, TEXT("Menu"), false, SailingBindings::EColumn::Gamepad) == EKeys::Gamepad_Special_Right);
+	Click(TEXT("Assign"));
+	Capture(EKeys::Gamepad_LeftShoulder);
+	TestTrue(TEXT("An empty cell warns before removing a button"), F->Current() == ESailScreen::Confirm);
+	Click(TEXT("Reassign"));
+	TestFalse(TEXT("Other command lost its button"), SailingBindings::Find(Inputs->Bindings, TEXT("JibSheet"), false, SailingBindings::EColumn::Gamepad).IsValid());
+	Click(TEXT("Undo last change"));
+	TestTrue(TEXT("Undo restores displaced button"), SailingBindings::Find(Inputs->Bindings, TEXT("JibSheet"), false, SailingBindings::EColumn::Gamepad) == EKeys::Gamepad_LeftShoulder);
+	Click(TEXT("Classic layout"));
+	TestTrue(TEXT("Preset requires confirmation"), F->Current() == ESailScreen::Confirm);
+	Click(TEXT("Use Classic"));
+	Click(TEXT("Undo last change"));
+	TestTrue(TEXT("Undo restores the full layout"), SailingBindings::Find(Inputs->Bindings, TEXT("Hike"), false, SailingBindings::EColumn::Keyboard) == EKeys::SpaceBar);
+	// Controller presets replace only gamepad inputs and retain keyboard edits after config reload.
+	Click(TEXT("D"));
+	Capture(EKeys::A);
+	Click(TEXT("Swap"));
+	Click(TEXT("Helm"));
+	TestTrue(TEXT("Controller changes are reviewed"), F->Current() == ESailScreen::Confirm);
+	Click(TEXT("Use Helm"));
+	Inputs->AddMissingActions();
+	auto Pad = [&](FName Action, bool bNeg = false)
+	{
+		return SailingBindings::Find(Inputs->Bindings, Action, bNeg, SailingBindings::EColumn::Gamepad);
+	};
+	TestEqual(TEXT("Keyboard edits survive Helm"), Starboard(), EKeys::A);
+	TestEqual(TEXT("Helm hike out"), Pad(TEXT("Hike")), EKeys::Gamepad_FaceButton_Bottom);
+	TestEqual(TEXT("Helm move in"), Pad(TEXT("Hike"), true), EKeys::Gamepad_FaceButton_Right);
+	TestEqual(TEXT("Helm backstay on"), Pad(TEXT("Backstay")), EKeys::Gamepad_DPad_Up);
+	TestEqual(TEXT("Helm backstay ease"), Pad(TEXT("Backstay"), true), EKeys::Gamepad_DPad_Down);
+	TestEqual(TEXT("Helm recovery stays on A"), SailingBindings::RightingPadKey(Inputs->Bindings), EKeys::Gamepad_FaceButton_Bottom);
+	TestEqual(TEXT("Commands replace learning"), Pad(TEXT("BoatCommands")), EKeys::Gamepad_FaceButton_Top);
+	TestFalse(TEXT("Y does not also toggle learning"), Pad(TEXT("ToggleLearning")).IsValid());
+	TestEqual(TEXT("Station Y still advances"), Pad(TEXT("Station")), EKeys::Gamepad_FaceButton_Top);
+	TestEqual(TEXT("Photo Y still orbits"), Pad(TEXT("PhotoOrbit")), EKeys::Gamepad_FaceButton_Top);
+	TestTrue(TEXT("Command button shown"), FindMenuButton(F, TEXT("Y")).IsValid());
+	Click(TEXT("Original"));
+	Click(TEXT("Original"));
+	TestEqual(TEXT("Original hike"), Pad(TEXT("Hike")), EKeys::Gamepad_DPad_Up);
+	TestEqual(TEXT("Original learning"), Pad(TEXT("ToggleLearning")), EKeys::Gamepad_FaceButton_Top);
+	TestEqual(TEXT("Original preserves keyboard"), Starboard(), EKeys::A);
+	Click(TEXT("Undo last change"));
+	TestEqual(TEXT("Undo restores Helm"), Pad(TEXT("BoatCommands")), EKeys::Gamepad_FaceButton_Top);
+	Click(TEXT("Camera & photo"));
+	TestTrue(TEXT("Camera tap labeled"), FindMenuButton(F, TEXT("Tap · Right stick press")).IsValid());
+	Click(TEXT("Deck & crew"));
+	TestTrue(TEXT("Dock lines hold labeled"), FindMenuButton(F, TEXT("Hold 0.5 s · Right stick press")).IsValid());
+	TestTrue(TEXT("Contextual recovery labeled"), FindMenuButton(F, TEXT("A · capsized")).IsValid());
+	Click(TEXT("Menus & help"));
+	TestTrue(TEXT("View tap labeled"), FindMenuButton(F, TEXT("Tap · View")).IsValid());
+	bool bClosed = false;
+	auto Picker = SNew(SSailFrontEnd).Start(ESailScreen::BoatCommands).Player(Player).OnClose(FSimpleDelegate::CreateLambda([&]() { bClosed = true; }));
+	const auto& Config = Boat->GetBoatModel().GetConfig();
+	TestEqual(TEXT("Neutral only on motorized boats"), FindMenuButton(Picker, TEXT("Engine neutral")).IsValid(), !Config.Engines.empty());
+	TestEqual(TEXT("Reef only where equipped"), FindMenuButton(Picker, TEXT("Cycle reef")).IsValid(), !Config.ReefLuffFraction.empty());
+	TestEqual(TEXT("Spinnaker only where equipped"), FindMenuButton(Picker, TEXT("Spinnaker up / down")).IsValid(), Config.HasSpinnaker());
+	TestEqual(TEXT("Board only where equipped"), FindMenuButton(Picker, TEXT("Board up / down")).IsValid(), Config.HasBoard());
+	Picker->OnPreviewKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_FaceButton_Right, FModifierKeysState(), 0, false, 0, 0));
+	TestTrue(TEXT("B cancels commands"), bClosed);
+	auto Chart = SNew(SSailFrontEnd).Start(ESailScreen::Chart).GameMenu(true).Player(Player);
+	auto Clear = [&]() { Chart->OnKeyDown(FGeometry(), FKeyEvent(EKeys::I, FModifierKeysState(), 0, false, 0, 0)); };
+	Clear();
+	TestTrue(TEXT("No clear command without an open chart"), Chart->Current() == ESailScreen::Chart);
+	Boat->SetChartOpenFromUI(true);
+	Clear();
+	TestTrue(TEXT("Clear plot needs a decision"), Chart->Current() == ESailScreen::Confirm);
+	TestTrue(TEXT("Cancel focused by default"), Chart->FocusTarget() == FindMenuButton(Chart, TEXT("Cancel")));
+	Chart->Pop();
+	TestTrue(TEXT("Cancel returns to chart"), Chart->ShowsChart());
+	Clear();
+	if (auto Yes = FindMenuButton(Chart, TEXT("Clear plot")))
+		Yes->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0));
+	TestTrue(TEXT("Confirmed clear returns to chart"), Chart->ShowsChart());
+	Boat->SetChartOpenFromUI(false);
+	auto Before = Boat->GetControls();
+	Before.Throttle = 0.8;
+	Before.ThrottleSplit = -0.3;
+	Boat->SetTrafficControls(Before);
+	Boat->RunBoatCommand(TEXT("EngineNeutral"));
+	TestTrue(TEXT("Neutral clears both engines"), Boat->GetControls().Throttle == 0 && Boat->GetControls().ThrottleSplit == 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailGraphicsDraftTest, "SailingSim.UI.GraphicsDraft", UIFlags)
+bool FSailGraphicsDraftTest::RunTest(const FString&)
+{
+	USailingSettings* S = NewObject<USailingSettings>();
+	S->Quality = ESailingQuality::Medium;
+	S->ResetGraphicsRows();
+	S->WaterQuality = 2;
+	S->AntiAliasing = 4;
+	S->ResolutionScale = 82;
+	S->MotionBlur = 1;
+	S->FrameCap = 60;
+	S->bCinematicLook = false;
+	S->bLensWater = true;
+	SailGraphicsRows::FDraft Draft(*S, false);
+	TestEqual(TEXT("Every graphics setting"), Draft.Rows.Num(), 14);
+	TestEqual(TEXT("Only Auto-capable fields count as overrides"), Draft.Overrides(), 3);
+	TestEqual(TEXT("No edits on open"), Draft.Changes(), 0);
+	auto Pick = [this, &Draft](const TCHAR* Label, const TCHAR* Value)
+	{
+		for (auto& Row : Draft.Rows)
+		{
+			if (Row.Label != Label) continue;
+			const int32 I = Row.Choices.IndexOfByKey(FString(Value));
+			if (I != INDEX_NONE) { Row.Index = I; return; }
+		}
+		AddError(FString::Printf(TEXT("Missing %s option %s"), Label, Value));
+	};
+	Pick(TEXT("Quality preset"), TEXT("Low"));
+	TestEqual(TEXT("Changing the base leaves the overrides in place"), Draft.Changes(), 1);
+	TestTrue(TEXT("Live preset untouched"), S->Quality == ESailingQuality::Medium);
+	Draft.Apply(*S);
+	TestTrue(TEXT("Applied the new base"), S->Quality == ESailingQuality::Low);
+	TestEqual(TEXT("Explicit water survives"), S->WaterQuality, 2);
+	TestEqual(TEXT("Explicit AA survives"), S->AntiAliasing, 4);
+	TestEqual(TEXT("Explicit scale survives"), S->ResolutionScale, 82);
+	TestEqual(TEXT("Motion blur survives"), S->MotionBlur, 1);
+	Draft.ResetAuto();
+	Pick(TEXT("Frame rate cap"), TEXT("Uncapped"));
+	Pick(TEXT("Look"), TEXT("Cinematic"));
+	Pick(TEXT("Water on the lens"), TEXT("Off"));
+	TestEqual(TEXT("All six changes pending"), Draft.Changes(), 6);
+	TestTrue(TEXT("Display and camera unchanged until Apply"), S->FrameCap == 60 && !S->bCinematicLook && S->bLensWater);
+	Draft.Discard();
+	TestEqual(TEXT("Back to saved"), Draft.Changes(), 0);
+	TestEqual(TEXT("Restores all overrides"), Draft.Overrides(), 3);
+	Draft.ResetAuto();
+	Draft.Apply(*S);
+	TestTrue(TEXT("Only override fields return to Auto"), S->WaterQuality == -1 && S->AntiAliasing == -1 && S->ResolutionScale == 0 && S->MotionBlur == 1);
+	TestEqual(TEXT("No overrides left"), Draft.Overrides(), 0);
+	Pick(TEXT("Frame rate cap"), TEXT("45"));
+	Pick(TEXT("Look"), TEXT("Cinematic"));
+	Pick(TEXT("Water on the lens"), TEXT("Off"));
+	Draft.Apply(*S);
+	TestTrue(TEXT("All three applied together"), S->FrameCap == 45 && S->bCinematicLook && !S->bLensWater);
+	S->AntiAliasing = 12;
+	SailGraphicsRows::FDraft Nvidia(*S, true);
+	TestEqual(TEXT("DLSS only where supported"), Nvidia.Rows[1].Choices.Num(), Draft.Rows[1].Choices.Num() + 4);
+	TestEqual(TEXT("Non-contiguous saved AA values"), Nvidia.Rows[1].Choices[Nvidia.Rows[1].Index], FString(TEXT("DLSS Balanced")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailGraphicsNavigationTest, "SailingSim.UI.GraphicsNavigation", UIFlags)
+bool FSailGraphicsNavigationTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	auto F = SNew(SSailFrontEnd).Start(ESailScreen::Pause);
+	F->Push(ESailScreen::Settings);
+	const auto Quality = USailingSettings::Get()->Quality;
+	auto Press = [](TSharedPtr<SWidget> W, FKey Key)
+	{
+		return W && W->OnKeyDown(FGeometry(), FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled();
+	};
+	TestTrue(TEXT("Quick adjustment"), Press(F->FocusTarget(), EKeys::Right));
+	TestTrue(TEXT("No live changes"), USailingSettings::Get()->Quality == Quality);
+	TestTrue(TEXT("Open choices"), Press(F->FocusTarget(), EKeys::Gamepad_FaceButton_Bottom));
+	F->Pop();
+	TestTrue(TEXT("Back only closes the picker"), F->Current() == ESailScreen::Settings);
+	Press(F, EKeys::Gamepad_RightShoulder);
+	TestTrue(TEXT("Changing tabs asks first"), F->Current() == ESailScreen::Confirm);
+	Press(F->FocusTarget(), EKeys::Enter);
+	TestTrue(TEXT("Cancel is the safe default"), F->Current() == ESailScreen::Settings);
+	F->Pop();
+	TestTrue(TEXT("Back still sees pending changes"), F->Current() == ESailScreen::Confirm);
+	F->Pop();
+	Press(F->FocusTarget(), EKeys::Left);
+	F->Pop();
+	TestTrue(TEXT("Back after reversing edit needs no prompt"), F->Current() == ESailScreen::Pause);
+	return true;
+}
+
 /**
  * Bean's playtest (Oct 20): the Display and Graphics rows. They go through the save and back; a Quality tier puts them all
  * back on Auto (it is their preset); Auto is -1 so the Mac's tiers keep their own; the field of view and brightness clamp
@@ -548,16 +783,13 @@ namespace
 	}
 }
 
-// The PC's UI script: Right on the Mode screen's Mode choice rebuilt the screen and the focus left the choice (to the
-// mode card), so a pad-only player's next key went elsewhere. A choice that rebuilds its screen keeps the focus
-// (SSailFrontEnd::RebuildKeeping): the rebuilt screen's focus target is the same choice, rebuilt. Slate's navigation
-// itself needs a window, so the Down that follows is checked with -SailingUIScript on the build Mac (docs in the PR).
+// Coaching updates in place. Feedback still rebuilds and must restore the same choice.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIChoiceKeepsFocusTest, "SailingSim.UI.ChoiceKeepsFocus", UIFlags)
 bool FSailingUIChoiceKeepsFocusTest::RunTest(const FString&)
 {
 	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
 	struct FCase { ESailScreen Screen; const TCHAR* Label; };
-	for (const FCase& C : { FCase{ ESailScreen::Mode, TEXT("Mode") }, FCase{ ESailScreen::Feedback, TEXT("This is") } })
+	for (const FCase& C : { FCase{ ESailScreen::Mode, TEXT("Coaching") }, FCase{ ESailScreen::Feedback, TEXT("This is") } })
 	{
 		TSharedRef<SSailFrontEnd> F = SNew(SSailFrontEnd).Start(C.Screen);
 		const TSharedPtr<SWidget> Before = FindChoice(F, C.Label);
@@ -566,6 +798,11 @@ bool FSailingUIChoiceKeepsFocusTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("%s: Right is handled"), C.Label), Reply.IsEventHandled());
 		const TSharedPtr<SWidget> Target = F->FocusTarget();
 		const TSharedPtr<SWidget> After = FindChoice(F, C.Label);
+		if (C.Screen == ESailScreen::Mode)
+		{
+			TestTrue(TEXT("Coaching retains the focused widget"), Before == After);
+			continue;
+		}
 		TestTrue(FString::Printf(TEXT("%s: the screen was rebuilt"), C.Label), After.IsValid() && After != Before);
 		TestTrue(FString::Printf(TEXT("%s: the focus stays on the choice (%s)"), C.Label, Target.IsValid() ? *Target->ToString() : TEXT("none")),
 			Target.IsValid() && Target == After);
@@ -595,7 +832,7 @@ bool FSailingUIKeyboardOnlyRowsTest::RunTest(const FString&)
 
 // Slice audit finding 25: a returning Career player (progress in the save) starts on Career, not Sail (Bean, Nov 6 2026),
 // even with a last session to continue (Bean, Nov 7: Career wins); a last session without Career progress starts on
-// Continue; a new save and Free Sail start on Sail.
+// Continue. A fresh save focuses the first destination for its selected access rules.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITitleFocusTest, "SailingSim.UI.TitleFocus", UIFlags)
 bool FSailingUITitleFocusTest::RunTest(const FString&)
 {
@@ -617,7 +854,7 @@ bool FSailingUITitleFocusTest::RunTest(const FString&)
 	S->bFreeSail = false;
 	Progress = FSailSave::FProgress();
 	FString Got = Focused();
-	TestTrue(FString::Printf(TEXT("A new save starts on Sail (%s)"), *Got), Got.StartsWith(TEXT("SAIL")));
+	TestTrue(FString::Printf(TEXT("A new save starts on Career (%s)"), *Got), Got.StartsWith(TEXT("CAREER")));
 	FSailSave::FLessonRecord Lesson;
 	Lesson.Id = TEXT("leave-the-dock");
 	Progress.Lessons.Add(Lesson);
@@ -625,7 +862,7 @@ bool FSailingUITitleFocusTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("A returning Career player starts on Career (%s)"), *Got), Got.StartsWith(TEXT("CAREER")));
 	S->bFreeSail = true;
 	Got = Focused();
-	TestTrue(FString::Printf(TEXT("Free Sail starts on Sail (%s)"), *Got), Got.StartsWith(TEXT("SAIL")));
+	TestTrue(FString::Printf(TEXT("Free Sail starts on Free Sail (%s)"), *Got), Got.StartsWith(TEXT("FREE SAIL")));
 	Save->bHasLast = true;
 	S->bFreeSail = false;
 	Got = Focused();
@@ -633,6 +870,437 @@ bool FSailingUITitleFocusTest::RunTest(const FString&)
 	Progress = FSailSave::FProgress();
 	Got = Focused();
 	TestTrue(FString::Printf(TEXT("A last session without Career progress starts on Continue (%s)"), *Got), Got.StartsWith(TEXT("CONTINUE")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIWatersTest, "SailingSim.UI.Waters", UIFlags)
+bool FSailingUIWatersTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	const FString Args = FCommandLine::Get();
+	USailingSettings* S = USailingSettings::Get();
+	USailSessionSave* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast, bFree = S->bFreeSail;
+	const int32 Run = S->RunFreeSail;
+	const auto Progress = SailSaveStore::Progress();
+	ON_SCOPE_EXIT
+	{
+		SailingArgs::SetCommandLine(Args);
+		Save->Last = Last;
+		Save->bHasLast = bHadLast;
+		S->RunFreeSail = Run;
+		S->bFreeSail = bFree;
+		SailSaveStore::Progress() = Progress;
+	};
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=0"));
+	S->bFreeSail = false;
+	S->RunFreeSail = -1;
+	SailSaveStore::Progress() = FSailSave::FProgress();
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	auto Open = [Save](int32 Index)
+	{
+		Save->Last.World = Index;
+		return SNew(SSailFrontEnd).Start(ESailScreen::World);
+	};
+	auto Focused = [](const TSharedRef<SSailFrontEnd>& F, int32 Index)
+	{
+		const auto Row = FindMenuButton(F, SailCatalog::World(Index).Name);
+		return Row && Row->SupportsKeyboardFocus() && Row == F->FocusTarget();
+	};
+	for (int32 I : { 0, 1, 2, 3, 4 })
+		TestTrue(*FString::Printf(TEXT("Restores world %d even when locked"), I), Focused(Open(I), I == 2 ? 1 : I));
+	const auto F = Open(0);
+	auto Press = [&](const FString& Name)
+	{
+		const auto Button = FindMenuButton(F, Name);
+		return TestTrue(*Name, Button && Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_FaceButton_Bottom, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+	};
+	auto Shows = [&F](const FString& Text)
+	{
+		TArray<FString> Lines;
+		CollectTexts(F, Lines);
+		return FString::Join(Lines, TEXT(" ")).Contains(Text.ToUpper());
+	};
+	if (!Press(SailCatalog::World(3).Name)) return false;
+	TestTrue(TEXT("Locked place has a summary and medal disclosure"), Shows(TEXT("Frioul")) && Shows(TEXT("no medals")));
+	TestFalse(TEXT("Locked place cannot start"), FindMenuButton(F, TEXT("Choose start  →")).IsValid());
+	if (!Press(TEXT("Details"))) return false;
+	TestTrue(TEXT("Geography available before unlocking"), Shows(SailCatalog::World(3).Description));
+	if (!Press(TEXT("Try in Free Sail"))) return false;
+	TestTrue(TEXT("Access change leaves the same preview open"), F->Current() == ESailScreen::World && Shows(TEXT("Frioul")));
+	TestFalse(TEXT("Preview does not change active rules"), S->IsFreeSail());
+	if (!Press(TEXT("Choose start  →"))) return false;
+	TestTrue(TEXT("Confirmation applies Free Sail and continues"), S->IsFreeSail() && F->Current() == ESailScreen::Launch);
+	F->Pop();
+	TestTrue(TEXT("Launch back restores Marseille"), Focused(F, 3));
+	if (!Press(TEXT("Career"))) return false;
+	TestTrue(TEXT("Switching back restores the restriction"), FindMenuButton(F, TEXT("Try in Free Sail")).IsValid());
+	TestFalse(TEXT("Permanent preference remains Career"), S->bFreeSail);
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=1"));
+	const auto Slice = Open(4);
+	TestTrue(TEXT("Unavailable save falls back to the lake"), Focused(Slice, 0));
+	for (const auto& W : SailCatalog::Worlds())
+		TestEqual(*W.Name, FindMenuButton(Slice, W.Name).IsValid(), W.Index == 0 || W.Index == 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUILaunchTest, "SailingSim.UI.Launch", UIFlags)
+bool FSailingUILaunchTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	USailSessionSave* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast;
+	auto* Settings = USailingSettings::Get();
+	const int32 Units = Settings->DepthUnits;
+	ON_SCOPE_EXIT { Save->Last = Last; Save->bHasLast = bHadLast; Settings->DepthUnits = Units; };
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	Settings->DepthUnits = 1;
+	for (const auto& W : SailCatalog::Worlds())
+	{
+		if (!SailCatalog::InSliceWorld(W.Index)) continue;
+		if (!TestTrue(*W.Name, W.Spots.Num() > 1)) continue;
+		Save->Last.World = W.Index;
+		Save->Last.LaunchSpot = W.Spots.Num() - 1;
+		const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Launch);
+		auto Press = [&](const FString& Label)
+		{
+			const auto Button = FindMenuButton(F, Label);
+			return TestTrue(*Label, Button && Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+		};
+		TestTrue(TEXT("Restore last spot"), F->FocusTarget() == FindMenuButton(F, W.Spots.Last().Name));
+		for (const auto& Spot : W.Spots)
+		{
+			if (!Press(Spot.Name)) return false;
+			TestTrue(TEXT("Browsing stays on the chart"), F->Current() == ESailScreen::Launch);
+			TArray<FString> Texts;
+			CollectTexts(F, Texts);
+			TestEqual(TEXT("Name in list and preview"), Texts.FilterByPredicate([&](const FString& T) { return T == Spot.Name.ToUpper(); }).Num(), 2);
+			if (Spot.DepthM >= 0.0)
+				TestTrue(TEXT("Chart depth in metres"), FString::Join(Texts, TEXT(" ")).Contains(FString::Printf(TEXT("Water depth %.1f m"), Spot.DepthM)));
+		}
+		if (!Press(W.Spots[0].Name) || !Press(W.Spots[0].Name) || !Press(TEXT("Choose boat  →"))) return false;
+		TestTrue(TEXT("Only confirmation advances"), F->Current() == ESailScreen::Boat);
+		F->Pop();
+		TestTrue(TEXT("Back restores confirmed spot"), F->FocusTarget() == FindMenuButton(F, W.Spots[0].Name));
+		TestEqual(TEXT("Browsing never writes the last session"), Save->Last.LaunchSpot, W.Spots.Num() - 1);
+	}
+	Save->Last.World = 0;
+	Save->Last.LaunchSpot = 999;
+	const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Launch);
+	const auto& Lake = SailCatalog::World(0);
+	TestTrue(TEXT("Missing spot falls back to first"), Lake.Spots.Num() && F->FocusTarget() == FindMenuButton(F, Lake.Spots[0].Name));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIBoatTest, "SailingSim.UI.Boat", UIFlags)
+bool FSailingUIBoatTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	auto* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast;
+	auto* Settings = USailingSettings::Get();
+	const int32 Run = Settings->RunFreeSail;
+	const FString Args = FCommandLine::Get();
+	ON_SCOPE_EXIT
+	{
+		Save->Last = Last;
+		Save->bHasLast = bHadLast;
+		Settings->RunFreeSail = Run;
+		SailingArgs::SetCommandLine(Args);
+	};
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=0"));
+	Settings->RunFreeSail = 1;
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	Save->Last.World = 0;
+	Save->Last.LaunchSpot = 0;
+	Save->Last.Boat = 0;
+	const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Boat);
+	auto Press = [&](const FString& Label)
+	{
+		const auto Button = FindMenuButton(F, Label);
+		return TestTrue(*Label, Button && Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+	};
+	TestTrue(TEXT("Initially focus the saved boat"), F->FocusTarget() == FindMenuButton(F, SailCatalog::Boat(0).Name));
+	for (const auto& B : SailCatalog::Boats())
+	{
+		if (B.Type == int32(Sailing::EBoatType::Maxi) || SailCatalog::IsWithdrawnBoat(B.Type))
+		{
+			TestFalse(TEXT("Unavailable hull is outside the strip"), FindMenuButton(F, B.Name).IsValid());
+			continue;
+		}
+		if (!Press(B.Name)) return false;
+		TestTrue(TEXT("A card previews without advancing"), F->Current() == ESailScreen::Boat);
+		TArray<FString> Texts;
+		CollectTexts(F, Texts);
+		TestTrue(TEXT("Profile and draft match preview"), Texts.Contains(B.Description.ToUpper()) && Texts.Contains(B.Draft.ToUpper()));
+		const FString Reason = SailCatalog::DepthLockReason(0, 0, B.Type);
+		if (!Reason.IsEmpty())
+		{
+			TestTrue(TEXT("Explain launch restrictions"), Texts.Contains(Reason.ToUpper()));
+			Press(TEXT("Set conditions  →"));
+			TestTrue(TEXT("Restricted boat cannot advance"), F->Current() == ESailScreen::Boat);
+		}
+	}
+	const auto& Dinghy = SailCatalog::Boat(int32(Sailing::EBoatType::Sunfish));
+	if (!Press(Dinghy.Name) || !Press(TEXT("Set conditions  →"))) return false;
+	TestTrue(TEXT("Confirmation advances"), F->Current() == ESailScreen::Conditions);
+	F->Pop();
+	TestTrue(TEXT("Back restores confirmed boat"), F->FocusTarget() == FindMenuButton(F, Dinghy.Name));
+	TestEqual(TEXT("Preview never changes last session"), Save->Last.Boat, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIConditionsTest, "SailingSim.UI.Conditions", UIFlags)
+bool FSailingUIConditionsTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	auto* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast;
+	ON_SCOPE_EXIT { Save->Last = Last; Save->bHasLast = bHadLast; };
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	for (int32 World : {0, 1, 3})
+	{
+		Save->Last.World = World;
+		const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Conditions);
+		auto Press = [&](const FString& Label)
+		{
+			const auto B = FindMenuButton(F, Label);
+			return TestTrue(*Label, B && B->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+		};
+		auto HasText = [&](const FString& Line)
+		{
+			TArray<FString> Texts;
+			CollectTexts(F, Texts);
+			return Texts.Contains(Line.ToUpper());
+		};
+		TestEqual(TEXT("Bay weather"), FindMenuButton(F, TEXT("Bay sea breeze")).IsValid(), World == 1);
+		TestEqual(TEXT("Ocean weather"), FindMenuButton(F, TEXT("Ocean gale")).IsValid(), SailCatalog::IsOceanWorld(World));
+		TestEqual(TEXT("Recorded weather"), HasText(TEXT("Recorded days")), World == 0 && !SailCatalog::RealDays().IsEmpty());
+		if (World == 0 && !SailCatalog::RealDays().IsEmpty())
+		{
+			const auto& Day = SailCatalog::RealDays()[0];
+			if (!Press(Day.Summary) || !Press(Day.Summary)) return false;
+			TestTrue(TEXT("Recorded day stays in preview"), F->Current() == ESailScreen::Conditions && HasText(TEXT("Recorded day")));
+		}
+		if (!Press(TEXT("Lesson day")) || !Press(TEXT("Blue norther")) || !Press(TEXT("Blue norther"))) return false;
+		TestTrue(TEXT("Reselecting a preset stays in preview"), F->Current() == ESailScreen::Conditions);
+		if (!Press(TEXT("Adjust"))) return false;
+		TestTrue(TEXT("Switching tabs preserves the selected weather"), HasText(TEXT("Blue norther")) && HasText(TEXT("20 kn")));
+		TestEqual(TEXT("Lake level only at the lake"), HasText(TEXT("Lake level")), World == 0);
+		if (!TestTrue(TEXT("Wind speed takes focus"), F->FocusTarget() && F->FocusTarget()->GetType() == TEXT("SSailSlider"))) return false;
+		F->FocusTarget()->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Right, FModifierKeysState(), 0, false, 0, 0));
+		TestTrue(TEXT("Adjustment marks custom weather"), HasText(TEXT("Custom weather")) && HasText(TEXT("21 kn")));
+		if (!Press(TEXT("Choose activity  →"))) return false;
+		TestTrue(TEXT("Explicit confirmation advances"), F->Current() == ESailScreen::Mode);
+		F->Pop();
+		TestTrue(TEXT("Custom weather survives returning"), HasText(TEXT("Wind speed")) && HasText(TEXT("21 kn")));
+		if (!Press(TEXT("Presets"))) return false;
+		TestTrue(TEXT("Opening presets keeps custom weather"), HasText(TEXT("Custom weather")));
+	}
+	const auto Paused = SNew(SSailFrontEnd).Start(ESailScreen::ConditionsInGame);
+	TestTrue(TEXT("Paused conditions apply in place"), FindMenuButton(Paused, TEXT("Apply")).IsValid() && !FindMenuButton(Paused, TEXT("Choose activity  →")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIPauseTest, "SailingSim.UI.Pause", UIFlags)
+bool FSailingUIPauseTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	bool bResumed = false;
+	const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Pause).OnClose_Lambda([&bResumed]() { bResumed = true; });
+	auto Press = [&](const TCHAR* Label)
+	{
+		const auto Button = FindMenuButton(F, Label);
+		return TestTrue(Label, Button && Button->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_FaceButton_Bottom,
+			FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+	};
+	TestTrue(TEXT("Resume is the default"), F->FocusTarget() == FindMenuButton(F, TEXT("Resume")));
+	TArray<FString> Texts;
+	CollectTexts(F, Texts);
+	TestTrue(TEXT("Chart pause state is visible before opening"), Texts.Contains(TEXT("STAYS PAUSED")) && FindMenuButton(F, TEXT("Chart")));
+	struct FPage { const TCHAR* Label; ESailScreen Screen; };
+	for (const auto& Page : { FPage{ TEXT("Change conditions"), ESailScreen::ConditionsInGame },
+		FPage{ TEXT("Logbook"), ESailScreen::Logbook }, FPage{ TEXT("Handbook"), ESailScreen::Handbook },
+		FPage{ TEXT("Settings"), ESailScreen::Settings }, FPage{ TEXT("Controls"), ESailScreen::Controls } })
+	{
+		if (!Press(Page.Label) || !TestTrue(TEXT("Opens requested page"), F->Current() == Page.Screen)) return false;
+		F->Pop();
+		TestTrue(TEXT("Back restores the originating pause row"), F->Current() == ESailScreen::Pause && F->FocusTarget() == FindMenuButton(F, Page.Label));
+	}
+	for (const TCHAR* Label : { TEXT("Restart from launch spot"), TEXT("Quit to title") })
+	{
+		if (!Press(Label) || !TestTrue(TEXT("Confirmation required"), F->Current() == ESailScreen::Confirm)) return false;
+		TestTrue(TEXT("Cancel stays the default"), F->FocusTarget() == FindMenuButton(F, TEXT("Cancel")));
+		if (!Press(TEXT("Cancel"))) return false;
+		TestTrue(TEXT("Cancel leaves the sail paused"), F->Current() == ESailScreen::Pause && !bResumed);
+	}
+	Press(TEXT("Resume"));
+	TestTrue(TEXT("Resume closes Pause"), bResumed);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIActivityTest, "SailingSim.UI.Activity", UIFlags)
+bool FSailingUIActivityTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	auto* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	auto* Settings = USailingSettings::Get();
+	const bool bHadLast = Save->bHasLast, bFree = Settings->bFreeSail;
+	const auto Progress = SailSaveStore::Progress();
+	const FString Args = FCommandLine::Get();
+	ON_SCOPE_EXIT
+	{
+		Save->Last = Last;
+		Save->bHasLast = bHadLast;
+		Settings->bFreeSail = bFree;
+		SailSaveStore::Progress() = Progress;
+		SailingArgs::SetCommandLine(Args);
+	};
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=0"));
+	SailSaveStore::Progress() = FSailSave::FProgress();
+	Settings->bFreeSail = false;
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	Save->Last.World = 0;
+	auto F = SNew(SSailFrontEnd).Start(ESailScreen::Mode);
+	auto Has = [&](const FString& Part)
+	{
+		TArray<FString> Texts;
+		CollectTexts(F, Texts);
+		return FString::Join(Texts, TEXT(" ")).Contains(Part);
+	};
+	auto Press = [&](const TCHAR* Label, FKey Key = EKeys::Enter)
+	{
+		const auto W = Key == EKeys::Enter ? FindMenuButton(F, Label) : FindChoice(F, Label);
+		return W && W->OnKeyDown(FGeometry(), FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled();
+	};
+	TestTrue(TEXT("Career review"), Has(TEXT("Review your sail")) && Has(TEXT("Career")) && Has(TEXT("Learning with tips")));
+	TestFalse(TEXT("Location lock blocks passage"), Press(TEXT("Passage")));
+	TestTrue(TEXT("Explain location lock"), Has(TEXT("Choose Galveston or Marseille")));
+	TestTrue(TEXT("Quiet retains learning"), Press(TEXT("Coaching"), EKeys::Right) && Has(TEXT("Learning without tips")));
+	TestTrue(TEXT("Game has no tips"), Press(TEXT("Coaching"), EKeys::Right) && Has(TEXT("Game mode")));
+	TestTrue(TEXT("Drills preserve coaching"), Press(TEXT("Drills")) && Has(TEXT("Game mode")) && Has(TEXT("Best possible medal is silver")));
+	TestTrue(TEXT("Handling updates medal ceiling"), Press(TEXT("Handling"), EKeys::Right) && Has(TEXT("Best possible medal is gold")));
+	TestTrue(TEXT("Tips do not change handling"), Press(TEXT("Coaching"), EKeys::Right) && Has(TEXT("Learning with tips")) && Has(TEXT("Best possible medal is gold")));
+	TestTrue(TEXT("Pass a drill selection to review"), Press(TEXT("Sail a triangle")) && Has(TEXT("Sail a triangle  ·  Best possible medal")));
+	TestTrue(TEXT("Race setup"), Press(TEXT("Race")) && Has(TEXT("Five-minute start")) && !Has(TEXT("Best possible medal")));
+	Save->Last.World = 1;
+	F = SNew(SSailFrontEnd).Start(ESailScreen::Mode);
+	TestTrue(TEXT("Certificate lock"), !Press(TEXT("Passage")) && Has(TEXT("Earn the")));
+	Settings->bFreeSail = true;
+	Save->Last.Boat = int32(Sailing::EBoatType::Sunfish);
+	F = SNew(SSailFrontEnd).Start(ESailScreen::Mode);
+	TestTrue(TEXT("Free Sail passage"), Press(TEXT("Passage")) && Has(TEXT("Free Sail  ·  No medals")) && Has(TEXT("Freeport")));
+	TestTrue(TEXT("Dinghy drills"), Press(TEXT("Drills")) && !Has(TEXT("Heave to")) && !Has(TEXT("Best possible medal")));
+	SailingArgs::SetCommandLine(Args + TEXT(" -SailingSlice=1"));
+	F = SNew(SSailFrontEnd).Start(ESailScreen::Mode);
+	TestTrue(TEXT("Slice activities"), !Has(TEXT("Race")) && !Has(TEXT("Passage")) && Has(TEXT("Open sailing")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIQuizPassTest, "SailingSim.UI.QuizPassMark", UIFlags)
+bool FSailingUIQuizPassTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("Two of three passes the lesson"), SSailFrontEnd::QuizPassCount(0.66, 3), 2);
+	TestEqual(TEXT("Practice has no target"), SSailFrontEnd::QuizPassCount(0, 3), 0);
+	TestEqual(TEXT("An empty quiz cannot pass"), SSailFrontEnd::QuizPassCount(0.8, 0), 0);
+	for (const FCareerTier& Tier : FCareerContent::Get().Tiers)
+	{
+		const auto& Spec = Tier.Checkride.Quiz;
+		if (!Spec.IsSet()) continue;
+		const int32 Needed = SSailFrontEnd::QuizPassCount(Spec.Pass, Spec.Questions);
+		TestTrue(TEXT("Displayed checkride threshold passes"), Spec.Passes(Needed, Spec.Questions));
+		TestFalse(TEXT("One fewer correct answer fails"), Spec.Passes(Needed - 1, Spec.Questions));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIBriefingTest, "SailingSim.UI.BriefingTargets", UIFlags)
+bool FSailingUIBriefingTest::RunTest(const FString&)
+{
+	FCareerMedalRule Rule;
+	TestEqual(TEXT("No extra limits"), SSailFrontEnd::BriefingTarget(Rule), FString(TEXT("Finish the drill")));
+	Rule.MaxSeconds = 90;
+	Rule.MaxInfractions = 0;
+	Rule.MaxCollisions = 0;
+	Rule.Outcomes.Add(TEXT("proper"));
+	const FString Target = SSailFrontEnd::BriefingTarget(Rule);
+	TestTrue(TEXT("Clock and outcome"), Target.Contains(TEXT("1:30")) && Target.Contains(TEXT("recovery")));
+	TestTrue(TEXT("Both penalties"), Target.Contains(TEXT("No collisions")) && Target.Contains(TEXT("No infractions")));
+	Rule.MaxContactKnots = 0.5;
+	TestTrue(TEXT("Landing limit"), SSailFrontEnd::BriefingTarget(Rule).Contains(TEXT("0.5 kn")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITitleRoutesTest, "SailingSim.UI.TitleRoutes", UIFlags)
+bool FSailingUITitleRoutesTest::RunTest(const FString&)
+{
+	if (!FSlateApplication::IsInitialized()) { AddWarning(TEXT("No Slate application")); return true; }
+	USailingSettings* S = USailingSettings::Get();
+	USailSessionSave* Save = USailSessionSave::Get();
+	const auto Last = Save->Last;
+	const bool bHadLast = Save->bHasLast, bFree = S->bFreeSail;
+	const int32 Run = S->RunFreeSail;
+	ON_SCOPE_EXIT { Save->Last = Last; Save->bHasLast = bHadLast; S->RunFreeSail = Run; S->bFreeSail = bFree; };
+	S->bFreeSail = false;
+	Save->bHasLast = true;
+	Save->Last = FSailSessionConfig();
+	Save->Last.bFreeSail = true;
+	Save->Last.bEasy = false;
+	Save->Last.bLearningMode = false;
+	const auto F = SNew(SSailFrontEnd).Start(ESailScreen::Title);
+	auto Select = [&](const FString& Label, ESailScreen Screen)
+	{
+		const auto B = FindMenuButton(F, Label);
+		if (!TestTrue(*Label, B.IsValid())) return false;
+		B->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_FaceButton_Bottom, FModifierKeysState(), 0, false, 0, 0));
+		return TestTrue(*FString::Printf(TEXT("%s destination"), *Label), F->Current() == Screen);
+	};
+	TArray<FString> Texts;
+	if (const auto B = FindMenuButton(F, TEXT("Continue"))) CollectTexts(B.ToSharedRef(), Texts);
+	TestTrue(TEXT("Continue describes the saved rules"), FString::Join(Texts, TEXT(" ")).Contains(TEXT("FREE SAIL · GAME · REALISTIC")));
+	TestFalse(TEXT("No separate mode switch"), FindChoice(F, TEXT("Mode")).IsValid());
+	if (!Select(TEXT("Free Sail"), ESailScreen::World)) return false;
+	TestTrue(TEXT("Free Sail opens all waters"), S->IsFreeSail());
+	F->Pop();
+	TestTrue(TEXT("Back restores the Free Sail button"), F->FocusTarget() == FindMenuButton(F, TEXT("Free Sail")));
+	TestFalse(TEXT("Access override cleared"), S->IsFreeSail());
+	if (!Select(TEXT("Career"), ESailScreen::TitleCareer) || !Select(TEXT("Practice sail"), ESailScreen::World)) return false;
+	TestFalse(TEXT("Practice follows career unlocks"), S->IsFreeSail());
+	F->Pop();
+	if (!Select(TEXT("Career lessons"), ESailScreen::Career)) return false;
+	Texts.Reset();
+	CollectTexts(F, Texts);
+	const FString CareerText = FString::Join(Texts, TEXT(" "));
+	TestTrue(TEXT("Career explains the medal ceiling"), CareerText.Contains(TEXT("HANDLING  ·  UP TO")));
+	TestFalse(TEXT("Unplayed rows omit repeated placeholders"), CareerText.Contains(TEXT("QUIZ TO TAKE")) || CareerText.Contains(TEXT("NO MEDAL")));
+	TestTrue(TEXT("Controller can page through the tier"), F->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_RightTrigger, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled());
+	F->Pop();
+	F->Pop();
+	if (!Select(TEXT("Logbook & replays"), ESailScreen::TitleRecords)) return false;
+	const auto Replay = FindMenuButton(F, TEXT("Replays"));
+	TestTrue(TEXT("Replays unavailable before the first run"), Replay && !Replay->SupportsKeyboardFocus());
+	if (!Select(TEXT("Logbook"), ESailScreen::Logbook)) return false;
+	F->Pop();
+	if (!Select(TEXT("Back"), ESailScreen::Title)) return false;
+	TestTrue(TEXT("Back restores the records button"), F->FocusTarget() == FindMenuButton(F, TEXT("Logbook & replays")));
+	TestEqual(TEXT("Race availability"), FindMenuButton(F, TEXT("Race")).IsValid(), !USailingSettings::SliceOnly());
+	TestEqual(TEXT("Gallery availability"), FindMenuButton(F, TEXT("Gallery")).IsValid(), USailingSettings::DeveloperTools());
+	if (!USailingSettings::SliceOnly()) { if (!Select(TEXT("Race"), ESailScreen::World)) return false; F->Pop(); }
+	if (!Select(TEXT("Controls"), ESailScreen::Controls)) return false;
+	F->Pop();
+	if (!Select(TEXT("Quit"), ESailScreen::Confirm)) return false;
+	F->Pop();
+	TestFalse(TEXT("Title destinations leave the saved preference alone"), S->bFreeSail);
 	return true;
 }
 
@@ -986,6 +1654,21 @@ bool FSailingUILoadingStillTest::RunTest(const FString&)
 // first (the dock, irons, heel past the boat's limit, the no-go zone, then the sails), and whatever it calls shows on at
 // least one of the panel's yarns. #712's first Mac stills said "Sailing well" beside "Too close to the wind" and "Jib is
 // stalled": the sweep below holds the headline to SailingCollectBoatTips on every pattern of two strips.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUIClearanceTest, "SailingSim.UI.Clearance", UIFlags)
+bool FSailingUIClearanceTest::RunTest(const FString& Parameters)
+{
+	USailingSettings* Units = NewObject<USailingSettings>();
+	Units->DepthUnits = 0;
+	TestTrue(TEXT("Clearance, in feet"), SSailHud::ClearanceWarning(0.36576, *Units).Contains(TEXT("1.2 ft under keel")));
+	TestTrue(TEXT("Alarm uses raw clearance before rounding"), !SSailHud::ClearanceWarning(0.60959, *Units).IsEmpty());
+	TestTrue(TEXT("Clear at two feet"), SSailHud::ClearanceWarning(0.6096, *Units).IsEmpty());
+	Units->DepthUnits = 1;
+	TestTrue(TEXT("Metric clearance"), SSailHud::ClearanceWarning(0.36576, *Units).Contains(TEXT("0.4 m under keel")));
+	Units->DepthUnits = 2;
+	TestTrue(TEXT("Fathoms"), SSailHud::ClearanceWarning(0.36576, *Units).Contains(TEXT("0.2 fm under keel")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingUITrimVerdictTest, "SailingSim.UI.TrimVerdict", UIFlags)
 bool FSailingUITrimVerdictTest::RunTest(const FString& Parameters)
 {
@@ -1031,20 +1714,24 @@ bool FSailingUITrimVerdictTest::RunTest(const FString& Parameters)
 	T = Trimmed(5);
 	T.JibStrips[0].Flow = T.JibStrips[1].Flow = ESailFlow::Stalled;
 	TestEqual(TEXT("Two low jib strips stalled: jib too tight"), Head(T), FString(TEXT("Jib too tight")));
+	TestTrue(TEXT("Trim action for two low jib strips stalled"), Verdict(T).Action == SSailHud::ETrimAction::JibOut);
 	T = Trimmed(0);
 	T.MainStrips[0].Flow = T.MainStrips[1].Flow = ESailFlow::Stalled;
 	TestEqual(TEXT("Sunfish with her main stalled: sail too tight"), Head(T), FString(TEXT("Sail too tight")));
+	TestTrue(TEXT("Trim action for sunfish with her main stalled"), Verdict(T).Action == SSailHud::ETrimAction::MainOut);
 
 	T = Trimmed(5, 50.0);
 	TestEqual(TEXT("Easy mode warns before the no-go zone"), FString(Verdict(T, false, &Easy).Head), FString(TEXT("Near the no-go zone")));
 	T = Trimmed(5, 95.0);
 	for (int32 I = 0; I < 5; ++I) T.JibStrips[I].Flow = ESailFlow::Luffing;
 	TestEqual(TEXT("Jib luffing on a reach"), Head(T), FString(TEXT("Jib luffing")));
+	TestTrue(TEXT("Trim action for jib luffing on a reach"), Verdict(T).Action == SSailHud::ETrimAction::JibIn);
 	TestTrue(TEXT("... sheet the jib in"), FString(Verdict(T).Say).Contains(TEXT("Sheet the jib in")));
 	T.Heel = FMath::DegreesToRadians(J22.TrimHeelLimitDeg + 4.0);
 	TestEqual(TEXT("Heel past the limit wins over the sails"), Head(T), FString(TEXT("Heeling too much")));
 	T.bInIrons = true;
 	TestEqual(TEXT("In irons wins over the heel"), Head(T), FString(TEXT("In irons")));
+	TestTrue(TEXT("Trim action for in irons wins over the heel"), Verdict(T).Action == SSailHud::ETrimAction::None);
 	T = Trimmed(5);
 	T.JibStrips[4].Flow = ESailFlow::Luffing;
 	TestEqual(TEXT("One luffing strip is not a call (the tips need two)"), Head(T), FString(TEXT("Sailing well")));

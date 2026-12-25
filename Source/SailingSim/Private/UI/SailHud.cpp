@@ -36,6 +36,7 @@
 #include "Rendering/DrawElements.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SLeafWidget.h"
@@ -458,9 +459,12 @@ namespace SailHudImpl
 			{
 				// Judged with the tip card, at the HUD's 10 Hz text rate (SSailHud::Refresh), so the two read the same moment.
 				const SSailHud::FTrimVerdict V = Verdict.Get();
+				if (!*V.Head) return Layer + 6;
 				const FLinearColor Tone = V.bNeutral ? Muted : V.bGood ? WindTrue : Warn;
 				FSlateDrawElement::MakeBox(Out, Layer + 5, G.ToPaintGeometry(FVector2f(9.f, 9.f), FSlateLayoutTransform(FVector2f(Pad + 1.f, Lay.HeadTop + Lay.HeadH * 0.5f - 4.5f))), Rounded(Tone, 4.5f), ESlateDrawEffect::None, NightCol(Tone));
-				PaintText(Out, Layer + 5, G, V.Head, Font(EType::Ui), Fg, FVector2f(Pad + 16.f, Lay.HeadTop), S.X - Pad * 2.f - 16.f);
+				const float Available = S.X - Pad * 2.f - 16.f;
+				const float PromptW = V.Prompt.IsEmpty() ? 0.f : 10.f + PaintText(Out, Layer + 5, G, V.Prompt, Font(EType::Ui), Accent, FVector2f(S.X - Pad, Lay.HeadTop), Available * 0.48f, true);
+				PaintText(Out, Layer + 5, G, V.Head, Font(EType::Ui), Fg, FVector2f(Pad + 16.f, Lay.HeadTop), Available - PromptW);
 				if (*V.Say) PaintText(Out, Layer + 5, G, V.Say, Font(EType::Small), Hex(0xC3D0D7), FVector2f(Pad, Lay.SayTop), S.X - Pad * 2.f);
 			}
 			return Layer + 6;
@@ -652,13 +656,6 @@ namespace SailHudImpl
 		TAttribute<SSailHud::FTrimVerdict> Verdict;
 	};
 
-	TSharedRef<SWidget> Field(const FString& Label, TAttribute<FText> Value)
-	{
-		return SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(Label, EType::Label, Muted) ]
-			+ SVerticalBox::Slot().AutoHeight()[ TextAttr(Value, EType::Value, FSlateColor(Fg)) ];
-	}
-
 	TAttribute<FText> Attr(const FText& Ref) { return TAttribute<FText>::CreateLambda([&Ref]() { return Ref; }); }
 	TAttribute<FSlateColor> ColorAttr(const FLinearColor& Ref) { return NightLift(TAttribute<FSlateColor>::CreateLambda([&Ref]() { return FSlateColor(Ref); })); }
 
@@ -809,12 +806,21 @@ void SSailHud::Construct(const FArguments& A)
 			[
 				SNew(SBox).Visibility_Lambda(Full)
 				[
-				PanelBox(SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 22.f, 0.f)[ Field(TEXT("Time"), TAttribute<FText>::CreateLambda([this]() { return TimeText; })) ]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 22.f, 0.f)[ Field(TEXT("True wind"), TAttribute<FText>::CreateLambda([this]() { return WindText; })) ]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 22.f, 0.f)[ Field(TEXT("Sky"), TAttribute<FText>::CreateLambda([this]() { return SkyText; })) ]
-					+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).Visibility_Lambda([this]() { return bTidal ? EVisibility::Visible : EVisibility::Collapsed; })
-						[ Field(TEXT("Tide"), TAttribute<FText>::CreateLambda([this]() { return TideText; })) ] ], FMargin(16.f, 10.f))
+				SNew(SBox).WidthOverride(400.f)
+				[
+					PanelBox(SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f)[ TextAttr(Attr(WindText), EType::Ui, FSlateColor(Fg), true) ]
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ TextAttr(Attr(DetailsHint), EType::Small, FSlateColor(Accent)) ]
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(SBox).Padding(0.f, 8.f, 0.f, 0.f).Visibility_Lambda([this]() { return bDetails && !bCompactLeft ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							[ TextAttr(Attr(DetailsText), EType::Small, FSlateColor(Muted), true) ]
+						], FMargin(16.f, 10.f))
+				]
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
@@ -889,7 +895,7 @@ void SSailHud::Construct(const FArguments& A)
 									+ SHorizontalBox::Slot().AutoWidth()[ ShadowText(TAttribute<FText>::CreateLambda([this]() { return SpeedText; }), EType::InstrumentBig, FSlateColor(Fg), false) ]
 									+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom).Padding(6.f, 0.f, 0.f, 10.f)[ ShadowText(Attr(SpeedUnitText), EType::Small, TAttribute<FSlateColor>::CreateLambda([]() { return FSlateColor(Mode == 1 ? Fg : Muted); }), false) ]
 								]
-								+ SVerticalBox::Slot().AutoHeight()[ FullOnly(TextAttr(TAttribute<FText>::CreateLambda([this]() { return SpeedSub; }), EType::Small, FSlateColor(Muted))) ], FMargin(16.f, 12.f))
+								+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda([this]() { return Mode == 0 && !SpeedSub.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })[ TextAttr(Attr(SpeedSub), EType::Small, FSlateColor(Muted), true) ] ], FMargin(16.f, 12.f))
 						]
 					]
 					+ SVerticalBox::Slot().AutoHeight()
@@ -899,14 +905,13 @@ void SSailHud::Construct(const FArguments& A)
 							SNew(SBorder).BorderImage_Lambda([this]() { return Mode == 1 && !bShallow ? Rounded(FLinearColor::Transparent, 0.f) : Rounded(IsLow() ? PanelSolid : Panel, RadiusCard, bShallow ? Warn : Line, bShallow ? 2.f : 1.f); }).Padding(FMargin(16.f, 12.f))
 							[
 								SNew(SVerticalBox)
-								+ SVerticalBox::Slot().AutoHeight()[ FullOnly(SailUI::Text(TEXT("Depth"), EType::Label, Muted)) ]
+								+ SVerticalBox::Slot().AutoHeight()[ ShadowText(FText::FromString(TEXT("Water depth")), EType::Label, FSlateColor(Fg), false) ]
 								+ SVerticalBox::Slot().AutoHeight()
 								[
 									SNew(SHorizontalBox)
 									+ SHorizontalBox::Slot().AutoWidth()[ ShadowText(TAttribute<FText>::CreateLambda([this]() { return DepthText; }), EType::InstrumentBig, TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bShallow ? Warn : Fg); }), false) ]
 									+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom).Padding(6.f, 0.f, 0.f, 10.f)[ ShadowText(Attr(DepthUnitText), EType::Small, TAttribute<FSlateColor>::CreateLambda([]() { return FSlateColor(Mode == 1 ? Fg : Muted); }), false) ]
 								]
-								+ SVerticalBox::Slot().AutoHeight()[ FullOnly(TextAttr(TAttribute<FText>::CreateLambda([this]() { return DepthSub; }), EType::Small, FSlateColor(Muted))) ]
 							]
 						]
 					]
@@ -925,7 +930,7 @@ void SSailHud::Construct(const FArguments& A)
 		[
 			SNew(SVerticalBox).Visibility_Lambda(NotOff)
 			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MaxDesiredWidth_Lambda([this]() { return FOptionalSize(FMath::Min(650.f, TopCentreRoom())); }).MinDesiredWidth(260.f).HeightOverride(50.f)[ SNew(SCompassTape).Heading_Lambda(Heading).WindFrom_Lambda(WindFrom).Bare_Lambda(Bare) ] ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f)[ ShadowText(TAttribute<FText>::CreateLambda([this]() { return HeadingText; }), EType::Value, FSlateColor(Fg), false) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f)[ PanelBox(TextAttr(Attr(HeadingText), EType::Value, FSlateColor(Fg)), FMargin(12.f, 3.f)) ]
 			// Rules points (Bean, Dec 3 2026: off the middle of the screen and the boat, and smaller): a slim chip under the
 			// heading, the number in its colour then what it was for, in small type.
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
@@ -956,7 +961,9 @@ void SSailHud::Construct(const FArguments& A)
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 10.f)
-			[ SNew(SBox).WidthOverride(MiniMapWidth).HeightOverride(MiniMapWidth).Visibility_Lambda(Full)[ SNew(SMiniMap).Player(Player).Map(MapBrush) ] ]
+			[ SNew(SBox).WidthOverride_Lambda([this]() { return FOptionalSize(MapExtent()); }).HeightOverride_Lambda([this]() { return FOptionalSize(MapExtent()); })
+				.Visibility_Lambda([this]() { return MapExtent() > 0.f ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[ SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[ SNew(SBox).WidthOverride(MiniMapWidth).HeightOverride(MiniMapWidth)[ SNew(SMiniMap).Player(Player).Map(MapBrush) ] ] ] ]
 			+ SVerticalBox::Slot().FillHeight(1.f).HAlign(HAlign_Right)
 			[
 			SAssignNew(RightPanelsRoom, SBox).VAlign(VAlign_Top)
@@ -969,10 +976,10 @@ void SSailHud::Construct(const FArguments& A)
 				SNew(SBox).WidthOverride(RightColumnWidth).Visibility_Lambda([this]() { return bDrill ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				[
 					PanelBox(SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda([this]() { return bDrillFolded ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ SailUI::Text(TEXT("Drill"), EType::Eyebrow, Accent) ] ]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 8.f)[ TextAttr(Attr(DrillTitle), EType::CardTitleS, FSlateColor(Fg)) ]
-						+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda(UpTo(5))[ SAssignNew(DrillList, SVerticalBox) ] ]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda([this]() { return DrillFooter.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ TextAttr(Attr(DrillFooter), EType::Small, FSlateColor(Muted), true) ] ],
+						+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda([this]() { return bDrillFolded || Fit(3) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ SailUI::Text(TEXT("Drill"), EType::Eyebrow, Accent) ] ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 8.f)[ SNew(SBox).Visibility_Lambda(UpTo(6))[ TextAttr(Attr(DrillTitle), EType::CardTitleS, FSlateColor(Fg), true) ] ]
+						+ SVerticalBox::Slot().AutoHeight()[ SAssignNew(DrillList, SVerticalBox) ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda([this]() { return DrillFooter.IsEmpty() || Fit(4) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ TextAttr(Attr(DrillFooter), EType::Small, FSlateColor(Muted), true) ] ],
 						FMargin(18.f, 14.f))
 				]
 			]
@@ -981,12 +988,12 @@ void SSailHud::Construct(const FArguments& A)
 				SNew(SBox).WidthOverride(RightColumnWidth).Visibility_Lambda([this]() { return bRace ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				[
 					PanelBox(SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Race"), EType::Eyebrow, Accent) ]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 8.f)[ TextAttr(Attr(RaceHead), EType::CardTitleS, ColorAttr(RaceHeadColor)) ]
-						+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda(UpTo(6))[ TextAttr(Attr(RaceTask), EType::Ui, ColorAttr(RaceTaskColor), true) ] ]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda(UpTo(3))[ TextAttr(Attr(RaceLine), EType::Small, ColorAttr(RaceLineColor), true) ] ]
+						+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).Visibility_Lambda(UpTo(5))[ SailUI::Text(TEXT("Race"), EType::Eyebrow, Accent) ] ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 8.f)[ TextAttr(Attr(RaceHead), EType::CardTitleS, ColorAttr(RaceHeadColor), true) ]
+						+ SVerticalBox::Slot().AutoHeight()[ TextAttr(Attr(RaceTask), EType::Ui, ColorAttr(RaceTaskColor), true) ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ TextAttr(Attr(RaceLine), EType::Small, ColorAttr(RaceLineColor), true) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda([this]() { return RaceResults.IsEmpty() || Fit(4) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ TextAttr(Attr(RaceResults), EType::Small, FSlateColor(Fg), true) ] ]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda([this]() { return ScoreText.IsEmpty() || Fit(6) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ TextAttr(Attr(ScoreText), EType::Small, ColorAttr(ScoreColor), true) ] ],
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)[ SNew(SBox).Visibility_Lambda([this]() { return ScoreText.IsEmpty() || Fit(1) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[ TextAttr(Attr(ScoreText), EType::Small, ColorAttr(ScoreColor), true) ] ],
 						FMargin(18.f, 14.f))
 				]
 			]
@@ -1190,11 +1197,11 @@ void SSailHud::Tick(const FGeometry& G, const double Now, const float Dt)
 		}
 		const float Room = float(RightPanelsRoom->GetTickSpaceGeometry().GetLocalSize().Y);
 		const float Wanted = float(RightPanels->GetDesiredSize().Y);
-		if (Now >= RightFitHold && Room > 0.f)
+		if (Now >= RightFitHold && Wanted > 0.f)
 		{
 			int32 NewFit = RightFit;
-			if (Wanted > Room + 1.f && RightFit < RightFitMax) { RightFitHeights[RightFit] = Wanted; NewFit = RightFit + 1; }
-			else if (RightFit > 0 && Room >= RightFitHeights[RightFit - 1] + 8.f) NewFit = RightFit - 1;
+			if (Wanted > Room + 1.f && RightFit < RightFitMax) { RightFitHeights[RightFit] = Wanted + MapExtent(); NewFit = RightFit + 1; }
+			else if (RightFit > 0 && Room + MapExtent() >= RightFitHeights[RightFit - 1] + 8.f) NewFit = RightFit - 1;
 			if (NewFit != RightFit)
 			{
 				RightFit = NewFit;
@@ -1233,6 +1240,12 @@ void SSailHud::Tick(const FGeometry& G, const double Now, const float Dt)
 	}
 }
 
+FString SSailHud::ClearanceWarning(double UnderKeelM, const USailingSettings& Units)
+{
+	if (UnderKeelM >= ClearanceAlarmM) return FString();
+	return FString::Printf(TEXT("Shallow water · %.1f %s under keel"), Units.DepthIn(FMath::Max(0.0, UnderKeelM)), Units.DepthUnit());
+}
+
 void SSailHud::Refresh()
 {
 	using namespace SailUI;
@@ -1244,14 +1257,14 @@ void SSailHud::Refresh()
 	const FBoatConfig& Cfg = P->GetBoatModel().GetConfig();
 	const FWeatherState& Wx = GM->GetWeatherState();
 	const FLakeData& Lake = GM->GetLake();
-	TimeText = FText::FromString(SailCatalog::ClockText(float(GM->GetLocalHour())));
+	const FString Time = SailCatalog::ClockText(float(GM->GetLocalHour()));
 	const USailingSettings* U = USailingSettings::Get();
-	WindText = FText::FromString(FString::Printf(TEXT("%.0f %s %s G%.0f"), U->SpeedIn(T.TrueWindSpeed), U->SpeedUnit(), *USailSessionSubsystem::CompassPoint(float(Wx.Wind.FromDegrees)),
-		U->SpeedIn(T.TrueWindSpeed) * (1.0 + Wx.Wind.GustIntensity)));
+	WindText = FText::FromString(FString::Printf(TEXT("True wind %.0f %s %s · gust %.0f · %s"), U->SpeedIn(T.TrueWindSpeed), U->SpeedUnit(), *USailSessionSubsystem::CompassPoint(float(Wx.Wind.FromDegrees)),
+		U->SpeedIn(T.TrueWindSpeed) * (1.0 + Wx.Wind.GustIntensity), *Time));
 	const USailSessionSubsystem* Session = USailSessionSubsystem::Get(P);
 	// Without a session's own temperature, the weather's air (the mistral's cold 13 C).
 	const float TempF = Session && Session->bHasActive ? Session->Active.Conditions.AirTempF : float(Wx.AirC * 9.0 / 5.0 + 32.0);
-	SkyText = FText::FromString(FString::Printf(TEXT("%s · %.0f°F"), *GM->GetWeatherDisplayName(), TempF));
+	FString Details = FString::Printf(TEXT("%s · %.0f°F"), *GM->GetWeatherDisplayName(), TempF);
 	bTidal = Lake.IsTidal();
 	bCoast = Lake.IsCoast();
 	if (bTidal)
@@ -1261,7 +1274,7 @@ void SSailHud::Refresh()
 		const double Kn = FMath::Sqrt(Cur.X * Cur.X + Cur.Y * Cur.Y) / kKnot;
 		FTideEvent Next;
 		const bool bNext = GM->GetNextTide(Next);
-		TideText = FText::FromString(FString::Printf(TEXT("%s %.1f kn"), bNext ? (Next.Type == FTideEvent::High ? TEXT("Flooding") : TEXT("Ebbing")) : TEXT("Tide"), Kn));
+		Details += FString::Printf(TEXT(" · %s %.1f kn"), bNext ? (Next.Type == FTideEvent::High ? TEXT("Flooding") : TEXT("Ebbing")) : TEXT("Tide"), Kn);
 	}
 	// Heading: magnetic by default (the world's variation), true if Settings > Gameplay says so.
 	const bool bMagnetic = !U->bHeadingsTrue && Lake.VariationDeg != 0.0;   // the lake's bake has no variation: true there
@@ -1269,29 +1282,35 @@ void SSailHud::Refresh()
 	HeadingText = FText::FromString(FString::Printf(TEXT("%03.0f°%s"), Hdg, bMagnetic ? TEXT("M") : TEXT("T")));
 	const double Twa = FMath::RadiansToDegrees(T.TrueWindAngle);
 	const double Stw = T.SpeedThroughWater / kKnot;
-	const USailingSettings* Units = USailingSettings::Get();
-	const double Shown = Units->SpeedIn(T.SpeedThroughWater);
+	const double Shown = U->SpeedIn(T.SpeedThroughWater);
 	SpeedText = FText::FromString(FString::Printf(TEXT("%.1f"), FMath::Abs(Stw) < 0.05 ? 0.0 : Shown));
-	SpeedUnitText = FText::FromString(Units->SpeedUnit());
-	SpeedSub = FText::FromString(FString::Printf(TEXT("VMG %.1f · target %.1f"), Units->SpeedIn(T.VMG), Units->SpeedIn(TargetKnots(int32(Cfg.Type), T.TrueWindSpeed / kKnot, Twa) * kKnot)));
+	SpeedUnitText = FText::FromString(U->SpeedUnit());
+	const FString Performance = FString::Printf(TEXT("VMG %.1f · target %.1f"), U->SpeedIn(T.VMG), U->SpeedIn(TargetKnots(int32(Cfg.Type), T.TrueWindSpeed / kKnot, Twa) * kKnot));
+	SpeedSub = FText::GetEmpty();
 	// docs/moth-physics/: a foiler's speed card says whether she flies, how high (the hull's bottom over the water, in the
 	// depth units) and where the wand has the flap.
 	if (Cfg.HasLiftingFoils())
 	{
 		SpeedSub = FText::FromString(T.bFoiling
-			? FString::Printf(TEXT("FLYING · ride %.1f %s · flap %+.0f°"), Units->DepthIn(FMath::Max(T.RideHeight, 0.0)), *FString(Units->DepthUnit()), T.FlapDeg)
-			: FString::Printf(TEXT("Low-riding · VMG %.1f"), Units->SpeedIn(T.VMG)));
+			? FString::Printf(TEXT("FLYING · ride %.1f %s · flap %+.0f°"), U->DepthIn(FMath::Max(T.RideHeight, 0.0)), *FString(U->DepthUnit()), T.FlapDeg)
+			: FString::Printf(TEXT("Low-riding · VMG %.1f"), U->SpeedIn(T.VMG)));
 	}
 	const double Awa = FMath::RadiansToDegrees(T.ApparentWindAngle);
 	AwaText = FText::FromString(FString::Printf(TEXT("%.0f° %s"), FMath::Abs(Awa), Awa >= 0.0 ? TEXT("S") : TEXT("P")));
-	AwsText = FText::FromString(FString::Printf(TEXT("APP WIND · %.1f %s"), Units->SpeedIn(T.ApparentWindSpeed), *FString(Units->SpeedUnit()).ToUpper()));
+	AwsText = FText::FromString(FString::Printf(TEXT("APP WIND · %.1f %s"), U->SpeedIn(T.ApparentWindSpeed), *FString(U->SpeedUnit()).ToUpper()));
 	// Depth below the surface (the keel's depth plus what is under it); the alarm is 2 ft under the keel.
-	const double DepthM = T.DepthUnderKeel + Cfg.Draft, AlarmM = Cfg.Draft + 0.6096;
-	const double DepthShown = Units->DepthIn(DepthM);
-	DepthText = FText::FromString(DepthShown < 10.0 && Units->DepthUnits != 0 ? FString::Printf(TEXT("%.1f"), DepthShown) : FString::Printf(TEXT("%.0f"), FMath::Min(DepthShown, 999.0)));
-	DepthUnitText = FText::FromString(Units->DepthUnit());
-	DepthSub = FText::FromString(FString::Printf(TEXT("Keel %.1f · alarm %.1f"), Units->DepthIn(Cfg.Draft), Units->DepthIn(AlarmM)));
-	bShallow = DepthM < AlarmM;
+	const double DepthM = T.DepthUnderKeel + Cfg.Draft, AlarmM = Cfg.Draft + ClearanceAlarmM;
+	const double DepthShown = U->DepthIn(DepthM);
+	DepthText = FText::FromString(DepthShown < 10.0 ? FString::Printf(TEXT("%.1f"), DepthShown) : FString::Printf(TEXT("%.0f"), FMath::Min(DepthShown, 999.0)));
+	DepthUnitText = FText::FromString(U->DepthUnit());
+	const FString Warning = ClearanceWarning(T.DepthUnderKeel, *U);
+	bShallow = !Warning.IsEmpty();
+	static SailingArgs::FCachedFlag DetailsArg(TEXT("SailingHudDetails"));
+	bDetails = U->bHudDetails || DetailsArg.Get();
+	FString DetailsKey = KeyName(TEXT("Wrist"), false);
+	if (DetailsKey == TEXT("Period")) DetailsKey = TEXT(".");
+	DetailsHint = FText::FromString(FString::Printf(TEXT("[%s] %s"), *DetailsKey, bDetails ? TEXT("Unpin") : TEXT("Details")));
+	Details += FString::Printf(TEXT("\nDraft %.1f %s · depth alarm %.1f %s"), U->DepthIn(Cfg.Draft), U->DepthUnit(), U->DepthIn(AlarmM), U->DepthUnit());
 	PointText = FText::FromString(P->IsTiedUp() ? FString(TEXT("Tied up"))   // feedback #488: not "In irons" at the dock
 		: FString::Printf(TEXT("%s · %s"), *SailingPointOfSail(Twa, T.bInIrons), Twa >= 0.0 ? TEXT("starboard") : TEXT("port")));
 	const USailingSettings* S = USailingSettings::Get();
@@ -1300,7 +1319,8 @@ void SSailHud::Refresh()
 	// The trim panel's headline: judged every refresh with its own hold (#712's third Mac stills). Trim advice lives only
 	// there now (docs/hud-coaching/): the tip card leaves the trim lines out.
 	bNoTrimPanel = Cfg.HasSquareRig();   // the frigate: braced yards, no telltale window (Nov 29 2026)
-	TrimShown = HoldTrimVerdict(TrimHold, TrimVerdict(T, Cfg, P->GetEasyAssists(), P->IsTiedUp(), P->GetSecondsSinceStart() < SailingNoGoTipHoldSeconds), Now);
+	const FTrimVerdict Fresh = TrimVerdict(T, Cfg, P->GetEasyAssists(), P->IsTiedUp(), P->GetSecondsSinceStart() < SailingNoGoTipHoldSeconds);
+	TrimShown = HoldTrimVerdict(TrimHold, Fresh, Now);
 	// Toasts: the boat's status line, the states that matter (aground, capsized, contact).
 	const bool bKnockedDownNow = FLearningEvents::IsKnockedDown(false, FMath::RadiansToDegrees(T.Heel));
 	FString Toast = P->GetStatusMessage();
@@ -1309,15 +1329,50 @@ void SSailHud::Refresh()
 	else if (T.bCapsized) { Toast = Cfg.RightingLever > 0.0 ? TEXT("Capsized: let the sheets go, bow to the wind, ") + KeyName(TEXT("Righting"), false) + TEXT(" to right her") : TEXT("Capsized: hold ") + KeyName(TEXT("ResetBoat"), false) + TEXT(" to start again"); Col = Port; }
 	// feedback #38: laid over past 60 degrees but not (yet) capsized, a keelboat in a squall: the coach is quiet, so say it here.
 	else if (bKnockedDownNow) { Toast = TEXT("Knocked down: let the sheets fly"); Col = Port; }
-	else if (T.bCollision && T.BoatSpeed > 0.25 * kKnot) { Toast = TEXT("Contact!"); Col = Port; }
-	else if (bShallow && T.DepthUnderKeel < 1.0) { Toast = TEXT("Shallow water ahead"); Col = Warn; }
+	else if (T.bCollision && T.BoatSpeed > 0.25 * kKnot)
+	{
+		Toast = bShallow ? TEXT("Contact!\n") + Warning : FString(TEXT("Contact!"));
+		Col = Port;
+	}
+	else if (bShallow)
+	{
+		Toast = Warning;
+		Col = Warn;
+	}
 	if (Toast != LastToast) { LastToast = Toast; ToastSince = Now; }
 	// A danger's line stays while the danger lasts (aground, capsized, shallow: docs/hud-coaching/); a moment's line
 	// (contact, the boat's own messages) for ToastSeconds.
-	const bool bToastState = T.bAground || T.bCapsized || bKnockedDownNow || (bShallow && T.DepthUnderKeel < 1.0);
+	const bool bToastState = T.bAground || T.bCapsized || bKnockedDownNow || bShallow;
+	const bool bDanger = bToastState || (T.bCollision && T.BoatSpeed > 0.25 * kKnot);
 	bToast = !Toast.IsEmpty() && (bToastState || Now - ToastSince < ToastSeconds);
 	ToastText = FText::FromString(Toast);
 	ToastColor = Col;
+	// Keep the settled diagnosis, but never ask for a stale input after the flow changes.
+	const ETrimAction Action = TrimShown.Action;
+	const bool bJib = Action == ETrimAction::JibIn || Action == ETrimAction::JibOut;
+	const bool bIn = Action == ETrimAction::JibIn || Action == ETrimAction::MainIn;
+	const FBoatControls& Controls = P->GetControls();
+	const double Sheet = bJib ? Controls.JibSheet : Controls.MainSheet;
+	if (T.bCapsized || T.bAground || bKnockedDownNow || (bDanger && TrimShown.bGood) || (bJib && Controls.bSpinnaker))
+	{
+		TrimShown = FTrimVerdict();
+		TrimShown.bNeutral = true;
+		TrimShown.Head = bDanger ? TEXT("") : TEXT("Spinnaker up");
+	}
+	else if (Action != ETrimAction::None && Action != Fresh.Action)
+	{
+		TrimShown.Say = TEXT("Watch the yarns settle.");
+	}
+	else if (Action != ETrimAction::None && (bIn ? Sheet <= 0.0 : Sheet >= 1.0))
+	{
+		TrimShown.Say = bIn ? TEXT("Fully trimmed. Bear away.") : TEXT("Sheet fully eased.");
+	}
+	else if (Action != ETrimAction::None && !bDanger && !P->GetStations().IsActive() && !P->IsWalking())
+	{
+		const FString Key = KeyName(bJib ? TEXT("JibSheet") : TEXT("MainSheet"), bIn);
+		if (Key != TEXT("?"))
+			TrimShown.Prompt = FString::Printf(TEXT("[%s] %s %s"), *Key, bIn ? TEXT("Trim") : TEXT("Ease"), bJib ? TEXT("jib") : TEXT("main"));
+	}
 	// The drill panel. It folds to its current step (docs/hud-coaching/, Bean Dec 2 2026): open in full for
 	// LessonOpenSeconds when the lesson starts or a step changes, then back to one line under the minimap. The step's
 	// coaching line goes through the tip card once, on the change, instead of being parked under the step.
@@ -1400,6 +1455,9 @@ void SSailHud::Refresh()
 	}
 	RefreshScene(*P, *GM);
 	RefreshTraffic(*P, *GM);
+	if (bRace) SpeedSub = FText::FromString(Performance + (SpeedSub.IsEmpty() ? FString() : TEXT("\n") + SpeedSub.ToString()));
+	else Details += TEXT("\n") + Performance + TEXT(" ") + U->SpeedUnit();
+	DetailsText = FText::FromString(Details);
 	// The tip card (docs/hud-coaching/): one queue for the coach's live conditions, the learning coach's event tips and
 	// the lesson steps' coaching lines. Timed by length, warnings wait their turn, only danger cuts in.
 	{
@@ -1480,6 +1538,7 @@ void SSailHud::Refresh()
 		if (CardMsg)
 		{
 			const bool bSorted = TipQueue.IsSorted();
+			if (bDanger && !bWhyKey && (bSorted || CardMsg->Level == 1)) bTip = false;
 			const FString Why = UTF8_TO_TCHAR(CardMsg->Why.c_str());
 			bTipWhy = bWhyKey && !Why.IsEmpty();
 			TipEyebrow = FText::FromString(TipLevelWord(CardMsg->Level, CardMsg->Source == SailCoach::ESource::Lesson, bSorted));
@@ -1500,7 +1559,7 @@ void SSailHud::Refresh()
 	}
 	// -SailingHudSample (docs/hud-layout/): a toast, a points card and a signal held up for layout stills at any size.
 	static SailingArgs::FCachedFlag HudSampleArg(TEXT("SailingHudSample"));
-	if (HudSampleArg.Get())
+	if (HudSampleArg.Get() && !bDanger)
 	{
 		bToast = true;
 		ToastText = FText::FromString(TEXT("Good tack: lost 0.9 kn, back up to speed in 6 s"));
@@ -1511,6 +1570,11 @@ void SSailHud::Refresh()
 		PointsColor = Starboard;
 		bSignals = true;
 		SignalsText = FText::FromString(TEXT("Five short blasts from the power boat ahead\nKeelboat Bluebird keeping clear astern"));
+	}
+	if (bDanger)
+	{
+		bPoints = false;
+		ScoreText = FText::GetEmpty();
 	}
 	// Key hints: up to three, from the situation.
 	TArray<FString> Hints;
@@ -1561,7 +1625,7 @@ SSailHud::FTrimVerdict SSailHud::TrimVerdict(const FBoatTelemetry& T, const FBoa
 	// strip, the same thresholds and gate, so the panel's headline and the tip card agree (#712's first Mac stills said
 	// "Sailing well" beside "Too close to the wind" and "Jib is stalled"). SailingSim.UI.TrimVerdict holds them together.
 	// The most urgent first: the dock, irons, heel past the boat's limit, the no-go zone, then the sails.
-	auto Make = [](const TCHAR* Head, const TCHAR* Say, bool bGood = false) { FTrimVerdict V; V.Head = Head; V.Say = Say; V.bGood = bGood; return V; };
+	auto Make = [](const TCHAR* Head, const TCHAR* Say, bool bGood = false, ETrimAction Action = ETrimAction::None) { FTrimVerdict V; V.Action = Action; V.Head = Head; V.Say = Say; V.bGood = bGood; return V; };
 	if (bTiedUp)
 	{
 		FTrimVerdict V = Make(TEXT("Tied up"), TEXT(""));
@@ -1569,7 +1633,7 @@ SSailHud::FTrimVerdict SSailHud::TrimVerdict(const FBoatTelemetry& T, const FBoa
 		return V;
 	}
 	if (T.bInIrons) return Make(TEXT("In irons"), TEXT("Bear away until the sails fill."));
-	if (!Cfg.bMultihull && FMath::Abs(FMath::RadiansToDegrees(T.Heel)) > Cfg.TrimHeelLimitDeg) return Make(TEXT("Heeling too much"), TEXT("Ease the main or hike out."));
+	if (!Cfg.bMultihull && FMath::Abs(FMath::RadiansToDegrees(T.Heel)) > Cfg.TrimHeelLimitDeg) return Make(TEXT("Heeling too much"), TEXT("Ease the main or hike out."), false, ETrimAction::MainOut);
 	const ENoGoCue Cue = NoGoCueFor(T, Easy);
 	if (!bHoldNoGo && Cue == ENoGoCue::Inside) return Make(TEXT("Too close to the wind"), TEXT("Bear away to about 45 degrees."));
 	if (!bHoldNoGo && Cue == ENoGoCue::Near) return Make(TEXT("Near the no-go zone"), TEXT("Bear away a little before she slows."));
@@ -1589,15 +1653,15 @@ SSailHud::FTrimVerdict SSailHud::TrimVerdict(const FBoatTelemetry& T, const FBoa
 		};
 		const bool bJib = T.NumJibStrips > 0;
 		if (bJib && Count(T.JibStrips, T.NumJibStrips, true) >= 2)
-			return Make(TEXT("Jib luffing"), Twa < 60.0 ? TEXT("Inside yarns lifting. Sheet in or bear away.") : TEXT("Inside yarns lifting. Sheet the jib in."));
-		if (bJib && Count(T.JibStrips, T.NumJibStrips, false) >= 2) return Make(TEXT("Jib too tight"), TEXT("Outside yarns drooping. Ease the jib."));
+			return Make(TEXT("Jib luffing"), Twa < 60.0 ? TEXT("Inside yarns lifting. Sheet in or bear away.") : TEXT("Inside yarns lifting. Sheet the jib in."), false, ETrimAction::JibIn);
+		if (bJib && Count(T.JibStrips, T.NumJibStrips, false) >= 2) return Make(TEXT("Jib too tight"), TEXT("Outside yarns drooping. Ease the jib."), false, ETrimAction::JibOut);
 		// With no jib (the Sunfish) the panel's luff window is the main's own luff.
 		if (Count(T.MainStrips, T.NumMainStrips, true) >= 2)
-			return bJib ? Make(TEXT("Main luffing"), TEXT("Leech ribbons flapping. Sheet the main in."))
-				: Make(TEXT("Sail luffing"), TEXT("Inside yarns lifting. Sheet in."));
+			return bJib ? Make(TEXT("Main luffing"), TEXT("Leech ribbons flapping. Sheet the main in."), false, ETrimAction::MainIn)
+				: Make(TEXT("Sail luffing"), TEXT("Inside yarns lifting. Sheet in."), false, ETrimAction::MainIn);
 		if (Count(T.MainStrips, T.NumMainStrips, false) >= 2)
-			return bJib ? Make(TEXT("Main too tight"), TEXT("Leech ribbons curling. Ease the main."))
-				: Make(TEXT("Sail too tight"), TEXT("Yarns drooping and curling. Ease the sheet."));
+			return bJib ? Make(TEXT("Main too tight"), TEXT("Leech ribbons curling. Ease the main."), false, ETrimAction::MainOut)
+				: Make(TEXT("Sail too tight"), TEXT("Yarns drooping and curling. Ease the sheet."), false, ETrimAction::MainOut);
 	}
 	// Well trimmed for the tips (one strip is not a call), but the line says what the panel's yarns show rather than
 	// "streaming" beside one that curls (#712's second Mac stills: the bottom leech ribbon curled under "Yarns streaming").
@@ -1613,10 +1677,10 @@ SSailHud::FTrimVerdict SSailHud::TrimVerdict(const FBoatTelemetry& T, const FBoa
 		if (T.NumMainStrips > 0 && TrimYarnState(T.MainStrips, T.NumMainStrips, Band, ETrimYarn::Leech) == ETelltaleState::Stalled) bCurl = true;
 	}
 	const TCHAR* Say = bCurl ? (bJib ? TEXT("A leech ribbon is curling. Ease the main a touch.") : TEXT("A leech ribbon is curling. Ease the sheet a touch."))
-		: bDroop ? TEXT("An outside yarn is drooping. Ease the jib a touch.")
+		: bDroop ? (bJib ? TEXT("An outside yarn is drooping. Ease the jib a touch.") : TEXT("An outside yarn is drooping. Ease the sheet a touch."))
 		: Lifting >= 2 ? TEXT("Inside yarns just lifting. Right on the edge.")
 		: TEXT("Yarns streaming. Hold course.");
-	return Make(TEXT("Sailing well"), Say, true);
+	return Make(TEXT("Sailing well"), Say, true, bCurl || (bDroop && !bJib) ? ETrimAction::MainOut : bDroop ? ETrimAction::JibOut : ETrimAction::None);
 }
 
 SSailHud::FTrimVerdict SSailHud::HoldTrimVerdict(FTrimVerdictHold& Hold, const FTrimVerdict& Fresh, double Now)
@@ -1629,6 +1693,7 @@ SSailHud::FTrimVerdict SSailHud::HoldTrimVerdict(FTrimVerdictHold& Hold, const F
 		if (FCString::Strcmp(Fresh.Say, Shown.Say) != 0 && Now - Hold.SayAt >= TrimSayHoldSeconds)
 		{
 			Shown.Say = Fresh.Say;
+			Shown.Action = Fresh.Action;
 			Hold.SayAt = Now;
 		}
 	}
