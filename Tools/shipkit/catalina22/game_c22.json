@@ -13,6 +13,7 @@
         "C22_Deck",
         "C22_Rubrail",
         "C22_Well",
+        "C22_LockerLids",
         "C22_Cabin",
         "C22_PopTop",
         "C22_Ports",
@@ -22,6 +23,10 @@
         "C22_Gudgeons",
         "C22_Outboard",
         "C22_Hardware",
+        "C22_StemFittings",
+        "C22_BowRail",
+        "C22_SheetStation",
+        "C22_SternLadder",
         "C22_LidRails",
         "C22_Lifelines",
         "C22_RigFittings:hull"
@@ -44,7 +49,10 @@
       "objects": [
         "C22_Mast",
         "C22_MastHardware",
+        "C22_HalyardCleats",
+        "C22_VangFootBlock",
         "C22_Halyards",
+        "C22_HalyardCoils",
         "C22_RigFittings:mast"
       ]
     },
@@ -52,7 +60,8 @@
       "note": "The boom about the build's gooseneck (the rig's own origin for it, c22_sockets.json). The game hangs it on the physics' gooseneck (MainLuffX, BoomZ): the hull's Gooseneck socket records the build's, and SailingSim.Visual.C22HeroMesh holds the two together.",
       "pivot": "Gooseneck",
       "objects": [
-        "C22_Boom"
+        "C22_Boom",
+        "C22_BoomBlocks"
       ]
     },
     "SM_C22Hero_Rudder": {
@@ -69,6 +78,11 @@
         "C22_Rudder:blade"
       ]
     },
+    "SM_C22Hero_Car": {
+      "pivot": "Traveler_C",
+      "optional": true,
+      "objects": ["C22_TravellerCar", "C22_TravellerFiddle"]
+    },
     "SM_C22Hero_Interior": {
       "note": "The cabin below (slice 7: liner, headliner, berths, cushions, table, galley, porta-potti), same pivot as the hull. The game adds it on the player's boat only (BuildModelVisuals). Optional: written only when the build has slice 7's objects.",
       "pivot": [
@@ -82,6 +96,24 @@
         "C22_Interior_TableDown",
         "C22_Interior_GalleyOut"
       ]
+    }
+  },
+  "gallery": {
+    "Deck": {
+      "CabinPortlight": {"C22_Ports": [-4, 4, 0, 2]},
+      "PulpitAndTerminals": ["C22_BowRail"],
+      "HalyardCoils": ["C22_HalyardCoils", "C22_HalyardCleats"],
+      "SheetWinchAndTrack": ["C22_SheetStation"],
+      "CockpitLockers": ["C22_LockerLids"],
+      "ForedeckFittings": ["C22_ForeHatch", "C22_StemFittings"],
+      "CockpitTraveller": ["C22_TravellerCar", "C22_TravellerFiddle"],
+      "BoomTackle": ["C22_BoomBlocks", "C22_VangFootBlock"],
+      "TillerAndPintles": ["C22_Rudder:head", "C22_Gudgeons"],
+      "SternGear": ["C22_Outboard", "C22_SternLadder"]
+    },
+    "Cabin": {
+      "Dinette": ["C22_Interior_Table", "C22_Interior_Cushions", "C22_Interior_Trim"],
+      "Galley": ["C22_Interior_Galley"]
     }
   },
   "split": {
@@ -128,7 +160,7 @@
     "Lifeline": "WhitePlastic",
     "Wire": "Stainless",
     "RopeHalyard": "Rope",
-    "RopeSpin": "Rope",
+    "RopeSpin": "SailCoverRed",
     "RopeSheet": "Rope",
     "RopeControl": "Rope",
     "SailCover": "SailCover",
@@ -139,6 +171,7 @@
     "Galley": "WhitePlastic",
     "Cushion": "Dacron",
     "Curtain": "SailCoverTan",
+    "Brass": "Brass",
     "WhitePlastic": "WhitePlastic"
   },
   "left_out": {

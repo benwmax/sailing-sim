@@ -494,3 +494,35 @@ bool FSailingTipsCapsizedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("No tip picked while capsized"), Coach.PickSerial(), Before);
 	return true;
 }
+
+/**
+ * QA quiz seed (-SailingQuizSeed, developer builds only): the same seed gives the same questions in the same option order
+ * on both boats, so a script can answer every drill's quiz with real keys; the right answer stays the same text.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailingQuizSeedTest, "SailingSim.UI.QuizSeed", LearningFlags)
+bool FSailingQuizSeedTest::RunTest(const FString& Parameters)
+{
+	FLearningContent Content;
+	FString Error;
+	if (!TestTrue(FString::Printf(TEXT("Loads %s (%s)"), *FLearningContent::Dir(), *Error), Content.Load(FLearningContent::Dir(), &Error))) return false;
+	int32 Quizzes = 0;
+	for (const FDrillBriefing& B : Content.Briefings)
+	{
+		for (const bool bDinghy : { false, true })
+		{
+			FRandomStream A(4242), Bs(4242);
+			const TArray<FQuizQuestion> First = Content.MakeQuiz(B.Drill, A, bDinghy);
+			const TArray<FQuizQuestion> Second = Content.MakeQuiz(B.Drill, Bs, bDinghy);
+			if (!TestEqual(FString::Printf(TEXT("%s (%s): same length"), *B.Id, bDinghy ? TEXT("dinghy") : TEXT("keelboat")), Second.Num(), First.Num())) continue;
+			++Quizzes;
+			for (int32 I = 0; I < First.Num(); ++I)
+			{
+				TestEqual(FString::Printf(TEXT("%s question %d: same question"), *B.Id, I), Second[I].Id, First[I].Id);
+				TestTrue(FString::Printf(TEXT("%s question %d: same option order"), *B.Id, I), Second[I].Options == First[I].Options);
+				TestEqual(FString::Printf(TEXT("%s question %d: same answer"), *B.Id, I), Second[I].Answer, First[I].Answer);
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d quizzes (drill x boat) reproduce from a seed"), Quizzes));
+	return true;
+}

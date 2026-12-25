@@ -417,5 +417,26 @@ bool FSailingNaturalLayersTest::RunTest(const FString& Parameters)
 	USailingSynthWave* Stowed = Boat(0.f, 0.f, 1.f);
 	Stowed->Params.SailRain = 0.f;
 	TestTrue(TEXT("Sails stowed: no drumming on them"), Rms(Stowed, 8) < 1e-4);
+
+	// The hurricane is independent of recorded rain and wind, but shares
+	// the weather bus with the other storm sounds.
+	USailingSynthWave* Storm = Boat(0.f, 0.f, 0.f);
+	Storm->Params.GainBoat = 0.f;
+	Storm->Params.HurricaneBand = 1.f;
+	Rms(Storm, 6);
+	const double BandLevel = Rms(Storm, 8);
+	Storm->Params.HurricaneBand = 0.f;
+	Storm->Params.HurricaneWall = 1.f;
+	Rms(Storm, 6);
+	const double WallLevel = Rms(Storm, 8);
+	TestTrue(TEXT("Band audible with the sample pack"), BandLevel > 0.005);
+	TestTrue(TEXT("Eyewall stronger than a band"), WallLevel > BandLevel * 1.3);
+	Storm->Params.GainWeather = 0.f;
+	Rms(Storm, 4);
+	TestTrue(TEXT("Weather slider mutes the roar"), Rms(Storm, 4) < 1e-4);
+	Storm->Params.GainWeather = 1.f;
+	Storm->Params.HurricaneWall = 0.f;
+	Rms(Storm, 16);
+	TestTrue(TEXT("Quiet again in the eye"), Rms(Storm, 4) < 1e-4);
 	return true;
 }

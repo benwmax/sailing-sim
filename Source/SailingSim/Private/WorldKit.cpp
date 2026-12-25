@@ -3,6 +3,7 @@
 #include "LakeData.h"
 #include "Marina.h"
 #include "MarinaActor.h"
+#include "DockMotion.h"
 #include "FarRing.h"
 #include "LakeTerrainActor.h"
 #include "SailingGameMode.h"
@@ -417,6 +418,201 @@ void RiprapBands(const FLakeDock& D, TArray<FRiprapBand>& Out)
 	}
 }
 
+// Draw only the five island pier traces at their chart positions. The large platform
+// has a closed rim. Open walkways keep the 2 m width used by BuildObstacles.
+bool IsBiminiPier(const FLakeData& Lake, const FLakeDock& D)
+{
+	if (Lake.FileName != TEXT("MiamiBimini") || D.Kind != TEXT("pier") || D.Points.Num() < 2) return false;
+	if (!D.GuestPort.IsEmpty() || D.bAccess) return true;
+	const auto P = Lake.Anchor.ToLatLon({D.Points[0].X, D.Points[0].Y});
+	return P.LonDeg > -79.36 && P.LonDeg < -79.18 && P.LatDeg > 25.52 && P.LatDeg < 25.84;
+}
+
+// The generated guest faces run north or south, with the fairway to starboard.
+// Keep furniture on the platform and the access walk at the midpoint open.
+static void BuildIslandCounter(const FString& Port,FVector2D P,FVector2D Along,FKitGeometry& G)
+{
+	const bool Nassau = Port == TEXT("Nassau");
+	const bool Staniel = Port == TEXT("Staniel Cay");
+	if (!Nassau && !Staniel && Port != TEXT("George Town")) return;
+	auto At = [&](double X,double Y,double Z)
+	{
+		return FVector(P + Along*X + FVector2D(-Along.Y,Along.X)*Y,Z);
+	};
+	auto& Paint = G[EKitLook::HouseWall];
+	auto& White = G[EKitLook::White];
+	auto& Timber = G[EKitLook::Pilings];
+	TGuardValue<FColor> Restore(Paint.Paint, Nassau ? FColor(230,119,99,2) :
+		Staniel ? FColor(43,172,165,2) : FColor(52,104,164,2)); // stucco finish
+	Paint.Box(At(0,.52,1.72),{2.39,.025,.46},0);
+
+	// Cylinder makes only the sides. Close seats and lids in pairs of
+	// triangles so the shore tile splitter still receives complete quads.
+	auto Lid = [](FKitSection& Section,FVector Centre,double Radius,int Sides)
+	{
+		auto Rim = [=](int K)
+		{
+			const double A = 2.*UE_PI*K/Sides;
+			return FVector2D(FMath::Cos(A),FMath::Sin(A))*Radius;
+		};
+		for (int K=0; K<Sides; K+=2)
+		{
+			const auto A=Rim(K), B=Rim(K+1), C=Rim(K+2);
+			Section.Quad(Centre,Centre+FVector(C,0),Centre+FVector(B,0),Centre+FVector(A,0),
+				FVector2D::ZeroVector,C,B,A);
+		}
+	};
+	// Insulated water dispenser, tap and stacks of paper cups.
+	constexpr double Surface = 2.325;
+	Paint.Cylinder(At(-1.89,0,Surface),.23f,.44f,16);
+	White.Cylinder(At(-1.89,0,Surface+.44),.245f,.055f,16);
+	Lid(White,At(-1.89,0,Surface+.495),.245,16);
+	White.Box(At(-1.89,.25,Surface+.12),{.035,.055,.025},0,true);
+	White.Box(At(-1.89,.29,Surface+.09),{.024,.016,.03},0,true);
+	for (int I=0; I<2; ++I)
+	{
+		const double X = -1.47+.14*I;
+		White.Cylinder(At(X,.12,Surface),.046f,.115f);
+		for (int J=0; J<=I+2; ++J)
+			White.Cylinder(At(X,.12,Surface+.115+.014*J),.051f,.014f);
+	}
+	// Slatted supply crate with inset handles at the other end.
+	Timber.Box(At(1.78,-.12,Surface+.02),{.37,.24,.02},0);
+	for (double Side : {-1.,1.})
+	{
+		for (int I=0; I<3; ++I)
+			Timber.Box(At(1.78,-.12+Side*.23,Surface+.08+.095*I),{.37,.014,.04},0,true);
+		Timber.Box(At(1.78+Side*.35,-.12,Surface+.13),{.02,.215,.13},0);
+		for (double Edge : {-1.,1.})
+			Timber.Box(At(1.78+Side*.35,-.12+Edge*.15,Surface+.28),{.02,.065,.055},0);
+		Timber.Box(At(1.78+Side*.35,-.12,Surface+.34),{.02,.215,.02},0);
+	}
+	if (Nassau)
+	{
+		// Coral valance with white stripes and a louvred roof lantern.
+		for (int I=-9; I<=9; ++I)
+			(I%2 ? White : Paint).Box(At(.39*I,1.8,3.84),{.195,.045,.19},0,true);
+		White.Box(At(0,0,4.65),{.7,.65,.45},0);
+		for (int I=0; I<4; ++I)
+			Paint.Box(At(0,0,4.36+.17*I),{.74,.69,.045},0,true);
+		White.Box(At(0,0,5.12),{.87,.82,.06},0,true);
+		Paint.Box(At(0,0,5.26),{.76,.71,.08},0);
+	}
+	else if (Staniel)
+	{
+		// Open snack bar with turquoise stools and a timber slat screen.
+		for (int I=-2; I<=2; ++I)
+		{
+			Timber.Cylinder(At(I,1.,1.15),.065f,.69f);
+			White.Cylinder(At(I,1.,1.80),.215f,.04f,12);
+			Paint.Cylinder(At(I,1.,1.84),.21f,.085f,12);
+			Lid(Paint,At(I,1.,1.925),.21,12);
+		}
+		for (int I=0; I<8; ++I)
+			Timber.Box(At(0,-1.2,2.42+.17*I),{3.,.035,.05},0,true);
+		Paint.Box(At(0,1.7,3.92),{3.58,.055,.11},0,true);
+	}
+	else
+	{
+		// Blue shutters and a striped rooftop post with a white cap.
+		for (double Side : {-1.,1.})
+			for (int I=0; I<7; ++I)
+				Paint.Box(At(3.*Side,0,2.42+.18*I),{.055,1.2,.068},0,true);
+		for (int I=0; I<5; ++I)
+			(I%2 ? White : Paint).Cylinder(At(2.75,0,4.21+.4*I),.115f,.4f);
+		White.Cylinder(At(2.75,0,6.21),.19f,.16f);
+		Lid(White,At(2.75,0,6.37),.19,8);
+	}
+}
+
+void BuildBiminiPier(const FLakeDock& Dock, FKitGeometry& G)
+{
+	auto& Deck = G[EKitLook::Decking];
+	auto& Timber = G[EKitLook::Pilings];
+	auto& Steel = G[EKitLook::Metal];
+	auto& Trim = G[EKitLook::Trim];
+	constexpr float Top = 1.15f;
+	if (!Dock.GuestPort.IsEmpty())
+	{
+		// A covered service counter on the inshore side, clear of the cleats.
+		const FVector2D Along = (Dock.Points[1] - Dock.Points[0]).GetSafeNormal();
+		const FVector2D P = (Dock.Points[0] + Dock.Points[1]) * .5 + Along*6. + FVector2D(Along.Y, -Along.X) * 2.;
+		// Butt the platform against the walkway without overlapping its top faces.
+		Deck.Box(FVector(P + FVector2D(Along.Y,-Along.X)*.25, Top-.1), FVector(3.4,1.25,.1), 0);
+		for (double X : {-3.,3.}) for (double Y : {-1.2,1.2})
+			Timber.Cylinder(FVector(P + FVector2D(X,Y), -5.), .12f, 9.f);
+		G[EKitLook::White].Box(FVector(P,3.94), FVector(3.6,1.7,.12), 0);
+		G[EKitLook::Roof].Box(FVector(P,4.12), FVector(3.8,1.9,.09), 0);
+		G[EKitLook::Siding].Box(FVector(P,1.7), FVector(2.4,.5,.55), 0);
+		Trim.Box(FVector(P,2.28), FVector(2.5,.6,.045), 0);
+		G[EKitLook::LampGlow].Box(FVector(P,3.78), FVector(1.,.08,.05), 0);
+		G.Lights.Add({FVector(P,3.55), 4});
+		BuildIslandCounter(Dock.GuestPort,P,Along,G);
+	}
+	if (Dock.bClosed)
+	{
+		TArray<FVector2D> Outline = Dock.Points;
+		Outline.Pop();
+		const TArray<int32> Index = KitTriangulate(Outline);
+		for (int I = 0; I + 2 < Index.Num(); I += 3)
+		{
+			const auto A = Outline[Index[I]], B = Outline[Index[I+1]], C = Outline[Index[I+2]];
+			Deck.Tri(FVector(A, Top), FVector(B, Top), FVector(C, Top), A, B, C);
+		}
+	}
+	for (int I = 1; I < Dock.Points.Num(); ++I)
+	{
+		const FVector2D A = Dock.Points[I-1], B = Dock.Points[I], Delta = B - A;
+		const double Length = Delta.Size();
+		if (Length < 0.6) continue;
+		const FVector2D Along = Delta / Length, Across(-Along.Y, Along.X);
+		if (!Dock.bClosed) Deck.Span(A - Along * 0.1, B + Along * 0.1, 2, Top - 0.17f, Top, true);
+		const int Bays = FLakeData::PierBays(Length);
+		for (double Sign : {-1., 1.})
+		{
+			if (Dock.bClosed && Sign < 0) continue;
+			const FVector2D Offset = Across * (Dock.bClosed ? 0. : Sign * 0.92);
+			Timber.Span(A + Offset, B + Offset, 0.16f, Top - 0.48f, Top - 0.02f);
+			Trim.Span(A + Offset, B + Offset, 0.19f, Top - 0.10f, Top - 0.03f);
+			for (int J = 0; J <= Bays; ++J)
+			{
+				const FVector2D P = A + Delta * (double(J) / Bays) + Offset;
+				// The shore side is a walkway at the T junction and the service
+				// platform. Terminate its piles below deck and keep fittings out.
+				const bool Inshore = Sign<0 && !Dock.GuestPort.IsEmpty();
+				const double Station = (double(J)/Bays-.5)*Length;
+				if (Inshore && (FMath::Abs(Station)<1.25 || FMath::Abs(Station-6.)<3.65))
+				{
+					Timber.Cylinder(FVector(P,-12),.155f,12+Top-.17f);
+					continue;
+				}
+				// Driven piles extend through the dredged basin even if its tile isn't resident yet.
+				const float Cap = Top + (J % 3 == 0 ? 0.78f : 0.32f);
+				Timber.Cylinder(FVector(P, -12), 0.155f, 12 + Cap);
+				Trim.Cylinder(FVector(P, Cap), 0.17f, 0.09f);
+				if (!Dock.bClosed && Sign > 0)
+					Timber.Span(P - Offset * 2, P, 0.21f, Top - 0.53f, Top - 0.31f);
+				// Shielded warm bollards on tall piles. Keep one row
+				// on the channel face and leave the end piles clear.
+				const bool LitSide = !Dock.GuestPort.IsEmpty() ? Sign > 0 : Dock.bAccess ? Sign < 0 : Dock.bClosed || Offset.Y > 0;
+				if (LitSide && J % (Dock.bAccess ? 9 : 3) == 0 && J < Bays && Length > 9.)
+				{
+					G[EKitLook::LampGlow].Cylinder(FVector(P, Cap + .09), .145f, .17f);
+					Trim.Cylinder(FVector(P, Cap + .26), .185f, .055f);
+					G.Lights.Add({FVector(P + (Dock.bClosed ? FVector2D::ZeroVector : Offset*.34), Cap + .17), 4});
+				}
+				if (J == Bays || Dock.bAccess || Inshore) continue;
+				const FVector2D Mid = P + Delta * (0.5 / Bays);
+				// Mooring cleats between the piles and rubber fenders on the outside edge.
+				Steel.Cylinder(FVector(Mid, Top), 0.065f, 0.13f);
+				Steel.Span(Mid - Along * 0.22, Mid + Along * 0.22, 0.07f, Top + 0.1f, Top + 0.16f);
+				if (!Dock.bClosed && J % 2 == 0)
+					G[EKitLook::Floats].Cylinder(FVector(P + Across * (Sign * 0.18), 0.04), 0.14f, Top - 0.05f);
+			}
+		}
+	}
+}
+
 void BuildShoreGeometry(const FLakeData& Lake, FKitGeometry& G)
 {
 	const bool bPiers = KitDrawsPiers(Lake);
@@ -477,6 +673,11 @@ void BuildShoreGeometry(const FLakeData& Lake, FKitGeometry& G)
 		{
 			// Graphics G7: the Galveston Seawall's end inside the bay grid: a concrete wall from below the beach to its crest.
 			for (int32 I = 1; I < D.Points.Num(); ++I) G[EKitLook::Concrete].Span(D.Points[I - 1], D.Points[I], FMath::Max(D.Width, 3.f), -1.f, D.Crest > 0.f ? D.Crest : 4.6f);
+			continue;
+		}
+		if (IsBiminiPier(Lake, D))
+		{
+			BuildBiminiPier(D, G);
 			continue;
 		}
 		if (D.Kind == TEXT("dike") || D.Kind == TEXT("floating") || !bPiers) continue;
@@ -970,13 +1171,24 @@ TArray<UStaticMesh*> UWorldKitLibrary::BakeMarina(const FString& LakeName)
 	FLakeData Lake;
 	if (!Lake.Load(FLakeData::DefaultDirectory(), LakeName) || !Lake.Marina.IsLoaded()) return Out;
 	FKitGeometry All;
-	AMarinaActor::BuildGeometry(Lake.Marina, &Lake.Terrain, [](const FString&) { return true; }, All, AMarinaActor::HasDockKit());
+	FDockMotion Floating;
+	const bool bKit = AMarinaActor::HasDockKit();
+	AMarinaActor::BuildGeometry(Lake.Marina, &Lake.Terrain, [](const FString&) { return true; }, All, bKit,
+		Lake.Marina.bDockMotion && bKit ? &Floating : nullptr);
 	TMap<FIntPoint, FKitGeometry> Tiles;
 	All.SplitTiles(TileM, Tiles);
 	// docs/bake-hash-skip: a tile whose geometry the sidecar records, and whose asset exists, is returned as loaded (not
 	// dirty: the callers save only dirty packages), so an unchanged tile isn't re-saved with a new LFS object.
 	int32 Skipped = 0, Matched = 0;
-	BakeOrKeepTiles(Tiles, TEXT("Marina"), TEXT("Marina"), Out, Skipped, Matched);
+	BakeOrKeepTiles(Tiles, Lake.Marina.TilePrefix, Lake.Marina.TilePrefix, Out, Skipped, Matched);
+	if (!Floating.Geometry.IsEmpty())
+	{
+		const FString Prefix = Lake.Marina.TilePrefix + TEXT("Float");
+		int32 Kept, Near;
+		BakeOrKeepTiles(Floating.Geometry, Prefix, Prefix, Out, Kept, Near);
+		Skipped += Kept;
+		Matched += Near;
+	}
 	SAIL_LOG(Display, TEXT("Baked the %s marina: %d quads in %d tiles (%d unchanged, kept as saved; %d of them matched within tolerance)"), *LakeName, All.NumQuads(), Out.Num(), Skipped, Matched);
 #endif
 	return Out;
@@ -1081,6 +1293,21 @@ TArray<UStaticMesh*> UWorldKitLibrary::BakeFarRing(const FString& WorldName)
 	SAIL_LOG(Display, TEXT("Baked the %s far ring: %d tiles, %lld triangles"), *WorldName, Out.Num(), Triangles);
 #endif
 	return Out;
+}
+
+bool UWorldKitLibrary::SetFullPrecisionTexcoords(UStaticMesh* Mesh)
+{
+#if WITH_EDITOR
+	// StaticMeshEditorSubsystem is absent from Python commandlets.
+	if (!Mesh || Mesh->GetNumSourceModels() < 1) return false;
+	Mesh->GetSourceModel(0).BuildSettings.bUseFullPrecisionUVs = true;
+	Mesh->Build(true);
+	Mesh->PostEditChange();
+	Mesh->MarkPackageDirty();
+	return true;
+#else
+	return false;
+#endif
 }
 
 void UWorldKitLibrary::FinishMeshBuilds()

@@ -7,7 +7,17 @@
 #include "FarRing.h"
 #include "LakeTerrain.h"
 #include <memory>
+#include "ProceduralMeshComponent.h"
 #include "LakeTerrainActor.generated.h"
+
+struct FBiminiLeafMesh
+{
+	TArray<FVector> Vertices, Normals;
+	TArray<FProcMeshTangent> Tangents;
+	TArray<FVector2D> UV;
+	TArray<FLinearColor> Colors;
+	TArray<int32> Triangles;
+};
 
 class UProceduralMeshComponent;
 class UHierarchicalInstancedStaticMeshComponent;
@@ -72,13 +82,17 @@ private:
 	void NoteActorMove();
 	int32 KeptPruneAt = 64;
 	void PruneKept();
+	friend class FBiminiShoreTest;
+	static constexpr double StraitsBedLimit = -32.0;
 	struct FChunkMesh
 	{
+		FBiminiLeafMesh Leaves;
+		TArray<FTransform> CarSites;
 		TArray<FVector> Vertices;
 		TArray<int32> Triangles;
 		TArray<FVector> Normals;
 		TArray<FLinearColor> Colors;
-		TArray<FVector2D> UV0;   // Track A: x = mown (SailingGround::FMownSource), read by M_Ground; nothing else is in the UVs
+		TArray<FVector2D> UV0;   // Track A: x = mown (SailingGround::FMownSource), read by M_Ground; y = 2 on the near Bimini beach
 	};
 	/**
 	 * World streaming (docs/world-streaming): a chunk is a square of one tile of the world's index (FWorldStreamer): 128
@@ -99,6 +113,7 @@ private:
 		bool bShadow = false;     // the step being built casts shadows (within about 2 km)
 		double ViewD = 0.0;       // m: the distance its detail went by at the last look (FarRing::ChunkViewDistance)
 		TObjectPtr<UProceduralMeshComponent> Mesh;
+		TArray<TObjectPtr<UInstancedStaticMeshComponent>> Parked;
 		TFuture<FChunkMesh> Future;
 	};
 	/** What a chunk's mesh is built from, read on a worker: a copy of the terrain (it shares the heights) and, on a streamed
@@ -111,6 +126,10 @@ private:
 		int32 Cells = 128;
 		int32 GridRow0 = 0, GridCol0 = 0;   // a whole grid's node indices of the chunk's corner
 		int32 TileRow0 = 0, TileCol0 = 0;   // the tile's node indices of the chunk's corner
+		bool bStraits = false;
+		bool bTexturedLeaves = false;
+		bool bLandscape = false;
+		FVector2D AliceTown = FVector2D::ZeroVector;
 		bool bGarrigue = false;             // marseille-look: the land's Mediterranean dress (FLakeData::IsGarrigue)
 		std::shared_ptr<const SailingGround::FMownSource> Mown;   // Track A: where the ground is mown (null: nowhere)
 	};
@@ -151,6 +170,11 @@ private:
 	float ChunkCullCm = float(FarRing::NearCullM * 100.0);
 	int32 ChunksMade = 0, ChunksDropped = 0;
 public:
+	/** A component cloned from a template, back at the identity before it is kept with its owner (not registered yet).
+	 *  The clone copies the template's relative transform and its "component-to-world is up to date" flag but not the
+	 *  component-to-world, so SetRelativeTransform(Identity) saw no move and kept the copy: KeepWithActor then gave the
+	 *  owner's transform twice (tide-moved crown tiles stood one tide height too low; #851 3513b01a0). */
+	static void ClearClonedPlacement(USceneComponent* C);
 	/** World streaming: the chunks there are now, made and dropped so far. */
 	int32 GetNumChunks() const { return Chunks.Num(); }
 	int32 GetChunksMade() const { return ChunksMade; }
@@ -179,6 +203,7 @@ private:
 	float TreeFraction = 1.f;
 	bool bTreesPlaced = false;
 
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> IslandLeaves;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> TerrainMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> GroundMaterial;   // Track A: M_Ground (scripts/import_ground.py)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ShapeMaterial;
@@ -196,6 +221,7 @@ private:
 	bool bTreeLooks = true;
 	bool bTreeLean = true;   // measuring: -SailingNoTreeLean
 	TArray<struct FTreeInstance> ModelTrees;
+	FShoreGroves ShoreGroves;
 	FVector2D TreeCenter = FVector2D(1e12, 1e12);
 	/** Regroups move only the trees that cross a band's edge, and the mid and far crowns live in 2 km tiles (one component
 	 *  per tile, band and model, cloned from TreeMid / TreeFar), so a regroup touches only the components along the band

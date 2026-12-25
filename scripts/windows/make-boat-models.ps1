@@ -8,9 +8,12 @@
 #   a source there is newer than Artifacts\jclass-build\jclass.blend; -RebuildJClass forces it) and its game parts
 #   (export_game.py).
 #   Blender: $env:BLENDER, else the newest under C:\Program Files\Blender Foundation.
+#   HR69: as make-boat-models.sh --hr69, Blender writes fixed fallbacks for her dense parts (Tools/blender/hr69_fallback_lods.py,
+#   <name>_LOD0.fbx; $env:HR69_LOD0_ONLY="SM_a SM_b" limits them), the import takes them as LOD0 and an editor run
+#   (scripts/import_hr69_hires.py) adds the full meshes as the Nanite hi-res source: docs/hr69/README.md.
 param(
 	[string[]]$Parts = @('fleet', 'j22', 'gear', 'berthed', 'maxi', 'bluebonnet'),
-	[string[]]$Fleet = @('Sunfish', 'ILCA7', 'Catalina22', 'Catalina30', 'Hobie16', 'Corsair880', 'Lagoon42'),
+	[string[]]$Fleet = @('Sunfish', 'ILCA7', 'Catalina22', 'Catalina30', 'Hobie16', 'Corsair880', 'Lagoon42', 'HR69'),
 	[switch]$NoImport,
 	[switch]$RebuildJClass
 )
@@ -49,12 +52,29 @@ if ($Parts -contains 'j22') {
 	Run-Blender 'build_crew.py' "`"$Models`"" 'blender-crew.log'
 }
 if ($Parts -contains 'gear') { Run-Blender 'build_crew_gear.py' "`"$Models`"" 'blender-gear.log' }
-$Keys = @{ Sunfish = 'sunfish'; ILCA7 = 'ilca7'; Catalina22 = 'catalina22'; Catalina30 = 'catalina30'; Hobie16 = 'hobie16'; Corsair880 = 'corsair880'; Lagoon42 = 'lagoon42' }
+$Keys = @{ Sunfish = 'sunfish'; ILCA7 = 'ilca7'; Catalina22 = 'catalina22'; Catalina30 = 'catalina30'; Hobie16 = 'hobie16'; Corsair880 = 'corsair880'; Lagoon42 = 'lagoon42'; HR69 = 'hr69' }
 if ($Parts -contains 'fleet') {
 	foreach ($Tag in $Fleet) {
 		Export-Boat $Keys[$Tag]
+		if ($Tag -eq 'Lagoon42') {
+			$Layout = Join-Path $RepoRoot 'Tools\shipkit\lagoon42'
+			$Stage = Join-Path $Artifacts 'lagoon42-build'
+			New-Item -ItemType Directory -Force -Path $Stage | Out-Null
+			$Code = Invoke-Tool $Blender "-b --factory-startup --python-exit-code 1 -P `"$Layout\build_lagoon42.py`" -- `"$Stage`"" (Join-Path $Artifacts 'blender-Lagoon42.log') | Select-Object -Last 1
+			if ($Code -ne 0) { throw "Lagoon 42 build failed" }
+			$Code = Invoke-Tool $Blender "-b --factory-startup `"$Stage\lagoon42.blend`" --python-exit-code 1 -P `"$RepoRoot\Tools\shipkit\leopard45\build_leopard45.py`" -- `"$Models`" `"$RepoRoot\Content\TerrainData\Ships\Leopard45.walk`"" (Join-Path $Artifacts 'blender-Lagoon42-export.log') | Select-Object -Last 1
+			if ($Code -ne 0) { throw "Lagoon 42 export failed" }
+			continue
+		}
 		Run-Blender 'build_fleet.py' "`"$Models\$($Keys[$Tag]).json`" $Tag `"$Models`"" "blender-$Tag.log"
 		Select-String -Path (Join-Path $Artifacts "blender-$Tag.log") -Pattern "^$($Tag): LOA" | ForEach-Object { $_.Line }
+		if ($Tag -eq 'HR69') {
+			# The dense parts' fixed fallbacks (a seedless collapse, the same every build). --python-exit-code: a failed
+			# script must fail the build here, or the importer would fall back to Nanite's own simplifier.
+			$C = Invoke-Tool $Blender "-b --factory-startup -noaudio --python-exit-code 1 -P `"$RepoRoot\Tools\blender\hr69_fallback_lods.py`" -- `"$Models`" $env:HR69_LOD0_ONLY" (Join-Path $Artifacts 'blender-hr69-lod0.log') | Select-Object -Last 1
+			if ($C -ne 0) { throw "Blender hr69_fallback_lods.py failed; see Artifacts\blender-hr69-lod0.log" }
+			Select-String -Path (Join-Path $Artifacts 'blender-hr69-lod0.log') -Pattern '^HR69 LOD0' | ForEach-Object { $_.Line }
+		}
 	}
 }
 if ($Parts -contains 'berthed') {
@@ -88,15 +108,30 @@ if ($Parts -contains 'bluebonnet') {
 	Select-String -Path (Join-Path $Artifacts 'blender-bluebonnet.log') -Pattern '^Bluebonnet:' | ForEach-Object { $_.Line }
 }
 if ($NoImport) { exit 0 }
-# import_boats.py, one run per part asked for: `fleet` (the seven fleet boats), `j22only`, `gearonly`, `dress` (the
+# import_boats.py, one run per part asked for: `fleet` (generated fleet models), `j22only`, `gearonly`, `dress` (the
 # keelboats' berthed dresses). The old single run passed `dress` whenever berthed was asked for, and that branch
 # imports only what its flags name, so `-Parts j22,berthed` (and the default, every part) never re-imported the J/22.
 $Runs = @()
-if ($Parts -contains 'fleet') { $Runs += $(if ($PSBoundParameters.ContainsKey('Fleet')) { "fleet only=$($Fleet -join ',')" } else { 'fleet' }) }   # (-Fleet: import just those classes)
+if ($Parts -contains 'fleet') {
+    # (-Fleet HR69 alone: the Veyrholm 69's own import, her cabin and glazing with her)
+    if ($PSBoundParameters.ContainsKey('Fleet') -and $Fleet.Count -eq 1 -and $Fleet[0] -eq 'HR69') { $Runs += 'hr69' }
+    else { $Runs += $(if ($PSBoundParameters.ContainsKey('Fleet')) { "fleet only=$($Fleet -join ',')" } else { 'fleet' }) }   # (-Fleet: import just those classes)
+}
 if ($Parts -contains 'j22') { $Runs += 'j22only' }
 if ($Parts -contains 'gear') { $Runs += 'gearonly' }
 if ($Parts -contains 'berthed') { $Runs += 'dress' }
 if ($Parts -contains 'maxi') { $Runs += 'maxi' }
 if ($Parts -contains 'bluebonnet') { $Runs += 'bluebonnet' }
 foreach ($R in $Runs) { & (Join-Path $PSScriptRoot 'run-python.ps1') -Script import_boats.py -ScriptArgs $R }
-exit $LASTEXITCODE
+$ImportCode = $LASTEXITCODE
+# The 69's full meshes as Nanite's hi-res source, once her parts are imported: an editor with its subsystems (the
+# commandlet has no static mesh editor subsystem), -nullrhi, quitting itself when done.
+$HR69Imported = ($Parts -contains 'fleet') -and ($Fleet -contains 'HR69')
+if ($ImportCode -eq 0 -and $HR69Imported) {
+	$Line = Join-Path $RepoRoot 'scripts\import_hr69_hires.py'
+	$Log = Join-Path $Artifacts 'import-hr69-hires.log'
+	$null = Invoke-Tool $EditorCmd "`"$Project`" -ExecutePythonScript=`"$Line`" -ini:Engine:[ConsoleVariables]:HomeScreen.EnableHomeScreen=0 -nullrhi -unattended -NoCrashReporter -nosplash -nosound -NoP4 -stdout -FullStdOutLogOutput" $Log
+	Select-String -Path $Log -Pattern 'LogPython: (Error: )?HiRes' | ForEach-Object { $_.Line -replace '^.*LogPython: ', '' }
+	if (-not (Select-String -Path $Log -Pattern 'LogPython: HiRes done' -Quiet)) { throw "HR69 hi-res import failed; see Artifacts\import-hr69-hires.log" }
+}
+exit $ImportCode

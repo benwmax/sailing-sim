@@ -63,7 +63,29 @@ Ropes and sails must move like rope and cloth, so the game parts carry no frozen
 - The live lines carry the same braid as the stills (boats 11): `FRigLine` tubes get UV0 (U = arc length over 5
   diameters), a vertex colour whose red is the line's look (a column of `T_RopeColourways`) and tangents, and
   `M_RigRope` / `M_RigWire` from `scripts/import_boat_detail.py` draw them. `-SailingFlatRope` keeps the old flat look.
-- Importing: `scripts/import_boat_detail.py` first (rope, wire and detail textures), then `scripts/import_j22_hero.py`.
+- Run `scripts/import_boat_detail.py` first for rope, wire and detail textures.
+  Build the boat library with `scripts/make_materials.py`, then run `scripts/import_j22_hero.py`.
+  To refresh just the finishes on an existing build, use `MATERIALS_ONLY=build_j22_fittings`
+  with the material builder and `HERO_MATERIALS_ONLY=1` with the hero importer.
+- The three CC0 maps in `finishes/` are credited in [CREDITS.md](../../CREDITS.md).
+  The hero projects them in part space so they follow the moving boat. The teak map
+  supplies grain to both bare and varnished wood. The metal and dried spray maps
+  control variation in the finish on the fittings and fiberglass respectively.
+
+### Deck lighting
+
+When the hull FBX, fixed fittings or deck UVs change, run
+`blender -b --factory-startup -P Inputs/j22-hero/bake_deck_visibility.py` from the repo root
+after exporting the FBX and before the full hero import. The material-only importer
+reuses the previously imported texture.
+
+Cycles traces the fixed hull mesh into `textures/T_J22H_DeckMould_Visibility.png` at
+2048 × 2048. Red, green and blue store the fraction of unblocked light within
+5.5, 24 and 90 cm respectively. The deck material uses the short distances to
+resolve contacts under the fittings and the longer distance for ambient light
+inside the cockpit. The sky tint and sun direction update in game. Moving parts
+and crew cast their own shadows at runtime. Only `MI_J22H_DeckMould` enables
+the `DeckVisibility` switch.
 
 ## Checks
 

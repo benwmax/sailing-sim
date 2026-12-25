@@ -335,6 +335,7 @@
   }
  },
  "unweathered": {
+  "Brass": "polished cabin lamp, finished by the shared boat material",
   "ClothMain": "the sails age in M_SailCloth's own Age and Care (boat fidelity 4), not here",
   "ClothJib": "the sails age in M_SailCloth",
   "ClothGenoa": "the sails age in M_SailCloth",

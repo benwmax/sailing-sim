@@ -68,6 +68,28 @@ bool FWorldHazeTest::RunTest(const FString& Parameters)
 	FLakeData Marseille, Galveston;
 	TestTrue(TEXT("Marseille loads"), Marseille.Load(FLakeData::DefaultDirectory(), TEXT("Marseille")));
 	TestTrue(TEXT("Galveston loads"), Galveston.Load(FLakeData::DefaultDirectory(), TEXT("GalvestonBay")));
+	TestEqual(TEXT("Unprofiled coast keeps the default aerosol share"), Galveston.AtmosphereProfile.AerosolShare, 0.3f);
+	FLakeData Hubbard;
+	TestTrue(TEXT("Ray Hubbard loads"), Hubbard.Load(FLakeData::DefaultDirectory(), TEXT("RayHubbard")));
+	TestTrue(TEXT("Lake profile varies both cumulus and closed decks"),
+		Hubbard.AtmosphereProfile.FairCloudMix > 0.f && Hubbard.AtmosphereProfile.DeckVariation > 0.f);
+	Weather.Configure(EWeatherPreset::AfternoonBreeze, 7, 15.0);
+	const FWeatherState Fair = Weather.Evaluate(60.0);
+	FWeatherMap Original, Regional;
+	Regional.FairCloudMix = Hubbard.AtmosphereProfile.FairCloudMix;
+	Original.Paint(Fair.Sky, Fair.Front, 0, 0, 60);
+	Regional.Paint(Fair.Sky, Fair.Front, 0, 0, 60);
+	double CoverDelta = 0.0, ShapeDelta = 0.0;
+	bool bBounded = true;
+	const auto& Tops = Regional.CumulusTop();
+	for (size_t I = 0; I < Tops.size(); ++I)
+	{
+		CoverDelta += Regional.Pixels()[4*I] - Original.Pixels()[4*I];
+		ShapeDelta += FMath::Abs(Tops[I] - Original.CumulusTop()[I]);
+		bBounded &= Tops[I] >= 0.f && Tops[I] <= 1.f;
+	}
+	TestTrue(TEXT("Regional clouds change shape within the layer"), bBounded && ShapeDelta > 0.001 * Tops.size());
+	TestTrue(TEXT("The regional map retains the forecast cloud fraction"), FMath::Abs(CoverDelta) < 0.02 * Tops.size());
 	TestTrue(TEXT("Marseille's far plane is 60 km across"), FMath::IsNearlyEqual(Marseille.FarPlaneKm, 60.0));
 	TestTrue(TEXT("The Texas coast keeps 40 km"), FMath::IsNearlyEqual(Galveston.FarPlaneKm, 40.0));
 	TestTrue(TEXT("Marseille's haze layer is 400 m; Galveston keeps the fog's own"), FMath::IsNearlyEqual(Marseille.FogScaleHeightM, 400.0) && Galveston.FogScaleHeightM <= 0.0);

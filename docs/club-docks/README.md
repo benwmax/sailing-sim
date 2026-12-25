@@ -1,5 +1,26 @@
 # Rush Creek club docks, pass 1 (slice #405 part 2: pc/club-docks)
 
+## Reusing the marina details
+
+Floating rows and fingers get strapped timber piles, edge timbers and rub strips
+from `AMarinaActor::BuildGeometry`. Fixed walkways and piers use the same rail
+openings for their top rails and cables. These follow the marina layout in metres.
+Breakwaters at least 2 m wide get smaller shoulder stones at runtime.
+On High and Ultra, boat groups with up to 128 boats also cast shadows from
+their Nanite rigging and covers. Larger groups keep hull shadows only.
+
+The clubhouse trim follows the wall UVs and the siding material's 2.4 m window
+spacing. The porch and doors belong to the Rush Creek clubhouse design.
+Use this layout only for a compatible building. For different architecture,
+provide a replacement mesh through `Content/World/Scans.json`.
+
+To preview a layout change use `-SailingProceduralWorld`. Rebuild the saved
+marina tiles with `unreal.WorldKitLibrary.bake_marina("RayHubbard")` and save
+the returned meshes as in `scripts/import_world.py`. Full imports discover
+`Content/TerrainData/<LakeId>.marina.json` automatically. Rush Creek retains
+the original `Marina` tile prefix. Other locations use `Marina_<LakeId>`
+for both the saved meshes and their geometry hashes.
+
 The club's floating docks get their hardware, built by the marina's own generator (`AMarinaActor::BuildGeometry`) from
 the same rows and slips in `Content/TerrainData/RayHubbard.marina.json`. So the layout, the home slip and the physics
 obstacles (`FMarina`) are unchanged. The baked tiles (`/Game/World/Baked/SM_Marina_*`, `UWorldKitLibrary::BakeMarina`)

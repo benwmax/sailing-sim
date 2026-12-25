@@ -1,5 +1,197 @@
 # Shore wash: waves that reach the bank
 
+## Wind at the marina
+
+Two existing settings control the wind details independently.
+
+* `club_details` puts a striped signal flag on the generated clubhouse
+  flagpole and hangs 27 moving pennants on the three porch lines. The
+  design is decorative. The pole and attachments use clubhouse coordinates,
+  orientation and ground height. The porch reduces the wind load most
+  when the club is upwind. Rebuild pre-existing marina tiles once with
+  `WorldKitLibrary.bake_marina` to remove the old rigid pennants.
+* `moored_detail` enables backstay burgees on variants 2 and 4 and animated
+  covers, halyards and tents. Boat space comes from each variant's sockets.
+  Run `bash scripts/make-moored.sh` to regenerate attachments and meshes,
+  then rebuild the editor for the updated `MooringPoints.inl`. The same
+  assets work in all enabled marinas. No sailing meshes are changed.
+* The game samples the local wind at the club and each berth on the render
+  clock. Flags use strips with fixed segment length. The moored canvas
+  material reads wind load and phase from instance floats 16–18. UV0 stores
+  travel in centimetres and phase along the panel. Straps, tent ridge,
+  stitched ribs and halyard ends have zero travel. UV1 keeps the existing
+  packed material index. The cloth response is visual only.
+* Check `SailingSim.Visual.MarinaWind` and `SailingSim.Visual.MooringMotion`.
+  Compare calm and breezy conditions from the same fixed camera. Check
+  both sides of the flag and the tent's attachments.
+
+## Moored sailboats
+
+Set top-level `"moored_detail": true` in a lake's `.marina.json` to use the
+fitted covers, rigging and gelcoat palette. This setting works independently
+of dock furniture. The marina selects meshes at load time, so changing the
+flag needs no tile bake. The default is off. RayHubbard opts in.
+
+* The J/22, Catalina 22 and Catalina 30 each have six instanced
+  `SM_<class>_Moored` variants. A missing variant falls back to the matching
+  `Berthed` mesh. Player boats retain the original assets.
+* The palette is assigned by slip ID with adjacent and opposite slips
+  checked for duplicate finishes. Boats moored alongside piers use a stable
+  position seed. These visual choices do not change occupancy or handling.
+* Run `bash scripts/make-moored.sh` when the shapes change. This builds class
+  references and the optional meshes in `Artifacts/moored` and imports only
+  the latter. Pass `--no-import` for a Blender-only preview. Reuse the
+  generated assets across lakes. Check `SailingSim.Visual.SlipWear` and
+  inspect the boom, foredeck, and rail attachments at sailing height.
+* The same flag enables motion. Keep the split meshes and generated
+  `Source/SailingSim/Private/MooringPoints.inl` together. Rebuild the editor
+  after changing the generated points. Each boat samples local wind, wave
+  height and slope on the render clock. Its hull and rig move together.
+  The fenders pivot at the exported eyes. Visual line sag responds to the
+  distance between the rail and the fixed dock end. This leaves player
+  physics and marina collision unchanged.
+* Standard 7.3 m fingers at 3.6 m spacing use the detailed hitch meshes.
+  Other layouts route the line ends directly to generated cleat locations.
+  The open end of each row omits the line to the missing finger.
+  Alongside cruisers use the pier side and deck height from the layout.
+* Line geometry stops at 35 m. Hull motion fades between 32 and 65 m.
+  Within 24 m, rolling hulls contribute short ripple trains through the
+  V4 water-touch table after wildlife. Classic water keeps hull movement
+  without these normal effects. Low quality keeps the slips empty.
+* Run `SailingSim.Visual.MooringMotion` for repeatable motion and tension
+  checks. Inspect with a fixed camera over several seconds in a breeze.
+
+## Activity on docks and piers
+
+Set top-level `"dock_life": true` in a lake's `.marina.json` to enable the
+dockside kit independently of the clubhouse and lawn. Rebuild the marina
+tiles with `WorldKitLibrary.bake_marina` and save the changed meshes after
+changing the flag or layout. If a site has no tile bake, it uses the same
+placement code at runtime. Existing lakes default to off.
+
+* `DockLife::Visit` in `Source/SailingSim/Private/DockLife.h` locates gear
+  and sailors from one plan in local metres. Rows need at least 1.76 m of
+  width and 3.4 m between fingers. Up to four groups sit along each row,
+  one every six bays. The home berth and its immediate neighbours stay clear.
+* Fixed piers and walks need at least 1.95 m of width. Up to three groups
+  per segment start at 14 m and repeat every 32 m. Placement skips nearby
+  gangway landings, short runs and structures replaced by scans.
+* Carts, tool chests, bags, coils, folded covers and rail towels share the
+  marina material sections. Berthed boats use the existing tented cover
+  and flaked mainsail variants with adjacent slip variation.
+* High and Ultra add up to eight sailors per marina in placement order.
+  They use the lightweight crew skeleton, hand targets and idle motion.
+  Animation updates only while rendered and the figures cull at 155 m.
+  This scenery does not participate in navigation or collision.
+
+Check any additional site-specific ladders and custom fittings visually.
+Run `SailingSim.Lake.MarinaActivity` and `SailingSim.Visual.SlipWear` when
+changing the placement rules.
+
+## Waterfront buildings and club grounds
+
+Set the top-level `"club_details": true` in a lake's `.marina.json` to use the
+finished clubhouse, pool deck and nearby residential trim. Omit it to retain
+the original kit. RayHubbard is the first enabled lake. The renderer uses
+building kinds, centres, headings and sizes in metres. It does not look up
+Rush Creek IDs or change dock collision.
+
+* Orient the clubhouse ridge along local X with the porch facing +Y.
+  The standard plan has an 18 m porch, a rear door at X = −11 m and a
+  parking entrance on +X. Use a footprint at least 24 × 10 m and check
+  setbacks for the picnic lawn and paths. For a different floor plan,
+  adjust the door and porch layout in `BuildClubGrounds` and the matching
+  trim, steps and planting gaps in `ClubDetails.h` together.
+* Pool coping follows the water rectangle. Pools at least 9 × 4.8 m
+  get parasols and loungers. Leave clear deck space at both short ends.
+* Only full-detail houses within 175 m of a marina building get the extra
+  window trim and seeded shutter variants.
+
+When changing finishes, rebuild the shared house materials with
+`MATERIALS_ONLY=build_house_kit_materials` in `scripts/make_materials.py`.
+After enabling a site, run `WorldKitLibrary.bake_marina` and
+`WorldKitLibrary.bake_houses` with the lake key and save changed tiles.
+Check the entrances at ground level and the roof from sailing height.
+The `SailingSim.Lake.MarinaDetails` test exercises both kit settings.
+
+### Lawn, equipment and parking
+
+Add `"club_grounds": true` alongside `"club_details": true` for the
+furnished grounds. Leave it off for sites that only need the architecture.
+The parts in `ClubGrounds.h` use the building's coordinate frame in metres.
+For another standard plan, check these clearances before baking.
+
+* The kayak rack sits 6.45 m past the parking end wall, opposite the
+  first few parking spaces. Allow a 5 m run parallel to that wall.
+* Five cars occupy spaces 1, 3, 4, 6 and 8 in the existing eight-stall row.
+  Their positions follow the stall centre, spacing and terrain height.
+* The DOCKS sign assumes the approach leads left toward the docks.
+  Check the direction and adjust the arrow or lettering for other layouts.
+* The three borders use the same endpoints for the masonry and High/Ultra
+  plants. Check these against trees, roads and site-specific structures.
+
+The terrain uses UV0.x above 1 only inside a fully mown club lawn. The
+first extra unit controls lawn variation and the second controls traffic
+wear. Other terrain retains its original 0–1 mowing mask. The lawn shader
+uses the existing grass scans and noise. The low-quality terrain fallback
+does not show the new wear. If the plan changes, update the walking routes
+in `FMownSource::LawnDetail` to match. Regenerate `M_Ground.hlsl` from
+`Tools/envloop/ground/ground_hlsl.py` after shader edits, update `M_Ground`
+with `GROUND_SHADER_ONLY=1` in `scripts/import_ground.py`, and bake the
+marina tiles after geometry edits. No additional physics obstacles are needed.
+
+## Connecting the bank to inland trees
+
+In a lake's `.marina.json`, set `grove_cover` and `shrub_cover` inside `shore_habitat`. Both are probabilities from 0 to 1 and default to zero. Rush Creek uses 0.73 and 0.86. The first controls additional regional trees, the second controls shrubs, saplings and grass at the margins. The earlier `understory` field controls the smaller ferns and grass growing on the bank itself.
+
+High and Ultra select groups within `reach_m` of the marina bounds. Elevations are relative to normal pool so seasonal drawdown leaves trees on land. Tilted banks need water downhill and higher land inland. Stable site keys, separation between groups and structure clearances keep views open. The terrain material transitions from lawn to rough grass at each centre. Each marina has a budget of 80 groups with up to three trees and 35 smaller plants per group.
+
+Trees use `TreeRegionFor` and the lake's existing species mix. Check the shared holly, dogwood, coralberry, elm and cedar set before enabling shrubs in a new biome. To rebuild the close canopy after the leaf atlas is imported, run `scripts/make_materials.py` in Unreal with `MATERIALS_ONLY=build_grove_crown`. The material applies to near trees throughout a location with generated grove trees. The middle and distant trees retain their opaque crowns.
+
+## Natural banks at marinas
+
+Set the optional fields below in the lake's `shore_habitat` object in `<Lake>.marina.json`. These examples use Rush Creek values. Each setting ranges from 0 to 1 and defaults to zero.
+
+| Field | Example | Placement |
+| --- | --- | --- |
+| `rooted_cuts` | 0.64 | Scalloped clay ledges with branching roots on sloping ground 27–92 cm above normal pool |
+| `driftwood` | 0.54 | Scanned trunks aligned with the local contour near the water, at least 6.8 m apart |
+| `understory` | 0.78 | Short grass along the lips of cuts and groups of grass and ferns above the strand line |
+
+These weights select candidate sites. Spacing, terrain and budgets determine the resulting density. Use `reach_m` to bound the search around the marina and `bank_top_m` to limit planting height. Check both close views and a wider view at normal pool. Use low water to verify the pieces remain at their original locations. Keep the regional ground material, tree bark material and scanned plants and trunks available in the project. The High and Ultra paths build visual geometry only. Unconfigured locations retain their previous shore dressing.
+
+## Reusing the rock and bank geometry
+
+For a marina, add these optional settings inside `shore_habitat` in the lake's `.marina.json`. Rush Creek uses the values below.
+
+| Setting | Value | Effect |
+| --- | --- | --- |
+| `armour_m` | 0.87 | Nominal rock size in metres, from 0.45 to 1.6. The generated breakwater follows each line's width and height. |
+| `shingle_cover` | 0.82 | Fraction of selected habitat patches receiving fine gravel or low grass. Set `stone_cover` and `grass_cover` to select those patches. |
+
+Omit both to keep existing geometry. High and Ultra use six instanced Rock Moss Set 01 scans from the shore kit. The breakwater falls back to procedural rock if a scan or its material is missing. Replacement structures retain priority. These are visual instances without collision.
+
+The ground pack's `bank_weathering` controls the gravel and silt blend. Regenerate `M_Ground.hlsl` with `Tools/envloop/ground/ground_hlsl.py` for the desired pack. Run `scripts/import_ground.py` in Unreal with `GROUND_SHADER_ONLY=1` to update the existing ground shader and build `M_BankStone` after importing the shore scans. The stone material uses the shared water level, wave height and rain parameters.
+
+## Enabling shoreline interaction at another lake
+
+Add an optional top-level field to the lake generator and its exported JSON. These are the Ray Hubbard settings.
+
+```json
+{
+  "shore_water": {
+    "bank_wash": 0.88,
+    "bed_clarity": 0.72,
+    "dock_shelter": 0.9,
+    "rock_turbulence": 0.95
+  }
+}
+```
+
+Each control ranges from zero to one. Start with bank wash and clarity using the lake's terrain depths. Check the shallowest bank in both light and strong wind. For dock shelter and rock turbulence, supply marina obstacle lines for docks, moored boats and breakwaters. Individual decorative meshes do not automatically create contact zones.
+
+High and Ultra use this profile with Water V4. Omitting the profile retains the previous rendering. The local contact texture refreshes with the shore depth field and keeps the original bed separate from obstacles. The wave solver still receives the same depths. Use `-SailingClassicShore` to compare against the older fixed wet band with moving wash disabled.
+
 Bean, Dec 2 2026: "there are no waves lapping at the shore, the water just meets the shore and stops."
 Plan: the Claude Doc "Shoreline wave action plan". Moving sketch of the maths: the "Shoreline Motion Preview" artifact
 (source kept in the project files as `shoreline-waves/shoreline-motion-preview.html`).

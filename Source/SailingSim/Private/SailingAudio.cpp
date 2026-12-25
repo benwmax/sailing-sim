@@ -356,6 +356,8 @@ int32 USailingSynthWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSa
 	const float MBow = On(ESailingCue::BowWave), MSlap = On(ESailingCue::HullSlap), MWinch = On(ESailingCue::Winch), MSheet = On(ESailingCue::SheetBlock);
 	const float MHalyard = On(ESailingCue::HalyardSlap), MDeck = On(ESailingCue::RainDeck), MWater = On(ESailingCue::RainWater), MSquall = On(ESailingCue::SquallHiss);
 	const float MThunder = On(ESailingCue::Thunder);
+	const float TBand = Params.HurricaneBand.load(), TWall = Params.HurricaneWall.load();
+	const bool bRoar = Roar.Active(TBand, TWall);
 
 	for (int32 I = 0; I < NumSamples; ++I)
 	{
@@ -474,6 +476,10 @@ int32 USailingSynthWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSa
 		MixWeather += SailDropBand.Process(WhiteN * SailDropEnv, 2.f * PI * 750.f / Sr, 0.5f) * 0.12f * Rs;
 		// A squall coming across the water: a broad hiss, the rain and the wind's roar, rising as it nears.
 		MixWeather += (SquallBand.Process(WhiteN, 2.f * PI * 3500.f / Sr, 0.9f) * 0.05f + SquallBand2.Process(PinkN, 2.f * PI * 600.f / Sr, 0.8f) * 0.08f) * Sq * Sq * MSquall;
+
+		// Follow the rigging's gusts more gently. The pack replaces ordinary
+		// wind and rain, but has no hurricane layer of its own.
+		if (bRoar) MixWeather += Roar.Sample(TBand, TWall) * (0.6f + 0.4f * Bf);
 
 		// Thunder: a rolling low rumble, and a crack for a close strike.
 		MixWeather += ThunderLow.Low(BrownN, 2.f * PI * 70.f / Sr) * 2.2f * Th * MThunder;
@@ -636,7 +642,7 @@ UAudioComponent* SailingSound::MakeWorldSound(UObject* Owner, USceneComponent* P
 {
 	OutSynth = NewObject<USailingWorldSynth>(Owner);
 	OutSynth->Kind = Kind;
-	OutSynth->Seed = uint32(Owner->GetUniqueID()) * 7919u + uint32(Kind);
+	OutSynth->Seed = uint32(Owner->GetUniqueID()) * 7919u + uint32(Kind) + (Kind == EWorldSound::MarinaHalyards ? Parent->GetUniqueID() : 0u);
 	UAudioComponent* A = NewObject<UAudioComponent>(Owner);
 	A->SetupAttachment(Parent);
 	A->bAutoActivate = false;
@@ -957,7 +963,9 @@ void USailingSoundscape::BeginPlay()
 	Super::BeginPlay();
 	AActor* Owner = GetOwner();
 	if (!Owner || !Owner->GetRootComponent()) return;
-	for (int32 K = 0; K < 4; ++K)
+	const auto* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	const bool Marina = GM && !GM->GetLake().GuestQuay.IsEmpty();
+	for (int32 K = 0; K < (Marina ? 3 : 4); ++K)
 	{
 		USceneComponent* At = NewObject<USceneComponent>(Owner);
 		At->SetupAttachment(Owner->GetRootComponent());
@@ -966,7 +974,8 @@ void USailingSoundscape::BeginPlay()
 		At->RegisterComponent();
 		USailingWorldSynth* Voice = nullptr;
 		// Heard across a cove (natural falloff to 600 m, none inside 30 m), dulled by distance.
-		SailingSound::MakeWorldSound(Owner, At, EWorldSound::ShoreLife, 600.f, Voice);
+		const EWorldSound Kind = Marina ? (K == 2 ? EWorldSound::Gulls : EWorldSound::MarinaHalyards) : EWorldSound::ShoreLife;
+		SailingSound::MakeWorldSound(Owner, At, Kind, Marina ? (K == 2 ? 320.f : 195.f) : 600.f, Voice);
 		if (Voice) Voice->Level = 0.f;
 		Points.Add(At);
 		Voices.Add(Voice);
@@ -978,6 +987,35 @@ void USailingSoundscape::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	static SailingArgs::FCachedFlag NoShoreLife(TEXT("SailingNoShoreLife"));
 	const ASailingGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ASailingGameMode>() : nullptr;
+	// The coastal passage has two rigging sources and one daytime gull
+	// source. Reproject their fixed map positions after every origin shift.
+	if (GM && !NoShoreLife.Get() && !GM->GetLake().GuestQuay.IsEmpty() && Voices.Num() == 3)
+	{
+		const FLakeData& Coast = GM->GetLake();
+		const auto* Face = Coast.NearestGuestFace(SailingFrame::ToMap(GetWorld(),GetOwner()->GetActorLocation()), 450.);
+		if (!Face)
+		{
+			for (USailingWorldSynth* Voice : Voices) if (Voice) Voice->Level = 0.f;
+			return;
+		}
+		const FVector2D Bend = (Face->A + Face->B)*.5;
+		const FVector2D Along = (Face->B - Face->A).GetSafeNormal();
+		const float Wind = float(GM->GetWind().VelocityAt(Sailing::Vec3(Bend.X,Bend.Y,8.), GM->GetSimTime()).LengthXY());
+		double Sun = 0., Az = 0.;
+		ASailingEnvironment::SunPosition(GM->GetDrawnHour(), GM->GetDayOfYear(), Coast.Latitude, Coast.Longitude, GM->GetUtcOffsetHours(), Sun, Az);
+		for (int K = 0; K < Voices.Num(); ++K)
+		{
+			auto* V = Voices[K].Get();
+			if (!V) continue;
+			const bool Gull = K == 2;
+			const FVector2D P = Gull ? Bend + FVector2D(13,10) : Bend + Along * (K ? 33. : -33.) + FVector2D(Along.Y,-Along.X)*4.;
+			Points[K]->SetWorldLocation(SailingFrame::ToWorld(GetWorld(), P.X,P.Y, Gull ? 12. : 5.));
+			V->Rate = Gull ? FMath::Clamp(1.f-Wind/12.f,.2f,1.f) : FMath::Clamp(Wind/9.f,0.f,1.f);
+			V->Level = Gull ? .58f * FMath::Clamp(float(Sun+4.)/10.f,0.f,1.f) * (1.f-float(GM->GetWeatherState().Rain))
+				: .72f * FMath::Clamp((Wind-1.f)/6.f,0.f,1.f);
+		}
+		return;
+	}
 	const bool bOn = GM && GM->GetLake().IsLoaded() && !GM->GetLake().IsCoast() && !NoShoreLife.Get();
 	if (!bOn)
 	{

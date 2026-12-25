@@ -11,8 +11,12 @@
 #include "CourseMarks.h"
 #include "GreenWater.h"
 #include "GaleSpray.h"
+#include "RopeDrape.h"
 #include "SailingFrame.h"
+#include "HR69Rig.h"
+#include "HR69Platform.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "BenchRunner.h"
 #include "CrewAnimInstance.h"
 #include "CrewMotion.h"
@@ -25,6 +29,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "BoatLivery.h"
 #include "BoatPacks.h"
+#include "FleetDeck.h"
 #include "HullName.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -33,6 +38,8 @@
 #include "SailingSettings.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "RHI.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -40,6 +47,8 @@
 #include "BowWave4.h"
 #include "WaterSurface.h"
 #include "BowSheet.h"
+#include "BowSplit.h"
+#include "BowSplitSwitch.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/Engine.h"
@@ -52,6 +61,7 @@
 #include "Async/Future.h"
 #include "Async/ParallelFor.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "DeckRunoff.h"
 
 #include <cmath>
 
@@ -68,9 +78,12 @@ namespace
 	namespace RopeLook
 	{
 		constexpr uint8 Mainsheet = 0;      // white with red flecks (TX 7295 EC, Bean's lesson photos)
-		constexpr uint8 JibPort = 1;        // red with white flecks
-		constexpr uint8 JibStbd = 2;        // green with white flecks
+		constexpr uint8 JibPort = 1;        // port sheet role, even when the two sides share a cover
+		constexpr uint8 JibStbd = 2;        // starboard sheet role
 		constexpr uint8 Vang = 5;           // blue/white mix
+		constexpr uint8 Whipping = 4;      // white twine with blue flecks
+		constexpr uint8 CutEnd = 12;        // dark, sealed polyester
+		constexpr uint8 Ocean = 11;         // ocean blue with silver tracer, matching the 69's primary wraps
 		constexpr uint8 Plain = 255;
 	}
 
@@ -91,6 +104,10 @@ namespace
 		// Rig clearance: how far each ring of the tube is lifted to lie over the boat instead of through it (a lazy sheet
 		// over the cabin top, a sheet led up to a coachroof winch). AI boats' lines only (the classic lay); BridgeSupports.
 		float Lift[kLineSegments + 1] = {};
+		// The classic lay's sideways step (option A, Codex's choice on Dec 16): how far each ring is moved across the line, level in her
+		// frame, to pass a sailor's limb that stands in its free sag rather than climb over it. Only rings whose free point is
+		// inside a crew member's flesh, only as far as clears it. AI boats' lines only.
+		FVector2f Side[kLineSegments + 1] = {};
 		// Rope lay (the player's boat, docs/rope-lay): where this line runs on into the next line of the same rope (the
 		// one starting within 3 cm of its end, in the same look), the radius it bends on there (a lead block's sheave, the
 		// pass over the cabin top, a cam's fairlead; 0: it doesn't run on), and an explicit path that replaces the lay
@@ -99,6 +116,7 @@ namespace
 		TArray<FVector> Path;
 		// Rope realism 2: the Path's points are the rings themselves (a knot, baked with its own spacing): Path.Num() rings.
 		bool bPathRings = false;
+		bool bWhipTail = false; // exposed figure-eight end only
 		// Rope physics (docs/rope-sim/): which piece of loose rope the line belongs to. 0: one of its own, known by its name,
 		// its look and its place among the lines like it. Lines that follow one another in a rope with the same number are
 		// one piece end to end (a lazy sheet's two lines over the cabin top), and the number stays with the rope when the
@@ -112,12 +130,16 @@ namespace
 	 *  kLineSides on AI boats, which keep the free curve and the old drape. */
 	constexpr int32 kRopeRings = 24;
 	constexpr int32 kRopeSides = 12;
+	constexpr int32 kWhipTurns = 8;
+	constexpr int32 kWhipProfile = 4;
+	constexpr int32 kWhipVerts = kRopeSides + (kWhipTurns * kRopeSides + 1) * kWhipProfile;
+	static_assert(kRopeSides % (2 * (kWhipProfile - 1)) == 0);
 
 	/** Rope lay: the jib sheet winches' drums (cm) on the boats whose sheets go to a winch (build_fleet.py winch(): the
 	 *  kit's Winch16 drum, 3.2 cm, scaled to the catalogue size), 0 for none (the J/22's cam cleat, the Hobie's cars). */
 	float JibWinchDrumCm(EBoatType Type)
 	{
-		// (the sockets: JibWinch_ is 8 cm over the winch's base on the monohulls and the Corsair, 6 cm on the Lagoon's roof)
+		// (the sockets: JibWinch_ is 8 cm over the winch's base on the monohulls and the Corsair, 6 cm on the cruising cat's roof)
 		switch (Type)
 		{
 		case EBoatType::Catalina22: case EBoatType::Corsair880: return 3.2f;   // size 16
@@ -127,7 +149,7 @@ namespace
 		}
 	}
 
-	/** Rope lay: how far the JibWinch_ socket is over the winch's base (build_fleet.py: deck + 8 cm, the Lagoon's roof + 6). */
+	/** Rope lay: how far the JibWinch_ socket is over the winch's base (build_fleet.py: deck + 8 cm, the cruising cat's roof + 6). */
 	double WinchBaseDropCm(EBoatType Type) { return Type == EBoatType::Lagoon42 ? 6.0 : 8.0; }
 
 	inline Vec3 ToVec3(const FVector& V) { return Vec3(V.X, V.Y, V.Z); }
@@ -136,33 +158,14 @@ namespace
 	FVector LinePoint(const FRigLine& L, const FVector& Sag, int32 I)
 	{
 		const float T = float(I) / kLineSegments;
-		return L.A + (L.B - L.A) * T + Sag * (4.f * T * (1.f - T)) + FVector(0.f, 0.f, L.Lift[I]);
+		return L.A + (L.B - L.A) * T + Sag * (4.f * T * (1.f - T)) + FVector(L.Side[I].X, L.Side[I].Y, L.Lift[I]);
 	}
 
 	/** The classic lay's drape (AI boats, ghosts, -SailingClassicRopes): a rope under tension bridges the things it rests
 	 *  on. A single lifted ring made a spike in the rope; instead the lift follows its upper convex hull between contacts,
 	 *  which keeps the free parabola's curve between them. It only raises rings, and both fittings stay where they are.
-	 *  (Ported from codex/sheet-hull-clearance 01036d175; docs/sheet-clearance.) */
-	void BridgeSupports(FRigLine& L)
-	{
-		int32 Support[kLineSegments + 1];
-		int32 Count = 0;
-		for (int32 I = 0; I <= kLineSegments; ++I)
-		{
-			while (Count >= 2)
-			{
-				const int32 A = Support[Count - 2], B = Support[Count - 1];
-				if ((L.Lift[B] - L.Lift[A]) * (I - B) > (L.Lift[I] - L.Lift[B]) * (B - A)) break;
-				--Count;
-			}
-			Support[Count++] = I;
-		}
-		for (int32 K = 1; K < Count; ++K)
-		{
-			const int32 A = Support[K - 1], B = Support[K];
-			for (int32 I = A + 1; I < B; ++I) L.Lift[I] = FMath::Lerp(L.Lift[A], L.Lift[B], float(I - A) / (B - A));
-		}
-	}
+	 *  (Ported from codex/sheet-hull-clearance 01036d175; docs/sheet-clearance. Sailing::BridgeLift, RopeDrape.h.) */
+	void BridgeSupports(FRigLine& L) { Sailing::BridgeLift(L.Lift, kLineSegments); }
 
 	/** Mid-span sag of a line of length L with a small extra length fraction e: a parabola with e = 8/3 (s/L)^2. */
 	float SagFor(float LengthCm, float Slack)
@@ -248,7 +251,8 @@ namespace
 			Prev = C;
 			// Along the sagged curve: the parabola's derivative (and the drape's, between its neighbours).
 			const FVector Along = (D + Sag * (4.f - 8.f * T)).GetSafeNormal()
-				+ FVector(0.f, 0.f, (L.Lift[FMath::Min(I + 1, kLineSegments)] - L.Lift[FMath::Max(I - 1, 0)]) / FMath::Max(2.f * Len / kLineSegments, 1.f));
+				+ FVector(L.Side[FMath::Min(I + 1, kLineSegments)].X - L.Side[FMath::Max(I - 1, 0)].X, L.Side[FMath::Min(I + 1, kLineSegments)].Y - L.Side[FMath::Max(I - 1, 0)].Y,
+					L.Lift[FMath::Min(I + 1, kLineSegments)] - L.Lift[FMath::Max(I - 1, 0)]) / FMath::Max(2.f * Len / kLineSegments, 1.f);
 			const FProcMeshTangent Tangent(Along.GetSafeNormal(), false);
 			const float UArc = Arc / Lay;
 			const float R = RingRadius(L.RadiusCm, C, Widen);
@@ -331,12 +335,20 @@ namespace
 	/** Rope lay: how many rings a line of the player's boat has (fixed for the line, so the mesh keeps its vertex count). */
 	int32 RopeRingCount(const FRigLine& L) { return L.bPathRings ? L.Path.Num() : kRopeRings + 1; }
 
+	// Both axes must agree at a handoff. Transporting only U left a wedge of daylight between
+	// the last ring of the straight lead and the first ring of the helical winch turns.
+	struct FRopeFrame
+	{
+		FVector Along = FVector::ZeroVector;
+		FVector U = FVector::ZeroVector;
+	};
+
 	/** Rope lay (docs/rope-lay): a rope through its laid rings (kRopeSides round), carried along by parallel transport so
 	 *  the braid doesn't twist. U = (UStartCm + arc) over one lay of the cover, so where a sheet runs on from one line to
 	 *  the next (through a block) its braid does too, and trimming moves it; the start is kept to its fraction (the texture
 	 *  repeats every lay). Widened to the on-screen minimum ring by ring as AppendTube does. */
 	void AppendRingTube(const std::vector<Vec3>& Rings, float RadiusCm, double UStartCm, float LayDiameters, uint8 Look,
-		const FLineWidening& Widen, FTubeStreams& Out, bool bTris, FVector* InOutFrame = nullptr)
+		const FLineWidening& Widen, FTubeStreams& Out, bool bTris, bool bWhipTail, FRopeFrame* InOutFrame = nullptr)
 	{
 		struct FSides
 		{
@@ -358,15 +370,16 @@ namespace
 		const double U0 = FMath::Frac(UStartCm / Lay);
 		FVector Along = N >= 2 ? (ToFVector(Rings[1]) - ToFVector(Rings[0])).GetSafeNormal() : FVector::ForwardVector;
 		if (Along.IsNearlyZero()) Along = FVector::ForwardVector;
-		// (InOutFrame: the last ring's frame of the line this one runs on from, so the braid's seam doesn't jump at a block)
-		FVector U = InOutFrame && !InOutFrame->IsNearlyZero() ? (*InOutFrame - FVector::DotProduct(*InOutFrame, Along) * Along).GetSafeNormal() : FVector::ZeroVector;
+		const bool bJoin = InOutFrame && !InOutFrame->Along.IsNearlyZero();
+		if (bJoin) Along = InOutFrame->Along;
+		FVector U = bJoin ? InOutFrame->U : FVector::ZeroVector;
 		if (U.IsNearlyZero()) U = FVector::CrossProduct(Along, FMath::Abs(Along.Z) < 0.9 ? FVector::UpVector : FVector::ForwardVector).GetSafeNormal();
 		double Arc = 0.0;
 		for (int32 I = 0; I < N; ++I)
 		{
 			const FVector C = ToFVector(Rings[I]);
 			FVector NewAlong = (ToFVector(Rings[FMath::Min(I + 1, N - 1)]) - ToFVector(Rings[FMath::Max(I - 1, 0)])).GetSafeNormal();
-			if (NewAlong.IsNearlyZero()) NewAlong = Along;
+			if ((I == 0 && bJoin) || NewAlong.IsNearlyZero()) NewAlong = Along;
 			U = (U - FVector::DotProduct(U, NewAlong) * NewAlong).GetSafeNormal();   // parallel transport
 			if (U.IsNearlyZero()) U = FVector::CrossProduct(NewAlong, FMath::Abs(NewAlong.Z) < 0.9 ? FVector::UpVector : FVector::ForwardVector).GetSafeNormal();
 			Along = NewAlong;
@@ -385,7 +398,55 @@ namespace
 				Out.Tangents.Add(Tangent);
 			}
 		}
-		if (InOutFrame) *InOutFrame = U;
+		if (InOutFrame) *InOutFrame = { Along, U };
+		if (bWhipTail && N >= 2)
+		{
+			// Veyrholm stopper: a sealed end and eight close turns of waxed twine centred .65 diameters
+			// back from the cut. Follow the last laid ring, including its on-screen widening. Only draw
+			// the exposed half of each turn. The underside is inside the rope.
+			const FVector End = ToFVector(Rings.back());
+			const float R = RingRadius(RadiusCm, End, Widen);
+			const FVector W = FVector::CrossProduct(Along, U);
+			const int32 Cap = Out.Verts.Num();
+			for (int32 K = 0; K < kRopeSides; ++K)
+			{
+				Out.Verts.Add(End + (U * Ring.Cos[K] + W * Ring.Sin[K]) * R);
+				Out.Normals.Add(Along);
+				Out.Tangents.Add(FProcMeshTangent(U, false));
+				Out.UV0.Emplace(.5 + .1 * Ring.Cos[K], .5 + .1 * Ring.Sin[K]);
+				if (bTris) Out.Colors.Emplace(LookRed(RopeLook::CutEnd), 0.f, 0.f, 1.f);
+			}
+			if (bTris)
+			{
+				for (int32 K = 1; K + 1 < kRopeSides; ++K) Out.Tris.Append({ Cap, Cap + K + 1, Cap + K });
+			}
+
+			constexpr float Pitch = .19f; // in rope radii
+			const int32 Start = Out.Verts.Num();
+			for (int32 I = 0; I <= kWhipTurns * kRopeSides; ++I)
+			{
+				const float T = float(I) / kRopeSides;
+				const int32 K = I % kRopeSides;
+				const FVector Radial = U * Ring.Cos[K] + W * Ring.Sin[K];
+				const FVector Around = W * Ring.Cos[K] - U * Ring.Sin[K];
+				const FVector C = End + R * (Radial + Along * (Pitch * (T - .5f * kWhipTurns) - 1.3f));
+				const FProcMeshTangent Tangent(Around, false);
+				for (int32 J = 0; J < kWhipProfile; ++J)
+				{
+					const int32 A = J * kRopeSides / (2 * (kWhipProfile - 1)); // 0, 60, 120 and 180 degrees
+					const FVector Normal = Radial * Ring.Sin[A] - Along * Ring.Cos[A];
+					Out.Verts.Add(C + (.515f * Pitch * R) * Normal);
+					Out.Normals.Add(Normal);
+					Out.Tangents.Add(Tangent);
+					Out.UV0.Emplace(2.f * PI * T / (5.f * Pitch), float(J) / (2 * (kWhipProfile - 1)));
+					if (!bTris) continue;
+					Out.Colors.Emplace(LookRed(RopeLook::Whipping), 0.f, 0.f, 1.f);
+					if (I == 0 || J == 0) continue;
+					const int32 B = Start + I * kWhipProfile + J;
+					Out.Tris.Append({ B - kWhipProfile - 1, B - kWhipProfile, B, B - kWhipProfile - 1, B, B - 1 });
+				}
+			}
+		}
 		if (!bTris) return;
 		constexpr int32 RingVerts = kRopeSides + 1;
 		for (int32 I = 0; I + 1 < N; ++I)
@@ -598,13 +659,34 @@ namespace
 				}
 				else
 				{
-					RopeLay::PlaceRings(Dense[K], kRopeRings, 0.35, Rings[K]);
+					// (A loose rope's line can be metres long and wrap a sailor's hips on the way: its rings are packed harder
+					// where it bends, or the straight spans between them cut the wrap's chord through the body, which no lift
+					// clears against an upright trunk: Bluebonnet's lazy jib sheet, SailingSim.Visual.SheetClearance.)
+					RopeLay::PlaceRings(Dense[K], kRopeRings, Loosened[K] ? 1.5 : 0.35, Rings[K]);
 				}
 				// (a line that touched nothing, near no sailor and clear of the lifelines has no span to check; a loose rope's
 				// rings are always checked: its own boat is the lay's grown by a cell, and nothing of the crew is thin to it)
 				if (Laid[K] && (Lifted[K] || Near[K].Num() > 0 || Reaches[K] || Loosened[K]))
 				{
 					const FRigLine& L = Ropes[K];
+					// A loose rope's line is the stretch of the rope the length split gave it, not its lay's chord: the crew
+					// near it are found along that (Bluebonnet's lazy jib sheet, on a tack, lay its stretch over a sailor's knee
+					// 9 m from its line's chord, and the rings, never told of the knee, cut through it:
+					// SailingSim.Visual.SheetClearance).
+					if (Loosened[K] && Dense[K].size() >= 2)
+					{
+						FRigLine Stretch = L;
+						Stretch.A = ToFVector(Dense[K].front().P);
+						Stretch.B = ToFVector(Dense[K].back().P);
+						FVector Off = FVector::ZeroVector;
+						for (const RopeLay::FPoint& DP : Dense[K])
+						{
+							const FVector Pt = ToFVector(DP.P);
+							const FVector Dv = Pt - FMath::ClosestPointOnSegment(Pt, Stretch.A, Stretch.B);
+							if (Dv.SizeSquared() > Off.SizeSquared()) Off = Dv;
+						}
+						Reaches[K] = Context(Stretch, Off, Near[K]) || Reaches[K];
+					}
 					auto InLine = [&](const Vec3& P) { return Blocked(L, Near[K], Reaches[K], ToFVector(P)); };
 					// (a line across the lifelines every 0.9 cm against the wires grown by half a centimetre: no piece that short
 					// steps over one, SailingSim.Visual.RopeLay.OverALifeline)
@@ -711,19 +793,47 @@ bool ASailboatPawn::UseHobie16Hero(EBoatType Type) const
 	return FPackageName::DoesPackageExist(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_Hull"));
 }
 
+// Fixed fittings share the hull pivot. Only load them on the matching full-size model.
+FSoftObjectPath ASailboatPawn::DeckFittingsPath(EBoatType Type) const
+{
+	// The trimaran carries its seats and netting on this mesh.
+	if ((bTrafficBoat || bGhost) && !bGalleryDisplay && Type != EBoatType::Corsair880) return {};
+	if ((Type == EBoatType::Catalina22 && !UseC22Hero(Type)) ||
+		(Type == EBoatType::Hobie16 && !UseHobie16Hero(Type)) ||
+		(Type == EBoatType::J22 && FParse::Param(SailingArgs::Dev(), TEXT("SailingClassicJ22")))) return {};
+
+	// Tools/blender/build_deck_fittings.py, indexed by EBoatType.
+	static const TCHAR* const Names[] = {
+		TEXT("J22"), nullptr, nullptr, TEXT("Catalina22"), nullptr, TEXT("Hobie16"),
+		TEXT("Corsair880"), nullptr, TEXT("Maxi"), TEXT("Bluebonnet"), TEXT("Commonwealth"), TEXT("Moth"), nullptr
+	};
+	static_assert(UE_ARRAY_COUNT(Names) == int32(EBoatType::Count));
+	if (uint32(Type) >= uint32(EBoatType::Count) || !Names[int32(Type)]) return {};
+	const FString Name = FString::Printf(TEXT("SM_%s_Fittings"), Names[int32(Type)]);
+	const FString Package = TEXT("/Game/Boats/Detail/Fittings/") + Name;
+	return FPackageName::DoesPackageExist(Package) ? FSoftObjectPath(Package + TEXT(".") + Name) : FSoftObjectPath();
+}
+
 TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 {
 	// The same paths ModelMeshesFor loads (keep them in step): the showroom loads them asynchronously before SetBoat.
 	// A ship drawn from her export (the frigate) loads all of hers, every stage's parts (ShipModelAssetPaths).
-	if (Sailing::IsSquareRigged(Type)) return ShipModelAssetPaths(FBoatConfig::Make(Type).Name);
 	TArray<FSoftObjectPath> Paths;
+	const FSoftObjectPath Fittings = DeckFittingsPath(Type);
+	if (Fittings.IsValid()) Paths.Add(Fittings);
+	if (Sailing::IsSquareRigged(Type))
+	{
+		Paths.Append(ShipModelAssetPaths(FBoatConfig::Make(Type).Name));
+		return Paths;
+	}
 	if (UseC22Hero(Type))
 	{
+		Paths.Add(FleetDeck::VisibilityPath(TEXT("C22Hero")));
 		for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder") })
 		{
 			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/C22Hero/SM_C22Hero_%s.SM_C22Hero_%s"), Part, Part)));
 		}
-		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Keel"), TEXT("RudderBlade") })
+		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Glass"), TEXT("Keel"), TEXT("RudderBlade"), TEXT("Car") })
 		{
 			if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Boats/C22Hero/SM_C22Hero_%s"), Part))) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/C22Hero/SM_C22Hero_%s.SM_C22Hero_%s"), Part, Part)));
 		}
@@ -731,6 +841,7 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	}
 	if (UseHobie16Hero(Type))
 	{
+		Paths.Add(FleetDeck::VisibilityPath(TEXT("Hobie16Hero")));
 		for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder") })
 		{
 			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/Hobie16Hero/SM_Hobie16Hero_%s.SM_Hobie16Hero_%s"), Part, Part)));
@@ -757,6 +868,7 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	if (Type == EBoatType::Moth)
 	{
 		if (!FPackageName::DoesPackageExist(TEXT("/Game/Boats/Moth/SM_Moth_Hull")) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return Paths;
+		Paths.Add(FleetDeck::VisibilityPath(TEXT("Moth")));
 		for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder"), TEXT("Elevator"), TEXT("Flap"), TEXT("Wand"), TEXT("Rigging") })
 		{
 			const FString Path = FString::Printf(TEXT("/Game/Boats/Moth/SM_Moth_%s"), Part);
@@ -764,11 +876,14 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 		}
 		return Paths;
 	}
-	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet") };
+	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet"), nullptr, nullptr, TEXT("HR69") };   // (the frigate and the moth load their own above)
+	static_assert(UE_ARRAY_COUNT(BoatTags) == int32(EBoatType::Count), "indexed by EBoatType");
 	if (int32(Type) <= 0 || int32(Type) >= int32(UE_ARRAY_COUNT(BoatTags)) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return Paths;
 	const TCHAR* Tag = BoatTags[int32(Type)];
+	if (!Tag) return Paths;
 	// Bluebonnet's parts come from her shipkit build (Tools/shipkit/jclass): until they are imported she is drawn from her config.
 	if (Type == EBoatType::Bluebonnet && !FPackageName::DoesPackageExist(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Hull"))) return Paths;
+	Paths.Add(FleetDeck::VisibilityPath(Tag));
 	for (const TCHAR* Part : { TEXT("Hull"), TEXT("Mast"), TEXT("Boom"), TEXT("Rudder") })
 	{
 		Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"), Tag, Tag, Part, Tag, Part)));
@@ -776,9 +891,27 @@ TArray<FSoftObjectPath> ASailboatPawn::ModelAssetPaths(EBoatType Type) const
 	// #618: a stowed tiller extension of its own (the Sunfish's), where the class has one.
 	const FString Ext = FString::Printf(TEXT("/Game/Boats/%s/SM_%s_TillerExt"), Tag, Tag);
 	if (FPackageName::DoesPackageExist(Ext)) Paths.Add(FSoftObjectPath(Ext + FString::Printf(TEXT(".SM_%s_TillerExt"), Tag)));
+	if (Type == EBoatType::Bluebonnet && FPackageName::DoesPackageExist(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Glass")))
+		Paths.Add(FSoftObjectPath(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Glass.SM_Bluebonnet_Glass")));
 	// J-Class 14: a wheel of its own (Bluebonnet's), where the class has one.
 	const FString Wheel = FString::Printf(TEXT("/Game/Boats/%s/SM_%s_Wheel"), Tag, Tag);
 	if (FPackageName::DoesPackageExist(Wheel)) Paths.Add(FSoftObjectPath(Wheel + FString::Printf(TEXT(".SM_%s_Wheel"), Tag)));
+	// The Veyrholm 69's cockpit assemblies (helm console with the live instruments, traveler car, mainsheet blocks) on every
+	// 69; her cabin and its glazing on the player's boat only.
+	if (Type == EBoatType::HR69)
+	{
+		for (const TCHAR* Part : { TEXT("Transom"), TEXT("Cockpit"), TEXT("Traveler"), TEXT("SheetBlock"), TEXT("ReturnBlock") })
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/HR69/SM_HR69_%s.SM_HR69_%s"), Part, Part)));
+	}
+	if (Type == EBoatType::HR69 && !bTrafficBoat && !bGhost)
+	{
+		Paths.Add(FSoftObjectPath(HR69Wipers::Link));
+		Paths.Add(FSoftObjectPath(HR69Wipers::Blade));
+		for (const TCHAR* Part : HR69Platform::Parts)
+			Paths.Add(FSoftObjectPath(HR69Platform::Path(Part)));
+		for (const TCHAR* Part : { TEXT("Interior"), TEXT("Glass") })
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Boats/HR69/SM_HR69_%s.SM_HR69_%s"), Part, Part)));
+	}
 	return Paths;
 }
 
@@ -833,6 +966,7 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 		M.Boom = LoadC22(TEXT("Boom"));
 		M.Rudder = LoadC22(TEXT("Rudder"));
 		// The cabin below (slice 7; optional: a build before it has none). Her ports are opaque CabinWindow, so no glass part.
+		if (FPackageName::DoesPackageExist(TEXT("/Game/Boats/C22Hero/SM_C22Hero_Glass"))) M.Glass = LoadC22(TEXT("Glass"));
 		if (FPackageName::DoesPackageExist(TEXT("/Game/Boats/C22Hero/SM_C22Hero_Interior")))
 		{
 			M.Interior = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, TEXT("/Game/Boats/C22Hero/SM_C22Hero_Interior.SM_C22Hero_Interior"), nullptr, LOAD_NoWarn | LOAD_Quiet));
@@ -843,6 +977,10 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 		{
 			M.Keel = LoadC22(TEXT("Keel"));
 			M.RudderBlade = LoadC22(TEXT("RudderBlade"));
+		}
+		if (FPackageName::DoesPackageExist(TEXT("/Game/Boats/C22Hero/SM_C22Hero_Car")))
+		{
+			M.Car = LoadC22(TEXT("Car"));
 		}
 		M.bOwnOutboard = true;      // on its bracket on the transom (keel_c22.py)
 		M.bTravelerBridge = false;  // her traveller is the build's own, across the cockpit (hardware_c22.py)
@@ -897,9 +1035,11 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	// prologue's maxi is the PC's hero model (Tools/boats/maxi/build_maxi.py, imported by import_boats.py `maxi`) on every
 	// boat: her deck gear is in the hull, the traveller lies on the cockpit floor, the diesel is inboard and her canted twin
 	// rudders are one blade, mirrored on the starboard stock.
-	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet") };
+	static const TCHAR* BoatTags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi"), TEXT("Bluebonnet"), nullptr, nullptr, TEXT("HR69") };   // (the frigate and the moth load their own above)
+	static_assert(UE_ARRAY_COUNT(BoatTags) == int32(EBoatType::Count), "indexed by EBoatType");
 	if (int32(Type) <= 0 || int32(Type) >= int32(UE_ARRAY_COUNT(BoatTags)) || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralBoats"))) return M;
 	const TCHAR* Tag = BoatTags[int32(Type)];
+	if (!Tag) return M;
 	if (Type == EBoatType::Bluebonnet && !FPackageName::DoesPackageExist(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Hull"))) return M;
 	auto Load = [Tag](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"), Tag, Tag, Part, Tag, Part)); };
 	M.Hull = Load(TEXT("Hull"));
@@ -909,6 +1049,8 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	if (!M.Hull || !M.Mast || !M.Boom || !M.Rudder) return FBoatModelMeshes();
 	// #618: the stowed tiller extension, a part of its own where the class has one (build_fleet.py: the Sunfish).
 	M.TillerExt = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, *FString::Printf(TEXT("/Game/Boats/%s/SM_%s_TillerExt.SM_%s_TillerExt"), Tag, Tag, Tag), nullptr, LOAD_NoWarn | LOAD_Quiet));
+	if (Type == EBoatType::Bluebonnet && FPackageName::DoesPackageExist(TEXT("/Game/Boats/Bluebonnet/SM_Bluebonnet_Glass")))
+		M.Glass = Load(TEXT("Glass"));
 	// J-Class 14: a wheel of its own that turns with the rudder (Bluebonnet's: export_game.py), where the class has one. (Only
 	// when the package exists, as ModelAssetPaths checks; the hull must carry WheelHub to hang it on.)
 	const FString WheelPath = FString::Printf(TEXT("/Game/Boats/%s/SM_%s_Wheel"), Tag, Tag);
@@ -916,7 +1058,35 @@ ASailboatPawn::FBoatModelMeshes ASailboatPawn::ModelMeshesFor(EBoatType Type) co
 	{
 		M.Wheel = Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr, *(WheelPath + FString::Printf(TEXT(".SM_%s_Wheel"), Tag)), nullptr, LOAD_NoWarn | LOAD_Quiet));
 	}
-	if (Type == EBoatType::Maxi)
+	// The Veyrholm 69's twin wheels (no WheelHub: RebuildBoatVisuals places one at each helm), cockpit assemblies, cabin and
+	// glazing.
+	if (Type == EBoatType::HR69 && !M.Wheel) M.Wheel = Load(TEXT("Wheel"));
+	if (Type == EBoatType::HR69)
+	{
+		M.Cockpit = Load(TEXT("Cockpit"));
+		M.Transom = Load(TEXT("Transom"));
+		M.Traveler = Load(TEXT("Traveler"));
+		M.SheetBlock = Load(TEXT("SheetBlock"));
+		M.ReturnBlock = Load(TEXT("ReturnBlock"));
+	}
+	if (Type == EBoatType::HR69 && !bTrafficBoat && !bGhost)
+	{
+		M.Interior = Load(TEXT("Interior"));
+		M.Glass = Load(TEXT("Glass"));
+		M.WiperLink = LoadObject<UStaticMesh>(nullptr, HR69Wipers::Link);
+		M.WiperBlade = LoadObject<UStaticMesh>(nullptr, HR69Wipers::Blade);
+		for (const TCHAR* Part : HR69Platform::Parts)
+		{
+			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *HR69Platform::Path(Part));
+			if (!Mesh)
+			{
+				M.PlatformParts.Reset();
+				break;
+			}
+			M.PlatformParts.Add(Mesh);
+		}
+	}
+	if (Type == EBoatType::Maxi || Type == EBoatType::HR69)
 	{
 		M.bOwnOutboard = true;
 		M.bTravelerBridge = false;
@@ -932,6 +1102,9 @@ UStaticMeshComponent* ASailboatPawn::AddModelPart(UStaticMesh* Mesh, USceneCompo
 	UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
 	Part->SetupAttachment(Parent ? Parent : BoatRoot.Get());
 	Part->SetStaticMesh(Mesh);
+	// Limit the fleet finish to model parts. Other scenery and clothing
+	// share these material parents. The hero J/22 has its own shaders.
+	if (Boat.GetConfig().Type != EBoatType::J22 || !Mesh->GetName().StartsWith(TEXT("SM_J22H_"))) Part->SetCustomPrimitiveDataFloat(0, 1.f);
 	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Part->SetRelativeLocation(LocationCm);
 	// Measuring: -SailingNoBoatDF keeps the boats' parts out of the distance-field lighting (moving meshes re-mark it).
@@ -940,6 +1113,57 @@ UStaticMeshComponent* ASailboatPawn::AddModelPart(UStaticMesh* Mesh, USceneCompo
 	Part->RegisterComponent();
 	BoatParts.Add(Part);
 	return Part;
+}
+
+void ASailboatPawn::UpdatePlatform(float DeltaSeconds)
+{
+	using namespace HR69Platform;
+	if (PlatformParts.IsEmpty()) return;
+	const double Next = Advance(PlatformPhase, IsTiedUp(), DeltaSeconds);
+	if (Next == PlatformPhase) return;
+
+	// The static closed assembly includes both detachable lifelines. Keep the
+	// tender and garage out of the render passes until the seal breaks.
+	if (Next == 0. || PlatformPhase == 0.)
+	{
+		ClosedTransom->SetVisibility(Next == 0.);
+		for (UStaticMeshComponent* Part : PlatformParts) Part->SetVisibility(Next > 0.);
+	}
+	PlatformPhase = Next;
+	if (Next == 0.) return;
+
+	const double Time = Next * TravelSeconds;
+	const FPose Pose(FMath::Min(1., Time / DoorSeconds));
+	// Both packs are entirely enclosed during the door stroke. The swim
+	// cassette is in the leaf, the upper ladder lives above the garage.
+	const bool bOut = Time > DoorSeconds;
+	for (int32 I = BoardingSlide; I < Cylinder; ++I)
+		PlatformParts[I]->SetVisibility(bOut);
+	if (bOut)
+	{
+		const FLadderPose Upper(false, Time - DoorSeconds), Lower(true, Time - DoorSeconds);
+		PlatformParts[BoardingSlide]->SetRelativeTransform(Upper.Slide);
+		PlatformParts[SwimSlide]->SetRelativeTransform(Lower.Slide);
+		PlatformParts[Handles]->SetRelativeTransform(Lower.Grips);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			PlatformParts[Boarding + I]->SetRelativeTransform(Upper.Stages[I]);
+			PlatformParts[Swim + I]->SetRelativeTransform(Lower.Stages[I]);
+		}
+	}
+	PlatformParts[Leaf]->SetRelativeTransform(Pose.Door);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FVector Shift(0, Side * 2 * HalfSpacing, 0);
+		const int32 Base = Cylinder + Side * (PartCount - Cylinder);
+		const FTransform* Sections[] = { &Pose.Barrel, &Pose.Tube, &Pose.Rod };
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Sections); ++I)
+		{
+			FTransform Section = *Sections[I];
+			Section.AddToTranslation(Shift);
+			PlatformParts[Base + I]->SetRelativeTransform(Section);
+		}
+	}
 }
 
 void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
@@ -1007,10 +1231,13 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 				NamePlace.XAftCm, NamePlace.ZLowCm, NamePlace.LengthCm, NamePlace.HeightCm, *GetNameSafe(ModelHull->GetStaticMesh()));
 		}
 		const TArray<FName> Slots = ModelHull->GetMaterialSlotNames();
+		const FleetDeck::FProjection Deck(*Model.Hull);
 		for (int32 I = 0; I < Slots.Num(); ++I)
 		{
 			UMaterialInstanceDynamic* Mid = ModelHull->CreateDynamicMaterialInstance(I);
 			if (!Mid) continue;
+			Deck.Apply(Mid);
+			if (Slots[I] == TEXT("J22H_Hull")) J22HullMaterial = Mid;
 			if (HullNameTexture)
 			{
 				Mid->SetTextureParameterValue(TEXT("NameTex"), HullNameTexture);
@@ -1019,6 +1246,7 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 				Mid->SetVectorParameterValue(TEXT("NameColour"), FLinearColor(NameInk.R, NameInk.G, NameInk.B, 1.f));
 			}
 			Mid->SetVectorParameterValue(TEXT("Wear"), FLinearColor(L.Wear.X, L.Wear.Y, L.Wear.Z, L.Wear.W));
+			Mid->SetScalarParameterValue(TEXT("SteelHull"), Boat.GetConfig().Type == EBoatType::Bluebonnet ? 1.f : 0.f);
 			// #405: the wear noise sized to the boat (M_BoatSurface's WearScale): the dinghies' 4 m decks take a finer grime.
 			Mid->SetScalarParameterValue(TEXT("WearScale"), (Boat.GetConfig().Type == EBoatType::Sunfish || Boat.GetConfig().Type == EBoatType::ILCA7) ? 0.7f : 1.f);
 			if (bAge)
@@ -1062,27 +1290,116 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 			}
 		}
 	}
+	if (Model.Transom)
+	{
+		ClosedTransom = AddModelPart(Model.Transom, BoatRoot, FVector::ZeroVector);
+		// Reuse the hull's actual gelcoat, stripe and teak colours, including wear.
+		auto MatchFinish = [this](UStaticMeshComponent* Part)
+		{
+			for (const FName Slot : Part->GetMaterialSlotNames())
+			{
+				const int32 Index = ModelHull->GetMaterialIndex(Slot);
+				if (Index != INDEX_NONE) Part->SetMaterialByName(Slot, ModelHull->GetMaterial(Index));
+			}
+		};
+		MatchFinish(ClosedTransom);
+		if (Model.PlatformParts.Num() == HR69Platform::PartCount)
+		{
+			auto Add = [&](int32 Index)
+			{
+				UStaticMeshComponent* Part = AddModelPart(Model.PlatformParts[Index], BoatRoot, FVector::ZeroVector);
+				MatchFinish(Part);
+				Part->SetVisibility(false);
+				PlatformParts.Add(Part);
+			};
+			for (int32 I = 0; I < HR69Platform::PartCount; ++I) Add(I);
+			for (int32 I = HR69Platform::Cylinder; I < HR69Platform::PartCount; ++I) Add(I);
+		}
+	}
+	if (Model.Cockpit)
+	{
+		UStaticMeshComponent* Console = AddModelPart(Model.Cockpit, BoatRoot, FVector::ZeroVector);
+		// A single instrument material drives both helms and the companionway repeaters.
+		const int32 Index = Console->GetMaterialIndex(TEXT("HR69Helm"));
+		if (Index != INDEX_NONE && !bTrafficBoat && !bGhost)
+			HelmInstruments = Console->CreateDynamicMaterialInstance(Index);
+	}
+	if (Model.Wheel && Boat.GetConfig().Type == EBoatType::HR69 && !Model.Hull->FindSocket(TEXT("WheelHub")))
+	{
+		for (float Centre : { -88.f, 88.f })
+			HelmWheels.Add(AddModelPart(Model.Wheel, BoatRoot, FVector(-564, Centre, 246)));
+	}
 	// Boat detail pass: the cabin interior, same pivot as the hull; only on the player's boat (it shows through the
 	// companionway and portlights, never from an AI boat's distance).
 	if (Model.Interior && !bTrafficBoat && !bGhost)
 	{
 		AddModelPart(Model.Interior, BoatRoot, FVector::ZeroVector);
-		// Without the glass the portlights are open holes that show the lit cabin. It casts no shadow: the panes are
-		// smoked, not opaque, and the interior's own shading already darkens the cabin.
-		if (Model.Glass)
+		if (Boat.GetConfig().Type == EBoatType::HR69)
 		{
-			UStaticMeshComponent* GlassPart = AddModelPart(Model.Glass, BoatRoot, FVector::ZeroVector);
-			GlassPart->SetCastShadow(false);
-			// Texture loop, acrylic (docs/texloop-acrylic): -SailingBoatAge ages the panes too (M_J22HeroGlass's Age and
-			// Care; its bilge water ignores them; hero ageing: the same AgeDevPart as every part). Unset in play: as before.
-			AgeDevPart(GlassPart);
+			// Pools of warm light under the headlining. Local falloff keeps the topsides dark.
+			auto AddCabinLamp = [this](FVector At, bool bHead)
+			{
+				UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
+				Lamp->SetupAttachment(BoatRoot);
+				Lamp->SetRelativeLocation(At);
+				Lamp->SetCastShadows(false);
+				// Shorter throw and neutral white for the four small washrooms.
+				Lamp->SetLightColor(bHead ? FLinearColor(1.f, .935f, .86f) : FLinearColor(1.f, .845f, .704f));
+				Lamp->SetIntensityUnits(ELightUnits::Candelas);
+				Lamp->SetIntensity(bHead ? 1.85f : 2.75f);
+				Lamp->SetAttenuationRadius(bHead ? 137.f : 260.f);
+				Lamp->RegisterComponent();
+				BoatParts.Add(Lamp);
+			};
+			for (const FVector& At : { FVector(-705, 0, 157), FVector(-456, -124, 141), FVector(-298, 151, 152),
+				FVector(-83, -93, 170), FVector(-58, 115, 174), FVector(195, 0, 158), FVector(487, 0, 157) })
+				AddCabinLamp(At, false);
+			for (const FVector& At : { FVector(-548, 149, 145), FVector(-338, -173, 145), FVector(354, -107, 162), FVector(354, 101, 162) })
+				AddCabinLamp(At, true);
+		}
+	}
+	// Bluebonnet's below-deck mesh streams separately. Keep glazing on the hull even
+	// when the cabin is absent. The Club's glass also contains player-only bilge water.
+	if (Model.Glass && (Boat.GetConfig().Type != EBoatType::J22 || (!bTrafficBoat && !bGhost)))
+	{
+		UStaticMeshComponent* GlassPart = AddModelPart(Model.Glass, BoatRoot, FVector::ZeroVector);
+		GlassPart->SetCastShadow(false);
+		AgeDevPart(GlassPart);
+		// The Veyrholm 69's windscreen wipers (player's boat: the parts load only there).
+		if (Model.WiperLink && Model.WiperBlade)
+		{
+			using namespace HR69Wipers;
+			for (int32 I = 0; I < 6; ++I)
+			{
+				auto* Part = AddModelPart(I % 3 == 2 ? Model.WiperBlade : Model.WiperLink, BoatRoot, FVector::ZeroVector);
+				Part->SetRelativeTransform(Wipers.Pose(I));
+				WiperParts.Add(Part);
+			}
+			Windscreen = GlassPart->CreateDynamicMaterialInstance(0);
+			if (Windscreen)
+			{
+				Windscreen->SetVectorParameterValue(TEXT("WipeArc"), FLinearColor(PivotY, PivotZ, Arm));
+				Windscreen->SetVectorParameterValue(TEXT("WipeSpan"), FLinearColor(Reach, BladeHalf, 0));
+			}
+			if (FParse::Param(SailingArgs::Dev(), TEXT("SailingWiperDemo"))) WiperDemoTime = 0.;
 		}
 	}
 	// (The moth's step is MastBase: docs/moth-13.)
 	const FName StepSocket = Model.Hull->FindSocket(TEXT("MastStep")) || !Model.Hull->FindSocket(TEXT("MastBase")) ? FName(TEXT("MastStep")) : FName(TEXT("MastBase"));
 	ModelMast = AddModelPart(Model.Mast, BoatRoot, ModelHull->GetSocketTransform(StepSocket, RTS_Component).GetLocation());
 	MastBendHeightCm = FMath::Max(Model.Mast->GetBounds().GetBox().Max.Z, 100.f);
-	MastMaterial = ModelMast->CreateDynamicMaterialInstance(ModelMast->GetMaterialIndex(TEXT("Aluminium")) >= 0 ? ModelMast->GetMaterialIndex(TEXT("Aluminium")) : 0);
+	// The Veyrholm 69's mast uses separate bending finishes on its terminals and isolators: keep those in step with the
+	// painted extrusion and rig sockets (other boats bend only the spar's own slot).
+	const int32 SparSlot = FMath::Max(0, ModelMast->GetMaterialIndex(TEXT("Aluminium")));
+	for (int32 Slot = 0; Slot < ModelMast->GetNumMaterials(); ++Slot)
+	{
+		if (Slot != SparSlot && Boat.GetConfig().Type != EBoatType::HR69) continue;
+		if (UMaterialInstanceDynamic* Mid = ModelMast->CreateDynamicMaterialInstance(Slot))
+		{
+			Mid->SetScalarParameterValue(TEXT("BendHeightCm"), MastBendHeightCm);
+			MastMaterials.Add(Mid);
+		}
+	}
 	// The boom hangs on the gooseneck pivot (placed from the physics rig); the rudder turns on its stock.
 	ModelBoom = AddModelPart(Model.Boom, BoomPivot, FVector::ZeroVector);
 	// pc/j22-detail: painted spars where the livery has them (the player's J/22: white, as on Bean's club boats).
@@ -1226,8 +1543,14 @@ void ASailboatPawn::BuildModelVisuals(const FBoatModelMeshes& Model)
 			StowedDress->SetVisibility(false);
 		}
 	}
-	// The traveler car slides along the bar with the trim.
-	if (Model.Hull->FindSocket(TEXT("Traveler_C")))
+	// The traveler car slides along the bar with the trim. The Veyrholm 69's car and mainsheet blocks are modelled parts.
+	if (Model.Traveler && Model.SheetBlock && Model.ReturnBlock && Model.Hull->FindSocket(TEXT("Traveler_C")))
+	{
+		TravelerCar = AddModelPart(Model.Traveler, BoatRoot, ModelHull->GetSocketTransform(TEXT("Traveler_C"), RTS_Component).GetLocation());
+		UpperSheetBlock = AddModelPart(Model.SheetBlock, BoatRoot, FVector::ZeroVector);
+		LowerSheetBlock = AddModelPart(Model.ReturnBlock, BoatRoot, FVector::ZeroVector);
+	}
+	else if (Model.Hull->FindSocket(TEXT("Traveler_C")) && !Model.Hull->FindSocket(TEXT("CounterSheetFwd")))
 	{
 		// Sunfish deck gear (docs/part-detail-loop/sunfish.md): the Sunfish has no car, the mainsheet's snap hook rides the
 		// bridle: the kit's SnapHook once imported (turned over: its eye up to the sheet, the wire in its bite).
@@ -1275,6 +1598,14 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	const FBoatState& S = Boat.GetState();
 	const FBoatTelemetry& T = Boat.GetTelemetry();
 	const float Aws = float(T.ApparentWindSpeed / 0.514444); // knots
+	if (HelmInstruments)
+	{
+		const int32 Heading = FMath::RoundToInt(FRotator::ClampAxis(FMath::RadiansToDegrees(T.Heading))) % 360;
+		const float Speed = FMath::RoundToFloat(T.BoatSpeed * 10.0 / Sailing::kKnot) * .1f;
+		const float Angle = FMath::RoundToFloat(FMath::RadiansToDegrees(T.ApparentWindAngle));
+		HelmInstruments->SetVectorParameterValue(TEXT("Telemetry"),
+			FLinearColor(Heading, Speed, FMath::RoundToFloat(Aws * 10.f) * .1f, Angle));
+	}
 	const float Breeze = FMath::Clamp((Aws - 8.f) / 12.f, 0.f, 1.f);
 
 	// Mast bend: the backstay pulls the middle forward; the breeze adds to it (cm at mid-height).
@@ -1282,11 +1613,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// J-Class 14: Bluebonnet's mast stands straight (her runners hold it): her standing rigging and fittings are in the mast's
 	// mesh as built (Tools/shipkit/jclass/export_game.py) and would not bend with M_BoatMast.
 	if (Boat.GetConfig().Type == EBoatType::Bluebonnet) MastBendCm = 0.f;
-	if (MastMaterial)
-	{
-		MastMaterial->SetScalarParameterValue(TEXT("BendCm"), MastBendCm);
-		MastMaterial->SetScalarParameterValue(TEXT("BendHeightCm"), MastBendHeightCm);
-	}
+	for (UMaterialInstanceDynamic* Mid : MastMaterials)
+		Mid->SetScalarParameterValue(TEXT("BendCm"), MastBendCm);
 
 	// Sockets a class may not have (an unstayed ILCA has no shrouds, the Sunfish no jib): their lines are left out.
 	auto Has = [](const UStaticMeshComponent* Part, const TCHAR* Socket) { return Part && Part->DoesSocketExist(Socket); };
@@ -1306,7 +1634,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		Car = TravC + Along.GetSafeNormal() * FMath::Clamp(Out, -Half, Half) * BoomSide;
 		// (the snap hook's bite, 5.35 cm from its eye, sits on the wire)
 		// (the model's own car sits on the track as built)
-		TravelerCar->SetRelativeLocation(Car + FVector(0.f, 0.f, bModelCar ? 0.f : (bTravelerHook ? TravelerHookBiteCm : 1.5f)));
+		TravelerCar->SetRelativeLocation(Car + FVector(0.f, 0.f, (bModelCar || LowerSheetBlock) ? 0.f : (bTravelerHook ? TravelerHookBiteCm : 1.5f)));
 	}
 
 	// Which side is to leeward: the side the boom (the sails) are on; the windward rig takes the load.
@@ -1317,7 +1645,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// Rope lay (docs/rope-lay): the player's boat's ropes lie over the boat, run on through their blocks and wrap the winch;
 	// AI boats and the ghost keep the free curve and the old drape. -SailingClassicRopes compares.
 	static SailingArgs::FCachedFlag ClassicRopesArg(TEXT("SailingClassicRopes"));
-	const bool bFineRopes = !bTrafficBoat && !bGhost && !ClassicRopesArg.Get();
+	const bool bFineRopes = !bTrafficBoat && !bGhost && !ClassicRopesArg.Get() && !bClassicRopesForTests;
 	// Rope physics (docs/rope-sim/, RopeLoose.h): the player's boat's slack ropes are loose ropes, on Medium and up;
 	// -SailingNoRopeSim keeps the lay alone.
 	static SailingArgs::FCachedFlag NoRopeSimArg(TEXT("SailingNoRopeSim"));
@@ -1329,7 +1657,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// (Tools/shipkit/jclass/running_bluebonnet.json "ropes": manila genoa sheet 28 mm, mainsheet and guy 26, spinnaker sheet
 	// 24). Her mainsheet's four parts keep their spacing in diameters.
 	const bool bJClass = Boat.GetConfig().Type == EBoatType::Bluebonnet;
-	const float JibSheetR = bJClass ? 1.4f : 0.45f, MainPartR = bJClass ? 1.3f : 0.35f, MainTailR = bJClass ? 1.3f : 0.4f;
+	// (the Veyrholm 69's jib sheets: 18 mm double braid from clew to drum)
+	const float JibSheetR = bJClass ? 1.4f : Boat.GetConfig().Type == EBoatType::HR69 ? 0.9f : 0.45f, MainPartR = bJClass ? 1.3f : 0.35f, MainTailR = bJClass ? 1.3f : 0.4f;
 	const float SpinGuyR = bJClass ? 1.3f : 0.4f, SpinSheetR = bJClass ? 1.2f : 0.4f;
 	// (The moth's standing rigging is her SM_Moth_Rigging part, drawn as built: docs/moth-13.)
 	const bool bBuiltRigging = Boat.GetConfig().Type == EBoatType::Moth;
@@ -1345,15 +1674,35 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			if (!Has(ModelHull, *FString::Printf(TEXT("ChainplateUpper_%s"), Tag))) continue;
 			// The leeward shrouds go slack in a breeze (the windward ones carry the rig).
 			const float Slack = bLee ? 0.0002f + 0.0007f * Breeze * FMath::Clamp(float(FMath::Abs(T.Heel)) / 0.1f, 0.f, 1.f) : 0.f;
-			const FVector Upper = RigPoint(ModelHull, *FString::Printf(TEXT("ChainplateUpper_%s"), Tag));
+			// On the Veyrholm 69 the threaded studs and swages are solid geometry: run the standing rigging from their tips,
+			// clear of the open barrels.
+			const bool bSwages = Has(ModelHull, TEXT("SwageUpper_S"));
+			const auto Foot = [&](const TCHAR* Stay)
+			{
+				const FString Name = FString::Printf(TEXT("%s%s_%s"), bSwages ? TEXT("Swage") : TEXT("Chainplate"), Stay, Tag);
+				return RigPoint(ModelHull, *Name);
+			};
+			const FVector Upper = Foot(TEXT("Upper"));
 			const FString TipName = FString::Printf(TEXT("SpreaderTip_%s"), Tag);
 			if (Has(ModelMast, *TipName))
 			{
 				const FVector Tip = RigPoint(ModelMast, *TipName);
 				Wires.Add({ Upper, Tip, WireR, Slack });
-				Wires.Add({ Tip, Hounds, WireR, Slack });
+				FVector LastTip = Tip;
+				// The 69 has three swept spreader pairs, with diagonals to each next root.
+				if (Boat.GetConfig().Type == EBoatType::HR69)
+				{
+					for (int32 Level = 2; Level <= 3; ++Level)
+					{
+						const FVector Next = RigPoint(ModelMast, *FString::Printf(TEXT("Spreader%d_%s"), Level, Tag));
+						Wires.Add({ LastTip, Next, WireR, Slack });
+						Wires.Add({ LastTip, RigPoint(ModelMast, *FString::Printf(TEXT("Tang%d"), Level)), WireR, Slack });
+						LastTip = Next;
+					}
+				}
+				Wires.Add({ LastTip, Hounds, WireR, Slack });
 				Label(Wires, TEXT("upper shroud"));
-				Wires.Add({ RigPoint(ModelHull, *FString::Printf(TEXT("ChainplateLower_%s"), Tag)), RigPoint(ModelMast, TEXT("LowerTang")), WireR, Slack });
+				Wires.Add({ Foot(TEXT("Lower")), RigPoint(ModelMast, TEXT("LowerTang")), WireR, Slack });
 				Label(Wires, TEXT("lower shroud"));
 			}
 			else
@@ -1361,6 +1710,12 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				Wires.Add({ Upper, Hounds, WireR, Slack });
 				Label(Wires, TEXT("shroud"));
 			}
+		}
+		if (Boat.GetConfig().Type == EBoatType::HR69)
+		{
+			for (const TCHAR* Plate : { TEXT("Backstay_P"), TEXT("Backstay_S") })
+				Wires.Add({ RigPoint(ModelHull, Plate), RigPoint(ModelMast, TEXT("MastheadAft")), WireR, 0.f });
+			Label(Wires, TEXT("backstay"));
 		}
 		if (Has(ModelHull, TEXT("BackstayPlate")))
 		{
@@ -1433,28 +1788,34 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		KL.Slack = 0.f;
 		KL.Look = KnotLook;
 		KL.bPathRings = true;
+		KL.bWhipTail = Knot == RopeKnots::EKnot::FigureEight && !bCollapse;
 		KL.EndBendCm = Knot == RopeKnots::EKnot::Bowline ? 0.01f : 0.f;   // a bowline runs on into its sheet
 		return ToFVector(RopeKnots::Exit(Knot, ToVec3(Origin), ToVec3(Along), Vec3(0.0, 0.0, 1.0), Diameter));
 	};
 	// (a stopper lies on along the tail, level: the tail's end rests on the deck or the cabin top)
 	auto Level = [](const FVector& V) { const FVector Flat(V.X, V.Y, 0.0); return Flat.IsNearlyZero() ? V : Flat; };
 
+	TOptional<FVector> WorkingSheetExit;
 	// Jib sheets: the working sheet (leeward) from the clew through its lead to the winch, nearly straight under load;
 	// the lazy sheet over the cabin top to the windward lead, drooping.
-	// A self-tacking jib (the Lagoon's) has one sheet, from the clew down to its car on the track and aft to the leeward
-	// winch: the second set of lines lies on it (the rig mesh keeps its vertex count).
+	// Each genoa has a working sheet and a lazy sheet, including the cruising cat.
 	if (Boat.GetConfig().HasJib() && Has(ModelHull, TEXT("JibLead_S")))
 	{
-		const bool bSelfTacker = Boat.GetConfig().Type == EBoatType::Lagoon42;
+		const bool bWeekender = Boat.GetConfig().Type == EBoatType::Catalina22 && Has(ModelHull, TEXT("SheetDrum_S"));
+		const bool bHR69 = Boat.GetConfig().Type == EBoatType::HR69;
 		for (const TCHAR* Tag : { TEXT("S"), TEXT("P") })
 		{
-			const bool bWorking = bSelfTacker || (Tag[0] == TEXT('S')) == (S.JibSide > 0);
-			const TCHAR* Side = bSelfTacker ? (S.JibSide > 0 ? TEXT("S") : TEXT("P")) : Tag;
-			const uint8 Look = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
+			const bool bWorking = (Tag[0] == TEXT('S')) == (S.JibSide > 0);
+			const TCHAR* Side = Tag;
+			// (The Veyrholm 69's sheets are both the ocean blue of her primary wraps; the pieces stay by side.)
+			const uint8 JibRopeRole = Side[0] == TEXT('S') ? RopeLook::JibStbd : RopeLook::JibPort;
+			const uint8 Look = bHR69 ? RopeLook::Ocean : JibRopeRole;
 			// (rope physics: the sheet from the clew to its lead is one piece of rope working and lazy, the part from the lead
-			// to the winch another; a self-tacker's two sets of lines lie on one another and stay the lay)
-			const uint32 SheetPiece = bSelfTacker ? kNeverLoose : 10u + Look, LeadPiece = bSelfTacker ? kNeverLoose : 20u + Look;
-			const FVector Lead = RigPoint(ModelHull, *FString::Printf(TEXT("JibLead_%s"), Side));
+			// to the winch another)
+			const uint32 SheetPiece = 10u + JibRopeRole, LeadPiece = 20u + JibRopeRole;
+			// The Weekender's socket is on the sheave surface (hardware_c22.py).
+			const FVector Lead = RigPoint(ModelHull, *FString::Printf(TEXT("JibLead_%s"), Side))
+				+ FVector(0., 0., bWeekender ? JibSheetR : 0.);
 			const FVector Winch = RigPoint(ModelHull, *FString::Printf(TEXT("JibWinch_%s"), Side));
 			// Rope realism 2: each sheet is tied to the clew with a bowline (ASA 101), the two side by side on the cringle;
 			// the sheet starts where the knot's standing part leaves it.
@@ -1470,21 +1831,43 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// -SailingNoRopeSim, Low) and the square-rigger keep the model's way.
 			const FBoatConfig& JibCfg = Boat.GetConfig();
 			const double MastXCm = JibCfg.MastX * CmPerMeter;
-			if (bRopePhysics && !bSelfTacker && !JibCfg.HasSquareRig() && LazyVia.X < MastXCm)
+			if (bWeekender)
+			{
+				// Follow the genoa plan forward of the vents. Clamping this point to the overlapping
+				// clew pulled the lazy sheet across the seats. Keep its centre above the cabin crown.
+				const double Top = CrewFloorZ(JibCfg, LazyVia.X / CmPerMeter, 0., bModelTravelerBridge);
+				LazyVia.Z = FMath::Max(LazyVia.Z, Top * CmPerMeter + JibSheetR + 1.);
+			}
+			else if (bRopePhysics && !JibCfg.HasSquareRig() && LazyVia.X < MastXCm)
 			{
 				const double LazyFront = MastXCm + Sailing::RopeSim::LazySheetFront(RopeMastRadiusCm(JibCfg), JibSheetR, MastXCm - Lead.X, Lead.Y);
 				const double LazyFloor = CrewFloorZ(JibCfg, LazyFront / CmPerMeter, 0.0, bModelTravelerBridge);
 				LazyVia = FVector(LazyFront, 0.0, LazyFloor > -1e8 ? LazyFloor * CmPerMeter + JibSheetR + 5.0 : LazyVia.Z);
 			}
-			else if (JibClewCm.X < LazyVia.X) LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
+			else if (bHR69 && JibClewCm.X >= MastXCm)
+			{
+				// Give the hanging halyards room on the way back to
+				// the car. The line crosses low over the foredeck.
+				LazyVia.X = FMath::Max(LazyVia.X, MastXCm + 69.);
+				LazyVia.Z = 204.;
+			}
+			else if (JibClewCm.X < LazyVia.X)
+			{
+				LazyVia = FVector(JibClewCm.X, 0.f, LazyVia.Z);
+				// (A clew level with the mast put that crossing inside it: the Veyrholm 69's clew is within her 39 cm mast,
+				// SailingSim.Visual.SheetClearanceClassic. Then the sheet crosses clear of the mast on the clew's side of it.)
+				const double MastR = RopeMastRadiusCm(JibCfg);
+				if (!JibCfg.HasSquareRig() && FMath::Abs(LazyVia.X - MastXCm) < MastR + JibSheetR)
+					LazyVia.X = MastXCm + (JibClewCm.X >= MastXCm ? 1.0 : -1.0) * (MastR + JibSheetR + FMath::Max(5.0, 0.5 * MastR));
+			}
 			FVector ClewEnd = JibClewCm;
 			if (bFineRopes)
 			{
 				const FVector To = bWorking ? Lead : LazyVia;
 				Vec3 KX, KY, KZ;
 				RopeKnots::Frame(ToVec3(To - JibClewCm), Vec3(0.0, 0.0, 1.0), KX, KY, KZ);
-				const FVector Beside = bSelfTacker ? FVector::ZeroVector : ToFVector(KZ) * ((Tag[0] == TEXT('S') ? 1.0 : -1.0) * 0.8 * (bJClass ? 2.0 * JibSheetR : 0.9));
-				ClewEnd = AddKnot(RopeKnots::EKnot::Bowline, JibClewCm + Beside, To - JibClewCm, JibSheetR, Look, bSelfTacker && Tag[0] == TEXT('P'));
+				const FVector Beside = ToFVector(KZ) * ((Tag[0] == TEXT('S') ? 1.0 : -1.0) * 0.8 * (bJClass ? 2.0 * JibSheetR : 0.9));
+				ClewEnd = AddKnot(RopeKnots::EKnot::Bowline, JibClewCm + Beside, To - JibClewCm, JibSheetR, Look, false);
 			}
 			if (bWorking)
 			{
@@ -1498,10 +1881,22 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				// aft of the mast through a tack, took the sheet forward round the via and back through the mast,
 				// SailingSim.Visual.SheetClearance. Then it crosses over the cabin top aft of the mast, at the via's height on the
 				// centreline level with the clew, still in two pieces: LazyVia, above.)
-				const FVector Via = LazyVia;
+				FVector Via = LazyVia;
 				Ropes.Add({ ClewEnd, Via, JibSheetR, 0.03f, Look });
 				Ropes.Last().EndBendCm = 10.f;   // over the cabin top
 				Ropes.Last().Loose = SheetPiece;
+				if (bWeekender)
+				{
+					// The return rests on the side deck outside the coachroof. One continuous
+					// loose piece lets this bend slide naturally as the clew crosses over.
+					const double Y = FMath::Sign(Lead.Y) * 75.;
+					const double Deck = CrewFloorZ(JibCfg, .5, Y / CmPerMeter, bModelTravelerBridge);
+					const FVector Shoulder(50., Y, Deck * CmPerMeter + JibSheetR + 2.);
+					Ropes.Add({ Via, Shoulder, JibSheetR, .03f, Look });
+					Ropes.Last().EndBendCm = 10.f;
+					Ropes.Last().Loose = SheetPiece;
+					Via = Shoulder;
+				}
 				Ropes.Add({ Via, Lead, JibSheetR, 0.05f, Look });
 				Ropes.Last().EndBendCm = 2.5f;
 				Ropes.Last().Loose = SheetPiece;
@@ -1511,19 +1906,44 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			// The J/22's sheet goes to a cam cleat (JibWinch is its fairlead): it runs on through the jaws into the tail.
 			const float Drum = bFineRopes && bWorking ? JibWinchDrumCm(Boat.GetConfig().Type) : 0.f;
 			std::vector<Vec3> Turns;
-			if (Drum > 0.f)
+			const TCHAR* DrumName = Side[0] == TEXT('S') ? TEXT("SheetDrum_S") : TEXT("SheetDrum_P");
+			const bool bPlainDrum = bFineRopes && Has(ModelHull, DrumName);
+			FVector Entry = Winch;
+			if (bPlainDrum)
+			{
+				// The plain-top and J primary sockets mark the lower drum axis. Turn from the lead's
+				// tangent to the cleat's outgoing tangent, just over one rope diameter per revolution.
+				const FVector Axis = RigPoint(ModelHull, DrumName);
+				const FVector Rest = RigPoint(ModelHull, Side[0] == TEXT('S') ? TEXT("JibTailRest_S") : TEXT("JibTailRest_P"));
+				const double R = (bJClass ? 11.0 : 2.8) + JibSheetR;
+				const double Start = RopeLay::DrumEntryAngle(ToVec3(Lead), ToVec3(Axis), R);
+				Entry = Axis + FVector(FMath::Cos(Start), FMath::Sin(Start), 0.0) * R;
+				if (bWorking)
+				{
+					const double Exit = FMath::Atan2(Rest.Y - Axis.Y, Rest.X - Axis.X)
+						- FMath::Acos(R / FMath::Max(R, FVector::Dist2D(Rest, Axis)));
+					const double Partial = (Exit - Start) / (2.0 * UE_DOUBLE_PI);
+					const double Count = (bJClass ? 3.0 : 2.0) + Partial - FMath::RoundToDouble(Partial);
+					RopeLay::WinchWraps(ToVec3(Lead), ToVec3(Axis), R, Axis.Z, Axis.Z + Count * 2.12 * JibSheetR,
+						Count, 18, 0.0, 0.0, Turns);
+					WorkingSheetExit = ToFVector(Turns.back());
+				}
+			}
+			else if (Drum > 0.f)
 			{
 				// (the socket is over the winch's base, WinchBaseDropCm; the drum's band from 3.4 to 6.6 cm up, by size)
 				const double Size = Drum / 3.2, Deck = Winch.Z - WinchBaseDropCm(Boat.GetConfig().Type);
 				RopeLay::WinchWraps(ToVec3(Lead), ToVec3(Winch), Drum + 0.45, Deck + 3.4 * Size, Deck + 6.6 * Size, 3.0, 16, 0.0, 0.0, Turns);
 			}
-			Ropes.Add({ Lead, Turns.empty() ? Winch : ToFVector(Turns[0]), JibSheetR, bWorking ? 0.f : 0.02f, Look });
+			// On the 69 the slack hangs forward of the car. Keep a little
+			// tension on the tail so it clears the raised plinth and switches.
+			Ropes.Add({ Lead, Turns.empty() ? Entry : ToFVector(Turns[0]), JibSheetR, bWorking ? 0.f : (bHR69 ? .00015f : .02f), Look });
 			Ropes.Last().EndBendCm = !bWorking ? 0.f : Turns.empty() ? 1.f : 0.01f;
 			Ropes.Last().Loose = LeadPiece;
 			Label(Ropes, bWorking ? TEXT("jib sheet") : TEXT("lazy jib sheet"));
 			if (!Turns.empty())
 			{
-				// Two lines of a turn and a half each (the rope's rings, 16 a turn), then the tail off the top, down to the deck.
+				// Split the coil into two lines to give the rings enough resolution around each turn.
 				const int32 Mid = int32(Turns.size()) / 2;
 				for (int32 Half = 0; Half < 2; ++Half)
 				{
@@ -1537,6 +1957,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 					W.EndBendCm = 0.01f;
 				}
 				Label(Ropes, TEXT("jib sheet turns"));
+				// The two plain drums already have a live tail to the trimmer or deck below.
+				if (bPlainDrum) continue;
 				const FVector Top = ToFVector(Turns.back());
 				const double ThetaE = FMath::Atan2(Top.Y - Winch.Y, Top.X - Winch.X);
 				const FVector Off = FVector(-FMath::Sin(ThetaE), FMath::Cos(ThetaE), 0.0) * 14.0;
@@ -1562,27 +1984,95 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		return FVector::DistSquared(L, To) < FVector::DistSquared(R, To) ? L : R;
 	};
 	const int32 NumCrew = Crew.Num();
-	if (Boat.GetConfig().HasJib() && NumCrew >= 2 && Has(ModelHull, TEXT("JibTailer_S")))
+	if (CrewTack.Side)
+	{
+		for (int K = 0; K < 2; ++K)
+		{
+			const FVector Cam = RigPoint(ModelHull, K ? TEXT("JibTailer_P") : TEXT("JibTailer_S"));
+			const bool bLoaded = (S.JibSide > 0) == (K == 0);
+			Ropes.Add({ Cam, TackTail[K], .45f, bLoaded ? FMath::Lerp(.058f, .004f, CrewTack.JibEffort) : .08f, K ? RopeLook::JibPort : RopeLook::JibStbd });
+			Label(Ropes, TEXT("jib sheet tail"));
+		}
+	}
+	else if (Boat.GetConfig().HasJib() && NumCrew >= 2 && Has(ModelHull, TEXT("JibTailer_S")))
 	{
 		// (Always drawn, so the rig mesh keeps its vertex count: with no hand in reach, down onto where the model lays it,
 		// JibTailRest (the hero's cabin top, forward and inboard of its winch), else onto the seat behind the winch.)
-		const FVector Tailer = RigPoint(ModelHull, S.JibSide > 0 ? TEXT("JibTailer_S") : TEXT("JibTailer_P"));
+		const FVector Tailer = WorkingSheetExit.Get(RigPoint(ModelHull, S.JibSide > 0 ? TEXT("JibTailer_S") : TEXT("JibTailer_P")));
 		// (Only into a hand that holds it: led to the nearer hand resting on a knee it ran through the thigh.)
 		const TOptional<FVector> Hand = JibGripCm;
 		const TCHAR* Rest = S.JibSide > 0 ? TEXT("JibTailRest_S") : TEXT("JibTailRest_P");
-		// (Bluebonnet's JibTailRest is 1 cm over her deck, room for a small boat's stopper; her 28 mm sheet's figure eight, 35 cm
-		// long over her cambered deck, went 3 cm into it (RigClearance on #763), so her tail's end lies 4 cm higher.)
-		const FVector RestLift(0.f, 0.f, bJClass ? 4.f : 0.f);
-		const FVector Tail = Hand && FVector::Dist(*Hand, Tailer) < 160.f ? *Hand
-			: Has(ModelHull, Rest) ? RigPoint(ModelHull, Rest) + RestLift : Tailer + FVector(-30.f, (S.JibSide > 0 ? -1.f : 1.f) * 12.f, -16.f);
-		Ropes.Add({ Tailer, Tail, JibSheetR, 0.03f, S.JibSide > 0 ? RopeLook::JibStbd : RopeLook::JibPort });
+		const bool bInHand = Hand && FVector::Dist(*Hand, Tailer) < 160.f;
+		const uint8 Look = S.JibSide > 0 ? RopeLook::JibStbd : RopeLook::JibPort;
+		const bool bMadeFast = bFineRopes && !bInHand && WorkingSheetExit.IsSet() && Boat.GetConfig().Type == EBoatType::Catalina22;
+		FVector Tail = bInHand ? *Hand : Has(ModelHull, Rest) ? RigPoint(ModelHull, Rest)
+			: Tailer + FVector(-30.f, (S.JibSide > 0 ? -1.f : 1.f) * 12.f, -16.f);
+		const double Side = S.JibSide > 0 ? 1. : -1.;
+		const FVector Cleat = Tail;
+		if (bMadeFast) Tail += FVector(6., -Side * 2.25, -2.3);
+		// Bluebonnet's rest socket is 1 cm above the planking. The bottom bight lies a diameter
+		// below the standing part, plus the rope's own radius.
+		if (bJClass && !bInHand) Tail.Z += 3. * JibSheetR - 1.;
+		Ropes.Add({ Tailer, Tail, JibSheetR, 0.03f, Look });
+		if (bMadeFast)
+		{
+			// The Weekender's rest socket marks the centre of a 15 cm horn cleat, 3.9 cm above deck.
+			// Follow bk_ropework.cleat_hitch: under the far and near horns, across the top and back.
+			// The hitch and short fall stay on the cleat and come off together when the crew take the line.
+			Ropes.Last().EndBendCm = .01f;
+			FRigLine& Hitch = Ropes.AddDefaulted_GetRef();
+			Hitch.A = Tail;
+			Hitch.Look = Look;
+			Hitch.RadiusCm = JibSheetR;
+			Hitch.Slack = 0.f;
+			Hitch.bPathRings = true;
+			Hitch.EndBendCm = .01f;
+			Hitch.Path.Add(Tail);
+			auto At = [&](double X, double Y, double Z) { Hitch.Path.Add(Cleat + FVector(X, Side * Y, Z - 3.9)); };
+			auto Turn = [&](double Horn, double Entry, double Height)
+			{
+				for (int32 K = 0; K <= 12; ++K)
+				{
+					const double A = K * UE_DOUBLE_PI / 12.;
+					At(Horn * (2.35 + 2.25 * FMath::Sin(A)), Entry * 2.25 * FMath::Cos(A), Height + K * .025);
+				}
+			};
+			Turn(-1., -1., .85);
+			Turn(1., 1., 1.15);
+			At(3.35, -2.45, 3.8);
+			At(3., -2.05, 4.8);
+			At(-3., 2.05, 4.8);
+			At(-3.35, 2.45, 3.8);
+			Turn(-1., 1., 1.85);
+			At(-3.5, -2.6, 4.8);
+			At(-3., -2.35, 5.7);
+			At(3., 2.35, 5.7);
+			At(3.5, 2.6, 4.8);
+			Turn(1., 1., 2.1);
+			At(3.2, -2.85, 4.);
+			At(2., -3., 4.7);
+			At(-1., -3., 4.45);
+			At(-7., -3., 2.);
+			At(-9., -3., 1.4);
+			Tail = Hitch.B = Hitch.Path.Last();
+		}
 		if (bFineRopes)
 		{
-			// Rope realism 2: a figure eight in the tail's end where it lies; in a hand the tail runs on past the fist (the
-			// knot a speck inside it).
-			const bool bInHand = Hand && FVector::Dist(*Hand, Tailer) < 160.f;
 			Ropes.Last().EndBendCm = 0.01f;
-			AddKnot(RopeKnots::EKnot::FigureEight, Tail, Level(Tailer - Tail), JibSheetR, Ropes.Last().Look, bInHand);
+			AddKnot(RopeKnots::EKnot::FigureEight, Tail, bMadeFast ? FVector::ForwardVector : Level(Tailer - Tail), JibSheetR, Look, bInHand);
+			if (bJClass && !bInHand)
+			{
+				// Follow the camber along the 35 cm stopper, letting the free end settle on the deck.
+				auto Deck = [&](const FVector& P) { return CmPerMeter * CrewSeatSurfaceZ(Boat.GetConfig(), P.X / CmPerMeter, P.Y / CmPerMeter); };
+				const double Datum = Deck(Tail);
+				FRigLine& Knot = Ropes.Last();
+				for (FVector& P : Knot.Path)
+				{
+					const double Drop = FMath::SmoothStep(8., 12., FVector::Dist2D(P, Tail) / (2. * JibSheetR));
+					P.Z += Deck(P) - Datum - 1.25 * JibSheetR * Drop;
+				}
+				Knot.B = Knot.Path.Last();
+			}
 		}
 		Label(Ropes, TEXT("jib sheet tail"));
 	}
@@ -1616,80 +2106,164 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	// Mainsheet: a 4:1 tackle between the boom bail and the traveler car; taut when the main is drawing. Graphics G8: its
 	// tail from the car to the helm's hand.
 	MainsheetCarCm = Car;
-	const FVector BoomBlock = RigPoint(ModelBoom, TEXT("Boom_Mainsheet"));
+	const FVector BoomBlock = RigPoint(ModelBoom, UpperSheetBlock ? TEXT("SheetSwivel") : TEXT("Boom_Mainsheet"));
 	const float MainSlack = FMath::Lerp(0.015f, 0.f, Loaded);
-	// Round 10: the ILCA's sheet leads on from the boom's end block forward under the boom to a block over the front of the
-	// cockpit and down to the ratchet block on its floor, and the tail comes up from there to the hand (it had run from the
-	// transom to a hand out of reach). Elsewhere the tail comes off the traveler car.
-	FCrewCockpitWell Well;
-	if (Boat.GetConfig().Type == EBoatType::ILCA7 && CrewCockpitWell(Boat.GetConfig(), Well))
+	const bool bWeekenderTackle = bModelCar && Has(ModelBoom, TEXT("SheetUpper0")) && Has(ModelHull, TEXT("SheetLower0"));
+	const bool bCounterTackle = bJClass && Has(ModelHull, TEXT("CounterSheetAft")) && Has(ModelHull, TEXT("CounterSheetFwd"))
+		&& Has(ModelBoom, TEXT("BoomSheetAft")) && Has(ModelBoom, TEXT("BoomSheetFwd"));
+	if (UpperSheetBlock && LowerSheetBlock)
 	{
-		const FVector Ratchet = FVector(Well.X1 - 0.12, 0.0, Well.SoleZ + 0.07) * CmPerMeter;
-		const FVector SheetLocal = ModelBoom->GetSocketTransform(TEXT("Boom_Mainsheet"), RTS_Component).GetLocation();
-		const double Along = FMath::Clamp((Boat.GetConfig().MainLuffX - Ratchet.X / CmPerMeter) * CmPerMeter / FMath::Max(FMath::Abs(SheetLocal.X), 1.0), 0.1, 1.0);
-		const FVector MidBlock = BoatRoot->GetComponentTransform().InverseTransformPosition(ModelBoom->GetComponentTransform().TransformPosition(SheetLocal * Along));
-		Ropes.Add({ BoomBlock, MidBlock, 0.4f, 0.f });
-		Ropes.Last().EndBendCm = 2.f;
-		Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
-		Ropes.Last().EndBendCm = 2.f;
-		Ropes.Add({ Ratchet, MainGripCm ? *MainGripCm : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainGripCm ? 0.01f : 0.03f });
-	}
-	else if (Boat.GetConfig().Type == EBoatType::Sunfish && CrewCockpitWell(Boat.GetConfig(), Well))
-	{
-		// Rig clearance: the Sunfish's sheet runs from the bridle up to the boom's end block, forward along the boom to a block
-		// over the cockpit and down to the hand (its tail ran from the bridle along the deck under the sailor's hips).
-		// Sunfish deck gear: the model's own middle block (Boom_MidBlock) and, as the class rigs it, down through the ratchet
-		// block on the deck forward of the cockpit (MainsheetRatchet) to the hand; older models keep the computed block.
-		const FVector SheetLocal = ModelBoom->GetSocketTransform(TEXT("Boom_Mainsheet"), RTS_Component).GetLocation();
-		const double Over = Well.X1 * CmPerMeter;
-		const double Along = FMath::Clamp((Boat.GetConfig().MainLuffX * CmPerMeter - Over) / FMath::Max(FMath::Abs(SheetLocal.X), 1.0), 0.1, 1.0);
-		const FVector MidBlock = Has(ModelBoom, TEXT("Boom_MidBlock")) ? RigPoint(ModelBoom, TEXT("Boom_MidBlock"))
-			: BoatRoot->GetComponentTransform().InverseTransformPosition(ModelBoom->GetComponentTransform().TransformPosition(SheetLocal * Along));
-		Ropes.Add({ BoomBlock, MidBlock, 0.4f, 0.f });
-		Ropes.Last().EndBendCm = 2.f;
-		if (Has(ModelHull, TEXT("MainsheetRatchet")))
+		const HR69Rig::FTackle Tackle(BoomBlock, RigPoint(TravelerCar, TEXT("CarSwivel")));
+		LowerSheetBlock->SetRelativeTransform(Tackle.Lower);
+		UpperSheetBlock->SetRelativeTransform(Tackle.Upper);
+		// Connect all four live falls to the static wraps at their tangent points.
+		for (int32 K = 0; K < 4; ++K)
 		{
-			const FVector Ratchet = RigPoint(ModelHull, TEXT("MainsheetRatchet"));
-			Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
-			Ropes.Last().EndBendCm = 2.f;
-			Ropes.Add({ Ratchet, MainGripCm ? *MainGripCm : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainGripCm ? 0.01f : 0.03f });
-		}
-		else
-		{
-			Ropes.Add({ MidBlock, MainGripCm ? *MainGripCm : MidBlock + FVector(-10.f, 0.f, -45.f), 0.4f, MainGripCm ? 0.01f : 0.05f });
+			Ropes.Add({ RigPoint(UpperSheetBlock, HR69Rig::UpperFall(K)), RigPoint(LowerSheetBlock, HR69Rig::LowerFall(K)), .8f, MainSlack });
 		}
 	}
 	else
 	{
-		// (Always drawn, so the rig mesh keeps its vertex count: with no hand on it, a short tail onto the cockpit sole.)
-		Ropes.Add({ Car + FVector(0.f, 0.f, 3.f), MainGripCm ? *MainGripCm : Car + FVector(-28.f, 6.f, -6.f), MainTailR, MainGripCm ? 0.01f : 0.04f });
-	}
-	Label(Ropes, TEXT("mainsheet tail"));
-	// Bean's J/22 feedback 1: where the lower block stands on the car (the hero's fiddle, MainsheetBlock), the tackle
-	// ends at its sheave, carried with the car.
-	FVector LowBlock = Car + FVector(0.f, 0.f, 3.f);
-	if (Has(ModelHull, TEXT("MainsheetBlock")) && Has(ModelHull, TEXT("Traveler_C")))
-	{
-		LowBlock = Car + RigPoint(ModelHull, TEXT("MainsheetBlock")) - RigPoint(ModelHull, TEXT("Traveler_C"));
-	}
-	// Sunfish deck gear: the Sunfish's sheet is one part from the snap hook on the bridle to the boom's end block, its end
-	// spliced round the hook's eye (the others a 4:1 tackle).
-	const bool bSingle = Boat.GetConfig().Type == EBoatType::Sunfish;
-	if (bTravelerHook) LowBlock = Car + FVector(0.f, 0.f, TravelerHookBiteCm + 0.6f);
-	for (int32 K = 0; K < (bSingle ? 1 : 4); ++K)
-	{
-		const FVector Off(0.f, bSingle ? 0.f : (K - 1.5f) * (bJClass ? 1.2f * MainPartR / 0.35f : 1.2f), 0.f);
-		Ropes.Add({ BoomBlock + Off, LowBlock + Off, MainPartR, MainSlack });
+		// Round 10: the ILCA's sheet leads on from the boom's end block forward under the boom to a block over the front of the
+		// cockpit and down to the ratchet block on its floor, and the tail comes up from there to the hand (it had run from the
+		// transom to a hand out of reach). Elsewhere the tail comes off the traveler car.
+		// The tail goes to the helm's hand only where the helm is drawn: in the cockpit view the helm is you and hidden (as the
+		// tiller extension above), and the hand of the hidden figure is no rope end (a remembered Helm view carried it into
+		// the Lacewing's hull: SailingSim.Visual.RigClearance after HR69Platform).
+		const TOptional<FVector> MainHand = bCockpit ? TOptional<FVector>() : MainGripCm;
+		FCrewCockpitWell Well;
+		if (Boat.GetConfig().Type == EBoatType::ILCA7 && CrewCockpitWell(Boat.GetConfig(), Well))
+		{
+			const FVector Ratchet = FVector(Well.X1 - 0.12, 0.0, Well.SoleZ + 0.07) * CmPerMeter;
+			const FVector SheetLocal = ModelBoom->GetSocketTransform(TEXT("Boom_Mainsheet"), RTS_Component).GetLocation();
+			const double Along = FMath::Clamp((Boat.GetConfig().MainLuffX - Ratchet.X / CmPerMeter) * CmPerMeter / FMath::Max(FMath::Abs(SheetLocal.X), 1.0), 0.1, 1.0);
+			const FVector MidBlock = BoatRoot->GetComponentTransform().InverseTransformPosition(ModelBoom->GetComponentTransform().TransformPosition(SheetLocal * Along));
+			Ropes.Add({ BoomBlock, MidBlock, 0.4f, 0.f });
+			Ropes.Last().EndBendCm = 2.f;
+			Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
+			Ropes.Last().EndBendCm = 2.f;
+			Ropes.Add({ Ratchet, MainHand ? *MainHand : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainHand ? 0.01f : 0.03f });
+		}
+		else if (Boat.GetConfig().Type == EBoatType::Sunfish && CrewCockpitWell(Boat.GetConfig(), Well))
+		{
+			// Rig clearance: the Sunfish's sheet runs from the bridle up to the boom's end block, forward along the boom to a block
+			// over the cockpit and down to the hand (its tail ran from the bridle along the deck under the sailor's hips).
+			// Sunfish deck gear: the model's own middle block (Boom_MidBlock) and, as the class rigs it, down through the ratchet
+			// block on the deck forward of the cockpit (MainsheetRatchet) to the hand; older models keep the computed block.
+			const FVector SheetLocal = ModelBoom->GetSocketTransform(TEXT("Boom_Mainsheet"), RTS_Component).GetLocation();
+			const double Over = Well.X1 * CmPerMeter;
+			const double Along = FMath::Clamp((Boat.GetConfig().MainLuffX * CmPerMeter - Over) / FMath::Max(FMath::Abs(SheetLocal.X), 1.0), 0.1, 1.0);
+			const FVector MidBlock = Has(ModelBoom, TEXT("Boom_MidBlock")) ? RigPoint(ModelBoom, TEXT("Boom_MidBlock"))
+				: BoatRoot->GetComponentTransform().InverseTransformPosition(ModelBoom->GetComponentTransform().TransformPosition(SheetLocal * Along));
+			Ropes.Add({ BoomBlock, MidBlock, 0.4f, 0.f });
+			Ropes.Last().EndBendCm = 2.f;
+			if (Has(ModelHull, TEXT("MainsheetRatchet")))
+			{
+				const FVector Ratchet = RigPoint(ModelHull, TEXT("MainsheetRatchet"));
+				Ropes.Add({ MidBlock, Ratchet, 0.4f, MainSlack });
+				Ropes.Last().EndBendCm = 2.f;
+				Ropes.Add({ Ratchet, MainHand ? *MainHand : Ratchet + FVector(-30.f, 8.f, -4.f), 0.4f, MainHand ? 0.01f : 0.03f });
+			}
+			else
+			{
+				Ropes.Add({ MidBlock, MainHand ? *MainHand : MidBlock + FVector(-10.f, 0.f, -45.f), 0.4f, MainHand ? 0.01f : 0.05f });
+			}
+		}
+		else
+		{
+			// (Always drawn, so the rig mesh keeps its vertex count: with no hand on it, a short tail onto the cockpit sole. Never
+			// under the boat's floor there: the Lacewing has no sole, and its tail ended 9 cm inside the hull, lifted 26 cm over
+			// it in a knockdown, SailingSim.Visual.SheetClearanceClassic.)
+			FVector TailStart = Car + FVector(0.f, 0.f, 3.f);
+			if (bCounterTackle) TailStart = RigPoint(ModelHull, TEXT("CounterSheetFwd")) + FVector(9.3f, 0.f, 0.f);
+			else if (bWeekenderTackle) TailStart = Car + RigPoint(ModelHull, TEXT("MainsheetCam")) - RigPoint(ModelHull, TEXT("Traveler_C"));
+			FVector Loose = TailStart + FVector(-28.f, 6.f, -9.f);
+			const double LooseFloor = CrewFloorZ(Boat.GetConfig(), Loose.X / CmPerMeter, Loose.Y / CmPerMeter, bModelTravelerBridge);
+			if (LooseFloor > -1e8) Loose.Z = FMath::Max(Loose.Z, LooseFloor * CmPerMeter + MainTailR + 0.5);
+			Ropes.Add({ TailStart, MainHand ? *MainHand : Loose, MainTailR, MainHand ? 0.01f : 0.04f });
+		}
+		Label(Ropes, TEXT("mainsheet tail"));
+		// Bean's J/22 feedback 1: where the lower block stands on the car (the hero's fiddle, MainsheetBlock), the tackle
+		// ends at its sheave, carried with the car.
+		FVector LowBlock = Car + FVector(0.f, 0.f, 3.f);
+		if (Has(ModelHull, TEXT("MainsheetBlock")) && Has(ModelHull, TEXT("Traveler_C")))
+		{
+			LowBlock = Car + RigPoint(ModelHull, TEXT("MainsheetBlock")) - RigPoint(ModelHull, TEXT("Traveler_C"));
+		}
+		// Sunfish deck gear: the Sunfish's sheet is one part from the snap hook on the bridle to the boom's end block, its end
+		// spliced round the hook's eye (the others a 4:1 tackle).
+		const bool bSingle = Boat.GetConfig().Type == EBoatType::Sunfish;
+		if (bTravelerHook) LowBlock = Car + FVector(0.f, 0.f, TravelerHookBiteCm + 0.6f);
+		if (bCounterTackle)
+		{
+			const FVector AfterDeck = RigPoint(ModelHull, TEXT("CounterSheetAft"));
+			const FVector ForwardDeck = RigPoint(ModelHull, TEXT("CounterSheetFwd"));
+			const FVector AfterBoom = RigPoint(ModelBoom, TEXT("BoomSheetAft"));
+			const FVector ForwardBoom = RigPoint(ModelBoom, TEXT("BoomSheetFwd"));
+			// 160 mm sheaves and a 26 mm line. The boom's wraps swing in the plane of its block cheeks.
+			constexpr double Radius = 9.3;
+			const FVector DeckGroove(Radius, 0., 0.);
+			const FVector DeckBend(0., 0., -Radius);
+			const FTransform& BoomXform = ModelBoom->GetComponentTransform();
+			const FTransform& BodyXform = BoatRoot->GetComponentTransform();
+			const FVector BoomGroove = BodyXform.InverseTransformVectorNoScale(BoomXform.TransformVectorNoScale(DeckGroove));
+			const FVector BoomBend = BodyXform.InverseTransformVectorNoScale(BoomXform.TransformVectorNoScale(-DeckBend));
+			auto AddWrap = [&](const FVector& Centre, const FVector& Tangent, const FVector& Bend)
+			{
+				FVector A = Centre - Tangent;
+				constexpr int32 Segments = 8;
+				for (int32 I = 1; I <= Segments; ++I)
+				{
+					const double Angle = UE_PI * I / Segments;
+					const FVector B = Centre - Tangent * FMath::Cos(Angle) + Bend * FMath::Sin(Angle);
+					Ropes.Add({ A, B, MainPartR, 0.f });
+					A = B;
+				}
+			};
+			const FVector Becket = Has(ModelHull, TEXT("CounterSheetBecket")) ? RigPoint(ModelHull, TEXT("CounterSheetBecket")) : AfterDeck - DeckGroove;
+			Ropes.Add({ Becket, AfterBoom - BoomGroove, MainPartR, MainSlack });
+			AddWrap(AfterBoom, BoomGroove, BoomBend);
+			Ropes.Add({ AfterBoom + BoomGroove, AfterDeck - DeckGroove, MainPartR, MainSlack });
+			AddWrap(AfterDeck, DeckGroove, DeckBend);
+			Ropes.Add({ AfterDeck + DeckGroove, ForwardBoom - BoomGroove, MainPartR, MainSlack });
+			AddWrap(ForwardBoom, BoomGroove, BoomBend);
+			Ropes.Add({ ForwardBoom + BoomGroove, ForwardDeck - DeckGroove, MainPartR, MainSlack });
+			AddWrap(ForwardDeck, DeckGroove, DeckBend);
+		}
+		else if (bWeekenderTackle)
+		{
+			const FVector CarShift = Car - RigPoint(ModelHull, TEXT("Traveler_C"));
+			const TCHAR* Upper[] = { TEXT("SheetUpper0"), TEXT("SheetUpper1"), TEXT("SheetUpper2"), TEXT("SheetUpper3") };
+			const TCHAR* Lower[] = { TEXT("SheetLower0"), TEXT("SheetLower1"), TEXT("SheetLower2"), TEXT("SheetLower3") };
+			for (int32 K = 0; K < UE_ARRAY_COUNT(Upper); ++K)
+			{
+				Ropes.Add({ RigPoint(ModelBoom, Upper[K]), RigPoint(ModelHull, Lower[K]) + CarShift, MainPartR, MainSlack });
+			}
+		}
+		else
+		{
+			for (int32 K = 0; K < (bSingle ? 1 : 4); ++K)
+			{
+				const FVector Off(0.f, bSingle ? 0.f : (K - 1.5f) * (bJClass ? 1.2f * MainPartR / 0.35f : 1.2f), 0.f);
+				Ropes.Add({ BoomBlock + Off, LowBlock + Off, MainPartR, MainSlack });
+			}
+		}
 	}
 	Label(Ropes, TEXT("mainsheet"));
 	// Vang: a 3:1 tackle from the boom to the mast base, slack when eased off.
-	if (Has(ModelBoom, TEXT("Boom_Vang")))
+	// The 69 carries a rigid vang with its lower pivot on the gooseneck axis.
+	if (Boat.GetConfig().Type != EBoatType::HR69 && Has(ModelBoom, TEXT("Boom_Vang")))
 	{
 		const FVector VangBoom = RigPoint(ModelBoom, TEXT("Boom_Vang")), VangMast = RigPoint(ModelMast, TEXT("MastBase"));
-		for (int32 K = 0; K < 3; ++K)
+		const bool bVangFiddles = Has(ModelBoom, TEXT("VangUpper0")) && Has(ModelMast, TEXT("VangLower0"));
+		const TCHAR* Upper[] = { TEXT("VangUpper0"), TEXT("VangUpper1"), TEXT("VangUpper2") };
+		const TCHAR* Lower[] = { TEXT("VangLower0"), TEXT("VangLower1"), TEXT("VangLower2") };
+		for (int32 K = 0; K < UE_ARRAY_COUNT(Upper); ++K)
 		{
 			const FVector Off(0.f, (K - 1.f) * 1.0f, 0.f);
-			Ropes.Add({ VangBoom + Off, VangMast + Off, 0.3f, 0.02f * (1.f - float(Controls.Vang)), RopeLook::Vang });
+			const FVector Head = bVangFiddles ? RigPoint(ModelBoom, Upper[K]) : VangBoom + Off;
+			const FVector Heel = bVangFiddles ? RigPoint(ModelMast, Lower[K]) : VangMast + Off;
+			Ropes.Add({ Head, Heel, 0.3f, 0.02f * (1.f - float(Controls.Vang)), RopeLook::Vang });
 		}
 		Label(Ropes, TEXT("vang"));
 	}
@@ -1757,8 +2331,29 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			{
 				if (!M || !M->IsVisible() || M->GetBoneIndex(Pelvis) == INDEX_NONE) continue;
 				auto At = [&](const FName& Bone) { return Root.InverseTransformPosition(M->GetBoneLocation(Bone, EBoneSpaces::WorldSpace)); };
-				const FName& Chest = M->GetBoneIndex(Spine5) != INDEX_NONE ? Spine5 : Spine3;
+				// (SK_Sailor, the crew on Low, on AI boats and in the headless tests, has pelvis, spine, chest: with neither
+				// MetaHuman name its trunk was no flesh at all, and a loose sheet lay 4 cm into a sitter's hips:
+				// SailingSim.Visual.SheetClearance, Bluebonnet.)
+				static const FName SailorChest(TEXT("chest"));
+				const FName& Chest = M->GetBoneIndex(Spine5) != INDEX_NONE ? Spine5 : M->GetBoneIndex(Spine3) != INDEX_NONE ? Spine3 : SailorChest;
 				if (M->GetBoneIndex(Chest) != INDEX_NONE) Flesh.Add({ At(Pelvis), At(Chest), 10.f });
+				// The small crew rig uses spine and chest in place of the numbered spine
+				// chain. The lazy genoa sheet can slide over this sailor during a tack.
+				if ((bWeekenderTackle || bCounterTackle) && M->GetBoneIndex(TEXT("spine")) != INDEX_NONE)
+				{
+					Flesh.Add({ At(Pelvis), At(TEXT("spine")), 10.f });
+					if (M->GetBoneIndex(TEXT("chest")) != INDEX_NONE)
+					{
+						Flesh.Add({ At(TEXT("spine")), At(TEXT("chest")), 10.f });
+						if (M->GetBoneIndex(TEXT("neck")) != INDEX_NONE && M->GetBoneIndex(TEXT("head")) != INDEX_NONE)
+						{
+							Flesh.Add({ At(TEXT("chest")), At(TEXT("neck")), 5.f });
+							Flesh.Add({ At(TEXT("neck")), At(TEXT("head")), 9.f });
+						}
+					}
+					for (const FName& Hip : Thigh)
+						if (M->GetBoneIndex(Hip) != INDEX_NONE) Flesh.Add({ At(Pelvis), At(Hip), 7.f });
+				}
 				// A MetaHuman's trunk bone by bone, its neck, head and collarbones (RigClearance's flesh: a leaning back
 				// bows off the pelvis-to-chest chord, and a lazy sheet laid over the chord went 2.8 cm into spine_02).
 				{
@@ -1767,8 +2362,11 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 						{ FName(TEXT("spine_02")), FName(TEXT("spine_03")) }, { FName(TEXT("spine_03")), FName(TEXT("spine_04")) },
 						{ FName(TEXT("spine_04")), FName(TEXT("spine_05")) }, { FName(TEXT("spine_05")), FName(TEXT("neck_01")) },
 						{ FName(TEXT("neck_01")), FName(TEXT("neck_02")) }, { FName(TEXT("neck_02")), FName(TEXT("head")) },
-						{ FName(TEXT("spine_05")), FName(TEXT("clavicle_l")) }, { FName(TEXT("spine_05")), FName(TEXT("clavicle_r")) } };
-					static const float ChainR[] = { 10.f, 10.f, 10.f, 10.f, 10.f, 5.f, 5.f, 9.f, 5.f, 5.f };
+						{ FName(TEXT("spine_05")), FName(TEXT("clavicle_l")) }, { FName(TEXT("spine_05")), FName(TEXT("clavicle_r")) },
+						// SK_Sailor's (its own names; a MetaHuman has none of them but pelvis and head)
+						{ FName(TEXT("pelvis")), FName(TEXT("spine")) }, { FName(TEXT("spine")), FName(TEXT("chest")) },
+						{ FName(TEXT("chest")), FName(TEXT("neck")) }, { FName(TEXT("neck")), FName(TEXT("head")) } };
+					static const float ChainR[] = { 10.f, 10.f, 10.f, 10.f, 10.f, 5.f, 5.f, 9.f, 5.f, 5.f, 10.f, 10.f, 5.f, 9.f };
 					for (int32 Link = 0; Link < int32(UE_ARRAY_COUNT(ChainR)); ++Link)
 					{
 						if (M->GetBoneIndex(Chain[Link][0]) == INDEX_NONE || M->GetBoneIndex(Chain[Link][1]) == INDEX_NONE) continue;
@@ -1785,11 +2383,15 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				// that hand.
 				for (int32 Sd = 0; Sd < 2; ++Sd)
 				{
-					if (M->GetBoneIndex(UpperArm[Sd]) == INDEX_NONE || M->GetBoneIndex(LowerArm[Sd]) == INDEX_NONE || M->GetBoneIndex(HandBone[Sd]) == INDEX_NONE) continue;
+					// (SK_Sailor's are forearm_ and shoulder_.)
+					static const FName Forearm[2] = { FName(TEXT("forearm_l")), FName(TEXT("forearm_r")) }, Shoulder[2] = { FName(TEXT("shoulder_l")), FName(TEXT("shoulder_r")) };
+					const FName& Lower = M->GetBoneIndex(LowerArm[Sd]) != INDEX_NONE ? LowerArm[Sd] : Forearm[Sd];
+					const FName& Collar = M->GetBoneIndex(Clavicle[Sd]) != INDEX_NONE ? Clavicle[Sd] : Shoulder[Sd];
+					if (M->GetBoneIndex(UpperArm[Sd]) == INDEX_NONE || M->GetBoneIndex(Lower) == INDEX_NONE || M->GetBoneIndex(HandBone[Sd]) == INDEX_NONE) continue;
 					const FVector Hand = At(HandBone[Sd]);
-					if (M->GetBoneIndex(Clavicle[Sd]) != INDEX_NONE) Flesh.Add({ At(Clavicle[Sd]), At(UpperArm[Sd]), 4.5f, Hand });
-					Flesh.Add({ At(UpperArm[Sd]), At(LowerArm[Sd]), 4.5f, Hand });
-					Flesh.Add({ At(LowerArm[Sd]), Hand, 3.5f, Hand });
+					if (M->GetBoneIndex(Collar) != INDEX_NONE) Flesh.Add({ At(Collar), At(UpperArm[Sd]), 4.5f, Hand });
+					Flesh.Add({ At(UpperArm[Sd]), At(Lower), 4.5f, Hand });
+					Flesh.Add({ At(Lower), Hand, 3.5f, Hand });
 				}
 			}
 		}
@@ -1797,7 +2399,9 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		// deck at the stanchions, a hull's half beam less 5 cm out.
 		const bool bLifelines = CrewHasLifelines(Cfg);
 		const double LifelineHgt = Cfg.Hulls[0].SheerZ < 0.9 ? 60.0 : 68.0;
-		constexpr double LifelineMargin = 0.5;
+		// The Weekender lead runs almost parallel to the upper wire. Allow a rope
+		// diameter for the rounded span to clear it as the sheet rolls to leeward.
+		const double LifelineMargin = bWeekenderTackle ? 2. * JibSheetR : 0.5;
 		// The flesh a line could touch (within its sag, the most a drape lifts and a hand's width of its chord; not the hand
 		// that holds it), and whether it reaches the lifelines at all: the checks run for every ring and span.
 		using FNearFlesh = TArray<const FFlesh*, TInlineAllocator<72>>;
@@ -1805,7 +2409,10 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		{
 			auto HeldBy = [&L](const FFlesh& F) { return FVector::DistSquared(F.Hand, L.A) < 625.0 || FVector::DistSquared(F.Hand, L.B) < 625.0; };
 			NearFlesh.Reset();
-			const float Reach = Sag.Size() + 60.f + L.RadiusCm;
+			// During a tack the J's loose genoa sheet swings across the foredeck.
+			// Crew near the swinging bight can be metres from the original chord.
+			const bool bCrossing = bCounterTackle && bRopePhysics && FCString::Strcmp(L.Name, TEXT("lazy jib sheet")) == 0;
+			const double Reach = Sag.Size() + L.RadiusCm + (bCrossing ? Cfg.Hulls[0].MaxHalfBeam * CmPerMeter : 60.);
 			for (const FFlesh& F : Flesh)
 			{
 				if (F.Hand.X < 1e8 && HeldBy(F)) continue;
@@ -1969,13 +2576,99 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				do { Up += 2.f; } while (Up < Limit && Blocked(C + FVector(0.f, 0.f, Up)));
 				return Up + L.RadiusCm;
 			};
+			for (int32 I = 0; I <= kLineSegments; ++I) L.Side[I] = FVector2f::ZeroVector;
 			for (int32 I = 1; I < kLineSegments; ++I) L.Lift[I] = Under(LinePoint(L, Sag, I));
+			// A sailor in the line's way (option A, Codex's choice on Dec 16): where the line's free sag, on the floor under it, passes through a
+			// crew member's limb, its rings may step sideways (level, across the line) by as little as clears it, if that is
+			// shorter than lifting it over. One side for the whole line, kept from frame to frame unless it can't clear (no
+			// flicking from side to side through a tack). The boat, lifelines and the lift are as before; the fittings never move.
+			FVector StepDir = FVector::ZeroVector;   // the chosen side, level across the line (zero: no step this frame)
+			bool bClearOfCrew = true;                // the free line meets no sailor (only then is the kept side let go)
+			auto InFlesh = [&](const FVector& P) {
+				for (const FFlesh* F : NearFlesh)
+					if (FVector::DistSquared(FMath::ClosestPointOnSegment(P, F->A, F->B), P) < FMath::Square(F->R + L.RadiusCm)) return true;
+				return false; };
+			auto FloorUp = [&](const FVector& C) {
+				const double Floor = CrewFloorZ(Cfg, C.X / CmPerMeter, C.Y / CmPerMeter, bModelTravelerBridge) * CmPerMeter;
+				return FMath::Max(0.f, float(Floor - C.Z) + L.RadiusCm + 0.1f); };
+			constexpr float StepCapCm = 60.f;
+			// How far a point must step along Dir to be clear on the floor there (-1: not within the cap).
+			auto StepNeed = [&](const FVector& C, const FVector& Dir, float& OutLift) -> float {
+				for (float D = 1.f; D <= StepCapCm; D += 1.f)
+				{
+					const FVector P = C + Dir * D;
+					const float Up = FloorUp(P);
+					if (Blocked(P + FVector(0.f, 0.f, Up))) continue;
+					OutLift = Up + L.RadiusCm;
+					return D;
+				}
+				return -1.f; };
+			{
+				FVector2f Dir(float(L.B.X - L.A.X), float(L.B.Y - L.A.Y));
+				if (Dir.X < 0.f || (Dir.X == 0.f && Dir.Y < 0.f)) Dir = -Dir;
+				const float DirLen = Dir.Size();
+				if (DirLen > 1.f && NearFlesh.Num() > 0)
+				{
+					const FVector Perp(-Dir.Y / DirLen, Dir.X / DirLen, 0.f);
+					// The side: what each costs over the free line's points in flesh (rings and the spans between them).
+					float Total[2] = { 0.f, 0.f };
+					int32 Hits = 0;
+					for (int32 K = 1; K < 4 * kLineSegments; ++K)
+					{
+						const float Tk = float(K) / (4 * kLineSegments);
+						const FVector C = L.A + (L.B - L.A) * Tk + Sag * (4.f * Tk * (1.f - Tk));
+						if (!InFlesh(C + FVector(0.f, 0.f, FloorUp(C)))) continue;
+						++Hits;
+						for (int32 Sd = 0; Sd < 2; ++Sd)
+						{
+							float Lift = 0.f;
+							const float D = StepNeed(C, Sd == 0 ? Perp : -Perp, Lift);
+							Total[Sd] += D < 0.f ? 1e4f : D;
+						}
+					}
+					bClearOfCrew = Hits == 0;
+					if (Hits > 0 && FMath::Min(Total[0], Total[1]) < 1e4f)
+					{
+						// The side kept is a direction in her frame (the last step's), not a sign: a line whose ends swing past
+						// athwartships turns its own across-direction over.
+						FVector& KeptDir = ClassicSideKept.FindOrAdd(FString(L.Name), FVector::ZeroVector);
+						int32 Sd = Total[0] <= Total[1] ? 0 : 1;
+						// Kept until the line is clear of the crew: a cheaper side is no reason to jump across a body, and where
+						// the kept side can't clear the line is lifted instead (no step this frame; the side stays).
+						if (!KeptDir.IsZero()) Sd = FVector::DotProduct(Perp, KeptDir) >= 0.0 ? 0 : 1;
+						if (Total[Sd] < 1e4f)
+						{
+							StepDir = Sd == 0 ? Perp : -Perp;
+							KeptDir = StepDir;
+						}
+					}
+				}
+			}
+			if (!StepDir.IsZero())
+			{
+				// The rings themselves first (a ring in a limb is otherwise lifted over it by Under).
+				for (int32 I = 1; I < kLineSegments; ++I)
+				{
+					const FVector C = LinePoint(L, Sag, I) - FVector(0.f, 0.f, L.Lift[I]);
+					if (!InFlesh(C + FVector(0.f, 0.f, FloorUp(C)))) continue;
+					float Lift = 0.f;
+					const float D = StepNeed(C, StepDir, Lift);
+					if (D < 0.f || FMath::Sqrt(FMath::Square(D) + FMath::Square(Lift)) >= L.Lift[I]) continue;
+					L.Side[I] = FVector2f(float(StepDir.X * D), float(StepDir.Y * D));
+					L.Lift[I] = Lift;
+				}
+			}
 			BridgeSupports(L);
 			const float SpanLength = FVector::Dist(L.A, L.B) / kLineSegments;
 			// Then the drawn spans themselves: two clear rings can straddle a coaming or a cabin top's corner. Each span is
 			// probed every 1.5 cm or so, plus where it crosses a lifeline's plane (a 3 cm wire can fall between probes), and
 			// its deepest contact is cleared in one step (stopping at the first hit spent every pass on the slope before a
 			// corner). Bridged again after each pass, in case the lift met something higher.
+			// A fitting can sit inside the boat's stand-in shape (a traveller car on its bridge, a clew by the cabin side): the
+			// points of an end span near it are buried by the fitting's own depth, which no lift of the free ring can clear, only
+			// multiply by 1/Q (the J/22's mainsheet went 1.6 m up off its traveller). An end span clears what the fitting
+			// itself doesn't need: its share of the fitting's depth is taken off each point's need.
+			const float EndNeed[2] = { Under(L.A), Under(L.B) };
 			for (int32 Pass = 0; Pass < 6; ++Pass)
 			{
 				bool bLifted = false;
@@ -1991,16 +2684,56 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 						const double Y1 = FMath::Abs(P1.Y - CY) - (Cfg.Hulls[0].DeckHalfBeam(P1.X / CmPerMeter) - 0.05) * CmPerMeter;
 						if (Y0 * Y1 < 0.0) Cross = FMath::Clamp(Y0 / (Y0 - Y1), 0.02, 0.98);
 					}
-					float Raise = 0.f;
+					float Raise = 0.f, SideRaise = 0.f;
 					for (int32 J = Cross > 0.0 ? 0 : 1; J < Steps; ++J)
 					{
 						const float Q = J == 0 ? float(Cross) : float(J) / Steps;
 						// A clew or a hand can sit inside the boat's stand-in shape: clearing it right at a fixed end would
 						// multiply a small correction by 1/Q. The last 6 cm at each fitting are left.
 						if (FMath::Min(I + Q, kLineSegments - I - Q) * SpanLength < 6.f) continue;
-						const float Need = Under(FMath::Lerp(P0, P1, Q));
+						const float Shared = I == 0 ? (1.f - Q) * EndNeed[0] : I + 1 == kLineSegments ? Q * EndNeed[1] : 0.f;
+						const float Need = FMath::Max(0.f, Under(FMath::Lerp(P0, P1, Q)) - Shared);
 						const float Weight = I == 0 ? Q : I + 1 == kLineSegments ? 1.f - Q : 1.f;
+						if (bRecordRigLines && Need / Weight > 30.f && Need / Weight > Raise)
+						{
+							// What is in the way at the point (the boat, a limb: its ends and radius, and whether its hand is near the line).
+							const FVector Pt = FMath::Lerp(P0, P1, Q);
+							FString Blocker = CrewInsideBoat(Cfg, HullDepth, Pt / CmPerMeter, bModelTravelerBridge) ? TEXT("boat") : TEXT("");
+							for (const FFlesh* F : NearFlesh)
+							{
+								if (FVector::DistSquared(FMath::ClosestPointOnSegment(Pt, F->A, F->B), Pt) < FMath::Square(F->R + L.RadiusCm))
+									Blocker += FString::Printf(TEXT(" limb r%.1f (%.0f, %.0f, %.0f)-(%.0f, %.0f, %.0f)%s"), F->R, F->A.X, F->A.Y, F->A.Z, F->B.X, F->B.Y, F->B.Z,
+										F->Hand.X < 1e8 ? *FString::Printf(TEXT(" hand %.0f cm from the line's end"), FMath::Min(FVector::Dist(F->Hand, L.A), FVector::Dist(F->Hand, L.B))) : TEXT(""));
+							}
+							UE_LOG(LogSailing, Log, TEXT("Classic lay: %s span %d pass %d at %.2f needs %.0f cm (x%.1f), ends %.0f/%.0f cm, at (%.0f, %.0f, %.0f): %s"), L.Name, I, Pass,
+								Q, Need, 1.f / Weight, EndNeed[0], EndNeed[1], Pt.X, Pt.Y, Pt.Z, Blocker.IsEmpty() ? TEXT("a lifeline") : *Blocker);
+						}
+						// A limb in the span's way: a step aside, if shorter (option A above).
+						if (Need > 0.f && !StepDir.IsZero())
+						{
+							const FVector Pt = FMath::Lerp(P0, P1, Q);
+							if (InFlesh(Pt + FVector(0.f, 0.f, FloorUp(Pt))))
+							{
+								float Lift = 0.f;
+								const float D = StepNeed(Pt, StepDir, Lift);
+								if (D > 0.f && D < Need)
+								{
+									SideRaise = FMath::Max(SideRaise, D / Weight);
+									continue;
+								}
+							}
+						}
 						Raise = FMath::Max(Raise, Need / Weight);
+					}
+					if (SideRaise > 0.001f)
+					{
+						for (const int32 R : { I, I + 1 })
+						{
+							if (R <= 0 || R >= kLineSegments) continue;
+							const FVector2f Add(float(StepDir.X * SideRaise), float(StepDir.Y * SideRaise));
+							L.Side[R] = (L.Side[R] + Add).GetClampedToMaxSize(StepCapCm);
+						}
+						bLifted = true;
 					}
 					if (Raise <= 0.001f) continue;
 					if (I > 0) L.Lift[I] += Raise;
@@ -2010,6 +2743,48 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				if (!bLifted) break;
 				BridgeSupports(L);
 			}
+			// Each step is then cut to what its spans need: the passes add a span's whole need to both its rings, pass after
+			// pass, and the lifts may since have carried a ring over what it stepped round. The smallest share of the step
+			// (to a twentieth) whose spans are clear of the crew and meet nothing of the boat the full step's didn't.
+			for (int32 I = 1; I < kLineSegments; ++I)
+			{
+				if (L.Side[I].IsZero()) continue;
+				const FVector2f Was = L.Side[I];
+				auto SpanHits = [&](int32 Sp, int32 J, int32 Steps, bool& bBoat) {
+					const FVector Pt = FMath::Lerp(LinePoint(L, Sag, Sp), LinePoint(L, Sag, Sp + 1), float(J) / Steps);
+					bBoat = Blocked(Pt);
+					return InFlesh(Pt); };
+				// What the full step meets (the boat at a fitting, say), by probe.
+				TArray<bool, TInlineAllocator<160>> WasBlocked;
+				for (int32 Sp = I - 1; Sp <= I; ++Sp)
+				{
+					const int32 Steps = FMath::Clamp(FMath::CeilToInt(FVector::Dist(LinePoint(L, Sag, Sp), LinePoint(L, Sag, Sp + 1)) / 1.5), 4, 80);
+					for (int32 J = 1; J < Steps; ++J) { bool bBoat = false; SpanHits(Sp, J, Steps, bBoat); WasBlocked.Add(bBoat); }
+				}
+				auto ClearAt = [&](float Share) {
+					L.Side[I] = Was * Share;
+					int32 Probe = 0;
+					for (int32 Sp = I - 1; Sp <= I; ++Sp)
+					{
+						const int32 Steps = FMath::Clamp(FMath::CeilToInt(FVector::Dist(LinePoint(L, Sag, Sp), LinePoint(L, Sag, Sp + 1)) / 1.5), 4, 80);
+						for (int32 J = 1; J < Steps; ++J, ++Probe)
+						{
+							bool bBoat = false;
+							if (SpanHits(Sp, J, Steps, bBoat)) return false;
+							if (bBoat && !(WasBlocked.IsValidIndex(Probe) && WasBlocked[Probe])) return false;
+						}
+					}
+					return true; };
+				float Lo = 0.f, Hi = 1.f;
+				if (ClearAt(0.f)) Hi = 0.f;
+				else if (!ClearAt(1.f)) Hi = 1.f;   // (no share clears it: the full step, as the passes left it)
+				else
+					for (int32 It = 0; It < 5; ++It) { const float Mid = 0.5f * (Lo + Hi); (ClearAt(Mid) ? Hi : Lo) = Mid; }
+				L.Side[I] = Was * Hi;
+			}
+			// The side is let go only once the free line meets no sailor: the next one in its way is met from whichever side
+			// is nearer, starting from no step (a change of side never jumps across a body).
+			if (bClearOfCrew) if (FVector* Kept = ClassicSideKept.Find(FString(L.Name))) *Kept = FVector::ZeroVector;
 		}
 	}
 
@@ -2110,7 +2885,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	{
 		const int32 Section = Set < 2 ? Set : 3;
 		// Boat skins: this boat's rope colours on her rope sections; the wire section (0) keeps its own look.
-		GSkinRopeColumns = bHasSkin && Section != 0 ? SkinRopeColumns : nullptr;
+		GSkinRopeColumns = Section != 0 ? SkinRopeColumns : nullptr;
 		const TArray<FRigLine>& Lines = Set == 0 ? Wires : Ropes;
 		// A section none of whose lines moved more than half a millimetre (ends, sag or radius) since its last upload, and none of
 		// whose rings stepped its on-screen widening, is left as it is: the standing rig at rest, a sheet made fast.
@@ -2142,6 +2917,10 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			{
 				Keys.Emplace(L.Lift[I], L.Lift[FMath::Min(I + 1, kLineSegments)], L.Lift[FMath::Min(I + 2, kLineSegments)]);
 			}
+			for (int32 I = 1; I < kLineSegments; ++I)
+			{
+				if (!L.Side[I].IsZero()) Keys.Emplace(float(I), L.Side[I].X, L.Side[I].Y);
+			}
 		}
 		// Its layout (each line's look and ring count): when it changes (a tack moves the working side's lines), the
 		// triangles and colours, sent only at a build, are built again.
@@ -2149,7 +2928,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		Layout.Reserve(Lines.Num());
 		for (int32 K = 0; K < Lines.Num(); ++K)
 		{
-			if (InSet(K)) Layout.Add(uint32(Lines[K].Look) | (uint32(bFineSection ? FineRings[K].size() : size_t(kLineSegments + 1)) << 8));
+			if (InSet(K)) Layout.Add(uint32(Lines[K].Look) | (uint32(bFineSection ? FineRings[K].size() : size_t(kLineSegments + 1)) << 8)
+				| (Lines[K].bWhipTail ? 0x80000000u : 0u));
 		}
 		if (Set == 2 && Layout.Num() == 0) continue;   // (a boat with no knots)
 		const bool bBuild = !bRigLinesBuilt || Layout != RigLineLayout[Set] || RigLines->GetNumSections() <= Section;
@@ -2167,12 +2947,13 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 		if (bFineSection)
 		{
 			NumVerts = 0;
-			for (int32 K = 0; K < Lines.Num(); ++K) if (InSet(K)) NumVerts += RopeRingCount(Lines[K]) * (kRopeSides + 1);
+			for (int32 K = 0; K < Lines.Num(); ++K) if (InSet(K)) NumVerts += RopeRingCount(Lines[K]) * (kRopeSides + 1)
+				+ (Lines[K].bWhipTail ? kWhipVerts : 0);
 		}
 		Out.Verts.Reserve(NumVerts); Out.Normals.Reserve(NumVerts); Out.UV0.Reserve(NumVerts); Out.Tangents.Reserve(NumVerts);
 		if (bBuild) Out.Colors.Reserve(NumVerts);
-		TArray<FVector> Frames;
-		if (bFineSection) Frames.Init(FVector::ZeroVector, Lines.Num());
+		TArray<FRopeFrame> Frames;
+		if (bFineSection) Frames.SetNum(Lines.Num());
 		for (int32 K = 0; K < Lines.Num(); ++K)
 		{
 			if (!InSet(K)) continue;
@@ -2180,8 +2961,8 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			{
 				// (lines are in rig order, a chain's lines one after another: the previous one's frame is already there; a line
 				// running on from a line in the other set starts a frame of its own, the same every frame)
-				FVector Frame = FinePrev.IsValidIndex(K) && FinePrev[K] != INDEX_NONE && FinePrev[K] < K ? Frames[FinePrev[K]] : FVector::ZeroVector;
-				AppendRingTube(FineRings[K], Lines[K].RadiusCm, FineUStartCm[K], 5.f, Lines[K].Look, Widen, Out, bBuild, &Frame);
+				FRopeFrame Frame = FinePrev.IsValidIndex(K) && FinePrev[K] != INDEX_NONE && FinePrev[K] < K ? Frames[FinePrev[K]] : FRopeFrame{};
+				AppendRingTube(FineRings[K], Lines[K].RadiusCm, FineUStartCm[K], 5.f, Lines[K].Look, Widen, Out, bBuild, Lines[K].bWhipTail, &Frame);
 				Frames[K] = Frame;
 			}
 			else
@@ -2198,7 +2979,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 			for (int32 K = 0; K < Lines.Num(); ++K)
 			{
 				if (!InSet(K)) continue;
-				if (bFineSection) AppendRingTube(FineRings[K], Lines[K].RadiusCm, FineUStartCm[K], 5.f, Lines[K].Look, Widen, Out, true);
+				if (bFineSection) AppendRingTube(FineRings[K], Lines[K].RadiusCm, FineUStartCm[K], 5.f, Lines[K].Look, Widen, Out, true, Lines[K].bWhipTail);
 				else AppendTube(Lines[K], Last[KeysPerLine * K + 2], Section == 0 ? 11.f : 5.f, Widen, Out, true);
 			}
 			RigLines->CreateMeshSection_LinearColor(Section, Out.Verts, Out.Tris, Out.Normals, Out.UV0, Out.Colors, Out.Tangents, false);
@@ -2220,7 +3001,7 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	if (!bRigLinesBuilt && !bTrafficBoat && !bGhost && !NoCoilsArg.Get() && ModelHull && ModelHull->GetStaticMesh()
 		&& ModelHull->GetStaticMesh()->GetName() == TEXT("SM_J22H_Hull"))
 	{
-		GSkinRopeColumns = bHasSkin ? SkinRopeColumns : nullptr; // the coils are her sheets' tails: the skin's colours
+		GSkinRopeColumns = SkinRopeColumns; // the coils are the sheets' tails
 		FTubeStreams Out;
 		TArray<FVector> Pts;
 		for (const FJ22Coil& Coil : GJ22Coils)
@@ -2240,13 +3021,27 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 	bRigLinesBuilt = true;
 }
 
+namespace DeckRunoffLocal
+{
+	// Deck wash and runoff (DeckRunoff.h). 0 keeps the green water's wash alone, draining level, with no runoff drops.
+	int32 GDeckRunoff = 1;
+	FAutoConsoleVariableRef CVarDeckRunoff(TEXT("sailing.DeckRunoff"), GDeckRunoff,
+		TEXT("Deck wash and runoff (1 on, 0 off): hard slams throw a sheet over the foredeck, water aboard drains to the low rail faster with heel and pours off it and out of the transom."));
+	bool On()
+	{
+		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicDeckRunoff"));
+		return GDeckRunoff != 0 && !ClassicArg.Get();
+	}
+}
+
 void ASailboatPawn::UpdateDrips(float DeltaSeconds)
 {
 	// Rain deck (docs/rain-deck): drips. While the boat is wet (the deck's wetness: rain and spray) and slow, water gathers on
 	// the boom's underside and the sheer and drops off: a few drips a second, falling under gravity, the boom's onto the
 	// cockpit, the sheer's into the sea. Drawn as M_Spray quads (smooth, Grain 0) on an instanced plane, stretched along
 	// their fall. Player's boat, High and Ultra. -SailingNoDrips.
-	constexpr int32 kPool = 48;
+	constexpr int32 kPool = 96;        // (the rain's drips keep to 48 of them; deck runoff takes the rest)
+	constexpr int32 kRainDrips = 48;
 	static SailingArgs::FCachedFlag NoDripsArg(TEXT("SailingNoDrips"));
 	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
 	const float Speed = float(Boat.GetTelemetry().SpeedThroughWater);
@@ -2280,7 +3075,7 @@ void ASailboatPawn::UpdateDrips(float DeltaSeconds)
 	const float Rate = bOn ? 10.f * FMath::Clamp((Wet - 0.1f) / 0.5f, 0.f, 1.f) * FMath::Clamp((3.5f - Speed) / 2.f, 0.f, 1.f) : 0.f;
 	DripClock += Rate * Dt;
 	const FHullShape& Hull = Boat.GetConfig().Hulls[0];
-	while (DripClock >= 1.f && DripList.Num() < kPool)
+	while (DripClock >= 1.f && DripList.Num() < kRainDrips)
 	{
 		DripClock -= 1.f;
 		FDrip D;
@@ -2307,6 +3102,51 @@ void ASailboatPawn::UpdateDrips(float DeltaSeconds)
 		DripList.Add(D);
 	}
 	if (DripClock >= 1.f) DripClock = 0.f;
+	// Deck runoff (DeckRunoff.h): while a sheet drains, it pours off the low rail (thrown out a little, carried with her) and
+	// out through the transom, at any speed: bigger drops than the rain's, many a second.
+	if (bOn && DeckRunoffLocal::On() && WashLevel > 0.f)
+	{
+		const float Heel = float(Boat.GetTelemetry().Heel);
+		const Vec3 BV = Boat.GetState().Velocity;
+		const FVector BoatV(BV.X * CmPerMeter, BV.Y * CmPerMeter, 0.0);
+		RunoffClock += SailingDeckRunoff::RunoffRate(WashLevel) * Dt;
+		while (RunoffClock >= 1.f && DripList.Num() < kPool)
+		{
+			RunoffClock -= 1.f;
+			FDrip D;
+			D.Seed = FMath::FRand();
+			D.Size = FMath::FRandRange(0.02f, 0.035f);
+			if (FMath::FRand() < SailingDeckRunoff::RailShare(Heel))
+			{
+				const double X = FMath::Lerp(Hull.SternX, Hull.BowX, double(FMath::FRandRange(0.15f, 0.75f)));
+				const double S = double(SailingDeckRunoff::LowSide(Heel));
+				const Vec3 W = DrawnBodyToWorld(Vec3(X, Hull.CenterY + S * (Hull.DeckHalfBeam(X) + 0.02), Hull.SheerHeight(X)));
+				const Vec3 In = DrawnBodyToWorld(Vec3(X, Hull.CenterY, Hull.SheerHeight(X)));
+				const FVector Out = FVector(W.X - In.X, W.Y - In.Y, 0.0).GetSafeNormal();
+				D.P = SailingFrame::ToWorld(GetWorld(), W.X, W.Y, 0.0);
+				D.P.Z = WaterSurfaceZ + W.Z * CmPerMeter;
+				D.V = BoatV + Out * FMath::FRandRange(30.f, 110.f) + FVector(0, 0, FMath::FRandRange(-20.f, 10.f));
+			}
+			else
+			{
+				// Out of the cockpit drains: low on the transom, across its middle, falling aft.
+				const double Y = Hull.CenterY + double(FMath::FRandRange(-0.6f, 0.6f)) * Hull.DeckHalfBeam(Hull.SternX);
+				const Vec3 W = DrawnBodyToWorld(Vec3(Hull.SternX - 0.02, Y, 0.45 * Hull.SheerHeight(Hull.SternX)));
+				const Vec3 Fwd = DrawnBodyToWorld(Vec3(Hull.SternX + 1.0, Y, 0.45 * Hull.SheerHeight(Hull.SternX)));
+				const FVector Aft = FVector(W.X - Fwd.X, W.Y - Fwd.Y, 0.0).GetSafeNormal();
+				D.P = SailingFrame::ToWorld(GetWorld(), W.X, W.Y, 0.0);
+				D.P.Z = WaterSurfaceZ + W.Z * CmPerMeter;
+				D.V = BoatV + Aft * FMath::FRandRange(40.f, 90.f);
+			}
+			D.KillZ = float(WaterSurfaceZ - 20.0);
+			DripList.Add(D);
+		}
+		if (RunoffClock >= 1.f) RunoffClock = 0.f;
+	}
+	else
+	{
+		RunoffClock = 0.f;
+	}
 	// Fall, and draw: each drip a 15 mm smooth quad facing the camera, stretched along its fall by the exposure.
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const FVector Cam = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : GetActorLocation();
@@ -2331,7 +3171,7 @@ void ASailboatPawn::UpdateDrips(float DeltaSeconds)
 			if (Smear < 1e-3f) Across = FVector::CrossProduct(N, FVector::UpVector);
 			const FVector X = Across.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 			const FQuat Q = FMatrix(X, FVector::CrossProduct(N, X), N, FVector::ZeroVector).ToQuat();
-			const float Size = 0.015f;   // (M_Spray's smooth profile: about an 8 mm drop; 6 mm quads were a pixel from the cockpit)
+			const float Size = D.Size;   // (rain drips 0.015, M_Spray's smooth profile: about an 8 mm drop; 6 mm quads were a pixel from the cockpit)
 			Xf[I] = FTransform(Q, D.P, FVector(Size + Smear / 40.f, Size, 1.f));
 			Data[0] = 1.f;
 			Data[1] = 0.f;
@@ -2432,6 +3272,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 	// its hull's slam pulse from the contact strip. Off: the first hull's, as before.
 	const bool bCrash = AWaterSurface::BowCrashOn();
 	const Sailing::FBowCrash* Strip = bCrash && Water ? Water->BowCrashFor(this) : nullptr;
+	// Bow split (docs/bow-split/, BowSplit.h; -SailingClassicBowSplit): the cleft at her stem, the lip peeling down both
+	// shoulders from a hull Froude number of 0.24, the slam's crest running aft along her side, a stronger heel bias.
+	const bool bSplit = bCrash && SailingBowSplit::On();
 	const std::vector<FHullShape>& Hulls = Boat.GetConfig().Hulls;
 	// Reference footage E1/E2 (docs/bow-crash/): the speed wall by hull Froude number and the leeward side's share by heel.
 	const double HeelNow = Boat.GetTelemetry().Heel;
@@ -2496,13 +3339,25 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		const float FastHead = bCrash ? FMath::Min(HeadK * Speed * Speed / (2.f * 9.81f), (0.5f + 0.5f * Wall) * Scale) : BaseHead;
 		const float Head = bCrash ? FMath::Min(FastHead * (1.f + 1.5f * Pulse) + 0.25f * Pulse * Scale, 0.9f + 0.4f * Wall) : BaseHead;
 		const float Lip = FMath::Max(SpeedLip, Pulse);
-		const double Peel = bPeel ? Sailing::BowPeelFor(HullFroude, double(Pulse)) : 0.0;
-		const int32 LipJ = Peel > 0.3 ? NU - 2 : 1;   // the row UpdateSpray peels from: the tongue's tip once it has curled over
+		double Peel = bPeel ? Sailing::BowPeelFor(HullFroude, double(Pulse)) : 0.0;
 		// From where the bow meets the water (BowX is the stem's top: raked bows overhang it; the spray peels from 0.55-0.8 of it).
 		// docs/frigate-teeth/ (BowSheet.h): a long hull's sheet starts where her stem meets the sea (a plumb stem's
 		// waterline starts well ahead of 80% of BowX: the frigate's curl began on her shoulder).
 		double X0 = 0.0, X1 = 0.0;
 		SailingBowSheet::Span(Sheet, Hull, Boat.HullDepth(), X0, X1);
+		// Bow split: how deep her stem is buried now (the sea over her design waterline at the sheet's first station, m), how
+		// hard she splits the water, the earlier peel, and the slam's trail (read aft by station below).
+		double Split = 0.0;
+		Sailing::FSlamTrail* Trail = bSplit && HI < 4 ? &SlamTrails[HI] : nullptr;
+		if (bSplit)
+		{
+			const Vec3 S0 = DrawnBodyToWorld(Vec3(X0, Hull.CenterY, 0.0)), S1 = DrawnBodyToWorld(Vec3(X0, Hull.CenterY, 1.0));
+			const double StemImm = FMath::Abs(S1.Z - S0.Z) > 1e-3 ? (Waves.Height(S0.X, S0.Y, Time) - S0.Z) / (S1.Z - S0.Z) : 0.0;
+			Split = Sailing::BowSplitStrength(HullFroude, StemImm, double(Pulse), double(Scale)) * double(Fade);
+			Peel = FMath::Max(Peel, Sailing::BowSplitPeel(HullFroude, Split, double(Pulse)));
+			if (Trail) Trail->Push(Time, double(Pulse));
+		}
+		const int32 LipJ = Peel > 0.3 ? NU - 2 : 1;   // the row UpdateSpray peels from: the tongue's tip once it has curled over
 		DebugHead = FMath::Max(DebugHead, Head);
 		DebugX0 = X0;
 		DebugX1 = X1;
@@ -2510,7 +3365,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 		{
 			const double S = Side == 0 ? 1.0 : -1.0;
 			// Heel (reference footage E2): the leeward curl stands 1.3x, the windward 0.6x, past about 10 deg.
-			const float SideGain = FMath::Lerp(1.f, (S > 0.0) == (HeelNow < 0.0) ? 1.3f : 0.6f, HeelK);
+			const bool bLeeSide = (S > 0.0) == (HeelNow < 0.0);
+			const float SideGain = bSplit ? float(Sailing::BowSplitSideGain(bLeeSide, Sailing::BowSplitHeelK(HeelNow)))
+				: FMath::Lerp(1.f, bLeeSide ? 1.3f : 0.6f, HeelK);
 			const int32 Base = V.Num();
 			// Every station's root first (docs/frigate-teeth/: a long hull's sheet stands out along her waterline's normal,
 			// which takes the roots on either side of a station).
@@ -2564,7 +3421,9 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 				const double X = FMath::Lerp(X0, X1, double(Tt));
 				const double Aft = X0 - X;                                         // m aft of the stem
 				const float Rise = FMath::Sin(0.5f * PI * FMath::Min(Tt / 0.15f, 1.f)) * FMath::Exp(-2.6f * FMath::Max(Tt - 0.12f, 0.f));
-				const float H = Head * Rise * SideGain;
+				// Bow split: the slam's crest reaches this station Aft / speed seconds after it hit her stem.
+				const float Travel = Trail ? float(Trail->TravellingAt(Time, Aft, double(Speed))) : 0.f;
+				const float H = Head * Rise * SideGain + 0.35f * Scale * Travel * SideGain * Fade;
 				const double YHull = RootY[I], Zb = RootZ[I];
 				// Which way the sheet stands out, in her frame: abeam, or from her stem along her waterline's normal here (the
 				// slope of her half beam between the stations either side: a bluff bow turns it forward).
@@ -2602,6 +3461,11 @@ void ASailboatPawn::UpdateBowWave(float DeltaSeconds)
 					double Reach = ReachAt(U);
 					double Rise2 = double(Extra * Profile);
 					// Bow wave 4: past the shoulder, toward the overturned tongue by Peel.
+					// Bow split: the cleft at her stem (water climbing the stem, a trough outboard of it), by the split's strength.
+					if (Split > 0.0)
+					{
+						Rise2 = FMath::Max(Rise2 + double(Head * SideGain) * Split * Sailing::StemCleft(double(Tt), double(U)), 0.003);
+					}
 					if (Peel > 0.0 && U > kShoulderU)
 					{
 						double TongueReach = 0.0, TongueHeight = 0.0;
@@ -2718,6 +3582,13 @@ void ASailboatPawn::UpdateBoatWetness(float DeltaSeconds)
 	// The hull is wet up to the highest recent water around it and dries back down at about 3 cm a minute.
 	const double WaterHere = WaterSurfaceZ + GM->GetWaves().Height(O.X, O.Y, S.Time) * CmPerMeter;
 	WetLineZ = FMath::Max(WetLineZ - DeltaSeconds * 0.05, WaterHere);
+	// Contact follows the current surface. The wet film remembers earlier crests.
+	if (J22HullMaterial && Water)
+	{
+		FLinearColor Contact = Water->WaterAlbedoHere();
+		Contact.A = float(WaterHere - WetLineZ);
+		J22HullMaterial->SetVectorParameterValue(TEXT("WaterContact"), Contact);
+	}
 	const double Hs = GM->GetWaves().SignificantHeightAt(O.X, O.Y);
 	const float Knots = float(T.SpeedThroughWater / 0.514444);
 	// Spray hull (docs/spray-hull): the bow wave and slams throw water up the topsides, the same tests AWaterSurface::
@@ -2767,7 +3638,32 @@ void ASailboatPawn::UpdateBoatWetness(float DeltaSeconds)
 			SprayWetness = FMath::Max(SprayWetness, In);
 			PuddleLevel = FMath::Min(1.f, PuddleLevel + DeltaSeconds * 0.4f * In);
 		}
-		WashLevel = FMath::Max(0.f, WashLevel - DeltaSeconds / (1.8f * SailingGaleSpray::GreenFor(GaleSmoke).Drain));
+		// Deck wash and runoff (DeckRunoff.h; -SailingClassicDeckRunoff): a hard slam with the stem under throws a sheet over
+		// the foredeck too; the water drains faster with heel and gathers to the low rail as it goes (UpdateDrips pours it off).
+		const bool bRunoff = DeckRunoffLocal::On();
+		const float RunoffHeel = float(T.Heel);
+		if (bRunoff && !T.bCapsized)
+		{
+			float Slam = 0.f;
+			if (const Sailing::FBowCrash* Strip = AWaterSurface::BowCrashOn() && Water ? Water->BowCrashFor(this) : nullptr)
+			{
+				for (const Sailing::FBowCrashEvent& E : Strip->Events())
+				{
+					if (E.Kind == Sailing::EBowCrashKind::Entry && E.bFore && E.Index <= 1)
+						Slam = FMath::Max(Slam, SailingDeckRunoff::SlamWash(float(E.Closing), 0.f, float(T.SpeedThroughWater)));
+				}
+			}
+			if (Slam > WashLevel)
+			{
+				WashSide = 0.f;   // over the bow
+				WashLevel = Slam;
+				DeckWetness = FMath::Max(DeckWetness, 0.7f);
+				SprayWetness = FMath::Max(SprayWetness, Slam);
+			}
+		}
+		const float DrainS = 1.8f * SailingGaleSpray::GreenFor(GaleSmoke).Drain;
+		WashLevel = FMath::Max(0.f, WashLevel - DeltaSeconds / (bRunoff ? SailingDeckRunoff::DrainSeconds(DrainS, RunoffHeel) : DrainS));
+		if (bRunoff && WashLevel > 0.f) WashSide = SailingDeckRunoff::DrainSide(WashSide, RunoffHeel, DeltaSeconds);
 		UKismetMaterialLibrary::SetScalarParameterValue(this, BoatParameters, TEXT("Wash"), WashLevel);
 		UKismetMaterialLibrary::SetScalarParameterValue(this, BoatParameters, TEXT("WashSide"), WashSide);
 	}
@@ -2835,6 +3731,15 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 	const bool bTiller = TillerEndCm(TillerEnd);
 	const bool bJibTail = Cfg.HasJib() && ModelHull && ModelHull->DoesSocketExist(TEXT("JibTailer_S"));
 	const FVector Tailer = bJibTail ? RigPoint(ModelHull, S.JibSide > 0 ? TEXT("JibTailer_S") : TEXT("JibTailer_P")) : FVector::ZeroVector;
+	static SailingArgs::FCachedFlag Prototype(TEXT("SailingTackPrototype"));
+	if (Prototype.Get() && Cfg.Type == EBoatType::J22 && !bTrafficBoat && N == 3 && bTiller && bJibTail
+		&& ModelHull->DoesSocketExist(TEXT("JibTailRest_P")) && ModelHull->DoesSocketExist(TEXT("JibTailRest_S")))
+	{
+		// As in FStationControls::SheetLoad, sum vectors before taking the magnitude.
+		Vec3 JibForce;
+		for (int K = 0; K < T.NumJibStrips; ++K) JibForce = JibForce + T.JibStrips[K].Force;
+		CrewTack.Step(FMath::RadiansToDegrees(T.TrueWindAngle), FMath::RadiansToDegrees(S.AngularVelocity.Z), DeltaSeconds, JibForce.Length());
+	}
 	const FTransform& RootTM = BoatRoot->GetComponentTransform();
 	auto Has = [](const UStaticMeshComponent* Part, const TCHAR* Socket) { return Part && Part->DoesSocketExist(Socket); };
 
@@ -2914,7 +3819,8 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 		Place.Dt = DeltaSeconds;
 		Place.WalkMap = CanWalk() ? &WalkMap : nullptr;   // a ship's watch stand on her decks' floor (docs/ship-rig/)
 		FCrewPlacement Pl;
-		CrewPlacement(Place, Pl);
+		if (CrewTack.Side) CrewTack.Place(Cfg, I, Pl);
+		else CrewPlacement(Place, Pl);
 		const FCrewPoseParams& P = Pl.Params;
 		const bool bHelm = Pl.bHelm;
 		FCrewFigure& F = CrewFigures[I];
@@ -2937,7 +3843,7 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 			// the figure follows its place (the crew model's own motion is smooth).
 			if (P.Stance != F.Stance)
 			{
-				F.TransitionSeconds = CrewTransitionSeconds(F.Stance, P.Stance);
+				F.TransitionSeconds = CrewTack.Side ? .64f : CrewTransitionSeconds(F.Stance, P.Stance);
 				F.FromLocation = F.Location;
 				F.FromYaw = F.Yaw;
 				F.FromRoll = F.Roll;
@@ -2946,7 +3852,7 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 				++F.Transition;
 			}
 			F.TransitionS = FMath::Min(1.f, F.TransitionS + DeltaSeconds / FMath::Max(F.TransitionSeconds, 0.05f));
-			const float W = CrewMinJerk(F.TransitionS);
+			const float W = CrewTack.Side ? 1.f : CrewMinJerk(F.TransitionS);
 			F.Location = FMath::Lerp(F.FromLocation, Location, W);
 			F.Yaw = F.FromYaw + FMath::FindDeltaAngleDegrees(F.FromYaw, Pl.Yaw) * W;
 			F.Roll = FMath::Lerp(F.FromRoll, Pl.Roll, W);
@@ -2980,7 +3886,7 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 		const bool bSeated = P.Stance == ECrewStance::Helm || P.Stance == ECrewStance::DinghyHike || P.Stance == ECrewStance::Cockpit
 			|| P.Stance == ECrewStance::RailHike;
 		// (Crossing on a tack, the helm keeps the extension and the mainsheet: docs/crew-tack/.)
-		if ((bSeated || (Pl.bScripted && bHelm)) && !bTrafficBoat)
+		if (!CrewTack.Side && (bSeated || (Pl.bScripted && bHelm)) && !bTrafficBoat)
 		{
 			const int32 Aft = Shoulder[0].X < Shoulder[1].X ? 0 : 1;
 			const FVector Toward = FRotator(0.f, F.Yaw, 0.f).Vector();
@@ -3046,8 +3952,20 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 				if (!MainsheetCarCm.IsZero())
 				{
 					const int32 Fwd = 1 - ExtHand;
-					const FVector At = Shoulder[Fwd] + (MainsheetCarCm - Shoulder[Fwd]).GetSafeNormal() * 8.0 + Toward * 30.0 + FVector(0.f, 0.f, -36.f);
+					// Hold the Weekender's sheet a hand above the knee. A buried grip makes the
+					// final free ring climb vertically as the line tries to clear the thigh.
+					const bool bCam = Cfg.Type == EBoatType::Catalina22 && Has(ModelHull, TEXT("MainsheetCam"));
+					const FVector At = Shoulder[Fwd] + (MainsheetCarCm - Shoulder[Fwd]).GetSafeNormal() * 8.0 + Toward * (bCam ? 40.0 : 30.0) + FVector(0.f, 0.f, bCam ? -18.f : -36.f);
 					if (Hold(Fwd, At, MainGripCm, MainsheetCarCm)) Tension[Fwd] = 0.6f * SheetLoad;
+				}
+			}
+			else if (bHelm && Cfg.Type == EBoatType::HR69)
+			{
+				TOptional<FVector> Rim;
+				for (int32 Hand = 0; Hand < 2; ++Hand)
+				{
+					const FVector At(-564, FMath::Sign(Pl.Pelvis.Y) * 88 + (Hand ? 32 : -32), 278);
+					if (Hold(Hand, At, Rim, FVector::ZeroVector)) Tension[Hand] = HelmLoad;
 				}
 			}
 			else if (bHelm && Cfg.Type == EBoatType::Catalina30)
@@ -3127,6 +4045,7 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 		In.FootAnchor[0] = Pl.FootAnchor[0] * CmPerMeter;
 		In.FootAnchor[1] = Pl.FootAnchor[1] * CmPerMeter;
 		In.FootWeight = Pl.FootWeight;
+		for (int K = 0; K < 2; ++K) In.ShoePitch[K] = Pl.ShoePitch[K];
 		// Glances of a couple of seconds: the helm and trimmer mostly at the telltales, the bow ahead and upwind.
 		const float Slot = FMath::FloorToFloat((float(S.Time) + 1.7f * I) / 2.4f);
 		const float R = Hash(In.Seed * 131u + uint32(int32(Slot)));
@@ -3134,7 +4053,37 @@ void ASailboatPawn::UpdateCrewFigures(float DeltaSeconds)
 		if (P.Stance == ECrewStance::Crossing) In.Gaze = Ahead;
 		else if (bHelm || I == N - 2) In.Gaze = R < 0.5f ? Telltale : R < 0.72f ? Upwind : R < 0.9f || !bOther ? Ahead : GazeBoatCm;
 		else In.Gaze = R < 0.4f ? Ahead : R < 0.75f || !bOther ? Upwind : GazeBoatCm;
+		if (CrewTack.Side)
+		{
+			In.bClips = false;
+			if (I > 0)
+			{
+				FJ22Tack::FWork Work;
+				if (bHelm)
+				{
+					Work = CrewTack.Steer(Pl, TillerEnd + FVector(0,0,4.5), MainsheetCarCm);
+					HelmGripCm = Work.Stick;
+					MainGripCm = Work.Main;
+				}
+				else
+				{
+					const FVector Cam[] = { RigPoint(ModelHull,TEXT("JibTailer_S")), RigPoint(ModelHull,TEXT("JibTailer_P")) };
+					const FVector Rest[] = { RigPoint(ModelHull,TEXT("JibTailRest_S")), RigPoint(ModelHull,TEXT("JibTailRest_P")) };
+					Work = CrewTack.Trim(Pl, Cam, Rest);
+					for (int K = 0; K < 2; ++K) TackTail[K] = Work.Tail[K];
+				}
+				Work.Apply(In);
+			}
+		}
 		Anim->SetMotionInput(In);
+		// Fixed-step demo review, one frame per simulation tick delivered to the viewport.
+		static SailingArgs::FCachedFlag TackMovie(TEXT("SailingTackMovie"));
+		if (TackMovie.Get() && bHelm && !bTrafficBoat && S.Time >= 8.0 && S.Time < 19.0)
+		{
+			UE_LOG(LogSailing, Verbose, TEXT("Tack load %.3f phase %.3f effort %.3f"), S.Time, CrewTack.Time, CrewTack.JibEffort);
+			const FString Name = FString::Printf(TEXT("Bench/Tack/%05d.png"), FMath::RoundToInt(S.Time * 1000.0));
+			FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / Name), false, false);
+		}
 		// Stills of a tack: -SailingShotCrew=<name> saves Saved/Bench/<name>.png once the helm is crouched under the boom.
 		static SailingArgs::FOnce CrewShotTaken;
 		FString CrewShot;
@@ -3224,4 +4173,47 @@ bool ASailboatPawn::TillerEndCm(FVector& Out) const
 	const FVector Local(float(Cfg.TillerLength), 0.f, float(Hull.SheerHeight(Hull.SternX) + 0.16));
 	Out = BoatRoot->GetComponentTransform().InverseTransformPosition(ModelRudder->GetComponentTransform().TransformPosition(Local * CmPerMeter));
 	return true;
+}
+
+void ASailboatPawn::UpdateWipers(float DeltaSeconds)
+{
+	if (!HasWipers()) return;
+	if (WiperDemoTime >= 0.)
+	{
+		auto At = [&](double Time) { return WiperDemoTime <= Time && WiperDemoTime + DeltaSeconds > Time; };
+		if (At(.8) || At(4.4)) OnButton(FInputActionValue(true), TEXT("Wipers"));
+		if (At(2.8)) OnButton(FInputActionValue(true), TEXT("WiperSpeed"));
+		WiperDemoTime += DeltaSeconds;
+	}
+	if (!Wipers.bPowered && Wipers.Phase == 0. && !Wipers.bRecovering) return;
+	const auto* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	const double Before = Wipers.Phase;
+	const bool bDirty = Wipers.Step(DeltaSeconds, GM ? float(GM->GetWeatherState().Rain) : 0.f);
+	if (Wipers.Phase != Before)
+		for (int32 I = 0; I < WiperParts.Num(); ++I)
+			WiperParts[I]->SetRelativeTransform(Wipers.Pose(I));
+
+	if (!bDirty || !Windscreen || GUsingNullRHI) return;
+	// One shared strip for the mirrored sweeps. The render thread owns each
+	// upload until it completes, even if the player switches boats mid-pass.
+	constexpr int32 Width = HR69Wipers::Samples;
+	if (!WipeHistory)
+	{
+		WipeHistory = UTexture2D::CreateTransient(Width, 1, PF_B8G8R8A8);
+		WipeHistory->SRGB = false;
+		WipeHistory->NeverStream = true;
+		WipeHistory->Filter = TF_Bilinear;
+		WipeHistory->AddressX = WipeHistory->AddressY = TA_Clamp;
+		WipeHistory->UpdateResource();
+		Windscreen->SetTextureParameterValue(TEXT("WipeHistory"), WipeHistory);
+	}
+	FColor* Pixels = new FColor[Width];
+	for (int32 I = 0; I < Width; ++I)
+	{
+		const uint8 Value = uint8(FMath::RoundToInt(Wipers.Clear[I] * 255.f));
+		Pixels[I] = FColor(Value, Value, Value);
+	}
+	WipeHistory->UpdateTextureRegions(0, 1, new FUpdateTextureRegion2D(0, 0, 0, 0, Width, 1),
+		Width * sizeof(FColor), sizeof(FColor), reinterpret_cast<uint8*>(Pixels),
+		[](uint8* Data, const FUpdateTextureRegion2D* Region) { delete[] reinterpret_cast<FColor*>(Data); delete Region; });
 }

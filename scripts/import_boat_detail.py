@@ -27,6 +27,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROPE_SRC = os.path.join(REPO, "Inputs", "rope")
 DETAIL_SRC = os.path.join(REPO, "Inputs", "boat-detail")
 JCLASS_SRC = os.path.join(REPO, "Inputs", "jclass-detail")
+MOTH_SRC = os.path.join(REPO, "Inputs", "moth-detail")
 ROPE = "/Game/Boats/Rope"
 DETAIL = "/Game/Boats/Detail"
 ASSETS = unreal.AssetToolsHelpers.get_asset_tools()
@@ -98,92 +99,8 @@ def custom(mat, code, inputs, output_type, x, y, extra_outputs=()):
     return c
 
 
-ROPE_CODE = r"""
-float look = round(VC.r * 255.0);
-float4 m = Texture2DSample(BraidM, BraidMSampler, UV);
-float u = (min(look, 15.0) + 0.5) / 16.0;
-float3 base = pow(Texture2DSample(Lut, LutSampler, float2(u, 0.125)).rgb, 2.2);
-float3 tracer = pow(Texture2DSample(Lut, LutSampler, float2(u, 0.375)).rgb, 2.2);
-float3 pattern = Texture2DSample(Lut, LutSampler, float2(u, 0.625)).rgb;
-float mask = dot(pattern, m.gba);
-float3 c = lerp(base, tracer, mask);
-float deep = 1.0 - m.r;
-// Texture loop (docs/texture-loop/rope.md): wear from the boat's Age (years) and Care (0 neglected .. 1 kept), split into
-// time (sun fade: care can't undo it) and dirt (grime, fuzz, mildew: care removes it). Rope is a consumable: a kept boat
-// replaces her lines every few seasons, so the rope's own age is capped by care. Age < 0 (unset): the old look from the
-// Fade and Dirt parameters. Tools/rope/rope_wear.py is this code's numpy twin: change one, change the other.
-float fuzz = 0.4 * Fade;
-if (Age >= 0.0)
-{
-    float cr = saturate(Care);
-    float ra = min(Age, 3.0 + 12.0 * (1.0 - cr));       // the rope's own age: replaced every 3 years kept, 15 not
-    float tK = saturate(0.25 * (1.0 - exp(-ra / 0.75)) + 0.75 * (1.0 - exp(-ra / 18.0)));    // wear.py time_k
-    float dK = saturate((1.0 - exp(-ra)) * (0.15 + 0.85 * (1.0 - cr)));                        // wear.py dirt_k
-    float fade = saturate(0.35 * tK + 0.1 * dK);      // polyester dyes hold: a club boat's red is still red
-    fuzz = saturate(0.45 * tK + 0.75 * dK);
-    float mildew = max((dK - 0.6) / 0.4, 0.0) * (1.0 - cr);
-    // sun fade: dyes go pale and grey (red toward pink, blue toward slate, white toward ivory grey)
-    float lumR = dot(c, float3(0.2126, 0.7152, 0.0722));
-    c = lerp(c, saturate(lumR * 0.75 + 0.12) * float3(1.0, 0.985, 0.94), 0.55 * fade);
-    // grime: grey-brown in the whole cover, darker in the weave and in patches along the line (cleats, fairleads)
-    float2 pq = float2(UV.x * 0.9, 3.1 * look);
-    float2 pci = floor(pq), pf = frac(pq);
-    pf = pf * pf * (3.0 - 2.0 * pf);
-    float h00 = frac(sin(dot(pci, float2(12.9898, 78.233)) + 1.7) * 43758.5453), h10 = frac(sin(dot(pci + float2(1, 0), float2(12.9898, 78.233)) + 1.7) * 43758.5453);
-    float h01 = frac(sin(dot(pci + float2(0, 1), float2(12.9898, 78.233)) + 1.7) * 43758.5453), h11 = frac(sin(dot(pci + float2(1, 1), float2(12.9898, 78.233)) + 1.7) * 43758.5453);
-    float patch = lerp(lerp(h00, h10, pf.x), lerp(h01, h11, pf.x), pf.y);
-    float2 sq = float2(UV.x * 4.0, UV.y * 2.0 + 7.0 * look);                 // dark smudges a hand or cleat left
-    float2 si = floor(sq), sf = frac(sq);
-    sf = sf * sf * (3.0 - 2.0 * sf);
-    float s00 = frac(sin(dot(si, float2(12.9898, 78.233)) + 2.9) * 43758.5453), s10 = frac(sin(dot(si + float2(1, 0), float2(12.9898, 78.233)) + 2.9) * 43758.5453);
-    float s01 = frac(sin(dot(si + float2(0, 1), float2(12.9898, 78.233)) + 2.9) * 43758.5453), s11 = frac(sin(dot(si + float2(1, 1), float2(12.9898, 78.233)) + 2.9) * 43758.5453);
-    float smudge = saturate(lerp(lerp(s00, s10, sf.x), lerp(s01, s11, sf.x), sf.y) * 2.2 - 1.2);
-    float g = saturate(0.8 * dK * (0.45 + 0.6 * patch + 1.2 * smudge));
-    c = lerp(c, c * float3(0.52, 0.50, 0.45) + float3(0.012, 0.011, 0.008), g);
-    c *= 1.0 - 0.5 * sqrt(0.8 * dK) * deep;                // dirt in the weave first: visible after a few months
-    // mildew: dark grey-green specks in the weave of a neglected line
-    float sp = frac(sin(dot(floor(UV * float2(90.0, 60.0)), float2(12.9898, 78.233)) + 5.3) * 43758.5453);
-    float mil = mildew * step(0.93, sp) * saturate(deep * 2.0);
-    c = lerp(c, float3(0.035, 0.040, 0.028), 0.7 * mil);
-    c = lerp(c, float3(0.19, 0.20, 0.16), 0.45 * mildew);   // a grey-green film over a line left out for years
-}
-else
-{
-    c = lerp(c, float3(0.62, 0.60, 0.55), 0.3 * Fade);             // sun fade toward chalky grey
-    c = lerp(c, float3(0.11, 0.095, 0.07), saturate((deep * 1.2 + 0.3) * Dirt * 0.35));
-}
-// Boat fidelity 4 ("readable at arm's reach"): the yarns inside each carrier, fine streaks along the cover's two helices
-// (S and Z, a lay of U over 5 diameters, 24 carriers round), so a strand reads as twisted fibre and not a smooth ribbon.
-float sS = sin(6.2831853 * (UV.x * 36.0 + UV.y * 48.0)), sZ = sin(6.2831853 * (UV.x * 36.0 - UV.y * 48.0));
-float yarn = 0.5 + 0.5 * lerp(sS, sZ, step(0.5, frac(UV.x * 6.0 + UV.y * 12.0)));
-c *= 0.9 + 0.16 * yarn * (1.0 - deep);
-float wearOn = Age >= 0.0 ? 1.0 : 0.0;
-c = lerp(c, float3(0.023, 0.021, 0.018), deep * 0.62 * (1.0 - 0.45 * fuzz * wearOn));   // shadow in the weave (fuzz fills it)
-// Polyester fuzz: loose fibres stand off a used rope and catch the light along its silhouette.
-float rim = pow(1.0 - saturate(abs(dot(normalize(N), normalize(V)))), 3.0);
-c = lerp(c, c * 1.35 + 0.035, rim * lerp(0.25 + 0.35 * Fade, 0.12 + 0.6 * fuzz, wearOn));
-Rough = lerp(0.62, 0.5 + 0.3 * sqrt(fuzz), wearOn) + 0.25 * deep - 0.06 * yarn * (1.0 - deep);
-// pc/rig-lines ("a lay seen close up"): the cover's carriers as the eye reads them at arm's length, a diamond of S and Z
-// helices at 45 deg, 4 round (U runs 5 diameters, V once round: a period along the rope of 0.8 diameter), the carrier on
-// top alternating at each crossing. Ridged in colour and normal, faded where a carrier falls under about a pixel (its own
-// screen derivative), so it never aliases into crawl. Below it the braid map's finer pattern carries on.
-float pS = 4.0 * UV.y - UV.x * 4.0 * 5.0 / 3.14159265, pZ = 4.0 * UV.y + UV.x * 4.0 * 5.0 / 3.14159265;
-float layFw = 1.0;
-#if !RAYHITGROUPSHADER
-layFw = max(fwidth(pS), fwidth(pZ));
-#endif
-float layK = saturate(2.0 - 2.5 * layFw);
-float onS = step(0.5, frac(0.5 * (floor(pS) + floor(pZ))));
-float ridge = lerp(abs(cos(3.14159265 * pZ)), abs(cos(3.14159265 * pS)), onS);
-c *= lerp(1.0, 0.7 + 0.36 * ridge, layK);
-Rough = lerp(Rough, Rough + 0.12 * (1.0 - ridge), layK);
-// Texture loop: fuzz veil: broken filaments stand off the cover and soften it, contrast and colour both
-c = lerp(c, 0.5 * c + 0.5 * float3(0.30, 0.295, 0.28), 0.3 * sqrt(fuzz) * wearOn * saturate(2.0 * dot(c, float3(0.2126, 0.7152, 0.0722))));   // pale carriers only
-float2 tilt = lerp(float2(0.85, 0.53) * sin(6.2831853 * pZ), float2(-0.85, 0.53) * sin(6.2831853 * pS), onS);
-float nStr = 1.0 - 0.4 * fuzz * wearOn;                       // fuzz softens the weave's relief
-NormalOut = normalize(float3((NM.xy - 0.35 * layK * tilt) * nStr, NM.z));
-return c;
-"""
+with open(os.path.join(REPO, "Tools", "rope", "cover.hlsl"), encoding="utf-8") as cover:
+    ROPE_CODE = "float look = round(VC.r * 255.0);\n" + cover.read() + "\nreturn c;\n"
 
 
 def rope_material(tex):
@@ -222,6 +139,17 @@ float cav = Texture2DSample(WireM, WireMSampler, UV).r;
 Metal = 1.0 - plain;
 Rough = lerp(0.22 + 0.15 * (1.0 - cav), 0.6, plain);
 NormalWeight = 1.0 - plain;
+if (GetPrimitiveData(Parameters).CustomPrimitiveData[0].x > 0.5 && plain < 0.5)
+{
+    if (VC.g > 0.5)
+    {
+        NormalWeight = 0.0;
+        Rough = 0.255;
+        return float3(0.70,0.39,0.14);
+    }
+    Rough = 0.135 + 0.19 * (1.0 - cav);
+    return float3(0.585,0.643,0.69) * (0.64 + 0.36 * cav);
+}
 return lerp(float3(0.56, 0.58, 0.60) * (0.75 + 0.25 * cav), float3(0.012, 0.012, 0.012), plain);
 """
 
@@ -254,6 +182,26 @@ def wire_material(tex):
 
 
 def main():
+    if os.environ.get("FINISHES_ONLY") == "1":
+        for suffix in ("M", "N"):
+            for finish in ("Gelcoat", "Metal"):
+                import_texture(os.path.join(DETAIL_SRC, f"T_Detail_{finish}_{suffix}.png"), DETAIL, suffix)
+        unreal.log("Boat detail import done: gelcoat")
+        return
+    # The 40 mm weave shares the existing normals used on stowed cloth.
+    if os.environ.get("SAILCLOTH_ONLY") == "1":
+        for suffix in ("M", "N"):
+            import_texture(os.path.join(DETAIL_SRC, f"T_Detail_Sailcloth_{suffix}.png"), DETAIL, suffix)
+            import_texture(os.path.join(MOTH_SRC, f"T_Moth_Scrim_{suffix}.png"), DETAIL, suffix)
+        unreal.log("Boat detail import done: sailcloth")
+        return
+    # Refresh the running rigging after a palette or cover edit, leaving the wire and deck libraries alone.
+    if os.environ.get("SHEET_MATERIAL_ONLY") == "1":
+        tex = {n: unreal.load_asset(f"{ROPE}/{n}") for n in ("T_Rope_Braid24_M", "T_Rope_Braid24_N")}
+        tex["T_RopeColourways"] = import_texture(os.path.join(ROPE_SRC, "T_RopeColourways.png"), ROPE, "LUT")
+        rope_material(tex)
+        unreal.log("Boat detail import done: M_RigRope and T_RopeColourways only")
+        return
     # ROPE_MATERIAL_ONLY=1 (boat fidelity 4) rebuilds M_RigRope and M_RigWire over the textures already imported, nothing else.
     if os.environ.get("ROPE_MATERIAL_ONLY") == "1":
         tex = {n: unreal.load_asset(f"{ROPE}/{n}") for n in ("T_Rope_Braid24_M", "T_Rope_Braid24_N", "T_RopeColourways", "T_Wire_1x19_M", "T_Wire_1x19_N")}
@@ -271,7 +219,7 @@ def main():
         tex["T_RopeColourways"] = import_texture(os.path.join(ROPE_SRC, "T_RopeColourways.png"), ROPE, "LUT")
         rope_material(tex)
         wire_material(tex)
-    for src, prefix in ((DETAIL_SRC, "T_Detail_"), (JCLASS_SRC, "T_JClass_")):
+    for src, prefix in ((DETAIL_SRC, "T_Detail_"), (JCLASS_SRC, "T_JClass_"), (MOTH_SRC, "T_Moth_Scrim_")):
         for f in sorted(os.listdir(src)):
             if f.startswith(prefix) and f.endswith(("_N.png", "_M.png")):
                 if new_only and unreal.EditorAssetLibrary.does_asset_exist(f"{DETAIL}/{f[:-4]}"):

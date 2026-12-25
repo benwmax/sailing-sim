@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # Shared paths for the build scripts. Override UE_ROOT if Unreal lives elsewhere.
 set -euo pipefail
+_job_target=${SAILING_ROOT:-}
+case "$OSTYPE:${_job_target%/}" in
+    darwin*:*/Artifacts/wt-p952|darwin*:*/Artifacts/wt-p953|darwin*:*/Artifacts/wt-p953b)
+        source "$(dirname "${BASH_SOURCE[0]}")/pinned-job.sh" "${_job_target%/}" || exit 1 ;;
+    *) source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh" ;;
+esac
+unset _job_target
 
 # SAILING_ROOT points the scripts at another checkout of the project (gate.sh builds and packages origin/main in
 # Artifacts/main-tree with this branch's scripts).

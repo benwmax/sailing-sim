@@ -55,6 +55,12 @@ for _p in sorted(glob.glob(os.path.join(os.path.dirname(__file__), "worlds", "*.
     if "alias" in _w:
         WORLDS[_w["alias"]] = _w
 CFG = WORLDS[REGION]
+if "compose" in CFG:
+    # A composed world (TexasCoast, MiamiBimini) is baked from other bakes, not from raw data: compose_world.py does it
+    # (#850 ded1fe223; CLAUDE.md item 26 runs build_coast.py TexasCoast).
+    import compose_world  # noqa: E402
+    compose_world.compose(CFG)
+    sys.exit(0)
 NAME = CFG["name"]
 CHART = CFG.get("chart", "enc")
 TIDES_CFG = CFG.get("tides", {"source": "none"})
@@ -230,7 +236,7 @@ if CHART == "enc":
                             samples.append((p.x, p.y, float(v)))
                     features["DEPCNT"].append((g, float(v), name))
         for layer in ("COALNE", "SLCONS", "PONTON", "BRIDGE", "BOYLAT", "BOYSPP", "BOYCAR", "BOYSAW", "BOYISD", "BCNLAT", "BCNSPP",
-                      "BCNCAR", "BCNSAW", "BCNISD", "LIGHTS", "DAYMAR", "TOPMAR", "LNDMRK", "FAIRWY", "MAGVAR", "OBSTRN", "WRECKS", "OFSPLF"):
+                      "BCNCAR", "BCNSAW", "BCNISD", "LIGHTS", "DAYMAR", "TOPMAR", "LNDMRK", "FAIRWY", "MAGVAR", "OBSTRN", "WRECKS", "OFSPLF", "UWTROC"):
             if layer in layers:
                 for row in enc.read(path, layer):
                     row["geom_xy"] = geom_xy(row["geom"]) if row["geom"] is not None else None
@@ -775,6 +781,20 @@ if CHART_INFO:
         for part in lines(ln.intersection(box)):
             chart["contours"].append([round(v, 1)] + [round(c, 1) for xy in part.simplify(5.0).coords for c in xy])
     chart["soundings"] = [[round(x, 1), round(y, 1), z] for x, y, z in o_soundings]
+# Keep outlines and positions only. An unknown least depth is not a sounding.
+if CFG.get("hazard_band"):
+    chart["hazards"] = []
+    for layer, kind in (("UWTROC", "Rock"), ("WRECKS", "Wreck"), ("OBSTRN", "Obstruction")):
+        for row in features[layer]:
+            g = row["geom_xy"]
+            if int(row["cell"][2]) != CFG["hazard_band"] or g is None or not g.intersects(box):
+                continue
+            if g.geom_type in ("Polygon", "MultiPolygon"):
+                g = g.boundary
+            for part in shapely.get_parts(g.intersection(box)):
+                if part.is_empty:
+                    continue
+                chart["hazards"].append([kind] + [round(c, 1) for xy in part.simplify(2.0).coords for c in xy[:2]])
 chart["bridges"] = [[b["name"]] + [c for p in b["points"] for c in p] for b in bridges]
 chart["docks"] = [[d["kind"]] + [c for p in d["points"] for c in p] for d in chart_docks]
 print(f"chart: {len(chart['areas'])} triangles, {len(chart['contours'])} contours, {len(chart['soundings'])} soundings")

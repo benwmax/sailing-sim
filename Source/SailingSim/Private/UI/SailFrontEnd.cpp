@@ -1,6 +1,7 @@
 #include "UI/SailFrontEnd.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "BenchRunner.h"
+#include "Misc/ScopeExit.h"
 #include "SailingSim.h"
 #include "UI/SailWidgets.h"
 #include "UI/SailGraphicsRows.h"
@@ -154,7 +155,9 @@ namespace SailFrontEndImpl
 			static const FShape Shapes[] = { { 0.62f, 0.62f, 0.32f, 0.22f, false, false, false }, { 0.42f, 0.42f, 0.36f, 0.f, false, true, false },
 				{ 0.44f, 0.56f, 0.30f, 0.f, false, false, false }, { 0.58f, 0.55f, 0.28f, 0.22f, false, false, true }, { 0.70f, 0.70f, 0.30f, 0.28f, false, false, true },
 				{ 0.52f, 0.62f, 0.30f, 0.16f, true, false, false }, { 0.70f, 0.70f, 0.30f, 0.24f, true, false, true }, { 0.80f, 0.68f, 0.30f, 0.26f, true, false, true },
-				{ 0.84f, 0.80f, 0.30f, 0.26f, false, false, true }, { 0.88f, 0.88f, 0.30f, 0.26f, false, false, false } };   // the maxi; Bluebonnet, flush-decked
+				{ 0.84f, 0.80f, 0.30f, 0.26f, false, false, true }, { 0.88f, 0.88f, 0.30f, 0.26f, false, false, false },   // the maxi; Bluebonnet, flush-decked
+				{ 0.88f, 0.88f, 0.30f, 0.26f, false, false, false }, { 0.88f, 0.88f, 0.30f, 0.26f, false, false, false },   // the frigate, the moth (as the clamp drew them)
+				{ 0.84f, 0.75f, 0.30f, 0.26f, false, false, true } };   // the Veyrholm 69
 			const FShape& F = Shapes[FMath::Clamp(Type, 0, int32(UE_ARRAY_COUNT(Shapes)) - 1)];
 			auto DrawLine = [&](TArray<FVector2f> P, const FLinearColor& C, float W)
 			{
@@ -1744,14 +1747,15 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildMode()
 		// Passage: Galveston's to Freeport (the Gulf world, its own career lock) or Marseille's to Cassis.
 		const FString GulfLocked = Pending.World == 1 ? SailCareer::Progress().WorldLockReason(FSailSave::WorldId(2)) : FString();
 		const bool bOk = M.Mode != ESailMode::Passage || (USailSessionSubsystem::HasPassage(Pending.World) && GulfLocked.IsEmpty());
-		const FString ModeLine = (M.Mode == ESailMode::Passage && Pending.World == 3) ? FString(TEXT("Vieux-Port to Cassis by the Calanques")) : FString(M.Line);
+		const FString ModeLine = (M.Mode == ESailMode::Passage && Pending.World == 5) ? FString(TEXT("Fowey Rocks to Alice Town"))
+			: (M.Mode == ESailMode::Passage && Pending.World == 3) ? FString(TEXT("Vieux-Port to Cassis by the Calanques")) : FString(M.Line);
 		const ESailMode Mode = M.Mode;
 		TSharedRef<SSailButton> B = SNew(SSailButton).Padding(FMargin(18.f, 16.f)).IsEnabled(bOk).IsSelected_Lambda([this, Mode]() { return Pending.Mode == Mode; })
 			.OnClicked_Lambda([this, Mode]() { if (Pending.Mode != Mode) Pending.LessonId.Reset(); Pending.Mode = Mode; Stack.Last() = Build(ESailScreen::Mode); Show(Stack.Last(), true); })
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(M.Name, EType::CardTitleS, Fg) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(bOk ? ModeLine : (!USailSessionSubsystem::HasPassage(Pending.World) ? FString(TEXT("Galveston and Marseille only")) : GulfLocked), EType::Small, Muted) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ SailUI::Text(bOk ? ModeLine : (!USailSessionSubsystem::HasPassage(Pending.World) ? FString(TEXT("Choose a passage world")) : GulfLocked), EType::Small, Muted) ]
 		];
 		Cards->AddSlot().FillWidth(1.f).Padding(0.f, 0.f, 12.f, 0.f)[ B ];
 		if (M.Mode == Pending.Mode) E.Focus = B;
@@ -1788,7 +1792,9 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildMode()
 	}
 	else if (Pending.Mode == ESailMode::Passage)
 	{
-		Context = PanelBox(SailUI::Text(Pending.World == 3
+		Context = PanelBox(SailUI::Text(Pending.World == 5
+			? TEXT("Start off Fowey Rocks and cross the Florida Straits to the anchoring area west of Alice Town, about 43 nm.")
+			: Pending.World == 3
 			? TEXT("Vieux-Port → Cassis, 18 nm: past the Château d'If, outside Maïre and Riou, along the Calanques. Plot fixes on the chart (P) as you go.")
 			: TEXT("Galveston entrance → Freeport, 45 nm along the coast. Plot fixes on the chart (P) as you go."), EType::Body, Fg), FMargin(16.f, 12.f));
 	}
@@ -2735,6 +2741,20 @@ FReply SSailFrontEnd::GameMenuKeyDown(const FKeyEvent& Event)
 	if (Bound(TEXT("Gps"))) { P->ChartCommand(TEXT("Gps")); return FReply::Handled(); }
 	if (Bound(TEXT("ClearPlot"))) { P->ChartCommand(TEXT("ClearPlot")); return FReply::Handled(); }
 	if (K == EKeys::Home || K == EKeys::C || K == EKeys::Gamepad_FaceButton_Top) { P->ChartCommand(TEXT("ChartCentre")); return FReply::Handled(); }
+	if (P->CanPlanVoyage())
+	{
+		FName Command;
+		if (K == EKeys::LeftBracket) Command = TEXT("Prev");
+		if (K == EKeys::RightBracket) Command = TEXT("Next");
+		if (K == EKeys::F) Command = TEXT("Fit");
+		if (K == EKeys::K) Command = TEXT("Check");
+		if (K == EKeys::N) Command = TEXT("Depart");
+		if (K == EKeys::H) Command = TEXT("Pilot");
+		if (K == EKeys::V) Command = TEXT("Port");
+		if (K == EKeys::Insert) Command = TEXT("Mark");
+		if (K == EKeys::R) Command = TEXT("Resume");
+		if (!Command.IsNone()) { P->VoyageCommand(Command); return FReply::Handled(); }
+	}
 	const float Step = 80.f;
 	if (K == EKeys::Left || K == EKeys::A || K == EKeys::Gamepad_DPad_Left) { P->DragChart(FVector2D(Step, 0.f)); return FReply::Handled(); }
 	if (K == EKeys::Right || K == EKeys::D || K == EKeys::Gamepad_DPad_Right) { P->DragChart(FVector2D(-Step, 0.f)); return FReply::Handled(); }
@@ -2773,6 +2793,49 @@ SSailFrontEnd::FEntry SSailFrontEnd::BuildChart()
 		// The chart is the HUD's canvas under this page (ASailingHUD::DrawChart): the page itself is clear, and takes the
 		// drag and the wheel (OnMouseMove, OnMouseWheel) and the keys (GameMenuKeyDown).
 		E.Content = SNew(SBox);
+		if (P->CanPlanVoyage())
+		{
+			auto Button = [this](const TCHAR* Label, FName Command)
+			{
+				return SNew(SSailButton).Look(EButtonLook::Chip).Padding(FMargin(10.f, 6.f))
+					.OnClicked_Lambda([this, Command]() { if (auto* Boat = Pawn()) Boat->VoyageCommand(Command); })
+					[ SailUI::Text(Label, EType::Label, Fg) ];
+			};
+			auto Info = [this](bool Choice)
+			{
+				return SNew(STextBlock).Font(Font(EType::Label)).ColorAndOpacity(Choice ? Accent : Fg).AutoWrapText(true)
+					.Text_Lambda([this, Choice]() {
+						const auto* Boat = Pawn();
+						return Boat ? FText::FromString(Choice ? Boat->VoyageChoice() : Boat->VoyageSummary()) : FText();
+					});
+			};
+			auto Controls = SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Voyage planner"), EType::Eyebrow, Muted) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,8)[ Info(true) ]
+				+ SVerticalBox::Slot().AutoHeight()[ SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("‹"), TEXT("Prev")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("›"), TEXT("Next")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Add destination"), TEXT("Port")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Fit route"), TEXT("Fit")) ] ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,5)[ SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("+ Crosshair"), TEXT("Mark")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Find leg"), TEXT("Focus")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Undo"), TEXT("Undo")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Check"), TEXT("Check")) ] ]
+				+ SVerticalBox::Slot().AutoHeight()[ SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("−1 kn"), TEXT("Slower")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("+1 kn"), TEXT("Faster")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Boat"), TEXT("BoatSpeed")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Resume"), TEXT("Resume")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Clear"), TEXT("Clear")) ] ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,5)[ SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Best departure"), TEXT("Depart")) ]
+					+ SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("Toggle pilot"), TEXT("Pilot")) ] ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,5)[ SNew(SBox).MaxDesiredHeight(254.f)[ SNew(SScrollBox) + SScrollBox::Slot()[ Info(false) ] ] ]
+				+ SVerticalBox::Slot().AutoHeight()[ SailUI::Text(TEXT("Draft + 0.6 m at predicted tide. Check after delays or speed changes."), EType::Label, Muted, true) ];
+			E.Content = SNew(SBox).HAlign(HAlign_Right).VAlign(VAlign_Top)
+				[ SNew(SBox).WidthOverride(390.f)[ PanelBox(Controls, FMargin(14.f, 12.f)) ] ];
+		}
 		const bool bPad = UsingGamepad();
 		auto L = [bPad](const TCHAR* Action) { return SailingBindings::Label(Action, false, bPad); };
 		E.Footer = PromptBar({ Prompt(TEXT("Drag"), TEXT("L stick"), TEXT("Move")), Prompt(TEXT("Wheel"), TEXT("LT / RT"), TEXT("Zoom")),
@@ -3221,7 +3284,13 @@ void SSailFrontEnd::StartQuiz()
 	QuizCareerLine.Reset();
 	QuizMedal = 0;
 	bQuizCertificate = false;
-	FRandomStream Rng{ int32(FPlatformTime::Cycles()) };
+	// QA (developer builds or developer tools only): -SailingQuizSeed=<n> fixes the questions and their option order so a
+	// script can answer with real keys; LogQuizOrder (below) prints them. Players' quizzes stay random.
+	int32 QuizSeed = -1;
+	const bool bSeeded = SailingArgs::DevScriptStepsAllowed(UE_BUILD_SHIPPING != 0, USailingSettings::DeveloperTools())
+		&& FParse::Value(SailingArgs::Dev(), TEXT("SailingQuizSeed="), QuizSeed) && QuizSeed >= 0;
+	FRandomStream Rng{ bSeeded ? QuizSeed : int32(FPlatformTime::Cycles()) };
+	ON_SCOPE_EXIT { if (bSeeded) LogQuizOrder(QuizSeed); };
 	if (!CheckrideTierId.IsEmpty())
 	{
 		// Career 1: a checkride's written quiz, from the Career screen.
@@ -3313,6 +3382,15 @@ void SSailFrontEnd::StartQuiz()
 			QuizDebrief += FString::Printf(TEXT("%sFree Sail: no medal. Sail it in Career mode to grade the lesson."), QuizDebrief.IsEmpty() ? TEXT("") : TEXT("\n\n"));
 		}
 	}
+}
+
+void SSailFrontEnd::LogQuizOrder(int32 Seed) const
+{
+	// One line per question: its id, the options in the order shown (top to bottom) and the right one's place (0 = top).
+	SAIL_LOG(Display, TEXT("Quiz seed %d: %s, %d questions"), Seed, *QuizDrillName, Quiz.Num());
+	for (int32 I = 0; I < Quiz.Num(); ++I)
+		SAIL_LOG(Display, TEXT("Quiz seed %d: question %d %s: answer %d of %d (%s)"), Seed, I + 1, *Quiz[I].Id, Quiz[I].Answer, Quiz[I].Options.Num(),
+			*FString::Join(Quiz[I].Options, TEXT(" | ")));
 }
 
 int32 SSailFrontEnd::DevAnswerQuiz()

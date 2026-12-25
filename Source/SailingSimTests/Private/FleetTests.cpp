@@ -60,6 +60,7 @@ SAILING_FLEET_POLAR_TEST(FSailingPolarCatalina22, "Catalina22", EBoatType::Catal
 SAILING_FLEET_POLAR_TEST(FSailingPolarCatalina30, "Catalina30", EBoatType::Catalina30)
 SAILING_FLEET_POLAR_TEST(FSailingPolarHobie16, "Hobie16", EBoatType::Hobie16)
 SAILING_FLEET_POLAR_TEST(FSailingPolarCorsair880, "Corsair880", EBoatType::Corsair880)
+SAILING_FLEET_POLAR_TEST(FSailingPolarHR69, "HR69", EBoatType::HR69)
 SAILING_FLEET_POLAR_TEST(FSailingPolarLagoon42, "Lagoon42", EBoatType::Lagoon42)
 // Bluebonnet's polar is estimated (Tools/shipkit/jclass/polar_bluebonnet.py: docs/jclass-13/), 20% at every point.
 SAILING_FLEET_POLAR_TEST(FSailingPolarBluebonnet, "Bluebonnet", EBoatType::Bluebonnet)
@@ -229,10 +230,11 @@ bool FSailingFleetConfigsTest::RunTest(const FString& Parameters)
 		{ EBoatType::J22, "J/22", 25.0, 13.0, 0.0, 8.0 }, { EBoatType::Sunfish, "Sunfish", 60.0, 8.0, 0.0, 3.0 },
 		{ EBoatType::ILCA7, "ILCA 7 (Laser)", 60.0, 8.0, 6.0, 4.0 }, { EBoatType::Catalina22, "Catalina 22", 25.0, 20.0, 0.0, 8.0 },
 		{ EBoatType::Catalina30, "Catalina 30", 25.0, 22.0, 0.0, 8.0 }, { EBoatType::Hobie16, "Hobie 16", 45.0, 10.7, 0.0, 22.0 },
-		{ EBoatType::Corsair880, "Corsair 880", 40.0, 10.0, 0.0, 15.0 }, { EBoatType::Lagoon42, "Lagoon 42", 35.0, 4.0, 0.0, 12.0 },
+		{ EBoatType::Corsair880, "Corsair 880", 40.0, 10.0, 0.0, 15.0 }, { EBoatType::Lagoon42, "Leopard 45", 35.0, 4.0, 0.0, 12.0 },
 		{ EBoatType::Maxi, "Maxi 100", 25.0, 18.0, 0.0, 9.0 }, { EBoatType::Bluebonnet, "Bluebonnet", 25.0, 22.0, 0.0, 4.0 },
 		{ EBoatType::Commonwealth, "Commonwealth", 25.0, 12.0, 0.0, 0.0 },
 		{ EBoatType::Moth, "Lacewing 11", 50.0, 8.0, 6.0, 3.0 }, // docs/moth-physics/: in the physics, no model yet
+		{ EBoatType::HR69, "HR 69", 25.0, 19.0, 0.0, 7.0 },
 	};
 	TSet<FString> Names;
 	for (const FWant& W : Want)
@@ -478,7 +480,7 @@ bool FSailingEngineTest::RunTest(const FString& Parameters)
 		C.ThrottleSplit = 0.8;
 		Run(Boat, C, Calm, 30.0);
 		const double Yaw = Boat.GetState().AngularVelocity.Z * kRadToDeg;
-		AddInfo(FString::Printf(TEXT("Lagoon 42 split throttle: turning %.1f deg/s at %.2f kn"), Yaw, Boat.GetTelemetry().BoatSpeed / kKnot));
+		AddInfo(FString::Printf(TEXT("Leopard 45 split throttle: turning %.1f deg/s at %.2f kn"), Yaw, Boat.GetTelemetry().BoatSpeed / kKnot));
 		TestTrue(TEXT("Twin engines pivot the boat"), Yaw > 3.0 && Boat.GetTelemetry().BoatSpeed < 1.5 * kKnot);
 	}
 	return true;

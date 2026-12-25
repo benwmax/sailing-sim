@@ -39,6 +39,8 @@ namespace SailingSpray
 			SHADER_PARAMETER(FVector3f, CamPos)
 			SHADER_PARAMETER(float, SpumeAlphaScale)
 			SHADER_PARAMETER(float, MistAlphaScale)
+			SHADER_PARAMETER(uint32, DrawMask)
+			SHADER_PARAMETER(uint32, SampleKinds)
 			SHADER_PARAMETER(uint32, SeaN)
 			SHADER_PARAMETER(float, SeaCell)
 			SHADER_PARAMETER(FVector2f, SeaOrigin)
@@ -75,7 +77,11 @@ bool SailingSprayRender(FRHICommandListImmediate& RHICmdList, FSailingSprayState
 	using namespace SailingSpray;
 	check(IsInRenderingThread());
 	const int32 Count = In.Count;
-	if (Count < 256 || Count % 256 != 0 || !In.Out) return false;
+	if (Count < 256 || Count % 256 != 0 || !In.Out)
+	{
+		if (In.bReset) State.Count = 0;  // retry the reset when the target exists
+		return false;
+	}
 	FRDGBuilder GraphBuilder(RHICmdList, RDG_EVENT_NAME("SailingSpray"));
 	FGlobalShaderMap* ShaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
 
@@ -88,7 +94,7 @@ bool SailingSprayRender(FRHICommandListImmediate& RHICmdList, FSailingSprayState
 	{
 		// Zeros: age 0 and life 0 is a free slot.
 		Drops = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), 3u * uint32(Count)), TEXT("SailingSprayDrops"));
-		Counters = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 2u), TEXT("SailingSprayCounters"));
+		Counters = GraphBuilder.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), FSailingSprayInputs::CounterCount), TEXT("SailingSprayCounters"));
 		AddClearUAVPass(GraphBuilder, GraphBuilder.CreateUAV(Drops), 0u);
 		AddClearUAVPass(GraphBuilder, GraphBuilder.CreateUAV(Counters), 0u);
 		State.Count = Count;
@@ -121,12 +127,15 @@ bool SailingSprayRender(FRHICommandListImmediate& RHICmdList, FSailingSprayState
 		P->CamPos = In.CamPos;
 		P->SpumeAlphaScale = In.SpumeAlphaScale;
 		P->MistAlphaScale = In.MistAlphaScale;
+		P->DrawMask = In.DrawMask;
+		P->SampleKinds = In.bSampleKinds && In.Readback ? 1u : 0u;
 		const bool bSea = In.SeaN >= 2 && In.Sea.Num() == In.SeaN * In.SeaN;
 		P->SeaN = bSea ? uint32(In.SeaN) : 0u;   // (0: no grid, no drop is in it)
 		P->SeaCell = FMath::Max(In.SeaCell, 1e-3f);
 		P->SeaOrigin = In.SeaOrigin;
 		P->SeaAge = In.SeaAge;
-		P->Sea = GraphBuilder.CreateSRV(Upload(GraphBuilder, bSea ? In.Sea : TArray<FVector2f>(), TEXT("SailingSpraySea")));
+		const TArray<FVector2f> EmptySea;
+		P->Sea = GraphBuilder.CreateSRV(Upload(GraphBuilder, bSea ? In.Sea : EmptySea, TEXT("SailingSpraySea")));
 		P->HullCount = uint32(In.Hulls.Num() / 8);
 		P->Hulls = GraphBuilder.CreateSRV(Upload(GraphBuilder, In.Hulls, TEXT("SailingSprayHulls")));
 		P->DropsRW = GraphBuilder.CreateUAV(Drops);
@@ -136,7 +145,7 @@ bool SailingSprayRender(FRHICommandListImmediate& RHICmdList, FSailingSprayState
 			FIntVector(FMath::DivideAndRoundUp(Count, 64), 1, 1));
 	}
 
-	if (In.Readback) AddEnqueueCopyPass(GraphBuilder, In.Readback, Counters, 2u * sizeof(uint32));
+	if (In.Readback) AddEnqueueCopyPass(GraphBuilder, In.Readback, Counters, FSailingSprayInputs::CounterCount * sizeof(uint32));
 	State.Drops = GraphBuilder.ConvertToExternalBuffer(Drops);
 	State.Counters = GraphBuilder.ConvertToExternalBuffer(Counters);
 	GraphBuilder.Execute();

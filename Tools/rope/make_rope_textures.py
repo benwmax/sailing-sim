@@ -185,6 +185,8 @@ COLOURWAYS = [
     dict(name="white_spiral_red", base="#ECEAE2", tracer="#B5231C", pattern="spiral", use="outhaul, reef lines"),
     dict(name="grey_red_fleck", base="#9C9C98", tracer="#B5231C", pattern="fleck", use="mainsheet (older boats)"),
     dict(name="yellow_black_fleck", base="#D6B01F", tracer="#1A1A1A", pattern="fleck", use="jib halyard, control lines"),
+    dict(name="ocean_silver_fleck", base="#115374", tracer="#CBDBD8", pattern="fleck", use="offshore genoa sheets"),
+    dict(name="slate_silver_mix", base="#243446", tracer="#94ACB2", pattern="mix", use="covered loops and soft shackles"),
 ]
 json.dump({"rope_uv_scale": "U = arc length / (5 x diameter) for Braid24 and Braid16, V = angle / 2pi; wire: U = arc length / (11 x d)",
            "masks": {"fleck": "G", "spiral": "B", "mix": "A", "cavity": "R"},

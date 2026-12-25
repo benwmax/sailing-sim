@@ -11,6 +11,38 @@ namespace
 	constexpr EAutomationTestFlags SailClothFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
 }
 
+// The sailmaker shader uses a fixed metric foot width even where the
+// chord narrows. Each vertical pocket stays at one distance from the luff.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSailCutTest, "SailingSim.Visual.SailCut", SailClothFlags)
+bool FSailCutTest::RunTest(const FString&)
+{
+	using namespace Sailing;
+	for (const auto Type : { EBoatType::HR69, EBoatType::J22, EBoatType::Catalina22, EBoatType::Hobie16 })
+	{
+		const FBoatConfig Config = FBoatConfig::Make(Type);
+		for (const auto Kind : { ESailKind::Main, ESailKind::Jib })
+		{
+			FSailCloth Cloth;
+			const FSailGeometry& Geo = Kind == ESailKind::Main ? Config.Main : Config.Jib;
+			if (!Geo.NumStrips) continue;
+			Cloth.Init(Geo, Kind);
+			const double Width = Cloth.UV0()[FSailCloth::Cols - 1].X;
+			TestTrue(TEXT("Positive sail foot"), Width > .1);
+			for (int32 I = 0; I < Cloth.UV2().Num(); ++I)
+			{
+				const int32 End = I / FSailCloth::Cols * FSailCloth::Cols + FSailCloth::Cols - 1;
+				if (!FMath::IsNearlyEqual(Cloth.UV2()[I].Y, Width) ||
+					!FMath::IsNearlyEqual(Cloth.UV0()[I].X + Cloth.UV2()[I].X, Cloth.UV0()[End].X))
+				{
+					AddError(TEXT("Inconsistent metric coordinates across the sail"));
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
 /**
  * docs/sails-1/: the cloth in a seaway. Reaching in a swell the masthead's apparent wind swings with every roll and the
  * upper strips flicker between drawing and luffing; in a breeze the leech flutters. The cloth may flog, but it must not

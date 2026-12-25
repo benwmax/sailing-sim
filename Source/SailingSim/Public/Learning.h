@@ -153,6 +153,7 @@ private:
 	bool bTacking = false, bJibing = false, bTackStarted = false, bJibeStarted = false;
 	int32 Side = 0;
 	double LastHeadUp = -100.0, LastBearAway = -100.0, LastCast = -100.0;
+	double LastContact = -100.0;   // the last frame touching a dock or tied up (dock.contact speaks for a fresh touch only)
 	double QuietUntil = -1.0;   // knocked down, then CapsizeSettleSeconds: no events (feedback #38)
 };
 

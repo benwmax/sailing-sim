@@ -30,7 +30,8 @@ namespace Sailing
 		case EBoatType::Catalina30: return "Catalina 30";
 		case EBoatType::Hobie16: return "Hobie 16";
 		case EBoatType::Corsair880: return "Corsair 880";
-		case EBoatType::Lagoon42: return "Lagoon 42";
+		case EBoatType::Lagoon42: return "Leopard 45";
+		case EBoatType::HR69: return "HR 69";
 		case EBoatType::Maxi: return "Maxi 100";
 		case EBoatType::Bluebonnet: return "Bluebonnet";
 		case EBoatType::Commonwealth: return "Commonwealth";
@@ -51,11 +52,12 @@ namespace Sailing
 		case EBoatType::Catalina30: return "Cruiser 30";
 		case EBoatType::Hobie16: return "Beach Cat 16";
 		case EBoatType::Corsair880: return "Trimaran 29";
-		case EBoatType::Lagoon42: return "Cruising Cat 42";
+		case EBoatType::Lagoon42: return "Cruising Cat 45";
 		case EBoatType::Maxi: return "Maxi 100";
 		case EBoatType::Bluebonnet: return "Bluebonnet";
 		case EBoatType::Commonwealth: return "Commonwealth";
 		case EBoatType::Moth: return "Lacewing 11";
+		case EBoatType::HR69: return "Veyrholm 69";   // her player-facing name (the save id stays HR69)
 		default: return "Boat";
 		}
 	}
@@ -599,6 +601,7 @@ namespace Sailing
 		LiftingVent.clear(); // docs/moth-physics/: attached, the linkage at the wand's set point
 		FlapAngle = Config.Wand.FlapAtSetDeg * kDegToRad;
 		const int Reef = State.Reef;
+		Passage = {};
 		State = FBoatState();
 		State.Reef = Reef;
 		State.Orientation = Quat::FromAxisAngle(Vec3(0, 0, 1), Heading);
@@ -1630,7 +1633,15 @@ namespace Sailing
 			Telemetry.AngularAccelBody += (AngularAccel - Telemetry.AngularAccelBody) * K;
 		}
 
-		State.Position += State.Velocity * Dt;
+		if (PassageAnchor.bValid)
+		{
+			const FMapPoint Next = Passage.AdvanceGrid(PassageAnchor, { State.Position.X, State.Position.Y },
+				{ State.Velocity.X * Dt, State.Velocity.Y * Dt });
+			State.Position.X = Next.North;
+			State.Position.Y = Next.East;
+			State.Position.Z += State.Velocity.Z * Dt;
+		}
+		else State.Position += State.Velocity * Dt;
 		const Vec3& W2 = State.AngularVelocity;
 		const Quat Spin = State.Orientation * Quat(W2.X, W2.Y, W2.Z, 0.0);
 		State.Orientation = Quat(

@@ -897,14 +897,14 @@ def ratchet57(standup=False):
 
 
 @part("Fiddle40", "block", "40 mm fiddle block with swivel: a big and a small sheave in line (the vang's and mainsheet's upper block)")
-def fiddle40():
-    objs, socks = _fiddle_parts("Fiddle40", 0.040, plate="Plate40")
+def fiddle40(branded=True):
+    objs, socks = _fiddle_parts("Fiddle40", 0.040, plate="Plate40" if branded else None)
     return done("Fiddle40", objs, socks)
 
 
 @part("FiddleCam", "block", "40 mm fiddle block with becket and cam cleat: the vang's and mainsheet's lower block")
-def fiddle_cam():
-    objs, socks = _fiddle_parts("FiddleCam", 0.040, cam=True, becket=True, plate="Plate40")
+def fiddle_cam(branded=True):
+    objs, socks = _fiddle_parts("FiddleCam", 0.040, cam=True, becket=True, plate="Plate40" if branded else None)
     return done("FiddleCam", objs, socks)
 
 
@@ -998,21 +998,26 @@ def jib_track(length=0.60):
 
 
 @part("Traveler", "track", "Mainsheet traveler: track, car with two control sheaves, end stops; length option")
-def traveler(length=0.90):
-    objs = _track(length, 0.032, 0.014)
-    car = G.prism("car", G.rrect(0.070, 0.050, 0.010), 0.010, 0.030, M("Aluminium"), taper=0.9)
-    objs.append(G.finish(car, 0.002))
-    for s in (-1, 1):
-        stop = G.prism(f"stop{s}", G.rrect(0.030, 0.045, 0.008), 0.0, 0.032, M("BlackPlastic"), taper=0.9)
-        stop.location = (s * (length / 2 - 0.015), 0, 0)
-        G.bake_xform(stop)
-        objs.append(G.finish(stop, 0.002))
-        sh = G.lathe(f"cs{s}", [(0.003, 0), (0.010, 0), (0.010, 0.006), (0.003, 0.006)], M("BlackPlastic"), 20)
-        sh.matrix_world = Matrix.Translation((s * 0.037, -0.003, 0.022)) @ Matrix.Rotation(math.radians(-90), 4, "X")
-        G.bake_xform(sh)
-        objs.append(G.finish(sh, 0.0005))
-    eye = G.tube("eye", G.arc_pts((0, 0, 0.030), 0.010, 0, math.pi, 12, "yz"), 0.003, M("Stainless"), 10)
-    objs.append(G.finish(eye))
+def traveler(length=0.90, assembly="complete"):
+    objs = [] if assembly == "car" else _track(length, 0.032, 0.014)
+    if assembly != "track":
+        car = G.prism("car", G.rrect(0.070, 0.050, 0.010), 0.010, 0.030, M("Aluminium"), taper=0.9)
+        objs.append(G.finish(car, 0.002))
+    for side in (-1, 1):
+        if assembly != "car":
+            stop = G.prism(f"stop{side}", G.rrect(0.030, 0.045, 0.008), 0.0, 0.032, M("BlackPlastic"), taper=0.9)
+            stop.location = (side * (length / 2 - 0.015), 0, 0)
+            G.bake_xform(stop)
+            objs.append(G.finish(stop, 0.002))
+        if assembly != "track":
+            sheave = G.lathe(f"cs{side}", [(0.003, 0), (0.010, 0), (0.010, 0.006), (0.003, 0.006)],
+                            M("BlackPlastic"), 20)
+            sheave.matrix_world = Matrix.Translation((side * 0.037, -0.003, 0.022)) @ Matrix.Rotation(math.radians(-90), 4, "X")
+            G.bake_xform(sheave)
+            objs.append(G.finish(sheave, 0.0005))
+    if assembly != "track":
+        eye = G.tube("eye", G.arc_pts((0, 0, 0.030), 0.010, 0, math.pi, 12, "yz"), 0.003, M("Stainless"), 10)
+        objs.append(G.finish(eye))
     return done("Traveler", objs, [("Car", (0, 0, 0.040)), ("EndP", (-length / 2, 0, 0.02)), ("EndS", (length / 2, 0, 0.02))])
 
 
@@ -1122,8 +1127,10 @@ def clutch_bank(count=4, pitch=0.072):
 
 
 @part("TravellerHeavy", "track", "Big-boat mainsheet traveller: wide low track, ball-bearing car with a sheave pair, end controls; length option")
-def traveller_heavy(length=4.4):
+def traveller_heavy(length=4.4, rail_only=False):
     objs = _track(length, 0.070, 0.024, "CarbonMatte")
+    if rail_only:  # Separately animated car and yacht-specific end stops.
+        return done("TravellerHeavy", objs, [("Centre", (0, 0, .024))])
     car = G.prism("car", G.rrect(0.26, 0.11, 0.02), 0.020, 0.075, M("Aluminium"), taper=0.9)
     objs.append(G.finish(car, 0.004))
     for s in (-1, 1):
@@ -1139,8 +1146,10 @@ def traveller_heavy(length=4.4):
 
 
 @part("GenoaTrackHeavy", "track", "Big-boat genoa track with an adjustable lead car (large sheave); length option")
-def genoa_track_heavy(length=4.8):
+def genoa_track_heavy(length=4.8, rail_only=False):
     objs = _track(length, 0.045, 0.016, "CarbonMatte")
+    if rail_only:
+        return done("GenoaTrackHeavy", objs, [("Centre", (0, 0, .016))])
     car = G.prism("car", G.rrect(0.22, 0.07, 0.015), 0.014, 0.05, M("Aluminium"), taper=0.85)
     objs.append(G.finish(car, 0.004))
     sh = G.lathe("sheave", [(0.010, 0), (0.060, 0), (0.060, 0.006), (0.052, 0.012), (0.060, 0.018), (0.060, 0.024), (0.010, 0.024)], M("BlackPlastic"), 48)

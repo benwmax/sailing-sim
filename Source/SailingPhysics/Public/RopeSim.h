@@ -708,6 +708,19 @@ namespace Sailing
 					}
 				}
 
+				// A held span is pulled toward its lay before the contacts, not after: after them, a lay through a sailor's
+				// leg pulled the rope back into it every step and nothing put it out again (SailingSim.Visual.SheetClearance:
+				// Bluebonnet's lazy jib sheet through a knee on a tack).
+				for (int S = 0; S < NumSpans(); ++S)
+				{
+					if (Hold[S] <= 0.0 || !HasTarget[S]) continue;
+					const double Pull = Hold[S] >= 1.0 ? 1.0 : 1.0 - std::exp(-H * Set.HoldRate * Hold[S] / (1.0 - Hold[S]));
+					for (int I = First[S]; I <= First[S + 1]; ++I)
+					{
+						if (W[I] != 0.0) P[I] += (T[I] - P[I]) * Pull;
+					}
+				}
+
 				Touch.assign(Count, Vec3());
 				for (int I = 0; I < Count; ++I)
 				{
@@ -737,16 +750,6 @@ namespace Sailing
 							Touch[I] = Nrm;
 							Touch[I + 1] = Nrm;
 						}
-					}
-				}
-
-				for (int S = 0; S < NumSpans(); ++S)
-				{
-					if (Hold[S] <= 0.0 || !HasTarget[S]) continue;
-					const double Pull = Hold[S] >= 1.0 ? 1.0 : 1.0 - std::exp(-H * Set.HoldRate * Hold[S] / (1.0 - Hold[S]));
-					for (int I = First[S]; I <= First[S + 1]; ++I)
-					{
-						if (W[I] != 0.0) P[I] += (T[I] - P[I]) * Pull;
 					}
 				}
 

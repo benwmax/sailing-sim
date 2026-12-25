@@ -100,7 +100,46 @@ Old saves keep their meaning (the new skies are last in `ESailSky`; saves name s
    and the fair-weather slip view, Medium and High. Budget: 0.10 ms Medium, 0.15 ms High in rain; nothing in dry weather.
 4. PC: MSVC build, the tests, Ultra stills at 4K, the two cards and the Sky row from the menu.
 
-## Step 2 (Jan 15)
+## Post-launch rain fronts and spray
 
-A rain line crossing the water with the shower's edge, mist over the surface in a downpour, splash sprites from the near
-drop box, bubbles, and tuning for the open sea.
+`-SailingRainFront` makes rain on V4 water follow a moving thunderstorm or squall.
+The fit samples a 6 km line through the camera along the front direction four times per simulation second.
+It refines the 10%, 50% and 90% crossings, then moves the edge at the front speed between fits for synthetic weather.
+A camera jump over 25 m or a rewind forces a fresh fit. One straight transition approximates the strongest
+edge. Curved radar cells and multiple rain bands can disagree with the result. Uniform rain keeps its normal coverage.
+
+The spray is a pale contribution to the water surface in heavy rain, strongest looking across the water.
+It builds over about 30 m. It adds no airborne particles.
+
+| Switch | Comparison |
+|---|---|
+| `-SailingNoRainLine` | Keep the spray with uniform coverage |
+| `-SailingRainMist=0` | Remove the spray. Gain defaults to 1 with the front enabled and 0 otherwise |
+| `-SailingRainProbe=1` | Show local rain amount on the water |
+| `-SailingRainProbe=2` | Show only the spray contribution, scaled to full contrast before foam saturation |
+| `-SailingDebugRainHits` | Log hits and front geometry. This also changes hit visibility, so omit it from final captures |
+
+Both probes log the sampled and fitted camera rain, signed edge offset along travel, half width and bearings.
+Use bearings only when the line is on. From dry water look toward the wet bearing and reverse from inside the rain.
+
+### Verification
+
+From the repository root, run `python3 -I Tools/rain/check_rain_hits.py` and the standalone profile check.
+
+```sh
+out=$(mktemp -d)/weather
+clang++ -std=c++17 -ISource/SailingPhysics/Public -ISource/SailingSim/Public \
+  Tools/rain/check_weather.cpp Source/SailingPhysics/Private/{Storm,Waterspout,WaterspoutLook}.cpp -o "$out" && "$out"
+```
+
+After the launch jobs finish, regenerate in the weather checkout with
+`MATERIALS_ONLY=build_water_v4,build_cloud_layers,build_cloud_cache,build_rain_late,build_rain_drops_late`.
+Run `SailingSim.Visual.RainWeather.Materials`, `SailingSim.Visual.RainLine`, `SailingSim.Visual.RainBlur`,
+`SailingSim.Visual.WaterspoutLook.Below` and `SailingSim.Visual.StormUnderside`.
+Check both cooks for shader failures. Capture the same thunderstorm arrival from helm and raised cameras
+with each probe, then with probes off and each effect disabled in turn. Check the moving edge against the curtain,
+the near drops against sunlit water and the cloud horizon for seams. Compare frame times at matched quality and weather.
+
+## Later
+
+Splash sprites from the near drop box, bubbles, and tuning for the open sea.

@@ -126,6 +126,8 @@ public:
 	 *  Next buttons' handlers, question by question, until the score shows (so the lesson's or checkride's quiz is
 	 *  recorded as a player's is). Returns how many questions it answered. */
 	int32 DevAnswerQuiz();
+	/** QA: logs the seeded quiz's questions, option order and right answers (-SailingQuizSeed). */
+	void LogQuizOrder(int32 Seed) const;
 
 private:
 	struct FEntry

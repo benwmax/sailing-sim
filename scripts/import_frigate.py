@@ -2,16 +2,17 @@
 docs/shipkit-17) into /Game/Boats/Frigate: every mesh of Frigate_sockets.json's `meshes` at its `asset` path (Outside/,
 Decks/, Guns/), its light twin beside it as SM_<Part>_Light (the game picks hero or twin by tier and distance; a
 commandlet has no static-mesh LOD subsystem), Nanite on all of them, the MI_Frigate_* material instances built from
-Frigate_materials.json over M_BoatSurface's kinds and assigned by slot name, and the two json files copied to
+Frigate_materials.json over M_BoatSurface and M_SailCloth assigned by slot name, and the two json files copied to
 Content/TerrainData/Ships/Commonwealth.*.json (staged loose, read by the game for her lanterns and placed copies).
 No sockets: every frame the game needs is in the physics tables (CommonwealthRigData.inl, CommonwealthFramesData.inl,
 FrigateGunData.inl, generated from the same json by Tools/shipkit/frigate/*_table.py).
 
 Run headless (the PC: scripts\\windows\\run-python.ps1 import_frigate.py -ScriptArgs "<export dir>"; the Mac:
-scripts/run-python.sh or the editor's -run=pythonscript) after make_materials.py has built M_BoatSurface. Args:
+scripts/run-python.sh or the editor's -run=pythonscript) after make_materials.py has built M_BoatSurface and M_SailCloth. Args:
     <export dir>           the folder holding Outside/, Decks/, Guns/, Frigate_sockets.json, Frigate_materials.json
                            (default Artifacts/frigate-export)
     only=<a,b>             import only the meshes whose part name starts with one of these (e.g. only=Hull,Wheel)
+    sailcloth              refresh the two sail materials from the staged table only
     materials              build the MI_Frigate_* instances only (after a Frigate_materials.json change)
     nolight                skip the light twins
 Ends by returning (never os._exit: zombie editors on Windows)."""
@@ -79,6 +80,9 @@ def build_materials(table):
     parent = unreal.load_asset(PARENT)
     if not parent:
         raise RuntimeError(f"{PARENT} missing: run make_materials.py (build_boat_library) first")
+    cloth = unreal.load_asset("/Game/Materials/M_SailCloth")
+    if not cloth:
+        raise RuntimeError("Run make_materials.py (build_sail_cloth) before importing canvas")
     for name, m in table["materials"].items():
         slot = m["slot"]
         path = f"{MATERIALS}/{slot}"
@@ -86,7 +90,8 @@ def build_materials(table):
             mi = unreal.load_asset(path)
         else:
             mi = ASSETS.create_asset(slot, MATERIALS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        MEL.set_material_instance_parent(mi, parent)
+        canvas = name in ("Sailcloth", "SailclothFA")
+        MEL.set_material_instance_parent(mi, cloth if canvas else parent)
         col = COLOUR.get(name) or m["base_colour_linear"]
         surface, metallic, grain = surface_for(name, m)
         MEL.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(col[0], col[1], col[2], 1.0))
@@ -98,6 +103,13 @@ def build_materials(table):
         painted = surface == 1 and name not in BY_NAME and m.get("surface") in ("paint", None)
         values.update(WEAR_WORKED if (painted or surface == 19) else WEAR_KEPT)
         values["PaintWear"] = 1.0 if painted else 0.0
+        if canvas:
+            # Shipkit 5: 24 inch bolts less the 1.5 inch overlap. The rig
+            # already owns the reef bands, head ropes and furled geometry.
+            values = {"Cut": 4.0 if name == "Sailcloth" else 5.0, "PanelWidth": 22.5 * .0254,
+                      "Battens": 0., "Marks": 0., "Window": 0., "Age": 2., "Care": .8}
+        elif name in ("Hemp", "Tarred"):
+            values["Roughness"] = 0.79 if name == "Hemp" else 0.55
         for pname, value in values.items():
             MEL.set_material_instance_scalar_parameter_value(mi, pname, value)
         if surface == 19:
@@ -200,6 +212,11 @@ def copy_json(export):
 
 def main():
     args = [a for a in sys.argv[1:] if a]
+    if "sailcloth" in args:
+        with open(os.path.join(SHIPS, "Commonwealth.materials.json")) as f:
+            slots = json.load(f)["materials"]
+        build_materials({"materials": {k: slots[k] for k in ("Sailcloth", "SailclothFA")}})
+        return
     export = next((a for a in args if os.path.isdir(a)), os.path.join(REPO, "Artifacts", "frigate-export"))
     only = next((a.split("=", 1)[1].split(",") for a in args if a.startswith("only=")), None)
     sockets = json.load(open(os.path.join(export, "Frigate_sockets.json")))

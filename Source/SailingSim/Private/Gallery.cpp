@@ -20,6 +20,15 @@ namespace SailGallery
 			const TCHAR* Tag;
 		};
 		const FFolderRule Rules[] = {
+			{ TEXT("/Game/Boats/Veyrholm69/Deck"), TEXT("Deck hardware"), TEXT("Veyrholm 69") },
+			{ TEXT("/Game/Boats/Veyrholm69/Cabin"), TEXT("Cabin fittings"), TEXT("Veyrholm 69") },
+			{ TEXT("/Game/Boats/HR69"), TEXT("Deck hardware"), TEXT("Veyrholm 69") },
+			{ TEXT("/Game/Boats/C22Hero/Details/Sails"), TEXT("Sails"), TEXT("Weekender 22") },
+			{ TEXT("/Game/Boats/Bluebonnet/Details/Sails"), TEXT("Sails"), TEXT("Bluebonnet") },
+			{ TEXT("/Game/Boats/C22Hero/Details/Deck"), TEXT("Deck hardware"), TEXT("Weekender 22") },
+			{ TEXT("/Game/Boats/C22Hero/Details/Cabin"), TEXT("Cabin fittings"), TEXT("Weekender 22") },
+			{ TEXT("/Game/Boats/Bluebonnet/Details/Deck"), TEXT("Deck hardware"), TEXT("Bluebonnet") },
+			{ TEXT("/Game/Boats/Bluebonnet/Details/Cabin"), TEXT("Cabin fittings"), TEXT("Bluebonnet") },
 			{ TEXT("/Game/Boats/Kit"), TEXT("Deck hardware"), TEXT("Hero detail") },
 			{ TEXT("/Game/World/Houses"), TEXT("Houses & docks"), nullptr },
 			{ TEXT("/Game/World/Trees"), TEXT("Trees"), nullptr },
@@ -39,7 +48,55 @@ namespace SailGallery
 			const TCHAR* Description;
 		};
 		const FNameRule Names[] = {
+			{ TEXT("SM_C22Hero_Mainsail"), TEXT("Weekender 22 mainsail"), TEXT("Crosscut Dacron with three short battens and a single reef.") },
+			{ TEXT("SM_C22Hero_Genoa"), TEXT("Weekender 22 genoa"), TEXT("Crosscut panels and the stitched surround of the clear window.") },
+			{ TEXT("SM_C22Hero_TackPatch"), TEXT("Weekender 22 tack patch"), TEXT("Layered Dacron with load tapes fanning out from the tack.") },
+			{ TEXT("SM_C22Hero_BattenPocket"), TEXT("Weekender 22 batten pocket"), TEXT("The lowest pocket, its stitched stop and cover flap.") },
+			{ TEXT("SM_Bluebonnet_Mainsail"), TEXT("Bluebonnet mainsail"), TEXT("Vertical cotton cloths, four short battens and two reef bands.") },
+			{ TEXT("SM_Bluebonnet_Genoa"), TEXT("Bluebonnet genoa"), TEXT("Overlapping headsail in cream cotton duck.") },
+			{ TEXT("SM_Bluebonnet_ClewPatch"), TEXT("Bluebonnet clew patch"), TEXT("Stepped reinforcement at the loaded corner of the main.") },
+			{ TEXT("SM_Bluebonnet_ClothSeam"), TEXT("Bluebonnet panel seam"), TEXT("A folded overlap between two 18-inch cotton cloths.") },
 			{ TEXT("SM_Landmark_NotreDameGarde"), TEXT("Notre-Dame de la Garde"), TEXT("Marseille's basilica on its hill above the Vieux-Port") },
+			{ TEXT("SM_Veyrholm_VHFAndBreakerPanel"), TEXT("VHF and breaker panel"), TEXT("Radio handset, coiled cord and switch bank") },
+			{ TEXT("SM_Veyrholm_HelmPedestal"), TEXT("Starboard helm pedestal"), TEXT("Plotter, throttle and twin thruster joysticks") },
+			{ TEXT("SM_Veyrholm_PortHelmPedestal"), TEXT("Port helm pedestal"), TEXT("Plotter, wind instrument and sail control banks") },
+			{ TEXT("SM_Veyrholm_InstrumentRepeaters"), TEXT("Instrument repeaters"), TEXT("Five repeaters and a chart plotter above the companionway") },
+			{ TEXT("SM_Veyrholm_CockpitTable"), TEXT("Folding cockpit table"), TEXT("Two hinged leaves and a compass in the starboard table") },
+			{ TEXT("SM_Veyrholm_WhippedFigureEight"), TEXT("Figure-eight stopper knot"), TEXT("Braided sheet with a whipped tail") },
+			{ TEXT("SM_Veyrholm_MainsheetEyeSplice"), TEXT("Mainsheet eye splice"), TEXT("Seized throat and tapered bury at the lower block") },
+			{ TEXT("SM_Veyrholm_GelcoatRubbingStrake"), TEXT("Gelcoat rubbing strake"), TEXT("Swept fiberglass molding with a half-round stainless steel wear strip") },
+			{ TEXT("SM_Veyrholm_HullOutlet"), TEXT("Hull outlet"), TEXT("Recessed through-hull fitting with rolled stainless throat and bedding gasket") },
+			{ TEXT("SM_Veyrholm_CentreWindscreen"), TEXT("Center windshield"), TEXT("Opening windscreen with inside support stays and locking levers") },
+			{ TEXT("SM_Veyrholm_ForwardCabinLight"), TEXT("Forward cabin window"), TEXT("Hinged tinted pane and compression latches facing the foredeck") },
+			{ TEXT("SM_Veyrholm_WindscreenPane"), TEXT("Windshield corner pane"), TEXT("Clear windscreen, gasket and a pale inner frame") },
+			{ TEXT("SM_Veyrholm_WiperLink"), TEXT("Wiper arm"), TEXT("Pantograph link with pivot and drive pin") },
+			{ TEXT("SM_Veyrholm_WiperBlade"), TEXT("Wiper blade"), TEXT("Parallel carrier and rubber wiping edge") },
+			{ TEXT("SM_Veyrholm_WindscreenWiper"), TEXT("Windshield wiper"), TEXT("Paired arms, pivot bolts, stainless carrier and rubber blade") },
+			{ TEXT("SM_Veyrholm_OpeningPort"), TEXT("Opening port frame"), TEXT("Hinged vent insert with a compression seal and twin locking dogs") },
+			{ TEXT("SM_Veyrholm_SlidingRoofLight"), TEXT("Sliding roof hatch"), TEXT("Smoked overhead pane, guides and inside pull") },
+			{ TEXT("SM_Veyrholm_PortlightReveal"), TEXT("Portlight reveal"), TEXT("Rolled gelcoat edge and recessed black seal around a hull window") },
+			{ TEXT("SM_Veyrholm_CockpitCoaming"), TEXT("Cockpit coaming"), TEXT("Molded fiberglass ledge and inside radius above the cockpit seats") },
+			{ TEXT("SM_Veyrholm_HardtopDripEdge"), TEXT("Hardtop drip edge"), TEXT("Curved gelcoat lip with a drainage groove underneath") },
+			{ TEXT("SM_Veyrholm_FurlingMainsail"), TEXT("Furling mainsail"), TEXT("Vertical battens, draft stripes and a sun cover at the clew") },
+			{ TEXT("SM_Veyrholm_FurlingJib"), TEXT("Furling jib"), TEXT("Short batten pockets parallel to the forestay and UV protection along the edges") },
+			{ TEXT("SM_Veyrholm_SailClewReinforcement"), TEXT("Sail clew reinforcement"), TEXT("Overlapping corner patches and radial webbing") },
+			{ TEXT("SM_Veyrholm_BattenPocket"), TEXT("Batten pocket"), TEXT("Raised insert, stitched edges and a reinforced end flap") },
+			{ TEXT("SM_Veyrholm_SailclothPanelSeam"), TEXT("Sailcloth panel seam"), TEXT("Woven taffeta and two rows of zigzag stitching across a panel overlap") },
+			{ TEXT("SM_Veyrholm_HalyardCoil"), TEXT("Halyard coil"), TEXT("Flecked double braid hanging at the mast") },
+			{ TEXT("SM_Veyrholm_PrimaryWinch"), TEXT("Primary winch"), TEXT("Four turns of the genoa sheet, self-tailer and coil") },
+			{ TEXT("SM_Veyrholm_Gooseneck"), TEXT("Gooseneck"), TEXT("Mast bracket, vertical pin and boom clevis") },
+			{ TEXT("SM_Veyrholm_LaundryStack"), TEXT("Stacked washer and dryer"), TEXT("Laundry in the port passage") },
+			{ TEXT("SM_Veyrholm_OwnerBerth"), TEXT("Owner’s berth"), TEXT("Split mattress, reading lamps and folded coverlet") },
+			{ TEXT("SM_HR69_Transom"), TEXT("Closed transom"), TEXT("Garage door and detachable stern lifelines") },
+			{ TEXT("SM_HR69_SwimPlatform"), TEXT("Swim platform"), TEXT("Open tender garage with boarding ladder and hydraulic rams") },
+			{ TEXT("SM_Veyrholm_BowRollerAndAnchor"), TEXT("Ground tackle"), TEXT("Anchor, bow roller, chain and electric windlass") },
+			{ TEXT("SM_HR69_Traveler"), TEXT("Mainsheet traveller car"), TEXT("Sliding car with a swivel eye and end caps") },
+			{ TEXT("SM_HR69_SheetBlock"), TEXT("Upper mainsheet block"), TEXT("Twin sheaves at the boom") },
+			{ TEXT("SM_HR69_ReturnBlock"), TEXT("Lower mainsheet block"), TEXT("Traveller return block with a becket") },
+			{ TEXT("SM_HR69_Wheel"), TEXT("Helm wheel"), TEXT("Five pairs of stainless spokes and a stitched suede rim") },
+			{ TEXT("SM_HR69_Boom"), TEXT("Boom and hydraulic vang"), TEXT("Moving boom assembly with outhaul") },
+			{ TEXT("SM_HR69_Mast"), TEXT("Cruising mast"), TEXT("Three pairs of swept spreaders and masthead crane") },
+			{ TEXT("SM_HR69_Rudder"), TEXT("Spade rudder"), TEXT("One of two canted blades") },
 			{ TEXT("SM_CrewPFD"), TEXT("Life jacket"), TEXT("The crew's inflatable vest (Tools/blender/build_crew_gear.py)") },
 			{ TEXT("SM_CrewCap"), TEXT("Cap"), TEXT("The crew's cap") },
 			{ TEXT("SM_HouseNear_Dock"), TEXT("Private dock"), TEXT("A near-shore house's dock") },
@@ -86,7 +143,7 @@ namespace SailGallery
 
 	const TArray<FString>& Categories()
 	{
-		static const TArray<FString> C = { TEXT("Boats"), TEXT("Deck hardware"), TEXT("Houses & docks"), TEXT("Trees"), TEXT("Rocks & plants"),
+		static const TArray<FString> C = { TEXT("Boats"), TEXT("Deck hardware"), TEXT("Cabin fittings"), TEXT("Sails"), TEXT("Houses & docks"), TEXT("Trees"), TEXT("Rocks & plants"),
 			TEXT("Buoys & marks"), TEXT("Other vessels"), TEXT("Landmarks"), TEXT("Cars & trucks"), TEXT("Crew gear"), TEXT("Other") };
 		return C;
 	}
@@ -97,12 +154,20 @@ namespace SailGallery
 		return R;
 	}
 
-	bool IsExcluded(const FString& PackagePath)
+	bool IsExcluded(const FString& PackagePath, const FString& AssetName)
 	{
+		// Show standalone moving parts in place. The composite hull, glass
+		// and interior are represented by the boat and its individual fittings.
+		if (PackagePath == TEXT("/Game/Boats/HR69"))
+		{
+			if (!AssetName.StartsWith(TEXT("SM_HR69_"))) return true;
+			for (const FNameRule& N : Names) if (AssetName == N.Asset) return false;
+			return true;
+		}
 		// Baked terrain and marina tiles, the far ring's tiles, and the boats' part folders (boats come whole, from the fleet).
 		static const TCHAR* Out[] = { TEXT("/Game/World/Baked"), TEXT("/Game/World/Far"), TEXT("/Game/Boats/J22"), TEXT("/Game/Boats/J22Hero"),
 			TEXT("/Game/Boats/Sunfish"), TEXT("/Game/Boats/ILCA7"), TEXT("/Game/Boats/Catalina22"), TEXT("/Game/Boats/Catalina30"),
-			TEXT("/Game/Boats/Hobie16"), TEXT("/Game/Boats/Corsair880"), TEXT("/Game/Boats/Lagoon42"), TEXT("/Game/Boats/Maxi"),
+			TEXT("/Game/Boats/Hobie16"), TEXT("/Game/Boats/Corsair880"), TEXT("/Game/Boats/Lagoon42"), TEXT("/Game/Boats/Maxi"), TEXT("/Game/Boats/HR69"),
 			TEXT("/Game/Boats/Materials") };
 		for (const TCHAR* F : Out) if (StartsWithFolder(PackagePath, F)) return true;
 		return false;
@@ -133,7 +198,7 @@ namespace SailGallery
 		}
 		FString S = AssetName;
 		S.RemoveFromStart(TEXT("SM_"));
-		for (const TCHAR* Prefix : { TEXT("Kit_"), TEXT("HouseNear_"), TEXT("House_"), TEXT("Landmark_"), TEXT("Vessel_") }) if (S.RemoveFromStart(Prefix)) break;
+		for (const TCHAR* Prefix : { TEXT("C22Hero_"), TEXT("Kit_"), TEXT("Veyrholm_"), TEXT("HouseNear_"), TEXT("House_"), TEXT("Landmark_"), TEXT("Vessel_") }) if (S.RemoveFromStart(Prefix)) break;
 		// A numbered shape (_0, _1) counts from 1.
 		int32 Under = INDEX_NONE;
 		if (S.FindLastChar(TEXT('_'), Under) && Under + 1 < S.Len() && S.Mid(Under + 1).IsNumeric())
@@ -150,7 +215,7 @@ namespace SailGallery
 		TArray<const FAssetRef*> Twins;
 		for (const FAssetRef& A : Meshes)
 		{
-			if (IsExcluded(A.PackagePath)) continue;
+			if (IsExcluded(A.PackagePath, A.AssetName)) continue;
 			FString Base;
 			bool bLight = false;
 			if (TwinOf(A.AssetName, Base, bLight)) { Twins.Add(&A); continue; }
@@ -160,7 +225,8 @@ namespace SailGallery
 			I.Folder = A.PackagePath;
 			I.Category = CategoryFor(A.PackagePath, A.AssetName, I.Tags);
 			I.Name = DisplayName(A.AssetName, &I.Description);
-			I.bHero = I.Category == TEXT("Deck hardware");
+			I.bHero = I.Category == TEXT("Deck hardware") || I.Category == TEXT("Cabin fittings");
+			if (I.bHero) I.Tags.AddUnique(TEXT("Hero detail"));
 			ByBase.Add(A.PackagePath / A.AssetName, Items.Add(I));
 		}
 		for (const FAssetRef* T : Twins)
@@ -186,7 +252,7 @@ namespace SailGallery
 				Items.Add(I);
 			}
 		}
-		// The eight boats of the showroom's strip, whole (the stage shows them in G3; their names and words are the fleet's).
+		// Show whole boats under the same names as the fleet selector.
 		for (const SailCatalog::FBoat& B : SailCatalog::Boats())
 		{
 			FGalleryItem I;
@@ -215,6 +281,12 @@ namespace SailGallery
 	TArray<FGalleryItem> ScanRegistry()
 	{
 		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+#if WITH_EDITOR
+		// Both the menu and the command-line turntable may open before an uncooked
+		// game's initial asset scan finishes. Packaged builds have a complete index.
+		if (Registry.IsLoadingAssets()) Registry.WaitForCompletion();
+		Registry.ScanPathsSynchronous(RootFolders(), false);
+#endif
 		FARFilter Filter;
 		Filter.ClassPaths.Add(UStaticMesh::StaticClass()->GetClassPathName());
 		for (const FString& F : RootFolders()) Filter.PackagePaths.Add(FName(*F));

@@ -213,6 +213,9 @@ int32 USailingSettings::MatchBoatName(const FString& Prefix)
 	auto Bare = [](FString Name) { return Name.Replace(TEXT(" "), TEXT("")).Replace(TEXT("/"), TEXT("")); };
 	const FString Want = Bare(Prefix);
 	if (Want.IsEmpty()) return -1;
+	if (Want.Equals(TEXT("Lagoon42"), ESearchCase::IgnoreCase) || Want.Equals(TEXT("Lagoon"), ESearchCase::IgnoreCase))
+		return int32(Sailing::EBoatType::Lagoon42); // legacy capture commands
+	if (Want.Equals(TEXT("HR69"), ESearchCase::IgnoreCase)) return int32(Sailing::EBoatType::HR69);
 	for (int32 I = 0; I < int32(Sailing::EBoatType::Count); ++I)
 	{
 		if (Bare(UTF8_TO_TCHAR(Sailing::BoatTypeName(Sailing::EBoatType(I)))).StartsWith(Want, ESearchCase::IgnoreCase)) return I;
@@ -441,6 +444,7 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("LessonSteps"), EKeys::F3);
 	Add(TEXT("ResetBoat"), EKeys::BackSpace);     // held a second (ASailboatPawn::BuildContext): a slip can't end a run
 	Add(TEXT("DockLines"), EKeys::F);
+	Add(TEXT("MarinaStay"), EKeys::Y);
 	Add(TEXT("BackJib"), EKeys::B);
 	Add(TEXT("BackJib"), EKeys::Gamepad_LeftThumbstick);
 	Add(TEXT("DockLines"), EKeys::Gamepad_RightThumbstick);
@@ -481,6 +485,8 @@ USailingInputSettings::USailingInputSettings()
 	Add(TEXT("Photo"), EKeys::P);                 // P is photo mode in racing games
 	Add(TEXT("Photo"), EKeys::Gamepad_Special_Left);   // held half a second (a tap is the controls card)
 	Add(TEXT("CockpitView"), EKeys::End);         // End: cockpit and outside in flight sims; \ still works
+	Add(TEXT("Wipers"), EKeys::F6); // the Veyrholm 69's windscreen wipers (keys free in every layer; Codex had . and ;,
+	Add(TEXT("WiperSpeed"), EKeys::F7); // the wrist compass's and CoachWhy's old key)
 	Add(TEXT("CockpitView"), EKeys::Backslash);
 	Add(TEXT("PhotoShot"), EKeys::Enter);
 	Add(TEXT("PhotoShot"), EKeys::Gamepad_FaceButton_Bottom);

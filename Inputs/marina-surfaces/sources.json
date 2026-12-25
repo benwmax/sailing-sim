@@ -1,0 +1,32 @@
+{
+  "wood_planks_diff_2k.jpg": {
+    "size": 2387732,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_diff_2k.jpg",
+    "md5": "29f2d08d585433fb54034a0e8fa79adc"
+  },
+  "wood_planks_nor_dx_2k.jpg": {
+    "size": 2918887,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_nor_dx_2k.jpg",
+    "md5": "f8fc4829eadc871e4cdcd7376ef63ce3"
+  },
+  "wood_planks_rough_2k.jpg": {
+    "size": 1151798,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_rough_2k.jpg",
+    "md5": "461754cb0181e562be384e2acc2fc8d2"
+  },
+  "rough_wood_diff_2k.jpg": {
+    "size": 2223327,
+    "md5": "f5f9c55696f047ceaa49dc97c5aa5526",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_wood/rough_wood_diff_2k.jpg"
+  },
+  "rough_wood_nor_dx_2k.jpg": {
+    "size": 2437539,
+    "md5": "e6b33aad7be0c95dfffff25a849b04b3",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_wood/rough_wood_nor_dx_2k.jpg"
+  },
+  "rough_wood_rough_2k.jpg": {
+    "size": 810338,
+    "md5": "832d6d549a8e76c16b9af2586f429d6c",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_wood/rough_wood_rough_2k.jpg"
+  }
+}

@@ -27,7 +27,7 @@
  * -SailingDebugRain logs the applied amounts once a sim second.
  *
  * Given up: the game's light motion blur (amount 0.25, at most 2 percent of the width) is absent while it rains; the
- * streaks already carry the sense of motion. The proper fix (Jan 15) draws the rain after motion blur, a material change.
+ * streaks already carry the sense of motion. With -SailingRainKeepBlur, streaks drawn after blur do not suppress it.
  */
 namespace SailingRainBlur
 {

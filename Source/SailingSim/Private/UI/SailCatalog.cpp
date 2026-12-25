@@ -192,6 +192,22 @@ namespace SailCatalog
 				W.Facts.Add({ TEXT("Open"), TEXT("No loading screens") });
 				Out.Add(W);
 			}
+			{
+				FWorld W;
+				W.Index = 5; W.File = TEXT("MiamiBimini"); W.Name = TEXT("Miami to Bimini");
+				W.Tagline = TEXT("Bimini · Nassau · The Exumas");
+				W.Description = TEXT("Start off Fowey Rocks and follow the marks to the anchoring area west of Alice Town. "
+					"Beyond Bimini, explore Nassau, Staniel Cay and George Town in free sail. Island depths are approximate.");
+				W.bTidal = true;
+				W.MapTexture = TEXT("/Game/UI/T_Map_MiamiBimini.T_Map_MiamiBimini");
+				W.CardTexture = TEXT("/Game/UI/T_Card_MiamiBimini.T_Card_MiamiBimini");
+				W.TitleTexture = W.CardTexture;
+				ReadWorld(W);
+				W.Facts.Add({ TEXT("43 nm"), TEXT("Marked crossing") });
+				W.Facts.Add({ FString::FromInt(W.Spots.Num()), TEXT("Launch spots") });
+				for (auto& S : W.Spots) S.Tag = TEXT("Coast");
+				Out.Add(W);
+			}
 			for (FWorld& W : Out)
 			{
 				W.Id = FSailSave::WorldId(W.Index);
@@ -217,11 +233,14 @@ namespace SailCatalog
 				{ TEXT("Coastal cruiser"), TEXT("A 30-foot cruiser with a wheel and an inboard diesel: the step up to coastal cruising and docking under power."), 3, { TEXT("Inboard"), TEXT("Wheel"), TEXT("Reef") }, false, 15.f, 20.f },
 				{ TEXT("Beach catamaran"), TEXT("Twin hulls and a trapeze. Flies a hull in a breeze and goes very fast, until you bury a bow."), 4, { TEXT("Capsize"), TEXT("Trapeze") }, true, 12.f, 18.f },
 				{ TEXT("Trailerable trimaran"), TEXT("Folding amas and a big rig: double-digit speeds on a reach, a light touch on the helm."), 4, { TEXT("Outboard"), TEXT("Spinnaker") }, false, 14.f, 20.f },
-				{ TEXT("Cruising catamaran"), TEXT("Forty-two feet of steady platform with two engines. No heel, slow to tack, a lot of windage at the dock."), 3, { TEXT("Twin engines"), TEXT("Wheel") }, false, 16.f, 22.f },
+				{ TEXT("Cruising catamaran"), TEXT("Forty-five feet of steady platform with two engines. No heel, slow to tack, a lot of windage at the dock."), 3, { TEXT("Twin engines"), TEXT("Wheel") }, false, 16.f, 22.f },
 				{ TEXT("Racing maxi · 12 crew"), TEXT("The prologue's 100-foot offshore racer: twin wheels, three grinders, a 6 m keel and black membrane sails. Fast and heavy, and every trim is a crew job."), 5, { TEXT("Wheel"), TEXT("Grinders"), TEXT("Inboard") }, false, 18.f, 25.f },
 				{ TEXT("Racing yacht · 1937"), TEXT("Bluebonnet, our own 1930s racing yacht: 131 feet of varnish and cotton, a 157-foot mast, a wheel and thirty crew. No engine, and she needs deep water under her 15-foot keel."), 5, { TEXT("Wheel"), TEXT("Spinnaker"), TEXT("No engine") }, false, 16.f, 22.f },
 				{ TEXT("Frigate · 1797"), TEXT("Commonwealth, our own heavy frigate: 215 feet overall, three masts of square sails, a deck of 24-pounders and 450 crew. You give the orders; she tacks in minutes, not seconds, and needs deep water under her 21-foot keel."), 5, { TEXT("Square rig"), TEXT("Wheel"), TEXT("No engine") }, false, 18.f, 26.f },
+				{ TEXT("Foiling dinghy"), TEXT(""), 5, {}, true, 14.f, 18.f },   // the moth: not listed yet (MakeBoats skips her)
+				{ TEXT("Bluewater cruiser"), TEXT("A protected centre cockpit, twin wheels and a lead bulb keel. Give her room to turn and watch the depth on the way into harbour."), 4, { TEXT("Inboard"), TEXT("Reef"), TEXT("A2") }, false, 16.f, 22.f },
 			};
+			static_assert(UE_ARRAY_COUNT(W) == int32(EBoatType::Count), "indexed by EBoatType");
 			return W[FMath::Clamp(Type, 0, int32(UE_ARRAY_COUNT(W)) - 1)];
 		}
 
@@ -317,7 +336,7 @@ namespace SailCatalog
 		{
 			TArray<FMiniMap> Out;
 			// The Texas coast (4) draws the bay's minimap: its map frame is the bay's (the Gulf beyond it is off the map).
-			const TCHAR* Files[] = { TEXT("RayHubbard"), TEXT("GalvestonBay"), TEXT("GulfPassage"), TEXT("Marseille"), TEXT("GalvestonBay") };
+			const TCHAR* Files[] = { TEXT("RayHubbard"), TEXT("GalvestonBay"), TEXT("GulfPassage"), TEXT("Marseille"), TEXT("GalvestonBay"), TEXT("MiamiBimini") };
 			for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Files)); ++I)
 			{
 				FWorld W;
@@ -326,7 +345,7 @@ namespace SailCatalog
 				FMiniMap M;
 				M.Texture = FString::Printf(TEXT("/Game/UI/T_MiniMap_%s.T_MiniMap_%s"), Files[I], Files[I]);
 				M.GridNorth = W.GridNorth; M.GridEast = W.GridEast; M.GridHeightM = W.GridHeightM; M.GridWidthM = W.GridWidthM;
-				M.SpanM = I == 2 ? 8000.0 : 3000.0;   // offshore, the coast is further away
+				M.SpanM = (I == 2 || I == 5) ? 8000.0 : 3000.0;   // offshore, the coast is further away
 				Out.Add(M);
 			}
 			return Out;
@@ -354,7 +373,7 @@ namespace SailCatalog
 			static TArray<FWorld> Out = []()
 			{
 				TArray<FWorld> List;
-				const TCHAR* Files[] = { TEXT("RayHubbard"), TEXT("GalvestonBay"), TEXT("GulfPassage"), TEXT("Marseille"), TEXT("TexasCoast") };
+				const TCHAR* Files[] = { TEXT("RayHubbard"), TEXT("GalvestonBay"), TEXT("GulfPassage"), TEXT("Marseille"), TEXT("TexasCoast"), TEXT("MiamiBimini") };
 				for (const TCHAR* F : Files)
 				{
 					FWorld& W = List.AddDefaulted_GetRef();
@@ -375,14 +394,14 @@ namespace SailCatalog
 		static TArray<TArray<FString>> Ids = []()
 		{
 			TArray<TArray<FString>> Out;
-			for (int32 W = 0; W < 3; ++W)
+			for (int32 W = 0; W < SettingsWorlds().Num(); ++W)
 			{
 				TArray<FString>& List = Out.AddDefaulted_GetRef();
 				for (const FSpot& S : Spots(W)) List.Add(S.Id);
 			}
 			return Out;
 		}();
-		return Ids[FMath::Clamp(SettingsWorld, 0, 2)];
+		return Ids[FMath::Clamp(SettingsWorld, 0, Ids.Num() - 1)];
 	}
 
 	const TArray<FBoat>& Boats() { static TArray<FBoat> B = MakeBoats(); return B; }
@@ -395,10 +414,12 @@ namespace SailCatalog
 	double SunElevationDeg(float Hour, int32 Month, int32 Day, int32 WorldIndex)
 	{
 		const bool bMarseille = WorldIndex == 3;
-		const double Lat = WorldIndex == 0 ? 32.82 : (bMarseille ? 43.29 : 29.5), Lon = WorldIndex == 0 ? -96.5 : (bMarseille ? 5.37 : -94.9);
+		const bool bMiami = WorldIndex == 5;
+		const double Lat = bMiami ? 25.73 : WorldIndex == 0 ? 32.82 : (bMarseille ? 43.29 : 29.5);
+		const double Lon = bMiami ? -80.23 : WorldIndex == 0 ? -96.5 : (bMarseille ? 5.37 : -94.9);
 		const int32 Doy = FDateTime(2026, FMath::Clamp(Month, 1, 12), FMath::Clamp(Day, 1, 28)).GetDayOfYear();
 		const bool bSummer = Month >= 3 && Month <= 10;
-		const double Utc = bMarseille ? (bSummer ? 2.0 : 1.0) : (bSummer ? -5.0 : -6.0);   // CEST / CET, CDT / CST
+		const double Utc = bMiami ? (bSummer ? -4.0 : -5.0) : bMarseille ? (bSummer ? 2.0 : 1.0) : (bSummer ? -5.0 : -6.0);   // CEST / CET, CDT / CST
 		double El = 0.0, Az = 0.0;
 		ASailingEnvironment::SunPosition(Hour, Doy, Lat, Lon, Utc, El, Az);
 		return El;
@@ -529,7 +550,10 @@ namespace SailCatalog
 						{
 							const FString Label = S.Mid(I + 1, Close - I - 1), Url = S.Mid(Close + 2, UrlEnd - Close - 2);
 							Out += Label;
-							if (!Url.Contains(TEXT("commons.wikimedia.org/wiki/File"))) Out += TEXT(" (") + Url + TEXT(")");
+							// Web addresses stay (attribution); a link to a file in the repo (the GSHHG notices' docs/ copies) keeps its
+							// label only: the files ship beside the game (SailingSim.Build.cs), not at that path.
+							const bool bWeb = Url.Contains(TEXT("://")) || Url.StartsWith(TEXT("doi:")) || Url.StartsWith(TEXT("www."));
+							if (bWeb && !Url.Contains(TEXT("commons.wikimedia.org/wiki/File"))) Out += TEXT(" (") + Url + TEXT(")");
 							I = UrlEnd + 1;
 							continue;
 						}
@@ -637,9 +661,9 @@ namespace SailCatalog
 			|| Type == int32(EBoatType::Bluebonnet) || Type == int32(EBoatType::Commonwealth);
 	}
 
-	bool IsWithdrawnBoat(int32 Type)
+	bool IsWithdrawnBoat(int32 /*Type*/)
 	{
-		return Type == int32(Sailing::EBoatType::Lagoon42);
+		return false;
 	}
 
 	bool InSliceTier(const FString& TierId)
@@ -651,8 +675,9 @@ namespace SailCatalog
 	{
 		const FWorld& W = World(WorldIndex);
 		const TArray<FBoat>& Fleet = Boats();
-		if (!W.Spots.IsValidIndex(Spot) || !Fleet.IsValidIndex(BoatType)) return FString();
-		const double Draft = Fleet[BoatType].DraftM, Length = Fleet[BoatType].LengthM;
+		const FBoat* B = Fleet.FindByPredicate([BoatType](const FBoat& It) { return It.Type == BoatType; });   // (by type: the moth is not listed)
+		if (!W.Spots.IsValidIndex(Spot) || !B) return FString();
+		const double Draft = B->DraftM, Length = B->LengthM;
 		const FSpot& Here = W.Spots[Spot];
 		if (LaunchSpotFits(Here.DepthM, Draft, Here.ClearM, Length)) return FString();
 		// (The deepest spot she fits: the start the game falls back to, ASailingGameMode::GetLaunchSpot.)
@@ -673,9 +698,10 @@ namespace SailCatalog
 	{
 		const FWorld& W = World(WorldIndex);
 		const TArray<FBoat>& Fleet = Boats();
-		if (!W.Spots.IsValidIndex(Spot) || !Fleet.IsValidIndex(BoatType)) return FString();
+		const FBoat* Found = Fleet.FindByPredicate([BoatType](const FBoat& It) { return It.Type == BoatType; });
+		if (!W.Spots.IsValidIndex(Spot) || !Found) return FString();
 		const FSpot& Here = W.Spots[Spot];
-		const FBoat& B = Fleet[BoatType];
+		const FBoat& B = *Found;
 		if (LaunchSpotFits(Here.DepthM, B.DraftM, Here.ClearM, B.LengthM)) return FString();
 		return LaunchSpotFits(Here.DepthM, B.DraftM) ? FString(TEXT("No room here")) : FString(TEXT("Too shallow here"));
 	}

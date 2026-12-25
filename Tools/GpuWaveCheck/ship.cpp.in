@@ -1,0 +1,117 @@
+// check_ship.py supplies the material expressions from the water generator.
+#include "HullFlow.h"
+#include "GpuWakeReference.h"
+#include "CommonwealthHullData.inl"
+#include "BluebonnetHullData.inl"
+#include "MaxiHullData.inl"
+#include <cassert>
+#include <cstdio>
+using namespace Sailing::HullFlow;
+using std::min;
+using std::max;
+double saturate(double x) { return std::clamp(x, 0., 1.); }
+double smoothstep(double a, double b, double x) {
+    double t = saturate((x-a)/(b-a));
+    return t*t*(3.-2.*t);
+}
+struct Skin { float r,g,b,a; };
+bool visible(Skin skin, float zBody) { MASK }
+float weight(float fe, float cell, float WakeBlend) {
+    struct {float z,w;} WakeGridRectPrev{cell*256,256};
+    WEIGHT
+    return fw;
+}
+void checkFoam(float main, float fine, float wakeBubble, float bubbles) {
+    Skin c{0,main,0,0}, cf{0,fine,bubbles,0};
+    FOAM
+    assert(cf.g == max(main, fine) && cf.b == max(wakeBubble, bubbles));
+}
+
+// Use a synthetic deep hull stamp to exercise the actual shader reference at
+// both frigate grid sizes. A shift must preserve the same world-space crest
+// and its foam, while the newly exposed edge starts clear.
+void checkShift(int n, float cell) {
+    using Grid = Sailing::FGpuWakeReference;
+    Grid grid;
+    grid.Init(n, cell);
+    grid.bBubbles = true;
+    Grid::FStamp stamp;
+    for (auto* a : {&stamp.Depth,&stamp.Stir,&stamp.StirMid,&stamp.Push})
+        a->resize(n*n);
+    for (int r=0; r<n; ++r) for (int c=0; c<n; ++c) {
+        const double x = (r+.5-n/2)*cell, y = (c+.5-n/2)*cell;
+        const double depth = max(0., 1.-x*x/(26*26)-y*y/(6*6));
+        const int i = r*n+c;
+        stamp.Depth[i] = float(4.2*depth);
+        stamp.Push[i] = float(.45*depth);
+        stamp.Stir[i] = float(depth);
+    }
+    grid.Step(1.f/30, stamp, {});
+    grid.ApplyKicks({{.5f*n*cell, .5f*n*cell+7.f, 1.f, .1f, .65f, 0.f}});
+    grid.Step(1.f/60, stamp, {});
+    const auto white = grid.Foam;
+    const auto surface = grid.H;
+    const auto bubbles = grid.Slick;
+    assert(*std::max_element(white.begin(), white.end()) > .1f);
+    assert(*std::max_element(grid.Fill.begin(), grid.Fill.end()) > .05f);
+    const int dr = int(std::ceil(kFineFollowShare*n)), dc = -dr;
+    grid.Shift(dr, dc);
+    for (int r=0; r<n; ++r) for (int c=0; c<n; ++c) {
+        const int i = r*n+c, j = (r+dr)*n+c+dc;
+        const bool kept = r+dr<n && c+dc>=0;
+        assert(grid.H[i] == (kept ? surface[j] : 0.f));
+        assert(grid.Foam[i] == (kept ? white[j] : 0.f));
+        assert(grid.Slick[i] == (kept ? bubbles[j] : 0.f));
+    }
+}
+
+template<class Section, size_t Count>
+void check(const char* name, const Section (&stations)[Count], double beam) {
+    const double stern = stations[0].X, bow = stations[Count-1].X;
+    const float radius = ShipRadius(bow, stern, 0, beam);
+    for (bool ultra : {false, true}) {
+        const int n = ultra ? kFineCellsUltra : kFineCellsHigh;
+        const int limit = ultra ? kShipQuadsUltra : kShipQuadsHigh;
+        const float base = ultra ? kPatchSpacingUltra : kPatchSpacingHigh;
+        const float mainCell = std::max(.25f, float(std::ceil(350*(bow-stern)/n)/100));
+        const float cell = ShipCellFor(n, radius);
+        assert(ShipWorthIt(cell, mainCell));
+        const int quads = PatchQuadsFor(n, cell, limit, base);
+        const float spacing = PatchSpacingFor(n, cell, limit, base);
+        const double half = quads * spacing * .5;
+        assert(quads <= limit && quads % 2 == 0);
+        assert(.5*n*cell - half - spacing >= kSponge*cell);
+        const double drift = kFineFollowShare*n*cell;
+        for (const auto& s : stations) for (double y : s.Y) {
+            // Swept radius bounds both axes at every heading. Allow one snap interval.
+            const double r = std::hypot(s.X,y) + drift;
+            assert(r + spacing < half);
+            assert(weight(float(.5*n*cell - r), cell, 3) == 1.f);
+        }
+        float last = 0;
+        for (int j = -20; j <= 800; ++j) {
+            const float edge = .01f*j;
+            const float w = weight(edge, cell, 3);
+            assert(w >= last && w <= 1 && std::abs(w - ShipWeight(edge,cell)) < 1e-6f);
+            assert(std::abs(weight(edge,cell,2) - FineWeight(edge,cell)) < 1e-6f);
+            last = w;
+        }
+        assert(last == 1);
+        if (Count == kCommonwealthStations) checkShift(n, cell);
+        std::printf("%s %s: %d cells at %.3f m, %d quads at %.3f m, %.2f m patch\n",
+                    name, ultra ? "Ultra" : "High", n, cell, quads, spacing, 2*half);
+    }
+}
+int main() {
+    check("Commonwealth", kCommonwealthSections, 6.715);
+    check("Bluebonnet", kBluebonnetSections, 3.278);
+    check("Maxi", kMaxiSections, 3.61);
+    assert(!ShipWorthIt(ShipCellFor(256, 100), 2.f));
+    assert(!ShipWorthIt(.2f,.3f) && !ShipWorthIt(0,.3f));
+    checkFoam(.8f,0,.2f,.5f);
+    checkFoam(.25f,.55f,.3f,.05f);
+    const Skin deep{-4,5,1,1};
+    assert(!visible(deep,0) && visible(deep,-4.1f) && visible(deep,5.1f));
+    assert(visible({-4,5,-.1f,1},0) && visible({-4,5,1,-.1f},0));
+    assert(visible({.3f,5,1,1},0));
+}

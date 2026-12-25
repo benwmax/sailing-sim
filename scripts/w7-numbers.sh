@@ -4,13 +4,18 @@
 # and analyses both sides with Tools/wind/puff_shape.py (puff duration, veer at the peak, strength).
 # Usage: scripts/w7-numbers.sh [hours per run]   Needs Data/Wind/raw/asos (Tools/wind/fetch_wind.sh) for the stations.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/mac-job.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO_ROOT/Source/SailingPhysics"
 OUT="$REPO_ROOT/Artifacts/w7"
 HOURS="${1:-6}"
 mkdir -p "$OUT"
-SOURCES=$(ls "$SRC"/Private/*.cpp | grep -v SailingPhysicsModule.cpp)
-clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Wshadow -I"$SRC/Public" $SOURCES "$REPO_ROOT/Tools/wind/PuffShape.cpp" -o "$OUT/puff-shape"
+# An array, not a word-split string: the checkout may live under a path with spaces ("/Volumes/Game Development").
+SOURCES=()
+for CPP in "$SRC"/Private/*.cpp; do
+	[[ "$CPP" == */SailingPhysicsModule.cpp ]] || SOURCES+=("$CPP")
+done
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Wshadow -I"$SRC/Public" "${SOURCES[@]}" "$REPO_ROOT/Tools/wind/PuffShape.cpp" -o "$OUT/puff-shape"
 cd "$REPO_ROOT"
 SERIES=()
 for CASE in "1 9" "4 12" "7 15" "10 15"; do

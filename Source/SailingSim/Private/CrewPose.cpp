@@ -295,7 +295,7 @@ namespace CrewSolver
 		// Holding a line: the elbow swings about the reach (10 deg steps, inside the shoulder's range, the elbow kept low) to where
 		// the forearm runs most nearly square to the line, so the line lies across the palm with the wrist near straight
 		// (the PC, Ultra: with the stance's elbow, a sheet led along the forearm cocked the wrist 60-70 deg).
-		if (!HeldLine.IsNearlyZero())
+		if (Bend.IsNearlyZero() && !HeldLine.IsNearlyZero())
 		{
 			const FVector Line = HeldLine.GetSafeNormal();
 			auto SquareAt = [&](double Rad) { return FMath::Abs(FVector::DotProduct((T2 - ElbowAt(AtSwing(Rad))).GetSafeNormal(), Line)); };
@@ -453,7 +453,11 @@ namespace CrewSolver
 					const FName Bone(*FString::Printf(TEXT("%s_0%d_%s"), Finger, K, Side == 0 ? TEXT("l") : TEXT("r")));
 					const FVector* Axis = Rig.CurlAxis.Find(Bone);
 					if (!Axis) continue;
-					const FQuat JointTurn(*Axis, FMath::DegreesToRadians(G * Deg[K - 1]));
+					// The outside fingers wrap first. Keep the index looser while feeding rope.
+					const float Stagger = bThumb || Hands.ElbowPole[Side].IsNearlyZero() ? 0.f :
+						Finger[0] == TEXT('i') ? -.38f : Finger[0] == TEXT('p') ? .38f : .1f;
+					const float Bend = G + Stagger*G*(1-G);
+					const FQuat JointTurn(*Axis, FMath::DegreesToRadians(Bend * Deg[K - 1]));
 					Carried.Add(Bone, bThumb ? FQuat::Slerp(FQuat::Identity, Rig.ThumbTurn[Side][K - 1], G) * JointTurn : JointTurn);
 				}
 			}
@@ -537,7 +541,7 @@ namespace CrewSolver
 	 *  pronates): the winch hand had been bent 90 deg back by the palm's turn to the line. Axes from the rest pose: the
 	 *  forearm toward the hand, across the knuckles, and the palm's normal. */
 	void ClampWrist(const TArray<FTransform>& RestCS, const TArray<FQuat>& D, int32 Hand, int32 Forearm, int32 IndexK, int32 PinkyK, FName HandName,
-		TMap<FName, FQuat>& Carried, double MaxFlexDeg)
+		TMap<FName, FQuat>& Carried, double MaxFlexDeg, double MaxDevDeg)
 	{
 		const FVector Along = (RestCS[Hand].GetLocation() - RestCS[Forearm].GetLocation()).GetSafeNormal();
 		FVector Across = RestCS[IndexK].GetLocation() - RestCS[PinkyK].GetLocation();
@@ -550,7 +554,7 @@ namespace CrewSolver
 		Rel.ToSwingTwist(Along, Swing, Twist);
 		const FVector V = Swing.ToRotationVector();
 		const double Flex = FVector::DotProduct(V, Across), Dev = FVector::DotProduct(V, Normal);
-		const double MaxFlex = FMath::DegreesToRadians(MaxFlexDeg), MaxDev = FMath::DegreesToRadians(25.0);
+		const double MaxFlex = FMath::DegreesToRadians(MaxFlexDeg), MaxDev = FMath::DegreesToRadians(MaxDevDeg);
 		if (FMath::Abs(Flex) <= MaxFlex && FMath::Abs(Dev) <= MaxDev) return;
 		const FVector Clamped = Across * FMath::Clamp(Flex, -MaxFlex, MaxFlex) + Normal * FMath::Clamp(Dev, -MaxDev, MaxDev);
 		Carried.Add(HandName, FQuat::MakeFromRotationVector(Clamped) * Twist);
@@ -667,7 +671,9 @@ namespace CrewSolver
 			const int32 UpperArm = Forearm == INDEX_NONE ? INDEX_NONE : Ref.GetParentIndex(Forearm);
 			const bool bAlongReach = bAlong && UpperArm != INDEX_NONE
 				&& FMath::Abs(FVector::DotProduct((Target - CS[UpperArm].GetLocation()).GetSafeNormal(), Hands.Along[Side].GetSafeNormal())) > FMath::Cos(FMath::DegreesToRadians(20.0));
-			const double WristDeg = bAlongReach ? kHeldWristDeg : 60.0;
+			const bool bWorking = !Hands.ElbowPole[Side].IsNearlyZero();
+			const double WristDeg = bWorking ? 33.0 : bAlongReach ? kHeldWristDeg : 60.0;
+			const float Contact = bWorking ? FMath::SmoothStep(.22f,.8f,Hands.Grip[Side]) : 1.f;
 			for (int32 Pass = 0; Pass < (bAlong ? 4 : 2); ++Pass)
 			{
 				if (bAlong)
@@ -679,16 +685,30 @@ namespace CrewSolver
 					// Within the wrist's range.
 					const double TurnRad = PalmTurn.GetAngle(), MaxRad = FMath::DegreesToRadians(55.0);
 					if (TurnRad > MaxRad) PalmTurn = FQuat::Slerp(FQuat::Identity, PalmTurn, MaxRad / TurnRad);
+					PalmTurn = FQuat::Slerp(FQuat::Identity, PalmTurn, Contact);
 					Carried.Add(Ref.GetBoneName(Hand), D[Forearm].Inverse() * PalmTurn * D[Hand]);
 				}
 				if (IndexK != INDEX_NONE && PinkyK != INDEX_NONE && Forearm != INDEX_NONE)
 				{
-					ClampWrist(RestCS, D, Hand, Forearm, IndexK, PinkyK, Ref.GetBoneName(Hand), Carried, WristDeg);
+					ClampWrist(RestCS, D, Hand, Forearm, IndexK, PinkyK, Ref.GetBoneName(Hand), Carried, WristDeg, bWorking ? 19. : 25.);
 				}
 				Solve(Ref, RestCS, Carried, CS, &D);
 				const FVector Palm = Knuckle == INDEX_NONE ? FVector::ZeroVector : (CS[Knuckle].GetLocation() - CS[Hand].GetLocation()) * 0.75;
-				ReachArm(Ref, CS, D, Hand, Target - Palm, Carried, bAlong ? Hands.Along[Side] : FVector::ZeroVector);
+				ReachArm(Ref, CS, D, Hand, Target - Palm, Carried, bAlong ? Hands.Along[Side] : FVector::ZeroVector, Hands.ElbowPole[Side]);
 				Solve(Ref, RestCS, Carried, CS, &D);
+			}
+			// A tight grip can oscillate between two palm orientations near the hip.
+			// Keep the wrist angle and converge the knuckle offset with smaller arm corrections.
+			if (bWorking && Knuckle != INDEX_NONE)
+			{
+				for (int Pass = 0; Pass < 4; ++Pass)
+				{
+					const FVector Wrist = CS[Hand].GetLocation();
+					const FVector Error = Target - FMath::Lerp(Wrist, CS[Knuckle].GetLocation(), .75);
+					if (Error.SizeSquared() < .09) break;
+					ReachArm(Ref, CS, D, Hand, Wrist + .6*Error, Carried, FVector::ZeroVector, Hands.ElbowPole[Side]);
+					Solve(Ref, RestCS, Carried, CS, &D);
+				}
 			}
 		}
 		return bMoved;
@@ -989,6 +1009,10 @@ bool CrewCockpitWell(const Sailing::FBoatConfig& C, FCrewCockpitWell& W, bool bT
 	case EBoatType::Catalina22: return Fleet(-3.05, -0.78, 0.63, 0.42);
 	case EBoatType::Catalina30: return Fleet(-4.05, -1.32, 0.82, 0.5);
 	case EBoatType::Corsair880: return Fleet(-3.75, -0.95, 0.62, 0.45);
+	case EBoatType::HR69:
+		W.X0 = -6.56; W.X1 = -3.08; W.HalfWidth = 1.38; W.SoleZ = 1.63;
+		W.SeatZ = 2.10; W.SeatW = 0.53;
+		return true;
 	case EBoatType::Maxi:
 		// docs/crew-hull-clip/: her cockpit (Tools/boats/maxi ref.json): x -14.6 to -4.6, 4.7 m wide, 0.55 m deep, no
 		// seats (the crew sit on the deck beside it or stand in it).
@@ -1062,24 +1086,16 @@ namespace CrewPoseDetail
 
 namespace
 {
-	/** The Lagoon 42's helm station (build_fleet.py lagoon_detail(), raised in pc/lagoon-helm): the helm's y, and the heights
-	 *  over the bridgedeck of the seat's cushion (0.86, 0.45 by 0.6 m at x -3.25), the helm deck under the helm's feet (0.40,
-	 *  x -3.60 to -2.42, y within 0.40 of the helm's) and the step up to it (0.20, x -3.90 to -3.60). The station stands
-	 *  outboard of the starboard hull's inner deck edge (the helm's y is 2.16 m, the edge 1.97), so its heights are taken
-	 *  from the bridgedeck's level (CrewBetweenHullsZ), not from the surface under it. */
-	double LagoonHelmY(const Sailing::FBoatConfig& C)
-	{
-		const Sailing::FHullShape& Stbd = C.Hulls[1];
-		return FMath::Abs(Stbd.CenterY) - Stbd.DeckHalfBeam(0.0) + 0.55 - 0.35;
-	}
+	// Leopard 45 starboard bench and two steps, metres in the boat frame.
+	double LagoonHelmY(const Sailing::FBoatConfig&) { return 2.34; }
 	bool IsLagoon(const Sailing::FBoatConfig& C) { return C.Type == Sailing::EBoatType::Lagoon42 && C.Hulls.size() >= 2; }
 	double LagoonBridgedeckZ(const Sailing::FBoatConfig& C) { return C.Hulls[0].SheerHeight(0.0) + 0.02; }
 	/** The helm deck's or the step's height over the bridgedeck at (X, Y), or -1 off them. */
 	double LagoonHelmDeckZ(const Sailing::FBoatConfig& C, double X, double Y)
 	{
 		if (!IsLagoon(C) || FMath::Abs(Y - LagoonHelmY(C)) >= 0.40) return -1.0;
-		if (X > -3.60 && X < -2.42) return 0.40;
-		if (X > -3.90 && X <= -3.60) return 0.20;
+		if (X > -3.08 && X < -1.87) return 0.40;
+		if (X > -3.45 && X <= -3.08) return 0.20;
 		return -1.0;
 	}
 }
@@ -1179,7 +1195,7 @@ double CrewSeatSurfaceZ(const Sailing::FBoatConfig& C, double X, double Y)
 	// docs/crew-hull-clip/: the Lagoon's helm seat (build_fleet.py lagoon_detail(): its cushion 0.45 by 0.6 m, aft of
 	// the saloon on the starboard side; raised in pc/lagoon-helm from 0.49 to 0.86 m over the bridgedeck so the helm
 	// sees over the saloon roof).
-	if (IsLagoon(C) && FMath::Abs(X + 3.25) < 0.225 && FMath::Abs(Y - LagoonHelmY(C)) < 0.3) return LagoonBridgedeckZ(C) + 0.86;
+	if (IsLagoon(C) && FMath::Abs(X + 2.70) < 0.29 && FMath::Abs(Y - LagoonHelmY(C)) < 0.55) return LagoonBridgedeckZ(C) + 0.86;
 	FCrewCockpitWell W;
 	const bool bWell = CrewCockpitWell(C, W);
 	const double Crown = CrewPoseDetail::DeckCrown(C.Type);
@@ -1207,7 +1223,7 @@ double CrewSeatSurfaceZ(const Sailing::FBoatConfig& C, double X, double Y)
 
 bool CrewHasLifelines(const Sailing::FBoatConfig& C)
 {
-	return C.Type == Sailing::EBoatType::Catalina22 || C.Type == Sailing::EBoatType::Catalina30 || C.Type == Sailing::EBoatType::Corsair880;
+	return C.Type == Sailing::EBoatType::HR69 || C.Type == Sailing::EBoatType::Catalina22 || C.Type == Sailing::EBoatType::Catalina30 || C.Type == Sailing::EBoatType::Corsair880;
 }
 
 bool CrewCabinTrunk(const Sailing::FBoatConfig& C, FCrewCabinTrunk& Out, bool bTravelerBridge)
@@ -1238,6 +1254,7 @@ bool CrewCabinTrunk(const Sailing::FBoatConfig& C, FCrewCabinTrunk& Out, bool bT
 	case EBoatType::Catalina22: Out.X0 = -0.78; Out.X1 = 1.70; Out.HalfWidth = 0.62; Out.Height = 0.42; return true;
 	case EBoatType::Catalina30: Out.X0 = -1.32; Out.X1 = 2.85; Out.HalfWidth = 0.92; Out.Height = 0.60; return true;
 	case EBoatType::Corsair880: Out.X0 = -0.95; Out.X1 = 2.20; Out.HalfWidth = 0.62; Out.Height = 0.48; return true;
+	case EBoatType::HR69: Out.X0 = -8.42; Out.X1 = 0.95; Out.HalfWidth = 1.92; Out.Height = 0.45; return true;
 	case EBoatType::Maxi: Out.X0 = -4.6; Out.X1 = 3.6; Out.HalfWidth = 2.05; Out.Height = 0.52; return true;   // ref.json "coachroof"
 	case EBoatType::Bluebonnet: Out.X0 = -7.4; Out.X1 = -4.4; Out.HalfWidth = 1.0; Out.Height = 0.62; return true; // deck_bluebonnet.json doghouse
 	default: return false;
@@ -1269,6 +1286,9 @@ bool CrewInsideBoat(const Sailing::FBoatConfig& C, double HullDepth, const FVect
 			if (P.Z < Sheer && Y > Half - 0.15) return true;
 			continue;
 		}
+		// The 69's cockpit is recessed into the middle of the raised coachroof.
+		double WellFloor = 0.0;
+		if (C.Type == Sailing::EBoatType::HR69 && bWell && InWell(C, W, P.X, Y, WellFloor) && P.Z >= WellFloor) continue;
 		if (K == 0 && bTrunk && P.X > Trunk.X0 && P.X < Trunk.X1 && Y < Trunk.HalfAt(P.X, Half)
 			&& P.Z < Sheer + Trunk.HeightAt(P.X) && P.Z > Sheer - 0.05)
 		{
@@ -1300,7 +1320,7 @@ bool CrewInsideBoat(const Sailing::FBoatConfig& C, double HullDepth, const FVect
 	{
 		const Sailing::FHullShape& Inner = C.Hulls[1];
 		const double SaloonHalf = FMath::Abs(Inner.CenterY) - Inner.DeckHalfBeam(0.0) + 0.55;
-		if (P.X > -2.4 && P.X < 2.8 && FMath::Abs(P.Y) < SaloonHalf && P.Z < Surface + 1.42) return true;
+		if (P.X > -1.68 && P.X < 1.94 && FMath::Abs(P.Y) < SaloonHalf && P.Z < Surface + 1.42) return true;
 		if (FMath::Abs(P.X + 3.3) < 0.375 && FMath::Abs(P.Y) < 0.55 && P.Z > Surface + 0.67 && P.Z < Surface + 0.73) return true;
 	}
 	return false;

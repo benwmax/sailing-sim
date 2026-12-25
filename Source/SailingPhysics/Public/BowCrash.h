@@ -47,6 +47,8 @@ namespace Sailing
 		double Closing = 0.0;    // the sea's vertical speed against the station's (m/s, + = burying)
 		double HalfBeam = 0.0;   // m, the half-beam at the sea there
 		double Strength = 0.0;   // Closing x HalfBeam (m^2/s)
+		Vec3 Body;               // the skin point in her body frame (m): a delayed plunge leaves from it as she moves on
+		double DrySeconds = 0.0; // an Entry at the stem's forward stations: how long the station had been out of the water (s)
 	};
 
 	/** A blow on the wake grid for one event: radius (m), push down (m/s), foam (0..1). */
@@ -134,6 +136,7 @@ namespace Sailing
 		// Per station: the centreline bottom's depth under the sea (+ under) and world height last frame, time since dry,
 		// armed for an Entry; per station side (2 a station: port, starboard): the anchor's world position, its rest.
 		std::vector<double> PrevCentreZ, SinceDry;
+		std::vector<double> DrySpell;   // per station: seconds its bottom has been out of the water, unbroken (bow impact timing)
 		std::vector<unsigned char> Armed;
 		std::vector<Vec3> PrevAnchor;
 		std::vector<double> Rest;

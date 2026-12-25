@@ -238,6 +238,7 @@ struct SAILINGSIM_API FCrewHands
 	// Round 12: for Reach, the line or bar through the palm (component space; the tiller extension, a sheet's tail, a
 	// handrail): the wrist turns so it runs across the palm, knuckle to knuckle. Zero leaves the wrist as the stance has it.
 	FVector Along[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector ElbowPole[2] = { FVector::ZeroVector, FVector::ZeroVector }; // optional, component space
 	const FCrewGround* Ground = nullptr;                    // plant the feet on the boat (FCrewGround)
 };
 

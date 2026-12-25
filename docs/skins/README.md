@@ -36,6 +36,9 @@ missing leaves the boat as her class has her, so a skin can change only the sail
   kept), `neglected`. Or the exact pair `"ageYears"` (0 to 60) and `"care"` (0 to 1), which beats the level. These are
   the texture loop's Age and Care.
 - `lines`: a colourway from `Inputs/rope/colourways.json` by name, per role. The wires are never recoloured.
+  The default jib sheets share `ocean_silver_fleck`. Select `red_white_fleck` for port and `green_white_fleck`
+  for starboard to distinguish the sides by colour. `slate_silver_mix` is available for any line role.
+  The cut end and its protective whipping keep their own colours.
 - `boat`: the class she was made for (the save's boat ids). A skin made for another class is not listed for this one.
 
 ## Safe to take from someone else

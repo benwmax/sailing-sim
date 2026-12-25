@@ -19,7 +19,7 @@ with real surfaces. The J/22 shows the change today.
   8. rubber or soft PVC
   9. rope
   10. sailcloth
-  11. canvas
+  11. canvas, including the [shared upholstery textures and cushion tools](upholstery.md)
 
   0 means no kind: crew, plastics, glass and antifouling get no detail map and no extra weathering. `BOAT_SURFACE` sets the
   kind for each `MI_Boat_*` slot. `import_j22_hero.py`'s `HERO_SURFACE` does the same for the hero's flat slots.

@@ -93,9 +93,15 @@ BAKED = f"{WORLD}/Baked"
 old = set(a.split(".")[0] for a in unreal.EditorAssetLibrary.list_assets(BAKED, recursive=False)) if unreal.EditorAssetLibrary.does_directory_exist(BAKED) else set()
 BAKES = {"marina": unreal.WorldKitLibrary.bake_marina, "bridges": unreal.WorldKitLibrary.bake_bridges, "shore": unreal.WorldKitLibrary.bake_shore,
          "houses": unreal.WorldKitLibrary.bake_houses}
-for what, lake in () if ONLY else (("marina", "RayHubbard"), ("bridges", "RayHubbard"), ("bridges", "GalvestonBay"), ("bridges", "GulfPassage"),
+marinas = sorted(("marina", os.path.basename(path)[:-len(".marina.json")])
+                 for path in glob.glob(os.path.join(REPO, "Content", "TerrainData", "*.marina.json")))
+if not ONLY and ("marina", "RayHubbard") not in marinas:
+    raise RuntimeError("Missing Rush Creek layout, stopping before stale tile cleanup")
+for what, lake in () if ONLY else (*marinas, ("bridges", "RayHubbard"), ("bridges", "GalvestonBay"), ("bridges", "GulfPassage"),
                    ("shore", "RayHubbard"), ("shore", "GalvestonBay"), ("shore", "GulfPassage"), ("houses", "RayHubbard"), ("houses", "GalvestonBay")):
     meshes = BAKES[what](lake)
+    if what == "marina" and not meshes:
+        raise RuntimeError(f"No tiles produced for {lake}, stopping before stale tile cleanup")
     for m in meshes:
         unreal.EditorAssetLibrary.save_loaded_asset(m)
         old.discard(m.get_path_name().split(".")[0])

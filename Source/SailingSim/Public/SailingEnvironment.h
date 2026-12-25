@@ -105,6 +105,7 @@ private:
 	void UpdateWaterspouts(const FVector& CameraPos);
 	/** docs/sky-churn/: the storm cloud's churn (M_CloudLayers' Churn) and the scud cards under its deck (StormSky.h). */
 	void UpdateStormSky(const FVector& CameraPos, float DeltaSeconds);
+	void UpdateSkyVariant();
 	void UpdateLightning(float DeltaSeconds, const FVector& CameraPos);
 	/** M_Rain's RainColor from the scene's ambient and the limited flash (LightningComfort.h RainGlow). */
 	void UpdateRainLight();
@@ -149,7 +150,12 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudLayersMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheMaterial;   // C2: M_CloudCache (a hard reference: cooked)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CloudCacheVariant;    // docs/sky-churn/: the cache's compiled variant in use
-	bool bSkyUnderside = false;   // docs/sky-churn/: the cloud material in use has the textured underside's code (Ultra)
+	bool bSkyUnderside = false;   // docs/sky-churn/: the cloud material in use has the textured underside's code (Ultra; Medium and High under a storm)
+	bool bSkyStormSwap = false;   // Medium and High: the sky swaps to the full variant while a storm deck is in play (UpdateSkyVariant)
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SkyLayersFull;    // the two variants it swaps between, loaded at BeginPlay
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SkyLayersChurn;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SkyCacheFull;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SkyCachePlain;
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TObjectPtr<UStaticMeshComponent> SkyDome;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SkyMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CacheMaterial;
@@ -219,6 +225,13 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Weather") TArray<TObjectPtr<UStaticMeshComponent>> RainLayers;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> RainMids;
 	bool bClassicRain = false;
+	// Opt-in continuous rain. Map-space history survives world origin rebasing.
+	bool bContinuousRain = false;
+	double DropLastTime = -1.0;
+	FVector DropLastCamera = FVector::ZeroVector;
+	FVector2D DropTravel = FVector2D::ZeroVector;
+	FVector2D DropLastWind = FVector2D::ZeroVector;
+	double DropGustPhase = 0.0;
 	/** -SailingRainLayers=<n> read once in BeginPlay (0: none given; parsing the command line each frame is wasted work). */
 	int32 RainLayersOverride = 0;
 	/** -SailingRainGain=<f> (diagnostic stills only): multiplies every rain layer's and the drop box's strength. */
@@ -230,6 +243,7 @@ private:
 	/** -SailingRainBoldNear: the near layer's first, bolder look (RainV2.h LayerAt). */
 	bool bRainBoldNear = false;
 	/** RainBlur.h: the rain term (1 dry, 0 in rain) and whether it has taken its first value (a new actor starts at it). */
+	bool bRainAfterBlur = false;
 	float RainBlurTerm = 1.f;
 	bool bRainBlurSeeded = false;
 	/** -SailingDebugRain: the sim second last logged (once a second: rain at the camera, layers drawn, their strength). */

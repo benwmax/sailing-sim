@@ -157,16 +157,52 @@ namespace Sailing
 		return bHasCurrent ? PredictTide(CurrentStation, UnixSeconds) : 0.0;
 	}
 
+	// SSOC v1 is a steady north/east velocity grid, independent of tidal phase.
+	bool FTideModel::LoadOceanCurrent(const uint8_t* Data, size_t Size)
+	{
+		OceanVelocity.clear();
+		constexpr size_t Header = 40;
+		if (!Data || Size < Header || std::memcmp(Data, "SSOC", 4) || ReadLE<uint32_t>(Data + 4) != 1) return false;
+		OceanCols = ReadLE<uint32_t>(Data + 8);
+		OceanRows = ReadLE<uint32_t>(Data + 12);
+		OceanCell = ReadLE<double>(Data + 16);
+		OceanX = ReadLE<double>(Data + 24);
+		OceanY = ReadLE<double>(Data + 32);
+		const size_t Bytes = Size - Header;
+		if (OceanCols < 2 || OceanRows < 2 || Bytes % 4 || Bytes / 4 != OceanRows * OceanCols
+			|| !(OceanCell > 0) || !std::isfinite(OceanCell) || !std::isfinite(OceanX) || !std::isfinite(OceanY)) return false;
+		OceanVelocity.resize(Bytes / 2);
+		std::memcpy(OceanVelocity.data(), Data + Header, Bytes);
+		return true;
+	}
+
+	Vec3 FTideModel::OceanAt(double X, double Y) const
+	{
+		if (OceanVelocity.empty()) return Vec3();
+		const double R = (X - OceanX) / OceanCell, C = (Y - OceanY) / OceanCell;
+		if (!(R >= 0 && C >= 0 && R <= OceanRows - 1 && C <= OceanCols - 1)) return Vec3();
+		const size_t Row = std::min(size_t(R), OceanRows - 2), Col = std::min(size_t(C), OceanCols - 2);
+		const double U = C - Col, V = R - Row;
+		auto Sample = [this](size_t I)
+		{
+			return Vec3(OceanVelocity[2 * I], OceanVelocity[2 * I + 1], 0);
+		};
+		const size_t A = Row * OceanCols + Col, B = A + OceanCols;
+		return ((Sample(A) * (1 - U) + Sample(A + 1) * U) * (1 - V)
+			+ (Sample(B) * (1 - U) + Sample(B + 1) * U) * V) * 0.001;
+	}
+
 	Vec3 FTideModel::CurrentAt(double X, double Y, double UnixSeconds) const
 	{
-		if (!bHasCurrent || Rows == 0) return Vec3();
+		const Vec3 Ocean = OceanAt(X, Y);
+		if (!bHasCurrent || Rows == 0) return Ocean;
 		const int R = int(std::floor((X - OriginX) / Cell + 0.5)), C = int(std::floor((Y - OriginY) / Cell + 0.5));
-		if (R < 0 || C < 0 || R >= Rows || C >= Cols) return Vec3();
+		if (R < 0 || C < 0 || R >= Rows || C >= Cols) return Ocean;
 		const size_t I = size_t(R) * Cols + C;
-		if (Gain[I] == 0) return Vec3();
+		if (Gain[I] == 0) return Ocean;
 		const double Speed = StationCurrent(UnixSeconds - Delay[I]) * (Gain[I] / 1000.0);
 		// The field stores the flood direction; an ebb (negative speed) runs the other way.
-		return Vec3(DirX[I] / 10000.0, DirY[I] / 10000.0, 0.0) * Speed;
+		return Ocean + Vec3(DirX[I] / 10000.0, DirY[I] / 10000.0, 0.0) * Speed;
 	}
 
 	namespace

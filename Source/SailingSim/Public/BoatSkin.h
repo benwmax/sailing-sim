@@ -93,7 +93,7 @@ struct SAILINGSIM_API FBoatSkin
 	/** The wear as M_BoatSurface's Age (years) and Care (0..1). False where the skin has none, or where it is the club
 	 *  level the boats already wear unset (docs/hero-ageing). */
 	bool AgeCare(float& OutAgeYears, float& OutCare) const;
-	/** The colourway column each rope look draws with: identity, but for the roles this skin colours. Out has 256 entries. */
+	/** The colourway column each rope look draws with: fleet defaults followed by any explicit skin colours. Out has 256 entries. */
 	void RopeColumns(uint8* Out) const;
 
 	// Ids.

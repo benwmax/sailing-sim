@@ -111,6 +111,23 @@ Jan 15 notes:
 - In thunderstorms, wait up to about 15 s for the next lightning flash and switch on the flash frame, which hides the
   blink (nothing for storms without lightning or with flashes reduced).
 
+## Post-launch water fade
+
+`-SailingStormWaterFade` enables an experiment on V4 water using the default full shadow rule.
+Classic and snap-only modes keep the original water. Shadow scheduling and the sun's intensity stay unchanged.
+
+As direct sunlight drops from 25% to 2%, the material transfers the water body's scattering to a diffuse
+approximation driven by the cloud-dimmed sunlight and local water colour. At full fade the raw shadow has
+no body scattering to multiply. Foam, reflections and extinction keep their existing paths. The transfer
+reverses over at least one simulation second after shadows resume and fades out near the horizon.
+The diffuse coefficient of 0.06 is an initial estimate. Check overall brightness and shallow water as well
+as the boat's shadow. The cost of restoring the shadow map on Windows still needs measurement.
+
+Regenerate `build_water_v4` with the rest of the post-launch water changes. Run
+`SailingSim.Visual.StormSunShadows.WaterFade` and the [standalone checks](../gpu-spray/README.md#post-launch-fixes).
+Capture identical storm arrivals and clearings with the flag off and on. Compare the hull shadow, nearby
+open water, deck and sky on both machines. Use the shadow ON/OFF log's water fade value to locate the frames.
+
 ## Still to measure (Mac)
 
 - Gate storm view, High and Medium, main against this head and the head with `-SailingClassicSunShadows`, warm-up + 5

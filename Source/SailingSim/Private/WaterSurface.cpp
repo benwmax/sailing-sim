@@ -1,9 +1,17 @@
 #include "WaterSurface.h"
+#include "BowSplit.h"
+#include "BowSplitSwitch.h"
+#include "BowImpactSwitch.h"
+#include "SlenderSheetsSwitch.h"
+#include "SlenderSheets.h"
+#include "BiminiScenery.h"
 #include "HullFlow.h"
 #include "RainHits.h"
+#include "RainLine.h"
 #include "GreenWater.h"
 #include "GaleSpray.h"
 #include "SailingFrame.h"
+#include "SprayPolish.h"
 #include "SeaState.h"
 #include "ShoreWash.h"
 #include "BenchRunner.h"
@@ -84,7 +92,9 @@ namespace
 	{
 		const ESailingQuality Q = USailingSettings::Get()->Quality;
 		if (Q == ESailingQuality::Ultra) return 3000;
-		if (Q <= ESailingQuality::Medium) return FMath::Max(SailingGaleSpray::MediumSprayCap(), 1);
+		// docs/bow-split/: with Medium bow spray on, a 300-quad pool for the player's bow (off by default).
+		if (Q <= ESailingQuality::Medium)
+			return FMath::Max3(SailingGaleSpray::MediumSprayCap(), SailingBowSplit::MediumBowSpray() ? SailingBowSplit::kMediumBowPool : 0, 1);
 		return kMaxDroplets;
 	}
 	constexpr float kTornReachM = 25.f;   // storm look item 4: torn crests near the camera only (drops past it draw as mist)
@@ -104,6 +114,8 @@ namespace
 		// The Gulf off Galveston: green, a few metres of visibility (river silt and plankton); red goes first. Graphics G6:
 		// greener and less saturated than the V4 teal (0.04, 0.20, 0.21), which read as tropical under an overcast.
 		case 2: return { FLinearColor(0.08f, 0.16f, 0.13f), FLinearColor(0.62f, 0.32f, 0.42f) };
+		// Clear sandy banks in the Straits. The sea atlas blends to blue in deeper water.
+		case 5: return { FLinearColor(0.045f, 0.54f, 0.47f), FLinearColor(0.44f, 0.18f, 0.145f) };
 		// world-marseille: the Mediterranean off Marseille, clear blue (Secchi depths of 20 m and more offshore): nearly pure
 		// water's absorption (red gone in a few metres, blue last), little scattering, and that blue.
 		case 3: return { FLinearColor(0.02f, 0.09f, 0.16f), FLinearColor(0.40f, 0.075f, 0.045f) };
@@ -411,6 +423,8 @@ namespace
 {
 	// docs/frigate-teeth/: the release switch for the rings' snap leaving no velocity. 0 here ships the snap as it was.
 	int32 GRingSnapCalm = 1;
+	SailingArgs::FCachedFlag LargeHullArg(TEXT("SailingLargeHullWater"));
+	SailingArgs::FCachedFlag PatchSnapArg(TEXT("SailingCalmHullPatch"));
 	FAutoConsoleVariableRef CVarRingSnapCalm(TEXT("sailing.RingSnapCalm"), GRingSnapCalm,
 		TEXT("Ring snap calm (1 on, 0 off): when a water ring snaps to follow the camera, the scene is told it has no velocity, so that frame's sea is not smeared by motion blur and the anti-aliasing's history."));
 }
@@ -431,12 +445,22 @@ int32 AWaterSurface::RingSnapMode()
 	return GRingSnapCalm != 0 && !ClassicSnapArg.Get() ? ModeArg : 0;
 }
 
+void AWaterSurface::GiveWaterPreviousLocation(UProceduralMeshComponent* Part, const FVector& At)
+{
+	// On before the move: the scene reads the given transform when the move is sent, now or at the frame's end.
+	HoldSnapSimulation(true);
+	FTransform Landed = Part->GetComponentTransform();
+	Landed.SetLocation(At);
+	FMotionVectorSimulation::Get().SetPreviousTransform(Part, Landed);
+}
+
 void AWaterSurface::HoldSnapSimulation(bool bOn)
 {
-	// r.MotionVectorSimulation for the frame of a ring's snap only (Tick). FScene reads a given previous transform at
-	// this frame's end-of-frame transform update, on the game thread, and only while the cvar is on.
+	// FScene reads a submitted previous transform while the switch is on.
+	// A pending opt-in patch move can hold it across water ticks.
 	if (bOn == bSnapSimulationHeld) return;
 	bSnapSimulationHeld = bOn;
+	bHullPatchFenceStarted = false;
 	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionVectorSimulation")))
 	{
 		Var->Set(bOn ? 1 : 0, ECVF_SetByCode);
@@ -693,7 +717,8 @@ void AWaterSurface::CreateWaterMaterial()
 		if (ShoreMap && bShoreValid)
 		{
 			WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
-			WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(ShoreOrigin.X), float(ShoreOrigin.Y), kShoreRes * kShoreCellM, 1.f));
+			if (ShoreContacts) WaterMaterial->SetTextureParameterValue(TEXT("ShoreContacts"), ShoreContacts);
+			WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(ShoreOrigin.X), float(ShoreOrigin.Y), kShoreRes * kShoreCellM, USailingSettings::Get()->World == 5 ? 2.f : 1.f));
 		}
 		WaterMaterial->SetVectorParameterValue(TEXT("DetailParams"), FLinearColor(float(Chop.Tile), float(Ripple.Tile), kDetailFadeM, Tier >= 2 ? 1.f : 0.f));
 		WaterMaterial->SetScalarParameterValue(TEXT("Choppiness"), Choppiness);
@@ -716,7 +741,10 @@ void AWaterSurface::CreateWaterMaterial()
 		WaterMaterial->SetVectorParameterValue(TEXT("WaterExtinction"), Body.Extinction);
 		// W2 (the gulf-swell handoff): where the swell mask lets the open sea in, the Gulf's body (the material blends by
 		// the mask; in the Gulf world both are the Gulf's, on the lake there is no mask).
-		const FWaterBody Sea = WaterBodyFor(USailingSettings::Get()->World == 3 ? 3 : 2);
+		const int32 SeaWorld = USailingSettings::Get()->World;
+		const FWaterBody Sea = SeaWorld == 5
+			? FWaterBody{FLinearColor(0.012f, 0.105f, 0.205f), FLinearColor(0.39f, 0.082f, 0.059f)}
+			: WaterBodyFor(SeaWorld == 3 ? 3 : 2);
 		WaterMaterial->SetVectorParameterValue(TEXT("WaterAlbedoSea"), Sea.Albedo);
 		WaterMaterial->SetVectorParameterValue(TEXT("WaterExtinctionSea"), Sea.Extinction);
 		Detail.Reset(); // reconfigures (the ripples come and go with the tier)
@@ -733,9 +761,21 @@ float AWaterSurface::WhitecapScaleFor(int32 World)
 	case 1: return 0.7f; // Galveston Bay: brackish
 	case 4: return 0.7f; // the streamed Texas coast: the bay's, and the Gulf's beyond the jetties (WhitecapScaleHere)
 	case 2: return 1.f;  // the Gulf: sea water, Monahan's law as measured
+	case 5: // Florida Straits
 	case 3: return 1.f;  // the Mediterranean: sea water
 	default: return 0.4f; // fresh water: bubbles coalesce and burst sooner, so caps are fewer and fade faster
 	}
+}
+
+FLinearColor AWaterSurface::WaterAlbedoHere() const
+{
+	const int32 World = USailingSettings::Get()->World;
+	const FLinearColor Local = WaterBodyFor(World).Albedo;
+	if (World != 4) return Local;
+	const FWaveField* Waves = GetWaves();
+	const FOcean* Ocean = Waves ? Waves->GetOcean() : nullptr;
+	const float Open = Ocean ? float(FMath::Clamp(Ocean->MaskAt(BoatPos.X, BoatPos.Y), 0.0, 1.0)) : 0.f;
+	return FMath::Lerp(Local, WaterBodyFor(2).Albedo, Open);
 }
 
 float AWaterSurface::WhitecapScaleHere() const
@@ -1117,6 +1157,12 @@ void AWaterSurface::Tick(float DeltaSeconds)
 	// a ray-tracing rebuild of the ring); 0, sailing.RingSnapCalm 0 or -SailingClassicRingSnap: as before.
 	const int32 SnapMode = RingSnapMode();
 	const bool bSteadyCam = FVector::DistSquared(CamPos, RingCamPos) < FMath::Square(8.0 * CmPerMeter);
+	WaterPlacementFrame = GFrameCounter;
+	RingMovedMask = 0;
+	bWaterCameraSteady = bSteadyCam;
+	bHullPatchMoved = false;
+	bHullPatchCompensated = false;
+	bHullPatchMoveDeferred = false;
 	RingCamPos = CamPos;
 	bool bSnapGiven = false;
 	auto Place = [this, SnapMode, bSteadyCam, &bSnapGiven](UProceduralMeshComponent* Part, const FVector& At)
@@ -1124,11 +1170,7 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		if (Part->GetComponentLocation().Equals(At, 0.01)) return;
 		if (SnapMode == 3 && bSteadyCam)
 		{
-			// On before the move: the scene reads the given transform when the move is sent, now or at the frame's end.
-			HoldSnapSimulation(true);
-			FTransform Landed = Part->GetComponentTransform();
-			Landed.SetLocation(At);
-			FMotionVectorSimulation::Get().SetPreviousTransform(Part, Landed);
+			GiveWaterPreviousLocation(Part, At);
 			bSnapGiven = true;
 		}
 		Part->SetWorldLocation(At);
@@ -1138,14 +1180,18 @@ void AWaterSurface::Tick(float DeltaSeconds)
 	for (int32 I = 0; I < Rings.Num(); ++I)
 	{
 		const float Snap = RingSnapM(I) * CmPerMeter;
-		Place(Rings[I], FVector(FMath::GridSnap(CamPos.X, Snap), FMath::GridSnap(CamPos.Y, Snap), GetActorLocation().Z));
+		const FVector At(FMath::GridSnap(CamPos.X, Snap), FMath::GridSnap(CamPos.Y, Snap), GetActorLocation().Z);
+		if (I < 32 && !Rings[I]->GetComponentLocation().Equals(At, 0.01)) RingMovedMask |= 1u << I;
+		Place(Rings[I], At);
 	}
 	// The far grid on the outer ring's snap, 10 cm down so the ring wins where they overlap.
 	if (Rings.Num() > 0)
 	{
 		Place(FarPlane, Rings.Last()->GetComponentLocation() - FVector(0.f, 0.f, 10.f));
 	}
-	HoldSnapSimulation(bSnapGiven);
+	// Keep an existing hold until the opt-in patch has placed its mesh. A camera jump still releases here.
+	const bool bDeferSnapRelease = bSteadyCam && SnapMode == 3 && (PatchSnapArg.Get() || bShipFineWake) && HullPatch && HullPatch->IsVisible();
+	if (!bDeferSnapRelease) HoldSnapSimulation(bSnapGiven);
 	UpdateHullClip();
 
 	GustTimer -= DeltaSeconds;
@@ -1197,19 +1243,22 @@ void AWaterSurface::Tick(float DeltaSeconds)
 		// while the sea smokes (29 kn and up on the open sea) or its last streamers are still alive: in fair weather Medium
 		// does no spray work at all, as before.
 		bSmokeOnlySpray = false;
-		if (Tier == 1 && SailingGaleSpray::MediumSprayCap() > 0)
+		// docs/bow-split/: Medium bow spray (off by default) runs the whole spray step for the player's boat on Medium.
+		const bool bMediumBow = Tier == 1 && SailingBowSplit::MediumBowSpray();
+		if (Tier == 1 && SailingGaleSpray::MediumSprayCap() > 0 && !bMediumBow)
 		{
 			const FWaveField* SmokeWaves = GetWaves();
 			const ASailingGameMode* SmokeGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 			const bool bSmoking = SmokeWaves && SmokeGM && SailingGaleSpray::SmokeFor(SmokeWaves->GetParams().AirWindKnots(), SmokeGM->GetLake().bOcean) > 0.f;
 			bSmokeOnlySpray = bSmoking || Droplets.Num() > 0;
 		}
-		if ((Tier >= 2 || bSmokeOnlySpray) && !NoSprayArg.Get()) UpdateSpray(SimDt);
+		if ((Tier >= 2 || bSmokeOnlySpray || bMediumBow) && !NoSprayArg.Get()) UpdateSpray(SimDt);
 		else if (bGpuSpray) StopGpuSpray();
 		const double FarCapStart = FPlatformTime::Seconds();
 		UpdateFarCaps(DeltaSeconds);
 		FarCapCpuSeconds += FPlatformTime::Seconds() - FarCapStart;
 	}
+	if (bDeferSnapRelease) HoldSnapSimulation(bSnapGiven || bHullPatchCompensated || bHullPatchMoveDeferred);
 	WaterCpuSeconds += FPlatformTime::Seconds() - Start;
 }
 
@@ -1945,7 +1994,15 @@ void AWaterSurface::UpdateHullClip()
 		bLongHull = FHullClipMap::FitsMesh(Hulls);
 		// -SailingHullClipFitCoarseOnly: the fit only under the coarser squares (the finest as built, whatever the camera).
 		static SailingArgs::FCachedFlag CoarseOnlyArg(TEXT("SailingHullClipFitCoarseOnly"));
-		if (HullClipFitOn() && bLongHull && Rings.Num() > 0)
+		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicHullClip"));
+		static SailingArgs::FCachedFlag PixelCutArg(TEXT("SailingShipPixelCut"));
+		// The optional masked build samples the original bottom in the pixel shader.
+		// Opaque assets always keep the fitted vertex cut, even with the flag set.
+		const bool bPixelCut = bLongHull && Tier >= 2 && LargeHullArg.Get() && PixelCutArg.Get()
+			&& !ClassicArg.Get() && GpuWakeWanted() && HullFlowOn() && WaterMaterial->GetBlendMode() == BLEND_Masked;
+		if (bUpload && bLongHull && LargeHullArg.Get() && PixelCutArg.Get())
+			UE_LOG(LogSailing, Display, TEXT("Large hull water cut: %s"), bPixelCut ? TEXT("pixel") : TEXT("vertex fallback"));
+		if (!bPixelCut && HullClipFitOn() && bLongHull && Rings.Num() > 0)
 		{
 			const FVector2D CamMap = SailingFrame::ToMap(GetWorld(), RingCamPos);
 			const double CamUp = SailingFrame::ToMapCm(GetWorld(), RingCamPos).Z / CmPerMeter;
@@ -1995,13 +2052,45 @@ void AWaterSurface::UpdateHullClip()
 			UploadFloats(HullClipTexture, TArray<float>(Pixels.data(), int32(Pixels.size())), FHullClipMap::Cols, FHullClipMap::Rows, 4);
 		}
 		WaterMaterial->SetTextureParameterValue(TEXT("HullClipMap"), HullClipTexture);
+		// Flow follows the player. The lake's suspended sediment tint is local
+		// to Ray Hubbard, independent of which boat is being sailed.
+		if (bV4 && Tier >= 2)
+		{
+			static SailingArgs::FCachedFlag ClassicLake(TEXT("SailingClassicLakeWater"));
+			const bool bDetail = !ClassicLake.Get();
+			const FBoatTelemetry& Tm = M.GetTelemetry();
+			WaterMaterial->SetScalarParameterValue(TEXT("LakeTint"), bDetail && USailingSettings::Get()->World == 0 ? 1.f : 0.f);
+			WaterMaterial->SetVectorParameterValue(TEXT("WakeFlow"), bDetail
+				? FLinearColor(1.f, float(Tm.SpeedThroughWater), float(Tm.Leeway), float(M.GetConfig().WaterlineLength))
+				: FLinearColor::Transparent);
+
+			// Each hull sheds its own pair of shoulders. Test immersion aft of
+			// midships, where a lifted float can clear the water entirely.
+			static const FName WakeHulls[] = { TEXT("WakeHull0"), TEXT("WakeHull1"), TEXT("WakeHull2") };
+			const FWaveField* Field = GetWaves();
+			for (int32 I = 0; I < UE_ARRAY_COUNT(WakeHulls); ++I)
+			{
+				FLinearColor Source = FLinearColor::Transparent;
+				if (bDetail && size_t(I) < Hulls.size())
+				{
+					const FHullShape& H = Hulls[I];
+					const double X = H.WaterlineMidX - 0.48 * H.WaterlineHalfLength;
+					const Vec3 Bottom = O + Ax * X + Ay * H.CenterY + Az * H.BottomZ(X, 0.0, M.HullDepth());
+					const double Surface = Field ? Field->Height(Bottom.X, Bottom.Y, GetRenderTime()) : 0.0;
+					const float Wet = FMath::SmoothStep(-0.03f, 0.09f, float(Surface - Bottom.Z));
+					const bool bJ22 = M.GetConfig().Type == EBoatType::J22;
+					const float Width = bJ22 ? 0.58f : float(FMath::Max(0.075, 0.58 * H.DeckHalfBeam(X)));
+					Source = FLinearColor(float(H.SternX), float(H.CenterY), Width, bJ22 ? 1.f : Wet);
+				}
+				WaterMaterial->SetVectorParameterValue(WakeHulls[I], Source);
+			}
+		}
 		// docs/spray/: her velocity and speed for the white water she makes (M_WaterV4's hullFoam).
 		const Vec3 Vel = M.GetState().Velocity;
 		WaterMaterial->SetVectorParameterValue(TEXT("HullClipV"), FLinearColor(float(Vel.X), float(Vel.Y), float(FMath::Sqrt(Vel.X * Vel.X + Vel.Y * Vel.Y)), 1.f));
 		WaterMaterial->SetVectorParameterValue(TEXT("HullClipRect"),
 			FLinearColor(float(HullClip.X0), float(HullClip.Y0), float(HullClip.SizeX), float(HullClip.SizeY)));
 		// -SailingClassicHullClip: V7's flat 2 m drop over 80% of the deck plan (compare the pit it opened at the bow).
-		static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicHullClip"));
 		auto Set = [this](const TCHAR* Name, double X, double Y, double Z, double W)
 		{
 			WaterMaterial->SetVectorParameterValue(Name, FLinearColor(float(X), float(Y), float(Z), float(W)));
@@ -2038,7 +2127,7 @@ void AWaterSurface::UpdateHullClip()
 		Set(TEXT("HullClipF"), S.AftLength, S.TransomBeamLoss, S.CenterY, S.BilgePower);
 		Set(TEXT("HullClipG"), S.WaterlineMidX, S.WaterlineHalfLength, M.HullDepth() * S.DepthScale, S.DepthOffset);
 		// w: the drop's cap (FHullClipMap::MaxDrop: deeper for a deep canoe like Bluebonnet's).
-		Set(TEXT("HullClipH"), S.BowOverhangSlope, S.SternOverhangSlope, ClassicArg.Get() ? 1.0 : 0.0, HullClip.MaxDrop());
+		Set(TEXT("HullClipH"), S.BowOverhangSlope, S.SternOverhangSlope, bPixelCut ? 2.0 : (ClassicArg.Get() ? 1.0 : 0.0), HullClip.MaxDrop());
 		return;
 	}
 }
@@ -2256,6 +2345,7 @@ void AWaterSurface::StopFineWake()
 	}
 	if (HullPatch) HullPatch->SetVisibility(false);
 	bFineWakeOn = false;
+	bShipFineWake = false;
 	bFineWakeReset = true;
 }
 
@@ -2265,8 +2355,11 @@ void AWaterSurface::UpdateFineWake(float Dt, bool bMainReset, const TArray<FWake
 	using namespace Sailing::HullFlow;
 	// High and Ultra only (Bean, Nov 25: the finest bow detail there); never past half the main grid's cell (the frigate).
 	const int32 N = bUltraDetail ? kFineCellsUltra : kFineCellsHigh;
-	const float Cell = FineCellFor(N, bUltraDetail ? kFineBaseUltra : kFineBaseHigh, WakePlayerLength);
-	if (Tier < 2 || WakePlayerLength <= 0.f || !FineWorthIt(Cell, Wake.CellSize()) || !WaterMaterial)
+	const bool bShip = LargeHullArg.Get() && WakePlayerLength >= FHullClipMap::FitMinLength;
+	const float Cell = bShip ? ShipCellFor(N, WakePlanRadius)
+		: FineCellFor(N, bUltraDetail ? kFineBaseUltra : kFineBaseHigh, WakePlayerLength);
+	const bool bUseful = bShip ? ShipWorthIt(Cell, Wake.CellSize()) : FineWorthIt(Cell, Wake.CellSize());
+	if (Tier < 2 || WakePlayerLength <= 0.f || !bUseful || !WaterMaterial)
 	{
 		StopFineWake();
 		return;
@@ -2277,6 +2370,8 @@ void AWaterSurface::UpdateFineWake(float Dt, bool bMainReset, const TArray<FWake
 		FineWake.FollowShare = kFineFollowShare;
 		bFineWakeReset = true;
 	}
+	if (bShip != bShipFineWake) bFineWakeReset = true;
+	bShipFineWake = bShip;
 	const bool bReset = bFineWakeReset || !FineWakeMap || FineWakeN != N || !FMath::IsNearlyEqual(FineWakeCell, Cell, 1e-5f);
 	if (bReset)
 	{
@@ -2301,7 +2396,12 @@ void AWaterSurface::UpdateFineWake(float Dt, bool bMainReset, const TArray<FWake
 	if (bReset || bMainReset || !bFineWakeOn)
 	{
 		WaterMaterial->SetTextureParameterValue(TEXT("WakeGridPrev"), FineWakeMap);
-		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), 2.f);
+		WaterMaterial->SetScalarParameterValue(TEXT("WakeBlend"), bShip ? 3.f : 2.f);
+		if (bShip)
+		{
+			UE_LOG(LogSailing, Display, TEXT("Large hull water: %.2f m hull, %d cells at %.3f m, main %.3f m"),
+				WakePlayerLength, N, Cell, Wake.CellSize());
+		}
 	}
 
 	FSailingWakeInputs In;
@@ -2348,11 +2448,13 @@ void AWaterSurface::UpdateFineWake(float Dt, bool bMainReset, const TArray<FWake
 void AWaterSurface::UpdateHullPatch()
 {
 	using namespace Sailing::HullFlow;
-	const int32 MaxQuads = bUltraDetail ? kPatchQuadsUltra : kPatchQuadsHigh;
+	const int32 MaxQuads = bShipFineWake ? (bUltraDetail ? kShipQuadsUltra : kShipQuadsHigh)
+		: (bUltraDetail ? kPatchQuadsUltra : kPatchQuadsHigh);
 	const float BaseSpacing = bUltraDetail ? kPatchSpacingUltra : kPatchSpacingHigh;
 	const float Spacing = PatchSpacingFor(FineWakeN, FineWakeCell, MaxQuads, BaseSpacing);
 	const int32 Quads = PatchQuadsFor(FineWakeN, FineWakeCell, MaxQuads, BaseSpacing);
-	if (!HullPatch || Quads != HullPatchQuads || !FMath::IsNearlyEqual(Spacing, HullPatchSpacing, 1e-4f))
+	const bool bBuildPatch = !HullPatch || Quads != HullPatchQuads || !FMath::IsNearlyEqual(Spacing, HullPatchSpacing, 1e-4f);
+	if (bBuildPatch)
 	{
 		if (HullPatch) HullPatch->DestroyComponent();
 		// As a ring without a hole (BuildRings), centred on its pivot.
@@ -2400,7 +2502,33 @@ void AWaterSurface::UpdateHullPatch()
 	const double Snap = 2.0 * Spacing;
 	const double CX = FMath::GridSnap(Centre.X, Snap), CY = FMath::GridSnap(Centre.Y, Snap);
 	const FVector W = SailingFrame::ToWorld(GetWorld(), CX, CY, 0.0);
-	HullPatch->SetWorldLocation(FVector(W.X, W.Y, GetActorLocation().Z));
+	const FVector At(W.X, W.Y, GetActorLocation().Z);
+	bHullPatchMoved = !bBuildPatch && HullPatch->IsVisible() && !HullPatch->GetComponentLocation().Equals(At, 0.01);
+	// A recenter moves the mesh under a world-space surface, just like a ring.
+	if (bHullPatchMoved && bWaterCameraSteady && (PatchSnapArg.Get() || bShipFineWake) && RingSnapMode() == 3)
+	{
+		HoldSnapSimulation(true);
+		const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionVectorSimulation"));
+		if (Var && Var->GetInt() != 0)
+		{
+			if (!bHullPatchFenceStarted)
+			{
+				HullPatchSnapFence.BeginFence();
+				bHullPatchFenceStarted = true;
+			}
+			// Keep the mesh and its ring cutout together while the queued enable reaches the render thread.
+			// On the next tick, recompute the target and recheck the camera guard before submitting a move.
+			if (!HullPatchSnapFence.IsFenceComplete())
+			{
+				bHullPatchMoveDeferred = true;
+				bHullPatchMoved = false;
+				return;
+			}
+		}
+		GiveWaterPreviousLocation(HullPatch, At);
+		bHullPatchCompensated = true;
+	}
+	HullPatch->SetWorldLocation(At);
 	if (HullPatch->GetMaterial(0) != WaterMaterial) HullPatch->SetMaterial(0, WaterMaterial);
 	HullPatch->SetVisibility(true);
 	if (WaterMaterial) WaterMaterial->SetVectorParameterValue(TEXT("HullPatch"), FLinearColor(float(CX - 0.5 * Side), float(CY - 0.5 * Side), float(Side), 1.f));
@@ -2473,6 +2601,7 @@ void AWaterSurface::GatherWakeHulls(TSharedPtr<TArray<FHullShape>, ESPMode::Thre
 	static SailingArgs::FCachedFlag ClassicWakeGridArg(TEXT("SailingClassicWakeGrid"));
 	{
 		float PlayerLength = 0.f, Nearest = 5.f;
+		WakePlanRadius = 0.f;
 		for (TActorIterator<ASailboatPawn> It(GetWorld()); It; ++It)
 		{
 			if (It->bGhost) continue;
@@ -2481,7 +2610,15 @@ void AWaterSurface::GatherWakeHulls(TSharedPtr<TArray<FHullShape>, ESPMode::Thre
 			if (Dist >= Nearest) continue;
 			Nearest = Dist;
 			PlayerLength = 0.f;
-			for (const FHullShape& S : It->GetBoatModel().GetConfig().Hulls) PlayerLength = FMath::Max(PlayerLength, float(S.BowX - S.SternX));
+			WakePlanRadius = 0.f;
+			for (const FHullShape& S : It->GetBoatModel().GetConfig().Hulls)
+			{
+				PlayerLength = FMath::Max(PlayerLength, float(S.BowX - S.SternX));
+				if (LargeHullArg.Get())
+				{
+					WakePlanRadius = FMath::Max(WakePlanRadius, HullFlow::ShipRadius(S.BowX, S.SternX, S.CenterY, S.MaxHalfBeam));
+				}
+			}
 		}
 		// docs/gpu-water/ part 3: her length sizes the fine hull grid too.
 		WakePlayerLength = PlayerLength;
@@ -2572,6 +2709,10 @@ void AWaterSurface::ApplyWakeSwitches(FWakeGrid& Grid)
 	Grid.bBowFoam = BowWave2On();
 	Grid.bFold = BowWave3On();
 	Grid.bTunnelFoam = BowWave4On();
+	static SailingArgs::FCachedFlag ClassicWakeFoamArg(TEXT("SailingClassicWakeFoam"));
+	Grid.bFoamSpread = !ClassicWakeFoamArg.Get();
+	static SailingArgs::FCachedFlag ClassicFoamContactArg(TEXT("SailingClassicFoamContact"));
+	Grid.bFoamHullContact = !ClassicFoamContactArg.Get();
 	// docs/frigate-teeth/: -SailingClassicWakePush is the wake as before; -SailingNoWakeFill keeps the fitted push and
 	// draws her depression under her as before (which of the two changed a still).
 	static SailingArgs::FCachedFlag NoWakeFillArg(TEXT("SailingNoWakeFill"));
@@ -2734,8 +2875,25 @@ void AWaterSurface::ApplyWakeBlend(float Dt)
 }
 
 void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeTerrain& Terrain, const FVector2D& Origin, int32 Res, float CellM,
-	TArray<float>& OutDepth)
+	TArray<float>& OutDepth, TArray<float>* Contacts)
 {
+	// Reconstruct the Bimini beach from the same 10 m grid as the visible mesh.
+	// Filter once per terrain node, not at every 1 m wave texel.
+	TArray<double> Beach;
+	FVector2D Corner = FVector2D::ZeroVector;
+	constexpr double Pitch = 10;
+	const int BeachSide = FMath::CeilToInt(Res * CellM / Pitch) + 2;
+	if (Lake.FileName == TEXT("MiamiBimini") && Terrain.GetTiles()
+		&& Origin.Y > Lake.Anchor.ToMap({25.727, -79.298}).East - 6000)
+	{
+		const FVector2D Grid(Terrain.GetTiles()->GetOriginX(), Terrain.GetTiles()->GetOriginY());
+		Corner = Grid + FVector2D(FMath::FloorToDouble((Origin.X - Grid.X) / Pitch), FMath::FloorToDouble((Origin.Y - Grid.Y) / Pitch)) * Pitch;
+		auto H = [&](int R, int C) { return Terrain.HeightAt(Corner.X + R * Pitch, Corner.Y + C * Pitch); };
+		Beach.SetNumUninitialized(BeachSide * BeachSide);
+		for (int R = 0; R < BeachSide; ++R)
+			for (int C = 0; C < BeachSide; ++C)
+				Beach[R * BeachSide + C] = BiminiScenery::BeachHeight(H, R, C, Terrain.GetLevelBelowPool());
+	}
 	OutDepth.SetNumUninitialized(Res * Res);
 	// docs/frame-pacing/: built on a worker and only polled, so at background priority (frame work goes first).
 	ParallelFor(Res, [&](int32 R)
@@ -2743,11 +2901,21 @@ void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeT
 		TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_ShoreDepthRows);
 		for (int32 C = 0; C < Res; ++C)
 		{
-			OutDepth[R * Res + C] = float(Terrain.DepthAt(Origin.X + (R + 0.5) * CellM, Origin.Y + (C + 0.5) * CellM));
+			const double X = Origin.X + (R + 0.5) * CellM, Y = Origin.Y + (C + 0.5) * CellM;
+			if (Beach.IsEmpty())
+			{
+				OutDepth[R * Res + C] = float(Terrain.DepthAt(X, Y));
+				continue;
+			}
+			const double U = (X - Corner.X) / Pitch, V = (Y - Corner.Y) / Pitch;
+			const int I = int(U) * BeachSide + int(V);
+			const double A = FMath::Lerp(Beach[I], Beach[I + 1], V - int(V));
+			const double B = FMath::Lerp(Beach[I + BeachSide], Beach[I + BeachSide + 1], V - int(V));
+			OutDepth[R * Res + C] = float(FMath::Max(0., -FMath::Lerp(A, B, U - int(U))));
 		}
 	}, EParallelForFlags::BackgroundPriority);
-	// The cells within Reach of a footprint's box (clamped to the map), each given Depth(P) where that is shallower.
-	auto Stamp = [&](FVector2D Lo, FVector2D Hi, double Reach, TFunctionRef<float(const FVector2D&)> Depth)
+	// Keep real depth separate from artificial shoaling under structures.
+	auto VisitCells = [&](FVector2D Lo, FVector2D Hi, double Reach, TFunctionRef<void(int32, const FVector2D&)> Visit)
 	{
 		Lo -= FVector2D(Reach, Reach);
 		Hi += FVector2D(Reach, Reach);
@@ -2757,10 +2925,42 @@ void AWaterSurface::BuildShoreDepth(const FLakeData& Lake, const Sailing::FLakeT
 		{
 			for (int32 C = C0; C <= C1; ++C)
 			{
-				float& D = OutDepth[R * Res + C];
-				D = FMath::Min(D, Depth(FVector2D(Origin.X + (R + 0.5) * CellM, Origin.Y + (C + 0.5) * CellM)));
+				Visit(R * Res + C, FVector2D(Origin.X + (R + 0.5) * CellM, Origin.Y + (C + 0.5) * CellM));
 			}
 		}
+	};
+	if (Contacts)
+	{
+		Contacts->SetNumZeroed(Res * Res * 4);
+		for (int32 I = 0; I < OutDepth.Num(); ++I)
+			(*Contacts)[4*I] = FMath::Clamp(OutDepth[I], 0.f, 16.f);
+		Lake.Marina.ForEachObstacleLine([&](const TArray<FVector2D>& Points, const FString& Kind, float Radius)
+		{
+			if (Kind == TEXT("ramp")) return;
+			const int32 Channel = Kind == TEXT("breakwater") ? 2 : Kind == TEXT("boat") ? 3 : 1;
+			const float Reach = Channel == 2 ? 3.2f : Channel == 3 ? 1.6f : 2.6f;
+			for (int32 J = 1; J < Points.Num(); ++J)
+			{
+				const FVector2D A = Points[J-1], B = Points[J];
+				if (A.Equals(B)) continue;
+				FBox2D Box(ForceInit);
+				Box += A;
+				Box += B;
+				VisitCells(Box.Min, Box.Max, Radius + Reach, [&](int32 I, const FVector2D& P)
+				{
+					const float Gap = float(FVector2D::Distance(P, FMath::ClosestPointOnSegment2D(P,A,B))) - Radius;
+					float& Weight = (*Contacts)[4*I + Channel];
+					Weight = FMath::Max(Weight, 1.f - FMath::SmoothStep(0.f, Reach, Gap));
+				});
+			}
+		});
+	}
+	auto Stamp = [&](FVector2D Lo, FVector2D Hi, double Reach, TFunctionRef<float(const FVector2D&)> Depth)
+	{
+		VisitCells(Lo, Hi, Reach, [&](int32 I, const FVector2D& P)
+		{
+			OutDepth[I] = FMath::Min(OutDepth[I], Depth(P));
+		});
 	};
 	// A launch ramp's dry part is an obstacle (FMarina::ForEachObstacleLine) but its slab runs on under the water: the
 	// ramp is stamped as the slab below, not as a structure standing in the water (its capsule's round end lay 2.65 m
@@ -2834,14 +3034,20 @@ void AWaterSurface::UpdateShoreMap()
 	if (bShorePending)
 	{
 		if (!PendingShore.IsReady()) return;
-		const FShoreFrame Done = PendingShore.Get();
+		const FShoreFrame& Done = PendingShore.Get();
 		bShorePending = false;
 		// docs/shore-wash/: four floats a cell (depth, seconds to the waterline, the way the wave travels); 4 MB, uploaded
 		// only when the map is rebuilt.
 		if (!ShoreMap) ShoreMap = MakeFloatMap(kShoreRes, kShoreRes, PF_A32B32G32R32F, false);
 		UploadFloats(ShoreMap, Done.Pixels, kShoreRes, kShoreRes, 4);
+		if (!Done.Contacts.IsEmpty())
+		{
+			if (!ShoreContacts) ShoreContacts = MakeFloatMap(kShoreRes, kShoreRes, PF_FloatRGBA, false);
+			UploadHalfs(ShoreContacts, Done.Contacts, kShoreRes, kShoreRes, 4);
+			WaterMaterial->SetTextureParameterValue(TEXT("ShoreContacts"), ShoreContacts);
+		}
 		WaterMaterial->SetTextureParameterValue(TEXT("ShoreMap"), ShoreMap);
-		WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), kShoreRes * kShoreCellM, 1.f));
+		WaterMaterial->SetVectorParameterValue(TEXT("ShoreRect"), FLinearColor(float(Done.Origin.X), float(Done.Origin.Y), kShoreRes * kShoreCellM, USailingSettings::Get()->World == 5 ? 2.f : 1.f));
 		bShoreValid = true;
 		ShoreOrigin = Done.Origin;
 		ShoreLevel = Done.Level;
@@ -2866,7 +3072,8 @@ void AWaterSurface::UpdateShoreMap()
 		Out.Origin = Origin;
 		Out.Level = Level;
 		TArray<float> Depth;
-		BuildShoreDepth(*Lake, Terrain, Origin, kShoreRes, kShoreCellM, Depth);
+		BuildShoreDepth(*Lake, Terrain, Origin, kShoreRes, kShoreCellM, Depth,
+			Lake->ShoreResponse == FLinearColor::Transparent ? nullptr : &Out.Contacts);
 		BuildShoreField(Depth, kShoreRes, kShoreCellM, Out.Pixels);
 		return Out;
 	});
@@ -3265,6 +3472,15 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 	// thrown as wings from both skin points of every station that hit, within its share of the pool; the peel comes off
 	// every hull in the water.
 	const bool bBowCrash = BowCrashOn();
+	// Bow split (docs/bow-split/, BowSplit.h; -SailingClassicBowSplit): the wings and peel favour her lee side more strongly,
+	// and at speed the apparent wind tears fine mist off her bow wave.
+	const bool bBowSplit = SailingBowSplit::On();
+	// Bow impact timing (BowImpact.h; -SailingClassicBowImpact): a hard forward entry throws its jet at the contact and the
+	// rest of its water as the bow buries, a beat later, more for a bow falling back out of the air.
+	const bool bBowImpact = bBowSplit && SailingBowImpact::On();
+	// Slender-hull sheets (SlenderSheets.h; -SailingClassicSlenderSheets): a cat's slender hulls get a low, short-lived wall and
+	// wing sheets that tear into drops and mist (a keelboat's hull, under 4.5 beams long, is untouched).
+	const bool bSlender = bBowCrash && SailingSlenderSheets::On();
 	int32 BowHeld = 0;
 	if (bBowCrash) for (const FDroplet& D : Droplets) BowHeld += D.bBowCrash;
 	const int32 BowShare = FMath::RoundToInt(float(Sailing::kBowCrashPoolShare) * float(Spray->GetInstanceCount()));
@@ -3300,9 +3516,11 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		for (const FDroplet& D : Droplets) SmokeNow += D.bSmoke;
 		SmokeReserve = FMath::Max(0, FMath::RoundToInt(SailingGaleSpray::SmokeShare() * float(Spray->GetInstanceCount())) - SmokeNow);
 	}
+	// docs/bow-split/: Medium bow spray sprays the player's boat only.
+	const bool bPlayerOnlySpray = USailingSettings::Get()->Quality <= ESailingQuality::Medium;
 	for (TActorIterator<ASailboatPawn> It(GetWorld()); It && !bSmokeOnlySpray; ++It)   // (Medium's smoke-only pool: no boat spray)
 	{
-		if (It->bGhost) continue;
+		if (It->bGhost || (bPlayerOnlySpray && It->bTrafficBoat)) continue;
 		const FBoatModel& M = It->GetBoatModel();
 		const FHullShape& Hull = M.GetConfig().Hulls[0];
 		const Vec3 B = M.BodyToWorld(Vec3(0.85 * Hull.BowX, 0.0, 0.0));
@@ -3385,11 +3603,15 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			for (int32 I = 0; I < Peel; ++I)
 			{
 				const float SideRoll = SprayRng.FRand();
-				float S = HeelK > 0.f ? (SideRoll < 0.5f + 0.25f * HeelK ? Lee : -Lee) : (SideRoll < 0.5f ? -1.f : 1.f);
+				const float LeeShare = bBowSplit ? 0.5f + 0.35f * float(Sailing::BowSplitHeelK(HeelNow)) : 0.5f + 0.25f * HeelK;
+				float S = (HeelK > 0.f || LeeShare > 0.5f) ? (SideRoll < LeeShare ? Lee : -Lee) : (SideRoll < 0.5f ? -1.f : 1.f);
 				const FHullShape& PH = PeelHulls.Num() > 0 ? M.GetConfig().Hulls[PeelHulls[SprayRng.RandHelper(PeelHulls.Num())]] : Hull;
 				const double BowAt = PH.BowX * SprayRng.FRandRange(0.55f, 0.8f);
+				const float PK = bSlender ? SailingSlenderSheets::Slender(PH.BowX - PH.SternX, PH.MaxHalfBeam) : 0.f;
+				const SailingSlenderSheets::FSheetShape PShape = SailingSlenderSheets::ShapeFor(PK, float(Speed));
+				const float PWall = Wall * PShape.Wall;
 				// (Extra draws only with the wall or heel on, so the classic path keeps its sequence.)
-				const bool bWallDrop = Wall > 0.f && SprayRng.FRand() < Wall;      // this sheet stands beside her, aft of the bow
+				const bool bWallDrop = PWall > 0.f && SprayRng.FRand() < PWall;    // this sheet stands beside her, aft of the bow
 				const double X = bWallDrop ? PH.SternX + (PH.BowX - PH.SternX) * SprayRng.FRandRange(0.15f, 0.55f) : BowAt;
 				const Vec3 W = M.BodyToWorld(Vec3(X, PH.CenterY + S * 0.9 * PH.DeckHalfBeam(X), 0.0));
 				FVector P(W.X, W.Y, Waves->Height(W.X, W.Y, T) + 0.02);
@@ -3407,12 +3629,47 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				}
 				const float OutK = SprayRng.FRandRange(0.15f, 0.3f);
 				const float UpOld = SprayRng.FRandRange(0.3f, 0.9f) * FMath::Sqrt(float(Speed) / 3.f);
-				const float UpWall = Wall > 0.f ? float(Speed) * SprayRng.FRandRange(0.35f, 0.75f) * FMath::Sqrt(Scale) : 0.f;
+				const float UpWall = PWall > 0.f ? float(Speed) * SprayRng.FRandRange(0.35f, 0.75f) * FMath::Sqrt(Scale) : 0.f;
 				const FVector V = FVector(BowV.X, BowV.Y, 0.0) * 0.85f + Side * S * float(Speed) * OutK
-					+ FVector(0, 0, FMath::Lerp(UpOld, UpWall, Wall));
-				const float SheetLife = FMath::Min(SprayRng.FRandRange(0.25f, 0.45f) + 0.5f * Wall, 0.9f);
-				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale * (1.f + Wall), ESprayKind::Sheet, SheetLife);
+					+ FVector(0, 0, FMath::Lerp(UpOld, UpWall, PWall) * PShape.Up);
+				const float SheetLife = FMath::Min(SprayRng.FRandRange(0.25f, 0.45f) + 0.5f * PWall, 0.9f) * PShape.Life;
+				// Slender hulls: a share of the sheets tears at once, thrown as drops with a puff of mist.
+				if (PK > 0.f && SprayRng.FRand() < PShape.Break)
+				{
+					const float TornSize = SprayRng.FRandRange(0.08f, 0.16f) * Scale;
+					const float TornLife = SprayRng.FRandRange(0.35f, 0.7f);
+					Emit(P, V * 1.05f, TornSize, ESprayKind::Drops, TornLife);
+					const float PuffSize = SprayRng.FRandRange(0.2f, 0.45f) * Scale;
+					const float PuffLife = SprayRng.FRandRange(0.8f, 1.5f);
+					Emit(P + FVector(0, 0, 0.1f), V * 0.4f, PuffSize, ESprayKind::Mist, PuffLife);
+					continue;
+				}
+				Emit(P, V, SprayRng.FRandRange(0.15f, 0.35f) * Scale * (1.f + PWall) * PShape.Size, ESprayKind::Sheet, SheetLife);
 				if (SprayRng.FRand() < 0.5f) Emit(P, V * 1.1f, SprayRng.FRandRange(0.08f, 0.18f) * Scale, ESprayKind::Drops, SprayRng.FRandRange(0.4f, 0.8f));
+			}
+			// Bow split: the fine mist the apparent wind tears off her bow wave (BowMistPerSecond), from the lip, small and
+			// faint, drifting downwind with the air (the droplet step carries mist to the wind); none in light air or slow.
+			if (bBowSplit && LipSum > 0.05)
+			{
+				const FVector AppWind = WindAt2m - FVector(BowV.X, BowV.Y, 0.0);
+				const double FroudeHere = Speed / FMath::Sqrt(9.81 * FrL);
+				const double SplitHere = Sailing::BowSplitStrength(FroudeHere, 0.0, 0.0, double(Scale));
+				const double MistRate = Sailing::BowMistPerSecond(FroudeHere, AppWind.Size(), SplitHere) * Dense;
+				const int32 MistN = FMath::Min(int32(MistRate * Dt + SprayRng.FRand()), FMath::RoundToInt(3.f * Dense));
+				for (int32 I = 0; I < MistN; ++I)
+				{
+					double Pick = double(SprayRng.FRand()) * LipSum;
+					int32 K = 0;
+					for (; K + 1 < BowLip.Num() && Pick > BowLip[K].W; ++K) Pick -= BowLip[K].W;
+					const float MistS = BowLipSide.IsValidIndex(K) ? BowLipSide[K] : 1.f;
+					if (HeelK > 0.f && MistS != Lee && SprayRng.FRand() < 0.6f * HeelK) continue;
+					const float MistUp = SprayRng.FRandRange(0.4f, 1.1f);
+					const float MistOut = SprayRng.FRandRange(0.2f, 0.7f);
+					const float MistSize = SprayRng.FRandRange(0.25f, 0.5f) * Scale;
+					const float MistLife = SprayRng.FRandRange(0.8f, 1.6f);
+					const FVector MP(BowLip[K].X, BowLip[K].Y, BowLip[K].Z + 0.08);
+					EmitBow(MP, FVector(BowV.X, BowV.Y, 0.0) * 0.7f + Side * MistS * MistOut + FVector(0, 0, MistUp), MistSize, ESprayKind::Mist, MistLife);
+				}
 			}
 		}
 		if (bBowCrash)
@@ -3427,6 +3684,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			int32 Budget = FMath::RoundToInt(float(Sailing::kBowCrashDropsPerFrame) * Dense);
 			int32 Bursts = FMath::RoundToInt(6.f * Dense);
 			const FVector BoatV(BowV.X, BowV.Y, 0.0);
+			// Bow split: her leeward side's contacts throw more, the windward side's less (BowSplitSideGain by heel).
+			const double SplitHeelK = bBowSplit ? Sailing::BowSplitHeelK(M.GetTelemetry().Heel) : 0.0;
+			const Vec3 LeeWorld = M.GetState().Orientation.Rotate(Vec3(0.0, M.GetTelemetry().Heel > 0.0 ? -1.0 : 1.0, 0.0));
 			for (const Sailing::FBowCrashEvent& E : Strip->Events())
 			{
 				if (Budget <= 0) break;
@@ -3434,7 +3694,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const float HS = FMath::Clamp(float(EH.MaxHalfBeam) / 1.2f, 0.5f, 1.5f);
 				const float RootHS = FMath::Sqrt(HS);
 				const float C = float(FMath::Min(E.Closing, 3.0));
-				const int32 N = FMath::Min(Sailing::BowCrashDropCount(E, Dense * (bPlayer ? 1.f : 0.5f), Speed), Budget);
+				const bool bLeeHit = E.Outward.X * LeeWorld.X + E.Outward.Y * LeeWorld.Y > 0.0;
+				const float HeelGain = bBowSplit ? float(Sailing::BowSplitSideGain(bLeeHit, SplitHeelK)) : 1.f;
+				const int32 N = FMath::Min(FMath::RoundToInt(float(Sailing::BowCrashDropCount(E, Dense * (bPlayer ? 1.f : 0.5f), Speed)) * HeelGain), Budget);
 				Budget -= N;
 				if (N <= 0) continue;
 				const FVector Out(E.Outward.X, E.Outward.Y, 0.0), Ahead(E.Forward.X, E.Forward.Y, 0.0);
@@ -3444,6 +3706,27 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const float Stem = E.bFore ? (E.Index == 0 ? 1.f : E.Index == 1 ? 0.6f : 0.f) : 0.f;
 				const bool bSideSlap = E.Kind == Sailing::EBowCrashKind::Slap && !E.bFore;
 				const int32 Sheets = FMath::Max(1, N / 3);
+				// Bow impact timing: the prompt jet now (all the sheets, the jet's share of the drops), the plunge's drops and
+				// mist queued in her body frame for BowImpactDelaySeconds (falling back to all at once when the queue is full).
+				int32 NowDrops = N;
+				bool bPlungeQueued = false;
+				if (bBowImpact && E.Kind == Sailing::EBowCrashKind::Entry && E.bFore)
+				{
+					const int32 Prompt = FMath::RoundToInt(float(N) * float(Sailing::BowImpactPromptShare(E.Closing)));
+					if (Prompt < N)
+					{
+						Sailing::FBowPlunge Plunge;
+						Plunge.Release = T + Sailing::BowImpactDelaySeconds(E.Closing, E.HalfBeam);
+						Plunge.Hull = E.Hull;
+						Plunge.Body = E.Body;
+						Plunge.Side = E.Side;
+						Plunge.Closing = E.Closing;
+						Plunge.HalfBeam = E.HalfBeam;
+						Plunge.Count = FMath::RoundToInt(float(N - Prompt) * float(Sailing::BowImpactReentryGain(E.DrySeconds)));
+						Plunge.bStem = Stem > 0.f;
+						if (SailingBowImpact::QueueFor(*It).Push(Plunge)) { NowDrops = Prompt; bPlungeQueued = true; }
+					}
+				}
 				// Reference footage (water/visuals-dec4/reference-targets.md A1): a hard slam's wings clear the deck by half a
 				// beam to a beam; Wagner's wedge entry sends the water off faster than the bow falls (1.6x at 45 deg deadrise,
 				// 2.7x at 30). So past 1.2 m/s the bow's up-speed range grows from 0.8-2.2 to 1.2-3.5 times the closing speed,
@@ -3451,7 +3734,9 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 				const float Wedge = bSideSlap ? 0.f : FMath::Clamp((C - 1.2f) / 0.8f, 0.f, 1.f);
 				const float UpLo = FMath::Lerp(0.8f, 1.2f, Wedge), UpHi = FMath::Lerp(2.2f, 3.5f, Wedge);
 				const float UpMax = 7.f * RootHS;
-				for (int32 I = 0; I < N + Sheets; ++I)
+				const float EK = bSlender ? SailingSlenderSheets::Slender(EH.BowX - EH.SternX, EH.MaxHalfBeam) : 0.f;
+				const SailingSlenderSheets::FSheetShape EShape = SailingSlenderSheets::ShapeFor(EK, C);
+				for (int32 I = 0; I < NowDrops + Sheets; ++I)
 				{
 					const bool bSheet = I < Sheets;
 					// (Each seeded draw its own const: the order of draws inside one expression differs between compilers.)
@@ -3467,7 +3752,21 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 						const float Size = SprayRng.FRandRange(0.25f, 0.5f) * HS * (bSideSlap ? 0.7f : 1.5f);
 						// A real sheet stays whole to about deck height before it tears (A2): it lives past its rise.
 						const float Life = bSideSlap ? SprayRng.FRandRange(0.25f, 0.4f) : FMath::Min(SprayRng.FRandRange(0.3f, 0.45f) + 0.2f * C, 0.9f);
-						EmitBow(P, V * 0.8f, Size, ESprayKind::Sheet, Life);
+						// Slender hulls (SlenderSheets.h): smaller, lower, shorter-lived, and a share torn at once into drops and mist.
+						if (EK > 0.f && SprayRng.FRand() < EShape.Break)
+						{
+							const float TornSize = SprayRng.FRandRange(0.1f, 0.2f) * HS;
+							const float TornLife = SprayRng.FRandRange(0.5f, 1.f);
+							EmitBow(P + FVector(0, 0, 0.05f), V * 0.9f, TornSize, ESprayKind::Drops, TornLife);
+							const float PuffSize = SprayRng.FRandRange(0.3f, 0.6f) * HS;
+							const float PuffLife = SprayRng.FRandRange(1.f, 2.f);
+							EmitBow(P + FVector(0, 0, 0.2f), V * 0.35f, PuffSize, ESprayKind::Mist, PuffLife);
+						}
+						else
+						{
+							const FVector SV(V.X * 0.8f, V.Y * 0.8f, V.Z * 0.8f * EShape.Up);
+							EmitBow(P, SV, Size * EShape.Size, ESprayKind::Sheet, Life * EShape.Life);
+						}
 					}
 					else
 					{
@@ -3485,7 +3784,7 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					}
 				}
 				// A hard hit (past 1.2 m/s): a puff of mist that hangs over the bow and blows aft.
-				if (C > 1.2f && Bursts > 0 && !bSideSlap && SprayRng.FRand() < 0.5f)
+				if (C > 1.2f && Bursts > 0 && !bSideSlap && !bPlungeQueued && SprayRng.FRand() < 0.5f)
 				{
 					--Bursts;
 					const float MistOut = SprayRng.FRandRange(0.3f, 1.f);
@@ -3493,6 +3792,55 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 					const float MistSize = SprayRng.FRandRange(0.6f, 1.2f) * HS * (1.f + 0.5f * C);   // as big as the bow section in a gale (A3)
 					const float MistLife = SprayRng.FRandRange(1.5f, 2.8f);
 					EmitBow(FVector(E.At.X, E.At.Y, SeaAt + 0.2), BoatV * 0.4f + Out * MistOut + FVector(0, 0, MistUp), MistSize, ESprayKind::Mist, MistLife);
+				}
+			}
+			// Bow impact timing: the plunges due now leave from where her skin met the sea, carried on with her: drops thrown higher
+			// than the contact's jet (the bow buried, the water forced up its flare), a puff of mist with one drop in three, and a
+			// hard one's hanging mist mass (the contact's burst, moved here).
+			if (bBowImpact)
+			{
+				const int32 NumHulls = int32(M.GetConfig().Hulls.size());
+				for (const Sailing::FBowPlunge& Pl : SailingBowImpact::QueueFor(*It).TakeDue(T))
+				{
+					if (Pl.Hull < 0 || Pl.Hull >= NumHulls || Pl.Count <= 0) continue;
+					const FHullShape& PlH = M.GetConfig().Hulls[Pl.Hull];
+					const float PlHS = FMath::Clamp(float(PlH.MaxHalfBeam) / 1.2f, 0.5f, 1.5f);
+					const float PlRoot = FMath::Sqrt(PlHS);
+					const float PlC = float(FMath::Min(Pl.Closing, 3.0));
+					const Vec3 PlW = M.BodyToWorld(Pl.Body);
+					const Vec3 PlO3 = M.GetState().Orientation.Rotate(Vec3(0.0, Pl.Side, 0.0));
+					const Vec3 PlF3 = M.GetState().Orientation.Rotate(Vec3(1.0, 0.0, 0.0));
+					const FVector PlOut = FVector(PlO3.X, PlO3.Y, 0.0).GetSafeNormal();
+					const FVector PlAhead = FVector(PlF3.X, PlF3.Y, 0.0).GetSafeNormal();
+					const FVector PlBase(PlW.X, PlW.Y, Waves->Height(PlW.X, PlW.Y, T) + 0.05);
+					const float PlUpMax = 7.7f * PlRoot;
+					for (int32 I = 0; I < Pl.Count; ++I)
+					{
+						// (Each seeded draw its own const: the order of draws inside one expression differs between compilers.)
+						const float OutK = SprayRng.FRandRange(0.5f, 1.8f);
+						const float UpK = SprayRng.FRandRange(1.4f, 3.2f);
+						const float AheadK = Pl.bStem ? SprayRng.FRandRange(0.3f, 0.9f) : 0.f;
+						const float Along = SprayRng.FRandRange(-0.25f, 0.25f);
+						const FVector PlV = BoatV * 0.6f + (PlOut * OutK + PlAhead * AheadK) * PlC * PlRoot + FVector(0, 0, FMath::Min(UpK * PlC * PlRoot, PlUpMax));
+						const float Size = SprayRng.FRandRange(0.12f, 0.28f) * PlHS;
+						const float Life = SprayRng.FRandRange(0.7f, 1.5f);
+						EmitBow(PlBase + PlAhead * Along + FVector(0, 0, 0.05f), PlV, Size, ESprayKind::Drops, Life);
+						if (SprayRng.FRand() < 0.33f)
+						{
+							const float PuffSize = SprayRng.FRandRange(0.4f, 0.9f) * PlHS;
+							const float PuffLife = SprayRng.FRandRange(1.2f, 2.4f);
+							EmitBow(PlBase + FVector(0, 0, 0.25f), PlV * 0.35f, PuffSize, ESprayKind::Mist, PuffLife);
+						}
+					}
+					if (PlC > 1.2f && Bursts > 0)
+					{
+						--Bursts;
+						const float MistOut = SprayRng.FRandRange(0.3f, 1.f);
+						const float MistUp = SprayRng.FRandRange(1.f, 2.f) * PlC / 2.5f;
+						const float MistSize = SprayRng.FRandRange(0.6f, 1.2f) * PlHS * (1.f + 0.5f * PlC);
+						const float MistLife = SprayRng.FRandRange(1.5f, 2.8f);
+						EmitBow(PlBase + FVector(0, 0, 0.15f), BoatV * 0.4f + PlOut * MistOut + FVector(0, 0, MistUp), MistSize, ESprayKind::Mist, MistLife);
+					}
 				}
 			}
 			// docs/gale-spray/ (O1 slam bursts): in a gale at sea the hardest hit at her bow this frame throws a plume taller than
@@ -3919,7 +4267,8 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		for (const FDroplet& D : Droplets) { ++ByKind[FMath::Min<int32>(D.Kind, 3)]; SmokeLive += D.bSmoke; }
 		UE_LOG(LogTemp, Display, TEXT("Spray: air %.1f kn, gale %.2f, torn %.2f, spume share %.2f scale %.2f; live drops %d sheet %d mist %d spume %d (smoke %.2f: %d streamers; deck hits %.0f/s)"),
 			Waves->GetParams().AirWindKnots(), Gale.Gale, Gale.Torn, Gale.Spume, Gale.SpumeScale, ByKind[0], ByKind[1], ByKind[2], ByKind[3], Smoke, SmokeLive, DeckSprayRate);
-		if (bGpuRoute) UE_LOG(LogTemp, Display, TEXT("Spray: GPU pool %d of %d slots held (bow crash %d)"), GpuSprayPool.LiveCount(), GpuSprayPool.Count(), GpuSprayPool.BowLiveCount());
+		if (bGpuRoute) UE_LOG(LogTemp, Display, TEXT("Spray: GPU pool %d of %d slots held (bow crash %d), last sample drops %u sheet %u mist %u spume %u"),
+			GpuSprayPool.LiveCount(), GpuSprayPool.Count(), GpuSprayPool.BowLiveCount(), GpuLiveByKind[0], GpuLiveByKind[1], GpuLiveByKind[2], GpuLiveByKind[3]);
 	}
 	auto Shown = [&Kinds](uint8 Kind, float DistM)
 	{
@@ -4005,7 +4354,13 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 			// when the camera looks straight down at them.
 			const FVector X = SailingGaleSpray::SquareTo(N, Smear < 1e-3f ? FVector::CrossProduct(N, FVector::UpVector) : Across, FVector::ForwardVector);
 			const FQuat Q = SailingGaleSpray::BasisQuat(X, N);
-			const FSprayQuad Quad = SprayQuadFor(ESprayKind(D.Kind), D.Size, D.Age / D.Life, Dist, Smear, float(D.V.Z));
+			FSprayQuad Quad = SprayQuadFor(ESprayKind(D.Kind), D.Size, D.Age / D.Life, Dist, Smear, float(D.V.Z));
+			// Spray polish (SprayPolish.h): near sheets and drops capped and softened, keeping their ink.
+			if (SailingSprayPolish::On())
+			{
+				SailingSprayPolish::Polish(D.Kind == uint8(ESprayKind::Sheet), D.Kind == uint8(ESprayKind::Drops), Dist,
+					&AWaterSurface::SprayInkPerAlpha, Quad.Length, Quad.Width, Quad.Alpha, Quad.Grain);
+			}
 			Xf[I] = FTransform(Q, W, FVector(Quad.Length, Quad.Width, 1.f));
 			Data[0] = Quad.Alpha * (D.Kind == uint8(ESprayKind::Spume) ? SpumeAlphaScale : D.Kind == uint8(ESprayKind::Mist) ? MistAlphaScale : 1.f);
 			Data[1] = Quad.Grain;
@@ -4018,7 +4373,13 @@ void AWaterSurface::UpdateSpray(float DeltaSeconds)
 		}
 	}
 	Spray->BatchUpdateInstancesTransforms(0, Xf, true, true, true);
-	if (bGpuRoute) RenderGpuSpray(Dt, T, Cam, CamM, WindAt2m, SpumeAlphaScale, MistAlphaScale);
+	if (bGpuRoute)
+	{
+		GpuSprayDrawMask = Shown(uint8(ESprayKind::Drops), 26.f) ? 16u : 0u;
+		for (uint8 Kind = 0; Kind < 4; ++Kind)
+			if (Shown(Kind, 0.f)) GpuSprayDrawMask |= 1u << Kind;
+		RenderGpuSpray(Dt, T, Cam, CamM, WindAt2m, SpumeAlphaScale, MistAlphaScale);
+	}
 }
 
 void AWaterSurface::WaitForWorkers()
@@ -4181,7 +4542,12 @@ void AWaterSurface::UpdateSeaMap()
 		return;
 	}
 	bSeaPending = true;
-	PendingSea = Async(EAsyncExecution::ThreadPool, [Map, Generation]()
+	// The worker keeps a snapshot of the same streamed tiles used for grounding.
+	const ASailingGameMode* Mode = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	const bool bBanks = Mode && Mode->GetLake().FileName == TEXT("MiamiBimini");
+	const FLakeTerrain BankTerrain = bBanks ? Mode->GetLake().Terrain : FLakeTerrain();
+	const double BankStart = bBanks ? Mode->GetLake().Anchor.ToMap({25.727, -79.298}).East - 6000 : 0;
+	PendingSea = Async(EAsyncExecution::ThreadPool, [Map, Generation, BankTerrain, BankStart]()
 	{
 		// Texel (tile t, column c, row r) holds channels 4t..4t+3 of cell (r, c); the short scale is tile 6's R.
 		constexpr int32 Tiles = 7;
@@ -4206,6 +4572,15 @@ void AWaterSurface::UpdateSeaMap()
 					{
 						const int32 Channel = 4 * T + K;
 						Out[K] = FFloat16(Channel < kSeaChannels ? Cell[Channel] : 0.f);
+					}
+					// Tile 6 G shares the short-wave sample. Zero retains the ordinary swell-based blend.
+					static_assert(kSeaChannels == 25);
+					if (T == 6 && BankTerrain.IsValid())
+					{
+						const double X = P->OriginX + R * P->Cell, Y = P->OriginY + C * P->Cell;
+						const double Depth = BankTerrain.HasGroundAt(X, Y) ? BankTerrain.DepthAt(X, Y) : 100.0;
+						Out[1] = FFloat16(2.f - FMath::SmoothStep(0.f, 13.f, float(Depth)));
+						if (Y > BankStart) Out[2] = FFloat16(BiminiScenery::ReefCover(X, Y, Depth));
 					}
 				}
 			}
@@ -4344,6 +4719,10 @@ void AWaterSurface::UpdateMaterial()
 	// Storm look 1 (docs/storm-look/whitecaps/): -SailingClassicFoam draws the caps as before (M_WaterV4's FoamLife 0).
 	static SailingArgs::FCachedFlag ClassicFoamArg(TEXT("SailingClassicFoam"));
 	WaterMaterial->SetScalarParameterValue(TEXT("FoamLife"), ClassicFoamArg.Get() ? 0.f : 1.f);
+	// docs/wake-foam-cover/: the spread wake foam drawn as cover (M_WaterV4's WakeFoamCover); off with the spread
+	// (-SailingClassicWakeFoam, ApplyWakeSwitches), so the classic foam is drawn as before.
+	static SailingArgs::FCachedFlag ClassicWakeFoamCoverArg(TEXT("SailingClassicWakeFoam"));
+	WaterMaterial->SetScalarParameterValue(TEXT("WakeFoamCover"), ClassicWakeFoamCoverArg.Get() ? 0.f : 1.f);
 	// Foam memory (docs/foam-memory/): x the bubble glow under fresh foam (O4; -SailingNoBubbleGlow), y the gale streaks'
 	// cover by StreakCover past 40 kn (O2; -SailingClassicGaleStreaks keeps the rows that stop growing at 40 kn).
 	static SailingArgs::FCachedFlag NoBubbleGlowArg(TEXT("SailingNoBubbleGlow"));
@@ -4413,7 +4792,7 @@ void AWaterSurface::UpdateMaterial()
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingWakeBubbles="), BubbleScale);
 		}
 		const float Bubbles = (bGpuWake && bHullFlow) ? FMath::Max(BubbleScale, 0.f) : 0.f;
-		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, Bubbles, 0.f));
+		WaterMaterial->SetVectorParameterValue(TEXT("SunGlow"), FLinearColor(SunGlowStrength(ClassicSunGlowArg.Get(), SunGlowScale), Hs, Bubbles, StormWaterFade));
 	}
 	{
 		// Waves at the shore (docs/shore-wash/): one wave clock for M_WaterV4's wave train and foam at the bank and for the
@@ -4426,6 +4805,9 @@ void AWaterSurface::UpdateMaterial()
 		static SailingArgs::FCachedFlag ClassicShoreArg(TEXT("SailingClassicShore"));
 		ShoreWashNow = FLinearColor(float(ShoreDrive.Clock), float(ShoreDrive.Period), float(ShoreDrive.Height), (bV4 && !ClassicShoreArg.Get()) ? 1.f : 0.f);
 		WaterMaterial->SetVectorParameterValue(TEXT("ShoreWash"), ShoreWashNow);
+		const auto* ShoreGM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+		WaterMaterial->SetVectorParameterValue(TEXT("ShoreResponse"), ShoreContacts && bShoreValid && Tier >= 2 &&
+			ShoreWashNow.A > 0.f && ShoreGM ? ShoreGM->GetLake().ShoreResponse : FLinearColor::Transparent);
 		static SailingArgs::FCachedFlag DebugShoreArg(TEXT("SailingDebugShore"));
 		static int32 ShoreLogged = 0;
 		if (DebugShoreArg.Get() && (++ShoreLogged % 120) == 0)
@@ -4433,6 +4815,11 @@ void AWaterSurface::UpdateMaterial()
 	}
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
+		if (bV4 && GM->GetLake().FileName == TEXT("MiamiBimini"))
+		{
+			const auto Town = GM->GetLake().Anchor.ToMap({25.727, -79.298});
+			WaterMaterial->SetVectorParameterValue(TEXT("SurfAnchor"), FLinearColor(Town.North, Town.East, 0.f, 1.f));
+		}
 		WaterMaterial->SetScalarParameterValue(TEXT("Rain"), float(GM->GetWeatherState().Rain));
 		// Rain hits (docs/rain-hits/, RainHits.h): the rings and stipple by the rain's rate, the tier's sizes and reach.
 		// -SailingClassicRainHits keeps the old rings, -SailingRainHits=<gain> scales the new ones, -SailingRainHitsPlan=a,b,c,d
@@ -4463,6 +4850,67 @@ void AWaterSurface::UpdateMaterial()
 		const FLinearColor Hits = SailingRainHits::Params(GM->GetWeatherState().Rain, ClassicRainHitsArg.Get() || !bV4, RainHitsGain, DebugRainHitsArg.Get());
 		WaterMaterial->SetVectorParameterValue(TEXT("RainHits"), Hits);
 		WaterMaterial->SetVectorParameterValue(TEXT("RainHitsP"), bRainHitsPlan ? RainHitsPlan : SailingRainHits::TierParams(HitsTier));
+		// The rain line (RainLine.h, step 2): the rain's edge on the water where a front carries the rain. Sampled along the
+		// front's travel through the camera four times a second; -SailingNoRainLine keeps one rain for the whole water.
+		{
+			static SailingArgs::FCachedFlag FrontArg(TEXT("SailingRainFront"));
+			static SailingArgs::FCachedFlag NoRainLineArg(TEXT("SailingNoRainLine"));
+			static SailingArgs::FOnce RainMistParsed;
+			static float RainMistGain = 0.f;
+			static int32 Probe = 0;
+			if (RainMistParsed.Take())
+			{
+				RainMistGain = FrontArg.Get() ? 1.f : 0.f;
+				FParse::Value(SailingArgs::Dev(), TEXT("SailingRainMist="), RainMistGain);
+				Probe = 0;
+				FParse::Value(SailingArgs::Dev(), TEXT("SailingRainProbe="), Probe);
+			}
+			const Sailing::FWeatherState& WS = GM->GetWeatherState();
+			double EdgeAdvance = 0.0;
+			const bool bEnabled = bV4 && !ClassicRainHitsArg.Get();
+			if (bEnabled && FrontArg.Get() && WS.Front.bActive && WS.bStormRain && !NoRainLineArg.Get())
+			{
+				const double Now = GM->GetSimTime();
+				const FVector2D CamMapM = SailingFrame::ToMap(GetWorld(), RingCamPos);
+				if (!RainLineSamples || Now < RainLineTime || Now - RainLineTime >= 0.25 ||
+					(CamMapM - RainLineCamera).SizeSquared() > 25.0 * 25.0)
+				{
+					RainLineTime = Now;
+					RainLineCamera = CamMapM;
+					const double DirX = FMath::Cos(FMath::DegreesToRadians(WS.Front.MoveDegrees)), DirY = FMath::Sin(FMath::DegreesToRadians(WS.Front.MoveDegrees));
+					const double S0 = CamMapM.X * DirX + CamMapM.Y * DirY;
+					auto Sample = [&](double S) { return WS.RainAt(CamMapM.X + (S - S0) * DirX, CamMapM.Y + (S - S0) * DirY, Now); };
+					const SailingRainLine::FLine Line = SailingRainLine::FitRainLine(Sample, S0, 3000.0);
+					RainLineV = FLinearColor(float(DirX), float(DirY), float(Line.EdgeS), Line.bOn ? float(Line.HalfWidthM) : 0.f);
+					const FLinearColor HA = SailingRainHits::Params(Line.RainA, false, RainHitsGain, false), HB = SailingRainHits::Params(Line.RainB, false, RainHitsGain, false);
+					RainLineA = FLinearColor(float(Line.RainA), HA.G, HA.B, 0.f);
+					RainLineB = FLinearColor(float(Line.RainB), HB.G, HB.B, 0.f);
+					if (RainLineSamples % 4 == 0 && (DebugRainHitsArg.Get() || Probe > 0))
+					{
+						const double Dry = FRotator::ClampAxis(WS.Front.MoveDegrees + (Line.RainA < Line.RainB ? 180.0 : 0.0));
+						SAIL_LOG(Display, TEXT("Rain line %s: camera %.3f, fitted %.3f, edge offset %.0f m along travel, half width %.0f m, dry bearing %.1f, wet %.1f, mist %.2f"),
+							Line.bOn ? TEXT("on") : TEXT("off"), Sample(S0), SailingRainLine::Amount(Line, S0, WS.Rain),
+							Line.bOn ? Line.EdgeS - S0 : 0.0, Line.HalfWidthM, Dry, FRotator::ClampAxis(Dry + 180.0), RainMistGain);
+					}
+					++RainLineSamples;
+				}
+				// FGustFront::DistanceAhead translates continuously between fits.
+				// Recorded radar has its own clock and motion.
+				if (!WS.Day) EdgeAdvance = (Now - RainLineTime) * WS.Front.SpeedMs;
+			}
+			else
+			{
+				RainLineSamples = 0;
+				RainLineV = FLinearColor(1.f, 0.f, 0.f, 0.f);
+			}
+			RainLineA.A = bEnabled ? FMath::Max(RainMistGain, 0.f) : 0.f;
+			RainLineB.A = bEnabled ? float(FMath::Clamp(Probe, 0, 2)) : 0.f;
+			FLinearColor MovingLine = RainLineV;
+			MovingLine.B += float(EdgeAdvance);
+			WaterMaterial->SetVectorParameterValue(TEXT("RainLine"), MovingLine);
+			WaterMaterial->SetVectorParameterValue(TEXT("RainLineA"), RainLineA);
+			WaterMaterial->SetVectorParameterValue(TEXT("RainLineB"), RainLineB);
+		}
 		static int32 RainHitsLogged = 0;
 		if (DebugRainHitsArg.Get() && (++RainHitsLogged % 120) == 0)
 		{
@@ -5173,7 +5621,9 @@ void AWaterSurface::UpdateFoamGrid(const FDetailUploadPtr& Done)
 FString AWaterSurface::FilmDebugState() const
 {
 	const int32 WakeNewest = WakeClock.NewestSlot();
-	return FString::Printf(TEXT("detail %.6f..%.6f ahead-step %.6f frame-pending %d upload-pending %d, wake render %.6f newest %.6f"),
+	return FString::Printf(TEXT("detail %.6f..%.6f ahead-step %.6f frame-pending %d upload-pending %d, wake render %.6f newest %.6f waterframe %llu ringmask %u steady %d fine %d patchmove %d patchoverride %d"),
 		FramePrev ? FramePrev->Time : -1.0, FrameNext ? FrameNext->Time : -1.0, DetailClock.StepSmooth, bFramePending ? 1 : 0,
-		bUploadPending ? 1 : 0, WakeClock.RenderTime(), WakeNewest >= 0 ? WakeClock.SlotTime(WakeNewest) : -1.0);
+		bUploadPending ? 1 : 0, WakeClock.RenderTime(), WakeNewest >= 0 ? WakeClock.SlotTime(WakeNewest) : -1.0,
+		static_cast<unsigned long long>(WaterPlacementFrame), RingMovedMask, bWaterCameraSteady ? 1 : 0,
+		bFineWakeOn ? 1 : 0, bHullPatchMoved ? 1 : 0, bHullPatchCompensated ? 1 : 0);
 }

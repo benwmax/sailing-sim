@@ -55,7 +55,7 @@ void USoundCaptions::AddFrom(const FString& What, const FVector2D& Source, const
 	if (const ASailboatPawn* P = PC ? Cast<ASailboatPawn>(PC->GetPawn()) : nullptr)
 	{
 		Text += TEXT(", ");
-		Text += SailingSound::RelativeDirection(SailingSound::RelativeBearingDeg(P->GetMapPosition(), P->GetHeadingTrueDeg(), Source));
+		Text += SailingSound::RelativeDirection(SailingSound::RelativeBearingDeg(P->GetMapPosition(), P->GetHeadingGridDeg(), Source));
 	}
 	if (!Detail.IsEmpty()) Text += TEXT(": ") + Detail;
 	Add(Text, Seconds);

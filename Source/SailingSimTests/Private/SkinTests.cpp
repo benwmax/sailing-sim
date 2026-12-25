@@ -176,9 +176,9 @@ bool FSailingSkinApplyTest::RunTest(const FString&)
 		TestFalse(TEXT("Empty: no age"), FBoatSkin().AgeCare(Age, Care));
 		uint8 Columns[256];
 		FBoatSkin().RopeColumns(Columns);
-		bool bIdentity = true;
-		for (int32 I = 0; I < 256; ++I) bIdentity = bIdentity && Columns[I] == uint8(I);
-		TestTrue(TEXT("Empty: every rope look keeps its column"), bIdentity);
+		bool bFleetDefaults = true;
+		for (int32 I = 0; I < 256; ++I) bFleetDefaults &= Columns[I] == ((I == 1 || I == 2) ? 11 : I);
+		TestTrue(TEXT("Empty skin uses the fleet sheet colours and preserves every other column"), bFleetDefaults);
 	}
 	// A sails-only skin leaves the paint alone.
 	{
@@ -214,8 +214,8 @@ bool FSailingSkinApplyTest::RunTest(const FString&)
 		uint8 Columns[256];
 		S.RopeColumns(Columns);
 		TestEqual(TEXT("Mainsheet look 0 draws column 7"), int32(Columns[0]), 7);
-		TestEqual(TEXT("Port jib sheet look 1"), int32(Columns[1]), 1);
-		TestEqual(TEXT("Starboard jib sheet look 2"), int32(Columns[2]), 2);
+		TestEqual(TEXT("Explicit port red overrides ocean blue"), int32(Columns[1]), 1);
+		TestEqual(TEXT("Explicit starboard green overrides ocean blue"), int32(Columns[2]), 2);
 		TestEqual(TEXT("Control lines look 5 draws column 10"), int32(Columns[5]), 10);
 		TestEqual(TEXT("The plain look is left alone"), int32(Columns[255]), 255);
 	}

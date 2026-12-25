@@ -245,8 +245,97 @@ float swLapDrawn = swLap;
 lap = lerp(lap, swLapDrawn, ShoreWash.w);
 """
 
+# Near-shore contact sheet. Uses the same run-up phase and wave travel
+# time as WATER_PIXEL. The return ripple runs in the opposite direction.
+CONTACT_WASH = """
+float shoreAir = 0.0;
+float shoreDamping = 0.0;
+[branch] if (max(max(rockK,bankK),dockK) > 0.001)
+{
+    float2 swXY = p.xy;
+""" + PHASE + """
+    float edgeClock = ShoreWash.x + swPsi - {LAG};
+    float energy = smoothstep(0.006,0.060,swH);
+    float drive = energy * (0.52 + 0.48 * smoothstep(0.06,0.36,swH));
+    float nearBed = 1.0 - smoothstep(0.09,0.46 + 0.78*swH,sd);
+    float collision = max(rockK,bankK*nearBed) * (1.0 - dockK);
+    float travel = min(sm.g/swTp,3.0);
+    float advance = frac(edgeClock + travel);
+    float ebb = frac(edgeClock - 0.68*travel - 0.18);
+    float bore = smoothstep(0.0,0.14,advance) * (1.0 - smoothstep(0.17,0.65,advance));
+    float back = smoothstep(0.0,0.12,ebb) * (1.0 - smoothstep(0.12,0.8,ebb));
+    float active = lerp(0.38, max(bore,0.62*back), 1.0-patFade);
+    // Draw small bubbles even when the offshore whitecap shader is idle.
+    // Oscillate the sheet with the run-up instead of scrolling it up the bank.
+    float2 washUV = p.xy + sm.ba*(0.21*sin(6.2831853*advance)) + float2(0.12,-0.08)*bubbles;
+    float3 films = Texture2DSampleGrad(FoamTex,FoamTexSampler,washUV/2.37,fdx/2.37,fdy/2.37).rgb;
+    float rag = lerp(saturate(0.68*films.r + 0.31*films.b + 0.51*bubbles),0.36,patFade);
+    float impact = collision * drive * (0.35 + 0.65*active);
+    float net = smoothstep(0.30,0.68,rag + 0.12*active);
+    // White water is the thin skin. Entrained air lasts longer below
+    // the collapsing crest. Avoid bright solid wedges over the rocks.
+    float churn = saturate(rockK + bankK*nearBed);
+    shoreDamping = saturate(0.88*dockK + churn*(0.94 - 0.50*net));
+    lap *= 1.0 - saturate(0.87*dockK + churn*(0.94 - 0.53*net));
+    lap = max(lap, impact*(0.045 + 0.94*net));
+    shoreAir = saturate(collision * drive * (0.18 + 0.38*active + 0.38*rag));
+    float returnWave = sin(6.2831853*ebb) * impact * (1.0-patFade);
+    sx += returnWave*(0.12*sm.b + 0.055*sm.a);
+    sy += returnWave*(0.12*sm.a - 0.055*sm.b);
+}
+""".replace("{LAG}", "%.2f" % LAG)
+
 # After V4_SHADE's FoamTone is set for the caps, the wash and the hull: the shore's foam has one tone of its own. (A cap's
 # tone is 1 where its mask is above zero and 0.5 beside it: the shore's wash showed that step as hard-edged ovals.)
 WATER_TONE = """
 FoamTone = lerp(FoamTone, 0.9, ShoreWash.w * saturate(lap * 3.0) * (1.0 - saturate(caps * 4.0)));
+"""
+
+# One phase for displacement, crest white water and the foam left behind.
+BEACH_PHASE = """
+// West-facing Bimini beaches. Travel time increases seaward, so constant
+// phase follows the approaching crest. Keep the protected basin quiet.
+float2 beachXY = p.xy - SurfAnchor.xy;
+float coastT = dot(beachXY, float2(0.898, 0.44));
+float coastD = dot(beachXY, float2(-0.44, 0.898));
+float coastMask = smoothstep(-1150.0, -850.0, coastT) * (1.0 - smoothstep(1860.0, 2300.0, coastT))
+    * (1.0 - smoothstep(24.0, 70.0, coastD - max(coastT - 800.0, 0.0) * 0.12));
+float beachTp = max(ShoreWash.y, 1.2);
+float beachH = ShoreWash.z;
+float arrival = surfMap.g / beachTp;
+float surf = coastMask * smoothstep(0.25, 0.78, surfMap.a) * smoothstep(0.012, 0.10, beachH)
+    * (1.0 - smoothstep(2.2, 3.4, arrival)) * (1.0 - smoothstep(0.85, 1.45, sd));
+float2 swXY = p.xy;
+""" + PHASE + """
+float beachCycle = ShoreWash.x + arrival + swPsi;
+float crestT = frac(beachCycle - 0.13);
+float crestH = min(0.39 * sd, 0.57 * beachH);
+float breaking = surf * (1.0 - smoothstep(1.10 * beachH, 2.55 * beachH + 0.02, sd));
+"""
+BEACH_VERTEX = """
+    [branch] if (SurfAnchor.w > 0.0 && ShoreWash.w > 0.0 && sd < 1.45)
+    {
+""" + BEACH_PHASE + """
+        float fadeCrest = 1.0 - smoothstep(0.23, 0.55, spacing / (beachTp * sqrt(9.81 * max(sd, 0.08))));
+        float phase = 6.2831853 * frac(beachCycle);
+        swRise += fadeCrest * surf * crestH * sin(phase + 0.68 * sin(phase));
+    }
+"""
+BEACH_PIXEL = """
+float beachCover = 0.0;
+[branch] if (SurfAnchor.w > 0.0 && ShoreWash.w > 0.0 && sd < 1.45)
+{
+    float4 surfMap = sm;
+""" + BEACH_PHASE + """
+    // White lip followed by a thinner, draining sheet. The existing foam
+    // texture breaks the fractional cover into individual bubbles.
+    float brokenFront = 0.5 + 0.5 * sin(coastT * 0.57 + sin(coastT * 1.11) + 6.2831853 * beachCycle);
+    float age = frac(crestT + 0.032 * brokenFront);
+    float front = smoothstep(0.0, 0.055, age) * (1.0 - smoothstep(0.11, 0.29, age));
+    float trail = smoothstep(0.06, 0.18, age) * (1.0 - smoothstep(0.19, 0.88, age));
+    float white = breaking * (front * 0.96 + trail * (0.21 + 0.22 * brokenFront));
+    float rim = surf * (1.0 - smoothstep(0.08, 0.72, surfMap.g)) * (0.42 + 0.38 * brokenFront);
+    beachCover = saturate(max(white, rim));
+    swLap = max(swLap, beachCover);
+}
 """

@@ -157,3 +157,53 @@ bool FWaterTouchGridTest::RunTest(const FString&)
 }
 
 #endif
+
+#if WITH_DEV_AUTOMATION_TESTS
+/**
+ * Christmas water (docs/xmas-water/): with bFoamSpread the white water opens out as it ages: after two seconds the patch a
+ * kick leaves reaches wider than without it, its peak is lower, and the spread loses no white (it moves foam, it makes
+ * none): the total is at least what it was, and no more than its longer life (FoamSpreadLife against 4 s) allows.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWakeFoamSpreadTest, "SailingSim.Visual.WakeFoamSpread", WaterTouchTestsLocal::Flags)
+bool FWakeFoamSpreadTest::RunTest(const FString&)
+{
+	using namespace Sailing;
+	const FVector2D At(100.f, 200.f);
+	auto Run = [&At](bool bSpread, float& OutPeak, float& OutReach, double& OutSum)
+	{
+		FWakeGrid Grid;
+		Grid.Init(256, 0.25f);
+		Grid.bFoamSpread = bSpread;
+		Grid.Follow(At);
+		FWakeGrid::FKick Kick;
+		Kick.At = At;
+		Kick.Radius = 0.4f;
+		Kick.Down = 0.f;
+		Kick.Foam = 1.f;
+		TArray<FWakeGrid::FKick> Kicks;
+		Kicks.Add(Kick);
+		const TArray<FWakeGrid::FHull> NoHulls;
+		Grid.Step(FWakeGrid::kStepSeconds, NoHulls, Kicks);
+		for (int32 I = 0; I < 60; ++I) Grid.Step(FWakeGrid::kStepSeconds, NoHulls);
+		OutPeak = Grid.FoamAt(At);
+		OutReach = 0.f;
+		for (float R = 0.f; R < 6.f; R += 0.05f)
+			if (Grid.FoamAt(At + FVector2D(R, 0.f)) > 0.02f) OutReach = R;
+		OutSum = 0.0;
+		for (float F : Grid.Foam()) OutSum += F;
+	};
+	float PeakOff = 0.f, ReachOff = 0.f, PeakOn = 0.f, ReachOn = 0.f;
+	double SumOff = 0.0, SumOn = 0.0;
+	Run(false, PeakOff, ReachOff, SumOff);
+	Run(true, PeakOn, ReachOn, SumOn);
+	AddInfo(FString::Printf(TEXT("off: peak %.3f reach %.2f m sum %.1f; on: peak %.3f reach %.2f m sum %.1f"), PeakOff, ReachOff, SumOff, PeakOn, ReachOn, SumOn));
+	TestTrue(TEXT("Something to spread"), SumOff > 0.5);
+	TestTrue(TEXT("Spread reaches wider"), ReachOn > ReachOff + 0.2f);
+	TestTrue(TEXT("Spread peak is lower"), PeakOn < PeakOff);
+	const double Steps = 61.0 * FWakeGrid::kStepSeconds;
+	const double LifeGain = FMath::Exp(Steps * (1.0 / 4.0 - 1.0 / double(FWakeGrid().FoamSpreadLife)));
+	TestTrue(TEXT("No white lost to the spread"), SumOn >= 0.97 * SumOff);
+	TestTrue(*FString::Printf(TEXT("No more white than the longer life gives (x%.2f)"), LifeGain), SumOn <= 1.03 * LifeGain * SumOff);
+	return true;
+}
+#endif

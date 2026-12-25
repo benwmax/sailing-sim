@@ -1,6 +1,6 @@
 """Rope wear for the texture loop (docs/texture-loop/rope.md): the five wear levels of a braided line, as the game draws them.
 
-This is the numpy twin of M_RigRope's shader (scripts/import_boat_detail.py ROPE_CODE): the same maths line for line, so
+This is the numpy twin of M_RigRope's shader (Tools/rope/cover.hlsl): the same maths line for line, so
 the swatches the loop scores are what the game will show, without an Unreal build. Change one, change the other.
 
     python3 Tools/rope/rope_wear.py [out dir]        # writes rope_L0..L4.png swatches and rope_ladder.png
@@ -95,14 +95,14 @@ def sample(tex, u, v):
 
 
 def rope_shade(u, v, look, maps, age, care, ndotv, fw, legacy=False):
-    """ROPE_CODE in numpy: base colour (linear), roughness and a normal tilt strength, per pixel.
-    u, v: UV0 (U along the rope over one lay, V once round); ndotv: |N.V|; fw: the lay pattern's screen derivative.
+    """ROPE_CODE in numpy: base colour (linear), roughness and a tangent-space normal, per pixel.
+    u, v: UV0 (U along the rope over one lay, V once round); ndotv: |N.V|; fw: UV widths per pixel.
     legacy: the shader before the texture loop (main 8219696): Fade 0.4 and Dirt 0.5 on every boat, whatever her age."""
-    m_tex, _, lut = maps
+    m_tex, n_tex, lut = maps
     m = sample(m_tex, u, v)
     col = int(min(look, 15))
-    base = srgb_to_lin(lut[0, col])
-    tracer = srgb_to_lin(lut[1, col])
+    base = lut[0, col] ** 2.2
+    tracer = lut[1, col] ** 2.2
     pattern = lut[2, col]
     mask = (m[..., 1:4] * pattern).sum(-1)
     c = base * (1 - mask[..., None]) + tracer * mask[..., None]
@@ -110,8 +110,12 @@ def rope_shade(u, v, look, maps, age, care, ndotv, fw, legacy=False):
     if legacy:
         c = c + (np.array([0.62, 0.60, 0.55]) - c) * (0.3 * 0.4)
         c = c + (np.array([0.11, 0.095, 0.07]) - c) * saturate((deep * 1.2 + 0.3) * 0.5 * 0.35)[..., None]
-        fade, grime, fuzz, mildew = 0.4, 0.0, 0.0, 0.0
-        return _rope_tail(c, u, v, deep, ndotv, fw, 0.0, legacy_fade=0.4)
+        c, rough, _ = _legacy_tail(c, u, v, deep, ndotv, 4 * fw[1] + 20 / math.pi * fw[0], 0.0, legacy_fade=0.4)
+        return c, rough, sample(n_tex, u, v)
+    if age < 0:
+        c += (np.array([.62, .60, .55]) - c) * (.4 * .13)
+        c += (np.array([.11, .095, .07]) - c) * (.5 * (.08 + .41 * deep))[..., None]
+        return _cover(c, u, v, deep, ndotv, fw, 0., sample(n_tex, u, v), True)
     fade, grime, fuzz, mildew = rope_wear(age, care)
     # ROPE_WEAR: sun fade first (dyes go pale and grey: red toward pink, blue toward slate, white toward ivory-grey)
     lum = (c * np.array([0.2126, 0.7152, 0.0722])).sum(-1, keepdims=True)
@@ -129,11 +133,42 @@ def rope_shade(u, v, look, maps, age, care, ndotv, fw, legacy=False):
     c = c + (np.array([0.035, 0.040, 0.028]) - c) * (0.7 * mil)[..., None]
     # and a grey-green film over a line left out for years
     c = c + (np.array([0.19, 0.20, 0.16]) - c) * (0.45 * mildew)
-    return _rope_tail(c, u, v, deep, ndotv, fw, fuzz)
+    return _cover(c, u, v, deep, ndotv, fw, fuzz, sample(n_tex, u, v), False)
 
 
-def _rope_tail(c, u, v, deep, ndotv, fw, fuzz, legacy_fade=None):
-    """The part of ROPE_CODE every level shares: yarn streaks, the weave's shadow, rim fuzz, roughness, the lay."""
+def _cover(c, u, v, deep, ndotv, fw, fuzz, normal, fixed):
+    """The two crossing bundles and the finer yarns fade at different screen sizes."""
+    def smooth(lo, hi, x):
+        t = saturate((x - lo) / (hi - lo))
+        return t * t * (3 - 2 * t)
+
+    du, dv = fw
+    lay = np.stack([4*v - 6*u, 4*v + 6*u])
+    thread = np.stack([48*v - 36*u, 48*v + 36*u])
+    lay_k = 1 - smooth(.23, .78, 4*dv + 6*du)
+    fine_k = 1 - smooth(.22, .64, 48*dv + 36*du)
+    crossing = np.sin(np.pi * lay)
+    over = smooth(-.31, .31, crossing[0] * crossing[1])
+    weight = np.stack([over, 1 - over])
+    ridge = (weight * np.abs(crossing)).sum(0)
+    filament = (weight * np.sin(2 * np.pi * thread)).sum(0)
+    x, y = weight * np.sin(2 * np.pi * lay)
+    tilt = np.stack([.85*(y-x), .53*(x+y)], axis=-1)
+    sheen = (1 - saturate(ndotv)) ** 3
+    wear = np.sqrt(fuzz)
+    c *= ((1 - .58*deep*(1 - .45*fuzz)) * (1 + lay_k*(ridge - .64)*.46 + fine_k*.085*filament))[..., None]
+    c += sheen[..., None] * (.014 + .19*c) * (1.16 if fixed else .6 + 1.8*fuzz)
+    lum = c @ np.array([.2126, .7152, .0722])
+    c += (np.array([.30, .295, .28]) - c) * (.15*wear*saturate(2*lum))[..., None]
+    rough = (.63 if fixed else .50 + .30*wear) + .22*deep + .12*lay_k*(.64-ridge) - .04*fine_k*filament
+    normal[..., :2] = (.85*normal[..., :2] - .31*lay_k[..., None]*tilt) * (1 - .4*fuzz)
+    normal[..., 2] = np.maximum(.48, normal[..., 2])
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    return c, np.clip(rough, .45, .92), normal
+
+
+def _legacy_tail(c, u, v, deep, ndotv, fw, fuzz, legacy_fade=None):
+    """Pre-wear reference for the texture loop's legacy comparisons."""
     # the existing look: yarn streaks, the weave's shadow
     sS = np.sin(2 * np.pi * (u * 36.0 + v * 48.0))
     sZ = np.sin(2 * np.pi * (u * 36.0 - v * 48.0))
@@ -176,12 +211,11 @@ def render_rope(look, age, care, maps, diameter_mm=9.5, length_mm=120.0, px_per_
     nz, ny = np.cos(theta), s
     u = X / (5.0 * diameter_mm)
     v = theta / (2 * np.pi) + 0.25
-    _, n_tex, _ = maps
-    tn = sample(n_tex, u, v)
-    fw = np.full_like(u, 4.0 / (math.pi * diameter_mm * px_per_mm) * 4.0)
-    c, rough, nstr = rope_shade(u, v, look, maps, age, care, np.abs(nz), fw, legacy)
+    du = 1.0 / (5.0 * diameter_mm * px_per_mm)
+    dv = 1.0 / (math.pi * diameter_mm * px_per_mm * np.maximum(nz, 1e-6))
+    c, rough, tn = rope_shade(u, v, look, maps, age, care, np.abs(nz), (du, dv), legacy)
     # tangent frame: T along the rope (x), B round it, N out
-    tx, ty = tn[..., 0] * nstr, tn[..., 1] * nstr
+    tx, ty = tn[..., 0], tn[..., 1]
     Nx = tx
     Ny = ny + (-ty) * nz
     Nz = nz - (-ty) * ny

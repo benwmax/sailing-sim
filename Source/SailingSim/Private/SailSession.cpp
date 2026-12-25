@@ -100,6 +100,9 @@ FSailSessionConfig USailSessionSubsystem::MakeDefault()
 	C.LaunchSpot = Save->bHasLast && Save->Last.World == C.World ? Save->Last.LaunchSpot : 0;
 	ApplyPreset(C.Conditions, Presets()[0]);
 	C.bFreeSail = USailingSettings::Get()->IsFreeSailChoice();
+	// The player's own difficulty, as MakeLesson takes it: the config's default (Easy) used to stand, so Title > Sail
+	// preselected Easy on the Mode screen and cast off saved it over a Realistic player's choice (PC, Dec 17 2026).
+	C.bEasy = USailingSettings::Get()->Difficulty == ESailingDifficulty::Easy;
 	return C;
 }
 
@@ -212,11 +215,12 @@ FString USailSessionSubsystem::CompassPoint(float Degrees)
 
 int32 USailSessionSubsystem::PassageWorld(int32 World)
 {
-	return World == 3 ? 3 : 2;
+	return World == 3 || World == 5 ? World : 2;
 }
 
 int32 USailSessionSubsystem::PassageStartSpot(int32 World, int32 ChosenSpot)
 {
+	if (World == 5) return 0; // off Fowey Rocks
 	if (World != 3) return ChosenSpot;
 	// Marseille: the passage's first waypoint is the Vieux-Port entrance; start on its launch spot, outbound.
 	const TArray<SailCatalog::FSpot>& Spots = SailCatalog::Spots(3);

@@ -17,12 +17,13 @@ FString FLakeData::DefaultDirectory()
 bool FLakeData::Load(const FString& Directory, const FString& Name)
 {
 	TArray<uint8> HeightBytes;
+	Tides = Sailing::FTideModel();
 	bStreamed = false;
 	if (!FFileHelper::LoadFileToArray(HeightBytes, *(Directory / (Name + TEXT(".height")))) || !Terrain.LoadHeight(HeightBytes.GetData(), HeightBytes.Num()))
 	{
 		// World streaming (docs/world-streaming): a streamed world has its heights in <Name>.tiles; FWorldStreamer reads
 		// the tiles around the boat into Terrain (empty until then).
-		if (!FPaths::FileExists(Directory / (Name + TEXT(".tiles"))))
+		if (!FPaths::FileExists(Directory / (Name + TEXT(".tiles"))) && !FPaths::FileExists(Directory / (Name + TEXT(".regions.json"))))
 		{
 			SAIL_LOG(Warning, TEXT("Lake %s: no terrain in %s"), *Name, *Directory);
 			return false;
@@ -87,8 +88,31 @@ bool FLakeData::Load(const FString& Directory, const FString& Name)
 		(*Climate)->TryGetNumberField(TEXT("mistral_from_deg"), MistralFromDeg);
 	}
 	const TSharedPtr<FJsonObject>* HazeObj = nullptr;
+	AtmosphereProfile = {};
+	ShoreResponse = FLinearColor::Transparent;
+	const TSharedPtr<FJsonObject>* Edge = nullptr;
+	if (Root->TryGetObjectField(TEXT("shore_water"), Edge) && Edge && Edge->IsValid())
+	{
+		auto Amount = [&](const TCHAR* Key)
+		{
+			float Value = 0.f;
+			(*Edge)->TryGetNumberField(Key, Value);
+			return FMath::Clamp(Value, 0.f, 1.f);
+		};
+		ShoreResponse = FLinearColor(Amount(TEXT("bank_wash")), Amount(TEXT("bed_clarity")),
+			Amount(TEXT("dock_shelter")), Amount(TEXT("rock_turbulence")));
+	}
 	if (Root->TryGetObjectField(TEXT("haze"), HazeObj) && HazeObj && HazeObj->IsValid())
 	{
+		auto ReadShare = [&](const TCHAR* Key, float& Value)
+		{
+			(*HazeObj)->TryGetNumberField(Key, Value);
+			Value = FMath::Clamp(Value, 0.f, 1.f);
+		};
+		ReadShare(TEXT("fair_cloud_mix"), AtmosphereProfile.FairCloudMix);
+		ReadShare(TEXT("deck_variation"), AtmosphereProfile.DeckVariation);
+		ReadShare(TEXT("aerosol_share"), AtmosphereProfile.AerosolShare);
+		ReadShare(TEXT("horizon_glow"), AtmosphereProfile.HorizonGlow);
 		(*HazeObj)->TryGetNumberField(TEXT("fog_scale_height_m"), FogScaleHeightM);
 		(*HazeObj)->TryGetNumberField(TEXT("far_plane_km"), FarPlaneKm);
 	}
@@ -105,6 +129,7 @@ bool FLakeData::Load(const FString& Directory, const FString& Name)
 		Anchor = Sailing::FGeoAnchor::ForWorld(TCHAR_TO_UTF8(*Name));
 		SAIL_LOG(Warning, TEXT("Lake %s: no tmerc projection in the header, using the build script's centre"), *Name);
 	}
+	Root->TryGetNumberField(TEXT("arrival_radius_m"), ArrivalRadiusM);
 	const TArray<TSharedPtr<FJsonValue>>* PassageArray = nullptr;
 	if (Root->TryGetArrayField(TEXT("passage"), PassageArray))
 	{
@@ -157,6 +182,8 @@ bool FLakeData::Load(const FString& Directory, const FString& Name)
 		FLakeDock Dock;
 		Dock.Points = ReadPoints(O->GetArrayField(TEXT("points")));
 		Dock.Kind = O->GetStringField(TEXT("kind"));
+		O->TryGetStringField(TEXT("guest"), Dock.GuestPort);
+		O->TryGetBoolField(TEXT("access"), Dock.bAccess);
 		Dock.bClosed = Dock.Points.Num() > 3 && FVector2D::Distance(Dock.Points[0], Dock.Points.Last()) < 0.05;
 		if (Dock.Points.Num() >= 2) Docks.Add(MoveTemp(Dock));
 	}
@@ -182,12 +209,24 @@ bool FLakeData::Load(const FString& Directory, const FString& Name)
 		}
 	}
 	LoadCoast(*Root, Directory, Name);
+	bool bOceanCurrent = false;
+	if (Root->TryGetBoolField(TEXT("ocean_current"), bOceanCurrent) && bOceanCurrent)
+	{
+		TArray<uint8> Stream;
+		if (!FFileHelper::LoadFileToArray(Stream, *(Directory / (Name + TEXT(".stream"))))
+			|| !Tides.LoadOceanCurrent(Stream.GetData(), Stream.Num()))
+		{
+			SAIL_LOG(Warning, TEXT("Lake %s: missing or invalid ocean current"), *Name);
+			return false;
+		}
+	}
 	LoadHouses(Directory / (SourceFor(TEXT("houses")) + TEXT(".houses")));
 	LoadCrowns(Directory / (SourceFor(TEXT("crowns")) + TEXT(".crowns")));
 	if (!FParse::Param(SailingArgs::Dev(), TEXT("SailingNoPiers"))) LoadPiers(Directory / (SourceFor(TEXT("piers")) + TEXT(".piers")));
 	FarLights.Load(Directory / (Name + TEXT(".farlights.json")));
 	if (Marina.Load(FPaths::Combine(Directory, Name + TEXT(".marina.json"))))
 	{
+		Marina.TilePrefix = FMarina::TileKey(Name);
 		Marina.PlaceRamps([this](double X, double Y) { return Terrain.HeightAt(X, Y); });
 		// The ground under each slab is the slab (5 cm under it, so the terrain and the concrete don't fight), kerbs
 		// included, cut into the bank or built up to it, returning to the bank over 1.5 m past the kerbs (docs/ramp-cut).
@@ -431,6 +470,9 @@ void FLakeData::LoadCrowns(const FString& Path)
 void FLakeData::BuildObstacles()
 {
 	Obstacles.clear();
+	GuestQuay.Reset();
+	const bool Bimini = FileName == TEXT("MiamiBimini");
+	const FVector2D Bend = Bimini ? NorthBiminiBend() : FVector2D::ZeroVector;
 	const FBox2D MarinaBox = Marina.Bounds();
 	for (const FLakeDock& Dock : Docks)
 	{
@@ -439,6 +481,15 @@ void FLakeData::BuildObstacles()
 		for (int32 I = 1; I < Dock.Points.Num(); ++I)
 		{
 			Sailing::FObstacleSegment S;
+			if (Bimini && Dock.Kind == TEXT("pier") && !Dock.bClosed)
+			{
+				FVector2D A = Dock.Points[I-1], B = Dock.Points[I];
+				if (!Dock.GuestPort.IsEmpty() && (B-A).Size() > 1.)
+					GuestQuay.Add({A,B,Dock.GuestPort});
+				if (A.X > B.X) Swap(A,B);
+				if ((B-A).Size() > 75. && FMath::Min((A-Bend).Size(), (B-Bend).Size()) < 5.)
+					GuestQuay.Add({A,B,TEXT("North Bimini")});
+			}
 			S.AX = Dock.Points[I - 1].X; S.AY = Dock.Points[I - 1].Y;
 			S.BX = Dock.Points[I].X; S.BY = Dock.Points[I].Y;
 			// Breakwaters are rubble; open lines are drawn as 2 m walkways; closed outlines are the deck edge.
@@ -446,7 +497,7 @@ void FLakeData::BuildObstacles()
 			const bool bRock = Dock.Kind == TEXT("breakwater") || Dock.Kind == TEXT("groin") || Dock.Kind == TEXT("dike") || Dock.Kind == TEXT("seawall");
 			S.Radius = Dock.Width > 0.f ? (bRock ? 0.4 * Dock.Width : 0.5 * Dock.Width) : (Dock.Kind == TEXT("breakwater") ? 2.2 : (Dock.bClosed ? 0.25 : 1.0));
 			S.Bottom = -2.0;
-			S.Top = bRock ? FMath::Max(2.0, double(Dock.Crest)) : 0.8;
+			S.Top = Dock.bAccess ? 1.6 : bRock ? FMath::Max(2.0, double(Dock.Crest)) : 0.8;
 			Obstacles.push_back(S);
 		}
 	}
@@ -655,6 +706,109 @@ void FLakeData::LoadCoast(const FJsonObject& Root, const FString& Directory, con
 		Tides.bHasCurrent = FFileHelper::LoadFileToArray(CurrentBytes, *(Directory / (SourceFor(TEXT("current")) + TEXT(".current"))))
 			&& Tides.LoadCurrentField(CurrentBytes.GetData(), CurrentBytes.Num());
 	}
+}
+
+FVector2D FLakeData::NorthBiminiBend() const
+{
+	const auto P = Anchor.ToMap({25.751386, -79.288113});
+	return FVector2D(P.North, P.East);
+}
+
+FString FLakeData::BerthHint(EBerth State)
+{
+	switch (State)
+	{
+	case EBerth::Bank: return TEXT("Use the seaward guest face.");
+	case EBerth::Approach: return TEXT("Come alongside the guest pier");
+	case EBerth::Align: return TEXT("Line up parallel to the pier");
+	case EBerth::Slow: return TEXT("Slow below 1.5 kn to tie up");
+	case EBerth::Unsafe: return TEXT("Check keel clearance before tying up");
+	default: return {};
+	}
+}
+
+const FLakeData::FGuestFace* FLakeData::NearestGuestFace(FVector2D Here, double Range) const
+{
+	const FGuestFace* Found = nullptr;
+	for (const auto& Face : GuestQuay)
+	{
+		const FVector2D D = Face.B - Face.A;
+		const double T = FMath::Clamp(FVector2D::DotProduct(Here-Face.A,D) / D.SizeSquared(), 0., 1.);
+		const double Dist = (Here - (Face.A + T*D)).Size();
+		if (Dist < Range) { Found = &Face; Range = Dist; }
+	}
+	return Found;
+}
+
+FLakeData::EBerth FLakeData::GuestBerth(const Sailing::FBoatModel& Boat, std::vector<Sailing::FMooringLine>* Out) const
+{
+	using namespace Sailing;
+	if (Out) Out->clear();
+	if (GuestQuay.IsEmpty()) return EBerth::Away;
+	const Vec3 O = Boat.OriginPosition();
+	const FVector2D Here(O.X,O.Y);
+	const auto* Face = NearestGuestFace(Here, 45.);
+	if (!Face) return EBerth::Away;
+	if (!NearestGuestFace(Here, 6.)) return EBerth::Approach;
+	const FVector2D A = Face->A, Along = (Face->B-A).GetSafeNormal();
+	const double Length = (Face->B-A).Size();
+	const FVector2D Outward(-Along.Y, Along.X);
+	if (FVector2D::DotProduct(Here-A, Outward) < 0.) return EBerth::Bank;
+	if (Boat.GetState().Velocity.LengthXY() > 1.5*kKnot) return EBerth::Slow;
+	if (Boat.GetTelemetry().bCapsized || Boat.GetTelemetry().bAground || !Terrain.HasGroundAt(O.X,O.Y)
+		|| Terrain.DepthAt(O.X,O.Y) < Boat.GetConfig().Draft + .25) return EBerth::Unsafe;
+	const double H = Boat.GetState().Orientation.Heading();
+	if (FMath::Abs(FVector2D::DotProduct(Along, FVector2D(FMath::Cos(H), FMath::Sin(H)))) < .94) return EBerth::Align;
+
+	// Match the channel-facing cleats drawn between pairs of piles. One
+	// connection forward and one aft, each to a different pier cleat.
+	const int Bays = PierBays(Length);
+	const double Pitch = Length / Bays;
+	FMooringLine Pair[2];
+	double Reach[2] = {3.5,3.5};
+	int Used[2] = {-1,-1};
+	for (const Vec3& C : Boat.CleatPoints())
+	{
+		const Vec3 P = Boat.BodyToWorld(C);
+		const FVector2D Offset = FVector2D(P.X,P.Y) - A;
+		if (FVector2D::DotProduct(Offset,Outward) < .92) continue;
+		const int I = FMath::FloorToInt(FVector2D::DotProduct(Offset,Along) / Pitch);
+		if (I < 0 || I >= Bays) continue;
+		const FVector2D Q = A + Along*((I+.5)*Pitch) + Outward*.92;
+		const Vec3 AnchorPoint(Q.X,Q.Y,1.28 + Terrain.GetLevelBelowPool());
+		const double Distance = (P-AnchorPoint).Length();
+		const int Side = C.X > 0. ? 0 : 1;
+		if (Distance >= Reach[Side] || FMath::Abs(C.X) < .1) continue;
+		Reach[Side] = Distance;
+		Used[Side] = I;
+		Pair[Side] = {C, AnchorPoint, Distance + .12};
+	}
+	if (Used[0] < 0 || Used[1] < 0 || Used[0] == Used[1]) return EBerth::Approach;
+	if (Out) Out->assign(Pair, Pair+2);
+	return EBerth::Ready;
+}
+
+bool FLakeData::InArrivalArea(FVector2D Position) const
+{
+	return ArrivalRadiusM > 0 && !Passage.IsEmpty() && FVector2D::Distance(Position, Passage.Last().Value) <= ArrivalRadiusM;
+}
+
+bool FLakeData::TrySetBowAnchor(Sailing::FBoatModel& Boat) const
+{
+	using namespace Sailing;
+	const Vec3 Origin = Boat.OriginPosition();
+	if (!InArrivalArea({Origin.X, Origin.Y}) || !Boat.GetMooringLines().empty()
+		|| Boat.GetState().Velocity.LengthXY() > 1.5 * kKnot || Boat.GetTelemetry().bCapsized || Boat.GetTelemetry().bAground) return false;
+	FMooringLine Rode;
+	Rode.BodyPoint = Boat.CleatPoints().front();
+	const Vec3 Bow = Boat.BodyToWorld(Rode.BodyPoint);
+	if (!Terrain.HasGroundAt(Bow.X, Bow.Y)) return false;
+	const double Depth = Terrain.DepthAt(Bow.X, Bow.Y);
+	if (Depth < Boat.GetConfig().Draft * 1.2 || Depth > 10.0) return false;
+	Rode.Anchor = Vec3(Bow.X, Bow.Y, -Depth);
+	Rode.Length = 5.0 * (Depth + FMath::Max(0.0, Bow.Z));
+	Boat.GetMooringLines().push_back(Rode);
+	return true;
 }
 
 double LaunchSpotClearance(const TArray<FLakeDock>& Docks, double X, double Y)

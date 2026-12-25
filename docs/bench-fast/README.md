@@ -10,6 +10,19 @@ measurement is unchanged: the same 3 s warm-up, 12 s window and GPU slices, one 
 scripts/gate.sh --scope clouds --baseline Artifacts/visual-bench-<last>.csv
 ```
 
+## Mac benchmark audio and shutdown
+
+Timed Mac benchmarks skip the audio device by default. This avoids waiting on CoreAudio when its
+session service stops responding. Interactive play keeps audio enabled. For a benchmark that includes
+audio work, run `ARGS="-EnableSound" scripts/bench-mac.sh 20`. Keep the audio setting consistent when
+comparing frame times with older results.
+
+Both Mac benchmark scripts use `scripts/mac-bench-launch.sh`. Custom jobs already holding the Mac
+job lock can use `bash scripts/mac-bench-launch.sh 180 "$APP" -windowed -SailingBench=20`.
+The first argument covers startup, measurement and shutdown. A timeout returns 124 even if
+`bench.json` exists. Stop the batch on failure. The launcher asks only the tagged run to quit,
+then forces it to exit if it remains after five seconds. Test with `bash scripts/tests/mac-bench-launch.sh`.
+
 ## Timings
 
 Measured on Bean's M5 Pro, Oct 15 2026, same tree and build for each pair.

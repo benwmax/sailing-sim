@@ -3,10 +3,12 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "AutoTrim.h"
+#include "DockHoist.h"
 #include "DemoHelm.h"
 #include "EasyAssists.h"
 #include "CrewStation.h"
 #include "BoatModel.h"
+#include "HurricaneSound.h"
 #include "FixedStepper.h"
 #include "InputActionValue.h"
 #include "Drills.h"
@@ -14,6 +16,7 @@
 #include "Learning.h"
 #include "Career.h"
 #include "Navigation.h"
+#include "Voyage.h"
 #include "Logbook.h"
 #include "Replay.h"
 #include "SailCloth.h"
@@ -21,6 +24,7 @@
 #include "FilmMode.h"
 #include "CrewPose.h"
 #include "CrewMotion.h"
+#include "J22Tack.h"
 #include "CockpitEye.h"
 #include "CameraBuffet.h"
 #include "ChaseCamera.h"
@@ -38,7 +42,11 @@
 #include "ShipFrames.h"
 #include "ShipHandling.h"
 #include "Engine/StreamableManager.h"
+#include "BowSplit.h"
+#include "HR69Wipers.h"
 #include "SailboatPawn.generated.h"
+
+class UTexture2D;
 
 class UCameraComponent;
 class USpringArmComponent;
@@ -167,6 +175,28 @@ public:
 
 	/** Dock lines: tie up to the nearest dock (within reach of the cleats, nearly stopped), or cast off. */
 	bool ToggleDockLines();
+	struct FPassageTank
+	{
+		double Remaining = 1.;
+		void Run(double Throttle, double Split, double Seconds)
+		{
+			// Two engines share a tank. One reversing while the other
+			// runs ahead still burns fuel at the mean absolute setting.
+			const double Load = .5 * (FMath::Min(1., FMath::Abs(Throttle + Split)) + FMath::Min(1., FMath::Abs(Throttle - Split)));
+			Remaining = FMath::Max(0., Remaining - Load * Seconds / (12.*3600.));
+		}
+		double Fill()
+		{
+			const double Added = 1. - Remaining;
+			Remaining = 1.;
+			return Added;
+		}
+	};
+	double FuelPercent() const { return Tank.Remaining * 100.; }
+	bool StayPending() const { return IsAtGuestPier() && StayUntil > Boat.GetState().Time; }
+	bool IsAtGuestPier() const { return bGuestPier && IsTiedUp(); }
+	bool IsAtAnchor() const { return bBowAnchor && IsTiedUp(); }
+	bool HasWipers() const { return WiperParts.Num() == 6; }
 	bool IsTiedUp() const { return Boat.GetMooringLines().size() > 0; }
 
 	/** Starts a learning drill (positions the boat for docking drills). */
@@ -230,6 +260,8 @@ public:
 	/** Where the boat really is (map frame, m) and her heading (true, degrees). */
 	FVector2D GetMapPosition() const;
 	double GetHeadingTrueDeg() const;
+	double GetHeadingGridDeg() const;
+	double GetConvergenceDeg() const;
 	/** Takes a bearing with the hand-bearing compass on the charted object nearest the line of sight. */
 	bool TakeBearing();
 	/** Records a bearing on a charted object (what TakeBearing does once it has found one). */
@@ -306,6 +338,7 @@ public:
 	/** Where the stage's camera stands from her bow, in degrees: 0 ahead, 90 her starboard beam, -90 port, 180 astern. */
 	float GetShowroomViewBearing() const;
 	/** The meshes a boat's model loads (ModelMeshesFor's paths), for the showroom's async load. */
+	FSoftObjectPath DeckFittingsPath(Sailing::EBoatType Type) const;
 	TArray<FSoftObjectPath> ModelAssetPaths(Sailing::EBoatType Type) const;
 	/** The showroom spot (map m), where she is held. */
 	FVector2D GetShowroomSpot() const { return ShowroomSpot; }
@@ -334,11 +367,19 @@ public:
 	void ResetKeysClassic();
 	void AddLogEvent(const FString& Remarks);
 	/** The passage plan's next waypoint on the coast (index into the area's plan), or -1. */
-	int32 GetPassageIndex() const { return PassageIndex; }
+	int32 GetPassageIndex() const { return Voyage.Marks.IsEmpty() ? PassageIndex : Voyage.Next; }
+	const FVoyage& GetVoyage() const { return Voyage; }
+	bool CanPlanVoyage() const;
+	void VoyageCommand(FName Command);
+	bool IsVoyagePilotOn() const { return bVoyagePilot; }
+	FString VoyageSummary() const;
+	FString VoyageChoice() const;
+	FString VoyageEta() const;
 
 	/** Replays: each run (from a reset, a drill or a race start) is recorded; watch the last one (,) or sail against
 	 *  it as a ghost (Tab > Ghost). Photo mode (9) freezes the world for pictures. */
 	UPROPERTY() bool bGhost = false;
+	bool bClassicRopesForTests = false;
 	/** The gallery's whole boat (G3): a traffic-mode boat drawn as the player's (the hero J/22), set before spawning ends. */
 	UPROPERTY() bool bGalleryDisplay = false;  // a traffic-mode actor drawn translucent: the replay's boat
 	void BeginRun(const FString& Label);
@@ -446,7 +487,7 @@ private:
 	// and rudder meshes and the rig lines drawn from their sockets instead of the procedural hull and shapes.
 	// bOwnOutboard: the hull carries its own outboard (the pawn draws no stand-in box on the transom). bTravelerBridge: the
 	// cockpit has the light J/22's traveler bridge for the crew's feet (FCrewGround; the hero's track is on the sole).
-	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
+	struct FBoatModelMeshes { UStaticMesh* Hull = nullptr; UStaticMesh* Mast = nullptr; UStaticMesh* Boom = nullptr; UStaticMesh* Rudder = nullptr; UStaticMesh* Keel = nullptr; UStaticMesh* RudderBlade = nullptr; UStaticMesh* Interior = nullptr; UStaticMesh* Glass = nullptr; UStaticMesh* WiperLink = nullptr; UStaticMesh* WiperBlade = nullptr; UStaticMesh* TillerExt = nullptr; UStaticMesh* Wheel = nullptr; UStaticMesh* TillerBar = nullptr; UStaticMesh* Car = nullptr; UStaticMesh* Elevator = nullptr; UStaticMesh* Flap = nullptr; UStaticMesh* Wand = nullptr; UStaticMesh* Rigging = nullptr; UStaticMesh* Cockpit = nullptr; UStaticMesh* Transom = nullptr; TArray<UStaticMesh*> PlatformParts; UStaticMesh* Traveler = nullptr; UStaticMesh* SheetBlock = nullptr; UStaticMesh* ReturnBlock = nullptr; bool bOwnOutboard = false; bool bTravelerBridge = true; bool bMirrorTwinRudder = false; };
 	FBoatModelMeshes ModelMeshesFor(Sailing::EBoatType Type) const;
 	/** Whether this boat draws the rebuilt Catalina 22 (/Game/Boats/C22Hero, docs/c22-12) rather than the fleet model. */
 	bool UseC22Hero(Sailing::EBoatType Type) const;
@@ -602,11 +643,16 @@ private:
 	/** Visual V7: the cockpit view (the helm's eyes): a filtered copy of the boat's accelerations moves the head, it
 	 *  leans a little into the heel (bounded so the instruments stay readable and the horizon honest). */
 	bool bCockpit = false;
+	enum class EWalkArea : uint8 { None, Cabin, Stern };
+	EWalkArea WalkArea = EWalkArea::None;
+	FVector2D WalkPosition = FVector2D::ZeroVector;
 	FVector CockpitAccel = FVector::ZeroVector, CockpitPrevVel = FVector::ZeroVector, CockpitHead = FVector::ZeroVector;
 	float CockpitRoll = 0.f;
 	FCockpitEye CockpitEye;                  // docs/cockpit-tack/: the steadied eye through a crossing
 	float CockpitLastYaw = 0.f;
 	double CockpitLookedAt = -1e9;           // when the player last turned the view
+	void EnterWalk(EWalkArea Area);
+	friend class FHR69PlatformTest;
 	void UpdateCockpitCamera(float DeltaSeconds);
 	// Camera views slice 4 (ChaseCamera::MountFor): the mounted camera in use (Chase: none), placed in the world each frame
 	// by UpdateMountedCamera on the pawn's own Camera (photo mode opens from it, as from the others).
@@ -867,6 +913,22 @@ private:
 	double LogNm = 0.0;
 	double NextWatchUnix = 0.0;
 	int32 PassageIndex = -1;
+	FVoyage Voyage;
+	FString VoyageFile, VoyageWorld, VoyageNotice;
+	int32 Destination = 0;
+	double NextVoyageSave = 0.;
+	bool bRouting = false;
+	friend class FVoyageTakeoverTest;
+	bool bVoyagePilot = false;
+	Sailing::FAutopilot PassagePilot;
+	void SteerVoyage();
+	void ReleaseVoyagePilot();
+	mutable double ForecastAt = -1.;
+	mutable double ForecastDuration = 0.;
+	mutable FString VoyageFlow;
+	bool bConfirmClear = false;
+	bool bRestoringVoyage = false;
+	void SaveVoyage();
 	bool bWasAground = false, bWasCapsized = false, bWasTouching = false, bWasDrillComplete = false;
 	void SetChartOpen(bool bOpen);
 	SailingNav::FPlot Plot;
@@ -946,6 +1008,8 @@ public:
 	void HoldForTests(double TwaDeg, double WindKnots);
 	/** The autopilot's new true wind angle, sailing on (SailingSim.Visual.SheetClearance: through a tack or a gybe). */
 	void RetargetForTests(double TwaDeg) { DemoPilot.TargetTWADeg = TwaDeg; DemoBaseTwa = TwaDeg; }
+	/** Draws her ropes with the classic lay AI boats and ghosts use (BridgeSupports), for SailingSim.Visual.SheetClearanceClassic. */
+	void SetClassicRopesForTests(bool bOn) { bClassicRopesForTests = bOn; }
 	struct FRigLineSample { FVector A, B, Sag; float RadiusCm = 0.f; const TCHAR* Name = TEXT(""); TArray<FVector> Points; /* the drawn centreline */ };
 	const TArray<FRigLineSample>& GetRigLineSamples() const { return RigLineSamples; }
 	bool HasModelTravelerBridge() const { return bModelTravelerBridge; }
@@ -988,6 +1052,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> CarMaterial;
 	UPROPERTY() TObjectPtr<class UMaterialParameterCollection> BoatParameters;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ModelHull;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> J22HullMaterial;
 	bool bModelTravelerBridge = true; // FBoatModelMeshes::bTravelerBridge of the model drawn
 	// Rope physics (docs/rope-sim/): the player's boat's loose ropes from frame to frame (BoatModelVisuals.cpp).
 	TSharedPtr<struct FRopeLooseState> RopeLooseState;
@@ -1028,16 +1093,45 @@ private:
 	static constexpr double KeelWindRate = 0.25; // rad/s: her winch winds the plate up or down in about 4 s (the look only)
 	FVector WheelAxis = FVector::ForwardVector;  // boat frame, along the shaft toward the wheel box
 	float WheelRimRadiusCm = 0.f;                // the rim's centre line (WheelRim socket), 0 without a wheel part
+	/** The Veyrholm 69: her two wheels (one at each helm, no WheelHub) and the helm console's live instruments (one
+	 *  material drives both helms and the companionway repeaters: heading, speed, apparent wind speed and angle). */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> HelmWheels;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> HelmInstruments;
 	/** Graphics G6: what a keelboat wears tied up in her slip (build_berthed.py: furled jib, sail cover, dock lines, fenders),
 	 *  shown instead of the sails, mast and running rig while bSailsStowed. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> StowedDress;
+	bool bBowAnchor = false;
+	bool bGuestPier = false;
+	double StayUntil = -1.;
+	FPassageTank Tank;
+	bool bPassageFuel = false;
+	void MarinaStay();
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> GuestLines;
+	void DrawGuestLines();
 	bool bSailsStowed = false;
+	/** Cast off from her slip: furled until she is clear (DockHoist.h, Dec 17 2026: hoisted with the lines, a following wind pinned her). */
+	Sailing::FHoistAfterCastOff HoistAfterCastOff;
 	bool bStowedShown = false;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> TravelerCar;
 	// Sunfish deck gear: TravelerCar is the kit's snap hook on the bridle (its bite this far above its eye), not a car.
 	bool bTravelerHook = false;
 	static constexpr float TravelerHookBiteCm = 5.35f;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> MastMaterial;
+	/** The Veyrholm 69's modelled mainsheet blocks (boom swivel and car), set by HR69Rig::FTackle each frame. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ClosedTransom;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> WiperParts;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> WipeHistory;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Windscreen;
+	HR69Wipers::FDrive Wipers;
+	double WiperDemoTime = -1.;
+	void UpdateWipers(float DeltaSeconds);
+
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PlatformParts;
+	double PlatformPhase = 0.;
+	void UpdatePlatform(float DeltaSeconds);
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> UpperSheetBlock;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LowerSheetBlock;
+	/** The mast's bending materials: the spar's slot (and on the Veyrholm 69 every slot: terminals and isolators bend too). */
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> MastMaterials;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> RigLines;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Drips;   // rain deck: falling drips (M_Spray quads)
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> BowWave;   // spray hull: the bow wave's curl (world space)
@@ -1053,6 +1147,9 @@ private:
 	// Graphics G8: where the crew's hands hold the tiller extension, the mainsheet and the jib sheet (boat frame, cm), set
 	// by UpdateCrewFigures for the rig lines; the mainsheet's block on the car from the last UpdateModelRig.
 	TOptional<FVector> HelmGripCm, MainGripCm, JibGripCm;
+	// docs/j22-tack-prototype/: the opt-in tack (-SailingTackPrototype) and the jib tails it puts in the trimmer's hands.
+	FJ22Tack CrewTack;
+	FVector TackTail[2] = { FVector::ZeroVector, FVector::ZeroVector };
 public:
 	/** #612 follow-up: the tiller extension's hinge and free end as last drawn (boat frame, cm), unset with none. */
 	TOptional<FVector> GetTillerExtensionTipCm() const { return TillerExtensionTipCm; }
@@ -1132,9 +1229,10 @@ private:
 	double WetLineZ = -1e9;   // world cm: the highest recent water at the hull, drying back down
 	float DeckWetness = 0.f;
 	float PuddleLevel = 0.f;    // rain deck: 0..1, how full the deck's low spots are (fills with rain, drains and dries)
-	struct FDrip { FVector P, V; float KillZ, Seed; };
+	struct FDrip { FVector P, V; float KillZ, Seed; float Size = 0.015f; };   // (Size: deck runoff's drops are bigger)
 	TArray<FDrip> DripList;
 	float DripClock = 0.f;
+	float RunoffClock = 0.f;   // deck runoff (DeckRunoff.h): drops owed off the lee rail and the transom
 	float SprayWetness = 0.f;   // spray hull: 0..1, the topsides wetted by the bow wave and slams, drying in about 40 s
 	/** Storm look 2 (docs/storm-look/green-water/): the sheet of water streaming over the deck after a sea comes aboard
 	 *  (0..1, draining in a couple of seconds; MPC_Boat Wash) and which rail it came over (-1 port, +1 starboard, 0 the bow). */
@@ -1142,6 +1240,7 @@ private:
 	float WashSide = 0.f;
 	FVector LastBowM = FVector::ZeroVector;
 	bool bHasLastBow = false;
+	Sailing::FSlamTrail SlamTrails[4];   // bow split (BowSplit.h): each hull's slam pulse over the last 1.6 s, read aft along her side
 	bool bRigLinesBuilt = false;
 	/** Rig lines: each section's lines as last uploaded (A, B and the mid-span sag per line, boat frame cm). */
 	TArray<FVector> RigLineKeys[3];
@@ -1193,6 +1292,8 @@ private:
 	TArray<FSailObstacle> JibSailObstacles; // the jib's, where it sheets inside the shrouds: without them (UpdateModelRig)
 	bool bJibInsideShrouds = false;
 	TArray<FRigLineSample> RigLineSamples;
+	/** The classic lay's sideways step: the direction (her frame) each line last stepped round a sailor (one side kept through a tack). */
+	TMap<FString, FVector> ClassicSideKept;
 	double WaterSurfaceZ = 0.0; // cm
 	FVector StartLocation = FVector::ZeroVector;   // the map frame, cm (SailingFrame::ToMapCm)
 	/** World streaming, measuring: -SailingRun slides the world under the player's boat (UpdateRun). */
@@ -1281,6 +1382,7 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> SoundComponent;
 	UPROPERTY(Transient) TObjectPtr<USailingSynthWave> Synth;
+	SailingSound::FRoarCaptions RoarCaptions;
 	/** Visual V7: recorded samples that replace synth voices (one looping component per ESailingCue found). */
 	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> SampleCues;
 	void StartSampleLayer();

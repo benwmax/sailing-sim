@@ -395,6 +395,13 @@ void AGalleryStage::ApplyFraming(bool bKeepAngle)
 	O.MinPitchDeg = -80.f;
 	O.MaxPitchDeg = 10.f;
 	O.YawDeg = 135.f + 180.f;      // the three-quarter view
+	// Start outside the starboard glazing so the retaining lip is visible.
+	if (Item.Mesh.GetAssetName().EndsWith(TEXT("_CabinPortlight")) ||
+		Item.Mesh.GetAssetName().EndsWith(TEXT("_BronzePortlight")))
+	{
+		O.YawDeg = -106.f;
+		O.PitchDeg = -10.f;
+	}
 	O.SpinDegPerSec = bAutoSpin ? 6.f : 0.f;   // the screen's Auto spin
 	O.SpinIdleSeconds = 4.f;
 	O.EaseSeconds = 0.4f;
@@ -723,6 +730,12 @@ AGalleryStage* AGalleryStage::OpenFromArgs(APlayerController* PC)
 	{
 		if (Arg.StartsWith(TEXT("Lod"))) { S->DetailMode = EGalleryDetail::Lod; S->DetailLod = FCString::Atoi(*Arg.Mid(3)); }
 		else S->DetailMode = Arg == TEXT("Fallback") ? EGalleryDetail::Fallback : Arg == TEXT("Light") ? EGalleryDetail::LightTwin : Arg == TEXT("Far") ? EGalleryDetail::FarTwin : EGalleryDetail::Auto;
+	}
+	// Reproducible full-frame captures of a component without the menu panel.
+	if (FParse::Param(SailingArgs::Dev(), TEXT("SailingGalleryStill")))
+	{
+		S->bAutoSpin = false;
+		S->PanelShare = 0.f;
 	}
 	if (Item) S->Show(*Item);
 	FString Cmp, A, B;

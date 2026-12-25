@@ -1,5 +1,33 @@
 # Haze and far water (Wide World Rendering PR 4)
 
+## Regional sky settings
+
+Use the optional `haze` object in a location's terrain metadata and its generator.
+All four values are fractions from 0 to 1. The examples come from Ray Hubbard.
+
+| Field | Default | Example | Effect |
+| --- | ---: | ---: | --- |
+| `fair_cloud_mix` | 0 | 0.95 | Varies cell height, wind distortion, edge transparency and low-sun saturation |
+| `deck_variation` | 0 | 0.95 | Varies diffuse light through closed stratus, fading in heavy rain |
+| `aerosol_share` | 0.30 | 0.44 | Moves a share of daytime haze from surface fog into sky scattering |
+| `horizon_glow` | 0 | 0.42 | Adds forward scattering at low sun angles in the natural look |
+
+The weather map computes coverage after reshaping the cells, so the same map
+drives the cloud field and sun visibility. The live and cached shaders share
+`Drift.xy` for motion and `Drift.zw` for cloud and deck variation. Keep both
+`build_cloud_layers` and `build_cloud_cache` up to date when changing the
+shared shader. The Low tier uses the simpler sky and skips the layered effects.
+Verify an open lake, a tree line and a backlit sail at a fixed date and wind.
+Check both the storm preset and a fully closed deck before reusing a profile.
+
+All layered skies use the softer fair-weather density model. At zero
+`fair_cloud_mix` its weight is 48%. At one it fully replaces the steep edge
+ramp. Active fronts and closed decks skip this blend. Only profiled sites
+get the additional distortion in the weather map. It runs before the
+coverage calculation so the sun visibility query sees the same outlines.
+The low-sun saturation adjustment affects the whole view, including sails
+and water. It fades out at 13 degrees above or 3 degrees below the horizon.
+
 How far you can see, and what is out there: the haze at range, a clear mistral day, the water reaching the far coast,
 and the mountains beyond the far ring.
 

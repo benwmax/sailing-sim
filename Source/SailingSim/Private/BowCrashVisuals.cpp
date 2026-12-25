@@ -6,6 +6,10 @@
 // slap's sound.
 
 #include "WaterSurface.h"
+#include "BowSplitSwitch.h"
+#include "BowImpactSwitch.h"
+#include "SlenderSheetsSwitch.h"
+#include "SprayPolish.h"
 #include "SailboatPawn.h"
 #include "SailingFrame.h"
 #include "SailingSim.h"
@@ -24,6 +28,90 @@ namespace BowCrashLocal
 		TEXT("Bow crash kit (1 on, 0 off): slams along every hull, spray wings along the flare, the curl jumping, the wake grid's ring and foam, side slaps."));
 
 	constexpr double kReachM = 120.0;   // boats farther from the camera have no strip (as UpdateSpray's)
+}
+
+namespace BowSplitLocal
+{
+	// The Christmas V1 bow pass (docs/bow-split/, BowSplit.h). 0 ships the bow crash kit's bow as it was.
+	int32 GBowSplit = 1;
+	int32 GMediumBowSpray = 0;
+	FAutoConsoleVariableRef CVarMediumBowSpray(TEXT("sailing.MediumBowSpray"), GMediumBowSpray,
+		TEXT("Medium bow spray (1 on, 0 off, the default): a 300-quad spray pool on Medium for the player's bow (docs/bow-split/)."));
+	FAutoConsoleVariableRef CVarBowSplit(TEXT("sailing.BowSplit"), GBowSplit,
+		TEXT("Bow split (1 on, 0 off): the cleft at the stem, the curl peeling down both shoulders earlier, the slam's crest running aft, heel-sided spray and windblown mist."));
+}
+
+bool SailingBowSplit::MediumBowSpray()
+{
+	static SailingArgs::FOnce ArgOnce;
+	if (ArgOnce.Take())
+	{
+		int32 V = 0;
+		if (FParse::Value(SailingArgs::Dev(), TEXT("SailingMediumBowSpray="), V)) BowSplitLocal::GMediumBowSpray = V;
+	}
+	return BowSplitLocal::GMediumBowSpray != 0;
+}
+
+bool SailingBowSplit::On()
+{
+	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicBowSplit"));
+	return BowSplitLocal::GBowSplit != 0 && !ClassicArg.Get() && AWaterSurface::BowCrashOn();
+}
+
+namespace SlenderSheetsLocal
+{
+	// Slender-hull sheets (SlenderSheets.h). 0 gives a catamaran's hulls the keelboat's wall and wing sheets, as before.
+	int32 GSlenderSheets = 1;
+	FAutoConsoleVariableRef CVarSlenderSheets(TEXT("sailing.SlenderSheets"), GSlenderSheets,
+		TEXT("Slender-hull sheets (1 on, 0 off): a catamaran's slender hulls throw a low, short-lived sheet that tears into drops and mist, not the keelboat's standing wall."));
+}
+
+bool SailingSlenderSheets::On()
+{
+	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicSlenderSheets"));
+	return SlenderSheetsLocal::GSlenderSheets != 0 && !ClassicArg.Get();
+}
+
+namespace BowImpactLocal
+{
+	// Bow impact timing (BowImpact.h). 0 throws every slam's water at the contact, as the bow split did.
+	int32 GBowImpact = 1;
+	FAutoConsoleVariableRef CVarBowImpact(TEXT("sailing.BowImpact"), GBowImpact,
+		TEXT("Bow impact timing (1 on, 0 off): a hard slam's drops and mist leave as the bow buries, a beat after the contact's jet; a bow falling back from the air throws more."));
+	TMap<TWeakObjectPtr<const AActor>, Sailing::FBowPlungeQueue> Queues;
+}
+
+bool SailingBowImpact::On()
+{
+	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicBowImpact"));
+	return BowImpactLocal::GBowImpact != 0 && !ClassicArg.Get() && SailingBowSplit::On();
+}
+
+Sailing::FBowPlungeQueue& SailingBowImpact::QueueFor(const AActor* Boat)
+{
+	return BowImpactLocal::Queues.FindOrAdd(TWeakObjectPtr<const AActor>(Boat));
+}
+
+void SailingBowImpact::Prune(const TSet<const AActor*>& Keep)
+{
+	for (auto It = BowImpactLocal::Queues.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || !Keep.Contains(It.Key().Get())) It.RemoveCurrent();
+	}
+}
+
+namespace SprayPolishLocal
+{
+	// Spray polish (SprayPolish.h). 0 draws the spray quads as SprayQuadFor makes them.
+	int32 GSprayPolish = 1;
+	FAutoConsoleVariableRef CVarSprayPolish(TEXT("sailing.SprayPolish"), GSprayPolish,
+		TEXT("Spray polish (1 on, 0 off): near bow sheets and drops capped in size and aspect, sheets drawn softer, their ink kept."));
+}
+
+bool SailingSprayPolish::On()
+{
+	static SailingArgs::FCachedFlag ClassicArg(TEXT("SailingClassicSprayPolish"));
+	return SprayPolishLocal::GSprayPolish != 0 && !ClassicArg.Get();
 }
 
 bool AWaterSurface::BowCrashOn()
@@ -114,6 +202,12 @@ void AWaterSurface::UpdateBowCrash(float DeltaSeconds)
 				BowCrashStats.Seconds, BowCrashStats.Entries, BowCrashStats.Slaps, BowCrashStats.MaxClosing, BowCrashStats.Emitted, BowCrashStats.Refused);
 		}
 		BowCrashStats = FBowCrashStats();
+	}
+	// Bow impact timing: the waiting plunges of boats gone out of reach (or removed) are dropped with their strips.
+	{
+		TSet<const AActor*> Keep;
+		for (const TWeakObjectPtr<AActor>& W : Seen) if (W.IsValid()) Keep.Add(W.Get());
+		SailingBowImpact::Prune(Keep);
 	}
 	// Boats gone out of reach (or removed) start afresh when they come back.
 	for (auto Iter = BowCrashStrips.CreateIterator(); Iter; ++Iter)

@@ -3,8 +3,10 @@
 #include "CourseMarks.h"
 #include "SailingAngles.h"
 #include "Algo/AnyOf.h"
+#include "HR69Walk.h"
 #include "CrewOutfit.h"
 #include "SailingFrame.h"
+#include "WorldKit.h"
 #include "BenchRunner.h"
 #include "PerfScopes.h"
 #include "SailingHUD.h"
@@ -30,6 +32,7 @@
 #include "SailingSettings.h"
 #include "WaterSurface.h"
 #include "SailingAudio.h"
+#include "SoundCaptions.h"
 #include "SailingEnvironment.h"
 #include "RainBlur.h"
 #include "TrafficManager.h"
@@ -104,12 +107,13 @@ namespace
 	bool IsButtonAction(FName Action)
 	{
 		return Action == TEXT("WingOnWing") || Action == TEXT("ToggleLearning") || Action == TEXT("ToggleDifficulty")
-			|| Action == TEXT("ToggleHud") || Action == TEXT("ResetBoat") || Action == TEXT("Menu") || Action == TEXT("GameMenu") || Action == TEXT("ControlsCard") || Action == TEXT("DockLines") || Action == TEXT("BackJib")
+			|| Action == TEXT("ToggleHud") || Action == TEXT("ResetBoat") || Action == TEXT("Menu") || Action == TEXT("GameMenu") || Action == TEXT("ControlsCard") || Action == TEXT("DockLines") || Action == TEXT("MarinaStay") || Action == TEXT("BackJib")
 			|| Action == TEXT("MenuUp") || Action == TEXT("MenuDown") || Action == TEXT("MenuLeft") || Action == TEXT("MenuRight")
 			|| Action == TEXT("Spinnaker") || Action == TEXT("Reef") || Action == TEXT("Board") || Action == TEXT("Righting") || Action == TEXT("EngineNeutral")
 			|| Action == TEXT("Chart") || Action == TEXT("Bearing") || Action == TEXT("Gps") || Action == TEXT("ClearPlot") || Action == TEXT("Wrist")
 			|| Action == TEXT("CoachWhy") || Action == TEXT("LastTip") || Action == TEXT("LessonSteps")
 			|| Action == TEXT("Logbook") || Action == TEXT("Replay") || Action == TEXT("Photo") || Action == TEXT("PhotoShot")
+			|| Action == TEXT("Wipers") || Action == TEXT("WiperSpeed")
 			|| Action == TEXT("CockpitView") || Action == TEXT("ChangeView") || Action == TEXT("CrewAction") || Action == TEXT("TravellerDump") || Action == TEXT("Station")
 			|| Action == TEXT("PhotoRollReset") || Action == TEXT("PhotoToBoat") || Action == TEXT("PhotoOrbit") || Action == TEXT("PhotoHideUI")
 			|| Action == TEXT("PhotoBack") || SailingBindings::IsPhotoPanelAction(Action)
@@ -295,6 +299,7 @@ UStaticMeshComponent* ASailboatPawn::AddRod(const Vec3& A, const Vec3& B, double
 
 void ASailboatPawn::SetBoat(int32 Type)
 {
+	if (WalkArea != EWalkArea::None) SetCockpitView(false);
 	CameraShoreLiftCm = 0.f;   // #498: a new boat (another arm, another socket) eases onto its own shore floor
 	const double StartSeconds = FPlatformTime::Seconds();
 	const EBoatType BoatType = EBoatType(FMath::Clamp(Type, 0, int32(EBoatType::Count) - 1));
@@ -317,6 +322,7 @@ void ASailboatPawn::SetBoat(int32 Type)
 	{
 		if (GM->GetLake().IsLoaded())
 		{
+			if (GM->GetLake().bStreamed) Boat.SetPassageAnchor(GM->GetLake().Anchor);
 			Boat.SetTerrain(&GM->GetLake().Terrain);
 			Boat.SetObstacles(&GM->GetLake().Obstacles);
 		}
@@ -416,10 +422,21 @@ void ASailboatPawn::RebuildBoatVisuals()
 {
 	for (USceneComponent* Part : BoatParts) if (Part) Part->DestroyComponent();
 	BoatParts.Reset();
+	J22HullMaterial = nullptr;
 	// The berthed dress was one of those parts: a boat without one (drawn from her config, or a ship) must not keep the last
 	// one's pointer, and what the tick last showed for it starts again (the sails are shown again below).
 	StowedDress = nullptr;
 	bStowedShown = false;
+	HelmInstruments = nullptr;
+	HelmWheels.Reset();
+	WiperParts.Reset();
+	Wipers = {};
+	Windscreen = nullptr;
+	WipeHistory = nullptr;
+	WiperDemoTime = -1.;
+	ClosedTransom = nullptr;
+	PlatformParts.Reset();
+	PlatformPhase = 0.;
 	RudderPivots.Reset();
 	RudderAxes.Reset();
 	Crew.Reset();
@@ -438,7 +455,8 @@ void ASailboatPawn::RebuildBoatVisuals()
 	WheelAxis = FVector::ForwardVector;
 	WheelRimRadiusCm = 0.f;
 	bTravelerHook = false;
-	MastMaterial = nullptr;
+	UpperSheetBlock = LowerSheetBlock = nullptr;
+	MastMaterials.Reset();
 	RigLines->ClearAllMeshSections();
 	bRigLinesBuilt = false;
 	RigLineKeys[0].Reset();
@@ -456,6 +474,14 @@ void ASailboatPawn::RebuildBoatVisuals()
 		uint32 Seed = bTrafficBoat && !bGhost ? GetUniqueID() * 7919u + 1u : 0u;
 		FParse::Value(SailingArgs::Dev(), TEXT("SailingLiverySeed="), Seed);
 		Livery = SampleBoatLivery(int32(Boat.GetConfig().Type), Seed);
+		if (Boat.GetConfig().Type == EBoatType::HR69)
+		{
+			Livery.bTeak = true;
+			Livery.bSparPainted = true;
+			Livery.Spar = FLinearColor(.80f, .80f, .78f);
+			Livery.Teak = FLinearColor(.44f, .29f, .165f);
+			Livery.Boot = Livery.Cove = FLinearColor(.009f, .037f, .128f);
+		}
 		CrewSeed = Seed;
 	}
 	// Boat skins (docs/skins): the skin this boat wears, over her class's livery: the Customize screen's preview, else
@@ -464,11 +490,10 @@ void ASailboatPawn::RebuildBoatVisuals()
 		const int32 SkinType = int32(Boat.GetConfig().Type);
 		if (bSkinPreview) { Skin = PreviewSkin; bHasSkin = true; }
 		else bHasSkin = !bTrafficBoat && !bGhost && BoatSkinStore::Active(SkinType, Skin);
-		if (bHasSkin)
-		{
-			Skin.ApplyTo(Livery, SkinType);
-			Skin.RopeColumns(SkinRopeColumns);
-		}
+		if (bHasSkin) Skin.ApplyTo(Livery, SkinType);
+		// A reused pawn may still hold the previous boat's skin.
+		static const FBoatSkin DefaultSkin;
+		(bHasSkin ? Skin : DefaultSkin).RopeColumns(SkinRopeColumns);
 	}
 	const FBoatModelMeshes Model = ModelMeshesFor(Boat.GetConfig().Type);
 	bModelTravelerBridge = Model.bTravelerBridge;
@@ -487,6 +512,15 @@ void ASailboatPawn::RebuildBoatVisuals()
 	else
 	{
 		BuildHullMesh();
+	}
+	if (Model.Hull || bShipOutsideModel)
+	{
+		const FSoftObjectPath Fittings = DeckFittingsPath(Boat.GetConfig().Type);
+		if (Fittings.IsValid())
+		{
+			if (UStaticMesh* Mesh = Cast<UStaticMesh>(Fittings.TryLoad()))
+				AddModelPart(Mesh, BoatRoot, FVector::ZeroVector);
+		}
 	}
 
 	const FBoatConfig& C = Boat.GetConfig();
@@ -673,25 +707,28 @@ void ASailboatPawn::RebuildBoatVisuals()
 	bTelltalesBuilt = false;
 	for (UStaticMeshComponent* T : JibTelltales) T->SetVisibility(false);
 	for (UStaticMeshComponent* T : LeechTelltales) T->SetVisibility(false);
-	// Per-class sail layouts (Visual V7): the Sunfish's striped sail, the Hobie's coloured panels and seven full battens,
+	// Per-class sail layouts (Visual V7): the Sunfish's striped sail, the Hobie's coloured panels and full battens,
 	// tri-radial cruising and racing multihull mains with full battens, the ILCA's three short battens; the maxi's black
 	// membrane main with six full battens (Layout 4: fibre paths from the corners, a few wide panels).
 	// Sails look (docs/sails-look): each class's cloth width (the crosscut panels, the Sunfish's and Hobie's colour bands)
 	// and whether its jib carries a clear window (the club keelboats').
-	struct FSailLayout { float Layout, Battens, Full, PanelWidth = 0.9f, JibWindow = 0.f; };
+	struct FSailLayout { float Layout, Battens, Full, PanelWidth = 0.9f, JibWindow = 0.f, JibBattens = 0.f, Cut = 0.f; };
 	auto LayoutFor = [](EBoatType T) -> FSailLayout
 	{
 		switch (T)
 		{
 		case EBoatType::Sunfish: return { 1.f, 0.f, 0.f, 0.42f };
 		case EBoatType::ILCA7: return { 0.f, 3.f, 0.f, 0.72f };
-		case EBoatType::Hobie16: return { 2.f, 7.f, 1.f, 0.85f };
+		case EBoatType::Hobie16: return { 2.f, 8.f, 1.f, 0.85f, 0.f, 4.f };
 		case EBoatType::Corsair880: return { 3.f, 5.f, 1.f, 0.9f };
-		case EBoatType::Lagoon42: return { 3.f, 5.f, 1.f, 1.0f };
-		case EBoatType::Catalina22: return { 0.f, 4.f, 0.f, 0.9f, 1.f };
+		case EBoatType::Lagoon42: return { 3.f, 6.f, 1.f, 1.0f, 0.f, 0.f, 3.f };
+		case EBoatType::Catalina22: return { 0.f, 3.f, 0.f, 0.9f, 1.f, 0.f, 1.f };
 		case EBoatType::Catalina30: return { 0.f, 4.f, 0.f, 1.0f, 1.f };
+		// Furling membrane. The main pockets run up the mast, the jib's along the stay.
+		case EBoatType::HR69: return { 6.f, 6.f, 1.f, 1.86f, 0.f, 4.f };
 		case EBoatType::Maxi: return { 4.f, 6.f, 1.f, 3.4f };
-		case EBoatType::Bluebonnet: return { 0.f, 4.f, 0.f, 0.6f };   // a 1937 J: cotton, short battens, narrow cloths, no window
+		case EBoatType::Bluebonnet: return { 0.f, 4.f, 0.f, 16.75f * .0254f, 0.f, 0.f, 2.f }; // 18 inch cotton, 1.25 inch lap
+		case EBoatType::Moth: return { 0.f, 7.f, 1.f, .72f };
 		default: return { 0.f, 4.f, 0.f, 0.9f, 1.f };    // the J/22
 		}
 	};
@@ -710,6 +747,26 @@ void ASailboatPawn::RebuildBoatVisuals()
 	// ends) on High and Ultra; Medium and Low keep the plain path. -SailingNoSailDetail compares.
 	static SailingArgs::FCachedFlag NoSailDetailArg(TEXT("SailingNoSailDetail"));
 	const float SailDetail = USailingSettings::Get()->Quality >= ESailingQuality::High && !NoSailDetailArg.Get() ? 1.f : 0.f;
+	// Live sail material data: role (1 main, 2 jib, 3 spinnaker), hank
+	// count shared with the geometry, and the Moth's film construction.
+	// Reset these on every refit, including switches to a different class.
+	const bool bSuitDetail = !bTrafficBoat && !bGhost && SailDetail > 0.f
+		&& FilmViewMode() != EFilmViewMode::LightingOnly;
+	int32 HankCount = 0;
+	if (bSuitDetail && ModelHull && ModelMast && ModelHull->DoesSocketExist(TEXT("ForestayTack")) && ModelMast->DoesSocketExist(TEXT("Hounds")))
+	{
+		// The Catalina 22's high-cut genoa uses ~60 cm spacing. A larger
+		// pitch suits the Catalina 30's longer genoa. Furling foils stay clear.
+		if (C.Type == EBoatType::J22) HankCount = 8;
+		if (C.Type == EBoatType::Catalina22) HankCount = 11;
+		if (C.Type == EBoatType::Catalina30) HankCount = 15;
+	}
+	MainSail->SetCustomPrimitiveDataFloat(0, bSuitDetail ? 1.f : 0.f);
+	MainSail->SetCustomPrimitiveDataFloat(2, bSuitDetail && C.Type == EBoatType::Moth ? 1.f : 0.f);
+	JibSail->SetCustomPrimitiveDataFloat(0, bSuitDetail ? 2.f : 0.f);
+	JibSail->SetCustomPrimitiveDataFloat(1, float(HankCount));
+	SpinSail->SetCustomPrimitiveDataFloat(0, bSuitDetail ? 3.f : 0.f);
+	RigLines->SetCustomPrimitiveDataFloat(0, bSuitDetail ? 1.f : 0.f);
 	if (UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(MainSail->GetMaterial(0)))
 	{
 		Mid->SetScalarParameterValue(TEXT("Detail"), SailDetail);
@@ -737,29 +794,50 @@ void ASailboatPawn::RebuildBoatVisuals()
 		Mid->SetScalarParameterValue(TEXT("Fade"), Livery.SailFade);   // fleet hero: the coloured cloth's sun fade
 		Mid->SetScalarParameterValue(TEXT("LeechLean"), LeechLean(C.Main));
 		Mid->SetScalarParameterValue(TEXT("PanelWidth"), Lay.PanelWidth);
+		Mid->SetScalarParameterValue(TEXT("Pennant"), C.Type == EBoatType::HR69 ? 1.f : 0.f);
 		Mid->SetScalarParameterValue(TEXT("Window"), 0.f);
-		// #405 gap 4: the Sunfish's dyed Dacron bands let less light through than the white keelboat cloth (the audit: it
-		// read as thin plastic, the far side's number showing through); MI_Sail_Main's 0.34 for the rest (set each time:
-		// the showroom swaps boats on the same material).
-		Mid->SetScalarParameterValue(TEXT("Translucency"), C.Type == EBoatType::Sunfish ? 0.2f : 0.34f);
 	}
-	// J-Class 15 (docs/jclass-15): Bluebonnet's sails are cream Egyptian cotton (sails_bluebonnet.json), matt, with their own
-	// weave close up (M_SailCloth's Cloth 1 and T_JClass_Cotton, set only here, so no other boat's sails load the maps). Set
-	// every time: the showroom swaps boats on the same materials. Until the maps are imported she keeps the Dacron look.
+	// The J carries cotton, the foiler film over scrim. Share the two texture
+	// slots and reset the selector every time the showroom changes rigs.
 	const bool bCotton = C.Type == EBoatType::Bluebonnet;
-	UTexture* CottonN = bCotton ? LoadObject<UTexture>(nullptr, TEXT("/Game/Boats/Detail/T_JClass_Cotton_N.T_JClass_Cotton_N"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
-	UTexture* CottonM = bCotton ? LoadObject<UTexture>(nullptr, TEXT("/Game/Boats/Detail/T_JClass_Cotton_M.T_JClass_Cotton_M"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
-	const bool bCottonMaps = CottonN && CottonM;
+	const bool bFilm = C.Type == EBoatType::Moth;
+	auto ClothMap = [bCotton, bFilm](const TCHAR* Suffix) -> UTexture*
+	{
+		if (!bCotton && !bFilm) return nullptr;
+		const FString Name = FString(bCotton ? TEXT("T_JClass_Cotton_") : TEXT("T_Moth_Scrim_")) + Suffix;
+		const FString Path = TEXT("/Game/Boats/Detail/") + Name + TEXT(".") + Name;
+		return LoadObject<UTexture>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	};
+	UTexture* ClothN = ClothMap(TEXT("N"));
+	UTexture* ClothM = ClothMap(TEXT("M"));
+	const bool bClothMaps = ClothN && ClothM;
+	// The hero's clean, club and neglected sails follow the same wear selection as
+	// her moulding. Reapply defaults when the showroom reuses these two materials.
+	float SailAge = -1.f, SailCare = 0.5f;
+	if (J22HullMaterial && !bTrafficBoat)
+	{
+		SailAge = J22HullMaterial->K2_GetScalarParameterValue(TEXT("Age"));
+		SailCare = J22HullMaterial->K2_GetScalarParameterValue(TEXT("Care"));
+		if (SailAge < 0.f) SailAge = 6.f;
+	}
 	for (UProceduralMeshComponent* Sail : { MainSail.Get(), JibSail.Get() })
 	{
 		if (UMaterialInstanceDynamic* Mid = Sail ? Cast<UMaterialInstanceDynamic>(Sail->GetMaterial(0)) : nullptr)
 		{
-			Mid->SetScalarParameterValue(TEXT("Cloth"), bCottonMaps ? 1.f : 0.f);
+			Mid->SetScalarParameterValue(TEXT("Cut"), Lay.Cut);
+			Mid->SetScalarParameterValue(TEXT("Cloth"), bClothMaps ? (bFilm ? 2.f : 1.f) : 0.f);
+			Mid->SetScalarParameterValue(TEXT("Age"), SailAge);
+			Mid->SetScalarParameterValue(TEXT("Care"), SailCare);
+			// Denser mainsail cloth transmits less light than the jib. Keep the
+			// Sunfish's dyed panels and the other classes' original transmission.
+			float Transmission = C.Type == EBoatType::Sunfish && Sail == MainSail.Get() ? 0.20f : 0.34f;
+			if (SailAge >= 0.f) Transmission = Sail == MainSail.Get() ? 0.28f : 0.37f;
+			Mid->SetScalarParameterValue(TEXT("Translucency"), Transmission);
 			Mid->SetScalarParameterValue(TEXT("Roughness"), bCotton ? 0.72f : 0.5f);   // (MI_Sail_Main's and MI_Sail_Jib's 0.5 for the rest)
-			if (bCottonMaps)
+			if (bClothMaps)
 			{
-				Mid->SetTextureParameterValue(TEXT("ClothN"), CottonN);
-				Mid->SetTextureParameterValue(TEXT("ClothM"), CottonM);
+				Mid->SetTextureParameterValue(TEXT("ClothN"), ClothN);
+				Mid->SetTextureParameterValue(TEXT("ClothM"), ClothM);
 			}
 		}
 	}
@@ -794,12 +872,18 @@ void ASailboatPawn::RebuildBoatVisuals()
 	{
 		Mid->SetVectorParameterValue(TEXT("Color"), SailColor);
 		Mid->SetScalarParameterValue(TEXT("Detail"), SailDetail);
-		// The jibs match their mains' colours (no battens).
+		// (Set on every boat: the showroom reuses these materials.) Three short J/22 pockets, the four full Hobie jib battens, or the Veyrholm 69's furling pockets (LayoutFor).
+		const bool bHobie = C.Type == EBoatType::Hobie16;
+		const float Count = bSuitDetail && C.Type == EBoatType::J22 ? 3.f : Lay.JibBattens;
+		Mid->SetScalarParameterValue(TEXT("Battens"), Count > 0.f ? 1.f : 0.f);
+		Mid->SetScalarParameterValue(TEXT("BattenCount"), Count);
+		Mid->SetScalarParameterValue(TEXT("FullBattens"), bHobie ? 1.f : 0.f);
 		Mid->SetScalarParameterValue(TEXT("Layout"), Lay.Layout >= 2.f ? Lay.Layout : 0.f);
 		Mid->SetScalarParameterValue(TEXT("Height"), C.Jib.NumStrips > 0 ? float(C.Jib.Strips[C.Jib.NumStrips - 1].ZTop - C.Jib.Strips[0].ZBottom) : 1.f);
 		Mid->SetScalarParameterValue(TEXT("Fade"), Livery.SailFade);
 		Mid->SetScalarParameterValue(TEXT("LeechLean"), LeechLean(C.Jib));
 		Mid->SetScalarParameterValue(TEXT("PanelWidth"), Lay.PanelWidth);
+		Mid->SetScalarParameterValue(TEXT("Pennant"), C.Type == EBoatType::HR69 ? 1.f : 0.f);
 		Mid->SetScalarParameterValue(TEXT("Window"), Lay.JibWindow);
 	}
 	// Realism audit 7: the spinnaker's own cloth (M_SailCloth Layout 5: horizontal panels, a radial head) and the
@@ -934,6 +1018,7 @@ void ASailboatPawn::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		SailCareer::RecordSession(Boat.GetState().Time, Logbook.GetEntries().Num(), LogNm);
 	}
+	SaveVoyage();
 	FinishCaptureTelemetry();
 	Super::EndPlay(Reason);
 }
@@ -947,6 +1032,11 @@ void ASailboatPawn::FinishCaptureTelemetry()
 void ASailboatPawn::BeginPlay()
 {
 	Super::BeginPlay();
+	if (const auto* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>(); GM && !bTrafficBoat && !bGhost)
+	{
+		VoyageWorld = GM->GetLake().FileName;
+		VoyageFile = FPaths::ChangeExtension(SailSaveStore::Path(), TEXT("voyage-") + VoyageWorld + TEXT(".json"));
+	}
 	// The handbook's "Came up today" starts empty on each sail (the map loads for every cast-off).
 	if (!bTrafficBoat && !bGhost) SailHandbook::StartSail();
 
@@ -993,6 +1083,7 @@ void ASailboatPawn::BeginPlay()
 		}
 		if (GM->GetLake().IsLoaded())
 		{
+			if (GM->GetLake().bStreamed) Boat.SetPassageAnchor(GM->GetLake().Anchor);
 			Boat.SetTerrain(&GM->GetLake().Terrain);
 			Boat.SetObstacles(&GM->GetLake().Obstacles);
 		}
@@ -1113,6 +1204,17 @@ void ASailboatPawn::BeginPlay()
 		SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingPhotoCam="), PhotoCamArg);
 	}
 	// Benchmarks and screenshots: camera angle (degrees) and distance (meters), and a drill to start in.
+	// Reproducible inspection from the same landing and camera as the in-game walk.
+	if (!bTrafficBoat && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull && FParse::Param(SailingArgs::Dev(), TEXT("SailingCabin")))
+	{
+		SetCockpitView(true);
+		EnterWalk(EWalkArea::Cabin);
+	}
+	if (!PlatformParts.IsEmpty() && IsTiedUp() && FParse::Param(SailingArgs::Dev(), TEXT("SailingDeckWalk")))
+	{
+		SetCockpitView(true);
+		EnterWalk(EWalkArea::Stern);
+	}
 	SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingCamYaw="), CameraYaw); // the last one given wins (a still's own override)
 	SailingArgs::LastValue(SailingArgs::Dev(), TEXT("SailingCamPitch="), CameraPitch);
 	float CamMeters = 0.f;
@@ -1213,6 +1315,7 @@ namespace
 
 void ASailboatPawn::ResetBoat()
 {
+	ReleaseVoyagePilot();
 	CameraShoreLiftCm = 0.f;   // #498: the view starts again from where the boat starts
 	bRopesStartAgain = true;   // rope physics: her loose ropes start again from the lay (UpdateModelRig)
 	SnapChaseCamera();         // ... and is there at once, not flown there over the lake
@@ -1245,9 +1348,20 @@ void ASailboatPawn::ResetBoat()
 		}
 	}
 	Boat.GetMooringLines().clear();
+	HoistAfterCastOff.Cancel();
+	if (bBowAnchor || bGuestPier) bSailsStowed = false;
+	bGuestPier = false;
+	StayUntil = -1.;
+	const auto* FuelMode = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	bPassageFuel = !bTrafficBoat && !bGhost && !bShowroomPose && FuelMode && !FuelMode->GetLake().GuestQuay.IsEmpty() && !Boat.GetConfig().Engines.empty();
+	Tank.Fill();
+	bBowAnchor = false;
 	// Soaks: -SailingMooring parks the player's boat on a buoy 12 m upwind of the start, head to wind with the sails up,
 	// so the camera stays put (docs/budget/mac-soak-parked-2026-10-17.md).
 	const bool bMooring = !bTrafficBoat && !bShowroomPose && FParse::Param(SailingArgs::Dev(), TEXT("SailingMooring"));
+	// Reproducible guest-pier captures pair with -SailingCastOffAt.
+	const bool bGuestStart = !bTrafficBoat && !bShowroomPose && !bGhost && !bMooring && FParse::Param(SailingArgs::Dev(), TEXT("SailingGuestStart"));
+	if (bGuestStart) ResetSpeedKnots = 0.;
 	if (bMooring) StartYaw = GetWind().GetParams().FromDegrees;
 	// docs/frigate-gripe/: the demo's square-rigger starts no closer to the wind than a close reach, on the launch's tack. From
 	// a launch heading near the wind's eye she was in irons from the first second, and a ship can't claw out of that (the
@@ -1266,6 +1380,12 @@ void ASailboatPawn::ResetBoat()
 	}
 	// Keep the clock running through a reset: the weather, wind and waves all run on it.
 	const double Time = Boat.GetState().Time;
+	if (bRestoringVoyage)
+	{
+		StartLocation = FVector(Voyage.Position, 0.) * CmPerMeter;
+		StartYaw = Voyage.Heading;
+		ResetSpeedKnots = 0.;
+	}
 	Boat.Reset(StartLocation.X / CmPerMeter, StartLocation.Y / CmPerMeter, FMath::DegreesToRadians(StartYaw), bMooring ? 0.0 : ResetSpeedKnots * kKnot);
 	Boat.GetMutableState().Time = Time;
 	StartClock.Reset(Time);   // #598: after the clock is put back (Reset zeroes it)
@@ -1282,6 +1402,11 @@ void ASailboatPawn::ResetBoat()
 	Controls = FBoatControls();
 	Controls.MainSheet = 0.45;
 	Controls.JibSheet = 0.45;
+	if (bGuestStart)
+	{
+		ToggleDockLines();
+		SAIL_LOG(Display, TEXT("Guest start: %s"), *StatusMessage);
+	}
 	// -SailingSpinnaker: start with it up, whenever the boat is (re)started.
 	if (!bTrafficBoat && FParse::Param(SailingArgs::Dev(), TEXT("SailingSpinnaker"))) Controls.bSpinnaker = Boat.GetConfig().HasSpinnaker();
 	int32 ReefArg = 0;
@@ -1606,7 +1731,7 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 			Controls.Tiller = T < CrudeTackAt + 4.0 ? double(CrudeTackSign) : 0.0;
 		}
 		if (T > 5.0) RunMaxHeelDeg = FMath::Max(RunMaxHeelDeg, FMath::Abs(Boat.GetTelemetry().Heel) * kRadToDeg);
-		if (bDemoTacks)
+		if (bDemoTacks && !FParse::Param(SailingArgs::Dev(), TEXT("SailingTackMovie")))
 		{
 			CameraYaw = SailingAngles::WrapDegrees(CameraYaw + 4.f * DeltaSeconds);
 		}
@@ -1676,7 +1801,31 @@ void ASailboatPawn::Tick(float DeltaSeconds)
 	SAILING_TRACE_END(PawnClock);
 	SAILING_TRACE_BEGIN(PawnStepJob); // the job's inputs and the crew stations
 	// Stowed in her slip (covered and furled, as drawn), the sails give no force (docs/dock-look/).
-	Controls.bSailsDown = bSailsStowed && StowedDress && IsTiedUp();
+	if (IsAtGuestPier())
+	{
+		Controls.bSpinnaker = false;
+		if (const auto* DockMode = GetWorld()->GetAuthGameMode<ASailingGameMode>())
+			for (auto& Line : Boat.GetMooringLines()) Line.Anchor.Z = 1.28 + DockMode->GetLake().Terrain.GetLevelBelowPool();
+	}
+	if (bVoyagePilot) SteerVoyage();
+	if (IsAtAnchor() || IsAtGuestPier()) Controls.Throttle = Controls.ThrottleSplit = 0.0;
+	// A session tank on the island passage. Charge only powered physics
+	// steps, never paused time or a night at the dock.
+	if (bPassageFuel)
+	{
+		Tank.Run(Controls.Throttle, Controls.ThrottleSplit, Steps * Stepper.GetStepDt());
+		if (Tank.Remaining <= 0.) Controls.Throttle = Controls.ThrottleSplit = 0.;
+	}
+	if (HoistAfterCastOff.bPending)
+	{
+		const FVector2D At = GetMapPosition();
+		if (HoistAfterCastOff.Update(At.X, At.Y, Boat.GetTelemetry().TrueWindAngle, FHoistAfterCastOff::ClearMeters))
+		{
+			StatusMessage = TEXT("Clear of the dock: sails up");
+			StatusUntil = Boat.GetState().Time + 3.0;
+		}
+	}
+	Controls.bSailsDown = IsAtAnchor() || IsAtGuestPier() || (bSailsStowed && StowedDress && IsTiedUp()) || HoistAfterCastOff.bPending;
 	// Perf 1: the steps run on a task when they can (BoatPhysicsTask.h); the join tick (TG_PostPhysics) does the rest.
 	FBoatStepJob Job;
 	Job.Boat = &Boat;
@@ -1815,7 +1964,16 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 		Ctx.MaxContactSpeed = MaxContactKnots;
 		bDrillEasy |= EasyAssists.bEnabled;
 		if (!DevFinishOutcome.IsEmpty()) { DrillRunner.Finish(DevFinishOutcome); DevFinishOutcome.Reset(); }
-		else DrillRunner.Update(Boat, Ctx, DeltaSeconds);
+		else
+		{
+			// The lesson's time starts at the first frame she can be sailed (the loading screen and briefing hold her and add nothing), then runs as before.
+			static SailingArgs::FCachedFlag ClassicDrillClockArg(TEXT("SailingClassicDrillClock"));
+			const bool bClockHeld = bHeldByUI && !bTrafficBoat && !ClassicDrillClockArg.Get();
+			const bool bClockWasStarted = DrillRunner.IsClockStarted();
+			DrillRunner.Update(Boat, Ctx, DrillRunner.ClockStep(bClockHeld, DeltaSeconds));
+			if (!bClockWasStarted && DrillRunner.IsClockStarted() && !bTrafficBoat && !bGhost)
+				SAIL_LOG(Display, TEXT("Drill: %s clock started at the first free frame, %.2f s on the clock, boat time %.1f s"), DrillName(DrillRunner.GetDrill()), DrillRunner.GetElapsed(), Boat.GetState().Time);
+		}
 		// Graphics G4: a passed drill is remembered for the front end ("6 drills, N passed").
 		if (DrillRunner.IsComplete() && !bTrafficBoat && !bGhost)
 		{
@@ -1903,12 +2061,13 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 	// -SailingWatchAt=<s> starts watching it. Dock stills (docs/dock-look/): -SailingCastOffAt=<s>[,<throttle>] casts off at
 	// that sim time and holds the outboard there (-1 full astern .. 1 ahead; -0.4 by default, backing out of the slip).
 	{
-		static float GhostAt = -1.f, WatchAt = -1.f, CastOffAt = -1.f, CastOffThrottle = -0.4f;
+		static float StayAt = -1.f, GhostAt = -1.f, WatchAt = -1.f, CastOffAt = -1.f, CastOffThrottle = -0.4f;
 		static bool bCastOff = false;
 		static SailingArgs::FOnce Parsed;
 		if (Parsed.Take())
 		{
-			GhostAt = WatchAt = CastOffAt = -1.f;
+			StayAt = GhostAt = WatchAt = CastOffAt = -1.f;
+			FParse::Value(SailingArgs::Dev(), TEXT("SailingStayAt="), StayAt);
 			CastOffThrottle = -0.4f;
 			bCastOff = false;
 			FParse::Value(SailingArgs::Dev(), TEXT("SailingGhostAt="), GhostAt);
@@ -1920,6 +2079,12 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 				CastOffAt = FCString::Atof(*AtStr);
 				if (!ThrottleStr.IsEmpty()) CastOffThrottle = FMath::Clamp(FCString::Atof(*ThrottleStr), -1.f, 1.f);
 			}
+		}
+		if (StayAt > 0.f && Boat.GetState().Time >= StayAt && IsAtGuestPier())
+		{
+			StayAt = -1.f;
+			MarinaStay();
+			if (StayPending()) MarinaStay();
 		}
 		if (CastOffAt > 0.f && Boat.GetState().Time >= CastOffAt)
 		{
@@ -1948,7 +2113,12 @@ void ASailboatPawn::TickAfterPhysics(float DeltaSeconds)
 	SAILING_TRACE_END(PawnDevArgs);
 
 	// Dead reckoning on the compass heading and the log (speed through the water).
-	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnPlot); Plot.Advance(GetHeadingTrueDeg(), Tel.SpeedThroughWater, DeltaSeconds, Boat.GetState().Time); }
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnPlot);
+		const FGeoAnchor& A = Boat.GetPassageAnchor();
+		const FGridMetric Metric = A.bValid ? A.MetricAt(A.ToLatLon({ Plot.Dr.X, Plot.Dr.Y })) : FGridMetric{};
+		Plot.Advance(GetHeadingTrueDeg() - FMath::RadiansToDegrees(Metric.ConvergenceRad),
+			Tel.SpeedThroughWater * Metric.Scale, DeltaSeconds, Boat.GetState().Time);
+	}
 	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnNavLights); UpdateNavLights(); }
 	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnLogbook); UpdateLogbook(DeltaSeconds); }
 	{ TRACE_CPUPROFILER_EVENT_SCOPE(Sailing_PawnRecording); Recording.Record(Boat); }
@@ -2022,7 +2192,7 @@ void ASailboatPawn::DragChart(const FVector2D& ScreenPixels)
 
 void ASailboatPawn::ZoomChart(float Notches)
 {
-	ChartMetersPerPixel = FMath::Clamp(ChartMetersPerPixel * FMath::Pow(0.8, double(Notches)), 0.5, 60.0);
+	ChartMetersPerPixel = FMath::Clamp(ChartMetersPerPixel * FMath::Pow(0.8, double(Notches)), 0.5, 900.0);
 }
 
 void ASailboatPawn::ChartCommand(FName Action)
@@ -2051,9 +2221,22 @@ FVector2D ASailboatPawn::GetMapPosition() const
 	return FVector2D(O.X, O.Y);
 }
 
+double ASailboatPawn::GetConvergenceDeg() const
+{
+	const FGeoAnchor& A = Boat.GetPassageAnchor();
+	if (!A.bValid) return 0.0;
+	const FVector2D P = GetMapPosition();
+	return FMath::RadiansToDegrees(A.MetricAt(A.ToLatLon({ P.X, P.Y })).ConvergenceRad);
+}
+
 double ASailboatPawn::GetHeadingTrueDeg() const
 {
-	return SailingNav::NormalizeDeg(FMath::RadiansToDegrees(Boat.GetTelemetry().Heading));
+	return SailingNav::NormalizeDeg(GetHeadingGridDeg() + GetConvergenceDeg());
+}
+
+double ASailboatPawn::GetHeadingGridDeg() const
+{
+	return SailingNav::NormalizeDeg(FMath::RadiansToDegrees(Boat.GetState().Orientation.Heading()));
 }
 
 void ASailboatPawn::SetCoachWhy(bool bOpen)
@@ -2149,12 +2332,14 @@ bool ASailboatPawn::RecordBearing(const FString& Name, const FVector2D& Object)
 	const FVector2D Me = GetMapPosition();
 	const double Now = Boat.GetState().Time;
 	// The hand-bearing compass reads magnetic; on Realistic it carries the usual degree or two of error.
-	double Magnetic = SailingNav::TrueToMagnetic(SailingNav::BearingDeg(Me, Object), Variation);
+	const double Convergence = GetConvergenceDeg();
+	double Magnetic = SailingNav::TrueToMagnetic(SailingNav::BearingDeg(Me, Object) + Convergence, Variation);
 	if (USailingSettings::Get()->Difficulty == ESailingDifficulty::Realistic)
 	{
 		Magnetic += (FMath::FRand() + FMath::FRand() + FMath::FRand() - 1.5) * 2.0;
 	}
 	SailingNav::FBearing B;
+	B.ConvergenceDeg = Convergence;
 	B.ObjectName = Name;
 	B.Object = Object;
 	B.MagneticDeg = SailingNav::NormalizeDeg(FMath::RoundToDouble(Magnetic));
@@ -2186,13 +2371,13 @@ FLogEntry ASailboatPawn::MakeLogEntry(const TCHAR* Kind, const FString& Remarks)
 		E.Latitude = Geo.LatDeg;
 		E.Longitude = Geo.LonDeg;
 		E.HeadingMagnetic = SailingNav::TrueToMagnetic(GetHeadingTrueDeg(), GM->GetLake().VariationDeg);
-		E.WindFromDeg = SailingNav::NormalizeDeg(GM->GetWeatherState().Wind.FromDegrees);
+		E.WindFromDeg = SailingNav::NormalizeDeg(GM->GetWeatherState().Wind.FromDegrees + GetConvergenceDeg());
 		E.WindKnots = T.TrueWindSpeed / kKnot;
 		E.SeaMeters = GM->GetWaves().SignificantHeightAt(Boat.OriginPosition().X, Boat.OriginPosition().Y);
 	}
 	const Vec3 V = Boat.GetState().Velocity;
 	E.SpeedKnots = FMath::Sqrt(V.X * V.X + V.Y * V.Y) / kKnot;
-	E.CourseTrue = SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)));
+	E.CourseTrue = SailingNav::NormalizeDeg(FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)) + GetConvergenceDeg());
 	E.LogNm = LogNm;
 	return E;
 }
@@ -2215,6 +2400,7 @@ namespace
 			{ TEXT("Throttle"), { TEXT("Engine: ahead"), TEXT("Engine: astern") } },
 			{ TEXT("ThrottleSplit"), { TEXT("Twin engines: pivot to starboard"), TEXT("Twin engines: pivot to port") } },
 			{ TEXT("WingOnWing"), { TEXT("Wing-on-wing"), TEXT("") } }, { TEXT("BackJib"), { TEXT("Back the jib"), TEXT("") } },
+			{ TEXT("MarinaStay"), { TEXT("Stay until morning"), TEXT("") } },
 			{ TEXT("DockLines"), { TEXT("Dock lines"), TEXT("") } }, { TEXT("Spinnaker"), { TEXT("Spinnaker up / down"), TEXT("") } },
 			{ TEXT("Reef"), { TEXT("Reef"), TEXT("") } }, { TEXT("Board"), { TEXT("Board up / down"), TEXT("") } },
 			{ TEXT("Righting"), { TEXT("Right a capsized boat"), TEXT("") } }, { TEXT("EngineNeutral"), { TEXT("Engine to neutral"), TEXT("") } },
@@ -2247,7 +2433,9 @@ namespace
 			{ TEXT("OrdersUp"), { TEXT("Orders panel: previous order"), TEXT("") } }, { TEXT("OrdersDown"), { TEXT("Orders panel: next order"), TEXT("") } },
 			{ TEXT("OrdersLeft"), { TEXT("Orders panel: previous tab"), TEXT("") } }, { TEXT("OrdersRight"), { TEXT("Orders panel: next tab"), TEXT("") } },
 			{ TEXT("OrdersSelect"), { TEXT("Orders panel: give the order"), TEXT("") } }, { TEXT("OrdersClose"), { TEXT("Orders panel: close"), TEXT("") } },
-			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes)"), TEXT("") } },
+			{ TEXT("Wipers"), { TEXT("Windshield wipers on / off"), TEXT("") } },
+			{ TEXT("WiperSpeed"), { TEXT("Windshield wiper speed"), TEXT("") } },
+			{ TEXT("CockpitView"), { TEXT("Cockpit view (the helm's eyes); on the Veyrholm 69, again to walk below (tied up: to her swim platform first)"), TEXT("") } },
 			{ TEXT("ChangeView"), { TEXT("Change view (chase, overview, helm)"), TEXT("") } },
 			{ TEXT("ControlsCard"), { TEXT("Controls card"), TEXT("") } }, { TEXT("Menu"), { TEXT("Pause menu (Esc too)"), TEXT("") } },
 			{ TEXT("GameMenu"), { TEXT("Game menu: lesson, chart, logbook, controls"), TEXT("") } },
@@ -2774,6 +2962,13 @@ void ASailboatPawn::SetWatching(bool bOn)
 
 void ASailboatPawn::SetCockpitView(bool bOn, bool bAnnounce)
 {
+	if (WalkArea != EWalkArea::None)
+	{
+		WalkArea = EWalkArea::None;
+		HeldAxes.Reset();
+		CameraPitch = -14.f;
+		CameraYaw = 0.f;
+	}
 	if (bOn) LeaveMountedView();   // (a ship's On deck, or any other way to the helm, from a mounted camera)
 	if (!bOn && bWalking) SetWalking(false, false);
 	bCockpit = bOn;
@@ -2909,11 +3104,54 @@ void ASailboatPawn::SetCameraView(ChaseCamera::EView View, bool bRemember)
 	default: break;
 	}
 	StatusMessage = FString::Printf(TEXT("%s (%s changes the view)"), What, *Key);
+	if (View == ChaseCamera::EView::Helm && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull)
+	{
+		const FString HelmKey = SailingBindings::Label(TEXT("CockpitView"), false, SailUI::UsingGamepad());
+		StatusMessage = IsTiedUp() && !PlatformParts.IsEmpty() ? FString::Printf(TEXT("At the helm of the Veyrholm 69. %s again to walk to the swim platform"), *HelmKey)
+			: FString::Printf(TEXT("At the helm of the Veyrholm 69. %s again to go below"), *HelmKey);
+	}
+	if (View == ChaseCamera::EView::Helm && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull && HasWipers())
+		StatusMessage += FString::Printf(TEXT(". %s wipers, %s their speed"), *SailingBindings::Label(TEXT("Wipers"), false, SailUI::UsingGamepad()),
+			*SailingBindings::Label(TEXT("WiperSpeed"), false, SailUI::UsingGamepad()));
 	StatusUntil = Boat.GetState().Time + 3.0;
+}
+
+void ASailboatPawn::EnterWalk(EWalkArea Area)
+{
+	WalkArea = Area;
+	HeldAxes.Reset();
+	const bool bStern = Area == EWalkArea::Stern;
+	WalkPosition = bStern ? HR69Walk::DeckEntrance() : HR69Walk::Entrance();
+	CameraYaw = bStern ? 180.f : 25.f;
+	CameraPitch = bStern ? -63.f : -13.f;
+	if (Crew.Num() && Crew.Last()) Crew.Last()->SetVisibility(true, true);
+	StatusMessage = bStern
+		? TEXT("Aft deck   •   WASD to walk   •   Follow the starboard ladder down   •   Toggle cockpit view for the cabin")
+		: TEXT("Below deck   •   WASD to walk   •   Mouse to look   •   Toggle cockpit view to return");
+	StatusUntil = Boat.GetState().Time + 6.0;
 }
 
 void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 {
+	if (WalkArea != EWalkArea::None)
+	{
+		const bool bStern = WalkArea == EWalkArea::Stern;
+		// Reuse the player's forward/back and port/starboard key pairs. ApplyHeldInputs
+		// ignores those axes while walking, including the frame the camera switches.
+		if (!bMenuOpen && !bChartOpen && !bKeysOpen)
+		{
+			const FVector2D Input(-HeldAxes.FindRef(NAME_MainSheet), HeldAxes.FindRef(NAME_Tiller));
+			const FVector2D Step = Input.GetClampedToMaxSize(1.0).GetRotated(CameraYaw) * (1.25 * FMath::Min(DeltaSeconds, 0.25f));
+			WalkPosition = bStern ? HR69Walk::MoveOnStern(WalkPosition, Step, PlatformPhase == 1.)
+				: HR69Walk::Move(WalkPosition, Step);
+		}
+		const FTransform Root = BoatRoot->GetComponentTransform();
+		const double EyeZ = bStern ? HR69Walk::DeckHeight(WalkPosition) + 1.53 : 1.43;
+		const FVector Eye = FVector(WalkPosition.X, WalkPosition.Y, EyeZ) * CmPerMeter;
+		Camera->SetWorldLocationAndRotation(Root.TransformPosition(Eye), Root.GetRotation() * FRotator(CameraPitch, CameraYaw, 0).Quaternion());
+		Camera->SetFieldOfView(FMath::Clamp(USailingSettings::Get()->ChaseFov(), 98.f, 105.f));
+		return;
+	}
 	// The helm's head: on the windward side of the cockpit, about 0.8 m above the seat (or the rail when hiking).
 	const FBoatConfig& C = Boat.GetConfig();
 	const FBoatState& S = Boat.GetState();
@@ -2931,6 +3169,8 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 	{
 		Eye = BoatRoot->GetComponentTransform().InverseTransformPositionNoScale(Helm->GetBoneLocation(TEXT("head"))) + FVector(10.f, 0.f, 8.f);
 	}
+	// Stand at the raised helm so the sightline clears the coachroof even with crew hidden.
+	if (C.Type == EBoatType::Lagoon42) Eye = FVector(-2.62, 2.34, 3.68) * CmPerMeter;
 	// A ship's wheel (the frigate's double wheel, about 1.8 m across) fills the view from behind its hub: the eye stands at
 	// the weather side of it, clear of the rim, where her deck and sails show past it (Nov 30 2026). -SailingWheelEyeBehind
 	// keeps the helm's own head.
@@ -2968,6 +3208,13 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 		Eye = CockpitEye.Step(EI, FMath::Max(DeltaSeconds, 1e-3f), LeadDeg);
 	}
 
+	if (C.Type == EBoatType::HR69)
+	{
+		// Sit high on the aft seat to look over the wheel and through the windscreen.
+		Eye.X = FMath::Min(Eye.X, -622.0);
+		Eye.Z = FMath::Max(Eye.Z, 313.0);
+	}
+
 	// Accelerations felt at the head (the boat's, low-passed over 0.3 s): surging forward pushes the head back, a wave
 	// lifting the boat sinks it a little; plus a head-bob the neck lets through. A few centimetres at most.
 	const float Dt = FMath::Max(DeltaSeconds, 1e-3f);
@@ -2997,7 +3244,8 @@ void ASailboatPawn::UpdateCockpitCamera(float DeltaSeconds)
 	}
 	const float Pitch = FMath::Clamp(CameraPitch, -45.f, 30.f) + 0.3f * (float(FMath::RadiansToDegrees(Boat.GetTelemetry().Pitch)) - DrawnOff.Pitch);   // (telemetry pitch is bow-down)
 	Camera->SetWorldLocationAndRotation(World, FRotator(Pitch, Yaw, -CockpitRoll * Side));
-	Camera->SetFieldOfView(USailingSettings::Get()->ChaseFov() - 10.f);   // Settings > Field of view, 10 deg narrower aboard
+	const float Fov = USailingSettings::Get()->ChaseFov();
+	Camera->SetFieldOfView(C.Type == EBoatType::HR69 ? FMath::Max(Fov, 95.f) : Fov - 10.f);
 }
 
 void ASailboatPawn::EnterMountedView(ChaseCamera::EView View)
@@ -3711,9 +3959,23 @@ void ASailboatPawn::UpdateLogbook(float DeltaSeconds)
 	bWasCapsized = T.bCapsized;
 	bWasTouching = T.bVesselContact;
 	bWasDrillComplete = bDrillDone;
+	if (!Voyage.Marks.IsEmpty())
+	{
+		const bool bPassed = Voyage.Advance(GetMapPosition());
+		if (bPassed)
+		{
+			ForecastAt = -1.;
+			AddLogEvent(TEXT("Passed ") + Voyage.Marks[Voyage.Next-1].Key);
+			if (Voyage.Next == Voyage.Marks.Num()) { ReleaseVoyagePilot(); AddLogEvent(TEXT("Voyage complete")); }
+		}
+		if (bPassed || Boat.GetState().Time >= NextVoyageSave) SaveVoyage();
+		return;
+	}
 	// The passage plan: mark each waypoint off as she comes within 0.2 nm of it.
 	const TArray<TPair<FString, FVector2D>>& Plan = GM->GetLake().Passage;
-	if (PassageIndex >= 0 && PassageIndex < Plan.Num() && FVector2D::Distance(GetMapPosition(), Plan[PassageIndex].Value) < 370.0)
+	const double Arrival = GM->GetLake().ArrivalRadiusM;
+	const double Radius = Arrival > 0 && PassageIndex == Plan.Num() - 1 ? Arrival : 370.0;
+	if (PassageIndex >= 0 && PassageIndex < Plan.Num() && FVector2D::Distance(GetMapPosition(), Plan[PassageIndex].Value) <= Radius)
 	{
 		AddLogEvent(FString::Printf(TEXT("Passed %s"), *Plan[PassageIndex].Key));
 		++PassageIndex;
@@ -3742,7 +4004,7 @@ void ASailboatPawn::UpdateNavLights()
 	for (int32 I = 0; I < NavLights.Num(); ++I)
 	{
 		if (!NavLights[I]) continue;
-		const bool bOn = bDark && (I < 3 || bMotoring) && bArc[FMath::Min(I, 3)];
+		const bool bOn = bDark && !IsAtGuestPier() && (IsAtAnchor() ? I == 3 : (I < 3 || bMotoring) && bArc[FMath::Min(I, 3)]);
 		NavLights[I]->SetVisibility(bOn);
 		if (bOn) NavLights[I]->SetRelativeScale3D(FVector(Size / 100.f));
 	}
@@ -3779,6 +4041,7 @@ void ASailboatPawn::StartDrill(ESailingDrill Drill)
 			Boat.GetMutableState().Time = Time;
 			Boat.GetMooringLines() = FindDockLines(Boat, GM->GetLake().Obstacles);
 			bSailsStowed = true;   // Graphics G6: covered and furled until she casts off
+			HoistAfterCastOff.Cancel();
 		}
 		else if (Drill == ESailingDrill::LeaveTheDock && FindBerth(GM->GetLake().Terrain, GM->GetLake().Obstacles, FVector2D::ZeroVector, 600.0, WindFromRad, Berth, BerthHeading, Boat.GetConfig()))
 		{
@@ -4130,10 +4393,35 @@ void ASailboatPawn::UpdateSound(float DeltaSeconds)
 	float Rain = 0.f, Thunder = 0.f, Crack = 0.f;
 	FVector2D StrikeDir(1.0, 0.0);
 	float Loudest = -1.f;
+	SailingSound::FHurricaneLevels RoarLevels;
+	static SailingArgs::FCachedFlag NoRoar(TEXT("SailingNoHurricaneRoar"));
 	if (const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>())
 	{
-		Rain = float(GM->GetWeatherState().Rain);
+		const auto& Weather = GM->GetWeatherState();
+		Rain = float(Weather.Rain);
+		if (Weather.Hurricane.bActive && !bTrafficBoat && !bGhost && !NoRoar.Get())
+		{
+			const Vec3 Position = Boat.OriginPosition();
+			RoarLevels = SailingSound::FHurricaneLevels::At(Weather.Hurricane, Position.X, Position.Y, GM->GetSimTime());
+			if (!GM->IsPreviewing())
+			{
+				using SailingSound::ERoarCue;
+				const ERoarCue Cue = RoarCaptions.Update(RoarLevels);
+				if (Cue != ERoarCue::None)
+				{
+					if (USoundCaptions* Captions = USoundCaptions::Get(this))
+					{
+						if (Cue == ERoarCue::Wall) Captions->Add(TEXT("Eyewall roaring"));
+						else if (Cue == ERoarCue::Band) Captions->Add(TEXT("Rain band rushing past"));
+						else Captions->Add(TEXT("The roar fades in the eye"));
+					}
+				}
+			}
+		}
+		else if (!GM->IsPreviewing()) RoarCaptions = {};
 	}
+	P.HurricaneBand = RoarLevels.Band;
+	P.HurricaneWall = RoarLevels.Wall;
 	if (TActorIterator<ASailingEnvironment> It(GetWorld()); It)
 	{
 		for (const ASailingEnvironment::FThunder& Th : It->GetActiveThunder())
@@ -4248,7 +4536,7 @@ void ASailboatPawn::StartPlacedSounds()
 	WindAt->SetUsingAbsoluteRotation(true);
 	WindAt->RegisterComponent();
 	OnBoardAttenuation = SailingSound::MakeAttenuation(this, 80.f, 40.f, 4.f, 1.f);
-	// The lake's soundscape around the player (lake worlds only; it checks each tick).
+	// Spatial shore and marina sounds around the player.
 	Soundscape = NewObject<USailingSoundscape>(this, TEXT("Soundscape"));
 	Soundscape->RegisterComponent();
 }
@@ -4503,6 +4791,12 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	const FBoatState& S = Boat.GetState();
 	const FBoatTelemetry& T = Boat.GetTelemetry();
 
+	// Casting off or resetting the boat must never leave an eye in the closing door.
+	if (WalkArea == EWalkArea::Stern && (!IsTiedUp() || PlatformParts.IsEmpty()))
+		SetCockpitView(true);
+	UpdatePlatform(DeltaSeconds);
+	UpdateWipers(DeltaSeconds);
+
 	// docs/traffic-rig-rate/ (TrafficRigRate.h): an AI boat's or the ghost's rig lines, sails and telltales (procedural mesh
 	// sections; each rebuild is an upload the render thread waits on) are rebuilt every frame near the camera and less often
 	// farther off, holding their last shape in the boat's frame in between (the boom holds with them, so the sheets and the
@@ -4539,16 +4833,17 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	}
 
 	// Graphics G6: tied up in her slip, a keelboat's sails are stowed (the berthed dress), the boom on the centreline.
-	const bool bStowed = bSailsStowed && StowedDress && IsTiedUp();
+	if (GuestLines || bGuestPier) DrawGuestLines();
+	const bool bStowed = IsAtAnchor() || IsAtGuestPier() || (bSailsStowed && StowedDress && IsTiedUp()) || (HoistAfterCastOff.bPending && StowedDress);
 	if (bStowed != bStowedShown)
 	{
 		bStowedShown = bStowed;
-		StowedDress->SetVisibility(bStowed);
+		if (StowedDress) StowedDress->SetVisibility(bStowed);
 		MainSail->SetVisibility(!bStowed);
 		JibSail->SetVisibility(!bStowed && Boat.GetConfig().HasJib());
 		if (TelltaleRibbons) TelltaleRibbons->SetVisibility(!bStowed);
-		if (ModelMast) ModelMast->SetVisibility(!bStowed);   // the dress carries its own (straight) mast and standing rig
-		if (RigLines) RigLines->SetVisibility(!bStowed);
+		if (ModelMast) ModelMast->SetVisibility(!bStowed || !StowedDress);   // the dress carries its own (straight) mast and standing rig
+		if (RigLines) RigLines->SetVisibility(!bStowed || !StowedDress);
 		if (TravelerCar) TravelerCar->SetVisibility(!bStowed);
 	}
 	// Boom along -X turned by yaw psi points at (-cos psi, -sin psi); the sail chord is (-cos a, side sin a).
@@ -4596,6 +4891,9 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	// J-Class 14: her wheel turns with the rudder about its shaft (WheelTurnFor: 1.5 turns to hard over, the top to starboard
 	// as the bow goes to starboard).
 	if (WheelPivot) WheelPivot->SetRelativeRotation(FQuat(WheelAxis, WheelTurnFor(S.RudderAngle, Boat.GetConfig().MaxRudderAngleDeg)));
+	// The Veyrholm 69's two wheels on one steering system (about three turns lock to lock).
+	for (UStaticMeshComponent* Wheel : HelmWheels)
+		Wheel->SetRelativeRotation(FRotator(0, 0, 540.0 * FMath::RadiansToDegrees(S.RudderAngle) / Boat.GetConfig().MaxRudderAngleDeg));
 	// The fly points into the apparent wind (where it comes from).
 	MastheadFly->SetRelativeRotation(FRotator(0.f, FMath::RadiansToDegrees(T.ApparentWindAngle), 0.f));
 
@@ -4618,7 +4916,7 @@ void ASailboatPawn::UpdateRigVisuals(float DeltaSeconds)
 	// Probes: -SailingSailsDown with -SailingMooring strikes the player's sails: no cloth stepped or drawn, while the
 	// physics, boom and hull ride the mooring as before (docs/budget/perf-sun-setters-2026-10-17.md, the parked VSM lead).
 	static SailingArgs::FCachedFlag SailsDownArg(TEXT("SailingSailsDown"));
-	const bool bSailsDown = !bTrafficBoat && !Boat.GetMooringLines().empty() && SailsDownArg.Get();
+	const bool bSailsDown = IsAtAnchor() || IsAtGuestPier() || (!bTrafficBoat && !Boat.GetMooringLines().empty() && SailsDownArg.Get());
 	if (bSailsDown)
 	{
 		MainSail->SetVisibility(false);
@@ -4753,7 +5051,19 @@ void ASailboatPawn::BuildSailMesh(UProceduralMeshComponent* Mesh, const FSailGeo
 			Verts[R * Cols + C] = ToCm(P);
 		}
 	}
-	if (!bMain) JibClewCm = Verts[Cols - 1]; // the foot's leech end: where the jib sheets lead from
+	if (!bMain)
+	{
+		// Over the deck and cabin top, as the cloth's jib is (FSailCloth::KeepAboveFloor: a genoa's level foot at the tack's
+		// height crossed the Catalina 30's trunk through a tack).
+		const FBoatConfig& FloorCfg = Boat.GetConfig();
+		for (int32 I = 0; I < Rows * Cols; ++I)   // (the front face: the back is copied from it below)
+		{
+			FVector& Q = Verts[I];
+			const double Under = CrewFloorZ(FloorCfg, Q.X / CmPerMeter, Q.Y / CmPerMeter, bModelTravelerBridge) * CmPerMeter;
+			if (Under > -1e8 && Q.Z < Under + FSailCloth::FloorGapCm) Q.Z = Under + FSailCloth::FloorGapCm;
+		}
+		JibClewCm = Verts[Cols - 1]; // the foot's leech end: where the jib sheets lead from
+	}
 	// Back face: same positions, separate vertices so it can carry the opposite normal.
 	for (int32 I = 0; I < Rows * Cols; ++I)
 	{
@@ -4906,7 +5216,7 @@ void ASailboatPawn::ApplyHeldInputs(float DeltaSeconds)
 	auto Held = [this, bSimple](FName Action)
 	{
 		// (walking her decks, the keys are your feet's: the helmsman has her, WalkPilot)
-		if (bMenuOpen || bWalking || (bSimple && IsCrewHandled(Action))) return 0.f;
+		if (((WalkArea != EWalkArea::None) && (Action == NAME_MainSheet || Action == NAME_Tiller)) || bMenuOpen || bWalking || (bSimple && IsCrewHandled(Action))) return 0.f;
 		const float* V = HeldAxes.Find(Action);
 		return V ? *V : 0.f;
 	};
@@ -4946,6 +5256,7 @@ void ASailboatPawn::ApplyHeldInputs(float DeltaSeconds)
 	Adjust(Controls.Backstay, NAME_Backstay, 0.5, 0.0, 1.0);
 
 	// Tiller: follows the stick or keys, with a short ramp so tapping a key gives a small correction.
+	if (bVoyagePilot && FMath::Abs(Held(NAME_Tiller)) > .05f) ReleaseVoyagePilot();
 	Controls.Tiller = FMath::FInterpConstantTo(Controls.Tiller, Held(NAME_Tiller), DeltaSeconds, 2.5f);
 }
 
@@ -5023,7 +5334,7 @@ void ASailboatPawn::OnLook(const FInputActionValue& Value)
 	CameraYaw = SailingAngles::WrapDegrees(CameraYaw + Delta.X);
 	// (the cockpit look keeps its own range: UpdateCockpitCamera clamps it; the arm's limit is the chase camera's)
 	// (a mounted camera's look is an offset from its own aim: UpdateMountedCamera)
-	CameraPitch = bCockpit ? FMath::Clamp(CameraPitch + Delta.Y, -75.f, 5.f) : IsMountedView() ? FMath::Clamp(CameraPitch + Delta.Y, -60.f, 45.f)
+	CameraPitch = bCockpit ? FMath::Clamp(CameraPitch + Delta.Y, -75.f, (WalkArea != EWalkArea::None) ? 75.f : 5.f) : IsMountedView() ? FMath::Clamp(CameraPitch + Delta.Y, -60.f, 45.f)
 		: ClampChasePitch(CameraPitch + Delta.Y, -75.f, 5.f);
 	ApplyChaseRotation();
 }
@@ -5032,7 +5343,7 @@ void ASailboatPawn::OnZoom(const FInputActionValue& Value)
 {
 	if (bChartOpen)
 	{
-		ChartMetersPerPixel = FMath::Clamp(ChartMetersPerPixel * FMath::Pow(0.8, double(Value.Get<float>())), 0.5, 60.0);
+		ZoomChart(Value.Get<float>());
 		return;
 	}
 	if (bWatching && GhostBoat)
@@ -5093,6 +5404,18 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	if (Action == TEXT("CockpitView") && !bPhoto && !bWatching)
 	{
 		// (\ goes straight to the helm and back to the last outside view)
+		// The Veyrholm 69: from her helm the same key takes you below (her cabin walk); from below, back out.
+		// Tied up with her platform down, the first press walks aft to the swim platform (and the next below).
+		if (bCockpit && WalkArea == EWalkArea::None && IsTiedUp() && !PlatformParts.IsEmpty() && !Stations.IsActive())
+		{
+			EnterWalk(EWalkArea::Stern);
+			return;
+		}
+		if (bCockpit && WalkArea != EWalkArea::Cabin && Boat.GetConfig().Type == EBoatType::HR69 && ModelHull && !Stations.IsActive())
+		{
+			EnterWalk(EWalkArea::Cabin);
+			return;
+		}
 		SetCameraView(bCockpit ? (ChaseRigKind == ChaseCamera::ERig::Overview ? ChaseCamera::EView::Overview : ChaseCamera::EView::Chase) : ChaseCamera::EView::Helm, true);
 		return;
 	}
@@ -5227,6 +5550,16 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 			|| Action == TEXT("Spinnaker") || Action == TEXT("Reef") || Action == TEXT("Board") || Action == TEXT("Righting")
 			|| Action == TEXT("EngineNeutral") || Action == TEXT("BackJib")) return;
 	}
+	if (Action == TEXT("Wipers") || Action == TEXT("WiperSpeed"))
+	{
+		if (!HasWipers() || Stations.IsActive() || WalkArea != EWalkArea::None) return;
+		if (Action == TEXT("Wipers")) Wipers.Toggle();
+		else Wipers.Cycle();
+		StatusMessage = FString::Printf(TEXT("Wipers  %s%s"), Wipers.bPowered ? TEXT("") :
+			Wipers.Phase > 0. ? TEXT("Parking  /  ") : TEXT("Off  /  "), Wipers.Label());
+		StatusUntil = Boat.GetState().Time + 2.;
+		return;
+	}
 	if (Action == TEXT("WingOnWing"))
 	{
 		Controls.bWingOnWing = !Controls.bWingOnWing;
@@ -5265,6 +5598,10 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	else if (Action == TEXT("ResetBoat"))
 	{
 		ResetBoat();
+	}
+	else if (Action == TEXT("MarinaStay"))
+	{
+		MarinaStay();
 	}
 	else if (Action == TEXT("DockLines"))
 	{
@@ -5319,7 +5656,12 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	{
 		Controls.Throttle = 0.0;
 		Controls.ThrottleSplit = 0.0;
-		StatusMessage = Boat.GetConfig().Engines.empty() ? TEXT("No engine: sail her in") : TEXT("Engine in neutral");
+		if (bPassageFuel && IsAtGuestPier())
+		{
+			StatusMessage = FString::Printf(TEXT("Refuelled • %.2f%% added • Tank full"), Tank.Fill()*100.);
+			AddLogEvent(StatusMessage);
+		}
+		else StatusMessage = Boat.GetConfig().Engines.empty() ? TEXT("No engine: sail her in") : TEXT("Engine in neutral");
 		StatusUntil = Boat.GetState().Time + 2.0;
 	}
 	else if (Action == TEXT("Chart"))
@@ -5367,6 +5709,66 @@ void ASailboatPawn::OnButton(const FInputActionValue& Value, FName Action)
 	}
 }
 
+void ASailboatPawn::DrawGuestLines()
+{
+	if (!IsAtGuestPier())
+	{
+		if (GuestLines) GuestLines->SetVisibility(false);
+		return;
+	}
+	if (!GuestLines)
+	{
+		GuestLines = NewObject<UProceduralMeshComponent>(this);
+		GuestLines->SetupAttachment(BoatRoot);
+		GuestLines->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		GuestLines->SetCastShadow(false);
+		GuestLines->RegisterComponent();
+		GuestLines->SetMaterial(0, KitMaterial(EKitLook::Trim));
+	}
+	GuestLines->SetVisibility(true);
+	FKitSection Rope;
+	const FTransform Root = BoatRoot->GetComponentTransform();
+	const FVector Up = Root.InverseTransformVectorNoScale(FVector::UpVector);
+	for (const auto& L : Boat.GetMooringLines())
+	{
+		const FVector A(L.BodyPoint.X,L.BodyPoint.Y,L.BodyPoint.Z);
+		const FVector B = Root.InverseTransformPosition(SailingFrame::ToWorld(GetWorld(), L.Anchor.X,L.Anchor.Y,L.Anchor.Z)) * .01;
+		const FVector Side = FVector::CrossProduct(B-A, Up).GetSafeNormal();
+		const double Sag = FMath::Clamp((L.Length - (B-A).Size()) * .85, 0., .28);
+		FVector P = A;
+		for (int I = 1; I <= 6; ++I)
+		{
+			const double U = I / 6.;
+			const FVector Q = A + (B-A)*U - Up*(4.*Sag*U*(1.-U));
+			for (const FVector Offset : {Up*.016, Side*.016})
+			{
+				Rope.Quad(P-Offset,P+Offset,Q+Offset,Q-Offset,{0,0},{0,1},{1,1},{1,0});
+				Rope.Quad(P+Offset,P-Offset,Q-Offset,Q+Offset,{0,0},{0,1},{1,1},{1,0});
+			}
+			P = Q;
+		}
+	}
+	if (!GuestLines->GetNumSections()) GuestLines->CreateMeshSection(0,Rope.V,Rope.T,Rope.N,Rope.UV,Rope.Col,Rope.Tan,false);
+	else GuestLines->UpdateMeshSection(0,Rope.V,Rope.N,Rope.UV,Rope.Col,Rope.Tan);
+}
+
+void ASailboatPawn::MarinaStay()
+{
+	if (!IsAtGuestPier()) return;
+	auto* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
+	if (!GM) return;
+	if (!StayPending())
+	{
+		StayUntil = Boat.GetState().Time + 6.;
+		StatusMessage = TEXT("Press again to stay until 07:00 local time");
+		StatusUntil = StayUntil;
+		return;
+	}
+	StayUntil = -1.;
+	if (GM->StayOvernight(StatusMessage)) AddLogEvent(StatusMessage);
+	StatusUntil = Boat.GetState().Time + 6.;
+}
+
 bool ASailboatPawn::ToggleDockLines()
 {
 	std::vector<FMooringLine>& Lines = Boat.GetMooringLines();
@@ -5374,8 +5776,33 @@ bool ASailboatPawn::ToggleDockLines()
 	if (!Lines.empty())
 	{
 		Lines.clear();
-		// Graphics G6: the crew hoists the sails and takes the cover off as the lines come in.
-		StatusMessage = bSailsStowed && StowedDress ? TEXT("Lines cast off, sails up") : TEXT("Lines cast off");
+		if (bGuestPier)
+		{
+			bGuestPier = bSailsStowed = false;
+			StayUntil = -1.;
+			StatusMessage = TEXT("Guest lines cast off. Sails up.");
+			SAIL_LOG(Display, TEXT("Guest lines released"));
+			StatusUntil = Now + 3.;
+			AddLogEvent(StatusMessage);
+			return true;
+		}
+		if (bBowAnchor)
+		{
+			bBowAnchor = bSailsStowed = false;
+			StatusMessage = TEXT("Anchor up");
+			StatusUntil = Now + 3.0;
+			AddLogEvent(StatusMessage);
+			return true;
+		}
+		// Graphics G6: from her slip the sails stay furled as the lines come in and go up once she is clear of it or
+		// her bow is near the wind (DockHoist.h: hoisted here, a following wind pinned her on the pier ahead).
+		const bool bFromSlip = bSailsStowed && StowedDress;
+		if (bFromSlip)
+		{
+			const FVector2D At = GetMapPosition();
+			HoistAfterCastOff.CastOff(At.X, At.Y);
+		}
+		StatusMessage = bFromSlip ? TEXT("Lines cast off. Motor clear, the crew hoists once you're clear") : TEXT("Lines cast off");
 		bSailsStowed = false;
 		StatusUntil = Now + 3.0;
 		return true;
@@ -5384,6 +5811,39 @@ bool ASailboatPawn::ToggleDockLines()
 	if (!GM || !GM->GetLake().IsLoaded())
 	{
 		return false;
+	}
+	const auto State = GM->GetLake().GuestBerth(Boat, &Lines);
+	if (State != FLakeData::EBerth::Away)
+	{
+		StatusUntil = Now + 3.;
+		if (State != FLakeData::EBerth::Ready)
+		{
+			StatusMessage = FLakeData::BerthHint(State);
+			return false;
+		}
+		bGuestPier = bSailsStowed = true;
+		HoistAfterCastOff.Cancel();
+		Controls.Throttle = Controls.ThrottleSplit = 0.;
+		const auto* Face = GM->GetLake().NearestGuestFace(GetMapPosition(), 45.);
+		StatusMessage = FString::Printf(TEXT("%s • Bow and stern secured. Sails down."), Face ? *Face->Name : TEXT("Guest pier"));
+		AddLogEvent(StatusMessage);
+		return true;
+	}
+	if (GM->GetLake().InArrivalArea(GetMapPosition()))
+	{
+		bBowAnchor = GM->GetLake().TrySetBowAnchor(Boat);
+		StatusUntil = Now + 3.0;
+		if (!bBowAnchor)
+		{
+			StatusMessage = Boat.GetState().Velocity.LengthXY() > 1.5 * kKnot
+				? TEXT("Slow below 1.5 kn to anchor") : TEXT("Cannot anchor here. Check depth and keel clearance.");
+			return false;
+		}
+		bSailsStowed = true;
+		HoistAfterCastOff.Cancel();
+		StatusMessage = TEXT("Bow anchor down");
+		AddLogEvent(StatusMessage);
+		return true;
 	}
 	if (Boat.GetTelemetry().BoatSpeed > 1.5 * kKnot)
 	{
@@ -5399,6 +5859,7 @@ bool ASailboatPawn::ToggleDockLines()
 		return false;
 	}
 	StatusMessage = FString::Printf(TEXT("Tied up with %d lines"), int32(Lines.size()));
+	if (!PlatformParts.IsEmpty()) StatusMessage += TEXT("   •   Platform lowering   •   Use cockpit view to walk aft");
 	StatusUntil = Now + 3.0;
 	return true;
 }
@@ -6204,6 +6665,10 @@ USkeletalMeshComponent* ASailboatPawn::AddMetaHumanFigure(int32 CrewRole, int32 
 			Hair->SetUseCards(!bStrands);
 			Hair->SetGroomAsset(G.Key, G.Value);
 			Hair->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			// A groom made at runtime has no PostLoad, the only place UGroomComponent asks for its PSOs, so registering it
+			// created the proxy with precaching never requested (the PSOPrecache.cpp:296 ensure at every launch since G3).
+			// Asked here, with its asset, binding and cards set, as PostLoad does for a loaded one.
+			Hair->PrecachePSOs();
 			Hair->RegisterComponent();
 			BoatParts.Add(Hair);
 			// Graphics G8: the coarsest LOD that has a card mesh and draws cards (the build made cards for LODs 1 and 3 only:

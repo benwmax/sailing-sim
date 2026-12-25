@@ -22,6 +22,7 @@
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/Texture.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstance.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
@@ -686,10 +687,15 @@ bool FVisualFleetMeshTest::RunTest(const FString& Parameters)
 {
 	using namespace Sailing;
 	// The prologue's maxi too (the PC's hero, Tools/boats/maxi): her hull is the exported sections, LOA 30.48, beam 7.2.
-	static const TCHAR* Tags[] = { TEXT("J22"), TEXT("Sunfish"), TEXT("ILCA7"), TEXT("Catalina22"), TEXT("Catalina30"), TEXT("Hobie16"), TEXT("Corsair880"), TEXT("Lagoon42"), TEXT("Maxi") };
-	for (int32 Type = 1; Type < int32(UE_ARRAY_COUNT(Tags)); ++Type)
+	// And the Veyrholm 69 (docs/hr69): her hull is her own sections, twin rudders. By type, never by position.
+	struct FFleetTag { EBoatType Type; const TCHAR* Tag; };
+	static const FFleetTag Tags[] = { { EBoatType::Sunfish, TEXT("Sunfish") }, { EBoatType::ILCA7, TEXT("ILCA7") }, { EBoatType::Catalina22, TEXT("Catalina22") },
+		{ EBoatType::Catalina30, TEXT("Catalina30") }, { EBoatType::Hobie16, TEXT("Hobie16") }, { EBoatType::Corsair880, TEXT("Corsair880") },
+		{ EBoatType::Lagoon42, TEXT("Lagoon42") }, { EBoatType::Maxi, TEXT("Maxi") }, { EBoatType::HR69, TEXT("HR69") } };
+	for (const FFleetTag& Tagged : Tags)
 	{
-		const TCHAR* Tag = Tags[Type];
+		const int32 Type = int32(Tagged.Type);
+		const TCHAR* Tag = Tagged.Tag;
 		auto Load = [Tag](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"), Tag, Tag, Part, Tag, Part)); };
 		UStaticMesh* Hull = Load(TEXT("Hull"));
 		UStaticMesh* Rudder = Load(TEXT("Rudder"));
@@ -1513,7 +1519,47 @@ bool FVisualJClassMaterialsTest::RunTest(const FString& Parameters)
 		AddWarning(TEXT("SM_Bluebonnet_Hull has no LaidTeak slot yet: re-export her (export_game.py) and reimport (import_boats.py bluebonnet)"));
 		return true;
 	}
-	TestEqual(TEXT("SM_Bluebonnet_Hull's deck wears MI_Boat_LaidTeak"), Hull->GetMaterial(LaidSlot) ? Hull->GetMaterial(LaidSlot)->GetName() : FString(), FString(TEXT("MI_Boat_LaidTeak")));
+	// Her deck wears her own finish of the laid teak (scripts/import_boats.py FINISHES["Bluebonnet"]["LaidTeak"], the gelcoat
+	// pass): MI_Boat_Bluebonnet_LaidTeak in her Finishes folder, parented to MI_Boat_LaidTeak, with exactly these five values
+	// its own; every other parameter (the planking LaidA..LaidE, kind 18, the LaidDeck switch, the deck maps) is the library's.
+	const UMaterialInterface* DeckMi = Hull->GetMaterial(LaidSlot);
+	TestEqual(TEXT("SM_Bluebonnet_Hull's deck wears her laid-teak finish"), DeckMi ? DeckMi->GetPathName() : FString(),
+		FString(TEXT("/Game/Boats/Bluebonnet/Finishes/MI_Boat_Bluebonnet_LaidTeak.MI_Boat_Bluebonnet_LaidTeak")));
+	const UMaterialInstance* DeckInst = Cast<UMaterialInstance>(DeckMi);
+	if (TestNotNull(TEXT("Her deck finish is a material instance"), DeckInst))
+	{
+		TestEqual(TEXT("Her deck finish's parent"), DeckInst->Parent ? DeckInst->Parent->GetPathName() : FString(),
+			FString(TEXT("/Game/Boats/Materials/MI_Boat_LaidTeak.MI_Boat_LaidTeak")));
+		const TMap<FName, float> OwnScalars = { { TEXT("Grain"), .38f }, { TEXT("GrainScale"), .72f }, { TEXT("Roughness"), .54f }, { TEXT("Porosity"), .43f } };
+		const TMap<FName, FLinearColor> OwnVectors = { { TEXT("LaidCaulk"), FLinearColor(.018f, .015f, .011f, 1.f) } };
+		for (const TPair<FName, float>& P : OwnScalars)
+		{
+			float V = -1.f;
+			TestTrue(*FString::Printf(TEXT("Her deck finish's %s is %g"), *P.Key.ToString(), P.Value),
+				DeckInst->GetScalarParameterValue(FHashedMaterialParameterInfo(P.Key), V) && V == P.Value);
+		}
+		for (const TPair<FName, FLinearColor>& P : OwnVectors)
+		{
+			FLinearColor V = FLinearColor::Black;
+			TestTrue(*FString::Printf(TEXT("Her deck finish's %s"), *P.Key.ToString()),
+				DeckInst->GetVectorParameterValue(FHashedMaterialParameterInfo(P.Key), V) && V == P.Value);
+		}
+		for (const EMaterialParameterType Type : { EMaterialParameterType::Scalar, EMaterialParameterType::Vector, EMaterialParameterType::Texture, EMaterialParameterType::StaticSwitch })
+		{
+			TMap<FMaterialParameterInfo, FMaterialParameterMetadata> Mine, Library;
+			DeckInst->GetAllParametersOfType(Type, Mine);
+			Laid->GetAllParametersOfType(Type, Library);
+			TestEqual(*FString::Printf(TEXT("Her deck finish has the library's parameters (type %d)"), int32(Type)), Mine.Num(), Library.Num());
+			for (const TPair<FMaterialParameterInfo, FMaterialParameterMetadata>& L : Library)
+			{
+				if (OwnScalars.Contains(L.Key.Name) || OwnVectors.Contains(L.Key.Name)) continue;
+				const FMaterialParameterMetadata* M = Mine.Find(L.Key);
+				TestTrue(*FString::Printf(TEXT("Her deck finish keeps the library's %s"), *L.Key.Name.ToString()), M && M->Value == L.Value.Value);
+			}
+		}
+		float DeckKind = -1.f;
+		TestTrue(TEXT("Her deck finish draws a laid deck (kind 18)"), DeckInst->GetScalarParameterValue(TEXT("Surface"), DeckKind) && FMath::RoundToInt(DeckKind) == 18);
+	}
 	TestTrue(TEXT("SM_Bluebonnet_Hull carries the deck's maps (4 UV sets)"), Hull->GetNumUVChannels(0) >= 4);
 #if WITH_EDITORONLY_DATA
 	// The maps' numbers as the material reads them: the FBX import flips V, so export_game.py writes 1 - v. YM (UV3.y, |y| of

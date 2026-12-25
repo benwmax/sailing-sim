@@ -63,6 +63,7 @@ namespace Sailing
 		SAILINGPHYSICS_API FRopeLayCheck SimLength();
 		/** A rope draped over a round spar lies on it (every point over the top within 2 mm of the surface, none in it). */
 		SAILINGPHYSICS_API FRopeLayCheck SimOverCurve();
+		SAILINGPHYSICS_API FRopeLayCheck SimHeldStaysOut();
 		/** The lazy sheet over the trunk with its clew flogging in a rolling boat: its centreline never more than half its
 		 *  radius into the trunk or the deck, and never laid again by the fail-safe. */
 		SAILINGPHYSICS_API FRopeLayCheck SimStaysOut();

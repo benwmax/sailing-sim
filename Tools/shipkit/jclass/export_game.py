@@ -37,6 +37,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "Tools", "blender"))
 from boat_packs import pack_slots  # noqa: E402 (pc/boat-slots)
+from boat_glass import SAMPLES, write_glass, panes_from
+from gallery_parts import export_gallery_parts  # noqa: E402
 sys.path.insert(0, HERE)
 from entrances import open_entrances  # noqa: E402 (walking: her way below, open)
 
@@ -358,7 +360,11 @@ def export_part(ob, keep):
     bpy.context.view_layer.objects.active = ob
     maps = deck_maps(ob.data, ob.location)
     box_uvs(ob.data)
+    if ob.name.endswith(SAMPLES):
+        keep = ("CabinWindow",)
     slots = pack_slots(ob.data, keep=tuple(keep))
+    if "CabinWindow" in slots and ob.name.endswith(SAMPLES):
+        panes_from(ob, sample=True)
     if len(slots) > 8:   # (the boat budget: SailingSim.Visual.BluebonnetMesh and BoatBudget hold every part to 8 slots)
         raise SystemExit(f"{ob.name}: {len(slots)} material slots {slots}, at most 8: pack more (Tools/blender/boat_packs.json)")
     keep_deck_maps(ob.data, slots, maps)
@@ -386,7 +392,8 @@ def main():
         bpy.ops.preferences.addon_enable(module="io_scene_fbx")
     P = physics()
     # J-Class 15: the laid deck's mitre in the game (make_materials.py LaidD) is her build's (build.json deck.planking_mitre)
-    built = json.load(open(os.path.join(BUILD, "build.json")))["deck"]["planking_mitre"]
+    report = json.load(open(os.path.join(BUILD, "build.json")))
+    built = report["deck"]["planking_mitre"]
     if any(abs(a - b) > 1e-4 for a, b in zip(built, G["laid_deck"]["mitre"])):
         raise SystemExit(f"game_bluebonnet.json laid_deck.mitre {G['laid_deck']['mitre']} is not the build's {built}: "
                          "update it (make_materials.py reads it for MI_Boat_LaidTeak) and rebuild the boat library")
@@ -432,15 +439,22 @@ def main():
               "rudder_pivot": socks["RudderPivot"][1], "wheel_hub": socks["WheelHub"][1]}
     if abs(pivots["mast_step"].x - P["mast_x"]) > 0.01:
         raise SystemExit(f"MastStep x {pivots['mast_step'].x} is not the physics' MastX {P['mast_x']}")
+    tackle = report.get("game_tackle", {})
+    socks.update({name: (owner, Vector(point)) for name, (owner, point) in tackle.items()})
+    gallery = export_gallery_parts("Bluebonnet", G["gallery"], game_slots, join_part, export_part)
     origins, tris, slots, decks = {}, {}, {}, []
+    glass, count = write_glass("Bluebonnet", OUT)
+    origins[glass], tris[glass], slots[glass] = Vector((0, 0, 0)), count, ["BoatGlass"]
     for name, part in G["parts"].items():
         if part.get("folder") == "Decks":
             decks.append(name)   # (walking: a deck below, imported to /Game/Boats/Bluebonnet/Decks and streamed by the game)
         pv = part["pivot"]
         pv = Vector(pv) if isinstance(pv, list) else pivots[pv]
-        for o in part["objects"]:
+        objects = part["objects"] + (part.get("tackle", []) if tackle else [])
+        objects.extend(o for o in part.get("trim", []) if o in O)
+        for o in objects:
             game_slots(O[o])
-        ob = join_part(name, [O[o] for o in part["objects"]], pv)
+        ob = join_part(name, [O[o] for o in objects], pv)
         origins[name] = pv
         tris[name] = tri_count(ob)
         slots[name] = export_part(ob, part.get("keep", ()))
@@ -449,6 +463,7 @@ def main():
             "owner": {n: o for n, (o, p) in socks.items()},
             "origins": {n: cm(p) for n, p in origins.items()},
             "decks": decks,
+            "gallery": gallery,
             "entrances": opened,
             "measures": dict(meas, tris=tris, slots=slots, physics={k: (list(v) if isinstance(v, Vector) else v) for k, v in P.items()},
                              rudder_axis=list(axis)),

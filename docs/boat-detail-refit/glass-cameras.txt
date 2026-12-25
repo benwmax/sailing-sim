@@ -1,0 +1,11 @@
+# 1440 × 1000, 5 seconds, -SailingNoHud -SailingHoldTWA=65 -SailingQuality=Ultra -SailingWind=9 -SailingTraffic=0 -SailingHour=15 unless overridden below
+c22-glass-window|-SailingBoat=Catalina22 -SailingCamTarget=-.49,.6,.985 -SailingCamDist=.42 -SailingCamYaw=-73 -SailingCamPitch=-9
+c22-glass-deck|-SailingBoat=Catalina22 -SailingCamTarget=-.16,.64,1.05 -SailingCamDist=1.53 -SailingCamYaw=-43 -SailingCamPitch=-26
+c22-glass-portlight|-SailingGallery=/Game/Boats/C22Hero/Details/Deck/SM_C22Hero_CabinPortlight -SailingGalleryLight=Studio -SailingGalleryStill
+bluebonnet-glass-window|-SailingBoat=Bluebonnet -SailingCamTarget=-6.733,.96,1.81 -SailingCamDist=.6 -SailingCamYaw=-86 -SailingCamPitch=-6
+bluebonnet-glass-house|-SailingBoat=Bluebonnet -SailingCamTarget=-5.9,.91,1.8 -SailingCamDist=2.1 -SailingCamYaw=-115 -SailingCamPitch=-13
+bluebonnet-glass-portlight|-SailingGallery=/Game/Boats/Bluebonnet/Details/Deck/SM_Bluebonnet_BronzePortlight -SailingGalleryLight=Studio -SailingGalleryStill
+bluebonnet-glass-skylight|-SailingGallery=/Game/Boats/Bluebonnet/Details/Deck/SM_Bluebonnet_SaloonSkylight -SailingGalleryLight=Studio -SailingGalleryStill
+c22-glass-rain|-SailingBoat=Catalina22 -SailingCamTarget=-.49,.6,.985 -SailingCamDist=.42 -SailingCamYaw=-73 -SailingCamPitch=-9 -SailingWeather=Rain -SailingRainRate=12
+bluebonnet-glass-rain|-SailingBoat=Bluebonnet -SailingCamTarget=-6.733,.96,1.81 -SailingCamDist=.6 -SailingCamYaw=-86 -SailingCamPitch=-6 -SailingWeather=Rain -SailingRainRate=12
+club-glass-window|-SailingBoat=J22 -SailingCamTarget=.10,.61,.87 -SailingCamDist=1.34 -SailingCamYaw=-75 -SailingCamPitch=-9

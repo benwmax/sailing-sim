@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veyrholm 69 · Model comparison</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:#0b1926; color:#f3ede3; font:16px/1.45 system-ui,sans-serif }
+main { width:min(96%,1150px,108vh); margin:2vh auto }
+header,nav,footer { display:flex; gap:.45em; align-items:center; flex-wrap:wrap }
+header,footer { justify-content:space-between }
+h1 { font:400 clamp(1.6rem,4vw,2.5rem) Georgia,serif; margin:.1em 0 }
+small { letter-spacing:.16em; text-transform:uppercase; color:#deb987; font-weight:600 }
+nav { margin:.55em 0 }
+#sections { gap:.26em; padding-bottom:.5em; border-bottom:1px solid #425260 }
+#sections button { font-weight:600; padding-inline:.35em }
+#sections button[aria-pressed=true] { background:#f3ede3; border-color:#f3ede3 }
+#views:has(#view-rope-winch) button { padding-inline:.6em }
+figure.still :is(#old,b,#divider,input) { display:none }
+@media(max-width:700px) { button { padding:.25em .5em } }
+button { cursor:pointer; border:1px solid #425260; background:transparent; color:inherit; border-radius:4px; font:inherit; font-size:.87rem; padding:.4em .85em }
+button:hover { border-color:#deb987 }
+button[aria-pressed=true] { background:#deb987; color:#0b1926; border-color:#deb987 }
+figure { margin:0; aspect-ratio:8/5; position:relative; overflow:hidden; --split:42% }
+img,input { position:absolute; inset:0; width:100%; height:100%; margin:0 }
+#old { clip-path:inset(0 calc(100% - var(--split)) 0 0) }
+figure b { position:absolute; bottom:14px; padding:.3em .75em; background:#0b1926cd; border-radius:3px; font-size:.8rem }
+#divider { position:absolute; top:0; bottom:0; left:var(--split); width:2px; background:white; box-shadow:0 0 3px #192331 }
+#divider::after { content:'‹  ›'; position:absolute; top:50%; left:1px; transform:translate(-50%,-50%); border-radius:50%; background:white; color:#0b1926; font:bold 23px/42px Georgia; width:42px; text-align:center }
+input { opacity:0; cursor:ew-resize }
+figure:focus-within { outline:3px solid #deb987 }
+p { margin:.75em 0 .4em }
+footer, a { color:#a6bfce; font-size:.88rem }
+</style>
+<main>
+<header><h1>Veyrholm 69</h1><small>In game &nbsp; / &nbsp; Ultra</small></header>
+<nav aria-label="Area" id="sections"></nav>
+<nav aria-label="View" id="views"></nav>
+<figure>
+<img id="current" alt="After model"><img id="old" alt="Before">
+<b style="left:14px">Before</b><b style="right:14px">After</b>
+<div id="divider"></div><input type="range" min="0" max="100" value="42" aria-label="Show more of the earlier model">
+</figure>
+<p aria-live="polite"></p>
+<a id="wiperMovie" href="wipers.mp4" hidden>Watch the wipers clear the windshield ↗</a>
+<a id="motion" href="platform-motion.mp4" hidden>Watch the platform open, walk down and cast off ↗</a>
+<footer><span>Drag across the image or focus it and use the arrow keys.</span>
+<a href="https://www.hallberg-rassy.com/yachts/hallberg-rassy-69">Builder’s photos and plans ↗</a></footer>
+</main>
+<script>
+const bow = [
+ ['anchor','Anchor','The shank sits in two grooved rollers. A keeper pin passes above it and the bobstay takes the load beneath the sprit.'],
+ ['windlass','Windlass','Alternating links wrap around the chainwheel under the capstan. Follow them through the hinged stopper to the guide beside the furler.'],
+ ['foredeck','Foredeck','Plank seams taper into the center board around three low ventilators and a single flush sail locker.'],
+ ['hatch','Skylights','The two glazed hatches have rolled metal frames, rubber seals, hinge knuckles and studs above the handles inside.']
+];
+const deck = [
+ ['gate','Boarding gate','Diagonal braces steady the gateposts on each side. Quick-release hooks let the two wires open between them.'],
+ ['bitt','Cleat','A pair of flared pillars supports the horns. Four recessed bolts fasten the base to the deck.'],
+ ['lines','Lifelines','Both wires pass through guides in the stanchions. The slight sag starts afresh at each post.'],
+ ['mooring','Aft lockers','Two wide lids and two narrower outboard lids fit between the deckhouse and the backstay fittings.'],
+ ['aftdeck','Aft deck','A central guard rail separates the stern gates. A pair of cleats sits inside each quarter rail.']
+];
+const stern = [
+ ['platform','Swim platform','The hydraulic rams lower the door in five seconds. Once the ladders extend, switch from helm view to the aft deck and walk down the starboard ladder.'],
+ ['steps','Boarding ladder','The starboard ladder leads up from the platform. Behind it, a tender sits across the boat on a sliding cradle.'],
+ ['boarding','Under sail','The closed door follows the curve of the hull. Look for the black seal, hinge pins, vents and fittings above the opening.'],
+ ['pushpit','Quarter rail','The upper and lower rails wrap around the hydraulic backstay fitting and return to a braced gatepost.'],
+ ['corner','Backstay','A pinned clevis holds the backstay ram between the guard rail and the two mooring cleats.']
+];
+const moored = [
+ ['king','Foredeck','Looking aft from the bow, match the three white vents, the locker and the tapered plank ends to the photograph.'],
+ ['hawse','Chain lead','The channel runs to starboard of the headsail drive, then turns inboard to meet the swivel.'],
+ ['toe','Stem','The bobstay terminates under the twin rollers. The angled shank leaves the flukes clear of the stem.'],
+ ['launch','Stern quarter','The aft rail stays in place when the platform opens. The side gates give access to the ladder on the starboard side.'],
+ ['garage','Tender garage','Two straps secure the tender on its rolling cradle. The ram mounts sit just inside the black gasket.']
+];
+const cockpit = [
+ ['starboard','Starboard helm','Five pairs of polished rods meet the wrapped rim. The starboard console carries the throttle, thruster joysticks and engine display.'],
+ ['helm','Helm view','Looking forward from the port wheel, the plotter repeats the live heading and speed. The chart and route are fictional.'],
+ ['stations','Twin stations','The swept guard rails run around the inclined consoles. Each column has a tray for four cups and a recessed courtesy light.'],
+ ['port','Port controls','The two banks of red sail controls flank the chart plotter. The port wind dial and the forward repeaters show apparent wind.'],
+ ['throttle','Throttle','A rounded grip bridges the two pivots of the engine control. The rubber boot and stainless base sit above the engine display.'],
+ ['boss','Wheel hub','Follow the tapered spokes from their paired sockets on the hub to the stitched wheel cover. The knurled brake sits on the end of the shaft.'],
+ ['plotter','Plotter','The chart, route and buoyage are illustrative. Heading and speed over ground come from the simulation.'],
+ ['repeaters','Repeaters','Five instruments above the steps repeat speed, apparent wind speed, heading and apparent wind angle. A third plotter sits on a bracket to starboard.'],
+ ['aisle','Tables','The folded leaves leave a clear passage between the tables. A small compass faces aft on the starboard table.'],
+ ['cushions','Settees','Individual backrests lean against the coaming. The varnished tables have drop leaves, pinned hinges and stainless handrails.'],
+ ['perch','Helm seat','A low bolster sits below the traveller. The locker under the piped cushion has a folding ring pull, two hinges and a drain beside it.']
+];
+const rooms = [
+ ['chairs','Recliners','Piped armrests, compressed cushion tufts and an illuminated drinks cabinet with stemware between the port seats.'],
+ ['interior','Saloon','Look across the oak table at the new settee, the louvred locker fronts and the lined portlight.'],
+ ['galley','Galley','The cooker has individual control markings, oven racks and a raised pan rail. Recessed drawer pulls face the entrance to the galley.'],
+ ['nav','Navigation','A radio with a coiled cord and a bank of breakers sit above the plotter. The paper log and almanacs stay within reach.'],
+ ['day','Day head','A compact mixer sits below the framed mirror. The shelf holds two pump bottles and the door below has a flush push latch.'],
+ ['laundry','Laundry','Both machines have turned door seals. The wet locker beside them has a hanging rail, vent grille and oilskin.'],
+ ['engine','Engine bay','Behind the sealed opening are a finned gearbox, hose clamps, filters and a service panel.'],
+ ['wash','Aft shower','A sliding handset, mixer, return screen and slatted sole occupy the shower end of the owner’s head.']
+];
+const berths = [
+ ['aft','Owner’s berth','The wide split mattress has stitched edges and recessed ties. Follow the stripes over the foot of the bed to the fringed hem.'],
+ ['media','Aft bulkhead','A framed screen sits above the vented panels facing the berth. The open door next to it leads into the port passage.'],
+ ['bunk','Port bunks','Lee boards, split mattresses, individual reading lamps and a stainless ladder with timber steps.'],
+ ['guest','Guest cabin','The transverse mattress seam, sewn edges and loose pillows sit alongside horizontal strips of hull lining.'],
+ ['shower','Forward head','A shallow shelf holds two pump bottles above the basin. A separate sliding rail takes the shower handset beside the mirror.'],
+ ['forward','Forward cabin','A wraparound row of lockers follows the bow above the padded headboard, reading lights and nightstands.']
+];
+const rigging = [
+ ['goose','Gooseneck','The mast saddle carries the vertical pivot. Follow the fork aft past the cross pin and reinforcing webs to the boom extrusion. Two hoses loop down to the swivel.'],
+ ['lower','Vang','Look for the split pin, washers and hose beside the lower eye of the hydraulic vang. The ram swings with the boom.'],
+ ['plate','Chainplates','Both open turnbuckles follow the angles of their own shrouds. The wire starts at the swaged terminal above the threads.'],
+ ['fore','Furler','A hydraulic drive sits under the jib tack. Look for the inspection cover, hose unions and stainless retaining rings.'],
+ ['tip','Spreader','The swept foil ends in a dark boot. The upper shroud passes through the clamp and the diagonal runs inboard to the next spreader root.'],
+ ['track','Jib car','The running sheet leads under a grooved roller between two cheek plates. The track follows the rise of the deck.'],
+ ['tackle','Mainsheet','The traveller carries the return block. Four runs of sheet connect the swivelling blocks as the boom and car move.']
+];
+const boat = [
+ ['roof','Hardtop','Follow the rolled edge of the coachroof past the inset vents. Two glazed openings, grab rails and a swept windscreen frame the cockpit.'],
+ ['winch','Winch','The teak plinth carries a self-tailing winch, foot switches and a sheet lead. The overlapping vent blades sit just aft of it.'],
+ ['bow','Bow','Follow the anchor chain from the windlass along the stainless channel to the rollers under the shank.'],
+ ['mast','Mast','Look for the coiled halyard tails, mast winches and telescoping sections of the rigid vang.'],
+ ['transom','Stern','The rounded transom carries the closed garage door and hinges. The guard rail separates the two stern gates.'],
+];
+const inventory = [
+ ['glass-midpart','Center windshield','Top hinges, stays and a pair of compression catches support the clear pane.'],
+ ['glass-frontpart','Corner pane','The dark cap and rubber seal sit outside the pale inner extrusion.'],
+ ['glass-bladepart','Windshield wiper','Paired arms, pivot hardware, sprung carrier and rubber blade.'],
+ ['glass-linkpart','Wiper arm','Two of these links connect each pair of drive shafts to a blade. The links keep the blade upright through the sweep.'],
+ ['glass-rubberpart','Wiper blade','The saddle travels with both links and presses the rubber edge against the glass.'],
+ ['glass-fwdpart','Forward cabin window','Two hinges sit at the top of the tinted cabin pane. The catches are at the bottom.'],
+ ['glass-portpart2','Opening port frame','Twin levers seat the opening vent on a rubber seal.'],
+ ['glass-lidpart','Sliding roof hatch','A recessed pull and sliding guides flank the smoked overhead glass.'],
+ ['glass-deckpart','Deck hatch','The updated deck hatch includes its glazing, stepped seal, hinges and dogs.'],
+ ['gel-part','Portlight reveal','A rolled gelcoat landing surrounds the black seal. The opening follows the shape of the hull.'],
+ ['gel-molding','Cockpit coaming','A single molded section joins the vertical wall and the ledge.'],
+ ['gel-outlet','Hull outlet','A stainless flange, inset fasteners and a gasket surround the throat of the outlet.'],
+ ['gel-drip','Hardtop drip edge','The rounded lip ends in a bead with a narrow drip break behind it.'],
+ ['gel-strake','Rubbing strake','The stainless wear strip sits on a tapered fiberglass land below the navy band.'],
+ ['sail-samplemain','Furling mainsail','A static preview of the Veyrholm main, built from the sail dimensions in the simulation.'],
+ ['sail-samplejib','Furling jib','Short pockets run parallel to the forestay so the jib can roll around the foil.'],
+ ['sail-samplepatch','Clew reinforcement','Radial webbing carries the load through several layers of fabric.'],
+ ['sail-samplepocket','Batten pocket','The pocket has a rounded insert, raised edges and a doubled cover at the foot.'],
+ ['sail-sampleseam','Panel seam','A 12 cm square of the actual material. Look for the zigzags either side of the overlap and the fine woven threads.'],
+ ['rope-stopper','Stopper knot','The tail passes around the standing part and returns through the bight. A narrow whipping secures the cut end.'],
+ ['rope-splice','Eye splice','A covered eye with a tapered bury, dark seizing and a red identification band.'],
+ ['rope-coil','Halyard coil','The pale spare halyard hangs in a stack of three bights behind the working line.'],
+ ['hook','Anchor','The hollow shank has a bored eye at the chain end. Twin ribs stiffen the concave flukes above the weighted tip.'],
+ ['capstan','Windlass','See the pockets in the chainwheel, the pressure arm beside it and the covered opening to the chain locker.'],
+ ['gatepart','Gate','Braces, cast sockets, swages and two removable lines form the boarding gate.'],
+ ['pulpitpart','Pulpit','One half of the open pulpit, with a light tucked under the forward end of the rail.'],
+ ['cleatpart','Cleat','The yacht carries eight of these cleats, including four on the aft deck.'],
+ ['ventpart','Ventilator','Openings through the skirt vent the space under a low, domed cap.'],
+ ['hatchpart','Skylight frame','The hatch surround carries the hinge pins, seals and clamping hardware.'],
+ ['doorpart','Swim platform','The deployed assembly includes the tender, garage, rams and both ladders.'],
+ ['tenderpart','Tender','A rubbing strip follows the inflatable tubes around the bow. Two straps secure the tender in its cradle.'],
+ ['swimpl','Swim ladder','Four nesting sections fold out from the center of the trailing edge.'],
+ ['console','Starboard pedestal','The helm assembly includes the steering shaft, guard rail, instruments, engine controls and cup tray.'],
+ ['portpart','Port pedestal','The port station carries the wind dial, chart plotter and the two sail control banks.'],
+ ['wheelpart','Wheel','Both wheels share this mesh. Its origin is the steering shaft so the rim runs true as the rudders turn.'],
+ ['plotterpart','Chart plotter','The turntable uses sample values. The same display on the boat reads the live instruments.'],
+ ['lever','Throttle','The lever has a rubber grip, a bent yoke and pivot caps on both sides.'],
+ ['benchpart','Settee','The three seat pads and backrests are separate pieces on a single locker base.'],
+ ['leaf','Cockpit table','A folded table with two flanged legs, handrail and compass.'],
+
+ ['recliner','Recliner','The same chair appears twice in the saloon and once as a standalone model in Cabin fittings.'],
+ ['gooseneck','Gooseneck','The mast saddle and moving boom fork share the turntable. On the boat they belong to different meshes.'],
+ ['taps','Mixer','A swivel spout, lever, base seal and aerator make up the tall galley tap.'],
+ ['bottles','Drinks cabinet','The retaining rails sit in front of three turned goblets under the cabinet light.']
+];
+const metals = [
+ ['metal-starboard','Starboard helm','Follow the reflections along the spokes and around the cup holders. The stitched suede grip has a softer sheen.'],
+ ['metal-boss','Wheel hub','The turned aluminium brake sits inside a polished stainless rim. Look at the reflections on the lower half of the hub.'],
+ ['metal-throttle','Throttle','Compare the polished hardware against the black grip and flexible boot.'],
+ ['metal-windlass','Windlass','Look for the change in gloss across the capstan, fasteners and chain.'],
+ ['metal-bitt','Cleat','The broad faces show a fine polishing haze. The curved horns catch tighter highlights.'],
+ ['metal-lines','Lifelines','Compare the reflections on the guard wires and the larger stanchions.'],
+ ['metal-wheelpart','Wheel in studio','The Gallery light picks out the paired spokes, polished sockets and seam on the inside of the grip.'],
+ ['metal-console','Pedestal in studio','Compare the guard rail, instrument surrounds and cup holders under the same studio lighting.']
+];
+const timber = [
+ ['wood-deckgrain','Side deck','Follow a plank from foreground to background. Each strip has its own colour, grain and sheen.'],
+ ['wood-wetdeck','Wet teak','The same view with a wet deck. Water darkens the open grain and sharpens reflections from the sky.'],
+ ['wood-foredeck','Foredeck','Follow the grain as the planks turn towards the bow. The centre strip and the hatch lid run straight.'],
+ ['wood-aftdeck','Aft lockers','Look at the change of direction where each locker frame meets at the corners.'],
+ ['wood-lid','Hatch in studio','The inset boards run fore and aft. Both borders turn at the mitres.'],
+ ['wood-platformwood','Swim platform','The boarding surface has narrower planks than the side decks and a border cut to fit the transom.'],
+ ['wood-aisle','Cockpit','Compare the warm varnish on the folding table with the diffuse finish on the bare teak sole.'],
+ ['wood-perch','Helm seat','Follow the seams around the helm seat. The narrow crosspieces have grain running across the boat.'],
+ ['wood-interior','Saloon','Compare the horizontal grain on the bulkhead with the vertical grain on the door posts and the sheen on the table.'],
+ ['wood-galley','Galley','Light from above falls across the oak locker doors. Compare the satin finish with the rounded counter edges.'],
+ ['wood-panelwood','Cabinet detail','Look closely at the grain on the drawers beside the oven and the reflection on the lip of the counter.'],
+ ['wood-nav','Chart desk','The same oak continues through the navigation station, with a deeper colour on the edge trim.'],
+ ['wood-media','Media cabinet','Compare the grain above and below the recessed screen and the sheen along the cabinet edges.'],
+ ['wood-forward','Forward cabin','Follow the horizontal grain across the upper lockers and around the berth.'],
+ ['wood-locker','Bedside cabinet','Studio lighting picks out the grain across the cabinet face and the satin reflection on the rounded edges.']
+];
+const fabrics = [
+ ['cloth-piped','Cockpit seam','Follow the two narrow cords along the cushion edge. The upper cord sits in a compressed channel with a line of pale topstitching.'],
+ ['cloth-stitch','Topstitching','The thread sits in a narrow groove above the piping. Look for the shadow of the cord as the seam turns.'],
+ ['cloth-cushions','Cockpit','The ivory canvas has a closer weave and a firmer crown than the blue saloon seats.'],
+ ['cloth-helmseat','Helm seat','The low bolster and seat pad have separate covers. Look at the piping where the front corners turn.'],
+ ['cloth-benchpart','Cockpit bench','Follow the highlights over the three seat cushions and inclined backrests under studio lighting.'],
+ ['cloth-chairs','Saloon','The blue-grey fabric catches the light on the rounded shoulders. The ties draw the material into the backrests.'],
+ ['cloth-tuck','Tuft detail','Look for shallow gathers around the visible ties and the softer sheen across the headrest.'],
+ ['cloth-seatdetail','Armrest','Look at the fabric along the turned edge of the arm pad and at the seam beside the seat.'],
+ ['cloth-yarn','Weave','The saloon fabric has a looser weave and softer sheen than the cockpit canvas.'],
+ ['cloth-recliner','Recliner','The Gallery lights show the rolled edges and the change in sheen across the tucked back.'],
+ ['cloth-saloonseat','Settee','Compare the weave on the fitted backrests with the check pattern on the loose cushion.'],
+ ['cloth-settee','Settee in studio','The back of the settee shows the soft return of the cover around each panel.'],
+ ['cloth-owner','Aft cabin','Compare the smooth fitted covers with the checked pillows and heavier striped throw.'],
+ ['cloth-berthcloth','Berth detail','The ties pull the cover down into the mattress. Follow the horizontal seams across the headboard.'],
+ ['cloth-forward','Forward cabin','The pale pillows and folded throw have a looser weave than the blue berth cover.'],
+ ['cloth-shawl','Throw detail','The crossed yarns and pale bands follow the folds at the foot of the forward berth.'],
+ ['cloth-throwpart','Folded throw','The yarn follows the folds over the edge of the mattress. The woven bands turn with the cloth.'],
+ ['cloth-bunk','Bunks','The same tailored panels wrap the split mattresses in the narrower bunks.']
+];
+const ropework = [
+ ['rope-winch','Primary','Follow the blue sheet from its first turn on the tapered drum to the jaw above it.'],
+ ['rope-drum','Drum','Four turns climb the drum. The sheet clears the flared lip and rides between the two jaws.'],
+ ['rope-yarns','Braid','Look for silver tracer yarns crossing the dark blue cover. The weave follows the line around the drum.'],
+ ['rope-leads','Starboard','The starboard sheet also enters clockwise. Its lead touches the first turn at the edge of the drum.'],
+ ['rope-tails','Tail','The tail leaves the self-tailer and hangs over the stainless keeper.'],
+ ['rope-bights','Stopper','The last turn of the coil leads to a figure-eight stopper with pale whipping at the cut end.'],
+ ['rope-mastcoil','Halyards','The blue, red and pale returns are based on the view looking aft from the foredeck.'],
+ ['rope-returns','Organisers','Trace the individual halyards from their mast exits around the rollers and through the deck.'],
+ ['rope-spar','Mast winch','Three turns on the smaller drum feed up to the self-tailer and down to the stowed coil.'],
+ ['rope-travellers','Mainsheet','The four moving falls connect the boom and traveller blocks.'],
+ ['rope-becket','Lower block','The mainsheet turns around the lower sheave and tapers into the standing part above the seizing.'],
+ ['rope-primary','Assembly','The Gallery view shows the winch, hanging turns and stopper together.']
+];
+const sailcloth = [
+ ['sail-main','Mainsail','The pockets run parallel to the mast. Broad horizontal panels meet along slightly curved overlaps.'],
+ ['sail-profile','Under sail','The UV covers protect the clew on the main and both the foot and leech on the furling jib.'],
+ ['sail-bias','Jib','The forward pockets run parallel to the stay. The stepped patches and radial tapes at the tack spread the load into the cloth.'],
+ ['sail-fan','Sun cover','A broad buff cover protects the exposed corner when the mainsail is furled.'],
+ ['sail-weave','Tack','Strips of webbing run into the overlapping patches above the boom fitting.'],
+ ['sail-amber','Evening','The heavier cloth at each corner holds back the evening light.'],
+ ['sail-lee','Opposite face','Long bundles fan out from the corners under the woven faces.'],
+ ['sail-sunlit','Late light','Low light picks out the pocket edges and draft stripes across both sails.'],
+ ['sail-pocket','Battens','The pockets hold a rounded insert and are stitched down each side.'],
+ ['sail-insignia','Pennant','The Veyrholm carries an original split pennant high on the main.']
+];
+const gelcoat = [
+ ['gel-window','Portlight','The flatter black seal sits in a shallow recess. Above it, a fine stainless edge runs under the blue band.'],
+ ['gel-bow','Bow','Look along the navy band to see the narrow raised edge taper out toward the bow.'],
+ ['gel-shoulder','Shoulder','A slender polished strip protects the gelcoat land under the blue band.'],
+ ['gel-waterline','Waterline','The hull picks up a changing reflection from the water at a shallow viewing angle.'],
+ ['gel-rubrail','Rubbing strip','The half-round stainless section follows the sheer along the bottom of the navy band.'],
+ ['gel-sunset','Late light','Low light shows the softer rain marks below the portlights.'],
+ ['gel-glassrim','Window seal','The recess carries a stepped rubber gasket. The visible edge sits close to the glossy surface.'],
+ ['gel-rubber','Seal detail','A shallow crown turns down into the black bedding at the edge of the glass.'],
+ ['gel-stern','Quarter','The rubbing strip tapers into the white hull just ahead of the transom.'],
+ ['gel-brow','Windscreen','The blue inlay sits between two molded white edges.'],
+ ['gel-lip','Drip edge','The rounded outer lip returns into a narrow groove on the underside.'],
+ ['gel-closed','Coaming','A rounded corner joins the cockpit wall to the ledge beneath the blue stripe.'],
+ ['gel-wet','Wet finish','A wet film softens the fine surface texture and sharpens the highlights.'],
+ ['gel-gate','Gate','The rub strip and the deck edge catch separate lines of light.']
+];
+const glazing = [
+ ['glass-front','Windshield','The central pane is clear. The darker outer caps join the rubber seals at each corner.'],
+ ['glass-centre','Looking forward','Look through the pale inside frame toward the foredeck. The opening center panel has side stays and locking levers.'],
+ ['glass-driver','Helm','The view through the windshield preserves the horizon while the surface reflects the sky at an angle.'],
+ ['glass-side','Side light','A raked divider joins two clear side lights. The outer frame is dark, with a pale return inside.'],
+ ['glass-blade','Wiper','The paired arms connect the pivots to a saddle over the rubber blade.'],
+ ['glass-rain','Rain','Water beads interrupt the reflection on the outside of the windshield.'],
+ ['glass-hatch','Foredeck','The two smoked hatches sit on low metal seats with black compression seals.'],
+ ['glass-decklight','Hatch detail','The glazing is set just below the edge of the gasket. Hinge leaves sit on the metal surround.'],
+ ['glass-light','Saloon hatch','The stepped seal surrounds smoked glass above the saloon.'],
+ ['glass-trunk','Cabin front','Three tinted forward lights in a dark surround have individual hinges and paired catches.'],
+ ['glass-vent','Opening port','The inset vent has a two-tone top hinge and a pair of locking dogs.'],
+ ['glass-inside','From the cabin','The lighter interior return surrounds the view through the dark side light.'],
+ ['glass-above','From below','The handles, frame and tinted overhead pane seen from below deck.'],
+ ['glass-roof','Roof lights','Guides and recessed pulls follow the curve of the hardtop.'],
+ ['glass-lookingup','Overhead','The inside pulls sit behind the lower edges of the two overhead panes.'],
+ ['glass-top','Hardtop','The two sliding panels are darker than the windshield below them.'],
+ ['glass-window','Hull window','The black seal and the edge of the laminate frame the view into the cabin.'],
+ ['glass-gate','Side deck','The dark cabin glass and clear windshield sit above a slightly lighter hull port.'],
+ ['glass-twilight','Late light','A low sun picks out the pale inner frames and the dark outer seals.']
+];
+const groups={'Bow':bow,'Deck':deck,'Stern':stern,'Moored':moored,'Cockpit':cockpit,'Metal finishes':metals,'Wood finishes':timber,'Fabrics':fabrics,'Ropework':ropework,'Sails':sailcloth,'Gelcoat':gelcoat,'Glass':glazing,'Living spaces':rooms,'Cabins':berths,'Rigging':rigging,'Overview':boat,'Gallery':inventory};
+const reference=document.querySelector('footer a');
+const yard=reference.href;
+const brochurePages={chairs:15,yarn:15,shawl:27,tuck:15,seatdetail:15,recliner:15,saloonseat:17,settee:17,owner:21,berthcloth:21,throwpart:27,bunk:24,interior:17,galley:19,panelwood:19,nav:15,media:20,forward:26,locker:21};
+const referencePhotos={
+ 'glass-front':'HR69foredeck0675LFruchaud',
+ 'glass-centre':'HR69cockpit0628LFruchaud',
+ 'glass-driver':'HR69cockpit0628LFruchaud',
+ 'glass-side':'HR69anchoring2025LFruchaud',
+ 'glass-blade':'HR69foredeck0675LFruchaud',
+ 'glass-rain':'HR69foredeck0675LFruchaud',
+ 'glass-hatch':'HR69foredeck0675LFruchaud',
+ 'glass-decklight':'HR69foredeck0675LFruchaud',
+ 'glass-light':'HR69foredeck0675LFruchaud',
+ 'glass-trunk':'HR69foredeck0675LFruchaud',
+ 'glass-vent':'HR69anchoring2025LFruchaud',
+ 'glass-inside':'HR69anchoring2025LFruchaud',
+ 'glass-above':'HR69foredeck0675LFruchaud',
+ 'glass-roof':'HR69anchoring2025LFruchaud',
+ 'glass-lookingup':'HR69cockpit5192LFruchaud',
+ 'glass-top':'HR69anchoring2025LFruchaud',
+ 'glass-window':'HR69anchoring2025LFruchaud',
+ 'glass-gate':'HR69anchoring2025LFruchaud',
+ 'glass-twilight':'HR69hardtop5188LFruchaud',
+ 'glass-midpart':'HR69hardtop5188LFruchaud',
+ 'glass-frontpart':'HR69foredeck0675LFruchaud',
+ 'glass-bladepart':'HR69foredeck0675LFruchaud',
+ 'glass-linkpart':'HR69foredeck0675LFruchaud',
+ 'glass-rubberpart':'HR69foredeck0675LFruchaud',
+ 'glass-fwdpart':'HR69foredeck0675LFruchaud',
+ 'glass-portpart2':'HR69anchoring2025LFruchaud',
+ 'glass-lidpart':'HR69anchoring2025LFruchaud',
+ 'glass-deckpart':'HR69foredeck0675LFruchaud',
+ 'gel-window':'HR69anchoring2025LFruchaud',
+ 'gel-bow':'HR69summer534AntonBylund',
+ 'gel-shoulder':'HR69summer534AntonBylund',
+ 'gel-waterline':'HR69anchoring2025LFruchaud',
+ 'gel-rubrail':'HR69summer534AntonBylund',
+ 'gel-sunset':'HR69anchoring2025LFruchaud',
+ 'gel-glassrim':'HR69anchoring2025LFruchaud',
+ 'gel-rubber':'HR69anchoring2025LFruchaud',
+ 'gel-stern':'HR69Gullholmen1592LFruchaud',
+ 'gel-brow':'HR69hardtop5188LFruchaud',
+ 'gel-lip':'HR69hardtop5188LFruchaud',
+ 'gel-closed':'HR69cockpit5192LFruchaud',
+ 'gel-wet':'HR69hardtop5188LFruchaud',
+ 'gel-gate':'HR69Gullholmen1592LFruchaud',
+ 'gel-part':'HR69anchoring2025LFruchaud',
+ 'gel-molding':'HR69cockpit5192LFruchaud',
+ 'gel-outlet':'HR69anchoring2025LFruchaud',
+ 'gel-drip':'HR69hardtop5188LFruchaud',
+ 'gel-strake':'HR69summer534AntonBylund',
+ 'sail-main':'Hallberg-Rassy69sailing96790ABylund',
+ 'sail-profile':'Hallberg-Rassy69sailing96790ABylund',
+ 'sail-bias':'HR69sailing355ABylund',
+ 'sail-fan':'Hallberg-Rassy69sailing96790ABylund',
+ 'sail-weave':'Hallberg-Rassy69sailing96790ABylund',
+ 'sail-amber':'HR69sailng1AntonBylund',
+ 'sail-lee':'HR69sailing355ABylund',
+ 'sail-sunlit':'HR69sailng1AntonBylund',
+ 'sail-pocket':'HR69sailing355ABylund',
+ 'sail-insignia':'HR69sailng1AntonBylund',
+ 'sail-samplemain':'HR69sailng1AntonBylund',
+ 'sail-samplejib':'HR69sailing355ABylund',
+ 'sail-samplepatch':'Hallberg-Rassy69sailing96790ABylund',
+ 'sail-samplepocket':'Hallberg-Rassy69sailing96790ABylund',
+ 'sail-sampleseam':'Hallberg-Rassy69sailing96790ABylund',
+ 'rope-winch':'HR69cockpit0628LFruchaud',
+ 'rope-drum':'HR69cockpit0628LFruchaud',
+ 'rope-yarns':'HR69cockpit0628LFruchaud',
+ 'rope-leads':'HR69cockpit0628LFruchaud',
+ 'rope-tails':'HR69summer568AntonBylund',
+ 'rope-bights':'HR69summer568AntonBylund',
+ 'rope-mastcoil':'HR69foredeck0675LFruchaud',
+ 'rope-returns':'HR69foredeck0675LFruchaud',
+ 'rope-spar':'HR69foredeck0675LFruchaud',
+ 'rope-primary':'HR69summer568AntonBylund',
+ 'rope-stopper':'HR69summer568AntonBylund',
+ 'rope-coil':'HR69foredeck0675LFruchaud',
+ piped:'HR69cockpit5192LFruchaud',stitch:'HR69cockpit5192LFruchaud',benchpart:'HR69cockpit5192LFruchaud',helmseat:'HR69cockpit0628LFruchaud',
+ deckgrain:'HR69foredeck0675LFruchaud',wetdeck:'HR69foredeck0675LFruchaud',
+ lid:'HR69foredeck0675LFruchaud',platformwood:'HR69RIBgarage1788LFruchaud',
+ king:'HR69foredeck0675LFruchaud',hawse:'HR69droneanchor0557ABylund',toe:'HR69summer534AntonBylund',
+ launch:'HR69RIBgarage1788LFruchaud',garage:'HR69ribGarage5199LFruchaud',
+ anchor:'HR69summer534AntonBylund',windlass:'HR69droneanchor0557ABylund',foredeck:'HR69foredeck0675LFruchaud',
+ hatch:'HR69foredeck0675LFruchaud',lines:'HR69foredeck0675LFruchaud',gate:'HR69anchoring2025LFruchaud',
+ bitt:'HR69anchoring2025LFruchaud',mooring:'HR69summer568AntonBylund',aftdeck:'HR69summer568AntonBylund',
+ platform:'HR69RIBgarage1788LFruchaud',steps:'HR69ribGarage5199LFruchaud',pushpit:'HR69summer568AntonBylund',
+ corner:'HR69summer568AntonBylund',boarding:'HR69anchoring2025LFruchaud',
+ aisle:'HR69cockpit0628LFruchaud',cushions:'HR69cockpit5192LFruchaud',repeaters:'HR69cockpit659LFruchaud',
+ stations:'HR69hardtop5181LFruchaud',boss:'HR69hardtop5183LFruchaud',perch:'HR69hardtop5181LFruchaud'
+};
+const range=document.querySelector('input');
+function position() {
+  document.querySelector('figure').style.setProperty('--split',range.value+'%');
+  document.querySelector('b:first-of-type').hidden=range.value<20;
+  document.querySelector('b:last-of-type').hidden=range.value>80;
+}
+range.oninput=position;
+function choose(nav,active) {
+  for (const other of nav.children) other.setAttribute('aria-pressed',String(other===active));
+}
+const sections=document.querySelector('#sections'), views=document.querySelector('#views');
+const fragment=location.hash.slice(1);
+for (const [area,items] of Object.entries(groups)) {
+ const section=document.createElement('button');
+ section.textContent=area;
+ section.onclick=()=>{
+   choose(sections,section);
+   views.replaceChildren();
+   const still=items===inventory || items===moored;
+   for(const [key,title,caption] of items) {
+     const button=document.createElement('button');
+     button.textContent=title;
+     button.id='view-'+key;
+     button.onclick=()=>{
+       choose(views,button);
+       const current=document.querySelector('#current'), old=document.querySelector('#old');
+       document.querySelector('figure').classList.toggle('still',still);
+       const view=key.replace(/^(?:metal|wood|cloth)-/,'');
+       const photo=referencePhotos[view];
+       reference.href=photo
+         ? 'https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/galleries/exterior/'+photo+'.jpg'
+         : items!==cockpit ? yard : 'https://www.yacht.de/en/yachts/cruising-yachts/hallberg-rassy-69-fascination-at-21-metres-the-new-flagship-at-boot-duesseldorf/';
+       reference.textContent=photo ? 'Builder’s reference photo ↗' : items!==cockpit ? 'Builder’s photos and plans ↗' : 'Helm reference in YACHT ↗';
+       if (brochurePages[view]) {
+         reference.href='https://www.hallberg-rassy.com/fileadmin/data/yachts/hallberg-rassy_69/downloads/Hallberg-Rassy69colour.pdf#page='+brochurePages[view];
+         reference.textContent='Builder’s brochure, page '+brochurePages[view]+' ↗';
+       }
+       current.src=(key==='cloth-forward'||key.startsWith('rope-')?key:view)+'.jpg';
+       current.alt=title+(items===moored?' at the mooring':still?' in the Gallery':' after detailing');
+       if (!still) {
+         old.src='before/'+key+'.jpg';
+         old.alt=title+' before detailing';
+       }
+       document.querySelector('p').textContent=caption;
+       document.querySelector('#wiperMovie').hidden=!key.startsWith('glass-');
+       document.querySelector('#motion').hidden=!['platform','steps','launch','doorpart','boarding'].includes(key);
+       document.querySelector('footer span').textContent=items===moored
+         ? 'In-game view with the boat tied up and sails lowered.'
+         : still
+         ? 'In the game, enable Developer Tools and search Gallery for “Veyrholm”.'
+         : 'Drag across the image or focus it and use the arrow keys.';
+       history.replaceState(null,'','#'+key);
+     };
+     views.append(button);
+   }
+   views.firstElementChild.click();
+ };
+ sections.append(section);
+}
+const group=Object.values(groups).findIndex(items=>items.some(([key])=>key===fragment));
+sections.children[Math.max(group,0)].click();
+if(group!==-1) document.getElementById('view-'+fragment).click();
+position();
+</script>
+</html>

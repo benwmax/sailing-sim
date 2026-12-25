@@ -1,4 +1,5 @@
 #include "TrafficManager.h"
+#include "CoastMarinasActor.h"
 #include "SoundCaptions.h"
 #include "SailingAudio.h"
 #include "CourseMarks.h"
@@ -108,7 +109,7 @@ FVesselSnapshot ATrafficManager::PlayerSnapshot() const
 	S.Heading = B.GetState().Orientation.Heading();
 	S.Length = B.GetConfig().LengthOverall;
 	// Sails up with the engine running is power-driven (Rule 3(c)); the rules see what you are doing.
-	S.Status = P->IsMotoring() ? EVesselStatus::PowerDriven : EVesselStatus::Sailing;
+	S.Status = P->IsAtAnchor() ? EVesselStatus::Anchored : P->IsMotoring() ? EVesselStatus::PowerDriven : EVesselStatus::Sailing;
 	S.Tack = B.GetState().WindwardSide;
 	S.Name = "You";
 	return S;
@@ -172,6 +173,8 @@ bool ATrafficManager::HandOffShip(double X, double Y, double HeadingRad, std::ve
 
 void ATrafficManager::RemoveVessel(int32 Id)
 {
+	HarbourIds.Remove(Id);
+	LastWakeHeading.Remove(Id);
 	Sim.Remove(Id); // before the actor goes: the simulation borrows a sailboat's model from it
 	if (TObjectPtr<ASailboatPawn>* P = SailActors.Find(Id)) { if (*P) (*P)->Destroy(); SailActors.Remove(Id); }
 	if (TObjectPtr<APowerVesselActor>* A = PowerActors.Find(Id)) { if (*A) (*A)->Destroy(); PowerActors.Remove(Id); }
@@ -188,8 +191,55 @@ void ATrafficManager::ClearTraffic(bool bKeepRace)
 	for (int32 Id : Ids) RemoveVessel(Id);
 }
 
+void ATrafficManager::UpdateHarbour(const FLakeData& Lake, FVector2D Player, int32 Level)
+{
+	const double Now = Sim.GetTime();
+	if (Now < NextHarbourCheck && NextHarbourCheck - Now <= 2.) return;
+	NextHarbourCheck = Now + 2.;
+	FString Port;
+	const auto Route = ACoastMarinasActor::ChannelLoop(Lake,Player,HarbourIds.IsEmpty() ? 1250. : 1550.,Port);
+	// A saved voyage may move straight from one harbour to another.
+	if (Route.IsEmpty() || Port!=ActiveHarbour)
+	{
+		while (!HarbourIds.IsEmpty()) RemoveVessel(HarbourIds.Last());
+		ActiveHarbour = Port;
+		if (Route.IsEmpty()) return;
+	}
+	// Stagger departures on opposite legs. Delay a launch if the player or
+	// another vessel is close. The normal traffic pilot handles encounters.
+	while (HarbourIds.Num() < FMath::Min(Level,Route.Num()/2))
+	{
+		const int I = HarbourIds.Num() * 2;
+		const FVector2D Start = Route[I] * 0.76 + Route[I+1] * 0.24;
+		if ((Player - Start).Size() < 65.) return;
+		for (const auto& Other : Sim.GetVessels())
+		{
+			const auto S = Other.Snapshot();
+			if ((FVector2D(S.X,S.Y) - Start).Size() < 45. + Other.Length()) return;
+		}
+		std::vector<std::pair<double,double>> Legs;
+		for (int J = 1; J <= Route.Num(); ++J)
+		{
+			const FVector2D P = Route[(I+J) % Route.Num()];
+			Legs.emplace_back(P.X,P.Y);
+		}
+		const FVector2D D = (Route[I+1] - Start).GetSafeNormal();
+		const int Id = AddPower(ETrafficKind::Powerboat, Start.X, Start.Y, FMath::Atan2(D.Y,D.X),
+			std::move(Legs), I ? FString(TEXT("Bank Runner")) : Port + TEXT(" Tender"));
+		HarbourIds.Add(Id);
+		FTrafficVessel& V = *Sim.Find(Id);
+		V.WaypointRadiusM = 14.;
+		V.CruiseFraction = 6. / V.Power.Type.CruiseKnots;
+		V.Power.Speed = V.Power.OrderedSpeed = 6. * kKnot;
+		V.Power.VX = D.X * V.Power.Speed;
+		V.Power.VY = D.Y * V.Power.Speed;
+		SAIL_LOG(Display, TEXT("%s channel: runabout %d at 6 knots"), *Port, Id);
+	}
+}
+
 void ATrafficManager::Populate(int32 Level)
 {
+	NextHarbourCheck = -1.;
 	PopulatedLevel = Level;
 	ClearTraffic(true);
 	if (Level <= 0) return;
@@ -510,7 +560,10 @@ void ATrafficManager::UpdateWakeSources(ASailingGameMode* GM, double PlayerX, do
 		// Only wakes that will reach her with some height (drawing away outside her V, or small and far, they would only
 		// switch the water to its ship-wake permutation: docs/ship-wake/).
 		const double Reach = FKelvinWake::ReachHeight(S, PlayerX, PlayerY);
-		if (Reach < FKelvinWake::MinReachHeight) continue;
+		// A slow tender's centimetre-scale waves can reach the berths
+		// even when the player is ahead of it. Keep those sources local.
+		const bool HarbourWake = D < 750. && HarbourIds.Contains(V.Id);
+		if (Reach < FKelvinWake::MinReachHeight && !HarbourWake) continue;
 		Near.Add({ D, S, V.Id, V.Kind, Reach });
 	}
 	Near.Sort([](const FCandidate& A, const FCandidate& B) { return A.Dist < B.Dist; });
@@ -553,6 +606,9 @@ void ATrafficManager::Tick(float DeltaSeconds)
 			StartRace(5, 300.0);
 		}
 	}
+
+	if (Level > 0 && GM->GetLake().FileName == TEXT("MiamiBimini"))
+		UpdateHarbour(GM->GetLake(), Player->GetMapPosition(), Level);
 
 	// Perf 1 fix 6: no traffic, no race and no horn sounding: keep the clock and skip the rest (0.9 ms on the PC).
 	if (Sim.GetVessels().empty() && !bRace && Blasts.IsEmpty())

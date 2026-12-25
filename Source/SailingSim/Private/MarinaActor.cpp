@@ -1,4 +1,14 @@
 #include "MarinaActor.h"
+#include "MooringScene.h"
+#include "DockMotion.h"
+#include "ClubDetails.h"
+#include "ClubGrounds.h"
+#include "DockLife.h"
+#include "CrewAnimInstance.h"
+#include "CrewOutfit.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "BankRelief.h"
 #include "ShorePlants.h"
 #include "SailingFrame.h"
 #include "BenchRunner.h"
@@ -30,6 +40,27 @@ using namespace Sailing;
 
 namespace
 {
+	UMaterialInterface* BankStone()
+	{
+		return Cast<UMaterialInterface>(StaticLoadObject(UMaterialInterface::StaticClass(), nullptr,
+			TEXT("/Game/World/Shore/M_BankStone.M_BankStone"), nullptr, LOAD_NoWarn | LOAD_Quiet));
+	}
+
+	UStaticMesh* BankScan(int32 Index)
+	{
+		const FString Name = FString::Printf(TEXT("SM_Shore_RockMossSet01Rock%02d"), Index + 1);
+		return Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr,
+			*FString::Printf(TEXT("/Game/World/Shore/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet));
+	}
+
+	// Scan origins are at the base. Place by centre, including tilt, so the
+	// exposed height stays consistent across differently shaped imports.
+	FTransform BedStone(UStaticMesh* Mesh, const FVector& CentreM, FRotator Rotation, FVector SpanM)
+	{
+		const FBox Box = Mesh->GetBoundingBox();
+		const FVector Scale = 100.0 * SpanM / Box.GetSize().ComponentMax(FVector(1.0));
+		return FTransform(Rotation, CentreM * 100.0 - Rotation.RotateVector(Scale * Box.GetCenter()), Scale);
+	}
 	uint32 MHash(uint32 X)
 	{
 		X ^= X >> 16; X *= 0x7feb352dU; X ^= X >> 15; X *= 0x846ca68bU; X ^= X >> 16;
@@ -69,8 +100,12 @@ FLinearColor FBerthedBoat::PowerHullColour(uint32 Seed)
 }
 
 void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBerthedBoat> Placed, float CullScale, EComponentMobility::Type Mobility,
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Out, EWearSite Site, FMooringScene* Moorings, TArray<TArray<int32>>* InstanceOwners)
 {
+	const bool bMooredDetail = Moorings != nullptr;
+	// Components are grouped by class, dress and paint. Preserve each instance's source berth.
+	TMap<uint8, TArray<TArray<int32>>> Berths;
+	TSet<UStaticMesh*> SplitDress;
 	// Graphics G6: six berthed dresses per class (build_berthed.py variants: cover colours, flaked mains, a tarp, dodgers,
 	// fenders, gear), one picked per slip, so no two neighbours in a row look alike. Graphics G7: a boat may be scaled to her
 	// measured length (the coast's moored boats), and a power boat (Type 255) is the runabout.
@@ -78,7 +113,10 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 		TEXT("Berthed_1"), TEXT("Berthed_2"), TEXT("Berthed_3"), TEXT("Berthed_4"), TEXT("Berthed_5") };
 	constexpr int32 NumDress = 6;
 	TMap<uint8, TArray<TArray<FTransform>>> PerClass;
+	// Optional source indices follow the same class, dress and paint splits.
+	TMap<uint8, TArray<TArray<int32>>> Owners;
 	TMap<uint8, TArray<uint32>> Seeds; // Graphics G3: each neighbour's livery (hull colour and wear, per instance)
+	TMap<uint8, TArray<int32>> Finishes;
 	TMap<uint8, TArray<UStaticMesh*>> MeshesByClass;
 	TMap<uint8, TArray<TArray<FWearSeed>>> Wear;  // Environment E1: per part, per instance, beside PerClass
 	// pc/j22-detail: painted spars (BoatLivery.h PaintSpars), per part, per instance, beside PerClass; a class's spar parts
@@ -102,9 +140,25 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 			else
 			{
 				const TCHAR* Tag = P.Type == uint8(Sailing::EBoatType::Catalina22) ? TEXT("Catalina22") : (P.Type == uint8(Sailing::EBoatType::Catalina30) ? TEXT("Catalina30") : TEXT("J22"));
-				for (const TCHAR* Part : Parts) M.Add(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"), Tag, Tag, Part, Tag, Part)));
+				for (const TCHAR* Part : Parts)
+				{
+					auto LoadPart=[&](const FString& Name)
+					{
+						return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Boats/%s/SM_%s_%s.SM_%s_%s"),
+							Tag,Tag,*Name,Tag,*Name),nullptr,LOAD_NoWarn|LOAD_Quiet);
+					};
+					UStaticMesh* Detail=nullptr;
+					if (bMooredDetail && FString(Part).StartsWith(TEXT("Berthed")))
+					{
+						Detail=LoadPart(FString(Part).Replace(TEXT("Berthed"),TEXT("Moored")));
+						if (Detail) SplitDress.Add(Detail);
+					}
+					M.Add(Detail ? Detail:LoadPart(Part));
+				}
 			}
 			MeshesByClass.Add(P.Type, M);
+			if (Moorings) Berths.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
+			if (InstanceOwners) Owners.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
 			PerClass.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
 			Wear.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
 			SparPaint.Add(P.Type).SetNum(UE_ARRAY_COUNT(Parts));
@@ -114,17 +168,30 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 		// Through int32 (Mac polish): straight to uint32, every neighbour south-west of the origin hashed to 0 on arm64 and
 		// they all wore the same dress, livery and paint.
 		const uint32 H = uint32(int32(P.Center.X * 13.0 + P.Center.Y * 7.0));
-		const FTransform Boat(FRotator(0.f, P.HeadingDeg + (MRand(H) - 0.5f) * 3.f, 0.f), FVector(P.Center.X, P.Center.Y, 0.0) * 100.0, FVector(P.Scale));
+		// Split dock hitches face the cleats exactly. Only the hull gets the animated yaw.
+		const float Yaw = Moorings && !FBerthedBoat::IsPower(P.Type) ? 0.f : (MRand(H) - 0.5f) * 3.f;
+		const FTransform Boat(FRotator(0.f, P.HeadingDeg + Yaw, 0.f), FVector(P.Center.X, P.Center.Y, 0.0) * 100.0, FVector(P.Scale));
 		const uint32 WearId = FWearSeed::IdAt(P.Center);
-		const FWearSeed W = FWearSeed::Make(WearId, Site, EWearWater::Floating, P.HeadingDeg,
+		FWearSeed W = FWearSeed::Make(WearId, Site, EWearWater::Floating, P.HeadingDeg,
 			P.Cover >= 0 ? P.Cover : int32(MHash(WearId) % uint32(FSlipLook::NumCover)));
+		// Keep the age and sun exposure, but allow for regular washing at an active club.
+		// This controls rain streaks independently of the livery's oxidation channels.
+		if (bMooredDetail && !FBerthedBoat::IsPower(P.Type)) W.Care=0.42f+0.58f*W.Care;
 		if (FBerthedBoat::IsPower(P.Type))
 		{
+			if (InstanceOwners) Owners[P.Type][0].Add(int32(&P - Placed.GetData()));
 			PerClass[P.Type][0].Add(Boat);
 			Wear[P.Type][0].Add(W);
 			SparPaint[P.Type][0].Add(false);
 			if (FBerthedBoat::IsPainted(P.Type)) Seeds.FindOrAdd(P.Type).Add(MHash(H) | 1u);
 			continue;
+		}
+		int32 Dress = 4 + (P.Dress >= 0 ? P.Dress % NumDress : int32(MHash(H * 31u + 7u) % NumDress));
+		if (!M[Dress]) Dress = 4;
+		if (Moorings)
+		{
+			const int32 Id = SplitDress.Contains(M[Dress]) ? Moorings->Add(P, Boat, Dress - 4) : INDEX_NONE;
+			for (int32 K : {0, 1, 2, 3, Dress}) Berths[P.Type][K].Add(Id);
 		}
 		const Sailing::FBoatConfig C = Sailing::FBoatConfig::Make(Sailing::EBoatType(P.Type));
 		const UStaticMeshSocket* Step = M[0]->FindSocket(TEXT("MastStep"));
@@ -132,15 +199,16 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 		const FVector Offsets[] = { FVector::ZeroVector, Step ? Step->RelativeLocation : FVector::ZeroVector,
 			FVector(C.MainLuffX, 0.0, C.BoomZ) * 100.0, Stock ? Stock->RelativeLocation : FVector::ZeroVector };
 		const FBoatLivery Look = SampleBoatLivery(int32(P.Type), MHash(H) | 1u);
+		if (bMooredDetail) Finishes.FindOrAdd(P.Type).Add(P.Finish);
 		if (Look.bSparPainted) PaintedLook.Add(P.Type, Look);
 		for (int32 K = 0; K < 4; ++K)
 		{
+			if (InstanceOwners) Owners[P.Type][K].Add(int32(&P - Placed.GetData()));
 			PerClass[P.Type][K].Add(FTransform(FRotator::ZeroRotator, Offsets[K]) * Boat);
 			Wear[P.Type][K].Add(W);
 			SparPaint[P.Type][K].Add((K == 1 || K == 2) && Look.bSparPainted);   // mast and boom (the hull's livery is per instance)
 		}
-		int32 Dress = 4 + (P.Dress >= 0 ? P.Dress % NumDress : int32(MHash(H * 31u + 7u) % NumDress));
-		if (!M[Dress]) Dress = 4;
+		if (InstanceOwners) Owners[P.Type][Dress].Add(int32(&P - Placed.GetData()));
 		PerClass[P.Type][Dress].Add(Boat);
 		Wear[P.Type][Dress].Add(W);
 		SparPaint[P.Type][Dress].Add(Look.bSparPainted);
@@ -170,19 +238,22 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 				}
 				if (X.Num() == 0) continue;
 				// Many boats over a bay (Graphics G7: two thousand on the coast) are culled by cluster.
-				UInstancedStaticMeshComponent* C = X.Num() > 400 ? NewObject<UHierarchicalInstancedStaticMeshComponent>(Owner) : NewObject<UInstancedStaticMeshComponent>(Owner);
+				UInstancedStaticMeshComponent* C = !Moorings && X.Num() > 400 ? NewObject<UHierarchicalInstancedStaticMeshComponent>(Owner) : NewObject<UInstancedStaticMeshComponent>(Owner);
 				C->SetMobility(Mobility);
 				C->SetupAttachment(Root);
 				C->SetStaticMesh(Mesh);
 				C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				// The masts are not Nanite (they bend on a sailing boat): ninety of them overflow the virtual shadow
 				// map's non-Nanite marking, and their thin shadows are lost in its resolution anyway.
-				C->SetCastShadow(K != 1);
-				C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
+				// Small marinas can afford the static Nanite dress casting onto
+				// the decks and docks. Keep large coastal populations hull-only.
+				const ESailingQuality Quality = USailingSettings::Get()->Quality;
+				const bool bDressShadow = K >= 4 && Placed.Num() <= 128 &&
+					(Quality == ESailingQuality::High || Quality == ESailingQuality::Ultra) &&
+					Mesh->HasValidNaniteData();
+				C->SetCastShadow(K == 0 || bDressShadow);
+				if (Mobility == EComponentMobility::Static) C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
 				C->SetCullDistances(0, int32((K >= 4 ? 900 : 1500) * 100 * CullScale));
-				// Booms, rudders and the berthed dress (masts, wires, covers, fenders, lines) cast no shadow: a hundred boats'
-				// worth of thin shadows are lost in the shadow map anyway, and they cost the High tier its frame rate.
-				if (K >= 2) C->SetCastShadow(false);
 				const bool bLivery = K == 0 && !FBerthedBoat::IsPower(KV.Key);
 				const bool bPaint = K == 0 && FBerthedBoat::IsPainted(KV.Key);
 				// Livery 0-6 on a sailing hull, paint 0-2 on a painted power hull, then (Environment E1) her wear seed from
@@ -191,17 +262,38 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 				// they stay without custom data for now.
 				const bool bSail = !FBerthedBoat::IsPower(KV.Key);
 				const bool bWear = bSail || bPaint;
-				if (bWear) C->NumCustomDataFloats = FWearSeed::TotalFloats;
+				const bool bWind = Moorings && SplitDress.Contains(Mesh);
+				if (bWear) C->NumCustomDataFloats = FWearSeed::TotalFloats + (bWind ? 3 : 0);
 				C->RegisterComponent();
+				if (Moorings && bSail)
+				{
+					for (int32 I = 0; I < Index.Num(); ++I)
+						Moorings->Bind(Berths[KV.Key][K][Index[I]], C, I, X[I]);
+				}
 				C->AddInstances(SailingFrame::ToWorldTransforms(Owner->GetWorld(), X), false, true);
 				if (Painted == 1) PaintSpars(C, PaintedLook[KV.Key]);
 				for (int32 I = 0; I < Ws.Num() && bWear; ++I)
 				{
-					float D[FWearSeed::TotalFloats];
+					float D[FWearSeed::TotalFloats + 3] = {};
 					for (int32 J = 0; J < FWearSeed::Slot; ++J) D[J] = bSail ? -1.f : 0.f;
 					if (bLivery)
 					{
-						const FBoatLivery L = SampleBoatLivery(int32(KV.Key), Seeds[KV.Key][Index[I]]);
+						const uint32 Seed = Seeds[KV.Key][Index[I]];
+						FBoatLivery L = SampleBoatLivery(int32(KV.Key), Seed);
+						if (bMooredDetail)
+						{
+							// Linear gelcoat colours, including warm, cool and aged whites.
+							static const FLinearColor Palette[] = {
+								{0.88f,0.86f,0.80f},{0.025f,0.078f,0.16f},{0.81f,0.84f,0.84f},
+								{0.19f,0.37f,0.45f},{0.84f,0.74f,0.55f},{0.28f,0.038f,0.023f},
+								{0.94f,0.93f,0.89f},{0.024f,0.135f,0.12f},{0.69f,0.73f,0.75f},{0.89f,0.82f,0.71f}};
+							static_assert(UE_ARRAY_COUNT(Palette)==FSlipLook::NumFinish);
+							const int32 Finish=Finishes[KV.Key][Index[I]];
+							const uint32 Hue=Finish>=0 ? uint32(Finish) : MHash(Seed^37u);
+							L.Hull=Palette[Hue%FSlipLook::NumFinish];
+							// Keep some recently polished hulls among the weathered ones.
+							L.Wear *= 0.32f+0.68f*MRand(Seed^93u);
+						}
 						const float Liv[7] = { L.Wear.X, L.Wear.Y, L.Wear.Z, L.Wear.W, L.Hull.R, L.Hull.G, L.Hull.B };
 						FMemory::Memcpy(D, Liv, sizeof(Liv));
 					}
@@ -211,9 +303,14 @@ void SpawnBerthedBoats(AActor* Owner, USceneComponent* Root, TConstArrayView<FBe
 						D[0] = Hue.R; D[1] = Hue.G; D[2] = Hue.B;
 					}
 					Ws[I].Write(D + FWearSeed::Slot);
-					C->SetCustomData(I, TArrayView<const float>(D, FWearSeed::TotalFloats), false);
+					C->SetCustomData(I, TArrayView<const float>(D, C->NumCustomDataFloats), false);
 				}
 				if (bWear) C->MarkRenderStateDirty();
+				if (InstanceOwners)
+				{
+					auto& Batch = InstanceOwners->AddDefaulted_GetRef();
+					for (int32 I : Index) Batch.Add(Owners[KV.Key][K][I]);
+				}
 				Out.Add(C);
 			}
 		}
@@ -242,6 +339,10 @@ void AssignSlipLooks(const FMarina& Marina, TArray<FSlipLook>& Out)
 		auto Pick = [&](int32 N, uint32 Stream, int32 FSlipLook::* Field)
 		{
 			int32 V = int32(MHash(Id ^ MHash(Stream)) % uint32(N));
+			// The berthed fleet's canvas tent (4) and exposed flaked main (3).
+			// Prefer a stowed boat opposite a working berth, still respecting neighbours.
+			if (Marina.bDockLife && Field == &FSlipLook::Dress && S.Index%6==0)
+				V = (S.Side>0)==((S.Row+S.Index/6)%2==0) ? 4:3;
 			for (int32 Tries = 0; Tries < N; ++Tries)
 			{
 				const bool bTaken = Done.ContainsByPredicate([&](int32 J) { return J < I && AreNeighbourSlips(S, Marina.Slips[J]) && Out[J].*Field == V; });
@@ -253,6 +354,8 @@ void AssignSlipLooks(const FMarina& Marina, TArray<FSlipLook>& Out)
 		Pick(FSlipLook::NumDress, 1u, &FSlipLook::Dress);
 		Pick(FSlipLook::NumClutter, 2u, &FSlipLook::Clutter);
 		Pick(FSlipLook::NumCover, 3u, &FSlipLook::Cover);
+		if (Marina.bMooredDetail) Pick(FSlipLook::NumFinish, 4u, &FSlipLook::Finish);
+		else Out[I].Finish=INDEX_NONE;
 	}
 }
 
@@ -261,7 +364,7 @@ AMarinaActor::AMarinaActor()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickInterval = 0.25f;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	// Nothing here moves: static components keep their cached virtual shadow pages (movable ones re-mark them every frame).
+	// The map anchor stays fixed. Floating sections and moving neighbours transform in its local frame.
 	RootComponent->SetMobility(EComponentMobility::Static);
 }
 
@@ -275,6 +378,23 @@ void AMarinaActor::BeginPlay()
 void AMarinaActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (Moorings)
+	{
+		if (const auto* Mode = GetWorld()->GetAuthGameMode<ASailingGameMode>()) Moorings->Tick(*Mode);
+		DockClock += DeltaSeconds;
+		if (DockClock < 0.25f) return;
+		DeltaSeconds = DockClock;
+		DockClock = 0.f;
+	}
+	for (USkeletalMeshComponent* Body : DockSailors)
+	{
+		if (auto* Anim=Cast<UCrewAnimInstance>(Body->GetAnimInstance()))
+		{
+			FCrewMotionInput In=Anim->GetMotionInput();
+			In.Time=GetWorld()->GetTimeSeconds();
+			Anim->SetMotionInput(In);
+		}
+	}
 	const ASailingGameMode* GM = GetWorld()->GetAuthGameMode<ASailingGameMode>();
 	if (!GM || Voices.Num() == 0) return;
 	const double Wind = GM->GetWind().VelocityAt(Sailing::Vec3(-40.0, 160.0, 10.0), GM->GetSimTime()).LengthXY();
@@ -328,12 +448,29 @@ void AMarinaActor::Build(const FMarina& Marina)
 
 	FKitGeometry All;
 	const bool bKit = HasDockKit();
-	BuildGeometry(Marina, Terrain, Generated, All, bKit);
+	TSharedPtr<FDockMotion> Floating;
+	if (Marina.bDockMotion && bKit) Floating = MakeShared<FDockMotion>();
+	BuildGeometry(Marina, Terrain, Generated, All, bKit, Floating.Get());
 	TMap<FIntPoint, FKitGeometry> Tiles;
 	All.SplitTiles(UWorldKitLibrary::TileM, Tiles);
 	// Each 40 m tile: the Nanite mesh baked from this same geometry (scripts/make-world-models.sh), or else procedural.
-	const int32 Baked = SpawnKitTiles(this, Tiles, TEXT("Marina"), Replaced.Num() > 0 || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralWorld")),
-		KitMaterial, Tiled);
+	const bool bProcedural = Marina.TilePrefix.IsEmpty() || Replaced.Num() > 0 || FParse::Param(SailingArgs::Dev(), TEXT("SailingProceduralWorld"));
+	const int32 Baked = SpawnKitTiles(this, Tiles, Marina.TilePrefix, bProcedural, KitMaterial, Tiled);
+	if (Floating)
+	{
+		const FString Prefix = Marina.TilePrefix + TEXT("Float");
+		int32 Loaded = 0;
+		for (FDockMotion::FUnit& Unit : Floating->Units)
+		{
+			TMap<FIntPoint,FKitGeometry> Piece;
+			Piece.Add(Unit.Key, MoveTemp(Floating->Geometry.FindChecked(Unit.Key)));
+			Loaded += SpawnKitTiles(this, Piece, Prefix, bProcedural, KitMaterial, Tiled, EComponentMobility::Movable);
+			Unit.Mesh = Tiled.Last();
+			Unit.Mesh->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Auto;
+		}
+		Floating->Geometry.Empty();
+		SAIL_LOG(Display, TEXT("Floating docks: %d sections, %d baked"), Floating->Units.Num(), Loaded);
+	}
 
 	// The breakwater: limestone riprap piled along its line. Near-shore phase 3 (audit item 5: one rounded shape repeated
 	// in a line): twelve shapes (build_props.py: the first six, then slabs, long blocks and angular pieces), sizes spread
@@ -341,18 +478,55 @@ void AMarinaActor::Build(const FMarina& Marina)
 	// tipped as it fell, a toe of the biggest at the water on the lake side, and each its own shade of limestone
 	// (M_WorldSurface's stone pattern reads custom data 10-15: age, care, sun, its wet line, site, and its shade).
 	constexpr int32 NumRocks = 12;
+	const ESailingQuality Tier = USailingSettings::Get()->Quality;
+	const bool bDetailed = Tier == ESailingQuality::High || Tier == ESailingQuality::Ultra;
+	// Override components only. Shared kit meshes and their fallback slots serve other lakes too.
+	TMap<UMaterialInterface*, UMaterialInterface*> DockMaterials;
+	if (bDetailed && Marina.bDockSurfaces)
+	{
+		for (const TCHAR* Name : { TEXT("Decking"), TEXT("Pilings"), TEXT("Floats"), TEXT("Steel"), TEXT("Tyre") })
+		{
+			const FString Source = FString::Printf(TEXT("/Game/World/MI_World_%s.MI_World_%s"), Name, Name);
+			const FString Target = FString::Printf(TEXT("/Game/World/Docks/MI_Marina_%s.MI_Marina_%s"), Name, Name);
+			UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, *Source);
+			UMaterialInterface* Detail = LoadObject<UMaterialInterface>(nullptr, *Target, nullptr, LOAD_NoWarn);
+			if (Base && Detail) DockMaterials.Add(Base, Detail);
+		}
+	}
+	auto ApplyDockMaterials = [&](UPrimitiveComponent* Component)
+	{
+		if (DockMaterials.IsEmpty()) return;
+		for (int32 Slot = 0; Slot < Component->GetNumMaterials(); ++Slot)
+			if (UMaterialInterface* Detail = DockMaterials.FindRef(Component->GetMaterial(Slot)))
+				Component->SetMaterial(Slot, Detail);
+	};
+	for (UPrimitiveComponent* Tile : Tiled) ApplyDockMaterials(Tile);
+
+	const float Armour = Marina.Habitat.ArmourM;
+	UMaterialInterface* StoneMat = bDetailed && Armour >= 0.45f && !Marina.Breakwaters.IsEmpty() ? BankStone() : nullptr;
+	UStaticMesh* Stones[6] = {};
+	for (int32 K = 0; StoneMat && K < 6; ++K)
+	{
+		Stones[K] = BankScan(K);
+		if (!Stones[K]) StoneMat = nullptr;
+	}
 	TArray<FTransform> RockX[NumRocks];
 	TArray<float> RockD[NumRocks];
 	uint32 Seed = 7;
 	auto AddRock = [&](const FVector2D& P, float Z, float Size, float Flat)
 	{
-		const int32 Kind = int32(MHash(++Seed) % NumRocks);
+		const int32 Kind = int32(MHash(++Seed) % (StoneMat ? 6 : NumRocks));
 		const float Pitch = (MRand(++Seed) - 0.5f) * 50.f, Yaw = MRand(++Seed) * 360.f, Roll = (MRand(++Seed) - 0.5f) * 50.f;
 		// (Drawn one by one: three draws inside one constructor call are unsequenced, so compilers could order them differently.)
 		const float SX = 0.8f + 0.45f * MRand(++Seed);
 		const float SY = 0.8f + 0.45f * MRand(++Seed);
 		const float SZ = 0.75f + 0.4f * MRand(++Seed);
 		const FVector Stretch(Size * SX, Size * SY, Size * Flat * SZ);
+		if (StoneMat)
+		{
+			RockX[Kind].Add(BedStone(Stones[Kind], FVector(P.X, P.Y, Z), FRotator(Pitch, Yaw, Roll), Stretch));
+			return;
+		}
 		RockX[Kind].Add(FTransform(FRotator(Pitch, Yaw, Roll), FVector(P.X, P.Y, Z) * 100.0, Stretch));
 		float D[16] = {};
 		D[10] = 15.f + 10.f * MRand(++Seed); D[11] = 0.3f; D[12] = 0.5f; D[13] = 0.5f + 0.4f * MRand(++Seed); D[14] = 0.f; D[15] = MRand(++Seed);
@@ -366,6 +540,26 @@ void AMarinaActor::Build(const FMarina& Marina)
 			const FVector2D A = L.Points[I - 1], B = L.Points[I];
 			const FVector2D Dir = (B - A).GetSafeNormal(), Left(-Dir.Y, Dir.X);
 			const float Len = float(FVector2D::Distance(A, B));
+			if (StoneMat)
+			{
+				// Irregular overlapping courses down both faces. Anchor the
+				// smaller toe stones in the bed below normal pool.
+				const double Pitch = Armour * 0.68;
+				const int32 Rows = FMath::Clamp(FMath::CeilToInt(0.54 * L.Width / Pitch), 1, 18);
+				for (int32 Row = -Rows; Row <= Rows; ++Row)
+				for (double D = Pitch * MRand(++Seed); D < Len; D += Pitch * (0.72 + 0.55 * MRand(++Seed)))
+				{
+					const double T = (Row + 0.54 * (MRand(++Seed) - 0.5)) / Rows;
+					const FVector2D P = A + Dir * D + Left * (0.55 * L.Width * T);
+					const float Z = L.Height * FMath::Max(0., 1. - T*T);
+					const float S = Armour * (0.63f + 0.88f * FMath::Square(MRand(++Seed)));
+					AddRock(P, Z - 0.08f*S, S, 0.78f);
+					const float Chip = Armour * (0.16f + 0.39f * MRand(++Seed));
+					const FVector2D Q = P + Dir * (Pitch * 0.51);
+					AddRock(Q, Z + 0.035f, Chip, 0.67f);
+				}
+				continue;
+			}
 			for (float D = 0.f; D < Len; D += 0.8f + 0.7f * MRand(++Seed))
 			{
 				for (int32 K = -2; K <= 2; ++K)
@@ -396,24 +590,47 @@ void AMarinaActor::Build(const FMarina& Marina)
 			}
 		}
 	}
+	// Pack smaller limestone into the two exposed shoulders. A separate
+	// pass keeps the original armour layout stable as the fill changes.
+	Seed = 12491;
+	for (const FMarinaLine& L : Marina.Breakwaters)
+	{
+		if (!Generated(L.Id) || L.Width < 2.f) continue;
+		for (int32 I=1; I<L.Points.Num(); ++I)
+		{
+			const FVector2D A=L.Points[I-1], Run=L.Points[I]-A;
+			const FVector2D Dir=Run.GetSafeNormal(), Cross(-Dir.Y,Dir.X);
+			const double Length=Run.Size();
+			for (double Side : {-1.,1.})
+			for (double D=0.3; D<Length; D+=0.42+0.48*MRand(++Seed))
+			{
+				const double Offset=0.34+0.23*MRand(++Seed);
+				const float Z=L.Height*FMath::Max(0.,1.-FMath::Square(Offset/0.55));
+				const float Stone=0.28f+0.52f*MRand(++Seed);
+				AddRock(A+Dir*D+Cross*(Side*Offset*L.Width),Z-0.22f*Stone,Stone,0.77f);
+			}
+		}
+	}
 	for (int32 K = 0; K < NumRocks; ++K)
 	{
-		UStaticMesh* Rock = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/World/Props/SM_Rock_%d.SM_Rock_%d"), K, K));
-		if (!Rock || RockX[K].Num() == 0) continue;
+		if (RockX[K].IsEmpty()) continue;
+		UStaticMesh* Rock = StoneMat ? Stones[K] : LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/World/Props/SM_Rock_%d.SM_Rock_%d"), K, K));
+		if (!Rock) continue;
 		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
 		C->SetMobility(EComponentMobility::Static);
 		C->SetupAttachment(RootComponent);
 		C->SetStaticMesh(Rock);
+		if (StoneMat) C->SetMaterial(0, StoneMat);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
-		C->NumCustomDataFloats = 16;
+		C->NumCustomDataFloats = StoneMat ? 0 : 16;
 		C->RegisterComponent();
 		C->AddInstances(SailingFrame::ToWorldTransforms(GetWorld(), RockX[K]), false, true);
-		C->SetCustomData(0, RockX[K].Num() - 1, TConstArrayView<float>(RockD[K]), true);
+		if (!StoneMat) C->SetCustomData(0, RockX[K].Num() - 1, TConstArrayView<float>(RockD[K]), true);
 		Rocks.Add(C);
 	}
 
-	// Club docks pass 2: the docks' hardware as meshes, static instances drawn within 150 m (the floats to 600 m: they
+	// Club docks pass 2: the docks' hardware as meshes, instances drawn within 150 m (the floats to 600 m: they
 	// shape the docks' waterline from across the harbour).
 	if (bKit)
 	{
@@ -425,13 +642,23 @@ void AMarinaActor::Build(const FMarina& Marina)
 			UStaticMesh* Mesh = LoadDockKit(EDockKit(K));
 			if (!Mesh || KitX[K].Num() == 0) continue;
 			UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
-			C->SetMobility(EComponentMobility::Static);
+			const bool bMoving = Floating && EDockKit(K) != EDockKit::PilingCap;
+			C->SetMobility(bMoving ? EComponentMobility::Movable : EComponentMobility::Static);
 			C->SetupAttachment(RootComponent);
 			C->SetStaticMesh(Mesh);
+			ApplyDockMaterials(C);
 			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
+			if (!bMoving) C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
 			C->SetCullDistances(0, EDockKit(K) == EDockKit::Float ? 60000 : 15000);
 			C->RegisterComponent();
+			if (bMoving)
+			{
+				// A guide may lie closer to a finger than to the centreline of its own walkway.
+				const auto Kit = EDockKit(K);
+				const bool bRowsOnly = Kit == EDockKit::Hoop || Kit == EDockKit::Ladder ||
+					Kit == EDockKit::Pedestal || Kit == EDockKit::Extinguisher;
+				Floating->Bind(C, KitX[K], Kit == EDockKit::Float, bRowsOnly);
+			}
 			C->AddInstances(SailingFrame::ToWorldTransforms(GetWorld(), KitX[K]), false, true);
 			DockKit.Add(C);
 			Instances += KitX[K].Num();
@@ -455,11 +682,138 @@ void AMarinaActor::Build(const FMarina& Marina)
 			FBerthedBoat B{ Slip.Center, Slip.HeadingDeg, Slip.BoatType };
 			B.Dress = Looks[I].Dress;
 			B.Cover = Looks[I].Cover;
+			B.Finish = Looks[I].Finish;
+			B.OpenSide = Slip.Index == 0 ? -Slip.Side : 0;
+			B.SlipWidth = Marina.Rows[Slip.Row].SlipWidth;
+			B.FingerLength = Marina.Rows[Slip.Row].FingerLength;
 			Placed.Add(B);
 		}
-		for (const FMarinaAlongside& A : Marina.Alongside) Placed.Add({ A.Center, A.HeadingDeg, A.BoatType });
-		SpawnBerthedBoats(this, RootComponent, Placed, 1.f, EComponentMobility::Static, Boats,
-			GM && GM->GetLake().IsLoaded() ? WearSiteFor(GM->GetLake()) : EWearSite::Lake);
+		for (const FMarinaAlongside& A : Marina.Alongside)
+		{
+			FBerthedBoat B{ A.Center, A.HeadingDeg, A.BoatType };
+			B.PierY = A.PierY;
+			B.PierHeight = A.PierHeight;
+			Placed.Add(B);
+		}
+		if (Marina.bMooredDetail && !Placed.IsEmpty())
+		{
+			Moorings = MakeShared<FMooringScene>();
+		}
+		if (Moorings) Moorings->Docks = Floating;
+		SpawnBerthedBoats(this, RootComponent, Placed, 1.f, Moorings ? EComponentMobility::Movable : EComponentMobility::Static, Boats,
+			GM && GM->GetLake().IsLoaded() ? WearSiteFor(GM->GetLake()) : EWearSite::Lake, Moorings.Get());
+		if (Moorings) Moorings->Build(*this, Boats);
+	}
+	if (Marina.bClubDetails)
+	{
+		for (const auto& B : Marina.Buildings)
+		{
+			if (B.Kind != TEXT("clubhouse") || !Generated(B.Id)) continue;
+			if (!Moorings) Moorings = MakeShared<FMooringScene>();
+			const FVector2D Pole = ClubDetails::Site(B, -12., B.Size.Y / 2. + 9.);
+			const double Ground = Terrain ? Terrain->HeightAt(B.Center.X, B.Center.Y) : 2.;
+			const double Foot = Terrain ? FMath::Max(Terrain->HeightAt(Pole.X, Pole.Y), 0.3) : Ground;
+			Moorings->AddClub(B, Ground, FVector(Pole, Foot));
+		}
+	}
+	if (Floating)
+	{
+		if (!Moorings) Moorings = MakeShared<FMooringScene>();
+		Moorings->Docks = Floating;
+	}
+	if (Moorings)
+	{
+		SetActorTickInterval(0.f);
+		Moorings->BuildFlags(*this);
+	}
+	// The shore party uses the light ship-watch rig, no boat physics or collision.
+	if (Marina.bDockLife && (USailingSettings::Get()->Quality==ESailingQuality::High ||
+		USailingSettings::Get()->Quality==ESailingQuality::Ultra))
+	{
+		USkeletalMesh* Mesh=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Crew/SK_Sailor.SK_Sailor"));
+		DockLife::Visit(Marina,Generated,[&](const DockLife::FStation& S)
+		{
+			using Job=DockLife::EJob;
+			const bool Loading=S.Job==Job::Loading, Watching=S.Job==Job::Watch;
+			if (!Mesh || DockSailors.Num()>=8 || (!Loading && !Watching && S.Job!=Job::Service)) return;
+			FCrewMotionInput In;
+			In.Params.Stance=ECrewStance::Stand;
+			In.Params.Hike=Watching ? 1.f:0.f;
+			In.Seed=S.Seed;
+			In.bClips=false;
+			In.ToBoat=FTransform::Identity;
+			In.Gaze=Watching ? FVector(490,100,140):FVector(93,14,53);
+			TMap<FName,FQuat> Joints;
+			CrewJointRotations(In.Params,Joints);
+			FVector Feet[2][2];
+			CrewFootPoints(Mesh,Joints,Feet);
+			const double Floor=FMath::Min(FMath::Min(Feet[0][0].Z,Feet[0][1].Z),FMath::Min(Feet[1][0].Z,Feet[1][1].Z));
+			const double Scale=0.94+0.023*(S.Seed%5);
+			if (!Watching)
+			{
+				for (int32 H=0; H<(Loading ? 2:1); ++H)
+				{
+					In.Hands.Mode[H]=FCrewHands::EMode::Reach;
+					const FVector Grip=Loading ? FVector(36.,H ? 16.:-16.,98.5) : FVector(38.4,-13.,101.2);
+					In.Hands.Target[H]=Grip/Scale+FVector(0,0,Floor);
+					In.Hands.Along[H]=FVector::RightVector;
+					In.Hands.Grip[H]=0.84f;
+				}
+			}
+			const FVector Offset(Loading ? -1.04 : Watching ? 1.08:-0.854,0,0);
+			const FVector Position=S.Centre+FRotator(0,S.Heading,0).RotateVector(Offset);
+			const FRotator Facing(0,S.Heading+(Watching ? 76.:0.),0);
+			auto* Body=NewObject<USkeletalMeshComponent>(this);
+			Body->SetupAttachment(RootComponent);
+			Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Body->SetSkeletalMesh(Mesh);
+			Body->SetAnimInstanceClass(UCrewAnimInstance::StaticClass());
+			Body->SetComponentTickInterval(1.f/12.f);
+			Body->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+			Body->SetCullDistance(15500.f);
+			Body->RegisterComponent();
+			Body->SetWorldTransform(FTransform(Facing,SailingFrame::FromMapCm(GetWorld(),Position*100.)-
+				FVector(0,0,Floor*Scale),FVector(Scale)));
+			const FCrewOutfit Outfit=SampleCrewOutfit(S.Seed,DockSailors.Num());
+			for (const TCHAR* Slot : { TEXT("Jacket"), TEXT("PFD"), TEXT("Trousers"), TEXT("Boots"), TEXT("Skin"), TEXT("Cap"), TEXT("Glasses") })
+			{
+				const FString Asset=FString::Printf(TEXT("/Game/Boats/Materials/MI_Boat_Crew%s.MI_Boat_Crew%s"),Slot,Slot);
+				const int32 Index=Body->GetMaterialIndex(Slot);
+				if (Index==INDEX_NONE) continue;
+				if (auto* Mat=LoadObject<UMaterialInterface>(nullptr,*Asset)) Body->SetMaterial(Index,Mat);
+				const bool Vest=FCString::Strcmp(Slot,TEXT("PFD"))==0;
+				if (Vest || FCString::Strcmp(Slot,TEXT("Jacket"))==0)
+					if (auto* MID=Body->CreateDynamicMaterialInstance(Index)) MID->SetVectorParameterValue(TEXT("Color"),Vest ? Outfit.Vest:Outfit.Polo);
+			}
+			// Fit the existing webbed vest to the standing sailor's chest rest pose.
+			const auto& Ref=Mesh->GetRefSkeleton();
+			const int32 Chest=Ref.FindBoneIndex(TEXT("chest"));
+			if (Chest!=INDEX_NONE)
+			{
+				if (auto* Shell=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Crew/Gear/SM_CrewPFD.SM_CrewPFD"),nullptr,LOAD_NoWarn|LOAD_Quiet))
+				{
+					FTransform Rest=Ref.GetRefBonePose()[Chest];
+					for (int32 I=Ref.GetParentIndex(Chest); I!=INDEX_NONE; I=Ref.GetParentIndex(I))
+						Rest=Rest*Ref.GetRefBonePose()[I];
+					const FTransform Fit(FQuat::Identity,FVector(0.5,0,107),FVector(0.515,0.446,0.39));
+					auto* Vest=NewObject<UStaticMeshComponent>(this);
+					Vest->SetStaticMesh(Shell);
+					Vest->SetupAttachment(Body,TEXT("chest"));
+					Vest->SetRelativeTransform(Fit.GetRelativeTransform(Rest));
+					Vest->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					Vest->SetCullDistance(15500.f);
+					Vest->RegisterComponent();
+					if (auto* MID=Vest->CreateDynamicMaterialInstance(0)) MID->SetVectorParameterValue(TEXT("Color"),Outfit.Vest);
+				}
+			}
+			if (auto* Anim=Cast<UCrewAnimInstance>(Body->GetAnimInstance())) Anim->SetMotionInput(In);
+			if (Floating && !S.bRail)
+			{
+				const int32 Id = Floating->Nearest(FVector2D(S.Centre), true);
+				if (Id != INDEX_NONE) Body->AttachToComponent(Floating->Units[Id].Mesh, FAttachmentTransformRules::KeepWorldTransform);
+			}
+			DockSailors.Add(Body);
+		});
 	}
 	// Sound: halyards on every dock row (louder with the wind), and a pair of gulls wheeling over the harbour.
 	for (const FMarinaRow& R : Marina.Rows)
@@ -497,8 +851,8 @@ void AMarinaActor::BuildShore(const FMarina& Marina, const FLakeTerrain* Terrain
 	// club's own shore around its walkway, piers and lawn, on High and Ultra. Along a true shoreline, rocks (one in eight
 	// cells) and now and then a drift log; on the bank above it, grass clumps and a few ferns; picnic tables and benches on
 	// the lawn by the clubhouse; a lifebuoy on the fixed piers' rails. Seeded from each cell, so it never moves.
-	const ESailingQuality Q = USailingSettings::Get()->Quality;
-	if (!Terrain || (Q != ESailingQuality::High && Q != ESailingQuality::Ultra) || FParse::Param(SailingArgs::Dev(), TEXT("SailingNoShoreDressing"))) return;
+	const ESailingQuality Tier = USailingSettings::Get()->Quality;
+	if (!Terrain || (Tier != ESailingQuality::High && Tier != ESailingQuality::Ultra) || FParse::Param(SailingArgs::Dev(), TEXT("SailingNoShoreDressing"))) return;
 	auto Load = [](const TCHAR* Name) { return Cast<UStaticMesh>(StaticLoadObject(UStaticMesh::StaticClass(), nullptr,
 		*FString::Printf(TEXT("/Game/World/Shore/%s.%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet)); };
 	static const TCHAR* const RockNames[] = { TEXT("SM_Shore_Boulder01"), TEXT("SM_Shore_CoastRocks05"), TEXT("SM_Shore_RockMossSet01Rock01"),
@@ -604,14 +958,287 @@ void AMarinaActor::BuildShore(const FMarina& Marina, const FLakeTerrain* Terrain
 			}
 		}
 	}
+	// The upper bank grows in clumps. Lower down, broken groups of stones
+	// collect along the contour. Keep their roots at pool datum year round.
+	const auto& Habitat = Marina.Habitat;
+	UMaterialInterface* WetStone = Habitat.Shingle > 0.f ? BankStone() : nullptr;
+	const bool bNatural = Habitat.Cuts > 0.f || Habitat.Drift > 0.f || Habitat.Understory > 0.f;
+	if (Habitat.Grass > 0.f || Habitat.Stone > 0.f || bNatural)
+	{
+		for (const FMarinaRamp& Ramp : Marina.Ramps)
+		{
+			FMarinaLine Strip;
+			const FVector2D Head = (Ramp.In + Ramp.Out) * 0.5;
+			Strip.Points = { Head, Head + Ramp.Dir * Ramp.Length };
+			Clear.Add({ Strip, 0.5 * FMarinaRamp::Width + 1.5 });
+		}
+		const FBox2D Bounds = Area.ExpandBy(Habitat.Reach - 40.f);
+		const double Drop = Terrain->GetLevelBelowPool();
+		// Budget whole clumps across the site. Stopping in scan order left a
+		// straight strip of bare ground at the north end of a large marina.
+		struct FPatch { FVector2D P, Up; uint32 Key; bool bStone; };
+		TArray<FPatch> Beds;
+		TArray<FPatch> Banks;
+		for (int32 I = FMath::FloorToInt(Bounds.Min.X); I < Bounds.Max.X; ++I)
+		for (int32 J = FMath::FloorToInt(Bounds.Min.Y); J < Bounds.Max.Y; ++J)
+		{
+			const uint32 Key = MHash(uint32(I)*73856093u + uint32(J)*19349663u);
+			const FVector2D P(I + MRand(Key+1), J + MRand(Key+2));
+			const double Z = Terrain->HeightAt(P.X,P.Y) - Drop;
+			if (Z < -0.13 || Z > Habitat.BankTop || Blocked(P)) continue;
+			const FVector2D Grad(Terrain->HeightAt(P.X+0.5,P.Y)-Terrain->HeightAt(P.X-0.5,P.Y),
+				Terrain->HeightAt(P.X,P.Y+0.5)-Terrain->HeightAt(P.X,P.Y-0.5));
+			const double Slope = Grad.Size();
+			if (Slope < 0.055 || Slope > 1.4) continue;
+			const FVector2D Up = Grad/Slope;
+			// Require a continuous rise inland and water downhill. A flat
+			// lawn, pier deck or detached shallow shoal fails this test.
+			const FVector2D Inland = P + Up * 6.0, Seaward = P - Up * 7.0;
+			if (Terrain->HeightAt(Inland.X, Inland.Y)-Drop < 0.55 ||
+				Terrain->HeightAt(Seaward.X, Seaward.Y)-Drop > 0.06 ||
+				(!GridLand(Inland) && !GridLand(P))) continue;
+			const float Patch = FMath::PerlinNoise2D(P/6.5);
+			if (bNatural && Z > 0.06 && Z < 1.18)
+				Banks.Add({P,Up,Key,Slope > 0.14});
+			const bool bStone = Z < 0.38 + 0.24*Patch || Slope > 0.65;
+			const float Cover = bStone ? Habitat.Stone : Habitat.Grass;
+			if (MRand(Key+3) >= Cover * FMath::Clamp(0.84f+1.55f*Patch,0.f,1.f)) continue;
+			Beds.Add(FPatch{P, Up, Key, bStone});
+		}
+		Beds.Sort([](const FPatch& A, const FPatch& B) { return A.Key < B.Key; });
+		TMap<FString, float> ScanSize;
+		auto Measure = [&](const TCHAR* Name, bool bStone)
+		{
+			if (const float* Found = ScanSize.Find(Name)) return *Found;
+			UStaticMesh* Mesh = Load(Name);
+			const FVector Dim = Mesh ? Mesh->GetBoundingBox().GetSize() : FVector(100.);
+			const float Meters = FMath::Max(0.05f, 0.01f*float(bStone ? Dim.GetMax() : Dim.Z));
+			ScanSize.Add(Name, Meters);
+			return Meters;
+		};
+		TArray<TPair<FVector2D,FVector2D>> LogSpans;
+		auto OnLog = [&](FVector2D At, double Gap)
+		{
+			for (const auto& Span : LogSpans)
+				if (Near(At,Span.Key,Span.Value,Gap)) return true;
+			return false;
+		};
+		if (bNatural)
+		{
+			// Spatially thin a deterministic set, independent of the stone
+			// and grass budgets. Never follow drawdown onto the bare lakebed.
+			Banks.Sort([](const FPatch& A,const FPatch& B){ return A.Key < B.Key; });
+			TArray<FVector2D> Cuts, Logs;
+			FBankRelief Relief, Roots;
+			auto Ground = [Terrain](FVector2D P){ return Terrain->HeightAt(P.X,P.Y); };
+			auto Free = [](const TArray<FVector2D>& Used,FVector2D P,double Gap)
+			{
+				return !Used.ContainsByPredicate([&](FVector2D Q){return (P-Q).SizeSquared()<Gap*Gap;});
+			};
+			int32 Plants = 0;
+			for (const auto& [P,Up,Key,bSteep] : Banks)
+			{
+				const FVector2D Along(Up.Y,-Up.X);
+				const double H = Ground(P)-Drop;
+				const double Width = 1.65+1.75*MRand(Key+431);
+				auto ClearSpan = [&](FVector2D Axis,double Length)
+				{
+					for (int32 J=-3; J<=3; ++J)
+					{
+						const FVector2D Q = P + Axis*(J*Length/6.);
+						if (Blocked(Q) || Blocked(Q-Up*0.7) || Blocked(Q+Up*0.51)) return false;
+					}
+					return true;
+				};
+				if (bSteep && H>0.27 && H<0.92 && Cuts.Num()<96 && MRand(Key+432)<Habitat.Cuts &&
+					Free(Cuts,P,3.6) && Free(Logs,P,1.65) && ClearSpan(Along,Width))
+				{
+					FRandomStream Rng(int32(Key ^ 0x717aa8u));
+					int32 Tuft = 0;
+					auto LipGrass = [&](FVector V)
+					{
+						const uint32 R = MHash(Key+901+Tuft++);
+						if (MRand(R)>Habitat.Understory) return;
+						const TCHAR* Name = GrassNames[R%6];
+						Put(Name,FVector2D(V),V.Z-0.055,360.f*MRand(R+1),(0.14f+0.20f*MRand(R+2))/Measure(Name,false));
+						++Plants;
+					};
+					Relief.Cut(Roots,P,Up,Width,0.19+0.20*MRand(Key+433),LipGrass,Ground,Rng);
+					Cuts.Add(P);
+				}
+				if (H<0.35 && Logs.Num()<54 && MRand(Key+440)<Habitat.Drift*0.36f &&
+					Free(Logs,P,6.8) && Free(Cuts,P,1.65))
+				{
+					const FVector2D Axis = Along.GetRotated(38.*MRand(Key+441)-19.);
+					const double Length = 1.12+1.55*MRand(Key+442);
+					const double A = Ground(P-Axis*(0.43*Length)), B = Ground(P+Axis*(0.43*Length));
+					const TCHAR* Name = LogNames[Key%2];
+					UStaticMesh* Mesh = Load(Name);
+					const FVector2D Half = Axis*(Length*0.5);
+					bool bRock = false;
+					for (const TCHAR* Rock : RockNames)
+						if (const auto* Group = X.Find(Rock))
+							for (const FTransform& Existing : *Group)
+								if (Near(FVector2D(Existing.GetLocation())*0.01,P-Half,P+Half,0.43)) bRock=true;
+					if (!bRock && Mesh && FMath::Abs(A-B)<0.38 && FMath::Abs(0.5*(A+B)-Ground(P))<0.10 && ClearSpan(Axis,Length))
+					{
+						// Rotate the longest scan axis onto the strand line.
+						const FVector Size = Mesh->GetBoundingBox().GetSize();
+						const FVector Long = Size.Z>FMath::Max(Size.X,Size.Y) ? FVector::UpVector :
+							(Size.X>Size.Y ? FVector::ForwardVector : FVector::RightVector);
+						const FVector Direction(Axis*(0.86*Length),B-A);
+						const FQuat Turn = FQuat::FindBetweenNormals(Long,Direction.GetSafeNormal());
+						const double D = Length*(0.085+0.04*MRand(Key+443));
+						const FVector Span = FVector(D)+(Length-D)*Long;
+						X.FindOrAdd(Name).Add(BedStone(Mesh,FVector(P,Ground(P)+0.22*D),Turn.Rotator(),Span));
+						Logs.Add(P);
+						LogSpans.Emplace(P-Half,P+Half);
+					}
+				}
+				if (H<0.34 || Plants>=3500 || MRand(Key+450)>Habitat.Understory*0.57f) continue;
+				const bool bFronds = FMath::PerlinNoise2D(P/4.) > -0.03f;
+				for (int32 K=0; K<7; ++K)
+				{
+					const uint32 R = MHash(Key+471+K);
+					const FVector2D Q = P+Along*(1.65*MRand(R)-0.825)+Up*(0.72*MRand(R+1)-0.26);
+					const double Z = Ground(Q);
+					if (Z-Drop<0.25 || Z-Drop>Habitat.BankTop || Blocked(Q)) continue;
+					const bool bFern = bFronds && K<2;
+					const TCHAR* Name = bFern ? FernNames[R%4] : GrassNames[3+R%6];
+					const float Height = (bFern ? 0.28f : 0.17f) + 0.34f*MRand(R+2);
+					Put(Name,Q,Z-0.048,MRand(R+3)*360.f,Height/Measure(Name,false));
+					++Plants;
+				}
+			}
+			if (!Relief.V.IsEmpty())
+			{
+				UMaterialInterface* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Materials/M_Ground.M_Ground"));
+				UMaterialInterface* Bark = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/World/M_TreeBark.M_TreeBark"));
+				if (Soil && Bark)
+				{
+					UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this);
+					Mesh->SetMobility(EComponentMobility::Static);
+					Mesh->SetupAttachment(RootComponent);
+					Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					Mesh->SetMaterial(0,Soil);
+					Mesh->SetMaterial(1,Bark);
+					Mesh->CreateMeshSection(0,Relief.V,Relief.Indices,Relief.N,Relief.UV,Relief.C,{},false);
+					Mesh->CreateMeshSection(1,Roots.V,Roots.Indices,Roots.N,Roots.UV,Roots.C,Roots.Tangents,false);
+					Mesh->RegisterComponent();
+					Tiled.Add(Mesh);
+				}
+			}
+			SAIL_LOG(Display,TEXT("Natural bank: %d cuts, %d logs, %d plants"),Cuts.Num(),Logs.Num(),Plants);
+		}
+		int32 Count = 0;
+		for (int32 N = 0; N < FMath::Min(1200, Beds.Num()); ++N)
+		{
+			const auto& [P, Up, Key, bStone] = Beds[N];
+			const FVector2D Along(-Up.Y,Up.X);
+			// Nest fines around the heavier stones and short tufts at the
+			// edge of grass patches. Independent keys preserve the large clumps.
+			if (MRand(Key+411) < Habitat.Shingle)
+			{
+				const int32 Kind = Key % 6;
+				const TCHAR* Name = RockNames[2+Kind];
+				UStaticMesh* Scan = Load(Name);
+				for (int32 K = 0; Scan && K < 14; ++K)
+				{
+					const uint32 R = MHash(Key+827+K);
+					const FVector2D At = P + Along*((MRand(R)-0.5)*1.85) + Up*((MRand(R+1)-0.67)*1.05);
+					const double Z = Terrain->HeightAt(At.X,At.Y);
+					const double H = Z - Drop;
+					if (H < -0.07 || H > Habitat.BankTop || Blocked(At)) continue;
+					const float S = 0.065f + 0.25f*FMath::Square(MRand(R+2));
+					if (H > 0.42 && !bStone && K%3 == 0)
+					{
+						const TCHAR* Tuft = GrassNames[R%6];
+						Put(Tuft, At, Z-0.035, MRand(R+3)*360.f, (0.10f+S)/Measure(Tuft,false));
+					}
+					else if (H < 0.81 && !OnLog(At,0.12+0.45*S))
+					{
+						const FRotator Tilt(32.*MRand(R+4)-16.,360.*MRand(R+5),30.*MRand(R+6)-15.);
+						X.FindOrAdd(Name).Add(BedStone(Scan, FVector(At.X,At.Y,Z), Tilt, FVector(S,S*0.78,S*0.59)));
+					}
+					else continue;
+					++Count;
+				}
+			}
+			for (int32 K = 0; K < (bStone ? 7 : 9); ++K)
+			{
+				const uint32 R = MHash(Key+17*K);
+				const FVector2D At = P + Along*((MRand(R)-0.5)*2.4) + Up*((MRand(R+1)-0.5)*0.9);
+				const double Ground = Terrain->HeightAt(At.X,At.Y);
+				const double H = Ground-Drop;
+				if (H < (bStone ? -0.15 : 0.17) || H > Habitat.BankTop || Blocked(At)) continue;
+				const float Size = MRand(R+2);
+				const float Angle = MRand(R+3)*360.f;
+				if (bStone)
+				{
+					const TCHAR* Name = RockNames[2 + R%6];
+					const float Width = 0.13f + 0.64f*Size*Size;
+					if (OnLog(At,0.14+0.5*Width)) continue;
+					Put(Name, At, Ground-0.15*Width, Angle, Width/Measure(Name,true), 18.f*MRand(R+4)-9.f);
+				}
+				else
+				{
+					const TCHAR* Name = GrassNames[R%9];
+					const float Height = 0.19f + 0.43f*Size;
+					Put(Name, At, Ground-0.065, Angle, Height/Measure(Name,false));
+				}
+				++Count;
+			}
+		}
+		SAIL_LOG(Display, TEXT("Shore habitat: %d extra bank instances"), Count);
+	}
 	// The lawn by the clubhouse: three picnic tables toward the water and benches along the walkway's landward side.
 	for (const FMarinaBuilding& B : Marina.Buildings)
 	{
 		if (B.Kind != TEXT("clubhouse")) continue;
 		for (int32 K = 0; K < 3; ++K)
 		{
-			const FVector2D P = B.Center + FVector2D(0.5 * B.Size.X + 6.0 + 3.5 * K, -4.0 + 4.0 * K).GetRotated(B.HeadingDeg);
+			const FVector2D Offset = Marina.bClubDetails ? FVector2D(B.Size.X*0.5+6.4+0.45*(K%2), -10.+3.65*K)
+				: FVector2D(0.5 * B.Size.X + 6.0 + 3.5 * K, -4.0 + 4.0 * K);
+			const FVector2D P = B.Center + Offset.GetRotated(B.HeadingDeg);
 			if (!Blocked(P)) Put(TEXT("SM_Shore_WoodenPicnicTable"), P, Terrain->HeightAt(P.X, P.Y), B.HeadingDeg + 10.f * K, 1.f);
+		}
+		if (Marina.bClubGrounds)
+		{
+			ClubGrounds::Borders(B,[&](FVector2D A,FVector2D End)
+			{
+				const int32 Count=FMath::CeilToInt((End-A).Size()/0.24);
+				for (int32 J=0; J<Count; ++J)
+				{
+					const uint32 R=MHash(347u*(J+1));
+					const auto Q=FMath::Lerp(A,End,(J+0.5)/Count) +
+						(End-A).GetSafeNormal().GetRotated(90.)*(J%2 ? 0.16 : -0.16);
+					const TCHAR* Name=J%3 ? FernNames[R%4] : GrassNames[R%9];
+					if (UStaticMesh* Plant=Load(Name))
+						Put(Name,Q,Terrain->HeightAt(Q.X,Q.Y)+0.185,360.f*MRand(R),
+							(0.45+0.36*MRand(R+1))/FMath::Max(0.05f,float(Plant->GetBoundingBox().GetSize().Z*0.01)));
+				}
+			});
+		}
+		if (Marina.bClubDetails)
+		{
+			// Two staggered rows of groundcover, with gaps at doors and stairs.
+			ClubDetails::Beds(B,[&](FVector2D A,FVector2D End)
+			{
+				const int32 N = FMath::CeilToInt((End-A).Size()/0.36);
+				for (int32 J=0; J<N; ++J)
+				{
+					const uint32 R = MHash(uint32(J+1)*239u);
+					const FVector2D P = FMath::Lerp(A,End,(J+0.5)/N) +
+						(End-A).GetSafeNormal().GetRotated(90.)*(0.44*MRand(R)-0.22);
+					const TCHAR* Name = J%3==0 ? FernNames[R%4] : GrassNames[R%9];
+					if (UStaticMesh* Plant = Load(Name))
+					{
+						const float Height = 0.34f+0.43f*MRand(R+1);
+						Put(Name,P,Terrain->HeightAt(P.X,P.Y)+0.06,360.f*MRand(R+2),
+							Height/FMath::Max(0.05f,float(Plant->GetBoundingBox().GetSize().Z*0.01)));
+					}
+				}
+			});
 		}
 	}
 	for (const FMarinaLine& L : Marina.Walkways)
@@ -659,6 +1286,7 @@ void AMarinaActor::BuildShore(const FMarina& Marina, const FLakeTerrain* Terrain
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
 		// grass and ferns to 150 m, the rest to 600 m
+		if (WetStone && KV.Key.Contains(TEXT("RockMossSet01"))) C->SetMaterial(0, WetStone);
 		C->SetCullDistances(0, KV.Key.Contains(TEXT("Grass")) || KV.Key.Contains(TEXT("Fern")) ? 15000 : 60000);
 		// Wet world (docs/wet-world/): the grass and ferns bend in the gust waves (their wind twins, when built).
 		if (KV.Key.Contains(TEXT("Grass")) || KV.Key.Contains(TEXT("Fern"))) SailingPlants::ApplyWind(C);
@@ -732,7 +1360,8 @@ void AMarinaActor::DockKitPlacements(const FMarina& Marina, TFunctionRef<bool(co
 			const double Side = int32(X / 9.f) % 2 ? 1.0 : -1.0;
 			const FVector2D P = A + Dir * X + Left * (Side * (0.5 * R.Width + 0.2));
 			Add(EDockKit::PilingCap, P, 1.9f, Dir);
-			Add(EDockKit::Hoop, P, Deck - 0.06f, Left * Side);
+			// The 120 mm guide plate seats under the deck brackets.
+			Add(EDockKit::Hoop, P, Deck - (Marina.bDockConstruction ? 0.064f : 0.06f), Left * Side);
 		}
 		// A swim ladder off the row's end.
 		Add(EDockKit::Ladder, B, Deck, Dir);
@@ -745,14 +1374,15 @@ void AMarinaActor::DockKitPlacements(const FMarina& Marina, TFunctionRef<bool(co
 		const FVector2D Along(Out2.Y, -Out2.X);
 		const float FingerLength = float(FVector2D::Distance(Slip.FingerA, Slip.FingerB));
 		Add(EDockKit::Float, FMath::Lerp(Slip.FingerA + Out2 * 0.2, Slip.FingerB, 0.5f), Deck - 0.1f, Out2, FVector(FingerLength - 0.2f, 0.45f, Deck - 0.1f + 0.3f));
+		const float Plate = Marina.bDockConstruction ? 0.006f : 0.f;
 		for (const float T : { 0.45f, 0.95f })
 		{
-			Add(EDockKit::Cleat, FMath::Lerp(Slip.FingerA, Slip.FingerB, T), Deck - 0.02f, Out2);
+			Add(EDockKit::Cleat, FMath::Lerp(Slip.FingerA, Slip.FingerB, T), Deck - 0.02f + Plate, Out2);
 		}
 		// Fenders and dock lines pass: two cleats on the row's edge ahead of each berth for her bow lines, 0.9 m either side
 		// of her centreline and 0.15 m in from the edge, along the row (build_berthed.py makes the dress's bow lines fast
 		// on them; RowCleatPoints).
-		for (const FVector2D& C : RowCleatPoints(Slip, R)) Add(EDockKit::Cleat, C, Deck - 0.02f, Along);
+		for (const FVector2D& C : RowCleatPoints(Slip, R)) Add(EDockKit::Cleat, C, Marina.bDockConstruction ? Deck + Plate : Deck - 0.02f, Along);
 		Add(EDockKit::PilingCap, Slip.FingerB + Along * 0.45, 1.5f, Out2);
 		// A rubber bumper round the finger's tip, over the rub strips' ends (dock hardware pass).
 		Add(EDockKit::Bumper, Slip.FingerB, Deck - 0.02f, Out2);
@@ -779,17 +1409,33 @@ static void BuildClubGrounds(const FMarinaBuilding& B, float Ground, const FLake
 	auto L = [&](double X, double Y) { return B.Center + FVector2D(Rot.RotateVector(FVector(X, Y, 0.0))); };
 	auto At = [&](const FVector2D& Q, double Z) { return FVector(Q.X, Q.Y, Z); };
 	auto GZ = [&](const FVector2D& Q) { return Terrain ? float(FMath::Max(Terrain->HeightAt(Q.X, Q.Y), 0.3)) : Ground; };
-	// A walk W wide from A to B, in slabs of up to 2 m that each sit 4 cm over the ground at both ends.
+	// Sample both shoulders where the approaches cross a sloping lawn.
 	auto Walk = [&](const FVector2D& A, const FVector2D& Bp, float W)
 	{
 		const double Len = FVector2D::Distance(A, Bp);
 		const FVector2D D = (Bp - A) / FMath::Max(Len, 1e-3), S(-D.Y, D.X);
-		const int32 N = FMath::Max(1, FMath::CeilToInt32(Len / 2.0));
+		const int32 N = FMath::Max(1, FMath::CeilToInt32(Len / (Marina.bClubGrounds ? 0.9 : 2.0)));
+		auto WalkHeight = [&](FVector2D Q)
+		{
+			if (!Marina.bClubGrounds) return GZ(Q)+0.04f;
+			const FVector2D Shoulder=S*(0.5*W);
+			return FMath::Max3(GZ(Q),GZ(Q+Shoulder),GZ(Q-Shoulder))+0.087f;
+		};
 		for (int32 I = 0; I < N; ++I)
 		{
 			const double T0 = Len * I / N, T1 = Len * (I + 1) / N;
 			const FVector2D P0 = A + D * T0, P1 = A + D * T1;
-			const float Z0 = GZ(P0) + 0.04f, Z1 = GZ(P1) + 0.04f;
+			const float Z0 = WalkHeight(P0), Z1 = WalkHeight(P1);
+			if (Marina.bClubDetails)
+			{
+				for (double Side : {-1.,1.})
+				{
+					const FVector A1=At(P0+S*(Side*0.5*W),Z0), B1=At(P1+S*(Side*0.5*W),Z1);
+					const FVector Down(0,0,0.32);
+					const FVector U=Side>0 ? B1:A1, V=Side>0 ? A1:B1;
+					G[EKitLook::Concrete].Quad(U,V,V-Down,U-Down,{0,0},{2,0},{2,0.32},{0,0.32});
+				}
+			}
 			G[EKitLook::Concrete].Quad(At(P0 - S * (0.5 * W), Z0), At(P0 + S * (0.5 * W), Z0), At(P1 + S * (0.5 * W), Z1), At(P1 - S * (0.5 * W), Z1),
 				{ float(T0), 0.f }, { float(T0), W }, { float(T1), W }, { float(T1), 0.f });
 		}
@@ -864,7 +1510,7 @@ static void BuildClubGrounds(const FMarinaBuilding& B, float Ground, const FLake
 		PadTop = FMath::Max(PadTop, Z);
 		PadLow = FMath::Min(PadLow, Z);
 	}
-	PadTop += 0.05f;                                     // 5 cm over its highest corner
+	PadTop += Marina.bClubGrounds ? 0.105f : 0.05f;
 	PadLow = FMath::Min(PadTop - 2.f * PadHZ, PadLow - 0.1f);   // and down to 10 cm under its lowest, like the steps
 	{
 		const float Drop = FMath::Max(Floor - PadTop, 0.f);
@@ -913,6 +1559,67 @@ static void BuildClubGrounds(const FMarinaBuilding& B, float Ground, const FLake
 	DoorAt(HX, 0.0, false, 1.0, 1, 1.0f);      // the north-east end, toward the lot
 	DoorAt(-11.0, -HY, true, -1.0, 1, 1.0f);   // the back, toward the pool
 
+	// Follow the four Box side UVs (metres from a corner). Leave the glass
+	// in M_WorldSurface so its warm night lighting still works.
+	auto Casements = [&](bool bLong, double Sign, double DoorX, double DoorHalf)
+	{
+		const double Half = bLong ? HX : HY;
+		const double U = bLong ? Sign : -Sign;
+		auto Rail = [&](double T, double Width, double Depth, double Z, double Height, EKitLook Finish)
+		{
+			const double O = Sign * ((bLong ? HY : HX) + Depth * 0.5 - 0.008);
+			const FVector2D Center = bLong ? L(T,O) : L(O,T);
+			G[Finish].Box(At(Center, Floor + Z), FVector(Width,Depth,Height)*0.5,
+				B.HeadingDeg + (bLong ? 0.f : 90.f), true);
+		};
+		if (B.Height < 2.55f) return;
+		for (double D = 1.2; D + 0.69 < 2*Half; D += 2.4)
+		{
+			const double T = U * (D - Half);
+			if (DoorHalf > 0 && FMath::Abs(T - DoorX) < DoorHalf + 0.83) continue;
+			if (Marina.bClubDetails)
+				ClubDetails::Window(B,G,Floor,bLong,Sign,T,Half,
+					(!bLong || Sign<0 || FMath::Abs(T)>9.8) && (DoorHalf<=0 || FMath::Abs(T-DoorX)>DoorHalf+1.1));
+			for (double S : {-1.,1.}) Rail(T + S*0.625,0.085,0.085,1.6,1.43,EKitLook::Trim);
+			Rail(T,1.47,0.18,0.86,0.10,EKitLook::Trim);
+			Rail(T,1.42,0.13,2.35,0.115,EKitLook::Trim);
+			Rail(T,0.044,0.052,1.6,1.4,EKitLook::Steel);
+			Rail(T,1.18,0.048,1.92,0.045,EKitLook::Steel);
+		}
+		for (double S : {-1.,1.}) Rail(S*(Half-0.075),0.15,0.07,B.Height*0.5,B.Height,EKitLook::Trim);
+	};
+	Casements(true,1,-7,0.9);
+	Casements(true,-1,-11,0.5);
+	Casements(false,1,0,0.5);
+	Casements(false,-1,0,0);
+	// Spindles stop at the stair opening. A supporting beam behind the
+	// outer fascia connects the columns to the sloping porch roof.
+	const double Front = HY + PD - 0.15;
+	G[EKitLook::Trim].Span(L(-PX,Front),L(PX,Front),0.19f,Floor+PostH-0.29f,Floor+PostH-0.07f,true);
+	auto Spindles = [&](FVector2D A, FVector2D End)
+	{
+		const int32 N = FMath::CeilToInt32(FVector2D::Distance(A,End)/0.16);
+		for (int32 I=1; I<N; ++I)
+			G[EKitLook::Trim].Box(At(FMath::Lerp(A,End,double(I)/N),Floor+0.53),
+				FVector(0.021,0.021,0.38),B.HeadingDeg);
+	};
+	Spindles(L(-PX+0.15,Front),L(-8,Front));
+	Spindles(L(-6,Front),L(PX-0.15,Front));
+	for (double X : {-8.,-6.})
+		G[EKitLook::Trim].Box(At(L(X,Front),Floor+0.52),FVector(0.065,0.065,0.52),B.HeadingDeg);
+	for (double S : {-1.,1.})
+	{
+		const double X = S*(PX-0.15);
+		G[EKitLook::Trim].Span(L(X,HY),L(X,Front),0.05f,Floor+0.12f,Floor+0.16f);
+		Spindles(L(X,HY),L(X,Front));
+		for (double Side : {-1.,1.})
+		{
+			const FVector2D Drain = L(S*(HX-0.24),Side*(HY+0.07));
+			G[EKitLook::Trim].Cylinder(At(Drain,Floor),0.064f,B.Height,12);
+			for (double Z : {0.45,2.65}) G[EKitLook::Steel].Cylinder(At(Drain,Floor+Z),0.071f,0.04f,12);
+		}
+	}
+
 	// Walks from the steps to the nearest end of the shore walkway and to the ramp pier's landward end, with bollards. A
 	// level landing at the foot of the steps (1 cm over the walks, its edge sunk into the ground where it falls away) takes
 	// both walks' first slabs under it: they used to start on the same spot at their own slopes and overlap there in
@@ -939,13 +1646,22 @@ static void BuildClubGrounds(const FMarinaBuilding& B, float Ground, const FLake
 	constexpr float StallW = 2.7f, StallD = 5.5f, Aisle = 6.f, LotY0 = 4.f;
 	const float LotX0 = HX + 9.75f;
 	const float LotX1 = LotX0 + Aisle + StallD, LotY1 = LotY0 + Stalls * StallW;
+	if (Marina.bClubGrounds)
+		ClubGrounds::Furnish(B,G,GZ,LotX1-StallD*0.5,LotY0,StallW);
+	const float Paving = Marina.bClubGrounds ? 0.08f : 0.03f;
 	for (int32 I = 0; I < Stalls; ++I)
 	{
 		const float Y0 = LotY0 + I * StallW, Y1 = Y0 + StallW;
+		if (Marina.bClubGrounds)
+		{
+			const auto A=L(LotX0,Y0), D=L(LotX0,Y1);
+			const FVector U=At(A,GZ(A)+Paving), V=At(D,GZ(D)+Paving), Down(0,0,0.3);
+			G[EKitLook::Asphalt].Quad(V,U,U-Down,V-Down,{0,0},{StallW,0},{StallW,0.3},{0,0.3});
+		}
 		for (const TPair<float, float>& Xs : { TPair<float, float>(LotX0, LotX0 + Aisle), TPair<float, float>(LotX0 + Aisle, LotX1) })
 		{
 			const FVector2D A = L(Xs.Key, Y0), Bq = L(Xs.Key, Y1), Cq = L(Xs.Value, Y1), D = L(Xs.Value, Y0);
-			G[EKitLook::Asphalt].Quad(At(A, GZ(A) + 0.03f), At(Bq, GZ(Bq) + 0.03f), At(Cq, GZ(Cq) + 0.03f), At(D, GZ(D) + 0.03f),
+			G[EKitLook::Asphalt].Quad(At(A, GZ(A) + Paving), At(Bq, GZ(Bq) + Paving), At(Cq, GZ(Cq) + Paving), At(D, GZ(D) + Paving),
 				{ Xs.Key, Y0 }, { Xs.Key, Y1 }, { Xs.Value, Y1 }, { Xs.Value, Y0 });
 		}
 	}
@@ -953,7 +1669,8 @@ static void BuildClubGrounds(const FMarinaBuilding& B, float Ground, const FLake
 	{
 		const float Y = LotY0 + I * StallW;
 		const FVector2D A = L(LotX0 + Aisle + 0.3f, Y - 0.05f), Bq = L(LotX0 + Aisle + 0.3f, Y + 0.05f), Cq = L(LotX1 - 0.4f, Y + 0.05f), D = L(LotX1 - 0.4f, Y - 0.05f);
-		G[EKitLook::White].Quad(At(A, GZ(A) + 0.045f), At(Bq, GZ(Bq) + 0.045f), At(Cq, GZ(Cq) + 0.045f), At(D, GZ(D) + 0.045f), { 0.f, 0.f }, { 0.f, 0.1f }, { 5.f, 0.1f }, { 5.f, 0.f });
+		const float Stripe = Marina.bClubGrounds ? Paving + 0.028f : 0.045f;
+		G[EKitLook::White].Quad(At(A, GZ(A) + Stripe), At(Bq, GZ(Bq) + Stripe), At(Cq, GZ(Cq) + Stripe), At(D, GZ(D) + Stripe), { 0.f, 0.f }, { 0.f, 0.1f }, { 5.f, 0.1f }, { 5.f, 0.f });
 	}
 	for (const TPair<FVector2D, FVector2D>& K : { TPair<FVector2D, FVector2D>(L(LotX1, LotY0), L(LotX1, LotY1)), TPair<FVector2D, FVector2D>(L(LotX0, LotY1), L(LotX1, LotY1)),
 		TPair<FVector2D, FVector2D>(L(LotX0, LotY0), L(LotX1, LotY0)) })
@@ -972,9 +1689,107 @@ static void BuildClubGrounds(const FMarinaBuilding& B, float Ground, const FLake
 	G.Lights.Add({ At(Pole + FVector2D(Rot.RotateVector(FVector(0, 1.2, 0))), PoleZ + 0.3f), 2 });
 }
 
-void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terrain, TFunctionRef<bool(const FString&)> Generated, FKitGeometry& G,
-	bool bDockKitMeshes)
+namespace
 {
+	// All dimensions here are metres. Keep the bearing surface at the original dock height.
+	void PlankDeck(FKitGeometry& G, FVector2D A, FVector2D B, double Width, double Low, double High, double Id)
+	{
+		const double Length = (B - A).Size();
+		if (Length < 0.025 || Width < 0.04) return;
+		const FVector2D Axis = (B - A) / Length, Across(-Axis.Y, Axis.X);
+		const int32 Count = FMath::Max(1, FMath::RoundToInt(Length / 0.15));
+		const double Pitch = Length / Count, Half = Width * 0.5;
+		const double Seat = High - 0.038;
+		FKitSection& Wood = G[EKitLook::Pilings];
+		FKitSection& Face = G[EKitLook::Decking];
+
+		// Place the stringers under the two outer screw rows and at most 400 mm apart.
+		const double Inset = FMath::Min(0.075, Width * 0.2);
+		const int32 Bays = FMath::Max(1, FMath::CeilToInt((Width - Inset * 2) / 0.4));
+		for (int32 J = 0; J <= Bays; ++J)
+		{
+			const FVector2D Offset = Across * FMath::Lerp(Inset - Half, Half - Inset, double(J) / Bays);
+			Wood.Span(A + Offset, B + Offset, 0.065f, Low, Seat, true);
+		}
+
+		// Clockwise rings. The shader samples a single board interior per face, independent of pitch.
+		Face.Tag = FVector2D(Width, -1.0 - Id);
+		for (int32 I = 0; I < Count; ++I)
+		{
+			const double Start = I * Pitch + 0.004, End = (I + 1) * Pitch - 0.004;
+			const double Ease = 0.0035;
+			auto Point = [&](int32 K, double In, double Z)
+			{
+				const double X = K < 2 ? Start + In : End - In;
+				const double Y = K == 0 || K == 3 ? In - Half : Half - In;
+				return FVector(A + Axis * X + Across * Y, Z);
+			};
+			FVector Top[4], Edge[4], Foot[4];
+			for (int32 K = 0; K < 4; ++K)
+			{
+				Top[K] = Point(K, Ease, High);
+				Edge[K] = Point(K, 0., High - Ease);
+				Foot[K] = Point(K, 0., Seat);
+			}
+			const double V = I * 0.15;
+			Face.Quad(Top[0], Top[1], Top[2], Top[3], {Ease,V+0.006}, {Width-Ease,V+0.006},
+				{Width-Ease,V+0.131}, {Ease,V+0.131});
+			for (int32 K = 0; K < 4; ++K)
+			{
+				const int32 J = (K+1) % 4;
+				const double Run = K % 2 ? End - Start : Width;
+				// End cuts carry a separate grain projection. Long sides use the beam material.
+				Wood.Tag = FVector2D(K % 2 ? -1. : -2., (I + int32(Id)) % 1024);
+				Wood.Quad(Foot[K], Foot[J], Edge[J], Edge[K], {0,0}, {Run,0}, {Run,0.0345}, {0,0.0345});
+				Wood.Quad(Edge[K], Edge[J], Top[J], Top[K], {0,0.0345}, {Run,0.0345}, {Run-Ease,0.0395}, {Ease,0.0395});
+			}
+			Wood.Tag = FVector2D::ZeroVector;
+			Wood.Quad(Foot[3], Foot[2], Foot[1], Foot[0], {0,0}, {Width,0}, {Width,End-Start}, {0,End-Start});
+		}
+		Face.Tag = FVector2D::ZeroVector;
+	}
+
+	// A galvanised backing plate with four washer seats and raised hex heads.
+	void DockPlate(FKitGeometry& G, FVector2D P, FVector2D Axis, double Z, double Length, double Width)
+	{
+		const FVector2D Left(-Axis.Y, Axis.X);
+		FKitSection& Steel = G[EKitLook::Steel];
+		// Offset the steel UVs per mounting so adjacent plates do not repeat the same rust spots.
+		const int32 First = Steel.UV.Num();
+		Steel.Span(P - Axis * (Length * 0.5), P + Axis * (Length * 0.5), Width, Z, Z + 0.006);
+		const FVector2D WeatherOffset(FMath::Fmod(P.X, 4.), FMath::Fmod(P.Y, 4.));
+		for (int32 I = First; I < Steel.UV.Num(); ++I) Steel.UV[I] += WeatherOffset;
+		for (double X : {-1., 1.})
+		for (double Y : {-1., 1.})
+		{
+			const FVector2D C = P + Axis * (X * (Length * 0.5 - 0.023)) + Left * (Y * (Width * 0.5 - 0.022));
+			for (int32 Layer = 0; Layer < 2; ++Layer)
+			{
+				const double R = Layer ? 0.009 : 0.014;
+				const double Base = Z + (Layer ? 0.009 : 0.006), Height = Layer ? 0.007 : 0.003;
+				const int32 Sides = Layer ? 6 : 10;
+				FKitSection& Finish = Layer ? G[EKitLook::Metal] : Steel;
+				Finish.Cylinder(FVector(C,Base), R, Height, Sides);
+				const FVector Centre(C, Base + Height);
+				auto Rim = [&](int32 K)
+				{
+					const double Angle = 2. * UE_DOUBLE_PI * K / Sides;
+					return FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * R;
+				};
+				for (int32 K = 0; K < Sides; ++K)
+				{
+					const FVector2D U = Rim(K), V = Rim(K+1);
+					Finish.Tri(Centre, Centre + FVector(U,0.), Centre + FVector(V,0.), {0,0}, U, V);
+				}
+			}
+		}
+	}
+}
+
+void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terrain, TFunctionRef<bool(const FString&)> Generated, FKitGeometry& G,
+	bool bDockKitMeshes, FDockMotion* Floating)
+{
+	FKitGeometry* Surface = &G;
 	const float Deck = FloatingDeckHeight;
 	// Club docks (#405 part 2): the floating docks' hardware, placed from the same rows and slips (the layout and the
 	// physics obstacles are unchanged). A piling's white cap; a steel hoop round it from the dock's edge, on black rollers.
@@ -1001,6 +1816,38 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 			G[EKitLook::Floats].Cylinder(FVector(Roller.X, Roller.Y, Z - 0.16f), 0.035f, 0.32f, 6);
 		}
 	};
+	// UV1 stores dimensions in metres and a stable timber ID, constant across tile boundaries.
+	auto TimberId = [](const FVector2D& P)
+	{
+		const int32 X = FMath::RoundToInt(P.X * 100.), Y = FMath::RoundToInt(P.Y * 100.);
+		return double(HashCombine(GetTypeHash(X), GetTypeHash(Y)) % 1024);
+	};
+	auto DeckSpan = [&](const FVector2D& A, const FVector2D& B, float Width, float Low, float High, bool Bottom = false)
+	{
+		if (Marina.bDockConstruction)
+		{
+			PlankDeck(*Surface, A, B, Width, Low, High, TimberId(A));
+			return;
+		}
+		FKitSection& Boards = (*Surface)[EKitLook::Decking];
+		if (Marina.bDockSurfaces) Boards.Tag = FVector2D(Width, TimberId(A));
+		Boards.Span(A, B, Width, Low, High, Bottom);
+		Boards.Tag = FVector2D::ZeroVector;
+	};
+	auto Shaft = [&](const FVector2D& P, float Radius, float Top)
+	{
+		FKitSection& Wood = G[EKitLook::Pilings];
+		if (Marina.bDockSurfaces) Wood.Tag = FVector2D(Radius, TimberId(P));
+		Wood.Cylinder(FVector(P.X, P.Y, -3.f), Radius, 3.f + Top, 16);
+		Wood.Tag = FVector2D::ZeroVector;
+	};
+	// Galvanised anti-split straps below the cap.
+	auto TimberPile = [&](const FVector2D& P, float Radius, float Top)
+	{
+		Shaft(P, Radius, Top);
+		for (float Below : {0.095f,0.34f})
+			G[EKitLook::Steel].Cylinder(FVector(P.X,P.Y,Top-Below), Radius+0.009f, 0.043f, 16);
+	};
 	// Black rub strip along a floating deck's edge.
 	auto RubStrips = [&](const FVector2D& A, const FVector2D& B, float Width, float Top)
 	{
@@ -1008,7 +1855,25 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		for (const double S : { -1.0, 1.0 })
 		{
 			const FVector2D O = Left * (S * (0.5 * Width + 0.03));
-			G[EKitLook::Floats].Span(A + O, B + O, 0.06f, Top - 0.16f, Top - 0.02f);
+			const float Rail = Top - (Marina.bDockConstruction ? 0.046f : 0.02f);
+			(*Surface)[EKitLook::Floats].Span(A + O, B + O, 0.06f, Top - 0.16f, Rail);
+			// Weathered timber waler and the retaining lip above the rubber.
+			const FVector2D W = Left * (S * (0.5 * Width - 0.015));
+			(*Surface)[EKitLook::Pilings].Span(A+W,B+W,0.108f,Top-0.245f,Top-0.16f,true);
+			if (Marina.bDockConstruction)
+			{
+				// The cap sits below the plank ends. Splice straps wrap over the rubber at module joints.
+				(*Surface)[EKitLook::Steel].Span(A+O, B+O, 0.06f, Rail, Rail+0.009f);
+				const double Length = (B - A).Size();
+				for (double D = 0.; D < Length; D += 6.)
+				{
+					const FVector2D Centre = A + Dir * FMath::Max(0.09, D) + O;
+					const FVector2D Face = Centre + Left * (0.033 * S);
+					(*Surface)[EKitLook::Steel].Span(Face - Dir*0.045, Face + Dir*0.045, 0.007f, Top-0.19f, Rail+0.013f);
+					(*Surface)[EKitLook::Steel].Span(Centre - Dir*0.045, Centre + Dir*0.045, 0.06f, Rail+0.009f, Rail+0.013f);
+				}
+			}
+			else (*Surface)[EKitLook::Trim].Span(A+O,B+O,0.052f,Top-0.02f,Top+0.008f);
 		}
 	};
 	// Where a gangway lands on a walkway, the walkway's rails leave an opening on that side (Fixed, below).
@@ -1026,14 +1891,20 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		for (float S0 = 0.f; S0 < Length; S0 += 6.f)
 		{
 			const float S1 = FMath::Min(S0 + 6.f, Length);
-			G[EKitLook::Decking].Span(A + Dir * (S0 + 0.015f), A + Dir * (S1 - 0.015f), R.Width, Deck - 0.12f, Deck);
+			if (Floating)
+			{
+				Surface = &Floating->Add(FIntPoint(RI, int32(S0 / 6.f)), A + Dir*S0, A + Dir*S1);
+				RubStrips(A + Dir*S0, A + Dir*S1, R.Width, Deck);
+			}
+			DeckSpan(A + Dir * (S0 + 0.015f), A + Dir * (S1 - 0.015f), R.Width, Deck - 0.12f, Deck);
 		}
 		for (float F0 = 0.3f; !bDockKitMeshes && F0 + 0.5f < Length - 0.3f; F0 += 2.65f)
 		{
 			const float F1 = FMath::Min(F0 + 2.4f, Length - 0.3f);
 			G[EKitLook::Floats].Span(A + Dir * F0, A + Dir * F1, R.Width * 0.85f, -0.35f, Deck - 0.12f);
 		}
-		RubStrips(A, B, R.Width, Deck);
+		Surface = &G;
+		if (!Floating) RubStrips(A, B, R.Width, Deck);
 		// The gangway where the row meets the fixed walkway (docs/405-gangway), from the walkway's edge down onto the floating
 		// deck: a weathered aluminium ramp (the Steel look) with cross cleats every 30 cm for footing, channel edges, a hinge
 		// plate with its knuckles on the walkway, a toe lip lying on the row's deck, and rails following the slope. It was a
@@ -1146,7 +2017,18 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		{
 			const FVector2D Edge = A + Dir * X + Left * ((int32(X / 9.f) % 2 ? 1.0 : -1.0) * (0.5 * R.Width));
 			const FVector2D P = A + Dir * X + Left * ((int32(X / 9.f) % 2 ? 1.0 : -1.0) * (0.5 * R.Width + 0.2));
-			G[EKitLook::Pilings].Cylinder(FVector(P.X, P.Y, -3.f), 0.17f, 4.9f);
+			TimberPile(P,0.17f,1.9f);
+			if (Floating) Surface = &Floating->RowAt(Edge);
+			if (Marina.bDockConstruction)
+			{
+				const FVector2D In = (Edge - P).GetSafeNormal();
+				for (double S : {-1., 1.})
+				{
+					const FVector2D Mount = Edge + Dir * (S * 0.17);
+					DockPlate(*Surface, Mount + In * 0.082, In, Deck, 0.176, 0.106);
+					(*Surface)[EKitLook::Steel].Span(Mount - In * 0.012, Mount, 0.106f, Deck-0.124f, Deck+0.006f);
+				}
+			}
 			if (!bDockKitMeshes)
 			{
 				PilingCap(P, 0.17f, 1.9f);
@@ -1156,8 +2038,9 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		for (float X = 4.0f; X < Length; X += 16.f)
 		{
 			const FVector2D P = A + Dir * X;
-			G[EKitLook::Lamp].Box(FVector(P.X, P.Y, Deck + 0.5f), FVector(0.06f, 0.06f, 0.5f), 0.f);
-			G[EKitLook::LampGlow].Box(FVector(P.X, P.Y, Deck + 1.05f), FVector(0.12f, 0.12f, 0.06f), 0.f);
+			if (Floating) Surface = &Floating->RowAt(P);
+			(*Surface)[EKitLook::Lamp].Box(FVector(P.X, P.Y, Deck + 0.5f), FVector(0.06f, 0.06f, 0.5f), 0.f);
+			(*Surface)[EKitLook::LampGlow].Box(FVector(P.X, P.Y, Deck + 1.05f), FVector(0.12f, 0.12f, 0.06f), 0.f);
 			G.Lights.Add({ FVector(P.X, P.Y, Deck + 1.0f), 1 });
 		}
 	}
@@ -1167,9 +2050,30 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		if (!Generated(R.Id)) continue;
 		const FVector2D Out = (Slip.FingerB - Slip.FingerA).GetSafeNormal();
 		const FVector2D Along(Out.Y, -Out.X);
-		G[EKitLook::Decking].Span(Slip.FingerA, Slip.FingerB, 0.6f, Deck - 0.1f, Deck - 0.02f);
+		if (Floating)
+		{
+			const int32 Parent = Floating->Nearest(Slip.FingerA, true);
+			const int32 Index = int32(&Slip - Marina.Slips.GetData());
+			Surface = &Floating->Add(FIntPoint(-1, Index), Slip.FingerA, Slip.FingerB, Parent);
+		}
+		DeckSpan(Slip.FingerA, Slip.FingerB, 0.6f, Deck - 0.1f, Deck - 0.02f);
 		if (!bDockKitMeshes) G[EKitLook::Floats].Span(Slip.FingerA + Out * 0.2, Slip.FingerB, 0.45f, -0.3f, Deck - 0.1f);
 		RubStrips(Slip.FingerA + Out * 0.1, Slip.FingerB, 0.6f, Deck - 0.02f);
+		if (Marina.bDockConstruction)
+		{
+			const double Top = Deck - 0.02;
+			for (float T : {0.45f, 0.95f})
+				DockPlate(*Surface, FMath::Lerp(Slip.FingerA, Slip.FingerB, T), Out, Top, 0.21, 0.103);
+			for (const FVector2D& P : RowCleatPoints(Slip, R))
+				DockPlate(Floating ? Floating->RowAt(P) : G, P, Along, Deck, 0.21, 0.103);
+			// Angle brackets tie the fascia to the outside stringers.
+			for (double S : {-1., 1.})
+			{
+				const FVector2D Corner = Slip.FingerB + Along * (S * 0.225);
+				DockPlate(*Surface, Corner - Out * 0.089, Out, Top, 0.178, 0.11);
+				(*Surface)[EKitLook::Steel].Span(Corner, Corner + Out*0.006, 0.11f, float(Top-0.15f), float(Top+0.006f));
+			}
+		}
 		// Cleats at the finger's end and middle (a cast base and two horns along the finger); a piling at its tip.
 		const float FingerYaw = float(FMath::RadiansToDegrees(FMath::Atan2(Out.Y, Out.X)));
 		if (!bDockKitMeshes)
@@ -1188,7 +2092,7 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 			}
 		}
 		const FVector2D Tip(Slip.FingerB.X + Along.X * 0.45, Slip.FingerB.Y + Along.Y * 0.45);
-		G[EKitLook::Pilings].Cylinder(FVector(Tip.X, Tip.Y, -3.f), 0.15f, 4.5f);
+		TimberPile(Tip,0.15f,1.5f);
 		if (!bDockKitMeshes) PilingCap(Tip, 0.15f, 1.5f);
 		const uint32 Seed = uint32(Slip.Row * 1000 + Slip.Index * 2 + (Slip.Side > 0 ? 0 : 1));
 		const FVector2D Root = Slip.FingerA + Out * 0.6;
@@ -1220,6 +2124,7 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 			G[EKitLook::LampGlow].Box(FVector(P.X, P.Y, Deck + 0.93f), FVector(0.135f, 0.135f, 0.05f), FingerYaw);
 		}
 	}
+	Surface = &G;
 	// Walkways and fixed piers on pilings.
 	auto Fixed = [&](const FMarinaLine& L)
 	{
@@ -1227,7 +2132,7 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		for (int32 I = 1; I < L.Points.Num(); ++I)
 		{
 			const FVector2D A = L.Points[I - 1], B = L.Points[I];
-			G[EKitLook::Decking].Span(A, B, L.Width, L.Height - 0.15f, L.Height, true);
+			DeckSpan(A, B, L.Width, L.Height - 0.15f, L.Height, true);
 			const FVector2D Dir = (B - A).GetSafeNormal(), Left(-Dir.Y, Dir.X);
 			const float Len = float(FVector2D::Distance(A, B));
 			for (float X = 0.f; X <= Len; X += 4.f)
@@ -1235,7 +2140,7 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 				for (const double Side : { -1.0, 1.0 })
 				{
 					const FVector2D P = A + Dir * X + Left * (Side * (0.5 * L.Width - 0.12));
-					G[EKitLook::Pilings].Cylinder(FVector(P.X, P.Y, -3.f), 0.13f, 3.f + L.Height);
+					Shaft(P, 0.13f, L.Height);
 				}
 				// Club docks pass 3: the bent's pile cap, a timber across both piles under the deck.
 				const FVector2D C = A + Dir * X;
@@ -1279,6 +2184,7 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 				{
 					const FVector2D P = A + Dir * X + Left * (Side * (0.5 * L.Width - 0.05));
 					G[EKitLook::Trim].Box(FVector(P.X, P.Y, L.Height + 0.5f), FVector(0.04f, 0.04f, 0.5f), 0.f);
+					G[EKitLook::Steel].Box(FVector(P.X,P.Y,L.Height+0.065),FVector(0.054,0.054,0.065),0.f);
 				};
 				for (float X = 0.f; X <= Len; X += 2.f)
 				{
@@ -1288,6 +2194,9 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 				}
 				for (const TPair<double, double>& Rn : RunsHere)
 				{
+					const FVector2D Offset = Left * (Side * (0.5 * L.Width - 0.05));
+					for (float H : {0.34f,0.65f})
+						G[EKitLook::Metal].Span(A+Dir*Rn.Key+Offset,A+Dir*Rn.Value+Offset,0.016f,L.Height+H,L.Height+H+0.016f);
 					if (Rn.Key > 1e-3) Post(Rn.Key);
 					if (Rn.Value < Len - 1e-3) Post(Rn.Value);
 					G[EKitLook::Trim].Span(A + Dir * Rn.Key + Left * (Side * (0.5 * L.Width - 0.05)), A + Dir * Rn.Value + Left * (Side * (0.5 * L.Width - 0.05)), 0.08f, L.Height + 0.95f, L.Height + 1.05f);
@@ -1297,6 +2206,7 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 	};
 	for (const FMarinaLine& L : Marina.Walkways) Fixed(L);
 	for (const FMarinaLine& L : Marina.Piers) Fixed(L);
+	DockLife::Visit(Marina,Generated,[&](const DockLife::FStation& S){DockLife::Dress(S, Floating && !S.bRail ? Floating->RowAt(FVector2D(S.Centre)) : G);});
 	// Club docks pass 3: the launch ramps (FMarina::PlaceRamps), concrete slabs beside their piers from dry ground down
 	// into the water, grooved across for grip (the concrete pattern).
 	for (const FMarinaRamp& R : Marina.Ramps)
@@ -1369,7 +2279,8 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		if (B.Kind == TEXT("pool"))
 		{
 			G[EKitLook::Concrete].Box(C + FVector(0, 0, 0.05f), FVector(0.5f * B.Size.X + 2.f, 0.5f * B.Size.Y + 2.f, 0.12f), B.HeadingDeg);
-			G[EKitLook::PoolWater].Box(C + FVector(0, 0, 0.12f), FVector(0.5f * B.Size.X, 0.5f * B.Size.Y, 0.06f), B.HeadingDeg);
+			if (Marina.bClubDetails) ClubDetails::Pool(B,G,Ground);
+			else G[EKitLook::PoolWater].Box(C + FVector(0, 0, 0.12f), FVector(0.5f * B.Size.X, 0.5f * B.Size.Y, 0.06f), B.HeadingDeg);
 			// Marina polish: a 1.2 m pool fence round the deck, posts every 2.4 m, with a gate gap toward the clubhouse's
 			// back walk (pool-local X -5 to -2.6 on the +Y side).
 			const float FX = 0.5f * B.Size.X + 2.1f, FY = 0.5f * B.Size.Y + 2.1f;
@@ -1388,7 +2299,15 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		}
 		const float HX = 0.5f * B.Size.X, HY = 0.5f * B.Size.Y, H = B.Height;
 		G[EKitLook::Concrete].Box(C + FVector(0, 0, -0.3f), FVector(HX + 0.4f, HY + 0.4f, 0.5f), B.HeadingDeg);
-		G[EKitLook::Siding].Box(C + FVector(0, 0, 0.2f + 0.5f * H), FVector(HX, HY, 0.5f * H), B.HeadingDeg);
+		// The legacy siding paints its own windows across the door openings.
+		const bool bFinishedClub = Marina.bClubDetails && B.Kind == TEXT("clubhouse");
+		FKitSection& Cladding = G[bFinishedClub ? EKitLook::HouseWall : EKitLook::Siding];
+		if (bFinishedClub)
+		{
+			Cladding.Paint = FColor(231,224,204,1);
+			Cladding.Tag = FVector2D(-1.,0.42);
+		}
+		Cladding.Box(C + FVector(0, 0, 0.2f + 0.5f * H), FVector(HX, HY, 0.5f * H), B.HeadingDeg);
 		// Hip roof: eaves overhang 0.7 m, the ridge along the long side.
 		const float O = 0.7f, Z0 = Ground + 0.2f + H, Z1 = Z0 + B.Roof;
 		auto P = [&](float X, float Y, float Z) { return FVector(B.Center.X, B.Center.Y, 0.f) + Rot.RotateVector(FVector(X, Y, 0.f)) + FVector(0, 0, Z); };
@@ -1396,10 +2315,12 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		const FVector E00 = P(-HX - O, -HY - O, Z0), E10 = P(HX + O, -HY - O, Z0), E11 = P(HX + O, HY + O, Z0), E01 = P(-HX - O, HY + O, Z0);
 		const FVector R0 = P(-RX, 0.f, Z1), R1 = P(RX, 0.f, Z1);
 		const float Slope = FMath::Sqrt(FMath::Square(HY + O) + FMath::Square(B.Roof));
-		G[EKitLook::Roof].Quad(E00, R0, R1, E10, { 0, 0 }, { HX + O - RX, Slope }, { HX + O + RX, Slope }, { 2 * (HX + O), 0 });
-		G[EKitLook::Roof].Quad(E11, R1, R0, E01, { 0, 0 }, { HX + O - RX, Slope }, { HX + O + RX, Slope }, { 2 * (HX + O), 0 });
-		G[EKitLook::Roof].Quad(E01, R0, R0, E00, { 0, 0 }, { HY + O, Slope }, { HY + O, Slope }, { 2 * (HY + O), 0 });
-		G[EKitLook::Roof].Quad(E10, R1, R1, E11, { 0, 0 }, { HY + O, Slope }, { HY + O, Slope }, { 2 * (HY + O), 0 });
+		FKitSection& Cover = G[Marina.bClubDetails ? EKitLook::HouseRoof : EKitLook::Roof];
+		if (Marina.bClubDetails) Cover.Paint = FColor(67,89,100,2);
+		Cover.Quad(E00, R0, R1, E10, { 0, 0 }, { HX + O - RX, Slope }, { HX + O + RX, Slope }, { 2 * (HX + O), 0 });
+		Cover.Quad(E11, R1, R0, E01, { 0, 0 }, { HX + O - RX, Slope }, { HX + O + RX, Slope }, { 2 * (HX + O), 0 });
+		Cover.Quad(E01, R0, R0, E00, { 0, 0 }, { HY + O, Slope }, { HY + O, Slope }, { 2 * (HY + O), 0 });
+		Cover.Quad(E10, R1, R1, E11, { 0, 0 }, { HY + O, Slope }, { HY + O, Slope }, { 2 * (HY + O), 0 });
 		// Floodlights at the eaves' corners.
 		for (const FVector& E : { E00, E10, E11, E01 }) G.Lights.Add({ FVector(E.X, E.Y, Z0 - 0.4f), 2 });
 		// Fascia under the eaves.
@@ -1408,6 +2329,7 @@ void AMarinaActor::BuildGeometry(const FMarina& Marina, const FLakeTerrain* Terr
 		G[EKitLook::Trim].Span(FVector2D(E11), FVector2D(E01), 0.06f, Z0 - 0.25f, Z0);
 		G[EKitLook::Trim].Span(FVector2D(E01), FVector2D(E00), 0.06f, Z0 - 0.25f, Z0);
 		if (B.Kind == TEXT("clubhouse")) BuildClubGrounds(B, Ground, Terrain, Marina, G);
+		if (bFinishedClub) ClubDetails::Finish(B,G,Ground,Terrain);
 	}
 
 }

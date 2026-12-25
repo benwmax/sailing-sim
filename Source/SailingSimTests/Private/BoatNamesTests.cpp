@@ -20,7 +20,7 @@ namespace BoatNamesTestsLocal
 
 	/** The real classes, makers and clubs the game used to name. */
 	const TCHAR* const Real[] = { TEXT("J/22"), TEXT("Sunfish"), TEXT("ILCA"), TEXT("Laser"), TEXT("Catalina"), TEXT("Hobie"),
-		TEXT("Corsair"), TEXT("Lagoon"), TEXT("Rush Creek"), TEXT("Chandlers"), TEXT("Pleasure Pier"), TEXT("ASA "), TEXT("J-Class"),
+		TEXT("Corsair"), TEXT("Lagoon"), TEXT("Leopard"), TEXT("Rush Creek"), TEXT("Chandlers"), TEXT("Pleasure Pier"), TEXT("ASA "), TEXT("J-Class"),
 		TEXT("J Class") };
 
 	FString RealNameIn(const FString& Text)
@@ -76,7 +76,7 @@ bool FSailingBoatNamesTest::RunTest(const FString&)
 	}
 	const TPair<const TCHAR*, EBoatType> Args[] = { { TEXT("J22"), EBoatType::J22 }, { TEXT("Sunfish"), EBoatType::Sunfish },
 		{ TEXT("ILCA"), EBoatType::ILCA7 }, { TEXT("Catalina30"), EBoatType::Catalina30 }, { TEXT("Hobie"), EBoatType::Hobie16 },
-		{ TEXT("Lagoon"), EBoatType::Lagoon42 }, { TEXT("Club Keelboat"), EBoatType::J22 }, { TEXT("ClubDinghy"), EBoatType::Sunfish },
+		{ TEXT("Leopard45"), EBoatType::Lagoon42 }, { TEXT("Lagoon"), EBoatType::Lagoon42 }, { TEXT("Club Keelboat"), EBoatType::J22 }, { TEXT("ClubDinghy"), EBoatType::Sunfish },
 		{ TEXT("Weekender"), EBoatType::Catalina22 }, { TEXT("Beach Cat"), EBoatType::Hobie16 } };
 	for (const TPair<const TCHAR*, EBoatType>& A : Args)
 	{

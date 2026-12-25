@@ -113,6 +113,12 @@ public:
 
 	/** Call every physics step (or frame). Returns true while the drill is running. */
 	bool Update(const Sailing::FBoatModel& Boat, const FDrillContext& Context, double Dt);
+	/** The drill's clock step for a frame. Only the time before the first frame the player can sail is left out: the
+	 *  loading screen and the briefing hold the boat (the pawn's bHeldByUI, released by ASailingHUD::StartSailing) and add
+	 *  nothing; the first frame she is free starts the clock (a latch, cleared by Start), and from then on every frame counts
+	 *  as before, menus or not. -SailingClassicDrillClock passes bHeldByUI false: the old clock, which counted from BeginPlay. */
+	double ClockStep(bool bHeldByUI, double Dt) { if (!bHeldByUI) bClockStarted = true; return bClockStarted ? Dt : 0.0; }
+	bool IsClockStarted() const { return bClockStarted; }
 
 	ESailingDrill GetDrill() const { return Drill; }
 	/** Started on a boat with no jib: the HUD, briefing and quiz take the dinghy wording. */
@@ -147,6 +153,7 @@ private:
 	FString Status, Outcome;
 	bool bComplete = false;
 	double Elapsed = 0.0;
+	bool bClockStarted = false;   // ClockStep: set by the first frame the boat is not held by the UI
 	double Hold = 0.0;
 	FVector2D Start2D = FVector2D::ZeroVector;
 	TArray<FVector2D> Marks;

@@ -145,6 +145,8 @@ bool FSailingBoatNameMatchTest::RunTest(const FString&)
 	TestEqual(TEXT("An empty name matches nothing"), USailingSettings::MatchBoatName(TEXT("")), -1);
 	TestEqual(TEXT("hobie prefix"), USailingSettings::MatchBoatName(TEXT("hobie")), int32(Sailing::EBoatType::Hobie16));
 	TestEqual(TEXT("Catalina 30 with its space"), USailingSettings::MatchBoatName(TEXT("Catalina 30")), int32(Sailing::EBoatType::Catalina30));
+	TestEqual(TEXT("Veyrholm 69"), USailingSettings::MatchBoatName(TEXT("Veyrholm69")), int32(Sailing::EBoatType::HR69));
+	TestEqual(TEXT("HR69"), USailingSettings::MatchBoatName(TEXT("HR69")), int32(Sailing::EBoatType::HR69));
 	TestEqual(TEXT("Lagoon"), USailingSettings::MatchBoatName(TEXT("Lagoon")), int32(Sailing::EBoatType::Lagoon42));
 	return true;
 }

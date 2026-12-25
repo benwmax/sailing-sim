@@ -31,6 +31,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "Tools", "blender"))
 from boat_packs import pack_slots  # noqa: E402 (pc/boat-slots)
+from boat_glass import SAMPLES, write_glass, panes_from
+from gallery_parts import export_gallery_parts  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 if len(ARGS) < 2:
@@ -108,6 +110,16 @@ def slot_material(name):
 def game_slots(ob):
     """Each of the object's slots to its game slot (game_c22.json "materials"); stops on one without."""
     me = ob.data
+    if ob.name.split(".")[0] == "C22_HalyardCleats":
+        # On the reduced casting a thin bevel can be nearly edge-on to the
+        # smooth corner normal. Its two sides project onto the same ray and
+        # MikkTSpace gives the corner zero weight. Keep that facet's own normal.
+        for face in me.polygons:
+            if len(face.vertices) == 3:
+                a, b, c = (me.vertices[i].co for i in face.vertices)
+                longest_sq = max((a-b).length_squared, (b-c).length_squared, (c-a).length_squared)
+                if 2 * face.area < .025 * longest_sq:
+                    face.use_smooth = False
     missing = []
     for i, m in enumerate(me.materials):
         src = m.name.split(".")[0] if m else ""
@@ -252,7 +264,23 @@ def box_uvs(me):
     lc = co.reshape(-1, 3)[vi]
     u = np.where(lax == 0, lc[:, 1], lc[:, 0])
     v = np.where(lax == 2, lc[:, 1], lc[:, 2])
-    uv.data.foreach_set("uv", np.c_[u, v].ravel())
+    coords = np.c_[u, v]
+    # The cleats have submillimetre bevels. A thin triangle far from the
+    # projection origin can lose its UV area in a half-precision buffer.
+    # Translate only affected triangles to their own origin, preserving
+    # the projection axes and scale. UV1 still carries the material entry.
+    if me.name in ("SM_C22Hero_HalyardCoils", "SM_C22Hero_Mast"):
+        starts = np.cumsum(total) - total
+        indices = starts[total == 3, None] + np.arange(3)
+        tri = coords[indices]
+        def area2(t):
+            a, b = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+            return a[:, 0] * b[:, 1] - b[:, 0] * a[:, 1]
+        original = area2(tri)
+        packed = area2(tri.astype(np.float16).astype(float))
+        flat = (original * packed <= 0) | (np.abs(packed) < .25 * np.abs(original))
+        coords[indices[flat]] = tri[flat] - tri[flat, :1]
+    uv.data.foreach_set("uv", coords.ravel())
 
 
 def join_part(name, obs, pivot):
@@ -280,14 +308,19 @@ def export_part(ob, keep):
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     box_uvs(ob.data)
+    if ob.name.endswith(SAMPLES):
+        keep = ("CabinWindow",)
     slots = pack_slots(ob.data, keep=tuple(keep))
+    if "CabinWindow" in slots and ob.name.endswith(SAMPLES):
+        panes_from(ob, sample=True)
     tri = ob.modifiers.new("Triangulate", "TRIANGULATE")   # (n-gons triangulated here, not by the importer's guess)
     tri.min_vertices = 5
     loc = ob.location.copy()
     ob.location = (0, 0, 0)
     bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, ob.name + ".fbx"), use_selection=True, axis_forward="X",
                              axis_up="Z", apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
-                             mesh_smooth_type="FACE", use_mesh_modifiers=True, add_leaf_bones=False, bake_space_transform=True)
+                             mesh_smooth_type="FACE", use_mesh_modifiers=True, add_leaf_bones=False, bake_space_transform=True,
+                             use_tspace=ob.name == "SM_C22Hero_HalyardCoils")
     ob.location = loc
     return slots
 
@@ -327,14 +360,17 @@ def main():
     report = json.load(open(os.path.join(BUILD, "c22_report.json")))
     S = sockets(build)
     O = bpy.data.objects
-    pivots = {n: S[n][1] for n in ("MastStep", "Gooseneck", "RudderPivot", "KeelPin", "RudderBolt")}
+    pivots = {n: S[n][1] for n in ("MastStep", "Gooseneck", "RudderPivot", "KeelPin", "RudderBolt", "Traveler_C")}
     paint_lines()
     for name, rule in G["split"].items():
         split_object(name, rule["mast"], float(pivots["MastStep"].x))
     for name, rule in G.get("split_material", {}).items():
         if name != "note":
             split_by_material(name, rule)
+    gallery = export_gallery_parts(TAG, G["gallery"], game_slots, join_part, export_part)
     origins, tris, slots, done = {}, {}, {}, []
+    glass, count = write_glass("C22Hero", OUT)
+    origins[glass], tris[glass], slots[glass] = Vector((0, 0, 0)), count, ["BoatGlass"]
     lowest = 0.0
     for name, part in G["parts"].items():
         if "objects_prefix" in part:
@@ -382,6 +418,7 @@ def main():
             "measures": dict(meas, tris=tris, slots=slots, build_report=report),
             "live": {"standing rigging": "FRigLine from the sockets (forestay, backstay, uppers, lowers)",
                      "ropes": "the jib sheets and mainsheet from the sockets", "sails": "FSailCloth from the physics strips"},
+            "gallery": gallery,
             "left_out": G["left_out"]}
     with open(os.path.join(OUT, f"{TAG}_sockets.json"), "w") as f:
         json.dump(meta, f, indent=1)

@@ -123,6 +123,8 @@ namespace Sailing
 		 *  map metres at the paint's time: centre, radius (m) and size share for CumulusTop (0..1). Painted over the field. */
 		struct FParentCell { double X = 0.0, Y = 0.0, Radius = 600.0, Peak = 0.9; };
 		std::vector<FParentCell> ParentCells;
+		/** Wind-aligned variation of fair-weather cell outlines and depth. */
+		double FairCloudMix = 0.0;
 
 		/** Land fraction (0 water .. 1 land) at a map point, optional: cumulus build over the land on a summer day. */
 		std::function<double(double X, double Y)> LandFraction;

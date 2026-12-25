@@ -198,7 +198,7 @@ _PLAIN = {
 }
 
 
-def _plain_top(R, rd, H, zb, zbell, zd):
+def _plain_top(R, rd, H, zb, zbell, zd, branded=True):
     """A plain-top winch in the self-tailer's family: the same turned base, bell and drum (the drum with fine grip ribs,
     as plain drums have), flaring at the top into a black flange that stops the line riding off, then the same black
     sloped cap with the handle socket set down in it."""
@@ -246,9 +246,11 @@ def _plain_top(R, rd, H, zb, zbell, zd):
     floor = G.lathe("socketfloor", [(0.0, zc - 0.0094 * k), (0.008 * k, zc - 0.0094 * k), (0.008 * k, zc - 0.0093 * k),
                                     (0.0, zc - 0.0093 * k)], bp, 20)
     G.finish(floor, 0.0)
-    mark = _band_letters("lettering", _LETTERS, 0.0042 * k, rf + 0.0008 * k, zf + 0.0052 * k, -math.pi / 2, bp)
+    parts = [base, body, top, boss, floor]
+    if branded:
+        parts.append(_band_letters("lettering", _LETTERS, 0.0042 * k, rf + 0.0008 * k, zf + 0.0052 * k, -math.pi / 2, bp))
     socks = [("Drum", (0, rd, (zbell + zd) / 2)), ("Handle", (0, 0, H)), ("Tail", (0, -rd, (zbell + zd) / 2))]
-    return [base, body, top, boss, floor, mark], socks
+    return parts, socks
 
 
 @P.part("Winch16", "winch", "Size 16 self-tailing winch (121 mm base, 145 mm tall): bell base, drum, ribbed self-tailer, "
@@ -259,11 +261,11 @@ def winch16(scale=1.0):
 
 @P.part("WinchPlain", "winch", "Plain-top (non-self-tailing) winch, size 6 (90 mm base, 82 mm tall; the J/22's): the self-tailer's "
         "base, bell and drum with grip ribs, a black flange and sloped cap with the handle socket set in it; size 16 option")
-def winch_plain(size="6", scale=1.0):
+def winch_plain(size="6", scale=1.0, branded=True):
     d = dict(_PLAIN[size])
     if scale != 1.0:
         d = {key: v * scale for key, v in d.items()}
-    objs, socks = _plain_top(**d)
+    objs, socks = _plain_top(**d, branded=branded)
     return P.done("WinchPlain", objs, socks)
 
 

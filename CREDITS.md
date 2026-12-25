@@ -1,5 +1,12 @@
 # Credits and licenses
 
+## Fleet surface textures
+
+The fleet shares the 1K diffuse map from [Teak Veneer](https://polyhaven.com/a/teak_veneer)
+and roughness from [Galvanized Sheet Metal](https://polyhaven.com/a/galvanized_sheet_metal)
+by Poly Haven, plus the opacity map from [Surface Imperfections 001](https://ambientcg.com/view?id=SurfaceImperfections001)
+by ambientCG. All three maps are CC0.
+
 ## Sound
 
 Every sound in the game is synthesized at runtime in code from
@@ -34,11 +41,23 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
 - Lake bottom: Texas Water Development Board, 2015 Volumetric and Sedimentation Survey of Lake Ray Hubbard,
   interpolated bottom points (public information).
 - Pool elevation and gauge level: Texas Water Development Board, Water Data for Texas (public information).
+- The fictional Veyrholm 69 is our own model of a production 69 ft cruiser, drawn from its builder's published drawings
+  and brochure and its designer's speed predictions.
 - Fleet particulars and reference polars: class associations and builders (ILCA, International Sunfish
   Class, Catalina, Hobie, Corsair Marine, Lagoon), ORC public certificate data (data.orc.org), keelindex.com,
   Day (2017) "Performance prediction for sailing dinghies" (Ocean Engineering), the Hobie Hotline 1978 polar, and
   boat reviews (SAIL, Yachting Monthly, 48North).
+- The Cruising Cat 45's particulars and calibration points (reference data only; no footage, scans, plans or textures
+  are distributed): the Leopard Catamarans range brochure's Leopard 45 specifications, an owner's specification sheet
+  (waterline and mast height), and Cruising World's Leopard 45 trial (two speed points). Layout reference: Sailing Sisu's
+  Leopard 45 walkthrough and shakedown videos on Wikimedia Commons (CC BY 3.0), viewed only.
 - Fetch-limited wave growth: U.S. Army Corps of Engineers Shore Protection Manual / JONSWAP relations (public).
+- Miami to Bimini uses NOAA Office of Coast Survey Electronic Navigational Charts, USGS 3DEP elevation
+  for Miami and NOAA CO-OPS tide data from Virginia Key (8723214).
+- Bahamas terrain and charts incorporate modified [GSHHG 2.3.7](https://www.soest.hawaii.edu/pwessel/gshhg/)
+  shorelines by Paul Wessel and Walter H. F. Smith (LGPL v3 or later) and [NOAA NCEI ETOPO 2022](https://doi.org/10.25921/fd45-gt74).
+  See the [data notice](docs/world-streaming/GSHHG/LICENSE.TXT), [LGPL](docs/world-streaming/GSHHG/COPYING.LESSERv3),
+  [GPL](docs/world-streaming/GSHHG/COPYINGv3) and [rebuild instructions](docs/world-streaming/bahamas.md).
 - Galveston Bay chart: NOAA Office of Coast Survey Electronic Navigational Charts (ENC, S-57), cells
   US4TX1MJ, US4TX1MK, US4TX1NJ, US4TX1NK, US5HOUAG-AI, US5HOUBF-BI, US5HOUCF, US5HOUCI, US5HOUDG, US5HOUDH, US5TX3GI and
   US5TXTDA-EC (charts.noaa.gov; public domain). Depths, shoreline, aids to navigation and their light characteristics,
@@ -54,6 +73,9 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
 - Navigation Rules: U.S. Coast Guard, Navigation Rules and Regulations Handbook (International and Inland
   Rules; public domain). Racing: rule numbers from World Sailing's Racing Rules of Sailing are cited; no rule text is
   reproduced.
+- Texas coast offshore bathymetry uses NOAA National Centers for Environmental Information, ETOPO 2022
+  15 Arc-Second Global Relief Model, [surface elevation tile N30W105](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N30W105_surface.tif).
+  Resampled and joined to the Texas coastal bake for simulation only.
 - Gulf passage: NOAA ENC cells US3TX1DC, US4TX1KI-KJ, US4TX1LI-LK, US4TX1MI-MK, US5FPOBB-BC, US5FPOCA-CC,
   US5FPODA-DB, US5TXTDB-DF and US5TXTEC-EE (charts.noaa.gov; public domain), including offshore platforms as
   landmarks; tides from CO-OPS stations 8771510, 8771341, 8771972 and 8772447 (public domain). No land DEM is used
@@ -110,7 +132,7 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
   Authors), SIL Open Font License 1.1.
 - Crew: MetaHumans by Epic Games, used under the MetaHuman licence (Unreal Engine products only; not redistributed).
 - Made with Unreal Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc.
-- Boat class and brand names in these credits (J/22, J/Boats, J Class, Catalina, Hobie, Corsair, Lagoon, ILCA, Sunfish)
+- Boat class and brand names in these credits (J/22, J/Boats, J Class, Catalina, Hobie, Corsair, Lagoon, Leopard, ILCA, Sunfish)
   and ASA are trademarks of their owners, named here only as sources of data and photos. The game's boats and clubs carry
   invented names, and no affiliation or endorsement is implied.
 
@@ -124,6 +146,13 @@ The pink-noise filter coefficients follow Paul Kellet's widely published public-
   by Thomas Gutenstein, CC BY-SA 3.0 (credited as a courtesy; the photo is not copied).
 
 <!-- game:skip (the Credits screen leaves out everything from here to game:end; keep repo-only notes inside) -->
+
+### The Veyrholm 69's sources (repo only, never in the game)
+
+- The fictional Veyrholm 69 (internal id HR69) is drawn from the builder's published drawings and brochure
+  ([Hallberg-Rassy 69](https://www.hallberg-rassy.com/yachts/hallberg-rassy-69)) and the designer's speed predictions
+  (Germán Frers, D1396). See the [model notes](docs/hr69/README.md). Hallberg-Rassy is a trademark of its owner, named
+  here only as a source of data and photos; no affiliation or endorsement is implied.
 
 ### Reference photos in the repo's docs (not in the game)
 

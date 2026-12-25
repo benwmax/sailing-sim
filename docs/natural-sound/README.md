@@ -46,3 +46,27 @@ No new sound files: everything is synthesized or reuses the CC0 pack.
 
 `scripts/loudness-check.sh 20 storm breeze` before and after (target -18 LUFS +-3, -1 dBTP), and by ear:
 `-SailingWorld=ray-hubbard -SailingBoat=J22 -SailingWeather=Thunderstorm -SailingWind=13 -SailingTWA=-90`.
+
+## Hurricane rain bands and eyewall
+
+In either hurricane preset the player hears the band passing over the boat. The deeper sound of the
+eyewall falls away in the eye. The game samples the storm at the boat on the simulation clock.
+Sailing away from the track changes the sound. There is no fixed audio timeline.
+
+The added 48 kHz voice uses its own noise generator, with a low band for the wall and a brighter
+one for spray. The rigging's gusts modulate it gently. The Weather slider and master limiter apply.
+It plays alongside the recorded wind and rain. Traffic and ghost boats do not add copies.
+Sound captions mark the arrival of a rain band, the eyewall and the lull. Previewing a preset
+does not announce arrivals. Use `-SailingNoHurricaneRoar` for a comparison with both voice and captions off.
+
+### Standalone check
+
+The standalone check (`Tools/weather/check_roar.cpp` in 8371aaee9) needs `HurricanePassage.h`, which this branch does not
+have yet; it comes with the Mac's hurricane passage work. Until then `SailingSim.Audio.*` covers the levels and captions.
+
+### After the release builds
+
+Run `SailingSim.Audio.NaturalLayers` for mixer coverage. On Mac and Windows compare the two presets
+with and without the switch, with the sample pack enabled and with synth audio alone. Check a
+preview and cancel, a switch back to fair weather, and the Weather slider at zero. Listen for
+thunder, rigging and hull sounds remaining clear at the loudest part of the wall.

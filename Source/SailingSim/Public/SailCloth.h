@@ -18,7 +18,7 @@
  * main, are held to the spars; the jib clew to its sheet. Low draws the target shape directly, as before.
  *
  * Marks. UV0 is metres (along the chord from the luff, up from the foot), UV1 the normalized planform (0..1 both
- * ways), UV2.x metres from the leech: the cloth material (M_SailCloth) draws the seams, batten pockets, class insignia
+ * ways), UV2.x metres from the leech and UV2.y foot chord in metres: the cloth material (M_SailCloth) draws the seams, batten pockets, class insignia
  * and sail number from them.
  *
  * Telltales. Pure rules, shared by the ribbons and SailingSim.Visual.Telltales: a jib telltale lifts on the windward
@@ -266,6 +266,15 @@ public:
 
 	/** The wires this sail keeps clear of from the next Step (the pawn's shrouds and spreaders). */
 	void SetObstacles(const TArray<FSailObstacle>& In);
+	/** The boat's floor under a point (cm, boat frame: the deck, the cabin top; below -1e8 where there is none) and the
+	 *  highest it reaches: a jib is kept above it, as a genoa's foot drags over the cabin top through a tack (its rows are
+	 *  level at the tack's height, and the Catalina 30's crossed 35 cm through the trunk: SailingSim.Visual.SheetClearance).
+	 *  Pure (it runs on the cloth's workers). Key: set again only when it changes (the boat, its model). */
+	void SetFloor(TFunction<double(double XCm, double YCm)> InFloor, double InTopCm, uint64 InKey);
+	uint64 GetFloorKey() const { return FloorKey; }
+	/** Lifts the points of a jib that are under the floor onto it (FloorGapCm over it). */
+	void KeepAboveFloor(TArray<FVector>& P) const;
+	static constexpr double FloorGapCm = 3.0;
 	/** How far the main's foot was turned to keep clear (radians about the boat's Z, + = from X toward Y): the boom is
 	 *  drawn turned with it (stopped at the shroud). */
 	float GetFootTurn() const { return FootTurn; }
@@ -337,6 +346,9 @@ public:
 private:
 
 	Sailing::FSailGeometry Geo;
+	TFunction<double(double, double)> Floor;
+	double FloorTopCm = -1e9;
+	uint64 FloorKey = 0;
 	ESailKind Kind = ESailKind::Main;
 	int32 NumStrips = 0;
 	double ZFoot = 0.0, ZHead = 1.0, LuffSlope = 0.0, LuffZ0 = 0.0;

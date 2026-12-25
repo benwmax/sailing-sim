@@ -1,0 +1,21 @@
+# Common settings for 5-second Unreal captures at 1440 × 1000
+# -SailingNoHud -SailingHoldTWA=65 -SailingQuality=Ultra -SailingTraffic=0 -SailingHour=15
+c22-deck-winch|-SailingBoat=Catalina22 -SailingCamTarget=-1.40,.80,.76 -SailingCamDist=.68 -SailingCamYaw=-42 -SailingCamPitch=-34 -SailingWind=9
+c22-deck-fork|-SailingBoat=Catalina22 -SailingCamTarget=2.649,.45,1.49 -SailingCamDist=.326 -SailingCamYaw=-75 -SailingCamPitch=-16 -SailingWind=3 -SailingNoSpray
+c22-deck-hatch|-SailingBoat=Catalina22 -SailingCamTarget=2.03,0,.94 -SailingCamDist=1.3 -SailingCamYaw=113 -SailingCamPitch=-36 -SailingWind=9
+c22-deck-stem|-SailingBoat=Catalina22 -SailingCamTarget=2.65,0,.947 -SailingCamDist=.88 -SailingCamYaw=59 -SailingCamPitch=-47 -SailingWind=3 -SailingNoSpray
+c22-deck-rail|-SailingBoat=Catalina22 -SailingCamTarget=2.25,0,1.04 -SailingCamDist=2.06 -SailingCamYaw=120 -SailingCamPitch=-16 -SailingWind=3 -SailingNoSpray
+c22-deck-halyards|-SailingBoat=Catalina22 -SailingCamTarget=.88,.06,1.44 -SailingCamDist=.90 -SailingCamYaw=-103 -SailingCamPitch=-10 -SailingWind=9
+bluebonnet-deck-primary|-SailingBoat=Bluebonnet -SailingCamTarget=-8.0,2.15,1.66 -SailingCamDist=1.55 -SailingCamYaw=-52 -SailingCamPitch=-32 -SailingWind=9
+bluebonnet-deck-chain|-SailingBoat=Bluebonnet -SailingCamTarget=15.92,-.64,2.08 -SailingCamDist=.68 -SailingCamYaw=45 -SailingCamPitch=-42 -SailingWind=9
+bluebonnet-deck-mooring|-SailingBoat=Bluebonnet -SailingCamTarget=16.46,.91,2.15 -SailingCamDist=1.07 -SailingCamYaw=32 -SailingCamPitch=-33 -SailingWind=9
+bluebonnet-deck-teak|-SailingBoat=Bluebonnet -SailingCamTarget=12.55,.62,1.81 -SailingCamDist=.78 -SailingCamYaw=-41 -SailingCamPitch=-46 -SailingWind=9
+bluebonnet-deck-port|-SailingBoat=Bluebonnet -SailingCamTarget=-8.04,-2.14,1.711 -SailingCamDist=1.23 -SailingCamYaw=39 -SailingCamPitch=-22 -SailingWind=9
+bluebonnet-deck-fore|-SailingBoat=Bluebonnet -SailingCamTarget=12.5,.5,1.83 -SailingCamDist=3.6 -SailingCamYaw=143 -SailingCamPitch=-35 -SailingWind=9
+hardware-weekender-pulpit|-SailingGallery=/Game/Boats/C22Hero/Details/Deck/SM_C22Hero_PulpitAndTerminals -SailingGalleryStill -SailingWind=9
+hardware-weekender-station|-SailingGallery=/Game/Boats/C22Hero/Details/Deck/SM_C22Hero_SheetWinchAndTrack -SailingGalleryStill -SailingWind=9
+hardware-bluebonnet-capstan|-SailingGallery=/Game/Boats/Bluebonnet/Details/Deck/SM_Bluebonnet_PrimaryCapstan -SailingGalleryStill -SailingWind=9
+hardware-bluebonnet-cleat|-SailingGallery=/Game/Boats/Bluebonnet/Details/Deck/SM_Bluebonnet_MooringCleat -SailingGalleryStill -SailingWind=9
+hardware-bluebonnet-plate|-SailingGallery=/Game/Boats/Bluebonnet/Details/Deck/SM_Bluebonnet_CowlDeckPlate -SailingGalleryStill -SailingWind=9
+hardware-bluebonnet-pipe|-SailingGallery=/Game/Boats/Bluebonnet/Details/Deck/SM_Bluebonnet_ChainPipe -SailingGalleryStill -SailingWind=9
+hardware-weekender-coils|-SailingGallery=/Game/Boats/C22Hero/Details/Deck/SM_C22Hero_HalyardCoils -SailingGalleryStill -SailingWind=9

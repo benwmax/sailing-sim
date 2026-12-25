@@ -110,9 +110,11 @@ namespace Sailing
 		// sail with human hands (FAutoTrimSettings::bHands); TrimmerHands measures what that costs.
 		FAutoTrimSettings Base;
 		Base.bHands = false;
+		// Allow the 48 tonne cruiser time to accelerate in light air from the same start as the fleet.
+		const double Settle = Config.Type == EBoatType::HR69 ? 150.0 : 40.0;
 		if (!bSearchTrim)
 		{
-			return SailSteadyWith(TrueWindKnots, TrueWindAngleDeg, Base, Config, 40.0, 15.0, bSpinnaker);
+			return SailSteadyWith(TrueWindKnots, TrueWindAngleDeg, Base, Config, Settle, 15.0, bSpinnaker);
 		}
 		FSteadyResult Best;
 		for (double Margin : { 0.0, 2.0, 4.0 })
@@ -122,7 +124,7 @@ namespace Sailing
 				FAutoTrimSettings Trim = Base;
 				Trim.AlphaMarginDeg = Margin;
 				Trim.HeelLimitDeg = HeelLimit;
-				const FSteadyResult R = SailSteadyWith(TrueWindKnots, TrueWindAngleDeg, Trim, Config, 40.0, 15.0, bSpinnaker);
+				const FSteadyResult R = SailSteadyWith(TrueWindKnots, TrueWindAngleDeg, Trim, Config, Settle, 15.0, bSpinnaker);
 				if (R.BoatSpeedKnots > Best.BoatSpeedKnots)
 				{
 					Best = R;

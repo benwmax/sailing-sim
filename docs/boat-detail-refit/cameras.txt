@@ -1,0 +1,13 @@
+c22-gallery|-SailingGallery=Boat:3 -SailingGalleryStill
+bluebonnet-gallery|-SailingGallery=Boat:9 -SailingGalleryStill
+c22-bow|-SailingBoat=Catalina22 -SailingCamTarget=2.65,0,.75 -SailingCamDist=2.45 -SailingCamYaw=126 -SailingCamPitch=-20
+c22-cockpit|-SailingBoat=Catalina22 -SailingCamTarget=-1.97,0,.65 -SailingCamDist=2.7 -SailingCamYaw=33 -SailingCamPitch=-25
+c22-stern|-SailingBoat=Catalina22 -SailingCamTarget=-3.17,0,.55 -SailingCamDist=2.5 -SailingCamYaw=24 -SailingCamPitch=-11
+c22-rig|-SailingBoat=Catalina22 -SailingCamTarget=.88,0,1.47 -SailingCamDist=1.05 -SailingCamYaw=79 -SailingCamPitch=-8
+bluebonnet-bow|-SailingBoat=Bluebonnet -SailingCamTarget=16,0,2.3 -SailingCamDist=9 -SailingCamYaw=119 -SailingCamPitch=-18
+bluebonnet-helm|-SailingBoat=Bluebonnet -SailingCamTarget=-10.65,0,2.15 -SailingCamDist=5.2 -SailingCamYaw=29 -SailingCamPitch=-15
+bluebonnet-rig|-SailingBoat=Bluebonnet -SailingCamTarget=2.35,0,3.73 -SailingCamDist=3.6 -SailingCamYaw=83 -SailingCamPitch=-9
+c22-cabin|-SailingBoat=Catalina22 -SailingCamTarget=.77,-.28,.53 -SailingCamDist=1.18 -SailingCamYaw=6 -SailingCamPitch=1
+bluebonnet-cabin|-SailingBoat=Bluebonnet -SailingWalkAt=Below,-2,0,0
+bluebonnet-counter|-SailingBoat=Bluebonnet -SailingCamTarget=-16.08,0,2.12 -SailingCamDist=4.4 -SailingCamYaw=41 -SailingCamPitch=-17
+bluebonnet-compass|-SailingBoat=Bluebonnet -SailingCamTarget=-9.63,0,2.23 -SailingCamDist=1.55 -SailingCamYaw=32 -SailingCamPitch=-35

@@ -103,6 +103,11 @@ private:
 	virtual void Tick(float DeltaSeconds) override;
 	double NextScriptKey = 0.0;
 	double ScriptWaitStart = -1.0;   // the UI script's WaitFor: (playthrough)
+	/** The UI script's Hold:<Key>:<seconds> (developer builds or developer tools only): the key held down across frames,
+	 *  released when its time is up, before Quit and in EndPlay, so no script leaves a key down. */
+	FKey ScriptHeldKey;
+	double ScriptHoldUntil = 0.0;
+	void ReleaseScriptHold(const TCHAR* Why);
 	/** The drill each briefing and quiz was shown for (ASailboatPawn::GetDrillSerial). */
 	int32 BriefedSerial = 0, QuizzedSerial = 0;
 	double DrillDoneAt = -1.0;

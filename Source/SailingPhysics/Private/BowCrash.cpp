@@ -115,6 +115,7 @@ namespace Sailing
 		const size_t N = StationList.size();
 		PrevCentreZ.assign(N, 0.0);
 		SinceDry.assign(N, 1e9);
+		DrySpell.assign(N, 0.0);
 		Armed.assign(N, 0);
 		PrevAnchor.assign(2 * N, Vec3());
 		Rest.assign(2 * N, 0.0);
@@ -160,6 +161,7 @@ namespace Sailing
 			// The centreline bottom (forward stations): dry or under, and how fast the sea closes on it.
 			bool bEntry = false;
 			double EntryClosing = 0.0;
+			double EntryDry = 0.0;
 			if (St.bFore)
 			{
 				const Vec3 W = Origin + Q.Rotate(Vec3(St.X, H.CenterY, H.BottomZ(St.X, 0.0, Depth)));
@@ -176,11 +178,13 @@ namespace Sailing
 					{
 						bEntry = true;
 						EntryClosing = Closing;
+						EntryDry = DrySpell[I];
 						Armed[I] = 0;
 					}
 					else if (SinceDry[I] > Params.MinDrySeconds) Armed[I] = 0;
 				}
 				SinceDry[I] = Under <= 0.0 ? 0.0 : SinceDry[I] + Dt;
+				DrySpell[I] = Under <= 0.0 ? (bHave ? DrySpell[I] + Dt : 0.0) : 0.0;
 				PrevCentreZ[I] = W.Z;
 			}
 			for (int K = 0; K < 2; ++K)
@@ -235,6 +239,8 @@ namespace Sailing
 				// The water it has to push aside: an entering forefoot meets the flare above it, so at least half the deck's beam.
 				E.HalfBeam = Kind == EBowCrashKind::Entry ? std::max(Half, 0.5 * Deck) : Half;
 				E.Strength = Closing * E.HalfBeam;
+				E.Body = Body;
+				E.DrySeconds = bEntry ? EntryDry : 0.0;
 				FrameEvents.push_back(E);
 				Rest[J] = Params.RestSeconds;
 			}

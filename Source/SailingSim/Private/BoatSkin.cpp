@@ -33,7 +33,7 @@ namespace BoatSkinLocal
 	// T_RopeColourways' columns, in Inputs/rope/colourways.json order (SailingSim.Skin.RopeColourways holds the two in step).
 	const TCHAR* const RopeIds[] = { TEXT("white_red_fleck"), TEXT("red_white_fleck"), TEXT("green_white_fleck"), TEXT("white_green_fleck"),
 		TEXT("white_blue_fleck"), TEXT("blue_white_mix"), TEXT("black_white_fleck"), TEXT("blue_solid"), TEXT("white_spiral_red"),
-		TEXT("grey_red_fleck"), TEXT("yellow_black_fleck") };
+		TEXT("grey_red_fleck"), TEXT("yellow_black_fleck"), TEXT("ocean_silver_fleck"), TEXT("slate_silver_mix") };
 	const TCHAR* const LineIds[int32(FBoatSkin::ELine::Count)] = { TEXT("mainsheet"), TEXT("jibPort"), TEXT("jibStarboard"), TEXT("control") };
 	// The rope looks the rig lines carry (RopeLook in BoatModelVisuals.cpp): mainsheet 0, port jib sheet 1, starboard 2, vang and control lines 5.
 	const uint8 LineLooks[int32(FBoatSkin::ELine::Count)] = { 0, 1, 2, 5 };
@@ -437,6 +437,10 @@ bool FBoatSkin::AgeCare(float& OutAgeYears, float& OutCare) const
 void FBoatSkin::RopeColumns(uint8* Out) const
 {
 	for (int32 I = 0; I < 256; ++I) Out[I] = uint8(I);
+	// Keep port and starboard separate in the solver. They share the offshore cover until individually painted.
+	const uint8 Ocean = uint8(RopeColourwayIndex(TEXT("ocean_silver_fleck")));
+	Out[BoatSkinLocal::LineLooks[int32(ELine::JibPort)]] = Ocean;
+	Out[BoatSkinLocal::LineLooks[int32(ELine::JibStarboard)]] = Ocean;
 	for (int32 I = 0; I < int32(ELine::Count); ++I)
 	{
 		if (Lines.Column[I] >= 0 && Lines.Column[I] < NumRopeColourways()) Out[BoatSkinLocal::LineLooks[I]] = uint8(Lines.Column[I]);
