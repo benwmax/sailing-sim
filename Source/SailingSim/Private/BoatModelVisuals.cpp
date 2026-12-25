@@ -1759,6 +1759,21 @@ void ASailboatPawn::UpdateModelRig(float DeltaSeconds)
 				auto At = [&](const FName& Bone) { return Root.InverseTransformPosition(M->GetBoneLocation(Bone, EBoneSpaces::WorldSpace)); };
 				const FName& Chest = M->GetBoneIndex(Spine5) != INDEX_NONE ? Spine5 : Spine3;
 				if (M->GetBoneIndex(Chest) != INDEX_NONE) Flesh.Add({ At(Pelvis), At(Chest), 10.f });
+				// On the Catalina 22 the lazy genoa sheet sweeps the seated crew during a tack.
+				// SK_Sailor uses unnumbered trunk bones, so the MetaHuman chain misses this contact.
+				if (Cfg.Type == EBoatType::Catalina22 && M->GetBoneIndex(TEXT("spine")) != INDEX_NONE)
+				{
+					auto Contact = [&](FName A, FName B, float Radius)
+					{
+						if (M->GetBoneIndex(A) != INDEX_NONE && M->GetBoneIndex(B) != INDEX_NONE)
+							Flesh.Add({ At(A), At(B), Radius });
+					};
+					Contact(Pelvis, TEXT("spine"), 10.f);
+					Contact(TEXT("spine"), TEXT("chest"), 10.f);
+					Contact(TEXT("chest"), TEXT("neck"), 5.f);
+					Contact(TEXT("neck"), TEXT("head"), 9.f);
+					for (const FName& Hip : Thigh) Contact(Pelvis, Hip, 7.f);
+				}
 				// A MetaHuman's trunk bone by bone, its neck, head and collarbones (RigClearance's flesh: a leaning back
 				// bows off the pelvis-to-chest chord, and a lazy sheet laid over the chord went 2.8 cm into spine_02).
 				{
