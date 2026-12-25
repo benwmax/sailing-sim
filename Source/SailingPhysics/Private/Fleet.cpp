@@ -536,13 +536,19 @@ namespace Sailing
 
 			// Keels (appendages_lagoon42): under each hull a long, low fixed keel, 2.0 m^2 under the canoe body from its root
 			// to the foot at the drawn draft; its chord the area over that span, so the foil's foot is the keel's.
+			// Its x is the balance knob (as the J/22's and the maxi's): the foil carries the canoe bodies' side force too, which
+			// the keels' own quarter chord (kL42KeelX, +0.93) leaves out. There she carried 7 to 10 deg of weather helm upwind
+			// and, once the jib's foot went up to clear the roof, could not hold 42 deg at 16 kn (the reference tack started
+			// at 2.7 kn and never finished; docs/lagoon-irons/). At +0.3, where the old physics had her keels, she tacks in
+			// 24, 16 and 12 s at 6, 10 and 16 kn and her polar stays inside 20%.
+			constexpr double KeelBalanceX = 0.3;
 			const double KeelSpan = kL42KeelRootZ - kL42KeelTipZ;
 			const double KeelChord = kL42KeelArea / KeelSpan;
 			const double RudderSpan = kL42RudderTopZ - kL42RudderTipZ;
 			const double RudderChord = kL42RudderArea / RudderSpan;
 			auto Keel = [&](double Y, int Hull)
 			{
-				FFoilDef K = Foil(EFoilRole::Keel, Vec3(kL42KeelX, Y, kL42KeelTipZ + 0.5 * KeelSpan), kL42KeelArea, KeelChord, 0.9, 18.0, Hull);
+				FFoilDef K = Foil(EFoilRole::Keel, Vec3(KeelBalanceX, Y, kL42KeelTipZ + 0.5 * KeelSpan), kL42KeelArea, KeelChord, 0.9, 18.0, Hull);
 				K.ContactLeadingX = kL42KeelLeadX; K.ContactTrailingX = kL42KeelTrailX; // the keel's flat foot grounds
 				return K;
 			};
@@ -552,6 +558,11 @@ namespace Sailing
 				return Foil(EFoilRole::Rudder, Vec3(kL42RudderX, Y, kL42RudderTipZ + 0.5 * RudderSpan), kL42RudderArea, RudderChord, 3.0, 15.0, Hull);
 			};
 			C.Foils = { Keel(-kL42HullCenterY, 0), Keel(kL42HullCenterY, 1), Rudder(-kL42HullCenterY, 0), Rudder(kL42HullCenterY, 1) };
+			// docs/lagoon-irons/: below about 2 kn her sails turn her head to wind faster than her rudders can answer (her rig's
+			// centre of effort sits about 1.7 m aft of her keels' centre of pressure; two 0.47 m^2 spade rudders on 15.5 t), so
+			// from rest or after a slow tack she lies in irons and falls back. The demo's and Easy mode's crews get her out
+			// (FIronsGuard: jib backed, main let run, a close reach to build way, then up to the course).
+			C.IronsGuard.bEnabled = true;
 			C.MaxRudderAngleDeg = 35.0; C.RudderStockToCP = kL42RudderStockX - kL42RudderX; C.TillerLength = 0.45; C.HelmStiffness = 40000.0; C.RudderResponseTime = 0.4;
 
 			// Rig (rig_lagoon42): the mast stepped on the roof at x -0.42, its truck 20.6 m over the light boat's waterline.
